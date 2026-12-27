@@ -885,6 +885,11 @@ impl TransportScene {
             }
         }
 
+        // Only reduce ordinary ink on the distant political globe. Leave
+        // transport selection, hit radii and caption clearances unchanged.
+        let terminal_scale = if mode == Mode::Political && !picking && camera.level == camera::Level::World {
+            1. - 0.59 * camera::smooth(6500., 20500., camera.mpp) as f32
+        } else { 1. };
         let chord = 2. * (reach.min(std::f64::consts::PI * EARTH) / (2. * EARTH)).sin();
         let low = (center - DVec3::splat(chord)).to_array().map(cell_axis);
         let high = (center + DVec3::splat(chord)).to_array().map(cell_axis);
@@ -951,7 +956,10 @@ impl TransportScene {
                                 map_markers::diamond(&mut self.overlay, position.to_array(), 3., [255; 4], true);
                             } else {
                                 let first=self.overlay.vertices.len();
-                                terminal_marker(&mut self.overlay, position, radius, port, has_direct_link);
+                                let ink_radius = if !highlighted_terminal && status.is_none() {
+                                    radius * terminal_scale
+                                } else { radius };
+                                terminal_marker(&mut self.overlay, position, ink_radius, port, has_direct_link);
                                 // Keep the original hit envelope and all availability marks.
                                 if picking && selected_route.is_some() && !highlighted_terminal {
                                     for v in &mut self.overlay.vertices[first..] {v.color[3]=v.color[3].min(116);}

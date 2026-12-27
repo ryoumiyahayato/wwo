@@ -140,9 +140,12 @@ impl Key {
             let note = matches!(mark, Mark::Note);
             match mark {
                 Mark::Tint(mut ink) => {
-                    // thematic_admin_color multiplies the packed overlay alpha
-                    // by .86 before compositing on the flag and relief.
-                    ink[3] = (f32::from(ink[3]) * 0.86).round() as u8;
+                    // Same unrest swatch as thematic_admin_color on a
+                    // neutral midtone, independent of the panel material.
+                    for channel in &mut ink[..3] {
+                        *channel = (0.92 * f32::from(*channel) + 0.08 * 127.5).round() as u8;
+                    }
+                    ink[3] = 255;
                     panels.rect(x + 12., top + 4., 16., 11., ink);
                 }
                 Mark::National => {

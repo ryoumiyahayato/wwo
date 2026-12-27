@@ -39,16 +39,24 @@ pub(super) struct Layout {
 }
 
 impl Layout {
+    pub(super) fn move_to(&mut self, [x,y]: Point) {
+        let [u,v,w,h]=self.area;
+        for quad in &mut self.quads {
+            for point in &mut quad.points {
+                point[0]+=x-u;
+                point[1]+=y-v;
+            }
+        }
+        self.area=[x,y,w,h];
+    }
+
     // Country names are placed before city markers. Keep the capital at its
     // projected location and move the name, including its hit box, as a unit.
     pub(super) fn clear_capital(&mut self, [cx, cy]: Point, radius: f32) {
         let [x, y, w, h] = self.area;
         if cx+radius <= x || cx-radius >= x+w || cy+radius <= y || cy-radius >= y+h { return; }
         let dy = if cy < y+h*0.5 { cy+radius-y } else { cy-radius-y-h };
-        self.area[1] += dy;
-        for quad in &mut self.quads {
-            for point in &mut quad.points { point[1] += dy; }
-        }
+        self.move_to([x,y+dy]);
     }
 
     // Do this after clearing the capital. Moving the baseline can put either

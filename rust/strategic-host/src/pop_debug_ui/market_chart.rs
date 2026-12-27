@@ -663,13 +663,7 @@ impl Panel {
         ui.button((">", ">"), layout.arrows[1], window.end < bars.len());
         let [x, y, w, h] = layout.plot;
         let days=&bars[window.clone()];
-        let turnover = |amount: Option<f64>| amount.map_or_else(|| "—".to_owned(), |n| {
-            // Keep fractional centimes until conversion. Match Currency::number
-            // for amounts below one tenth of a major currency unit.
-            let amount = money.average(n);
-            if amount != 0. && amount.abs() < 0.1 { format!("{amount:.4}") }
-            else { format!("{amount:.2}") }
-        });
+        let turnover = |amount: Option<f64>| displayed_amount(amount.map(|n| money.average(n)));
         if compact_quotes(area) {
             let mut lines = vec![format!("{} · {} · {} {} {denomination}/{unit}",
                 chart.scope.label(world, ui.skin.english()), row.name,
@@ -752,7 +746,21 @@ impl Panel {
     }
 }
 
-fn price(v: f64) -> String {
+// Amounts already in major currency units. Match Currency::number below 0.1.
+pub(super) fn displayed_amount(amount: Option<f64>) -> String {
+    match amount {
+        None => "—".into(),
+        Some(n) if n != 0. && n.abs() < 0.0001 =>
+            (if n < 0. { ">-0.0001" } else { "<0.0001" }).into(),
+        Some(n) if n != 0. && n.abs() < 0.1 => format!("{n:.4}"),
+        Some(n) => format!("{n:.2}"),
+    }
+}
+
+pub(super) fn price(v: f64) -> String {
+    if v != 0. && v.abs() < 0.000001 {
+        return (if v < 0. { ">-0.000001" } else { "<0.000001" }).into();
+    }
     let s = format!("{v:.6}");
     s.trim_end_matches('0').trim_end_matches('.').to_owned()
 }

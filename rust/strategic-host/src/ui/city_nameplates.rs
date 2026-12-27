@@ -470,9 +470,13 @@ impl Plate {
         if self.opacity <= 0. {
             return None;
         }
-        let badge = if self.tier == Tier::Capital { 21. } else { 0. };
-        let natural = self.tier.scale();
-        let available = (screen[0] - 8.).min(280.) - badge - 12.;
+        // On a small globe the star is already drawn at the projected
+        // capital. A second one inside the caption reads as a false seat.
+        let compact = globe.is_some_and(|edge|edge.radius<680.) && self.anchor[2]>0.;
+        let badge = if self.tier == Tier::Capital && !compact { 21. } else { 0. };
+        let natural = if compact { self.tier.scale().min(0.87) } else { self.tier.scale() };
+        let side = if compact { 4. } else { 6. };
+        let available = (screen[0] - 8.).min(if compact { 100. } else { 280. }) - badge - 2.*side;
         if available <= 0. {
             return None;
         }
@@ -483,8 +487,8 @@ impl Plate {
         }
         let scale = natural.min(available / width);
         let size = [
-            (width * scale).ceil() + badge + 12.,
-            (height * scale).ceil().max(16.) + 3.,
+            (width * scale).ceil() + badge + 2.*side,
+            (height * scale).ceil().max(if compact { 12. } else { 16. }) + 3.,
         ];
         let area = self.clear_centre(size,screen,occupied,map,local_scale)
             .or_else(||match globe {
@@ -495,6 +499,7 @@ impl Plate {
             let [x,y,w,h]=self.anchor;
             let [cx,cy]=[x+w*0.5,y+h*0.5];
             for gap in [8.,20.,36.,55.] {
+                if compact && !self.chosen && gap>8. {break;}
                 if globe.is_some() && gap>20. {break;}
                 let dx=size[0]*0.5+w*0.5+gap;
                 let dy=size[1]*0.5+h*0.5+gap;
@@ -527,8 +532,17 @@ impl Plate {
             }
             None
         })?;
-        frame(map, area, self.tier, self.chosen, self.opacity);
-        let dx = area[0] + 6. + badge;
+        if compact {
+            let [x,y,w,h]=area;
+            let p=crate::skin1900::palette();
+            map.shape(&corners(area,2.),fade(crate::skin1900::alpha(p.shade,204),self.opacity));
+            if self.chosen || self.tier==Tier::Capital {
+                map.rect(x+2.,y+h-1.,w-4.,1.,fade(p.gold,self.opacity));
+            }
+        } else {
+            frame(map, area, self.tier, self.chosen, self.opacity);
+        }
+        let dx = area[0] + side + badge;
         let dy = area[1] + (size[1] - height * scale) * 0.5;
         let ink = fade(crate::skin1900::palette().ivory, self.opacity);
         for Letter {

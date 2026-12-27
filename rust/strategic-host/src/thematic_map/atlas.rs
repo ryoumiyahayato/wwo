@@ -12,6 +12,8 @@ use wwo_map_lab::{
 };
 
 pub(crate) const UNKNOWN: [u8; 4] = [102, 107, 111, 210];
+pub(crate) const FILTERED: [u8; 4] = [50, 57, 80, 244];
+pub(crate) const MISSING_FILTERED: [u8; 4] = [157, 158, 156, 240];
 const LOW_HIGH: [[u8; 3]; 5] = [
     [236, 222, 181], [183, 201, 139], [100, 171, 128], [55, 128, 111], [81, 66, 101],
 ];
@@ -108,9 +110,25 @@ fn sequence(topic: Topic) -> [[u8; 3]; 5] {
     }
 }
 
+// Market sheets exceed the 48 swatches used by smaller topics. Step through
+// 61 hues in a non-adjacent order, then vary lightness and saturation.
+// Use the original band index, never the camera-sorted legend position.
+fn market_rgb(index: usize) -> [u8; 3] {
+    let hue = ((index % 61 * 23 + 31) % 61) as f32 * 6. / 61.;
+    let high = [175., 213., 144.][(index / 61) % 3];
+    let low = high * [0.43, 0.63, 0.30][(index / 183) % 3];
+    let mid = low + (high - low) * (1. - (hue % 2. - 1.).abs());
+    match hue as u8 {
+        0 => [high, mid, low], 1 => [mid, high, low],
+        2 => [low, high, mid], 3 => [low, mid, high],
+        4 => [mid, low, high], _ => [high, low, mid],
+    }.map(|c| c.round() as u8)
+}
+
 fn category_color(topic: Topic, label: &str, index: usize) -> [u8; 4] {
     use Topic::*;
     let rgb = match (topic, label) {
+        (Markets, _) => market_rgb(index),
         (Language, "波兰语" | "Polish") => CLASSES[1],
         (Language, "俄语" | "Russian") => CLASSES[2],
         (Climate, "热带" | "Tropical") => [67, 134, 93],
@@ -147,6 +165,18 @@ fn display(n: f64) -> String {
     }
     else if n.abs() > 0. && n.abs() < 0.01 { format!("{n:.4}") }
     else { format!("{n:.2}") }
+}
+
+fn reading_number(n: f64, unit: &str) -> String {
+    if unit != "%" || n.fract() == 0. { return display(n); }
+    if n > 0. && n < 0.0001 { return "<0.0001".into(); }
+    if n > 99.9999 && n < 100. { return ">99.9999".into(); }
+    let s = if n.abs() < 0.01 || (100. - n).abs() < 0.01 {
+        format!("{n:.4}")
+    } else {
+        format!("{n:.2}")
+    };
+    s.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 impl Sheet {
@@ -226,7 +256,8 @@ impl Sheet {
             let (band, value) = match (obs.measure, topic.scale()) {
                 (Measure::Number(n), Scale::Number(breaks, unit)) => {
                     if mapped { min = min.min(n); max = max.max(n); }
-                    (breaks.partition_point(|&b| n >= b), format!("{}{}", display(n), tr(unit, english)))
+                    let unit = tr(unit, english);
+                    (breaks.partition_point(|&b| n >= b), format!("{}{unit}", reading_number(n, unit)))
                 }
                 (group, _) => {
                     let (key, label) = match group {
@@ -247,8 +278,9 @@ impl Sheet {
         }
         if let Scale::Number(_, unit) = topic.scale() {
             if min.is_finite() {
-                sheet.range = Some(if min==max {format!("{}{}",display(min),tr(unit,english))}
-                    else {format!("{} – {}{}", display(min), display(max), tr(unit, english))});
+                let unit = tr(unit, english);
+                sheet.range = Some(if min==max {format!("{}{unit}",reading_number(min,unit))}
+                    else {format!("{} – {}{unit}", reading_number(min,unit), reading_number(max,unit))});
             }
             if min==max && charted.len()==1 {
                 if let Some(&i)=charted.first() {
@@ -269,8 +301,9 @@ impl Sheet {
         let table = bytes[LEGACY_PALETTE_BYTES..].chunks_exact_mut(ADMIN_PALETTE_ROW_BYTES);
         for (row, observation) in table.zip(&self.rows).skip(1) {
             let color = match observation {
-                Some(r) if isolate.is_some_and(|i| r.band != i) => [65, 74, 80, 226],
+                Some(r) if isolate.is_some_and(|i| r.band != i) => FILTERED,
                 Some(r) => self.bands[r.band].color,
+                None if isolate.is_some() => MISSING_FILTERED,
                 None => UNKNOWN,
             };
             paint_row(row, color.map(|c| f32::from(c) / 255.), true, false);

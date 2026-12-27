@@ -586,16 +586,32 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
 fn draw_labels(snapshot: &resource_overlay::Snapshot, formal: &Display<'_>, map: &mut Mesh, text: &mut Mesh, occupied: &mut Vec<[f32;4]>) {
     let p=crate::skin1900::palette();
     for label in &snapshot.labels {
-        let [x,y] = label.position;
-        let area=[x-4.,y-3.,label.width+8.,24.];
-        if occupied.iter().any(|&[a,b,w,h]|a<x+label.width+4. && a+w>x-4. && b<y+21. && b+h>y-3.) {continue;}
-        occupied.push(area);
-        map.rect(x-4.,y-3.,label.width+8.,24.,crate::skin1900::alpha(p.shade,234));
-        map.rect(x-4.,y+20.,label.width+8.,1.,p.edge);
         let value = formal.skin.choose(&label.text_zh, &label.text_en);
         let end = value.char_indices().nth(resource_overlay::MAX_LABEL_GLYPHS)
             .map_or(value.len(), |(offset, _)| offset);
-        formal.skin.text(text, &value[..end], 0, label.position, label.width, p.ivory);
+        let caption=&value[..end];
+        let width=(formal.skin.width(caption,0)+1.).min(label.width)+8.;
+        // Match the actual accepted cluster by its original caption origin.
+        // The complete snapshot includes symbols accepted after this label.
+        let Some(marker)=snapshot.markers.iter().find(|m|
+            [m.position[0]+m.radius+5.,m.position[1]-10.]==label.position) else {continue;};
+        let [cx,cy]=marker.position;
+        let gap=marker.radius+4.;
+        let options=[[cx+gap,cy-12.],[cx-gap-width,cy-12.],
+            [cx-width*0.5,cy-gap-24.],[cx-width*0.5,cy+gap]];
+        let Some([x,y])=options.into_iter().find(|&[x,y]| {
+            let overlaps=|[a,b,w,h]:[f32;4]|a<x+width && a+w>x && b<y+24. && b+h>y;
+            x>=4. && y>=4. && x+width<=formal.size[0] as f32-4. && y+24.<=formal.size[1] as f32-4.
+                && !occupied.iter().copied().any(overlaps)
+                && !snapshot.markers.iter().any(|m| {
+                    let r=m.radius+3.;
+                    overlaps([m.position[0]-r,m.position[1]-r,2.*r,2.*r])
+                })
+        }) else {continue;};
+        occupied.push([x,y,width,24.]);
+        map.rect(x,y,width,24.,crate::skin1900::alpha(p.shade,234));
+        map.rect(x,y+23.,width,1.,p.edge);
+        formal.skin.text(text,caption,0,[x+4.,y+3.],width-8.,p.ivory);
     }
 }
 

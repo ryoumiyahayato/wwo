@@ -188,7 +188,8 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
             );
         }
         if count == 0 {
-            list.note("当前没有可指挥或服役的军团。可在同一五公里格的公开驻军处申请入伍。");
+            list.note("当前没有可指挥或服役的军团。");
+            list.note("可在同一五公里格的公开驻军处申请入伍。");
         }
         list.link("显示军事格网", super::super::super::Command::MilitaryGrid);
         return;

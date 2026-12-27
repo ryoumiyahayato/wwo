@@ -1704,8 +1704,8 @@ impl Panel {
                     } else { country };
                     let name = format!("{} {name}", index + 1);
                     match goods.get(good) {
-                        Some(q) => vec![name, wwo_map_lab::display_currency::currency(polity).localized(q.price_centimes, skin.english()), format!("{:.2}", q.inventory),
-                            format!("{:.2}", q.produced), format!("{:.2}", q.demanded)],
+                        Some(q) => vec![name, wwo_map_lab::display_currency::currency(polity).localized(q.price_centimes, skin.english()), market_chart::price(q.inventory),
+                            market_chart::price(q.produced), market_chart::price(q.demanded)],
                         None => vec![name, "—".into(), "—".into(), "—".into(), "—".into()],
                     }
                 });

@@ -90,7 +90,8 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     if page.fade<=0. || page.slot<0 {return;}
     let height=landscape_elevation(page,vec2f(0.));
     if height< -450. || height>5200. {return;}
-    let grade=length(landscape_slope(page,ll.y,.83,level));
+    let slope=landscape_slope(page,ll.y,.83,level);
+    let grade=length(slope);
     if grade>.75 {return;}
     let cover=rural_cover(landscape_material(page,1.,1.,false),grade,height,0.);
     let site=habitat_at(ll,height,grade,cover);
@@ -150,7 +151,12 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     // shorter, more open crowns than the sheltered centre. Keep the
     // footprint used for road, water and historic-site clearances.
     let depth=smoothstep(.29,.82,.57*pattern.y+.43*closure);
-    let crown_height=select((411.+156.*woodland)*mix(.67,1.12,depth),858.,palm);
+    // A grouped mesh stands for many crowns. Keep its feet in place,
+    // compress the silhouette on exposed slopes and vary the upper line
+    // with shelter. Avoid stretching slender tropical stands into spires.
+    let shelter=clamp(.65*depth+.35*packing-.35*smoothstep(.12,.49,grade),0.,1.);
+    let profile=mix(vec3f(.72,.75,.54),vec3f(1.,1.04,.81),shelter)[kind];
+    let crown_height=select((411.+156.*woodland)*mix(.67,1.12,depth)*profile,858.,palm);
     let rise=mix(natural,crown_height,stand)*variation/unit*mix(.65,1.,packing)
         *mix(.83,1.14,landscape_random(seed+843u));
     let radius=scale*2.;
@@ -193,8 +199,13 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let alpha=page.fade*lod*distance_fade*smoothstep(0.,max(1.,.22*radius),margin-radius)*(1.-smoothstep(.86,1.,rank/cutoff)*smoothstep(25.5,38.,mpp));
     let tint=mix(.90,1.06,landscape_random(seed+301u))+.13*(depth-.5);
     let origin=pos-y*.055;
+    // tint also seeds each tree's transform. Keep it independent of the
+    // DEM. Put signed exposure in two-unit steps above the [0,1] snow
+    // fraction of the streamed row, leaving static city rows untouched.
+    let aspect=clamp(-dot(slope,LANDSCAPE_SUN.xy)*4.6,-1.,1.);
+    let coat=2.*round(32.*aspect)+snow;
     grove_out.rows[kind*16384u+index]=array<f32,15>(x.x,x.y,x.z,foliage,y.y,y.z,alpha,
-        z.x,z.y,z.z,snow,origin.x,origin.y,origin.z,-tint);
+        z.x,z.y,z.z,coat,origin.x,origin.y,origin.z,-tint);
 }
 
 @compute @workgroup_size(4)

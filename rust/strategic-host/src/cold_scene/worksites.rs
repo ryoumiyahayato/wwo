@@ -1,7 +1,9 @@
-//! Read-only activity for a single, already placed model. The catalogue
+//! Read-only activity and fittings for already placed models. The catalogue
 //! anchor is recorded before the dry-ground correction used by placement.
-use super::{Catalog, Geo, GpuMeshId};
-use std::collections::BTreeMap;
+use super::{Catalog, Geo, GpuMeshId, PackVertex};
+use glam::{Vec3, vec3};
+use std::{collections::BTreeMap, ops::Range};
+use wgpu::util::DeviceExt;
 use wwo_map_lab::{
     formal_bootstrap::InitialWorld,
     resource_layers::contract::{MineralSiteStatus, ViewerScope},
@@ -10,6 +12,209 @@ use wwo_map_lab::{
 pub(super) enum Site {
     Mill(&'static str),
     Mine { id: String, anchor: Geo },
+}
+
+// The original world-kit stays resident. Reinforce its subpixel members
+// once per installed type, never per plot, without altering asset bounds
+// or the chimney cap selected at catalogue intake.
+pub(super) struct Details {
+    buffer: wgpu::Buffer,
+    ranges: BTreeMap<GpuMeshId, Range<u32>>,
+}
+
+impl Details {
+    pub(super) fn upload(
+        device: &wgpu::Device, catalog: &Catalog, installed: &BTreeMap<&str, usize>,
+    ) -> Option<Self> {
+        let mut vertices = Vec::new();
+        let mut ranges = BTreeMap::new();
+        for (&name, &count) in installed {
+            if count == 0 { continue; }
+            let (asset, _) = &catalog.0[name];
+            // world_kit_v1/source/models.py centres each kit in XZ after
+            // assembly. Register to one known outer edge on each axis.
+            let [left, _, back] = asset.bounds.min;
+            let front = asset.bounds.max[2];
+            let start = vertices.len() as u32;
+            let mut kit = Fittings { vertices: &mut vertices, shift: Vec3::ZERO };
+            match name {
+                "site_coal_mine" => {
+                    kit.shift = vec3(left + 3.955, 0., back + 2.55);
+                    kit.headframe();
+                }
+                "site_oil_derrick" => {
+                    kit.shift = vec3(left + 2.88, 0., front - 2.70);
+                    kit.derrick();
+                }
+                "site_heavy_mill" => {
+                    kit.shift = vec3(left + 3.432, 0., front - 3.025);
+                    kit.mill();
+                }
+                "site_sea_port" => {
+                    kit.shift = vec3(left + 3.665, 0., front - 3.91);
+                    kit.seaport();
+                }
+                "site_river_wharf" => {
+                    kit.shift = vec3(left + 2.91, 0., front - 3.28);
+                    kit.wharf();
+                }
+                _ => continue,
+            }
+            ranges.insert(asset.id, start..vertices.len() as u32);
+        }
+        if vertices.is_empty() { return None; }
+        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("Opening worksite fittings"),
+            contents: bytemuck::cast_slice(&vertices),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        Some(Self { buffer, ranges })
+    }
+
+    pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, id: GpuMeshId, rows: Range<u32>) {
+        if let Some(vertices) = self.ranges.get(&id) {
+            pass.set_vertex_buffer(0, self.buffer.slice(..));
+            pass.draw(vertices.clone(), rows);
+        }
+    }
+}
+
+// Linear COLOR_0 values for the existing facility_surface materials.
+type Paint = [u8; 4];
+const IRON: Paint = [7, 10, 13, 255];
+const STEEL: Paint = [34, 44, 51, 255];
+const OCHRE: Paint = [88, 47, 14, 255];
+const WOOD: Paint = [41, 21, 10, 255];
+const BRICK: Paint = [57, 19, 12, 255];
+const COAL: Paint = [2, 3, 4, 255];
+
+struct Fittings<'a> {
+    vertices: &'a mut Vec<PackVertex>,
+    shift: Vec3,
+}
+
+impl Fittings<'_> {
+    fn face(&mut self, a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: Paint) {
+        let normal = (b - a).cross(c - a).normalize().to_array();
+        let shift = self.shift;
+        self.vertices.extend([a, b, c, a, c, d].map(|p| PackVertex {
+            position: (p + shift).to_array(), normal, color,
+        }));
+    }
+
+    fn beam(&mut self, a: Vec3, b: Vec3, width: f32, color: Paint) {
+        let axis = (b - a).normalize();
+        let side = if axis.y.abs() < 0.9 { Vec3::Y } else { Vec3::Z };
+        let u = axis.cross(side).normalize() * (0.5 * width);
+        let v = axis.cross(u);
+        let corners = [-u - v, u - v, u + v, v - u];
+        for i in 0..4 {
+            let (p, q) = (corners[i], corners[(i + 1) % 4]);
+            self.face(a + p, a + q, b + q, b + p, color);
+        }
+        let [p, q, r, s] = corners;
+        self.face(a + s, a + r, a + q, a + p, color);
+        self.face(b + p, b + q, b + r, b + s, color);
+    }
+
+    // Two exposed rings of a faceted pile, mantle or collar. Let the
+    // original foot and cap close the profile where it meets the mesh.
+    fn mantle(&mut self, at: Vec3, base: (f32, f32), top: (f32, f32), color: Paint) {
+        let point = |j: usize, (y, r): (f32, f32)| {
+            let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
+            at + vec3(r * c, y, r * s)
+        };
+        for j in 0..6 {
+            self.face(point(j, base), point(j, top), point(j + 1, top), point(j + 1, base), color);
+        }
+    }
+
+    fn headframe(&mut self) {
+        // Keep the sight line through both YZ sheaves. The old spokes
+        // and axle stay visible through the open centre.
+        for x in [-0.37, 1.27] {
+            for s in [-1., 1.] {
+                self.beam(vec3(x, 1.06, -1. + 0.88 * s), vec3(x, 4.49, -1. + 0.23 * s), 0.38, IRON);
+            }
+        }
+        for x in [-0.35, 1.25] {
+            let rim = |j: usize, dx: f32, r: f32| {
+                let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                vec3(x + dx, 5.045 + c * r, -1. + s * r)
+            };
+            for j in 0..8 {
+                let edge = |dx, r| [rim(j, dx, r), rim(j + 1, dx, r)];
+                let [a, b] = edge(-0.22, 0.85);
+                let [c, d] = edge(0.22, 0.85);
+                let [e, f] = edge(-0.22, 0.50);
+                let [g, h] = edge(0.22, 0.50);
+                self.face(a, b, d, c, OCHRE);
+                self.face(a, e, f, b, STEEL);
+                self.face(c, d, h, g, STEEL);
+                self.face(e, g, h, f, IRON);
+            }
+        }
+        for (x, z, r, h) in [(-0.76, 2.46, 1.33, 1.37), (1.94, 1.48, 1.21, 1.11)] {
+            let at = vec3(x, 0., z);
+            self.mantle(at, (0.2 * h, 0.84 * r), (0.73 * h, 0.69 * r), COAL);
+            self.mantle(at, (0.73 * h, 0.69 * r), (0.97 * h, 0.03 * r), IRON);
+        }
+    }
+
+    fn derrick(&mut self) {
+        let tower = vec3(-1.25, 0., -0.45);
+        for s in [-1., 1.] {
+            for t in [-1., 1.] {
+                self.beam(tower + vec3(1.38 * s, 0.25, 1.38 * t),
+                    tower + vec3(0.33 * s, 6.68, 0.33 * t), 0.35, WOOD);
+            }
+        }
+        for (y, r) in [(2.46, 1.02), (4.58, 0.68)] {
+            for s in [-1., 1.] {
+                self.beam(tower + vec3(-r, y, r * s), tower + vec3(r, y, r * s), 0.28, OCHRE);
+                self.beam(tower + vec3(r * s, y, -r), tower + vec3(r * s, y, r), 0.28, OCHRE);
+            }
+        }
+    }
+
+    fn mill(&mut self) {
+        // Raised roof monitors over the three existing parallel bays.
+        for (x, paint) in [(-2.49, STEEL), (-0.60, IRON), (1.29, STEEL)] {
+            self.beam(vec3(x, 3.03, -1.18), vec3(x, 3.03, 2.55), 0.72, paint);
+        }
+        // Widen the courses at both stack shoulders, below the actual
+        // chimney caps. Keep the original openings and unequal heights.
+        for (x, h) in [(-1.85, 5.86), (0.1, 6.67)] {
+            let at = vec3(x, 0., -2.73);
+            self.mantle(at, (1.4, 0.44), (h - 0.95, 0.59), BRICK);
+            self.mantle(at, (h - 0.95, 0.59), (h - 0.48, 0.61), OCHRE);
+            self.mantle(at, (h - 0.48, 0.61), (h - 0.12, 0.37), STEEL);
+        }
+    }
+
+    fn seaport(&mut self) {
+        // A paired jib on the existing 76 degree slewing platform.
+        // Keep its tip inside the outboard limit of the original hook.
+        let boom = |x: f32, y: f32, z: f32| vec3(1.05 + 0.24192 * x + 0.97030 * z, 2.71 + y,
+            0.83 - 0.97030 * x + 0.24192 * z);
+        for s in [-1., 1.] {
+            let tip = boom(s * 0.13, 2.58, 3.19);
+            self.beam(boom(s * 0.54, 0.44, 0.29), tip, 0.38, OCHRE);
+            self.beam(boom(s * 0.54, 1.45, -0.92), tip, 0.17, IRON);
+            for t in [-1., 1.] {
+                self.beam(vec3(1.05 + s * 0.94, 1., 0.83 + t * 0.86),
+                    vec3(1.05 + s * 0.59, 2.56, 0.83 + t * 0.6), 0.4, STEEL);
+            }
+        }
+    }
+
+    fn wharf(&mut self) {
+        let tip = vec3(3.42, 3.40, 0.39);
+        self.beam(vec3(1.08, 0.71, -0.41), vec3(1.08, 3.59, -0.41), 0.42, WOOD);
+        self.beam(vec3(1.08, 2.55, -0.4), tip, 0.39, OCHRE);
+        self.beam(vec3(1.08, 3.51, -0.4), tip, 0.17, IRON);
+        self.beam(vec3(3.42, 1.44, 0.39), tip, 0.16, IRON);
+    }
 }
 
 // Static material choices share the existing instance stream. Keep the

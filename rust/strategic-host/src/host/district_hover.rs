@@ -290,6 +290,9 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
     // Reserve the actual HUD controls as well as the floating window frames.
     let commerce = hits.iter().find_map(|hit| matches!(hit.action,
         Action::Floating(Kind::Desk(crate::formal_ui::gameplay::Drawer::Commerce))).then_some(hit.area));
+    let atlas = hits.iter().find_map(|hit| matches!(hit.action,
+        Action::Thematic(crate::thematic_map::Command::Atlas(crate::thematic_map::atlas::Choice::Toggle)))
+        .then_some(hit.area));
     let windows = hits.iter().filter_map(|hit| match hit.action {
         Action::Floating(kind) => Some((hit.area, kind == Kind::Country)),
         Action::Hud(Command::Messages | Command::PortraitAction(_) | Command::Market("open", _)
@@ -297,6 +300,7 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
         _ => None,
     });
     let mut obstacles: Vec<_> = reference.into_iter().map(|r| (r, true)).chain(windows).collect();
+    if let Some(area) = atlas { obstacles.push((area, true)); }
     obstacles.extend([([0.,height-214.,145.,214.],true),([width-125.,0.,125.,117.],true)]);
     if obstacles.iter().any(|&(area,_)|crate::lobby::contains(area,ui.cursor)) {return None;}
     // These padding zones affect card placement only, not the map pointer.
@@ -324,7 +328,8 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
             };
             // The drawer is drawn above this card. Never leave a partial district
             // name or market quotation peeking out behind a shipment.
-            if commerce.is_some_and(|area| overlap(area) > 0.) { continue; }
+            if commerce.is_some_and(|area| overlap(area) > 0.)
+                || atlas.is_some_and(|area| overlap(area) > 0.) { continue; }
             let covers_cursor = x <= px && px <= x+w && y <= py && py <= y+h;
             let mut priority = overlap([px - 18., py - 17., 36., 34.]);
             let mut other = 0.;

@@ -691,7 +691,16 @@ fn thematic_admin_color(base:vec3f,ll:vec2f,edge:bool,state_edge:bool,state:vec4
         let heat=unpack4x8unorm(state.w);
         let atlas=(state.x&2097152u)!=0u;
         let form=mix(1.,relief,select(.22,.15,atlas)*regional);
-        color=mix(color,heat.rgb*form,heat.a*select(.86,.96,atlas));
+        if !atlas && view.settings.y==1. && heat.a>0. {
+            // Political unrest only. The five bands and explicit no-data
+            // grey have distinct hues. Do not turn the low band into a
+            // red or white reading by changing how much flag shows through.
+            let luma=dot(color,vec3f(.2126,.7152,.0722));
+            let under=mix(vec3f(luma),color,.40);
+            color=mix(under,heat.rgb*form,.92);
+        } else {
+            color=mix(color,heat.rgb*form,heat.a*select(.86,.96,atlas));
+        }
     }
     let crisis=(state.x&524288u)!=0u;
     if crisis {
@@ -794,16 +803,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         if show_flag {
             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
             let flag=fixed_flag(display,bounds,center,ll,mpp,regional);
-            var print_color=terrain_print(base,flag.rgb);
-            // Unrest heat overlays a political flag. Keep folds and relief
-            // subdued under observed bands (alpha >= .32). The unobserved
-            // swatch (.18), crisis-only mode and the atlas keep their ink.
-            if thematic && view.settings.y==1. && (state.x&1048576u)!=0u && unpack4x8unorm(state.w).a>.25 {
-                let value=dot(print_color,vec3f(.2126,.7152,.0722));
-                let terrain=dot(base,vec3f(.2126,.7152,.0722));
-                let paper=vec3f(.50+.22*(terrain-.45)+.17*(value-.5));
-                print_color=mix(paper,print_color,.11);
-            }
+            let print_color=terrain_print(base,flag.rgb);
             color=mix(color,print_color,flag.a);
         }
         if occupied {
@@ -1137,8 +1137,46 @@ fn cut_coverage(raw:Shore, ll:vec2f, a:vec2f, b:vec2f, radius:f32, mpp:f32) -> S
     let coverage=1.-smoothstep(-aa,aa,edge);
     return Shore(raw.sample,raw.basin,mix(raw.wet,coverage,fade));
 }
+fn shore_paint_enabled(mpp:f32) -> bool {
+    // The closest chart scale is 25.5 m/px, rounded to f32 in the view.
+    return mpp>=25.49 && mpp<125. && view.viewport.w>.99 && view.map_style.y>.5
+        && view.settings.y<1.5 && view.chart_origin.w<=.5 && view.water_clock!=0u;
+}
+
+// Refine only the colour of a mixed, resident pixel. Each rotated-grid
+// point goes through the same inverse chart projection and QWG polygon
+// test as the centre. Missing or fading data leave the old coverage intact.
+fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32) -> Shore {
+    if raw.wet<=0. || raw.wet>=1. || water_weight(raw.sample)<1. {return raw;}
+    var offsets=array<vec2f,4>(vec2f(-.125,-.375),vec2f(.375,-.125),
+                               vec2f(.125,.375),vec2f(-.375,.125));
+    var wet=0.;
+    for (var i=0u;i<4u;i++) {
+        let sample=projected_water(pixel+offsets[i]);
+        if water_weight(sample)<1. {return raw;}
+        wet+=water_bit(sample);
+    }
+    // The original centre owns the majority even on an isolated spit or
+    // channel. Retain a little of the neighbour filter between quarter steps.
+    let center=water_bit(raw.sample);
+    let area=clamp(.25*wet,.51*center,.49+.51*center);
+    let fade=1.-smoothstep(96.,125.,mpp);
+    return Shore(raw.sample,raw.basin,mix(raw.wet,area,.84*fade));
+}
+
 fn screen_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
-    let raw=bank_shore(pixel,ll,earth);
+    return canal_shore(bank_shore(pixel,ll,earth,false),ll);
+}
+
+fn surface_shore(pixel:vec2f,ll:vec2f,earth:vec3f,paint:bool) -> Shore {
+    let mpp=view.viewport.z*EARTH;
+    let refine=paint && shore_paint_enabled(mpp);
+    var raw=bank_shore(pixel,ll,earth,refine);
+    if refine {raw=footprint_shore(pixel,raw,mpp);}
+    return canal_shore(raw,ll);
+}
+
+fn canal_shore(raw:Shore,ll:vec2f) -> Shore {
     let mpp=view.viewport.z*EARTH;
     if mpp>=125. || raw.wet<=0. || raw.wet>=1. {return raw;}
     // Surveyed canal banks use a common metric capsule, with no geographic
@@ -1158,7 +1196,7 @@ fn screen_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
     return shore;
 }
 
-fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
+fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool) -> Shore {
     let center=screen_water(pixel);
     if center==0u {return Shore(0u,0u,0.);}
     let size=vec2i(view.viewport.xy);
@@ -1184,6 +1222,9 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
             return Shore(center,center&3u,water_bit(center));
         }
     }
+    // The colour pass will resolve the actual footprint at a mixed edge.
+    // It does not also need the coarse geographic reconstruction.
+    if refine {return pixel_shore(at,size,center);}
     // All fragments in a patch project the same geographic knots to exactly
     // the same raster addresses, even when a knot lies on a pixel boundary.
     let origin_ll=round(ll*128.)/128.;
@@ -3812,10 +3853,10 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     let edge_fade=smoothstep(vec4f(0.),max(tile.edges,vec4f(.00001)),rim);
     let feather=select(vec4f(1.),mix(tile.edge_ready,vec4f(1.),edge_fade),tile.edges>vec4f(0.));
     let coverage=feather.x*feather.y*feather.z*feather.w;
-    let shore=screen_shore(p.xy,ll,v);
     let mpp=view.viewport.z*EARTH;
     let city_on_natural=view.map_style.y>.5 && tile.options.z>.5 && view.selection.y<.5;
     let ink_only=tile.options.z>1.5 || (city_on_natural && (view.settings.y<.5 || mpp<360.) && view.selection.z<.5);
+    let shore=surface_shore(p.xy,ll,v,is_world && !ink_only);
     var color=vec3f(0.);
     if !ink_only {color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets,world_dx,world_dy);}
     if ink_only || city_on_natural {
@@ -3846,7 +3887,8 @@ fn ground_pixel(p:vec4f) -> vec4f {
     let world=near_world(p.xy);
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
     let mpp=view.viewport.z*EARTH;
-    let shore=screen_shore(p.xy,ll,world);
+    // The political cache discards mixed pixels and shades them at resolve.
+    let shore=surface_shore(p.xy,ll,world,view.chart_forward.w<=.5);
     let terrain=natural_ground(ll,p.xy,world,shore,vec3f(.50,.48,.40));
     let surface=landscape_relief(terrain.rgb,ll,world,terrain.a,mpp,true);
     let district=district_ground(surface,ll,world,terrain.a,mpp);
@@ -4018,7 +4060,11 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
             // Reuse the geographic pass's projected edge only on an
             // already mixed pixel. Keep the political centre class and
             // basin, including the fast paths for solid land and water.
-            edge.wet=screen_shore(p.xy,ll,world).wet;
+            if shore_paint_enabled(mpp) {
+                edge.wet=canal_shore(footprint_shore(p.xy,shore,mpp),ll).wet;
+            } else {
+                edge.wet=screen_shore(p.xy,ll,world).wet;
+            }
         }
         let terrain=natural_ground(ll,p.xy,world,edge,vec3f(.50,.48,.40));
         wet=terrain.a;
@@ -4080,7 +4126,15 @@ fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
     if view.chart_north.w>.5 {return vec4f(sample.rgb,1.);}
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
     let mpp=view.viewport.z*EARTH;
-    let shore=screen_shore(p.xy,ll,world);
+    // Animated reflections use the coverage already stored with the ground.
+    // Only the current centre class is needed here, even at a mixed bank.
+    var shore:Shore;
+    if shore_paint_enabled(mpp) {
+        let center=screen_water(p.xy);
+        shore=Shore(center,center&3u,sample.a);
+    } else {
+        shore=screen_shore(p.xy,ll,world);
+    }
     let surface=natural_water_color(sample.rgb,ll,world,p.xy,0.,sample.a,mpp,shore);
     let color=theme_grade_color(surface,world,sample.a);
     return vec4f(park_ground(color,ll,world,mpp,shore),1.);

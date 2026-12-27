@@ -1,7 +1,7 @@
 //! The selector and its key use the ordinary floating window stack. Every swatch
 //! is backed by the same sheet as the district table in the renderer.
 use super::{Action, Hit, Mesh, Mode, Ui, floating::Kind};
-use crate::{formal_ui::close_button, skin1900, thematic_map::{Command, atlas::{Choice, Topic, Sheet, SECTIONS, UNKNOWN}}};
+use crate::{formal_ui::close_button, skin1900, thematic_map::{Command, atlas::{Choice, Topic, Sheet, SECTIONS, UNKNOWN, FILTERED, MISSING_FILTERED}}};
 use wwo_map_lab::thematic_overlays::ThematicLayer;
 
 type Rect = [f32; 4];
@@ -137,9 +137,16 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     c.header(Kind::Legend(ui.mode),area,sheet.topic.title(skin.english()),Choice::Clear);
     let x=x+12.;
     let w=w-24.;
-    skin.tab_label(c.text,sheet.topic.source(skin.english()),[x,y+40.,w,22.],p.ivory);
+    let source = sheet.topic.source(skin.english());
+    let scope=if world.atlas_anchors.is_empty() {skin.choose("档案","Registry")} else {skin.choose("全球底图","Base map")};
+    let source_line = if sheet.range.is_some() { format!("{source} · {}", sheet.date) } else { source.to_owned() };
+    skin.tab_label(c.text,&source_line,[x,y+40.,w,22.],p.ivory);
     let info = match &sheet.range {
-        Some(range)=>format!("{}   ·   {range}",sheet.date),
+        Some(range)=>{
+            let coverage = if world.atlas_anchors.is_empty() { skin.choose("档案有记录区","Reported districts") }
+                else { skin.choose("全球有记录区","Global reported districts") };
+            format!("{coverage} · {range}")
+        }
         None if sheet.mapped > 0 => format!("{} · {} {}{}", sheet.date,
             skin.choose("有记录", "Reported"), sheet.mapped.saturating_sub(sheet.missing),
             skin.choose("区", " districts")),
@@ -184,8 +191,8 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         c.pages([x,top,w,28.],page,count,Choice::LegendPage);
         top+=33.;
     }
-    c.m.rect(x+4.,top+5.,23.,16.,UNKNOWN);
-    let scope=if world.atlas_anchors.is_empty() {skin.choose("档案","Registry")} else {skin.choose("全球底图","Base map")};
+    let missing_color = if a.isolate.is_some() { MISSING_FILTERED } else { UNKNOWN };
+    c.m.rect(x+4.,top+5.,23.,16.,missing_color);
     let missing=if sheet.mapped==0 {
         format!("{scope} · {} —",skin.choose("缺测区","Missing"))
     } else {
@@ -200,7 +207,7 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     } else if ui.camera.mpp<crate::flag_territory::FLAG_START_MPP {
         skin.choose("缩小地图显示政区底色","Zoom out for district fills")
     } else if a.isolate.is_some() {
-        skin.choose("深灰为未选档 · 再点选中档取消","Dark gray = filtered out · click again to reset")
+        skin.choose("未选档 · 再点选中档取消","Filtered out · click again to reset")
     } else if sheet.charted.len()==1 {
         skin.choose("有记录的政区均为同一档","One band across reported districts")
     } else if matches!(sheet.topic,Topic::Markets|Topic::Capacity) {
@@ -208,5 +215,9 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     } else {
         skin.choose("仅列有记录档 · 点击筛选 · 悬停查值","Reported bands · click to filter · hover for values")
     };
-    skin.tab_label(c.text,tip,[x,top+29.,w,22.],p.gold);
+    let inset = if a.isolate.is_some() && ui.camera.mpp >= crate::flag_territory::FLAG_START_MPP {
+        c.m.rect(x+4.,top+31.,23.,16.,FILTERED);
+        31.
+    } else { 0. };
+    skin.tab_label(c.text,tip,[x+inset,top+29.,w-inset,22.],p.gold);
 }

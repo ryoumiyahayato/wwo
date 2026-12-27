@@ -127,11 +127,40 @@ struct GlobeEdge {
     pitch:f32,
 }
 impl GlobeEdge {
+    fn projected(ui:&Ui<'_>)->Option<Self> {
+        (ui.camera.level==crate::camera::Level::World).then(||Self {
+            center:ui.camera.projection(ui.size).1.map(|v|v as f32),
+            radius:((1.+ui.camera.blend()*(std::f64::consts::FRAC_PI_2-1.))*crate::camera::EARTH/ui.camera.mpp) as f32,
+            pitch:ui.camera.pitch().cos() as f32,
+        })
+    }
+
     fn contains(self,[x,y,w,h]:[f32;4])->bool {
         let dx=(x+w*0.5-self.center[0]).abs()+w*0.5;
         let dy=((y+h*0.5-self.center[1]).abs()+h*0.5)/self.pitch;
         dx*dx+dy*dy<=self.radius*self.radius
     }
+
+    // Move the outermost corner just inside the projected horizon.
+    // Refuse a remote callout rather than detach a name from its anchor.
+    fn inset(self,area:[f32;4],anchor:[f32;2])->Option<[f32;4]> {
+        if self.contains(area) {return Some(area);}
+        let [x,y,w,h]=area;
+        let dx=x+w*0.5-self.center[0];
+        let dy=y+h*0.5-self.center[1];
+        let u=dx.abs()+w*0.5;
+        let v=dy.abs()+h*0.5;
+        let fraction=1.-(self.radius-1.)/u.hypot(v/self.pitch);
+        let x=x-dx.signum()*(u*fraction).min(dx.abs());
+        let y=y-dy.signum()*(v*fraction).min(dy.abs());
+        let gap=(anchor[0]-anchor[0].clamp(x,x+w)).hypot(anchor[1]-anchor[1].clamp(y,y+h));
+        (gap<=12. && self.contains([x,y,w,h])).then_some([x,y,w,h])
+    }
+}
+
+fn player_point(ui:&Ui<'_>)->Option<[f32;2]> {
+    let [lon,lat]=ui.formal.session?.coordinates.as_slice() else {return None;};
+    ui.camera.project([*lon,*lat],ui.size).map(|p|p.map(|n|n as f32))
 }
 
 fn fade_new(mesh:&mut Mesh,first:usize,alpha:f32) {
@@ -162,17 +191,10 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
     let skin=ui.formal.skin;
     let theme=crate::skin1900::palette();
     let regional=ui.camera.level!=crate::camera::Level::World;
-    let globe=(!regional).then(||GlobeEdge {
-        center:ui.camera.projection(ui.size).1.map(|v|v as f32),
-        radius:((1.+ui.camera.blend()*(std::f64::consts::FRAC_PI_2-1.))*crate::camera::EARTH/ui.camera.mpp) as f32,
-        pitch:ui.camera.pitch().cos() as f32,
-    });
+    let globe=GlobeEdge::projected(ui);
     let overview=ui.mode==Mode::Political && !ui.formal.population_debug;
     let overview_mpp=crate::camera::Camera::overview(ui.size);
-    let player=ui.formal.session.map(|s|s.coordinates.as_slice()).and_then(|point| {
-        let [lon,lat]=point else {return None;};
-        ui.camera.project([*lon,*lat],ui.size).map(|p|p.map(|n|n as f32))
-    });
+    let player=player_point(ui);
     if !regional && overview && ui.labels {
         if let Some([x,y])=player {occupied.push([x-12.,y-29.,24.,31.]);}
     }
@@ -371,7 +393,10 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
             let opacity=if ui.mode==Mode::Economic && !ui.logistics_station_bounds.is_empty() {
                 opacity.max(0.89)
             } else {opacity};
-            let anchor=city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp);
+            let anchor=if overview && globe.is_some_and(|edge|edge.radius<680.) {
+                // A nearby transport diamond is not the city's position.
+                anchor
+            } else {city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp)};
             let plate=Plate {tier,opacity,anchor,chosen};
             let local=local_scale>0. && city_nameplates::urban(map_facilities::symbol(&place.symbol));
             let area=if local || globe.is_some() {
@@ -618,6 +643,8 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     if let Some(country)=ui.country {occupied.push(ui.formal.hud.country_bounds(country,ui.size));}
     if let Some(detail)=ui.transport_detail {occupied.push(detail.floating_rect(ui.formal.hud,ui.size));}
     let projection = ui.camera.point_projection(ui.size);
+    let globe=GlobeEdge::projected(&ui);
+    let player_area=globe.and_then(|_|player_point(&ui)).map(|[x,y]|[x-12.,y-29.,24.,31.]);
     for label in labels(world,&ui,&projection).into_iter().filter(|_|ui.labels) {
         if occupied.len()>label_limit {break;}
         let [x,y]=label.xy;
@@ -629,6 +656,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             let name=skin.country_label_text(label.name);
             let width=(skin.width(&name,0)+16.).clamp(46.,154.);
             let rect=[x-width*0.5,y-12.,width,24.];
+            if globe.is_some_and(|edge|!edge.contains(rect)) || player_area.is_some_and(|pin|intersects(pin,rect)) {continue;}
             if rect[0]<4. || rect[0]+width>w-4. || occupied.iter().any(|&old|intersects(old,rect)) {continue;}
             map.rect(rect[0],rect[1],width,24.,crate::skin1900::alpha(p.shade,220));
             map.rect(rect[0]+3.,rect[1]+23.,width-6.,1.,p.edge);
@@ -642,22 +670,49 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             * if label.rank>3 {1.-crate::camera::smooth(1025.,1250.,m)} else {1.}) as f32;
         {
             let Some(mut layout) = country_labels::layout(ui.formal.skin, label.name, label.xy, label.territory, &projection) else {continue;};
+            let mut capital=None;
             if let Object::Polity(i)=label.object {
                 let polity=&world.polities[i];
                 if !polity.display_only && !polity.capital.is_empty() {
                     if let Some(point)=ui.camera.project(polity.capital_coordinates,ui.size) {
                         // Allow for the sprite outline and the difference
                         // between the polity and place coordinates.
-                        layout.clear_capital(point.map(|v|v as f32),map_markers::PLACE_SIZE*0.5+5.);
+                        let [cx,cy]=point.map(|v|v as f32);
+                        let r=map_markers::PLACE_SIZE*0.5+5.;
+                        layout.clear_capital([cx,cy],r);
+                        capital=Some([cx-r,cy-r,2.*r,2.*r]);
                     }
                 }
             }
             if let Some(territory)=label.territory {
                 layout.fit_ends(territory,ui.camera,ui.size,&occupied);
             }
+            let mut leader=None;
+            if let Some(edge)=globe {
+                let Some(area)=edge.inset(layout.area,label.xy) else {continue;};
+                if area!=layout.area {
+                    if capital.is_some_and(|star|intersects(star,area)) {continue;}
+                    let [u,v,a,b]=area;
+                    let end=[x.clamp(u,u+a),y.clamp(v,v+b)];
+                    if (end[0]-x).hypot(end[1]-y)>1. {
+                        let line=[x.min(end[0])-1.,y.min(end[1])-1.,(x-end[0]).abs()+2.,(y-end[1]).abs()+2.];
+                        if occupied.iter().any(|&old|intersects(old,line))
+                            || player_area.is_some_and(|pin|intersects(pin,line))
+                            || capital.is_some_and(|star|intersects(star,line)) {continue;}
+                        leader=Some((end,line));
+                    }
+                    layout.move_to([u,v]);
+                }
+                if player_area.is_some_and(|pin|intersects(pin,area)) {continue;}
+            }
             let area = layout.area;
             if area[0]<4. || area[0]+area[2]>w-3. || area[1]<0. || area[1]+area[3]>h
                 || occupied.iter().any(|old|intersects(area,*old)) {continue;}
+            if let Some((end,line))=leader {
+                map.line(label.xy,end,2.5,[13,16,19,220]);
+                map.line(label.xy,end,1.,GOLD);
+                occupied.push(line);
+            }
             let start=(labels_mesh.vertices.len(),marker_type.vertices.len());
             layout.draw(&mut labels_mesh, &mut marker_type, selected);
             fade_new(&mut labels_mesh,start.0,alpha);

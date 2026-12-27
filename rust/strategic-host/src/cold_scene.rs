@@ -508,6 +508,7 @@ pub(crate) struct Scene {
     great_walls: great_walls::Walls,
     fixed: Vec<Pose>,
     worksites: worksites::Worksites,
+    site_details: Option<worksites::Details>,
     finishes: Vec<f32>,
     landmarks: BTreeMap<String, usize>,
     heritage: Vec<usize>,
@@ -709,6 +710,7 @@ impl Scene {
             great_walls: great_walls::Walls::new(device, format, grid, water, elevation)?,
             fixed,
             worksites: plan.worksites,
+            site_details: worksites::Details::upload(device, &catalog, &totals),
             finishes,
             heritage,
             traffic,
@@ -1007,6 +1009,13 @@ impl Scene {
                     pass.begin_occlusion_query(slot);
                 }
                 pass.draw_indexed(0..mesh.index_count, 0, range.clone());
+                // Reuse exactly the visible opaque instances, including their
+                // original depth, footprint, finish, workload and fade.
+                if !blended && !sites {
+                    if let Some(details) = &self.site_details {
+                        details.draw(pass, *id, range.clone());
+                    }
+                }
                 if query && sites {
                     pass.end_occlusion_query();
                     slot += 1;

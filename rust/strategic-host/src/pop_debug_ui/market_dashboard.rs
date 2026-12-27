@@ -1,6 +1,6 @@
 //! Published market diagnostics. Quantities always retain their catalogue unit.
 use super::*;
-use super::market_chart::Trend;
+use super::market_chart::{Trend, displayed_amount, price as quantity};
 use std::f32::consts::{FRAC_PI_2,TAU};
 use wwo_map_lab::formal_macro::{MarketScope, TradeBar};
 
@@ -77,11 +77,16 @@ pub(super) fn physical_goods(world:&InitialWorld, global:&BTreeMap<String,Market
 }
 
 fn value(v:Option<f64>) -> String {
-    v.map_or_else(||"—".into(),|v|v.to_string())
+    v.map_or_else(||"—".into(),quantity)
 }
 
 fn pct(value:f64,total:f64)->String {
-    if total>0. {format!("{:.4}%",value/total*100.)} else {"—".into()}
+    if total>0. {
+        let share=value/total*100.;
+        if value>0. && share<0.0001 {"<0.0001%".into()}
+        else if value<0. && share.abs()<0.0001 {">-0.0001%".into()}
+        else {format!("{share:.4}%")}
+    } else {"—".into()}
 }
 
 fn cards(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[(Words,String,Color)]) {
@@ -309,7 +314,7 @@ impl Panel {
             MarketSection::Physical=>{
                 let goods=self.market.area.as_ref().and_then(|a|a.physical.as_ref()).unwrap_or(&data.physical);
                 let sum:Option<f64>=goods.iter().map(|g|g.amount).sum();
-                let amount=sum.map_or_else(||"—".into(),|v|format!("{v:.2}"));
+                let amount=displayed_amount(sum);
                 let label=if self.market.area.is_some() {("日成交额","Daily turnover")} else {("全球日成交额","World daily turnover")};
                 let caption=if data.day==0 {
                     ui.word(("尚未日结 · 成交与仓损待结算 · 日变动需两期成交额","Awaiting first close for turnover and loss · changes require two closes")).to_owned()
@@ -324,7 +329,7 @@ impl Panel {
                 ui.market_note(&caption,heading,palette().gold);
                 if self.details_open {
                     let rows=goods.iter().map(|g|vec![g.name[en as usize].clone(),g.unit.clone(),
-                        value(g.volume),value(g.amount),value(g.loss),value(g.amount.zip(g.previous).map(|(a,b)|a-b))]);
+                        value(g.volume),displayed_amount(g.amount),value(g.loss),displayed_amount(g.amount.zip(g.previous).map(|(a,b)|a-b))]);
                     self.table(ui,table,&[("商品","Good"),("单位","Unit"),("日成交量","Volume"),("日成交额 Fr","Value Fr"),
                         ("仓储损耗","Storage loss"),("日变动 Fr","Change Fr")],&[0.19,0.11,0.17,0.20,0.16,0.17],goods.len(),rows);
                     return;
@@ -395,8 +400,8 @@ impl Panel {
                     let share=g.amount.zip(sum).map_or_else(||"—".into(),|(v,t)|pct(v,t));
                     tooltip(ui,table,p,&[g.name[en as usize].clone(),
                         format!("{} {} {}",ui.word(("日成交量","Volume")),value(g.volume),g.unit),
-                        format!("{} {} Fr  ·  {share}",ui.word(("成交额","Turnover")),value(g.amount)),
-                        format!("{} {} Fr",ui.word(("日变动","Day change")),value(g.amount.zip(g.previous).map(|(a,b)|a-b))),
+                        format!("{} {} Fr  ·  {share}",ui.word(("成交额","Turnover")),displayed_amount(g.amount)),
+                        format!("{} {} Fr",ui.word(("日变动","Day change")),displayed_amount(g.amount.zip(g.previous).map(|(a,b)|a-b))),
                         format!("{} {} {}",ui.word(("仓储损耗","Storage loss")),value(g.loss),g.unit)]);
                 }
             }
@@ -478,10 +483,11 @@ impl Panel {
                     let mut detail=vec![name.clone()];
                     if let Some(q)=q {
                         detail.push(wwo_map_lab::display_currency::currency(polity).localized(q.price_centimes,en));
-                        detail.push(format!("{} {} {unit}",ui.word(("库存","Stock")),q.inventory));
-                        detail.push(format!("{} {}  ·  {} {} {unit}",ui.word(("产量","Output")),q.produced,ui.word(("需求","Demand")),q.demanded));
+                        detail.push(format!("{} {} {unit}",ui.word(("库存","Stock")),quantity(q.inventory)));
+                        detail.push(format!("{} {}  ·  {} {} {unit}",ui.word(("产量","Output")),quantity(q.produced),ui.word(("需求","Demand")),quantity(q.demanded)));
                     }
-                    Bar{name,metric:q.map_or(0.,|r|r.inventory),label:q.map_or_else(||"—".into(),|r|compact(r.inventory,skin,2)),color:TEAL,detail}
+                    Bar{name,metric:q.map_or(0.,|r|r.inventory),label:q.map_or_else(||"—".into(),|r|
+                        if r.inventory.abs()<1. {quantity(r.inventory)} else {compact(r.inventory,skin,2)}),color:TEAL,detail}
                 }).collect();
                 bars(ui,list,&rows,cursor,self.market.section);
             }

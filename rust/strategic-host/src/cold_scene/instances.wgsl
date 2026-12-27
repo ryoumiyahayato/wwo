@@ -73,9 +73,16 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let footprint=select(vec2f(1.),vec2f(.83,.88)+vec2f(.33,.23)*v.zx,wild);
         plan=turn*(plan*footprint);
         let size=1.+select(.34,.64,wild)*v.y;
-        rise=.055+(rise-.055)*size;
+        // Compress the upper whorls of selected conifers, interleaving
+        // short shoulders with intact tips. Broadleaf crowns spread their
+        // highlight over a flatter top. Keep palms and gardens intact.
+        let upper=max(0.,rise-1.47-.58*v.x);
+        let cut=select(0.,select(.16,.41,x.w== -1.)*smoothstep(-.35,.44,v.z),
+            wild && (x.w>=0. || x.w== -1. || x.w== -4.));
+        rise=.055+(rise-.055-upper*cut)*size;
         let facing=turn*(normal.xz/footprint);
-        normal=normalize(vec3f(facing.x,normal.y/size,facing.y));
+        let stretch=size*(1.-select(0.,cut,upper>0.));
+        normal=normalize(vec3f(facing.x,normal.y/stretch,facing.y));
         warmth=clamp((-origin.w-1.)*4.+v.z,-1.,1.);
     }
     let foot = origin.xyz + x.xyz * plan.x + z.xyz * plan.y;
@@ -103,7 +110,9 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // The two static garden values are footprint radii in model
         // space. Only streamed woodland carries leaf phase and snow.
         let garden=raw_x.w<= -16.;
-        let snow=smoothstep(.08,.78,normal.y)*select(z.w,0.,garden);
+        let exposure=floor(z.w*.5);
+        let cover=select(z.w-2.*exposure,0.,garden);
+        let snow=smoothstep(.08,.78,normal.y)*cover;
         var leaves=color.rgb;
         if garden {
             leaves=vec3f(.066,.126,.039)*(.73+1.17*color.g);
@@ -131,9 +140,21 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let pine=x.w== -1.;
         leaves*=mix(select(.60,.74,garden),1.06,crown);
         leaves+=select(vec3f(.053,.068,.019),vec3f(.074,.086,.025),pine)*tip;
+        if !garden {
+            // Mix the grove's slope light with the individual facets.
+            // Keep a cool sky-facing edge above a shaded stand, and a
+            // broader warm plane on sunlit deciduous crowns.
+            let aspect=exposure/32.;
+            let shoulder=smoothstep(.69,1.95,height+.26*warmth);
+            let plane=smoothstep(-.18,.54,sun+.22*aspect);
+            let top=shoulder*(.28+.72*plane);
+            let bounce=mix(vec3f(.022,.042,.045),vec3f(.091,.081,.028),.5+.5*aspect);
+            leaves*=.85+.19*shoulder+.12*aspect;
+            leaves+=top*select(bounce,bounce*vec3f(.76,.94,1.16),pine);
+        }
         let frosted=mix(leaves,vec3f(.49,.556,.584),snow*.89);
         let bounce=select(vec3f(.013,.014,.004),vec3f(.008,.014,.009),garden);
-        let sky=mix(bounce,vec3f(.065,.084,.096),select(z.w,0.,garden));
+        let sky=mix(bounce,vec3f(.065,.084,.096),cover);
         shaded=mix(lit,(frosted+sky)*(light*.81+vec3f(.13,.15,.18)),canopy);
     }
     if raw_x.w<= -16. && raw_z.w>0. {
