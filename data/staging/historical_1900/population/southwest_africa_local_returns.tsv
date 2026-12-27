@@ -11,3 +11,159 @@ gap:walvis_bay	walvis_harbour	Walfischbai	Kirche	1		1901年版	https://archive.o
 gap:walvis_bay	walvis_harbour	Walfischbai	Schule	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n216/mode/1up	Fitzner p.203	沿用原表历史分类，仅限港埠条目，未将原报种族名称接入正式
 gap:walvis_bay		Walfischbai und Sandfontein	Topnar und Bergdamara	700		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up	Fitzner p.204	约数，多住Sandfontein，日间赴港工作，非全港人口
 gap:walvis_bay	walvis_harbour	Rheinische Missions-Gesellschaft	当地会众	300		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up	Fitzner p.204	约数，教会在1880年设站，不与聚落合计
+cshapes_gw_565	swa_01_01	Avis	Deutsche	10		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n182/mode/1up	Fitzner p.169	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_02	Döbra	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n182/mode/1up	Fitzner p.169	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_03	Brakwater	Deutsche	6		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n182/mode/1up	Fitzner p.169	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_04	Ongeama	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n182/mode/1up	Fitzner p.169	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_05	Otyiseva	Deutsche	7		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n182/mode/1up	Fitzner p.169	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_06	Seeis	Deutsche	10		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_06	Seeis	Kapländer	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_07	Hohewarte	Deutsche	10		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_07	Hohewarte	Kapländer	54		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_07	Hohewarte	zusammen	64		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	仅原列各类之和
+cshapes_gw_565	swa_01_08	Schafsfluß	Deutsche	7		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_08	Schafsfluß	Engländer	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_08	Schafsfluß	Kapländer	34		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_08	Schafsfluß	zusammen	43		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	仅原列各类之和
+cshapes_gw_565	swa_01_09	Heusis	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_10	Frauenstein	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_11	Hatsamas	Deutsche	7		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_12	Aris	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_13	Haris	Deutsche	5		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_13	Haris	Engländer	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_13	Haris	Kapländer	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_13	Haris	zusammen	10		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n183/mode/1up	Fitzner p.170	仅原列各类之和
+cshapes_gw_565	swa_01_14	Vaalgras	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_14	Vaalgras	Engländer	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_15	Rehoboth	会众	959		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	教站所辖，非本镇居民合计
+cshapes_gw_565	swa_01_15	Rehoboth	教员	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	原报任职人员
+cshapes_gw_565	swa_01_15	Rehoboth	长老	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	原报任职人员
+cshapes_gw_565	swa_01_16	Nauchas	Deutsche	5		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_17	Hoakhanas	Deutsche	5		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_17	Hoakhanas	会众	300		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n185/mode/1up	Fitzner p.172	原报约数
+cshapes_gw_565	swa_01_18	Kowas	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n185/mode/1up	Fitzner p.172	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_19	Okahandja	Deutsche	36		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n185/mode/1up	Fitzner p.172	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_19	Okahandja	Kapländer	7		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n185/mode/1up	Fitzner p.172	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_19	Okahandja	Ovaherero	900		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n185/mode/1up	Fitzner p.172	原报约数
+cshapes_gw_565	swa_01_19	Okahandja	Hottentotten	100		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n185/mode/1up	Fitzner p.172	原报约数
+cshapes_gw_565	swa_01_19	Okahandja	Bergdamara	100		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n185/mode/1up	Fitzner p.172	原报约数
+cshapes_gw_565	swa_01_19	Okahandja	辖区会众	1320		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up	Fitzner p.173	含附属四站
+cshapes_gw_565	swa_01_19	Okahandja	驻地会众	600		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up	Fitzner p.173	属前项内数
+cshapes_gw_565	swa_01_20	Groß-Barmen	Deutsche	13		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up	Fitzner p.173	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_21	Okombahe	Engländer	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up	Fitzner p.173	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_22	Otyiosazu	Deutsche	6		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n187/mode/1up	Fitzner p.174	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_22	Otyiosazu	Ovaherero und Ovambandjeru	500		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n187/mode/1up	Fitzner p.174	原报约数
+cshapes_gw_565	swa_01_22	Otyiosazu	会众	360		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n187/mode/1up	Fitzner p.174	原报farbige Christen，另有教站
+cshapes_gw_565	swa_01_23	Ababis	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n187/mode/1up	Fitzner p.174	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_24	Gobabis	Deutsche	31		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n187/mode/1up	Fitzner p.174	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_25	Epukiro	Deutsche	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_26	Guikas	Deutsche	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_27	Groß-Zachas	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_28	Otjihaënena	Deutsche	5		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_28	Otjihaënena	辖区会众	114		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	含四附站
+cshapes_gw_565	swa_01_28	Otjihaënena	传道员	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	会众内数
+cshapes_gw_565	swa_01_28	Otjihaënena	本地教员	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	会众内数
+cshapes_gw_565		Aub	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	身份类别按原报，非全地人口
+cshapes_gw_565		Aub	Engländer	8		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_29	Witvley	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_30	Oas	Deutsche	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_31	Aminuis	Deutsche	6		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	身份类别按原报，非全地人口
+cshapes_gw_565	swa_01_32	Lehmwater	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up	Fitzner p.175	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_01	Gibeon	Deutsche	49		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up	Fitzner p.176	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_01	Gibeon	Amerikaner	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up	Fitzner p.176	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_02	Marienthal	Deutsche	15		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up	Fitzner p.176	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_02	Marienthal	Transvaal-Boeren	14		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up	Fitzner p.176	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_02	Marienthal	Nama (Haubese) / Bastards / Bergdamara	150		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up	Fitzner p.176	原报合计约数
+cshapes_gw_565	swa_02_04	Grootfontein	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up	Fitzner p.177	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_04	Grootfontein	Portugiese	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up	Fitzner p.177	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_04	Grootfontein	Kapländer	9		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up	Fitzner p.177	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_04	Grootfontein	zusammen	12		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up	Fitzner p.177	仅原列各类之和
+cshapes_gw_565	swa_02_05	Kleinfontein	Kapländer	26		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up	Fitzner p.178	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_06	Gokhas	Deutsche	5		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up	Fitzner p.178	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_06	Gokhas	会众	277		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up	Fitzner p.178	原列farbige Gemeindemitglieder
+cshapes_gw_565	swa_02_07	Rietmond	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up	Fitzner p.178	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_08	Nomtsas	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up	Fitzner p.178	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_08	Nomtsas	Hottentotten / Damaras等	70		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up	Fitzner p.178	原报约数
+cshapes_gw_565	swa_02_09	Seeskameelboom	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_09	Seeskameelboom	Engländer	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_09	Seeskameelboom	Italiener	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_09	Seeskameelboom	ohne Nation	9		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_09	Seeskameelboom	zusammen	12		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	仅原列各类之和
+cshapes_gw_565	swa_02_10	Garris	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_10	Garris	ohne Nation	11		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_11	Klein-Garris	Transvaal-Boeren	8		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_12	Karrichab	Kapländer	10		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_13	Turlosie	Kapländer	8		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_14	Gorab	Deutsche	6		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_15	Packriem	Deutsche	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_16	Swartmodder	Kapländer	12		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_17	Kameelhaar	Kapländer	17		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_18	Gaus	Kapländer	21		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_19	Rietkuil	Kapländer	12		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_20	Pezip	Deutsche	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_20	Pezip	Engländer	15		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_20	Pezip	ohne Nation	15		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_20	Pezip	zusammen	34		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	仅原列各类之和
+cshapes_gw_565	swa_02_21	Arahoab	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_22	Liedfontein	Deutsche	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_22	Liedfontein	Kapländer	5		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_23	Nam	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_24	Urusis	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_02_25	Kuis	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n192/mode/1up	Fitzner p.179	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_01	Keetmanshoop	Deutsche	176		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n193/mode/1up	Fitzner p.180	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_01	Keetmanshoop	Engländer	14		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n193/mode/1up	Fitzner p.180	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_01	Keetmanshoop	Kapländer	32		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n193/mode/1up	Fitzner p.180	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_01	Keetmanshoop	zusammen	222		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n193/mode/1up	Fitzner p.180	仅原列各类之和
+cshapes_gw_565	swa_03_01	Keetmanshoop	Hottentotten und Bastards	1200		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n193/mode/1up	Fitzner p.180	两组合报约数，称几乎全为基督徒
+cshapes_gw_565	swa_03_01	Keetmanshoop	会众	1100		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n193/mode/1up	Fitzner p.180	原列farbige Mitglieder
+cshapes_gw_565	swa_03_02	Warmbad	Deutsche	18		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up	Fitzner p.181	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_02	Warmbad	Engländer	22		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up	Fitzner p.181	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_02	Warmbad	Kapländer	141		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up	Fitzner p.181	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_02	Warmbad	Schweden	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up	Fitzner p.181	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_02	Warmbad	zusammen	182		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up	Fitzner p.181	仅原列各类之和
+cshapes_gw_565	swa_03_02	Warmbad	Nama (Bondelzwarts)	300		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up	Fitzner p.181	原报约数
+cshapes_gw_565	swa_03_02	Warmbad	会众	500		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up	Fitzner p.181	原报约数
+cshapes_gw_565	swa_03_03	Dawignab	Deutsche	15		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_03	Dawignab	Engländer	12		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_03	Dawignab	Kapländer	39		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_03	Dawignab	zusammen	66		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	仅原列各类之和
+cshapes_gw_565	swa_03_04	Ukamas	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_04	Ukamas	Kapländer	31		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_04	Ukamas	Schweizer	5		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_04	Ukamas	zusammen	39		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	仅原列各类之和
+cshapes_gw_565	swa_03_05	Rietfontein	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_06	Hasuur	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_06	Hasuur	Kapländer	84		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_06	Hasuur	zusammen	87		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	仅原列各类之和
+cshapes_gw_565	swa_03_07	Stolzenfels	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_08	Ramansdrift	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n195/mode/1up	Fitzner p.182	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_10	Bethanien	Deutsche	29		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n196/mode/1up	Fitzner p.183	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_10	Bethanien	Engländer	35		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n196/mode/1up	Fitzner p.183	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_10	Bethanien	Kapländer	38		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n196/mode/1up	Fitzner p.183	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_10	Bethanien	Schweden	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n196/mode/1up	Fitzner p.183	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_10	Bethanien	zusammen	103		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n196/mode/1up	Fitzner p.183	仅原列各类之和
+cshapes_gw_565	swa_03_10	Bethanien	Hottentotten	1500		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n196/mode/1up	Fitzner p.183	原报约数
+cshapes_gw_565	swa_03_10	Bethanien	会众	1100		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up	Fitzner p.184	原列farbige Mitglieder
+cshapes_gw_565	swa_03_11	Inachab	Deutsche	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up	Fitzner p.184	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_11	Inachab	Bastards / Hottentotten / Buschleute / Bergdamara	60		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up	Fitzner p.184	原报约数
+cshapes_gw_565	swa_03_12	Gueis	Engländer	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up	Fitzner p.184	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_12	Gueis	Hottentotten und Bastards	40		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up	Fitzner p.184	原报约数
+cshapes_gw_565	swa_03_13	Sandverhaar	Transvaal-Boeren	25		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up	Fitzner p.184	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_13	Sandverhaar	Bastards / Hottentotten / Damaras	70		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up	Fitzner p.184	原报约数
+cshapes_gw_565	swa_03_14	Pavianskranz	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n198/mode/1up	Fitzner p.185	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_14	Pavianskranz	Boeren	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n198/mode/1up	Fitzner p.185	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_14	Pavianskranz	Hottentotten等	30		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n198/mode/1up	Fitzner p.185	原报约数
+cshapes_gw_565	swa_03_15	Tsarachaibis	Boeren	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n198/mode/1up	Fitzner p.185	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_15	Tsarachaibis	Hottentotten / Buschleute等	20		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n198/mode/1up	Fitzner p.185	原报约数
+cshapes_gw_565	swa_03_16	Konyas	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n198/mode/1up	Fitzner p.185	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_16	Konyas	Engländer	7		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n198/mode/1up	Fitzner p.185	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_16	Konyas	Hottentotten / Buschleute / Damaras	100		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n198/mode/1up	Fitzner p.185	原报约数
+cshapes_gw_565	swa_03_17	Seeheim	Engländer	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n198/mode/1up	Fitzner p.185	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_18	Berseba	Engländer	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up	Fitzner p.186	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_18	Berseba	Khauas	800	1000	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up	Fitzner p.186	原报近似区间，与138页Khauas被驱散记载存在口径疑问
+cshapes_gw_565	swa_03_18	Berseba	会众	1138		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up	Fitzner p.186	含受洗儿童的原列farbige Gemeindemitglieder
+cshapes_gw_565	swa_03_18	Berseba	领圣餐资格	440		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up	Fitzner p.186	资格人数非实到
+cshapes_gw_565	swa_03_19	Koes	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n200/mode/1up	Fitzner p.187	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_20	Kabus	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n200/mode/1up	Fitzner p.187	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_21	Kubub	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n200/mode/1up	Fitzner p.187	身份类别按原报，非全地人口
+cshapes_gw_565	swa_03_23	Lüderitzbucht	Deutsche	10		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n200/mode/1up	Fitzner p.187	身份类别按原报，非全地人口

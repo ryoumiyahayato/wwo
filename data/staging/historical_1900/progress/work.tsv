@@ -3328,3 +3328,9 @@ south_african_republic	人物	部分有据	正在进行	行政委员会与副总
 orange_free_state	组织	部分有据	正在进行	行政机关、战时人员及军职	organizations/orange_free_state_executive.json | milestones/orange_free_state_executive.json	布隆方丹未找到正式地区绑定
 orange_free_state	人物	部分有据	正在进行	行政机关、战时人员及军职	characters/orange_free_state_executive.json | milestones/orange_free_state_executive.json	布隆方丹未找到正式地区绑定
 orange_free_state	军事	部分有据	正在进行	行政机关、战时人员及军职	military/orange_free_state_executive.json | milestones/orange_free_state_executive.json	布隆方丹未找到正式地区绑定
+cshapes_gw_565	人口	部分有据	正在进行	温得和克、吉贝翁、基特曼斯胡普三区聚落及附站会众	population/southwest_africa_local_returns.tsv | geography/southwest_africa_places.tsv	原报国籍、所在群体及教站会员互含
+cshapes_gw_565	政治	部分有据	正在进行	三区区署、驻地、教站、水站和农场名录	geography/southwest_africa_places.tsv	地物按原书区章关联，非新增行政区
+cshapes_gw_565	资源	部分有据	正在进行	Sandfontein周边水文、植被及牲畜饮水	resources/kalahari_sandfontein_{locators,x1}.tsv	旱季调查及邻地证据不外推全区
+cshapes_gw_565	交通	部分有据	正在进行	Sandfontein及附近考察旱路	transport/kalahari_sandfontein_journey.tsv	考察行程不作常年班期
+cshapes_gw_571	资源	部分有据	正在进行	Sandfontein周边水文、植被及牲畜饮水	resources/kalahari_sandfontein_{locators,x1}.tsv	旱季调查及邻地证据不外推全区
+cshapes_gw_571	交通	部分有据	正在进行	Sandfontein及附近考察旱路	transport/kalahari_sandfontein_journey.tsv	考察行程不作常年班期
