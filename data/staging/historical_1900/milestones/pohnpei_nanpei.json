@@ -1,0 +1,153 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:pohnpei",
+  "reference_scope_zh": "殖民当局确认土地不代表当地头衔继承争议解决。1899、1900、1901年各按实际节点记载。",
+  "source_notes_zh": "hahl为哈尔《Governor in New Guinea》1980年英译本。napi为Paul Ehrlich在《More Pacific Islands Portraits》1978年版第八章的南佩传记。luelen为当地作者Luelen Bernart所著《The Book of Luelen》1977年本及配套注释卷。gotha为1900年《哥达年鉴》。",
+  "sources": {
+    "napi": "https://hdl.handle.net/1885/114784",
+    "luelen": "https://hdl.handle.net/1885/114853"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_pohnpei_american_board",
+      "name_zh": "基蒂允许美国公理会设站",
+      "stage": "mission_permission",
+      "organization_ids": [
+        "organization:fsm_kiti",
+        "organization:abcfm"
+      ],
+      "person_ids": [
+        "person:historical_nanku_of_kiti"
+      ],
+      "scope_zh": "南库同意在当地设站，与最高首领意见有别。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "date": "1852"
+    },
+    {
+      "record_id": "history:pg_pohnpei_nanku",
+      "name_zh": "南库签署土地遗嘱",
+      "stage": "will",
+      "organization_ids": [
+        "organization:fsm_kiti"
+      ],
+      "person_ids": [
+        "person:historical_nanku_of_kiti",
+        "person:historical_henry_nanpei"
+      ],
+      "scope_zh": "据南佩家族和传记。与传统头衔有关的土地继承仍有争议。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "date": "1863-05-27"
+    },
+    {
+      "record_id": "history:pg_pohnpei_oa",
+      "name_zh": "奥阿冲突与外籍传教士离岛",
+      "stage": "mission_interruption",
+      "organization_ids": [
+        "organization:fsm_oa_school",
+        "organization:abcfm",
+        "organization:fsm_madolenihmw"
+      ],
+      "person_ids": [],
+      "scope_zh": "西班牙当局拟在新教堂附近建教堂及兵舍，引发冲突。外籍传教士随后被迫离岛。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "date": "1890"
+    },
+    {
+      "record_id": "history:pg_pohnpei_pidal",
+      "name_zh": "西班牙总督承认南佩土地要求",
+      "stage": "documentary_recognition",
+      "organization_ids": [
+        "organization:fsm_nanpei_farms"
+      ],
+      "person_ids": [
+        "person:historical_henry_nanpei"
+      ],
+      "scope_zh": "西班牙总督皮达尔所出文件，未消除当地争议。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "date": "1896"
+    },
+    {
+      "record_id": "history:pg_pohnpei_family_detention",
+      "name_zh": "南佩及家属被拘",
+      "stage": "detention",
+      "organization_ids": [
+        "organization:fsm_kiti"
+      ],
+      "person_ids": [
+        "person:historical_henry_nanpei",
+        "person:historical_caroline_santos_nanpei"
+      ],
+      "scope_zh": "据传记，美西战争爆发后以间谍嫌疑拘押，不据此认定指控成立。",
+      "source_ids": [
+        "napi"
+      ],
+      "date": "1898"
+    },
+    {
+      "record_id": "history:pg_pohnpei_ant",
+      "name_zh": "哈尔确认南佩对安特环礁的独有权",
+      "stage": "colonial_recognition",
+      "organization_ids": [
+        "organization:fsm_nanpei_farms"
+      ],
+      "person_ids": [
+        "person:historical_henry_nanpei",
+        "person:historical_albert_hahl"
+      ],
+      "scope_zh": "埃利希所列日期与卢埃伦注释卷的1899年协议相参，日后仍有争讼。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "date": "1899-12-16"
+    },
+    {
+      "record_id": "history:pg_pohnpei_mission_return",
+      "name_zh": "美国公理会传教士重返波纳佩",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:abcfm",
+        "organization:fsm_rohn_kiti_church"
+      ],
+      "person_ids": [
+        "person:historical_henry_nanpei"
+      ],
+      "scope_zh": "传记据教会记录称新教堂、主日学校与礼拜已经运行，不能据回访日定建堂日。",
+      "source_ids": [
+        "napi"
+      ],
+      "date": "1900-09-27"
+    },
+    {
+      "record_id": "history:pg_pohnpei_truk",
+      "name_zh": "南佩参与特鲁克调解",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_henry_nanpei",
+        "person:historical_albert_hahl"
+      ],
+      "scope_zh": "卢埃伦正文第67章记1902年，注释卷据哈尔本人报告改定1901年1月，埃利希亦记1901年。",
+      "source_ids": [
+        "luelen",
+        "napi"
+      ],
+      "date": "1901-01"
+    }
+  ]
+}

@@ -1,0 +1,248 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:pohnpei",
+  "reference_scope_zh": "地方首领辖区、学校、教会和家庭经营分列。哈尔第62至71页的地名与卢埃伦当地记述并存。科斯雷学校属异岛参照。",
+  "source_notes_zh": "hahl为哈尔《Governor in New Guinea》1980年英译本。napi为Paul Ehrlich在《More Pacific Islands Portraits》1978年版第八章的南佩传记。luelen为当地作者Luelen Bernart所著《The Book of Luelen》1977年本及配套注释卷。gotha为1900年《哥达年鉴》。",
+  "sources": {
+    "hahl": "https://hdl.handle.net/1885/114827",
+    "napi": "https://hdl.handle.net/1885/114784",
+    "luelen": "https://hdl.handle.net/1885/114853"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:fsm_kiti",
+      "name_zh": "基蒂首领辖区",
+      "name_original": "Kiti",
+      "kind": "chiefdom",
+      "scope_zh": "据哈尔第62至67页及南佩传记，南佩家族活跃于龙基蒂。南佩的头衔与南马尔基、南尼肯两位首领有别。",
+      "source_ids": [
+        "hahl",
+        "napi",
+        "luelen"
+      ],
+      "scope_note_zh": "地方政治组织候选，不作德属行政区或独立国家。"
+    },
+    {
+      "organization_id": "organization:fsm_madolenihmw",
+      "name_zh": "马多莱尼姆首领辖区",
+      "name_original": "Madolenihmw",
+      "kind": "chiefdom",
+      "scope_zh": "据哈尔第62至67页及南佩传记，哈尔记作Metalanim。奥阿教会学校所在辖地，1890年西班牙驻军与当地人冲突。",
+      "source_ids": [
+        "hahl",
+        "napi",
+        "luelen"
+      ],
+      "scope_note_zh": "地方政治组织候选，不作德属行政区或独立国家。"
+    },
+    {
+      "organization_id": "organization:fsm_uh",
+      "name_zh": "乌首领辖区",
+      "name_original": "Uh",
+      "kind": "chiefdom",
+      "scope_zh": "据哈尔第62至67页及南佩传记，哈尔记作U。前任统治者去世后，两派曾分别支持不同继承人。",
+      "source_ids": [
+        "hahl",
+        "napi",
+        "luelen"
+      ],
+      "scope_note_zh": "地方政治组织候选，不作德属行政区或独立国家。"
+    },
+    {
+      "organization_id": "organization:fsm_not",
+      "name_zh": "诺特首领辖区",
+      "name_original": "Not",
+      "kind": "chiefdom",
+      "scope_zh": "据哈尔第62至67页及南佩传记，哈尔回访的北部辖地之一。",
+      "source_ids": [
+        "hahl",
+        "napi",
+        "luelen"
+      ],
+      "scope_note_zh": "地方政治组织候选，不作德属行政区或独立国家。"
+    },
+    {
+      "organization_id": "organization:fsm_jakoij",
+      "name_zh": "雅科伊首领辖区",
+      "name_original": "Jakoij",
+      "kind": "chiefdom",
+      "scope_zh": "据哈尔第62至67页及南佩传记，可由驻地划艇到达。哈尔访北部首领时曾到访。",
+      "source_ids": [
+        "hahl",
+        "napi",
+        "luelen"
+      ],
+      "scope_note_zh": "地方政治组织候选，不作德属行政区或独立国家。"
+    },
+    {
+      "organization_id": "organization:fsm_awak",
+      "name_zh": "阿瓦克首领辖区",
+      "name_original": "Awak",
+      "kind": "local_district",
+      "scope_zh": "据哈尔第62至67页及南佩传记，位于乌区，哈尔记作Auak，对乌区统治者保有一定独立性。",
+      "source_ids": [
+        "hahl",
+        "napi",
+        "luelen"
+      ],
+      "scope_note_zh": "地方政治组织候选，不作德属行政区或独立国家。",
+      "within_id": "organization:fsm_uh"
+    },
+    {
+      "organization_id": "organization:fsm_peleker",
+      "name_zh": "佩莱克尔首领辖区",
+      "name_original": "Peleker",
+      "kind": "local_district",
+      "scope_zh": "据哈尔第62至67页及南佩传记，位于雅科伊，据哈尔有一定自主地位。",
+      "source_ids": [
+        "hahl",
+        "napi",
+        "luelen"
+      ],
+      "scope_note_zh": "地方政治组织候选，不作德属行政区或独立国家。",
+      "within_id": "organization:fsm_jakoij"
+    },
+    {
+      "organization_id": "organization:abcfm",
+      "name_zh": "美国公理会海外传道部",
+      "name_original": "American Board of Commissioners for Foreign Missions",
+      "kind": "foreign_mission_board",
+      "scope_zh": "波纳佩当地通常称波士顿传道会。1852年获准在基蒂设站。1890年冲突后驻岛传教士被迫离去，重返在1900年9月。",
+      "source_ids": [
+        "napi",
+        "luelen",
+        "hahl"
+      ],
+      "aliases": [
+        "American Board",
+        "Boston Mission",
+        "ABCFM"
+      ],
+      "identity_scope_zh": "共用总会键，不把分散学校、传教士与本地活动圈视为同一成员表。"
+    },
+    {
+      "organization_id": "organization:fsm_oa_school",
+      "name_zh": "奥阿教会学校",
+      "name_original": "Oa mission school",
+      "kind": "mission_school",
+      "scope_zh": "马多莱尼姆的学校，从波纳佩各教会和外岛收生，南佩在此求学。1890年冲突时原校遭毁，此后计划另办。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "parent_id": "organization:abcfm",
+      "locality_id": "organization:fsm_madolenihmw",
+      "opening_scope_zh": "只收旧校，未发现元旦前复校日。"
+    },
+    {
+      "organization_id": "organization:fsm_rohn_kiti_church",
+      "name_zh": "龙基蒂新教教堂",
+      "name_original": "Rohn Kiti church",
+      "kind": "local_church",
+      "scope_zh": "南佩出资购买木材、镀锌屋面与钟。1900年9月返岛的传教士另记主日学校和礼拜。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "locality_id": "organization:fsm_kiti",
+      "benefactor_id": "person:historical_henry_nanpei",
+      "opening_scope_zh": "新教堂具体竣工年月未详。"
+    },
+    {
+      "organization_id": "organization:fsm_protestant_leaders",
+      "name_zh": "波纳佩本地新教领袖",
+      "name_original": "Ponapean Protestant leadership",
+      "kind": "informal_network",
+      "scope_zh": "外籍传教士离岛期间，南佩与四名同伴维系当地教会联系。成员分处基蒂、马多莱尼姆和乌区。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "participants": [
+        "person:historical_henry_nanpei",
+        "person:historical_luelen_bernart",
+        "person:historical_pohnpei_david",
+        "person:historical_pohnpei_ettekar",
+        "person:historical_pohnpei_william_mwand"
+      ],
+      "identity_scope_zh": "据传记第139至140页的人际联系，不假设正式社团或常设职务。"
+    },
+    {
+      "organization_id": "organization:fsm_kiti_girls_school",
+      "name_zh": "基蒂女校",
+      "name_original": "Girls’ school, Kiti",
+      "kind": "local_school",
+      "scope_zh": "哈尔第66页记南佩之妻主持，未给正式校名、人数及授课语言。",
+      "source_ids": [
+        "hahl",
+        "napi",
+        "luelen"
+      ],
+      "locality_id": "organization:fsm_kiti",
+      "head_id": "person:historical_caroline_santos_nanpei"
+    },
+    {
+      "organization_id": "organization:fsm_kiti_boys_school",
+      "name_zh": "基蒂男校",
+      "name_original": "Boys’ school, Kiti",
+      "kind": "local_school",
+      "scope_zh": "哈尔同时记由一名当地助手负责，未给姓名，不据传记中的教会人员推任。",
+      "source_ids": [
+        "hahl"
+      ],
+      "locality_id": "organization:fsm_kiti"
+    },
+    {
+      "organization_id": "organization:fsm_nanpei_farms",
+      "name_zh": "南佩家族农牧场",
+      "name_original": "Henry Nanpei’s estate",
+      "kind": "estate",
+      "scope_zh": "龙基蒂和安特环礁阿鲁岛种植椰树，另养源自波士顿传道会的牛群。西、德两政府的土地确认与当地头衔土地惯例有争议。",
+      "source_ids": [
+        "hahl",
+        "napi",
+        "luelen"
+      ],
+      "operator_id": "person:historical_henry_nanpei",
+      "locality_id": "organization:fsm_kiti"
+    },
+    {
+      "organization_id": "organization:fsm_nanpei_stores",
+      "name_zh": "南佩商栈",
+      "name_original": "Nanpei’s stores",
+      "kind": "merchant_establishments",
+      "scope_zh": "基蒂与圣地亚哥商栈，经营椰干等货品。1890年有日本雇员，1892年另聘秘书。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "operator_id": "person:historical_henry_nanpei"
+    },
+    {
+      "organization_id": "organization:fsm_pohnpei_capuchins",
+      "name_zh": "波纳佩嘉布遣会传教站",
+      "name_original": "Capuchin Mission, Ponape",
+      "kind": "mission",
+      "scope_zh": "在西班牙原设防聚落内。1899年交接时哈尔拜访负责人，并请其参与地方沟通。",
+      "source_ids": [
+        "hahl",
+        "luelen"
+      ],
+      "superior_id": "person:historical_jose_de_tirapu"
+    },
+    {
+      "organization_id": "organization:fsm_kosrae_mission",
+      "name_zh": "科斯雷传教站师资学校",
+      "name_original": "Boston Mission assistants’ school, Kusaie",
+      "kind": "training_school",
+      "scope_zh": "哈尔与森夫特途中访问，校址在莱莱对面，训练赴密克罗尼西亚各岛传教的人手。",
+      "source_ids": [
+        "hahl"
+      ],
+      "parent_id": "organization:abcfm",
+      "place_original": "Kusaie",
+      "scope_note_zh": "异岛参照，非波纳佩本岛学校。"
+    }
+  ]
+}

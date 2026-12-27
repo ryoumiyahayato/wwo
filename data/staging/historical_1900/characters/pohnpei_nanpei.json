@@ -1,0 +1,221 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:pohnpei",
+  "reference_scope_zh": "当地作者卢埃伦本人和南佩家族见译本第4至6页、第66至67章及注释卷。埃利希第135至143页补当地社会地位与教会经历。哈尔第66页记学校分工。",
+  "source_notes_zh": "hahl为哈尔《Governor in New Guinea》1980年英译本。napi为Paul Ehrlich在《More Pacific Islands Portraits》1978年版第八章的南佩传记。luelen为当地作者Luelen Bernart所著《The Book of Luelen》1977年本及配套注释卷。gotha为1900年《哥达年鉴》。",
+  "sources": {
+    "napi": "https://hdl.handle.net/1885/114784",
+    "luelen": "https://hdl.handle.net/1885/114853",
+    "hahl": "https://hdl.handle.net/1885/114827"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_henry_nanpei",
+      "name_zh": "亨利·南佩",
+      "name_original": "Henry Nanpei",
+      "related_organization_ids": [
+        "organization:fsm_kiti",
+        "organization:fsm_oa_school",
+        "organization:fsm_rohn_kiti_church",
+        "organization:fsm_protestant_leaders",
+        "organization:fsm_nanpei_farms",
+        "organization:fsm_nanpei_stores"
+      ],
+      "career_to_opening_zh": "基蒂南尼肯南库与梅里安之子。约十五岁在奥阿学校受教，掌握英语，后学习西班牙语。获基蒂南佩头衔，经营椰园、牛群和商栈，资助龙基蒂新教堂。外籍传教士离岛后组织当地教会联系，1898年因西班牙当局指控为美国侦察而与家人先后被拘。1899年与哈尔接触并解释基蒂的迎宾仪式。",
+      "source_ids": [
+        "napi",
+        "luelen",
+        "hahl"
+      ],
+      "birth_date": "1862",
+      "death_date": "1927",
+      "aliases": [
+        "Nankirounpeinpok",
+        "Nankiraunpeinpok",
+        "Nanpei of Kiti"
+      ],
+      "father_id": "person:historical_nanku_of_kiti",
+      "mother_original": "Meri-An",
+      "spouse_id": "person:historical_caroline_santos_nanpei",
+      "uncertainty_zh": "埃利希传记第135至142页记教书，哈尔第66页记主持讲道，卢埃伦第66章第7节说帮助教员但本人不是教员。保留实际活动，不授学校或圣职。",
+      "post_opening_zh": "1901年协助调停特鲁克纷争，土地争议持续多年。1912年获一批地契。去世后获称Sou Puai。"
+    },
+    {
+      "person_id": "person:historical_caroline_santos_nanpei",
+      "name_zh": "卡罗琳·桑托斯",
+      "name_original": "Caroline Santos",
+      "related_organization_ids": [
+        "organization:fsm_kiti_girls_school"
+      ],
+      "career_to_opening_zh": "在奥阿结识南佩，婚后主持基蒂女校。哈尔回忆曾到其家作客并记其英语能力。父亲曾在龙基蒂教会任职。",
+      "source_ids": [
+        "luelen",
+        "napi",
+        "hahl"
+      ],
+      "birth_date": "1858-01-19",
+      "death_date": "1948",
+      "aliases": [
+        "Karolain"
+      ],
+      "spouse_id": "person:historical_henry_nanpei",
+      "father_id": "person:historical_narcissus_santos",
+      "source_scope_zh": "生卒分别见《卢埃伦之书》第66章第6节及注释卷第66章注7。由哈尔的南佩之妻与当地家族叙述互证。"
+    },
+    {
+      "person_id": "person:historical_luelen_bernart",
+      "name_zh": "卢埃伦·贝尔纳特",
+      "name_original": "Luelen Bernart",
+      "related_organization_ids": [
+        "organization:fsm_kiti",
+        "organization:fsm_protestant_leaders"
+      ],
+      "career_to_opening_zh": "出身基蒂利皮坦氏族。父亲曾持有Tauk头衔。他与南佩是连襟。传记列为南佩在基蒂的教会同伴之一。",
+      "source_ids": [
+        "luelen",
+        "napi"
+      ],
+      "birth_date": "1866-11-28",
+      "aliases": [
+        "Luelen",
+        "Nahlik Lapalap"
+      ],
+      "related_person_id": "person:historical_henry_nanpei",
+      "post_opening_zh": "1934至1946年前后记述波纳佩史，晚年部分章节据称由他口述。译者序据一位受访者记卒于1946年9月，未定卒日。"
+    },
+    {
+      "person_id": "person:historical_nanku_of_kiti",
+      "name_zh": "南库",
+      "name_original": "Nanku",
+      "related_organization_ids": [
+        "organization:fsm_kiti",
+        "organization:abcfm"
+      ],
+      "career_to_opening_zh": "基蒂南尼肯。1852年允许美国传教士设站，1863年5月27日签署遗嘱。南佩以此主张土地继承。",
+      "source_ids": [
+        "luelen",
+        "napi"
+      ],
+      "death_date": "1864",
+      "aliases": [
+        "Nahn Ku"
+      ],
+      "opening_scope_zh": "只记录南佩家族与传教站前史，此名也可作头衔。"
+    },
+    {
+      "person_id": "person:historical_narcissus_santos",
+      "name_zh": "纳西瑟斯·桑托斯",
+      "name_original": "Narcissus de los Santos",
+      "related_organization_ids": [
+        "organization:fsm_rohn_kiti_church"
+      ],
+      "career_to_opening_zh": "菲律宾捕鲸船员，留居波纳佩，从商并在龙基蒂教会任牧师。卡罗琳的父亲。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "aliases": [
+        "Narcissus Tilos Santos",
+        "Narjijo Tiloj Jantoj"
+      ],
+      "opening_scope_zh": "任期不详。"
+    },
+    {
+      "person_id": "person:historical_oliver_nanpei",
+      "name_zh": "奥利弗·南佩",
+      "name_original": "Oliver Nanpei",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "南佩长大成人的儿子中年纪最长。1890年冲突后父亲送他赴夏威夷瓦胡岛卡美哈梅哈预备学校。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ],
+      "father_id": "person:historical_henry_nanpei",
+      "post_opening_zh": "1927年父亲去世后筹建纪念碑。"
+    },
+    {
+      "person_id": "person:historical_pohnpei_david",
+      "name_zh": "基蒂的大卫",
+      "name_original": "David",
+      "related_organization_ids": [
+        "organization:fsm_protestant_leaders",
+        "organization:fsm_kiti"
+      ],
+      "career_to_opening_zh": "埃利希记载南佩组织的地方教会领袖之一。基蒂人，是南佩姻亲。",
+      "source_ids": [
+        "napi"
+      ],
+      "identifying_reference": "Soulik en Mwudok"
+    },
+    {
+      "person_id": "person:historical_pohnpei_ettekar",
+      "name_zh": "埃特卡尔",
+      "name_original": "Ettekar",
+      "related_organization_ids": [
+        "organization:fsm_protestant_leaders",
+        "organization:fsm_madolenihmw"
+      ],
+      "career_to_opening_zh": "埃利希记载南佩组织的地方教会领袖之一。出自莱德克氏族。",
+      "source_ids": [
+        "napi"
+      ],
+      "identifying_reference": "Ledek"
+    },
+    {
+      "person_id": "person:historical_pohnpei_william_mwand",
+      "name_zh": "姆万德的威廉",
+      "name_original": "William of Mwand",
+      "related_organization_ids": [
+        "organization:fsm_protestant_leaders",
+        "organization:fsm_uh"
+      ],
+      "career_to_opening_zh": "埃利希记载南佩组织的地方教会领袖之一。来自乌区姆万德。",
+      "source_ids": [
+        "napi"
+      ],
+      "identifying_reference": "Mwand"
+    },
+    {
+      "person_id": "person:historical_pohnpei_sekine",
+      "name_zh": "塞基内",
+      "name_original": "Sekine",
+      "related_organization_ids": [
+        "organization:fsm_nanpei_stores"
+      ],
+      "career_to_opening_zh": "日本人，1890年受雇在南佩的龙基蒂商栈工作。",
+      "source_ids": [
+        "napi"
+      ],
+      "opening_scope_zh": "未确认汉字写法及留任。"
+    },
+    {
+      "person_id": "person:historical_pohnpei_henry_beaumont",
+      "name_zh": "亨利·博蒙特",
+      "name_original": "Henry Beaumont",
+      "related_organization_ids": [
+        "organization:fsm_nanpei_stores"
+      ],
+      "career_to_opening_zh": "美国人，1892年开始任南佩秘书，亦有人记为簿记员。",
+      "source_ids": [
+        "napi"
+      ],
+      "opening_scope_zh": "未推定元旦仍任。"
+    },
+    {
+      "person_id": "person:historical_jose_de_tirapu",
+      "name_zh": "何塞·德蒂拉普",
+      "name_original": "José de Tirapu",
+      "related_organization_ids": [
+        "organization:fsm_pohnpei_capuchins"
+      ],
+      "career_to_opening_zh": "1899年10月波纳佩嘉布遣会传教站负责人。与哈尔借助拉丁语交谈，曾为其访问北部首领牵线。",
+      "source_ids": [
+        "hahl"
+      ],
+      "aliases": [
+        "Padre Jose de Tirapu"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:pohnpei",
+  "reference_scope_zh": "晚年回忆中的器物未给日期。哈尔在接管后数月所办的修缮和农业不提前确认为元旦完成。",
+  "source_notes_zh": "hahl为哈尔《Governor in New Guinea》1980年英译本。napi为Paul Ehrlich在《More Pacific Islands Portraits》1978年版第八章的南佩传记。luelen为当地作者Luelen Bernart所著《The Book of Luelen》1977年本及配套注释卷。gotha为1900年《哥达年鉴》。",
+  "sources": {
+    "napi": "https://hdl.handle.net/1885/114784",
+    "luelen": "https://hdl.handle.net/1885/114853",
+    "hahl": "https://hdl.handle.net/1885/114827"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_nanpei_palms",
+      "name_zh": "龙基蒂和安特环礁的椰干经营",
+      "stage": "local_production",
+      "organization_ids": [
+        "organization:fsm_nanpei_farms",
+        "organization:fsm_nanpei_stores"
+      ],
+      "person_ids": [
+        "person:historical_henry_nanpei"
+      ],
+      "scope_zh": "南佩在龙基蒂与安特环礁的阿鲁岛种椰。卢埃伦第66章第8节所说约20吨为估量，年份与采收程度不明，不能列为元旦年产。",
+      "source_ids": [
+        "napi",
+        "luelen"
+      ]
+    },
+    {
+      "record_id": "history:pg_nanpei_herd",
+      "name_zh": "教会牛群引入基蒂农场",
+      "stage": "livestock_transfer",
+      "organization_ids": [
+        "organization:abcfm",
+        "organization:fsm_nanpei_farms"
+      ],
+      "person_ids": [
+        "person:historical_henry_nanpei"
+      ],
+      "scope_zh": "哈尔第68页记南佩的牛最初来自波士顿传道会。未记具体转移日、头数或品种。",
+      "source_ids": [
+        "hahl"
+      ]
+    },
+    {
+      "record_id": "history:pg_nanpei_sewing_machine",
+      "name_zh": "南佩家用缝纫机",
+      "stage": "undated_adoption",
+      "organization_ids": [
+        "organization:fsm_nanpei_farms"
+      ],
+      "person_ids": [
+        "person:historical_henry_nanpei",
+        "person:historical_luelen_bernart"
+      ],
+      "scope_zh": "卢埃伦第67章第11节回忆南佩较早取得缝纫机，不能定为全岛首台或元旦前普及。",
+      "source_ids": [
+        "luelen"
+      ]
+    },
+    {
+      "record_id": "history:pg_nanpei_gramophone",
+      "name_zh": "南佩购入留声机",
+      "stage": "undated_adoption",
+      "organization_ids": [],
+      "person_ids": [
+        "person:historical_henry_nanpei",
+        "person:historical_luelen_bernart"
+      ],
+      "scope_zh": "与风琴等物品同载。购买日期不明，未见制作或商业应用。",
+      "source_ids": [
+        "luelen"
+      ]
+    },
+    {
+      "record_id": "history:pg_nanpei_boats",
+      "name_zh": "波纳佩购售小艇",
+      "stage": "undated_distribution",
+      "organization_ids": [
+        "organization:fsm_nanpei_stores"
+      ],
+      "person_ids": [
+        "person:historical_henry_nanpei",
+        "person:historical_luelen_bernart"
+      ],
+      "scope_zh": "当地回忆记南佩向居民售艇，列50至150比索等价位，不确定艇种、年份与是否本地建造。",
+      "source_ids": [
+        "luelen"
+      ]
+    },
+    {
+      "record_id": "history:pg_pohnpei_field",
+      "name_zh": "波纳佩驻地堆土栽培",
+      "stage": "early_administration",
+      "organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_albert_hahl"
+      ],
+      "scope_zh": "哈尔第67至68页记浅薄表土冲蚀，改在堆土上栽种甘薯、蕉和薯蓣。时间为接管初期，未定元旦时完成程度。",
+      "source_ids": [
+        "hahl"
+      ]
+    },
+    {
+      "record_id": "history:pg_pohnpei_repair",
+      "name_zh": "波纳佩官舍修缮工场",
+      "stage": "early_administration",
+      "organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_albert_hahl"
+      ],
+      "scope_zh": "当地人砍运红树林木料，塔加洛工匠承担木工和金工，旧营房底层作工场，另从西班牙沉船回收木板、钉和螺栓。见哈尔第70页。",
+      "source_ids": [
+        "hahl"
+      ]
+    },
+    {
+      "record_id": "history:pg_pohnpei_lighter",
+      "name_zh": "波纳佩建造运木驳船",
+      "stage": "early_administration",
+      "organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_albert_hahl"
+      ],
+      "scope_zh": "当地建10吨驳船运木料、物资，吨位口径未详。与交接时所列帆艇和划艇分开。",
+      "source_ids": [
+        "hahl"
+      ]
+    }
+  ]
+}
