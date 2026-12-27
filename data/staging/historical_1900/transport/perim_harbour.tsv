@@ -1,0 +1,12 @@
+local_task_id	district_id	place	item	amount	unit	detail_zh	printed_page	source
+gap:perim	9244	Murray Point	day beacons	2	mark	白标，岬分两汊。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	NW branch	length	1	mile	主港汊。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	NE branch	length	7	cable	约数，多浅滩。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	Pirie–Lee	entrance width	4.25	cable	两岬间。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	Pirie–Lee	entrance depth	4.5–9	fathom	两侧距岸1链以内另论。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	NW branch	anchorage	5–6	fathom	沙和珊瑚底，近煤栈。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	Pirie and Lee	gas buoys	2	buoy	常白光。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	Harbour	shoal marks	4	buoy	红筒白顶。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	Southern piers	mooring buoys	4	buoy	红色。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	Lee Point	cairns	2	beacon	石堆。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	Harbour	pilot			日间挂引水旗，夜间发蓝光。	235	https://archive.org/details/redseaadenpilot1900/page/n383/mode/1up

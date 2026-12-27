@@ -1,0 +1,7 @@
+local_task_id	district_id	origin	destination	means	tariff_reference	detail_zh	printed_page	source
+gap:perim	9244	Perim	Aden	cable	Aden	通信目的地，不判定各有独立直连海缆。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	Perim	Suez	cable	Aden	通信目的地，不判定各有独立直连海缆。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	Perim	Obokh	cable	Aden	通信目的地，不判定各有独立直连海缆。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	Perim	Asab	cable	Aden	通信目的地，不判定各有独立直连海缆。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	Perim	Massawa	cable	Aden	通信目的地，不判定各有独立直连海缆。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	Perim	Sawakin	cable	Aden	通信目的地，不判定各有独立直连海缆。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up

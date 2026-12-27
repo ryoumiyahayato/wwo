@@ -1,0 +1,8 @@
+local_task_id	district_id	site	tower_ft	focal_height_ft	clear_range_mile	description_zh	printed_page	source
+gap:perim	9244	high light	38	249	22	旋转白光，1分钟周期。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	Obstruction Point	30	85	14	明7秒暗1秒明1秒暗1秒，白光。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	Balfe Point	28	46	5	白色锥形塔，定白光。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	Murray Point lower		34	3	两导灯定白光，隔100码。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	Murray Point upper		44	3	与低灯成对。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	Pirie Point		44	3	定红光。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	coal company wharf				两定白灯垂直排列。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up

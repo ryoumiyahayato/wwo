@@ -1,0 +1,13 @@
+local_task_id	district_id	period	organization_id	item	amount	unit	detail_zh	printed_page	source
+gap:perim	9244	1883	organization:perim_coal_company	west-side concession			亚丁条以1883年记成立，另述取得用地，未定获批及营业日。	14	https://archive.org/details/imperialgazettee05grea/page/14/mode/1up
+gap:perim	9244	1900_book	organization:perim_coal_company	port marks			港灯和浮标由煤公司负责。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	1900_book	organization:perim_coal_company	occasional personnel increment	150	persons	雇员到来间或使常住约700人增加此数，未说明全部用工。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	1900_book	organization:perim_coal_company	Welsh coal	8000–10000	ton	通常库存，未说明吨制。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	1900_book	organization:perim_coal_company	maximum coaling	50–120	ton/h	可不受恶劣天气中断。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	1900_book		condensers			冷凝取水，以船送至舷侧。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	1900_book		water pumping	40	ton/h	泵入船内速率，未报制水产能。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	1900_book		other stores			可供粮食、用品和冰。	234	https://archive.org/details/redseaadenpilot1900/page/n382/mode/1up
+gap:perim	9244	1900_book		salvage			打捞设备和欧洲潜水员。	235	https://archive.org/details/redseaadenpilot1900/page/n383/mode/1up
+gap:perim	9244	1900_book		repairs			可较大规模修船及机器。	235	https://archive.org/details/redseaadenpilot1900/page/n383/mode/1up
+gap:perim	9244	1900_book	organization:uk_eastern_telegraph	cable station			电报站。	233	https://archive.org/details/redseaadenpilot1900/page/n381/mode/1up
+gap:perim	9244	1900_book	organization:uk_lloyds_signals_perim	signals			东南高点信号站。	232	https://archive.org/details/redseaadenpilot1900/page/n380/mode/1up
