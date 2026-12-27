@@ -1,0 +1,4 @@
+task_id	organization_id	year	measure	amount	unit	source
+cshapes_gw_115	organization:su_koloniale_spaarbank	1900	withdrawals_excluded_returning_British_Indian_migrants	40287.54	guilders	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n582/mode/1up
+cshapes_gw_115	organization:su_koloniale_spaarbank	1900	cancelled_books_returning_British_Indian_migrants	117	books	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n582/mode/1up
+cshapes_gw_115	organization:su_koloniale_spaarbank	1900	other_cancelled_books	896	books	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n582/mode/1up
