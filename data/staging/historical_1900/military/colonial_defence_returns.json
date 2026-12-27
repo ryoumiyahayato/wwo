@@ -1,0 +1,584 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "cl00_35": "https://archive.org/details/colonial-office-list-1900/page/n101/mode/1up",
+    "cl00_135": "https://archive.org/details/colonial-office-list-1900/page/n221/mode/1up",
+    "cl00_178": "https://archive.org/details/colonial-office-list-1900/page/n278/mode/1up",
+    "cl00_202": "https://archive.org/details/colonial-office-list-1900/page/n306/mode/1up",
+    "cl01_table": "https://archive.org/details/ldpd_11897910_001/page/n50/mode/1up",
+    "cl01_7": "https://archive.org/details/ldpd_11897910_001/page/n58/mode/1up",
+    "cl01_20": "https://archive.org/details/ldpd_11897910_001/page/n73/mode/1up",
+    "cl01_21": "https://archive.org/details/ldpd_11897910_001/page/n74/mode/1up",
+    "cl01_93": "https://archive.org/details/ldpd_11897910_001/page/n164/mode/1up",
+    "cl01_195": "https://archive.org/details/ldpd_11897910_001/page/n284/mode/1up",
+    "cl01_211": "https://archive.org/details/ldpd_11897910_001/page/n304/mode/1up",
+    "cl01_217": "https://archive.org/details/ldpd_11897910_001/page/n312/mode/1up",
+    "cl01_228": "https://archive.org/details/ldpd_11897910_001/page/n325/mode/1up",
+    "mu_g1": "https://archive.org/details/blue-book-mauritius-1899/page/n112/mode/1up",
+    "mu_g2": "https://archive.org/details/blue-book-mauritius-1899/page/n113/mode/1up",
+    "awm": "https://www.awm.gov.au/collection/C238967",
+    "gay": "https://en.wikipedia.org/wiki/HMQS_Gayundah"
+  },
+  "reference_scope_zh": "cl00、cl01分别为1900、1901年英国殖民部名录，数字为印刷页。合表取后版无页码折页 General Statistics of the Colonies and Dependencies 的 Local Military Forces 栏，注一含民兵、志愿兵和其他常年在册的地方防卫力量。相邻电报栏的1899年末不能用作本栏统一时点。table_persons 为原表人数，不含空栏。各地专章另录同项或异文，未标日期者仅作该版本所载。合表、驻军、部队、预备队与地方警察不得相加。",
+  "vessels": [
+    {
+      "vessel_id": "vessel:qm_gayundah",
+      "task_id": "cshapes_gw_905",
+      "polity_id": "cshapes_gw_905",
+      "name_original": "H.M.Q.S. Gayundah",
+      "name_zh": "盖恩达号",
+      "kind_original": "Third Class Gunboat",
+      "builder_original": "Sir William Armstrong and Co",
+      "laid_down": "1883",
+      "completed": "1884-09",
+      "hull": "steel",
+      "reference_tons": 400,
+      "reference_speed_knots": 10,
+      "reference_complement": 49,
+      "history_zh": "1892年转预备，每年复活节复训。1899年拆下舰尾六英寸炮。英维另记换装四点七英寸速射炮及两门十二磅速射炮，待核装备清单。",
+      "later_reference_zh": "1901年转入联邦。纪念馆记1918年8月23日停役，1921年出售。",
+      "scope_zh": "馆方不确定馆藏炮个体的舰上履历。舰艇概况额数与两期人员表有别，详见昆士兰项。",
+      "source_ids": [
+        "cl00_202",
+        "cl01_21",
+        "awm",
+        "gay"
+      ]
+    }
+  ],
+  "records": [
+    {
+      "record_id": "military:cl01_cshapes_gw_338",
+      "task_id": "cshapes_gw_338",
+      "polity_id": "cshapes_gw_338",
+      "scope_original": "Malta",
+      "table_persons": 12011,
+      "source_ids": [
+        "cl01_table",
+        "cl01_211"
+      ],
+      "garrison_ncos_and_men": 12011,
+      "included": {
+        "R.M.A.": 843,
+        "R.M. Militia": 1782,
+        "Malta Militia Division, Royal Engineers": 60
+      },
+      "island_government_contribution_gbp": 5000,
+      "scope_zh": "驻军数只计士官与士兵，含三项地方部队。不可另加或与1901年普查中排除的军人及海军人员互换。"
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_780",
+      "task_id": "cshapes_gw_780",
+      "polity_id": "cshapes_gw_780",
+      "scope_original": "Ceylon",
+      "table_persons": 1651,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_827",
+      "task_id": "cshapes_gw_827",
+      "polity_id": "cshapes_gw_827",
+      "scope_original": "Straits Settlements",
+      "table_persons": 415,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_labuan",
+      "task_id": "gap:labuan",
+      "scope_original": "Labuan",
+      "table_persons": 8,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_824",
+      "task_id": "cshapes_gw_824",
+      "polity_id": "cshapes_gw_824",
+      "scope_original": "Sarawak",
+      "table_persons": 450,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_562",
+      "task_id": "cshapes_gw_562",
+      "polity_id": "cshapes_gw_562",
+      "scope_original": "Natal",
+      "table_persons": 5000,
+      "source_ids": [
+        "cl01_table",
+        "cl01_228"
+      ],
+      "imperial_garrison_1899": 5000,
+      "quarters": [
+        "Pietermaritzburg",
+        "Ladysmith",
+        "Eshowe"
+      ],
+      "formations": {
+        "cavalry_regiments": 2,
+        "artillery_batteries": 4,
+        "infantry_battalions": 4,
+        "other": [
+          "mounted infantry detachments",
+          "departmental corps"
+        ]
+      },
+      "volunteers": 1551,
+      "of_which_naval_corps": 91,
+      "armed_mounted_police": 659,
+      "school_cadets": 2081,
+      "heavy_batteries_at": "Durban",
+      "scope_zh": "1899年英军数与合表同数，另列本地志愿兵和武装骑警。志愿兵与骑警原书均只报欧洲人。战时实际调动及各驻地人数待查。"
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_590",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "scope_original": "Mauritius, &c.",
+      "table_persons": 2547,
+      "source_ids": [
+        "cl01_table",
+        "cl01_217",
+        "mu_g1",
+        "mu_g2"
+      ],
+      "as_of": "1899-12-31",
+      "garrison_all_ranks": 2547,
+      "police": 709,
+      "port_defences": {
+        "place_original": "Port Louis",
+        "unit_id": "mu_district_port_louis",
+        "armed_forts": 2,
+        "armed_batteries": 2
+      },
+      "expenditure_1899": {
+        "total_gbp": 132168,
+        "items_gbp": {
+          "Pay, &c., of the Army": 55917,
+          "Medical Establishments": 3521,
+          "Transport and Remounts": 6884,
+          "Provisions, Forage, &c.": 29918,
+          "Clothing Services": 1935,
+          "Warlike and other stores": 2574,
+          "Works, Buildings and Repairs": 15988,
+          "Military Works Loan": 14314,
+          "Establishments for Military Education": 242,
+          "Miscellaneous Effective Services": 323,
+          "Army non-Effective Services": 552
+        },
+        "regular_forces_contribution_gbp": 20855,
+        "colony_contribution_rupees": 366358.53,
+        "customs_rebate_allowance_gbp_shillings_pence": [
+          3273,
+          6,
+          1
+        ],
+        "customs_rebate_allowance_rupees": 49432.91,
+        "civil_government_defence_works_rupees": 3660.08
+      },
+      "revenue_share_percent_ordinance_33_of_1897": 5.5,
+      "daily_allowance_rupees_1899": {
+        "rations_per_officer": 0.35,
+        "forage_per_horse": 1,
+        "authorized_servant_or_groom": 0.8,
+        "regimental_lodging": {
+          "Lieutenant-Colonel": 5.2,
+          "Major": 3.55,
+          "Captain and Lieutenant": 2.75
+        },
+        "staff_and_departmental_lodging": {
+          "Brigadier General and Colonel on the Staff": 5.7,
+          "Lieut-Colonel": 5.2,
+          "Major": 4.35,
+          "Captain": 3.55,
+          "Lieutenant": 2.75
+        }
+      },
+      "scope_zh": "驻军全衔级数同合表，警察另计。军费合计据蓝皮书与名录。殖民地分担、关税返还替代津贴各有两种币值记录，不按统一汇率折合。蓝皮书明示替代津贴不含在上项中。"
+    },
+    {
+      "record_id": "military:cl01_st_helena",
+      "task_id": "gap:st_helena",
+      "scope_original": "St. Helena",
+      "table_persons": 49,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_420",
+      "task_id": "cshapes_gw_420",
+      "polity_id": "cshapes_gw_420",
+      "scope_original": "Gambia",
+      "table_persons": 100,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_452",
+      "task_id": "cshapes_gw_452",
+      "polity_id": "cshapes_gw_452",
+      "scope_original": "Gold Coast Colony",
+      "table_persons": 1749,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_4781",
+      "task_id": "cshapes_gw_4781",
+      "polity_id": "cshapes_gw_4781",
+      "scope_original": "Lagos",
+      "table_persons": 741,
+      "source_ids": [
+        "cl01_table",
+        "cl00_135",
+        "cl01_195"
+      ],
+      "hausa_constabulary": {
+        "persons": 844,
+        "weapon": "Martini-Metford carbines"
+      },
+      "civil_police_by_edition": {
+        "1900": {
+          "persons": 329,
+          "weapon": "Snider rifles"
+        },
+        "1901": {
+          "persons": 421,
+          "weapon": "Martini-Metford rifles"
+        }
+      },
+      "scope_zh": "两版专章的豪萨警察均为844人，和合表不符。民警人数、步枪种类有变，实际换装日不明。"
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_4783",
+      "task_id": "cshapes_gw_4783",
+      "polity_id": "cshapes_gw_4783",
+      "scope_original": "Southern Nigeria",
+      "table_persons": 1059,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_bermuda",
+      "task_id": "gap:bermuda",
+      "scope_original": "Bermuda",
+      "table_persons": 778,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_dominion_of_canada",
+      "task_id": "dominion_of_canada",
+      "polity_id": "dominion_of_canada",
+      "scope_original": "Canada",
+      "table_persons": 37636,
+      "source_ids": [
+        "cl01_table",
+        "cl00_35",
+        "cl01_93"
+      ],
+      "militia": {
+        "permanent": 986,
+        "active": 36650,
+        "districts": 12,
+        "garrison_artillery_batteries": 13,
+        "field_artillery_batteries": 17,
+        "engineer_companies": 2,
+        "cavalry_squadrons": 38,
+        "reserve_rule_zh": "18至60岁未在现役民兵服役的成年男子，有例外。"
+      },
+      "royal_gunnery_schools": 2,
+      "cavalry_schools": 2,
+      "infantry_schools": 4,
+      "stations": [
+        {
+          "name_original": "Halifax, N.S.",
+          "garrison": 1500,
+          "nearby_port_id": "port_halifax",
+          "related_site_id": "site:rn_yard_halifax"
+        },
+        {
+          "name_original": "Esquimault",
+          "function": "coaling station",
+          "garrison": [
+            "Colonial Artillery",
+            "Royal Marines"
+          ],
+          "related_site_id": "site:rn_yard_esquimalt"
+        }
+      ],
+      "scope_zh": "两版均载。合表恰同两项民兵人数之和，法律上的预备义务另述，未折成人数。哈利法克斯驻军与地方部队分记，关联同港海军船厂。"
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_110",
+      "task_id": "cshapes_gw_110",
+      "polity_id": "cshapes_gw_110",
+      "scope_original": "British Guiana",
+      "table_persons": 1170,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_falklands",
+      "task_id": "gap:falklands",
+      "scope_original": "Falkland Islands",
+      "table_persons": 96,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_51",
+      "task_id": "cshapes_gw_51",
+      "polity_id": "cshapes_gw_51",
+      "scope_original": "Jamaica",
+      "table_persons": 1644,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_52",
+      "task_id": "cshapes_gw_52",
+      "polity_id": "cshapes_gw_52",
+      "scope_original": "Trinidad and Tobago",
+      "table_persons": 1245,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_grenada",
+      "task_id": "gap:grenada",
+      "scope_original": "Grenada",
+      "table_persons": 65,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_antigua",
+      "task_id": "gap:antigua",
+      "scope_original": "Antigua",
+      "table_persons": 95,
+      "source_ids": [
+        "cl01_table"
+      ],
+      "scope_zh": "只按原刊列岛名，不推及调查键涵盖的其他岛屿。"
+    },
+    {
+      "record_id": "military:cl01_st_kitts",
+      "task_id": "gap:st_kitts",
+      "scope_original": "St. Kitts and Nevis",
+      "table_persons": 120,
+      "source_ids": [
+        "cl01_table"
+      ],
+      "scope_zh": "只按原刊列岛名，不推及调查键涵盖的其他岛屿。"
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_901",
+      "task_id": "cshapes_gw_901",
+      "polity_id": "cshapes_gw_901",
+      "scope_original": "New South Wales",
+      "table_persons": 8012,
+      "source_ids": [
+        "cl01_table",
+        "cl00_178",
+        "cl01_7"
+      ],
+      "heavy_batteries": [
+        "South Head",
+        "Middle Head",
+        "George Head",
+        "Bradley’s Head",
+        "Newcastle",
+        "Botany"
+      ],
+      "by_edition": {
+        "1900": {
+          "military": 8722,
+          "military_and_naval": 9288,
+          "rifle_club_reserves": 1500,
+          "infantry_regiments_1_to_4": [
+            591,
+            609,
+            617,
+            613
+          ],
+          "naval_brigade": 332,
+          "naval_artillery_volunteers": 225,
+          "naval_staff": 9
+        },
+        "1901": {
+          "military": 9395,
+          "military_and_naval": 9978,
+          "rifle_club_reserves": 1383,
+          "infantry_regiments_1_to_4": [
+            616,
+            629,
+            593,
+            613
+          ],
+          "naval_brigade": 332,
+          "naval_artillery_volunteers": 242,
+          "naval_staff": 9
+        }
+      },
+      "scope_zh": "后版陆军扣除射击俱乐部预备人员与合表同数。前版陆海合计、后版陆海合计均依原印，不以兵种重算。海军职员含两艘鱼雷艇的人员。"
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_904",
+      "task_id": "cshapes_gw_904",
+      "polity_id": "cshapes_gw_904",
+      "scope_original": "Victoria",
+      "table_persons": 6387,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_905",
+      "task_id": "cshapes_gw_905",
+      "polity_id": "cshapes_gw_905",
+      "scope_original": "Queensland",
+      "table_persons": 4858,
+      "source_ids": [
+        "cl01_table",
+        "cl00_202",
+        "cl01_20",
+        "cl01_21"
+      ],
+      "vessel_reference_id": "vessel:qm_gayundah",
+      "returns": [
+        {
+          "as_of": "1899-07-31",
+          "land": [
+            3762,
+            3098
+          ],
+          "permanent": [
+            251,
+            240
+          ],
+          "militia": [
+            2685,
+            2266
+          ],
+          "volunteers": [
+            826,
+            592
+          ],
+          "land_cadets_separate": [
+            505,
+            502
+          ],
+          "rifle_clubs_separate": 1175,
+          "marine": [
+            612,
+            610
+          ],
+          "naval_brigades": [
+            470,
+            468
+          ],
+          "naval_cadets": [
+            100,
+            100
+          ],
+          "gayundah": [
+            31,
+            31
+          ]
+        },
+        {
+          "as_of": "1900-07-31",
+          "land": [
+            4073,
+            4108
+          ],
+          "permanent": [
+            269,
+            290
+          ],
+          "militia": [
+            2976,
+            3082
+          ],
+          "volunteers": [
+            828,
+            736
+          ],
+          "land_cadets_separate": [
+            880,
+            863
+          ],
+          "rifle_clubs_separate": 2520,
+          "marine": [
+            978,
+            978
+          ],
+          "naval_brigades": [
+            720,
+            720
+          ],
+          "naval_cadets": [
+            212,
+            212
+          ],
+          "gayundah": [
+            30,
+            29
+          ],
+          "land_serving_in_south_africa": 375
+        }
+      ],
+      "scope_zh": "各双数依次为定额与实有。陆军另列射击俱乐部、学员，海军合计含学员。后一期陆军实有已含在南非服役375人。合表4858人与两期陆海合计均不同。"
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_903",
+      "task_id": "cshapes_gw_903",
+      "polity_id": "cshapes_gw_903",
+      "scope_original": "South Australia",
+      "table_persons": 1391,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_906",
+      "task_id": "cshapes_gw_906",
+      "polity_id": "cshapes_gw_906",
+      "scope_original": "Tasmania",
+      "table_persons": 1854,
+      "source_ids": [
+        "cl01_table"
+      ]
+    },
+    {
+      "record_id": "military:cl01_cshapes_gw_920",
+      "task_id": "cshapes_gw_920",
+      "polity_id": "cshapes_gw_920",
+      "scope_original": "New Zealand",
+      "table_persons": 7947,
+      "source_ids": [
+        "cl01_table"
+      ],
+      "scope_zh": "另见新西兰官方年鉴分项 military/new_zealand.json，不与本数相加。"
+    }
+  ]
+}
