@@ -2496,3 +2496,25 @@ gap:pohnpei	科技	部分有据	正在进行	波纳佩五首领辖区、南佩�
 gap:carolines	组织	部分有据	正在进行	波纳佩五首领辖区、南佩及安特环礁权益、生产活动	organizations/pohnpei_nanpei.json + milestones/pohnpei_nanpei.json	个人权利承认未消除传统土地争议
 gap:carolines	人物	部分有据	正在进行	波纳佩五首领辖区、南佩及安特环礁权益、生产活动	characters/pohnpei_nanpei.json + milestones/pohnpei_nanpei.json	个人权利承认未消除传统土地争议
 gap:carolines	科技	部分有据	正在进行	波纳佩五首领辖区、南佩及安特环礁权益、生产活动	technology/pohnpei_nanpei.json + milestones/pohnpei_nanpei.json	个人权利承认未消除传统土地争议
+gap:pohnpei	政治	部分有据	正在进行	抵港、交接、升旗及政务移交异说，五辖区和两处地方权限	geography/pacific_transfers.tsv + progress/subregions.tsv	待查交接原件与各地政务执行日期
+gap:kosrae	人口	部分有据	正在进行	莱莱湾居民约200及梅兰德	population/pacific_local_reports.tsv	亲历者回忆，未取代地志数字或推作开局值
+gap:pohnpei	人口	部分有据	正在进行	驻地居民约200和1901本地人口约3500	population/pacific_local_reports.tsv	亲历者回忆，未取代地志数字或推作开局值
+gap:pohnpei	组织	部分有据	正在进行	驻署、任官与地方交接分项	organizations/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:pohnpei	人物	部分有据	正在进行	驻署、任官与地方交接分项	characters/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:pohnpei	科技	部分有据	正在进行	驻署、任官与地方交接分项	technology/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:pohnpei	军事	部分有据	正在进行	驻署、任官与地方交接分项	military/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:carolines	组织	部分有据	正在进行	驻署、任官与地方交接分项	organizations/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:carolines	人物	部分有据	正在进行	驻署、任官与地方交接分项	characters/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:palau	组织	部分有据	正在进行	驻署、任官与地方交接分项	organizations/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:northern_marianas	组织	部分有据	正在进行	驻署、任官与地方交接分项	organizations/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:northern_marianas	人物	部分有据	正在进行	驻署、任官与地方交接分项	characters/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:saipan	政治	部分有据	正在进行	驻署、任官与地方交接分项	milestones/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:yap	组织	部分有据	正在进行	驻署、任官与地方交接分项	organizations/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:yap	人物	部分有据	正在进行	驻署、任官与地方交接分项	characters/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:yap	政治	部分有据	正在进行	驻署、任官与地方交接分项	milestones/micronesia_offices.json	辖区、实际驻处及仪式日期分列
+gap:marshall	组织	部分有据	正在进行	驻署、任官与地方交接分项	organizations/micronesia_offices.json	马绍尔辖地长官改称晚于元旦
+gap:marshall	人物	部分有据	正在进行	驻署、任官与地方交接分项	characters/micronesia_offices.json	马绍尔辖地长官改称晚于元旦
+gap:marshall	科技	部分有据	正在进行	驻署、任官与地方交接分项	technology/micronesia_offices.json	马绍尔辖地长官改称晚于元旦
+united_states_1900	产业	部分有据	正在进行	普尔曼公司改名、财务、工资和运量分表	industry/us_pullman_chronology.tsv + industry/us_pullman_accounts.tsv	年度财务与交割时点分列
+united_states_1900	经济	部分有据	正在进行	普尔曼公司改名、财务、工资和运量分表	economy/us_pullman_payroll.tsv + industry/us_pullman_accounts.tsv	年度财务与交割时点分列
+united_states_1900	交通	部分有据	正在进行	普尔曼公司改名、财务、工资和运量分表	transport/us_pullman_service.tsv	年度财务与交割时点分列

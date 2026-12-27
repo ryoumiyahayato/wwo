@@ -5856,3 +5856,10 @@ gap:curacao	cw_aruba			eiland	Aruba	population/curacao_islands_1899.tsv	正在�
 gap:curacao	cw_st_martin_nl			Nederlands gedeelte	St. Martin (Ned. ged.)	population/curacao_islands_1899.tsv	正在进行
 gap:curacao	cw_st_eustatius			eiland	St. Eustatius	population/curacao_islands_1899.tsv	正在进行
 gap:curacao	cw_saba			eiland	Saba	population/curacao_islands_1899.tsv	正在进行
+gap:pohnpei	organization:fsm_kiti			chiefdom	Kiti	organizations/pohnpei_nanpei.json	正在进行
+gap:pohnpei	organization:fsm_madolenihmw			chiefdom	Metalanim	organizations/pohnpei_nanpei.json	正在进行
+gap:pohnpei	organization:fsm_uh			chiefdom	U	organizations/pohnpei_nanpei.json	正在进行
+gap:pohnpei	organization:fsm_not			chiefdom	Not	organizations/pohnpei_nanpei.json	正在进行
+gap:pohnpei	organization:fsm_jakoij			chiefdom	Jakoij	organizations/pohnpei_nanpei.json	正在进行
+gap:pohnpei	organization:fsm_awak		organization:fsm_uh	local district with separate authority	Auak	organizations/pohnpei_nanpei.json	正在进行
+gap:pohnpei	organization:fsm_peleker		organization:fsm_jakoij	local district with separate authority	Peleker	organizations/pohnpei_nanpei.json	正在进行

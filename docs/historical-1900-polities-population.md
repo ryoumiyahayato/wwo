@@ -325,3 +325,7 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 《Koloniaal verslag van 1900》第二编正文 B 和[附表 A b](../data/staging/historical_1900/population/suriname_settlements_1899.tsv)列 1899 年末帕拉马里博及外围街区 31,427 人，沿用该市原地点。[职业表](../data/staging/historical_1900/population/suriname_occupation_1899.tsv)中该市的 31,845 人另含 275 名军人、50 名商船人员、66 名在押者和泽兰迪亚堡 27 名平民。区官等合报全殖民地 67,128 人，年报说明迁徙通报并不齐备。[人口变动结存](../data/staging/historical_1900/population/suriname_reports_1899.tsv)为 70,248 人。上萨拉马卡的 414 人明确未计入当地马龙人和原住民。两组数字均未取代现有经济总人口。
 
 [第三编六岛表](../data/staging/historical_1900/population/curacao_islands_1899.tsv)按库拉索岛和五个属岛分别登记，圣马丁只含荷方部分。附表 A 计 51,693 人，附表 B¹ 及元旦正文计 51,877 人，差别在库拉索岛的驻军士官及士兵。六岛的出生地、宗教和全年婚姻、出生、死亡分别沿用原表范围，未与经济代收并算。
+
+### 波纳佩的接管日
+
+[逐日材料](../data/staging/historical_1900/geography/pacific_transfers.tsv)补哈尔回忆与卢埃伦所记地方史。亲历者哈尔记 1899 年 10 月 11 日抵港，约定 12 日升旗，升旗次日商议政务文件交接。卢埃伦原著的 2 日可能指另一船只，编注支持 12 日升旗。德西文百科所载 13 日仍保留。17 日西军运输船和德方两船离港。[岛上人口记述](../data/staging/historical_1900/population/pacific_local_reports.tsv)区别围墙内居民、外来被押人员与 1901 年全岛原住人口，未用堡内人数定义全城。
