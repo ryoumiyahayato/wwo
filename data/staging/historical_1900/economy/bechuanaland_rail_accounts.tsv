@@ -1,0 +1,10 @@
+related_task_ids	organization_id	period	measure	amount	unit	basis	source
+cshapes_gw_561|cshapes_gw_571	organization:cape_government_railways	1897_mid	Cape Town–Palapye_first	13 10 0	GBP_s_d	广告头等铁路票，转引 Croxton。	https://www.tothevictoriafalls.com/vfpages/railway/bulawayo.html
+cshapes_gw_561|cshapes_gw_571	organization:cape_government_railways	1897_mid	Cape Town–Palapye_second	8 16 10	GBP_s_d	广告二等铁路票。	https://www.tothevictoriafalls.com/vfpages/railway/bulawayo.html
+cshapes_gw_571|cshapes_gw_552		1897_mid	Palapye–Bulawayo_coach	12	GBP	Zeederberg 马车续程另购。	https://www.tothevictoriafalls.com/vfpages/railway/bulawayo.html
+cshapes_gw_561|cshapes_gw_571|cshapes_gw_552	organization:bechuanaland_railway	1897-11/1898-02	monthly_net	12922 0 7	GBP_s_d	马弗京至布拉瓦约四个月扣营运费月均，未含运送铺轨材料的收入。	https://archive.org/details/correspondencewi00brit/page/n7/mode/1up
+cshapes_gw_561|cshapes_gw_571|cshapes_gw_552	organization:bechuanaland_railway	1898-04-28	net_annualized	155064 7 0	GBP_s_d	由同一四个月年化。	https://archive.org/details/correspondencewi00brit/page/n7/mode/1up
+cshapes_gw_561|cshapes_gw_571|cshapes_gw_552	organization:bechuanaland_railway	1898-04-28	debenture_interest	100000	GBP_per_year	已授权债券年利息总需求。	https://archive.org/details/correspondencewi00brit/page/n7/mode/1up
+cshapes_gw_561|cshapes_gw_571|cshapes_gw_552	organization:bechuanaland_railway	1898-04-28	subsidies	30000	GBP_per_year	英国政府与英属南非公司合计。	https://archive.org/details/correspondencewi00brit/page/n7/mode/1up
+cshapes_gw_561|cshapes_gw_571|cshapes_gw_552	organization:bechuanaland_railway	1898-04-28	interest_after_subsidy	70000	GBP_per_year	由铁路公司负担。	https://archive.org/details/correspondencewi00brit/page/n7/mode/1up
+cshapes_gw_561|cshapes_gw_571|cshapes_gw_552	organization:bechuanaland_railway	1898-04-28	balance_annualized	85064 7 0	GBP_s_d	按现有收益率估计的年化余款。	https://archive.org/details/correspondencewi00brit/page/n7/mode/1up

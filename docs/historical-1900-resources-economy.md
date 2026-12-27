@@ -284,3 +284,12 @@
 
 - [里程分类](../data/staging/historical_1900/transport/france_inland_classification.tsv)按列名和当年通行两组，各分仅可浮运与可通船。两年列名全长均为 16,687 公里，其中列为可通船的分别为 13,762 与 13,756 公里。当年有通行记录的可通船段为 11,481 与 11,669 公里，另有浮运段 788 与 607 公里。1899 年合数 12,135 仍缺同年两类拆分。原生成表列名为 navigable_waterway_km，未见指定包含仅浮运河段或仅海运段，不能按前后年插值。1898 年国营河湖原印 7,498 公里，与特许 10、合计 7,418 和国营全网 12,014 不相容，保留原印。
 - [特许水路](../data/staging/historical_1900/transport/france_inland_concessions.tsv)抄两表注 A，九项均两年同数。巴黎三运河合报 120 公里。Lunel 与 Sambre à l’Oise 的特许段分别为 9 和 67 公里，1899 年通行统计的对应水道各为 11 和 71 公里。related_reaches_1899 仅作对读，不能将整条航道货流归给特许段，也不由两年特许表推定元旦经营者。
+
+## 开普、贝专纳兰与布拉瓦约
+
+[具名铁路](../data/alpha/historical_transport_network_1900/named_rail.json)中两段原用同一个 1897 年 10 月末日期。[分段时序](../data/staging/historical_1900/transport/bechuanaland_rail.tsv)按照实际到达各终点的营业段分别修订 opened_on。原来两端地点、编号和运输参数均保留。布拉瓦约按现表终点 cshapes_gw_552 关联，元旦管辖另参 map_authority:gw_552。马弗京在开普境内，英国贝专纳兰并入开普后与保护地分开。开通史不能证明围城期间仍有贯通列车。
+
+- [英维铁路史](https://en.wikipedia.org/wiki/Rail_transport_in_Botswana)所引[博茨瓦纳铁路公司年表](https://www.botswanarailways.co.bw/timeline)载通至马弗京、Palapye、弗朗西斯敦分别在 1894 年 10 月、1897 年 5 月和 9 月。后两者指工程完工。[Peter Roberts 线路史](https://www.tothevictoriafalls.com/vfpages/railway/bulawayo.html)另载 Mochudi 至 Palapye 正式开放于 7 月 1 日，续至弗朗西斯敦 101 英里于 9 月 1 日开通。故 Kimberley 至 Francistown 取 1897-09-01。
+- Francistown 至 Bulawayo 的首列施工车 10 月 19 日抵达，铁路公司年表明确记 1897-11-04 开放交通，[典礼史](https://www.tothevictoriafalls.com/vfpages/railway/bulopening.html)也记同日。罗得斯 1898 年 4 月 28 日致殖民部的[第一封信](https://archive.org/details/correspondencewi00brit/page/n7/mode/1up)称上年 11 月初完工。[德维](https://de.wikipedia.org/wiki/Schienenverkehr_in_Botswana)将沿线建设系于布尔战争期间，与当时书信不符。
+- [1900 年殖民部名录第 219–220 页](https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up)分别说明开普官铁经营和铁路公司改名。1899 年 6 月 1 日是董事会决定日期，[另有 7 月 1 日之说](https://en.wikipedia.org/wiki/National_Railways_of_Zimbabwe)。改名前后共用 organization:bechuanaland_railway。Vryburg 至 Bulawayo 579 或 588 英里均跨多个辖区，未将整线加到保护地国内营业里程。
+- [车费与账目](../data/staging/historical_1900/economy/bechuanaland_rail_accounts.tsv)中 GBP_s_d 依次为镑、先令、便士。火车接驳马车的广告出现在全线通车前。罗得斯书信所载为替北延计划筹款时引用的路段收益，月均、年化和付息后余款不累加，不能推为 1899 年实收或政府财政收入。
