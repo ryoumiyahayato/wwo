@@ -2540,3 +2540,12 @@ argentina_1900	经济	部分有据	正在进行	圣克鲁斯牧业名目与港�
 argentina_1900	交通	部分有据	正在进行	圣克鲁斯牧业名目与港口、商贸	transport/argentina_santa_cruz_links.tsv	牧地实量与渔采岸线仍缺
 cshapes_gw_930	组织	部分有据	正在进行	努美阿商会及总议会、市议会	organizations/noumea_councils.json + milestones/noumea_councils.json	1898年选后、1899年机关改属及不同议会分列
 cshapes_gw_930	人物	部分有据	正在进行	努美阿商会及总议会、市议会	characters/noumea_councils.json + milestones/noumea_councils.json	1898年选后、1899年机关改属及不同议会分列
+cshapes_gw_930	政治	部分有据	正在进行	1898年五区改三与两种后出分区记载	geography/oceania_districts.tsv + geography/political_review.tsv	1898年后辖地续变、选区及第四区性质待核
+cshapes_gw_930	人口	部分有据	正在进行	努美阿外围刑区与1901儿童年龄异说	population/french_pacific_returns.tsv	聚居区与市界不混用，未以儿童不同年龄段推算总人数
+cshapes_gw_930	组织	部分有据	正在进行	努美阿报刊、照明、电话及铁路计划	organizations/noumea_press_works.json + milestones/noumea_press_works.json	计划和施工用轨分开，未当作已开公共线路
+cshapes_gw_930	人物	部分有据	正在进行	努美阿报刊、照明、电话及铁路计划	characters/noumea_press_works.json + milestones/noumea_press_works.json	计划和施工用轨分开，未当作已开公共线路
+cshapes_gw_930	科技	部分有据	正在进行	努美阿报刊、照明、电话及铁路计划	technology/noumea_press_works.json + milestones/noumea_press_works.json	计划和施工用轨分开，未当作已开公共线路
+cshapes_gw_522	经济	部分有据	正在进行	吉布提水源、园地、制冰与铁路施工、企业工资	economy/djibouti_local.tsv	供水制冰厂开工有据，铁路首段通车晚于元旦
+cshapes_gw_522	资源	部分有据	正在进行	吉布提水源、园地、制冰与铁路施工、企业工资	resources/djibouti_gardens.tsv + resources/djibouti_locators.tsv + resources/djibouti_x1.tsv	供水制冰厂开工有据，铁路首段通车晚于元旦
+cshapes_gw_522	产业	部分有据	正在进行	吉布提水源、园地、制冰与铁路施工、企业工资	industry/djibouti_sites.tsv	供水制冰厂开工有据，铁路首段通车晚于元旦
+cshapes_gw_522	交通	部分有据	正在进行	吉布提水源、园地、制冰与铁路施工、企业工资	transport/djibouti_anchorages.tsv + transport/djibouti_rail.tsv	供水制冰厂开工有据，铁路首段通车晚于元旦

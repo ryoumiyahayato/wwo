@@ -44,3 +44,9 @@ gap:tahiti		Rouiroura	原书未定日	Habitants	285	岛内单一聚落，包含�
 gap:tahiti		Rimatara	原书未定日	Habitants	750	全岛三村合计，开局仍属保护关系	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.747
 gap:tahiti		Râpa	原书未定日	Habitants	200	原称仅约此数	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.748
 gap:clipperton		Clipperton	1897-12-13	Résidents	3	法国到访和随后墨西哥登陆均遇三人。两人同意离岛，一人留下至不明日期，Petit称无人，不能作为元旦零值	https://legal.un.org/riaa/cases/vol_II/1105-1111.pdf | https://archive.org/details/lescoloniesfran02petiuoft	RIAA II pp.1108–1109 | Petit II p.735
+cshapes_gw_930	place:noumea	Nouméa	1901	未满十八岁儿童	1848	市博物馆所引普查，少于另一书十五岁以下数。可能人群有异，未合并	https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf	Nouméa 1900 pp.187
+cshapes_gw_930	place:noumea	Nouméa	1901	已婚女性	814	与儿童在同段，不能据此换算全体妇女的婚育率	https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf	Nouméa 1900 pp.187
+cshapes_gw_930		Agglomération de Nouméa	1891普查段	含外围驻地和刑区的集聚区	8767	含Montravel、Ducos、îlot Brun不同刑罚类别，不与1896、1901城内口径直接比较	https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf	Nouméa 1900 pp.92–93
+cshapes_gw_930		Montravel	1891普查段	Transportés	689	集聚区所含，不作独立城镇人口	https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf	Nouméa 1900 pp.93
+cshapes_gw_930		Ducos	1891普查段	Transportés	1181	集聚区所含	https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf	Nouméa 1900 pp.93
+cshapes_gw_930		Îlot Brun et Ducos	1891普查段	Relégués	268	两地合计，集聚区所含	https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf	Nouméa 1900 pp.93
