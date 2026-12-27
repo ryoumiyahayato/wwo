@@ -3,9 +3,9 @@
 **2026-12-27 00:06 UTC，用户明确恢复第一轮。** 延续原分支及硬边界，主代理统筹和管理 Git。执行代理为 A `a_polities`（high）、B `b_economy`（medium）、C `c_institutions`（medium）。2026-12-26 因额度暂停的记录及原分工、数字、接续点均为历史快照。当前进度看[资料目录](../data/staging/historical_1900/README.md)和[分项表](../data/staging/historical_1900/progress/work.tsv)。
 
 - 法国八表已补专题 `78f1914`、进度 `209e43b`。已订第一季合作社家数和摩泽尔船筏、货重。1899 年内河记录里程仍需分出浮运。
-- [A 政治及人口](historical-1900-polities-population.md)已接南部与西部非洲、加勒比、美国与太平洋属地、阿拉伯半岛九个管辖项、锡兰和马来半岛。政体横查 66/160，见[逐项依据](../data/staging/historical_1900/geography/political_review.tsv)。普查与开局重建有差，尤其马来亚三地共用总账。下批接印度洋、东南亚及太平洋的未决辖地与地方分项。
-- [B 资源产业经济交通](historical-1900-resources-economy.md)已分录法国、西非、南部非洲、埃及和利比亚绿洲、亚太与北美矿业及运输。正式矿点增补有据的商业开采或首运年代。实产、运量、储量、可耕面积与市场归账仍需分地追查。
-- [C 组织人物科技军事](historical-1900-institutions.md)已补日德任官及海军资料、毛里求斯与西非机构和地方名册，接续英属新几内亚。代理职、军警编制、临时机构起讫和跨辖区同人仍须逐项区分。
+- [A 政治及人口](historical-1900-polities-population.md)截至 04:05 UTC [政体横查](../data/staging/historical_1900/geography/political_review.tsv) 80/160，西班牙 49 省已采用原报年龄、婚姻与读写分布。三处撒哈拉争议范围与旧图分列。约束和[正式增改统计](../data/staging/historical_1900/progress/record_counts.md)另存。下一步兼顾 98 处未启动范围、尚未横查的政体与旧人口估计。
+- [B 资源产业经济交通](historical-1900-resources-economy.md)已补北美和荷印矿点商业年份、阿尔及利亚线路、各地农产贸易及西印度港口分报。储量、土地利用、跨区贸易和当年在产仍须逐地考证。
+- [C 组织人物科技军事](historical-1900-institutions.md)已补日德海军与任官、荷比卢政府、西非和太平洋地方机构、苏里南军政与社团。代理职起讫、编制实数与跨地同人仍待对照。
 
 ## 2026-12-26 暂停时的历史快照
 

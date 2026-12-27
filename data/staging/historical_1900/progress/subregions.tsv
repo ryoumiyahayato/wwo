@@ -5915,3 +5915,174 @@ cshapes_gw_65	gp_saintes			groupe d’îles	Les Saintes	population/french_overse
 gap:st_pierre	sp_st_pierre			centre	Saint-Pierre	population/french_overseas_localities.tsv	正在进行
 gap:st_pierre	sp_chiens			section de Saint-Pierre	Île aux Chiens	population/french_overseas_localities.tsv	正在进行
 gap:st_pierre	sp_miquelon			centre	Miquelon-Langlade	population/french_overseas_localities.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_01		kingdom_of_spain::加那利群岛	ayuntamiento	Adeje	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_02		kingdom_of_spain::加那利群岛	ayuntamiento	Agaete	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_03		kingdom_of_spain::加那利群岛	ayuntamiento	Agüimes	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_04		kingdom_of_spain::加那利群岛	ayuntamiento	Agulo	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_05		kingdom_of_spain::加那利群岛	ayuntamiento	Alajeró	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_06		kingdom_of_spain::加那利群岛	ayuntamiento	Antigua	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_07		kingdom_of_spain::加那利群岛	ayuntamiento	Arafo	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_08		kingdom_of_spain::加那利群岛	ayuntamiento	Arico	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_09		kingdom_of_spain::加那利群岛	ayuntamiento	Arona	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_10		kingdom_of_spain::加那利群岛	ayuntamiento	Artenara	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_11		kingdom_of_spain::加那利群岛	ayuntamiento	Arucas	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_12		kingdom_of_spain::加那利群岛	ayuntamiento	Arure	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_13		kingdom_of_spain::加那利群岛	ayuntamiento	Arrecife	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_14		kingdom_of_spain::加那利群岛	ayuntamiento	Barlovento	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_15		kingdom_of_spain::加那利群岛	ayuntamiento	Betancuria	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_16		kingdom_of_spain::加那利群岛	ayuntamiento	Breña Alta	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_17		kingdom_of_spain::加那利群岛	ayuntamiento	Breña Baja	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_18		kingdom_of_spain::加那利群岛	ayuntamiento	Buenavista	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_19		kingdom_of_spain::加那利群岛	ayuntamiento	Candelaria	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_20		kingdom_of_spain::加那利群岛	ayuntamiento	Casillas del Ángel	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_21		kingdom_of_spain::加那利群岛	ayuntamiento	Fasnia	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_22		kingdom_of_spain::加那利群岛	ayuntamiento	Femés	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_23		kingdom_of_spain::加那利群岛	ayuntamiento	Firgas	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_24		kingdom_of_spain::加那利群岛	ayuntamiento	Fuencaliente	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_25		kingdom_of_spain::加那利群岛	ayuntamiento	Gáldar	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_26		kingdom_of_spain::加那利群岛	ayuntamiento	Garachico	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_27		kingdom_of_spain::加那利群岛	ayuntamiento	Garafía	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_28		kingdom_of_spain::加那利群岛	ayuntamiento	Granadilla	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_29		kingdom_of_spain::加那利群岛	ayuntamiento	Guancha	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_30		kingdom_of_spain::加那利群岛	ayuntamiento	Guía	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_31		kingdom_of_spain::加那利群岛	ayuntamiento	Guía	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_32		kingdom_of_spain::加那利群岛	ayuntamiento	Güímar	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_33		kingdom_of_spain::加那利群岛	ayuntamiento	Haría	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_34		kingdom_of_spain::加那利群岛	ayuntamiento	Hermigua	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_35		kingdom_of_spain::加那利群岛	ayuntamiento	Icod	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_36		kingdom_of_spain::加那利群岛	ayuntamiento	Ingenio	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_37		kingdom_of_spain::加那利群岛	ayuntamiento	Laguna (La)	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_38		kingdom_of_spain::加那利群岛	ayuntamiento	Llanos (Los)	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_39		kingdom_of_spain::加那利群岛	ayuntamiento	Matanza	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_40		kingdom_of_spain::加那利群岛	ayuntamiento	Mazo	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_41		kingdom_of_spain::加那利群岛	ayuntamiento	Mogán	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_42		kingdom_of_spain::加那利群岛	ayuntamiento	Moya	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_43		kingdom_of_spain::加那利群岛	ayuntamiento	Oliva (La)	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_44		kingdom_of_spain::加那利群岛	ayuntamiento	Orotava (La)	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_45		kingdom_of_spain::加那利群岛	ayuntamiento	Pájara	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_46		kingdom_of_spain::加那利群岛	ayuntamiento	Palmas (Las)	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_47		kingdom_of_spain::加那利群岛	ayuntamiento	Paso	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_48		kingdom_of_spain::加那利群岛	ayuntamiento	Puerto de Cabras	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_49		kingdom_of_spain::加那利群岛	ayuntamiento	Puerto de la Cruz	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_50		kingdom_of_spain::加那利群岛	ayuntamiento	Puntagorda	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_51		kingdom_of_spain::加那利群岛	ayuntamiento	Puntallana	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_52		kingdom_of_spain::加那利群岛	ayuntamiento	Realejo Alto	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_53		kingdom_of_spain::加那利群岛	ayuntamiento	Realejo Bajo	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_54		kingdom_of_spain::加那利群岛	ayuntamiento	Rosario (El)	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_55		kingdom_of_spain::加那利群岛	ayuntamiento	San Andrés y Sauces	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_56		kingdom_of_spain::加那利群岛	ayuntamiento	San Bartolomé	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_57		kingdom_of_spain::加那利群岛	ayuntamiento	San Bartolomé de Tirajana	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_58		kingdom_of_spain::加那利群岛	ayuntamiento	San Juan de la Rambla	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_59		kingdom_of_spain::加那利群岛	ayuntamiento	San Lorenzo	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_60		kingdom_of_spain::加那利群岛	ayuntamiento	San Mateo	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_61		kingdom_of_spain::加那利群岛	ayuntamiento	San Miguel	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_62		kingdom_of_spain::加那利群岛	ayuntamiento	San Nicolás	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_63		kingdom_of_spain::加那利群岛	ayuntamiento	San Sebastián	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_64		kingdom_of_spain::加那利群岛	ayuntamiento	Santa Brígida	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_65		kingdom_of_spain::加那利群岛	ayuntamiento	Santa Cruz de la Palma	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_66		kingdom_of_spain::加那利群岛	ayuntamiento	Santa Cruz de Tenerife	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_67		kingdom_of_spain::加那利群岛	ayuntamiento	Santa Lucía	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_68		kingdom_of_spain::加那利群岛	ayuntamiento	Santa Úrsula	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_69		kingdom_of_spain::加那利群岛	ayuntamiento	Santiago	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_70		kingdom_of_spain::加那利群岛	ayuntamiento	Sauzal	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_71		kingdom_of_spain::加那利群岛	ayuntamiento	Silos	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_72		kingdom_of_spain::加那利群岛	ayuntamiento	Tacoronte	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_73		kingdom_of_spain::加那利群岛	ayuntamiento	Tanque	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_74		kingdom_of_spain::加那利群岛	ayuntamiento	Tegueste	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_75		kingdom_of_spain::加那利群岛	ayuntamiento	Teguise	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_76		kingdom_of_spain::加那利群岛	ayuntamiento	Tejeda	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_77		kingdom_of_spain::加那利群岛	ayuntamiento	Telde	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_78		kingdom_of_spain::加那利群岛	ayuntamiento	Teror	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_79		kingdom_of_spain::加那利群岛	ayuntamiento	Tetir	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_80		kingdom_of_spain::加那利群岛	ayuntamiento	Tías	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_81		kingdom_of_spain::加那利群岛	ayuntamiento	Tijarafe	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_82		kingdom_of_spain::加那利群岛	ayuntamiento	Tinajo	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_83		kingdom_of_spain::加那利群岛	ayuntamiento	Tuineje	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_84		kingdom_of_spain::加那利群岛	ayuntamiento	Valsequillo	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_85		kingdom_of_spain::加那利群岛	ayuntamiento	Valverde	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_86		kingdom_of_spain::加那利群岛	ayuntamiento	Vallehermoso	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_87		kingdom_of_spain::加那利群岛	ayuntamiento	Valleseco	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_88		kingdom_of_spain::加那利群岛	ayuntamiento	Victoria (La)	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_89		kingdom_of_spain::加那利群岛	ayuntamiento	Vilaflor	population/canary_municipalities_1900.tsv	正在进行
+gap:canary	es_census_1900_province_12::ayuntamiento_90		kingdom_of_spain::加那利群岛	ayuntamiento	Yaiza	population/canary_municipalities_1900.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_alger		dz_departement_alger	arrondissement	Alger	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_medea		dz_departement_alger	arrondissement	Médéa	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_miliana		dz_departement_alger	arrondissement	Miliana	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_orleansville		dz_departement_alger	arrondissement	Orléansville	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_tizi_ouzou		dz_departement_alger	arrondissement	Tizi-Ouzou	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_departement_alger			département	Alger	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_oran		dz_departement_oran	arrondissement	Oran	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_mascara		dz_departement_oran	arrondissement	Mascara	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_mostaganem		dz_departement_oran	arrondissement	Mostaganem	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_sidi_bel_abbes		dz_departement_oran	arrondissement	Sidi-Bel-Abbès	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_tlemcen		dz_departement_oran	arrondissement	Tlemcen	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_departement_oran			département	Oran	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_constantine		dz_departement_constantine	arrondissement	Constantine	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_batna		dz_departement_constantine	arrondissement	Batna	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_bone		dz_departement_constantine	arrondissement	Bône	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_bougie		dz_departement_constantine	arrondissement	Bougie	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_guelma		dz_departement_constantine	arrondissement	Guelma	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_philippeville		dz_departement_constantine	arrondissement	Philippeville	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_arrondissement_setif		dz_departement_constantine	arrondissement	Sétif	population/algeria_districts_1901.tsv	正在进行
+cshapes_gw_615	dz_departement_constantine			département	Constantine	population/algeria_districts_1901.tsv	正在进行
+gap:kota	gap:kota::nizamat_anta			nizamat	Anta	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_baran			nizamat	Baran	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_barod			nizamat	Barod	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_digod			nizamat	Digod	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_etawah			nizamat	Etawah	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_ghatoli			nizamat	Ghatoli	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_kanwas			nizamat	Kanwas	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_khanpur			nizamat	Khanpur	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_kishanganj			nizamat	Kishanganj	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_kunjer			nizamat	Kunjer	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_ladpura			nizamat	Ladpura	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_mangrol			nizamat	Mangrol	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_sangod			nizamat	Sangod	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_shergarh			nizamat	Shergarh	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:kota	gap:kota::nizamat_taraj			nizamat	Taraj	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:jhalawar	gap:jhalawar::tahsil_patan			tahsil	Patan	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:jhalawar	gap:jhalawar::tahsil_pachpahar			tahsil	Pachpahar	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:jhalawar	gap:jhalawar::tahsil_awar			tahsil	Awar	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:jhalawar	gap:jhalawar::tahsil_dag			tahsil	Dag	population/kotah_jhalawar_subdivisions.tsv	正在进行
+gap:jhalawar	gap:jhalawar::tahsil_gangdhar			tahsil	Gangdhar	population/kotah_jhalawar_subdivisions.tsv	正在进行
+cshapes_gw_411	es_guinea_annobon			isla	Annobón	population/spanish_guinea_1900.tsv	正在进行
+cshapes_gw_411	es_guinea_corisco			isla	Corisco	population/spanish_guinea_1900.tsv	正在进行
+cshapes_gw_411	es_guinea_elobey_grande			isla	Elobey Grande	population/spanish_guinea_1900.tsv	正在进行
+cshapes_gw_411	es_guinea_elobey_chico			isla	Elobey Chico	population/spanish_guinea_1900.tsv	正在进行
+cshapes_gw_411	gap:fernando_po			isla	Fernando Póo	population/spanish_guinea_1900.tsv	正在进行
+cshapes_gw_950	fj_office_suva		be1901_950_all_fiji_islands	自治市	Suva	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_levuka		be1901_950_all_fiji_islands	自治市	Levuka	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_colo_west		be1901_950_all_fiji_islands	专员辖地	Colo West	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_colo_north		be1901_950_all_fiji_islands	专员辖地	Colo North	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_colo_east		be1901_950_all_fiji_islands	专员辖地	Colo East	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_naitasiri		be1901_950_all_fiji_islands	专员辖地	Naitasiri	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_lomaiviti		be1901_950_all_fiji_islands	专员辖地	Lomaiviti	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_tailevu		be1901_950_all_fiji_islands	Provincial Department	Tailevu	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_ra		be1901_950_all_fiji_islands	Provincial Department	Ra	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_kadavu		be1901_950_all_fiji_islands	Provincial Department	Kadavu	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_cakaudrove		be1901_950_all_fiji_islands	Provincial Department	Cakaudrove	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_bua		be1901_950_all_fiji_islands	Provincial Department	Bua	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_950	fj_office_lau		be1901_950_all_fiji_islands	Provincial Department	Lau	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_911	bng_rm_western_division			驻地治安官辖地	Western Division	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_911	bng_rm_central_division			驻地治安官辖地	Central Division	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_911	bng_rm_eastern_division			驻地治安官辖地	Eastern Division	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_911	bng_rm_louisiades			驻地治安官辖地	Louisiades	geography/western_pacific_districts.tsv	正在进行
+cshapes_gw_911	bng_rm_mambare			驻地治安官辖地	Mambare	geography/western_pacific_districts.tsv	正在进行
+gap:wallis_futuna	gap:wallis_futuna::wallis			保护地岛组	Wallis	geography/oceania_districts.tsv	正在进行
+gap:wallis_futuna	gap:wallis_futuna::horn			保护地岛组	Horn	geography/oceania_districts.tsv	正在进行
+gap:tahiti	gap:tahiti::papeete			市镇	Papeete	geography/oceania_districts.tsv	正在进行
+gap:tahiti	gap:tahiti::iles_sous_le_vent			岛群行政区	Îles Sous-le-Vent	geography/oceania_districts.tsv	正在进行
+gap:tahiti	gap:tahiti::marquises			岛群行政区	Marquises	geography/oceania_districts.tsv	正在进行
+gap:tahiti	gap:tahiti::touamotou			岛群行政区	Touamotou	geography/oceania_districts.tsv	正在进行
+gap:tahiti	gap:tahiti::gambier			岛群行政区	Gambier	geography/oceania_districts.tsv	正在进行
+gap:tahiti	gap:tahiti::toubouai			岛群行政区	Toubouaï	geography/oceania_districts.tsv	正在进行
+gap:tahiti	gap:tahiti::rurutu			保护地岛屿	Rurutu	geography/oceania_districts.tsv	正在进行
+gap:tahiti	gap:tahiti::rimatara			保护地岛屿	Rimatara	geography/oceania_districts.tsv	正在进行
+cshapes_gw_912	gap:kaiser_wilhelmsland			行政及司法辖地	Kaiser-Wilhelmsland	geography/oceania_districts.tsv	正在进行
+cshapes_gw_912	dng_jurisdiction_archipel_bismarck_et_iles_salomon			行政及司法辖地	Archipel Bismarck et Iles Salomon	geography/oceania_districts.tsv	正在进行
+cshapes_gw_912	dng_jurisdiction_carolines_orientales			行政及司法辖地	Carolines orientales	geography/oceania_districts.tsv	正在进行
+cshapes_gw_912	dng_jurisdiction_carolines_occidentales			行政及司法辖地	Carolines occidentales	geography/oceania_districts.tsv	正在进行
+cshapes_gw_912	gap:northern_marianas			行政及司法辖地	Mariannes	geography/oceania_districts.tsv	正在进行
+cshapes_gw_930	nc_1898_noumea_et_les_loyaute			1898年辖区	Nouméa et les Loyauté	geography/oceania_districts.tsv	正在进行
+cshapes_gw_930	nc_1898_cote_est			1898年辖区	Côte Est	geography/oceania_districts.tsv	正在进行
+cshapes_gw_930	nc_1898_cote_ouest			1898年辖区	Côte Ouest	geography/oceania_districts.tsv	正在进行

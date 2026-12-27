@@ -2934,3 +2934,4 @@ gap:curacao	交通	部分有据	正在进行	过境、外运货种与原去向	t
 cshapes_gw_115	组织	部分有据	正在进行	帕拉马里博社会团体	organizations/paramaribo_societies.json	
 cshapes_gw_115	人物	部分有据	正在进行	帕拉马里博名录人物	characters/paramaribo_societies.json	
 cshapes_gw_115	科技	部分有据	正在进行	苏里南测绘技术	technology/paramaribo_societies.json	
+cshapes_gw_115	经济	部分有据	正在进行	1897–1900殖民储蓄银行存取档次及投资	economy/suriname_savings.tsv | economy/suriname_savings_bands.tsv | economy/suriname_savings_investments.tsv | economy/suriname_savings_special.tsv	返英印人员收回存折数不等于人数

@@ -44,3 +44,13 @@ c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	2	ph_190
 c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	2	cshapes_gw_950	data/historical_population_1900/opening_social_v46.json	population/fiji_rotuma_1901_occupations.tsv	婚姻、职业，原表仅部分人群
 c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	1	cshapes_gw_780	data/historical_population_1900/opening_social_v46.json	population/ceylon_literacy_1901.tsv	读写，原三项不重计
 c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	17	java_madoera_1900_indigenous_adult_male_occupation	data/historical_population_1900/opening_social_v46.json	population/java_madoera_occupations_1900.tsv	职业，原报17分区，先按年末驻扎区全键对应。仅计登记的本地成年男子
+2026-12-27 02:55–04:05 UTC	政治	政体英文名	增补	4	cshapes_gw_521,cshapes_gw_522,cshapes_gw_610,cshapes_gw_411	data/world_map/historical/display_names_zh.json	geography/opening_names_and_relations.tsv	索马里沿岸两地、西属撒哈拉海岸和几内亚湾各属地
+2026-12-27 02:55–04:05 UTC	政治	政体中文名	改正	1	cshapes_gw_610	data/world_map/historical/political_units_1900.json + data/world_map/historical/display_names_zh.json	geography/opening_names_and_relations.tsv	据1887年王令，长短名同计一次
+2026-12-27 02:55–04:05 UTC	政治	政体身份关系	改正	1	cshapes_gw_522	data/world_map/historical/political_units_1900.json	geography/opening_names_and_relations.tsv	法属索马里海岸，总督管辖与当地保护关系分开
+2026-12-27 02:55–04:05 UTC	城市	现有城市人口	增补	1	place:djibouti	data/world_map/historical/opening_cities_1900.jsonl	population/somali_coast_returns.tsv	15000，当地估数，含施工时期在场人口
+2026-12-27 02:55–04:05 UTC	城市	现有城市人口	增补	1	place:rabat	data/world_map/historical/opening_cities_1900.jsonl	population/moroccan_cities.tsv	30000，原有首都键不变
+2026-12-27 02:55–04:05 UTC	城市	普通城市	新增	1	place:fez	data/world_map/historical/opening_cities_1900.jsonl	population/moroccan_cities.tsv	96000，沿用地名录reba:chandler:445所指地点，不改首都
+2026-12-27 02:55–04:05 UTC	人口	年龄性别分区	改用实报	40	es_census_1900_province_01至49，扣除08、11、16、29、30、31、34、40、45	data/historical_population_1900/opening_structure_v46.json	population/spain_1900_provincial_age.tsv	40组共880档由各省实报替换按全国余数分配，22档编号不动。第三卷卷首类别和页码同步总来源及西班牙分来源
+2026-12-27 02:55–04:05 UTC	人口	地区与社会属性	分省替换	40	es_census_1900_province_01至49，扣除08、11、16、29、30、31、34、40、45	data/historical_population_1900/opening_social_v46.json	population/spain_1900_provincial_social.tsv	原合并婚姻分布按省原报下分。另九省保留原报，仅具体化定义，未重复计数
+2026-12-27 02:55–04:05 UTC	人口	地区与社会属性	清理	1	es_1900_civil_status_scope	data/historical_population_1900/opening_social_v46.json	population/spain_1900_provincial_social.tsv	移除旧合并婚姻分布，统计组仍保留。清理量单列，不计为存续新增
+2026-12-27 02:55–04:05 UTC	人口	地区与社会属性	增补	49	es_census_1900_province_01至49	data/historical_population_1900/opening_social_v46.json	population/spain_1900_provincial_social.tsv	全年龄在场人口读写，逐省按原开局数配比
