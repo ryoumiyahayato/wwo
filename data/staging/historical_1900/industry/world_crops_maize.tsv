@@ -1,0 +1,27 @@
+task_id	statistical_area	scope	crop	unit	harvest_1898	harvest_1899	harvest_1900	printed_page	source
+united_states_1900	United States	area	maize	bushel	1924185000	2078144000	2105103000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+dominion_of_canada	Ontario	area	maize	bushel	24181000	22356000	27947000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+mexican_republic	Mexico	area	maize	bushel	111347000	93438000	100000000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+	North America	region_total	maize	bushel	2059713000	2193938000	2233050000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+chile_1900	Chile	area	maize	bushel	9932000	9000000	8000000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+argentina_1900	Argentina	area	maize	bushel	56000000	72000000	60000000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+uruguay_1900	Uruguay	area	maize	bushel	4000000	6000000	3035000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+	South America	region_total	maize	bushel	69932000	87000000	71035000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+country_fra	France	area	maize	bushel	23496000	25548000	22232000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+kingdom_of_spain	Spain	area	maize	bushel	14098000	24667000	24000000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+kingdom_of_portugal	Portugal	area	maize	bushel	15500000	16000000	16000000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+kingdom_of_italy	Italy	area	maize	bushel	79640000	88536000	83286000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+austria_hungary	Austria	area	maize	bushel	16074000	14583000	15446000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+austria_hungary	Hungary	area	maize	bushel	127382000	115981000	127656000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+austria_hungary	Croatia-Slavonia	area	maize	bushel	20822000	14680000	18691000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+austria_hungary	Austria-Hungary	subtotal	maize	bushel	164278000	145244000	161793000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+kingdom_of_romania	Roumania	area	maize	bushel	101907000	27721000	84730000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+principality_of_bulgaria|gap:eastern_rumelia	Bulgaria and E. Roumelia	joint	maize	bushel	37759000	20462000	36000000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+kingdom_of_serbia	Servia	area	maize	bushel	24558000	15000000	24000000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+russian_empire	Russia	area	maize	bushel	47918000	30912000	34256000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+	Europe	region_total	maize	bushel	509154000	394090000	486297000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+cshapes_gw_615	Algeria	area	maize	bushel	347000	349000	350000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+khedivate_of_egypt	Egypt	area	maize	bushel	32000000	30000000	20000000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+cshapes_gw_561	Cape Colony	area	maize	bushel	2061000	2858000	2000000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+	Africa	region_total	maize	bushel	34408000	33207000	22350000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
+	Australasia	region_total	maize	bushel	9780000	10025000	10168000	697	https://archive.org/download/yoa1901/yoa1901.pdf#page=789
