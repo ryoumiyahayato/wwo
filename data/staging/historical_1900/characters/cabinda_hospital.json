@@ -1,0 +1,48 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "ms": "https://archive.org/details/contribuioparao00silvgoog",
+    "ms15": "https://archive.org/details/contribuioparao00silvgoog/page/n15/mode/1up",
+    "ms18": "https://archive.org/details/contribuioparao00silvgoog/page/n18/mode/1up",
+    "ms50": "https://archive.org/details/contribuioparao00silvgoog/page/n50/mode/1up",
+    "ms55": "https://archive.org/details/contribuioparao00silvgoog/page/n55/mode/1up",
+    "ms58": "https://archive.org/details/contribuioparao00silvgoog/page/n58/mode/1up",
+    "ms64": "https://archive.org/details/contribuioparao00silvgoog/page/n64/mode/1up",
+    "ms162": "https://archive.org/details/contribuioparao00silvgoog/page/n162/mode/1up"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。1883及1885年在场与1887年后驻地服务分开。第43至55页，供水另见351页。1897年为作者离任时设施状态，不表示同年新建。第54页逐月数另录，不反推常住人口和元旦床位。",
+  "people": [
+    {
+      "person_id": "person:historical_ao_mattos_silva",
+      "name_zh": "若昂·德马托斯·席尔瓦",
+      "name_original": "João de Mattos e Silva",
+      "opening_office": null,
+      "career_to_opening_zh": "1883年3月乘本戈号在洛安果一带执勤。1885年以葡萄牙王后号海军医生身份在场见证西梅兰布科条约。1887年7月14日随葡方队伍登陆卡宾达，主持驻地卫生与医院事务。1895年3月病休返欧，1896年2月返回，1897年离开。",
+      "source_ids": [
+        "ms",
+        "ms15",
+        "ms18",
+        "ms50",
+        "ms55",
+        "ms58",
+        "ms64",
+        "ms162"
+      ],
+      "dated_office": {
+        "organization_id": "organization:ao_cabinda_saude",
+        "title_zh": "卫生代表",
+        "title_original": "Delegado de saúde"
+      },
+      "naval_service": {
+        "date": "1885-02-01",
+        "organization_id": "organization:pt_armada_real",
+        "title_original": "Facultativo naval de 1.ª classe",
+        "vessel": "Rainha de Portugal"
+      },
+      "later_zh": "1902年印行卡宾达医院史料，1904年出版卡宾达地区研究。",
+      "scope_zh": "作者自计在当地任卫生代表近九年。月表含其离任或请假期间数据。"
+    }
+  ]
+}

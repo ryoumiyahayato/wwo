@@ -1,0 +1,154 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "ms50": "https://archive.org/details/contribuioparao00silvgoog/page/n50/mode/1up",
+    "ms51": "https://archive.org/details/contribuioparao00silvgoog/page/n51/mode/1up",
+    "ms52": "https://archive.org/details/contribuioparao00silvgoog/page/n52/mode/1up",
+    "ms59": "https://archive.org/details/contribuioparao00silvgoog/page/n59/mode/1up",
+    "ms54": "https://archive.org/details/contribuioparao00silvgoog/page/n54/mode/1up",
+    "ms55": "https://archive.org/details/contribuioparao00silvgoog/page/n55/mode/1up",
+    "ms56": "https://archive.org/details/contribuioparao00silvgoog/page/n56/mode/1up",
+    "ms58": "https://archive.org/details/contribuioparao00silvgoog/page/n58/mode/1up",
+    "ms62": "https://archive.org/details/contribuioparao00silvgoog/page/n62/mode/1up",
+    "ms63": "https://archive.org/details/contribuioparao00silvgoog/page/n63/mode/1up",
+    "ms64": "https://archive.org/details/contribuioparao00silvgoog/page/n64/mode/1up",
+    "ms53": "https://archive.org/details/contribuioparao00silvgoog/page/n53/mode/1up",
+    "ms368": "https://archive.org/details/contribuioparao00silvgoog/page/n368/mode/1up"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。1883及1885年在场与1887年后驻地服务分开。第43至55页，供水另见351页。1897年为作者离任时设施状态，不表示同年新建。第54页逐月数另录，不反推常住人口和元旦床位。",
+  "organizations": [
+    {
+      "organization_id": "organization:ao_cabinda_saude",
+      "name_zh": "卡宾达卫生代表处",
+      "name_original": "Delegação de saúde",
+      "kind": "health_office",
+      "source_ids": [
+        "ms50",
+        "ms51",
+        "ms52",
+        "ms59"
+      ],
+      "district_key": "ao_cabinda",
+      "scope_zh": "驻地医生兼办军队、港务、民众医疗和官署咨询，监督食品、屠场、监狱、墓地等。秘书和档案设于医院第一栋。"
+    },
+    {
+      "organization_id": "organization:ao_cabinda_hospital",
+      "name_zh": "卡宾达医院",
+      "name_original": "Hospital de Cabinda",
+      "kind": "hospital",
+      "source_ids": [
+        "ms54",
+        "ms55",
+        "ms56",
+        "ms58",
+        "ms59",
+        "ms62",
+        "ms63",
+        "ms64"
+      ],
+      "district_key": "ao_cabinda",
+      "scope_zh": "先借军营收治，1890年9月新病房投用。至1897年四栋完成，第二栋中军士病房九床，第三栋男内科二十九床、第四栋男外科二十八床。专设女病房未完，实际亦在后两栋收治女性。逐月数字见cabinda_hospital_months.tsv。"
+    },
+    {
+      "organization_id": "organization:ao_cabinda_pharmacy",
+      "name_zh": "卡宾达医院药房",
+      "name_original": "Pharmacia",
+      "kind": "hospital_department",
+      "source_ids": [
+        "ms51",
+        "ms59"
+      ],
+      "district_key": "ao_cabinda",
+      "scope_zh": "位于第一栋，毗邻药剂师住处。通常有药剂师，缺员时由卫生代表兼管。",
+      "parent_organization_id": "organization:ao_cabinda_hospital"
+    },
+    {
+      "organization_id": "organization:ao_cabinda_municipal",
+      "name_zh": "卡宾达市政委员会",
+      "name_original": "Commissão municipal",
+      "kind": "municipal_commission",
+      "source_ids": [
+        "ms50",
+        "ms52"
+      ],
+      "district_key": "ao_cabinda",
+      "scope_zh": "编印市政规章，作者称制订部分条文时并未征求医生意见。"
+    },
+    {
+      "organization_id": "organization:ao_cabinda_cacadores",
+      "name_zh": "卡宾达驻防猎兵营",
+      "name_original": "Batalhão de caçadores",
+      "kind": "stationed_battalion",
+      "source_ids": [
+        "ms50",
+        "ms52",
+        "ms53",
+        "ms54"
+      ],
+      "district_key": "ao_cabinda",
+      "scope_zh": "驻地医生兼任营医，营内按周检视，治疗交医院办理。仅以驻地识别，缺正式番号。"
+    },
+    {
+      "organization_id": "organization:ao_cabinda_matadouro",
+      "name_zh": "卡宾达屠场",
+      "name_original": "Matadouro",
+      "kind": "municipal_facility",
+      "source_ids": [
+        "ms51",
+        "ms52"
+      ],
+      "district_key": "ao_cabinda",
+      "scope_zh": "1888年开始在指定地点集中宰牲，首处破损后改在更远离聚落处设临时屠场。"
+    },
+    {
+      "organization_id": "organization:ao_cabinda_prison",
+      "name_zh": "卡宾达监狱",
+      "name_original": "Prisão",
+      "kind": "detention_facility",
+      "source_ids": [
+        "ms52",
+        "ms62"
+      ],
+      "district_key": "ao_cabinda",
+      "scope_zh": "先用小屋，再用棚舍，后改为砖石建筑。与医院外科楼内另设的拘押空间分开。"
+    },
+    {
+      "organization_id": "organization:ao_cabinda_water",
+      "name_zh": "卡宾达医院供水设施",
+      "name_original": "Poço do hospital",
+      "kind": "waterworks",
+      "source_ids": [
+        "ms56",
+        "ms62",
+        "ms368"
+      ],
+      "district_key": "ao_cabinda",
+      "scope_zh": "院井水由泵提升至高架铁水箱，管道分别通医院与市场广场。",
+      "parent_organization_id": "organization:ao_cabinda_hospital"
+    },
+    {
+      "organization_id": "organization:ao_cabinda_market",
+      "name_zh": "卡宾达市场广场",
+      "name_original": "Praça do mercado",
+      "kind": "public_square",
+      "source_ids": [
+        "ms368"
+      ],
+      "district_key": "ao_cabinda",
+      "scope_zh": "设供水栓，吸引附近居民从原有岸边取水处转来。"
+    },
+    {
+      "organization_id": "organization:ao_cabinda_bricks",
+      "name_zh": "卡宾达官营砖瓦厂",
+      "name_original": "Fabrica do governo para telha e tijolo",
+      "kind": "government_works",
+      "source_ids": [
+        "ms368"
+      ],
+      "district_key": "ao_cabinda",
+      "scope_zh": "近海厂地另有水源。作者推测与医院井属同一水层，未称两地管道相连。"
+    }
+  ]
+}

@@ -99,7 +99,8 @@
       "merchant_observer": "person:historical_ao_manuel_silva",
       "not_in_attendance": [
         "person:historical_ao_luemba_opponent"
-      ]
+      ],
+      "naval_medical_observer": "person:historical_ao_mattos_silva"
     }
   ]
 }

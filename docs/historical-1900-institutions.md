@@ -623,3 +623,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `ngoio_regency.json` 组织、人物、里程碑、技术四表增1个摄政机构、2个亲属群体、18份人物档案、3事件和1项后出航海实务记载。累计1282键，主体694、附属与场所500、其他88。人物784，其中开局前已故新增3人。技术471，事件441，军事276。
 
 [摄政说明](https://archive.org/details/contribuioparao00silvgoog/page/n156/mode/1up)、[当地亲属辨析](https://archive.org/details/contribuioparao00silvgoog/page/n14/mode/1up)与[签名及附证](https://archive.org/details/contribuioparao00silvgoog/page/n161/mode/1up)对读。叔侄均称希科，卢恩巴另有同名者，两组各占两档。西梅兰布科请愿、条约列名和实际出席各有范围。[葡爵谱卷一](https://archive.org/details/resenhadasfamili01silvuoft/page/325/mode/1up)载1871年封爵与儿子姓名，地方继嗣另议。
+
+### C67　卡宾达医院、供水与驻防
+
+`cabinda_hospital.json` 五表增10键、1人、8项技术应用、6事件、2军情。回接C65、C66两张事件表的医生身份。累计1292键，主体698、附属与场所506、其他88。人物785，技术479，事件447，军事278。
+
+[驻地医生记述](https://archive.org/details/contribuioparao00silvgoog/page/n58/mode/1up)以1897年离任为界，四栋建成，第五栋只有铁柱。[供水](https://archive.org/details/contribuioparao00silvgoog/page/n368/mode/1up)按井与院内地面两个参照点记水箱高度。`organizations/cabinda_hospital_months.tsv` 依[横排原表](https://archive.org/details/contribuioparao00silvgoog/page/n63/mode/1up)转录1891年1月至1896年6月共66个月，每日最高与日均在院人数、在院人日和入院人次各列。原表横线与两处辨读未明留空，未据平均值回填。医生休假时另有人主持，月表未作医生个人业绩或常住人口。

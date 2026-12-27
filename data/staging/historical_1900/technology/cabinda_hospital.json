@@ -1,0 +1,135 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "ms54": "https://archive.org/details/contribuioparao00silvgoog/page/n54/mode/1up",
+    "ms55": "https://archive.org/details/contribuioparao00silvgoog/page/n55/mode/1up",
+    "ms51": "https://archive.org/details/contribuioparao00silvgoog/page/n51/mode/1up",
+    "ms52": "https://archive.org/details/contribuioparao00silvgoog/page/n52/mode/1up",
+    "ms58": "https://archive.org/details/contribuioparao00silvgoog/page/n58/mode/1up",
+    "ms59": "https://archive.org/details/contribuioparao00silvgoog/page/n59/mode/1up",
+    "ms62": "https://archive.org/details/contribuioparao00silvgoog/page/n62/mode/1up",
+    "ms56": "https://archive.org/details/contribuioparao00silvgoog/page/n56/mode/1up",
+    "ms368": "https://archive.org/details/contribuioparao00silvgoog/page/n368/mode/1up"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。1883及1885年在场与1887年后驻地服务分开。第43至55页，供水另见351页。1897年为作者离任时设施状态，不表示同年新建。第54页逐月数另录，不反推常住人口和元旦床位。",
+  "records": [
+    {
+      "record_id": "technology:ao_cabinda_tollet",
+      "name_zh": "改良托莱式营房",
+      "date": "1887",
+      "stage": "adaptation",
+      "organization_ids": [
+        "organization:ao_cabinda_cacadores",
+        "organization:ao_cabinda_hospital"
+      ],
+      "scope_zh": "已建营房以砖石柱支承铁木结构，借作临时医院。",
+      "source_ids": [
+        "ms54",
+        "ms55"
+      ]
+    },
+    {
+      "record_id": "technology:ao_cabinda_slaughter",
+      "name_zh": "临时屠场铺面排水",
+      "date": "1897",
+      "stage": "in_use_by_departure",
+      "organization_ids": [
+        "organization:ao_cabinda_matadouro"
+      ],
+      "scope_zh": "新场木台及周围铺水泥地面，配水泥排水槽。1897年为作者离任上限。",
+      "source_ids": [
+        "ms51",
+        "ms52",
+        "ms58"
+      ]
+    },
+    {
+      "record_id": "technology:ao_cabinda_waste",
+      "name_zh": "垃圾焚烧点",
+      "date": "1888",
+      "stage": "installation",
+      "organization_ids": [
+        "organization:ao_cabinda_saude"
+      ],
+      "scope_zh": "在镇内设置第一处。卫生代表记运转有效但居民利用少。",
+      "source_ids": [
+        "ms52"
+      ]
+    },
+    {
+      "record_id": "technology:ao_cabinda_waste_add",
+      "name_zh": "增设两处垃圾焚烧点",
+      "date": "1891",
+      "stage": "limited_adoption",
+      "organization_ids": [
+        "organization:ao_cabinda_saude"
+      ],
+      "scope_zh": "再设两处，监管与收集不足，不能推定全镇垃圾都送至此处理。",
+      "source_ids": [
+        "ms52"
+      ]
+    },
+    {
+      "record_id": "technology:ao_cabinda_iron",
+      "name_zh": "医院病房铁梁结构",
+      "date": "1897",
+      "stage": "in_use_by_departure",
+      "organization_ids": [
+        "organization:ao_cabinda_hospital"
+      ],
+      "scope_zh": "四栋已成，另一栋仅有铁柱。单栋长32米宽7米，不计外廊。砌体支柱上用工字铁梁与横梁，木楼板下涂焦油。",
+      "source_ids": [
+        "ms58",
+        "ms59",
+        "ms62"
+      ]
+    },
+    {
+      "record_id": "technology:ao_cabinda_roof",
+      "name_zh": "医院屋顶通风",
+      "date": "1897",
+      "stage": "in_use_by_departure",
+      "organization_ids": [
+        "organization:ao_cabinda_hospital"
+      ],
+      "scope_zh": "双坡屋顶用马赛式瓦，拱顶上方有可关闭的长通风口，木门配百叶。砌砖替换木墙仍属设想。",
+      "source_ids": [
+        "ms59"
+      ]
+    },
+    {
+      "record_id": "technology:ao_cabinda_drainage",
+      "name_zh": "医院雨季排水",
+      "date": "1897",
+      "stage": "in_use_by_departure",
+      "organization_ids": [
+        "organization:ao_cabinda_water",
+        "organization:ao_cabinda_hospital"
+      ],
+      "scope_zh": "周围雨水流向院区，井水抬升后开泄水道，另挖防护沟顺坡导向海边。按医生任职期记。",
+      "source_ids": [
+        "ms56",
+        "ms58"
+      ]
+    },
+    {
+      "record_id": "technology:ao_cabinda_pump",
+      "name_zh": "高架水箱分路供水",
+      "date": "1897",
+      "stage": "in_use_by_departure",
+      "organization_ids": [
+        "organization:ao_cabinda_water",
+        "organization:ao_cabinda_hospital",
+        "organization:ao_cabinda_market"
+      ],
+      "scope_zh": "医院供水在作者离任前已接通。第53页按院区地面计箱底约高4米，第351页按井计三只铁水箱底高5米，并述自动机械驱动吸压泵，另一路送市场。市场管线未单列通水年。",
+      "source_ids": [
+        "ms58",
+        "ms62",
+        "ms368"
+      ]
+    }
+  ]
+}

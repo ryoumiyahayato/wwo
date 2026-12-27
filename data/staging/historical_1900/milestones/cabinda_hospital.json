@@ -1,0 +1,119 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "ms54": "https://archive.org/details/contribuioparao00silvgoog/page/n54/mode/1up",
+    "ms55": "https://archive.org/details/contribuioparao00silvgoog/page/n55/mode/1up",
+    "ms56": "https://archive.org/details/contribuioparao00silvgoog/page/n56/mode/1up",
+    "ms58": "https://archive.org/details/contribuioparao00silvgoog/page/n58/mode/1up",
+    "ms63": "https://archive.org/details/contribuioparao00silvgoog/page/n63/mode/1up",
+    "ms64": "https://archive.org/details/contribuioparao00silvgoog/page/n64/mode/1up"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。1883及1885年在场与1887年后驻地服务分开。第43至55页，供水另见351页。1897年为作者离任时设施状态，不表示同年新建。第54页逐月数另录，不反推常住人口和元旦床位。",
+  "records": [
+    {
+      "record_id": "history:ao_cabinda_camp",
+      "name_zh": "驻军营房临时收治",
+      "date": "1887",
+      "organization_ids": [
+        "organization:ao_cabinda_hospital",
+        "organization:ao_cabinda_cacadores"
+      ],
+      "scope_zh": "驻地医生到达后借用猎兵营已建好的一栋营房；后来又加帐篷和棚舍。",
+      "source_ids": [
+        "ms54",
+        "ms55"
+      ],
+      "person_ids": [
+        "person:historical_ao_mattos_silva"
+      ],
+      "phase": "before_opening"
+    },
+    {
+      "record_id": "history:ao_cabinda_survey",
+      "name_zh": "新医院选址申请",
+      "date": "1888-01",
+      "organization_ids": [
+        "organization:ao_cabinda_hospital",
+        "organization:ao_cabinda_saude"
+      ],
+      "scope_zh": "请卫生主管派人选址。因土地征收、区政府官署安排和交通等条件曾更换地点。",
+      "source_ids": [
+        "ms55"
+      ],
+      "person_ids": [
+        "person:historical_ao_mattos_silva"
+      ],
+      "phase": "before_opening"
+    },
+    {
+      "record_id": "history:ao_cabinda_ward",
+      "name_zh": "医院新病房启用",
+      "date": "1890-09",
+      "organization_ids": [
+        "organization:ao_cabinda_hospital"
+      ],
+      "scope_zh": "从入口数第四栋先建，病房启用后其余工程仍在进行。",
+      "source_ids": [
+        "ms56",
+        "ms58"
+      ],
+      "person_ids": [
+        "person:historical_ao_mattos_silva"
+      ],
+      "phase": "before_opening"
+    },
+    {
+      "record_id": "history:ao_cabinda_leave",
+      "name_zh": "卫生代表返欧休养",
+      "date": "1895-03",
+      "organization_ids": [
+        "organization:ao_cabinda_hospital",
+        "organization:ao_cabinda_saude"
+      ],
+      "scope_zh": "院务由他人主持，原统计表3月和4月仅载入院数。",
+      "source_ids": [
+        "ms63",
+        "ms64"
+      ],
+      "person_ids": [
+        "person:historical_ao_mattos_silva"
+      ],
+      "phase": "before_opening"
+    },
+    {
+      "record_id": "history:ao_cabinda_return",
+      "name_zh": "卫生代表回任",
+      "date": "1896-02",
+      "organization_ids": [
+        "organization:ao_cabinda_hospital",
+        "organization:ao_cabinda_saude"
+      ],
+      "scope_zh": "返抵卡宾达。作者指出此前有一部分月份并非本人主持医院。",
+      "source_ids": [
+        "ms64"
+      ],
+      "person_ids": [
+        "person:historical_ao_mattos_silva"
+      ],
+      "phase": "before_opening"
+    },
+    {
+      "record_id": "history:ao_cabinda_report",
+      "name_zh": "卡宾达医院史料印行",
+      "date": "1902",
+      "organization_ids": [
+        "organization:ao_cabinda_hospital"
+      ],
+      "scope_zh": "作者自述获准在里斯本印行Documentos para a historia do Hospital de Cabinda。",
+      "source_ids": [
+        "ms55"
+      ],
+      "person_ids": [
+        "person:historical_ao_mattos_silva"
+      ],
+      "phase": "after_opening"
+    }
+  ]
+}

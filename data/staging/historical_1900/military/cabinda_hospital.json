@@ -1,0 +1,50 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:cabinda",
+  "sources": {
+    "ms50": "https://archive.org/details/contribuioparao00silvgoog/page/n50/mode/1up",
+    "ms52": "https://archive.org/details/contribuioparao00silvgoog/page/n52/mode/1up",
+    "ms53": "https://archive.org/details/contribuioparao00silvgoog/page/n53/mode/1up",
+    "ms58": "https://archive.org/details/contribuioparao00silvgoog/page/n58/mode/1up",
+    "ms59": "https://archive.org/details/contribuioparao00silvgoog/page/n59/mode/1up",
+    "ms159": "https://archive.org/details/contribuioparao00silvgoog/page/n159/mode/1up",
+    "ms161": "https://archive.org/details/contribuioparao00silvgoog/page/n161/mode/1up",
+    "ms162": "https://archive.org/details/contribuioparao00silvgoog/page/n162/mode/1up"
+  },
+  "reference_scope_zh": "ms 为João de Mattos e Silva《Contribuição para o estudo da região de Cabinda》，里斯本1904年刊，后缀数字为扫描页。作者自述在卡宾达为卫生代表近九年，主要记述港镇及周边情况。1883及1885年在场与1887年后驻地服务分开。第43至55页，供水另见351页。1897年为作者离任时设施状态，不表示同年新建。第54页逐月数另录，不反推常住人口和元旦床位。",
+  "records": [
+    {
+      "record_id": "military:ao_cabinda_battalion",
+      "name_zh": "卡宾达营区与分遣",
+      "date": "1897",
+      "organization_id": "organization:ao_cabinda_cacadores",
+      "scope_zh": "卫生代表回忆驻军猎兵营仅初期数月齐集，后来多派分遣队。每周在营检查，医院第二栋设军士病房和军官房间。以作者离开年为观察上限，未据床位折军力。",
+      "source_ids": [
+        "ms50",
+        "ms52",
+        "ms53",
+        "ms58",
+        "ms59"
+      ]
+    },
+    {
+      "record_id": "military:ao_rainha_simlambuco",
+      "name_zh": "葡萄牙王后号在卡宾达",
+      "organization_id": "organization:pt_armada_real",
+      "date": "1885-02-01",
+      "vessel": "Rainha de Portugal",
+      "scope_zh": "葡方舰长与随员出现在条约正本抄录及其在场名单中。仅据1885年，未作1900年驻泊。",
+      "person_ids": [
+        "person:historical_ao_brito_capello",
+        "person:historical_ao_mattos_silva",
+        "person:historical_ao_serra_moura"
+      ],
+      "source_ids": [
+        "ms159",
+        "ms161",
+        "ms162"
+      ]
+    }
+  ]
+}
