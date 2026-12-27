@@ -389,3 +389,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [Angleviel与Tuck第125页](https://www.persee.fr/doc/outre_1631-0438_2002_num_89_334_3928)记1882年许可，煤气照明从1883年起计。1899年商号电话据[《努美阿1900》第234页](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=234)图录说明。第226页引1899年10月26日《喀里多尼亚报》记轻便轨道已达港务码头。第221页及[Petit第二卷第720页](https://archive.org/details/lescoloniesfran02petiuoft/page/720/mode/1up)记布拉伊干线动工迟至1901年8月17日。
 
 地方史第78至81页区分办报、社论、印刷设备租赁和刊物发行。迪朗1899年1月已离境，布里东6月退出新闻业。乌莱后来担任的市长、总议会议长均按后续履历列出。
+
+### C29　利富岛、努美阿的学校和教会
+
+`noumea_lifou_schools.json` 四表新增17个目录键，按主体3、分支和场所9、项目及其他5，另6人、4项技术和9条沿革。累计目录755键、人物572键、技术361条、沿革280条。沿用几内亚的克吕尼圣若瑟修女会，回补 `characters/noumea_councils.json` 的德旺贝与 `characters/noumea_press_works.json` 的弗雷斯两名旧人物。
+
+[地方史第242页](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242)区别1899年6月22日原则赞成亚韦农校、7月18日决定设利富岛师范学校、12月28日批准职业课。亚韦设校令为1900年2月8日。利富岛纳塔洛双语半月刊已在1894年停办。[Petit第712页](https://archive.org/details/lescoloniesfran02petiuoft/page/712/mode/1up)没有把乡村师生数定位到元旦。
+
+[弗雷斯教阶记录](https://www.catholic-hierarchy.org/bishop/bfray.html)的卒月与[法国国家图书馆](https://data.bnf.fr/ark:/12148/cb116586139)及地方史不同，保留两说。德旺贝任职据地方史第63页图注和正文补入。畜主联合会1896年提议禁输澳牛未获议会多数通过。

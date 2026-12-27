@@ -14,7 +14,11 @@
     "m73": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=73",
     "m74": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=74",
     "m75": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=75",
-    "m242": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242"
+    "m242": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242",
+    "ncfray": "https://www.catholic-hierarchy.org/bishop/bfray.html",
+    "ncfrbn": "https://data.bnf.fr/ark:/12148/cb116586139",
+    "ncwfr": "https://fr.wikipedia.org/wiki/Hilarion_Fraysse",
+    "m72": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=72"
   },
   "people": [
     {
@@ -96,18 +100,33 @@
       "name_original": "Hilarion Fraysse",
       "related_organization_ids": [
         "organization:nc_saint_louis_press",
-        "organization:nc_echo_france_catholique"
+        "organization:nc_echo_france_catholique",
+        "organization:nc_mariste",
+        "organization:nc_vicariat",
+        "organization:nc_ecoles_libres"
       ],
-      "career_to_opening_zh": "当地天主教主教，支持在圣路易传教站设印刷所。1899年9月14日出席蒂耶教堂落成仪式。",
+      "career_to_opening_zh": "圣母会会士，1865年8月6日领司铎职，1880年4月6日任新喀里多尼亚宗座代牧并领阿比拉主教衔，7月25日祝圣。1882年参与组建私立学校协会，推动圣路易设印刷所。1899年9月14日出席蒂耶教堂落成仪式。",
       "source_ids": [
         "g782",
         "m73",
         "m74",
         "m75",
         "m81",
-        "m242"
+        "m242",
+        "ncfray",
+        "ncfrbn",
+        "ncwfr",
+        "m72"
       ],
-      "death_date": "1905-09-18"
+      "death_date": "1905-09-18",
+      "birth_date": "1842-06-24",
+      "birthplace_original": "Paris",
+      "death_place_original": "La Conception",
+      "aliases": [
+        "Hilarion-Alphonse Fraysse",
+        "Alphonse-Hilarion Fraysse"
+      ],
+      "variants_zh": "法国国家图书馆记生于巴黎、1905年9月卒于拉孔塞普雄。地方史第75页与法语条目均作9月18日，教阶名录作5月1日。Aveyronnais作为地域称谓不用作出生城市。"
     }
   ]
 }

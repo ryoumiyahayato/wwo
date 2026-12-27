@@ -1,0 +1,101 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "教师、办学许可取得者及教会发起人按事迹分列。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "m72": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=72",
+    "m73": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=73",
+    "m74": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=74",
+    "m62": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=62",
+    "m242": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242",
+    "m63": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=63",
+    "m241": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=241",
+    "ncwca": "https://fr.wikipedia.org/wiki/Cath%C3%A9drale_Saint-Joseph_de_Noum%C3%A9a"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_frederic_surleau",
+      "name_zh": "弗雷德里克·叙尔洛",
+      "name_original": "Frédéric Surleau",
+      "related_organization_ids": [
+        "organization:nc_ecole_surleau",
+        "organization:nc_loge_union_caledonienne"
+      ],
+      "career_to_opening_zh": "新教徒，曾主管市立学校，在费耶时代领导世俗教师。地方史亦称其任过共济会会长，未见确切任期。",
+      "source_ids": [
+        "m72",
+        "m73",
+        "m74",
+        "m62"
+      ],
+      "birth_year": 1847,
+      "death_year": 1920
+    },
+    {
+      "person_id": "person:historical_simeon_rousseau",
+      "name_zh": "西梅翁·卢梭",
+      "name_original": "Siméon Rousseau",
+      "related_organization_ids": [
+        "organization:nc_lifou_normale"
+      ],
+      "career_to_opening_zh": "世俗教师，受命在舍佩内埃筹建原住民助教师范学校，并在洛亚蒂群岛和大地岛筹办男女合校。",
+      "source_ids": [
+        "m74",
+        "m242"
+      ]
+    },
+    {
+      "person_id": "person:historical_alice_devillers",
+      "name_zh": "爱丽丝·德维莱",
+      "name_original": "Alice Devillers",
+      "related_organization_ids": [
+        "organization:nc_poneri_houen_ecole"
+      ],
+      "career_to_opening_zh": "1898年1月7日取得在波内里旺开校的许可。",
+      "source_ids": [
+        "m242"
+      ]
+    },
+    {
+      "person_id": "person:historical_nc_pionnier",
+      "name_zh": "皮奥尼耶",
+      "name_original": "Père Pionnier",
+      "related_organization_ids": [
+        "organization:nc_ecoles_libres"
+      ],
+      "career_to_opening_zh": "1882年任努美阿本堂神父，与弗雷斯发起私立学校协会。",
+      "source_ids": [
+        "m72",
+        "m73"
+      ]
+    },
+    {
+      "person_id": "person:historical_maurice_escande",
+      "name_zh": "莫里斯·埃斯康德",
+      "name_original": "Maurice Escande",
+      "related_organization_ids": [
+        "organization:nc_syndicat_eleveurs"
+      ],
+      "career_to_opening_zh": "1896年7月7日与德旺贝以畜主联合会发言人身份提出停输澳牛。总议会多数未同意。",
+      "source_ids": [
+        "m63",
+        "m241"
+      ]
+    },
+    {
+      "person_id": "person:historical_nc_labulle",
+      "name_zh": "拉比勒",
+      "name_original": "Labulle",
+      "related_organization_ids": [
+        "organization:nc_saint_joseph_cathedrale"
+      ],
+      "career_to_opening_zh": "曾服刑，绘制努美阿圣若瑟主教座堂的营建图纸。",
+      "source_ids": [
+        "m62",
+        "ncwca"
+      ]
+    }
+  ]
+}

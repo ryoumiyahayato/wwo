@@ -1,0 +1,165 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "批准、典礼与首次招生分记。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "m72": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=72",
+    "m73": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=73",
+    "m62": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=62",
+    "m81": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=81",
+    "m63": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=63",
+    "m241": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=241",
+    "m242": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242",
+    "m243": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=243",
+    "m74": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=74"
+  },
+  "records": [
+    {
+      "record_id": "history:nc_school_rescue",
+      "name_zh": "私立学校协会获准",
+      "stage": "authorization",
+      "organization_ids": [
+        "organization:nc_ecoles_libres"
+      ],
+      "person_ids": [
+        "person:historical_hilarion_fraysse",
+        "person:historical_nc_pionnier"
+      ],
+      "scope_zh": "教会人士组织协会维持办学。",
+      "source_ids": [
+        "m72",
+        "m73"
+      ],
+      "date": "1882-09-12"
+    },
+    {
+      "record_id": "history:nc_kanak_school",
+      "name_zh": "免费教育规定",
+      "stage": "ordinance",
+      "organization_ids": [
+        "organization:nc_gouvernement"
+      ],
+      "person_ids": [],
+      "scope_zh": "规定原住民教育可以由欧洲教师或原住民助教承担，未表示所有地区均已入学。",
+      "source_ids": [
+        "m73"
+      ],
+      "date": "1885-11-16"
+    },
+    {
+      "record_id": "history:nc_cathedral_blessed",
+      "name_zh": "圣若瑟主教座堂祝福仪式",
+      "stage": "ceremony",
+      "organization_ids": [
+        "organization:nc_saint_joseph_cathedrale"
+      ],
+      "person_ids": [],
+      "scope_zh": "诸圣节举行启用仪式，尚未全数完工。",
+      "source_ids": [
+        "m62"
+      ],
+      "date": "1890-10-26"
+    },
+    {
+      "record_id": "history:nc_lifou_bilingual",
+      "name_zh": "纳塔洛双语刊物发行",
+      "stage": "publication",
+      "organization_ids": [
+        "organization:nc_nathalo",
+        "organization:nc_nathalo_periodical"
+      ],
+      "person_ids": [],
+      "scope_zh": "刊行至次年1月29日。",
+      "source_ids": [
+        "m81"
+      ],
+      "date": "1893-07-28",
+      "last_issue": "1894-01-29"
+    },
+    {
+      "record_id": "history:nc_cattle_petition",
+      "name_zh": "畜主联合会要求停输澳牛",
+      "stage": "rejected_request",
+      "organization_ids": [
+        "organization:nc_syndicat_eleveurs",
+        "organization:nc_conseil_general"
+      ],
+      "person_ids": [
+        "person:historical_nc_charles_devambez",
+        "person:historical_maurice_escande"
+      ],
+      "scope_zh": "两发言人援引蜱患，遭总议会多数否决。",
+      "source_ids": [
+        "m63",
+        "m241"
+      ],
+      "date": "1896-07-07"
+    },
+    {
+      "record_id": "history:nc_ponerihouen",
+      "name_zh": "波内里旺开校许可",
+      "stage": "authorization",
+      "organization_ids": [
+        "organization:nc_poneri_houen_ecole"
+      ],
+      "person_ids": [
+        "person:historical_alice_devillers"
+      ],
+      "scope_zh": "颁给德维莱。",
+      "source_ids": [
+        "m242"
+      ],
+      "date": "1898-01-07"
+    },
+    {
+      "record_id": "history:nc_farm_training",
+      "name_zh": "亚韦农校讨论",
+      "stage": "proposal_in_principle",
+      "organization_ids": [
+        "organization:nc_yahoue_ferme_ecole",
+        "organization:nc_conseil_general"
+      ],
+      "person_ids": [],
+      "scope_zh": "议会讨论并原则同意。",
+      "source_ids": [
+        "m242",
+        "m243"
+      ],
+      "date": "1899-06-22",
+      "later_zh": "设立命令在1900年2月8日。"
+    },
+    {
+      "record_id": "history:nc_lifou_teachers",
+      "name_zh": "利富岛师范学校设立决定",
+      "stage": "authorization",
+      "organization_ids": [
+        "organization:nc_lifou_normale"
+      ],
+      "person_ids": [
+        "person:historical_simeon_rousseau"
+      ],
+      "scope_zh": "同一决定另涉增设学校，未按未具名数建校。",
+      "source_ids": [
+        "m74",
+        "m242"
+      ],
+      "date": "1899-07-18"
+    },
+    {
+      "record_id": "history:nc_technical_education",
+      "name_zh": "努美阿职业课程设置命令",
+      "stage": "authorization",
+      "organization_ids": [
+        "organization:nc_cours_professionnel"
+      ],
+      "person_ids": [],
+      "scope_zh": "兼理论与实际操作的免费课程。",
+      "source_ids": [
+        "m242"
+      ],
+      "date": "1899-12-28"
+    }
+  ]
+}

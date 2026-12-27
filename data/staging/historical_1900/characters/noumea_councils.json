@@ -22,7 +22,9 @@
     "m86": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=86",
     "m63": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=63",
     "m254": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=254",
-    "m132": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=132"
+    "m132": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=132",
+    "m62": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=62",
+    "m241": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=241"
   },
   "people": [
     {
@@ -245,13 +247,20 @@
       "name_zh": "夏尔·德旺贝",
       "name_original": "Charles Devambez",
       "related_organization_ids": [
-        "organization:nc_union_agricole"
+        "organization:nc_union_agricole",
+        "organization:nc_loge_union_caledonienne",
+        "organization:nc_syndicat_eleveurs"
       ],
-      "career_to_opening_zh": "1894年农业联合会首次集会具名与会者。",
+      "career_to_opening_zh": "乌伊昌博大土地业主、当地共济会成员，新喀里多尼亚农业联合会创会会长。1896年7月7日与埃斯康德同为畜主联合会发言人。",
       "source_ids": [
-        "m63"
+        "m63",
+        "m62",
+        "m241",
+        "m242"
       ],
-      "ambiguity_zh": "畜主联合会及乌伊昌博协议处仅列Devambez，未按同姓合并。"
+      "ambiguity_zh": "1899年9月乌伊昌博协议亦有Devambez，地名和身份相合，原文未在此处重列名字。",
+      "birth_year": 1848,
+      "death_year": 1930
     }
   ]
 }

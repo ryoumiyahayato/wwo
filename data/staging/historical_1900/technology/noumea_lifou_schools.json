@@ -1,0 +1,75 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "办学和教学安排不作为技术发明。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "m62": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=62",
+    "ncwca": "https://fr.wikipedia.org/wiki/Cath%C3%A9drale_Saint-Joseph_de_Noum%C3%A9a",
+    "m81": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=81",
+    "m74": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=74",
+    "m242": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242"
+  },
+  "records": [
+    {
+      "record_id": "history:nc_stone_church",
+      "name_zh": "主教座堂施工与分阶段启用",
+      "stage": "construction_application",
+      "organization_ids": [
+        "organization:nc_saint_joseph_cathedrale"
+      ],
+      "person_ids": [
+        "person:historical_nc_labulle"
+      ],
+      "scope_zh": "1887至1897年间依据图纸由服刑劳工施工，启用时尚在建造立面和钟楼。未由本地施工推断机械或工程技术发明。",
+      "source_ids": [
+        "m62",
+        "ncwca"
+      ]
+    },
+    {
+      "record_id": "history:nc_bilingual_print",
+      "name_zh": "利富岛双语出版",
+      "stage": "publication",
+      "organization_ids": [
+        "organization:nc_nathalo",
+        "organization:nc_nathalo_periodical"
+      ],
+      "person_ids": [],
+      "scope_zh": "有半月刊发行记录，未见设备来源或印刷地点。",
+      "source_ids": [
+        "m81"
+      ]
+    },
+    {
+      "record_id": "history:nc_mixed_training",
+      "name_zh": "原住民教师培训",
+      "stage": "training_authorization",
+      "organization_ids": [
+        "organization:nc_lifou_normale"
+      ],
+      "person_ids": [
+        "person:historical_simeon_rousseau"
+      ],
+      "scope_zh": "1899年决定办师范学校，培训本地助教。未见首期毕业生人数。",
+      "source_ids": [
+        "m74",
+        "m242"
+      ]
+    },
+    {
+      "record_id": "history:nc_technical_course",
+      "name_zh": "职业理论与实作教学",
+      "stage": "training_authorization",
+      "organization_ids": [
+        "organization:nc_cours_professionnel"
+      ],
+      "person_ids": [],
+      "scope_zh": "1899年12月设课法令只支持计划性质，尚不能确认实训工种。",
+      "source_ids": [
+        "m242"
+      ]
+    }
+  ]
+}

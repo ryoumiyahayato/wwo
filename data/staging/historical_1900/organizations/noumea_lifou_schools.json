@@ -1,0 +1,234 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "克吕尼修女会复用几内亚资料原键。Petit第二卷第712页后出汇编列51所乡村学校约2400人，城市男校9名教师、女校15名教师，未移作开局教职统计。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "m62": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=62",
+    "m63": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=63",
+    "m73": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=73",
+    "ncfray": "https://www.catholic-hierarchy.org/bishop/bfray.html",
+    "ncfrbn": "https://data.bnf.fr/ark:/12148/cb116586139",
+    "pet712": "https://archive.org/details/lescoloniesfran02petiuoft/page/712/mode/1up",
+    "m74": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=74",
+    "nccath": "https://diocese.ddec.nc/paroisses/cathedrale.htm",
+    "ncwca": "https://fr.wikipedia.org/wiki/Cath%C3%A9drale_Saint-Joseph_de_Noum%C3%A9a",
+    "m72": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=72",
+    "m76": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=76",
+    "m242": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242",
+    "m243": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=243",
+    "m81": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=81"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:nc_loge_union_caledonienne",
+      "name_zh": "喀里多尼亚联合会所",
+      "name_original": "Union Calédonienne",
+      "kind": "masonic_lodge",
+      "scope_zh": "1868年创立的共济会会所，支持自由移民与世俗教育。1889年12月1日致法国大东方社信件提及主张扩大卡纳克人公共教育。与农业联合会区分。",
+      "source_ids": [
+        "m62",
+        "m63",
+        "m73"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_vicariat",
+      "name_zh": "新喀里多尼亚宗座代牧区",
+      "name_original": "Vicariat apostolique de Nouvelle-Calédonie",
+      "kind": "ecclesiastical_jurisdiction",
+      "scope_zh": "辖区按弗雷斯的任命称谓。Petit并述新赫布里底传教事业，分列新喀里多尼亚33名与新赫布里底10名宗座传教士，不相加作本地人数。",
+      "source_ids": [
+        "ncfray",
+        "ncfrbn",
+        "pet712"
+      ],
+      "vicar_id": "person:historical_hilarion_fraysse"
+    },
+    {
+      "organization_id": "organization:nc_mariste",
+      "name_zh": "新喀里多尼亚圣母会传教团",
+      "name_original": "Mission mariste",
+      "kind": "mission",
+      "scope_zh": "神父主管驻努美阿。1899年与殖民当局在宗教教育和瓦加普调查等问题上冲突。",
+      "source_ids": [
+        "m73",
+        "m74",
+        "pet712"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_saint_joseph_paroisse",
+      "name_zh": "努美阿圣若瑟堂区",
+      "name_original": "Paroisse de la Cathédrale Saint Joseph de Nouméa",
+      "kind": "local_parish",
+      "scope_zh": "堂区自述成立于1885年，教堂工程另记。",
+      "source_ids": [
+        "nccath"
+      ],
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_saint_joseph_cathedrale",
+      "name_zh": "努美阿圣若瑟主教座堂",
+      "name_original": "Cathédrale Saint-Joseph de Nouméa",
+      "kind": "cathedral",
+      "scope_zh": "按拉比勒图纸使用服刑劳工建造。1890年举行祝福及启用仪式时立面和钟楼尚未全部完工。",
+      "source_ids": [
+        "m62",
+        "ncwca"
+      ],
+      "construction_years": [
+        1887,
+        1897
+      ],
+      "parish_organization_id": "organization:nc_saint_joseph_paroisse",
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_ecoles_libres",
+      "name_zh": "私立学校协会",
+      "name_original": "Société des Écoles libres",
+      "kind": "education_association",
+      "scope_zh": "为维持教会办学，由皮奥尼耶与弗雷斯发起。1882年9月12日获总督批准。记载的300名会员和34000法郎筹款为成立早期情况。",
+      "source_ids": [
+        "m72",
+        "m73"
+      ],
+      "founder_ids": [
+        "person:historical_nc_pionnier",
+        "person:historical_hilarion_fraysse"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_ecole_surleau",
+      "name_zh": "努美阿市立学校",
+      "name_original": "École Frédéric-Surleau",
+      "kind": "municipal_school",
+      "scope_zh": "1873年创办，起初由教会人员经管，地方史图注载1880年世俗化，后由叙尔洛掌校。图注所用校名未据以确定当时冠名。1882年移交教产是另一项决定。",
+      "source_ids": [
+        "m72",
+        "m73"
+      ],
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_lifou_normale",
+      "name_zh": "舍佩内埃师范学校",
+      "name_original": "École normale mixte de moniteurs indigènes à Chépénéhé",
+      "kind": "teacher_training",
+      "scope_zh": "1899年7月18日决定在利富岛设男女合校，培训原住民助教。卢梭受命筹建。决定日不代招生和开课日。",
+      "source_ids": [
+        "m74",
+        "m76",
+        "m242"
+      ],
+      "seat_original": "Chépénéhé, Lifou",
+      "later_zh": "地方史记1909年关闭。"
+    },
+    {
+      "organization_id": "organization:nc_yahoue_ferme_ecole",
+      "name_zh": "亚韦农校计划",
+      "name_original": "Ferme-école de Yahoué",
+      "kind": "school_project",
+      "scope_zh": "1899年6月22日总议会原则同意。先前圣母会孤儿安置的国有农场与本项设校计划分开。",
+      "source_ids": [
+        "m73",
+        "m242",
+        "m243"
+      ],
+      "later_zh": "1900年2月8日下令设校。"
+    },
+    {
+      "organization_id": "organization:nc_poneri_houen_ecole",
+      "name_zh": "波内里旺办学许可",
+      "name_original": "École à Ponérihouen",
+      "kind": "school_authorization",
+      "scope_zh": "1898年1月7日爱丽丝·德维莱获准在当地办学，未由许可推断开学或持续办学。",
+      "source_ids": [
+        "m242"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_cours_professionnel",
+      "name_zh": "努美阿免费职业课",
+      "name_original": "Cours gratuit d’enseignement professionnel théorique et pratique",
+      "kind": "vocational_course",
+      "scope_zh": "1899年12月28日下令设立，课程兼理论与实作。未见首次授课日和设备清单。",
+      "source_ids": [
+        "m242"
+      ],
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_saint_leon_paita",
+      "name_zh": "帕伊塔圣莱昂寄宿部",
+      "name_original": "Saint-Léon de Païta",
+      "kind": "boarding_school",
+      "scope_zh": "教产移交后，圣母会修士将寄宿生转至帕伊塔，走读生另行安置。",
+      "source_ids": [
+        "m73"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_cluny_cocotiers",
+      "name_zh": "椰子广场修女会学校",
+      "name_original": "Établissement de la place des Cocotiers",
+      "kind": "mission_school",
+      "scope_zh": "1888年起克吕尼圣若瑟修女会在努美阿椰子广场固定办学。",
+      "source_ids": [
+        "m72",
+        "m73"
+      ],
+      "parent_organization_id": "organization:fr_saint_joseph_cluny",
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_cluny_conception",
+      "name_zh": "拉孔塞普雄女子寄宿学校",
+      "name_original": "Pensionnat de jeunes filles de la Conception",
+      "kind": "boarding_school",
+      "scope_zh": "Petit另列努美阿近郊的寄宿学校，属相同修会。后出地理资料未载创立时间。",
+      "source_ids": [
+        "pet712"
+      ],
+      "parent_organization_id": "organization:fr_saint_joseph_cluny",
+      "opening_status": "date_unresolved"
+    },
+    {
+      "organization_id": "organization:nc_nathalo",
+      "name_zh": "纳塔洛传教站",
+      "name_original": "Mission de Nathalo",
+      "kind": "mission_station",
+      "scope_zh": "利富岛的传教站，1893至1894年曾出版双语刊物。",
+      "source_ids": [
+        "m81"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_nathalo_periodical",
+      "name_zh": "纳塔洛双语半月刊",
+      "name_original": "Journal bimensuel bilingue de Nathalo",
+      "kind": "periodical",
+      "scope_zh": "名称按描述，出版于1893年7月28日至1894年1月29日。地方史正文未指明两种语言，不径定所用卡纳克语言。",
+      "source_ids": [
+        "m81"
+      ],
+      "publishing_organization_id": "organization:nc_nathalo",
+      "opening_status": "ceased"
+    },
+    {
+      "organization_id": "organization:nc_natas_grande_terre",
+      "name_zh": "大地岛新教本地传道人",
+      "name_original": "Natas protestants",
+      "kind": "informal_network",
+      "scope_zh": "来自洛亚蒂群岛的本地传道人沿卡纳克社会关系在大地岛传教，遇到定居者、宪兵及当地冲突阻力。Petit另记法国供养牧师两人，不能替代传道人总数。",
+      "source_ids": [
+        "m74",
+        "pet712"
+      ],
+      "later_zh": "莫里斯·莱纳特1902年11月23日才抵瓦伊卢。"
+    }
+  ]
+}
