@@ -1,0 +1,28 @@
+task_id	原报群体	原报地方	原报口径	数量或下限	上限	单位原文	资料时点	来源	定位	说明
+cshapes_gw_565	Zeibschen	Keetmanshoop	区间	150	200	Mann	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	该地周边
+cshapes_gw_565	Veldschoendragers	Rietfontein	区间	800	1000	Mann	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	该地西北
+cshapes_gw_565	Fransmanns	Gokhas	约数	800		Mann	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	周边
+cshapes_gw_565	Zwartboois	Franzfontein	迁移				1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	1897–98年后多数被俘迁往Windhoek，仅余少数在旧地
+cshapes_gw_565	Rote Nation	Hoakhanas	约数	600		Mann	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	周边
+cshapes_gw_565	Bondelzwarts	Warmbad	约数	1800			1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	周边，不与同名驻站数合并
+gap:walvis_bay	Toppnaers	Walfisch-Bai	约数	200			1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	湾区，另见p.204与Bergdamara合报700人
+cshapes_gw_565	Toppnaers	Zesfontein	分支				1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	另居此地，无单独数字
+cshapes_gw_565	Bethanier	Bethanien	约数	900	1000	Mann	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	Orlam分支
+cshapes_gw_565	Bersaba	Bersaba	区间	900	1000	Mann	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	Orlam分支
+cshapes_gw_565	Gibeoner	Gibeon	分支				1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	又称Witboois
+cshapes_gw_565	Khauas	Gobabis-Aais	旧居				1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	1896年被德方驱散
+cshapes_gw_565	Afrikander	Gansberg	区间	30	50	Mann	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	原报所存人群
+cshapes_gw_565	Bastards	Rehoboth	区间	600	800	Mann	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	Hermanus van Wijk所属
+cshapes_gw_565	Bastards	Warmbad	约数	300			1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	Klas Zwart所属
+cshapes_gw_565	Bastards	Kalkfontein	约数	200			1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	未进一步指明同名地
+cshapes_gw_565	Bastards	Rietfontein	约数	200			1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	与Veldschoendragers另列
+cshapes_gw_565	Bastards	Keetmanshoop、Hoakhanas等	散居				1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n151/mode/1up	Fitzner p.138	多点无分数
+cshapes_gw_565	Bergdamara	Okombahe、Aais、Gaub等	全群估计	35000		Seelen	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n152/mode/1up	Fitzner p.139	所列三处为准许的聚居点，数字及全体，非三地定居数
+cshapes_gw_565	Ovaherero	Hereroland	全群估计	65000		Seelen	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n153/mode/1up	Fitzner p.140	总首领为名义层级，不能据辖地另加Ovambandyeru
+cshapes_gw_565	Ovambo	Amboland	境内估计	60000			1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n153/mode/1up	Fitzner p.140	资料称在德境内，非安哥拉一侧
+cshapes_gw_565	Bastards	Rehoboth	当地约数	800			1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	驻站所记，非p.138社群之外新增
+cshapes_gw_565	Bergdamara und Hottentotten	Rehoboth	若干百人			einige hundert	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	放牧与家务服务人员，未量化
+cshapes_gw_565	Deutsche	Rehoboth	驻地	44			1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	原报国籍范围
+cshapes_gw_565	Rumäne	Rehoboth	驻地	1			1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up	Fitzner p.171	原报国籍范围
+cshapes_gw_565	inländische Einwohner	Franzfontein	当地约数	250			1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n212/mode/1up	Fitzner p.199	1898年迁俘后减逾半
+cshapes_gw_565	Mattenhäuser der Zwartbooi	Franzfontein	房屋约数	30	35	Mattenhäuser	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n212/mode/1up	Fitzner p.199	按原句指席屋，未折算住户或人数

@@ -3307,3 +3307,24 @@ cshapes_gw_904	交通	部分有据	正在进行	JSFS营业铁路：Victoria 1900
 cshapes_gw_906	交通	部分有据	正在进行	JSFS营业铁路：Tasmanie 1900-12-31 956公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开
 cshapes_gw_920	交通	部分有据	正在进行	JSFS营业铁路：Nouvelle-Zélande 1901-04-01 3701公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开
 cshapes_gw_4	交通	部分有据	正在进行	JSFS营业铁路：Hawaï (Îles) 1900-12-31 161公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开
+cshapes_gw_565	政治	部分有据	正在进行	保护约、首领与地方司法、牧地和1899年赊账规例暂缓	geography/southwest_africa_jurisdictions.tsv | geography/jurisdiction_candidates.tsv	区官与地方首领并列；赊账令暂停日异文
+gap:walvis_bay	政治	部分有据	正在进行	Sandfontein地方首领与英属港区	geography/southwest_africa_jurisdictions.tsv	沿用当时卷末名录，任期日待核
+cshapes_gw_565	人口	部分有据	正在进行	社群估数与分支、迁移及Rehoboth和Franzfontein聚落	population/southwest_africa_communities.tsv	原报Mann和Seelen不合并，不以席屋计人
+gap:walvis_bay	人口	部分有据	正在进行	湾区Topnaars约数	population/southwest_africa_communities.tsv	内含于另页合报，非港区总人口
+guatemala_1900	交通	部分有据	正在进行	铁路营业长度610公里及分段依据	transport/america_rail_pacific.tsv	正式总数与分段不叠加
+el_salvador_1900	交通	部分有据	正在进行	铁路营业长度117公里及分段依据	transport/america_rail_pacific.tsv	正式总数与分段不叠加
+ecuador_1900	交通	部分有据	正在进行	铁路营业长度96公里及分段依据	transport/america_rail_pacific.tsv	正式总数与分段不叠加
+cshapes_gw_6	交通	部分有据	正在进行	法资海岸线204公里及车辆、运价与运输	transport/puerto_rico_rail_{fares,freight,segments,speeds,stock,traffic}.tsv	非全岛轻轨及企业线合计
+cshapes_gw_6	经济	部分有据	正在进行	铁路造价与账户及煤价	economy/puerto_rico_rail_{accounts,finance}.tsv	建设成本和营业收支另列
+cshapes_gw_572	组织	部分有据	正在进行	英布地方机关、军力及沿革	organizations/swazi_offices.json | milestones/swazi_offices.json	旧官署与战时驻扎分开
+cshapes_gw_572	人物	部分有据	正在进行	英布地方机关、军力及沿革	characters/swazi_offices.json | milestones/swazi_offices.json	旧官署与战时驻扎分开
+cshapes_gw_572	科技	部分有据	正在进行	英布地方机关、军力及沿革	technology/swazi_offices.json | milestones/swazi_offices.json	旧官署与战时驻扎分开
+cshapes_gw_572	军事	部分有据	正在进行	英布地方机关、军力及沿革	military/swazi_offices.json | milestones/swazi_offices.json	旧官署与战时驻扎分开
+cshapes_gw_572	组织	部分有据	正在进行	当地商号、人员及技术	organizations/swazi_business.json | milestones/swazi_business.json	战时经营连续性仍需对照
+cshapes_gw_572	人物	部分有据	正在进行	当地商号、人员及技术	characters/swazi_business.json | milestones/swazi_business.json	战时经营连续性仍需对照
+cshapes_gw_572	科技	部分有据	正在进行	当地商号、人员及技术	technology/swazi_business.json | milestones/swazi_business.json	战时经营连续性仍需对照
+south_african_republic	组织	部分有据	正在进行	行政委员会与副总统、军总司令兼任	organizations/transvaal_executive.json | milestones/transvaal_executive.json	战时任职与日常政务分开
+south_african_republic	人物	部分有据	正在进行	行政委员会与副总统、军总司令兼任	characters/transvaal_executive.json | milestones/transvaal_executive.json	战时任职与日常政务分开
+orange_free_state	组织	部分有据	正在进行	行政机关、战时人员及军职	organizations/orange_free_state_executive.json | milestones/orange_free_state_executive.json	布隆方丹未找到正式地区绑定
+orange_free_state	人物	部分有据	正在进行	行政机关、战时人员及军职	characters/orange_free_state_executive.json | milestones/orange_free_state_executive.json	布隆方丹未找到正式地区绑定
+orange_free_state	军事	部分有据	正在进行	行政机关、战时人员及军职	military/orange_free_state_executive.json | milestones/orange_free_state_executive.json	布隆方丹未找到正式地区绑定

@@ -54,6 +54,8 @@
 
 [德属西南非洲区署与邻区](geography/southwest_africa_districts.tsv)登记六个行政区，三个司法区仅存驻地联系，另列两处温得和克聚落与开普殖民地沃尔维斯湾两地。1890 年条约规定港区南界争议段未决时中立。[1891–1900 年居民表](population/southwest_africa_residents.tsv)和[元旦职业表](population/southwest_africa_occupations_1900.tsv)仅及原报德籍和外籍者，横线照录，空格为该年无栏。1900 年全项 3,388 人内含成年男性 2,146 人。职业表德国籍分项少 3，矿工逐行共 7，原总栏 10，不将差额强补至某格。两表对瑞挪、俄芬及其他人群合分不同。职业不外推给全境人口。[地方分项](population/southwest_africa_local_returns.tsv)不合并外籍数、原报居民类别、房屋、教会成员。
 
+[西南非洲地方首领与旧约程序](geography/southwest_africa_jurisdictions.tsv)按手册正文、卷末名录及 1898 年末区署训令分列。社区、管辖关系与官站驻地各有含义，名录不作为聚落重复计数。1899 年赊账规例的暂缓公告在两份官文中相差一天，另见[条约、牧地与诉讼](geography/jurisdiction_candidates.tsv)。[社群与聚落分录](population/southwest_africa_communities.tsv)沿用原书史称及 Mann、Seelen 等不同单位，空格表示无明数或该格未重申单位。迁俘、分支、席屋、驻地国籍和全社群约数不相加。
+
 ## 当前进度摘要
 
 下表以 [工作明细](progress/work.tsv) 为限，按任务去重。身份行按至少一个领域计入调查或有据，须十个领域均完整才计完成。分领域行按该领域计。调查数包含有据数，有据数包含能定位的修改和未接入的候选。后出快照与待厘定范围不算新的开局政体。各行彼此有交集。
@@ -69,12 +71,12 @@
 | 人口 | 523 | 346 | 248 | 0 |
 | 资源 | 523 | 164 | 164 | 0 |
 | 产业 | 523 | 104 | 104 | 0 |
-| 经济 | 523 | 145 | 145 | 0 |
+| 经济 | 523 | 146 | 146 | 0 |
 | 交通 | 523 | 211 | 211 | 0 |
-| 组织 | 523 | 124 | 116 | 0 |
-| 人物 | 523 | 128 | 123 | 0 |
-| 科技 | 523 | 82 | 82 | 0 |
-| 军事 | 523 | 120 | 108 | 0 |
+| 组织 | 523 | 125 | 117 | 0 |
+| 人物 | 523 | 129 | 124 | 0 |
+| 科技 | 523 | 83 | 83 | 0 |
+| 军事 | 523 | 122 | 110 | 0 |
 
 下级地区参考 6,790 条中，1,537 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。另计汉堡与符腾堡[工会驻址](organizations/civic_affiliations.json)，密歇根、威斯康星、俄亥俄及加利福尼亚四州矿区和阿根廷[圣克鲁斯牧业](resources/argentina_santa_cruz_stock.tsv)。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
 统计分区参考 1,470 条中，245 条对应已开展的分项调查，0 条完成。西班牙[四十省年龄性别](population/spain_1900_provincial_age.tsv)和[四十九省婚姻与读写](population/spain_1900_provincial_social.tsv)同时列出下级行政区和统计分区原键，两个名录重合。人口范围表保留原统计父级，现行社会分布已分省。苏格兰 33 个民政郡按[原报盖尔语](population/scotland_1901_gaelic.tsv)和[城乡表](population/scotland_1901_residence.tsv)登记，只计统计分区。历史郡、市和民政郡界不直接互代。威尔士[五郡同界人口](population/wales_1901_county_scopes.tsv)与[语言原表](population/wales_1901_language.tsv)采用历史郡键，行政区和统计分区重合。旧分配见 c8faa66 同名 v46 快照。西班牙加的斯省[在场人数与休达分报](population/spain_african_possessions.tsv)另列，省级统计与行政身份使用不同键。菲律宾的六省和苏里高统计区均有[同名省域对读](geography/philippines_provinces.tsv)及[战后分项](population/philippines_1903_returns.tsv)。[两省市镇](population/philippines_1903_municipalities.tsv)不纳入元旦政区计数。爪哇、马都拉 17 个统计区新增[原报职业](population/java_madoera_occupations_1900.tsv)及[驻地人口](population/java_madoera_seats_1900.tsv)，17 区只在统计分区中计一次。
