@@ -4013,5 +4013,32 @@
     "rights": "Published numerical facts from the public-domain federal yearbook.",
     "observed_date": "1900-12-01",
     "collection": "swiss"
+  },
+  {
+    "id": "us_twelfth_census_alaska_hawaii_summaries",
+    "title": "Twelfth Census of the United States, Taken in the Year 1900, Volume II, Population, Part II",
+    "publisher": "United States Census Office",
+    "url": "https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf#page=55",
+    "locator": "The Territory of Alaska, pp. ccxv–ccxvi, and The Territory of Hawaii, pp. ccxvi–ccxix. Territorial summaries in the introductory analysis.",
+    "rights": "Historic US federal statistical return. Numeric facts transcribed.",
+    "collection": "us_territorial_social_1900"
+  },
+  {
+    "id": "us_thirteenth_census_ak_retrospective",
+    "title": "Thirteenth Census of the United States, Taken in the Year 1910, Volume III, Population, Alaska",
+    "publisher": "U.S. Bureau of the Census",
+    "url": "https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p9.pdf#page=98",
+    "locator": "1900 comparison columns, Table 16 p.1144 and Table 27 p.1149",
+    "rights": "Historic US federal statistical return. Numeric facts transcribed.",
+    "collection": "us_territorial_social_1900"
+  },
+  {
+    "id": "us_thirteenth_census_hi_retrospective",
+    "title": "Thirteenth Census of the United States, Taken in the Year 1910, Volume III, Population, Hawaii",
+    "publisher": "U.S. Bureau of the Census",
+    "url": "https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p10.pdf#page=11",
+    "locator": "1900 comparison columns, Table 14 p.1165 and Table 27 p.1174",
+    "rights": "Historic US federal statistical return. Numeric facts transcribed.",
+    "collection": "us_territorial_social_1900"
   }
 ]

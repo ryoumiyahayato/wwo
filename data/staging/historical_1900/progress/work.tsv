@@ -2209,3 +2209,29 @@ empire_of_japan	组织	部分有据	正在进行	宪政党和宪政本党	organi
 empire_of_japan	人物	部分有据	正在进行	星亨及大隈重信	characters/civic_affiliations.json	派系异称和正式领导权分列
 uruguay_1900	组织	部分有据	正在进行	乌拉圭民族党	organizations/civic_affiliations.json + data/world_map/historical/civic_organizations_1900.json	武装首领与党首区分
 uruguay_1900	人物	部分有据	正在进行	阿帕里西奥·萨拉维亚	characters/civic_affiliations.json	武装首领与党首区分
+cshapes_gw_3	政治	部分有据	正在进行	单一民事司法区，总督权限与西特卡迁治条件	geography/political_review.tsv + geography/opening_names_and_relations.tsv + geography/jurisdiction_candidates.tsv	迁治需保留朱诺原港口
+cshapes_gw_3	人口	部分有据	正在进行	两普查区和78聚落、朱诺人口，职业、读写及婚姻	population/alaska_hawaii_1900_districts.tsv + population/us_1900_localities.tsv + population/alaska_hawaii_1900_social.tsv + data/historical_population_1900/opening_social_v46.json + data/world_map/historical/opening_cities_1900.jsonl	实查日期跨年，淘金期流动量和婚姻未报甚多
+cshapes_gw_4	政治	部分有据	正在进行	决议、主权交接和设领地政府区分，檀香山	geography/political_review.tsv + geography/opening_names_and_relations.tsv + geography/jurisdiction_candidates.tsv	当地旗用途待考
+cshapes_gw_4	人口	部分有据	正在进行	各岛分区和1890合报关系、檀香山人口，职业、读写及婚姻	population/alaska_hawaii_1900_districts.tsv + population/us_1900_localities.tsv + population/alaska_hawaii_1900_social.tsv + data/historical_population_1900/opening_social_v46.json + data/world_map/historical/opening_cities_1900.jsonl	拉奈与拉海纳合报，希洛街区人数及迁徙待考
+united_states_1900	政治	部分有据	正在进行	45州联邦及哥伦比亚特区首府职能，军商旗用途	geography/political_review.tsv	地方行政与分区资料仍待逐地追录
+united_states_1900	人口	部分有据	正在进行	哥伦比亚特区行政键9643、统计根us_district_of_columbia与华盛顿原报人口	population/us_1900_localities.tsv#place:washington	与原地点数相同，不重计
+khedivate_of_egypt	资源	部分有据	正在进行	1898–99 西瓦、达哈卜和西奈南部水源及实地定位	resources/egypt_x1_land_water.tsv + resources/egypt_x1_localities.tsv	3112、3135、3136按X1定位，3135仅取既有市场，耕地总量未定
+khedivate_of_egypt	产业	部分有据	正在进行	1898–99 西奈绿松石矿采弃	industry/egypt_x1_mines.tsv	3112、3135、3136按X1定位，3135仅取既有市场，耕地总量未定
+khedivate_of_egypt	经济	部分有据	正在进行	1898–99 西瓦绿洲经营和市集	economy/siwa_oasis.tsv	3112、3135、3136按X1定位，3135仅取既有市场，耕地总量未定
+khedivate_of_egypt	交通	部分有据	正在进行	1898–99 西瓦及西奈沿途商路	transport/egypt_x1_routes.tsv	3112、3135、3136按X1定位，3135仅取既有市场，耕地总量未定
+empire_of_japan	组织	部分有据	正在进行	横须贺、吴两厂及镇守府等指挥机构	organizations/japan_naval_programme.json	建造及服役分期，军港辖区不等同县界
+empire_of_japan	人物	部分有据	正在进行	七位海军人员	characters/japan_naval_programme.json	建造及服役分期，军港辖区不等同县界
+empire_of_japan	科技	部分有据	正在进行	七项军舰技术及五个节点	technology/japan_naval_programme.json + milestones/japan_naval_programme.json	建造及服役分期，军港辖区不等同县界
+empire_of_japan	军事	部分有据	正在进行	五处指挥机构与十九舰	military/japan_naval_programme.json	建造及服役分期，军港辖区不等同县界
+british_isles_1900	组织	部分有据	正在进行	承造日本军舰的船厂，按厂址列4处	organizations/japan_naval_programme.json	厂址与历届经营公司分列
+german_empire	组织	部分有据	正在进行	承造日本军舰的船厂，按厂址列1处	organizations/japan_naval_programme.json	厂址与历届经营公司分列
+country_fra	组织	部分有据	正在进行	承造日本军舰的船厂，按厂址列1处	organizations/japan_naval_programme.json	厂址与历届经营公司分列
+united_states_1900	组织	部分有据	正在进行	承造日本军舰的船厂，按厂址列2处	organizations/japan_naval_programme.json	厂址与历届经营公司分列
+empire_of_japan	资源	部分有据	正在进行	北海道夕张、爱媛别子开采年，新潟新津采油史	industry/japan_mine_chronology.tsv + data/world_map/historical/district_resources_1900.json#9532,9569	商业首年和开局产量待考
+empire_of_japan	资源	部分有据	正在进行	1902年主要矿山实产、矿权与劳工，日本本部77矿含8油田	industry/japan_principal_mines_1902.tsv	限定主要矿山，后两年资料不能当作元旦数
+taiwan_under_japan	资源	部分有据	正在进行	1902年主要矿山实产、矿权与劳工，日治台湾3金矿	industry/japan_principal_mines_1902.tsv	限定主要矿山，后两年资料不能当作元旦数
+empire_of_japan	产业	部分有据	正在进行	北海道夕张、爱媛别子开采年，新潟新津采油史	industry/japan_mine_chronology.tsv + data/world_map/historical/district_resources_1900.json#9532,9569	商业首年和开局产量待考
+empire_of_japan	产业	部分有据	正在进行	1902年主要矿山实产、矿权与劳工，日本本部77矿含8油田	industry/japan_principal_mines_1902.tsv	限定主要矿山，后两年资料不能当作元旦数
+taiwan_under_japan	产业	部分有据	正在进行	1902年主要矿山实产、矿权与劳工，日治台湾3金矿	industry/japan_principal_mines_1902.tsv	限定主要矿山，后两年资料不能当作元旦数
+german_empire	组织	部分有据	正在进行	帝国与普鲁士及阿尔萨斯-洛林行政机构11项	organizations/germany_imperial_prussian.json	帝国与普鲁士兼职分列，帝国铁路局和阿尔萨斯-洛林铁路管理局区分
+german_empire	人物	部分有据	正在进行	16名任职对读，帝国六名正式及提尔皮茨显示	characters/germany_imperial_prussian.json + data/world_map/historical/government_offices_1900.json + data/world_map/historical/display_names_zh.json	帝国与普鲁士兼职分列，帝国铁路局和阿尔萨斯-洛林铁路管理局区分

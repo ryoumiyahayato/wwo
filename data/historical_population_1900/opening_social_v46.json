@@ -53217,6 +53217,163 @@
           "unknown": 958095
         }
       }
+    },
+    {
+      "unit_id": "cshapes_gw_3",
+      "opening_total": 62288,
+      "marginal_distributions": {
+        "occupation": {
+          "classification_id": "us_ak_1900_occupation",
+          "source_ids": [
+            "us_twelfth_census_alaska_hawaii_summaries"
+          ],
+          "observed_date": "1900-06-01",
+          "observed_unit_id": "cshapes_gw_3",
+          "observed_scope": "Alaska, all persons for the denominator. Returns for persons ten years of age and over.",
+          "locator": "Twelfth Census of the United States, vol. II, p. ccxvi, The Territory of Alaska.",
+          "observed_total": 63592,
+          "observed_unknown": 30257,
+          "method": "Apply the census proportions to the existing opening control. Use integer largest remainders including the residual, breaking ties by category key. June 1 is the nominal census date. Field dates varied widely and the mining population was mobile.",
+          "definition": "Gainful occupations at ages ten and over. The residual includes children under ten and persons outside the gainful occupation count. The US service category is an occupational return, not a garrison strength.",
+          "counts": {
+            "矿工和采石工": 6932,
+            "猎人、捕兽者、向导和侦察员": 8121,
+            "渔民和采蚝工": 4469,
+            "鱼类切割和包装工": 2810,
+            "工种未详的劳工": 1491,
+            "美国陆海军及海军陆战队军人": 1060,
+            "船工和水手": 1037,
+            "佣人和侍者": 792,
+            "矿业和采石公司职员": 567,
+            "木匠和细木工": 492,
+            "商人和经销商": 487,
+            "非机车机械师和司炉工": 379,
+            "簿记员、办事员和速记员": 367,
+            "其他有酬职业": 3647
+          },
+          "unknown": 29637
+        },
+        "marital_status": {
+          "classification_id": "us_ak_1900_marital_status",
+          "source_ids": [
+            "us_thirteenth_census_ak_retrospective"
+          ],
+          "observed_date": "1900-06-01",
+          "observed_unit_id": "cshapes_gw_3",
+          "observed_scope": "Alaska, all persons for the denominator. Reported marital condition at ages 15 and above.",
+          "locator": "Thirteenth Census of the United States, vol. III, Alaska, Table 16 p.1144, 1900 columns.",
+          "observed_total": 63592,
+          "observed_unknown": 23971,
+          "method": "Apply the census proportions to the existing opening control. Use integer largest remainders including the residual, breaking ties by category key. June 1 is the nominal census date. Field dates varied widely and the mining population was mobile.",
+          "definition": "Use the four stated statuses in the age-fifteen-and-over tabulation. Retain unstated replies (13150) and the entire population outside that return as unknown. No age assigned to persons of unreported age.",
+          "counts": {
+            "未婚": 17950,
+            "已婚": 17929,
+            "丧偶": 2679,
+            "离婚": 251
+          },
+          "unknown": 23479
+        },
+        "literacy": {
+          "classification_id": "us_ak_1900_literacy",
+          "source_ids": [
+            "us_thirteenth_census_ak_retrospective"
+          ],
+          "observed_date": "1900-06-01",
+          "observed_unit_id": "cshapes_gw_3",
+          "observed_scope": "Alaska, all persons for the denominator. Illiteracy return for persons classified as ten and over.",
+          "locator": "Thirteenth Census of the United States, vol. III, Alaska, Table 27 p.1149, 1900 columns.",
+          "observed_total": 63592,
+          "observed_unknown": 7611,
+          "method": "Apply the census proportions to the existing opening control. Use integer largest remainders including the residual, breaking ties by category key. June 1 is the nominal census date. Field dates varied widely and the mining population was mobile.",
+          "definition": "Use the census illiterate counts on the writing criterion and the remainder of the reported universe as literate. The 10-and-over return includes 16911 persons of unreported age. Retain their reported literacy without assigning ages. Those outside this universe remain unallocated.",
+          "counts": {
+            "文盲": 22833,
+            "识字": 32000
+          },
+          "unknown": 7455
+        }
+      }
+    },
+    {
+      "unit_id": "cshapes_gw_4",
+      "opening_total": 151193,
+      "marginal_distributions": {
+        "occupation": {
+          "classification_id": "us_hi_1900_occupation",
+          "source_ids": [
+            "us_twelfth_census_alaska_hawaii_summaries"
+          ],
+          "observed_date": "1900-06-01",
+          "observed_unit_id": "cshapes_gw_4",
+          "observed_scope": "Hawaii, all persons for the denominator. Returns for persons ten years of age and over.",
+          "locator": "Twelfth Census of the United States, vol. II, p. ccxviii, The Territory of Hawaii.",
+          "observed_total": 154001,
+          "observed_unknown": 63829,
+          "method": "Apply the census proportions to the existing opening control. Use integer largest remainders including the residual, breaking ties by category key. Population change between January and June is not estimated.",
+          "definition": "Gainful occupations at ages ten and over. The residual includes children under ten and persons outside the gainful occupation count. The census notes that sales workers were often reported as clerks. No reassignment.",
+          "counts": {
+            "农业雇工": 47585,
+            "工种未详的劳工": 9403,
+            "农民、种植园主和监工": 6226,
+            "佣人和侍者": 3752,
+            "木匠和细木工": 1919,
+            "簿记员、办事员和速记员": 1750,
+            "商人和经销商": 1469,
+            "货车夫和客车夫等": 1240,
+            "渔民和采蚝工": 1050,
+            "洗衣工": 944,
+            "非机车机械师和司炉工": 627,
+            "制糖和炼糖工": 613,
+            "园丁、花商和苗圃工等": 605,
+            "裁缝": 599,
+            "售货员": 575,
+            "守卫、警察和消防员等": 504,
+            "其他有酬职业": 9667
+          },
+          "unknown": 62665
+        },
+        "marital_status": {
+          "classification_id": "us_hi_1900_marital_status",
+          "source_ids": [
+            "us_thirteenth_census_hi_retrospective"
+          ],
+          "observed_date": "1900-06-01",
+          "observed_unit_id": "cshapes_gw_4",
+          "observed_scope": "Hawaii, all persons for the denominator. Reported marital condition at ages 15 and above.",
+          "locator": "Thirteenth Census of the United States, vol. III, Hawaii, Table 14 p.1165, 1900 columns.",
+          "observed_total": 154001,
+          "observed_unknown": 35176,
+          "method": "Apply the census proportions to the existing opening control. Use integer largest remainders including the residual, breaking ties by category key. Population change between January and June is not estimated.",
+          "definition": "Use the four stated statuses in the age-fifteen-and-over tabulation. Retain unstated replies (505) and the entire population outside that return as unknown. No age assigned to persons of unreported age.",
+          "counts": {
+            "未婚": 56407,
+            "已婚": 55482,
+            "丧偶": 4409,
+            "离婚": 360
+          },
+          "unknown": 34535
+        },
+        "literacy": {
+          "classification_id": "us_hi_1900_literacy",
+          "source_ids": [
+            "us_thirteenth_census_hi_retrospective"
+          ],
+          "observed_date": "1900-06-01",
+          "observed_unit_id": "cshapes_gw_4",
+          "observed_scope": "Hawaii, all persons for the denominator. Illiteracy return for persons classified as ten and over.",
+          "locator": "Thirteenth Census of the United States, vol. III, Hawaii, Table 27 p.1174, 1900 columns.",
+          "observed_total": 154001,
+          "observed_unknown": 26233,
+          "method": "Apply the census proportions to the existing opening control. Use integer largest remainders including the residual, breaking ties by category key. Population change between January and June is not estimated.",
+          "definition": "Use the census illiterate counts on the writing criterion and the remainder of the reported universe as literate. The 10-and-over return includes 563 persons of unreported age. Retain their reported literacy without assigning ages. Those outside this universe remain unallocated.",
+          "counts": {
+            "文盲": 41568,
+            "识字": 83870
+          },
+          "unknown": 25755
+        }
+      }
     }
   ]
 }

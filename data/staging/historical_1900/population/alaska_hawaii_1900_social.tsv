@@ -1,0 +1,79 @@
+task_id	名义普查日	项目	原表行	说明	原数	男	女	单位	记录方法	来源	印刷页
+cshapes_gw_3	1900-06-01	人口	Population 10 years of age and over	十岁及以上	55981			人	原报分母	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业合计	All occupations	有酬职业	33335	29707	3628	人	十岁及以上。与下列子项不叠加	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Miners and quarrymen	矿工和采石工	7077	7072	5	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Hunters, trappers, guides, and scouts	猎人、捕兽者、向导和侦察员	8291	7020	1271	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Fishermen and oystermen	渔民和采蚝工	4563	3232	1331	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Fish cutters and packers	鱼类切割和包装工	2869	2850	19	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Laborers (not specified)	工种未详的劳工	1522	1522	0	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Soldiers, sailors, and marines (U.S.)	美国陆海军及海军陆战队军人	1082	1082	0	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Boatmen and sailors	船工和水手	1059	1059	0	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Servants and waiters	佣人和侍者	809	622	187	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Officials of mining and quarrying companies	矿业和采石公司职员	579	576	3	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Carpenters and joiners	木匠和细木工	502	502	0	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Merchants and dealers	商人和经销商	497	483	14	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Engineers and firemen (not locomotive)	非机车机械师和司炉工	387	387	0	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	Bookkeepers, clerks, and stenographers	簿记员、办事员和速记员	375	349	26	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	职业	All other occupations	其他有酬职业	3723	2951	772	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	婚姻	Single	未婚	18326	15816	2510	人	原表十五岁及以上。1900年栏，不按新普查比例分配未报	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p9.pdf	Table 16 p.1144
+cshapes_gw_3	1900-06-01	婚姻	Married	已婚	18304	10596	7708	人	原表十五岁及以上。1900年栏，不按新普查比例分配未报	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p9.pdf	Table 16 p.1144
+cshapes_gw_3	1900-06-01	婚姻	Widowed	丧偶	2735	1020	1715	人	原表十五岁及以上。1900年栏，不按新普查比例分配未报	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p9.pdf	Table 16 p.1144
+cshapes_gw_3	1900-06-01	婚姻	Divorced	离婚	256	90	166	人	原表十五岁及以上。1900年栏，不按新普查比例分配未报	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p9.pdf	Table 16 p.1144
+cshapes_gw_3	1900-06-01	婚姻	Unknown	未报	13150	12697	453	人	原表十五岁及以上。1900年栏，不按新普查比例分配未报	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p9.pdf	Table 16 p.1144
+cshapes_gw_3	1900-06-01	读写	Illiterate	文盲	23311	13124	10187	人	原报十岁及以上，另列年龄未报子项	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p9.pdf	Table 27 p.1149
+cshapes_gw_3	1900-06-01	读写		非文盲	32670	28844	3826	人	十岁及以上分性别总数减文盲，包括原报年龄不详组	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p9.pdf	Table 27 p.1149
+cshapes_gw_3	1900-06-01	读写原分母子项	Age unknown	年龄不详	16911	14331	2580	人	已含在原分母	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p9.pdf	Table 27 p.1149
+cshapes_gw_3	1900-06-01	读写原分母子项	Age unknown, illiterate	年龄不详文盲	5793	3693	2100	人	已含在年龄不详及文盲栏	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p9.pdf	Table 27 p.1149
+cshapes_gw_3	1900-06-01	出生地	Native born	本国出生	50931			人	当地出生已含在本国出生内。非国籍或文化	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxv
+cshapes_gw_3	1900-06-01	出生地	Foreign born	外国出生	12661			人	当地出生已含在本国出生内。非国籍或文化	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxv
+cshapes_gw_3	1900-06-01	出生地	Alaska	当地出生	29681			人	当地出生已含在本国出生内。非国籍或文化	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxv
+cshapes_gw_3	1900-06-01	住宅和家庭	Dwellings	住宅	10565			处	家庭可同住一处，私人家庭是其中一部分	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	住宅和家庭	Families	家庭	13459			户	家庭可同住一处，私人家庭是其中一部分	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	住宅和家庭	Private families	私人家庭	12183			户	家庭可同住一处，私人家庭是其中一部分	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	住宅和家庭	Owned	自有	7212			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	住宅和家庭	Free	无抵押	7190			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	住宅和家庭	Encumbered	有抵押	22			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	住宅和家庭	Unknown (owned)	抵押不明				户	原表点线，未录数	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	住宅和家庭	Hired	租用	1644			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_3	1900-06-01	住宅和家庭	Unknown	产权不明	3327			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvi
+cshapes_gw_4	1900-06-01	人口	Population 10 years of age and over	十岁及以上	127768			人	原报分母	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业合计	All occupations	有酬职业	90172	84047	6125	人	十岁及以上。与下列子项不叠加	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Agricultural laborers	农业雇工	48469	45887	2582	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Laborers (not specified)	工种未详的劳工	9578	9396	182	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Farmers, planters, and overseers	农民、种植园主和监工	6342	6260	82	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Servants and waiters	佣人和侍者	3822	2763	1059	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Carpenters and joiners	木匠和细木工	1955	1955	0	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Bookkeepers, clerks, and stenographers	簿记员、办事员和速记员	1782	1713	69	人	原注指出售货员有误报作办事员，照录原分组	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Merchants and dealers	商人和经销商	1496	1462	34	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Draymen, hackmen, teamsters, etc.	货车夫和客车夫等	1263	1261	2	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Fishermen and oystermen	渔民和采蚝工	1069	1057	12	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Launderers and laundresses	洗衣工	962	588	374	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Engineers and firemen (not locomotive)	非机车机械师和司炉工	639	639	0	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Sugar makers and refiners	制糖和炼糖工	624	612	12	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Gardeners, florists, nurserymen, etc.	园丁、花商和苗圃工等	616	615	1	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Tailors and tailoresses	裁缝	610	568	42	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Salesmen and saleswomen	售货员	586	561	25	人	原注指出售货员有误报作办事员，照录原分组	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	Watchmen, policemen, firemen, etc.	守卫、警察和消防员等	513	513	0	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	职业	All other occupations	其他有酬职业	9846	8197	1649	人	各行男女中原表点线按零人转录	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	婚姻	Single	未婚	57455	52800	4655	人	原表十五岁及以上。1900年栏，不按新普查比例分配未报	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p10.pdf	Table 14 p.1165
+cshapes_gw_4	1900-06-01	婚姻	Married	已婚	56512	32464	24048	人	原表十五岁及以上。1900年栏，不按新普查比例分配未报	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p10.pdf	Table 14 p.1165
+cshapes_gw_4	1900-06-01	婚姻	Widowed	丧偶	4491	2493	1998	人	原表十五岁及以上。1900年栏，不按新普查比例分配未报	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p10.pdf	Table 14 p.1165
+cshapes_gw_4	1900-06-01	婚姻	Divorced	离婚	367	247	120	人	原表十五岁及以上。1900年栏，不按新普查比例分配未报	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p10.pdf	Table 14 p.1165
+cshapes_gw_4	1900-06-01	婚姻	Unknown	未报	505	446	59	人	原表十五岁及以上。1900年栏，不按新普查比例分配未报	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p10.pdf	Table 14 p.1165
+cshapes_gw_4	1900-06-01	读写	Illiterate	文盲	42340	29578	12762	人	原报十岁及以上，另列年龄未报子项	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p10.pdf	Table 27 p.1174
+cshapes_gw_4	1900-06-01	读写		非文盲	85428	63356	22072	人	十岁及以上分性别总数减文盲，包括原报年龄不详组	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p10.pdf	Table 27 p.1174
+cshapes_gw_4	1900-06-01	读写原分母子项	Age unknown	年龄不详	563	370	193	人	已含在原分母	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p10.pdf	Table 27 p.1174
+cshapes_gw_4	1900-06-01	读写原分母子项	Age unknown, illiterate	年龄不详文盲	136	82	54	人	已含在年龄不详及文盲栏	https://www2.census.gov/library/publications/decennial/1910/volume-3/volume-3-p10.pdf	Table 27 p.1174
+cshapes_gw_4	1900-06-01	语言能力	Can not speak English	不能说英语	79148			人	十岁及以上。与读写、母语和族群均有别	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	出生地	Native born	本国出生	63221			人	当地出生已含在本国出生内。非国籍或文化	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvii
+cshapes_gw_4	1900-06-01	出生地	Foreign born	外国出生	90780			人	当地出生已含在本国出生内。非国籍或文化	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvii
+cshapes_gw_4	1900-06-01	出生地	Hawaii	当地出生	58931			人	当地出生已含在本国出生内。非国籍或文化	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxvii
+cshapes_gw_4	1900-06-01	住宅和家庭	Dwellings	住宅	32366			处	家庭可同住一处，私人家庭是其中一部分	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	住宅和家庭	Families	家庭	36922			户	家庭可同住一处，私人家庭是其中一部分	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	住宅和家庭	Private families	私人家庭	29763			户	家庭可同住一处，私人家庭是其中一部分	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxviii
+cshapes_gw_4	1900-06-01	住宅和家庭	Owned	自有	6321			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxix
+cshapes_gw_4	1900-06-01	住宅和家庭	Free	无抵押	5172			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxix
+cshapes_gw_4	1900-06-01	住宅和家庭	Encumbered	有抵押	438			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxix
+cshapes_gw_4	1900-06-01	住宅和家庭	Unknown (owned)	抵押不明	711			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxix
+cshapes_gw_4	1900-06-01	住宅和家庭	Hired	租用	21086			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxix
+cshapes_gw_4	1900-06-01	住宅和家庭	Unknown	产权不明	2356			户	后三类抵押情况包含在自有项，产权仅计私人家庭	https://www2.census.gov/library/publications/decennial/1900/volume-2/volume-2-p3.pdf	ccxix

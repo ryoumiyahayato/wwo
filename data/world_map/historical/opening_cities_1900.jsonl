@@ -146,7 +146,7 @@
 {"id":"place:hiroshima","name":"Hiroshima","city_id":"reba:chandler:575","coordinates":[132.440967,34.389781],"population":122306}
 {"id":"place:hobart","name":"Hobart","name_zh":"霍巴特","capital_of":"cshapes_gw_906","coordinates":[147.295,-42.85]}
 {"id":"place:hong_kong","name":"Hongkong","city_id":"reba:chandler:585","coordinates":[114.183064,22.306927],"population":181918}
-{"id":"place:honolulu","name":"Honolulu","name_zh":"檀香山","capital_of":"cshapes_gw_4","coordinates":[-157.856,21.3075]}
+{"id":"place:honolulu","name":"Honolulu","name_zh":"檀香山","capital_of":"cshapes_gw_4","coordinates":[-157.856,21.3075],"population":39306}
 {"id":"place:howrah","name":"Howrah","city_id":"raj_city_bengal_howrah","coordinates":[88.328,22.584],"population":157594}
 {"id":"place:hue","name":"Hue","name_zh":"顺化","capital_of":"cshapes_gw_815","coordinates":[107.58,16.47]}
 {"id":"place:hyderabad","name":"Hyderabad","city_id":"reba:chandler:600","coordinates":[78.45636,17.38405],"population":448466}
@@ -158,7 +158,7 @@
 {"id":"place:jinan","name":"Jinan","city_id":"reba:chandler:650","coordinates":[117.120497,36.650997],"population":135000}
 {"id":"place:johannesburg","name":"Johannesburg","city_id":"reba:chandler:656","coordinates":[28.028064,-26.168099],"population":102078}
 {"id":"place:johor_bahru","name":"Johor Bahru","name_zh":"新山","capital_of":"cshapes_gw_822","coordinates":[103.741,1.4927]}
-{"id":"place:juneau","name":"Juneau","name_zh":"朱诺","capital_of":"cshapes_gw_3","coordinates":[-134.412,58.3043]}
+{"id":"place:juneau","name":"Juneau","name_zh":"朱诺","capital_of":"cshapes_gw_3","coordinates":[-134.412,58.3043],"population":1864}
 {"id":"place:kabul","name":"Kabul","name_zh":"喀布尔","capital_of":"emirate_of_afghanistan","coordinates":[69.1833,34.5167]}
 {"id":"place:kaifeng","name":"Kaifeng","city_id":"reba:chandler:662","coordinates":[114.30742,34.7986],"population":150000}
 {"id":"place:kampala","name":"Kampala","name_zh":"坎帕拉","capital_of":"cshapes_gw_500","coordinates":[32.5656,0.31556]}
