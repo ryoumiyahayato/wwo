@@ -176,15 +176,17 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
         let firm = w.organization_display_name(&req.organization, false);
         let cargo = goods(w, &req.good, req.quantity_milli);
         if req.destination.is_empty() {
-            list.route_summary.push(format!("选定收货地 · 第 {} 页", state.page + 1));
+            let pages = state.destinations.len().div_ceil(PAGE);
+            list.route_summary.push(format!("收货地名册 · 第 {} / {pages} 页", state.page + 1));
             list.route_summary.push(firm);
             list.route_summary.push(format!("计划每批 {cargo}"));
-            if state.page > 0 { list.button("上一页", Control::Commerce(Page(state.page-1))); }
+            if state.page > 0 { list.button("名册上一页", Control::Commerce(Page(state.page-1))); }
             for i in (0..state.destinations.len()).skip(state.page*PAGE).take(PAGE) {
-                list.button(destination_label(w, &state.destinations, i), Control::Commerce(Destination(i)));
+                let name = destination_label(w, &state.destinations, i);
+                list.button(format!("{:02}  {name}", i % PAGE + 1), Control::Commerce(Destination(i)));
             }
             if state.destinations.len() > (state.page+1)*PAGE {
-                list.button("下一页", Control::Commerce(Page(state.page+1)));
+                list.button("名册下一页", Control::Commerce(Page(state.page+1)));
             }
             return;
         }

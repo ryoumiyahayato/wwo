@@ -302,7 +302,12 @@ pub(super) fn caption_anchor([x, y, w, h]: Rect, terminals: &[Rect], mpp: f64) -
     [left - pad, top - pad, right - left + 2. * pad, bottom - top + 2. * pad]
 }
 
-fn locate([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2], occupied: &[Rect]) -> Option<Rect> {
+fn locate(anchor: Rect, size: [f32; 2], screen: [f32; 2], occupied: &[Rect]) -> Option<Rect> {
+    locate_inside(anchor, size, screen, occupied, None)
+}
+
+fn locate_inside([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2], occupied: &[Rect],
+    globe: Option<super::GlobeEdge>) -> Option<Rect> {
     const GAP: f32 = 5.;
     let [cx, cy] = [x + (w - width) * 0.5, y + (h - height) * 0.5];
     let [right, bottom] = [screen[0] - width - 3., screen[1] - height - 3.];
@@ -342,6 +347,7 @@ fn locate([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2], occup
             && v >= 3.
             && u <= right
             && v <= bottom
+            && globe.is_none_or(|edge| edge.contains(padded))
             && !occupied.iter().any(|&old| intersects(padded, old)))
         .then_some([u, v, width, height])
     })
@@ -411,10 +417,10 @@ impl Plate {
         let [x,y,w,h]=self.anchor;
         let [cx,cy]=[x+w*0.5,y+h*0.5];
         let radius=match self.tier {
-            Tier::Town => 26.,
-            Tier::City => 36.,
-            Tier::Hub => 43.,
-            Tier::Capital => 49.,
+            Tier::Town => 31.,
+            Tier::City => 42.,
+            Tier::Hub => 48.,
+            Tier::Capital => 55.,
         };
         let reach=radius*local_scale;
         if reach<8. {return None;}
@@ -427,7 +433,10 @@ impl Plate {
             let pad=[left-3.,top-3.,width+6.,height+6.];
             if left<4. || top<4. || left+width>screen[0]-4. || top+height>screen[1]-4.
                 || occupied.iter().any(|&r|intersects(pad,r)) {continue;}
-            let from=[cx+u*(rim+2.),cy+v*(rim+2.)];
+            // A label-only settlement has no icon to stop the leader.
+            // Keep a small gap over the roofs even at intermediate zoom.
+            let stop=(rim+2.).max(4.+5.*local_scale);
+            let from=[cx+u*stop,cy+v*stop];
             let to=[cx.clamp(left,left+width),cy.clamp(top,top+height)];
             let leader=[from[0].min(to[0])-1.,from[1].min(to[1])-1.,
                 (from[0]-to[0]).abs()+2.,(from[1]-to[1]).abs()+2.];
@@ -444,7 +453,7 @@ impl Plate {
         &self, skin: &Skin, name: &str, screen: [f32; 2], occupied: &[Rect],
         map: &mut Mesh, text: &mut Mesh,
     ) -> Option<Rect> {
-        self.draw_local(skin,name,screen,occupied,map,text,0.)
+        self.draw_local(skin,name,screen,occupied,map,text,0.,None)
     }
 
     pub(super) fn draw_local(
@@ -456,6 +465,7 @@ impl Plate {
         map: &mut Mesh,
         text: &mut Mesh,
         local_scale: f32,
+        globe: Option<super::GlobeEdge>,
     ) -> Option<Rect> {
         if self.opacity <= 0. {
             return None;
@@ -477,17 +487,22 @@ impl Plate {
             (height * scale).ceil().max(16.) + 3.,
         ];
         let area = self.clear_centre(size,screen,occupied,map,local_scale)
-            .or_else(||locate(self.anchor, size, screen, occupied)).or_else(|| {
-            if self.tier!=Tier::Capital {return None;}
+            .or_else(||match globe {
+                Some(_) => locate_inside(self.anchor, size, screen, occupied, globe),
+                None => locate(self.anchor, size, screen, occupied),
+            }).or_else(|| {
+            if self.tier!=Tier::Capital && !(globe.is_some() && self.chosen) {return None;}
             let [x,y,w,h]=self.anchor;
             let [cx,cy]=[x+w*0.5,y+h*0.5];
             for gap in [8.,20.,36.,55.] {
+                if globe.is_some() && gap>20. {break;}
                 let dx=size[0]*0.5+w*0.5+gap;
                 let dy=size[1]*0.5+h*0.5+gap;
                 for [u,v] in [[0.,dy],[0.,-dy],[dx,0.],[-dx,0.],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy]] {
                     let left=(cx+u-size[0]*0.5).round();
                     let top=(cy+v-size[1]*0.5).round();
                     let pad=[left-3.,top-3.,size[0]+6.,size[1]+6.];
+                    if globe.is_some_and(|edge| !edge.contains(pad)) {continue;}
                     if left<4. || top<4. || left+size[0]>screen[0]-4. || top+size[1]>screen[1]-4.
                         || occupied.iter().any(|&r|intersects(pad,r)) {continue;}
                     // Stop the leader at the nearest occupied edge. Do not
@@ -501,6 +516,7 @@ impl Plate {
                         if occupied.iter().any(|&r|intersects([point[0]-1.,point[1]-1.,2.,2.],r)) {break;}
                         start=point;
                     }
+                    if globe.is_some() && (start[0]-cx).hypot(start[1]-cy)>w.max(h)*0.75+4. {continue;}
                     if start!=end {
                         let p=crate::skin1900::palette();
                         map.line(start,end,2.5,fade(p.shade,self.opacity));

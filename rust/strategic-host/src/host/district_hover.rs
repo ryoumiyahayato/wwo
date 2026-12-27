@@ -156,7 +156,7 @@ impl Cache {
         }
         if let (Some(world), Some(id)) = (ui.written_world, id) { self.update(world, id, observer); }
         let residents = id.and_then(|id| self.residents.get(&id).copied().flatten())
-            .map(grouped).unwrap_or_else(|| missing.into());
+            .map(|n| format!("{}{}", grouped(n), skin.choose(" 人", " people"))).unwrap_or_else(|| missing.into());
         let plants = if id.is_none() || self.day.is_none() {
             missing.to_owned()
         } else if !self.has_shift {
@@ -198,7 +198,7 @@ impl Cache {
         } else { note };
         let labels = [
             (skin.choose("所属国", "Country"), country),
-            (skin.choose("常住人口", "Residents"), residents.as_str()),
+            (skin.choose("本区常住人口", "District residents"), residents.as_str()),
             (skin.choose("日结工厂", "Factories"), plants.as_str()),
         ];
         let [x, y, w, h] = rect;
@@ -215,6 +215,7 @@ impl Cache {
         let tag = if skin.english() { 111. } else { 81. };
         for (index, (label, value)) in labels.into_iter().enumerate() {
             let top = y + 41. + index as f32 * 24.;
+            let tag = if index == 1 { (skin.width(label, 0) + 9.).min((w - 24.) * 0.49) } else { tag };
             line(label, x + 12., top, tag - 6., theme.muted);
             line(value, x + 12. + tag, top, w - 24. - tag, theme.ivory);
         }

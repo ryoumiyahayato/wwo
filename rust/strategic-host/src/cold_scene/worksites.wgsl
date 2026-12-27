@@ -18,10 +18,18 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
     let pass_light=smoothstep(-.75,.98,along+.42*normal.x-.30*normal.z);
     let wash=mix(vec3f(.78,.84,.94),vec3f(1.13,1.07,.95),pass_light);
     let upper=roof*raised;
+    // These small silhouettes have only a few visible pixels in plan
+    // view. Separate adjacent facets with the authored slope, height
+    // and albedo rather than stamping tiny lines on top of the mesh.
+    let pitch=clamp(.81*normal.x-.59*normal.z,-1.,1.);
+    let rake=smoothstep(-.46,.55,pitch+.26*pass_light);
+    let skylight=upper*(.31+.69*rake);
+    let eave=raised*(1.-roof)*(.25+.75*key);
     let cool_face=vec3f(.65,.89,1.17);
     let wood=vec3f(1.36,1.05,.77);
     let iron=mix(vec3f(.69,.84,1.06),vec3f(1.06,1.14,1.19),key);
     var light=vec3f(0.);
+    var reflected=vec3f(0.);
     var coat=vec3f(1.);
     if code==1. {
         // Hot masonry at the foot of a working steel shop. The grade
@@ -31,16 +39,23 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         light=vec3f(1.25,.245,.032)*load*(shop+.13*edge)+vec3f(.164,.166,.168)*roof*edge;
         coat=mix(vec3f(1.64,.87,.61),iron*vec3f(.82,.97,1.10),upper);
         coat=mix(coat,vec3f(1.78,.64,.39),stack);
+        reflected=vec3f(.123,.157,.183)*skylight+vec3f(.106,.043,.023)*stack*key;
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
         let ore=select(vec3f(.71,.85,.98),vec3f(1.35,.78,.50),code==3.);
         let frame=select(wood,iron,code==3.);
         coat=mix(mix(ore,cool_face,upper*.54),frame,tower);
         light=vec3f(.155,.128,.085)*(edge+.32*load)*tower;
+        // Leave low coal and dark plinths alone. Bring out the headgear
+        // above the shed in warm timber, and the derrick in cold iron.
+        let return_light=select(vec3f(.164,.109,.055),vec3f(.118,.149,.171),code==3.);
+        reflected=vec3f(.092,.123,.160)*skylight*(1.-tower)
+            +return_light*tower*(.32+.68*key)+vec3f(.063,.038,.022)*eave;
     } else if code==4. {
         let ledge=smoothstep(-.13,.48,normal.y)*(.64+.36*pass_light);
         coat=mix(vec3f(.76,.65,.64),vec3f(1.41,1.10,.86),ledge);
         light=vec3f(.071,.041,.025)*load*edge;
+        reflected=vec3f(.116,.073,.038)*ledge*(.21+.79*rake);
     } else if code==5. || code==8. {
         let river=code==8.;
         let quay=select(vec3f(.57,.75,.87),vec3f(.87,.78,.61),river);
@@ -49,13 +64,18 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         coat=mix(coat,deck,upper);
         light=select(vec3f(.145,.154,.169),vec3f(.12,.086,.049),river)*edge
             +vec3f(.064,.051,.034)*(1.-raised)*roof;
+        let rim=select(vec3f(.067,.107,.146),vec3f(.128,.088,.041),river);
+        reflected=rim*skylight+vec3f(.102,.066,.043)*eave;
     } else if code==6. {
         let bin=mix(wood,vec3f(1.24,1.22,1.06),smoothstep(.14,2.4,height));
         coat=mix(bin,cool_face,upper);
+        reflected=vec3f(.155,.141,.093)*eave+vec3f(.105,.123,.134)*skylight;
     } else if code==9. {
         coat=mix(vec3f(1.14,1.16,1.08),vec3f(1.48,.83,.57),upper);
+        reflected=vec3f(.132,.108,.083)*eave+vec3f(.140,.063,.029)*skylight;
     } else if code==10. {
         coat=mix(wood,vec3f(.79,.88,.91),upper);
+        reflected=vec3f(.105,.072,.030)*eave+vec3f(.085,.094,.087)*skylight;
     } else {
         // The four village meshes are selected by the existing regional
         // kit. Keep the low courtyard distinct from the pitched roofs.
@@ -73,8 +93,9 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
             walls=wood;
         }
         coat=mix(vec3f(.83,.84,.75),mix(walls,tiles,roof),raised);
+        reflected=.083*walls*eave+.074*tiles*skylight;
     }
-    let body=glaze*coat*wash;
+    let body=glaze*coat*wash*(1.+.32*pitch*upper)+reflected;
     // Compress sunlit pigment before adding the existing active-work
     // contribution. No passive finish receives a workload signal.
     let peak=max(body.r,max(body.g,body.b));

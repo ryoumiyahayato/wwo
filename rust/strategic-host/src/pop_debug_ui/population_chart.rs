@@ -430,7 +430,15 @@ pub(super) fn draw_trends(
             .and_then(|i| day.population.zip(days[i].population)) {
             lines.push(format!("{}  {:+}", ui.word(("人口增减","Population change")), i128::from(now)-i128::from(before)));
         }
-        tooltip(ui, [x,y,w,h], point, &lines);
+        // Keep the date, total, axis values and series headings intact. Use
+        // the hovered plot if the callout fits, otherwise share both plots.
+        let row = if point[1] >= f64::from(y + band) { 1. } else { 0. };
+        let area = if band - 39. >= lines.len() as f32 * 23. + 10. {
+            [left, y + row * band + 30., span, band - 39.]
+        } else {
+            [left, y + 26., span, h - 50.]
+        };
+        tooltip(ui, area, point, &lines);
     }
 }
 

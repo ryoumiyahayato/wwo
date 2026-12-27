@@ -214,6 +214,9 @@ pub struct Snapshot {
     pub stats: Stats,
     #[serde(skip)]
     mesh: Mesh,
+    // The leading land cells share this batch with unmasked coastal symbols.
+    #[serde(skip)]
+    pub(crate) land_indices: u32,
 }
 
 impl Snapshot {
@@ -592,7 +595,22 @@ fn overview_from(
             let [x, y] = point.map(|v| v as f32);
             if x < 8. || x > size[0] as f32 - 8. || y < 64. || y > size[1] as f32 - 61. { continue; }
             if drawn.iter().any(|p| (p[0] - x).abs() < spacing && (p[1] - y).abs() < spacing) { continue; }
-            draw_marker(&mut mesh, [x, y], radius, record.kind, undeveloped, record.live.map(|m| m.status));
+            // This non-interactive overview badge can obscure the entire
+            // mine. Leave the anchor and thinning grid at the deposit,
+            // not at the dry-ground correction of a nearby miniature.
+            let mut badge_y=y;
+            if mineral && matches!(mode, Mode::Geographic | Mode::Political) && camera.mpp<125. {
+                let near=1.-camera::smooth(96.,125.,camera.mpp) as f32;
+                let gap=(9.*25.5/camera.mpp.max(25.5)) as f32;
+                badge_y-=(gap+radius+7.)*near;
+                badge_y=badge_y.max(64.);
+                if (badge_y-y).abs()>gap+radius+1. {
+                    let end=[x,y-gap];
+                    mesh.line([x,badge_y],end,2.2,[29,38,39,196]);
+                    mesh.line([x,badge_y],end,1.,[229,207,160,231]);
+                }
+            }
+            draw_marker(&mut mesh, [x, badge_y], radius, record.kind, undeveloped, record.live.map(|m| m.status));
             drawn.push([x, y]);
             if drawn.len() >= limit { break; }
         }
@@ -615,12 +633,13 @@ fn build(source: &[Record], camera: &Camera, size: [u32; 2], year: i32,
             vertex_budget: b.vertices, source_records: 0, visible_records: 0,
             visible_kind_counts: [0; KIND_COUNT], represented_kind_counts: [0; KIND_COUNT],
             aggregated_records: 0, thinned_clusters: 0, drawn_markers: 0, drawn_patches: 0,
-            vertices: 0, label_vertices_upper_bound: 0 }, mesh: Mesh::default(),
+            vertices: 0, label_vertices_upper_bound: 0 }, mesh: Mesh::default(), land_indices: 0,
     };
     if size[0] < 16 || size[1] < 125 || !camera.mpp.is_finite() || camera.mpp <= 0.
         || !camera.axes.iter().flatten().all(|v| v.is_finite()) { return result; }
     if patches { result.patches = land_patches(camera, size, filter, b); }
     for patch in &result.patches { result.mesh.shape(&patch.points, patch.color); }
+    result.land_indices = result.mesh.indices.len() as u32;
     let mut occupied: BTreeMap<(i32, i32), Cluster<'_>> = BTreeMap::new();
     for record in source {
         if filter.is_some_and(|kind| record.kind != kind) || year < record.from || year >= record.to { continue; }

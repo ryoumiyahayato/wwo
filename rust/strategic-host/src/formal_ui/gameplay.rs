@@ -684,9 +684,15 @@ impl Display<'_> {
         }
         if offset>0 || end<entries.len() {
             let part=((width-51.)*0.5).min(86.);
+            // Scrolling a screen of destinations leaves the directory page unchanged.
+            let directory = desk.drawer == Drawer::Commerce && entries.iter().any(|e|
+                matches!(e, Entry::Button(_, Action::Hud(Command::Gameplay(
+                    Control::Commerce(commerce::Order::Destination(_)))))));
+            let prev = if directory { self.skin.choose("上一屏","Scroll up") } else { self.skin.choose("上一页","Previous") };
+            let next_screen = if directory { self.skin.choose("下一屏","Scroll down") } else { self.skin.choose("下一页","Next") };
             for (i,(label,next,enabled)) in [
-                (self.skin.choose("上一页","Previous"),offset.saturating_sub((end-offset).max(1)),offset>0),
-                (self.skin.choose("下一页","Next"),end,end<entries.len()),
+                (prev,offset.saturating_sub((end-offset).max(1)),offset>0),
+                (next_screen,end,end<entries.len()),
             ].into_iter().enumerate() {
                 let xpos=left+width-part-(1-i) as f32*(part+6.);
                 self.row(m,t,hits,[xpos,footer,part,27.],label,enabled.then_some(act(Control::Scroll(next))),false);

@@ -140,6 +140,9 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     skin.tab_label(c.text,sheet.topic.source(skin.english()),[x,y+40.,w,22.],p.ivory);
     let info = match &sheet.range {
         Some(range)=>format!("{}   ·   {range}",sheet.date),
+        None if sheet.mapped > 0 => format!("{} · {} {}{}", sheet.date,
+            skin.choose("有记录", "Reported"), sheet.mapped.saturating_sub(sheet.missing),
+            skin.choose("区", " districts")),
         None=>sheet.date.clone(),
     };
     skin.tab_label(c.text,&info,[x,y+63.,w,22.],p.muted);
@@ -183,21 +186,27 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     }
     c.m.rect(x+4.,top+5.,23.,16.,UNKNOWN);
     let scope=if world.atlas_anchors.is_empty() {skin.choose("档案","Registry")} else {skin.choose("全球底图","Base map")};
-    let missing=format!("{scope} · {} {}/{}",skin.choose("缺测区","Missing"),sheet.missing,sheet.mapped);
+    let missing=if sheet.mapped==0 {
+        format!("{scope} · {} —",skin.choose("缺测区","Missing"))
+    } else {
+        format!("{scope} · {} {}/{}",skin.choose("缺测区","Missing"),sheet.missing,sheet.mapped)
+    };
     skin.tab_label(c.text,&missing,[x+31.,top,w-32.,25.],p.muted);
     skin1900::rule(c.m,x,top+26.,w);
-    let tip=if sheet.charted.is_empty() {
+    let tip=if sheet.mapped==0 {
+        skin.choose("暂无可统计政区","No districts in scope")
+    } else if sheet.charted.is_empty() {
         sheet.unavailable
     } else if ui.camera.mpp<crate::flag_territory::FLAG_START_MPP {
         skin.choose("缩小地图显示政区底色","Zoom out for district fills")
     } else if a.isolate.is_some() {
-        skin.choose("再次点选色阶取消筛选","Click selected color to reset")
+        skin.choose("深灰为未选档 · 再点选中档取消","Dark gray = filtered out · click again to reset")
     } else if sheet.charted.len()==1 {
         skin.choose("有记录的政区均为同一档","One band across reported districts")
     } else if matches!(sheet.topic,Topic::Markets|Topic::Capacity) {
         skin.choose("市集章大小按能力指数 · 点色阶筛选","Symbol size = capacity · filter by color")
     } else {
-        skin.choose("点色阶筛选 · 悬停查看数值","Filter by color · hover for values")
+        skin.choose("仅列有记录档 · 点击筛选 · 悬停查值","Reported bands · click to filter · hover for values")
     };
     skin.tab_label(c.text,tip,[x,top+29.,w,22.],p.gold);
 }

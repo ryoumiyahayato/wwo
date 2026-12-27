@@ -398,6 +398,10 @@ impl Layout {
     }
 }
 
+pub(super) fn compact_quotes(area: [f32; 4]) -> bool {
+    area[2] < 400. || Layout::new(area).plot[3] < 112.
+}
+
 pub(super) fn turnover_plot([x,y,w,h]: [f32;4]) -> [f32;4] {
     let axis=(w*0.18).min(110.);
     [x+axis,y+107.,w-axis,(h-136.).max(0.)]
@@ -631,7 +635,7 @@ impl Panel {
                 ui.fill.rect(if row.change<0 {origin-length}else{origin},top+8.,length,8.,ink);
                 ui.fitted_right(&cells[2],[x+w*0.73,top+3.,w*0.27-9.,20.],ink);
                 if let Some(p)=self.chart_cursor.filter(|&p|inside([x,top,w-7.,ROW_H],p)) {
-                    tip=Some((p,vec![row.name.clone(),format!("{} {denomination}",money.average(row.price)),
+                    tip=Some((p,vec![row.name.clone(),format!("{} {denomination}",price(money.average(row.price))),
                         format!("{} {}   ·   {} {}",ui.word(("较目录基价","vs catalogue")),cells[2],ui.word(("缺口","Gap")),cells[3])]));
                 }
             }
@@ -658,6 +662,52 @@ impl Panel {
         ui.button(("<", "<"), layout.arrows[0], window.start > 0);
         ui.button((">", ">"), layout.arrows[1], window.end < bars.len());
         let [x, y, w, h] = layout.plot;
+        let days=&bars[window.clone()];
+        let turnover = |amount: Option<f64>| amount.map_or_else(|| "—".to_owned(), |n| {
+            // Keep fractional centimes until conversion. Match Currency::number
+            // for amounts below one tenth of a major currency unit.
+            let amount = money.average(n);
+            if amount != 0. && amount.abs() < 0.1 { format!("{amount:.4}") }
+            else { format!("{amount:.2}") }
+        });
+        if compact_quotes(area) {
+            let mut lines = vec![format!("{} · {} · {} {} {denomination}/{unit}",
+                chart.scope.label(world, ui.skin.english()), row.name,
+                ui.word(("目录基价","Base")), money.number(row.base))];
+            let quote = || format!("{} {denomination}/{unit}", price(money.average(row.price)));
+            if let Some(c) = days.iter().find(|c| Some(c.start) == chart.selected_day).or_else(|| days.last()) {
+                let mut date = date_label(c.start);
+                if c.start != c.end { date += &format!(" – {}", date_label(c.end)); }
+                let reading = if c.volume == 0. {
+                    ui.word(("无成交","No trades")).to_owned()
+                } else if let Some(v) = c.vwap {
+                    format!("VWAP {} {denomination}/{unit}", price(money.average(v)))
+                } else if let Some(b) = c.bar {
+                    format!("{} {} {denomination}/{unit}", ui.word(("收盘价","Close")), price(money.average(b.close)))
+                } else {
+                    ui.word(("缺成交额 · 均价未知","Missing turnover · VWAP unknown")).to_owned()
+                };
+                lines.push(format!("{date} · {reading}"));
+                lines.push(format!("{} {} {unit} · {} {} {denomination}",
+                    ui.word(("成交量","Volume")), price(c.volume), ui.word(("成交额","Turnover")), turnover(c.turnover)));
+                if let (false, Some(b)) = (aggregate, c.bar) {
+                    lines.push(format!("{} {} / {} / {}", ui.word(("开高低","O/H/L")),
+                        price(money.average(b.open)), price(money.average(b.high)), price(money.average(b.low))));
+                } else if c.volume > 0. && c.vwap.is_some() {
+                    lines.push(ui.word(("成交量加权均价 VWAP = 成交额 ÷ 成交量","VWAP = turnover / volume")).into());
+                } else {
+                    lines.push(format!("{} {}", ui.word(("行情价","Quote")), quote()));
+                }
+            } else {
+                lines.push(ui.word(("尚无日结记录 · 暂无成交价","No settlements · no traded price")).into());
+                lines.push(format!("{} {}", ui.word(("行情价","Quote")), quote()));
+            }
+            let step = (h / lines.len() as f32).min(24.);
+            for (i, line) in lines.iter().enumerate() {
+                ui.market_note(line, [x, y + i as f32 * step, w, step], if i == 0 { theme.gold } else { theme.ivory });
+            }
+            return;
+        }
         let basis = if aggregate && chart.period == Period::Day {
             ui.word(("日均价 VWAP（成交额 ÷ 成交量）", "Daily VWAP (turnover / volume)"))
         } else if aggregate {
@@ -673,28 +723,29 @@ impl Panel {
                 ui.word(("行情","Quote")),ui.word(("较基价","vs base")),row.change as f64/100.,if aggregate {"VWAP"} else {"OHLC"});
             ui.market_note(&detail,[x,y+26.,w,21.],theme.ivory);
         }
-        if h < 112. {
-            ui.label(("请放大窗口", "Enlarge window"), [x, y + 30., w, 20.], theme.muted);
-            return;
-        }
-        let days=&bars[window.clone()];
         draw_candles(ui, layout.plot, days, chart.selected_day, unit, aggregate && chart.period == Period::Day, money);
         if let Some(p)=self.chart_cursor.filter(|&p|inside([x+6.,y+53.,w-90.,h-77.],p)) {
             let index=((p[0] as f32-x-6.)/(w-90.)*days.len() as f32) as usize;
             if let Some(c)=days.get(index) {
                 let mut date=date_label(c.start);
                 if c.end!=c.start {date+=&format!(" – {}",date_label(c.end));}
-                let value=|v:Option<f64>|v.map_or_else(||"—".to_string(),|n|money.average(n).to_string());
+                let value=|v:Option<f64>|v.map_or_else(||"—".to_string(),|n|price(money.average(n)));
                 let previous=(window.start+index).checked_sub(1).and_then(|i|bars.get(i));
                 let close=|bar:&Candle|bar.vwap.or_else(||bar.bar.map(|b|b.close));
                 let change=close(c).zip(previous.and_then(close)).map(|(a,b)|a-b);
-                let mut lines=vec![date,format!("{} {} {unit}",ui.word(("成交量","Volume")),c.volume),
-                    format!("{} {} {denomination}",ui.word(("成交额","Value")),value(c.turnover)),
+                let mut lines=vec![date,format!("{} {} {unit}",ui.word(("成交量","Volume")),price(c.volume)),
+                    format!("{} {} {denomination}",ui.word(("成交额","Value")),turnover(c.turnover)),
                     format!("{} {}   ·   {} {}",if aggregate {"VWAP"}else{ui.word(("收","C"))},value(close(c)),ui.word(("变动","Change")),value(change))];
                 if !aggregate {
                     if let Some(b)=c.bar {lines.push(format!("{} {} / {} / {}",ui.word(("开高低","O/H/L")),value(Some(b.open)),value(Some(b.high)),value(Some(b.low))));}
                 }
-                tip=Some((p,lines));
+                let card = if h-77. >= 20.*lines.len() as f32 + 10. {
+                    [x+6., y+53., w-90., h-77.]
+                } else {
+                    [area[0], y, layout.list[2]-7., h]
+                };
+                tooltip(ui, card, p, &lines);
+                return;
             }
         }
         if let Some((p,lines))=tip { tooltip(ui,area,p,&lines); }
@@ -736,6 +787,14 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
         String::new()
     } else { date_label(current.start) };
     if current.end > current.start { label += &format!(" - {}", date_label(current.end)); }
+    if candles.len() > 1 && current.start == current.end {
+        let which = if current.start == candles.last().unwrap().start {
+            ui.word(("窗口末日", "Window end"))
+        } else {
+            ui.word(("选中日", "Selected"))
+        };
+        label = format!("{which} {label}");
+    }
     let mut prices = candles.iter().enumerate().filter_map(|(i, c)| c.vwap.map(|v| (i, v)));
     let single = prices.next().filter(|_| vwap_line && prices.next().is_none());
     let detail = match (current.bar, current.vwap) {
@@ -756,7 +815,7 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     let step = width / candles.len() as f32;
     let body = (step * 0.62).clamp(2., 19.);
     let axis = left + width + 4.;
-    ui.market_note(ui.word(("成交量", "Volume")), [axis, split + 2., 76., 18.], theme.muted);
+    ui.market_note(ui.word(("量轴峰值", "Peak vol.")), [axis, split + 2., 76., 18.], theme.muted);
     ui.market_note(&magnitude(volume, ui.skin), [axis, bottom - 18., 76., 18.], theme.ivory);
     for (i, candle) in candles.iter().enumerate() {
         let cx = left + (i as f32 + 0.5) * step;

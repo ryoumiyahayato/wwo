@@ -12,7 +12,7 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 use crate::{map_facilities::{self, Facility}, map_markers};
 #[derive(Clone,Copy)]
-pub enum Ink { HudArtGlass, ClockGears, Solid, Text, CountryText, Flag, HudArt, HudText, Instrument, MenuArt, PrologueArt, ProloguePaper, OpeningCloud, HistoryLight }
+pub enum Ink { HudArtGlass, ClockGears, Solid, LandCells(u32,u32), Text, CountryText, Flag, HudArt, HudText, Instrument, MenuArt, PrologueArt, ProloguePaper, OpeningCloud, HistoryLight }
 
 const GOLD:[u8;4]=[183,151,95,255];
 
@@ -118,6 +118,22 @@ fn panel(m:&mut Mesh,x:f32,y:f32,w:f32,h:f32) {
 }
 fn intersects([x,y,w,h]:[f32;4],[a,b,c,d]:[f32;4])->bool{x<a+c && x+w>a && y<b+d && y+h>b}
 
+// Use the same projected horizon as Camera::vector. The farthest corner
+// includes the shadow, even when the star itself is just inside the limb.
+#[derive(Clone,Copy)]
+struct GlobeEdge {
+    center:[f32;2],
+    radius:f32,
+    pitch:f32,
+}
+impl GlobeEdge {
+    fn contains(self,[x,y,w,h]:[f32;4])->bool {
+        let dx=(x+w*0.5-self.center[0]).abs()+w*0.5;
+        let dy=((y+h*0.5-self.center[1]).abs()+h*0.5)/self.pitch;
+        dx*dx+dy*dy<=self.radius*self.radius
+    }
+}
+
 fn fade_new(mesh:&mut Mesh,first:usize,alpha:f32) {
     if alpha<1. {
         for vertex in &mut mesh.vertices[first..] {
@@ -146,6 +162,11 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
     let skin=ui.formal.skin;
     let theme=crate::skin1900::palette();
     let regional=ui.camera.level!=crate::camera::Level::World;
+    let globe=(!regional).then(||GlobeEdge {
+        center:ui.camera.projection(ui.size).1.map(|v|v as f32),
+        radius:((1.+ui.camera.blend()*(std::f64::consts::FRAC_PI_2-1.))*crate::camera::EARTH/ui.camera.mpp) as f32,
+        pitch:ui.camera.pitch().cos() as f32,
+    });
     let overview=ui.mode==Mode::Political && !ui.formal.population_debug;
     let overview_mpp=crate::camera::Camera::overview(ui.size);
     let player=ui.formal.session.map(|s|s.coordinates.as_slice()).and_then(|point| {
@@ -250,6 +271,11 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
         }
     }
     if legend.is_some() {occupied.remove(legend_slot);}
+    // Let roofs emerge below the marker at street and district scales.
+    // Keep the original centre, collision reservation and full hit box.
+    let local_detail=if regional && ui.mode.landmarks() && !ui.formal.population_debug {
+        1.-crate::camera::smooth(96.,165.,ui.camera.mpp) as f32
+    } else {0.};
     for (i,place,kind,[x,y,px,_],chosen,_,_,facility,tier,opacity) in candidates {
         if placed.len()>=(if regional {160} else {24}) {break;}
         if ui.mode==Mode::Economic && tier.is_some() {
@@ -295,9 +321,16 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
             let alpha=if regional && overview && tier==Some(Tier::Capital) && !chosen {
                 opacity*(1.-crate::camera::smooth(1025.,1250.,ui.camera.mpp) as f32)
             } else if overview || tier==Some(Tier::Town) && !ui.formal.population_debug {opacity} else {1.};
-            skin.tinted_sprite(art,&asset,[x-1.25,y-1.25,px+2.5,px+2.5],city_nameplates::fade([25,38,36,217],alpha));
+            let detail=if !chosen && tier.is_some() && city_nameplates::urban(kind) && kind!="port" {
+                local_detail
+            } else {0.};
+            let inset=px*detail*0.235;
+            let side=px-2.*inset;
+            let halo=1.25-0.52*detail;
+            skin.tinted_sprite(art,&asset,[x+inset-halo,y+inset-halo,side+2.*halo,side+2.*halo],
+                city_nameplates::fade([25,38,36,217],alpha));
             let color=if place.selectable {[255;4]} else {[184,184,184,153]};
-            skin.tinted_sprite(art,&asset,[x,y,px,px],city_nameplates::fade(color,alpha));
+            skin.tinted_sprite(art,&asset,[x+inset,y+inset,side,side],city_nameplates::fade(color,alpha));
         }
         if overview {fade_new(map,first,opacity);}
         if chosen {map.line([x+px/2.-4.,y+px+2.],[x+px/2.+4.,y+px+2.],1.5,GOLD);}
@@ -313,10 +346,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
     occupied.extend_from_slice(ui.terminal_bounds);
     occupied.extend(legend);
     placed.sort_by_key(|&(_,_,_,chosen,tier,_)|std::cmp::Reverse((chosen,tier)));
-    let local_scale=if regional && ui.mode.landmarks() && !ui.formal.population_debug {
-        let mpp=ui.camera.mpp;
-        ((1.-crate::camera::smooth(45.,115.,mpp))*(25.5/mpp.max(25.5)).sqrt()) as f32
-    } else {0.};
+    let local_scale=local_detail*(25.5/ui.camera.mpp.max(25.5)).sqrt() as f32;
     for (i,place,anchor,chosen,tier,opacity) in placed {
         if opacity<=0. {continue;}
         // Keep world symbols through the region transition. The larger
@@ -343,8 +373,9 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
             } else {opacity};
             let anchor=city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp);
             let plate=Plate {tier,opacity,anchor,chosen};
-            let area=if local_scale>0. && city_nameplates::urban(map_facilities::symbol(&place.symbol)) {
-                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale)
+            let local=local_scale>0. && city_nameplates::urban(map_facilities::symbol(&place.symbol));
+            let area=if local || globe.is_some() {
+                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe)
             } else {
                 plate.draw(skin,name,[w,h],occupied,plates,text)
             };
@@ -355,11 +386,28 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
             continue;
         }
         if anchor[2]==0. {continue;}
-        let [x,y,px,ph]=city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp);
-        let [x,y]=[x+px+4.,y+ph*0.5-7.];
+        let [u,v,px,ph]=city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp);
         let width=skin.width(name,0);
-        let area=[x-2.,y-2.,width+4.,19.];
-        if x+width>w || occupied.iter().any(|&old|intersects(area,old)) {continue;}
+        let right=[u+px+4.,v+ph*0.5-7.];
+        let bounds=|[x,y]:[f32;2]|[x-2.,y-2.,width+4.,19.];
+        let blocked=|area|occupied.iter().any(|&old|intersects(area,old));
+        let [x,y]=if let Some(edge)=globe.filter(|edge|!edge.contains(bounds(right))) {
+            // Swap sides only at the rim. Stay beside the original symbol.
+            let mid=u+(px-width)*0.5;
+            let left=u-width-4.;
+            let inward=if u+px*0.5>edge.center[0] {left} else {right[0]};
+            let vertical=if v+ph*0.5>edge.center[1] {v-20.} else {v+ph+4.};
+            let Some(pos)=[[left,right[1]],[mid,vertical],[inward,vertical]]
+                .into_iter().find(|&pos| {
+                    let area=bounds(pos);
+                    edge.contains(area) && area[0]>=0. && area[0]+area[2]<=w && !blocked(area)
+                }) else {continue;};
+            pos
+        } else {
+            if right[0]+width>w || blocked(bounds(right)) {continue;}
+            right
+        };
+        let area=bounds([x,y]);
         occupied.push(area);
         for [dx,dy] in [[-1.,0.],[1.,0.],[0.,-1.],[0.,1.]] {
             skin.text(text,name,0,[x+dx,y+dy],width+1.,city_nameplates::fade(crate::skin1900::alpha(theme.shade,230),if overview {opacity} else {1.}));
@@ -515,6 +563,9 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     let network_active=logistics && !resource_detail &&
         ui.logistics.lens()!=crate::transport_scene::logistics::network::Lens::Freight;
     if network_active && !layout.hidden(Kind::LogisticsLegend) {occupied.push(network::rect(&ui));}
+    if logistics && !resource_detail && !network_active && !layout.hidden(Kind::LogisticsLegend) {
+        if let Some(area)=ui.logistics.legend_bounds(&ui.formal,ui.econ_legend) {occupied.push(area);}
+    }
     occupied.extend_from_slice(ui.logistics_station_bounds);
     let map_page=ui.formal.hud.page==crate::formal_ui::Page::Map && !ui.formal.hud.market_map
         && !ui.formal.population_debug;
@@ -533,9 +584,11 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         && ui.country.is_none() && !ui.details && ui.transport_detail.is_none())
         .then(|| legend::Key::new(&ui,world)).flatten();
     if let Some(key)=&map_key { occupied.push(key.area); }
+    let mut map_ink=Ink::Solid;
     if resource_detail {
         occupied.push(crate::resource_map::panel_bounds(ui.resources,ui.formal.hud,ui.size));
-        crate::resource_map::draw_layer(ui.resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits,&mut occupied);
+        let land=crate::resource_map::draw_layer(ui.resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits,&mut occupied);
+        if !land.is_empty() {map_ink=Ink::LandCells(land.start,land.end);}
     } else if atlas_sheet.is_none() && map_page && ui.labels && (!matches!(ui.mode,Mode::Military|Mode::Economic)
         || (ui.mode==Mode::Military && ui.camera.mpp<crate::camera::CITY_INK_MPP && ui.formal.written_world.is_some())) {
         ui.resources.draw_overview(ui.camera,ui.size,ui.year,ui.mode,ui.formal.written_world,&mut map);
@@ -878,7 +931,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     }
     finish_window(&mut panels,&mut hud_type,&mut hits);
     let mut layers = Vec::with_capacity(16);
-    layers.extend([(map,Ink::Solid),(instrument,Ink::Instrument),(history_light,Ink::HistoryLight),
+    layers.extend([(map,map_ink),(instrument,Ink::Instrument),(history_light,Ink::HistoryLight),
         (marker_art,Ink::HudArt),(plates,Ink::Solid),(labels_mesh,Ink::CountryText),(marker_type,Ink::HudText),
         (base_surface,Ink::Solid),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),
         (hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(base_text,Ink::HudText)]);

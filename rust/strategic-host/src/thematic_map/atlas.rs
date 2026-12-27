@@ -111,6 +111,8 @@ fn sequence(topic: Topic) -> [[u8; 3]; 5] {
 fn category_color(topic: Topic, label: &str, index: usize) -> [u8; 4] {
     use Topic::*;
     let rgb = match (topic, label) {
+        (Language, "波兰语" | "Polish") => CLASSES[1],
+        (Language, "俄语" | "Russian") => CLASSES[2],
         (Climate, "热带" | "Tropical") => [67, 134, 93],
         (Climate, "干旱" | "Arid") => [213, 157, 86],
         (Climate, "温带" | "Temperate") => [176, 191, 120],
@@ -175,9 +177,9 @@ impl Sheet {
         use Topic::*;
         let unavailable=tr(match topic {
             Operating | Turnover | Nutrition | Needs | Health if world.clock().current_day()==0 =>
-                ("尚未日结 · 首次日结后可查","Awaiting the first daily close"),
+                ("尚未日结 · 暂无当日记录","No daily record before first close"),
             Operating => ("没有当日班次记录","No current shift report"),
-            Fatigue | Draft | Antiwar => ("缺少政区战争影响记录","No district war effects recorded"),
+            Fatigue | Draft | Antiwar => ("暂无政区战争影响记录","No district war effects recorded"),
             Health => ("缺少当日市政卫生记录","No current municipal record"),
             Nutrition | Needs => ("缺少有效的住户日结记录","No current household close"),
             Phase | Shock => ("未记录当日种植区农事","No record for active crops"),

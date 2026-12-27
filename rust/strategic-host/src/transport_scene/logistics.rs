@@ -511,13 +511,19 @@ impl Logistics {
         (title,entries)
     }
 
+    pub(crate) fn legend_bounds(&self, formal:&crate::formal_ui::Display<'_>,
+        prices:&[(String,[u8;4])]) -> Option<[f32;4]> {
+        if self.data.is_none() || logistics_opacity(formal.camera.mpp) <= 0.01 { return None; }
+        let kind=crate::ui::floating::Kind::LogisticsLegend;
+        let extra=if prices.is_empty() {0.} else {49.+prices.len() as f32*20.};
+        Some(formal.hud.floating.bounds(kind,formal.size,[15.,116.,270.,143.+extra]))
+    }
+
     pub(crate) fn legend(&self, formal:&crate::formal_ui::Display<'_>, price_title:&str,
         prices:&[(String,[u8;4])], panels:&mut Mesh, text:&mut Mesh,
         hits:&mut Vec<crate::ui::Hit>) {
-        if self.data.is_none() || logistics_opacity(formal.camera.mpp) <= 0.01 { return; }
+        let Some(area @ [x,y,w,_])=self.legend_bounds(formal,prices) else { return; };
         let kind=crate::ui::floating::Kind::LogisticsLegend;
-        let extra=if prices.is_empty() {0.} else {49.+prices.len() as f32*20.};
-        let area @ [x,y,w,_]=formal.hud.floating.bounds(kind,formal.size,[15.,116.,270.,143.+extra]);
         hits.push(crate::ui::Hit{area,action:crate::ui::Action::Floating(kind)});
         let single = self.source.as_ref().is_some_and(|s|s.good.is_some());
         let style = crate::skin1900::palette();

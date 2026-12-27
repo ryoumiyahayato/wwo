@@ -764,6 +764,25 @@ fn quick_rect(size: [u32; 2]) -> [f32; 4] {
     [left,y,((balance_rect(size)[0]-left-5.)*0.62).clamp(0.,98.),h]
 }
 
+// Reserve a line below the tabs when the gap between Jump and Cash is too
+// narrow. This is also used by the cached report to place its body and hits.
+fn scope_rect(size: [u32; 2], overview: bool) -> ([f32; 4], bool) {
+    let [left, top, width, _] = quick_rect(size);
+    let x = left + width + 7.;
+    let space = balance_rect(size)[0] - x - 5.;
+    if space >= 240. {
+        ([x, top + 4., space, 19.], false)
+    } else if overview && bounds(size)[2] >= 590. {
+        // The overview already has a 68px summary. Share its width to keep
+        // short windows from losing rows or changing the chart's plot height.
+        let [x, y, w, _] = bounds(size);
+        ([x + w * 0.5, y + TOP + 19., w * 0.5 - 22., 21.], false)
+    } else {
+        let [x, y, w, _] = bounds(size);
+        ([x + 12., y + TOP, w - 24., 21.], true)
+    }
+}
+
 struct QuickLayout {
     area: [f32; 4],
     row: f32,
@@ -1439,14 +1458,12 @@ impl Panel {
         if bounds(size)[2] >= 240. && bounds(size)[3] >= 150. {
             let mut ui = Surface { skin, fill: background, text, market: self.page == Page::Market };
             self.draw_balance(&mut ui, balance_rect(size), world);
-            self.draw_quick(&mut ui,size,text_start);
             // Keep this outside the cached frame so waiting never evicts the
             // last complete chart, even when quotes need the worker's world.
-            let [left, top, width, _] = quick_rect(size);
-            let x = left + width + 7.;
-            let space = balance_rect(size)[0] - x - 5.;
-            if space <= 0. { return; }
-            let area = [x, top + 4., space, 19.];
+            let (mut area, _) = scope_rect(size, self.reported_page == Some(Page::Overview));
+            if area[1] > bounds(size)[1] + TOP {
+                area[1] += self.market.notice_height.get();
+            }
             // The clock owns daily progress. A daily re-read of the same
             // report must not replace the scope label with a transient message.
             if self.page != Page::Market {
@@ -1473,6 +1490,7 @@ impl Panel {
                     } else { ui.market_note(title, area, palette().ivory); }
                 }
             }
+            self.draw_quick(&mut ui,size,text_start);
         }
     }
 
@@ -1513,6 +1531,9 @@ impl Panel {
             }
         }
         if self.page != Page::Market {
+            if scope_rect(size, self.reported_page == Some(Page::Overview)).1 && self.reported_page.is_some() {
+                self.market.notice_height.set(25.);
+            }
             let target = self.place_name.as_deref().unwrap_or_else(|| match self.query.as_str() {
                 "world" => skin.choose("全球", "World"),
                 name => name,
@@ -1529,8 +1550,9 @@ impl Panel {
             if overview_only { message.push_str(ui.word((" · 显示上次人口概况", " · Showing last overview"))); }
             if !message.is_empty() {
                 let ink = if self.failed { palette().danger } else { palette().muted };
-                ui.market_note(&message, [x + 12., y + TOP, w - 24., 20.], ink);
-                self.market.notice_height.set(25.);
+                let reserved = self.market.notice_height.get();
+                ui.market_note(&message, [x + 12., y + TOP + reserved, w - 24., 20.], ink);
+                self.market.notice_height.set(reserved + 25.);
             }
         }
         if self.page == Page::Market || self.reported_page.is_some() {
@@ -1546,7 +1568,11 @@ impl Panel {
             }
         }
         let footer = [x + 12., y + h - FOOTER + 3., w - 24., 20.];
-        if self.page == Page::Market && self.market.section == MarketSection::Goods {
+        if self.page == Page::Market && self.market.section == MarketSection::Goods
+            && market_chart::compact_quotes(self.body(size)) {
+            ui.market_note(ui.word(("F6 / F7 开关 · 放大窗口查看量价图 · 涨跌幅对比目录基价 · Enter 刷新",
+                "F6 / F7 toggle · Enlarge for chart · Move vs base · Enter refresh")), footer, palette().muted);
+        } else if self.page == Page::Market && self.market.section == MarketSection::Goods {
             ui.market_note(ui.word(("世界运行总控台  ·  F6 / F7 开关  ·  点表头排序  ·  涨跌幅对比目录基价  ·  缺口 = 未成交量 / 有资金需求  ·  点图看量价  ·  Enter 刷新",
                 "World dashboard  ·  F6 / F7 toggle  ·  Sort by header  ·  Move vs base  ·  Gap = unfilled / funded  ·  Click chart to inspect  ·  Enter refresh")),
                 footer, palette().muted);
@@ -1759,7 +1785,7 @@ impl Panel {
             else if data.relation == "containing_population_account" { ("上级统计账户总人口", "Parent account population") }
             else { ("当地总人口", "Local population") };
         ui.fill.rect(x, y, w, 68., palette().shade);
-        let heading = [x + 11., y + 7., w - 22., 17.];
+        let heading = [x + 11., y + 7., if w >= 566. { w * 0.5 - 17. } else { w - 22. }, 17.];
         if let Some(id) = data.account.as_deref().filter(|_| data.relation == "containing_population_account") {
             let account = wwo_map_lab::display_names::name_ref(id, ui.skin.english()).unwrap_or(id);
             ui.market_note(&format!("{account} · {}", ui.word(local_label)), heading, palette().muted);

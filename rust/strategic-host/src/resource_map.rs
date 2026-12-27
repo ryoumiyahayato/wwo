@@ -268,6 +268,9 @@ pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32;
         } else {84.+29.*category_drawer(size).1 as f32};
         area[3]=area[3].min(height);
     }
+    // The default floating origin adds 27 px. Keep an 8 px gap above
+    // the map character card (h - 173). Saved positions still win.
+    area[1]=area[1].min(size[1] as f32-173.-8.-area[3]-27.);
     hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area)
 }
 
@@ -377,7 +380,7 @@ const SUITABILITY_COLORS: [[u8; 4]; 8] = [
     [211, 158, 77, 170], [186, 124, 72, 159], [115, 117, 100, 145], [50, 62, 64, 139],
 ];
 
-fn draw_agriculture(state: &State, field: Field, camera: &Camera, size: [u32; 2], map: &mut Mesh) {
+fn draw_agriculture(state: &State, field: Field, camera: &Camera, size: [u32; 2], map: &mut Mesh) -> u32 {
     let level = if camera.mpp > 8_000. { 2 } else if camera.mpp > 1_200. { 1 } else { 0 };
     let bounds = view(camera, size);
     match &state.crop {
@@ -388,7 +391,7 @@ fn draw_agriculture(state: &State, field: Field, camera: &Camera, size: [u32; 2]
                 }
             }
         }
-        Some(CropView::Unreadable) => return,
+        Some(CropView::Unreadable) => return map.indices.len() as u32,
         _ => {
             for (cell, fraction) in agriculture::in_view(field, bounds, level) {
                 let Some(corners) = project_cell(camera, size, cell) else { continue; };
@@ -399,6 +402,7 @@ fn draw_agriculture(state: &State, field: Field, camera: &Camera, size: [u32; 2]
             }
         }
     }
+    let end = map.indices.len() as u32;
     if let Some(Selection::Agricultural(id)) = state.selected {
         if let Some(corners) = project_cell(camera, size, id.bounds()) {
             for (a, b) in corners.iter().zip(corners.iter().cycle().skip(1)) {
@@ -406,6 +410,7 @@ fn draw_agriculture(state: &State, field: Field, camera: &Camera, size: [u32; 2]
             }
         }
     }
+    end
 }
 
 fn grid_color(kind: ResourceType) -> [u8; 4] {
@@ -491,17 +496,20 @@ fn draw_area(map: &mut Mesh, camera: &Camera, size: [u32; 2], record: &Resource,
     }
 }
 
+// Only the filled land cells participate in shoreline masking. Keep catalogue
+// polygons, selection outlines, labels and port symbols in their original order.
 pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh, text: &mut Mesh,
-                  hits: &mut Vec<Hit>, occupied: &mut Vec<[f32;4]>) {
+                  hits: &mut Vec<Hit>, occupied: &mut Vec<[f32;4]>) -> std::ops::Range<u32> {
     let (camera, size) = (formal.camera, formal.size);
     let snapshot = match formal.written_world {
         Some(world) => state.strategic_snapshot_world(camera, size, year, world),
         None => state.strategic_snapshot(camera, size, year, None),
     };
     if let Some(snapshot) = snapshot {
+        let start = map.indices.len() as u32;
         resource_overlay::draw(&snapshot, map);
         draw_labels(&snapshot, formal, map, text, occupied);
-        return;
+        return start..start + snapshot.land_indices;
     }
     if let Some(category) = state.category {
         let areas = Directory::opening().areas_in_view(category, view(camera,size), year);
@@ -510,13 +518,14 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
             draw_area(map,camera,size,record,state.kind==Some(record.resource_type),selected(record));
         }
     }
-    let Some(kind) = state.kind else { return; };
+    let Some(kind) = state.kind else { return 0..0; };
+    let start = map.indices.len() as u32;
     if let Some(field) = state.agriculture {
-        draw_agriculture(state, field, camera, size, map);
-        return;
+        return start..draw_agriculture(state, field, camera, size, map);
     }
     if let Some(grid) = LandGrid::opening(kind) {
         draw_grid(map, camera, size, grid, kind);
+        let end = map.indices.len() as u32;
         if let Some(Selection::Grid(cell, _)) = state.selected {
             let Bounds { west, south, east, north } = cell.bounds();
             let corners = [[west, north], [east, north], [east, south], [west, south]];
@@ -526,7 +535,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
                 }
             }
         }
-        return;
+        return start..end;
     }
     let span = if camera.mpp > 3_500. { 44. } else { 14. };
     let mut occupied = HashMap::<_, Vec<([f32; 2], &Resource)>>::new();
@@ -571,6 +580,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
             action: Action::Resources(Command::Site(&group[next].1.resource_id)),
         });
     }
+    0..0
 }
 
 fn draw_labels(snapshot: &resource_overlay::Snapshot, formal: &Display<'_>, map: &mut Mesh, text: &mut Mesh, occupied: &mut Vec<[f32;4]>) {

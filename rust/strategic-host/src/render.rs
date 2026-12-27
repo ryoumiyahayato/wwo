@@ -409,10 +409,13 @@ impl MeshBuffers {
         }
     }
     fn draw(&self,pass:&mut wgpu::RenderPass<'_>) {
-        if self.count==0{return;}
+        self.draw_range(pass,0..self.count);
+    }
+    fn draw_range(&self,pass:&mut wgpu::RenderPass<'_>,range:std::ops::Range<u32>) {
+        if range.is_empty() {return;}
         pass.set_vertex_buffer(0,self.vertex.slice(..));
         pass.set_index_buffer(self.index.slice(..),wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..self.count,0,0..1);
+        pass.draw_indexed(range,0,0..1);
     }
 }
 
@@ -715,6 +718,7 @@ pub struct Renderer {
     survey_arrays: Mutex<Vec<SurveyArray>>,
     globe:wgpu::RenderPipeline,
     political_globe:wgpu::RenderPipeline,
+    land_cells:Option<wgpu::RenderPipeline>,
     atmosphere:wgpu::RenderPipeline,
     map_flag_bytes:usize,
     scenario_pixels:Vec<u8>,
@@ -2916,7 +2920,7 @@ impl Renderer {
                 frame_acquire_ms:0.,view,globals,globe_textures,world_sampler:wrap,pages,regional_upload:None,palette,flag_poses,svg_pages:None,suspended_flags:None,fallback,survey_arrays:Mutex::default(),
                 uploaded_palette: Vec::new(), pending_palette: None, uploaded_flag_poses: Vec::new(),
                 political_globe:political_globe.unwrap_or_else(||globe.clone()),globe,atmosphere,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
-                solid,skin_solid,skin_art,text,glyph,flag,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
+                land_cells:None,solid,skin_solid,skin_art,text,glyph,flag,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
                 country_type,country_glyph,hud_alpha,
                 prologue:None,prologue_scene:None,prologue_paper,opening_cloud,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,relief,
@@ -2959,6 +2963,7 @@ impl Renderer {
         self.near=near;
         self.globe=map;
         self.political_globe=political_globe;
+        self.land_cells=None;
         self.atmosphere=atmosphere;
         self.roads=roads;
         [self.survey_stencil.map,self.survey_stencil.roads]=stencil_maps;
@@ -4097,6 +4102,11 @@ impl Renderer {
         let mut opening=[false;4];
         for (_,ink) in layers().filter(|(mesh,_)| !mesh.indices.is_empty()) {
             match ink {
+                Ink::LandCells(..) if show_map && self.land_cells.is_none()=>{
+                    let groups=[&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout];
+                    self.land_cells=Some(render_pipeline(&self.device,format,&groups,&self.landscape_shader,
+                        "river_stroke","land_cell_ink",&[screen_vertex_layout()]));
+                }
                 Ink::MenuArt=>opening[0]=true,
                 Ink::ProloguePaper=>opening[1]=true,
                 Ink::OpeningCloud=>opening[2]=true,
@@ -4437,6 +4447,31 @@ impl Renderer {
                 if draw.count==0 {continue;}
                 match ink {
                     Ink::ClockGears=>crate::map_timing::pipeline(&mut pass,&self.clock_gears),
+                    Ink::LandCells(start,end)=>{
+                        // Split only the filled index range, retaining the exact HUD order
+                        // of catalogue outlines, coastal markers and logistics symbols.
+                        if *start>0 {
+                            crate::map_timing::pipeline(&mut pass,&self.skin_solid);
+                            pass.set_bind_group(0,&self.screen,&[]);
+                            pass.set_bind_group(1,&self.skin_art,&[]);
+                            draw.draw_range(&mut pass,0..*start);
+                        }
+                        if let Some(pipeline)=self.land_cells.as_ref().filter(|_|show_map) {
+                            crate::map_timing::pipeline(&mut pass,pipeline);
+                            pass.set_bind_group(0,&self.globals,&[]);
+                            pass.set_bind_group(1,&base.group,&[]);
+                            pass.set_bind_group(2,&self.close_group,&[]);
+                            pass.set_bind_group(3,&self.surface.group,&[]);
+                            draw.draw_range(&mut pass,*start..*end);
+                        }
+                        if *end<draw.count {
+                            crate::map_timing::pipeline(&mut pass,&self.skin_solid);
+                            pass.set_bind_group(0,&self.screen,&[]);
+                            pass.set_bind_group(1,&self.skin_art,&[]);
+                            draw.draw_range(&mut pass,*end..draw.count);
+                        }
+                        continue;
+                    }
                     Ink::Solid=>{
                         crate::map_timing::pipeline(&mut pass,&self.skin_solid);
                         pass.set_bind_group(1,&self.skin_art,&[]);
