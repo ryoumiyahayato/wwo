@@ -63,11 +63,13 @@ struct Sample {
     model: Vec3,
 }
 
+type PixelRun = (usize, usize, usize, [u8; 4]);
+
 struct Portrait {
     pose: Option<(u128, Preset)>,
     depth: Box<[f32]>,
     colors: Box<[[u8; 3]]>,
-    runs: Vec<(usize, usize, usize, [u8; 4])>,
+    runs: Vec<PixelRun>,
 }
 
 impl Portrait {
@@ -152,7 +154,6 @@ impl Portrait {
 
     fn bake(&mut self, tick: u128, preset: Preset) {
         self.depth.fill(0.);
-        self.runs.clear();
         let t = (tick % 2800) as f32 / 20.;
         let breathe = (t * TAU / 4.0).sin();
         let settle = (t * TAU / 7.0).sin();
@@ -329,6 +330,12 @@ impl Portrait {
             });
         }
 
+        self.collect_runs();
+        self.pose = Some((tick, preset));
+    }
+
+    fn collect_runs(&mut self) {
+        self.runs.clear();
         for y in 0..H {
             let mut start = 0;
             while start < W {
@@ -343,7 +350,6 @@ impl Portrait {
                 start = end;
             }
         }
-        self.pose = Some((tick, preset));
     }
 
     fn resolve(&self, x: usize, y: usize) -> [u8; 4] {
@@ -512,7 +518,7 @@ fn grid(
     }
 }
 
-pub(super) fn draw_glass(mesh: &mut Mesh, [x, y, w, h]: [f32; 4]) {
+fn draw_glass(mesh: &mut Mesh, [x, y, w, h]: [f32; 4]) {
     let [cx, cy, rx, ry] = GLASS;
     let rim: [[f32; 2]; 48] = std::array::from_fn(|i| {
         let (s, c) = (TAU * i as f32 / 48.).sin_cos();
@@ -521,25 +527,101 @@ pub(super) fn draw_glass(mesh: &mut Mesh, [x, y, w, h]: [f32; 4]) {
     mesh.shape(&rim, GLASS_COLOR);
 }
 
-pub(super) fn draw_at(mesh: &mut Mesh, [x, y, w, h]: [f32; 4], tick: u128, preset: Preset) {
+fn draw_runs(mesh: &mut Mesh, [x, y, w, h]: [f32; 4], runs: &[PixelRun]) {
+    let dx = w / W as f32;
+    let dy = h / H as f32;
+    for &(start, end, row, color) in runs {
+        mesh.rect(
+            x + start as f32 * dx,
+            y + row as f32 * dy,
+            (end - start) as f32 * dx,
+            dy,
+            color,
+        );
+    }
+}
+
+/// A silver-toned cameo explicitly stands for an anonymous portrait. It uses
+/// the same real 3D projection and glass mask, but has no identity or sex
+/// and never substitutes one of the two recorded-person presets.
+pub(super) fn draw_unrecorded(mesh: &mut Mesh, bounds: [f32; 4]) {
+    static CAMEO: OnceLock<Vec<PixelRun>> = OnceLock::new();
+    draw_glass(mesh, bounds);
+    let runs = CAMEO.get_or_init(|| {
+        let mut portrait = Portrait::new();
+        let turn = Quat::from_rotation_y(-0.14);
+        let transform = |v: Vertex| Vertex {
+            p: turn * v.p,
+            n: turn * v.n,
+        };
+        let jacket = Surface::Plain(Vec3::new(99., 121., 131.));
+        let face = Surface::Plain(Vec3::new(170., 186., 187.));
+        let mut loft = |rings: &[(f32, f32, f32, f32)], material| {
+            let point = |i: usize, a: f32| {
+                let (y, x, rx, rz) = rings[i];
+                let (s, c) = a.sin_cos();
+                Vec3::new(x + rx * s, y, rz * c)
+            };
+            grid(rings.len(), 28, point, |tri| {
+                portrait.triangle(tri, material, transform)
+            });
+        };
+        loft(
+            &[
+                (-0.73, 0., 0.42, 0.175),
+                (-0.18, 0., 0.46, 0.203),
+                (0.13, 0., 0.52, 0.204),
+                (0.27, 0., 0.50, 0.180),
+                (0.38, 0., 0.29, 0.150),
+                (0.42, 0., 0.117, 0.106),
+            ],
+            jacket,
+        );
+        for side in [-1., 1.] {
+            loft(
+                &[
+                    (-0.75, side * 0.42, 0.079, 0.085),
+                    (-0.30, side * 0.44, 0.110, 0.111),
+                    (0.03, side * 0.44, 0.137, 0.144),
+                    (0.29, side * 0.35, 0.101, 0.121),
+                ],
+                jacket,
+            );
+        }
+        loft(
+            &[
+                (0.385, 0., 0.109, 0.103),
+                (0.46, 0., 0.089, 0.091),
+                (0.58, 0., 0.104, 0.106),
+            ],
+            face,
+        );
+        grid(19, 36, |i, a| {
+            let phi = PI * (0.001 + 0.998 * i as f32 / 18.);
+            let (s, c) = phi.sin_cos();
+            let (sa, ca) = a.sin_cos();
+            let y = 0.238 * c;
+            let x = 0.184 * s * sa * (0.88 + 0.12 * smooth(-0.21, 0., y));
+            let front = ca.max(0.).powi(3);
+            let z = 0.153 * s * ca
+                + front * 0.034 * wave(x / 0.06) * wave((y + 0.037) / 0.08);
+            Vec3::new(x, 0.736 + y, 0.025 + z)
+        }, |tri| portrait.triangle(tri, face, transform));
+        portrait.collect_runs();
+        portrait.runs
+    });
+    draw_runs(mesh, bounds, runs);
+}
+
+pub(super) fn draw_at(mesh: &mut Mesh, bounds: [f32; 4], tick: u128, preset: Preset) {
     thread_local! { static CACHE: RefCell<Portrait> = RefCell::new(Portrait::new()); }
-    draw_glass(mesh, [x, y, w, h]);
+    draw_glass(mesh, bounds);
     CACHE.with(|cache| {
         let mut portrait = cache.borrow_mut();
         if portrait.pose != Some((tick, preset)) {
             portrait.bake(tick, preset)
         }
-        let dx = w / W as f32;
-        let dy = h / H as f32;
-        for &(start, end, row, color) in &portrait.runs {
-            mesh.rect(
-                x + start as f32 * dx,
-                y + row as f32 * dy,
-                (end - start) as f32 * dx,
-                dy,
-                color,
-            )
-        }
+        draw_runs(mesh, bounds, &portrait.runs);
     });
 }
 

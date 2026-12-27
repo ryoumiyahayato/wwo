@@ -61,9 +61,9 @@ impl Display<'_> {
         match sex {
             Some(CohortSex::Male) => mirror_avatar::draw(solid, bounds, mirror_avatar::Preset::Man),
             Some(CohortSex::Female) => mirror_avatar::draw(solid, bounds, mirror_avatar::Preset::Woman),
-            // Old comparison feeds have no population record. Do not invent
-            // a sex or reuse the last displayed player's model.
-            None => mirror_avatar::draw_glass(solid, bounds),
+            // Quick starts and old snapshots can lack a sex record. Show
+            // anonymous mirror art without writing or guessing that record.
+            None => mirror_avatar::draw_unrecorded(solid, bounds),
         }
         Self::hit(hits, bounds, Command::Player);
     }

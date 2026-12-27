@@ -2188,6 +2188,19 @@ fn military_cell_dry(index:vec2f,band:f32,step:f32)->bool {
     return false;
 }
 
+// The transverse easting limit at a grid northing: the true meridian clip.
+fn military_band_limit(north:f32,earth:f32,tan_half_band:f32)->f32 {
+    return earth*atan(tan_half_band*cos(north/earth));
+}
+
+// Keep a distinct visible ink for narrow edge cells at every magnification.
+// The ratio is metric, so changing zoom or tilt does not promote fragments
+// into dominant grid lines. Only background ink changes; all cell outlines
+// under the pointer or in the selection are drawn by military_mark.
+fn military_edge_ink(width:f32,step:f32)->f32 {
+    return mix(.24,1.,smoothstep(.06,.38,width/step));
+}
+
 fn military_coarse_stroke(chart:vec4f,lat:f32,step:f32,lines:vec2f,seam:f32)->f32 {
     if view.water_clock==0u || view.chart_origin.w>.5 || max(max(lines.x,lines.y),seam)<=0. {
         return 0.;
@@ -3024,7 +3037,8 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         // Use its own screen normal for line width; both incident charts then
         // agree even at oblique camera angles and at the antimeridian.
         var seam_px=1.e6;
-        if !legacy && chart.w<step+4.*max(pixel_m.x,pixel_m.y) {
+        let near_seam=!legacy && chart.w<step+4.*max(pixel_m.x,pixel_m.y);
+        if near_seam {
             let meridian=radians((chart.z+select(0.,1.,chart.x>=0.))*view.military_chart.x-180.);
             let normal=vec3f(cos(meridian),0.,-sin(meridian));
             let transverse=dot(normal_world,normal);
@@ -3035,17 +3049,27 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         let clip_px=select(min(seam_px,polar_m/pixel_m.y),1.e6,legacy);
         let fade=(1.-smoothstep(3200.,5000.,base_mpp))*select(0.,1.,clip_px>=0.);
         var lines=vec2f(1.)-smoothstep(vec2f(.15),vec2f(1.08),gap);
-        let seam=1.-smoothstep(.15,1.08,seam_px);
-        if !legacy && chart.w<step+4.*max(pixel_m.x,pixel_m.y) && lines.x>0. {
-            // At this northing only |X| <= limit is on this chart. A metric
-            // line outside it cannot spill back across the clip. For an actual
-            // narrow edge strip, resolve the seam first and bring its inner
-            // stroke up to full contrast as the two edges separate in pixels.
-            let limit=view.military_chart.y*atan(tan(radians(view.military_chart.x*.5))
-                *cos(chart.y/view.military_chart.y));
-            let nearest=abs(round(chart.x/step)*step);
-            let clearance=limit-nearest;
-            lines.x*=smoothstep(0.,2.4,clearance/pixel_m.x);
+        // Draw the shared meridian once and with a distinguishable weight.
+        let seam=.54*(1.-smoothstep(.15,1.08,seam_px));
+        if near_seam && max(lines.x,lines.y)>0. {
+            let earth=view.military_chart.y;
+            let tan_half_band=tan(radians(view.military_chart.x*.5));
+            if lines.x>0. {
+                let limit=military_band_limit(chart.y,earth,tan_half_band);
+                let nearest=abs(round(chart.x/step)*step);
+                let clearance=limit-nearest;
+                // Suppress the outside stroke and resolve subpixel overlaps.
+                lines.x*=smoothstep(0.,2.4,clearance/pixel_m.x)*military_edge_ink(clearance,step);
+            }
+            if lines.y>0. {
+                // Clip width belongs to the actual horizontal metric line,
+                // not to the fragment that samples its antialiased stroke.
+                let row=round(chart.y/step)*step;
+                let limit=military_band_limit(row,earth,tan_half_band);
+                let inner=floor(limit/step)*step;
+                let edge=smoothstep(-pixel_m.x,.6*pixel_m.x,abs(chart.x)-inner);
+                lines.y*=mix(1.,military_edge_ink(limit-inner,step),edge);
+            }
         }
         let polar_fade=smoothstep(0.,min(.6*step,8.*pixel_m.y),polar_m);
         var stroke=0.;
