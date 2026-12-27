@@ -201,21 +201,29 @@ impl InitialWorld {
             let fed = u64::try_from(ration.issued_milli()).unwrap_or(0) / self.staple_weight_target().max(1) as u64;
             by_district.entry(district).or_default().push((id.as_str(), unit, fed.saturating_sub(unit.condition.wounded).min(unit.strength)));
         }
+        // All duties are computed before any ethos/recruitment mutation. Build the
+        // resident shares once and only if an eligible district actually needs them.
+        let resident_index = std::cell::OnceCell::new();
+        let pools = |district| resident_index.get_or_init(|| self.district_resident_index())
+            .get(&district).map(Vec::as_slice).unwrap_or(&[]);
+        let residents_of = |district| pools(district).iter().map(|&(_, n)| n).sum::<u64>();
+        let agitated_in = |district| self.district_ethos_from_pools(pools(district))
+            .is_some_and(|p| SocialTraitAxis::Radicalization.above_upper_band(p.axis(SocialTraitAxis::Radicalization)));
+        let culture = |district| self.district_readout_from_pools(district, Some(pools(district))).dominant_culture;
         for (district, state) in self.administration().occupied_districts() {
             let Some(owner) = state.controlling_government_org_id.as_ref() else { continue };
             if self.active_opponent(owner).is_none() { continue }
-            let residents = self.district_population_summary(district).map_or(0, |s| s.residents);
+            let residents = residents_of(district);
             if residents == 0 { continue }
-            let agitated = self.district_ethos_profile(district).is_some_and(|p|
-                SocialTraitAxis::Radicalization.above_upper_band(p.axis(SocialTraitAxis::Radicalization)));
-            let local_culture = self.district_population_readout(district).dominant_culture;
+            let agitated = agitated_in(district);
+            let local_culture = culture(district);
             let mut supplied = 0u64;
             let mut local_liaison = false;
             let mut foreign_liaison = false;
             for &(_, unit, fed) in by_district.get(&district).into_iter().flatten() {
                 if &unit.government != owner || fed == 0 { continue }
                 supplied = supplied.saturating_add(fed);
-                if let (Some(local), Some(home)) = (&local_culture, self.district_population_readout(unit.district).dominant_culture) {
+                if let (Some(local), Some(home)) = (&local_culture, culture(unit.district)) {
                     if local == &home { local_liaison = true } else { foreign_liaison = true }
                 }
             }
@@ -245,10 +253,9 @@ impl InitialWorld {
                 let costly = *prices.entry(center).or_insert_with(||
                     self.macro_economy.crisis_food_metrics(center).1 >= 15_000);
                 if !fiscal && !taking && !costly {continue}
-                let mood = self.district_ethos_profile(id).map_or(false, |p|
-                    SocialTraitAxis::Radicalization.above_upper_band(p.axis(SocialTraitAxis::Radicalization)));
+                let mood = agitated_in(id);
                 let pressure = 500 * (u16::from(fiscal) + 2*u16::from(taking) + u16::from(costly) + u16::from(mood));
-                let residents = self.district_population_summary(id).map_or(0, |s| s.residents);
+                let residents = residents_of(id);
                 if residents == 0 {continue}
                 let required = u64::try_from((u128::from(residents) * u128::from(pressure)).div_ceil(10_000_000)).unwrap_or(u64::MAX);
                 let mut fed = 0u64; let mut present = 0u64; let mut incumbent = None;

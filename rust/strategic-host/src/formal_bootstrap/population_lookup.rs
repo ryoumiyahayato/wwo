@@ -101,6 +101,25 @@ impl InitialWorld {
         }).collect())
     }
 
+    /// Transpose the same resident apportionment used by individual district reads.
+    /// Called only within a read-only settlement phase; the index borrows this
+    /// world's pool IDs and must never be retained across population changes.
+    pub(super) fn district_resident_index(&self) -> std::collections::BTreeMap<AdminId, Vec<(&str, u64)>> {
+        let mut rows = std::collections::BTreeMap::<AdminId, Vec<(&str, u64)>>::new();
+        let Some(book) = self.administrative_market_book.as_ref() else { return rows };
+        // Keep pool_markets' original traversal order in every district, including
+        // for weighted profiles. No new rounding or redistribution is performed.
+        for (pool, center) in &book.pool_markets {
+            let Some(count) = self.population.resident_pool(pool) else { continue };
+            for (district, n) in book.district_resident_portions(pool, center, count, self.population.named_in_pool(pool)) {
+                if book.districts.contains_key(&district) || self.district_resources.districts.contains_key(&district) {
+                    rows.entry(district).or_default().push((pool.as_str(), n));
+                }
+            }
+        }
+        rows
+    }
+
     pub fn district_population_summary(&self, district: AdminId) -> Option<DistrictPopulationSummary> {
         let mut summary = DistrictPopulationSummary { admin_id: district, residents: 0, urban_residents: 0 };
         for (pool, count) in self.district_resident_pools(district)? {
@@ -113,6 +132,10 @@ impl InitialWorld {
     }
 
     pub fn district_population_readout(&self, district: AdminId) -> DistrictPopulationReadout {
+        self.district_readout_from_pools(district, self.district_resident_pools(district).as_deref())
+    }
+
+    pub(super) fn district_readout_from_pools(&self, district: AdminId, pools: Option<&[(&str, u64)]>) -> DistrictPopulationReadout {
         let empty = DistrictPopulationReadout {
             admin_id: district,
             coverage: DistrictPopulationCoverage::Unmapped,
@@ -129,8 +152,8 @@ impl InitialWorld {
         let mut culture_weights = std::collections::BTreeMap::<String, u128>::new();
         let mut faith_weights = std::collections::BTreeMap::<String, u128>::new();
         let catalog = culture_catalog();
-        if let Some(pools) = self.district_resident_pools(district) {
-            for (pool, count) in pools {
+        if let Some(pools) = pools {
+            for &(pool, count) in pools {
                 if count == 0 {
                     continue;
                 }
@@ -206,9 +229,12 @@ impl InitialWorld {
     }
 
     pub fn district_ethos_profile(&self, district: AdminId) -> Option<EthosProfile> {
+        self.district_ethos_from_pools(&self.district_resident_pools(district)?)
+    }
+
+    pub(super) fn district_ethos_from_pools(&self, pools: &[(&str, u64)]) -> Option<EthosProfile> {
         PopulationEthosState::weighted_profile(
-            self.district_resident_pools(district)?.into_iter()
-                .map(|(pool, count)| (count, self.population.ethos().profile(pool))),
+            pools.iter().map(|&(pool, count)| (count, self.population.ethos().profile(pool))),
         )
     }
 
