@@ -1,0 +1,142 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_portugal",
+  "sources": {
+    "pts": "https://web.archive.org/web/20130921060507/http://www.iscsp.utl.pt/~cepp/governos_portugueses/rotativismo/jose_luciano_2.htm",
+    "g1009": "https://archive.org/details/almanachdegotha00unse_81/page/1009/mode/1up",
+    "pt49": "https://pt.wikipedia.org/wiki/49.%C2%BA_governo_da_Monarquia_Constitucional",
+    "ptcl": "https://www.arqnet.pt/dicionario/lucianocastrojose.html",
+    "pt49c": "https://pt.wikipedia.org/wiki/Jos%C3%A9_Luciano_de_Castro_Pereira_Corte-Real",
+    "pt49e": "https://pt.wikipedia.org/wiki/Manuel_Afonso_de_Espregueira",
+    "ptt1": "https://www.politipedia.pt/teles-sebastiao-custodio-de-sousa-1847-1921/",
+    "pt49t": "https://pt.wikipedia.org/wiki/Sebasti%C3%A3o_Teles",
+    "pt49v": "https://pt.wikipedia.org/wiki/Francisco_da_Veiga_Beir%C3%A3o",
+    "pt49b": "https://pt.wikipedia.org/wiki/Elvino_de_Brito",
+    "ptb1": "https://www.academia.edu/1432265/Biografia_do_MOPCI_Elvino_de_Brito"
+  },
+  "reference_scope_zh": "《哥达年鉴》1900年本印刷页1009起配里斯本社会政治科学学院政府沿革。1898年8月18日内阁改组，首相和外交大臣此前已掌职。阿尔波因及维拉萨复用characters/nyassa_company.json。葡语政府列表与葡方传记对1900年6月末卸任日期差一天，不据此推移元旦职务。",
+  "people": [
+    {
+      "person_id": "person:historical_jose_luciano_de_castro",
+      "name_zh": "若泽·卢西亚诺·德卡斯特罗",
+      "name_original": "José Luciano de Castro Pereira Corte-Real",
+      "birth_date": "1834-12-14",
+      "birthplace_original": "Oliveirinha, Aveiro",
+      "death_date": "1914-03-09",
+      "deathplace_original": "Anadia",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_portugal",
+        "title_zh": "大臣会议主席兼内政大臣",
+        "department_id": "organization:pt_reino",
+        "start_date": "1897-02-07"
+      },
+      "career_to_opening_zh": "科英布拉大学法律专业毕业，执律师业，为科英布拉、阿威罗、波尔图和里斯本报刊撰稿。1885年起领导进步党，1886至1890年首次组阁。1897年再任大臣会议主席并兼掌内政，1898年改组留任。",
+      "source_ids": [
+        "pts",
+        "g1009",
+        "pt49",
+        "ptcl",
+        "pt49c"
+      ],
+      "family_zh": "父弗朗西斯科·若阿金·德卡斯特罗·佩雷拉·科尔特雷亚尔，母玛丽亚·奥古斯塔·德梅内塞斯·席尔瓦·卡斯特罗。"
+    },
+    {
+      "person_id": "person:historical_manuel_afonso_de_espregueira",
+      "name_zh": "曼努埃尔·阿丰索·德埃斯普雷盖拉",
+      "name_original": "Manuel Afonso de Espregueira",
+      "birth_date": "1835-06-05",
+      "birthplace_original": "Viana do Castelo",
+      "death_date": "1917-12-28",
+      "deathplace_original": "Vila Franca",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_portugal",
+        "title_zh": "财政大臣",
+        "department_id": "organization:pt_fazenda",
+        "start_date": "1898-08-18"
+      },
+      "career_to_opening_zh": "1849年注册科英布拉大学，获数学学士，入陆军学校修步兵和参谋课程，后赴巴黎桥路学校研习。专长水工、港工和铁路，1887年重返众议院，曾任阿尔科什德瓦尔德韦什市长。1898年8月获任财政大臣，任初由维拉萨代理至9月4日。",
+      "source_ids": [
+        "pts",
+        "g1009",
+        "pt49",
+        "pt49e"
+      ],
+      "family_zh": "父为军官马特乌斯·安东尼奥·多斯桑托斯·巴尔博萨，母特蕾莎·卡罗利娜·阿丰索。"
+    },
+    {
+      "person_id": "person:historical_sebastiao_teles",
+      "name_zh": "塞巴斯蒂昂·特莱斯",
+      "name_original": "Sebastião Custódio de Sousa Teles",
+      "birth_date": "1847-07-27",
+      "birthplace_original": "Faro",
+      "death_date": "1921-06-07",
+      "deathplace_original": "Lisboa",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_portugal",
+        "title_zh": "陆军大臣",
+        "department_id": "organization:pt_guerra",
+        "start_date": "1898-08-18"
+      },
+      "career_to_opening_zh": "1863年1月6日入第17步兵团，1871年1月4日晋少尉。长期研究军事。1898年入阁，1899年3月17日在贵族院就席。",
+      "source_ids": [
+        "pts",
+        "g1009",
+        "pt49",
+        "ptt1",
+        "pt49t"
+      ],
+      "family_zh": "父为卡西米罗·维托尔·德索萨·特莱斯·德莫赖斯上校，母安东尼娅·福尔图娜塔·德布里托·阿布雷乌。",
+      "aliases": [
+        "Sebastião Telles",
+        "Sousa Telles"
+      ]
+    },
+    {
+      "person_id": "person:historical_francisco_da_veiga_beirao",
+      "name_zh": "弗朗西斯科·达韦加·贝朗",
+      "name_original": "Francisco António da Veiga Beirão",
+      "birth_date": "1841-07-24",
+      "birthplace_original": "Lisboa",
+      "death_date": "1916-11-11",
+      "deathplace_original": "Paço de Arcos, Oeiras",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_portugal",
+        "title_zh": "外交大臣",
+        "department_id": "organization:pt_estrangeiros",
+        "start_date": "1898-04-03"
+      },
+      "career_to_opening_zh": "1862年毕业于科英布拉大学法律专业，曾任里斯本不动产登记官。1887年获任里斯本商业学院教授，教授商法、海商法和国际法。1897年掌司法，1898年4月接办外交，8月移交司法。",
+      "source_ids": [
+        "pts",
+        "g1009",
+        "pt49",
+        "pt49v"
+      ]
+    },
+    {
+      "person_id": "person:historical_elvino_de_brito",
+      "name_zh": "埃尔维诺·德布里托",
+      "name_original": "Elvino José de Sousa e Brito",
+      "birth_date": "1851-05-19",
+      "birthplace_original": "Pangim, Nova Goa",
+      "death_date": "1902-08-17",
+      "deathplace_original": "Lisboa",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_portugal",
+        "title_zh": "工务、商业与工业大臣",
+        "department_id": "organization:pt_obras",
+        "start_date": "1898-08-18"
+      },
+      "career_to_opening_zh": "曾就读果阿数学与军事学校。1868年转往本土，1876年完成波尔图理工学院桥路及采矿两项课程。参加米尼奥和杜罗铁路建设，率工务队赴圣多美和普林西比。1884年掌部内统计，曾兼秘书长，并在里斯本工业学院教授数学。",
+      "source_ids": [
+        "pts",
+        "g1009",
+        "pt49",
+        "pt49b",
+        "ptb1"
+      ],
+      "family_zh": "贝尔纳多·若泽·德索萨·布里托与埃尔米尼娅·阿马莉娅·德阿尔梅达·德奥利韦拉·萨莱马第三子。"
+    }
+  ]
+}

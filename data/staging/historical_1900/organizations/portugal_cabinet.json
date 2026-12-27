@@ -1,0 +1,117 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_portugal",
+  "sources": {
+    "g1009": "https://archive.org/details/almanachdegotha00unse_81/page/1009/mode/1up",
+    "pts": "https://web.archive.org/web/20130921060507/http://www.iscsp.utl.pt/~cepp/governos_portugueses/rotativismo/jose_luciano_2.htm",
+    "pt49": "https://pt.wikipedia.org/wiki/49.%C2%BA_governo_da_Monarquia_Constitucional",
+    "g1010": "https://archive.org/details/almanachdegotha00unse_81/page/1010/mode/1up",
+    "mzvilpo": "https://www.politipedia.pt/vilaca-antonio-eduardo-augusto-1852-1914/",
+    "ptb1": "https://www.academia.edu/1432265/Biografia_do_MOPCI_Elvino_de_Brito"
+  },
+  "reference_scope_zh": "《哥达年鉴》1900年本印刷页1009起配里斯本社会政治科学学院政府沿革。1898年8月18日内阁改组，首相和外交大臣此前已掌职。阿尔波因及维拉萨复用characters/nyassa_company.json。葡语政府列表与葡方传记对1900年6月末卸任日期差一天，不据此推移元旦职务。",
+  "organizations": [
+    {
+      "organization_id": "organization:pt_reino",
+      "parent_organization_id": "organization:gov_kingdom_of_portugal",
+      "name_zh": "葡萄牙内政部",
+      "name_original": "Negócios do Reino",
+      "kind": "ministry",
+      "head_person_id": "person:historical_jose_luciano_de_castro",
+      "scope_zh": "首相兼领，掌行政、警察、征募及公共教育等事务。",
+      "source_ids": [
+        "g1009",
+        "pts",
+        "pt49"
+      ]
+    },
+    {
+      "organization_id": "organization:pt_justica",
+      "parent_organization_id": "organization:gov_kingdom_of_portugal",
+      "name_zh": "葡萄牙教务与司法部",
+      "name_original": "Negócios Eclesiásticos e de Justiça",
+      "kind": "ministry",
+      "head_person_id": "person:historical_jose_maria_alpoim",
+      "scope_zh": "1898年8月阿尔波因接替兼领外交的贝朗。",
+      "source_ids": [
+        "g1009",
+        "pts",
+        "pt49"
+      ]
+    },
+    {
+      "organization_id": "organization:pt_marinha",
+      "parent_organization_id": "organization:gov_kingdom_of_portugal",
+      "name_zh": "葡萄牙海军与海外部",
+      "name_original": "Negócios da Marinha e Ultramar",
+      "kind": "ministry",
+      "head_person_id": "person:historical_antonio_eduardo_vilaca",
+      "scope_zh": "1898年8月维拉萨接替迪亚斯·达科斯塔，殖民地总局列民政、财政海关、工务交通及军事等分工。",
+      "source_ids": [
+        "g1009",
+        "pts",
+        "pt49",
+        "g1010",
+        "mzvilpo"
+      ]
+    },
+    {
+      "organization_id": "organization:pt_fazenda",
+      "parent_organization_id": "organization:gov_kingdom_of_portugal",
+      "name_zh": "葡萄牙财政部",
+      "name_original": "Negócios da Fazenda",
+      "kind": "ministry",
+      "head_person_id": "person:historical_manuel_afonso_de_espregueira",
+      "scope_zh": "1898年8月埃斯普雷盖拉接替雷萨诺·加西亚，维拉萨短期代理。",
+      "source_ids": [
+        "g1009",
+        "pts",
+        "pt49"
+      ]
+    },
+    {
+      "organization_id": "organization:pt_guerra",
+      "parent_organization_id": "organization:gov_kingdom_of_portugal",
+      "name_zh": "葡萄牙陆军部",
+      "name_original": "Negócios da Guerra",
+      "kind": "ministry",
+      "head_person_id": "person:historical_sebastiao_teles",
+      "scope_zh": "1898年8月特莱斯接替库尼亚。年鉴称特莱斯为上校。",
+      "source_ids": [
+        "g1009",
+        "pts",
+        "pt49"
+      ]
+    },
+    {
+      "organization_id": "organization:pt_estrangeiros",
+      "parent_organization_id": "organization:gov_kingdom_of_portugal",
+      "name_zh": "葡萄牙外交部",
+      "name_original": "Negócios Estrangeiros",
+      "kind": "ministry",
+      "head_person_id": "person:historical_francisco_da_veiga_beirao",
+      "scope_zh": "贝朗自1898年4月任职，8月改组留掌外交。",
+      "source_ids": [
+        "g1009",
+        "pts",
+        "pt49"
+      ]
+    },
+    {
+      "organization_id": "organization:pt_obras",
+      "parent_organization_id": "organization:gov_kingdom_of_portugal",
+      "name_zh": "葡萄牙工务、商业与工业部",
+      "name_original": "Negócios das Obras Públicas, Comércio e Indústria",
+      "kind": "ministry",
+      "head_person_id": "person:historical_elvino_de_brito",
+      "scope_zh": "1898年8月布里托由部内行政职务升任，接替奥古斯托·若泽·达库尼亚。",
+      "source_ids": [
+        "g1009",
+        "pts",
+        "pt49",
+        "ptb1"
+      ]
+    }
+  ]
+}

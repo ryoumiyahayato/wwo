@@ -891,7 +891,7 @@
       "seat": "hub:kingdom_of_portugal:lisbon",
       "residence_pool": "pt1900_lisboa",
       "district": "modern_admin1_fallback:PRT-746",
-      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC ; https://en.wikipedia.org/wiki/Jos%C3%A9_Maria_de_Alpoim",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC ; https://en.wikipedia.org/wiki/Jos%C3%A9_Maria_de_Alpoim ; https://archive.org/details/almanachdegotha00unse_81/page/1009/mode/1up ; https://web.archive.org/web/20130921060507/http://www.iscsp.utl.pt/~cepp/governos_portugueses/rotativismo/jose_luciano_2.htm ; https://pt.wikipedia.org/wiki/49.%C2%BA_governo_da_Monarquia_Constitucional ; https://www.arqnet.pt/dicionario/lucianocastrojose.html ; https://pt.wikipedia.org/wiki/Manuel_Afonso_de_Espregueira ; https://pt.wikipedia.org/wiki/Francisco_da_Veiga_Beir%C3%A3o ; https://www.politipedia.pt/teles-sebastiao-custodio-de-sousa-1847-1921/ ; https://www.politipedia.pt/vilaca-antonio-eduardo-augusto-1852-1914/ ; https://www.academia.edu/1432265/Biografia_do_MOPCI_Elvino_de_Brito",
       "members": [
         {
           "person": "person:historical_carlos_i",
@@ -905,14 +905,49 @@
           "name": "若泽·卢西亚诺·德卡斯特罗",
           "birth_year": 1834,
           "sex": "male",
-          "title": "大臣会议主席"
+          "title": "大臣会议主席兼内政大臣"
         },
         {
           "person": "person:historical_jose_maria_alpoim",
           "name": "若泽·马里亚·德·阿尔波因",
           "birth_year": 1858,
           "sex": "male",
-          "title": "司法大臣"
+          "title": "司法与教务大臣"
+        },
+        {
+          "person": "person:historical_antonio_eduardo_vilaca",
+          "name": "安东尼奥·爱德华多·维拉萨",
+          "birth_year": 1852,
+          "sex": "male",
+          "title": "海军与海外领地大臣"
+        },
+        {
+          "person": "person:historical_manuel_afonso_de_espregueira",
+          "name": "曼努埃尔·阿丰索·德埃斯普雷盖拉",
+          "birth_year": 1835,
+          "sex": "male",
+          "title": "财政大臣"
+        },
+        {
+          "person": "person:historical_sebastiao_teles",
+          "name": "塞巴斯蒂昂·特莱斯",
+          "birth_year": 1847,
+          "sex": "male",
+          "title": "陆军大臣"
+        },
+        {
+          "person": "person:historical_francisco_da_veiga_beirao",
+          "name": "弗朗西斯科·达韦加·贝朗",
+          "birth_year": 1841,
+          "sex": "male",
+          "title": "外交大臣"
+        },
+        {
+          "person": "person:historical_elvino_de_brito",
+          "name": "埃尔维诺·德布里托",
+          "birth_year": 1851,
+          "sex": "male",
+          "title": "工务、商业与工业大臣"
         }
       ]
     },

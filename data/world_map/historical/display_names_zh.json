@@ -4125,11 +4125,31 @@
       },
       "person:historical_jose_luciano_de_castro": {
         "name_zh": "若泽·卢西亚诺·德卡斯特罗",
-        "title_zh": "大臣会议主席"
+        "title_zh": "大臣会议主席兼内政大臣"
       },
       "person:historical_jose_maria_alpoim": {
         "name_zh": "若泽·马里亚·德·阿尔波因",
-        "title_zh": "司法大臣"
+        "title_zh": "司法与教务大臣"
+      },
+      "person:historical_antonio_eduardo_vilaca": {
+        "name_zh": "安东尼奥·爱德华多·维拉萨",
+        "title_zh": "海军与海外领地大臣"
+      },
+      "person:historical_manuel_afonso_de_espregueira": {
+        "name_zh": "曼努埃尔·阿丰索·德埃斯普雷盖拉",
+        "title_zh": "财政大臣"
+      },
+      "person:historical_elvino_de_brito": {
+        "name_zh": "埃尔维诺·德布里托",
+        "title_zh": "工务、商业与工业大臣"
+      },
+      "person:historical_sebastiao_teles": {
+        "name_zh": "塞巴斯蒂昂·特莱斯",
+        "title_zh": "陆军大臣"
+      },
+      "person:historical_francisco_da_veiga_beirao": {
+        "name_zh": "弗朗西斯科·达韦加·贝朗",
+        "title_zh": "外交大臣"
       },
       "person:historical_christian_ix": {
         "name_zh": "克里斯蒂安九世",

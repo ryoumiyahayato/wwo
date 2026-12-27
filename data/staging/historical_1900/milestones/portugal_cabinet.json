@@ -1,0 +1,82 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_portugal",
+  "sources": {
+    "pts": "https://web.archive.org/web/20130921060507/http://www.iscsp.utl.pt/~cepp/governos_portugueses/rotativismo/jose_luciano_2.htm",
+    "pt49": "https://pt.wikipedia.org/wiki/49.%C2%BA_governo_da_Monarquia_Constitucional",
+    "g1009": "https://archive.org/details/almanachdegotha00unse_81/page/1009/mode/1up"
+  },
+  "reference_scope_zh": "《哥达年鉴》1900年本印刷页1009起配里斯本社会政治科学学院政府沿革。1898年8月18日内阁改组，首相和外交大臣此前已掌职。阿尔波因及维拉萨复用characters/nyassa_company.json。葡语政府列表与葡方传记对1900年6月末卸任日期差一天，不据此推移元旦职务。",
+  "records": [
+    {
+      "record_id": "history:pt_cabinet_castro",
+      "name_zh": "卡斯特罗再度组阁并兼掌内政",
+      "date": "1897-02-07",
+      "organization_ids": [
+        "organization:gov_kingdom_of_portugal"
+      ],
+      "person_ids": [
+        "person:historical_jose_luciano_de_castro"
+      ],
+      "source_ids": [
+        "pts",
+        "pt49",
+        "g1009"
+      ]
+    },
+    {
+      "record_id": "history:pt_cabinet_beirao",
+      "name_zh": "贝朗接办外交",
+      "date": "1898-04-03",
+      "organization_ids": [
+        "organization:gov_kingdom_of_portugal"
+      ],
+      "person_ids": [
+        "person:historical_francisco_da_veiga_beirao"
+      ],
+      "source_ids": [
+        "pts",
+        "pt49",
+        "g1009"
+      ]
+    },
+    {
+      "record_id": "history:pt_cabinet_reshuffle",
+      "name_zh": "葡萄牙政府更换五位大臣",
+      "date": "1898-08-18",
+      "organization_ids": [
+        "organization:gov_kingdom_of_portugal"
+      ],
+      "person_ids": [
+        "person:historical_jose_maria_alpoim",
+        "person:historical_antonio_eduardo_vilaca",
+        "person:historical_manuel_afonso_de_espregueira",
+        "person:historical_sebastiao_teles",
+        "person:historical_elvino_de_brito"
+      ],
+      "source_ids": [
+        "pts",
+        "pt49",
+        "g1009"
+      ]
+    },
+    {
+      "record_id": "history:pt_cabinet_fazenda",
+      "name_zh": "维拉萨结束代理财政事务",
+      "date": "1898-09-04",
+      "organization_ids": [
+        "organization:gov_kingdom_of_portugal"
+      ],
+      "person_ids": [
+        "person:historical_antonio_eduardo_vilaca",
+        "person:historical_manuel_afonso_de_espregueira"
+      ],
+      "source_ids": [
+        "pts",
+        "pt49",
+        "g1009"
+      ]
+    }
+  ]
+}
