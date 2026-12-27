@@ -222,7 +222,7 @@
 {"id":"place:mandalay","name":"Mandalay","city_id":"reba:chandler:867","coordinates":[96.08359,21.97473],"population":183816}
 {"id":"place:manila","name":"Manila","city_id":"reba:chandler:872","capital_of":"cshapes_gw_840","coordinates":[120.975,14.591],"population":219928}
 {"id":"place:mannheim","name":"Mannheim","city_id":"reba:chandler:874","coordinates":[8.47955,49.49671],"population":140384}
-{"id":"place:maputo","name":"Lourenço Marques","name_zh":"洛伦索马贵斯","capital_of":"cshapes_gw_541","coordinates":[32.5892,-25.9653]}
+{"id":"place:maputo","name":"Lourenço Marques","name_zh":"洛伦索马贵斯","capital_of":"cshapes_gw_541","coordinates":[32.5892,-25.9653],"population":6370}
 {"id":"place:marrakech","name":"Marrakech","city_id":"reba:chandler:885","coordinates":[-7.99994,31.63416],"population":120000}
 {"id":"place:marseille","name":"Marseille","city_id":"reba:chandler:886","coordinates":[5.373064,43.291925],"population":491161}
 {"id":"place:maseru","name":"Maseru","name_zh":"马塞卢","capital_of":"cshapes_gw_570","coordinates":[27.4833,-29.3167]}

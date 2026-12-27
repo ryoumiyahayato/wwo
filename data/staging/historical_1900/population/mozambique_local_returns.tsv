@@ -1,0 +1,32 @@
+task_id	地名	关联键	时点	原报类别	人数	上限	口径	来源URL	印页
+cshapes_gw_541	Lourenço Marques	place:maputo	1895	欧洲人	1700		城市约数，含葡籍约700	https://archive.org/details/portuguesenyass00edgcgoog	58
+cshapes_gw_541	Lourenço Marques	place:maputo	1895前后	当地居民	5000	6000	市中心半径一英里半以内估计，与后报城区有别	https://archive.org/details/portuguesenyass00edgcgoog	58
+cshapes_gw_541	Lourenço Marques	place:maputo	1901-01-01	普查全城	6370		原文指城市，另述以Praça de 7 de Março为中心两公里扇形。作为邻年已报数，不推外围人口	https://archive.org/details/descripodacosta00ferrgoog/page/n44/mode/1up	35
+cshapes_gw_541	Lourenço Marques	place:maputo	1901-01-01	葡萄牙籍	3990		按国籍，内含于全城，与下列原报分类交叉	https://archive.org/details/descripodacosta00ferrgoog/page/n44/mode/1up	35
+cshapes_gw_541	Lourenço Marques	place:maputo	1901-01-01	欧、美、澳组	3319		沿原报分类	https://archive.org/details/descripodacosta00ferrgoog/page/n44/mode/1up	35
+cshapes_gw_541	Lourenço Marques	place:maputo	1901-01-01	亚洲组	1299		沿原报分类	https://archive.org/details/descripodacosta00ferrgoog/page/n44/mode/1up	35
+cshapes_gw_541	Lourenço Marques	place:maputo	1901-01-01	非洲组	1752		十位印字破损，据全数扣前两组复原	https://archive.org/details/descripodacosta00ferrgoog/page/n44/mode/1up	35
+cshapes_gw_541	Lourenço Marques	place:maputo	1904	城市合计	9849		其中欧洲4691、亚洲1690。后年异期数，不作开局	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Louren%C3%A7o_Marques	Lourenço Marques 首段
+cshapes_gw_541	Inhambane		1901-10稿	市镇合计	6480		包括各国籍，原稿未给普查日	https://archive.org/details/descripodacosta00ferrgoog/page/n54/mode/1up	45
+cshapes_gw_541	Chinde		1896-12-31	镇内合计	860		英国人在欧洲人内。镇内含英国特许地点，不能据国籍拆出辖地人数	https://archive.org/details/portuguesenyass00edgcgoog	61
+cshapes_gw_541	Chinde		1896-12-31	当地居民	697		英国人在欧洲人内。镇内含英国特许地点，不能据国籍拆出辖地人数	https://archive.org/details/portuguesenyass00edgcgoog	61
+cshapes_gw_541	Chinde		1896-12-31	欧洲人	86		英国人在欧洲人内。镇内含英国特许地点，不能据国籍拆出辖地人数	https://archive.org/details/portuguesenyass00edgcgoog	61
+cshapes_gw_541	Chinde		1896-12-31	英国人	39		英国人在欧洲人内。镇内含英国特许地点，不能据国籍拆出辖地人数	https://archive.org/details/portuguesenyass00edgcgoog	61
+cshapes_gw_541	Chinde		1896-12-31	亚洲人	77		英国人在欧洲人内。镇内含英国特许地点，不能据国籍拆出辖地人数	https://archive.org/details/portuguesenyass00edgcgoog	61
+gap:mozambique_company	Beira	mz_company_beira	1896-12-31	普查合计	3128		分组为约数，不强平；葡、英两项在欧洲人内	https://archive.org/details/portuguesenyass00edgcgoog	60
+gap:mozambique_company	Beira	mz_company_beira	1896-12-31	欧洲人	675		分组为约数，不强平；葡、英两项在欧洲人内	https://archive.org/details/portuguesenyass00edgcgoog	60
+gap:mozambique_company	Beira	mz_company_beira	1896-12-31	葡萄牙人	417		分组为约数，不强平；葡、英两项在欧洲人内	https://archive.org/details/portuguesenyass00edgcgoog	60
+gap:mozambique_company	Beira	mz_company_beira	1896-12-31	英国人	121		分组为约数，不强平；葡、英两项在欧洲人内	https://archive.org/details/portuguesenyass00edgcgoog	60
+gap:mozambique_company	Beira	mz_company_beira	1896-12-31	亚洲人	100		分组为约数，不强平；葡、英两项在欧洲人内	https://archive.org/details/portuguesenyass00edgcgoog	60
+gap:mozambique_company	Beira	mz_company_beira	1896-12-31	当地居民	2350		分组为约数，不强平；葡、英两项在欧洲人内	https://archive.org/details/portuguesenyass00edgcgoog	60
+gap:mozambique_company	Beira	mz_company_beira	1899刊	全城	4500		原报含白人1000，另有私人房屋250，未明统计日	https://archive.org/details/lacompagniedemoz00bonn/page/n52/mode/1up	47
+gap:mozambique_company	Sena	mz_company_sena	1898年前后	按Mussoco估计	20000		主要沿河，非驻站人数	https://archive.org/details/lacompagniedemoz00bonn	31–32
+gap:mozambique_company	Manica	mz_company_macequece	1898年前后	地方估计上限		500	只及作者所见，存在避迁	https://archive.org/details/lacompagniedemoz00bonn	32,35
+gap:mozambique_company	Cheringoma、Busi、Chiloane、Sofala、Govuro	mz_company_cheringoma|mz_company_busi|mz_company_chiloane|mz_company_sofala|mz_company_govuro	1898年前后	沿海五区合报	40000		据茅屋税估计，不按驻站人数拆分	https://archive.org/details/lacompagniedemoz00bonn	33
+gap:mozambique_company	Neves-Ferreira、Chimoio	mz_company_neves_ferreira|mz_company_chimoio	1898年前后	铁路沿线两区合报	6000		仅及征管所及居民	https://archive.org/details/lacompagniedemoz00bonn	33
+gap:mozambique_company	Moribane	mz_company_moribane	1898年前后	征税所及	3000		约数，不作为地方全数	https://archive.org/details/lacompagniedemoz00bonn	34
+gap:mozambique_company	Sena、Gorongoza		1897	北侧征税范围	18000	20000	按税额和公司留成反推，非登记人数	https://archive.org/details/lacompagniedemoz00bonn	117–118
+gap:mozambique_company	Pungue以南等		1897	茅屋税范围上限		65000	含河以北Cheringoma。按16169户、每户最多平均4人估算，沿用作者整约数	https://archive.org/details/lacompagniedemoz00bonn	118–119
+gap:mozambique_company	公司征税区域		1897	两种税基估算合计	85000		北南两组合报，含分区数，不及Barué和未征地区	https://archive.org/details/lacompagniedemoz00bonn	119
+gap:mozambique_company	公司名义全境		首任时期	Machado估计	400000		作者引首任总督，另有明显较低估计	https://archive.org/details/lacompagniedemoz00bonn	117
+gap:mozambique_company	公司名义全境		1899刊	作者估计上限		200000	作者无法估计Barué、Mossurize及南部Sabi等，称即使超过十万亦不到二十万人	https://archive.org/details/lacompagniedemoz00bonn	119–120

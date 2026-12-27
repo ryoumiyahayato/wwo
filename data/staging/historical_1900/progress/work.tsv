@@ -2996,3 +2996,13 @@ gap:tientsin	交通	部分有据	正在进行	租界码头	transport/china_tient
 qing_empire	产业	部分有据	正在进行	天津华城给水厂、开平各矿及同业产量	industry/china_tientsin_city_water.tsv | industry/china_kaiping_{directory,output,comparators}.tsv	后期日界接用华城给水年份有异，胶州矿址未明
 qing_empire	经济	部分有据	正在进行	开平工资	economy/china_kaiping_wages.tsv	局部工资不推全国
 qing_empire	交通	部分有据	正在进行	开平铁路	transport/china_kaiping_rail.tsv	局部货运不推全国
+cshapes_gw_541	政治	部分有据	正在进行	葡属东非首府和轮驻异说、太特及公司权责、英文称谓	geography/political_review.tsv | geography/opening_names_and_relations.tsv | geography/jurisdiction_candidates.tsv	总督驻地、各区改制及欣代特许地范围待原令
+cshapes_gw_541	人口	部分有据	正在进行	洛伦索马贵斯城区1901年元旦普查、伊尼扬巴内与欣代分地	population/mozambique_local_returns.tsv	首府三组原报与国籍交叉，未外推邻郊
+gap:mozambique_company	政治	部分有据	正在进行	莫桑比克公司特许与十三处名义分区	geography/jurisdiction_candidates.tsv | geography/mozambique_company_districts.tsv	原名单未划界，沿海人员有异，巴鲁埃区长已裁
+gap:mozambique_company	人口	部分有据	正在进行	贝拉两期人口及公司按税估算	population/mozambique_local_returns.tsv	征税范围与居民分布有别，未覆盖腹地
+gap:barue	政治	部分有据	正在进行	巴鲁埃王权与公司虚设分区	geography/jurisdiction_candidates.tsv | geography/mozambique_company_districts.tsv	继承与实际辖境须追原著，王权不依特许区界
+british_isles_1900	组织	部分有据	正在进行	贝特涉及的英德及南非商行	organizations/beit_businesses.json	业务关系不推注册地
+gap:mozambique_company	交通	部分有据	正在进行	贝拉铁路、港务、班期、邮路与运价	transport/mozambique_beira_{stations,sections}.tsv | transport/mozambique_port_{timetable,mail,communications,rail_rates,shipping,handling}.tsv	1897–98港路资料与跨境区段分列
+gap:mozambique_company	经济	部分有据	正在进行	贝拉铁路资本、义务、交易、市价和汇率	economy/mozambique_beira_{capital,obligations}.tsv | economy/mozambique_port_{market,money,trade,goods}.tsv	跨境资本与地方收支区分
+cshapes_gw_552	交通	部分有据	正在进行	贝拉铁路边外索尔兹伯里段及马绍纳兰铁路	transport/mozambique_beira_{stations,sections}.tsv	开局沿用公司管辖键，跨境联络线单列
+cshapes_gw_552	经济	部分有据	正在进行	贝拉铁路边外索尔兹伯里段及马绍纳兰铁路	economy/mozambique_beira_{capital,obligations}.tsv	开局沿用公司管辖键，跨境联络线单列

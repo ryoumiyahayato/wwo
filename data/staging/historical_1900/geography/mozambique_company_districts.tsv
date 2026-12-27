@@ -1,0 +1,14 @@
+task_id	district_id	名义分区	原报地理或驻点	人员原数	时点	设治或管辖	来源URL	印页
+gap:mozambique_company	mz_company_beira	Beira	Pungue左岸、Busi河口对面	103	1898年初前后	含总督，另列十一项总务	https://archive.org/details/lacompagniedemoz00bonn	27–29, 31,36
+gap:mozambique_company	mz_company_macequece	Macequece	Manica；Macequece、Andrade	28	1898年初前后	山地军屯1898年1月底已停，Revue谷地民屯受热病波及	https://archive.org/details/lacompagniedemoz00bonn	27–29, 32,35
+gap:mozambique_company	mz_company_sena	Sena	赞比西右岸，Sena、Lacerdonia及数处prazo	14	1898年初前后	沿河据点人员，不据右岸统称推至整个腹地	https://archive.org/details/lacompagniedemoz00bonn	27–29, 31–32,35
+gap:mozambique_company	mz_company_neves_ferreira	Neves-Ferreira	Fontesville	2	1898年初前后	贝拉铁路沿线站	https://archive.org/details/lacompagniedemoz00bonn	27–29, 33
+gap:mozambique_company	mz_company_chimoio	Chimoio	Beira至Macequece	2	1898年初前后	贝拉铁路沿线站	https://archive.org/details/lacompagniedemoz00bonn	27–29, 33
+gap:mozambique_company	mz_company_cheringoma	Cheringoma	沿海	2	1898年初前后	虽在Pungue以北，依茅屋课税。五处分列共17人，作者另述16人，保留歧异	https://archive.org/details/lacompagniedemoz00bonn	27–29, 33,35–36,118
+gap:mozambique_company	mz_company_busi	Busi	沿海	2	1898年初前后	五处分列共17人，作者另述16人，保留歧异	https://archive.org/details/lacompagniedemoz00bonn	27–29, 33,35–36,118
+gap:mozambique_company	mz_company_sofala	Sofala	沿海	4	1898年初前后	五处分列共17人，作者另述16人，保留歧异	https://archive.org/details/lacompagniedemoz00bonn	27–29, 33,35–36,118
+gap:mozambique_company	mz_company_chiloane	Chiloane	沿海	7	1898年初前后	五处分列共17人，作者另述16人，保留歧异	https://archive.org/details/lacompagniedemoz00bonn	27–29, 33,35–36,118
+gap:mozambique_company	mz_company_govuro	Govuro	沿海	2	1898年初前后	五处分列共17人，作者另述16人，保留歧异	https://archive.org/details/lacompagniedemoz00bonn	27–29, 33,35–36,118
+gap:mozambique_company	mz_company_barue	Barué	Manica以北	1	裁撤前名额	任命区长未驻区，1898年初裁职，开局地方王权另见gap:barue	https://archive.org/details/lacompagniedemoz00bonn	27–29, 33–34
+gap:mozambique_company	mz_company_moribane	Moribane	Manica以南	3	1898年初前后	有人驻留并有征税记录	https://archive.org/details/lacompagniedemoz00bonn	27–29, 34
+gap:mozambique_company	mz_company_mossurize	Mossurize	Manica以南	2	1898年初前后	区长与秘书，1898全年所征不逾两屋	https://archive.org/details/lacompagniedemoz00bonn	27–29, 34–35
