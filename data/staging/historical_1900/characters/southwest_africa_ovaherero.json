@@ -1,0 +1,158 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "namm": "https://www.klausdierks.com/Biographies/Biographies_M.htm",
+    "nasm": "https://de.wikipedia.org/wiki/Samuel_Maharero",
+    "df153": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n153/mode/1up",
+    "df391": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n391/mode/1up",
+    "nact45": "https://www.klausdierks.com/Chronology/45.htm",
+    "nact55": "https://www.klausdierks.com/Chronology/55.htm",
+    "sw44": "https://archive.org/details/elfjahregouvern00leutgoog/page/n44/mode/1up",
+    "sw512": "https://archive.org/details/elfjahregouvern00leutgoog/page/n512/mode/1up",
+    "namt": "https://www.klausdierks.com/Biographies/Biographies_T.htm",
+    "sw353": "https://archive.org/details/elfjahregouvern00leutgoog/page/n353/mode/1up",
+    "sw194": "https://archive.org/details/elfjahregouvern00leutgoog/page/n194/mode/1up",
+    "sw195": "https://archive.org/details/elfjahregouvern00leutgoog/page/n195/mode/1up",
+    "namz": "https://www.klausdierks.com/Biographies/Biographies_Z.htm",
+    "naza": "https://de.wikipedia.org/wiki/Zacharias_Zeraua",
+    "df393": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up",
+    "nact60": "https://www.klausdierks.com/Chronology/60.htm",
+    "nazal1": "https://web.archive.org/web/20140201135629/http://az.com.na/tourismus/land-und-leute/schmettau-karibib.163761.php",
+    "namk": "https://www.klausdierks.com/Biographies/Biographies_K.htm",
+    "nakal0": "https://www.namibiana.de/namibia-information/literaturauszuege/titel/waterberg-beitrag-zur-geschichte-der-missionsstation-otjozondjupa-des-kambazembi-stammes-und-des-hererolandes-von-nikolai-mossolow.html",
+    "naka": "https://de.wikipedia.org/wiki/Kambazembi_wa_Kangombe",
+    "df396": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n396/mode/1up",
+    "sw192": "https://archive.org/details/elfjahregouvern00leutgoog/page/n192/mode/1up",
+    "namr": "https://www.klausdierks.com/Biographies/Biographies_R.htm",
+    "naarr": "https://de.wikipedia.org/wiki/Assa_Riarua"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。地方治理单位只作辖权候选。纳米比亚年表、地方人物辞典和勒特魏因回忆录对读。战时资料不作开局兵力，异名与争议日分别记录。",
+  "people": [
+    {
+      "person_id": "person:historical_na_samuel_maharero",
+      "name_zh": "塞缪尔·马哈雷罗",
+      "name_original": "Samuel Maharero",
+      "opening_office": {
+        "organization_id": "organization:na_okahandja_ovaherero",
+        "title_zh": "赫雷罗总首领",
+        "title_original": "Oberhäuptling der Ovaherero"
+      },
+      "career_to_opening_zh": "哈恩选送他到奥奇宾圭奥古斯丁学校学习。1890年10月父亲去世后继承权受争议。10月28日续订保护条约，次年取得首领职位，仍有其他首领不承认。1894年参加奥马鲁鲁会商，与殖民当局约定南界。1899年遭教士质疑抵债售地，并与迈克尔争执。",
+      "source_ids": [
+        "namm",
+        "nasm",
+        "df153",
+        "df391",
+        "nact45",
+        "nact55",
+        "sw44",
+        "sw512"
+      ],
+      "birth_year": 1856,
+      "death_date": "1923-03-14",
+      "deathplace_original": "Serowe, Bechuanaland",
+      "family_zh": "父马哈雷罗，亦称卡马哈雷罗，母卡塔雷。",
+      "aliases": [
+        "Katjikumbwa",
+        "Ourihuuna"
+      ],
+      "education_id": "organization:na_augustineum",
+      "after_opening_zh": "1904年领导反德起义，曾写信争取雷霍博特首领和亨德里克·维特博伊支持。同年9月流亡。",
+      "source_note_zh": "继承争议依迪尔克斯与德文资料并存，名义总首领不直接管辖所有地方支系。"
+    },
+    {
+      "person_id": "person:historical_na_michael_tyiseseta",
+      "name_zh": "迈克尔·蒂塞塞塔",
+      "name_original": "Michael Tyiseseta",
+      "opening_office": {
+        "organization_id": "organization:na_omaruru_ovaherero",
+        "title_zh": "首领",
+        "title_original": "Kapitän"
+      },
+      "career_to_opening_zh": "1898年父亲去世后获推举。1899年11月与塞缪尔发生争执，勒特魏因承认迈克尔属众不由塞缪尔直接管辖。",
+      "source_ids": [
+        "namt",
+        "nact55",
+        "sw44",
+        "sw353",
+        "sw194",
+        "sw195"
+      ],
+      "birthplace_original": "Omaruru",
+      "family_zh": "父马纳塞·蒂塞塞塔，母阿尔贝蒂娜，外祖父克里斯蒂安·威廉·泽劳阿。",
+      "aliases": [
+        "Michael Tyisesta"
+      ],
+      "after_opening_zh": "1900年末勒特魏因北行返程时与他初次见面。1904年参加反德战争。",
+      "source_note_zh": "辞典记卒于克鲁格斯多普，年份有1923、1926、1927诸说。"
+    },
+    {
+      "person_id": "person:historical_na_zacharias_zeraua",
+      "name_zh": "扎卡里亚斯·泽劳阿",
+      "name_original": "Zacharias Zeraua",
+      "opening_office": {
+        "organization_id": "organization:na_otjimbingwe_ovaherero",
+        "title_zh": "首领",
+        "title_original": "Kapitän der Ovaherero"
+      },
+      "career_to_opening_zh": "父亲克里斯蒂安·威廉·泽劳阿为奥奇宾圭首领，1876年去世。1894年11月与塞缪尔前往奥马鲁鲁会商。",
+      "source_ids": [
+        "namz",
+        "naza",
+        "df393",
+        "nact60",
+        "nazal1"
+      ],
+      "aliases": [
+        "Zacharias Zeraeua"
+      ],
+      "death_year": 1915,
+      "deathplace_original": "Otjimbingwe",
+      "after_opening_zh": "1903年儿媳被杀，法院初次处理引发抗议，再审判处凶手三年徒刑。1904年参与反德战争。",
+      "source_note_zh": "辞典卒日作3月9日，德语百科作9月3日。卡里比布地权转让对象与同名商人身份未定，未将家族商号直接连为买方。"
+    },
+    {
+      "person_id": "person:historical_na_kambazembi",
+      "name_zh": "坎巴曾比·瓦·坎贡贝",
+      "name_original": "Kambazembi wa Kangombe",
+      "opening_office": {
+        "organization_id": "organization:na_waterberg_ovaherero",
+        "title_zh": "首领",
+        "title_original": "Kapitän der Ovaherero"
+      },
+      "career_to_opening_zh": "父为坎贡贝。1874年与其他首领请求开普方面阻止德兰士瓦移民进入达马拉兰。1894年4月试图调解尼科德穆斯、里亚鲁阿与塞缪尔之间的争执，未获成功。",
+      "source_ids": [
+        "namk",
+        "nakal0",
+        "naka",
+        "df396",
+        "nact60",
+        "sw44",
+        "sw192"
+      ],
+      "death_year": 1903,
+      "deathplace_original": "Waterberg",
+      "after_opening_zh": "1900年第四季度与北行的勒特魏因会面，已失明。死后戴维掌瓦特贝格驻地，萨拉蒂尔辖其余地区。",
+      "source_note_zh": "辞典及年表作1903年9月去世，德语百科作8月21日。勒特魏因印163页概称两年后，印27页追记两子1904年继位，不能据此改卒年。"
+    },
+    {
+      "person_id": "person:historical_na_assa_riarua",
+      "name_zh": "阿萨·里亚鲁阿",
+      "name_original": "Assa Riarua",
+      "opening_office": null,
+      "career_to_opening_zh": "父为老马哈雷罗的顾问里亚鲁阿，母南道拉。1892年7月参与率领赫雷罗人与姆班德鲁人进攻霍恩克兰茨。后为塞缪尔的顾问。",
+      "source_ids": [
+        "namr",
+        "naarr"
+      ],
+      "aliases": [
+        "Asser Riarua"
+      ],
+      "undated_advisory_relation": "person:historical_na_samuel_maharero",
+      "after_opening_zh": "1904年1月14日经塞缪尔同意，准许传教士艾希及同行妇孺从瓦特贝格前往奥卡汉贾。",
+      "source_note_zh": "生年1848与约1856两说，卒年未定。父亲1899年5月31日去世，不移作儿子的卒日。"
+    }
+  ]
+}

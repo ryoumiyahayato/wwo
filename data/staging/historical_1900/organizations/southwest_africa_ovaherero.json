@@ -1,0 +1,81 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "df153": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n153/mode/1up",
+    "df391": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n391/mode/1up",
+    "sw44": "https://archive.org/details/elfjahregouvern00leutgoog/page/n44/mode/1up",
+    "nact55": "https://www.klausdierks.com/Chronology/55.htm",
+    "df396": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n396/mode/1up",
+    "sw192": "https://archive.org/details/elfjahregouvern00leutgoog/page/n192/mode/1up",
+    "namk": "https://www.klausdierks.com/Biographies/Biographies_K.htm",
+    "sw353": "https://archive.org/details/elfjahregouvern00leutgoog/page/n353/mode/1up",
+    "namt": "https://www.klausdierks.com/Biographies/Biographies_T.htm",
+    "df393": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up",
+    "namz": "https://www.klausdierks.com/Biographies/Biographies_Z.htm"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。地方治理单位只作辖权候选。纳米比亚年表、地方人物辞典和勒特魏因回忆录对读。战时资料不作开局兵力，异名与争议日分别记录。",
+  "organizations": [
+    {
+      "organization_id": "organization:na_okahandja_ovaherero",
+      "name_zh": "奥卡汉贾赫雷罗首领辖区",
+      "name_original": "Okahandja",
+      "kind": "local_chiefdom",
+      "scope_zh": "塞缪尔·马哈雷罗驻此。名义上为赫雷罗人总首领，手册同时列瓦特贝格、奥马鲁鲁、奥奇宾圭、戈巴比斯四个地方辖区。",
+      "source_ids": [
+        "df153",
+        "df391",
+        "sw44",
+        "nact55"
+      ],
+      "place_ref": "swa_01_19",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    },
+    {
+      "organization_id": "organization:na_waterberg_ovaherero",
+      "name_zh": "瓦特贝格赫雷罗首领辖区",
+      "name_original": "Waterberg",
+      "kind": "local_chiefdom",
+      "scope_zh": "北部坎巴曾比支系，另称 Otjozondjupa。首领去世后两子分治，不倒推为元旦分区。",
+      "source_ids": [
+        "df153",
+        "df396",
+        "sw192",
+        "namk"
+      ],
+      "place_ref": "swa_06_06",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    },
+    {
+      "organization_id": "organization:na_omaruru_ovaherero",
+      "name_zh": "奥马鲁鲁赫雷罗首领辖区",
+      "name_original": "Omaruru",
+      "kind": "local_chiefdom",
+      "scope_zh": "西北部地方首领由迈克尔继父位。与总首领发生权限争议，1899年11月德方否认总首领对该支的直接管辖权。",
+      "source_ids": [
+        "df153",
+        "sw44",
+        "sw353",
+        "namt",
+        "nact55"
+      ],
+      "place_ref": "swa_05_01",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    },
+    {
+      "organization_id": "organization:na_otjimbingwe_ovaherero",
+      "name_zh": "奥奇宾圭赫雷罗首领辖区",
+      "name_original": "Otyimbingwe",
+      "kind": "local_chiefdom",
+      "scope_zh": "扎卡里亚斯·泽劳阿驻地，另有德国驻员及莱茵传教站。",
+      "source_ids": [
+        "df153",
+        "df393",
+        "namz"
+      ],
+      "place_ref": "swa_05_02",
+      "reference": "geography/southwest_africa_jurisdictions.tsv"
+    }
+  ]
+}

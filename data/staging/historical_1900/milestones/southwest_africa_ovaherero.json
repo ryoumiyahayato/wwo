@@ -1,0 +1,156 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "namm": "https://www.klausdierks.com/Biographies/Biographies_M.htm",
+    "nact45": "https://www.klausdierks.com/Chronology/45.htm",
+    "nasm": "https://de.wikipedia.org/wiki/Samuel_Maharero",
+    "sw44": "https://archive.org/details/elfjahregouvern00leutgoog/page/n44/mode/1up",
+    "df153": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n153/mode/1up",
+    "namz": "https://www.klausdierks.com/Biographies/Biographies_Z.htm",
+    "naza": "https://de.wikipedia.org/wiki/Zacharias_Zeraua",
+    "sw353": "https://archive.org/details/elfjahregouvern00leutgoog/page/n353/mode/1up",
+    "namt": "https://www.klausdierks.com/Biographies/Biographies_T.htm",
+    "namth": "https://de.wikipedia.org/wiki/Manasse_Tyiseseta",
+    "nact55": "https://www.klausdierks.com/Chronology/55.htm",
+    "sw192": "https://archive.org/details/elfjahregouvern00leutgoog/page/n192/mode/1up",
+    "sw194": "https://archive.org/details/elfjahregouvern00leutgoog/page/n194/mode/1up",
+    "sw195": "https://archive.org/details/elfjahregouvern00leutgoog/page/n195/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。地方治理单位只作辖权候选。纳米比亚年表、地方人物辞典和勒特魏因回忆录对读。战时资料不作开局兵力，异名与争议日分别记录。",
+  "records": [
+    {
+      "record_id": "history:na_ok_renewal",
+      "name_zh": "塞缪尔续订保护条约",
+      "date": "1890-10-28",
+      "organization_ids": [
+        "organization:na_okahandja_ovaherero"
+      ],
+      "scope_zh": "老马哈雷罗10月7日去世后，塞缪尔在继位未定时续约。",
+      "source_ids": [
+        "namm",
+        "nact45",
+        "nasm"
+      ],
+      "person_ids": [
+        "person:historical_na_samuel_maharero"
+      ]
+    },
+    {
+      "record_id": "history:na_ok_accession",
+      "name_zh": "塞缪尔继任首领",
+      "date": "1891-08-03",
+      "organization_ids": [
+        "organization:na_okahandja_ovaherero"
+      ],
+      "scope_zh": "日期依迪尔克斯，德语人物条自1890年父死起算。后续异议持续。",
+      "source_ids": [
+        "namm",
+        "nasm",
+        "sw44"
+      ],
+      "person_ids": [
+        "person:historical_na_samuel_maharero"
+      ]
+    },
+    {
+      "record_id": "history:na_ok_boundary",
+      "name_zh": "赫雷罗南界约定",
+      "date": "1894",
+      "organization_ids": [
+        "organization:na_okahandja_ovaherero"
+      ],
+      "scope_zh": "手册印140页列7月11日和12月6日两日期。迪尔克斯传记仅述12月缔约，东段仍有争议。",
+      "source_ids": [
+        "df153",
+        "namm"
+      ],
+      "person_ids": [
+        "person:historical_na_samuel_maharero",
+        "person:historical_na_leutwein"
+      ]
+    },
+    {
+      "record_id": "history:na_omaruru_conference",
+      "name_zh": "奥马鲁鲁首领会谈",
+      "date": "1894-11-26",
+      "organization_ids": [
+        "organization:na_okahandja_ovaherero",
+        "organization:na_otjimbingwe_ovaherero",
+        "organization:na_omaruru_ovaherero"
+      ],
+      "scope_zh": "勒特魏因促成塞缪尔和扎卡里亚斯会见马纳塞。殖民方继而在当地设驻军。",
+      "source_ids": [
+        "namz",
+        "namm",
+        "naza"
+      ],
+      "person_ids": [
+        "person:historical_na_samuel_maharero",
+        "person:historical_na_zacharias_zeraua",
+        "person:historical_na_leutwein"
+      ]
+    },
+    {
+      "record_id": "history:na_omaruru_election",
+      "name_zh": "迈克尔继任奥马鲁鲁首领",
+      "date": "1898",
+      "organization_ids": [
+        "organization:na_omaruru_ovaherero"
+      ],
+      "scope_zh": "曾在奥古斯丁学校受训的马纳塞4月17日去世，其子迈克尔获推举。继任日未据父卒日推定。",
+      "source_ids": [
+        "sw44",
+        "sw353",
+        "namt",
+        "namth"
+      ],
+      "person_ids": [
+        "person:historical_na_michael_tyiseseta"
+      ]
+    },
+    {
+      "record_id": "history:na_omaruru_jurisdiction",
+      "name_zh": "奥马鲁鲁管辖争执",
+      "date": "1899-11",
+      "organization_ids": [
+        "organization:na_omaruru_ovaherero",
+        "organization:na_okahandja_ovaherero"
+      ],
+      "scope_zh": "勒特魏因介入争执，指出塞缪尔不能直接管辖迈克尔所辖居民。",
+      "source_ids": [
+        "nact55",
+        "namt",
+        "namm"
+      ],
+      "person_ids": [
+        "person:historical_na_michael_tyiseseta",
+        "person:historical_na_samuel_maharero",
+        "person:historical_na_leutwein"
+      ]
+    },
+    {
+      "record_id": "history:na_northern_visit",
+      "name_zh": "勒特魏因北行会见地方首领",
+      "date": "1900-10/1900-12",
+      "organization_ids": [
+        "organization:na_waterberg_ovaherero",
+        "organization:na_omaruru_ovaherero",
+        "organization:na_governor"
+      ],
+      "scope_zh": "10月3日出发，先在瓦特贝格见坎巴曾比，返程在奥马鲁鲁见迈克尔。途经奥乔所记克利福特兼军政职，只证此行时点。",
+      "source_ids": [
+        "sw192",
+        "sw194",
+        "sw195"
+      ],
+      "person_ids": [
+        "person:historical_na_leutwein",
+        "person:historical_na_kambazembi",
+        "person:historical_na_michael_tyiseseta",
+        "person:historical_na_kliefoth"
+      ]
+    }
+  ]
+}

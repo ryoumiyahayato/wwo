@@ -839,3 +839,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [1866年创办](https://www.klausdierks.com/Biographies/Biographies_H.htm)、[1890年4月14日迁校](https://www.klausdierks.com/Chronology/45.htm)、[手册印173页课程](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up)分开。手工课程不作生产规模。奥马鲁鲁传教所设气象站不据后出首创说定全国优先权。
 - [南非传教人员表](https://safrika.org/Names/RhenMiss.html)、[菲厄传](https://www.klausdierks.com/Biographies/Biographies_V.htm)与[当地墓碑说明](https://www.klausdierks.com/Chronology/58.htm)对读。奥尔普父子和两位迪尔分清。1899年7月牧师批评售地按争议记载，不据此确认土地交割。
+
+### C99　赫雷罗首领与地方辖权
+
+`southwest_africa_ovaherero.json` 组织、人物、里程碑与军事四表增4个地方治理键、5人、7节点、2军事条目。累计1474键，主体793、附属及场所585、其他96。人物961，事件596，技术549，军事316及另列舰档。
+
+- [手册印140页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n153/mode/1up)与[1899年11月纪事](https://www.klausdierks.com/Chronology/55.htm)区分塞缪尔名义总首领与各地实际权限。[勒特魏因印27页](https://archive.org/details/elfjahregouvern00leutgoog/page/n44/mode/1up)、印165至166及314页与[蒂塞塞塔传](https://www.klausdierks.com/Biographies/Biographies_T.htm)合证1898年迈克尔继父位。1900年末北行另见奥乔克利福特，未提前。
+- [印504页](https://archive.org/details/elfjahregouvern00leutgoog/page/n549/mode/1up)1904年3月11日发令节录，迈克尔一方约1000支枪，传记约500支。均为德方估计，不作人数。

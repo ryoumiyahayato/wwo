@@ -1,0 +1,44 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "namr": "https://www.klausdierks.com/Biographies/Biographies_R.htm",
+    "namm": "https://www.klausdierks.com/Biographies/Biographies_M.htm",
+    "sw549": "https://archive.org/details/elfjahregouvern00leutgoog/page/n549/mode/1up",
+    "namt": "https://www.klausdierks.com/Biographies/Biographies_T.htm"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。地方治理单位只作辖权候选。纳米比亚年表、地方人物辞典和勒特魏因回忆录对读。战时资料不作开局兵力，异名与争议日分别记录。",
+  "records": [
+    {
+      "record_id": "military:na_hornkranz",
+      "name_zh": "霍恩克兰茨冲突",
+      "date": "1892-07-05",
+      "organization_id": "organization:na_okahandja_ovaherero",
+      "scope_zh": "阿萨等人率赫雷罗人与姆班德鲁人进攻亨德里克·维特博伊驻地，未获成功。此为联合行动，未据此归入奥卡汉贾常备部队。",
+      "source_ids": [
+        "namr",
+        "namm"
+      ],
+      "person_ids": [
+        "person:historical_na_assa_riarua"
+      ],
+      "relation": "associated_leadership_not_unit_roster"
+    },
+    {
+      "record_id": "military:na_omaruru_march",
+      "name_zh": "奥马鲁鲁方面的德方军情估计",
+      "date": "1904-03-11",
+      "organization_id": "organization:na_omaruru_ovaherero",
+      "scope_zh": "据温得和克发令节录，迈克尔所率奥马鲁鲁人向东移动，德方估约1000支枪，另列的 Tjetjo 约500支。迪尔克斯在迈克尔传中将前者写作约500支。3月17日为收令日。",
+      "source_ids": [
+        "sw549",
+        "namt"
+      ],
+      "person_ids": [
+        "person:historical_na_michael_tyiseseta"
+      ],
+      "measure": "adversary_estimate_of_rifles"
+    }
+  ]
+}
