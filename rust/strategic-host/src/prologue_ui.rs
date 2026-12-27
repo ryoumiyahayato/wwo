@@ -329,12 +329,14 @@ fn quick_choice(
     let [x, y, w, h] = area;
     let theme = crate::skin1900::palette();
     crate::skin1900::button(surface, area, selected, command.is_some());
-    let factor = (scale * 0.96).min((w - 10.) / skin.width(label, 0).max(1.));
+    let inset = if selected && command.is_some() && theme.style == crate::skin1900::Style::Walnut
+        && w >= 42. && h >= 16. { 11. } else { 5. };
+    let factor = (scale * 0.96).min((w - inset - 5.) / skin.width(label, 0).max(1.));
     skin.text_scaled(
         text,
         label,
         0,
-        [x + 5., y + (h - 22. * factor) * 0.5, w - 9.],
+        [x + inset, y + (h - 22. * factor) * 0.5, w - inset - 4.],
         if command.is_some() { theme.ivory } else { theme.muted },
         factor,
         false,

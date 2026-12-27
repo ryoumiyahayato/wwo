@@ -64,6 +64,7 @@ fn details(list: &mut List, w: &InitialWorld, req: &ShipmentRequest) {
 }
 
 const PAGE: usize = 16;
+const DEFAULT_BATCH_MILLI: i64 = 1000;
 impl Desk {
     pub(crate) fn commerce_back(&self) -> Control {
         self.commerce.back()
@@ -121,17 +122,21 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
     }
     if state.selecting {
         let Some(req) = &state.draft else {
-            list.heading("选定商号与货品");
+            list.heading("选定商号与货品 · 新商路计划");
             for (i, (org, good)) in state.choices.iter().enumerate() {
                 if w.org_can_manage_standing_route(org, &w.character().id) {
-                    list.button(format!("{} · {}", w.organization_display_name(org, false),
-                        goods(w, good, 1000)), Control::Commerce(Pick(i)));
+                    list.button(format!("{} · 计划每批 {}", w.organization_display_name(org, false),
+                        goods(w, good, DEFAULT_BATCH_MILLI)), Control::Commerce(Pick(i)));
                 }
             }
             return;
         };
+        let firm = w.organization_display_name(&req.organization, false);
+        let cargo = goods(w, &req.good, req.quantity_milli);
         if req.destination.is_empty() {
-            list.heading(format!("选定收货地 · 第 {} 页", state.page + 1));
+            list.route_summary.push(format!("选定收货地 · 第 {} 页", state.page + 1));
+            list.route_summary.push(firm);
+            list.route_summary.push(format!("计划每批 {cargo}"));
             if state.page > 0 { list.button("上一页", Control::Commerce(Page(state.page-1))); }
             for (i,id) in state.destinations.iter().enumerate().skip(state.page*PAGE).take(PAGE) {
                 list.button(w.place_name(id), Control::Commerce(Destination(i)));
@@ -141,24 +146,32 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
             }
             return;
         }
-        list.heading("登记长期商路");
-        details(list, w, req);
+        list.route_summary.push(format!("登记长期商路 · {firm}"));
+        if let Some(org) = w.organization(&req.organization) {
+            list.route_summary.push(format!("{} → {}", w.place_name(&org.place), w.place_name(&req.destination)));
+        }
+        list.route_summary.push(format!("计划每批 {cargo} · 净利下限 {}",
+            w.organization_currency(&req.organization).amount(req.minimum_margin_centimes)));
+        if let Some((start,end)) = state.schedule {
+            list.route_summary.push(format!("预览发运 {}",crate::market_ui::shipment_time(start)));
+            list.route_summary.push(format!("预计到达 {}",crate::market_ui::shipment_time(end)));
+        }
+        list.route_summary.push("登记后每日尝试发运一批，次日起办。".into());
+        let mut quantities = Vec::new();
         for delta in [-10,-1,1,10] {
             if req.quantity_milli+delta*1000>0 {
-                list.button(format!("每批数量 {delta:+}"), Control::Commerce(Quantity(delta*1000)));
+                quantities.push((format!("每批数量 {delta:+}"), Control::Commerce(Quantity(delta*1000))));
             }
         }
+        list.route_controls(quantities);
+        let mut margins = Vec::new();
         for delta in [-100,-1,1,100] {
             if req.minimum_margin_centimes + delta >= 0 {
-                list.button(format!("净利下限 {}", w.organization_currency(&req.organization).signed(delta)), Control::Commerce(Margin(delta)));
+                margins.push((format!("净利下限 {}", w.organization_currency(&req.organization).signed(delta)), Control::Commerce(Margin(delta))));
             }
         }
+        list.route_controls(margins);
         list.button("询价", Control::Commerce(Preview));
-        if let Some((start,end)) = state.schedule {
-            list.text(format!("预览发运 {}",crate::market_ui::shipment_time(start)));
-            list.text(format!("预计到达 {}",crate::market_ui::shipment_time(end)));
-        }
-        list.note("登记后每日尝试发运一批，次日起办。");
         list.button("确认登记", Control::Commerce(Register));
         return;
     }
@@ -220,6 +233,16 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
         use FreightState::*;
         let (name, _, unit) = w.macro_economy().commodity_info(&lot.good).unwrap_or(("货品", "", ""));
         let product = names::entity_or("commodities", &lot.good, name, false);
+        // Both totals are ledger centimes. Present the whole lot in one explicit
+        // denomination, including after forwarding or a partial sale.
+        let costs = |list: &mut List| {
+            if lot.purchase_centimes > 0 && w.market_unit_at(&lot.origin).is_some() {
+                let money = w.currency_at(&lot.origin);
+                list.text(format!("整批采购 {} · 累计运费 {}",
+                    money.amount(lot.purchase_centimes), money.amount(lot.freight_centimes)));
+                list.note("以上费用按始发地币种折算。");
+            }
+        };
         let (status, place) = match &lot.state {
             InTransit { reservation_id, destination } => {
                 if w.transport_return_arrival_minute(*reservation_id).is_some() {
@@ -228,7 +251,7 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
             }
             Interrupted { place } => ("运输中断", place.as_str()),
             Delivered { destination } => ("已抵达", destination.as_str()),
-            Purchased => ("待发运", lot.origin.as_str()),
+            Purchased => ("待发运 · 始发地", lot.origin.as_str()),
             Sold { destination, revenue_centimes, .. } => {
                 if state.focused_lot == Some(lot.id) {
                     any = true;
@@ -236,6 +259,7 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
                     list.heading(format!("第 {} 批 · {product} · 已售完",lot.id));
                     list.text(format!("成交地 {} · 可售余量 {}",w.place_name(destination),quantity(0,unit)));
                     list.text(format!("累计货款入账 {}",w.currency_at(destination).amount(*revenue_centimes)));
+                    costs(list);
                     list.note("货款按成交额列示，未扣采购及运输成本。");
                     list.link("市场采购 · 查看报价后选采购货批",super::super::Command::Market("local_market",0));
                 }
@@ -264,6 +288,7 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
                 continue;
             }
             if let Some((id, q)) = state.quote.filter(|q| q.0==lot.id) {
+                costs(list);
                 list.text(format!("报价可售 {} · 成交后预计余量 {}",quantity(q.quantity_milli,unit),quantity(q.remaining_milli,unit)));
                 list.text(format!("收购价 {} / {unit} · 报价收入 {}", w.currency_at(place).amount(q.unit_centimes), w.currency_at(place).amount(q.amount_centimes)));
                 list.button(format!("确认出售 · {batch}"), Control::Commerce(Sell(id,q)));
@@ -313,7 +338,7 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
             state.destinations = destinations;
             state.page = 0;
             state.draft = Some(ShipmentRequest { organization, good, destination: String::new(),
-                quantity_milli: 1000, minimum_margin_centimes: 0 });
+                quantity_milli: DEFAULT_BATCH_MILLI, minimum_margin_centimes: 0 });
         }
         Page(page) => {
             if page > state.destinations.len().saturating_sub(1)/PAGE { return Err(stale()); }

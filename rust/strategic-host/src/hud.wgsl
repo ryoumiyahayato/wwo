@@ -159,9 +159,9 @@ fn halo(r: f32) -> f32 {
     let strand=mix(.08,.52,tail)*(1.-smoothstep(mix(.12,1.55,pow(t,1.4)),mix(.72,2.15,pow(t,1.4)),dist));
     let mist=mix(.025,.12,tail)*(1.-smoothstep(mix(.12,4.6,pow(t,1.4)),mix(.72,5.2,pow(t,1.4)),dist));
     let head=length((p-vec2f(end,24./116.))*vec2f(694.4,116.));
-    let trail=edge*(strand+mist)+.15*(1.-smoothstep(3.,4.,head))+.65*(1.-smoothstep(1.3,2.3,head));
+    let trail=.55*edge*(strand+mist)+.10*(1.-smoothstep(3.,4.,head))+.55*(1.-smoothstep(1.3,2.3,head));
     let light=(wide+shaft)*o.color.a;
-    let rgb=vec3f(.93,.89,.79)*trail+(wide*vec3f(.93,.73,.49)+shaft*vec3f(1.,.94,.78))*o.color.a;
+    let rgb=o.color.rgb*trail+(wide*vec3f(.93,.73,.49)+shaft*vec3f(1.,.94,.78))*o.color.a;
     return vec4f(rgb/max(trail+light,.0001),clamp(trail+light,0.,1.));
 }
 @fragment fn instrument(o:Output)->@location(0) vec4f {

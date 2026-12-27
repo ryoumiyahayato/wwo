@@ -1970,6 +1970,13 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
 
     let coast=coastal_profile(world,pixel,shore,wm,mpp);
     water_col=coastal_pigment(water_col,coast,surface,theme.realistic);
+    if (shore.sample&3u)==3u && mpp<405. {
+        // A narrow inland channel can lose its sky colour to both banks.
+        // Recover the darker tones inside the existing wet fraction only.
+        let banks=smoothstep(.46,.86,wm.land_near)*(1.-smoothstep(.21,.59,wm.fetch));
+        let dim=1.-smoothstep(.22,.43,dot(water_col,vec3f(.21,.72,.07)));
+        water_col+=vec3f(.04,.105,.138)*banks*surface*dim*(1.-smoothstep(164.,405.,mpp));
+    }
 
     let wave_amp = mix(.36, .62, openness) * smoothstep(.35, .95, coverage);
     let n = normalize(vec3f(n_xy * wave_amp, 1.));
@@ -2372,7 +2379,11 @@ fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,snow_cover:f32,suitable:f
     // Let the rows disappear beneath that same snow rather than repainting
     // individual field cells white a second time.
     let snow=snow_cover*clamp(.79+.13*broad+.06*fine,.52,.98);
-    let tint=mix(mix(meadow,crop,arable),base,snow);
+    // Keep the seasonal colour of dry low-latitude pasture through the
+    // close zoom. Cultivated rows and irrigated rice retain more green.
+    let straw=(1.-smoothstep(20.,35.,abs(ll.y)))*smoothstep(.006,.142,base.r-base.g)
+        *(1.-.57*arable)*(1.-clamp(rice,0.,1.));
+    let tint=mix(mix(meadow,crop,arable),base,max(snow,.81*straw));
     let light=clamp(dot(base,vec3f(.28,.57,.15))-.48,-.24,.24);
     let density=smoothstep(.005,.47,amount*(1.+.58*broad+.24*fine));
     let opacity=.73*density*suitable*(1.-smoothstep(65.,145.,mpp))*(1.-.63*snow_cover);
@@ -3644,8 +3655,14 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let centre=1.-smoothstep(.08,.74,abs(stroke.side));
     let glimmer=centre*(.52+.48*ground_field(world*EARTH/max(480.,view.viewport.z*EARTH*9.)));
     let regional=smoothstep(55.,128.,view.viewport.z*EARTH);
-    let stream=stroke.ink.rgb*(.86+.20*centre)+vec3f(.055,.101,.096)*glimmer
+    var stream=stroke.ink.rgb*(.86+.20*centre)+vec3f(.055,.101,.096)*glimmer
         +vec3f(.023,.092,.119)*regional*centre;
+    // Match the local night wash without widening the surveyed stroke.
+    if view.road_layer.w!=0u && view.settings.y==1. && view.viewport.z*EARTH<625. {
+        let night=1.-smoothstep(-.19,.14,dot(world,sun_world()));
+        let local=1.-smoothstep(195.,625.,view.viewport.z*EARTH);
+        stream+=vec3f(.052,.143,.165)*night*local*(.74*centre+.26*glimmer);
+    }
     return vec4f(stream,alpha);
 }
 

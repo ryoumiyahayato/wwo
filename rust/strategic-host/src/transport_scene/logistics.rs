@@ -546,6 +546,9 @@ impl Logistics {
         for (i,(ink,zh,en)) in lanes.into_iter().enumerate() {
             let dx=11.+(i%2) as f32*125.;
             let dy=74.+(i/2) as f32*20.;
+            if ink == IDLE {
+                panels.rect(x+dx-1.,y+dy+7.,15.,5.,style.muted);
+            }
             panels.rect(x+dx,y+dy+8.,13.,3.,ink);
             label(skin.choose(zh,en),dx+18.,dy,103.,style.ivory);
         }

@@ -944,6 +944,7 @@ impl Panel {
     }
 
     pub fn switch_page(&mut self, page: Page) {
+        self.commit_quote_scroll();
         self.quick_open = false;
         if self.page == page { return; }
         if self.page == Page::Market && matches!(self.market.reading, Some(Ok(_)))
@@ -1335,12 +1336,14 @@ impl Panel {
     }
 
     pub fn reset_location(&mut self) {
+        self.commit_quote_scroll();
         self.scroll = 0;
         self.max_scroll.set(0);
         self.class = 0;
     }
 
     pub fn click_control(&mut self, size: [u32; 2], point: [f64; 2]) {
+        self.commit_quote_scroll();
         if inside(global_rect(size), point) {
             self.show_world();
             return;
@@ -1388,6 +1391,7 @@ impl Panel {
 
     pub(crate) fn scroll_by(&mut self, step: isize) {
         if self.quick_open { return; }
+        self.commit_quote_scroll();
         self.scroll = self.scroll.min(self.max_scroll.get()).saturating_add_signed(step).min(self.max_scroll.get());
         self.frame_size.set(None);
     }
@@ -1596,7 +1600,7 @@ impl Panel {
         let mut ready = true;
         let (summary, scope) = if let Some(name) = selected {
             let label = match &self.market.area {
-                _ if global_only => ("仅全球", "Global only"),
+                _ if global_only => ("统计范围 全球", "Global figures"),
                 Some(a) if a.unit.is_none() => { ready = false; ("暂无对应市场", "No corresponding market") }
                 Some(a) if self.market.section == MarketSection::Physical && a.physical.is_none() => {
                     ready = false;
@@ -1613,7 +1617,12 @@ impl Panel {
                 Some(_) => ("所属国内市场", "Domestic market"),
                 None => { ready = false; ("等待更新", "Pending") }
             };
-            (format!("{name}  ·  {}", ui.word(label)), sample_time(data.cash.minute))
+            let summary = if global_only {
+                format!("{}  ·  {} {name}", ui.word(label), ui.word(("地图选点", "Map selection")))
+            } else {
+                format!("{name}  ·  {}", ui.word(label))
+            };
+            (summary, sample_time(data.cash.minute))
         } else {
             let operations=if data.day==0 {ui.word(("工业尚未日结","Industry awaiting first close")).to_owned()}
                 else if data.industry.operating+data.industry.stopped==0 { ui.word(("暂无工厂日记录","No plant reports")).to_owned() }

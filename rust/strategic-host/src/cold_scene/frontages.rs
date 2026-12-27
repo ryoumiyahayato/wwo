@@ -47,6 +47,9 @@ pub(super) fn extra_rows(p: &Pose) -> usize {
 }
 
 pub(super) fn draw(pose: Pose, matrix: Matrix, mut emit: impl FnMut(Matrix)) {
+    // Keep the same number of wings inside the reserved parcel. Let
+    // adjacent rows share a setback while the rear courtyard changes.
+    let side = (pose.forward.x - pose.forward.z).clamp(-1., 1.) as f32;
     let mut wing = |cx: f32, cz: f32, half_x: f32, half_z: f32, rise: f32| {
         let mut m = matrix.0;
         for i in 0..3 {
@@ -65,16 +68,17 @@ pub(super) fn draw(pose: Pose, matrix: Matrix, mut emit: impl FnMut(Matrix)) {
         }
         COURT => {
             wing(0., -0.675, 0.98, 0.32, 1.);
-            wing(-0.73, 0.31, 0.25, 0.65, 0.84);
-            wing(0.73, 0.31, 0.25, 0.65, 0.84);
+            let cut = 0.08 + 0.08 * side;
+            wing(-0.73, 0.31 - cut, 0.25, 0.65 - cut, 0.82 - 0.12 * side);
+            wing(0.73, 0.15 + cut, 0.25, 0.49 + cut, 0.82 + 0.12 * side);
         }
         PAIR => {
             wing(-0.075, -0.56, 0.86, 0.35, 1.);
-            wing(0.075, 0.56, 0.86, 0.35, 0.82);
+            wing(0.075, 0.56, 0.77 + 0.09 * side, 0.32, 0.79 - 0.10 * side);
         }
         TERRACE => {
             wing(0., -0.455, 0.99, 0.53, 1.);
-            wing(0.11, 0.635, 0.80, 0.31, 0.77);
+            wing(0.11 * side, 0.635, 0.72 + 0.08 * side, 0.31, 0.77 + 0.09 * side);
         }
         COMPOUND => {
             wing(-0.47, -0.44, 0.49, 0.46, 0.93);

@@ -197,6 +197,7 @@ fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]
 
 #[derive(Clone)]
 enum Entry {
+    RouteControls(Vec<(String, Action)>),
     FinanceTabs(usize),
     Text(String, [u8; 4]),
     Headline(String, Action),
@@ -208,6 +209,7 @@ enum Entry {
 }
 #[derive(Default)]
 struct List {
+    route_summary: Vec<String>,
     entries: Vec<Entry>,
     back: Option<Control>,
     // Display-only identifier for the selected, authorised fleet. Reused
@@ -215,6 +217,12 @@ struct List {
     fleet_heading: Option<(usize, String)>,
 }
 impl List {
+    fn route_controls(&mut self, controls: Vec<(String, Control)>) {
+        for pair in controls.chunks(2) {
+            self.entries.push(Entry::RouteControls(pair.iter()
+                .map(|(label, action)| (label.clone(), act(*action))).collect()));
+        }
+    }
     fn back(&mut self, c: Control) {
         self.back = Some(c);
     }
@@ -522,9 +530,26 @@ impl Display<'_> {
         let message_height=if diplomatic {
             let lines=self.skin.wrapped_lines(msg,0,width-20.,message_scale).len().max(2);
             (lines as f32*(super::HUD_FONT_EMS[0]+5.)+15.).ceil().min((h-149.).max(40.))
+        } else if !list.route_summary.is_empty() && !msg.is_empty() {
+            let lines = self.skin.wrapped_lines(msg, 0, width, message_scale).len();
+            let em = super::HUD_FONT_EMS[0];
+            ((lines as f32 * (em + 5.) + 2.) * message_scale).ceil().max(26.).min((h-174.).max(26.))
         } else {40.};
         let bottom=y+h-if msg.is_empty(){51.}else{54.+message_height};
+        // Keep the current route in view while the player pages through controls.
         let mut entries=Vec::new();
+        let mut list_top = y + 66.;
+        let line_height = ((bottom - list_top - 38.) / list.route_summary.len().max(1) as f32).min(23.);
+        for (i, line) in list.route_summary.iter().enumerate() {
+            let color = if i == 0 { p.gold } else { p.ivory };
+            if line_height >= 16. {
+                let scale = (width / (self.skin.width(line, 0) + 1.)).min(line_height / 23.);
+                self.skin.text_scaled(t, line, 0, [left, list_top, width], color, scale, false);
+                list_top += line_height;
+            } else {
+                entries.push(Entry::Text(line.clone(), color));
+            }
+        }
         for row in list.entries.iter().cloned() {
             match row {
                 Entry::Text(s,color) => {
@@ -548,7 +573,7 @@ impl Display<'_> {
             matches!(e, Entry::Button(_, Action::Hud(Command::Gameplay(Control::Operations(
                 operations::Control::Tab(operations::Panel::Forces, _)))))));
         let offset=desk.offset.min(entries.len().saturating_sub(1));
-        let mut yy=y+66.;
+        let mut yy=list_top;
         let mut end=offset;
         for entry in &entries[offset..] {
             let height=match entry {
@@ -560,6 +585,13 @@ impl Display<'_> {
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
             match entry {
+                Entry::RouteControls(buttons) => {
+                    let stride = (width + 6.) / buttons.len() as f32;
+                    for (i, (label, action)) in buttons.iter().enumerate() {
+                        self.desk_button(m,t,hits,[left + i as f32 * stride, yy, stride-6.,29.],
+                            label,*action,false);
+                    }
+                }
                 Entry::FinanceTabs(active)=>{
                     let span=(width+4.)/3.;
                     for (i,(zh,en)) in [("企业经营","Firms"),("贷款与银行","Credit"),("破产与兼并","Estates")].into_iter().enumerate() {
@@ -643,7 +675,7 @@ impl Display<'_> {
                 let xpos=left+width-part-(1-i) as f32*(part+6.);
                 self.row(m,t,hits,[xpos,footer,part,27.],label,enabled.then_some(act(Control::Scroll(next))),false);
             }
-            if let Some((track,thumb))=super::drawer_scrollbar([x,y+67.,w,bottom-y-67.],end-offset,entries.len(),offset) {
+            if let Some((track,thumb))=super::drawer_scrollbar([x,list_top+1.,w,bottom-list_top-1.],end-offset,entries.len(),offset) {
                 m.rect(track[0],track[1],1.,track[3],p.line);
                 m.rect(thumb[0]-1.,thumb[1],3.,thumb[3],p.gold);
             }

@@ -1681,7 +1681,7 @@ impl TransportPage {
                         FreightState::Delivered {destination} => (destination.as_str(), true),
                         _ => unreachable!(),
                     };
-                    let location = if delivery {"已抵达"} else if matches!(state,FreightState::Interrupted {..}) {"运输中断于"} else {"待发运"};
+                    let location = if delivery {"已抵达"} else if matches!(state,FreightState::Interrupted {..}) {"运输中断于"} else {"待发运 · 始发地"};
                     freight_lines.push(format!("{location} {}", world.place_name(place)));
                     if let Some((sent,loss,arrival))=lot.last_dispatch_quantities() {
                         let qty=|n|crate::market_ui::format_quantity(n,1000);

@@ -272,13 +272,23 @@ fn plot_series(
             height(i + 2),
         ]) {
             let step = (x(i + 1) - x(i)) / STEPS as f32;
+            let overlap = kind == Series::Deaths && [i, i + 1].into_iter().all(|index|
+                Series::Births.value(&days[index]) == Series::Deaths.value(&days[index]));
             for (j, pair) in samples.windows(2).enumerate() {
-                // A broken stroke keeps births visible where both curves coincide.
-                if kind == Series::Deaths && j % 6 >= 4 {
-                    continue;
-                }
                 let left = x(i) + j as f32 * step;
-                mesh.line([left, pair[0]], [left + step, pair[1]], 1.8, color);
+                if overlap {
+                    // Alternate short strokes only along coincident observations.
+                    let dy = pair[1] - pair[0];
+                    let length = step.hypot(dy);
+                    let point = |d: f32| [left + step * d / length, pair[0] + dy * d / length];
+                    let mut d = 0.;
+                    while d < length {
+                        mesh.line(point(d), point((d + 5.).min(length)), 1.8, color);
+                        d += 9.;
+                    }
+                } else {
+                    mesh.line([left, pair[0]], [left + step, pair[1]], 1.8, color);
+                }
             }
         }
         let r = if i == selected { 3.5 } else { 1.8 };
@@ -341,21 +351,23 @@ pub(super) fn draw_trends(
         ui,
         &population,
         [x + w * 0.38, y, w * 0.62 - 8., header],
-        GOLD,
+        palette().ivory,
         true,
     );
+    ui.fill.rect(x + 8., y + band + 8., 9., 3., TEAL);
+    ui.fill.rect(x + w - 17., y + band + 8., 9., 3., ALERT);
     fitted(
         ui,
         &births,
-        [x + 8., y + band, w * 0.5 - 12., header],
-        TEAL,
+        [x + 22., y + band, w * 0.5 - 26., header],
+        palette().ivory,
         false,
     );
     fitted(
         ui,
         &deaths,
-        [x + w * 0.5 + 4., y + band, w * 0.5 - 12., header],
-        ALERT,
+        [x + w * 0.5 + 4., y + band, w * 0.5 - 26., header],
+        palette().ivory,
         true,
     );
     if !graph {
@@ -375,7 +387,7 @@ pub(super) fn draw_trends(
         for v in [hi, lo] {
             let tick = ordinate(plot, limits, v);
             ui.fill.rect(left, tick, span, 1., palette().line);
-            fitted(ui, &number(v), [x + 6., tick - 9., axis + 2., 18.], palette().muted, true);
+            fitted(ui, &number(v), [x + 6., tick - 10., axis + 2., 20.], palette().ivory, true);
             if lo == hi {
                 break;
             }

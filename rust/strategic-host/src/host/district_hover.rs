@@ -1,7 +1,7 @@
 //! Read-only district card over the existing administrative pick.
 use crate::{
     administrative::{AdminId, AdminState},
-    formal_ui::Display,
+    formal_ui::{Command, Display},
     overlay::Mesh,
     skin1900,
     ui::{floating::Kind, Action, Hit, Ink},
@@ -219,7 +219,7 @@ impl Cache {
             line(value, x + 12. + tag, top, w - 24. - tag, theme.ivory);
         }
         line(&item, x + 12., y + 119., w - 24., theme.gold);
-        line(&note, x + 12., y + h - 27., w - 24., theme.muted);
+        line(&note, x + 12., y + h - 33., w - 24., theme.muted);
         layers.extend([(fill, Ink::Solid), (text, Ink::HudText)]);
     }
 }
@@ -284,16 +284,24 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
     let [width, height] = ui.size.map(|n| n as f32);
     let [px, py] = ui.cursor.map(|n| n as f32);
     let w = (width - 16.).min(if ui.skin.english() { 370. } else { 324. });
-    let h = 171.;
+    let h = 177.;
     if w < 222. || height < h + 16. { return None; }
-    // Use only window bounds, never their child controls or map markers.
+    // Reserve the actual HUD controls as well as the floating window frames.
     let windows = hits.iter().filter_map(|hit| match hit.action {
         Action::Floating(kind) => Some((hit.area, kind == Kind::Country)),
+        Action::Hud(Command::Messages | Command::PortraitAction(_) | Command::Market("open", _)
+            | Command::PlayerCountry) | Action::Search => Some((hit.area, true)),
         _ => None,
     });
     let mut obstacles: Vec<_> = reference.into_iter().map(|r| (r, true)).chain(windows).collect();
     obstacles.extend([([0.,height-214.,145.,214.],true),([width-125.,0.,125.,117.],true)]);
     if obstacles.iter().any(|&(area,_)|crate::lobby::contains(area,ui.cursor)) {return None;}
+    // These padding zones affect card placement only, not the map pointer.
+    let mut reserved = Vec::new();
+    ui.reserve_character_card(&mut reserved);
+    ui.reserve_compass_seals(&mut reserved);
+    obstacles.extend(reserved.into_iter().map(|[x,y,w,h]| ([x-4.,y-4.,w+8.,h+8.],true)));
+    obstacles.push(([0.,height-54.,width,54.],true));
     let right = width - w - 8.;
     let bottom = height - h - 8.;
     let mut xs = vec![px + 18., px - w - 18., px - w * 0.5, 8., right];

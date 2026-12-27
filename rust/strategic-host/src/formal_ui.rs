@@ -713,7 +713,14 @@ impl Hud {
         })
     }
     pub(crate) fn drawer_bounds(&self, size: [u32;2]) -> [f32;4] {
-        self.floating.bounds(self.drawer_kind(),size,gameplay::drawer_rect(size))
+        let mut rect = gameplay::drawer_rect(size);
+        if self.desk.drawer == gameplay::Drawer::Commerce && rect[3] < 372. {
+            // Leave the bottom navigation strip free on short windows.
+            let available = [size[0], size[1].saturating_sub(96)];
+            rect[3] = 372_f32.min(available[1] as f32);
+            return self.floating.bounds(self.drawer_kind(), available, rect);
+        }
+        self.floating.bounds(self.drawer_kind(),size,rect)
     }
     pub(crate) fn country_bounds(&self, country: CountryPanel, size: [u32;2]) -> [f32;4] {
         self.floating.bounds(crate::ui::floating::Kind::Country,size,country.rect(size))
@@ -864,10 +871,12 @@ impl Display<'_> {
         mesh
     }
     pub fn history_light(&self)->Mesh {
-        let [x,_,width,_]=self.history_rect();
         let mut mesh=Mesh::default();
+        if self.session.is_none_or(|s| s.observer) || self.hud.menu.modal() {return mesh;}
+        let [x,_,width,_]=self.history_rect();
         let sunlight=crate::camera::smooth(2400.,7000.,self.camera.mpp) as f32;
-        mesh.image([x-width*0.12,0.,width*1.24,116.],[0.,0.,1.,1.],[255,255,255,(sunlight*255.) as u8]);
+        mesh.image([x-width*0.12,0.,width*1.24,116.],[0.,0.,1.,1.],
+            skin1900::alpha(palette().gold,(sunlight*255.) as u8));
         mesh
     }
     fn draw_clock(&self,art:&mut Mesh,clock:&mut Mesh,text:&mut Mesh,hits:&mut Vec<Hit>) {
@@ -983,7 +992,17 @@ impl Display<'_> {
             visual.text(text,title,0,[x+13.,20.],width-24.,palette().ivory);
             visual.text(text,subtitle,0,[x+13.,42.],width-24.,palette().muted);
         } else {
-            Self::hit(hits,[left-8.,top-17.,width+16.,51.],Command::Page(Page::Technology));
+            let area = [left-8.,top-17.,width+16.,51.];
+            Self::hit(hits,area,Command::Page(Page::Technology));
+            if s.is_some() && self.hud.menu == Menu::None && self.hud.page == Page::Map
+                && !self.population_debug && !self.hud.market_map {
+                let hover = crate::lobby::contains(area, self.cursor);
+                let label = visual.choose("科技研发", "Research");
+                let span = (visual.width(label, 0) + 24.).min(width);
+                let badge = [left + (width-span)*0.5, top-5., span, 29.];
+                skin1900::button_state(panels, badge, false, true, hover);
+                visual.tab_label(text, label, badge, if hover { palette().ivory } else { palette().gold });
+            }
         }
         self.draw_character_card(panels,art,text,hits);
         if !observer && self.page_rect().is_none_or(|[_,y,_,height]| y+height<h-168. || self.hud.page!=Page::Market) {
@@ -1636,15 +1655,16 @@ impl Display<'_> {
             let mut top=start;
             for (index,row) in view.work.iter().enumerate().skip(offset) {
                 let action_height=if row.actions.is_empty(){0.}else{29.};
-                let detail_height=22.+row.details.len() as f32*18.;
+                let detail_height=24.+row.details.len() as f32*21.+if row.actions.is_empty(){0.}else{6.};
                 let row_height=detail_height+action_height;
                 if top+row_height>y+height-41. {break;}
                 self.skin.text(t,&row.label,1,[x+20.,top],w-40.,palette().ivory);
                 for (i,line) in row.details.iter().enumerate() {
-                    self.skin.text(t,line,0,[x+20.,top+22.+i as f32*18.],w-40.,palette().muted);
+                    self.skin.text(t,line,0,[x+20.,top+24.+i as f32*21.],w-40.,palette().muted);
                 }
                 for (action_index, action) in row.actions.iter().enumerate() {
-                    self.row(m,t,hits,[x+20.+action_index as f32*166.,top+detail_height,156.,25.],&action.label,
+                    let span = if row.actions.len()==1 { (w-40.).min(260.) } else { 156. };
+                    self.row(m,t,hits,[x+20.+action_index as f32*166.,top+detail_height,span,25.],&action.label,
                         action.enabled.then_some(Action::Hud(Command::WorkAction(index,action_index,view.work_revision))),false);
                 }
                 top+=row_height+7.;

@@ -202,6 +202,8 @@ struct Quote {
 
 #[derive(Default)]
 pub(super) struct Chart {
+    reveal_product: bool,
+    revealed_scroll: Cell<Option<usize>>,
     scope: Scope,
     sort: Sort,
     descending: bool,
@@ -409,6 +411,16 @@ fn row_at([x, y, w, h]: [f32; 4], p: [f64; 2], scroll: usize, len: usize) -> Opt
 }
 
 impl Panel {
+    // The sorted rows and visible height are available only when drawing.
+    // Adopt that first visible row before processing the next input.
+    pub(super) fn commit_quote_scroll(&mut self) {
+        let chart = &mut self.market.chart;
+        if let Some(first) = chart.revealed_scroll.take() {
+            self.scroll = first;
+        }
+        chart.reveal_product = false;
+    }
+
     pub(super) fn apply_market_scope(&mut self) {
         self.market.chart.scope = match self.market.area.as_ref() {
             Some(MarketArea { unit: Some(unit), center: Some(id), .. }) => Scope::Center(id.clone(), unit.clone()),
@@ -444,6 +456,7 @@ impl Panel {
                 } else {None};
                 if let Some(i)=index.filter(|&i|i<count) {
                     market.product=i;
+                    chart.reveal_product = true;
                     market.section = MarketSection::Goods;
                     self.scroll = 0;
                     self.apply_market_scope();
@@ -567,7 +580,13 @@ impl Panel {
         let [x, y, w, h] = layout.list;
         let visible = ((h - ROW_H) / ROW_H).floor() as usize;
         let limit = rows.len().saturating_sub(visible);
-        let first = self.scroll.min(limit);
+        let first = if chart.reveal_product {
+            let first = chart.revealed_scroll.get().unwrap_or_else(|| rows.iter()
+                .position(|r| r.product == market.product)
+                .map_or(0, |i| i.saturating_sub(visible / 2))).min(limit);
+            chart.revealed_scroll.set(Some(first));
+            first
+        } else { self.scroll.min(limit) };
         self.max_scroll.set(limit);
         let labels = [
             format!("{} {}", ui.word(("商品", "Name")), rows.len()),
@@ -706,7 +725,9 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
         return;
     };
     let current = candles.iter().find(|c| Some(c.start) == selected).unwrap_or_else(|| candles.last().unwrap());
-    let mut label = date_label(current.start);
+    let mut label = if candles.len() == 1 && current.start == current.end {
+        String::new()
+    } else { date_label(current.start) };
     if current.end > current.start { label += &format!(" - {}", date_label(current.end)); }
     let detail = match (current.bar, current.vwap) {
         (_, Some(vwap)) => format!("{label}   VWAP {}   {} {} {unit}", display_price(vwap),
@@ -737,8 +758,14 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
             ui.fill.rect(cx - body * 0.5, bottom - bar, body, bar, candle.color);
         }
     }
-    ui.text(&date_label(candles[0].start), [x, bottom + 3., w / 2., 20.], theme.muted);
-    ui.right(&date_label(candles.last().unwrap().end), [x + w / 2., bottom + 3., w / 2. - 3., 20.], theme.muted);
+    let start = candles[0].start;
+    let end = candles.last().unwrap().end;
+    if start == end {
+        ui.center(&date_label(start), [left, bottom + 3., step, 20.], theme.muted);
+    } else {
+        ui.text(&date_label(start), [x, bottom + 3., w / 2., 20.], theme.muted);
+        ui.right(&date_label(end), [x + w / 2., bottom + 3., w / 2. - 3., 20.], theme.muted);
+    }
     let mut traded = candles.iter().filter_map(|c| c.bar);
     let Some(first) = traded.next() else {
         ui.center(ui.word(("缺成交额", "Turnover unavailable")), [x, top + height * 0.35, w, 20.], theme.muted);

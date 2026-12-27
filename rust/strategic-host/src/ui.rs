@@ -137,7 +137,7 @@ fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<[f32;4]> {
     })
 }
 
-fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mut HashSet<usize>,
+fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Option<[f32;4]>,previous:&mut HashSet<usize>,
     art:&mut Mesh,text:&mut Mesh,map:&mut Mesh,plates:&mut Mesh,hits:&mut Vec<Hit>)
 {
     use crate::formal_ui::Command;
@@ -236,6 +236,10 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     let mut placed=Vec::new();
     previous.clear();
     monuments.sort_by_key(|&(chosen,i,_)|(!chosen,i));
+    // The floating legend obstructs lettering, not the projected model
+    // or marker. Keep its real rectangle out of sprite and pick selection.
+    let legend_slot=occupied.len();
+    occupied.extend(legend);
     for (chosen,i,anchor) in monuments {
         let object=Object::Place(i);
         let name=object_name(world,skin,object);
@@ -245,6 +249,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
             if world.places[i].selectable {hits.push(Hit {area,action:Action::Select(object)});}
         }
     }
+    if legend.is_some() {occupied.remove(legend_slot);}
     for (i,place,kind,[x,y,px,_],chosen,_,_,facility,tier,opacity) in candidates {
         if placed.len()>=(if regional {160} else {24}) {break;}
         if ui.mode==Mode::Economic && tier.is_some() {
@@ -266,7 +271,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
         if (!chosen || ui.search.is_some()) && occupied.iter().any(|&old|intersects([x-2.,y-2.,px+4.,px+4.],old)) {
             // At city scale a monument caption may occupy the capital's centre.
             // Keep that model and its pick intact. Try a separate nameplate.
-            if regional && tier==Some(Tier::Capital) && ui.mode==Mode::Geographic
+            if regional && tier==Some(Tier::Capital) && matches!(ui.mode,Mode::Geographic | Mode::Political)
                 && ui.camera.mpp<=125. && ui.search.is_none() {
                 placed.push((i,place,[x+px/2.,y+px/2.,0.,0.],chosen,tier,opacity));
             }
@@ -306,6 +311,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,previous:&mu
     // Political and travel terminals are behind the city sprites, but captions
     // must clear both. Keep this after symbol selection so capitals retain their art.
     occupied.extend_from_slice(ui.terminal_bounds);
+    occupied.extend(legend);
     placed.sort_by_key(|&(_,_,_,chosen,tier,_)|std::cmp::Reverse((chosen,tier)));
     for (i,place,anchor,chosen,tier,opacity) in placed {
         if opacity<=0. {continue;}
@@ -613,8 +619,25 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             }
         }
     }
+    let show_resources=crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
+        && (ui.mode==Mode::Geographic || (!ui.formal.native_session && !ui.econ_label.is_empty()));
+    // Use the same moved/resized legend for map lettering and the window.
+    let resource_legend=if show_resources && !logistics && atlas_sheet.is_none() && map_key.is_none()
+        && !layout.hidden(Kind::Legend(ui.mode)) {
+        let skin=ui.formal.skin;
+        let geographic=ui.mode==Mode::Geographic;
+        let title=if geographic {skin.choose("自然资源","Natural resources")} else {ui.econ_label};
+        let legend=if geographic {&[][..]} else {ui.econ_legend};
+        let width=legend.iter().fold(skin.width(title,0)+25., |width, (label,_)| {
+            width.max(skin.width(label,0)+46.)
+        }).clamp(219.,374.);
+        let extra=if ui.resource_controls {28.}else{0.};
+        let area=layout.bounds(Kind::Legend(ui.mode),ui.size,
+            [w-width-17.,121.,width,51.+legend.len() as f32*20.+extra]);
+        Some((title,legend,area))
+    } else {None};
     let mut plates=Mesh::default();
-    crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,markers,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
+    crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,resource_legend.map(|(_,_,area)|area),markers,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
     // Finish the entire base HUD, including compass lettering, before the
     // first window. Reverse hit traversal then follows the same painter order.
     if let Some(world)=ui.formal.written_world {
@@ -772,19 +795,9 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             let [_,y,_,height]=ui.logistics_ui.panel_bounds(ui.formal.hud,ui.size);
             debug_right=y+height+6.;
         }
-    } else if crate::resource_map::available(ui.mode,ui.formal.hud.page,ui.formal.hud.menu,ui.formal.hud.market_map,ui.transport_detail.is_some())
-        && (ui.mode==Mode::Geographic || (!ui.formal.native_session && !ui.econ_label.is_empty())) {
-        let geographic=ui.mode==Mode::Geographic;
-        if !layout.hidden(Kind::Legend(ui.mode)) {
-        let title=if geographic {skin.choose("自然资源","Natural resources")} else {ui.econ_label};
-        let legend=if geographic {&[][..]} else {ui.econ_legend};
-        let width=legend.iter().fold(skin.width(title,0)+25., |width, (label,_)| {
-            width.max(skin.width(label,0)+46.)
-        }).clamp(219.,374.);
+    } else if show_resources {
+        if let Some((title,legend,area @ [x,top,width,height]))=resource_legend {
         let lines=legend.len();
-        let extra=if ui.resource_controls {28.}else{0.};
-        let area @ [x,top,_,height]=layout.bounds(Kind::Legend(ui.mode),ui.size,
-            [w-width-17.,121.,width,51.+lines as f32*20.+extra]);
         hits.push(Hit{area,action:Action::Floating(Kind::Legend(ui.mode))});
         panel(&mut panels,x,top,width,height);
         skin.text(&mut hud_type,title,0,[x+12.,top+9.],width-24.,theme.ivory);

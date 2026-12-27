@@ -79,7 +79,7 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let screen=view.viewport.xy;
     if any(px<vec2f(-32.)) || any(px>screen+32.) {return;}
     let pattern=forest_patch(world);
-    let packing=smoothstep(.455,.648,pattern.x);
+    let packing=forest_packing(pattern);
     let cutoff=limit*packing*mix(.62,1.,packing);
     if rank>=cutoff {return;}
     // At 20 km the atlas can select Z6 for the entire view. Its cover

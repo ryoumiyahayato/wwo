@@ -292,6 +292,10 @@ fn forest_patch(world:vec3f)->vec2f {
     return vec2f(.52*stand+.32*edge+.16*detail,edge);
 }
 
+fn forest_packing(pattern:vec2f)->f32 {
+    return smoothstep(.455,.648,pattern.x);
+}
+
 fn landscape_conifers(latitude: f32, height: f32) -> f32 {
     return smoothstep(34.,67.,abs(latitude)+smoothstep(400.,1950.,height)*20.);
 }
@@ -596,7 +600,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
     let east = oil_unit(vec3f(world.z,0.,-world.x));
     let north = cross(world,east);
     let contour = oil_unit(cross(world,east*slope.x+north*slope.y));
-    let mountain = smoothstep(.012,.20,length(slope))*smoothstep(.035,.23,latitude_support);
+    let mountain = smoothstep(.009,.20-.061*brush.x,length(slope))*smoothstep(.035,.23,latitude_support);
     let axis = vec3f(.81,.24,.53);
     let projected = axis-world*dot(axis,world);
     let backup = oil_unit(cross(world,vec3f(-.51,.16,.78)));
@@ -658,7 +662,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f) -> OilMark 
         let drag=sin(across*7.1+.64*along+bias*4.);
         let shape=vec2f(along*(1.+.085*drag),across*(1.+.18*along));
         let squarish=max(abs(shape.x),abs(shape.y));
-        let rim=mix(length(shape),squarish,.62+.27*brush.y+.19*low-.32*sea)+.46*depth*depth;
+        let rim=mix(length(shape),squarish,.62+.27*brush.y+.19*low-.32*sea-.46*brush.x)+.46*depth*depth;
         let coverage=1.-smoothstep(.71,1.05,rim);
         let load=mix(-1.,1.,landscape_random(key+157u));
         let weight=w*coverage;
@@ -707,7 +711,7 @@ fn oil_paint(base: vec3f, slope: vec2f, mark: OilMark, zoom: vec3f,
     let y = dot(base,OIL_LUMA);
     let band = y*7.+mark.stroke*.29;
     let level = (floor(band)+smoothstep(.34,.66,fract(band)))/7.;
-    let blocks = dot(zoom,vec3f(.51,.66,.52))*overlay_gain;
+    let blocks = dot(zoom,vec3f(.51,.66,.52))*overlay_gain*(1.-.43*brush.x);
     let pigment = base+vec3f((level-y)*blocks);
     let sun = oil_unit(vec3f(-.63,.44,.64));
     let ng = oil_unit(vec3f(-slope*2.05,1.));
@@ -1074,13 +1078,14 @@ fn dune_light(world:vec3f,mpp:f32,drift:f32)->f32 {
     let crosswind=sin(2.*PI*v+1.2*cos(1.52*u))*(1.-smoothstep(.48,.84,abs(dot(world,b))));
     let fine=sin(2.*PI*dot(t,a-b)/93.+9.*drift)*(1.-smoothstep(18.,32.,mpp));
     let lee=mix(crosswind*(1.-smoothstep(45.,90.,mpp)),ridge*(1.-smoothstep(61.,119.,mpp)),blend);
-    let grain=(.091*lee+.034*fine)*smoothstep(-.44,.13,bend-.35*ripple)+.08*ripple;
-    // Long, asymmetric slip faces survive the loss of the smaller ripples.
-    let span=dot(t,a)/1380.+.23*sin(dot(t,b)/1110.+drift)+.48*drift+.13*bend;
+    let grain=(.046*lee+.024*fine)*smoothstep(-.24,.26,bend-.35*ripple)+.038*ripple;
+    // Only broken groups of slip faces survive at middle distance.
+    let span=dot(t,a)/1380.+.29*sin(dot(t,b)/1110.+drift)+.61*drift+.13*bend;
     let phase=2.*PI*span;
     let crest=sin(phase)-.46*sin(2.*phase+.35);
     let weight=1.-smoothstep(70.,119.,mpp);
-    return grain+weight*(.118*crest-.065*abs(crest))*(.60+.40*mask);
+    let exposure=smoothstep(-.12,.47,drift-.56*bend+.19*ripple);
+    return grain+weight*(.078*crest-.043*abs(crest))*mask*exposure;
 }
 struct BiomeWeights {
     open:vec4f, // grassland, savanna, mobile sand, stony desert
@@ -1229,7 +1234,10 @@ fn ground_variants(base:vec3f,world:vec3f,land:LandCover,w:BiomeWeights,
         let art=ground_colour(p,planes,2+3*i,scale);
         if i==0 {
             let hue=vec3f(.06,-.018,.012)*(.42-wet);
-            let straw=mix(base,art+hue,.53)+.044*fine;
+            // The regional dry-season hue should survive the scanned
+            // ground layer, especially on land shared with pasture.
+            let dry=max(steppe,w.open.y)*(1.-wet);
+            let straw=mix(base,art+hue,.29-.17*dry)+.026*fine;
             let luma=dot(straw,vec3f(.2126,.7152,.0722));
             // HSV saturation is chroma / peak. Compensate for the peak
             // moving toward luminance while preserving the original luma.
@@ -1241,7 +1249,7 @@ fn ground_variants(base:vec3f,world:vec3f,land:LandCover,w:BiomeWeights,
         } else if i==3 {
             color+=open*frost*(.118*(art-vec3f(.71,.72,.71))+.013*fine);
         } else {
-            color+=weights[i]*select(.47,.43,i==2)*(art-base);
+            color+=weights[i]*select(.24,.18,i==2)*(art-base);
         }
     }
     return color;
@@ -1277,15 +1285,17 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let s=1.-smoothstep(vec4f(.08),vec4f(.92),min(d,4.-d));
     let grass=vec3f(.515,.615,.317)*s.x+vec3f(.31,.51,.253)*s.y
         +vec3f(.682,.56,.305)*s.z+vec3f(.54,.487,.357)*s.w;
-    let wet=smoothstep(.25,.79,site.rain+.22*drift+.097*fine+.16*country);
+    let wet=smoothstep(.25,.79,site.rain+.22*drift+.056*fine+.16*country);
     let savanna=mix(vec3f(.728,.568,.301),vec3f(.411,.477,.224),wet);
+    let pasture=mix(grass,savanna,site.heat);
     let close=1.-smoothstep(80.,190.,mpp);
     let blade=1.+.155*country+.084*drift+(.12*fine+.08*grit)*(1.-.66*close);
     let riparian=smoothstep(.08,.59,land.damp)*(1.-smoothstep(.03,.19,grade));
     let meadow=mix(grass,vec3f(.55,.465,.268),.37*(1.-wet));
     let herb=mix(mix(meadow,savanna,site.heat),vec3f(.269,.418,.266),riparian*.51)*blade;
+    let rubble=smoothstep(.018,.16,grade);
     let stone=mix(vec3f(.443,.337,.266),vec3f(.637,.33,.164),site.heat)
-        *(1.+.27*fine+.186*drift+.32*grit);
+        *(1.+.16*country+.13*drift+(.14*fine+.105*grit)*(.47+.53*rubble));
     var sand=mix(vec3f(.723,.481,.289),vec3f(.882,.733,.488),clamp(.58+drift+.16*fine,0.,1.));
     if w.open.z>.001 && mpp<119. {sand*=1.+dune_light(world,mpp,drift);}
     let high=mix(vec3f(.562,.457,.367),vec3f(.407,.492,.326),
@@ -1298,11 +1308,17 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let grove=smoothstep(-.36,.45,drift+.53*fine+.22*country);
     let flatland=1.-smoothstep(.035,.17,grade);
     let sweep=ground_field(world.yzx*(EARTH/6170.)+country*.51);
-    let deep=leaf*(.86+.18*grove+.16*country+.11*sweep+.035*fine);
+    // Open the canopy colour on sun-facing shoulders. The broad, damp
+    // hollows stay cool, even where the cover page has just one class.
+    let aspect=clamp(-dot(slope,LANDSCAPE_SUN.xy)*3.8,-.42,.42);
+    let shoulder=clamp(.51+aspect+.28*ridge-.26*valley+.23*sweep,0.,1.);
+    let deep=leaf*(.87+.16*grove+.12*country+.10*sweep+.025*fine)
+        +vec3f(.088,.064,.019)*shoulder;
     // The underpainting joins isolated crowns into a continuous stand at
     // regional distance. The forest placement mask still uses surveyed cover.
-    let regroup=smoothstep(43.,135.,mpp);
-    let wood=mix(deep,herb,(.15+.55*regroup)*flatland*(1.-.57*land.forest));
+    let fringe=1.-smoothstep(.17,.89,land.forest);
+    let clearing=.10+.19*flatland+.30*fringe+.09*shoulder;
+    let wood=mix(deep,herb,clearing);
     let turf=herb*w.open.x+savanna*blade*w.open.y;
     // A contemporary built-cover cell is not a surveyed street in 1900.
     // Extend the valley palette through its mixed samples; the historical
@@ -1314,9 +1330,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let hollow=max(riparian,valley);
     let sweep_light=country+.81*sweep+.54*drift-.28*ridge;
     let low_green=smoothstep(-.28,.62,.83*sweep-.74*drift+.42*wet+.52*hollow);
-    let ochre=mix(grass,herb,.43)+vec3f(.068,.058,.037)*(country+sweep);
+    let ochre=mix(pasture,herb,.43)+vec3f(.068,.058,.037)*(country+sweep);
     let olive=mix(herb,vec3f(.337,.456,.237),.24+.17*hollow);
-    let loam=mix(ochre,mix(grass,olive,.09+.81*low_green)
+    let loam=mix(ochre,mix(pasture,olive,.09+.81*low_green)
         +vec3f(.123,.099,.067)*sweep_light+vec3f(.034,.029,.016)*fine,plain);
     let bedrock=mix(base,loam,(.80+.16*plain)*settled);
     let pigment=turf+sand*w.open.z+stone*w.open.w
@@ -1328,14 +1344,18 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let ice=max(land.snow,smoothstep(site.permanent-140.,site.permanent+260.,line));
     let snow=max(ice,smoothstep(site.snowline-230.,site.snowline+205.,line))*retain;
     farm_site.y=snow;
-    let crevasse=smoothstep(.20,.59,-ridge+.22*drift+.32*fine)*ice;
+    let sheet=flatland*ice;
+    let ice_shade=smoothstep(.20,.59,-ridge)*ice*(1.-flatland);
     let frost_bed=mix(vec3f(.912,.897,.858),vec3f(.77,.844,.889),ice);
     let fir=mix(smoothstep(.12,.8,land.forest),land.forest,flatland)*(1.-ice);
-    let hollow_ice=smoothstep(-.52,.24,.79*sweep+.63*country-.37*ridge);
-    let shelf=mix(vec3f(.884,.908,.899),vec3f(.618,.754,.841),hollow_ice);
-    let frost_tone=mix(frost_bed,shelf,flatland*ice);
+    // Quiet ice plains follow the DEM. Keep long changes of elevation
+    // distinct from the small, cooler concavities on the same slope.
+    let shelf=mix(vec3f(.774,.846,.884),vec3f(.89,.912,.914),smoothstep(0.,3650.,h))
+        +vec3f(.061,.041,.017)*clamp(aspect+.53*ridge-.17*valley,-.58,.58);
+    let frost_tone=mix(frost_bed,shelf,sheet);
     let glint=mix(frost_tone,vec3f(.494,.595,.559),(.68-.37*flatland)*fir)
-        -crevasse*vec3f(.21,.133,.069)+vec3f(.108,.093,.066)*(country+.79*sweep+.19*drift);
+        -ice_shade*vec3f(.21,.133,.069)
+        +vec3f(.108,.093,.066)*(country+.79*sweep+.19*drift)*(1.-.91*sheet);
     var substrate=mix(bedrock,pigment,.87);
     let outcrop=smoothstep(.099,.47,grade+.04*drift)*smoothstep(270.,1590.,h);
     if outcrop>.001 {
@@ -1348,24 +1368,25 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         substrate=mix(substrate,granite,outcrop*.69);
     }
     if farm>.001 {
-        let tilled=field_parcels(ll,world,drift,mpp,grass);
+        let tilled=field_parcels(ll,world,drift,mpp,pasture);
         let group=smoothstep(-.59,.21,.56*drift+sweep+.41*country);
         substrate=mix(substrate,mix(loam,tilled,.22+.64*group),.90*farm);
     }
     var material=mix(substrate,glint,snow);
     if land.forest>.035 && mpp<163. {
         let stand_shape=forest_patch(world);
-        let stand=smoothstep(.38,.66,stand_shape.x)*smoothstep(.035,.78,land.forest)
+        let packing=forest_packing(stand_shape);
+        let stand=packing*mix(.62,1.,packing)*smoothstep(.035,.78,land.forest)
             *(1.-smoothstep(75.,163.,mpp))*(1.-farm)*(1.-ice);
-        let under=mix(deep*.74,vec3f(.358,.453,.449),snow);
-        material=mix(material,under,stand*mix(.42,.69,snow));
+        let under=mix(deep*mix(.91,.77,stand_shape.y),vec3f(.358,.453,.449),snow);
+        material=mix(material,under,stand*mix(.56,.69,snow));
     }
     let visible=1.-smoothstep(32.,79.,mpp);
     if visible>0. {
         let steppe=(1.-site.heat)*(1.-smoothstep(.48,.68,site.moisture))
             *(1.-smoothstep(55.,66.,abs(ll.y)));
         let resolved=ground_variants(material,world,land,w,farm,snow,drift,fine,wet,steppe);
-        material=mix(material,resolved,visible);
+        material=mix(material,resolved,visible*(1.-.79*sheet));
     }
     // Where the field layer fades out, mixing separately shaded woodland
     // into each mixed urban texel draws a dark rim around every cell.
@@ -1376,7 +1397,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // A thin winter cover should carry the valley's broad light through
     // isolated forest and built pixels. Keep the mapped undergrowth and
     // the alpine snowline; only reduce the colour jump on low ground.
-    let low_snow=plain*(1.-smoothstep(465.,1230.,h))*smoothstep(.08,.78,snow);
+    let low_snow=plain*(1.-smoothstep(465.,1230.,h))*smoothstep(.08,.78,snow)*(1.-sheet);
     let blanket=mix(vec3f(.739,.804,.821),valley_snow,.52+.28*sweep);
     let covered=mix(loam,valley_snow,snow);
     material=mix(material,covered,.91*transition*(1.-.69*low_snow));
@@ -1388,7 +1409,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let shading=clamp(1.+light*.86+ridge*.162+texture_relief,.54,1.31-.206*snow);
     let half_sun=normalize(LANDSCAPE_SUN+vec3f(0.,0.,1.));
     let spec=pow(max(0.,dot(normal,half_sun)),38.)*(.68+.54*fine);
-    let frost=alpine*snow;
+    let frost=alpine*snow*(1.-sheet);
     let sky_fill=smoothstep(.03,.39,-light)*(.59+.41*snow);
     let lit=material*(shading+.085*sharp*ridge)*mix(vec3f(1.),vec3f(.86,.979,1.17),sky_fill);
     let detail=vec3f(.13,.142,.154)*spec-vec3f(.068,.053,.038);
@@ -1512,8 +1533,9 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let face=smoothstep(.022,.168,grade);
         let plane=ground_field(world.zxy*(EARTH/max(8730.,67.*mpp)));
         let slip=ground_field(world.yzx*(EARTH/max(2630.,26.*mpp))+.7*plane);
-        let pressure=smoothstep(-.08,.48,plane+.52*slip+.19*valley);
-        let open=mix(.086,.87,pressure)*(1.-.54*mineral);
+        let rake=clamp(-dot(tilt,LANDSCAPE_SUN.xy)*4.,-.32,.32);
+        let pressure=smoothstep(-.08,.48,plane+.52*slip+.13*valley+rake);
+        let open=mix(.086,.87,pressure)*(1.-.54*mineral)*(1.-.42*farm_site.y);
         let load=oil_dry(water)*(1.-.48*cover.urban)*(1.-.39*farm)*mix(open,1.,face);
         return clamp(mix(lit,paint,load),vec3f(0.),vec3f(1.));
     }

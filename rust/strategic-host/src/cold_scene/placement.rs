@@ -1032,6 +1032,16 @@ impl<'a> Plan<'a> {
             .filter(|(line, _)| corridor(up, *line) < reach + 500.)
             .collect();
         let phase = rng.next() * 6.28;
+        // Both preview and infill use the same local frame. Follow an
+        // existing approach when possible, even in a single-core town.
+        let entry = layout.gates.iter()
+            .map(|&(p, _, _)| project(radial(p) - up) * EARTH)
+            .filter(|p| p.length_squared() > 1.)
+            .min_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
+            .map(|v| v.normalize())
+            .unwrap_or_else(|| DVec2::from_angle(phase));
+        let rectilinear = matches!(culture, "east_asia" | "americas_frontier");
+        let depth = [0., 0.93, 0.88, 0.85, 0.80, 0.76][tier as usize];
         let colors = palette(city, origin);
         let mut ground =
             crate::terrain::District::new(origin, reach, radius + spread * 0.62, tier, colors);
@@ -1101,36 +1111,35 @@ impl<'a> Plan<'a> {
             }
             let (gap, tangent, rail) = nearest;
             let bend = (d.x / 880. + phase).sin() * 0.35 + (d.y / 1230. - phase).cos() * 0.46;
-            let bearing = local.y.atan2(local.x);
-            let spoke = ((bearing + phase) * 4. + distance * 0.00038 + bend)
-                .sin()
-                .abs();
-            let along = (1. - spoke).powi(4).max(1. - (gap / 510.).min(1.));
-            let fringe = t - 0.52 * along + bend * 0.23;
+            // Independent rows follow the approach and the local block
+            // orientation. Do not cut equal-angle gaps around the centre.
+            let along = local.dot(entry) / radius;
+            let across = local.perp_dot(entry) / (radius * depth);
+            let block_depth = if rectilinear {
+                along.abs().max(across.abs()) + 0.36 * along.abs().min(across.abs())
+            } else {
+                along.hypot(across)
+            };
+            let pocket = (along * 5.2 + phase + bend).cos() * 0.13
+                + (across * 3.7 - phase).sin() * 0.11;
+            let corridor = 1. - (gap / 510.).min(1.);
+            let fringe = block_depth + bend * 0.24 + pocket - 0.41 * corridor;
             let surveyed = mask.is_some_and(|m| m.built_at(p, INNER_WIDTH));
             let density = if t < 0.54 {
                 1.
             } else if surveyed {
                 0.89
             } else {
-                1. - camera::smooth(0.58, 1.40, fringe)
+                1. - camera::smooth(0.60, 1.39, fringe)
             };
             if rng.next() > density * density || gap < 28. {
                 continue;
             }
-            let mid = t > 0.58 && t < 1.08;
-            if mid
-                && !surveyed
-                && if tier <= 2 {
-                    spoke * distance < 130. || bend > 0.56
-                } else {
-                    spoke * distance < 60. || bend > 0.68
-                }
-            {
+            if t > 0.58 && !surveyed && bend + pocket > 0.62 + 0.22 * corridor {
                 continue;
             }
             let roll = rng.next();
-            let outer = t > 1.02 && !surveyed;
+            let outer = t > 0.78 && fringe > 0.97 && !surveyed;
             let asset = if rail && gap < 340. && plants > 0 && roll < 0.4 {
                 factory
             } else if outer {
@@ -1166,12 +1175,16 @@ impl<'a> Plan<'a> {
                 tangent
             } else if let Some((_, previous, _)) = next {
                 previous
-            } else if along > 0.48 {
-                DVec2::from_angle(bearing - distance * 0.000095)
+            } else if rectilinear {
+                DVec2::from_angle(0.31 * bend + 0.75 * pocket)
+                    .rotate(if pocket > 0. { entry } else { entry.perp() })
             } else {
-                DVec2::from_angle(phase + bend + 0.23 * (d.dot(DVec2::new(0.0017, 0.0009))).sin())
+                DVec2::from_angle(bend + pocket).rotate(entry)
             };
             let axis = DVec2::from_angle((rng.next() - 0.5) * 0.13).rotate(bank.unwrap_or(flow));
+            if outer && asset != factory && self.steep_drop(p, axis, e * scale)? {
+                continue;
+            }
             if !self.place_plot(asset, p, axis, MAX_MPP, scale, false, true)? {
                 continue;
             }
@@ -1179,7 +1192,7 @@ impl<'a> Plan<'a> {
                 plants -= 1;
             }
             let pose = self.instances.last_mut().unwrap();
-            let band = (t * 3.).floor().min(4.);
+            let band = (2.6 * t + 0.4 * fringe).clamp(0., 4.);
             let roof = f64::from(block.bounds.max[1]) * INNER_WIDTH / 10.;
             pose.roof = roof * (0.94 + 0.06 * rng.next() - band * 0.068)
                 / (scale * f64::from(asset.bounds.max[1]));
@@ -1203,13 +1216,14 @@ impl<'a> Plan<'a> {
                 let mut extend = |f: DVec2, count: u8| {
                     let heading = DVec2::from_angle((rng.next() - 0.5) * 0.105).rotate(f);
                     let displacement =
-                        heading.perp() * (width * 0.5 + INNER_WIDTH * (0.51 + 0.055 * rng.next()));
+                        heading.perp() * (width * 0.5 + INNER_WIDTH * (0.51 + 0.12 * rng.next()))
+                        + heading * (pocket * INNER_WIDTH * 0.44);
                     frontage.push((d + displacement, heading, count));
                 };
                 match next {
                     None => {
-                        extend(axis, 2);
-                        extend(-axis, 3);
+                        extend(axis, if pocket > 0.11 { 1 } else { 2 });
+                        extend(-axis, if tier >= 4 || pocket < -0.08 { 1 } else { 3 });
                     }
                     Some((_, prev, n)) if n > 1 => {
                         extend(if prev.dot(axis) < 0. { -axis } else { axis }, n - 1)

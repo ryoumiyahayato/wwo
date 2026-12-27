@@ -189,10 +189,17 @@ impl Site<'_> {
         Ok(roads)
     }
 
-    fn radial(&self, radius: f64, heading: f64, large: bool) -> io::Result<(DVec2, Vec<Edge>)> {
-        let n = if large { 20 } else { 10 };
+    fn radial(&self, radius: f64, heading: f64, tier: u8) -> io::Result<(DVec2, Vec<Edge>)> {
+        let large = tier <= 2;
+        let n: usize = [0, 20, 16, 10, 9, 9][tier as usize];
+        let trunks = if tier <= 3 { 4 } else { 3 };
+        let step = std::f64::consts::TAU / n as f64;
         let directions: Vec<_> = (0..n)
-            .map(|i| DVec2::from_angle(heading + std::f64::consts::TAU * i as f64 / n as f64))
+            .map(|i| {
+                let turn = step * i as f64;
+                let skew = 0.15 * (2. * turn + heading).sin() + 0.09 * (3. * turn).sin();
+                DVec2::from_angle(heading + turn + skew * step)
+            })
             .collect();
         let mut hub = DVec2::ZERO;
         let mut best = (false, 0);
@@ -229,6 +236,14 @@ impl Site<'_> {
             }
         }
         let (_, outer) = bounds(self.plots.iter().map(|p| p.distance(hub)), radius);
+        // The preview already clips house footprints to land. A plot
+        // supports its own street most strongly and adjacent ones less.
+        let support: Vec<_> = directions.iter().map(|&axis| {
+            self.plots.iter().map(|&p| {
+                let v = p - hub;
+                v.dot(axis) - 0.77 * v.perp_dot(axis).abs()
+            }).fold(0., f64::max).min(outer)
+        }).collect();
         let belts = if large {
             1 + ((outer - inner) / 1320.).round().max(1.) as usize
         } else {
@@ -237,26 +252,47 @@ impl Site<'_> {
         let mut rims = Vec::new();
         let mut roads = Vec::new();
         for i in 0..belts {
-            let r = inner + (outer - inner) * i as f64 / (belts - 1).max(1) as f64;
-            let rim: Vec<_> = directions.iter().map(|d| hub + *d * r).collect();
-            for (start, &p) in rim.iter().enumerate() {
-                if !self.dry(p)? {
-                    continue;
-                }
+            let t = i as f64 / (belts - 1).max(1) as f64;
+            let r = inner + (outer - inner) * t;
+            let rim: Vec<_> = directions.iter().enumerate().map(|(k, &axis)| {
+                let reach = 0.5 * support[k]
+                    + 0.25 * (support[(k+n-1)%n] + support[(k+1)%n]);
+                let setback = ((outer - reach) / outer).min(0.58);
+                let length = r * (1. - setback * (0.64 + t * 0.24));
+                let drift = (heading + k as f64 * step * 2. + i as f64 * 1.32).sin();
+                hub + axis * length + axis.perp() * drift * r.min(1550.) * 0.105
+            }).collect();
+            // Leave the least supported part of a suburban circuit open.
+            // All remaining junctions share exactly the same corner points.
+            let skip = if large { 2 + i.min(2) } else { 2 };
+            let weakest = (0..n).min_by(|&a, &b| {
+                let reach = |k: usize| support[k] + support[(k + skip) % n] + support[(k + skip/2) % n];
+                reach(a).total_cmp(&reach(b))
+            }).unwrap();
+            let first = (weakest + skip) % n;
+            if self.dry(rim[first])? && self.dry(rim[weakest])? {
                 self.street(
                     &mut roads,
-                    rim.iter().cycle().skip(start).take(n + 1).copied(),
-                    if i + 1 == belts && large { 800. } else { 1150. },
+                    rim.iter().cycle().skip(first).take(n - skip + 1).copied(),
+                    if i + 1 == belts && large { 720. } else { 950. },
                 )?;
-                break;
+            } else {
+                // The shore already interrupts this street. Let the usual
+                // span and junction checks choose the usable portion.
+                for (start, &p) in rim.iter().enumerate() {
+                    if self.dry(p)? {
+                        self.street(&mut roads, rim.iter().cycle().skip(start).take(n + 1).copied(), 950.)?;
+                        break;
+                    }
+                }
             }
             rims.push(rim);
         }
-        // Five primary spokes meet at 72 degrees. Intermediate avenues
-        // start on a belt, leaving the centre free of acute junctions.
+        // Only primary streets reach the centre. Neighbourhood streets
+        // begin on different cross streets rather than radiating from it.
         for i in 0..n {
-            let primary = i % (n / 5) == 0;
-            let first = if primary || i % 2 == 0 { 0 } else { 2 };
+            let primary = (0..trunks).any(|j| i == j * n / trunks);
+            let first = if primary || i % 3 == 1 { 0 } else { 1 + i % 2 };
             let start = primary.then_some(hub).into_iter();
             self.street(
                 &mut roads,
@@ -602,8 +638,11 @@ impl Plan<'_> {
                 (hub, grid)
             }
             _ => {
-                let heading = gates.first().map_or(0., |(v, _, _)| v.y.atan2(v.x));
-                site.radial(radius * 0.63, heading, tier <= 2)?
+                let heading = gates.first().map_or_else(
+                    || f64::from(seed(city)) * (std::f64::consts::TAU / f64::from(u32::MAX)),
+                    |(v, _, _)| v.y.atan2(v.x),
+                );
+                site.radial(radius * 0.63, heading, tier)?
             }
         };
         join_banks(&site, &mut roads)?;

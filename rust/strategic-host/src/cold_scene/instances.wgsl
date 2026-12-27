@@ -148,19 +148,24 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let value = dot(color.rgb,vec3f(.2126,.7152,.0722));
         let wall = mix(vec3f(.62,.55,.455),paving,.29)*(.79+.65*value);
         let stone = mix(wall,paving,smoothstep(.25,.85,normal.y));
-        let paint = mix(stone,roof,upper);
+        // Keep the roof planes subordinate to the named sites. A cool
+        // return and a narrower warm facet follow the authored normals.
+        let plane=smoothstep(-.31,.87,sun);
+        let slate=roof*mix(vec3f(.76,.83,.93),vec3f(.96,.936,.87),plane);
+        let paint = mix(stone,slate,upper);
         let skylight=mix(vec3f(.83,.89,.98),vec3f(1.05,1.01,.93),smoothstep(-.57,.55,sun));
         shaded = pow(paint*skylight*(.70+.34*sun+.165*ao),vec3f(2.2));
     } else if site {
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
         let value = dot(paint,vec3f(.2126,.7152,.0722));
         let side=smoothstep(-.55,.68,sun);
-        let tone = .56+.74*(value-.42)+.32*(side-.36)+.39*(ao-1.);
+        let tone = .56+.67*(value-.42)+.46*(side-.31)+.35*(ao-1.);
         let slope = smoothstep(.32,.87,normal.y);
-        let bounce=mix(vec3f(.79,.88,1.03),vec3f(1.10,1.034,.88),max(slope,side));
-        let cornice=(.55*side+.45*slope)*smoothstep(.65,1.,ao);
+        let bounce=mix(vec3f(.71,.84,1.06),vec3f(1.08,1.024,.91),max(.68*slope,side));
+        let cornice=(.67*side+.33*slope)*smoothstep(.65,1.,ao);
         let finish=paint*bounce*(max(.04,tone)/max(.09,value));
-        shaded = pow(min(vec3f(.98),finish+cornice*vec3f(.126,.109,.075)),vec3f(2.2));
+        let edge=mix(vec3f(.052,.077,.108),vec3f(.172,.141,.087),side);
+        shaded = pow(min(vec3f(.98),finish+cornice*edge),vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
     return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture),height);

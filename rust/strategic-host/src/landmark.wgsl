@@ -121,7 +121,14 @@ fn shade_model(input: Output, metre_dx: vec3f, metre_dy: vec3f) -> vec4f {
     let sun = normalize(vec3f(-0.38, 0.84, 0.39));
     let light = 0.46 + 0.54 * max(0., dot(normalize(input.normal), sun));
     var linear = clamp(input.color.rgb * light, vec3f(0.), vec3f(1.));
-    if input.city_material.x>0.5 {
+    if input.city_material.x<0. {
+        // AUTHORED_LANDMARK in render.rs. Collect warm light on the
+        // raised facets while keeping the original vertex pigments.
+        let side=smoothstep(.46,.91,light);
+        let lit_face=mix(vec3f(.72,.84,1.12),vec3f(1.32,1.19,.96),side);
+        let return_light=vec3f(.049,.036,.017)*side*side;
+        linear=min(linear*lit_face+return_light,vec3f(.956));
+    } else if input.city_material.x>0.5 {
         let axis=abs(input.normal);
         let roof=axis.y>.37;
         let side=axis.x>axis.z;
@@ -146,7 +153,10 @@ fn shade_model(input: Output, metre_dx: vec3f, metre_dy: vec3f) -> vec4f {
         let pigment=clamp(dot(input.color.rgb,luma)-select(.35,.25,roof),-.19,.20);
         let slate=select(vec3f(.038,.023,.0),vec3f(.008,.009,.017),paris);
         let finish=palette*(1.+grain*mix(.72,.22,middle))+pigment*.19+slate*pigment;
-        linear=pow(clamp(finish,vec3f(.02),vec3f(1.)),vec3f(2.2))*mix(.91,1.08,light);
+        let facing=smoothstep(.48,.98,light);
+        let plane=mix(vec3f(.81,.87,.96),vec3f(1.,.976,.91),facing);
+        let wash=select(vec3f(1.),plane,roof);
+        linear=pow(clamp(finish*wash,vec3f(.02),vec3f(1.)),vec3f(2.2))*mix(.91,1.08,light);
     }
     let srgb = select(linear * 12.92, 1.055 * pow(linear, vec3f(1. / 2.4)) - 0.055, linear > vec3f(0.0031308));
     return vec4f(srgb, input.color.a);
