@@ -1,0 +1,110 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "x6": "https://archive.org/details/blue-book-mauritius-1899/page/n455/mode/1up"
+  },
+  "reference_scope_zh": "1899年毛里求斯蓝皮书按字母与页号定位，殖民部1900年版按印刷页。1899年年报所列职务不保证1900年元旦仍在任。据纳什报告，分开记录引种、推广和使用。与industry/mauritius_cane_research.tsv同源。作者并非据此被认定为发明人。",
+  "records": [
+    {
+      "record_id": "history:mu_seedlings",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "甘蔗实生苗选育与宿根表现观察",
+      "report_year": 1899,
+      "stage": "local_trials",
+      "organization_ids": [],
+      "report_author_id": "person:historical_mu_frederic_nash",
+      "scope_zh": "当地已成千培育实生苗。若干编号品系有望替代老品种，尚无各品系面积。",
+      "selection_numbers": [
+        33,
+        87,
+        37,
+        131,
+        133,
+        30
+      ],
+      "source_ids": [
+        "x6"
+      ]
+    },
+    {
+      "record_id": "history:mu_big_tana",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "大塔纳蔗种引进",
+      "report_year": 1899,
+      "stage": "imported_variety",
+      "organization_ids": [],
+      "report_author_id": "person:historical_mu_frederic_nash",
+      "scope_zh": "报告列为近期引入的品种，未给引入日期或原产地。",
+      "name_original": "Big Tana",
+      "source_ids": [
+        "x6"
+      ]
+    },
+    {
+      "record_id": "history:mu_plant_distribution",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "甘蔗品种推广",
+      "report_year": 1899,
+      "stage": "extension_service",
+      "organization_ids": [
+        "organization:mu_royal_gardens",
+        "organization:mu_station_agronomique"
+      ],
+      "report_author_id": "person:historical_mu_frederic_nash",
+      "scope_zh": "两机构向种植者介绍品种。未把所有实生苗和引种归为两机构自行育成。",
+      "source_ids": [
+        "x6"
+      ]
+    },
+    {
+      "record_id": "history:mu_soil_service",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "土壤分析和栽培指导",
+      "report_year": 1899,
+      "stage": "advisory_service",
+      "organization_ids": [
+        "organization:mu_station_agronomique"
+      ],
+      "report_author_id": "person:historical_mu_frederic_nash",
+      "scope_zh": "试验站已提供分析与建议，作者认为种植者使用仍有限。",
+      "source_ids": [
+        "x6"
+      ]
+    },
+    {
+      "record_id": "history:mu_crystallization",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "糖膏动态结晶",
+      "report_year": 1899,
+      "stage": "industrial_application",
+      "organization_ids": [],
+      "report_author_id": "person:historical_mu_frederic_nash",
+      "scope_zh": "三家庄园安装，报告称爪哇已广泛采用。未明确发明地或设备来源。作者所述回收率与优质糖占比改善未给具体数值。",
+      "estates_with_plant": 3,
+      "source_ids": [
+        "x6"
+      ]
+    },
+    {
+      "record_id": "history:mu_large_factory",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "大型糖厂集中生产方案",
+      "report_year": 1899,
+      "stage": "proposal",
+      "organization_ids": [],
+      "report_author_id": "person:historical_mu_frederic_nash",
+      "scope_zh": "建设能产五千吨以上糖的大型机械化工厂是报告建议。未注明吨制或生产周期，非现有产能。",
+      "proposed_minimum_tons": 5000,
+      "source_ids": [
+        "x6"
+      ]
+    }
+  ]
+}

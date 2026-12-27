@@ -1,0 +1,212 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "e2": "https://archive.org/details/blue-book-mauritius-1899/page/n91/mode/1up",
+    "e4": "https://archive.org/details/blue-book-mauritius-1899/page/n93/mode/1up",
+    "j1": "https://archive.org/details/blue-book-mauritius-1899/page/n128/mode/1up",
+    "k1": "https://archive.org/details/blue-book-mauritius-1899/page/n132/mode/1up",
+    "l1": "https://archive.org/details/blue-book-mauritius-1899/page/n172/mode/1up",
+    "l2": "https://archive.org/details/blue-book-mauritius-1899/page/n173/mode/1up",
+    "x6": "https://archive.org/details/blue-book-mauritius-1899/page/n455/mode/1up",
+    "cl159": "https://archive.org/details/colonial-office-list-1900/page/n251/mode/1up",
+    "cl163": "https://archive.org/details/colonial-office-list-1900/page/n255/mode/1up",
+    "bower": "https://en.wikipedia.org/wiki/Graham_Bower",
+    "bowergaz": "https://www.thegazette.co.uk/London/issue/27002/page/5321/data.pdf",
+    "coke": "https://en.wikipedia.org/wiki/John_Talbot_Coke",
+    "pigg": "https://en.wikipedia.org/wiki/Francis_Taylor_Piggott",
+    "naz": "https://en.wikipedia.org/wiki/Virgile_Naz",
+    "newt": "https://en.wikipedia.org/wiki/William_Newton_(Mauritian_politician)",
+    "muwn2": "https://www.lemauricien.com/actualites/magazine/histoire-les-premi%C3%A8res-%C3%A9lections-g%C3%A9n%C3%A9rales-opposent-oligarques-et-d%C3%A9mocrates/131649/",
+    "muwn7": "https://histoiresmauriciennes.com/sir-william-newton-instaurateur-de-la-premiere-democratie-mauricienne/",
+    "muwn19": "https://defimedia.info/william-newton-et-john-pope-hennessy-precurseurs-de-la-democratie-mauricienne"
+  },
+  "reference_scope_zh": "1899年毛里求斯蓝皮书按字母与页号定位，殖民部1900年版按印刷页。1899年年报所列职务不保证1900年元旦仍在任。本地任职以册中日期为准。传记所列后期身份不作开局职务。",
+  "people": [
+    {
+      "person_id": "person:historical_mu_john_talbot_coke",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "John Talbot Coke",
+      "name_zh": "约翰·塔尔博特·科克",
+      "reported_offices": [
+        {
+          "organization_id": "organization:mu_executive",
+          "title_zh": "驻军长官"
+        },
+        {
+          "organization_id": "organization:mu_government_council",
+          "title_zh": "驻军长官"
+        }
+      ],
+      "birth_date": "1841-08-09",
+      "death_date": "1912-02-02",
+      "birth_place": "Trusley Manor",
+      "career_to_opening_zh": "受教于哈罗，1859年任军官。1899年12月1日赴南非执行特别任务，毛里求斯驻军由杰塞普中校暂代。",
+      "scope_zh": "政府局和行政局均列本职，不能据此认定其元旦在岛。",
+      "source_ids": [
+        "coke",
+        "k1",
+        "cl163"
+      ]
+    },
+    {
+      "person_id": "person:historical_mu_graham_bower",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Graham John Bower",
+      "name_zh": "格雷厄姆·约翰·鲍尔",
+      "reported_offices": [
+        {
+          "organization_id": "organization:mu_executive",
+          "title_zh": "殖民司"
+        },
+        {
+          "organization_id": "organization:mu_government_council",
+          "title_zh": "殖民司"
+        }
+      ],
+      "birth_date": "1848",
+      "death_date": "1933",
+      "birth_place": "Ireland",
+      "career_to_opening_zh": "曾在皇家海军服役，后在南非高级专员署任职。",
+      "appointment_direction": "1898-09-05",
+      "appointment_as_recorded": "1898-11-30",
+      "annual_salary_rupees": 13500,
+      "scope_zh": "任命指示据英国官报，殖民司任职据L1，行政局与政府局各自始日见K1，不能取其中一个日期覆盖其他职务。",
+      "source_ids": [
+        "bower",
+        "bowergaz",
+        "k1",
+        "l1",
+        "l2"
+      ]
+    },
+    {
+      "person_id": "person:historical_mu_francis_piggott",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Francis Taylor Piggott",
+      "name_zh": "弗朗西斯·泰勒·皮戈特",
+      "reported_offices": [
+        {
+          "organization_id": "organization:mu_executive",
+          "title_zh": "检察及律政长官"
+        },
+        {
+          "organization_id": "organization:mu_government_council",
+          "title_zh": "检察及律政长官"
+        }
+      ],
+      "birth_date": "1852-04-25",
+      "death_date": "1925-03-12",
+      "career_to_opening_zh": "1874年取得律师资格，1887年受任日本首相伊藤博文的宪法顾问，1893年任白令海仲裁英方律师罗素的秘书。1895年代理毛里求斯首席法官。",
+      "scope_zh": "1905年香港任职在后。",
+      "source_ids": [
+        "pigg",
+        "k1",
+        "cl159"
+      ]
+    },
+    {
+      "person_id": "person:historical_mu_william_newton",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "William Newton",
+      "name_zh": "威廉·牛顿",
+      "reported_offices": [
+        {
+          "organization_id": "organization:mu_government_council",
+          "title_zh": "路易港民选议员"
+        },
+        {
+          "organization_id": "organization:mu_quatre_bornes",
+          "title_zh": "主席"
+        }
+      ],
+      "birth_date": "1842-03-14",
+      "death_date": "1915-06-15",
+      "birth_place": "Port Louis",
+      "career_to_opening_zh": "就读皇家学院后赴英学法，1882年出任农业商会法律顾问，参与扩大选举权的改革运动。",
+      "relations": [
+        {
+          "person_id": "person:historical_mu_virgile_naz",
+          "relation_zh": "共同支持议会改革",
+          "source_id": "muwn7"
+        }
+      ],
+      "scope_zh": "法文地方报道文字相近。1885年宪制变更与1886年初首次全岛选举分列，不据此推定首次当选年月。",
+      "source_ids": [
+        "newt",
+        "muwn7",
+        "muwn19",
+        "muwn2",
+        "k1",
+        "j1",
+        "e4"
+      ]
+    },
+    {
+      "person_id": "person:historical_mu_virgile_naz",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Virgile Naz",
+      "name_zh": "维尔日勒·纳兹",
+      "reported_offices": [
+        {
+          "organization_id": "organization:mu_government_council",
+          "title_zh": "委任议员"
+        },
+        {
+          "organization_id": "organization:mu_curepipe",
+          "title_zh": "主席"
+        },
+        {
+          "organization_id": "organization:civic_mauritius_chamber_agriculture",
+          "title_zh": "理事"
+        }
+      ],
+      "birth_date": "1825",
+      "death_date": "1901",
+      "birth_place": "Seychelles",
+      "career_to_opening_zh": "律师，曾任农业商会会长，参与牛顿推动的改革。1899年列居尔皮普市政委员会主席。",
+      "source_ids": [
+        "naz",
+        "muwn7",
+        "e2",
+        "e4",
+        "k1"
+      ]
+    },
+    {
+      "person_id": "person:historical_mu_frederic_nash",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Frederic William Llewellyn Nash",
+      "name_zh": "弗雷德里克·威廉·卢埃林·纳什",
+      "reported_offices": [
+        {
+          "organization_id": "organization:mu_government_council",
+          "title_zh": "委任议员"
+        },
+        {
+          "organization_id": "organization:civic_mauritius_chamber_agriculture",
+          "title_zh": "第二副会长"
+        }
+      ],
+      "also_listed_as": [
+        "F. W. L. Nash",
+        "F. Nash",
+        "Fred. Nash"
+      ],
+      "career_to_opening_zh": "曾任农业商会会长。以议员及前会长身份署名报告1899年甘蔗栽培和制糖。",
+      "scope_zh": "按议员名册和会职识别署名，未把报告所涉设备创新归于作者。",
+      "source_ids": [
+        "k1",
+        "cl159",
+        "e4",
+        "x6"
+      ]
+    }
+  ]
+}

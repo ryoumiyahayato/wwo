@@ -1,0 +1,501 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "e1": "https://archive.org/details/blue-book-mauritius-1899/page/n90/mode/1up",
+    "e2": "https://archive.org/details/blue-book-mauritius-1899/page/n91/mode/1up",
+    "e3": "https://archive.org/details/blue-book-mauritius-1899/page/n92/mode/1up",
+    "e4": "https://archive.org/details/blue-book-mauritius-1899/page/n93/mode/1up",
+    "i2": "https://archive.org/details/blue-book-mauritius-1899/page/n125/mode/1up",
+    "j1": "https://archive.org/details/blue-book-mauritius-1899/page/n128/mode/1up",
+    "k1": "https://archive.org/details/blue-book-mauritius-1899/page/n132/mode/1up",
+    "cl159": "https://archive.org/details/colonial-office-list-1900/page/n251/mode/1up",
+    "cl163": "https://archive.org/details/colonial-office-list-1900/page/n255/mode/1up",
+    "muchamber": "https://mauritius-chamber-of-agriculture.org/about-us/origin/",
+    "x6": "https://archive.org/details/blue-book-mauritius-1899/page/n455/mode/1up"
+  },
+  "reference_scope_zh": "1899年毛里求斯蓝皮书按字母与页号定位，殖民部1900年版按印刷页。1899年年报所列职务不保证1900年元旦仍在任。选区沿用人口统计分区键定位，不推定选区边界与统计分区相同。两局任职分别列日期。",
+  "organizations": [
+    {
+      "organization_id": "organization:civic_mauritius_chamber_agriculture",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Chamber of Agriculture",
+      "name_zh": "毛里求斯农业商会",
+      "kind": "business_network",
+      "incorporation_ordinance": "33 of 1884-85",
+      "funding_original": "Private subscriptions",
+      "approx_receipts_rupees": 6000,
+      "approx_expenditure_rupees": 6000,
+      "president": "L. de Rochecouste",
+      "first_vice_president": "C. Dumat",
+      "second_vice_president": {
+        "name_original": "F. Nash",
+        "person_id": "person:historical_mu_frederic_nash"
+      },
+      "treasurer": "G. Robinson",
+      "auditors": [
+        "R. Kœnig",
+        "A. Daruty de Grandpré"
+      ],
+      "council_as_printed": [
+        "W. T. A. Edwards",
+        "H. Leclézio",
+        "Sir V. Naz",
+        "G. Ritter",
+        "G. Aubin",
+        "Dr. F. Bour",
+        "P. L. Chastellier",
+        "Ate. de Chazal",
+        "A. Daruty de Grandpré",
+        "G. Guimbeau",
+        "Clle. Hardy",
+        "N. Harel",
+        "R. Kœnig",
+        "E. Montocchio",
+        "T. Mallac",
+        "J. Minty",
+        "E. de Rochecouste",
+        "A. Regnard",
+        "L. Souchon",
+        "A. Ulcoq"
+      ],
+      "secretary": "G. Bouic",
+      "scope_zh": "两位审计亦在20位理事之中。另计会长、两位副会长、财务及秘书共25名。会长已辞去大港区席位。农业报告署名Fred. Nash，称曾任会长。",
+      "source_ids": [
+        "e3",
+        "e4",
+        "muchamber",
+        "x6",
+        "j1"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_commerce",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Chamber of Commerce",
+      "name_zh": "毛里求斯商会",
+      "kind": "business_network",
+      "incorporation_ordinance": "29 of 1888",
+      "purpose_zh": "收集商情、联系有关机关与个人，拟定商事惯例并调解商事纠纷。",
+      "elected_annually": true,
+      "president": "Alexander Wemyss",
+      "vice_president": "Joseph Coutanceau",
+      "treasurer": "Aristide Régnard",
+      "secretary": "Charles Domergue",
+      "balance_1898_rupees": 2174.86,
+      "subscriptions_1899_rupees": 4080,
+      "expenditure_rupees": 4105.21,
+      "source_ids": [
+        "e3",
+        "e4"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_port_louis",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Municipal Corporation of the Town of Port Louis",
+      "name_zh": "路易港市政会",
+      "kind": "municipality",
+      "unit_id": "mu_district_port_louis",
+      "ordinance": "21 of 1851",
+      "mayor": "C. E. Thomy Pitot",
+      "deputy_mayor": "L. J. Pétricher",
+      "councillors_listed": 14,
+      "vacancies": 2,
+      "scope_zh": "议员经选举产生。总督从六名市政会成员的名单中选正副市长。",
+      "source_ids": [
+        "e1",
+        "e2"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_curepipe",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Board of Commissioners for the Town of Curepipe",
+      "name_zh": "居尔皮普市政委员会",
+      "kind": "municipal_board",
+      "ordinance": "12 of 1889",
+      "proclamation_number": 1,
+      "proclamation_date": "1899-01-05",
+      "president": {
+        "name_original": "Sir V. Naz",
+        "person_id": "person:historical_mu_virgile_naz"
+      },
+      "secretary": "Henri Robert",
+      "scope_zh": "委员由总督逐年委任。公告涉及该年组成，不取作机构创设日。",
+      "source_ids": [
+        "e1",
+        "e2",
+        "i2"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_beau_bassin",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Board of Commissioners for the Town of Beau Bassin and Rose Hill",
+      "name_zh": "博巴森与罗斯希尔市政委员会",
+      "kind": "municipal_board",
+      "ordinance": "31 of 1895",
+      "proclamation_number": 3,
+      "proclamation_date": "1899-01-05",
+      "president": {
+        "name_original": "A. Hugnin, junior"
+      },
+      "secretary": "Thomy Rousset",
+      "scope_zh": "委员由总督逐年委任。公告涉及该年组成，不取作机构创设日。",
+      "vacancies": 1,
+      "source_ids": [
+        "e1",
+        "e2",
+        "i2"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_quatre_bornes",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Board of Commissioners for Quatre Bornes",
+      "name_zh": "卡特勒博尔纳市政委员会",
+      "kind": "municipal_board",
+      "ordinance": "32 of 1895",
+      "proclamation_number": 2,
+      "proclamation_date": "1899-01-05",
+      "president": {
+        "name_original": "W. Newton",
+        "person_id": "person:historical_mu_william_newton"
+      },
+      "secretary": "H. Bouton",
+      "scope_zh": "委员由总督逐年委任。公告涉及该年组成，不取作机构创设日。",
+      "source_ids": [
+        "e3",
+        "e4",
+        "i2"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_executive",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Executive Council",
+      "name_zh": "毛里求斯行政局",
+      "kind": "executive_council",
+      "ex_officio": [
+        {
+          "name_original": "John Talbot Coke",
+          "person_id": "person:historical_mu_john_talbot_coke",
+          "office_original": "Officer in Command of the Troops",
+          "appointment_or_election": "1898-07-08",
+          "temporary_replacement": "Lieutenant-Colonel H. L. Jessep"
+        },
+        {
+          "name_original": "Graham John Bower",
+          "person_id": "person:historical_mu_graham_bower",
+          "office_original": "Colonial Secretary",
+          "appointment_or_election": "1898-12-01"
+        },
+        {
+          "name_original": "Francis Taylor Piggott",
+          "person_id": "person:historical_mu_francis_piggott",
+          "office_original": "Procureur and Advocate General",
+          "appointment_or_election": "1894-03-15"
+        },
+        {
+          "name_original": "James John Brown",
+          "office_original": "Receiver General",
+          "appointment_or_election": "1897-06-01"
+        },
+        {
+          "name_original": "George Royer Dick",
+          "office_original": "Auditor General",
+          "appointment_or_election": "1899-02-03"
+        }
+      ],
+      "from_elected_members": [
+        {
+          "name_original": "Wilbraham Tollemache Arthur Edwards",
+          "appointment": "1896-03-13"
+        },
+        {
+          "name_original": "Henry Leclézio",
+          "appointment": "1896-03-20"
+        }
+      ],
+      "scope_zh": "蓝皮书K1列五名官守成员和两位政府局民选议员。殖民部名录另将总督列首。科克1899年12月1日乘船赴南非，由杰塞普暂代。",
+      "source_ids": [
+        "k1",
+        "cl159",
+        "cl163"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_government_council",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Council of Government",
+      "name_zh": "毛里求斯政府局",
+      "kind": "legislative_council",
+      "president_and_ex_officio": [
+        {
+          "name_original": "Sir Charles Bruce",
+          "person_id": "person:historical_charles_bruce",
+          "office_original": "President",
+          "appointment_or_election": "1897-05-11",
+          "related_office_id": "office:colonial_mauritius_governor_and_commander_in_chief"
+        },
+        {
+          "name_original": "John Talbot Coke",
+          "person_id": "person:historical_mu_john_talbot_coke",
+          "office_original": "Officer in Command of the Troops",
+          "appointment_or_election": "1898-07-05",
+          "temporary_replacement": "Lieutenant-Colonel H. L. Jessep"
+        },
+        {
+          "name_original": "Graham John Bower",
+          "person_id": "person:historical_mu_graham_bower",
+          "office_original": "Colonial Secretary",
+          "appointment_or_election": "1898-12-02"
+        },
+        {
+          "name_original": "Francis Taylor Piggott",
+          "person_id": "person:historical_mu_francis_piggott",
+          "office_original": "Procureur and Advocate General",
+          "appointment_or_election": "1897-12-14"
+        },
+        {
+          "name_original": "James John Brown",
+          "office_original": "Receiver General",
+          "appointment_or_election": "1897-06-01"
+        },
+        {
+          "name_original": "George Royer Dick",
+          "office_original": "Auditor General",
+          "appointment_or_election": "1899-05-02"
+        },
+        {
+          "name_original": "George Lumgair",
+          "office_original": "Collector of Customs",
+          "appointment_or_election": "1897-06-01",
+          "temporary_replacement": "Silas Graves"
+        },
+        {
+          "name_original": "John Francis Trotter",
+          "office_original": "Protector of Immigrants",
+          "appointment_or_election": "1896-02-27"
+        },
+        {
+          "name_original": "Gustave de Coriolis",
+          "office_original": "Supt. of Public Works and Surveyor General",
+          "appointment_or_election": "1896-02-27"
+        }
+      ],
+      "elected_divisions": [
+        {
+          "division": 1,
+          "unit_id": "mu_district_port_louis",
+          "seats": 2,
+          "registered_electors_1899": 2525,
+          "last_general_election": "1896-01-27",
+          "voters_1896": 1843,
+          "members_reported_1899": [
+            {
+              "name_original": "William Newton",
+              "person_id": "person:historical_mu_william_newton"
+            },
+            {
+              "name_original": "Virgile Rohan"
+            }
+          ]
+        },
+        {
+          "division": 2,
+          "unit_id": "mu_district_pamplemousses",
+          "seats": 1,
+          "registered_electors_1899": 523,
+          "last_general_election": "1896-01-31",
+          "voters_1896": 464,
+          "members_reported_1899": [
+            {
+              "name_original": "Epaminondas Emile Sauzier"
+            }
+          ]
+        },
+        {
+          "division": 3,
+          "unit_id": "mu_district_riviere_du_rempart",
+          "seats": 1,
+          "registered_electors_1899": 173,
+          "last_general_election": "1896-01-24",
+          "unopposed_1896": true,
+          "members_reported_1899": [
+            {
+              "name_original": "Louis Edgar Antelme"
+            }
+          ]
+        },
+        {
+          "division": 4,
+          "unit_id": "mu_district_flacq",
+          "seats": 1,
+          "registered_electors_1899": 358,
+          "last_general_election": "1896-02-03",
+          "voters_1896": 340,
+          "members_reported_1899": [
+            {
+              "name_original": "Victor Louis Georges Bouchet"
+            }
+          ]
+        },
+        {
+          "division": 5,
+          "unit_id": "mu_district_grand_port",
+          "seats": 1,
+          "registered_electors_1899": 553,
+          "last_general_election": "1896-01-30",
+          "voters_1896": 490,
+          "members_reported_1899": [
+            {
+              "name_original": "Gaston Gébert",
+              "by_election": "1899-08-02"
+            }
+          ]
+        },
+        {
+          "division": 6,
+          "unit_id": "mu_district_savanne",
+          "seats": 1,
+          "registered_electors_1899": 422,
+          "last_general_election": "1896-02-04",
+          "voters_1896": 366,
+          "members_reported_1899": [
+            {
+              "name_original": "Wilbraham Tollemache Arthur Edwards"
+            }
+          ]
+        },
+        {
+          "division": 7,
+          "unit_id": "mu_district_black_river",
+          "seats": 1,
+          "registered_electors_1899": 136,
+          "last_general_election": "1896-02-07",
+          "voters_1896": 117,
+          "members_reported_1899": [
+            {
+              "name_original": "Vincent Geffroy"
+            }
+          ]
+        },
+        {
+          "division": 8,
+          "unit_id": "mu_district_plaines_wilhems",
+          "seats": 1,
+          "registered_electors_1899": 1153,
+          "last_general_election": "1896-01-29",
+          "voters_1896": 946,
+          "members_reported_1899": [
+            {
+              "name_original": "George Guibert"
+            }
+          ]
+        },
+        {
+          "division": 9,
+          "unit_id": "mu_district_moka",
+          "seats": 1,
+          "registered_electors_1899": 168,
+          "last_general_election": "1896-01-23",
+          "unopposed_1896": true,
+          "members_reported_1899": [
+            {
+              "name_original": "Henry Leclézio"
+            }
+          ]
+        }
+      ],
+      "nominated": [
+        {
+          "name_original": "Ambrose Povah Ambrose",
+          "appointed": "1896-03-26"
+        },
+        {
+          "name_original": "Edgar Aubert",
+          "appointed": "1896-03-26"
+        },
+        {
+          "name_original": "Evenor Chastellier",
+          "appointed": "1896-03-26"
+        },
+        {
+          "name_original": "Gustave Albert Ritter",
+          "appointed": "1896-03-26"
+        },
+        {
+          "name_original": "George Robinson",
+          "appointed": "1896-03-26"
+        },
+        {
+          "name_original": "Louis Rouillard",
+          "appointed": "1896-03-26"
+        },
+        {
+          "name_original": "Virgile Naz",
+          "person_id": "person:historical_mu_virgile_naz",
+          "appointed": "1896-11-03",
+          "confirmed": "1896-12-26"
+        },
+        {
+          "name_original": "Frederic William Llewellyn Nash",
+          "person_id": "person:historical_mu_frederic_nash",
+          "appointed": "1899-05-02",
+          "confirmed": "1899-07-19"
+        },
+        {
+          "name_original": "Louis Seïde Rathier du Vergé",
+          "appointed": "1899-09-11",
+          "took_seat": "1899-10-24"
+        }
+      ],
+      "registered_electors_1899": 6011,
+      "voters_at_1896_general_election": 4566,
+      "scope_zh": "J1上次大选投票者与1899年登记选民非同一时期。朗盖尔休假由格雷夫斯代理，科克外调。两位代理的离任日不详。",
+      "source_ids": [
+        "j1",
+        "k1",
+        "cl159",
+        "cl163"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_royal_gardens",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Royal Gardens",
+      "name_zh": "毛里求斯皇家植物园",
+      "kind": "botanical_garden",
+      "seat_original": "Pamplemousses",
+      "unit_id": "mu_district_pamplemousses",
+      "related_locator": "resources/mauritius_district_locators.tsv",
+      "source_ids": [
+        "x6"
+      ]
+    },
+    {
+      "organization_id": "organization:mu_station_agronomique",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_original": "Station Agronomique",
+      "name_zh": "毛里求斯农学试验站",
+      "kind": "agricultural_station",
+      "seat_original": "Réduit",
+      "related_return": "industry/mauritius_cane_research.tsv",
+      "source_ids": [
+        "x6"
+      ]
+    }
+  ]
+}

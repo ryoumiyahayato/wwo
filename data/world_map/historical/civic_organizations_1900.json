@@ -8569,8 +8569,8 @@
       "organization_kind": "Syndicate",
       "ideology_tag": "agrarian",
       "legality": "legal",
-      "initial_members_estimate": 32,
-      "opening_note": "糖业种植者与生产商共同协调农业利益，区别于岛上的一般商会。",
+      "initial_members_estimate": 25,
+      "opening_note": "岛上的种植者和制糖业者通过农业商会协调生产事务，以私人认捐维持会务。",
       "polity": "cshapes_gw_590",
       "continent": "Africa",
       "id": "organization:civic_mauritius_chamber_agriculture",
@@ -8592,7 +8592,11 @@
       "source": [
         {
           "url": "https://mauritius-chamber-of-agriculture.org/about-us/origin/",
-          "claim": "Mauritius Chamber of Agriculture 会史说明糖业经营者的组织需求，并记载该会于1853年成立。"
+          "claim": "农业界代表于1853年11月16日集会筹组农业协会。会史以1893年为正式采用农业商会名称之年。"
+        },
+        {
+          "url": "https://archive.org/details/blue-book-mauritius-1899/page/n92/mode/2up",
+          "claim": "1899年毛里求斯蓝皮书E3至E4列私人认捐、会长与两名副会长、财务、两名审计、二十名理事及秘书。两名审计亦为理事，按去重后具名管理人员估计核心参与者，非全会会员总数。"
         }
       ],
       "entity_form": "business_network",

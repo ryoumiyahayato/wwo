@@ -1,0 +1,78 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "sources": {
+    "muchamber": "https://mauritius-chamber-of-agriculture.org/about-us/origin/",
+    "e3": "https://archive.org/details/blue-book-mauritius-1899/page/n92/mode/1up",
+    "muwn2": "https://www.lemauricien.com/actualites/magazine/histoire-les-premi%C3%A8res-%C3%A9lections-g%C3%A9n%C3%A9rales-opposent-oligarques-et-d%C3%A9mocrates/131649/",
+    "j1": "https://archive.org/details/blue-book-mauritius-1899/page/n128/mode/1up",
+    "k1": "https://archive.org/details/blue-book-mauritius-1899/page/n132/mode/1up"
+  },
+  "reference_scope_zh": "1899年毛里求斯蓝皮书按字母与页号定位，殖民部1900年版按印刷页。1899年年报所列职务不保证1900年元旦仍在任。法律、选举与机构沿革各据本条日期。",
+  "records": [
+    {
+      "record_id": "history:mu_ag_society",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "毛里求斯农业协会创设",
+      "date": "1853-11-16",
+      "stage": "formation",
+      "organization_ids": [
+        "organization:civic_mauritius_chamber_agriculture"
+      ],
+      "scope_zh": "约三百人集会，选设三十人的管理委员会，初期以农业商会称委员会。",
+      "source_ids": [
+        "muchamber"
+      ]
+    },
+    {
+      "record_id": "history:mu_ag_name",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "毛里求斯农业商会正式定名",
+      "date": "1893",
+      "stage": "renaming",
+      "organization_ids": [
+        "organization:civic_mauritius_chamber_agriculture"
+      ],
+      "scope_zh": "沿革称1893年正式定名，法人依据另为1884至1885年第33号条例。",
+      "source_ids": [
+        "muchamber",
+        "e3"
+      ]
+    },
+    {
+      "record_id": "history:mu_first_elections",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "毛里求斯首次全岛议会选举",
+      "date": "1886-01-11",
+      "stage": "election",
+      "organization_ids": [
+        "organization:mu_government_council"
+      ],
+      "scope_zh": "按当地报道所引政府公报及选举史。投票按选区分日，仅限符合资格的选民。",
+      "through": "1886-01-20",
+      "source_ids": [
+        "muwn2"
+      ]
+    },
+    {
+      "record_id": "history:mu_grand_port_poll",
+      "task_id": "cshapes_gw_590",
+      "polity_id": "cshapes_gw_590",
+      "name_zh": "大港区补选",
+      "date": "1899-08-02",
+      "stage": "by_election",
+      "organization_ids": [
+        "organization:mu_government_council"
+      ],
+      "scope_zh": "L. de Rochecouste 辞任，Gaston Gébert 经补选接任。",
+      "unit_id": "mu_district_grand_port",
+      "source_ids": [
+        "j1",
+        "k1"
+      ]
+    }
+  ]
+}

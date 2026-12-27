@@ -195,3 +195,11 @@
 `organizations/mauritius_friendly_societies.json` 依[1898](https://archive.org/details/blue-book-mauritius-1898/page/n319/mode/1up)、[1899](https://archive.org/details/blue-book-mauritius-1899/page/n311/mode/1up)、[1900](https://archive.org/details/blue-book-mauritius-1900/page/n307/mode/1up)三期蓝皮书R2列11家组织、32个年度回报。公共工程署工人互助会的44名会员另有亲属42名、子女105名。公务员遗属基金与公务员互助会分立，前者的所据条例年份有两说，修正条例见[1899年I1第32项](https://archive.org/details/blue-book-mauritius-1899/page/n124/mode/1up)。
 
 Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后两期改列1899年1月31日的法人特许，见[I2第9项](https://archive.org/details/blue-book-mauritius-1899/page/n125/mode/1up)。只按同名回报存录，不取后一个日期作活动起点。会名无法核定汉字原名的仅存原刊拼法。互助宗旨和会员数不提供正式组织所需的政治与职业分类。
+
+## 毛里求斯两局、商会和农学活动
+
+四表 `mauritius_councils.json` 列10个机构、6份人物资料、4个沿革节点和6条技术资料。机构有一处沿用正式农业商会、两处沿用产业表的皇家植物园和农学试验站，另七处为本批候选。查尔斯·布鲁斯直接引用先前总督名册。罗列委员、审计及代理人时保留未建人物的印本姓名。
+
+- [1899年蓝皮书E1至E4](https://archive.org/details/blue-book-mauritius-1899/page/n90/mode/1up)分列路易港市政会、三个市政委员会、商会、农业商会的法源和管理名单。农业商会的二十名理事含两位审计员。另有会长、两名副会长、财务和秘书。[E4](https://archive.org/details/blue-book-mauritius-1899/page/n93/mode/1up)据此为正式 `civic_organizations_1900.json` 的业务协调人员估计提供25人的依据，替换原估计32人，不表示全体会员。表头的业务网络口径限协调人员与代表，`formal_organization_registration/civic.rs` 要求非零。会史所载[1853年的筹建与1893年的正式定名](https://mauritius-chamber-of-agriculture.org/about-us/origin/)与法人依据分列。
+- [J1](https://archive.org/details/blue-book-mauritius-1899/page/n128/mode/1up)的1899年登记选民6,011人，1896年上次大选投票4,566人。两区无竞争没有投票。九区与十个席位逐一对照[K1](https://archive.org/details/blue-book-mauritius-1899/page/n132/mode/1up)，大港区保留补选及辞职记录。[当地首次全岛选举史](https://www.lemauricien.com/actualites/magazine/histoire-les-premi%C3%A8res-%C3%A9lections-g%C3%A9n%C3%A9rales-opposent-oligarques-et-d%C3%A9mocrates/131649/)与[牛顿传记](https://histoiresmauriciennes.com/sir-william-newton-instaurateur-de-la-premiere-democratie-mauricienne/)分别说明1885年改革与1886年选举。
+- 科克1899年12月1日启程赴南非，K1脚注与[英国殖民部1900年版军官栏](https://archive.org/details/colonial-office-list-1900/page/n255/mode/1up)均列杰塞普。鲍尔的[任命指示](https://www.thegazette.co.uk/London/issue/27002/page/5321/data.pdf)、[殖民司记录](https://archive.org/details/blue-book-mauritius-1899/page/n172/mode/1up)与两局成员日期各异。政府局委任议员纳什与农业商会第二副会长及[X6农业报告署名者](https://archive.org/details/blue-book-mauritius-1899/page/n455/mode/1up)共用人物键。制糖设备应用、推广及建议各自登记。
