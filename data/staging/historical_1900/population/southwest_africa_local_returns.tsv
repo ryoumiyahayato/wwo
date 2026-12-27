@@ -1,0 +1,13 @@
+task_id	subregion_id	原报地点或范围	类别	数量或下限	上限	资料时点	来源	定位	说明
+cshapes_gw_565	swa_windhoek_gross	Groß-Windhoek	Deutsche	459		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up	Fitzner p.167	原报人员类别合计，非全城人口
+cshapes_gw_565	swa_windhoek_gross	Groß-Windhoek	Engländer	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up	Fitzner p.167	原报人员类别合计，非全城人口
+cshapes_gw_565	swa_windhoek_gross	Groß-Windhoek	Schweden	5		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up	Fitzner p.167	原报人员类别合计，非全城人口
+cshapes_gw_565	swa_windhoek_gross	Groß-Windhoek	zusammen	466		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up	Fitzner p.167	原报人员类别合计，非全城人口
+cshapes_gw_565	swa_windhoek_klein	Klein-Windhoek	Deutsche	31		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up	Fitzner p.167	仅原报德国籍
+gap:walvis_bay	walvis_harbour	Walfischbai	Weiße	26		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n216/mode/1up	Fitzner p.203	沿用原表历史分类，仅限港埠条目，未将原报种族名称接入正式
+gap:walvis_bay	walvis_harbour	Walfischbai	Halbweiße	13		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n216/mode/1up	Fitzner p.203	沿用原表历史分类，仅限港埠条目，未将原报种族名称接入正式
+gap:walvis_bay	walvis_harbour	Walfischbai	Wohnhäuser	7		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n216/mode/1up	Fitzner p.203	沿用原表历史分类，仅限港埠条目，未将原报种族名称接入正式
+gap:walvis_bay	walvis_harbour	Walfischbai	Kirche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n216/mode/1up	Fitzner p.203	沿用原表历史分类，仅限港埠条目，未将原报种族名称接入正式
+gap:walvis_bay	walvis_harbour	Walfischbai	Schule	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n216/mode/1up	Fitzner p.203	沿用原表历史分类，仅限港埠条目，未将原报种族名称接入正式
+gap:walvis_bay		Walfischbai und Sandfontein	Topnar und Bergdamara	700		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up	Fitzner p.204	约数，多住Sandfontein，日间赴港工作，非全港人口
+gap:walvis_bay	walvis_harbour	Rheinische Missions-Gesellschaft	当地会众	300		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up	Fitzner p.204	约数，教会在1880年设站，不与聚落合计

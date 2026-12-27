@@ -3199,3 +3199,111 @@ qing_empire	人物	部分有据	正在进行	格致书院及科技教育	charact
 qing_empire	科技	部分有据	正在进行	格致书院及科技教育	technology/gezhi.json | milestones/gezhi.json	跨地资料与机构驻所分开
 cshapes_gw_572	组织	部分有据	正在进行	斯威士兰王廷和摄政	organizations/swazi_regency.json | milestones/swazi_regency.json	报丧和幼王获选异说分列
 cshapes_gw_572	人物	部分有据	正在进行	斯威士兰王廷和摄政	characters/swazi_regency.json | milestones/swazi_regency.json	报丧和幼王获选异说分列
+cshapes_gw_565	政治	部分有据	正在进行	行政六区、司法三区及地方警务申诉	geography/political_review.tsv | geography/opening_names_and_relations.tsv | geography/jurisdiction_candidates.tsv | geography/southwest_africa_districts.tsv	驻地同名不作同界，基层首领权限待补
+cshapes_gw_565	人口	部分有据	正在进行	十年在地德籍及外籍者、元旦职业与温得和克两地	population/southwest_africa_residents.tsv | population/southwest_africa_occupations_1900.tsv | population/southwest_africa_local_returns.tsv	仅成年男子职业，合计异文另存
+gap:walvis_bay	政治	部分有据	正在进行	沃尔维斯湾归开普及南界中立段	geography/jurisdiction_candidates.tsv	未按后年仲裁倒划
+cshapes_gw_565	政治	部分有据	正在进行	沃尔维斯湾归开普及南界中立段	geography/jurisdiction_candidates.tsv	未按后年仲裁倒划
+cshapes_gw_561	政治	部分有据	正在进行	沃尔维斯湾归开普及南界中立段	geography/jurisdiction_candidates.tsv	未按后年仲裁倒划
+gap:walvis_bay	人口	部分有据	正在进行	沃尔维斯港区、邻地人口及会众	population/southwest_africa_local_returns.tsv	日间通勤不等于常住港区
+cshapes_gw_540	政治	部分有据	正在进行	1886年德葡安哥拉与西南非洲边界	geography/jurisdiction_candidates.tsv	势力范围与驻站分开
+cshapes_gw_565	政治	部分有据	正在进行	1886年德葡安哥拉与西南非洲边界	geography/jurisdiction_candidates.tsv	势力范围与驻站分开
+cshapes_gw_565	政治	部分有据	正在进行	1890年英德界约及通赞比西河通道	geography/jurisdiction_candidates.tsv	约定宽度不等于实地控制
+cshapes_gw_571	政治	部分有据	正在进行	1890年英德界约及通赞比西河通道	geography/jurisdiction_candidates.tsv	约定宽度不等于实地控制
+cshapes_gw_615	交通	部分有据	正在进行	JSFS营业铁路：Algérie 1900-12-31 2948公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+beylicate_of_tunis	交通	部分有据	正在进行	JSFS营业铁路：Tunisie 1900-12-31 925公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+cshapes_gw_433	交通	部分有据	正在进行	JSFS营业铁路：Sénégal 1900-12-31 264公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+cshapes_gw_430	交通	部分有据	正在进行	JSFS营业铁路：Soudan 1900-12-31 241公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+cshapes_gw_522	交通	部分有据	正在进行	JSFS营业铁路：Côte des Somalis 1900-12-31 122公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+cshapes_gw_585	交通	部分有据	正在进行	JSFS营业铁路：Réunion 1900-12-31 126公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+khedivate_of_egypt	交通	部分有据	正在进行	JSFS营业铁路：Égypte 1900-12-31 3392公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+cshapes_gw_531	交通	部分有据	正在进行	JSFS营业铁路：Érythrée 1900-12-31 28公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+congo_free_state	交通	部分有据	正在进行	JSFS营业铁路：Congo (État indépendant) 1900-12-31 390公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+cshapes_gw_565	交通	部分有据	正在进行	JSFS营业铁路：Sud-Ouest africain et Afrique orientale 1900-12-31 300公里	transport/jsfs_rail_africa.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_510	交通	部分有据	正在进行	JSFS营业铁路：Sud-Ouest africain et Afrique orientale 1900-12-31 300公里	transport/jsfs_rail_africa.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_540	交通	部分有据	正在进行	JSFS营业铁路：Angola et Afrique orientale 1900-12-31 842公里	transport/jsfs_rail_africa.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_541	交通	部分有据	正在进行	JSFS营业铁路：Angola et Afrique orientale 1900-12-31 842公里	transport/jsfs_rail_africa.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_4781	交通	部分有据	正在进行	JSFS营业铁路：Lagos et Sierra-Leone 1900-12-31 286公里	transport/jsfs_rail_africa.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_451	交通	部分有据	正在进行	JSFS营业铁路：Lagos et Sierra-Leone 1900-12-31 286公里	transport/jsfs_rail_africa.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_501	交通	部分有据	正在进行	JSFS营业铁路：Protectorat de l’Afrique orientale 1900-12-31 582公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+cshapes_gw_562	交通	部分有据	正在进行	JSFS营业铁路：Natal 1900-12-31 913公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+cshapes_gw_561	交通	部分有据	正在进行	JSFS营业铁路：Cap 1900-12-31 4018公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+cshapes_gw_590	交通	部分有据	正在进行	JSFS营业铁路：Maurice 1900-12-31 167公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+south_african_republic	交通	部分有据	正在进行	JSFS营业铁路：République sud-africaine 1900-12-31 1935公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+orange_free_state	交通	部分有据	正在进行	JSFS营业铁路：Orange (État libre d’) 1900-12-31 960公里	transport/jsfs_rail_africa.tsv	年内报告时点与元旦分开
+dominion_of_canada	交通	部分有据	正在进行	JSFS营业铁路：Canada 1900-06-30 28410公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+colony_of_newfoundland	交通	部分有据	正在进行	JSFS营业铁路：Terre-Neuve 1900-12-31 1055公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+united_states_1900	交通	部分有据	正在进行	JSFS营业铁路：États-Unis 1900-06-30 311287公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+mexican_republic	交通	部分有据	正在进行	JSFS营业铁路：Mexique 1900-12-31 15454公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+costa_rica_1900	交通	部分有据	正在进行	JSFS营业铁路：Costa-Rica 1900-12-31 261公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+guatemala_1900	交通	部分有据	正在进行	JSFS营业铁路：Guatemala 1900-01-01 610公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+honduras_1900	交通	部分有据	正在进行	JSFS营业铁路：Honduras 1900-12-31 96公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+nicaragua_1900	交通	部分有据	正在进行	JSFS营业铁路：Nicaragua 1900-12-31 146公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+el_salvador_1900	交通	部分有据	正在进行	JSFS营业铁路：Salvador 1900-01-01 117公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+cuba_occupation_1900	交通	部分有据	正在进行	JSFS营业铁路：Cuba 1900-12-31 1960公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+haiti_1900	交通	部分有据	正在进行	JSFS营业铁路：Haïti 1900-12-31 225公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+cshapes_gw_6	交通	部分有据	正在进行	JSFS营业铁路：Porto-Rico 1900-12-31 220公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+cshapes_gw_51	交通	部分有据	正在进行	JSFS营业铁路：Jamaïque 1900-12-31 298公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+cshapes_gw_53	交通	部分有据	正在进行	JSFS营业铁路：Barbade 1900-12-31 39公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+cshapes_gw_52	交通	部分有据	正在进行	JSFS营业铁路：Trinité 1900-12-31 130公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+venezuela_1900	交通	部分有据	正在进行	JSFS营业铁路：Venezuela 1900-12-31 852公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+republic_of_colombia_1900	交通	部分有据	正在进行	JSFS营业铁路：Colombie 1900-12-31 605公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+cshapes_gw_110	交通	部分有据	正在进行	JSFS营业铁路：Guyane anglaise 1900-12-31 119公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+brazil_1900	交通	部分有据	正在进行	JSFS营业铁路：Brésil 1900-01-01 14798公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+ecuador_1900	交通	部分有据	正在进行	JSFS营业铁路：Équateur 1900-01-01 300公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+peru_1900	交通	部分有据	正在进行	JSFS营业铁路：Pérou 1900-01-01 1668公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+bolivia_1900	交通	部分有据	正在进行	JSFS营业铁路：Bolivie 1900-12-31 972公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+paraguay_1900	交通	部分有据	正在进行	JSFS营业铁路：Paraguay 1900-12-31 251公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+argentina_1900	交通	部分有据	正在进行	JSFS营业铁路：Argentine 1900-12-31 17047公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+chile_1900	交通	部分有据	正在进行	JSFS营业铁路：Chili 1900-12-31 4148公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+uruguay_1900	交通	部分有据	正在进行	JSFS营业铁路：Uruguay 1900-12-31 1605公里	transport/jsfs_rail_america.tsv	年内报告时点与元旦分开
+russian_empire	交通	部分有据	正在进行	JSFS营业铁路：Russie d’Asie 1900-12-31 8084公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+korean_empire	交通	部分有据	正在进行	JSFS营业铁路：Corée 1900-12-31 42公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+ottoman_empire	交通	部分有据	正在进行	JSFS营业铁路：Turquie d’Asie 1900-12-31 2760公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+persia_qajar	交通	部分有据	正在进行	JSFS营业铁路：Perse 1900-12-31 54公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+qing_empire	交通	部分有据	正在进行	JSFS营业铁路：Chine 1900-12-31 498公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+empire_of_japan	交通	部分有据	正在进行	JSFS营业铁路：Japon 1900-04-01 5858公里	transport/jsfs_rail_asia.tsv	跨地合报，未拆为单一地区运营里程
+taiwan_under_japan	交通	部分有据	正在进行	JSFS营业铁路：Japon 1900-04-01 5858公里	transport/jsfs_rail_asia.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_750	交通	部分有据	正在进行	JSFS营业铁路：Inde 1900-12-31 39634公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+cshapes_gw_780	交通	部分有据	正在进行	JSFS营业铁路：Ceylan 1900-12-31 478公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+cshapes_gw_821	交通	部分有据	正在进行	JSFS营业铁路：Protectorat sur les États malais 1900-12-31 417公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+gap:portuguese_india	交通	部分有据	正在进行	JSFS营业铁路：Inde portugaise 1900-12-31 82公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+cshapes_gw_850	交通	部分有据	正在进行	JSFS营业铁路：Indes néerlandaises 1900-12-31 2226公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+gap:french_india	交通	部分有据	正在进行	JSFS营业铁路：Inde 1900-12-31 27公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+cshapes_gw_811	交通	部分有据	正在进行	JSFS营业铁路：Indo-Chine 1900-12-31 236公里	transport/jsfs_rail_asia.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_812	交通	部分有据	正在进行	JSFS营业铁路：Indo-Chine 1900-12-31 236公里	transport/jsfs_rail_asia.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_815	交通	部分有据	正在进行	JSFS营业铁路：Indo-Chine 1900-12-31 236公里	transport/jsfs_rail_asia.tsv	跨地合报，未拆为单一地区运营里程
+kingdom_of_siam	交通	部分有据	正在进行	JSFS营业铁路：Siam 1900-12-31 327公里	transport/jsfs_rail_asia.tsv	年内报告时点与元旦分开
+german_empire	交通	部分有据	正在进行	JSFS营业铁路：Allemagne 1900-12-31 51391公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+austria_hungary	交通	部分有据	正在进行	JSFS营业铁路：Autriche-Hongrie 1900-12-31 36883公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_3461	交通	部分有据	正在进行	JSFS营业铁路：Autriche-Hongrie 1900-12-31 36883公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_3462	交通	部分有据	正在进行	JSFS营业铁路：Autriche-Hongrie 1900-12-31 36883公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+kingdom_of_belgium	交通	部分有据	正在进行	JSFS营业铁路：Belgique 1900-12-31 6345公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+kingdom_of_denmark	交通	部分有据	正在进行	JSFS营业铁路：Danemark 1900-12-31 3001公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+kingdom_of_spain	交通	部分有据	正在进行	JSFS营业铁路：Espagne 1900-12-31 13357公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+country_fra	交通	部分有据	正在进行	JSFS营业铁路：France 1900-12-31 42826公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+british_isles_1900	交通	部分有据	正在进行	JSFS营业铁路：Grande-Bretagne et Irlande 1900-12-31 35296公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+gap:jersey	交通	部分有据	正在进行	JSFS营业铁路：Grande-Bretagne et Irlande 1900-12-31 35296公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_338	交通	部分有据	正在进行	JSFS营业铁路：Grande-Bretagne et Irlande 1900-12-31 35296公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+gap:man	交通	部分有据	正在进行	JSFS营业铁路：Grande-Bretagne et Irlande 1900-12-31 35296公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+kingdom_of_greece	交通	部分有据	正在进行	JSFS营业铁路：Grèce 1900-12-31 972公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+kingdom_of_italy	交通	部分有据	正在进行	JSFS营业铁路：Italie 1900-12-31 15787公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+grand_duchy_of_luxembourg	交通	部分有据	正在进行	JSFS营业铁路：Luxembourg 1900-12-31 466公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+sweden_norway_union	交通	部分有据	正在进行	JSFS营业铁路：Norvège 1900-12-31 2053公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+kingdom_of_netherlands	交通	部分有据	正在进行	JSFS营业铁路：Pays-Bas 1900-12-31 2743公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+kingdom_of_portugal	交通	部分有据	正在进行	JSFS营业铁路：Portugal 1900-12-31 2376公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+kingdom_of_romania	交通	部分有据	正在进行	JSFS营业铁路：Roumanie 1900-12-31 3098公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+russian_empire	交通	部分有据	正在进行	JSFS营业铁路：Russie 1900-12-31 48107公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+gap:finland	交通	部分有据	正在进行	JSFS营业铁路：Russie 1900-12-31 48107公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+kingdom_of_serbia	交通	部分有据	正在进行	JSFS营业铁路：Serbie 1890-12-31 510公里	transport/jsfs_rail_europe.tsv	1900年末位残缺，未补数
+sweden_norway_union	交通	部分有据	正在进行	JSFS营业铁路：Suède 1900-12-31 11320公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+swiss_confederation	交通	部分有据	正在进行	JSFS营业铁路：Suisse 1900-12-31 3783公里	transport/jsfs_rail_europe.tsv	年内报告时点与元旦分开
+ottoman_empire	交通	部分有据	正在进行	JSFS营业铁路：Turquie, Bulgarie et Roumélie orientale 1900-12-31 3142公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+principality_of_bulgaria	交通	部分有据	正在进行	JSFS营业铁路：Turquie, Bulgarie et Roumélie orientale 1900-12-31 3142公里	transport/jsfs_rail_europe.tsv	跨地合报，未拆为单一地区运营里程
+cshapes_gw_905	交通	部分有据	正在进行	JSFS营业铁路：Queensland 1900-07-01 4507公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开
+cshapes_gw_902	交通	部分有据	正在进行	JSFS营业铁路：Australie occidentale 1900-07-01 2977公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开
+cshapes_gw_903	交通	部分有据	正在进行	JSFS营业铁路：Australie méridionale 1900-07-01 3028公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开
+cshapes_gw_901	交通	部分有据	正在进行	JSFS营业铁路：Nouvelle Galles du Sud 1900-07-01 4658公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开
+cshapes_gw_904	交通	部分有据	正在进行	JSFS营业铁路：Victoria 1900-07-01 5163公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开
+cshapes_gw_906	交通	部分有据	正在进行	JSFS营业铁路：Tasmanie 1900-12-31 956公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开
+cshapes_gw_920	交通	部分有据	正在进行	JSFS营业铁路：Nouvelle-Zélande 1901-04-01 3701公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开
+cshapes_gw_4	交通	部分有据	正在进行	JSFS营业铁路：Hawaï (Îles) 1900-12-31 161公里	transport/jsfs_rail_oceania.tsv	年内报告时点与元旦分开

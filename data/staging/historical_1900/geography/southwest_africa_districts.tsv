@@ -1,0 +1,14 @@
+task_id	subregion_id	原名	类别	联系点	资料时点	来源	定位	范围
+cshapes_gw_565	swa_bezirk_01	Windhoek	Bezirkshauptmannschaft	cshapes_gw_565	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n177/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up	Fitzner pp.164,167	以驻地名列政区，治所人口不作全区人口
+cshapes_gw_565	swa_bezirk_02	Gibeon	Bezirkshauptmannschaft	cshapes_gw_565	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n177/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up	Fitzner pp.164,176	以驻地名列政区，治所人口不作全区人口
+cshapes_gw_565	swa_bezirk_03	Keetmanshoop	Bezirkshauptmannschaft	cshapes_gw_565	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n177/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n193/mode/1up	Fitzner pp.164,180	以驻地名列政区，治所人口不作全区人口
+cshapes_gw_565	swa_bezirk_04	Swakopmund	Bezirkshauptmannschaft	cshapes_gw_565	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n177/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n201/mode/1up	Fitzner pp.164,188	以驻地名列政区，治所人口不作全区人口
+cshapes_gw_565	swa_bezirk_05	Omaruru	Bezirkshauptmannschaft	cshapes_gw_565	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n177/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n206/mode/1up	Fitzner pp.164,193	以驻地名列政区，治所人口不作全区人口
+cshapes_gw_565	swa_bezirk_06	Outjo	Bezirkshauptmannschaft	cshapes_gw_565	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n177/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n211/mode/1up	Fitzner pp.164,198	以驻地名列政区，治所人口不作全区人口
+cshapes_gw_565		Nordbezirk	Gerichtsbezirk	swa_bezirk_01	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n178/mode/1up	Fitzner p.165	联系点为驻地同名的行政区，不代表同界，未重复计地区
+cshapes_gw_565		Südbezirk	Gerichtsbezirk	swa_bezirk_03	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n178/mode/1up	Fitzner p.165	联系点为驻地同名的行政区，不代表同界，未重复计地区
+cshapes_gw_565		Westbezirk	Gerichtsbezirk	swa_bezirk_04	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n178/mode/1up	Fitzner p.165	联系点为驻地同名的行政区，不代表同界，未重复计地区
+cshapes_gw_565	swa_windhoek_gross	Groß-Windhoek	Regierungssitz	place:windhoek	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up	Fitzner p.167	总督驻地
+cshapes_gw_565	swa_windhoek_klein	Klein-Windhoek	Ansiedler-Kolonie	place:windhoek	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up	Fitzner p.167	距官署约半小时
+gap:walvis_bay	walvis_harbour	Walfischbai	Hafenplatz	gap:walvis_bay	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n216/mode/1up	Fitzner p.203	英国港区，非德方行政站
+gap:walvis_bay	walvis_sandfontein	Sandfontein	Ort	gap:walvis_bay	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up	Fitzner p.204	距港约半小时，白天通勤

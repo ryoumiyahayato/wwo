@@ -6779,3 +6779,13 @@ cshapes_gw_460	tg_fitzner_075		tg_area_06	Ort	Bafilo	geography/togo_places.tsv	�
 cshapes_gw_460	tg_fitzner_076		tg_area_06	Nebenstation	Aledjo-Kadara	geography/togo_places.tsv	正在进行
 cshapes_gw_460	tg_fitzner_077		tg_area_06	Nebenstation	Dako	geography/togo_places.tsv	正在进行
 cshapes_gw_460	tg_fitzner_078		tg_area_07	Landeshauptstadt	Sansanne-Mangu	geography/togo_places.tsv	正在进行
+cshapes_gw_565	swa_bezirk_01		cshapes_gw_565	Bezirkshauptmannschaft	Windhoek	geography/southwest_africa_districts.tsv	正在进行
+cshapes_gw_565	swa_bezirk_02		cshapes_gw_565	Bezirkshauptmannschaft	Gibeon	geography/southwest_africa_districts.tsv	正在进行
+cshapes_gw_565	swa_bezirk_03		cshapes_gw_565	Bezirkshauptmannschaft	Keetmanshoop	geography/southwest_africa_districts.tsv	正在进行
+cshapes_gw_565	swa_bezirk_04		cshapes_gw_565	Bezirkshauptmannschaft	Swakopmund	geography/southwest_africa_districts.tsv	正在进行
+cshapes_gw_565	swa_bezirk_05		cshapes_gw_565	Bezirkshauptmannschaft	Omaruru	geography/southwest_africa_districts.tsv	正在进行
+cshapes_gw_565	swa_bezirk_06		cshapes_gw_565	Bezirkshauptmannschaft	Outjo	geography/southwest_africa_districts.tsv	正在进行
+cshapes_gw_565	swa_windhoek_gross		place:windhoek	Regierungssitz	Groß-Windhoek	geography/southwest_africa_districts.tsv	正在进行
+cshapes_gw_565	swa_windhoek_klein		place:windhoek	Ansiedler-Kolonie	Klein-Windhoek	geography/southwest_africa_districts.tsv	正在进行
+gap:walvis_bay	walvis_harbour		gap:walvis_bay	Hafenplatz	Walfischbai	geography/southwest_africa_districts.tsv	正在进行
+gap:walvis_bay	walvis_sandfontein		gap:walvis_bay	Ort	Sandfontein	geography/southwest_africa_districts.tsv	正在进行
