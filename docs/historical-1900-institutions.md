@@ -865,5 +865,12 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 `gap:rwanda` 的组织、人物、里程碑与军事四表 `rwanda_court.json` 增王廷1、礼官及氏族群体2、人物7含已故前王2、事件4、军事2。累计1489键，主体803、附属及场所588、其他98。人物981含已故41，事件609，技术550，军事325及另列舰档。
 
-- [卢旺达全国团结与和解委员会《卢旺达史》印182、209至212页](https://francegenocidetutsi.org/ByanafasheRwandaHistory.pdf)记鲁春舒政变发生在1896年12月，却将随后加冕写成同年2月。[非洲博物馆穆辛加档案](https://archives.africamuseum.be/agents/people/742)记1897年2月加冕，1899年起驻恩延扎，与[当地王都沿革](https://visitrwanda.com/destinations/nyanza/)一致。
+- [卢旺达全国团结与和解委员会《卢旺达史》印182、209至212页](https://francegenocidetutsi.org/ByanafasheRwandaHistory.pdf)记鲁春舒政变发生在1896年12月，却将随后加冕写成同年2月。[非洲博物馆穆辛加档案](https://archives.africamuseum.be/agents/people/742)记1897年2月加冕，1899年起驻尼安扎，与[当地王都沿革](https://visitrwanda.com/destinations/nyanza/)一致。
 - [康特1900年10月来信印115至117页](https://archive.org/details/mittheilungenvon14unse/page/115/mode/1up)分辨国王称号、王号、常用名及代王会客的礼仪人员。1897年拉姆赛来员分士兵和挑夫，[费特尔印92页](https://archive.org/details/dieergebnisseder00vett/page/92/mode/1up)的军政分立为后出资料。
+
+### C103　基伍湖考察站与北岸哨站
+
+`gap:rwanda` 五表 `rwanda_kivu.json` 增2处站点、人物2含已故1、事件4、军事1、技术5。累计1491键，主体803、附属及场所590、其他98。人物983含已故42，事件613，技术555，军事326及另列舰档。C102四表沿用 `rw_nyanza`，主名尼安扎，恩延扎作别称，军事拉姆赛行另设接待方标识。
+
+- [康特报告印258至264页](https://archive.org/details/mittheilungenvon13unse/page/259/mode/1up)记绕湖陆测、水上复测、设哨与运粮。[费特尔印73页](https://archive.org/details/dieergebnisseder00vett/page/73/mode/1up)明记1899年11月开始气象观测。[1900年10月来信印117至119页](https://archive.org/details/mittheilungenvon14unse/page/117/mode/1up)区分汇流处已测与上游尚缺段。
+- [德国人物辞典](https://www.deutsche-biographie.de/gnd118843184.html)列康特旧姓，按[德文生平](https://de.wikipedia.org/wiki/Richard_Kandt)补教育及医学经历。后任驻扎官不前推。

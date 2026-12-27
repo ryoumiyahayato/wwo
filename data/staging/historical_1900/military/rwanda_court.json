@@ -17,7 +17,8 @@
       "source_ids": [
         "rwdf"
       ],
-      "side_original": "Udjidji Station"
+      "side_original": "Udjidji Station",
+      "organization_role": "host"
     },
     {
       "record_id": "military:rw_regiments",

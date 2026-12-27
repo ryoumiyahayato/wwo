@@ -1,0 +1,37 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwkr": "https://archive.org/details/mittheilungenvon13unse/page/259/mode/1up",
+    "rwvc": "https://archive.org/details/dieergebnisseder00vett/page/73/mode/1up",
+    "rwvi": "https://archive.org/details/dieergebnisseder00vett"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。rwkr、rwkm、rwkf 为康特1900年报告，刊于 Mittheilungen XIII 印240至264页。rwvc 见费特尔印73页。考察站为人物与成果的资料归属点，测绘现场在沿岸及河道。",
+  "organizations": [
+    {
+      "organization_id": "organization:rw_bergfrieden",
+      "name_zh": "贝格弗里登考察站",
+      "name_original": "Bergfrieden",
+      "kind": "research_station",
+      "scope_zh": "康特在基伍湖南部两湾间半岛的山脊上建立住屋及考察据点。海拔约1800米，木、芦苇和草制住屋旁有15间茅屋。费特尔后记德方伊尚吉军站与之相邻。",
+      "source_ids": [
+        "rwkr",
+        "rwvc",
+        "rwvi"
+      ],
+      "source_locator": "XIII p.259；Vetter 原文 deutsche Militärstation Ischangi neben dem von Kandt gegründeten Ort Bergfrieden"
+    },
+    {
+      "organization_id": "organization:rw_kumissenye",
+      "name_zh": "库米森耶哨站",
+      "name_original": "Posten in Kumissenye",
+      "kind": "military_post",
+      "scope_zh": "1899年林佩特在基伍湖北岸设哨，布戈耶饥荒期间由湖面接济。",
+      "source_ids": [
+        "rwkr"
+      ],
+      "place_ref": "rw_bugoie"
+    }
+  ]
+}

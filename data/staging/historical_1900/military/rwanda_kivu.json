@@ -1,0 +1,26 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwkr": "https://archive.org/details/mittheilungenvon13unse/page/259/mode/1up"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。rwkr、rwkm、rwkf 为康特1900年报告，刊于 Mittheilungen XIII 印240至264页。rwvc 见费特尔印73页。考察站为人物与成果的资料归属点，测绘现场在沿岸及河道。",
+  "records": [
+    {
+      "record_id": "military:rw_kumissenye_supply",
+      "name_zh": "库米森耶军需接济",
+      "date": "1899-10-19/1899-11-03",
+      "organization_id": "organization:rw_kumissenye",
+      "scope_zh": "布戈耶饥荒威胁驻哨，奥特曼与康特随船运粮。军士林佩特在此行中亡故，未见该站年末花名册或续任者。",
+      "source_ids": [
+        "rwkr"
+      ],
+      "person_ids": [
+        "person:historical_de_limpert_kivu",
+        "person:historical_de_richard_kandt"
+      ],
+      "milestone_id": "history:rw_kumissenye_boat"
+    }
+  ]
+}

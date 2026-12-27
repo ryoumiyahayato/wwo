@@ -1,0 +1,79 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwkr": "https://archive.org/details/mittheilungenvon13unse/page/259/mode/1up",
+    "rwkn": "https://archive.org/details/mittheilungenvon14unse/page/115/mode/1up",
+    "rwke": "https://archive.org/details/mittheilungenvon14unse/page/117/mode/1up"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。rwkr、rwkm、rwkf 为康特1900年报告，刊于 Mittheilungen XIII 印240至264页。rwvc 见费特尔印73页。考察站为人物与成果的资料归属点，测绘现场在沿岸及河道。",
+  "records": [
+    {
+      "record_id": "history:rw_bergfrieden_build",
+      "name_zh": "康特在基伍湖南部建站",
+      "date": "1899",
+      "organization_ids": [
+        "organization:rw_bergfrieden"
+      ],
+      "scope_zh": "经布尼亚本古之行后选址，施工两个月，站成后以此为外出考察的基地。",
+      "source_ids": [
+        "rwkr"
+      ],
+      "person_ids": [
+        "person:historical_de_richard_kandt"
+      ]
+    },
+    {
+      "record_id": "history:rw_kumissenye_post",
+      "name_zh": "北岸哨站设立",
+      "date": "1899-08-14/1899-09-14",
+      "organization_ids": [
+        "organization:rw_kumissenye"
+      ],
+      "scope_zh": "林佩特负责设哨，康特随行提供地方情况与人事协助。日期为往返区间。",
+      "source_ids": [
+        "rwkr"
+      ],
+      "person_ids": [
+        "person:historical_de_limpert_kivu",
+        "person:historical_de_richard_kandt"
+      ]
+    },
+    {
+      "record_id": "history:rw_kumissenye_boat",
+      "name_zh": "北岸运粮与湖上测绘",
+      "date": "1899-10-19/1899-11-03",
+      "organization_ids": [
+        "organization:rw_kumissenye",
+        "organization:rw_bergfrieden"
+      ],
+      "scope_zh": "康特与奥特曼中尉乘船接济哨站。康特利用航行测绘东岸及岛屿，11月3日归站。",
+      "source_ids": [
+        "rwkr"
+      ],
+      "person_ids": [
+        "person:historical_de_richard_kandt",
+        "person:historical_de_limpert_kivu"
+      ]
+    },
+    {
+      "record_id": "history:rw_kandt_second",
+      "name_zh": "康特重访尼安扎",
+      "date": "1900 before 10-20",
+      "organization_ids": [
+        "organization:rw_court",
+        "organization:rw_bergfrieden"
+      ],
+      "scope_zh": "康特7月底自站区出发，改道基伍湖，在前往汇流处途中见穆辛加。10月20日为信件日期，未充接见日。",
+      "source_ids": [
+        "rwkn",
+        "rwke"
+      ],
+      "person_ids": [
+        "person:historical_de_richard_kandt",
+        "person:historical_rw_musinga"
+      ]
+    }
+  ]
+}

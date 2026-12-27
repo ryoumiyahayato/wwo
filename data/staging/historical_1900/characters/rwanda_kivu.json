@@ -1,0 +1,59 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwdebi": "https://www.deutsche-biographie.de/gnd118843184.html",
+    "rwdka": "https://de.wikipedia.org/wiki/Richard_Kandt",
+    "rwkan": "https://en.wikipedia.org/wiki/Richard_Kandt",
+    "rwkr": "https://archive.org/details/mittheilungenvon13unse/page/259/mode/1up",
+    "rwkn1": "https://archive.org/details/caputnilieineemp00kanduoft/page/n286/mode/1up",
+    "rwvi": "https://archive.org/details/dieergebnisseder00vett"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。rwkr、rwkm、rwkf 为康特1900年报告，刊于 Mittheilungen XIII 印240至264页。rwvc 见费特尔印73页。考察站为人物与成果的资料归属点，测绘现场在沿岸及河道。",
+  "people": [
+    {
+      "person_id": "person:historical_de_richard_kandt",
+      "name_zh": "理查德·康特",
+      "name_original": "Richard Kandt",
+      "opening_office": {
+        "organization_id": "organization:rw_bergfrieden",
+        "title_zh": "考察站创建者",
+        "title_original": "Gründer"
+      },
+      "career_to_opening_zh": "波森商人之子，在莱比锡学过艺术史，转学医学，曾在慕尼黑、海德堡、维尔茨堡求学。1894年通过国家医学考试并改姓，在拜罗伊特和慕尼黑从事精神科工作。1897年在塔博拉出发测绘河道，1898年到卢旺达王廷，1899年在基伍湖建站。同年11月3日返站，次日病倒。",
+      "source_ids": [
+        "rwdebi",
+        "rwdka",
+        "rwkan",
+        "rwkr",
+        "rwkn1",
+        "rwvi"
+      ],
+      "aliases": [
+        "Richard Kantorowicz"
+      ],
+      "birth_date": "1867-12-17",
+      "birthplace_original": "Posen",
+      "death_date": "1918-04-29",
+      "death_place_original": "Nürnberg",
+      "later_history_zh": "康特自述治疗延至新年后，另于1900年7月再出发。1907年出任驻扎官，不提前授职。"
+    },
+    {
+      "person_id": "person:historical_de_limpert_kivu",
+      "name_zh": "林佩特",
+      "name_original": "Limpert",
+      "opening_office": null,
+      "career_to_opening_zh": "以德军军士身份在基伍湖北岸设哨。康特与奥特曼乘船送粮抵达时已病危，行程内身亡。",
+      "source_ids": [
+        "rwkr"
+      ],
+      "organization_ids": [
+        "organization:rw_kumissenye"
+      ],
+      "last_rank": "Unteroffizier",
+      "death_year": 1899,
+      "status": "died_before_opening"
+    }
+  ]
+}

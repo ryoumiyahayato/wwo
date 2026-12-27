@@ -1,0 +1,99 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwkr": "https://archive.org/details/mittheilungenvon13unse/page/259/mode/1up",
+    "rwkf": "https://archive.org/details/mittheilungenvon13unse/page/264/mode/1up",
+    "rwkm": "https://archive.org/details/mittheilungenvon13unse/page/261/mode/1up",
+    "rwvc": "https://archive.org/details/dieergebnisseder00vett/page/73/mode/1up",
+    "rwke": "https://archive.org/details/mittheilungenvon14unse/page/117/mode/1up",
+    "rwkn": "https://archive.org/details/mittheilungenvon14unse/page/115/mode/1up"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。rwkr、rwkm、rwkf 为康特1900年报告，刊于 Mittheilungen XIII 印240至264页。rwvc 见费特尔印73页。考察站为人物与成果的资料归属点，测绘现场在沿岸及河道。",
+  "records": [
+    {
+      "record_id": "technology:rw_kandt_shore",
+      "name_zh": "基伍湖沿岸陆测与水上复测",
+      "date": "1899",
+      "stage": "field_survey",
+      "organization_ids": [
+        "organization:rw_bergfrieden"
+      ],
+      "scope_zh": "康特先徒步环湖测绘，受山地地形阻碍，部分路段逐日计步。10至11月利用船运补测东岸和克维伊维岛。全湖乘船周行仍是拟议事项。",
+      "source_ids": [
+        "rwkr",
+        "rwkf"
+      ],
+      "person_ids": [
+        "person:historical_de_richard_kandt"
+      ]
+    },
+    {
+      "record_id": "technology:rw_kandt_weather",
+      "name_zh": "基伍湖南岸定点气象观测",
+      "date": "1899-11/1900",
+      "stage": "station_observation",
+      "organization_ids": [
+        "organization:rw_bergfrieden"
+      ],
+      "scope_zh": "记录气温、气压、湿度、云量、风及降水。费特尔据报告记1899年11月开始，历七个半月。原站数据不能外推全境气候。",
+      "source_ids": [
+        "rwkm",
+        "rwvc"
+      ],
+      "person_ids": [
+        "person:historical_de_richard_kandt"
+      ]
+    },
+    {
+      "record_id": "technology:rw_kandt_photography",
+      "name_zh": "树形和地貌摄影采集",
+      "date": "1900 report",
+      "stage": "photographic_documentation",
+      "organization_ids": [
+        "organization:rw_bergfrieden"
+      ],
+      "scope_zh": "康特以树木为重点采集植物材料，另摄存典型树形和景观。未确定所用器材和单张拍摄日期。",
+      "source_ids": [
+        "rwkf"
+      ],
+      "person_ids": [
+        "person:historical_de_richard_kandt"
+      ]
+    },
+    {
+      "record_id": "technology:rw_kandt_crops",
+      "name_zh": "考察站作物小规模试种",
+      "date": "1900 report",
+      "stage": "cultivation_trial",
+      "organization_ids": [
+        "organization:rw_bergfrieden"
+      ],
+      "scope_zh": "康特列小麦、番木瓜、白高粱与小扁豆，部分本人种植、部分交当地人引种，未逐种分列。无据判作本地首次栽培或已普及。",
+      "source_ids": [
+        "rwkf"
+      ],
+      "person_ids": [
+        "person:historical_de_richard_kandt"
+      ]
+    },
+    {
+      "record_id": "technology:rw_kandt_confluence",
+      "name_zh": "尼亚巴龙戈河与阿卡尼亚鲁河汇口复测",
+      "date": "1900 by 10-20",
+      "stage": "field_measurement",
+      "organization_ids": [
+        "organization:rw_bergfrieden"
+      ],
+      "scope_zh": "在旱季末第二次比较两河宽度、水深和流速，记阿卡尼亚鲁最深河槽约深15厘米。流速倍数系回忆，未用于推流量。至写信时仍缺阿卡尼亚鲁东西向连接段。",
+      "source_ids": [
+        "rwke",
+        "rwkn"
+      ],
+      "person_ids": [
+        "person:historical_de_richard_kandt"
+      ]
+    }
+  ]
+}

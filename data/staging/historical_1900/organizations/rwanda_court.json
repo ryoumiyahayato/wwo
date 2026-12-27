@@ -19,7 +19,7 @@
       "name_zh": "卢旺达王廷",
       "name_original": "Rwandan royal court",
       "kind": "royal_court",
-      "scope_zh": "穆辛加以尤希五世为王号，母亲坎乔盖拉另有王太后名号。国王与王太后共政，两位母舅参与决策。1899年起以恩延扎为常驻地。",
+      "scope_zh": "穆辛加以尤希五世为王号，母亲坎乔盖拉另有王太后名号。国王与王太后共政，两位母舅参与决策。1899年起以尼安扎为常驻地。",
       "source_ids": [
         "rwa1",
         "rwvis",
@@ -32,7 +32,8 @@
       "place_ref": "rw_nyanza",
       "place_note_zh": "异名指驻地。1898年6月康特来访时记王廷在Mkingo，王廷此前有多处行宫。",
       "place_aliases": [
-        "Nyansa"
+        "Nyansa",
+        "恩延扎"
       ]
     },
     {
