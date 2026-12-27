@@ -707,3 +707,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `russo_japanese_war/hostilities` 与 `july_ultimatum/escalate` 选项带外交状态提示，`barbados_agricultural_conference/minutes`、`isabel_choiseul_transfer/islands` 等仍有材料范围或操作说明。涉及政区、款额、留款时长的选项保留玩家决策所需的范围。所有选项与效果均未改动。
 
 `qing_abdication` 据[宣统三年十二月二十五日退位诏书](https://zh.wikisource.org/wiki/清帝退位詔書)所载「定為共和立憲國體」「與民軍協商統一辦法」叙及1912年2月12日诏令，不把南北统一协商当成南京临时政府的成立日期。
+
+### C80　年度统计与跨地材料说明
+
+正式 `events_1900.json` 续清理41条背景，累计涉及96个事件。删去统计运算、不应如何解读的旁白及模拟说明，保留所述事项、原引资料及适用单位。如[巴哈马贸易](https://en.wikisource.org/wiki/The_New_International_Encyclop%C3%A6dia/Bahamas)是进出口额，路易港601人是城市死亡登记中的疟疾项，[瓜德罗普等地的展项](https://cnum.cnam.fr/pgi/redir.php?ident=4XAE69.4&onglet=d)出自巴黎世博会行政技术总报告第四卷印317、341至342页。喀麦隆和法属刚果边界测量用德国联邦档案馆照片档号137-022146。其余仍按各事件内 `source` 定位，仅本格拉铁路一条同时更正题名，未变动选项及事件规则。
+
+本格拉铁路据[葡萄牙《铁路公报》第309号第6页](https://www.cp.pt/info/documents/d/cp/1900-gazeta-n309?download=true#page=6)所刊1900年10月20日部令及第10页工程会商，区分1899年授权、1900年勘测方案及指令所定的1901年元旦预计开工日期，不据此认定如期开工。原题误把国王经海军与海外部下达开工命令写成授权环节，故改为拟定开工日期。
