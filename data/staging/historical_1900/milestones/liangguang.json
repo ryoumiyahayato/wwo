@@ -1,0 +1,125 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qsm200": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B7200",
+    "qli64": "https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=002242,2nd,search_simple",
+    "qde2": "https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=001402,2nd,search_simple",
+    "qlg": "https://zh.wikipedia.org/wiki/%E4%B8%A4%E5%B9%BF%E6%80%BB%E7%9D%A3",
+    "qgp": "https://en.wikipedia.org/wiki/Viceroy_of_Liangguang",
+    "qli19": "https://web.archive.org/web/20210125081259/https://hk.history.museum/documents/54401/4077214/Dec+2015.pdf",
+    "qlds23": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B724"
+  },
+  "reference_scope_zh": "李鸿章职务按获命、行程与实授分别处理。qli64、qde2 为中研院史语所人名权威记录，qli3 为殿试小金榜，qli19 为香港历史博物馆行程考述。省级职务另存，不据此扩列中央人员。",
+  "records": [
+    {
+      "record_id": "history:cn_liangguang_acting",
+      "name_zh": "两广总督署理与暂署",
+      "date": "1899-12-19",
+      "organization_ids": [
+        "organization:cn_liangguang_yamen",
+        "organization:cn_guangdong_xunfu"
+      ],
+      "scope_zh": "光绪二十五年十一月辛酉，谭钟麟召，李鸿章署两广总督，德寿暂署。公历参照两广总督中英文列表。列表以德寿代理期径接实授日，抵粤日期另据行程。",
+      "source_ids": [
+        "qsm200",
+        "qli64",
+        "qde2",
+        "qlg",
+        "qgp"
+      ],
+      "person_ids": [
+        "person:historical_li_hongzhang",
+        "person:historical_cn_deshou"
+      ],
+      "after_opening": false
+    },
+    {
+      "record_id": "history:cn_liangguang_departure",
+      "name_zh": "李鸿章启程赴粤",
+      "date": "1900-01-07",
+      "organization_ids": [
+        "organization:cn_liangguang_yamen",
+        "organization:china_merchants"
+      ],
+      "scope_zh": "从北京乘火车到唐山，次日在秦皇岛转乘招商局轮船到上海。",
+      "source_ids": [
+        "qli19"
+      ],
+      "person_ids": [
+        "person:historical_li_hongzhang"
+      ],
+      "after_opening": true
+    },
+    {
+      "record_id": "history:cn_liangguang_hongkong",
+      "name_zh": "李鸿章抵港",
+      "date": "1900-01-14",
+      "organization_ids": [
+        "organization:cn_liangguang_yamen",
+        "organization:fr_messageries_maritimes"
+      ],
+      "scope_zh": "自上海搭乘法国邮船公司 Ernest Simons 号，上午十时抵香港。",
+      "source_ids": [
+        "qli19"
+      ],
+      "person_ids": [
+        "person:historical_li_hongzhang"
+      ],
+      "after_opening": true
+    },
+    {
+      "record_id": "history:cn_liangguang_meeting",
+      "name_zh": "李鸿章与港督卜力会谈",
+      "date": "1900-01-15",
+      "organization_ids": [
+        "organization:cn_liangguang_yamen"
+      ],
+      "scope_zh": "下午二时在美利码头登岸，赴总督府，与卜力谈鸦片管制、海盗及九龙寨城管辖。",
+      "source_ids": [
+        "qli19"
+      ],
+      "person_ids": [
+        "person:historical_li_hongzhang"
+      ],
+      "after_opening": true
+    },
+    {
+      "record_id": "history:cn_liangguang_arrival",
+      "name_zh": "李鸿章抵广州赴督署",
+      "date": "1900-01-16",
+      "organization_ids": [
+        "organization:cn_liangguang_yamen",
+        "organization:china_merchants"
+      ],
+      "scope_zh": "由香港乘招商局新裕轮赴广州，约下午一时抵达，登岸后赴总督衙门就任。行程证明到地视事，未详交印时刻。",
+      "source_ids": [
+        "qli19"
+      ],
+      "person_ids": [
+        "person:historical_li_hongzhang"
+      ],
+      "after_opening": true
+    },
+    {
+      "record_id": "history:cn_liangguang_appointment",
+      "name_zh": "实授李鸿章两广总督",
+      "date": "1900-05-24",
+      "organization_ids": [
+        "organization:cn_liangguang_yamen"
+      ],
+      "scope_zh": "光绪二十六年四月丁酉，卷24本纪明记授官，履历亦另列本年正式任职。",
+      "source_ids": [
+        "qlds23",
+        "qli64",
+        "qlg",
+        "qgp"
+      ],
+      "person_ids": [
+        "person:historical_li_hongzhang"
+      ],
+      "after_opening": true
+    }
+  ]
+}

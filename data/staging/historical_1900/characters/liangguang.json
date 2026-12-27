@@ -1,0 +1,93 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qsm200": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B7200",
+    "qlds22": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B7411",
+    "qlds23": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B724",
+    "qli64": "https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=002242,2nd,search_simple",
+    "qli3": "https://museum.sinica.edu.tw/knowledge-base/item/165/",
+    "csel": "https://en.wikisource.org/wiki/Eminent_Chinese_of_the_Ch%27ing_Period/Li_Hung-chang",
+    "qli19": "https://web.archive.org/web/20210125081259/https://hk.history.museum/documents/54401/4077214/Dec+2015.pdf",
+    "dcn306": "https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306",
+    "qsm204": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B7204",
+    "qde2": "https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=001402,2nd,search_simple"
+  },
+  "reference_scope_zh": "李鸿章职务按获命、行程与实授分别处理。qli64、qde2 为中研院史语所人名权威记录，qli3 为殿试小金榜，qli19 为香港历史博物馆行程考述。省级职务另存，不据此扩列中央人员。",
+  "people": [
+    {
+      "person_id": "person:historical_li_hongzhang",
+      "name_zh": "李鸿章",
+      "name_original": "李鴻章",
+      "opening_office": {
+        "organization_id": "organization:cn_liangguang_yamen",
+        "title_zh": "署理两广总督",
+        "title_original": "署兩廣總督"
+      },
+      "career_to_opening_zh": "父李文安，兄李瀚章。1844年中举后从曾国藩问学。1847年殿试二甲第三十六名，改庶吉士，授编修。后督直隶兼北洋大臣，1895年赴日议和，1896年出使俄国。1899年奉命考察商埠，年底奉命署两广总督，元旦尚未启程。",
+      "source_ids": [
+        "qsm200",
+        "qlds22",
+        "qlds23",
+        "qli64",
+        "qli3",
+        "csel",
+        "qli19",
+        "dcn306"
+      ],
+      "birth_date": "1823-02-15",
+      "death_date": "1901-11-07",
+      "native_place_zh": "安徽庐州府合肥县",
+      "aliases": [
+        "少荃",
+        "子黻",
+        "Li Hung-chang"
+      ],
+      "identity_scope_zh": "沿政府人员旧键。史语所002242区分道光四年官年与道光三年实年。卷411传作十月出督，按卷200疆臣表记十一月辛酉，国史馆传包702001577-15与-1分列署、授。",
+      "related_organizations": [
+        {
+          "organization_id": "organization:cn_hua_sheng_cheong",
+          "relation_zh": "参与筹办，未作厂内职务"
+        },
+        {
+          "organization_id": "organization:cn_cotton_cloth_yarn_administration",
+          "relation_zh": "参与促设"
+        }
+      ],
+      "later_history_zh": "1900年1月7日离京南下，16日抵广州就任。光绪二十六年四月丁酉实授，六月癸未改督直隶。"
+    },
+    {
+      "person_id": "person:historical_cn_deshou",
+      "name_zh": "德寿",
+      "name_original": "德壽",
+      "opening_office": {
+        "organization_id": "organization:cn_guangdong_xunfu",
+        "title_zh": "广东巡抚",
+        "title_original": "廣東巡撫"
+      },
+      "career_to_opening_zh": "耿明玉之子，内务府汉军镶黄旗，翻译生员。浙江盐运使于光绪十二年十二月补授，次年四月到任。曾署安徽巡抚，贵州、湖南巡抚均未赴任。历江西、江苏巡抚，光绪二十五年调广东巡抚，年内暂署两广总督。",
+      "source_ids": [
+        "qsm200",
+        "qsm204",
+        "qde2"
+      ],
+      "birth_year": 1830,
+      "death_year": 1903,
+      "aliases": [
+        "耿德壽",
+        "靜山",
+        "Geng Deshou"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:cn_liangguang_yamen",
+          "title_zh": "暂署两广总督",
+          "title_original": "暫署"
+        }
+      ],
+      "identity_scope_zh": "史语所001402引国史馆传包702001622-6，年表与履历分别记暂署、兼署。",
+      "later_history_zh": "光绪二十六年六月李鸿章改任后再次兼署，不能把这几次代理写成一个连续任期。"
+    }
+  ]
+}

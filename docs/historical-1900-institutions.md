@@ -641,3 +641,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `shanghai_cotton_staff.json` 组织、人物两表增6个主体、19份人物档案。累计1310键，主体716、附属与场所506、其他88。人物804、技术490、事件454、军事278。怡和复用香港行业表，另4家洋行及1社团新增。
 
 [上海商录](https://archive.org/details/directorychina1900/page/n241/mode/1up)列瑞记经理棉纺与缫丝两业，[香港部分](https://archive.org/details/directorychina1900/page/n413/mode/1up)列怡和各项代理。洋行在企业所任总经理与厂内另列的个人经理均保留。[文友辅仁会](https://archive.org/details/directorychina1900/page/n272/mode/1up)所列丹福思与工程人员同地同名缩写合记一档。老公茂经理和梳棉主管只凭同姓不能归并，后者保留在关系说明。
+
+### C70　两广督署交接
+
+`liangguang.json` 组织、人物、里程碑三表增2个主体、2档、6事件。累计1312键，主体718、附属与场所506、其他88。人物806，含69个正式身份。技术490、事件460、军事278。正式表将原李鸿章的职衔改为署理两广总督，至本批恢复后职衔订正6项。省级暂署人员只列候选。
+
+[疆臣年表](https://zh.wikisource.org/wiki/清史稿/卷200)与史语所[李鸿章](https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=002242,2nd,search_simple)、[德寿](https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=001402,2nd,search_simple)资料分列署、暂署。李鸿章于[1900年1月16日赴督署](https://web.archive.org/web/20210125081259/https://hk.history.museum/documents/54401/4077214/Dec+2015.pdf)，[四月丁酉实授](https://zh.wikisource.org/wiki/清史稿/卷24)。未见日记或交代册证明接印日。

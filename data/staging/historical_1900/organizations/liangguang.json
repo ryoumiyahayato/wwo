@@ -1,0 +1,46 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qsm200": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B7200",
+    "qlds23": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B724",
+    "qli64": "https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=002242,2nd,search_simple",
+    "qde2": "https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=001402,2nd,search_simple",
+    "qli19": "https://web.archive.org/web/20210125081259/https://hk.history.museum/documents/54401/4077214/Dec+2015.pdf",
+    "qsm204": "https://zh.wikisource.org/wiki/%E6%B8%85%E5%8F%B2%E7%A8%BF/%E5%8D%B7204"
+  },
+  "reference_scope_zh": "李鸿章职务按获命、行程与实授分别处理。qli64、qde2 为中研院史语所人名权威记录，qli3 为殿试小金榜，qli19 为香港历史博物馆行程考述。省级职务另存，不据此扩列中央人员。",
+  "organizations": [
+    {
+      "organization_id": "organization:cn_liangguang_yamen",
+      "name_zh": "两广总督衙门",
+      "name_original": "兩廣總督衙門",
+      "kind": "regional_government",
+      "source_ids": [
+        "qsm200",
+        "qlds23",
+        "qli64",
+        "qde2",
+        "qli19"
+      ],
+      "seat_zh": "广州",
+      "commissioned_person_id": "person:historical_li_hongzhang",
+      "local_acting_person_id": "person:historical_cn_deshou",
+      "scope_zh": "谭钟麟奉召后，命李鸿章署两广总督，由广东巡抚德寿暂署。李抵粤视事在后。"
+    },
+    {
+      "organization_id": "organization:cn_guangdong_xunfu",
+      "name_zh": "广东巡抚衙门",
+      "name_original": "廣東巡撫衙門",
+      "kind": "provincial_government",
+      "source_ids": [
+        "qsm204",
+        "qde2",
+        "qsm200"
+      ],
+      "incumbent_person_id": "person:historical_cn_deshou",
+      "scope_zh": "广东巡抚与两广总督各设。德寿由江苏调广东，同时承担督署暂署职责。"
+    }
+  ]
+}
