@@ -650,25 +650,33 @@ Vignéras [第 56–64 页](https://archive.org/download/noticesurlactef00vigngo
 - [劳工](../data/staging/historical_1900/industry/indies_panolan_workers.tsv)列 [1897 年附表 LLL 第 13 项](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1897/page/n688/mode/1up)两个人员栏和副经理约数，列报欧洲人 10、当地人 327，与分项不尽合，扩建临工单列。[税费](../data/staging/historical_1900/economy/indies_panolan_fees.tsv)分固定年费、净收益矿税、村内权利人补偿。1898 年矿税 21,870.40 盾于次年 5 月 25 日缴清，1899 年 20,370.51 盾至 1900 年 6 月底尚未缴。
 - [油运](../data/staging/historical_1900/transport/indies_panolan_flows.tsv)分梭罗河、铁管、车运和蒸汽轻便铁路。Bangle 至布洛拉站第三条管线只获许可。潘奥兰经图班的 Babat 向泗水送油，与苏门答腊巨港的 Babat 矿权无涉。
 
+### 苏门答腊巨港三处石油矿权
+
+正式 `data/world_map/historical/district_resources_1900.json` 的 4354 区 Muara Enim / South Sumatra oil 补商业开采年 1900，更新出处与原有简史。原文 “South Palembang basin. The Kampong Minyak discovery in 1896 led to production in the late 1890s.” 所引 [Van Gorsel 印页 441](https://vangorselslist.com/pdf/Pioneers_samples_vol_4_feb2022_van_gorsel.pdf#page=47)载 1896 年发现、1897 年设公司，并把炼厂建造及大量产油置于 1890 年代。同期荷印原报把钻获、管线完工和炼售分开。沿用 [穆阿拉埃尼姆石油公司与穆阿拉普拉朱炼油厂](../data/staging/historical_1900/organizations/java_archaeology.json)两键。矿点原有 250 bp 为既有游戏可用比例，与商业年独立。开局可用性仍待厘定，开局产量 0、日上限、行政区绑定均未更改。
+
+- [井和矿权](../data/staging/historical_1900/resources/indies_palembang_wells.tsv)据 [1899 年附表 EEE 第 7 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n706/mode/1up)、[1900 年附表 DDD 第 6–7 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n605/mode/1up)。Moeara Enim 在 1898 年底有七井，1899 年新钻获三井。Babat 另计，1900 年 6 月底十四井仍待泵站和管道。第三处 Palembang 属 Sumatra-Palembang 公司，未并入前两处。
+- [产量](../data/staging/historical_1900/industry/indies_palembang_oil.tsv)照录附表第 22、23 项 1899 年产量 Nihil、Id.。[正文第 171 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n178/mode/1up)说明已有原油，尚未能精炼。年底管道竣工，1900 年 1 月起产灯油 6,970 单位。[1901 年卷第 129 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n138/mode/1up)列 1900 年 Moeara Enim 单项原油 173,900,000 升，灯油 63,530,000 升，Babat 仍无交货。按首个有持续供厂和明确年产的年份入目。Palembang 在 1898 年 11 月试馏，12 月产油。其 1899 年灯油 694,000 单位经公司更正为 725,241，不重计。
+- [工人和医务](../data/staging/historical_1900/industry/indies_palembang_workers.tsv)另对照[第 163 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n170/mode/1up)。Bajoeng Lentjir 用工约 700 名华人、500 余名爪哇人，与矿权表工种人数不合，观察期及统计对象待厘清。[合同和付费](../data/staging/historical_1900/economy/indies_palembang_contracts.tsv)中的四个 marga 两处油泉权利补偿 15,000 盾为一笔。壳牌七年代销约只说明销售安排。[管线与船运](../data/staging/historical_1900/transport/indies_palembang_oil_routes.tsv)分列 140 公里管线、Babat 经 Kajoe Aroe 转铁驳的计划和另一公司实用的油轮。
+
 ## 数量口径
 
-截至勒多克油田。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
+截至巨港矿权。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
 
 | 领域 | 分界时已有 | 接续新增 | 合计 |
 |---|---:|---:|---:|
-| 资源 | 22 表 1,239 行 | 32 表 476 行 | 54 表 1,715 行 |
-| 产业 | 18 表 416 行 | 75 表 1,932 行 | 93 表 2,348 行 |
-| 经济 | 33 表 2,310 行 | 70 表 1,328 行 | 103 表 3,638 行 |
-| 交通 | 49 表 1,394 行 | 60 表 843 行 | 109 表 2,237 行 |
-| 合计 | 122 表 5,359 行 | 237 表 4,579 行 | 359 表 9,938 行 |
+| 资源 | 22 表 1,239 行 | 33 表 494 行 | 55 表 1,733 行 |
+| 产业 | 18 表 416 行 | 77 表 1,961 行 | 95 表 2,377 行 |
+| 经济 | 33 表 2,310 行 | 71 表 1,336 行 | 104 表 3,646 行 |
+| 交通 | 49 表 1,394 行 | 61 表 853 行 | 110 表 2,247 行 |
+| 合计 | 122 表 5,359 行 | 242 表 4,644 行 | 364 表 10,003 行 |
 
 表内有总分项、跨区流量、重复年度、估值异文、关联和分类。日本 28 行矿权对应仅联系 80 行矿产表及其他旧主体。达荷美 3 行代理关系附于 84 条名录。洛杉矶两版井主、同一航线正反向票价、分矿与装港数量、油区与各州合报均有交集。资源表包括旧有 330 区定位资料，本轮西瓦和西奈 3 区、红海 1 区、利比亚 2 区、阿根廷 2 区、法属索马里 2 区、撒哈拉绿洲 1 区为其中 11 区补证，面积仍待定。表数与记录数不用于推计独立矿井、企业、地区或任务完成量。
 
-正式对象按原键各计一次。分界前已有四处矿业时点、四家企业名称、四处年度钢产量参考、十四条具名铁路日期和三十八个经济单元铁路里程的修订。企业名副本和两张紧凑表同一里程不重计。分界后无新增或删除正式实体，补改 29 个已有对象、56 个字段，其中 28 个对象改事实或名称，1 个仅换引文。
+正式对象按原键各计一次。分界前已有四处矿业时点、四家企业名称、四处年度钢产量参考、十四条具名铁路日期和三十八个经济单元铁路里程的修订。企业名副本和两张紧凑表同一里程不重计。分界后无新增或删除正式实体，补改 30 个已有对象、59 个字段，其中 29 个对象改事实或名称，1 个仅换引文。
 
 | 领域 | 接续操作 | 对象口径 |
 |---|---|---|
-| 资源 | 补 9 处商业开采年，改 8 处出处 | 夕张、别子、高尔特、科巴尔、波卡洪塔斯、马凯特、赫尔利、利马、勒多克，按矿点计。别子沿用原出处 |
+| 资源 | 补 10 处商业开采年，改 9 处出处及 1 处既有简史 | 夕张、别子、高尔特、科巴尔、波卡洪塔斯、马凯特、赫尔利、利马、勒多克、穆阿拉埃尼姆，按矿点计。别子沿用原出处 |
 | 产业 | 更正 1 家企业名称及出处，另 1 家仅改出处 | 普尔曼公司，中文展示副本另由政体线同步。伯利恒钢铁公司仅换承租运营出处 |
 | 经济 | 同步 1 处铁路里程的 3 个字段，按交通对象计 | 矿点年份已计入资源。实产、工价和会计表留在候选 |
 | 交通 | 补改 13 个日期及 13 个出处，同步 4 个备用名称，另改两表铁路里程 6 个字段 | 贝专纳兰 2 条、比利时 7 条、阿尔及利亚及突尼斯边境 4 条，阿尔及利亚两表同计一项里程。名称为贝专纳兰保护地、达荷美及属地、西属撒哈拉海岸、拉希德酋长国，分别对应三条国家备用身份和一条地图区备用身份，未加线路 |

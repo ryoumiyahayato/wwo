@@ -11007,9 +11007,9 @@
         "capacity_ceiling_milli": 18000000,
         "available_1900_bp": 250,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
-        "source": "https://vangorselslist.com/pdf/Pioneers_samples_vol_4_feb2022_van_gorsel.pdf#page=47",
-        "note": "South Palembang basin. The Kampong Minyak discovery in 1896 led to production in the late 1890s."
+        "first_commercial_year": 1900,
+        "source": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n138/mode/1up",
+        "note": "The Kampong Minyak field was discovered in 1896. The pipeline to Pladjoe was completed in late 1899. Commercial production was first reported for 1900."
       },
       {
         "name": "Digboi / Assam oil",

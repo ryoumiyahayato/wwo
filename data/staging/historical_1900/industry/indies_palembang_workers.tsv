@@ -1,0 +1,11 @@
+task_id	statistical_area	organization_id	period	category	persons	basis	scope	report_year	source
+cshapes_gw_850	Bajoeng Lentjir	organization:nl_sumatra_palembang	1898 report period	European	32	listed	includes manager and physician	1899	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n706/mode/1up
+cshapes_gw_850	Bajoeng Lentjir	organization:nl_sumatra_palembang	1898 report period	artisans	300	daily_average	mostly Chinese	1899	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n706/mode/1up
+cshapes_gw_850	Bajoeng Lentjir	organization:nl_sumatra_palembang	1898 report period	laborers	500	daily_average	Chinese and Javanese	1899	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n706/mode/1up
+cshapes_gw_850	Palembang	organization:nl_sumatra_palembang	1899	European	32	listed	includes manager and physician	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n606/mode/1up
+cshapes_gw_850	Palembang	organization:nl_sumatra_palembang	1899	artisans	156	listed	Chinese	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n606/mode/1up
+cshapes_gw_850	Palembang	organization:nl_sumatra_palembang	1899	laborers	544	listed	Chinese and Javanese	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n606/mode/1up
+cshapes_gw_850	Bajoeng Lentjir	organization:nl_sumatra_palembang	1900 report	Chinese	700	approximate	staff in labor account	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n170/mode/1up
+cshapes_gw_850	Bajoeng Lentjir	organization:nl_sumatra_palembang	1900 report	Javanese	500	over	staff in labor account	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n170/mode/1up
+cshapes_gw_850	Moeara Pladjoe	organization:id_moeara_pladjoe_refinery	1900 report	European_physician	1	reported	Moeara Pladjoe	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n170/mode/1up
+cshapes_gw_850	Kampong Minjak	organization:nl_moeara_enim	1900 report	dokter_djawa	1	reported	Kampong Minjak	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n170/mode/1up
