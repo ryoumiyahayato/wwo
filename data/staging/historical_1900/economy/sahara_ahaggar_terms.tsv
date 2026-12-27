@@ -1,0 +1,14 @@
+task_id	local_task_id	admin_id	period	subject	item	low	high	unit	basis	source
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	khammès	harvest_share	1/5	1/5	share	remuneration	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=107
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	khammès	ditch_barley			own_sowing	additional	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=107
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	khammès	winter_wheat	1	1	charge	subsistence	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=107
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	khammès	summer_wheat	0.5	0.5	charge	subsistence	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=107
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	Tazerouk_garden_rent	1	1	mitkal_per_garden	lessor_Sidi_Mokhammed_ag_Otmane	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=188
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	Tazerouk_garden_rent	2.50	2.50	franc_per_garden	same_quote_equivalent	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=188
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	Aïr_barter	7	7	measures_bechna_per_measure_salt	informant_ratio	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	Damergou_barter	30	40	measures_bechna_per_measure_salt	informant_ratio	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Aït Loaïn	family_tribute	1	1	mezoued	dates_or_bechna_excludes_Dag_Ououa	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=183
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	tioussé	3	3	mezoued_dates	amenokal	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	tioussé	3	3	lamb	amenokal	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	tioussé	1	1	aqnefoud_camel	amenokal	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	tioussé	1/3	1/3	haouli	shared_with_Kel_Immidir_and_Yheaouen_Hada	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189

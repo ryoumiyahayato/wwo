@@ -1,0 +1,5 @@
+task_id	local_task_id	admin_id	period	group	tents_low	tents_high	camels_head	small_stock_head	small_stock_scope	basis	source
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Dag R’ali	40	50	1000	2000	sheep_or_goats	estimate	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=179
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Adjouh-n-Taheli	40	50	800	1800	sheep_or_goats	estimate	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=181
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Aït Loaïn	25	25	400	1200	sheep_or_goats	estimate	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=183
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	35	35	600	1500	sheep	estimate	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=188

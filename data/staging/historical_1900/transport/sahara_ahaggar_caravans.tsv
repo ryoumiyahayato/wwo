@@ -1,0 +1,13 @@
+task_id	local_task_id	admin_id	period	group	market	movement	items	rent_mitkal_per_camel	rent_franc_equivalent	source
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Aït Loaïn	R’at to Aïr	camel_hire	merchant_carriage	35	87.50	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=183
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel R’ela	Tidikelt;Aïr;Niger;R’at	trade	usually_via_delegates			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=173
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Dag R’ali	In Salah;Aoulef	out	sheep;butter;slaughter_camels;goods_from_Aïr			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=179
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Dag R’ali	In Salah;Aoulef	return	dates;chegga;tobacco			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=179
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Dag R’ali	Aïr;Damergou	out	Amadr’or_salt;chegga;Artemisia_herba_alba;asses			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=179
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Dag R’ali	Aïr;Damergou	return	sorghum;polished_cotton;garments;sandals;saddles;spears;shields;bags;cheese			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=179
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	In Salah;Tit;In R’ar;Aoulef	out	smoked_meat;slaughter_camels;sheep;melted_butter;products_of_Aïr			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	In Salah;Tit;In R’ar;Aoulef	return	dates;haoulis;tobacco;chegga;mahmoudi			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	Aïr;sometimes Damergou	out	Amadr’or_salt;chegga;young_camels;camel_hair_ropes;Artemisia_herba_alba			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	Aïr	return	sorghum;cotton;dried_cheese;leather_boxes;saddles;shields;spears;sandals			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	Aïr	via	Aït Oklane;In Azaoua;Iferouane or Aglal			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
+cshapes_gw_430	gap:ahaggar	3007	1905_survey	Kel Tazoulet	R’at	buy	chegga;sugar			https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=189
