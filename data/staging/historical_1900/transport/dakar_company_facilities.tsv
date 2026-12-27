@@ -1,0 +1,21 @@
+task_id	enterprise_id	period	place	subject	amount	unit	scope_zh	page	source
+cshapes_gw_433	organization:sn_dakar_saint_louis	1882–1883	Dakar–Rufisque	built	30	km	转录所列首段。	19	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=19
+cshapes_gw_433	organization:sn_dakar_saint_louis	1883–1884	Dakar–Saint-Louis	built	34	km	与营业里程冲突，待对读刊本。	19	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=19
+cshapes_gw_433	organization:sn_dakar_saint_louis	1883–1884	Leybar	metal bridge span	120	m	跨塞内加尔河支流。	19	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=19
+cshapes_gw_433	organization:sn_dakar_saint_louis	1884–1885	Dakar–Saint-Louis	built	100	km	末段交付。	19	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=19
+cshapes_gw_433	organization:sn_dakar_saint_louis	1885-07-06	Dakar–Saint-Louis	inauguration			完工与典礼同日报。	19	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=19
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897_account	Dakar–Saint-Louis	length	164	km	转录与同文建设速度、乘时及其他来源不合。	19	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=19
+cshapes_gw_433	organization:sn_dakar_saint_louis	construction	Dakar–Saint-Louis	annual progress	88	km/year	两端并进，每端44。	19	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=19
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-09	Dakar–Saint-Louis	water supply			沿线凿井，蒸汽驱动脉动泵提水至站库。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-09	Dakar–Saint-Louis	journey	10	hour	包括停车。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-09	Dakar–Saint-Louis	commercial speed	25–26	km/h	原报，未改情景参数。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-09	Dakar	operations			运营总部、库、料栈、工场、机车棚。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-09	Sor	terminus			圣路易左岸郊区，另有小工场和备用机车。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-09	Faidherbe	station relocation plan			拟越桥迁站，未据桥梁通车推定车站已迁。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-09	Saint-Louis; Dakar; Rufisque	freight sheds			设货棚地点。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-09	N’Dande	shed capacity	4	locomotive	小库、车棚及一处餐点。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-09	Dakar–Saint-Louis	stations	12	station	全线。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-09	Dakar–Saint-Louis	halts	5	halt	另列。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-06-17	Baol	branch			支线建设和经营谈判未续。	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899	Dakar–Saint-Louis	ballast completed	71.858	km	当年完成，碎石及贝壳。	25	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=25
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-12-31	Dakar–Saint-Louis	ballast cumulative	221	km	年末累计道床长度，非营业总里程。	25	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=25

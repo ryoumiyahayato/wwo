@@ -1,0 +1,19 @@
+task_id	enterprise_id	period	subject	amount	unit	scope_zh	page	source
+cshapes_gw_433	organization:sn_dakar_saint_louis	1880_convention	minimum annual net income	1154	franc/km/year	1886年报道引第2、6条，保底与实际拨款有别。	6	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=6
+cshapes_gw_433	organization:sn_dakar_saint_louis	construction	inbound freight from Europe	25–45	franc/t	运输建材等，未将作者整船建议当实价。	19	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=19
+cshapes_gw_433	organization:sn_dakar_saint_louis	construction	cost including stock	70000	franc/km	未含部分返工与资本利息。	19	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=19
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897_estimate	cost with additions	>=100000	franc/km	含前页未入费用的估计。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	before_rail	peanuts by camel	2	franc/t-km	从 Thiès 雇驼赴 Rufisque。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-10-19	peanuts by rail	23	centime/t-km	Salesses 所述，非全程平均。	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-04-06	through goods rail charge	60	franc/t	波尔多经达喀尔转圣路易的铁路段。	21	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=21
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-04-06	proposed mean charge	20	franc/t	三类货物拟议平均。	21	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=21
+cshapes_gw_433	organization:sn_dakar_saint_louis	1897-04-06	proposed rate	8	centime/t-km	同一提议。	21	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=21
+cshapes_gw_433	organization:sn_dakar_saint_louis	since_1897_reported	freight	20	franc/t	Meyer 称已调低至此。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	organization:sn_dakar_saint_louis	since_1897_reported	freight equivalent	8	centime/t-km	作者折算约数。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	organization:sn_dakar_saint_louis	before_reduction	peanuts	12.5	centime/t-km	与 Salesses 的货运单价时段及运段未必一致。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	organization:sn_dakar_saint_louis	1902_account	peanuts trader sale	180–200	franc/t	商人售价说明性范围，不定具体年。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	organization:sn_dakar_saint_louis	1902_account	peanuts European market	270–300	franc/t	欧洲市场对照，非本地消费价。	14	https://archive.org/details/dieeisenbahneni00meyegoog/page/n31/mode/1up
+cshapes_gw_433	organization:sn_dakar_saint_louis	1898-12-31	découvert envers l’État	906434.72	franc	年末未清。	25	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=25
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-12-31	découvert envers l’État	805594.38	franc	年末未清。	25	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=25
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899	reported decrease	100840.40	franc	与两年末差值不符。	25	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=25
+cshapes_gw_433	organization:sn_dakar_saint_louis	1900-05	payment	1000000	franc	按部方要求自储备盈余缴款。	25	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=25
