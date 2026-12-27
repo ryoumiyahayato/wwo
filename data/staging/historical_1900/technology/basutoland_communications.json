@@ -1,0 +1,58 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "co328": "https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up",
+    "cn369": "https://archive.org/details/ldpd_11897910_001/page/n369/mode/1up",
+    "lsmm99": "https://archive.org/details/basutolanditsleg00martrich/page/99/mode/1up",
+    "lsmm100": "https://archive.org/details/basutolanditsleg00martrich/page/100/mode/1up"
+  },
+  "reference_scope_zh": "co328、cn369 分别为《殖民部名录》1900年印218页及1901年印262页。lag 加数字指 G. Y. Lagden《The Basutos》第二卷印页，爬梳任职及战时活动时保留作者为在任一方的限制。lsmm99、lsmm100 为 Minnie Martin 1903 年印99至100页。邮政与电报和 transport/basutoland_services.tsv 共用记载。仅按见于各版的服务登记，不推定线路起年。",
+  "records": [
+    {
+      "record_id": "technology:ls_mail_orders",
+      "name_zh": "巴苏陀兰开办包裹邮递和邮政汇票",
+      "date": "1900年版已见",
+      "stage": "service_in_use",
+      "organization_ids": [
+        "organization:ls_post"
+      ],
+      "scope_zh": "全境邮路经开普和奥兰治自由邦。1900年版列每周邮车，经开普敦往来邮程另见交通表。官署已提供包裹和汇票服务，未列受理局所清单。",
+      "source_ids": [
+        "co328",
+        "cn369"
+      ],
+      "source_table": "transport/basutoland_services.tsv"
+    },
+    {
+      "record_id": "technology:ls_cape_telegraph",
+      "name_zh": "马塞卢和马费滕与开普敦直接电报通信",
+      "date": "1900、1901年版",
+      "stage": "operational_network",
+      "organization_ids": [
+        "organization:ls_resident_commission"
+      ],
+      "scope_zh": "两版均记两地直接通报。1901版另列 Hlotsi Heights、Teyateyaneng、Morija、Mohalis Hoek、Guthing。扩列不确定各站的开通时间；专员辖区为地点关联，不指定运营者。",
+      "source_ids": [
+        "co328",
+        "cn369"
+      ],
+      "source_table": "transport/basutoland_services.tsv"
+    },
+    {
+      "record_id": "technology:ls_voice_relay",
+      "name_zh": "南部村际夜间接力传讯",
+      "date": "英布战争期间",
+      "stage": "local_practice",
+      "organization_ids": [
+        "organization:ls_village_criers"
+      ],
+      "scope_zh": "传讯人利用地势和夜间传声条件接力，战报日落后传出。马丁记纳塔尔、斯托姆贝格战事的消息曾由居民先于当地有电报的欧洲住户得知。该比较不含总部的直接军情通信。",
+      "source_ids": [
+        "lsmm99",
+        "lsmm100"
+      ]
+    }
+  ]
+}

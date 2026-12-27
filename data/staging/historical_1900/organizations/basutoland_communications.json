@@ -1,0 +1,51 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "co328": "https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up",
+    "cn369": "https://archive.org/details/ldpd_11897910_001/page/n369/mode/1up",
+    "lsmm99": "https://archive.org/details/basutolanditsleg00martrich/page/99/mode/1up",
+    "lsmm100": "https://archive.org/details/basutolanditsleg00martrich/page/100/mode/1up"
+  },
+  "reference_scope_zh": "co328、cn369 分别为《殖民部名录》1900年印218页及1901年印262页。lag 加数字指 G. Y. Lagden《The Basutos》第二卷印页，爬梳任职及战时活动时保留作者为在任一方的限制。lsmm99、lsmm100 为 Minnie Martin 1903 年印99至100页。邮政与电报和 transport/basutoland_services.tsv 共用记载。仅按见于各版的服务登记，不推定线路起年。",
+  "organizations": [
+    {
+      "organization_id": "organization:ls_post",
+      "name_zh": "马塞卢邮局",
+      "name_original": "Post Office, Maseru",
+      "kind": "post_office",
+      "scope_zh": "约翰·麦凯任邮政局长，年俸200镑。殖民部名录将各地包裹、汇票与车邮服务列在全境交通项下。",
+      "source_ids": [
+        "co328",
+        "cn369"
+      ],
+      "place_original": "Maseru",
+      "parent_id": "organization:ls_resident_commission"
+    },
+    {
+      "organization_id": "organization:ls_post_bank",
+      "name_zh": "巴苏陀兰官办邮政储蓄银行",
+      "name_original": "Government Post Office savings bank",
+      "kind": "postal_savings",
+      "scope_zh": "两版银行条目均记已有官办邮政储蓄。一般银行缺位的记载不包括这项业务。",
+      "source_ids": [
+        "co328",
+        "cn369"
+      ],
+      "source_note_zh": "未据此断定单独法人、开办日期、储户人数或与开普邮储的财务隶属。"
+    },
+    {
+      "organization_id": "organization:ls_village_criers",
+      "name_zh": "巴苏陀兰南部村际传讯人",
+      "name_original": "Criers",
+      "kind": "communication_network",
+      "scope_zh": "各地选择有利传声的高处，传讯人在指定地点高声报信。相隔较远的村庄由不同传讯人接听、询问确认，再赶往下一传讯点转报。",
+      "source_ids": [
+        "lsmm99",
+        "lsmm100"
+      ],
+      "source_note_zh": "马丁原文称呼作 Mohale or a Marumo。只记南部见闻，未见专门管理机关或固定编制。"
+    }
+  ]
+}

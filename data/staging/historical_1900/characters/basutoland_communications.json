@@ -1,0 +1,28 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "co328": "https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up",
+    "cn369": "https://archive.org/details/ldpd_11897910_001/page/n369/mode/1up"
+  },
+  "reference_scope_zh": "co328、cn369 分别为《殖民部名录》1900年印218页及1901年印262页。lag 加数字指 G. Y. Lagden《The Basutos》第二卷印页，爬梳任职及战时活动时保留作者为在任一方的限制。lsmm99、lsmm100 为 Minnie Martin 1903 年印99至100页。邮政与电报和 transport/basutoland_services.tsv 共用记载。仅按见于各版的服务登记，不推定线路起年。",
+  "people": [
+    {
+      "person_id": "person:historical_ls_john_mackay",
+      "name_zh": "约翰·麦凯",
+      "name_original": "John Mackay",
+      "opening_office": {
+        "organization_id": "organization:ls_post",
+        "title_zh": "邮政局长",
+        "title_original": "Postmaster, Maseru"
+      },
+      "career_to_opening_zh": "1900、1901两版均列名于马塞卢邮政局长项下。",
+      "source_ids": [
+        "co328",
+        "cn369"
+      ],
+      "source_note_zh": "未另授邮储行长或电报站长职衔。"
+    }
+  ]
+}

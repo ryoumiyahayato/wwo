@@ -770,3 +770,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [马丁1903年第一章](https://archive.org/details/basutolanditsleg00martrich)分别记述大首领和政府驻地、年度大会、各支首领。[达顿印78页](https://archive.org/details/basutoofbasutola00dutt/page/78/mode/1up)、[莫里贾出版的教会史印228、231页](https://archive.org/details/centuryofmission00elle/page/228/mode/1up)、[家谱](https://web.archive.org/web/20170630221838/http://members.iinet.net.au/~royalty/states/africa/lesotho.html)与[拉格登的年表](https://archive.org/details/basutosmountaine02lagd/page/678/mode/1up)对读，保留大首领继任及卒日异说。1903年咨询机关协议和1905年组成说不前移。
 - [1898年战斗](https://archive.org/details/basutosmountaine02lagd/page/596/mode/1up)中乔纳森支援马苏帕，后来英布战争中转助当地驻地官。乔尔的对外立场未当自由邦任职。[1899年10月18日斯泰恩公告](https://archive.org/details/basutosmountaine02lagd/page/601/mode/1up)与英方守边命令各列发布方。印604至610页分别记马塞卢守备、次年韦佩纳围城和医疗救援，不合算动员数。
+
+### C89　巴苏陀兰邮政、电报与村际传讯
+
+`basutoland_communications.json` 三表增3键、1人、3项技术。累计1410键，主体781、附属及场所535、其他94。人物908，事件545，技术522，军事304及另列舰档。马塞卢邮局与官办邮储分别按局所和附属业务登记，村际传讯人按非正式网络登记。
+
+- C87两版名录与 `transport/basutoland_services.tsv` 同源，1901版七处电报站包含1900版所列两处。马塞卢局长未径作储蓄或电报主管。[马丁印99至100页](https://archive.org/details/basutolanditsleg00martrich/page/99/mode/1up)对比接力高声传讯和电报消息，限巴苏陀兰南部战事见闻。
