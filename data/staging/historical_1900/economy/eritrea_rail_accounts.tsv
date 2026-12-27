@@ -1,0 +1,11 @@
+task_id	period	area	subject	amount	unit	organization_id	scope_zh	page	pagination	source
+cshapes_gw_531	1887-10/1888-03	Massaua–Saati	original outlay	<3000000	ITL		略低于三百万。	133	print	https://archive.org/details/relazionesullaco01erit/page/n134/mode/1up
+cshapes_gw_531	1888–1907	Massaua–Saati	repair and completion	2000000	ITL		约数，整期，不能全部前移。	134	print	https://archive.org/details/relazionesullaco01erit/page/n135/mode/1up
+cshapes_gw_531	before suspension	Archico–Massaua	budget charge	>100000	ITL/year		旧线每年负担。	3	PDF	https://web.archive.org/web/20060512173745/http://www.massimoromandini.it/download/1983.pdf#page=3
+cshapes_gw_531	concession_until_1905-12-31	Società Italiana per il commercio con le Colonie	treasury share	87	percent of fares and freight	organization:it_societa_coloniale_italiana	后名 Società Coloniale Italiana，客货收入上缴率。未明条款起年。	4	PDF	https://web.archive.org/web/20060512173745/http://www.massimoromandini.it/download/1983.pdf#page=4
+cshapes_gw_531	concession_until_1905-12-31	Società Coloniale Italiana	subsidy	200000	ITL/year	organization:it_societa_coloniale_italiana	分月后付。政府物资免费，承办方负责日常养护，固定设施及车辆由当局交付。	4	PDF	https://web.archive.org/web/20060512173745/http://www.massimoromandini.it/download/1983.pdf#page=4
+cshapes_gw_531	by_1901-10	Saati–Dig Digta	colonial outlay	680000	ITL		约数。	3	PDF	https://web.archive.org/web/20060512173745/http://www.massimoromandini.it/download/1983.pdf#page=3
+cshapes_gw_531	after_extension	Mai Atal	water installation	98000	ITL		机车锅炉补水设施。	3	PDF	https://web.archive.org/web/20060512173745/http://www.massimoromandini.it/download/1983.pdf#page=3
+cshapes_gw_531	1902–1904	Grigolatti e Rosazza	lump sum	5250000	ITL		Dig-Digta 至 Ghinda 包干价，未含车辆。	134	print	https://archive.org/details/relazionesullaco01erit/page/n135/mode/1up
+cshapes_gw_531	1902–1904	Dig-Digta–Ghinda	settled cost	5355000	ITL		结算较原价高百分之二。	134	print	https://archive.org/details/relazionesullaco01erit/page/n135/mode/1up
+cshapes_gw_531	1902–1904	Dig-Digta–Ghinda	cost per km	150000	ITL/km		原报约数，不据此反推里程。	134	print	https://archive.org/details/relazionesullaco01erit/page/n135/mode/1up

@@ -96,7 +96,7 @@
   ["cshapes_gw_521",0,0,0,0,12,4,"minimal_or_external",2500,["Berbera"]],
   ["cshapes_gw_522",0,0,0,0,20,6,"minimal_or_external",3500,["Djibouti"]],
   ["cshapes_gw_53",39,33,45,0,15,5,"minimal_or_external",2500,["Bridgetown"]],
-  ["cshapes_gw_531",0,0,0,0,16,5,"minimal_or_external",2500,["Massawa"]],
+  ["cshapes_gw_531",27,23,31,0,16,5,"minimal_or_external",2500,["Massawa"]],
   ["cshapes_gw_540",0,0,0,0,14,4,"minimal_or_external",2500,["Luanda"]],
   ["cshapes_gw_541",0,0,0,300,30,10,"developing_trunk",3500,["Lourenco Marques","Chinde","Mozambique Island"]],
   ["cshapes_gw_5518",0,0,0,0,0,0,"minimal_or_external",2500,["Blantyre (external gateway)"]],
