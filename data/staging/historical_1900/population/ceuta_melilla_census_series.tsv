@@ -1,0 +1,7 @@
+task_id	date	municipality	de_facto	de_jure	hogares	source	locator	note
+gap:ceuta	1897	Ceuta	12862	12918	2144	https://www.ine.es/intercensal/intercensal.do?btnBuscarCod=Consultar+selecci%C3%B3n&codigoMunicipio=001&codigoProvincia=51&search=3	INE municipal 51 001	依法定与在场分别列示。INE提示户在各次普查中的含义相近但非完全相同
+gap:ceuta	1900	Ceuta	13269	13843	2160	https://www.ine.es/intercensal/intercensal.do?btnBuscarCod=Consultar+selecci%C3%B3n&codigoMunicipio=001&codigoProvincia=51&search=3	INE municipal 51 001	依法定与在场分别列示。INE提示户在各次普查中的含义相近但非完全相同
+gap:ceuta	1910	Ceuta	23907	24249	2883	https://www.ine.es/intercensal/intercensal.do?btnBuscarCod=Consultar+selecci%C3%B3n&codigoMunicipio=001&codigoProvincia=51&search=3	INE municipal 51 001	依法定与在场分别列示。INE提示户在各次普查中的含义相近但非完全相同
+gap:melilla	1897	Melilla	9553	10201	1425	https://www.ine.es/intercensal/intercensal.do?btnBuscarCod=Consultar+selecci%C3%B3n&codigoMunicipio=001&codigoProvincia=52&search=3	INE municipal 52 001	依法定与在场分别列示。INE提示户在各次普查中的含义相近但非完全相同
+gap:melilla	1900	Melilla	8956	10182	1467	https://www.ine.es/intercensal/intercensal.do?btnBuscarCod=Consultar+selecci%C3%B3n&codigoMunicipio=001&codigoProvincia=52&search=3	INE municipal 52 001	依法定与在场分别列示。INE提示户在各次普查中的含义相近但非完全相同
+gap:melilla	1910	Melilla	39852	40929	4522	https://www.ine.es/intercensal/intercensal.do?btnBuscarCod=Consultar+selecci%C3%B3n&codigoMunicipio=001&codigoProvincia=52&search=3	INE municipal 52 001	依法定与在场分别列示。INE提示户在各次普查中的含义相近但非完全相同

@@ -1,0 +1,8 @@
+task_id	date	reporting_area	place	schedules	resident_present_male	resident_present_female	resident_absent_male	resident_absent_female	transient_male	transient_female	de_facto	de_jure	source	locator	note
+gap:ceuta	1900-12-31	Cádiz	Ceuta	2160	8774	4380	658	31	86	29	13269	13843	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.72 nº13	已计入加的斯省原报，p.320 nº2仅指路。»为原印号
+kingdom_of_spain	1900-12-31	Posesiones	Alhucemas	45	134	76	2	3	134	9	353	215	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.320 nº1	同名据点。»为原印号
+kingdom_of_spain	1900-12-31	Posesiones	Chafarinas	56	308	109	6	3	228	7	652	426	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.320 nº3	群岛合列。»为原印号
+gap:melilla	1900-12-31	Posesiones	Melilla	1467	5684	3086	1359	53	170	16	8956	10182	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.320 nº4	不含其余据点。»为原印号
+kingdom_of_spain	1900-12-31	Posesiones	Peñón de la Gomera	47	111	82	3	7	128	»	321	203	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.320 nº5	原名照录。»为原印号
+cshapes_gw_610	1900-12-31	Posesiones	Río de Oro	22	51	30	»	»	48	1	130	81	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.320 nº6	据点实报，无全幅或西斯内罗斯镇同界证明。»为原印号
+kingdom_of_spain	1900-12-31	Posesiones	Totales	1637	6288	3383	1370	66	708	33	10412	11107	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.320	五处，不含休达。»为原印号

@@ -2716,3 +2716,156 @@ cshapes_gw_906	产业	部分有据	正在进行	1898–1900小麦收成，Tasman
 cshapes_gw_920	产业	部分有据	正在进行	1898–1900小麦收成，New Zealand	industry/world_crops_wheat.tsv	
 cshapes_gw_610	政治	部分有据	正在进行	撒哈拉海岸军政副总督、北界与条约时序	geography/political_review.tsv | geography/opening_names_and_relations.tsv | geography/jurisdiction_candidates.tsv	保护与实控范围分列，腹地未定
 gap:canary	政治	部分有据	正在进行	加那利军政机关承担撒哈拉海岸事务	geography/jurisdiction_candidates.tsv | https://www.boe.es/gazeta/dias/1887/04/07/pdfs/GMD-1887-97.pdf	军政管辖与民政普查分开
+cshapes_gw_411	政治	部分有据	正在进行	费尔南多波总督、咨议会与大陆边界	geography/political_review.tsv | geography/opening_names_and_relations.tsv | geography/jurisdiction_candidates.tsv	
+kingdom_of_spain	政治	部分有据	正在进行	宪制与摄政、军商旗及属地名录	geography/political_review.tsv | geography/flags.tsv | geography/jurisdiction_candidates.tsv	
+gap:ceuta	政治	部分有据	正在进行	军司令部与加的斯省统计归属	geography/jurisdiction_candidates.tsv	
+gap:melilla	政治	部分有据	正在进行	驻军司令部与普查范围	geography/jurisdiction_candidates.tsv	
+gap:canary	政治	部分有据	正在进行	加那利一省、七司法区、九十市镇	geography/jurisdiction_candidates.tsv	
+cshapes_gw_411	人口	部分有据	正在进行	五岛和大陆两处人口、暂离及性别	population/spanish_guinea_1900.tsv	仅固定住所者，费尔南多波岛14658名未报性别
+kingdom_of_spain	人口	部分有据	正在进行	加的斯省扣除休达与北非属地人口	population/spain_african_possessions.tsv | population/ceuta_melilla_census_series.tsv	在场口径扣除非洲属地
+gap:ceuta	人口	部分有据	正在进行	休达1897至1910在场、法定与户	population/spain_african_possessions.tsv | population/ceuta_melilla_census_series.tsv	省内人口另见加的斯
+gap:melilla	人口	部分有据	正在进行	梅利利亚1897至1910在场、法定与户	population/spain_african_possessions.tsv | population/ceuta_melilla_census_series.tsv	梅利利亚不含附近其他据点
+cshapes_gw_610	人口	部分有据	正在进行	里奥德奥罗据点在场及法定人口	population/spain_african_possessions.tsv	未证与西斯内罗斯镇同界
+united_states_1900	产业	部分有据	正在进行	1898–1900燕麦，United States	industry/world_crops_oats.tsv	
+dominion_of_canada	产业	部分有据	正在进行	1898–1900燕麦，Ontario、Manitoba、Rest of Canada、Total Canada	industry/world_crops_oats.tsv	分报和小计重合
+british_isles_1900	产业	部分有据	正在进行	1898–1900燕麦，Great Britain、Ireland、United Kingdom	industry/world_crops_oats.tsv	分报和小计重合
+sweden_norway_union	产业	部分有据	正在进行	1898–1900燕麦，Sweden	industry/world_crops_oats.tsv	
+kingdom_of_denmark	产业	部分有据	正在进行	1898–1900燕麦，Denmark	industry/world_crops_oats.tsv	
+kingdom_of_netherlands	产业	部分有据	正在进行	1898–1900燕麦，Netherlands	industry/world_crops_oats.tsv	
+kingdom_of_belgium	产业	部分有据	正在进行	1898–1900燕麦，Belgium	industry/world_crops_oats.tsv	
+country_fra	产业	部分有据	正在进行	1898–1900燕麦，France	industry/world_crops_oats.tsv	
+kingdom_of_spain	产业	部分有据	正在进行	1898–1900燕麦，Spain	industry/world_crops_oats.tsv	
+kingdom_of_italy	产业	部分有据	正在进行	1898–1900燕麦，Italy	industry/world_crops_oats.tsv	
+german_empire	产业	部分有据	正在进行	1898–1900燕麦，Germany	industry/world_crops_oats.tsv	
+austria_hungary	产业	部分有据	正在进行	1898–1900燕麦，Austria、Hungary、Croatia-Slavonia、Austria-Hungary	industry/world_crops_oats.tsv	分报和小计重合
+kingdom_of_romania	产业	部分有据	正在进行	1898–1900燕麦，Roumania	industry/world_crops_oats.tsv	
+principality_of_bulgaria	产业	部分有据	正在进行	1898–1900燕麦，Bulgaria	industry/world_crops_oats.tsv	
+russian_empire	产业	部分有据	正在进行	1898–1900燕麦，Russia proper、Poland、North Caucasus、Russia in Europe、Siberia、Central Asia、Russia in Asia	industry/world_crops_oats.tsv	分报和小计重合
+cshapes_gw_615	产业	部分有据	正在进行	1898–1900燕麦，Algeria	industry/world_crops_oats.tsv	
+cshapes_gw_561	产业	部分有据	正在进行	1898–1900燕麦，Cape Colony	industry/world_crops_oats.tsv	
+cshapes_gw_902	产业	部分有据	正在进行	1898–1900燕麦，West Australia	industry/world_crops_oats.tsv	
+cshapes_gw_903	产业	部分有据	正在进行	1898–1900燕麦，South Australia	industry/world_crops_oats.tsv	
+cshapes_gw_905	产业	部分有据	正在进行	1898–1900燕麦，Queensland	industry/world_crops_oats.tsv	
+cshapes_gw_901	产业	部分有据	正在进行	1898–1900燕麦，New South Wales	industry/world_crops_oats.tsv	
+cshapes_gw_904	产业	部分有据	正在进行	1898–1900燕麦，Victoria	industry/world_crops_oats.tsv	
+cshapes_gw_906	产业	部分有据	正在进行	1898–1900燕麦，Tasmania	industry/world_crops_oats.tsv	
+cshapes_gw_920	产业	部分有据	正在进行	1898–1900燕麦，New Zealand	industry/world_crops_oats.tsv	
+united_states_1900	产业	部分有据	正在进行	1898–1900大麦，United States	industry/world_crops_barley.tsv	
+dominion_of_canada	产业	部分有据	正在进行	1898–1900大麦，Ontario、Manitoba、Rest of Canada、Total Canada	industry/world_crops_barley.tsv	分报和小计重合
+mexican_republic	产业	部分有据	正在进行	1898–1900大麦，Mexico	industry/world_crops_barley.tsv	
+british_isles_1900	产业	部分有据	正在进行	1898–1900大麦，Great Britain、Ireland、United Kingdom	industry/world_crops_barley.tsv	分报和小计重合
+sweden_norway_union	产业	部分有据	正在进行	1898–1900大麦，Sweden	industry/world_crops_barley.tsv	
+kingdom_of_denmark	产业	部分有据	正在进行	1898–1900大麦，Denmark	industry/world_crops_barley.tsv	
+kingdom_of_netherlands	产业	部分有据	正在进行	1898–1900大麦，Netherlands	industry/world_crops_barley.tsv	
+kingdom_of_belgium	产业	部分有据	正在进行	1898–1900大麦，Belgium	industry/world_crops_barley.tsv	
+country_fra	产业	部分有据	正在进行	1898–1900大麦，France	industry/world_crops_barley.tsv	
+kingdom_of_spain	产业	部分有据	正在进行	1898–1900大麦，Spain	industry/world_crops_barley.tsv	
+kingdom_of_italy	产业	部分有据	正在进行	1898–1900大麦，Italy	industry/world_crops_barley.tsv	
+german_empire	产业	部分有据	正在进行	1898–1900大麦，Germany	industry/world_crops_barley.tsv	
+austria_hungary	产业	部分有据	正在进行	1898–1900大麦，Austria、Hungary、Croatia-Slavonia、Austria-Hungary	industry/world_crops_barley.tsv	分报和小计重合
+kingdom_of_romania	产业	部分有据	正在进行	1898–1900大麦，Roumania	industry/world_crops_barley.tsv	
+principality_of_bulgaria	产业	部分有据	正在进行	1898–1900大麦，Bulgaria	industry/world_crops_barley.tsv	
+russian_empire	产业	部分有据	正在进行	1898–1900大麦，Russia proper、Poland、North Caucasus、Russia in Europe、Siberia、Central Asia、Russia in Asia	industry/world_crops_barley.tsv	分报和小计重合
+empire_of_japan	产业	部分有据	正在进行	1898–1900大麦，Japan	industry/world_crops_barley.tsv	
+cshapes_gw_615	产业	部分有据	正在进行	1898–1900大麦，Algeria	industry/world_crops_barley.tsv	
+beylicate_of_tunis	产业	部分有据	正在进行	1898–1900大麦，Tunis	industry/world_crops_barley.tsv	
+cshapes_gw_561	产业	部分有据	正在进行	1898–1900大麦，Cape Colony	industry/world_crops_barley.tsv	
+cshapes_gw_902	产业	部分有据	正在进行	1898–1900大麦，West Australia	industry/world_crops_barley.tsv	
+cshapes_gw_903	产业	部分有据	正在进行	1898–1900大麦，South Australia	industry/world_crops_barley.tsv	
+cshapes_gw_905	产业	部分有据	正在进行	1898–1900大麦，Queensland	industry/world_crops_barley.tsv	
+cshapes_gw_901	产业	部分有据	正在进行	1898–1900大麦，New South Wales	industry/world_crops_barley.tsv	
+cshapes_gw_904	产业	部分有据	正在进行	1898–1900大麦，Victoria	industry/world_crops_barley.tsv	
+cshapes_gw_906	产业	部分有据	正在进行	1898–1900大麦，Tasmania	industry/world_crops_barley.tsv	
+cshapes_gw_920	产业	部分有据	正在进行	1898–1900大麦，New Zealand	industry/world_crops_barley.tsv	
+united_states_1900	产业	部分有据	正在进行	1898–1900黑麦，United States	industry/world_crops_rye.tsv	
+dominion_of_canada	产业	部分有据	正在进行	1898–1900黑麦，Ontario、Manitoba、Rest of Canada、Total Canada	industry/world_crops_rye.tsv	分报和小计重合
+british_isles_1900	产业	部分有据	正在进行	1898–1900黑麦，Great Britain、Ireland、United Kingdom	industry/world_crops_rye.tsv	英国1899和1900年黑麦仅有全国合计
+sweden_norway_union	产业	部分有据	正在进行	1898–1900黑麦，Sweden	industry/world_crops_rye.tsv	
+kingdom_of_denmark	产业	部分有据	正在进行	1898–1900黑麦，Denmark	industry/world_crops_rye.tsv	
+kingdom_of_netherlands	产业	部分有据	正在进行	1898–1900黑麦，Netherlands	industry/world_crops_rye.tsv	
+kingdom_of_belgium	产业	部分有据	正在进行	1898–1900黑麦，Belgium	industry/world_crops_rye.tsv	
+country_fra	产业	部分有据	正在进行	1898–1900黑麦，France	industry/world_crops_rye.tsv	
+kingdom_of_spain	产业	部分有据	正在进行	1898–1900黑麦，Spain	industry/world_crops_rye.tsv	
+kingdom_of_italy	产业	部分有据	正在进行	1898–1900黑麦，Italy	industry/world_crops_rye.tsv	
+german_empire	产业	部分有据	正在进行	1898–1900黑麦，Germany	industry/world_crops_rye.tsv	
+austria_hungary	产业	部分有据	正在进行	1898–1900黑麦，Austria、Hungary、Croatia-Slavonia、Austria-Hungary	industry/world_crops_rye.tsv	分报和小计重合
+kingdom_of_romania	产业	部分有据	正在进行	1898–1900黑麦，Roumania	industry/world_crops_rye.tsv	
+principality_of_bulgaria	产业	部分有据	正在进行	1898–1900黑麦，Bulgaria	industry/world_crops_rye.tsv	
+russian_empire	产业	部分有据	正在进行	1898–1900黑麦，Russia proper、Poland、North Caucasus、Russia in Europe、Siberia、Central Asia、Russia in Asia	industry/world_crops_rye.tsv	分报和小计重合
+empire_of_japan	产业	部分有据	正在进行	1898–1900黑麦，Japan	industry/world_crops_rye.tsv	
+united_states_1900	产业	部分有据	正在进行	1896–1899啤酒花，California、Oregon、Washington、New York、United States	industry/world_crops_hops.tsv	
+cshapes_gw_904	产业	部分有据	正在进行	1896–1899啤酒花，Australia	industry/world_crops_hops.tsv	a:Victoria and Tasmania only
+cshapes_gw_906	产业	部分有据	正在进行	1896–1899啤酒花，Australia	industry/world_crops_hops.tsv	a:Victoria and Tasmania only
+austria_hungary	产业	部分有据	正在进行	1896–1899啤酒花，Austria、Hungary	industry/world_crops_hops.tsv	
+kingdom_of_belgium	产业	部分有据	正在进行	1896–1899啤酒花，Belgium	industry/world_crops_hops.tsv	b:Includes Holland
+kingdom_of_netherlands	产业	部分有据	正在进行	1896–1899啤酒花，Belgium	industry/world_crops_hops.tsv	b:Includes Holland
+british_isles_1900	产业	部分有据	正在进行	1896–1899啤酒花，England	industry/world_crops_hops.tsv	
+country_fra	产业	部分有据	正在进行	1896–1899啤酒花，France	industry/world_crops_hops.tsv	
+german_empire	产业	部分有据	正在进行	1896–1899啤酒花，Germany	industry/world_crops_hops.tsv	
+russian_empire	产业	部分有据	正在进行	1896–1899啤酒花，Russia	industry/world_crops_hops.tsv	
+united_states_1900	产业	部分有据	正在进行	1898–1900亚麻籽，United States	industry/world_crops_flaxseed.tsv	a:Commercial estimate
+dominion_of_canada	产业	部分有据	正在进行	1898–1900亚麻籽，Manitoba	industry/world_crops_flaxseed.tsv	
+mexican_republic	产业	部分有据	正在进行	1898–1900亚麻籽，Mexico	industry/world_crops_flaxseed.tsv	a:Commercial estimate
+argentina_1900	产业	部分有据	正在进行	1898–1900亚麻籽，Argentina	industry/world_crops_flaxseed.tsv	
+-	产业	部分有据	正在进行	1898–1900亚麻籽，Total America	industry/world_crops_flaxseed.tsv	
+sweden_norway_union	产业	部分有据	正在进行	1898–1900亚麻籽，Sweden	industry/world_crops_flaxseed.tsv	e:Average 1897-1899
+kingdom_of_netherlands	产业	部分有据	正在进行	1898–1900亚麻籽，Netherlands	industry/world_crops_flaxseed.tsv	c:Average 1896-1898
+kingdom_of_belgium	产业	部分有据	正在进行	1898–1900亚麻籽，Belgium	industry/world_crops_flaxseed.tsv	e:Average 1897-1899
+country_fra	产业	部分有据	正在进行	1898–1900亚麻籽，France	industry/world_crops_flaxseed.tsv	
+austria_hungary	产业	部分有据	正在进行	1898–1900亚麻籽，Austria、Hungary、Croatia-Slavonia、Austria-Hungary	industry/world_crops_flaxseed.tsv	
+kingdom_of_romania	产业	部分有据	正在进行	1898–1900亚麻籽，Roumania	industry/world_crops_flaxseed.tsv	
+principality_of_bulgaria	产业	部分有据	正在进行	1898–1900亚麻籽，Bulgaria	industry/world_crops_flaxseed.tsv	e:Average 1897-1899
+kingdom_of_serbia	产业	部分有据	正在进行	1898–1900亚麻籽，Servia	industry/world_crops_flaxseed.tsv	d:1897 figures
+russian_empire	产业	部分有据	正在进行	1898–1900亚麻籽，Russia	industry/world_crops_flaxseed.tsv	
+cshapes_gw_750	产业	部分有据	正在进行	1898–1900亚麻籽，British India	industry/world_crops_flaxseed.tsv	a:Commercial estimate
+cshapes_gw_615	产业	部分有据	正在进行	1898–1900亚麻籽，Algeria	industry/world_crops_flaxseed.tsv	
+british_isles_1900	产业	部分有据	正在进行	1898–1900亚麻纤维，Ireland	industry/world_crops_flax_fiber.tsv	
+sweden_norway_union	产业	部分有据	正在进行	1898–1900亚麻纤维，Sweden	industry/world_crops_flax_fiber.tsv	e:Average 1897-1899
+kingdom_of_netherlands	产业	部分有据	正在进行	1898–1900亚麻纤维，Netherlands	industry/world_crops_flax_fiber.tsv	c:Average 1896-1898
+kingdom_of_belgium	产业	部分有据	正在进行	1898–1900亚麻纤维，Belgium	industry/world_crops_flax_fiber.tsv	e:Average 1897-1899
+country_fra	产业	部分有据	正在进行	1898–1900亚麻纤维，France	industry/world_crops_flax_fiber.tsv	
+kingdom_of_italy	产业	部分有据	正在进行	1898–1900亚麻纤维，Italy	industry/world_crops_flax_fiber.tsv	b:Average 1892-1895
+austria_hungary	产业	部分有据	正在进行	1898–1900亚麻纤维，Austria、Hungary、Croatia-Slavonia、Austria-Hungary	industry/world_crops_flax_fiber.tsv	
+kingdom_of_romania	产业	部分有据	正在进行	1898–1900亚麻纤维，Roumania	industry/world_crops_flax_fiber.tsv	
+principality_of_bulgaria	产业	部分有据	正在进行	1898–1900亚麻纤维，Bulgaria	industry/world_crops_flax_fiber.tsv	e:Average 1897-1899
+kingdom_of_serbia	产业	部分有据	正在进行	1898–1900亚麻纤维，Servia	industry/world_crops_flax_fiber.tsv	d:1897 figures
+russian_empire	产业	部分有据	正在进行	1898–1900亚麻纤维，Russia	industry/world_crops_flax_fiber.tsv	
+cshapes_gw_615	经济	部分有据	正在进行	1898–1900进出口贸易，Algeria	economy/world_trade_africa.tsv	
+cshapes_gw_484	经济	部分有据	正在进行	1898–1900进出口贸易，French Congo	economy/world_trade_africa.tsv	
+cshapes_gw_434	经济	部分有据	正在进行	1898–1900进出口贸易，Dahomey	economy/world_trade_africa.tsv	
+cshapes_gw_438	经济	部分有据	正在进行	1898–1900进出口贸易，French Guinea	economy/world_trade_africa.tsv	
+cshapes_gw_437	经济	部分有据	正在进行	1898–1900进出口贸易，Ivory Coast	economy/world_trade_africa.tsv	
+cshapes_gw_580	经济	部分有据	正在进行	1898–1900进出口贸易，Madagascar	economy/world_trade_africa.tsv	
+gap:mayotte	经济	部分有据	正在进行	1898–1900进出口贸易，Mayotte	economy/world_trade_africa.tsv	马约特局地
+cshapes_gw_585	经济	部分有据	正在进行	1898–1900进出口贸易，Reunion	economy/world_trade_africa.tsv	
+cshapes_gw_433	经济	部分有据	正在进行	1898–1900进出口贸易，Senegal	economy/world_trade_africa.tsv	
+beylicate_of_tunis	经济	部分有据	正在进行	1898–1900进出口贸易，Tunis	economy/world_trade_africa.tsv	
+cshapes_gw_561	经济	部分有据	正在进行	1898–1900进出口贸易，Cape of Good Hope	economy/world_trade_africa.tsv	开普不含陆境
+cshapes_gw_562	经济	部分有据	正在进行	1898–1900进出口贸易，Natal	economy/world_trade_africa.tsv	纳塔尔含转运
+khedivate_of_egypt	经济	部分有据	正在进行	1898–1900进出口贸易，Egypt	economy/world_trade_africa.tsv	
+cshapes_gw_901	经济	部分有据	正在进行	1898–1900进出口贸易，New South Wales	economy/world_trade_oceania.tsv	
+cshapes_gw_905	经济	部分有据	正在进行	1898–1900进出口贸易，Queensland	economy/world_trade_oceania.tsv	
+cshapes_gw_903	经济	部分有据	正在进行	1898–1900进出口贸易，South Australia	economy/world_trade_oceania.tsv	南澳不含北领地
+cshapes_gw_906	经济	部分有据	正在进行	1898–1900进出口贸易，Tasmania	economy/world_trade_oceania.tsv	
+cshapes_gw_904	经济	部分有据	正在进行	1898–1900进出口贸易，Victoria	economy/world_trade_oceania.tsv	
+cshapes_gw_902	经济	部分有据	正在进行	1898–1900进出口贸易，Western Australia	economy/world_trade_oceania.tsv	
+cshapes_gw_920	经济	部分有据	正在进行	1898–1900进出口贸易，New Zealand	economy/world_trade_oceania.tsv	
+cshapes_gw_840	经济	部分有据	正在进行	1898–1900进出口贸易，Philippine Islands	economy/world_trade_oceania.tsv	岛务局1899–1900年表不按交战方分配
+cshapes_gw_930	经济	部分有据	正在进行	1898–1900进出口贸易，New Caledonia	economy/world_trade_oceania.tsv	
+gap:tahiti	经济	部分有据	正在进行	1898–1900进出口贸易，Tahiti	economy/world_trade_oceania.tsv	塔希提局地
+empire_of_japan	经济	部分有据	正在进行	1898–1900进出口贸易，Japan	economy/world_trade_asia.tsv	
+qing_empire	经济	部分有据	正在进行	1898–1900进出口贸易，China	economy/world_trade_asia.tsv	
+kingdom_of_siam	经济	部分有据	正在进行	1898–1900进出口贸易，Siam	economy/world_trade_asia.tsv	暹罗仅曼谷
+cshapes_gw_780	经济	部分有据	正在进行	1898–1900进出口贸易，Ceylon	economy/world_trade_asia.tsv	
+cshapes_gw_750	经济	部分有据	正在进行	1898–1900进出口贸易，India	economy/world_trade_asia.tsv	
+cshapes_gw_827	经济	部分有据	正在进行	1898–1900进出口贸易，Straits Settlements	economy/world_trade_asia.tsv	海峡殖民地扣除埠间往来
+cshapes_gw_850	经济	部分有据	正在进行	1898–1900进出口贸易，Dutch East Indies	economy/world_trade_asia.tsv	
+gap:french_india	经济	部分有据	正在进行	1898–1900进出口贸易，French possessions in India	economy/world_trade_asia.tsv	
+cshapes_gw_811	经济	部分有据	正在进行	1898–1900进出口贸易，Indo-China	economy/world_trade_asia.tsv	印度支那合报
+cshapes_gw_812	经济	部分有据	正在进行	1898–1900进出口贸易，Indo-China	economy/world_trade_asia.tsv	印度支那合报
+cshapes_gw_815	经济	部分有据	正在进行	1898–1900进出口贸易，Indo-China	economy/world_trade_asia.tsv	印度支那合报
+cshapes_gw_850	军事	部分有据	正在进行	日惹王宫仪仗十二项	military/yogyakarta_prajurit.json	历史编制与元旦人数分列
+gap:yogyakarta	军事	部分有据	正在进行	日惹王宫仪仗十二项	military/yogyakarta_prajurit.json	历史编制与元旦人数分列
+cshapes_gw_850	组织	部分有据	正在进行	爪哇学校与报刊、学会人物与技术补录	organizations/java_schools_press.json + milestones/java_schools_press.json	出版与教学分项待续
+cshapes_gw_850	人物	部分有据	正在进行	爪哇学校与报刊、学会人物与技术补录	characters/java_schools_press.json + milestones/java_schools_press.json + characters/batavia_genootschap.json	出版与教学分项待续
+cshapes_gw_850	科技	部分有据	正在进行	爪哇学校与报刊、学会人物与技术补录	technology/java_schools_press.json + milestones/java_schools_press.json + technology/batavia_genootschap.json	出版与教学分项待续

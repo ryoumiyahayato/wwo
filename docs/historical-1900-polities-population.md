@@ -360,3 +360,11 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [1885 年 7 月 10 日王令](https://www.boe.es/gazeta/dias/1885/07/15/pdfs/GMD-1885-196.pdf)第 1 至 5 条将 1884 年 12 月 26 日宣布保护的海岸交海外部，任王室专员。[1887 年 4 月 6 日王令](https://www.boe.es/gazeta/dias/1887/04/07/pdfs/GMD-1887-97.pdf)次日刊于第 97 号首页，第 1 条称 *territorios de la costa Sahárica*，自白角西湾至博哈多尔角划归加那利群岛军政机关。原文对后者印北纬 20 度 8 分，与地名不合，未用于划线。第 2 条称副总督为 *Subgobernador político militar de Río Oro*。第 3 条由陆军大臣执行。[沿革研究](https://ddd.uab.cat/pub/tesis/2014/hdl_10803_131287/pido1de1.pdf)第 190–192 页保留当时关于保护及实控的争议。西斯内罗斯镇仅是常设据点。正式双语名按第 1 条译为西属撒哈拉海岸、Spanish Saharan Coast，沿用旧索引和控制方，保留底稿原字符串。与[1946 年组合辖区](https://es.wikipedia.org/wiki/África_Occidental_Española)区分。
 
 上述令不包括朱比角与萨基亚阿姆拉。圣克鲁斯小海的旧约设点权和遗址争议见研究第 103–105 页，不将后来的伊夫尼提前并入。[法西协定](https://www.boe.es/gazeta/dias/1901/03/30/pdfs/GMD-1901-89.pdf)第 1 条及附文另有半岛和伊吉勒盐场界限。协定 1900 年 6 月 27 日签订，1901 年 3 月 22 日互换批准书，3 月 30 日刊行。保留地图来源时段，不据之后划界推元旦内陆实控。
+
+### 西班牙及非洲分报范围
+
+[议会所存 1876 年宪法](https://www.congreso.es/cem/const1876)、[1900 年元旦政府公报](https://www.boe.es/gazeta/dias/1900/01/01/pdfs/GMD-1900-1.pdf)和[年鉴](https://archive.org/details/almanachdegotha00unse_81)第 757–761 页对读。阿方索十三世在位，玛丽亚·克里斯蒂娜摄政。红黄红三带军舰旗与黄红五带商旗分别记。军司令部单列的休达在民政统计上仍归加的斯省。梅利利亚在年鉴和普查均单列。
+
+[普查第一卷](https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf)第 72、320、323、327 页对应[北非和西海岸登记](../data/staging/historical_1900/population/spain_african_possessions.tsv)、[两城三期人口](../data/staging/historical_1900/population/ceuta_melilla_census_series.tsv)及[几内亚湾五岛两处大陆据点](../data/staging/historical_1900/population/spanish_guinea_1900.tsv)。1900 年末休达在场 13,269、法定 13,843，梅利利亚在场 8,956、法定 10,182。加的斯省原报 452,659 在场，扣休达得 439,390。第 320 页 10,412 人不含休达，里奥德奥罗在场 130 人含 49 名访客。第三卷第 292–293 页合报的 1,456 人另含 Alhucemas、Chafarinas 和 Peñón de la Gomera。几内亚湾另表在场 24,011，人中 14,658 未报性别。原报明示固定住所限制，未证全境覆盖。西班牙半岛与岛屿的原开局人口控制不变。
+
+[1888 年 2 月 26 日公报](https://www.boe.es/gazeta/dias/1888/02/26/pdfs/GMD-1888-57.pdf)第 525–526 页，原令署 2 月 17 日，首条用 *posesiones españolas del golfo de Guinea*，英文名按此译出。总督兼海军站长，两年任期。圣伊萨贝尔咨议会由总督召集。第 5 条另定三地市镇法官委任。[1904 年令](https://www.boe.es/gazeta/dias/1904/07/12/pdfs/GMD-1904-194.pdf)序言将前令记作 18 日，采用原件日期。后令首条合并辖地与四区分法和[1900 年法西协定](https://www.boe.es/gazeta/dias/1901/03/30/pdfs/GMD-1901-89.pdf)第 4 条大陆划界均不前移。

@@ -1,0 +1,9 @@
+task_id	date	scope	place	resident_present	resident_absent	transient	de_facto	de_jure	white_male	white_female	white_total	of_color_male	of_color_female	of_color_sex_unreported	of_color_total	source	locator	note
+cshapes_gw_411	1900-12-31	island	Annobón	1204	»	»	1204	1204	6	»	6	648	550	»	1198	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.327	原报Blancos、De color为殖民分类。表注限有固定住所者，非本地全体人口。»为原印号
+cshapes_gw_411	1900-12-31	island	Corisco	1432	6	»	1432	1438	7	5	12	730	690	»	1420	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.327	原报Blancos、De color为殖民分类。表注限有固定住所者，非本地全体人口。»为原印号
+cshapes_gw_411	1900-12-31	island	Elobey Grande	109	»	»	109	109	»	»	»	49	60	»	109	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.327	原报Blancos、De color为殖民分类。表注限有固定住所者，非本地全体人口。»为原印号
+cshapes_gw_411	1900-12-31	island	Elobey Chico	222	»	»	222	222	24	»	24	184	14	»	198	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.327	原报Blancos、De color为殖民分类。表注限有固定住所者，非本地全体人口。»为原印号
+cshapes_gw_411	1900-12-31	island	Fernando Póo	20741	132	1	20742	20873	412	33	445	4577	1062	14658	20297	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.327	原报Blancos、De color为殖民分类。表注限有固定住所者，非本地全体人口。»为原印号
+cshapes_gw_411	1900-12-31	continent	Bata (Río Muni)	»	»	54	54	»	30	»	30	24	»	»	24	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.327	原报Blancos、De color为殖民分类。表注限有固定住所者，非本地全体人口。»为原印号
+cshapes_gw_411	1900-12-31	continent	Cabo San Juan	248	»	»	248	248	6	»	6	126	116	»	242	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.327	原报Blancos、De color为殖民分类。表注限有固定住所者，非本地全体人口。»为原印号
+cshapes_gw_411	1900-12-31	total	Posesiones del Golfo de Guinea	23956	138	55	24011	24094	485	38	523	6338	2492	14658	23488	https://www.ign.es/web/BibliotecaIGN/Biblioteca/312-C-1900%281%29.pdf	I p.327	原报Blancos、De color为殖民分类。表注限有固定住所者，非本地全体人口。»为原印号
