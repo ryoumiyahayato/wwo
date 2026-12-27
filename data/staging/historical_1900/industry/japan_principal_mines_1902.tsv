@@ -1,0 +1,81 @@
+task_id	year	section	mine_or_field	prefecture_or_territory	concessionaire	inclusion	gold_type	gold_oz	silver_oz	copper_t	lead_t	antimony_t	crude_antimony_t	iron_t	manganese_ore_t	sulphur_t	coal_t	crude_oil_barrels	laborers	printed_page	source
+taiwan_under_japan	1902	I	Kinkaseki	Formosa	Tanaka Chōbei	standard		18370											340	19	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n28/mode/1up
+empire_of_japan	1902	I	Sado	Niigata	Mitsubishi Co.	standard		12574	123660										1092	19	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n28/mode/1up
+empire_of_japan	1902	I	Ushio	Kagoshima	Ushio Gold Mining Co.	standard		11925											592	19	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n28/mode/1up
+empire_of_japan	1902	I	Yamagano	Kagoshima	Shimazu Tadashige	standard		9404											253	19	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n28/mode/1up
+empire_of_japan	1902	I	Ikuno	Hyōgo	Mitsubishi Co.	standard		6814	167167	447									937	19	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n28/mode/1up
+empire_of_japan	1902	I	Hashidate	Niigata	Takayama Katsuyuki and two others	standard		6696											638	19	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n28/mode/1up
+empire_of_japan	1902	I	Shintotsugawa	Hokkaidō		standard	alluvial	6616												20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+taiwan_under_japan	1902	I	Zuihō	Formosa	Fujita & Co.	standard		6025											710	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Ōkuchi	Kagoshima	Iwatsuki Naohiko and four others	standard		4628											255	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+taiwan_under_japan	1902	I	Botankō	Formosa	Kimura & Co.	standard		4502												20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Usotannai	Hokkaidō		standard	alluvial	4074												20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Kuratani	Ishikawa	Kuratani Mining Co.	standard		2196	35756		114								360	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Peichan	Hokkaidō		standard	alluvial	2196												20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Innai	Akita	Furukawa Junkichi	standard		2199	261737										1104	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Kamioka	Gifu	Mitsui Co.	standard			132194		804								732	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Tsubaki	Akita	Araya Keikichi and five others	standard			111612										316	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Ponshikaribetsu	Hokkaidō	Hokkaidō Mining Co.	standard		909	101039										125	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Handa	Fukushima	Godai Ryūsaku	standard		675	58880										319	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Ōmori	Shimane	Fujita & Co.	combined_value		864	30830										403	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Ashio	Tochigi	Furukawa Junkichi	standard				6762									6974	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Besshi	Ehime	Sumitomo Kichizaemon	standard				4739									3367	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Kosaka	Akita	Fujita & Co.	standard		1031	96087	3050									3479	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Makimine	Miyazaki	Mitsubishi Co.	standard				918									943	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Hibira	Miyazaki	Naitō Seikyo	standard				876									1520	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Osaruzawa	Akita	Mitsubishi Co.	standard				816									1148	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Ani	Akita	Furukawa Junkichi	standard				815									2195	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Arakawa	Akita	Mitsubishi Co.	standard				785									1067	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Obiye	Okayama	Sakamoto Kinya	standard				567									1071	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Yoshioka	Okayama	Mitsubishi Co.	standard			51175	529									1270	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Kusakura	Niigata	Furukawa Junkichi	standard				515									627	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Hisaichi	Akita	Mitsubishi Co.	combined_value			20009	498									474	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Hiragane	Gifu	Yokoyama Ryūko	combined_value			41590	472									539	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	I	Hosokura	Miyagi	Takata Shinzō	combined_value			28394		318								293	20	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n29/mode/1up
+empire_of_japan	1902	II	Kanō	Yamaguchi	Sunohara Kumajirō	standard						208							218	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	II	Ichinokawa	Ehime	Ichinokawa Mining Co.	standard						154	51						319	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	II	Kamaishi	Iwate	Tanaka Chōbei	standard								20060					991	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	II	Pirika	Hokkaidō	Murata Komakichi	standard									1953				79	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	II	Iwasaei	Aomori	Konishi Ihei	standard									1503				78	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	II	Iwaonobori	Hokkaidō	Mitsui Co.	standard										2696			110	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	II	Kobui	Hokkaidō	Oshino Teijirō	standard										2018			137	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	II	Tsurugizan	Iwate	Mitsui Co.	standard										1815			95	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	II	Kiritomehira	Akita	Asano Sōichirō & Tsubota Saheida	standard										1658			462	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	II	Shirikishinai	Hokkaidō	Yamagata Yūzaburō	standard										1613			50	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	II	Rausu	Hokkaidō	Yanase Shōgo	standard										1012			115	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Miike	Fukuoka	Mitsui Co.	standard											962091		6652	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Ōnoura	Fukuoka	Kaijima Tasuke	standard											458360		3149	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Yūbari	Hokkaidō	Hokkaidō Coal Mining & Railway Co.	standard											425943		4025	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Meiji	Fukuoka	Meiji Coal Mining Co.	standard											420695		3428	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Shinnyū	Fukuoka	Mitsubishi Co.	standard											353821		4001	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Komatsu	Fukuoka	Kurachi Iichirō	standard											301952		1118	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Katsuno	Fukuoka	Furukawa Junkichi	standard											301050		755	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Ōtsuji	Fukuoka	Kaijima Tasuke	standard											240721		1310	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Futase	Fukuoka	Imperial Iron Works	standard											220971			21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Tagawa	Fukuoka	Mitsui Co.	standard											210157		1667	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Sorachi	Hokkaidō	Hokkaidō Coal Mining & Railway Co.	standard											206969		2400	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Namazuda	Fukuoka	Mitsubishi Co.	standard											204902		1765	21	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n30/mode/1up
+empire_of_japan	1902	III	Poronai	Hokkaidō	Hokkaidō Coal Mining & Railway Co.	standard											194886		1709	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Takashima	Nagasaki	Mitsubishi Co.	standard											189135		2464	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Akaike	Fukuoka	Yasukawa Keiichirō	standard											155936		1160	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Akasakakuchi	Saga	Takatori Ikō and four others	standard											146790		1220	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Gotoku	Fukuoka	Admiralty	standard											146187			22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Iriyama	Fukushima	Iriyama Coal Mining Co.	standard											144636		680	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Ida	Fukuoka	Mitsui Co.	standard											143138		948	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Uchigō	Fukushima	Iwaki Coal Mining Co.	standard											133283		539	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Yamano	Fukuoka	Mitsui Co.	standard											130806		386	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Kanada	Fukuoka	Mōri Genshō	standard											130687		874	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Yoshinotani	Saga	Yoshinotani Coal Mining Co.	standard											129109		876	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Hōkoku	Fukuoka	Hiraoka Kōtarō	standard											128983		1100	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Onoda	Fukushima	Iwaki Coal Mining Co.	standard											120192		687	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Kijima	Saga	Nii Keichō and three others	standard											117938		842	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Iwasaki	Fukuoka	Iwasaki Kumekichi	standard											105648		308	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	III	Tadakuma	Fukuoka	Sumitomo Kichizaemon	standard											102452		800	22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	IV	Nagamine	Niigata		standard												340401		22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	IV	Niitsu	Niigata		standard												186439		22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	IV	Kamada	Niigata		standard												120782		22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	IV	Hire	Niigata		standard												94568		22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	IV	Uraze	Niigata		standard												84862		22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	IV	Katsubozawa	Niigata		standard												68123		22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	IV	Kubiki	Niigata		standard												28281		22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up
+empire_of_japan	1902	IV	Tsubakizawa	Niigata		standard												16969		22	https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n31/mode/1up

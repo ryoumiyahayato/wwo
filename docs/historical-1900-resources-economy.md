@@ -355,3 +355,11 @@
 - 从[夕張炭鉱](https://ja.wikipedia.org/wiki/夕張炭鉱)追至[夕张市年表](https://www.city.yubari.lg.jp/soshiki/2/1062.html)。1888 年发现露头，1889 年设采炭所，1890 年 4 月开始开坑，1892 年 3 月才明确载有采煤，采用 1892 年。11 月开通的追分至夕张铁路和 1897 年新夕张工程分别登记。原引[研究论文](https://rissho.repo.nii.ac.jp/record/6616/files/Taotao%20Bi%20Matsui_Weakness%20in%20Japan%27s%20Civil%20Society%20in%20the%20Postwar%20Era%20The%20Yubari%20city%20Case%20Study.pdf#page=3)留作煤田背景。
 - [住友史料](https://www.sumitomo.gr.jp/history/chronology/06/)与[别子铜山年表](https://ja.wikipedia.org/wiki/別子銅山)所记开山、获许可及开始采矿同在 1691 年，按该年登记。[矿山局沿革页 20–21](https://archive.org/details/bub_gb_p4lBAAAAIAAJ/page/n32/mode/2up)另述幕府供资及外销。住友所载约 70 万吨覆盖至 1973 年的整个开采期。
 - [新津油田条目](https://ja.wikipedia.org/wiki/新津油田)所引[新潟市石油之世界馆年表第 2 页](https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2)分列 1613 年得准采油、1615 年取得权利，尚欠首次商业销售依据。1874 年手掘二号井的日产量只属初次出油。日文表列 1893 年末上野昌治等以新法钻井成功，接列中野贯一在金津采用该法，后项没有单独纪年。[英文展览说明](https://www.city.niigata.lg.jp/info/bunka/sekiyu-sekaikan/home-english/exhibition-room-e.html)概述为 1894 年传入，两个口径均保留。
+
+### 1902 年日本矿山局主要矿山表
+
+[农商务省矿山局《Sketch of the Mining Industry in Japan》](https://archive.org/details/bub_gb_O2XUAAAAMAAJ/page/n28/mode/2up)印页 19–22 的四组表，按矿或油田转入 `industry/japan_principal_mines_1902.tsv`。共 80 行，金银铜铅 33、锑铁锰硫 11、煤 28、油田 8。按原表所属地分出 Formosa 的 Kinkaseki、Zuihō、Botankō 三矿到 `taiwan_under_japan`，余 77 行列 `empire_of_japan`。英文矿名和特许权人沿用当时拼法，拆行合并、省略号同前者承上，原横线及未给的栏位留空。青森锰矿字样按印页 21 作 Iwasaei，汉字对应待考。
+
+表列门槛分别为金 2,000 盎司、银 50,000 盎司、铜和铅各 500 公吨、铁 10,000 公吨、锑 100 公吨、锰矿石和硫各 1,000 公吨、煤 100,000 公吨、原油 10,000 桶。带星号的 Ōmori、Hisaichi、Hiragane、Hosokura 按合计价值入选，记作 `combined_value`。砂金另标，市之川同栏的锑 154 公吨、粗锑 51 公吨分列。油田只报原油桶数。
+
+足尾、别子分别产铜 6,762 和 4,739 公吨，夕张产煤 425,943 公吨、列工人 4,025 人，釜石的 20,060 公吨按铁计，新津 186,439 桶为油田总量。原表是 1902 年主要矿山实绩，矿业权人、年度产量与列报劳工均按该表保留。开局矿点的设计上限、1900 年实际产量、开局劳力和库存仍各自独立。
