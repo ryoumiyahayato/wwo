@@ -1,0 +1,20 @@
+market_keys	district_ids	region	lon_E	lat_N	average_depth_fathom	length_days	breadth_days	axis	detail_zh	printed_page	source
+trucial_states	7460	Qidan	53	22	4-5-6	5	3	NE–SW	原列本区西南部，所记平均深度保留三数。	371	https://archive.org/details/in.ernet.dli.2015.175783/page/n415/mode/1up
+cshapes_gw_750	7454	Al Hamra	53	21.5		4	2	NNE–SSW	无甜水，与东部同名沙地分开。	371	https://archive.org/details/in.ernet.dli.2015.175783/page/n415/mode/1up
+cshapes_gw_750	7454	Hibak	53	20–21	2–3	5	2	NNE–SSW	水多而咸。	371	https://archive.org/details/in.ernet.dli.2015.175783/page/n415/mode/1up
+cshapes_gw_750	7454	Suwahib	51–52	19.5–21	0.5–1	10	6	NE–SW	常见浅水，局部咸至人畜不可饮。	371	https://archive.org/details/in.ernet.dli.2015.175783/page/n415/mode/1up
+cshapes_gw_750	7454	Hadh Buwah	51	20	1	3	1	E–W	Suwahib下分。	371	https://archive.org/details/in.ernet.dli.2015.175783/page/n415/mode/1up
+cshapes_gw_750	7454	Hadh Libda / Hadh Ajman	52	20	2	2	2		Khiran。	371	https://archive.org/details/in.ernet.dli.2015.175783/page/n415/mode/1up
+cshapes_gw_750	7454	Umm Malissa west	51	20.5		2	1	E–W	Sabkhat ‘Ali Mahsin。	371	https://archive.org/details/in.ernet.dli.2015.175783/page/n415/mode/1up
+cshapes_gw_750	7454	Umm Malissa east	52	20–21		3	1	N–S	Fida及Sabkhat Njrah。	371	https://archive.org/details/in.ernet.dli.2015.175783/page/n415/mode/1up
+cshapes_gw_750	7454	Karsu‘a	52	20.5	2–3	1.5	1	E–W	Khiran。	372	https://archive.org/details/in.ernet.dli.2015.175783/page/n416/mode/1up
+cshapes_gw_750	7454	Wasa‘	52	21	2–3	1.5	1.5		Khiran。	372	https://archive.org/details/in.ernet.dli.2015.175783/page/n416/mode/1up
+cshapes_gw_750	7454	Hadh Mazariq / Nuwasif / Munajjar	51	21	5	3	2	N–S	列Minjorat Mahayub、Minjorat Hadi。	372	https://archive.org/details/in.ernet.dli.2015.175783/page/n416/mode/1up
+cshapes_gw_750	7454	Hadh Abu Suraifa	52	21	0.5–2	4–5	2	N–S	Khiran，与Wasa‘近似坐标不同区。	372	https://archive.org/details/in.ernet.dli.2015.175783/page/n416/mode/1up
+trucial_states	7460	Al Maharadh	52	22		5	1	N–S	Qidan西。	372	https://archive.org/details/in.ernet.dli.2015.175783/page/n416/mode/1up
+cshapes_gw_750	7454	‘Uruq Ar Raqa‘at	53	19	2–3	4	4		Hibak以南，Fasad以北。	373	https://archive.org/details/in.ernet.dli.2015.175783/page/n417/mode/1up
+cshapes_gw_750	7454	‘Uruq al Miniyur	52	19		2	2		Raqa‘at西。	373	https://archive.org/details/in.ernet.dli.2015.175783/page/n417/mode/1up
+cshapes_gw_750	7454	‘Uruq adh Dhahiya	51.5	19		2	2		Khor Dhahiya等。	373	https://archive.org/details/in.ernet.dli.2015.175783/page/n417/mode/1up
+cshapes_gw_750	7454	Kharkhir	51	18.5	2	3	3		沙缘。	373	https://archive.org/details/in.ernet.dli.2015.175783/page/n417/mode/1up
+cshapes_gw_750	7454	Ga‘amiyat	49–50	18–19		8	5	NE–SW	据报缺水，非普查。	373	https://archive.org/details/in.ernet.dli.2015.175783/page/n417/mode/1up
+cshapes_gw_750	7454	Dakaka	50.5–52.5	18.5–20	3 east; 15 west	7	3	WSW–ENE	南部沙地，另列数井。	373	https://archive.org/details/in.ernet.dli.2015.175783/page/n417/mode/1up

@@ -1,0 +1,17 @@
+market_keys	district_ids	period	scope	subject	value	unit	detail_zh	printed_page	source
+trucial_states	7460	1908	Dhafrah	extent			北至波斯湾，南接大沙漠，原称各地对下属地名、边界说法不一。	412	https://archive.org/details/in.ernet.dli.2015.206964/page/n436/mode/1up
+trucial_states	7460	1908	Jafurah	comparison			东南抵Sabakhat Matti南端，南邻大沙漠。少量苦水井与稀疏牧地属这一边缘区，不能推广。	892	https://archive.org/details/in.ernet.dli.2015.206964/page/n938/mode/1up
+trucial_states;cshapes_gw_750	7460;7454	1908	Rub‘ al Khali	water			阿曼侧边缘见雨后积水和零星咸泉，牧驼者少。全沙漠条未逐井核实。	1594	https://archive.org/details/in.ernet.dli.2015.206964/page/n1674/mode/1up
+cshapes_gw_750	7454	1931-01	Shanna	location	50°45′E 19°N	coordinates	作者推算，海拔990英尺。	210	https://archive.org/details/in.ernet.dli.2015.175783/page/n253/mode/1up
+cshapes_gw_750	7454	1931-01	Shanna	bed			井旁砂及石膏层，非采矿。	203	https://archive.org/details/in.ernet.dli.2015.175783/page/n246/mode/1up
+cshapes_gw_750	7454	1931-01	Dakaka	relief	1100–785	ft	南部高度估计，北段至Gusman一带。	223	https://archive.org/details/in.ernet.dli.2015.175783/page/n268/mode/1up
+cshapes_gw_750	7454	1931-01	Shanna	water depth	13	fathom	正文，附录另记。	223	https://archive.org/details/in.ernet.dli.2015.175783/page/n268/mode/1up
+cshapes_gw_750	7454	1931-01	Shanna	water depth	11	fathom	附录，不合并。	373	https://archive.org/details/in.ernet.dli.2015.175783/page/n417/mode/1up
+cshapes_gw_750	7454	1931-01	Zuwaira and Turaiwa	report			据说两井更深，所述西南方位与现代近名点不全合。	223	https://archive.org/details/in.ernet.dli.2015.175783/page/n268/mode/1up
+cshapes_gw_750	7454	1931-01	Suwahib	ridge spacing	0.5	mile	大致间隔，走向东北。	225	https://archive.org/details/in.ernet.dli.2015.175783/page/n271/mode/1up
+cshapes_gw_750	7454	1931-01	Suwahib	ridge rise	50–80	ft	少超该量级，岭间红砂。	225	https://archive.org/details/in.ernet.dli.2015.175783/page/n271/mode/1up
+cshapes_gw_750	7454	1931-01	Buwah	grazing			约北纬20度遇耐旱盐生灌丛hadh，提前停驼放牧。	229	https://archive.org/details/in.ernet.dli.2015.175783/page/n276/mode/1up
+cshapes_gw_750	7454	1931-01	Bahat Jamal	water use			当地认为相对甘，灌水袋并饮驼，邻地浅层咸水不适饮。	230	https://archive.org/details/in.ernet.dli.2015.175783/page/n277/mode/1up
+cshapes_gw_750	7454	1931-01	Suwahib	pasture			含盐牧草不利驼况。	230	https://archive.org/details/in.ernet.dli.2015.175783/page/n277/mode/1up
+cshapes_gw_750	7454	1931-01	Mazariq / Nuwasif / Munajjar	pastoral contrast			当次近荒，当地向导述四年前曾在此牧群。	236	https://archive.org/details/in.ernet.dli.2015.175783/page/n283/mode/1up
+cshapes_gw_750	7454	1931-01	Buwah	meteorite	241	g	1931年1月14日拾，重验识为含镍铁的陨石，无本地矿床含义。	365	https://archive.org/details/in.ernet.dli.2015.175783/page/n409/mode/1up
