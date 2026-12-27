@@ -1,0 +1,208 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "german_empire",
+  "reference_scope_zh": "帝国机关与普鲁士政府分列，门牌为《哥达年鉴》1900年版所记。普鲁士全权代表据第505页正任栏，未把代表身份赋予独立行政权限。办公城市与主管地域分别记录。",
+  "sources": {
+    "g505": "https://archive.org/details/almanachdegotha00unse_81/page/505/mode/1up",
+    "g585": "https://archive.org/details/almanachdegotha00unse_81/page/585/mode/1up",
+    "dgh2": "https://de.wikipedia.org/wiki/Kabinett_Hohenlohe-Schillingsf%C3%BCrst_(Preu%C3%9Fen)",
+    "borussica": "https://webarchive.bbaw.de/default/20181026084735id_/http://preussenprotokolle.bbaw.de//bilder/Band%208-2.pdf",
+    "dgh1": "https://de.wikipedia.org/wiki/Kabinett_Hohenlohe-Schillingsf%C3%BCrst",
+    "dgh6": "https://de.wikipedia.org/wiki/Reichsamt_des_Innern",
+    "g510": "https://archive.org/details/almanachdegotha00unse_81/page/510/mode/1up",
+    "ndpo": "https://www.deutsche-biographie.de/gnd118792970.html",
+    "dgh7": "https://de.wikipedia.org/wiki/Reichsjustizamt",
+    "g512": "https://archive.org/details/almanachdegotha00unse_81/page/512/mode/1up",
+    "ndnp": "https://www.deutsche-biographie.de/gnd116998733.html",
+    "dgh10": "https://de.wikipedia.org/wiki/Reichsmarineamt",
+    "g511": "https://archive.org/details/almanachdegotha00unse_81/page/511/mode/1up",
+    "ndtp": "https://www.deutsche-biographie.de/gnd118622870.html",
+    "dgh8": "https://de.wikipedia.org/wiki/Reichspostamt",
+    "g513": "https://archive.org/details/almanachdegotha00unse_81/page/513/mode/1up",
+    "ndpp": "https://www.deutsche-biographie.de/gnd116247479.html",
+    "dgh9": "https://de.wikipedia.org/wiki/Reichsschatzamt",
+    "ndth": "https://www.deutsche-biographie.de/gnd109479890.html",
+    "dgh5": "https://de.wikipedia.org/wiki/Reichseisenbahnamt",
+    "aktbb": "https://de.wikipedia.org/wiki/Reichsamt_f%C3%BCr_die_Verwaltung_der_Reichseisenbahnen_in_Elsa%C3%9F-Lothringen",
+    "g514": "https://archive.org/details/almanachdegotha00unse_81/page/514/mode/1up",
+    "dgti": "https://de.wikipedia.org/wiki/Karl_von_Thielen"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:de_bundesrat",
+      "name_zh": "联邦参议院",
+      "name_original": "Bundesrat",
+      "kind": "federal_council",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "source_ids": [
+        "g505"
+      ],
+      "chair_person_id": "person:historical_hohenlohe_schillingsfurst",
+      "prussian_plenipotentiaries": [
+        "person:historical_hohenlohe_schillingsfurst",
+        "person:historical_bernhard_bulow",
+        "person:historical_alfred_tirpitz",
+        "person:historical_johannes_miquel",
+        "person:historical_arthur_posadowsky_wehner",
+        "person:historical_arnold_nieberding",
+        "person:historical_victor_podbielski",
+        "person:historical_max_thielmann",
+        "person:historical_karl_thielen",
+        "person:historical_ernst_hammerstein_loxten",
+        "person:historical_karl_schonstedt",
+        "person:historical_ludwig_brefeld",
+        "person:historical_heinrich_gossler",
+        "person:historical_konrad_studt",
+        "person:historical_georg_rheinbaben"
+      ],
+      "address_original": "Wilhelmstraße 74"
+    },
+    {
+      "organization_id": "organization:de_pr_staatsministerium",
+      "name_zh": "普鲁士国务部",
+      "name_original": "Preußisches Staatsministerium",
+      "kind": "prussian_cabinet",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "source_ids": [
+        "g585",
+        "dgh2",
+        "borussica"
+      ],
+      "head_person_id": "person:historical_hohenlohe_schillingsfurst",
+      "deputy_person_id": "person:historical_johannes_miquel",
+      "jurisdiction_id": "administrative_region:germany_preussen",
+      "address_original": "Leipziger Platz 11"
+    },
+    {
+      "organization_id": "organization:de_foreign",
+      "name_zh": "外交部",
+      "name_original": "Auswärtiges Amt",
+      "kind": "imperial_office",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "source_ids": [
+        "dgh1",
+        "g505",
+        "borussica"
+      ],
+      "head_person_id": "person:historical_bernhard_bulow"
+    },
+    {
+      "organization_id": "organization:de_innern",
+      "name_zh": "帝国内务局",
+      "name_original": "Reichsamt des Innern",
+      "kind": "imperial_office",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "source_ids": [
+        "dgh6",
+        "g510",
+        "ndpo"
+      ],
+      "head_person_id": "person:historical_arthur_posadowsky_wehner",
+      "address_original": "Wilhelmstraße 74"
+    },
+    {
+      "organization_id": "organization:de_justice",
+      "name_zh": "帝国司法局",
+      "name_original": "Reichsjustizamt",
+      "kind": "imperial_office",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "source_ids": [
+        "dgh7",
+        "g512",
+        "ndnp"
+      ],
+      "head_person_id": "person:historical_arnold_nieberding",
+      "address_original": "Voßstraße 4"
+    },
+    {
+      "organization_id": "organization:de_marine",
+      "name_zh": "帝国海军局",
+      "name_original": "Reichsmarineamt",
+      "kind": "imperial_office",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "source_ids": [
+        "dgh10",
+        "g511",
+        "ndtp"
+      ],
+      "head_person_id": "person:historical_alfred_tirpitz",
+      "address_original": "Leipziger Platz 13"
+    },
+    {
+      "organization_id": "organization:de_post",
+      "name_zh": "帝国邮政局",
+      "name_original": "Reichspostamt",
+      "kind": "imperial_office",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "source_ids": [
+        "dgh8",
+        "g513",
+        "ndpp"
+      ],
+      "head_person_id": "person:historical_victor_podbielski",
+      "address_original": "Leipziger Straße 15"
+    },
+    {
+      "organization_id": "organization:de_treasury",
+      "name_zh": "帝国财政局",
+      "name_original": "Reichsschatzamt",
+      "kind": "imperial_office",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "source_ids": [
+        "dgh9",
+        "g512",
+        "ndth"
+      ],
+      "head_person_id": "person:historical_max_thielmann",
+      "address_original": "Wilhelmstraße 61 und Wilhelmsplatz 1"
+    },
+    {
+      "organization_id": "organization:de_railways",
+      "name_zh": "帝国铁路局",
+      "name_original": "Reichseisenbahnamt",
+      "kind": "imperial_office",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "source_ids": [
+        "dgh5",
+        "g513",
+        "borussica"
+      ],
+      "head_person_id": "person:historical_friedrich_schulz",
+      "address_original": "Linkstraße 44"
+    },
+    {
+      "organization_id": "organization:de_alsace_railways",
+      "name_zh": "阿尔萨斯-洛林帝国铁路管理局",
+      "name_original": "Reichsamt für die Verwaltung der Reichseisenbahnen in Elsaß-Lothringen",
+      "kind": "imperial_office",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "source_ids": [
+        "aktbb",
+        "g513",
+        "g514",
+        "dgti",
+        "borussica"
+      ],
+      "head_person_id": "person:historical_karl_thielen",
+      "railway_service_district_id": "administrative_region:germany_elsass_lothringen",
+      "scope_zh": "柏林主管机关与斯特拉斯堡铁路总管理处另列，亦区别舒尔茨主持的帝国铁路局。",
+      "address_original": "Wilhelmstraße 79"
+    },
+    {
+      "organization_id": "organization:de_strasbourg_railways",
+      "name_zh": "阿尔萨斯-洛林铁路总管理处",
+      "name_original": "Kaiserliche Generaldirektion der Eisenbahnen in Elsaß-Lothringen",
+      "kind": "railway_administration",
+      "parent_id": "organization:de_alsace_railways",
+      "seat_district_id": "administrative_region:germany_elsass_lothringen",
+      "place_original": "Straßburg",
+      "established_by_decree": "1871-12-09",
+      "reported_president_original": "Wackerzapp",
+      "source_ids": [
+        "aktbb",
+        "g514"
+      ]
+    }
+  ]
+}

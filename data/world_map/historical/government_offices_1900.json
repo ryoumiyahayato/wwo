@@ -304,7 +304,7 @@
       "organization_name": "德意志帝国政府",
       "seat": "place:berlin",
       "district": "administrative_region:germany_prussia_brandenburg",
-      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC ; https://en.wikipedia.org/wiki/Alfred_von_Waldersee ; https://en.wikipedia.org/wiki/Wilhelm_von_Hahnke ; https://en.wikipedia.org/wiki/Alfred_von_Tirpitz ; https://en.wikipedia.org/wiki/Bernhard_von_B%C3%BClow ; https://en.wikipedia.org/wiki/Johannes_von_Miquel ; https://en.wikipedia.org/wiki/Alfred_von_Schlieffen",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC ; https://en.wikipedia.org/wiki/Alfred_von_Waldersee ; https://en.wikipedia.org/wiki/Wilhelm_von_Hahnke ; https://en.wikipedia.org/wiki/Alfred_von_Tirpitz ; https://en.wikipedia.org/wiki/Bernhard_von_B%C3%BClow ; https://en.wikipedia.org/wiki/Johannes_von_Miquel ; https://en.wikipedia.org/wiki/Alfred_von_Schlieffen ; https://archive.org/details/almanachdegotha00unse_81/page/505/mode/1up ; https://archive.org/details/almanachdegotha00unse_81/page/510/mode/1up ; https://archive.org/details/almanachdegotha00unse_81/page/512/mode/1up ; https://archive.org/details/almanachdegotha00unse_81/page/513/mode/1up ; https://archive.org/details/almanachdegotha00unse_81/page/514/mode/1up ; https://webarchive.bbaw.de/default/20181026084735id_/http://preussenprotokolle.bbaw.de//bilder/Band%208-2.pdf ; https://www.deutsche-biographie.de/gnd118792970.html ; https://www.deutsche-biographie.de/gnd116998733.html ; https://www.deutsche-biographie.de/gnd116247479.html ; https://www.deutsche-biographie.de/gnd109479890.html ; https://www.deutsche-biographie.de/gnd117624624.html ; https://de.wikipedia.org/wiki/Karl_von_Thielen",
       "members": [
         {
           "person": "person:historical_wilhelm_ii",
@@ -361,6 +361,48 @@
           "birth_year": 1833,
           "sex": "male",
           "title": "总参谋长"
+        },
+        {
+          "person": "person:historical_arthur_posadowsky_wehner",
+          "name": "阿图尔·冯·波萨多夫斯基-韦纳",
+          "birth_year": 1845,
+          "sex": "male",
+          "title": "帝国副宰相兼内务国务秘书"
+        },
+        {
+          "person": "person:historical_arnold_nieberding",
+          "name": "阿诺德·尼贝尔丁",
+          "birth_year": 1838,
+          "sex": "male",
+          "title": "帝国司法国务秘书"
+        },
+        {
+          "person": "person:historical_victor_podbielski",
+          "name": "维克托·冯·波德别尔斯基",
+          "birth_year": 1844,
+          "sex": "male",
+          "title": "帝国邮政国务秘书"
+        },
+        {
+          "person": "person:historical_max_thielmann",
+          "name": "马克斯·冯·蒂尔曼",
+          "birth_year": 1846,
+          "sex": "male",
+          "title": "帝国财政国务秘书"
+        },
+        {
+          "person": "person:historical_karl_thielen",
+          "name": "卡尔·冯·蒂伦",
+          "birth_year": 1832,
+          "sex": "male",
+          "title": "阿尔萨斯-洛林帝国铁路管理局长"
+        },
+        {
+          "person": "person:historical_friedrich_schulz",
+          "name": "弗里德里希·舒尔茨",
+          "birth_year": 1840,
+          "sex": "male",
+          "title": "帝国铁路局局长"
         }
       ]
     },

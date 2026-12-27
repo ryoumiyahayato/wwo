@@ -3850,8 +3850,32 @@
         "title_zh": "军事内阁首长"
       },
       "person:historical_alfred_tirpitz": {
-        "name_zh": "阿尔弗雷德·冯·提尔皮茨",
+        "name_zh": "阿尔弗雷德·提尔皮茨",
         "title_zh": "帝国海军局国务秘书"
+      },
+      "person:historical_arthur_posadowsky_wehner": {
+        "name_zh": "阿图尔·冯·波萨多夫斯基-韦纳",
+        "title_zh": "帝国副宰相兼内务国务秘书"
+      },
+      "person:historical_arnold_nieberding": {
+        "name_zh": "阿诺德·尼贝尔丁",
+        "title_zh": "帝国司法国务秘书"
+      },
+      "person:historical_victor_podbielski": {
+        "name_zh": "维克托·冯·波德别尔斯基",
+        "title_zh": "帝国邮政国务秘书"
+      },
+      "person:historical_max_thielmann": {
+        "name_zh": "马克斯·冯·蒂尔曼",
+        "title_zh": "帝国财政国务秘书"
+      },
+      "person:historical_karl_thielen": {
+        "name_zh": "卡尔·冯·蒂伦",
+        "title_zh": "阿尔萨斯-洛林帝国铁路管理局长"
+      },
+      "person:historical_friedrich_schulz": {
+        "name_zh": "弗里德里希·舒尔茨",
+        "title_zh": "帝国铁路局局长"
       },
       "person:historical_bernhard_bulow": {
         "name_zh": "伯恩哈德·冯·比洛",

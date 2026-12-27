@@ -1,0 +1,473 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "german_empire",
+  "reference_scope_zh": "据《哥达年鉴》1900年版第505页普鲁士全权代表与候补名录、第510至514页各局、第585页普鲁士国务部。舒尔茨仅列候补。borussica_print_pages 为柏林－勃兰登堡科学院《普鲁士国务部会议记录》第8卷下册人名索引印刷页。只在任命有确日时记至日。受封前后的名称及卒日限人物史料。",
+  "sources": {
+    "borussica": "https://webarchive.bbaw.de/default/20181026084735id_/http://preussenprotokolle.bbaw.de//bilder/Band%208-2.pdf",
+    "g505": "https://archive.org/details/almanachdegotha00unse_81/page/505/mode/1up",
+    "g585": "https://archive.org/details/almanachdegotha00unse_81/page/585/mode/1up",
+    "dgh1": "https://de.wikipedia.org/wiki/Kabinett_Hohenlohe-Schillingsf%C3%BCrst",
+    "dgh2": "https://de.wikipedia.org/wiki/Kabinett_Hohenlohe-Schillingsf%C3%BCrst_(Preu%C3%9Fen)",
+    "dghc": "https://de.wikipedia.org/wiki/Chlodwig_zu_Hohenlohe-Schillingsf%C3%BCrst",
+    "dgbg": "https://de.wikipedia.org/wiki/Bernhard_von_B%C3%BClow",
+    "g511": "https://archive.org/details/almanachdegotha00unse_81/page/511/mode/1up",
+    "ndtp": "https://www.deutsche-biographie.de/gnd118622870.html",
+    "dgtp": "https://de.wikipedia.org/wiki/Alfred_von_Tirpitz",
+    "dgmi": "https://de.wikipedia.org/wiki/Johannes_von_Miquel",
+    "g510": "https://archive.org/details/almanachdegotha00unse_81/page/510/mode/1up",
+    "ndpo": "https://www.deutsche-biographie.de/gnd118792970.html",
+    "arth": "https://de.wikipedia.org/wiki/Arthur_von_Posadowsky-Wehner",
+    "g512": "https://archive.org/details/almanachdegotha00unse_81/page/512/mode/1up",
+    "ndnp": "https://www.deutsche-biographie.de/gnd116998733.html",
+    "dpnp": "https://de.wikipedia.org/wiki/Rudolf_Arnold_Nieberding",
+    "g513": "https://archive.org/details/almanachdegotha00unse_81/page/513/mode/1up",
+    "ndpp": "https://www.deutsche-biographie.de/gnd116247479.html",
+    "dppp": "https://de.wikipedia.org/wiki/Victor_von_Podbielski_(Politiker,_1844)",
+    "dpth": "https://de.wikipedia.org/wiki/Max_Franz_Guido_von_Thielmann",
+    "ndth": "https://www.deutsche-biographie.de/gnd109479890.html",
+    "g514": "https://archive.org/details/almanachdegotha00unse_81/page/514/mode/1up",
+    "dgti": "https://de.wikipedia.org/wiki/Karl_von_Thielen",
+    "ndti": "https://www.deutsche-biographie.de/gnd117624624.html",
+    "aktbb": "https://de.wikipedia.org/wiki/Reichsamt_f%C3%BCr_die_Verwaltung_der_Reichseisenbahnen_in_Elsa%C3%9F-Lothringen",
+    "dgh5": "https://de.wikipedia.org/wiki/Reichseisenbahnamt",
+    "dgag": "https://de.wikipedia.org/wiki/Ernst_von_Hammerstein-Loxten",
+    "ndag": "https://www.deutsche-biographie.de/gnd117494194.html",
+    "dpjs": "https://de.wikipedia.org/wiki/Karl_von_Sch%C3%B6nstedt",
+    "ndjs": "https://www.deutsche-biographie.de/gnd116889209.html",
+    "dgco": "https://de.wikipedia.org/wiki/Ludwig_Brefeld",
+    "dgwar": "https://de.wikipedia.org/wiki/Heinrich_von_Go%C3%9Fler",
+    "ndwar": "https://www.deutsche-biographie.de/gnd117550205.html",
+    "dpcu": "https://de.wikipedia.org/wiki/Conrad_von_Studt",
+    "ndcu": "https://www.deutsche-biographie.de/gnd117354732.html",
+    "dginw": "https://de.wikipedia.org/wiki/Georg_von_Rheinbaben",
+    "ndinw": "https://www.deutsche-biographie.de/gnd116499184.html"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_hohenlohe_schillingsfurst",
+      "name_zh": "克洛德维希·霍恩洛厄-席灵斯菲斯特",
+      "name_original": "Chlodwig Fürst zu Hohenlohe-Schillingsfürst",
+      "birth_date": "1819-03-31",
+      "death_date": "1901-07-06",
+      "opening_office": {
+        "organization_id": "organization:gov_german_empire",
+        "title_zh": "帝国宰相",
+        "title_original": "Reichskanzler",
+        "from": "1894-10-29"
+      },
+      "career_to_opening_zh": "曾任巴伐利亚首相、驻法大使和阿尔萨斯-洛林总督，兼主持联邦参议院。",
+      "borussica_print_pages": "552",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g585",
+        "dgh1",
+        "dgh2",
+        "dghc"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:de_pr_staatsministerium",
+          "title_zh": "普鲁士首相兼外交大臣",
+          "title_original": "Ministerpräsident und Minister der auswärtigen Angelegenheiten",
+          "from": "1894-10-29"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_bernhard_bulow",
+      "name_zh": "伯恩哈德·冯·比洛",
+      "name_original": "Bernhard Graf von Bülow",
+      "birth_date": "1849-05-03",
+      "death_date": "1929-10-28",
+      "opening_office": {
+        "organization_id": "organization:de_foreign",
+        "title_zh": "外交国务秘书",
+        "title_original": "Staatssekretär des Auswärtigen Amts",
+        "from": "1897"
+      },
+      "career_to_opening_zh": "曾任驻布加勒斯特公使及驻罗马大使，1899年封伯爵。",
+      "borussica_print_pages": "505",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g585",
+        "dgh1",
+        "dgbg"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:de_pr_staatsministerium",
+          "title_zh": "普鲁士国务大臣",
+          "title_original": "Staatsminister",
+          "from": "1897-10-20"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_alfred_tirpitz",
+      "name_zh": "阿尔弗雷德·提尔皮茨",
+      "name_original": "Alfred Tirpitz",
+      "birth_date": "1849-03-19",
+      "death_date": "1930-03-06",
+      "opening_office": {
+        "organization_id": "organization:de_marine",
+        "title_zh": "帝国海军局国务秘书",
+        "title_original": "Staatssekretär des Reichsmarineamts",
+        "from": "1897-06-18"
+      },
+      "career_to_opening_zh": "曾任波罗的海海军站参谋长、海军最高统帅部参谋长及东亚巡洋舰分队长，1899年晋海军中将。",
+      "borussica_print_pages": "657",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g585",
+        "g511",
+        "ndtp",
+        "dgtp"
+      ],
+      "ennobled": "1900-06-12",
+      "later_name_original": "Alfred von Tirpitz",
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:de_pr_staatsministerium",
+          "title_zh": "普鲁士国务大臣",
+          "title_original": "Staatsminister",
+          "from": "1898-03-28"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_johannes_miquel",
+      "name_zh": "约翰内斯·冯·米克尔",
+      "name_original": "Johannes von Miquel",
+      "birth_date": "1828-02-19",
+      "death_date": "1901-09-08",
+      "opening_office": {
+        "organization_id": "organization:de_pr_staatsministerium",
+        "title_zh": "普鲁士财政大臣",
+        "title_original": "Finanzminister",
+        "from": "1890-06"
+      },
+      "career_to_opening_zh": "曾任奥斯纳布吕克市长及法兰克福市长，任财政大臣后推动税制改革。",
+      "borussica_print_pages": "595",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g585",
+        "dgh2",
+        "dgmi"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:de_pr_staatsministerium",
+          "title_zh": "普鲁士国务部副主席",
+          "title_original": "Vizepräsident des Staatsministeriums",
+          "from": "1897-07-01"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_arthur_posadowsky_wehner",
+      "name_zh": "阿图尔·冯·波萨多夫斯基-韦纳",
+      "name_original": "Arthur Graf von Posadowsky-Wehner",
+      "birth_date": "1845-06-03",
+      "death_date": "1932-10-23",
+      "opening_office": {
+        "organization_id": "organization:de_innern",
+        "title_zh": "帝国副宰相兼内务国务秘书",
+        "title_original": "Stellvertreter des Reichskanzlers und Staatssekretär des Reichsamts des Innern",
+        "from": "1897-07-01"
+      },
+      "career_to_opening_zh": "曾主持波森省自治行政，1893年出任帝国财政国务秘书，1897年转掌内务。",
+      "borussica_print_pages": "612",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g510",
+        "g585",
+        "ndpo",
+        "arth",
+        "dgh1"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:de_pr_staatsministerium",
+          "title_zh": "普鲁士不管部国务大臣",
+          "title_original": "Staatsminister ohne Geschäftsbereich",
+          "from": "1897-07-01"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_arnold_nieberding",
+      "name_zh": "阿诺德·尼贝尔丁",
+      "name_original": "Rudolf Arnold Nieberding",
+      "birth_date": "1838-05-04",
+      "death_date": "1912-10-10",
+      "opening_office": {
+        "organization_id": "organization:de_justice",
+        "title_zh": "帝国司法国务秘书",
+        "title_original": "Staatssekretär des Reichsjustizamts",
+        "from": "1893-07"
+      },
+      "career_to_opening_zh": "曾在帝国宰相署和帝国内务局任职，1889年升任内务局中央司司长，后转掌司法。",
+      "borussica_print_pages": "602",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g512",
+        "ndnp",
+        "dpnp",
+        "dgh1"
+      ]
+    },
+    {
+      "person_id": "person:historical_victor_podbielski",
+      "name_zh": "维克托·冯·波德别尔斯基",
+      "name_original": "Victor von Podbielski",
+      "birth_date": "1844-02-26",
+      "death_date": "1916-01-21",
+      "opening_office": {
+        "organization_id": "organization:de_post",
+        "title_zh": "帝国邮政国务秘书",
+        "title_original": "Staatssekretär des Reichspostamts",
+        "from": "1897-07-01"
+      },
+      "career_to_opening_zh": "曾任骑兵旅长及保守党帝国议会议员，1897年接掌帝国邮政。",
+      "borussica_print_pages": "611",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g513",
+        "ndpp",
+        "dppp",
+        "dgh1"
+      ],
+      "birth_place_reports": {
+        "ndpp": "Berlin",
+        "dppp": "Frankfurt an der Oder"
+      }
+    },
+    {
+      "person_id": "person:historical_max_thielmann",
+      "name_zh": "马克斯·冯·蒂尔曼",
+      "name_original": "Max Freiherr von Thielmann",
+      "birth_date": "1846-04-04",
+      "death_date": "1929-05-02",
+      "opening_office": {
+        "organization_id": "organization:de_treasury",
+        "title_zh": "帝国财政国务秘书",
+        "title_original": "Staatssekretär des Reichsschatzamts",
+        "from": "1897-07-01"
+      },
+      "career_to_opening_zh": "历任驻巴黎、君士坦丁堡使馆参赞和驻美大使，1897年继任帝国财政国务秘书。",
+      "borussica_print_pages": "655–656",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g512",
+        "dpth",
+        "ndth",
+        "dgh1"
+      ]
+    },
+    {
+      "person_id": "person:historical_karl_thielen",
+      "name_zh": "卡尔·冯·蒂伦",
+      "name_original": "Karl von Thielen",
+      "birth_date": "1832-01-30",
+      "death_date": "1906-01-10",
+      "opening_office": {
+        "organization_id": "organization:de_alsace_railways",
+        "title_zh": "阿尔萨斯-洛林帝国铁路管理局长",
+        "title_original": "Chef des Reichsamts für die Verwaltung der Reichseisenbahnen in Elsaß-Lothringen",
+        "from": "1891-07-05"
+      },
+      "career_to_opening_zh": "先后主持埃尔伯费尔德、汉诺威铁路管理局，1891年兼任两项铁路行政职务。",
+      "borussica_print_pages": "655",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g513",
+        "g514",
+        "g585",
+        "dgti",
+        "ndti",
+        "aktbb",
+        "dgh2"
+      ],
+      "ennobled": "1900-01-01",
+      "previous_name_original": "Karl Thielen",
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:de_pr_staatsministerium",
+          "title_zh": "普鲁士公共工程大臣",
+          "title_original": "Minister der öffentlichen Arbeiten",
+          "from": "1891-06-20"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_friedrich_schulz",
+      "name_zh": "弗里德里希·舒尔茨",
+      "name_original": "Friedrich Schulz",
+      "birth_date": "1840",
+      "death_date": "1925",
+      "opening_office": {
+        "organization_id": "organization:de_railways",
+        "title_zh": "帝国铁路局局长",
+        "title_original": "Präsident des Reichseisenbahnamts",
+        "from": "1890"
+      },
+      "career_to_opening_zh": "曾任职于不伦瑞克铁路管理机关，1871年在斯特拉斯堡主管铁路，1887年开始主持帝国铁路局，1890年正式任局长。",
+      "borussica_print_pages": "638",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g513",
+        "dgh5"
+      ],
+      "later_name_original": "Friedrich von Schulz-Hausmann",
+      "ennobled_year": 1909
+    },
+    {
+      "person_id": "person:historical_ernst_hammerstein_loxten",
+      "name_zh": "恩斯特·冯·哈默施泰因-洛克斯滕",
+      "name_original": "Ernst Freiherr von Hammerstein-Loxten",
+      "birth_date": "1827-10-02",
+      "death_date": "1914-06-05",
+      "opening_office": {
+        "organization_id": "organization:de_pr_staatsministerium",
+        "title_zh": "普鲁士农业、国有地产及林业大臣",
+        "title_original": "Minister für Landwirtschaft, Domänen und Forsten",
+        "from": "1894-11-09"
+      },
+      "career_to_opening_zh": "汉诺威出身的法学家，曾任德国农业委员会主席和汉诺威省自治行政长官。",
+      "borussica_print_pages": "540",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g585",
+        "dgh2",
+        "dgag",
+        "ndag"
+      ]
+    },
+    {
+      "person_id": "person:historical_karl_schonstedt",
+      "name_zh": "卡尔·舍恩施泰特",
+      "name_original": "Karl Heinrich Schönstedt",
+      "birth_date": "1833-01-06",
+      "death_date": "1924-01-31",
+      "opening_office": {
+        "organization_id": "organization:de_pr_staatsministerium",
+        "title_zh": "普鲁士司法大臣",
+        "title_original": "Justizminister",
+        "from": "1894-11-13"
+      },
+      "career_to_opening_zh": "曾任卡塞尔地方法院院长、策勒高等地方法院院长，后主持普鲁士司法行政。",
+      "borussica_print_pages": "635",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g585",
+        "dgh2",
+        "dpjs",
+        "ndjs"
+      ]
+    },
+    {
+      "person_id": "person:historical_ludwig_brefeld",
+      "name_zh": "路德维希·布雷费尔德",
+      "name_original": "Ludwig Brefeld",
+      "birth_date": "1837-03-31",
+      "death_date": "1907-02-15",
+      "opening_office": {
+        "organization_id": "organization:de_pr_staatsministerium",
+        "title_zh": "普鲁士工商大臣",
+        "title_original": "Minister für Handel und Gewerbe",
+        "from": "1896-06-26"
+      },
+      "career_to_opening_zh": "曾任法官，转入铁路行政，历任邦铁路委员会主席、公共工程部副国务秘书。",
+      "borussica_print_pages": "501",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g585",
+        "dgh2",
+        "dgco"
+      ]
+    },
+    {
+      "person_id": "person:historical_heinrich_gossler",
+      "name_zh": "海因里希·冯·戈斯勒",
+      "name_original": "Heinrich von Goßler",
+      "birth_date": "1841-09-29",
+      "death_date": "1927-01-10",
+      "opening_office": {
+        "organization_id": "organization:de_pr_staatsministerium",
+        "title_zh": "普鲁士陆军大臣",
+        "title_original": "Kriegsminister",
+        "from": "1896-08-14"
+      },
+      "career_to_opening_zh": "曾任达姆施塔特第二十五师师长，1896年出掌普鲁士陆军部，1899年晋步兵上将。",
+      "borussica_print_pages": "534",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g585",
+        "dgh2",
+        "dgwar",
+        "ndwar"
+      ]
+    },
+    {
+      "person_id": "person:historical_konrad_studt",
+      "name_zh": "康拉德·施图特",
+      "name_original": "Konrad Studt",
+      "birth_date": "1838-10-05",
+      "death_date": "1921-10-29",
+      "opening_office": {
+        "organization_id": "organization:de_pr_staatsministerium",
+        "title_zh": "普鲁士宗教教育及医务大臣",
+        "title_original": "Minister der geistlichen, Unterrichts- und Medizinalangelegenheiten",
+        "from": "1899-09-02"
+      },
+      "career_to_opening_zh": "曾在阿尔萨斯-洛林内政部门任职，1889至1899年任威斯特法伦省总督。",
+      "borussica_print_pages": "652",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g585",
+        "dgh2",
+        "dpcu",
+        "ndcu"
+      ]
+    },
+    {
+      "person_id": "person:historical_georg_rheinbaben",
+      "name_zh": "格奥尔格·冯·赖因巴本",
+      "name_original": "Georg Freiherr von Rheinbaben",
+      "birth_date": "1855-08-21",
+      "death_date": "1921-03-25",
+      "opening_office": {
+        "organization_id": "organization:de_pr_staatsministerium",
+        "title_zh": "普鲁士内务大臣",
+        "title_original": "Minister des Innern",
+        "from": "1899-09-02"
+      },
+      "career_to_opening_zh": "从普鲁士财政部转任杜塞尔多夫行政区长，1899年转掌内务。",
+      "borussica_print_pages": "620",
+      "source_ids": [
+        "borussica",
+        "g505",
+        "g585",
+        "dgh2",
+        "dginw",
+        "ndinw"
+      ]
+    }
+  ]
+}

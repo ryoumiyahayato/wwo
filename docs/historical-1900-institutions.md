@@ -227,3 +227,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 - [《官报》1899年1月20日](https://dl.ndl.go.jp/pid/2947955/1/2)、[2月2日](https://dl.ndl.go.jp/pid/2947965/1/2)及[9月27日](https://dl.ndl.go.jp/pid/2948163/1/2)与[《哥达年鉴》第951页](https://archive.org/details/almanachdegotha00unse_81/page/951/mode/1up)相参。鲛岛员规掌常备舰队，东乡平八郎掌佐世保镇守府；两人对调及横须贺、吴改任见[1900年5月21日刊令](https://dl.ndl.go.jp/pid/2948356/1/2)。正式舰队键 `fleet:japanese_combined` 是合并登记，不能据此将联合舰队当作元旦常设编队。
 - [海军省《海军制度沿革》卷八第9页](https://dl.ndl.go.jp/pid/1886716/1/24)载扩张计划、建造国与完工年。[第60至61页](https://dl.ndl.go.jp/pid/1886716/1/50)明治三十一年达第三十五号、三十二年达第一七八号列名时，部分舰只尚未下水。[1897年11月2日《官报》](https://dl.ndl.go.jp/pid/2947590/1/7)和[12月1日《国民新闻》](https://dl.ndl.go.jp/pid/1920411/1/99)分记富士、八岛抵达横须贺。其余四艘一等战舰到1900至1902年才完工。舰籍、下水、交接、回航与抵港分别有时日，完工或到港仍不足以推断元旦可出动。
 - 出云下水日期取[1899年9月21日《官报》](https://dl.ndl.go.jp/pid/2948159/1/2)所记9月19日。朝日、八云等舰的异说按来源保留。日本船厂方面，横须贺完成须磨、明石，吴完成宫古，千早仍在建。这些船厂1903年才与造兵或兵器设施合并为海军工厂。未按舰数折算生产能力或改动正式舰队。
+
+## 德意志帝国和普鲁士的分职
+
+`organizations/germany_imperial_prussian.json` 与 `characters/germany_imperial_prussian.json` 记11个机构和16人，其中4人复用正式政府表原身份，6人随本批进入该表，另6人仅列史料。柏林与普鲁士王国、阿尔萨斯-洛林辖区按已有地区键分别关联。
+
+- [《哥达年鉴》1900年版第505页](https://archive.org/details/almanachdegotha00unse_81/page/505/mode/1up)分列联邦参议院普鲁士正任全权代表和候补。[第585页](https://archive.org/details/almanachdegotha00unse_81/page/585/mode/1up)为普鲁士国务部。《普鲁士国务部会议记录》[第8卷下册人名索引](https://webarchive.bbaw.de/default/20181026084735id_/http://preussenprotokolle.bbaw.de//bilder/Band%208-2.pdf)列有任职时间及兼任分工。普鲁士内务大臣赖因巴本与宗教教育及医务大臣施图特均在1899年9月2日到任。原米克尔一职保留。现有正式政府登记会将全部具名成员纳入同一班子，故未继续把仅有邦国行政职和联邦代表资格的大臣列为帝国执政成员。
+- 正式登记增加帝国内务、司法、邮政、财政四位国务秘书，其中内务国务秘书兼副宰相。两名铁路机关首长分列。[年鉴第513至514页](https://archive.org/details/almanachdegotha00unse_81/page/513/mode/1up)把林克街44号舒尔茨的帝国铁路局与威廉街79号蒂伦的铁路管理机关分别列出，另有斯特拉斯堡总管理处。会议记录索引第638、655页和[蒂伦传记](https://de.wikipedia.org/wiki/Karl_von_Thielen)显示两人1890、1891年已分别就任。
+- 蒂伦于1900年1月1日受封，[提尔皮茨](https://de.wikipedia.org/wiki/Alfred_von_Tirpitz)到6月12日才获贵族身份。后者仅调整中文显示，原居民身份名和出生年均保留。波德别尔斯基出生地在[《德意志新传记》](https://www.deutsche-biographie.de/gnd116247479.html)与德文人物条目间有异说，史料表并列。
