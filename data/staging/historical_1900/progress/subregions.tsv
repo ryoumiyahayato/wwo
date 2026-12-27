@@ -7258,3 +7258,26 @@ cshapes_gw_531	er_adiberai		er_commission_massaua	村	Adiberai	population/eritre
 cshapes_gw_531	er_archico		er_commission_massaua	村	Archico	population/eritrea_massaua.tsv	正在进行
 cshapes_gw_531	er_otumlo		er_commission_massaua	村	Otumlo	population/eritrea_massaua.tsv	正在进行
 cshapes_gw_531	er_moncullo		er_commission_massaua	村	Moncullo	population/eritrea_massaua.tsv	正在进行
+cshapes_gw_404	pg_dist_bolama		cshapes_gw_404	市镇辖区	Bolama	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_dist_bissau		cshapes_gw_404	军事指挥区	Bissau	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_dist_cacheo		cshapes_gw_404	军事指挥区	Cacheo	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_dist_geba		cshapes_gw_404	军事指挥区	Geba	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_bolama		pg_dist_bolama	省城	Bolama | Bulama	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_bissau		pg_dist_bissau	要塞市镇	Bissau | S. José de Bissau	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_cacheo		pg_dist_cacheo	市镇	Cacheo	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_vfria		pg_cacheo	街区	Villa Fria	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_vquente		pg_cacheo	街区	Villa Quente	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_farim		cshapes_gw_404	市镇	Farim	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_geba		pg_dist_geba	市镇	Geba	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_bunguene		pg_geba	街区	Bunguene	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_baixamar		pg_geba	街区	Baixamar	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_rocha		pg_geba	街区	Rocha	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_dandum		cshapes_gw_404	商贸聚落	Dandum	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_contabany		cshapes_gw_404	聚落	Contabany	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_404	pg_buba		cshapes_gw_404	驻站	Buba	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+gap:bissagos	bj_orango		gap:bissagos	岛屿	Orango	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+cshapes_gw_438	aof_438_kade		gap:futa_jallon	cercle	Kadé	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+gap:futa_jallon	fd_diwal_timbo		gap:futa_jallon	diwal	Timbo	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+gap:futa_jallon	fd_diwal_bouria		gap:futa_jallon	diwal	Bouria	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+gap:futa_jallon	fd_diwal_kolen		gap:futa_jallon	diwal	Kolen	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行
+gap:futa_jallon	fd_focoumba		gap:futa_jallon	城镇	Focoumba	data/staging/historical_1900/geography/guinea_local_authorities.tsv	正在进行

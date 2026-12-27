@@ -454,3 +454,9 @@ v46 只在 32 个郡级统计范围和 6 个郡自治市增加读写分类。按
 1901 年普查第二部[表 142 第 496–497 页](https://archive.org/details/op1254515-1001/page/n541/mode/1up)两年分栏，各用当年边界。只取 1901 栏，全龄人口 4,458,775 人中天主教 3,308,661 人、圣公会 581,089 人、长老会 443,276 人、卫理公会 62,006 人。其余宗派合报 63,743 人，沿当前四主类分类保留为未分配，不能视作无宗教。[原报底稿](../data/staging/historical_1900/population/ireland_1901_religion.tsv)保留省合计和弱字来源，特别是[表 146 第 508 页](https://archive.org/details/op1254515-1001/page/n553/mode/1up)都柏林男女末栏与表 142 合计同为 4,914。
 
 同表分出贝尔法斯特、都柏林、科克、利默里克、伦敦德里和沃特福德六个郡自治市。其余 32 个统计分区内，基尔肯尼包括市区，蒂珀雷里南北两区共用一个分区。都柏林郡市按 1901 年扩界后实报，未把市镇另加到郡总额中。开局沿原分区控制人口，逐区按各项含未分配比例取整。全岛人数 4,489,395 不变。全岛此前按 1911 年表 29a 回列的 1901 年占比作一次取整，其[旧五项分配](../data/staging/historical_1900/population/ireland_1901_religion_previous.tsv)已另存。v46 在该层撤下宗教这一项，保留语言、职业和城乡。地方分配只对应 38 个分区，未另立人口统计根。
+
+### 博拉马、比热戈斯和富塔贾隆
+
+1886 年 5 月 12 日[法葡约](https://archive.org/details/mapofafricabytre02hert/page/674/mode/1up)第 2 条的英译与 1899 年《Africa Pilot》卷一[印 288](https://archive.org/details/africapilotvol1-1899/page/n319/mode/1up)同称 Portuguese Guinea。据此补英文显示，保留原图源键。博拉马由葡方地志和英海军共同列为首府。1900 年《哥达年鉴》印 1011 指区长官在比绍，留作官署异说。1892 年改军区，1895 年复省名仍沿军区建制。[分区与聚落表](../data/staging/historical_1900/geography/guinea_local_authorities.tsv)把首府、原军事指挥区、城镇和街区分列。1870 年交接不证明群岛各首领均由葡方直接管辖。
+
+葡方承认法国在富塔贾隆的保护关系。1898 年后阿尔马米保留的是廷博、布里亚和科伦三省首领的管辖权，法方在廷博、拉贝、卡代另设三级别相同的区。福昆巴长老会议另记。廷博和拉贝的统计人口沿原表，不将 N’Dama 人口代填卡代。[葡方人口估计](../data/staging/historical_1900/population/portuguese_guinea_estimates.tsv)跨用邻区密度和后出税册，未改开局控制。

@@ -1,0 +1,5 @@
+task_id	范围	出处年	人口原报	单位	性质	原报定位	来源URL	限制
+cshapes_gw_404	Guiné portugueza	1896	11384	km²	原书面积	Vasconcellos p.38	https://archive.org/details/ascoloniasportu00vascgoog/page/n50/mode/1up	按原作估算范围保留，不订正边界或按现面积推算
+cshapes_gw_404	população indígena	1896	820000	人	作者驳议的转述	Vasconcellos p.49	https://archive.org/details/ascoloniasportu00vascgoog/page/n61/mode/1up	首位印痕不全，同页另报密度每平方公里72人及多于70万人。非作者采信数字
+cshapes_gw_404	população indígena	1896	67165	人	借邻区密度推计	Vasconcellos p.49	https://archive.org/details/ascoloniasportu00vascgoog/page/n61/mode/1up	取邻近法属每平方公里5.9人。作者明确当地缺实查统计
+cshapes_gw_404	population indigène	1914	400000	人	约数下界措辞	Pereira p.16	https://archive.org/details/laguineportugais00pere/page/n39/mode/1up	原文ne doit être guère inférieure à 400 mille，凭茅屋税册等估计。非严格下限，未作普查，亦非元旦实值

@@ -1,0 +1,26 @@
+task_id	reference_id	原名	单位	上级或地域	当期职能与对照	史料URL	出处
+cshapes_gw_404	pg_dist_bolama	Bolama	市镇辖区	cshapes_gw_404	总督兼民政，警长兼办市镇行政，市政委员会设于此	https://archive.org/details/ascoloniasportu00vascgoog/page/n68/mode/1up	Vasconcellos 1896 pp.56–57
+cshapes_gw_404	pg_dist_bissau	Bissau	军事指挥区	cshapes_gw_404	驻军长官兼管，海关分处另列	https://archive.org/details/ascoloniasportu00vascgoog/page/n68/mode/1up	Vasconcellos 1896 pp.56–57
+cshapes_gw_404	pg_dist_cacheo	Cacheo	军事指挥区	cshapes_gw_404	驻军长官兼管，海关分处另列	https://archive.org/details/ascoloniasportu00vascgoog/page/n68/mode/1up	Vasconcellos 1896 pp.56–57
+cshapes_gw_404	pg_dist_geba	Geba	军事指挥区	cshapes_gw_404	驻军长官兼管，未列海关分处	https://archive.org/details/ascoloniasportu00vascgoog/page/n68/mode/1up	Vasconcellos 1896 pp.56–57
+cshapes_gw_404	pg_bolama	Bolama | Bulama	省城	pg_dist_bolama	岛东旧Port Beaver，政府驻地。place:bolama	https://archive.org/details/ascoloniasportu00vascgoog/page/n71/mode/1up | https://archive.org/details/africapilotvol1-1899/page/n319/mode/1up	Vasconcellos 1896 p.59 | Africa Pilot I p.288
+cshapes_gw_404	pg_bissau	Bissau | S. José de Bissau	要塞市镇	pg_dist_bissau	旧首府，商业中心	https://archive.org/details/ascoloniasportu00vascgoog/page/n71/mode/1up	Vasconcellos 1896 p.59
+cshapes_gw_404	pg_cacheo	Cacheo	市镇	pg_dist_cacheo	河左岸，旧驻防站	https://archive.org/details/ascoloniasportu00vascgoog/page/n71/mode/1up	Vasconcellos 1896 p.59
+cshapes_gw_404	pg_vfria	Villa Fria	街区	pg_cacheo	卡谢乌二区之一	https://archive.org/details/ascoloniasportu00vascgoog/page/n71/mode/1up	Vasconcellos 1896 p.59
+cshapes_gw_404	pg_vquente	Villa Quente	街区	pg_cacheo	卡谢乌二区之一，书列grumetes居地	https://archive.org/details/ascoloniasportu00vascgoog/page/n71/mode/1up	Vasconcellos 1896 p.59
+cshapes_gw_404	pg_farim	Farim	市镇	cshapes_gw_404	同在卡谢乌河。原书称商业渐衰	https://archive.org/details/ascoloniasportu00vascgoog/page/n71/mode/1up	Vasconcellos 1896 p.59
+cshapes_gw_404	pg_geba	Geba	市镇	pg_dist_geba	热巴河右岸农商集散地	https://archive.org/details/ascoloniasportu00vascgoog/page/n71/mode/1up	Vasconcellos 1896 p.59
+cshapes_gw_404	pg_bunguene	Bunguene	街区	pg_geba	热巴三区之一	https://archive.org/details/ascoloniasportu00vascgoog/page/n71/mode/1up	Vasconcellos 1896 p.59
+cshapes_gw_404	pg_baixamar	Baixamar	街区	pg_geba	热巴三区之一	https://archive.org/details/ascoloniasportu00vascgoog/page/n71/mode/1up	Vasconcellos 1896 p.59
+cshapes_gw_404	pg_rocha	Rocha	街区	pg_geba	热巴三区之一	https://archive.org/details/ascoloniasportu00vascgoog/page/n71/mode/1up	Vasconcellos 1896 p.59
+cshapes_gw_404	pg_dandum	Dandum	商贸聚落	cshapes_gw_404	通往卡代的道路在此分向法属博凯，未作两地共同管区	https://archive.org/details/ascoloniasportu00vascgoog/page/n72/mode/1up	Vasconcellos 1896 p.60
+cshapes_gw_404	pg_contabany	Contabany	聚落	cshapes_gw_404	Forriá主要聚落	https://archive.org/details/ascoloniasportu00vascgoog/page/n72/mode/1up	Vasconcellos 1896 p.60
+cshapes_gw_404	pg_buba	Buba	驻站	cshapes_gw_404	里奥格兰德东段，原书列常驻据点	https://archive.org/details/ascoloniasportu00vascgoog/page/n72/mode/1up	Vasconcellos 1896 p.60
+gap:bissagos	bj_orango	Orango	岛屿	gap:bissagos	1896年列最大岛，1914年地方首领记载仅为后证	https://archive.org/details/ascoloniasportu00vascgoog/page/n50/mode/1up | https://archive.org/details/laguineportugais00pere/page/n75/mode/1up	Vasconcellos p.38 | Pereira p.28
+cshapes_gw_438	aof_438_timbo	Timbo	cercle	gap:futa_jallon	法方驻廷博长官另统全区。人口原表40万不等同廷博一省或一城	https://archive.org/details/noticesurlaguin00fameuoft/page/n25/mode/1up | https://archive.org/details/noticesurlaguin00fameuoft/page/n124/mode/1up | https://archive.org/details/lescoloniesfranc01peti/page/678/mode/1up	Famechon 1900 pp.22,121 | Petit I p.678 n.1
+cshapes_gw_438	aof_438_labe	Labé	cercle	gap:futa_jallon	旧拉贝省析出两区之一。人口原表20万不计入阿尔马米辖区	https://archive.org/details/noticesurlaguin00fameuoft/page/n25/mode/1up | https://archive.org/details/noticesurlaguin00fameuoft/page/n124/mode/1up | https://archive.org/details/lescoloniesfranc01peti/page/678/mode/1up	Famechon 1900 pp.22,121 | Petit I p.678 n.1
+cshapes_gw_438	aof_438_kade	Kadé	cercle	gap:futa_jallon	旧拉贝省析出两区之一。N’Dama原统计区5万另留，不据此改名或重复登记人数	https://archive.org/details/noticesurlaguin00fameuoft/page/n25/mode/1up | https://archive.org/details/noticesurlaguin00fameuoft/page/n124/mode/1up | https://archive.org/details/lescoloniesfranc01peti/page/678/mode/1up	Famechon 1900 pp.22,121 | Petit I p.678 n.1
+gap:futa_jallon	fd_diwal_timbo	Timbo	diwal	gap:futa_jallon	1898年后保留在廷博阿尔马米权限下的省份，沿用organization:gn_almamy_timbo	https://archive.org/details/noticesurlaguin00fameuoft/page/n25/mode/1up | https://archive.org/details/lescoloniesfranc01peti/page/663/mode/1up	Famechon p.22 | Petit I pp.663–664
+gap:futa_jallon	fd_diwal_bouria	Bouria	diwal	gap:futa_jallon	1898年后保留在廷博阿尔马米权限下的省份，沿用organization:gn_almamy_timbo	https://archive.org/details/noticesurlaguin00fameuoft/page/n25/mode/1up | https://archive.org/details/lescoloniesfranc01peti/page/663/mode/1up	Famechon p.22 | Petit I pp.663–664
+gap:futa_jallon	fd_diwal_kolen	Kolen	diwal	gap:futa_jallon	1898年后保留在廷博阿尔马米权限下的省份，沿用organization:gn_almamy_timbo	https://archive.org/details/noticesurlaguin00fameuoft/page/n25/mode/1up | https://archive.org/details/lescoloniesfranc01peti/page/663/mode/1up	Famechon p.22 | Petit I pp.663–664
+gap:futa_jallon	fd_focoumba	Focoumba	城镇	gap:futa_jallon	长老会议所在地，传统推立与罢免权不可视为法方干预后的独立权限	https://archive.org/details/noticesurlaguin00fameuoft/page/n35/mode/1up	Famechon pp.31–32

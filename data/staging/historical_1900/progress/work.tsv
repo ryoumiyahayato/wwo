@@ -3516,3 +3516,20 @@ cshapes_gw_501	资源	部分有据	正在进行	蒙巴萨港、工场、邮务�
 cshapes_gw_501	产业	部分有据	正在进行	蒙巴萨港、工场、邮务和货物分项	industry/mombasa_workshops.tsv	港口、镇与岛分别记载
 cshapes_gw_501	交通	部分有据	正在进行	蒙巴萨港、工场、邮务和货物分项	transport/mombasa_facilities.tsv | transport/mombasa_mail.tsv	港口、镇与岛分别记载
 cshapes_gw_501	经济	部分有据	正在进行	蒙巴萨港、工场、邮务和货物分项	economy/mombasa_goods.tsv	港口、镇与岛分别记载
+cshapes_gw_404	政治	部分有据	正在进行	博拉马交接及省制、三军事指挥区、八处聚落和驻站与五街区	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/opening_names_and_relations.tsv | geography/guinea_local_authorities.tsv	哥达年鉴长官驻地与省首府分列
+cshapes_gw_404	人口	部分有据	正在进行	1896年密度估算及1914年税册推计	population/portuguese_guinea_estimates.tsv	各估计均非普查，缺博拉马同城数
+gap:bissagos	政治	部分有据	正在进行	群岛首领分治、英葡异名及奥兰戈岛	geography/jurisdiction_candidates.tsv | geography/guinea_local_authorities.tsv	首领名册与分岛界待追
+cshapes_gw_438	政治	部分有据	正在进行	法葡划界、保护权与廷博分治，三省与三行政区分列	geography/jurisdiction_candidates.tsv | geography/guinea_local_authorities.tsv	卡代与N’Dama的行政和统计范围未作同一处理
+gap:futa_jallon	政治	部分有据	正在进行	法葡划界、保护权与廷博分治，三省与三行政区分列	geography/jurisdiction_candidates.tsv | geography/guinea_local_authorities.tsv	卡代与N’Dama的行政和统计范围未作同一处理
+gap:futa_jallon	人口	部分有据	正在进行	廷博与拉贝两统计区，N’Dama另列	population/french_west_africa_returns.tsv	辖境口径须对照，原三数不再加总
+gap:futa_jallon	组织	部分有据	正在进行	廷博地方权力、阿尔马米与拉贝驻军分录	organizations/guinea_administration.json	分录属法属几内亚原档，不增计
+gap:futa_jallon	人物	部分有据	正在进行	廷博阿尔马米与地方首领	characters/guinea_administration.json	分录属法属几内亚原档，不增计
+gap:futa_jallon	军事	部分有据	正在进行	拉贝北部驻防分遣队	military/guinea_administration.json	分录属法属几内亚原档，不增计
+cshapes_gw_500	经济	部分有据	正在进行	乌干达铁路跨境分期账及代理佣金	economy/victoria_rail_estimates.tsv | economy/victoria_rail_operations.tsv | economy/kikuyu_rail_commissions.tsv	全线账不按地拆分
+cshapes_gw_500	交通	部分有据	正在进行	乌干达铁路分期工程、车辆及通车进度	transport/victoria_rail_stock.tsv | transport/victoria_rail_works.tsv | transport/kikuyu_rail_progress.tsv	基库尤段里程只归东非保护地
+cshapes_gw_501	经济	部分有据	正在进行	乌干达铁路跨境分期账及代理佣金	economy/victoria_rail_estimates.tsv | economy/victoria_rail_operations.tsv | economy/kikuyu_rail_commissions.tsv	全线账不按地拆分
+cshapes_gw_501	交通	部分有据	正在进行	乌干达铁路分期工程、车辆及通车进度	transport/victoria_rail_stock.tsv | transport/victoria_rail_works.tsv | transport/kikuyu_rail_progress.tsv	基库尤段里程只归东非保护地
+gap:rwanda	组织	部分有据	正在进行	基伍湖考察、王廷及早期传教分项	organizations/rwanda_kivu.json | organizations/rwanda_court.json | organizations/rwanda_white_fathers.json	两处传教站均后设
+gap:rwanda	人物	部分有据	正在进行	基伍湖考察、王廷及早期传教分项	characters/rwanda_kivu.json | characters/rwanda_court.json | characters/rwanda_white_fathers.json	两处传教站均后设
+gap:rwanda	军事	部分有据	正在进行	王廷变动与基伍湖驻防	military/rwanda_kivu.json | military/rwanda_court.json	驻防不等同整区控制
+gap:rwanda	科技	部分有据	正在进行	基伍湖考察与传教技术	technology/rwanda_kivu.json | technology/rwanda_white_fathers.json	两处传教站均后设
