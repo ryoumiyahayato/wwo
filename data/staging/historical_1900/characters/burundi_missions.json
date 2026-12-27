@@ -1,0 +1,129 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "bihg5": "https://www.catholic-hierarchy.org/bishop/bgerbo.html",
+    "bihg2": "https://www.catholic-hierarchy.org/diocese/dtabo.html",
+    "vb64": "https://archive.org/details/ldpd_11899050_000/page/64/mode/1up",
+    "vbp": "https://archive.org/details/ldpd_11899050_000",
+    "df420": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up",
+    "vb65": "https://archive.org/details/ldpd_11899050_000/page/65/mode/1up",
+    "binpm": "https://www.netpress.bi/hist/mzgi.htm"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。vbp 为 J. M. van der Burgt《Un grand peuple de l’Afrique équatoriale》1903年版标题页及序言，vb 加数字为印页。df 加数字为 Fitzner 手册扫描序。驻站异名按当事人时间线分地，原名录中不明的关系仅作线索。",
+  "people": [
+    {
+      "person_id": "person:historical_fr_francois_gerboin",
+      "name_zh": "弗朗索瓦·热尔布安",
+      "name_original": "François Gerboin",
+      "opening_office": {
+        "organization_id": "organization:ea_unianyembe_vicariate",
+        "title_zh": "宗座代牧",
+        "title_original": "Vicar Apostolic"
+      },
+      "career_to_opening_zh": "1872年10月21日加入白衣神父会，1874年5月30日晋铎。1896年向范德布尔赫特转交民族学问卷，同年11月参与建立米苏吉站。1897年1月28日受任代牧，11月21日由伊尔特主持祝圣。",
+      "source_ids": [
+        "bihg5",
+        "bihg2",
+        "vb64",
+        "vbp",
+        "df420"
+      ],
+      "birth_date": "1847-02-22",
+      "birthplace_original": "Laval",
+      "death_date": "1912-06-27",
+      "death_place_original": "Ushirombo",
+      "organization_ids": [
+        "organization:white_fathers",
+        "organization:bi_misugi"
+      ],
+      "related_person_ids": [
+        "person:historical_fr_hirth",
+        "person:historical_nl_van_der_burgt"
+      ],
+      "role_note_zh": "原书回述1896年事时沿用主教头衔，未提前记任。"
+    },
+    {
+      "person_id": "person:historical_nl_van_der_burgt",
+      "name_zh": "范德布尔赫特",
+      "name_original": "J. M. van der Burgt",
+      "opening_office": null,
+      "career_to_opening_zh": "1896年6月30日由乌希龙博出发，经布隆迪东部、乌吉吉至乌济盖建站。接收柏林民族学问卷，与范登比森交换手工业调查资料。1898年2月至3月自西向东横穿布隆迪，1899年2月合建穆盖拉站，11月往返乌济盖。",
+      "source_ids": [
+        "vbp",
+        "vb64",
+        "vb65",
+        "binpm"
+      ],
+      "aliases": [
+        "J. M. M. van der Burgt"
+      ],
+      "organization_ids": [
+        "organization:white_fathers",
+        "organization:bi_uzige_antoine",
+        "organization:bi_mugera"
+      ],
+      "related_person_ids": [
+        "person:historical_bi_van_den_biesen",
+        "person:historical_fr_francois_gerboin",
+        "person:historical_bi_van_der_wee",
+        "person:historical_bi_desoignies"
+      ],
+      "later_history_zh": "1900年5月由鲁蒙盖调查至穆盖拉。1903年在博克斯特尔署序，整理法语与基隆迪语词典中的民族学资料。"
+    },
+    {
+      "person_id": "person:historical_bi_van_den_biesen",
+      "name_zh": "范登比森",
+      "name_original": "Jos. van den Biesen",
+      "opening_office": null,
+      "career_to_opening_zh": "1896年随范德布尔赫特赴布隆迪，共建乌济盖教站，观察陶业、鱼业和锻造。1898年1月15日卒于乌济盖，遗稿留存米苏吉后随迁，在穆亚加站失火时毁去。",
+      "source_ids": [
+        "vbp",
+        "vb64"
+      ],
+      "death_date": "1898-01-15",
+      "death_place_original": "Uzumbura, Uzige",
+      "status": "died_before_opening",
+      "organization_ids": [
+        "organization:white_fathers",
+        "organization:bi_uzige_antoine"
+      ],
+      "related_person_ids": [
+        "person:historical_nl_van_der_burgt"
+      ]
+    },
+    {
+      "person_id": "person:historical_bi_van_der_wee",
+      "name_zh": "范德韦",
+      "name_original": "van der Wee",
+      "opening_office": null,
+      "career_to_opening_zh": "1896年11月与热尔布安在米苏吉建站，1899年2月参与创办穆盖拉站，5月调查Uyenze和Uyogoma。",
+      "source_ids": [
+        "vb64",
+        "vb65",
+        "df420"
+      ],
+      "organization_ids": [
+        "organization:white_fathers",
+        "organization:bi_misugi",
+        "organization:bi_mugera"
+      ],
+      "directory_note_zh": "手册归于Misugi，因该站已迁，未定元旦驻点。"
+    },
+    {
+      "person_id": "person:historical_bi_desoignies",
+      "name_zh": "德苏瓦尼",
+      "name_original": "Desoignies",
+      "opening_office": null,
+      "career_to_opening_zh": "1899年2月11日与范德韦和范德布尔赫特在穆盖拉合建圣安多尼站。",
+      "source_ids": [
+        "vb64"
+      ],
+      "organization_ids": [
+        "organization:white_fathers",
+        "organization:bi_mugera"
+      ]
+    }
+  ]
+}

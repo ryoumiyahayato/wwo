@@ -888,3 +888,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [Net Press 王国史](https://www.netpress.bi/hist/mzgi.htm)的 Ururimbi 是王廷上诉法庭，Sentare 见于各首领驻地，社区长老另有职权。[当地史专栏](https://www.yaga-burundi.com/mwezi-gisabo-roi/)补早年摄政和争位经过。基里马自述的王族血缘未接入亲属关系。
 - [当地殖民史](https://www.netpress.bi/hist/colale.htm)配合[Iwacu 的基甘达协议访谈](https://www.iwacu-burundi.org/du-passe-compose-au-futur-simple-vae-victis/)分开1899年遭焚、1900年战事及1903年议和。不录口述伤亡总数。里里库穆蒂马参与摄政是1908年继承后的事。
+
+### C106　布隆迪传教站与调查者
+
+`gap:burundi` 组织、人物与里程碑三表 `burundi_missions.json` 增1代牧区、6处场所、5档含已故1、9事件。累计1514键，主体807、附属及场所603、其他104。人物997含已故43，事件632，技术556，军事329及另列舰档。C104 的萨韦里程碑补印65页所记建站月份。
+
+- [范德布尔赫特1903年序](https://archive.org/details/ldpd_11899050_000)说明范登比森遗稿与1898年8月火灾。[同书印64至65页](https://archive.org/details/ldpd_11899050_000/page/64/mode/1up)区分1898年5月25日米苏吉迁穆亚加、乌济盖弃站和1899年2月11日另建穆盖拉圣安多尼站。[当地总教区史](https://archidiocesedebujumbura.bi/fr/at1297/9/)分别列1898与1899年。
+- [德国手册印335页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up)和[人名附录印404页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up)的地名、奉献名和恢复时间不尽对应。保留异文，未把两处名录人数重复计入实际驻员。

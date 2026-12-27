@@ -1,0 +1,154 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "vb64": "https://archive.org/details/ldpd_11899050_000/page/64/mode/1up",
+    "bica1": "https://archidiocesedebujumbura.bi/fr/at1297/9/",
+    "bib18": "https://archive.org/details/ldpd_in00033916084_000/page/n18/mode/1up",
+    "vbp": "https://archive.org/details/ldpd_11899050_000",
+    "bica3": "https://shs.cairn.info/l-invention-de-l-afrique-des-grands-lacs--9782811104009-page-99?lang=fr",
+    "vb65": "https://archive.org/details/ldpd_11899050_000/page/65/mode/1up"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。vbp 为 J. M. van der Burgt《Un grand peuple de l’Afrique équatoriale》1903年版标题页及序言，vb 加数字为印页。df 加数字为 Fitzner 手册扫描序。驻站异名按当事人时间线分地，原名录中不明的关系仅作线索。",
+  "records": [
+    {
+      "record_id": "history:bi_rumonge",
+      "name_zh": "鲁蒙盖初设传教站",
+      "date": "1879-07-30",
+      "organization_ids": [
+        "organization:bi_rumonge"
+      ],
+      "scope_zh": "5月15日探看湖滨，7月23日自乌吉吉启程，28日抵比卡里处，30日起在鲁蒙盖驻留。",
+      "source_ids": [
+        "vb64",
+        "bica1"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:bi_rumonge_left",
+      "name_zh": "鲁蒙盖撤站",
+      "date": "1881-05-07",
+      "organization_ids": [
+        "organization:bi_rumonge"
+      ],
+      "scope_zh": "两名神父和一名助手5月4日遇害，余员7日撤往Massanze。",
+      "source_ids": [
+        "vb64",
+        "bib18"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:bi_misugi",
+      "name_zh": "米苏吉建站",
+      "date": "1896-11-13",
+      "organization_ids": [
+        "organization:bi_misugi"
+      ],
+      "scope_zh": "在乌云古边境附近设站。",
+      "source_ids": [
+        "vb64"
+      ],
+      "person_ids": [
+        "person:historical_fr_francois_gerboin",
+        "person:historical_bi_van_der_wee"
+      ]
+    },
+    {
+      "record_id": "history:bi_uzige",
+      "name_zh": "乌济盖圣安多尼站建立",
+      "date": "1896-11-26",
+      "organization_ids": [
+        "organization:bi_uzige_antoine"
+      ],
+      "scope_zh": "范德布尔赫特与范登比森由东部绕道乌吉吉后，在乌松布拉设站。",
+      "source_ids": [
+        "vb64",
+        "vbp"
+      ],
+      "person_ids": [
+        "person:historical_nl_van_der_burgt",
+        "person:historical_bi_van_den_biesen"
+      ]
+    },
+    {
+      "record_id": "history:bi_muyaga",
+      "name_zh": "米苏吉站迁往穆亚加",
+      "date": "1898-05-25",
+      "organization_ids": [
+        "organization:bi_misugi",
+        "organization:bi_muyaga"
+      ],
+      "scope_zh": "同期当事人所述迁站日期，与当地教区记载的穆亚加设站年份相合。",
+      "source_ids": [
+        "vb64",
+        "bica1",
+        "bica3"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:bi_fire",
+      "name_zh": "穆亚加火灾",
+      "date": "1898-08-14",
+      "organization_ids": [
+        "organization:bi_muyaga"
+      ],
+      "scope_zh": "站内保存的范登比森手稿被毁。本人已于同年1月去世。",
+      "source_ids": [
+        "vbp"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:bi_mugera",
+      "name_zh": "内地穆盖拉建站",
+      "date": "1899-02-11",
+      "organization_ids": [
+        "organization:bi_mugera"
+      ],
+      "scope_zh": "三位白衣神父会传教士在穆盖拉建站。",
+      "source_ids": [
+        "vb64",
+        "bica1"
+      ],
+      "person_ids": [
+        "person:historical_nl_van_der_burgt",
+        "person:historical_bi_desoignies",
+        "person:historical_bi_van_der_wee"
+      ]
+    },
+    {
+      "record_id": "history:bi_hirth",
+      "name_zh": "伊尔特途经穆盖拉",
+      "date": "1899-12/1900-01",
+      "organization_ids": [
+        "organization:bi_mugera"
+      ],
+      "scope_zh": "经穆盖拉前往卢旺达，沿途测绘Uyungu部分地区。此行跨年，不定元旦当日驻点。",
+      "source_ids": [
+        "vb65"
+      ],
+      "person_ids": [
+        "person:historical_fr_hirth"
+      ]
+    },
+    {
+      "record_id": "history:bi_vb_book",
+      "name_zh": "布隆迪民族学专书刊行",
+      "date": "1903",
+      "organization_ids": [
+        "organization:white_fathers"
+      ],
+      "scope_zh": "《Un grand peuple de l’Afrique équatoriale》以法语和基隆迪语词典资料编成，收民族学条目与器具图版，序言署5月26日。",
+      "source_ids": [
+        "vbp"
+      ],
+      "person_ids": [
+        "person:historical_nl_van_der_burgt"
+      ]
+    }
+  ]
+}

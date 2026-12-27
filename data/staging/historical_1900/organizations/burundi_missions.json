@@ -1,0 +1,135 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "bihg2": "https://www.catholic-hierarchy.org/diocese/dtabo.html",
+    "bihg5": "https://www.catholic-hierarchy.org/bishop/bgerbo.html",
+    "df278": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n278/mode/1up",
+    "df420": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up",
+    "vb64": "https://archive.org/details/ldpd_11899050_000/page/64/mode/1up",
+    "bica1": "https://archidiocesedebujumbura.bi/fr/at1297/9/",
+    "bib18": "https://archive.org/details/ldpd_in00033916084_000/page/n18/mode/1up",
+    "vbp": "https://archive.org/details/ldpd_11899050_000",
+    "df348": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up",
+    "binpm": "https://www.netpress.bi/hist/mzgi.htm",
+    "bica3": "https://shs.cairn.info/l-invention-de-l-afrique-des-grands-lacs--9782811104009-page-99?lang=fr",
+    "vb65": "https://archive.org/details/ldpd_11899050_000/page/65/mode/1up",
+    "binpc": "https://www.netpress.bi/hist/colale.htm"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。vbp 为 J. M. van der Burgt《Un grand peuple de l’Afrique équatoriale》1903年版标题页及序言，vb 加数字为印页。df 加数字为 Fitzner 手册扫描序。驻站异名按当事人时间线分地，原名录中不明的关系仅作线索。",
+  "organizations": [
+    {
+      "organization_id": "organization:ea_unianyembe_vicariate",
+      "name_zh": "乌尼扬贝宗座代牧区",
+      "name_original": "Vicariate Apostolic of Unianyembé",
+      "kind": "apostolic_vicariate",
+      "scope_zh": "白衣神父会在德属东非的代牧区之一。手册所列传教范围包括乌希龙博及布隆迪方向。1897年起由热尔布安主持。",
+      "source_ids": [
+        "bihg2",
+        "bihg5",
+        "df278",
+        "df420"
+      ],
+      "related_organization_ids": [
+        "organization:white_fathers"
+      ]
+    },
+    {
+      "organization_id": "organization:bi_rumonge",
+      "name_zh": "鲁蒙盖传教站",
+      "name_original": "Rumonge",
+      "kind": "mission_station",
+      "scope_zh": "1879年7月抵达比卡里辖地。1881年5月4日代尼奥、奥日耶与助手德霍普遇害，7日撤离。",
+      "source_ids": [
+        "vb64",
+        "bica1",
+        "bib18"
+      ],
+      "place_ref": "bi_rumonge",
+      "parent_organization_id": "organization:white_fathers",
+      "status": "closed_before_opening"
+    },
+    {
+      "organization_id": "organization:bi_uzige_michel",
+      "name_zh": "乌济盖圣弥额尔传教站",
+      "name_original": "St. Michel d’Uzige",
+      "kind": "mission_station",
+      "scope_zh": "1884年3月13日建站，10月19日撤离。1891年又有重返尝试。",
+      "source_ids": [
+        "vb64"
+      ],
+      "place_ref": "bi_usige",
+      "parent_organization_id": "organization:white_fathers",
+      "status": "closed_before_opening"
+    },
+    {
+      "organization_id": "organization:bi_uzige_antoine",
+      "name_zh": "乌松布拉圣安多尼传教站",
+      "name_original": "St. Antoine, Uzumbura",
+      "kind": "mission_station",
+      "scope_zh": "1896年11月26日在乌济盖建立，范登比森1898年1月15日卒后弃站。1899年内地另建同奉献名教站。",
+      "source_ids": [
+        "vb64",
+        "vbp",
+        "df348"
+      ],
+      "place_ref": "bi_usumbura",
+      "parent_organization_id": "organization:white_fathers",
+      "status": "closed_before_opening",
+      "location_note_zh": "教站所在聚落沿用地名键，非德国军站。手册称北端Usige有Herz Jesu站，奉献名与此不合，未并入。"
+    },
+    {
+      "organization_id": "organization:bi_misugi",
+      "name_zh": "米苏吉传教站",
+      "name_original": "Misugi",
+      "kind": "mission_station",
+      "scope_zh": "1896年11月13日热尔布安和范德韦在东部创站，1898年5月25日迁穆亚加。",
+      "source_ids": [
+        "vb64",
+        "vbp",
+        "binpm",
+        "df348",
+        "df420"
+      ],
+      "place_ref": "bi_misugi",
+      "parent_organization_id": "organization:white_fathers",
+      "status": "relocated_before_opening",
+      "successor_site_id": "organization:bi_muyaga",
+      "directory_note_zh": "手册印404页Urundi [Misugi]与335页St. Antonius互指，列van der Wee、Astruc、Goarnisson三位神父及Fortunatus（Kwatoti）修士，称1899年1月恢复。与实地记录的迁址、同奉献名新站和月份不合。另列Usige的三位神父无名，两年内两度被焚亦难归址。不按两处名册重复建站或据此分配在任。"
+    },
+    {
+      "organization_id": "organization:bi_muyaga",
+      "name_zh": "穆亚加传教站",
+      "name_original": "Muyaga",
+      "kind": "mission_station",
+      "scope_zh": "承接米苏吉站。1898年8月14日遭火灾，范登比森的手稿随之散失。范德布尔赫特后与穆盖拉并列为存续的两站。",
+      "source_ids": [
+        "vbp",
+        "vb64",
+        "bica1",
+        "bica3",
+        "binpm"
+      ],
+      "place_ref": "bi_muyaga",
+      "parent_organization_id": "organization:white_fathers",
+      "predecessor_site_id": "organization:bi_misugi",
+      "location_note_zh": "当地总教区记Buyogoma境内，研究记1898年5月。两地以设施分列，同一迁站沿革。"
+    },
+    {
+      "organization_id": "organization:bi_mugera",
+      "name_zh": "穆盖拉圣安多尼传教站",
+      "name_original": "St. Antoine, Mugera",
+      "kind": "mission_station",
+      "scope_zh": "1899年2月11日由范德布尔赫特、德苏瓦尼与范德韦在内地设站。后为伊尔特等前往卢旺达所经地。",
+      "source_ids": [
+        "vb64",
+        "vb65",
+        "bica1",
+        "binpc"
+      ],
+      "place_ref": "bi_mugera",
+      "parent_organization_id": "organization:white_fathers"
+    }
+  ]
+}
