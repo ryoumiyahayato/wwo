@@ -1,0 +1,66 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "df347": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n347/mode/1up",
+    "bimu": "https://archive.org/details/caputnilieineemp00kanduoft/page/n363/mode/1up",
+    "bib18": "https://archive.org/details/ldpd_in00033916084_000/page/n18/mode/1up",
+    "bica3": "https://shs.cairn.info/l-invention-de-l-afrique-des-grands-lacs--9782811104009-page-99?lang=fr",
+    "bikd": "https://archive.org/details/mittheilungenvon13unse/page/252/mode/1up",
+    "vb65": "https://archive.org/details/ldpd_11899050_000/page/65/mode/1up"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。df 加数字为 Fitzner 1901年版扫描序，bimu 为康特《Caput Nili》印330页。驻地、编成、本人在场和后期名录分列。涉及乌吉吉、鲁楚吉按 cshapes_gw_510 的 doa_bez_17 检索。",
+  "records": [
+    {
+      "record_id": "history:bi_usumbura_post",
+      "name_zh": "乌松布拉设分站",
+      "date": "1897-10",
+      "organization_ids": [
+        "organization:bi_usumbura",
+        "organization:ea_ujiji"
+      ],
+      "scope_zh": "德方在湖滨高地设站。当事人1898年到访早于比方晚出设站说。",
+      "source_ids": [
+        "df347",
+        "bimu",
+        "bib18",
+        "bica3"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:bi_kandt_usumbura",
+      "name_zh": "康特留驻乌松布拉",
+      "date": "1898-09-06/1898-12-20",
+      "organization_ids": [
+        "organization:bi_usumbura"
+      ],
+      "scope_zh": "在站解散原队，整理资料和路线图。招募新队后于12月20日往基伍湖出发；考察队的26名挑夫和武装随员不属驻军。",
+      "source_ids": [
+        "bikd",
+        "bimu"
+      ],
+      "person_ids": [
+        "person:historical_de_richard_kandt",
+        "person:historical_de_werner_von_grawert",
+        "person:historical_de_bethe_ujiji"
+      ]
+    },
+    {
+      "record_id": "history:bi_bethe_survey",
+      "name_zh": "布隆迪中部行程测绘",
+      "date": "1899-06",
+      "organization_ids": [
+        "organization:ea_ujiji"
+      ],
+      "scope_zh": "范德布尔赫特记贝特在战事期间测绘中部。另记v. Gravert在Uyogoma的调查，未把两人作同一测队。",
+      "source_ids": [
+        "vb65"
+      ],
+      "person_ids": [
+        "person:historical_de_bethe_ujiji"
+      ]
+    }
+  ]
+}

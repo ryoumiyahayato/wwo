@@ -10,7 +10,8 @@
     "rwdf": "https://francegenocidetutsi.org/ByanafasheRwandaHistory.pdf",
     "rwve": "https://archive.org/details/dieergebnisseder00vett/page/91/mode/1up",
     "rwkaj": "https://en.wikipedia.org/wiki/Kanjogera",
-    "rwkig": "https://en.wikipedia.org/wiki/Kigeli_IV_Rwabugiri"
+    "rwkig": "https://en.wikipedia.org/wiki/Kigeli_IV_Rwabugiri",
+    "rwkn122": "https://archive.org/details/mittheilungenvon14unse/page/122/mode/1up"
   },
   "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。王号、摄政与接见使者的代理身份分列。鲁瓦布吉里和鲁塔林德瓦属前任，未作元旦在任。",
   "people": [
@@ -90,7 +91,8 @@
       "source_ids": [
         "rwdf",
         "rwve",
-        "rwkaj"
+        "rwkaj",
+        "rwkn122"
       ],
       "aliases": [
         "Kaware"
@@ -101,7 +103,7 @@
         "person:historical_rw_musinga"
       ],
       "family_organization_id": "organization:rw_abega",
-      "office_note_zh": "亲属关系兼实际参政，非任命职名。Vetter印91页注称兼管Kissakka与Bugessera，资料时点较晚，未定元旦辖区。"
+      "office_note_zh": "亲属关系兼实际参政，非任命职名。Vetter印91页注称兼管Kissakka与Bugessera，资料时点较晚，未定元旦辖区。康特1900年10月20日信印122页已明称两地为其所辖，将证据时点前移至该信，仍不推元旦。"
     },
     {
       "person_id": "person:historical_rw_ruhinankiko",

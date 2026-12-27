@@ -1,0 +1,83 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "df346": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n346/mode/1up",
+    "df347": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n347/mode/1up",
+    "df419": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n419/mode/1up",
+    "df348": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up",
+    "df420": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up",
+    "bimu": "https://archive.org/details/caputnilieineemp00kanduoft/page/n363/mode/1up",
+    "bikd": "https://archive.org/details/mittheilungenvon13unse/page/252/mode/1up",
+    "binpc": "https://www.netpress.bi/hist/colale.htm",
+    "bib18": "https://archive.org/details/ldpd_in00033916084_000/page/n18/mode/1up",
+    "bica3": "https://shs.cairn.info/l-invention-de-l-afrique-des-grands-lacs--9782811104009-page-99?lang=fr"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。df 加数字为 Fitzner 1901年版扫描序，bimu 为康特《Caput Nili》印330页。驻地、编成、本人在场和后期名录分列。涉及乌吉吉、鲁楚吉按 cshapes_gw_510 的 doa_bez_17 检索。",
+  "organizations": [
+    {
+      "organization_id": "organization:ea_ujiji",
+      "name_zh": "乌吉吉军政站",
+      "name_original": "Kaiserliche Station Ujiji",
+      "kind": "military_station",
+      "scope_zh": "乌吉吉区一级站，位于卡辛博北面高地，兼有二级海关和邮政代理。所列乌松布拉是分站，乌吉吉军政区与两国内地王权不可互换。",
+      "source_ids": [
+        "df346",
+        "df347",
+        "df419"
+      ],
+      "place_ref": "doa_bez_17",
+      "aliases": [
+        "Udjidji"
+      ],
+      "trade_directory_note_zh": "同地另见Michalarides Stavros商行，代理人Janny Constantino Papayoglakis。与分站商号拼写相近，未定同一主体。"
+    },
+    {
+      "organization_id": "organization:ea_schutztruppe_9",
+      "name_zh": "德属东非保护军第九连",
+      "name_original": "9. Kompagnie der Schutztruppe",
+      "kind": "military_company",
+      "scope_zh": "手册按乌吉吉列出编成，乌松布拉有一支派遣部队。",
+      "source_ids": [
+        "df347",
+        "df348",
+        "df419"
+      ],
+      "place_ref": "doa_bez_17"
+    },
+    {
+      "organization_id": "organization:bi_usumbura",
+      "name_zh": "乌松布拉军政分站",
+      "name_original": "Unterstation Usumbura",
+      "kind": "military_post",
+      "scope_zh": "1897年10月设于坦噶尼喀湖东北端，距岸约600米，后来有商人聚居。康特1898年已到访，费茨纳手册将本站列入乌吉吉区。",
+      "source_ids": [
+        "df347",
+        "df348",
+        "df420",
+        "bimu",
+        "bikd",
+        "binpc",
+        "bib18",
+        "bica3"
+      ],
+      "place_ref": "bi_usumbura",
+      "parent_organization_id": "organization:ea_ujiji",
+      "trade_directory_note_zh": "同地列Michalirides Stavros商行，见印404页。",
+      "date_note_zh": "1896年卡贾加初驻与迁往乌济盖的回述和本次正式设站区分。Borgerhoff所记1899年迟于康特来访，不用于初设年。"
+    },
+    {
+      "organization_id": "organization:ea_rutschugi",
+      "name_zh": "鲁楚吉盐区哨站",
+      "name_original": "Rutschugi-Posten",
+      "kind": "military_post",
+      "scope_zh": "向东约四天路程，鲁楚吉河附近居民开采盐矿，德方派哨维持秩序。",
+      "source_ids": [
+        "df347"
+      ],
+      "place_ref": "doa_bez_17",
+      "parent_organization_id": "organization:ea_ujiji"
+    }
+  ]
+}

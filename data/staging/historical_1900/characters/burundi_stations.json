@@ -1,0 +1,80 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "bimu": "https://archive.org/details/caputnilieineemp00kanduoft/page/n363/mode/1up",
+    "bikd": "https://archive.org/details/mittheilungenvon13unse/page/252/mode/1up",
+    "df420": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up",
+    "df409": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n409/mode/1up",
+    "vb65": "https://archive.org/details/ldpd_11899050_000/page/65/mode/1up",
+    "df419": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n419/mode/1up",
+    "rwkn122": "https://archive.org/details/mittheilungenvon14unse/page/122/mode/1up",
+    "binpc": "https://www.netpress.bi/hist/colale.htm",
+    "rwkr": "https://archive.org/details/mittheilungenvon13unse/page/259/mode/1up"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。df 加数字为 Fitzner 1901年版扫描序，bimu 为康特《Caput Nili》印330页。驻地、编成、本人在场和后期名录分列。涉及乌吉吉、鲁楚吉按 cshapes_gw_510 的 doa_bez_17 检索。",
+  "people": [
+    {
+      "person_id": "person:historical_de_werner_von_grawert",
+      "name_zh": "维尔纳·冯·格拉韦特",
+      "name_original": "Werner von Grawert",
+      "opening_office": {
+        "organization_id": "organization:bi_usumbura",
+        "title_zh": "分站长",
+        "title_original": "Stationschef"
+      },
+      "career_to_opening_zh": "1898年9月康特抵乌松布拉时主持分站。康特后来记述其连续在任已逾五年，1901年版手册同地列名。",
+      "source_ids": [
+        "bimu",
+        "bikd",
+        "df420",
+        "df409",
+        "vb65"
+      ],
+      "directory_rank": "Oberleutnant",
+      "career_note_zh": "手册印393页马亨盖站另见未署名首字的同姓军官，不合档。范德布尔赫特印65页另记v. Gravert 1899年6月调查Uyogoma，仅存异拼线索。"
+    },
+    {
+      "person_id": "person:historical_de_bethe_ujiji",
+      "name_zh": "贝特",
+      "name_original": "Bethe",
+      "opening_office": null,
+      "career_to_opening_zh": "先在德属西南非洲工作四年，未休假即调德属东非。1898年康特在乌松布拉见其以乌吉吉区长身份来访。1899年6月与姆韦济一方作战期间，测绘布隆迪中部部分地方。",
+      "source_ids": [
+        "bimu",
+        "vb65",
+        "df419",
+        "rwkn122",
+        "binpc"
+      ],
+      "directory_entry": {
+        "organization_id": "organization:ea_ujiji",
+        "title_zh": "站长",
+        "title_original": "Stationschef"
+      },
+      "directory_rank": "Hauptmann",
+      "later_history_zh": "1900年10月20日康特信提及其离站，1901年版手册列站长。未定元旦在站或代理人。"
+    },
+    {
+      "person_id": "person:historical_ea_feldmann",
+      "name_zh": "费尔德曼",
+      "name_original": "Feldmann",
+      "opening_office": null,
+      "career_to_opening_zh": "乌吉吉第九连军医。康特1899年11月患病后曾接受费尔德曼医生外科治疗，病程延至新年后。",
+      "source_ids": [
+        "df419",
+        "rwkr"
+      ],
+      "directory_entry": {
+        "organization_id": "organization:ea_schutztruppe_9",
+        "title_zh": "军医",
+        "title_original": "Oberarzt"
+      },
+      "association_note_zh": "康特印260页只列Dr. Feldmann，手册印403页同区同姓同职业，暂关联，未推诊疗地点。",
+      "related_person_ids": [
+        "person:historical_de_richard_kandt"
+      ]
+    }
+  ]
+}

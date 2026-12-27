@@ -8,7 +8,8 @@
     "rwkm": "https://archive.org/details/mittheilungenvon13unse/page/261/mode/1up",
     "rwvc": "https://archive.org/details/dieergebnisseder00vett/page/73/mode/1up",
     "rwke": "https://archive.org/details/mittheilungenvon14unse/page/117/mode/1up",
-    "rwkn": "https://archive.org/details/mittheilungenvon14unse/page/115/mode/1up"
+    "rwkn": "https://archive.org/details/mittheilungenvon14unse/page/115/mode/1up",
+    "rwkn122": "https://archive.org/details/mittheilungenvon14unse/page/122/mode/1up"
   },
   "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。rwkr、rwkm、rwkf 为康特1900年报告，刊于 Mittheilungen XIII 印240至264页。rwvc 见费特尔印73页。考察站为人物与成果的资料归属点，测绘现场在沿岸及河道。",
   "records": [
@@ -37,10 +38,11 @@
       "organization_ids": [
         "organization:rw_bergfrieden"
       ],
-      "scope_zh": "记录气温、气压、湿度、云量、风及降水。费特尔据报告记1899年11月开始，历七个半月。原站数据不能外推全境气候。",
+      "scope_zh": "记录气温、气压、湿度、云量、风及降水。费特尔据报告记1899年11月开始，历七个半月。原站数据不能外推全境气候。康特10月信印122页另称前报在1月，若指刊本该次报告，则时长与费特尔所推起点不合。起月仅依后出转述，不确定连续观测日界。",
       "source_ids": [
         "rwkm",
-        "rwvc"
+        "rwvc",
+        "rwkn122"
       ],
       "person_ids": [
         "person:historical_de_richard_kandt"

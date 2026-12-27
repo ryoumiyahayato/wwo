@@ -1,0 +1,67 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "df347": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n347/mode/1up",
+    "df419": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n419/mode/1up",
+    "df348": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up",
+    "df420": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。df 加数字为 Fitzner 1901年版扫描序，bimu 为康特《Caput Nili》印330页。驻地、编成、本人在场和后期名录分列。涉及乌吉吉、鲁楚吉按 cshapes_gw_510 的 doa_bez_17 检索。",
+  "records": [
+    {
+      "record_id": "military:ea_9_company",
+      "name_zh": "第九连编成",
+      "date": "1901 edition",
+      "organization_id": "organization:ea_schutztruppe_9",
+      "scope_zh": "手册印334页列上尉兼区长、中尉、少尉、助理军医、上士、军士、卫生军士各1，非洲军士12及阿斯卡里士兵145。编成与分驻地不能相加。附录军医列Oberarzt，与正文职级不同。",
+      "source_ids": [
+        "df347",
+        "df419"
+      ],
+      "place_ref": "doa_bez_17",
+      "strength_original": {
+        "Hauptmann (Bezirkschef)": 1,
+        "Oberleutnant": 1,
+        "Leutnant": 1,
+        "Assistenzarzt": 1,
+        "Feldwebel": 1,
+        "Sergeant": 1,
+        "Sanitätssergeant": 1,
+        "farbige Unteroffiziere": 12,
+        "Askaris (Gefreite und Gemeine)": 145
+      },
+      "basis": "handbook_composition",
+      "directory_note_zh": "名录另列少尉Freiherr v. Münchhausen、军需候补Berndt、上士Peschke、军士Schubert、下士Giese。"
+    },
+    {
+      "record_id": "military:bi_9_detachment",
+      "name_zh": "乌松布拉第九连派遣部队",
+      "date": "1901 edition",
+      "organization_id": "organization:bi_usumbura",
+      "scope_zh": "印335页记中尉站长率第九连一部。附录列格拉韦特及卫生军士Scharfenberger，未给派遣部队人数。",
+      "source_ids": [
+        "df348",
+        "df420"
+      ],
+      "organization_role": "garrison_post",
+      "unit_organization_id": "organization:ea_schutztruppe_9",
+      "person_ids": [
+        "person:historical_de_werner_von_grawert"
+      ],
+      "place_ref": "bi_usumbura"
+    },
+    {
+      "record_id": "military:ea_rutschugi_askari",
+      "name_zh": "鲁楚吉盐区警戒",
+      "date": "1901 edition",
+      "organization_id": "organization:ea_rutschugi",
+      "scope_zh": "手册称设有阿斯卡里哨，未明连属和人数。",
+      "source_ids": [
+        "df347"
+      ],
+      "place_ref": "doa_bez_17"
+    }
+  ]
+}

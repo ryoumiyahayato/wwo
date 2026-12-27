@@ -902,3 +902,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [原书序与卷首书信](https://archive.org/details/ldpd_11899050_000)明记1896年9月13日收到问卷，1898年1月15日之前已有合作者对陶业、渔业和锻造的口述。1899年2月13日柏林来函确认读到手稿。未把每条1903年刊载的具体工艺都推为开局现状。
 - [印14页](https://archive.org/details/ldpd_11899050_000/page/14/mode/1up)分舟体制造、跨湖购入与修补，[印51至52页](https://archive.org/details/ldpd_11899050_000/page/51/mode/1up)分进口铁器改锻与拉丝仿效。另据印99至100、104页及图说录渔具、鱼干与制陶分工。记录工匠群体，不将调查机构记作技术主体。
+
+### C108　乌松布拉与乌吉吉军政区
+
+`gap:burundi` 组织、人物、里程碑和军事四表 `burundi_stations.json` 增区站1、附属单位及驻站3、人物3、事件3、军事3。累计1518键，主体808、附属及场所606、其他104。人物1000含已故43，事件637，技术568，军事332及另列舰档。
+
+- [乌吉吉编成](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n347/mode/1up)与[乌松布拉派遣人员](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up)分列。[康特印330页](https://archive.org/details/caputnilieineemp00kanduoft/page/n363/mode/1up)明确分站长和来访区长身份。乌吉吉和乌松布拉商号拼法不同，未据此新增企业。
+- C102 人物、C103 技术据[1900年10月20日信印122页](https://archive.org/details/mittheilungenvon14unse/page/122/mode/1up)补卡巴雷辖地旁证和贝格弗里登观测起月疑点。最早报告时间与后出推算观察期可能不符。
