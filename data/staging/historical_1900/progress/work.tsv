@@ -3341,3 +3341,20 @@ cshapes_gw_561	资源	部分有据	正在进行	Nossob流域河谷、干井与�
 cshapes_gw_571	产业	部分有据	正在进行	贝专纳兰南部生计、瓜类等	industry/kalahari_nossob_subsistence.tsv	1904年起考察，仅对照
 cshapes_gw_571	经济	部分有据	正在进行	屋税及兽皮抵纳	economy/kalahari_nossob_hut_tax.tsv	1904年起考察，仅对照
 cshapes_gw_571	交通	部分有据	正在进行	考察补给与口粮	transport/kalahari_nossob_supply.tsv	1904年起考察，仅对照
+cshapes_gw_510	政治	部分有据	正在进行	保护领、总督驻地、八区署和十四驻站区与分级司法	geography/political_review.tsv | geography/opening_names_and_relations.tsv | geography/jurisdiction_candidates.tsv | geography/east_africa_districts.tsv	原首府点异址；内陆王廷与驻站实控另列
+cshapes_gw_510	人口	部分有据	正在进行	达累斯萨拉姆、Wilhelmsthal、Kisaki原报人口	population/east_africa_local_returns.tsv	驻地约数与国籍分项不叠加，非全区
+cshapes_gw_510	政治	部分有据	正在进行	沿海行政特许与马菲亚岛随岸带转让	geography/jurisdiction_candidates.tsv	换文估定与付款时日分开
+sultanate_of_zanzibar	政治	部分有据	正在进行	沿海行政特许与马菲亚岛随岸带转让	geography/jurisdiction_candidates.tsv	换文估定与付款时日分开
+cshapes_gw_510	政治	部分有据	正在进行	基翁加海关与德葡1895–1896年实地划界	geography/jurisdiction_candidates.tsv | geography/east_africa_districts.tsv	仅对应Rovuma河口段
+cshapes_gw_541	政治	部分有据	正在进行	基翁加海关与德葡1895–1896年实地划界	geography/jurisdiction_candidates.tsv | geography/east_africa_districts.tsv	仅对应Rovuma河口段
+gap:niassa_company	政治	部分有据	正在进行	基翁加海关与德葡1895–1896年实地划界	geography/jurisdiction_candidates.tsv | geography/east_africa_districts.tsv	仅对应Rovuma河口段
+cshapes_gw_565	经济	部分有据	正在进行	六年预算、1899进口及兑换	economy/southwest_africa_{budget,imports,exchange}.tsv	预算不推实收
+cshapes_gw_565	产业	部分有据	正在进行	作物、畜群、农场与手工生产	industry/southwest_africa_{crops,livestock,farm_works,crafts}.tsv	地方产能与各年产出分开
+cshapes_gw_565	资源	部分有据	正在进行	矿况及农场地类	resources/southwest_africa_{ore,farm_land}.tsv	局部申报不推全境矿产与耕地
+cshapes_gw_565	经济	部分有据	正在进行	十二地工资、配给与物价	economy/southwest_africa_{wages,prices,ration}.tsv	手册近期报价非元旦逐地实际
+gap:walvis_bay	经济	部分有据	正在进行	港区工资三项与八项价格	economy/southwest_africa_{wages,prices}.tsv	手册近期报价非元旦逐地实际
+kingdom_of_spain	组织	部分有据	正在进行	西班牙舰艇、技术与造船机构年表	organizations/spain_armada.json | milestones/spain_armada.json	舰艇在役状态与建造期区分
+kingdom_of_spain	科技	部分有据	正在进行	西班牙舰艇、技术与造船机构年表	technology/spain_armada.json | milestones/spain_armada.json	舰艇在役状态与建造期区分
+kingdom_of_spain	军事	部分有据	正在进行	西班牙舰艇、技术与造船机构年表	military/spain_armada.json | milestones/spain_armada.json	舰艇在役状态与建造期区分
+kingdom_of_spain	组织	部分有据	正在进行	西尔韦拉内阁及各部任职	organizations/spain_silvela.json | milestones/spain_silvela.json	依开局职与后续任免分列
+kingdom_of_spain	人物	部分有据	正在进行	西尔韦拉内阁及各部任职	characters/spain_silvela.json | milestones/spain_silvela.json	依开局职与后续任免分列

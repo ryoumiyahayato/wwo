@@ -1,0 +1,45 @@
+task_id	subregion_id	上级	原名	原报层级	时点	来源	定位	说明
+cshapes_gw_510	doa_bez_01	cshapes_gw_510	Dar-es-Salâm	Bezirksamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n280/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n285/mode/1up	Fitzner pp.267,272	Usaramo地方
+cshapes_gw_510	doa_bez_02	cshapes_gw_510	Tanga	Bezirksamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n280/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n290/mode/1up	Fitzner pp.267,277	
+cshapes_gw_510	doa_bez_03	cshapes_gw_510	Westusambara	Bezirksamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n280/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n300/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n301/mode/1up	Fitzner pp.267,287,288	由Tanga、Kilimandjaro两区划出，概表名Wilhelmsthal为治所
+cshapes_gw_510	doa_bez_04	cshapes_gw_510	Pangani	Bezirksamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n280/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n307/mode/1up	Fitzner pp.267,294	
+cshapes_gw_510	doa_bez_05	cshapes_gw_510	Bagamoyo	Bezirksamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n280/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n312/mode/1up	Fitzner pp.267,299	另设Saadani分署
+cshapes_gw_510	doa_bez_06	cshapes_gw_510	Rufiyi	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n316/mode/1up	Fitzner pp.268,303	另列为驻站区
+cshapes_gw_510	doa_bez_07	cshapes_gw_510	Kilwa	Bezirksamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n280/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n319/mode/1up	Fitzner pp.267,306	含Schole-Mafia群岛
+cshapes_gw_510	doa_bez_08	cshapes_gw_510	Lindi	Bezirksamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n280/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.267,309	1899年6月与Mikindani合并
+cshapes_gw_510	doa_bez_09	cshapes_gw_510	Kisaki	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n327/mode/1up	Fitzner pp.268,314	概表作Kisakki
+cshapes_gw_510	doa_bez_10	cshapes_gw_510	Kilossa	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n328/mode/1up	Fitzner pp.268,315	
+cshapes_gw_510	doa_bez_11	cshapes_gw_510	Mpapua	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n330/mode/1up	Fitzner pp.268,317	
+cshapes_gw_510	doa_bez_12	cshapes_gw_510	Kilimandjaro	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n332/mode/1up	Fitzner pp.268,319	
+cshapes_gw_510	doa_bez_13	cshapes_gw_510	Kilimatinde	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n338/mode/1up	Fitzner pp.268,325	
+cshapes_gw_510	doa_bez_14	cshapes_gw_510	Tabora	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n339/mode/1up	Fitzner pp.268,326	
+cshapes_gw_510	doa_bez_15	cshapes_gw_510	Muansa	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n342/mode/1up	Fitzner pp.268,329	
+cshapes_gw_510	doa_bez_16	cshapes_gw_510	Bukoba	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n344/mode/1up	Fitzner pp.268,331	
+cshapes_gw_510	doa_bez_17	cshapes_gw_510	Ujiji	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n346/mode/1up	Fitzner pp.268,333	原报列Uvinsa、Ujiji、Urundi、Ruanda。内陆二王国另存关系，非全部直辖
+cshapes_gw_510	doa_bez_18	cshapes_gw_510	Ukonongo	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up	Fitzner pp.268,335	
+cshapes_gw_510	doa_bez_19	cshapes_gw_510	Langenburg	Bezirksamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n280/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n351/mode/1up	Fitzner pp.267,338	分章以Bezirk作标题，依概表列为区署
+cshapes_gw_510	doa_bez_20	cshapes_gw_510	Songea	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n357/mode/1up	Fitzner pp.268,344	
+cshapes_gw_510	doa_bez_21	cshapes_gw_510	Iringa	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n358/mode/1up	Fitzner pp.268,345	
+cshapes_gw_510	doa_bez_22	cshapes_gw_510	Mahenge	Stationsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n281/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n363/mode/1up	Fitzner pp.268,350	
+cshapes_gw_510	doa_08_wilayet_1	doa_bez_08	Lindi	Wilayet	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	合并后，Wali管辖
+cshapes_gw_510	doa_08_kreis_1_1	doa_08_wilayet_1	Lindi	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_1_2	doa_08_wilayet_1	Mbanya	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_1_3	doa_08_wilayet_1	Mchinga	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_1_4	doa_08_wilayet_1	Mbemkuru	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_1_5	doa_08_wilayet_1	Ilulu	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_1_6	doa_08_wilayet_1	Makualand	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_1_7	doa_08_wilayet_1	Massassi	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_wilayet_2	doa_bez_08	Sudi	Wilayet	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	合并后，Wali管辖
+cshapes_gw_510	doa_08_kreis_2_1	doa_08_wilayet_2	Sudi	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_2_2	doa_08_wilayet_2	Ost-Makondeland	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_2_3	doa_08_wilayet_2	Luagara	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_2_4	doa_08_wilayet_2	Kitangari	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_wilayet_3	doa_bez_08	Mikindani	Wilayet	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	合并后，Wali管辖
+cshapes_gw_510	doa_08_kreis_3_1	doa_08_wilayet_3	Mikindani	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_3_2	doa_08_wilayet_3	Nevala	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_3_3	doa_08_wilayet_3	Mchichira	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_3_4	doa_08_wilayet_3	Ober-Rovuma	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	Akida管辖
+cshapes_gw_510	doa_08_kreis_3_5	doa_08_wilayet_3	Kionga	Kreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n324/mode/1up	Fitzner pp.309,311	Akida管辖，南界另见条约记录
+cshapes_gw_510	doa_08_stadt	doa_bez_08	Mikindani	Stadtkreis	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up	Fitzner pp.309	城区单列，同名辖区不推同界
+cshapes_gw_510		doa_bez_05	Saadani	Bezirksnebenamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n280/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n315/mode/1up	Fitzner pp.267,302	Bagamoyo属分署。未另计辖区
+cshapes_gw_510		doa_bez_08	Mikindani	Bezirksnebenamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n322/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n323/mode/1up	Fitzner pp.309,310	Lindi属分署。未另计辖区
