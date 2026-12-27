@@ -1,0 +1,58 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "co330": "https://archive.org/details/colonial-office-list-1900/page/n330/mode/1up",
+    "cn369": "https://archive.org/details/ldpd_11897910_001/page/n369/mode/1up",
+    "co331": "https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up",
+    "cn370": "https://archive.org/details/ldpd_11897910_001/page/n370/mode/1up"
+  },
+  "reference_scope_zh": "co、cn 分别为1900与1901年《殖民部名录》，数字为扫描页。名册所列员额及驻地与围城期间实际所在分开。任期与生卒年参 World Statesmen，具名传记另列。bwroll 为 Rob S Burrett 2004 年《Gaborone and the Anglo-Boer War, 1899–1902》。",
+  "records": [
+    {
+      "record_id": "history:bw_orders",
+      "name_zh": "高级专员获授权在保护地设官",
+      "date": "1891-05-09",
+      "organization_ids": [
+        "organization:bw_resident_commission",
+        "organization:bw_northern",
+        "organization:bw_southern"
+      ],
+      "scope_zh": "枢密令进一步划定范围，授权委任司法、征收及治理人员。其后任命驻地专员与南北两助理专员，令日不作三人同时到任日。",
+      "source_ids": [
+        "co330",
+        "cn369"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:bw_separate",
+      "name_zh": "南部英属贝专纳兰并入开普殖民地",
+      "date": "1895-11-15",
+      "organization_ids": [
+        "organization:bw_resident_commission"
+      ],
+      "scope_zh": "保护地不在并入之列，原与南部殖民地合办的若干财政与行政事务转为分治。",
+      "source_ids": [
+        "co331",
+        "cn370"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:bw_transfer",
+      "name_zh": "詹姆森部投降后保护地未移交公司",
+      "date": "1896-01-02",
+      "organization_ids": [
+        "organization:bw_resident_commission"
+      ],
+      "scope_zh": "1895年拟将部分保留地以外的保护地交英属南非公司管理。突袭失败后未实施。日期为投降日。",
+      "source_ids": [
+        "co331",
+        "cn370"
+      ],
+      "person_ids": []
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "co330": "https://archive.org/details/colonial-office-list-1900/page/n330/mode/1up",
+    "co331": "https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up",
+    "cn369": "https://archive.org/details/ldpd_11897910_001/page/n369/mode/1up",
+    "cn370": "https://archive.org/details/ldpd_11897910_001/page/n370/mode/1up",
+    "bwroll": "https://www.samilitaryhistory.org/vol132rb.html",
+    "bwbot": "https://www.worldstatesmen.org/Botswana.html"
+  },
+  "reference_scope_zh": "co、cn 分别为1900与1901年《殖民部名录》，数字为扫描页。名册所列员额及驻地与围城期间实际所在分开。任期与生卒年参 World Statesmen，具名传记另列。bwroll 为 Rob S Burrett 2004 年《Gaborone and the Anglo-Boer War, 1899–1902》。",
+  "organizations": [
+    {
+      "organization_id": "organization:bw_resident_commission",
+      "name_zh": "贝专纳兰驻地专员署",
+      "name_original": "Resident Commissioner, Bechuanaland Protectorate",
+      "kind": "administration",
+      "scope_zh": "南非高级专员辖下，分设南北两助理专员。署址马弗京在1895年随英属贝专纳兰并入开普殖民地，北面的保护地由此另治。1900版会计 Barry May，工程官 F. Panzera。1901版仍列二人，驻地专员姓名栏留白。",
+      "source_ids": [
+        "co330",
+        "co331",
+        "cn369",
+        "cn370"
+      ],
+      "office_id": "office:colonial_bechuanaland_protectorate_resident_commissioner",
+      "seat_original": "Mafeking",
+      "seat_task_id": "cshapes_gw_561"
+    },
+    {
+      "organization_id": "organization:bw_northern",
+      "name_zh": "贝专纳兰北区助理专员署",
+      "name_original": "Assistant Commissioner Northern Protectorate",
+      "kind": "territorial_branch",
+      "scope_zh": "驻帕拉皮，1900年版书记员 G. S. Vintcent，1901年版 A. Douglas。",
+      "source_ids": [
+        "co331",
+        "cn370"
+      ],
+      "parent_id": "organization:bw_resident_commission",
+      "seat_original": "Palapye"
+    },
+    {
+      "organization_id": "organization:bw_southern",
+      "name_zh": "贝专纳兰南区助理专员署",
+      "name_original": "Assistant Commissioner Southern Protectorate",
+      "kind": "territorial_branch",
+      "scope_zh": "驻加贝罗内斯堡。南非战争中1899年10月驻地被占，驻所名不能说明专员实际仍在堡内。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwroll",
+        "bwbot"
+      ],
+      "parent_id": "organization:bw_resident_commission",
+      "seat_original": "Gaberones"
+    },
+    {
+      "organization_id": "organization:bw_bsap_division",
+      "name_zh": "英属南非警察贝专纳兰分部",
+      "name_original": "British South Africa Police, Bechuanaland Protectorate",
+      "kind": "police_division",
+      "scope_zh": "本地分部总部与驻地专员署均在马弗京。警队分小队驻守各处。欧洲警队长官同时节制本地招募警队。",
+      "source_ids": [
+        "co331",
+        "cn370"
+      ],
+      "parent_id": "organization:bca_bsap",
+      "seat_task_id": "cshapes_gw_561",
+      "related_record": "history:bca_bsap_1"
+    },
+    {
+      "organization_id": "organization:bw_pnp",
+      "name_zh": "贝专纳兰保护地本地警队",
+      "name_original": "Protectorate Native Police",
+      "kind": "police_unit",
+      "scope_zh": "殖民部名册单列 Native Troop，受欧洲警队长官指挥。铁路桥守卫中包括从巴苏陀兰调来者。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwroll"
+      ],
+      "command_id": "organization:bw_bsap_division"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "co331": "https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up",
+    "cn370": "https://archive.org/details/ldpd_11897910_001/page/n370/mode/1up",
+    "bwroll": "https://www.samilitaryhistory.org/vol132rb.html"
+  },
+  "reference_scope_zh": "co、cn 分别为1900与1901年《殖民部名录》，数字为扫描页。名册所列员额及驻地与围城期间实际所在分开。任期与生卒年参 World Statesmen，具名传记另列。bwroll 为 Rob S Burrett 2004 年《Gaborone and the Anglo-Boer War, 1899–1902》。",
+  "records": [
+    {
+      "record_id": "military:bw_bsap_roster",
+      "name_zh": "贝专纳兰警察分部两版人数",
+      "date": "1900 / 1901",
+      "organization_id": "organization:bw_bsap_division",
+      "scope_zh": "保护地名录所报分部数，与跨地表第一分部是同一单位。两版均未明示点名日。警官名单另有医官、军需官，人数不以列名重建。",
+      "source_ids": [
+        "co331",
+        "cn370"
+      ],
+      "editions": [
+        {
+          "year": 1900,
+          "officers": 10,
+          "rank_and_file": 130
+        },
+        {
+          "year": 1901,
+          "officers": 13,
+          "rank_and_file": 150
+        }
+      ],
+      "commander_id": "person:historical_bw_walford"
+    },
+    {
+      "record_id": "military:bw_pnp_roster",
+      "name_zh": "保护地本地警队两版人数",
+      "date": "1900 / 1901",
+      "organization_id": "organization:bw_pnp",
+      "scope_zh": "1900年版只报军官4人，列督察 J. Griffith，副督察 H. Martin、H. Fielding、W. B. Surmon。1901年版称60人并提4名军官，未判60是否含军官。该版列名仅三人，H. Martin 列欧洲警队，不据此断定调职日期。",
+      "source_ids": [
+        "co331",
+        "cn370"
+      ]
+    },
+    {
+      "record_id": "military:bw_bridges",
+      "name_zh": "鳄鱼潭附近铁路桥守备",
+      "date": "1899-10",
+      "organization_id": "organization:bw_pnp",
+      "scope_zh": "巴苏陀兰调来的警员守桥。罗得西亚一方两列装甲列车以鳄鱼潭侧线为基地。10月25日警队撤退时，警员 Chere 在克加莱山附近被布尔巡逻队俘杀。",
+      "source_ids": [
+        "bwroll"
+      ]
+    }
+  ]
+}

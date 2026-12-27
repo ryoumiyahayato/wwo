@@ -728,3 +728,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [年鉴印758](https://archive.org/details/almanachdegotha00unse_81/page/n795/mode/1up)与[1899年3月7日公报印889至890](https://www.boe.es/gazeta/dias/1899/03/07/pdfs/GMD-1899-66.pdf)对读。组阁3月4日，海军大臣王令5日。此后[10月2日陆军部更替](https://www.boe.es/gazeta/dias/1899/10/05/pdfs/GMD-1899-278.pdf)与[10月24日司法部更替](https://www.boe.es/gazeta/dias/1899/10/25/pdfs/GMD-1899-298.pdf)另记。西尔韦拉在[1900年4月18日](https://www.boe.es/gazeta/dias/1900/04/19/pdfs/GMD-1900-109.pdf#page=5)才由外交兼职转掌海军，故5月舰籍王令的签署人未回填元旦的海军部。后续任止参[西班牙研究机构大臣任职表](https://web.archive.org/web/20160303165043/http://humanidades.cchs.csic.es/ih/paginas/jrug/diccionario/titulares/depar_mn.htm)。
 - [皇家学院](https://www.rae.es/academico/francisco-silvela)记西尔韦拉1845年生，保留原值。阿斯卡拉加出生年月日依西语传记正文，未按附表卒年年龄倒推。另据参议院档案[戈麦斯·伊马斯](https://www.senado.es/web/conocersenado/senadohistoria/senado18341923/senadores/fichasenador/index.html?id1=1252)、[德拉托雷](https://www.senado.es/web/conocersenado/senadohistoria/senado18341923/senadores/fichasenador/index.html?id1=2930)、[皮达尔](https://www.senado.es/web/conocersenado/senadohistoria/senado18341923/senadores/fichasenador/index.html?id1=2241)分录选举、受洗及出生证明，未借同姓人物补亲属或履历。
+
+### C83　贝专纳兰保护地的派驻机构与警队
+
+`bechuanaland_authorities.json` 四表新增5个目录键、5人、3项沿革、3条军事资料。`characters/colonial_officeholders.json` 沿古尔德-亚当斯原键补出生、亲属、教育、战职和调任。累计1378键，主体759、附属与场所528、其他91。人物874，事件522，技术508，军事288及另列舰档。
+
+- [1900版印219](https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up)与[1901版印263](https://archive.org/details/ldpd_11897910_001/page/n370/mode/1up)并读。马弗京是署址，南北两区驻地另列。分部人数与 `military/central_africa_1899.json` 的第一分部沿同一单位互引，军官总数、名册列名及本地警队人数三者未相加。实地桥防与撤离另据[南非军事史学会刊](https://www.samilitaryhistory.org/vol132rb.html)。
+- [阿什伯纳姆](https://archive.org/details/ldpd_11897910_001/page/n516/mode/1up)与[古尔德-亚当斯](https://archive.org/details/ldpd_11897910_001/page/n554/mode/1up)所列履历另与[任期汇编](https://www.worldstatesmen.org/Botswana.html)比对。南区瑟蒙卒年与汇编所列任止年相冲突，后出书记员升迁未写回开局。

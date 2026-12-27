@@ -1,0 +1,110 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "co331": "https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up",
+    "cn370": "https://archive.org/details/ldpd_11897910_001/page/n370/mode/1up",
+    "cn516": "https://archive.org/details/ldpd_11897910_001/page/n516/mode/1up",
+    "bwbot": "https://www.worldstatesmen.org/Botswana.html",
+    "bwj": "https://en.wikipedia.org/wiki/Jules_Ellenberger"
+  },
+  "reference_scope_zh": "co、cn 分别为1900与1901年《殖民部名录》，数字为扫描页。名册所列员额及驻地与围城期间实际所在分开。任期与生卒年参 World Statesmen，具名传记另列。bwroll 为 Rob S Burrett 2004 年《Gaborone and the Anglo-Boer War, 1899–1902》。",
+  "people": [
+    {
+      "person_id": "person:historical_bw_ashburnham",
+      "name_zh": "约翰·安奇特尔·阿什伯纳姆",
+      "name_original": "John Anchitel Ashburnham",
+      "opening_office": {
+        "organization_id": "organization:bw_northern",
+        "title_zh": "北区助理专员",
+        "title_original": "Assistant Commissioner Northern Protectorate"
+      },
+      "career_to_opening_zh": "1885年3月任开普敦希帕德法官书记官，10月任英属贝专纳兰行政长官书记员，1888年任秘书。任期表列1895年起任北区助理专员。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "cn516",
+        "bwbot"
+      ],
+      "birth_year": 1865,
+      "death_year": 1939,
+      "after_opening_zh": "任期表列至1901年。"
+    },
+    {
+      "person_id": "person:historical_bw_surmon",
+      "name_zh": "威廉·亨利·瑟蒙",
+      "name_original": "William Henry Surmon",
+      "opening_office": {
+        "organization_id": "organization:bw_southern",
+        "title_zh": "南区助理专员",
+        "title_original": "Assistant Commissioner Southern Protectorate"
+      },
+      "career_to_opening_zh": "任期表起于1892年，两版名册均列南区助理专员。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwbot"
+      ],
+      "birth_year": 1835,
+      "death_year": 1900,
+      "after_opening_zh": "任期表列1900年8月至9月28日代理驻地专员。该表南区职任止年另作1902年存疑，与卒年不合，未取。",
+      "source_note_zh": "警队另列 W. B. Surmon，不据姓合档。"
+    },
+    {
+      "person_id": "person:historical_bw_ellenberger",
+      "name_zh": "朱尔·埃朗贝热",
+      "name_original": "Jules Ellenberger",
+      "opening_office": {
+        "organization_id": "organization:bw_southern",
+        "title_zh": "南区书记员",
+        "title_original": "Clerk"
+      },
+      "career_to_opening_zh": "生于巴苏陀兰，父为巴黎传教会传教士兼史家 D. F. Ellenberger。曾就学于洛夫代尔与法国。两版名册均列于南区专员项下。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwj",
+        "bwbot"
+      ],
+      "birth_date": "1871-01-16",
+      "death_date": "1973-08-20",
+      "after_opening_zh": "1902年起任南区助理专员，1916年转政府秘书，1920年代理驻地专员，1923至1927年实任。另采录茨瓦纳口述史。",
+      "source_note_zh": "生卒日、家庭教育及秘书任期暂据英语条目。任期汇编将南区职列到1923年，尚待辨兼任与否。"
+    },
+    {
+      "person_id": "person:historical_bw_panzera",
+      "name_zh": "弗朗西斯·威廉·潘泽拉",
+      "name_original": "Francis William Panzera",
+      "opening_office": {
+        "organization_id": "organization:bw_resident_commission",
+        "title_zh": "工程官",
+        "title_original": "Engineer Officer"
+      },
+      "career_to_opening_zh": "两版保护地官员表列名，军衔少校。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwbot"
+      ],
+      "birth_year": 1851,
+      "death_year": 1917,
+      "after_opening_zh": "任期表列1902至1906年任北区助理专员，1906至1916年任驻地专员。"
+    },
+    {
+      "person_id": "person:historical_bw_walford",
+      "name_zh": "沃尔福德",
+      "name_original": "J. A. H. Walford",
+      "opening_office": {
+        "organization_id": "organization:bw_bsap_division",
+        "title_zh": "警队指挥官",
+        "title_original": "Commandant"
+      },
+      "career_to_opening_zh": "两版名录均列欧洲警队之首，本地警队军官亦受其指挥。",
+      "source_ids": [
+        "co331",
+        "cn370"
+      ]
+    }
+  ]
+}
