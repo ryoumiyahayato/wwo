@@ -1,0 +1,13 @@
+task_id	period	item	value	unit	basis	source
+qing_empire	1899-03-20	dutiable_goods	2	percent_of_duty	special rates for opium, silk, tea, treasure	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	1899-03-20	duty_free_goods	0.1	percent_of_declared_value	tripartite agreement	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	1899-03-20	Taotai	50	percent_of_domestic_dues	less half total collection costs	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+gap:shanghai_fr	1899-03-20	French Council	25	percent_after_Taotai	remaining collection costs shared equally by councils	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+gap:shanghai_int	1899-03-20	Cosmopolitan Council		remainder	remaining collection costs shared equally by councils	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	1899-04-01	Customs collection begins			one-year arrangement, renewed	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	first_Customs_year	gross_dues	208287	haikwan_taels	all parties	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	first_Customs_year	collection_cost	10387	haikwan_taels	deduction	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+gap:shanghai_int	1894-1898	annual_average	68000	taels	about; prior regime including commutation	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+gap:shanghai_int	1899-04_to_1899-12	council_share	107722	taels	nine months	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+gap:shanghai_int	1900	council_share	118300	taels	calendar year	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+gap:shanghai_int	1901	council_share	140170	taels	calendar year	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305

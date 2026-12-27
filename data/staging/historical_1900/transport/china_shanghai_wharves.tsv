@@ -1,0 +1,12 @@
+task_id	period	enterprise	facility	street_or_district	basis	source
+gap:shanghai_int	directory_1900	china_merchants	Head Office	1 Foochow Road	Lun-chuen Chau shang-tsung-kiuk	https://archive.org/details/directorychina1900/page/178/mode/1up
+gap:shanghai_int	directory_1900	china_merchants	Central and Hongkew Wharves	Hongkew	joint entry, O. Middleton manager	https://archive.org/details/directorychina1900/page/178/mode/1up
+gap:shanghai_int	directory_1900	china_merchants	Bonded Warehouses	Lower Hongkew Wharf	same manager	https://archive.org/details/directorychina1900/page/178/mode/1up
+gap:shanghai_fr	directory_1900	china_merchants	Kin Lee Yuen Wharves	Quai Kin Lee Yuen	Fai Hong-sing manager, Frank Lee wharfinger	https://archive.org/details/directorychina1900/page/179/mode/1up
+gap:shanghai_fr	handbook_1904	china_merchants	godowns	Quai de France	steamers also on Quai de Keen Le Yuen	https://archive.org/details/shanghaihandbook00darw/page/96/mode/1up
+qing_empire	directory_1900	china_merchants	Pootung Wharf	Pootung		https://archive.org/details/directorychina1900/page/178/mode/1up
+qing_empire	directory_1900	china_merchants	Eastern Wharf		O. Middleton manager	https://archive.org/details/directorychina1900/page/178/mode/1up
+qing_empire	directory_1900	china_merchants	Yang-ka-doo Wharf		O. Middleton manager	https://archive.org/details/directorychina1900/page/179/mode/1up
+gap:shanghai_int	1898-03	joint municipal commission	tramway tender		plans requested	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
+gap:shanghai_fr	1898-03	joint municipal commission	tramway tender		joined same action	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
+gap:shanghai_int	1898-10	ratepayers	tramway tender		rejected	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297

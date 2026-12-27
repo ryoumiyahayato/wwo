@@ -1,0 +1,20 @@
+task_id	period	item	amount	unit	basis	source
+gap:shanghai_int	1893	Hongkew_area	7800	mou	after extension	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296
+gap:shanghai_int	1893	south_of_Soochow_Creek	2806	mou	English settlement	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296
+gap:shanghai_int	before_1899_extension	combined_area	10606	mou	2.75 square miles	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296
+gap:shanghai_int	1899_extension	combined_area	32110	mou	8.35 square miles; negotiations concluded May	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296
+gap:shanghai_int	1899_extension	assessed_value_added	269050	Shanghai_taels	foreign houses	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296
+gap:shanghai_int	first_six_months_of_extension	revenue	30508	taels	all sources in new area	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296
+gap:shanghai_int	1891	receipts	462138	taels	annual	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296
+gap:shanghai_int	1891	expenditure	455434	taels	annual	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296
+gap:shanghai_int	1901	receipts	1337719	taels	annual	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296
+gap:shanghai_int	1901	expenditure	1309727	taels	annual	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296
+gap:shanghai_int	at_report	loans_outstanding	1267700	taels	stock	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
+gap:shanghai_fr	before_1900-03-01	combined_area	1023	mou	before possession of extension	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
+gap:shanghai_fr	1900-03-01	combined_area	2135	mou	after possession of extension	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
+gap:shanghai_fr	1891	expenditure	141769	taels	annual	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
+gap:shanghai_fr	1891	police_cost	40641	taels	within municipal spending	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
+gap:shanghai_fr	1891	credit_carried_forward	19336	taels	to next year	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
+gap:shanghai_fr	1900	expenditure	369157	taels	annual	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
+gap:shanghai_fr	1900	police_cost	58881	taels	within municipal spending	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
+gap:shanghai_fr	early_1901	deficit	175501	taels	book entry; improvements and waterworks	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
