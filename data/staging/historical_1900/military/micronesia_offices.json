@@ -1,0 +1,54 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:carolines",
+  "reference_scope_zh": "不同作者对接管时警队有不同口径。区分驻地随员、过境人数、海军登陆队和西班牙撤军。",
+  "source_notes_zh": "hahl为哈尔《Governor in New Guinea》1980年英译本。napi为Paul Ehrlich在《More Pacific Islands Portraits》1978年版第八章的南佩传记。luelen为当地作者Luelen Bernart所著《The Book of Luelen》1977年本及配套注释卷。gotha为1900年《哥达年鉴》。",
+  "sources": {
+    "hahl": "https://hdl.handle.net/1885/114827",
+    "luelen": "https://hdl.handle.net/1885/114853",
+    "jg": "https://en.wikipedia.org/wiki/SMS_Jaguar"
+  },
+  "units": [
+    {
+      "unit_id": "unit:pg_pohnpei_detachment",
+      "name_zh": "波纳佩警队",
+      "name_original": "Ponape detachment",
+      "kind": "colonial_police",
+      "scope_zh": "哈尔第57至60页称46名望加锡人曾于赫伯茨赫厄上岸，另招募20人在波纳佩服役一年。他向西班牙官员说明本地可用人员为马来人26名、美拉尼西亚人20名，医生、警长、港务长另列。不得将随船总批次加到驻地分队。",
+      "source_ids": [
+        "hahl",
+        "luelen"
+      ],
+      "task_id": "gap:pohnpei",
+      "organization_id": "organization:fsm_pohnpei_police",
+      "reported_party": {
+        "Malays": 26,
+        "Melanesians": 20
+      },
+      "sergeant_id": "person:historical_pohnpei_braun",
+      "other_returns_zh": "卢埃伦第67章称新几内亚人50，第67章注3转引哈姆布鲁赫40人及弗里茨25名望加锡马来人。口径各异，未据此推算元旦警队实额。",
+      "boats_original": [
+        "covered sailing cutter",
+        "rowing boat"
+      ]
+    },
+    {
+      "unit_id": "unit:pg_pohnpei_transfer",
+      "name_zh": "波纳佩交接驻军与护航",
+      "name_original": "Ponape handover",
+      "kind": "troop_movement",
+      "scope_zh": "西班牙总督与部分驻军、两艘炮艇先行离去。10月11日德方随行人员进驻原海军陆战队房屋，仪式有西班牙一连及美洲豹号登陆队。西军撤离用运输船与德方两船10月17日离港。",
+      "source_ids": [
+        "hahl",
+        "luelen",
+        "jg"
+      ],
+      "task_id": "gap:pohnpei",
+      "escort_id": "vessel:de_jaguar",
+      "commander_id": "person:historical_hugo_kinderling",
+      "chartered_steamer": "Kudat",
+      "identity_scope_zh": "沿用德国海军档的炮舰键，不把回忆录所称巡洋舰重建。古达号为包租商船。"
+    }
+  ]
+}

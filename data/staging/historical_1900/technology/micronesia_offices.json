@@ -1,0 +1,80 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:carolines",
+  "reference_scope_zh": "接管初期记录或个人回忆不作开局普及程度。",
+  "source_notes_zh": "hahl为哈尔《Governor in New Guinea》1980年英译本。napi为Paul Ehrlich在《More Pacific Islands Portraits》1978年版第八章的南佩传记。luelen为当地作者Luelen Bernart所著《The Book of Luelen》1977年本及配套注释卷。gotha为1900年《哥达年鉴》。",
+  "sources": {
+    "hahl": "https://hdl.handle.net/1885/114827",
+    "luelen": "https://hdl.handle.net/1885/114853",
+    "nggir0": "https://purl.uni-rostock.de/matrikel/200007537",
+    "ngbr13": "https://hamburgische-geschichten.de/2021/05/09/zwischen-hamburg-und-jaluit-die-sammlerin-ethnographin-und-kolonialaktivistin-antonie-brandeis-geb-ruete/",
+    "ngbr1": "https://de.wikipedia.org/wiki/Antonie_Brandeis"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_pohnpei_bookkeeping",
+      "name_zh": "波纳佩争议簿与分审",
+      "stage": "administrative_practice",
+      "organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_albert_hahl"
+      ],
+      "scope_zh": "哈尔第74页称一度逐件记录裁断，后改用简册并分由地方首领审理小案。卢埃伦第67章第2节亦记大案小案分审。具体改制日期未明。",
+      "source_ids": [
+        "hahl",
+        "luelen"
+      ]
+    },
+    {
+      "record_id": "history:pg_pohnpei_medical",
+      "name_zh": "波纳佩医院诊疗与本地语言",
+      "stage": "institutional_use",
+      "organization_ids": [
+        "organization:fsm_pohnpei_hospital"
+      ],
+      "person_ids": [
+        "person:historical_max_girschner"
+      ],
+      "scope_zh": "哈尔第66和70页记驻地医师学习当地语言、接诊及医院使用情况。仅作机构应用，不据此推算床位和覆盖。",
+      "source_ids": [
+        "hahl",
+        "nggir0"
+      ]
+    },
+    {
+      "record_id": "history:pg_pohnpei_supplies",
+      "name_zh": "波纳佩过境邮件及商船补给",
+      "stage": "chartered_transport",
+      "organization_ids": [
+        "organization:fsm_jaluit_langar",
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_albert_vahlkampf"
+      ],
+      "scope_zh": "贾卢伊特公司租三桅船运煤、贸易品、食物及截至10月8日的德国邮件。哈尔第77页记12月28日抵港。",
+      "source_ids": [
+        "hahl"
+      ],
+      "date": "1899-12-28"
+    },
+    {
+      "record_id": "history:pg_marshall_photography",
+      "name_zh": "布兰代斯在马绍尔的摄影与收藏",
+      "stage": "undated_personal_use",
+      "organization_ids": [],
+      "person_ids": [
+        "person:historical_antonie_thawka_ruete"
+      ],
+      "scope_zh": "自学摄影并记录岛屿生活，实物通过交换、订制、赠与等途径收集。仅知跨年居留期，不将所藏照片都定在元旦前。",
+      "source_ids": [
+        "ngbr13",
+        "ngbr1"
+      ],
+      "task_id": "gap:marshall"
+    }
+  ]
+}

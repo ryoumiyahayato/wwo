@@ -1,0 +1,224 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:carolines",
+  "reference_scope_zh": "哈尔所述到港、约定升旗及后续行政文书交接不同日。1900年2月至4月的职衔、信件和商船不得提前。",
+  "source_notes_zh": "hahl为哈尔《Governor in New Guinea》1980年英译本。napi为Paul Ehrlich在《More Pacific Islands Portraits》1978年版第八章的南佩传记。luelen为当地作者Luelen Bernart所著《The Book of Luelen》1977年本及配套注释卷。gotha为1900年《哥达年鉴》。",
+  "sources": {
+    "ngbr13": "https://hamburgische-geschichten.de/2021/05/09/zwischen-hamburg-und-jaluit-die-sammlerin-ethnographin-und-kolonialaktivistin-antonie-brandeis-geb-ruete/",
+    "ngbr1": "https://de.wikipedia.org/wiki/Antonie_Brandeis",
+    "ngma1": "https://de.wikipedia.org/wiki/Eugen_Brandeis",
+    "mjad": "https://marshall.csu.edu.au/Marshalls/html/german2/admin.html",
+    "hahl": "https://hdl.handle.net/1885/114827",
+    "luelen": "https://hdl.handle.net/1885/114853",
+    "nggir": "https://de.wikipedia.org/wiki/Max_Girschner",
+    "jg": "https://en.wikipedia.org/wiki/SMS_Jaguar",
+    "ngmse": "https://de.wikipedia.org/wiki/Arno_Senfft",
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_brandeis_wedding",
+      "name_zh": "布兰代斯与鲁埃特在贝鲁特结婚",
+      "stage": "marriage",
+      "organization_ids": [],
+      "person_ids": [
+        "person:historical_eugen_brandeis",
+        "person:historical_antonie_thawka_ruete"
+      ],
+      "scope_zh": "据汉堡地方史家族资料。",
+      "source_ids": [
+        "ngbr13",
+        "ngbr1"
+      ],
+      "date": "1898-04-30",
+      "task_id": "gap:marshall"
+    },
+    {
+      "record_id": "history:pg_brandeis_arrival",
+      "name_zh": "布兰代斯到贾卢伊特任职",
+      "stage": "arrival",
+      "organization_ids": [
+        "organization:mh_commissioner"
+      ],
+      "person_ids": [
+        "person:historical_eugen_brandeis",
+        "person:historical_antonie_thawka_ruete"
+      ],
+      "scope_zh": "3月任命与8月到任分列。",
+      "source_ids": [
+        "ngma1",
+        "ngbr1",
+        "mjad"
+      ],
+      "date": "1898-08",
+      "task_id": "gap:marshall"
+    },
+    {
+      "record_id": "history:pg_pohnpei_anchorage",
+      "name_zh": "古达号与美洲豹号抵达波纳佩",
+      "stage": "arrival",
+      "organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_albert_hahl",
+        "person:historical_rudolf_von_bennigsen_governor",
+        "person:historical_hugo_kinderling",
+        "person:historical_max_girschner"
+      ],
+      "scope_zh": "哈尔第59页和卢埃伦第67章注1均记11日，卢埃伦正文记2日，注释推测或系另一船。",
+      "source_ids": [
+        "hahl",
+        "luelen",
+        "nggir"
+      ],
+      "date": "1899-10-11"
+    },
+    {
+      "record_id": "history:pg_pohnpei_flag",
+      "name_zh": "波纳佩升旗交接",
+      "stage": "date_disputed",
+      "organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_rudolf_von_bennigsen_governor",
+        "person:historical_albert_hahl",
+        "person:historical_hugo_kinderling"
+      ],
+      "scope_zh": "哈尔第59至60页记约定12日举行仪式，次日商谈移交政务文件。卢埃伦注释支持12日。舰史等另作13日。",
+      "source_ids": [
+        "hahl",
+        "luelen",
+        "jg"
+      ],
+      "date_alternatives": [
+        "1899-10-12",
+        "1899-10-13"
+      ],
+      "related_table": "geography/pacific_transfers.tsv"
+    },
+    {
+      "record_id": "history:pg_pohnpei_departure",
+      "name_zh": "原驻军运输船及两艘德船离开波纳佩",
+      "stage": "departure",
+      "organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_albert_hahl",
+        "person:historical_hugo_kinderling"
+      ],
+      "scope_zh": "哈尔同日通知蒂拉普将开放原堡垒大门。",
+      "source_ids": [
+        "hahl"
+      ],
+      "date": "1899-10-17"
+    },
+    {
+      "record_id": "history:pg_yap_flag",
+      "name_zh": "雅浦交接",
+      "stage": "ceremony",
+      "organization_ids": [
+        "organization:fsm_yap_office"
+      ],
+      "person_ids": [
+        "person:historical_arno_senfft",
+        "person:historical_hugo_kinderling"
+      ],
+      "scope_zh": "森夫特赴雅浦，美洲豹号参与。未外推到帕劳各岛。",
+      "source_ids": [
+        "ngmse",
+        "jg",
+        "hahl"
+      ],
+      "date": "1899-11-03",
+      "task_id": "gap:yap"
+    },
+    {
+      "record_id": "history:pg_saipan_flag",
+      "name_zh": "塞班交接",
+      "stage": "ceremony",
+      "organization_ids": [
+        "organization:mp_saipan_office"
+      ],
+      "person_ids": [
+        "person:historical_hugo_kinderling"
+      ],
+      "scope_zh": "舰史所载日期，原文书待考。",
+      "source_ids": [
+        "jg",
+        "gotha"
+      ],
+      "date": "1899-11-17",
+      "task_id": "gap:saipan"
+    },
+    {
+      "record_id": "history:pg_pohnpei_vahlkampf",
+      "name_zh": "秘书瓦尔坎普抵波纳佩",
+      "stage": "arrival",
+      "organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_albert_vahlkampf"
+      ],
+      "scope_zh": "随商船抵达，不能列入10月首次交接随员。",
+      "source_ids": [
+        "hahl"
+      ],
+      "date": "1899-12-28"
+    },
+    {
+      "record_id": "history:pg_brandeis_title",
+      "name_zh": "布兰代斯任辖地长官",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:mh_commissioner"
+      ],
+      "person_ids": [
+        "person:historical_eugen_brandeis"
+      ],
+      "scope_zh": "正式职衔变为Landeshauptmann，此前已在当地办事。",
+      "source_ids": [
+        "mjad",
+        "ngma1"
+      ],
+      "date": "1900-02-22",
+      "task_id": "gap:marshall"
+    },
+    {
+      "record_id": "history:pg_brandeis_letter",
+      "name_zh": "安东妮致信谈岛民礼物与回赠",
+      "stage": "post_opening",
+      "organization_ids": [],
+      "person_ids": [
+        "person:historical_antonie_thawka_ruete"
+      ],
+      "scope_zh": "汉堡地方史引信记当地首领的妻子赠礼及回报。属于私人交换，不作为公司采购。",
+      "source_ids": [
+        "ngbr13"
+      ],
+      "date": "1900-03-02",
+      "task_id": "gap:marshall"
+    },
+    {
+      "record_id": "history:pg_pohnpei_melander",
+      "name_zh": "梅兰德运回香港采购的物资",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "person_ids": [
+        "person:historical_victor_melander",
+        "person:historical_albert_hahl"
+      ],
+      "scope_zh": "哈尔第74页记上年11月托运，次年4月才抵达。与贾卢伊特公司12月来船分开。",
+      "source_ids": [
+        "hahl"
+      ],
+      "date": "1900-04"
+    }
+  ]
+}

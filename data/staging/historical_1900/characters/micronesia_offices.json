@@ -1,0 +1,262 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:carolines",
+  "reference_scope_zh": "哈尔第56至60、66、70、74、77、78及116页，斯彭内曼贾卢伊特人事表、德传记、罗斯托克大学入学册和汉堡家族史。姓名、任职与航次分别取据。",
+  "source_notes_zh": "hahl为哈尔《Governor in New Guinea》1980年英译本。napi为Paul Ehrlich在《More Pacific Islands Portraits》1978年版第八章的南佩传记。luelen为当地作者Luelen Bernart所著《The Book of Luelen》1977年本及配套注释卷。gotha为1900年《哥达年鉴》。",
+  "sources": {
+    "ngmha10": "https://www.deutsche-biographie.de/gnd120062550.html#ndbcontent",
+    "ngmha1": "https://de.wikipedia.org/wiki/Albert_Hahl",
+    "nghah": "https://en.wikipedia.org/wiki/Albert_Hahl",
+    "sc": "https://archive.org/details/bilderausdersds00schngoog",
+    "hahl": "https://hdl.handle.net/1885/114827",
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81",
+    "ra194": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=212",
+    "luelen": "https://hdl.handle.net/1885/114853",
+    "ngmse": "https://de.wikipedia.org/wiki/Arno_Senfft",
+    "mjad": "https://marshall.csu.edu.au/Marshalls/html/german2/admin.html",
+    "gid": "https://archive.org/details/dieneuendeutsch00hassgoog",
+    "nggir0": "https://purl.uni-rostock.de/matrikel/200007537",
+    "nggir": "https://de.wikipedia.org/wiki/Max_Girschner",
+    "jg": "https://en.wikipedia.org/wiki/SMS_Jaguar",
+    "ngma14": "https://www.leo-bw.de/web/guest/detail-gis/-/Detail/details/PERSON/wlbblb_personen/1012769690/Brandeis+Eugen",
+    "ngma1": "https://de.wikipedia.org/wiki/Eugen_Brandeis",
+    "ngbrd": "https://en.wikipedia.org/wiki/Eugen_Brandeis",
+    "ngbr13": "https://hamburgische-geschichten.de/2021/05/09/zwischen-hamburg-und-jaluit-die-sammlerin-ethnographin-und-kolonialaktivistin-antonie-brandeis-geb-ruete/",
+    "ngbr1": "https://de.wikipedia.org/wiki/Antonie_Brandeis"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_albert_hahl",
+      "name_zh": "阿尔贝特·哈尔",
+      "name_original": "Albert Hahl",
+      "related_organization_ids": [
+        "organization:pg_de_east_court",
+        "organization:fsm_pohnpei_office"
+      ],
+      "career_to_opening_zh": "父雅各布经营啤酒厂，母贝尔塔出自装订匠家庭。学习法律和经济，在维尔茨堡获博士。1896年至1898年12月任赫伯茨赫厄法官，施内接替。1899年受派驻波纳佩任东加罗林副总督，10月11日随本尼希森到港。",
+      "source_ids": [
+        "ngmha10",
+        "ngmha1",
+        "nghah",
+        "sc",
+        "hahl",
+        "gotha",
+        "ra194",
+        "luelen"
+      ],
+      "birth_date": "1868-09-10",
+      "birthplace_original": "Gern, Niederbayern",
+      "death_date": "1945-12-25",
+      "deathplace_original": "Gern, Niederbayern",
+      "post_opening_zh": "1901年代理德属新几内亚总督，1902年受任总督，1903年在热那亚与路易丝·冯·塞肯多夫结婚。1919年主持新几内亚公司。"
+    },
+    {
+      "person_id": "person:historical_arno_senfft",
+      "name_zh": "阿尔诺·森夫特",
+      "name_original": "Arno Senfft",
+      "related_organization_ids": [
+        "organization:fsm_yap_office",
+        "organization:neu_guinea_compagnie",
+        "organization:mh_commissioner"
+      ],
+      "career_to_opening_zh": "父为排字工，母弗里德里克本姓波佩。1891年进入新几内亚公司，后在贾卢伊特任职。哈尔记其获派西区署，途中同访科斯雷传教站。1899年11月参加雅浦交接。",
+      "source_ids": [
+        "ngmse",
+        "mjad",
+        "gotha",
+        "hahl"
+      ],
+      "birth_date": "1864-03-28",
+      "birthplace_original": "Weimar",
+      "spouse_original": "Rosalie Wachtel",
+      "uncertainty_zh": "后编马绍尔履历兼列1899至1900年度秘书，年鉴该栏未署名。哈尔第56及59页与年鉴均指西加罗林，履历误称雅浦在东区。哈尔晚年回忆卒于1908年秋，德文条目列1909年2月14日香港，未统一。"
+    },
+    {
+      "person_id": "person:historical_georg_fritz_marianas",
+      "name_zh": "格奥尔格·弗里茨",
+      "name_original": "Georg Fritz",
+      "related_organization_ids": [
+        "organization:mp_saipan_office"
+      ],
+      "career_to_opening_zh": "曾在阿根廷生活，熟悉西班牙语，1899年与哈尔、森夫特同受选派，主管马里亚纳区。",
+      "source_ids": [
+        "hahl",
+        "gotha",
+        "gid"
+      ],
+      "post_opening_zh": "哈尔回忆录第116页称其在塞班兴办官校，聘两名教师用德语教学。未据后来的记载推定元旦已开学。"
+    },
+    {
+      "person_id": "person:historical_albert_vahlkampf",
+      "name_zh": "阿尔贝特·瓦尔坎普",
+      "name_original": "Albert Vahlkampf",
+      "related_organization_ids": [
+        "organization:fsm_pohnpei_office"
+      ],
+      "career_to_opening_zh": "曾在荷属东印度工作，1899年12月28日随贾卢伊特公司租用的三桅船抵达波纳佩，任秘书。",
+      "source_ids": [
+        "hahl"
+      ],
+      "source_locator": "p.77"
+    },
+    {
+      "person_id": "person:historical_max_girschner",
+      "name_zh": "马克斯·吉尔施纳",
+      "name_original": "Max Girschner",
+      "related_organization_ids": [
+        "organization:fsm_pohnpei_office",
+        "organization:fsm_pohnpei_hospital"
+      ],
+      "career_to_opening_zh": "父为教授。1885年10月20日入罗斯托克大学学医，后在舍恩贝格行医兼外科、产科。1899年10月11日抵波纳佩任政府医生，学习当地语言。",
+      "source_ids": [
+        "nggir0",
+        "nggir",
+        "hahl",
+        "gotha",
+        "luelen"
+      ],
+      "birth_date": "1861-03-12",
+      "birthplace_original": "Colberg",
+      "death_date": "1927-09-04",
+      "deathplace_original": "Kolberg",
+      "university_record": "Rostock WS 1885/1886 Nr.36",
+      "post_opening_zh": "1900年8月11日在波纳佩与奥古斯特·弗里达·克里斯蒂亚娜·冯·胡特结婚。",
+      "identity_scope_zh": "卢埃伦书注释第111页称Friedrich Girschner，年鉴只记姓。按罗斯托克大学第36号记录及人物传记作Max，不按异名另计。"
+    },
+    {
+      "person_id": "person:historical_pohnpei_braun",
+      "name_zh": "布劳恩",
+      "name_original": "Braun",
+      "related_organization_ids": [
+        "organization:fsm_pohnpei_police"
+      ],
+      "career_to_opening_zh": "来自温西德尔，原荷属殖民军军士。受聘于望加锡并协助招人，后在波纳佩任警长。",
+      "source_ids": [
+        "hahl"
+      ],
+      "source_locator": "pp.57, 60, 74 and index"
+    },
+    {
+      "person_id": "person:historical_hugo_kinderling",
+      "name_zh": "胡戈·金德林",
+      "name_original": "Hugo Kinderling",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "任美洲豹号首任舰长。1899年在贾卢伊特会合包租船古达号，护送其前往接管岛屿。",
+      "source_ids": [
+        "hahl",
+        "jg"
+      ],
+      "vessel_id": "vessel:de_jaguar",
+      "rank_scope_zh": "舰史称首任时为Kapitänleutnant，哈尔第59页称交接时为Korvettenkapitän，未推晋升日。"
+    },
+    {
+      "person_id": "person:historical_eugen_brandeis",
+      "name_zh": "欧根·布兰代斯",
+      "name_original": "Eugen Brandeis",
+      "related_organization_ids": [
+        "organization:mh_commissioner",
+        "organization:pg_de_east_court"
+      ],
+      "career_to_opening_zh": "父赫尔曼。曾在卡尔斯鲁厄、弗赖堡学数学，参加普法战争。退伍后在海地经商，曾从事古巴铁路和巴拿马运河工程。历任萨摩亚顾问、贾卢伊特秘书，1893至1894年在赫伯茨赫厄任法官，后入外交部殖民司。1898年4月30日在贝鲁特结婚，8月抵贾卢伊特主持辖务。",
+      "source_ids": [
+        "mjad",
+        "ngma14",
+        "ngma1",
+        "ngbrd",
+        "ngbr13",
+        "gotha",
+        "hahl"
+      ],
+      "birth_date": "1846-09-23",
+      "birthplace_alternatives": [
+        "Freiburg im Breisgau",
+        "Geisingen"
+      ],
+      "death_date": "1930-12-09",
+      "deathplace_original": "Bad Säckingen",
+      "spouse_id": "person:historical_antonie_thawka_ruete",
+      "post_opening_zh": "1900年2月22日正式称Landeshauptmann，1906年1月18日离职。",
+      "uncertainty_zh": "巴登符腾堡州人物条目及斯彭内曼作弗赖堡，英德百科作盖辛根。履历将1898至1900列代理，德文条目称帝国专员。"
+    },
+    {
+      "person_id": "person:historical_antonie_thawka_ruete",
+      "name_zh": "安东妮·绍卡·布兰代斯",
+      "name_original": "Antonie Thawka Brandeis",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "父为汉堡商人鲁道夫·海因里希·鲁埃特，母为桑给巴尔的萨尔梅公主。随母回访桑给巴尔，在英国学习英语，曾居雅法、耶路撒冷和贝鲁特。1895年回柏林学习声乐，1898年在贝鲁特成婚后赴贾卢伊特定居。",
+      "source_ids": [
+        "ngbr13",
+        "ngbr1",
+        "hahl",
+        "mjad"
+      ],
+      "birth_date": "1868-03-25",
+      "birthplace_original": "Hamburg",
+      "death_date": "1945-04-24",
+      "deathplace_original": "Bad Oldesloe",
+      "spouse_id": "person:historical_eugen_brandeis",
+      "aliases": [
+        "Antonie Ruete"
+      ],
+      "post_opening_zh": "1900年3月2日的信中记首领家中妇女赠礼及回礼。她自学摄影并收藏岛民手工艺物，后向多地博物馆捐赠。",
+      "identity_scope_zh": "以通信、收藏及家庭身份记录，不任专员署官职。"
+    },
+    {
+      "person_id": "person:historical_otto_bartels_jaluit",
+      "name_zh": "奥托·巴特尔斯",
+      "name_original": "Otto Bartels",
+      "related_organization_ids": [
+        "organization:mh_commissioner"
+      ],
+      "career_to_opening_zh": "1898至1900年任贾卢伊特政府医生。1900年年鉴列姓，行政人员履历补名。",
+      "source_ids": [
+        "gotha",
+        "mjad"
+      ],
+      "post_opening_zh": "1900至1901年度名录改列Paul Schnee，与俾斯麦的海因里希·施内分列。"
+    },
+    {
+      "person_id": "person:historical_mh_wolfhagen",
+      "name_zh": "沃尔夫哈根",
+      "name_original": "Wolfhagen",
+      "related_organization_ids": [
+        "organization:jaluit_gesellschaft",
+        "organization:mh_jaluit_office"
+      ],
+      "career_to_opening_zh": "1899年哈尔过境时贾卢伊特公司的两名经理之一。",
+      "source_ids": [
+        "hahl"
+      ],
+      "source_locator": "p.58"
+    },
+    {
+      "person_id": "person:historical_mh_grosser",
+      "name_zh": "格勒瑟",
+      "name_original": "Grösser",
+      "related_organization_ids": [
+        "organization:jaluit_gesellschaft",
+        "organization:mh_jaluit_office"
+      ],
+      "career_to_opening_zh": "1899年哈尔过境时贾卢伊特公司的两名经理之一。",
+      "source_ids": [
+        "hahl"
+      ],
+      "source_locator": "p.58"
+    },
+    {
+      "person_id": "person:historical_victor_melander",
+      "name_zh": "维克托·梅兰德",
+      "name_original": "Victor Melander",
+      "related_organization_ids": [
+        "organization:fsm_melander_lele"
+      ],
+      "career_to_opening_zh": "瑞典裔美国商船船长，经营东加罗林贸易及莱莱附近椰园。1899年11月中旬抵波纳佩，受哈尔所托往香港采购大米等，并携带信件。",
+      "source_ids": [
+        "hahl"
+      ],
+      "source_locator": "pp.58–59, 74",
+      "post_opening_zh": "次年4月才运抵。公司另租的三桅船在上年12月运来煤和粮食。"
+    }
+  ]
+}

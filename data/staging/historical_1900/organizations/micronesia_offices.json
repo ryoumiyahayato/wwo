@@ -1,0 +1,167 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:carolines",
+  "reference_scope_zh": "加罗林、帕劳与马里亚纳分区。马绍尔单列专员署及公司商站。不与同一官员或商行在其他岛的活动合成一个管理区。",
+  "source_notes_zh": "hahl为哈尔《Governor in New Guinea》1980年英译本。napi为Paul Ehrlich在《More Pacific Islands Portraits》1978年版第八章的南佩传记。luelen为当地作者Luelen Bernart所著《The Book of Luelen》1977年本及配套注释卷。gotha为1900年《哥达年鉴》。",
+  "sources": {
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81",
+    "law4": "https://archive.org/details/bub_gb_Zc4BAAAAYAAJ_2",
+    "hahl": "https://hdl.handle.net/1885/114827",
+    "ra194": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=212",
+    "gid": "https://archive.org/details/dieneuendeutsch00hassgoog",
+    "nggir0": "https://purl.uni-rostock.de/matrikel/200007537",
+    "luelen": "https://hdl.handle.net/1885/114853",
+    "mjc": "https://marshall.csu.edu.au/Marshalls/html/history/JaluitContract.html",
+    "mjad": "https://marshall.csu.edu.au/Marshalls/html/german2/admin.html",
+    "ngma1": "https://de.wikipedia.org/wiki/Eugen_Brandeis",
+    "ngjh": "https://de.wikipedia.org/wiki/Jaluit-Gesellschaft"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:fsm_pohnpei_office",
+      "name_zh": "东加罗林副总督署",
+      "name_original": "Vice-Governorship, Ponape",
+      "kind": "vice_governorship",
+      "scope_zh": "设于波纳佩原西班牙驻地。行政交接时随员有医生、警长与港务长，12月下旬又有秘书抵达。哈尔因远在波纳佩，未在赫伯茨赫厄经常代理总督。",
+      "source_ids": [
+        "gotha",
+        "law4",
+        "hahl",
+        "ra194"
+      ],
+      "task_id": "gap:pohnpei",
+      "parent_id": "organization:pg_de_governor",
+      "head_id": "person:historical_albert_hahl",
+      "secretary_id": "person:historical_albert_vahlkampf",
+      "related_table": "geography/administrative_seats.tsv"
+    },
+    {
+      "organization_id": "organization:fsm_yap_office",
+      "name_zh": "西加罗林及帕劳区署",
+      "name_original": "District Office, Jap",
+      "kind": "district_office",
+      "scope_zh": "驻雅浦托米尔湾。哈尔第56及59页记区长人选和同行访问，西区与东区驻地分开。",
+      "source_ids": [
+        "gotha",
+        "law4",
+        "gid",
+        "hahl"
+      ],
+      "task_id": "gap:yap",
+      "served_areas": [
+        "gap:yap",
+        "gap:palau",
+        "gap:carolines"
+      ],
+      "parent_id": "organization:pg_de_governor",
+      "head_id": "person:historical_arno_senfft"
+    },
+    {
+      "organization_id": "organization:mp_saipan_office",
+      "name_zh": "马里亚纳区署",
+      "name_original": "District Office, Saipan",
+      "kind": "district_office",
+      "scope_zh": "驻塞班，辖区不含关岛。名录载弗里茨。加拉潘的具体定位见稍后地志。",
+      "source_ids": [
+        "gotha",
+        "law4",
+        "gid",
+        "hahl"
+      ],
+      "task_id": "gap:northern_marianas",
+      "parent_id": "organization:pg_de_governor",
+      "head_id": "person:historical_georg_fritz_marianas"
+    },
+    {
+      "organization_id": "organization:fsm_pohnpei_hospital",
+      "name_zh": "波纳佩驻地医院",
+      "name_original": "Hospital at Ponape",
+      "kind": "hospital",
+      "scope_zh": "驻地存有医院，吉尔施纳在岛上为包括基蒂首领在内的当地人看病。",
+      "source_ids": [
+        "hahl",
+        "gotha",
+        "nggir0"
+      ],
+      "task_id": "gap:pohnpei",
+      "parent_id": "organization:fsm_pohnpei_office",
+      "doctor_id": "person:historical_max_girschner"
+    },
+    {
+      "organization_id": "organization:fsm_pohnpei_police",
+      "name_zh": "波纳佩警队",
+      "name_original": "Ponape police detachment",
+      "kind": "colonial_police",
+      "scope_zh": "接管时人员来自望加锡和新几内亚。政务随员、军舰登陆队和西班牙驻军另计。",
+      "source_ids": [
+        "hahl",
+        "luelen"
+      ],
+      "task_id": "gap:pohnpei",
+      "parent_id": "organization:fsm_pohnpei_office",
+      "unit_id": "unit:pg_pohnpei_detachment",
+      "sergeant_id": "person:historical_pohnpei_braun"
+    },
+    {
+      "organization_id": "organization:fsm_jaluit_langar",
+      "name_zh": "贾卢伊特公司朗加尔商站",
+      "name_original": "Jaluit Gesellschaft, Langar",
+      "kind": "trading_station",
+      "scope_zh": "哈尔第59至60页记登陆时公司在朗加尔设主站。当地代理传达与各区首领会面的邀请。",
+      "source_ids": [
+        "hahl"
+      ],
+      "task_id": "gap:pohnpei",
+      "parent_id": "organization:jaluit_gesellschaft"
+    },
+    {
+      "organization_id": "organization:mh_commissioner",
+      "name_zh": "马绍尔群岛帝国专员署",
+      "name_original": "Imperial Commissioner, Jaluit",
+      "kind": "commissioner",
+      "scope_zh": "贾卢伊特公司负担行政费用，专员与秘书代表帝国办事。专员任用当地职员须依公司代理提名并经帝国宰相同意。1900年年鉴未列秘书名。",
+      "source_ids": [
+        "mjc",
+        "mjad",
+        "gotha",
+        "ngma1",
+        "hahl"
+      ],
+      "task_id": "gap:marshall",
+      "head_id": "person:historical_eugen_brandeis",
+      "medical_officer_id": "person:historical_otto_bartels_jaluit",
+      "scope_note_zh": "布兰代斯当时称谓在年鉴和后编履历不一。以1900年2月22日为Landeshauptmann正式职衔的界限。"
+    },
+    {
+      "organization_id": "organization:mh_jaluit_office",
+      "name_zh": "贾卢伊特公司雅博尔总商站",
+      "name_original": "Jaluit Gesellschaft, Jabor",
+      "kind": "trading_station",
+      "scope_zh": "哈尔途经贾卢伊特时见两名经理。与商站同在环礁的专员署分列。",
+      "source_ids": [
+        "hahl",
+        "ngjh",
+        "mjc"
+      ],
+      "task_id": "gap:marshall",
+      "parent_id": "organization:jaluit_gesellschaft",
+      "reported_managers": [
+        "person:historical_mh_wolfhagen",
+        "person:historical_mh_grosser"
+      ]
+    },
+    {
+      "organization_id": "organization:fsm_melander_lele",
+      "name_zh": "梅兰德莱莱椰园",
+      "name_original": "Victor Melander’s plantation near Lele",
+      "kind": "estate",
+      "scope_zh": "科斯雷莱莱附近山谷的小椰园，业主另驾帆船经营东加罗林贸易。",
+      "source_ids": [
+        "hahl"
+      ],
+      "owner_id": "person:historical_victor_melander",
+      "task_id": "gap:carolines"
+    }
+  ]
+}
