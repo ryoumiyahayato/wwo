@@ -3050,3 +3050,21 @@ gap:shanghai_fr	交通	部分有据	正在进行	上海法租界码头	transport
 qing_empire	产业	部分有据	正在进行	上海华界设施	industry/china_shanghai_{utilities,french_bund}.tsv	仅华界侧，未合并各租界
 qing_empire	经济	部分有据	正在进行	上海华界市政与费用	economy/china_shanghai_{municipal,capital_works,wharfage}.tsv	仅华界侧，未合并各租界
 qing_empire	交通	部分有据	正在进行	上海华界码头	transport/china_shanghai_wharves.tsv	仅华界侧，未合并各租界
+cshapes_gw_540	政治	部分有据	正在进行	葡刚在诺基、下刚果河岛、隆达的边约及实地驻站	geography/jurisdiction_candidates.tsv | geography/congo_portugal_delimitation.tsv	葡文地志与法文约书距离异文分列，不用条约主张证明实控
+cshapes_gw_540	人口	部分有据	正在进行	栋多与卡通贝拉镇估数	population/angola_local_returns.tsv	旅行见闻，县治不等于全县
+congo_free_state	政治	部分有据	正在进行	下刚果、卡宾达及隆达边约，沿线刚果一方村落与河岛	geography/jurisdiction_candidates.tsv | geography/congo_portugal_delimitation.tsv	内地地方权力与逐段实驻待核
+gap:cabinda	政治	部分有据	正在进行	飞地地方权力、葡刚边界与具名村落	geography/jurisdiction_candidates.tsv | geography/congo_portugal_delimitation.tsv	沿界聚落非全区村册，法方界约未尽
+gap:chokwe	政治	部分有据	正在进行	乔奎山地聚落与隆达内陆首领权力	geography/jurisdiction_candidates.tsv	单一国王及其领地未证，不以后世分布反推
+gap:kasanje	政治	部分有据	正在进行	卡桑杰权位争夺、驻县及宽果一线占领范围	geography/jurisdiction_candidates.tsv	未定元旦唯一统治者及控制界限
+gap:angoche	组织	部分有据	正在进行	安戈谢港口与1896年驻军记录	organizations/angoche_ports.json	原报见岛上苏丹与大陆法雷莱协同，驻点分期
+gap:angoche	人物	部分有据	正在进行	安戈谢港口与1896年驻军记录	characters/angoche_ports.json	原报见岛上苏丹与大陆法雷莱协同，驻点分期
+gap:angoche	军事	部分有据	正在进行	安戈谢港口与1896年驻军记录	military/angoche_ports.json	原报见岛上苏丹与大陆法雷莱协同，驻点分期
+gap:angoche	科技	部分有据	正在进行	安戈谢港口与1896年驻军记录	technology/angoche_ports.json	原报见岛上苏丹与大陆法雷莱协同，驻点分期
+gap:shanghai_int	产业	部分有据	正在进行	上海公共租界棉厂名录、纱锭与班别	industry/china_shanghai_textile_{mills,operations}.tsv	浦东另列，年份未定未折元旦
+gap:shanghai_int	经济	部分有据	正在进行	上海公共租界棉厂工资、股息与原棉价格	economy/china_shanghai_textile_{capital,market}.tsv	按所在区域区分，年份未明不归元旦
+gap:shanghai_int	交通	部分有据	正在进行	上海公共租界船坞分址规模	transport/china_shanghai_dock_dimensions.tsv	船坞尺寸不推全年运力
+qing_empire	产业	部分有据	正在进行	上海华界棉厂名录、纱锭与班别	industry/china_shanghai_textile_{mills,operations}.tsv	浦东另列，年份未定未折元旦
+qing_empire	经济	部分有据	正在进行	上海华界棉厂工资、股息与原棉价格	economy/china_shanghai_textile_{capital,market}.tsv	按所在区域区分，年份未明不归元旦
+qing_empire	交通	部分有据	正在进行	上海华界船坞分址规模	transport/china_shanghai_dock_dimensions.tsv	船坞尺寸不推全年运力
+qing_empire	产业	部分有据	正在进行	上海丝厂实产、船坞工程	industry/china_shanghai_{silk_plants,dock_works}.tsv	跨区样厂未全归租界
+qing_empire	经济	部分有据	正在进行	上海丝业分工工资与交易	economy/china_shanghai_silk_{pay,trade}.tsv	样厂报价须区别同城各厂

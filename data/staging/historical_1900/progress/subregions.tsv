@@ -6337,3 +6337,32 @@ cshapes_gw_540	ao_mos_04		ao_mossamedes	concelho	Humbe	geography/angola_district
 cshapes_gw_540	ao_mos_05		ao_mossamedes	concelho	Humpata	geography/angola_districts.tsv	正在进行
 cshapes_gw_540	ao_mos_06		ao_mossamedes	concelho	Lubango	geography/angola_districts.tsv	正在进行
 cshapes_gw_540	ao_mos_07		ao_mossamedes	concelho	Quiteve	geography/angola_districts.tsv	正在进行
+gap:cabinda	lower_congo_lunga_pt_01		ao_congo	village 1893	Cabo-Lombo	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_lunga_pt_02		ao_congo	village 1893	M’Venho	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_lunga_pt_03		ao_congo	village 1893	Iabe	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_lunga_pt_04		ao_congo	village 1893	Ganzy	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_lunga_pt_05		ao_congo	village 1893	Taly	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_lunga_pt_06		ao_congo	village 1893	Spita-Gagandjime	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_lunga_pt_07		ao_congo	village 1893	N’Goio	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_lunga_pt_08		ao_congo	village 1893	M’To	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_lunga_pt_09		ao_congo	village 1893	Fortalisa	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_lunga_pt_10		ao_congo	village 1893	Sokki	geography/congo_portugal_delimitation.tsv	正在进行
+congo_free_state	lower_congo_lunga_cf_01		congo_free_state	village 1893	Congo	geography/congo_portugal_delimitation.tsv	正在进行
+congo_free_state	lower_congo_lunga_cf_02		congo_free_state	village 1893	N’Conde	geography/congo_portugal_delimitation.tsv	正在进行
+congo_free_state	lower_congo_lunga_cf_03		congo_free_state	village 1893	Iema	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_luculla_pt_01		ao_congo	village 1893	Chingovo	geography/congo_portugal_delimitation.tsv	正在进行
+gap:cabinda	lower_congo_luculla_pt_02		ao_congo	village 1893	Baca N’Coce	geography/congo_portugal_delimitation.tsv	正在进行
+congo_free_state	lower_congo_luculla_cf_01		congo_free_state	village 1893	N’Zila-Zambi	geography/congo_portugal_delimitation.tsv	正在进行
+congo_free_state	lower_congo_luculla_cf_02		congo_free_state	village 1893	N’Jellica	geography/congo_portugal_delimitation.tsv	正在进行
+cshapes_gw_540	lower_congo_nokki_pt_01		ao_congo	village 1893	Quinsimi	geography/congo_portugal_delimitation.tsv	正在进行
+cshapes_gw_540	lower_congo_nokki_pt_02		ao_congo	village 1893	Né-Vumo	geography/congo_portugal_delimitation.tsv	正在进行
+cshapes_gw_540	lower_congo_nokki_pt_03		ao_congo	village 1893	Quinsuga	geography/congo_portugal_delimitation.tsv	正在进行
+cshapes_gw_540	lower_congo_nokki_pt_04		ao_congo	village 1893	Né-So-do-Quila	geography/congo_portugal_delimitation.tsv	正在进行
+cshapes_gw_540	lower_congo_nokki_pt_05		ao_congo	village 1893	Manilombe	geography/congo_portugal_delimitation.tsv	正在进行
+cshapes_gw_540	lower_congo_nokki_pt_06		ao_congo	village 1893	Né Tanga	geography/congo_portugal_delimitation.tsv	正在进行
+cshapes_gw_540	lower_congo_nokki_pt_07		ao_congo	village 1893	Gunga	geography/congo_portugal_delimitation.tsv	正在进行
+cshapes_gw_540	lower_congo_nokki_pt_08		ao_congo	village 1893	Cunga	geography/congo_portugal_delimitation.tsv	正在进行
+congo_free_state	lower_congo_nokki_cf_01		congo_free_state	village 1893	Né-Sonho	geography/congo_portugal_delimitation.tsv	正在进行
+congo_free_state	lower_congo_nokki_cf_02		congo_free_state	village 1893	Kinzau	geography/congo_portugal_delimitation.tsv	正在进行
+congo_free_state	lower_congo_nokki_cf_03		congo_free_state	village 1893	Palaballa	geography/congo_portugal_delimitation.tsv	正在进行
+congo_free_state	lower_congo_nokki_cf_04		congo_free_state	village 1893	Folento	geography/congo_portugal_delimitation.tsv	正在进行
