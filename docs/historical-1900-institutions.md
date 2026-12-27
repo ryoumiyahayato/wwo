@@ -790,3 +790,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [贝尔希署名的印628至631页](https://archive.org/details/livredordelamiss00boeg/page/630/mode/1up)写明前任1898年10月4日身故，与[履历](https://archive.org/details/livredordelamiss00boeg/page/379/mode/1up)和1938年英译校史印262、275页吻合。[1908年册](https://archive.org/details/75thanniversaryo00pari/page/n25/mode/1up)所记1904年卒与此冲突。机械工普伦的塞内加尔经历和退休年份见法册印325页。
 - [萨金特1905年11月30日实地记录](https://archive.org/details/reportoneducati00sarggoog/page/n141/mode/1up)印125至127页列31名学徒、分科及施工范围。[1906年4月5日](https://archive.org/details/reportoneducati00sarggoog/page/n204/mode/1up)印188至192页记政府学校1月底收徒、主楼上月奠基，五工种29人在读与一人将到分开。法册记1905年运作，不能将当时任教人员与实际招生合为一事。拉格登印612、617页的募款与奠基另列。
+
+### C92　当地牧师、教师与教会决策
+
+`basutoland_pastors.json` 三表增11个附属机关、学校及驻站键，11人、6节点。累计1436键，主体782、附属及场所559、其他95。人物929，事件559，技术535，军事304及另列舰档。曾任骑警的莫泰邦、赴洛夫代尔的约翰·莫哈佩洛阿及莫福洛的教师塞戈埃特沿用已有机关。未给试任三人按行序分配空缺站。
+
+- [法册印413至420页](https://archive.org/details/livredordelamiss00boeg/page/415/mode/1up)与[645至648页](https://archive.org/details/livredordelamiss00boeg/page/648/mode/1up)区分欧洲传教士会议、教区代表会议和塞索托语联席会议。1896年3月神学结业、4月试任、1899及1901年按立分开。两次招生的 John 与 Joël 不以姓名缩写合并。
+- 旧版[《巴索托民间故事》](https://archive.org/details/contespopulaires00jaco)序言署1893年8月，印IV页明确由本地教师 Salomon Tau 帮助校订口述文本。另据[1906年科埃嫩访校原报](https://archive.org/details/reportoneducati00sarggoog/page/n176/mode/1up)补塞戈埃特的代课经历。出版、校订与教学分列。

@@ -1,0 +1,135 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "ell263": "https://archive.org/details/centuryofmission00elle/page/263/mode/1up",
+    "ell264": "https://archive.org/details/centuryofmission00elle/page/264/mode/1up",
+    "or648": "https://archive.org/details/livredordelamiss00boeg/page/648/mode/1up",
+    "or420": "https://archive.org/details/livredordelamiss00boeg/page/420/mode/1up",
+    "or414": "https://archive.org/details/livredordelamiss00boeg/page/414/mode/1up",
+    "or415": "https://archive.org/details/livredordelamiss00boeg/page/415/mode/1up",
+    "ell265": "https://archive.org/details/centuryofmission00elle/page/265/mode/1up",
+    "ell266": "https://archive.org/details/centuryofmission00elle/page/266/mode/1up",
+    "or413": "https://archive.org/details/livredordelamiss00boeg/page/413/mode/1up",
+    "or419": "https://archive.org/details/livredordelamiss00boeg/page/419/mode/1up",
+    "ell269": "https://archive.org/details/centuryofmission00elle/page/269/mode/1up",
+    "lsct": "https://archive.org/details/contespopulaires00jaco"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。lsct 为雅科泰《Contes populaires des Bassoutos》序言第II至V页与落款，lsed 为萨金特1906年教育报告扫描页。地方牧师据开局前后沿革关联，不把1908年驻站名录提前。",
+  "records": [
+    {
+      "record_id": "history:ls_synod_renewed",
+      "name_zh": "巴苏陀兰教区代表会议重组后在莫里贾开会",
+      "date": "1894-10",
+      "organization_ids": [
+        "organization:ls_morija",
+        "organization:ls_synod",
+        "organization:ls_mission_conference"
+      ],
+      "scope_zh": "4月在赫尔蒙通过重组决议，10月由迪特伦主持大会，通过教会中央公款管理安排。",
+      "source_ids": [
+        "ell263",
+        "ell264"
+      ],
+      "person_ids": [
+        "person:historical_ls_dieterlen"
+      ]
+    },
+    {
+      "record_id": "history:ls_theology_complete",
+      "name_zh": "五名本地学员完成神学课程",
+      "date": "1896-03",
+      "organization_ids": [
+        "organization:ls_theology",
+        "organization:ls_thaba_bosiu"
+      ],
+      "scope_zh": "迪特伦调往莱里贝后，由雅科泰接教。课程结束后停课逾六年。",
+      "source_ids": [
+        "or648",
+        "or420"
+      ],
+      "person_ids": [
+        "person:historical_ls_jacottet",
+        "person:historical_ls_segoete",
+        "person:historical_ls_sekokotoana",
+        "person:historical_ls_mpiti",
+        "person:historical_ls_matlanyane",
+        "person:historical_ls_motsamai"
+      ]
+    },
+    {
+      "record_id": "history:ls_seboka",
+      "name_zh": "莫里贾特别会议决定设立牧师联席会议",
+      "date": "1898-10",
+      "organization_ids": [
+        "organization:ls_mission_conference",
+        "organization:ls_seboka",
+        "organization:ls_morija"
+      ],
+      "scope_zh": "在传教士会议和教区代表会议之外设共同处理教务的联席会议。两类教职人员使用塞索托语议事。",
+      "source_ids": [
+        "or414",
+        "or415",
+        "ell265",
+        "ell266"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:ls_pastors_four",
+      "name_zh": "四位候任牧师受按立",
+      "date": "1899",
+      "organization_ids": [
+        "organization:ls_paris_mission",
+        "organization:ls_koeneng",
+        "organization:ls_siloe"
+      ],
+      "scope_zh": "1896年五人中此次四人获按立。塞戈埃特与塞科科托阿纳主持科埃嫩及西洛埃；另两人的新教区见于次年。",
+      "source_ids": [
+        "or648",
+        "or413",
+        "or414",
+        "or419",
+        "ell264",
+        "ell269"
+      ],
+      "person_ids": [
+        "person:historical_ls_segoete",
+        "person:historical_ls_sekokotoana",
+        "person:historical_ls_mpiti",
+        "person:historical_ls_matlanyane"
+      ]
+    },
+    {
+      "record_id": "history:ls_theology_reopens",
+      "name_zh": "巴苏陀兰神学校恢复招生",
+      "date": "1902-11",
+      "organization_ids": [
+        "organization:ls_theology"
+      ],
+      "scope_zh": "重开后五人入学，包括与约翰同姓的 Joël Mohapèloa。",
+      "source_ids": [
+        "or648",
+        "or420"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:ls_tales_recording",
+      "name_zh": "雅科泰记录塞索托语口述故事的采录方法",
+      "date": "1893-08",
+      "organization_ids": [
+        "organization:ls_thaba_bosiu"
+      ],
+      "scope_zh": "雅科泰在塔巴博休撰序，记已采集超过70个故事，不计同一故事的异文。曾由萨洛蒙·陶校订，数目为采集量。",
+      "source_ids": [
+        "lsct"
+      ],
+      "person_ids": [
+        "person:historical_ls_jacottet",
+        "person:historical_ls_salomon_tau"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "or414": "https://archive.org/details/livredordelamiss00boeg/page/414/mode/1up",
+    "or415": "https://archive.org/details/livredordelamiss00boeg/page/415/mode/1up",
+    "ell265": "https://archive.org/details/centuryofmission00elle/page/265/mode/1up",
+    "ell266": "https://archive.org/details/centuryofmission00elle/page/266/mode/1up",
+    "ell263": "https://archive.org/details/centuryofmission00elle/page/263/mode/1up",
+    "ell264": "https://archive.org/details/centuryofmission00elle/page/264/mode/1up",
+    "or418": "https://archive.org/details/livredordelamiss00boeg/page/418/mode/1up",
+    "ls75": "https://archive.org/details/75thanniversaryo00pari",
+    "or416": "https://archive.org/details/livredordelamiss00boeg/page/416/mode/1up",
+    "or645": "https://archive.org/details/livredordelamiss00boeg/page/645/mode/1up",
+    "or647": "https://archive.org/details/livredordelamiss00boeg/page/647/mode/1up",
+    "or648": "https://archive.org/details/livredordelamiss00boeg/page/648/mode/1up",
+    "or420": "https://archive.org/details/livredordelamiss00boeg/page/420/mode/1up",
+    "ell242": "https://archive.org/details/centuryofmission00elle/page/242/mode/1up",
+    "ann1": "https://archive.org/details/75thanniversaryo00pari/page/n1/mode/1up",
+    "lh28": "https://archive.org/details/historyofbasutol00unse/page/28/mode/1up",
+    "or378": "https://archive.org/details/livredordelamiss00boeg/page/378/mode/1up",
+    "lsct": "https://archive.org/details/contespopulaires00jaco",
+    "or328": "https://archive.org/details/livredordelamiss00boeg/page/328/mode/1up",
+    "or393": "https://archive.org/details/livredordelamiss00boeg/page/393/mode/1up",
+    "ell245": "https://archive.org/details/centuryofmission00elle/page/245/mode/1up",
+    "or392": "https://archive.org/details/livredordelamiss00boeg/page/392/mode/1up",
+    "ell244": "https://archive.org/details/centuryofmission00elle/page/244/mode/1up",
+    "or419": "https://archive.org/details/livredordelamiss00boeg/page/419/mode/1up",
+    "ell269": "https://archive.org/details/centuryofmission00elle/page/269/mode/1up",
+    "lsed175": "https://archive.org/details/reportoneducati00sarggoog/page/n175/mode/1up",
+    "lsed176": "https://archive.org/details/reportoneducati00sarggoog/page/n176/mode/1up",
+    "or413": "https://archive.org/details/livredordelamiss00boeg/page/413/mode/1up"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。lsct 为雅科泰《Contes populaires des Bassoutos》序言第II至V页与落款，lsed 为萨金特1906年教育报告扫描页。地方牧师据开局前后沿革关联，不把1908年驻站名录提前。",
+  "organizations": [
+    {
+      "organization_id": "organization:ls_mission_conference",
+      "name_zh": "巴苏陀兰传教士会议",
+      "name_original": "Conférence missionnaire",
+      "kind": "mission_conference",
+      "scope_zh": "传教团改组后仍办理欧洲职员任免、薪假、巴黎委员会往来、有关预算以及中高等学校事务。",
+      "source_ids": [
+        "or414",
+        "or415",
+        "ell265",
+        "ell266"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_synod",
+      "name_zh": "巴苏陀兰教区代表会议",
+      "name_original": "Synode",
+      "kind": "church_synod",
+      "scope_zh": "1894年4月赫尔蒙会议决议改组，同年10月在莫里贾集会，1896年又在贝塞斯达开会。各教区报告事务，代表包括平信徒，并就联席会议规则提出意见。",
+      "source_ids": [
+        "ell263",
+        "ell264",
+        "or418",
+        "ls75"
+      ],
+      "parent_id": "organization:ls_paris_mission",
+      "source_note_zh": "1908年英册印18至19页称每两年举行一届。"
+    },
+    {
+      "organization_id": "organization:ls_seboka",
+      "name_zh": "巴苏陀兰牧师联席会议",
+      "name_original": "Seboka",
+      "kind": "church_conference",
+      "scope_zh": "1898年10月莫里贾临时会议决定设立。欧洲传教士与巴索托牧师用塞索托语议事，享有相同议事权。受理教区设置、牧师派调、按立、神学生录取、初等教育及相关经费。部分章程变更须三分之二多数。",
+      "source_ids": [
+        "or414",
+        "or415",
+        "or416",
+        "or418",
+        "ell265",
+        "ell266"
+      ],
+      "aliases": [
+        "Séboka",
+        "Conférence mixte"
+      ],
+      "parent_id": "organization:ls_paris_mission",
+      "source_note_zh": "印418页所见16名传教士、13名牧师为1908年构成。"
+    },
+    {
+      "organization_id": "organization:ls_theology",
+      "name_zh": "巴苏陀兰神学校",
+      "name_original": "École de théologie",
+      "kind": "theological_school",
+      "scope_zh": "培养本地牧师，早期分期开班。1882年曾由赫尔曼·克吕格主持，1887年迪特伦在莫里贾复办。1893年再招五名，后由雅科泰转到塔巴博休续教，1896年3月结业。1902年11月才重开。",
+      "source_ids": [
+        "or645",
+        "or647",
+        "or648",
+        "or420",
+        "ell242",
+        "ann1",
+        "lh28"
+      ],
+      "parent_id": "organization:ls_paris_mission",
+      "status": "instruction_suspended_at_opening",
+      "source_note_zh": "1908年首表统列莫里贾，创年印1888年。按分期、迁移和停课记录，不以1908年地点和开课状态回填。与圣经学校分开。"
+    },
+    {
+      "organization_id": "organization:ls_thaba_bosiu",
+      "name_zh": "塔巴博休传教站",
+      "name_original": "Thaba Bosiu",
+      "kind": "mission_station",
+      "scope_zh": "1885年起雅科泰驻此。1895至1896年接收由莫里贾转来的神学班。",
+      "source_ids": [
+        "or378",
+        "or648",
+        "lsct"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_leribe",
+      "name_zh": "莱里贝传教站",
+      "name_original": "Leribe",
+      "kind": "mission_station",
+      "scope_zh": "迪特伦受派前来，原教学任务转由雅科泰接办。",
+      "source_ids": [
+        "or328",
+        "or648",
+        "ann1"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_sehonghong",
+      "name_zh": "塞洪洪传教站",
+      "name_original": "Sehonghong",
+      "kind": "mission_station",
+      "scope_zh": "1892年莫泰阿内在首领 Tlhakanelo 驻地设站，属奥兰治河上游山区。",
+      "source_ids": [
+        "or393",
+        "or647",
+        "ell245",
+        "ann1"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_molumong",
+      "name_zh": "莫卢蒙传教站",
+      "name_original": "Molumong",
+      "kind": "mission_station",
+      "scope_zh": "莫泰邦在首领 Rafolatsane 驻地设站。法英叙述均记1893年，1908年首表记1892年。",
+      "source_ids": [
+        "or393",
+        "or647",
+        "ell245",
+        "ann1"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_letsunyane",
+      "name_zh": "莱聪亚内传教站",
+      "name_original": "Letsunyane",
+      "kind": "mission_station",
+      "scope_zh": "从莫里贾大区分出。教会史记1892年约翰·莫哈佩洛阿任职，1908首表记1894年设立。1901年由莫察迈接任。",
+      "source_ids": [
+        "or392",
+        "ell244",
+        "ann1",
+        "or419"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_koeneng",
+      "name_zh": "科埃嫩传教站",
+      "name_original": "Koeneng",
+      "kind": "mission_station",
+      "scope_zh": "塞戈埃特1899年受命在卡纳与莱里贝之间筹建。1906年学校实访记作 Kueneng，牧师同人。",
+      "source_ids": [
+        "or419",
+        "ell269",
+        "lsed175",
+        "lsed176"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    },
+    {
+      "organization_id": "organization:ls_siloe",
+      "name_zh": "西洛埃传教站",
+      "name_original": "Siloe",
+      "kind": "mission_station",
+      "scope_zh": "1908年册称1863年设站。1896年由候任牧师塞科科托阿纳负责，1899年按立后成为当地牧师主持的教区，不能把改组当作始建。",
+      "source_ids": [
+        "ann1",
+        "or413",
+        "or419",
+        "ell264",
+        "ell269"
+      ],
+      "parent_id": "organization:ls_paris_mission"
+    }
+  ]
+}

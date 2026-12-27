@@ -1,0 +1,315 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "or328": "https://archive.org/details/livredordelamiss00boeg/page/328/mode/1up",
+    "or645": "https://archive.org/details/livredordelamiss00boeg/page/645/mode/1up",
+    "or648": "https://archive.org/details/livredordelamiss00boeg/page/648/mode/1up",
+    "ell263": "https://archive.org/details/centuryofmission00elle/page/263/mode/1up",
+    "ann1": "https://archive.org/details/75thanniversaryo00pari/page/n1/mode/1up",
+    "or378": "https://archive.org/details/livredordelamiss00boeg/page/378/mode/1up",
+    "lsct": "https://archive.org/details/contespopulaires00jaco",
+    "ell275": "https://archive.org/details/centuryofmission00elle/page/275/mode/1up",
+    "or647": "https://archive.org/details/livredordelamiss00boeg/page/647/mode/1up",
+    "or392": "https://archive.org/details/livredordelamiss00boeg/page/392/mode/1up",
+    "or393": "https://archive.org/details/livredordelamiss00boeg/page/393/mode/1up",
+    "ell243": "https://archive.org/details/centuryofmission00elle/page/243/mode/1up",
+    "ell245": "https://archive.org/details/centuryofmission00elle/page/245/mode/1up",
+    "ell346": "https://archive.org/details/centuryofmission00elle/page/346/mode/1up",
+    "or643": "https://archive.org/details/livredordelamiss00boeg/page/643/mode/1up",
+    "or391": "https://archive.org/details/livredordelamiss00boeg/page/391/mode/1up",
+    "or419": "https://archive.org/details/livredordelamiss00boeg/page/419/mode/1up",
+    "ell244": "https://archive.org/details/centuryofmission00elle/page/244/mode/1up",
+    "or413": "https://archive.org/details/livredordelamiss00boeg/page/413/mode/1up",
+    "or414": "https://archive.org/details/livredordelamiss00boeg/page/414/mode/1up",
+    "ell264": "https://archive.org/details/centuryofmission00elle/page/264/mode/1up",
+    "ell269": "https://archive.org/details/centuryofmission00elle/page/269/mode/1up",
+    "lssg": "https://en.wikipedia.org/wiki/Everitt_Lechesa_Segoete",
+    "lsmoen": "https://en.wikipedia.org/wiki/Thomas_Mofolo",
+    "or505": "https://archive.org/details/livredordelamiss00boeg/page/505/mode/1up",
+    "lsed175": "https://archive.org/details/reportoneducati00sarggoog/page/n175/mode/1up",
+    "lsed176": "https://archive.org/details/reportoneducati00sarggoog/page/n176/mode/1up",
+    "or420": "https://archive.org/details/livredordelamiss00boeg/page/420/mode/1up",
+    "or506": "https://archive.org/details/livredordelamiss00boeg/page/506/mode/1up",
+    "ell270": "https://archive.org/details/centuryofmission00elle/page/270/mode/1up"
+  },
+  "reference_scope_zh": "or 加数字指《Livre d’or de la mission du Lessouto》法文印页。ann 加数字为1908年75周年英册扫描页，卷首人员分布为1908年，任职名单另见印23至24页。ell 加数字为 V. Ellenberger 1938 年莫里贾英译本印页。lh 为英译第三版《History of the Basutoland Mission》印页，书名页止1905年。lsct 为雅科泰《Contes populaires des Bassoutos》序言第II至V页与落款，lsed 为萨金特1906年教育报告扫描页。地方牧师据开局前后沿革关联，不把1908年驻站名录提前。",
+  "people": [
+    {
+      "person_id": "person:historical_ls_dieterlen",
+      "name_zh": "赫尔曼·迪特伦",
+      "name_original": "Hermann Dieterlen",
+      "opening_office": {
+        "organization_id": "organization:ls_leribe",
+        "title_zh": "传教士",
+        "title_original": "Missionnaire"
+      },
+      "career_to_opening_zh": "1875年到达，曾受命率队前往巴尼亚人地区。1876年派驻赫尔蒙，1887年在莫里贾主持神学校。1894年主持重组后的教区代表会议，后赴莱里贝。",
+      "source_ids": [
+        "or328",
+        "or645",
+        "or648",
+        "ell263",
+        "ann1"
+      ],
+      "birth_year": 1850,
+      "birthplace_original": "Rothau, Alsace",
+      "source_note_zh": "任职按传教团回顾，1908年名册仍在莱里贝。"
+    },
+    {
+      "person_id": "person:historical_ls_jacottet",
+      "name_zh": "爱德华·雅科泰",
+      "name_original": "Édouard Jacottet",
+      "opening_office": {
+        "organization_id": "organization:ls_thaba_bosiu",
+        "title_zh": "传教士",
+        "title_original": "Missionnaire"
+      },
+      "career_to_opening_zh": "1884年到巴苏陀兰，1885年派驻塔巴博休。学习塞索托语时逐字记录当地年长者口述故事，和讲述者、教师陶等共同订正。1888至1890年已有七篇刊于法国民俗期刊。1895至1896年接教神学班。",
+      "source_ids": [
+        "or378",
+        "or648",
+        "lsct",
+        "ell275"
+      ],
+      "birth_year": 1858,
+      "birthplace_original": "Neuchâtel, Suisse",
+      "after_opening_zh": "1907年移往莫里贾主持神学校。",
+      "source_note_zh": "法册履历记1903至1906年再任神学教学。学校史载1902年11月恢复招生。"
+    },
+    {
+      "person_id": "person:historical_ls_salomon_tau",
+      "name_zh": "萨洛蒙·陶",
+      "name_original": "Salomon Tau",
+      "career_to_opening_zh": "雅科泰1893年8月序言所记驻站教师，协助校订塞索托语口述故事的逐字记录。",
+      "organization_ids": [
+        "organization:ls_thaba_bosiu"
+      ],
+      "related_person_ids": [
+        "person:historical_ls_jacottet"
+      ],
+      "source_ids": [
+        "lsct",
+        "or378"
+      ],
+      "source_note_zh": "以序言署地及作者驻地关联，未证元旦仍在职。与后期教育名册中的同姓教师分列。"
+    },
+    {
+      "person_id": "person:historical_ls_motebang",
+      "name_zh": "卡莱尔·莫泰邦",
+      "name_original": "Carlisle Motebang",
+      "opening_office": {
+        "organization_id": "organization:ls_molumong",
+        "title_zh": "牧师",
+        "title_original": "Pasteur"
+      },
+      "career_to_opening_zh": "曾任教师并在巴苏陀兰骑警队服役三年。1887年进入莫里贾神学班，1890年后随雅科泰实习。1891年8月2日在塔巴博休受按立，后赴莫卢蒙建站。",
+      "source_ids": [
+        "or645",
+        "or647",
+        "or392",
+        "or393",
+        "ell243",
+        "ell245",
+        "ell346"
+      ],
+      "training_id": "organization:ls_theology",
+      "previous_organization_ids": [
+        "organization:ls_mounted_police",
+        "organization:ls_thaba_bosiu"
+      ],
+      "after_opening_zh": "后在佩卡任牧师，1926年去世。",
+      "aliases": [
+        "Carlisle Motébang"
+      ]
+    },
+    {
+      "person_id": "person:historical_ls_moteane",
+      "name_zh": "约伯·莫泰阿内",
+      "name_original": "Job Moteane",
+      "opening_office": {
+        "organization_id": "organization:ls_sehonghong",
+        "title_zh": "牧师",
+        "title_original": "Pasteur"
+      },
+      "career_to_opening_zh": "曾在圣经学校教学，参加克吕格早期神学班。1887年复学，后在马比耶处实习。1891年9月6日在莫里贾受按立，随科谢考察马卢蒂山区并提交报告。1892年建立塞洪洪站。",
+      "source_ids": [
+        "or645",
+        "or647",
+        "or392",
+        "or393",
+        "or643",
+        "ell243",
+        "ell245",
+        "ell346"
+      ],
+      "training_id": "organization:ls_theology",
+      "previous_organization_ids": [
+        "organization:ls_morija_bible_school"
+      ],
+      "after_opening_zh": "1925年退休，居马卢蒂山区。",
+      "aliases": [
+        "Job Motéané"
+      ]
+    },
+    {
+      "person_id": "person:historical_ls_john_mohapeloa",
+      "name_zh": "约翰·莫哈佩洛阿",
+      "name_original": "John Mohapeloa",
+      "opening_office": {
+        "organization_id": "organization:ls_letsunyane",
+        "title_zh": "牧师",
+        "title_original": "Pasteur"
+      },
+      "career_to_opening_zh": "师范毕业后进入迪特伦神学班。1890年初班级结束后赴开普洛夫代尔进修英语两年，回国后受按立，主持从莫里贾分出的莱聪亚内教区。",
+      "source_ids": [
+        "or645",
+        "or647",
+        "or391",
+        "or392",
+        "or419",
+        "or648",
+        "ell244"
+      ],
+      "training_id": "organization:ls_theology",
+      "training_abroad_id": "organization:za_lovedale",
+      "after_opening_zh": "1901年任科洛首位牧师。",
+      "source_note_zh": "另有 Joël Mohapèloa 于1902年入神学校，同姓同首字母，后期名录 J. Mohapeloa 不据此合并。"
+    },
+    {
+      "person_id": "person:historical_ls_segoete",
+      "name_zh": "埃弗里特·莱切萨·塞戈埃特",
+      "name_original": "Everitt Lechesa Segoete",
+      "opening_office": {
+        "organization_id": "organization:ls_koeneng",
+        "title_zh": "牧师",
+        "title_original": "Pasteur"
+      },
+      "career_to_opening_zh": "早年随埃朗贝热学习，曾在莫里贾印刷所工作，回乡在科莫科蒙主持学校，教过莫福洛。1893年进入神学班，1896年结业，1899年受按立并受命建立科埃嫩站。",
+      "source_ids": [
+        "or648",
+        "or413",
+        "or414",
+        "or419",
+        "ell264",
+        "ell269",
+        "lssg",
+        "lsmoen",
+        "or505",
+        "lsed175",
+        "lsed176"
+      ],
+      "training_id": "organization:ls_theology",
+      "aliases": [
+        "Everitt Ségoètè",
+        "Léchésa"
+      ],
+      "birth_year": 1858,
+      "birthplace_original": "Morifi",
+      "death_date": "1923-02-07",
+      "related_person_ids": [
+        "person:historical_ls_ellenberger",
+        "person:historical_ls_thomas_mofolo"
+      ],
+      "after_opening_zh": "1906年3月访校时临时与女儿苏珊娜等维持当地日校。为《莱索托小光报》撰文，1910年和1913年分别出版 Monono ke moholi, ke mouoane 和 Raphepheng。",
+      "source_note_zh": "生卒、早年求学及印刷工作、后期书名与年代据英语传记。课程据法册印648页于3月结束，4月接纳为候选人。"
+    },
+    {
+      "person_id": "person:historical_ls_sekokotoana",
+      "name_zh": "贝图埃尔·塞科科托阿纳",
+      "name_original": "Bethuel Sekokotoana",
+      "opening_office": {
+        "organization_id": "organization:ls_siloe",
+        "title_zh": "牧师",
+        "title_original": "Pasteur"
+      },
+      "career_to_opening_zh": "1893年进入神学班。1896年候任阶段已到西洛埃主持教区事务，1899年受按立。",
+      "source_ids": [
+        "or648",
+        "or413",
+        "or414",
+        "or419",
+        "ell264",
+        "ell269",
+        "or420",
+        "or506"
+      ],
+      "training_id": "organization:ls_theology",
+      "aliases": [
+        "Béthuel Sékokotoané"
+      ],
+      "after_opening_zh": "1904年调往奥兰治河右岸格里菲思辖地，在塞巴帕拉对岸筹建法蒙教区。为《莱索托小光报》连载时事与伦理文章。",
+      "related_person_ids": [
+        "person:historical_ls_griffith_lerotholi"
+      ]
+    },
+    {
+      "person_id": "person:historical_ls_mpiti",
+      "name_zh": "尼古拉·姆皮蒂",
+      "name_original": "Nicolas Mpiti",
+      "opening_office": {
+        "organization_id": "organization:ls_paris_mission",
+        "title_zh": "牧师",
+        "title_original": "Pasteur"
+      },
+      "career_to_opening_zh": "1893年由传教团教师和传道员中选入神学班，1896年3月结业，4月受聘试任，1899年受按立。",
+      "source_ids": [
+        "or648",
+        "or413",
+        "or414",
+        "or419",
+        "ell264",
+        "ell269"
+      ],
+      "training_id": "organization:ls_theology",
+      "after_opening_zh": "1900年任马塞卢教区牧师。",
+      "source_note_zh": "1900年具体派任日期未定，开局只关联传教团。"
+    },
+    {
+      "person_id": "person:historical_ls_matlanyane",
+      "name_zh": "菲内亚斯·马特拉尼亚内",
+      "name_original": "Finéas Matlanyane",
+      "opening_office": {
+        "organization_id": "organization:ls_paris_mission",
+        "title_zh": "牧师",
+        "title_original": "Pasteur"
+      },
+      "career_to_opening_zh": "1893年由传教团教师和传道员中选入神学班，1896年3月结业，4月受聘试任，1899年受按立。",
+      "source_ids": [
+        "or648",
+        "or413",
+        "or414",
+        "or419",
+        "ell264",
+        "ell269"
+      ],
+      "training_id": "organization:ls_theology",
+      "after_opening_zh": "1900年在奥兰治河上游塞洪洪下游筹建特贝隆站。此站后来迁往措埃利凯。",
+      "source_note_zh": "1900年具体派任日期未定，开局只关联传教团。"
+    },
+    {
+      "person_id": "person:historical_ls_motsamai",
+      "name_zh": "爱德华·莫察迈",
+      "name_original": "Edward Motsamai",
+      "opening_office": {
+        "organization_id": "organization:ls_paris_mission",
+        "title_zh": "候任牧师",
+        "title_original": "Candidat au pastorat"
+      },
+      "career_to_opening_zh": "1893年入神学班，1896年结业并受聘。因健康原因未立即分配固定岗位。",
+      "source_ids": [
+        "or648",
+        "or413",
+        "or414",
+        "or419",
+        "ell264",
+        "ell269",
+        "or506",
+        "ell270"
+      ],
+      "after_opening_zh": "1901年受按立后接掌莱聪亚内。曾在《莱索托小光报》发表五篇短文，1907年结集出版。",
+      "source_note_zh": "未列入1899年受按立的四位。"
+    }
+  ]
+}
