@@ -1,0 +1,90 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwa1": "https://archives.africamuseum.be/agents/people/742",
+    "rwdf": "https://francegenocidetutsi.org/ByanafasheRwandaHistory.pdf",
+    "rwkaj": "https://en.wikipedia.org/wiki/Kanjogera",
+    "rwvis": "https://visitrwanda.com/destinations/nyanza/",
+    "rwkn": "https://archive.org/details/mittheilungenvon14unse/page/115/mode/1up",
+    "rwkn1": "https://archive.org/details/caputnilieineemp00kanduoft/page/n286/mode/1up"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。王号、摄政与接见使者的代理身份分列。鲁瓦布吉里和鲁塔林德瓦属前任，未作元旦在任。",
+  "records": [
+    {
+      "record_id": "history:rw_deposition",
+      "name_zh": "鲁春舒政变",
+      "date": "1896-12",
+      "organization_ids": [
+        "organization:rw_court"
+      ],
+      "scope_zh": "王廷发生武装冲突，鲁塔林德瓦一方败亡，穆辛加获拥立。",
+      "source_ids": [
+        "rwa1",
+        "rwdf",
+        "rwkaj"
+      ],
+      "person_ids": [
+        "person:historical_rw_kanjogera",
+        "person:historical_rw_musinga",
+        "person:historical_rw_kabare",
+        "person:historical_rw_ruhinankiko"
+      ],
+      "source_locator": "pp.209–210"
+    },
+    {
+      "record_id": "history:rw_enthronement",
+      "name_zh": "穆辛加与王太后加冕",
+      "date": "1897-02",
+      "organization_ids": [
+        "organization:rw_court",
+        "organization:rw_abiru"
+      ],
+      "scope_zh": "阿比鲁礼官按王廷礼制确立新王与王太后。《卢旺达史》印210页把加冕写作1896年2月，与同页所载1896年12月政变先后抵牾，采用非洲博物馆档案所记1897年。",
+      "source_ids": [
+        "rwa1",
+        "rwdf"
+      ],
+      "person_ids": [
+        "person:historical_rw_musinga",
+        "person:historical_rw_kanjogera"
+      ]
+    },
+    {
+      "record_id": "history:rw_ramsay",
+      "name_zh": "王廷代表与拉姆赛缔交",
+      "date": "1897-03-22",
+      "organization_ids": [
+        "organization:rw_court"
+      ],
+      "scope_zh": "乌吉吉站长汉斯·拉姆赛到达，姆帕马鲁甘巴代表国王行缔盟仪式，收受保护书与德国旗。王廷就尚吉冲突表示抗议。",
+      "source_ids": [
+        "rwdf"
+      ],
+      "person_ids": [
+        "person:historical_rw_mpamarugamba"
+      ],
+      "source_locator": "p.182"
+    },
+    {
+      "record_id": "history:rw_nyanza",
+      "name_zh": "恩延扎成为王廷常驻地",
+      "date": "1899",
+      "organization_ids": [
+        "organization:rw_court"
+      ],
+      "scope_zh": "王室原在多座行宫间移驻。康特1898年来信记Mkingo，1900年来信记Nyansa。",
+      "source_ids": [
+        "rwa1",
+        "rwvis",
+        "rwkn",
+        "rwkn1"
+      ],
+      "person_ids": [
+        "person:historical_rw_musinga"
+      ],
+      "place_ref": "rw_nyanza"
+    }
+  ]
+}

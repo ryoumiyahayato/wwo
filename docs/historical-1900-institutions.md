@@ -860,3 +860,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [汉斯、扬兄弟传](https://www.klausdierks.com/Biographies/Biographies_H.htm)与[驻地名录](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n394/mode/1up)记录不同支系，未定唯一在任。威廉·克里斯蒂安卒日采用父子传与[1901年年表](https://www.klausdierks.com/Chronology/58.htm)，另留前总督所记1902年。
 - [前总督印154至156页](https://archive.org/details/elfjahregouvern00leutgoog/page/n184/mode/1up)区分1898年10月首领会议、费用摊派、园地抵费和后续换地。诺姆察斯养蚕仍属计划，技术只计已经种桑。
+
+### C102　卢旺达王廷、摄政与使者接见
+
+`gap:rwanda` 的组织、人物、里程碑与军事四表 `rwanda_court.json` 增王廷1、礼官及氏族群体2、人物7含已故前王2、事件4、军事2。累计1489键，主体803、附属及场所588、其他98。人物981含已故41，事件609，技术550，军事325及另列舰档。
+
+- [卢旺达全国团结与和解委员会《卢旺达史》印182、209至212页](https://francegenocidetutsi.org/ByanafasheRwandaHistory.pdf)记鲁春舒政变发生在1896年12月，却将随后加冕写成同年2月。[非洲博物馆穆辛加档案](https://archives.africamuseum.be/agents/people/742)记1897年2月加冕，1899年起驻恩延扎，与[当地王都沿革](https://visitrwanda.com/destinations/nyanza/)一致。
+- [康特1900年10月来信印115至117页](https://archive.org/details/mittheilungenvon14unse/page/115/mode/1up)分辨国王称号、王号、常用名及代王会客的礼仪人员。1897年拉姆赛来员分士兵和挑夫，[费特尔印92页](https://archive.org/details/dieergebnisseder00vett/page/92/mode/1up)的军政分立为后出资料。

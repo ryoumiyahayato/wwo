@@ -1,0 +1,33 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwdf": "https://francegenocidetutsi.org/ByanafasheRwandaHistory.pdf",
+    "rwve": "https://archive.org/details/dieergebnisseder00vett/page/91/mode/1up"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。王号、摄政与接见使者的代理身份分列。鲁瓦布吉里和鲁塔林德瓦属前任，未作元旦在任。",
+  "records": [
+    {
+      "record_id": "military:rw_ramsay",
+      "name_zh": "拉姆赛一行抵王廷",
+      "date": "1897-03-22",
+      "organization_id": "organization:rw_court",
+      "scope_zh": "《卢旺达史》印182页记德方来员包括112名士兵及129名挑夫。王廷为接待方，人数既非王廷军力亦非当地常驻兵额。",
+      "source_ids": [
+        "rwdf"
+      ],
+      "side_original": "Udjidji Station"
+    },
+    {
+      "record_id": "military:rw_regiments",
+      "name_zh": "王廷部队的召集与编组",
+      "date": "1906",
+      "organization_id": "organization:rw_court",
+      "scope_zh": "Vetter印92页引Parish印77页，军队分部与行政辖区分立，各部战士散居，战时向本部首领集结，更换统领仍保留原部名。后出编述不推算元旦数量。",
+      "source_ids": [
+        "rwve"
+      ]
+    }
+  ]
+}

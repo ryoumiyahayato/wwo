@@ -1,0 +1,201 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwa1": "https://archives.africamuseum.be/agents/people/742",
+    "rwkn": "https://archive.org/details/mittheilungenvon14unse/page/115/mode/1up",
+    "rwvis": "https://visitrwanda.com/destinations/nyanza/",
+    "rwmus": "https://en.wikipedia.org/wiki/Yuhi_V_Musinga",
+    "rwdf": "https://francegenocidetutsi.org/ByanafasheRwandaHistory.pdf",
+    "rwve": "https://archive.org/details/dieergebnisseder00vett/page/91/mode/1up",
+    "rwkaj": "https://en.wikipedia.org/wiki/Kanjogera",
+    "rwkig": "https://en.wikipedia.org/wiki/Kigeli_IV_Rwabugiri"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。王号、摄政与接见使者的代理身份分列。鲁瓦布吉里和鲁塔林德瓦属前任，未作元旦在任。",
+  "people": [
+    {
+      "person_id": "person:historical_rw_musinga",
+      "name_zh": "尤希五世·穆辛加",
+      "name_original": "Yuhi V Musinga",
+      "opening_office": {
+        "organization_id": "organization:rw_court",
+        "title_zh": "国王",
+        "title_original": "Mwami"
+      },
+      "career_to_opening_zh": "基盖利四世与坎乔盖拉之子，父系属巴尼吉尼亚氏族的巴欣迪罗支。1896年12月兄长失位后获拥立，1897年2月加冕。1899年起居恩延扎，与王太后共治。",
+      "source_ids": [
+        "rwa1",
+        "rwkn",
+        "rwvis",
+        "rwmus",
+        "rwdf",
+        "rwve"
+      ],
+      "birth_approx": "1883",
+      "death_year": 1944,
+      "aliases": [
+        "Juhi",
+        "Mzinga",
+        "Msinga"
+      ],
+      "related_person_ids": [
+        "person:historical_rw_rwabugiri",
+        "person:historical_rw_kanjogera",
+        "person:historical_rw_rutarindwa"
+      ],
+      "later_history_zh": "1931年11月12日被废黜，16日其子鲁达希瓜即位。流放至比属刚果莫巴后去世。非洲博物馆记1944年12月25日，英文维基作同年1月13日，日月存异。",
+      "chronology_zh": "Vetter印90–91页误作1894年直接继父位，未采用。国王称号是Mwami，Kigeri不作为历代通称。"
+    },
+    {
+      "person_id": "person:historical_rw_kanjogera",
+      "name_zh": "坎乔盖拉",
+      "name_original": "Kanjogera",
+      "opening_office": {
+        "organization_id": "organization:rw_court",
+        "title_zh": "王太后",
+        "title_original": "Umugabekazi"
+      },
+      "career_to_opening_zh": "阿贝加氏族首领鲁瓦卡加拉之女、基盖利四世配偶。曾任鲁塔林德瓦的礼制王母。与异母兄弟卡巴雷、鲁希南基科拥立亲生子穆辛加，在其年少时执政。",
+      "source_ids": [
+        "rwa1",
+        "rwdf",
+        "rwve",
+        "rwkaj"
+      ],
+      "aliases": [
+        "Nyiramibambwe IV",
+        "Nyirayuhi V",
+        "Kansugera"
+      ],
+      "related_person_ids": [
+        "person:historical_rw_rwabugiri",
+        "person:historical_rw_musinga",
+        "person:historical_rw_kabare",
+        "person:historical_rw_ruhinankiko"
+      ],
+      "family_organization_id": "organization:rw_abega",
+      "biographical_lead_zh": "英文传记据谱系记约1847年生于Rugaragara，母为Nyiramashyongoshyo，1933年10月2日卒。生卒待档案复核。"
+    },
+    {
+      "person_id": "person:historical_rw_kabare",
+      "name_zh": "卡巴雷",
+      "name_original": "Kabare",
+      "opening_office": {
+        "organization_id": "organization:rw_court",
+        "title_zh": "国王母舅",
+        "title_original": "Oheim"
+      },
+      "career_to_opening_zh": "与鲁希南基科策动推翻鲁塔林德瓦，后与王太后共同主事。",
+      "source_ids": [
+        "rwdf",
+        "rwve",
+        "rwkaj"
+      ],
+      "aliases": [
+        "Kaware"
+      ],
+      "related_person_ids": [
+        "person:historical_rw_kanjogera",
+        "person:historical_rw_ruhinankiko",
+        "person:historical_rw_musinga"
+      ],
+      "family_organization_id": "organization:rw_abega",
+      "office_note_zh": "亲属关系兼实际参政，非任命职名。Vetter印91页注称兼管Kissakka与Bugessera，资料时点较晚，未定元旦辖区。"
+    },
+    {
+      "person_id": "person:historical_rw_ruhinankiko",
+      "name_zh": "鲁希南基科",
+      "name_original": "Ruhinankiko",
+      "opening_office": {
+        "organization_id": "organization:rw_court",
+        "title_zh": "国王母舅",
+        "title_original": "Oheim"
+      },
+      "career_to_opening_zh": "王廷高级首领。与卡巴雷同属阿贝加氏族，参与废立，后与王太后共同主事。",
+      "source_ids": [
+        "rwdf",
+        "rwve",
+        "rwkaj"
+      ],
+      "aliases": [
+        "Ruhenankiko"
+      ],
+      "related_person_ids": [
+        "person:historical_rw_kanjogera",
+        "person:historical_rw_kabare",
+        "person:historical_rw_musinga"
+      ],
+      "family_organization_id": "organization:rw_abega",
+      "office_note_zh": "据印173、210页记身份，未拟行政官衔。"
+    },
+    {
+      "person_id": "person:historical_rw_mpamarugamba",
+      "name_zh": "姆帕马鲁甘巴",
+      "name_original": "Mpamarugamba",
+      "opening_office": null,
+      "career_to_opening_zh": "穆辛加的表亲，1897年代表王廷与德方缔交。",
+      "source_ids": [
+        "rwdf",
+        "rwkn"
+      ],
+      "aliases": [
+        "Pambarugamba"
+      ],
+      "related_person_ids": [
+        "person:historical_rw_musinga"
+      ],
+      "later_evidence_zh": "康特1900年10月来信称此前代王会客者为首席Immandwa，德文异写按职责、王廷与接见经过关联，未定任期。"
+    },
+    {
+      "person_id": "person:historical_rw_rwabugiri",
+      "name_zh": "基盖利四世·鲁瓦布吉里",
+      "name_original": "Kigeli IV Rwabugiri",
+      "opening_office": null,
+      "career_to_opening_zh": "在位后期指定鲁塔林德瓦继位，以坎乔盖拉为其礼制王母。1895年远征基伍湖西部期间去世。",
+      "source_ids": [
+        "rwa1",
+        "rwdf",
+        "rwkig",
+        "rwkn"
+      ],
+      "aliases": [
+        "Kigeri",
+        "Luabugiri"
+      ],
+      "death_year": 1895,
+      "status": "died_before_opening",
+      "organization_ids": [
+        "organization:rw_court"
+      ],
+      "related_person_ids": [
+        "person:historical_rw_kanjogera",
+        "person:historical_rw_musinga",
+        "person:historical_rw_rutarindwa"
+      ]
+    },
+    {
+      "person_id": "person:historical_rw_rutarindwa",
+      "name_zh": "米班布韦四世·鲁塔林德瓦",
+      "name_original": "Mibambwe IV Rutarindwa",
+      "opening_office": null,
+      "career_to_opening_zh": "生母属阿巴科诺氏族，坎乔盖拉任其王母。曾与鲁瓦布吉里共治，1895年独立执政，次年鲁春舒政变中身亡。",
+      "source_ids": [
+        "rwa1",
+        "rwdf",
+        "rwkig"
+      ],
+      "death_year": 1896,
+      "status": "died_before_opening",
+      "organization_ids": [
+        "organization:rw_court"
+      ],
+      "related_person_ids": [
+        "person:historical_rw_rwabugiri",
+        "person:historical_rw_kanjogera",
+        "person:historical_rw_musinga"
+      ],
+      "family_note_zh": "王室继承视作父子。英文条目称养子，未定生父。"
+    }
+  ]
+}
