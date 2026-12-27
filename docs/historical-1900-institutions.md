@@ -881,3 +881,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [传教会史](https://peresblancs.org/histoi1a.htm)与[教区沿革](https://www.catholic-hierarchy.org/diocese/dmwan.html)分列总会、代牧区与当地站点。跨地采用德属东非 `doa_bez_15`。[1901年手册印398页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n414/mode/1up)仅列姓氏 Huwiler，[瑞士历史辞典](https://hls-dhs-dss.ch/de/articles/009878)载布尔卡德·胡维勒1899至1904年回国养病。未合为驻站者。
 - [康特来信印116至119页](https://archive.org/details/mittheilungenvon14unse/page/119/mode/1up)及[卢旺达史印168至169、202页](https://francegenocidetutsi.org/ByanafasheRwandaHistory.pdf)所记首次会见月份存异。只确立1900年萨韦与扎扎设站，石造房屋按访问所见记载。
+
+### C105　布隆迪王廷与地方职役
+
+`gap:burundi` 组织、人物、里程碑及军事四表 `burundi_court.json` 增王廷1、附属法庭与王军2、各类首领及礼官等群体6、人物5、事件4、军事3。累计1507键，主体806、附属及场所597、其他104。人物992，事件623，技术556，军事329及另列舰档。
+
+- [Net Press 王国史](https://www.netpress.bi/hist/mzgi.htm)的 Ururimbi 是王廷上诉法庭，Sentare 见于各首领驻地，社区长老另有职权。[当地史专栏](https://www.yaga-burundi.com/mwezi-gisabo-roi/)补早年摄政和争位经过。基里马自述的王族血缘未接入亲属关系。
+- [当地殖民史](https://www.netpress.bi/hist/colale.htm)配合[Iwacu 的基甘达协议访谈](https://www.iwacu-burundi.org/du-passe-compose-au-futur-simple-vae-victis/)分开1899年遭焚、1900年战事及1903年议和。不录口述伤亡总数。里里库穆蒂马参与摄政是1908年继承后的事。

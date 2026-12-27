@@ -1,0 +1,122 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "binpm": "https://www.netpress.bi/hist/mzgi.htm",
+    "binpk": "https://www.britannica.com/place/Kingdom-of-Burundi",
+    "bib19": "https://archive.org/details/ldpd_in00033916084_000/page/n19/mode/1up",
+    "bica3": "https://shs.cairn.info/l-invention-de-l-afrique-des-grands-lacs--9782811104009-page-99?lang=fr",
+    "biva": "https://www.iwacu-burundi.org/du-passe-compose-au-futur-simple-vae-victis/",
+    "biy4": "https://www.yaga-burundi.com/traite-kiganda-histoire-accord-inegal/"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。王廷、附属法庭、地方职役群体及其武装分列。王族卫队未按每处拟造独立单位，后来的德方分地、1908年摄政不倒推。",
+  "organizations": [
+    {
+      "organization_id": "organization:bi_court",
+      "name_zh": "布隆迪王廷",
+      "name_original": "Cour du mwami",
+      "kind": "royal_court",
+      "scope_zh": "国王任命地方首领、主持大案上诉和播种节仪式。王室诸子与地方显贵参与议事。王权受到各地王族首领制约，乌松布拉德方驻站与内地王廷分立。",
+      "source_ids": [
+        "binpm",
+        "binpk",
+        "bib19",
+        "bica3"
+      ],
+      "location_note_zh": "穆拉姆维亚一带有王室领地及行宫，1899年遭焚。未定元旦所居。"
+    },
+    {
+      "organization_id": "organization:bi_ururimbi",
+      "name_zh": "王廷上诉法庭",
+      "name_original": "Ururimbi",
+      "kind": "court_of_appeal",
+      "scope_zh": "国王主持，Abanyarurimbi显贵协助，受理重大土地及牧业争议、首领冲突、杀人与长期仇争。",
+      "source_ids": [
+        "binpm"
+      ],
+      "parent_organization_id": "organization:bi_court",
+      "source_locator": "I.A"
+    },
+    {
+      "organization_id": "organization:bi_baganwa",
+      "name_zh": "巴甘瓦王族首领群体",
+      "name_original": "Baganwa",
+      "kind": "social_or_office_group",
+      "scope_zh": "在各地辖区分配土地和审理案件，居所设Sentare法庭。各首领有直属卫队，保有相当自主权。",
+      "source_ids": [
+        "binpm",
+        "binpk"
+      ],
+      "source_locator": "I.B"
+    },
+    {
+      "organization_id": "organization:bi_bashingantahe",
+      "name_zh": "巴欣甘塔赫地方长老",
+      "name_original": "Bashingantahe",
+      "kind": "social_or_office_group",
+      "scope_zh": "在各山丘社区调解产权、继承纠纷，主持地方仪式。审理时以名为intahe的短杖击地。",
+      "source_ids": [
+        "binpm"
+      ],
+      "source_locator": "I.A、I.D.2"
+    },
+    {
+      "organization_id": "organization:bi_baganuza",
+      "name_zh": "巴加努扎礼官",
+      "name_original": "Baganuza",
+      "kind": "social_or_office_group",
+      "scope_zh": "主持播种节准备工作，供应仪式用高粱等物品，并参加新王即位仪式。主要来自巴吉吉氏族。",
+      "source_ids": [
+        "binpm"
+      ],
+      "source_locator": "I.C.1"
+    },
+    {
+      "organization_id": "organization:bi_banyange_biru",
+      "name_zh": "王室丧葬礼官",
+      "name_original": "Banyange-Biru",
+      "kind": "social_or_office_group",
+      "scope_zh": "主持王室丧礼和守陵。国王陵寝守护者居Nkiko-Mugamba，王母陵寝守护者居Mwaro地方的Makamba。",
+      "source_ids": [
+        "binpm"
+      ],
+      "source_locator": "I.C.2"
+    },
+    {
+      "organization_id": "organization:bi_batware_nkebe",
+      "name_zh": "恩凯贝地方首领群体",
+      "name_original": "Batware Nkebe",
+      "kind": "social_or_office_group",
+      "scope_zh": "在王室领地以外的西部和东北部行使司法、征收和军事职权，定期到王廷议事及参与播种节。",
+      "source_ids": [
+        "binpm"
+      ],
+      "source_locator": "I.D.1"
+    },
+    {
+      "organization_id": "organization:bi_bishikira",
+      "name_zh": "比希基拉王领管事",
+      "name_original": "Bishikira",
+      "kind": "social_or_office_group",
+      "scope_zh": "分管中央地区王室庄园，尤其集中于穆拉姆维亚，征集劳力耕种和维护王室田地。",
+      "source_ids": [
+        "binpm"
+      ],
+      "source_locator": "I.D.1"
+    },
+    {
+      "organization_id": "organization:bi_badasigana",
+      "name_zh": "巴达西加纳王军",
+      "name_original": "Badasigana",
+      "kind": "royal_warriors",
+      "scope_zh": "当地主战者名号。王廷常备武士与地方王族卫队各有组织，名称不作为统一编制或总员数。",
+      "source_ids": [
+        "binpm",
+        "biva",
+        "biy4"
+      ],
+      "parent_organization_id": "organization:bi_court"
+    }
+  ]
+}

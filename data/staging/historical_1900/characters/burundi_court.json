@@ -1,0 +1,133 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "binpm": "https://www.netpress.bi/hist/mzgi.htm",
+    "binpc": "https://www.netpress.bi/hist/colale.htm",
+    "bib19": "https://archive.org/details/ldpd_in00033916084_000/page/n19/mode/1up",
+    "biy3": "https://www.yaga-burundi.com/mwezi-gisabo-roi/",
+    "bifm": "https://fr.wikipedia.org/wiki/Mwezi_IV_Gisabo",
+    "biw2": "https://en.wikipedia.org/wiki/Mwezi_IV_Gisabo",
+    "binpk": "https://www.britannica.com/place/Kingdom-of-Burundi",
+    "bibde": "https://www.iwacu-burundi.org/du-passe-compose-au-futur-simple-mwezi-gisabo-mort-ririkumutima-se-lance-a-la-conquete-du-pouvoir/",
+    "binpr": "https://www.infinite-women.com/women/ririkumutima/",
+    "biw5": "https://en.wikipedia.org/wiki/Ririkumutima",
+    "biva": "https://www.iwacu-burundi.org/du-passe-compose-au-futur-simple-vae-victis/",
+    "biy4": "https://www.yaga-burundi.com/traite-kiganda-histoire-accord-inegal/",
+    "biy0": "https://www.yaga-burundi.com/mwezi-gisabo-vs-missionnaires/"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。王廷、附属法庭、地方职役群体及其武装分列。王族卫队未按每处拟造独立单位，后来的德方分地、1908年摄政不倒推。",
+  "people": [
+    {
+      "person_id": "person:historical_bi_mwezi_gisabo",
+      "name_zh": "姆韦济四世·吉萨博",
+      "name_original": "Mwezi IV Gisabo",
+      "opening_office": {
+        "organization_id": "organization:bi_court",
+        "title_zh": "国王",
+        "title_original": "Mwami"
+      },
+      "career_to_opening_zh": "恩塔雷·鲁甘巴与维亚诺之子，幼年在恩迪维亚里耶摄政下即位。异母兄长特瓦雷雷耶争位，支持国王的王族在恩孔多获胜。成年后亲政，面临分立的王族及地方势力。拒绝与乌松布拉军站往来，1899年德军焚毁穆拉姆维亚王室围院。",
+      "source_ids": [
+        "binpm",
+        "binpc",
+        "bib19",
+        "biy3",
+        "bifm",
+        "biw2",
+        "binpk",
+        "bibde"
+      ],
+      "aliases": [
+        "Mwezi Kisabo",
+        "Bijoga",
+        "Mwezi IV Gisabo Bikata-Bijoga"
+      ],
+      "birth_approx": "1840",
+      "death_year": 1908,
+      "death_place_original": "Buhonga",
+      "related_person_ids": [
+        "person:historical_bi_ririkumutima",
+        "person:historical_bi_maconco"
+      ],
+      "date_note_zh": "当地通史及英文条目以1850年起算，法文作1852年，Borgerhoff追记约1840年，未定精确年。恩塔雷序数异说，按本名关联。",
+      "later_history_zh": "1903年基甘达协议后德方一度承认对手领地，又转而支持国王。1908年卒，子穆塔加·姆比基杰即位。"
+    },
+    {
+      "person_id": "person:historical_bi_ririkumutima",
+      "name_zh": "里里库穆蒂马",
+      "name_original": "Ririkumutima",
+      "opening_office": null,
+      "career_to_opening_zh": "1890年代中期嫁给姆韦济四世，深受信任。",
+      "source_ids": [
+        "bibde",
+        "binpr",
+        "biw5"
+      ],
+      "aliases": [
+        "Nidi Ririkumutima",
+        "Bizima bitazimiza Mwezi"
+      ],
+      "organization_ids": [
+        "organization:bi_court"
+      ],
+      "related_person_ids": [
+        "person:historical_bi_mwezi_gisabo"
+      ],
+      "death_month": "1917-07",
+      "death_place_original": "Mbuye",
+      "later_history_zh": "1908年姆韦济去世后进入摄政机构，并非元旦摄政者。传记表头记1917年7月28日卒，正文记29日，子女人数亦存异。"
+    },
+    {
+      "person_id": "person:historical_bi_kirima",
+      "name_zh": "基里马",
+      "name_original": "Kirima",
+      "opening_office": null,
+      "career_to_opening_zh": "来自布希，声称是恩塔雷·鲁甘巴与尼亚姆武拉之子，以此主张王位。本人所述血缘未经独立证实。",
+      "source_ids": [
+        "binpm",
+        "binpc",
+        "biva",
+        "biy4",
+        "bifm"
+      ],
+      "aliases": [
+        "Kilima"
+      ],
+      "later_history_zh": "1903年在德方支持下获布凯耶，反对姆韦济的权力。未将后续割地前推，亦不据法文维基直接认作国王异母兄弟。"
+    },
+    {
+      "person_id": "person:historical_bi_maconco",
+      "name_zh": "马孔科",
+      "name_original": "Maconco",
+      "opening_office": null,
+      "career_to_opening_zh": "贝嫩圭氏族，姆韦济的女婿，后反对岳父。当地关于冲突起因有征犬传说，未定决裂日。",
+      "source_ids": [
+        "binpm",
+        "binpc",
+        "biva",
+        "biy0",
+        "biy4"
+      ],
+      "related_person_ids": [
+        "person:historical_bi_mwezi_gisabo"
+      ],
+      "later_history_zh": "1903年在德方支持下获穆拉姆维亚。所获领地及承认均不前推。"
+    },
+    {
+      "person_id": "person:historical_bi_ntarugera",
+      "name_zh": "恩塔鲁盖拉",
+      "name_original": "Ntarugera",
+      "opening_office": null,
+      "career_to_opening_zh": "以军事指挥闻名的王族首领。1898年德军贝特在其辖地镇压反抗，未确定其本人参战身份或元旦是否续任。",
+      "source_ids": [
+        "binpm",
+        "binpc"
+      ],
+      "organization_ids": [
+        "organization:bi_baganwa"
+      ]
+    }
+  ]
+}

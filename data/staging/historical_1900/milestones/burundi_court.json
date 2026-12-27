@@ -1,0 +1,89 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "binpm": "https://www.netpress.bi/hist/mzgi.htm",
+    "biy3": "https://www.yaga-burundi.com/mwezi-gisabo-roi/",
+    "binpc": "https://www.netpress.bi/hist/colale.htm",
+    "biy0": "https://www.yaga-burundi.com/mwezi-gisabo-vs-missionnaires/",
+    "biva": "https://www.iwacu-burundi.org/du-passe-compose-au-futur-simple-vae-victis/",
+    "biy4": "https://www.yaga-burundi.com/traite-kiganda-histoire-accord-inegal/",
+    "bibde": "https://www.iwacu-burundi.org/du-passe-compose-au-futur-simple-mwezi-gisabo-mort-ririkumutima-se-lance-a-la-conquete-du-pouvoir/",
+    "binpr": "https://www.infinite-women.com/women/ririkumutima/",
+    "biw5": "https://en.wikipedia.org/wiki/Ririkumutima"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。王廷、附属法庭、地方职役群体及其武装分列。王族卫队未按每处拟造独立单位，后来的德方分地、1908年摄政不倒推。",
+  "records": [
+    {
+      "record_id": "history:bi_nkondo",
+      "name_zh": "恩孔多王位争夺战",
+      "date": "mid 19th century",
+      "organization_ids": [
+        "organization:bi_court"
+      ],
+      "scope_zh": "特瓦雷雷耶占据中部王室驻地，摄政携幼王南撤。鲁瓦沙与比罗里两王子援助，特瓦雷雷耶部在恩孔多战败。",
+      "source_ids": [
+        "binpm",
+        "biy3"
+      ],
+      "person_ids": [
+        "person:historical_bi_mwezi_gisabo"
+      ]
+    },
+    {
+      "record_id": "history:bi_muramvya",
+      "name_zh": "穆拉姆维亚王室围院被焚",
+      "date": "1899",
+      "organization_ids": [
+        "organization:bi_court"
+      ],
+      "scope_zh": "前往穆盖拉传教站的商队遇袭后，德方出兵，焚毁王室围院。",
+      "source_ids": [
+        "binpc",
+        "biy0"
+      ],
+      "person_ids": [
+        "person:historical_bi_mwezi_gisabo"
+      ]
+    },
+    {
+      "record_id": "history:bi_kiganda",
+      "name_zh": "基甘达协议",
+      "date": "1903-06-06",
+      "organization_ids": [
+        "organization:bi_court"
+      ],
+      "scope_zh": "在王子、顾问和穆盖拉传教士参与下议和。布凯耶归基里马，穆拉姆维亚归马孔科。Yaga另记6月3日经中间人同意协商，按当地通史及访谈以6日记协议。",
+      "source_ids": [
+        "binpc",
+        "biva",
+        "biy0",
+        "biy4"
+      ],
+      "person_ids": [
+        "person:historical_bi_mwezi_gisabo",
+        "person:historical_bi_kirima",
+        "person:historical_bi_maconco"
+      ]
+    },
+    {
+      "record_id": "history:bi_succession",
+      "name_zh": "姆韦济身后继承与摄政",
+      "date": "1908",
+      "organization_ids": [
+        "organization:bi_court"
+      ],
+      "scope_zh": "国王在布洪加去世，穆塔加·姆比基杰继位。里里库穆蒂马参与摄政，未将她认作新王生母。",
+      "source_ids": [
+        "bibde",
+        "binpr",
+        "biw5"
+      ],
+      "person_ids": [
+        "person:historical_bi_mwezi_gisabo",
+        "person:historical_bi_ririkumutima"
+      ]
+    }
+  ]
+}

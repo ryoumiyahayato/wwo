@@ -1,0 +1,50 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:burundi",
+  "sources": {
+    "binpm": "https://www.netpress.bi/hist/mzgi.htm",
+    "binpc": "https://www.netpress.bi/hist/colale.htm",
+    "biy0": "https://www.yaga-burundi.com/mwezi-gisabo-vs-missionnaires/",
+    "biva": "https://www.iwacu-burundi.org/du-passe-compose-au-futur-simple-vae-victis/"
+  },
+  "reference_scope_zh": "binpm、binpc 分别为布隆迪 Net Press 上的姆韦济统治史和德国殖民史。biy 为 Yaga 布隆迪史专栏，biva、bipd、bibde 为 Iwacu 当地访谈。bib18、bib19 为 Borgerhoff 1928年《Le Ruanda-Urundi》印17、18页。王廷、附属法庭、地方职役群体及其武装分列。王族卫队未按每处拟造独立单位，后来的德方分地、1908年摄政不倒推。",
+  "records": [
+    {
+      "record_id": "military:bi_prince_guards",
+      "name_zh": "王族属地卫队",
+      "date": "late 19th century",
+      "organization_id": "organization:bi_baganwa",
+      "scope_zh": "各王族首领设Urutorere rw’umuganwa守护首领和辖民。战时由有经验的王族指挥，例举恩塔鲁盖拉。未定各部军额。",
+      "source_ids": [
+        "binpm"
+      ],
+      "source_locator": "I.B"
+    },
+    {
+      "record_id": "military:bi_royal_warriors",
+      "name_zh": "王廷武士与穆拉姆维亚冲突",
+      "date": "1899",
+      "organization_id": "organization:bi_badasigana",
+      "scope_zh": "德方动用机枪，王室院落被毁。后人口述恩达戈死者数可信度不足，不录作兵力或损失。",
+      "source_ids": [
+        "binpc",
+        "biy0",
+        "biva"
+      ],
+      "organization_role": "defender",
+      "milestone_id": "history:bi_muramvya"
+    },
+    {
+      "record_id": "military:bi_eleven_days",
+      "name_zh": "穆拉姆维亚一带十一日战事",
+      "date": "1900-04-30/1900-05-10",
+      "organization_id": "organization:bi_badasigana",
+      "scope_zh": "据当地历史访谈，巴达西加纳武士保护国王，战事涉及Banga、Teza、Bukeye。起止日为回述，待同期报告。",
+      "source_ids": [
+        "biva"
+      ],
+      "organization_role": "defender"
+    }
+  ]
+}
