@@ -1,0 +1,19 @@
+task_ids	study_admin_ids	period	place	subject	amount	unit	scope_zh	printed_page	source
+cshapes_gw_571|cshapes_gw_561	2229|2230	1895-10-03	Nosop or Oup–Molopo	boundary			英国枢密令以东经20度与 Nosop 或 Oup 相交处起沿河至 Molopo 再循其河道，11月16日南侧并入开普。	179	https://archive.org/details/mapofafricabytr01hert/page/179/mode/1up
+cshapes_gw_571|cshapes_gw_561	2229|2230	1893_edition	Nosop, Oup, Hygap	dry_channels			布赖登称所绘河系多为干沟，雨后草长、洼地积水，非各支全年有水。	141	https://archive.org/details/guncamerainsouth00bryd/page/141/mode/1up
+cshapes_gw_571|cshapes_gw_561	2229|2230	1904_edition	Nossob basin	sand_ridges			帕萨格引弗朗索瓦所见河道附近长列沙脊，质疑一概归为风成沙丘。	554	https://archive.org/details/diekalahariversu00pass/page/554/mode/1up
+cshapes_gw_571	2229	1904_edition	east of Nossob	vegetation			向东树木渐密，Lehututu 以北以西有密林，不把邻地植被计入河界。	554	https://archive.org/details/diekalahariversu00pass/page/554/mode/1up
+cshapes_gw_571	2229	1904_edition	east of Nossob	pan_water			洼地多数仅雨季积水，湿时黏土成泥。	554	https://archive.org/details/diekalahariversu00pass/page/554/mode/1up
+cshapes_gw_571|cshapes_gw_561	2229|2230	1894	Molopo	flood			帕萨格述该年径流数周并漫岸，未定位至单一河段。	554	https://archive.org/details/diekalahariversu00pass/page/554/mode/1up
+cshapes_gw_571|cshapes_gw_561	2229|2230	1904_edition	Nossob–Molopo confluence	position_uncertain			当时制图主要凭询问，不能精确到两岸线。	559	https://archive.org/details/diekalahariversu00pass/page/559/mode/1up
+cshapes_gw_571|cshapes_gw_561	2229|2230	1904_journey	Nosop	channel			霍德森所达河段宽而干，河床中树木生长，未给出经纬。	58	https://archive.org/details/trekkinggreatth00nellgoog/page/n80/mode/1up
+cshapes_gw_571|cshapes_gw_561	2229|2230	1904_journey	Nosop	dry_pit			当地已掘较深水坑但无水，不能概括全河。	59	https://archive.org/details/trekkinggreatth00nellgoog/page/n81/mode/1up
+cshapes_gw_571|cshapes_gw_561	2229|2230	modern_description	Auob–Nossob	confluence_north_of_Twee_Rivieren	6	km	公园说明，现代位置参照。		https://www.sanparks.org/parks/kgalagadi/explore/natural-cultural-history
+cshapes_gw_571|cshapes_gw_561	2229|2230	modern_description	Nossob	episodic_runoff			异常大雨后短时流动，上段浅沙槽，至 Kameelsleep 附近下切钙结岩。		https://www.sanparks.org/parks/kgalagadi/explore/natural-cultural-history
+cshapes_gw_571	2229	modern_description	Polentswa	relict_channel			近 Grootbrak 一列洼地为古河道痕迹。		https://www.sanparks.org/parks/kgalagadi/explore/natural-cultural-history
+cshapes_gw_571	2229	undated	Kaspersdraai	well			地名故事称 Kasper Sanderson 在野瓜季暂居并掘井，今点在2232，年代不详。		https://www.sanparks.org/parks/kgalagadi/explore/natural-cultural-history/names-tell-a-story-2
+cshapes_gw_561	2230	undated	Dikbaardskolk	seasonal_hunting			地名故事记猎人在猎季驻此，非全年农牧记录。		https://www.sanparks.org/parks/kgalagadi/explore/natural-cultural-history/names-tell-a-story-2
+cshapes_gw_561	2230	1914	Auob	boreholes			公园概述系一战军用，另篇个别井名记1908年，均晚于开局。		https://www.sanparks.org/parks/kgalagadi/explore/natural-cultural-history
+cshapes_gw_561	2230	1908	Veertiende boorgat	borehole_sequence	14	ordinal	地名说明中该井序号，非井数合计。		https://www.sanparks.org/parks/kgalagadi/explore/natural-cultural-history/names-tell-a-story-2
+cshapes_gw_561	2230	after_WWI	Auob–Nossob	farm_survey_small	10200	ha	战后规划分区的地块规格，未作已耕面积。		https://www.sanparks.org/parks/kgalagadi/explore/natural-cultural-history
+cshapes_gw_561	2230	after_WWI	Auob–Nossob	farm_survey_large	12800	ha	另一档规划规格，未作已耕面积。		https://www.sanparks.org/parks/kgalagadi/explore/natural-cultural-history

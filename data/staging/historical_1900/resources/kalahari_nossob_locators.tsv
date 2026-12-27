@@ -1,0 +1,16 @@
+task_id	study_admin_id	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	source
+cshapes_gw_561	2230	945963	Unions End	SPNG	20.03065	-24.80361	2230;9422	今 Unions End 水点，名称及设施年代不前推。	https://www.geonames.org/945963/
+cshapes_gw_561	2230	1009930	Dikbaardskolk	SPNG	20.72339	-25.74448	2230;9422	Dikbaardskolk 水点，位于本区轮廓，季猎说无纪年。	https://www.geonames.org/1009930/
+cshapes_gw_561	2230	952653	Steenbokkop	SPNG	20.8124	-25.93539	2230;9422	Steenbokkop 水点，今类型不能证明1900年出水。	https://www.geonames.org/952653/
+cshapes_gw_561	2230	969633	Nossob	CMP	20.59661	-25.42178	9275;9426	Nossob 今营地，不以营地代整条河。	https://www.geonames.org/969633/
+cshapes_gw_561	2230	947203	Twee Rivieren	FRM	20.56667	-26.45	9273;9422	Twee Rivieren 在邻区，公园称实际汇流在北侧。	https://www.geonames.org/947203/
+cshapes_gw_561	2230	876939	Nosop	STMI	20.68333	-26.9	9273;9422	近莫洛波河口，今坐标不能重定历史河界。	https://www.geonames.org/876939/
+cshapes_gw_571	2229	999603	Groot Brak	LCTY	20.33333	-25.13333	9273;9422	近 Polentswa 古河道，不是汇流点实测坐标。	https://www.geonames.org/999603/
+cshapes_gw_571	2229	985472	Kwang	SPNG	20.53466	-25.29228	2232;9426	Kwang 水点在邻区。	https://www.geonames.org/985472/
+cshapes_gw_571	2229	991720	Kaspersdraai	SPNG	20.6893	-25.58798	2232;9426	Kaspersdraai 水点在邻区。	https://www.geonames.org/991720/
+cshapes_gw_571	2229	933884	Bogo Gobo	PPL	21.91667	-26.65	2232;9426	Bogo Gobo 聚落在邻区。	https://www.geonames.org/933884/
+cshapes_gw_571	2229	933632	Khuis	PPL	21.84	-26.654	2232;9426	Khuis 位于今博茨瓦纳一侧。	https://www.geonames.org/933632/
+cshapes_gw_571	2229	991082	Khuis	PPL	21.88333	-26.66667	9273;9422	另一 Khuis 位于今南非一侧。	https://www.geonames.org/991082/
+cshapes_gw_571	2232	933548	Lehututu	PPL	21.83	-23.915	2232;9426	Lehututu 当地耕牧取水资料，不向2229折算。	https://www.geonames.org/933548/
+cshapes_gw_571	2232	932984	Tshane	PPL	21.9	-24.03333	2232;9426	Tshane 同名村镇，非考察者所说井口坐标。	https://www.geonames.org/932984/
+cshapes_gw_571	2248	933580	Kokong Pan	PAN	23.10235	-24.35692	2248;9426	Kokong Pan，考察者从此西行。	https://www.geonames.org/933580/
