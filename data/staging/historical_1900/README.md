@@ -38,27 +38,29 @@
 
 [法属刚果分区](geography/french_congo_regions.tsv)按 Petit 第二卷 1902 年刊本列六区域、直属利伯维尔圈及九个附列名称，其中三个仅以括号列名，分圈或驻地待证。加蓬与刚果两幅共用一个总署，跨幅的 Loango 沿原书整组列一次，未按分幅复算。[1898 年学校](population/french_congo_schools_1898.tsv)按办学组织原序录 39 行，» 记零，跨幅联合键只对应一份原报。教区不作行政区。逐校表尾 57 所、正文 52 所、后出 Petit 转述 42 所均报 2,654 人，师资各栏照录，未将异文相加。[总表与利伯维尔](population/french_congo_returns.tsv)保留全辖人口估计上限及当地分项，近郊人数未算作城区实报。
 
+[阿哈加尔、阿杰尔与廷杜夫](geography/jurisdiction_candidates.tsv)各列一个实地范围，沿 519 项快照增至 522 项。3007、3004、2993 和市场 430 保留原图检索，不表明开局当地实控。加特沿奥斯曼原键，驻防与贾奈分列。[营地与绿洲](population/sahara_encampments.tsv)按原报保留帐篷数与持械能力，四项与 sahara_ahaggar_herds 同一来源，营地、家族、可持械人数不混作总人口。数字以原书约数计，同值两端不提高精度，空格未报。Tedjehé-n-Efis 有全组上限及三地内数，不能重复加总。廷杜夫房屋数记录在袭击以前，贾奈系六处合报。
+
 ## 当前进度摘要
 
 下表以 [工作明细](progress/work.tsv) 为限，按任务去重。身份行按至少一个领域计入调查或有据，须十个领域均完整才计完成。分领域行按该领域计。调查数包含有据数，有据数包含能定位的修改和未接入的候选。后出快照与待厘定范围不算新的开局政体。各行彼此有交集。
 
 | 范围 | 列入名录 | 已调查 | 至少部分有据 | 完成 |
 |---|---:|---:|---:|---:|
-| 所有任务 | 519 | 443 | 437 | 0 |
+| 所有任务 | 522 | 446 | 440 | 0 |
 | 开局政体 | 148 | 148 | 148 | 0 |
 | 后出快照与开局管辖对照 | 3 | 3 | 3 | 0 |
 | 开局地图管辖项 | 9 | 9 | 9 | 0 |
-| 待厘定范围 | 359 | 283 | 277 | 0 |
-| 政治 | 519 | 341 | 341 | 0 |
-| 人口 | 519 | 339 | 238 | 0 |
-| 资源 | 519 | 161 | 161 | 0 |
-| 产业 | 519 | 104 | 104 | 0 |
-| 经济 | 519 | 142 | 142 | 0 |
-| 交通 | 519 | 188 | 188 | 0 |
-| 组织 | 519 | 119 | 111 | 0 |
-| 人物 | 519 | 124 | 119 | 0 |
-| 科技 | 519 | 80 | 80 | 0 |
-| 军事 | 519 | 117 | 105 | 0 |
+| 待厘定范围 | 362 | 286 | 280 | 0 |
+| 政治 | 522 | 345 | 345 | 0 |
+| 人口 | 522 | 342 | 241 | 0 |
+| 资源 | 522 | 163 | 163 | 0 |
+| 产业 | 522 | 104 | 104 | 0 |
+| 经济 | 522 | 144 | 144 | 0 |
+| 交通 | 522 | 190 | 190 | 0 |
+| 组织 | 522 | 121 | 113 | 0 |
+| 人物 | 522 | 126 | 121 | 0 |
+| 科技 | 522 | 81 | 81 | 0 |
+| 军事 | 522 | 118 | 106 | 0 |
 
 下级地区参考 6,531 条中，1,278 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。另计汉堡与符腾堡[工会驻址](organizations/civic_affiliations.json)，密歇根、威斯康星、俄亥俄及加利福尼亚四州矿区和阿根廷[圣克鲁斯牧业](resources/argentina_santa_cruz_stock.tsv)。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
 统计分区参考 1,470 条中，245 条对应已开展的分项调查，0 条完成。西班牙[四十省年龄性别](population/spain_1900_provincial_age.tsv)和[四十九省婚姻与读写](population/spain_1900_provincial_social.tsv)同时列出下级行政区和统计分区原键，两个名录重合。人口范围表保留原统计父级，现行社会分布已分省。苏格兰 33 个民政郡按[原报盖尔语](population/scotland_1901_gaelic.tsv)和[城乡表](population/scotland_1901_residence.tsv)登记，只计统计分区。历史郡、市和民政郡界不直接互代。威尔士[五郡同界人口](population/wales_1901_county_scopes.tsv)与[语言原表](population/wales_1901_language.tsv)采用历史郡键，行政区和统计分区重合。旧分配见 c8faa66 同名 v46 快照。西班牙加的斯省[在场人数与休达分报](population/spain_african_possessions.tsv)另列，省级统计与行政身份使用不同键。菲律宾的六省和苏里高统计区均有[同名省域对读](geography/philippines_provinces.tsv)及[战后分项](population/philippines_1903_returns.tsv)。[两省市镇](population/philippines_1903_municipalities.tsv)不纳入元旦政区计数。爪哇、马都拉 17 个统计区新增[原报职业](population/java_madoera_occupations_1900.tsv)及[驻地人口](population/java_madoera_seats_1900.tsv)，17 区只在统计分区中计一次。
