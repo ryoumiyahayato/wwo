@@ -1,0 +1,11 @@
+task_id	year	place	board	revenue_gbp	expenditure_gbp	source
+cshapes_gw_950	1898	Suva	town	1603	1600	https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	Levuka	town	980	976	https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	Suva	school	726	722	https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	Levuka	school	546	520	https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	Suva|Levuka	total	3855	3818	https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1899	Suva	town	1710	1639	https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	Levuka	town	1511	1511	https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	Suva	school	759	716	https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	Levuka	school	548	560	https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	Suva|Levuka	total	4528	4426	https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up

@@ -1,0 +1,14 @@
+task_id	mode	location	relation	miles	details	source
+cshapes_gw_911	steam_launch	Fly	gt	500	汽艇通航下限，原报全河上溯至英德界约620英里，潮汐上达120至140英里	https://archive.org/details/colonial-office-list-1900/page/n91/mode/1up
+cshapes_gw_911	steam_launch	Purari	reported	120	汽艇通航里程	https://archive.org/details/colonial-office-list-1900/page/n91/mode/1up
+cshapes_gw_911	port_of_entry	Port Moresby			入口便利，避风港，有货运码头，淡水条件差	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	port_of_entry	Samarai			有锚地及货运码头，矿工和采珠者补给，取水不便	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	port_of_entry	Daru			西部港口，托雷斯海峡珠母贝船常到	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	steamer	Sydney > Port Moresby > Samarai > Solomon Islands > Sydney			定期商轮，未记班次	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	schooner	Cooktown			来自该港的商船，未指明到港	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	schooner	Thursday Island			来自该港的商船，未指明到港	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	cutter_or_lugger	coast and islands			沿海岛际小船，常由当地船员全员操作	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	small_boat	west of Yule Island			西南季风期因缺屏障礁航行较难	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	small_boat	east of Yule Island			沿海多有掩护，港口锚地较多	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	track	north–south			已有纵贯小径，未修碎石路，内陆步行	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	horse	central district			多条小径可骑马	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up

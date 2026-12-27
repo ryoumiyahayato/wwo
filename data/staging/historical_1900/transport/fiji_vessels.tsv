@@ -1,0 +1,9 @@
+task_id	year	basis	owners	vessels	tonnage	source
+cshapes_gw_950	1898	Suva_Levuka_register_Dec31	all	9	481	https://archive.org/details/colonial-office-list-1900/page/n178/mode/1up
+cshapes_gw_950	1898	seagoing_certificates	all	285	3410	https://archive.org/details/colonial-office-list-1900/page/n178/mode/1up
+cshapes_gw_950	1898	seagoing_certificates	Europeans	111	1870	https://archive.org/details/colonial-office-list-1900/page/n178/mode/1up
+cshapes_gw_950	1898	seagoing_certificates	natives	174	1540	https://archive.org/details/colonial-office-list-1900/page/n178/mode/1up
+cshapes_gw_950	1899	Suva_Levuka_register_Dec31	all	6	399	https://archive.org/details/ldpd_11897910_001/page/n242/mode/1up
+cshapes_gw_950	1899	seagoing_certificates	all	174	1910	https://archive.org/details/ldpd_11897910_001/page/n242/mode/1up
+cshapes_gw_950	1899	seagoing_certificates	Europeans	70	992	https://archive.org/details/ldpd_11897910_001/page/n242/mode/1up
+cshapes_gw_950	1899	seagoing_certificates	natives	104	918	https://archive.org/details/ldpd_11897910_001/page/n242/mode/1up

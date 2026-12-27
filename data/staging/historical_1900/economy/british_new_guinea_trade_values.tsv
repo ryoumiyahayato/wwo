@@ -1,0 +1,8 @@
+task_id	period	goods	scope	relation	value	unit	source
+cshapes_gw_911	1897	gold	customs_declared_for_export	gt	25000	GBP	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	1898	gold	customs_declared_for_export	eq	25600	GBP	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	1897	pearl_shell	exports	eq	6000	GBP	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	undated	sandalwood	annual_mean_exports	approx	5000	GBP	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	1897	all	customs_imports_plus_exports	approx	96000	GBP	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	1898	all	customs_imports_plus_exports	approx	97000	GBP	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	1900_list	ad_valorem	tariff	le	10	percent	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up

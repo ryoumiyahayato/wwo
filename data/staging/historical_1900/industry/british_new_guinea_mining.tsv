@@ -1,0 +1,5 @@
+task_id	period	place	product	measure	low	high	unit	reported_value_gbp	scope	source
+cshapes_gw_911	1900_list	British New Guinea	gold	miners	100	800	people		不同时期人数，主要采砂金	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	1900_list	Sudest Island	gold	reef_mining_companies_reported	1	1	company		已有企业开采脉金，企业名未列	https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up
+cshapes_gw_911	1899-1900	British New Guinea	gold	annual_return	3920	3920	oz	22130	独立年度块，未明示产量或出口	https://archive.org/details/ldpd_11897910_001/page/n119/mode/1up
+cshapes_gw_911	1899-1900	British New Guinea	quartz	annual_return	208	208	tons	29986	独立年度块，未明示产量或出口	https://archive.org/details/ldpd_11897910_001/page/n119/mode/1up

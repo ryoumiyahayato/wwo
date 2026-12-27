@@ -1,0 +1,7 @@
+task_id	unit	period	measure	low	high	denomination	basis	source
+cshapes_gw_950	Fiji	1900_list	net_in_kind_tax	15000	19000	GBP	17省议定全年定额，由省议会分至区，区议会分村，省区记账，超额退现	https://archive.org/details/colonial-office-list-1900/page/n178/mode/1up
+cshapes_gw_950	Fiji	1898	cash_refunds	8241	8241	GBP	超额退现	https://archive.org/details/colonial-office-list-1900/page/n178/mode/1up
+cshapes_gw_950	Fiji	1899	cash_refunds	18684	18684	GBP	超额退现	https://archive.org/details/ldpd_11897910_001/page/n242/mode/1up
+cshapes_gw_950	Suva|Levuka	Ordinance 16 of 1883	general_rate_cap		1	shilling_per_GBP	按房地财产估值	https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	Suva|Levuka	Ordinance 16 of 1883	special_rate_cap		1	shilling_per_GBP	另征特别税上限	https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	Suva|Levuka	Ordinance 16 of 1883	grant_ceiling		20	percent	按上年度普通税收入的五分之一计，从一般财政酌拨	https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up

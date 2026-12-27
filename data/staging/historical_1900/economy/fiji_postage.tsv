@@ -1,0 +1,9 @@
+task_id	service	destination	rate_pence	basis	source
+cshapes_gw_950	letters	UK|India|selected_colonies	1	half_oz	https://archive.org/details/ldpd_11897910_001/page/n244/mode/1up
+cshapes_gw_950	letters	Australian_colonies|New_Zealand	2	half_oz	https://archive.org/details/ldpd_11897910_001/page/n244/mode/1up
+cshapes_gw_950	letters	other_Postal_Union	2.5	half_oz	https://archive.org/details/ldpd_11897910_001/page/n244/mode/1up
+cshapes_gw_950	letters	town	1	half_oz	https://archive.org/details/ldpd_11897910_001/page/n244/mode/1up
+cshapes_gw_950	letters	country	2	half_oz	https://archive.org/details/ldpd_11897910_001/page/n244/mode/1up
+cshapes_gw_950	newspapers	internal	1	newspaper	https://archive.org/details/ldpd_11897910_001/page/n244/mode/1up
+cshapes_gw_950	parcel	UK	12	first_lb	https://archive.org/details/ldpd_11897910_001/page/n244/mode/1up
+cshapes_gw_950	parcel	UK	8	additional_lb	https://archive.org/details/ldpd_11897910_001/page/n244/mode/1up

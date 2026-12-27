@@ -1,0 +1,9 @@
+task_id	mode	route	days_low	days_high	description	source
+cshapes_gw_950	steamer	Fiji–Sydney	5	8	每月三至四次，糖季另有增班	https://archive.org/details/ldpd_11897910_001/page/n244/mode/1up
+cshapes_gw_950	steamer	Fiji–Auckland	4	4	每两周，衔接旧金山邮班	https://archive.org/details/ldpd_11897910_001/page/n244/mode/1up
+cshapes_gw_950	steamer	Sydney–Suva–Vancouver			1900年卷称1893年底起在苏瓦停靠，1901年卷不再提及	https://archive.org/details/colonial-office-list-1900/page/n180/mode/1up
+cshapes_gw_950	mail	England–Sydney–Fiji	50	50	信件约需日数	https://archive.org/details/colonial-office-list-1900/page/n180/mode/1up
+cshapes_gw_950	mail	England–San Francisco–Fiji	31	31	信件约需日数	https://archive.org/details/colonial-office-list-1900/page/n180/mode/1up
+cshapes_gw_950	mail	England–Vancouver–Fiji	31	31	1900年卷信件约需日数	https://archive.org/details/colonial-office-list-1900/page/n180/mode/1up
+cshapes_gw_950	telephone	Suva–Ba			已建120英里，拟由政府、Colonial Sugar Refining Company及Union Steamship Company共管维护	https://archive.org/details/colonial-office-list-1900/page/n180/mode/1up
+cshapes_gw_950	inter_island	Fiji			帆船、汽艇及岛际轮船	https://archive.org/details/colonial-office-list-1900/page/n180/mode/1up

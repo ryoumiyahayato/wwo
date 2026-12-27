@@ -1,0 +1,17 @@
+task_id	year	product	quantity	unit	value_gbp	reading	source
+cshapes_gw_950	1898	distilled_spirit	111088	gallons	13886		https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	peanuts	163	tons	2615		https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	maize	23960	bushels	2473		https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	pearl_shell	34	tons	2329		https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	beche_de_mer	32	tons	1876		https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	coconuts	7834	sacks	1749		https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	turtle_shell	1714	lb	1218		https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1898	cotton	18	tons	820		https://archive.org/details/colonial-office-list-1900/page/n179/mode/1up
+cshapes_gw_950	1899	distilled_spirit	132440	gallons	16843		https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	peanuts	220	tons	3182		https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	maize	13660	bushels		货值末位缺墨	https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	pearl_shell		tons	3092	吨数个位缺墨	https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	beche_de_mer	37	tons	2344		https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	coconuts	8247	sacks	1726		https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	turtle_shell	1441	lb	1116		https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
+cshapes_gw_950	1899	vanilla	10	cwt	1050		https://archive.org/details/ldpd_11897910_001/page/n243/mode/1up
