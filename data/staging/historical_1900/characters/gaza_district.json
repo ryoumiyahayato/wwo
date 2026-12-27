@@ -44,9 +44,10 @@
       "name_zh": "安东尼奥·特林达德·多斯桑托斯",
       "name_original": "Antonio Trindade dos Santos",
       "opening_office": null,
-      "career_to_opening_zh": "1897年接替巴蒂斯塔·德卡瓦略，随辅助队开路，军报附表列其参与四战。",
+      "career_to_opening_zh": "1897年接替巴蒂斯塔·德卡瓦略，随辅助队开路，军报附表列其参与四战。3月19日戈梅斯·达科斯塔转往马蒂巴内时，他已留任伊布拉伊莫哨长。",
       "source_ids": [
         "ancam156",
+        "ancam157",
         "ancam158"
       ],
       "dated_office": {
@@ -54,7 +55,8 @@
         "organization_id": "organization:mz_namarrais_auxiliaries",
         "title_zh": "授衔中尉",
         "title_original": "Tenente graduado de infantaria"
-      }
+      },
+      "identity_note_zh": "戈梅斯·达科斯塔军报第151至153页记同一辅助队中尉的接任、留守与姓名。尼亚萨公司1899年职员同姓氏，未并入。"
     },
     {
       "person_id": "person:historical_mz_mascarenhas_galvao",

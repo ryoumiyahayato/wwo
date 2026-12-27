@@ -13,7 +13,11 @@
     "mph": "https://archive.org/details/handbkportuguesenyasaland",
     "mn335": "https://archive.org/details/companhiadenyas00vilhgoog/page/n335/mode/1up",
     "mpn240": "https://archive.org/details/portuguesenyass00edgcgoog/page/n240/mode/1up",
-    "mpn241": "https://archive.org/details/portuguesenyass00edgcgoog/page/n241/mode/1up"
+    "mpn241": "https://archive.org/details/portuguesenyass00edgcgoog/page/n241/mode/1up",
+    "mn252": "https://archive.org/details/companhiadenyas00vilhgoog/page/n252/mode/1up",
+    "mn329": "https://archive.org/details/companhiadenyas00vilhgoog/page/n329/mode/1up",
+    "ancam157": "https://archive.org/details/acampanhacontra00ultrgoog/page/n157/mode/1up",
+    "ancam158": "https://archive.org/details/acampanhacontra00ultrgoog/page/n158/mode/1up"
   },
   "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。英书含公司推介文字，依实际记述分别列观察、采样、化验、工程选址及设备发运。未将公司人员早年职务顺延为元旦现职。mnsoc2为里斯本地理学会会史。",
   "people": [
@@ -91,22 +95,6 @@
       }
     },
     {
-      "person_id": "person:historical_mz_trindade_santos",
-      "name_zh": "特林达德·多斯桑托斯",
-      "name_original": "Trindade dos Santos",
-      "opening_office": null,
-      "career_to_opening_zh": "1899年从梅多赴姆塔里卡征募搬运工。",
-      "source_ids": [
-        "mn334"
-      ],
-      "dated_office": {
-        "year": 1899,
-        "organization_id": "organization:mz_companhia_niassa",
-        "title_zh": "公司职员",
-        "title_original": "funcionário"
-      }
-    },
-    {
       "person_id": "person:historical_mz_spilsbury",
       "name_zh": "A·G·斯皮尔斯伯里",
       "name_original": "A. G. Spilsbury",
@@ -179,6 +167,29 @@
       "credentials": [
         "F.C.S."
       ]
+    }
+  ],
+  "unresolved_assignments": [
+    {
+      "name_zh": "特林达德·多斯桑托斯",
+      "name_original": "Trindade dos Santos",
+      "career_to_opening_zh": "1899年从梅多赴姆塔里卡征募搬运工。",
+      "source_ids": [
+        "mn334",
+        "mn252",
+        "mn329",
+        "ancam157",
+        "ancam158"
+      ],
+      "dated_office": {
+        "year": 1899,
+        "organization_id": "organization:mz_companhia_niassa",
+        "title_zh": "公司职员",
+        "title_original": "funcionário"
+      },
+      "possible_person_id": "person:historical_mz_trindade_santos",
+      "assignment_id": "history:mz_niassa_trindade_assignment",
+      "identity_note_zh": "维列纳第321页未记名及军衔。第239页记姆塔里卡曾接待此姓来客，第316页称同姓公司职员为上尉，曾用23天从湖区行抵海岸。后两事均未明载为1899年征募之行。1897年戈梅斯·达科斯塔麾下同姓授衔中尉驻伊布拉伊莫，地点、职务及所属机构均不同，未见晋升或转任公司记录，暂不确定是否同一人。"
     }
   ]
 }

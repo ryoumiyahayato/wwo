@@ -909,3 +909,8 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [乌吉吉编成](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n347/mode/1up)与[乌松布拉派遣人员](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up)分列。[康特印330页](https://archive.org/details/caputnilieineemp00kanduoft/page/n363/mode/1up)明确分站长和来访区长身份。乌吉吉和乌松布拉商号拼法不同，未据此新增企业。
 - C102 人物、C103 技术据[1900年10月20日信印122页](https://archive.org/details/mittheilungenvon14unse/page/122/mode/1up)补卡巴雷辖地旁证和贝格弗里登观测起月疑点。最早报告时间与后出推算观察期可能不符。
+
+### C109　莫桑比克任职疑名与大湖驻点
+
+- `characters/gaza_district.json` 据[军报印152页](https://archive.org/details/acampanhacontra00ultrgoog/page/n157/mode/1up)补安东尼奥·特林达德·多斯桑托斯任伊布拉伊莫哨长。`characters/nyassa_survey.json` 将同键的[1899年征募差事](https://archive.org/details/companhiadenyas00vilhgoog/page/n334/mode/1up)改存为一项未决任职。另两处同姓来客与公司上尉不足证明转任和晋升。累计人物条由1000改为999，键仍999，未断定同人或异人。
+- `organizations/rwanda_white_fathers.json` 的萨韦教站沿用 `rw_save`，地点由父区细化到 `rw_isavi`。`organizations/burundi_stations.json` 的乌松布拉分站仅另引德方初驻地 `bi_kajaga`，正式驻站仍为 `bi_usumbura`。鲁蒙盖、穆亚加和穆盖拉教站已有同名地键，Kawanga 未作独立机构。

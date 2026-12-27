@@ -65,7 +65,8 @@
       "place_ref": "bi_usumbura",
       "parent_organization_id": "organization:ea_ujiji",
       "trade_directory_note_zh": "同地列Michalirides Stavros商行，见印404页。",
-      "date_note_zh": "1896年卡贾加初驻与迁往乌济盖的回述和本次正式设站区分。Borgerhoff所记1899年迟于康特来访，不用于初设年。"
+      "date_note_zh": "1896年卡贾加初驻与迁往乌济盖的回述和本次正式设站区分。Borgerhoff所记1899年迟于康特来访，不用于初设年。",
+      "earlier_presence_place_ref": "bi_kajaga"
     },
     {
       "organization_id": "organization:ea_rutschugi",
