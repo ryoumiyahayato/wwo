@@ -1,0 +1,15 @@
+task_id	locality	work	period	item	amount_low	amount_high	unit	printed_page	source
+cshapes_gw_565	Marienthal	Dammarbeit	day	Fleisch	1	1	Pfd	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Dammarbeit	day	Mehl_oder_Reis	1	1	Pfd	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Dammarbeit	day	Kaffee	80	80	g	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Dammarbeit	week	Tabak	2	2	Platten	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Dammarbeit	week	Streichhölzer				177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Dammarbeit	week	Salz				177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Farmarbeiter	day	Mehl_oder_Reis	1.5	1.5	Pfd	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Farmarbeiter	day	abgerahmte_Milch	2	2	Liter	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Farmarbeiter	week	Kaffee	1	1	Pfd	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Farmarbeiter	week	Tabak	1	2	Platten	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Spitzkoppjes	Farmarbeiter_F	unknown	Reis	1	1	Pfd	192	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n205/mode/1up
+cshapes_gw_565	Spitzkoppjes	Farmarbeiter_F	unknown	Mehl	0.5	0.5	Pfd	192	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n205/mode/1up
+cshapes_gw_565	Spitzkoppjes	Farmarbeiter_F	unknown	Kaffee	0.1	0.1	Pfd	192	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n205/mode/1up
+cshapes_gw_565	Spitzkoppjes	Farmarbeiter_F	unknown	Zucker	0.1	0.1	Pfd	192	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n205/mode/1up

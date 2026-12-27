@@ -1,0 +1,28 @@
+task_id	locality	occupation_group	period	meals_extra	low_Pf	high_Pf	printed_page	source
+cshapes_gw_565	Okahandja	Arbeit	day	yes	100	200	173	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up
+cshapes_gw_565	Otyiosazu	Arbeiter_E	day	yes	100	100	174	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n187/mode/1up
+cshapes_gw_565	Otyiosazu	Wagentreiber	day	?	250	250	174	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n187/mode/1up
+cshapes_gw_565	Marienthal	Ochsentreiber	month	yes	4000	4000	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Ochsenleiter_und_Wächter	month	yes	1000	1000	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	Arbeiter	month	yes	1500	1500	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Gokhas	Arbeit	day	yes	50	50	178	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up
+cshapes_gw_565	Keetmanshoop	Arbeiter_F	day	yes	100	100	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Keetmanshoop	Arbeiter_W	day	?	500	2000	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	Arbeiter_E	day	yes	150	150	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	Wagentreiber_E	month	yes	5000	5000	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	Wagenleiter_E	month	yes	2500	2500	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	Akkord_W	day	?	750	2000	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Bethanien	Arbeiter_F	day	yes	100	150	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
+cshapes_gw_565	Berseba	Arbeit	day	yes	50	200	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
+cshapes_gw_565	Kap Cross	Aufseher_und_Handwerker_mean	month	?	30000	30000	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	übrige_Arbeiter_W	month	?	10000	10000	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	Arbeiter_F	month	?	2000	2000	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Spitzkoppjes	Arbeit_F	month	yes	1000	3000	192	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n205/mode/1up
+cshapes_gw_565	Franzfontein	Ort	day	yes	100	100	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
+cshapes_gw_565	Franzfontein	Ort	day	no	200	200	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
+cshapes_gw_565	Franzfontein	Reisen	day	yes	100	150	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
+cshapes_gw_565	Waterberg	Viehhirte_oder_Arbeiter_long	month	yes	500	2000	201	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n214/mode/1up
+cshapes_gw_565	Waterberg	Viehhirte_oder_Arbeiter_short	day	yes	100	100	201	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n214/mode/1up
+gap:walvis_bay	Walfischbai	Entladen_der_Schiffe	day	yes	250	250	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
+gap:walvis_bay	Walfischbai	sonstige_Arbeiten	day	yes	100	100	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
+gap:walvis_bay	Walfischbai	Dienstmädchen	month	?		1500	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
