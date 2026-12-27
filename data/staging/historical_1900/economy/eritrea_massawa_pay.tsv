@@ -1,0 +1,12 @@
+task_id	period	area	subject	amount	unit	scope_zh	page	pagination	source
+cshapes_gw_531	1902_account	Erythrea	unskilled local	1–3	francs/day	原报按工种兼来源分，不推全员均值。	520	print	https://archive.org/details/sportingtripthr00powe/page/520/mode/1up
+cshapes_gw_531	1902_account	Erythrea	skilled European	7–8	francs/day	原报分组。	520	print	https://archive.org/details/sportingtripthr00powe/page/520/mode/1up
+cshapes_gw_531	1902_account	Erythrea	crops and cattle	2–3	percent of annual value	货币征收，原为谷物或牲畜实物。另有酒销、携枪和行业执照。	520	print	https://archive.org/details/sportingtripthr00powe/page/520/mode/1up
+cshapes_gw_531	1899	Erythrea	imports	9009000	francs	约五分之一来自意大利。	520	print	https://archive.org/details/sportingtripthr00powe/page/520/mode/1up
+cshapes_gw_531	1899	Erythrea	imports equivalent	360360	GBP	原报约折。	520	print	https://archive.org/details/sportingtripthr00powe/page/520/mode/1up
+cshapes_gw_531	1899	Erythrea	exports	1628000	francs	全殖民地出口。	521	print	https://archive.org/details/sportingtripthr00powe/page/521/mode/1up
+cshapes_gw_531	1899	Erythrea	exports equivalent	65120	GBP	原报约折。	521	print	https://archive.org/details/sportingtripthr00powe/page/521/mode/1up
+cshapes_gw_531	1900_pilot	Massawa	water	10	shillings/ton	承包商供船水价。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up
+cshapes_gw_531	1900_pilot	Massawa	provisions			可买牛肉、山羊肉、禽、鱼，蔬菜丰富。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up
+cshapes_gw_531	1900_pilot	Massawa	exports			内地商队象牙、树胶、皮张及少量黄金，不等同区内开采量。	186	print	https://archive.org/details/redseaadenpilot1900/page/186/mode/1up
+cshapes_gw_531	1900_pilot	Massawa	imports			小麦、英印匹头。	186	print	https://archive.org/details/redseaadenpilot1900/page/186/mode/1up

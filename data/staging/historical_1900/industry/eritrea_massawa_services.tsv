@@ -1,0 +1,6 @@
+task_id	period	area	subject	amount	unit	scope_zh	page	pagination	source
+cshapes_gw_531	1900_pilot	Makullu–Taoualoud	reservoir supply	4	miles	村与岛约距，非管线测长，另有城西蓄水池。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up
+cshapes_gw_531	1900_pilot	Massawa naval arsenal	condenser	10	tons water/day	单机约产能。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up
+cshapes_gw_531	1900_pilot	Massawa town	condenser	10	tons water/day	城内另一部，约产能。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up
+cshapes_gw_531	1900_pilot	Massawa	coal in store	3000–4000	tons	通常库存，非矿产。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up
+cshapes_gw_531	1900_pilot	Massawa	coal supplied by lighters	200	tons/day	驳船补给能力，非每日实绩。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up

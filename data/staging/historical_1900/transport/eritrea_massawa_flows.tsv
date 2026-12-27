@@ -1,0 +1,15 @@
+task_id	period	area	subject	amount	unit	scope_zh	page	pagination	source
+cshapes_gw_531	1899	Italy direct	monthly mail steamers	3669	tons	意大利直航月邮轮进口货物。	520	print	https://archive.org/details/sportingtripthr00powe/page/520/mode/1up
+cshapes_gw_531	1899	Aden	weekly Italian packet	3403	tons	欧洲和印度货。	520	print	https://archive.org/details/sportingtripthr00powe/page/520/mode/1up
+cshapes_gw_531	1899	Erythrea	other cargo boats	5489	tons	十艘英国与另三艘欧洲货船。	521	print	https://archive.org/details/sportingtripthr00powe/page/521/mode/1up
+cshapes_gw_531	1899	Suez; Aden	Khedivial Company	1642	tons	原报三十四艘次。	521	print	https://archive.org/details/sportingtripthr00powe/page/521/mode/1up
+cshapes_gw_531	1899	Cardiff	British ship	4500	tons	一艘运煤，和其他船舶行有无重合未定。	521	print	https://archive.org/details/sportingtripthr00powe/page/521/mode/1up
+cshapes_gw_531	1900_pilot	Massawa–Naples	Florio-Rubattino	1	week interval	通信班次，非1899直航进口量。	186	print	https://archive.org/details/redseaadenpilot1900/page/186/mode/1up
+cshapes_gw_531	1900_pilot	Massawa–Aden	Florio-Rubattino	1	week interval	接印度邮船，另有英国小轮。	186	print	https://archive.org/details/redseaadenpilot1900/page/186/mode/1up
+cshapes_gw_531	1900_pilot	Massawa–Asab; Perim	submarine cable			自 Ras Mudir 以南入海。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up
+cshapes_gw_531	1900_pilot	Jerrar	wooden piers	2	piers	西北港汊，未明确端点水深。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up
+cshapes_gw_531	1900_pilot	Jerrar	stone jetties	3	jetties	南侧，另有木制水管栈桥和煤栈桥。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up
+cshapes_gw_531	1900_pilot	Seraglio	pier works			西北木制水管栈桥，东北石栈桥在扩建。	185	print	https://archive.org/details/redseaadenpilot1900/page/185/mode/1up
+cshapes_gw_531	1900	Massowah–Sahati	open for traffic	27	km	原报亦称17英里，明示本年仅此段通行，未称始通年。	521	print	https://archive.org/details/sportingtripthr00powe/page/521/mode/1up
+cshapes_gw_531	1900	Sahati–Asmara	road distance	85	km	原报53英里，筑路只达 Sabargouma。	521	print	https://archive.org/details/sportingtripthr00powe/page/521/mode/1up
+cshapes_gw_531	1900_account	Asmara–Adi Quala	distance	95	km	约60英里，边境最后意方驻站。	521	print	https://archive.org/details/sportingtripthr00powe/page/521/mode/1up

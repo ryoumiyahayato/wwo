@@ -1,0 +1,14 @@
+task_id	place	month	pressure_mean_in_11y	temp_mean_F_6y	temp_max_F_3y	temp_min_F_3y	rh_1y	clouds_tenths_3y	rain_in_11y	wet_days_3y	hourly_velocity_raw	n_days_6y	ne_days_6y	e_days_6y	se_days_6y	s_days_6y	sw_days_6y	w_days_6y	nw_days_6y	calm_days_6y	gale_days_6y	fog_days_6y	page	pagination	source
+cshapes_gw_531	Massawa	01	29.98	78	92	66	55	6	1.62	6	3	8	8	4	1	0	1	4	3	2	0	0	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	02	29.93	78	93	66	84	5	0.79	6	2	7	5	4	1	1	1	4	3	2	0	0	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	03	29.88	81	95	68	80	5	0.66	7	2	10	10	3	1	1	1	0	4	1	0	0	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	04	29.85	85	97	71	79	5	0.07	3	2	11	8	4	0	0	0	2	1	4	0	0	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	05	29.82	86	104	77	63	3	0.46	2	3	17	3	0	3	1	0	1	2	4	0	0	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	06	29.72	92	106	77	52	2	0.00	0	2	8	4	3	3	1	1	6	2	2	-	-	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	07	29.71	94	108	85	59	3	0.12	0	2	11	5	4	5	1	0	2	2	1	-	-	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	08	29.70	94	109	84	49	3	0.20	0	2	6	10	4	5	6	0	0	0	0	-	-	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	09	29.76	92	106	66(?)	52	2	0.26	1	2	8	13	0	1	8	0	0	0	0	-	-	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	10	29.87	90	98	77	69	1	0.32	0	2	7	9	1	1	11	2	0	0	0	-	-	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	11	29.94	83	95	75	68	4	0.62	2	2	7	7	2	5	3	0	4	1	1	0	0	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	12	29.97	80	91		73	3	2.00	3	2	7	6	3	5	3	1	4	2	0	0	0	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
+cshapes_gw_531	Massawa	means_totals	29.84	86	109	66	63	4	7.12	30	3	107	88	32	31	36	7	27	20	17	-	-	480	print	https://archive.org/details/redseaadenpilot1900/page/480/mode/1up
