@@ -1,0 +1,307 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "施内第7至8、117、141至143、152至153、160至161页，哈尔第56至58、78及89页，年报、年鉴及地方史分清代理、调派、抵达和前职。",
+  "source_notes_zh": "ra加印刷页码为Sack及Clark编译的历年报告。sc为施内1904年《Bilder aus der Südsee》；hahl为哈尔《Governor in New Guinea》1980年英译本。gotha为1900年《哥达年鉴》Iles Marshall及Nouvelle Guinée Allemande等节。law4为德殖民法规汇编第IV卷。",
+  "sources": {
+    "ngmbe": "https://de.wikipedia.org/wiki/Rudolf_von_Bennigsen_(Gouverneur)",
+    "gkl": "https://archive.org/details/bub_gb_jYszAQAAMAAJ/page/163/mode/1up",
+    "ngben": "https://en.wikipedia.org/wiki/Rudolf_von_Bennigsen_(governor)",
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81",
+    "ra149": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=167",
+    "ra193": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=211",
+    "ra194": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=212",
+    "sc": "https://archive.org/details/bilderausdersds00schngoog",
+    "hahl": "https://hdl.handle.net/1885/114827",
+    "ngms": "https://de.wikipedia.org/wiki/Heinrich_Schnee",
+    "ngsch": "https://en.wikipedia.org/wiki/Heinrich_Schnee",
+    "ra171": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=189",
+    "ra172": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=190",
+    "ra195": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=213",
+    "ra151": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=169",
+    "ngmbo": "https://de.wikipedia.org/wiki/Franz_Boluminski",
+    "ngbol": "https://en.wikipedia.org/wiki/Franz_Boluminski",
+    "ngmbo0": "https://web.archive.org/web/20070927064725/http://www.postcourier.com.pg/20000630/weekend01.htm",
+    "ra197": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=215",
+    "ra200": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=218",
+    "ra94": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=112",
+    "ra150": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=168",
+    "ngwi": "https://de.wikipedia.org/wiki/Johannes_Wilda",
+    "wild": "https://archive.org/details/reiseaufsmsmwes01littgoog",
+    "ra156": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=174",
+    "nghr1": "https://de.wikipedia.org/wiki/Eduard_Hernsheim"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_rudolf_von_bennigsen_governor",
+      "name_zh": "鲁道夫·冯·本尼希森",
+      "name_original": "Rudolf von Bennigsen",
+      "related_organization_ids": [
+        "organization:pg_de_governor"
+      ],
+      "career_to_opening_zh": "父为同名帝国议员，母安娜出身雷登家族。在汉诺威毕业后到斯特拉斯堡、柏林及哥廷根学法律。曾任阿尔萨斯洛林行政职、派讷县长，1893年出任德属东非财政主管兼代总督。1899年任德属新几内亚总督，7月25日抵任。",
+      "source_ids": [
+        "ngmbe",
+        "gkl",
+        "ngben",
+        "gotha",
+        "ra149",
+        "ra193",
+        "ra194",
+        "sc",
+        "hahl"
+      ],
+      "birth_date": "1859-05-12",
+      "birthplace_original": "Bennigsen bei Springe",
+      "death_date": "1912-05-03",
+      "deathplace_original": "Berlin",
+      "post_opening_zh": "1902年因健康原因退休，后任职德国西南非洲殖民公司，1909年起任董事。",
+      "source_scope_zh": "殖民辞典第163至164页及年报第194页区分任命、到任。"
+    },
+    {
+      "person_id": "person:historical_heinrich_albert_schnee",
+      "name_zh": "海因里希·阿尔贝特·施内",
+      "name_original": "Heinrich Albert Schnee",
+      "related_organization_ids": [
+        "organization:pg_de_governor",
+        "organization:pg_de_east_court",
+        "organization:pg_de_east_station_court",
+        "organization:pg_de_police"
+      ],
+      "career_to_opening_zh": "父赫尔曼是法官，母埃米莉本姓沙伊贝。先后在海德堡、基尔和柏林学习，1893年获法学博士，后学斯瓦希里语。1897年进入外交部殖民司，1898年12月起任赫伯茨赫厄帝国法官。1899年接到代理总督电令，至7月25日总督抵任，后又多次代行其职。",
+      "source_ids": [
+        "ngms",
+        "ngsch",
+        "sc",
+        "gotha",
+        "ra171",
+        "ra172",
+        "ra194",
+        "ra195",
+        "hahl"
+      ],
+      "birth_date": "1871-02-04",
+      "birthplace_original": "Neuhaldensleben",
+      "death_date": "1949-06-23",
+      "deathplace_original": "Berlin",
+      "post_opening_zh": "1900年转萨摩亚。1904年出版《南海见闻》，记录此前在俾斯麦群岛任职期间的巡行。"
+    },
+    {
+      "person_id": "person:historical_pg_boether",
+      "name_zh": "伯特尔",
+      "name_original": "Boether",
+      "related_organization_ids": [
+        "organization:pg_de_west_court",
+        "organization:pg_de_west_station_court",
+        "organization:neu_guinea_compagnie"
+      ],
+      "career_to_opening_zh": "原公司司法人员，转入帝国服务，在腓特烈威廉港任法官，兼管警务和财政。",
+      "source_ids": [
+        "gotha",
+        "ra149",
+        "ra151",
+        "ra171",
+        "ra195",
+        "hahl"
+      ],
+      "post_opening_zh": "哈尔回忆录第89页记其因病返国，调施图克哈特继任。与后来在波纳佩任职的Boeder分开。"
+    },
+    {
+      "person_id": "person:historical_franz_boluminski",
+      "name_zh": "弗朗茨·博卢明斯基",
+      "name_original": "Franz Boluminski",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_de_kaewieng",
+        "organization:pg_de_governor"
+      ],
+      "career_to_opening_zh": "曾在德属东非服役，1894年起在星盘湾供职。施内称其原任埃里马港站长。1899年5月与妻子乘斯德丁号回到赫伯茨赫厄，已受派筹设新梅克伦堡站，候船期间主持总督署营建。",
+      "source_ids": [
+        "gotha",
+        "hahl",
+        "sc",
+        "ngmbo",
+        "ngbol",
+        "ngmbo0",
+        "ra197",
+        "ra200"
+      ],
+      "birth_date": "1863-11-12",
+      "birthplace_original": "Graudenz",
+      "death_date": "1913-04-28",
+      "deathplace_original": "Neu Mecklenburg",
+      "aliases": [
+        "Boluninsky"
+      ],
+      "post_opening_zh": "地方报刊记1900年6月30日乘施特凡号抵努萨港，后督建沿海道路。",
+      "uncertainty_zh": "哈尔第57至58页记其此前亦在施特凡索特任职。英德文条目对受派时间有别，按施内第152页和哈尔分职务、候船和抵达。"
+    },
+    {
+      "person_id": "person:historical_pg_steusloff",
+      "name_zh": "施托伊斯洛夫",
+      "name_original": "Steusloff",
+      "related_organization_ids": [
+        "organization:pg_de_secretariat",
+        "organization:neu_guinea_compagnie"
+      ],
+      "career_to_opening_zh": "曾在公司任赫伯茨赫厄法院书记。1899年5月以总督秘书身份回到当地。",
+      "source_ids": [
+        "sc",
+        "ra94"
+      ],
+      "office_original": "Gouvernementssekretär",
+      "opening_scope_zh": "施内第152至153页记未及一年病故，未获确切卒日。第94页前任代理行政官同姓，暂不并职。"
+    },
+    {
+      "person_id": "person:historical_pg_skopnik",
+      "name_zh": "斯科普尼克",
+      "name_original": "Skopnik",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_de_governor"
+      ],
+      "career_to_opening_zh": "律师，公司总经理兼行政长官。施内记其自施特凡索特来交接，年报称1899年5月底结束总经理任期，8月完成行政长官职务交接。",
+      "source_ids": [
+        "ra149",
+        "ra151",
+        "sc"
+      ],
+      "opening_scope_zh": "仅记交接前任，4月行政权移交生效与后续离任分开。"
+    },
+    {
+      "person_id": "person:historical_pg_warnecke",
+      "name_zh": "瓦尔内克",
+      "name_original": "Warnecke",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_de_governor"
+      ],
+      "career_to_opening_zh": "原公司书记员，年报列为转入帝国服务的人员。",
+      "source_ids": [
+        "ra150",
+        "ra151",
+        "ra194"
+      ],
+      "opening_scope_zh": "具体接收机关、职级和任命日未详。"
+    },
+    {
+      "person_id": "person:historical_pg_fitsch",
+      "name_zh": "菲奇",
+      "name_original": "Fitsch",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_de_governor"
+      ],
+      "career_to_opening_zh": "原公司警察军士，年报列为转入帝国服务的人员。",
+      "source_ids": [
+        "ra150",
+        "ra151",
+        "ra194"
+      ],
+      "opening_scope_zh": "具体接收机关、职级和任命日未详。"
+    },
+    {
+      "person_id": "person:historical_pg_lewerentz",
+      "name_zh": "勒韦伦茨",
+      "name_original": "Lewerentz",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:pg_de_governor"
+      ],
+      "career_to_opening_zh": "原公司办事员，年报列为转入帝国服务的人员。",
+      "source_ids": [
+        "ra150",
+        "ra151",
+        "ra194"
+      ],
+      "opening_scope_zh": "具体接收机关、职级和任命日未详。"
+    },
+    {
+      "person_id": "person:historical_pg_dunbar",
+      "name_zh": "邓巴",
+      "name_original": "Dunbar",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "海军少校，1899年4月及7月指挥海鸥号，在俾斯麦群岛参与测量和武装行动。",
+      "source_ids": [
+        "sc",
+        "ra172"
+      ],
+      "vessel_id": "vessel:de_mowe_1879"
+    },
+    {
+      "person_id": "person:historical_johannes_wilhelm_wilda",
+      "name_zh": "约翰内斯·威廉·维尔达",
+      "name_original": "Johannes Wilhelm Wilda",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "法学家威廉·爱德华·维尔达之子。曾在海军服役，因听力受损退役，在达姆施塔特学化学，后从事化学、教学和新闻工作。1899年4月随海鸥号出航。",
+      "source_ids": [
+        "ngwi",
+        "sc",
+        "wild"
+      ],
+      "birth_date": "1852-02-22",
+      "birthplace_original": "Breslau",
+      "death_date": "1942-07-09",
+      "deathplace_original": "Potsdam",
+      "post_opening_zh": "著有《乘海鸥号航行》，施内第143页注引其著述。"
+    },
+    {
+      "person_id": "person:historical_pg_vogdt",
+      "name_zh": "福格特",
+      "name_original": "Vogdt",
+      "related_organization_ids": [
+        "organization:neu_guinea_compagnie"
+      ],
+      "career_to_opening_zh": "1899年2月21日指挥亚历山德拉号载商站人员和巡行警队出航，4月4日回港。",
+      "source_ids": [
+        "sc",
+        "ra151",
+        "ra156",
+        "ra172"
+      ],
+      "identity_scope_zh": "公司离职表并列H. Voogdt和在职期间去世的Gerhard Voigt，不能仅据同船经历或相似拼法归一。"
+    },
+    {
+      "person_id": "person:historical_pg_knoth",
+      "name_zh": "克诺特",
+      "name_original": "Knoth",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "哈尔称其为负责将施特凡号驶往赫伯茨赫厄的船长。",
+      "source_ids": [
+        "hahl",
+        "ngmbo0"
+      ],
+      "vessel_id": "vessel:pg_stephan",
+      "opening_scope_zh": "具体承接日期未知，不能把船只到达提前。"
+    },
+    {
+      "person_id": "person:historical_pg_max_thiel",
+      "name_zh": "马克斯·蒂尔",
+      "name_original": "Max Thiel",
+      "related_organization_ids": [
+        "organization:hernsheim",
+        "organization:pg_hernsheim_matupi"
+      ],
+      "career_to_opening_zh": "施内第161页记马图皮的赫恩斯海姆商行代表蒂尔1899年7月随海鸥号出航。",
+      "source_ids": [
+        "sc",
+        "hahl",
+        "nghr1"
+      ],
+      "post_opening_zh": "哈尔第78页记1900年8月乘慕尼黑号休假，称其为商行主管。未将主管到任日期提前。"
+    },
+    {
+      "person_id": "person:historical_pg_schulz_mioko",
+      "name_zh": "舒尔茨",
+      "name_original": "Schulz",
+      "related_organization_ids": [
+        "organization:pg_dhpg_mioko"
+      ],
+      "career_to_opening_zh": "德国南海诸岛贸易种植公司米奥科职员，1899年7月随海鸥号出航。",
+      "source_ids": [
+        "sc"
+      ]
+    }
+  ]
+}

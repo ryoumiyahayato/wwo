@@ -1,0 +1,220 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "施内据本人经历写作，元旦前与之后分开。1899年12月前已获派的站长不能作为新政府站已开办的证明。",
+  "source_notes_zh": "ra加印刷页码为Sack及Clark编译的历年报告。sc为施内1904年《Bilder aus der Südsee》；hahl为哈尔《Governor in New Guinea》1980年英译本。gotha为1900年《哥达年鉴》Iles Marshall及Nouvelle Guinée Allemande等节。law4为德殖民法规汇编第IV卷。",
+  "sources": {
+    "sc": "https://archive.org/details/bilderausdersds00schngoog",
+    "ra194": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=212",
+    "ra156": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=174",
+    "ra172": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=190",
+    "ra150": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=168",
+    "ra171": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=189",
+    "ra193": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=211",
+    "ra206": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=224",
+    "hahl": "https://hdl.handle.net/1885/114827",
+    "ra149": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=167",
+    "law4": "https://archive.org/details/bub_gb_Zc4BAAAAYAAJ_2",
+    "ngmbo0": "https://web.archive.org/web/20070927064725/http://www.postcourier.com.pg/20000630/weekend01.htm",
+    "ra211": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=229",
+    "ra216": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=234",
+    "ra195": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=213"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_schnee_arrives",
+      "name_zh": "施内到达赫伯茨赫厄",
+      "stage": "arrival",
+      "organization_ids": [
+        "organization:pg_de_east_court"
+      ],
+      "person_ids": [
+        "person:historical_heinrich_albert_schnee",
+        "person:historical_albert_hahl"
+      ],
+      "scope_zh": "据施内第7至8页，斯德丁号抵锚地，随后数日与哈尔交接。",
+      "source_ids": [
+        "sc",
+        "ra194"
+      ],
+      "date": "1898-12-11"
+    },
+    {
+      "record_id": "history:pg_alexandra_police",
+      "name_zh": "施内与警队搭乘亚历山德拉号",
+      "stage": "commercial_vessel_used",
+      "organization_ids": [
+        "organization:pg_de_police",
+        "organization:neu_guinea_compagnie"
+      ],
+      "person_ids": [
+        "person:historical_heinrich_albert_schnee",
+        "person:historical_pg_vogdt",
+        "person:historical_pg_georg_schuberth",
+        "person:historical_pg_r_wolff"
+      ],
+      "scope_zh": "据施内第117、140至141页，警长舒伯特和23名警员随行，公司仓储主管沃尔夫巡查商站，4月4日返回。",
+      "source_ids": [
+        "sc",
+        "ra156",
+        "ra172"
+      ],
+      "date": "1899-02-21",
+      "end": "1899-04-04"
+    },
+    {
+      "record_id": "history:pg_ngc_police_transfer",
+      "name_zh": "帝国接管旧保护地行政和警务",
+      "stage": "transfer",
+      "organization_ids": [
+        "organization:pg_de_governor",
+        "organization:neu_guinea_compagnie",
+        "organization:pg_de_police"
+      ],
+      "person_ids": [
+        "person:historical_pg_skopnik",
+        "person:historical_heinrich_albert_schnee"
+      ],
+      "scope_zh": "4月1日生效。施内第141页记4月4日回港后收到代理总督电令。年报另记西部地方行政自施特凡索特迁往腓特烈威廉港。",
+      "source_ids": [
+        "ra150",
+        "ra171",
+        "ra193",
+        "ra206",
+        "sc"
+      ],
+      "date": "1899-04-01"
+    },
+    {
+      "record_id": "history:pg_mowe_solomon",
+      "name_zh": "海鸥号载警队赴所罗门群岛",
+      "stage": "expedition",
+      "organization_ids": [
+        "organization:pg_de_police"
+      ],
+      "person_ids": [
+        "person:historical_heinrich_albert_schnee",
+        "person:historical_pg_dunbar",
+        "person:historical_johannes_wilhelm_wilda"
+      ],
+      "scope_zh": "施内第142至143页记第一个航段，年报称行动针对布干维尔廷布兹当地居民。",
+      "source_ids": [
+        "ra172",
+        "sc"
+      ],
+      "date": "1899-04-19"
+    },
+    {
+      "record_id": "history:pg_boluminski_arrival",
+      "name_zh": "博卢明斯基与施托伊斯洛夫回到赫伯茨赫厄",
+      "stage": "arrival",
+      "organization_ids": [
+        "organization:pg_de_governor",
+        "organization:pg_de_secretariat",
+        "organization:pg_de_kaewieng"
+      ],
+      "person_ids": [
+        "person:historical_franz_boluminski",
+        "person:historical_pg_steusloff"
+      ],
+      "scope_zh": "据施内第152页。博卢明斯基先办署舍营建，不视为已在新梅克伦堡开站。",
+      "source_ids": [
+        "sc",
+        "hahl"
+      ],
+      "date": "1899-05"
+    },
+    {
+      "record_id": "history:pg_bennigsen_arrival",
+      "name_zh": "本尼希森到任",
+      "stage": "arrival",
+      "organization_ids": [
+        "organization:pg_de_governor"
+      ],
+      "person_ids": [
+        "person:historical_rudolf_von_bennigsen_governor",
+        "person:historical_heinrich_albert_schnee"
+      ],
+      "scope_zh": "年报第171页称7月1日尚未到，次年报告第194页记7月25日到任。",
+      "source_ids": [
+        "ra171",
+        "ra194",
+        "ra149",
+        "sc"
+      ],
+      "date": "1899-07-25"
+    },
+    {
+      "record_id": "history:pg_mowe_north",
+      "name_zh": "海鸥号自赫伯茨赫厄向北出航",
+      "stage": "expedition",
+      "organization_ids": [
+        "organization:pg_de_police",
+        "organization:pg_de_governor",
+        "organization:pg_hernsheim_matupi",
+        "organization:pg_dhpg_mioko"
+      ],
+      "person_ids": [
+        "person:historical_rudolf_von_bennigsen_governor",
+        "person:historical_heinrich_albert_schnee",
+        "person:historical_pg_dunbar",
+        "person:historical_pg_max_thiel",
+        "person:historical_pg_schulz_mioko"
+      ],
+      "scope_zh": "据施内第160至161页，除20名警员外，赫恩斯海姆和米奥科商行亦有人随行。",
+      "source_ids": [
+        "sc"
+      ],
+      "date": "1899-07-29"
+    },
+    {
+      "record_id": "history:pg_obergericht_notice",
+      "name_zh": "高等法院迁驻公告",
+      "stage": "public_notice",
+      "organization_ids": [
+        "organization:pg_de_obergericht"
+      ],
+      "person_ids": [],
+      "scope_zh": "法规汇编第IV卷第87号，公告日不用作总督到任日。",
+      "source_ids": [
+        "law4"
+      ],
+      "date": "1899-08-08"
+    },
+    {
+      "record_id": "history:pg_kaewieng_landing",
+      "name_zh": "博卢明斯基抵努萨港",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:pg_de_kaewieng"
+      ],
+      "person_ids": [
+        "person:historical_franz_boluminski"
+      ],
+      "scope_zh": "地方报刊据百年纪念记施特凡号抵达。新站位于卡维恩，年报沿用努萨称呼。",
+      "source_ids": [
+        "ngmbo0",
+        "hahl",
+        "ra211",
+        "ra216"
+      ],
+      "date": "1900-06-30"
+    },
+    {
+      "record_id": "history:pg_luluai_return",
+      "name_zh": "加泽尔半岛及新劳恩堡地方首领任命数",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:pg_de_luluai",
+        "organization:pg_de_east_court"
+      ],
+      "person_ids": [],
+      "scope_zh": "截至7月1日分别为44人、23人。不得提前作为元旦人数。",
+      "source_ids": [
+        "ra195"
+      ],
+      "date": "1900-07-01"
+    }
+  ]
+}

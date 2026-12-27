@@ -1,0 +1,138 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "警队员额、交接约数与实际出航人员分列。帝国军舰来访、商船代运及政府自备蒸汽船分别记载。",
+  "source_notes_zh": "ra加印刷页码为Sack及Clark编译的历年报告。sc为施内1904年《Bilder aus der Südsee》；hahl为哈尔《Governor in New Guinea》1980年英译本。gotha为1900年《哥达年鉴》Iles Marshall及Nouvelle Guinée Allemande等节。law4为德殖民法规汇编第IV卷。",
+  "sources": {
+    "ra150": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=168",
+    "ra171": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=189",
+    "ra172": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=190",
+    "ra194": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=212",
+    "ra195": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=213",
+    "sc": "https://archive.org/details/bilderausdersds00schngoog",
+    "falken": "https://en.wikipedia.org/wiki/SMS_Falke_(1891)",
+    "ngmow": "https://en.wikipedia.org/wiki/SMS_M%C3%B6we_(1879)",
+    "ra197": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=215",
+    "ra211": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=229",
+    "hahl": "https://hdl.handle.net/1885/114827",
+    "ngmbo0": "https://web.archive.org/web/20070927064725/http://www.postcourier.com.pg/20000630/weekend01.htm"
+  },
+  "units": [
+    {
+      "unit_id": "unit:pg_old_protectorate_police",
+      "name_zh": "德属新几内亚旧保护地警队",
+      "name_original": "Polizeitruppe",
+      "kind": "colonial_police",
+      "scope_zh": "1899至1900年度未满90人编制，不能把东区历次随行人员累加。年报所列向福赛思商行借雇的29名工人与领班不计警队。",
+      "source_ids": [
+        "ra150",
+        "ra171",
+        "ra172",
+        "ra194",
+        "ra195",
+        "sc"
+      ],
+      "organization_id": "organization:pg_de_police",
+      "authorized_strength": 90,
+      "authorized_scope": "Old Protectorate",
+      "reported_below_establishment": true,
+      "station_returns": [
+        {
+          "place": "Herbertshöhe",
+          "date": "1898-12",
+          "approximate_troopers": 30,
+          "scope_zh": "施内第8页，来自新波美拉尼亚、新梅克伦堡和所罗门群岛，各约三分之一。"
+        },
+        {
+          "place": "Herbertshöhe",
+          "date": "1899-04",
+          "reported_dozens": 3,
+          "scope_zh": "施内第142页，移交时接收的约数，另有划艇。"
+        }
+      ],
+      "embarkations": [
+        {
+          "date": "1899-02-21",
+          "vessel_original": "Alexandra",
+          "troopers": 23,
+          "pages": "117"
+        },
+        {
+          "date": "1899-04-19",
+          "vessel_original": "SMS Möwe",
+          "troopers": 20,
+          "pages": "143"
+        },
+        {
+          "date": "1899-07-29",
+          "vessel_original": "SMS Möwe",
+          "troopers": 20,
+          "pages": "160–161"
+        }
+      ]
+    },
+    {
+      "unit_id": "unit:pg_imperial_naval_visits",
+      "name_zh": "德国海军在俾斯麦群岛及邻近海区的行动",
+      "name_original": "Kaiserliche Marine",
+      "kind": "visiting_warships",
+      "scope_zh": "按具体航次识别，非元旦常驻分舰队。施内第142至143、160至161页两次列海鸥号舰长邓巴。年报把商船遇袭定在1898年5月，英文舰史条目作1899年初，采用同期年报。",
+      "source_ids": [
+        "ra171",
+        "ra172",
+        "sc",
+        "falken",
+        "ngmow"
+      ],
+      "vessels": [
+        {
+          "vessel_id": "vessel:de_falke_1891",
+          "name_original": "SMS Falke",
+          "name_zh": "猎鹰号",
+          "visit": "1898-08",
+          "scope_zh": "派登陆队随赴瓦尔钦示威。"
+        },
+        {
+          "vessel_id": "vessel:de_mowe_1879",
+          "name_original": "SMS Möwe",
+          "name_zh": "海鸥号",
+          "visits": [
+            "1899-04-01",
+            "1899-04-19",
+            "1899-07-29"
+          ],
+          "commander_id": "person:historical_pg_dunbar",
+          "scope_zh": "4月1日抵马图皮测量，后两次载警队出航。"
+        }
+      ]
+    },
+    {
+      "unit_id": "unit:pg_stephan",
+      "name_zh": "德属新几内亚政府蒸汽船",
+      "name_original": "Government steamer Stephan",
+      "kind": "government_vessel",
+      "scope_zh": "原在基尔与科瑟尔间运邮。购船、抵达与政府可用分列。哈尔称1900年初到达，帝国年报称截至1900年3月底全年政府没有自备船可用。",
+      "source_ids": [
+        "ra194",
+        "ra197",
+        "ra211",
+        "hahl",
+        "ngmbo0"
+      ],
+      "organization_id": "organization:pg_de_governor",
+      "vessels": [
+        {
+          "vessel_id": "vessel:pg_stephan",
+          "name_original": "Stephan",
+          "name_zh": "施特凡号",
+          "status_at_opening": "not_in_local_service",
+          "reported_speed_knots": 12,
+          "arrival_voyage_master_id": "person:historical_pg_knoth",
+          "documented_local_call": "1900-06-30",
+          "scope_zh": "努萨港到达日，非首次抵达保护地日。"
+        }
+      ]
+    }
+  ]
+}

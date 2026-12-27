@@ -29,7 +29,8 @@
     "ra153": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=171",
     "ra165": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=183",
     "ra166": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=184",
-    "ra156": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=174"
+    "ra156": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=174",
+    "schnee_book": "https://archive.org/details/bilderausdersds00schngoog"
   },
   "people": [
     {
@@ -361,8 +362,10 @@
       ],
       "career_to_opening_zh": "仓储及贸易主管，年报称合约将届满。",
       "source_ids": [
-        "ra153"
-      ]
+        "ra153",
+        "schnee_book"
+      ],
+      "voyage_zh": "施内1904年《南海见闻》第117页记1899年2月21日随亚历山德拉号出航，以仓储主管身份巡视商站。"
     },
     {
       "person_id": "person:historical_pg_j_koning",
@@ -403,9 +406,11 @@
       "source_ids": [
         "ra151",
         "ra152",
-        "ra153"
+        "ra153",
+        "schnee_book"
       ],
-      "post_opening_zh": "公司年报预告1900年3月将接替沃尔夫主管仓储和贸易，未据此断定实际到职日。"
+      "post_opening_zh": "公司年报预告1900年3月将接替沃尔夫主管仓储和贸易，未据此断定实际到职日。",
+      "voyage_zh": "施内1904年《南海见闻》第117页记1899年2月21日随亚历山德拉号出航，以警长身份同行。第8页称其早年任船长。"
     }
   ]
 }

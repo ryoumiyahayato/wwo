@@ -1,0 +1,230 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "旧保护地总督、司法人员、地方首领与警察。高等法院、帝国法官署和驻站法庭各用原报告口径，未将兼掌事项变成新任职人数。",
+  "source_notes_zh": "ra加印刷页码为Sack及Clark编译的历年报告。sc为施内1904年《Bilder aus der Südsee》；hahl为哈尔《Governor in New Guinea》1980年英译本。gotha为1900年《哥达年鉴》Iles Marshall及Nouvelle Guinée Allemande等节。law4为德殖民法规汇编第IV卷。",
+  "sources": {
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81",
+    "ra149": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=167",
+    "ra171": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=189",
+    "ra193": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=211",
+    "ra194": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=212",
+    "sc": "https://archive.org/details/bilderausdersds00schngoog",
+    "hahl": "https://hdl.handle.net/1885/114827",
+    "law4": "https://archive.org/details/bub_gb_Zc4BAAAAYAAJ_2",
+    "ra197": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=215",
+    "ra195": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=213",
+    "ra198": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=216",
+    "ra196": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=214",
+    "ra150": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=168",
+    "ra200": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=218",
+    "ra206": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=224",
+    "ra211": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=229",
+    "ra216": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=234",
+    "ngmbo0": "https://web.archive.org/web/20070927064725/http://www.postcourier.com.pg/20000630/weekend01.htm"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:pg_de_governor",
+      "name_zh": "德属新几内亚总督署",
+      "name_original": "Gouvernement von Deutsch-Neuguinea",
+      "kind": "governor_office",
+      "scope_zh": "1899年4月接管旧保护地。总督7月25日抵赫伯茨赫厄，此前由当地帝国法官署理，出巡时亦常由法官代理。马绍尔群岛另辖。",
+      "source_ids": [
+        "gotha",
+        "ra149",
+        "ra171",
+        "ra193",
+        "ra194",
+        "sc",
+        "hahl"
+      ],
+      "governor_id": "person:historical_rudolf_von_bennigsen_governor",
+      "acting_governor_id": "person:historical_heinrich_albert_schnee",
+      "seat_original": "Herbertshöhe",
+      "related_table": "geography/administrative_seats.tsv"
+    },
+    {
+      "organization_id": "organization:pg_de_secretariat",
+      "name_zh": "德属新几内亚总督秘书处",
+      "name_original": "Gouvernementssekretär",
+      "kind": "secretariat",
+      "scope_zh": "按秘书职位标识。施内第152至153页记秘书1899年5月到任，任职不足一年病故。",
+      "source_ids": [
+        "sc"
+      ],
+      "parent_id": "organization:pg_de_governor",
+      "reported_secretary_id": "person:historical_pg_steusloff"
+    },
+    {
+      "organization_id": "organization:pg_de_obergericht",
+      "name_zh": "德属新几内亚高等法院",
+      "name_original": "Obergericht",
+      "kind": "appellate_court",
+      "scope_zh": "迁自施特凡索特。1899年8月8日公示迁至赫伯茨赫厄。帝国年报第197页列上诉与异议。",
+      "source_ids": [
+        "law4",
+        "ra197"
+      ],
+      "location_original": "Herbertshöhe",
+      "law_locator": "IV Nr.87 p.87",
+      "appeals_1899_1900": {
+        "civil": {
+          "carried": 2,
+          "new": 0,
+          "settled": 1,
+          "pending": 1
+        },
+        "criminal": {
+          "carried": 3,
+          "new": 2,
+          "settled": 3,
+          "pending": 2
+        }
+      },
+      "scope_note_zh": "1899年4月1日至1900年3月31日。另列民事异议一件，不合并为上诉。"
+    },
+    {
+      "organization_id": "organization:pg_de_east_court",
+      "name_zh": "德属新几内亚东区帝国法官署",
+      "name_original": "Kaiserlicher Richter, Herbertshöhe",
+      "kind": "imperial_judge",
+      "scope_zh": "管辖俾斯麦和所罗门群岛的德属部分。兼管原住民民事案件和当地警队。年报另列按对象区分的案件类别。",
+      "source_ids": [
+        "gotha",
+        "ra149",
+        "ra171",
+        "ra195",
+        "ra197",
+        "ra198"
+      ],
+      "location_original": "Herbertshöhe",
+      "judge_id": "person:historical_heinrich_albert_schnee",
+      "area_id": "gap:bismarck"
+    },
+    {
+      "organization_id": "organization:pg_de_east_station_court",
+      "name_zh": "德属新几内亚东区驻站法庭",
+      "name_original": "Station Court, Herbertshöhe",
+      "kind": "station_court",
+      "scope_zh": "处理原住民刑事案件。法官与两名陪审员同审，小案可由法官单独审理。与帝国法官署共用主审，不增加官员。",
+      "source_ids": [
+        "ra195",
+        "ra196",
+        "ra197"
+      ],
+      "presiding_office_id": "organization:pg_de_east_court",
+      "area_id": "gap:bismarck"
+    },
+    {
+      "organization_id": "organization:pg_de_west_court",
+      "name_zh": "德属新几内亚西区帝国法官署",
+      "name_original": "Kaiserlicher Richter, Friedrich-Wilhelmshafen",
+      "kind": "imperial_judge",
+      "scope_zh": "管辖威廉皇帝地。兼管原住民民事案件和当地警队。年报另列按对象区分的案件类别。",
+      "source_ids": [
+        "gotha",
+        "ra149",
+        "ra171",
+        "ra195",
+        "ra197",
+        "ra198"
+      ],
+      "location_original": "Friedrich-Wilhelmshafen",
+      "judge_id": "person:historical_pg_boether",
+      "area_id": "gap:kaiser_wilhelmsland"
+    },
+    {
+      "organization_id": "organization:pg_de_west_station_court",
+      "name_zh": "德属新几内亚西区驻站法庭",
+      "name_original": "Station Court, Friedrich-Wilhelmshafen",
+      "kind": "station_court",
+      "scope_zh": "处理原住民刑事案件。法官与两名陪审员同审，小案可由法官单独审理。与帝国法官署共用主审，不增加官员。",
+      "source_ids": [
+        "ra195",
+        "ra196",
+        "ra197"
+      ],
+      "presiding_office_id": "organization:pg_de_west_court",
+      "area_id": "gap:kaiser_wilhelmsland"
+    },
+    {
+      "organization_id": "organization:pg_de_luluai",
+      "name_zh": "加泽尔半岛与新劳恩堡的地方首领",
+      "name_original": "luluai",
+      "kind": "local_magistracy_network",
+      "scope_zh": "获委任的首领可裁断不超过25马克或十串贝币的轻微财产争议，兼管地方修路等。居民可向赫伯茨赫厄法官申诉。无固定薪金。",
+      "source_ids": [
+        "ra171",
+        "ra195",
+        "ra197"
+      ],
+      "referral_id": "organization:pg_de_east_court",
+      "post_opening_return": {
+        "date": "1900-07-01",
+        "Gazelle Peninsula": 44,
+        "Neu Lauenburg": 23
+      },
+      "identity_scope_zh": "分村任职的合录，非一个共同管理机构。"
+    },
+    {
+      "organization_id": "organization:pg_de_police",
+      "name_zh": "德属新几内亚旧保护地警队",
+      "name_original": "Polizeitruppe",
+      "kind": "colonial_police",
+      "scope_zh": "接收公司在赫伯茨赫厄和腓特烈威廉港雇用的当地警员。分属两地法官，不能与新并岛屿的警队合计。",
+      "source_ids": [
+        "ra150",
+        "ra194",
+        "ra195",
+        "sc"
+      ],
+      "commanding_offices": [
+        "organization:pg_de_east_court",
+        "organization:pg_de_west_court"
+      ],
+      "unit_id": "unit:pg_old_protectorate_police"
+    },
+    {
+      "organization_id": "organization:pg_de_friedrich_wilhelmshafen_prison",
+      "name_zh": "腓特烈威廉港监狱",
+      "name_original": "Prison at Friedrich Wilhelmshafen",
+      "kind": "prison",
+      "scope_zh": "警队与囚犯最初暂用港内库特岛旧劳工医院。报告期末谢林半岛新狱12室已完工，并有4栋警舍。",
+      "source_ids": [
+        "ra200",
+        "ra206"
+      ],
+      "return_period": "1899-04-01/1900-03-31",
+      "opening_scope_zh": "无新狱竣工日，不能倒填元旦。"
+    },
+    {
+      "organization_id": "organization:pg_de_kaewieng",
+      "name_zh": "卡维恩政府站",
+      "name_original": "Regierungsstation Kaeveng",
+      "kind": "planned_station",
+      "scope_zh": "1899年已派员，因缺船延后。卡维恩在努萨港岸边，与同名岛上赫恩斯海姆商站不同。",
+      "source_ids": [
+        "gotha",
+        "ra171",
+        "ra197",
+        "ra200",
+        "ra211",
+        "ra216",
+        "sc",
+        "hahl",
+        "ngmbo0"
+      ],
+      "aliases": [
+        "Nusa",
+        "Kaewieng",
+        "Käwieng",
+        "Kavieng"
+      ],
+      "designated_officer_id": "person:historical_franz_boluminski",
+      "opening_status": "planned",
+      "arrival": "1900-06-30"
+    }
+  ]
+}
