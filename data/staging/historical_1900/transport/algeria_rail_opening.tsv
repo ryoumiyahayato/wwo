@@ -1,0 +1,16 @@
+task_id	link_id	section_start	section_end	date_or_bound	role	scope_zh	printed_page	source	other_source
+cshapes_gw_615	rail:dz:algiers_oran	Relizane	Oran	1868-11-01	part			https://alger-roi.fr/Alger/transports/chemin_fer/morton/developpement_gamt71.htm	
+cshapes_gw_615	rail:dz:algiers_oran	Blida	Bou-Medfa	1869-07-08	part			https://alger-roi.fr/Alger/transports/chemin_fer/morton/developpement_gamt71.htm	
+cshapes_gw_615	rail:dz:algiers_oran	Affreville	Relizane	1870-06-15	part			https://alger-roi.fr/Alger/transports/chemin_fer/morton/developpement_gamt71.htm	
+cshapes_gw_615	rail:dz:algiers_oran	Bou-Medfa	Affreville	1871-05-01	through	伯纳尔列全程营业，Morton 识别末段。	13	https://archive.org/download/lescheminsdefera00bern/lescheminsdefera00bern.pdf#page=29	https://alger-roi.fr/Alger/transports/chemin_fer/morton/developpement_gamt71.htm
+cshapes_gw_615	rail:dz:algiers_constantine	Constantine	Sétif	1879-05-20	part	伯纳尔作20日，法文维基作21日。	15	https://archive.org/download/lescheminsdefera00bern/lescheminsdefera00bern.pdf#page=31	https://fr.wikipedia.org/wiki/Ligne_d%27Alger_%C3%A0_Skikda
+cshapes_gw_615	rail:dz:algiers_constantine	Maison-Carrée	L’Alma	1879-08-05	part		15	https://archive.org/download/lescheminsdefera00bern/lescheminsdefera00bern.pdf#page=31	
+cshapes_gw_615	rail:dz:algiers_constantine	L’Alma	Ménerville	1881-09-25	part		15	https://archive.org/download/lescheminsdefera00bern/lescheminsdefera00bern.pdf#page=31	
+cshapes_gw_615	rail:dz:algiers_constantine	Ménerville	Sétif	1886-11-03	through	区间末段。阿尔及尔至 Maison-Carrée 借用 PLM 线路。	16	https://archive.org/download/lescheminsdefera00bern/lescheminsdefera00bern.pdf#page=32	https://alger-roi.fr/Alger/transports/chemin_fer/morton/developpement_gamt71.htm
+cshapes_gw_615	rail:dz:constantine_souk_ahras	Duvivier	Guelma	1877-04-23	part			https://alger-roi.fr/Alger/transports/chemin_fer/morton/developpement_gamt71.htm	
+cshapes_gw_615	rail:dz:constantine_souk_ahras	Guelma	Kroub	1879-03-30	variant	Morton 所列区间终日。		https://alger-roi.fr/Alger/transports/chemin_fer/morton/developpement_gamt71.htm	
+cshapes_gw_615	rail:dz:constantine_souk_ahras	Guelma	Kroub	1879-06-29	part	伯纳尔所列开通日期。两说均在1881年前。	15	https://archive.org/download/lescheminsdefera00bern/lescheminsdefera00bern.pdf#page=31	
+cshapes_gw_615	rail:dz:constantine_souk_ahras	Duvivier	Souk-Ahras	1881-06-30	through	经 Guelma 和 Kroub 到 Constantine，非全程直达车时刻。	15	https://archive.org/download/lescheminsdefera00bern/lescheminsdefera00bern.pdf#page=31	https://alger-roi.fr/Alger/transports/chemin_fer/morton/developpement_gamt71.htm
+cshapes_gw_615|beylicate_of_tunis	rail:dz:souk_ahras_ghardimaou	Souk-Ahras	Sidi-el-Hémessi	1884-09-29	through	Morton 同日记两网连接，突尼斯一侧早至 Ghardimaou。	22	https://archive.org/download/lescheminsdefera00bern/lescheminsdefera00bern.pdf#page=38	https://alger-roi.fr/Alger/transports/chemin_fer/morton/developpement_gamt71.htm
+beylicate_of_tunis	rail:tn:ghardimaou_tunis	Tunis	Ghardimaou	before 1884	bound	法国外交部明确1884年以前即在此终止，不据跨境日定国内线日期。	65	https://archive.org/download/rapportauprside02trgoog/rapportauprside02trgoog.pdf#page=76	
+cshapes_gw_615|beylicate_of_tunis	rail:dz:souk_ahras_ghardimaou	Souk-Ahras	Ghardimaou	1884-09-22	acceptance	验收记录，不代替营业日。	166	https://archive.org/download/latunisieavante02faucgoog/latunisieavante02faucgoog.pdf#page=177	
