@@ -3,7 +3,7 @@
 {"id":"place:aberdeen","name":"Aberdeen","city_id":"reba:chandler:6","coordinates":[-2.09814,57.14369],"population":153503}
 {"id":"place:abu_dhabi","name":"Abu Dhabi","name_zh":"阿布扎比","capital_of":"trucial_states","coordinates":[54.3667,24.4667]}
 {"id":"place:accra","name":"Accra","name_zh":"阿克拉","capital_of":"cshapes_gw_452","coordinates":[-0.21667,5.55]}
-{"id":"place:addis_ababa","name":"Addis Ababa","name_zh":"亚的斯亚贝巴","capital_of":"ethiopian_empire","coordinates":[38.7751,9.01393]}
+{"id":"place:addis_ababa","name":"Addis Ababa","name_zh":"亚的斯亚贝巴","capital_of":"ethiopian_empire","coordinates":[38.7751,9.01393],"population":50000}
 {"id":"place:adelaide","name":"Adelaide","city_id":"reba:chandler:15","capital_of":"cshapes_gw_903","coordinates":[138.598059,-34.933042],"population":162261}
 {"id":"place:agra","name":"Agra","city_id":"reba:chandler:18","coordinates":[78.013075,27.172366],"population":188022}
 {"id":"place:ahmedabad","name":"Ahmedabad","city_id":"reba:chandler:21","coordinates":[72.566004,23.039568],"population":185889}
@@ -17,7 +17,7 @@
 {"id":"place:amsterdam","name":"Amsterdam","city_id":"reba:chandler:57","capital_of":"kingdom_of_netherlands","coordinates":[4.914694,52.351914],"population":510853}
 {"id":"place:antananarivo","name":"Antananarivo","name_zh":"塔那那利佛","capital_of":"cshapes_gw_580","coordinates":[47.5167,-18.9167]}
 {"id":"place:antwerp","name":"Antwerp","city_id":"reba:chandler:72","coordinates":[4.413071,51.222319],"population":361000}
-{"id":"place:asmara","name":"Asmara","name_zh":"阿斯马拉","capital_of":"cshapes_gw_531","coordinates":[38.9333,15.3333]}
+{"id":"place:asmara","name":"Asmara","name_zh":"阿斯马拉","capital_of":"cshapes_gw_531","coordinates":[38.9333,15.3333],"population":5800}
 {"id":"place:astrakhan","name":"Astrakhan","city_id":"reba:chandler:88","coordinates":[48.083239,46.366681],"population":112880}
 {"id":"place:asuncion","name":"Asuncion","name_zh":"亚松森","capital_of":"paraguay_1900","coordinates":[-57.6667,-25.2667]}
 {"id":"place:athens","name":"Athens","city_id":"reba:chandler:91","capital_of":"kingdom_of_greece","coordinates":[23.71622,37.97945],"population":123000}

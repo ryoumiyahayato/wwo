@@ -3449,3 +3449,13 @@ cshapes_gw_433	交通	部分有据	正在进行	达喀尔铁路车站与仓栈	t
 cshapes_gw_433	经济	部分有据	正在进行	铁路公司资产负债与票价	economy/dakar_company_balance.tsv | economy/dakar_company_rates.tsv	索尔终站与跨桥方案有别
 cshapes_gw_433	产业	部分有据	正在进行	塞内加尔与苏丹地区博览会名录及工艺	industry/senegal_exposition_{plants,workers,mentions,crafts}.tsv	按原地及展品分开，不推作开局产值
 cshapes_gw_430	产业	部分有据	正在进行	塞内加尔与苏丹地区博览会名录及工艺	industry/senegal_exposition_{plants,workers,mentions,crafts}.tsv	按原地及展品分开，不推作开局产值
+ethiopian_empire	政治	部分有据	正在进行	帝国首府、主权和意埃临时线	geography/political_review.tsv | geography/jurisdiction_candidates.tsv	边境哨旗与国旗有别
+ethiopian_empire	人口	部分有据	正在进行	常住与流动人口分列，城市取常住估数	population/horn_ethiopia_eritrea.tsv	原报全境数不改开局控制
+cshapes_gw_531	政治	部分有据	正在进行	建殖民地原令及总督驻地、后出议界	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/opening_names_and_relations.tsv	金矿和铁路施工期人口有变化
+cshapes_gw_531	人口	部分有据	正在进行	原调查年份异读，港城另列，首府人口取两项约数	population/horn_ethiopia_eritrea.tsv | population/eritrea_1905_distribution.tsv	原报全境数不改开局控制
+gap:aussa	政治	部分有据	正在进行	保护条款、1896年战后实控、三辖区与四处驻帐	geography/jurisdiction_candidates.tsv | geography/awsa_provinces.tsv	季节迁移不视为固定首都
+gap:aussa	人口	部分有据	正在进行	游牧支系及绿洲各部定居与劳役	geography/awsa_provinces.tsv	无同年分地户口
+cshapes_gw_565	组织	部分有据	正在进行	雷霍博特、马林塔尔地方机构、人员与驻站	organizations/southwest_africa_rehoboth.json | organizations/southwest_africa_marienthal.json	驻站与整个行政区不互代
+cshapes_gw_565	人物	部分有据	正在进行	雷霍博特、马林塔尔地方机构、人员与驻站	characters/southwest_africa_rehoboth.json | characters/southwest_africa_marienthal.json	驻站与整个行政区不互代
+cshapes_gw_565	科技	部分有据	正在进行	雷霍博特、马林塔尔地方机构、人员与驻站	technology/southwest_africa_rehoboth.json | technology/southwest_africa_marienthal.json	驻站与整个行政区不互代
+cshapes_gw_565	军事	部分有据	正在进行	雷霍博特、马林塔尔地方机构、人员与驻站	military/southwest_africa_rehoboth.json | military/southwest_africa_marienthal.json	驻站与整个行政区不互代

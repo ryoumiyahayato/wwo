@@ -7189,3 +7189,11 @@ british_isles_1900	ie_1901_town_warrenpoint		administrative_region:uk_constituen
 british_isles_1900	ie_1901_town_roscommon		administrative_region:uk_constituent_ireland	Town under Towns Improvement Act	Roscommon	population/ireland_1901_towns.tsv	正在进行
 british_isles_1900	ie_1901_dublin_police		administrative_region:uk_constituent_ireland	Police district	Dublin Metropolitan Police District	population/ireland_1901_city_areas.tsv	正在进行
 british_isles_1900	ie_1901_dublin_registration		administrative_region:uk_constituent_ireland	Registration area	Dublin Registration Area	population/ireland_1901_city_areas.tsv	正在进行
+gap:aussa	awsa_pasture		gap:aussa	游牧辖区	Modayto	geography/awsa_provinces.tsv	正在进行
+gap:aussa	awsa_oasis		gap:aussa	绿洲辖区	Baḥra Awsa	geography/awsa_provinces.tsv	正在进行
+gap:aussa	awsa_south		gap:aussa	南部辖区	Baḥra Ad‘ali-k Ayroyta	geography/awsa_provinces.tsv	正在进行
+gap:aussa	awsa_addale		gap:aussa	王廷驻地	Addalé-Gûb	geography/awsa_provinces.tsv	正在进行
+gap:aussa	awsa_buldugum		gap:aussa	季节驻地	Buldugum	geography/awsa_provinces.tsv	正在进行
+gap:aussa	awsa_alhalnaba		gap:aussa	其他驻地	Alḥalnaba	geography/awsa_provinces.tsv	正在进行
+gap:aussa	awsa_gargori		gap:aussa	其他驻地	Gargori	geography/awsa_provinces.tsv	正在进行
+cshapes_gw_531	er_massaua		cshapes_gw_531	港城	Massaua	population/horn_ethiopia_eritrea.tsv	正在进行
