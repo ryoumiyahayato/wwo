@@ -1,0 +1,93 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "l1n793": "https://archive.org/details/bub_gb_jYszAQAAMAAJ/page/n793/mode/1up",
+    "lex3p172": "https://archive.org/details/bub_gb_bY4zAQAAMAAJ/page/172/mode/1up",
+    "df209": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n209/mode/1up",
+    "df184": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up",
+    "sw393": "https://archive.org/details/elfjahregouvern00leutgoog/page/n393/mode/1up",
+    "nact60": "https://www.klausdierks.com/Chronology/60.htm",
+    "sw394": "https://archive.org/details/elfjahregouvern00leutgoog/page/n394/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。lex 与 l 加数字为《Deutsches Kolonial-Lexikon》1920年版各卷。nact60 为迪尔克斯1903年年表。开办、任命、调出和期末存量分别保留时间。",
+  "records": [
+    {
+      "record_id": "history:na_gamams_found",
+      "name_zh": "加马姆斯兽医研究所设立",
+      "date": "1898",
+      "organization_ids": [
+        "organization:na_governor",
+        "organization:na_gamams"
+      ],
+      "scope_zh": "总督任内依里克曼意见设立。",
+      "source_ids": [
+        "l1n793",
+        "lex3p172"
+      ],
+      "person_ids": [
+        "person:historical_na_rickmann"
+      ]
+    },
+    {
+      "record_id": "history:na_tinkas",
+      "name_zh": "军马储备点迁往瑙哈斯",
+      "date": "by 1901 edition",
+      "organization_ids": [
+        "organization:na_schutztruppe",
+        "organization:na_nauchas"
+      ],
+      "scope_zh": "保护部队曾利用廷卡斯牧地，因不适用而将储备点转移至瑙哈斯。未见明确迁移年。",
+      "source_ids": [
+        "df209",
+        "df184"
+      ],
+      "person_ids": [],
+      "origin_ref": "swa_05_05"
+    },
+    {
+      "record_id": "history:na_areb_stocks",
+      "name_zh": "官马场与储备站存马分项",
+      "date": "1903-03-31",
+      "organization_ids": [
+        "organization:na_nauchas",
+        "organization:na_areb"
+      ],
+      "scope_zh": "管理部门列11匹外配种公马、瑙哈斯种马与哺乳马驹188匹、阿雷布160匹。迪尔克斯年表将前两项合报199匹，阿雷布另报160匹，两表不可相加。",
+      "source_ids": [
+        "sw393",
+        "nact60"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:na_areb_issues",
+      "name_zh": "阿雷布调出马匹",
+      "date": "1902/03",
+      "organization_ids": [
+        "organization:na_nauchas",
+        "organization:na_areb"
+      ],
+      "scope_zh": "调出达到适用年龄的马72匹，其中11匹返回主场留种。该流量与期末外配种公马11匹口径不同。",
+      "source_ids": [
+        "sw394"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:na_nauchas_post",
+      "name_zh": "瑙哈斯邮局开设",
+      "date": "1903-11",
+      "organization_ids": [
+        "organization:na_nauchas"
+      ],
+      "scope_zh": "同地邮局设立据迪尔克斯年表，未见官马场直接经管的说明。",
+      "source_ids": [
+        "nact60"
+      ],
+      "person_ids": [],
+      "relation": "same_location"
+    }
+  ]
+}

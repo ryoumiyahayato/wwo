@@ -811,3 +811,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [纳米比亚辞典 B](https://www.klausdierks.com/Biographies/Biographies_B.htm)及[M](https://www.klausdierks.com/Biographies/Biographies_M.htm)与[手册印375页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n391/mode/1up)对读。1895年合购农场、名册业主和同姓商店分开。筑坝与来水调查关联经济表，1902年4月是预计工期。当地15名德国居民不能直接计作军人。
 - [商行年表](https://weckevoigts.com/history/)与[德国不伦瑞克市史](https://www.braunschweig.de/kultur/erinnerungskultur/orte-der-erinnerung/kolonialdenkmal-jasperallee/hintergrund-kolonialdenkmal.php)首店、赴非与退伙年有异。分店沿用单一商号。古斯塔夫在德军一方参与缴械，1898年将弹带交存市立博物馆，均不列为商行业务。
+
+### C95　兽医顾问、官马场与储备站
+
+`southwest_africa_nauchas.json` 五表增5键、2人、5节点、3技术与1军职史实。累计1450键，主体788、附属及场所567、其他95。人物940，事件578，技术545，军事308及另列舰档。
+
+- 里克曼传从[辞典卷三印171页末](https://archive.org/details/bub_gb_bY4zAQAAMAAJ/page/171/mode/1up)起，与[加马姆斯](https://archive.org/details/bub_gb_jYszAQAAMAAJ/page/n793/mode/1up)所记1906年退休、1907年止任有差。军马兽医和总督署顾问沿用一个人键。
+- [辞典卷二](https://archive.org/details/bub_gb_roszAQAAMAAJ)印621页 Nauchas 记1895年，[卷一印725页](https://archive.org/details/bub_gb_jYszAQAAMAAJ/page/n843/mode/1up)与[卷三印53页](https://archive.org/details/bub_gb_bY4zAQAAMAAJ/page/53/mode/1up)记1899年。廷卡斯迁址未据此分配年份。[勒特魏因印354至355页](https://archive.org/details/elfjahregouvern00leutgoog/page/n393/mode/1up)与[1903年年表](https://www.klausdierks.com/Chronology/60.htm)将存量、调出、回场留种与场外服务人数分开。

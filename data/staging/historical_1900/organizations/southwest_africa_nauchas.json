@@ -1,0 +1,101 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "df177": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n177/mode/1up",
+    "df178": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n178/mode/1up",
+    "df180": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n180/mode/1up",
+    "df386": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n386/mode/1up",
+    "sw245": "https://archive.org/details/elfjahregouvern00leutgoog/page/n245/mode/1up",
+    "sw246": "https://archive.org/details/elfjahregouvern00leutgoog/page/n246/mode/1up",
+    "l1n793": "https://archive.org/details/bub_gb_jYszAQAAMAAJ/page/n793/mode/1up",
+    "lex3p172": "https://archive.org/details/bub_gb_bY4zAQAAMAAJ/page/172/mode/1up",
+    "df158": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n158/mode/1up",
+    "df184": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up",
+    "df209": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n209/mode/1up",
+    "l1n843": "https://archive.org/details/bub_gb_jYszAQAAMAAJ/page/n843/mode/1up",
+    "lexbook2": "https://archive.org/details/bub_gb_roszAQAAMAAJ",
+    "lex3p53": "https://archive.org/details/bub_gb_bY4zAQAAMAAJ/page/53/mode/1up",
+    "sw393": "https://archive.org/details/elfjahregouvern00leutgoog/page/n393/mode/1up",
+    "sw394": "https://archive.org/details/elfjahregouvern00leutgoog/page/n394/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。lex 与 l 加数字为《Deutsches Kolonial-Lexikon》1920年版各卷。nact60 为迪尔克斯1903年年表。开办、任命、调出和期末存量分别保留时间。",
+  "organizations": [
+    {
+      "organization_id": "organization:na_governor",
+      "name_zh": "德属西南非洲总督署",
+      "name_original": "Kaiserliches Gouvernement für Deutsch-Südwestafrika",
+      "kind": "colonial_government",
+      "scope_zh": "驻温得和克，辖六个区署，主管行政、财政、矿务、测绘、建筑和兽医事务。地方警务机构决定可向区长申诉，再向总督申诉。",
+      "source_ids": [
+        "df177",
+        "df178",
+        "df180",
+        "df386"
+      ]
+    },
+    {
+      "organization_id": "organization:na_schutztruppe",
+      "name_zh": "德属西南非洲保护部队",
+      "name_original": "Kaiserliche Schutztruppe für Deutsch-Südwestafrika",
+      "kind": "colonial_force",
+      "scope_zh": "受总督指挥，由野战连及地方警务机构驻员组成。总督兼司令，驻温得和克。雷霍博特的民兵另有训练协议。",
+      "source_ids": [
+        "df178",
+        "df180",
+        "df386",
+        "sw245",
+        "sw246"
+      ],
+      "parent_id": "organization:na_governor"
+    },
+    {
+      "organization_id": "organization:na_gamams",
+      "name_zh": "加马姆斯兽医研究所",
+      "name_original": "Kaiserliches Veterinär-bakteriologisches Institut Gamams",
+      "kind": "veterinary_institute",
+      "scope_zh": "在勒特魏因任内依里克曼意见设立，从事牲畜疫病研究与防治。",
+      "source_ids": [
+        "l1n793",
+        "lex3p172"
+      ],
+      "parent_id": "organization:na_governor",
+      "founded_year": 1898
+    },
+    {
+      "organization_id": "organization:na_nauchas",
+      "name_zh": "瑙哈斯官马场",
+      "name_original": "Kaiserliches Landgestüt Nauchas",
+      "kind": "government_stud",
+      "scope_zh": "位于雷霍博特辖区。种马场管理种畜和三岁以内幼马，储备站收待调教的牝马、骟马。当地另有驻站承担警务。",
+      "source_ids": [
+        "df158",
+        "df184",
+        "df209",
+        "l1n843",
+        "lexbook2",
+        "lex3p53",
+        "lex3p172"
+      ],
+      "place_ref": "swa_01_16",
+      "parent_id": "organization:na_governor",
+      "source_note_zh": "辞典卷二印621页 Nauchas 词条作1895年，卷一印725页 Gestüte 与卷三印53页 Pferdezucht 词条作1899年。二者均早于1900年，未确证分别属于设站与升格。"
+    },
+    {
+      "organization_id": "organization:na_areb",
+      "name_zh": "阿雷布储备马站",
+      "name_original": "Pferdedepot Areb",
+      "kind": "remount_depot",
+      "scope_zh": "克拉韦在距瑙哈斯约一小时路程处另设，接收主场断奶马驹并养至可用。",
+      "source_ids": [
+        "sw393",
+        "sw394",
+        "l1n843"
+      ],
+      "parent_id": "organization:na_nauchas",
+      "status": "attested_1902_03",
+      "source_note_zh": "1901年版手册在瑙哈斯列储备站，未明确即此地，不按同一站重复赋额。"
+    }
+  ]
+}

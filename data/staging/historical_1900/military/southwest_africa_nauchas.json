@@ -1,0 +1,24 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "sw85": "https://archive.org/details/elfjahregouvern00leutgoog/page/n85/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。lex 与 l 加数字为《Deutsches Kolonial-Lexikon》1920年版各卷。nact60 为迪尔克斯1903年年表。开办、任命、调出和期末存量分别保留时间。",
+  "records": [
+    {
+      "record_id": "military:na_naukluft_vet",
+      "name_zh": "瑙克卢夫特战事中的军马兽医",
+      "date": "1894-09",
+      "organization_id": "organization:na_schutztruppe",
+      "scope_zh": "里克曼以军马兽医下级职衔承担军官勤务。此为德军拟于9月16日进攻时的人员配置，维特博伊于15日表示接受降服，不推定16日进攻实际发生。",
+      "source_ids": [
+        "sw85"
+      ],
+      "person_ids": [
+        "person:historical_na_rickmann"
+      ]
+    }
+  ]
+}

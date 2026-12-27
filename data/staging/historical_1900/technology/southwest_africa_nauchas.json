@@ -1,0 +1,57 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "df158": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n158/mode/1up",
+    "sw393": "https://archive.org/details/elfjahregouvern00leutgoog/page/n393/mode/1up",
+    "df184": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up",
+    "sw392": "https://archive.org/details/elfjahregouvern00leutgoog/page/n392/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。lex 与 l 加数字为《Deutsches Kolonial-Lexikon》1920年版各卷。nact60 为迪尔克斯1903年年表。开办、任命、调出和期末存量分别保留时间。",
+  "records": [
+    {
+      "record_id": "technology:na_nauchas_import",
+      "name_zh": "瑙哈斯接收进口种公马",
+      "date": "1901 edition",
+      "stage": "introduction",
+      "organization_ids": [
+        "organization:na_nauchas"
+      ],
+      "scope_zh": "官马场使用德国输入的种公马。勒特魏因回顾另记英国与东普鲁士来源，未逐批注明抵达年月。",
+      "source_ids": [
+        "df158",
+        "sw393"
+      ],
+      "reference": "industry/southwest_africa_livestock.tsv"
+    },
+    {
+      "record_id": "technology:na_stud_selection",
+      "name_zh": "官马选育与役用分流",
+      "date": "1901 edition",
+      "stage": "local_use",
+      "organization_ids": [
+        "organization:na_nauchas"
+      ],
+      "scope_zh": "手册分列种用与待调教马匹。勒特魏因另述择优留种，其余转公用或出售，推广范围并非所有私营牧场。",
+      "source_ids": [
+        "df184",
+        "sw392",
+        "sw393"
+      ]
+    },
+    {
+      "record_id": "technology:na_stud_extension",
+      "name_zh": "官马场向场外提供配种服务",
+      "date": "1902/03",
+      "stage": "diffusion",
+      "organization_ids": [
+        "organization:na_nauchas"
+      ],
+      "scope_zh": "种公马有余时供场外使用，该报告年有46名养马者利用这项服务。人数不等于配种马匹数。",
+      "source_ids": [
+        "sw393"
+      ]
+    }
+  ]
+}
