@@ -6514,3 +6514,19 @@ congo_free_state	eic_1898_14_p06		eic_1898_14	localité 1898	Enguetra	population
 congo_free_state	eic_1898_14_p07		eic_1898_14	localité 1898	Bomokandi	population/congo_localities.tsv	正在进行
 congo_free_state	eic_1898_14_p08		eic_1898_14	localité 1898	Bembo	population/congo_localities.tsv	正在进行
 gap:lado	eic_1898_14_p09		eic_1898_14_z4	localité 1898	Redjaf	population/congo_localities.tsv	正在进行
+cshapes_gw_484	fc_petit_01		cshapes_gw_484	région 1902	Loango	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_01_1		fc_petit_01	cercle 1902	Mayumba	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_01_2		fc_petit_01	cercle 1902	Setté-Cama	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_481	fc_petit_02		cshapes_gw_481	région 1902	Ogôoué	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_481	fc_petit_02_1		fc_petit_02	cercle 1902	N’djolé	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_481	fc_petit_02_2		fc_petit_02	cercle 1902	Fernan-Vaz	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_03		cshapes_gw_484	région 1902	Brazzaville	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_04		cshapes_gw_484	région 1902	Moyen-Congo	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_04_1		fc_petit_04	lieu entre parenthèses 1902	Loukolela	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_05		cshapes_gw_484	région 1902	Sangha	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_05_1		fc_petit_05	cercle 1902	Haute-Sangha	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_05_2		fc_petit_05	cercle 1902	Basse-Sangha	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_06		cshapes_gw_484	région 1902	Oubangui	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_06_1		fc_petit_06	lieu entre parenthèses 1902	Bangui	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_484	fc_petit_06_2		fc_petit_06	lieu entre parenthèses 1902	Semio	geography/french_congo_regions.tsv	正在进行
+cshapes_gw_481	fc_petit_07		cshapes_gw_481	cercle indépendant 1902	Libreville	geography/french_congo_regions.tsv	正在进行

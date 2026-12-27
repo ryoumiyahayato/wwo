@@ -3094,3 +3094,18 @@ cshapes_gw_541	科技	部分有据	正在进行	加扎军区及辖权限制	tech
 gap:angoche	组织	部分有据	正在进行	地方市议会撤销与改制	organizations/mozambique_municipal.json	已撤机关不计在任
 gap:niassa_company	组织	部分有据	正在进行	地方市议会撤销与改制	organizations/mozambique_municipal.json	已撤机关不计在任
 gap:mozambique_company	组织	部分有据	正在进行	地方市议会撤销与改制	organizations/mozambique_municipal.json	已撤机关不计在任
+cshapes_gw_481	政治	部分有据	正在进行	法属刚果共同政府、驻地、司法与后出分区	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/french_congo_regions.tsv	两幅一总署，后出区域未定设立日
+cshapes_gw_481	人口	部分有据	正在进行	全辖初等教育及人口估数、利伯维尔分项	population/french_congo_returns.tsv | population/french_congo_schools_1898.tsv	教区非行政区，学校数和师资各本有异，未分摊
+cshapes_gw_484	政治	部分有据	正在进行	法属刚果共同政府、驻地、司法与后出分区	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/french_congo_regions.tsv | geography/opening_names_and_relations.tsv	两幅一总署，后出区域未定设立日
+cshapes_gw_484	人口	部分有据	正在进行	全辖初等教育及人口估数	population/french_congo_returns.tsv | population/french_congo_schools_1898.tsv	教区非行政区，学校数和师资各本有异，未分摊
+gap:guangzhouwan	资源	部分有据	正在进行	广州湾海湾资源	resources/china_kwangchowwan_bay.tsv	港航与货流不推在地实产
+gap:guangzhouwan	经济	部分有据	正在进行	广州湾赤坎贸易	economy/china_kwangchowwan_trade.tsv	港航与货流不推在地实产
+gap:guangzhouwan	交通	部分有据	正在进行	广州湾航道和拱北往来	transport/china_kwangchowwan_{routes,lappa}.tsv	港航与货流不推在地实产
+cshapes_gw_615	资源	部分有据	正在进行	瓦尔格拉3018井温及枣椰税籍	resources/algeria_ouargla_{locators,x1,palms,assessment}.tsv	1877年及后年分列，铁路仍属方案
+cshapes_gw_615	产业	部分有据	正在进行	瓦尔格拉3018井工	industry/algeria_ouargla_well_workers.tsv	1877年及后年分列，铁路仍属方案
+cshapes_gw_615	经济	部分有据	正在进行	瓦尔格拉3018季价和固定税	economy/algeria_ouargla_{prices,tax}.tsv	1877年及后年分列，铁路仍属方案
+cshapes_gw_615	交通	部分有据	正在进行	瓦尔格拉3018交通	transport/algeria_ouargla_flows.tsv	1877年及后年分列，铁路仍属方案
+cshapes_gw_541	组织	部分有据	正在进行	洛伦索马贵斯港务及办法	organizations/lourenco_marques_ports.json	规定与在地部署分开
+cshapes_gw_541	人物	部分有据	正在进行	洛伦索马贵斯港务及办法	characters/lourenco_marques_ports.json	规定与在地部署分开
+cshapes_gw_541	军事	部分有据	正在进行	洛伦索马贵斯港务及办法	military/lourenco_marques_ports.json	规定与在地部署分开
+cshapes_gw_541	科技	部分有据	正在进行	洛伦索马贵斯港务及办法	technology/lourenco_marques_ports.json	规定与在地部署分开

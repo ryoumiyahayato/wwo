@@ -1,0 +1,17 @@
+task_id	subregion_id	上级	范围	原名	原文身份	时点	来源	定位	说明
+cshapes_gw_484	fc_petit_01	Congo français	cshapes_gw_481|cshapes_gw_484	Loango	région	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	本区和分圈跨分幅按原书合列
+cshapes_gw_484	fc_petit_01_1	fc_petit_01	cshapes_gw_481|cshapes_gw_484	Mayumba	cercle	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	本区和分圈跨分幅按原书合列
+cshapes_gw_484	fc_petit_01_2	fc_petit_01	cshapes_gw_481|cshapes_gw_484	Setté-Cama	cercle	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	本区和分圈跨分幅按原书合列
+cshapes_gw_481	fc_petit_02	Congo français	cshapes_gw_481|cshapes_gw_484	Ogôoué	région	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	未据后出名录推定设立日期
+cshapes_gw_481	fc_petit_02_1	fc_petit_02	cshapes_gw_481|cshapes_gw_484	N’djolé	cercle	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	未据后出名录推定设立日期
+cshapes_gw_481	fc_petit_02_2	fc_petit_02	cshapes_gw_481|cshapes_gw_484	Fernan-Vaz	cercle	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	未据后出名录推定设立日期
+cshapes_gw_484	fc_petit_03	Congo français	cshapes_gw_481|cshapes_gw_484	Brazzaville	région	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	未据后出名录推定设立日期
+cshapes_gw_484	fc_petit_04	Congo français	cshapes_gw_481|cshapes_gw_484	Moyen-Congo	région	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	未据后出名录推定设立日期
+cshapes_gw_484	fc_petit_04_1	fc_petit_04	cshapes_gw_481|cshapes_gw_484	Loukolela	lieu entre parenthèses	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	仅按原文括号列名，未定分圈或驻地
+cshapes_gw_484	fc_petit_05	Congo français	cshapes_gw_481|cshapes_gw_484	Sangha	région	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	未据后出名录推定设立日期
+cshapes_gw_484	fc_petit_05_1	fc_petit_05	cshapes_gw_481|cshapes_gw_484	Haute-Sangha	cercle	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	未据后出名录推定设立日期
+cshapes_gw_484	fc_petit_05_2	fc_petit_05	cshapes_gw_481|cshapes_gw_484	Basse-Sangha	cercle	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	未据后出名录推定设立日期
+cshapes_gw_484	fc_petit_06	Congo français	cshapes_gw_481|cshapes_gw_484	Oubangui	région	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	未据后出名录推定设立日期
+cshapes_gw_484	fc_petit_06_1	fc_petit_06	cshapes_gw_481|cshapes_gw_484	Bangui	lieu entre parenthèses	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	仅按原文括号列名，未定分圈或驻地
+cshapes_gw_484	fc_petit_06_2	fc_petit_06	cshapes_gw_481|cshapes_gw_484	Semio	lieu entre parenthèses	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	仅按原文括号列名，未定分圈或驻地
+cshapes_gw_481	fc_petit_07	Congo français	cshapes_gw_481|cshapes_gw_484	Libreville	cercle indépendant	1902年刊	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.60–61	总署所在独立圈
