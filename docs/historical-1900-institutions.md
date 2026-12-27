@@ -825,3 +825,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [哥达年鉴印518至519页](https://archive.org/details/almanachdegotha00unse_81/page/n555/mode/1up)仍列林德奎斯特兼代总督、区长和财政军需，但殖民辞典卷二印456至457页记1898年底返德。[德国传记](https://www.deutsche-biographie.de/gnd117025259.html#ndbcontent)确认他曾回外交部，管理开普敦总领馆与正式授衔亦非同时。[勒特魏因](https://www.deutsche-biographie.de/gnd118779745.html#ndbcontent)正式掌军有异说，元旦兼职可证。[弗兰克](https://www.deutsche-biographie.de/gnd124436595.html#ndbcontent)与克利福特分记两版奥乔名册。
 - [手册印165页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n178/mode/1up)两连与一名兽医，对照印167、371、374、376、377页驻地名册另有四连及两名兽医。[前总督印211至212页](https://archive.org/details/elfjahregouvern00leutgoog/page/n241/mode/1up)可见1896至1898年逐步移驻和1902年后增额，驻地和上级建制分开记，不折算开局实员。
+
+### C97　温得和克报业、工务与奥奇宾圭造车业
+
+`southwest_africa_windhoek.json` 组织、人物、里程碑和技术四表增5键、4人、4节点、1技术。累计1464键，主体789、附属及场所579、其他96。人物950，事件584，技术546，军事314及另列舰档。
+
+- [德国期刊目录](https://ld.zdb-services.de/resource/972824-7)与[继刊](https://ld.zdb-services.de/resource/972996-3)卷次连贯。手册和1899年1月2日总督公文均用 Anzeiger，避免据后出传记混入 Nachrichten。律师兼主编与后来任区长的同名军官分开。
+- [手册印370页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n386/mode/1up)、[377页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up)、[雷德克父子传](https://www.klausdierks.com/Biographies/Biographies_R.htm)区分商店、造车厂和承建工程师，未用单姓缩写确定商店业主。矿务官杜夫特早年雇主复用经济线商号键。

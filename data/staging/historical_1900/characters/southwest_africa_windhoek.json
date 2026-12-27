@@ -1,0 +1,130 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "df387": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n387/mode/1up",
+    "nanam": "https://www.klausdierks.com/Biographies/Biographies_W.htm",
+    "nact54": "https://www.klausdierks.com/Chronology/54.htm",
+    "naze": "https://ld.zdb-services.de/resource/972824-7",
+    "nact58": "https://www.klausdierks.com/Chronology/58.htm",
+    "nagr": "https://de.wikipedia.org/wiki/Windhoeker_Anzeiger",
+    "namd": "https://www.klausdierks.com/Biographies/Biographies_D.htm",
+    "go556": "https://archive.org/details/almanachdegotha00unse_81/page/n556/mode/1up",
+    "df386": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n386/mode/1up",
+    "sw58": "https://archive.org/details/elfjahregouvern00leutgoog/page/n58/mode/1up",
+    "sw413": "https://archive.org/details/elfjahregouvern00leutgoog/page/n413/mode/1up",
+    "sw414": "https://archive.org/details/elfjahregouvern00leutgoog/page/n414/mode/1up",
+    "sw429": "https://archive.org/details/elfjahregouvern00leutgoog/page/n429/mode/1up",
+    "namr": "https://www.klausdierks.com/Biographies/Biographies_R.htm",
+    "nager": "https://de.wikipedia.org/wiki/Gottlieb_Redecker",
+    "nared71": "https://www.klausdierks.com/Geschichte/71.htm",
+    "natin": "https://de.wikipedia.org/wiki/Tintenpalast",
+    "df393": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。naze 与 nazdbw 指德国期刊联合目录同一条目。nact54、nact58 和 nared71 为迪尔克斯1898、1901和1913年年表。报纸按刊名键收录。",
+  "people": [
+    {
+      "person_id": "person:historical_na_georg_wasserfall",
+      "name_zh": "格奥尔格·瓦瑟法尔",
+      "name_original": "Georg Wasserfall",
+      "opening_office": {
+        "organization_id": "organization:na_windhoeker_anzeiger",
+        "title_zh": "出版人兼主编",
+        "title_original": "Verleger und Redakteur"
+      },
+      "career_to_opening_zh": "在柏林读中学，1876至1884年攻读法律，1885年取得资格后在柏林执业。1894年初访西南非洲，1898年迁居温得和克，用律师收入创办周报。",
+      "source_ids": [
+        "df387",
+        "nanam",
+        "nact54",
+        "naze",
+        "nact58",
+        "nagr"
+      ],
+      "birth_year": 1858,
+      "birthplace_original": "Thorn",
+      "death_date": "1908-04-21",
+      "deathplace_original": "Pinneberg",
+      "after_opening_zh": "移居斯瓦科普蒙德，转办《德属西南非洲报》。后因病回德国就医。",
+      "source_note_zh": "迪尔克斯辞典生日题头11月18日，正文11月10日。继刊年表作1901年10月，传记作1902年。与贝塔尼区长同名军官分开。"
+    },
+    {
+      "person_id": "person:historical_na_duft",
+      "name_zh": "古斯塔夫·杜夫特",
+      "name_original": "Gustav Duft",
+      "opening_office": {
+        "organization_id": "organization:na_bergbehoerde",
+        "title_zh": "矿务官",
+        "title_original": "Bergrat"
+      },
+      "career_to_opening_zh": "曾受雇于德国西南非洲殖民公司处理矿业事务，1894至1897年任基特曼斯胡普地方长官。后出任矿务官。",
+      "source_ids": [
+        "namd",
+        "go556",
+        "df386",
+        "sw58",
+        "sw413",
+        "sw414",
+        "sw429"
+      ],
+      "former_organization_id": "organization:de_kolonialgesellschaft_swa",
+      "former_district_id": "organization:na_keetmanshoop_office",
+      "directory_office": {
+        "organization_id": "organization:na_windhoek_office",
+        "title_zh": "区长",
+        "title_original": "Bezirkshauptmann"
+      },
+      "after_opening_zh": "应勒特魏因邀请撰写西南非洲采矿业概况，附入其回忆录印375至390页。",
+      "source_note_zh": "温得和克区长据1901年版。1900年《哥达》所记矿务职与其一致，但区长为林德奎斯特。"
+    },
+    {
+      "person_id": "person:historical_na_redecker",
+      "name_zh": "戈特利布·威廉·爱德华·雷德克",
+      "name_original": "Gottlieb Wilhelm Eduard Redecker",
+      "opening_office": {
+        "organization_id": "organization:na_bauverwaltung",
+        "title_zh": "总督署建筑师",
+        "title_original": "Gouvernements-Baumeister"
+      },
+      "career_to_opening_zh": "早年在奥奇宾圭上学，1882年赴德国读中学，学习土木工程。1896年返回家乡为哈尔比希家族兴建造车厂。1898年与玛丽·科恩费尔德结婚，1899年以政府工程师身份再赴西南非洲。",
+      "source_ids": [
+        "namr",
+        "df386",
+        "nager",
+        "nared71",
+        "natin"
+      ],
+      "birth_date": "1871-04-30",
+      "birthplace_original": "Otjimbingwe",
+      "death_date": "1945-01-21",
+      "deathplace_original": "Gütersloh",
+      "family_zh": "父约翰·威廉·雷德克，母姓格罗内迈尔。",
+      "related_person_ids": [
+        "person:historical_na_jw_redecker"
+      ],
+      "after_opening_zh": "1901年主管建筑事务，后来设计温得和克总督署办公楼。1921年返德，1931年退休。",
+      "source_note_zh": "受聘工程师与掌管工务分开。母亲名字异记，未展开。"
+    },
+    {
+      "person_id": "person:historical_na_jw_redecker",
+      "name_zh": "约翰·威廉·雷德克",
+      "name_original": "Johann Wilhelm Redecker",
+      "opening_office": null,
+      "career_to_opening_zh": "1867年5月15日由鲸湾港入境，是传教士哈恩招募的移民之一。1874年移民事业解散后自行经商，十九世纪七十年代已在奥奇宾圭开店。",
+      "source_ids": [
+        "namr",
+        "df393"
+      ],
+      "birth_date": "1836-09-29",
+      "birthplace_original": "Jöllenbeck",
+      "death_date": "1911-01-27",
+      "deathplace_original": "Otjimbingwe",
+      "family_zh": "1869年初婚，1885年再娶安娜·玛丽亚·胡泽曼。共八名子女，其一为建筑师戈特利布。",
+      "related_person_ids": [
+        "person:historical_na_redecker"
+      ],
+      "possible_shop_id": "organization:na_redecker_store"
+    }
+  ]
+}

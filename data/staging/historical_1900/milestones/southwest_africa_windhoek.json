@@ -1,0 +1,85 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "namr": "https://www.klausdierks.com/Biographies/Biographies_R.htm",
+    "df393": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up",
+    "naze": "https://ld.zdb-services.de/resource/972824-7",
+    "nact54": "https://www.klausdierks.com/Chronology/54.htm",
+    "sw604": "https://archive.org/details/elfjahregouvern00leutgoog/page/n604/mode/1up",
+    "sw605": "https://archive.org/details/elfjahregouvern00leutgoog/page/n605/mode/1up",
+    "nazdb0": "https://ld.zdb-services.de/resource/972996-3",
+    "nact58": "https://www.klausdierks.com/Chronology/58.htm"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。naze 与 nazdbw 指德国期刊联合目录同一条目。nact54、nact58 和 nared71 为迪尔克斯1898、1901和1913年年表。报纸按刊名键收录。",
+  "records": [
+    {
+      "record_id": "history:na_redecker_workshop",
+      "name_zh": "哈尔比希家族兴办造车工场",
+      "date": "1896",
+      "organization_ids": [
+        "organization:na_haelbich"
+      ],
+      "scope_zh": "雷德克返乡参与建厂，随后再次赴德。手册在奥奇宾圭把同一商号列于店铺和造车两栏。",
+      "source_ids": [
+        "namr",
+        "df393"
+      ],
+      "person_ids": [
+        "person:historical_na_redecker"
+      ]
+    },
+    {
+      "record_id": "history:na_anzeiger_first",
+      "name_zh": "温得和克通报创刊",
+      "date": "1898-10-12",
+      "organization_ids": [
+        "organization:na_windhoeker_anzeiger"
+      ],
+      "scope_zh": "德国期刊目录第一卷第一期日期与纳米比亚年表一致。",
+      "source_ids": [
+        "naze",
+        "nact54"
+      ],
+      "person_ids": [
+        "person:historical_na_georg_wasserfall"
+      ]
+    },
+    {
+      "record_id": "history:na_anzeiger_offer",
+      "name_zh": "总督公文提到周报售地广告",
+      "date": "1899-01-02",
+      "organization_ids": [
+        "organization:na_governor",
+        "organization:na_windhoeker_anzeiger"
+      ],
+      "scope_zh": "勒特魏因致殖民司公文提及有公司在周报上登出农场出售广告。日期指公文本身，不能作为广告刊期。",
+      "source_ids": [
+        "sw604",
+        "sw605"
+      ],
+      "person_ids": [
+        "person:historical_na_leutwein"
+      ]
+    },
+    {
+      "record_id": "history:na_anzeiger_last",
+      "name_zh": "温得和克通报末期",
+      "date": "1901-09-12",
+      "organization_ids": [
+        "organization:na_windhoeker_anzeiger"
+      ],
+      "scope_zh": "停刊日据迪尔克斯年表。德国目录末期为第三卷第19期，1901年10月另见迁址继刊记载。",
+      "source_ids": [
+        "nact54",
+        "naze",
+        "nazdb0",
+        "nact58"
+      ],
+      "person_ids": [
+        "person:historical_na_georg_wasserfall"
+      ]
+    }
+  ]
+}
