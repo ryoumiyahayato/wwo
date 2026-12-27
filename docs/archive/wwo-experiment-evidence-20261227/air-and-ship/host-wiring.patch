@@ -1,0 +1,369 @@
+diff --git a/rust/strategic-host/src/cold_scene.rs b/rust/strategic-host/src/cold_scene.rs
+index 7a52b33e0..4de0d2580 100644
+--- a/rust/strategic-host/src/cold_scene.rs
++++ b/rust/strategic-host/src/cold_scene.rs
+@@ -24,6 +24,7 @@ pub(crate) use placement::CityMask;
+ #[cfg(test)]
+ mod tests;
+ pub(crate) mod traffic;
++pub(crate) mod ship_preview;
+ 
+ type Geo = [f64; 2];
+ const SITE_PIGMENT: u32 = u32::MAX;
+@@ -507,6 +508,8 @@ pub(crate) struct Scene {
+     supercities: BTreeMap<GpuMeshId, String>,
+     clock: Clock,
+     traffic: traffic::Traffic,
++    ship_preview: Option<ship_preview::Models>,
++    pub(crate) ship_preview_draws: [u32;2],
+     opaque: wgpu::RenderPipeline,
+     wake: wgpu::RenderPipeline,
+     shadow: wgpu::RenderPipeline,
+@@ -634,7 +637,7 @@ impl Scene {
+             + plan.crossings.models.len()
+             + corners
+             + MAX_PUFFS
+-            + traffic.max_instances())
++            + traffic.max_instances()+4)
+         .max(1);
+         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+             label: Some("WWO resident instance matrices"),
+@@ -708,6 +711,8 @@ impl Scene {
+                 .collect(),
+             supercities,
+             clock: Clock::default(),
++            ship_preview: ship_preview::Models::new(&catalog,water),
++            ship_preview_draws: [0;2],
+             opaque: pipeline(device, format, "solid", grid, Some(&layout)),
+             wake: pipeline(device, format, "wake", grid, Some(&layout)),
+             shadow: pipeline(device, format, "shadow", grid, Some(&layout)),
+@@ -769,10 +774,12 @@ impl Scene {
+         logistics: Option<&crate::thematic_map::Logistics>,
+         phase: f64,
+         paused: bool,
++        ship_preview_seconds: Option<f64>,
+         covered: impl Fn(Geo) -> bool,
+     ) {
+         let clock = self.clock.update(phase, paused);
+         self.rows.clear();
++        self.ship_preview_draws=[0;2];
+         self.smoke_range = 0..0;
+         self.batches.clear();
+         let view = View::new(camera, size);
+@@ -853,6 +860,17 @@ impl Scene {
+         } else {
+             self.traffic.clear(clock);
+         }
++        if let Some((models,seconds)) = self.ship_preview.zip(ship_preview_seconds) {
++            for (i,pose) in models.poses(seconds).into_iter().enumerate() {
++                if let Some(matrix)=view.matrix(pose) {
++                    if i==0 {
++                        self.ship_preview_draws[1]=ship_preview::puffs(&mut self.smoke,&matrix,seconds,&view);
++                    }
++                    self.buckets.get_mut(&pose.asset.id).expect("resident steamer preview asset").push(matrix);
++                    self.ship_preview_draws[0]+=1;
++                }
++            }
++        }
+         for (&id, part) in &mut self.buckets {
+             if part.is_empty() {
+                 continue;
+diff --git a/rust/strategic-host/src/host.rs b/rust/strategic-host/src/host.rs
+index b8bca1685..b70aa400d 100644
+--- a/rust/strategic-host/src/host.rs
++++ b/rust/strategic-host/src/host.rs
+@@ -821,6 +821,16 @@ impl Host {
+             && self.hud.menu == HudMenu::None && self.native_session_active()
+     }
+ 
++    fn aircraft_map_preview_active(&self) -> bool {
++        if !landmarks::aircraft_preview::enabled() || !self.staff_visible() {
++            return false;
++        }
++        if landmarks::aircraft_preview::flight_enabled() {
++            return self.trial.aircraft_flight.is_some_and(|flight| flight.running(Instant::now()));
++        }
++        landmarks::aircraft_preview::in_view(&self.camera, self.size)
++    }
++
+     fn military_grid_active(&self) -> bool {
+         self.military_map_visible() && self.hud.military_grid && self.camera.mpp < 5000.
+     }
+@@ -1207,6 +1217,16 @@ impl Host {
+             }
+             return self.draw_battle(now).map(|_| false);
+         }
++        let flight_sample = (landmarks::aircraft_preview::flight_enabled() && self.staff_visible())
++            .then(|| self.trial.aircraft_flight.map(|flight| flight.seconds(now))).flatten();
++        if let Some(seconds) = flight_sample {
++            landmarks::aircraft_preview::flight_camera(seconds, &mut self.camera, self.size);
++        }
++        let ship_sample = (crate::cold_scene::ship_preview::enabled() && self.mode == Mode::Political)
++            .then(|| self.trial.ship_preview_frame.map(crate::cold_scene::ship_preview::seconds)).flatten();
++        if ship_sample.is_some() {
++            crate::cold_scene::ship_preview::camera(&mut self.camera,self.size);
++        }
+         let mut terrain_updated=false;
+         if let Some(start)=self.jump_started.take() {
+             // Never hold an interactive gesture or wait forever on broken data.
+@@ -1571,6 +1591,11 @@ impl Host {
+             if let Some(map)=&mut self.published_map { map.staff=None; }
+         }
+         let staff_layers=journal.len();
++        if let Some(layers) = flight_sample.and_then(|seconds|
++            landmarks::aircraft_preview::vfx_layers(seconds, self.size, &self.skin)
++        ) {
++            journal.extend(layers);
++        }
+         hits.truncate(base_hit_count);
+         let show_windows=!loading && !self.in_lobby() && !self.hud.menu.modal();
+         if show_windows {
+@@ -1715,6 +1740,13 @@ impl Host {
+             .map(|(draft, opening)| prologue_ui::scene_index(opening, &draft.place));
+         let in_lobby = self.in_lobby();
+         let selection_globe = self.selection_globe();
++        if let Some(seconds) = flight_sample {
++            models.extend(landmarks::aircraft_preview::flight_model(&self.camera, self.size, seconds));
++        } else if self.aircraft_map_preview_active() {
++            models.extend(landmarks::aircraft_preview::model(
++                &self.camera, self.size, self.started.elapsed().as_secs_f64(),
++            ));
++        }
+         let renderer=self.renderer.as_mut().unwrap();
+         if let Some(index) = scene { renderer.show_prologue_scene(index)?; }
+         let model_alpha=if self.mode==Mode::Political {
+@@ -1740,7 +1772,7 @@ impl Host {
+             written_world.filter(|_|show_city_plan && resident_map).map(|w| {
+                 if self.mode==Mode::Political && self.camera.mpp < crate::cold_scene::traffic::MAX_MPP { w.map_freight_network() }
+                 else { w.transport() }
+-            }),show_logistics.then_some(&self.logistics),self.water_phase,!sim_running,
++            }),show_logistics.then_some(&self.logistics),self.water_phase,!sim_running,ship_sample,
+             |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
+         let civilian_routes = routes.filter(|_| self.mode!=Mode::Military || planning_transport);
+         if let (Some(world),Some(scene),Some(map))=(civilian_routes,self.transport_scene.as_mut(),self.published_map.as_mut()) {
+diff --git a/rust/strategic-host/src/host/events.rs b/rust/strategic-host/src/host/events.rs
+index d4556e482..bf768a8f5 100644
+--- a/rust/strategic-host/src/host/events.rs
++++ b/rust/strategic-host/src/host/events.rs
+@@ -1533,7 +1533,9 @@ impl ApplicationHandler<HostEvent> for Host {
+             let active=transition || clock_moving || meeting_motion
+                 || (!world_busy && (fading || uploading || (battle && running)));
+             let ambient=!self.native_session_active() && clock && running && focus && !self.config.background;
++            let aircraft_preview = self.aircraft_map_preview_active();
+             let periodic=if active {Some(self.last_frame_start+ACTIVE_FRAME)}
++                else if aircraft_preview {Some(self.last_frame_start+Duration::from_millis(33))}
+                 else if ambient {Some(self.last_frame_start+AMBIENT_FRAME)} else {None};
+             let changed=self.dirty || capture || self.trial.movement.is_some()
+                 || periodic.is_some_and(|due|now>=due);
+diff --git a/rust/strategic-host/src/host/observe.rs b/rust/strategic-host/src/host/observe.rs
+index 8e8e77221..116f5d088 100644
+--- a/rust/strategic-host/src/host/observe.rs
++++ b/rust/strategic-host/src/host/observe.rs
+@@ -1,6 +1,6 @@
+ use super::{Host, SelectedMilitaryCell};
+ use crate::{
+-    camera::{self, Camera, Level}, city_models::{ActiveCityLoads, Catalogue, CityPageMemory, CityViewQuery}, hydrology,
++    camera::{self, Camera, Level}, landmarks::aircraft_preview::{self, FlightClock}, city_models::{ActiveCityLoads, Catalogue, CityPageMemory, CityViewQuery}, hydrology,
+     market_ui, pop_debug_ui, render::{CityRenderMemory, CityUploadTiming, Renderer},
+     terrain, timeline, ui::{self, Action, Object},
+ };
+@@ -33,6 +33,8 @@ pub(super) struct Trial {
+     pub(super) hide_landscape_models:bool,
+     pub(super) road_layer:u32,
+     pub(super) season_preview:Option<timeline::Date>,
++    pub(super) aircraft_flight:Option<FlightClock>,
++    pub(super) ship_preview_frame:Option<u32>,
+ }
+ 
+ pub(super) struct ObservationCapture {
+@@ -360,7 +362,7 @@ impl Host {
+             if self.feedback.is_empty() { self.saved_battle_feedback() } else { None }
+         });
+         let military_selection = self.visible_military_selection();
+-        serde_json::json!({
++        let mut response=serde_json::json!({
+             "presentation":{
+                 "frames":self.trial.presented,
+                 "pointer_moves":self.trial.pointer_moves,
+@@ -386,6 +388,7 @@ impl Host {
+             "model_instances":self.renderer.as_ref().map(Renderer::model_instances),
+             "selection":self.selected.map_or(String::new(),|o|self.id(o)),"date":self.state.date.to_string(),
+             "season_preview":self.trial.season_preview.map(|date|date.to_string()),
++            "aircraft_display":self.trial.aircraft_flight.map(|clock| aircraft_preview::flight_debug(clock.seconds(Instant::now()))),
+             "administration":administration,
+             "transport_selection":self.transport_selection,
+             "population_debug":self.population_debug.as_ref().map(pop_debug_ui::Panel::status),
+@@ -407,8 +410,13 @@ impl Host {
+                 "terrain_ready":false,"enter_pending":false},
+             "land_battle":land_battle,
+             "window":{"background":self.config.background,"offscreen":self.config.offscreen(),"focused":self.window.as_ref().is_some_and(|w|w.has_focus()),"visible":self.window.as_ref().and_then(|w|w.is_visible())}
+-        })
++        });
++        if let Some(frame)=self.trial.ship_preview_frame {
++            response["ship_preview"]=crate::cold_scene::ship_preview::readback(frame,self.renderer.as_ref().map_or([0;2],Renderer::ship_preview_draws));
++        }
++        response
+     }
++
+     pub(super) fn observe(&mut self,event_loop:&ActiveEventLoop) {
+         let Some(path)=self.config.observe.clone() else{return;};
+         let Ok(input)=timeline::read::<Observation>(&path,128*1024) else{return;};
+@@ -473,6 +481,62 @@ impl Host {
+             "key"=>self.key(match input.value.as_str() {"Escape"=>Key::Named(NamedKey::Escape),"Space"|"space"=>Key::Named(NamedKey::Space),"Enter"=>Key::Named(NamedKey::Enter),"Home"=>Key::Named(NamedKey::Home),"Delete"=>Key::Named(NamedKey::Delete),"Backspace"=>Key::Named(NamedKey::Backspace),"ArrowUp"=>Key::Named(NamedKey::ArrowUp),"ArrowDown"=>Key::Named(NamedKey::ArrowDown),"ArrowLeft"=>Key::Named(NamedKey::ArrowLeft),"ArrowRight"=>Key::Named(NamedKey::ArrowRight),"PageUp"=>Key::Named(NamedKey::PageUp),"PageDown"=>Key::Named(NamedKey::PageDown),"F1"=>Key::Named(NamedKey::F1),"F2"=>Key::Named(NamedKey::F2),"F3"=>Key::Named(NamedKey::F3),"F4"=>Key::Named(NamedKey::F4),"F5"=>Key::Named(NamedKey::F5),"F6"=>Key::Named(NamedKey::F6),"F7"=>Key::Named(NamedKey::F7),"F8"=>Key::Named(NamedKey::F8),"F9"=>Key::Named(NamedKey::F9),"F10"=>Key::Named(NamedKey::F10),"F11"=>Key::Named(NamedKey::F11),"Tab"=>Key::Named(NamedKey::Tab),_=>Key::Character(input.value.into())}),
+             "home"=>self.action(Action::Home),
+             "north"=>{self.camera.north_up();self.dirty=true;}
++            // Developer-only frozen visual timeline. The game stays paused, and
++            // each numbered sample is rasterized by the real military view.
++            "aircraft-flight-play"
++                if aircraft_preview::flight_enabled() && self.config.background
++                    && self.staff_visible()
++                    && self.state.session.as_ref().is_some_and(|s| s.observer && s.paused) =>
++            {
++                self.trial.aircraft_flight=Some(FlightClock::Live(Instant::now()));
++                self.focus=None;
++                self.wheel_zoom=None;
++                self.jump_started=None;
++                self.velocity=[0.;2];
++                self.dirty=true;
++            }
++            "capture" if input.value=="steamer-preview"=>{
++                if !crate::cold_scene::ship_preview::enabled() || !self.config.background || self.mode!=ui::Mode::Political
++                    || !self.state.session.as_ref().is_some_and(|s| s.observer && s.paused)
++                    || input.frames>=crate::cold_scene::ship_preview::FRAME_COUNT
++                    || input.label.is_empty() || !input.label.bytes().all(|b| b.is_ascii_alphanumeric() || b==b'-')
++                {
++                    extra=serde_json::json!({"error":"Steamer capture requires a paused isolated political-map observer and valid frame."});
++                } else {
++                    self.trial.ship_preview_frame=Some(input.frames);
++                    self.focus=None;
++                    self.wheel_zoom=None;
++                    self.jump_started=None;
++                    self.velocity=[0.;2];
++                    self.trial.captures.push_back(ObservationCapture {
++                        id:input.id, png:path.with_file_name(format!("{}.png",input.label)),
++                        terrain_samples:false, live:true,
++                    });
++                    self.dirty=true;
++                    return;
++                }
++            }
++            "capture" if input.value=="aircraft-flight"=>{
++                if !aircraft_preview::flight_enabled() || !self.config.background || !self.staff_visible()
++                    || !self.state.session.as_ref().is_some_and(|s| s.observer && s.paused)
++                    || input.frames>=aircraft_preview::frame_count()
++                    || input.label.is_empty() || !input.label.bytes().all(|b| b.is_ascii_alphanumeric() || b==b'-')
++                {
++                    extra=serde_json::json!({"error":"Aircraft capture requires a paused isolated military observer and a valid visual frame."});
++                } else {
++                    self.trial.aircraft_flight=Some(FlightClock::Sample(input.frames));
++                    self.focus=None;
++                    self.wheel_zoom=None;
++                    self.jump_started=None;
++                    self.velocity=[0.;2];
++                    self.trial.captures.push_back(ObservationCapture {
++                        id:input.id, png:path.with_file_name(format!("{}.png",input.label)),
++                        terrain_samples:false, live:true,
++                    });
++                    self.dirty=true;
++                    return;
++                }
++            }
+             "capture"=>{
+                 if input.label.is_empty() || !input.label.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'-') {
+                     extra=serde_json::json!({"error":"Invalid capture label"});
+diff --git a/rust/strategic-host/src/landmarks.rs b/rust/strategic-host/src/landmarks.rs
+index 18bcf32d4..ebdb827a3 100644
+--- a/rust/strategic-host/src/landmarks.rs
++++ b/rust/strategic-host/src/landmarks.rs
+@@ -5,6 +5,8 @@ use serde::Deserialize;
+ use std::{collections::BTreeMap, io, path::Path};
+ use wwo_map_lab::transport::models::{self as transport_models, ModelLod, TransportModel};
+ 
++pub(crate) mod aircraft_preview;
++
+ const R40_MODELS: &[u8] = include_bytes!("../../../assets/settlements/urban_landscape_r40.glb");
+ const R40_MODULES: &[&str] = &[
+     "civic_hall", "london_gabled", "london_terrace", "paris_corner", "paris_mansard",
+@@ -307,7 +309,7 @@ impl FootprintModel {
+ enum Lod { Single, Far, Near }
+ 
+ #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+-enum ModelAsset { Landmark(usize), City(usize), CityKit(usize,usize), CityPage(u64,usize), Park(usize), Transport(TransportModel, ModelLod) }
++enum ModelAsset { Landmark(usize), City(usize), CityKit(usize,usize), CityPage(u64,usize), Park(usize), AircraftPreview, CivilPreview, GullPreview, Transport(TransportModel, ModelLod) }
+ 
+ #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+ pub struct ModelKey { asset: ModelAsset, lod: Lod }
+@@ -327,6 +329,9 @@ impl ModelKey {
+             ModelAsset::CityKit(_,role) => crate::city_kit::ROLES[role],
+             ModelAsset::CityPage(..) => "City block page",
+             ModelAsset::Park(_) => "Park trees",
++            ModelAsset::AircraftPreview => "Transport twin (map preview)",
++            ModelAsset::CivilPreview => "Civil four-engine (visual preview)",
++            ModelAsset::GullPreview => "Gull silhouette (visual preview)",
+             ModelAsset::Transport(model, _) => model.id(),
+         }
+     }
+@@ -533,7 +538,10 @@ impl Landmarks {
+             ModelKey { asset:ModelAsset::City(module),lod }));
+         let transport = TransportModel::ALL.into_iter().flat_map(|model|
+             [ModelLod::Near,ModelLod::Far].map(|lod| ModelKey::transport(model,lod)));
+-        landmarks.chain(cities).chain(transport)
++        // The cold-scene renderer never streams a missing model on a map frame.
++        // Pre-upload this one mesh only for the explicit aircraft preview.
++        let aircraft = aircraft_preview::opening_keys();
++        landmarks.chain(cities).chain(transport).chain(aircraft)
+     }
+ 
+     #[cfg(test)]
+@@ -782,6 +790,9 @@ pub(crate) fn decode(
+             LandmarkMesh::Glb(bytes) => bytes,
+             LandmarkMesh::Original(build) => return Ok(build()),
+         },
++        ModelAsset::AircraftPreview => aircraft_preview::GLB,
++        ModelAsset::CivilPreview => aircraft_preview::CIVIL_GLB,
++        ModelAsset::GullPreview => aircraft_preview::GULL_GLB,
+         ModelAsset::City(_) => city_override.unwrap_or(R40_MODELS),
+         ModelAsset::CityKit(kit,role) => return Ok(crate::city_kit::build(kit,role,memory)),
+         ModelAsset::CityPage(..) => return Err(io::Error::other("City page mesh was not loaded")),
+@@ -803,7 +814,7 @@ pub(crate) fn decode(
+     if let Some(memory) = memory { memory.decode(decoded_bytes); }
+     let mut model = ModelMesh::default();
+     match key.asset {
+-        ModelAsset::Landmark(_) => {
++        ModelAsset::Landmark(_) | ModelAsset::AircraftPreview | ModelAsset::CivilPreview | ModelAsset::GullPreview => {
+             let scene = glb.default_scene().or_else(|| glb.scenes().next())
+                 .ok_or_else(|| io::Error::other("GLB has no scene"))?;
+             for node in scene.nodes() {
+@@ -820,6 +831,9 @@ pub(crate) fn decode(
+         }
+         ModelAsset::Transport(..) | ModelAsset::CityKit(..) | ModelAsset::CityPage(..) | ModelAsset::Park(_) => unreachable!(),
+     }
++    if key.asset == ModelAsset::CivilPreview {
++        aircraft_preview::civil_livery(&mut model);
++    }
+     if model.indices.is_empty() {
+         return Err(io::Error::other(format!("{} has no static triangles", key.model())));
+     }
+diff --git a/rust/strategic-host/src/render.rs b/rust/strategic-host/src/render.rs
+index 8ebec0ecc..82fee95b8 100644
+--- a/rust/strategic-host/src/render.rs
++++ b/rust/strategic-host/src/render.rs
+@@ -2531,12 +2531,16 @@ impl Renderer {
+     pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2], mode: crate::ui::Mode,
+         resident: bool, active: Option<&wwo_map_lab::transport::TransportNetwork>,
+         logistics: Option<&crate::thematic_map::Logistics>, phase: f64, paused: bool,
+-        covered: impl Fn([f64; 2]) -> bool) {
++        ship_preview_seconds: Option<f64>, covered: impl Fn([f64; 2]) -> bool) {
+         if let Some(scene) = &mut self.cold_scene {
+-            scene.prepare(&self.queue, camera, size, mode, resident, active, logistics, phase, paused, covered);
++            scene.prepare(&self.queue, camera, size, mode, resident, active, logistics, phase, paused, ship_preview_seconds, covered);
+         }
+     }
+ 
++    pub(crate) fn ship_preview_draws(&self)->[u32;2] {
++        self.cold_scene.as_ref().map_or([0;2],|scene|scene.ship_preview_draws)
++    }
++
+     pub fn start_frame_timing(&mut self) {
+         self.frame_timer = self.device.features().contains(FRAME_TIMESTAMP_FEATURES)
+             .then(|| FrameTimer::new(&self.device));

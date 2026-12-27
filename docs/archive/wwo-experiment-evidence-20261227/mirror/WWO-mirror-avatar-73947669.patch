@@ -1,0 +1,92 @@
+diff --git a/rust/strategic-host/src/formal_ui.rs b/rust/strategic-host/src/formal_ui.rs
+index 1b5e29d33..2fcc20e75 100644
+--- a/rust/strategic-host/src/formal_ui.rs
++++ b/rust/strategic-host/src/formal_ui.rs
+@@ -3,6 +3,7 @@ use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,
+ pub(crate) mod compass;
+ pub(crate) mod country_affairs;
+ pub(crate) mod gameplay;
++mod mirror_avatar;
+ pub(crate) mod system_glyphs;
+ use serde::Deserialize;
+ use wwo_map_lab::{display_names as names, formal_bootstrap::PersonalActivity};
+@@ -983,6 +984,9 @@ impl Display<'_> {
+           let mirror = player_mirror(h);
+           let tint = if player_mirror_hit(h, self.cursor) { [255;4] } else { [238,231,218,255] };
+           visual.tinted_sprite(art, "portrait", mirror, tint);
++          if s.is_some_and(|session| !session.observer) {
++              mirror_avatar::draw(clock, mirror);
++          }
+           Self::hit(hits, mirror, Command::Player);
+           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
+             let [cx,cy]=portrait_action_center(i,h);
+diff --git a/rust/strategic-host/src/formal_ui/mirror_avatar.rs b/rust/strategic-host/src/formal_ui/mirror_avatar.rs
+new file mode 100644
+index 000000000..3284e5f78
+--- /dev/null
++++ b/rust/strategic-host/src/formal_ui/mirror_avatar.rs
+@@ -0,0 +1,64 @@
++//! Paint the existing player mirror with a lightweight neutral paper figure.
++use crate::overlay::Mesh;
++use std::{f32::consts::TAU, sync::OnceLock, time::Instant};
++
++struct Proportions {
++    head: [f32; 2],
++    shoulder: f32,
++    hip: f32,
++}
++
++const BASE: Proportions = Proportions { head: [0.060, 0.054], shoulder: 0.101, hip: 0.066 };
++
++fn oval(mesh: &mut Mesh, center: [f32; 2], radius: [f32; 2], color: [u8; 4]) {
++    let outline: [[f32; 2]; 28] = std::array::from_fn(|i| {
++        let (sin, cos) = (i as f32 * (TAU / 28.)).sin_cos();
++        [center[0] + radius[0] * cos, center[1] + radius[1] * sin]
++    });
++    mesh.shape(&outline, color);
++}
++
++pub(super) fn draw(mesh: &mut Mesh, [x, y, w, h]: [f32; 4]) {
++    // Visual phase only: no simulation, save, or extra frame scheduling.
++    static START: OnceLock<Instant> = OnceLock::new();
++    let seconds = (START.get_or_init(Instant::now).elapsed().as_secs_f64() % 24.) as f32;
++    let breath = (seconds * (TAU / 4.)).sin();
++    let sway = (seconds * (TAU / 6.)).sin();
++    let p = |u: f32, v: f32| [x + w * u, y + h * v];
++    let [cx, cy] = p(0.508, 0.533);
++
++    // Re-tone only the safe inner glass, leaving the gilded frame, hit area
++    // and peripheral markings in the original portrait atlas.
++    oval(mesh, [cx, cy], [w * 0.393, h * 0.336], [26, 43, 58, 246]);
++    let shadow = [22, 41, 54, 126];
++    oval(mesh, p(0.508, 0.806), [w * 0.121, h * 0.016], shadow);
++
++    let body = [110, 138, 146, 255];
++    let light = [134, 158, 160, 255];
++    let edge = [77, 110, 122, 255];
++    let mid = 0.508 + 0.009 * sway;
++    let shoulders = 0.474 - 0.009 * breath;
++    let hips = 0.616;
++    let width = 1. + 0.032 * breath;
++    let shoulders_width = BASE.shoulder * width;
++    let s = |side: f32| p(mid + side * shoulders_width, shoulders);
++    let hip = |side: f32| p(mid + side * BASE.hip, hips);
++    for side in [-1., 1.] {
++        let elbow = p(mid + side * (0.131 + 0.006 * sway * side), 0.546 - 0.004 * breath);
++        let hand = p(mid + side * (0.139 + 0.009 * sway * side), 0.616);
++        let knee = p(mid + side * 0.056, 0.707);
++        let foot = p(0.508 + side * 0.076, 0.798);
++        mesh.line(s(side), elbow, w * 0.036, edge);
++        mesh.line(elbow, hand, w * 0.026, body);
++        mesh.line(hip(side * 0.63), knee, w * 0.053, body);
++        mesh.line(knee, foot, w * 0.038, body);
++        mesh.line(foot, p(0.508 + side * 0.100, 0.798), w * 0.024, edge);
++    }
++
++    let neck_top = p(mid, shoulders - 0.049);
++    mesh.line(neck_top, p(mid, shoulders + 0.025), w * 0.045, edge);
++    mesh.shape(&[s(-1.), s(1.), hip(1.), hip(-1.)], body);
++    mesh.line(p(mid - shoulders_width * 0.75, shoulders + 0.012),
++        p(mid + shoulders_width * 0.75, shoulders + 0.012), w * 0.013, light);
++    oval(mesh, p(mid, shoulders - 0.095), [w * BASE.head[0], h * BASE.head[1]], light);
++}

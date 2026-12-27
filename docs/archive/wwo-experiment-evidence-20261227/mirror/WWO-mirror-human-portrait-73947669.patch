@@ -1,0 +1,521 @@
+diff --git a/rust/strategic-host/src/formal_ui.rs b/rust/strategic-host/src/formal_ui.rs
+index 1b5e29d33..add8bdf19 100644
+--- a/rust/strategic-host/src/formal_ui.rs
++++ b/rust/strategic-host/src/formal_ui.rs
+@@ -3,6 +3,7 @@ use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,
+ pub(crate) mod compass;
+ pub(crate) mod country_affairs;
+ pub(crate) mod gameplay;
++mod mirror_avatar;
+ pub(crate) mod system_glyphs;
+ use serde::Deserialize;
+ use wwo_map_lab::{display_names as names, formal_bootstrap::PersonalActivity};
+@@ -983,12 +984,15 @@ impl Display<'_> {
+           let mirror = player_mirror(h);
+           let tint = if player_mirror_hit(h, self.cursor) { [255;4] } else { [238,231,218,255] };
+           visual.tinted_sprite(art, "portrait", mirror, tint);
++          if s.is_some_and(|session| !session.observer) {
++              mirror_avatar::draw(clock, mirror);
++          }
+           Self::hit(hits, mirror, Command::Player);
+           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
+             let [cx,cy]=portrait_action_center(i,h);
+             let hover=portrait_action_hit(i,h,self.cursor);
+             let tint=if hover {[255;4]} else {[231,222,206,255]};
+-            visual.tinted_sprite(art,key,[cx-19.,cy-21.,38.,42.],tint);
++            visual.tinted_sprite(art,key,portrait_action_sprite(i,h),tint);
+             Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i));
+             if hover {
+                 let label = match label {
+@@ -2053,8 +2057,11 @@ pub(crate) fn portrait_actions(native:bool)->[(&'static str,&'static str,Command
+      ("relations","人物资料",Command::Player)]
+ }
+ fn player_mirror(height: f32) -> [f32; 4] {
+-    // Half the original 176 × 248 sprite. Leave 18 px above the outer buttons.
+-    [34., height - 204., 88., 124.]
++    let [_, button_top, _, button_height] = portrait_action_sprite(1, height);
++    let mirror_height = 124.;
++    // Atlas padding adds a little separation to the three-layout-pixel gap.
++    let gap = button_height / 14.;
++    [34., button_top - gap - mirror_height, 88., mirror_height]
+ }
+ pub fn player_mirror_hit(height: f32, [x, y]: [f64; 2]) -> bool {
+     let [left, top, _, _] = player_mirror(height).map(f64::from);
+@@ -2067,6 +2074,10 @@ pub fn player_mirror_hit(height: f32, [x, y]: [f64; 2]) -> bool {
+ fn portrait_action_center(index:usize,height:f32)->[f32;2] {
+     [12.+[23.,66.,109.][index],height-168.+[127.,135.,127.][index]]
+ }
++fn portrait_action_sprite(index: usize, height: f32) -> [f32; 4] {
++    let [cx, cy] = portrait_action_center(index, height);
++    [cx - 19., cy - 21., 38., 42.]
++}
+ pub fn portrait_action_hit(index:usize,height:f32,[x,y]:[f64;2])->bool {
+     let [cx,cy]=portrait_action_center(index,height);
+     (x-f64::from(cx)).hypot(y-f64::from(cy))<=19.
+diff --git a/rust/strategic-host/src/formal_ui/mirror_avatar.rs b/rust/strategic-host/src/formal_ui/mirror_avatar.rs
+new file mode 100644
+index 000000000..bd627bcff
+--- /dev/null
++++ b/rust/strategic-host/src/formal_ui/mirror_avatar.rs
+@@ -0,0 +1,461 @@
++//! Light portrait-only mesh and camera. No simulation or frame wakeup.
++use crate::overlay::Mesh;
++use glam::{Quat, Vec3};
++use std::{
++    cell::RefCell,
++    f32::consts::{PI, TAU},
++    sync::OnceLock,
++    time::Instant,
++};
++
++const W: usize = 88;
++const H: usize = 124;
++const S: usize = 2;
++const SW: usize = W * S;
++const SH: usize = H * S;
++const GLASS: [f32; 4] = [0.508, 0.533, 0.393, 0.336];
++const GLASS_COLOR: [u8; 4] = [27, 43, 55, 255];
++
++const SKIN: Vec3 = Vec3::new(183., 144., 120.);
++const HAIR: Vec3 = Vec3::new(69., 57., 49.);
++const COAT: Vec3 = Vec3::new(70., 91., 100.);
++const SHIRT: Vec3 = Vec3::new(163., 160., 143.);
++const LAPEL: Vec3 = Vec3::new(81., 100., 107.);
++const TIE: Vec3 = Vec3::new(91., 70., 68.);
++
++#[derive(Clone, Copy)]
++struct Vertex {
++    p: Vec3,
++    n: Vec3,
++}
++
++#[derive(Clone, Copy)]
++enum Surface {
++    Face { blink: f32 },
++    Coat,
++    Hair,
++    Plain(Vec3),
++}
++
++#[derive(Clone, Copy)]
++struct Sample {
++    xy: [f32; 2],
++    reciprocal_depth: f32,
++    light: f32,
++    model: Vec3,
++}
++
++struct Portrait {
++    pose: u128,
++    depth: Box<[f32]>,
++    colors: Box<[[u8; 3]]>,
++    runs: Vec<(usize, usize, usize, [u8; 4])>,
++}
++
++impl Portrait {
++    fn new() -> Self {
++        Self {
++            pose: u128::MAX,
++            depth: vec![0.; SW * SH].into_boxed_slice(),
++            colors: vec![[0; 3]; SW * SH].into_boxed_slice(),
++            runs: Vec::new(),
++        }
++    }
++
++    fn triangle(
++        &mut self,
++        vertices: [Vertex; 3],
++        surface: Surface,
++        transform: impl Fn(Vertex) -> Vertex,
++    ) {
++        let key = Vec3::new(-0.43, 0.49, 0.76);
++        let [a, b, c] = vertices.map(|local| {
++            let v = transform(local);
++            let z = 1. / (6.2 - v.p.z);
++            let perspective = 6.2 * z; // Fixed portrait camera; no game camera coupling.
++            Sample {
++                xy: [
++                    SW as f32 * (GLASS[0] + v.p.x * 0.52 * perspective),
++                    SH as f32 * (0.665 - v.p.y * 0.365 * perspective),
++                ],
++                reciprocal_depth: z,
++                light: 0.62 + 0.52 * v.n.dot(key).max(0.),
++                model: local.p,
++            }
++        });
++        let edge = |[ax, ay]: [f32; 2], [bx, by]: [f32; 2], [px, py]: [f32; 2]| {
++            (bx - ax) * (py - ay) - (by - ay) * (px - ax)
++        };
++        let area = edge(a.xy, b.xy, c.xy);
++        if area.abs() < 0.01 {
++            return;
++        }
++        let span = |dim: usize, limit: usize| {
++            let low = a.xy[dim].min(b.xy[dim]).min(c.xy[dim]).floor();
++            let high = a.xy[dim].max(b.xy[dim]).max(c.xy[dim]).ceil();
++            low.max(0.) as usize..high.min(limit as f32) as usize
++        };
++        for y in span(1, SH) {
++            for x in span(0, SW) {
++                let [px, py] = [x as f32 + 0.5, y as f32 + 0.5];
++                let [cx, cy, rx, ry] = GLASS;
++                let u = (px / SW as f32 - cx) / rx;
++                let v = (py / SH as f32 - cy) / ry;
++                if u * u + v * v > 0.985 {
++                    continue;
++                }
++                let p = [px, py];
++                let s = edge(b.xy, c.xy, p) / area;
++                let t = edge(c.xy, a.xy, p) / area;
++                let w = 1. - s - t;
++                if s < 0. || t < 0. || w < 0. {
++                    continue;
++                }
++                let weights = [
++                    s * a.reciprocal_depth,
++                    t * b.reciprocal_depth,
++                    w * c.reciprocal_depth,
++                ];
++                let depth = weights.iter().sum::<f32>();
++                let index = y * SW + x;
++                if depth <= self.depth[index] {
++                    continue;
++                }
++                let model =
++                    (a.model * weights[0] + b.model * weights[1] + c.model * weights[2]) / depth;
++                let light =
++                    (a.light * weights[0] + b.light * weights[1] + c.light * weights[2]) / depth;
++                let rgb = surface.color(model) * light;
++                self.depth[index] = depth;
++                self.colors[index] = [rgb.x as u8, rgb.y as u8, rgb.z as u8];
++            }
++        }
++    }
++
++    fn bake(&mut self, tick: u128) {
++        self.depth.fill(0.);
++        self.runs.clear();
++        let t = (tick % 2800) as f32 / 20.;
++        let breathe = (t * TAU / 4.0).sin();
++        let settle = (t * TAU / 7.0).sin();
++        let blink_phase = (t % 7.0 - 4.63).abs();
++        let blink = 1. - 0.80 * (1. - blink_phase / 0.14).clamp(0., 1.);
++        let base_turn = Quat::from_rotation_y(-0.21 + 0.028 * settle);
++        let clavicle_lift = 0.018 * breathe;
++
++        let body = |v: Vertex| {
++            let weight = ((v.p.y + 0.32) / 0.72).clamp(0., 1.);
++            let shoulder_shift = 0.014 * settle * weight;
++            let p = v.p
++                + Vec3::new(
++                    shoulder_shift,
++                    weight * (clavicle_lift + 0.015 * settle * v.p.x),
++                    weight * 0.011 * breathe,
++                );
++            Vertex {
++                p: base_turn * p,
++                n: base_turn * v.n,
++            }
++        };
++        let chest = [
++            (-0.73, 0.414, 0.175),
++            (-0.51, 0.465, 0.187),
++            (-0.32, 0.510, 0.201),
++            (-0.13, 0.548, 0.215),
++            (0.07, 0.569, 0.210),
++            (0.20, 0.548, 0.186),
++            (0.27, 0.490, 0.170),
++            (0.33, 0.385, 0.149),
++            (0.371, 0.256, 0.117),
++            (0.405, 0.164, 0.093),
++            (0.411, 0.090, 0.068),
++            (0.402, 0.031, 0.040),
++        ];
++        let coat = |row: usize, a: f32| {
++            let (y, width, depth) = chest[row];
++            let (sn, cs) = a.sin_cos();
++            let x = width * sn;
++            // One shoulder-to-sleeve shell, with the arm bearing in the
++            // cross-section. A shallow cloth fold replaces a separate shoulder cap.
++            let fade = smooth(0.09, 0.22, width);
++            let fold = wave((sn.abs() - 0.73) / 0.105) * fade * 0.027 * cs.max(0.);
++            Vec3::new(x, y - sn.abs().powi(2) * fade * 0.019, cs * depth - fold)
++        };
++        grid(chest.len(), 32, coat, |tri| {
++            self.triangle(tri, Surface::Coat, body)
++        });
++
++        // Forearm lofts continue down from the shared sleeve cross-sections;
++        // they leave the image through the aperture, not a visible flat edge.
++        for side in [-1., 1.] {
++            let arm = [
++                (Vec3::new(side * 0.391, -0.177, -0.003), 0.147, 0.142),
++                (Vec3::new(side * 0.407, -0.315, 0.033), 0.123, 0.112),
++                (Vec3::new(side * 0.397, -0.536, 0.061), 0.105, 0.093),
++                (Vec3::new(side * 0.374, -0.765, 0.091), 0.072, 0.070),
++            ];
++            let cuff = |i: usize, a: f32| {
++                let (p, x, z) = arm[i];
++                p + Vec3::new(x * a.sin(), 0., z * a.cos())
++            };
++            grid(arm.len(), 16, cuff, |tri| {
++                self.triangle(tri, Surface::Plain(COAT), body)
++            });
++        }
++
++        // The neck is accepted into both the collar and lower jaw. What
++        // remains above the stand collar is deliberately only a short transition.
++        let neck = [
++            (0.340, 0.134, 0.085, 0.101),
++            (0.393, 0.122, 0.099, 0.097),
++            (0.438, 0.109, 0.095, 0.095),
++            (0.541, 0.124, 0.091, 0.091),
++        ];
++        let throat = |i: usize, a: f32| {
++            let (y, x, z, center_z) = neck[i];
++            Vec3::new(x * a.sin(), y, center_z + z * a.cos())
++        };
++        grid(neck.len(), 24, throat, |tri| {
++            self.triangle(tri, Surface::Plain(SKIN * 0.88), body)
++        });
++        let band = |i: usize, a: f32| {
++            let y = [0.376, 0.412, 0.423][i];
++            Vec3::new(
++                0.128 * a.sin(),
++                y - 0.016 * a.cos().max(0.),
++                0.088 + 0.104 * a.cos(),
++            )
++        };
++        grid(3, 24, band, |tri| {
++            self.triangle(tri, Surface::Plain(SHIRT), body)
++        });
++
++        let head_center = Vec3::new(0.010 * settle, 0.664 + clavicle_lift, 0.065);
++        let glance = Quat::from_rotation_y(0.048 * settle)
++            * Quat::from_rotation_x(-0.018 + 0.018 * breathe)
++            * Quat::from_rotation_z(0.023 * settle);
++        let head_transform = |v: Vertex| Vertex {
++            p: base_turn * (head_center + glance * v.p),
++            n: base_turn * (glance * v.n),
++        };
++        // Smooth ring topology. The cheekbone, socket, nose and chin are
++        // sculpted into that one surface rather than built from bead shapes.
++        let head = |i: usize, a: f32| face_point(PI * (0.001 + 0.998 * i as f32 / 18.), a);
++        grid(19, 40, head, |tri| {
++            self.triangle(tri, Surface::Face { blink }, head_transform)
++        });
++
++        let hair = |i: usize, a: f32| {
++            let forward = a.cos().max(0.);
++            let side = a.sin();
++            // Asymmetric hairline and lower sides, with form following the head.
++            let border =
++                1.99 - 0.94 * forward.powf(2.2) - 0.13 * forward * (2.2 * side + 0.6).sin();
++            let phi = 0.001 + border * i as f32 / 11.;
++            let mut p = face_point(phi, a) * Vec3::new(1.06, 1.03, 1.07);
++            p.y += 0.011 + 0.018 * forward * phi.sin() * (1. - side.abs());
++            p.x += 0.011 * forward * phi.sin();
++            p
++        };
++        grid(12, 40, hair, |tri| {
++            self.triangle(tri, Surface::Hair, head_transform)
++        });
++        for side in [-1., 1.] {
++            let ear = |i: usize, a: f32| {
++                let (s, c) = (PI * (0.001 + 0.998 * i as f32 / 6.)).sin_cos();
++                Vec3::new(
++                    side * 0.214 + 0.028 * s * a.sin(),
++                    -0.026 + 0.060 * c,
++                    0.004 + 0.042 * s * a.cos(),
++                )
++            };
++            grid(7, 16, ear, |tri| {
++                self.triangle(tri, Surface::Plain(SKIN * 0.84), head_transform)
++            });
++        }
++
++        for y in 0..H {
++            let mut start = 0;
++            while start < W {
++                let color = self.resolve(start, y);
++                let mut end = start + 1;
++                while end < W && self.resolve(end, y) == color {
++                    end += 1;
++                }
++                if color[3] > 0 {
++                    self.runs.push((start, end, y, color));
++                }
++                start = end;
++            }
++        }
++        self.pose = tick;
++    }
++
++    fn resolve(&self, x: usize, y: usize) -> [u8; 4] {
++        let mut coverage = 0u16;
++        let mut rgb = [0u16; 3];
++        for dy in 0..S {
++            for dx in 0..S {
++                let i = (y * S + dy) * SW + x * S + dx;
++                if self.depth[i] > 0. {
++                    coverage += 1;
++                    for (total, pixel) in rgb.iter_mut().zip(self.colors[i]) {
++                        *total += u16::from(pixel);
++                    }
++                }
++            }
++        }
++        if coverage == 0 {
++            return [0; 4];
++        }
++        let [r, g, b] = rgb.map(|n| {
++            let shade = n / coverage;
++            ((shade + 2) & !3).min(255) as u8
++        });
++        [r, g, b, (255 * coverage / (S * S) as u16) as u8]
++    }
++}
++
++fn face_point(phi: f32, a: f32) -> Vec3 {
++    let (sn, cs) = phi.sin_cos();
++    let (sa, ca) = a.sin_cos();
++    let y = 0.310 * cs;
++    let jaw = smooth(-0.26, -0.03, y);
++    let x = 0.233 * sn * sa * (0.78 + 0.22 * jaw);
++    let front = ca.max(0.).powi(3);
++    let mut z = 0.188 * sn * ca;
++    let eyes = wave((x.abs() - 0.085) / 0.042) * wave((y - 0.019) / 0.035);
++    let cheek = wave((x.abs() - 0.132) / 0.061) * wave((y + 0.073) / 0.055);
++    let bridge = wave(x / 0.044) * wave((y + 0.030) / 0.091);
++    let tip = wave(x / 0.036) * wave((y + 0.080) / 0.040);
++    let chin = wave(x / 0.095) * wave((y + 0.236) / 0.040);
++    z += front * (0.020 * cheek - 0.015 * eyes + 0.024 * bridge + 0.036 * tip + 0.027 * chin);
++    Vec3::new(x, y, z)
++}
++
++impl Surface {
++    fn color(self, p: Vec3) -> Vec3 {
++        match self {
++            Self::Plain(rgb) => rgb,
++            Self::Face { blink } if p.z > 0.065 => {
++                let x = p.x.abs();
++                let cheek = wave((x - 0.143) / 0.065) * wave((p.y + 0.077) / 0.064);
++                let upper_lid = 0.012 + 0.14 * (x - 0.085);
++                let eye_open =
++                    wave((x - 0.085) / 0.052) * wave((p.y - upper_lid) / (0.014 + 0.011 * blink));
++                let brow =
++                    wave((x - 0.084) / 0.052) * wave((p.y - 0.054 - 0.16 * (x - 0.085)) / 0.022);
++                let iris =
++                    wave((x - 0.081) / 0.020) * wave((p.y - upper_lid) / (0.017 * blink + 0.007));
++                let lip = wave(p.x / 0.075) * wave((p.y + 0.149 + 0.04 * p.x) / 0.018);
++                let skin = SKIN + cheek * Vec3::new(7., -3., -4.);
++                let nostril = wave((x - 0.023) / 0.032) * wave((p.y + 0.103) / 0.017);
++                skin.lerp(Vec3::new(88., 67., 60.), 0.72 * brow)
++                    .lerp(Vec3::new(97., 76., 69.), 0.75 * eye_open)
++                    .lerp(Vec3::new(79., 67., 63.), 0.82 * eye_open * iris)
++                    .lerp(Vec3::new(127., 83., 75.), 0.53 * nostril)
++                    .lerp(Vec3::new(121., 78., 73.), 0.68 * lip)
++            }
++            Self::Face { .. } => SKIN,
++            Self::Coat if p.z > 0.045 => {
++                let a = p.x.abs();
++                // Collar, tie and lapel follow surface coordinates so that the
++                // fold goes with the fabric; nothing floats above the jacket.
++                let opening = 0.021 + 0.52 * (p.y - 0.10).max(0.);
++                let shirt =
++                    smooth(0.05, 0.10, p.y) * (1. - smooth(opening - 0.013, opening + 0.011, a));
++                let lapel = smooth(0.05, 0.18, p.y) * wave((a - opening - 0.037) / 0.059);
++                let tie = smooth(0.055, 0.12, p.y)
++                    * (1. - smooth(0.02, 0.040, a))
++                    * (1. - smooth(0.34, 0.38, p.y));
++                COAT.lerp(LAPEL * 1.15, 0.78 * lapel)
++                    .lerp(SHIRT * 0.86, 0.86 * shirt)
++                    .lerp(TIE, shirt * tie)
++            }
++            Self::Coat => COAT,
++            Self::Hair => {
++                let sweep = wave((p.x + 0.070 + (p.y - 0.27) * 0.76) / 0.11);
++                HAIR + Vec3::new(16., 12., 8.) * sweep * smooth(0.045, 0.15, p.z)
++            }
++        }
++    }
++}
++
++fn wave(x: f32) -> f32 {
++    let f = (1. - x * x).max(0.);
++    f * f
++}
++
++fn smooth(lo: f32, hi: f32, x: f32) -> f32 {
++    let t = ((x - lo) / (hi - lo)).clamp(0., 1.);
++    t * t * (3. - 2. * t)
++}
++
++// Smooth normals come from the actual joined surface, not per-part shading.
++fn grid(
++    rows: usize,
++    cols: usize,
++    point: impl Fn(usize, f32) -> Vec3,
++    mut emit: impl FnMut([Vertex; 3]),
++) {
++    let mut vertices = Vec::with_capacity(rows * cols);
++    let da = TAU / cols as f32;
++    for i in 0..rows {
++        for j in 0..cols {
++            let a = da * j as f32;
++            let p = point(i, a);
++            let dy = point((i + 1).min(rows - 1), a) - point(i.saturating_sub(1), a);
++            let dr = point(i, a + da * 0.125) - point(i, a - da * 0.125);
++            let n = dr.cross(dy).normalize_or_zero();
++            let outward = Vec3::new(a.sin(), 0., a.cos());
++            let n = if n.dot(outward) < 0. { -n } else { n };
++            vertices.push(Vertex { p, n });
++        }
++    }
++    for i in 0..rows - 1 {
++        for j in 0..cols {
++            let k = (j + 1) % cols;
++            let [a, b, c, d] = [
++                vertices[i * cols + j],
++                vertices[i * cols + k],
++                vertices[(i + 1) * cols + k],
++                vertices[(i + 1) * cols + j],
++            ];
++            emit([a, b, c]);
++            emit([a, c, d]);
++        }
++    }
++}
++
++pub(super) fn draw_at(mesh: &mut Mesh, [x, y, w, h]: [f32; 4], tick: u128) {
++    thread_local! { static CACHE: RefCell<Portrait> = RefCell::new(Portrait::new()); }
++    let [cx, cy, rx, ry] = GLASS;
++    let rim: [[f32; 2]; 48] = std::array::from_fn(|i| {
++        let (s, c) = (TAU * i as f32 / 48.).sin_cos();
++        [x + w * (cx + rx * c), y + h * (cy + ry * s)]
++    });
++    mesh.shape(&rim, GLASS_COLOR);
++    CACHE.with(|cache| {
++        let mut portrait = cache.borrow_mut();
++        if portrait.pose != tick {
++            portrait.bake(tick)
++        }
++        let dx = w / W as f32;
++        let dy = h / H as f32;
++        for &(start, end, row, color) in &portrait.runs {
++            mesh.rect(
++                x + start as f32 * dx,
++                y + row as f32 * dy,
++                (end - start) as f32 * dx,
++                dy,
++                color,
++            )
++        }
++    });
++}
++
++pub(super) fn draw(mesh: &mut Mesh, bounds: [f32; 4]) {
++    static START: OnceLock<Instant> = OnceLock::new();
++    let tick = START.get_or_init(Instant::now).elapsed().as_millis() / 50;
++    draw_at(mesh, bounds, tick);
++}

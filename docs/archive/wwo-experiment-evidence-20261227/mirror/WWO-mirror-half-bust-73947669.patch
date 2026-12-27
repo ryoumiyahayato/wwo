@@ -1,0 +1,139 @@
+diff --git a/rust/strategic-host/src/formal_ui.rs b/rust/strategic-host/src/formal_ui.rs
+index 1b5e29d33..2fcc20e75 100644
+--- a/rust/strategic-host/src/formal_ui.rs
++++ b/rust/strategic-host/src/formal_ui.rs
+@@ -3,6 +3,7 @@ use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,
+ pub(crate) mod compass;
+ pub(crate) mod country_affairs;
+ pub(crate) mod gameplay;
++mod mirror_avatar;
+ pub(crate) mod system_glyphs;
+ use serde::Deserialize;
+ use wwo_map_lab::{display_names as names, formal_bootstrap::PersonalActivity};
+@@ -983,6 +984,9 @@ impl Display<'_> {
+           let mirror = player_mirror(h);
+           let tint = if player_mirror_hit(h, self.cursor) { [255;4] } else { [238,231,218,255] };
+           visual.tinted_sprite(art, "portrait", mirror, tint);
++          if s.is_some_and(|session| !session.observer) {
++              mirror_avatar::draw(clock, mirror);
++          }
+           Self::hit(hits, mirror, Command::Player);
+           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
+             let [cx,cy]=portrait_action_center(i,h);
+diff --git a/rust/strategic-host/src/formal_ui/mirror_avatar.rs b/rust/strategic-host/src/formal_ui/mirror_avatar.rs
+new file mode 100644
+index 000000000..851c42181
+--- /dev/null
++++ b/rust/strategic-host/src/formal_ui/mirror_avatar.rs
+@@ -0,0 +1,111 @@
++//! Paint the player mirror with a shared, stylized waist-up portrait.
++use crate::overlay::Mesh;
++use std::{f32::consts::TAU, sync::OnceLock, time::Instant};
++
++struct Proportions {
++    head: [f32; 2],
++    shoulders: f32,
++    waist: f32,
++}
++
++const BASE: Proportions = Proportions {
++    head: [0.091, 0.079],
++    shoulders: 0.236,
++    waist: 0.149,
++};
++
++fn oval(mesh: &mut Mesh, center: [f32; 2], radius: [f32; 2], color: [u8; 4]) {
++    let outline: [[f32; 2]; 28] = std::array::from_fn(|i| {
++        let (sin, cos) = (i as f32 * (TAU / 28.)).sin_cos();
++        [center[0] + radius[0] * cos, center[1] + radius[1] * sin]
++    });
++    mesh.shape(&outline, color);
++}
++
++pub(super) fn draw(mesh: &mut Mesh, [x, y, w, h]: [f32; 4]) {
++    // Visual phase only: no simulation, save, or extra frame scheduling.
++    static START: OnceLock<Instant> = OnceLock::new();
++    let seconds = (START.get_or_init(Instant::now).elapsed().as_secs_f64() % 24.) as f32;
++    let breath = (seconds * (TAU / 4.)).sin();
++    let sway = (seconds * (TAU / 6.)).sin();
++    let p = |u: f32, v: f32| [x + w * u, y + h * v];
++
++    // Re-tone the glass while preserving the original gilded frame and hit area.
++    oval(
++        mesh,
++        p(0.508, 0.533),
++        [w * 0.393, h * 0.336],
++        [26, 43, 58, 246],
++    );
++
++    let cloth = [103, 137, 148, 255];
++    let shadow = [65, 99, 115, 255];
++    let seam = [120, 153, 160, 255];
++    let face = [153, 175, 177, 255];
++    let neck = [117, 147, 153, 255];
++    let waist_y = 0.801;
++    let torso_x = 0.508 + 0.009 * sway;
++    let head_x = torso_x + 0.007 * sway;
++    let shoulder_y = 0.536 - 0.011 * breath;
++    let spread = BASE.shoulders * (1. + 0.025 * breath);
++    let head_y = shoulder_y - 0.151;
++
++    let left = p(torso_x - spread, shoulder_y + 0.049);
++    let right = p(torso_x + spread, shoulder_y + 0.049);
++    let left_waist = p(0.508 - BASE.waist, waist_y);
++    let right_waist = p(0.508 + BASE.waist, waist_y);
++
++    // The lower edge is a waist crop, not a standing figure in the distance.
++    mesh.shape(
++        &[
++            left,
++            p(torso_x - 0.088, shoulder_y),
++            p(torso_x + 0.088, shoulder_y),
++            right,
++            right_waist,
++            left_waist,
++        ],
++        cloth,
++    );
++    mesh.shape(
++        &[
++            right,
++            p(torso_x + 0.152, shoulder_y + 0.079),
++            p(0.508 + 0.087, waist_y),
++            right_waist,
++        ],
++        shadow,
++    );
++    mesh.line(
++        p(torso_x - 0.086, shoulder_y + 0.011),
++        p(torso_x - 0.194, shoulder_y + 0.048),
++        w * 0.012,
++        seam,
++    );
++
++    // A single shared head / neck / shoulder rig; costume and proportions can
++    // vary later without changing the mirror framing or animation.
++    mesh.shape(
++        &[
++            p(head_x - 0.043, head_y + 0.051),
++            p(head_x + 0.043, head_y + 0.051),
++            p(torso_x + 0.058, shoulder_y + 0.019),
++            p(torso_x - 0.058, shoulder_y + 0.019),
++        ],
++        neck,
++    );
++    mesh.shape(
++        &[
++            p(torso_x - 0.075, shoulder_y + 0.013),
++            p(torso_x + 0.075, shoulder_y + 0.013),
++            p(torso_x, shoulder_y + 0.084),
++        ],
++        shadow,
++    );
++    oval(
++        mesh,
++        p(head_x, head_y),
++        [w * BASE.head[0], h * BASE.head[1]],
++        face,
++    );
++}

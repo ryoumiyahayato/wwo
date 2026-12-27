@@ -1,0 +1,207 @@
+diff --git a/before/rust/strategic-host/src/formal_ui.rs b/after/rust/strategic-host/src/formal_ui.rs
+index 1b5e29d..20ed853 100644
+--- a/before/rust/strategic-host/src/formal_ui.rs
++++ b/after/rust/strategic-host/src/formal_ui.rs
+@@ -811,7 +811,7 @@ pub struct Display<'a> {
+     pub skin:&'a Skin,pub hud:&'a Hud,pub session:Option<&'a Session>,pub date:crate::timeline::Date,
+     pub camera:&'a Camera,pub size:[u32;2],pub mode:Mode,pub flags:Option<u8>,pub cursor:[f64;2],
+     pub source:&'a str,pub feedback:&'a str,pub labels:bool,pub modern_terrain:bool,
+-    pub military_grid_km:Option<u8>,pub saved_battle_feedback:Option<&'a str>,
++    pub military_grid_km:Option<u8>,pub saved_battle_feedback:Option<&'a str>,pub military_controls:Option<&'a str>,
+     pub surveyed_terrain:bool,
+     pub sea_relation_visible: bool,
+     pub resource_root: &'a std::path::Path,
+@@ -1074,7 +1074,7 @@ impl Display<'_> {
+                 visual.text_raw(text, line, 0, [x + 12., 96. + 22. * row as f32], width - 24., palette().ivory);
+             }
+         }
+-        let feedback = [(!self.feedback.is_empty() && !settlement_error).then_some(self.feedback), self.saved_battle_feedback];
++        let feedback = [(!self.feedback.is_empty() && !settlement_error).then_some(self.feedback), self.military_controls, self.saved_battle_feedback];
+         let count = feedback.iter().flatten().count();
+         if count>0 && self.hud.menu==Menu::None {
+             let x=left.max((w-680.)*0.5);
+diff --git a/before/rust/strategic-host/src/host.rs b/after/rust/strategic-host/src/host.rs
+index c3d391c..59550bb 100644
+--- a/before/rust/strategic-host/src/host.rs
++++ b/after/rust/strategic-host/src/host.rs
+@@ -863,13 +863,24 @@ impl Host {
+     }
+ 
+     fn military_selection_feedback(&self) -> Option<String> {
++        self.military_selection_readouts().map(|(mut detail, controls)| {
++            if let Some(controls) = controls {
++                detail.push_str("  ");
++                detail.push_str(&controls);
++            }
++            detail
++        })
++    }
++
++    fn military_selection_readouts(&self) -> Option<(String, Option<String>)> {
+         if !self.feedback.is_empty() {
+             return None;
+         }
+         let selection = self.visible_military_selection()?;
+         let mut message = self.military_cell_label(selection.cell);
++        let mut controls = None;
+         if selection.cell.size_km > 1 && !self.observing() {
+-            message.push_str(self.skin.choose("  J 征募 100 人 · K 选择军团 · M 行军", "  J Recruit 100 · K Select army · M March"));
++            controls = Some(self.skin.choose("J 征募 100 人 · K 选择军团 · M 行军", "J Recruit 100 · K Select army · M March").to_owned());
+             if let Some((world, army)) = self.selected_army.as_ref().and_then(|id| {
+                 let world = self.written_world()?;
+                 Some((world, world.armies().get(id)?))
+@@ -880,7 +891,7 @@ impl Host {
+                 message.push_str(&format!("  {organization} · {label} ({} {people})", army.strength));
+             }
+         }
+-        Some(message)
++        Some((message, controls))
+     }
+ 
+     fn military_cell_label(&self, cell: MilitaryCell) -> String {
+@@ -1436,13 +1447,14 @@ impl Host {
+                 self.transport_detail=transport_ui::Detail::build(&context,selected).map(|detail|(minute,detail));
+             }
+         }
+-        let military_feedback = self.military_selection_feedback();
+-        let feedback = military_feedback.as_deref().unwrap_or(self.feedback.as_str());
++        let military_feedback = self.military_selection_readouts();
++        let feedback = military_feedback.as_ref().map_or(self.feedback.as_str(), |(detail, _)|detail.as_str());
++        let military_controls = military_feedback.as_ref().and_then(|(_, controls)|controls.as_deref());
+         let saved_battle_feedback = self.saved_battle_feedback();
+         let mut shown_markers=std::mem::take(&mut self.shown_markers);
+         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,native_session:self.native_session_active(),session:self.state.session.as_ref(),date:season,country,
+             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
+-            military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
++            military_grid_km,military_controls,saved_battle_feedback:saved_battle_feedback.as_deref(),
+             written_world, modern_terrain:view.map_style[1]>0.,
+             surveyed_terrain:view.close_sample[0]>0. && view.close_sample[2]>0.5,
+             sea_relation_visible: on_map && show_routes && self.transport_scene.as_ref()
+@@ -1547,7 +1559,7 @@ impl Host {
+         let mut journal = Vec::new();
+         if let Some(world)=transport_world.filter(|_| self.staff_visible()) {
+             let staff=crate::staff_map::View{world,places:&self.world.places,date:&date,camera:&self.camera,size:self.size,skin:&self.skin,
+-                phase:self.water_phase as f32};
++                phase:self.water_phase as f32, counter_pointer:on_map.then(||self.cursor.map(|n|n as f32))};
+             let mut under=overlay::Mesh::default();
+             self.staff_map.draw(staff,&hits,&mut under,&mut journal,|id|{
+                 let i=self.world.polities.iter().position(|p|p.id==id)?;
+diff --git a/before/rust/strategic-host/src/staff_map.rs b/after/rust/strategic-host/src/staff_map.rs
+index e8a0620..8172e5a 100644
+--- a/before/rust/strategic-host/src/staff_map.rs
++++ b/after/rust/strategic-host/src/staff_map.rs
+@@ -36,6 +36,7 @@ pub(crate) struct View<'a> {
+     pub size: [u32; 2],
+     pub skin: &'a Skin,
+     pub phase: f32,
++    pub counter_pointer: Option<[f32; 2]>,
+ }
+ impl View<'_> {
+     fn project(&self, ll: [f64; 2]) -> Option<[f32; 2]> {
+@@ -398,6 +399,7 @@ impl Layer {
+             .collect();
+         let co_belligerents = confirmed_co_belligerents(v.world, &viewer);
+         let mut alliance_flags = Mesh::default();
++        let mut bar_hover = None;
+         let mut blocked: Vec<_> = hud
+             .iter()
+             .filter(|h| !matches!(h.action, Action::Select(_)))
+@@ -474,6 +476,21 @@ impl Layer {
+             let slot = third_party.and_then(|_| v.world.government_scaffolds()
+                 .find(|government| government.organization == a.government && government.valid_on(v.date)))
+                 .and_then(|government| flag(&government.polity));
++            let bars = status(a);
++            if let Some(point) = v.counter_pointer {
++                // Give the three hairline meters a shared, forgiving hover zone.
++                // This is not a click target: the original r still owns selection.
++                let [x, y, w, h] = r;
++                let meters = [x + 2., y + h - 14., w - 4., 14.];
++                if contains(meters, point) {
++                    let row = (0..3).find(|&i| {
++                        let [bx, by, bw, _] = counter_bar_rect(r, i);
++                        point[0] > bx && point[0] < bx + bw
++                            && point[1] > by && point[1] < by + 1.7
++                    });
++                    bar_hover = Some((r, row, bars));
++                }
++            }
+             counter(
+                 &mut base,
+                 &mut alliance_flags,
+@@ -483,7 +500,7 @@ impl Layer {
+                 slot,
+                 emblem(a.effective_composition()),
+                 a.ordnance.rail_supported,
+-                status(a),
++                bars,
+                 selected,
+             );
+             self.hits.push((r, target));
+@@ -494,6 +511,9 @@ impl Layer {
+         if !alliance_flags.vertices.is_empty() {
+             journal.push((alliance_flags, Ink::Flag));
+         }
++        if let Some((anchor, row, values)) = bar_hover {
++            counter_bar_help(&v, journal, anchor, row, values);
++        }
+         if let Some(target) = self
+             .selected
+             .as_ref()
+@@ -508,6 +528,48 @@ impl Layer {
+     }
+ }
+ 
++fn counter_bar_rect([x, y, w, h]: Rect, row: usize) -> Rect {
++    [x + 4., y + h - 10. + row as f32 * 3., w - 8., 3.]
++}
++
++fn counter_bar_help(
++    v: &View<'_>, journal: &mut Vec<(Mesh, Ink)>, [px, py, pw, ph]: Rect,
++    row: Option<usize>, values: [Option<f32>; 3],
++) {
++    let labels = [
++        v.skin.choose("可用兵力（不等于满编）", "Available strength (not full establishment)"),
++        v.skin.choose("士气", "Morale"),
++        v.skin.choose("军需保障（弹药、装备、维护取最低）",
++                      "Ordnance readiness (min: ammo, equipment, upkeep)"),
++    ];
++    let width = (v.size[0] as f32 - 16.).min(465.);
++    let height = 76.;
++    if width < 160. || v.size[1] < 100 { return; }
++    let x = (px + pw + 6.).clamp(8., v.size[0] as f32 - width - 8.);
++    let y = if py + ph + height + 8. <= v.size[1] as f32 {
++        py + ph + 6.
++    } else {
++        (py - height - 6.).max(8.)
++    };
++    let mut bg = Mesh::default();
++    let mut text = Mesh::default();
++    crate::skin1900::panel(&mut bg, [x, y, width, height]);
++    for (i, (label, value)) in labels.into_iter().zip(values).enumerate() {
++        let y = y + 6. + i as f32 * 22.;
++        if row == Some(i) {
++            bg.rect(x + 5., y - 1., width - 10., 22., [65, 88, 107, 210]);
++        }
++        let amount = value.map_or_else(
++            || v.skin.choose("未结算或无数据", "Unavailable").to_owned(),
++            |fraction| format!("{:.0}%", fraction * 100.),
++        );
++        let value_color = if value.is_some() { IVORY } else { [155, 157, 160, 255] };
++        v.skin.text(&mut text, label, 0, [x + 10., y], width - 134., IVORY);
++        v.skin.text(&mut text, &amount, 0, [x + width - 119., y], 109., value_color);
++    }
++    journal.extend([(bg, Ink::Solid), (text, Ink::HudText)]);
++}
++
+ fn status(a: &StrategicArmy) -> [Option<f32>; 3] {
+     let service = a.strength as f32 + a.condition.wounded as f32 + a.condition.captured as f32;
+     let o = &a.ordnance;
+@@ -665,7 +727,7 @@ fn counter(
+         ])
+         .enumerate()
+     {
+-        let y = y + h - 10. + i as f32 * 3.;
++        let [_, y, _, _] = counter_bar_rect([x, y, w, h], i);
+         m.rect(x + 4., y, w - 8., 1.7, [64, 76, 86, 255]);
+         if let Some(t) = value {
+             if t > 0. {

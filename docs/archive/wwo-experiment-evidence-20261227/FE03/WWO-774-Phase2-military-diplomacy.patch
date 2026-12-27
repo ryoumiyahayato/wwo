@@ -1,0 +1,213 @@
+diff --git a/rust/strategic-host/src/bargaining_balance_ui.rs b/rust/strategic-host/src/bargaining_balance_ui.rs
+index 29c40c3..48e158f 100644
+--- a/rust/strategic-host/src/bargaining_balance_ui.rs
++++ b/rust/strategic-host/src/bargaining_balance_ui.rs
+@@ -432,6 +432,7 @@ pub fn meeting_layers(
+     accepted: bool,
+     message: &str,
+     english: bool,
++    diplomatic: bool,
+ ) -> crate::ui::Layers {
+     use crate::ui::Ink;
+     let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
+@@ -460,6 +461,7 @@ pub fn meeting_layers(
+         accepted,
+         message,
+         english,
++        diplomatic,
+     );
+     layers
+ }
+diff --git a/rust/strategic-host/src/host.rs b/rust/strategic-host/src/host.rs
+index dc778cf..de4d393 100644
+--- a/rust/strategic-host/src/host.rs
++++ b/rust/strategic-host/src/host.rs
+@@ -900,8 +900,9 @@ impl Host {
+             self.dirty=true;
+             return true;
+         };
++        const DRAFT_SIZE: u64 = 100;
+         let result = match key {
+-            "j" => world.recruit_player_army(selection.coordinates, selection.cell, 100).map(Some),
++            "j" => world.recruit_player_army(selection.coordinates, selection.cell, DRAFT_SIZE).map(Some),
+             "k" => Ok(world.next_player_army(selection.cell, self.selected_army.as_deref()).map(str::to_owned)),
+             "m" => self.selected_army.as_deref().ok_or_else(|| std::io::Error::other("select an army first"))
+                 .and_then(|id| world.march_player_army(id, selection.cell)).map(|()| self.selected_army.clone()),
+@@ -915,7 +916,18 @@ impl Host {
+                     else if self.selected_army.is_none() { self.skin.choose("此格没有可指挥军团", "No army under your command in this cell").into() }
+                     else { String::new() };
+             }
+-            Err(error) => self.feedback = error.to_string(),
++            Err(error) => {
++                let reason = error.to_string();
++                self.feedback = if key == "j" && reason == "当地军械库库存不足，暂缓扩编" {
++                    if self.skin.english() {
++                        format!("Recruiting {DRAFT_SIZE}: not enough local small arms. Available, shortfall and depot not reported.")
++                    } else {
++                        format!("征召 {DRAFT_SIZE} 人未成：本地轻武器不足。可发量、缺口及仓址未提供。")
++                    }
++                } else {
++                    reason
++                };
++            }
+         }
+         self.dirty = true;
+         true
+diff --git a/rust/strategic-host/src/host/gameplay.rs b/rust/strategic-host/src/host/gameplay.rs
+index 3801355..2576dd0 100644
+--- a/rust/strategic-host/src/host/gameplay.rs
++++ b/rust/strategic-host/src/host/gameplay.rs
+@@ -1,4 +1,6 @@
+ use super::Host;
++use wwo_map_lab::formal_bootstrap::organization_diplomacy::{Conflict, DiplomaticOrder};
++use wwo_map_lab::negotiation_balance::{ChipKind, Pan};
+ use crate::formal_ui::{
+     self,
+     gameplay::{self, Control, Drawer},
+@@ -66,19 +68,27 @@ impl Host {
+             .collect();
+         let dt = now.saturating_duration_since(self.last_present).as_secs_f64();
+         let desk = &mut self.hud.desk;
+-        let (meeting, accepted, hint) = if let Some(military) = desk.operations.military.as_mut() {
++        let (meeting, accepted, hint, diplomatic) = if let Some(military) = desk.operations.military.as_mut() {
+             military.editor.advance(dt);
+             let (accepted, hint) = military.status();
+-            (&military.editor, accepted, hint)
++            (&military.editor, accepted, hint, false)
+         } else {
+             let (order, assessment) = desk.proposal.as_mut().unwrap();
+             let meeting = assessment.meeting.as_deref_mut().unwrap();
+             meeting.advance(dt);
+             let choices = meeting.choices();
+-            let hint = if order.missing_cession(choices) {
+-                self.skin.choose("割地条件须放入左盘", "Offer the territory on the left pan")
+-            } else { "" };
+-            (assessment.meeting.as_deref().unwrap(), assessment.accepts_choices(order, choices), hint)
++            use wwo_map_lab::formal_bootstrap::organization_diplomacy::DiplomaticAction;
++            let offers_reparations = matches!(&order.decision,
++                DiplomaticAction::MakePeaceWithReparations { .. }
++                | DiplomaticAction::ConcludePeace { payment: Some(_), .. });
++            let hint = match (order.missing_cession(choices),
++                offers_reparations && choices[ChipKind::Material.index()] != Some(Pan::Left)) {
++                (true, true) => self.skin.choose("前置条件：割地与赔款须在左盘", "Required: offer territory and reparations on the left"),
++                (true, false) => self.skin.choose("前置条件：割地须在左盘", "Required: offer territory on the left"),
++                (false, true) => self.skin.choose("前置条件：赔款须在左盘", "Required: offer reparations on the left"),
++                (false, false) => "",
++            };
++            (assessment.meeting.as_deref().unwrap(), assessment.accepts_choices(order, choices), hint, true)
+         };
+         let message = if desk.message.is_empty() { hint } else { &desk.message };
+         let layers = crate::bargaining_balance_ui::meeting_layers(
+@@ -88,6 +98,7 @@ impl Host {
+             accepted,
+             message,
+             self.hud.english,
++            diplomatic,
+         );
+         let capture = audit_png
+             .or_else(|| self.screenshot.as_deref())
+@@ -381,8 +392,8 @@ impl Host {
+                 let order = gameplay::order(w, &self.world, i, decision)
+                     .ok_or_else(|| invalid("无法向该政府提交决定"))?;
+                 if matches!(control, Control::War | Control::Embargo) {
+-                    w.apply_diplomatic_order(order)?;
+-                    desk.message = "外交决定已生效".into();
++                    w.apply_diplomatic_order(order.clone())?;
++                    desk.message = diplomatic_feedback(w, &order, true);
+                 } else {
+                     let assessment = if let Some(id)=desk.leverage {
+                         w.assess_proposal_with_leverage(&w.character().id,&order,id)?
+@@ -415,14 +426,9 @@ impl Host {
+                     let actor=w.character().id.clone();
+                     w.submit_placed_proposal_with_leverage(&actor,order.clone(),meeting.choices(),id)?
+                 } else {w.submit_placed_proposal(order.clone(),meeting.choices())?};
++                desk.message = diplomatic_feedback(w, order, accepted);
+                 desk.leverage=None;
+                 desk.proposal=None;
+-                desk.message = if accepted {
+-                    "对方接受，协议已生效"
+-                } else {
+-                    "对方拒绝，原条约继续有效"
+-                }
+-                .into();
+             }
+             Control::Later(i) => {
+                 desk.deferred.insert(i);
+@@ -476,3 +482,29 @@ impl Host {
+         Ok(())
+     }
+ }
++
++fn diplomatic_feedback(
++    world: &wwo_map_lab::formal_bootstrap::InitialWorld,
++    order: &DiplomaticOrder,
++    accepted: bool,
++) -> String {
++    use wwo_map_lab::formal_bootstrap::organization_diplomacy::{DiplomaticAction::*, TreatyKind};
++    let target = world.organization_display_name(&order.counterparty, false);
++    let conflict = world.bilateral_relation(&order.issuer, &order.counterparty).map(|pair| pair.conflict);
++    let action = match &order.decision {
++        DeclareWar => "宣战",
++        Armistice { .. } => "停战提案",
++        MakePeace { .. } | MakePeaceWithReparations { .. } | ConcludePeace { .. } => "正式和约提案",
++        Conclude { treaty: TreatyKind::Embargo, .. } => "实施贸易禁运",
++        Terminate { treaty: TreatyKind::Embargo } => "解除贸易禁运",
++        _ => "外交协议",
++    };
++    let status = match conflict {
++        Some(Conflict::War) => "战争",
++        Some(Conflict::Armistice { .. }) => "停战（尚未缔和）",
++        Some(Conflict::Peace) => "和平",
++        None => "未查到双边状态",
++    };
++    let result = if accepted { "已生效" } else { "未获接受" };
++    format!("{target} · {action}{result} · 当前：{status}")
++}
+diff --git a/rust/strategic-host/src/negotiation_balance/drawing.rs b/rust/strategic-host/src/negotiation_balance/drawing.rs
+index 9239cbc..3ec25a3 100644
+--- a/rust/strategic-host/src/negotiation_balance/drawing.rs
++++ b/rust/strategic-host/src/negotiation_balance/drawing.rs
+@@ -461,6 +461,7 @@ fn chip_card<C: Canvas>(p: &mut Paint<C>, [x, y, w, h]: Rect, kind: ChipKind,
+ 
+ pub fn draw_meeting<C: Canvas>(
+     m: &Meeting, c: &mut C, size: [u32; 2], accepted: bool, message: &str, english: bool,
++    diplomatic: bool,
+ ) {
+     let Some(mut p) = paint(c, meeting::viewport(size)) else { return; };
+     let tr = |zh, en| if english { en } else { zh };
+@@ -504,9 +505,33 @@ pub fn draw_meeting<C: Canvas>(
+     }
+     let difference = frame.totals[0] - frame.totals[1];
+     let status = if accepted { tr("达到条件", "Conditions met") } else { tr("未达到条件", "Conditions unmet") };
+-    let line = format!("{} {difference:+.1} · {status}", tr("差额", "Difference"));
++    let line = if diplomatic {
++        let gap = if difference < m.threshold {
++            let missing = m.threshold - difference;
++            if missing < 0.05 {
++                tr("仍差 <0.05", "Short by <0.05").into()
++            } else {
++                format!("{} {missing:.1}", tr("仍差", "Short by"))
++            }
++        } else {
++            tr("分值达标", "Score meets threshold").into()
++        };
++        format!("{} {difference:+.1}  /  {} {:.1}  ·  {gap}",
++            tr("净分", "Net score"), tr("门槛", "Threshold"), m.threshold)
++    } else {
++        format!("{} {difference:+.1} · {status}", tr("差额", "Difference"))
++    };
+     let origin = p.at([560., 532.]);
+-    p.c.text_center(&line, origin, 20. * p.s, 420. * p.s, if accepted { GLEAM } else { PAPER });
++    p.c.text_center(&line, origin, 20. * p.s, (if diplomatic { 480. } else { 420. }) * p.s, if accepted { GLEAM } else { PAPER });
++    if diplomatic {
++        let placement = tr("左盘：我方给出（加分）  ·  右盘：要求对方给出（扣分）",
++            "Left: our offers (+)   ·   Right: requests from them (−)");
++        let origin = p.at([560., 552.]);
++        p.c.text_center(placement, origin, 15. * p.s, 480. * p.s, PAPER);
++        let origin = p.at([560., 603.]);
++        let contributions = tr("只有上盘的条款计入净分", "Only placed terms count toward the net score");
++        p.c.text_center(contributions, origin, 15. * p.s, 480. * p.s, PAPER);
++    }
+     if !message.is_empty() {
+         let origin = p.at([560., 571.]);
+         p.c.text_center(message, origin, 15. * p.s, 390. * p.s, PAPER);

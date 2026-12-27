@@ -1,0 +1,22 @@
+diff --git a/before/rust/strategic-host/src/staff_map.rs b/after/rust/strategic-host/src/staff_map.rs
+index 8172e5a..f334ee3 100644
+--- a/before/rust/strategic-host/src/staff_map.rs
++++ b/after/rust/strategic-host/src/staff_map.rs
+@@ -537,7 +537,7 @@ fn counter_bar_help(
+     row: Option<usize>, values: [Option<f32>; 3],
+ ) {
+     let labels = [
+-        v.skin.choose("可用兵力（不等于满编）", "Available strength (not full establishment)"),
++        v.skin.choose("可用兵力", "Available strength"),
+         v.skin.choose("士气", "Morale"),
+         v.skin.choose("军需保障（弹药、装备、维护取最低）",
+                       "Ordnance readiness (min: ammo, equipment, upkeep)"),
+@@ -560,7 +560,7 @@ fn counter_bar_help(
+             bg.rect(x + 5., y - 1., width - 10., 22., [65, 88, 107, 210]);
+         }
+         let amount = value.map_or_else(
+-            || v.skin.choose("未结算或无数据", "Unavailable").to_owned(),
++            || if i == 0 { "—".to_owned() } else { v.skin.choose("未结算或无数据", "Unavailable").to_owned() },
+             |fraction| format!("{:.0}%", fraction * 100.),
+         );
+         let value_color = if value.is_some() { IVORY } else { [155, 157, 160, 255] };

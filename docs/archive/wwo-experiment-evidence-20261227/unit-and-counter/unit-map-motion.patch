@@ -1,0 +1,491 @@
+diff --git a/rust/strategic-host/src/host.rs b/rust/strategic-host/src/host.rs
+index b8bca1685..c3d391c1c 100644
+--- a/rust/strategic-host/src/host.rs
++++ b/rust/strategic-host/src/host.rs
+@@ -1559,6 +1559,7 @@ impl Host {
+                 map.staff=Some((under,Vec::new()));
+             }
+         } else if self.staff_visible() && self.published_map.as_ref().is_some_and(|map|map.staff.is_some()) {
++            self.staff_map.suspend_projection();
+             if let Some((under,layers))=self.published_map.as_mut().and_then(|map|map.staff.as_mut()) {
+                 meshes[0].0.append(under);
+                 journal=std::mem::take(layers);
+diff --git a/rust/strategic-host/src/host/events.rs b/rust/strategic-host/src/host/events.rs
+index d4556e482..26b830069 100644
+--- a/rust/strategic-host/src/host/events.rs
++++ b/rust/strategic-host/src/host/events.rs
+@@ -1530,7 +1530,9 @@ impl ApplicationHandler<HostEvent> for Host {
+             // Native clock and water follow published simulation steps. While
+             // the worker owns the world, input and actual completions still
+             // invalidate the view, but cached terrain does not drive a timer.
+-            let active=transition || clock_moving || meeting_motion
++            let preview_motion=self.config.background && self.config.observe.is_some();
++            let counter_motion=map && (focus || preview_motion) && self.staff_map.counter_motion_pending() && self.staff_visible();
++            let active=transition || clock_moving || meeting_motion || counter_motion
+                 || (!world_busy && (fading || uploading || (battle && running)));
+             let ambient=!self.native_session_active() && clock && running && focus && !self.config.background;
+             let periodic=if active {Some(self.last_frame_start+ACTIVE_FRAME)}
+diff --git a/rust/strategic-host/src/staff_map.rs b/rust/strategic-host/src/staff_map.rs
+index 456237e8b..e8a062071 100644
+--- a/rust/strategic-host/src/staff_map.rs
++++ b/rust/strategic-host/src/staff_map.rs
+@@ -1,5 +1,6 @@
+ //! Read-only staff-room overlay. One frame in, bounded screen meshes and local
+ //! hit targets out. The desk owns commands, the map owns drags and shortcuts.
++use std::{collections::BTreeMap, time::{Duration, Instant}};
+ use crate::{
+     camera::Camera,
+     formal_ui::Skin,
+@@ -9,6 +10,8 @@ use crate::{
+ use wwo_map_lab::{
+     formal_bootstrap::{
+         army::{ArmyComposition, StrategicArmy},
++        organization_diplomacy::{Conflict, DiplomaticAction, DiplomaticOrder, TreatyKind},
++        telegraph::{DispatchQuery, Section},
+         InitialWorld,
+     },
+     land_battle::LandTeam,
+@@ -22,7 +25,6 @@ mod tests;
+ type Rect = [f32; 4];
+ type Color = [u8; 4];
+ const NAVY: Color = [16, 34, 54, 247];
+-const GOLD: Color = [165, 128, 68, 254];
+ const IVORY: Color = [248, 232, 193, 255];
+ const SIDE: [LandTeam; 2] = [LandTeam::Friendly, LandTeam::Opposing];
+ 
+@@ -46,12 +48,171 @@ impl View<'_> {
+     }
+ }
+ 
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum CounterSide {
++    Own,
++    Enemy,
++    Neutral,
++}
++
++impl CounterSide {
++    fn border(self) -> Color {
++        match self {
++            Self::Own => [146, 211, 232, 255],
++            Self::Enemy => [161, 148, 96, 255],
++            Self::Neutral => [146, 155, 164, 255],
++        }
++    }
++
++    fn fill(self) -> Color {
++        match self {
++            Self::Own => [20, 46, 65, 249],
++            Self::Enemy => [52, 48, 40, 249],
++            Self::Neutral => NAVY,
++        }
++    }
++}
++
++/// Only call after the normal public/deployed visibility filter.
++fn counter_side(world: &InitialWorld, commanded: bool, government: &str, viewer: &[&str]) -> CounterSide {
++    if viewer.contains(&government) || commanded {
++        CounterSide::Own
++    } else if viewer.iter().any(|id| world.bilateral_relation(id, government)
++        .is_some_and(|r| r.conflict == Conflict::War))
++    {
++        CounterSide::Enemy
++    } else {
++        CounterSide::Neutral
++    }
++}
++
++fn same_pair(order: &DiplomaticOrder, a: &str, b: &str) -> bool {
++    (order.issuer == a && order.counterparty == b)
++        || (order.issuer == b && order.counterparty == a)
++}
++
++/// Only an actual, publicly reported defensive accession can mark a
++/// third-party counter. Missing bounded news/history is unknown.
++fn confirmed_co_belligerents<'a>(
++    world: &'a InitialWorld,
++    viewer: &[&str],
++) -> BTreeMap<&'a str, Option<CounterSide>> {
++    let mut result = BTreeMap::new();
++    if viewer.is_empty() {
++        return result;
++    }
++    use DiplomaticAction::*;
++    let delivered: BTreeMap<_, _> = world.player_telegraph(DispatchQuery {
++        section: Some(Section::Diplomacy),
++        headlines_only: true,
++        ..Default::default()
++    }).map(|dispatch| (dispatch.source_id.as_str(), &dispatch.organizations)).collect();
++    let events = world.diplomatic_events();
++    let current_action = |a: &str, b: &str| {
++        events.iter().rev().map(|event| &event.order).find(|order| {
++            same_pair(order, a, b) && matches!(&order.decision,
++                DeclareWar | DefendAlly { .. } | Armistice { .. } | MakePeace { .. }
++                | MakePeaceWithReparations { .. } | ConcludePeace { .. })
++        })
++    };
++    let at_war = |a: &str, b: &str| world.bilateral_relation(a, b)
++        .is_some_and(|tie| tie.conflict == Conflict::War);
++    let today = world.clock().current_day();
++    for order in events.iter().map(|event| &event.order) {
++        let DefendAlly { declaration, principal } = &order.decision else { continue };
++        let ally = order.issuer.as_str();
++        let opponent = order.counterparty.as_str();
++        if viewer.contains(&ally) || !delivered.get(order.id.as_str()).is_some_and(|parties|
++            parties.iter().any(|party| party == ally) && parties.iter().any(|party| party == opponent)) {
++            continue;
++        }
++        let side = if viewer.contains(&principal.as_str()) && !viewer.contains(&opponent) {
++            CounterSide::Own
++        } else if !viewer.contains(&principal.as_str()) && viewer.contains(&opponent) {
++            CounterSide::Enemy
++        } else {
++            continue;
++        };
++        if !at_war(ally, opponent) || !at_war(principal, opponent)
++            || !current_action(ally, opponent).is_some_and(|current| current.id == order.id)
++            || !current_action(principal, opponent).is_some_and(|current|
++                current.id == *declaration && matches!(&current.decision, DeclareWar))
++            || !world.bilateral_relation(ally, principal).is_some_and(|tie|
++                tie.conflict == Conflict::Peace && tie.treaties.iter().any(|t|
++                    t.kind == TreatyKind::Alliance && t.until_day.is_none_or(|d| i64::from(d) > today)))
++        {
++            continue;
++        }
++        result.entry(ally).and_modify(|existing| {
++            if *existing != Some(side) { *existing = None; }
++        }).or_insert(Some(side));
++    }
++    result
++}
++
+ #[derive(Clone, Debug, PartialEq)]
+ enum Target {
+     Army(String),
+     Contact(u64),
+ }
+ 
++const COUNTER_TRANSITION: Duration = Duration::from_millis(240);
++
++#[derive(Clone, Copy)]
++struct CounterMotion {
++    point: [f64; 2],
++    from: [f64; 2],
++    started: Option<Instant>,
++    frame: u64,
++}
++
++impl CounterMotion {
++    fn at(point: [f64; 2], frame: u64) -> Self {
++        Self { point, from: point, started: None, frame }
++    }
++
++    fn sample(self, now: Instant) -> [f64; 2] {
++        let Some(started) = self.started else { return self.point; };
++        let k = (now.saturating_duration_since(started).as_secs_f64()
++            / COUNTER_TRANSITION.as_secs_f64()).min(1.);
++        if k >= 1. { return self.point; }
++        let t = k * k * (3. - 2. * k);
++        let lon = self.from[0] + longitude_delta(self.from[0], self.point[0]) * t;
++        [
++            (lon + 180.).rem_euclid(360.) - 180.,
++            self.from[1] + (self.point[1] - self.from[1]) * t,
++        ]
++    }
++
++    fn observe(mut self, point: [f64; 2], now: Instant, frame: u64) -> Self {
++        self.frame = frame;
++        if point != self.point {
++            // Animate nearby observed updates. A discontinuous jump snaps.
++            if angular_distance(self.point, point) > 0.6 {
++                return Self::at(point, frame);
++            }
++            self.from = self.sample(now);
++            self.point = point;
++            self.started = Some(now);
++        } else if self.started.is_some_and(|t| now.saturating_duration_since(t) >= COUNTER_TRANSITION) {
++            self.started = None;
++        }
++        self
++    }
++}
++
++fn longitude_delta(from: f64, to: f64) -> f64 {
++    (to - from + 180.).rem_euclid(360.) - 180.
++}
++
++fn angular_distance(a: [f64; 2], b: [f64; 2]) -> f64 {
++    let dlat = (b[1] - a[1]).to_radians();
++    let dlon = longitude_delta(a[0], b[0]).to_radians();
++    let h = (dlat / 2.).sin().powi(2)
++        + a[1].to_radians().cos() * b[1].to_radians().cos() * (dlon / 2.).sin().powi(2);
++    (2. * h.clamp(0., 1.).sqrt().asin()).to_degrees()
++}
++
+ #[derive(Default)]
+ pub(crate) struct Layer {
+     contours: Option<lines::Contours>,
+@@ -60,6 +221,8 @@ pub(crate) struct Layer {
+     panel: Option<Rect>,
+     panel_layers: Vec<(Mesh, Ink)>,
+     readings: report::Cache,
++    counter_motion: BTreeMap<String, CounterMotion>,
++    counter_frame: u64,
+ }
+ 
+ #[derive(Clone, Copy)]
+@@ -75,22 +238,22 @@ fn lod(mpp: f64) -> Option<Lod> {
+     }
+     Some(if mpp < 1800. {
+         Lod {
+-            width: 59.,
+-            height: 32.,
++            width: 54.,
++            height: 29.,
+             limit: 128,
+             particles: true,
+         }
+     } else if mpp < 5000. {
+         Lod {
+-            width: 48.,
+-            height: 28.,
++            width: 45.,
++            height: 27.,
+             limit: 64,
+             particles: false,
+         }
+     } else {
+         Lod {
+-            width: 40.,
+-            height: 25.,
++            width: 38.,
++            height: 24.,
+             limit: 24,
+             particles: false,
+         }
+@@ -138,6 +301,20 @@ fn place([x, y]: [f32; 2], lod: Lod, size: [u32; 2], blocked: &[Rect]) -> Option
+ impl Layer {
+     pub fn detach_projection(&mut self) {
+         self.hits.clear();
++        self.counter_motion.clear();
++    }
++
++    pub fn suspend_projection(&mut self) {
++        // Cached display may survive, but there are no live hit targets.
++        self.hits.clear();
++        for motion in self.counter_motion.values_mut() {
++            motion.started = None;
++        }
++    }
++
++    pub fn counter_motion_pending(&self) -> bool {
++        // Stay pending until a draw paints the final position.
++        self.counter_motion.values().any(|motion| motion.started.is_some())
+     }
+ 
+     pub fn append_panel(&mut self, journal: &mut Vec<(Mesh, Ink)>, hud: &crate::formal_ui::Hud,
+@@ -156,6 +333,7 @@ impl Layer {
+     }
+ 
+     pub fn hide(&mut self) {
++        self.counter_motion.clear();
+         self.hits.clear();
+         self.readings.clear();
+         self.selected = None;
+@@ -209,9 +387,17 @@ impl Layer {
+             self.hide();
+             return;
+         };
++        let now = Instant::now();
++        self.counter_frame = self.counter_frame.wrapping_add(1);
++        let counter_frame = self.counter_frame;
+         lines::draw(&v, &mut self.contours, under, water);
+         let mut base = Mesh::default();
+-        let mut flags = Mesh::default();
++        let viewer: Vec<_> = v.world.government_scaffolds()
++            .filter(|g| v.world.player_commands_government(&g.organization))
++            .map(|g| g.organization.as_str())
++            .collect();
++        let co_belligerents = confirmed_co_belligerents(v.world, &viewer);
++        let mut alliance_flags = Mesh::default();
+         let mut blocked: Vec<_> = hud
+             .iter()
+             .filter(|h| !matches!(h.action, Action::Select(_)))
+@@ -251,28 +437,49 @@ impl Layer {
+             let selected = matches!(&self.selected,Some(Target::Army(active)) if active==*id);
+             (!selected, std::cmp::Reverse(a.strength))
+         });
+-        for (id, a, anchor) in visible {
++        for (id, a, authoritative_anchor) in visible {
+             if self.hits.len() >= lod.limit {
+                 break;
+             }
++            // Only sample positions from already visible, placed counters.
++            // Never interpolate toward a future destination/order.
++            let point = a.staff_position();
++            let mut motion = self.counter_motion.get(id.as_str()).copied()
++                .map_or_else(|| CounterMotion::at(point, counter_frame),
++                    |m| m.observe(point, now, counter_frame));
++            let anchor = v.project(motion.sample(now)).unwrap_or_else(|| {
++                motion.started = None;
++                authoritative_anchor
++            });
+             let Some(r) = place(anchor, lod, v.size, &blocked) else {
+                 continue;
+             };
++            if let Some(previous) = self.counter_motion.get_mut(id.as_str()) {
++                *previous = motion;
++            } else {
++                self.counter_motion.insert(id.clone(), motion);
++            }
+             let target = Target::Army(id.clone());
+             let selected = self.selected.as_ref() == Some(&target);
+             if !contains(r, anchor) {
+                 let [x, y, w, h] = r;
+                 under.line(anchor, [x + w / 2., y + h / 2.], 1., [214, 180, 115, 197]);
+             }
+-            let slot = v
+-                .world
+-                .government_scaffolds()
+-                .find(|g| g.organization == a.government)
+-                .and_then(|g| flag(&g.polity));
++            let commanded = v.world.player_commands_army(id);
++            let side = counter_side(v.world, commanded, &a.government, &viewer);
++            let ally = co_belligerents.get(a.government.as_str()).copied().flatten();
++            // An ambiguous relationship cannot override a directly known enemy/friendly side.
++            let third_party = ally.filter(|ally_side| !commanded &&
++                (side == CounterSide::Neutral || side == *ally_side));
++            let slot = third_party.and_then(|_| v.world.government_scaffolds()
++                .find(|government| government.organization == a.government && government.valid_on(v.date)))
++                .and_then(|government| flag(&government.polity));
+             counter(
+                 &mut base,
+-                &mut flags,
++                &mut alliance_flags,
+                 r,
++                if slot.is_some() { third_party.unwrap_or(side) } else { side },
++                commanded,
+                 slot,
+                 emblem(a.effective_composition()),
+                 a.ordnance.rail_supported,
+@@ -282,7 +489,11 @@ impl Layer {
+             self.hits.push((r, target));
+             blocked.push(r);
+         }
+-        journal.extend([(base, Ink::Solid), (flags, Ink::Flag)]);
++        self.counter_motion.retain(|_, m| m.frame == counter_frame);
++        journal.push((base, Ink::Solid));
++        if !alliance_flags.vertices.is_empty() {
++            journal.push((alliance_flags, Ink::Flag));
++        }
+         if let Some(target) = self
+             .selected
+             .as_ref()
+@@ -394,25 +605,56 @@ fn counter(
+     m: &mut Mesh,
+     flags: &mut Mesh,
+     [x, y, w, h]: Rect,
+-    slot: Option<u8>,
++    side: CounterSide,
++    commanded: bool,
++    alliance_flag: Option<u8>,
+     k: Emblem,
+     rail: bool,
+     bars: [Option<f32>; 3],
+     selected: bool,
+ ) {
+-    m.rect(x + 1., y + 2., w, h, [6, 12, 22, 135]);
+-    m.rect(x, y, w, h, if selected { IVORY } else { GOLD });
+-    m.rect(x + 1., y + 1., w - 2., h - 2., NAVY);
++    m.rect(x + 1., y + 2., w, h, [6, 12, 22, 165]);
++    if selected {
++        // A soft, neutral halo outside the card. Picking still uses only r.
++        for (d, alpha) in [(2.5, 48), (1.5, 96), (0.5, 152)] {
++            let glow = [234, 242, 249, alpha];
++            m.rect(x - d, y - d, w + 2. * d, 1., glow);
++            m.rect(x - d, y + h + d - 1., w + 2. * d, 1., glow);
++            m.rect(x - d, y - d + 1., 1., h + 2. * d - 2., glow);
++            m.rect(x + w + d - 1., y - d + 1., 1., h + 2. * d - 2., glow);
++        }
++    }
++    let edge = side.border();
++    m.rect(x, y, w, h, edge);
++    m.rect(x + 1., y + 1., w - 2., h - 2., side.fill());
++    // The inset stripe pattern distinguishes sides even without hue.
++    match side {
++        CounterSide::Own => m.rect(x + 2., y + 3., 2., h - 15., edge),
++        CounterSide::Enemy => {
++            for dy in [3., 7., 11.] {
++                m.rect(x + 2., y + dy, 2., 2., edge);
++            }
++        }
++        CounterSide::Neutral => {}
++    }
+     let cy = y + (h - 9.) * 0.5;
+-    let fw = (w * 0.45).min(24.);
+-    if let Some(slot) = slot {
+-        flags.flag([x + 4., cy - fw * 0.25, fw, fw * 0.5], slot);
+-    } else {
+-        m.line([x + 5., cy], [x + fw, cy], 1., GOLD);
++    let divider = [104, 123, 137, 178];
++    for dx in [14., w - 14.] {
++        m.rect(x + dx, y + 4., 1., h - 16., divider);
++    }
++    if commanded {
++        // A direct command link, not a flag or a faction classification.
++        let cx = x + 9.;
++        m.line([cx - 3., cy], [cx, cy - 2.], 1.0, IVORY);
++        m.line([cx, cy - 2.], [cx + 3., cy], 1.0, IVORY);
++        m.rect(cx - 0.5, cy - 1., 1., 4., IVORY);
++    } else if let Some(slot) = alliance_flag {
++        flags.flag([x + 4., cy - 2.25, 9., 4.5], slot);
+     }
+-    mark(m, [x + w * 0.74, cy], (h - 12.) * 0.31, k);
+-    if rail && w > 47. {
+-        mark(m, [x + w - 6., cy], 3., Emblem::Rail);
++    // Right field intentionally empty: upper formation number, smaller lower theater number.
++    mark(m, [x + w * 0.5, cy], ((h - 12.) * 0.31).max(4.), k);
++    if rail && w >= 45. {
++        mark(m, [x + w - 17., cy + 4.], 2., Emblem::Rail);
+     }
+     for (i, (value, color)) in bars
+         .into_iter()
+diff --git a/rust/strategic-host/src/staff_map/tests.rs b/rust/strategic-host/src/staff_map/tests.rs
+index c6a188243..9d3303b09 100644
+--- a/rust/strategic-host/src/staff_map/tests.rs
++++ b/rust/strategic-host/src/staff_map/tests.rs
+@@ -103,7 +103,7 @@ fn live_stores_and_service_roll_do_not_impute_missing_supply() {
+ }
+ 
+ #[test]
+-fn counter_has_true_flag_aspect_and_three_distinct_slots() {
++fn flagless_counter_keeps_three_distinct_meter_slots() {
+     let mut mesh = Mesh::default();
+     let mut flags = Mesh::default();
+     let kind = emblem(ArmyComposition {
+@@ -115,19 +115,17 @@ fn counter_has_true_flag_aspect_and_three_distinct_slots() {
+     counter(
+         &mut mesh,
+         &mut flags,
+-        [40., 80., 59., 32.],
+-        Some(23),
++        [40., 80., 54., 29.],
++        CounterSide::Own,
++        true,
++        None,
+         kind,
+         true,
+         [Some(1.), Some(0.75), Some(0.5)],
+         true,
+     );
+-    let f = &flags.vertices;
+-    assert_eq!(f.len(), 4);
+-    assert_eq!(
+-        f[1].position[0] - f[0].position[0],
+-        2. * (f[2].position[1] - f[0].position[1])
+-    );
++
++    assert!(flags.vertices.is_empty());
+     for color in [
+         [213, 178, 111, 255],
+         [124, 185, 212, 255],

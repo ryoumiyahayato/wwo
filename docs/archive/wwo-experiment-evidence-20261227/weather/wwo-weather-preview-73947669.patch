@@ -1,0 +1,127 @@
+diff --git a/rust/strategic-host/src/host.rs b/rust/strategic-host/src/host.rs
+index b8bca16..791d967 100644
+--- a/rust/strategic-host/src/host.rs
++++ b/rust/strategic-host/src/host.rs
+@@ -6,6 +6,7 @@ mod menus;
+ mod gameplay;
+ mod observe;
+ mod warmup;
++mod weather_preview;
+ #[cfg(all(windows, feature = "visual-audit"))]
+ mod visual_audit;
+ 
+@@ -1570,6 +1571,16 @@ impl Host {
+             self.staff_map.hide();
+             if let Some(map)=&mut self.published_map { map.staff=None; }
+         }
++        if on_map && self.config.background && self.config.observe.is_some()
++            && self.hud.page == HudPage::Map && self.hud.menu == HudMenu::None
++            && self.state.session.as_ref().is_some_and(|s| s.observer && s.paused)
++        {
++            let weather = weather_preview::mesh(&self.camera, self.size, self.started.elapsed().as_secs_f64());
++            if !weather.indices.is_empty() {
++                // Insert below map labels and HUD; this has no hit targets.
++                meshes.insert(0, (weather, ui::Ink::Solid));
++            }
++        }
+         let staff_layers=journal.len();
+         hits.truncate(base_hit_count);
+         let show_windows=!loading && !self.in_lobby() && !self.hud.menu.modal();
+diff --git a/rust/strategic-host/src/host/weather_preview.rs b/rust/strategic-host/src/host/weather_preview.rs
+new file mode 100644
+index 0000000..64d3f38
+--- /dev/null
++++ b/rust/strategic-host/src/host/weather_preview.rs
+@@ -0,0 +1,92 @@
++// Optional landscape-only preview, not a source of simulated meteorology.
++use crate::{camera::{self, Camera}, compact::Vertex, overlay::Mesh};
++use std::{f64::consts::TAU, sync::OnceLock};
++
++const FLAG: &str = "WWO_LOCAL_WEATHER_PREVIEW";
++const DEFAULT_CENTER: [f64; 2] = [2.42, 48.93];
++const CLOUDS: [[f64; 4]; 7] = [
++    [-3100., 300., 3100., 1650.],
++    [-1700., 2200., 3200., 2400.],
++    [420., 2700., 2800., 2300.],
++    [2450., 1550., 3000., 2200.],
++    [3300., -200., 2550., 1450.],
++    [500., -450., 3000., 1300.],
++    [-1000., 800., 3000., 1750.],
++];
++
++fn anchor() -> Option<[f64; 2]> {
++    static ANCHOR: OnceLock<Option<[f64; 2]>> = OnceLock::new();
++    *ANCHOR.get_or_init(|| {
++        let value = std::env::var(FLAG).ok()?;
++        if value == "1" { return Some(DEFAULT_CENTER); }
++        let (lon, lat) = value.split_once(',')?;
++        let lon: f64 = lon.trim().parse().ok()?;
++        let lat: f64 = lat.trim().parse().ok()?;
++        ((-180.0..=180.0).contains(&lon) && (-89.0..=89.0).contains(&lat)).then_some([lon, lat])
++    })
++}
++
++type Project<'a> = dyn Fn([f64; 2]) -> Option<[f32; 2]> + 'a;
++
++fn puff(out: &mut Mesh, project: &Project<'_>, [x, y, a, b]: [f64; 4], color: [u8; 4]) {
++    const SIDES: usize = 16;
++    let Some(center) = project([x, y]) else { return; };
++    let mut points = [[0.; 2]; SIDES];
++    for (i, point) in points.iter_mut().enumerate() {
++        let phase = i as f64 / SIDES as f64 * TAU;
++        let Some(position) = project([x + a * phase.cos(), y + b * phase.sin()]) else { return; };
++        *point = position;
++    }
++    let first = out.vertices.len() as u32;
++    out.vertices.push(Vertex { position: center, color, uv: [0.; 2] });
++    let edge = [color[0], color[1], color[2], 0];
++    out.vertices.extend(points.map(|position| Vertex { position, color: edge, uv: [0.; 2] }));
++    for i in 0..SIDES as u32 {
++        out.indices.extend([first, first + 1 + i, first + 1 + (i + 1) % SIDES as u32]);
++    }
++}
++
++pub(super) fn mesh(camera: &Camera, size: [u32; 2], elapsed: f64) -> Mesh {
++    let mut out = Mesh::default();
++    let Some(anchor) = anchor() else { return out; };
++    let alpha = 1. - camera::smooth(85., 240., camera.mpp);
++    if alpha <= 0. { return out; }
++    let Some([x, y]) = camera.project(anchor, size) else { return out; };
++    let [w, h] = size.map(f64::from);
++    let margin = 12_000. / camera.mpp;
++    if x < -margin || y < -margin || x > w + margin || y > h + margin { return out; }
++    let [east, north, origin] = camera::frame(anchor);
++    let projection = camera.point_projection(size);
++    let drift = [440. * (elapsed / 95.).sin(), 190. * (elapsed / 130.).sin()];
++    let project = |[dx, dy]: [f64; 2]| {
++        let v: [f64; 3] = std::array::from_fn(|i| origin[i]
++            + (east[i] * (dx + drift[0]) + north[i] * (dy + drift[1])) / camera::EARTH);
++        let length = camera::dot(v, v).sqrt();
++        projection.project(v.map(|n| n / length)).map(|p| p.map(|n| n as f32))
++    };
++
++    // A small deterministic pool. Every drop starts inside the local shower
++    // footprint; its zero-alpha endpoints hide respawns without a screen wash.
++    for i in 0..36 {
++        let r = (((i * 29 + 5) % 37) as f64 / 37.).sqrt();
++        let theta = i as f64 * 2.399_963_23;
++        let phase = (elapsed * (1.04 + (i % 5) as f64 * 0.12) + i as f64 * 0.618_034).rem_euclid(1.);
++        let x = 4_650. * r * theta.cos() + phase * 190.;
++        let y = 2_250. * r * theta.sin() - 1_270. - phase * 740.;
++        let (Some(a), Some(b)) = (project([x, y]), project([x + 33., y - 205.])) else { continue; };
++        let life = (phase * 7.).min((1. - phase) * 5.).min(1.);
++        out.line(a, b, (1.1 - (camera.mpp as f32 - 25.) / 230.).clamp(0.5, 1.1),
++            [183, 209, 224, (97. * life * alpha) as u8]);
++    }
++
++    // These soft translucent lobes use the same projected metre coordinates
++    // as the rain field. Neither clouds nor rain cover city labels or HUD.
++    for [x, y, a, b] in CLOUDS {
++        puff(&mut out, &project, [x + 295., y - 280., a * 1.12, b * 1.15],
++            [61, 82, 104, (32. * alpha) as u8]);
++    }
++    for [x, y, a, b] in CLOUDS {
++        puff(&mut out, &project, [x, y, a, b], [218, 229, 236, (86. * alpha) as u8]);
++    }
++    out
++}
