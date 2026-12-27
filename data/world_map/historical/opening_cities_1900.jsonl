@@ -274,7 +274,7 @@
 {"id":"place:oslo","name":"Christiania","city_id":"reba:chandler:1052","coordinates":[10.748033,59.918636],"population":227000}
 {"id":"place:ottawa","name":"Ottawa","name_zh":"渥太华","capital_of":"dominion_of_canada","coordinates":[-75.69,45.4208]}
 {"id":"place:palermo","name":"Palermo","city_id":"reba:chandler:1074","coordinates":[13.361267,38.115689],"population":269537}
-{"id":"place:paramaribo","name":"Paramaribo","name_zh":"帕拉马里博","capital_of":"cshapes_gw_115","coordinates":[-55.1667,5.83333]}
+{"id":"place:paramaribo","name":"Paramaribo","name_zh":"帕拉马里博","capital_of":"cshapes_gw_115","coordinates":[-55.1667,5.83333],"population":31427}
 {"id":"place:paris","name":"Paris","city_id":"reba:chandler:1081","capital_of":"country_fra","coordinates":[2.3522,48.8566],"population":2714068}
 {"id":"place:paterson","name":"Paterson","city_id":"reba:chandler:1085","coordinates":[-74.17181,40.91677],"population":105171}
 {"id":"place:patna","name":"Patna","city_id":"raj_city_bengal_patna","coordinates":[85.14,25.61],"population":134785}

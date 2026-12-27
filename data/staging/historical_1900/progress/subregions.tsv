@@ -5837,3 +5837,22 @@ cshapes_gw_781	mv_male_ward_machchangoli		place:male	街区	Machchangoli	geograp
 cshapes_gw_781	mv_male_ward_mafannu		place:male	街区	Máfannu	geography/maldive_divisions.tsv	正在进行
 cshapes_gw_850	ni_ng_noord			afdeeling	Noord-Nieuw-Guinea	geography/new_guinea_administration.tsv	正在进行
 cshapes_gw_850	ni_ng_west_zuid			afdeeling	West- en Zuid-Nieuw-Guinea	geography/new_guinea_administration.tsv	正在进行
+cshapes_gw_115	sr_paramaribo			stad en buitenwijken	Stad Paramaribo en hare buitenwijken	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_nickerie			district	Nickerie	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_coronie			district	Coronie	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_beneden_saramacca			district	Beneden-Saramacca	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_boven_saramacca			district	Boven-Saramacca	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_beneden_suriname			district	Beneden-Suriname	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_beneden_para			district	Beneden-Para	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_boven_para			district	Boven-Para	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_boven_suriname			district	Boven-Suriname	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_beneden_commewijne			district	Beneden-Commewijne	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_boven_commewijne			district	Boven-Commewijne	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_cottica			district	Cottica	population/suriname_settlements_1899.tsv	正在进行
+cshapes_gw_115	sr_marowijne			district	Marowijne	population/suriname_settlements_1899.tsv	正在进行
+gap:curacao	cw_curacao			eiland	Curaçao	population/curacao_islands_1899.tsv	正在进行
+gap:curacao	cw_bonaire			eiland	Bonaire	population/curacao_islands_1899.tsv	正在进行
+gap:curacao	cw_aruba			eiland	Aruba	population/curacao_islands_1899.tsv	正在进行
+gap:curacao	cw_st_martin_nl			Nederlands gedeelte	St. Martin (Ned. ged.)	population/curacao_islands_1899.tsv	正在进行
+gap:curacao	cw_st_eustatius			eiland	St. Eustatius	population/curacao_islands_1899.tsv	正在进行
+gap:curacao	cw_saba			eiland	Saba	population/curacao_islands_1899.tsv	正在进行

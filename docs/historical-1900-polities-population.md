@@ -319,3 +319,9 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [逐岛对应](../data/staging/historical_1900/geography/outlying_island_claims.tsv)据美国国务院函件汇编、英国殖民部名录、夏威夷委员会和美国司法判例。中途岛 1867 年、威克岛 1899 年由美舰占领，美国 1900 年 4 月 18 日函分别列名。1856 年美国鸟粪岛法第 4 条准许移除矿产后放弃占有，未规定自动失权。贝克和豪兰的公司分属不同证书，贾维斯同时见于美方担保材料和英方保护名单。纳瓦萨另有海地异议和 1898 年登陆受阻报告。
 
 英国 1900 年名录第 302 页 Johnson Island 后星注称撤回保护，并在保留必要时的海缆登陆权条件下承认属夏威夷。1898 年美国委员会的群岛表列帕尔米拉，未列约翰斯顿。对两个岛分别保留有关说法。[居民史料](../data/staging/historical_1900/population/outlying_island_reports.tsv)保留彭林岛名录人数、驻留人员与来函时间，未据中途岛六名日侨或后出汇表推算元旦常住人口。
+
+## 荷属美洲的年末登记
+
+《Koloniaal verslag van 1900》第二编正文 B 和[附表 A b](../data/staging/historical_1900/population/suriname_settlements_1899.tsv)列 1899 年末帕拉马里博及外围街区 31,427 人，沿用该市原地点。[职业表](../data/staging/historical_1900/population/suriname_occupation_1899.tsv)中该市的 31,845 人另含 275 名军人、50 名商船人员、66 名在押者和泽兰迪亚堡 27 名平民。区官等合报全殖民地 67,128 人，年报说明迁徙通报并不齐备。[人口变动结存](../data/staging/historical_1900/population/suriname_reports_1899.tsv)为 70,248 人。上萨拉马卡的 414 人明确未计入当地马龙人和原住民。两组数字均未取代现有经济总人口。
+
+[第三编六岛表](../data/staging/historical_1900/population/curacao_islands_1899.tsv)按库拉索岛和五个属岛分别登记，圣马丁只含荷方部分。附表 A 计 51,693 人，附表 B¹ 及元旦正文计 51,877 人，差别在库拉索岛的驻军士官及士兵。六岛的出生地、宗教和全年婚姻、出生、死亡分别沿用原表范围，未与经济代收并算。

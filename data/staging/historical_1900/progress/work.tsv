@@ -2473,3 +2473,26 @@ gap:bismarck	组织	部分有据	正在进行	跨岛商行、分站及原经营�
 gap:bismarck	人物	部分有据	正在进行	跨岛商行、分站及原经营者	characters/bismarck_traders.json + characters/ralum_forsayth.json	原经营者复用，岛间分站和商号不重计
 gap:bismarck	科技	部分有据	正在进行	跨岛商行、分站及原经营者	technology/bismarck_traders.json + milestones/bismarck_traders.json	原经营者复用，岛间分站和商号不重计
 gap:marshall	组织	部分有据	正在进行	跨岛商行、分站及原经营者	organizations/bismarck_traders.json + milestones/bismarck_traders.json	原经营者复用，岛间分站和商号不重计
+cshapes_gw_115	政治	部分有据	正在进行	荷兰殖民地，议会、总督复任和首府	geography/political_review.tsv	内陆自治及地方管辖范围待考
+cshapes_gw_115	人口	部分有据	正在进行	1899年末帕拉马里博31427，12区、三镇、宗教、人口变动及39行职业和合计	population/suriname_settlements_1899.tsv + population/suriname_reports_1899.tsv + population/suriname_occupation_1899.tsv + geography/opening_names_and_relations.tsv + data/world_map/historical/opening_cities_1900.jsonl	人口变动表70248与区官汇报67128并存，内陆漏报
+gap:curacao	政治	部分有据	正在进行	荷兰六岛辖区、圣马丁荷方和首府威廉斯塔德	geography/jurisdiction_candidates.tsv	地方条例与所属法院待考
+gap:curacao	人口	部分有据	正在进行	六岛男女人数、出生地、教会归属及婚姻出生死亡	population/curacao_islands_1899.tsv	含驻军51877和未含驻军士官及士兵51693分列
+cshapes_gw_912	资源	部分有据	正在进行	俾斯麦群岛和威廉皇帝地年报、分站及贸易联系	resources/german_new_guinea_archipelago_stock.tsv	外站贸易不证管辖，财政年与开局日分列
+cshapes_gw_912	产业	部分有据	正在进行	俾斯麦群岛和威廉皇帝地年报、分站及贸易联系	industry/german_new_guinea_company_stations.tsv + industry/german_new_guinea_independent_traders.tsv + industry/german_new_guinea_trading_districts.tsv + industry/german_new_guinea_trading_staff.tsv	外站贸易不证管辖，财政年与开局日分列
+cshapes_gw_912	经济	部分有据	正在进行	俾斯麦群岛和威廉皇帝地年报、分站及贸易联系	economy/german_new_guinea_archipelago_exports.tsv + economy/german_new_guinea_imperial_receipts.tsv + economy/german_new_guinea_imperial_trade.tsv + economy/german_new_guinea_trade_measures.tsv	外站贸易不证管辖，财政年与开局日分列
+cshapes_gw_912	交通	部分有据	正在进行	俾斯麦群岛和威廉皇帝地年报、分站及贸易联系	transport/german_new_guinea_commercial_fleet.tsv + transport/german_new_guinea_mail_contracts.tsv + transport/german_new_guinea_postal_returns.tsv + transport/german_new_guinea_roads.tsv + transport/german_new_guinea_shipping_returns.tsv	外站贸易不证管辖，财政年与开局日分列
+cshapes_gw_912	组织	部分有据	正在进行	政府机构、驻站、舰船和人员任职	organizations/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
+cshapes_gw_912	人物	部分有据	正在进行	政府机构、驻站、舰船和人员任职	characters/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
+cshapes_gw_912	军事	部分有据	正在进行	政府机构、驻站、舰船和人员任职	military/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
+gap:kaiser_wilhelmsland	组织	部分有据	正在进行	政府机构、驻站、舰船和人员任职	organizations/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
+gap:kaiser_wilhelmsland	人物	部分有据	正在进行	政府机构、驻站、舰船和人员任职	characters/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
+gap:kaiser_wilhelmsland	军事	部分有据	正在进行	政府机构、驻站、舰船和人员任职	military/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
+gap:bismarck	组织	部分有据	正在进行	政府机构、驻站、舰船和人员任职	organizations/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
+gap:bismarck	人物	部分有据	正在进行	政府机构、驻站、舰船和人员任职	characters/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
+gap:bismarck	军事	部分有据	正在进行	政府机构、驻站、舰船和人员任职	military/german_new_guinea_offices.json + milestones/german_new_guinea_offices.json	新梅克伦堡站长在职与抵站分列
+gap:pohnpei	组织	部分有据	正在进行	波纳佩五首领辖区、南佩及安特环礁权益、生产活动	organizations/pohnpei_nanpei.json + milestones/pohnpei_nanpei.json	个人权利承认未消除传统土地争议
+gap:pohnpei	人物	部分有据	正在进行	波纳佩五首领辖区、南佩及安特环礁权益、生产活动	characters/pohnpei_nanpei.json + milestones/pohnpei_nanpei.json	个人权利承认未消除传统土地争议
+gap:pohnpei	科技	部分有据	正在进行	波纳佩五首领辖区、南佩及安特环礁权益、生产活动	technology/pohnpei_nanpei.json + milestones/pohnpei_nanpei.json	个人权利承认未消除传统土地争议
+gap:carolines	组织	部分有据	正在进行	波纳佩五首领辖区、南佩及安特环礁权益、生产活动	organizations/pohnpei_nanpei.json + milestones/pohnpei_nanpei.json	个人权利承认未消除传统土地争议
+gap:carolines	人物	部分有据	正在进行	波纳佩五首领辖区、南佩及安特环礁权益、生产活动	characters/pohnpei_nanpei.json + milestones/pohnpei_nanpei.json	个人权利承认未消除传统土地争议
+gap:carolines	科技	部分有据	正在进行	波纳佩五首领辖区、南佩及安特环礁权益、生产活动	technology/pohnpei_nanpei.json + milestones/pohnpei_nanpei.json	个人权利承认未消除传统土地争议
