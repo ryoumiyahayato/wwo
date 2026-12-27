@@ -1,0 +1,148 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "传教站手印、异地印刷、语言调查、果树栽培及地方建筑分别记录。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "king73": "https://archive.org/details/wglawesofsavagei00king/page/73/mode/1up",
+    "king74": "https://archive.org/details/wglawesofsavagei00king/page/74/mode/1up",
+    "king102": "https://archive.org/details/wglawesofsavagei00king/page/102/mode/1up",
+    "king103": "https://archive.org/details/wglawesofsavagei00king/page/103/mode/1up",
+    "king104": "https://archive.org/details/wglawesofsavagei00king/page/104/mode/1up",
+    "jameschalmershi00chalgoog": "https://archive.org/details/jameschalmershi00chalgoog",
+    "grammarvocabular00lawe": "https://archive.org/details/grammarvocabular00lawe",
+    "chron165": "https://archive.org/details/chronicleoflond1899lond_5",
+    "king275": "https://archive.org/details/wglawesofsavagei00king/page/275/mode/1up",
+    "chron107": "https://archive.org/details/chronicleoflond1899lond_3/page/n14/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_motu_letters",
+      "name_zh": "莫尔兹比港字母表印制",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:civic_port_moresby_lms"
+      ],
+      "person_ids": [
+        "person:historical_william_george_lawes"
+      ],
+      "scope_zh": "在传教站使用小型印刷机印制单张字母表。缺少大号字模时用刀和锉补制。劳斯将印张随信寄出，未据自述判定全岛最早。",
+      "source_ids": [
+        "king73",
+        "king74"
+      ],
+      "reported_in": "1875-02"
+    },
+    {
+      "record_id": "history:pg_motu_reader",
+      "name_zh": "莫图语读本在莫尔兹比港使用",
+      "stage": "imported_print_local_use",
+      "organization_ids": [
+        "organization:civic_port_moresby_lms"
+      ],
+      "person_ids": [
+        "person:historical_william_george_lawes"
+      ],
+      "scope_zh": "劳斯携手稿到悉尼印成读本，内容有阅读练习、祈祷文与赞美诗等。日记记7月22日开始在莫尔兹比港使用。",
+      "source_ids": [
+        "king102",
+        "king103",
+        "king104"
+      ],
+      "date": "1877-07-22",
+      "printing_place": "Sydney"
+    },
+    {
+      "record_id": "history:pg_kerepunu_translation",
+      "name_zh": "凯雷普努译稿付印",
+      "stage": "translation_and_revision",
+      "organization_ids": [
+        "organization:pg_kerepunu_station"
+      ],
+      "person_ids": [
+        "person:historical_pg_anederea",
+        "person:historical_william_george_lawes"
+      ],
+      "scope_zh": "教师安德雷亚翻译，劳斯修订，交悉尼印刷。查默斯特意说明应向译者署功。书信未给书名，未与莫图语读本合并。",
+      "source_ids": [
+        "jameschalmershi00chalgoog"
+      ],
+      "source_pages": "James Chalmers, his autobiography and letters, 167",
+      "translator_id": "person:historical_pg_anederea",
+      "reviser_id": "person:historical_william_george_lawes"
+    },
+    {
+      "record_id": "history:pg_motu_grammar",
+      "name_zh": "莫图语语法与词汇书修订",
+      "stage": "revised_edition",
+      "organization_ids": [
+        "organization:civic_port_moresby_lms",
+        "organization:nsw_government_printing_office"
+      ],
+      "person_ids": [
+        "person:historical_william_george_lawes",
+        "person:historical_james_chalmers",
+        "person:historical_george_pratt_samoa"
+      ],
+      "scope_zh": "劳斯主编，查默斯提供语法与词汇材料，普拉特整理并写导言。1885年初版序、1888年修订版序保留分工。第二版附七种方言的400词对照表及短语。",
+      "source_ids": [
+        "grammarvocabular00lawe"
+      ],
+      "work_original": "Grammar and Vocabulary of Language Spoken by Motu Tribe (New Guinea)",
+      "edition": 2,
+      "year": 1888,
+      "comparative_entries": 400,
+      "dialects": 7,
+      "source_pages": "title, iii–v"
+    },
+    {
+      "record_id": "history:pg_vatorata_transport",
+      "name_zh": "卡帕卡帕至瓦托拉塔的马车运输",
+      "stage": "local_adoption",
+      "organization_ids": [
+        "organization:pg_vatorata_college",
+        "organization:pg_rigo_agent"
+      ],
+      "person_ids": [
+        "person:historical_william_george_lawes",
+        "person:historical_pg_ac_english"
+      ],
+      "scope_zh": "政府从卡帕卡帕向内陆开路，瓦托拉塔引入轻便马车，代替部分人力肩运。莫尔兹比港早已有车。延伸内陆的指示不作全线通行。",
+      "source_ids": [
+        "chron165",
+        "king275"
+      ],
+      "visit_year": 1897
+    },
+    {
+      "record_id": "history:pg_vatorata_orchard",
+      "name_zh": "瓦托拉塔校园果树种植",
+      "stage": "site_cultivation",
+      "organization_ids": [
+        "organization:pg_vatorata_college"
+      ],
+      "person_ids": [
+        "person:historical_william_george_lawes"
+      ],
+      "scope_zh": "劳斯在传教院附近山坡栽种橙、柠檬、番木瓜、芒果等。只记实际栽培，不作这些树种在当地首次引种。",
+      "source_ids": [
+        "chron165"
+      ],
+      "visit_year": 1897
+    },
+    {
+      "record_id": "history:pg_tupuselei_piles",
+      "name_zh": "图普塞莱水上桩屋",
+      "stage": "local_building_practice",
+      "organization_ids": [],
+      "person_ids": [],
+      "scope_zh": "走访者观察到仍有人住在离岸桩屋，同时岸边形成新村。未把部分迁居概括为水上建筑已经消失。",
+      "source_ids": [
+        "chron107"
+      ],
+      "place_original": "Tupuselei",
+      "visit_year": 1897
+    }
+  ]
+}

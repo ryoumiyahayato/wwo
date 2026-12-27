@@ -1,0 +1,289 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "总会沿用southern_africa_civic.json，莫尔兹比港站沿用正式组织。拉罗汤加和悉尼的培训、印刷机构按实际归属另列。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "col93": "https://archive.org/details/colonial-office-list-1900/page/n93/mode/1up",
+    "col94": "https://archive.org/details/colonial-office-list-1900/page/n94/mode/1up",
+    "king54": "https://archive.org/details/wglawesofsavagei00king/page/54/mode/1up",
+    "king275": "https://archive.org/details/wglawesofsavagei00king/page/275/mode/1up",
+    "chron107": "https://archive.org/details/chronicleoflond1899lond_3/page/n14/mode/1up",
+    "mur487": "https://archive.org/details/fortyyearsmissio00murr/page/487/mode/1up",
+    "mur488": "https://archive.org/details/fortyyearsmissio00murr/page/488/mode/1up",
+    "mur492": "https://archive.org/details/fortyyearsmissio00murr/page/492/mode/1up",
+    "mur493": "https://archive.org/details/fortyyearsmissio00murr/page/493/mode/1up",
+    "king64": "https://archive.org/details/wglawesofsavagei00king/page/64/mode/1up",
+    "king65": "https://archive.org/details/wglawesofsavagei00king/page/65/mode/1up",
+    "king274": "https://archive.org/details/wglawesofsavagei00king/page/274/mode/1up",
+    "pgnu": "https://press-files.anu.edu.au/downloads/press/n6294/html/ch01.xhtml",
+    "pgnuc": "https://www.thedistrictcommissioner.com/png-history-timeline",
+    "jameschalmershi00chalgoog": "https://archive.org/details/jameschalmershi00chalgoog",
+    "king187": "https://archive.org/details/wglawesofsavagei00king/page/187/mode/1up",
+    "king188": "https://archive.org/details/wglawesofsavagei00king/page/188/mode/1up",
+    "chron165": "https://archive.org/details/chronicleoflond1899lond_5",
+    "king276": "https://archive.org/details/wglawesofsavagei00king/page/276/mode/1up",
+    "chron85": "https://archive.org/details/chronicleoflond1899lond_2",
+    "pgdu": "https://en.wikipedia.org/wiki/Harry_Moore_Dauncey",
+    "king66": "https://archive.org/details/wglawesofsavagei00king/page/66/mode/1up",
+    "king73": "https://archive.org/details/wglawesofsavagei00king/page/73/mode/1up",
+    "king107": "https://archive.org/details/wglawesofsavagei00king/page/107/mode/1up",
+    "rua": "https://en.wikipedia.org/wiki/Ruatoka",
+    "ruaadb": "https://adb.anu.edu.au/biography/ruatoka-4519",
+    "pgclm": "https://en.wikipedia.org/wiki/James_Chalmers_(missionary)",
+    "grammarvocabular00lawe": "https://archive.org/details/grammarvocabular00lawe"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:pg_lms_mission",
+      "name_zh": "伦敦传道会新几内亚传教团",
+      "name_original": "New Guinea Mission",
+      "kind": "mission",
+      "scope_zh": "在南岸沿海各设传教站，由太平洋各岛教师及当地教师参与。伦敦总会沿用南非专题原键。",
+      "source_ids": [
+        "col93",
+        "col94",
+        "king54",
+        "king275",
+        "chron107"
+      ],
+      "parent_id": "organization:london_missionary_society"
+    },
+    {
+      "organization_id": "organization:civic_port_moresby_lms",
+      "name_zh": "伦敦传道会莫尔兹比港传教站",
+      "name_original": "Port Moresby",
+      "kind": "mission_station",
+      "scope_zh": "1873年穆雷率四名教师到港，次年劳斯夫妇到任。此地接待转赴各站的教师。1890年代后期教师培训重点转到瓦托拉塔。",
+      "source_ids": [
+        "mur487",
+        "mur488",
+        "mur492",
+        "mur493",
+        "king64",
+        "king65",
+        "king274",
+        "king275",
+        "pgnu",
+        "pgnuc",
+        "chron107",
+        "jameschalmershi00chalgoog"
+      ],
+      "parent_id": "organization:pg_lms_mission",
+      "place_original": "Port Moresby",
+      "first_assignments": [
+        {
+          "place_original": "Elevara",
+          "person_ids": [
+            "person:historical_ruatoka",
+            "person:historical_pg_eneri"
+          ]
+        },
+        {
+          "place_original": "Hanuabada",
+          "person_ids": [
+            "person:historical_pg_anederea",
+            "person:historical_pg_rau"
+          ]
+        }
+      ],
+      "first_assignments_scope_zh": "金第65页把驻地分作两村。穆雷第488页概称Anuapata。澳大利亚国立大学地方史另提洛亚蒂群岛教师，未把这项籍贯笼统套给四人。",
+      "formal_id": "organization:civic_port_moresby_lms"
+    },
+    {
+      "organization_id": "organization:pg_port_moresby_church",
+      "name_zh": "莫尔兹比港教会",
+      "name_original": "Mission Church, Port Moresby",
+      "kind": "congregation",
+      "scope_zh": "1881年报告提到七名较早受洗者组成教会。1897年5月9日地区联合聚会约460人，其中约40人在台前及两侧落座，另有十一人受洗。另处小堂17人不含船上来宾。",
+      "source_ids": [
+        "king187",
+        "king188",
+        "chron107",
+        "king274"
+      ],
+      "parent_id": "organization:civic_port_moresby_lms",
+      "attendance": {
+        "date": "1897-05-09",
+        "scope": "district_communion",
+        "approx_present": 460,
+        "baptisms": {
+          "men": 6,
+          "women": 5
+        }
+      },
+      "scope_limit_zh": "联合聚会、受洗人数与传教站核心成员口径不同。"
+    },
+    {
+      "organization_id": "organization:pg_vatorata_district",
+      "name_zh": "瓦托拉塔传教区",
+      "name_original": "Vatorata district",
+      "kind": "mission_district",
+      "scope_zh": "由莫尔兹比港传教区分出。1897年有两处海边外站及四处内陆外站，萨罗阿为较深入内陆的一处。",
+      "source_ids": [
+        "king274",
+        "king275",
+        "chron165"
+      ],
+      "parent_id": "organization:pg_lms_mission",
+      "reported_outstations_1897": {
+        "coastal": 2,
+        "inland": 4
+      }
+    },
+    {
+      "organization_id": "organization:pg_vatorata_college",
+      "name_zh": "瓦托拉塔师范学校",
+      "name_original": "College at Vatorata",
+      "kind": "teacher_training",
+      "scope_zh": "面向整个新几内亚传教团培养师资。1897年有讲堂一座、助教住宅一所、学生住房二十栋。每家住房两小间，前设走廊。",
+      "source_ids": [
+        "king274",
+        "king275",
+        "king276",
+        "chron165"
+      ],
+      "parent_id": "organization:pg_vatorata_district",
+      "place_original": "Vatorata",
+      "head_id": "person:historical_william_george_lawes",
+      "reported_1897": {
+        "student_houses": 20,
+        "cost_gbp_each": 5,
+        "original_acres": 150,
+        "additional_gift_approx_acres": 19,
+        "donor_original": "James Burns"
+      },
+      "limit_zh": "不能由住房推出在读人数。土地捐赠以私人列名，未当作公司持地。"
+    },
+    {
+      "organization_id": "organization:pg_saroa_day_school",
+      "name_zh": "萨罗阿日校",
+      "name_original": "Day-school at Saroa",
+      "kind": "day_school",
+      "scope_zh": "访问时没有专任教师，村庄首领的妻子维持学校教学。未获姓名，不建立人物占位。",
+      "source_ids": [
+        "chron165",
+        "king275"
+      ],
+      "parent_id": "organization:pg_vatorata_district",
+      "place_original": "Saroa",
+      "source_pages": "The Chronicle, July 1899, 167–168"
+    },
+    {
+      "organization_id": "organization:pg_delena_station",
+      "name_zh": "德莱纳传教站",
+      "name_original": "Delena",
+      "kind": "mission_station",
+      "scope_zh": "敦西指导本区师资培训。访问时住校学生13人，有学生小屋14栋，另有来自里马塔拉的教师。区内还有卡巴迪、纳阿拉、迈瓦和基沃里。",
+      "source_ids": [
+        "chron85",
+        "pgdu",
+        "king274"
+      ],
+      "parent_id": "organization:pg_lms_mission",
+      "place_original": "Delena",
+      "reported_director_id": "person:historical_harry_moore_dauncey",
+      "visit_1897": {
+        "resident_students": 13,
+        "student_cottages": 14
+      },
+      "source_pages": "The Chronicle, April 1899, 84–85"
+    },
+    {
+      "organization_id": "organization:pg_tupuselei_station",
+      "name_zh": "图普塞莱传教站",
+      "name_original": "Tupuselei",
+      "kind": "mission_station",
+      "scope_zh": "位于莫尔兹比港以东约十二英里。苏尼亚在兼作礼拜堂的校舍任教。观察到68名儿童能读所用经文，也有乘法表练习。",
+      "source_ids": [
+        "chron107",
+        "king274"
+      ],
+      "parent_id": "organization:pg_lms_mission",
+      "place_original": "Tupuselei",
+      "teacher_id": "person:historical_pg_sunia",
+      "reading_demonstration": {
+        "date": "1897-05-10",
+        "children": 68
+      },
+      "scope_limit_zh": "走访观察，不能换算学籍或当地识字率。",
+      "source_pages": "The Chronicle, May 1899, 107–109"
+    },
+    {
+      "organization_id": "organization:pg_boera_station",
+      "name_zh": "博埃拉传教站",
+      "name_original": "Boera",
+      "kind": "mission_station",
+      "scope_zh": "穆雷回访时派劳前往，随后皮里在此任教。",
+      "source_ids": [
+        "king66",
+        "king73"
+      ],
+      "parent_id": "organization:pg_lms_mission",
+      "place_original": "Boera"
+    },
+    {
+      "organization_id": "organization:pg_lealea_station",
+      "name_zh": "莱阿莱阿传教站",
+      "name_original": "Lealea",
+      "kind": "mission_station",
+      "scope_zh": "早年派来自纽埃的两名教师伊苏阿科和维利亚穆，借住首领卡里家。1897年当地教师洛希亚在莫尔兹比港主持祈祷。",
+      "source_ids": [
+        "king73",
+        "chron107"
+      ],
+      "parent_id": "organization:pg_lms_mission",
+      "place_original": "Lealea",
+      "early_teachers_original": [
+        "Isuako",
+        "Viliamu"
+      ]
+    },
+    {
+      "organization_id": "organization:pg_kerepunu_station",
+      "name_zh": "凯雷普努传教站",
+      "name_original": "Kerepunu",
+      "kind": "mission_station",
+      "scope_zh": "安德雷亚在此任教并翻译书籍，译稿由劳斯校订后送悉尼印刷。",
+      "source_ids": [
+        "king107",
+        "jameschalmershi00chalgoog"
+      ],
+      "parent_id": "organization:pg_lms_mission",
+      "place_original": "Kerepunu",
+      "source_pages": "James Chalmers, his autobiography and letters, 167"
+    },
+    {
+      "organization_id": "organization:ck_takamoa",
+      "name_zh": "拉罗汤加塔卡莫阿神学院",
+      "name_original": "Rarotonga Institution",
+      "kind": "training_institution",
+      "scope_zh": "鲁阿托卡夫妇在此接受培训，查默斯负责选派赴新几内亚的教师。",
+      "source_ids": [
+        "rua",
+        "ruaadb",
+        "pgclm",
+        "jameschalmershi00chalgoog"
+      ],
+      "parent_id": "organization:london_missionary_society",
+      "task_id": "gap:cook",
+      "place_original": "Rarotonga",
+      "alias_original": "Takamoa Theological College",
+      "source_pages": "James Chalmers, his autobiography and letters, 132–133"
+    },
+    {
+      "organization_id": "organization:nsw_government_printing_office",
+      "name_zh": "新南威尔士政府印刷所",
+      "name_original": "New South Wales Government Press",
+      "kind": "government_printing",
+      "scope_zh": "应允为莫图语语法词汇书付印。1888年再版书名页列政府印刷官查尔斯·波特。",
+      "source_ids": [
+        "grammarvocabular00lawe"
+      ],
+      "task_id": "cshapes_gw_901",
+      "place_original": "Phillip Street, Sydney",
+      "identity_scope_zh": "由书名页与前言确认印刷单位。1877年读本仅知在悉尼印刷，未归入此所。"
+    }
+  ]
+}

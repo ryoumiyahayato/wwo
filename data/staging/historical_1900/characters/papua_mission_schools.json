@@ -1,0 +1,386 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "按穆雷航记、查默斯书信、劳斯传记、1899年会刊及语言书署名关联太平洋各岛教师、本地教师与作者。早期外站派员属于历史记录，不能视作元旦仍任。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "pgr2adb": "https://adb.anu.edu.au/biography/lawes-william-george-3999",
+    "pgr2": "https://en.wikipedia.org/wiki/William_George_Lawes",
+    "king1": "https://archive.org/details/wglawesofsavagei00king/page/1/mode/1up",
+    "king67": "https://archive.org/details/wglawesofsavagei00king/page/67/mode/1up",
+    "king74": "https://archive.org/details/wglawesofsavagei00king/page/74/mode/1up",
+    "king103": "https://archive.org/details/wglawesofsavagei00king/page/103/mode/1up",
+    "king274": "https://archive.org/details/wglawesofsavagei00king/page/274/mode/1up",
+    "chron165": "https://archive.org/details/chronicleoflond1899lond_5",
+    "grammarvocabular00lawe": "https://archive.org/details/grammarvocabular00lawe",
+    "wglawesofsavagei00king": "https://archive.org/details/wglawesofsavagei00king",
+    "mur492": "https://archive.org/details/fortyyearsmissio00murr/page/492/mode/1up",
+    "pgclm": "https://en.wikipedia.org/wiki/James_Chalmers_(missionary)",
+    "pgchbio": "https://adb.anu.edu.au/biography/chalmers-james-3187",
+    "pio13": "https://archive.org/details/pioneeringinnewg00chaliala/page/13/mode/1up",
+    "chron107": "https://archive.org/details/chronicleoflond1899lond_3/page/n14/mode/1up",
+    "jameschalmershi00chalgoog": "https://archive.org/details/jameschalmershi00chalgoog",
+    "rua": "https://en.wikipedia.org/wiki/Ruatoka",
+    "ruaadb": "https://adb.anu.edu.au/biography/ruatoka-4519",
+    "mur487": "https://archive.org/details/fortyyearsmissio00murr/page/487/mode/1up",
+    "king54": "https://archive.org/details/wglawesofsavagei00king/page/54/mode/1up",
+    "king65": "https://archive.org/details/wglawesofsavagei00king/page/65/mode/1up",
+    "king185": "https://archive.org/details/wglawesofsavagei00king/page/185/mode/1up",
+    "king186": "https://archive.org/details/wglawesofsavagei00king/page/186/mode/1up",
+    "king189": "https://archive.org/details/wglawesofsavagei00king/page/189/mode/1up",
+    "mur488": "https://archive.org/details/fortyyearsmissio00murr/page/488/mode/1up",
+    "mur493": "https://archive.org/details/fortyyearsmissio00murr/page/493/mode/1up",
+    "king64": "https://archive.org/details/wglawesofsavagei00king/page/64/mode/1up",
+    "pgnuc": "https://www.thedistrictcommissioner.com/png-history-timeline",
+    "king66": "https://archive.org/details/wglawesofsavagei00king/page/66/mode/1up",
+    "king73": "https://archive.org/details/wglawesofsavagei00king/page/73/mode/1up",
+    "pgpr": "https://en.wikipedia.org/wiki/George_Pratt_(missionary)",
+    "pgdu": "https://en.wikipedia.org/wiki/Harry_Moore_Dauncey",
+    "chron85": "https://archive.org/details/chronicleoflond1899lond_2",
+    "king275": "https://archive.org/details/wglawesofsavagei00king/page/275/mode/1up"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_william_george_lawes",
+      "name_zh": "威廉·乔治·劳斯",
+      "name_original": "William George Lawes",
+      "related_organization_ids": [
+        "organization:london_missionary_society",
+        "organization:civic_port_moresby_lms",
+        "organization:pg_vatorata_college"
+      ],
+      "career_to_opening_zh": "14岁到雷丁工作，1858年志愿加入伦敦传道会。1860年与范妮·威克姆结婚并前往纽埃，1874年到莫尔兹比港。记录莫图语，编写字母表、读本、语法与词汇书。1884年任宣告保护地时的翻译。1893年4月复驻港口，1894年底转瓦托拉塔培养教师。",
+      "source_ids": [
+        "pgr2adb",
+        "pgr2",
+        "king1",
+        "king67",
+        "king74",
+        "king103",
+        "king274",
+        "chron165",
+        "grammarvocabular00lawe"
+      ],
+      "birth_date": "1839-07-01",
+      "death_date": "1907-08-06",
+      "birthplace_original": "Aldermaston, Berkshire",
+      "deathplace_original": "Sydney",
+      "family_zh": "父理查德为裁缝，母玛丽原姓皮科弗。弟弗兰克亦赴纽埃。儿子弗兰克曾任当地政府职员，1894年去世。",
+      "spouse_id": "person:historical_fanny_wickham_lawes",
+      "post_opening_zh": "1906年退休，移居悉尼。"
+    },
+    {
+      "person_id": "person:historical_fanny_wickham_lawes",
+      "name_zh": "范妮·威克姆·劳斯",
+      "name_original": "Fanny Wickham Lawes",
+      "related_organization_ids": [
+        "organization:civic_port_moresby_lms",
+        "organization:pg_vatorata_college"
+      ],
+      "career_to_opening_zh": "曾就读基尔平夫人学校。1860年11月8日与威廉·劳斯结婚，同往纽埃。1874年随家人迁至莫尔兹比港。后在瓦托拉塔协助学生妻子及当地少年，走访记录说明她未直接承担师范班课程。",
+      "source_ids": [
+        "pgr2",
+        "wglawesofsavagei00king",
+        "mur492",
+        "chron165"
+      ],
+      "spouse_id": "person:historical_william_george_lawes"
+    },
+    {
+      "person_id": "person:historical_james_chalmers",
+      "name_zh": "詹姆斯·查默斯",
+      "name_original": "James Chalmers",
+      "related_organization_ids": [
+        "organization:london_missionary_society",
+        "organization:ck_takamoa",
+        "organization:pg_lms_mission",
+        "organization:civic_port_moresby_lms"
+      ],
+      "career_to_opening_zh": "来自苏格兰石匠家庭，七岁移居因弗雷里。1867至1877年在拉罗汤加任职，选派鲁阿托卡等人。其后在新几内亚沿海协助教师工作，1883年乘莫图商船西行。向劳斯提供语法和词汇材料。",
+      "source_ids": [
+        "pgclm",
+        "pgchbio",
+        "pio13",
+        "chron107",
+        "jameschalmershi00chalgoog",
+        "grammarvocabular00lawe"
+      ],
+      "birth_date": "1841-08-04",
+      "birthplace_original": "Ardrishaig, Argyll",
+      "death_date": "1901-04-08",
+      "post_opening_zh": "1901年在巴布亚湾考察时与同行者遇害。"
+    },
+    {
+      "person_id": "person:historical_ruatoka",
+      "name_zh": "鲁阿托卡",
+      "name_original": "Ruatoka",
+      "related_organization_ids": [
+        "organization:ck_takamoa",
+        "organization:civic_port_moresby_lms",
+        "organization:pg_port_moresby_church"
+      ],
+      "career_to_opening_zh": "幼年在威廉·怀亚特·吉尔的学校读书，约1868年赴拉罗汤加受训。与妻子通加内于1872年赴马努马努，因病撤离，1873年回到新几内亚，驻埃莱瓦拉。照料各站新到教师，任向导、翻译及纠纷调解人。1897年与查默斯主持晨祷。",
+      "source_ids": [
+        "rua",
+        "ruaadb",
+        "mur487",
+        "king54",
+        "king65",
+        "chron107",
+        "jameschalmershi00chalgoog"
+      ],
+      "approx_birth_year": 1846,
+      "birthplace_original": "Tamarua, Mangaia, Cook Islands",
+      "death_date": "1903-09-12",
+      "first_spouse_id": "person:historical_tungane",
+      "family_zh": "父母均皈依基督教。通加内去世后再娶一位教师的遗孀。",
+      "source_pages": "James Chalmers, his autobiography and letters, 132–138"
+    },
+    {
+      "person_id": "person:historical_tungane",
+      "name_zh": "通加内",
+      "name_original": "Tungane",
+      "related_organization_ids": [
+        "organization:ck_takamoa",
+        "organization:civic_port_moresby_lms"
+      ],
+      "career_to_opening_zh": "父亲曾多年协助当地传教士。与丈夫鲁阿托卡在拉罗汤加同受训练，后到新几内亚。丈夫外出时主持学校和礼拜，教女孩读书、缝纫及熨烫。",
+      "source_ids": [
+        "rua",
+        "mur487",
+        "jameschalmershi00chalgoog"
+      ],
+      "death_month": "1885-12",
+      "spouse_id": "person:historical_ruatoka",
+      "source_pages": "James Chalmers, his autobiography and letters, 132–133, 137–138"
+    },
+    {
+      "person_id": "person:historical_pg_aruadaela",
+      "name_zh": "阿鲁阿代拉",
+      "name_original": "Aruadaela",
+      "related_organization_ids": [
+        "organization:civic_port_moresby_lms",
+        "organization:pg_port_moresby_church"
+      ],
+      "career_to_opening_zh": "在莫尔兹比港任教会执事，成年后学习读写。熟悉埃莱马语言，随商船队赴瓦伊拉拉换取西米，沿途及到岸后主持礼拜。三位女儿嫁给教师。",
+      "source_ids": [
+        "king185",
+        "king186",
+        "king189",
+        "jameschalmershi00chalgoog"
+      ],
+      "alias_original": "Aruadaera",
+      "source_pages": "James Chalmers, his autobiography and letters, 137–138"
+    },
+    {
+      "person_id": "person:historical_archibald_wright_murray",
+      "name_zh": "阿奇博尔德·赖特·穆雷",
+      "name_original": "Archibald Wright Murray",
+      "related_organization_ids": [
+        "organization:london_missionary_society",
+        "organization:pg_lms_mission",
+        "organization:civic_port_moresby_lms"
+      ],
+      "career_to_opening_zh": "1873年从约克角率四名教师赴莫尔兹比港。次年搭乘约翰·威廉斯号护送劳斯一家到港。",
+      "source_ids": [
+        "mur487",
+        "mur488",
+        "mur492",
+        "mur493",
+        "king64",
+        "king65",
+        "pgnuc"
+      ],
+      "work_original": "Forty Years’ Mission Work in Polynesia and New Guinea"
+    },
+    {
+      "person_id": "person:historical_pg_anederea",
+      "name_zh": "安德雷亚",
+      "name_original": "Anederea",
+      "related_organization_ids": [
+        "organization:civic_port_moresby_lms",
+        "organization:pg_kerepunu_station"
+      ],
+      "career_to_opening_zh": "从拉罗汤加出发的六名教师之一。1873年驻哈努阿巴达，后在凯雷普努翻译读物。查默斯书信将翻译工作与劳斯的校订明确分开。",
+      "source_ids": [
+        "king54",
+        "king65",
+        "mur487",
+        "jameschalmershi00chalgoog"
+      ],
+      "alias_original": "Aneterea",
+      "source_pages": "James Chalmers, his autobiography and letters, 167"
+    },
+    {
+      "person_id": "person:historical_pg_rau",
+      "name_zh": "劳",
+      "name_original": "Rau",
+      "related_organization_ids": [
+        "organization:civic_port_moresby_lms",
+        "organization:pg_boera_station"
+      ],
+      "career_to_opening_zh": "从拉罗汤加赴新几内亚。妻子死于马努马努。1873年被派驻哈努阿巴达，后转往博埃拉。",
+      "source_ids": [
+        "king54",
+        "king65",
+        "king66",
+        "mur487"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_eneri",
+      "name_zh": "埃内里",
+      "name_original": "Eneri",
+      "related_organization_ids": [
+        "organization:civic_port_moresby_lms"
+      ],
+      "career_to_opening_zh": "从拉罗汤加赴新几内亚。妻子死于马努马努，1873年同鲁阿托卡驻埃莱瓦拉。",
+      "source_ids": [
+        "king54",
+        "king65",
+        "mur487",
+        "jameschalmershi00chalgoog"
+      ],
+      "alias_original": "Henere",
+      "variant_source_zh": "查默斯回忆中拉罗汤加教师六人名单的相应异文。"
+    },
+    {
+      "person_id": "person:historical_pg_piri",
+      "name_zh": "皮里",
+      "name_original": "Piri",
+      "related_organization_ids": [
+        "organization:pg_boera_station"
+      ],
+      "career_to_opening_zh": "从拉罗汤加赴新几内亚。1873年11月首批四人启程时暂留约克角，随后与妻子加入并在博埃拉任教。",
+      "source_ids": [
+        "king54",
+        "king66",
+        "king73",
+        "mur487"
+      ]
+    },
+    {
+      "person_id": "person:historical_george_pratt_samoa",
+      "name_zh": "乔治·普拉特",
+      "name_original": "George Pratt",
+      "related_organization_ids": [
+        "organization:london_missionary_society",
+        "organization:nsw_government_printing_office"
+      ],
+      "career_to_opening_zh": "来自朴次茅斯，1839至1879年在萨摩亚工作，主要驻萨瓦伊岛。整理劳斯莫图语语法与词汇稿并撰导言。",
+      "source_ids": [
+        "pgpr",
+        "grammarvocabular00lawe"
+      ],
+      "birth_year": 1817,
+      "death_year": 1894,
+      "relationship_zh": "与悉尼政府印刷所为印务关系。"
+    },
+    {
+      "person_id": "person:historical_harry_moore_dauncey",
+      "name_zh": "哈里·穆尔·敦西",
+      "name_original": "Harry Moore Dauncey",
+      "related_organization_ids": [
+        "organization:civic_port_moresby_lms",
+        "organization:pg_delena_station"
+      ],
+      "career_to_opening_zh": "在切森特学院就读，1888年7月2日在沃尔索尔受按立，同年9月20日到达莫尔兹比港。劳斯休假时代理该站。1893年转往德莱纳，指导当地教师并培训学生。1894年在库克敦与玛丽·埃伦·欣顿结婚。",
+      "source_ids": [
+        "pgdu",
+        "king274",
+        "chron85"
+      ],
+      "birth_date": "1863-01-03",
+      "birthplace_original": "Walsall, England",
+      "death_date": "1932-01-16",
+      "source_scope_zh": "个人日期据英文传记，代理及任教另据金和汤普森。",
+      "post_opening_zh": "1928年退休。"
+    },
+    {
+      "person_id": "person:historical_pg_sunia",
+      "name_zh": "苏尼亚",
+      "name_original": "Sunia",
+      "related_organization_ids": [
+        "organization:pg_tupuselei_station"
+      ],
+      "career_to_opening_zh": "太平洋岛民教师。自1884年起任教。考察人员记下他在图普塞莱学校教学生阅读经文、背诵乘法表并以简短英语口令组织课堂的情形。",
+      "source_ids": [
+        "chron107"
+      ],
+      "source_pages": "The Chronicle, May 1899, 107–109"
+    },
+    {
+      "person_id": "person:historical_pg_boromakaiva",
+      "name_zh": "博罗马凯瓦",
+      "name_original": "Boromakaiva",
+      "related_organization_ids": [
+        "organization:pg_tupuselei_station"
+      ],
+      "career_to_opening_zh": "图普塞莱首领，信奉基督教，与苏尼亚共同推动当地活动。",
+      "source_ids": [
+        "chron107"
+      ],
+      "role_zh": "地方首领，未据此记为教职。"
+    },
+    {
+      "person_id": "person:historical_pg_lohea",
+      "name_zh": "洛希亚",
+      "name_original": "Lohea",
+      "related_organization_ids": [
+        "organization:pg_lealea_station",
+        "organization:pg_port_moresby_church"
+      ],
+      "career_to_opening_zh": "新几内亚籍教师，来自莱阿莱阿，1897年在莫尔兹比港地区集会上带领祈祷。",
+      "source_ids": [
+        "chron107"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_mea",
+      "name_zh": "梅阿",
+      "name_original": "Mea",
+      "related_organization_ids": [
+        "organization:pg_port_moresby_church"
+      ],
+      "career_to_opening_zh": "新几内亚籍教师，在莫尔兹比港地区集会上带领祈祷。",
+      "source_ids": [
+        "chron107"
+      ],
+      "place_as_printed": "Kailo",
+      "scope_zh": "走访记原文Kailo，未与其他文献的Kaile或Kalo直接合并。"
+    },
+    {
+      "person_id": "person:historical_r_wardlaw_thompson",
+      "name_zh": "沃德洛·汤普森",
+      "name_original": "R. Wardlaw Thompson",
+      "related_organization_ids": [
+        "organization:london_missionary_society",
+        "organization:pg_lms_mission"
+      ],
+      "career_to_opening_zh": "1897年作为伦敦理事会派员，访问莫尔兹比港、图普塞莱、瓦托拉塔、萨罗阿等地。1899年在会刊发表访问记录。",
+      "source_ids": [
+        "king274",
+        "king275",
+        "chron107",
+        "chron165"
+      ]
+    },
+    {
+      "person_id": "person:historical_joseph_king_lms",
+      "name_zh": "约瑟夫·金",
+      "name_original": "Joseph King",
+      "related_organization_ids": [
+        "organization:london_missionary_society",
+        "organization:pg_lms_mission"
+      ],
+      "career_to_opening_zh": "1892年随劳斯夫妇走访澳大利亚各地。1897年陪同伦敦理事会代表团考察新几内亚传教站。",
+      "source_ids": [
+        "king274",
+        "chron107",
+        "wglawesofsavagei00king"
+      ],
+      "post_opening_zh": "1909年出版威廉·劳斯传。"
+    }
+  ]
+}

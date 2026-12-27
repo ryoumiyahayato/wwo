@@ -9556,7 +9556,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 13,
-      "opening_note": "以巴布亚南岸港湾为据点，承担教会与地方语言传教工作。",
+      "opening_note": "1873年，鲁阿托卡等四名教师来到莫尔兹比港，分驻埃莱瓦拉和哈努阿巴达。次年劳斯夫妇到港。威廉·劳斯后来在这里使用莫图语读本。",
       "polity": "cshapes_gw_911",
       "continent": "Oceania",
       "id": "organization:civic_port_moresby_lms",
@@ -9578,11 +9578,27 @@
       "source": [
         {
           "url": "https://press-files.anu.edu.au/downloads/press/n6294/html/ch01.xhtml",
-          "claim": "澳大利亚国立大学出版的地方史论述 London Missionary Society 在莫尔兹比港设站。"
+          "claim": "澳大利亚国立大学地方史区分太平洋岛民教师先驻与1874年欧洲传教士到港。"
         },
         {
           "url": "https://www.thedistrictcommissioner.com/png-history-timeline",
-          "claim": "新几内亚编年资料将设站记于1874年。"
+          "claim": "地方年表将传教站设立记于1874年11月21日，另列1873年的四名教师。"
+        },
+        {
+          "url": "https://archive.org/details/fortyyearsmissio00murr/page/487/mode/1up",
+          "claim": "穆雷航记第487至488页记四名教师及其同行者，492至493页记劳斯一家1874年11月抵港、12月上岸定居。"
+        },
+        {
+          "url": "https://archive.org/details/wglawesofsavagei00king/page/64/mode/1up",
+          "claim": "金据穆雷记载列1873年11月26日抵港，65页分列两村派驻。18日为启航。"
+        },
+        {
+          "url": "https://archive.org/details/wglawesofsavagei00king/page/103/mode/1up",
+          "claim": "劳斯日记记载在莫尔兹比港使用悉尼印制的莫图语读本。"
+        },
+        {
+          "url": "https://archive.org/details/chronicleoflond1899lond_3/page/n14/mode/1up",
+          "claim": "会刊1899年5月第107页记此前访问期间由鲁阿托卡和查默斯主持晨祷。地区聚会到场人数与站内核心人数分列。"
         }
       ],
       "entity_form": "association_network",

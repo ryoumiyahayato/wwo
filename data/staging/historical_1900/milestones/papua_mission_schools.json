@@ -1,0 +1,187 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "约瑟夫·金第274页将代表团访问定在1897年。会刊发表在1899年。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "mur487": "https://archive.org/details/fortyyearsmissio00murr/page/487/mode/1up",
+    "king64": "https://archive.org/details/wglawesofsavagei00king/page/64/mode/1up",
+    "pgnuc": "https://www.thedistrictcommissioner.com/png-history-timeline",
+    "king65": "https://archive.org/details/wglawesofsavagei00king/page/65/mode/1up",
+    "mur488": "https://archive.org/details/fortyyearsmissio00murr/page/488/mode/1up",
+    "mur492": "https://archive.org/details/fortyyearsmissio00murr/page/492/mode/1up",
+    "king67": "https://archive.org/details/wglawesofsavagei00king/page/67/mode/1up",
+    "pgnu": "https://press-files.anu.edu.au/downloads/press/n6294/html/ch01.xhtml",
+    "mur493": "https://archive.org/details/fortyyearsmissio00murr/page/493/mode/1up",
+    "king187": "https://archive.org/details/wglawesofsavagei00king/page/187/mode/1up",
+    "king188": "https://archive.org/details/wglawesofsavagei00king/page/188/mode/1up",
+    "king274": "https://archive.org/details/wglawesofsavagei00king/page/274/mode/1up",
+    "king275": "https://archive.org/details/wglawesofsavagei00king/page/275/mode/1up",
+    "chron107": "https://archive.org/details/chronicleoflond1899lond_3/page/n14/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_four_teachers_depart",
+      "name_zh": "四名教师从约克角启程",
+      "stage": "departure",
+      "organization_ids": [
+        "organization:pg_lms_mission"
+      ],
+      "person_ids": [
+        "person:historical_archibald_wright_murray",
+        "person:historical_ruatoka",
+        "person:historical_pg_eneri",
+        "person:historical_pg_anederea",
+        "person:historical_pg_rau",
+        "person:historical_tungane"
+      ],
+      "scope_zh": "穆雷率四名教师及其中两人的妻子出发。地方年表11月18日写作到访，亲历者原文为启航。",
+      "source_ids": [
+        "mur487",
+        "king64",
+        "pgnuc"
+      ],
+      "date": "1873-11-18"
+    },
+    {
+      "record_id": "history:pg_four_teachers_arrive",
+      "name_zh": "四名教师到达莫尔兹比港",
+      "stage": "arrival",
+      "organization_ids": [
+        "organization:civic_port_moresby_lms"
+      ],
+      "person_ids": [
+        "person:historical_archibald_wright_murray",
+        "person:historical_ruatoka",
+        "person:historical_pg_eneri",
+        "person:historical_pg_anederea",
+        "person:historical_pg_rau"
+      ],
+      "scope_zh": "金据穆雷记载按26日到港，并列两村驻地。",
+      "source_ids": [
+        "king64",
+        "king65",
+        "mur488"
+      ],
+      "date": "1873-11-26"
+    },
+    {
+      "record_id": "history:pg_lawes_arrive",
+      "name_zh": "劳斯一家抵达莫尔兹比港",
+      "stage": "anchored",
+      "organization_ids": [
+        "organization:civic_port_moresby_lms"
+      ],
+      "person_ids": [
+        "person:historical_archibald_wright_murray",
+        "person:historical_william_george_lawes",
+        "person:historical_fanny_wickham_lawes"
+      ],
+      "scope_zh": "约翰·威廉斯号和随行船到港。此为欧洲传教士常驻阶段，早于上岸迁居。",
+      "source_ids": [
+        "mur492",
+        "king67",
+        "pgnu",
+        "pgnuc"
+      ],
+      "date": "1874-11-21"
+    },
+    {
+      "record_id": "history:pg_lawes_reside",
+      "name_zh": "劳斯一家迁入岸上住所",
+      "stage": "resident_established",
+      "organization_ids": [
+        "organization:civic_port_moresby_lms"
+      ],
+      "person_ids": [
+        "person:historical_william_george_lawes",
+        "person:historical_fanny_wickham_lawes"
+      ],
+      "scope_zh": "新居已可居住，劳斯一家离船。",
+      "source_ids": [
+        "mur492",
+        "mur493"
+      ],
+      "date": "1874-12-01"
+    },
+    {
+      "record_id": "history:pg_pm_communion",
+      "name_zh": "莫尔兹比港教会举行洗礼和圣餐",
+      "stage": "congregation",
+      "organization_ids": [
+        "organization:pg_port_moresby_church"
+      ],
+      "person_ids": [
+        "person:historical_william_george_lawes",
+        "person:historical_james_chalmers"
+      ],
+      "scope_zh": "劳斯施洗二十人，查默斯主持圣餐，受洗者并非悉数领餐。",
+      "source_ids": [
+        "king187",
+        "king188"
+      ],
+      "date": "1882-01-01"
+    },
+    {
+      "record_id": "history:pg_vatorata_college",
+      "name_zh": "劳斯转赴瓦托拉塔",
+      "stage": "training_relocated",
+      "organization_ids": [
+        "organization:civic_port_moresby_lms",
+        "organization:pg_vatorata_college"
+      ],
+      "person_ids": [
+        "person:historical_william_george_lawes"
+      ],
+      "scope_zh": "在莫尔兹比港培养教师受条件限制，劳斯年底转到新址。",
+      "source_ids": [
+        "king274",
+        "king275"
+      ],
+      "date": "1894",
+      "precision_zh": "年底"
+    },
+    {
+      "record_id": "history:pg_port_meeting",
+      "name_zh": "莫尔兹比港地区教会聚会",
+      "stage": "observed_meeting",
+      "organization_ids": [
+        "organization:pg_port_moresby_church",
+        "organization:civic_port_moresby_lms"
+      ],
+      "person_ids": [
+        "person:historical_james_chalmers",
+        "person:historical_ruatoka",
+        "person:historical_joseph_king_lms",
+        "person:historical_r_wardlaw_thompson",
+        "person:historical_pg_mea",
+        "person:historical_pg_lohea"
+      ],
+      "scope_zh": "5月9日晨祷由查默斯和鲁阿托卡主持，午后聚会有梅阿、洛希亚等人参加。伦敦传道会会刊1899年5月刊出。",
+      "source_ids": [
+        "chron107",
+        "king274"
+      ],
+      "date": "1897-05-09"
+    },
+    {
+      "record_id": "history:pg_tupuselei_visit",
+      "name_zh": "代表团考察图普塞莱学校",
+      "stage": "school_visit",
+      "organization_ids": [
+        "organization:pg_tupuselei_station"
+      ],
+      "person_ids": [
+        "person:historical_pg_sunia",
+        "person:historical_r_wardlaw_thompson"
+      ],
+      "scope_zh": "次日早晨考察当地学校。",
+      "source_ids": [
+        "chron107",
+        "king274"
+      ],
+      "date": "1897-05-10"
+    }
+  ]
+}
