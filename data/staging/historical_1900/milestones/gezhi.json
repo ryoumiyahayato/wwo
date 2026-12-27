@@ -1,0 +1,79 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qxsr2": "https://cssn.cn/skgz/bwyc/202503/t20250303_5855187.shtml",
+    "qjxcr1": "https://web.archive.org/web/20190420082201/http://www.shtong.gov.cn/newsite/node2/node2245/node76660/node76666/node76697/node78789/userobject1ai95727.html",
+    "qgy": "https://zh.wikipedia.org/wiki/%E6%A0%BC%E8%87%B4%E6%B1%87%E7%BC%96",
+    "qjfr0": "https://doi.org/10.1017/S0007087400033835",
+    "qgzsh": "https://zh.wikipedia.org/wiki/%E6%A0%BC%E8%87%B4%E4%B9%A6%E9%99%A2_(%E4%B8%8A%E6%B5%B7)"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。n249 为商录印179页，qjxcr1 为《上海职业技术教育志》，qxsr2 为中国社会科学报翻译馆专题，qjfr0 为英国科学史杂志论文摘要。技术记录区分翻译、出版、术语拟制与实物陈列和教学。",
+  "records": [
+    {
+      "record_id": "history:cn_translation_bureau",
+      "name_zh": "江南制造局翻译馆正式开馆",
+      "date": "1868",
+      "organization_ids": [
+        "organization:cn_jiangnan_translation",
+        "organization:jiangnan_arsenal"
+      ],
+      "scope_zh": "先行试译机器制造书籍，随后设馆。",
+      "source_ids": [
+        "qxsr2"
+      ],
+      "person_ids": [
+        "person:historical_cn_xu_shou",
+        "person:historical_cn_john_fryer"
+      ]
+    },
+    {
+      "record_id": "history:cn_gezhi_edition",
+      "name_zh": "格致汇编创办",
+      "date": "1876-02",
+      "organization_ids": [
+        "organization:cn_gezhi_huibian"
+      ],
+      "scope_zh": "以中文介绍科学与工业技术知识，刊物与后来的书室分列。",
+      "source_ids": [
+        "qjxcr1",
+        "qgy"
+      ],
+      "person_ids": [
+        "person:historical_cn_xu_shou",
+        "person:historical_cn_john_fryer"
+      ]
+    },
+    {
+      "record_id": "history:cn_gezhi_open",
+      "name_zh": "上海格致书院开院",
+      "date": "1876-06-22",
+      "organization_ids": [
+        "organization:cn_gezhi_academy"
+      ],
+      "scope_zh": "校舍前一年秋已落成，开院后向社会开放馆藏。",
+      "source_ids": [
+        "qjxcr1",
+        "qjfr0",
+        "qgzsh"
+      ],
+      "person_ids": [
+        "person:historical_cn_xu_shou",
+        "person:historical_cn_john_fryer"
+      ]
+    },
+    {
+      "record_id": "history:cn_gezhi_courses",
+      "name_zh": "格致书院开班",
+      "date": "1880_spring",
+      "organization_ids": [
+        "organization:cn_gezhi_academy"
+      ],
+      "scope_zh": "1879年11月1日刊招生广告，次春授课。三年制，分西国语言和格致实学。",
+      "source_ids": [
+        "qjxcr1"
+      ]
+    }
+  ]
+}

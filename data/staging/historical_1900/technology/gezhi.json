@@ -1,0 +1,89 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qxsr2": "https://cssn.cn/skgz/bwyc/202503/t20250303_5855187.shtml",
+    "qxsr14": "https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=016334,2nd,search_simple",
+    "qjxcr1": "https://web.archive.org/web/20190420082201/http://www.shtong.gov.cn/newsite/node2/node2245/node76660/node76666/node76697/node78789/userobject1ai95727.html"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。n249 为商录印179页，qjxcr1 为《上海职业技术教育志》，qxsr2 为中国社会科学报翻译馆专题，qjfr0 为英国科学史杂志论文摘要。技术记录区分翻译、出版、术语拟制与实物陈列和教学。",
+  "records": [
+    {
+      "record_id": "technology:cn_steam_text",
+      "name_zh": "蒸汽机知识译介",
+      "date": "1867–1868",
+      "stage": "translated_knowledge",
+      "organization_ids": [
+        "organization:jiangnan_arsenal"
+      ],
+      "scope_zh": "徐寿等合译《汽机发轫》等著作，先于翻译馆正式开馆。译书不证明某种蒸汽机已在局内投产。",
+      "source_ids": [
+        "qxsr2"
+      ],
+      "person_ids": [
+        "person:historical_cn_xu_shou",
+        "person:historical_cn_john_fryer"
+      ]
+    },
+    {
+      "record_id": "technology:cn_science_publication",
+      "name_zh": "翻译馆首批译著出版",
+      "date": "1871",
+      "stage": "publication",
+      "organization_ids": [
+        "organization:cn_jiangnan_translation"
+      ],
+      "scope_zh": "开馆与出版各记日期，未把全馆历年书目折作1871年种数。",
+      "source_ids": [
+        "qxsr2"
+      ]
+    },
+    {
+      "record_id": "technology:cn_chemistry_translation",
+      "name_zh": "化学译著与中文术语",
+      "date": "during_xu_shou_tenure",
+      "stage": "translation_and_terminology",
+      "organization_ids": [
+        "organization:cn_jiangnan_translation"
+      ],
+      "scope_zh": "徐寿父子合计译介六部化学著作，包含分析化学。西文知识引进与中文元素名的拟定分别看待，未用后代沿用数表示当年普及。",
+      "source_ids": [
+        "qxsr2",
+        "qxsr14"
+      ],
+      "person_ids": [
+        "person:historical_cn_xu_shou"
+      ]
+    },
+    {
+      "record_id": "technology:cn_gezhi_museum",
+      "name_zh": "格致书院开放仪器陈列",
+      "date": "late_19th_century",
+      "stage": "public_demonstration",
+      "organization_ids": [
+        "organization:cn_gezhi_academy"
+      ],
+      "scope_zh": "博物馆陈列工艺机械、实验器具和标本供公众参观。实际展陈与办院前对外征集有别。",
+      "source_ids": [
+        "qjxcr1"
+      ]
+    },
+    {
+      "record_id": "technology:cn_gezhi_electricity",
+      "name_zh": "格致书院电学讲座",
+      "date": "1877-06-29",
+      "stage": "public_instruction",
+      "organization_ids": [
+        "organization:cn_gezhi_academy"
+      ],
+      "scope_zh": "狄考文讲授电学，听讲参观者五十余人，未据人数推定受训工程师。",
+      "source_ids": [
+        "qjxcr1"
+      ],
+      "person_ids": [
+        "person:historical_cn_calvin_mateer"
+      ]
+    }
+  ]
+}

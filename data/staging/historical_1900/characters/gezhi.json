@@ -1,0 +1,87 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qxsr14": "https://newarchive.ihp.sinica.edu.tw/sncaccgi/sncacFtp?ACTION=TQ,sncacFtpqf,SN=016334,2nd,search_simple",
+    "qxs": "https://zh.wikipedia.org/wiki/%E5%BE%90%E5%AF%BF",
+    "qxsr2": "https://cssn.cn/skgz/bwyc/202503/t20250303_5855187.shtml",
+    "qjxcr1": "https://web.archive.org/web/20190420082201/http://www.shtong.gov.cn/newsite/node2/node2245/node76660/node76666/node76697/node78789/userobject1ai95727.html",
+    "qfl": "https://zh.wikipedia.org/wiki/%E5%82%85%E5%85%B0%E9%9B%85",
+    "qjf": "https://en.wikipedia.org/wiki/John_Fryer_(sinologist)",
+    "qjfr0": "https://doi.org/10.1017/S0007087400033835",
+    "n249": "https://archive.org/details/directorychina1900/page/n249/mode/1up",
+    "qdkr0": "https://web.archive.org/web/20171102174250/http://www.bdcconline.net/zh-hans/stories/by-person/d/di-kaowen.php",
+    "qctm": "https://en.wikipedia.org/wiki/Calvin_Wilson_Mateer"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。n249 为商录印179页，qjxcr1 为《上海职业技术教育志》，qxsr2 为中国社会科学报翻译馆专题，qjfr0 为英国科学史杂志论文摘要。技术记录区分翻译、出版、术语拟制与实物陈列和教学。",
+  "people": [
+    {
+      "person_id": "person:historical_cn_xu_shou",
+      "name_zh": "徐寿",
+      "name_original": "徐壽",
+      "opening_office": null,
+      "career_to_opening_zh": "无锡人，字生元，号雪村。1867年条陈译书，1868年主持江南制造局翻译馆，参与科技译书笔受，与儿子徐建寅译介化学。参与筹办格致书院、兴建校舍并主持院务。",
+      "source_ids": [
+        "qxsr14",
+        "qxs",
+        "qxsr2",
+        "qjxcr1"
+      ],
+      "birth_year": 1818,
+      "death_year": 1884,
+      "related_organization_ids": [
+        "organization:cn_jiangnan_translation",
+        "organization:cn_gezhi_academy",
+        "organization:cn_gezhi_huibian"
+      ],
+      "status": "died_before_opening"
+    },
+    {
+      "person_id": "person:historical_cn_john_fryer",
+      "name_zh": "傅兰雅",
+      "name_original": "John Fryer",
+      "opening_office": null,
+      "career_to_opening_zh": "生于英国肯特郡海斯，父为牧师，母曾任教师。受师范教育后赴华，参加江南制造局科技译书口译，任格致书院西董，参与办刊、经营科技书店。1896年离局赴加利福尼亚大学伯克利任教。",
+      "source_ids": [
+        "qfl",
+        "qjf",
+        "qjxcr1",
+        "qjfr0",
+        "qxsr2",
+        "n249"
+      ],
+      "birth_date": "1839-08-06",
+      "death_year": 1928,
+      "related_organization_ids": [
+        "organization:cn_jiangnan_translation",
+        "organization:cn_gezhi_academy",
+        "organization:cn_gezhi_depot",
+        "organization:cn_gezhi_huibian"
+      ],
+      "directory_entry_original": "John Fryer, LL.D., proprietor",
+      "identity_scope_zh": "书店业主署名不代表本人当年仍驻上海。"
+    },
+    {
+      "person_id": "person:historical_cn_calvin_mateer",
+      "name_zh": "狄考文",
+      "name_original": "Calvin Wilson Mateer",
+      "opening_office": null,
+      "career_to_opening_zh": "1836年生于宾夕法尼亚州坎伯兰县长老会信徒家庭，父母务农。赴山东办学，参与编译算学教材。1877年应邀在上海格致书院讲解电学。",
+      "source_ids": [
+        "qdkr0",
+        "qctm",
+        "qjxcr1"
+      ],
+      "birth_date": "1836-01-09",
+      "death_date": "1908-09-28",
+      "aliases": [
+        "东明"
+      ],
+      "related_organization_ids": [
+        "organization:cn_dengzhou_wenhui"
+      ],
+      "guest_lecture_at": "organization:cn_gezhi_academy"
+    }
+  ]
+}

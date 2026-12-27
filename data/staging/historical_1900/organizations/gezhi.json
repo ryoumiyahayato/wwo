@@ -1,0 +1,102 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qjxcr1": "https://web.archive.org/web/20190420082201/http://www.shtong.gov.cn/newsite/node2/node2245/node76660/node76666/node76697/node78789/userobject1ai95727.html",
+    "qjfr0": "https://doi.org/10.1017/S0007087400033835",
+    "qgzsh": "https://zh.wikipedia.org/wiki/%E6%A0%BC%E8%87%B4%E4%B9%A6%E9%99%A2_(%E4%B8%8A%E6%B5%B7)",
+    "n249": "https://archive.org/details/directorychina1900/page/n249/mode/1up",
+    "qjf": "https://en.wikipedia.org/wiki/John_Fryer_(sinologist)",
+    "qgy": "https://zh.wikipedia.org/wiki/%E6%A0%BC%E8%87%B4%E6%B1%87%E7%BC%96",
+    "qxsr2": "https://cssn.cn/skgz/bwyc/202503/t20250303_5855187.shtml",
+    "qdkr0": "https://web.archive.org/web/20171102174250/http://www.bdcconline.net/zh-hans/stories/by-person/d/di-kaowen.php",
+    "qctm": "https://en.wikipedia.org/wiki/Calvin_Wilson_Mateer"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。n249 为商录印179页，qjxcr1 为《上海职业技术教育志》，qxsr2 为中国社会科学报翻译馆专题，qjfr0 为英国科学史杂志论文摘要。技术记录区分翻译、出版、术语拟制与实物陈列和教学。",
+  "organizations": [
+    {
+      "organization_id": "organization:cn_gezhi_academy",
+      "name_zh": "格致书院",
+      "name_original": "格致書院 · Shanghai Polytechnic",
+      "kind": "science_academy",
+      "source_ids": [
+        "qjxcr1",
+        "qjfr0",
+        "qgzsh"
+      ],
+      "task_id": "gap:shanghai_int",
+      "seat_zh": "上海北海路",
+      "scope_zh": "八名中外董事筹建，徐寿负责校舍，傅兰雅征集图书、机器。1876年正式开院。开放图书馆、博物馆并设讲座，后招收三年制学生。",
+      "founding_participants": [
+        "person:historical_cn_xu_shou",
+        "person:historical_cn_john_fryer"
+      ],
+      "later_history_zh": "上海职业技术教育志称1910年停办，未据后继学校地址推定课程持续开设。"
+    },
+    {
+      "organization_id": "organization:cn_gezhi_depot",
+      "name_zh": "格致书室",
+      "name_original": "格致書室 · Chinese Scientific Book Depôt",
+      "kind": "scientific_bookseller",
+      "source_ids": [
+        "n249",
+        "qjxcr1",
+        "qjf",
+        "qgy"
+      ],
+      "seat_zh": "上海汉口路407号",
+      "scope_zh": "商录列 John Fryer 业主、Lan Tsz-yang 经理。地方志记格致书屋，英中条目分别列1884、1885年办店，未据异名确定创设年份。",
+      "proprietor_id": "person:historical_cn_john_fryer"
+    },
+    {
+      "organization_id": "organization:cn_jiangnan_translation",
+      "name_zh": "江南制造局翻译馆",
+      "name_original": "江南製造局翻譯館",
+      "kind": "translation_bureau",
+      "source_ids": [
+        "qxsr2",
+        "qjf"
+      ],
+      "parent_organization_id": "organization:jiangnan_arsenal",
+      "scope_zh": "1868年正式开馆，徐寿主事。设翻译、格致、制造、化学各书提调，外文口译与中文笔受分工，译书选题与制造局需要相联。",
+      "early_participants": [
+        "person:historical_cn_xu_shou",
+        "person:historical_cn_john_fryer"
+      ]
+    },
+    {
+      "organization_id": "organization:cn_dengzhou_wenhui",
+      "name_zh": "登州文会馆",
+      "name_original": "登州文會館",
+      "kind": "mission_school",
+      "source_ids": [
+        "qdkr0",
+        "qctm"
+      ],
+      "seat_zh": "山东登州",
+      "scope_zh": "由蒙养学堂发展，1876年首届三人毕业时改称文会馆。狄考文主持教学，赫士1882年来校任教，后接掌校务。未据创办人身份推定1900年馆主。",
+      "early_participants": [
+        "person:historical_cn_calvin_mateer"
+      ]
+    },
+    {
+      "organization_id": "organization:cn_gezhi_huibian",
+      "name_zh": "格致汇编",
+      "name_original": "格致彙編 · Chinese Scientific and Industrial Magazine",
+      "kind": "periodical",
+      "source_ids": [
+        "qjxcr1",
+        "n249",
+        "qjf",
+        "qgy"
+      ],
+      "scope_zh": "1876年创办，徐寿与傅兰雅参与。1900年商录与格致书室同址列业主兼编辑傅兰雅、经理 Lan Tsz-yang。中英文二手资料均称1892年停刊，未据商录认定复刊或仍有发行量。",
+      "status": "historical_title_still_listed",
+      "early_participants": [
+        "person:historical_cn_xu_shou",
+        "person:historical_cn_john_fryer"
+      ]
+    }
+  ]
+}
