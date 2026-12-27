@@ -10032,8 +10032,8 @@
         "capacity_ceiling_milli": 90000000,
         "available_1900_bp": 500,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
-        "source": "https://rissho.repo.nii.ac.jp/record/6616/files/Taotao%20Bi%20Matsui_Weakness%20in%20Japan%27s%20Civil%20Society%20in%20the%20Postwar%20Era%20The%20Yubari%20city%20Case%20Study.pdf#page=3",
+        "first_commercial_year": 1892,
+        "source": "https://www.city.yubari.lg.jp/soshiki/2/1062.html",
         "note": "Ishikari coalfield, developed by the Hokkaido Coal Mine Railway Company from the late nineteenth century."
       },
       {
@@ -10812,7 +10812,7 @@
         "capacity_ceiling_milli": 6000000,
         "available_1900_bp": 2500,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
+        "first_commercial_year": 1691,
         "source": "https://www.sumitomo.gr.jp/english/history/chronology/06/",
         "note": "Sumitomo mine in the mountains south of Niihama in Ehime."
       },

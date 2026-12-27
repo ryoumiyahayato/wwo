@@ -1,0 +1,21 @@
+task_id	calibration_name	admin_id	period	event	observation_zh	source
+empire_of_japan	Yūbari / Hokkaido coal	9532	1888	outcrop	坂市太郎在志幌加别川上游发现煤层露头。	https://www.city.yubari.lg.jp/soshiki/2/1062.html
+empire_of_japan	Yūbari / Hokkaido coal	9532	1889-05	office	设置夕张采炭所。	https://www.city.yubari.lg.jp/soshiki/2/1062.html
+empire_of_japan	Yūbari / Hokkaido coal	9532	1890-04	development	夕张炭山开始开坑施工。	https://www.city.yubari.lg.jp/soshiki/2/1062.html
+empire_of_japan	Yūbari / Hokkaido coal	9532	1892-03	extraction	夕张炭山开始采煤。	https://www.city.yubari.lg.jp/soshiki/2/1062.html
+empire_of_japan	Yūbari / Hokkaido coal	9532	1892-11	railway	追分至夕张铁路通车，设夕张、红叶山两站。	https://www.city.yubari.lg.jp/soshiki/2/1062.html
+empire_of_japan	Yūbari / Hokkaido coal	9532	1897-12	development	新夕张炭山才开始开坑施工。	https://www.city.yubari.lg.jp/soshiki/2/1062.html
+empire_of_japan	Besshi / Shikoku copper	9569	1691	extraction	住友经营的别子铜山开山。	https://www.sumitomo.gr.jp/history/chronology/06/
+empire_of_japan	Besshi / Shikoku copper	9569	1691/1973	lifetime_output	住友汇计全期产铜约70万吨。	https://www.sumitomo.gr.jp/history/chronology/06/
+empire_of_japan	Besshi / Shikoku copper	9569	Edo	financing	幕府为别子提供五千两开矿资金，准以约市价之半购米。	https://archive.org/details/bub_gb_p4lBAAAAIAAJ/page/n33/mode/1up
+empire_of_japan	Niitsu / Niigata oil	9546	1608	discovery	真柄仁兵卫在自家山中发现石油。	https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2
+empire_of_japan	Niitsu / Niigata oil	9546	1613	extraction	真柄得新发田藩许可开始采油。	https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2
+empire_of_japan	Niitsu / Niigata oil	9546	1615	right	年表另列真柄取得石油采掘权。	https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2
+empire_of_japan	Niitsu / Niigata oil	9546	1804	transfer	中野家以一百九十两买受采油权。	https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2
+empire_of_japan	Niitsu / Niigata oil	9546	1874-09-20	well	中野贯一手掘二号井初产每日四千升。	https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2
+empire_of_japan	Niitsu / Niigata oil	9546	1875	refining	中野设小型炼油所。	https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2
+empire_of_japan	Niitsu / Niigata oil	9546	1886	daily_output	金津日产一千升，盐谷日产三千六百升。	https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2
+empire_of_japan	Niitsu / Niigata oil	9546	1893-12-26	drilling	上野昌治以上总掘法在新津油田首次钻井成功。	https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2
+empire_of_japan	Niitsu / Niigata oil	9546	after_1893_well	drilling	年表接列中野在金津改用上总掘法，钻深逾百米。	https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2
+empire_of_japan	Niitsu / Niigata oil	9546	1899	drilling	日本石油在熊泽用轻便式绳钻成功。	https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2
+empire_of_japan	Niitsu / Niigata oil	9546	1894	drilling	市立资料馆英文说明以此年概述新津地区上总掘法的传入。	https://www.city.niigata.lg.jp/info/bunka/sekiyu-sekaikan/home-english/exhibition-room-e.html

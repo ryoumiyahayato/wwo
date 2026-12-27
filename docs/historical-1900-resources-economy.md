@@ -347,3 +347,11 @@
 - 3112 的西瓦绿洲据 [Arthur Silva White 1898 年旅程，1899 年刊](https://archive.org/details/fromsphinxtoora00whitgoog)第 141–144、155–158 页。泉灌有轮次，椰枣和橄榄以树计税，谷物不足自给。丰年外销逾万驼与输埃约三万英担口径重叠。树数不能代替耕地面积，X1 的 LUH2 与 HYDE 同格取小合计 480.5693913 平方公里覆盖整区，远超能从绿洲记述确认的范围。巴哈里亚绿洲中心落在 3119，未把该地调查转入西瓦。
 - 3135 的达哈卜独立海岸片约 397.64 平方公里，未登记法定归属，khedivate_of_egypt 为既有市场键。[埃及地调 Hume 东南西奈卷](https://archive.org/details/topographyandge00skilgoog)第 65、201 页记三片枣林、两井、小块园地与近岸捕捞，1899 年 4 月 5 日有现场天气记录。X1 同格取小只得 0.00234288 平方公里，向下保留两位会消失。现有零值不等于无生产，不能改按整条海岸计算。
 - 3136 的图尔及西部山地据 [Barron 西奈西部卷](https://archive.org/details/topographyandge00barrgoog)序、第 15、209–210 页，调查自 1898 年 10 月中至 1899 年 3 月末，1907 年刊。[Baedeker 1885 年第二版](https://archive.org/details/egypthand00karl)第 495 页补费兰灌园制度。X1 同格取小 1.50486723 平方公里，缺同界总面积，不能从果园笔记确认。马加拉山 1899 年初仍采绿松石，塞拉比特已弃。绿松石不能借铜矿或磷矿键入账，未新增矿种或改地区面积。
+
+### 日本煤、铜与石油的开采时间
+
+`industry/japan_mine_chronology.tsv` 按正式矿名和行政区号列 20 条，逐项分开许可、开坑、实际采掘及改用新技术。正式 `data/world_map/historical/district_resources_1900.json` 只补两处矿点的 `first_commercial_year` 并将夕张的来源改至市史。矿点位置、上限、可用比例、开局量和存档键未动。
+
+- 从[夕張炭鉱](https://ja.wikipedia.org/wiki/夕張炭鉱)追至[夕张市年表](https://www.city.yubari.lg.jp/soshiki/2/1062.html)。1888 年发现露头，1889 年设采炭所，1890 年 4 月开始开坑，1892 年 3 月才明确载有采煤，采用 1892 年。11 月开通的追分至夕张铁路和 1897 年新夕张工程分别登记。原引[研究论文](https://rissho.repo.nii.ac.jp/record/6616/files/Taotao%20Bi%20Matsui_Weakness%20in%20Japan%27s%20Civil%20Society%20in%20the%20Postwar%20Era%20The%20Yubari%20city%20Case%20Study.pdf#page=3)留作煤田背景。
+- [住友史料](https://www.sumitomo.gr.jp/history/chronology/06/)与[别子铜山年表](https://ja.wikipedia.org/wiki/別子銅山)所记开山、获许可及开始采矿同在 1691 年，按该年登记。[矿山局沿革页 20–21](https://archive.org/details/bub_gb_p4lBAAAAIAAJ/page/n32/mode/2up)另述幕府供资及外销。住友所载约 70 万吨覆盖至 1973 年的整个开采期。
+- [新津油田条目](https://ja.wikipedia.org/wiki/新津油田)所引[新潟市石油之世界馆年表第 2 页](https://www.city.niigata.lg.jp/akiha/shisetsu/yoka/bunka/sekiyunosekai.files/niitsuyudenkaihatushi.pdf#page=2)分列 1613 年得准采油、1615 年取得权利，尚欠首次商业销售依据。1874 年手掘二号井的日产量只属初次出油。日文表列 1893 年末上野昌治等以新法钻井成功，接列中野贯一在金津采用该法，后项没有单独纪年。[英文展览说明](https://www.city.niigata.lg.jp/info/bunka/sekiyu-sekaikan/home-english/exhibition-room-e.html)概述为 1894 年传入，两个口径均保留。
