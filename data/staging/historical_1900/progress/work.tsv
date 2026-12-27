@@ -2561,3 +2561,14 @@ country_fra	组织	部分有据	正在进行	里昂学会、院系、收藏和�
 country_fra	人物	部分有据	正在进行	里昂学会、院系、收藏和相关作者	characters/noumea_lyon_naturalists.json + milestones/noumea_lyon_naturalists.json	考察、报告和发表分列，早期活动不证元旦在职
 country_fra	科技	部分有据	正在进行	里昂学会、院系、收藏和相关作者	technology/noumea_lyon_naturalists.json + milestones/noumea_lyon_naturalists.json	考察、报告和发表分列，早期活动不证元旦在职
 cshapes_gw_911	科技	部分有据	正在进行	岛屿昆虫和鱼类调查	technology/noumea_lyon_naturalists.json + milestones/noumea_lyon_naturalists.json	考察、报告和发表分列，早期活动不证元旦在职
+cshapes_gw_521	政治	部分有据	正在进行	英印转外交部及六组九份地方协议	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/opening_names_and_relations.tsv | geography/administrative_seats.tsv	商队季节流动，内陆实际控制待查
+cshapes_gw_521	人口	部分有据	正在进行	三港旺季、淡季与常住	population/somali_coast_returns.tsv	商队季节流动，内陆实际控制待查
+cshapes_gw_522	政治	部分有据	正在进行	奥博克、塔朱拉与1896合并建制	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/opening_names_and_relations.tsv | geography/administrative_seats.tsv	内陆边界及铁路线施工人口范围未定
+cshapes_gw_522	人口	部分有据	正在进行	吉布提、奥博克、塔朱拉及四组行业从业者	population/somali_coast_returns.tsv	内陆边界及铁路线施工人口范围未定
+gap:dervish	政治	部分有据	正在进行	1899年活动、英方报告与布劳集会线索	geography/jurisdiction_candidates.tsv	元旦控制范围与驻地待查
+cshapes_gw_930	组织	部分有据	正在进行	蒂奥、内普伊矿业与关联生产企业	organizations/thio_nepoui_mining.json + milestones/thio_nepoui_mining.json	科尔里工程师任职待证
+cshapes_gw_930	人物	部分有据	正在进行	蒂奥、内普伊矿业与关联生产企业	characters/thio_nepoui_mining.json + milestones/thio_nepoui_mining.json	科尔里工程师任职待证
+cshapes_gw_930	科技	部分有据	正在进行	蒂奥、内普伊矿业与关联生产企业	technology/thio_nepoui_mining.json + milestones/thio_nepoui_mining.json	科尔里工程师任职待证
+country_fra	组织	部分有据	正在进行	蒂奥、内普伊矿业与关联生产企业	organizations/thio_nepoui_mining.json + milestones/thio_nepoui_mining.json	跨地生产或资本联系，分厂与主体区分
+german_empire	组织	部分有据	正在进行	蒂奥、内普伊矿业与关联生产企业	organizations/thio_nepoui_mining.json + milestones/thio_nepoui_mining.json	跨地生产或资本联系，分厂与主体区分
+british_isles_1900	组织	部分有据	正在进行	蒂奥、内普伊矿业与关联生产企业	organizations/thio_nepoui_mining.json + milestones/thio_nepoui_mining.json	跨地生产或资本联系，分厂与主体区分

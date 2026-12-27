@@ -104,7 +104,7 @@
 {"id":"place:derby","name":"Derby","city_id":"reba:chandler:372","coordinates":[-1.474619,52.922531],"population":105912}
 {"id":"place:detroit","name":"Detroit","city_id":"reba:chandler:376","coordinates":[-83.04575,42.33143],"population":285704}
 {"id":"place:dili","name":"Dili","name_zh":"帝力","capital_of":"cshapes_gw_860","coordinates":[125.574,-8.55861]}
-{"id":"place:djibouti","name":"Djibouti","name_zh":"吉布提市","capital_of":"cshapes_gw_522","coordinates":[43.1506,11.5704]}
+{"id":"place:djibouti","name":"Djibouti","name_zh":"吉布提市","capital_of":"cshapes_gw_522","coordinates":[43.1506,11.5704],"population":15000}
 {"id":"place:dodoma","name":"Dodoma","name_zh":"多多马","capital_of":"cshapes_gw_510","coordinates":[35.7419,-6.173]}
 {"id":"place:dortmund","name":"Dortmund","city_id":"reba:chandler:394","coordinates":[7.466,51.51494],"population":142418}
 {"id":"place:dresden","name":"Dresden","city_id":"reba:chandler:396","coordinates":[13.73832,51.05089],"population":395350}

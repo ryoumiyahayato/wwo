@@ -1,0 +1,33 @@
+task_id	已有地点键	地点	记录时间	报告对象	人数或下限	上限	统计性质	范围限制	来源URL	章页
+cshapes_gw_522	place:djibouti	Djibouti	1897	全城	6000		估计	铁路施工期，含外来人口。仅1900年估数用于城市	https://archive.org/details/noticesurlactef00vigngoog	Vignéras pp.12, 71
+cshapes_gw_522	place:djibouti	Djibouti	1898	全城	10000		估计	铁路施工期，含外来人口。仅1900年估数用于城市	https://archive.org/details/noticesurlactef00vigngoog	Vignéras pp.12, 71
+cshapes_gw_522	place:djibouti	Djibouti	1900	全城	15000		估计	铁路施工期，含外来人口。仅1900年估数用于城市	https://archive.org/details/noticesurlactef00vigngoog	Vignéras pp.12, 71
+cshapes_gw_522	place:djibouti	Djibouti	1900	欧洲人	2000		估计	含在全城15000内	https://archive.org/details/noticesurlactef00vigngoog	Vignéras p.12
+cshapes_gw_522	place:djibouti	Djibouti	1897	欧洲人	40		地志记录	作者小组时间口径	https://archive.org/details/aupaysdessomali00lucigoog	Heudebert p.106
+cshapes_gw_522	place:djibouti	Djibouti	1898年末	欧洲人	1350		地志记录	作者小组时间口径	https://archive.org/details/aupaysdessomali00lucigoog	Heudebert p.106
+cshapes_gw_522	place:djibouti	Djibouti	早期	原报当地人口	4000		地志估计	未定具体月日，不与欧洲人相加	https://archive.org/details/aupaysdessomali00lucigoog	Heudebert p.106
+cshapes_gw_522	place:djibouti	Djibouti	约一年半后	原报当地人口	8000		地志估计	未定具体月日，不与欧洲人相加	https://archive.org/details/aupaysdessomali00lucigoog	Heudebert p.106
+cshapes_gw_522	place:djibouti	Djibouti	1899	全城	13000		地志估计	未注月日	https://archive.org/details/aupaysdessomali00lucigoog	Heudebert p.106
+cshapes_gw_522	place:djibouti	Djibouti	1900-11论文	全城	12000		估计	含内项，不与部书估数合并或平均	https://archive.org/details/IA41547226_0022	Bernard-Dutreil, Djibouti, La population de Djibouti est d’environ 12.000
+cshapes_gw_522	place:djibouti	Djibouti	1900-11论文	阿拉伯人、印度人及当地人合组	10000		估计	含内项，不与部书估数合并或平均	https://archive.org/details/IA41547226_0022	Bernard-Dutreil, Djibouti, La population de Djibouti est d’environ 12.000
+cshapes_gw_522	place:djibouti	Djibouti	1900-11论文	欧洲人	2000		估计	含内项，不与部书估数合并或平均	https://archive.org/details/IA41547226_0022	Bernard-Dutreil, Djibouti, La population de Djibouti est d’environ 12.000
+cshapes_gw_522	place:djibouti	Djibouti	1900	全城	15000		回述估计	明确为铁路建设时人数，可能沿用部书	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jibuti	Jibuti, The population
+cshapes_gw_522	place:djibouti	Djibouti	1907	全城	5000	6000	估计	含欧洲人300，非1900数字	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Jibuti	Jibuti, The population
+cshapes_gw_522	place:djibouti	Djibouti	1900年版近期调查	法国人	27		商人、旅店、餐馆或面包业者	仅列此项调查。非全城人口或企业数	https://archive.org/details/noticesurlactef00vigngoog	Vignéras p.32 n.1
+cshapes_gw_522	place:djibouti	Djibouti	1900年版近期调查	希腊人	29		商人、旅店、餐馆或面包业者	仅列此项调查。非全城人口或企业数	https://archive.org/details/noticesurlactef00vigngoog	Vignéras p.32 n.1
+cshapes_gw_522	place:djibouti	Djibouti	1900年版近期调查	亚美尼亚人	1		商人、旅店、餐馆或面包业者	仅列此项调查。非全城人口或企业数	https://archive.org/details/noticesurlactef00vigngoog	Vignéras p.32 n.1
+cshapes_gw_522	place:djibouti	Djibouti	1900年版近期调查	阿拉伯人、印度人和当地人	192		商人、旅店、餐馆或面包业者	仅列此项调查。非全城人口或企业数	https://archive.org/details/noticesurlactef00vigngoog	Vignéras p.32 n.1
+cshapes_gw_522		Côte française des Somalis	1900年版	原报当地人口	200000		粗估	原报明言未有普查，经济归账42647不改	https://archive.org/details/noticesurlactef00vigngoog	Vignéras p.27
+cshapes_gw_522		Obock	1887	居民	700	800	估计	迁治前，1884年驻守时约30人	https://archive.org/details/redseaadenpilot1900	Pilot p.356
+cshapes_gw_522		Obock	1900年版	居民	300		估计	迁治后	https://archive.org/details/noticesurlactef00vigngoog	Vignéras p.18
+cshapes_gw_522		Tadjourah	1900年版	居民	500	600	估计	港镇	https://archive.org/details/noticesurlactef00vigngoog	Vignéras p.18
+cshapes_gw_522		Tadjourah	1900年版	居民	1000		估计	约200屋，与法方估计有别	https://archive.org/details/redseaadenpilot1900	Pilot pp.360–361
+cshapes_gw_521		Zeila	1898–99	贸易季	15000		在场约数	有季节迁徙，不作常住人口	https://archive.org/details/redseaadenpilot1900	Pilot p.372
+cshapes_gw_521		Bulhar	1900年版	贸易季	11000		在场约数	有季节迁徙，不作常住人口	https://archive.org/details/redseaadenpilot1900	Pilot p.379
+cshapes_gw_521		Bulhar	1900年版	淡季半年	6000		在场约数	有季节迁徙，不作常住人口	https://archive.org/details/redseaadenpilot1900	Pilot p.379
+cshapes_gw_521	place:berbera	Berbera	1900年版	10月至次年3月	30000		在场约数	有季节迁徙，不作常住人口	https://archive.org/details/redseaadenpilot1900	Pilot p.381
+cshapes_gw_521	place:berbera	Berbera	1900年版	其余月份	20000		在场约数	有季节迁徙，不作常住人口	https://archive.org/details/redseaadenpilot1900	Pilot p.381
+cshapes_gw_521	place:berbera	Berbera	1902年版	10月至次年3月	30000	35000	贸易季约数	主要据1898、1899、1899–1900外交部报告。淡季约减半，未另折算	https://archive.org/details/sportingtripthro00cottrich	A Sporting Trip through Abyssinia p.509
+cshapes_gw_521		Zeila	1902年版	10月至次年3月	15000		贸易季约数	主要据1898、1899、1899–1900外交部报告。淡季约减半，未另折算	https://archive.org/details/sportingtripthro00cottrich	A Sporting Trip through Abyssinia p.509
+cshapes_gw_521		Bulhar	1902年版	10月至次年3月	10000	12000	贸易季约数	主要据1898、1899、1899–1900外交部报告。淡季约减半，未另折算	https://archive.org/details/sportingtripthro00cottrich	A Sporting Trip through Abyssinia p.509
+cshapes_gw_521	place:berbera	Berbera	1911年版	常住		10000	小于上限	后出，无指定年。10月至次年4月起码30000含商队	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Berbera	Berbera, The permanent population
