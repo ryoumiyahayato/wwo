@@ -1,0 +1,16 @@
+task_id	island	organization_id	observation	event	amount	unit	basis	source
+gap:curacao	Aruba	organization:aw_island_gold_mining	early_1898	unworked_gold	2.394	kg	reported as ontscheept	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up
+gap:curacao	Aruba	organization:aw_island_gold_mining	early_1898	gold_value	3912	guilders	same parcel	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up
+gap:curacao	Aruba	organization:aw_island_gold_mining	1898-05	operations_halted				https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up
+gap:curacao	Aruba		1899-01-31	grant			decision 76	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up
+gap:curacao	Aruba	organization:aw_island_gold_mining	1899-02-11	revised_annual_fee	3750	guilders	previous annual fee 2500	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up
+gap:curacao	Aruba	organization:aw_island_gold_mining	1899-02-11	royalty	25	percent	after deducting 6 percent capital interest and fixed fee	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up
+gap:curacao	Aruba		1899-12-27	capital_limit	720000	guilders	equivalent to GBP 60000. increase subject to approval. decision 787	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up
+gap:curacao	Aruba		1899-12-27	buyout_cap	1/2	fraction_of_paid_shares	at least 360000 guilders retained for working capital	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up
+gap:curacao	Aruba		1899-12-27	start_deferred			decision 786 changed 1900-01-01 to 1900-07-01	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up
+gap:curacao	Aruba	organization:aw_island_gold_mining	1900-05	work_resumed			old company	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up
+gap:curacao	Aruba	organization:aw_gold_concession	1900-06-16	concessions_acquired			notarial transfer from Aruba Island Gold Mining Company Limited	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up
+gap:curacao	Aruba	organization:aw_gold_concession	1900-06	work_begun	200	workers	approximately	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up
+gap:curacao	Aruba	organization:aw_gold_concession	1900	permit_paid	3750	guilders		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up
+gap:curacao	Aruba	organization:aw_gold_concession	1900	mine_preparation_only			no production or exports by new company	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	organization:aw_island_gold_mining	1900	native_gold_exports	27.5	once	old company. date of extraction unspecified	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up

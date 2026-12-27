@@ -1,0 +1,61 @@
+task_id	island	year	goods	unit	quantity	value_guilders	reported_destinations_1900	source
+gap:curacao	Aruba	1898	Aloëhars	kg	257518	15451.08		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Aloëhars	kg	373375	792.00	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Beenderen	kg	750	7.50	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Boonen	liters	18.5	222		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Boonen	hectoliters	208	2885.50	Curaçao en Venezuela	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Brandhout	m3	4	20		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Brandhout	m3	10	30	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Cashupitten	zakken	2	5	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Caret	kg	12	96		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Caret	kg	31	310	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Copra	zakken	9	9	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Dividivi	kg	166450	6658		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Dividivi	kg	190710	9217.30	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Geitenvellen	kg	6195	3717		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Geitenvellen	kg	4889	3749.20	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Houtskolen	zakken	19	4.75		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Houtskolen	zakken	49	12.25	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Kippen	stuks	40		Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Kokosnoten	stuks	365	14.60	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Koper (oud)	kg	3	11		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Koper (oud)	kg	515		Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Mais	zakken	12	36		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Mais	zakken	1.5	4.50	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Mest	vaten	7700	308		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Mest	vaten	1240	248	Barbados	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Phosphorzure kalk	m3	20051.20	120307.20		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Phosphorzure kalk	m3	20907.29	125443.74	Europa	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Pinda's	vaten	3186.50	12746		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Pinda's	vaten	5997	23988	Curaçao en Columbia	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Salons	stuks	23	34.50		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Salons	stuks	7	10.50	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Schapenvellen	dozijn	3	9		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Schildpadden	stuks	8	24		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Schildpadden	stuks	14	84	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Sparren	stuks	12	6	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Stoelen (inlandsche)	stuks	49	38		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Stoelen (inlandsche)	stuks	4	5	Venezuela en Columbia	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Stroohoeden	dozijn	45	22.50		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	Stroohoeden	dozijn	415	207.50	Curaçao en Columbia	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1900	IJzer (oud)	kg	17000		Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up
+gap:curacao	Aruba	1898	Ezels	stuks	55	550		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1900	Ezels	stuks	20	300	Venezuela	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1898	Geiten	stuks	2	4		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1900	Geiten	stuks	234	478	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1898	Paarden	stuks	4	240		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1900	Paarden	stuks	1	60	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1900	Runderen	stuks	1	50	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1898	Schapen	stuks	23	69		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1900	Schapen	stuks	107	321	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1898	Varkens	stuks	15	105		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1900	Varkens	stuks	54	540	Curaçao en Venezuela	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1898	Vischblazen	vaten	2	10		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1898	Visch (gezouten)	dozijn	633.5	1267		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1900	Visch (gezouten)	dozijn	111	236	Curaçao en Venezuela	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1898	Wol (vuil)	kg	4460	1338		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1900	Wol (vuil)	kg	3940	788	Curaçao	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1898	Zout	vaten	834	500		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1900	Zout	hectoliter	736		Curaçao en Porto Rico	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1898	Total			163783.43		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
+gap:curacao	Aruba	1900	Total			170170.59		https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up

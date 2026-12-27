@@ -769,17 +769,26 @@ Vignéras [第 56–64 页](https://archive.org/download/noticesurlactef00vigngo
 - 两火柴厂所报年销逾 25 万两含邻省市场，不能倒算产量。另收[行帮抽扣、盒工工价与市价](../data/staging/historical_1900/economy/china_chongqing_match_trade.tsv)，每百盒工钱 40 文，每盒零售四至五文，计酬对象不同。
 - [轮船航次与搬运](../data/staging/historical_1900/transport/china_chongqing_steamer_passages.tsv)。1898 年 Leechuan 需纤夫协助，1899 年 6 月 20 日抵达的 Pioneer 为原报首艘到埠商轮。七日约程含滞滩，实际行机 73 小时。后转军舰。民船抵口约十分之一有湿损，与宜渝段估算事故损失占货价一成是不同指标。
 
+### 荷属加勒比诸岛矿业和阿鲁巴外运
+
+荷兰《殖民报告》库拉索章[1899](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up)、[1900](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up)、[1901](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up)三卷。沿用 `gap:curacao`，各行另列岛名。
+
+- [矿区](../data/staging/historical_1900/resources/dutch_antilles_minerals.tsv)将 Santa Barbara 连年无磷矿出口、阿鲁巴 Cerro Colorado 和 Cerro Culebra 两矿经营、圣马丁荷属部分锰矿试运及铁矿试样分列。铁含量 55% 属送美样品。阿鲁巴金银铜独占权限岛西北半部。
+- [阿鲁巴金矿](../data/staging/historical_1900/industry/dutch_antilles_gold.tsv)区分旧公司 1898 年 5 月停工、1899 年 12 月 27 日批准推迟开工及限制资本、1900 年 5 月恢复作业、6 月 16 日全部让渡。新公司雇约二百人。[1901 卷附表第 37 页注一](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n828/mode/1up)更正正文未决事项，新公司当年仅整矿，未产金亦未出口，27½ once 天然金由旧公司运出，开采年不明。
+- [萨巴硫矿](../data/staging/historical_1900/industry/dutch_antilles_saba.tsv)据附录 L² 第 30 页，分开土地、租约及硫矿权。1876 年 6 月停工，1889 或 1890 年费城公司受让并另作调查，至报告时占四分之三，John Godden 占四分之一，仍未复工。
+- [磷矿船次和税费](../data/staging/historical_1900/economy/dutch_antilles_phosphate.tsv)与[阿鲁巴外运](../data/staging/historical_1900/transport/dutch_antilles_aruba_trade.tsv)的 1898、1900 两年及前表 1899 年磷矿数量重合。1898 年矿业正文 20,050.66 立方米，1901 卷贸易表为 20,051.20，保留两报。1899 船费末位影印偏糊，暂读 3,153.89 盾。贸易表只将目的地附在最新年，空值不推零，合计照录，1898 年总值在旧表亦见。1900 年芦荟树脂 373,375 公斤，附注二载免税前 13,200 公斤已纳税，所印 792 盾不作全年成交额。
+
 ## 数量口径
 
-截至重庆工场。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
+截至荷属诸岛矿业。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
 
 | 领域 | 分界时已有 | 接续新增 | 合计 |
 |---|---:|---:|---:|
-| 资源 | 22 表 1,239 行 | 34 表 510 行 | 56 表 1,749 行 |
-| 产业 | 18 表 416 行 | 87 表 2,098 行 | 105 表 2,514 行 |
-| 经济 | 33 表 2,310 行 | 95 表 2,036 行 | 128 表 4,346 行 |
-| 交通 | 49 表 1,394 行 | 73 表 1,085 行 | 122 表 2,479 行 |
-| 合计 | 122 表 5,359 行 | 289 表 5,729 行 | 411 表 11,088 行 |
+| 资源 | 22 表 1,239 行 | 35 表 525 行 | 57 表 1,764 行 |
+| 产业 | 18 表 416 行 | 89 表 2,127 行 | 107 表 2,543 行 |
+| 经济 | 33 表 2,310 行 | 96 表 2,039 行 | 129 表 4,349 行 |
+| 交通 | 49 表 1,394 行 | 74 表 1,145 行 | 123 表 2,539 行 |
+| 合计 | 122 表 5,359 行 | 294 表 5,836 行 | 416 表 11,195 行 |
 
 表内有总分项、跨区流量、重复年度、估值异文、关联和分类。日本 28 行矿权对应仅联系 80 行矿产表及其他旧主体。达荷美 3 行代理关系附于 84 条名录。洛杉矶两版井主、同一航线正反向票价、分矿与装港数量、油区与各州合报均有交集。资源表包括旧有 330 区定位资料，本轮西瓦和西奈 3 区、红海 1 区、利比亚 2 区、阿根廷 2 区、法属索马里 2 区、撒哈拉绿洲 1 区为其中 11 区补证，面积仍待定。表数与记录数不用于推计独立矿井、企业、地区或任务完成量。
 

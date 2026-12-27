@@ -1,0 +1,4 @@
+task_id	island	organization_id	year	vessels	exports_m3	concession_fee_guilders	export_duty_guilders	ship_fees_guilders	basis	source
+gap:curacao	Aruba	organization:aw_phosphaat	1898	28	20050.66	0	3609.23	3062.71	trade table later gives 20051.20	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up
+gap:curacao	Aruba	organization:aw_phosphaat	1899	28	20620.88	11503.05	3711.76	3153.89	also in curacao_outward_goods	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up
+gap:curacao	Aruba	organization:aw_phosphaat	1900	26	20907.29	25707.19	3763.32	3206.11	also in dutch_antilles_aruba_trade	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up

@@ -1,0 +1,16 @@
+task_id	island	observation	commodity	location_or_scope	state	amount	unit	basis	source
+gap:curacao	Curaçao	1898	phosphate	Santa Barbara	no_exports			large scale resumption not yet undertaken	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up
+gap:curacao	Curaçao	1899	phosphate	Santa Barbara	no_exports				https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n944/mode/1up
+gap:curacao	Curaçao	1900	phosphate	Santa Barbara	no_exports				https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up
+gap:curacao	Aruba	1900	phosphate	Cerro Colorado	worked			joint concession	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up
+gap:curacao	Aruba	1900	phosphate	Cerro Culebra	worked			joint concession	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up
+gap:curacao	Aruba	1899-02-11	gold silver copper	northwest half	exclusive_concession			not whole island	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up
+gap:curacao	Saba	1898	sulphur	island mines	not_resumed				https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up
+gap:curacao	Saba	1899	sulphur	island mines	not_resumed				https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up
+gap:curacao	Saba	1900	sulphur	island mines	not_resumed				https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up
+gap:curacao	St. Martin (Ned. ged.)	1898	manganese	ore-bearing land	company_not_formed				https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899/page/n798/mode/1up
+gap:curacao	St. Martin (Ned. ged.)	1899	manganese	Dutch part	no_exports				https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up
+gap:curacao	St. Martin (Ned. ged.)	report_1900	iron	ore samples	assayed_in_US	55	percent_iron	samples only	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up
+gap:curacao	St. Martin (Ned. ged.)	report_1900	iron	ore samples	offer_too_low	8	US_cents_per_unit	unit unspecified. no profitable start	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n945/mode/1up
+gap:curacao	St. Martin (Ned. ged.)	1900	manganese	Dutch part	trial_shipment_to_US			mining discontinued	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n798/mode/1up
+gap:curacao	St. Martin (Ned. ged.)	1900	manganese	Dutch part	exports_to_US	65	tonnen	same reporting year as trial shipment	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n829/mode/1up
