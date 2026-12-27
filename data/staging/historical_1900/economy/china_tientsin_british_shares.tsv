@@ -1,0 +1,4 @@
+task_id	locality	year	mooring_pct	bund_rent_pct	land_tax_pct	rental_assessment_pct	jinricksha_licenses_pct	basis	source
+gap:tientsin	British	1891	38	36	4		1	approximate shares; rental assessments from 1893	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=356
+gap:tientsin	British	1901	17	11	2	4	18	approximate shares	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=356
+gap:tientsin	British	1904	20	16	5	10	17	approximate shares	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=356

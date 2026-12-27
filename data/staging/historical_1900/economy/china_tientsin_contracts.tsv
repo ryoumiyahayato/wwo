@@ -1,0 +1,7 @@
+task_id	locality	period	item	value	unit	basis	source
+gap:tientsin	British	1897	initial_filtered_water_ceiling	1	dollars_per_1000_gallons	filtration equal to Shanghai	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=339
+gap:tientsin	British	1897	fire_water_charge	0	dollars	all water required	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=339
+gap:tientsin	British Extension	extension_contract	water_minimum	1.25	dollars_per_1000_gallons	minimum as printed	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=339
+gap:tientsin	German	1895-10-30	annual_land_tax	1000	large_cash_per_mou	paid to magistrate via consul	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=357
+gap:tientsin	German	1895-10-30	land_price	75	taels_per_mou	payable to Chinese government	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=357
+gap:tientsin	German	1897	bank_financing	75	taels_per_mou	same purchase obligation	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=357

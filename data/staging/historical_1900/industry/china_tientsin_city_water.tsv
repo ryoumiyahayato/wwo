@@ -1,0 +1,6 @@
+task_id	organization_id	period	item	low	high	unit	basis	source
+qing_empire	organization:cn_tientsin_native_city_waterworks	1903-04-01	first_public_sales				originally Chinese city and suburbs	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=339
+qing_empire	organization:cn_tientsin_native_city_waterworks	prior_equipment	capacity	250000	300000	gallons_per_day	filters and pumps	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=340
+qing_empire	organization:cn_tientsin_native_city_waterworks	report_1905	capacity	1000000	1000000	gallons_per_day	replacement equipment	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=340
+qing_empire	organization:cn_tientsin_native_city_waterworks	report_1905	standpipe_storage	100000	100000	gallons	northwest corner of old city	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=340
+qing_empire	organization:cn_tientsin_native_city_waterworks	report_1905	mains		95000	feet	nearly; entire network	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=340

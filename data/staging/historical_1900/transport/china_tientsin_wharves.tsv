@@ -1,0 +1,4 @@
+task_id	locality	period	works	length_feet	cost_dollars	basis	source
+gap:tientsin	British	reported_decade	new_wharves	1039		new construction along British segment	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=338
+gap:tientsin	British	reported_decade	bunding	222		in addition to wharves	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=338
+gap:tientsin	Japanese	summer_1904	wharf	300	8950	lighters and native boats	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=359

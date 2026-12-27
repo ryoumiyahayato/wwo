@@ -1,0 +1,7 @@
+task_id	locality	year	currency	receipts	expenditure	basis	source
+gap:tientsin	British	1891	taels	22892		original concession	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=356
+gap:tientsin	British	1904	taels	85175		original concession	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=356
+gap:tientsin	British Extension	1899	taels	2656	4721	first year with revenue; separate council	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=356
+gap:tientsin	British Extension	1901	taels	12728	21815	separate council	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=356
+gap:tientsin	British Extension	1904	taels	48507	71207	last year in report	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=356
+gap:tientsin	Japanese	1902	yen	7137	251895	settlement	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=359
