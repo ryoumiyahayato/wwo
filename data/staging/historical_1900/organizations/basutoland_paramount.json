@@ -1,0 +1,52 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "lsmart": "https://archive.org/details/basutolanditsleg00martrich",
+    "cn368": "https://archive.org/details/ldpd_11897910_001/page/n368/mode/1up",
+    "lag659": "https://archive.org/details/basutosmountaine02lagd/page/659/mode/1up",
+    "lag595": "https://archive.org/details/basutosmountaine02lagd/page/595/mode/1up",
+    "lag604": "https://archive.org/details/basutosmountaine02lagd/page/604/mode/1up",
+    "ell228": "https://archive.org/details/centuryofmission00elle/page/228/mode/1up",
+    "lag591": "https://archive.org/details/basutosmountaine02lagd/page/591/mode/1up",
+    "lag592": "https://archive.org/details/basutosmountaine02lagd/page/592/mode/1up",
+    "lag615": "https://archive.org/details/basutosmountaine02lagd/page/615/mode/1up",
+    "lag616": "https://archive.org/details/basutosmountaine02lagd/page/616/mode/1up"
+  },
+  "reference_scope_zh": "co328、cn369 分别为《殖民部名录》1900年印218页及1901年印262页。lag 加数字指 G. Y. Lagden《The Basutos》第二卷印页，爬梳任职及战时活动时保留作者为在任一方的限制。lsmart 为 Minnie Martin 1903 年第一章及北部冲突回顾，lsdutt 印50、78页。ell 加数字为 V. Ellenberger 1938 年英译本印页。lsroy 为后出谱系资料。地方首领与大首领的关联指政治及家族网络，不给出固定军阶或对政府的雇佣关系。",
+  "organizations": [
+    {
+      "organization_id": "organization:ls_paramount",
+      "name_zh": "巴索托大首领府",
+      "name_original": "Paramount Chief of Basutoland",
+      "kind": "traditional_authority",
+      "scope_zh": "大首领居马齐恩，受理地方争议，能召集武装随从。马塞卢另为英国驻地专员署所在地。地方首领之间存在具体辖权争议，不能从亲属关系推定各支受统一军事指挥。",
+      "source_ids": [
+        "lsmart",
+        "cn368",
+        "lag659",
+        "lag595",
+        "lag604",
+        "ell228"
+      ],
+      "seat_original": "Matsyeng",
+      "head_person_id": "person:historical_ls_lerotholi"
+    },
+    {
+      "organization_id": "organization:ls_pitso",
+      "name_zh": "巴索托公众大会",
+      "name_original": "Pitso",
+      "kind": "public_assembly",
+      "scope_zh": "马丁记述年度大会由驻地专员召集并主持，地方首领、头人和居民参加，宣读新订或修改的法律并讨论。拉格登也把特为审理争议召集的会议称为 Pitso。",
+      "source_ids": [
+        "lsmart",
+        "lag591",
+        "lag592",
+        "lag615",
+        "lag616"
+      ],
+      "source_note_zh": "以议事传统归档，非固定成员机构，与战后按席位组成的咨询机关分开。"
+    }
+  ]
+}

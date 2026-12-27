@@ -1,0 +1,133 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "bwles2": "https://www.worldstatesmen.org/Lesotho.htm",
+    "bwles0": "https://web.archive.org/web/20081211042557/http://www.info-regenten.de/regent/regent-e/lesotho.htm",
+    "lag579": "https://archive.org/details/basutosmountaine02lagd/page/579/mode/1up",
+    "lag678": "https://archive.org/details/basutosmountaine02lagd/page/678/mode/1up",
+    "ell228": "https://archive.org/details/centuryofmission00elle/page/228/mode/1up",
+    "ell231": "https://archive.org/details/centuryofmission00elle/page/231/mode/1up",
+    "lsmart": "https://archive.org/details/basutolanditsleg00martrich",
+    "lag590": "https://archive.org/details/basutosmountaine02lagd/page/590/mode/1up",
+    "lag591": "https://archive.org/details/basutosmountaine02lagd/page/591/mode/1up",
+    "lag592": "https://archive.org/details/basutosmountaine02lagd/page/592/mode/1up",
+    "lag594": "https://archive.org/details/basutosmountaine02lagd/page/594/mode/1up",
+    "lag596": "https://archive.org/details/basutosmountaine02lagd/page/596/mode/1up",
+    "lag597": "https://archive.org/details/basutosmountaine02lagd/page/597/mode/1up",
+    "ell257": "https://archive.org/details/centuryofmission00elle/page/257/mode/1up",
+    "lag600": "https://archive.org/details/basutosmountaine02lagd/page/600/mode/1up",
+    "lag601": "https://archive.org/details/basutosmountaine02lagd/page/601/mode/1up",
+    "lag615": "https://archive.org/details/basutosmountaine02lagd/page/615/mode/1up",
+    "lag616": "https://archive.org/details/basutosmountaine02lagd/page/616/mode/1up",
+    "lsdutt": "https://archive.org/details/basutoofbasutola00dutt"
+  },
+  "reference_scope_zh": "co328、cn369 分别为《殖民部名录》1900年印218页及1901年印262页。lag 加数字指 G. Y. Lagden《The Basutos》第二卷印页，爬梳任职及战时活动时保留作者为在任一方的限制。lsmart 为 Minnie Martin 1903 年第一章及北部冲突回顾，lsdutt 印50、78页。ell 加数字为 V. Ellenberger 1938 年英译本印页。lsroy 为后出谱系资料。地方首领与大首领的关联指政治及家族网络，不给出固定军阶或对政府的雇佣关系。",
+  "records": [
+    {
+      "record_id": "history:ls_succession",
+      "name_zh": "莱罗托利继任巴索托大首领",
+      "date": "1891-11-20",
+      "organization_ids": [
+        "organization:ls_paramount"
+      ],
+      "scope_zh": "父亲莱齐耶一世去世后继任。两份年表同日，另有后出著述作1892年。",
+      "source_ids": [
+        "bwles2",
+        "bwles0",
+        "lag579",
+        "lag678",
+        "ell228",
+        "ell231",
+        "lsmart"
+      ],
+      "person_ids": [
+        "person:historical_ls_lerotholi"
+      ]
+    },
+    {
+      "record_id": "history:ls_frontier_hearing",
+      "name_zh": "马塞卢大会审议边地围栏冲突",
+      "date": "1896",
+      "organization_ids": [
+        "organization:ls_pitso",
+        "organization:ls_resident_commission",
+        "organization:ls_paramount"
+      ],
+      "scope_zh": "围栏和牛群隔离引发冲突。马豪拉被罚，莱齐耶尼亚内率人离场，退往马费滕附近。",
+      "source_ids": [
+        "lag590",
+        "lag591",
+        "lag592",
+        "lag678"
+      ],
+      "person_ids": [
+        "person:historical_ls_makhaola",
+        "person:historical_ls_griffith_lerotholi",
+        "person:historical_ls_letsienyane",
+        "person:historical_ls_lerotholi",
+        "person:historical_gy_lagden"
+      ]
+    },
+    {
+      "record_id": "history:ls_masupha",
+      "name_zh": "马苏帕失去地方首领职权",
+      "date": "1898",
+      "organization_ids": [
+        "organization:ls_paramount",
+        "organization:ls_resident_commission"
+      ],
+      "scope_zh": "在移交其子莫伊克齐受审的争执中战败，被罚牛并被解除地方首领职权。数月后去世。",
+      "source_ids": [
+        "lag594",
+        "lag596",
+        "lag597",
+        "lag678",
+        "ell257"
+      ],
+      "person_ids": [
+        "person:historical_ls_lerotholi",
+        "person:historical_gy_lagden"
+      ]
+    },
+    {
+      "record_id": "history:ls_proclamation",
+      "name_zh": "奥兰治自由邦总统向巴索托首领及民众发布公告",
+      "date": "1899-10-18",
+      "organization_ids": [
+        "organization:gov_orange_free_state",
+        "organization:ls_paramount"
+      ],
+      "scope_zh": "斯泰恩在布隆方丹签发，宣称已向边界派遣公民突击队，对不援助英国者无意加害。据拉格登记载，另有塞索托语译本在境内传递。斯泰恩为发布方，巴索托首领为收文方。",
+      "source_ids": [
+        "lag600",
+        "lag601"
+      ],
+      "person_ids": [
+        "person:historical_marthinus_theunis_steyn",
+        "person:historical_ls_lerotholi"
+      ]
+    },
+    {
+      "record_id": "history:ls_council_agreement",
+      "name_zh": "巴索托首领同意设立咨询机关",
+      "date": "1903",
+      "organization_ids": [
+        "organization:ls_paramount",
+        "organization:ls_resident_commission"
+      ],
+      "scope_zh": "拉格登记莱罗托利与斯洛利达成协议，议员由首领选定和政府指定，讨论税款、争议及内政，不掌立法。Dutton 印50页称1905年组成。区分达成协议与开始例行开会，未定首次实会日。",
+      "source_ids": [
+        "lag615",
+        "lag616",
+        "lag678",
+        "lsdutt"
+      ],
+      "person_ids": [
+        "person:historical_ls_sloley",
+        "person:historical_ls_lerotholi"
+      ]
+    }
+  ]
+}

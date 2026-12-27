@@ -763,3 +763,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [1900版印218页](https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up)与[1901版印262页](https://archive.org/details/ldpd_11897910_001/page/n369/mode/1up)均列七位助理专员，复姓 Enraght-Moony 两版中间分别为句点和逗号，据 Gillis 印123至124页调出和推荐记录连读。副督察12名与拉格登[接管初期130人](https://archive.org/details/basutosmountaine02lagd/page/568/mode/1up)不合计。印659至661页所附1884年条例另有宣誓和裁判权限。
 - 拉格登自述[1893年接事](https://archive.org/details/basutosmountaine02lagd/page/580/mode/1up)，同书印676页与[1919年郡族名录](https://archive.org/details/countyfamiliesof59walf)同起年。[1894年授勋](https://www.thegazette.co.uk/London/issue/26472/page/2/data.pdf)和[1897年授勋](https://www.thegazette.co.uk/London/issue/26864/page/3441/data.pdf)均列政府秘书兼会计。[履历](https://archive.org/details/ldpd_11897910_001/page/n573/mode/1up)明印1898年。保留任期汇编先代理至1894年说，实授日待任命书。斯洛利[1895年代理](https://archive.org/details/ldpd_11897910_001/page/n609/mode/1up)和接替拉格登分列。
+
+### C88　巴索托大首领、地方首领与公众大会
+
+`basutoland_paramount.json` 四表增2键、8人、5节点、5条军事。累计1407键，主体781、附属及场所533、其他93。人物907，事件545，技术519，军事304及另列舰档。
+
+- [马丁1903年第一章](https://archive.org/details/basutolanditsleg00martrich)分别记述大首领和政府驻地、年度大会、各支首领。[达顿印78页](https://archive.org/details/basutoofbasutola00dutt/page/78/mode/1up)、[莫里贾出版的教会史印228、231页](https://archive.org/details/centuryofmission00elle/page/228/mode/1up)、[家谱](https://web.archive.org/web/20170630221838/http://members.iinet.net.au/~royalty/states/africa/lesotho.html)与[拉格登的年表](https://archive.org/details/basutosmountaine02lagd/page/678/mode/1up)对读，保留大首领继任及卒日异说。1903年咨询机关协议和1905年组成说不前移。
+- [1898年战斗](https://archive.org/details/basutosmountaine02lagd/page/596/mode/1up)中乔纳森支援马苏帕，后来英布战争中转助当地驻地官。乔尔的对外立场未当自由邦任职。[1899年10月18日斯泰恩公告](https://archive.org/details/basutosmountaine02lagd/page/601/mode/1up)与英方守边命令各列发布方。印604至610页分别记马塞卢守备、次年韦佩纳围城和医疗救援，不合算动员数。

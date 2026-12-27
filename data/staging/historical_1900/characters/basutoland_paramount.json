@@ -1,0 +1,237 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "lsmart": "https://archive.org/details/basutolanditsleg00martrich",
+    "lsdutt": "https://archive.org/details/basutoofbasutola00dutt",
+    "lsroy": "https://web.archive.org/web/20170630221838/http://members.iinet.net.au/~royalty/states/africa/lesotho.html",
+    "bwle": "https://en.wikipedia.org/wiki/Lerotholi",
+    "bwles0": "https://web.archive.org/web/20081211042557/http://www.info-regenten.de/regent/regent-e/lesotho.htm",
+    "bwles2": "https://www.worldstatesmen.org/Lesotho.htm",
+    "lag579": "https://archive.org/details/basutosmountaine02lagd/page/579/mode/1up",
+    "lag678": "https://archive.org/details/basutosmountaine02lagd/page/678/mode/1up",
+    "lag596": "https://archive.org/details/basutosmountaine02lagd/page/596/mode/1up",
+    "lag612": "https://archive.org/details/basutosmountaine02lagd/page/612/mode/1up",
+    "lag616": "https://archive.org/details/basutosmountaine02lagd/page/616/mode/1up",
+    "lag617": "https://archive.org/details/basutosmountaine02lagd/page/617/mode/1up",
+    "ell228": "https://archive.org/details/centuryofmission00elle/page/228/mode/1up",
+    "ell231": "https://archive.org/details/centuryofmission00elle/page/231/mode/1up",
+    "ell257": "https://archive.org/details/centuryofmission00elle/page/257/mode/1up",
+    "ell259": "https://archive.org/details/centuryofmission00elle/page/259/mode/1up",
+    "lag592": "https://archive.org/details/basutosmountaine02lagd/page/592/mode/1up",
+    "lag684": "https://archive.org/details/basutosmountaine02lagd/page/684/mode/1up",
+    "lslll": "https://en.wikipedia.org/wiki/Letsie_II_Lerotholi",
+    "lag590": "https://archive.org/details/basutosmountaine02lagd/page/590/mode/1up",
+    "lag591": "https://archive.org/details/basutosmountaine02lagd/page/591/mode/1up",
+    "lag683": "https://archive.org/details/basutosmountaine02lagd/page/683/mode/1up",
+    "lsngr": "https://en.wikipedia.org/wiki/Nathaniel_Griffith_Lerotholi",
+    "lag685": "https://archive.org/details/basutosmountaine02lagd/page/685/mode/1up",
+    "lag607": "https://archive.org/details/basutosmountaine02lagd/page/607/mode/1up",
+    "lag609": "https://archive.org/details/basutosmountaine02lagd/page/609/mode/1up",
+    "lag614": "https://archive.org/details/basutosmountaine02lagd/page/614/mode/1up",
+    "lag604": "https://archive.org/details/basutosmountaine02lagd/page/604/mode/1up"
+  },
+  "reference_scope_zh": "co328、cn369 分别为《殖民部名录》1900年印218页及1901年印262页。lag 加数字指 G. Y. Lagden《The Basutos》第二卷印页，爬梳任职及战时活动时保留作者为在任一方的限制。lsmart 为 Minnie Martin 1903 年第一章及北部冲突回顾，lsdutt 印50、78页。ell 加数字为 V. Ellenberger 1938 年英译本印页。lsroy 为后出谱系资料。地方首领与大首领的关联指政治及家族网络，不给出固定军阶或对政府的雇佣关系。",
+  "people": [
+    {
+      "person_id": "person:historical_ls_lerotholi",
+      "name_zh": "莱罗托利·莱齐耶",
+      "name_original": "Lerotholi Letsie",
+      "opening_office": {
+        "organization_id": "organization:ls_paramount",
+        "title_zh": "巴索托大首领",
+        "title_original": "Paramount Chief"
+      },
+      "career_to_opening_zh": "莱齐耶一世之子、莫舒舒一世之孙。据马丁记述，少年在山区照料父亲的牛群，未与兄弟同学。1880至1881年参与抵制缴枪，1887年促成在居地马凯嫩设传教站。1891年父亲去世后继任，后迁莫里贾附近。1895年提出在本地办工业学校。1898年击败叔父马苏帕。",
+      "source_ids": [
+        "lsmart",
+        "lsdutt",
+        "lsroy",
+        "bwle",
+        "bwles0",
+        "bwles2",
+        "lag579",
+        "lag678",
+        "lag596",
+        "lag612",
+        "lag616",
+        "lag617",
+        "ell228",
+        "ell231",
+        "ell257",
+        "ell259"
+      ],
+      "aliases": [
+        "Lerothodi",
+        "Lekena"
+      ],
+      "birth_approx_zh": "约1836年",
+      "death_year": 1905,
+      "after_opening_zh": "1903年与斯洛利就成立咨询机关达成协议。1905年去世，由长子继位。",
+      "source_note_zh": "继位日据两份年表为1891年11月20日。马丁写作1892年春，埃朗贝热印228页和231页分别作1891、1892年，取拉格登年表和多源一致的1891年。终年约70岁。王族谱记1905年8月18日卒，任期汇编列8月19日，旧年表列5月19日，暂取年。"
+    },
+    {
+      "person_id": "person:historical_ls_letsienyane",
+      "name_zh": "莱齐耶尼亚内",
+      "name_original": "Letsienyane",
+      "opening_office": {
+        "organization_id": "organization:ls_paramount",
+        "title_zh": "大首领继承人",
+        "title_original": "Heir-apparent"
+      },
+      "career_to_opening_zh": "莱罗托利长子。1896年马塞卢审议边地纠纷时率一批人离开会场，前往马费滕附近据点。",
+      "source_ids": [
+        "lag592",
+        "lag617",
+        "lag678",
+        "lag684",
+        "lsmart",
+        "lsroy",
+        "lslll",
+        "bwles2"
+      ],
+      "parent_person_id": "person:historical_ls_lerotholi",
+      "aliases": [
+        "Letsie II Lerotholi"
+      ],
+      "after_opening_zh": "1905年继位，采用祖父之名，称莱齐耶二世。1913年去世。",
+      "source_note_zh": "出生年有1867年与约1869年两种，未取定。"
+    },
+    {
+      "person_id": "person:historical_ls_griffith_lerotholi",
+      "name_zh": "格里菲思·莱罗托利",
+      "name_original": "Griffith Lerotholi",
+      "opening_office": {
+        "organization_id": "organization:ls_paramount",
+        "title_zh": "地方首领",
+        "title_original": "Chief"
+      },
+      "career_to_opening_zh": "莱罗托利次子。1896年与马豪拉在邻近开普殖民地的山区反对牛疫隔离措施，拆除围栏。",
+      "source_ids": [
+        "lag590",
+        "lag591",
+        "lag678",
+        "lag683",
+        "lag592",
+        "lsmart",
+        "lsroy",
+        "lsngr",
+        "bwles2"
+      ],
+      "parent_person_id": "person:historical_ls_lerotholi",
+      "aliases": [
+        "Nathaniel Griffith Lerotholi",
+        "Griffeth"
+      ],
+      "after_opening_zh": "1913年4月11日继任大首领，1939年6月23日去世。",
+      "source_note_zh": "生年约1870至1871年。非殖民官员 C. Griffith。"
+    },
+    {
+      "person_id": "person:historical_ls_makhaola",
+      "name_zh": "马豪拉·莱罗托利",
+      "name_original": "Makhaola Lerotholi",
+      "opening_office": {
+        "organization_id": "organization:ls_paramount",
+        "title_zh": "地方首领",
+        "title_original": "Chief"
+      },
+      "career_to_opening_zh": "莱罗托利第三子。1896年与兄长格里菲思反对边地设防疫围栏。马塞卢大会后被罚，一度奉命留居马塞卢受监管。",
+      "source_ids": [
+        "lag590",
+        "lag592",
+        "lag678",
+        "lag685",
+        "lsroy"
+      ],
+      "parent_person_id": "person:historical_ls_lerotholi",
+      "after_opening_zh": "族谱记后来常代表格里菲思出席议事会，1932年去世。"
+    },
+    {
+      "person_id": "person:historical_ls_jonathan",
+      "name_zh": "乔纳森·莫拉波",
+      "name_original": "Jonathan Molapo",
+      "opening_office": {
+        "organization_id": "organization:ls_paramount",
+        "title_zh": "地方首领",
+        "title_original": "Chief"
+      },
+      "career_to_opening_zh": "莫拉波之子，与莱罗托利为堂兄弟。1883年北部兄弟冲突中击败乔尔。1898年曾带人增援马苏帕，围攻期间撤离。",
+      "source_ids": [
+        "lsmart",
+        "lag596",
+        "lag607",
+        "lag609",
+        "lag683",
+        "lsroy"
+      ],
+      "after_opening_zh": "英布战争期间协助当地裁判官守住 Thlotsi 驻地。",
+      "source_note_zh": "马丁记居 Tsikoani。族谱给生年1843或1844年，卒年1926或1928年，另载曾代理莱里贝首领，任期待考。"
+    },
+    {
+      "person_id": "person:historical_ls_joel",
+      "name_zh": "乔尔·莫拉波",
+      "name_original": "Joel Molapo",
+      "opening_office": {
+        "organization_id": "organization:ls_paramount",
+        "title_zh": "地方首领",
+        "title_original": "Chief"
+      },
+      "career_to_opening_zh": "莫拉波之子，乔纳森的兄弟。1883年战败后一度逃到奥兰治自由邦。1889年 A. Casalis 在其驻地设卡洛传教站。",
+      "source_ids": [
+        "lsmart",
+        "lag607",
+        "lag609",
+        "lag614",
+        "lag683",
+        "lsroy",
+        "ell231"
+      ],
+      "birth_year": 1849,
+      "death_year": 1919,
+      "related_person_ids": [
+        "person:historical_ls_jonathan"
+      ],
+      "after_opening_zh": "战争期间支持自由邦。1901年求赦，1902年投案被判监禁一年、罚牛500头，罚牛以2000镑缴清。",
+      "source_note_zh": "生卒年据族谱。战时倾向据英方叙述，未见自由邦正式任官。"
+    },
+    {
+      "person_id": "person:historical_ls_mojela",
+      "name_zh": "莫杰拉·莱齐耶",
+      "name_original": "Mojela Letsie",
+      "opening_office": {
+        "organization_id": "organization:ls_paramount",
+        "title_zh": "地方首领",
+        "title_original": "Chief"
+      },
+      "career_to_opening_zh": "莱罗托利的兄弟。拉格登记述战争初期与阿皮共同统领大首领派往马塞卢附近的守卫。",
+      "source_ids": [
+        "lag604",
+        "lsroy"
+      ],
+      "related_person_ids": [
+        "person:historical_ls_lerotholi"
+      ],
+      "source_note_zh": "姓名及首领身份取族谱，未定守卫到营日期或常任军职。"
+    },
+    {
+      "person_id": "person:historical_ls_api",
+      "name_zh": "阿皮·莱罗托利",
+      "name_original": "Api Lerotholi",
+      "opening_office": {
+        "organization_id": "organization:ls_paramount",
+        "title_zh": "地方首领",
+        "title_original": "Chief"
+      },
+      "career_to_opening_zh": "莱罗托利之子。拉格登记述战争初期与莫杰拉共同统领大首领派往马塞卢附近的守卫。",
+      "source_ids": [
+        "lag604",
+        "lsroy"
+      ],
+      "related_person_ids": [
+        "person:historical_ls_lerotholi"
+      ],
+      "source_note_zh": "姓名及首领身份取族谱，未定守卫到营日期或常任军职。族谱记生于1874年，卒于1928年。"
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_570",
+  "sources": {
+    "lag595": "https://archive.org/details/basutosmountaine02lagd/page/595/mode/1up",
+    "lag596": "https://archive.org/details/basutosmountaine02lagd/page/596/mode/1up",
+    "ell257": "https://archive.org/details/centuryofmission00elle/page/257/mode/1up",
+    "lag603": "https://archive.org/details/basutosmountaine02lagd/page/603/mode/1up",
+    "lag604": "https://archive.org/details/basutosmountaine02lagd/page/604/mode/1up",
+    "ell258": "https://archive.org/details/centuryofmission00elle/page/258/mode/1up",
+    "lag605": "https://archive.org/details/basutosmountaine02lagd/page/605/mode/1up",
+    "lag606": "https://archive.org/details/basutosmountaine02lagd/page/606/mode/1up",
+    "lsw": "https://en.wikipedia.org/wiki/Wepener",
+    "lag609": "https://archive.org/details/basutosmountaine02lagd/page/609/mode/1up",
+    "lag610": "https://archive.org/details/basutosmountaine02lagd/page/610/mode/1up"
+  },
+  "reference_scope_zh": "co328、cn369 分别为《殖民部名录》1900年印218页及1901年印262页。lag 加数字指 G. Y. Lagden《The Basutos》第二卷印页，爬梳任职及战时活动时保留作者为在任一方的限制。lsmart 为 Minnie Martin 1903 年第一章及北部冲突回顾，lsdutt 印50、78页。ell 加数字为 V. Ellenberger 1938 年英译本印页。lsroy 为后出谱系资料。地方首领与大首领的关联指政治及家族网络，不给出固定军阶或对政府的雇佣关系。",
+  "records": [
+    {
+      "record_id": "military:ls_masupha_forces",
+      "name_zh": "普蒂亚察纳河两侧动员",
+      "date": "1898-01",
+      "organization_id": "organization:ls_paramount",
+      "scope_zh": "拉格登估双方合计约2万人，莱罗托利约1万人。乔纳森一度带约千人助马苏帕，后撤走。最初交战记约20人倒下，后述强攻时莱罗托利方阵亡31人、马苏帕方24人，范围可能重叠。",
+      "source_ids": [
+        "lag595",
+        "lag596",
+        "ell257"
+      ],
+      "person_ids": [
+        "person:historical_ls_lerotholi",
+        "person:historical_ls_jonathan"
+      ]
+    },
+    {
+      "record_id": "military:ls_border_instructions",
+      "name_zh": "米尔纳限制巴索托武装越境",
+      "date": "英布战争初期",
+      "organization_id": "organization:ls_resident_commission",
+      "scope_zh": "南非高级专员米尔纳支持拉格登的主张，命人通知首领，只在遭入侵时守卫巴苏陀兰，不主动进攻或越界。",
+      "source_ids": [
+        "lag603",
+        "lag604",
+        "ell258"
+      ],
+      "person_ids": [
+        "person:historical_alfred_milner",
+        "person:historical_gy_lagden"
+      ]
+    },
+    {
+      "record_id": "military:ls_maseru_guard",
+      "name_zh": "马塞卢附近巴索托守卫",
+      "date": "英布战争初期",
+      "organization_id": "organization:ls_paramount",
+      "scope_zh": "拉格登武装城内部分居民。莱罗托利另派兄弟莫杰拉和儿子阿皮统领守卫在附近扎营。卡利登河官渡浮船被解缆后，巴索托武装在一小时内集结。未见定员或确切日期。",
+      "source_ids": [
+        "lag604"
+      ],
+      "person_ids": [
+        "person:historical_ls_lerotholi",
+        "person:historical_ls_mojela",
+        "person:historical_ls_api",
+        "person:historical_gy_lagden"
+      ]
+    },
+    {
+      "record_id": "military:ls_wepener_border",
+      "name_zh": "韦佩纳围城期间的巴苏陀兰边防",
+      "date": "1900-04",
+      "organization_id": "organization:ls_paramount",
+      "scope_zh": "围城时莱罗托利应拉格登要求率数千人到边界。守边两周，自备口粮。拉格登未准越境分散围城部队。未并入达尔格蒂的城防兵力。",
+      "source_ids": [
+        "lag605",
+        "lag606",
+        "lsw"
+      ],
+      "person_ids": [
+        "person:historical_ls_lerotholi",
+        "person:historical_gy_lagden"
+      ]
+    },
+    {
+      "record_id": "military:ls_medical_aid",
+      "name_zh": "巴苏陀兰为战时伤病员提供医疗照护",
+      "date": "英布战争期间",
+      "organization_id": "organization:ls_resident_commission",
+      "scope_zh": "朗统筹医疗资源容纳伤病员。罗伯茨函谢驻地专员照料伤病员，特别提到韦佩纳围城期间的协助。英军取得巴索托马匹另计，未见同日交付量。",
+      "source_ids": [
+        "lag609",
+        "lag610"
+      ],
+      "person_ids": [
+        "person:historical_ls_long",
+        "person:historical_gy_lagden"
+      ]
+    }
+  ]
+}
