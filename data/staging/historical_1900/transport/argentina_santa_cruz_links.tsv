@@ -1,0 +1,22 @@
+task_id	locality	measure	value	upper	unit	scope	edition	printed_page	source
+argentina_1900	San Julián–Deseado	road_distance_from_shore	1	5	legua	vehicle_passage	1898	47	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=63
+argentina_1900	San Julián–Arnold	road_distance	24		legua		1898	47	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=63
+argentina_1900	Arnold–Deseado	good_ground_beyond_Arnold	35		legua	approx	1898	47	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=63
+argentina_1900	Arnold–Deseado	watering_places	4		sites	Tordillo;Petizo;Buque;Lobuno	1898	47	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=63
+argentina_1900	Lobuno–Deseado	distance	3		legua		1898	47	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=63
+argentina_1900	Santa Cruz–Coy Inlet	cart_road_length	45		legua	approx	1898	47	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=63
+argentina_1900	Santa Cruz–Coy Inlet	water_scarcer_last	15		legua	approx	1898	47	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=63
+argentina_1900	Gallegos–Punta Loyola	distance	8		legua	approx	1898	48	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=64
+argentina_1900	Punta Loyola–Cabo de las Vírgenes	submarine_telegraph			project	Luiggi	1898	48	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=64
+argentina_1900	Deseado–Gallegos	planned_poles	10600		posts	total	1898	49	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=65
+argentina_1900	Deseado	planned_poles	375		posts	allocation	1898	49	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=65
+argentina_1900	Spring Bay	planned_poles	375		posts	allocation	1898	49	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=65
+argentina_1900	Bahía Desvelos	planned_poles	1100		posts	allocation	1898	49	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=65
+argentina_1900	San Julián	planned_poles	2550		posts	allocation	1898	49	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=65
+argentina_1900	Santa Cruz	planned_poles	2600		posts	allocation	1898	49	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=65
+argentina_1900	Coy Inlet	planned_poles	2600		posts	allocation	1898	49	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=65
+argentina_1900	Gallegos	planned_poles	1000		posts	allocation	1898	49	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=65
+argentina_1900	San Julián	low_water_anchorage_depth	9	10	braza	inner_sheltered	1898	50	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=66
+argentina_1900	San Julián	ranch_products_destination	Inglaterra		direct	national_transports_do_not_call	1898	50	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=66
+argentina_1900	Coy Inlet	low_water_anchorage_depth	6		braza	sheltered	1898	50	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=66
+argentina_1900	Coy Inlet	tidal_range	7		braza		1898	50	https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=66

@@ -1,0 +1,12 @@
+task_id	historical_place	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	locator_source
+argentina_1900	San Julián	3840082	Puerto San Julián	PPLA2	-67.7298	-49.30696	1461	今聚落点，仅作港区参照。	https://www.geonames.org/3840082/
+argentina_1900	San Julián	11525574	Puerto San Julian	PRT	-67.72241	-49.30023	1461	今港点，与同名镇点分列。	https://www.geonames.org/11525574/
+argentina_1900	Cabo Curioso	3859586	Cabo Curioso	PT	-67.61705	-49.17697	1461	圣胡利安湾外岸角。	https://www.geonames.org/3859586/
+argentina_1900	Cabo Blanco	3863591	Cabo Blanco	LCTY	-65.74926	-47.20564	1461	同名聚落点，不代替盐田。	https://www.geonames.org/3863591/
+argentina_1900	Salina de Cabo Blanco	3863589	Salina de Cabo Blanco	SALT	-65.83502	-47.19511	1462;9371	内陆盐田，排除错配到1461。	https://www.geonames.org/3863589/
+argentina_1900	Cabo Blanco	3864159	Cabo Blanco	CAPE	-65.73895	-47.2051		实际岬角点与聚落有别。	https://www.geonames.org/3864159/
+argentina_1900	Monte Dinero	3843857	Monte Dinero	PPL	-68.55955	-52.32337	2392;9371	同名居民点，不推定旧业主。	https://www.geonames.org/3843857/
+argentina_1900	Monte Dinero	3859340	Monte Dinero	HLL	-68.57306	-52.3249	2392;9371	地形点，供与1898图第44号对照。	https://www.geonames.org/3859340/
+argentina_1900	Monte Dinero	11344960	Hito II-IV Monte Dinero	BP	-68.58331	-52.32294	2392;9371	界标点，不作牧场界址。	https://www.geonames.org/11344960/
+argentina_1900	Cabo Vírgenes	3832537	Cabo Vírgenes	CAPE	-68.35396	-52.33413		岬角本身与陆上牧区分离。	https://www.geonames.org/3832537/
+argentina_1900	Punta Dungeness	3859080	Punta Dungeness	PT	-68.434	-52.3981		海峡口另一地标。	https://www.geonames.org/3859080/

@@ -531,19 +531,30 @@ Brunet 与 Giethlen 的 [1900 年地志附录印页 533–535](https://archive.o
 
 [两公司收支](../data/staging/historical_1900/industry/us_bethlehem_accounts.tsv) 18 行中铁公司截至 1899 年 4 月的 11 个月不作年化。其上期报表净利减现金股息比所列结转数多 1 美元，保留原印。期末未完订单不计已交货。[1900 年 6 月 23 日第 1251 页](https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19000623.pdf#page=35) 所列钢铁公司全年经营收益 2,122,000 美元，付铁公司租金 450,000 美元，恰与 750 万美元股本按 6% 计租相符。钢铁公司股息和盈余另列。两期账主不同，不能据此推年增长或钢吨数。
 
+### 阿根廷圣克鲁斯牧场与港口
+
+Roberto J. Payró，《La Australia argentina》1898 年版，[第 98–101 页](https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=116) 解释据 Siewert 绘制的地图。图中直线圈定的是 Grünbein 特许地，不能当作每家牧场界址。[牧业表](../data/staging/historical_1900/resources/argentina_santa_cruz_stock.tsv) 50 行分 44 个编号及另列的 Rudd。第 15 号分羊、牛、母马，第 33、34、41 号分列不同经营人。第 6 号原印 12 只羊，第 13 号尚无牲畜，第 18 号无人居住。空白数据保留。两处 Hamilton y Saunders 不推定为可相加的两群。
+
+[地名](../data/staging/historical_1900/resources/argentina_santa_cruz_locators.tsv) 11 行据 [GeoNames 阿根廷](https://download.geonames.org/export/dump/AR.zip)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）抽取坐标与类别，另列既有轮廓相交编号，9371 为阿根廷政体备用范围。[X1 史证](../data/staging/historical_1900/resources/argentina_santa_cruz_x1.tsv) 7 行涉及两个由多片组成的区。
+
+- 2392 的参考点靠近 Monte Dinero。[图 44 号](https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=119) Woods y Cía. 在这一带养羊超过一万只。图 24 号 Felton 的 18,000 只在加列戈斯河北，43 号山毛榉林和少量羊在西部。界标、同名居民点和山头不能确定各牧场覆盖面积。
+- 1461 包括圣胡利安港点。[第 47–50 页](https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=63) 载霍普牧场距圣胡利安九里格，港区牧场产品直送英格兰。不能把全地 10 万只羊归给沿岸碎片。另据[西文地名条目](https://es.wikipedia.org/wiki/Cabo_Blanco_(Argentina))追至[当地报刊](https://www.tiemposur.com.ar/info-general/43741-salina-de-cabo-blanco-una-reserva-dormida)，1899 年特许与小量采盐、1901 年勘探要分开。盐田点在 1462 与 9371，只有同名聚落点在 1461，未用作该区开采证据。
+
+[地方存栏与商行](../data/staging/historical_1900/economy/argentina_santa_cruz_returns.tsv) 7 行据[第 56 页](https://archive.org/download/laaustraliaarge01payrgoog/laaustraliaarge01payrgoog.pdf#page=72)。商行资本按原书 pesos，地方与牧场存栏可能重合。[道路、锚地与电报](../data/staging/historical_1900/transport/argentina_santa_cruz_links.tsv) 21 行。Funes 在圣胡利安测得内锚地低潮 9 至 10 噚。地线所需 10,600 根电杆含七地分配，运抵海岸的准备工作不代表电报线已通。两区有效牧场、林地和渔采岸长仍待分区证据。
+
 ## 数量口径
 
-截至南伯利恒承租经营。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
+截至阿根廷圣克鲁斯牧场与港口。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
 
 | 领域 | 分界时已有 | 接续新增 | 合计 |
 |---|---:|---:|---:|
-| 资源 | 22 表 1,239 行 | 21 表 298 行 | 43 表 1,537 行 |
+| 资源 | 22 表 1,239 行 | 24 表 366 行 | 46 表 1,605 行 |
 | 产业 | 18 表 416 行 | 62 表 1,452 行 | 80 表 1,868 行 |
-| 经济 | 33 表 2,310 行 | 55 表 779 行 | 88 表 3,089 行 |
-| 交通 | 49 表 1,394 行 | 46 表 632 行 | 95 表 2,026 行 |
-| 合计 | 122 表 5,359 行 | 184 表 3,161 行 | 306 表 8,520 行 |
+| 经济 | 33 表 2,310 行 | 56 表 786 行 | 89 表 3,096 行 |
+| 交通 | 49 表 1,394 行 | 47 表 653 行 | 96 表 2,047 行 |
+| 合计 | 122 表 5,359 行 | 189 表 3,257 行 | 311 表 8,616 行 |
 
-表内有总分项、跨区流量、重复年度、估值异文、关联和分类。日本 28 行矿权对应仅联系 80 行矿产表及其他旧主体。达荷美 3 行代理关系附于 84 条名录。洛杉矶两版井主、同一航线正反向票价、分矿与装港数量、油区与各州合报均有交集。资源表包括旧有 330 区定位资料，本轮西瓦和西奈 3 区、红海 1 区、利比亚 2 区为其中 6 区补证，面积仍待定。表数与记录数不用于推计独立矿井、企业、地区或任务完成量。
+表内有总分项、跨区流量、重复年度、估值异文、关联和分类。日本 28 行矿权对应仅联系 80 行矿产表及其他旧主体。达荷美 3 行代理关系附于 84 条名录。洛杉矶两版井主、同一航线正反向票价、分矿与装港数量、油区与各州合报均有交集。资源表包括旧有 330 区定位资料，本轮西瓦和西奈 3 区、红海 1 区、利比亚 2 区、阿根廷 2 区为其中 8 区补证，面积仍待定。表数与记录数不用于推计独立矿井、企业、地区或任务完成量。
 
 正式对象按原键各计一次。分界前已有四处矿业时点、四家企业名称、四处年度钢产量参考、十四条具名铁路日期和三十八个经济单元铁路里程的修订。企业名副本和两张紧凑表同一里程不重计。分界后无新增或删除正式实体，补改 22 个已有对象、39 个字段，其中 21 个对象改事实或名称，1 个仅换引文。
 
