@@ -264,7 +264,7 @@
 {"id":"place:ningbo","name":"Ningbo","city_id":"reba:chandler:1010","coordinates":[121.55,29.866667],"population":257000}
 {"id":"place:norwich","name":"Norwich","city_id":"reba:chandler:1020","coordinates":[1.29834,52.62783],"population":111733}
 {"id":"place:nottingham","name":"Nottingham","city_id":"reba:chandler:1021","coordinates":[-1.15047,52.9536],"population":239743}
-{"id":"place:noumea","name":"Nouméa","name_zh":"努美阿","capital_of":"cshapes_gw_930","coordinates":[166.458,-22.2758]}
+{"id":"place:noumea","name":"Nouméa","name_zh":"努美阿","capital_of":"cshapes_gw_930","coordinates":[166.458,-22.2758],"population":8176}
 {"id":"place:nuremberg","name":"Nuremberg","city_id":"reba:chandler:1026","coordinates":[11.07675,49.452031],"population":261022}
 {"id":"place:odessa","name":"Odessa","city_id":"reba:chandler:1031","coordinates":[30.708055,46.491962],"population":403815}
 {"id":"place:old_calabar","name":"Old Calabar","name_zh":"老卡拉巴尔","capital_of":"cshapes_gw_4783","coordinates":[8.31667,4.95]}

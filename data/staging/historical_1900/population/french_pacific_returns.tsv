@@ -1,0 +1,46 @@
+task_id	关联地点	原地名	时点	类别	人	口径与处理	来源URL	页码或条目
+cshapes_gw_930	place:noumea	Nouméa	1896	全城	6680	前期对照	https://archive.org/details/lescoloniesfran01unkngoog	p.259
+cshapes_gw_930	place:noumea	Nouméa	1901	全城	8176	两书总数相同，采1901年城市人口。未与上级相加	https://archive.org/details/lescoloniesfran01unkngoog | https://archive.org/details/lescoloniesfran02petiuoft	p.259 | Petit II p.730注
+cshapes_gw_930	place:noumea	Nouméa	1901	Français	6465	国籍	https://archive.org/details/lescoloniesfran01unkngoog	p.259
+cshapes_gw_930	place:noumea	Nouméa	1901	Étrangers	1711	国籍	https://archive.org/details/lescoloniesfran01unkngoog	p.259
+cshapes_gw_930	place:noumea	Nouméa	1901	Hommes de plus de 15 ans	4451	原文大于十五	https://archive.org/details/lescoloniesfran01unkngoog	p.259
+cshapes_gw_930	place:noumea	Nouméa	1901	Femmes de plus de 15 ans	1789	原文大于十五	https://archive.org/details/lescoloniesfran01unkngoog	p.259
+cshapes_gw_930	place:noumea	Nouméa	1901	Enfants au-dessous de 15 ans	1936	原文不足十五，满十五口径未明	https://archive.org/details/lescoloniesfran01unkngoog	p.259
+cshapes_gw_930	place:noumea	Nouméa	1901	Militaires	461	军人	https://archive.org/details/lescoloniesfran01unkngoog	p.259
+cshapes_gw_930	place:noumea	Nouméa	1901	Européens libres	6372	标签较窄，和Petit人口分类差100人，不改原值	https://archive.org/details/lescoloniesfran01unkngoog	p.259
+cshapes_gw_930	place:noumea	Nouméa	1901	Transportés	1243	原报流刑	https://archive.org/details/lescoloniesfran01unkngoog	p.259
+cshapes_gw_930	place:noumea	Nouméa	原书未定日	Population libre	6472	本书市总数未标日期，另一书同总数，不能另加	https://archive.org/details/lescoloniesfran02petiuoft	p.730注
+cshapes_gw_930	place:noumea	Nouméa	原书未定日	Militaire	461	本书市总数未标日期，另一书同总数，不能另加	https://archive.org/details/lescoloniesfran02petiuoft	p.730注
+cshapes_gw_930	place:noumea	Nouméa	原书未定日	Pénale	1243	本书市总数未标日期，另一书同总数，不能另加	https://archive.org/details/lescoloniesfran02petiuoft	p.730注
+cshapes_gw_930		Nouvelle-Calédonie	1891	Blancs libres	8515	原书比较用分组，不含殖民军、亚洲移民等，不合为完整居民数	https://archive.org/details/lescoloniesfran01unkngoog	p.258
+cshapes_gw_930		Nouvelle-Calédonie	1901	Blancs libres	12253	原书比较用分组，不含殖民军、亚洲移民等，不合为完整居民数	https://archive.org/details/lescoloniesfran01unkngoog	p.258
+cshapes_gw_930		Nouvelle-Calédonie	1891	Population pénale	8846	原书比较用分组，不含殖民军、亚洲移民等，不合为完整居民数	https://archive.org/details/lescoloniesfran01unkngoog	p.258
+cshapes_gw_930		Nouvelle-Calédonie	1901	Population pénale	10056	原书比较用分组，不含殖民军、亚洲移民等，不合为完整居民数	https://archive.org/details/lescoloniesfran01unkngoog	p.258
+cshapes_gw_930		Nouvelle-Calédonie	1891	Canaques	33092	原书比较用分组，不含殖民军、亚洲移民等，不合为完整居民数	https://archive.org/details/lescoloniesfran01unkngoog	p.258
+cshapes_gw_930		Nouvelle-Calédonie	1901	Canaques	29106	原书比较用分组，不含殖民军、亚洲移民等，不合为完整居民数	https://archive.org/details/lescoloniesfran01unkngoog	p.258
+cshapes_gw_930		Nouvelle-Calédonie	原书未定日	Population totale	51033	估数，脚注混用不同时点	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.729
+cshapes_gw_930		Loyalty	原书未定日	Indigènes	12238	上项所含，原注涉及1896年	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.729
+cshapes_gw_930		Bourail	原书未定日	Habitants	2000	约数	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.731
+cshapes_gw_930		Île des Pins	原书未定日	Indigènes	700	约数，仅原组	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.731–733
+cshapes_gw_930		Loyalty	原书未定日	Indigènes	20000	约数，与p.729相异	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.734
+cshapes_gw_930		Loyalty	原书未定日	Européens	200	另一原组	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.734
+gap:wallis_futuna		Wallis	原书未定日	Habitants	5000	估数，早期关系指瓦利斯岛及周围小岛	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.734–735
+gap:wallis_futuna		Horn	原书未定日	Habitants	6000	富图纳和阿洛菲合项，另述约150欧洲人但包不包含未清	https://archive.org/details/lescoloniesfran02petiuoft	Petit II pp.734–735
+gap:tahiti		Établissements français de l’Océanie	原书未定日	Habitants	30000	群岛约数，以下分项嵌套	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.737
+gap:tahiti		Papeete	原书未定日	Habitants	4150	帕皮提市，含800法国人、3350当地人与外籍合组	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.740
+gap:tahiti		Mooréa	原书未定日	Habitants	1480	全岛，Papetoai为治所	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.740
+gap:tahiti		Toubouaï-Manou	原书未定日	Habitants	200	背风群岛原表归类，非Toubouaï本岛	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.741
+gap:tahiti		Houahine	原书未定日	Habitants	1360	背风群岛	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.741
+gap:tahiti		Rahiatéa-Tahaa	原书未定日	Habitants	3000	两岛合列	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.741
+gap:tahiti		Bora-Bora	原书未定日	Habitants	600	背风群岛	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.741
+gap:tahiti		Marquises	原书未定日	Habitants	5246	估数，含70名法国人和60名其他欧洲人	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.745
+gap:tahiti		Touamotou	原书未定日	Habitants	4000	约数，同章另有异文	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.746
+gap:tahiti		Touamotou	原书未定日	Habitants	5000	同章后文异数	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.746
+gap:tahiti		Gambier	原书未定日	Habitants	1400	群岛合计	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.747
+gap:tahiti		Toubouaï	原书未定日	Habitants	397	仅本岛	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.747
+gap:tahiti		Rouroutou	原书未定日	Habitants	700	约数，开局仍属保护关系	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.747
+gap:tahiti		Raivavae	原书未定日	Habitants	300	全岛，原文并引1889年150人	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.747
+gap:tahiti		Rouiroura	原书未定日	Habitants	285	岛内单一聚落，包含于Raivavae	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.747
+gap:tahiti		Rimatara	原书未定日	Habitants	750	全岛三村合计，开局仍属保护关系	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.747
+gap:tahiti		Râpa	原书未定日	Habitants	200	原称仅约此数	https://archive.org/details/lescoloniesfran02petiuoft	Petit II p.748
+gap:clipperton		Clipperton	1897-12-13	Résidents	3	法国到访和随后墨西哥登陆均遇三人。两人同意离岛，一人留下至不明日期，Petit称无人，不能作为元旦零值	https://legal.un.org/riaa/cases/vol_II/1105-1111.pdf | https://archive.org/details/lescoloniesfran02petiuoft	RIAA II pp.1108–1109 | Petit II p.735

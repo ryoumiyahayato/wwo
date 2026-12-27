@@ -2282,3 +2282,26 @@ united_states_1900	资源	部分有据	正在进行	波卡洪塔斯矿场商业�
 united_states_1900	产业	部分有据	正在进行	弗吉尼亚和西弗吉尼亚两州县别及矿区产量和焦炭	industry/us_virginias_coal.tsv + industry/us_appalachian_districts.tsv + industry/us_flat_top_coke.tsv	矿口归县，港口长吨不混短吨
 united_states_1900	经济	部分有据	正在进行	矿价与用工	industry/us_virginias_coal.tsv + industry/us_pocahontas_accounts.tsv	矿口归县，港口长吨不混短吨
 united_states_1900	交通	部分有据	正在进行	煤运路线与港口装船、滞留	transport/us_appalachian_coal_routes.tsv + transport/us_lamberts_point_shipments.tsv + transport/us_lamberts_point_queue.tsv	矿口归县，港口长吨不混短吨
+cshapes_gw_930	政治	部分有据	正在进行	努美阿总督府及五个行政区	geography/oceania_districts.tsv + geography/political_review.tsv + data/world_map/historical/display_names_zh.json	另辖保护地未并入本区
+cshapes_gw_912	政治	部分有据	正在进行	赫伯茨赫厄总督驻地及德属分区	geography/oceania_districts.tsv + geography/political_review.tsv + data/world_map/historical/display_names_zh.json	公司财产权及交接另列
+gap:tahiti	政治	部分有据	正在进行	塔希提总督权限和1897、1899年分区	geography/oceania_districts.tsv	总议会议员数异说，岛群过渡日期分列
+gap:wallis_futuna	政治	部分有据	正在进行	瓦利斯、富图纳、阿洛菲保护与驻员	geography/oceania_districts.tsv	保护权和行政归属起期分别考察
+gap:clipperton	政治	部分有据	正在进行	克利珀顿岛主权争议与升旗记录	geography/oceania_districts.tsv	1931年裁决追溯所有权，元旦实控另查
+cshapes_gw_930	人口	部分有据	正在进行	努美阿人口和殖民地、属岛分项	population/french_pacific_returns.tsv + data/world_map/historical/opening_cities_1900.jsonl#place:noumea	军刑自由三项用语及人数有异，仅全城8176采入
+gap:tahiti	人口	部分有据	正在进行	帕皮提、群岛、单岛及岛内聚落	population/french_pacific_returns.tsv	土阿莫土同书两值，无统一定日
+gap:wallis_futuna	人口	部分有据	正在进行	瓦利斯群岛与霍恩群岛估数	population/french_pacific_returns.tsv	欧洲人分项或已包含
+gap:clipperton	人口	部分有据	正在进行	1897年12月所见三人	population/french_pacific_returns.tsv	两人同意离岛，第三人离开日期未详
+gap:rotuma	政治	部分有据	正在进行	专员司法、七区及地方法令批准	geography/western_pacific_districts.tsv	斐济辖内，未分立新总数
+gap:rotuma	人口	部分有据	正在进行	罗图马普查分组、年龄及职业脚注	population/fiji_rotuma_1901_people.tsv + population/fiji_rotuma_1901_occupations.tsv	属斐济同表分项
+khedivate_of_egypt	资源	部分有据	正在进行	3134 水井、盐地、化验和地名	resources/egypt_red_sea_locators.tsv + resources/egypt_red_sea_land_water.tsv + resources/egypt_red_sea_water_samples.tsv + resources/egypt_red_sea_assays.tsv	3132仅邻近佐证，混生植被未转作牧地，旧轻轨未作营业
+khedivate_of_egypt	产业	部分有据	正在进行	3134 红海试井和旧矿	industry/egypt_red_sea_borings.tsv + industry/egypt_red_sea_workings.tsv	3132仅邻近佐证，混生植被未转作牧地，旧轻轨未作营业
+khedivate_of_egypt	交通	部分有据	正在进行	3134 旧矿交通	transport/egypt_red_sea_mine_access.tsv	3132仅邻近佐证，混生植被未转作牧地，旧轻轨未作营业
+ottoman_empire	资源	部分有据	正在进行	5334、5344 四绿洲地理及土地用途	resources/libya_oasis_locators.tsv + resources/libya_oasis_estimates.tsv + resources/libya_oasis_uses.tsv	面积仅地理估计，居民记述同源
+ottoman_empire	经济	部分有据	正在进行	5334、5344 棕榈产权及绿洲契约	economy/libya_audjila_palm_holdings.tsv + economy/libya_oasis_contracts.tsv	面积仅地理估计，居民记述同源
+ottoman_empire	交通	部分有据	正在进行	5334、5344 商队合同	transport/libya_oasis_caravans.tsv	面积仅地理估计，居民记述同源
+cshapes_gw_438	组织	部分有据	正在进行	里奥庞戈与科纳克里	organizations/rio_pongo_mission.json	仅所列机构与当地关联，跨地网络去重
+cshapes_gw_451	组织	部分有据	正在进行	英属洛斯与坎比亚	organizations/rio_pongo_mission.json	仅所列机构与当地关联，跨地网络去重
+cshapes_gw_53	组织	部分有据	正在进行	科德林顿学院等	organizations/rio_pongo_mission.json	仅所列机构与当地关联，跨地网络去重
+gap:antigua	组织	部分有据	正在进行	圣约翰机构	organizations/rio_pongo_mission.json	仅所列机构与当地关联，跨地网络去重
+cshapes_gw_438	人物	部分有据	正在进行	里奥庞戈传教网络人物21项	characters/rio_pongo_mission.json	跨地网络未按支站重复计
+cshapes_gw_438	科技	部分有据	正在进行	里奥庞戈6技术7节点	technology/rio_pongo_mission.json + milestones/rio_pongo_mission.json	跨地网络未按支站重复计
