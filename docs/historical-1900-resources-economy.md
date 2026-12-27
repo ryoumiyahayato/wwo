@@ -658,25 +658,34 @@ Vignéras [第 56–64 页](https://archive.org/download/noticesurlactef00vigngo
 - [产量](../data/staging/historical_1900/industry/indies_palembang_oil.tsv)照录附表第 22、23 项 1899 年产量 Nihil、Id.。[正文第 171 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n178/mode/1up)说明已有原油，尚未能精炼。年底管道竣工，1900 年 1 月起产灯油 6,970 单位。[1901 年卷第 129 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n138/mode/1up)列 1900 年 Moeara Enim 单项原油 173,900,000 升，灯油 63,530,000 升，Babat 仍无交货。按首个有持续供厂和明确年产的年份入目。Palembang 在 1898 年 11 月试馏，12 月产油。其 1899 年灯油 694,000 单位经公司更正为 725,241，不重计。
 - [工人和医务](../data/staging/historical_1900/industry/indies_palembang_workers.tsv)另对照[第 163 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n170/mode/1up)。Bajoeng Lentjir 用工约 700 名华人、500 余名爪哇人，与矿权表工种人数不合，观察期及统计对象待厘清。[合同和付费](../data/staging/historical_1900/economy/indies_palembang_contracts.tsv)中的四个 marga 两处油泉权利补偿 15,000 盾为一笔。壳牌七年代销约只说明销售安排。[管线与船运](../data/staging/historical_1900/transport/indies_palembang_oil_routes.tsv)分列 140 公里管线、Babat 经 Kajoe Aroe 转铁驳的计划和另一公司实用的油轮。
 
+### 兰卡特、达米安和古泰的油煤业
+
+正式 `data/world_map/historical/district_resources_1900.json` 的 4381 区 Pangkalan Brandan / Sumatra petroleum 只换出处。[荷印 1894 年报告第 257 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1894/page/257/mode/1up)明载 1892 年开始上市，全年炼油 144,703 箱，次年 401,370 箱。原条所引[壳牌公司史](https://www.shell.com/who-we-are/our-history.html)另存于此。未改正式年份、矿点位置或模型参数。
+
+- [矿权](../data/staging/historical_1900/resources/indies_langkat_koetei_rights.tsv)据 1900 年报告附表 DDD [第 10–11 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n609/mode/1up)、[第 14–15 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n613/mode/1up)。矿权面积单位 bouw，不是开采面积。Telaga Said 名义 500、后估约 1,500，Mathilde 草图约 22,900，附注按地图另估 15,000 至 16,000。两组各指同一矿权。Boekit Tinggi 所列转让在 1900 年 5 月才获政府同意。
+- [产量、日流量及产能](../data/staging/historical_1900/industry/indies_langkat_koetei_output.tsv)兼用[第 170 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n177/mode/1up)。1899 年荷兰皇家石油公司正文 1,806,368 单位，附表引用公司报告 1,820,658，另列 Telaga Said 灯油 1,798,053 与 Boekit Mas 8,800 单位，每单位 37.8 升。首数百万位靠书脊，左右页对读。三处统计不合，次年所列分矿升数独立保存，不反算修正。年内仅用 Pangkallan Brandan 炼厂，Besitang 河畔炼厂停用。另有 Darat 新井因炼厂待扩暂封。亚齐 Peureula 仅有 1900 年回顾，授予矿权在 1901 年，不据后年产量上推元旦状态。
+- 古泰两矿权 1899 年合报原油 30,987 吨、炼油 265 吨，巴厘巴板炼厂日 4,000 桶为产能。当地油矿所采煤自用；东婆罗洲公司的煤产量、含上年库存的可供量、实交量另列。[人员](../data/staging/historical_1900/industry/indies_langkat_koetei_labor.tsv)照原表分欧洲人员与工人。[第 164 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n171/mode/1up)古泰六家年末工人 1,322 人已含分矿的 189 和 963 人，年内登记合同的 639 人为其中部分。
+- [收支与合同](../data/staging/historical_1900/economy/indies_langkat_koetei_terms.tsv)分实销、应缴下限、向苏丹按需供应的限额和勘察费用分期偿还。[槟榔屿及新加坡](../data/staging/historical_1900/transport/indies_langkat_straits.tsv)取[1894 年第 258 页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1894/page/n271/mode/1up)的航行时间和 1892、1893 年领事到港箱数。新加坡两罐散装较装箱低 15 至 20 分，原报仅称 dollarcents，不换为美元。
+
 ## 数量口径
 
-截至巨港矿权。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
+截至兰卡特和古泰。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
 
 | 领域 | 分界时已有 | 接续新增 | 合计 |
 |---|---:|---:|---:|
-| 资源 | 22 表 1,239 行 | 33 表 494 行 | 55 表 1,733 行 |
-| 产业 | 18 表 416 行 | 77 表 1,961 行 | 95 表 2,377 行 |
-| 经济 | 33 表 2,310 行 | 71 表 1,336 行 | 104 表 3,646 行 |
-| 交通 | 49 表 1,394 行 | 61 表 853 行 | 110 表 2,247 行 |
-| 合计 | 122 表 5,359 行 | 242 表 4,644 行 | 364 表 10,003 行 |
+| 资源 | 22 表 1,239 行 | 34 表 510 行 | 56 表 1,749 行 |
+| 产业 | 18 表 416 行 | 79 表 2,026 行 | 97 表 2,442 行 |
+| 经济 | 33 表 2,310 行 | 72 表 1,355 行 | 105 表 3,665 行 |
+| 交通 | 49 表 1,394 行 | 62 表 859 行 | 111 表 2,253 行 |
+| 合计 | 122 表 5,359 行 | 247 表 4,750 行 | 369 表 10,109 行 |
 
 表内有总分项、跨区流量、重复年度、估值异文、关联和分类。日本 28 行矿权对应仅联系 80 行矿产表及其他旧主体。达荷美 3 行代理关系附于 84 条名录。洛杉矶两版井主、同一航线正反向票价、分矿与装港数量、油区与各州合报均有交集。资源表包括旧有 330 区定位资料，本轮西瓦和西奈 3 区、红海 1 区、利比亚 2 区、阿根廷 2 区、法属索马里 2 区、撒哈拉绿洲 1 区为其中 11 区补证，面积仍待定。表数与记录数不用于推计独立矿井、企业、地区或任务完成量。
 
-正式对象按原键各计一次。分界前已有四处矿业时点、四家企业名称、四处年度钢产量参考、十四条具名铁路日期和三十八个经济单元铁路里程的修订。企业名副本和两张紧凑表同一里程不重计。分界后无新增或删除正式实体，补改 30 个已有对象、59 个字段，其中 29 个对象改事实或名称，1 个仅换引文。
+正式对象按原键各计一次。分界前已有四处矿业时点、四家企业名称、四处年度钢产量参考、十四条具名铁路日期和三十八个经济单元铁路里程的修订。企业名副本和两张紧凑表同一里程不重计。分界后无新增或删除正式实体，补改 31 个已有对象、60 个字段，其中 29 个对象改事实或名称，2 个仅换引文。
 
 | 领域 | 接续操作 | 对象口径 |
 |---|---|---|
-| 资源 | 补 10 处商业开采年，改 9 处出处及 1 处既有简史 | 夕张、别子、高尔特、科巴尔、波卡洪塔斯、马凯特、赫尔利、利马、勒多克、穆阿拉埃尼姆，按矿点计。别子沿用原出处 |
+| 资源 | 补 10 处商业开采年，改 10 处出处及 1 处既有简史 | 夕张、别子、高尔特、科巴尔、波卡洪塔斯、马凯特、赫尔利、利马、勒多克、穆阿拉埃尼姆，按矿点计。别子沿用原出处，另有庞卡兰布兰丹仅换引文 |
 | 产业 | 更正 1 家企业名称及出处，另 1 家仅改出处 | 普尔曼公司，中文展示副本另由政体线同步。伯利恒钢铁公司仅换承租运营出处 |
 | 经济 | 同步 1 处铁路里程的 3 个字段，按交通对象计 | 矿点年份已计入资源。实产、工价和会计表留在候选 |
 | 交通 | 补改 13 个日期及 13 个出处，同步 4 个备用名称，另改两表铁路里程 6 个字段 | 贝专纳兰 2 条、比利时 7 条、阿尔及利亚及突尼斯边境 4 条，阿尔及利亚两表同计一项里程。名称为贝专纳兰保护地、达荷美及属地、西属撒哈拉海岸、拉希德酋长国，分别对应三条国家备用身份和一条地图区备用身份，未加线路 |

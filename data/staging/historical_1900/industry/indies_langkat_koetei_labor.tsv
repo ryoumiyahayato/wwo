@@ -1,0 +1,16 @@
+task_id	statistical_area	organization_id	period	European	workers	basis	report_year	source
+cshapes_gw_850	Telaga Said	organization:nl_koninklijke_petroleum	1899	6	225	listed	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n610/mode/1up
+cshapes_gw_850	Besitang	organization:nl_koninklijke_petroleum	1899	7	290	listed	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n610/mode/1up
+cshapes_gw_850	Aroebaai	organization:nl_koninklijke_petroleum	1899	7	330	listed	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n610/mode/1up
+cshapes_gw_850	Boekit Mas	organization:nl_koninklijke_petroleum	1899	15	472	listed	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n610/mode/1up
+cshapes_gw_850	Boeloe Telang	organization:nl_langkat_mijn_bosch	1899	9	473	listed	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n610/mode/1up
+cshapes_gw_850	Boekit Tinggi	organization:nl_sumatra_petroleum	1899	7	454	listed	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n610/mode/1up
+cshapes_gw_850	Lepan	organization:nl_deli_maatschappij	1899	6	200	listed	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n610/mode/1up
+cshapes_gw_850	Oost-Borneo Maatschappij	organization:nl_oost_borneo	1899-end		189	includes 131 local and 58 Chinese	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n614/mode/1up
+cshapes_gw_850	Louise and Mathilde	organization:nl_indische_industrie_handel	1899	45	963	both concessions	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n614/mode/1up
+cshapes_gw_850	Koetei-compagnie		1899-end		20	reported workers	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n171/mode/1up
+cshapes_gw_850	Boekit Pondok-Maatschappij		1899-end		30	reported workers	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n171/mode/1up
+cshapes_gw_850	Tarakan Mijnbouwmaatschappij		1899-end		90	reported workers	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n171/mode/1up
+cshapes_gw_850	Pangeran Mangkoe		1899-end		30	reported workers	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n171/mode/1up
+cshapes_gw_850	Koetei		1899-end		1322	includes 189 and 963 recorded separately in appendix	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n171/mode/1up
+cshapes_gw_850	Koetei		1899		639	of those employed at year-end, recruited by registered contract that year	1900	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n171/mode/1up

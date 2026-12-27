@@ -1,0 +1,7 @@
+task_id	statistical_area	organization_id	period	destination	quantity	unit	basis	report_year	source
+cshapes_gw_850|cshapes_gw_827	Telaga Said	organization:nl_koninklijke_petroleum	1894 report	Pinang	18	steam_hour	from company establishment	1894	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1894/page/n271/mode/1up
+cshapes_gw_850|cshapes_gw_827	Telaga Said	organization:nl_koninklijke_petroleum	1894 report	Singapore	36	steam_hour	from company establishment	1894	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1894/page/n271/mode/1up
+cshapes_gw_850|cshapes_gw_827	Telaga Said	organization:nl_koninklijke_petroleum	1892	Pinang	70000	case	consular arrivals	1894	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1894/page/n271/mode/1up
+cshapes_gw_850|cshapes_gw_827	Telaga Said	organization:nl_koninklijke_petroleum	1892	Singapore	52384	case	consular arrivals	1894	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1894/page/n271/mode/1up
+cshapes_gw_850|cshapes_gw_827	Telaga Said	organization:nl_koninklijke_petroleum	1893	Pinang	130000	case	consular arrivals	1894	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1894/page/n271/mode/1up
+cshapes_gw_850|cshapes_gw_827	Telaga Said	organization:nl_koninklijke_petroleum	1893	Singapore	170645	case	consular arrivals	1894	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1894/page/n271/mode/1up
