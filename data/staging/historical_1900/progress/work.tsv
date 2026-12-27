@@ -3187,3 +3187,15 @@ cshapes_gw_434	政治	部分有据	正在进行	多哥兰东界与达荷美的18
 qing_empire	组织	部分有据	正在进行	经正女学及电报沪局	organizations/jingzheng.json | milestones/jingzheng.json	按原机构及任职范围对照
 qing_empire	人物	部分有据	正在进行	经正女学及电报沪局	characters/jingzheng.json | milestones/jingzheng.json	按原机构及任职范围对照
 qing_empire	科技	部分有据	正在进行	经正女学及电报沪局	technology/jingzheng.json | milestones/jingzheng.json	按原机构及任职范围对照
+cshapes_gw_460	政治	部分有据	正在进行	地方首领驻地、各聚落和教区站点	geography/togo_places.tsv	西部传教区与行政区分开，同名镇及附站单列
+cshapes_gw_460	人口	部分有据	正在进行	逐地居民、住房、学生与教区	population/togo_local_returns.tsv	小屋数不折人数，教区、学校、村镇及流动人口分开
+beylicate_of_tunis	交通	部分有据	正在进行	突尼斯年末里程	transport/tunisia_network_{periods,sections,operation}.tsv	1900年末营业925公里近似，非元旦实测
+beylicate_of_tunis	经济	部分有据	正在进行	突尼斯铁路运价	economy/tunisia_network_tariff.tsv	1900年末营业925公里近似，非元旦实测
+gap:shanghai_int	组织	部分有据	正在进行	格致书院及科技教育	organizations/gezhi.json | milestones/gezhi.json	跨地资料与机构驻所分开
+gap:shanghai_int	人物	部分有据	正在进行	格致书院及科技教育	characters/gezhi.json | milestones/gezhi.json	跨地资料与机构驻所分开
+gap:shanghai_int	科技	部分有据	正在进行	格致书院及科技教育	technology/gezhi.json | milestones/gezhi.json	跨地资料与机构驻所分开
+qing_empire	组织	部分有据	正在进行	格致书院及科技教育	organizations/gezhi.json | milestones/gezhi.json	跨地资料与机构驻所分开
+qing_empire	人物	部分有据	正在进行	格致书院及科技教育	characters/gezhi.json | milestones/gezhi.json	跨地资料与机构驻所分开
+qing_empire	科技	部分有据	正在进行	格致书院及科技教育	technology/gezhi.json | milestones/gezhi.json	跨地资料与机构驻所分开
+cshapes_gw_572	组织	部分有据	正在进行	斯威士兰王廷和摄政	organizations/swazi_regency.json | milestones/swazi_regency.json	报丧和幼王获选异说分列
+cshapes_gw_572	人物	部分有据	正在进行	斯威士兰王廷和摄政	characters/swazi_regency.json | milestones/swazi_regency.json	报丧和幼王获选异说分列

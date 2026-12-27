@@ -1,0 +1,79 @@
+task_id	subregion_id	篇内分区	联系点	地名	别称	类别	时点	来源	定位	说明
+cshapes_gw_460	place:lome	tg_area_01		Lome	Bay Beach	Regierungssitz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n43/mode/1up	Fitzner p.31	市场北侧流动商旅另见第32页
+cshapes_gw_460	tg_fitzner_002	tg_area_01	place:lome	Adjovikovhe		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	圣言会分站
+cshapes_gw_460	tg_fitzner_003	tg_area_01	place:lome	Aguenijoe		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	圣言会分站
+cshapes_gw_460	tg_fitzner_004	tg_area_01	place:lome	Akeppe		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	圣言会分站
+cshapes_gw_460	tg_fitzner_005	tg_area_01	place:lome	Amutive		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	圣言会分站
+cshapes_gw_460	tg_fitzner_006	tg_area_01		Bagida		Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	海岸及镇上两处
+cshapes_gw_460	tg_fitzner_007	tg_area_01	tg_fitzner_006	Bagida-Strand		Siedelung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	
+cshapes_gw_460	tg_fitzner_008	tg_area_01	tg_fitzner_006	Bagida-Stadt		Siedelung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	
+cshapes_gw_460	tg_fitzner_009	tg_area_02		Klein-Popo	Anehô	Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n46/mode/1up	Fitzner p.34	1898年政府学校另迁
+cshapes_gw_460	tg_fitzner_010	tg_area_02		Adjido		Mission	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n47/mode/1up	Fitzner p.35	在小波波至Sebbe途中
+cshapes_gw_460	tg_fitzner_011	tg_area_02		Sebbe		ehemaliger Regierungssitz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n48/mode/1up	Fitzner p.36	距小波波约2.5公里，政府学校另列
+cshapes_gw_460	tg_fitzner_011	tg_area_02	tg_fitzner_011	Sebbe-vi		Regierungsschule	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n48/mode/1up	Fitzner p.36	1898年自小波波迁来，沿Sebbe条目，不新增独立区
+cshapes_gw_460	tg_fitzner_013	tg_area_02		Gridji		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n49/mode/1up	Fitzner p.37	Sebbe以西约2公里
+cshapes_gw_460	tg_fitzner_014	tg_area_02		Wo-Ga		Marktplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n49/mode/1up	Fitzner p.37	Scholo潟湖北端
+cshapes_gw_460	tg_fitzner_015	tg_area_02		Wo-Kutime		Marktflecken	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n49/mode/1up	Fitzner p.37	Wo-Ga以东5公里
+cshapes_gw_460	tg_fitzner_016	tg_area_02		Badji		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n49/mode/1up	Fitzner p.37	King Lawson III驻地
+cshapes_gw_460	tg_fitzner_017	tg_area_02		Degbenu		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n49/mode/1up	Fitzner p.37	潟湖村落
+cshapes_gw_460	tg_fitzner_018	tg_area_02		Kpeme		Pflanzung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	多哥湖畔
+cshapes_gw_460	tg_fitzner_019	tg_area_02		Porto Seguro	Agbedrafo	Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	含多个街区，原名对照第29页
+cshapes_gw_460	tg_fitzner_020	tg_area_02		Togo		Marktflecken	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	属下另有五村未具名
+cshapes_gw_460	tg_fitzner_021	tg_area_02		Abobo		Marktplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	Sio左岸
+cshapes_gw_460	tg_fitzner_022	tg_area_02		Abanakwe		Zollstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	Mono右岸
+cshapes_gw_460	tg_fitzner_023	tg_area_02		Topli		Zollstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	Mono中游
+cshapes_gw_460	tg_fitzner_024	tg_area_03		Misahöhe		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n51/mode/1up	Fitzner p.39	
+cshapes_gw_460	tg_area_08	tg_area_03		Kpandu	Kpando	Regierungs- und Zollstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n51/mode/1up	Fitzner p.39	以同名站键对应，另为Amedschovhe附站
+cshapes_gw_460	tg_fitzner_026	tg_area_03		Agome-Palime	Palime	Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	距Misahöhe约8公里
+cshapes_gw_460	tg_fitzner_027	tg_area_03		Ho		Mission	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	原站1869年毁，现站1875年奠基
+cshapes_gw_460	tg_fitzner_028	tg_area_03		Amedschovhe		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	原报教站在村北，1889年12月动工
+cshapes_gw_460	tg_fitzner_029	tg_area_03	tg_fitzner_027	Kpengoe		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	教区挂靠
+cshapes_gw_460	tg_fitzner_030	tg_area_03	tg_fitzner_027	Akovievhe		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	教区挂靠
+cshapes_gw_460	tg_fitzner_031	tg_area_03	tg_fitzner_027	Matse		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	教区挂靠
+cshapes_gw_460	tg_fitzner_032	tg_area_03	tg_fitzner_027	Kpatave		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	教区挂靠
+cshapes_gw_460	tg_fitzner_033	tg_area_03	tg_fitzner_027	Agu-Nyogbo		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	教区挂靠
+cshapes_gw_460	tg_fitzner_034	tg_area_03	tg_fitzner_027	Kpetve-Agotime		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	教区挂靠
+cshapes_gw_460	tg_fitzner_035	tg_area_03	tg_fitzner_027	Waya		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	教区挂靠
+cshapes_gw_460	tg_fitzner_036	tg_area_03	tg_fitzner_027	Abuadi		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	教区挂靠
+cshapes_gw_460	tg_fitzner_037	tg_area_03	tg_fitzner_027	Abutia		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	教区挂靠
+cshapes_gw_460	tg_fitzner_038	tg_area_03	tg_fitzner_027	Sokode		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	Abutia和Ho之间，非北方同名区
+cshapes_gw_460	tg_fitzner_039	tg_area_03	tg_fitzner_028	Gbadseme		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教区挂靠
+cshapes_gw_460	tg_fitzner_040	tg_area_03	tg_fitzner_028	Dschokpe		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教区挂靠
+cshapes_gw_460	tg_fitzner_041	tg_area_03	tg_fitzner_028	Ve		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教区挂靠
+cshapes_gw_460	tg_fitzner_042	tg_area_03	tg_fitzner_028	Gbedschikbe		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教区挂靠
+cshapes_gw_460	tg_fitzner_043	tg_area_03	tg_fitzner_028	Leklebi		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教区挂靠
+cshapes_gw_460	tg_fitzner_044	tg_area_03	tg_fitzner_028	Vhane		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	Avatime首邑
+cshapes_gw_460	tg_fitzner_045	tg_area_03	tg_fitzner_028	Wodse		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教区挂靠
+cshapes_gw_460	tg_fitzner_046	tg_area_03	tg_fitzner_028	Anfoe		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教区挂靠
+cshapes_gw_460	tg_fitzner_047	cshapes_gw_460		Botoku		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	Krepe，1896
+cshapes_gw_460	tg_fitzner_048	cshapes_gw_460		Vakpo		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	Krepe，1888
+cshapes_gw_460		cshapes_gw_460		Aufoe		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Krepe，1895复办，第29页另作Amfoe，和第43页Anfoe的对应未定
+cshapes_gw_460	tg_fitzner_050	cshapes_gw_460		Bume		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Krepe，1897
+cshapes_gw_460	tg_area_08	cshapes_gw_460		Kpando		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Krepe，未明载开设年，原书回指前段，不重计
+cshapes_gw_460	tg_fitzner_052	cshapes_gw_460		Alavanyo		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Krepe，1896
+cshapes_gw_460	tg_fitzner_053	cshapes_gw_460		Ntschumuru		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Nkōnya，未明载开设年
+cshapes_gw_460	tg_fitzner_054	cshapes_gw_460		Wurupong		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Nkōnya，1898
+cshapes_gw_460	tg_fitzner_055	cshapes_gw_460		Worawora		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Boëm，1891
+cshapes_gw_460	tg_fitzner_056	cshapes_gw_460		Gyeasekang-akura		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Boëm，1893
+cshapes_gw_460	tg_fitzner_057	cshapes_gw_460		Guamang		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Boëm，1895
+cshapes_gw_460	tg_fitzner_058	cshapes_gw_460		Borada		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Boëm，1896
+cshapes_gw_460	tg_fitzner_059	cshapes_gw_460		Akpafo		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Boëm，1898年12月
+cshapes_gw_460	tg_fitzner_060	cshapes_gw_460		Tapa		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Boëm，1899年3月
+cshapes_gw_460	tg_fitzner_061	cshapes_gw_460		Kautankofore		Basler Missions-Gesellschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	Krakye，1898
+cshapes_gw_460	tg_fitzner_062	tg_area_04		Atakpame		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n57/mode/1up	Fitzner p.45	山谷三村合称
+cshapes_gw_460	tg_fitzner_063	tg_area_04	tg_fitzner_062	Jangá		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n57/mode/1up	Fitzner p.45	南端
+cshapes_gw_460	tg_fitzner_064	tg_area_04	tg_fitzner_062	Ehudu		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n57/mode/1up	Fitzner p.45	中部
+cshapes_gw_460	tg_fitzner_065	tg_area_04	tg_fitzner_062	Jalima		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n57/mode/1up	Fitzner p.45	北端
+cshapes_gw_460	tg_fitzner_066	tg_area_05		Kete-Kratschi		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n60/mode/1up	Fitzner p.48	1894年12月31日设站，另列两处聚落
+cshapes_gw_460	tg_fitzner_067	tg_area_05	tg_fitzner_066	Kratschi		Hauptstadt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n59/mode/1up	Fitzner p.47	首领、祭司和当地权贵驻地，位于Volta左岸
+cshapes_gw_460	tg_fitzner_068	tg_area_05	tg_fitzner_066	Kete		Handelsstadt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n59/mode/1up	Fitzner p.47	距Kratschi约20分钟，距左岸约10分钟
+cshapes_gw_460	tg_fitzner_069	tg_area_06		Sokode		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n61/mode/1up	Fitzner p.49	1897年设，非Ho附近同名村
+cshapes_gw_460	tg_fitzner_070	tg_area_06		Paratau		Nebenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	房屋按原名录
+cshapes_gw_460	tg_area_10	tg_area_06		Bassari		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	房屋按原名录
+cshapes_gw_460	tg_fitzner_072	tg_area_06		Tschamba		Nebenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	房屋按原名录
+cshapes_gw_460	tg_fitzner_073	tg_area_06		Kirikiri		Nebenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	房屋按原名录
+cshapes_gw_460	tg_fitzner_074	tg_area_06		Sudu		Nebenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	房屋按原名录
+cshapes_gw_460	tg_fitzner_075	tg_area_06		Bafilo		Ort	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	房屋按原名录
+cshapes_gw_460	tg_fitzner_076	tg_area_06		Aledjo-Kadara		Nebenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	房屋按原名录
+cshapes_gw_460	tg_fitzner_077	tg_area_06		Dako	Daude	Nebenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	房屋按原名录
+cshapes_gw_460	tg_fitzner_078	tg_area_07		Sansanne-Mangu		Landeshauptstadt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	政府站在城西北

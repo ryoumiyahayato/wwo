@@ -6707,3 +6707,75 @@ cshapes_gw_460	tg_area_07		cshapes_gw_460	Stationsbezirk	Sansanne-Mangu	geograph
 cshapes_gw_460	tg_area_08		tg_area_03	Station	Kpandu	geography/togo_districts.tsv	正在进行
 cshapes_gw_460	tg_area_09		tg_area_05	Station	Bismarckburg	geography/togo_districts.tsv	正在进行
 cshapes_gw_460	tg_area_10		tg_area_06	Station	Bassari	geography/togo_districts.tsv	正在进行
+cshapes_gw_460	tg_fitzner_002		place:lome	Außenstation	Adjovikovhe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_003		place:lome	Außenstation	Aguenijoe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_004		place:lome	Außenstation	Akeppe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_005		place:lome	Außenstation	Amutive	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_006		tg_area_01	Küstenplatz	Bagida	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_007		tg_fitzner_006	Siedelung	Bagida-Strand	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_008		tg_fitzner_006	Siedelung	Bagida-Stadt	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_009		tg_area_02	Handelsplatz	Klein-Popo	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_010		tg_area_02	Mission	Adjido	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_011		tg_area_02	ehemaliger Regierungssitz	Sebbe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_013		tg_area_02	Dorf	Gridji	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_014		tg_area_02	Marktplatz	Wo-Ga	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_015		tg_area_02	Marktflecken	Wo-Kutime	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_016		tg_area_02	Dorf	Badji	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_017		tg_area_02	Dorf	Degbenu	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_018		tg_area_02	Pflanzung	Kpeme	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_019		tg_area_02	Küstenplatz	Porto Seguro	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_020		tg_area_02	Marktflecken	Togo	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_021		tg_area_02	Marktplatz	Abobo	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_022		tg_area_02	Zollstation	Abanakwe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_023		tg_area_02	Zollstation	Topli	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_024		tg_area_03	Regierungsstation	Misahöhe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_026		tg_area_03	Handelsplatz	Agome-Palime	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_027		tg_area_03	Mission	Ho	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_028		tg_area_03	Dorf	Amedschovhe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_029		tg_fitzner_027	Außenstation	Kpengoe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_030		tg_fitzner_027	Außenstation	Akovievhe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_031		tg_fitzner_027	Außenstation	Matse	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_032		tg_fitzner_027	Außenstation	Kpatave	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_033		tg_fitzner_027	Außenstation	Agu-Nyogbo	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_034		tg_fitzner_027	Außenstation	Kpetve-Agotime	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_035		tg_fitzner_027	Außenstation	Waya	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_036		tg_fitzner_027	Außenstation	Abuadi	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_037		tg_fitzner_027	Außenstation	Abutia	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_038		tg_fitzner_027	Außenstation	Sokode	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_039		tg_fitzner_028	Außenstation	Gbadseme	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_040		tg_fitzner_028	Außenstation	Dschokpe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_041		tg_fitzner_028	Außenstation	Ve	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_042		tg_fitzner_028	Außenstation	Gbedschikbe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_043		tg_fitzner_028	Außenstation	Leklebi	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_044		tg_fitzner_028	Außenstation	Vhane	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_045		tg_fitzner_028	Außenstation	Wodse	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_046		tg_fitzner_028	Außenstation	Anfoe	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_047		cshapes_gw_460	Basler Missions-Gesellschaft	Botoku	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_048		cshapes_gw_460	Basler Missions-Gesellschaft	Vakpo	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_050		cshapes_gw_460	Basler Missions-Gesellschaft	Bume	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_052		cshapes_gw_460	Basler Missions-Gesellschaft	Alavanyo	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_053		cshapes_gw_460	Basler Missions-Gesellschaft	Ntschumuru	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_054		cshapes_gw_460	Basler Missions-Gesellschaft	Wurupong	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_055		cshapes_gw_460	Basler Missions-Gesellschaft	Worawora	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_056		cshapes_gw_460	Basler Missions-Gesellschaft	Gyeasekang-akura	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_057		cshapes_gw_460	Basler Missions-Gesellschaft	Guamang	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_058		cshapes_gw_460	Basler Missions-Gesellschaft	Borada	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_059		cshapes_gw_460	Basler Missions-Gesellschaft	Akpafo	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_060		cshapes_gw_460	Basler Missions-Gesellschaft	Tapa	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_061		cshapes_gw_460	Basler Missions-Gesellschaft	Kautankofore	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_062		tg_area_04	Regierungsstation	Atakpame	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_063		tg_fitzner_062	Dorf	Jangá	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_064		tg_fitzner_062	Dorf	Ehudu	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_065		tg_fitzner_062	Dorf	Jalima	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_066		tg_area_05	Regierungsstation	Kete-Kratschi	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_067		tg_fitzner_066	Hauptstadt	Kratschi	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_068		tg_fitzner_066	Handelsstadt	Kete	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_069		tg_area_06	Regierungsstation	Sokode	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_070		tg_area_06	Nebenstation	Paratau	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_072		tg_area_06	Nebenstation	Tschamba	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_073		tg_area_06	Nebenstation	Kirikiri	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_074		tg_area_06	Nebenstation	Sudu	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_075		tg_area_06	Ort	Bafilo	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_076		tg_area_06	Nebenstation	Aledjo-Kadara	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_077		tg_area_06	Nebenstation	Dako	geography/togo_places.tsv	正在进行
+cshapes_gw_460	tg_fitzner_078		tg_area_07	Landeshauptstadt	Sansanne-Mangu	geography/togo_places.tsv	正在进行

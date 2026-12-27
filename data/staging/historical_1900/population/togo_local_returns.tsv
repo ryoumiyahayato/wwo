@@ -1,0 +1,130 @@
+task_id	subregion_id	地点	范围	类别	原报数或下限	上限	时间	来源	定位	说明
+cshapes_gw_460	place:lome	Lome	在地分组	Deutsche	47		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n43/mode/1up	Fitzner p.31	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	place:lome	Lome	在地分组	Engländer	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n43/mode/1up	Fitzner p.31	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	place:lome	Lome	在地分组	Luxemburger	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n43/mode/1up	Fitzner p.31	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	place:lome	Lome	在地分组	Österreicher	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n43/mode/1up	Fitzner p.31	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	place:lome	Lome	Steyler Mission	学生	139		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n44/mode/1up	Fitzner p.32	约数，1892年设站
+cshapes_gw_460	place:lome	Lome	Wesleyan Mission Society	学生	70		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n44/mode/1up	Fitzner p.32	1895年2月开办，德语和英语
+cshapes_gw_460	tg_fitzner_002	Adjovikovhe	Steyler Mission	学生	30		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	
+cshapes_gw_460	tg_fitzner_003	Aguenijoe	Steyler Mission	学生	15		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	
+cshapes_gw_460	tg_fitzner_004	Akeppe	Steyler Mission	学生	18		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	
+cshapes_gw_460	tg_fitzner_005	Amutive	Steyler Mission	学生	20		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	
+cshapes_gw_460	tg_fitzner_006	Bagida	聚落	人口	300		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n45/mode/1up	Fitzner p.33	约数，Hassert p.112同数，非独立两次调查
+cshapes_gw_460	tg_fitzner_009	Klein-Popo	在地分组	Deutsche	18		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n46/mode/1up	Fitzner p.34	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_009	Klein-Popo	在地分组	Schweizer	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n46/mode/1up	Fitzner p.34	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_009	Klein-Popo	Wesleyan Mission Society	男教师	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n47/mode/1up	Fitzner p.35	另列女工学校教师，不确定是否同人
+cshapes_gw_460	tg_fitzner_009	Klein-Popo	Wesleyan Mission Society	女教师	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n47/mode/1up	Fitzner p.35	另列女工学校教师，不确定是否同人
+cshapes_gw_460	tg_fitzner_009	Klein-Popo	Wesleyan Mission Society	实习教师	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n47/mode/1up	Fitzner p.35	另列女工学校教师，不确定是否同人
+cshapes_gw_460	tg_fitzner_009	Klein-Popo	Steyler Mission	学生	25		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n47/mode/1up	Fitzner p.35	1892年设站、1895年设校
+cshapes_gw_460	tg_fitzner_010	Adjido	在地分组	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n47/mode/1up	Fitzner p.35	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_010	Adjido	在地分组	Österreicher	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n47/mode/1up	Fitzner p.35	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_010	Adjido	在地分组	Holländer	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n47/mode/1up	Fitzner p.35	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_010	Adjido	Evhe	人口	700		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n47/mode/1up	Fitzner p.35	约数
+cshapes_gw_460	tg_fitzner_010	Adjido	Mission	本地教友	80		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n48/mode/1up	Fitzner p.36	教友为约数
+cshapes_gw_460	tg_fitzner_010	Adjido	Mission	男生	46		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n48/mode/1up	Fitzner p.36	教友为约数
+cshapes_gw_460	tg_fitzner_010	Adjido	Mission	女生	14		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n48/mode/1up	Fitzner p.36	教友为约数
+cshapes_gw_460	tg_fitzner_011	Sebbe	在地分组	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n48/mode/1up	Fitzner p.36	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_011	Sebbe-vi	政府学校	分班	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n48/mode/1up	Fitzner p.36	学生约数。总述p.29称Klein-Popo，详述记1898年迁此，不叠加
+cshapes_gw_460	tg_fitzner_011	Sebbe-vi	政府学校	学生	50		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n48/mode/1up	Fitzner p.36	学生约数。总述p.29称Klein-Popo，详述记1898年迁此，不叠加
+cshapes_gw_460	tg_fitzner_013	Gridji	Wesleyan Mission Society	学生	20		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n49/mode/1up	Fitzner p.37	
+cshapes_gw_460	tg_fitzner_015	Wo-Kutime	聚落	Häuser	80		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n49/mode/1up	Fitzner p.37	约数，房屋不折人口
+cshapes_gw_460	tg_fitzner_016	Badji	聚落	Hütten	150		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n49/mode/1up	Fitzner p.37	约数，房屋不折人口
+cshapes_gw_460	tg_fitzner_017	Degbenu	聚落	Häuser und Hütten	350		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n49/mode/1up	Fitzner p.37	约数，房屋不折人口
+cshapes_gw_460	tg_fitzner_017	Degbenu	Steyler Mission	学生	23		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n49/mode/1up	Fitzner p.37	德语授课
+cshapes_gw_460	tg_fitzner_018	Kpeme	在地分组	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_019	Porto Seguro	在地分组	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_019	Porto Seguro	Evhe	人口	500		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	约数
+cshapes_gw_460	tg_fitzner_019	Porto Seguro	Steyler Mission	男生	67		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	
+cshapes_gw_460	tg_fitzner_019	Porto Seguro	Wesleyanische Methodisten-Mission	男生	28		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	
+cshapes_gw_460	tg_fitzner_020	Togo	集镇	人口	2500		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	原报约数，五村是否已含待定
+cshapes_gw_460	tg_fitzner_020	Togo	Steyler Mission	学生	35		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	
+cshapes_gw_460	tg_fitzner_021	Abobo	市场聚落	人口	800		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	约数
+cshapes_gw_460	tg_fitzner_022	Abanakwe	在地分组	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n50/mode/1up	Fitzner p.38	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_024	Misahöhe	在地分组	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n51/mode/1up	Fitzner p.39	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_area_08	Kpandu	在地分组	Deutsche	1		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n51/mode/1up	Fitzner p.39	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_area_08	Kpandu	当地居民	人口	3000		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n51/mode/1up	Fitzner p.39	约数
+cshapes_gw_460	tg_area_08	Kpandu	Norddeutsche Missions-Gesellschaft	学生	40	50	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	
+cshapes_gw_460	tg_fitzner_026	Agome-Palime	在地分组	Deutsche	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_026	Agome-Palime	Steyler Mission	男生	35		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	
+cshapes_gw_460	tg_fitzner_027	Ho	在地分组	Deutsche	8		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_027	Ho	Ho-Bezirk	分站	10		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	全站区合报；各类可重叠，紧随学校数另列1890
+cshapes_gw_460	tg_fitzner_027	Ho	Ho-Bezirk	教友	599		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	全站区合报；各类可重叠，紧随学校数另列1890
+cshapes_gw_460	tg_fitzner_027	Ho	Ho-Bezirk	申请洗礼者	67		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	全站区合报；各类可重叠，紧随学校数另列1890
+cshapes_gw_460	tg_fitzner_027	Ho	Ho-Bezirk	星期日听讲者	691		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	全站区合报；各类可重叠，紧随学校数另列1890
+cshapes_gw_460	tg_fitzner_027	Ho	Ho-Bezirk	学校	10		1890	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	原表行末括年
+cshapes_gw_460	tg_fitzner_027	Ho	Ho-Bezirk	男生	153		1890	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	原表行末括年
+cshapes_gw_460	tg_fitzner_027	Ho	Ho-Bezirk	女生	79		1890	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n52/mode/1up	Fitzner p.40	原表行末括年
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	在地分组	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	在地分组	Schweizer	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	村落	人口	445		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	教区	教友	172		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n54/mode/1up	Fitzner p.42	教区和本站分列，不累加
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	教区	其中领圣餐者	91		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n54/mode/1up	Fitzner p.42	教区和本站分列，不累加
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	教区	本站会众	81		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n54/mode/1up	Fitzner p.42	教区和本站分列，不累加
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	教区	申请洗礼者	34		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n54/mode/1up	Fitzner p.42	教区和本站分列，不累加
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	传教学校	学生	60		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n54/mode/1up	Fitzner p.42	原报两类学生按宗教和性别交叉，非聚落人口结构
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	传教学校	基督徒男生	21		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n54/mode/1up	Fitzner p.42	原报两类学生按宗教和性别交叉，非聚落人口结构
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	传教学校	基督徒女生	7		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n54/mode/1up	Fitzner p.42	原报两类学生按宗教和性别交叉，非聚落人口结构
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	传教学校	其他男生	21		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n54/mode/1up	Fitzner p.42	原报两类学生按宗教和性别交叉，非聚落人口结构
+cshapes_gw_460	tg_fitzner_028	Amedschovhe	传教学校	其他女生	11		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n54/mode/1up	Fitzner p.42	原报两类学生按宗教和性别交叉，非聚落人口结构
+cshapes_gw_460	tg_fitzner_029	Kpengoe	分站所在聚落	Häuser	100		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_030	Akovievhe	分站所在聚落	Häuser	53		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_031	Matse	分站所在聚落	Häuser	150		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_032	Kpatave	分站所在聚落	Häuser	200		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_033	Agu-Nyogbo	分站所在聚落	Häuser	200		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_035	Waya	分站所在聚落	Häuser	100		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_036	Abuadi	分站所在聚落	Häuser	200		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_037	Abutia	分站所在聚落	Häuser	70		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_038	Sokode	分站所在聚落	Häuser	250		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n53/mode/1up	Fitzner p.41	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_040	Dschokpe	分站所在聚落	Häuser	80		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_041	Ve	分站所在聚落	Häuser	110		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_043	Leklebi	分站所在聚落	Häuser	172		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_044	Vhane	分站所在聚落	Häuser	80		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_045	Wodse	分站所在聚落	Häuser	120		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_046	Anfoe	分站所在聚落	Häuser	80		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	房屋数不作户或人
+cshapes_gw_460	tg_fitzner_047	Botoku	Basler Missions-Gesellschaft	教友	16		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_047	Botoku	Basler Missions-Gesellschaft	学生	9		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_047	Botoku	Basler Missions-Gesellschaft	主日学学生	14		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_048	Vakpo	Basler Missions-Gesellschaft	教友	29		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_048	Vakpo	Basler Missions-Gesellschaft	学生	14		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n55/mode/1up	Fitzner p.43	教会与学校分别列，人员可重叠
+cshapes_gw_460		Aufoe	Basler Missions-Gesellschaft	教友	23		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460		Aufoe	Basler Missions-Gesellschaft	学生	14		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_050	Bume	Basler Missions-Gesellschaft	教友	26		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_050	Bume	Basler Missions-Gesellschaft	学生	15		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_052	Alavanyo	Basler Missions-Gesellschaft	教友	23		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_052	Alavanyo	Basler Missions-Gesellschaft	学生	33		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_053	Ntschumuru	Basler Missions-Gesellschaft	教友	43		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_053	Ntschumuru	Basler Missions-Gesellschaft	学生	18		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_054	Wurupong	Basler Missions-Gesellschaft	教友	10		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_054	Wurupong	Basler Missions-Gesellschaft	学生	14		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_055	Worawora	Basler Missions-Gesellschaft	教友	77		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_055	Worawora	Basler Missions-Gesellschaft	学生	35		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_056	Gyeasekang-akura	Basler Missions-Gesellschaft	教友	40		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_056	Gyeasekang-akura	Basler Missions-Gesellschaft	学生	18		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_057	Guamang	Basler Missions-Gesellschaft	教友	48		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_057	Guamang	Basler Missions-Gesellschaft	学生	12		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_058	Borada	Basler Missions-Gesellschaft	教友	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_058	Borada	Basler Missions-Gesellschaft	学生	13		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_059	Akpafo	Basler Missions-Gesellschaft	学生	36		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_060	Tapa	Basler Missions-Gesellschaft	学生	17		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_061	Kautankofore	Basler Missions-Gesellschaft	学生	8		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_061	Kautankofore	Basler Missions-Gesellschaft	申请洗礼者	4		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n56/mode/1up	Fitzner p.44	教会与学校分别列，人员可重叠
+cshapes_gw_460	tg_fitzner_062	Atakpame	在地分组	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n57/mode/1up	Fitzner p.45	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_063	Jangá	村落	Hütten	2000		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n57/mode/1up	Fitzner p.45	约数，每5至25屋围合，部分残破
+cshapes_gw_460	tg_fitzner_066	Kete-Kratschi	政府站	欧洲人员	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n60/mode/1up	Fitzner p.48	手册各列，非城市人口或当日在册总军力
+cshapes_gw_460	tg_fitzner_066	Kete-Kratschi	政府站	当地士兵	30		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n60/mode/1up	Fitzner p.48	手册各列，非城市人口或当日在册总军力
+cshapes_gw_460	tg_fitzner_067	Kratschi	聚落	人口	700	800	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n59/mode/1up	Fitzner p.47	人口约数，另列商镇
+cshapes_gw_460	tg_fitzner_067	Kratschi	聚落	Hütten	283		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n59/mode/1up	Fitzner p.47	人口约数，另列商镇
+cshapes_gw_460	tg_fitzner_068	Kete	聚落	人口	7000	8000	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n59/mode/1up	Fitzner p.47	原文约7–8000，另列首领驻地
+cshapes_gw_460	tg_fitzner_068	Kete	聚落	Hütten	3054		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n59/mode/1up	Fitzner p.47	原文约7–8000，另列首领驻地
+cshapes_gw_460	tg_fitzner_069	Sokode	在地分组	Deutsche	3		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n61/mode/1up	Fitzner p.49	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_070	Paratau	聚落	Hütten	1500		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	原文小屋数，非居民数
+cshapes_gw_460	tg_area_10	Bassari	聚落	Hütten	12000		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	原注明近似，未换算户数
+cshapes_gw_460	tg_fitzner_072	Tschamba	聚落	Hütten	10000		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	原文小屋数，非居民数
+cshapes_gw_460	tg_fitzner_073	Kirikiri	聚落	Hütten	3500		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	原文小屋数，非居民数
+cshapes_gw_460	tg_fitzner_074	Sudu	聚落	Hütten	1500		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	原文小屋数，非居民数
+cshapes_gw_460	tg_fitzner_075	Bafilo	聚落	Hütten	7000		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	原文小屋数，非居民数
+cshapes_gw_460	tg_fitzner_076	Aledjo-Kadara	聚落	Hütten	2600		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	原文小屋数，非居民数
+cshapes_gw_460	tg_fitzner_077	Dako	聚落	Hütten	4000		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	原文小屋数，非居民数
+cshapes_gw_460	tg_fitzner_078	Sansanne-Mangu	在地分组	Deutsche	2		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	原地名条目，按原列人员类别。与1899年初居住地表分录
+cshapes_gw_460	tg_fitzner_078	Sansanne-Mangu	当地居民	人口	9000		1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n62/mode/1up	Fitzner p.50	
+cshapes_gw_460	tg_fitzner_078	Sansanne-Mangu	市集	商人每日到市	4000	5000	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n63/mode/1up	Fitzner p.51	旺季每日往来数，不作常住人口
