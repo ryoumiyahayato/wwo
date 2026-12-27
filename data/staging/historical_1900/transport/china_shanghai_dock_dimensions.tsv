@@ -1,0 +1,14 @@
+task_id	period	dock	locality	feature	value	unit	attribution	source
+qing_empire	1900_directory	Tungkadoo	opposite_city	overall_length	380	ft		https://archive.org/details/directorychina1900/page/168/mode/1up
+qing_empire	1900_directory	Tungkadoo	opposite_city	spring_depth	21	ft		https://archive.org/details/directorychina1900/page/168/mode/1up
+gap:shanghai_int	1900_directory	Old Dock	Hongkew	length	400	ft		https://archive.org/details/directorychina1900/page/168/mode/1up
+gap:shanghai_int	1900_directory	Old Dock	Hongkew	spring_depth	18	ft		https://archive.org/details/directorychina1900/page/168/mode/1up
+qing_empire	1900_directory	New Dock	Pootung	length_on_blocks	450	ft	Boyd & Co.	https://archive.org/details/directorychina1900/page/168/mode/1up
+qing_empire	1900_directory	New Dock	Pootung	bottom_width	50	ft	Boyd & Co.	https://archive.org/details/directorychina1900/page/168/mode/1up
+qing_empire	1900_directory	New Dock	Pootung	top_width	134	ft	Boyd & Co.	https://archive.org/details/directorychina1900/page/168/mode/1up
+qing_empire	1900_directory	New Dock	Pootung	entrance_between_pierheads	80	ft	Boyd & Co.	https://archive.org/details/directorychina1900/page/168/mode/1up
+qing_empire	1900_directory	New Dock	Pootung	high_water_spring_depth	22	ft	Boyd & Co.	https://archive.org/details/directorychina1900/page/168/mode/1up
+qing_empire	1900_directory	New Dock	Pootung	works_area	16	acre	Boyd & Co.	https://archive.org/details/directorychina1900/page/168/mode/1up
+qing_empire	1900_directory	Cosmopolitan Dock	Pootung	length_on_blocks	560	ft	Farnham	https://archive.org/details/directorychina1900/page/168/mode/1up
+qing_empire	1900_directory	Cosmopolitan Dock	Pootung	entrance_width	82	ft	Farnham	https://archive.org/details/directorychina1900/page/168/mode/1up
+qing_empire	1896	Oriental Dock	Shanghai	company_formed			in_use_by_directory	https://archive.org/details/directorychina1900/page/168/mode/1up

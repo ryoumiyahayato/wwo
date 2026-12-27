@@ -1,0 +1,9 @@
+task_id	period	place	group	job	hands_person	low	high	unit	basis	source
+qing_empire	report_1901	Shanghai_large_unnamed	men	oversight_accounts	50	15	20	dollar_per_month	office	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai_large_unnamed	women	packing	20	0.17	0.38	dollar_per_day	range	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai_large_unnamed	women	spinning	470	0.27	0.30	dollar_per_day	range	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai_large_unnamed	children	beating_cocoons	235	0.11	0.15	dollar_per_day	range	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai_large_unnamed	women	waste_silk	40	0.13	0.13	dollar_per_day	quoted	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai_large_unnamed	women	sorting_cocoons	100	0.15	0.26	dollar_per_day	range	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai_large_unnamed	women_children	removing_skins	150				paid_by_contract	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai_large_unnamed	men	engineers_carpenters_laborers_watchmen	40	12	12	dollar_per_month	approximate_pay_engineers_carpenters_only	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306

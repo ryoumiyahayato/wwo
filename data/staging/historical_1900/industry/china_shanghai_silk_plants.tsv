@@ -1,0 +1,23 @@
+task_id	period	place	establishment	measure	low	high	unit	basis	source
+qing_empire	1900_directory	Shanghai	all	mills	25	25	filature	reported	https://archive.org/details/directorychina1900/page/169/mode/1up
+qing_empire	1900_directory	Shanghai	foreign_managed	mills	5	5	filature	included	https://archive.org/details/directorychina1900/page/169/mode/1up
+qing_empire	1900_directory	Shanghai	all	installed	8000	8000	basin	underused_1898	https://archive.org/details/directorychina1900/page/169/mode/1up
+qing_empire	1900_directory	Shanghai	all	employment	20000	20000	person	local	https://archive.org/details/directorychina1900/page/169/mode/1up
+qing_empire	1900_directory	Jessfield	Hing Chong Filature	installed	300	300	basin	included	https://archive.org/details/directorychina1900/page/169/mode/1up
+qing_empire	1898	Shanghai	Shanghai Filature Company	liquidation				entered	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	beginning_of_decade	Shanghai	Ewo Filature	control				Jardine_Matheson_and_Co	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	beginning_of_decade	Shanghai	Chang Kee Filature	ownership				Chinese_subsequently_expanded	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	report_1901	Shanghai	all	mills	28	28	filature	reported	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	report_1901	Shanghai	all	installed	7800	7900	basin	reported	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	report_1901	Shanghai	all	employment	18000	20000	person	reported	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	report_1901	Hangchow	one	installed	240	240	basin	reported	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	report_1901	Shaohsing	one	installed	180	180	basin	reported	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	report_1901	Chinkiang	two	installed	330	330	basin	combined	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	report_1901	Soochow	three	installed	630	630	basin	combined	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305
+qing_empire	annual_range	Shanghai	all	production	8000	12000	picul_per_year	cocoon_crop_dependent	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	past_year_report_1901	Shanghai	all	production	9000	9000	picul_per_year	estimated	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai	large_unnamed	installed	483	483	basin	single_mill	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai	large_unnamed	usually_active	470	470	basin	approximate	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai	large_unnamed	production	75	75	picul_per_month	approximate_470_full_time_including_two_Sundays	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai	large_unnamed	employment	1105	1105	person	total	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
+qing_empire	report_1901	Shanghai	large_unnamed	employment_intensity	230	230	person_per_100_basins	report_estimate	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
