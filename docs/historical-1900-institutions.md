@@ -435,3 +435,7 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [格罗内曼1895年庆典图册序言及第83至84页](https://archive.org/details/gri_33125010084040)可辨塞法斯受苏丹许可摄影、序写于1888年及队列暂驻的缘由。 [Getty档案2002.R.40](https://hdl.handle.net/10020/cifa2002r40)的18张蛋白照片不是底片或浮雕总数。[1899年10月会报](https://archive.org/details/notulenvandealg14indogoog/page/n210/mode/1up)与[格罗内曼1901年英文版第70页](https://archive.org/details/hinduruinsplain00gron)均区分博览会委托与日惹学会任务。
 
 [艾泽尔曼传记](https://parlement.com/node/18479)与[矿业附表](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n606/mode/1up)串联国铁、考古及石油公司。穆阿拉埃尼姆管道已成而穆阿拉普拉朱炼厂尚未投产，上游巴巴特的泵站、管线进度另记。
+
+### C36　日惹王宫仪仗
+
+`military/yogyakarta_prajurit.json` 按[庆典书](https://archive.org/details/gri_33125010084040)正文第11至12页、图IV至XX说明及宫殿平面图列12个队列或分项。军事 records 累计221行。曼特里杰罗的持枪兵和长矛兵同属复合队。储君和首席大臣队伍另列。[王宫历史](https://www.kratonjogja.id/prajurit-kraton/3-dari-penjaga-kedaulatan-hingga-pengawal-budaya/)说明其礼仪职能。原著所叙和今日编制均不作为开局兵额，也与龙骑卫队分开。

@@ -1,0 +1,118 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "organization_id": "organization:id_yogyakarta_kraton",
+  "area_key": "gap:yogyakarta",
+  "sources": {
+    "w5": "https://archive.org/details/gri_33125010084040",
+    "pr2": "https://www.kratonjogja.id/prajurit-kraton/2-bregada-prajurit-keraton-yogyakarta/",
+    "pr3": "https://www.kratonjogja.id/prajurit-kraton/3-dari-penjaga-kedaulatan-hingga-pengawal-budaya/",
+    "a19": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n208/mode/1up"
+  },
+  "reference_scope_zh": "按格罗内曼1895年《De garĕbĕg’s》正文、图说与宫殿平面图记12个队列或分项，序写于1888年，摄影跨年。不是1899年末点验。原书第11至12页概言八队各80，随即说明复合队例外并排除储君和首席大臣所属两队。只在分项明确另载时取人数，军官、乐手及满编口径不作推算。日惹王宫史pr3记爪哇战争后转向仪仗。pr2所载今制十队不前推。",
+  "exclusions_zh": "书中另有欧洲龙骑卫队，应见indies_auxiliaries.json的history:id_return_yogyakarta_dragoons。贴身卫队、王宫仪仗和欧洲卫队均不与当地民团相加。",
+  "records": [
+    {
+      "record_id": "history:id_yogya_prajurit_miji",
+      "name_zh": "苏丹贴身卫队",
+      "name_original": "Midji Sama Atmadja",
+      "attachment_zh": "苏丹",
+      "description_zh": "两人守宫，另十人分成两组在仪仗前行，持藤盾及军刀。图X只取一组。",
+      "locator": "pp.11–12, pl.X–XI",
+      "people_in_description": 12
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_wirabraja",
+      "name_zh": "维拉布拉贾队",
+      "name_original": "Wirabradja",
+      "attachment_zh": "王宫",
+      "description_zh": "北广场列队，分左右两翼。图中只取一列持枪者和少数矛兵、乐手、旗手等。",
+      "locator": "pl.IV, Plattegrond van den Kĕdaton 1–2"
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_nyutra",
+      "name_zh": "纽特拉队",
+      "name_original": "Njoetra",
+      "attachment_zh": "王宫",
+      "description_zh": "两翼分列，服装主色为红、黑，黄旗上分别有红、黑圆形图案。部分军官持弓。",
+      "locator": "pl.XIV, plattegrond 3"
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_daeng",
+      "name_zh": "达恩队",
+      "name_original": "Dahéng",
+      "attachment_zh": "王宫",
+      "description_zh": "沿Witana厅西侧行进，为仪仗叙事中的第一队。白衣红边，旗帜为白地红星。",
+      "locator": "Garĕbĕg Moeloed, plattegrond 4"
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_kawandasa",
+      "name_zh": "卡万达萨队",
+      "name_original": "Kawandasa",
+      "attachment_zh": "王宫",
+      "description_zh": "书中特别说明队名虽有四十之意，列述数为八十。号手在前，后随军官、旗手、持枪队和乐手，矛兵在后。",
+      "locator": "pl.XV",
+      "people_in_description": 80
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_jagakarya",
+      "name_zh": "贾加卡里亚队",
+      "name_original": "Djagakarja",
+      "attachment_zh": "王宫",
+      "description_zh": "深色条纹上衣，旗为红地绿圆，旗杆顶饰三叉。",
+      "locator": "pl.XVI, plattegrond 6"
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_prawiratama",
+      "name_zh": "普拉维拉塔马队",
+      "name_original": "Prawira Tama",
+      "attachment_zh": "王宫",
+      "description_zh": "穿黑衣红边和长靴，旗为黑地红圆。",
+      "locator": "pl.XVII, plattegrond 7"
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_ketanggung",
+      "name_zh": "克唐贡队",
+      "name_original": "Kĕtanggoeng",
+      "attachment_zh": "王宫",
+      "description_zh": "与曼特里杰罗队同属除饷金外另获土地使用权的队伍。",
+      "locator": "pl.XVIII, plattegrond 8"
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_mantrijero",
+      "name_zh": "曼特里杰罗队持枪兵",
+      "name_original": "Mantri Djĕro / Mantri Lĕbĕt",
+      "attachment_zh": "王宫",
+      "description_zh": "本部为持枪兵，与附属的长矛兵合称一个复合队，原文合计120。",
+      "locator": "pp.11–12, pl.XIX",
+      "people_in_description": 80
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_langenastra",
+      "name_zh": "朗恩阿斯特拉长矛兵",
+      "name_original": "Langĕn Astra",
+      "attachment_zh": "曼特里杰罗队",
+      "description_zh": "五世时增附长矛兵，图仅取一名士官和四名士兵。人数包含在复合队总数内。",
+      "locator": "pp.11–12, pl.XX",
+      "people_in_description": 40
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_surakarsa",
+      "name_zh": "储君仪仗队",
+      "name_original": "Soera Karsa",
+      "attachment_zh": "储君",
+      "description_zh": "白衣、头巾，佩短剑和矛，守在大榕树与清真寺之间。未列入王宫本队。",
+      "locator": "Garĕbĕg Moeloed, Soera Karsa"
+    },
+    {
+      "record_id": "history:id_yogya_prajurit_bugis",
+      "name_zh": "首席大臣仪仗队",
+      "name_original": "Boegis",
+      "attachment_zh": "首席大臣",
+      "description_zh": "蓝黑色服装，橙色腰带，步行赤足。75人中只摄17人。该名称不能用来推断全员族属。",
+      "locator": "pl.V",
+      "people_in_description": 75
+    }
+  ]
+}
