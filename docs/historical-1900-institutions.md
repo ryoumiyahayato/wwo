@@ -283,3 +283,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 在 `characters/{rio_pongo_mission,guinea_boffa_conakry,dahomey_council,sierra_leone_education}.json` 按原键补 13 人。以[《牛津大学校友录》](https://archive.org/details/b24873275_0005/page/n138/mode/1up)和本人著作扉页补宾德利全名及学位，以 [Caswall 1857 年传记](https://archive.org/details/martyrofpongasbe00caswiala)勘误订利科克执事年、卷末信件补杜波特署名。用[巴莱论文扉页](https://archive.org/details/BIUSante_TPAR1880x410/page/n0/mode/1up)、[非洲人物传记](https://dacb.org/stories/sierra-leone/may-joseph/)及《伦敦公报》补任职、教育、家庭与著作，后出任命不提前。刘易斯出任市长年份的分歧未消。
 
 `organizations` 和 `milestones` 的 `sierra_leone_education.json` 另增两机构及三件事。用[利比里亚大学校史](https://ul.edu.lr/new/about-us/)区分首任校长就职与正式开课，布莱登的[就职演讲](https://archive.org/details/aimsmethodsoflib00blyd)只定演讲日期。弗里敦市议会[1899 年借款获准](https://archive.org/details/cu31924071240505/page/1632/mode/1up)不代表已借足款项。
+
+### 法属几内亚的地方首领、行政会和卫戍
+
+`guinea_administration.json` 按四专题新增 18 个组织或管辖机构、12 名人物、5 项军事与公务编制记录、7 条年表。沿用总督巴莱和海关负责人法默雄。以[法默雄原书](https://archive.org/details/noticesurlaguin00fameuoft/page/n123/mode/1up)、1900 年哥达年鉴、[法国国家档案馆努瓦罗档案](https://www.siv.archives-nationales.culture.gouv.fr/siv/NP/FRAN_NP_050573)及 1902 年 Petit 卷一追述对照。库斯蒂里耶代任期仅有后编历任表，职位与代任不相互覆盖。原苏丹辖地移交民政后仍留军官管辖，富塔贾隆地方首领的权力范围与行政区分列。
+
+两连未列实到人数，拉贝北部约百人属民兵分遣队。海关边防员不重计，政府船队与商业注册船、战斗舰队分列，克罗扎号之外的拟购轮船未作交付。1901 年司法改制不回填。

@@ -1,0 +1,140 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "以1900年官书第121至126及130至131页为准，军队、民兵、海关员额和政府船舶分开，各项均非逐日实点。",
+  "sources": {
+    "f121": "https://archive.org/details/noticesurlaguin00fameuoft/page/n124/mode/1up",
+    "f122": "https://archive.org/details/noticesurlaguin00fameuoft/page/n125/mode/1up",
+    "f125": "https://archive.org/details/noticesurlaguin00fameuoft/page/n128/mode/1up",
+    "f124": "https://archive.org/details/noticesurlaguin00fameuoft/page/n127/mode/1up",
+    "f126": "https://archive.org/details/noticesurlaguin00fameuoft/page/n129/mode/1up",
+    "f130": "https://archive.org/details/noticesurlaguin00fameuoft/page/n133/mode/1up",
+    "f131": "https://archive.org/details/noticesurlaguin00fameuoft/page/n134/mode/1up"
+  },
+  "source_notes_zh": "f加数字为法默雄《法属几内亚概况》1900年版印刷页，pet为Petit《法国殖民地》卷一1902年版，sa为E. Salesses《从科纳克里到尼日尔河》1899年刊本。",
+  "units": [
+    {
+      "unit_id": "unit:gn_tirailleurs_senegalais",
+      "name_zh": "几内亚塞内加尔步兵连",
+      "name_original": "Compagnie de tirailleurs sénégalais",
+      "kind": "regular",
+      "source_ids": [
+        "f121",
+        "f122",
+        "f125"
+      ],
+      "scope_zh": "科纳克里和瓦苏各设一岗，合属一连。瓦苏驻军中尉兼行政官，另配二级医师。",
+      "companies": 1,
+      "posts_original": [
+        "Conakry",
+        "Ouassou"
+      ],
+      "medical_service_id": "organization:gn_service_sante"
+    },
+    {
+      "unit_id": "unit:gn_tirailleurs_soudanais",
+      "name_zh": "上尼日尔苏丹步兵连",
+      "name_original": "Compagnie du régiment de tirailleurs soudanais",
+      "kind": "regular",
+      "source_ids": [
+        "f122"
+      ],
+      "scope_zh": "分驻上尼日尔各哨所。无各哨人数，不能据各区数目分配兵力。",
+      "companies": 1,
+      "region_original": "Haut Niger"
+    },
+    {
+      "unit_id": "unit:gn_milice",
+      "name_zh": "几内亚民兵队",
+      "name_original": "Corps de la milice",
+      "kind": "constabulary",
+      "source_ids": [
+        "f122",
+        "f124"
+      ],
+      "scope_zh": "步兵中尉兼二等督察。全辖分驻各区，拉贝北部约百人是其中一支分遣队。",
+      "organization_id": "organization:gn_milice",
+      "reported_personnel": {
+        "lieutenant_inspecteur": 1,
+        "gardes_principaux_europeens": 2,
+        "sous_officiers_et_hommes_de_troupe_indigenes": 168
+      },
+      "included_detachments": [
+        {
+          "subregion_id": "aof_438_labe",
+          "place_original": "nord du Labé",
+          "approx_persons": 100
+        }
+      ]
+    },
+    {
+      "unit_id": "unit:gn_customs_guard",
+      "name_zh": "几内亚海关边防勤务",
+      "name_original": "Service des douanes",
+      "kind": "customs_border_police",
+      "source_ids": [
+        "f125",
+        "f126"
+      ],
+      "scope_zh": "海关整项员额按原表职类列出，边防员在内，未另入民兵。关卡兼办征收及邮政。葡属几内亚内陆方向区段尚待设置。",
+      "organization_id": "organization:gn_douanes",
+      "reported_personnel": {
+        "vérificateur chef de service": 1,
+        "sous-officiers et préposés du cadre métropolitain": 26,
+        "sous-officiers et préposés du cadre indigène": 24,
+        "matelots": 55,
+        "gardes-frontières": 64
+      },
+      "sections": [
+        {
+          "place_original": "Victoria",
+          "posts": 2
+        },
+        {
+          "place_original": "Boffa",
+          "posts": 3
+        },
+        {
+          "place_original": "Dubréka",
+          "posts": 3
+        },
+        {
+          "place_original": "Benty",
+          "sea_posts": 5,
+          "land_posts": 5
+        },
+        {
+          "place_original": "Hérimakono",
+          "land_posts": 6
+        }
+      ]
+    },
+    {
+      "unit_id": "unit:gn_marine_locale",
+      "name_zh": "几内亚政府船队",
+      "name_original": "Marine locale",
+      "kind": "public_transport",
+      "source_ids": [
+        "f130",
+        "f131"
+      ],
+      "scope_zh": "公务船，未列入战斗舰队。另有数目未详的驳船和沿岸船。采购新船仅在交涉，无法推知是否成交或取代旧船。",
+      "organization_id": "organization:gn_marine_locale",
+      "vessels": [
+        {
+          "vessel_id": "vessel:gn_crozat",
+          "name_original": "Crozat",
+          "type_original": "ancien remorqueur",
+          "status_zh": "由旧拖船改装的蒸汽船，久用失修，载量不足。"
+        }
+      ],
+      "planned_purchase": {
+        "status": "negotiation",
+        "minimum_cargo_tonnes": 75,
+        "approx_passengers": 15,
+        "proposed_frequency_zh": "至少每月一次河道班次"
+      }
+    }
+  ]
+}

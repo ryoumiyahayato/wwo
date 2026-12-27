@@ -1,0 +1,133 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "法令、直接管理和生效日分列。1901年司法改制仅作后续。",
+  "sources": {
+    "f35": "https://archive.org/details/noticesurlaguin00fameuoft/page/n38/mode/1up",
+    "f22": "https://archive.org/details/noticesurlaguin00fameuoft/page/n25/mode/1up",
+    "pet663": "https://archive.org/details/lescoloniesfranc01peti/page/663/mode/1up",
+    "lab": "https://en.wikipedia.org/wiki/Bokar_Biro_Barry",
+    "pet664": "https://archive.org/details/lescoloniesfranc01peti/page/664/mode/1up",
+    "gndec": "https://archive.org/details/lehautsngaletni00afrigoog/page/91/mode/1up",
+    "f120": "https://archive.org/details/noticesurlaguin00fameuoft/page/n123/mode/1up",
+    "pet666": "https://archive.org/details/lescoloniesfranc01peti/page/666/mode/1up",
+    "f121": "https://archive.org/details/noticesurlaguin00fameuoft/page/n124/mode/1up",
+    "f122": "https://archive.org/details/noticesurlaguin00fameuoft/page/n125/mode/1up",
+    "pet667": "https://archive.org/details/lescoloniesfranc01peti/page/667/mode/1up"
+  },
+  "source_notes_zh": "f加数字为法默雄《法属几内亚概况》1900年版印刷页，pet为Petit《法国殖民地》卷一1902年版，sa为E. Salesses《从科纳克里到尼日尔河》1899年刊本。",
+  "records": [
+    {
+      "record_id": "history:gn_resident_dinguiraye",
+      "name_zh": "丁吉拉耶派驻扎官",
+      "stage": "resident_sent",
+      "organization_ids": [
+        "organization:gn_dinguiraye_tall"
+      ],
+      "person_ids": [
+        "person:historical_maki_tall"
+      ],
+      "scope_zh": "当地首领尚未被免。",
+      "source_ids": [
+        "f35"
+      ],
+      "date": "1896-01-05"
+    },
+    {
+      "record_id": "history:gn_poredaka",
+      "name_zh": "波雷达卡之战",
+      "stage": "battle",
+      "organization_ids": [],
+      "person_ids": [
+        "person:historical_bokar_biro"
+      ],
+      "scope_zh": "法国军队战胜博卡尔·比罗所部。战斗确日及其身亡先后见人物记录，未将法方叙述作为双方损失统计。",
+      "source_ids": [
+        "f22",
+        "pet663",
+        "lab"
+      ],
+      "date": "1896-11"
+    },
+    {
+      "record_id": "history:gn_diwals",
+      "name_zh": "廷博阿尔马米辖权收缩",
+      "stage": "jurisdiction_reduced",
+      "organization_ids": [
+        "organization:gn_almamy_timbo",
+        "organization:gn_labe_chefferie"
+      ],
+      "person_ids": [],
+      "scope_zh": "当地首领的节制范围减至廷博、布里亚、科伦。拉贝等地脱离其管辖。",
+      "source_ids": [
+        "f22",
+        "pet664"
+      ],
+      "date": "1898"
+    },
+    {
+      "record_id": "history:gn_maki_tall_removed",
+      "name_zh": "丁吉拉耶改由区长直管",
+      "stage": "local_rule_ended",
+      "organization_ids": [
+        "organization:gn_dinguiraye_tall"
+      ],
+      "person_ids": [
+        "person:historical_maki_tall"
+      ],
+      "scope_zh": "区长直接治理早于该区改属法属几内亚。",
+      "source_ids": [
+        "f35",
+        "gndec"
+      ],
+      "date": "1899-04"
+    },
+    {
+      "record_id": "history:gn_council_merchants",
+      "name_zh": "几内亚行政会增设商人代表席",
+      "stage": "decree",
+      "organization_ids": [
+        "organization:gn_conseil"
+      ],
+      "person_ids": [],
+      "scope_zh": "十月法令将商人席位增加一名，达到三名。与同月划转原苏丹各区的法令分别记载。",
+      "source_ids": [
+        "f120",
+        "pet666"
+      ],
+      "date": "1899-10"
+    },
+    {
+      "record_id": "history:gn_siguiri_command",
+      "name_zh": "锡吉里等区民政划入法属几内亚",
+      "stage": "administrative_transfer",
+      "organization_ids": [
+        "organization:gn_siguiri_commandement"
+      ],
+      "person_ids": [],
+      "scope_zh": "依1899年10月17日法令划归，区署继续由军官管理。法令日期与生效日期沿用地理专题。",
+      "source_ids": [
+        "gndec",
+        "f121",
+        "f122"
+      ],
+      "date": "1900-01-01",
+      "related_table": "geography/west_africa_transfers.tsv"
+    },
+    {
+      "record_id": "history:gn_judicial_reform",
+      "name_zh": "几内亚等地法院制度改组",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:gn_tribunal_paix"
+      ],
+      "person_ids": [],
+      "scope_zh": "新设首府初审法院，跨殖民地上诉归班热维尔高等法院，不能替代元旦的治安法院与本地上诉机关。",
+      "source_ids": [
+        "pet667"
+      ],
+      "date": "1901-08-06"
+    }
+  ]
+}

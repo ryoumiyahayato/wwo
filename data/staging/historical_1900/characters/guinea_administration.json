@@ -1,0 +1,281 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "结合1899至1900年官书、法国国家档案馆与国家图书馆、几内亚史料及多语传记。既有人物巴莱与法默雄分别沿用旧键。",
+  "sources": {
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/781/mode/1up",
+    "f119": "https://archive.org/details/noticesurlaguin00fameuoft/page/n122/mode/1up",
+    "f120": "https://archive.org/details/noticesurlaguin00fameuoft/page/n123/mode/1up",
+    "sa374": "https://archive.org/details/deconakryauniger00sale/page/374/mode/1up",
+    "govgs": "https://www.worldstatesmen.org/Guinea.html",
+    "govgn3": "https://fr.wikipedia.org/wiki/Ernest_Noirot",
+    "govgn3_2": "https://data.bnf.fr/ark:/12148/cb13090482q",
+    "govgn3_3": "https://www.siv.archives-nationales.culture.gouv.fr/siv/NP/FRAN_NP_050573",
+    "afh_1": "https://www.senat.fr/senateur-3eme-republique/bayol_jean_marie0328r3.html",
+    "sa380": "https://archive.org/details/deconakryauniger00sale/page/380/mode/1up",
+    "sa402": "https://archive.org/details/deconakryauniger00sale/page/402/mode/1up",
+    "pet657": "https://archive.org/details/lescoloniesfranc01peti/page/657/mode/1up",
+    "pet672": "https://archive.org/details/lescoloniesfranc01peti/page/672/mode/1up",
+    "traverslefoutadi00noir": "https://archive.org/details/traverslefoutadi00noir",
+    "govgn5": "https://fr.wikipedia.org/wiki/Charles-Henri_Pob%C3%A9guin",
+    "govgn5_1": "https://kiki.huh.harvard.edu/databases/botanist_search.php?mode=details&id=20442",
+    "govgn5_5": "https://data.bnf.fr/ark:/12148/cb152889724",
+    "f121": "https://archive.org/details/noticesurlaguin00fameuoft/page/n124/mode/1up",
+    "pet667": "https://archive.org/details/lescoloniesfranc01peti/page/667/mode/1up",
+    "afh": "https://fr.wikipedia.org/wiki/Jean-Marie_Bayol",
+    "fame": "https://archive.org/details/noticesurlaguin00fameuoft",
+    "f22": "https://archive.org/details/noticesurlaguin00fameuoft/page/n25/mode/1up",
+    "pet664": "https://archive.org/details/lescoloniesfranc01peti/page/664/mode/1up",
+    "f21": "https://archive.org/details/noticesurlaguin00fameuoft/page/n24/mode/1up",
+    "pet663": "https://archive.org/details/lescoloniesfranc01peti/page/663/mode/1up",
+    "lab": "https://en.wikipedia.org/wiki/Bokar_Biro_Barry",
+    "afb": "https://fr.wikipedia.org/wiki/Bokar_Biro",
+    "afl": "https://fr.wikipedia.org/wiki/Alfa_Yaya_Diallo",
+    "afl_0": "https://www.webguinee.net/bibliotheque/archives/rechAfric/1963/2-3/AYHymneNational.html",
+    "lah": "https://en.wikipedia.org/wiki/Alfa_Yaya",
+    "aec": "https://en.wikipedia.org/wiki/Imamate_of_Futa_Jallon",
+    "f35": "https://archive.org/details/noticesurlaguin00fameuoft/page/n38/mode/1up",
+    "lai": "https://en.wikipedia.org/wiki/Aguibou_Tall",
+    "sa379": "https://archive.org/details/deconakryauniger00sale/page/379/mode/1up",
+    "f122": "https://archive.org/details/noticesurlaguin00fameuoft/page/n125/mode/1up"
+  },
+  "source_notes_zh": "f加数字为法默雄《法属几内亚概况》1900年版印刷页，pet为Petit《法国殖民地》卷一1902年版，sa为E. Salesses《从科纳克里到尼日尔河》1899年刊本。",
+  "people": [
+    {
+      "person_id": "person:historical_gn_cousturier",
+      "name_zh": "库斯蒂里耶",
+      "name_original": "Cousturier",
+      "career_to_opening_zh": "哥达年鉴列法属几内亚秘书长。萨莱斯亦记其协助巴莱治理科纳克里。",
+      "source_ids": [
+        "gotha",
+        "f119",
+        "f120",
+        "sa374",
+        "govgs"
+      ],
+      "related_organization_ids": [
+        "organization:gn_gouvernement",
+        "organization:gn_secretariat_general",
+        "organization:gn_conseil"
+      ],
+      "reported_full_name": "Paul Jean François Cousturier",
+      "reported_birth_year": 1849,
+      "reported_death_year": 1921,
+      "acting_from_reported": "1898-06-21",
+      "post_opening_acting_until_reported": "1900-04-12",
+      "identity_note_zh": "全名、年份及代任日期仅取历任表，未与插画家Paul de Sémant或其他同姓者拼接。"
+    },
+    {
+      "person_id": "person:historical_ernest_noirot",
+      "name_zh": "欧内斯特·努瓦罗",
+      "name_original": "Jean-Baptiste Ernest Noirot",
+      "career_to_opening_zh": "曾为喜剧演员。1881年以画师、摄影师随巴约尔考察富塔贾隆。1883年起在塞内加尔达加纳等地任职，1887年代表塞内加尔参加殖民展览会。1890至1896年任西内萨卢姆行政官，1897年转富塔贾隆。1898年萨莱斯在廷博与其会面。",
+      "source_ids": [
+        "govgn3",
+        "govgn3_2",
+        "govgn3_3",
+        "afh_1",
+        "sa380",
+        "sa402",
+        "pet657",
+        "pet672",
+        "traverslefoutadi00noir"
+      ],
+      "related_organization_ids": [
+        "organization:gn_fouta"
+      ],
+      "deathplace_original": "Bourbonne-les-Bains",
+      "birthplace_reports": {
+        "govgn3": "Bourbonne-les-Bains",
+        "govgn3_2": "Paris"
+      },
+      "work_original": "À travers le Fouta-Diallon et le Bambouc",
+      "post_opening_zh": "法国国家档案馆148AP人物说明记其富塔贾隆职务至1900年，1901至1905年任几内亚当地事务主管。",
+      "birth_date": "1851-08-18",
+      "death_date": "1913-12-28"
+    },
+    {
+      "person_id": "person:historical_henri_pobeguin",
+      "name_zh": "亨利·波贝甘",
+      "name_original": "Charles-Henri-Olivier Pobéguin",
+      "career_to_opening_zh": "18岁入伍，曾驻阿尔及利亚。退役后在巴黎学习测量。1886年参与洛安戈至布拉柴维尔铁路勘查，后在刚果、象牙海岸和大科摩罗任行政职并测绘、采集标本。法文传记记1899年10月获任廷博区长。",
+      "source_ids": [
+        "govgn5",
+        "govgn5_1",
+        "govgn5_5",
+        "f121",
+        "pet667"
+      ],
+      "related_organization_ids": [
+        "organization:gn_timbo"
+      ],
+      "family_zh": "父奥利维耶·让·波贝甘为步兵军人，母玛蒂尔德·安德烈。本人是家中长子。",
+      "alias_original": "Henri Pobéguin",
+      "birthplace_reports": {
+        "govgn5": "Valence, Drôme",
+        "govgn5_5": "Paris"
+      },
+      "deathplace_reports": {
+        "govgn5": "La Varenne-Saint-Hilaire",
+        "govgn5_5": "Paris"
+      },
+      "appointment_scope_zh": "区长任命月仅据法文传记。法国国家图书馆及哈佛标本馆支持人物身份，不证明到任日期。",
+      "birth_date": "1856-02-26",
+      "death_date": "1951-06-25"
+    },
+    {
+      "person_id": "person:historical_jean_marie_bayol",
+      "name_zh": "让·马里·巴约尔",
+      "name_original": "Jean-Marie Bayol",
+      "career_to_opening_zh": "海军医师，1875至1876年乘金星号考察西非海岸。1881年率比耶、穆斯捷、努瓦罗赴富塔贾隆与班布克。1883年10月12日任南河地区副总督，后主持科纳克里城市规划，参与达荷美外交及英法边界事务。1898年当选罗讷河口省议员。",
+      "source_ids": [
+        "afh",
+        "afh_1",
+        "pet657",
+        "govgn3_3"
+      ],
+      "related_organization_ids": [],
+      "birthplace_original": "Eyguières",
+      "deathplace_original": "Paris",
+      "education_zh": "在蒙彼利埃学医，1874年取得医学博士资格。",
+      "source_note_zh": "法国参议院传记中进入海军医疗部门年份印成1969，未以推定年份改填。",
+      "post_opening_zh": "1903年1月4日当选参议员。",
+      "birth_date": "1849-12-24",
+      "death_date": "1905-10-03"
+    },
+    {
+      "person_id": "person:historical_victor_gaboriaud",
+      "name_zh": "维克托·加博里奥",
+      "name_original": "Victor Gaboriaud",
+      "source_ids": [
+        "fame",
+        "pet657"
+      ],
+      "related_organization_ids": [
+        "organization:gn_exposition_1900"
+      ],
+      "reported_role_zh": "1900年书名页列殖民地最高委员会民选代表、几内亚博览会委员和评委。",
+      "identity_note_zh": "Petit 657页另载1881年奉桑德瓦尔之命赴富塔贾隆的Gaboriaud，仅凭姓氏不并作履历。"
+    },
+    {
+      "person_id": "person:historical_gn_baba_alimou",
+      "name_zh": "巴巴·阿利穆",
+      "name_original": "Baba-Alimou",
+      "career_to_opening_zh": "法默雄列为当时的阿尔马米，权限限于廷博附近三省。",
+      "source_ids": [
+        "f22",
+        "pet664"
+      ],
+      "related_organization_ids": [
+        "organization:gn_almamy_timbo"
+      ],
+      "father_id": "person:historical_gn_sori_illely",
+      "identity_note_zh": "与拉贝后继者Alfa Alimou仅音近，不据此合并。"
+    },
+    {
+      "person_id": "person:historical_gn_sori_illely",
+      "name_zh": "索里·伊莱利",
+      "name_original": "Sori-Illély",
+      "career_to_opening_zh": "博卡尔·比罗在波雷达卡战败后，其对手索里·伊莱利获法国当局任命为阿尔马米，后遭博卡尔·比罗之子杀害。",
+      "source_ids": [
+        "f22"
+      ],
+      "related_organization_ids": [
+        "organization:gn_almamy_timbo"
+      ],
+      "alias_original": "Sory-Illély",
+      "son_id": "person:historical_gn_baba_alimou",
+      "opening_status": "deceased"
+    },
+    {
+      "person_id": "person:historical_bokar_biro",
+      "name_zh": "博卡尔·比罗·巴里",
+      "name_original": "Bokar Biro Barry",
+      "career_to_opening_zh": "索里亚派领袖，以廷博为权力中心。1896年与法国军队作战，败于波雷达卡，旋即身亡。",
+      "source_ids": [
+        "f21",
+        "f22",
+        "pet663",
+        "lab",
+        "afb"
+      ],
+      "related_organization_ids": [],
+      "death_month": "1896-11",
+      "alias_original": "Boubacar Biro",
+      "source_difference_zh": "英语条目首段作11月13日阵亡，Petit第663页记14日战败逃离，法默雄第22页称两日后被追杀。无确日。"
+    },
+    {
+      "person_id": "person:historical_gn_alfa_yaya",
+      "name_zh": "阿尔法·亚亚·迪亚洛",
+      "name_original": "Alfa Yaya Diallo",
+      "career_to_opening_zh": "拉贝首领。法军击败富塔贾隆后，他取得直接与法国当局联系的地位，脱离廷博阿尔马米的节制。",
+      "source_ids": [
+        "f21",
+        "f22",
+        "pet664",
+        "afl",
+        "afl_0",
+        "lah",
+        "aec"
+      ],
+      "related_organization_ids": [
+        "organization:gn_labe_chefferie"
+      ],
+      "alias_original": "Alpha Yaya Diallo",
+      "family_zh": "父阿尔法·易卜拉欣·迪亚洛曾为拉贝首领。",
+      "birthplace_reported": "Fulamori",
+      "birth_date_note_zh": "法文条目称1830年，英传仅记19世纪中叶，不定生年。",
+      "death_date_reports": {
+        "afl": "1912-10-10",
+        "lah": "1912-08-10"
+      },
+      "post_opening_zh": "1905年遭殖民当局放逐至达荷美。1910年返乡后再次被捕，死于埃蒂安港。"
+    },
+    {
+      "person_id": "person:historical_aguibou_tall",
+      "name_zh": "阿吉布·塔尔",
+      "name_original": "Aguibou Tall",
+      "career_to_opening_zh": "奥马尔·塔尔之子，曾治理丁吉拉耶，后与法国军队合作，1893年任马西纳统治者。",
+      "source_ids": [
+        "f35",
+        "lai"
+      ],
+      "related_organization_ids": [
+        "organization:gn_dinguiraye_tall"
+      ],
+      "son_id": "person:historical_maki_tall",
+      "source_difference_zh": "法默雄记1892年获选接替兄长在尼奥罗的地位，英文传记称未能在当地继位，不能作到任记录。"
+    },
+    {
+      "person_id": "person:historical_maki_tall",
+      "name_zh": "马基·塔尔",
+      "name_original": "Maki-Tall",
+      "career_to_opening_zh": "继父亲治理丁吉拉耶。法国于1896年1月5日派驻扎官，1899年4月免去马基职务并送往巴马科监视。",
+      "source_ids": [
+        "f35"
+      ],
+      "related_organization_ids": [
+        "organization:gn_dinguiraye_tall"
+      ],
+      "father_id": "person:historical_aguibou_tall",
+      "removed_month": "1899-04",
+      "subregion_id": "aof_438_dinguiray"
+    },
+    {
+      "person_id": "person:historical_gn_franceries",
+      "name_zh": "弗朗瑟里",
+      "name_original": "Franceries",
+      "career_to_opening_zh": "1898年1月1日任库鲁萨区长，军衔上尉，接待萨莱斯勘测队。",
+      "source_ids": [
+        "sa379",
+        "f122"
+      ],
+      "related_organization_ids": [
+        "organization:gn_siguiri_commandement"
+      ],
+      "subregion_id": "aof_438_kouroussa",
+      "role_limit_zh": "属划归几内亚前的原区职务，按后来辖属关系索引，非1900年在任证明。"
+    }
+  ]
+}

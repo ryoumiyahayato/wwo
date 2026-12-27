@@ -1,0 +1,366 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "总督、地方首领和军官任区长分列。行政会列法定席位。地方首领辖地只用来关联人物与职务，不生成政体。",
+  "sources": {
+    "f119": "https://archive.org/details/noticesurlaguin00fameuoft/page/n122/mode/1up",
+    "f120": "https://archive.org/details/noticesurlaguin00fameuoft/page/n123/mode/1up",
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/781/mode/1up",
+    "pet666": "https://archive.org/details/lescoloniesfranc01peti/page/666/mode/1up",
+    "govgs": "https://www.worldstatesmen.org/Guinea.html",
+    "sa374": "https://archive.org/details/deconakryauniger00sale/page/374/mode/1up",
+    "f121": "https://archive.org/details/noticesurlaguin00fameuoft/page/n124/mode/1up",
+    "f122": "https://archive.org/details/noticesurlaguin00fameuoft/page/n125/mode/1up",
+    "pet667": "https://archive.org/details/lescoloniesfranc01peti/page/667/mode/1up",
+    "gndec": "https://archive.org/details/lehautsngaletni00afrigoog/page/91/mode/1up",
+    "sa380": "https://archive.org/details/deconakryauniger00sale/page/380/mode/1up",
+    "sa402": "https://archive.org/details/deconakryauniger00sale/page/402/mode/1up",
+    "govgn3_3": "https://www.siv.archives-nationales.culture.gouv.fr/siv/NP/FRAN_NP_050573",
+    "govgn5": "https://fr.wikipedia.org/wiki/Charles-Henri_Pob%C3%A9guin",
+    "f22": "https://archive.org/details/noticesurlaguin00fameuoft/page/n25/mode/1up",
+    "pet663": "https://archive.org/details/lescoloniesfranc01peti/page/663/mode/1up",
+    "pet664": "https://archive.org/details/lescoloniesfranc01peti/page/664/mode/1up",
+    "f21": "https://archive.org/details/noticesurlaguin00fameuoft/page/n24/mode/1up",
+    "lah": "https://en.wikipedia.org/wiki/Alfa_Yaya",
+    "aec": "https://en.wikipedia.org/wiki/Imamate_of_Futa_Jallon",
+    "f34": "https://archive.org/details/noticesurlaguin00fameuoft/page/n37/mode/1up",
+    "f35": "https://archive.org/details/noticesurlaguin00fameuoft/page/n38/mode/1up",
+    "lai": "https://en.wikipedia.org/wiki/Aguibou_Tall",
+    "f124": "https://archive.org/details/noticesurlaguin00fameuoft/page/n127/mode/1up",
+    "f125": "https://archive.org/details/noticesurlaguin00fameuoft/page/n128/mode/1up",
+    "f130": "https://archive.org/details/noticesurlaguin00fameuoft/page/n133/mode/1up",
+    "f131": "https://archive.org/details/noticesurlaguin00fameuoft/page/n134/mode/1up",
+    "fame": "https://archive.org/details/noticesurlaguin00fameuoft"
+  },
+  "source_notes_zh": "f加数字为法默雄《法属几内亚概况》1900年版印刷页，pet为Petit《法国殖民地》卷一1902年版，sa为E. Salesses《从科纳克里到尼日尔河》1899年刊本。",
+  "district_correspondence": {
+    "source_ids": [
+      "f121",
+      "f122",
+      "pet667"
+    ],
+    "coastal_centres": {
+      "aof_438_rio_nunez": "Boké",
+      "aof_438_rio_pongo": "Boffa",
+      "aof_438_konakry_dubreka": "Conakry",
+      "aof_438_mellacoree": "Benty"
+    },
+    "upland_cercles": [
+      {
+        "name_original": "Friguiagbé",
+        "included_provinces_original": [
+          "Kanéa",
+          "Labaya",
+          "Kinsam"
+        ],
+        "partial_statistical_scope": "aof_438_canea"
+      },
+      {
+        "name_original": "Ouassou",
+        "included_provinces_original": [
+          "Tamisso",
+          "Cokounia"
+        ],
+        "partial_statistical_scope": "aof_438_tamisso"
+      }
+    ],
+    "niger_preexisting": "aof_438_farana",
+    "limits_zh": "杜布雷卡仍有行政官，区治已移科纳克里。卡内亚和塔米索人口统计地域仅局部对应两山地区。法拉纳先已设区，不与新附六地合并。"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:gn_gouvernement",
+      "name_zh": "法属几内亚总督署",
+      "name_original": "Gouvernement de la Guinée française",
+      "kind": "colonial_administration",
+      "source_ids": [
+        "f119",
+        "f120",
+        "gotha",
+        "pet666",
+        "govgs",
+        "sa374"
+      ],
+      "scope_zh": "总督署隶属殖民行政体系。1900年哥达年鉴列总督巴莱、秘书长库斯蒂里耶。总督离境时由秘书长代理，法定职务与当日实际履职分列。",
+      "nominal_governor_id": "person:historical_noel_ballay",
+      "secretary_general_id": "person:historical_gn_cousturier",
+      "reported_acting_governor_id": "person:historical_gn_cousturier",
+      "acting_evidence_zh": "代理日期依World Statesmen的分段表，未获当日署理命令。",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_conseil",
+      "name_zh": "法属几内亚行政会",
+      "name_original": "Conseil d’administration",
+      "kind": "administrative_council",
+      "source_ids": [
+        "f120",
+        "pet666"
+      ],
+      "scope_zh": "总督兼主席，另有秘书长、海关主管、一名科长或行政官、三名商人。重大事务及预算由总督在行政会内作出决定。总督署秘书处主任兼档案秘书，无据增计表决席。",
+      "parent_id": "organization:gn_gouvernement",
+      "seat_rule_month": "1899-10",
+      "seats": {
+        "governor_president": 1,
+        "secretary_general": 1,
+        "customs_head": 1,
+        "bureau_head_or_administrator": 1,
+        "merchants": 3
+      },
+      "role_link_zh": "海关席与Famechon职务相符，不视为当日到会签名。",
+      "customs_organization_id": "organization:gn_douanes",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_secretariat_gouvernement",
+      "name_zh": "几内亚总督署秘书处",
+      "name_original": "Secrétariat du gouvernement",
+      "kind": "secretariat",
+      "source_ids": [
+        "f120",
+        "pet666"
+      ],
+      "scope_zh": "主任为殖民行政官，兼行政会档案秘书。",
+      "parent_id": "organization:gn_gouvernement",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_secretariat_general",
+      "name_zh": "几内亚秘书长公署",
+      "name_original": "Secrétariat général",
+      "kind": "secretariat",
+      "source_ids": [
+        "f119",
+        "f120",
+        "f121",
+        "pet666",
+        "gotha"
+      ],
+      "scope_zh": "审理各区特别代理人员的账目、办理支出与物资账务。部分地区的特别代理由海关人员兼任。",
+      "parent_id": "organization:gn_gouvernement",
+      "head_id": "person:historical_gn_cousturier",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_tribunal_paix",
+      "name_zh": "科纳克里治安法院",
+      "name_original": "Tribunal de paix à compétence étendue",
+      "kind": "court",
+      "source_ids": [
+        "f122",
+        "pet667"
+      ],
+      "scope_zh": "依1892年制度兼理治安与轻罪，管辖全境，行政官常兼法官，另有书记兼公证人。1901年8月6日改制不提前。",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_cour_appel",
+      "name_zh": "几内亚上诉法院",
+      "name_original": "Cour d’appel",
+      "kind": "court",
+      "source_ids": [
+        "f122",
+        "pet667"
+      ],
+      "scope_zh": "总督任庭长，另有两名任法官的公务员。与1901年新制班热维尔上级法院分开。",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_cour_assises",
+      "name_zh": "几内亚重罪法庭",
+      "name_original": "Cour d’assises",
+      "kind": "court",
+      "source_ids": [
+        "f122"
+      ],
+      "scope_zh": "总督主持，另有两名公务员任法官。原书另记陪审员二人。",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_police_conakry",
+      "name_zh": "科纳克里警务专员署",
+      "name_original": "Commissariat de police de Conakry",
+      "kind": "civil_police",
+      "source_ids": [
+        "f122"
+      ],
+      "scope_zh": "秘书长公署派一名职员任警务专员，同时在法院承担公诉职责。",
+      "seconded_from_id": "organization:gn_secretariat_general",
+      "related_organization_id": "organization:gn_tribunal_paix",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_siguiri_commandement",
+      "name_zh": "锡吉里地区指挥部",
+      "name_original": "Commandement de région à Siguiri",
+      "kind": "regional_command",
+      "source_ids": [
+        "f121",
+        "f122",
+        "gndec",
+        "pet667"
+      ],
+      "scope_zh": "上尼日尔河新划入地区暂留原区制。高级军官驻锡吉里，节制丁吉拉耶、库鲁萨、康康、基西杜古与贝拉的区长。民政划转不等同所有区已换任文官。",
+      "subordinate_subregion_ids": [
+        "aof_438_dinguiray",
+        "aof_438_kouroussa",
+        "aof_438_kankan",
+        "aof_438_kissidougou",
+        "aof_438_beyla"
+      ],
+      "related_table": "geography/west_africa_transfers.tsv",
+      "place_original": "Siguiri",
+      "subregion_id": "aof_438_siguiri"
+    },
+    {
+      "organization_id": "organization:gn_fouta",
+      "name_zh": "富塔贾隆行政署",
+      "name_original": "Administration du Fouta-Djalon",
+      "kind": "regional_administration",
+      "source_ids": [
+        "f121",
+        "pet667",
+        "sa380",
+        "sa402",
+        "govgn3_3"
+      ],
+      "scope_zh": "驻廷博的高级行政官权限及整个富塔贾隆。区划为廷博、拉贝、卡代。迁往富贡巴附近及增设布苏拉区仅见构想。",
+      "cercles_original": [
+        "Timbo",
+        "Labé",
+        "Kadé"
+      ],
+      "identity_limit_zh": "卡代未直接匹配人口表恩达马。",
+      "place_original": "Timbo",
+      "subregion_id": "aof_438_timbo"
+    },
+    {
+      "organization_id": "organization:gn_timbo",
+      "name_zh": "廷博区署",
+      "name_original": "Cercle de Timbo",
+      "kind": "district_administration",
+      "source_ids": [
+        "f121",
+        "pet667",
+        "govgn5"
+      ],
+      "scope_zh": "廷博为当地行政区，同时是富塔高级行政官驻地。1900年村镇领袖、区长与辖全区的上级行政官分列。",
+      "parent_id": "organization:gn_fouta",
+      "place_original": "Timbo",
+      "subregion_id": "aof_438_timbo"
+    },
+    {
+      "organization_id": "organization:gn_almamy_timbo",
+      "name_zh": "廷博阿尔马米辖下诸省",
+      "name_original": "Autorité de l’almamy à Timbo",
+      "kind": "local_ruler_authority",
+      "source_ids": [
+        "f22",
+        "pet663",
+        "pet664"
+      ],
+      "scope_zh": "阿尔马米保留对廷博、布里亚和科伦三省首领的权力，辖境已不包括拉贝。",
+      "reported_holder_id": "person:historical_gn_baba_alimou",
+      "diwals_original": [
+        "Timbo",
+        "Bouria",
+        "Kolen"
+      ],
+      "place_original": "Timbo",
+      "subregion_id": "aof_438_timbo"
+    },
+    {
+      "organization_id": "organization:gn_labe_chefferie",
+      "name_zh": "拉贝首领辖地",
+      "name_original": "Diwal du Labé",
+      "kind": "local_ruler_authority",
+      "source_ids": [
+        "f21",
+        "f22",
+        "pet664",
+        "lah",
+        "aec"
+      ],
+      "scope_zh": "拉贝独立于廷博阿尔马米的指挥。原辖境后分拉贝、卡代两个殖民行政区，不能将当地首领的权力等同两区行政官。",
+      "reported_holder_id": "person:historical_gn_alfa_yaya",
+      "place_original": "Labé",
+      "subregion_id": "aof_438_labe"
+    },
+    {
+      "organization_id": "organization:gn_dinguiraye_tall",
+      "name_zh": "丁吉拉耶塔尔家族政权",
+      "name_original": "Dinguiraye sous les Tall",
+      "kind": "former_local_rule",
+      "source_ids": [
+        "f34",
+        "f35",
+        "lai"
+      ],
+      "scope_zh": "阿吉布之子马基继掌当地事务。驻扎官到任后仍存，1899年4月马基被免，此后由区长直接管理。",
+      "opening_status": "ended",
+      "former_holder_id": "person:historical_maki_tall",
+      "place_original": "Dinguiraye",
+      "subregion_id": "aof_438_dinguiray"
+    },
+    {
+      "organization_id": "organization:gn_milice",
+      "name_zh": "法属几内亚民兵队",
+      "name_original": "Corps de la milice",
+      "kind": "constabulary",
+      "source_ids": [
+        "f122",
+        "f124"
+      ],
+      "scope_zh": "各区分设小队，职责为维持秩序并执行行政官命令。人员口径见同名军事专题。",
+      "unit_id": "unit:gn_milice"
+    },
+    {
+      "organization_id": "organization:gn_service_sante",
+      "name_zh": "几内亚卫生处",
+      "name_original": "Service sanitaire",
+      "kind": "health_service",
+      "source_ids": [
+        "f125"
+      ],
+      "scope_zh": "科纳克里医院有一级医师和护理员各一，瓦苏步兵连和库鲁萨各驻二级医师一人。科纳克里新医院尚在兴建。",
+      "hospital_id": "organization:gn_conakry_hospital"
+    },
+    {
+      "organization_id": "organization:gn_marine_locale",
+      "name_zh": "几内亚地方船务处",
+      "name_original": "Marine locale",
+      "kind": "public_transport",
+      "source_ids": [
+        "f130",
+        "f131"
+      ],
+      "scope_zh": "殖民政府拥有驳船、沿岸船及旧蒸汽拖船。新船仍在洽购。政府船与港口登记的民船分开。",
+      "service_record_id": "unit:gn_marine_locale",
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    },
+    {
+      "organization_id": "organization:gn_exposition_1900",
+      "name_zh": "几内亚巴黎博览会地方委员会",
+      "name_original": "Comité local de l’Exposition",
+      "kind": "exhibition_committee",
+      "source_ids": [
+        "fame",
+        "f131"
+      ],
+      "scope_zh": "参与出版几内亚概况。封面另列殖民地最高委员会民选代表维克托·加博里奥为博览会委员。未据此推断其兼任地方委员会主席。",
+      "report_year": 1900,
+      "place_original": "Conakry",
+      "subregion_id": "aof_438_konakry_dubreka"
+    }
+  ]
+}
