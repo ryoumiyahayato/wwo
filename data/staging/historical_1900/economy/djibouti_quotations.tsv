@@ -1,0 +1,11 @@
+task_id	date_as_reported	place	commodity	minimum	maximum	unit	edition	printed_page	source
+cshapes_gw_522	1900-02-01	Djibouti	Moka	180		FRF_per_100kg	1900	58	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=74
+cshapes_gw_522	1900-02-01	Djibouti	Harrari	150	160	FRF_per_100kg	1900	58	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=74
+cshapes_gw_522	1900-02-01	Djibouti	Abyssin	90	110	FRF_per_100kg	1900	58	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=74
+cshapes_gw_522		Harrar	Abyssin	44	55	FRF_per_100kg	1900	58	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=74
+cshapes_gw_522		Harrar	Harrari	105	110	FRF_per_100kg	1900	58	https://archive.org/download/noticesurlactef00vigngoog/noticesurlactef00vigngoog.pdf#page=74
+cshapes_gw_522	1900-02-10	Djibouti	Moka	180		FRF_per_100kg	1900	64	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=72
+cshapes_gw_522	1900-02-10	Djibouti	Harrari	150	160	FRF_per_100kg	1900	64	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=72
+cshapes_gw_522	1900-02-10	Djibouti	Abyssin	90	110	FRF_per_100kg	1900	64	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=72
+cshapes_gw_522		Djibouti	coton écru	106	115	rupees_per_bale_of_25_pieces	1900	69	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=77
+cshapes_gw_522		Djibouti	coton écru	180	196	FRF_per_bale_of_25_pieces	1900	69	https://archive.org/download/IA41547226_0022/IA41547226_0022.pdf#page=77
