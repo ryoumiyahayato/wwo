@@ -1,0 +1,207 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "区分个人经营、商行合伙、贸易条件、殖民冲突及海损。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "hern4": "https://www.deutsche-biographie.de/gnd116744677.html#ndbcontent",
+    "nghr1": "https://de.wikipedia.org/wiki/Eduard_Hernsheim",
+    "mhlang": "https://archive.org/details/beitragzursprac00herngoog",
+    "mo17": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=17",
+    "mo89": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=89",
+    "ngjh": "https://de.wikipedia.org/wiki/Jaluit-Gesellschaft",
+    "ra203": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=221",
+    "mjc": "https://marshall.csu.edu.au/Marshalls/html/history/JaluitContract.html",
+    "mo127": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=127",
+    "mo128": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=128",
+    "mo129": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=129",
+    "ra93": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=111",
+    "mo41": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=41",
+    "mo133": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=133",
+    "mo134": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=134",
+    "ra177": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=195",
+    "ra205": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=223",
+    "ra204": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=222"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_hernsheim_firm",
+      "name_zh": "赫恩斯海姆兄弟合伙",
+      "stage": "partnership",
+      "organization_ids": [
+        "organization:hernsheim"
+      ],
+      "person_ids": [
+        "person:historical_franz_heinrich_ludwig_hernsheim",
+        "person:historical_eduard_ludwig_hernsheim"
+      ],
+      "scope_zh": "兄弟共同经营南海贸易。",
+      "source_ids": [
+        "hern4",
+        "nghr1"
+      ],
+      "date": "1875"
+    },
+    {
+      "record_id": "history:pg_hernsheim_lexicon_print",
+      "name_zh": "《马绍尔群岛语言论稿》出版",
+      "stage": "publication",
+      "organization_ids": [
+        "organization:fr_thiel_leipzig"
+      ],
+      "person_ids": [
+        "person:historical_franz_heinrich_ludwig_hernsheim"
+      ],
+      "scope_zh": "莱比锡出版，出版者序言署元旦，出版日未明。",
+      "source_ids": [
+        "mhlang"
+      ],
+      "date": "1880"
+    },
+    {
+      "record_id": "history:pg_mouton_move",
+      "name_zh": "穆通父子移居基尼古南",
+      "stage": "relocation",
+      "organization_ids": [
+        "organization:hernsheim"
+      ],
+      "person_ids": [
+        "person:historical_jean_baptiste_octave_mouton"
+      ],
+      "scope_zh": "依自述及编者注，与赫恩斯海姆订约后迁居。",
+      "source_ids": [
+        "mo17",
+        "mo89"
+      ],
+      "date": "1883-04"
+    },
+    {
+      "record_id": "history:pg_jaluit_firm",
+      "name_zh": "贾卢伊特公司成立",
+      "stage": "formation",
+      "organization_ids": [
+        "organization:jaluit_gesellschaft",
+        "organization:dhpg",
+        "organization:robertson_hernsheim"
+      ],
+      "person_ids": [
+        "person:historical_franz_heinrich_ludwig_hernsheim"
+      ],
+      "scope_zh": "合组范围限于部分岛群业务，马图皮和米奥科在1900年前后仍分别列名。",
+      "source_ids": [
+        "ngjh",
+        "hern4",
+        "nghr1",
+        "ra203"
+      ],
+      "date": "1887-12"
+    },
+    {
+      "record_id": "history:pg_jaluit_contract",
+      "name_zh": "贾卢伊特公司与帝国签约",
+      "stage": "agreement",
+      "organization_ids": [
+        "organization:jaluit_gesellschaft"
+      ],
+      "person_ids": [],
+      "scope_zh": "签于柏林，第12条约定帝国将普莱森特岛置于保护之下时协议随之适用。",
+      "source_ids": [
+        "mjc"
+      ],
+      "date": "1888-01-21",
+      "task_id": "gap:marshall"
+    },
+    {
+      "record_id": "history:pg_ral_1893",
+      "name_zh": "加泽尔半岛村民抵抗及公司镇压",
+      "stage": "armed_conflict",
+      "organization_ids": [
+        "organization:neu_guinea_compagnie",
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "person_ids": [
+        "person:historical_pg_paul_kolbe",
+        "person:historical_hubert_franz_geisler",
+        "person:historical_jean_baptiste_octave_mouton"
+      ],
+      "scope_zh": "穆通记自己、盖斯勒与科尔贝等参加行动。编者注将3至12月抵抗与拉卢姆占用村地等争端关联，另提雀鹰号水兵和炮击。免职的具体案由仍未证实。",
+      "source_ids": [
+        "mo127",
+        "mo128",
+        "mo129",
+        "ra93"
+      ],
+      "date": "1893"
+    },
+    {
+      "record_id": "history:pg_mouton_company",
+      "name_zh": "穆通与两名船长合伙经营",
+      "stage": "formation",
+      "organization_ids": [
+        "organization:pg_mouton"
+      ],
+      "person_ids": [
+        "person:historical_jean_baptiste_octave_mouton",
+        "person:historical_pg_captain_monrad",
+        "person:historical_pg_captain_rondahl"
+      ],
+      "scope_zh": "三人合伙约一年后隆达尔退出。穆通个人产业不作合伙财产。",
+      "source_ids": [
+        "mo41",
+        "mo133",
+        "mo134"
+      ],
+      "date": "1897"
+    },
+    {
+      "record_id": "history:pg_mouton_luangiua",
+      "name_zh": "穆通商行在卢安吉阿开展贸易",
+      "stage": "exchange",
+      "organization_ids": [
+        "organization:pg_mouton"
+      ],
+      "person_ids": [
+        "person:historical_ontong_java_uila",
+        "person:historical_jean_baptiste_octave_mouton",
+        "person:historical_pg_captain_monrad"
+      ],
+      "scope_zh": "当地居民拒绝出售土地，改由本地商人经营。地点为翁通爪哇，不是澳大利亚近海同名岛。",
+      "source_ids": [
+        "mo133"
+      ],
+      "approximate_year": 1897
+    },
+    {
+      "record_id": "history:pg_hernsheim_else",
+      "name_zh": "赫恩斯海姆商行埃尔泽号触礁",
+      "stage": "ship_loss",
+      "organization_ids": [
+        "organization:hernsheim"
+      ],
+      "person_ids": [],
+      "scope_zh": "帆船在阿德米勒尔蒂群岛搁浅，年报列作损失。",
+      "source_ids": [
+        "ra177"
+      ],
+      "date": "1899-03",
+      "vessel_original": "Else"
+    },
+    {
+      "record_id": "history:pg_forsayth_nukumanu",
+      "name_zh": "福赛思商行努库马努号搁浅",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:ee_forsayth"
+      ],
+      "person_ids": [],
+      "scope_zh": "在凯拉瓦拉岛外搁浅。4月调查未列具体船名，不能推定对应吨位。",
+      "source_ids": [
+        "ra205",
+        "ra204"
+      ],
+      "date": "1900-06",
+      "vessel_original": "Nukumanu"
+    }
+  ]
+}

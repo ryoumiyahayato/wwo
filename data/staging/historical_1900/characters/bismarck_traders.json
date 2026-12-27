@@ -1,0 +1,203 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "mo加数字指Peter Biskup编《The New Guinea Memoirs of Jean Baptiste Octave Mouton》1974年本PDF页序。编者引言、注及穆通本人回忆并读；赫恩斯海姆兄弟据德国传记辞典、1880年论稿及贸易年报。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "mo17": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=17",
+    "mo18": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=18",
+    "mo19": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=19",
+    "mo40": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=40",
+    "mo41": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=41",
+    "mo48": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=48",
+    "mo89": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=89",
+    "mo133": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=133",
+    "mo134": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=134",
+    "ra202": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=220",
+    "ra177": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=195",
+    "ra204": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=222",
+    "mo126": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=126",
+    "hedu": "https://www.deutsche-biographie.de/sfz30205.html",
+    "hern4": "https://www.deutsche-biographie.de/gnd116744677.html#ndbcontent",
+    "nghr1": "https://de.wikipedia.org/wiki/Eduard_Hernsheim",
+    "mhlang": "https://archive.org/details/beitragzursprac00herngoog",
+    "ngjh": "https://de.wikipedia.org/wiki/Jaluit-Gesellschaft",
+    "mjc": "https://marshall.csu.edu.au/Marshalls/html/history/JaluitContract.html"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_jean_baptiste_octave_mouton",
+      "name_zh": "让-巴蒂斯特·奥克塔夫·穆通",
+      "name_original": "Jean Baptiste Octave Mouton",
+      "related_organization_ids": [
+        "organization:pg_kinigunan",
+        "organization:pg_mouton_store",
+        "organization:pg_mouton",
+        "organization:hernsheim",
+        "organization:pg_dhpg_mioko",
+        "organization:pg_sacred_heart_mission",
+        "organization:burns_philp"
+      ],
+      "career_to_opening_zh": "父为旅行推销员，幼时常随祖母生活。在沙特利诺、弗莱讷及尼韦勒读书，约十一岁辍学，学习理发和剧院假发制作。1881年8月随父到新爱尔兰岛。父子先为法雷尔和埃玛收购椰干，1883年转为赫恩斯海姆商行经营。父亲1888年去世后与米奥科分行签约，1891年开始种椰，后通过传教团向悉尼采购，向伯恩斯菲尔普公司出售椰干。1897年与两名船长合组商行。",
+      "source_ids": [
+        "mo17",
+        "mo18",
+        "mo19",
+        "mo40",
+        "mo41",
+        "mo48",
+        "mo89",
+        "mo133",
+        "mo134",
+        "ra202"
+      ],
+      "birth_date": "1866",
+      "birthplace_original": "Velaine, Belgium",
+      "death_date": "1946",
+      "deathplace_original": "Sydney",
+      "post_opening_zh": "1903年结婚，次年生子Octave Max。1930年收购《拉包尔时报》。退休后写回忆录。",
+      "identity_scope_zh": "与各商行分期有供货、代销、签约关系，未把合作方都作任职。回忆录述三人安排入籍德国，未给批准日期。"
+    },
+    {
+      "person_id": "person:historical_pg_captain_monrad",
+      "name_zh": "蒙拉德船长",
+      "name_original": "Captain Monrad",
+      "related_organization_ids": [
+        "organization:pg_mouton"
+      ],
+      "career_to_opening_zh": "丹麦人，曾受雇于埃玛。与穆通、隆达尔合伙，在悉尼购得穆鲁纳号，负责指挥该船。隆达尔退出后仍与穆通继续经营。",
+      "source_ids": [
+        "mo41",
+        "mo133",
+        "mo134"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_captain_rondahl",
+      "name_zh": "隆达尔船长",
+      "name_original": "Captain Rondahl",
+      "related_organization_ids": [
+        "organization:pg_mouton"
+      ],
+      "career_to_opening_zh": "瑞典人，1897年合伙创办商行，共同赴悉尼买船。约一年后退出，妻子格雷丝参与开辟种植场。",
+      "source_ids": [
+        "mo41",
+        "mo133",
+        "mo134"
+      ],
+      "related_person_id": "person:historical_grace_coe"
+    },
+    {
+      "person_id": "person:historical_grace_coe",
+      "name_zh": "格雷丝·科",
+      "name_original": "Grace Coe",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "穆通回忆格雷丝与埃玛有亲属关系，曾与隆达尔结婚，商行散伙后主要由她开拓库隆种植场。",
+      "source_ids": [
+        "mo133",
+        "mo134"
+      ],
+      "related_person_ids": [
+        "person:historical_pg_captain_rondahl",
+        "person:historical_emma_eliza_coe"
+      ],
+      "identity_scope_zh": "年表与批注不足以确定元旦婚姻状态和种植园产权，未据此列为商行合伙人。"
+    },
+    {
+      "person_id": "person:historical_ontong_java_uila",
+      "name_zh": "乌伊拉",
+      "name_original": "Uila",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "翁通爪哇环礁的当地首领。岛民拒售土地，穆通改由当地商人在其监督下交易。早期为埃玛经营的萨摩亚商人亦受其庇护。",
+      "source_ids": [
+        "mo133"
+      ],
+      "aliases": [
+        "Weela"
+      ],
+      "related_trade_ids": [
+        "organization:pg_mouton",
+        "organization:ee_forsayth"
+      ],
+      "opening_scope_zh": "历史联系，元旦在位未定。"
+    },
+    {
+      "person_id": "person:historical_greenwich_louis_patterson",
+      "name_zh": "路易斯·帕特森",
+      "name_original": "Louis Patterson",
+      "related_organization_ids": [
+        "organization:ee_forsayth"
+      ],
+      "career_to_opening_zh": "据穆通及编者注，英国人，1892年定居格林尼治群岛，娶当地宗教首领之女，曾为埃玛经营贸易。1899年去世。",
+      "source_ids": [
+        "mo134",
+        "ra177",
+        "ra204"
+      ],
+      "death_date": "1899",
+      "opening_scope_zh": "与1900年4月穆通商行在此列的当地商人分开。"
+    },
+    {
+      "person_id": "person:historical_casimir_gangloff",
+      "name_zh": "卡西米尔·冈洛夫",
+      "name_original": "Casimir Gangloff",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "法国人，穆通记其曾从新喀里多尼亚逃出，与自己同行至卡维恩方向。编者注记其1891年遇爆炸失去右臂和一眼。",
+      "source_ids": [
+        "mo126",
+        "ra204"
+      ],
+      "possible_trade_id": "organization:hernsheim",
+      "uncertainty_zh": "1900年4月关于昆岛独立商人的记录仅记Gangloff，未确认为同一人或直接雇员。"
+    },
+    {
+      "person_id": "person:historical_eduard_ludwig_hernsheim",
+      "name_zh": "爱德华·路德维希·赫恩斯海姆",
+      "name_original": "Eduard Ludwig Hernsheim",
+      "related_organization_ids": [
+        "organization:hernsheim",
+        "organization:pg_hernsheim_matupi",
+        "organization:robertson_hernsheim"
+      ],
+      "career_to_opening_zh": "父亲路德维希是律师，母亲索菲·门德斯来自阿姆斯特丹。1865年赴汉堡、阿尔托纳从事航海，1867年通过舵手考试，后获船长资格。1873年在台湾附近遇海难，在新加坡另购帆船。1875年与兄弗朗茨合伙，1882年任贾卢伊特德国领事，后负责马图皮业务。",
+      "source_ids": [
+        "hedu",
+        "hern4",
+        "nghr1"
+      ],
+      "birth_date": "1847-05-22",
+      "birthplace_original": "Mainz",
+      "death_date": "1917-04-13",
+      "deathplace_original": "Hamburg",
+      "brother_id": "person:historical_franz_heinrich_ludwig_hernsheim",
+      "uncertainty_zh": "传记称约1900年迁往汉堡，未断定元旦在场。"
+    },
+    {
+      "person_id": "person:historical_franz_heinrich_ludwig_hernsheim",
+      "name_zh": "弗朗茨·海因里希·路德维希·赫恩斯海姆",
+      "name_original": "Franz Heinrich Ludwig Hernsheim",
+      "related_organization_ids": [
+        "organization:hernsheim",
+        "organization:robertson_hernsheim",
+        "organization:jaluit_gesellschaft"
+      ],
+      "career_to_opening_zh": "原在墨西哥独立经商，1875年与弟弟合伙，主管财务。1880年所著马绍尔语论稿题名页署驻贾卢伊特德国领事。后在汉堡经营，1887年主持贾卢伊特公司。",
+      "source_ids": [
+        "hern4",
+        "hedu",
+        "mhlang",
+        "ngjh",
+        "nghr1",
+        "mjc"
+      ],
+      "birth_date": "1845-10-22",
+      "birthplace_original": "Mainz",
+      "death_date": "1909-01-08",
+      "deathplace_original": "Heidelberg",
+      "spouse_original": "Marie Dor. Hohenemser",
+      "brother_id": "person:historical_eduard_ludwig_hernsheim",
+      "uncertainty_zh": "1888年协议签字栏仅列Hernsheim，未凭姓氏把签字人定为兄弟中的某一位。"
+    }
+  ]
+}

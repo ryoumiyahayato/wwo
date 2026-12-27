@@ -1,0 +1,374 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "跨岛商行、业主、分站、教会园与出版机构分别列明。1900年4月1日贸易站见帝国年报第203至205页，每条沿用母行键。该年度报告所述让与英国的岛屿范围不改元旦政治边界。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "mo41": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=41",
+    "mo133": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=133",
+    "mo134": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=134",
+    "ra175": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=193",
+    "ra176": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=194",
+    "ra202": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=220",
+    "ra204": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=222",
+    "ra205": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=223",
+    "mo18": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=18",
+    "mo43": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=43",
+    "mo85": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=85",
+    "ra174": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=192",
+    "hern4": "https://www.deutsche-biographie.de/gnd116744677.html#ndbcontent",
+    "hedu": "https://www.deutsche-biographie.de/sfz30205.html",
+    "nghr1": "https://de.wikipedia.org/wiki/Eduard_Hernsheim",
+    "ra203": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=221",
+    "park91": "https://archive.org/details/imbismarckarchi00unkngoog/page/n114/mode/1up",
+    "ngjh": "https://de.wikipedia.org/wiki/Jaluit-Gesellschaft",
+    "mjc": "https://marshall.csu.edu.au/Marshalls/html/history/JaluitContract.html",
+    "ngjco": "https://de.wikipedia.org/wiki/Joh._Ces._Godeffroy_&_Sohn",
+    "mo17": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=17",
+    "mhlang": "https://archive.org/details/beitragzursprac00herngoog"
+  },
+  "trade_return": {
+    "date": "1900-04-01",
+    "source_ids": [
+      "ra203",
+      "ra204",
+      "ra205",
+      "mo41"
+    ],
+    "companies": [
+      {
+        "organization_id": "organization:neu_guinea_compagnie",
+        "stations": [
+          "Nonga",
+          "Taptand",
+          "Varzin",
+          "Tassaua",
+          "Boom",
+          "Ungalabu",
+          "Zoi",
+          "Teripax",
+          "Kabotheron",
+          "Kabotirai"
+        ],
+        "scope_zh": "塔绍阿另有代理人。"
+      },
+      {
+        "organization_id": "organization:hernsheim",
+        "stations": [
+          "Kuragakaul",
+          "Vlavolo",
+          "Kabaira",
+          "Kapsu",
+          "Kablemang",
+          "Komuli",
+          "Anachorite Islands",
+          "Hermit Islands",
+          "Ninigo"
+        ],
+        "independent_contacts": [
+          "Gangloff, Kung",
+          "Ruge, Nusaum",
+          "Lanser, Wengall",
+          "Tindal, Faisi",
+          "Atkinson, Awa"
+        ],
+        "scope_zh": "另列往来商人，前两人各派一位代理。未认作直属雇员。"
+      },
+      {
+        "organization_id": "organization:ee_forsayth",
+        "related_directory": "ralum_forsayth.json",
+        "scope_zh": "原报告称贸易站15处，另记阿卡尼两用站。"
+      },
+      {
+        "organization_id": "organization:dhpg",
+        "stations": [
+          "Malagunan",
+          "Ratavul",
+          "Kabakada",
+          "Kabaira",
+          "Tomalili",
+          "Utuan",
+          "Kabotheron",
+          "Neu Mecklenburg"
+        ],
+        "scope_zh": "新梅克伦堡一处仅记岛名。"
+      },
+      {
+        "organization_id": "organization:pg_mouton",
+        "stations": [
+          "Londip",
+          "Kabakaul",
+          "Bagail",
+          "Trevanaling",
+          "Gardner Island",
+          "Namatanai",
+          "Greenwich Island",
+          "Lord Howe Islands"
+        ],
+        "independent_contacts": [
+          "Strom, Natara"
+        ],
+        "scope_zh": "1900年4月伦迪普列本行站，编者第25页引后一期年报称年底为独立往来商人。"
+      }
+    ]
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:pg_mouton",
+      "name_zh": "奥克塔夫·穆通商行",
+      "name_original": "O. Mouton & Co.",
+      "kind": "trading_firm",
+      "scope_zh": "1897年为经营外埠贸易结伙。穆通回忆隆达尔约一年后退出，其与蒙拉德继续合伙。基尼古南商栈和种植园另属穆通个人。",
+      "source_ids": [
+        "mo41",
+        "mo133",
+        "mo134",
+        "ra175",
+        "ra176",
+        "ra202",
+        "ra204",
+        "ra205"
+      ],
+      "founder_ids": [
+        "person:historical_jean_baptiste_octave_mouton",
+        "person:historical_pg_captain_monrad",
+        "person:historical_pg_captain_rondahl"
+      ],
+      "continuing_partners": [
+        "person:historical_jean_baptiste_octave_mouton",
+        "person:historical_pg_captain_monrad"
+      ],
+      "later_contact_zh": "1900年4月另列纳塔拉的独立商人Strom。"
+    },
+    {
+      "organization_id": "organization:pg_kinigunan",
+      "name_zh": "基尼古南种植园",
+      "name_original": "Kinigunan plantation",
+      "kind": "private_estate",
+      "scope_zh": "1891年先种椰树10公顷。编者称1898年约350公顷。1899年业主报400公顷，次年年报按实测更正为350公顷，不能据差额推算减产。",
+      "source_ids": [
+        "mo18",
+        "mo43",
+        "mo85",
+        "mo134",
+        "ra174",
+        "ra202"
+      ],
+      "owner_id": "person:historical_jean_baptiste_octave_mouton",
+      "place_variants": [
+        "Kinigunan",
+        "Kininigunan",
+        "Vunanami"
+      ],
+      "identity_scope_zh": "地名据回忆录注48指一片地区，不代称单一村庄。",
+      "later_return": {
+        "date": "1900-04-01",
+        "hectares": 350,
+        "labourers": 122,
+        "horses": 3
+      }
+    },
+    {
+      "organization_id": "organization:pg_mouton_store",
+      "name_zh": "穆通私人商栈",
+      "name_original": "Mouton’s store",
+      "kind": "store",
+      "scope_zh": "由穆通个人持有，向合伙企业按成本价供货。",
+      "source_ids": [
+        "mo134"
+      ],
+      "owner_id": "person:historical_jean_baptiste_octave_mouton",
+      "supplies_id": "organization:pg_mouton"
+    },
+    {
+      "organization_id": "organization:hernsheim",
+      "name_zh": "赫恩斯海姆商行",
+      "name_original": "Hernsheim & Co.",
+      "kind": "trading_firm",
+      "scope_zh": "兄弟于1875年合伙。马绍尔群岛与加罗林群岛部分业务另入贾卢伊特公司，马图皮业务仍由爱德华经营。1900年4月列马图皮、拉包尔和贸易站劳工共266人。",
+      "source_ids": [
+        "hern4",
+        "hedu",
+        "nghr1",
+        "ra175",
+        "ra203",
+        "ra204",
+        "park91"
+      ],
+      "founder_ids": [
+        "person:historical_eduard_ludwig_hernsheim",
+        "person:historical_franz_heinrich_ludwig_hernsheim"
+      ],
+      "branch_id": "organization:pg_hernsheim_matupi",
+      "identity_scope_zh": "不以1901年后的公司形式回填名称与股本。"
+    },
+    {
+      "organization_id": "organization:pg_hernsheim_matupi",
+      "name_zh": "赫恩斯海姆马图皮商站",
+      "name_original": "Matupi",
+      "kind": "trading_station",
+      "scope_zh": "俾斯麦群岛业务中心。1900年4月列商人4、机械师1、木匠1、水手1。",
+      "source_ids": [
+        "ra175",
+        "ra203",
+        "park91"
+      ],
+      "parent_id": "organization:hernsheim"
+    },
+    {
+      "organization_id": "organization:pg_hernsheim_rabaul",
+      "name_zh": "赫恩斯海姆拉包尔园",
+      "name_original": "Rabaul plantation",
+      "kind": "estate",
+      "scope_zh": "马图皮附近。1900年4月有1名监工、约30公顷椰园，另养家禽、种蔬菜。",
+      "source_ids": [
+        "ra202",
+        "ra203"
+      ],
+      "parent_id": "organization:hernsheim"
+    },
+    {
+      "organization_id": "organization:pg_hernsheim_nusa",
+      "name_zh": "赫恩斯海姆努萨分行",
+      "name_original": "Nusa",
+      "kind": "trading_branch",
+      "scope_zh": "年报记报告年度内设立，1900年4月有商人、水手各1人。与同地政府站分列。",
+      "source_ids": [
+        "ra203"
+      ],
+      "parent_id": "organization:hernsheim",
+      "opening_scope_zh": "设立日未明。"
+    },
+    {
+      "organization_id": "organization:robertson_hernsheim",
+      "name_zh": "罗伯逊与赫恩斯海姆商行",
+      "name_original": "Robertson & Hernsheim",
+      "kind": "merchant_house",
+      "scope_zh": "汉堡销售和租船机构，早期部分帆船由该行经营。马绍尔等地的业务与德国南海商行相关业务合组贾卢伊特公司。",
+      "source_ids": [
+        "hern4",
+        "nghr1",
+        "ngjh"
+      ],
+      "opening_scope_zh": "只记前史，不据此计为元旦另一个群岛商站。"
+    },
+    {
+      "organization_id": "organization:jaluit_gesellschaft",
+      "name_zh": "贾卢伊特公司",
+      "name_original": "Jaluit-Gesellschaft",
+      "kind": "chartered_company",
+      "scope_zh": "总部在汉堡，商站设贾卢伊特的雅博尔。1888年协议授予附条件的土地、珠母贝捕捞及鸟粪开采权。第2至5条分别规定帝国委任官员、人员提议和预算费用，第7至8条区分听取意见与地方协商。",
+      "source_ids": [
+        "mjc",
+        "ngjh",
+        "hern4",
+        "nghr1"
+      ],
+      "task_id": "gap:marshall",
+      "agreement_date": "1888-01-21",
+      "principal_id": "person:historical_franz_heinrich_ludwig_hernsheim",
+      "agreement_scope_zh": "第5条载自1888年4月起分季支付23460马克以供两位官员薪俸及养老遗属缴费，另付结算赤字。这是契约数，未当作1900年决算。",
+      "related_table": "geography/governments.tsv"
+    },
+    {
+      "organization_id": "organization:dhpg",
+      "name_zh": "德国南海诸岛贸易种植公司",
+      "name_original": "Deutsche Handels- und Plantagen-Gesellschaft der Südsee-Inseln zu Hamburg",
+      "kind": "trading_company",
+      "scope_zh": "承接戈德弗罗伊商号在南海的大部分业务。另将部分岛群业务投入贾卢伊特公司，在米奥科设分行。",
+      "source_ids": [
+        "ngjco",
+        "ngjh",
+        "nghr1",
+        "ra175",
+        "ra176",
+        "ra203",
+        "ra204"
+      ],
+      "aliases": [
+        "DHPG"
+      ]
+    },
+    {
+      "organization_id": "organization:pg_dhpg_mioko",
+      "name_zh": "德国南海诸岛贸易种植公司米奥科分行",
+      "name_original": "Mioko",
+      "kind": "trading_branch",
+      "scope_zh": "穆通在父亲1888年去世后与该处签约。1900年4月1日分行列4名欧洲人、3名华人及23名当地劳工。",
+      "source_ids": [
+        "mo17",
+        "mo18",
+        "ra175",
+        "ra176",
+        "ra204",
+        "park91"
+      ],
+      "parent_id": "organization:dhpg"
+    },
+    {
+      "organization_id": "organization:pg_sacred_heart_mission",
+      "name_zh": "耶稣圣心会俾斯麦群岛传教团",
+      "name_original": "Mission of the Most Sacred Heart of Jesus",
+      "kind": "mission",
+      "scope_zh": "在加泽尔半岛经营种植园，参与马拉古南等地道路建设。1900年报告列50名白人传教人员，含修士及修女。",
+      "source_ids": [
+        "ra174",
+        "ra202",
+        "ra205",
+        "mo18"
+      ],
+      "scope_note_zh": "回忆录编者记穆通早期透过传教团直接从悉尼进货。此处只收区域传教组织。"
+    },
+    {
+      "organization_id": "organization:pg_vunakamkambi",
+      "name_zh": "武纳坎坎比教会种植园",
+      "name_original": "Vunakamkambi and Bukumluk",
+      "kind": "mission_estate",
+      "scope_zh": "总面积150公顷，种植75公顷，结果椰树12公顷。1899年先列武纳坎坎比一名。",
+      "source_ids": [
+        "ra174",
+        "ra202"
+      ],
+      "parent_id": "organization:pg_sacred_heart_mission",
+      "return_date": "1900-04-01"
+    },
+    {
+      "organization_id": "organization:pg_malagunan",
+      "name_zh": "马拉古南教会种植园",
+      "name_original": "Malagunan",
+      "kind": "mission_estate",
+      "scope_zh": "438公顷包括80公顷当地居民保留地。种植358公顷，4公顷椰树结果。与武纳坎坎比两处合列修士1人、菲律宾人1人和劳工34人。",
+      "source_ids": [
+        "ra174",
+        "ra202"
+      ],
+      "parent_id": "organization:pg_sacred_heart_mission",
+      "return_date": "1900-04-01"
+    },
+    {
+      "organization_id": "organization:pg_mandress",
+      "name_zh": "曼德雷斯教会种植园",
+      "name_original": "Mandress",
+      "kind": "mission_estate",
+      "scope_zh": "500公顷中已种36公顷。经理1人、劳工12人。1899年作Madres，位于韦伯港。",
+      "source_ids": [
+        "ra174",
+        "ra202"
+      ],
+      "parent_id": "organization:pg_sacred_heart_mission",
+      "return_date": "1900-04-01"
+    },
+    {
+      "organization_id": "organization:fr_thiel_leipzig",
+      "name_zh": "莱比锡蒂尔出版社",
+      "name_original": "Verlag von Fr. Thiel",
+      "kind": "publisher",
+      "scope_zh": "出版《马绍尔群岛语言论稿》，出版者序言署1880年1月1日。",
+      "source_ids": [
+        "mhlang"
+      ],
+      "opening_scope_zh": "历史出版关系，未据此确认元旦营业。"
+    }
+  ]
+}

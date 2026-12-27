@@ -16,7 +16,10 @@
     "park91": "https://archive.org/details/imbismarckarchi00unkngoog/page/n114/mode/1up",
     "park92": "https://archive.org/details/imbismarckarchi00unkngoog/page/n115/mode/1up",
     "flora": "https://archive.org/details/bub_gb_SEUYAAAAYAAJ",
-    "ra93": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=111"
+    "ra93": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=111",
+    "mo127": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=127",
+    "mo128": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=128",
+    "mo134": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=134"
   },
   "people": [
     {
@@ -34,7 +37,8 @@
         "rae",
         "rafr",
         "ra174",
-        "ra201"
+        "ra201",
+        "mo134"
       ],
       "birth_date": "1850-09-26",
       "birthplace_alternatives": [
@@ -52,7 +56,7 @@
       "sister_id": "person:historical_phoebe_coe",
       "spouse_id": "person:historical_pg_paul_kolbe",
       "post_opening_zh": "1909年前后出售产业，曾居悉尼莫斯曼。1913年夫妻先后在蒙特卡洛去世。",
-      "uncertainty_zh": "家族资料将法雷尔列为同居伴侣，德文条目列为婚姻。与科尔贝的婚期英法条目作1893年，德文作1894年2月24日，未定为事件日。",
+      "uncertainty_zh": "家族资料将法雷尔列为同居伴侣，德文条目列为婚姻。与科尔贝的婚期英法条目作1893年，德文作1894年2月24日，未定为事件日。穆通回忆录第119页编者注93亦作1893年。",
       "father_original": "Jonas Myndersee Coe",
       "mother_original": "Joana Coe née Le’utu",
       "family_zh": "父亲在阿皮亚任美国领事，母亲出自萨摩亚马列托亚家族。"
@@ -118,16 +122,19 @@
       "career_to_opening_zh": "船长，曾在马绍尔群岛经商，后与埃玛在萨摩亚经营，转往米奥科。",
       "source_ids": [
         "rad",
-        "rad2"
+        "rad2",
+        "mo128"
       ],
-      "opening_scope_zh": "仅关联种植经营前史，未将其列为1899年四站业主。"
+      "opening_scope_zh": "仅关联种植经营前史，未将其列为1899年四站业主。",
+      "death_date": "1886"
     },
     {
       "person_id": "person:historical_pg_paul_kolbe",
       "name_zh": "保罗·科尔贝",
-      "name_original": "Paul Kolbe",
+      "name_original": "August Karl Paul Kolbe",
       "related_organization_ids": [
-        "organization:civic_ralum_kolbe_estates"
+        "organization:civic_ralum_kolbe_estates",
+        "organization:neu_guinea_compagnie"
       ],
       "career_to_opening_zh": "埃玛的丈夫。公司年报记赫伯茨赫厄站长科尔贝1893年12月因纪律原因被免职。",
       "source_ids": [
@@ -135,10 +142,15 @@
         "rad",
         "rad2",
         "rae",
-        "rafr"
+        "rafr",
+        "mo127",
+        "mo128"
       ],
-      "identity_scope_zh": "年报仅记姓，结合人物传记归属。与园主为婚姻关系，未认定为种植站经理。",
-      "post_opening_zh": "1913年先于妻子两日去世。"
+      "identity_scope_zh": "年报仅记姓。穆通回忆录第112至113页注84列全名、普鲁士骑兵军官经历及同月免职。与园主为婚姻关系，未认定为种植站经理。",
+      "post_opening_zh": "1913年先于妻子两日去世。",
+      "aliases": [
+        "Paul Kolbe"
+      ]
     }
   ]
 }

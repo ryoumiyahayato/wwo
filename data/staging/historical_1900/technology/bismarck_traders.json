@@ -1,0 +1,111 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "船名、货种、劳工招募、教会筑路、语言记录属不同证据。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "mo18": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=18",
+    "mo43": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=43",
+    "ra174": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=192",
+    "ra202": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=220",
+    "mo133": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=133",
+    "mo134": "https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=134",
+    "ra177": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=195",
+    "ra203": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=221",
+    "ra178": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=196",
+    "ra205": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=223",
+    "mhlang": "https://archive.org/details/beitragzursprac00herngoog",
+    "hern4": "https://www.deutsche-biographie.de/gnd116744677.html#ndbcontent"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_mouton_first",
+      "name_zh": "基尼古南椰园扩种",
+      "stage": "local_cultivation",
+      "organization_ids": [
+        "organization:pg_kinigunan"
+      ],
+      "person_ids": [
+        "person:historical_jean_baptiste_octave_mouton"
+      ],
+      "scope_zh": "1891年先种10公顷，1895年达44公顷，1898年约350公顷。种植面积与名下土地和结果面积分开。",
+      "source_ids": [
+        "mo18",
+        "mo43",
+        "ra174",
+        "ra202"
+      ],
+      "date": "1891"
+    },
+    {
+      "record_id": "history:pg_mouton_muruna",
+      "name_zh": "穆鲁纳号跨岛经营",
+      "stage": "shipping_application",
+      "organization_ids": [
+        "organization:pg_mouton"
+      ],
+      "person_ids": [
+        "person:historical_pg_captain_monrad",
+        "person:historical_pg_captain_rondahl",
+        "person:historical_jean_baptiste_octave_mouton"
+      ],
+      "scope_zh": "合伙人从悉尼购入双桅帆船。首赴翁通爪哇，后往格林尼治群岛、加德纳岛和马努斯，载运椰干、海参及招募的劳工。自述购船45吨及约50总吨，原口径分列。",
+      "source_ids": [
+        "mo133",
+        "mo134"
+      ],
+      "vessel_original": "Muruna",
+      "date_scope_zh": "1897年合伙后，未以合伙年份代替首航日。"
+    },
+    {
+      "record_id": "history:pg_hernsheim_mascotte",
+      "name_zh": "马斯科特号机帆船",
+      "stage": "post_opening_return",
+      "organization_ids": [
+        "organization:hernsheim"
+      ],
+      "person_ids": [],
+      "scope_zh": "名册列远洋船长、大副、水手长、轮机员各1人，另列华人木匠4人与厨师2人。不与1899年4月或6月未具名机帆船绑定。",
+      "source_ids": [
+        "ra177",
+        "ra203"
+      ],
+      "date": "1900-04-01",
+      "vessel_original": "Mascotte"
+    },
+    {
+      "record_id": "history:pg_ms_gazelle_road",
+      "name_zh": "马拉古南向北海岸筑路",
+      "stage": "transport_report",
+      "organization_ids": [
+        "organization:pg_sacred_heart_mission"
+      ],
+      "person_ids": [],
+      "scope_zh": "年报分别提到较早翻越拉塔武尔山口的道路和后修的库拉加考尔道路。传教团参与后者。",
+      "source_ids": [
+        "ra178",
+        "ra205"
+      ],
+      "report_period": "1899–1900"
+    },
+    {
+      "record_id": "history:pg_hernsheim_lexicon",
+      "name_zh": "马绍尔语词表与语法记录",
+      "stage": "language_documentation",
+      "organization_ids": [
+        "organization:fr_thiel_leipzig"
+      ],
+      "person_ids": [
+        "person:historical_franz_heinrich_ludwig_hernsheim"
+      ],
+      "scope_zh": "作者编词表、语法提要及贾卢伊特风土记。书内另列30幅图。本地语言早已使用，出版只是记录。",
+      "source_ids": [
+        "mhlang",
+        "hern4"
+      ],
+      "date": "1880",
+      "title_original": "Beitrag zur Sprache der Marshall-Inseln"
+    }
+  ]
+}
