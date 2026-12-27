@@ -53,7 +53,10 @@
       ],
       "last_rank": "Unteroffizier",
       "death_year": 1899,
-      "status": "died_before_opening"
+      "status": "died_before_opening",
+      "source_locator": "Mittheilungen XIII, S.259",
+      "assignment_original": "er errichtete den Posten in Kumissenye am Nordufer, und ich unterstützte ihn dabei durch meine Kenntniss der dortigen Verhältnisse und Personen.",
+      "role_note_zh": "林佩特负责在北岸建哨，康特以地方知识协助。仅保留已故建哨负责人，未推断后续指挥权。"
     }
   ]
 }

@@ -1,0 +1,24 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwkn119": "https://archive.org/details/mittheilungenvon14unse/page/119/mode/1up"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。df 加数字为 Fitzner 1901年版扫描页。doa_bez_15 站点同属 cshapes_gw_510，作为王廷联系的跨境机构档。卢旺达本地站点均属开局后。",
+  "records": [
+    {
+      "record_id": "technology:rw_issavi_stone",
+      "name_zh": "萨韦教站石造房屋",
+      "date": "1900 by 10-20",
+      "stage": "local_construction",
+      "organization_ids": [
+        "organization:rw_save"
+      ],
+      "scope_zh": "康特亲见数座已建成的石造建筑及现场劳动。未见具体石料、工具或砌法，不推断当地首用。",
+      "source_ids": [
+        "rwkn119"
+      ]
+    }
+  ]
+}

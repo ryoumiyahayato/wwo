@@ -1,0 +1,146 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwmb": "https://peresblancs.org/histoi1a.htm",
+    "rwwip": "https://en.wikipedia.org/wiki/White_Fathers",
+    "df278": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n278/mode/1up",
+    "rwhmc": "https://www.catholic-hierarchy.org/diocese/dmwan.html",
+    "rwhce": "https://www.newadvent.org/cathen/15413b.htm",
+    "rwcat": "https://www.catholic-hierarchy.org/bishop/bhirth.html",
+    "df342": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n342/mode/1up",
+    "df401": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n401/mode/1up",
+    "df343": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n343/mode/1up",
+    "df414": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n414/mode/1up",
+    "rwkn119": "https://archive.org/details/mittheilungenvon14unse/page/119/mode/1up",
+    "rwve11": "https://archive.org/details/dieergebnisseder00vett/page/11/mode/1up",
+    "rwdf": "https://francegenocidetutsi.org/ByanafasheRwandaHistory.pdf",
+    "rwfhi3": "https://fr.wikipedia.org/wiki/Jean-Joseph_Hirth"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。df 加数字为 Fitzner 1901年版扫描页。doa_bez_15 站点同属 cshapes_gw_510，作为王廷联系的跨境机构档。卢旺达本地站点均属开局后。",
+  "organizations": [
+    {
+      "organization_id": "organization:white_fathers",
+      "name_zh": "白衣神父会",
+      "name_original": "Société des Missionnaires d’Afrique",
+      "kind": "missionary_society",
+      "scope_zh": "拉维热里1868年在阿尔及尔创立。1878年起向非洲内陆扩展，后在乌尼扬贝、坦噶尼喀、维多利亚湖等代牧区设站。",
+      "source_ids": [
+        "rwmb",
+        "rwwip",
+        "df278"
+      ],
+      "aliases": [
+        "White Fathers",
+        "Pères Blancs",
+        "非洲传教会"
+      ],
+      "identity_zh": "与里昂创立的 Société des Missions Africaines 分开。"
+    },
+    {
+      "organization_id": "organization:ea_south_victoria_vicariate",
+      "name_zh": "南维多利亚湖宗座代牧区",
+      "name_original": "Vicariate Apostolic of Southern Victoria Nyanza",
+      "kind": "apostolic_vicariate",
+      "scope_zh": "1894年从原维多利亚湖代牧区分设，由白衣神父会传教。辖区横跨维多利亚湖南岸与卢旺达，1912年分出基伍代牧区。",
+      "source_ids": [
+        "rwhmc",
+        "rwhce",
+        "df278",
+        "rwcat"
+      ],
+      "related_organization_ids": [
+        "organization:white_fathers"
+      ],
+      "seat_organization_id": "organization:ea_bukumbi",
+      "seat_note_zh": "1901年手册记布昆比，后出百科全书记Rubia，不混用。"
+    },
+    {
+      "organization_id": "organization:ea_bukumbi",
+      "name_zh": "布昆比卡莫加圣母传教站",
+      "name_original": "Notre-Dame de Kamoga",
+      "kind": "mission_station",
+      "scope_zh": "位于史密斯水道东岸，设教堂、学校与教养院，兼主教驻地。新堂于1899年2月12日祝圣。",
+      "source_ids": [
+        "df342",
+        "df401",
+        "rwhce"
+      ],
+      "parent_organization_id": "organization:white_fathers",
+      "jurisdiction_organization_id": "organization:ea_south_victoria_vicariate",
+      "place_ref": "doa_bez_15",
+      "aliases": [
+        "Bukumbi",
+        "Unserer lieben Frau von Kamoga"
+      ]
+    },
+    {
+      "organization_id": "organization:ea_nyegesi",
+      "name_zh": "尼耶盖西传教站",
+      "name_original": "Nyegesi",
+      "kind": "mission_station",
+      "scope_zh": "在布昆比往姆万扎途中，距湖岸约百步，手册称暂时无人驻守。",
+      "source_ids": [
+        "df342",
+        "df343"
+      ],
+      "parent_organization_id": "organization:white_fathers",
+      "jurisdiction_organization_id": "organization:ea_south_victoria_vicariate",
+      "place_ref": "doa_bez_15"
+    },
+    {
+      "organization_id": "organization:ea_neuwied",
+      "name_zh": "乌凯雷韦岛诺伊维德传教站",
+      "name_original": "Neuwied",
+      "kind": "mission_station",
+      "scope_zh": "1895年11月12日遭卢孔格袭击被毁，随后重建，1899年建成大教堂。手册记约600名岛民已经受洗。",
+      "source_ids": [
+        "df343",
+        "df414",
+        "rwhce"
+      ],
+      "parent_organization_id": "organization:white_fathers",
+      "jurisdiction_organization_id": "organization:ea_south_victoria_vicariate",
+      "place_ref": "doa_bez_15",
+      "dating_note_zh": "天主教百科记约1896年设站。手册已记1895年遇袭，未把1896年作为确切始建年。",
+      "directory_zh": "1901年版印398页列负责人Hauttecoeur，传教士Roussez、Huwiler，修士Hadrian Streng、Joseph Fuchs。Huwiler仅有姓，不能认定为已回瑞士养病的Burkhard Huwiler。"
+    },
+    {
+      "organization_id": "organization:rw_save",
+      "name_zh": "萨韦圣心传教站",
+      "name_original": "Mission of the Sacred Heart, Isavi",
+      "kind": "mission_station",
+      "scope_zh": "1900年在王廷同意下设站。康特来访时已有石造房屋，每日教读和教理讲授。",
+      "source_ids": [
+        "rwhce",
+        "rwkn119",
+        "rwve11",
+        "rwdf"
+      ],
+      "aliases": [
+        "Save",
+        "Issavi",
+        "Issawi"
+      ],
+      "parent_organization_id": "organization:white_fathers",
+      "jurisdiction_organization_id": "organization:ea_south_victoria_vicariate",
+      "place_ref": "rw_mganamukari",
+      "status": "after_opening"
+    },
+    {
+      "organization_id": "organization:rw_zaza",
+      "name_zh": "扎扎传教站",
+      "name_original": "Zaza",
+      "kind": "mission_station",
+      "scope_zh": "卢旺达国家史著作将扎扎与萨韦并列为1900年设立的教站。",
+      "source_ids": [
+        "rwdf",
+        "rwfhi3"
+      ],
+      "source_locator": "p.202",
+      "parent_organization_id": "organization:white_fathers",
+      "status": "after_opening"
+    }
+  ]
+}

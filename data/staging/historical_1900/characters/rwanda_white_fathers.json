@@ -1,0 +1,109 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:rwanda",
+  "sources": {
+    "rwcat": "https://www.catholic-hierarchy.org/bishop/bhirth.html",
+    "rwhce": "https://www.newadvent.org/cathen/15413b.htm",
+    "rwhgc": "https://www.gcatholic.org/dioceses/diocese/mwan0.htm",
+    "rwfhi3": "https://fr.wikipedia.org/wiki/Jean-Joseph_Hirth",
+    "rwdhi": "https://de.wikipedia.org/wiki/Jean-Joseph_Hirth",
+    "rwehi": "https://en.wikipedia.org/wiki/John_Joseph_Hirth",
+    "df401": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n401/mode/1up",
+    "huwde": "https://hls-dhs-dss.ch/de/articles/009878",
+    "huwfr": "https://hls-dhs-dss.ch/fr/articles/009878",
+    "hu13": "https://www.catholic-hierarchy.org/bishop/bhuwi.html",
+    "hub1": "https://de.wikipedia.org/wiki/Burkhard_Huwiler",
+    "df414": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n414/mode/1up"
+  },
+  "reference_scope_zh": "rwdf 为 Byanafashe 与 Rutayisire 主编《History of Rwanda》，PDF页序比印页大28。rwkn 为 Kandt 1900年10月20日信，刊于 Mittheilungen XIV 第114至119页。rwve 为 Vetter 据 Kandt、Parish 等所编，印90至92页。df 加数字为 Fitzner 1901年版扫描页。doa_bez_15 站点同属 cshapes_gw_510，作为王廷联系的跨境机构档。卢旺达本地站点均属开局后。",
+  "people": [
+    {
+      "person_id": "person:historical_fr_hirth",
+      "name_zh": "让-约瑟夫·伊尔特",
+      "name_original": "Jean-Joseph Hirth",
+      "opening_office": {
+        "organization_id": "organization:ea_south_victoria_vicariate",
+        "title_zh": "宗座代牧",
+        "title_original": "Vicar Apostolic"
+      },
+      "career_to_opening_zh": "阿尔萨斯教师家庭出身，通法德语，1873至1875年在南锡学习神学，入白衣神父会后在阿尔及利亚受训。1878年9月15日晋铎。曾在耶路撒冷、阿尔及尔主持小修院，1887年到布昆比。1889年12月4日获任维多利亚湖代牧，1890年5月25日祝圣为主教，1894年7月13日起任南区代牧。",
+      "source_ids": [
+        "rwcat",
+        "rwhce",
+        "rwhgc",
+        "rwfhi3",
+        "rwdhi",
+        "rwehi",
+        "df401"
+      ],
+      "birth_month": "1854-03",
+      "birthplace_original": "Spechbach-le-Bas",
+      "death_date": "1931-01-06",
+      "death_place_original": "Kabgayi",
+      "organization_ids": [
+        "organization:white_fathers",
+        "organization:ea_bukumbi"
+      ],
+      "aliases": [
+        "John Joseph Hirth"
+      ],
+      "birth_note_zh": "Catholic Hierarchy及德文条目为21日，GCatholic为24日，天主教百科及法、英文条目为26日。",
+      "later_history_zh": "1900年到卢旺达王廷商洽设站。1912年12月12日转任基伍代牧。"
+    },
+    {
+      "person_id": "person:historical_ch_burkhard_huwiler",
+      "name_zh": "布尔卡德·胡维勒",
+      "name_original": "Burkhard Huwiler",
+      "opening_office": null,
+      "career_to_opening_zh": "马丁·莱昂茨与安娜·玛丽亚·芭芭拉之子。在艾因西德伦读中学，1887年加入白衣神父会，在阿尔及利亚和迦太基学神学。1893年7月2日晋铎后在德国、奥地利、瑞士活动，1897年赴维多利亚湖，1899年因病返瑞士。",
+      "source_ids": [
+        "huwde",
+        "huwfr",
+        "hu13",
+        "hub1",
+        "df414"
+      ],
+      "organization_ids": [
+        "organization:white_fathers"
+      ],
+      "birth_date": "1868-04-07",
+      "birthplace_original": "Buttwil",
+      "death_date": "1954-10-01",
+      "death_place_original": "Bukoba",
+      "later_history_zh": "1904年回非洲，1929年任布科巴宗座代牧。1901年版诺伊维德站同姓人员未能确定为本人。"
+    },
+    {
+      "person_id": "person:historical_ea_chomerac",
+      "name_zh": "肖梅拉克",
+      "name_original": "Chomérac",
+      "opening_office": null,
+      "career_to_opening_zh": "白衣神父会教站负责人，元旦任期未定。",
+      "source_ids": [
+        "df401"
+      ],
+      "directory_entry": {
+        "organization_id": "organization:ea_bukumbi",
+        "title_zh": "站长",
+        "title_original": "Oberer"
+      },
+      "directory_date": "1901 edition"
+    },
+    {
+      "person_id": "person:historical_ea_hauttecoeur",
+      "name_zh": "奥特克尔",
+      "name_original": "Hauttecoeur",
+      "opening_office": null,
+      "career_to_opening_zh": "白衣神父会教站负责人，元旦任期未定。",
+      "source_ids": [
+        "df414"
+      ],
+      "directory_entry": {
+        "organization_id": "organization:ea_neuwied",
+        "title_zh": "站长",
+        "title_original": "Superior"
+      },
+      "directory_date": "1901 edition"
+    }
+  ]
+}

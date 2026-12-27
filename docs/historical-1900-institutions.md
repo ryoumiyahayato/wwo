@@ -874,3 +874,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [康特报告印258至264页](https://archive.org/details/mittheilungenvon13unse/page/259/mode/1up)记绕湖陆测、水上复测、设哨与运粮。[费特尔印73页](https://archive.org/details/dieergebnisseder00vett/page/73/mode/1up)明记1899年11月开始气象观测。[1900年10月来信印117至119页](https://archive.org/details/mittheilungenvon14unse/page/117/mode/1up)区分汇流处已测与上游尚缺段。
 - [德国人物辞典](https://www.deutsche-biographie.de/gnd118843184.html)列康特旧姓，按[德文生平](https://de.wikipedia.org/wiki/Richard_Kandt)补教育及医学经历。后任驻扎官不前推。
+
+### C104　白衣神父会与卢旺达首批传教站
+
+`gap:rwanda` 四表 `rwanda_white_fathers.json` 增传教会与代牧区2、教站5、人物4、事件6、技术1。累计1498键，主体805、附属及场所595、其他98。人物987，事件619，技术556，军事326及另列舰档。C103 人物档在康特印259页补林佩特建哨原句，不据此认定其后驻防职务。
+
+- [传教会史](https://peresblancs.org/histoi1a.htm)与[教区沿革](https://www.catholic-hierarchy.org/diocese/dmwan.html)分列总会、代牧区与当地站点。跨地采用德属东非 `doa_bez_15`。[1901年手册印398页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n414/mode/1up)仅列姓氏 Huwiler，[瑞士历史辞典](https://hls-dhs-dss.ch/de/articles/009878)载布尔卡德·胡维勒1899至1904年回国养病。未合为驻站者。
+- [康特来信印116至119页](https://archive.org/details/mittheilungenvon14unse/page/119/mode/1up)及[卢旺达史印168至169、202页](https://francegenocidetutsi.org/ByanafasheRwandaHistory.pdf)所记首次会见月份存异。只确立1900年萨韦与扎扎设站，石造房屋按访问所见记载。
