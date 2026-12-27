@@ -265,3 +265,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `organizations`、`characters`、`technology` 和 `milestones` 下的 `sierra_leone_education.json` 有 12 个机构及报刊条目，福拉湾学院复用正式键。另列 17 名人物并引用既有卡迪尤、2 项技术、8 项年表。[塞拉利昂法令第 106 章](https://www.sierra-leone.org/Laws/Cap%20106.pdf)追溯学院的创办，正式简介补入创办、教育职能与加入达勒姆大学的年份。原始规模估计和身份不变。
 
 [《殖民部名录》1900 年第 212 至 214 页](https://archive.org/details/colonial-office-list-1900/page/n322/mode/1up)的教育委员名单以职务及人名混列，书记员另记。督学马克兼委员，[教育家梅的传记](https://dacb.org/stories/sierra-leone/may-joseph/)记他曾谢绝督学职务。卫斯理男校速记教学、梅氏兄弟办报和政府印刷职员分列。报刊注明创办与停刊年份，不把已停刊的报纸计作元旦业务。
+
+### 里奥庞戈传教会与洛斯群岛寄宿教育
+
+`organizations`、`characters`、`technology`、`milestones` 的 `rio_pongo_mission.json` 新列 21 个机构、21 名人物、6 项技术及教育活动、7 条年表。另引用已有达勒姆大学、泰勒·史密斯与克劳瑟。以英格兰委员会秘书 [Barrow 1900 年原书](https://archive.org/details/fiftyyearsinwest00barriala/page/151/mode/1up)及附录为主，结合[巴巴多斯科德林顿学院校史](https://www.codringtoncollege.edu.bb/history/)及《殖民部名录》区分 1899 年关闭决定与筹款后继续办学。苏苏语教材分别标作者、出版者及活动阶段。
+
+九个站点跨时期、跨辖区。里奥努涅斯已于 1877 年撤站。科纳克里于 1899 年设站，教堂至 1900 年 1 月 4 日才举行礼拜。洛斯群岛沿用 `be_sierra_los`，区分卡萨设站、男校开办与女校开办。迟至 1891 年的法语教学要求已使部分学校停课，不能按早期教堂名录推在办学校。

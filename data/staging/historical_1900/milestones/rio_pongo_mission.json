@@ -1,0 +1,146 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "跨地教育和机构年表。科纳克里礼拜日仅作后来事件。",
+  "sources": {
+    "bar64": "https://archive.org/details/fiftyyearsinwest00barriala/page/64/mode/1up",
+    "bar65": "https://archive.org/details/fiftyyearsinwest00barriala/page/65/mode/1up",
+    "bar154": "https://archive.org/details/fiftyyearsinwest00barriala/page/154/mode/1up",
+    "bar135": "https://archive.org/details/fiftyyearsinwest00barriala/page/135/mode/1up",
+    "bar138": "https://archive.org/details/fiftyyearsinwest00barriala/page/138/mode/1up",
+    "bar145": "https://archive.org/details/fiftyyearsinwest00barriala/page/145/mode/1up",
+    "bar146": "https://archive.org/details/fiftyyearsinwest00barriala/page/146/mode/1up",
+    "bar147": "https://archive.org/details/fiftyyearsinwest00barriala/page/147/mode/1up",
+    "bar148": "https://archive.org/details/fiftyyearsinwest00barriala/page/148/mode/1up",
+    "bar155": "https://archive.org/details/fiftyyearsinwest00barriala/page/155/mode/1up",
+    "bar156": "https://archive.org/details/fiftyyearsinwest00barriala/page/156/mode/1up",
+    "bar157": "https://archive.org/details/fiftyyearsinwest00barriala/page/157/mode/1up",
+    "bar151": "https://archive.org/details/fiftyyearsinwest00barriala/page/151/mode/1up",
+    "f124": "https://archive.org/details/noticesurlaguin00fameuoft/page/n127/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:rio_pongo_falla",
+      "name_zh": "法兰吉亚圣雅各堂启用",
+      "stage": "opened",
+      "organization_ids": [
+        "organization:rio_pongo_fallangia"
+      ],
+      "person_ids": [
+        "person:historical_jha_duport"
+      ],
+      "scope_zh": "取正文叙述，附录1865年与同条焚毁年矛盾。",
+      "source_ids": [
+        "bar64",
+        "bar65",
+        "bar154"
+      ],
+      "date": "1857-11-15"
+    },
+    {
+      "record_id": "history:rio_pongo_nunez",
+      "name_zh": "里奥努涅斯撤站",
+      "stage": "closed",
+      "organization_ids": [
+        "organization:rio_pongo_nunez"
+      ],
+      "person_ids": [],
+      "scope_zh": "附录同时记教堂拆除。",
+      "source_ids": [
+        "bar154"
+      ],
+      "date": "1877"
+    },
+    {
+      "record_id": "history:rio_pongo_schools",
+      "name_zh": "法语教学要求导致部分学校关闭",
+      "stage": "school_closure",
+      "organization_ids": [
+        "organization:rio_pongo_mission"
+      ],
+      "person_ids": [],
+      "scope_zh": "限英国传教团在法方控制区无法取得法语教师的学校，不推及所有学校或宗教活动。",
+      "source_ids": [
+        "bar135"
+      ],
+      "date": "1891"
+    },
+    {
+      "record_id": "history:rio_pongo_boys",
+      "name_zh": "卡萨男子寄宿学校开办",
+      "stage": "opened",
+      "organization_ids": [
+        "organization:sl_cassa_boys"
+      ],
+      "person_ids": [
+        "person:historical_cw_farquhar"
+      ],
+      "scope_zh": "筹备期间已有学生，按正式开学记。",
+      "source_ids": [
+        "bar138",
+        "bar145"
+      ],
+      "date": "1892-07-01"
+    },
+    {
+      "record_id": "history:rio_pongo_girls",
+      "name_zh": "卡萨女子寄宿学校开办",
+      "stage": "opened",
+      "organization_ids": [
+        "organization:sl_cassa_girls",
+        "organization:uk_rio_pongo_clifton"
+      ],
+      "person_ids": [
+        "person:historical_alice_mcewen",
+        "person:historical_rio_mrs_duport",
+        "person:historical_rio_miss_cole"
+      ],
+      "scope_zh": "11月11日来信记当月6日举行开学仪式。",
+      "source_ids": [
+        "bar145",
+        "bar146"
+      ],
+      "date": "1895-11-06"
+    },
+    {
+      "record_id": "history:rio_pongo_rules",
+      "name_zh": "里奥庞戈传教会发布管理规章",
+      "stage": "rules",
+      "organization_ids": [
+        "organization:rio_pongo_mission",
+        "organization:uk_rio_pongo_committee",
+        "organization:rio_pongo_african_committee",
+        "organization:bb_rio_pongo_board"
+      ],
+      "person_ids": [],
+      "scope_zh": "英格兰委员会颁布，与西印度及西非方面磋商。",
+      "source_ids": [
+        "bar147",
+        "bar148",
+        "bar155",
+        "bar156",
+        "bar157"
+      ],
+      "date": "1896-08"
+    },
+    {
+      "record_id": "history:rio_pongo_conakry",
+      "name_zh": "科纳克里圣公会教堂开始礼拜",
+      "stage": "post_opening_use",
+      "organization_ids": [
+        "organization:rio_pongo_conakry"
+      ],
+      "person_ids": [
+        "person:historical_jb_mcewen"
+      ],
+      "scope_zh": "设站在1899年，首次礼拜在基准日后。",
+      "source_ids": [
+        "bar151",
+        "bar154",
+        "f124"
+      ],
+      "date": "1900-01-04"
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "区分写作、付印、职业传授准备、材料应用、教师迁移和教学制度。",
+  "sources": {
+    "bar64": "https://archive.org/details/fiftyyearsinwest00barriala/page/64/mode/1up",
+    "bar65": "https://archive.org/details/fiftyyearsinwest00barriala/page/65/mode/1up",
+    "bar125": "https://archive.org/details/fiftyyearsinwest00barriala/page/125/mode/1up",
+    "bar129": "https://archive.org/details/fiftyyearsinwest00barriala/page/129/mode/1up",
+    "bar84": "https://archive.org/details/fiftyyearsinwest00barriala/page/84/mode/1up",
+    "bar87": "https://archive.org/details/fiftyyearsinwest00barriala/page/87/mode/1up",
+    "bar124": "https://archive.org/details/fiftyyearsinwest00barriala/page/124/mode/1up",
+    "bar154": "https://archive.org/details/fiftyyearsinwest00barriala/page/154/mode/1up",
+    "bar133": "https://archive.org/details/fiftyyearsinwest00barriala/page/133/mode/1up",
+    "bar134": "https://archive.org/details/fiftyyearsinwest00barriala/page/134/mode/1up",
+    "bar138": "https://archive.org/details/fiftyyearsinwest00barriala/page/138/mode/1up",
+    "bar147": "https://archive.org/details/fiftyyearsinwest00barriala/page/147/mode/1up",
+    "bar148": "https://archive.org/details/fiftyyearsinwest00barriala/page/148/mode/1up",
+    "bar155": "https://archive.org/details/fiftyyearsinwest00barriala/page/155/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:rio_pongo_primer",
+      "name_zh": "苏苏语启蒙读本编写",
+      "stage": "manuscript",
+      "organization_ids": [
+        "organization:rio_pongo_fallangia"
+      ],
+      "person_ids": [
+        "person:historical_jha_duport"
+      ],
+      "scope_zh": "编写进度，未给首次付印年份。",
+      "source_ids": [
+        "bar64",
+        "bar65"
+      ],
+      "date": "1857"
+    },
+    {
+      "record_id": "history:rio_pongo_reader",
+      "name_zh": "学校苏苏语读本出版",
+      "stage": "publication",
+      "organization_ids": [
+        "organization:uk_spck",
+        "organization:rio_pongo_mission"
+      ],
+      "person_ids": [
+        "person:historical_ph_doughlin"
+      ],
+      "scope_zh": "道林编写，基督教知识促进会出版。该会出版的苏苏语书已有使用记录，不等于本书特定发行数。",
+      "source_ids": [
+        "bar125",
+        "bar129"
+      ]
+    },
+    {
+      "record_id": "history:rio_pongo_cotton",
+      "name_zh": "巴巴多斯木匠整备棉作示范地",
+      "stage": "demonstration_preparation",
+      "organization_ids": [
+        "organization:rio_pongo_mission"
+      ],
+      "person_ids": [
+        "person:historical_rio_morgan_carpenter"
+      ],
+      "scope_zh": "整地与教学意图有据，未认定成功推广。",
+      "source_ids": [
+        "bar84",
+        "bar87"
+      ],
+      "date": "1862"
+    },
+    {
+      "record_id": "history:rio_pongo_walls",
+      "name_zh": "福托巴教堂改用石墙瓦顶",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:rio_pongo_los"
+      ],
+      "person_ids": [
+        "person:historical_jb_mcewen"
+      ],
+      "scope_zh": "1882年返任后发动岛民重建。附录将第二座教堂列为1883年，正文把修复也计次。",
+      "source_ids": [
+        "bar124",
+        "bar154"
+      ],
+      "date": "1883"
+    },
+    {
+      "record_id": "history:rio_pongo_school",
+      "name_zh": "安提瓜师资转赴卡萨",
+      "stage": "teacher_transfer",
+      "organization_ids": [
+        "organization:ag_mico_model_school",
+        "organization:sl_cassa_boys"
+      ],
+      "person_ids": [
+        "person:historical_cw_farquhar"
+      ],
+      "scope_zh": "校长赴任筹备与两年后正式开学分别记录。",
+      "source_ids": [
+        "bar133",
+        "bar134",
+        "bar138"
+      ],
+      "date": "1890-10"
+    },
+    {
+      "record_id": "history:rio_pongo_training",
+      "name_zh": "师范与职业训练规则",
+      "stage": "training_policy",
+      "organization_ids": [
+        "organization:uk_rio_pongo_committee",
+        "organization:rio_pongo_african_committee"
+      ],
+      "person_ids": [],
+      "scope_zh": "规章建议师范准备并尽可能参加职业训练。任牧职前须通过当地语言考试，不据此假定所有候选人完成工业训练。",
+      "source_ids": [
+        "bar147",
+        "bar148",
+        "bar155"
+      ],
+      "date": "1896-08"
+    }
+  ]
+}

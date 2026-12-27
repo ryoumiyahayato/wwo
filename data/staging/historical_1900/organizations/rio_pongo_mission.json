@@ -1,0 +1,419 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "传教会秘书巴罗1900年刊本的历年设站表、教堂表与规章。表头为里奥庞戈发端地区，各站及学校按不同辖区。洛斯群岛属当时塞拉利昂，九站含一处已撤，未将机构与建筑重复列为组织。",
+  "sources": {
+    "rhst": "https://www.codringtoncollege.edu.bb/history/",
+    "rcod": "https://en.wikipedia.org/wiki/Codrington_College",
+    "cl64": "https://archive.org/details/colonial-office-list-1900/page/n64/mode/1up",
+    "cl67": "https://archive.org/details/colonial-office-list-1900/page/n67/mode/1up",
+    "bar150": "https://archive.org/details/fiftyyearsinwest00barriala/page/150/mode/1up",
+    "barrow": "https://archive.org/details/fiftyyearsinwest00barriala",
+    "bar125": "https://archive.org/details/fiftyyearsinwest00barriala/page/125/mode/1up",
+    "bar129": "https://archive.org/details/fiftyyearsinwest00barriala/page/129/mode/1up",
+    "bar41": "https://archive.org/details/fiftyyearsinwest00barriala/page/41/mode/1up",
+    "bar84": "https://archive.org/details/fiftyyearsinwest00barriala/page/84/mode/1up",
+    "bar133": "https://archive.org/details/fiftyyearsinwest00barriala/page/133/mode/1up",
+    "bar134": "https://archive.org/details/fiftyyearsinwest00barriala/page/134/mode/1up",
+    "bar147": "https://archive.org/details/fiftyyearsinwest00barriala/page/147/mode/1up",
+    "bar148": "https://archive.org/details/fiftyyearsinwest00barriala/page/148/mode/1up",
+    "bar154": "https://archive.org/details/fiftyyearsinwest00barriala/page/154/mode/1up",
+    "bar155": "https://archive.org/details/fiftyyearsinwest00barriala/page/155/mode/1up",
+    "bar156": "https://archive.org/details/fiftyyearsinwest00barriala/page/156/mode/1up",
+    "bar157": "https://archive.org/details/fiftyyearsinwest00barriala/page/157/mode/1up",
+    "bar136": "https://archive.org/details/fiftyyearsinwest00barriala/page/136/mode/1up",
+    "bar130": "https://archive.org/details/fiftyyearsinwest00barriala/page/130/mode/1up",
+    "cl324": "https://archive.org/details/colonial-office-list-1900/page/n324/mode/1up",
+    "bar126": "https://archive.org/details/fiftyyearsinwest00barriala/page/126/mode/1up",
+    "bar145": "https://archive.org/details/fiftyyearsinwest00barriala/page/145/mode/1up",
+    "bar64": "https://archive.org/details/fiftyyearsinwest00barriala/page/64/mode/1up",
+    "bar65": "https://archive.org/details/fiftyyearsinwest00barriala/page/65/mode/1up",
+    "bar135": "https://archive.org/details/fiftyyearsinwest00barriala/page/135/mode/1up",
+    "bar151": "https://archive.org/details/fiftyyearsinwest00barriala/page/151/mode/1up",
+    "bar100": "https://archive.org/details/fiftyyearsinwest00barriala/page/100/mode/1up",
+    "bar121": "https://archive.org/details/fiftyyearsinwest00barriala/page/121/mode/1up",
+    "bar99": "https://archive.org/details/fiftyyearsinwest00barriala/page/99/mode/1up",
+    "bar115": "https://archive.org/details/fiftyyearsinwest00barriala/page/115/mode/1up",
+    "bar124": "https://archive.org/details/fiftyyearsinwest00barriala/page/124/mode/1up",
+    "bar102": "https://archive.org/details/fiftyyearsinwest00barriala/page/102/mode/1up",
+    "bar138": "https://archive.org/details/fiftyyearsinwest00barriala/page/138/mode/1up",
+    "bar140": "https://archive.org/details/fiftyyearsinwest00barriala/page/140/mode/1up",
+    "bar141": "https://archive.org/details/fiftyyearsinwest00barriala/page/141/mode/1up",
+    "bar142": "https://archive.org/details/fiftyyearsinwest00barriala/page/142/mode/1up",
+    "f124": "https://archive.org/details/noticesurlaguin00fameuoft/page/n127/mode/1up",
+    "bar146": "https://archive.org/details/fiftyyearsinwest00barriala/page/146/mode/1up"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:bb_codrington_college",
+      "name_zh": "科德林顿学院",
+      "name_original": "Codrington College",
+      "kind": "college",
+      "source_ids": [
+        "rhst",
+        "rcod",
+        "cl64",
+        "cl67",
+        "bar150"
+      ],
+      "scope_zh": "1745年以文法教育起步，后转为高等教育。1899年受关闭决定威胁，岛上总督与坎特伯雷大主教呼吁募款，学院续办。年鉴称每年30镑的神学奖学金因经费不足极少能够发放，岛库另出四个每年40镑名额。",
+      "opened_as_grammar_school": "1745-09-09",
+      "affiliated_to_id": "organization:uk_durham_university",
+      "affiliated_from": "1875",
+      "trustee_id": "organization:uk_spg",
+      "principal_id": "person:historical_bb_th_bindley",
+      "reported_rescue_grant_gbp_approx": 2200,
+      "task_id": "cshapes_gw_53",
+      "place_original": "St. John, Barbados"
+    },
+    {
+      "organization_id": "organization:uk_spg",
+      "name_zh": "海外福音传播会",
+      "name_original": "Society for the Propagation of the Gospel in Foreign Parts",
+      "kind": "mission_society",
+      "source_ids": [
+        "rhst",
+        "cl64"
+      ],
+      "scope_zh": "管理科德林顿遗赠财产，对学院关闭决定重新考虑并提供资助。",
+      "alias_original": "S.P.G."
+    },
+    {
+      "organization_id": "organization:uk_spck",
+      "name_zh": "基督教知识促进会",
+      "name_original": "Society for Promoting Christian Knowledge",
+      "kind": "publisher",
+      "source_ids": [
+        "barrow",
+        "bar125",
+        "bar129"
+      ],
+      "scope_zh": "为西非传教学校印制苏苏语读物，为寄宿学校建设提供有条件资助承诺。与管理科德林顿遗产的差会分列。",
+      "alias_original": "S.P.C.K."
+    },
+    {
+      "organization_id": "organization:uk_battersea_training",
+      "name_zh": "巴特西师范学院",
+      "name_original": "Battersea Training College",
+      "kind": "teacher_training",
+      "source_ids": [
+        "bar41",
+        "bar84"
+      ],
+      "scope_zh": "杜波特和莫里斯曾在此受训。",
+      "place_original": "Battersea"
+    },
+    {
+      "organization_id": "organization:ag_mico_model_school",
+      "name_zh": "圣约翰米科示范学校",
+      "name_original": "Mico Model School",
+      "kind": "teacher_training",
+      "source_ids": [
+        "bar133",
+        "bar134"
+      ],
+      "scope_zh": "法夸尔赴洛斯群岛前曾在此任教，相关记录限1890年之前。",
+      "task_id": "gap:antigua",
+      "place_original": "St. John’s, Antigua"
+    },
+    {
+      "organization_id": "organization:rio_pongo_mission",
+      "name_zh": "西印度教会西非传教协会",
+      "name_original": "West Indian Church Association for the Furtherance of the Gospel in Western Africa",
+      "kind": "mission_association",
+      "source_ids": [
+        "barrow",
+        "bar41",
+        "bar147",
+        "bar148",
+        "bar154",
+        "bar155",
+        "bar156",
+        "bar157"
+      ],
+      "scope_zh": "1851年发起，1855年派员。1896年8月发布管理规章，分别由英格兰、巴巴多斯及非洲各机构参与。九站为历年设站表，非元旦同时营业或持续开课名册。",
+      "alias_original": "Rio Pongo Mission",
+      "rules_from": "1896-08"
+    },
+    {
+      "organization_id": "organization:uk_rio_pongo_committee",
+      "name_zh": "里奥庞戈传教会英格兰委员会",
+      "name_original": "English Committee",
+      "kind": "committee",
+      "source_ids": [
+        "barrow",
+        "bar136",
+        "bar147",
+        "bar155",
+        "bar157"
+      ],
+      "scope_zh": "与巴巴多斯理事会及塞拉利昂主教协商管理。按规章讨论人员派任和新设站，最后由主教批准。",
+      "parent_id": "organization:rio_pongo_mission",
+      "honorary_secretary_id": "person:historical_ah_barrow"
+    },
+    {
+      "organization_id": "organization:bb_rio_pongo_board",
+      "name_zh": "里奥庞戈传教会巴巴多斯理事会",
+      "name_original": "Barbados Board",
+      "kind": "committee",
+      "source_ids": [
+        "bar130",
+        "bar150",
+        "bar155"
+      ],
+      "scope_zh": "曾担负主要筹款职责。西印度各教区主教列副主席。前主席布里1899年去世。",
+      "parent_id": "organization:rio_pongo_mission",
+      "task_id": "cshapes_gw_53"
+    },
+    {
+      "organization_id": "organization:rio_pongo_african_committee",
+      "name_zh": "里奥庞戈传教会非洲委员会",
+      "name_original": "African Committee",
+      "kind": "committee",
+      "source_ids": [
+        "bar148",
+        "bar155",
+        "bar156",
+        "bar157",
+        "cl324"
+      ],
+      "scope_zh": "由非洲会议改组，主教主持。传教团神职人员、选入的传道员和经提名确认的当地平信徒参与，至少每年开会两次。",
+      "parent_id": "organization:rio_pongo_mission",
+      "chair_person_id": "person:historical_john_taylor_smith",
+      "salary_scale_gbp": {
+        "Priest": 120,
+        "Deacon": 100,
+        "Catechist": 50
+      },
+      "mission_house_provided": true
+    },
+    {
+      "organization_id": "organization:uk_rio_pongo_clifton",
+      "name_zh": "克利夫顿助援会",
+      "name_original": "Clifton Association",
+      "kind": "support_association",
+      "source_ids": [
+        "bar125",
+        "bar126",
+        "bar145"
+      ],
+      "scope_zh": "募款支持布拉迈亚传道员及洛斯群岛寄宿教育。",
+      "related_organization_id": "organization:rio_pongo_mission"
+    },
+    {
+      "organization_id": "organization:rio_pongo_fallangia",
+      "name_zh": "法兰吉亚圣公会传教站",
+      "name_original": "Fallangia",
+      "kind": "mission_station",
+      "source_ids": [
+        "bar154",
+        "bar41",
+        "bar64",
+        "bar65",
+        "bar135",
+        "bar151"
+      ],
+      "scope_zh": "1855年为设站年。圣雅各堂启用按正文1857年11月15日，附录把首堂列在1865年又称1861年已焚毁，日期矛盾。",
+      "parent_id": "organization:rio_pongo_mission",
+      "opened_year": 1855,
+      "opening_worker_id": "person:historical_hamble_james_leacock",
+      "subregion_id": "aof_438_rio_pongo",
+      "status_note_zh": "1891年法语教学规定影响学校，书末另记迁离旧站的决定，未定实际停办日。",
+      "task_id": "cshapes_gw_438",
+      "place_original": "Fallangia"
+    },
+    {
+      "organization_id": "organization:rio_pongo_domingia",
+      "name_zh": "多明吉亚圣公会传教站",
+      "name_original": "Domingia",
+      "kind": "mission_station",
+      "source_ids": [
+        "bar154",
+        "bar100",
+        "bar121",
+        "bar135",
+        "bar151"
+      ],
+      "scope_zh": "教堂于1864年启用。1880年科尔到此任传道员。",
+      "parent_id": "organization:rio_pongo_mission",
+      "opened_year": 1861,
+      "opening_worker_id": "person:historical_abel_phillips",
+      "subregion_id": "aof_438_rio_pongo",
+      "status_note_zh": "1891年法语教学规定影响学校，书末另记迁离旧站的决定，未定实际停办日。",
+      "task_id": "cshapes_gw_438",
+      "place_original": "Domingia"
+    },
+    {
+      "organization_id": "organization:rio_pongo_los",
+      "name_zh": "洛斯群岛圣公会传教站",
+      "name_original": "Isles de Los",
+      "kind": "mission_station",
+      "source_ids": [
+        "bar154",
+        "bar99",
+        "bar115",
+        "bar124",
+        "bar125"
+      ],
+      "scope_zh": "福托巴站另及若干分点。教堂曾遭火灾及重修，卡萨后另设站。",
+      "parent_id": "organization:rio_pongo_mission",
+      "opened_year": 1867,
+      "opening_worker_id": "person:historical_jf_turpin",
+      "subregion_id": "be_sierra_los",
+      "task_id": "cshapes_gw_451",
+      "place_original": "Isles de Los"
+    },
+    {
+      "organization_id": "organization:rio_pongo_nunez",
+      "name_zh": "里奥努涅斯圣公会传教站",
+      "name_original": "Rio Nunez",
+      "kind": "mission_station",
+      "source_ids": [
+        "bar154",
+        "bar100",
+        "bar102"
+      ],
+      "scope_zh": "当地首领古拉·塔索尔邀请杜波特工作。圣托马斯堂毁于火灾后重建，1877年拆除并撤站。",
+      "parent_id": "organization:rio_pongo_mission",
+      "opened_year": 1869,
+      "opening_worker_id": "person:historical_jha_duport",
+      "subregion_id": "aof_438_rio_nunez",
+      "closed": 1877,
+      "task_id": "cshapes_gw_438",
+      "place_original": "Rio Nunez"
+    },
+    {
+      "organization_id": "organization:rio_pongo_farringia",
+      "name_zh": "法林吉亚圣公会传教站",
+      "name_original": "Farringia",
+      "kind": "mission_station",
+      "source_ids": [
+        "bar154",
+        "bar126",
+        "bar135",
+        "bar151"
+      ],
+      "scope_zh": "圣保罗堂由莱特本负责，1888年1月毁于火灾，同年重建。",
+      "parent_id": "organization:rio_pongo_mission",
+      "opened_year": 1879,
+      "opening_worker_id": "person:historical_rio_d_brown",
+      "subregion_id": "aof_438_rio_pongo",
+      "status_note_zh": "1891年法语教学规定影响学校，书末另记迁离旧站的决定，未定实际停办日。",
+      "task_id": "cshapes_gw_438",
+      "place_original": "Farringia"
+    },
+    {
+      "organization_id": "organization:rio_pongo_bramaia",
+      "name_zh": "布拉迈亚圣公会传教站",
+      "name_original": "Bramaia",
+      "kind": "mission_station",
+      "source_ids": [
+        "bar154",
+        "bar126",
+        "bar129"
+      ],
+      "scope_zh": "地方提出设站要求，克利夫顿捐款支持传道员，国王提供土地。未按地名近似与法方 Bramaya 教员点合并。",
+      "parent_id": "organization:rio_pongo_mission",
+      "opened_year": 1887,
+      "opening_worker_id": "person:historical_rio_j_miller",
+      "place_original": "Bramaia"
+    },
+    {
+      "organization_id": "organization:rio_pongo_cassa",
+      "name_zh": "卡萨圣公会传教站",
+      "name_original": "Cassa",
+      "kind": "mission_station",
+      "source_ids": [
+        "bar154",
+        "bar133",
+        "bar134",
+        "bar138",
+        "bar145"
+      ],
+      "scope_zh": "传教站、男子寄宿学校和女子寄宿学校有不同起始年。",
+      "parent_id": "organization:rio_pongo_mission",
+      "opened_year": 1890,
+      "opening_worker_id": "person:historical_cw_farquhar",
+      "subregion_id": "be_sierra_los",
+      "task_id": "cshapes_gw_451",
+      "place_original": "Cassa"
+    },
+    {
+      "organization_id": "organization:rio_pongo_kambia",
+      "name_zh": "坎比亚圣公会传教站",
+      "name_original": "Kambia",
+      "kind": "mission_station",
+      "source_ids": [
+        "bar154",
+        "bar140",
+        "bar141",
+        "bar142"
+      ],
+      "scope_zh": "科尔与地方首领会谈。教堂只标1900年，未推定元旦已开堂。",
+      "parent_id": "organization:rio_pongo_mission",
+      "opened_year": 1895,
+      "opening_worker_id": "person:historical_rio_samuel_cole",
+      "task_id": "cshapes_gw_451",
+      "place_original": "Kambia"
+    },
+    {
+      "organization_id": "organization:rio_pongo_conakry",
+      "name_zh": "科纳克里圣公会传教站",
+      "name_original": "Conakry",
+      "kind": "mission_station",
+      "source_ids": [
+        "bar154",
+        "bar151",
+        "f124"
+      ],
+      "scope_zh": "委员会未能拨款，麦克尤恩向商人和居民募捐。教堂虽列于1899年，1900年1月4日才开始礼拜。",
+      "parent_id": "organization:rio_pongo_mission",
+      "opened_year": 1899,
+      "opening_worker_id": "person:historical_jb_mcewen",
+      "subregion_id": "aof_438_konakry_dubreka",
+      "task_id": "cshapes_gw_438",
+      "place_original": "Conakry"
+    },
+    {
+      "organization_id": "organization:sl_cassa_boys",
+      "name_zh": "卡萨男子寄宿学校",
+      "name_original": "Boys’ Boarding School, Cassa",
+      "kind": "boarding_school",
+      "source_ids": [
+        "bar133",
+        "bar134",
+        "bar135",
+        "bar138",
+        "bar145"
+      ],
+      "scope_zh": "政府提供校址，筹备期已有学生。正式开学当年12月18日首次举行校内考试，另曾由福拉湾学院院长及泰勒·史密斯考察。",
+      "subregion_id": "be_sierra_los",
+      "parent_id": "organization:rio_pongo_cassa",
+      "opened": "1892-07-01",
+      "first_headmaster_id": "person:historical_cw_farquhar",
+      "task_id": "cshapes_gw_451",
+      "place_original": "Cassa"
+    },
+    {
+      "organization_id": "organization:sl_cassa_girls",
+      "name_zh": "卡萨女子寄宿学校",
+      "name_original": "Girls’ Boarding School, Cassa",
+      "kind": "boarding_school",
+      "source_ids": [
+        "bar145",
+        "bar146"
+      ],
+      "scope_zh": "克利夫顿分会秘书科尔女士协助筹设。爱丽丝·麦克尤恩与杜波特夫人在开学时到任。",
+      "subregion_id": "be_sierra_los",
+      "parent_id": "organization:rio_pongo_cassa",
+      "opened": "1895-11-06",
+      "opening_staff_ids": [
+        "person:historical_alice_mcewen",
+        "person:historical_rio_mrs_duport"
+      ],
+      "task_id": "cshapes_gw_451",
+      "place_original": "Cassa"
+    }
+  ]
+}

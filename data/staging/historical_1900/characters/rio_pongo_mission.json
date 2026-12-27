@@ -1,0 +1,361 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_438",
+  "reference_scope_zh": "人物取具体教职、职业、著作与参与活动。附录含已故或退职人员，不作基准日期在职表。同姓未指明关系者不建家属连接。",
+  "sources": {
+    "rhst": "https://www.codringtoncollege.edu.bb/history/",
+    "cl67": "https://archive.org/details/colonial-office-list-1900/page/n67/mode/1up",
+    "rcod": "https://en.wikipedia.org/wiki/Codrington_College",
+    "barrow": "https://archive.org/details/fiftyyearsinwest00barriala",
+    "bar41": "https://archive.org/details/fiftyyearsinwest00barriala/page/41/mode/1up",
+    "bar153": "https://archive.org/details/fiftyyearsinwest00barriala/page/153/mode/1up",
+    "bar154": "https://archive.org/details/fiftyyearsinwest00barriala/page/154/mode/1up",
+    "rhl": "https://en.wikipedia.org/wiki/Hamble_James_Leacock",
+    "gnanc": "https://en.wikipedia.org/wiki/Anglican_Diocese_of_Guinea",
+    "bar65": "https://archive.org/details/fiftyyearsinwest00barriala/page/65/mode/1up",
+    "bar100": "https://archive.org/details/fiftyyearsinwest00barriala/page/100/mode/1up",
+    "bar102": "https://archive.org/details/fiftyyearsinwest00barriala/page/102/mode/1up",
+    "bar99": "https://archive.org/details/fiftyyearsinwest00barriala/page/99/mode/1up",
+    "bar126": "https://archive.org/details/fiftyyearsinwest00barriala/page/126/mode/1up",
+    "bar121": "https://archive.org/details/fiftyyearsinwest00barriala/page/121/mode/1up",
+    "bar140": "https://archive.org/details/fiftyyearsinwest00barriala/page/140/mode/1up",
+    "bar141": "https://archive.org/details/fiftyyearsinwest00barriala/page/141/mode/1up",
+    "bar103": "https://archive.org/details/fiftyyearsinwest00barriala/page/103/mode/1up",
+    "bar124": "https://archive.org/details/fiftyyearsinwest00barriala/page/124/mode/1up",
+    "bar151": "https://archive.org/details/fiftyyearsinwest00barriala/page/151/mode/1up",
+    "bar133": "https://archive.org/details/fiftyyearsinwest00barriala/page/133/mode/1up",
+    "bar134": "https://archive.org/details/fiftyyearsinwest00barriala/page/134/mode/1up",
+    "bar138": "https://archive.org/details/fiftyyearsinwest00barriala/page/138/mode/1up",
+    "bar145": "https://archive.org/details/fiftyyearsinwest00barriala/page/145/mode/1up",
+    "bar146": "https://archive.org/details/fiftyyearsinwest00barriala/page/146/mode/1up",
+    "bar129": "https://archive.org/details/fiftyyearsinwest00barriala/page/129/mode/1up",
+    "bar83": "https://archive.org/details/fiftyyearsinwest00barriala/page/83/mode/1up",
+    "bar84": "https://archive.org/details/fiftyyearsinwest00barriala/page/84/mode/1up",
+    "bar87": "https://archive.org/details/fiftyyearsinwest00barriala/page/87/mode/1up",
+    "bar123": "https://archive.org/details/fiftyyearsinwest00barriala/page/123/mode/1up",
+    "bar147": "https://archive.org/details/fiftyyearsinwest00barriala/page/147/mode/1up"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_bb_th_bindley",
+      "name_zh": "赫伯特·宾德利",
+      "name_original": "T. H. Bindley",
+      "career_to_opening_zh": "科德林顿学院院长，校史任期1890至1910年。殖民部名录载年薪450镑并提供住房。",
+      "source_ids": [
+        "rhst",
+        "cl67",
+        "rcod"
+      ],
+      "related_organization_ids": [
+        "organization:bb_codrington_college"
+      ],
+      "alias_original": "Herbert Bindley"
+    },
+    {
+      "person_id": "person:historical_bb_hj_wolseley",
+      "name_zh": "H. J. 沃尔斯利",
+      "name_original": "H. J. Wolseley",
+      "career_to_opening_zh": "科德林顿学院医学讲师，名录列40镑。",
+      "source_ids": [
+        "cl67"
+      ],
+      "related_organization_ids": [
+        "organization:bb_codrington_college"
+      ]
+    },
+    {
+      "person_id": "person:historical_ah_barrow",
+      "name_zh": "A. H. 巴罗",
+      "name_original": "A. H. Barrow",
+      "career_to_opening_zh": "英国萨塞克斯比灵斯赫斯特牧师，任英格兰委员会名誉秘书，撰写里奥庞戈传教史。",
+      "source_ids": [
+        "barrow"
+      ],
+      "related_organization_ids": [
+        "organization:uk_rio_pongo_committee"
+      ]
+    },
+    {
+      "person_id": "person:historical_hamble_james_leacock",
+      "name_zh": "汉布尔·詹姆斯·利科克",
+      "name_original": "Hamble James Leacock",
+      "career_to_opening_zh": "生于巴巴多斯，曾就读科德林顿学院。1855年11月与杜波特到弗里敦，参与创办里奥庞戈传教事业。正文与附录的名字顺序不一。",
+      "source_ids": [
+        "bar41",
+        "bar153",
+        "bar154",
+        "rhl",
+        "gnanc"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_fallangia",
+        "organization:bb_codrington_college"
+      ],
+      "alias_original": "Jas. Hamble Leacock",
+      "birth_date": "1795-02-04",
+      "death_date": "1856-08-20"
+    },
+    {
+      "person_id": "person:historical_jha_duport",
+      "name_zh": "约翰·杜波特",
+      "name_original": "J. H. A. Duport",
+      "career_to_opening_zh": "曾在科德林顿和巴特西学习，初以传道员身份赴西非。编写苏苏语启蒙读本，参与里奥努涅斯传教及教堂重建。",
+      "source_ids": [
+        "bar41",
+        "bar65",
+        "bar100",
+        "bar102",
+        "bar153",
+        "bar154",
+        "gnanc"
+      ],
+      "related_organization_ids": [
+        "organization:bb_codrington_college",
+        "organization:uk_battersea_training",
+        "organization:rio_pongo_fallangia",
+        "organization:rio_pongo_nunez"
+      ],
+      "alias_original": "John Duport"
+    },
+    {
+      "person_id": "person:historical_abel_phillips",
+      "name_zh": "阿贝尔·菲利普斯",
+      "name_original": "Abel Phillips",
+      "career_to_opening_zh": "曾在科德林顿学习，1861年负责多明吉亚设站。",
+      "source_ids": [
+        "bar153",
+        "bar154"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_domingia",
+        "organization:bb_codrington_college"
+      ]
+    },
+    {
+      "person_id": "person:historical_jf_turpin",
+      "name_zh": "J. F. 特平",
+      "name_original": "J. F. Turpin",
+      "career_to_opening_zh": "1867年任传道员，1868年任执事。曾管福托巴及各分点。1878年离职。",
+      "source_ids": [
+        "bar99",
+        "bar153",
+        "bar154"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_los"
+      ]
+    },
+    {
+      "person_id": "person:historical_rio_d_brown",
+      "name_zh": "D. 布朗",
+      "name_original": "D. Brown",
+      "career_to_opening_zh": "1879年任传道员，关联法林吉亚设站。翌年任执事，同年溺亡。",
+      "source_ids": [
+        "bar153",
+        "bar154"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_farringia"
+      ],
+      "death_year": 1880
+    },
+    {
+      "person_id": "person:historical_rio_j_miller",
+      "name_zh": "J. 米勒",
+      "name_original": "J. Miller",
+      "career_to_opening_zh": "由法林吉亚派往布拉迈亚，名录列1887年设站。",
+      "source_ids": [
+        "bar126",
+        "bar154"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_farringia",
+        "organization:rio_pongo_bramaia"
+      ]
+    },
+    {
+      "person_id": "person:historical_rio_samuel_cole",
+      "name_zh": "塞缪尔·科尔",
+      "name_original": "Samuel Cole",
+      "career_to_opening_zh": "1880年任多明吉亚传道员，1888年任执事。1895年开展坎比亚工作，与当地首领会谈。",
+      "source_ids": [
+        "bar121",
+        "bar140",
+        "bar141",
+        "bar153",
+        "bar154"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_domingia",
+        "organization:rio_pongo_kambia"
+      ]
+    },
+    {
+      "person_id": "person:historical_jb_mcewen",
+      "name_zh": "J. B. 麦克尤恩",
+      "name_original": "J. B. McEwen",
+      "career_to_opening_zh": "1871年到福托巴，继往法兰吉亚，后主持福托巴教堂重建。1899年在科纳克里筹款建堂。",
+      "source_ids": [
+        "bar102",
+        "bar103",
+        "bar124",
+        "bar151",
+        "bar153",
+        "bar154"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_fallangia",
+        "organization:rio_pongo_los",
+        "organization:rio_pongo_conakry"
+      ]
+    },
+    {
+      "person_id": "person:historical_cw_farquhar",
+      "name_zh": "C. W. 法夸尔",
+      "name_original": "C. W. Farquhar",
+      "career_to_opening_zh": "此前任安提瓜圣约翰米科示范学校教师，已有十五年教学经验。1890年10月到洛斯群岛任校长筹办寄宿学校。",
+      "source_ids": [
+        "bar133",
+        "bar134",
+        "bar138",
+        "bar145",
+        "bar154"
+      ],
+      "related_organization_ids": [
+        "organization:ag_mico_model_school",
+        "organization:rio_pongo_cassa",
+        "organization:sl_cassa_boys"
+      ]
+    },
+    {
+      "person_id": "person:historical_rio_miss_cole",
+      "name_zh": "科尔女士",
+      "name_original": "Miss Cole",
+      "career_to_opening_zh": "克利夫顿分会秘书，筹办洛斯群岛女子寄宿学校。姓名未全，未与塞缪尔·科尔设亲属关系。",
+      "source_ids": [
+        "bar145"
+      ],
+      "related_organization_ids": [
+        "organization:uk_rio_pongo_clifton",
+        "organization:sl_cassa_girls"
+      ]
+    },
+    {
+      "person_id": "person:historical_alice_mcewen",
+      "name_zh": "爱丽丝·麦克尤恩",
+      "name_original": "Alice McEwen",
+      "career_to_opening_zh": "法夸尔在1895年11月信中记载开学时已到女子寄宿学校任职。",
+      "source_ids": [
+        "bar145",
+        "bar146"
+      ],
+      "related_organization_ids": [
+        "organization:sl_cassa_girls"
+      ]
+    },
+    {
+      "person_id": "person:historical_rio_mrs_duport",
+      "name_zh": "杜波特夫人",
+      "name_original": "Mrs. Duport",
+      "career_to_opening_zh": "1895年女子寄宿学校开学时到任。仅有姓氏和称谓，未指定婚姻对象。",
+      "source_ids": [
+        "bar145",
+        "bar146"
+      ],
+      "related_organization_ids": [
+        "organization:sl_cassa_girls"
+      ]
+    },
+    {
+      "person_id": "person:historical_ph_doughlin",
+      "name_zh": "P. H. 道林",
+      "name_original": "P. H. Doughlin",
+      "career_to_opening_zh": "1867年起任传道员，1871年任执事，1886年离职。参加苏苏语译著修订并编写学校读本。",
+      "source_ids": [
+        "bar100",
+        "bar129",
+        "bar153"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_fallangia",
+        "organization:rio_pongo_domingia",
+        "organization:uk_spck"
+      ]
+    },
+    {
+      "person_id": "person:historical_rio_morgan_carpenter",
+      "name_zh": "摩根木匠",
+      "name_original": "Mr. Morgan",
+      "career_to_opening_zh": "巴巴多斯木匠师傅。1862年携家到里奥庞戈，整地准备示范棉作。与同姓的两名教士分开。",
+      "source_ids": [
+        "bar83",
+        "bar84",
+        "bar87"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_mission"
+      ]
+    },
+    {
+      "person_id": "person:historical_rio_rb_morgan",
+      "name_zh": "R. B. 摩根",
+      "name_original": "R. B. Morgan",
+      "career_to_opening_zh": "从法林吉亚赴弗里敦，由克劳瑟主教授任执事，1885年5月14日升牧职。",
+      "source_ids": [
+        "bar124",
+        "bar126",
+        "bar133",
+        "bar153"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_farringia"
+      ],
+      "ordaining_bishop_id": "person:historical_samuel_ajayi_crowther"
+    },
+    {
+      "person_id": "person:historical_rio_wc_morgan",
+      "name_zh": "W. C. 摩根",
+      "name_original": "W. C. Morgan",
+      "career_to_opening_zh": "持达勒姆大学神学资格。1882年在多明吉亚代任传道员，同年与 R. B. 摩根同受执事职。",
+      "source_ids": [
+        "bar123",
+        "bar124",
+        "bar153"
+      ],
+      "related_organization_ids": [
+        "organization:rio_pongo_domingia",
+        "organization:uk_durham_university"
+      ],
+      "ordaining_bishop_id": "person:historical_samuel_ajayi_crowther"
+    },
+    {
+      "person_id": "person:historical_rio_burris",
+      "name_zh": "伯里斯",
+      "name_original": "Burris",
+      "career_to_opening_zh": "科德林顿学生，1896年由牙买加教会派赴西非。1899年受任执事。正文作 W. F.，附录作 W. A.，不定全名。",
+      "source_ids": [
+        "bar147",
+        "bar151",
+        "bar153"
+      ],
+      "related_organization_ids": [
+        "organization:bb_codrington_college",
+        "organization:rio_pongo_mission"
+      ]
+    },
+    {
+      "person_id": "person:historical_rio_f_march",
+      "name_zh": "F. 马奇",
+      "name_original": "F. March",
+      "career_to_opening_zh": "科德林顿学生，1896年由牙买加教会与伯里斯同派西非。",
+      "source_ids": [
+        "bar147"
+      ],
+      "related_organization_ids": [
+        "organization:bb_codrington_college",
+        "organization:rio_pongo_mission"
+      ]
+    }
+  ]
+}
