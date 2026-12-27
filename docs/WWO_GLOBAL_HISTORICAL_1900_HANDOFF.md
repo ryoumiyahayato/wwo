@@ -1,11 +1,37 @@
 # WWO 第二项持续任务交接｜全球历史基础数据
 
-**2026-12-27 00:06 UTC，用户明确恢复第一轮。** 延续原分支及硬边界，主代理统筹和管理 Git。执行代理为 A `a_polities`（high）、B `b_economy`（medium）、C `c_institutions`（medium）。2026-12-26 因额度暂停的记录及原分工、数字、接续点均为历史快照。当前进度看[资料目录](../data/staging/historical_1900/README.md)和[分项表](../data/staging/historical_1900/progress/work.tsv)。
+## 2026-12-27 08:26 UTC 用户要求立即暂停
 
-- 法国八表已补专题 `78f1914`、进度 `209e43b`。已订第一季合作社家数和摩泽尔船筏、货重。1899 年内河记录里程仍需分出浮运。
-- [A 政治及人口](historical-1900-polities-population.md)截至 07:50 UTC [政体横查](../data/staging/historical_1900/geography/political_review.tsv)去重 94/160，爱尔兰 38 区读写和全岛城乡已录入。地理及人口新旧表、城市和下级参考见[增改统计](../data/staging/historical_1900/progress/record_counts.md)。下一步为爱尔兰各地宗教、红海沿岸调查和 59 处未启动范围。德属东非首府存在异址关联问题。
-- [B 资源产业经济交通](historical-1900-resources-economy.md)已补跨洲铁路营业、德属西南非洲和厄立特里亚铁路、西非贸易及里奥德奥罗与加那利渔业。营业年、跨境归属与单港覆盖仍需逐线及逐地细分。
-- [C 组织人物科技军事](historical-1900-institutions.md)已补南非共和国、西班牙政府、贝专纳兰与巴苏陀兰各级首领及教育、德属西南非洲区站和地方军政。任职时点和直接管辖关系仍需按人、地分列。
+**已暂停，未完成，未验收。须等用户明确恢复。** 不按原计划自动续跑，不在后台调查。2026-12-27 00:06 UTC 从 `c8faa66` 恢复，08:26 UTC 停下。保留原目标、分工及硬边界。此前的预计结束时间和旧恢复步骤均不能视为授权。
+
+- 云端 `/workspace/wwo`，唯一任务分支 [data/global-historical-1900-completion](https://github.com/ryoumiyahayato/wwo/tree/data/global-historical-1900-completion)。今日已推至 [2732a94](https://github.com/ryoumiyahayato/wwo/commit/2732a94)，随后已推 C109 [5f6fbb9](https://github.com/ryoumiyahayato/wwo/commit/5f6fbb9) 和 B114 [e393042](https://github.com/ryoumiyahayato/wwo/commit/e393042)。暂停收尾已推 B115 在建说明 [3743659](https://github.com/ryoumiyahayato/wwo/commit/3743659)、C110 在建统计及比利时银行 [8c1bd83](https://github.com/ryoumiyahayato/wwo/commit/8c1bd83)。本文提交前最后一次数据提交为 `8c1bd83`。获准恢复后可用 `git log -1 -- docs/WWO_GLOBAL_HISTORICAL_1900_HANDOFF.md` 定位交接提交，用 `git ls-remote --heads origin data/global-historical-1900-completion` 定位远端任务分支。保留在建修改，不重建分支。
+- 主代理统筹、审阅、管理提交和推送。A `a_polities`（high）负责政治、人口、城市、中文显示联动和进度。B `b_economy`（medium）负责资源、产业、经济、交通。C `c_institutions`（medium）负责组织、人物、科技、军事及关联史事。具体调查、联网、转换与数据修改均由子代理执行。不得运行测试、检查、构建、模拟、编译、性能、指纹、额外验收、探针、CI 或游戏，不改代码、界面或地图视觉资产。
+- [当前资料目录](../data/staging/historical_1900/README.md)和[分项表](../data/staging/historical_1900/progress/work.tsv)同步到 A 布隆迪及南阿拉伯批、B113、C108。此后 B114、C109 和收尾整理单列在下文。候选表仍未接入正式启动或存档，不将候选、调查范围或名录行视为已完成的游戏数据。
+
+### 暂停时存量
+
+沿用暂停前最后一次进度汇总，未再处理数据。524 个任务中 467 个至少有一领域开展，461 个至少部分有据，57 个尚未开始，十领域均完整的任务为 0。160 个开局政体和管辖对照中有 96 个经[政治横查](../data/staging/historical_1900/geography/political_review.tsv)；364 个待厘定范围含鲁卜哈利跨区检索，不代表另有 364 个国家。下级参考已涉及 2,141/7,353，含聚落与站点；人口统计分区已涉及 283/1,470。两者重合，不能合计。[正式与候选增改统计](../data/staging/historical_1900/progress/record_counts.md)是 **07:50 UTC** 版本，其后爱尔兰宗教、红海及葡属非洲等增改未重汇。
+
+| 分项 | 已开展 | 至少部分有据 | 完整完成 |
+|---|---:|---:|---:|
+| 政治 | 374 | 374 | 0 |
+| 人口 | 357 | 267 | 0 |
+| 资源 | 169 | 169 | 0 |
+| 产业 | 116 | 116 | 0 |
+| 经济 | 161 | 161 | 0 |
+| 交通 | 219 | 219 | 0 |
+| 组织 | 130 | 122 | 0 |
+| 人物 | 134 | 129 | 0 |
+| 科技 | 89 | 89 | 0 |
+| 军事 | 128 | 116 | 0 |
+
+### 下次获准后的接续位置
+
+1. [A 政治及人口](historical-1900-polities-population.md)已补西班牙分省原报、爱尔兰 38 区读写和宗教及全岛城乡、佛得角首府普拉亚等正式人口和多地历史名称。末批按传教士原记区分布隆迪旧址和迁站，分列下奥拉基首领属地、艾赫沃尔镇与鲁卜哈利沿边。接续先处理下列马斯喀特在建证据，再回到奈季兰 `gap:najran`、穆罕默拉 `gap:muhammara` 两项空白及其邻近政体。穆罕默拉可接洛里默历史卷 1897 年继任、1900 年关税交涉和地理卷印 1262–1264，区分波斯授权与地方权力。德属东非错误首府与港口身份异址、海峡殖民地人口继承口径仍待解决。接续时另将 B114、C109 以后实际分项并到进度，刷新正式修改、候选和下级地区分类统计。
+2. [B 资源产业经济交通](historical-1900-resources-economy.md)已补铁路营业里程与分段日期、矿场投产、跨洲贸易、沿海和内陆资源。法国八表已补专题 `78f1914`、进度 `209e43b`，已订第一季合作社家数和摩泽尔船筏、货重，1899 年内河记录里程仍待拆出浮运。B114 为菲律宾 `cshapes_gw_840` 吕宋铁路账目、工资、设施运量三表共 143 行，见 `economy/luzon_rail_{accounts,wages}.tsv` 和 `transport/luzon_rail_operations.tsv`。B115 无新增表。先追马尼拉至达古潘各段战时军民运输日期，经济和交通两张正式表的里程未改。再查鲁卜哈利 X1 的 7444、7447、6678、6679，旧市场不作控制证据。
+3. [C 组织人物科技军事](historical-1900-institutions.md)已补多国内阁、地方官署与首领、社团学校、舰艇及驻防、通信和生产技术。C109 把 `characters/nyassa_survey.json` 的 1899 年征募职员与 1897 年同名中尉分开，未确定身份的差事不计人物。C110 收尾涉及专题在建汇总及 `organizations/belgium_smet.json` 国家银行键统一为 `organization:banque_nationale_belgique`。据 C 手头汇总，组织 1,518、人物 999 另未决差事 1、沿革 637、技术 568、军事 332，舰船档另列 276。保留原计数层级，未验收。接续中小国政府名册、舰艇实际服役地点与东非地方资料。
+
+**A 在建的马斯喀特资料**保留在此处，未改 `place:muscat`，未另建表。1908 年洛里默地理卷二[印 1185，影印 n1259](https://archive.org/details/in.ernet.dli.2015.206964/page/n1259/mode/1up)写冬季城内 3,000、郊区 5,000、访客 2,000，合计约 10,000。原页郊区为 5,000，OCR 误作 6,000。前两项相加 8,000 只作待论证的城郊人数。英方《波斯湾驻地及马斯喀特政治代办处行政报告》1899–1900 年度[印 24](https://archive.org/details/india.history.resource.108380/page/n261/mode/1up)及[印 25](https://archive.org/details/india.history.resource.108380/page/n262/mode/1up)也估约 10,000，但该统计范围含 Sadab、Kalbha 两村、Makalla 季节渔户和郊区，另报 Matrah。两数不能互证同一城区。恢复后先对读原报分地表和近年同城居民数，排除辖境与访客重叠。临时原料在 `/workspace/scratch/a/omwinter.png`、`muscat1mx.pages` 及 `/workspace/scratch/b/sarlo.pp`，跨环境以原书链接为准。
 
 ## 2026-12-26 暂停时的历史快照
 
