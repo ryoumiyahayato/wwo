@@ -1,0 +1,94 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_434",
+  "reference_scope_zh": "传教活动、办学筹议、开学和宗教区划分列。1901年为日期界线。",
+  "sources": {
+    "bjh": "https://www.oikoumene.org/member-churches/protestant-methodist-church-of-benin",
+    "bjth": "https://en.wikipedia.org/wiki/Thomas_Birch_Freeman",
+    "bjda1": "https://fr.wikipedia.org/wiki/Thomas_Birch_Freeman",
+    "p241": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n259/mode/1up",
+    "bjbr": "https://fr.wikipedia.org/wiki/Francesco_Borghero",
+    "uac": "https://bec.uac.bj/uploads/publication/53365471ec0b68aac799daa735320668.pdf#page=7",
+    "p242": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n260/mode/1up",
+    "bjch": "https://www.catholic-hierarchy.org/diocese/dcoto.html",
+    "bjda9": "https://fr.wikipedia.org/wiki/Archidioc%C3%A8se_de_Cotonou"
+  },
+  "records": [
+    {
+      "record_id": "history:bj_school_1",
+      "name_zh": "弗里曼到达维达",
+      "organization_id": "organization:bj_wesleyan",
+      "date": "1843-01-01",
+      "stage": "mission_arrival",
+      "source_ids": [
+        "bjh",
+        "bjth",
+        "bjda1"
+      ]
+    },
+    {
+      "record_id": "history:bj_school_2",
+      "name_zh": "非洲传教会人员抵达维达",
+      "organization_id": "organization:bj_sma_ouidah",
+      "date": "1861-04-18",
+      "stage": "mission_arrival",
+      "source_ids": [
+        "p241",
+        "bjbr"
+      ]
+    },
+    {
+      "record_id": "history:bj_school_3",
+      "name_zh": "维达传教站商议设校",
+      "organization_id": "organization:civic_ouidah_sma_school",
+      "date": "1862-01-25",
+      "stage": "school_proposal",
+      "source_ids": [
+        "uac"
+      ]
+    },
+    {
+      "record_id": "history:bj_school_4",
+      "name_zh": "维达传教站学校开课",
+      "organization_id": "organization:civic_ouidah_sma_school",
+      "date": "1862-02-10",
+      "stage": "school_opened",
+      "source_ids": [
+        "uac"
+      ]
+    },
+    {
+      "record_id": "history:bj_school_5",
+      "name_zh": "波多诺伏天主教学校开课",
+      "organization_id": "organization:bj_sma_porto_novo_school",
+      "date": "1865-01-27",
+      "stage": "school_opened",
+      "source_ids": [
+        "p242"
+      ]
+    },
+    {
+      "record_id": "history:bj_school_6",
+      "name_zh": "设置达荷美宗座监牧区",
+      "organization_id": "organization:bj_prefecture_apostolique",
+      "date": "1883-06-26",
+      "stage": "established",
+      "source_ids": [
+        "bjch",
+        "bjda9"
+      ]
+    },
+    {
+      "record_id": "history:bj_school_7",
+      "name_zh": "达荷美监牧区升为代牧区",
+      "organization_id": "organization:bj_prefecture_apostolique",
+      "date": "1901-05-25",
+      "stage": "post_opening_change",
+      "source_ids": [
+        "bjch",
+        "bjda9"
+      ]
+    }
+  ]
+}

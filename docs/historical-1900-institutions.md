@@ -241,3 +241,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 五个专题目录同名 `germany_naval_commands.json` 记录 10 个机构与船厂、11 名军官、14 艘舰艇、4 项动力技术实绩与 5 条年表。帝国海军局与斯德丁伏尔铿厂沿用既有键。[《哥达年鉴》1900 年版第 518 页](https://archive.org/details/almanachdegotha00unse_81/page/518/mode/1up)的卡歇尔、汤姆森、本德曼等人已发生调动，按[德国传记](https://www.deutsche-biographie.de/gnd116301147.html)、普鲁士国务部会议记录第八卷下册人名索引及德英任职表、分舰队与单舰舰历分列前后任。东亚分舰队在 1 月 4 日、2 月 17 日两度交接，基准日仍由海因里希亲王指挥。
 
 威廉二世皇帝号已下水而未服役，沃尔特号在威廉港修理。部分舰艇的入役日及旗舰转换日期记载有分歧，未把列名、编入和可用等同。动力材料只记装舰、试航与复役。保留场景舰队原键、港口和规模，不把演习舰队视为元旦的常设合编。
+
+### 达荷美教育与传教机构
+
+`organizations`、`characters`、`milestones` 中的 `dahomey_education.json` 记录 13 个机构，其中维达学校复用正式键，另有 6 名人物、7 项年表。按 [Brunet 与 Giethlen 1900 年第 194 至 196 页](https://archive.org/details/dahomeyetdpenda01gietgoog/page/n212/mode/1up)及第 241 至 245 页另列 11 个有男女合校的地点。原书提到的伊斯兰宗教教师、北部通译及地方办学未给独立校名，故不按地点追加机构。
+
+[贝宁 Mêtinhoué 引博尔盖罗日记的第 41 注](https://bec.uac.bj/uploads/publication/53365471ec0b68aac799daa735320668.pdf#page=7)区分 1862 年 1 月 25 日商议与 2 月 10 日开学。正式维达学校只改简介和来源，保留原身份和规模。波多诺伏卫斯理宗传教站创建于 1862 年，天主教学校于 1865 年开课，分属两个系统。教团规模、在校人数和校务参与者分别处理。

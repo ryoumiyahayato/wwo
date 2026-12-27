@@ -7662,7 +7662,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 10,
-      "opening_note": "里昂非洲传教会在达荷美沿海设立的教学机构，范围限于维达校务。",
+      "opening_note": "里昂非洲传教会于1862年2月10日在维达开办学校。",
       "polity": "cshapes_gw_434",
       "continent": "Africa",
       "id": "organization:civic_ouidah_sma_school",
@@ -7684,7 +7684,11 @@
       "source": [
         {
           "url": "https://bec.uac.bj/uploads/publication/53365471ec0b68aac799daa735320668.pdf#page=7",
-          "claim": "阿波美卡拉维大学刊载的教会学校史记载 Société des Missions Africaines 于1862年2月在 Ouidah 开学。"
+          "claim": "贝宁学者梅坦韦在《Langage & Devenir》第22期引博尔盖罗日记，注41区分1862年1月25日商议设校与2月10日正式开学。"
+        },
+        {
+          "url": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n212/mode/1up",
+          "claim": "Brunet 与 Giethlen 1900年《Dahomey et Dépendances》第194至196页将 Whydah 列入设校地点，并记载里昂传教会办学。"
         }
       ],
       "entity_form": "organized_association",

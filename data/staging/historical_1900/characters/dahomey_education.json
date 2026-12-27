@@ -1,0 +1,124 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_434",
+  "reference_scope_zh": "保留教育活动与沿革中的历史人物，已故者不进现职。维达办学者和校务现任分开。",
+  "sources": {
+    "bjsmad": "https://sma.ie/our-history/",
+    "bjpl": "https://fr.wikipedia.org/wiki/Augustin_Planque",
+    "bjda10": "https://fr.wikipedia.org/wiki/S%C5%93urs_missionnaires_de_Notre-Dame_des_Ap%C3%B4tres",
+    "p243": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n261/mode/1up",
+    "bjbr": "https://fr.wikipedia.org/wiki/Francesco_Borghero",
+    "uac": "https://bec.uac.bj/uploads/publication/53365471ec0b68aac799daa735320668.pdf#page=7",
+    "p241": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n259/mode/1up",
+    "p242": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n260/mode/1up",
+    "bjpbo": "https://fr.wikipedia.org/wiki/Pierre_Bouche",
+    "bjgc": "https://gcatholic.org/dioceses/diocese/coto0.htm",
+    "bjth": "https://en.wikipedia.org/wiki/Thomas_Birch_Freeman",
+    "bjda1": "https://fr.wikipedia.org/wiki/Thomas_Birch_Freeman",
+    "bjh": "https://www.oikoumene.org/member-churches/protestant-methodist-church-of-benin",
+    "p244": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n262/mode/1up"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_augustin_planque",
+      "name_zh": "奥古斯坦·普朗克",
+      "name_original": "Augustin Planque",
+      "career_to_opening_zh": "1859年起领导里昂非洲传教会，1876年创立圣母宗徒传教修女会。",
+      "source_ids": [
+        "bjsmad",
+        "bjpl",
+        "bjda10",
+        "p243"
+      ],
+      "opening_office": {
+        "organization_id": "organization:fr_societe_missions_africaines",
+        "title_original": "Supérieur général"
+      },
+      "birth_date": "1826-07-25",
+      "death_date": "1907-08-21"
+    },
+    {
+      "person_id": "person:historical_francesco_borghero",
+      "name_zh": "弗朗切斯科·博尔盖罗",
+      "name_original": "Francesco Borghero",
+      "career_to_opening_zh": "出身热那亚教区，1861年抵维达。主持传教站时向当地人士说明办学计划，留下1861至1865年日记。",
+      "source_ids": [
+        "bjbr",
+        "uac",
+        "p241",
+        "p242"
+      ],
+      "related_organization_ids": [
+        "organization:fr_societe_missions_africaines",
+        "organization:bj_sma_ouidah",
+        "organization:civic_ouidah_sma_school"
+      ],
+      "birth_date": "1830-07-19",
+      "death_date": "1892-10-16"
+    },
+    {
+      "person_id": "person:historical_pierre_bouche",
+      "name_zh": "皮埃尔·布什",
+      "name_original": "Pierre Bertrand Bouche",
+      "career_to_opening_zh": "1866至1868年在波多诺伏，考察当地及阿波美社会，1874至1875年在阿古韦，后返法国。",
+      "source_ids": [
+        "bjpbo",
+        "p242",
+        "p243"
+      ],
+      "related_organization_ids": [
+        "organization:fr_societe_missions_africaines",
+        "organization:bj_sma_agoue"
+      ],
+      "birth_date": "1835-05-25",
+      "death_date": "1903-09-10"
+    },
+    {
+      "person_id": "person:historical_hyacinthe_bricet",
+      "name_zh": "亚森特·布里塞",
+      "name_original": "Hyacinthe Bricet",
+      "career_to_opening_zh": "非洲传教会成员。宗教名录列为1895至1900年达荷美宗座监牧，离任月日未详。",
+      "source_ids": [
+        "bjgc",
+        "p243"
+      ],
+      "related_organization_ids": [
+        "organization:fr_societe_missions_africaines",
+        "organization:bj_prefecture_apostolique"
+      ]
+    },
+    {
+      "person_id": "person:historical_thomas_birch_freeman",
+      "name_zh": "托马斯·伯奇·弗里曼",
+      "name_original": "Thomas Birch Freeman",
+      "career_to_opening_zh": "英非裔卫斯理宗牧师，曾在黄金海岸兴办传教教育。1843年1月到维达，接触达荷美国王盖佐。",
+      "source_ids": [
+        "bjth",
+        "bjda1",
+        "bjh",
+        "p243",
+        "p244"
+      ],
+      "related_organization_ids": [
+        "organization:uk_wesleyan_missionary_society",
+        "organization:bj_wesleyan"
+      ],
+      "birth_date": "1809-12-06",
+      "death_date": "1890-08-12"
+    },
+    {
+      "person_id": "person:historical_thomas_marshall_porto_novo",
+      "name_zh": "托马斯·马歇尔",
+      "name_original": "Thomas Marshall",
+      "career_to_opening_zh": "在巴达格里传教站受教育，创办波多诺伏卫斯理宗传教站，终身留驻该地。",
+      "source_ids": [
+        "p244"
+      ],
+      "death_year": 1899,
+      "related_organization_ids": [
+        "organization:bj_wesleyan_pn"
+      ]
+    }
+  ]
+}

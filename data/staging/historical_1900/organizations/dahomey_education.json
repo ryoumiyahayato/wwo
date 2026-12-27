@@ -1,0 +1,287 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_434",
+  "reference_scope_zh": "Brunet 与 Giethlen 1900 年书影第194至196及241至245页为主，Petit 第753至755页只作后出参照。所在地以1899年人口表为锚。除专名外学校、站点均按来源所述办学者和地点描述。mixed_school_centers 只计合校地名，不再新增同地学校。书中亦见伊斯兰宗教教师兼授课与北部通译办学，未给独立校名不设虚拟校。",
+  "sources": {
+    "p194": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n212/mode/1up",
+    "p195": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n213/mode/1up",
+    "p196": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n214/mode/1up",
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/781/mode/1up",
+    "bjsmad": "https://sma.ie/our-history/",
+    "bjsmaf": "https://www.missions-africaines.net/la-sma/",
+    "bjaf": "https://fr.wikipedia.org/wiki/Soci%C3%A9t%C3%A9_des_missions_africaines",
+    "bjpl": "https://fr.wikipedia.org/wiki/Augustin_Planque",
+    "p243": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n261/mode/1up",
+    "p241": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n259/mode/1up",
+    "p242": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n260/mode/1up",
+    "bjbr": "https://fr.wikipedia.org/wiki/Francesco_Borghero",
+    "uac": "https://bec.uac.bj/uploads/publication/53365471ec0b68aac799daa735320668.pdf#page=7",
+    "petit": "https://archive.org/details/lescoloniesfranc01peti/page/754/mode/1up",
+    "bjpbo": "https://fr.wikipedia.org/wiki/Pierre_Bouche",
+    "bjch": "https://www.catholic-hierarchy.org/diocese/dcoto.html",
+    "bjgc": "https://gcatholic.org/dioceses/diocese/coto0.htm",
+    "bjda9": "https://fr.wikipedia.org/wiki/Archidioc%C3%A8se_de_Cotonou",
+    "bjh": "https://www.oikoumene.org/member-churches/protestant-methodist-church-of-benin",
+    "bjda1": "https://fr.wikipedia.org/wiki/Thomas_Birch_Freeman",
+    "bjth": "https://en.wikipedia.org/wiki/Thomas_Birch_Freeman",
+    "p245": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n263/mode/1up",
+    "p244": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n262/mode/1up",
+    "p175": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n193/mode/1up"
+  },
+  "mixed_school_centers": [
+    {
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "place_original": "Kotonou",
+      "subregion_id": "aof_434_kotonou"
+    },
+    {
+      "place_original": "Whydah",
+      "subregion_id": "aof_434_ouidah"
+    },
+    {
+      "place_original": "Grand-Popo",
+      "subregion_id": "aof_434_grand_popo"
+    },
+    {
+      "place_original": "Agoué"
+    },
+    {
+      "place_original": "Abomey-Calavi"
+    },
+    {
+      "place_original": "Kétou"
+    },
+    {
+      "place_original": "Abomey",
+      "subregion_id": "aof_434_abomey"
+    },
+    {
+      "place_original": "Zagnanado",
+      "subregion_id": "aof_434_zagnanado"
+    },
+    {
+      "place_original": "Parakou",
+      "subregion_id": "aof_434_borgou"
+    },
+    {
+      "place_original": "Péréré-Nikki",
+      "subregion_id": "aof_434_borgou"
+    }
+  ],
+  "source_trace_zh": "贝宁 Pierre G. Mêtinhoué，Langage & Devenir 22，2013年上半年，第41注引 Journal de Francesco Borghero 第94页。具体日期取其引文。",
+  "organizations": [
+    {
+      "organization_id": "organization:bj_instruction",
+      "name_zh": "达荷美常设教育委员会",
+      "name_original": "Commission permanente de l’Instruction publique",
+      "kind": "education_board",
+      "source_ids": [
+        "p194",
+        "p195",
+        "p196"
+      ],
+      "scope_zh": "视察学校，审议教育事务。地方驻地通译协助集生办学，另有政府对教会学校的补助。",
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_alliance_francaise",
+      "name_zh": "达荷美法语联盟委员会",
+      "name_original": "Comité de l’Alliance française",
+      "kind": "education_association",
+      "source_ids": [
+        "p195",
+        "gotha"
+      ],
+      "scope_zh": "向当地学校赠书。原书称总督巴洛为主席，未载代理行政长官是否代任会务。",
+      "reported_chair_id": "person:historical_victor_ballot"
+    },
+    {
+      "organization_id": "organization:fr_societe_missions_africaines",
+      "name_zh": "里昂非洲传教会",
+      "name_original": "Société des Missions Africaines",
+      "kind": "mission_society",
+      "source_ids": [
+        "bjsmad",
+        "bjsmaf",
+        "bjaf",
+        "bjpl",
+        "p243"
+      ],
+      "scope_zh": "在达荷美开展学校教育、医疗救济与园艺。校友曾任翻译、邮务员、海关雇员及商行职员。",
+      "established": "1856-12-08",
+      "head_person_id": "person:historical_augustin_planque",
+      "alias_original": "Missions africaines de Lyon",
+      "place_original": "Lyon"
+    },
+    {
+      "organization_id": "organization:bj_sma_ouidah",
+      "name_zh": "维达天主教传教站",
+      "name_original": "Mission catholique de Whydah",
+      "kind": "mission",
+      "source_ids": [
+        "p241",
+        "p242",
+        "bjbr",
+        "uac"
+      ],
+      "scope_zh": "博尔盖罗和费尔南德斯于1861年4月18日抵达，当地从巴西返回的教友和商行提供协助。另列该站所办学校。",
+      "parent_id": "organization:fr_societe_missions_africaines",
+      "related_school_id": "organization:civic_ouidah_sma_school",
+      "alias_original": "Whydah",
+      "place_original": "Ouidah",
+      "subregion_id": "aof_434_ouidah"
+    },
+    {
+      "organization_id": "organization:civic_ouidah_sma_school",
+      "name_zh": "维达非洲传教会学校",
+      "name_original": "École de la mission catholique de Ouidah",
+      "kind": "school",
+      "source_ids": [
+        "uac",
+        "p194",
+        "p195",
+        "p196",
+        "p241",
+        "p242",
+        "petit"
+      ],
+      "scope_zh": "1862年1月25日与维达地方人士商谈设校，2月10日开学。1865年前后逾150名儿童为书中当地教团记述，未据此推学校在校数或元旦成员数。",
+      "parent_id": "organization:bj_sma_ouidah",
+      "opened": "1862-02-10",
+      "binding": "existing_civic",
+      "identity_note_zh": "校名用来源所述地名和办学者标识，未见统一登记全称。",
+      "place_original": "Ouidah",
+      "subregion_id": "aof_434_ouidah"
+    },
+    {
+      "organization_id": "organization:bj_sma_porto_novo_school",
+      "name_zh": "波多诺伏天主教传教站学校",
+      "name_original": "École de la mission catholique de Porto-Novo",
+      "kind": "school",
+      "source_ids": [
+        "p242",
+        "p243",
+        "bjpbo",
+        "petit"
+      ],
+      "scope_zh": "维达教团在新设的波多诺伏传教站开设学校。同页1873年女生150名、男生130名为拉各斯统计。",
+      "parent_id": "organization:fr_societe_missions_africaines",
+      "opened": "1865-01-27",
+      "supported_by_id": "organization:bj_sma_ouidah",
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_sma_agoue",
+      "name_zh": "阿古韦天主教传教站",
+      "name_original": "Station d’Agoué",
+      "kind": "mission",
+      "source_ids": [
+        "p242",
+        "bjpbo"
+      ],
+      "scope_zh": "当地早有从巴西回迁教友所建小堂，1874年由布什设站。",
+      "parent_id": "organization:fr_societe_missions_africaines",
+      "established": "1874",
+      "place_original": "Agoué"
+    },
+    {
+      "organization_id": "organization:bj_prefecture_apostolique",
+      "name_zh": "达荷美宗座监牧区",
+      "name_original": "Préfecture apostolique du Dahomey",
+      "kind": "ecclesiastical_jurisdiction",
+      "source_ids": [
+        "bjch",
+        "bjgc",
+        "bjda9",
+        "petit",
+        "p243"
+      ],
+      "scope_zh": "1883年设立，1901年才升为代牧区。跨地区教会辖区不能依照殖民地全境推定。",
+      "established": "1883-06-26",
+      "reported_head_id": "person:historical_hyacinthe_bricet",
+      "place_original": "Agoué"
+    },
+    {
+      "organization_id": "organization:uk_wesleyan_missionary_society",
+      "name_zh": "伦敦卫斯理宗传教会",
+      "name_original": "Wesleyan Methodist Missionary Society",
+      "kind": "mission_society",
+      "source_ids": [
+        "p243",
+        "bjh",
+        "bjda1",
+        "bjth"
+      ],
+      "scope_zh": "1843年弗里曼在达荷美沿岸开展传教活动。",
+      "alias_original": "Société des Missions Wesleyennes de Londres",
+      "place_original": "London"
+    },
+    {
+      "organization_id": "organization:lagos_wesleyan_synod",
+      "name_zh": "拉各斯卫斯理宗议会",
+      "name_original": "Synode de Lagos",
+      "kind": "synod",
+      "source_ids": [
+        "p245",
+        "petit"
+      ],
+      "scope_zh": "主管达荷美所属传教站。",
+      "place_original": "Lagos"
+    },
+    {
+      "organization_id": "organization:bj_wesleyan",
+      "name_zh": "达荷美卫斯理宗传教团",
+      "name_original": "Missions protestantes du Dahomey",
+      "kind": "mission_network",
+      "source_ids": [
+        "p243",
+        "p244",
+        "p245",
+        "petit",
+        "bjh"
+      ],
+      "scope_zh": "三处主要站另有分站。法籍牧师一名、本地牧师四名为全区教职数。受拉各斯议会管辖。未将后来的独立教会架构前移。",
+      "parent_id": "organization:lagos_wesleyan_synod",
+      "related_organization_id": "organization:uk_wesleyan_missionary_society",
+      "principal_stations": 3,
+      "local_pastors": 4,
+      "french_pastors": 1
+    },
+    {
+      "organization_id": "organization:bj_wesleyan_pn",
+      "name_zh": "波多诺伏卫斯理宗传教站",
+      "name_original": "Mission protestante de Porto-Novo",
+      "kind": "mission",
+      "source_ids": [
+        "p244",
+        "p245"
+      ],
+      "scope_zh": "马歇尔在巴达格里受教育，1862年创站。原书记他1899年去世。",
+      "parent_id": "organization:bj_wesleyan",
+      "founder_id": "person:historical_thomas_marshall_porto_novo",
+      "established": "1862",
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_wesleyan_pn_school",
+      "name_zh": "波多诺伏卫斯理宗学校",
+      "name_original": "École de la mission protestante de Porto-Novo",
+      "kind": "school",
+      "source_ids": [
+        "p244"
+      ],
+      "scope_zh": "法语初等教育。创站与开学日期未混同，约百名学生为1900年刊行时所述规模，非精确学籍。",
+      "parent_id": "organization:bj_wesleyan_pn",
+      "reported_pupils_approx": 100,
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    }
+  ]
+}
