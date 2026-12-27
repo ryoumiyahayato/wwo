@@ -404,3 +404,11 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [大不列颠](https://www.legislation.gov.uk/apgb/Geo3/39-40/67)和[爱尔兰](https://www.legislation.gov.uk/aip/Geo3/40/38)两份联合法第一条明载 1801 年 1 月 1 日合并，王国英文名 United Kingdom of Great Britain and Ireland。沿用原源名与键，补显示名。[1901 年普查总报告附表 45–46](https://archive.org/details/b32183161_0001/page/n315/mode/1up)将联合王国 41,458,721 人与马恩岛 54,752、海峡群岛 95,618 及海外军人和商船海员 367,736 分列。未把它们加至英国既有本土人口。
 
 [三地普查及地方资料](../data/staging/historical_1900/population/british_seas_1901.tsv)另列马恩岛六区、十七教区、四镇及三岁以上人口的马恩语使用率。地志表所列全岛 54,613、道格拉斯 19,149 低于普查汇编的 54,752、19,223。尚缺分区普查原件说明差异，未拆派余额。泽西、根西本岛分列十二、十教区。根西辖区还包括奥尔德尼等岛，地志所列根西本岛 40,446 人不能视为整个辖区。
+
+### 苏格兰民政郡的语言、居住和家庭
+
+[1901 年普查卷一附表 XV](https://archive.org/details/op1254516-1001/page/n31/mode/1up)所列 33 个民政郡与人口库 `scottish_civil_*` 的同名范围相接，Elgin 沿用人口库 Elgin (Moray) 键。未按登记郡、选区或市镇重分。[盖尔语表](../data/staging/historical_1900/population/scotland_1901_gaelic.tsv)记全境 4,472,103 人中仅说盖尔语 28,106、兼说英语 202,700，题项限年满三岁者。以各郡全体人口为分母，未满三岁和两类之外的所有人归未分配，不据余额推断英语单语。
+
+[主表 XI 第 262–263 页](https://archive.org/details/op1254516-1001/page/n305/mode/1up)地理分组含船上人口。[镇、村庄和农村](../data/staging/historical_1900/population/scotland_1901_residence.tsv)分列 3,120,241、466,053 和 885,809 人。原报以 2,000 人为镇的起点，村庄从 300 人起。正式城乡取原报 Town 组，另两组合并沿用[主表 XVI 第 328 页](https://archive.org/details/op1254516-1001/page/n371/mode/1up)的 Rural and Village 范围，与市镇行政辖区内外划法有别。两项独立按郡以最大余数法分配已有开局余额，全境总计不再接入第二次。Berwick 村庄的 1,814 户、1,606 所有人居住房屋另见[同表郡细目第 282 页](https://archive.org/details/op1254516-1001/page/n325/mode/1up)。
+
+[家庭人数](../data/staging/historical_1900/population/scotland_1901_families.tsv)与[住房房间数](../data/staging/historical_1900/population/scotland_1901_rooms.tsv)记录的是户数。[附表 XI、XIII 脚注](https://archive.org/details/op1254516-1001/page/n30/mode/1up)明确排除帐篷、篷车等处的家庭和船上人员。家庭表全境 964,940 户，其中镇 677,626 户。包含船舶的主表 XI 分别为 967,200 和 678,786，不强行补差。[机构及特殊住宿表](../data/staging/historical_1900/population/scotland_1901_institutions.tsv)保留男女合计、收住者等和包括职员与家属等在内的其余人员。军营 5,768 人中收住者等 3,933 人，其余 1,835 人。皇家海军在场者 1,035 人含女性 9 人。均不据以改动军事编制。

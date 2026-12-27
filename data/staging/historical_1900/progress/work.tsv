@@ -2972,3 +2972,11 @@ gap:curacao	人物	部分有据	正在进行	库拉索殖民当局、各岛司�
 cshapes_gw_115	科技	部分有据	正在进行	苏里南电话站网、公用点、军警及电缆	technology/suriname_telecommunications.json	公用点与局站分开
 cshapes_gw_115	军事	部分有据	正在进行	苏里南电话站网、公用点、军警及电缆	military/suriname_telecommunications.json	公用点与局站分开
 gap:curacao	军事	部分有据	正在进行	库拉索殖民当局、各岛司法与军备	military/curacao_administration.json	司法辖域与驻地分开
+british_isles_1900	人口	部分有据	正在进行	苏格兰33民政郡盖尔语、城乡分布及三组家庭、房屋和分性别人数	population/scotland_1901_gaelic.tsv | population/scotland_1901_residence.tsv	盖尔语两类仅及年满三岁自报者，市镇辖区与统计城乡有别
+british_isles_1900	人口	部分有据	正在进行	苏格兰家庭规模、房间分档、收住者与其他在场者	population/scotland_1901_{families,rooms,institutions}.tsv	住房表排除帐篷、篷车及船上人口，集体住宿不另加人口
+gap:chongqing	产业	部分有据	正在进行	重庆民信局、火柴、油栈、猪鬃及厂务	industry/china_chongqing_{postal_hongs,works}.tsv	区分报关与纳厘，筹设工厂不作已投产
+gap:chongqing	经济	部分有据	正在进行	重庆土货、民信局包裹保费及火柴贸易	economy/china_chongqing_{prices,postal_terms,match_trade}.tsv	区分报关与纳厘，筹设工厂不作已投产
+gap:chongqing	交通	部分有据	正在进行	重庆各向航运、民信局、租船与宜渝汽船	transport/china_chongqing_{chartered_junks,river_traffic,postal_branches,steamer_passages}.tsv	区分报关与纳厘，筹设工厂不作已投产
+gap:curacao	人物	部分有据	正在进行	六岛教育、教会及医疗照护人员	characters/curacao_education_welfare.json	分岛记载不直接推及全境
+gap:curacao	组织	部分有据	正在进行	六岛教育照护与工程机构	organizations/{curacao_education_welfare,curacao_works}.json	分岛记载不直接推及全境
+gap:curacao	科技	部分有据	正在进行	矿产、制砖、电报与工程	technology/curacao_works.json	分岛记载不直接推及全境

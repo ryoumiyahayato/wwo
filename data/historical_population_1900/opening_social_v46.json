@@ -55968,6 +55968,1448 @@
           "unknown": 0
         }
       }
+    },
+    {
+      "unit_id": "scottish_civil_aberdeen",
+      "opening_total": 301899,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_aberdeen",
+          "observed_scope": "Civil county of Aberdeen, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Aberdeen.",
+          "observed_total": 304439,
+          "observed_unknown": 303098,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 8,
+            "苏格兰盖尔语和英语": 1322
+          },
+          "unknown": 300569
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_aberdeen",
+          "observed_scope": "Civil county of Aberdeen, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Aberdeen.",
+          "observed_total": 304439,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 175801,
+            "农村": 126098
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_argyll",
+      "opening_total": 73697,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_argyll",
+          "observed_scope": "Civil county of Argyll, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Argyll.",
+          "observed_total": 73642,
+          "observed_unknown": 35901,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 3315,
+            "苏格兰盖尔语和英语": 34454
+          },
+          "unknown": 35928
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_argyll",
+          "observed_scope": "Civil county of Argyll, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Argyll.",
+          "observed_total": 73642,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 20507,
+            "农村": 53190
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_ayr",
+      "opening_total": 250972,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_ayr",
+          "observed_scope": "Civil county of Ayr, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Ayr.",
+          "observed_total": 254468,
+          "observed_unknown": 252762,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 17,
+            "苏格兰盖尔语和英语": 1666
+          },
+          "unknown": 249289
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_ayr",
+          "observed_scope": "Civil county of Ayr, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Ayr.",
+          "observed_total": 254468,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 169943,
+            "农村": 81029
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_banff",
+      "opening_total": 61512,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_banff",
+          "observed_scope": "Civil county of Banff, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Banff.",
+          "observed_total": 61488,
+          "observed_unknown": 60989,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "苏格兰盖尔语和英语": 499
+          },
+          "unknown": 61013
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_banff",
+          "observed_scope": "Civil county of Banff, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Banff.",
+          "observed_total": 61488,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 18470,
+            "农村": 43042
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_berwick",
+      "opening_total": 31007,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_berwick",
+          "observed_scope": "Civil county of Berwick, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Berwick.",
+          "observed_total": 30824,
+          "observed_unknown": 30749,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 1,
+            "苏格兰盖尔语和英语": 74
+          },
+          "unknown": 30932
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_berwick",
+          "observed_scope": "Civil county of Berwick, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Berwick.",
+          "observed_total": 30824,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 4670,
+            "农村": 26337
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_bute",
+      "opening_total": 18739,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_bute",
+          "observed_scope": "Civil county of Bute, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Bute.",
+          "observed_total": 18787,
+          "observed_unknown": 16003,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 20,
+            "苏格兰盖尔语和英语": 2757
+          },
+          "unknown": 15962
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_bute",
+          "observed_scope": "Civil county of Bute, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Bute.",
+          "observed_total": 18787,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 9354,
+            "农村": 9385
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_caithness",
+      "opening_total": 34282,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_caithness",
+          "observed_scope": "Civil county of Caithness, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Caithness.",
+          "observed_total": 33870,
+          "observed_unknown": 30974,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 20,
+            "苏格兰盖尔语和英语": 2911
+          },
+          "unknown": 31351
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_caithness",
+          "observed_scope": "Civil county of Caithness, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Caithness.",
+          "observed_total": 33870,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 11776,
+            "农村": 22506
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_clackmannan",
+      "opening_total": 32167,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_clackmannan",
+          "observed_scope": "Civil county of Clackmannan, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Clackmannan.",
+          "observed_total": 32029,
+          "observed_unknown": 31858,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 1,
+            "苏格兰盖尔语和英语": 171
+          },
+          "unknown": 31995
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_clackmannan",
+          "observed_scope": "Civil county of Clackmannan, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Clackmannan.",
+          "observed_total": 32029,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 22517,
+            "农村": 9650
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_dumbarton",
+      "opening_total": 111892,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_dumbarton",
+          "observed_scope": "Civil county of Dumbarton, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Dumbarton.",
+          "observed_total": 113865,
+          "observed_unknown": 110750,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 14,
+            "苏格兰盖尔语和英语": 3047
+          },
+          "unknown": 108831
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_dumbarton",
+          "observed_scope": "Civil county of Dumbarton, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Dumbarton.",
+          "observed_total": 113865,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 84890,
+            "农村": 27002
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_dumfries",
+      "opening_total": 72779,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_dumfries",
+          "observed_scope": "Civil county of Dumfries, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Dumfries.",
+          "observed_total": 72571,
+          "observed_unknown": 72394,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 1,
+            "苏格兰盖尔语和英语": 177
+          },
+          "unknown": 72601
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_dumfries",
+          "observed_scope": "Civil county of Dumfries, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Dumfries.",
+          "observed_total": 72571,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 26482,
+            "农村": 46297
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_edinburgh",
+      "opening_total": 482009,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_edinburgh",
+          "observed_scope": "Civil county of Edinburgh, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Edinburgh.",
+          "observed_total": 488796,
+          "observed_unknown": 482956,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 74,
+            "苏格兰盖尔语和英语": 5685
+          },
+          "unknown": 476250
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_edinburgh",
+          "observed_scope": "Civil county of Edinburgh, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Edinburgh.",
+          "observed_total": 488796,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 421432,
+            "农村": 60577
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_elgin",
+      "opening_total": 44635,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_elgin",
+          "observed_scope": "Civil county of Elgin, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Elgin.",
+          "observed_total": 44800,
+          "observed_unknown": 42933,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 2,
+            "苏格兰盖尔语和英语": 1858
+          },
+          "unknown": 42775
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_elgin",
+          "observed_scope": "Civil county of Elgin, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Elgin.",
+          "observed_total": 44800,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 16616,
+            "农村": 28019
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_fife",
+      "opening_total": 215295,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_fife",
+          "observed_scope": "Civil county of Fife, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Fife.",
+          "observed_total": 218840,
+          "observed_unknown": 217993,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 3,
+            "苏格兰盖尔语和英语": 830
+          },
+          "unknown": 214462
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_fife",
+          "observed_scope": "Civil county of Fife, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Fife.",
+          "observed_total": 218840,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 127982,
+            "农村": 87313
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_forfar",
+      "opening_total": 283292,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_forfar",
+          "observed_scope": "Civil county of Forfar, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Forfar.",
+          "observed_total": 284082,
+          "observed_unknown": 282766,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 13,
+            "苏格兰盖尔语和英语": 1299
+          },
+          "unknown": 281980
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_forfar",
+          "observed_scope": "Civil county of Forfar, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Forfar.",
+          "observed_total": 284082,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 237591,
+            "农村": 45701
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_haddington",
+      "opening_total": 38505,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_haddington",
+          "observed_scope": "Civil county of Haddington, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Haddington.",
+          "observed_total": 38665,
+          "observed_unknown": 38199,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 7,
+            "苏格兰盖尔语和英语": 457
+          },
+          "unknown": 38041
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_haddington",
+          "observed_scope": "Civil county of Haddington, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Haddington.",
+          "observed_total": 38665,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 15606,
+            "农村": 22899
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_inverness",
+      "opening_total": 90106,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_inverness",
+          "observed_scope": "Civil county of Inverness, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Inverness.",
+          "observed_total": 90104,
+          "observed_unknown": 35101,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 11722,
+            "苏格兰盖尔语和英语": 43282
+          },
+          "unknown": 35102
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_inverness",
+          "observed_scope": "Civil county of Inverness, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Inverness.",
+          "observed_total": 90104,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 25154,
+            "农村": 64952
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_kincardine",
+      "opening_total": 40247,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_kincardine",
+          "observed_scope": "Civil county of Kincardine, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Kincardine.",
+          "observed_total": 40923,
+          "observed_unknown": 40820,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "苏格兰盖尔语和英语": 101
+          },
+          "unknown": 40146
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_kincardine",
+          "observed_scope": "Civil county of Kincardine, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Kincardine.",
+          "observed_total": 40923,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 13732,
+            "农村": 26515
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_kinross",
+      "opening_total": 6943,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_kinross",
+          "observed_scope": "Civil county of Kinross, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Kinross.",
+          "observed_total": 6981,
+          "observed_unknown": 6926,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "苏格兰盖尔语和英语": 55
+          },
+          "unknown": 6888
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_kinross",
+          "observed_scope": "Civil county of Kinross, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Kinross.",
+          "observed_total": 6981,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 2282,
+            "农村": 4661
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_kirkcudbright",
+      "opening_total": 39458,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_kirkcudbright",
+          "observed_scope": "Civil county of Kirkcudbright, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Kirkcudbright.",
+          "observed_total": 39383,
+          "observed_unknown": 39285,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "苏格兰盖尔语和英语": 98
+          },
+          "unknown": 39360
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_kirkcudbright",
+          "observed_scope": "Civil county of Kirkcudbright, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Kirkcudbright.",
+          "observed_total": 39383,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 15092,
+            "农村": 24366
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_lanark",
+      "opening_total": 1310269,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_lanark",
+          "observed_scope": "Civil county of Lanark, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Lanark.",
+          "observed_total": 1339327,
+          "observed_unknown": 1312318,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 102,
+            "苏格兰盖尔语和英语": 26321
+          },
+          "unknown": 1283846
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_lanark",
+          "observed_scope": "Civil county of Lanark, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Lanark.",
+          "observed_total": 1339327,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 1168456,
+            "农村": 141813
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_linlithgow",
+      "opening_total": 64102,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_linlithgow",
+          "observed_scope": "Civil county of Linlithgow, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Linlithgow.",
+          "observed_total": 65708,
+          "observed_unknown": 65128,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 5,
+            "苏格兰盖尔语和英语": 561
+          },
+          "unknown": 63536
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_linlithgow",
+          "observed_scope": "Civil county of Linlithgow, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Linlithgow.",
+          "observed_total": 65708,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 34125,
+            "农村": 29977
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_nairn",
+      "opening_total": 9274,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_nairn",
+          "observed_scope": "Civil county of Nairn, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Nairn.",
+          "observed_total": 9291,
+          "observed_unknown": 7956,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 10,
+            "苏格兰盖尔语和英语": 1323
+          },
+          "unknown": 7941
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_nairn",
+          "observed_scope": "Civil county of Nairn, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Nairn.",
+          "observed_total": 9291,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 4479,
+            "农村": 4795
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_orkney",
+      "opening_total": 28917,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_orkney",
+          "observed_scope": "Civil county of Orkney, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Orkney.",
+          "observed_total": 28699,
+          "observed_unknown": 28629,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "苏格兰盖尔语和英语": 71
+          },
+          "unknown": 28846
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_orkney",
+          "observed_scope": "Civil county of Orkney, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Orkney.",
+          "observed_total": 28699,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 6208,
+            "农村": 22709
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_peebles",
+      "opening_total": 15027,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_peebles",
+          "observed_scope": "Civil county of Peebles, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Peebles.",
+          "observed_total": 15066,
+          "observed_unknown": 14993,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 1,
+            "苏格兰盖尔语和英语": 72
+          },
+          "unknown": 14954
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_peebles",
+          "observed_scope": "Civil county of Peebles, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Peebles.",
+          "observed_total": 15066,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 7428,
+            "农村": 7599
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_perth",
+      "opening_total": 123146,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_perth",
+          "observed_scope": "Civil county of Perth, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Perth.",
+          "observed_total": 123283,
+          "observed_unknown": 111759,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 78,
+            "苏格兰盖尔语和英语": 11433
+          },
+          "unknown": 111635
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_perth",
+          "observed_scope": "Civil county of Perth, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Perth.",
+          "observed_total": 123283,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 50278,
+            "农村": 72868
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_renfrew",
+      "opening_total": 264229,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_renfrew",
+          "observed_scope": "Civil county of Renfrew, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Renfrew.",
+          "observed_total": 268980,
+          "observed_unknown": 263244,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 40,
+            "苏格兰盖尔语和英语": 5595
+          },
+          "unknown": 258594
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_renfrew",
+          "observed_scope": "Civil county of Renfrew, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Renfrew.",
+          "observed_total": 268980,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 231241,
+            "农村": 32988
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_ross_and_cromarty",
+      "opening_total": 76733,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_ross_and_cromarty",
+          "observed_scope": "Civil county of Ross and Cromarty, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Ross and Cromarty.",
+          "observed_total": 76450,
+          "observed_unknown": 24987,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 12216,
+            "苏格兰盖尔语和英语": 39437
+          },
+          "unknown": 25080
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_ross_and_cromarty",
+          "observed_scope": "Civil county of Ross and Cromarty, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Ross and Cromarty.",
+          "observed_total": 76450,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 6395,
+            "农村": 70338
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_roxburgh",
+      "opening_total": 49389,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_roxburgh",
+          "observed_scope": "Civil county of Roxburgh, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Roxburgh.",
+          "observed_total": 48804,
+          "observed_unknown": 48672,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "苏格兰盖尔语和英语": 134
+          },
+          "unknown": 49255
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_roxburgh",
+          "observed_scope": "Civil county of Roxburgh, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Roxburgh.",
+          "observed_total": 48804,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 26961,
+            "农村": 22428
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_selkirk",
+      "opening_total": 23898,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_selkirk",
+          "observed_scope": "Civil county of Selkirk, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Selkirk.",
+          "observed_total": 23356,
+          "observed_unknown": 23299,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "苏格兰盖尔语和英语": 58
+          },
+          "unknown": 23840
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_selkirk",
+          "observed_scope": "Civil county of Selkirk, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Selkirk.",
+          "observed_total": 23356,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 20369,
+            "农村": 3529
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_shetland",
+      "opening_total": 28234,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_shetland",
+          "observed_scope": "Civil county of Shetland, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Shetland.",
+          "observed_total": 28166,
+          "observed_unknown": 28111,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "苏格兰盖尔语和英语": 55
+          },
+          "unknown": 28179
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_shetland",
+          "observed_scope": "Civil county of Shetland, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Shetland.",
+          "observed_total": 28166,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 4552,
+            "农村": 23682
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_stirling",
+      "opening_total": 139270,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_stirling",
+          "observed_scope": "Civil county of Stirling, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Stirling.",
+          "observed_total": 142291,
+          "observed_unknown": 140259,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 10,
+            "苏格兰盖尔语和英语": 1979
+          },
+          "unknown": 137281
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_stirling",
+          "observed_scope": "Civil county of Stirling, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Stirling.",
+          "observed_total": 142291,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 85565,
+            "农村": 53705
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_sutherland",
+      "opening_total": 21497,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_sutherland",
+          "observed_scope": "Civil county of Sutherland, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Sutherland.",
+          "observed_total": 21440,
+          "observed_unknown": 6888,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "仅苏格兰盖尔语": 470,
+            "苏格兰盖尔语和英语": 14121
+          },
+          "unknown": 6906
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_sutherland",
+          "observed_scope": "Civil county of Sutherland, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 262 and note p. 262, Rural and Village grouping in Table XVI p. 328, Sutherland.",
+          "observed_total": 21440,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "农村": 21497
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "scottish_civil_wigtown",
+      "opening_total": 33105,
+      "marginal_distributions": {
+        "language": {
+          "classification_id": "scotland_1901_reported_gaelic",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_wigtown",
+          "observed_scope": "Civil county of Wigtown, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Appendix Table XV p. xxviii, Wigtown.",
+          "observed_total": 32685,
+          "observed_unknown": 32597,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Gaelic only and Gaelic with English among persons aged three years and upwards. The remaining population includes children under three and everyone outside the two published groups. No language is inferred for them.",
+          "counts": {
+            "苏格兰盖尔语和英语": 89
+          },
+          "unknown": 33016
+        },
+        "residence": {
+          "classification_id": "scotland_1901_reported_residence",
+          "source_ids": [
+            "scotland_civil_counties_census_1901"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "scottish_civil_wigtown",
+          "observed_scope": "Civil county of Wigtown, persons enumerated at all ages including shipping.",
+          "locator": "Scotland 1901, Vol. I, Population Tables XI p. 263 and note p. 262, Rural and Village grouping in Table XVI p. 328, Wigtown.",
+          "observed_total": 32685,
+          "observed_unknown": 0,
+          "method": "Use the census shares in the existing civil county control, including the residual. Integer largest remainders with ties broken by category key. No adjustment for changes between dates.",
+          "definition": "Published Town group from 2,000 inhabitants. Village (from 300) and Rural together form the non-town group, as in the census family tables. This differs from the division into burghal and extra-burghal areas.",
+          "counts": {
+            "城市": 8346,
+            "农村": 24759
+          },
+          "unknown": 0
+        }
+      }
     }
   ]
 }
