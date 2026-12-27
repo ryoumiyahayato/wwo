@@ -1,0 +1,21 @@
+task_id	period	service	destination	amount	unit	basis	source
+gap:mozambique_company	1898_account	letters	interior	25	reis	first and each additional 15 g	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	letters	Rhodesia	75	reis	first and each additional 15 g	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	letters	Transvaal, Natal, Cape, Zanzibar	50	reis	first and each additional 15 g	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	letters	Europe and other countries via Suez	50	reis	first and each additional 15 g	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	letters	Europe and other countries via Transvaal	100	reis	first and each additional 15 g	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	letters	India, Colombo, Aden	100	reis	first and each additional 15 g	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	printed_matter	Mozambique province	2.5	reis	50 g	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	printed_matter	Europe	10	reis	50 g	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	printed_matter	other countries	20	reis	50 g	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	declared_value	1000-10000 reis	10	reis	band	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up
+gap:mozambique_company	1898_account	declared_value	10000-50000 reis	20	reis	band	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up
+gap:mozambique_company	1898_account	declared_value	50000-100000 reis	30	reis	band	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up
+gap:mozambique_company	1898_account	declared_value	100000-500000 reis	50	reis	band	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up
+gap:mozambique_company	1898_account	declared_value	500000-1000000 reis	100	reis	band	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up
+gap:mozambique_company	1898_account	declared_value	above 1000000 reis	50	reis	each further 500000 reis or fraction	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up
+gap:mozambique_company	1898_account	railway_telegraph	Beira Railway and Rhodesia	2s 6d	sterling	first 10 words	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up
+gap:mozambique_company	1898_account	railway_telegraph	Beira Railway and Rhodesia	3	pence	further 5 words	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up
+gap:mozambique_company	1898_account	railway_telegraph	rest of southern Africa	3s 6d	sterling	first 10 words	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up
+gap:mozambique_company	1898_account	railway_telegraph	rest of southern Africa	6	pence	further 5 words	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up
+gap:mozambique_company	1898_account	cable	Europe	6.30	francs	word	https://archive.org/details/lacompagniedemoz00bonn/page/138/mode/1up

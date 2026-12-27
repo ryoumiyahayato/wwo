@@ -1,0 +1,13 @@
+task_id	period	locality	item	per	unit	low	high	quoted_francs_low	quoted_francs_high	terms	source
+gap:mozambique_company	1898_account	Beira	hotel	person_day	shillings	10	15	12.50	18.75	depends on length of stay	https://archive.org/details/lacompagniedemoz00bonn/page/141/mode/1up
+gap:mozambique_company	1898_account	Beira	domestique noir	month	GBP	1	2	25	50	plus food	https://archive.org/details/lacompagniedemoz00bonn/page/141/mode/1up
+gap:mozambique_company	1898_account	Beira	day labor, local	day	shillings	2	4	2.50	5		https://archive.org/details/lacompagniedemoz00bonn/page/141/mode/1up
+gap:mozambique_company	1898_account	Beira	ouvrier blanc	day	shillings	16	20	20	25	usual	https://archive.org/details/lacompagniedemoz00bonn/page/141/mode/1up
+gap:mozambique_company	1898_account	Beira	small eggs	dozen	sterling	2s 6d	2s 6d	3.20	3.20		https://archive.org/details/lacompagniedemoz00bonn/page/142/mode/1up
+gap:mozambique_company	1898_account	Beira	beer	bottle	sterling	1s 6d	1s 6d	2	2		https://archive.org/details/lacompagniedemoz00bonn/page/142/mode/1up
+gap:mozambique_company	1898_account	Beira	ordinary Portuguese wine	bottle	sterling	2s 6d	2s 6d	3.20	3.20		https://archive.org/details/lacompagniedemoz00bonn/page/142/mode/1up
+gap:mozambique_company	1898_account	Beira	ordinary Bordeaux wine	bottle	shillings	3	5	3.35	6.25	printed equivalents	https://archive.org/details/lacompagniedemoz00bonn/page/142/mode/1up
+gap:mozambique_company	1898_account	Manica	small egg	each	francs	0.75	0.75			1898-01	https://archive.org/details/lacompagniedemoz00bonn/page/142/mode/1up
+gap:mozambique_company	1898_account	Manica	beer	bottle	francs	3.25	3.25			1898-01	https://archive.org/details/lacompagniedemoz00bonn/page/142/mode/1up
+gap:mozambique_company	1898_account	Manica	ordinary wine	bottle	francs	5	5			1898-01	https://archive.org/details/lacompagniedemoz00bonn/page/142/mode/1up
+gap:mozambique_company	1898_account	Manica	rice	75 kg bale	francs	50	50			1898-01	https://archive.org/details/lacompagniedemoz00bonn/page/142/mode/1up

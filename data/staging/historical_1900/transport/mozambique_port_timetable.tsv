@@ -1,0 +1,21 @@
+task_id	period	service	direction	weekday	station	event	clock_printed	marker	source
+gap:mozambique_company	1898-03-01	train	to_Umtali	Wednesday	Beira	departure	12:30 soir		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Umtali	Wednesday	Fontesvilla	passage	4:00		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Umtali	Wednesday	Bamboo Creck	passage	6:05	H	https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Umtali	Wednesday	Siluvu H lls	passage	7:30	H	https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Umtali	Wednesday	Amatongas	passage	9:35	H	https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Umtali	Wednesday	Manangebas	arrival	11:05		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Umtali	Thursday	Manangebas	departure	5:30 matin		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Umtali	Thursday	Chimoio	passage	9:45		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Umtali	Thursday	Macequece	passage	2:15 soir		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Umtali	Thursday	Umtali	arrival	4:45		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Beira	Friday	Umtali	departure	5:00 matin		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Beira	Friday	Macequece	passage	7:35		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Beira	Friday	Chimoio	passage	12:15 soir		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Beira	Friday	Manangebas	arrival	3:20		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Beira	Friday	Manangebas	departure	5:00		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Beira	Friday	Amatongas	passage	7:00	H	https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Beira	Friday	Siluvu Hills	passage	9:10	H	https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Beira	Friday	Bamboo Creck	passage	10:50	H	https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Beira	Saturday	Fontesvilla	passage	1:20 matin		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up
+gap:mozambique_company	1898-03-01	train	to_Beira	Saturday	Beira	arrival	5:00		https://archive.org/details/lacompagniedemoz00bonn/page/139/mode/1up

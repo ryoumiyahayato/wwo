@@ -1,0 +1,14 @@
+task_id	period	flow	component	francs	source
+gap:mozambique_company	1897	imports	national	1107871	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	imports	foreign	13178162	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	imports	subtotal	14286033	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	exports	money	325316	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	exports	products	361607	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	exports	subtotal	686923	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	re_exports	subtotal	176973	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	transshipments	subtotal	1412385	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	transit	national	2484	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	transit	foreign	5130510	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	transit	subtotal	5132994	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	overall	total	21695308	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	duties	paid	1622635	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up

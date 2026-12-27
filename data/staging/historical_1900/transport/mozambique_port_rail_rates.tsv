@@ -1,0 +1,13 @@
+task_id	period	from_place	to_place	category	amount	currency	per	terms	source
+gap:mozambique_company	1898_account	Beira	Umtali	first_class	150	francs	passenger		https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Umtali	Indigènes	37.50	francs	passenger	printed passenger category	https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Umtali	first_class_baggage	0	francs	60 lb	passenger risk	https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Umtali	excess_baggage	15	shillings	100 lb	18.75 francs	https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Umtali	machines, cement, liqueurs	275	francs	2000 lb	or 40 pieds by bulk at railway option	https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Umtali	rice, provisions	150	francs	tonne		https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Umtali	wood	275	francs	tonne	or by bulk; surcharge over 30 feet	https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Umtali	horse, mule	175	francs	head		https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Umtali	donkey	150	francs	head		https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Umtali	wagon_supplement	250	francs	shipment	one animal requiring wagon	https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Umtali	wagon_supplement	150	francs	shipment	two animals	https://archive.org/details/lacompagniedemoz00bonn/page/140/mode/1up
+gap:mozambique_company	1898_account	Beira	Fontesville	ox	5	GBP	head	quoted demand; 37 miles	https://archive.org/details/lacompagniedemoz00bonn/page/53/mode/1up

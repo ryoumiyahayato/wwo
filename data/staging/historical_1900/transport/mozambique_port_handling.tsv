@@ -1,0 +1,14 @@
+task_id	period	item	per	low	high	unit	basis	source
+gap:mozambique_company	1898_account	boat_transfer	passenger	2	2	shillings	500 reis or 2.50 francs	https://archive.org/details/lacompagniedemoz00bonn/page/146/mode/1up
+gap:mozambique_company	1898_account	boat_transfer	tonne	10	20	shillings	goods by nature	https://archive.org/details/lacompagniedemoz00bonn/page/146/mode/1up
+gap:mozambique_company	1898_account	customs_landing	tonne	2	2	shillings	additional	https://archive.org/details/lacompagniedemoz00bonn/page/146/mode/1up
+gap:mozambique_company	1898_account	private_goods_railway_wharf	tonne	4	4	shillings	supplement where authorized	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1898_account	Union Line and Castle Line	category_1	55	55	shillings	Europe to Beira	https://archive.org/details/lacompagniedemoz00bonn/page/150/mode/1up
+gap:mozambique_company	1898_account	Union Line and Castle Line	category_2	40	40	shillings	Europe to Beira	https://archive.org/details/lacompagniedemoz00bonn/page/150/mode/1up
+gap:mozambique_company	1898_account	Union Line and Castle Line	category_3	30	30	shillings	Europe to Beira	https://archive.org/details/lacompagniedemoz00bonn/page/150/mode/1up
+gap:mozambique_company	1898_account	Union Line and Castle Line	unloading	10	10	shillings	supplement	https://archive.org/details/lacompagniedemoz00bonn/page/150/mode/1up
+gap:mozambique_company	1898_account	German company	category_1	60	60	marks	Europe to Beira	https://archive.org/details/lacompagniedemoz00bonn/page/150/mode/1up
+gap:mozambique_company	1898_account	German company	category_2	50	50	marks	Europe to Beira	https://archive.org/details/lacompagniedemoz00bonn/page/150/mode/1up
+gap:mozambique_company	1898_account	German company	category_3	40	40	marks	Europe to Beira	https://archive.org/details/lacompagniedemoz00bonn/page/150/mode/1up
+gap:mozambique_company	1898_account	German company	category_4	35	35	marks	Europe to Beira	https://archive.org/details/lacompagniedemoz00bonn/page/150/mode/1up
+gap:mozambique_company	1898_account	German company	unloading	10	10	marks	supplement	https://archive.org/details/lacompagniedemoz00bonn/page/150/mode/1up

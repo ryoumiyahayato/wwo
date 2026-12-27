@@ -1,0 +1,26 @@
+task_id	period	flow	item	amount	unit	source
+gap:mozambique_company	1897	national_imports	wine	522939	litres	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	national_imports	shoes	2139	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	national_imports	potatoes	147735	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	national_imports	onions	76444	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	national_imports	preserves	169153	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	national_imports	tobacco	15710	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	wine	45937	litres	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	beer, cider	147046	litres	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	alcohol	11730	litres	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	eaux de vie, cognacs, liqueurs	79476	litres	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	rice	2734737	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	wheat flour	300154	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	preserves	440629	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	white cotton fabrics	110838	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	dyed cotton fabrics	123745	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	cement	1939398	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	tiles, bricks	1061993	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	ironwork	806984	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	wood	4333020	kg	https://archive.org/details/lacompagniedemoz00bonn/page/148/mode/1up
+gap:mozambique_company	1897	foreign_imports	railway material	9686633	kg	https://archive.org/details/lacompagniedemoz00bonn/page/149/mode/1up
+gap:mozambique_company	1897	foreign_imports	material for Chiveve works	1217997	kg	https://archive.org/details/lacompagniedemoz00bonn/page/149/mode/1up
+gap:mozambique_company	1897	exports	rubber	9853	kg	https://archive.org/details/lacompagniedemoz00bonn/page/149/mode/1up
+gap:mozambique_company	1897	exports	wax	14311	kg	https://archive.org/details/lacompagniedemoz00bonn/page/149/mode/1up
+gap:mozambique_company	1897	exports	ivory	2587	kg	https://archive.org/details/lacompagniedemoz00bonn/page/149/mode/1up
+gap:mozambique_company	1897	exports	gold bars	60.404	kg	https://archive.org/details/lacompagniedemoz00bonn/page/149/mode/1up

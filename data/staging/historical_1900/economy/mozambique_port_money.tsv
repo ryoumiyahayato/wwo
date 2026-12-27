@@ -1,0 +1,8 @@
+task_id	period	item	amount	unit	basis	source
+gap:mozambique_company	1898_account	official_parity	4500	reis_per_GBP	administrative rule	https://archive.org/details/lacompagniedemoz00bonn/page/142/mode/1up
+gap:mozambique_company	1898_account	official_parity	25	francs_per_GBP	same parity	https://archive.org/details/lacompagniedemoz00bonn/page/143/mode/1up
+gap:mozambique_company	1898_account	official_parity	180	reis_per_franc	same parity	https://archive.org/details/lacompagniedemoz00bonn/page/143/mode/1up
+gap:mozambique_company	1898_account	division_between_silver_and_gold	4500	reis	1897 system; below in silver, above in gold	https://archive.org/details/lacompagniedemoz00bonn/page/143/mode/1up
+gap:mozambique_company	1898_account	private_trade_rate	6000	reis_per_GBP	approximate	https://archive.org/details/lacompagniedemoz00bonn/page/144/mode/1up
+gap:mozambique_company	1898_account	expenditure_over_receipts	2000000	francs	1897 company operations in Africa, approximate	https://archive.org/details/lacompagniedemoz00bonn/page/144/mode/1up
+gap:mozambique_company	1898_account	British bank branches	2	branches	Standard Bank of South Africa and Bank of Africa	https://archive.org/details/lacompagniedemoz00bonn/page/144/mode/1up

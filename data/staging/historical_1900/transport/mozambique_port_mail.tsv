@@ -1,0 +1,9 @@
+task_id	period	direction	mode	weekday	place	event	clock_printed	source
+gap:mozambique_company	1898_account	to_Salisbury	rail	Wednesday	Beira	departure	12:10 soir	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	to_Salisbury	rail	Thursday	Macequece	arrival	2:15 soir	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	to_Salisbury	rail	Thursday	Umtali	arrival	4:45 soir	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	to_Salisbury	coach	Saturday	Salisbury	arrival	8:00 soir	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	to_Beira	coach	Tuesday	Salisbury	departure	5:00 soir	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	to_Beira	rail	Friday	Umtali	departure	5:00 matin	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	to_Beira	rail	Friday	Macequece	departure	7:35 matin	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up
+gap:mozambique_company	1898_account	to_Beira	rail	Saturday	Beira	arrival	5:00 matin	https://archive.org/details/lacompagniedemoz00bonn/page/137/mode/1up

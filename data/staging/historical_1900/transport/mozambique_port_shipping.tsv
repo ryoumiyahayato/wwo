@@ -1,0 +1,4 @@
+task_id	period	type	vessels	charge_t	registered_t	passengers	source
+gap:mozambique_company	1897	steam	200	51496	267125	5413	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	sail	37	16800	15514	10	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
+gap:mozambique_company	1897	total	237	68296	282640	5423	https://archive.org/details/lacompagniedemoz00bonn/page/147/mode/1up
