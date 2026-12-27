@@ -2605,3 +2605,112 @@ gap:surakarta	组织	部分有据	正在进行	爪哇宫廷与君主沿革	organ
 gap:surakarta	人物	部分有据	正在进行	爪哇宫廷与君主沿革	characters/java_courts.json + milestones/java_courts.json	宫廷与荷属行政层次分开
 cshapes_gw_615	交通	部分有据	正在进行	铁路营业统计与通车日期	transport/algeria_rail_1899.tsv + transport/algeria_rail_combined.tsv + transport/algeria_rail_opening.tsv + transport/algeria_rail_sections.tsv	两地合计与各地分报重合
 beylicate_of_tunis	交通	部分有据	正在进行	跨境铁路与两地合报	transport/algeria_rail_1899.tsv + transport/algeria_rail_combined.tsv + transport/algeria_rail_opening.tsv + transport/algeria_rail_sections.tsv	两地合计与各地分报重合
+cshapes_gw_615	政治	部分有据	正在进行	阿尔及尔总督、三省与财政代表团	geography/political_review.tsv	民政与军政并行，特别预算后立
+cshapes_gw_615	人口	部分有据	正在进行	1901年十七区、三省分报与1898–1900年登记变动	population/algeria_districts_1901.tsv + population/algeria_vital_events.tsv	初报与修订数差225人，附加绿洲另计
+cshapes_gw_850	组织	部分有据	正在进行	巴达维亚学会、日惹摄影与考古	organizations/batavia_genootschap.json + organizations/java_archaeology.json + milestones/batavia_genootschap.json + milestones/java_archaeology.json	学会与考古活动分期
+cshapes_gw_850	人物	部分有据	正在进行	巴达维亚学会、日惹摄影与考古	characters/batavia_genootschap.json + characters/java_archaeology.json + milestones/batavia_genootschap.json + milestones/java_archaeology.json	学会与考古活动分期
+cshapes_gw_850	科技	部分有据	正在进行	巴达维亚学会、日惹摄影与考古	technology/batavia_genootschap.json + technology/java_archaeology.json + milestones/batavia_genootschap.json + milestones/java_archaeology.json	学会与考古活动分期
+united_states_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Louisiana、California、Nebraska、Utah、New Mexico、New York、Michigan、Minnesota、Oregon、Illinois、Colorado、Washington、Ohio、Total United States	industry/world_sugar_production.tsv	美国本土仅列路易斯安那
+cshapes_gw_6	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Porto Rico	industry/world_sugar_production.tsv	
+cshapes_gw_4	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Hawaiian Islands	industry/world_sugar_production.tsv	
+cuba_occupation_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Cuba	industry/world_sugar_production.tsv	按岛屿，非各榨季政治归属
+cshapes_gw_51	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Jamaica	industry/world_sugar_production.tsv	
+gap:antigua	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Antigua and St. Kitts	industry/world_sugar_production.tsv	两岛合报，不含整个背风群岛联邦
+gap:st_kitts	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Antigua and St. Kitts	industry/world_sugar_production.tsv	两岛合报，不含整个背风群岛联邦
+cshapes_gw_65	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Guadeloupe	industry/world_sugar_production.tsv	
+gap:danish_west_indies	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，St. Croix	industry/world_sugar_production.tsv	丹属西印度仅圣克罗伊
+haiti_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Haiti and San Domingo	industry/world_sugar_production.tsv	两国合报
+dominican_republic_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Haiti and San Domingo	industry/world_sugar_production.tsv	两国合报
+mexican_republic	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Mexico	industry/world_sugar_production.tsv	
+guatemala_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Guatemala	industry/world_sugar_production.tsv	
+el_salvador_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，San Salvador	industry/world_sugar_production.tsv	
+nicaragua_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Nicaragua	industry/world_sugar_production.tsv	
+costa_rica_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Costa Rica	industry/world_sugar_production.tsv	
+cshapes_gw_115	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Dutch Guiana, Surinam	industry/world_sugar_production.tsv	
+venezuela_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Venezuela	industry/world_sugar_production.tsv	
+argentina_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Argentine Republic	industry/world_sugar_production.tsv	
+brazil_1900	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Brazil	industry/world_sugar_production.tsv	
+kingdom_of_siam	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Siam	industry/world_sugar_production.tsv	
+cshapes_gw_850	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Java	industry/world_sugar_production.tsv	仅爪哇
+cshapes_gw_905	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Queensland	industry/world_sugar_production.tsv	
+cshapes_gw_901	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，New South Wales	industry/world_sugar_production.tsv	
+khedivate_of_egypt	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Egypt	industry/world_sugar_production.tsv	
+cshapes_gw_590	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Mauritius	industry/world_sugar_production.tsv	
+cshapes_gw_585	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Reunion	industry/world_sugar_production.tsv	
+kingdom_of_spain	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Spain	industry/world_sugar_production.tsv	
+german_empire	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Germany	industry/world_sugar_production.tsv	
+austria_hungary	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Austria	industry/world_sugar_production.tsv	原栏只称 Austria，奥地利本部和匈牙利范围待辨
+country_fra	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，France	industry/world_sugar_production.tsv	
+russian_empire	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Russia	industry/world_sugar_production.tsv	
+kingdom_of_belgium	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Belgium	industry/world_sugar_production.tsv	
+kingdom_of_netherlands	产业	部分有据	正在进行	1898/99至1900/01榨季食糖产量，Holland	industry/world_sugar_production.tsv	
+cshapes_gw_52	经济	部分有据	正在进行	1898/99至1900/01榨季食糖出口，Trinidad	economy/world_sugar_exports.tsv	仅列特立尼达
+cshapes_gw_53	经济	部分有据	正在进行	1898/99至1900/01榨季食糖出口，Barbadoes	economy/world_sugar_exports.tsv	
+cshapes_gw_66	经济	部分有据	正在进行	1898/99至1900/01榨季食糖出口，Martinique	economy/world_sugar_exports.tsv	
+cshapes_gw_110	经济	部分有据	正在进行	1898/99至1900/01榨季食糖出口，British Guiana, Demerara	economy/world_sugar_exports.tsv	
+peru_1900	经济	部分有据	正在进行	1898/99至1900/01榨季食糖出口，Peru	economy/world_sugar_exports.tsv	
+cshapes_gw_750	经济	部分有据	正在进行	1898/99至1900/01榨季食糖出口，British India	economy/world_sugar_exports.tsv	
+cshapes_gw_840	经济	部分有据	正在进行	1898/99至1900/01榨季食糖出口，Philippine Islands	economy/world_sugar_exports.tsv	按群岛对外输出，未按军事控制分配
+cshapes_gw_950	经济	部分有据	正在进行	1898/99至1900/01榨季食糖出口，Fiji Islands	economy/world_sugar_exports.tsv	
+united_states_1900	产业	部分有据	正在进行	1898–1900玉米收成，United States	industry/world_crops_maize.tsv	
+dominion_of_canada	产业	部分有据	正在进行	1898–1900玉米收成，Ontario	industry/world_crops_maize.tsv	玉米仅安大略
+mexican_republic	产业	部分有据	正在进行	1898–1900玉米收成，Mexico	industry/world_crops_maize.tsv	
+chile_1900	产业	部分有据	正在进行	1898–1900玉米收成，Chile	industry/world_crops_maize.tsv	
+argentina_1900	产业	部分有据	正在进行	1898–1900玉米收成，Argentina	industry/world_crops_maize.tsv	
+uruguay_1900	产业	部分有据	正在进行	1898–1900玉米收成，Uruguay	industry/world_crops_maize.tsv	
+country_fra	产业	部分有据	正在进行	1898–1900玉米收成，France	industry/world_crops_maize.tsv	
+kingdom_of_spain	产业	部分有据	正在进行	1898–1900玉米收成，Spain	industry/world_crops_maize.tsv	
+kingdom_of_portugal	产业	部分有据	正在进行	1898–1900玉米收成，Portugal	industry/world_crops_maize.tsv	
+kingdom_of_italy	产业	部分有据	正在进行	1898–1900玉米收成，Italy	industry/world_crops_maize.tsv	
+austria_hungary	产业	部分有据	正在进行	1898–1900玉米收成，Austria、Hungary、Croatia-Slavonia、Austria-Hungary	industry/world_crops_maize.tsv	含分列项目的小计
+kingdom_of_romania	产业	部分有据	正在进行	1898–1900玉米收成，Roumania	industry/world_crops_maize.tsv	
+principality_of_bulgaria	产业	部分有据	正在进行	1898–1900玉米收成，Bulgaria and E. Roumelia	industry/world_crops_maize.tsv	合报未拆
+gap:eastern_rumelia	产业	部分有据	正在进行	1898–1900玉米收成，Bulgaria and E. Roumelia	industry/world_crops_maize.tsv	合报未拆
+kingdom_of_serbia	产业	部分有据	正在进行	1898–1900玉米收成，Servia	industry/world_crops_maize.tsv	
+russian_empire	产业	部分有据	正在进行	1898–1900玉米收成，Russia	industry/world_crops_maize.tsv	
+cshapes_gw_615	产业	部分有据	正在进行	1898–1900玉米收成，Algeria	industry/world_crops_maize.tsv	
+khedivate_of_egypt	产业	部分有据	正在进行	1898–1900玉米收成，Egypt	industry/world_crops_maize.tsv	
+cshapes_gw_561	产业	部分有据	正在进行	1898–1900玉米收成，Cape Colony	industry/world_crops_maize.tsv	
+united_states_1900	产业	部分有据	正在进行	1898–1900小麦收成，United States	industry/world_crops_wheat.tsv	
+dominion_of_canada	产业	部分有据	正在进行	1898–1900小麦收成，Ontario、Manitoba、Rest of Canada、Total Canada	industry/world_crops_wheat.tsv	含分列项目的小计
+mexican_republic	产业	部分有据	正在进行	1898–1900小麦收成，Mexico	industry/world_crops_wheat.tsv	
+chile_1900	产业	部分有据	正在进行	1898–1900小麦收成，Chile	industry/world_crops_wheat.tsv	
+argentina_1900	产业	部分有据	正在进行	1898–1900小麦收成，Argentina	industry/world_crops_wheat.tsv	
+uruguay_1900	产业	部分有据	正在进行	1898–1900小麦收成，Uruguay	industry/world_crops_wheat.tsv	
+british_isles_1900	产业	部分有据	正在进行	1898–1900小麦收成，Great Britain、Ireland、United Kingdom	industry/world_crops_wheat.tsv	含分列项目的小计
+sweden_norway_union	产业	部分有据	正在进行	1898–1900小麦收成，Norway、Sweden	industry/world_crops_wheat.tsv	
+kingdom_of_denmark	产业	部分有据	正在进行	1898–1900小麦收成，Denmark	industry/world_crops_wheat.tsv	
+kingdom_of_netherlands	产业	部分有据	正在进行	1898–1900小麦收成，Netherlands	industry/world_crops_wheat.tsv	
+kingdom_of_belgium	产业	部分有据	正在进行	1898–1900小麦收成，Belgium	industry/world_crops_wheat.tsv	
+country_fra	产业	部分有据	正在进行	1898–1900小麦收成，France	industry/world_crops_wheat.tsv	
+kingdom_of_spain	产业	部分有据	正在进行	1898–1900小麦收成，Spain	industry/world_crops_wheat.tsv	
+kingdom_of_portugal	产业	部分有据	正在进行	1898–1900小麦收成，Portugal	industry/world_crops_wheat.tsv	
+kingdom_of_italy	产业	部分有据	正在进行	1898–1900小麦收成，Italy	industry/world_crops_wheat.tsv	
+swiss_confederation	产业	部分有据	正在进行	1898–1900小麦收成，Switzerland	industry/world_crops_wheat.tsv	
+german_empire	产业	部分有据	正在进行	1898–1900小麦收成，Germany	industry/world_crops_wheat.tsv	
+austria_hungary	产业	部分有据	正在进行	1898–1900小麦收成，Austria、Hungary、Croatia-Slavonia、Austria-Hungary	industry/world_crops_wheat.tsv	含分列项目的小计
+cshapes_gw_3461	产业	部分有据	正在进行	1898–1900小麦收成，Bosnia-Herzegovina	industry/world_crops_wheat.tsv	合报未拆
+cshapes_gw_3462	产业	部分有据	正在进行	1898–1900小麦收成，Bosnia-Herzegovina	industry/world_crops_wheat.tsv	合报未拆
+kingdom_of_romania	产业	部分有据	正在进行	1898–1900小麦收成，Roumania	industry/world_crops_wheat.tsv	
+principality_of_bulgaria	产业	部分有据	正在进行	1898–1900小麦收成，Bulgaria	industry/world_crops_wheat.tsv	
+kingdom_of_serbia	产业	部分有据	正在进行	1898–1900小麦收成，Servia	industry/world_crops_wheat.tsv	
+principality_of_montenegro	产业	部分有据	正在进行	1898–1900小麦收成，Montenegro	industry/world_crops_wheat.tsv	
+ottoman_empire	产业	部分有据	正在进行	1898–1900小麦收成，Turkey in Europe、Turkey in Asia	industry/world_crops_wheat.tsv	
+kingdom_of_greece	产业	部分有据	正在进行	1898–1900小麦收成，Greece	industry/world_crops_wheat.tsv	
+russian_empire	产业	部分有据	正在进行	1898–1900小麦收成，Russia proper、Poland、North Caucasus、Russia in Europe、Siberia、Central Asia、Transcaucasia、Russia in Asia	industry/world_crops_wheat.tsv	含分列项目的小计；中亚栏不转配希瓦或布哈拉
+gap:finland	产业	部分有据	正在进行	1898–1900小麦收成，Finland	industry/world_crops_wheat.tsv	
+gap:cyprus	产业	部分有据	正在进行	1898–1900小麦收成，Cyprus	industry/world_crops_wheat.tsv	
+persia_qajar	产业	部分有据	正在进行	1898–1900小麦收成，Persia	industry/world_crops_wheat.tsv	
+cshapes_gw_750	产业	部分有据	正在进行	1898–1900小麦收成，British India	industry/world_crops_wheat.tsv	
+empire_of_japan	产业	部分有据	正在进行	1898–1900小麦收成，Japan	industry/world_crops_wheat.tsv	
+cshapes_gw_615	产业	部分有据	正在进行	1898–1900小麦收成，Algeria	industry/world_crops_wheat.tsv	
+beylicate_of_tunis	产业	部分有据	正在进行	1898–1900小麦收成，Tunis	industry/world_crops_wheat.tsv	
+khedivate_of_egypt	产业	部分有据	正在进行	1898–1900小麦收成，Egypt	industry/world_crops_wheat.tsv	
+cshapes_gw_561	产业	部分有据	正在进行	1898–1900小麦收成，Cape Colony	industry/world_crops_wheat.tsv	
+cshapes_gw_902	产业	部分有据	正在进行	1898–1900小麦收成，West Australia	industry/world_crops_wheat.tsv	
+cshapes_gw_903	产业	部分有据	正在进行	1898–1900小麦收成，South Australia	industry/world_crops_wheat.tsv	
+cshapes_gw_905	产业	部分有据	正在进行	1898–1900小麦收成，Queensland	industry/world_crops_wheat.tsv	
+cshapes_gw_901	产业	部分有据	正在进行	1898–1900小麦收成，New South Wales	industry/world_crops_wheat.tsv	
+cshapes_gw_904	产业	部分有据	正在进行	1898–1900小麦收成，Victoria	industry/world_crops_wheat.tsv	
+cshapes_gw_906	产业	部分有据	正在进行	1898–1900小麦收成，Tasmania	industry/world_crops_wheat.tsv	
+cshapes_gw_920	产业	部分有据	正在进行	1898–1900小麦收成，New Zealand	industry/world_crops_wheat.tsv	

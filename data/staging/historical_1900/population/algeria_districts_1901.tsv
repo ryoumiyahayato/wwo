@@ -1,0 +1,36 @@
+task_id	年	上级	层次	范围	治所聚居	分散	市镇人口	另计人口	总计	来源	页表	备注
+cshapes_gw_615	1901	Alger	arrondissement	Alger	213062	372775	585837	6593	592430	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Alger	arrondissement	Médéa	7984	88408	96392	543	96935	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Alger	arrondissement	Miliana	10776	141515	152291	363	152654	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Alger	arrondissement	Orléansville	8734	168522	177256	350	177606	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Alger	arrondissement	Tizi-Ouzou	10513	391703	402216	405	402621	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Alger	territoire	civil	251069	1162923	1413992	8254	1422246	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Alger	territoire	commandement	25200	193414	218614	125	218739	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Algérie	département	Alger	276269	1356337	1632606	8379	1640985	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Oran	arrondissement	Oran	143363	119964	263357	1783	265140	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Oran	arrondissement	Mascara	27945	145005	172950	111	173061	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Oran	arrondissement	Mostaganem	34623	252457	247080	578	287658	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	市镇人口原印247080与邻栏不合，保留原字
+cshapes_gw_615	1901	Oran	arrondissement	Sidi-Bel-Abbès	32574	57678	90252	292	90544	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Oran	arrondissement	Tlemcen	35309	108125	143434	143	143577	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Oran	territoire	civil	273814	683259	957073	2907	959980	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Oran	territoire	commandement	5045	142329	147374	»	147374	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Algérie	département	Oran	278859	825588	1104447	2907	1107354	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Constantine	arrondissement	Constantine	66302	415937	482239	929	483168	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Constantine	arrondissement	Batna	12921	168273	181194	623	181817	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Constantine	arrondissement	Bône	40139	94700	134839	1363	136202	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Constantine	arrondissement	Bougie	17148	407145	424293	810	425103	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Constantine	arrondissement	Guelma	14128	124703	138831	587	139418	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Constantine	arrondissement	Philippeville	23108	111889	134997	338	135335	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Constantine	arrondissement	Sétif	20410	246411	266851	395	267246	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	治所聚居为区内汇总，不当作一城
+cshapes_gw_615	1901	Constantine	territoire	civil	194156	1569088	1763244	5045	1768289	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Constantine	territoire	commandement	2473	220230	222703	»	222703	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Algérie	département	Constantine	196629	1789318	1985947	5045	1990992	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Algérie	territoire	civil	719039	3415270	4134309	16206	4150515	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Algérie	territoire	commandement	32718	555973	588691	125	588816	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	-	total	Algérie	751757	3971243	4723000	16331	4739331	https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up	434, I	初报，军政未含新绿洲
+cshapes_gw_615	1901	Algérie	département	Alger					1641210	https://archive.org/details/lalgrie00wahluoft	181–182	修订口径，61919人另附
+cshapes_gw_615	1901	Algérie	département	Oran					1107354	https://archive.org/details/lalgrie00wahluoft	181–182	修订口径，61919人另附
+cshapes_gw_615	1901	Algérie	département	Constantine					1990992	https://archive.org/details/lalgrie00wahluoft	181–182	修订口径，61919人另附
+cshapes_gw_615	1901	Algérie	territoire	civil					4150740	https://archive.org/details/lalgrie00wahluoft	181–182	修订口径，61919人另附
+cshapes_gw_615	1901	Algérie	territoire	commandement					588816	https://archive.org/details/lalgrie00wahluoft	181–182	修订口径，61919人另附
+cshapes_gw_615	1901	-	total	Algérie					4739556	https://archive.org/details/lalgrie00wahluoft	181–182	修订口径，61919人另附

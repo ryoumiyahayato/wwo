@@ -348,3 +348,9 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [1899 年《政治家年鉴》](https://en.wikisource.org/wiki/Page:Statesman%27s_Year-Book_1899_American_Edition.djvu/1156)第 800 页列非斯为首都，马拉喀什为南都。[1900 年《哥达年鉴》](https://archive.org/details/almanachdegotha00unse_81)第 962–963 页区分苏丹政府和驻丹吉尔使团，称非斯为首都。[Harris](https://archive.org/details/moroccothatwas00harrrich)第 36、41、53–54 页记王廷实驻南都及北行前后。大维齐尔掌政时和去世后的驻地相接，支持元旦王廷在马拉喀什，仍缺当日起居录。拉巴特成为常设首都较晚。正式首都仍与史实不符。[运输目录](../rust/strategic-host/src/transport/historical.rs)按首都原名与坐标生成节点，并在第 646 行另设非斯市场位置。地点键及两者的物资和交通关系有待一并处理，未以更换拉巴特名称来代替变更驻地。
 
 [城市对照](../data/staging/historical_1900/population/moroccan_cities.tsv)记录非斯普通城市键 `place:fez` 对应[历史名录](../data/historical_population_1900/gazetteer/cities.jsonl) `reba:chandler:445`，沿用 1900 年 96,000 人及原坐标。景观名录中的 X 类决定保留。年鉴估计 14 万至 15 万，[Meakin](https://archive.org/details/landofmoorscompr00meak)第 252 页认为即使宫廷在城也不足 10 万。拉巴特按该书第 173 页作者自估 30,000 人，与北岸萨累 20,000 人分列。马拉喀什保留名录值 120,000，另存年鉴和当地地志异说。各城均不叠加到 4,723,473 的经济控制。
+
+### 阿尔及利亚三省与两类辖区
+
+[《哥达年鉴》1900 年版](https://archive.org/details/almanachdegotha00unse_81)第 780 页在法国省长名单后、一般殖民地条目前列阿尔及利亚总督及三省省长。[Wahl](https://archive.org/details/lalgrie00wahluoft)第 263–275 页交代总督代表共和国、阿尔及尔治所、1898 年财政代表团和 1900 年 12 月 19 日特别预算立法。元旦不套用 1901 年后财政权限或南部领地制度。保留现有法国管辖和控制方识别旗。
+
+[1901 年法国统计年鉴](https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n477/mode/1up)第 434–435 页列[三省十七区](../data/staging/historical_1900/population/algeria_districts_1901.tsv)和[三年人口变动](../data/staging/historical_1900/population/algeria_vital_events.tsv)。各区归入本省民政合计，省合计另含军政。阿尔及尔区 213,062 是治所聚居栏，不是单独阿尔及尔市人数。Mostaganem 一行市镇人口原印 247,080 与两种住地合数及另计人口不合。1900 年活产内项亦有异。均不据此另造数字。[既有统计整理](../data/historical_population_1900/collections/algeria_population/sources.json)保留几种范围。年鉴初报 4,739,331 与 Wahl 第 181–182 页 4,739,556 差 225 人，集中于阿尔及尔省及民政合计。另估新入绿洲 61,919 人不并入元旦。1896 年第 III 表未列低龄两档人数且合计有异，未折算。经济归账 4,882,736 不因后年报表改动。
