@@ -1,0 +1,149 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "馆藏、出版和任职时间按会议日期，另列1900年末后续。",
+  "source_notes_zh": "nt加数字为Notulen合订本扫描页索引。第37卷1899年会务1900年印，nt429起为附录XXIII。第38卷1900年会务1901年印，nt792起为附录XX。d547与d548是1900年Directory & Chronicle页码。",
+  "sources": {
+    "nt195": "https://archive.org/details/notulenvandealg14indogoog/page/n195/mode/1up",
+    "nt196": "https://archive.org/details/notulenvandealg14indogoog/page/n196/mode/1up",
+    "nt197": "https://archive.org/details/notulenvandealg14indogoog/page/n197/mode/1up",
+    "nt217": "https://archive.org/details/notulenvandealg14indogoog/page/n217/mode/1up",
+    "nt219": "https://archive.org/details/notulenvandealg14indogoog/page/n219/mode/1up",
+    "nt234": "https://archive.org/details/notulenvandealg14indogoog/page/n234/mode/1up",
+    "nt235": "https://archive.org/details/notulenvandealg14indogoog/page/n235/mode/1up",
+    "nt575": "https://archive.org/details/notulenvandealg14indogoog/page/n575/mode/1up",
+    "nt792": "https://archive.org/details/notulenvandealg14indogoog/page/n792/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:id_genootschap_dues",
+      "name_zh": "学会会费改用邮政收取",
+      "stage": "resolution",
+      "organization_ids": [
+        "organization:civic_batavia_genootschap"
+      ],
+      "person_ids": [
+        "person:historical_lindor_serrurier"
+      ],
+      "scope_zh": "巴达维亚及其他可行地区采用邮政收款，每季首日应缴，新会员从获准入会的下一季起计费，出版物则自入会后首次寄发即寄送。",
+      "source_ids": [
+        "nt195"
+      ],
+      "date": "1899-09-04"
+    },
+    {
+      "record_id": "history:id_genootschap_furniture",
+      "name_zh": "展柜与藏书空间改善",
+      "stage": "appropriation",
+      "organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_library",
+        "organization:id_bg_ethnography",
+        "organization:id_bg_archaeology"
+      ],
+      "person_ids": [
+        "person:historical_jla_brandes",
+        "person:historical_j_nuhout_van_der_veen",
+        "person:historical_phs_van_ronkel"
+      ],
+      "scope_zh": "民族学博物馆家具预算增295荷盾，包括玻璃柜270和油漆25。图书馆另增100荷盾修理家具，并设协助委员会。尚非实际决算。",
+      "source_ids": [
+        "nt195",
+        "nt196",
+        "nt197"
+      ],
+      "date": "1899-09-04"
+    },
+    {
+      "record_id": "history:id_genootschap_index",
+      "name_zh": "学报双语目录承诺",
+      "stage": "proposal",
+      "organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_tijdschrift"
+      ],
+      "person_ids": [
+        "person:historical_jh_abendanon"
+      ],
+      "scope_zh": "为方便不通荷语的交换机构了解题目，编辑答应在第41卷提供双语目录，非整卷另译。",
+      "source_ids": [
+        "nt217"
+      ],
+      "date": "1899-10-16"
+    },
+    {
+      "record_id": "history:id_genootschap_election",
+      "name_zh": "梭罗大臣和高院副院长入会",
+      "stage": "admission",
+      "organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_surakarta_kraton",
+        "organization:id_hooggerechtshof"
+      ],
+      "person_ids": [
+        "person:historical_sasra_di_ningrat",
+        "person:historical_jjf_van_hamel"
+      ],
+      "scope_zh": "同场四人获选普通会员，另两人为日惹的R. M. E. Raaff及荷兰贸易公司驻巴达维亚机构的C. H. C. Bijvaeck。",
+      "source_ids": [
+        "nt219"
+      ],
+      "date": "1899-10-16"
+    },
+    {
+      "record_id": "history:id_genootschap_book",
+      "name_zh": "古爪哇文手稿入藏",
+      "stage": "accession",
+      "organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_manuscripts"
+      ],
+      "person_ids": [
+        "person:historical_pw_van_den_broek",
+        "person:historical_jla_brandes"
+      ],
+      "scope_zh": "12月理事会接受范登布鲁克所赠手稿，翻译仍在进行。",
+      "source_ids": [
+        "nt234"
+      ],
+      "date": "1899-12-18"
+    },
+    {
+      "record_id": "history:id_genootschap_excavation",
+      "name_zh": "特罗武兰古迹调查报告付印决议",
+      "stage": "publication_decision",
+      "organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_notulen"
+      ],
+      "person_ids": [
+        "person:historical_jh_abendanon"
+      ],
+      "scope_zh": "讨论莫佐克托和宗班县长的调查报告，同意将克达通古迹初查报告列作第16号附件。",
+      "source_ids": [
+        "nt235"
+      ],
+      "date": "1899-12-18"
+    },
+    {
+      "record_id": "history:id_genootschap_manuscripts",
+      "name_zh": "手稿馆藏按语种分工",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_manuscripts"
+      ],
+      "person_ids": [
+        "person:historical_jla_brandes",
+        "person:historical_phs_van_ronkel"
+      ],
+      "scope_zh": "布兰德斯提议增设一职，范龙克尔获选保管阿拉伯文和马来文手稿。",
+      "source_ids": [
+        "nt575",
+        "nt792"
+      ],
+      "date": "1900-12-10"
+    }
+  ]
+}

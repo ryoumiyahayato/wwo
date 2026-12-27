@@ -9350,7 +9350,7 @@
       "ideology_tag": "reformist",
       "legality": "legal",
       "initial_members_estimate": 48,
-      "opening_note": "巴达维亚会员从事学术交流和地方文物研究，使用学会原名。",
+      "opening_note": "学会收藏古爪哇文手稿和各地出土的文物，设有图书馆和民族学博物馆，定期编印学报和论文集。",
       "polity": "cshapes_gw_850",
       "continent": "Asia",
       "id": "organization:civic_batavia_genootschap",
@@ -9373,6 +9373,14 @@
         {
           "url": "https://tile.loc.gov/storage-services/master/gdc/gdcebookspublic/20/19/66/71/93/2019667193/2019667193.pdf#page=76",
           "claim": "美国国会图书馆所藏学会史记载 Bataviaasch Genootschap van Kunsten en Wetenschappen 于1778年4月24日成立。"
+        },
+        {
+          "url": "https://archive.org/details/notulenvandealg14indogoog/page/n429/mode/1up",
+          "claim": "学会1899年会议录附录XXIII。12月31日九位理事分管图书、手稿、考古、民族学博物馆等处及学报、论文集与会议录。理事名册不等于全会从事会务的人数。"
+        },
+        {
+          "url": "https://archive.org/details/notulenvandealg14indogoog/page/n234/mode/1up",
+          "claim": "1899年12月18日会议录第225至228页记录古爪哇文手稿入藏和各地出土物的处理。"
         }
       ],
       "entity_form": "association_network",

@@ -1,0 +1,292 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "理事全录，另取爪哇王廷、司法、地方文稿和会务相关人物。关联会员并不表示受聘。",
+  "source_notes_zh": "nt加数字为Notulen合订本扫描页索引。第37卷1899年会务1900年印，nt429起为附录XXIII。第38卷1900年会务1901年印，nt792起为附录XX。d547与d548是1900年Directory & Chronicle页码。",
+  "sources": {
+    "nt23": "https://archive.org/details/notulenvandealg14indogoog/page/n23/mode/1up",
+    "nt197": "https://archive.org/details/notulenvandealg14indogoog/page/n197/mode/1up",
+    "nt220": "https://archive.org/details/notulenvandealg14indogoog/page/n220/mode/1up",
+    "nt429": "https://archive.org/details/notulenvandealg14indogoog/page/n429/mode/1up",
+    "d547": "https://archive.org/details/directorychina1900/page/547/mode/1up",
+    "nt430": "https://archive.org/details/notulenvandealg14indogoog/page/n430/mode/1up",
+    "nt792": "https://archive.org/details/notulenvandealg14indogoog/page/n792/mode/1up",
+    "alser": "https://nl.wikipedia.org/wiki/Lindor_Serrurier",
+    "nt195": "https://archive.org/details/notulenvandealg14indogoog/page/n195/mode/1up",
+    "hbr": "https://www.dbnl.org/tekst/_jaa003190601_01/_jaa003190601_01_0012.htm",
+    "ibr": "https://id.wikipedia.org/wiki/Jan_Laurens_Andries_Brandes",
+    "nt575": "https://archive.org/details/notulenvandealg14indogoog/page/n575/mode/1up",
+    "nt234": "https://archive.org/details/notulenvandealg14indogoog/page/n234/mode/1up",
+    "haj": "https://resources.huygens.knaw.nl/bwn1880-2000/lemmata/bwn3/abendanon",
+    "nt235": "https://archive.org/details/notulenvandealg14indogoog/page/n235/mode/1up",
+    "nt236": "https://archive.org/details/notulenvandealg14indogoog/page/n236/mode/1up",
+    "nt237": "https://archive.org/details/notulenvandealg14indogoog/page/n237/mode/1up",
+    "nt109": "https://archive.org/details/notulenvandealg14indogoog/page/n109/mode/1up",
+    "nt113": "https://archive.org/details/notulenvandealg14indogoog/page/n113/mode/1up",
+    "nt271": "https://archive.org/details/notulenvandealg14indogoog/page/n271/mode/1up",
+    "nt272": "https://archive.org/details/notulenvandealg14indogoog/page/n272/mode/1up",
+    "nt273": "https://archive.org/details/notulenvandealg14indogoog/page/n273/mode/1up",
+    "nt433": "https://archive.org/details/notulenvandealg14indogoog/page/n433/mode/1up",
+    "nt219": "https://archive.org/details/notulenvandealg14indogoog/page/n219/mode/1up",
+    "nt438": "https://archive.org/details/notulenvandealg14indogoog/page/n438/mode/1up",
+    "ys": "https://id.wikipedia.org/wiki/Pakubuwana_X",
+    "nt432": "https://archive.org/details/notulenvandealg14indogoog/page/n432/mode/1up",
+    "d548": "https://archive.org/details/directorychina1900/page/548/mode/1up",
+    "nt431": "https://archive.org/details/notulenvandealg14indogoog/page/n431/mode/1up"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_jc_mulock_houwer",
+      "name_zh": "穆洛克·豪沃尔",
+      "name_original": "J. C. Mulock Houwer",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap"
+      ],
+      "career_to_opening_zh": "任会长兼代理司库。1899年与秘书受命报告上年度财务，9月指派图书馆协助委员会，12月18日主持理事会。",
+      "source_ids": [
+        "nt23",
+        "nt197",
+        "nt220",
+        "nt429",
+        "d547"
+      ],
+      "variants_zh": "英文名录荷印参议会栏排作T. C. Mulock Houwer，未据异首字母兼认。"
+    },
+    {
+      "person_id": "person:historical_ja_van_der_chijs",
+      "name_zh": "范德海斯",
+      "name_original": "J. A. van der Chijs",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_coins"
+      ],
+      "career_to_opening_zh": "学会副会长、钱币室保管人，兼列名誉会员。",
+      "source_ids": [
+        "nt429",
+        "nt430",
+        "nt792"
+      ],
+      "later_zh": "1900年末仍管钱币室，副会长另有其人。"
+    },
+    {
+      "person_id": "person:historical_lindor_serrurier",
+      "name_zh": "林多尔·塞吕里耶",
+      "name_original": "Lindor Serrurier",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_ethnography",
+        "organization:id_bg_history",
+        "organization:id_bg_notulen"
+      ],
+      "career_to_opening_zh": "1877年任莱顿国立民族学博物馆日本部保管，1881至1896年任馆长。研究爪哇皮影戏。巴达维亚学会秘书，兼民族学博物馆和历史藏品保管人、会议录编辑。1899年提议用邮政收取会费。",
+      "source_ids": [
+        "alser",
+        "nt429",
+        "nt195"
+      ],
+      "birth_date": "1846-12-21",
+      "birthplace_original": "Dordrecht",
+      "death_date": "1901-07-07",
+      "death_place_original": "Batavia"
+    },
+    {
+      "person_id": "person:historical_jla_brandes",
+      "name_zh": "扬·劳伦斯·安德里斯·布兰德斯",
+      "name_original": "Jan Laurens Andries Brandes",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_library",
+        "organization:id_bg_manuscripts",
+        "organization:id_bg_verhandelingen"
+      ],
+      "career_to_opening_zh": "父为路德宗牧师，幼迁阿姆斯特丹，从神学转入语言史。1884年以马来波利尼西亚语比较音韵研究获莱顿博士，与海伦娜·尼曼成婚、赴爪哇。1884年11月获任手稿保管，1894年在龙目岛查克拉内加拉王宫发现《爪哇史颂》抄本，1896年刊《列王志》校注。1898年返爪哇，任学会馆员兼论文集编辑。",
+      "source_ids": [
+        "hbr",
+        "ibr",
+        "nt429",
+        "nt575",
+        "nt234"
+      ],
+      "birth_date": "1857-01-13",
+      "birthplace_original": "Rotterdam",
+      "death_date": "1905-06-26",
+      "later_zh": "1900年12月改管阿拉伯文、马来文以外的手稿。"
+    },
+    {
+      "person_id": "person:historical_jh_abendanon",
+      "name_zh": "雅克·亨里·阿本达农",
+      "name_original": "Jacques Henrij Abendanon",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_tijdschrift",
+        "organization:id_hooggerechtshof",
+        "organization:id_militair_gerechtshof"
+      ],
+      "career_to_opening_zh": "父西蒙参与创立苏里南银行，母朱莉娅。1862年随父母赴荷，1874年莱顿法律博士，赴代尔夫特准备文官考试。1878年任帕蒂地方法院院长，1881年入巴达维亚法院，1884年休假返任，1889年转教育宗教实业部门。1894年任荷印高等法院法官，1896年休假返任。兼军事法院成员与学会学报编辑。",
+      "source_ids": [
+        "haj",
+        "d547",
+        "nt429",
+        "nt235",
+        "nt792"
+      ],
+      "birth_date": "1852-10-14",
+      "birthplace_original": "Paramaribo",
+      "death_date": "1925-12-13",
+      "death_place_original": "Monaco",
+      "later_zh": "1900年3月方任荷印教育、宗教及实业部门主管，年底列学会副会长。"
+    },
+    {
+      "person_id": "person:historical_gaj_hazeu",
+      "name_zh": "哈泽乌",
+      "name_original": "G. A. J. Hazeu",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_archaeology"
+      ],
+      "career_to_opening_zh": "理事、考古藏品保管人。参与图书及手稿盘点，12月报告万隆、谏义里和克杜等处出土物。",
+      "source_ids": [
+        "nt23",
+        "nt236",
+        "nt237",
+        "nt429"
+      ]
+    },
+    {
+      "person_id": "person:historical_ag_vorderman",
+      "name_zh": "福德曼",
+      "name_original": "A. G. Vorderman",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_ethnography"
+      ],
+      "career_to_opening_zh": "理事，年初受命参与图书手稿以外各项藏品的清点，向民族学博物馆捐赠旅行中收集的耳饰。",
+      "source_ids": [
+        "nt23",
+        "nt109",
+        "nt429"
+      ]
+    },
+    {
+      "person_id": "person:historical_j_nuhout_van_der_veen",
+      "name_zh": "瑙豪特·范德芬",
+      "name_original": "J. Nuhout van der Veen",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_library",
+        "organization:id_bg_ethnography"
+      ],
+      "career_to_opening_zh": "理事，监督核算库房玻璃柜造价。9月4日应邀协助解决图书馆空间不足的问题。",
+      "source_ids": [
+        "nt195",
+        "nt197",
+        "nt429"
+      ]
+    },
+    {
+      "person_id": "person:historical_phs_van_ronkel",
+      "name_zh": "范龙克尔",
+      "name_original": "Ph. S. van Ronkel",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_library"
+      ],
+      "career_to_opening_zh": "理事，1899年9月与瑙豪特同被指派协助图书馆事务。",
+      "source_ids": [
+        "nt197",
+        "nt429",
+        "nt575",
+        "nt792"
+      ],
+      "later_zh": "1900年12月10日获选保管阿拉伯文及马来文手稿。年底兼任学报编辑。"
+    },
+    {
+      "person_id": "person:historical_rm_oetoyo",
+      "name_zh": "乌托约",
+      "name_original": "Raden Mas Oetoyo",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap"
+      ],
+      "career_to_opening_zh": "记录卡朗人词汇及节期，亲见1898年7月12日祭宴，1899年4月14日自Boewaran致函说明。学会将来函与词表一并收入附件。",
+      "source_ids": [
+        "nt113",
+        "nt271",
+        "nt272",
+        "nt273"
+      ],
+      "relation_zh": "资料作者，未据此判定会籍。"
+    },
+    {
+      "person_id": "person:historical_pw_van_den_broek",
+      "name_zh": "范登布鲁克",
+      "name_original": "P. W. van den Broek",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_manuscripts"
+      ],
+      "career_to_opening_zh": "蒙蒂兰普通会员，1899年经布兰德斯转赠古爪哇文抄本，筹备译稿供学报刊用。",
+      "source_ids": [
+        "nt234",
+        "nt433"
+      ]
+    },
+    {
+      "person_id": "person:historical_sasra_di_ningrat",
+      "name_zh": "萨斯拉迪宁格拉特",
+      "name_original": "Raden Adipati Sasra di Ningrat",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_surakarta_kraton"
+      ],
+      "career_to_opening_zh": "梭罗苏苏胡南的首席大臣，1899年10月16日获选学会普通会员，年底仍列梭罗。",
+      "source_ids": [
+        "nt219",
+        "nt438",
+        "ys"
+      ],
+      "variants_zh": "印尼语王传另列Sasradiningrat IV。名册本身未注明世次。"
+    },
+    {
+      "person_id": "person:historical_jjf_van_hamel",
+      "name_zh": "范哈默尔",
+      "name_original": "J. J. F. van Hamel",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_hooggerechtshof",
+        "organization:id_militair_gerechtshof"
+      ],
+      "career_to_opening_zh": "高等法院副院长，亦见军事法院副院长栏。1899年10月16日获选学会普通会员。",
+      "source_ids": [
+        "nt219",
+        "d547"
+      ]
+    },
+    {
+      "person_id": "person:historical_ja_ament",
+      "name_zh": "阿门特",
+      "name_original": "J. A. Ament",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap"
+      ],
+      "career_to_opening_zh": "荷印名录列日惹驻扎官，学会名册列居日惹的普通会员。",
+      "source_ids": [
+        "nt432",
+        "d548"
+      ]
+    },
+    {
+      "person_id": "person:historical_n_adriani",
+      "name_zh": "阿德里亚尼",
+      "name_original": "N. Adriani",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap"
+      ],
+      "career_to_opening_zh": "苏拉威西波索的特别会员，向布兰德斯交来巴雷埃语文稿，1899年12月会议记录付印安排。",
+      "source_ids": [
+        "nt431",
+        "nt234"
+      ]
+    }
+  ]
+}

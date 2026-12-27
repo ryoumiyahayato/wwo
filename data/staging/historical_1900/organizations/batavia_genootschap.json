@@ -1,0 +1,194 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "沿用正式学会键，另列附属馆藏、刊物、两所司法机关。九人理事会和正式表骨干估计属不同口径。",
+  "source_notes_zh": "nt加数字为Notulen合订本扫描页索引。第37卷1899年会务1900年印，nt429起为附录XXIII。第38卷1900年会务1901年印，nt792起为附录XX。d547与d548是1900年Directory & Chronicle页码。",
+  "sources": {
+    "nt429": "https://archive.org/details/notulenvandealg14indogoog/page/n429/mode/1up",
+    "nt430": "https://archive.org/details/notulenvandealg14indogoog/page/n430/mode/1up",
+    "nt431": "https://archive.org/details/notulenvandealg14indogoog/page/n431/mode/1up",
+    "nt432": "https://archive.org/details/notulenvandealg14indogoog/page/n432/mode/1up",
+    "nt440": "https://archive.org/details/notulenvandealg14indogoog/page/n440/mode/1up",
+    "nt220": "https://archive.org/details/notulenvandealg14indogoog/page/n220/mode/1up",
+    "nt792": "https://archive.org/details/notulenvandealg14indogoog/page/n792/mode/1up",
+    "nt197": "https://archive.org/details/notulenvandealg14indogoog/page/n197/mode/1up",
+    "nt234": "https://archive.org/details/notulenvandealg14indogoog/page/n234/mode/1up",
+    "nt575": "https://archive.org/details/notulenvandealg14indogoog/page/n575/mode/1up",
+    "nt109": "https://archive.org/details/notulenvandealg14indogoog/page/n109/mode/1up",
+    "nt195": "https://archive.org/details/notulenvandealg14indogoog/page/n195/mode/1up",
+    "nt196": "https://archive.org/details/notulenvandealg14indogoog/page/n196/mode/1up",
+    "nt237": "https://archive.org/details/notulenvandealg14indogoog/page/n237/mode/1up",
+    "nt228": "https://archive.org/details/notulenvandealg14indogoog/page/n228/mode/1up",
+    "ybg": "https://id.wikipedia.org/wiki/Bataviaasch_Genootschap_van_Kunsten_en_Wetenschappen",
+    "nt217": "https://archive.org/details/notulenvandealg14indogoog/page/n217/mode/1up",
+    "nt272": "https://archive.org/details/notulenvandealg14indogoog/page/n272/mode/1up",
+    "d547": "https://archive.org/details/directorychina1900/page/547/mode/1up"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:civic_batavia_genootschap",
+      "name_zh": "巴达维亚艺术科学学会",
+      "name_original": "Bataviaasch Genootschap van Kunsten en Wetenschappen",
+      "kind": "learned_society",
+      "scope_zh": "年末理事9名，12月18日出席7人，范德海斯、福德曼缺席。名誉、通讯、特别与普通会员另列，副会长兼名誉会员。助理H. D. T. E. von Hake单列。",
+      "source_ids": [
+        "nt429",
+        "nt430",
+        "nt431",
+        "nt432",
+        "nt440",
+        "nt220",
+        "nt792"
+      ],
+      "as_of": "1899-12-31",
+      "board_person_ids": [
+        "person:historical_jc_mulock_houwer",
+        "person:historical_ja_van_der_chijs",
+        "person:historical_lindor_serrurier",
+        "person:historical_jla_brandes",
+        "person:historical_jh_abendanon",
+        "person:historical_gaj_hazeu",
+        "person:historical_ag_vorderman",
+        "person:historical_j_nuhout_van_der_veen",
+        "person:historical_phs_van_ronkel"
+      ],
+      "later_zh": "1900年末理事会另列A. S. Carpentier Alting和H. N. Stuart，副会长、学报编辑和手稿分工也已改变。"
+    },
+    {
+      "organization_id": "organization:id_bg_library",
+      "name_zh": "学会图书馆",
+      "name_original": "Bibliotheek",
+      "kind": "library",
+      "scope_zh": "馆藏空间不足，理事会批准追加家具修理款。1899年12月获赠馆藏不全的《Teysmannia》第一卷。",
+      "source_ids": [
+        "nt429",
+        "nt197",
+        "nt234"
+      ],
+      "parent_organization_id": "organization:civic_batavia_genootschap"
+    },
+    {
+      "organization_id": "organization:id_bg_manuscripts",
+      "name_zh": "学会手稿藏品部",
+      "name_original": "Handschriftenverzameling",
+      "kind": "manuscript_collection",
+      "scope_zh": "1899年末由布兰德斯一人兼管。古爪哇文手稿等入藏另记，1900年末才分语言增设一职。",
+      "source_ids": [
+        "nt429",
+        "nt234",
+        "nt575"
+      ],
+      "parent_organization_id": "organization:civic_batavia_genootschap"
+    },
+    {
+      "organization_id": "organization:id_bg_ethnography",
+      "name_zh": "学会民族学博物馆",
+      "name_original": "Ethnographisch Museum",
+      "kind": "museum",
+      "scope_zh": "收爪哇等地民族志物件，1899年收入福德曼在万丹北部和因德拉马尤搜集的女性耳饰。",
+      "source_ids": [
+        "nt429",
+        "nt109"
+      ],
+      "parent_organization_id": "organization:civic_batavia_genootschap"
+    },
+    {
+      "organization_id": "organization:id_bg_archaeology",
+      "name_zh": "学会考古藏品部",
+      "name_original": "Archeologische Verzameling",
+      "kind": "collection",
+      "scope_zh": "1899年9月由民族学部门腾出展柜专陈考古物品。年末理事会讨论茉莉芬铜铃和克杜出土物。",
+      "source_ids": [
+        "nt429",
+        "nt195",
+        "nt196",
+        "nt237"
+      ],
+      "parent_organization_id": "organization:civic_batavia_genootschap"
+    },
+    {
+      "organization_id": "organization:id_bg_coins",
+      "name_zh": "学会钱币室",
+      "name_original": "Numismatisch Kabinet",
+      "kind": "collection",
+      "scope_zh": "收藏硬币及钱币形护身符。12月接收转交的克杜银币。",
+      "source_ids": [
+        "nt429",
+        "nt195",
+        "nt237"
+      ],
+      "parent_organization_id": "organization:civic_batavia_genootschap"
+    },
+    {
+      "organization_id": "organization:id_bg_history",
+      "name_zh": "学会历史藏品部",
+      "name_original": "Historische Verzameling",
+      "kind": "collection",
+      "scope_zh": "塞吕里耶兼任保管，学会讨论补全旧巴达维亚图画藏品。",
+      "source_ids": [
+        "nt429",
+        "nt228"
+      ],
+      "parent_organization_id": "organization:civic_batavia_genootschap"
+    },
+    {
+      "organization_id": "organization:id_bg_tijdschrift",
+      "name_zh": "巴达维亚学会学报",
+      "name_original": "Tijdschrift voor Indische taal-, land- en volkenkunde",
+      "kind": "periodical",
+      "scope_zh": "1899年10月编辑答应在即出的第41卷试用双语目录。",
+      "source_ids": [
+        "nt429",
+        "ybg",
+        "nt217"
+      ],
+      "parent_organization_id": "organization:civic_batavia_genootschap"
+    },
+    {
+      "organization_id": "organization:id_bg_verhandelingen",
+      "name_zh": "巴达维亚学会论文集",
+      "name_original": "Verhandelingen van het Bataviaasch Genootschap van Kunsten en Wetenschappen",
+      "kind": "publication_series",
+      "scope_zh": "布兰德斯主编的专著和论文系列。",
+      "source_ids": [
+        "nt429",
+        "ybg"
+      ],
+      "parent_organization_id": "organization:civic_batavia_genootschap"
+    },
+    {
+      "organization_id": "organization:id_bg_notulen",
+      "name_zh": "巴达维亚学会会议录",
+      "name_original": "Notulen van de algemeene en directievergaderingen",
+      "kind": "proceedings",
+      "scope_zh": "由秘书主编，出版会议记录、调查附录、来函及年度名册。",
+      "source_ids": [
+        "nt429",
+        "nt220",
+        "nt272"
+      ],
+      "parent_organization_id": "organization:civic_batavia_genootschap"
+    },
+    {
+      "organization_id": "organization:id_hooggerechtshof",
+      "name_zh": "荷属东印度高等法院",
+      "name_original": "Hooggerechtshof van Nederlandsch-Indië",
+      "kind": "court",
+      "scope_zh": "1900年名录将院长、副院长、法官与检察人员分列，其中多人兼任军事法院职。",
+      "source_ids": [
+        "d547"
+      ]
+    },
+    {
+      "organization_id": "organization:id_militair_gerechtshof",
+      "name_zh": "荷属东印度军事法院",
+      "name_original": "Militair Gerechtshof van Nederlandsch-Indië",
+      "kind": "court",
+      "scope_zh": "名录中院长、副院长亦任职高等法院，另列成员和陆海军检察职。",
+      "source_ids": [
+        "d547"
+      ]
+    }
+  ]
+}

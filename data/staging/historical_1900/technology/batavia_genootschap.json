@@ -1,0 +1,69 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "编目、历法核对与文献整理按实际工作归属。",
+  "source_notes_zh": "nt加数字为Notulen合订本扫描页索引。第37卷1899年会务1900年印，nt429起为附录XXIII。第38卷1900年会务1901年印，nt792起为附录XX。d547与d548是1900年Directory & Chronicle页码。",
+  "sources": {
+    "hbr": "https://www.dbnl.org/tekst/_jaa003190601_01/_jaa003190601_01_0012.htm",
+    "nt429": "https://archive.org/details/notulenvandealg14indogoog/page/n429/mode/1up",
+    "nt113": "https://archive.org/details/notulenvandealg14indogoog/page/n113/mode/1up",
+    "nt271": "https://archive.org/details/notulenvandealg14indogoog/page/n271/mode/1up",
+    "nt272": "https://archive.org/details/notulenvandealg14indogoog/page/n272/mode/1up",
+    "nt273": "https://archive.org/details/notulenvandealg14indogoog/page/n273/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:id_genootschap_catalogue",
+      "name_zh": "莱顿图书编目法移用于巴达维亚",
+      "stage": "local_adoption",
+      "organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_library"
+      ],
+      "person_ids": [
+        "person:historical_jla_brandes"
+      ],
+      "scope_zh": "布兰德斯1897年休假研究莱顿大学图书馆新编目法，1898年返爪哇后引入学会图书馆。传记未给完全换编年份。",
+      "source_ids": [
+        "hbr",
+        "nt429"
+      ]
+    },
+    {
+      "record_id": "history:id_genootschap_calendar",
+      "name_zh": "卡朗人词汇田野记录与历法比对",
+      "stage": "fieldwork_and_analysis",
+      "organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_bg_notulen"
+      ],
+      "person_ids": [
+        "person:historical_rm_oetoyo",
+        "person:historical_jla_brandes"
+      ],
+      "scope_zh": "乌托约将实地活动和地方称呼与巴厘习俗区别，布兰德斯据爪哇历表核对节期。1899年收入会议录第4号附件，不作为历法发明。",
+      "source_ids": [
+        "nt113",
+        "nt271",
+        "nt272",
+        "nt273"
+      ]
+    },
+    {
+      "record_id": "history:id_genootschap_dictionary",
+      "name_zh": "古爪哇语、巴厘语和荷兰语词典续编",
+      "stage": "edition",
+      "organization_ids": [
+        "organization:civic_batavia_genootschap"
+      ],
+      "person_ids": [
+        "person:historical_jla_brandes"
+      ],
+      "scope_zh": "范德图克编纂遗稿，布兰德斯整理印行。第一卷1897、第二卷1899，第三卷1901。未据编者职务把原编撰归于学会。",
+      "source_ids": [
+        "hbr"
+      ]
+    }
+  ]
+}

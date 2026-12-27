@@ -421,3 +421,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 ### C33　爪哇王廷和井里汶王室
 
 `java_courts.json` 三表列机构主体5、人物新增7、沿革11。对应 `geography/java_vorstenlanden.tsv` 的两处调查键及井里汶王室一支。四家王公和井里汶家长均不当作荷印中央内阁成员。[日惹王宫](https://www.kratonjogja.id/)记哈孟古布沃诺七世1877年8月13日继位，荷文传记另记父卒及登位日。[1900年报告](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n9/mode/1up)区分布米佐代理与实授，确认芒库内加拉财政已于1899年6月交还，飞地互换和警务改组尚待落实。[1901年报告](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901/page/n11/mode/1up)区分帕库阿拉姆五世卒日、六世签誓约日与任命日。
+
+### C34　巴达维亚艺术科学学会
+
+正式社会组织沿 `civic_batavia_genootschap` 更新简介和两项出处，复工以来累计修订13处。理事名册、会务骨干和全体会籍不宜混同。四份 `batavia_genootschap.json` 资料列目录12键，包括正式学会一键、司法机关两键、馆藏六键、出版物三键，新增人物15、技术与学术实践3、沿革7。累计目录817键，主体474、附属和场所282、网络及其他61。人物610键、技术384、沿革318。
+
+[1899年12月31日名册附录XXIII](https://archive.org/details/notulenvandealg14indogoog/page/n429/mode/1up)全录九名理事。[1900年12月31日附录XX](https://archive.org/details/notulenvandealg14indogoog/page/n792/mode/1up)已换副会长、学报编辑并增手稿保管职位。两卷合订，分别在次年印行。[《荷兰传记辞典》阿本达农条](https://resources.huygens.knaw.nl/bwn1880-2000/lemmata/bwn3/abendanon)区分高院法官与1900年3月以后教育主管职务。[布兰德斯传](https://www.dbnl.org/tekst/_jaa003190601_01/_jaa003190601_01_0012.htm)另记返爪哇后引入莱顿图书编目法。
