@@ -1,0 +1,52 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "g110": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=127",
+    "g111": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=128",
+    "g116": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=133",
+    "g119": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=136",
+    "g186": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=203",
+    "sb2r0": "https://web.archive.org/web/20150302103153/http://www.sntc.org.sz/cultural/sobhuza.asp",
+    "sak": "https://samilitaryhistory.org/vol113hj.html",
+    "g96": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=113",
+    "g173": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=190"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。sb2r0 为斯威士兰国家信托委员会所载索布扎二世纪念公园资料。王室任职、亲属、代理与使者身份分开。王廷与顾问会不合算员额。",
+  "organizations": [
+    {
+      "organization_id": "organization:sz_royal_court",
+      "name_zh": "斯威士兰王廷",
+      "name_original": "Swazi royal court",
+      "kind": "royal_household",
+      "source_ids": [
+        "g110",
+        "g111",
+        "g116",
+        "g119",
+        "g186",
+        "sb2r0",
+        "sak"
+      ],
+      "seat_zh": "宗博泽",
+      "scope_zh": "1899年12月布努死后，摄政王太后拉博齐贝尼主持政务。王太后在宗博泽与王室顾问议事。索布扎二世是幼儿，纪念公园所述推举与实际掌政分列。",
+      "regent_id": "person:historical_sz_labotsibeni",
+      "related_council_id": "organization:civic_swazi_liqoqo"
+    },
+    {
+      "organization_id": "organization:civic_swazi_liqoqo",
+      "name_zh": "斯威士兰王室利科科顾问会",
+      "name_original": "liqoqo",
+      "kind": "royal_inner_council",
+      "source_ids": [
+        "g96",
+        "g173",
+        "g186",
+        "g119"
+      ],
+      "scope_zh": "国王核心顾问，区别于民众会议 libandla 和地方会议 inkhundla。王太后在宗博泽另有本人的顾问。1900年王廷公函所称 council 未详成员，不能把王室使者、翻译或官署职员一概认作利科科顾问。",
+      "identity_scope_zh": "复用正式顾问网络身份，原锚点不作历史议事地，未据公函改人数。"
+    }
+  ]
+}

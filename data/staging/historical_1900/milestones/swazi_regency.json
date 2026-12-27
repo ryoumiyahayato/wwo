@@ -1,0 +1,149 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "g72": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=89",
+    "g110": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=127",
+    "g111": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=128",
+    "g186": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=203",
+    "sak": "https://samilitaryhistory.org/vol113hj.html",
+    "sxam": "https://www.library.uneswa.ac.sz/pastpapers/quest/huma/his/2016/h626m2016.pdf",
+    "sbh": "https://en.wikipedia.org/wiki/Ngwane_V",
+    "g116": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=133",
+    "g187": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=204",
+    "sb2r0": "https://web.archive.org/web/20150302103153/http://www.sntc.org.sz/cultural/sobhuza.asp",
+    "g172": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=189",
+    "g192": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=209"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。sb2r0 为斯威士兰国家信托委员会所载索布扎二世纪念公园资料。王室任职、亲属、代理与使者身份分开。王廷与顾问会不合算员额。",
+  "records": [
+    {
+      "record_id": "history:sz_bhunu_selection",
+      "name_zh": "首领集会议立布努",
+      "date": "1890-06",
+      "organization_ids": [
+        "organization:sz_royal_court"
+      ],
+      "scope_zh": "先王去世后遴选，未将此日次当作此后独掌政务之始。",
+      "source_ids": [
+        "g72"
+      ],
+      "person_ids": [
+        "person:historical_sz_bhunu",
+        "person:historical_sz_labotsibeni"
+      ]
+    },
+    {
+      "record_id": "history:sz_bhunu_death",
+      "name_zh": "布努去世，拉博齐贝尼摄政",
+      "date": "1899-12-11",
+      "organization_ids": [
+        "organization:sz_royal_court"
+      ],
+      "scope_zh": "Gillis 印110及186引王廷信作11日。Jones 称10日夜，大学材料及英文条目作10日。",
+      "source_ids": [
+        "g110",
+        "g111",
+        "g186",
+        "sak",
+        "sxam",
+        "sbh"
+      ],
+      "person_ids": [
+        "person:historical_sz_bhunu",
+        "person:historical_sz_labotsibeni"
+      ]
+    },
+    {
+      "record_id": "history:sz_death_informal",
+      "name_zh": "拉思伯恩通报死讯",
+      "date": "1899-12-19",
+      "organization_ids": [
+        "organization:sz_royal_court"
+      ],
+      "scope_zh": "前顾问向领事机构通报，早于王廷署函。",
+      "source_ids": [
+        "sak"
+      ],
+      "person_ids": [
+        "person:historical_sz_tb_rathbone",
+        "person:historical_sz_bhunu"
+      ]
+    },
+    {
+      "record_id": "history:sz_death_letter",
+      "name_zh": "王廷致信报丧",
+      "date": "1900-01-24",
+      "organization_ids": [
+        "organization:sz_royal_court"
+      ],
+      "scope_zh": "恩科西代王太后及议事会致英方领事约翰内斯·斯穆茨。Gillis 注30引 CO879/64/634 No.439 附件一。",
+      "source_ids": [
+        "g186"
+      ],
+      "person_ids": [
+        "person:historical_sz_alpheus_nkosi",
+        "person:historical_sz_labotsibeni",
+        "person:historical_sz_bhunu"
+      ],
+      "after_opening": true
+    },
+    {
+      "record_id": "history:sz_cattle",
+      "name_zh": "王太后拒收克罗赫赠牛",
+      "date": "1900-02-04",
+      "organization_ids": [
+        "organization:sz_royal_court"
+      ],
+      "scope_zh": "Jones 记克罗赫在宗博泽赠十头牛，王太后拒收，五个月后牛仍在王室牛栏。不同于后来 Grobelaar 所赠十头牛。",
+      "source_ids": [
+        "sak"
+      ],
+      "person_ids": [
+        "person:historical_sz_labotsibeni"
+      ],
+      "after_opening": true,
+      "related_event": "zombodze_gift"
+    },
+    {
+      "record_id": "history:sz_lomvazi",
+      "name_zh": "洛姆瓦齐出使祖鲁王廷",
+      "date": "1900-05",
+      "organization_ids": [
+        "organization:sz_royal_court"
+      ],
+      "scope_zh": "奉母命向迪尼祖鲁正式报丧。",
+      "source_ids": [
+        "sak",
+        "g116",
+        "g187"
+      ],
+      "person_ids": [
+        "person:historical_sz_lomvazi",
+        "person:historical_sz_labotsibeni"
+      ],
+      "after_opening": true
+    },
+    {
+      "record_id": "history:sz_handover",
+      "name_zh": "索布扎二世接掌政务",
+      "date": "1921-12-22",
+      "organization_ids": [
+        "organization:sz_royal_court"
+      ],
+      "scope_zh": "纪念公园记宗博泽交权日。Gillis 印172内文称1920年底，印192注32却引1922年1月12日报文。按当地资料及 Jones 记1921。",
+      "source_ids": [
+        "sb2r0",
+        "sak",
+        "g172",
+        "g192"
+      ],
+      "person_ids": [
+        "person:historical_sz_sobhuza_ii",
+        "person:historical_sz_labotsibeni"
+      ],
+      "after_opening": true
+    }
+  ]
+}

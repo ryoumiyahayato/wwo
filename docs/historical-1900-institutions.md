@@ -665,3 +665,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `gezhi.json` 组织、人物、里程碑、技术四表增3主体、1附属机构、1种刊物、3档、4事件、5项科技传播记录。累计1327键，主体728、附属与场所510、其他89。人物816，含开局前去世34档。技术498，事件477，军事278。
 
 [翻译馆研究](https://cssn.cn/skgz/bwyc/202503/t20250303_5855187.shtml)区分试译、开馆、出版与中文术语拟定，未据译书推机器投产。[格致书院研究](https://doi.org/10.1017/S0007087400033835)与沪志分别涉及傅兰雅、徐寿的办学分工。[1900年商录](https://archive.org/details/directorychina1900/page/n249/mode/1up)仍有《格致汇编》，未将停刊后的列名当作新刊面世。狄考文在沪讲课与在登州办学分开。
+
+### C74　斯威士兰王廷与摄政
+
+`swazi_regency.json` 组织、人物、里程碑三表增1主体、1个正式顾问网络原键、11档、7事件。累计1329键，主体729、附属与场所510、其他90。人物827，含开局前去世36档。技术498，事件484，军事278。
+
+[Gillis 印186注30](https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=203)据王廷署函记布努12月11日卒。[Jones 战时研究](https://samilitaryhistory.org/vol113hj.html)写作10日夜，同时记19日已有顾问报丧。[纪念公园所述](https://web.archive.org/web/20150302103153/http://www.sntc.org.sz/cultural/sobhuza.asp)幼儿获选与1921年12月22日移交政务是两个阶段。王廷署名的议事会未逐人指认为利科科成员。
+
+正式 `events_1900.json` 修订 `zombodze_gift` 的背景及标题所用亲属称谓，依据 Jones 的 Swazi diplomacy 段。去除交易处理说明，区分克罗赫与格罗布勒两次赠牛。选项 `refusal` 仍带记账提示，单记此处，未动选项及互动资料。

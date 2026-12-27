@@ -1,0 +1,279 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "g72": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=89",
+    "g182": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=199",
+    "sml": "https://en.wikipedia.org/wiki/Mbandzeni",
+    "labsr5": "https://www.encyclopedia.com/women/encyclopedias-almanacs-transcripts-and-maps/labotsibeni-gwamile-lamdluli-c-1858-1925",
+    "labs": "https://en.wikipedia.org/wiki/Labotsibeni_Mdluli",
+    "labsr4": "https://www.thejournalist.org.za/pioneers/pioneers-swazi-queen-labotsibeni/",
+    "g96": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=113",
+    "g111": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=128",
+    "g192": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=209",
+    "sb2r0": "https://web.archive.org/web/20150302103153/http://www.sntc.org.sz/cultural/sobhuza.asp",
+    "g110": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=127",
+    "g115": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=132",
+    "g116": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=133",
+    "g186": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=203",
+    "chron": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=15",
+    "sbh": "https://en.wikipedia.org/wiki/Ngwane_V",
+    "sxam": "https://www.library.uneswa.ac.sz/pastpapers/quest/huma/his/2016/h626m2016.pdf",
+    "sak": "https://samilitaryhistory.org/vol113hj.html",
+    "smar2": "https://web.archive.org/web/20140327092531/http://www.dacb.org/stories/swaziland/ndwandwe,%20nukwase.html",
+    "sma": "https://en.wikipedia.org/wiki/Lomawa_Ndwandwe",
+    "g172": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=189",
+    "sb2": "https://en.wikipedia.org/wiki/Sobhuza_II",
+    "sben": "https://www.britannica.com/biography/Sobhuza-II",
+    "g112": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=129",
+    "g81": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=98",
+    "g102": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=119",
+    "g189": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=206",
+    "g82": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=99"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。sb2r0 为斯威士兰国家信托委员会所载索布扎二世纪念公园资料。王室任职、亲属、代理与使者身份分开。王廷与顾问会不合算员额。",
+  "people": [
+    {
+      "person_id": "person:historical_sz_mbandzeni",
+      "name_zh": "姆班泽尼",
+      "name_original": "Mbandzeni",
+      "opening_office": null,
+      "career_to_opening_zh": "姆斯瓦蒂二世之子。与拉博齐贝尼所生子女中有布努、马伦格、洛姆瓦齐、通戈通戈。病逝后王室从诸子中择嗣。",
+      "source_ids": [
+        "g72",
+        "g182",
+        "sml",
+        "labsr5"
+      ],
+      "death_date": "1889-11-07",
+      "death_place_original": "Mbekelweni",
+      "aliases": [
+        "Dlamini IV",
+        "Umbandine"
+      ],
+      "status": "died_before_opening",
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_royal_court",
+          "title_zh": "国王",
+          "title_original": "Ngwenyama"
+        }
+      ]
+    },
+    {
+      "person_id": "person:historical_sz_labotsibeni",
+      "name_zh": "拉博齐贝尼·姆德卢利",
+      "name_original": "Labotsibeni Mdluli",
+      "opening_office": {
+        "organization_id": "organization:sz_royal_court",
+        "title_zh": "摄政王太后",
+        "title_original": "Queen-Regent"
+      },
+      "career_to_opening_zh": "父为马察尼亚纳·姆德卢利，母出马布扎氏族。约1875年成为姆班泽尼的主要妻子。布努获选后为王太后，拥有自己的顾问和使者。1899年12月布努去世后摄政。",
+      "source_ids": [
+        "labs",
+        "labsr5",
+        "labsr4",
+        "g72",
+        "g96",
+        "g111",
+        "g192",
+        "sb2r0"
+      ],
+      "birthplace_original": "Luhlekweni",
+      "death_year": 1925,
+      "aliases": [
+        "Gwamile",
+        "Labotsibeni laMdluli",
+        "Labo Tsibeni"
+      ],
+      "identity_scope_zh": "生年有约1858、1859两说，传记记12月5日卒于恩贝凯尔韦尼，英语条目作15日，Gillis 注33载卒于宗博泽并于6日安葬，保留年。",
+      "spouse_id": "person:historical_sz_mbandzeni",
+      "child_ids": [
+        "person:historical_sz_bhunu",
+        "person:historical_sz_malunge",
+        "person:historical_sz_lomvazi"
+      ],
+      "later_history_zh": "后来支持南非报刊 Abantu-Batho，1921年12月22日交权给孙子。"
+    },
+    {
+      "person_id": "person:historical_sz_bhunu",
+      "name_zh": "布努",
+      "name_original": "Bhunu",
+      "opening_office": null,
+      "career_to_opening_zh": "姆班泽尼与拉博齐贝尼之子。1890年6月首领集会议立。Gillis 年表记1894年接掌王权，英语传记称1895年正式即位。1899年10月南非战争爆发前后，茹贝尔托其维持当地秩序。",
+      "source_ids": [
+        "g72",
+        "g110",
+        "g115",
+        "g116",
+        "g186",
+        "chron",
+        "sbh",
+        "sxam",
+        "sak"
+      ],
+      "aliases": [
+        "Ngwane V",
+        "Mahlokohla",
+        "Hhili"
+      ],
+      "father_id": "person:historical_sz_mbandzeni",
+      "mother_id": "person:historical_sz_labotsibeni",
+      "death_date": "1899-12-11",
+      "death_place_original": "Zombodze",
+      "status": "died_before_opening",
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_royal_court",
+          "title_zh": "国王",
+          "title_original": "Ngwenyama"
+        }
+      ],
+      "identity_scope_zh": "生年约1875或1876。卒日取王廷后函，另有12月10日及当夜说。"
+    },
+    {
+      "person_id": "person:historical_sz_lomawa",
+      "name_zh": "洛马瓦·恩德万德韦",
+      "name_original": "Lomawa Ndwandwe",
+      "opening_office": null,
+      "career_to_opening_zh": "布努之妻，索布扎二世之母，娘家在齐科泰尼。王太后摄政与生母身份分开。",
+      "source_ids": [
+        "sb2r0",
+        "smar2",
+        "sma",
+        "g172"
+      ],
+      "death_year": 1938,
+      "spouse_id": "person:historical_sz_bhunu",
+      "child_ids": [
+        "person:historical_sz_sobhuza_ii"
+      ],
+      "aliases": [
+        "laNgolotsheni"
+      ],
+      "later_history_zh": "其子亲政前后承担王太后职责。生平资料对其1938年去世月份记载不一。"
+    },
+    {
+      "person_id": "person:historical_sz_sobhuza_ii",
+      "name_zh": "索布扎二世",
+      "name_original": "Sobhuza II",
+      "opening_office": null,
+      "career_to_opening_zh": "1899年7月22日出生。父布努名之为 Nkhotfotjeni，祖母拉博齐贝尼又取名 Mona。父逝时尚在襁褓，政务由祖母主持。",
+      "source_ids": [
+        "sb2r0",
+        "sb2",
+        "sben",
+        "g172",
+        "g192",
+        "sak"
+      ],
+      "birth_date": "1899-07-22",
+      "birthplace_original": "Zombodze",
+      "death_date": "1982-08-21",
+      "father_id": "person:historical_sz_bhunu",
+      "mother_id": "person:historical_sz_lomawa",
+      "aliases": [
+        "Nkhotfotjeni",
+        "Mona",
+        "Sobhuza waBhunu"
+      ],
+      "succession_scope_zh": "纪念公园称王室在牛栏集议后推举四个月幼儿，另称父亲在出生五个月后去世。战时材料仍见继承争议，未据月龄反推出任命日。",
+      "later_history_zh": "曾在宗博泽读小学，教师为 Joseph Xaba。1916年赴开普洛夫代尔读书。1921年12月22日接过政务。"
+    },
+    {
+      "person_id": "person:historical_sz_malunge",
+      "name_zh": "马伦格",
+      "name_original": "Malunge",
+      "opening_office": null,
+      "career_to_opening_zh": "布努的同母弟。当地纪念资料记其协助母亲摄政，战时研究记其一度也是母亲中意的王位人选。",
+      "source_ids": [
+        "sb2r0",
+        "sak",
+        "g112",
+        "labs"
+      ],
+      "father_id": "person:historical_sz_mbandzeni",
+      "mother_id": "person:historical_sz_labotsibeni",
+      "relation_zh": "王子，未据协助摄政认作共同国王。"
+    },
+    {
+      "person_id": "person:historical_sz_lomvazi",
+      "name_zh": "洛姆瓦齐",
+      "name_original": "Lomvazi waMbandzeni",
+      "opening_office": null,
+      "career_to_opening_zh": "布努的同母弟，姆班泽尼与拉博齐贝尼所生第四名子女。",
+      "source_ids": [
+        "g112",
+        "g116",
+        "sak",
+        "labs"
+      ],
+      "father_id": "person:historical_sz_mbandzeni",
+      "mother_id": "person:historical_sz_labotsibeni",
+      "aliases": [
+        "Lomvanzi"
+      ],
+      "later_history_zh": "1900年5月奉母命前往祖鲁王室报丧，途中向地方官说明王廷立场。"
+    },
+    {
+      "person_id": "person:historical_sz_alpheus_nkosi",
+      "name_zh": "阿尔菲厄斯·恩科西",
+      "name_original": "Alpheus Nkosi",
+      "opening_office": null,
+      "career_to_opening_zh": "在纳塔尔教会学校受教育，往返王廷，曾担任传令、口译或文书见证，后任王廷书记。",
+      "source_ids": [
+        "g81",
+        "g102",
+        "g186",
+        "g189"
+      ],
+      "role_scope_zh": "未由署函日期推定书记任命日。",
+      "later_history_zh": "1900年1月24日代摄政王太后与议事会致信约翰内斯·斯穆茨报丧。书记后由 Josiah Vilakazi 接替。"
+    },
+    {
+      "person_id": "person:historical_sz_cleophas_kunene",
+      "name_zh": "克利奥帕斯·库内内",
+      "name_original": "Cleophas Kunene",
+      "opening_office": null,
+      "career_to_opening_zh": "在纳塔尔教会学校受教育，与伊登代尔传教站有关联。曾教授布努，后为王太后顾问，1898年奉派前往姆蓬德韦尼与布努交谈。",
+      "source_ids": [
+        "g81",
+        "g82",
+        "g110"
+      ],
+      "related_person_ids": [
+        "person:historical_sz_bhunu",
+        "person:historical_sz_labotsibeni"
+      ]
+    },
+    {
+      "person_id": "person:historical_sz_tb_rathbone",
+      "name_zh": "T.B.拉思伯恩",
+      "name_original": "T. B. Rathbone",
+      "opening_office": null,
+      "career_to_opening_zh": "久居斯威士兰，曾为布努顾问。1899年12月19日至领事机构通报王死消息。",
+      "source_ids": [
+        "sak"
+      ],
+      "related_person_ids": [
+        "person:historical_sz_bhunu"
+      ]
+    },
+    {
+      "person_id": "person:historical_sz_mrs_bennett",
+      "name_zh": "贝内特夫人",
+      "name_original": "Mrs Bennett",
+      "opening_office": null,
+      "career_to_opening_zh": "1899年与子女避难，战时替拉博齐贝尼处理文书。未据婚称补名字。",
+      "source_ids": [
+        "sak"
+      ],
+      "related_person_ids": [
+        "person:historical_sz_labotsibeni"
+      ],
+      "later_history_zh": "在1900年给罗伯茨的通信中附记个人请求。"
+    }
+  ]
+}
