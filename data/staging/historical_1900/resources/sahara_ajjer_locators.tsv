@@ -1,0 +1,5 @@
+task_id	local_task_id	admin_id	historical_place	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	locator_source
+cshapes_gw_430	gap:ajjer	3004	Djânet	2500275	Djanet	PPLA	9.485	24.55528	3004;9395	泉灌与枣园聚落参照，不作赭石矿址。	https://www.geonames.org/2500275/
+ottoman_empire	ottoman_empire	5310	Rhât	2217351	Ghat	PPLA	10.18003	24.96334	5310;9501	今加特城镇参照。	https://www.geonames.org/2217351/
+ottoman_empire	ottoman_empire	5310	Ghât	2217352	Ghāt	OAS	10.18333	24.95	5310;9501	同名绿洲地形点，非第二座市镇。	https://www.geonames.org/2217352/
+ottoman_empire	ottoman_empire	5310	Barakat	2220109	Al Barakāt	PPL	10.18336	24.894	5310;9501	加特城外园圃地名。	https://www.geonames.org/2220109/

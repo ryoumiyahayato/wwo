@@ -1,0 +1,11 @@
+task_id	local_task_id	admin_id	period	locality	item	amount	unit	basis	source
+cshapes_gw_430	gap:ajjer	3004	1899-01	Djanet	dates			goods_sold_on_return_to_expedition	https://archive.org/details/missionsaharienn00four/page/119/mode/1up
+cshapes_gw_430	gap:ajjer	3004	1899-01	Djanet	raisins			goods_carried_back_origin_not_established	https://archive.org/details/missionsaharienn00four/page/120/mode/1up
+ottoman_empire	ottoman_empire	5310	1876-10	Ghât	Ghadames_merchant_protection	7	Maria_Theresa_thaler	customary_per_visit	https://archive.org/download/ledernierrappor00barygoog/ledernierrappor00barygoog.pdf#page=28
+ottoman_empire	ottoman_empire	5310	1876-10	Ghât	Ghadames_merchant_load	2	rial_per_camel_load	additional	https://archive.org/download/ledernierrappor00barygoog/ledernierrappor00barygoog.pdf#page=28
+ottoman_empire	ottoman_empire	5310	1876-10	Ghât	Ghadames_Sudan_transit	40	rial	return_fee	https://archive.org/download/ledernierrappor00barygoog/ledernierrappor00barygoog.pdf#page=28
+ottoman_empire	ottoman_empire	5310	1876-10	Ghât	Kel_Oui			reported_exempt	https://archive.org/download/ledernierrappor00barygoog/ledernierrappor00barygoog.pdf#page=28
+ottoman_empire	ottoman_empire	5310	1876-10-18	Ghât	traveller_passage	7	thaler	paid_to_Othman	https://archive.org/download/ledernierrappor00barygoog/ledernierrappor00barygoog.pdf#page=44
+ottoman_empire	ottoman_empire	5310	1876-10-18	Ghât	traveller_passage	11.5	rial	same_payment_printed_equivalent	https://archive.org/download/ledernierrappor00barygoog/ledernierrappor00barygoog.pdf#page=44
+ottoman_empire	ottoman_empire	5310	1876-11-26	Ghât	barley	23	piastre_per_two_kel	favoured_price_during_scarcity	https://archive.org/download/ledernierrappor00barygoog/ledernierrappor00barygoog.pdf#page=86
+ottoman_empire	ottoman_empire	5310	1876-11-26	Ghât	Fezzan_supplies			sheikh_el_bled_sets_prices	https://archive.org/download/ledernierrappor00barygoog/ledernierrappor00barygoog.pdf#page=86

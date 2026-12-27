@@ -1,0 +1,7 @@
+task_id	local_task_id	admin_id	period	locality	destination	quantity	unit	basis	source
+cshapes_gw_430	gap:ajjer	3004	1864_edition	Djânet	Rhât	125	km	relative_position_southwest_not_road_survey	https://archive.org/details/lestouaregdunor00duvegoog/page/347/mode/1up
+cshapes_gw_430	gap:ajjer	3004	historical_account_1908	Djanet	R’at	3	journee_de_marche	reported_travel	https://archive.org/download/sixmoischezlest00benhgoog/sixmoischezlest00benhgoog.pdf#page=149
+cshapes_gw_430	gap:ajjer	3004	1898-12	Djanet	Soudan			millet_caravan_assembly_point	https://archive.org/details/missionsaharienn00four/page/67/mode/1up
+ottoman_empire	ottoman_empire	5310	1898-12	Ghât	Soudan			millet_caravan_assembly_point	https://archive.org/details/missionsaharienn00four/page/67/mode/1up
+ottoman_empire	ottoman_empire	5310	1899-01	Ghât	Soudan			southbound_for_millet	https://archive.org/details/missionsaharienn00four/page/120/mode/1up
+ottoman_empire	ottoman_empire	5310	1899-01	Soudan	Ghât			northbound_hides_honey_millet	https://archive.org/details/missionsaharienn00four/page/120/mode/1up
