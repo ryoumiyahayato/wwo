@@ -2411,3 +2411,19 @@ united_states_1900	交通	部分有据	正在进行	洛杉矶油田两期名录�
 cshapes_gw_911	组织	部分有据	正在进行	传教站与学校、希里往来网络及技术	organizations/papua_mission_schools.json + organizations/papua_hiri.json + milestones/papua_mission_schools.json + milestones/papua_hiri.json + data/world_map/historical/civic_organizations_1900.json	仅所见学校、贸易及习惯组织，早期跨区关联另列
 cshapes_gw_911	人物	部分有据	正在进行	传教站与学校、希里往来网络及技术	characters/papua_mission_schools.json + characters/papua_hiri.json	仅所见学校、贸易及习惯组织，早期跨区关联另列
 cshapes_gw_911	科技	部分有据	正在进行	传教站与学校、希里往来网络及技术	technology/papua_mission_schools.json + technology/papua_hiri.json	仅所见学校、贸易及习惯组织，早期跨区关联另列
+gap:ternate	政治	部分有据	正在进行	两驻地、地方首领和政治协定，临时监督和辖区分开	geography/new_guinea_administration.tsv	地方职权有界，未按巡航范围生成治界
+gap:tidore	政治	部分有据	正在进行	两驻地、地方首领和政治协定，临时监督和辖区分开	geography/new_guinea_administration.tsv	地方职权有界，未按巡航范围生成治界
+gap:dutch_new_guinea	政治	部分有据	正在进行	两驻地、地方首领和政治协定，临时监督和辖区分开	geography/new_guinea_administration.tsv	地方职权有界，未按巡航范围生成治界
+cshapes_gw_850	政治	部分有据	正在进行	两驻地、地方首领和政治协定，临时监督和辖区分开	geography/new_guinea_administration.tsv	地方职权有界，未按巡航范围生成治界
+cshapes_gw_912	政治	部分有据	正在进行	帝国接管驻地及区域报告、代理职	geography/new_guinea_administration.tsv	地方职权有界，未按巡航范围生成治界
+gap:bismarck	政治	部分有据	正在进行	帝国接管驻地及区域报告、代理职	geography/new_guinea_administration.tsv	地方职权有界，未按巡航范围生成治界
+gap:kaiser_wilhelmsland	政治	部分有据	正在进行	帝国接管驻地及区域报告、代理职	geography/new_guinea_administration.tsv	地方职权有界，未按巡航范围生成治界
+gap:carolines	政治	部分有据	正在进行	帝国接管驻地及区域报告、代理职	geography/new_guinea_administration.tsv	地方职权有界，未按巡航范围生成治界
+gap:northern_marianas	政治	部分有据	正在进行	帝国接管驻地及区域报告、代理职	geography/new_guinea_administration.tsv	地方职权有界，未按巡航范围生成治界
+cshapes_gw_912	人口	部分有据	正在进行	1899年外来居民岛组、职业与邻年局部计数	population/bismarck_solomons_occupations.tsv + population/bismarck_solomons_islands.tsv + population/german_new_guinea_returns.tsv	原表仅部分居民，不能外推总量或开局实控
+gap:bismarck	人口	部分有据	正在进行	1899年外来居民岛组、职业与邻年局部计数	population/bismarck_solomons_occupations.tsv + population/bismarck_solomons_islands.tsv + population/german_new_guinea_returns.tsv	原表仅部分居民，不能外推总量或开局实控
+gap:kaiser_wilhelmsland	人口	部分有据	正在进行	站内雇工和公司区域雇员	population/german_new_guinea_returns.tsv	原表仅部分居民，不能外推总量或开局实控
+gap:ontong_java	人口	部分有据	正在进行	Lord Howe Is.原录英国人2人	population/bismarck_solomons_islands.tsv	原表仅部分居民，不能外推总量或开局实控
+united_states_1900	产业	部分有据	正在进行	利马1885、产井和州内油田统计	industry/us_oil_beginnings.tsv + industry/us_oil_completions.tsv + industry/us_oil_district_output.tsv + industry/us_oil_field_returns.tsv + industry/us_oil_ohio_accounts.tsv + industry/us_oil_ohio_stocks.tsv + industry/us_oil_state_returns.tsv + data/world_map/historical/district_resources_1900.json	开局前后月份分开，蒙彼利埃和弗洛伦斯首年待查
+united_states_1900	经济	部分有据	正在进行	利马1885、产井和州内油田统计	economy/us_oil_lima_prices.tsv + economy/us_oil_ohio_payroll.tsv	开局前后月份分开，蒙彼利埃和弗洛伦斯首年待查
+united_states_1900	交通	部分有据	正在进行	利马1885、产井和州内油田统计	transport/us_oil_lima_runs.tsv	开局前后月份分开，蒙彼利埃和弗洛伦斯首年待查

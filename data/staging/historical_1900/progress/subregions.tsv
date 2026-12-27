@@ -5835,3 +5835,5 @@ cshapes_gw_781	mv_male_ward_galoluge		place:male	街区	Galolugé	geography/mald
 cshapes_gw_781	mv_male_ward_hemveru		place:male	街区	Hemvéru	geography/maldive_divisions.tsv	正在进行
 cshapes_gw_781	mv_male_ward_machchangoli		place:male	街区	Machchangoli	geography/maldive_divisions.tsv	正在进行
 cshapes_gw_781	mv_male_ward_mafannu		place:male	街区	Máfannu	geography/maldive_divisions.tsv	正在进行
+cshapes_gw_850	ni_ng_noord			afdeeling	Noord-Nieuw-Guinea	geography/new_guinea_administration.tsv	正在进行
+cshapes_gw_850	ni_ng_west_zuid			afdeeling	West- en Zuid-Nieuw-Guinea	geography/new_guinea_administration.tsv	正在进行

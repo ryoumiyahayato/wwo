@@ -1,0 +1,9 @@
+task_id	范围	统计期	统计对象	人数	史料URL	定位	说明
+cshapes_gw_912	Protectorate including Island Territory	1899/1900年度末	原报欧洲居民	353	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download	Annual Report 1899/1900 p.183	缺东加罗林，含新受让岛区部分，勿和旧保护领同算
+gap:bismarck	Neu Lauenburg	1900-05	第二次当地居民计数	3400	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download	Annual Report 1899/1900 p.200	原报接近3400。初次计数为1898年9月，不据此放大到加泽尔半岛
+gap:kaiser_wilhelmsland	Friedrich Wilhelmshafen Station	1900-03	Chinese	12	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download	Annual Report 1899/1900 p.208	计雇工
+gap:kaiser_wilhelmsland	Friedrich Wilhelmshafen Station	1900-03	Javanese or Malays	62	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download	Annual Report 1899/1900 p.208	计雇工，未分来源人数
+gap:kaiser_wilhelmsland	Friedrich Wilhelmshafen Station	1900-03	Melanesians	93	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download	Annual Report 1899/1900 p.208	计雇工
+gap:kaiser_wilhelmsland	Friedrich Wilhelmshafen area management	1899/1900	European employees	22	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download	Annual Report 1899/1900 p.208	含外驻人员和船员，范围大于站内
+gap:kaiser_wilhelmsland	Seleo	1899/1900	Melanesians	34	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download	Annual Report 1899/1900 p.209	种植及贸易
+gap:kaiser_wilhelmsland	Seleo	1899/1900	Chinese	2	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download	Annual Report 1899/1900 p.209	种植及贸易

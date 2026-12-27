@@ -299,3 +299,9 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [贝尔 1883 年的分区](../data/staging/historical_1900/geography/maldive_divisions.tsv)列 13 个行政岛组，部分包含数个自然环礁。马累四街区中马凡努有王宫。岛组税务官可留居马累，另派代理人收税。1899 年 10 月至 1900 年 4 月加德纳考察所见的苏丹及维齐尔与殖民部 1900 年名录所记赴锡兰遣使并存。商船常用红旗，不据此改王廷标识。
 
 [旧估与税籍](../data/staging/historical_1900/population/maldive_estimates.tsv)的范围不一，1905 年马累约四千为本岛估计。1911 年 3 月 10 日开始的[普查](../data/staging/historical_1900/population/maldive_census_1911.tsv)至 1912 年 8 月才收齐，217 个有人居住岛共 72,237 人。马累本岛 5,236 人另于同名岛组 3,027 人。Fadiffolu 岛组原印 2,886 人，但男女分别为 1,536 和 1,360，保留三栏。年龄档占全体，识字率按性别及年龄，均照录原百分比。[主要职业](../data/staging/historical_1900/population/maldive_workers_1911.tsv)的分母是本性别就业人员。未将后出普查外推至开局的经济总账、城市或驻军。
+
+## 新几内亚的驻地及年报分项
+
+[官署分辖](../data/staging/historical_1900/geography/new_guinea_administration.tsv)按荷文《殖民报告》1898 至 1901 年的特尔纳特章与德属新几内亚年度报告对照。荷方控制官于 1898 年 11 月 8 日在马诺夸里、12 月 1 日在法克法克就职。西南岸办事处次年仍在海边，1900 年 1 月才大部迁到山坡。拉贾安帕特两位首领一度受北区控制官监督，两岛仍属西及南区。德方 1899 年 4 月 1 日接管时，威廉皇帝领的行政驻地从施特凡斯奥特迁腓特烈威廉港。总督驻赫伯茨赫厄。
+
+[岛组](../data/staging/historical_1900/population/bismarck_solomons_islands.tsv)与[职业身份](../data/staging/historical_1900/population/bismarck_solomons_occupations.tsv)同录 1899 年元旦俾斯麦和所罗门群岛部分外来居民 332 人，两表不可累加。[次年回报](../data/staging/historical_1900/population/german_new_guinea_returns.tsv)另列新劳恩堡当地居民以及公司分站雇工。全保护领 353 只指年报所称欧洲居民，还缺东加罗林，不作全区人口分配。
