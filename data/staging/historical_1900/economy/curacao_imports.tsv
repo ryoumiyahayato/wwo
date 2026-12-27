@@ -1,0 +1,81 @@
+task_id	island	year	level	goods	unit	quantity	value_guilders	source
+gap:curacao	Curaçao	1897	line	Aloë	kg	7195	536	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Aloë	kg	35720	2684	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Aloë	kg	34506	2678	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Bier	vaten, kisten enz.	1605	15110	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Bier	vaten, kisten enz.	1349	11980	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Bier	vaten, kisten enz.	815	7558	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Cognac, brandy	kisten	1071	19990	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Cognac, brandy	kisten	1205	24423	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Cognac, brandy	kisten	1074	19150	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Geitenvellen	dozijn	387	4081	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Geitenvellen	dozijn	951	11732	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Geitenvellen	dozijn	2029	22426	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Goederen, droge	balen enz.	10810	64249	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Goederen, droge	balen enz.	10910	64327	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Goederen, droge	balen enz.	13710	80139	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Hoedenstroo	pakken	679	1613	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Hoedenstroo	pakken	1762	5213	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Hoedenstroo	pakken	8150	6520	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Hout, mahonie- en ander hart-	stuks	35	492	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Hout, mahonie- en ander hart-	stuks	50	200	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Hout, timmer-, balken, planken, ribben	m³	85320	31749	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Hout, timmer-, balken, planken, ribben	m³	61964	21778	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Hout, timmer-, balken, planken, ribben	m³	82284	32516	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Jenever	kelders enz.	4378	30938	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Jenever	kelders enz.	3584	18288	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Jenever	kelders enz.	3672	18898	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Kazen	kisten enz.	2354	25591	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Kazen	kisten enz.	1464	18663	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Kazen	kisten enz.	1404	15779	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Koffie	zakken	1362	35317	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Koffie	zakken	3274	64798	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Koffie	zakken	2159	41570	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Koopmanschappen	balen enz.	9031	868205.50	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Koopmanschappen	balen enz.	5199	400439	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Koopmanschappen	balen enz.	5342	365702	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Likeur	kisten	185	2015	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Likeur	kisten	114	1465	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Likeur	kisten	153	1904	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Maïs	zakken	8096	15344	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Maïs	zakken	14771	29515	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Maïs	zakken	9666	27209	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Meel, tarwe-, rogge- of maïs	vaten	31045	230082	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Meel, tarwe-, rogge- of maïs	vaten	32905	262503	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Meel, tarwe-, rogge- of maïs	vaten	34037	261721	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Ossenhuiden	stuks	322	982	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Ossenhuiden	stuks	304	909	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Pek, teer, harpuis	vaten	6	34	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Provisiën	balen enz.	7715	110424	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Provisiën	balen enz.	6524	108615	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Provisiën	balen enz.	6996	103954	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Sigaren en sigaretten	stuks en pakjes	2781150	154765	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Sigaren en sigaretten	stuks en pakjes	877900	18426	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Sigaren en sigaretten	stuks en pakjes	1153275	24608	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Steenkolen	1000 kg	7080	43739	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1898	line	Steenkolen	1000 kg	3863	29520	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1899	line	Steenkolen	1000 kg	3823	26344	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n970/mode/1up
+gap:curacao	Curaçao	1897	line	Suiker	vaten, zakken enz.	12974	75005	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1898	line	Suiker	vaten, zakken enz.	16861	91999	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1899	line	Suiker	vaten, zakken enz.	14904	83106	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1897	line	Tabak	kisten enz.	88929	60767	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1898	line	Tabak	kisten enz.	68954	41539	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1899	line	Tabak	kisten enz.	79702	50401	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1897	line	Verfhout	kg	426600	10957	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1898	line	Verfhout	kg	500400	12098	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1899	line	Verfhout	kg	948600	21019	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1897	line	Watapana-peul of dividivi	kg	1138655	56892	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1898	line	Watapana-peul of dividivi	kg	1503890	74908	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1899	line	Watapana-peul of dividivi	kg	1293850	65245	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1897	line	Wijn in soorten	okshoofden	1491	13382	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1898	line	Wijn in soorten	okshoofden	976	11066	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1899	line	Wijn in soorten	okshoofden	1009	11089	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1897	line	IJs	1000 kg	1549	4000	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1898	line	IJs	1000 kg	1376	3643	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1899	line	IJs	1000 kg	1777	4360	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1897	line	Diversen	hectoliters kalk, stuks runderen, bossen brandhout enz.	120104	784036.50	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1898	line	Diversen	hectoliters kalk, stuks runderen, bossen brandhout enz.	100107	597286	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1899	line	Diversen	hectoliters kalk, stuks runderen, bossen brandhout enz.	88873	573625	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1897	total	Totaal			2679926	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1898	total	Totaal			1960070	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
+gap:curacao	Curaçao	1899	total	Totaal			1922917	https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n971/mode/1up
