@@ -6284,3 +6284,56 @@ gap:niassa_company	mz_ibo_1903_26		mz_nyassa_ibo	povoação 1903	Quiriamacoma	po
 gap:niassa_company	mz_ibo_1903_27		mz_nyassa_ibo	povoação 1903	Quirimba	population/nyassa_ibo_villages_1903.tsv	正在进行
 gap:niassa_company	mz_ibo_1903_28		mz_nyassa_ibo	povoação 1903	Quirimize	population/nyassa_ibo_villages_1903.tsv	正在进行
 gap:niassa_company	mz_ibo_1903_29		mz_nyassa_ibo	povoação 1903	Simbolongo	population/nyassa_ibo_villages_1903.tsv	正在进行
+cshapes_gw_540	ao_congo		cshapes_gw_540	districto	Congo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_luanda		cshapes_gw_540	districto	Luanda	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_benguella		cshapes_gw_540	districto	Benguella	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_mossamedes		cshapes_gw_540	districto	Mossamedes	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lunda		cshapes_gw_540	districto	Lunda	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_cabinda		ao_congo	residência	Cabinda	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_ambrizete		ao_congo	residência	Ambrizete	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_cacongo		ao_congo	residência	Cacongo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_zaire		ao_congo	residência	S.to Antonio do Zaire	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_salvador		ao_congo	residência	S. Salvador do Congo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_musserra		ao_ambrizete	delegação da residência	Musserra	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_quissembo		ao_ambrizete	delegação da residência	Quissembo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_mucula		ao_ambrizete	delegação da residência	Mucula	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_quissanga		ao_zaire	delegação da residência	Quissanga	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_mussuco		ao_zaire	delegação da residência	Mussuco	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_noqui		ao_zaire	delegação da residência	Noqui	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_congo-yalla		ao_zaire	delegação da residência	Congo-Yalla	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_01		ao_luanda	concelho	Luanda	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_02		ao_luanda	concelho	Alto Dande	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_03		ao_luanda	concelho	Ambaca	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_04		ao_luanda	concelho	Ambriz	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_05		ao_luanda	concelho	Barra do Bengo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_06		ao_luanda	concelho	Barra do Dande	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_07		ao_luanda	concelho	Calumbo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_08		ao_luanda	concelho	Cambambe	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_09		ao_luanda	concelho	Cazengo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_10		ao_luanda	concelho	Cassange	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_11		ao_luanda	concelho	Duque de Bragança	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_12		ao_luanda	concelho	Encoje	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_13		ao_luanda	concelho	Golungo Alto	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_14		ao_luanda	concelho	Icolo e Bengo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_15		ao_luanda	concelho	Malange	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_16		ao_luanda	concelho	Massangano	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_17		ao_luanda	concelho	Muxima	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_18		ao_luanda	concelho	Novo Redondo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_19		ao_luanda	concelho	Pungo-an Dongo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_lua_20		ao_luanda	concelho	Zenza do Golungo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_ben_01		ao_benguella	concelho	Benguella	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_ben_02		ao_benguella	concelho	Caconda	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_ben_03		ao_benguella	concelho	Catumbella	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_ben_04		ao_benguella	concelho	Dombe Grande	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_ben_05		ao_benguella	concelho	Egito	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_ben_06		ao_benguella	concelho	Quillengues	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_ben_07		ao_benguella	capitania-mor	Bihé	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_ben_08		ao_benguella	capitania-mor	Bailundo	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_ben_09		ao_benguella	capitania-mor	Ganguellas e Amboellas	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_mos_01		ao_mossamedes	concelho	Mossamedes	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_mos_02		ao_mossamedes	concelho	Gambos	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_mos_03		ao_mossamedes	concelho	Huilla	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_mos_04		ao_mossamedes	concelho	Humbe	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_mos_05		ao_mossamedes	concelho	Humpata	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_mos_06		ao_mossamedes	concelho	Lubango	geography/angola_districts.tsv	正在进行
+cshapes_gw_540	ao_mos_07		ao_mossamedes	concelho	Quiteve	geography/angola_districts.tsv	正在进行

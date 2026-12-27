@@ -3027,3 +3027,26 @@ qing_empire	经济	部分有据	正在进行	汉口蛋品贸易和口岸费用	e
 qing_empire	产业	部分有据	正在进行	汉阳、大冶、萍乡矿冶	industry/china_wuhan_{daye,hanyang,pingxiang}.tsv	开局前后产运分列，未推辖区整体
 qing_empire	资源	部分有据	正在进行	大冶矿冶原料	resources/china_wuhan_daye_inputs.tsv	开局前后产运分列，未推辖区整体
 qing_empire	交通	部分有据	正在进行	大冶铁路与萍乡运焦	transport/china_wuhan_{daye,pingxiang}.tsv	开局前后产运分列，未推辖区整体
+cshapes_gw_540	政治	部分有据	正在进行	安哥拉五区及驻地、隆达暂并异说、罗安达英葡首府称谓	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/angola_districts.tsv | geography/opening_names_and_relations.tsv	区县名录与实际内陆政治有别，1901年韦拉设区未前推
+cshapes_gw_540	人口	部分有据	正在进行	罗安达城区与全省四种估计	population/angola_local_returns.tsv	城市总人口用到访者约数，传教团另报两类居民，1900年普查结果待查
+gap:cabinda	政治	部分有据	正在进行	卡宾达条约、刚果行政区与港治三层及行政驻地	geography/jurisdiction_candidates.tsv | geography/angola_districts.tsv	先约及批准日未决，刚果区另有河南一片
+gap:cabinda	人口	部分有据	正在进行	飞地约数与当地族群、驻地界限	population/angola_local_returns.tsv	地志转述，无城市或居民分类
+gap:niassa_company	组织	部分有据	正在进行	尼亚萨调查队、地方领袖体系	organizations/nyassa_survey.json | organizations/nyassa_chiefs.json	1900年2月驻站报告及1903年继承不前推
+gap:niassa_company	人物	部分有据	正在进行	尼亚萨调查人员、马塔卡与姆塔里卡	characters/nyassa_survey.json | characters/nyassa_chiefs.json	1900年2月驻站报告及1903年继承不前推
+gap:niassa_company	军事	部分有据	正在进行	尼亚萨1899、1900年军事行动	military/nyassa_chiefs.json	1900年2月驻站报告及1903年继承不前推
+gap:niassa_company	科技	部分有据	正在进行	尼亚萨路线勘察及行军	technology/nyassa_survey.json | technology/nyassa_chiefs.json	1900年2月驻站报告及1903年继承不前推
+gap:angoche	组织	部分有据	正在进行	卡塔莫约岛及大陆权力与苏丹继承	organizations/angoche_succession.json	1902年仪式与1890年代联盟分开
+gap:angoche	人物	部分有据	正在进行	卡塔莫约岛及大陆权力与苏丹继承	characters/angoche_succession.json	1902年仪式与1890年代联盟分开
+qing_empire	资源	部分有据	正在进行	武昌及汉口外运样品	resources/china_wuhan_east_export_samples.tsv	与租界所报分开，未推区域总数
+qing_empire	产业	部分有据	正在进行	武昌及汉口工厂及产量	industry/china_wuhan_east_{output,mint,plants,oil}.tsv	与租界所报分开，未推区域总数
+qing_empire	经济	部分有据	正在进行	武昌及汉口煤油进口及价格	economy/china_wuhan_east_kerosene_{prices,imports}.tsv	与租界所报分开，未推区域总数
+qing_empire	交通	部分有据	正在进行	武昌及汉口江运	transport/china_wuhan_east_river.tsv	与租界所报分开，未推区域总数
+gap:shanghai_int	产业	部分有据	正在进行	上海公共租界设施	industry/china_shanghai_{utilities,french_bund}.tsv	1899年扩界与原范围分开
+gap:shanghai_int	经济	部分有据	正在进行	上海公共租界市政与费用	economy/china_shanghai_{municipal,capital_works,wharfage}.tsv	1899年扩界与原范围分开
+gap:shanghai_int	交通	部分有据	正在进行	上海公共租界码头	transport/china_shanghai_wharves.tsv	1899年扩界与原范围分开
+gap:shanghai_fr	产业	部分有据	正在进行	上海法租界设施	industry/china_shanghai_{utilities,french_bund}.tsv	1900年3月1日接收新地，未前推
+gap:shanghai_fr	经济	部分有据	正在进行	上海法租界市政与费用	economy/china_shanghai_{municipal,capital_works,wharfage}.tsv	1900年3月1日接收新地，未前推
+gap:shanghai_fr	交通	部分有据	正在进行	上海法租界码头	transport/china_shanghai_wharves.tsv	1900年3月1日接收新地，未前推
+qing_empire	产业	部分有据	正在进行	上海华界设施	industry/china_shanghai_{utilities,french_bund}.tsv	仅华界侧，未合并各租界
+qing_empire	经济	部分有据	正在进行	上海华界市政与费用	economy/china_shanghai_{municipal,capital_works,wharfage}.tsv	仅华界侧，未合并各租界
+qing_empire	交通	部分有据	正在进行	上海华界码头	transport/china_shanghai_wharves.tsv	仅华界侧，未合并各租界

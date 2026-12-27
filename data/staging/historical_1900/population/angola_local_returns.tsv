@@ -1,0 +1,14 @@
+task_id	place_id	地名	年份或版本	口径	人数	方法	来源	印页	处理
+cshapes_gw_540	place:luanda	Loanda	1895年版	全城	15000	到访者所记约数，非定日普查	https://archive.org/details/actualafricaorco00vinc	Vincent p.365	正式采用约数，英书另记St. Paul de Loanda
+cshapes_gw_540	place:luanda	Loanda	1895年版	欧洲人	2500	到访者所记约数，非定日普查	https://archive.org/details/actualafricaorco00vinc	Vincent p.365	属全城内，其中多数为葡人
+cshapes_gw_540	place:luanda	Loanda	1895年版	囚犯	1000	到访者所记约数，非定日普查	https://archive.org/details/actualafricaorco00vinc	Vincent p.365	大类可重合，未另加
+cshapes_gw_540	place:luanda	St. Paul de Loanda	1882	全城	12000	1882年到访者转述，称白人约三分之一	https://archive.org/details/betweencapetownl00gibs	Gibson p.88	非1900年
+cshapes_gw_540	place:luanda	St. Paul de Loanda	1895	全城	15000	引Vincent，作者未获准确人口	https://archive.org/details/betweencapetownl00gibs	Gibson p.88	同源不作独立估数
+cshapes_gw_540	place:luanda	St. Paul de Loanda	1905年版	葡人	5000	传教团所述，调查范围及年份未详	https://archive.org/details/betweencapetownl00gibs	Gibson p.202	书中p.88亦述在本格拉听到白人约五千之说，并认为偏高。两种口径不同
+cshapes_gw_540	place:luanda	St. Paul de Loanda	1905年版	原报Natives	25000	传教团所述，调查范围及年份未详	https://archive.org/details/betweencapetownl00gibs	Gibson p.202	不合成全城新数
+cshapes_gw_540	place:luanda	São Paulo de Loanda	1911年版	全城	15000	地志	https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Loanda	Loanda, Population	同一量级，未定是否独立来源
+cshapes_gw_540		Angola	1903年版	曾行简查地区	440000	转引Reclus，覆盖部分地区	https://archive.org/details/ascoloniasportu01vascgoog/page/n193/mode/1up	Vasconcellos p.175	作者称未知1900年政府下令普查的结果，估数不改总控
+cshapes_gw_540		Angola	1903年版	全省	2000000	转引Reclus，含其他居民	https://archive.org/details/ascoloniasportu01vascgoog/page/n193/mode/1up	Vasconcellos p.175	作者称未知1900年政府下令普查的结果，估数不改总控
+cshapes_gw_540		Angola	1903年版	全省	8790425	将Chavanne所记安布里什与扎伊尔间每平方公里7人外推	https://archive.org/details/ascoloniasportu01vascgoog/page/n193/mode/1up	Vasconcellos p.175	作者称未知1900年政府下令普查的结果，估数不改总控
+cshapes_gw_540		Angola	1903年版	全省	4181730	作者据本格拉和莫桑梅德斯部分县平均每平方公里1.11人增至三倍，按3.33人推算	https://archive.org/details/ascoloniasportu01vascgoog/page/n193/mode/1up	Vasconcellos p.175	作者称未知1900年政府下令普查的结果，估数不改总控
+gap:cabinda		Enclave de Cabinda	1900年6月署，1904刊	飞地	50000	Mattos e Silva转引Larousse并认为与实情相差不远	https://archive.org/details/contribuioparao00silvgoog	导言，Escolhi antes 段及脚注	不作卡宾达镇、当地族群、行政分区或整个刚果区人口

@@ -206,7 +206,7 @@
 {"id":"place:london","name":"London","city_id":"reba:chandler:817","capital_of":"british_isles_1900","coordinates":[-0.118668,51.501941],"population":4536541}
 {"id":"place:los_angeles","name":"Los Angeles","city_id":"reba:chandler:822","coordinates":[-118.243685,34.052234],"population":102479}
 {"id":"place:louisville","name":"Louisville","city_id":"reba:chandler:823","coordinates":[-85.758367,38.252563],"population":204731}
-{"id":"place:luanda","name":"Luanda","name_zh":"罗安达","capital_of":"cshapes_gw_540","coordinates":[13.2344,-8.83833]}
+{"id":"place:luanda","name":"Luanda","name_zh":"罗安达","capital_of":"cshapes_gw_540","coordinates":[13.2344,-8.83833],"population":15000}
 {"id":"place:lucknow","name":"Lucknow","city_id":"reba:chandler:832","coordinates":[80.913053,26.856985],"population":264049}
 {"id":"place:luxembourg","name":"Luxembourg","name_zh":"卢森堡","capital_of":"grand_duchy_of_luxembourg","coordinates":[6.13,49.6117]}
 {"id":"place:lyon","name":"Lyon","city_id":"reba:chandler:840","coordinates":[4.828085,45.771954],"population":459099}
