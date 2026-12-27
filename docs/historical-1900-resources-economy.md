@@ -373,3 +373,11 @@
 - `industry/canada_bc_coal_returns.tsv` 37 行保留吨、英担两栏。1899、1900 年年报明列吨重 2,240 磅，早期 [1874 年印页 17](https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1874.pdf#page=16)照原表 tons。全岛与单矿有包含关系。1899 年全岛矿用煤含炼焦和机车，1900 年炼焦另列。原表未分报的目的地不另赋值。
 - `economy/canada_bc_colliery_wages.tsv` 22 行按当时报表的井上、井下、工种和列报分组保留工资区间，单一报价上下界相同，不据旧分类推断个体身份。另见 1899 年印页 829 全岛劳工栏井下 2,499、井上 868、印刷合计 3,317，三数不合，未据此按矿分配。
 - `industry/canada_bc_operations.tsv` 10 行。1899 年旧惠灵顿矿一号井改抽水、三号和六号井采毕。[1900 年报印页 953、961–962](https://cmscontent.nrs.gov.bc.ca/geoscience/publicationcatalogue/AnnualReport/BCGS_AR1900.pdf#page=281)列 R. Dunsmuir & Sons 的旧矿仅五号井生产，当年实产 100,792 长吨 13 英担，秋季收尾。另有同称 Wellington 的 Extension 矿，不能并为旧矿。[罗伯特·邓斯缪尔传](https://www.biographi.ca/en/bio/dunsmuir_robert_11E.html)记 1869 年发现煤层，[地方条目](https://en.wikipedia.org/wiki/Wellington,_British_Columbia)另列 1871 年租约和 1872 年土地授予，尚待最早商业出煤记录。旧矿年报实绩未改为设计上限或开局现货。
+
+### 1902 年矿权表与既有人物、组织及矿区的对应
+
+`industry/japan_mine_links_1902.tsv` 从上表按任务、年、分表、矿名关联 28 行，未增加产量观测。三菱 10、三井 7、住友 2、田中 2、藤田 3、官营制铁所 1；另 3 行只关联矿地。其余矿名、雇主或个人未强配。对应范围如下。
+
+- `family_group_id` 取正式 `civic_organizations_1900.json`，`related_enterprise_key` 取正式 `industrial_enterprises_1900.json`。[三菱社史](https://www.mitsubishi.com/en/profile/history/outline/)记 1893 年改组合资会社，[分业年表](https://ja.wikipedia.org/wiki/三菱合資会社)列 1918 年才分出三菱矿业。大阪制炼所和新居滨炼铜厂各是本企业的厂址，矿山未按厂址移位。[三井矿业沿革](https://ja.wikipedia.org/wiki/三井鉱山)有数次组织变更，Mitsui Co. 仅关联家族系统。[住友友纯](https://ja.wikipedia.org/wiki/住友友純)1893 年承吉左卫门之名，忠隈煤矿与别子铜矿分开。
+- `operating_organization_id`、两个人物栏及 `historical_record_id` 分取相邻 `organizations`、`characters`、`technology`、`milestones` 目录中的 `japan_iron_mining.json`。金瓜石与釜石同用田中长兵卫通名，[父子袭名](https://ja.wikipedia.org/wiki/田中長兵衛_(2代目))分两时点，未以袭名日推定矿权登记日。瑞芳和金瓜石可对读[矿山局后报印页 156–159](https://archive.org/details/bub_gb_p4lBAAAAIAAJ/page/n173/mode/2up)，二濑另见[印页 280](https://archive.org/details/bub_gb_p4lBAAAAIAAJ/page/n297/mode/1up)。官营制铁所所辖矿山与八幡高炉各记。
+- `deposit_id`、`component_working_id` 对应 `data/resource-geography/sites-1900.json`。据[国土交通省宫原井资料](https://www.mlit.go.jp/tagengo-db/common/001928504.pdf)，三池矿群的宫原一号井深 150 米，1898 年开凿，二号井深 156.9 米，1901 年才开。矿群产量不赋给一号井。另有 7 行以校准矿名与区号定位到 `district_resources_1900.json`，其中釜石、筑丰和高岛存在单矿或矿区范围差异。关联表只作史料对照，未改变开局实体和绑定。
