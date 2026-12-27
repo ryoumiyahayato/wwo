@@ -1,10 +1,10 @@
 task_id	site_id	date	event	value	unit	source
 gap:hong_kong	hk_so_kunpo_mill	1899-06-01	start_of_operations			https://archive.org/details/hist-stat-abstract-hk-1922/page/n42/mode/1up
-gap:hong_kong	hk_so_kunpo_mill	1899-06	running_at_start	12000	spindle	https://archive.org/details/directorychina1900/page/305/mode/1up
-gap:hong_kong	hk_so_kunpo_mill	1900 directory	nominal_mill_scale	50000	spindle	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_so_kunpo_mill	1899-06	running_at_start	12000	spindle	https://archive.org/details/directorychina1900/page/n383/mode/1up
+gap:hong_kong	hk_so_kunpo_mill	1900 directory	nominal_mill_scale	50000	spindle	https://archive.org/details/directorychina1900/page/n383/mode/1up
 gap:hong_kong	hk_hok_un_cement	1899	manufacture_for_local_use_and_export_started			https://archive.org/details/hist-stat-abstract-hk-1922/page/n42/mode/1up
-gap:hong_kong	hk_aberdeen_paper	1891	mill_erected_with_English_machinery			https://archive.org/details/directorychina1900/page/305/mode/1up
-gap:hong_kong	hk_wanchai_power	late 1890	electric_city_lighting_introduced			https://archive.org/details/directorychina1900/page/305/mode/1up
-gap:hong_kong	hk_kowloon_gas	1892	gas_works_erected			https://archive.org/details/directorychina1900/page/307/mode/1up
-gap:hong_kong	hk_hung_ham_docks	1900 directory	steam_shears_lifting_limit	70	ton_as_printed	https://archive.org/details/directorychina1900/page/306/mode/1up
-gap:hong_kong	hk_hung_ham_docks	1900 directory	low_tide_depth_alongside_shears	24	ft	https://archive.org/details/directorychina1900/page/306/mode/1up
+gap:hong_kong	hk_aberdeen_paper	1891	mill_erected_with_English_machinery			https://archive.org/details/directorychina1900/page/n383/mode/1up
+gap:hong_kong	hk_wanchai_power	late 1890	electric_city_lighting_introduced			https://archive.org/details/directorychina1900/page/n383/mode/1up
+gap:hong_kong	hk_kowloon_gas	1892	gas_works_erected			https://archive.org/details/directorychina1900/page/n385/mode/1up
+gap:hong_kong	hk_hung_ham_docks	1900 directory	steam_shears_lifting_limit	70	ton_as_printed	https://archive.org/details/directorychina1900/page/n384/mode/1up
+gap:hong_kong	hk_hung_ham_docks	1900 directory	low_tide_depth_alongside_shears	24	ft	https://archive.org/details/directorychina1900/page/n384/mode/1up

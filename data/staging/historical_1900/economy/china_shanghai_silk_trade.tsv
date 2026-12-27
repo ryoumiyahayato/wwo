@@ -1,7 +1,7 @@
 task_id	period	place	measure	low	high	unit	basis	source
-qing_empire	1895	Shanghai	filature_silk_export	6276	6276	bale	one_picul_each	https://archive.org/details/directorychina1900/page/169/mode/1up
-qing_empire	1896	Shanghai	filature_silk_export	5293	5293	picul	reported	https://archive.org/details/directorychina1900/page/169/mode/1up
-qing_empire	1897	Shanghai	filature_silk_export	11429	11429	picul	reported	https://archive.org/details/directorychina1900/page/169/mode/1up
+qing_empire	1895	Shanghai	filature_silk_export	6276	6276	bale	one_picul_each	https://archive.org/details/directorychina1900/page/n237/mode/1up
+qing_empire	1896	Shanghai	filature_silk_export	5293	5293	picul	reported	https://archive.org/details/directorychina1900/page/n237/mode/1up
+qing_empire	1897	Shanghai	filature_silk_export	11429	11429	picul	reported	https://archive.org/details/directorychina1900/page/n237/mode/1up
 qing_empire	report_1901	Shanghai	likin_coast_trade_export_duty	60		tael_per_picul	about_or_more	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
 qing_empire	report_1901	Shanghai	silk_value	600	750	tael_per_picul	filature	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306
 qing_empire	report_1901	Wusi_example	silk_value	375	375	tael_per_picul	counterfactual_inland_reeling	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=306

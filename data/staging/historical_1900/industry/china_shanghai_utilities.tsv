@@ -1,16 +1,16 @@
 task_id	period	service	event	quantity	unit	basis	source
 gap:shanghai_int	1881	Shanghai Waterworks Co.	formed				https://archive.org/details/shanghaihandbook00darw/page/66/mode/1up
 gap:shanghai_int	1883	Shanghai Waterworks Co.	water_supply_started				https://archive.org/details/shanghaihandbook00darw/page/66/mode/1up
-gap:shanghai_int	directory_1900	Waterworks Company Limited (Shanghai)	pumping_station			Yangtszepoo Road, office 51A Kiangse Road, engineer A. P. Wood	https://archive.org/details/directorychina1900/page/215/mode/1up
+gap:shanghai_int	directory_1900	Waterworks Company Limited (Shanghai)	pumping_station			Yangtszepoo Road, office 51A Kiangse Road, engineer A. P. Wood	https://archive.org/details/directorychina1900/page/n293/mode/1up
 gap:shanghai_int	handbook_1904	Shanghai Waterworks Co.	water_tower	150000	gallons	Kiangse Road; downstream intake, settling, sand filtration	https://archive.org/details/shanghaihandbook00darw/page/66/mode/1up
 gap:shanghai_int	handbook_1904	Shanghai Waterworks Co.	hot_day_consumption	5500000	gallons_per_day	very hot summer day	https://archive.org/details/shanghaihandbook00darw/page/66/mode/1up
-gap:shanghai_int	1882	electric light	introduced				https://archive.org/details/directorychina1900/page/166/mode/1up
-gap:shanghai_int	1893	electric light	municipal_purchase			property and business	https://archive.org/details/directorychina1900/page/166/mode/1up
-gap:shanghai_int	1899	electric light	tenders_invited			sale and private service proposed	https://archive.org/details/directorychina1900/page/166/mode/1up
-gap:shanghai_int	directory_1900	Electric Department	superintendent			J. Peel Nelson	https://archive.org/details/directorychina1900/page/200/mode/1up
+gap:shanghai_int	1882	electric light	introduced				https://archive.org/details/directorychina1900/page/n234/mode/1up
+gap:shanghai_int	1893	electric light	municipal_purchase			property and business	https://archive.org/details/directorychina1900/page/n234/mode/1up
+gap:shanghai_int	1899	electric light	tenders_invited			sale and private service proposed	https://archive.org/details/directorychina1900/page/n234/mode/1up
+gap:shanghai_int	directory_1900	Electric Department	superintendent			J. Peel Nelson	https://archive.org/details/directorychina1900/page/n276/mode/1up
 gap:shanghai_fr	1898	waterworks	construction_began				https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=297
-gap:shanghai_fr	directory_1900	waterworks	in_preparation			separate French system	https://archive.org/details/directorychina1900/page/166/mode/1up
+gap:shanghai_fr	directory_1900	waterworks	in_preparation			separate French system	https://archive.org/details/directorychina1900/page/n234/mode/1up
 gap:shanghai_fr	1902-02	waterworks	first_supply			upper Whangpoo intake; Place du Chateau d’Eau	https://archive.org/details/shanghaihandbook00darw/page/96/mode/1up
-gap:shanghai_fr	directory_1900	Usine à Lumière électrique	director			A. Brochier	https://archive.org/details/directorychina1900/page/201/mode/1up
-qing_empire	1899-09	Chinese waterworks	completed			native city	https://archive.org/details/directorychina1900/page/166/mode/1up
-qing_empire	directory_1900	Chinese Electric Light Company	lighting			native Bund	https://archive.org/details/directorychina1900/page/166/mode/1up
+gap:shanghai_fr	directory_1900	Usine à Lumière électrique	director			A. Brochier	https://archive.org/details/directorychina1900/page/n277/mode/1up
+qing_empire	1899-09	Chinese waterworks	completed			native city	https://archive.org/details/directorychina1900/page/n234/mode/1up
+qing_empire	directory_1900	Chinese Electric Light Company	lighting			native Bund	https://archive.org/details/directorychina1900/page/n234/mode/1up

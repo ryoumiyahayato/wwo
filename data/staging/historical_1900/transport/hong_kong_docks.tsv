@@ -1,9 +1,9 @@
 task_id	regional_node	site_id	name	kind	length_ft	length_basis	entrance_or_top_ft	bottom_ft	depth_ft	depth_basis	period	source
-gap:hong_kong	hk_hong_kong	hk_hung_ham_docks	No. 1 (Admiralty)	dock	576	length	86	70	30	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
-gap:hong_kong	hk_hong_kong	hk_hung_ham_docks	No. 2	dock	371	keel_blocks	74		18.5	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
-gap:hong_kong	hk_hong_kong	hk_hung_ham_docks	No. 3	dock	264	keel_blocks	49.25		14	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
-gap:hong_kong	hk_hong_kong	hk_hung_ham_docks	Patent No. 1	slip	240	keel_blocks	60		14	blocks_unspecified_tide	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
-gap:hong_kong	hk_hong_kong	hk_hung_ham_docks	Patent No. 2	slip	230	keel_blocks	60		12	blocks_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
-gap:hong_kong	hk_hong_kong	hk_tai_kok_tsui_dock	Cosmopolitan	dock	466	keel_blocks	85.5		20	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
-gap:hong_kong	hk_hong_kong	hk_aberdeen_docks	Hope	dock	430	keel_blocks	84		23	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
-gap:hong_kong	hk_hong_kong	hk_aberdeen_docks	Lamont	dock	333	keel_blocks	64		16	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/305/mode/1up
+gap:hong_kong	hk_hong_kong	hk_hung_ham_docks	No. 1 (Admiralty)	dock	576	length	86	70	30	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/n383/mode/1up
+gap:hong_kong	hk_hong_kong	hk_hung_ham_docks	No. 2	dock	371	keel_blocks	74		18.5	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/n383/mode/1up
+gap:hong_kong	hk_hong_kong	hk_hung_ham_docks	No. 3	dock	264	keel_blocks	49.25		14	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/n383/mode/1up
+gap:hong_kong	hk_hong_kong	hk_hung_ham_docks	Patent No. 1	slip	240	keel_blocks	60		14	blocks_unspecified_tide	1900 directory	https://archive.org/details/directorychina1900/page/n383/mode/1up
+gap:hong_kong	hk_hong_kong	hk_hung_ham_docks	Patent No. 2	slip	230	keel_blocks	60		12	blocks_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/n383/mode/1up
+gap:hong_kong	hk_hong_kong	hk_tai_kok_tsui_dock	Cosmopolitan	dock	466	keel_blocks	85.5		20	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/n383/mode/1up
+gap:hong_kong	hk_hong_kong	hk_aberdeen_docks	Hope	dock	430	keel_blocks	84		23	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/n383/mode/1up
+gap:hong_kong	hk_hong_kong	hk_aberdeen_docks	Lamont	dock	333	keel_blocks	64		16	sill_spring_tide	1900 directory	https://archive.org/details/directorychina1900/page/n383/mode/1up

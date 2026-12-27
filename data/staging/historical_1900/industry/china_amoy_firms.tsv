@@ -1,10 +1,10 @@
 task_id	period	locality	name	activity	detail	source
 gap:amoy	1896-07-08	British Concession	Butterfield & Swire	handling	outside_headman_and_non_guild_workers	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=79
 gap:amoy	1900-08-30	British Concession	Butterfield & Swire	storage	one_godown_used_to_house_landing_party	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=80
-qing_empire	1900_directory	Amoy	Butterfield & Swire	merchants	Alex. Cumming signs per pro.	https://archive.org/details/directorychina1900/page/266/mode/1up
-qing_empire	1900_directory	Amoy	New Amoy Dock Company, Limited	general_manager	J. Farrow	https://archive.org/details/directorychina1900/page/267/mode/1up
-qing_empire	1900_directory	Amoy	New Amoy Dock Company, Limited	manager	R. W. Black	https://archive.org/details/directorychina1900/page/267/mode/1up
-qing_empire	1900_directory	Amoy	New Amoy Dock Company, Limited	engineer	R. Allan	https://archive.org/details/directorychina1900/page/267/mode/1up
+qing_empire	1900_directory	Amoy	Butterfield & Swire	merchants	Alex. Cumming signs per pro.	https://archive.org/details/directorychina1900/page/n344/mode/1up
+qing_empire	1900_directory	Amoy	New Amoy Dock Company, Limited	general_manager	J. Farrow	https://archive.org/details/directorychina1900/page/n345/mode/1up
+qing_empire	1900_directory	Amoy	New Amoy Dock Company, Limited	manager	R. W. Black	https://archive.org/details/directorychina1900/page/n345/mode/1up
+qing_empire	1900_directory	Amoy	New Amoy Dock Company, Limited	engineer	R. Allan	https://archive.org/details/directorychina1900/page/n345/mode/1up
 qing_empire	1897	Amoy	New Amoy Dock Company	engine_room_shop	improved_and_extended	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
 qing_empire	1895	Amoy	bonded_tanks	bulk_petroleum	duty_on_withdrawals_to_tins_and_tank_boats	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=92
 qing_empire	report_1901	Southern Fuhkien	sea_salt	estimated_annual_249000_picul	seawater_evaporation	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=88

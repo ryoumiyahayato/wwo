@@ -782,13 +782,13 @@ Vignéras [第 56–64 页](https://archive.org/download/noticesurlactef00vigngo
 
 海关《十年报告》[卷二天津篇](https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=316)印页509起叙至1905年7月，署1905年9月1日。表以卷内成文时间解释“现今”及“上年”。七表以 `china_tientsin_` 起名，分列津海关辖区内的市政范围。租界用 `gap:tientsin`，华城总厂取 `qing_empire`。
 
-* 产业 `works` 19行、`city_water` 5行、`water_directory` 8行。印页552–553，576–578。英界自来水1897年获约，1899年元旦售水，厂址在后来扩界内。海河取水经过沉淀、过滤入塔。25年后英局有权收购，以到期五年前盈利及前景经12地户议价，扩界局次之。法界仅议水管所有权。成文时19.8万两已发资本、日泵48万加仑的设计能力各自只计一次。华城另厂1903年4月1日才对外售水。日界接用两处分别记1905年、1903年春，暂存异文。法界照明1902年初供电，468千瓦在两次扩机后。德华银行1897年承接地价并辟路筑岸，1899年移权予 Deutsche Niederlassungs-Gesellschaft。英界公司董事及雇员据[1900年名录印页135](https://archive.org/details/directorychina1900/page/135/mode/1up)，保留职衔和缩名，J. Stewart 与 J. A. Stewart 分列。
+* 产业 `works` 19行、`city_water` 5行、`water_directory` 8行。印页552–553，576–578。英界自来水1897年获约，1899年元旦售水，厂址在后来扩界内。海河取水经过沉淀、过滤入塔。25年后英局有权收购，以到期五年前盈利及前景经12地户议价，扩界局次之。法界仅议水管所有权。成文时19.8万两已发资本、日泵48万加仑的设计能力各自只计一次。华城另厂1903年4月1日才对外售水。日界接用两处分别记1905年、1903年春，暂存异文。法界照明1902年初供电，468千瓦在两次扩机后。德华银行1897年承接地价并辟路筑岸，1899年移权予 Deutsche Niederlassungs-Gesellschaft。英界公司董事及雇员据[1900年名录印页135](https://archive.org/details/directorychina1900/page/n203/mode/1up)，保留职衔和缩名，J. Stewart 与 J. A. Stewart 分列。
 * 经济 `contracts` 6行、`municipal` 6行、`british_shares` 3行。印页552、574、576、578。英界水价初订上限每千加仑一元，扩界另印最低一元二角五分，均与实收均价有别。对清每亩75两地价与德华银行垫付为同笔。英原界五项收入仅为约占比，扩界分账，1899年首收2656两支4721两，后以1904年十万两借款及英局六万两市场债G的一半弥补。日界1902年收支用日元。
 * 交通 `wharves` 3行。印页551、578。英界所述期间新建长度不含旧有设施。日界300英尺泊位在1904年夏建设，按同一工程只列一次。各处美元符号沿录 dollars，未认作美元本位。
 
 ### 开平矿务局、天津办事处及华北铁路
 
-六表以 `china_kaiping_` 起名。[1900年名录印页123](https://archive.org/details/directorychina1900/page/123/mode/1up) 明列開平礦務局驻德界河坝，`industry` 下 `office` 1行归 `gap:tientsin`。`directory` 27行含该局9职、唐矿11职、林西2职及船运3职，另列招商局天津2职。名录只说明部分任地，统一归清朝，塘沽码头、唐山总厂和各矿均不计入租界。公司用 `organization:cn_kaiping_mining`，与官商关系群体分列，招商局沿用 `china_merchants`。
+六表以 `china_kaiping_` 起名。[1900年名录印页123](https://archive.org/details/directorychina1900/page/n191/mode/1up) 明列開平礦務局驻德界河坝，`industry` 下 `office` 1行归 `gap:tientsin`。`directory` 27行含该局9职、唐矿11职、林西2职及船运3职，另列招商局天津2职。名录只说明部分任地，统一归清朝，塘沽码头、唐山总厂和各矿均不计入租界。公司用 `organization:cn_kaiping_mining`，与官商关系群体分列，招商局沿用 `china_merchants`。
 
 [海关卷二印页538–539](https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=332) 给出 `output` 8行。正式矿点9715[原论文第2节](https://www.frontiersin.org/journals/earth-science/articles/10.3389/feart.2023.1199142/full) 明载唐山投产1881，与海关吻合。林西另于1889开矿，1897、1898年公司产煤538520、731792吨，1899仅知更多，原文 tons 未另定吨制。1900受损积水，后另有英国注册及1901年2月资本合并。无单矿可比口径，不作正式开局产量。
 
@@ -848,7 +848,7 @@ Vignéras [第 56–64 页](https://archive.org/download/noticesurlactef00vigngo
 
 ### 上海两租界、公用事业与码头捐
 
-[海关卷一印页492–494](https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296)及510–511，上海篇末列1901年12月31日、1902年12月15日。与[1900年名录印页166](https://archive.org/details/directorychina1900/page/166/mode/1up)、174–215、220–221，Darwent [1904年指南印页66](https://archive.org/details/shanghaihandbook00darw/page/66/mode/1up)、96互参。六表以 `china_shanghai_` 起名。公共租界 `gap:shanghai_int` 和法租界 `gap:shanghai_fr` 按地点与市政分列，边界变动前的工厂或旧水厂沿报告时地点索引。跨界海关、华城和地点未明的码头列 `qing_empire`。
+[海关卷一印页492–494](https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=296)及510–511，上海篇末列1901年12月31日、1902年12月15日。与[1900年名录印页166](https://archive.org/details/directorychina1900/page/n234/mode/1up)、174–215、220–221，Darwent [1904年指南印页66](https://archive.org/details/shanghaihandbook00darw/page/66/mode/1up)、96互参。六表以 `china_shanghai_` 起名。公共租界 `gap:shanghai_int` 和法租界 `gap:shanghai_fr` 按地点与市政分列，边界变动前的工厂或旧水厂沿报告时地点索引。跨界海关、华城和地点未明的码头列 `qing_empire`。
 
 * 经济 `municipal` 19行与 `capital_works` 11行。1899年5月公共租界扩界谈判结束，扩后32110亩，扩区外房估值269050上海两，首半年收入30508两。法界从1023亩增至2135亩，新地至1900年3月1日接收。法界1900年支出369157两含警费58881两，按纸本读数。工程授权、建成支出与公众捐建分开，南京路市场及操场1896年准发债15万两，1899年春建成造价209000两。
 * 经济 `wharfage` 12行。1899年3月20日三方订约，4月1日海关接收。除鸦片、丝、茶、金银等专率外，税货取税额2%，免税货取申价值0.1%。上海道取本地贸易的一半并负全办费半数，余款法局取四分之一、公共租界取余，两局平摊余下办费。工部局首九月分收、历年分收与海关第一年全额和费用在时间和币制上不同。
@@ -863,19 +863,19 @@ Vignéras [第 56–64 页](https://archive.org/download/noticesurlactef00vigngo
 
 ### 上海缫丝与船坞
 
-[《Directory & Chronicle》1900年印168–169页](https://archive.org/details/directorychina1900/page/169/mode/1up)既记华盛现有建筑1895年完工，又报上海丝厂25家、8,000盆，五家外商管理。1898年不少厂断续开工。对照海关[十年报印511–513页](https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305)，`industry/china_shanghai_silk_plants.tsv` 另列期末28厂、7,800至7,900盆、约9,000担年产及杭州、绍兴、镇江、苏州厂数。上海样厂483盆、常开约470盆、月产约75担，已含每月开工两个星期日。未给厂名，不对应怡和等具名厂。虹口、新闸、极司非尔路等地的合计不可单归公共租界。
+[《Directory & Chronicle》1900年印168–169页](https://archive.org/details/directorychina1900/page/n237/mode/1up)既记华盛现有建筑1895年完工，又报上海丝厂25家、8,000盆，五家外商管理。1898年不少厂断续开工。对照海关[十年报印511–513页](https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=305)，`industry/china_shanghai_silk_plants.tsv` 另列期末28厂、7,800至7,900盆、约9,000担年产及杭州、绍兴、镇江、苏州厂数。上海样厂483盆、常开约470盆、月产约75担，已含每月开工两个星期日。未给厂名，不对应怡和等具名厂。虹口、新闸、极司非尔路等地的合计不可单归公共租界。
 
 `economy/china_shanghai_silk_{pay,trade}.tsv` 分出样厂八类合计1,105人，末行40人中只工程和木工有月薪，剥茧皮按合同，原报圆符号仅照录为 dollar。出口与本地产量分列，375两是改在无锡等地缫制的假设售价。另以名录印168、175、184、201页编 `transport/china_shanghai_dock_dimensions.tsv` 和 `industry/china_shanghai_dock_works.tsv`，五处船坞各录总长或墩上长度、大潮深及进坞口宽等原项，虹口老坞与浦东新坞分开。
 
 ### 厦门英租界、厦门港和闽南
 
-海关[十年报卷二印121、123页](https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=79)与[1900年名录印265–267页](https://archive.org/details/directorychina1900/page/265/mode/1up)对读。按英租界明文仅挂太古装卸争议及栈房。1896年7月改雇帮外工，没有留下装卸单价。1900年8月30日借用其中一座货栈是后证。鼓浪屿已有道路，档案未报精确英里。全港三座花岗石船坞中最大者长310宽60英尺。1897年新厦门船坞公司扩坞加长50英尺、中部加宽10英尺，可进3,000吨船，不确定名录中的最大坞就是该坞。
+海关[十年报卷二印121、123页](https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=79)与[1900年名录印265–267页](https://archive.org/details/directorychina1900/page/n343/mode/1up)对读。按英租界明文仅挂太古装卸争议及栈房。1896年7月改雇帮外工，没有留下装卸单价。1900年8月30日借用其中一座货栈是后证。鼓浪屿已有道路，档案未报精确英里。全港三座花岗石船坞中最大者长310宽60英尺。1897年新厦门船坞公司扩坞加长50英尺、中部加宽10英尺，可进3,000吨船，不确定名录中的最大坞就是该坞。
 
 `resources/china_amoy_products.tsv`、`industry/china_amoy_firms.tsv`、`economy/china_amoy_market.tsv` 和 `transport/china_amoy_{shipping,post}.tsv` 另据印132、139–145页分记闽南海盐、樟树产区、原料和市价、存息与日圆、民信局和邮务。闽南制盐估249,000担一年，未见井盐依据。樟脑经收权要求押银六千两，逐担另税五圆。银行存息月千分之六至八，1896年后改年领，北方汇票手续费下限分数不清。1900年7月月给十五圆另供膳为遭拒招工条件。海船和内河帆船列载力，内河小轮1898年规章实施到1901年底共载2,155,675人次，未运货。邮区华函、全局邮件与汇票分别列件和金额，不相加。
 
 ### 广州沙面商号与珠江航运
 
-[1900年名录印276–283页](https://archive.org/details/directorychina1900/page/276/mode/1up)对照[海关卷二印184–185页](https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=116)、188及195–197页。`industry/china_canton_{shameen,machinery}.tsv` 分录沙面有地址的商号、代理、冰栈及用电，广州贸易公司办事处在法租界，货栈在南区。名称含沙面的乳业公司和旅馆缺确址。城内两家电灯公司1899年分别清算与失败，后者继由外商买入，旧机转锯木。供电范围延及沙面不证明厂在沙面。花地油库1900年，未见元旦已罐装。`economy/china_canton_business.tsv` 另录沙面填筑、英法分担、中日战争公债及外轮所运茶丝，不含帆船经香港转运部分。
+[1900年名录印276–283页](https://archive.org/details/directorychina1900/page/n354/mode/1up)对照[海关卷二印184–185页](https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=116)、188及195–197页。`industry/china_canton_{shameen,machinery}.tsv` 分录沙面有地址的商号、代理、冰栈及用电，广州贸易公司办事处在法租界，货栈在南区。名称含沙面的乳业公司和旅馆缺确址。城内两家电灯公司1899年分别清算与失败，后者继由外商买入，旧机转锯木。供电范围延及沙面不证明厂在沙面。花地油库1900年，未见元旦已罐装。`economy/china_canton_business.tsv` 另录沙面填筑、英法分担、中日战争公债及外轮所运茶丝，不含帆船经香港转运部分。
 
 `transport/china_canton_{harbour,passengers,launches}.tsv` 区分沙面岸墙外泊地、栈桥舢板限数、1900年6月后淤积与黄沙拟建岸仓。广州口岸1892–1901年蒸船往返香港、澳门、沿海与西江分原报两类旅客，省略号均留缺。1898年起内河小轮按旗别，首年只有五个月。另表所记丈量小轮十年原合计385艘，不能当在用或新增船数。
 
@@ -910,6 +910,25 @@ Duveyrier [印146](https://archive.org/details/lestouaregdunor00duvegoog/page/14
 Oscar Lenz 1880 年 5 月实地记录对读 [1884 德本卷二印 35–47](https://archive.org/details/timbuktureisedur02lenz/page/35/mode/1up)、[1886 法译卷二印 36–49](https://archive.org/details/timbouctouvoyage02lenz/page/36/mode/1up)。城低处井旁有枣椰、菜园，谷物仰赖输入。城东季节水情、牧群和传闻盐池分列。LUH2 粗格 3.8544703 平方公里及 HYDE 相交量 0.43193913 不能证明当地历史播种面积或持续用地。
 
 向导议价两版均为 47 金密斯卡勒。购驼和伤驼换布属单次交易。商队传闻货值已遭原作者质疑。调查队另行，5 月 10 日首日十一小时含停歇两小时，后来为夜行。十八水囊与两桶共二十器，估可供八至十天，蒸发按德本印 41 的 fünfzigprocentigen 为 50%，法本印 42 作 5%，仅列异文。由[法](https://fr.wikipedia.org/wiki/Tindouf)、[英](https://en.wikipedia.org/wiki/Tindouf)条追旧城劫毁年 1894、1895、1896 三说，待原报定年。缺恢复经营证据，旧商路不折开局流量，地名点不代替园界。维持原图、资源及市场参数。
+
+### 《1900 年行名录》印页和扫描顺序
+
+Internet Archive 的 [directorychina1900](https://archive.org/details/directorychina1900) 在上海段夹入多组整页广告。按印刷页数字跳转会错开。以下为上述四门类实际取用的 52 个印刷页与原扫描页眉逐页对读结果。链接改用原书影编号。此表只列引页，不能用相同差值推及未列页面。
+
+| 印页 | 书影编号 |
+| --- | --- |
+| 123、135 | n191、n203 |
+| 166、168、169、174 | n234、n236、n237、n242 |
+| 175、176、178、179、184、188 | n245、n246、n248、n249、n254、n258 |
+| 192、193、195、198、199、200、201、203 | n266、n269、n271、n274、n275、n276、n277、n279 |
+| 211、213、215、216 | n289、n291、n293、n294 |
+| 265、266、267 | n343、n344、n345 |
+| 276、277、278、279、280、282、283 | n354、n355、n356、n357、n358、n360、n361 |
+| 302、305、306、307、308、309 | n380、n383、n384、n385、n386、n387 |
+| 314、316、320、323 | n392、n394、n398、n401 |
+| 329、330、331、332、333、335、353、355 | n407、n408、n409、n410、n411、n413、n431、n433 |
+
+仅改来源定位，资源 3 表 34 行、产业 13 表 147 行、经济 3 表 18 行、交通 7 表 58 行，合计 26 表 257 行。香港原表 10 张 112 行，其余 16 张 145 行属本轮天津、开平、上海、厦门、广州材料。无新增记录。
 
 ## 数量口径
 

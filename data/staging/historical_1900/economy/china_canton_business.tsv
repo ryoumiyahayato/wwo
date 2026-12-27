@@ -1,20 +1,20 @@
 task_id	period	scope	measure	amount	unit	basis	source
-gap:shameen	from_1859	Shameen	reclamation	325000	dollar	no_less_than_including_canal_and_embankments	https://archive.org/details/directorychina1900/page/276/mode/1up
-gap:shameen	from_1859	Shameen	UK_contribution	4/5	share	of_total	https://archive.org/details/directorychina1900/page/276/mode/1up
-gap:shameen	from_1859	Shameen	France_contribution	1/5	share	of_total	https://archive.org/details/directorychina1900/page/276/mode/1up
-gap:shameen	1889	French Concession	lots			sales_subsequent_building	https://archive.org/details/directorychina1900/page/276/mode/1up
+gap:shameen	from_1859	Shameen	reclamation	325000	dollar	no_less_than_including_canal_and_embankments	https://archive.org/details/directorychina1900/page/n354/mode/1up
+gap:shameen	from_1859	Shameen	UK_contribution	4/5	share	of_total	https://archive.org/details/directorychina1900/page/n354/mode/1up
+gap:shameen	from_1859	Shameen	France_contribution	1/5	share	of_total	https://archive.org/details/directorychina1900/page/n354/mode/1up
+gap:shameen	1889	French Concession	lots			sales_subsequent_building	https://archive.org/details/directorychina1900/page/n354/mode/1up
 qing_empire	war_with_Japan	Kwangtung	loan_target	5000000	Canton_tael	guaranteed_by_Customs_duties	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=124
 qing_empire	war_with_Japan	Kwangtung	subscription	2714500	Canton_tael	managed_by_Canton_Customs	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=124
 qing_empire	war_with_Japan	Kwangtung	denomination	250	Canton_tael_per_bond	issue	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=124
 qing_empire	war_with_Japan	Kwangtung	interest	8	percent	slightly_over	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=124
 qing_empire	through_1901	Kwangtung	repayment	11	instalment	principal_and_interest	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=124
-qing_empire	1888	Canton	tea_export	131141	picul	directory_comparison	https://archive.org/details/directorychina1900/page/277/mode/1up
-qing_empire	1896	Canton	tea_export	10900	picul	foreign_vessels	https://archive.org/details/directorychina1900/page/277/mode/1up
-qing_empire	1896	Canton	raw_silk_export	23287	picul	foreign_vessels_excludes_refuse_wild	https://archive.org/details/directorychina1900/page/277/mode/1up
-qing_empire	1896	Canton	net_trade	46160343	tael	foreign_customs	https://archive.org/details/directorychina1900/page/277/mode/1up
-qing_empire	1897	Canton	tea_export	13501	picul	foreign_vessels	https://archive.org/details/directorychina1900/page/277/mode/1up
-qing_empire	1897	Canton	raw_silk_export	30716	picul	foreign_vessels_excludes_refuse_wild	https://archive.org/details/directorychina1900/page/277/mode/1up
-qing_empire	1897	Canton	net_trade	49934391	tael	foreign_customs	https://archive.org/details/directorychina1900/page/277/mode/1up
-qing_empire	1898	Canton	tea_export	10025	picul	foreign_vessels	https://archive.org/details/directorychina1900/page/277/mode/1up
-qing_empire	1898	Canton	raw_silk_export	33853	picul	foreign_vessels_excludes_refuse_wild	https://archive.org/details/directorychina1900/page/277/mode/1up
-qing_empire	1898	Canton	net_trade	49554973	tael	foreign_customs	https://archive.org/details/directorychina1900/page/277/mode/1up
+qing_empire	1888	Canton	tea_export	131141	picul	directory_comparison	https://archive.org/details/directorychina1900/page/n355/mode/1up
+qing_empire	1896	Canton	tea_export	10900	picul	foreign_vessels	https://archive.org/details/directorychina1900/page/n355/mode/1up
+qing_empire	1896	Canton	raw_silk_export	23287	picul	foreign_vessels_excludes_refuse_wild	https://archive.org/details/directorychina1900/page/n355/mode/1up
+qing_empire	1896	Canton	net_trade	46160343	tael	foreign_customs	https://archive.org/details/directorychina1900/page/n355/mode/1up
+qing_empire	1897	Canton	tea_export	13501	picul	foreign_vessels	https://archive.org/details/directorychina1900/page/n355/mode/1up
+qing_empire	1897	Canton	raw_silk_export	30716	picul	foreign_vessels_excludes_refuse_wild	https://archive.org/details/directorychina1900/page/n355/mode/1up
+qing_empire	1897	Canton	net_trade	49934391	tael	foreign_customs	https://archive.org/details/directorychina1900/page/n355/mode/1up
+qing_empire	1898	Canton	tea_export	10025	picul	foreign_vessels	https://archive.org/details/directorychina1900/page/n355/mode/1up
+qing_empire	1898	Canton	raw_silk_export	33853	picul	foreign_vessels_excludes_refuse_wild	https://archive.org/details/directorychina1900/page/n355/mode/1up
+qing_empire	1898	Canton	net_trade	49554973	tael	foreign_customs	https://archive.org/details/directorychina1900/page/n355/mode/1up

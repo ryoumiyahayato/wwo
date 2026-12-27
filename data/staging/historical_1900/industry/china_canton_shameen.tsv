@@ -1,24 +1,24 @@
 task_id	period	locality	enterprise	activity	detail	source
-gap:shameen	1900_directory	149 Shameen	J. B. Bhesania & Co.	merchants_commission_agents	B. B. Bhesania	https://archive.org/details/directorychina1900/page/277/mode/1up
-gap:shameen	1900_directory	Shameen	Bishop & Co.	merchants_commission_agents		https://archive.org/details/directorychina1900/page/277/mode/1up
-gap:shameen	1900_directory	Shameen	Bomanjee & Co.	merchants_commission_agents	Steamship Hoi-tong agency	https://archive.org/details/directorychina1900/page/277/mode/1up
-gap:shameen	1900_directory	French Concession	Canton Trading Company	merchants_commission_agents	office	https://archive.org/details/directorychina1900/page/278/mode/1up
-qing_empire	1900_directory	Ki Cheong Street, Southern Division	Canton Trading Company	godowns	outside_office_entry	https://archive.org/details/directorychina1900/page/278/mode/1up
-gap:shameen	1900_directory	French Concession	T. F. da Cruz	auctioneer_valuer_commission_agent		https://archive.org/details/directorychina1900/page/279/mode/1up
-gap:shameen	1900_directory	Shameen	H. K. Dhabhar	merchant_commission_agent		https://archive.org/details/directorychina1900/page/280/mode/1up
-gap:shameen	1900_directory	Shameen	Sorabjee Rustomjee Futtakia	merchant	R. S. Futtakia manager	https://archive.org/details/directorychina1900/page/280/mode/1up
-gap:shameen	1900_directory	Shameen	M. N. Gobhai	merchant_commission_agent	A. D. Vania manager	https://archive.org/details/directorychina1900/page/280/mode/1up
-gap:shameen	1900_directory	Shameen	M. M. Kapádiá & Co.	merchants		https://archive.org/details/directorychina1900/page/280/mode/1up
-gap:shameen	1900_directory	Shameen	M. H. Katrak	merchant_commission_agent		https://archive.org/details/directorychina1900/page/280/mode/1up
-gap:shameen	1900_directory	Shameen	C. C. Karanjia	merchant_commission_agent	A. D. Vania manager	https://archive.org/details/directorychina1900/page/280/mode/1up
-gap:shameen	1900_directory	Shameen	B. Framjee Kavarana	merchant_commission_agent		https://archive.org/details/directorychina1900/page/280/mode/1up
-gap:shameen	1900_directory	Shameen	S. F. Kavarana	merchant_commission_agent	H. K. Dhabhar manager	https://archive.org/details/directorychina1900/page/280/mode/1up
-gap:shameen	1900_directory	Shameen	M. N. Mehta	merchant_commission_agent		https://archive.org/details/directorychina1900/page/280/mode/1up
-gap:shameen	1900_directory	Shameen	R. S. Mogra	merchant		https://archive.org/details/directorychina1900/page/282/mode/1up
-gap:shameen	1900_directory	French Concession	Moosden & Co.	merchants_commission_agents	Azmos	https://archive.org/details/directorychina1900/page/282/mode/1up
-gap:shameen	1900_directory	Shameen	B. Naorojee	merchant_commission_agent	B. Naorojee absent	https://archive.org/details/directorychina1900/page/282/mode/1up
-gap:shameen	1900_directory	Shameen	P. C. Patell & Co.	commission_agents	ice_depot_proprietors	https://archive.org/details/directorychina1900/page/282/mode/1up
-gap:shameen	1900_directory	Shameen	J. P. Vasunia	merchant		https://archive.org/details/directorychina1900/page/283/mode/1up
-qing_empire	1900_directory	Canton	Shameen Dairy Company, Limited	dairy	E. T. Bond chairman	https://archive.org/details/directorychina1900/page/283/mode/1up
-qing_empire	1900_directory	Canton	Victoria Hotel	formerly_Shameen_Hotel	Madar & Farmer proprietors	https://archive.org/details/directorychina1900/page/283/mode/1up
+gap:shameen	1900_directory	149 Shameen	J. B. Bhesania & Co.	merchants_commission_agents	B. B. Bhesania	https://archive.org/details/directorychina1900/page/n355/mode/1up
+gap:shameen	1900_directory	Shameen	Bishop & Co.	merchants_commission_agents		https://archive.org/details/directorychina1900/page/n355/mode/1up
+gap:shameen	1900_directory	Shameen	Bomanjee & Co.	merchants_commission_agents	Steamship Hoi-tong agency	https://archive.org/details/directorychina1900/page/n355/mode/1up
+gap:shameen	1900_directory	French Concession	Canton Trading Company	merchants_commission_agents	office	https://archive.org/details/directorychina1900/page/n356/mode/1up
+qing_empire	1900_directory	Ki Cheong Street, Southern Division	Canton Trading Company	godowns	outside_office_entry	https://archive.org/details/directorychina1900/page/n356/mode/1up
+gap:shameen	1900_directory	French Concession	T. F. da Cruz	auctioneer_valuer_commission_agent		https://archive.org/details/directorychina1900/page/n357/mode/1up
+gap:shameen	1900_directory	Shameen	H. K. Dhabhar	merchant_commission_agent		https://archive.org/details/directorychina1900/page/n358/mode/1up
+gap:shameen	1900_directory	Shameen	Sorabjee Rustomjee Futtakia	merchant	R. S. Futtakia manager	https://archive.org/details/directorychina1900/page/n358/mode/1up
+gap:shameen	1900_directory	Shameen	M. N. Gobhai	merchant_commission_agent	A. D. Vania manager	https://archive.org/details/directorychina1900/page/n358/mode/1up
+gap:shameen	1900_directory	Shameen	M. M. Kapádiá & Co.	merchants		https://archive.org/details/directorychina1900/page/n358/mode/1up
+gap:shameen	1900_directory	Shameen	M. H. Katrak	merchant_commission_agent		https://archive.org/details/directorychina1900/page/n358/mode/1up
+gap:shameen	1900_directory	Shameen	C. C. Karanjia	merchant_commission_agent	A. D. Vania manager	https://archive.org/details/directorychina1900/page/n358/mode/1up
+gap:shameen	1900_directory	Shameen	B. Framjee Kavarana	merchant_commission_agent		https://archive.org/details/directorychina1900/page/n358/mode/1up
+gap:shameen	1900_directory	Shameen	S. F. Kavarana	merchant_commission_agent	H. K. Dhabhar manager	https://archive.org/details/directorychina1900/page/n358/mode/1up
+gap:shameen	1900_directory	Shameen	M. N. Mehta	merchant_commission_agent		https://archive.org/details/directorychina1900/page/n358/mode/1up
+gap:shameen	1900_directory	Shameen	R. S. Mogra	merchant		https://archive.org/details/directorychina1900/page/n360/mode/1up
+gap:shameen	1900_directory	French Concession	Moosden & Co.	merchants_commission_agents	Azmos	https://archive.org/details/directorychina1900/page/n360/mode/1up
+gap:shameen	1900_directory	Shameen	B. Naorojee	merchant_commission_agent	B. Naorojee absent	https://archive.org/details/directorychina1900/page/n360/mode/1up
+gap:shameen	1900_directory	Shameen	P. C. Patell & Co.	commission_agents	ice_depot_proprietors	https://archive.org/details/directorychina1900/page/n360/mode/1up
+gap:shameen	1900_directory	Shameen	J. P. Vasunia	merchant		https://archive.org/details/directorychina1900/page/n361/mode/1up
+qing_empire	1900_directory	Canton	Shameen Dairy Company, Limited	dairy	E. T. Bond chairman	https://archive.org/details/directorychina1900/page/n361/mode/1up
+qing_empire	1900_directory	Canton	Victoria Hotel	formerly_Shameen_Hotel	Madar & Farmer proprietors	https://archive.org/details/directorychina1900/page/n361/mode/1up
 gap:shameen	report_1901	Shamien	electricity	several_houses_served	intermittent_supply	https://archive.org/download/CustomsDecennialReports18921901Vol2/Customs%2C%20Decennial_Rept_1892-1901%20vol%202.pdf#page=125

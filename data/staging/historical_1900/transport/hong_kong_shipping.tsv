@@ -1,5 +1,5 @@
 task_id	node	year	direction	load_status	vessel_movements	tons_as_printed	source
-gap:hong_kong	hk_hong_kong	1898	entered	with_cargo	19069	7292911	https://archive.org/details/directorychina1900/page/309/mode/1up
-gap:hong_kong	hk_hong_kong	1898	cleared	with_cargo	18216	7268337	https://archive.org/details/directorychina1900/page/309/mode/1up
-gap:hong_kong	hk_hong_kong	1898	entered	in_ballast	15936	1161072	https://archive.org/details/directorychina1900/page/309/mode/1up
-gap:hong_kong	hk_hong_kong	1898	cleared	in_ballast	16773	1157167	https://archive.org/details/directorychina1900/page/309/mode/1up
+gap:hong_kong	hk_hong_kong	1898	entered	with_cargo	19069	7292911	https://archive.org/details/directorychina1900/page/n387/mode/1up
+gap:hong_kong	hk_hong_kong	1898	cleared	with_cargo	18216	7268337	https://archive.org/details/directorychina1900/page/n387/mode/1up
+gap:hong_kong	hk_hong_kong	1898	entered	in_ballast	15936	1161072	https://archive.org/details/directorychina1900/page/n387/mode/1up
+gap:hong_kong	hk_hong_kong	1898	cleared	in_ballast	16773	1157167	https://archive.org/details/directorychina1900/page/n387/mode/1up

@@ -1,12 +1,12 @@
 task_id	local_key	locality	period	activity	material_or_use	observation	source
-gap:hong_kong	island_streams	Hong Kong Island	1900 directory	hydrology	perennial_streams	many	https://archive.org/details/directorychina1900/page/302/mode/1up
-gap:hong_kong	village_crops	outlying villages on Hong Kong Island	1900 directory	cultivation	rice and vegetables	limited cultivation	https://archive.org/details/directorychina1900/page/302/mode/1up
-gap:hong_kong	quarrying	Hong Kong Island and Kowloon	1900 directory	quarrying	granite	working, small export	https://archive.org/details/directorychina1900/page/302/mode/1up
-gap:hong_kong	fire_clay	Deep Water Bay	1900 directory	extraction_and_manufacture	fire clay	bricks and pipes made locally	https://archive.org/details/directorychina1900/page/302/mode/1up
-gap:hong_kong	valley_tree_cover	Wong-nai Chung and Little Hongkong	1900 directory	woodland	trees	wooded valleys	https://archive.org/details/directorychina1900/page/302/mode/1up
-gap:hong_kong	pine_planting	Hong Kong Island	1900 directory	afforestation	young pines	planting recorded, no harvest volume	https://archive.org/details/directorychina1900/page/308/mode/1up
-gap:hong_kong	green_island	Green Island	1900 directory	afforestation	trees	planted	https://archive.org/details/directorychina1900/page/308/mode/1up
-gap:hong_kong	shaukiwan	Shau-ki Wan	1900 directory	fishing_vessel_port	fishing vessels	regular use of harbour	https://archive.org/details/directorychina1900/page/306/mode/1up
-gap:hong_kong	aberdeen	Aberdeen	1900 directory	fishing_vessel_port	fishing vessels	regular use of harbour	https://archive.org/details/directorychina1900/page/306/mode/1up
-gap:hong_kong	aplichau	Aplichau north coast	1900 directory	fishing_settlement	fishing village	inhabited across from Aberdeen	https://archive.org/details/directorychina1900/page/308/mode/1up
-gap:hong_kong	lantao_lamma	Lantao and Lamma	1900 directory	livelihoods	fishing and agriculture	sparse settlement	https://archive.org/details/directorychina1900/page/308/mode/1up
+gap:hong_kong	island_streams	Hong Kong Island	1900 directory	hydrology	perennial_streams	many	https://archive.org/details/directorychina1900/page/n380/mode/1up
+gap:hong_kong	village_crops	outlying villages on Hong Kong Island	1900 directory	cultivation	rice and vegetables	limited cultivation	https://archive.org/details/directorychina1900/page/n380/mode/1up
+gap:hong_kong	quarrying	Hong Kong Island and Kowloon	1900 directory	quarrying	granite	working, small export	https://archive.org/details/directorychina1900/page/n380/mode/1up
+gap:hong_kong	fire_clay	Deep Water Bay	1900 directory	extraction_and_manufacture	fire clay	bricks and pipes made locally	https://archive.org/details/directorychina1900/page/n380/mode/1up
+gap:hong_kong	valley_tree_cover	Wong-nai Chung and Little Hongkong	1900 directory	woodland	trees	wooded valleys	https://archive.org/details/directorychina1900/page/n380/mode/1up
+gap:hong_kong	pine_planting	Hong Kong Island	1900 directory	afforestation	young pines	planting recorded, no harvest volume	https://archive.org/details/directorychina1900/page/n386/mode/1up
+gap:hong_kong	green_island	Green Island	1900 directory	afforestation	trees	planted	https://archive.org/details/directorychina1900/page/n386/mode/1up
+gap:hong_kong	shaukiwan	Shau-ki Wan	1900 directory	fishing_vessel_port	fishing vessels	regular use of harbour	https://archive.org/details/directorychina1900/page/n384/mode/1up
+gap:hong_kong	aberdeen	Aberdeen	1900 directory	fishing_vessel_port	fishing vessels	regular use of harbour	https://archive.org/details/directorychina1900/page/n384/mode/1up
+gap:hong_kong	aplichau	Aplichau north coast	1900 directory	fishing_settlement	fishing village	inhabited across from Aberdeen	https://archive.org/details/directorychina1900/page/n386/mode/1up
+gap:hong_kong	lantao_lamma	Lantao and Lamma	1900 directory	livelihoods	fishing and agriculture	sparse settlement	https://archive.org/details/directorychina1900/page/n386/mode/1up
