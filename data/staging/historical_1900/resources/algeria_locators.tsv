@@ -1,0 +1,16 @@
+task_id	historical_place	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	locator_source
+cshapes_gw_430	Aouguerout	2506851	Aougrout	PPL	0.33519	28.70289	2976;9395	地下灌渠所在区的地名参照。	https://www.geonames.org/2506851/
+cshapes_gw_430	Tin Erkouk	13157276	Tinerkouk	PPL	0.71131	29.71583	2976;9395	现聚落供区域识别，旧区另含多村。	https://www.geonames.org/13157276/
+cshapes_gw_430	Timimoun	2476403	Timimoun	PPLA	0.23583	29.26417	2976;9395	旧市集和棕榈园所在区。	https://www.geonames.org/2476403/
+cshapes_gw_430	Charouin	2501752	Charouine	PPL	-0.2644	29.01497	2976;9395	地名定位，非产木区界。	https://www.geonames.org/2501752/
+cshapes_gw_430	Deldoul	2500593	Deldoul	LCTY	0.01425	28.81546	2976;9395	聚落群所在地，旧区兼含 Zoua。	https://www.geonames.org/2500593/
+cshapes_gw_430	Tsabit	2475145	Tsabit	PPL	-0.22401	28.35049	2976;9395	旧书归古拉拉。	https://www.geonames.org/2475145/
+cshapes_gw_430	Sba	2482329	Sbaa	PPL	-0.17435	28.20775	2976;9395	旧书归古拉拉。	https://www.geonames.org/2482329/
+cshapes_gw_430	Timmi	2476386	Timmi	LCTY	-0.28543	27.79632	2976;9395	旧区名，非单村树数。	https://www.geonames.org/2476386/
+cshapes_gw_430	Tamentit	2478139	Tamentit	PPL	-0.25997	27.7605	2976;9395	商贸和种植区。	https://www.geonames.org/2478139/
+cshapes_gw_430	Zaouïet-Kounta	2474861	Zaouiet Kounta	PPL	-0.19781	27.22269	2976;9395	Ouled Si Hamou bel Hadj 区别名。	https://www.geonames.org/2474861/
+cshapes_gw_430	Sali	2482428	Sali	PPL	-0.04042	26.96548	2976;9395	同名旧区地理参照。	https://www.geonames.org/2482428/
+cshapes_gw_430	Reggan	2483761	Reggane	PPL	0.1714	26.71576	2976;9395	南端绿洲区。	https://www.geonames.org/2483761/
+cshapes_gw_430	Aoulef	2506795	Aoulef	PPL	1.08333	26.96667	2976;9395	提迪凯勒特西端。	https://www.geonames.org/2506795/
+cshapes_gw_430	Acabli	2507678	Akabli	PPL	1.37528	26.70828	2976;9395	提迪凯勒特南部。	https://www.geonames.org/2507678/
+cshapes_gw_430	In-Salah	6930641	In Salah	PPL	2.47913	27.19678	3007;9395	东部转运地，不能与西部并作一格。	https://www.geonames.org/6930641/
