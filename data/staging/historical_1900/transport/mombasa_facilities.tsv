@@ -1,0 +1,23 @@
+task_id	subregion_id	period	place	subject	amount	unit	scope_zh	printed_page_or_column	source
+cshapes_gw_501	eap_local_mombasa	1897	Mombasa Harbour	merchant shipping			商船使用东侧旧港，靠近市区及海关。	7	https://archive.org/details/india.history.resource.106625/page/n8/mode/1up
+cshapes_gw_501	eap_local_mombasa	1897	Custom house	iron landing pier	26	yard	设蒸汽吊机。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_local_mombasa	1898_book	Mombasa	steam crane			Newman 亦见铁栈桥、蒸汽吊机和海关，不增加台数。	127	https://archive.org/details/bananitransition00newm/page/n144/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Ras Kidomoni	stone wharf			对岸石码头亦有蒸汽吊机，邻公共工程局及工场。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Mombasa	barges	5	barges of 100 tons each	见煤炭段，未言仅运煤。另有较小驳船。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Mombasa	smaller barges	3	barges	未列吨位。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Mombasa	discharge			另述蒸汽艇和铁驳船协助卸货，是否含上述驳船未明。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Kilindini	wooden pier			另有一座低潮出露的临时栈桥。	497	https://archive.org/details/africapilot03greaiala/page/n530/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Kilindini	projected rail pier	300	ft	横头栈桥规划，原文未证建成。	497	https://archive.org/details/africapilot03greaiala/page/n530/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Kilindini	projected alongside depth	25	ft	大潮低水时拟达。	497	https://archive.org/details/africapilot03greaiala/page/n530/mode/1up
+cshapes_gw_501	eap_p12s1	1897-07	Kilindini	railway pier			另报铁路卸料码头正施工，将来供普通航运，未定同一工程。	7	https://archive.org/details/india.history.resource.106625/page/n8/mode/1up
+cshapes_gw_501	eap_p12s1	1897-07	Mombasa town–Kilindini	tramway	2	mile	市港联系，不计入内陆铁路。	7	https://archive.org/details/india.history.resource.106625/page/n8/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Mombasa–Kilwesi	inland road	200	mile	原书里程，未折为铁路。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1896	Kilindini–mainland	rail laid	30	mile	约成里数。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1897-07	Uganda Railway	rail laid	60	mile	约数，Macupa 新永久桥开工，旧临时桥在用。	56	https://archive.org/details/india.history.resource.106625/page/n57/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Kilindini–mainland	pile bridge			铁路由可涉处越桩桥。	492	https://archive.org/details/africapilot03greaiala/page/n525/mode/1up
+cshapes_gw_501	eap_p12s1	1898_book	Mombasa–mainland	bridge	1732	ft	原书未说明是否永久铁路桥。	127	https://archive.org/details/bananitransition00newm/page/n144/mode/1up
+cshapes_gw_501	eap_p12s1	1898	Makupa	inlet width	500	m	Meyer 乘车过木桥，原数指水道宽，非桥身丈量。	142	https://archive.org/details/dieeisenbahneni00meyegoog/page/n159/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Kilindini–Zanzibar	submarine cable			蒙巴萨西岸登陆。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Mombasa–Malindi–Lamu	land telegraph			经 Ras Kiberamini 至 Ras Kisaoni 越港。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Mombasa	air telephone			跨西部狭水道的架空电话。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1900	Kilindini	removed aids			补遗删印497白石柱、两浮标及电缆船，未说海缆废用。	32	https://archive.org/details/africapilotpart3supp1900/page/n66/mode/1up

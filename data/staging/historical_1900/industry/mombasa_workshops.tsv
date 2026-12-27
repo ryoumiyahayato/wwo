@@ -1,0 +1,6 @@
+task_id	subregion_id	period	place	organization_id	subject	amount	unit	scope_zh	printed_page_or_column	source
+cshapes_gw_501	eap_p12s1	1897	Kilindini	organization:uk_smith_mackenzie	coal stock	800	tons	约数，储于食堂附近，日装船能力有限。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Kilindini		castings	2	cwt	铁路厂建成后预期可承铸单件约重。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Kilindini		forgings	6	inch diameter	铁路厂预期可锻工件直径。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
+cshapes_gw_501	eap_p12s1	1897-07	Kilindini		railway works			铁路工场、医院和始发站所在，未证已达预期能力。	7	https://archive.org/details/india.history.resource.106625/page/n8/mode/1up
+cshapes_gw_501	eap_p12s1	1897	Ras Kidomoni		public works workshops			工务设施，和铁路厂分列。	494	https://archive.org/details/africapilot03greaiala/page/n527/mode/1up
