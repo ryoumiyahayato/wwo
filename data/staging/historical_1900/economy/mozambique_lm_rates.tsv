@@ -1,0 +1,21 @@
+task_id	port	period	item	low	high	unit	basis	source
+cshapes_gw_541	Lourenço Marques	1898-1899	sand_ballast	2300	2300	reis_per_tonelada	mean for sailing ships	https://archive.org/details/descripodacosta00ferrgoog/page/n25/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	proposed_salt_ballast	1200	1500	reis_per_tonelada	alternative estimated production cost ceilings	https://archive.org/details/descripodacosta00ferrgoog/page/n25/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Umbellusi_water	5000	5000	reis_per_tonelada	sailing barges	https://archive.org/details/descripodacosta00ferrgoog/page/n25/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	government_water_steamer	10	10	contos_per_year	reported net profit	https://archive.org/details/descripodacosta00ferrgoog/page/n25/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	pilotage	1000	1000	reis_per_half_foot	up to 14 ft	https://archive.org/details/descripodacosta00ferrgoog/page/n40/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	pilotage	1200	1200	reis_per_half_foot	14.5 to 20 ft	https://archive.org/details/descripodacosta00ferrgoog/page/n40/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	pilotage	1500	1500	reis_per_half_foot	20.5 to 28 ft	https://archive.org/details/descripodacosta00ferrgoog/page/n40/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	pilotage_second_entry	50	50	percent_payable	within 30 days	https://archive.org/details/descripodacosta00ferrgoog/page/n40/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	pilotage_regular_lines	75	75	percent_payable	at least monthly; benefits not cumulative	https://archive.org/details/descripodacosta00ferrgoog/page/n40/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	catraio	240	240	reis_per_person	day either direction	https://archive.org/details/descripodacosta00ferrgoog/page/n41/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	catraio_with_half_hour_wait	400	400	reis_per_person	day	https://archive.org/details/descripodacosta00ferrgoog/page/n41/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	catraio_additional_wait	80	80	reis_per_half_hour	day	https://archive.org/details/descripodacosta00ferrgoog/page/n41/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	catraio_baggage	100	100	reis_per_piece	under 0.040 m3	https://archive.org/details/descripodacosta00ferrgoog/page/n41/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	catraio_night_surcharge	50	50	percent_extra	night	https://archive.org/details/descripodacosta00ferrgoog/page/n41/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Transvaal_coal	25s 6d	25s 6d	sterling_per_tonelada	stowed aboard in normal conditions	https://archive.org/details/descripodacosta00ferrgoog/page/n41/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Transvaal_coal	11	11	shillings_per_tonelada	railway wagons in normal conditions	https://archive.org/details/descripodacosta00ferrgoog/page/n41/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	English_coal		63	shillings_per_tonelada	reported high	https://archive.org/details/descripodacosta00ferrgoog/page/n41/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	water	5000	5000	reis_per_m3	ordinary boats	https://archive.org/details/descripodacosta00ferrgoog/page/n42/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	water	3000	3000	reis_per_m3	warships, Catembe steam barge	https://archive.org/details/descripodacosta00ferrgoog/page/n42/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	sand_ballast	6	7	shillings_per_tonelada	delivered aboard by stevedores	https://archive.org/details/descripodacosta00ferrgoog/page/n42/mode/1up

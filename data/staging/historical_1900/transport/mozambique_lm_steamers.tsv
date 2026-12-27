@@ -1,0 +1,12 @@
+task_id	port	period	line	origin_and_calls	days_to_port	onward	source
+cshapes_gw_541	Lourenço Marques	report_1902	Union Line	Southampton, Londres, Lisboa, Madeira, Las Palmas, Santa Helena, Cabo, Natal	34	return; some Beira	https://archive.org/details/descripodacosta00ferrgoog/page/n42/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Castle Line	Londres, Southampton, Lisboa, Madeira, Las Palmas, Santa Helena, Cabo, Natal	34	return; some Beira and Mauricias	https://archive.org/details/descripodacosta00ferrgoog/page/n42/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Deutsch, Ost, Afrika Linie	Hamburgo, Amsterdam, Leixões, Lisboa, Napoles, Port-Said, Suez, Aden, Colonia Alemã, Zanzibar, Moçambique, Beira	42	return; monthly Inhambane, Quilimane, Mombassa, Marselha	https://archive.org/details/descripodacosta00ferrgoog/page/n43/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Chargeurs Réunis	Havre, Bordeaux, Lisboa, Dakar, Cabo	35	Beira and Madagascar; return via original ports and Madeira	https://archive.org/details/descripodacosta00ferrgoog/page/n43/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Aberdeen Line	Londres, Natal	30	return	https://archive.org/details/descripodacosta00ferrgoog/page/n43/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	British India	Bombaim, Seychelles, Zanzibar, Ibo, Moçambique, Beira, Inhambane	28	return	https://archive.org/details/descripodacosta00ferrgoog/page/n43/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Natal Direct Line	Londres, Portland, Las Palmas, Natal	30	India, China, Japão, Londres	https://archive.org/details/descripodacosta00ferrgoog/page/n43/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	British Colonial	Londres, Amsterdam, Darmouth, Cabo, Natal	38	Beira, Australia, India	https://archive.org/details/descripodacosta00ferrgoog/page/n43/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	American & African	New York, Cabo, Natal	53	Australia, India	https://archive.org/details/descripodacosta00ferrgoog/page/n43/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Clan Line	Liverpool, Glasgow, Tenerif, Cabo, Natal	40	Beira, Mauricias, Ceylão	https://archive.org/details/descripodacosta00ferrgoog/page/n43/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Messageries Maritimes	Madagascar, Moçambique, Beira	15	return	https://archive.org/details/descripodacosta00ferrgoog/page/n43/mode/1up

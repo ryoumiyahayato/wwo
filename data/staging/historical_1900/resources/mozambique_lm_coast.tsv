@@ -1,0 +1,17 @@
+task_id	port	period	place	item	low	high	unit	basis	source
+cshapes_gw_541	Lourenço Marques	report_1902	Tembe mouth	salt_pans				proposal	https://archive.org/details/descripodacosta00ferrgoog/page/n25/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Umbellusi	ford_upstream	9	9	milhas	about; passage at high water	https://archive.org/details/descripodacosta00ferrgoog/page/n25/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Umbellusi	width	75	75	m	above ford, potable	https://archive.org/details/descripodacosta00ferrgoog/page/n25/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Umbellusi	depth	3	3	m	above ford	https://archive.org/details/descripodacosta00ferrgoog/page/n25/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Matolla	mouth_depth		5	m	nearly	https://archive.org/details/descripodacosta00ferrgoog/page/n26/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Ponta Vermelha	height	63	63	m	red rock headland	https://archive.org/details/descripodacosta00ferrgoog/page/n26/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	lower town	wetland				central swamp, nearby Menhoana lagoon	https://archive.org/details/descripodacosta00ferrgoog/page/n44/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	city	wet_season				September through March	https://archive.org/details/descripodacosta00ferrgoog/page/n44/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	city	January_mean_minimum_shade	31.5	31.5	C	approximate, printed minimum disputed	https://archive.org/details/descripodacosta00ferrgoog/page/n44/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	city	other_six_months_mean_maximum_shade	23	23	C	approximate; period as printed	https://archive.org/details/descripodacosta00ferrgoog/page/n44/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	city	July_mean_minimum	10.5	10.5	C	tentative	https://archive.org/details/descripodacosta00ferrgoog/page/n44/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	bay	storm_duration_usual	1.5	1.5	days	occasional three or more days	https://archive.org/details/descripodacosta00ferrgoog/page/n45/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Costa da Calanga	shore_extent	170	170	milhas	approximately to Cabo das Correntes	https://archive.org/details/descripodacosta00ferrgoog/page/n46/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Buembe	lagoon_chain				fresh water, occasional sea incursions reported	https://archive.org/details/descripodacosta00ferrgoog/page/n46/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Limpopo	mouth_width	1500	1500	m	approximate	https://archive.org/details/descripodacosta00ferrgoog/page/n46/mode/1up
+cshapes_gw_541	Lourenço Marques	report_1902	Limpopo	width_upstream		700	m	shortly above mouth	https://archive.org/details/descripodacosta00ferrgoog/page/n46/mode/1up

@@ -1,0 +1,6 @@
+task_id	port	year	scope	vessels	tonnage	consumption_and_transit_reis	of_which_transvaal_transit_reis	source
+cshapes_gw_541	Lourenço Marques	1886	maritime movement, gross tons	64	36500			https://archive.org/details/descripodacosta00ferrgoog/page/n16/mode/1up
+cshapes_gw_541	Lourenço Marques	1892	maritime movement	261	290961			https://archive.org/details/descripodacosta00ferrgoog/page/n16/mode/1up
+cshapes_gw_541	Lourenço Marques	1896	ships delivering cargo	408		9997132285	6894729485	https://archive.org/details/descripodacosta00ferrgoog/page/n16/mode/1up
+cshapes_gw_541	Lourenço Marques	1897	ships delivering cargo	502		15656613850	11809653530	https://archive.org/details/descripodacosta00ferrgoog/page/n16/mode/1up
+cshapes_gw_541	Lourenço Marques	1900	merchant arrivals	313				https://archive.org/details/descripodacosta00ferrgoog/page/n16/mode/1up
