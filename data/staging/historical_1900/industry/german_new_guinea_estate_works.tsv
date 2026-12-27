@@ -1,0 +1,15 @@
+task_id	organization_id	period	asset	status	number	unit	scope	page	source
+cshapes_gw_912	organization:pg_herbertshohe_plantation	1890	station	established	1	station	现址先行设站。	152	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=170
+cshapes_gw_912	organization:pg_herbertshohe_plantation	company_return	drinking_water	in_use	3	wells	Abyssinian井。	152	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=170
+cshapes_gw_912	organization:pg_herbertshohe_plantation	company_return	warehouse	listed	3	units	一座在建。	152	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=170
+cshapes_gw_912	organization:pg_herbertshohe_plantation	company_return	cotton_gin_shed	listed	1	unit	另有棉仓。	152	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=170
+cshapes_gw_912	organization:pg_vunatali	company_return	copra_drying_shed	listed	1	unit	配晒架。	153	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=171
+cshapes_gw_912	organization:pg_ngc_boatyard	company_return	boatbuilding	in_construction			计划以本地木材造船。	153	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=171
+cshapes_gw_912	organization:pg_warangoi_sawmill	1899-11-15	machinery	dispatched			Herzog Johann Albrecht从Friedrich Wilhelmshafen开运锅炉与机械。	156	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=174
+cshapes_gw_912	organization:pg_warangoi_sawmill	postscript	steam_sawmill	working	1	unit	补报已卸货安装投运，未给具体日期。	156	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=174
+cshapes_gw_912	organization:pg_herbertshohe_plantation	1900-04-01	cotton_and_timber_power_plant	listed	1	unit	赫伯茨赫厄。	201	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=219
+cshapes_gw_912	organization:pg_warangoi_sawmill	1900-04-01	steam_sawmill	listed	1	unit	政府年报续载。	201	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=219
+cshapes_gw_912	organization:pg_herbertshohe_plantation	1900-04-01	cotton_sheds	listed	3	units		201	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=219
+cshapes_gw_912	organization:pg_herbertshohe_plantation	1900-04-01	copra_shed	listed	1	unit		202	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=220
+cshapes_gw_912	organization:pg_herbertshohe_plantation	1900-04-01	copra_drying_plant	listed	1	unit		202	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=220
+cshapes_gw_912	organization:pg_herbertshohe_plantation	1900-04-01	warehouses	listed	3	units		202	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=220

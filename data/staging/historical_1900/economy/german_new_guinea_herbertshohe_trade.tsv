@@ -1,0 +1,9 @@
+task_id	organization_id	period	measure	amount	unit	scope	page	source
+cshapes_gw_912	organization:pg_ngc_stores	1897-98	store_turnover	193262	mark	商店营业额。	155	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=173
+cshapes_gw_912	organization:pg_ngc_stores	1898-99	store_turnover	290571	mark	商店营业额。	155	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=173
+cshapes_gw_912	organization:pg_herbertshohe_plantation	company_return	full_bearing_palm_estimated_return	2	mark/palm	原报盛产期单株概数，未乘全园总树数。	155	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=173
+cshapes_gw_912	organization:pg_ngc_herbertshohe	1897-10/1898-10	bartered_copra_export_about	166	t	经理部收购出口。	155	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=173
+cshapes_gw_912	organization:pg_ngc_herbertshohe	1898-12/1899-12	bartered_copra_export_over	270	t	经理部收购出口，数值为严格下限。	155	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=173
+cshapes_gw_912	organization:pg_ngc_herbertshohe	1898-12/1899-12	trepang_export	41.5	t		155	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=173
+cshapes_gw_912	organization:pg_ngc_herbertshohe	1898-12/1899-12	pearlshell_export	3.5	t		155	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=173
+cshapes_gw_912	organization:pg_ngc_herbertshohe	1898-12/1899-12	tortoiseshell_export	566.44	lb		155	https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=173

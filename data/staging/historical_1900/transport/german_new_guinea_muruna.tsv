@@ -1,0 +1,9 @@
+task_id	organization_id	vessel	phase	location	measure	quantity	unit	scope	page	source
+cshapes_gw_912	organization:pg_mouton	Muruna	acquisition	Sydney	reported_size	45	tons	Monrad与Rondahl购入，口径未详。	118	https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=133
+cshapes_gw_912	organization:pg_mouton	Muruna	acquisition	Narooma	approx_gross	50	gross tons	建造地，同船另一口径。	118	https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=133
+cshapes_gw_912	organization:pg_mouton	Muruna	arrival	Kokopo	loaded			悉尼装货，回抵据点。	118	https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=133
+cshapes_gw_912	organization:pg_mouton	Muruna	first	Ontong Java	trading			未能购地，经当地人经办贸易。	118	https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=133
+cshapes_gw_912	organization:pg_mouton	Muruna	subsequent	Greenwich Islands	copra			带回椰干。	119	https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=134
+cshapes_gw_912	organization:pg_mouton	Muruna	subsequent	Gardner	trading			送商人至岛上，注94又作Tabar。	119	https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=134
+cshapes_gw_912	organization:pg_mouton	Muruna	subsequent	Manus	trepang			载回海参。	119	https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=134
+cshapes_gw_912	organization:pg_mouton	Muruna	recruitment	Bougainville	contract	3	years	调船招工，首批赴穆通私人园，期满送回。	119	https://openresearch-repository.anu.edu.au/bitstreams/4d8aa2b2-8752-4a2a-a096-1a811f908289/download#page=134
