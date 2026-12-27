@@ -1,0 +1,27 @@
+task_id	study_admin_id	period	place	subject	value	unit	scope_zh	printed_page	source
+cshapes_gw_571	2226	1890-07-01	German–British boundary	meridian	20	degree_E	南纬22度以南至奥兰治河的分界。旧点19.999°E在界线西侧，网格为2228，不能靠该点分摊水地。	902	https://archive.org/details/mapofafricabytre03hert/page/902/mode/1up
+cshapes_gw_571	6349	1890-07-01	German–British boundary	parallel	22	degree_S	东经20–21度间沿该纬线，旧点在界线上，网格为2228。	902	https://archive.org/details/mapofafricabytre03hert/page/902/mode/1up
+cshapes_gw_565	2227	1890-07-01	German–British boundary	meridian	21	degree_E	北接南纬18度，2227北段在该线西侧，不能沿用南段水源。	902	https://archive.org/details/mapofafricabytre03hert/page/902/mode/1up
+cshapes_gw_565	6348	1897-11	Rietfontein	spring_count	2	springs	雨季前，四月以来没有降雨，此前有牲畜来饮。	317	https://archive.org/details/diekalahariversu00pass/page/317/mode/1up
+cshapes_gw_565	6348	1897-11	Rietfontein	larger_pond_area_approx	2000	m2	同期水面。	317	https://archive.org/details/diekalahariversu00pass/page/317/mode/1up
+cshapes_gw_565	6348	1897-11	Rietfontein	smaller_pond_area_approx	500	m2	同期水面。	317	https://archive.org/details/diekalahariversu00pass/page/317/mode/1up
+cshapes_gw_565	6348	1897-11	Rietfontein	combined_pond_area	2500	m2	两池合计，非田地。	317	https://archive.org/details/diekalahariversu00pass/page/317/mode/1up
+cshapes_gw_565	6348	1897-11	Rietfontein	mean_depth_approx	10	cm	两池平均。	317	https://archive.org/details/diekalahariversu00pass/page/317/mode/1up
+cshapes_gw_565	6348	1897-11	Rietfontein	combined_water_at_least	250	m3	考察者估当时存量，后文100立方米是假设用量。	317	https://archive.org/details/diekalahariversu00pass/page/317/mode/1up
+cshapes_gw_571	2228	1897-11-05	Habakobis	pan_diameter	100	m	季节积水洼地。	354	https://archive.org/details/diekalahariversu00pass/page/354/mode/1up
+cshapes_gw_571	2228	1897-11-05	Habakobis	pan_depth	1–2	m	地形深度，非水深。	354	https://archive.org/details/diekalahariversu00pass/page/354/mode/1up
+cshapes_gw_571	2228	1897-11-05	Habakobis	seasonality			雨期积水，往往留到七月，底部杂砂岩，边沿石灰华。	354	https://archive.org/details/diekalahariversu00pass/page/354/mode/1up
+cshapes_gw_571	6349	1897-11	Habakobis–Olifantskloof	unsuccessful_well			沿途另一大洼地见深井未获水，石样为灰黄钙质页岩，具体井址未定。	354	https://archive.org/details/diekalahariversu00pass/page/354/mode/1up
+cshapes_gw_571	6349	1897-11-06	Habakobis–Olifantskloof	vegetation			沿途深红沙地，灌木带与草地相间，不能断定该狭长区内有牧业。	354	https://archive.org/details/diekalahariversu00pass/page/354/mode/1up
+cshapes_gw_571	2228	1897-11-08	Olifantskloof	spring_pools	2	pools	峡谷北坡泉水汇清凉水池，岸边绿草。	356	https://archive.org/details/diekalahariversu00pass/page/356/mode/1up
+cshapes_gw_571	2228	1897-11-08	Olifantskloof	specular_hematite			峡谷及以东杂砂岩夹镜铁矿片，石英脉亦见，未载开采。	356	https://archive.org/details/diekalahariversu00pass/page/356/mode/1up
+cshapes_gw_565	2227	1897-11-08	Olifantskloof–Sandfontein	vegetation			疏灌丛、草地和芦荟，按途中所见，不认为是耕地。	357	https://archive.org/details/diekalahariversu00pass/page/357/mode/1up
+cshapes_gw_565	2227	1897-11-08	Sandfontein	channel_width	20–30	m	河床宽，非水面宽。	357	https://archive.org/details/diekalahariversu00pass/page/357/mode/1up
+cshapes_gw_565	2227	1897-11-08	Sandfontein	waterholes			河床西侧泉坑位于钙质胶结砾层，上覆阶梯状石灰华。	357	https://archive.org/details/diekalahariversu00pass/page/357/mode/1up
+cshapes_gw_565	2227	1897-11-08	Sandfontein	second_water_source			上游谷地收窄，接近高原边缘另有水点。	357	https://archive.org/details/diekalahariversu00pass/page/357/mode/1up
+cshapes_gw_565	2227	1897-11-08	Sandfontein	river_system			据 Pieter Ssebicho，此溪与 Olifantskloof 一同构成 Okwa 源流。	357	https://archive.org/details/diekalahariversu00pass/page/357/mode/1up
+cshapes_gw_565	2227	1897-11-09	Sandfontein westward	surface			先向南再折西，杂砂岩露头后约半小时进入深红沙砾。	357	https://archive.org/details/diekalahariversu00pass/page/357/mode/1up
+cshapes_gw_565	2227	1897-11-09	Sandfontein–Dabis	iron_sandstone			途中洼地有多孔褐铁砂岩块，作者判为古红土层，未见采矿记载，区界待定。	358	https://archive.org/details/diekalahariversu00pass/page/358/mode/1up
+cshapes_gw_565	6348	1897-11-09	Dabis	largest_channel_width	80	m	最宽汊道有多处沙洲，调查时干涸。	358	https://archive.org/details/diekalahariversu00pass/page/358/mode/1up
+cshapes_gw_565	6348	1897-11-09	Dabis	largest_channel_depth_approx	4	m	地形深度，非水深。	358	https://archive.org/details/diekalahariversu00pass/page/358/mode/1up
+cshapes_gw_565	2227	1897-11	Sandfontein–Dabis	drainage_divide			作者推测两地间深沙带隔开大西洋流域及内流盆地。	365	https://archive.org/details/diekalahariversu00pass/page/365/mode/1up

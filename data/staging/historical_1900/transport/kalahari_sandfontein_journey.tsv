@@ -1,0 +1,9 @@
+task_id	study_admin_id	period	place	subject	value	unit	scope_zh	printed_page	source
+cshapes_gw_565	6348	1897-11	Rietfontein	post_abandoned			驻兵受热病及供给困难影响，作者抵达前已撤。	20	https://archive.org/details/diekalahariversu00pass/page/20/mode/1up
+cshapes_gw_565	6348	1897-11	Rietfontein	provisions			此前驻兵获当地桑人供水及鸵鸟蛋。	20	https://archive.org/details/diekalahariversu00pass/page/20/mode/1up
+cshapes_gw_571	6349	1897-11-05	Rietfontein–Olifantskloof	distance	80	km	旱季末，出发时预计途中无水。	353	https://archive.org/details/diekalahariversu00pass/page/353/mode/1up
+cshapes_gw_571	6349	1897-11-05	Rietfontein–Olifantskloof	pack_donkeys	2	head	作者及赶牲口的 Hendrik 骑马。	353	https://archive.org/details/diekalahariversu00pass/page/353/mode/1up
+cshapes_gw_571	6349	1897-11-05	Rietfontein–Olifantskloof	day_distance	37	km	至当晚第二次停歇，非定期驿程。	354	https://archive.org/details/diekalahariversu00pass/page/354/mode/1up
+cshapes_gw_571	6349	1897-11-07	Olifantskloof	arrival_hour	3	hour	从5日下午起赶路，7日凌晨抵达。	20	https://archive.org/details/diekalahariversu00pass/page/20/mode/1up
+cshapes_gw_571	2226	1897-11	Olifantskloof–upper Epukiro	distance_to_water_estimate	80–90	km	返程所遇赫雷罗人称首个水源相隔两个长日程，未能确定经过2226。	357	https://archive.org/details/diekalahariversu00pass/page/357/mode/1up
+cshapes_gw_565	2227	1897-11-09	Sandfontein	departure	07:09	local_time	由水源启程向南，随后折西。	357	https://archive.org/details/diekalahariversu00pass/page/357/mode/1up

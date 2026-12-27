@@ -1,0 +1,13 @@
+task_id	study_admin_id	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	source
+cshapes_gw_565	2227	3353313	Sandfontein	FRM	19.98098	-22.25183	2227;9424	近今博茨瓦纳边界的同名农场点，仅用于寻找谷口，不作1897年农场。	https://www.geonames.org/3353313/
+cshapes_gw_565	2227	3353311	Sandfonteinrivier	STMI	19.99626	-22.31739	2227;9424	同名间歇水道，配合农场点定河谷，未精确到泉眼。	https://www.geonames.org/3353311/
+cshapes_gw_565	2227	3358226	Buitepos	PPL	19.9931	-22.28148	2227;9424	今边境聚落参照。	https://www.geonames.org/3358226/
+cshapes_gw_565	2227	3355826	Kwaraghas	STMI	19.9824	-22.34451	2227;9424	邻近间歇河道，不认作同一处水源。	https://www.geonames.org/3355826/
+cshapes_gw_565	2227	13037573	Leeudrink	PPL	20.99058	-21.80637	2227;9424	北段近东经21度的今地名，与西段水源分开。	https://www.geonames.org/13037573/
+cshapes_gw_571	2226	933192	Olifants Kloof	PPL	20.08333	-22.18333	2228;9426	奥利凡茨峡谷同名聚落，落在邻区2228。	https://www.geonames.org/933192/
+cshapes_gw_571	2226	933578	Kuli	PPL	20.06667	-23.05	2228;9426	原采样点东侧的库利，未识别为1897年考察地。	https://www.geonames.org/933578/
+cshapes_gw_571	6349	876900	Rietfontein	PPL	20.90945	-21.90912	6348;9424	边界北侧 Rietfontein，同名旧堡区域，另区6348。	https://www.geonames.org/876900/
+cshapes_gw_571	6349	933733	Habakobis	WTRH	20.63333	-22.05	2228;9426	今 Habakobis 水点，南纬22度以南，非6349区内蓄水池。	https://www.geonames.org/933733/
+cshapes_gw_571	6349	933616	Klein Habakobis	WTRH	20.48333	-22.05	2228;9426	同名小水点，不以其坐标替代前点。	https://www.geonames.org/933616/
+cshapes_gw_565	2227	3358089	Dabis	FRM	19.74371	-22.38388	6348;9424	Dabis 当前农场地名，另区6348，不能给1897年河床直接赋点。	https://www.geonames.org/3358089/
+cshapes_gw_565	2227	3352937	Stampriet	FRM	19.50212	-22.50443	6348;9424	Stampriet 地名，限本路线附近，非南部同名城镇。	https://www.geonames.org/3352937/
