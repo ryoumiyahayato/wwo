@@ -1,0 +1,35 @@
+task_id	year	flow	series	category	USD	printed_page	source
+congo_free_state	1896	imports	annual_table	total	2963699	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1896	exports	annual_table	total	2413784	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1897	imports	annual_table	total	4316586	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1897	exports	annual_table	total	2949099	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1898	imports	annual_table	total	4491780	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1898	exports	annual_table	total	4316586	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	imports	annual_table	total	4345785	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	annual_table	total	7022360	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	imports	by_country	Belgium	3036696	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	imports	by_country	United Kingdom	569381	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	imports	by_country	Germany	262791	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	imports	by_country	Netherlands	170328	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	imports	by_country	France	82730	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	imports	by_country	Italy	53532	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	imports	by_country	Portugal and Portuguese colonies	102197	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	imports	by_country	Other countries	68130	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	imports	by_country	total	4345785	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	by_country	Belgium	6302118	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	by_country	Netherlands	321188	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	by_country	Portugal and Portuguese colonies	296857	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	by_country	United Kingdom	53532	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	by_country	Other countries	48865	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	by_country	total	7022660	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	principal_goods	rubber	5469946	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	principal_goods	ivory	1133895	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	principal_goods	palm nuts	253058	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1899	exports	principal_goods	palm oil	141129	130	https://archive.org/details/commercialrelat14unkngoog/page/n140/mode/1up
+congo_free_state	1887	exports	rubber_series	rubber	24333	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+congo_free_state	1890	exports	rubber_series	rubber	107063	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+congo_free_state	1893	exports	rubber_series	rubber	189794	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+congo_free_state	1896	exports	rubber_series	rubber	1279890	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+congo_free_state	1897	exports	rubber_series	rubber	1615678	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+congo_free_state	1898	exports	rubber_series	rubber	3085361	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+congo_free_state	1899	exports	rubber_series	rubber	5469946	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up

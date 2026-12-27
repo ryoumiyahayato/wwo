@@ -1,0 +1,8 @@
+task_id	reporter	period	reporting_area	flow	scope	value_USD	qualifier	printed_page	source
+republic_of_liberia	Spurgeon	1899	Liberia	imports	total	886390	reported	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+republic_of_liberia	Spurgeon	1896-97	Liberia	exports	total	689000	reported	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+republic_of_liberia	Spurgeon	1899	Monrovia	imports	dutiable	146823	reported	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+republic_of_liberia	Spurgeon	1899	Monrovia	imports	dutiable_from_US	700	about	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+republic_of_liberia	Spurgeon	six_months_to_1899-09-30	Robertsport	imports	total	9516	reported	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+republic_of_liberia	US Treasury	1899	United States	exports	to_Liberia	16545	mirror	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
+republic_of_liberia	US Treasury	1899	United States	imports	from_Liberia	5970	mirror	131	https://archive.org/details/commercialrelat14unkngoog/page/n141/mode/1up
