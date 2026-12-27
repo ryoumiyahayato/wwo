@@ -1,0 +1,210 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_netherlands",
+  "polity_id": "kingdom_of_netherlands",
+  "sources": {
+    "g983": "https://archive.org/details/almanachdegotha00unse_81/page/983/mode/1up",
+    "pcc": "https://parlement.com/kabinet-pierson-1897-1901",
+    "ehg": "https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Hague,_The",
+    "pna": "https://en.wikipedia.org/wiki/Capital_of_the_Netherlands",
+    "g982": "https://archive.org/details/almanachdegotha00unse_81/page/982/mode/1up",
+    "g981": "https://archive.org/details/almanachdegotha00unse_81/page/981/mode/1up",
+    "g984": "https://archive.org/details/almanachdegotha00unse_81/page/984/mode/1up",
+    "pcp": "https://parlement.com/biografie/mr-ng-pierson",
+    "pcb": "https://parlement.com/biografie/mr-wh-de-beaufort-0",
+    "pcl": "https://parlement.com/biografie/mr-pwa-cort-van-der-linden",
+    "pcg": "https://parlement.com/biografie/mrdr-h-hendrik-goeman-borgesius",
+    "pcr": "https://parlement.com/biografie/jhr-ja-roell",
+    "pce": "https://parlement.com/biografie/k-eland",
+    "pcw": "https://parlement.com/biografie/dr-c-lely",
+    "pck": "https://parlement.com/biografie/jth-cremer",
+    "g985": "https://archive.org/details/almanachdegotha00unse_81/page/985/mode/1up"
+  },
+  "reference_scope_zh": "《哥达年鉴》1900年版g加页码对照荷兰议会资料库Parlement.com内阁及各部长传记。海牙为实际政府驻地。八部职官按1900年元旦，议会、国务委员会及名誉国务大臣不列入部长班子。",
+  "organizations": [
+    {
+      "organization_id": "organization:gov_kingdom_of_netherlands",
+      "name_zh": "尼德兰王国政府",
+      "name_original": "Kabinet-Pierson",
+      "kind": "national_government",
+      "scope_zh": "1897年7月27日就职。内阁由八名大臣组成。阿姆斯特丹为首都定位，内阁与议会在海牙。",
+      "source_ids": [
+        "g983",
+        "pcc",
+        "ehg",
+        "pna"
+      ],
+      "seat_original": "’s-Gravenhage",
+      "registered_anchor_id": "hub:kingdom_of_netherlands:amsterdam",
+      "chair_person_id": "person:historical_nicolaas_pierson"
+    },
+    {
+      "organization_id": "organization:nl_raad_van_state",
+      "name_zh": "荷兰国务委员会",
+      "name_original": "Raad van State",
+      "kind": "council_of_state",
+      "scope_zh": "女王任主席，副主席为W. M. Schorer。与八部大臣会议和国务大臣荣衔分列。",
+      "source_ids": [
+        "g983",
+        "ehg"
+      ],
+      "chair_person_id": "person:historical_wilhelmina"
+    },
+    {
+      "organization_id": "organization:nl_eerste_kamer",
+      "name_zh": "荷兰议会上院",
+      "name_original": "Eerste Kamer der Staten-Generaal",
+      "kind": "upper_house",
+      "scope_zh": "各省议会选举50名议员，任期九年，每三年改选三分之一。1899至1900会期议长A. van Naamen van Eemnes。",
+      "source_ids": [
+        "g982",
+        "g983",
+        "ehg",
+        "g981"
+      ]
+    },
+    {
+      "organization_id": "organization:nl_tweede_kamer",
+      "name_zh": "荷兰议会下院",
+      "name_original": "Tweede Kamer der Staten-Generaal",
+      "kind": "lower_house",
+      "scope_zh": "100名议员，直接选举，任期四年。1899至1900会期议长J. G. Gleichman。",
+      "source_ids": [
+        "g982",
+        "g983",
+        "ehg"
+      ]
+    },
+    {
+      "organization_id": "organization:nederlandsche_bank",
+      "name_zh": "荷兰银行",
+      "name_original": "De Nederlandsche Bank",
+      "kind": "bank",
+      "scope_zh": "1900年名录记N. P. van den Berg任行长。皮尔松曾于1885至1891年任行长，与1864至1868年主持苏里南银行阿姆斯特丹机构分开。",
+      "source_ids": [
+        "g984",
+        "pcp"
+      ]
+    },
+    {
+      "organization_id": "organization:nl_financien",
+      "name_zh": "荷兰财政部",
+      "name_original": "Ministerie van Financiën",
+      "kind": "ministry",
+      "scope_zh": "国库、直接税与消费税、地产登记、国债和铸币事务。",
+      "source_ids": [
+        "g983",
+        "pcp",
+        "pcc",
+        "g984"
+      ],
+      "head_person_id": "person:historical_nicolaas_pierson",
+      "parent_organization_id": "organization:gov_kingdom_of_netherlands"
+    },
+    {
+      "organization_id": "organization:nl_buitenlandse_zaken",
+      "name_zh": "荷兰外交部",
+      "name_original": "Ministerie van Buitenlandse Zaken",
+      "kind": "ministry",
+      "scope_zh": "政治、商业、财务、秘书等处，另列外交与领事考试委员会。",
+      "source_ids": [
+        "g983",
+        "pcb",
+        "pcc"
+      ],
+      "head_person_id": "person:historical_willem_beaufort",
+      "parent_organization_id": "organization:gov_kingdom_of_netherlands"
+    },
+    {
+      "organization_id": "organization:nl_justitie",
+      "name_zh": "荷兰司法部",
+      "name_original": "Ministerie van Justitie",
+      "kind": "ministry",
+      "scope_zh": "民商法、公法、国际法、刑法、监狱与会计。",
+      "source_ids": [
+        "g983",
+        "pcl",
+        "pcc"
+      ],
+      "head_person_id": "person:historical_pieter_cort_van_der_linden",
+      "parent_organization_id": "organization:gov_kingdom_of_netherlands"
+    },
+    {
+      "organization_id": "organization:nl_binnenlandse_zaken",
+      "name_zh": "荷兰内政部",
+      "name_original": "Ministerie van Binnenlandse Zaken",
+      "kind": "ministry",
+      "scope_zh": "地方行政、国民兵和民团、教育、艺术科学、卫生、农业。",
+      "source_ids": [
+        "g983",
+        "pcg",
+        "pcc",
+        "g984"
+      ],
+      "head_person_id": "person:historical_hendrik_goeman_borgesius",
+      "parent_organization_id": "organization:gov_kingdom_of_netherlands"
+    },
+    {
+      "organization_id": "organization:nl_marine",
+      "name_zh": "荷兰海军部",
+      "name_original": "Ministerie van Marine",
+      "kind": "ministry",
+      "scope_zh": "造舰、人事、薪给补给、引航、水道测量与会计。",
+      "source_ids": [
+        "g983",
+        "pcr",
+        "pcc",
+        "g984"
+      ],
+      "head_person_id": "person:historical_jacob_alexander_roell",
+      "parent_organization_id": "organization:gov_kingdom_of_netherlands"
+    },
+    {
+      "organization_id": "organization:nl_oorlog",
+      "name_zh": "荷兰陆军部",
+      "name_original": "Ministerie van Oorlog",
+      "kind": "ministry",
+      "scope_zh": "总参谋、人事、炮兵、工兵、军需、民兵、军事行政与档案。",
+      "source_ids": [
+        "g983",
+        "pce",
+        "pcc",
+        "g984"
+      ],
+      "head_person_id": "person:historical_kornelis_eland",
+      "parent_organization_id": "organization:gov_kingdom_of_netherlands"
+    },
+    {
+      "organization_id": "organization:nl_waterstaat_handel_nijverheid",
+      "name_zh": "荷兰水利商业及工业部",
+      "name_original": "Ministerie van Waterstaat, Handel en Nijverheid",
+      "kind": "ministry",
+      "scope_zh": "水利公共工程、商业和工业、劳动与工厂、会计。",
+      "source_ids": [
+        "g983",
+        "pcw",
+        "pcc",
+        "g984"
+      ],
+      "head_person_id": "person:historical_cornelis_lely",
+      "parent_organization_id": "organization:gov_kingdom_of_netherlands"
+    },
+    {
+      "organization_id": "organization:nl_kolonien",
+      "name_zh": "荷兰殖民地部",
+      "name_original": "Ministerie van Koloniën",
+      "kind": "ministry",
+      "scope_zh": "分管司法教育宗教实业海军、财政人事、内政公共工程及西印度事务。",
+      "source_ids": [
+        "g983",
+        "pck",
+        "pcc",
+        "g984",
+        "g985"
+      ],
+      "head_person_id": "person:historical_jacob_theodoor_cremer",
+      "parent_organization_id": "organization:gov_kingdom_of_netherlands"
+    }
+  ]
+}

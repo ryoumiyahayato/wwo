@@ -4271,6 +4271,30 @@
         "name_zh": "威廉·亨德里克·德·博福特",
         "title_zh": "外交大臣"
       },
+      "person:historical_pieter_cort_van_der_linden": {
+        "name_zh": "彼得·科尔特·范德林登",
+        "title_zh": "司法大臣"
+      },
+      "person:historical_hendrik_goeman_borgesius": {
+        "name_zh": "亨德里克·胡曼·博尔赫修斯",
+        "title_zh": "内政大臣"
+      },
+      "person:historical_jacob_alexander_roell": {
+        "name_zh": "雅各布·亚历山大·鲁埃尔",
+        "title_zh": "海军大臣"
+      },
+      "person:historical_kornelis_eland": {
+        "name_zh": "科尔内利斯·埃兰",
+        "title_zh": "陆军大臣"
+      },
+      "person:historical_cornelis_lely": {
+        "name_zh": "科内利斯·莱利",
+        "title_zh": "水利商业及工业大臣"
+      },
+      "person:historical_jacob_theodoor_cremer": {
+        "name_zh": "雅各布·特奥多尔·克雷默",
+        "title_zh": "殖民地大臣"
+      },
       "person:historical_adolphe_luxembourg": {
         "name_zh": "阿道夫",
         "title_zh": "卢森堡大公"

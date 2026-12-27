@@ -1,0 +1,123 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_netherlands",
+  "polity_id": "kingdom_of_netherlands",
+  "sources": {
+    "g983": "https://archive.org/details/almanachdegotha00unse_81/page/983/mode/1up",
+    "pcp": "https://parlement.com/biografie/mr-ng-pierson",
+    "pcc": "https://parlement.com/kabinet-pierson-1897-1901",
+    "pcr": "https://parlement.com/biografie/jhr-ja-roell",
+    "pce": "https://parlement.com/biografie/k-eland",
+    "pcg": "https://parlement.com/biografie/mrdr-h-hendrik-goeman-borgesius",
+    "pcl": "https://parlement.com/biografie/mr-pwa-cort-van-der-linden",
+    "pcw": "https://parlement.com/biografie/dr-c-lely",
+    "pck": "https://parlement.com/biografie/jth-cremer"
+  },
+  "reference_scope_zh": "《哥达年鉴》1900年版g加页码对照荷兰议会资料库Parlement.com内阁及各部长传记。海牙为实际政府驻地。八部职官按1900年元旦，议会、国务委员会及名誉国务大臣不列入部长班子。",
+  "records": [
+    {
+      "record_id": "history:nl_pierson_cabinet",
+      "name_zh": "皮尔松内阁就职",
+      "date": "1897-07-27",
+      "organization_ids": [
+        "organization:gov_kingdom_of_netherlands"
+      ],
+      "person_ids": [
+        "person:historical_nicolaas_pierson"
+      ],
+      "scope_zh": "年鉴以7月26日标内阁，皮尔松财政大臣任命亦为26日。大臣于27日向摄政埃玛宣誓，主席职从28日起算。",
+      "source_ids": [
+        "g983",
+        "pcp",
+        "pcc"
+      ]
+    },
+    {
+      "record_id": "history:nl_roell_navy",
+      "name_zh": "荷兰海军大臣交接",
+      "date": "1898-01-12",
+      "organization_ids": [
+        "organization:nl_marine"
+      ],
+      "person_ids": [
+        "person:historical_jacob_alexander_roell",
+        "person:historical_kornelis_eland"
+      ],
+      "scope_zh": "鲁埃尔接任，陆军大臣埃兰结束兼代。",
+      "source_ids": [
+        "pcr",
+        "pce",
+        "pcc"
+      ]
+    },
+    {
+      "record_id": "history:nl_oorlogswet",
+      "name_zh": "荷兰战争法",
+      "date": "1899",
+      "organization_ids": [
+        "organization:nl_oorlog",
+        "organization:nl_justitie",
+        "organization:nl_binnenlandse_zaken"
+      ],
+      "person_ids": [
+        "person:historical_kornelis_eland",
+        "person:historical_pieter_cort_van_der_linden",
+        "person:historical_hendrik_goeman_borgesius"
+      ],
+      "scope_zh": "三位大臣共同推动落实宪法第187条的立法，区分战争与戒严状态。",
+      "source_ids": [
+        "pcg",
+        "pcl"
+      ]
+    },
+    {
+      "record_id": "history:nl_tolls",
+      "name_zh": "国家征收的通行费立法",
+      "date": "1899",
+      "organization_ids": [
+        "organization:nl_financien",
+        "organization:nl_waterstaat_handel_nijverheid"
+      ],
+      "person_ids": [
+        "person:historical_nicolaas_pierson",
+        "person:historical_cornelis_lely"
+      ],
+      "scope_zh": "财政与水利大臣共同推动取消公路、水路、桥梁及船闸国家收费的立法，未据此认定地方收费同时消失。",
+      "source_ids": [
+        "pcp",
+        "pcw"
+      ]
+    },
+    {
+      "record_id": "history:nl_noordzeekanaal",
+      "name_zh": "北海运河改善立法",
+      "date": "1899",
+      "organization_ids": [
+        "organization:nl_waterstaat_handel_nijverheid"
+      ],
+      "person_ids": [
+        "person:historical_cornelis_lely"
+      ],
+      "scope_zh": "莱利推动改善北海运河的法律，非工程竣工。",
+      "source_ids": [
+        "pcw"
+      ]
+    },
+    {
+      "record_id": "history:nl_indische_mijnwet",
+      "name_zh": "荷印矿业立法",
+      "date": "1899",
+      "organization_ids": [
+        "organization:nl_kolonien"
+      ],
+      "person_ids": [
+        "person:historical_jacob_theodoor_cremer"
+      ],
+      "scope_zh": "克雷默推动荷印矿业法，规定私人取得政府特许的开采途径。立法年份与实施、个别矿权授予分开。",
+      "source_ids": [
+        "pck"
+      ]
+    }
+  ]
+}

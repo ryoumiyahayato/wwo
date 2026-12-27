@@ -1347,7 +1347,7 @@
       "organization_name": "尼德兰王国政府",
       "seat": "hub:kingdom_of_netherlands:amsterdam",
       "district": "modern_admin1_fallback:NLD-3486:kingdom_of_netherlands",
-      "source": "https://en.wikipedia.org/wiki/Wilhelmina_of_the_Netherlands ; https://en.wikipedia.org/wiki/Nicolaas_Pierson ; https://en.wikipedia.org/wiki/Willem_Hendrik_de_Beaufort",
+      "source": "https://en.wikipedia.org/wiki/Wilhelmina_of_the_Netherlands ; https://en.wikipedia.org/wiki/Nicolaas_Pierson ; https://en.wikipedia.org/wiki/Willem_Hendrik_de_Beaufort ; https://archive.org/details/almanachdegotha00unse_81/page/983/mode/1up ; https://parlement.com/kabinet-pierson-1897-1901 ; https://parlement.com/biografie/mr-ng-pierson ; https://parlement.com/biografie/mr-wh-de-beaufort-0 ; https://parlement.com/biografie/mr-pwa-cort-van-der-linden ; https://parlement.com/biografie/mrdr-h-hendrik-goeman-borgesius ; https://parlement.com/biografie/k-eland ; https://parlement.com/biografie/jhr-ja-roell ; https://parlement.com/biografie/dr-c-lely ; https://parlement.com/biografie/jth-cremer ; https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Hague,_The",
       "members": [
         {
           "person": "person:historical_wilhelmina",
@@ -1369,6 +1369,48 @@
           "birth_year": 1845,
           "sex": "male",
           "title": "外交大臣"
+        },
+        {
+          "person": "person:historical_pieter_cort_van_der_linden",
+          "name": "彼得·科尔特·范德林登",
+          "birth_year": 1846,
+          "sex": "male",
+          "title": "司法大臣"
+        },
+        {
+          "person": "person:historical_hendrik_goeman_borgesius",
+          "name": "亨德里克·胡曼·博尔赫修斯",
+          "birth_year": 1847,
+          "sex": "male",
+          "title": "内政大臣"
+        },
+        {
+          "person": "person:historical_jacob_alexander_roell",
+          "name": "雅各布·亚历山大·鲁埃尔",
+          "birth_year": 1838,
+          "sex": "male",
+          "title": "海军大臣"
+        },
+        {
+          "person": "person:historical_kornelis_eland",
+          "name": "科尔内利斯·埃兰",
+          "birth_year": 1838,
+          "sex": "male",
+          "title": "陆军大臣"
+        },
+        {
+          "person": "person:historical_cornelis_lely",
+          "name": "科内利斯·莱利",
+          "birth_year": 1854,
+          "sex": "male",
+          "title": "水利商业及工业大臣"
+        },
+        {
+          "person": "person:historical_jacob_theodoor_cremer",
+          "name": "雅各布·特奥多尔·克雷默",
+          "birth_year": 1847,
+          "sex": "male",
+          "title": "殖民地大臣"
         }
       ],
       "residence_pool": "nl1899_pv2700"

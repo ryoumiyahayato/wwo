@@ -445,3 +445,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `java_schools_press.json` 四表新增目录17键，包括主体11、校内分部及实验室3、基金3。新增人物7含已故1，技术4、沿革3。回补 `batavia_genootschap.json` 人物3处学校或官署关联、科技2处原键关联及出版信息。目录累计845键，主体491、附属和场所287、其他67。人物623键，技术398、沿革331。
 
 [附录O](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n328/mode/1up)按五年制中学分校列正式生、旁听及单科、女生与毕业考试。[正文第96页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n103/mode/1up)与附表的女生数相差2。乙部、女校与夜校另列。印厂决算见次卷东印度篇 Landsdrukkerij。词典[卷二](https://archive.org/details/kawibalineeschn02tuukgoog)题名页1899，[卷三](https://archive.org/details/kawibalineeschn01tuukgoog)布兰德斯的序署1900年12月，题名页1901。莱顿收藏指引正文及书目与[荷语传记](https://nl.wikipedia.org/wiki/Herman_Neubronner_van_der_Tuuk)同取原编者卒于1894年，馆方传记末句有异文。
+
+### C38　荷兰皮尔松内阁
+
+正式政府原有威廉明娜、皮尔松和德博福特，补司法、内政、海军、陆军、水利商业及工业、殖民地六位大臣。复工以来正式名簿新增18人。原三人、阿姆斯特丹定位和人员池不动。[政府及议会实际驻海牙](https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Hague,_The)。`netherlands_pierson.json` 三表新增13个主体目录键，含正式政府及经济表荷兰银行原键。九人均与正式人物对应，其中六人为本批新增，三人沿用。另列六项沿革。
+
+[1900年年鉴第983页](https://archive.org/details/almanachdegotha00unse_81/page/983/mode/1up)以1897年7月26日为题。[内阁条](https://parlement.com/kabinet-pierson-1897-1901)明确27日宣誓，皮尔松28日起兼任大臣会议主席。陆军大臣埃兰曾兼代海军至1898年1月12日，此后由前内阁主席的兄弟雅各布·亚历山大·鲁埃尔出任海军大臣。议会、国务委员会和名誉国务大臣不列入八部。
