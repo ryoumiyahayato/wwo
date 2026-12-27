@@ -653,3 +653,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `nanyang.json` 组织、人物、里程碑、技术四表增4个主体、1个开局后附属班、4档、8事件、2项电报应用。累计1317键，主体722、附属与场所507、其他88。人物810，技术492，事件468，军事278。
 
 [交大校史](https://web.archive.org/web/20111109133459/http://jdxiaoshi.sjtu.edu.cn/szdjwz_view.jsp?id=2)区分1896年拟设两馆经费与谕旨。[海关报告印505](https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=302)记学校1897年9月开学与轮电两局各年拨五万两，和早先两馆合计十万两提议分列。按[商录](https://archive.org/details/directorychina1900/page/n277/mode/1up)区分督办、总理和监院。福开森1902年博士学位与[战乱中设班](https://sjtuhistory.sjtu.edu.cn/info/1011/1464.htm)均后置。津沪电报竣工与营业保留原记农历日次。
+
+### C72　经正女学与电报沪局
+
+`jingzheng.json` 组织、人物、里程碑、技术四表增3个主体、2个分支、3人、5事件及1项技术训练与运营。累计1322键，主体725、附属与场所509、其他88。人物813，技术493，事件473，军事278。
+
+[刘广京《商人与经世》](https://web.archive.org/web/20200823161628/http://www.mh.sinica.edu.tw/MHDocument/Publication/Publication_592.pdf#page=32)与[上海职业技术教育志](https://web.archive.org/web/20190420082201/http://www.shtong.gov.cn/newsite/node2/node2245/node76660/node76666/node76697/node78789/userobject1ai95727.html)对照。总局与沪局、经正集与女学校分列。经正女学总校和时化分校停办有时间差，开学日公历异说存于候选。1900年1月24日立储与其后经元善等联署不混为一日。

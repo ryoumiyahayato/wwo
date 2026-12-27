@@ -1,0 +1,92 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qjxcr1": "https://web.archive.org/web/20190420082201/http://www.shtong.gov.cn/newsite/node2/node2245/node76660/node76666/node76697/node78789/userobject1ai95727.html",
+    "qjxc": "https://zh.wikipedia.org/wiki/%E7%BB%8F%E6%AD%A3%E5%A5%B3%E5%AD%A6",
+    "qjyr1": "https://web.archive.org/web/20200823161628/http://www.mh.sinica.edu.tw/MHDocument/Publication/Publication_592.pdf",
+    "dcn302": "https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=302",
+    "qtelr1": "https://web.archive.org/web/20161001205119/http://www.shtong.gov.cn/newsite/node2/node2245/node67155/node67164/node67228/node67247/userobject1ai63821.html",
+    "d213": "https://archive.org/details/directorychina1900/page/213/mode/1up",
+    "qjy": "https://zh.wikipedia.org/wiki/%E7%BB%8F%E5%85%83%E5%96%84"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。qjyr1 是刘广京《商人与经世》，近代中国史研究通讯第六期印23至37，重点印30至37；qjxcr1 为《上海职业技术教育志》第一篇第二章第三节。总、分校，校董与入学者，筹设与开课分列。",
+  "organizations": [
+    {
+      "organization_id": "organization:cn_jingzheng_girls",
+      "name_zh": "上海经正女学",
+      "name_original": "經正女學",
+      "kind": "girls_school",
+      "source_ids": [
+        "qjxcr1",
+        "qjxc",
+        "qjyr1",
+        "dcn302"
+      ],
+      "seat_zh": "上海斜桥南桂墅里",
+      "aliases": [
+        "中國女學堂",
+        "中國女學會書塾",
+        "經正女塾"
+      ],
+      "founder_id": "person:historical_cn_jing_yuanshan",
+      "scope_zh": "董事分内外，女眷和康同薇等任内董，严信厚、郑观应、康广仁、梁启超、陈季同等被推为外董。开学时20余学生，招生年龄8至15岁，低龄略识字，12岁以上要求能读浅近信札。",
+      "opening_status_zh": "地方志列总校1899年停办。研究引经元善文书称庚子春仍有三名教习继续上课，未明哪一校。海关印505页转引艾约瑟称兵工厂附近女学停办，未区分分校。"
+    },
+    {
+      "organization_id": "organization:cn_shihua_branch",
+      "name_zh": "经正女学时化分校",
+      "name_original": "時化分校",
+      "kind": "school_branch",
+      "source_ids": [
+        "qjxcr1",
+        "qjyr1"
+      ],
+      "parent_organization_id": "organization:cn_jingzheng_girls",
+      "seat_zh": "上海城内淘沙场陈公祠居时化堂",
+      "scope_zh": "招收通学生20余名。地方志记总分校合计70余人，不归作分校人数。另筹第二分校无开学凭据。",
+      "later_history_zh": "地方志记1900年停办，月日未记。"
+    },
+    {
+      "organization_id": "organization:cn_telegraphs_shanghai",
+      "name_zh": "上海电报局",
+      "name_original": "上海電報分局",
+      "kind": "telegraph_office",
+      "source_ids": [
+        "qtelr1",
+        "qjyr1",
+        "qjxcr1",
+        "d213"
+      ],
+      "parent_organization_id": "organization:cn_imperial_telegraphs",
+      "scope_zh": "津沪陆线沿线分局之一。总局由天津迁沪前已办事，经元善负责运料、运线、电报生训练和收发。",
+      "manager_id": "person:historical_cn_jing_yuanshan",
+      "identity_scope_zh": "商录上海项标题中国电报局，经理 King Ling-San 拼音与经莲珊相近，仅作检索线索。"
+    },
+    {
+      "organization_id": "organization:cn_renyuan",
+      "name_zh": "仁元钱庄",
+      "name_original": "仁元錢莊",
+      "kind": "money_shop",
+      "source_ids": [
+        "qjyr1",
+        "qjy"
+      ],
+      "scope_zh": "经氏家族在上海营办，经元善承办。未据接手时间推定元旦规模或存续。",
+      "status": "historical_activity"
+    },
+    {
+      "organization_id": "organization:cn_jingzheng_ji",
+      "name_zh": "经正集",
+      "name_original": "經正集",
+      "kind": "meeting_society",
+      "source_ids": [
+        "qjyr1"
+      ],
+      "seat_zh": "上海",
+      "scope_zh": "戊戌年七月，经元善募修陈忠愍公祠，同时立会定期集会，讨论经史、政事，另有阅读报章活动。与经正女学分设。",
+      "founder_id": "person:historical_cn_jing_yuanshan"
+    }
+  ]
+}

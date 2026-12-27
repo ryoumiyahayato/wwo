@@ -1,0 +1,99 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qjyr1": "https://web.archive.org/web/20200823161628/http://www.mh.sinica.edu.tw/MHDocument/Publication/Publication_592.pdf",
+    "qjy": "https://zh.wikipedia.org/wiki/%E7%BB%8F%E5%85%83%E5%96%84",
+    "qjxcr1": "https://web.archive.org/web/20190420082201/http://www.shtong.gov.cn/newsite/node2/node2245/node76660/node76666/node76697/node78789/userobject1ai95727.html",
+    "dcn302": "https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=302",
+    "tjs2": "https://web.archive.org/web/20111109133459/http://jdxiaoshi.sjtu.edu.cn/szdjwz_view.jsp?id=2",
+    "qzym": "https://zh.wikipedia.org/wiki/%E9%83%91%E8%A7%82%E5%BA%94",
+    "qzcc": "https://cbdb.fas.harvard.edu/cbdbapi/person.php?id=0083789&o=json",
+    "qzt": "https://zh.wikipedia.org/wiki/%E5%BA%B7%E5%90%8C%E8%96%87"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。qjyr1 是刘广京《商人与经世》，近代中国史研究通讯第六期印23至37，重点印30至37；qjxcr1 为《上海职业技术教育志》第一篇第二章第三节。总、分校，校董与入学者，筹设与开课分列。",
+  "people": [
+    {
+      "person_id": "person:historical_cn_jing_yuanshan",
+      "name_zh": "经元善",
+      "name_original": "經元善",
+      "opening_office": {
+        "organization_id": "organization:cn_telegraphs_shanghai",
+        "title_zh": "总办",
+        "title_original": "滬局總辦"
+      },
+      "career_to_opening_zh": "浙江上虞人，父在上海经营仁元钱庄。十七岁奉父命学商，未应科举。1877年后参与义赈，曾参与上海机器织布局事务。电报局改商办时认股一万两，主上海局。1897年筹设女学，次年修祠、设经正集。",
+      "source_ids": [
+        "qjyr1",
+        "qjy",
+        "qjxcr1",
+        "dcn302",
+        "tjs2"
+      ],
+      "birth_year_approx": 1840,
+      "death_year": 1903,
+      "aliases": [
+        "莲珊",
+        "莲山",
+        "小莲池山人",
+        "King Yuen-shan"
+      ],
+      "related_organization_ids": [
+        "organization:cn_renyuan",
+        "organization:cn_shanghai_cotton_cloth",
+        "organization:cn_jingzheng_girls",
+        "organization:cn_jingzheng_ji"
+      ],
+      "identity_scope_zh": "地方志称1881年起，刘广京印32及中文传记均作1882年任沪局总办。接手钱庄有1865与约1870两说。经正书院旧屋捐供钟天纬办学另见交大校史。",
+      "later_history_zh": "1900年1月24日立储消息传出后发起反对，遭缉离沪赴澳门。海关引文侧重欠款，未由此判定唯一离沪原因。"
+    },
+    {
+      "person_id": "person:historical_cn_zheng_guanying",
+      "name_zh": "郑观应",
+      "name_original": "鄭觀應",
+      "opening_office": null,
+      "career_to_opening_zh": "广东香山人，幼从父读书，赴沪学商后夜学英语。在宝顺、太古等洋行工作，后参与机器织布局、电报局与招商局。著《盛世危言》，经正女学筹备时被推举为外董。",
+      "source_ids": [
+        "qjyr1",
+        "qjxcr1",
+        "qzym",
+        "qzcc"
+      ],
+      "birth_year": 1842,
+      "aliases": [
+        "正翔",
+        "陶斋",
+        "官應"
+      ],
+      "related_organization_ids": [
+        "organization:cn_shanghai_cotton_cloth",
+        "organization:cn_telegraphs_shanghai",
+        "organization:china_merchants",
+        "organization:cn_jingzheng_girls"
+      ],
+      "identity_scope_zh": "卒年刘广京印24及中文条目作1921，CBDB 83789据清代人物生卒年表15599作1922，未折定。"
+    },
+    {
+      "person_id": "person:historical_cn_kang_tongwei",
+      "name_zh": "康同薇",
+      "name_original": "康同薇",
+      "opening_office": null,
+      "career_to_opening_zh": "康有为长女，字文双，号薇君。为澳门《知新报》撰文，1898年刊《女学利弊说》。经正女学筹设时任内董事。",
+      "source_ids": [
+        "qjxcr1",
+        "qzt"
+      ],
+      "birth_year": 1878,
+      "death_year": 1974,
+      "earlier_offices": [
+        {
+          "organization_id": "organization:cn_jingzheng_girls",
+          "title_zh": "内董事",
+          "title_original": "內董事"
+        }
+      ],
+      "identity_scope_zh": "仅据中文传记记生卒年和文章。未据该条内互异的主笔说法列为报馆负责人。"
+    }
+  ]
+}

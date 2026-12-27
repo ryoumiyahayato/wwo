@@ -1,0 +1,89 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qjxcr1": "https://web.archive.org/web/20190420082201/http://www.shtong.gov.cn/newsite/node2/node2245/node76660/node76666/node76697/node78789/userobject1ai95727.html",
+    "qjxc": "https://zh.wikipedia.org/wiki/%E7%BB%8F%E6%AD%A3%E5%A5%B3%E5%AD%A6",
+    "qjyr1": "https://web.archive.org/web/20200823161628/http://www.mh.sinica.edu.tw/MHDocument/Publication/Publication_592.pdf",
+    "qjy": "https://zh.wikipedia.org/wiki/%E7%BB%8F%E5%85%83%E5%96%84"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。qjyr1 是刘广京《商人与经世》，近代中国史研究通讯第六期印23至37，重点印30至37；qjxcr1 为《上海职业技术教育志》第一篇第二章第三节。总、分校，校董与入学者，筹设与开课分列。",
+  "records": [
+    {
+      "record_id": "history:cn_girls_meetings",
+      "name_zh": "筹办中国女学堂四次集会",
+      "date": "1897-11-15/1897-12-06",
+      "organization_ids": [
+        "organization:cn_jingzheng_girls"
+      ],
+      "scope_zh": "讨论选址、校舍和章程。地方志引12月7日新闻报称末次有122名中外女客到会，属会议出席，不能作会员或学生。",
+      "source_ids": [
+        "qjxcr1"
+      ]
+    },
+    {
+      "record_id": "history:cn_girls_open",
+      "name_zh": "经正女学正式开学",
+      "date": "光绪二十四年四月十二日",
+      "organization_ids": [
+        "organization:cn_jingzheng_girls"
+      ],
+      "scope_zh": "地方志附公历6月13日，中文条目附5月31日。保留双方一致的农历。刘广京作丁酉年十月创办，属筹设较早阶段。",
+      "source_ids": [
+        "qjxcr1",
+        "qjxc",
+        "qjyr1"
+      ],
+      "person_ids": [
+        "person:historical_cn_jing_yuanshan"
+      ]
+    },
+    {
+      "record_id": "history:cn_girls_branch",
+      "name_zh": "时化分校开办",
+      "date": "光绪二十四年九月十七日",
+      "organization_ids": [
+        "organization:cn_jingzheng_girls",
+        "organization:cn_shihua_branch"
+      ],
+      "scope_zh": "地方志附公历1898年10月31日。城内另设通学分校。",
+      "source_ids": [
+        "qjxcr1"
+      ]
+    },
+    {
+      "record_id": "history:cn_jingzheng_society",
+      "name_zh": "经正集开会",
+      "date": "戊戌年七月",
+      "organization_ids": [
+        "organization:cn_jingzheng_ji"
+      ],
+      "scope_zh": "经元善同期倡修陈忠愍公祠，另立经正集。",
+      "source_ids": [
+        "qjyr1"
+      ],
+      "person_ids": [
+        "person:historical_cn_jing_yuanshan"
+      ]
+    },
+    {
+      "record_id": "history:cn_jing_protest",
+      "name_zh": "经元善等通电反对立储",
+      "date": "after_1900-01-24",
+      "organization_ids": [
+        "organization:cn_telegraphs_shanghai"
+      ],
+      "scope_zh": "立储日和其后通电分列。刘广京引经元善文书记一千二百三十一人联署，不能计入电报局雇员。",
+      "source_ids": [
+        "qjyr1",
+        "qjy"
+      ],
+      "person_ids": [
+        "person:historical_cn_jing_yuanshan"
+      ],
+      "after_opening": true,
+      "relation_zh": "电报局总办个人发起，未作局方命令。"
+    }
+  ]
+}

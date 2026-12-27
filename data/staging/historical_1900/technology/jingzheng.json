@@ -1,0 +1,29 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "qing_empire",
+  "sources": {
+    "qjyr1": "https://web.archive.org/web/20200823161628/http://www.mh.sinica.edu.tw/MHDocument/Publication/Publication_592.pdf",
+    "qtelr1": "https://web.archive.org/web/20161001205119/http://www.shtong.gov.cn/newsite/node2/node2245/node67155/node67164/node67228/node67247/userobject1ai63821.html"
+  },
+  "reference_scope_zh": "d 加印页数指1900年版在华商录，dcn 加扫描页数指海关1892至1901年十年报告第一卷。商录反映编印时的归属，未单独证明元旦实到。qjyr1 是刘广京《商人与经世》，近代中国史研究通讯第六期印23至37，重点印30至37；qjxcr1 为《上海职业技术教育志》第一篇第二章第三节。总、分校，校董与入学者，筹设与开课分列。",
+  "records": [
+    {
+      "record_id": "technology:cn_telegraph_training",
+      "name_zh": "沪局线路物料与电报生训练",
+      "date": "from_1882",
+      "stage": "operations_and_training",
+      "organization_ids": [
+        "organization:cn_telegraphs_shanghai"
+      ],
+      "scope_zh": "研究所记总办职责包括运料、运线、训练电报生和收发电报，未由此推学校编制、毕业人数或各地普及率。",
+      "source_ids": [
+        "qjyr1",
+        "qtelr1"
+      ],
+      "person_ids": [
+        "person:historical_cn_jing_yuanshan"
+      ]
+    }
+  ]
+}
