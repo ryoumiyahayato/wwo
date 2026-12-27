@@ -567,3 +567,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 正式政府补5人，细化2人兼管事务。阿尔波因、维拉萨的1897年董事任命复用C56。自恢复政府成员新增30、职衔修订5，另提尔皮茨仅译名。候选 `portugal_cabinet.json` 三表列部7、人5、事件4。累计1204键，主体662、附属与场所465、其他77。人物706，其中正式身份68，技术439，事件392，军事244。
 
 [1900年《哥达年鉴》第1009页](https://archive.org/details/almanachdegotha00unse_81/page/1009/mode/1up)与[葡方政府沿革](https://web.archive.org/web/20130921060507/http://www.iscsp.utl.pt/~cepp/governos_portugueses/rotativismo/jose_luciano_2.htm)对读，首相自1897年兼内政，贝朗自1898年4月掌外交，8月18日另五人接任。布里托工程经历见[人物研究](https://www.academia.edu/1432265/Biografia_do_MOPCI_Elvino_de_Brito)，维拉萨与特莱斯任职另参考葡政治观察站。
+
+### C58　尼亚萨勘察与地方工艺
+
+`nyassa_survey.json` 四表增学会1、沿线生产者合记1、考察队2、人物10、技术12、事件4。累计1208键，主体663、附属与场所465、其他80。人物716，技术451，事件396，军事244。
+
+[科普兰来函](https://archive.org/details/portuguesenyass00edgcgoog/page/n164/mode/1up)记录村庄手艺。[化验表](https://archive.org/details/portuguesenyass00edgcgoog/page/n240/mode/1up)与[总督报告](https://archive.org/details/companhiadenyas00vilhgoog/page/n334/mode/1up)分辨拉里科河淘样、卢里奥河北送验石英及后续勘探。铁路桥位均为勘察，电报材料按发运记录。

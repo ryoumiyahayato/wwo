@@ -1,0 +1,272 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mpn163": "https://archive.org/details/portuguesenyass00edgcgoog/page/n163/mode/1up",
+    "mpn164": "https://archive.org/details/portuguesenyass00edgcgoog/page/n164/mode/1up",
+    "mpn": "https://archive.org/details/portuguesenyass00edgcgoog",
+    "mn334": "https://archive.org/details/companhiadenyas00vilhgoog/page/n334/mode/1up",
+    "mpn240": "https://archive.org/details/portuguesenyass00edgcgoog/page/n240/mode/1up",
+    "mpn241": "https://archive.org/details/portuguesenyass00edgcgoog/page/n241/mode/1up",
+    "mpn283": "https://archive.org/details/portuguesenyass00edgcgoog/page/n283/mode/1up",
+    "mpn284": "https://archive.org/details/portuguesenyass00edgcgoog/page/n284/mode/1up",
+    "mph": "https://archive.org/details/handbkportuguesenyasaland",
+    "mpn103": "https://archive.org/details/portuguesenyass00edgcgoog/page/n103/mode/1up",
+    "mn379": "https://archive.org/details/companhiadenyas00vilhgoog/page/n379/mode/1up",
+    "mn380": "https://archive.org/details/companhiadenyas00vilhgoog/page/n380/mode/1up",
+    "mn335": "https://archive.org/details/companhiadenyas00vilhgoog/page/n335/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。英书含公司推介文字，依实际记述分别列观察、采样、化验、工程选址及设备发运。未将公司人员早年职务顺延为元旦现职。mnsoc2为里斯本地理学会会史。",
+  "records": [
+    {
+      "record_id": "technology:mz_mualia_iron",
+      "name_zh": "沿途铁器制作",
+      "date": "1893",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:mz_pemba_mualia_crafts"
+      ],
+      "scope_zh": "使用当地铁矿制作刀和手斧，未述冶炼炉型。",
+      "source_ids": [
+        "mpn163",
+        "mpn164"
+      ],
+      "observer_ids": [
+        "person:historical_mz_copeland"
+      ]
+    },
+    {
+      "record_id": "technology:mz_mualia_pots",
+      "name_zh": "沿途制陶",
+      "date": "1893",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:mz_pemba_mualia_crafts"
+      ],
+      "scope_zh": "见有本地陶制品，未记釉料、烧制温度或产量。",
+      "source_ids": [
+        "mpn163",
+        "mpn164"
+      ],
+      "observer_ids": [
+        "person:historical_mz_copeland"
+      ]
+    },
+    {
+      "record_id": "technology:mz_mualia_fruit",
+      "name_zh": "重果枝条支撑",
+      "date": "1893",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:mz_pemba_mualia_crafts"
+      ],
+      "scope_zh": "腰果、香蕉和芒果负重时加支撑防折。另见咖啡、甘蔗、棉花、玉米、豆类和木薯等栽培。",
+      "source_ids": [
+        "mpn163",
+        "mpn164"
+      ],
+      "observer_ids": [
+        "person:historical_mz_copeland"
+      ]
+    },
+    {
+      "record_id": "technology:mz_pemba_coal",
+      "name_zh": "彭巴湾地层辨识",
+      "date": "1893",
+      "stage": "geological_inference",
+      "organization_ids": [
+        "organization:mz_companhia_niassa",
+        "organization:mz_nyassa_geology"
+      ],
+      "scope_zh": "弗曼报告第194页依页岩、砂岩、石灰岩和化石推测可能含煤。为赶在雨季前北行，未在路线两侧探煤。",
+      "source_ids": [
+        "mpn"
+      ],
+      "person_ids": [
+        "person:historical_mz_furman"
+      ]
+    },
+    {
+      "record_id": "technology:mz_rarico_gold",
+      "name_zh": "拉里科河淘盘试样",
+      "date": "1893-12",
+      "stage": "field_sampling",
+      "organization_ids": [
+        "organization:mz_companhia_niassa",
+        "organization:mz_nyassa_geology"
+      ],
+      "scope_zh": "英书第198、203至204页称Rarico，又称Lusanfese，葡书第321页作Lureco。取河砂淘洗，另在相邻地段采石英矿脉样待验，无年产量。",
+      "source_ids": [
+        "mpn",
+        "mn334"
+      ],
+      "person_ids": [
+        "person:historical_mz_furman",
+        "person:historical_mz_copeland"
+      ]
+    },
+    {
+      "record_id": "technology:mz_lurio_assay",
+      "name_zh": "卢里奥河北石英金银化验",
+      "date": "by 1899",
+      "stage": "external_assay",
+      "organization_ids": [
+        "organization:pt_sociedade_geografia_lisboa",
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "董事经学会收到两样。按原表每2240磅矿石的盎司、便士重、格令三栏抄录。第一样报金值极高，仅保留原报。",
+      "source_ids": [
+        "mpn240",
+        "mpn241"
+      ],
+      "person_ids": [
+        "person:historical_mz_claudet"
+      ],
+      "per_2240_lb_oz_dwt_gr": [
+        {
+          "sample": 1,
+          "gold": [
+            1470,
+            0,
+            0
+          ],
+          "silver": [
+            72,
+            0,
+            0
+          ]
+        },
+        {
+          "sample": 2,
+          "gold": [
+            36,
+            18,
+            0
+          ],
+          "silver": [
+            3,
+            15,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "record_id": "technology:mz_cabo_copper",
+      "name_zh": "德尔加杜角区孔雀石化验",
+      "date": "by 1899",
+      "stage": "external_assay",
+      "organization_ids": [
+        "organization:pt_sociedade_geografia_lisboa",
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "同批孔雀石样含铜56.80%，银为痕量，未详矿点。",
+      "source_ids": [
+        "mpn240"
+      ],
+      "person_ids": [
+        "person:historical_mz_claudet"
+      ],
+      "sample_copper_pct": 56.8
+    },
+    {
+      "record_id": "technology:mz_medo_coal",
+      "name_zh": "梅多与鲁伍马露头煤样化验",
+      "date": "by 1899",
+      "stage": "sample_analysis",
+      "organization_ids": [],
+      "scope_zh": "原表按每磅煤蒸发水的磅数列示，两煤均可成坚实致密、有钢灰光泽的焦块。未明委托人，不推当地已有焦炉。",
+      "source_ids": [
+        "mpn241"
+      ],
+      "person_ids": [
+        "person:historical_mz_thomas_hughes"
+      ],
+      "samples": [
+        {
+          "site": "Medo",
+          "carbon_pct": 63.49,
+          "water_lb_per_lb": 11.93
+        },
+        {
+          "site": "Rovuma",
+          "carbon_pct": 68.55,
+          "water_lb_per_lb": 13.05
+        }
+      ]
+    },
+    {
+      "record_id": "technology:mz_pemba_pier",
+      "name_zh": "彭巴湾测深与码头选址",
+      "date": "1895",
+      "stage": "harbour_survey",
+      "organization_ids": [
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "英书第243页估湾面45平方英里，约一半为6至30英寻的锚地。西南岬角离岸300码内水深5英寻，建议短栈桥。",
+      "source_ids": [
+        "mpn",
+        "mn334"
+      ],
+      "person_ids": [
+        "person:historical_mz_wheatley"
+      ]
+    },
+    {
+      "record_id": "technology:mz_pemba_alignment",
+      "name_zh": "彭巴铁路桥位勘测",
+      "date": "1895",
+      "stage": "route_survey",
+      "organization_ids": [
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "第244至245页建议纳穆多罗河桥35米、蒙特普埃西河桥50米、穆卢河桥约80米。英海军部1920年手册铁路节仍无铁路或有轨电车。",
+      "source_ids": [
+        "mpn283",
+        "mpn284",
+        "mph",
+        "mn334"
+      ],
+      "person_ids": [
+        "person:historical_mz_wheatley"
+      ]
+    },
+    {
+      "record_id": "technology:mz_nyassa_wire",
+      "name_zh": "尼亚萨沿海电报器材调运",
+      "date": "1899-09",
+      "stage": "dispatch",
+      "organization_ids": [
+        "organization:mz_companhia_niassa",
+        "organization:mz_nyassa_spilsbury"
+      ],
+      "scope_zh": "携约400英里线路器材。第241页所述沿海串接既有对欧海缆港口为计划。总督报告仍述1903年向外港售粮的电讯困难。",
+      "source_ids": [
+        "mpn103",
+        "mpn",
+        "mn379",
+        "mn380"
+      ],
+      "person_ids": [
+        "person:historical_mz_spilsbury"
+      ]
+    },
+    {
+      "record_id": "technology:mz_mataca_route",
+      "name_zh": "马塔卡行程测绘",
+      "date": "1899",
+      "stage": "field_mapping",
+      "organization_ids": [],
+      "scope_zh": "远征路线实测及沿途地理调查，1901年见刊，英手册路线引用。",
+      "source_ids": [
+        "mn334",
+        "mn335",
+        "mph"
+      ],
+      "person_ids": [
+        "person:historical_mz_terry"
+      ]
+    }
+  ]
+}

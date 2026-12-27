@@ -1,0 +1,84 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mpn": "https://archive.org/details/portuguesenyass00edgcgoog",
+    "mn333": "https://archive.org/details/companhiadenyas00vilhgoog/page/n333/mode/1up",
+    "mn334": "https://archive.org/details/companhiadenyas00vilhgoog/page/n334/mode/1up",
+    "mpn103": "https://archive.org/details/portuguesenyass00edgcgoog/page/n103/mode/1up",
+    "mph": "https://archive.org/details/handbkportuguesenyasaland"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。英书含公司推介文字，依实际记述分别列观察、采样、化验、工程选址及设备发运。未将公司人员早年职务顺延为元旦现职。mnsoc2为里斯本地理学会会史。",
+  "records": [
+    {
+      "record_id": "history:mz_nyassa_geology",
+      "name_zh": "尼亚萨公司内陆地质勘察",
+      "date": "1893–1894",
+      "organization_ids": [
+        "organization:mz_companhia_niassa",
+        "organization:mz_nyassa_geology"
+      ],
+      "scope_zh": "英书第138页记11月6日抵彭巴、8日离开、30日离穆阿利亚。葡书第320页记8日抵彭巴，英书第202页科普兰又记30日离彭巴。12月13日河砂见金，18日到汇流处，年底经鲁伍马转往米金达尼。",
+      "source_ids": [
+        "mpn",
+        "mn333",
+        "mn334"
+      ],
+      "person_ids": [
+        "person:historical_mz_furman",
+        "person:historical_mz_copeland"
+      ]
+    },
+    {
+      "record_id": "history:mz_nyassa_alignment",
+      "name_zh": "彭巴至卢安巴拉选线",
+      "date": "1895-03/1895-05",
+      "organization_ids": [
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "因马塔卡阻止，惠特利仅抵卢安巴拉与卢热恩达河汇流一带。5月回伊博报告。多特罗什的湖岸观察另作补充。",
+      "source_ids": [
+        "mpn",
+        "mn334"
+      ],
+      "person_ids": [
+        "person:historical_mz_wheatley",
+        "person:historical_mz_auteroche"
+      ]
+    },
+    {
+      "record_id": "history:mz_nyassa_departure",
+      "name_zh": "尼亚萨工程人员携电报器材出发",
+      "date": "1899-09",
+      "organization_ids": [
+        "organization:mz_companhia_niassa",
+        "organization:mz_nyassa_spilsbury"
+      ],
+      "scope_zh": "同期另有赴内地作战的欧洲军官、工人。第82页未拆列军人与工人数量。",
+      "source_ids": [
+        "mpn103",
+        "mph"
+      ],
+      "person_ids": [
+        "person:historical_mz_spilsbury"
+      ]
+    },
+    {
+      "record_id": "history:mz_nyassa_gueit",
+      "name_zh": "卢雷科金区续勘",
+      "date": "1900",
+      "organization_ids": [
+        "organization:mz_companhia_niassa"
+      ],
+      "scope_zh": "考察行程始于1899年，金区调查按葡方年次列在开局以后。",
+      "source_ids": [
+        "mn334",
+        "mph"
+      ],
+      "person_ids": [
+        "person:historical_mz_gueit"
+      ]
+    }
+  ]
+}

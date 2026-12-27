@@ -1,0 +1,184 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "gap:niassa_company",
+  "sources": {
+    "mpn": "https://archive.org/details/portuguesenyass00edgcgoog",
+    "mn333": "https://archive.org/details/companhiadenyas00vilhgoog/page/n333/mode/1up",
+    "mn334": "https://archive.org/details/companhiadenyas00vilhgoog/page/n334/mode/1up",
+    "mpn164": "https://archive.org/details/portuguesenyass00edgcgoog/page/n164/mode/1up",
+    "mpn283": "https://archive.org/details/portuguesenyass00edgcgoog/page/n283/mode/1up",
+    "mpn284": "https://archive.org/details/portuguesenyass00edgcgoog/page/n284/mode/1up",
+    "mpn103": "https://archive.org/details/portuguesenyass00edgcgoog/page/n103/mode/1up",
+    "mph": "https://archive.org/details/handbkportuguesenyasaland",
+    "mn335": "https://archive.org/details/companhiadenyas00vilhgoog/page/n335/mode/1up",
+    "mpn240": "https://archive.org/details/portuguesenyass00edgcgoog/page/n240/mode/1up",
+    "mpn241": "https://archive.org/details/portuguesenyass00edgcgoog/page/n241/mode/1up"
+  },
+  "reference_scope_zh": "mpn 为Worsfold 1899年《Portuguese Nyassaland》，第4章由Robert Edgcumbe撰，附录B为翻译法令。mn 为Vilhena总督报告，序1904、题名页1905。后缀为扫描序号。mph 为英国海军部1920年《A Handbook of Portuguese Nyasaland》。英书含公司推介文字，依实际记述分别列观察、采样、化验、工程选址及设备发运。未将公司人员早年职务顺延为元旦现职。mnsoc2为里斯本地理学会会史。",
+  "people": [
+    {
+      "person_id": "person:historical_mz_furman",
+      "name_zh": "约翰·H·弗曼",
+      "name_original": "John H. Furman",
+      "opening_office": null,
+      "career_to_opening_zh": "1893年与科普兰自伊博前往彭巴湾，在内陆沿路记录岩层，用淘盘查找河砂中的黄金，分别报告观察和推断。",
+      "source_ids": [
+        "mpn",
+        "mn333",
+        "mn334"
+      ],
+      "dated_office": {
+        "year": 1893,
+        "organization_id": "organization:mz_companhia_niassa",
+        "title_zh": "地质师兼矿业工程师",
+        "title_original": "geologist and mining engineer"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_copeland",
+      "name_zh": "乔治·H·科普兰",
+      "name_original": "George H. Copeland",
+      "opening_office": null,
+      "career_to_opening_zh": "1893年与弗曼往内陆调查。分述沿线村庄制铁、制陶、种植和河谷采样。",
+      "source_ids": [
+        "mpn",
+        "mpn164",
+        "mn333",
+        "mn334"
+      ],
+      "dated_office": {
+        "year": 1893,
+        "organization_id": "organization:mz_companhia_niassa",
+        "title_zh": "总经理",
+        "title_original": "general manager"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_wheatley",
+      "name_zh": "阿瑟·C·惠特利",
+      "name_original": "Arthur C. Wheatley",
+      "opening_office": null,
+      "career_to_opening_zh": "1895年勘测彭巴湾至卢安巴拉一线及沿途地形，向公司提交港址和铁路路线报告。",
+      "source_ids": [
+        "mpn",
+        "mpn283",
+        "mpn284",
+        "mn334"
+      ],
+      "dated_office": {
+        "year": 1895,
+        "organization_id": "organization:mz_companhia_niassa",
+        "title_zh": "总工程师",
+        "title_original": "chief engineer"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_auteroche",
+      "name_zh": "多特罗什",
+      "name_original": "d’Auteroche",
+      "opening_office": null,
+      "career_to_opening_zh": "曾由梅塔里卡方向到湖边的马奎尔堡，记述附近山口。葡方另列1897年姆萨卢以北的旅行，两段日期不合并。",
+      "source_ids": [
+        "mpn",
+        "mn334"
+      ],
+      "dated_office": {
+        "year": 1897,
+        "organization_id": "organization:mz_companhia_niassa",
+        "title_zh": "上尉",
+        "title_original": "Captain"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_trindade_santos",
+      "name_zh": "特林达德·多斯桑托斯",
+      "name_original": "Trindade dos Santos",
+      "opening_office": null,
+      "career_to_opening_zh": "1899年从梅多赴姆塔里卡征募搬运工。",
+      "source_ids": [
+        "mn334"
+      ],
+      "dated_office": {
+        "year": 1899,
+        "organization_id": "organization:mz_companhia_niassa",
+        "title_zh": "公司职员",
+        "title_original": "funcionário"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_spilsbury",
+      "name_zh": "A·G·斯皮尔斯伯里",
+      "name_original": "A. G. Spilsbury",
+      "opening_office": null,
+      "career_to_opening_zh": "1899年9月率工程人员出发，携带电报设备。",
+      "source_ids": [
+        "mpn103",
+        "mph",
+        "mn334"
+      ],
+      "dated_office": {
+        "year": 1899,
+        "organization_id": "organization:mz_companhia_niassa",
+        "title_zh": "考察团负责人",
+        "title_original": "Major"
+      },
+      "later_zh": "考察团规划阿梅利亚港城址，1900年经梅多、姆塔里卡和卢安巴拉谷地到尼亚萨湖。"
+    },
+    {
+      "person_id": "person:historical_mz_gueit",
+      "name_zh": "爱德华·盖",
+      "name_original": "Édouard Gueit",
+      "opening_office": null,
+      "career_to_opening_zh": "来自马赛。英手册路线16据其1899年11月至1900年2月旅程记录伊博至梅扎路段，含旱季末水源情况。",
+      "source_ids": [
+        "mph",
+        "mn334"
+      ],
+      "later_zh": "总督报告将依公司指令在卢雷科金区考察系于1900年，不能由旅行起月推定开局已抵矿区。",
+      "organization_ids": [
+        "organization:mz_companhia_niassa"
+      ]
+    },
+    {
+      "person_id": "person:historical_mz_terry",
+      "name_zh": "亚历山大·特里",
+      "name_original": "Alexandre Terry",
+      "opening_office": null,
+      "career_to_opening_zh": "1899年炮兵中尉，测绘远征马塔卡的行程。",
+      "source_ids": [
+        "mn334",
+        "mn335",
+        "mph"
+      ],
+      "later_zh": "随路线刊出土壤、作物、动植物、商业及军事驻点资料。英手册书目记A. A. Terry，1901年。"
+    },
+    {
+      "person_id": "person:historical_mz_claudet",
+      "name_zh": "弗雷德里克·克洛代",
+      "name_original": "Frederick Claudet",
+      "opening_office": null,
+      "career_to_opening_zh": "伦敦科尔曼街的英格兰银行化验师，报告两份石英的金银含量及一份孔雀石的铜含量。",
+      "source_ids": [
+        "mpn240"
+      ],
+      "reported_office": {
+        "organization_id": "organization:bank_of_england",
+        "title_original": "Assayer to the Bank of England"
+      }
+    },
+    {
+      "person_id": "person:historical_mz_thomas_hughes",
+      "name_zh": "托马斯·休斯",
+      "name_original": "Thomas Hughes",
+      "opening_office": null,
+      "career_to_opening_zh": "卡迪夫和纽波特两市公共分析师，检验梅多和鲁伍马两地露头煤样，比较含碳量、蒸发量和结焦现象。",
+      "source_ids": [
+        "mpn241"
+      ],
+      "credentials": [
+        "F.C.S."
+      ]
+    }
+  ]
+}
