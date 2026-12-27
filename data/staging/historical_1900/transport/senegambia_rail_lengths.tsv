@@ -1,0 +1,18 @@
+task_id	enterprise_id	period	scope	amount	unit	scope_zh	page	source
+cshapes_gw_433	organization:sn_dakar_saint_louis	1885-07-06	Dakar–Saint-Louis			1886年12月25日铁路报明确全线交付营业。	6	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=6
+cshapes_gw_433	organization:sn_dakar_saint_louis	1885-07-05	Ndande–Kébémer			法语百科分段表，末段异日，仅线索。		https://fr.wikipedia.org/wiki/Compagnie_du_chemin_de_fer_de_Dakar_à_Saint-Louis
+cshapes_gw_433	organization:sn_dakar_saint_louis	1885	Dakar–Saint-Louis	264	km	1882年开建，1885年完工，特许经营。	13	https://archive.org/details/dieeisenbahneni00meyegoog/page/n30/mode/1up
+cshapes_gw_433	organization:sn_dakar_saint_louis	1885	Dakar–Saint-Louis gauge	1	m	沿岸线需人工井供水。	13	https://archive.org/details/dieeisenbahneni00meyegoog/page/n30/mode/1up
+cshapes_gw_433	organization:sn_dakar_saint_louis	1900_edition	Sénégal	264	km	营业总数，与苏丹分列，未列统计日。	810	https://archive.org/details/almanachdegotha00unse_81/page/n847/mode/1up
+cshapes_gw_433	organization:sn_dakar_saint_louis	1890-12-31	Sénégal	264	km	统计学会分地。	409	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=4
+cshapes_gw_433	organization:sn_dakar_saint_louis	1900-12-31	Sénégal	264	km	与1890年底同。	409	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=4
+cshapes_gw_433	organization:sn_dakar_saint_louis	1927_account	Dakar–Saint-Louis	263	km	追述1882–1885施工及1885年7月6日营业，里程异报。	3	https://entreprises-coloniales.fr/afrique-occidentale/Chemins_fer_AOF-1927.pdf#page=3
+cshapes_gw_430		1900_edition	Soudan	159	km	营业，具体时点不明。	810	https://archive.org/details/almanachdegotha00unse_81/page/n847/mode/1up
+cshapes_gw_430		1890-12-31	Soudan	128	km	各卷对早年停建与部分营业的描述有异。	409	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=4
+cshapes_gw_430		1897	Kayes–Niger	161	km	营业。	9	https://entreprises-coloniales.fr/afrique-occidentale/Chemins_fer_AOF-1927.pdf#page=9
+cshapes_gw_430		1899	Kayes–Niger	179	km	已开通运输部分，年度值。	9	https://entreprises-coloniales.fr/afrique-occidentale/Chemins_fer_AOF-1927.pdf#page=9
+cshapes_gw_430		1900	Kayes–Niger	231	km	次年开放运输。	9	https://entreprises-coloniales.fr/afrique-occidentale/Chemins_fer_AOF-1927.pdf#page=9
+cshapes_gw_430		1900-12-31	Soudan	241	km	次年末分地合报，与线路回顾数有异。	409	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=4
+cshapes_gw_430		1901	Kayes–Niger	250	km	开放运输。	9	https://entreprises-coloniales.fr/afrique-occidentale/Chemins_fer_AOF-1927.pdf#page=9
+cshapes_gw_430		early_1901	Kayes–Badugu	267	km	工程推进长度，不作1900年元旦营业里程。	16	https://archive.org/details/dieeisenbahneni00meyegoog/page/n33/mode/1up
+cshapes_gw_430		1902	Kayes–Niger	298	km	开放运输。	9	https://entreprises-coloniales.fr/afrique-occidentale/Chemins_fer_AOF-1927.pdf#page=9

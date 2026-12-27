@@ -1,0 +1,20 @@
+task_id	enterprise_id	period	subject	amount	unit	scope_zh	page	source
+cshapes_gw_433	organization:sn_dakar_saint_louis	1886-10-08	admitted shares	10000	share	巴黎现货交易开列，无记名，缴足。	5	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=5
+cshapes_gw_433	organization:sn_dakar_saint_louis	1886-10-08	nominal	500	franc/share	旧股。	5	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=5
+cshapes_gw_433	organization:sn_dakar_saint_louis	1886-10-08	redemption	650	franc/share	旧股。	5	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=5
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-06-17	extra construction outlay	80818.07	franc	提增资覆盖超支。	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-06-17	capital increase	81000	franc	股东特别会议决议。	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-06-17	new shares	162	share	新增，已含于8月总数。	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-06-17	issue price	650	franc/share	每股面值500。	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-06-17	redemption	650	franc/share	新股。	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-05-01	interest	29.60	franc/share/year	新股起息。	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-08-17	capital	5081000	franc	特会确认，新股认足。	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-08-17	total shares	10162	share	增资后总数。	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899-08-17	nominal	500	franc/share	总股数口径。	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	organization:sn_dakar_saint_louis	1898	operating expense increase	83612.55	franc	较1897年。	21	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=21
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899	operating expense increase	432805.39	franc	原报比较年亦写1899，疑误。	23	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=23
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899	revenue per km	7774.36	franc/km	原报。	23	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=23
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899	expense per km	7312.47	franc/km	原报。	23	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=23
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899	company share	52688.70	franc	由公式差额扣后余归储备。	23	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=23
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899_meeting_report_1900	sleepers	330000	sleeper	全线，未明盘点日。	23	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=23
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899_meeting_report_1900	replaced or supplied	140000	sleeper	金属枕木，含已备料，不等于铺设数。	23	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=23

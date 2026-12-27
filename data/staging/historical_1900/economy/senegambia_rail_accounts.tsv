@@ -1,0 +1,10 @@
+task_id	enterprise_id	year	account	revenue_francs	expense_francs	stated_surplus_francs	scope_zh	page	source
+cshapes_gw_433	organization:sn_dakar_saint_louis	1898	exploitation	1775491.27	1497686.69	277804.58	1899年10月23日股东大会报道，营业差。	21	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=21
+cshapes_gw_433	organization:sn_dakar_saint_louis	1898	forfait	2512591.26	1497686.69	1014904.57	仲裁公式结果减费用，与前行共用费用。	21	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=21
+cshapes_gw_433	organization:sn_dakar_saint_louis	1898	Meyer	1690196	1497697	83612	原文列数不相等，末数近乎当年支出增额。	13	https://archive.org/details/dieeisenbahneni00meyegoog/page/n30/mode/1up
+cshapes_gw_433	organization:sn_dakar_saint_louis	1898	Néron	1775491.27		277804.58	支出末位转录为1.497.686 6，分位未齐。	7	https://entreprises-coloniales.fr/afrique-occidentale/Chemins_fer_AOF-1927.pdf#page=7
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899	exploitation	2052432.76	1930492.08	121940.68	1900年9月21日转述6月23日年会。	23	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=23
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899	barème	2651062	1930492.08	720569.92	按公式金额减同一费用，尚未扣公司份额。	23	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=23
+cshapes_gw_433	organization:sn_dakar_saint_louis	1899	Néron	2052432.76	1936492.08	121940.68	支出较同期报多6000，保留原列。	7	https://entreprises-coloniales.fr/afrique-occidentale/Chemins_fer_AOF-1927.pdf#page=7
+cshapes_gw_430		1891	Kayes–Niger	130000			约数。	16	https://archive.org/details/dieeisenbahneni00meyegoog/page/n33/mode/1up
+cshapes_gw_430		1898	Kayes–Niger	420000			年收入。	16	https://archive.org/details/dieeisenbahneni00meyegoog/page/n33/mode/1up
