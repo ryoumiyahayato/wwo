@@ -419,3 +419,13 @@ Brunet 与 Giethlen 的 [1900 年地志附录印页 533–535](https://archive.o
 - `resources/egypt_red_sea_assays.tsv` 10 行为[印页 260](https://archive.org/details/topographyandge00humegoog/page/n328/mode/1up) Alford 每吨金银试样结果，分本尼威特及余格令，横线留空，原印零保留。矿脉重复出现的行分列。Jasus 为含铅 50% 的小样，不能当全矿品位。’Aradia 旧采场及 Hammama 的叙述差别另记。
 - `industry/egypt_red_sea_borings.tsv` 16 行，`industry/egypt_red_sea_workings.tsv` 9 行。Stewart 印页 3–6、11–12 与地质报告[印页 267–274](https://archive.org/details/topographyandge00humegoog/page/n335/mode/1up)所载 de Bay 井号、深度互有差异。保留先后三个深度的试钻经历、同名异井组和 Dixon Bey 岩层记录，不能累加成井数。试泵混合液、撇油估计、硫矿残迹及已弃井均不能据作 1900 年商业实产。
 - `transport/egypt_red_sea_mine_access.tsv` 6 行。区分 Stewart 见到的港口工场短轨、拟议驼运供水和船运给养、调查时仍存的 Jemsa 运硫轻轨。缺轨距、里程及开局在用证明，未增正式运营网。
+
+### 奥斯曼利比亚东部绿洲 5334 与费赞西谷 5344
+
+`resources/libya_oasis_locators.tsv` 9 行。八处现代地名坐标取 [GeoNames LY](https://download.geonames.org/export/dump/LY.zip)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 列出原标识及与旧轮廓的对应，另有 Rohlfs 在 Battifal 测得的北纬 28°56′22″、东经 21°44′10″。同名现代油田不作绿洲。按旅程前后村序保留异写与候选，不以单点外推整个耕地范围。
+
+- `resources/libya_oasis_estimates.tsv` 8 行涉及四个绿洲。É. Reclus [1886 年《Nouvelle géographie universelle》卷十一印页 34](https://archive.org/details/bub_gb_4_cQAAAAIAAJ/page/n40/mode/1up)列 Aoudjila、Djalo、Ouâdi、Lechkerreh 估计面积、居民及棕榈株数，面积栏四数均带问号，末两地棕榈数亦有问号。F. Minutilli [1912 年《La Tripolitania》印页 352](https://archive.org/details/MinutilliTripolitania/page/n355/mode/1up)明引 Reclus，Ouâdi 的 1,080 人印作 1,000，仍归同一来源组。绿洲含沙丘和荒地。原表任何一行均不能用作 1900 年有效耕地。
+- `resources/libya_oasis_uses.tsv` 24 行。东部留盐水灌园、跨绿洲取饮水、割汁采枣、盐场和牲畜资料。G. Rohlfs [1879 年旅程印页 259–260](https://archive.org/details/kufrareisevontri00rohl/page/n280/mode/1up)亲见 Battifal 水坑边骆驼啃食灯心草，属季节性行旅观测。西谷根据 [H. Barth 卷一印页 142–148](https://archive.org/details/Travelsdiscoverv118Bart)所记 1850 年 Moghras、Ugrefe、Jerma、Tewiwa 和 Tekertiba 沿线水井、谷田、林带、畜牧与成对驴力汲水装置，并列 Reclus 印页 102–103、108 和 Minutilli 印页 386、404–405 的树胶、水井、棕榈。早期见闻与后出转述未连续覆盖到开局，X1 两地只增利用证据。
+- `economy/libya_audjila_palm_holdings.tsv` 13 行。按 Rohlfs [印页 220 脚注](https://archive.org/details/kufrareisevontri00rohl/page/n239/mode/1up)列宗教机构名下棕榈。明列 500 株、8 株、无树各一处，其余分“多”和未详。正文笼统说各处均有可观树产，与脚注不合处留细项。没有把持有数再加到全绿洲数上。
+- `economy/libya_oasis_contracts.tsv` 7 行。印页 212 载 Djalo 宿营园租预付与口头答应补付，232 载 Audjila 采购，241 载 Bengasi 经纪人。[印页 251–252](https://archive.org/details/kufrareisevontri00rohl/page/n272/mode/1up)合同把护送酬金 18,000 皮阿斯特与租驼每头至 Uadai 的 1,000 皮阿斯特分列，印页 255–256 记已付约款，未换算成市价或全年运费。
+- `transport/libya_oasis_caravans.tsv` 10 行。印页 258–261 每包 100 Pfd、通常两包一驼，长箱另收，另列途中驼群、七月宿站与抵达日。Reclus 所列四个向导目的地和 Barth 所记朝觐人群经行均无年流量，不设固定驮运线。

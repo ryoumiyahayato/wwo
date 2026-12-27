@@ -1,0 +1,10 @@
+task_id	historical_place	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	locator_source
+ottoman_empire	Audjila	88533	Awjilah	PPL	21.28694	29.10806	5334;9501	地名中心，不代表绿洲范围。	https://www.geonames.org/88533/
+ottoman_empire	Djalo	86049	Jālū	PPL	21.55	29.03333	5334;9501	取聚落点，非同名现代油田。	https://www.geonames.org/86049/
+ottoman_empire	Schchörre	85946	Jikharrah	PPL	21.63333	29.28333	5334;9501	音译与相对方位候选。	https://www.geonames.org/85946/
+ottoman_empire	Ubari	2219235	Ubari	PPLA	12.77511	26.59034	5344;9501	聚落中心。	https://www.geonames.org/2219235/
+ottoman_empire	Jerma	2216319	Jarmah	PPL	13.06667	26.53333	5344;9501	不移动旧城废址至聚落点。	https://www.geonames.org/2216319/
+ottoman_empire	Ugrefe	2220061	Al Ghurayfah	PPL	13.01072	26.52161	5344;9501	同名村庄，非近旁谷田边界。	https://www.geonames.org/2220061/
+ottoman_empire	Tewiwa	2209890	Tuwaywā	PPL	13.14876	26.55848	5344;9501	按河谷村序取同名候选。	https://www.geonames.org/2209890/
+ottoman_empire	Tekertiba	11814167	Takarkībah	PPL	13.24484	26.56074	5344;9501	按相邻聚落及拼写取候选。	https://www.geonames.org/11814167/
+ottoman_empire	Battifal				21.736111	28.939444	5334;9501	1879 年实测经纬，非现代地名坐标。	https://archive.org/details/kufrareisevontri00rohl/page/n280/mode/1up

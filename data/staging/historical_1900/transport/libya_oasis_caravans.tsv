@@ -1,0 +1,11 @@
+task_id	admin_id	historical_place	mode	destination	measure	quantity	unit	observation_zh	expedition_year	edition	page	source
+ottoman_empire	5334	Audjila	camel	Kufra	package_weight	100	Pfd	Suya 商旅惯装每包重量，原载 Usen。	1879	1881	258	https://archive.org/details/kufrareisevontri00rohl/page/n279/mode/1up
+ottoman_empire	5334	Audjila	camel	Kufra	packages_per_camel	2	Usenet	通常每驼两包，长箱另收费用。	1879	1881	258	https://archive.org/details/kufrareisevontri00rohl/page/n279/mode/1up
+ottoman_empire	5334	Audjila	camel	Djalo	departure	1879-07-25	date	下午出发，当夜宿 Djalo。	1879	1881	259	https://archive.org/details/kufrareisevontri00rohl/page/n280/mode/1up
+ottoman_empire	5334	Djalo	camel	Battifal	arrival	1879-07-26	date	次日下午到水坑。	1879	1881	259	https://archive.org/details/kufrareisevontri00rohl/page/n280/mode/1up
+ottoman_empire	5334	Battifal	camel	Kufra	approximate_size	100	camels	途中畜数有进出，非日运力。	1879	1881	261	https://archive.org/details/kufrareisevontri00rohl/page/n282/mode/1up
+ottoman_empire	5334	Aoudjila and Lebba	camel	Benghazi				当地养驼者出租兼向导。		1886	34	https://archive.org/details/bub_gb_4_cQAAAAIAAJ/page/n40/mode/1up
+ottoman_empire	5334	Aoudjila and Lebba	camel	Mourzouk				当地养驼者出租兼向导。		1886	34	https://archive.org/details/bub_gb_4_cQAAAAIAAJ/page/n40/mode/1up
+ottoman_empire	5334	Aoudjila and Lebba	camel	Siouah				当地养驼者出租兼向导。		1886	34	https://archive.org/details/bub_gb_4_cQAAAAIAAJ/page/n40/mode/1up
+ottoman_empire	5334	Aoudjila and Lebba	camel	Koufra				当地养驼者出租兼向导。		1886	34	https://archive.org/details/bub_gb_4_cQAAAAIAAJ/page/n40/mode/1up
+ottoman_empire	5344	Ugrefe	pilgrim_caravan	Mekka				年度朝觐商旅过谷地，行进方向有往有返。	1850	1857	144	https://archive.org/details/Travelsdiscoverv118Bart

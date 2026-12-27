@@ -1,0 +1,8 @@
+task_id	admin_id	historical_place	item	quantity	unit	stage	detail_zh	expedition_year	edition	page	source
+ottoman_empire	5334	Djalo	camp_garden	1	Maria_Theresa_thaler	advance	借棕榈园荫地扎营，预交园主。	1879	1881	212	https://archive.org/details/kufrareisevontri00rohl/page/n231/mode/1up
+ottoman_empire	5334	Djalo	camp_garden	1	Maria_Theresa_thaler	promised	答应离去时再给一枚，未见同页交割。	1879	1881	212	https://archive.org/details/kufrareisevontri00rohl/page/n231/mode/1up
+ottoman_empire	5334	Audjila	goats	3	head	purchased	接待随行人员，同时为牲畜备大麦和草秸。	1879	1881	232	https://archive.org/details/kufrareisevontri00rohl/page/n253/mode/1up
+ottoman_empire		Bengasi	caravan_broker			reported	Hadj Medhui 代商人租 Suya 骆驼并议赴 Kufra、Uadjanga、Uadai 各程费用。	1879	1881	241	https://archive.org/details/kufrareisevontri00rohl/page/n262/mode/1up
+ottoman_empire		Bengasi	escort	18000	piastres	contract	九名 Suya 护送至 Kufra，另约自愿续往 Bescha。	1879	1881	251-252	https://archive.org/details/kufrareisevontri00rohl/page/n272/mode/1up
+ottoman_empire	5334	Audjila or Kufra	camel_hire_to_Uadai	1000	piastres_per_camel	contract	可在 Kufra 同价加雇，非买驼价格。	1879	1881	251-252	https://archive.org/details/kufrareisevontri00rohl/page/n272/mode/1up
+ottoman_empire		Bengasi	escort			payment	七月五日动身前一日付约款，未另计一笔交易。	1879	1881	255-256	https://archive.org/details/kufrareisevontri00rohl/page/n276/mode/1up

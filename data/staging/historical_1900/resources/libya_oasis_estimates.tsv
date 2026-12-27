@@ -1,0 +1,9 @@
+task_id	admin_id	historical_place	oasis_km2_area_queried	residents	palms	palms_queried	source_group	expedition_year	edition	page	source
+ottoman_empire	5334	Aoudjila	20	4000	40000	no	reclus_1886		1886	34	https://archive.org/details/bub_gb_4_cQAAAAIAAJ/page/n40/mode/1up
+ottoman_empire	5334	Djalo	200	6000	100000	no	reclus_1886		1886	34	https://archive.org/details/bub_gb_4_cQAAAAIAAJ/page/n40/mode/1up
+ottoman_empire	5334	Ouâdi	200	1080	40000	yes	reclus_1886		1886	34	https://archive.org/details/bub_gb_4_cQAAAAIAAJ/page/n40/mode/1up
+ottoman_empire	5334	Lechkerreh	10	500	20000	yes	reclus_1886		1886	34	https://archive.org/details/bub_gb_4_cQAAAAIAAJ/page/n40/mode/1up
+ottoman_empire	5334	Augila	20	4000	40000	no	reclus_1886		1912	352	https://archive.org/details/MinutilliTripolitania/page/n355/mode/1up
+ottoman_empire	5334	Gialo	200	6000	100000	no	reclus_1886		1912	352	https://archive.org/details/MinutilliTripolitania/page/n355/mode/1up
+ottoman_empire	5334	Uadi	200	1000	40000	yes	reclus_1886		1912	352	https://archive.org/details/MinutilliTripolitania/page/n355/mode/1up
+ottoman_empire	5334	Lescherrech	10	500	20000	yes	reclus_1886		1912	352	https://archive.org/details/MinutilliTripolitania/page/n355/mode/1up
