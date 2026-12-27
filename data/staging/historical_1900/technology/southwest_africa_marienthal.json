@@ -1,0 +1,70 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "nag1": "https://weckevoigts.com/history/",
+    "df190": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up",
+    "df189": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。nag1 为商行自述与年表，nag2 为不伦瑞克市殖民史项目。企业分店只作关系。购买、管理、雇佣分别处理。",
+  "records": [
+    {
+      "record_id": "technology:na_wv_angora",
+      "name_zh": "商行从开普引入安哥拉山羊",
+      "date": "1896",
+      "stage": "introduction",
+      "organization_ids": [
+        "organization:na_wecke_voigts"
+      ],
+      "scope_zh": "商行年表明载从开普殖民地引入。不据自述确定当地首例。",
+      "source_ids": [
+        "nag1"
+      ]
+    },
+    {
+      "record_id": "technology:na_wv_merino",
+      "name_zh": "福伊格茨兄弟饲养美利奴羊",
+      "date": "1896",
+      "stage": "local_use",
+      "organization_ids": [
+        "organization:na_wecke_voigts"
+      ],
+      "scope_zh": "据商行沿革，由德方政府从澳大利亚引入，兄弟开始饲养，未载具体牧场和头数。",
+      "source_ids": [
+        "nag1"
+      ],
+      "person_ids": [
+        "person:historical_na_albert_voigts",
+        "person:historical_na_gustav_voigts"
+      ]
+    },
+    {
+      "record_id": "technology:na_ma_runoff",
+      "name_zh": "马林塔尔来水测算",
+      "date": "1901 edition",
+      "stage": "survey",
+      "organization_ids": [
+        "organization:na_marienthal"
+      ],
+      "scope_zh": "依据二十处来水渠道淤泥沉积测算入流，属于估计，不按实测常年流量。",
+      "source_ids": [
+        "df190"
+      ]
+    },
+    {
+      "record_id": "technology:na_ma_dam",
+      "name_zh": "马林塔尔土坝施工",
+      "date": "1901 edition",
+      "stage": "under_construction",
+      "organization_ids": [
+        "organization:na_marienthal"
+      ],
+      "scope_zh": "九具轮式铁铲、三具大犁、二百五十头役牛投入筑坝。手册所列混凝土闸、架空半圆铁槽和灌区规模属设计。",
+      "source_ids": [
+        "df189",
+        "df190"
+      ]
+    }
+  ]
+}

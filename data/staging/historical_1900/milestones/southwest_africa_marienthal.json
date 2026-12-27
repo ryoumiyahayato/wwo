@@ -1,0 +1,107 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "nag1": "https://weckevoigts.com/history/",
+    "nag2": "https://www.braunschweig.de/kultur/erinnerungskultur/orte-der-erinnerung/kolonialdenkmal-jasperallee/hintergrund-kolonialdenkmal.php",
+    "nagv": "https://de.wikipedia.org/wiki/Gustav_Voigts",
+    "namm": "https://www.klausdierks.com/Biographies/Biographies_M.htm",
+    "namb": "https://www.klausdierks.com/Biographies/Biographies_B.htm",
+    "df188": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n188/mode/1up",
+    "df190": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。nag1 为商行自述与年表，nag2 为不伦瑞克市殖民史项目。企业分店只作关系。购买、管理、雇佣分别处理。",
+  "records": [
+    {
+      "record_id": "history:na_wv_found",
+      "name_zh": "韦克与福伊格茨商行开业",
+      "date": "1892-09-03",
+      "organization_ids": [
+        "organization:na_wecke_voigts"
+      ],
+      "scope_zh": "商行年表称当日议定商号，首店在奥卡汉贾，向首领租房作价40马克。德国不伦瑞克市史记地点为温得和克。",
+      "source_ids": [
+        "nag1",
+        "nag2",
+        "nagv"
+      ],
+      "person_ids": [
+        "person:historical_na_albert_voigts",
+        "person:historical_na_gustav_voigts",
+        "person:historical_na_fritz_wecke"
+      ]
+    },
+    {
+      "record_id": "history:na_marienthal_purchase",
+      "name_zh": "购入马林塔尔农场",
+      "date": "1895-03-24",
+      "organization_ids": [
+        "organization:na_marienthal"
+      ],
+      "scope_zh": "布兰特与梅勒从亨德里克·维特博伊处购入。日期据梅勒传，布兰特传亦记1895年。",
+      "source_ids": [
+        "namm",
+        "namb"
+      ],
+      "person_ids": [
+        "person:historical_na_hermann_brandt",
+        "person:historical_na_oskar_maehler"
+      ]
+    },
+    {
+      "record_id": "history:na_ngu_v",
+      "name_zh": "古斯塔夫受命解除恩古瓦乌瓦武装",
+      "date": "1896",
+      "organization_ids": [],
+      "scope_zh": "古斯塔夫以德军预备役军官身份参与对奥瓦姆班德鲁人的战事。卡希梅穆阿·恩古瓦乌瓦被处决前遭缴械，弹带被取走。商行不是交战主体。",
+      "source_ids": [
+        "nag2",
+        "df188"
+      ],
+      "person_ids": [
+        "person:historical_na_gustav_voigts"
+      ]
+    },
+    {
+      "record_id": "history:na_wv_rinderpest",
+      "name_zh": "牛瘟冲击商行交易",
+      "date": "1897",
+      "organization_ids": [
+        "organization:na_wecke_voigts"
+      ],
+      "scope_zh": "商行年表记依赖牛只交易的业务严重受阻，未报损失头数。",
+      "source_ids": [
+        "nag1"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:na_wv_belt",
+      "name_zh": "恩古瓦乌瓦的弹带交存博物馆",
+      "date": "1898",
+      "organization_ids": [],
+      "scope_zh": "古斯塔夫将弹带交给不伦瑞克市立博物馆，保留所有权。馆方配号但当时未加永久标识。",
+      "source_ids": [
+        "nag2"
+      ],
+      "person_ids": [
+        "person:historical_na_gustav_voigts"
+      ]
+    },
+    {
+      "record_id": "history:na_ma_plan",
+      "name_zh": "马林塔尔土坝预定竣工",
+      "date": "1902-04-01",
+      "organization_ids": [
+        "organization:na_marienthal"
+      ],
+      "scope_zh": "手册所列预定日期，配水池尚在施工，渔业、磨坊与安置两百户均为后续计划。",
+      "source_ids": [
+        "df190"
+      ],
+      "person_ids": [],
+      "status": "planned_only"
+    }
+  ]
+}

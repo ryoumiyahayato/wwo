@@ -1,0 +1,106 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "namb": "https://www.klausdierks.com/Biographies/Biographies_B.htm",
+    "namm": "https://www.klausdierks.com/Biographies/Biographies_M.htm",
+    "df189": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up",
+    "df190": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up",
+    "df391": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n391/mode/1up",
+    "namtc": "https://www.marientalmun.org.na/",
+    "nag1": "https://weckevoigts.com/history/",
+    "nanam": "https://www.klausdierks.com/Biographies/Biographies_W.htm",
+    "df387": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n387/mode/1up",
+    "df395": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n395/mode/1up",
+    "df396": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n396/mode/1up",
+    "nag2": "https://www.braunschweig.de/kultur/erinnerungskultur/orte-der-erinnerung/kolonialdenkmal-jasperallee/hintergrund-kolonialdenkmal.php"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。nag1 为商行自述与年表，nag2 为不伦瑞克市殖民史项目。企业分店只作关系。购买、管理、雇佣分别处理。",
+  "organizations": [
+    {
+      "organization_id": "organization:na_marienthal",
+      "name_zh": "马林塔尔农场",
+      "name_original": "Farm Marienthal",
+      "kind": "farm",
+      "scope_zh": "布兰特与梅勒1895年购地。南北两片高地分别牧牛和牧羊，共有八栋房屋。手册载布兰特经营的农场包含灌区，政府为其水利建设提供五年免息贷款。",
+      "source_ids": [
+        "namb",
+        "namm",
+        "df189",
+        "df190",
+        "df391",
+        "namtc"
+      ],
+      "place_ref": "swa_02_02",
+      "aliases": [
+        "Gui-|ganabis",
+        "Enkelkameelboom",
+        "Kameelboom"
+      ],
+      "source_note_zh": "Mariental 市镇官网以1912年铁路站为城镇起点。同名农场、驻站与铁路聚落分开。面积、筑坝器材与设计指标分见 resources/southwest_africa_farm_land.tsv 及 industry/southwest_africa_farm_works.tsv。"
+    },
+    {
+      "organization_id": "organization:na_brandt_mahler",
+      "name_zh": "布兰特与梅勒商行",
+      "name_original": "Brandt & Mähler",
+      "kind": "store",
+      "scope_zh": "手册印375页在马林塔尔将商店和H.布兰特农场分列。两姓与合购农场者吻合，商店合伙契约未见。",
+      "source_ids": [
+        "df391",
+        "namb",
+        "namm"
+      ],
+      "place_ref": "swa_02_02"
+    },
+    {
+      "organization_id": "organization:na_marienthal_post",
+      "name_zh": "马林塔尔驻站",
+      "name_original": "Militärstation Marienthal",
+      "kind": "military_post",
+      "scope_zh": "位于布兰特农场南部高地，手册同地另列邮政代办所。",
+      "source_ids": [
+        "df189"
+      ],
+      "place_ref": "swa_02_02"
+    },
+    {
+      "organization_id": "organization:na_wecke_voigts",
+      "name_zh": "韦克与福伊格茨商行",
+      "name_original": "Wecke & Voigts",
+      "kind": "trading_firm",
+      "scope_zh": "经营牲畜、农具和日用品。自伦敦和汉堡海运至鲸湾港，再以牛车运往内陆。商行自述首店向塞缪尔·马哈雷罗租屋，接收牛只抵付货款。",
+      "source_ids": [
+        "nag1",
+        "nanam",
+        "df391",
+        "df387",
+        "df395",
+        "df396",
+        "nag2"
+      ],
+      "directory_sites": [
+        {
+          "place_ref": "swa_01_19",
+          "name_original": "Okahandja",
+          "source_id": "df391"
+        },
+        {
+          "place_ref": "swa_04_01",
+          "name_original": "Swakopmund",
+          "source_id": "df395"
+        },
+        {
+          "place_ref": "swa_06_06",
+          "name_original": "Waterberg",
+          "source_id": "df396"
+        },
+        {
+          "name_original": "Groß-Windhoek",
+          "source_id": "df387"
+        }
+      ],
+      "source_note_zh": "温得和克店商行简史作1895年，明细年表作1894年。不以分店数推法人数量。"
+    }
+  ]
+}

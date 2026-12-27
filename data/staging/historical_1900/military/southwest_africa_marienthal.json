@@ -1,0 +1,23 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "df189": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up",
+    "namar": "https://de.wikipedia.org/wiki/Mariental_(Namibia)"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。nag1 为商行自述与年表，nag2 为不伦瑞克市殖民史项目。企业分店只作关系。购买、管理、雇佣分别处理。",
+  "records": [
+    {
+      "record_id": "military:na_ma_station",
+      "name_zh": "马林塔尔南高地驻站",
+      "date": "1901 edition",
+      "organization_id": "organization:na_marienthal_post",
+      "scope_zh": "手册列军站与地点，居民中的15名德国人不能直接折作实有兵员。德语百科称15名军人，口径待军方名册核实。",
+      "source_ids": [
+        "df189",
+        "namar"
+      ]
+    }
+  ]
+}

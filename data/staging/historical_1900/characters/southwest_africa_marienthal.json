@@ -1,0 +1,153 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "namb": "https://www.klausdierks.com/Biographies/Biographies_B.htm",
+    "namm": "https://www.klausdierks.com/Biographies/Biographies_M.htm",
+    "df189": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up",
+    "df391": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n391/mode/1up",
+    "namar": "https://de.wikipedia.org/wiki/Mariental_(Namibia)",
+    "nanam": "https://www.klausdierks.com/Biographies/Biographies_W.htm",
+    "nag1": "https://weckevoigts.com/history/",
+    "nag2": "https://www.braunschweig.de/kultur/erinnerungskultur/orte-der-erinnerung/kolonialdenkmal-jasperallee/hintergrund-kolonialdenkmal.php",
+    "namv": "https://www.klausdierks.com/Biographies/Biographies_V.htm",
+    "nagv": "https://de.wikipedia.org/wiki/Gustav_Voigts"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。nag1 为商行自述与年表，nag2 为不伦瑞克市殖民史项目。企业分店只作关系。购买、管理、雇佣分别处理。",
+  "people": [
+    {
+      "person_id": "person:historical_na_hermann_brandt",
+      "name_zh": "赫尔曼·布兰特",
+      "name_original": "Hermann Brandt",
+      "opening_office": {
+        "organization_id": "organization:na_marienthal",
+        "title_zh": "农场主",
+        "title_original": "Farmer"
+      },
+      "career_to_opening_zh": "经南非来到西南非洲，经营运输与农业。1894年12月24日在汤斯结婚。次年和妻子的兄弟共同向亨德里克·维特博伊购地，以妻子名字命名农场。",
+      "source_ids": [
+        "namb",
+        "namm",
+        "df189",
+        "df391",
+        "namar"
+      ],
+      "birthplace_original": "Porta Westfalica",
+      "death_date": "1925-01-13",
+      "deathplace_original": "Lüderitz",
+      "family_zh": "妻安娜·玛丽亚·俾斯麦·梅勒，儿子珀西生于1898年。",
+      "related_person_ids": [
+        "person:historical_na_oskar_maehler"
+      ],
+      "source_note_zh": "辞典生年1858，德语百科地名条1856，并把结婚日记作镇建置日。生年暂不定。"
+    },
+    {
+      "person_id": "person:historical_na_oskar_maehler",
+      "name_zh": "恩斯特·奥斯卡·伯恩哈特·梅勒",
+      "name_original": "Ernst Oskar Bernhardt Mähler",
+      "opening_office": null,
+      "career_to_opening_zh": "兼营贸易和农业，1895年与姻亲布兰特购入农场。1896年与安娜·约翰娜·玛丽亚·德尔波特结婚。",
+      "source_ids": [
+        "namm",
+        "namb",
+        "df391"
+      ],
+      "family_zh": "父卡尔·伯恩哈德，母约瑟菲娜·海伦娜，女儿萨拉·约瑟芬·莉莲生于1897年。",
+      "undated_role": {
+        "organization_id": "organization:na_wecke_voigts",
+        "title_zh": "向导、运输承运人",
+        "title_original": "Guide and transport rider"
+      },
+      "related_person_ids": [
+        "person:historical_na_hermann_brandt"
+      ],
+      "death_date": "1904-10-04",
+      "deathplace_original": "Farm Mariental",
+      "after_opening_zh": "1904年在农场遭维特博伊部武装杀害。家属获准前往吉贝翁。",
+      "source_note_zh": "辞典明确两人合购，手册仅列布兰特为业主，未推算开局股权。"
+    },
+    {
+      "person_id": "person:historical_na_fritz_wecke",
+      "name_zh": "弗雷德里克·克里斯蒂安·韦克",
+      "name_original": "Frederick Christian Wecke",
+      "opening_office": null,
+      "career_to_opening_zh": "在德兰士瓦施韦泽尔雷内克开设商站，雇用阿尔贝特并派他北上。1892年参与创办商行。公司年表称1894年结束德兰士瓦业务，在斯瓦科普蒙德开店。",
+      "source_ids": [
+        "nanam",
+        "nag1",
+        "nag2"
+      ],
+      "aliases": [
+        "Fritz Wecke",
+        "Fredrick Christian Wecke"
+      ],
+      "founder_of": "organization:na_wecke_voigts"
+    },
+    {
+      "person_id": "person:historical_na_albert_voigts",
+      "name_zh": "阿尔贝特·福伊格茨",
+      "name_original": "Albert Voigts",
+      "opening_office": {
+        "organization_id": "organization:na_wecke_voigts",
+        "title_zh": "合伙人",
+        "title_original": "Partner"
+      },
+      "career_to_opening_zh": "出身农家，在不伦瑞克读中学后跟随商人维特科普学徒。1890年赴南非任韦克助手，1891年前往达马拉兰。1892年和兄长古斯塔夫以牛车运货，经雷霍博特至奥卡汉贾。",
+      "source_ids": [
+        "nag1",
+        "nag2",
+        "namv"
+      ],
+      "birth_year": 1869,
+      "death_year": 1938,
+      "family_zh": "父亲来自不伦瑞克附近的梅尔多夫，曾借钱给他支付船费。",
+      "after_opening_zh": "1904年为索赔赴德国，后来转营农业。退出商行日期市史作1904年，商行作1906年。",
+      "source_note_zh": "市史赴开普年份误印1860，采用企业年表。",
+      "related_person_ids": [
+        "person:historical_na_gustav_voigts",
+        "person:historical_na_richard_voigts"
+      ]
+    },
+    {
+      "person_id": "person:historical_na_gustav_voigts",
+      "name_zh": "古斯塔夫·福伊格茨",
+      "name_original": "Gustav Voigts",
+      "opening_office": {
+        "organization_id": "organization:na_wecke_voigts",
+        "title_zh": "合伙人",
+        "title_original": "Partner"
+      },
+      "career_to_opening_zh": "1889年去智利，1892年赴德兰士瓦，与弟弟阿尔贝特经营牛只贸易。1895年购入沃伊格茨兰，1897年从塞缪尔·马哈雷罗处购入沃伊格茨基希。1896年曾在德军一方参战。",
+      "source_ids": [
+        "nag1",
+        "nag2",
+        "namv",
+        "nagv"
+      ],
+      "death_year": 1934,
+      "related_person_ids": [
+        "person:historical_na_albert_voigts",
+        "person:historical_na_richard_voigts"
+      ],
+      "source_note_zh": "商行年表和德语人物条生年1865，市史1866。人物辞典籍贯不伦瑞克，德语人物条作梅尔多夫。未按商号派驻地推定手册印375页邮务员 Voigts 即此人。"
+    },
+    {
+      "person_id": "person:historical_na_richard_voigts",
+      "name_zh": "里夏德·福伊格茨",
+      "name_original": "Richard Voigts",
+      "opening_office": null,
+      "career_to_opening_zh": "1893年抵西南非洲，加入兄长经营的商行。",
+      "source_ids": [
+        "nag1",
+        "nagv"
+      ],
+      "birth_year": 1872,
+      "joined_organization_id": "organization:na_wecke_voigts",
+      "related_person_ids": [
+        "person:historical_na_gustav_voigts",
+        "person:historical_na_albert_voigts"
+      ]
+    }
+  ]
+}

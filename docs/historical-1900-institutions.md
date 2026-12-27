@@ -804,3 +804,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [范韦克传](https://www.klausdierks.com/Biographies/Biographies_V.htm)、[海德曼传](https://www.klausdierks.com/Biographies/Biographies_H.htm)、[纳米比亚地方报刊](https://web.archive.org/web/20120331025848/http://www.newera.com.na/article.php?articleid=38914)和[手册印171页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up)对读。1868年越河、1870年主支抵达、1871年传教站所记定居和1872年首领资格确认分别处理。美利奴羊限采购，引水改造与拟爆破扩建有别。
 - [勒特魏因印216至217页](https://archive.org/details/elfjahregouvern00leutgoog/page/n245/mode/1up)民兵训练期和[手册印378页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n394/mode/1up)驻地职务分列。巴斯特首领、德国区长、莱茵传教站负责人各有不同权限。区长只记编册职务。
+
+### C94　马林塔尔农场、驻站及跨区商行
+
+`southwest_africa_marienthal.json` 五表增4键、6人、6节点、4技术、1驻站史实。累计1445键，主体786、附属及场所564、其他95。人物938，事件573，技术542，军事307及另列舰档。
+
+- [纳米比亚辞典 B](https://www.klausdierks.com/Biographies/Biographies_B.htm)及[M](https://www.klausdierks.com/Biographies/Biographies_M.htm)与[手册印375页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n391/mode/1up)对读。1895年合购农场、名册业主和同姓商店分开。筑坝与来水调查关联经济表，1902年4月是预计工期。当地15名德国居民不能直接计作军人。
+- [商行年表](https://weckevoigts.com/history/)与[德国不伦瑞克市史](https://www.braunschweig.de/kultur/erinnerungskultur/orte-der-erinnerung/kolonialdenkmal-jasperallee/hintergrund-kolonialdenkmal.php)首店、赴非与退伙年有异。分店沿用单一商号。古斯塔夫在德军一方参与缴械，1898年将弹带交存市立博物馆，均不列为商行业务。
