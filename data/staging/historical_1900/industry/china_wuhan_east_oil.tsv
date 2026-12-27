@@ -1,0 +1,4 @@
+task_id	locality	period	principal	organization_id	agent	tanks	capacity_each_gallons	basis	source
+qing_empire	Tan-shui-chih	1901-01	Shell Transport and Trading Company	organization:uk_shell_transport_trading	Arnhold, Karberg, & Co.	2	837374	about five miles below settlements	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Tan-shui-chih	end_1901	Royal Dutch Petroleum Company	organization:nl_koninklijke_petroleum	Meyer & Co.	2	562436	adjoining Shell tanks	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Hankow	summer_1901	American Standard Oil Company					agency reported	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182

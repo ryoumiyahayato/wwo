@@ -1,0 +1,4 @@
+task_id	period	ore	source_region	silis_pct	lead_pct	iron_pct	copper_pct	arsenic_pct	zinc_pct	antimony_pct	basis	source
+qing_empire	report_1901	antimony	衡州府	6.36	absent	0.40		trace		65.40	exported sample	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=189
+qing_empire	report_1901	zinc	水口山	4.38	7.82	5.00	0.92		51.65		exported sample	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=189
+qing_empire	report_1901	lead	水口山	1.47	72.76	2.08	0.75		5.57		exported sample	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=189

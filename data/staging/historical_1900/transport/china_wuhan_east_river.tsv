@@ -1,0 +1,8 @@
+task_id	locality	period	item	quantity	unit	basis	source
+qing_empire	below Japanese concession	report_1901	purchased frontage	1000	yards	over	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+qing_empire	Pei-Han depot	report_1901	bunded frontage	1235	yards	about; warehouses built, steamship wharves contemplated	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+qing_empire	Hankow	report_1901	bulk oil tankers			Sumatra	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=180
+qing_empire	Hankow	report_1901	bulk oil tankers			Borneo	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Hankow	report_1901	largest single shipment	1400000	gallons	by tanker	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Hankow and Han River	report_1901	regular launches	20	launches	about; some routes from Yochow	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Hankow and Han River	1901	passengers	90000	people	nearly	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182

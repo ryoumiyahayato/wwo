@@ -1,0 +1,8 @@
+task_id	locality	period	origin	packing	hankow_taels_per_10_gallons	source
+qing_empire	Hankow	report_1901	Devoe’s	cases	1.68	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Hankow	report_1901	Russian	bulk	1.12	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Hankow	report_1901	Russian	cases	1.49	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Hankow	report_1901	Russian	locally_packed_cases	1.43	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Hankow	report_1901	Sumatra	bulk	1.12	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Hankow	report_1901	Sumatra	cases	1.48	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182
+qing_empire	Hankow	report_1901	Sumatra	locally_packed_cases	1.43	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=182

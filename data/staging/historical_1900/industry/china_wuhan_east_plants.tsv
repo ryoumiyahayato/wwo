@@ -1,0 +1,15 @@
+task_id	organization_id	period	item	quantity	unit	basis	source
+qing_empire	organization:cn_hupeh_cotton_mills	1893-01	completed			Chang Chih-tung	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	report_1901	capacity	1000	looms	capable of working	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	report_1901	shirtings	360	pieces_per_day	reported daily output	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_wuchang_mint	1895-08	established			Wuchang Mint	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_wuchang_mint	report_1901	dollars	3000000	taels_per_year	machinery capacity	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_wuchang_mint	report_1901	10 and 20 cent pieces	1000000	taels_per_year	approximate capacity	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire		1898	second mint established			for copper cash	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire		report_1901	second mint			coining silver only	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:fr_l_vrard	report_1901	crushing machines	5	machines	L. Vrard & Co., Wuchang opposite British concession	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:fr_l_vrard	report_1901	gigs	38	machines	German and American equipment	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:fr_l_vrard	report_1901	concentrating tables	5	machines	day and night operations	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:fr_l_vrard	report_1901	zinc ore	3000	tons_crushed_per_year	about, 水口山	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=189
+qing_empire	organization:fr_l_vrard	report_1901	lead ore	3000	tons_crushed_per_year	about, 水口山	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=189
+qing_empire	organization:fr_l_vrard	report_1901	antimony ore	2000	tons_crushed_per_year	about, 衡州府	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=189

@@ -1,0 +1,11 @@
+task_id	organization_id	year	grey_shirtings_pieces	drills_pieces	cotton_yarn_piculs	source
+qing_empire	organization:cn_hupeh_cotton_mills	1893			2013	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	1894	70288	5970	4413	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	1895	94690	4255	7263	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	1896	72980	1560	18868	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	1897	40870		7281	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	1898	26501		18952	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	1899	14886		41162	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	1900	4731		25419	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	1901	5970		10331	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
+qing_empire	organization:cn_hupeh_cotton_mills	total	330916	11785	135702	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=188
