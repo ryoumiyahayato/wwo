@@ -1,0 +1,35 @@
+route_task_ids	reported_scope	period	basis	item	amount	unit	detail_zh	printed_page_or_column	source
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	to 1899-12	protectorate stores	upland transport	4900	ton	下院追报累计。	296	https://api.parliament.uk/historic-hansard/commons/1900/apr/30/uganda-railway-consolidated-fund
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	to 1899-12	protectorate stores	rail	2.25	d/ton-mi	据此估价。	296	https://api.parliament.uk/historic-hansard/commons/1900/apr/30/uganda-railway-consolidated-fund
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	to 1899-12	protectorate stores	rail value	39000	GBP	发言人计价。	296	https://api.parliament.uk/historic-hansard/commons/1900/apr/30/uganda-railway-consolidated-fund
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	to 1899-12	counterfactual	porters	7s 4d	per ton-mi	假设同批货全部由人力搬运。	296	https://api.parliament.uk/historic-hansard/commons/1900/apr/30/uganda-railway-consolidated-fund
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	to 1899-12	counterfactual	porter value	294000	GBP	假设费用。	296	https://api.parliament.uk/historic-hansard/commons/1900/apr/30/uganda-railway-consolidated-fund
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-09-30	actual	survey	62819	GBP	截至九月底。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	first party	5400	GBP	十月至翌六月，每月600。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	first party porters	5040	GBP	200人21个月。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	third party	3600	GBP	十月至翌三月，每月600。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	third party porters	4320	GBP	200人18个月。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	engineer total	survey	81179	GBP	含前期开支。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-09-30	actual	land	11211	GBP	截至九月底。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	Mombasa extension	24	acre	约数，按每英亩850卢比，合估1360英镑。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	provision	Charlesworth claim	15000	GBP	上院申诉未决，文字另估20万卢比合13300镑。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	engineer total	land	26211	GBP	汇总两笔，未另加延伸线估价。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-09-30	actual	earthwork	428646	GBP	干线350英里与临时线30英里路基。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	remaining earthwork	413976	GBP	等价367英里，每英里1128镑，难段加倍。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	engineer total	earthwork	842622	GBP	包括基库尤与茂崖及临时线。	6	https://archive.org/download/india.history.resource.106630/106630.pdf#page=5
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-09-30	actual	bridge-work	92778	GBP	180英里，不含索尔兹伯里桥。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	actual	Salisbury Bridge	54890	GBP	另列。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	remaining bridge-work	213060	GBP	402英里，每英里530镑。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	Kikuyu viaducts	52449	GBP	123410平方英尺。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	Mau viaducts up	120717	GBP	277510平方英尺。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	Mau viaducts down	135801	GBP	308640平方英尺。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	engineer total	bridge-work	669695	GBP	含高架桥。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	actual	permanent-way material	4 19 10	GBP s d/ton FOB	至Devonshire II批次。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	permanent-way material	528000	GBP	660英里，每英里160吨，每吨5镑。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	freight and landing	158400	GBP	每吨1镑10先令。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	haul	320100	GBP	按291英里运距，每吨英里2.5便士。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	laying packing and boxing etc.	246186	GBP	按582英里，每英里423镑。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	engineer total	permanent-way	1252686	GBP	含料、运与铺设。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-09-30	actual	stations and buildings	168647	GBP	270英里，内罗毕人员住宅尚未开工。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	estimate	stations and buildings remaining	202800	GBP	312英里，每英里650镑，含增加运费。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1899-12	engineer total	stations and buildings	371447	GBP	当时总部已迁内罗毕，蒙巴萨站待建。	7	https://archive.org/download/india.history.resource.106630/106630.pdf#page=6
