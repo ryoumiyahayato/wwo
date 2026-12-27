@@ -1,0 +1,11 @@
+task_id	period	measure	value	unit	scope	source
+cshapes_gw_570	1895-96	mean_temperature	58	F	未注明测站。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	1895-96	absolute_maximum	94	F	绝对最高。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	1895-96	absolute_minimum	17	F	绝对最低。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	1895-96	rainfall	40	inch	未注明年界。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	1898-99	mean_maximum	85	F	平均最高，温标据前版。	https://archive.org/details/ldpd_11897910_001/page/260/mode/1up
+cshapes_gw_570	1898-99	mean_minimum	30.9	F	平均最低，温标据前版。	https://archive.org/details/ldpd_11897910_001/page/260/mode/1up
+cshapes_gw_570	1898-99	rainfall	34.16	inch	未注明测站及年界。	https://archive.org/details/ldpd_11897910_001/page/260/mode/1up
+cshapes_gw_570	edition_1900	upland_grazing			水源及草地较多，耕地扩展使牧牛更多移往高地。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	1897	cattle_loss	75	percent	名录估计当地牛群损失可能至少达四分之三，未给疫情前存栏。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	edition_1900	seasonal_runoff			冬季河流枯水，夏季易泛滥，高处径流会损毁道路。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up

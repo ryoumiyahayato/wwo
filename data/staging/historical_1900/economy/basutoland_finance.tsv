@@ -1,0 +1,8 @@
+task_id	period	measure	value	unit	detail	source
+cshapes_gw_570	1891-07-01	customs_union			巴苏陀兰参加开普及奥兰治自由邦关税同盟。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1900	cape_contribution	18000	GBP_per_year	开普港口关税中记给巴苏陀兰的一份由开普政府留抵年度拨款。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1900	currency			英国货币，交易及纳税也常用实物。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1900	banking			无普通银行，设政府邮政储蓄银行。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1900	public_debt	0	GBP	原书明载无公债。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1901	revenue_sources			开普拨款、邮务、户税及执照。	https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1899-1900	education_grants	4358	GBP	教育补助，属分项。	https://archive.org/details/ldpd_11897910_001/page/262/mode/1up

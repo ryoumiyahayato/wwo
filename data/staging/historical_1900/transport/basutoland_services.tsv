@@ -1,0 +1,17 @@
+task_id	period	item	destination	value	unit	description	source
+cshapes_gw_570	edition_1900	railway	Basutoland	0	km	境内无铁路。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1900	navigable_waterway	Basutoland	0	km	境内无可航水道。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1900	road	Basutoland			牛车、轻车为常用运具，雨季道路受损。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1900	postal_cart	Europe	22	day	约数，经开普与奥兰治自由邦，每周邮车。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1900	postal_cart	Cape Town	4	day	每周邮车，邮费近开普。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1900	postal_services	Basutoland			有包裹和汇票服务。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up
+cshapes_gw_570	edition_1901	postal_cart	Europe	20	day	约数，经 Bloemfontein，原书班次作 bi-weekly。	https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	edition_1901	postal_cart	Cape Town	3	day	经 Bloemfontein。	https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1905-12-18	railway_opening	Maseru	1.6	km	境内支线长度，英维转引 Boonzaaier 第245页，晚于开局。	https://en.wikipedia.org/wiki/Rail_transport_in_Lesotho
+cshapes_gw_570	edition_1901	telegraph	Hlotsi Heights			原书称通开普敦，非所列各站均在元旦启用的证据。	https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	edition_1901	telegraph	Teyateyaneng			原书称通开普敦，非所列各站均在元旦启用的证据。	https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	edition_1900|edition_1901	telegraph	Maseru			原书称通开普敦，非所列各站均在元旦启用的证据。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up|https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	edition_1901	telegraph	Morija			原书称通开普敦，非所列各站均在元旦启用的证据。	https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	edition_1900|edition_1901	telegraph	Mafeteng			原书称通开普敦，非所列各站均在元旦启用的证据。	https://archive.org/details/colonial-office-list-1900/page/n328/mode/1up|https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	edition_1901	telegraph	Mohalis Hoek			原书称通开普敦，非所列各站均在元旦启用的证据。	https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	edition_1901	telegraph	Guthing			原书称通开普敦，非所列各站均在元旦启用的证据。	https://archive.org/details/ldpd_11897910_001/page/262/mode/1up

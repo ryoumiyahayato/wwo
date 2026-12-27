@@ -258,7 +258,7 @@
 
 ## 旧版重制与现表的差异
 
-- 运输身份表 [map_identities.json](../data/alpha/historical_transport_network_1900/map_identities.json) 的 `polities` 按 [political_units_1900.json](../data/world_map/historical/political_units_1900.json) 同步阿拉斯加区、夏威夷群岛、冈比亚殖民地及保护地、英属中非保护地、不丹、柔佛苏丹国和拉各斯殖民地及保护地七处中文名称。旧地图包中的称谓会随重新提取而回退。`transport/historical.rs` 的 `import_map_identities` 在身份尚未登记时使用第二列标签。该列不参与首府名称派生枢纽键，未动 `places` 或日期区间。
+- 运输身份表 [map_identities.json](../data/alpha/historical_transport_network_1900/map_identities.json) 的 `polities` 按 [political_units_1900.json](../data/world_map/historical/political_units_1900.json) 同步阿拉斯加区、夏威夷群岛、冈比亚殖民地及保护地、英属中非保护地、不丹、柔佛苏丹国和拉各斯殖民地及保护地、贝专纳兰保护地八处中文名称。旧地图包中的称谓会随重新提取而回退。`transport/historical.rs` 的 `import_map_identities` 在身份尚未登记时使用第二列标签。该列不参与首府名称派生枢纽键，未动 `places` 或日期区间。
 
 下列为数据来源和可能回退的项目。生成工具未改动，未执行。
 
@@ -293,3 +293,14 @@
 - Francistown 至 Bulawayo 的首列施工车 10 月 19 日抵达，铁路公司年表明确记 1897-11-04 开放交通，[典礼史](https://www.tothevictoriafalls.com/vfpages/railway/bulopening.html)也记同日。罗得斯 1898 年 4 月 28 日致殖民部的[第一封信](https://archive.org/details/correspondencewi00brit/page/n7/mode/1up)称上年 11 月初完工。[德维](https://de.wikipedia.org/wiki/Schienenverkehr_in_Botswana)将沿线建设系于布尔战争期间，与当时书信不符。
 - [1900 年殖民部名录第 219–220 页](https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up)分别说明开普官铁经营和铁路公司改名。1899 年 6 月 1 日是董事会决定日期，[另有 7 月 1 日之说](https://en.wikipedia.org/wiki/National_Railways_of_Zimbabwe)。改名前后共用 organization:bechuanaland_railway。Vryburg 至 Bulawayo 579 或 588 英里均跨多个辖区，未将整线加到保护地国内营业里程。
 - [车费与账目](../data/staging/historical_1900/economy/bechuanaland_rail_accounts.tsv)中 GBP_s_d 依次为镑、先令、便士。火车接驳马车的广告出现在全线通车前。罗得斯书信所载为替北延计划筹款时引用的路段收益，月均、年化和付息后余款不累加，不能推为 1899 年实收或政府财政收入。
+
+## 巴苏陀兰、贝专纳兰保护地与斯威士兰
+
+依据《殖民部名录》[1900 年版第 216–219 页](https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up)、[1901 年版第 260–263 页](https://archive.org/details/ldpd_11897910_001/page/260/mode/1up)。版次只表示资料见于该版，未指明统计日的字段不作元旦确数。后版所用的 Orange River Colony 不回填元旦名录。
+
+- 巴苏陀兰[畜群与农具](../data/staging/historical_1900/resources/basutoland_stock.tsv)按 1875 和 1891 年原分类，畜群按头只、犁耙和车辆按件。1897 年牛群损失估计不能直接从 1891 年普查数扣减。[环境](../data/staging/historical_1900/resources/basutoland_environment.tsv)将 1895–96 绝对极值与 1898–99 平均极值分开。没有用年雨量或放牧上山的记录折算耕作面积。
+- [产品及矿业](../data/staging/historical_1900/industry/basutoland_production.tsv)按 1900 版第 216 页区分铁铜迹象与供应本地的两处在采煤矿。后版省略矿数。Dornan 的[地质研究](https://archive.org/details/geologyofbasutol00dorn/page/n3/mode/1up)题头为《Geological Magazine》1908 年第 524–525 期，非目录所标 1900 年。第 58 页记 Molteno 煤层和 Mohale’s Hoek 采煤。缺开局矿址和商品年产证据，不能定为两矿之一。经济表巴苏陀兰五个资源指数均为零，其中煤不能解读为没有开采。未按矿数调整市场备货，也未给普通矿点增加默认日上限。
+- [年度收支](../data/staging/historical_1900/economy/southern_africa_protectorate_accounts.tsv)把巴苏陀兰截至六月的实报与贝专纳兰保护地截至三月的预算分开。后者两年均列铁路补贴 2 万英镑，已在支出预算内。1900 年 3 月止预算与 42,000 英镑核定补助并不能调平，不推算其他补贴或借款。
+- [贸易](../data/staging/historical_1900/economy/basutoland_trade.tsv)为不同年界全期，出口属估算。主要往来地为开普和奥兰治一带，未按国别拆分。[财政金融](../data/staging/historical_1900/economy/basutoland_finance.tsv)保留政府邮政储蓄及以物交纳的记述，未将关税入账和开普拨款当两笔独立收入。
+- [巴苏陀兰交通和通信](../data/staging/historical_1900/transport/basutoland_services.tsv)中无铁路和无可航水道均为两版明载，与正式两表相符。Maseru 支线开通在 1905 年。1900 版列两站通电，后版列七站，未据此判定其余五站的启用日。经 Bloemfontein 的邮车原报 bi-weekly，未改写为确定班次。
+- [斯威士兰战时生产与流通](../data/staging/historical_1900/industry/swaziland_wartime.tsv)采 D. Hugh Gillis, The Kingdom of Swaziland: Studies in Political History，1999 年第 114–116 页。金矿发现年另取[英维](https://en.wikipedia.org/wiki/Piggs_Peak)及[德维](https://de.wikipedia.org/wiki/Piggs_Peak)，原引地方报纸与辞典未核。Piggs Peak 矿业公司撤离的是家属，不能据此判定全部工人撤出或停产。商号留货、被掠与个别家庭迁畜均缺具体存量。

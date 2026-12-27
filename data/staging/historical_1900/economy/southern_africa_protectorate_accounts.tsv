@@ -1,0 +1,13 @@
+task_id	year_end	basis	revenue_gbp	expenditure_gbp	included_rail_subsidy_gbp	imperial_grant_gbp	grant_basis	source
+cshapes_gw_570	1891-06-30	reported	41784	40825				https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1892-06-30	reported	40753	42657				https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1893-06-30	reported	41045	39838				https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1894-06-30	reported	43667	41301				https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1895-06-30	reported	44627	43064				https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1896-06-30	reported	45654	42971				https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1897-06-30	reported	45868	45768				https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1898-06-30	reported	46555	44797				https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1899-06-30	reported	46847	46417				https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_570	1900-06-30	reported	69769	59492				https://archive.org/details/ldpd_11897910_001/page/262/mode/1up
+cshapes_gw_571	1899-03-31	estimate	15330	90331	20000			https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up
+cshapes_gw_571	1900-03-31	estimate	15683	87944	20000	42000	fixed	https://archive.org/details/ldpd_11897910_001/page/263/mode/1up

@@ -1,0 +1,12 @@
+task_id	period	place	product	related_commodity_id	observation	value	unit	detail	source
+cshapes_gw_570	edition_1900	Basutoland	羊毛	wool	production			原书未列产量。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	edition_1900	Basutoland	小麦	wheat	production			原书未列产量。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	edition_1900	Basutoland	玉米	maize	production			原书未列产量。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	edition_1900	Basutoland	高粱		production			原书未列产量。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	edition_1900	Basutoland	铁	iron_ore	indication			矿化迹象。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	edition_1900	Basutoland	铜	copper_ore	indication			矿化迹象。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	edition_1900	Basutoland	煤	coal	worked_local_supply	2	mine	为本地供应开采，未载矿名、年量、开工日期。	https://archive.org/details/colonial-office-list-1900/page/n326/mode/1up
+cshapes_gw_570	edition_1901	Basutoland	煤	coal	local_use			仅记发现及部分地方使用。	https://archive.org/details/ldpd_11897910_001/page/260/mode/1up
+cshapes_gw_570	published_1908	Molteno Beds	煤	coal	seam_min	1	inch	薄煤层一般延伸不远，厚度为文中所列范围。	https://archive.org/details/geologyofbasutol00dorn/page/n3/mode/1up
+cshapes_gw_570	published_1908	Molteno Beds	煤	coal	seam_max	6	inch	同组薄煤层。	https://archive.org/details/geologyofbasutol00dorn/page/n3/mode/1up
+cshapes_gw_570	published_1908	Mohale’s Hoek	煤	coal	seam_locally_worked	6	inch	记当地人小规模开采，未与名录两矿合并。	https://archive.org/details/geologyofbasutol00dorn/page/n3/mode/1up

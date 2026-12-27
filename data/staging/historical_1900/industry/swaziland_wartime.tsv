@@ -1,0 +1,10 @@
+task_id	period	location	organization_id	observation	evidence	source
+cshapes_gw_572	1884	Piggs Peak		gold_discovery	英、德维条目均将金矿发现系于该年。	https://en.wikipedia.org/wiki/Piggs_Peak|https://de.wikipedia.org/wiki/Piggs_Peak
+cshapes_gw_572	prewar_1899	Swaziland	organization:sz_mining_industrial_commercial_chamber	industry_association	矿业工商会成立，Miller 任主席，约四十名成员在境内投资。	ISBN 0-313-30670-2 p.114
+cshapes_gw_572	prewar_1899	Swaziland		livestock_transfer	部分定居农户将牛群转至葡属地区。	ISBN 0-313-30670-2 p.114
+cshapes_gw_572	prewar_1899	Piggs Peak	organization:sz_piggs_peak_mining_company	family_evacuation	矿业公司撤走欧洲雇员的妻儿。	ISBN 0-313-30670-2 p.114
+cshapes_gw_572	1899-09-28	Piggs Peak		evacuation_notice	警察张贴通告，劝家庭离开。	ISBN 0-313-30670-2 p.114
+cshapes_gw_572	war_1899	Swaziland		retail_stocks	部分离去的店主留下存货，商店有遭洗劫的记录。	ISBN 0-313-30670-2 p.115
+cshapes_gw_572	war_1899	Bremersdorp		looting	来自 Oshoek 营地的人进入当地劫取物资，未列损失数量。	ISBN 0-313-30670-2 p.115
+cshapes_gw_572	1899-10-07	Swaziland		newspaper_suspension	The Times of Swaziland 停刊。	ISBN 0-313-30670-2 p.115
+cshapes_gw_572	war_1899	Lubombo		evacuation_transit	靠近葡属边境的中转营地供撤离者停留。	ISBN 0-313-30670-2 p.116
