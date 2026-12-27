@@ -412,3 +412,9 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [主表 XI 第 262–263 页](https://archive.org/details/op1254516-1001/page/n305/mode/1up)地理分组含船上人口。[镇、村庄和农村](../data/staging/historical_1900/population/scotland_1901_residence.tsv)分列 3,120,241、466,053 和 885,809 人。原报以 2,000 人为镇的起点，村庄从 300 人起。正式城乡取原报 Town 组，另两组合并沿用[主表 XVI 第 328 页](https://archive.org/details/op1254516-1001/page/n371/mode/1up)的 Rural and Village 范围，与市镇行政辖区内外划法有别。两项独立按郡以最大余数法分配已有开局余额，全境总计不再接入第二次。Berwick 村庄的 1,814 户、1,606 所有人居住房屋另见[同表郡细目第 282 页](https://archive.org/details/op1254516-1001/page/n325/mode/1up)。
 
 [家庭人数](../data/staging/historical_1900/population/scotland_1901_families.tsv)与[住房房间数](../data/staging/historical_1900/population/scotland_1901_rooms.tsv)记录的是户数。[附表 XI、XIII 脚注](https://archive.org/details/op1254516-1001/page/n30/mode/1up)明确排除帐篷、篷车等处的家庭和船上人员。家庭表全境 964,940 户，其中镇 677,626 户。包含船舶的主表 XI 分别为 967,200 和 678,786，不强行补差。[机构及特殊住宿表](../data/staging/historical_1900/population/scotland_1901_institutions.tsv)保留男女合计、收住者等和包括职员与家属等在内的其余人员。军营 5,768 人中收住者等 3,933 人，其余 1,835 人。皇家海军在场者 1,035 人含女性 9 人。均不据以改动军事编制。
+
+### 苏格兰全市数与市内分区
+
+[八市对照](../data/staging/historical_1900/population/scotland_1901_cities.tsv)采用 1901 年 3 月 31 日普查[卷一表 VII](https://archive.org/details/op1254516-1001/page/n253/mode/1up)，含船上人口。阿伯丁横跨两郡，整市 153,503 人。旧数 153,114 出现在[表 VIII 第 216 页](https://archive.org/details/op1254516-1001/page/n259/mode/1up)的不含船上人口合计中。原城市名录所引《英帝国普查》表 3 第 8 页的苏格兰栏只见爱丁堡与格拉斯哥。邓迪、爱丁堡、格拉斯哥沿用原有全市人口。另列[86 个市内区](../data/staging/historical_1900/population/scotland_1901_city_wards.tsv)，不拆派船上人数。
+
+[历史城市名录](../data/historical_population_1900/gazetteer/cities.jsonl)的 `reba:chandler:1071`、`315`、`954` 分别接普通城市 `place:paisley`、`place:coatbridge`、`place:motherwell`，沿用原地点坐标。三市在[第 212–213 页](https://archive.org/details/op1254516-1001/page/n255/mode/1up)单列，未含在格拉斯哥全市数中。旧名录的综合估计与普查市界不必相同，原始选择记录保留。格里诺克仅有邻岸定位，暂存市镇与市内区资料。无新增统计根或上级人口。

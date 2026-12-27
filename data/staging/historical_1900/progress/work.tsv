@@ -2980,3 +2980,8 @@ gap:chongqing	交通	部分有据	正在进行	重庆各向航运、民信局、
 gap:curacao	人物	部分有据	正在进行	六岛教育、教会及医疗照护人员	characters/curacao_education_welfare.json	分岛记载不直接推及全境
 gap:curacao	组织	部分有据	正在进行	六岛教育照护与工程机构	organizations/{curacao_education_welfare,curacao_works}.json	分岛记载不直接推及全境
 gap:curacao	科技	部分有据	正在进行	矿产、制砖、电报与工程	technology/curacao_works.json	分岛记载不直接推及全境
+british_isles_1900	人口	部分有据	正在进行	苏格兰八市镇全市与86市内区口径。阿伯丁人数改正，新增佩斯利、科特布里奇、马瑟韦尔	population/scotland_1901_cities.tsv | population/scotland_1901_city_wards.tsv	市镇含船上人口，市内区不含，格里诺克地点另核
+gap:curacao	资源	部分有据	正在进行	库拉索各岛矿产	resources/dutch_antilles_minerals.tsv	按实际各岛范围，圣马丁只及荷属
+gap:curacao	产业	部分有据	正在进行	阿鲁巴黄金及萨巴生产	industry/dutch_antilles_{gold,saba}.tsv	按实际各岛范围，圣马丁只及荷属
+gap:curacao	经济	部分有据	正在进行	库拉索磷矿收支	economy/dutch_antilles_phosphate.tsv	按实际各岛范围，圣马丁只及荷属
+gap:curacao	交通	部分有据	正在进行	阿鲁巴贸易及货流	transport/dutch_antilles_aruba_trade.tsv	按实际各岛范围，圣马丁只及荷属

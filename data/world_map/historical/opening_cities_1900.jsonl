@@ -1,6 +1,6 @@
 {"id":"place:aachen","name":"Aachen","city_id":"reba:chandler:2","coordinates":[6.08342,50.77664],"population":135235}
 {"id":"place:abeokuta","name":"Abeokuta","city_id":"reba:chandler:5","coordinates":[3.35,7.15],"population":150000}
-{"id":"place:aberdeen","name":"Aberdeen","city_id":"reba:chandler:6","coordinates":[-2.09814,57.14369],"population":153114}
+{"id":"place:aberdeen","name":"Aberdeen","city_id":"reba:chandler:6","coordinates":[-2.09814,57.14369],"population":153503}
 {"id":"place:abu_dhabi","name":"Abu Dhabi","name_zh":"阿布扎比","capital_of":"trucial_states","coordinates":[54.3667,24.4667]}
 {"id":"place:accra","name":"Accra","name_zh":"阿克拉","capital_of":"cshapes_gw_452","coordinates":[-0.21667,5.55]}
 {"id":"place:addis_ababa","name":"Addis Ababa","name_zh":"亚的斯亚贝巴","capital_of":"ethiopian_empire","coordinates":[38.7751,9.01393]}
@@ -405,3 +405,6 @@
 {"id":"place:zhenjiang","name":"Zhenjiang","city_id":"reba:chandler:302","coordinates":[119.416667,32.2],"population":168000}
 {"id":"place:zurich","name":"Zurich","city_id":"reba:chandler:1596","coordinates":[8.548064,47.381934],"population":150703}
 {"id":"place:fez","name":"Fez","name_zh":"非斯","coordinates":[-5.01,34.033333],"population":96000}
+{"id":"place:paisley","name":"Paisley","name_zh":"佩斯利","coordinates":[-4.43254,55.83173],"population":79363}
+{"id":"place:coatbridge","name":"Coatbridge","name_zh":"科特布里奇","coordinates":[-4.02469,55.86216],"population":36991}
+{"id":"place:motherwell","name":"Motherwell","name_zh":"马瑟韦尔","coordinates":[-3.99187,55.78924],"population":30418}
