@@ -1,0 +1,110 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "south_african_republic",
+  "sources": {
+    "goth1088": "https://archive.org/details/almanachdegotha00unse_81/page/n1125/mode/1up",
+    "zmak": "https://en.wikipedia.org/wiki/Paul_Kruger",
+    "m368": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/368/mode/1up",
+    "m369": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/369/mode/1up",
+    "m371": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/371/mode/1up",
+    "zafw": "https://af.wikipedia.org/wiki/A.D.W._Wolmarans",
+    "m273": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/273/mode/1up",
+    "zco": "https://en.wikipedia.org/wiki/Johannes_Hermanus_Michiel_Kock",
+    "m385": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/385/mode/1up",
+    "m386": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/386/mode/1up",
+    "zpjr0": "https://www.britannica.com/biography/Petrus-Jacobus-Joubert"
+  },
+  "reference_scope_zh": "goth1088 为1900年哥达年鉴印1088页。m 为克鲁格回忆录正文及附录印页，d 为 Eybers 汇编第218、233号文件印页。行政委员与国民议员分列，政府名册维持部门首长史末资的一人一职记录。",
+  "records": [
+    {
+      "record_id": "history:za_fourth",
+      "name_zh": "克鲁格第四任期开始",
+      "date": "1898-05-12",
+      "organization_ids": [
+        "organization:za_uitvoerende_raad"
+      ],
+      "person_ids": [
+        "person:historical_paul_kruger"
+      ],
+      "source_ids": [
+        "goth1088",
+        "zmak"
+      ],
+      "scope_zh": "5月12日按宣誓日处理。"
+    },
+    {
+      "record_id": "history:za_vacancy",
+      "name_zh": "克鲁格报告行政委员补缺与常规任满",
+      "date": "1899-05-01",
+      "organization_ids": [
+        "organization:za_uitvoerende_raad"
+      ],
+      "person_ids": [
+        "person:historical_andreas_daniel_wynand_wolmarans",
+        "person:historical_schalk_willem_burger"
+      ],
+      "source_ids": [
+        "m368",
+        "m369",
+        "m371",
+        "zafw"
+      ],
+      "scope_zh": "报告日。当时沃尔马兰斯已当选，布尔格原任期将于6日结束。"
+    },
+    {
+      "record_id": "history:za_bloemfontein",
+      "name_zh": "布隆方丹会议开幕",
+      "date": "1899-05-31",
+      "organization_ids": [
+        "organization:za_uitvoerende_raad"
+      ],
+      "person_ids": [
+        "person:historical_paul_kruger",
+        "person:historical_jan_smuts",
+        "person:historical_schalk_willem_burger",
+        "person:historical_andreas_daniel_wynand_wolmarans"
+      ],
+      "source_ids": [
+        "m273"
+      ],
+      "scope_zh": "克鲁格与米尔纳会谈。两位行政委员和国家检察长同往，奥兰治自由邦委员费舍尔担任翻译。"
+    },
+    {
+      "record_id": "history:za_kock",
+      "name_zh": "行政委员科克伤重去世",
+      "date": "1899-10-31",
+      "organization_ids": [
+        "organization:za_uitvoerende_raad"
+      ],
+      "person_ids": [
+        "person:historical_jan_kock"
+      ],
+      "source_ids": [
+        "zco",
+        "m385",
+        "m386"
+      ],
+      "scope_zh": "在莱迪史密斯去世，1900年年鉴原席不再有效。"
+    },
+    {
+      "record_id": "history:za_acting",
+      "name_zh": "克鲁格报告副总统与总司令暂代人选",
+      "date": "1900-05-07",
+      "organization_ids": [
+        "organization:za_uitvoerende_raad"
+      ],
+      "person_ids": [
+        "person:historical_paul_kruger",
+        "person:historical_piet_joubert",
+        "person:historical_schalk_willem_burger"
+      ],
+      "source_ids": [
+        "m385",
+        "m386",
+        "zpjr0"
+      ],
+      "scope_zh": "追悼茹贝尔并向议会说明暂代人选。日期为报告日，未据此推任命日。"
+    }
+  ]
+}

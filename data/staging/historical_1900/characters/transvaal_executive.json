@@ -1,0 +1,226 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "south_african_republic",
+  "sources": {
+    "goth1088": "https://archive.org/details/almanachdegotha00unse_81/page/n1125/mode/1up",
+    "d485": "https://archive.org/details/cu31924030542165/page/485/mode/1up",
+    "m273": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/273/mode/1up",
+    "m368": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/368/mode/1up",
+    "zmak": "https://en.wikipedia.org/wiki/Paul_Kruger",
+    "zsre": "https://en.wikipedia.org/wiki/Francis_William_Reitz",
+    "m385": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/385/mode/1up",
+    "m386": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/386/mode/1up",
+    "zpjr0": "https://www.britannica.com/biography/Petrus-Jacobus-Joubert",
+    "d486": "https://archive.org/details/cu31924030542165/page/486/mode/1up",
+    "zsam": "https://en.wikipedia.org/wiki/Jan_Smuts",
+    "m369": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/369/mode/1up",
+    "zskr1": "https://www.sahistory.org.za/people/schalk-burger",
+    "zsk": "https://en.wikipedia.org/wiki/Schalk_Willem_Burger",
+    "m371": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/371/mode/1up",
+    "m372": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/372/mode/1up",
+    "m383": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/383/mode/1up",
+    "zafw": "https://af.wikipedia.org/wiki/A.D.W._Wolmarans",
+    "zpc": "https://en.wikipedia.org/wiki/Piet_Cronj%C3%A9",
+    "d514": "https://archive.org/details/cu31924030542165/page/514/mode/1up",
+    "zco": "https://en.wikipedia.org/wiki/Johannes_Hermanus_Michiel_Kock"
+  },
+  "reference_scope_zh": "goth1088 为1900年哥达年鉴印1088页。m 为克鲁格回忆录正文及附录印页，d 为 Eybers 汇编第218、233号文件印页。行政委员与国民议员分列，政府名册维持部门首长史末资的一人一职记录。",
+  "people": [
+    {
+      "person_id": "person:historical_paul_kruger",
+      "name_zh": "保罗·克鲁格",
+      "name_original": "Stephanus Johannes Paulus Kruger",
+      "birth_date": "1825-10-10",
+      "birthplace_original": "Bulhoek, Steynsburg",
+      "death_date": "1904-07-14",
+      "deathplace_original": "Clarens, Suisse",
+      "opening_office": {
+        "organization_id": "organization:gov_south_african_republic",
+        "title_zh": "国家总统",
+        "title_original": "Staatspresident"
+      },
+      "career_to_opening_zh": "1883年起出任总统，1888、1893、1898年再度当选。1898年5月12日宣誓开始第四任期，1899年5月赴布隆方丹与米尔纳谈判。",
+      "source_ids": [
+        "goth1088",
+        "d485",
+        "m273",
+        "m368",
+        "zmak"
+      ],
+      "family_zh": "父为农民卡斯珀·扬·亨德里克·克鲁格，母埃尔西·斯泰恩。"
+    },
+    {
+      "person_id": "person:historical_francis_william_reitz",
+      "name_zh": "弗朗西斯·威廉·赖茨",
+      "name_original": "Francis William Reitz",
+      "birth_date": "1844-10-05",
+      "birthplace_original": "Swellendam",
+      "death_date": "1934-03-27",
+      "deathplace_original": "Cape Town",
+      "opening_office": {
+        "organization_id": "organization:gov_south_african_republic",
+        "title_zh": "国务秘书",
+        "title_original": "Staatssecretaris"
+      },
+      "career_to_opening_zh": "曾任奥兰治自由邦首席法官和总统，因病离职。1898年初在南非共和国担任法官，同年6月接任国务秘书。",
+      "source_ids": [
+        "goth1088",
+        "d485",
+        "zsre",
+        "zmak"
+      ]
+    },
+    {
+      "person_id": "person:historical_piet_joubert",
+      "name_zh": "彼得·茹贝尔",
+      "name_original": "Petrus Jacobus Joubert",
+      "birth_date": "1831-01-20",
+      "birthplace_original": "near Prince Albert, Cape Colony",
+      "death_date": "1900-03-27",
+      "deathplace_original": "Pretoria",
+      "opening_office": {
+        "organization_id": "organization:gov_south_african_republic",
+        "title_zh": "副总统兼共和国军总司令",
+        "title_original": "Vice-president en Commandant-Generaal"
+      },
+      "career_to_opening_zh": "1837年随父母往纳塔尔，主要靠自学，后经办法务和地产。1860年进入国民议会。1875至1876年曾代行副总统职务。1881年任总司令，率军参加马朱巴山之战，参与比勒陀利亚公约谈判。1898年竞选总统。",
+      "source_ids": [
+        "goth1088",
+        "d485",
+        "m385",
+        "m386",
+        "zpjr0",
+        "zmak"
+      ],
+      "later_zh": "1900年3月病逝。同年5月7日克鲁格向议会报告分别临时指派布尔格为副总统、路易斯·博塔为总司令。"
+    },
+    {
+      "person_id": "person:historical_jan_smuts",
+      "name_zh": "扬·史末资",
+      "name_original": "Jan Christiaan Smuts",
+      "birth_date": "1870-05-24",
+      "birthplace_original": "Bovenplaats",
+      "death_date": "1950-09-11",
+      "deathplace_original": "Irene",
+      "opening_office": {
+        "organization_id": "organization:gov_south_african_republic",
+        "title_zh": "国家检察长",
+        "title_original": "Staatsprocureur"
+      },
+      "career_to_opening_zh": "在斯泰伦博斯维多利亚学院求学，获奖学金往剑桥基督学院学法律。1894年在伦敦中殿律师学院取得资格，翌年返开普。后在比勒陀利亚执业。1899年以国家检察长身份随克鲁格出席布隆方丹会议。",
+      "source_ids": [
+        "goth1088",
+        "d485",
+        "d486",
+        "m273",
+        "zsam",
+        "zmak"
+      ],
+      "aliases": [
+        "Jan Christian Smuts"
+      ],
+      "scope_zh": "保留政府名册部门首长。宪法第83条规定可受邀参与所涉部门议题，未列作行政委员会固定席位。与英方驻斯威士兰领事 Johannes Smuts 分开。"
+    },
+    {
+      "person_id": "person:historical_schalk_willem_burger",
+      "name_zh": "沙尔克·威廉·布尔格",
+      "name_original": "Schalk Willem Burger",
+      "birth_date": "1852-09-06",
+      "birthplace_original": "Lydenburg",
+      "death_date": "1918-12-05",
+      "deathplace_original": "Goedgedacht",
+      "opening_office": {
+        "organization_id": "organization:gov_south_african_republic",
+        "title_zh": "行政委员会委员",
+        "title_original": "Lid van den Uitvoerenden Raad"
+      },
+      "career_to_opening_zh": "青年时任莱登堡地方民团文书，1885年任指挥官。担任莱登堡议员，1895年任议长。1896年入行政委员会，翌年主持工业调查，1898年竞选总统。1899年5月6日为原届任满日，同月31日仍以委员身份参加布隆方丹会议。",
+      "source_ids": [
+        "goth1088",
+        "d485",
+        "m273",
+        "m368",
+        "m369",
+        "m386",
+        "zskr1",
+        "zsk"
+      ],
+      "family_zh": "妻为阿莉达·克劳迪娜·德维利尔斯。",
+      "scope_zh": "初任议员年份南非历史网作1886年，英语条目作1887年。其战时统兵与中央职务并存。1900年3月以后总司令继任按克鲁格本人5月报告，未采用南非历史网称布尔格获此职的说法。"
+    },
+    {
+      "person_id": "person:historical_andreas_daniel_wynand_wolmarans",
+      "name_zh": "安德烈亚斯·丹尼尔·韦南德·沃尔马兰斯",
+      "name_original": "Andreas Daniel Wynand Wolmarans",
+      "birth_date": "1857-09-19",
+      "birthplace_original": "Stompoorfontein, Potchefstroom",
+      "death_date": "1928-07-12",
+      "deathplace_original": "Leeufontein, Potchefstroom",
+      "opening_office": {
+        "organization_id": "organization:gov_south_african_republic",
+        "title_zh": "行政委员会补选委员",
+        "title_original": "Lid van den Uitvoerenden Raad"
+      },
+      "career_to_opening_zh": "在家族农场由巡回教师启蒙，1880至1881年随兄长的民团围攻波切夫斯特鲁姆。卷入教会合并后堂产纠纷，1891年在德尔德波特当选长老。1899年从比勒陀利亚议席转入行政委员会，填补兄长所遗空缺。5月底出席布隆方丹会议。",
+      "source_ids": [
+        "goth1088",
+        "d485",
+        "m273",
+        "m368",
+        "m371",
+        "m372",
+        "m383",
+        "zafw"
+      ],
+      "family_zh": "父 Frederik Gerhardus Andreas Wolmarans，母 Anna Eleonora Steyn。兄 J. M. A. Wolmarans 也曾任行政委员。",
+      "aliases": [
+        "Danie Wolmarans",
+        "A. D. W. Wolmarans"
+      ],
+      "scope_zh": "南非语传记叙述兄长去世后补缺。克鲁格1899年5月1日讲话第13项明确说明其兄因病辞职，3月15日已议退休酬金，第2项称弟弟当选后比勒陀利亚须补选议员。取已补缺之事实，不定死亡与补选先后。",
+      "later_zh": "1900年赴欧美斡旋时，斯泰恩仍以南非共和国行政委员称之。"
+    },
+    {
+      "person_id": "person:historical_piet_cronje",
+      "name_zh": "彼得·克龙涅",
+      "name_original": "Pieter Arnoldus Cronjé",
+      "birth_date": "1836-10-04",
+      "birthplace_original": "Colesberg",
+      "death_date": "1911-02-04",
+      "deathplace_original": "Klerksdorp",
+      "directory_office": {
+        "organization_id": "organization:za_uitvoerende_raad",
+        "title_zh": "原住民事务主管"
+      },
+      "career_to_opening_zh": "曾指挥波切夫斯特鲁姆围攻战，1896年1月2日率部在多恩科普截击詹姆森。1899年在西线指挥作战。年鉴仍将其列作当然委员，1897年的议案涉及此席资格。",
+      "source_ids": [
+        "goth1088",
+        "d485",
+        "zpc",
+        "d514"
+      ]
+    },
+    {
+      "person_id": "person:historical_jan_kock",
+      "name_zh": "扬·科克",
+      "name_original": "Johannes Hermanus Michiel Kock",
+      "birth_date": "1835-03-11",
+      "birthplace_original": "Graaff-Reinet",
+      "death_date": "1899-10-31",
+      "deathplace_original": "Ladysmith",
+      "directory_office": {
+        "organization_id": "organization:za_uitvoerende_raad",
+        "title_zh": "行政委员会记录员"
+      },
+      "career_to_opening_zh": "随父母北迁。年鉴列行政委员会记录员。1899年10月21日在埃兰兹拉赫特作战受伤被俘，月底伤重去世。",
+      "source_ids": [
+        "goth1088",
+        "d485",
+        "zco",
+        "m385",
+        "m386"
+      ]
+    }
+  ]
+}

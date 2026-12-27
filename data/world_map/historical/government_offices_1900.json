@@ -813,7 +813,7 @@
       "organization_name": "南非共和国政府",
       "seat": "place:pretoria",
       "district": "modern_admin1_fallback:ZAF-1208:south_african_republic",
-      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC ; https://en.wikipedia.org/wiki/Piet_Joubert ; https://en.wikipedia.org/wiki/Jan_Smuts",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC ; https://en.wikipedia.org/wiki/Piet_Joubert ; https://en.wikipedia.org/wiki/Jan_Smuts ; https://archive.org/details/almanachdegotha00unse_81/page/n1125/mode/1up ; https://archive.org/details/cu31924030542165/page/485/mode/1up ; https://archive.org/details/memoirsofpaulkru00kruguoft/page/273/mode/1up ; https://archive.org/details/memoirsofpaulkru00kruguoft/page/368/mode/1up ; https://archive.org/details/memoirsofpaulkru00kruguoft/page/371/mode/1up ; https://archive.org/details/memoirsofpaulkru00kruguoft/page/383/mode/1up ; https://archive.org/details/memoirsofpaulkru00kruguoft/page/385/mode/1up ; https://www.britannica.com/biography/Petrus-Jacobus-Joubert ; https://www.sahistory.org.za/people/schalk-burger ; https://af.wikipedia.org/wiki/A.D.W._Wolmarans",
       "members": [
         {
           "person": "person:historical_paul_kruger",
@@ -834,7 +834,7 @@
           "name": "彼得·茹贝尔",
           "birth_year": 1831,
           "sex": "male",
-          "title": "共和国军总司令"
+          "title": "副总统兼共和国军总司令"
         },
         {
           "person": "person:historical_jan_smuts",
@@ -842,6 +842,20 @@
           "birth_year": 1870,
           "sex": "male",
           "title": "国家检察长"
+        },
+        {
+          "person": "person:historical_schalk_willem_burger",
+          "name": "沙尔克·威廉·布尔格",
+          "birth_year": 1852,
+          "sex": "male",
+          "title": "行政委员会委员"
+        },
+        {
+          "person": "person:historical_andreas_daniel_wynand_wolmarans",
+          "name": "安德烈亚斯·丹尼尔·韦南德·沃尔马兰斯",
+          "birth_year": 1857,
+          "sex": "male",
+          "title": "行政委员会补选委员"
         }
       ]
     },

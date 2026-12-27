@@ -685,3 +685,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `swazi_business.json` 组织、人物、里程碑、技术四表增6个主体、6个分支或场所、1报刊、8档、6事件、2项运输实务。累计1349键，主体739、附属与场所519、其他91。人物843，技术501，事件496，军事284。
 
 复用工业表皮格斯峰公司、矿业工商会两键。[特许权变动](https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=68)与生产经营分别处理。[Jones 第2节](https://samilitaryhistory.org/vol113hj.html)记录车队人数及备车、牲畜，不能折作雇员或机具。报纸依[驻地媒体介绍](https://web.archive.org/web/20131202233453/http://www.sz.one.un.org/index.php/about-swaziland/media/125-times-of-swaziland-newspaper)与撤离材料分建刊、停刊。[马拉·莫](https://dacb.org/stories/eswatini/moe-malla/)按在任地与离站期处理。
+
+### C77　南非共和国行政委员会
+
+正式政府新增布尔格、沃尔马兰斯两人，茹贝尔原职兼副总统。恢复工作以来正式政府共增32人，7条旧职称订正。组织、人物、里程碑三表 `transvaal_executive.json` 增行政委员会和两院3主体、8档和5个时点。累计1352键，主体742、附属与场所519、其他91。人物851，含正式政府71人、已故37人，事件501，技术501，军事284。
+
+[1900年哥达印1088](https://archive.org/details/almanachdegotha00unse_81/page/n1125/mode/1up)列两名非当然委员。[1889年宪法第82、83条](https://archive.org/details/cu31924030542165/page/485/mode/1up)所列两席表决权相同，正式名册按沃尔马兰斯的补选经历区分职称。克鲁格1899年5月1日议会讲话[第2至3项](https://archive.org/details/memoirsofpaulkru00kruguoft/page/368/mode/1up)及[第13项](https://archive.org/details/memoirsofpaulkru00kruguoft/page/371/mode/1up)区分兄长病退与本人当选，补缺关系参[南非语传记](https://af.wikipedia.org/wiki/A.D.W._Wolmarans)。[5月31日两人同赴布隆方丹](https://archive.org/details/memoirsofpaulkru00kruguoft/page/273/mode/1up)。[次年议会报告](https://archive.org/details/memoirsofpaulkru00kruguoft/page/385/mode/1up)区分科克、茹贝尔死亡和副总统、总司令继任。克龙涅的当然席位见[1897年决议](https://archive.org/details/cu31924030542165/page/514/mode/1up)，待查后法。史末资仍依原表登记为国家检察长。

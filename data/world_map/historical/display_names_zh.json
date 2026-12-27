@@ -4102,7 +4102,15 @@
       },
       "person:historical_piet_joubert": {
         "name_zh": "彼得·茹贝尔",
-        "title_zh": "共和国军总司令"
+        "title_zh": "副总统兼共和国军总司令"
+      },
+      "person:historical_schalk_willem_burger": {
+        "name_zh": "沙尔克·威廉·布尔格",
+        "title_zh": "行政委员会委员"
+      },
+      "person:historical_andreas_daniel_wynand_wolmarans": {
+        "name_zh": "安德烈亚斯·丹尼尔·韦南德·沃尔马兰斯",
+        "title_zh": "行政委员会委员"
       },
       "person:historical_jan_smuts": {
         "name_zh": "扬·史末资",

@@ -1,0 +1,72 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "south_african_republic",
+  "sources": {
+    "goth1088": "https://archive.org/details/almanachdegotha00unse_81/page/n1125/mode/1up",
+    "d485": "https://archive.org/details/cu31924030542165/page/485/mode/1up",
+    "d486": "https://archive.org/details/cu31924030542165/page/486/mode/1up",
+    "d514": "https://archive.org/details/cu31924030542165/page/514/mode/1up",
+    "m273": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/273/mode/1up",
+    "m368": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/368/mode/1up",
+    "m371": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/371/mode/1up",
+    "m383": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/383/mode/1up",
+    "m385": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/385/mode/1up",
+    "m386": "https://archive.org/details/memoirsofpaulkru00kruguoft/page/386/mode/1up"
+  },
+  "reference_scope_zh": "goth1088 为1900年哥达年鉴印1088页。m 为克鲁格回忆录正文及附录印页，d 为 Eybers 汇编第218、233号文件印页。行政委员与国民议员分列，政府名册维持部门首长史末资的一人一职记录。",
+  "organizations": [
+    {
+      "organization_id": "organization:za_uitvoerende_raad",
+      "name_zh": "南非共和国行政委员会",
+      "name_original": "Uitvoerende Raad",
+      "kind": "executive_council",
+      "source_ids": [
+        "goth1088",
+        "d485",
+        "d486",
+        "d514",
+        "m273",
+        "m368",
+        "m371",
+        "m383",
+        "m385",
+        "m386"
+      ],
+      "parent_organization_id": "organization:gov_south_african_republic",
+      "seat_original": "Pretoria",
+      "scope_zh": "总统与行政委员会行使行政权。1889年宪法第82、83条区分当然委员、两位有选举权的公民担任的委员以及总统请来表决本部门事项的首长。补选填缺与常规改选不改变两名公民委员的表决权。1897年8月27日第一国民议会第981条决议采纳一份建议考虑取消原住民事务主管当然席位的报告，不能据此确定改法生效日期。",
+      "non_official_members": [
+        "person:historical_schalk_willem_burger",
+        "person:historical_andreas_daniel_wynand_wolmarans"
+      ],
+      "other_officers_original": [
+        "R. J. H. Fortuyn, Secr. du cabinet"
+      ]
+    },
+    {
+      "organization_id": "organization:za_volksraad_1",
+      "name_zh": "南非共和国第一国民议会",
+      "name_original": "Eerste Volksraad",
+      "kind": "legislature",
+      "source_ids": [
+        "goth1088",
+        "m368",
+        "m385"
+      ],
+      "scope_zh": "年鉴列29席。1900年5月两院联席时有议员随民团出征，席数不能当作实到人数。"
+    },
+    {
+      "organization_id": "organization:za_volksraad_2",
+      "name_zh": "南非共和国第二国民议会",
+      "name_original": "Tweede Volksraad",
+      "kind": "legislature",
+      "source_ids": [
+        "goth1088",
+        "m368",
+        "m385"
+      ],
+      "scope_zh": "年鉴列29席。1900年5月两院联席时有议员随民团出征，席数不能当作实到人数。"
+    }
+  ]
+}
