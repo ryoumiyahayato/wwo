@@ -1,0 +1,4 @@
+task_id	enterprise_key	organization_id	year_ended	scope	headcount_basis	persons	wages_usd	reported_average_usd	printed_page	source
+united_states_1900	pullman	organization:pullman	1899-07-31	manufacturing_and_operating	employees	13617	6996283.94		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	manufacturing_and_operating	employees	16066	8483133		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	at_Pullman	average_payroll_names	6258	3832292	612	862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34

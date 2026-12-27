@@ -1,0 +1,13 @@
+task_id	enterprise_key	organization_id	year_ended	measure	value	unit	reading	printed_page	source
+united_states_1900	pullman	organization:pullman	1899-07-31	passengers	6015818	passengers		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	passengers	7752876	passengers		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1899-07-31	miles_run	219011905	mile		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	miles_run		mile	274,0?6,488	862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	contract_network	158503	railway_mile		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	renewal	Southern Pacific Co.	contract_railway		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	renewal	Pennsylvania RR. system	contract_railway		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	renewal	Chicago Burlington & Quincy RR.	contract_railway		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	renewal	Seaboard Air Line	contract_railway		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	new	Choctaw Oklahoma & Gulf RR. Co.	contract_railway		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	new	Buffalo Rochester & Pittsburg Ry.	contract_railway		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	new	Washington County RR.	contract_railway		862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34

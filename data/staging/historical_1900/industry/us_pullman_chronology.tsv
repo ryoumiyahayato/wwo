@@ -1,0 +1,17 @@
+task_id	enterprise_key	organization_id	date	precision	event	subject	detail	printed_page	source
+united_states_1900	pullman	organization:pullman	1899-07-31	account_close	report_title	Pullman’s Palace Car Company	annual_report	905	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991028.pdf#page=31
+united_states_1900	pullman	organization:pullman	1899-10-28	published	proposal	Wagner Palace Car Co.	180 USD cash per share or share for share	909	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991028.pdf#page=35
+united_states_1900	pullman	organization:pullman	1899-10-28	published	proposal	The Pullman Company	name proposed by board for Dec. 5 vote	909	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991028.pdf#page=35
+united_states_1900	pullman	organization:pullman	1899-12-05	vote	ratified_purchase	Wagner Palace Car Co.	assets	1197	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991209.pdf#page=33
+united_states_1900	pullman	organization:pullman	1899-12-05	vote	approved_name	Pullman Company	from Pullman’s Palace Car Co.	1197	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991209.pdf#page=33
+united_states_1900	pullman	organization:pullman	1899-12-05	vote	approved_capital_increase	Pullman Company	54000000 to 74000000 USD	1197	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991209.pdf#page=33
+united_states_1900	pullman	organization:pullman	1899-12-05	vote	enlarged_board	Pullman Company	7 to 11 directors	1197	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991209.pdf#page=33
+united_states_1900	pullman	organization:pullman	1899-12-05	vote	new_director	William K. Vanderbilt	Pullman Company	1197	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991209.pdf#page=33
+united_states_1900	pullman	organization:pullman	1899-12-05	vote	new_director	J. Pierpont Morgan	Pullman Company	1197	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991209.pdf#page=33
+united_states_1900	pullman	organization:pullman	1899-12-05	vote	new_director	Frederick W. Vanderbilt	Pullman Company	1197	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991209.pdf#page=33
+united_states_1900	pullman	organization:pullman	1899-12-05	vote	new_director	W. Seward Webb	Pullman Company	1197	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991209.pdf#page=33
+united_states_1900	pullman	organization:pullman	1899-12-09	published	expected_takeover	The Pullman Co.	1900-01-01	1197	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991209.pdf#page=33
+united_states_1900	pullman	organization:pullman	1899-12-30	noon	formal_transfer_to	Pullman Company	property and business of the Wagner Palace Car Co.	40	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19000106.pdf#page=40
+united_states_1900	pullman	organization:pullman	1899-12-30	retrospective	acquisition	Wagner business	President Lincoln	862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-01-01	retrospective	business_taken_over	Wagner Palace Car Co.	editorial account	862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34
+united_states_1900	pullman	organization:pullman	1900-07-31	account_close	report_title	Pullman Company	annual_report	862	https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34

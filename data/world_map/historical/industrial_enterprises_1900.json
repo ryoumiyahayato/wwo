@@ -762,7 +762,7 @@
     },
     {
       "key": "pullman",
-      "name": "普尔曼宫车公司",
+      "name": "普尔曼公司",
       "site_name": "芝加哥普尔曼车辆厂",
       "polity": "united_states_1900",
       "district": "administrative_region:newberry_us_il_state",
@@ -774,7 +774,7 @@
         "lumber": 28000,
         "machinery": 8400
       },
-      "source": "https://en.wikipedia.org/wiki/Pullman_Company"
+      "source": "https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19000106.pdf#page=40"
     },
     {
       "key": "remington_arms",

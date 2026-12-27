@@ -64,12 +64,12 @@
 
 ## 运营企业与厂址
 
-[企业沿革](../data/staging/historical_1900/industry/enterprise_history.tsv) 按 [企业主表](../data/world_map/historical/industrial_enterprises_1900.json) 的 `sites.key`、`organization:{key}`、原地区及生产方式关联。仅改四项企业名称、相关企业引文和历史校准文字。[企业名称副本](../data/world_map/historical/display_names_zh.json) 使用相同键。沿革表中的厂址是开局厂址，企业在别处的业务按事件另记。资料列的是特定年份的观察或回溯，不把同一公司跨地区的厂房、仓容和雇员都配给一个厂址。后于元旦的事件单独标期。
+[企业沿革](../data/staging/historical_1900/industry/enterprise_history.tsv) 按 [企业主表](../data/world_map/historical/industrial_enterprises_1900.json) 的 `sites.key`、`organization:{key}`、原地区及生产方式关联。前期改四项企业名称、相关企业引文和历史校准文字。[企业名称副本](../data/world_map/historical/display_names_zh.json) 使用相同键。沿革表中的厂址是开局厂址，企业在别处的业务按事件另记。资料列的是特定年份的观察或回溯，不把同一公司跨地区的厂房、仓容和雇员都配给一个厂址。后于元旦的事件单独标期。
 
 - 蒙特利尔皇家磨坊所属企业采用加拿大传记辞典的 [Ogilvie Milling Company](https://www.biographi.ca/en/bio/ogilvie_william_watson_12E.html) 通称。[马尼托巴大学档案](https://archives.lib.umanitoba.ca/collections/complete_holdings/ead/html/Ogilvie.shtml) 载 A.W. Ogilvie & Co. 与 W.W. Ogilvie Milling Co. 的两家业务在 1902 年出售，合伙创办者为兄弟。档案中 1886 年每日 5,500 桶为公司各厂总产能；[法文传记](https://www.biographi.ca/fr/bio/ogilvie_william_watson_12F.html) 与英文一致，皇家磨坊当时日能力 2,100 桶，附属筒仓 20 万蒲式耳。仓容不能作库存。
 - 普雷斯顿棉企 1887 年合并为 Horrockses, Crewdson & Co.，沿革依据英文维基所引 Lancashire Archives DP/376/2 第 42 页，未见档案原件。[索尔泰尔馆藏](https://www.saltairecollection.org/story-of-saltaire/preserving-saltaire/) 所述 1892 年接管、1893 年收购及 1898 年股权转让均保留 Sir Titus Salt (Bart) Sons and Co. Ltd 的企业身份。1900 年 7 月才更换董事长。1899 年毛料仓库扩建得到同意，未推定当年已竣工。
 - 石川岛 1893 年已改用東京石川島造船所。川崎 1896 年改组，现存厂址与 1902 年才完成的干船坞分开。日本邮船的创立与启航相隔两日，航线目的地不推定为直达。德国关税同盟煤矿的 5,355 人覆盖 1900 年三个井区，不作 1 月 1 日在班人数。
-- [普尔曼博物馆公司史](https://www.pullman-museum.org/theCompany/) 称 1899 年更名，[同馆时间表](https://www.pullman-museum.org/theCompany/timeline.html) 称 1900 年，并注明收购 Wagner Palace Car Co. 的日期为元旦。[英文维基](https://en.wikipedia.org/wiki/Pullman_Company) 将改组系于 1900 年 1 月 1 日。收购日不一定是法定更名日，暂保留原商号。
+- [普尔曼博物馆公司史](https://www.pullman-museum.org/theCompany/) 称 1899 年更名，[同馆时间表](https://www.pullman-museum.org/theCompany/timeline.html) 称 1900 年，并注明收购 Wagner Palace Car Co. 的日期为元旦。[英文维基](https://en.wikipedia.org/wiki/Pullman_Company) 将改组系于 1900 年 1 月 1 日。同期董事会与转交公告详见下文普尔曼公司和瓦格纳交割。
 
 ## 日本、澳洲与新西兰的铁路
 
@@ -519,24 +519,31 @@ Brunet 与 Giethlen 的 [1900 年地志附录印页 533–535](https://archive.o
 - `industry/trading_districts` 16 行，1899 年 4 月含境外 Greenwich 一站。`company_stations` 51 行按 1900 年 4 月各商行与原列地名组合记员额，同岛不同商行分列。E、W、C、M、I、N 依原书 European、white、Chinese、Malay、Indonesian、native，后接人数。widow 为商人遗孀。Pokonien 与 Essau 合报，Akani 兼作种植园。`independent_traders` 6 行仅为商业往来。`trading_staff` 33 行列五处中心合报、驻站与船员、商行汇总。Forsayth 称十五站及四类商人数，分地行与该口径不强配。180 名劳工含派至船只及商站者。`resources/archipelago_stock` 3 行含 1900 年 4 月 2 日群岛 205 头牛，庄园牛只不再加计。
 - `transport/shipping_returns` 12 行。赫伯茨赫厄进出船舶合计 40,648、60,263 登记吨，均含军舰。Matupi 表称一历年，起讫却印 1899 年 1 月 1 日至 1900 年 12 月 31 日，32,384 登记吨未折年。`commercial_fleet` 15 行，Nukumanu 船重见印页 191，遇险地与 1900 年 6 月见 205。船名与船队分项不按吨数硬配。`mail_contracts` 4 行按两年报分别列航班间隔，每十二周两条新线各一往返，开行确日待考。`postal_returns` 20 行按站年和全报历年分别列，后者部分局未齐，报刊订户与订阅份数分开。`roads` 17 行分已建、在建及拟延伸，部分仅供步行。公路工程使用征调劳力和服劳役的囚犯。
 
+### 普尔曼公司和瓦格纳交割
+
+[更名和接收](../data/staging/historical_1900/industry/us_pullman_chronology.tsv) 16 行均对应 `pullman`。圣路易斯联储 FRASER 藏《The Commercial and Financial Chronicle》[1899 年 10 月 28 日第 909 页](https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991028.pdf#page=35) 载董事会提议采用 The Pullman Company，定 12 月 5 日表决。[12 月 9 日第 1197 页](https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991209.pdf#page=33) 报周二股东通过改名、增资、购产，四人新当选董事，当时预计次年元旦接收。[1900 年 1 月 6 日第 40 页](https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19000106.pdf#page=40) 明载 12 月 30 日正午 Wagner Palace Car Co. 财产及业务正式转交 Pullman Company。[10 月 27 日第 862 页](https://fraser.stlouisfed.org/docs/publications/cfc/cfc_19001027.pdf#page=34) 林肯在年报述及 12 月 30 日购入，同页另记元旦接手经营。开局中文据交割时使用的名称改为普尔曼公司。州登记日期未定，芝加哥厂、原主体键及劳工池不变。
+
+[财务与车辆厂](../data/staging/historical_1900/industry/us_pullman_accounts.tsv) 33 行结合[上年报第 905 页](https://fraser.stlouisfed.org/docs/publications/cfc/cfc_18991028.pdf#page=31)与第 862 页。两年均截至 7 月末，后期包含接手业务。1900 年各厂制品值 16,704,111 美元与租金 322,158 美元相加比所列合计少 1 美元，三项照录。不同州财产、公司收益及制品价值不能折成单厂日产车辆数。[工资](../data/staging/historical_1900/economy/us_pullman_payroll.tsv) 3 行分普尔曼当地平均名册和全公司制造营运人数。[运务](../data/staging/historical_1900/transport/us_pullman_service.tsv) 12 行分合同覆盖铁路、车辆运行、乘客、四续约和三新约。后期运行英里有一位印痕不清，数值留空。
+
 ## 数量口径
 
-截至俾斯麦群岛与威廉皇帝地贸易。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
+截至普尔曼公司更名和交割。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
 
 | 领域 | 分界时已有 | 接续新增 | 合计 |
 |---|---:|---:|---:|
 | 资源 | 22 表 1,239 行 | 21 表 298 行 | 43 表 1,537 行 |
-| 产业 | 18 表 416 行 | 58 表 1,365 行 | 76 表 1,781 行 |
-| 经济 | 33 表 2,310 行 | 54 表 776 行 | 87 表 3,086 行 |
-| 交通 | 49 表 1,394 行 | 45 表 620 行 | 94 表 2,014 行 |
-| 合计 | 122 表 5,359 行 | 178 表 3,059 行 | 300 表 8,418 行 |
+| 产业 | 18 表 416 行 | 60 表 1,414 行 | 78 表 1,830 行 |
+| 经济 | 33 表 2,310 行 | 55 表 779 行 | 88 表 3,089 行 |
+| 交通 | 49 表 1,394 行 | 46 表 632 行 | 95 表 2,026 行 |
+| 合计 | 122 表 5,359 行 | 182 表 3,123 行 | 304 表 8,482 行 |
 
 表内有总分项、跨区流量、重复年度、估值异文、关联和分类。日本 28 行矿权对应仅联系 80 行矿产表及其他旧主体。达荷美 3 行代理关系附于 84 条名录。洛杉矶两版井主、同一航线正反向票价、分矿与装港数量、油区与各州合报均有交集。资源表包括旧有 330 区定位资料，本轮西瓦和西奈 3 区、红海 1 区、利比亚 2 区为其中 6 区补证，面积仍待定。表数与记录数不用于推计独立矿井、企业、地区或任务完成量。
 
-正式对象按原键各计一次。分界前已有四处矿业时点、四家企业名称、四处年度钢产量参考、十四条具名铁路日期和三十八个经济单元铁路里程的修订。企业名副本和两张紧凑表同一里程不重计。分界后无新增或删除正式实体，补改 20 个已有对象、36 个字段。
+正式对象按原键各计一次。分界前已有四处矿业时点、四家企业名称、四处年度钢产量参考、十四条具名铁路日期和三十八个经济单元铁路里程的修订。企业名副本和两张紧凑表同一里程不重计。分界后无新增或删除正式实体，补改 21 个已有对象、38 个字段。
 
 | 领域 | 接续操作 | 对象口径 |
 |---|---|---|
 | 资源 | 补 8 处商业开采年，改 7 处出处 | 夕张、别子、高尔特、科巴尔、波卡洪塔斯、马凯特、赫尔利、利马，按矿点计。别子沿用原出处 |
-| 产业、经济 | 暂无直接改动 | 矿点年份已计入资源。实产、工价、企业和会计表留在候选 |
+| 产业 | 更正 1 家企业名称及 1 个出处 | 普尔曼公司，中文展示副本另由政体线同步 |
+| 经济 | 暂无直接改动 | 矿点年份已计入资源。实产、工价和会计表留在候选 |
 | 交通 | 补改 9 个日期及 9 个出处，另同步 3 个备用名称 | 贝专纳兰 2 条、比利时 7 条。名称为贝专纳兰保护地、达荷美及属地、拉希德酋长国，分别对应两条国家备用身份和一条地图区备用身份，未加线路 |
