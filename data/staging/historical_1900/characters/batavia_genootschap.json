@@ -35,7 +35,8 @@
     "d548": "https://archive.org/details/directorychina1900/page/548/mode/1up",
     "nt431": "https://archive.org/details/notulenvandealg14indogoog/page/n431/mode/1up",
     "kv100": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n107/mode/1up",
-    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901"
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901",
+    "kv99": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899"
   },
   "people": [
     {
@@ -79,13 +80,15 @@
         "organization:civic_batavia_genootschap",
         "organization:id_bg_ethnography",
         "organization:id_bg_history",
-        "organization:id_bg_notulen"
+        "organization:id_bg_notulen",
+        "organization:id_willem_iii"
       ],
-      "career_to_opening_zh": "1877年任莱顿国立民族学博物馆日本部保管，1881至1896年任馆长。研究爪哇皮影戏。巴达维亚学会秘书，兼民族学博物馆和历史藏品保管人、会议录编辑。1899年提议用邮政收取会费。",
+      "career_to_opening_zh": "1877年任莱顿国立民族学博物馆日本部保管，1881至1896年任馆长。研究爪哇皮影戏。巴达维亚学会秘书，兼民族学博物馆和历史藏品保管人、会议录编辑。1899年提议用邮政收取会费。1896年赴巴达维亚任威廉三世中学教师。1899年报告第111页载其经手的日荷词典停刊。",
       "source_ids": [
         "alser",
         "nt429",
-        "nt195"
+        "nt195",
+        "kv99"
       ],
       "birth_date": "1846-12-21",
       "birthplace_original": "Dordrecht",
@@ -124,7 +127,8 @@
         "organization:civic_batavia_genootschap",
         "organization:id_bg_tijdschrift",
         "organization:id_hooggerechtshof",
-        "organization:id_militair_gerechtshof"
+        "organization:id_militair_gerechtshof",
+        "organization:id_onderwijs_eeredienst"
       ],
       "career_to_opening_zh": "父西蒙参与创立苏里南银行，母朱莉娅。1862年随父母赴荷，1874年莱顿法律博士，赴代尔夫特准备文官考试。1878年任帕蒂地方法院院长，1881年入巴达维亚法院，1884年休假返任，1889年转教育宗教实业部门。1894年任荷印高等法院法官，1896年休假返任。兼军事法院成员与学会学报编辑。",
       "source_ids": [
@@ -193,7 +197,8 @@
       "name_original": "Ph. S. van Ronkel",
       "related_organization_ids": [
         "organization:civic_batavia_genootschap",
-        "organization:id_bg_library"
+        "organization:id_bg_library",
+        "organization:id_willem_iii_b"
       ],
       "career_to_opening_zh": "理事，1899年9月与瑙豪特同被指派协助图书馆事务。年报另载暂代巴达维亚威廉三世中学乙部马来语教师。",
       "source_ids": [

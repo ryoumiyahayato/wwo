@@ -12,7 +12,9 @@
     "nt272": "https://archive.org/details/notulenvandealg14indogoog/page/n272/mode/1up",
     "nt273": "https://archive.org/details/notulenvandealg14indogoog/page/n273/mode/1up",
     "kv100": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n107/mode/1up",
-    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901"
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901",
+    "kawi1": "https://archive.org/details/kawibalineeschn01tuukgoog",
+    "kawi2": "https://archive.org/details/kawibalineeschn02tuukgoog"
   },
   "records": [
     {
@@ -21,7 +23,8 @@
       "stage": "local_adoption",
       "organization_ids": [
         "organization:civic_batavia_genootschap",
-        "organization:id_bg_library"
+        "organization:id_bg_library",
+        "organization:nl_leiden_university_library"
       ],
       "person_ids": [
         "person:historical_jla_brandes"
@@ -57,16 +60,20 @@
       "name_zh": "古爪哇语、巴厘语和荷兰语词典续编",
       "stage": "edition",
       "organization_ids": [
-        "organization:civic_batavia_genootschap"
+        "organization:civic_batavia_genootschap",
+        "organization:id_landsdrukkerij"
       ],
       "person_ids": [
+        "person:historical_herman_neubronner_van_der_tuuk",
         "person:historical_jla_brandes"
       ],
-      "scope_zh": "范德图克编纂遗稿，布兰德斯整理印行。第一卷1897，第二卷据年报1899年末由巴达维亚官印厂出版。第三卷据1901年报告为1900年末问世，传记作1901年。未将原编撰归于学会。",
+      "scope_zh": "范德图克编纂遗稿，布兰德斯整理。第一卷1897，第二卷由巴达维亚官印厂于1899年末出版。第三卷年报记1900年末问世，卷首序署1900年12月，题名页与传记标1901年。学会只关联编者职务。",
       "source_ids": [
         "hbr",
         "kv100",
-        "kv01"
+        "kv01",
+        "kawi1",
+        "kawi2"
       ]
     }
   ]

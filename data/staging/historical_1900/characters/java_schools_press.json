@@ -1,0 +1,129 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "作者按原书及名录记录，后出词表的协作者不授政府编制。",
+  "source_notes_zh": "kv103、104与kv328至331为1900年荷印报告扫描页，后四页为附录O。kv110为印刷页103。kv99、kv01为前后两期东印度卷Kunsten en wetenschappen。d549为1900年英文名录第549页。kawi2为词典第二卷，kawi1为第三卷，按数字化馆藏标识尾数编号。",
+  "sources": {
+    "d549": "https://archive.org/details/directorychina1900/page/549/mode/1up",
+    "tld": "https://collectionguides.universiteitleiden.nl/resources/ubl168",
+    "vdr": "https://nl.wikipedia.org/wiki/Herman_Neubronner_van_der_Tuuk",
+    "kv100": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n107/mode/1up",
+    "kawi1": "https://archive.org/details/kawibalineeschn01tuukgoog",
+    "kawi2": "https://archive.org/details/kawibalineeschn02tuukgoog",
+    "jocn": "https://nl.wikipedia.org/wiki/Charles_Adriaan_van_Ophuijsen",
+    "joc": "https://id.wikipedia.org/wiki/Charles_Adriaan_van_Ophuijsen",
+    "nt432": "https://archive.org/details/notulenvandealg14indogoog/page/n432/mode/1up",
+    "kv99": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899",
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901",
+    "oc": "https://id.wikipedia.org/wiki/Ejaan_Van_Ophuijsen"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_h_onnen",
+      "name_zh": "昂嫩",
+      "name_original": "H. Onnen",
+      "related_organization_ids": [
+        "organization:id_willem_iii"
+      ],
+      "career_to_opening_zh": "巴达维亚威廉三世中学校长，列于1900年名录教育宗教及实业署项下。",
+      "source_ids": [
+        "d549"
+      ]
+    },
+    {
+      "person_id": "person:historical_ca_valk",
+      "name_zh": "法尔克",
+      "name_original": "C. A. Valk",
+      "related_organization_ids": [
+        "organization:id_semarang_hbs"
+      ],
+      "career_to_opening_zh": "三宝垄高级市民学校校长，列于1900年名录教育宗教及实业署项下。",
+      "source_ids": [
+        "d549"
+      ]
+    },
+    {
+      "person_id": "person:historical_kh_mertens",
+      "name_zh": "默滕斯",
+      "name_original": "K. H. Mertens",
+      "related_organization_ids": [
+        "organization:id_surabaya_hbs"
+      ],
+      "career_to_opening_zh": "泗水高级市民学校校长，列于1900年名录教育宗教及实业署项下。",
+      "source_ids": [
+        "d549"
+      ]
+    },
+    {
+      "person_id": "person:historical_herman_neubronner_van_der_tuuk",
+      "name_zh": "赫尔曼·诺伊布龙纳·范德图克",
+      "name_original": "Herman Neubronner van der Tuuk",
+      "related_organization_ids": [
+        "organization:nl_leiden_university_library"
+      ],
+      "career_to_opening_zh": "父塞弗里杜斯为律师及文官，母路易莎出身马六甲。1825年迁泗水，十二岁赴荷，先在格罗宁根学法律，后在格罗宁根及莱顿习语言。1847年获荷兰圣经公会聘用，1851年至苏门答腊，1852、1853年两度考察巴塔克高地，编语法、辞书和读本。1870年至巴厘岛新加拉惹，1873年转入政府任职。遗稿由布兰德斯整理。",
+      "source_ids": [
+        "tld",
+        "vdr",
+        "kv100",
+        "kawi1",
+        "kawi2"
+      ],
+      "birth_date": "1824-02-23",
+      "birthplace_original": "Malacca",
+      "death_date": "1894-08-17",
+      "death_place_original": "Surabaya",
+      "opening_status": "deceased",
+      "variants_zh": "莱顿馆藏条目主体以1894为卒年，另明载第一卷在去世三年后的1897年出版，传记末句另作1897。按主体和荷文传记取1894。"
+    },
+    {
+      "person_id": "person:historical_charles_adriaan_van_ophuijsen",
+      "name_zh": "夏尔·阿德里安·范奥普豪森",
+      "name_original": "Charles Adriaan van Ophuijsen",
+      "related_organization_ids": [
+        "organization:civic_batavia_genootschap",
+        "organization:id_landsdrukkerij"
+      ],
+      "career_to_opening_zh": "父约翰内斯曾任巨港驻扎官，母Cornelia Jane Alexander。幼年在巨港受家庭教育，后赴荷。1876年回到苏门答腊西岸任职，1879年在巴东获助教证书。1881年任教于普罗博林戈师范学校，1882年与当地女校负责人Ottoline van Steeden成婚。1890年任助理督学，1893年升督学。1899年末为巴达维亚学会特别会员。",
+      "source_ids": [
+        "jocn",
+        "joc",
+        "nt432",
+        "kv99",
+        "kv100",
+        "kv01"
+      ],
+      "birth_date": "1854-12-31",
+      "birthplace_original": "Solok",
+      "death_date": "1917-02-15",
+      "death_place_original": "Leiden",
+      "later_zh": "1901年官印厂刊马来语词表，1904年入莱顿大学任教授。",
+      "relation_zh": "与官印厂关系为著作出版。"
+    },
+    {
+      "person_id": "person:historical_nawawi_soetan_makmoer",
+      "name_zh": "纳瓦维·苏丹·马克穆尔",
+      "name_original": "Nawawi Soetan Makmoer",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "印尼语资料列作范奥普豪森编制马来语拉丁字母拼写规范的协作者。1896年任务起始，个人起止年未定。",
+      "source_ids": [
+        "joc",
+        "oc"
+      ],
+      "later_zh": "1901年《Kitab Logat Melajoe》成书。"
+    },
+    {
+      "person_id": "person:historical_moh_taib_sultan_ibrahim",
+      "name_zh": "穆罕默德·塔伊布·苏丹·易卜拉欣",
+      "name_original": "Moh. Taib Sultan Ibrahim",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "参与范奥普豪森的马来语拼写规范编制。1896年为受托工作的起始，个人参与起讫未定。",
+      "source_ids": [
+        "joc",
+        "oc"
+      ],
+      "later_zh": "1901年《Kitab Logat Melajoe》成书。"
+    }
+  ]
+}

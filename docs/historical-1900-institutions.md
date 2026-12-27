@@ -439,3 +439,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 ### C36　日惹王宫仪仗
 
 `military/yogyakarta_prajurit.json` 按[庆典书](https://archive.org/details/gri_33125010084040)正文第11至12页、图IV至XX说明及宫殿平面图列12个队列或分项。军事 records 累计221行。曼特里杰罗的持枪兵和长矛兵同属复合队。储君和首席大臣队伍另列。[王宫历史](https://www.kratonjogja.id/prajurit-kraton/3-dari-penjaga-kedaulatan-hingga-pengawal-budaya/)说明其礼仪职能。原著所叙和今日编制均不作为开局兵额，也与龙骑卫队分开。
+
+### C37　爪哇学校、助学及官印厂
+
+`java_schools_press.json` 四表新增目录17键，包括主体11、校内分部及实验室3、基金3。新增人物7含已故1，技术4、沿革3。回补 `batavia_genootschap.json` 人物3处学校或官署关联、科技2处原键关联及出版信息。目录累计845键，主体491、附属和场所287、其他67。人物623键，技术398、沿革331。
+
+[附录O](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n328/mode/1up)按五年制中学分校列正式生、旁听及单科、女生与毕业考试。[正文第96页](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n103/mode/1up)与附表的女生数相差2。乙部、女校与夜校另列。印厂决算见次卷东印度篇 Landsdrukkerij。词典[卷二](https://archive.org/details/kawibalineeschn02tuukgoog)题名页1899，[卷三](https://archive.org/details/kawibalineeschn01tuukgoog)布兰德斯的序署1900年12月，题名页1901。莱顿收藏指引正文及书目与[荷语传记](https://nl.wikipedia.org/wiki/Herman_Neubronner_van_der_Tuuk)同取原编者卒于1894年，馆方传记末句有异文。

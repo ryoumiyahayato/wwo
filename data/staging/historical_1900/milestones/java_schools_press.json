@@ -1,0 +1,68 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "区分学年和年末截面。",
+  "source_notes_zh": "kv103、104与kv328至331为1900年荷印报告扫描页，后四页为附录O。kv110为印刷页103。kv99、kv01为前后两期东印度卷Kunsten en wetenschappen。d549为1900年英文名录第549页。kawi2为词典第二卷，kawi1为第三卷，按数字化馆藏标识尾数编号。",
+  "sources": {
+    "kv330": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n330/mode/1up",
+    "kv331": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n331/mode/1up",
+    "kawi1": "https://archive.org/details/kawibalineeschn01tuukgoog",
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901",
+    "hbr": "https://www.dbnl.org/tekst/_jaa003190601_01/_jaa003190601_01_0012.htm",
+    "tld": "https://collectionguides.universiteitleiden.nl/resources/ubl168",
+    "kv100": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n107/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:id_avondschool",
+      "name_zh": "泗水夜校建筑及机械分科",
+      "stage": "instruction",
+      "organization_ids": [
+        "organization:id_surabaya_evening"
+      ],
+      "person_ids": [],
+      "scope_zh": "1899年末正式及旁听共214人。建筑类113人，机械类101人。两科覆盖相同学生总体，不再与职业分项相加。",
+      "source_ids": [
+        "kv330",
+        "kv331"
+      ],
+      "date": "1899-12-31"
+    },
+    {
+      "record_id": "history:id_dictionary_iii",
+      "name_zh": "词典第三卷序及题名页",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:id_landsdrukkerij"
+      ],
+      "person_ids": [
+        "person:historical_herman_neubronner_van_der_tuuk",
+        "person:historical_jla_brandes"
+      ],
+      "scope_zh": "第三卷序言署1900年12月，题名页为1901年。原编者已去世，布兰德斯负责编辑出版。",
+      "source_ids": [
+        "kawi1",
+        "kv01",
+        "hbr",
+        "tld"
+      ]
+    },
+    {
+      "record_id": "history:id_ronkel",
+      "name_zh": "巴达维亚乙部马来语教职",
+      "stage": "acting",
+      "organization_ids": [
+        "organization:id_willem_iii_b"
+      ],
+      "person_ids": [
+        "person:historical_phs_van_ronkel"
+      ],
+      "scope_zh": "1900年报告记范龙克尔仍为代理教师，1901年报告记已正式任命，未详实授日。",
+      "source_ids": [
+        "kv100",
+        "kv01"
+      ]
+    }
+  ]
+}

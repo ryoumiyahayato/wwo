@@ -1,0 +1,87 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "印次按afdrukken，1899年度收支另见组织条目次年决算。",
+  "source_notes_zh": "kv103、104与kv328至331为1900年荷印报告扫描页，后四页为附录O。kv110为印刷页103。kv99、kv01为前后两期东印度卷Kunsten en wetenschappen。d549为1900年英文名录第549页。kawi2为词典第二卷，kawi1为第三卷，按数字化馆藏标识尾数编号。",
+  "sources": {
+    "joc": "https://id.wikipedia.org/wiki/Charles_Adriaan_van_Ophuijsen",
+    "jocn": "https://nl.wikipedia.org/wiki/Charles_Adriaan_van_Ophuijsen",
+    "oc": "https://id.wikipedia.org/wiki/Ejaan_Van_Ophuijsen",
+    "kv99": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899",
+    "kv100": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n107/mode/1up",
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901",
+    "kv110": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n110/mode/1up",
+    "tld": "https://collectionguides.universiteitleiden.nl/resources/ubl168"
+  },
+  "records": [
+    {
+      "record_id": "history:id_malay_orthography",
+      "name_zh": "马来语拉丁字母拼写规范",
+      "stage": "work_in_progress",
+      "organization_ids": [
+        "organization:id_landsdrukkerij"
+      ],
+      "person_ids": [
+        "person:historical_charles_adriaan_van_ophuijsen",
+        "person:historical_nawawi_soetan_makmoer",
+        "person:historical_moh_taib_sultan_ibrahim"
+      ],
+      "scope_zh": "印尼语传记记1896年受托，1899年报告称词表未完成，1900年报告称汇报时大体完稿，1901年报告称将刊。荷文及印尼语传记均以1901年为成书年。不开局赋予通行状态。",
+      "source_ids": [
+        "joc",
+        "jocn",
+        "oc",
+        "kv99",
+        "kv100",
+        "kv01"
+      ]
+    },
+    {
+      "record_id": "history:id_government_impressions",
+      "name_zh": "官印厂多语印刷",
+      "stage": "production",
+      "organization_ids": [
+        "organization:id_landsdrukkerij"
+      ],
+      "person_ids": [],
+      "scope_zh": "1899年按4227种公用表式和165种书籍交付39202000印次，含九种语言的法规译印。1900年初报4028种表式、158种书籍、37721128印次，十种语言。印次不等于书册数。",
+      "source_ids": [
+        "kv110",
+        "kv01"
+      ]
+    },
+    {
+      "record_id": "history:id_tuuk_inventory",
+      "name_zh": "范德图克手稿编目",
+      "stage": "preparation_for_print",
+      "organization_ids": [
+        "organization:nl_leiden_university_library"
+      ],
+      "person_ids": [
+        "person:historical_herman_neubronner_van_der_tuuk",
+        "person:historical_jla_brandes"
+      ],
+      "scope_zh": "爪哇文、巴厘文和萨萨克文遗稿由布兰德斯编目。1900年报告载已开始排印，次年仍在继续，非已完全集。",
+      "source_ids": [
+        "tld",
+        "kv100",
+        "kv01"
+      ]
+    },
+    {
+      "record_id": "history:id_haarlem_food",
+      "name_zh": "东印度食品成分研究",
+      "stage": "investigation_started",
+      "organization_ids": [
+        "organization:nl_haarlem_koloniaal_museum",
+        "organization:nl_haarlem_koloniaal_laboratory"
+      ],
+      "person_ids": [],
+      "scope_zh": "博物馆附属实验室1899年开题，另有向学校提供实物的长期工作。",
+      "source_ids": [
+        "kv110"
+      ]
+    }
+  ]
+}

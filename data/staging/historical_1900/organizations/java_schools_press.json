@@ -1,0 +1,269 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "附录O中五年制三校年末587名正式生，女生91名。旁听或单科生另9名含女生2名。正文第96页亦列587名，但分列男494和女93，与附表有别。取附表各校数，不调整原文。第4页卷眉仍印1899，表内有1899至1900学年开学情况。",
+  "source_notes_zh": "kv103、104与kv328至331为1900年荷印报告扫描页，后四页为附录O。kv110为印刷页103。kv99、kv01为前后两期东印度卷Kunsten en wetenschappen。d549为1900年英文名录第549页。kawi2为词典第二卷，kawi1为第三卷，按数字化馆藏标识尾数编号。",
+  "sources": {
+    "d549": "https://archive.org/details/directorychina1900/page/549/mode/1up",
+    "haj": "https://resources.huygens.knaw.nl/bwn1880-2000/lemmata/bwn3/abendanon",
+    "kv103": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n103/mode/1up",
+    "kv328": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n328/mode/1up",
+    "kv329": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n329/mode/1up",
+    "kv100": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n107/mode/1up",
+    "kv330": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n330/mode/1up",
+    "kv104": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n104/mode/1up",
+    "kv331": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n331/mode/1up",
+    "kv110": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n110/mode/1up",
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901",
+    "kawi2": "https://archive.org/details/kawibalineeschn02tuukgoog",
+    "kawi1": "https://archive.org/details/kawibalineeschn01tuukgoog",
+    "tld": "https://collectionguides.universiteitleiden.nl/resources/ubl168",
+    "hbr": "https://www.dbnl.org/tekst/_jaa003190601_01/_jaa003190601_01_0012.htm"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:id_onderwijs_eeredienst",
+      "name_zh": "荷印教育宗教及实业署",
+      "name_original": "Departement van Onderwijs, Eeredienst en Nijverheid",
+      "kind": "government_department",
+      "scope_zh": "名录列主管O. van der Wyck、秘书A. J. G. A. Wiemans。阿本达农到1900年3月方任主管。",
+      "source_ids": [
+        "d549",
+        "haj"
+      ]
+    },
+    {
+      "organization_id": "organization:id_willem_iii",
+      "name_zh": "巴达维亚威廉三世中学",
+      "name_original": "Gymnasium Willem III te Batavia",
+      "kind": "school",
+      "scope_zh": "校长H. Onnen。甲乙两部分列，五年制学校合计仅含甲部。",
+      "source_ids": [
+        "d549",
+        "kv103",
+        "kv328"
+      ]
+    },
+    {
+      "organization_id": "organization:id_willem_iii_a",
+      "name_zh": "威廉三世中学甲部",
+      "name_original": "Hoogere burgerschool te Batavia",
+      "kind": "secondary_school_department",
+      "scope_zh": "五年制。年末正式生按附表O第2表a项，旁听及单科另列。",
+      "source_ids": [
+        "kv103",
+        "kv328",
+        "kv329",
+        "d549"
+      ],
+      "year": 1899,
+      "regular_students_at_year_end": 219,
+      "of_whom_girls": 19,
+      "other_students": 0,
+      "of_other_students_girls": 0,
+      "final_exam_candidates": 34,
+      "final_exam_passed": 22,
+      "parent_organization_id": "organization:id_willem_iii"
+    },
+    {
+      "organization_id": "organization:id_semarang_hbs",
+      "name_zh": "三宝垄高级市民学校",
+      "name_original": "Hoogere burgerschool te Samarang",
+      "kind": "secondary_school",
+      "scope_zh": "五年制。年末正式生按附表O第2表a项，旁听及单科另列。",
+      "source_ids": [
+        "kv103",
+        "kv328",
+        "kv329",
+        "d549"
+      ],
+      "year": 1899,
+      "regular_students_at_year_end": 189,
+      "of_whom_girls": 48,
+      "other_students": 2,
+      "of_other_students_girls": 2,
+      "final_exam_candidates": 4,
+      "final_exam_passed": 3
+    },
+    {
+      "organization_id": "organization:id_surabaya_hbs",
+      "name_zh": "泗水高级市民学校",
+      "name_original": "Hoogere burgerschool te Soerabaija",
+      "kind": "secondary_school",
+      "scope_zh": "五年制。年末正式生按附表O第2表a项，旁听及单科另列。年末十班，教师21人，不计体育及兵器操练教师。",
+      "source_ids": [
+        "kv103",
+        "kv328",
+        "kv329",
+        "d549"
+      ],
+      "year": 1899,
+      "regular_students_at_year_end": 179,
+      "of_whom_girls": 24,
+      "other_students": 7,
+      "of_other_students_girls": 0,
+      "final_exam_candidates": 13,
+      "final_exam_passed": 13
+    },
+    {
+      "organization_id": "organization:id_willem_iii_b",
+      "name_zh": "威廉三世中学乙部",
+      "name_original": "Inrichting voor de Indische taal-, land- en volkenkunde van Nederlandsch-Indië",
+      "kind": "language_school_department",
+      "scope_zh": "1898至1899学年结束有33人，新学年开课登记19人。1899年高级文官考试第一部分9人应试、7人通过，第二部分13人应试、11人通过，两个阶段不得相加。",
+      "source_ids": [
+        "kv103",
+        "kv328",
+        "d549",
+        "kv100"
+      ],
+      "parent_organization_id": "organization:id_willem_iii"
+    },
+    {
+      "organization_id": "organization:id_batavia_girls_hbs",
+      "name_zh": "巴达维亚女子高级市民学校",
+      "name_original": "Hoogere burgerschool met driejarigen cursus voor meisjes te Batavia",
+      "kind": "secondary_school",
+      "scope_zh": "三年制，1899年末正式生40人，三个年级依次12、18、10人。毕业考试6人均通过。",
+      "source_ids": [
+        "kv103",
+        "kv330"
+      ]
+    },
+    {
+      "organization_id": "organization:id_surabaya_evening",
+      "name_zh": "泗水市民夜校",
+      "name_original": "Burgeravondschool te Soerabaija",
+      "kind": "technical_school",
+      "scope_zh": "政府免费开办建筑及机械理论课程。1899年末建筑方向99名正式生另14名旁听，机械方向96名正式生另5名旁听。含旁听的214人中，171人在政府或私人作坊和工厂工作。全年13人获结业文凭。",
+      "source_ids": [
+        "kv104",
+        "kv330",
+        "kv331"
+      ],
+      "regular_students_at_year_end": 195,
+      "auditors_at_year_end": 19
+    },
+    {
+      "organization_id": "organization:id_batavia_ambacht",
+      "name_zh": "巴达维亚私立工艺学校",
+      "name_original": "Particuliere ambachtsschool te Batavia",
+      "kind": "technical_school",
+      "scope_zh": "1899至1900学年开学登记数，另列年度政府补助荷盾数。",
+      "source_ids": [
+        "kv104",
+        "kv331"
+      ],
+      "enrolled_at_start": 71,
+      "annual_subsidy_guilders": 12000
+    },
+    {
+      "organization_id": "organization:id_semarang_ambacht",
+      "name_zh": "三宝垄私立工艺学校",
+      "name_original": "Particuliere ambachtsschool te Samarang",
+      "kind": "technical_school",
+      "scope_zh": "1899至1900学年开学登记数，另列年度政府补助荷盾数。",
+      "source_ids": [
+        "kv104",
+        "kv331"
+      ],
+      "enrolled_at_start": 84,
+      "annual_subsidy_guilders": 6000
+    },
+    {
+      "organization_id": "organization:id_siam_fonds",
+      "name_zh": "暹罗助学基金",
+      "name_original": "Siam-fonds",
+      "kind": "study_fund",
+      "scope_zh": "年报列巴达维亚两名学生获资助。",
+      "source_ids": [
+        "kv104"
+      ]
+    },
+    {
+      "organization_id": "organization:id_studiefonds",
+      "name_zh": "贫困学生助学基金",
+      "name_original": "Studiefonds voor onbemiddelde leerlingen",
+      "kind": "study_fund",
+      "scope_zh": "年报列巴达维亚三名学生获资助。",
+      "source_ids": [
+        "kv104"
+      ]
+    },
+    {
+      "organization_id": "organization:id_midden_java",
+      "name_zh": "中爪哇助学基金",
+      "name_original": "Studiefonds Midden-Java",
+      "kind": "study_fund",
+      "scope_zh": "1899年共资助17人，年初8人、年末13人。",
+      "source_ids": [
+        "kv104"
+      ]
+    },
+    {
+      "organization_id": "organization:id_landsdrukkerij",
+      "name_zh": "巴达维亚官印厂",
+      "name_original": "Landsdrukkerij te Batavia",
+      "kind": "government_printer",
+      "scope_zh": "政府表式、书籍以及法令译本印制。1899年完成古爪哇语词典第二卷，第三卷扉页署1901年。",
+      "source_ids": [
+        "kv100",
+        "kv110",
+        "kv01",
+        "kawi2",
+        "kawi1"
+      ],
+      "accounts_guilders": {
+        "1899_preliminary": {
+          "receipts": 234208,
+          "expenditure": 175181,
+          "of_which_in_netherlands": 67169
+        },
+        "1899_final": {
+          "receipts": 244977,
+          "expenditure": 173992,
+          "of_which_in_netherlands": 66005
+        },
+        "1900_preliminary": {
+          "receipts": 189131,
+          "expenditure": 235586,
+          "of_which_in_netherlands": 132042
+        }
+      }
+    },
+    {
+      "organization_id": "organization:nl_leiden_university_library",
+      "name_zh": "莱顿大学图书馆",
+      "name_original": "Leidsche Universiteitsbibliotheek",
+      "kind": "university_library",
+      "scope_zh": "收藏范德图克遗留手稿和研究资料。布兰德斯在巴达维亚整理其遗稿，亦在莱顿考察该馆编目方法。",
+      "source_ids": [
+        "tld",
+        "hbr",
+        "kv100"
+      ]
+    },
+    {
+      "organization_id": "organization:nl_haarlem_koloniaal_museum",
+      "name_zh": "哈勒姆殖民博物馆",
+      "name_original": "Koloniaal Museum te Haarlem",
+      "kind": "museum",
+      "scope_zh": "向荷兰64所学校提供热带种植及工业产品实物教学藏品。",
+      "source_ids": [
+        "kv110"
+      ]
+    },
+    {
+      "organization_id": "organization:nl_haarlem_koloniaal_laboratory",
+      "name_zh": "哈勒姆殖民博物馆实验室",
+      "name_original": "Laboratorium van het Koloniaal Museum",
+      "kind": "museum_laboratory",
+      "scope_zh": "1899年开始研究东印度食品的化学组成。",
+      "source_ids": [
+        "kv110"
+      ],
+      "parent_organization_id": "organization:nl_haarlem_koloniaal_museum"
+    }
+  ]
+}
