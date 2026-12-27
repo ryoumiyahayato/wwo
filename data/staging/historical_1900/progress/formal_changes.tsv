@@ -1,0 +1,46 @@
+阶段	领域	记录粒度	动作	记录数	记录键或来源组	正式表	分项依据	边界
+60ab37e 至 c8faa66	政治	政体中文名	改正	7	cshapes_gw_3,cshapes_gw_4,cshapes_gw_553,cshapes_gw_822,kingdom_of_bhutan,cshapes_gw_420,cshapes_gw_4781	data/world_map/historical/political_units_1900.json + data/world_map/historical/display_names_zh.json	geography/opening_names_and_relations.tsv	同一政体的长名、简称和显示覆盖合计一次
+60ab37e 至 c8faa66	政治	政体身份关系	改正	16	cshapes_gw_553,sultanate_of_brunei,cshapes_gw_823,cshapes_gw_824,cshapes_gw_821,cshapes_gw_827,cshapes_gw_781,cshapes_gw_4783,cshapes_gw_4784,cshapes_gw_940,colony_of_newfoundland,cshapes_gw_52,cshapes_gw_80,cshapes_gw_780,cshapes_gw_911,cshapes_gw_950	data/world_map/historical/political_units_1900.json	geography/opening_names_and_relations.tsv	status 与 relationship 成对计一项
+60ab37e 至 c8faa66	政治	首府同址名称	改正	9	russian_empire,cshapes_gw_411,cshapes_gw_420,cshapes_gw_541,cshapes_gw_562,sultanate_of_brunei,cshapes_gw_850,cshapes_gw_912,cshapes_gw_552	data/world_map/historical/display_names_zh.json + data/world_map/historical/political_units_1900.json	geography/opening_names_and_relations.tsv	含俄国首都及八条英文显示覆盖，552为后出快照。与城市名有重合
+c8faa66 后至 2026-12-27 02:55 UTC	政治	政体英文名	增补	19	cshapes_gw_570,cshapes_gw_571,cshapes_gw_572,cshapes_gw_434,cshapes_gw_437,cshapes_gw_438,cshapes_gw_6,cshapes_gw_3,cshapes_gw_4,cshapes_gw_840,cshapes_gw_950,cshapes_gw_911,cshapes_gw_940,cshapes_gw_930,cshapes_gw_912,cshapes_gw_822,cshapes_gw_780,cshapes_gw_850,cshapes_gw_120	data/world_map/historical/display_names_zh.json	geography/opening_names_and_relations.tsv	18条更正或补足当时称谓，930增加与地理参考名同文的显式英文
+c8faa66 后至 2026-12-27 02:55 UTC	政治	政体中文名	改正	2	cshapes_gw_571,cshapes_gw_434	data/world_map/historical/political_units_1900.json + data/world_map/historical/display_names_zh.json	geography/opening_names_and_relations.tsv	贝专纳兰保护地及达荷美及属地
+c8faa66 后至 2026-12-27 02:55 UTC	政治	政体身份关系	改正	1	cshapes_gw_570	data/world_map/historical/political_units_1900.json	geography/opening_names_and_relations.tsv	英王直接管辖，保留属地通类
+c8faa66 后至 2026-12-27 02:55 UTC	政治	管辖项名称	清理	2	map_authority:arabia_rashidi_1900,map_authority:arabia_qatar_1900	data/world_map/historical/historical_authorities_1900.json	geography/opening_names_and_relations.tsv	去并列称谓，另存旧称，不动标识、边界和控制
+c8faa66 后至 2026-12-27 02:55 UTC	政治	管辖项保护关系	增补	2	map_authority:arabia_mahra_1900,map_authority:arabia_quaiti_1900	data/world_map/historical/historical_authorities_1900.json	geography/opening_names_and_relations.tsv	同一管辖项的说明、日期与来源合计一次
+60ab37e 至 c8faa66	城市	同址中外文名	改正	5	place:bandar_seri_begawan,place:banjul,place:kokopo,place:malabo,place:maputo	data/world_map/historical/opening_cities_1900.jsonl	geography/opening_names_and_relations.tsv + d25c06a	与首府覆盖同址，不新增地点
+c8faa66 后至 2026-12-27 02:55 UTC	城市	现有城市人口	增补	1	place:porto_novo	data/world_map/historical/opening_cities_1900.jsonl	population/french_west_africa_returns.tsv	约50000。原报年份、市界及估计性质见分表
+c8faa66 后至 2026-12-27 02:55 UTC	城市	现有城市人口	增补	1	place:san_juan	data/world_map/historical/opening_cities_1900.jsonl	population/antilles_1899_cities.tsv	32048。原报年份、市界及估计性质见分表
+c8faa66 后至 2026-12-27 02:55 UTC	城市	现有城市人口	增补	2	place:juneau,place:honolulu	data/world_map/historical/opening_cities_1900.jsonl	population/us_1900_localities.tsv	1864、39306。原报年份、市界及估计性质见分表
+c8faa66 后至 2026-12-27 02:55 UTC	城市	现有城市人口	增补	1	place:port_moresby	data/world_map/historical/opening_cities_1900.jsonl	population/western_pacific_places.tsv	约1040。原报年份、市界及估计性质见分表
+c8faa66 后至 2026-12-27 02:55 UTC	城市	现有城市人口	增补	1	place:noumea	data/world_map/historical/opening_cities_1900.jsonl	population/french_pacific_returns.tsv	8176。原报年份、市界及估计性质见分表
+c8faa66 后至 2026-12-27 02:55 UTC	城市	现有城市人口	增补	1	place:kuala_lumpur	data/world_map/historical/opening_cities_1900.jsonl	population/british_census_towns.tsv	32381。原报年份、市界及估计性质见分表
+c8faa66 后至 2026-12-27 02:55 UTC	城市	现有城市人口	增补	1	place:paramaribo	data/world_map/historical/opening_cities_1900.jsonl	population/suriname_settlements_1899.tsv	31427。原报年份、市界及估计性质见分表
+c8faa66 后至 2026-12-27 02:55 UTC	城市	现有城市人口	增补	1	place:cayenne	data/world_map/historical/opening_cities_1900.jsonl	population/french_overseas_localities.tsv	12612。原报年份、市界及估计性质见分表
+c8faa66 后至 2026-12-27 02:55 UTC	城市	中文名	清理	1	place:saint_denis_reunion	data/world_map/historical/opening_cities_1900.jsonl	geography/opening_names_and_relations.tsv	去重复岛别，仍按原键定位
+60ab37e 至 c8faa66	人口	地理根	补充来源	1	cshapes_gw_920	data/historical_population_1900/opening_v46.json	population/nz_population_balance.tsv	新西兰1899年末796359，继承链原数不变
+60ab37e 至 c8faa66	人口	年龄性别分区	增补	4	cshapes_gw_338,colony_of_newfoundland,cshapes_gw_52,cshapes_gw_80	data/historical_population_1900/opening_structure_v46.json	Cd.2660 pp.77、195、208、212 表6、4、4、5	78档，含原报未知或未分龄项。人数口径见来源
+60ab37e 至 c8faa66	人口	年龄性别分区	增补	9	毛里求斯九区，mu_district_*	data/historical_population_1900/opening_structure_v46.json	Banbury 1901 Appendix 7 pp.103–115	216档，含原报未知或未分龄项。人数口径见来源
+c8faa66 后至 2026-12-27 02:55 UTC	人口	年龄性别分区	增补	1	cshapes_gw_570	data/historical_population_1900/opening_structure_v46.json	population/high_commission_returns.tsv	3档，含原报未知或未分龄项。人数口径见来源
+c8faa66 后至 2026-12-27 02:55 UTC	人口	年龄性别分区	增补	1	cshapes_gw_6	data/historical_population_1900/opening_structure_v46.json	population/porto_rico_1899_age.tsv	28档，含原报未知或未分龄项。人数口径见来源
+c8faa66 后至 2026-12-27 02:55 UTC	人口	年龄性别分区	增补	1	ph_atlas_1900_bohol	data/historical_population_1900/opening_structure_v46.json	population/philippines_1903_returns.tsv	24档，含原报未知或未分龄项。人数口径见来源
+c8faa66 后至 2026-12-27 02:55 UTC	人口	年龄性别分区	增补	1	cshapes_gw_950	data/historical_population_1900/opening_structure_v46.json	population/fiji_rotuma_1901_people.tsv	22档，含原报未知或未分龄项。人数口径见来源
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	4	cshapes_gw_920	data/historical_population_1900/opening_social_v46.json	population/nz_social.tsv	宗教、职业、读写、婚姻
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	2	cshapes_gw_338	data/historical_population_1900/opening_social_v46.json	population/british_census_social.tsv	婚姻、宗教
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	2	colony_of_newfoundland	data/historical_population_1900/opening_social_v46.json	population/british_census_social.tsv	婚姻、宗教
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	3	cshapes_gw_52	data/historical_population_1900/opening_social_v46.json	population/british_census_social.tsv	婚姻、宗教、职业
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	2	cshapes_gw_31	data/historical_population_1900/opening_social_v46.json	population/british_census_social.tsv	婚姻、职业
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	3	cshapes_gw_80	data/historical_population_1900/opening_social_v46.json	population/british_census_social.tsv	读写、婚姻、职业
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	3	cshapes_gw_780	data/historical_population_1900/opening_social_v46.json	population/british_census_social.tsv	婚姻、宗教、职业
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	3	cshapes_gw_561	data/historical_population_1900/opening_social_v46.json	population/british_census_social.tsv	读写、婚姻、宗教
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	86	russia_1897_reported_marital_status_zh	data/historical_population_1900/opening_social_v46.json	population/russia_1897_marital.tsv	婚姻，83叶级及3个省级汇总，不重复计入省下各县
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	25	swiss_1900_active_main_occupation	data/historical_population_1900/opening_social_v46.json	population/swiss_census_1900_occupations.tsv	职业，25州及半州
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	25	swiss_1900_reported_confession	data/historical_population_1900/opening_social_v46.json	population/swiss_residents_1900.tsv	宗教，与职业相同25州及半州
+60ab37e 至 c8faa66	人口	地区与社会属性	增补	9	mauritius_1901_reported_religion	data/historical_population_1900/opening_social_v46.json	population/mauritius_1901_social.tsv	宗教，9区
+c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	1	cshapes_gw_570	data/historical_population_1900/opening_social_v46.json	population/british_census_social.tsv	宗教
+c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	8	cshapes_gw_6,cuba_occupation_1900	data/historical_population_1900/opening_social_v46.json	population/antilles_1899_social.tsv	城乡、婚姻、职业、读写各2项
+c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	6	cshapes_gw_3,cshapes_gw_4	data/historical_population_1900/opening_social_v46.json	population/alaska_hawaii_1900_social.tsv	婚姻、职业、读写各2项
+c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	3	ph_atlas_1900_bohol	data/historical_population_1900/opening_social_v46.json	population/philippines_1903_returns.tsv	婚姻、读写、职业
+c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	2	ph_1900_surigao_main_population	data/historical_population_1900/opening_social_v46.json	population/philippines_1903_returns.tsv	婚姻、读写，原职业分布保留
+c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	2	cshapes_gw_950	data/historical_population_1900/opening_social_v46.json	population/fiji_rotuma_1901_occupations.tsv	婚姻、职业，原表仅部分人群
+c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	1	cshapes_gw_780	data/historical_population_1900/opening_social_v46.json	population/ceylon_literacy_1901.tsv	读写，原三项不重计
+c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	17	java_madoera_1900_indigenous_adult_male_occupation	data/historical_population_1900/opening_social_v46.json	population/java_madoera_occupations_1900.tsv	职业，原报17分区，先按年末驻扎区全键对应。仅计登记的本地成年男子

@@ -38,12 +38,14 @@
 | 科技 | 515 | 74 | 74 | 0 |
 | 军事 | 515 | 108 | 96 | 0 |
 
-下级地区参考 5,916 条中，595 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
+下级地区参考 5,916 条中，602 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。另计汉堡与符腾堡[工会驻址](organizations/civic_affiliations.json)，密歇根、威斯康星、俄亥俄及加利福尼亚四州矿区和阿根廷[圣克鲁斯牧业](resources/argentina_santa_cruz_stock.tsv)。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
 统计分区参考 1,470 条中，158 条对应已开展的分项调查，0 条完成。菲律宾的六省和苏里高统计区均有[同名省域对读](geography/philippines_provinces.tsv)及[战后分项](population/philippines_1903_returns.tsv)。[两省市镇](population/philippines_1903_municipalities.tsv)不纳入元旦政区计数。爪哇、马都拉 17 个统计区新增[原报职业](population/java_madoera_occupations_1900.tsv)及[驻地人口](population/java_madoera_seats_1900.tsv)，17 区只在统计分区中计一次。
 
 [法国内河跨境货重](transport/france_inland_international.tsv)按法国进出口方向列示。比利时和德国各只关联本国对应列，三方均仅计交通分项。
 
 一个任务可含多个分项和多个时期。不同人口观察、地方层级、跨境线路、驻外活动及联合统计的范围不得彼此累加。这些数目说明本轮调查进度，未接入正式路径的统计不会改变开局。
+
+见[政治、城市和人口正式增改明细](progress/formal_changes.tsv)和[分阶段去重口径](progress/record_counts.md)。快照只统计文件标明时点以前的分项工作，完成状态仍看分领域进度。
 
 ## 主要表
 
