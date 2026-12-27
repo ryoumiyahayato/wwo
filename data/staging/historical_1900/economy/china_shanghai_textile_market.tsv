@@ -1,0 +1,11 @@
+task_id	period	scope	measure	low	high	unit	basis	source
+qing_empire	four_years_before_foreign_mills	Shanghai	native_raw_cotton	12	14	tael_per_picul	market_range	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=308
+qing_empire	since_rise_1895_1896	Shanghai	native_raw_cotton	14	19	tael_per_picul	market_range	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=308
+qing_empire	1900	China	cotton_harvest	50		percent_of_usual	little_more_than	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=308
+qing_empire	report_1901	Shanghai	moisture	10	10	percent	regulation_maximum	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=308
+qing_empire	report_1901	Shanghai	moisture	17	18	percent	high_observations	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=308
+qing_empire	report_1901	returned_bale_from_England	moisture	16	16	percent	single_measurement	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=308
+qing_empire	past_year_report_1901	Shanghai_mills	raw_cotton_from_India	50	50	percent	estimated	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=308
+qing_empire	early_operations	Shanghai_mills	operator_wage	20	20	cent_per_day	earlier_pay	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=308
+qing_empire	report_1901	Shanghai_mills	operator_wage	22	30	cent_per_day	lower_limit_22_or_23	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=308
+qing_empire	past_12_months_report_1901	Shanghai_Chinese_mills	dividend	5	5	percent	reported_average	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=307
