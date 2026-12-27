@@ -2329,3 +2329,29 @@ cshapes_gw_930	经济	部分有据	正在进行	工资物价及贸易	economy/ne
 cshapes_gw_930	产业	部分有据	正在进行	矿业经营及出产	industry/new_caledonia_operations.tsv + industry/new_caledonia_ore_returns.tsv + industry/new_caledonia_nickel_groups.tsv	矿用交通与公共铁路分开，库存与能力未折作产量
 cshapes_gw_930	资源	部分有据	正在进行	作物	resources/new_caledonia_crops.tsv	矿用交通与公共铁路分开，库存与能力未折作产量
 cshapes_gw_930	交通	部分有据	正在进行	矿路与港口	transport/new_caledonia_mine_access.tsv	矿用交通与公共铁路分开，库存与能力未折作产量
+map_authority:arabia_aden_settlement_1900	政治	部分有据	正在进行	孟买驻员、谢赫奥斯曼及丕林归属	geography/political_review.tsv + geography/administrative_seats.tsv + geography/aden_local_agreements.tsv	驻员助手编制各期不一
+map_authority:arabia_aden_treaty_states_1900	政治	部分有据	正在进行	保护条约分立、复位、通行和后出边界	geography/political_review.tsv + geography/aden_local_agreements.tsv	条约诸邦无共同首都，未据后约推定开局
+map_authority:arabia_kathiri_1900	政治	部分有据	正在进行	赛永和塔里姆两城实权与通行交涉	geography/administrative_seats.tsv	前期访问观察，元旦人事另考
+map_authority:arabia_aden_settlement_1900	人口	部分有据	正在进行	1891、1901人口、宗教、城镇规模及读写	population/aden_1901_returns.tsv	普查含岛与未归类，未并入索科特拉
+map_authority:arabia_aden_treaty_states_1900	人口	部分有据	正在进行	内陆与沿海各部估数	population/aden_1901_returns.tsv	各部范围和年份不一，不作统一合计
+gap:beihan	政治	部分有据	正在进行	贝汉直接交涉及成约时点	geography/aden_local_agreements.tsv	后约及勘界不能回填元旦
+gap:beihan	人口	部分有据	正在进行	地区或部族人口估数	population/aden_1901_returns.tsv	同期界线、估算年份待考
+gap:yafa_upper	政治	部分有据	正在进行	上雅法继位与六约	geography/aden_local_agreements.tsv	后约及勘界不能回填元旦
+gap:yafa_upper	人口	部分有据	正在进行	地区或部族人口估数	population/aden_1901_returns.tsv	同期界线、估算年份待考
+gap:dhala	政治	部分有据	正在进行	达利阿道路保护与后约	geography/aden_local_agreements.tsv	后约及勘界不能回填元旦
+gap:dhala	人口	部分有据	正在进行	地区或部族人口估数	population/aden_1901_returns.tsv	同期界线、估算年份待考
+gap:lahej	政治	部分有据	正在进行	阿卜达里、拉赫季与豪塔治所	geography/aden_local_agreements.tsv + geography/administrative_seats.tsv	后约及勘界不能回填元旦
+gap:lahej	人口	部分有据	正在进行	地区或部族人口估数	population/aden_1901_returns.tsv	同期界线、估算年份待考
+gap:perim	政治	部分有据	正在进行	丕林重占、煤站及居留地管辖	geography/aden_local_agreements.tsv	后约及勘界不能回填元旦
+gap:perim	人口	部分有据	正在进行	岛上人口和读写	population/aden_1901_returns.tsv	丕林含在居留地，未另加计
+gap:upper_aulaqi	政治	部分有据	正在进行	两地领袖及习惯权文书	geography/aden_local_agreements.tsv + geography/administrative_seats.tsv	后约及勘界不能回填元旦
+gap:dathina	政治	部分有据	正在进行	达西纳地方首领及辖权异说	geography/aden_local_agreements.tsv	后出资料，缺元旦确切辖权
+cshapes_gw_930	产业	部分有据	正在进行	蒂奥工人、镍业劳工及矿业账项	industry/new_caledonia_thio_workers.tsv + industry/new_caledonia_nickel_labor.tsv + industry/new_caledonia_mineral_accounts.tsv	1900年2月订约、分批起约和1902年实员分别登记
+cshapes_gw_930	经济	部分有据	正在进行	蒂奥工资、招工契约及成本	economy/new_caledonia_thio_wages.tsv + economy/new_caledonia_nickel_contracts.tsv + economy/new_caledonia_nickel_costs.tsv	1900年2月订约、分批起约和1902年实员分别登记
+cshapes_gw_438	人物	部分有据	正在进行	西非与加勒比教育、行政人物既有人物键及跨地关系	characters/rio_pongo_mission.json + characters/guinea_boffa_conakry.json	同名同人及跨地关系未重复增员
+cshapes_gw_53	人物	部分有据	正在进行	西非与加勒比教育、行政人物既有人物键及跨地关系	characters/rio_pongo_mission.json	同名同人及跨地关系未重复增员
+cshapes_gw_434	人物	部分有据	正在进行	西非与加勒比教育、行政人物既有人物键及跨地关系	characters/dahomey_council.json	同名同人及跨地关系未重复增员
+cshapes_gw_451	人物	部分有据	正在进行	西非与加勒比教育、行政人物既有人物键及跨地关系	characters/sierra_leone_education.json	同名同人及跨地关系未重复增员
+republic_of_liberia	人物	部分有据	正在进行	西非与加勒比教育、行政人物既有人物键及跨地关系	characters/sierra_leone_education.json	同名同人及跨地关系未重复增员
+cshapes_gw_451	组织	部分有据	正在进行	弗里敦市议会及市政条例	organizations/sierra_leone_education.json + milestones/sierra_leone_education.json	弗里敦1899年贷款为批准记录，利比里亚学院早年史未作元旦员额
+republic_of_liberia	组织	部分有据	正在进行	利比里亚学院开课及校长就职	organizations/sierra_leone_education.json + milestones/sierra_leone_education.json	弗里敦1899年贷款为批准记录，利比里亚学院早年史未作元旦员额

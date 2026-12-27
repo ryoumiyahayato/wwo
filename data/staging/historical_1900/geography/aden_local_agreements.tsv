@@ -1,0 +1,23 @@
+task_id	地名或签约方	事件时点	条款或事实	适用范围与时点限制	史料URL	Aitchison XIII章页或另注出处
+map_authority:arabia_aden_settlement_1900	Aden	1839-01	英军占领亚丁，后由孟买政府管辖	居留地与外围各方分列	https://www.gutenberg.org/cache/epub/63928/pg63928-images.html | https://archive.org/details/imperialgazettee05grea	Zwemer pp.218–219 | Gazetteer V p.20
+gap:perim	Perim	1857、1883	英方重占丕林，设灯塔，后有煤站特许	居留地统计含岛，远处索科特拉未同列	https://archive.org/details/imperialgazettee05grea | https://archive.org/details/in.ernet.dli.2015.55938	Gazetteer V, Aden、Perim | Bombay Report ch.I
+gap:lahej	Abdali / Subaihi	1881、1886	阿卜达里代管苏拜希各部，守点危机后撤回	原安排失效，不能并为一邦	https://archive.org/details/in.ernet.dli.2015.206824	pp.43–47
+gap:lahej	Abdali / Shaikh Othman	1882-02-07	英方购谢赫奥斯曼约35平方英里，涉及盐地、井和供水	后修地志分区39平方英里，未按当时购地等同	https://archive.org/details/in.ernet.dli.2015.206824 | https://archive.org/details/imperialgazettee05grea	pp.43–47 XXIV | Gazetteer V p.14
+gap:lahej	Abdali / Lahej	1898-04-27、1899-04、1899-11	Ahmad Fadthl继位，次年获准占Ras al Arab、Turan、Am Rija，11月向Atifi出兵使其归服	拉赫季苏丹礼炮九响，另有法德利苏丹。局部用兵不等同兼并整个苏拜希	https://archive.org/details/in.ernet.dli.2015.206824 | https://archive.org/details/indiaofficelist1900 | https://ar.wikipedia.org/wiki/سلطنة_لحج	pp.46–47 | India Office List p.150 | سلطنة لحج
+map_authority:arabia_aden_treaty_states_1900	Atifi	1889-09-17	签署保护条约，1890-02-26获批准	苏拜希分支，另见1899年拉赫季出兵记录	https://archive.org/details/in.ernet.dli.2015.206824	part II XXX
+map_authority:arabia_aden_treaty_states_1900	Barhemi	1889-09-21	签署保护条约，1890-02-26获批准	苏拜希另一分支	https://archive.org/details/in.ernet.dli.2015.206824	part II XXXI
+map_authority:arabia_aden_treaty_states_1900	Fadthli	1888-08-04	签署保护条约，1890-02-26获批准	统治者称苏丹，通行与袭扰分别处理	https://archive.org/details/in.ernet.dli.2015.206824	part II XXXVII
+map_authority:arabia_aden_treaty_states_1900	Akrabi	1888-07-15	签署保护条约，1890-02-26获批准	同日XLII另购土地。海岸Bir Ahmad至Ras Imran	https://archive.org/details/in.ernet.dli.2015.206824	part II XLIII
+map_authority:arabia_aden_treaty_states_1900	Lower Aulaki	1888-06-02	签署保护条约，1890-02-26获批准	Saleh bin Ali bin Nasir于1900年让位，日不明，Ali bin Munassar继	https://archive.org/details/in.ernet.dli.2015.206824	part II XLVII
+map_authority:arabia_aden_treaty_states_1900	Irka	1888-04-27	签署保护条约，1890-02-26获批准	独立海港，谢赫1901年1月去世，1902年另立L	https://archive.org/details/in.ernet.dli.2015.206824	part II XLIX
+map_authority:arabia_aden_treaty_states_1900	Lower Haura	1888-04-28	签署保护条约，1890-02-26获批准	独立海港，谢赫1900年3月去世。1902年4月继任者另订LII	https://archive.org/details/in.ernet.dli.2015.206824	part II LI
+map_authority:arabia_aden_treaty_states_1900	Lower Yafai	1895-08-01	下雅法条约	1899年Abdulla bin Mohsin继位，上雅法另列	https://archive.org/details/in.ernet.dli.2015.206824	pp.55–56 LIV
+map_authority:arabia_aden_treaty_states_1900	Haushabi	1895-08-06	先议复位，另订保护条约，10月批准	复位安排与保护分列	https://archive.org/details/in.ernet.dli.2015.206824	part II LXIV、LXV
+map_authority:arabia_aden_treaty_states_1900	Alawi	1895-07-16	与英方缔约	1898年换任两次，Ali Nasir Saif承任	https://archive.org/details/in.ernet.dli.2015.206824	part II LXVI
+map_authority:arabia_aden_treaty_states_1900	Wahidi / Bir Ali	1888-04-30、1896-06-01	两期协议	与Balahaf首次订约同日，后约日期不同	https://archive.org/details/in.ernet.dli.2015.206824	part II LXIX、LXXII
+map_authority:arabia_aden_treaty_states_1900	Wahidi / Balahaf	1888-04-30、1895-03-15	两期协议	与Bir Ali首次订约同日，后约日期不同	https://archive.org/details/in.ernet.dli.2015.206824	part II LXX、LXXI
+gap:dhala	Dthali	1880、1886-09、1888	道路保护及津贴约，Saif bin Saif继位，通行税议定时Kotaibi承认其上级权，次年起屡不遵守	1901年后军事占领、1902年划界委员会及1904-11-28友好和约均后出	https://archive.org/details/in.ernet.dli.2015.206824	pp.61–62 LXVII、LXVIII
+gap:upper_aulaqi	Upper Aulaki	1889、1903-12-08、1904-03-18	谢赫放弃对法德利与阿卜达里习惯权，1903年及1904年分别立约	尼萨卜苏丹与耶什布姆谢赫分部而治。1889年文件未作保护约	https://archive.org/details/in.ernet.dli.2015.206824	pp.53–54 XLIV、XLV
+gap:beihan	Behan al Kasab	1903-12-29	因东北边界勘定始直接交涉，与Sharif Ahmad Am Mohsin立约	元旦尚无此约	https://archive.org/details/in.ernet.dli.2015.206824	p.54 XLVIII
+gap:yafa_upper	Upper Yafai	1895、1903	Kahtan bin Omar继位，1903年才分与Dthubi、Mausatta、Muflahai、Kahtan、Hadthrami、Shaibi签订协议	六约不能据为1900年保护关系	https://archive.org/details/in.ernet.dli.2015.206824	pp.56–57 LV–LX
+gap:dathina	Dathinah / Oleh	1903、1920地志	达西纳Ahl Am Saidi见1903年袭击调查队记事。后出地志记Oleh诸部无共同最高首领，否认Markashi宗主权	游动范围未明，仅为后证。邻地Audhali于1902年提出缔约，1914年才订保护约	https://archive.org/details/in.ernet.dli.2015.206813 | https://archive.org/details/handbkarabiavol1	Aitchison XI p.20 | Handbook of Arabia I, Oleh

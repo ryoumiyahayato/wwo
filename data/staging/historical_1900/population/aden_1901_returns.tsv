@@ -1,0 +1,48 @@
+task_id	统计范围	时点	栏目	原表合计	男	女	单位	来源URL	章页及表号	统计范围与未决
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	人口	43974	30530	13444	人	https://archive.org/details/in.ernet.dli.2015.55939 | https://archive.org/details/in.ernet.dli.2015.55938 | https://wellcomecollection.org/works/mbq6vgjb	Bombay IX-B III I no.355 | Report ch.I | Cd.2660 table 16 p.109	含谢赫奥斯曼及丕林岛。索科特拉未普查，见Cd.2660 p.71
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1891	人口	44079	30914	13165	人	https://archive.org/details/in.ernet.dli.2015.55939 | https://archive.org/details/redseaadenpilot1900 | https://archive.org/details/imperialgazettee05grea	II no.355 | Pilot, Aden | Gazetteer V p.14	1891至1901减105人。航海志将34860记在1891年，地志列于1881年，采普查对照表
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	面积	80			平方英里	https://archive.org/details/in.ernet.dli.2015.55939	IX-B III I pp.12–13 no.355	原报居留地全部列为城镇，不能解释为单一市区
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	城镇	3			处	https://archive.org/details/in.ernet.dli.2015.55939	IX-B III I pp.12–13 no.355	原报居留地全部列为城镇，不能解释为单一市区
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	有住户房屋	6878			所	https://archive.org/details/in.ernet.dli.2015.55939	IX-B III I pp.12–13 no.355	原报居留地全部列为城镇，不能解释为单一市区
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	1000至不足2000	1236			人	https://archive.org/details/in.ernet.dli.2015.55939	III pp.34–35 no.355	前三档各一聚落，末项合列未归类人口，表中不记专名，未分派到具体城镇
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	5000至不足10000	6948			人	https://archive.org/details/in.ernet.dli.2015.55939	III pp.34–35 no.355	前三档各一聚落，末项合列未归类人口，表中不记专名，未分派到具体城镇
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	20000至不足50000	30331			人	https://archive.org/details/in.ernet.dli.2015.55939	III pp.34–35 no.355	前三档各一聚落，末项合列未归类人口，表中不记专名，未分派到具体城镇
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Encampments, Boat and Railway population unclassed	5459			人	https://archive.org/details/in.ernet.dli.2015.55939	III pp.34–35 no.355	前三档各一聚落，末项合列未归类人口，表中不记专名，未分派到具体城镇
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Hindu	2725	2052	673	人	https://archive.org/details/in.ernet.dli.2015.55939 | https://wellcomecollection.org/works/mbq6vgjb	VI pp.50–51 no.355 | Cd.2660 table 12 p.107	宗教栏，包含驻军、过港等登记者。不得作为血统或国籍
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Sikh	71	70	1	人	https://archive.org/details/in.ernet.dli.2015.55939 | https://wellcomecollection.org/works/mbq6vgjb	VI pp.50–51 no.355 | Cd.2660 table 12 p.107	宗教栏，包含驻军、过港等登记者。不得作为血统或国籍
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Jain	166	128	38	人	https://archive.org/details/in.ernet.dli.2015.55939 | https://wellcomecollection.org/works/mbq6vgjb	VI pp.50–51 no.355 | Cd.2660 table 12 p.107	宗教栏，包含驻军、过港等登记者。不得作为血统或国籍
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Buddhist	75	72	3	人	https://archive.org/details/in.ernet.dli.2015.55939 | https://wellcomecollection.org/works/mbq6vgjb	VI pp.50–51 no.355 | Cd.2660 table 12 p.107	宗教栏，包含驻军、过港等登记者。不得作为血统或国籍
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Zoroastrian	328	254	74	人	https://archive.org/details/in.ernet.dli.2015.55939 | https://wellcomecollection.org/works/mbq6vgjb	VI pp.50–51 no.355 | Cd.2660 table 12 p.107	宗教栏，包含驻军、过港等登记者。不得作为血统或国籍
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Musalman	33581	22858	10723	人	https://archive.org/details/in.ernet.dli.2015.55939 | https://wellcomecollection.org/works/mbq6vgjb	VI pp.50–51 no.355 | Cd.2660 table 12 p.107	宗教栏，包含驻军、过港等登记者。不得作为血统或国籍
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Christian	3969	3527	442	人	https://archive.org/details/in.ernet.dli.2015.55939 | https://wellcomecollection.org/works/mbq6vgjb	VI pp.50–51 no.355 | Cd.2660 table 12 p.107	宗教栏，包含驻军、过港等登记者。不得作为血统或国籍
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Jew	3059	1569	1490	人	https://archive.org/details/in.ernet.dli.2015.55939 | https://wellcomecollection.org/works/mbq6vgjb	VI pp.50–51 no.355 | Cd.2660 table 12 p.107	宗教栏，包含驻军、过港等登记者。不得作为血统或国籍
+map_authority:arabia_aden_settlement_1900	Aden	1901-03-01	面积	75			平方英里	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+map_authority:arabia_aden_settlement_1900	Aden	1901-03-01	城镇及村落	5			处	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+map_authority:arabia_aden_settlement_1900	Aden	1901-03-01	人口	42738			人	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+map_authority:arabia_aden_settlement_1900	Aden	1901-03-01	能读且能写	7752			人	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+gap:perim	Perim	1901-03-01	面积	5			平方英里	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+gap:perim	Perim	1901-03-01	城镇及村落	1			处	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+gap:perim	Perim	1901-03-01	人口	1236			人	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+gap:perim	Perim	1901-03-01	能读且能写	136			人	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	面积	80			平方英里	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	城镇及村落	6			处	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	人口	43974			人	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	能读且能写	7888			人	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	亚丁分区加丕林构成居留地。亚丁分区含半岛、小亚丁及谢赫奥斯曼，地志村镇数与省表城镇数并录
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Arab	19468			人	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	地志节录原报分类，两项未穷尽全体，未外推为民族或母语
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Shaikh	3180			人	https://archive.org/details/imperialgazettee05grea	Imperial Gazetteer V p.14	地志节录原报分类，两项未穷尽全体，未外推为民族或母语
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Insane		4	2	人	https://wellcomecollection.org/works/mbq6vgjb	Cd.2660 table 16 p.109	保留普查历史分类和男女分栏，未作总患病人口或健康率
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Deaf-mute		7	3	人	https://wellcomecollection.org/works/mbq6vgjb	Cd.2660 table 16 p.109	保留普查历史分类和男女分栏，未作总患病人口或健康率
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Blind		16	13	人	https://wellcomecollection.org/works/mbq6vgjb	Cd.2660 table 16 p.109	保留普查历史分类和男女分栏，未作总患病人口或健康率
+map_authority:arabia_aden_settlement_1900	Aden Settlement	1901-03-01	Leper		1	1	人	https://wellcomecollection.org/works/mbq6vgjb	Cd.2660 table 16 p.109	保留普查历史分类和男女分栏，未作总患病人口或健康率
+gap:lahej	Lahej district	地志转引，时点未详	人口约数	14500			人	https://archive.org/details/imperialgazettee05grea	Gazetteer V p.14 Hunter	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+gap:lahej	Abdali	1909年刊，时点未详	人口约数	18000			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII p.47	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+map_authority:arabia_aden_treaty_states_1900	Subaihi	1909年刊，时点未详	人口约数	19500			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII Subaihi	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+map_authority:arabia_aden_treaty_states_1900	Fadthli	1909年刊，时点未详	人口约数	24000			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII p.52	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+map_authority:arabia_aden_treaty_states_1900	Akrabi	1909年刊，时点未详	人口约数	700			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII p.53	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+map_authority:arabia_aden_treaty_states_1900	Lower Aulaki	1909年刊，时点未详	人口约数	15000			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII p.54	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+gap:beihan	Behan al Kasab	1909年刊，时点未详	人口约数	11000			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII p.54	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+map_authority:arabia_aden_treaty_states_1900	Lower Yafai	1909年刊，时点未详	人口约数	28000			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII p.56	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+gap:yafa_upper	Upper Yafai	1909年刊，时点未详	人口约数	80000			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII p.57	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+map_authority:arabia_aden_treaty_states_1900	Haushabi	1909年刊，时点未详	人口约数	8200			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII p.60	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+map_authority:arabia_aden_treaty_states_1900	Alawi	1909年刊，时点未详	人口约数	1500			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII p.61	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
+gap:dhala	Dthali	1909年刊，时点未详	人口约数	50000			人	https://archive.org/details/in.ernet.dli.2015.206824	Aitchison XIII p.62	地区与所辖部族两种估计均非同年普查，不合计，不作1900年人口。上雅法原注明资料不全
