@@ -355,7 +355,7 @@
     ["political_map_region:oman", "阿曼", "display_polity", "1900-01-01", "1901-01-01"],
     ["political_map_region:mahra", "马赫拉", "display_polity", "1900-01-01", "1901-01-01"],
     ["political_map_region:hasa", "哈萨", "display_polity", "1900-01-01", "1901-01-01"],
-    ["political_map_region:rashidi", "拉希德／贾巴尔沙马尔", "display_polity", "1900-01-01", "1901-01-01"],
+    ["political_map_region:rashidi", "拉希德酋长国", "display_polity", "1900-01-01", "1901-01-01"],
     ["political_map_region:hadramaut", "哈德拉毛", "display_polity", "1900-01-01", "1901-01-01"]
   ]
 }

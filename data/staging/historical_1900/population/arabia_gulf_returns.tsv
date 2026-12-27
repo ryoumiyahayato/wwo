@@ -1,0 +1,20 @@
+task_id	地名	来源期	分项	人数	上限	口径	来源URL	章页
+map_authority:arabia_rashidi_1900	Hail	1900年版	城内	10000		作者推测，后出估计相距甚远	https://www.gutenberg.org/cache/epub/63928/pg63928-images.html	Zwemer p.151
+map_authority:arabia_kuwait_1900	Kuweit	1900年版	城镇	10000	12000	邻近贝都因营地另述	https://www.gutenberg.org/cache/epub/63928/pg63928-images.html	Zwemer p.128
+map_authority:arabia_bahrain_1900	Bahrein	1900年版	群岛	60000		原报近此数	https://www.gutenberg.org/cache/epub/63928/pg63928-images.html	Zwemer p.99
+map_authority:arabia_bahrain_1900	Menamah	1900年版	商镇	10000		是否含郊区未明	https://www.gutenberg.org/cache/epub/63928/pg63928-images.html	Zwemer p.99
+gap:socotra	Socotra	1900年版	全岛	10000		未有普查，同期航路志另值	https://www.gutenberg.org/cache/epub/63928/pg63928-images.html	Zwemer p.219
+map_authority:arabia_rashidi_1900	Hail	1908年地志	城镇		3000	原报不超过3000，口径未定	https://archive.org/details/in.ernet.dli.2015.206964	Lorimer II Hail p.602
+map_authority:arabia_kuwait_1900	Kuwait	1908年地志	城镇	35000		计入下项定居人口	https://archive.org/details/in.ernet.dli.2015.206964	Lorimer II Kuwait Town, Inhabitants
+map_authority:arabia_kuwait_1900	Kuwait	1908年地志	全境定居	37000		城镇乡村合估	https://archive.org/details/in.ernet.dli.2015.206964	Lorimer II Kuwait Principality, Inhabitants
+map_authority:arabia_kuwait_1900	Kuwait	1908年地志	贝都因	13000		部分部族或支系，过境者不计	https://archive.org/details/in.ernet.dli.2015.206964	Lorimer II Kuwait Principality, Inhabitants
+map_authority:arabia_bahrain_1900	Manamah	1908年地志	城区及两郊区	25000		不可直接与未明郊区的估计相比	https://archive.org/details/in.ernet.dli.2015.206964	Lorimer II Manamah, Inhabitants
+map_authority:arabia_bahrain_1900	Muharraq	1908年地志	城镇	20000		不含全岛其他聚落	https://archive.org/details/in.ernet.dli.2015.206964	Lorimer II Muharraq Town p.1270
+map_authority:arabia_qatar_1900	Dohah	1908年地志	主镇	12000		包括驻军，非全半岛	https://archive.org/details/in.ernet.dli.2015.206964	Lorimer II Dohah, Population and tribes
+map_authority:arabia_qatar_1900	Dohah	1908年地志	其中奥斯曼驻军	350		与1900年编制分列	https://archive.org/details/in.ernet.dli.2015.206964	Lorimer II Dohah, Population and tribes
+map_authority:arabia_quaiti_1900	Ash-Shehr	1900年版	估数	6000		地区治所	https://archive.org/details/redseaadenpilot1900	Pilot Ash-Shehr
+map_authority:arabia_quaiti_1900	Fuwah	1900年版	估数	500		近穆卡拉，仅地名关联	https://archive.org/details/redseaadenpilot1900	Pilot Fuwah
+map_authority:arabia_quaiti_1900	Suku-al-Basir	1900年版	估数	4500		据传，归属待考	https://archive.org/details/redseaadenpilot1900	Pilot Suku-al-Basir
+gap:socotra	Sokotra	1900年版	估数	5000		全岛，原称山间洞居者难估	https://archive.org/details/redseaadenpilot1900	Pilot Population
+map_authority:arabia_quaiti_1900	Shehr and Mokalla	1909年版	部族人口	60000		包括贝都因，仅苏丹所辖部族，不作单一港口人数	https://archive.org/details/in.ernet.dli.2015.206824	XIII p.69
+gap:socotra	Sokotra	1909年版	全岛	5000		估计，或与航路志同源	https://archive.org/details/in.ernet.dli.2015.206824	XIII Sokotra and Kishn

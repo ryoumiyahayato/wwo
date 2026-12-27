@@ -2305,3 +2305,27 @@ cshapes_gw_53	组织	部分有据	正在进行	科德林顿学院等	organizatio
 gap:antigua	组织	部分有据	正在进行	圣约翰机构	organizations/rio_pongo_mission.json	仅所列机构与当地关联，跨地网络去重
 cshapes_gw_438	人物	部分有据	正在进行	里奥庞戈传教网络人物21项	characters/rio_pongo_mission.json	跨地网络未按支站重复计
 cshapes_gw_438	科技	部分有据	正在进行	里奥庞戈6技术7节点	technology/rio_pongo_mission.json + milestones/rio_pongo_mission.json	跨地网络未按支站重复计
+map_authority:arabia_rashidi_1900	政治	部分有据	正在进行	拉希德家族继位及中文名、哈伊勒驻地与前代旗色	geography/political_review.tsv + geography/administrative_seats.tsv + geography/flags.tsv + geography/opening_names_and_relations.tsv + data/world_map/historical/historical_authorities_1900.json	贡赋时段与旗样未定
+map_authority:arabia_kuwait_1900	政治	部分有据	正在进行	科威特月牙旗与1899年排他条约	geography/political_review.tsv + geography/administrative_seats.tsv + geography/flags.tsv	奥斯曼及英国权利主张分列
+map_authority:arabia_qatar_1900	政治	部分有据	正在进行	阿勒萨尼执政、卡塔尔中文名、驻军与受旗	geography/political_review.tsv + geography/administrative_seats.tsv + geography/flags.tsv + geography/opening_names_and_relations.tsv + data/world_map/historical/historical_authorities_1900.json	1916年对英关系未前移
+map_authority:arabia_bahrain_1900	政治	部分有据	正在进行	季节驻地与当地升旗记事	geography/political_review.tsv + geography/administrative_seats.tsv + geography/flags.tsv + geography/jurisdiction_candidates.tsv	家庭辖权、旗色及季节轮驻未定日
+map_authority:arabia_quaiti_1900	政治	部分有据	正在进行	希赫尔和穆卡拉两港、保护条约与苏丹称号	geography/political_review.tsv + geography/administrative_seats.tsv + geography/flags.tsv + geography/opening_names_and_relations.tsv + data/world_map/historical/historical_authorities_1900.json + geography/jurisdiction_candidates.tsv	1902年英印正式改称，地方早有旧称
+map_authority:arabia_mahra_1900	政治	部分有据	正在进行	基申1888与索科特拉1886两约范围、苏丹居处	geography/political_review.tsv + geography/administrative_seats.tsv + geography/flags.tsv + geography/opening_names_and_relations.tsv + data/world_map/historical/historical_authorities_1900.json	内陆边界及旗制待考
+map_authority:arabia_kathiri_1900	政治	部分有据	正在进行	卡迪里内政与两港争端	geography/political_review.tsv + geography/administrative_seats.tsv	1918年协议未前推，旗制待考
+gap:socotra	政治	部分有据	正在进行	1886年保护范围及基申1888年另约	geography/opening_names_and_relations.tsv + geography/political_review.tsv#map_authority:arabia_mahra_1900	两约同一君主，群岛未作亚丁直辖
+gap:socotra	人口	部分有据	正在进行	全岛估数	population/arabia_gulf_returns.tsv	旅行记或地志，近年估数不代普查
+map_authority:arabia_quaiti_1900	人口	部分有据	正在进行	港镇及部族估数	population/arabia_gulf_returns.tsv	旅行记或地志，近年估数不代普查
+map_authority:arabia_rashidi_1900	人口	部分有据	正在进行	哈伊勒城内两种估计	population/arabia_gulf_returns.tsv	旅行记或地志，近年估数不代普查
+map_authority:arabia_kuwait_1900	人口	部分有据	正在进行	科威特城、乡村与贝都因	population/arabia_gulf_returns.tsv	旅行记或地志，近年估数不代普查
+map_authority:arabia_bahrain_1900	人口	部分有据	正在进行	群岛及两城估计	population/arabia_gulf_returns.tsv	旅行记或地志，近年估数不代普查
+map_authority:arabia_qatar_1900	人口	部分有据	正在进行	多哈镇与所含驻军	population/arabia_gulf_returns.tsv	旅行记或地志，近年估数不代普查
+country_fra	组织	部分有据	正在进行	法属几内亚与马赛等地合表14机构或设施	organizations/guinea_marseille_research.json	跨地联系只计一套，附属设施与主体分列
+country_fra	人物	部分有据	正在进行	法属几内亚与马赛等地合表12位相关人员	characters/guinea_marseille_research.json	跨地联系只计一套，附属设施与主体分列
+country_fra	科技	部分有据	正在进行	法属几内亚与马赛等地合表14技术、8节点	technology/guinea_marseille_research.json + milestones/guinea_marseille_research.json	跨地联系只计一套，附属设施与主体分列
+cshapes_gw_438	组织	部分有据	正在进行	法属几内亚与马赛等地合表14机构或设施	organizations/guinea_marseille_research.json	跨地联系只计一套，附属设施与主体分列
+cshapes_gw_438	人物	部分有据	正在进行	法属几内亚与马赛等地合表12位相关人员	characters/guinea_marseille_research.json	跨地联系只计一套，附属设施与主体分列
+cshapes_gw_438	科技	部分有据	正在进行	法属几内亚与马赛等地合表14技术、8节点	technology/guinea_marseille_research.json + milestones/guinea_marseille_research.json	跨地联系只计一套，附属设施与主体分列
+cshapes_gw_930	经济	部分有据	正在进行	工资物价及贸易	economy/new_caledonia_prices.tsv + economy/new_caledonia_pay.tsv + economy/new_caledonia_trade.tsv + economy/new_caledonia_import_origins.tsv + economy/new_caledonia_import_goods.tsv + economy/new_caledonia_export_destinations.tsv + economy/new_caledonia_export_goods.tsv + economy/new_caledonia_export_tonnage.tsv	矿用交通与公共铁路分开，库存与能力未折作产量
+cshapes_gw_930	产业	部分有据	正在进行	矿业经营及出产	industry/new_caledonia_operations.tsv + industry/new_caledonia_ore_returns.tsv + industry/new_caledonia_nickel_groups.tsv	矿用交通与公共铁路分开，库存与能力未折作产量
+cshapes_gw_930	资源	部分有据	正在进行	作物	resources/new_caledonia_crops.tsv	矿用交通与公共铁路分开，库存与能力未折作产量
+cshapes_gw_930	交通	部分有据	正在进行	矿路与港口	transport/new_caledonia_mine_access.tsv	矿用交通与公共铁路分开，库存与能力未折作产量
