@@ -1,0 +1,24 @@
+task_id	period	location	facility	measure	low	high	unit	scope_zh	edition	page	source
+cshapes_gw_930	reported_1900	N’go–Pirogues	tramway	ore_transfer				Picot 铬矿至海岸。	1900	24	https://archive.org/details/enqutescolonial00carogoog/page/n59/mode/1up
+cshapes_gw_930	around_1890	Thio	river_lighterage	silting				运矿驳船水道淤积。	1900	31	https://archive.org/details/enqutescolonial00carogoog/page/n66/mode/1up
+cshapes_gw_930	visit_before_publication	Pilou	tramway	construction				矿石拟转驳至 Diahot 口 Dila 装船。	1900	41-42	https://archive.org/details/enqutescolonial00carogoog/page/n76/mode/1up
+cshapes_gw_930	before_rail	Népoui	cartage	vehicles	100	100	carts	筑矿轨以前。	1900	55	https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up
+cshapes_gw_930	before_rail	Népoui	cartage	oxen	200	200	head	筑矿轨以前。	1900	55	https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up
+cshapes_gw_930	before_rail	Népoui	cartage	horses	60	60	head	筑矿轨以前。	1900	55	https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up
+cshapes_gw_930	reported_1900	Népoui	mine_rail	distance_to_roadstead	27	27	km	Feillet 终点站至锚地距离，未作营业总长。	1900	55	https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up
+cshapes_gw_930	project	Népoui–Koné–Pouembout	mine_rail	extended_network	25	25	lieues	设想中的扩建总长。	1900	55	https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up
+cshapes_gw_930	reported_1900	Népoui	mine_rail	cost_floor	30000		francs_per_km	含车辆。	1900	56	https://archive.org/details/enqutescolonial00carogoog/page/n91/mode/1up
+cshapes_gw_930	reported_1900	Népoui	aerial_ropeway	network_length	20	20	km	约数，单缆和三缆。	1900	56	https://archive.org/details/enqutescolonial00carogoog/page/n91/mode/1up
+cshapes_gw_930	reported_1900	Népoui	telephone	internal				主管办公室与各采场相通。	1900	57	https://archive.org/details/enqutescolonial00carogoog/page/n92/mode/1up
+cshapes_gw_930	reported_1900	Népoui	mule_track	length	150	150	km	谷内便道。	1900	57	https://archive.org/details/enqutescolonial00carogoog/page/n92/mode/1up
+cshapes_gw_930	rescinded	Népoui	locomotive	proposed_hire	200	200	francs_per_month	另负担维护及司机工资，获准后撤回。	1900	58	https://archive.org/details/enqutescolonial00carogoog/page/n93/mode/1up
+cshapes_gw_930	reported_1900	Népoui-Mouéo	Decauville	design_traffic	15000	20000	t_per_month	设计运输量，非实际运量。	1900	62	https://archive.org/details/enqutescolonial00carogoog/page/n97/mode/1up
+cshapes_gw_930	1899-08-17	baie de Maréo	Marguerite-Elise	nickel_ore_loaded	2000	2000	t	帆船候拖带，尚未起航。	1901	68	https://archive.org/details/monvoyagedenqut00parigoog/page/n84/mode/1up
+cshapes_gw_930	1899-08-17	Néponi	Decauville	ore_transfer				原印 Néponi，运矿至海边。	1901	68	https://archive.org/details/monvoyagedenqut00parigoog/page/n84/mode/1up
+cshapes_gw_930	reported_1902	Nouméa	narrow_gauge	local				作者记市内及近郊，线路与营业性质待考。	1902	2	https://archive.org/details/lacolonisatione00cologoog/page/n15/mode/1up
+cshapes_gw_930	1898	Nouvelle-Calédonie	carriage_roads	length	200	200	km	一级车道。	1906	280	https://archive.org/details/lescoloniesfran01unkngoog/page/n284/mode/1up
+cshapes_gw_930	1898	Nouvelle-Calédonie	other_cart_mule_tracks	length	200	200	km	常宽道路。	1906	281	https://archive.org/details/lescoloniesfran01unkngoog/page/n285/mode/1up
+cshapes_gw_930	1898	Nouvelle-Calédonie	other_cart_mule_tracks	length	70	70	km	窄道路。	1906	281	https://archive.org/details/lescoloniesfran01unkngoog/page/n285/mode/1up
+cshapes_gw_930	1898	Nouvelle-Calédonie	roads_and_trails	approx_total	900	900	km	含前列分项及小径。	1906	281	https://archive.org/details/lescoloniesfran01unkngoog/page/n285/mode/1up
+cshapes_gw_930	1901-10-17	Nouméa–Bourail	public_rail	construction_starts	152	152	km	全段计划。	1906	281	https://archive.org/details/lescoloniesfran01unkngoog/page/n285/mode/1up
+cshapes_gw_930	1905-01-01	Nouméa–Dumbéa	public_rail	working_length	16.5	16.5	km	首段营业。	1906	281	https://archive.org/details/lescoloniesfran01unkngoog/page/n285/mode/1up

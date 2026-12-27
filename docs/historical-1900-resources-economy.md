@@ -429,3 +429,14 @@ Brunet 与 Giethlen 的 [1900 年地志附录印页 533–535](https://archive.o
 - `economy/libya_audjila_palm_holdings.tsv` 13 行。按 Rohlfs [印页 220 脚注](https://archive.org/details/kufrareisevontri00rohl/page/n239/mode/1up)列宗教机构名下棕榈。明列 500 株、8 株、无树各一处，其余分“多”和未详。正文笼统说各处均有可观树产，与脚注不合处留细项。没有把持有数再加到全绿洲数上。
 - `economy/libya_oasis_contracts.tsv` 7 行。印页 212 载 Djalo 宿营园租预付与口头答应补付，232 载 Audjila 采购，241 载 Bengasi 经纪人。[印页 251–252](https://archive.org/details/kufrareisevontri00rohl/page/n272/mode/1up)合同把护送酬金 18,000 皮阿斯特与租驼每头至 Uadai 的 1,000 皮阿斯特分列，印页 255–256 记已付约款，未换算成市价或全年运费。
 - `transport/libya_oasis_caravans.tsv` 10 行。印页 258–261 每包 100 Pfd、通常两包一驼，长箱另收，另列途中驼群、七月宿站与抵达日。Reclus 所列四个向导目的地和 Barth 所记朝觐人群经行均无年流量，不设固定驮运线。
+
+### 新喀里多尼亚市场、矿区生产与接运
+
+`cshapes_gw_930` 对应经济表第 139 行。Jean Carol [《La Nouvelle-Calédonie minière et agricole》1900 年版](https://archive.org/details/enqutescolonial00carogoog/page/n88/mode/1up)及 Ph. Delord [1899 年实地旅记](https://archive.org/details/monvoyagedenqut00parigoog/page/n84/mode/1up)可与 [1902 年《La colonisation et le bagne》](https://archive.org/details/lacolonisatione00cologoog/page/n15/mode/1up)、Henri Barré [1906 年马赛殖民展汇编](https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up)对读。年份不明处保留版次。商业总额、矿区地亩、月产、强制劳动人数均未转成居民人均国际元、城镇比例、钢产量或港口指数。人物以原书拼法保留，经营者未自动等同后继公司。
+
+- `economy/new_caledonia_prices.tsv` 10 行，`economy/new_caledonia_pay.tsv` 7 行。努美阿普通时期每打蛋 1–2 法郎，布拉伊 0.60–0.75 法郎。当地咖啡收获季男女周薪、爪哇籍男女月薪、雇方对管理部门的一次性缴款、雇员月薪及雇方全年含口粮和签约费摊销等费用分列。不同年代和工种不可拼作同一户预算。
+- `resources/new_caledonia_crops.tsv` 13 行，包括迪亚奥小麦试种、咖啡初产及盛产树龄、好田豆类单次收成及复种、当地块根食物、甘蔗加工与木薯和烟草补贴。未将试验产量乘上全部耕地。
+- `industry/new_caledonia_operations.tsv` 29 行。Pilou 铜矿掘进月出矿 400–500 吨、现场存矿 15,000–20,000 吨、轨道和设备齐备后预期月出 5,000–6,000 吨各有不同含义。Népoui-Mouéo 当时报月出矿 3,000 吨，另有矿地、含量和作业方法。1900 年 Le Nickel 和 Société d’Exploitation Minière 工地分别有 1,400、350 名服刑劳工，未加到全行业工人合计上。
+- `industry/new_caledonia_ore_returns.tsv` 12 行，1900–1903 年三类矿业。1900 年镍矿石报 130,500 吨、铬矿石 13,000 吨。1903 年镍矿活动面积印页 275 正文作 113,000 公顷，276 表作 11,300 公顷。277 所列钴矿产量原印单位为吨，量级与前期及后附外运表相差很大，未擅改单位或采用作开局值。`industry/new_caledonia_nickel_groups.tsv` 按 Glasser 调查经 Barré 转述的东、西岸 14 组特许地登记，1901–1902 年在采不能倒推到开局。
+- `transport/new_caledonia_mine_access.tsv` 23 行。Delord 于 1899 年 8 月 17 日见 Marguerite-Elise 载镍矿石 2,000 吨候拖，同页矿用轨道所接矿名原印 Néponi。Carol 写 Népoui，以 Feillet 站距锚地 27 公里、约 20 公里索道和 150 公里骡径分记。Decauville 月设计运量 15,000–20,000 吨。1902 年书中另述首府窄轨，但[汇编印页 281](https://archive.org/details/lescoloniesfran01unkngoog/page/n285/mode/1up)载公共铁路 1901 年 10 月 17 日才开工，1905 年 1 月 1 日始营至 Dumbéa。未用矿山接运线或后出线路替换正式开局营业里程。
+- `economy/new_caledonia_` 下列六张同名前缀表各 7 行，按[印页 284–287](https://archive.org/details/lescoloniesfran01unkngoog/page/n288/mode/1up)保留 1898–1904 年连续序列。`trade.tsv` 为进出口总额，`import_origins.tsv`、`export_destinations.tsv` 为主要贸易伙伴，`import_goods.tsv`、`export_goods.tsv` 为主要商品，货值单位千法郎。外国合计包含所列外国伙伴，德国缺数留空。1904 年进出口总计与两项相加有差异，照原印。`export_tonnage.tsv` 为三种矿石和咖啡的公吨数。1899 年镍矿出口 101,908 吨、5,543 千法郎，1900 年 100,318 吨、5,879 千法郎。这些量不等于金属产量，货值除以重量也无法直接替代矿口报价。

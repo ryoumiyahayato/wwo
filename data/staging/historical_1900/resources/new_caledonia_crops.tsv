@@ -1,0 +1,14 @@
+task_id	location	crop	measure	low	high	unit	detail_zh	edition	page	source
+cshapes_gw_930	Nouvelle-Calédonie	maize	harvests	2	2	per_year	也用作饲料。	1902	4	https://archive.org/details/lacolonisatione00cologoog/page/n17/mode/1up
+cshapes_gw_930	Diahot	wheat	trial_seed	18	20	kg	1889至1890年发种试种，有人收三袋，袋重未给。	1902	4	https://archive.org/details/lacolonisatione00cologoog/page/n17/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	coffee	fruiting_age	3	3	years	通常树龄。	1902	5	https://archive.org/details/lacolonisatione00cologoog/page/n18/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	coffee	full_bearing_age	5	5	years	通常树龄。	1902	5	https://archive.org/details/lacolonisatione00cologoog/page/n18/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	coffee	yield	2	2	kg_per_tree	未说明处理阶段。	1902	5	https://archive.org/details/lacolonisatione00cologoog/page/n18/mode/1up
+cshapes_gw_930	Canala	coffee	plantation				Laurie 园遮阴栽培。	1902	5	https://archive.org/details/lacolonisatione00cologoog/page/n18/mode/1up
+cshapes_gw_930	Koé;Bourail	sugarcane	processing				旧农场曾制糖及塔菲亚酒，已停。	1902	5-6	https://archive.org/details/lacolonisatione00cologoog/page/n18/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	beans	harvests	2	2	per_year	同田复种。	1902	7	https://archive.org/details/lacolonisatione00cologoog/page/n20/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	beans	yield	2	3	tonnes_per_ha_per_harvest	较好土地。	1902	7	https://archive.org/details/lacolonisatione00cologoog/page/n20/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	lucerne	cuts	6	8	per_year	深土。	1902	7	https://archive.org/details/lacolonisatione00cologoog/page/n20/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	taro;yam;marata	food				当地居民种植食用。	1902	7	https://archive.org/details/lacolonisatione00cologoog/page/n20/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	cassava	local_tapioca_premium	15	15	francs_per_quintal	1900年令，对岛内制成品。	1906	271	https://archive.org/details/lescoloniesfran01unkngoog/page/n275/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	tobacco	export_premium	10	10	percent_ad_valorem	1900年令。	1906	271-272	https://archive.org/details/lescoloniesfran01unkngoog/page/n275/mode/1up

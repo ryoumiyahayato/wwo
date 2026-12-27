@@ -1,0 +1,30 @@
+task_id	reference_period	site	commodity	measure	low	high	unit	detail_zh	edition	page	source
+cshapes_gw_930	reported_1900	N’go–Pirogues, Picot	chrome	annual_output	8000	8000	t	书中所列年量，未指定统计年度。	1900	24	https://archive.org/details/enqutescolonial00carogoog/page/n59/mode/1up
+cshapes_gw_930	1889	Nouvelle-Calédonie	nickel	metal_equivalent	1381	1381	t	金属量，非原矿吨数。	1900	31	https://archive.org/details/enqutescolonial00carogoog/page/n66/mode/1up
+cshapes_gw_930	1890	Nouvelle-Calédonie	nickel	metal_equivalent	1633	1633	t	金属量。	1900	31	https://archive.org/details/enqutescolonial00carogoog/page/n66/mode/1up
+cshapes_gw_930	around_1890	Ouroué	nickel	smelter_damage				厂建于湿地，后沉陷。	1900	31	https://archive.org/details/enqutescolonial00carogoog/page/n66/mode/1up
+cshapes_gw_930	visit_before_publication	Pilou	copper	development_depth	210	210	m	脚注说明作者记述后工程又有进展。	1900	40	https://archive.org/details/enqutescolonial00carogoog/page/n75/mode/1up
+cshapes_gw_930	visit_before_publication	Pilou	copper	development_output	400	500	t_per_month	巷道掘进平均出矿，原印4 à 500。	1900	41	https://archive.org/details/enqutescolonial00carogoog/page/n76/mode/1up
+cshapes_gw_930	projection	Pilou	copper	anticipated_output	5000	6000	t_per_month	轨道及选矿设备投用后预期优质矿量。	1900	41	https://archive.org/details/enqutescolonial00carogoog/page/n76/mode/1up
+cshapes_gw_930	visit_before_publication	Pilou	copper	stock	15000	20000	t	到访时现场存矿。	1900	42	https://archive.org/details/enqutescolonial00carogoog/page/n77/mode/1up
+cshapes_gw_930	visit_before_publication	Pilou	copper	convict_labor	200	200	persons	强迫劳动，非自由雇工。	1900	42	https://archive.org/details/enqutescolonial00carogoog/page/n77/mode/1up
+cshapes_gw_930	reported_1900	Bernheim	nickel	holding	40000	40000	ha	产业所有地，不代表实际开挖面。	1900	53	https://archive.org/details/enqutescolonial00carogoog/page/n88/mode/1up
+cshapes_gw_930	reported_1900	Bernheim	chrome;cobalt	holding	3000	3000	ha	两矿种共列。	1900	53	https://archive.org/details/enqutescolonial00carogoog/page/n88/mode/1up
+cshapes_gw_930	reported_1900	Népoui	nickel	group_area	22000	22000	ha	约数，含 Surprise、Siréis I 与 II。	1900	53	https://archive.org/details/enqutescolonial00carogoog/page/n88/mode/1up
+cshapes_gw_930	reported_1900	Népoui	nickel	grade	7	7	percent	所报矿石平均金属含量。	1900	53	https://archive.org/details/enqutescolonial00carogoog/page/n88/mode/1up
+cshapes_gw_930	reported_1900	Népoui;Thio	nickel	method				露天台阶开采。	1900	54	https://archive.org/details/enqutescolonial00carogoog/page/n89/mode/1up
+cshapes_gw_930	reported_1900	Bienvenue near Nakéty	nickel	method				地下开采。	1900	54	https://archive.org/details/enqutescolonial00carogoog/page/n89/mode/1up
+cshapes_gw_930	1895	Népoui	nickel	central_facilities				中央设施起始年，不据以定首产。	1900	55	https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up
+cshapes_gw_930	reported_1900	Népoui-Mouéo	nickel	current_output	3000	3000	t_per_month	受当时用工限制，未外推年量。	1900	62	https://archive.org/details/enqutescolonial00carogoog/page/n97/mode/1up
+cshapes_gw_930	1900	organization:nc_le_nickel	mine_sites	convict_labor	1400	1400	persons	Le Nickel 所属工地强迫劳动，合同次年到期。	1906	263	https://archive.org/details/lescoloniesfran01unkngoog/page/n267/mode/1up
+cshapes_gw_930	1900	organization:nc_exploitation_miniere	mine_sites	convict_labor	350	350	persons	Société d’Exploitation Minière，合同次年到期。	1906	263	https://archive.org/details/lescoloniesfran01unkngoog/page/n267/mode/1up
+cshapes_gw_930	1898-1899	Nouvelle-Calédonie	copper	active_mines	12	12	mines	其后曾停。	1906	275	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	1898-1899	Nouvelle-Calédonie	lead	active_mines	1	1	mines	其后曾停。	1906	275	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	1898-1899	Nouvelle-Calédonie	gold	active_mines	4	4	mines	其后曾停。	1906	275	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	1898-1899	Nouvelle-Calédonie	nickel	ore_output	110000	110000	t	矿石含量至少7%，未拆分年份。	1906	275	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	1898-1899	Nouvelle-Calédonie	cobalt	ore_output	5000	6000	t	未拆分年份。	1906	275	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	1898-1899	Nouvelle-Calédonie	chrome	ore_output	1500	2000	t	未拆分年份。	1906	275	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	1901-1902	Compagnie du Nickel	nickel	profit	2429000	2429000	francs	经营期利润，非产值。	1906	275	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	survey_1901-1902	Nouvelle-Calédonie	nickel	ore_output	133000	133000	t	露天矿合计，原段未给确年。	1906	276	https://archive.org/details/lescoloniesfran01unkngoog/page/n280/mode/1up
+cshapes_gw_930	survey_1901-1902	Thio	nickel	ore_output	42000	42000	t	约数，含在133000吨内。	1906	276	https://archive.org/details/lescoloniesfran01unkngoog/page/n280/mode/1up
+cshapes_gw_930	survey_1901-1902	Nepoui	nickel	ore_output	37000	37000	t	含在133000吨内。	1906	276	https://archive.org/details/lescoloniesfran01unkngoog/page/n280/mode/1up

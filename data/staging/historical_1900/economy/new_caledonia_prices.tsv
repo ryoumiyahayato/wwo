@@ -1,0 +1,11 @@
+task_id	place	commodity	market	unit	low_francs	high_francs	edition	page	source
+cshapes_gw_930	Nouméa	pain de fantaisie	retail_first_quality	kg	0.35	0.40	1902	2	https://archive.org/details/lacolonisatione00cologoog/page/n15/mode/1up
+cshapes_gw_930	Nouméa	bœuf	retail_fresh_boneless_first_choice	kg	0.75	1	1902	2	https://archive.org/details/lacolonisatione00cologoog/page/n15/mode/1up
+cshapes_gw_930	Nouméa	œufs	ordinary	dozen	1	2	1902	2	https://archive.org/details/lacolonisatione00cologoog/page/n15/mode/1up
+cshapes_gw_930	Bourail	œufs	ordinary	dozen	0.60	0.75	1902	2	https://archive.org/details/lacolonisatione00cologoog/page/n15/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	maïs	sale	t	80	200	1902	4	https://archive.org/details/lacolonisatione00cologoog/page/n17/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	café	earlier_unspecified_years	kg	2.50	2.50	1902	5	https://archive.org/details/lacolonisatione00cologoog/page/n18/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	café	current_in_account	kg	1.50	1.50	1902	5	https://archive.org/details/lacolonisatione00cologoog/page/n18/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	haricots	sale	t	100	300	1902	7	https://archive.org/details/lacolonisatione00cologoog/page/n20/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	café	earlier_producer_unsorted	kg	1.75	1.75	1906	272	https://archive.org/details/lescoloniesfran01unkngoog/page/n276/mode/1up
+cshapes_gw_930	Nouvelle-Calédonie	café	comparison_sorted	kg	3	3	1906	272	https://archive.org/details/lescoloniesfran01unkngoog/page/n276/mode/1up

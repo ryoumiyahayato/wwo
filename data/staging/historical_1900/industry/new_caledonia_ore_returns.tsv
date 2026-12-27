@@ -1,0 +1,13 @@
+task_id	mineral	year	workers	active_workings	area_ha	output_as_printed_tonnes	scope_zh	edition	page	source
+cshapes_gw_930	nickel	1900	2410	29	10000	130500	矿场及面积来自印页276。	1906	275-276	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	nickel	1901	2825	25	9200	133700	矿场及面积有问号。	1906	275-276	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	nickel	1902	2710	27	12900	147300	矿场及面积来自印页276。	1906	275-276	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	nickel	1903	1576	20	11300	82900	印页276表值，275另写活动面积113000公顷。	1906	275-276	https://archive.org/details/lescoloniesfran01unkngoog/page/n279/mode/1up
+cshapes_gw_930	chrome	1900	257	20	2100	13000	活动特许。	1906	277	https://archive.org/details/lescoloniesfran01unkngoog/page/n281/mode/1up
+cshapes_gw_930	chrome	1901	245			17500	活动特许及面积未分年。	1906	277	https://archive.org/details/lescoloniesfran01unkngoog/page/n281/mode/1up
+cshapes_gw_930	chrome	1902	245			17500	活动特许及面积未分年。	1906	277	https://archive.org/details/lescoloniesfran01unkngoog/page/n281/mode/1up
+cshapes_gw_930	chrome	1903	665	12	1100	34500	活动特许。	1906	277	https://archive.org/details/lescoloniesfran01unkngoog/page/n281/mode/1up
+cshapes_gw_930	cobalt	1900	75	24	4000	900000	原印吨，数量级待原始矿务报。	1906	277	https://archive.org/details/lescoloniesfran01unkngoog/page/n281/mode/1up
+cshapes_gw_930	cobalt	1901	423	47	6800	3400000	原印吨，数量级待原始矿务报。	1906	277	https://archive.org/details/lescoloniesfran01unkngoog/page/n281/mode/1up
+cshapes_gw_930	cobalt	1902	1350	134	22500	10200000	原印吨，数量级待原始矿务报。	1906	277	https://archive.org/details/lescoloniesfran01unkngoog/page/n281/mode/1up
+cshapes_gw_930	cobalt	1903	2069	204	34600	10800000	原印吨，数量级待原始矿务报。	1906	277	https://archive.org/details/lescoloniesfran01unkngoog/page/n281/mode/1up
