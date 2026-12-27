@@ -1,0 +1,13 @@
+task_id	locality	subregion_id	material	status	actor_id	evidence	printed_page	source
+cshapes_gw_565	Schutzgebiet		Gold	occurrence		多地有发现，尚未报告可采量	145	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n158/mode/1up
+cshapes_gw_565	Küste		Kupfererz	uneconomic		沿海矿床开采无利	145	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n158/mode/1up
+cshapes_gw_565	Binnenland		Kupfererz	access_limited		通海运输制约开采收益	146	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n159/mode/1up
+cshapes_gw_565	Schutzgebiet		Gold	constraints		矿体延伸或品位不足，部分地区缺水	146	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n159/mode/1up
+cshapes_gw_565	Schutzgebiet		Kupfererz und Bleiglanz	association		常见铜矿与方铅矿共生	146	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n159/mode/1up
+cshapes_gw_565	Otavi-Gebiet		Kupfererz	exploration	organization:south_west_africa_company	已大规模勘探，开采取决于沿海铁路延长	146	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n159/mode/1up
+cshapes_gw_565	bei Windhoek		Bleierz	assay		铅矿检出银	146	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n159/mode/1up
+cshapes_gw_565			Smaragd	sample		移民送样至德国，未明产地	146	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n159/mode/1up
+cshapes_gw_565	Bersaba		Diamant	prospecting	organization:de_minensyndikat	钻石探查，未报发现	146	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n159/mode/1up
+cshapes_gw_565	zwischen Otyimbingwe und Ubib		Marmor	discovery		C. Weiss 农场发现大理石，外运尚待铁路	146	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n159/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	Guano	extraction	organization:damaraland_guano	1895年起开采	147	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n160/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	Guano	estimate	organization:damaraland_guano	优质鸟粪矿床估量，详见经营表	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up

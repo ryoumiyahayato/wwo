@@ -1,0 +1,17 @@
+task_id	locality	subregion_id	feature	basis	quantity	unit	remark	printed_page	source
+cshapes_gw_565	Marienthal	swa_02_02	farm	approx	20000	ha	H. Brandt 农场含灌溉地	176	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	valley_width	description	3	km	谷地东西向穿过两高地	176	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	south_plateau	pasture			牛牧地，砂岩下为含矾蓝色黏板岩	176	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	north_plateau	pasture			羊牧地，红色页岩有辉绿岩侵入	176	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	water	description			两牧地有泉，谷内冲积黏土	176	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	rain	approx	300	mm	雨季1至4月	176	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	frost	usual			初霜5月中，终霜8月底	176	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	soil	irrigation_site			深厚冲积砂壤	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	catchment	description	225	km²	蓄水区底部黏土不透水	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	runoff_channels	survey	20	channels	沉泥测量	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	inflow	estimate	1000000	m³/h	据上述调查，非持续流量	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	initial_irrigation	planned	2000	ha	首期拟办	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	commons	reserved	60000	ha	周边留作移民公共牧地	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Spitzkoppjes	swa_04_13	pasture	reported	120000	ha	部分为纳米布地貌，部分有刺灌	192	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n205/mode/1up
+cshapes_gw_565	Spitzkoppjes	swa_04_13	elevation	reported	1200	m	花岗岩山下，水质好	192	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n205/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	drinking_water	nearest_source	5	riding_hours	奥马鲁鲁河道，近旁无饮水	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up

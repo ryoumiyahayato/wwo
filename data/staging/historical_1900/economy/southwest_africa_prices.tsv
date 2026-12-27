@@ -1,65 +1,65 @@
-task_id	locality	item	quantity_unit	low_Pf	high_Pf	printed_page	source
-cshapes_gw_565	Marienthal	Fleisch	kg	80	100	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
-cshapes_gw_565	Marienthal	Mehl_und_Reis	kg	100	100	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
-cshapes_gw_565	Marienthal	Kaffee	kg	200	200	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
-cshapes_gw_565	Marienthal	Plattentabak	kg	800	800	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
-cshapes_gw_565	Gokhas	Kleinvieh_mean	animal	1000	1500	178	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up
-cshapes_gw_565	Gokhas	Rinder_mean	animal	12000	16000	178	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up
-cshapes_gw_565	Keetmanshoop	Kaffee	Pfd	200	200	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Keetmanshoop	Reis	Pfd	50	75	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Keetmanshoop	Mehl	Pfd	50	50	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Keetmanshoop	Fleisch	Pfd	40	50	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Keetmanshoop	Kattun	m	100	100	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Keetmanshoop	Bier	Flasche	175	200	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Keetmanshoop	Wein	Flasche	300	300	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Kaffee	Pfd	200	200	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Zucker	Pfd	100	100	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Thee	Becher	200	200	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Reis	Pfd	100	100	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Mehl	Pfd	50	50	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Fleisch	Pfd	40	50	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Schnittwaren	Stück	150	150	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Messer	Stück	150	150	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Hosenträger	Stück	250	250	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Kopftücher	Stück	100	150	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Hüte	Stück	1000	1000	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Warmbad	Hemden	Stück	300	1000	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
-cshapes_gw_565	Bethanien	Kaffee	Pfd	200	200	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
-cshapes_gw_565	Bethanien	Reis	Pfd	50	50	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
-cshapes_gw_565	Bethanien	Mehl	Pfd	50	50	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
-cshapes_gw_565	Bethanien	Zucker	Pfd	100	100	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
-cshapes_gw_565	Bethanien	Thee	Pfd	200	200	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
-cshapes_gw_565	Bethanien	Hose	Stück	1000	2000	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
-cshapes_gw_565	Bethanien	Joppe	Stück	1000	2000	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
-cshapes_gw_565	Bethanien	Schuhe	Paar	600	2000	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
-cshapes_gw_565	Bethanien	Kleiderstoff	Elle	200	300	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
-cshapes_gw_565	Berseba	Kaffee	Pfd	200	250	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
-cshapes_gw_565	Berseba	amerik.Tabak	Pfd	400	700	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
-cshapes_gw_565	Berseba	Reis_oder_Mehl	Pfd	50	100	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
-cshapes_gw_565	Berseba	Zucker	implied_Pfd	50	100	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
-cshapes_gw_565	Berseba	Kleinvieh_mean	animal	1000	1500	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
-cshapes_gw_565	Berseba	Rindvieh_mean	animal	10000	20000	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
-cshapes_gw_565	Kap Cross	Reis	Ctr	2000	2000	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
-cshapes_gw_565	Kap Cross	Mehl	Ctr	2500	2500	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
-cshapes_gw_565	Kap Cross	Kaffee	Ctr	9000	10000	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
-cshapes_gw_565	Kap Cross	Fleisch	Pfd_engl	60	60	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
-cshapes_gw_565	Kap Cross	deutsches_Bier	Flasche	100	100	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
-cshapes_gw_565	Kap Cross	engl.Bier	Flasche	80	80	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
-cshapes_gw_565	Kap Cross	Kattun	m	90	100	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
-cshapes_gw_565	Kap Cross	Anzug_aus_Cordstoff	Stück	5000	5000	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
-cshapes_gw_565	Franzfontein	Kaffee	Pfd	200	200	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
-cshapes_gw_565	Franzfontein	Reis	Pfd	50	50	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
-cshapes_gw_565	Franzfontein	Mehl	Pfd	50	50	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
-cshapes_gw_565	Franzfontein	Kattun	m	100	100	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
-cshapes_gw_565	Franzfontein	Blaudruck	m	150	150	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
-cshapes_gw_565	Waterberg	Weizenmehl_approx	200_Pfd	7000	7000	201	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n214/mode/1up
-cshapes_gw_565	Waterberg	Reis_approx	implied_200_Pfd	8000	8000	201	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n214/mode/1up
-cshapes_gw_565	Waterberg	Beköstigung_short	day	100	100	201	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n214/mode/1up
-gap:walvis_bay	Walfischbai	Mehl	Pfd	25	25	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
-gap:walvis_bay	Walfischbai	Reis	Pfd	25	25	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
-gap:walvis_bay	Walfischbai	Kaffee	Pfd	150	150	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
-gap:walvis_bay	Walfischbai	Zucker	Pfd	50	50	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
-gap:walvis_bay	Walfischbai	ungebleichte_Calicos	Yard	50	50	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
-gap:walvis_bay	Walfischbai	Blaudruck	Yard	75	75	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
-gap:walvis_bay	Walfischbai	Cavendish_Tabac_over_the_water	Stück_1/14_Pfd	25	25	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
-gap:walvis_bay	Walfischbai	Taschenmesser_eine_Klinge	Stück	100	100	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
+task_id	locality	subregion_id	item	quantity_unit	low_Pf	high_Pf	printed_page	source
+cshapes_gw_565	Marienthal	swa_02_02	Fleisch	kg	80	100	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	Mehl_und_Reis	kg	100	100	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	Kaffee	kg	200	200	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	Plattentabak	kg	800	800	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Gokhas	swa_02_06	Kleinvieh_mean	animal	1000	1500	178	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up
+cshapes_gw_565	Gokhas	swa_02_06	Rinder_mean	animal	12000	16000	178	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n191/mode/1up
+cshapes_gw_565	Keetmanshoop	swa_03_01	Kaffee	Pfd	200	200	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Keetmanshoop	swa_03_01	Reis	Pfd	50	75	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Keetmanshoop	swa_03_01	Mehl	Pfd	50	50	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Keetmanshoop	swa_03_01	Fleisch	Pfd	40	50	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Keetmanshoop	swa_03_01	Kattun	m	100	100	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Keetmanshoop	swa_03_01	Bier	Flasche	175	200	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Keetmanshoop	swa_03_01	Wein	Flasche	300	300	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Kaffee	Pfd	200	200	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Zucker	Pfd	100	100	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Thee	Becher	200	200	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Reis	Pfd	100	100	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Mehl	Pfd	50	50	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Fleisch	Pfd	40	50	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Schnittwaren	Stück	150	150	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Messer	Stück	150	150	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Hosenträger	Stück	250	250	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Kopftücher	Stück	100	150	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Hüte	Stück	1000	1000	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Warmbad	swa_03_02	Hemden	Stück	300	1000	181	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n194/mode/1up
+cshapes_gw_565	Bethanien	swa_03_10	Kaffee	Pfd	200	200	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
+cshapes_gw_565	Bethanien	swa_03_10	Reis	Pfd	50	50	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
+cshapes_gw_565	Bethanien	swa_03_10	Mehl	Pfd	50	50	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
+cshapes_gw_565	Bethanien	swa_03_10	Zucker	Pfd	100	100	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
+cshapes_gw_565	Bethanien	swa_03_10	Thee	Pfd	200	200	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
+cshapes_gw_565	Bethanien	swa_03_10	Hose	Stück	1000	2000	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
+cshapes_gw_565	Bethanien	swa_03_10	Joppe	Stück	1000	2000	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
+cshapes_gw_565	Bethanien	swa_03_10	Schuhe	Paar	600	2000	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
+cshapes_gw_565	Bethanien	swa_03_10	Kleiderstoff	Elle	200	300	184	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n197/mode/1up
+cshapes_gw_565	Berseba	swa_03_18	Kaffee	Pfd	200	250	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
+cshapes_gw_565	Berseba	swa_03_18	amerik.Tabak	Pfd	400	700	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
+cshapes_gw_565	Berseba	swa_03_18	Reis_oder_Mehl	Pfd	50	100	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
+cshapes_gw_565	Berseba	swa_03_18	Zucker	implied_Pfd	50	100	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
+cshapes_gw_565	Berseba	swa_03_18	Kleinvieh_mean	animal	1000	1500	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
+cshapes_gw_565	Berseba	swa_03_18	Rindvieh_mean	animal	10000	20000	186	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n199/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	Reis	Ctr	2000	2000	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	Mehl	Ctr	2500	2500	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	Kaffee	Ctr	9000	10000	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	Fleisch	Pfd_engl	60	60	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	deutsches_Bier	Flasche	100	100	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	engl.Bier	Flasche	80	80	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	Kattun	m	90	100	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	Anzug_aus_Cordstoff	Stück	5000	5000	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Franzfontein	swa_06_02	Kaffee	Pfd	200	200	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
+cshapes_gw_565	Franzfontein	swa_06_02	Reis	Pfd	50	50	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
+cshapes_gw_565	Franzfontein	swa_06_02	Mehl	Pfd	50	50	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
+cshapes_gw_565	Franzfontein	swa_06_02	Kattun	m	100	100	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
+cshapes_gw_565	Franzfontein	swa_06_02	Blaudruck	m	150	150	200	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n213/mode/1up
+cshapes_gw_565	Waterberg	swa_06_06	Weizenmehl_approx	200_Pfd	7000	7000	201	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n214/mode/1up
+cshapes_gw_565	Waterberg	swa_06_06	Reis_approx	implied_200_Pfd	8000	8000	201	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n214/mode/1up
+cshapes_gw_565	Waterberg	swa_06_06	Beköstigung_short	day	100	100	201	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n214/mode/1up
+gap:walvis_bay	Walfischbai		Mehl	Pfd	25	25	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
+gap:walvis_bay	Walfischbai		Reis	Pfd	25	25	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
+gap:walvis_bay	Walfischbai		Kaffee	Pfd	150	150	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
+gap:walvis_bay	Walfischbai		Zucker	Pfd	50	50	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
+gap:walvis_bay	Walfischbai		ungebleichte_Calicos	Yard	50	50	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
+gap:walvis_bay	Walfischbai		Blaudruck	Yard	75	75	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
+gap:walvis_bay	Walfischbai		Cavendish_Tabac_over_the_water	Stück_1/14_Pfd	25	25	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up
+gap:walvis_bay	Walfischbai		Taschenmesser_eine_Klinge	Stück	100	100	204	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n217/mode/1up

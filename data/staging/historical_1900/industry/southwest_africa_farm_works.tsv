@@ -1,0 +1,22 @@
+task_id	locality	subregion_id	actor	item	status	amount	unit	detail	printed_page	source
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	farm_buildings	existing	8	buildings	两牧地泉边，砖和毛石砌成	176	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n189/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	embankment_fill	under_construction	112000	m³	土方	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	embankment_height	under_construction	11.3	m	坝高	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	water_surface	design	12.75	km²	水面	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	storage	design	40000000	m³	坝前水位9.3米	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	sluice_width	design	75	cm	混凝土闸门净宽	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	irrigation_distance	design	7000	m	自坝至灌区	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	distribution_basin	under_construction	100000	m³	配水池	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	conveyance	design	1	m³/s	有支架的半圆铁槽	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	settlement	planned	200	families	计划安置	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	government_loan	support	270000	Mark	五年免息	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	fishery_and_milling	planned			拟后设	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	wheeled_iron_scrapers	in_use	9	tools	每具半立方米	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	ploughs	in_use	3	tools	大型犁	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	draught_oxen	in_use	250	animals	筑坝用	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Marienthal	swa_02_02	H. Brandt	dam_completion	planned	1902-04-01	date	预计完工	177	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n190/mode/1up
+cshapes_gw_565	Spitzkoppjes	swa_04_13	organization:de_kolonialgesellschaft_swa	farm_workers	approx	40	people	原列三类当地劳工合记	192	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n205/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	organization:damaraland_guano	guano_deposit	estimated	100000	Tonnen	优质矿床	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	organization:damaraland_guano	lease	annual	10000	Mark/year	出租方 organization:de_kolonialgesellschaft_swa	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	organization:damaraland_guano	condenser	installed	1	unit	冷凝制饮用水	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
+cshapes_gw_565	Kap Cross	swa_04_02	organization:damaraland_guano	guano_islands	transport			南面最近距聚落2.5公里、最远20公里，另记窄轨交通	190	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n203/mode/1up
