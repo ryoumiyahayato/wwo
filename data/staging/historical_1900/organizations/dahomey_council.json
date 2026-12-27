@@ -1,0 +1,351 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_434",
+  "reference_scope_zh": "行政会取1900年1月1日列名页。医院、医疗站、三港卫生理事会及法院等取1900年刊载的制度和分地记录，不代表同日点验。地键沿用1899年人口表。",
+  "sources": {
+    "p532": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n534/mode/1up",
+    "p177": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n195/mode/1up",
+    "p178": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n196/mode/1up",
+    "p179": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n197/mode/1up",
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/781/mode/1up",
+    "p528": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n530/mode/1up",
+    "bjbar": "https://www.worldstatesmen.org/Benin.html",
+    "p190": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n208/mode/1up",
+    "p191": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n209/mode/1up",
+    "p192": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n210/mode/1up",
+    "p176": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n194/mode/1up",
+    "p189": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n207/mode/1up",
+    "p199": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n217/mode/1up",
+    "p193": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n211/mode/1up",
+    "p194": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n212/mode/1up"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:bj_conseil",
+      "name_zh": "达荷美及属地行政会",
+      "name_original": "Conseil d’administration de la colonie du Dahomey et dépendances",
+      "kind": "administrative_council",
+      "source_ids": [
+        "p532",
+        "p177",
+        "p178",
+        "p179",
+        "gotha",
+        "p528",
+        "bjbar"
+      ],
+      "scope_zh": "以1900年1月1日名册区分主席、官员、正选和候补地方人士及档案秘书。地方人士任期两年。部门首长可列席咨议或代行表决，名册不等于某次会议出席或表决人数。秘书长在总督缺席时代理。",
+      "roster_date": "1900-01-01",
+      "roster": [
+        {
+          "person_id": "person:historical_victor_ballot",
+          "designation_original": "Gouverneur",
+          "seat_type": "président"
+        },
+        {
+          "person_id": "person:historical_dahomey_pascal",
+          "designation_original": "Secrétaire général",
+          "seat_type": "membre"
+        },
+        {
+          "person_id": "person:historical_dahomey_sacoman",
+          "designation_original": "Trésorier-payeur",
+          "seat_type": "membre"
+        },
+        {
+          "person_id": "person:historical_dahomey_fonssagrives",
+          "designation_original": "Administrateur colonial",
+          "seat_type": "membre"
+        },
+        {
+          "person_id": "person:historical_dahomey_gouzien",
+          "designation_original": "Chef du service de Santé",
+          "seat_type": "membre"
+        },
+        {
+          "person_id": "person:historical_dahomey_robaglia",
+          "designation_original": "Chef du service des douanes",
+          "seat_type": "membre"
+        },
+        {
+          "person_id": "person:historical_dahomey_montaignac",
+          "designation_original": "Négociant",
+          "seat_type": "membre titulaire"
+        },
+        {
+          "person_id": "person:historical_dahomey_a_olivier",
+          "designation_original": "Négociant",
+          "seat_type": "membre titulaire"
+        },
+        {
+          "person_id": "person:historical_dahomey_paraiso",
+          "designation_original": "Propriétaire",
+          "seat_type": "membre titulaire"
+        },
+        {
+          "person_id": "person:historical_dahomey_baudry",
+          "designation_original": "Négociant",
+          "seat_type": "membre suppléant"
+        },
+        {
+          "person_id": "person:historical_dahomey_j_armandon",
+          "designation_original": "Négociant",
+          "seat_type": "membre suppléant"
+        },
+        {
+          "person_id": "person:historical_dahomey_badou",
+          "designation_original": "Négociant",
+          "seat_type": "membre suppléant"
+        },
+        {
+          "person_id": "person:historical_dahomey_molex",
+          "designation_original": "Chef du secrétariat du Gouvernement",
+          "seat_type": "secrétaire-archiviste"
+        }
+      ],
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_secretariat",
+      "name_zh": "达荷美政府秘书处",
+      "name_original": "Secrétariat du Gouvernement",
+      "kind": "secretariat",
+      "source_ids": [
+        "p532",
+        "p179"
+      ],
+      "scope_zh": "分行政、政治和军事三科。秘书处主任与秘书长职务不同。",
+      "head_person_id": "person:historical_dahomey_molex",
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_sante",
+      "name_zh": "达荷美卫生处",
+      "name_original": "Service de Santé",
+      "kind": "public_health",
+      "source_ids": [
+        "p532",
+        "p190",
+        "p191",
+        "p192",
+        "gotha"
+      ],
+      "scope_zh": "主管本地公费医院与医疗站、船舶卫生文件查验、接种与发药。波多诺伏另设药剂师。",
+      "head_person_id": "person:historical_dahomey_gouzien",
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_hygiene",
+      "name_zh": "达荷美卫生委员会",
+      "name_original": "Comité d’hygiène",
+      "kind": "health_committee",
+      "source_ids": [
+        "p191"
+      ],
+      "scope_zh": "审议公共卫生问题。与各港口卫生理事会分别记载。"
+    },
+    {
+      "organization_id": "organization:bj_tombes",
+      "name_zh": "达荷美墓地维护会",
+      "name_original": "Œuvre des tombes au Dahomey",
+      "kind": "charity",
+      "source_ids": [
+        "p192",
+        "p532"
+      ],
+      "scope_zh": "募集并管理捐款，维护官员和军人墓地。委员会主席由卫生主管兼任。",
+      "established": "1890-12-05",
+      "chair_person_id": "person:historical_dahomey_gouzien"
+    },
+    {
+      "organization_id": "organization:bj_medical_porto_novo",
+      "name_zh": "波多诺伏医院",
+      "name_original": "Hôpital de Porto-Novo",
+      "kind": "hospital",
+      "source_ids": [
+        "p190",
+        "p191",
+        "p192"
+      ],
+      "scope_zh": "驻地医生和护理人员外，另有护理修女。医院主任医师兼任卫生主管。",
+      "parent_id": "organization:bj_sante",
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_sanitary_porto_novo",
+      "name_zh": "波多诺伏港卫生理事会",
+      "name_original": "Conseil sanitaire de Porto-Novo",
+      "kind": "port_health_board",
+      "source_ids": [
+        "p191"
+      ],
+      "scope_zh": "由官员、医生和当地人士组成。",
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_medical_kotonou",
+      "name_zh": "科托努医疗站",
+      "name_original": "Ambulance de Kotonou",
+      "kind": "medical_post",
+      "source_ids": [
+        "p190",
+        "p191",
+        "p192"
+      ],
+      "scope_zh": "驻地医生和护理人员服务。",
+      "parent_id": "organization:bj_sante",
+      "place_original": "Kotonou",
+      "subregion_id": "aof_434_kotonou"
+    },
+    {
+      "organization_id": "organization:bj_sanitary_kotonou",
+      "name_zh": "科托努港卫生理事会",
+      "name_original": "Conseil sanitaire de Kotonou",
+      "kind": "port_health_board",
+      "source_ids": [
+        "p191"
+      ],
+      "scope_zh": "由官员、医生和当地人士组成。",
+      "place_original": "Kotonou",
+      "subregion_id": "aof_434_kotonou"
+    },
+    {
+      "organization_id": "organization:bj_medical_grand_popo",
+      "name_zh": "大波波医疗站",
+      "name_original": "Ambulance de Grand-Popo",
+      "kind": "medical_post",
+      "source_ids": [
+        "p190",
+        "p191",
+        "p192"
+      ],
+      "scope_zh": "驻地医生和护理人员服务。",
+      "parent_id": "organization:bj_sante",
+      "place_original": "Grand-Popo",
+      "subregion_id": "aof_434_grand_popo"
+    },
+    {
+      "organization_id": "organization:bj_sanitary_grand_popo",
+      "name_zh": "大波波港卫生理事会",
+      "name_original": "Conseil sanitaire de Grand-Popo",
+      "kind": "port_health_board",
+      "source_ids": [
+        "p191"
+      ],
+      "scope_zh": "由官员、医生和当地人士组成。",
+      "place_original": "Grand-Popo",
+      "subregion_id": "aof_434_grand_popo"
+    },
+    {
+      "organization_id": "organization:bj_medical_ouidah",
+      "name_zh": "维达医疗站",
+      "name_original": "Ambulance de Whydah",
+      "kind": "medical_post",
+      "source_ids": [
+        "p190",
+        "p191",
+        "p192"
+      ],
+      "scope_zh": "驻地医生和护理人员服务。",
+      "parent_id": "organization:bj_sante",
+      "place_original": "Whydah",
+      "subregion_id": "aof_434_ouidah"
+    },
+    {
+      "organization_id": "organization:bj_medical_borgou",
+      "name_zh": "帕拉库医疗站",
+      "name_original": "Ambulance de Parakou",
+      "kind": "medical_post",
+      "source_ids": [
+        "p190",
+        "p191",
+        "p192",
+        "p176"
+      ],
+      "scope_zh": "驻地医生和护理人员服务。",
+      "parent_id": "organization:bj_sante",
+      "place_original": "Parakou",
+      "subregion_id": "aof_434_borgou"
+    },
+    {
+      "organization_id": "organization:bj_public_works",
+      "name_zh": "达荷美公共工程处",
+      "name_original": "Service des travaux publics",
+      "kind": "public_works",
+      "source_ids": [
+        "p189"
+      ],
+      "scope_zh": "主管公房修缮、下达荷美道路、公务船大修。行政事务归秘书长。",
+      "reported_staff": {
+        "conducteur principal": 1,
+        "conducteur de 3e classe": 1,
+        "commis": 3,
+        "comptable": 1,
+        "surveillants": 2
+      }
+    },
+    {
+      "organization_id": "organization:bj_print",
+      "name_zh": "波多诺伏政府印刷厂",
+      "name_original": "Imprimerie du Gouvernement",
+      "kind": "public_press",
+      "source_ids": [
+        "p199"
+      ],
+      "scope_zh": "1889年末已开业，印行公报与政府表件，兼接民间委托。设装订工场。厂长、欧洲排字工及在厂受训的本地雇员共同工作。",
+      "operating_since_year": 1889,
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_appeal",
+      "name_zh": "达荷美上诉委员会",
+      "name_original": "Conseil d’appel",
+      "kind": "appeal_court",
+      "source_ids": [
+        "p192",
+        "p193",
+        "p177"
+      ],
+      "scope_zh": "总督或其代理主持，另有两名年度指定陪审员，兼审刑事重案。",
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_justice_porto_novo",
+      "name_zh": "波多诺伏治安法庭",
+      "name_original": "Justice de paix à compétence étendue de Porto-Novo",
+      "kind": "court",
+      "source_ids": [
+        "p192",
+        "p193",
+        "p194"
+      ],
+      "scope_zh": "民商事案件及继承事务。当地既存的非刑事审判机关另有其职。",
+      "appeal_body_id": "organization:bj_appeal",
+      "place_original": "Porto-Novo",
+      "subregion_id": "aof_434_porto_novo"
+    },
+    {
+      "organization_id": "organization:bj_justice_ouidah",
+      "name_zh": "维达治安法庭",
+      "name_original": "Justice de paix à compétence étendue de Whydah",
+      "kind": "court",
+      "source_ids": [
+        "p192",
+        "p193",
+        "p194"
+      ],
+      "scope_zh": "民商事案件及继承事务。当地既存的非刑事审判机关另有其职。",
+      "appeal_body_id": "organization:bj_appeal",
+      "place_original": "Whydah",
+      "subregion_id": "aof_434_ouidah"
+    }
+  ]
+}

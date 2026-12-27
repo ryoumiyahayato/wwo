@@ -1,0 +1,290 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_434",
+  "reference_scope_zh": "元旦行政会13名列名者及另列的后任。名册只写姓的官员和商人按本名册识别。probable_organization_id 只说明相邻商人表同姓同地同业候选，未确认个人代理关系。职称与日期均区别名册、代理和实际赴任。",
+  "sources": {
+    "p532": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n534/mode/1up",
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/781/mode/1up",
+    "p177": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n195/mode/1up",
+    "p195": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n213/mode/1up",
+    "bjbl": "https://fr.wikipedia.org/wiki/Victor_Ballot",
+    "ball4": "https://cths.fr/an/savant.php?id=104122",
+    "ball5": "https://data.bnf.fr/ark:/12148/cb12902928b",
+    "ball6": "https://www.academieoutremer.fr/academiciens/?aId=270&section=3",
+    "ball2": "https://www.persee.fr/doc/outre_0300-9513_1973_num_60_221_1712",
+    "bjbar": "https://www.worldstatesmen.org/Benin.html",
+    "p528": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n530/mode/1up",
+    "p178": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n196/mode/1up",
+    "p190": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n208/mode/1up",
+    "p191": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n209/mode/1up",
+    "p192": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n210/mode/1up",
+    "p533": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n535/mode/1up",
+    "p534": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n536/mode/1up",
+    "p179": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n197/mode/1up",
+    "pix": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n14/mode/1up",
+    "px": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n15/mode/1up",
+    "bjl": "https://fr.wikipedia.org/wiki/Victor_Liotard"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_victor_ballot",
+      "name_zh": "维克托·巴洛",
+      "name_original": "Marie Paul Victor Ballot",
+      "career_to_opening_zh": "生于马提尼克法兰西堡。曾在留尼汪、马达加斯加服役，1880年在塞内加尔任职，1887年主管贝宁法国据点，1889年任驻扎官。年鉴与元旦名册均列总督兼行政会主席。",
+      "source_ids": [
+        "p532",
+        "gotha",
+        "p177",
+        "p195",
+        "bjbl",
+        "ball4",
+        "ball5",
+        "ball6",
+        "ball2",
+        "bjbar",
+        "p528"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Gouverneur",
+        "seat_type": "président"
+      },
+      "governor_appointment": "1894-06-22",
+      "other_organization_ids": [
+        "organization:bj_alliance_francaise"
+      ],
+      "source_difference_zh": "World Statesmen 的生卒年与法国国家图书馆和海外科学院不同，取后两者。1900年离任与1899年离岗由人代理可以并存。",
+      "birth_date": "1853-10-11",
+      "death_date": "1939-03-17"
+    },
+    {
+      "person_id": "person:historical_dahomey_pascal",
+      "name_zh": "P. 帕斯卡尔",
+      "name_original": "P. Pascal",
+      "career_to_opening_zh": "秘书长，总督缺席时代理。书末记帕斯卡尔代理总督、主持波多诺伏世博筹备。另有历任表列1899年10月8日起代理，尚无任命原件。",
+      "source_ids": [
+        "p532",
+        "gotha",
+        "p178",
+        "p528",
+        "bjbar"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Secrétaire général",
+        "seat_type": "membre"
+      },
+      "possible_full_name": "Pierre Hubert Auguste Pascal",
+      "reported_acting_from": "1899-10-08"
+    },
+    {
+      "person_id": "person:historical_dahomey_sacoman",
+      "name_zh": "J. 萨科芒",
+      "name_original": "J. Sacoman",
+      "career_to_opening_zh": "元旦行政会名单列司库兼出纳。哥达年鉴异作 B. Sacomant，暂不合并其他同姓人物。",
+      "source_ids": [
+        "p532",
+        "gotha"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Trésorier-payeur",
+        "seat_type": "membre"
+      }
+    },
+    {
+      "person_id": "person:historical_dahomey_fonssagrives",
+      "name_zh": "丰萨格里夫",
+      "name_original": "Fonssagrives",
+      "career_to_opening_zh": "元旦行政会列殖民行政官。展览章节见让·丰萨格里夫，代理总督表亦有同姓。",
+      "source_ids": [
+        "p532",
+        "p528",
+        "bjbar"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Administrateur colonial",
+        "seat_type": "membre"
+      },
+      "possible_name": "Jean Fonssagrives"
+    },
+    {
+      "person_id": "person:historical_dahomey_gouzien",
+      "name_zh": "古齐安医生",
+      "name_original": "Dr Gouzien",
+      "career_to_opening_zh": "主管卫生事务。按当地章程，卫生主管兼管募捐维护墓地的委员会，非另一个人。",
+      "source_ids": [
+        "p532",
+        "gotha",
+        "p190",
+        "p191",
+        "p192"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Chef du service de Santé",
+        "seat_type": "membre"
+      },
+      "other_organization_ids": [
+        "organization:bj_sante",
+        "organization:bj_tombes"
+      ]
+    },
+    {
+      "person_id": "person:historical_dahomey_robaglia",
+      "name_zh": "罗巴利亚",
+      "name_original": "Robaglia",
+      "career_to_opening_zh": "海关主管。",
+      "source_ids": [
+        "p532",
+        "p178"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Chef du service des douanes",
+        "seat_type": "membre"
+      }
+    },
+    {
+      "person_id": "person:historical_dahomey_montaignac",
+      "name_zh": "蒙泰尼亚克",
+      "name_original": "Montaignac",
+      "career_to_opening_zh": "商人正选委员。相邻商人表列波多诺伏法布尔商行总代理同姓。",
+      "source_ids": [
+        "p532",
+        "p533"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Négociant",
+        "seat_type": "membre titulaire"
+      },
+      "probable_organization_id": "organization:cyprien_fabre"
+    },
+    {
+      "person_id": "person:historical_dahomey_a_olivier",
+      "name_zh": "A. 奥利维耶",
+      "name_original": "A. Olivier",
+      "career_to_opening_zh": "商人正选委员。未与名录中的 Maurice Olivier 合并。",
+      "source_ids": [
+        "p532",
+        "p533"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Négociant",
+        "seat_type": "membre titulaire"
+      }
+    },
+    {
+      "person_id": "person:historical_dahomey_paraiso",
+      "name_zh": "帕拉伊索",
+      "name_original": "Paraïso",
+      "career_to_opening_zh": "业主正选委员。商人名录中波多诺伏亦有同姓名条目，未据姓推定本名。",
+      "source_ids": [
+        "p532",
+        "p533"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Propriétaire",
+        "seat_type": "membre titulaire"
+      }
+    },
+    {
+      "person_id": "person:historical_dahomey_baudry",
+      "name_zh": "博德里",
+      "name_original": "Baudry",
+      "career_to_opening_zh": "商人候补委员。商人表中波多诺伏芒特兄弟与博雷利·德·雷吉斯商行总代理同姓。",
+      "source_ids": [
+        "p532",
+        "p533"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Négociant",
+        "seat_type": "membre suppléant"
+      },
+      "probable_organization_id": "organization:mante_freres_borelli_de_regis"
+    },
+    {
+      "person_id": "person:historical_dahomey_j_armandon",
+      "name_zh": "J. 阿尔芒东",
+      "name_original": "J. Armandon",
+      "career_to_opening_zh": "商人候补委员。未指定为同名父子商行中的某一人。",
+      "source_ids": [
+        "p532",
+        "p533"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Négociant",
+        "seat_type": "membre suppléant"
+      }
+    },
+    {
+      "person_id": "person:historical_dahomey_badou",
+      "name_zh": "巴杜",
+      "name_original": "Badou",
+      "career_to_opening_zh": "商人候补委员。相邻商人表波多诺伏与科托努均见 V. Badou，不足以判定三处同人。",
+      "source_ids": [
+        "p532",
+        "p533",
+        "p534"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Négociant",
+        "seat_type": "membre suppléant"
+      }
+    },
+    {
+      "person_id": "person:historical_dahomey_molex",
+      "name_zh": "莫莱克斯",
+      "name_original": "Molex",
+      "career_to_opening_zh": "政府秘书处主任，兼行政会档案秘书。其秘书处分行政、政治、军事三科。",
+      "source_ids": [
+        "p532",
+        "p179"
+      ],
+      "council_office": {
+        "organization_id": "organization:bj_conseil",
+        "as_of": "1900-01-01",
+        "title_original": "Chef du secrétariat du Gouvernement",
+        "seat_type": "secrétaire-archiviste"
+      },
+      "other_organization_ids": [
+        "organization:bj_secretariat"
+      ]
+    },
+    {
+      "person_id": "person:historical_victor_liotard",
+      "name_zh": "维克托·利奥塔尔",
+      "name_original": "Victor Théophile Liotard",
+      "career_to_opening_zh": "生于法属印度金德讷格尔。1883年任海军药剂师，在瓜德罗普、法属圭亚那、法属苏丹与加蓬供职，1891年赴乌班吉。被任命为达荷美总督在1900年9月。",
+      "source_ids": [
+        "pix",
+        "px",
+        "bjl",
+        "bjbar"
+      ],
+      "post_opening_designation": "1900-09-20",
+      "birth_date": "1858-07-17",
+      "death_date": "1916-08-22"
+    }
+  ]
+}

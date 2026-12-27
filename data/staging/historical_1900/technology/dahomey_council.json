@@ -1,0 +1,80 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_434",
+  "reference_scope_zh": "仅记地方应用、生产及人才培养。无日期的项目只见于1900年版刊本，不能直接指定元旦状态。",
+  "sources": {
+    "p199": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n217/mode/1up",
+    "p189": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n207/mode/1up",
+    "p190": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n208/mode/1up",
+    "p191": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n209/mode/1up",
+    "p192": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n210/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:bj_press",
+      "name_zh": "波多诺伏本地印刷",
+      "stage": "local_production",
+      "source_ids": [
+        "p199"
+      ],
+      "scope_zh": "年底开始运营。政府出版及民间委托并行。未记机器产地和首创。",
+      "organization_id": "organization:bj_print",
+      "date": "1889"
+    },
+    {
+      "record_id": "history:bj_bind",
+      "name_zh": "印刷厂装订与本地人员培养",
+      "stage": "vocational_training",
+      "source_ids": [
+        "p199"
+      ],
+      "scope_zh": "附属装订车间与本地雇员培训均见1900年刊本。未给培训人数与开设年，不能把装订室追溯到印刷厂开办时。",
+      "organization_id": "organization:bj_print"
+    },
+    {
+      "record_id": "history:bj_boats",
+      "name_zh": "公务汽艇运用和维修",
+      "stage": "application",
+      "source_ids": [
+        "p189"
+      ],
+      "scope_zh": "日期指地方部门拥有船队，非各船制造或首次下水日期。",
+      "organization_id": "organization:bj_public_works",
+      "vessel_ids": [
+        "vessel:bj_onyx",
+        "vessel:bj_ambre",
+        "vessel:bj_mascotte"
+      ],
+      "date": "1896-01-01"
+    },
+    {
+      "record_id": "history:bj_dredging",
+      "name_zh": "诺奎湖与水道疏浚",
+      "stage": "application",
+      "source_ids": [
+        "p190"
+      ],
+      "scope_zh": "三艘挖泥船在诺奎湖或邻近水道改善通航，不推定每处常驻一艘。",
+      "places_original": [
+        "Lac Nokoué",
+        "Toché",
+        "Awansouri",
+        "Godomey",
+        "Abomey-Calavi"
+      ],
+      "reported_dredgers": 3
+    },
+    {
+      "record_id": "history:bj_health",
+      "name_zh": "驻地接种与药房服务",
+      "stage": "public_service",
+      "source_ids": [
+        "p191",
+        "p192"
+      ],
+      "scope_zh": "医师负责驻地接种及药品发放，波多诺伏另有药剂师。各站设小药房。未列接种种类或覆盖率。",
+      "organization_id": "organization:bj_sante"
+    }
+  ]
+}

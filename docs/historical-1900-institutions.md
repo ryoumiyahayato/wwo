@@ -247,3 +247,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `organizations`、`characters`、`milestones` 中的 `dahomey_education.json` 记录 13 个机构，其中维达学校复用正式键，另有 6 名人物、7 项年表。按 [Brunet 与 Giethlen 1900 年第 194 至 196 页](https://archive.org/details/dahomeyetdpenda01gietgoog/page/n212/mode/1up)及第 241 至 245 页另列 11 个有男女合校的地点。原书提到的伊斯兰宗教教师、北部通译及地方办学未给独立校名，故不按地点追加机构。
 
 [贝宁 Mêtinhoué 引博尔盖罗日记的第 41 注](https://bec.uac.bj/uploads/publication/53365471ec0b68aac799daa735320668.pdf#page=7)区分 1862 年 1 月 25 日商议与 2 月 10 日开学。正式维达学校只改简介和来源，保留原身份和规模。波多诺伏卫斯理宗传教站创建于 1862 年，天主教学校于 1865 年开课，分属两个系统。教团规模、在校人数和校务参与者分别处理。
+
+### 达荷美元旦行政会和地方公共服务
+
+五个专题目录的 `dahomey_council.json` 收录 18 个机构、14 人、4 个军警及运输单位、3 艘具名公务艇、5 项技术活动、5 条年表。[元旦行政会名册](https://archive.org/details/dahomeyetdpenda01gietgoog/page/n534/mode/1up)列主席、官员、地方正选、候补及档案秘书共 13 人，另列 1900 年 9 月才获任命的利奥塔尔。巴洛名列主席，秘书长帕斯卡尔在总督缺席时代理。代理起日另据历任表，未见委任原件。与 `industry/dahomey_merchant_directory.tsv` 对照的蒙泰尼亚克、博德里仅是同姓同业候选。
+
+卫生处、医院、四处医疗站和三港卫生理事会分列。印刷厂、装订工场和受训人员据[第 199 页](https://archive.org/details/dahomeyetdpenda01gietgoog/page/n217/mode/1up)。正规驻军、民事卫队、警察及公务船队分列，后出著作的 480 人编制未加入元旦人数。日期只精确到刊本的事项不按元旦实绩使用。

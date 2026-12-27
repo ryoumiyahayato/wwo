@@ -1,0 +1,120 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_434",
+  "reference_scope_zh": "Brunet 与 Giethlen 1900年书影189、196至199页。分开正规军、平时民事警力和兼作军邮运输的公务船艇。无同时点总数，不相加。",
+  "sources": {
+    "p176": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n194/mode/1up",
+    "p196": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n214/mode/1up",
+    "petit": "https://archive.org/details/lescoloniesfranc01peti/page/754/mode/1up",
+    "p197": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n215/mode/1up",
+    "p198": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n216/mode/1up",
+    "p199": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n217/mode/1up",
+    "p189": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n207/mode/1up",
+    "p190": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n208/mode/1up"
+  },
+  "units": [
+    {
+      "unit_id": "unit:bj_tirailleurs",
+      "name_zh": "塞内加尔步兵连",
+      "name_original": "Compagnie de tirailleurs sénégalais",
+      "kind": "regular",
+      "scope_zh": "兵站设在塞内加尔。连长兼中尼日尔区驻扎官，驻坎迪。两名中尉中一人驻多索。原文未明示150人是否含军官，故不追加。后出汇编另记原苏丹辖地的复数驻连。",
+      "source_ids": [
+        "p176",
+        "p196",
+        "petit"
+      ],
+      "reported_strength": 150,
+      "companies": 1,
+      "reported_officers": {
+        "capitaine": 1,
+        "lieutenant": 2
+      },
+      "command_post": "Kandi",
+      "subregion_id": "aof_434_moyen_niger"
+    },
+    {
+      "unit_id": "unit:bj_garde",
+      "name_zh": "贝宁地方卫队",
+      "name_original": "Garde indigène du Bénin",
+      "kind": "civil_guard",
+      "scope_zh": "属地方经费民事警力，负责公署、海关与监狱守卫、押运、邮递等事务。战时可奉命动员。后出 Petit 第755页所记五旅480人为另一编制，未并入。",
+      "source_ids": [
+        "p197",
+        "p198",
+        "petit"
+      ],
+      "companies": 4,
+      "strength_basis": "variable"
+    },
+    {
+      "unit_id": "unit:bj_police",
+      "name_zh": "达荷美总警察队",
+      "name_original": "Police générale",
+      "kind": "civil_police",
+      "scope_zh": "警察长驻波多诺伏，行政事务听秘书长指挥，司法事务听治安法官指挥。名册合辖五城，未按城市拆分。",
+      "source_ids": [
+        "p198",
+        "p199"
+      ],
+      "reported_personnel": {
+        "commissaire de police": 1,
+        "adjudants": 4,
+        "brigadiers": 6,
+        "sous-brigadiers": 7,
+        "gardes de police": 37
+      },
+      "places_original": [
+        "Porto-Novo",
+        "Kotonou",
+        "Whydah",
+        "Grand-Popo",
+        "Agoué"
+      ]
+    },
+    {
+      "unit_id": "unit:bj_flottille",
+      "name_zh": "达荷美公务船队",
+      "name_original": "Flottille du service local",
+      "kind": "government_transport",
+      "scope_zh": "兼运信件、军队、人员与物资。地方部门所有，两名机械师负责驾驶及日常维护，公共工程处承担大修。三艘挖泥船另列技术应用。",
+      "source_ids": [
+        "p189",
+        "p190"
+      ],
+      "reported_since": "1896-01-01",
+      "vessels": [
+        {
+          "vessel_id": "vessel:bj_onyx",
+          "name_zh": "缟玛瑙号",
+          "name_original": "Onyx",
+          "scope_zh": "亚罗式浅吃水炮艇。型式记载未直接等同建造厂。",
+          "source_ids": [
+            "p189"
+          ]
+        },
+        {
+          "vessel_id": "vessel:bj_ambre",
+          "name_zh": "琥珀号",
+          "name_original": "Ambre",
+          "scope_zh": "小型快速汽艇。",
+          "source_ids": [
+            "p189"
+          ]
+        },
+        {
+          "vessel_id": "vessel:bj_mascotte",
+          "name_zh": "吉祥物号",
+          "name_original": "Mascotte",
+          "scope_zh": "原属科托努炮兵部门的汽艇。",
+          "source_ids": [
+            "p189"
+          ]
+        }
+      ],
+      "major_repairs_by": "organization:bj_public_works",
+      "mechanics": 2
+    }
+  ]
+}

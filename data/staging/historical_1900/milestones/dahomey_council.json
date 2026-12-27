@@ -1,0 +1,78 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_434",
+  "reference_scope_zh": "公报、慈善机构、港务规制及任命。利奥塔尔为基准日后任命。",
+  "sources": {
+    "p199": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n217/mode/1up",
+    "p192": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n210/mode/1up",
+    "p176": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n194/mode/1up",
+    "p177": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n195/mode/1up",
+    "ball6": "https://www.academieoutremer.fr/academiciens/?aId=270&section=3",
+    "p190": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n208/mode/1up",
+    "pix": "https://archive.org/details/dahomeyetdpenda01gietgoog/page/n14/mode/1up",
+    "bjl": "https://fr.wikipedia.org/wiki/Victor_Liotard",
+    "bjbar": "https://www.worldstatesmen.org/Benin.html"
+  },
+  "records": [
+    {
+      "record_id": "history:bj_journal",
+      "name_zh": "达荷美地方公报首期出版",
+      "stage": "first_issue",
+      "source_ids": [
+        "p199"
+      ],
+      "scope_zh": "波多诺伏印刷厂承印。原书用 Journal Officiel de la Colonie，未据此反推首期报头全名。",
+      "organization_id": "organization:bj_print",
+      "date": "1890-01-01"
+    },
+    {
+      "record_id": "history:bj_charity",
+      "name_zh": "墓地维护会创设",
+      "stage": "established",
+      "source_ids": [
+        "p192"
+      ],
+      "scope_zh": "收集自愿捐款。",
+      "organization_id": "organization:bj_tombes",
+      "date": "1890-12-05"
+    },
+    {
+      "record_id": "history:bj_ballot",
+      "name_zh": "任命巴洛为达荷美总督",
+      "stage": "appointment",
+      "source_ids": [
+        "p176",
+        "p177",
+        "ball6"
+      ],
+      "scope_zh": "殖民地总督职务任命与个人1891年取得总督职级分开。",
+      "person_id": "person:historical_victor_ballot",
+      "date": "1894-06-22"
+    },
+    {
+      "record_id": "history:bj_ports",
+      "name_zh": "科托努港务长职掌规定",
+      "stage": "port_regulation",
+      "source_ids": [
+        "p190"
+      ],
+      "scope_zh": "地方法令规定港湾警务及科托努港务长对所属人员和商船的权限。",
+      "subregion_id": "aof_434_kotonou",
+      "date": "1894-08-24"
+    },
+    {
+      "record_id": "history:bj_liotard",
+      "name_zh": "利奥塔尔获任达荷美总督",
+      "stage": "post_opening_designation",
+      "source_ids": [
+        "pix",
+        "bjl",
+        "bjbar"
+      ],
+      "scope_zh": "卷首任命日期与历任表11月26日起任日期分列，均晚于元旦。",
+      "person_id": "person:historical_victor_liotard",
+      "date": "1900-09-20"
+    }
+  ]
+}
