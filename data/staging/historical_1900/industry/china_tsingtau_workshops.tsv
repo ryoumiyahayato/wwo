@@ -1,0 +1,12 @@
+task_id	lecture_date	event_period	location	subject	state	measure	amount	unit	basis	source
+gap:jiaozhou	1900-03-29	by_lecture	Tsingtau	Ziegeleien	existing	establishments			numerous. includes large works	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=18
+gap:jiaozhou	1900-03-29	by_lecture	Tsingtau	Grossziegelei	existing	establishments	1	works	subset of brickworks	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=18
+gap:jiaozhou	1900-03-29	by_lecture	Tsingtau	Kalkbrennereien	existing	establishments			lime burning	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=18
+gap:jiaozhou	1900-03-29	by_lecture	Tsingtau	Steinbrüche	existing	sites			quarries	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=18
+gap:jiaozhou	1900-03-29	by_lecture	Tsingtau	Maschinenschlossereien	existing	establishments	2	workshops	mechanical fitting	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=18
+gap:jiaozhou	1900-03-29	by_lecture	Tsingtau	Dampfsägewerk	existing	establishments	1	mill	steam sawmill	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=18
+gap:jiaozhou	1900-03-29	by_lecture	Tsingtau	Buchdruckereien	existing	establishments	2	printing_works	letterpress	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=18
+gap:jiaozhou	1900-03-29	by_lecture	Tsingtau	elektrische Zentrale	existing	establishments	1	station	small	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=18
+gap:jiaozhou	1900-03-29	summer_1899	Tsingtau	Brunnen	shortage				poor rainfall. supply and quality problems	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=22
+gap:jiaozhou	1900-03-29	by_lecture	Hai po	Wasserleitung	started	elevation	21	m_above_NN	proposed source upstream	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=22
+gap:jiaozhou	1900-03-29	by_lecture	Hai po	Wasserleitung	survey	water_below_river_bed	0.8	m	approximate after prolonged dry weather	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=22

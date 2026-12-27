@@ -1,0 +1,15 @@
+task_id	lecture_date	event_period	location	subject	state	measure	amount	unit	basis	source
+gap:jiaozhou	1900-03-29	1899-12	Tsingtau to Tsinanfu	first steamer	dispatched	railway_superstructure_material	4200	t	not landed quantity	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=9
+gap:jiaozhou	1900-03-29	1900-01	Tsingtau to Tsinanfu	second steamer	dispatched	railway_material	4800	t	not landed quantity	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=9
+gap:jiaozhou	1900-03-29	1900-03	Tsingtau to Tsinanfu	third steamer	dispatched	railway_material	4800	t	not landed quantity	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=9
+gap:jiaozhou	1900-03-29	by_lecture	large harbour	rock sounding	survey	depth_below_low_water	10	m	more than this. some points 18 m	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=20
+gap:jiaozhou	1900-03-29	by_lecture	Bismarcksberg to large harbour	Feldbahn	in use				stone for breakwater	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=20
+gap:jiaozhou	1900-03-29	by_lecture	coastal quarry south of Tangkou to large harbour	Dschunken und Zampans	in use				stone for breakwater	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=20
+gap:jiaozhou	1900-03-29	by_lecture	large harbour	breakwater	estimated requirement	stone	100000	rail_wagon_loads	approximate total requirement	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=20
+gap:jiaozhou	1900-03-29	by_lecture	Ta pau tau	small harbour	under construction				planned opening autumn 1900 per following page	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=20
+gap:jiaozhou	1900-03-29	by_lecture	Hsiaupautau	Schmalspurbahn	existing				harbour construction	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=21
+gap:jiaozhou	1900-03-29	by_lecture	Yu nni san	light	started				intended to enter service during 1900	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=21
+gap:jiaozhou	1900-03-29	1898-12	Tscha lien tau	temporary light	erected				survey party	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=21
+gap:jiaozhou	1900-03-29	by_lecture	Tscha lien tau	replacement light	planned	visibility	21	nautical_miles	future installation	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=21
+gap:jiaozhou	1900-03-29	by_lecture	Hufeisenriff and Arcona-Insel	auxiliary lights	under construction				expected to enter service during 1900	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=21
+gap:jiaozhou	1900-03-29	by_lecture	Tsingtau and Ta pu tou	railway embankment	earthworks	filled_length	20	km	more than this across both work sites	https://archive.org/download/bub_gb_TyBBAQAAMAAJ/bub_gb_TyBBAQAAMAAJ.pdf#page=21
