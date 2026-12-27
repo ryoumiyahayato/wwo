@@ -834,7 +834,9 @@ impl Host {
     }
 
     fn military_grid_active(&self) -> bool {
-        self.military_map_visible() && self.hud.military_grid && self.camera.mpp < 5000.
+        // A district sheet renders political ink even when its menu root is Military.
+        self.military_map_visible() && self.thematic.atlas.selected.is_none()
+            && self.hud.military_grid && self.camera.mpp < 5000.
     }
 
     fn military_cell_at(&self, point: [f64; 2], size: u8) -> Option<MilitaryCell> {

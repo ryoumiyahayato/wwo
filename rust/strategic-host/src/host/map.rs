@@ -546,7 +546,9 @@ impl Host {
         agrees.then_some(owner)
     }
     fn logistics_active(&self)->bool {
-        self.mode==Mode::Economic && self.resources_available() && self.native_session_active()
+        // A district sheet replaces the freight rendering; its old hit index must not take clicks.
+        self.mode==Mode::Economic && self.thematic.atlas.selected.is_none()
+            && self.resources_available() && self.native_session_active()
     }
 
     #[cfg(windows)]
