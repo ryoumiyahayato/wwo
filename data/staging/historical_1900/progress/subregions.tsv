@@ -7062,3 +7062,8 @@ gap:witu	eap_local_dodori		eap_p24_e	settlement	Dodori	geography/east_africa_dis
 cshapes_gw_501	eap_local_kismayu		eap_p31	settlement	Kismayu	geography/east_africa_districts.tsv	正在进行
 cshapes_gw_501	eap_local_koyama		eap_p31	island	Koyama	geography/east_africa_districts.tsv	正在进行
 cshapes_gw_501	eap_local_towala		eap_p31	island	Towala	geography/east_africa_districts.tsv	正在进行
+gap:adrar	mr_adrar_atar		gap:adrar	聚落	Atar	population/mauritania_oases_and_groups.tsv	正在进行
+gap:adrar	mr_adrar_kanaoual		gap:adrar	聚落	Kanaoual	population/mauritania_oases_and_groups.tsv	正在进行
+gap:adrar	mr_adrar_ching		gap:adrar	聚落	Chinguetti	population/mauritania_oases_and_groups.tsv	正在进行
+gap:adrar	mr_adrar_ouadan		gap:adrar	聚落	Ouadan	population/mauritania_oases_and_groups.tsv	正在进行
+gap:adrar	mr_adrar_oujeft		gap:adrar	聚落	Oudjeft	population/mauritania_oases_and_groups.tsv	正在进行

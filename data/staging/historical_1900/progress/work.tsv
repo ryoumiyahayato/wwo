@@ -3419,3 +3419,27 @@ cshapes_gw_571	人物	部分有据	正在进行	马弗京围城关联人员	char
 gap:trazra	经济	部分有据	正在进行	干鱼贸易去向	economy/mauritania_mirik_exchange.tsv	以去向记，不移入海岸生产
 gap:adrar	经济	部分有据	正在进行	干鱼贸易去向	economy/mauritania_mirik_exchange.tsv	以去向记，不移入海岸生产
 british_isles_1900	人口	部分有据	正在进行	爱尔兰全岛38统计分区满五岁读写、四组市郡档及两组合报范围	population/ireland_1901_education.tsv | population/ireland_1901_education_boundaries.tsv	不含幼儿，单岁年龄部分印字未明。蒂珀雷里两行政郡合报
+gap:trazra	政治	部分有据	正在进行	酋长、战议及与塞内加尔总督的条约	geography/jurisdiction_candidates.tsv	活动范围不等同排他疆界
+gap:trazra	人口	部分有据	正在进行	游牧及居民概数	population/mauritania_oases_and_groups.tsv	原报概数不换作元旦实数
+gap:brakna	政治	部分有据	正在进行	首领承袭和达巴耶中立地约定	geography/jurisdiction_candidates.tsv	地方协议与耕地实际使用有别
+gap:brakna	人口	部分有据	正在进行	联合体与支系嵌套人口	population/mauritania_oases_and_groups.tsv	原报概数不换作元旦实数
+gap:adrar	政治	部分有据	正在进行	两版约文、政治中心和季节驻帐	geography/jurisdiction_candidates.tsv	父子交接月份及常住人口时点待定
+gap:adrar	人口	部分有据	正在进行	五处聚落，四城近时估数与两项早期转述	population/mauritania_oases_and_groups.tsv	原报概数不换作元旦实数
+gap:adrar	交通	部分有据	正在进行	河站及商路对读	transport/mauritania_donnet_routes.tsv | transport/mauritania_adrar_caravans.tsv	商队经过不等同当地固定交通量
+gap:adrar	经济	部分有据	正在进行	塞内加尔年度约款、惯例与地方交涉	economy/sahel_coutumes.tsv | economy/mauritania_adrar_exchange.tsv	合约金额与实收另计
+gap:brakna	交通	部分有据	正在进行	河站及商路对读	transport/mauritania_donnet_routes.tsv	商队经过不等同当地固定交通量
+gap:brakna	经济	部分有据	正在进行	塞内加尔年度约款、惯例与地方交涉	economy/sahel_coutumes.tsv | economy/sahel_terms.tsv	合约金额与实收另计
+gap:trazra	交通	部分有据	正在进行	河站及商路对读	transport/mauritania_donnet_routes.tsv	商队经过不等同当地固定交通量
+gap:trazra	经济	部分有据	正在进行	塞内加尔年度约款、惯例与地方交涉	economy/sahel_coutumes.tsv | economy/sahel_terms.tsv | economy/mauritania_donnet_barter.tsv	合约金额与实收另计
+gap:adrar	资源	部分有据	正在进行	盐沼、绿洲水井、种植与采收条件	resources/mauritania_adrar_locators.tsv | resources/mauritania_adrar_oases.tsv	盐沼与山体分开，两处同名候选未决
+gap:adrar	产业	部分有据	正在进行	盐业、作物与绿洲物产	industry/mauritania_adrar_output.tsv	未定现址者仅作旧图幅参照
+cshapes_gw_430	经济	部分有据	正在进行	商队征税站、费用与牧税	economy/sahel_duties.tsv | economy/sahel_grazing.tsv | economy/sahel_collections.tsv	预定给付与实收分开
+cshapes_gw_433	经济	部分有据	正在进行	年度约款和缴付条件	economy/sahel_coutumes.tsv | economy/sahel_terms.tsv	预定给付与实收分开
+cshapes_gw_430	交通	部分有据	正在进行	四区商队征税处	transport/sahel_caravan_posts.tsv	仅限报载征收处
+cshapes_gw_433	交通	部分有据	正在进行	达喀尔至圣路易、卡伊线里程与营业阶段	transport/senegambia_rail_lengths.tsv | transport/senegambia_rail_flows.tsv	分线不按旧市场分配
+cshapes_gw_430	交通	部分有据	正在进行	达喀尔至圣路易、卡伊线里程与营业阶段	transport/senegambia_rail_lengths.tsv | transport/senegambia_rail_flows.tsv	分线不按旧市场分配
+cshapes_gw_433	经济	部分有据	正在进行	达喀尔线资本与账目	economy/senegambia_rail_accounts.tsv | economy/senegambia_rail_capital.tsv	工程投资和营运分别登记
+cshapes_gw_570	组织	部分有据	正在进行	巴索托首领与驻地、传讯、印刷教育及牧师分录	organizations/basutoland_paramount.json | organizations/basutoland_communications.json | organizations/basutoland_morija.json | organizations/basutoland_industrial_schools.json | organizations/basutoland_pastors.json	王廷与专员署、近时与后设学校分别列示
+cshapes_gw_570	人物	部分有据	正在进行	巴索托首领与驻地、传讯、印刷教育及牧师分录	characters/basutoland_paramount.json | characters/basutoland_communications.json | characters/basutoland_morija.json | characters/basutoland_industrial_schools.json | characters/basutoland_pastors.json	王廷与专员署、近时与后设学校分别列示
+cshapes_gw_570	军事	部分有据	正在进行	大首领与地方力量	military/basutoland_paramount.json	王廷与专员署、近时与后设学校分别列示
+cshapes_gw_570	科技	部分有据	正在进行	巴索托首领与驻地、传讯、印刷教育及牧师分录	technology/basutoland_communications.json | technology/basutoland_morija.json | technology/basutoland_industrial_schools.json	王廷与专员署、近时与后设学校分别列示

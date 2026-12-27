@@ -1,0 +1,12 @@
+task_id	reference_id	原名	居民类别	资料时点	人数	房屋下限	房屋上限	统计口径	来源	页次
+gap:trazra		Trarza	原报群体	1904	80000			游牧及居民概估，行地不等于固定疆界	https://archive.org/details/lesmauresdelafri00poul/page/n30/mode/1up	Poulet p.17
+gap:brakna		Oulad Abdallah	原报群体	1904	50000			联合体原估，含布拉克纳	https://archive.org/details/lesmauresdelafri00poul/page/n63/mode/1up	Poulet p.46
+gap:brakna		Brackna	原报群体	1904	40000			上项内数，含各身份群体	https://archive.org/details/lesmauresdelafri00poul/page/n63/mode/1up	Poulet p.46
+gap:adrar		Oulad Yahia ben Othman	原报群体	1904				原表总人数列问号，武装人数另计，四城采枣季人数可达平日三四倍	https://archive.org/details/lesmauresdelafri00poul/page/n152/mode/1up	Poulet p.127
+gap:adrar	mr_adrar_atar	Atar	约数	1904	800	200	250	原文由石屋数估算总人口，未定季节	https://archive.org/details/lesmauresdelafri00poul/page/n153/mode/1up	Poulet p.128
+gap:adrar	mr_adrar_kanaoual	Kanaoual	季节驻帐	1904				距阿塔尔约2公里，自成一村。酋长仅采枣时到此	https://archive.org/details/lesmauresdelafri00poul/page/n153/mode/1up	Poulet p.128
+gap:adrar	mr_adrar_ching	Chinguetti	定居约数	1904	700			商贸集中，但不含流动商旅的定居估数	https://archive.org/details/lesmauresdelafri00poul/page/n154/mode/1up	Poulet p.129
+gap:adrar	mr_adrar_ouadan	Ouadan	约数	1904	500			原报居民，未定季节	https://archive.org/details/lesmauresdelafri00poul/page/n154/mode/1up	Poulet p.129
+gap:adrar	mr_adrar_oujeft	Oudjeft	定居上限	1904	200	40	40	约四十屋，所报为定居人口上限	https://archive.org/details/lesmauresdelafri00poul/page/n154/mode/1up	Poulet p.129
+gap:adrar	mr_adrar_oujeft	Oujeft	转述估计	1860	1700	350	350	Donnet转录Vincent在绿洲以西所得阿塔尔居民Mardochée的介绍。与Poulet年代及常住口径不同	https://archive.org/details/ensaharatraver00donn/page/n27/mode/1up	Donnet, En Sahara p.22
+gap:adrar	mr_adrar_ching	Chingueti	转述估计	1860	4000	800	800	Donnet转录Vincent在绿洲以西所得阿塔尔居民Mardochée的介绍。与Poulet年代及常住口径不同	https://archive.org/details/ensaharatraver00donn/page/n27/mode/1up	Donnet, En Sahara p.22
