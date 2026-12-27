@@ -1,0 +1,18 @@
+task_id	historical_place	geoname_id	locator	feature	longitude	latitude	containing_outline_ids	scope_zh	locator_source
+khedivate_of_egypt	Bir Kufra	353448	Bi’r Kufrah	WLL	33.30644	27.39971	3134;9480	山脚水井指向同一山麓棕榈林所在地区，不是林界。	https://www.geonames.org/353448/
+khedivate_of_egypt	Bir Abu Sha’ar	362127	Bi’r Abū Sha‘r	WLL	33.62452	27.37184	3134;9480	沿海水井，区别于北方同名点。	https://www.geonames.org/362127/
+khedivate_of_egypt	Bir Mellaha	352487	Bi’r Milāḩah	WLL	33.42671	27.5635	3134;9480	井旁植被，未用井点代替整条山谷。	https://www.geonames.org/352487/
+khedivate_of_egypt	Bir Abu Nakhla	362315	Bi’r Abū Nakhlah	WLL	33.21667	27.98333	3134;9480	水井，同一地名另写 Abu Nakl。	https://www.geonames.org/362315/
+khedivate_of_egypt	Bir Mungool	352899	Bi’r Manqūl	WLL	33.05	27.85	3134;9480	井名异写，候选。	https://www.geonames.org/352899/
+khedivate_of_egypt	Um Disi	12094901	Bi’r Umm Dīsah	WLL	33.24545	26.99199	3134;9480	同名水源候选，不能精确标出植物采集范围。	https://www.geonames.org/12094901/
+khedivate_of_egypt	Dokhan	362726	Jabal Abū Dukhān	MT	33.27379	27.21519	3134;9480	山地定位，仅作 Bir Dokhan 的周边参照。	https://www.geonames.org/362726/
+khedivate_of_egypt	Bir Gattar	350608	Bi’r Qaţţār	WLL	33.28333	27.08333	3134;9480	有两处近名井，不择一定位样本。	https://www.geonames.org/350608/
+khedivate_of_egypt	Bir Gattar	13447824	Bi’r al Qaţţār	WLL	33.22754	27.09012	3134;9480	有两处近名井，不择一定位样本。	https://www.geonames.org/13447824/
+khedivate_of_egypt	Jidami	355071	Jabal al Jidāmī	MT	33.41222	26.42097	3134;9480	同名山体，非旧矿硐坐标。	https://www.geonames.org/355071/
+khedivate_of_egypt	Jebel Jasus	355143	Jabal Jāsūs	MT	33.89873	26.51288	3134;9480	同名山体，非取样位置。	https://www.geonames.org/355143/
+khedivate_of_egypt	Fowakhir	12094047	Al Fawākhīr	LCTY	33.61131	26.00672	3134;9480	矿区地名。	https://www.geonames.org/12094047/
+khedivate_of_egypt	Jebel Zeit	346048	Jabal az Zayt	HLLS	33.5021	27.94659	3134;9480	山丘，不能以此点指代海岸试井。	https://www.geonames.org/346048/
+khedivate_of_egypt	Jeb-el-Zayt harbour	346045	Marsá az Zaytīyah	ANCH	33.58148	27.81043	3132	港湾地名参照，非栈桥位置。	https://www.geonames.org/346045/
+khedivate_of_egypt	Jamsah	355199	Jamsah	OILF	33.58333	27.66667		现代油田参照点在既有轮廓之外。	https://www.geonames.org/355199/
+khedivate_of_egypt	Ras Jemsa	355196	Ra’s al Jimshah	PT	33.59471	27.65117		岬角参照点在既有轮廓之外。	https://www.geonames.org/355196/
+khedivate_of_egypt	Qoseir	360531	Al Quşayr	PPL	34.27716	26.10611	3132	海岸城镇，非内陆矿区。	https://www.geonames.org/360531/
