@@ -974,6 +974,15 @@
     "collection": "brazil_census_1900_age"
   },
   {
+    "id": "ie_census_1901_general_report",
+    "title": "Census of Ireland, 1901. Part II. General Report, with Illustrative Maps and Diagrams, Tables, and Appendix",
+    "publisher": "Census of Ireland Commissioners, HMSO, Dublin, 1902",
+    "url": "https://archive.org/details/op1254515-1001/page/n628/mode/1up",
+    "locator": "Table 169, p. 583, education by sex, aged five and upwards. Table 84, pp. 376–393, age, education and sex (all ages), separating Kilkenny city, Tipperary ridings, and county boroughs.",
+    "rights": "Published historical numeric facts",
+    "age_table_url": "https://archive.org/details/op1254515-1001/page/n421/mode/1up"
+  },
+  {
     "id": "ie_census_1911_retro_religion_language",
     "title": "Census of Ireland 1911, General Report with Tables",
     "publisher": "Census of Ireland Commissioners",

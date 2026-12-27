@@ -3418,3 +3418,4 @@ cshapes_gw_570	军事	部分有据	正在进行	巴苏陀兰驻地专员、骑�
 cshapes_gw_571	人物	部分有据	正在进行	马弗京围城关联人员	characters/mafeking_siege.json	跨区人员原有身份沿用
 gap:trazra	经济	部分有据	正在进行	干鱼贸易去向	economy/mauritania_mirik_exchange.tsv	以去向记，不移入海岸生产
 gap:adrar	经济	部分有据	正在进行	干鱼贸易去向	economy/mauritania_mirik_exchange.tsv	以去向记，不移入海岸生产
+british_isles_1900	人口	部分有据	正在进行	爱尔兰全岛38统计分区满五岁读写、四组市郡档及两组合报范围	population/ireland_1901_education.tsv | population/ireland_1901_education_boundaries.tsv	不含幼儿，单岁年龄部分印字未明。蒂珀雷里两行政郡合报

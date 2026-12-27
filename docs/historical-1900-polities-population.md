@@ -432,3 +432,11 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 - [人口控制](../data/staging/historical_1900/population/population_controls.tsv)无本地普查根。[经济分量](../data/staging/historical_1900/population/economic_components.tsv)把德属东非 4,998,859 人与卢旺达及布隆迪合报 3,130,388 人归入 510，共 8,129,247 人。未据首府人口和手册全境约数替换、叠加或拆分两项。
 
 [王廷和辖区](../data/staging/historical_1900/geography/great_lakes_authorities.tsv)另作区域登记。[卢旺达官方旅游资料](https://visitrwanda.com/destinations/nyanza/)将固定王都定于 1899 年的尼安扎。Kandt 在 1898 年 6 月 14 日致信时已到 Mkingo 王廷，1900 年 10 月 20 日的报告另述王太后和亲族权力。德方乌松布拉分站据手册设于 1897 年 10 月，Kandt 于 1898 年 9 月 6 日到访，晚出比方回述称 1899 年设军站。两说均保留，不据此把营站、军政辖区和地方王廷混为同一机构。
+
+#### 爱尔兰按郡和郡自治市分列读写
+
+《Census of Ireland, 1901》第二部（Dublin, 1902）[表 169，第 583 页](https://archive.org/details/op1254515-1001/page/n628/mode/1up)按男女列满五岁的能读写、仅读、既不能读也不能写三类，全岛各 3,187,768、276,580、551,715 人。1901 年 3 月 31 日全龄 4,458,775 人，差额 442,712 人未满五岁。[表 84，第 376–393 页](https://archive.org/details/op1254515-1001/page/n421/mode/1up)中 Illiterate 一栏包括这些儿童。两个口径的逐项依据见 [教育表](../data/staging/historical_1900/population/ireland_1901_education.tsv)及[分界表](../data/staging/historical_1900/population/ireland_1901_education_boundaries.tsv)。
+
+科克、利默里克、沃特福德、伦敦德里四地在表 169 并报郡和市。表 84 分列，扣除未满五岁后以表 169 同界男女各栏为据补读模糊处。利默里克郡女栏按市郡合数扣市报，不据此推单岁。基尔肯尼市、郡合为 79,159 人。蒂珀雷里北、南合为 160,232 人，两地沿用表 169 范围。都柏林和贝尔法斯特分别照录。
+
+v46 只在 32 个郡级统计范围和 6 个郡自治市增加读写分类。按各自普查全龄分母含未满五岁折算到既有开局人数，以最大余数法取整。未满五岁记作 unknown。其余三类为五岁及以上人数。全岛既有职业、语言、宗教边际和各地由全岛共用比例分配的年龄档均未改动。部分单岁数字在影本中有异读，不能按表尾合计指定到某个年龄。

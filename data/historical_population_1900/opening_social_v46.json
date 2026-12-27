@@ -57521,6 +57521,994 @@
           "unknown": 0
         }
       }
+    },
+    {
+      "unit_id": "irish_county_antrim",
+      "opening_total": 196661,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_antrim",
+          "observed_scope": "Antrim County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Antrim County.",
+          "observed_total": 196090,
+          "observed_unknown": 20611,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 145355,
+            "Read only": 16547,
+            "Illiterate": 14088
+          },
+          "unknown": 20671
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_armagh",
+      "opening_total": 125757,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_armagh",
+          "observed_scope": "Armagh County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Armagh County.",
+          "observed_total": 125392,
+          "observed_unknown": 12626,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 82248,
+            "Read only": 12807,
+            "Illiterate": 18039
+          },
+          "unknown": 12663
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_borough_belfast",
+      "opening_total": 350196,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_belfast",
+          "observed_scope": "Belfast County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Belfast County Borough.",
+          "observed_total": 349180,
+          "observed_unknown": 43099,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 265428,
+            "Read only": 18042,
+            "Illiterate": 23501
+          },
+          "unknown": 43225
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_borough_cork",
+      "opening_total": 76969,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_cork",
+          "observed_scope": "Cork County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Table 84 pp.382–383, Cork County Borough.",
+          "observed_total": 76122,
+          "observed_unknown": 7867,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified. Separate county and county borough returns from Table 84, excluding ages zero to four from its last class, using the combined returns in Table 169 for the same area.",
+          "counts": {
+            "Read and write": 56867,
+            "Read only": 4017,
+            "Illiterate": 8130
+          },
+          "unknown": 7955
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_borough_dublin",
+      "opening_total": 291734,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_dublin",
+          "observed_scope": "Dublin County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Dublin County Borough.",
+          "observed_total": 290638,
+          "observed_unknown": 30921,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 220991,
+            "Read only": 13376,
+            "Illiterate": 26329
+          },
+          "unknown": 31038
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_borough_limerick",
+      "opening_total": 38576,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_limerick",
+          "observed_scope": "Limerick County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Table 84 pp.382–383, Limerick County Borough.",
+          "observed_total": 38151,
+          "observed_unknown": 4097,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified. Separate county and county borough returns from Table 84, excluding ages zero to four from its last class, using the combined returns in Table 169 for the same area.",
+          "counts": {
+            "Read and write": 28104,
+            "Read only": 2043,
+            "Illiterate": 4286
+          },
+          "unknown": 4143
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_borough_londonderry",
+      "opening_total": 40008,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_londonderry",
+          "observed_scope": "Londonderry County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Table 84 pp.388–389, Londonderry County Borough.",
+          "observed_total": 39892,
+          "observed_unknown": 4417,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified. Separate county and county borough returns from Table 84, excluding ages zero to four from its last class, using the combined returns in Table 169 for the same area.",
+          "counts": {
+            "Read and write": 28619,
+            "Read only": 2543,
+            "Illiterate": 4416
+          },
+          "unknown": 4430
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_borough_waterford",
+      "opening_total": 27067,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_waterford",
+          "observed_scope": "Waterford County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Table 84 pp.384–385, Waterford County Borough.",
+          "observed_total": 26769,
+          "observed_unknown": 2806,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified. Separate county and county borough returns from Table 84, excluding ages zero to four from its last class, using the combined returns in Table 169 for the same area.",
+          "counts": {
+            "Read and write": 18334,
+            "Read only": 1920,
+            "Illiterate": 3976
+          },
+          "unknown": 2837
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_carlow",
+      "opening_total": 37890,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_carlow",
+          "observed_scope": "Carlow County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Carlow County.",
+          "observed_total": 37748,
+          "observed_unknown": 3555,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 28999,
+            "Read only": 2179,
+            "Illiterate": 3144
+          },
+          "unknown": 3568
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_cavan",
+      "opening_total": 97825,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_cavan",
+          "observed_scope": "Cavan County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Cavan County.",
+          "observed_total": 97541,
+          "observed_unknown": 8817,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 70745,
+            "Read only": 7099,
+            "Illiterate": 11138
+          },
+          "unknown": 8843
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_clare",
+      "opening_total": 113584,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_clare",
+          "observed_scope": "Clare County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Clare County.",
+          "observed_total": 112334,
+          "observed_unknown": 10726,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 84078,
+            "Read only": 5133,
+            "Illiterate": 13528
+          },
+          "unknown": 10845
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_cork",
+      "opening_total": 332145,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_cork",
+          "observed_scope": "Cork County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Table 84 pp.382–383, Cork County.",
+          "observed_total": 328489,
+          "observed_unknown": 31289,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified. Separate county and county borough returns from Table 84, excluding ages zero to four from its last class, using the combined returns in Table 169 for the same area.",
+          "counts": {
+            "Read and write": 242213,
+            "Read only": 14090,
+            "Illiterate": 44205
+          },
+          "unknown": 31637
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_donegal",
+      "opening_total": 174227,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_donegal",
+          "observed_scope": "Donegal County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Donegal County.",
+          "observed_total": 173722,
+          "observed_unknown": 17201,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 101489,
+            "Read only": 14606,
+            "Illiterate": 40881
+          },
+          "unknown": 17251
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_down",
+      "opening_total": 206488,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_down",
+          "observed_scope": "Down County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Down County.",
+          "observed_total": 205889,
+          "observed_unknown": 20995,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 151731,
+            "Read only": 15916,
+            "Illiterate": 17785
+          },
+          "unknown": 21056
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_dublin",
+      "opening_total": 158162,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_dublin",
+          "observed_scope": "Dublin County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Dublin County.",
+          "observed_total": 157568,
+          "observed_unknown": 14329,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 127572,
+            "Read only": 5676,
+            "Illiterate": 10531
+          },
+          "unknown": 14383
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_fermanagh",
+      "opening_total": 65620,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_fermanagh",
+          "observed_scope": "Fermanagh County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Fermanagh County.",
+          "observed_total": 65430,
+          "observed_unknown": 5901,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 46585,
+            "Read only": 5318,
+            "Illiterate": 7799
+          },
+          "unknown": 5918
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_galway",
+      "opening_total": 195433,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_galway",
+          "observed_scope": "Galway County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Galway County.",
+          "observed_total": 192549,
+          "observed_unknown": 19894,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 119828,
+            "Read only": 10957,
+            "Illiterate": 44456
+          },
+          "unknown": 20192
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_kerry",
+      "opening_total": 167570,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_kerry",
+          "observed_scope": "Kerry County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Kerry County.",
+          "observed_total": 165726,
+          "observed_unknown": 17711,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 117078,
+            "Read only": 7026,
+            "Illiterate": 25558
+          },
+          "unknown": 17908
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_kildare",
+      "opening_total": 63806,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_kildare",
+          "observed_scope": "Kildare County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Kildare County.",
+          "observed_total": 63566,
+          "observed_unknown": 6106,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 48044,
+            "Read only": 3187,
+            "Illiterate": 6446
+          },
+          "unknown": 6129
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_kilkenny",
+      "opening_total": 79458,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_kilkenny",
+          "observed_scope": "Kilkenny County and City, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Kilkenny County and City.",
+          "observed_total": 79159,
+          "observed_unknown": 7086,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 59698,
+            "Read only": 4450,
+            "Illiterate": 8197
+          },
+          "unknown": 7113
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_king_s",
+      "opening_total": 60414,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_king_s",
+          "observed_scope": "King's County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, King's County.",
+          "observed_total": 60187,
+          "observed_unknown": 5595,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 44139,
+            "Read only": 3861,
+            "Illiterate": 6798
+          },
+          "unknown": 5616
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_leitrim",
+      "opening_total": 70382,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_leitrim",
+          "observed_scope": "Leitrim County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Leitrim County.",
+          "observed_total": 69343,
+          "observed_unknown": 6674,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 50880,
+            "Read only": 5017,
+            "Illiterate": 7711
+          },
+          "unknown": 6774
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_limerick",
+      "opening_total": 109148,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_limerick",
+          "observed_scope": "Limerick County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Table 84 pp.384–385, Limerick County.",
+          "observed_total": 107947,
+          "observed_unknown": 9894,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified. Separate county and county borough returns from Table 84, excluding ages zero to four from its last class, using the combined returns in Table 169 for the same area.",
+          "counts": {
+            "Read and write": 82958,
+            "Read only": 5024,
+            "Illiterate": 11162
+          },
+          "unknown": 10004
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_londonderry",
+      "opening_total": 104816,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_londonderry",
+          "observed_scope": "Londonderry County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Table 84 pp.388–389, Londonderry County.",
+          "observed_total": 104512,
+          "observed_unknown": 9892,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified. Separate county and county borough returns from Table 84, excluding ages zero to four from its last class, using the combined returns in Table 169 for the same area.",
+          "counts": {
+            "Read and write": 73827,
+            "Read only": 10073,
+            "Illiterate": 10995
+          },
+          "unknown": 9921
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_longford",
+      "opening_total": 46848,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_longford",
+          "observed_scope": "Longford County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Longford County.",
+          "observed_total": 46672,
+          "observed_unknown": 4134,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 33134,
+            "Read only": 3814,
+            "Illiterate": 5750
+          },
+          "unknown": 4150
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_louth",
+      "opening_total": 66068,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_louth",
+          "observed_scope": "Louth County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Louth County.",
+          "observed_total": 65820,
+          "observed_unknown": 6176,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 45488,
+            "Read only": 4949,
+            "Illiterate": 9432
+          },
+          "unknown": 6199
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_mayo",
+      "opening_total": 202149,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_mayo",
+          "observed_scope": "Mayo County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Mayo County.",
+          "observed_total": 199166,
+          "observed_unknown": 21220,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 123173,
+            "Read only": 12067,
+            "Illiterate": 45371
+          },
+          "unknown": 21538
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_meath",
+      "opening_total": 67752,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_meath",
+          "observed_scope": "Meath County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Meath County.",
+          "observed_total": 67497,
+          "observed_unknown": 5928,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 50122,
+            "Read only": 3984,
+            "Illiterate": 7696
+          },
+          "unknown": 5950
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_monaghan",
+      "opening_total": 74828,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_monaghan",
+          "observed_scope": "Monaghan County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Monaghan County.",
+          "observed_total": 74611,
+          "observed_unknown": 6589,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 51794,
+            "Read only": 7061,
+            "Illiterate": 9365
+          },
+          "unknown": 6608
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_queen_s",
+      "opening_total": 57634,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_queen_s",
+          "observed_scope": "Queen's County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Queen's County.",
+          "observed_total": 57417,
+          "observed_unknown": 5044,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 44218,
+            "Read only": 3421,
+            "Illiterate": 4932
+          },
+          "unknown": 5063
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_roscommon",
+      "opening_total": 103316,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_roscommon",
+          "observed_scope": "Roscommon County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Roscommon County.",
+          "observed_total": 101791,
+          "observed_unknown": 9474,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 74578,
+            "Read only": 6543,
+            "Illiterate": 12579
+          },
+          "unknown": 9616
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_sligo",
+      "opening_total": 85342,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_sligo",
+          "observed_scope": "Sligo County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Sligo County.",
+          "observed_total": 84083,
+          "observed_unknown": 7935,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 59399,
+            "Read only": 5544,
+            "Illiterate": 12345
+          },
+          "unknown": 8054
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_tipperary_north_and_south_ridings",
+      "opening_total": 162015,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_tipperary_north_and_south_ridings",
+          "observed_scope": "Tipperary County (North and South Ridings), population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Tipperary County (North and South Ridings).",
+          "observed_total": 160232,
+          "observed_unknown": 14670,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 122761,
+            "Read only": 8391,
+            "Illiterate": 16030
+          },
+          "unknown": 14833
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_tyrone",
+      "opening_total": 151005,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_tyrone",
+          "observed_scope": "Tyrone County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Tyrone County.",
+          "observed_total": 150567,
+          "observed_unknown": 13423,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 102823,
+            "Read only": 15177,
+            "Illiterate": 19543
+          },
+          "unknown": 13462
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_waterford",
+      "opening_total": 61091,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_waterford",
+          "observed_scope": "Waterford County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Table 84 pp.384–385, Waterford County.",
+          "observed_total": 60418,
+          "observed_unknown": 5292,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified. Separate county and county borough returns from Table 84, excluding ages zero to four from its last class, using the combined returns in Table 169 for the same area.",
+          "counts": {
+            "Read and write": 41932,
+            "Read only": 2714,
+            "Illiterate": 11094
+          },
+          "unknown": 5351
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_westmeath",
+      "opening_total": 61861,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_westmeath",
+          "observed_scope": "Westmeath County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Westmeath County.",
+          "observed_total": 61629,
+          "observed_unknown": 5448,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 45718,
+            "Read only": 3921,
+            "Illiterate": 6753
+          },
+          "unknown": 5469
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_wexford",
+      "opening_total": 104497,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_wexford",
+          "observed_scope": "Wexford County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Wexford County.",
+          "observed_total": 104104,
+          "observed_unknown": 9407,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 73556,
+            "Read only": 6798,
+            "Illiterate": 14701
+          },
+          "unknown": 9442
+        }
+      }
+    },
+    {
+      "unit_id": "irish_county_wicklow",
+      "opening_total": 61053,
+      "marginal_distributions": {
+        "literacy": {
+          "classification_id": "ireland_1901_reported_literacy",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_wicklow",
+          "observed_scope": "Wicklow County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 169 p.583, Wicklow County.",
+          "observed_total": 60824,
+          "observed_unknown": 5863,
+          "method": "Apply the local shares, including the unclassified age range, to the existing population control. Integer largest remainders with ties broken by category key.",
+          "definition": "Read and write, read only, or neither at age five or above. Persons below five remain unclassified.",
+          "counts": {
+            "Read and write": 44825,
+            "Read only": 3031,
+            "Illiterate": 7312
+          },
+          "unknown": 5885
+        }
+      }
     }
   ]
 }
