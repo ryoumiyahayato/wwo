@@ -1,0 +1,155 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "namv": "https://www.klausdierks.com/Biographies/Biographies_V.htm",
+    "nanam2": "https://www.klausdierks.com/Biographies/Biographies_H.htm",
+    "naw2": "https://web.archive.org/web/20120331025848/http://www.newera.com.na/article.php?articleid=38914",
+    "df184": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up",
+    "nahw": "https://de.wikipedia.org/wiki/Hermanus_van_Wyk",
+    "sw278": "https://archive.org/details/elfjahregouvern00leutgoog/page/n278/mode/1up",
+    "sw279": "https://archive.org/details/elfjahregouvern00leutgoog/page/n279/mode/1up",
+    "sw245": "https://archive.org/details/elfjahregouvern00leutgoog/page/n245/mode/1up",
+    "sw512": "https://archive.org/details/elfjahregouvern00leutgoog/page/n512/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。naw2 为纳米比亚《新时代报》2011年5月27日希雷莫撰文，转述文特尔1983年传记，限作后述。地点键见 geography/southwest_africa_places.tsv。",
+  "records": [
+    {
+      "record_id": "history:na_orange",
+      "name_zh": "范韦克率部越过奥兰治河",
+      "date": "1868",
+      "organization_ids": [
+        "organization:na_rehoboth_basters",
+        "organization:de_rheinische_mission"
+      ],
+      "scope_zh": "德泰恩至佩拉再渡河。辞典范韦克条作11月，海德曼条作12月。",
+      "source_ids": [
+        "namv",
+        "nanam2",
+        "naw2"
+      ],
+      "person_ids": [
+        "person:historical_na_hermanus_van_wyk",
+        "person:historical_na_heidmann"
+      ]
+    },
+    {
+      "record_id": "history:na_rehoboth_settle",
+      "name_zh": "巴斯特人定居雷霍博特",
+      "date": "1870-10",
+      "organization_ids": [
+        "organization:na_rehoboth_basters",
+        "organization:na_rehoboth_mission"
+      ],
+      "scope_zh": "当地报刊回顾记阿布拉罕·斯瓦特博伊准许迁入，初付八匹马，以后年付一匹。主要一支当年10月抵达。手册传教站史则记海德曼与教众1871年定居。",
+      "source_ids": [
+        "naw2",
+        "namv",
+        "df184"
+      ],
+      "person_ids": [
+        "person:historical_na_hermanus_van_wyk"
+      ]
+    },
+    {
+      "record_id": "history:na_constitution",
+      "name_zh": "巴斯特共同体确认首领职务",
+      "date": "1872",
+      "organization_ids": [
+        "organization:na_rehoboth_basters"
+      ],
+      "scope_zh": "据希雷莫转述，Vaderlike Wette 确认范韦克首领地位。迁徙中已称其为 Kaptein。",
+      "source_ids": [
+        "naw2",
+        "nahw"
+      ],
+      "person_ids": [
+        "person:historical_na_hermanus_van_wyk"
+      ]
+    },
+    {
+      "record_id": "history:na_palgrave",
+      "name_zh": "雷霍博特土地交涉",
+      "date": "1876-10-05",
+      "organization_ids": [
+        "organization:na_rehoboth_basters"
+      ],
+      "scope_zh": "帕尔格雷夫与范韦克和阿布拉罕·斯瓦特博伊会商。土地转让和优先购买的提案不作成交。",
+      "source_ids": [
+        "namv",
+        "naw2"
+      ],
+      "person_ids": [
+        "person:historical_na_hermanus_van_wyk"
+      ]
+    },
+    {
+      "record_id": "history:na_maharero_peace",
+      "name_zh": "马哈雷罗与范韦克议和",
+      "date": "1882-02-15",
+      "organization_ids": [
+        "organization:na_rehoboth_basters",
+        "organization:na_rehoboth_mission"
+      ],
+      "scope_zh": "由海德曼居间。对方为老马哈雷罗，非后来通信的塞缪尔。",
+      "source_ids": [
+        "namv"
+      ],
+      "person_ids": [
+        "person:historical_na_hermanus_van_wyk",
+        "person:historical_na_heidmann"
+      ]
+    },
+    {
+      "record_id": "history:na_hoepfner",
+      "name_zh": "雷霍博特矿权协议",
+      "date": "1884-10-11",
+      "organization_ids": [
+        "organization:na_rehoboth_basters"
+      ],
+      "scope_zh": "范韦克与地质学家 C. Hoepfner 私订矿权协议，随后多年未开发。",
+      "source_ids": [
+        "namv"
+      ],
+      "person_ids": [
+        "person:historical_na_hermanus_van_wyk"
+      ]
+    },
+    {
+      "record_id": "history:na_rb_treaty",
+      "name_zh": "范韦克与德国缔结保护条约",
+      "date": "1885-09-15",
+      "organization_ids": [
+        "organization:na_rehoboth_basters"
+      ],
+      "scope_zh": "条约规定双方人员之间争讼的审理办法，民兵另据专约。",
+      "source_ids": [
+        "namv",
+        "sw278",
+        "sw279",
+        "sw245"
+      ],
+      "person_ids": [
+        "person:historical_na_hermanus_van_wyk"
+      ]
+    },
+    {
+      "record_id": "history:na_letters",
+      "name_zh": "范韦克向驻站交信",
+      "date": "1904",
+      "organization_ids": [
+        "organization:na_rehoboth_basters",
+        "organization:na_rehoboth"
+      ],
+      "scope_zh": "塞缪尔·马哈雷罗在信中请求派四名议事者面谈。范韦克将来信和两封致维特博伊的信交给驻站，两封信均未送达收信人。",
+      "source_ids": [
+        "sw512",
+        "namv"
+      ],
+      "person_ids": [
+        "person:historical_na_hermanus_van_wyk"
+      ]
+    }
+  ]
+}

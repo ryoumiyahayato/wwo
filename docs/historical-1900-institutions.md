@@ -797,3 +797,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [法册印413至420页](https://archive.org/details/livredordelamiss00boeg/page/415/mode/1up)与[645至648页](https://archive.org/details/livredordelamiss00boeg/page/648/mode/1up)区分欧洲传教士会议、教区代表会议和塞索托语联席会议。1896年3月神学结业、4月试任、1899及1901年按立分开。两次招生的 John 与 Joël 不以姓名缩写合并。
 - 旧版[《巴索托民间故事》](https://archive.org/details/contespopulaires00jaco)序言署1893年8月，印IV页明确由本地教师 Salomon Tau 帮助校订口述文本。另据[1906年科埃嫩访校原报](https://archive.org/details/reportoneducati00sarggoog/page/n176/mode/1up)补塞戈埃特的代课经历。出版、校订与教学分列。
+
+### C93　雷霍博特共同体与驻站
+
+`southwest_africa_rehoboth.json` 五表增5键、3人、8节点、3技术和2军制条目。累计1441键，主体784、附属及场所562、其他95。人物932，事件567，技术538，军事306及另列舰档。
+
+- [范韦克传](https://www.klausdierks.com/Biographies/Biographies_V.htm)、[海德曼传](https://www.klausdierks.com/Biographies/Biographies_H.htm)、[纳米比亚地方报刊](https://web.archive.org/web/20120331025848/http://www.newera.com.na/article.php?articleid=38914)和[手册印171页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n184/mode/1up)对读。1868年越河、1870年主支抵达、1871年传教站所记定居和1872年首领资格确认分别处理。美利奴羊限采购，引水改造与拟爆破扩建有别。
+- [勒特魏因印216至217页](https://archive.org/details/elfjahregouvern00leutgoog/page/n245/mode/1up)民兵训练期和[手册印378页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n394/mode/1up)驻地职务分列。巴斯特首领、德国区长、莱茵传教站负责人各有不同权限。区长只记编册职务。

@@ -1,0 +1,39 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "sw245": "https://archive.org/details/elfjahregouvern00leutgoog/page/n245/mode/1up",
+    "sw246": "https://archive.org/details/elfjahregouvern00leutgoog/page/n246/mode/1up",
+    "df178": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n178/mode/1up",
+    "df394": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n394/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。naw2 为纳米比亚《新时代报》2011年5月27日希雷莫撰文，转述文特尔1983年传记，限作后述。地点键见 geography/southwest_africa_places.tsv。",
+  "records": [
+    {
+      "record_id": "military:na_rehoboth_training",
+      "name_zh": "雷霍博特民兵初训",
+      "date": "1895–",
+      "organization_id": "organization:na_rehoboth_militia",
+      "scope_zh": "每年轮调适役青年初训六周。训练制度始年据勒特魏因回忆录，1901年手册仍列民兵。",
+      "source_ids": [
+        "sw245",
+        "sw246",
+        "df178"
+      ]
+    },
+    {
+      "record_id": "military:na_rehoboth_reserve",
+      "name_zh": "雷霍博特民兵复训与征召",
+      "date": "1895–",
+      "organization_id": "organization:na_rehoboth_militia",
+      "scope_zh": "初训后十二年内平时每年复训四周，战时应召。区长兼驻站军官掌训与指挥。全殖民地1904年约750名应征人员不能视为本部人数。",
+      "source_ids": [
+        "sw245",
+        "sw246",
+        "df394"
+      ],
+      "training_post_id": "organization:na_rehoboth"
+    }
+  ]
+}
