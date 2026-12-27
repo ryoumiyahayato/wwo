@@ -3501,3 +3501,7 @@ cshapes_gw_531	交通	部分有据	正在进行	马萨瓦铁路、桥梁与港�
 cshapes_gw_531	经济	部分有据	正在进行	铁路账目、雇工与税收	economy/eritrea_rail_accounts.tsv | economy/eritrea_massawa_pay.tsv	各版时点不齐，未追用后期线路
 cshapes_gw_531	资源	部分有据	正在进行	分区和当地物产、逐月气象	resources/eritrea_massawa_months.tsv | resources/eritrea_massawa_zones.tsv | resources/eritrea_massawa_local.tsv	各版时点不齐，未追用后期线路
 cshapes_gw_531	产业	部分有据	正在进行	马萨瓦服务设施	industry/eritrea_massawa_services.tsv	各版时点不齐，未追用后期线路
+british_isles_1900	人口	部分有据	正在进行	1901年表142，38区四类宗教和合报项，撤全岛同一维度	population/ireland_1901_religion.tsv | population/ireland_1901_religion_previous.tsv	按普查时郡市范围，其余宗派合报保留
+cshapes_gw_565	组织	部分有据	正在进行	维特博伊相关组织、军事和地方首领	organizations/southwest_africa_witbooi.json	迁驻与异名另辨
+cshapes_gw_565	人物	部分有据	正在进行	维特博伊相关组织、军事和地方首领	characters/southwest_africa_witbooi.json	迁驻与异名另辨
+cshapes_gw_565	军事	部分有据	正在进行	维特博伊相关组织、军事和地方首领	military/southwest_africa_witbooi.json	迁驻与异名另辨

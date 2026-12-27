@@ -111,3 +111,5 @@
 [埃塞俄比亚、厄立特里亚近年人数](population/horn_ethiopia_eritrea.tsv)中，亚的斯亚贝巴只用常住约数。阿斯马拉取同段两类估数。殖民地旧报合计的调查年次有异，另存[1905 年语言与宗教](population/eritrea_1905_distribution.tsv)。[奥萨三辖区和驻地](geography/awsa_provinces.tsv)据当地历史研究列出，驻帐与部族范围不相加。
 
 [索马里沿岸站及港口](geography/somalia_localities.tsv)把桑给巴尔四处租管港、意方报告的七站、地方苏丹所辖港口和签约地分别列出。摩加迪沙用[1897 年离任报告](population/somalia_benadir_stations.tsv)的全城估数 8,000，两个城区分列仅共 7,000。另有 9,000 的传闻估计。部落辖区、租让界与驻站不相加。
+
+[爱尔兰各郡及郡自治市宗教](population/ireland_1901_religion.tsv)记录 38 区、四省和全岛，不累加。四主类按各区比例写入开局，保留[改用地方统计前的全岛分配](population/ireland_1901_religion_previous.tsv)供对照。

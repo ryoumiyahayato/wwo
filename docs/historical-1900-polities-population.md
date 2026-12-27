@@ -448,3 +448,9 @@ v46 只在 32 个郡级统计范围和 6 个郡自治市增加读写分类。按
 [1898 年法第 21 条及附表二](https://www.irishstatutebook.ie/eli/1898/act/37/enacted/en/print.html)列六个郡自治市。科克独立于同名郡，报告在比较都柏林和贝尔法斯特的扩界影响后，另报科克在 1891–1901 年增加 777 人。结合[地方议会扩界年表](https://en.wikipedia.org/wiki/Cork_City_Council)和表 47a、53，用 1901 年 3 月 31 日普查 76,122 人作为相邻年份的城市人数。原地点名录 `reba:chandler:332` 的选用记录是 `britain:7`，编纂数为 76,000，同址普通城市 `place:cork` 沿用该点。[六市表](../data/staging/historical_1900/population/ireland_1901_city_areas.tsv)保留名录键。名录 X 等级不变。
 
 [表 47a](https://archive.org/details/op1254515-1001/page/n216/mode/1up)明确都柏林按 1900 年扩市法后的范围。既有 290,638 人是扩大后的郡自治市口径。警区 382,471 人、登记区 375,135 人及另列的 Pembroke、Rathmines and Rathgar 两市区均不得与它直接累加。
+
+#### 爱尔兰各区的宗教申报
+
+1901 年普查第二部[表 142 第 496–497 页](https://archive.org/details/op1254515-1001/page/n541/mode/1up)两年分栏，各用当年边界。只取 1901 栏，全龄人口 4,458,775 人中天主教 3,308,661 人、圣公会 581,089 人、长老会 443,276 人、卫理公会 62,006 人。其余宗派合报 63,743 人，沿当前四主类分类保留为未分配，不能视作无宗教。[原报底稿](../data/staging/historical_1900/population/ireland_1901_religion.tsv)保留省合计和弱字来源，特别是[表 146 第 508 页](https://archive.org/details/op1254515-1001/page/n553/mode/1up)都柏林男女末栏与表 142 合计同为 4,914。
+
+同表分出贝尔法斯特、都柏林、科克、利默里克、伦敦德里和沃特福德六个郡自治市。其余 32 个统计分区内，基尔肯尼包括市区，蒂珀雷里南北两区共用一个分区。都柏林郡市按 1901 年扩界后实报，未把市镇另加到郡总额中。开局沿原分区控制人口，逐区按各项含未分配比例取整。全岛人数 4,489,395 不变。全岛此前按 1911 年表 29a 回列的 1901 年占比作一次取整，其[旧五项分配](../data/staging/historical_1900/population/ireland_1901_religion_previous.tsv)已另存。v46 在该层撤下宗教这一项，保留语言、职业和城乡。地方分配只对应 38 个分区，未另立人口统计根。

@@ -20005,27 +20005,6 @@
           },
           "unknown": 2526399
         },
-        "religion": {
-          "classification_id": "ireland_1901_four_principal_religious_professions",
-          "source_ids": [
-            "ie_census_1911_retro_religion_language"
-          ],
-          "observed_date": "1901-03-31",
-          "observed_unit_id": "administrative_region:uk_constituent_ireland",
-          "observed_scope": "All-Ireland census population on the census night.",
-          "locator": "Census of Ireland 1911, Table 29a, 1901 Ireland row.",
-          "observed_total": 4458775,
-          "observed_unknown": 63743,
-          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders.",
-          "definition": "Four main stated religious professions. The census combined remainder stays unassigned. Church profession does not establish adherence to a particular practice.",
-          "counts": {
-            "Methodist": 62432,
-            "Presbyterian": 446320,
-            "Protestant Episcopalian": 585079,
-            "Roman Catholic": 3331383
-          },
-          "unknown": 64181
-        },
         "language": {
           "classification_id": "ireland_1901_reported_irish_language",
           "source_ids": [
@@ -57564,6 +57543,27 @@
             "Illiterate": 14088
           },
           "unknown": 20671
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_antrim",
+          "observed_scope": "Antrim County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Antrim County.",
+          "observed_total": 196090,
+          "observed_unknown": 11435,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 3750,
+            "Presbyterian": 99842,
+            "Protestant Episcopalian": 41102,
+            "Roman Catholic": 40499
+          },
+          "unknown": 11468
         }
       }
     },
@@ -57590,6 +57590,27 @@
             "Illiterate": 18039
           },
           "unknown": 12663
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_armagh",
+          "observed_scope": "Armagh County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Armagh County.",
+          "observed_total": 125392,
+          "observed_unknown": 2623,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 5113,
+            "Presbyterian": 20155,
+            "Protestant Episcopalian": 41041,
+            "Roman Catholic": 56817
+          },
+          "unknown": 2631
         }
       }
     },
@@ -57616,6 +57637,27 @@
             "Illiterate": 23501
           },
           "unknown": 43225
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_belfast",
+          "observed_scope": "Belfast County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Belfast County Borough.",
+          "observed_total": 349180,
+          "observed_unknown": 19422,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 21569,
+            "Presbyterian": 120619,
+            "Protestant Episcopalian": 103291,
+            "Roman Catholic": 85239
+          },
+          "unknown": 19478
         }
       }
     },
@@ -57642,6 +57684,27 @@
             "Illiterate": 8130
           },
           "unknown": 7955
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_cork",
+          "observed_scope": "Cork County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Cork County Borough.",
+          "observed_total": 76122,
+          "observed_unknown": 806,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 850,
+            "Presbyterian": 736,
+            "Protestant Episcopalian": 8085,
+            "Roman Catholic": 66483
+          },
+          "unknown": 815
         }
       }
     },
@@ -57668,6 +57731,27 @@
             "Illiterate": 26329
           },
           "unknown": 31038
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_dublin",
+          "observed_scope": "Dublin County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Table 146 p.508, Dublin County Borough.",
+          "observed_total": 290638,
+          "observed_unknown": 4914,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice. The enlarged county borough is shown in its 1901 limits. Table 146 also reports 2,676 men and 2,238 women in the residual class.",
+          "counts": {
+            "Methodist": 2351,
+            "Presbyterian": 4089,
+            "Protestant Episcopalian": 41820,
+            "Roman Catholic": 238541
+          },
+          "unknown": 4933
         }
       }
     },
@@ -57694,6 +57778,27 @@
             "Illiterate": 4286
           },
           "unknown": 4143
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_limerick",
+          "observed_scope": "Limerick County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Limerick County Borough.",
+          "observed_total": 38151,
+          "observed_unknown": 365,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 441,
+            "Presbyterian": 324,
+            "Protestant Episcopalian": 3087,
+            "Roman Catholic": 34355
+          },
+          "unknown": 369
         }
       }
     },
@@ -57720,6 +57825,27 @@
             "Illiterate": 4416
           },
           "unknown": 4430
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_londonderry",
+          "observed_scope": "Londonderry County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Londonderry County Borough.",
+          "observed_total": 39892,
+          "observed_unknown": 912,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 703,
+            "Presbyterian": 9007,
+            "Protestant Episcopalian": 7297,
+            "Roman Catholic": 22086
+          },
+          "unknown": 915
         }
       }
     },
@@ -57746,6 +57872,27 @@
             "Illiterate": 3976
           },
           "unknown": 2837
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_borough_waterford",
+          "observed_scope": "Waterford County Borough, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Waterford County Borough.",
+          "observed_total": 26769,
+          "observed_unknown": 317,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 136,
+            "Presbyterian": 183,
+            "Protestant Episcopalian": 1582,
+            "Roman Catholic": 24845
+          },
+          "unknown": 321
         }
       }
     },
@@ -57772,6 +57919,27 @@
             "Illiterate": 3144
           },
           "unknown": 3568
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_carlow",
+          "observed_scope": "Carlow County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Carlow County.",
+          "observed_total": 37748,
+          "observed_unknown": 42,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 198,
+            "Presbyterian": 164,
+            "Protestant Episcopalian": 3961,
+            "Roman Catholic": 33525
+          },
+          "unknown": 42
         }
       }
     },
@@ -57798,6 +57966,27 @@
             "Illiterate": 11138
           },
           "unknown": 8843
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_cavan",
+          "observed_scope": "Cavan County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Cavan County.",
+          "observed_total": 97541,
+          "observed_unknown": 196,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 990,
+            "Presbyterian": 3229,
+            "Protestant Episcopalian": 14153,
+            "Roman Catholic": 79256
+          },
+          "unknown": 197
         }
       }
     },
@@ -57824,6 +58013,27 @@
             "Illiterate": 13528
           },
           "unknown": 10845
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_clare",
+          "observed_scope": "Clare County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Clare County.",
+          "observed_total": 112334,
+          "observed_unknown": 31,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 48,
+            "Presbyterian": 159,
+            "Protestant Episcopalian": 2059,
+            "Roman Catholic": 111287
+          },
+          "unknown": 31
         }
       }
     },
@@ -57850,6 +58060,27 @@
             "Illiterate": 44205
           },
           "unknown": 31637
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_cork",
+          "observed_scope": "Cork County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Cork County.",
+          "observed_total": 328489,
+          "observed_unknown": 1168,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 2246,
+            "Presbyterian": 1114,
+            "Protestant Episcopalian": 24292,
+            "Roman Catholic": 303312
+          },
+          "unknown": 1181
         }
       }
     },
@@ -57876,6 +58107,27 @@
             "Illiterate": 40881
           },
           "unknown": 17251
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_donegal",
+          "observed_scope": "Donegal County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Donegal County.",
+          "observed_total": 173722,
+          "observed_unknown": 745,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 1833,
+            "Presbyterian": 16259,
+            "Protestant Episcopalian": 19966,
+            "Roman Catholic": 135422
+          },
+          "unknown": 747
         }
       }
     },
@@ -57902,6 +58154,27 @@
             "Illiterate": 17785
           },
           "unknown": 21056
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_down",
+          "observed_scope": "Down County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Down County.",
+          "observed_total": 205889,
+          "observed_unknown": 9878,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 4403,
+            "Presbyterian": 80257,
+            "Protestant Episcopalian": 47267,
+            "Roman Catholic": 64654
+          },
+          "unknown": 9907
         }
       }
     },
@@ -57928,6 +58201,27 @@
             "Illiterate": 10531
           },
           "unknown": 14383
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_dublin",
+          "observed_scope": "Dublin County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Dublin County.",
+          "observed_total": 157568,
+          "observed_unknown": 3108,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice. The county excludes the enlarged borough. The Presbyterian count of 3,585 follows from the other four columns and the county total.",
+          "counts": {
+            "Methodist": 2331,
+            "Presbyterian": 3598,
+            "Protestant Episcopalian": 37816,
+            "Roman Catholic": 111297
+          },
+          "unknown": 3120
         }
       }
     },
@@ -57954,6 +58248,27 @@
             "Illiterate": 7799
           },
           "unknown": 5918
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_fermanagh",
+          "observed_scope": "Fermanagh County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Fermanagh County.",
+          "observed_total": 65430,
+          "observed_unknown": 107,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 4758,
+            "Presbyterian": 1286,
+            "Protestant Episcopalian": 23166,
+            "Roman Catholic": 36303
+          },
+          "unknown": 107
         }
       }
     },
@@ -57980,6 +58295,27 @@
             "Illiterate": 44456
           },
           "unknown": 20192
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_galway",
+          "observed_scope": "Galway County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Galway County.",
+          "observed_total": 192549,
+          "observed_unknown": 123,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 191,
+            "Presbyterian": 625,
+            "Protestant Episcopalian": 4468,
+            "Roman Catholic": 190024
+          },
+          "unknown": 125
         }
       }
     },
@@ -58006,6 +58342,27 @@
             "Illiterate": 25558
           },
           "unknown": 17908
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_kerry",
+          "observed_scope": "Kerry County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Kerry County.",
+          "observed_total": 165726,
+          "observed_unknown": 209,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice. The Methodist entry is 355 by subtraction from the county total.",
+          "counts": {
+            "Methodist": 359,
+            "Presbyterian": 223,
+            "Protestant Episcopalian": 4480,
+            "Roman Catholic": 162297
+          },
+          "unknown": 211
         }
       }
     },
@@ -58032,6 +58389,27 @@
             "Illiterate": 6446
           },
           "unknown": 6129
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_kildare",
+          "observed_scope": "Kildare County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Kildare County.",
+          "observed_total": 63566,
+          "observed_unknown": 204,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 420,
+            "Presbyterian": 691,
+            "Protestant Episcopalian": 7420,
+            "Roman Catholic": 55070
+          },
+          "unknown": 205
         }
       }
     },
@@ -58058,6 +58436,27 @@
             "Illiterate": 8197
           },
           "unknown": 7113
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_kilkenny",
+          "observed_scope": "Kilkenny County and City, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Kilkenny County and City.",
+          "observed_total": 79159,
+          "observed_unknown": 67,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice. County and city together. The faint final entry is 67 by subtraction from the combined total.",
+          "counts": {
+            "Methodist": 114,
+            "Presbyterian": 171,
+            "Protestant Episcopalian": 3993,
+            "Roman Catholic": 75113
+          },
+          "unknown": 67
         }
       }
     },
@@ -58084,6 +58483,27 @@
             "Illiterate": 6798
           },
           "unknown": 5616
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_king_s",
+          "observed_scope": "King's County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, King's County.",
+          "observed_total": 60187,
+          "observed_unknown": 123,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 394,
+            "Presbyterian": 354,
+            "Protestant Episcopalian": 5534,
+            "Roman Catholic": 54009
+          },
+          "unknown": 123
         }
       }
     },
@@ -58110,6 +58530,27 @@
             "Illiterate": 7711
           },
           "unknown": 6774
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_leitrim",
+          "observed_scope": "Leitrim County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Leitrim County.",
+          "observed_total": 69343,
+          "observed_unknown": 21,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 705,
+            "Presbyterian": 221,
+            "Protestant Episcopalian": 5633,
+            "Roman Catholic": 63802
+          },
+          "unknown": 21
         }
       }
     },
@@ -58136,6 +58577,27 @@
             "Illiterate": 11162
           },
           "unknown": 10004
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_limerick",
+          "observed_scope": "Limerick County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Limerick County.",
+          "observed_total": 107947,
+          "observed_unknown": 89,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 293,
+            "Presbyterian": 112,
+            "Protestant Episcopalian": 2774,
+            "Roman Catholic": 105879
+          },
+          "unknown": 90
         }
       }
     },
@@ -58162,6 +58624,27 @@
             "Illiterate": 10995
           },
           "unknown": 9921
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_londonderry",
+          "observed_scope": "Londonderry County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Londonderry County.",
+          "observed_total": 104512,
+          "observed_unknown": 3264,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 747,
+            "Presbyterian": 36808,
+            "Protestant Episcopalian": 20588,
+            "Roman Catholic": 43400
+          },
+          "unknown": 3273
         }
       }
     },
@@ -58188,6 +58671,27 @@
             "Illiterate": 5750
           },
           "unknown": 4150
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_longford",
+          "observed_scope": "Longford County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Longford County.",
+          "observed_total": 46672,
+          "observed_unknown": 68,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 204,
+            "Presbyterian": 257,
+            "Protestant Episcopalian": 3416,
+            "Roman Catholic": 42903
+          },
+          "unknown": 68
         }
       }
     },
@@ -58214,6 +58718,27 @@
             "Illiterate": 9432
           },
           "unknown": 6199
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_louth",
+          "observed_scope": "Louth County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Louth County.",
+          "observed_total": 65820,
+          "observed_unknown": 155,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 297,
+            "Presbyterian": 984,
+            "Protestant Episcopalian": 4234,
+            "Roman Catholic": 60398
+          },
+          "unknown": 155
         }
       }
     },
@@ -58240,6 +58765,27 @@
             "Illiterate": 45371
           },
           "unknown": 21538
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_mayo",
+          "observed_scope": "Mayo County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Mayo County.",
+          "observed_total": 199166,
+          "observed_unknown": 98,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 186,
+            "Presbyterian": 600,
+            "Protestant Episcopalian": 3847,
+            "Roman Catholic": 197417
+          },
+          "unknown": 99
         }
       }
     },
@@ -58266,6 +58812,27 @@
             "Illiterate": 7696
           },
           "unknown": 5950
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_meath",
+          "observed_scope": "Meath County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Meath County.",
+          "observed_total": 67497,
+          "observed_unknown": 64,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 66,
+            "Presbyterian": 331,
+            "Protestant Episcopalian": 4411,
+            "Roman Catholic": 62880
+          },
+          "unknown": 64
         }
       }
     },
@@ -58292,6 +58859,27 @@
             "Illiterate": 9365
           },
           "unknown": 6608
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_monaghan",
+          "observed_scope": "Monaghan County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Monaghan County.",
+          "observed_total": 74611,
+          "observed_unknown": 371,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 424,
+            "Presbyterian": 9560,
+            "Protestant Episcopalian": 9556,
+            "Roman Catholic": 54916
+          },
+          "unknown": 372
         }
       }
     },
@@ -58318,6 +58906,27 @@
             "Illiterate": 4932
           },
           "unknown": 5063
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_queen_s",
+          "observed_scope": "Queen's County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Queen's County.",
+          "observed_total": 57417,
+          "observed_unknown": 154,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 421,
+            "Presbyterian": 296,
+            "Protestant Episcopalian": 5972,
+            "Roman Catholic": 50790
+          },
+          "unknown": 155
         }
       }
     },
@@ -58344,6 +58953,27 @@
             "Illiterate": 12579
           },
           "unknown": 9616
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_roscommon",
+          "observed_scope": "Roscommon County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Roscommon County.",
+          "observed_total": 101791,
+          "observed_unknown": 83,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 102,
+            "Presbyterian": 254,
+            "Protestant Episcopalian": 2307,
+            "Roman Catholic": 100569
+          },
+          "unknown": 84
         }
       }
     },
@@ -58370,6 +59000,27 @@
             "Illiterate": 12345
           },
           "unknown": 8054
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_sligo",
+          "observed_scope": "Sligo County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Sligo County.",
+          "observed_total": 84083,
+          "observed_unknown": 342,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 526,
+            "Presbyterian": 672,
+            "Protestant Episcopalian": 6511,
+            "Roman Catholic": 77286
+          },
+          "unknown": 347
         }
       }
     },
@@ -58396,6 +59047,27 @@
             "Illiterate": 16030
           },
           "unknown": 14833
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_tipperary_north_and_south_ridings",
+          "observed_scope": "Tipperary County (North and South Ridings), population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Tipperary County (North and South Ridings).",
+          "observed_total": 160232,
+          "observed_unknown": 173,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 566,
+            "Presbyterian": 470,
+            "Protestant Episcopalian": 8799,
+            "Roman Catholic": 152005
+          },
+          "unknown": 175
         }
       }
     },
@@ -58422,6 +59094,27 @@
             "Illiterate": 19543
           },
           "unknown": 13462
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_tyrone",
+          "observed_scope": "Tyrone County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.497, Tyrone County.",
+          "observed_total": 150567,
+          "observed_unknown": 1400,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 3220,
+            "Presbyterian": 29742,
+            "Protestant Episcopalian": 33995,
+            "Roman Catholic": 82644
+          },
+          "unknown": 1404
         }
       }
     },
@@ -58448,6 +59141,27 @@
             "Illiterate": 11094
           },
           "unknown": 5351
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_waterford",
+          "observed_scope": "Waterford County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Waterford County.",
+          "observed_total": 60418,
+          "observed_unknown": 83,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 89,
+            "Presbyterian": 143,
+            "Protestant Episcopalian": 2144,
+            "Roman Catholic": 58631
+          },
+          "unknown": 84
         }
       }
     },
@@ -58474,6 +59188,27 @@
             "Illiterate": 6753
           },
           "unknown": 5469
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_westmeath",
+          "observed_scope": "Westmeath County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Westmeath County.",
+          "observed_total": 61629,
+          "observed_unknown": 115,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 252,
+            "Presbyterian": 320,
+            "Protestant Episcopalian": 4287,
+            "Roman Catholic": 56886
+          },
+          "unknown": 116
         }
       }
     },
@@ -58500,6 +59235,27 @@
             "Illiterate": 14701
           },
           "unknown": 9442
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_wexford",
+          "observed_scope": "Wexford County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Wexford County.",
+          "observed_total": 104104,
+          "observed_unknown": 197,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 343,
+            "Presbyterian": 272,
+            "Protestant Episcopalian": 7889,
+            "Roman Catholic": 95795
+          },
+          "unknown": 198
         }
       }
     },
@@ -58526,6 +59282,27 @@
             "Illiterate": 7312
           },
           "unknown": 5885
+        },
+        "religion": {
+          "classification_id": "ireland_1901_four_principal_religious_professions",
+          "source_ids": [
+            "ie_census_1901_general_report"
+          ],
+          "observed_date": "1901-03-31",
+          "observed_unit_id": "irish_county_wicklow",
+          "observed_scope": "Wicklow County, population enumerated at all ages.",
+          "locator": "Ireland 1901, II, Table 142 p.496, Wicklow County.",
+          "observed_total": 60824,
+          "observed_unknown": 271,
+          "method": "Apply local shares including the combined residual category to the opening population of the same statistical unit. Integer largest remainders with ties broken by category key.",
+          "definition": "Four principal religious professions in the 1901 area. All other denominations remain unassigned. Declared profession does not determine practice.",
+          "counts": {
+            "Methodist": 616,
+            "Presbyterian": 504,
+            "Protestant Episcopalian": 11397,
+            "Roman Catholic": 48264
+          },
+          "unknown": 272
         }
       }
     }
