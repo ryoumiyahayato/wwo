@@ -735,3 +735,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [1900版印219](https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up)与[1901版印263](https://archive.org/details/ldpd_11897910_001/page/n370/mode/1up)并读。马弗京是署址，南北两区驻地另列。分部人数与 `military/central_africa_1899.json` 的第一分部沿同一单位互引，军官总数、名册列名及本地警队人数三者未相加。实地桥防与撤离另据[南非军事史学会刊](https://www.samilitaryhistory.org/vol132rb.html)。
 - [阿什伯纳姆](https://archive.org/details/ldpd_11897910_001/page/n516/mode/1up)与[古尔德-亚当斯](https://archive.org/details/ldpd_11897910_001/page/n554/mode/1up)所列履历另与[任期汇编](https://www.worldstatesmen.org/Botswana.html)比对。南区瑟蒙卒年与汇编所列任止年相冲突，后出书记员升迁未写回开局。
+
+### C84　贝专纳兰铁路工程与边境战事
+
+五表 `bechuanaland_rail.json` 增6个主体键含运输表已有2键、4人、4项沿革、5条技术、5条军事。累计1384键，主体765、附属与场所528、其他91。人物878，事件526，技术513，军事293及另列舰档。
+
+- [博茨瓦纳铁路年表](https://www.botswanarailways.co.bw/timeline)和[工程史](https://www.tothevictoriafalls.com/vfpages/railway/bulawayo.html)区分业主、开普官铁、施工队与勘测队。分段长度、公告班次和改名口径沿 `transport/bechuanaland_rail.tsv`。陶尔勘线、进口夹板误期、木栈桥、河床临时轨和钢枕道砟为5项具体工程事实，合同速度、改名登记及各桥永久改建未另算。罗得斯的董事身份据[殖民部名录印221](https://archive.org/details/colonial-office-list-1900/page/n333/mode/1up)，[当地传记](https://www.sahistory.org.za/people/cecil-john-rhodes)所述金伯利活动不当作军衔。
+- [Burrett](https://www.samilitaryhistory.org/vol132rb.html)记 HM Powerful 为装甲列车。斯瓦特一方遭该列车攻击。1899年10月鳄鱼潭桥防、11月底德兰士瓦一方增援和1900年1月罗得西亚团抵达在两批依时分列，未由战后估计倒推元旦驻军。

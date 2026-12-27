@@ -1,0 +1,107 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "bwcr1": "https://www.sahistory.org.za/people/cecil-john-rhodes",
+    "bwcr2": "https://www.britannica.com/biography/Cecil-Rhodes",
+    "bwcr": "https://en.wikipedia.org/wiki/Cecil_Rhodes",
+    "bwr2": "https://www.tothevictoriafalls.com/vfpages/railway/bulawayo.html",
+    "co333": "https://archive.org/details/colonial-office-list-1900/page/n333/mode/1up",
+    "bwr4": "https://www.tothevictoriafalls.com/vfpages/railway/pauling.html",
+    "bwr1": "https://www.botswanarailways.co.bw/timeline",
+    "mrh262": "https://archive.org/details/ahistoryrhodesi00hensgoog/page/262/mode/1up",
+    "mrh271": "https://archive.org/details/ahistoryrhodesi00hensgoog/page/271/mode/1up",
+    "bwhp": "https://en.wikipedia.org/wiki/Herbert_Plumer%2C_1st_Viscount_Plumer",
+    "bwrh": "https://en.wikipedia.org/wiki/Rhodesia_Regiment",
+    "bwroll": "https://www.samilitaryhistory.org/vol132rb.html"
+  },
+  "reference_scope_zh": "沿用 transport/bechuanaland_rail.tsv 的公司和运营人，跨开普、保护地和南罗得西亚的同一线路。bwr1 为博茨瓦纳铁路年表，bwr2、bwr4 为 Peter Roberts 据同期报纸、1926年鲍林回忆录等整理的工程史。任职不明的铁路勘测和施工人员只记已知业务。战时记录以所述部队为主体，明确交战双方。",
+  "people": [
+    {
+      "person_id": "person:historical_cecil_rhodes",
+      "name_zh": "塞西尔·约翰·罗得斯",
+      "name_original": "Cecil John Rhodes",
+      "opening_office": {
+        "organization_id": "organization:british_south_africa_company",
+        "title_zh": "董事",
+        "title_original": "Director"
+      },
+      "career_to_opening_zh": "1870年抵德班，次年往金伯利。1888年参与组建戴比尔斯联合矿业，1889年获英属南非公司特许。1890年出任开普总理，詹姆森袭击后辞职。1897年代表贝专纳兰铁路公司议定由开普运营线路。1899年10月赴金伯利参与防务。",
+      "source_ids": [
+        "bwcr1",
+        "bwcr2",
+        "bwcr",
+        "bwr2",
+        "co333"
+      ],
+      "birth_date": "1853-07-05",
+      "death_date": "1902-03-26",
+      "birth_place_original": "Bishop’s Stortford, England",
+      "death_place_original": "Muizenberg, Cape Colony",
+      "family_zh": "父弗朗西斯·威廉·罗得斯为英国国教牧师，母路易莎·皮科克。",
+      "education_zh": "就读于家乡文法学校，1873年入牛津大学奥里尔学院，曾中途返回南非。",
+      "related_organization_ids": [
+        "organization:de_beers",
+        "organization:bechuanaland_railway"
+      ],
+      "source_note_zh": "董事身份据1900版殖民部名录，非元旦点名。金伯利活动不作驻军指挥官。"
+    },
+    {
+      "person_id": "person:historical_george_pauling",
+      "name_zh": "乔治·克雷格·桑德斯·鲍林",
+      "name_original": "George Craig Sanders Pauling",
+      "opening_office": null,
+      "career_to_opening_zh": "在英从拉尔夫·弗班克的公司受训。1875年末与弟弟到南部非洲，后承建通往金伯利的线路。1895年为索尔兹伯里行政会成员，1896年以工务专员身份谈论马弗京至加贝罗内斯段。主持向布拉瓦约铺轨施工。",
+      "source_ids": [
+        "bwr4",
+        "bwr2",
+        "bwr1",
+        "mrh262",
+        "mrh271"
+      ],
+      "birth_year": 1854,
+      "death_year": 1919,
+      "birth_place_original": "England",
+      "family_zh": "父理查德·克拉克·鲍林和叔祖亨利·鲍林均从事开普铁路工程。",
+      "related_organization_ids": [
+        "organization:uk_pauling",
+        "organization:bechuanaland_railway"
+      ],
+      "source_note_zh": "同期工务职是否延续至元旦未定。鲍林公司在莫桑比克另有贝拉铁路工程。"
+    },
+    {
+      "person_id": "person:historical_bw_w_tower",
+      "name_zh": "威廉·陶尔",
+      "name_original": "William Tower",
+      "opening_office": null,
+      "career_to_opening_zh": "1895年10月从马弗京带领铁路勘测队北上，1897年5月到布拉瓦约。报道列助手 G. J. Phillips、Bertram Smith、W. F. Penfold 及 J. S. Simms，另有约30名非洲助手。",
+      "source_ids": [
+        "bwr2"
+      ],
+      "reported_role_original": "Chief of the Railway Survey Party",
+      "project_organization_id": "organization:bechuanaland_railway"
+    },
+    {
+      "person_id": "person:historical_herbert_plumer",
+      "name_zh": "赫伯特·查尔斯·昂斯洛·普卢默",
+      "name_original": "Herbert Charles Onslow Plumer",
+      "opening_office": {
+        "organization_id": "organization:zw_rhodesia_regiment_1899",
+        "title_zh": "团长",
+        "title_original": "Commanding Officer"
+      },
+      "career_to_opening_zh": "1876年9月11日任第65步兵团中尉，曾驻印度，1884年参加尼罗河远征。1896年指挥马塔贝莱兰解援部队，1899年募组骑马步兵，驻图利堡后向马弗京方向南下。",
+      "source_ids": [
+        "bwhp",
+        "bwrh",
+        "bwroll"
+      ],
+      "birth_date": "1857-03-13",
+      "birth_place_original": "Kensington, London",
+      "death_date": "1932-07-16",
+      "family_and_education_zh": "父霍尔·普卢默，母路易莎·爱丽丝。就读伊顿公学和桑赫斯特皇家军事学院。",
+      "after_opening_zh": "1900年1月14日所部主力抵达加贝罗内斯。"
+    }
+  ]
+}

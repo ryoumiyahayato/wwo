@@ -1,0 +1,82 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "bwr2": "https://www.tothevictoriafalls.com/vfpages/railway/bulawayo.html",
+    "bwr1": "https://www.botswanarailways.co.bw/timeline"
+  },
+  "reference_scope_zh": "沿用 transport/bechuanaland_rail.tsv 的公司和运营人，跨开普、保护地和南罗得西亚的同一线路。bwr1 为博茨瓦纳铁路年表，bwr2、bwr4 为 Peter Roberts 据同期报纸、1926年鲍林回忆录等整理的工程史。任职不明的铁路勘测和施工人员只记已知业务。战时记录以所述部队为主体，明确交战双方。",
+  "records": [
+    {
+      "record_id": "technology:bw_tower",
+      "name_zh": "马弗京至布拉瓦约铁路勘线",
+      "date": "1895-10 / 1897-05",
+      "stage": "field_survey",
+      "organization_ids": [
+        "organization:bechuanaland_railway"
+      ],
+      "scope_zh": "陶尔队标定路线，承包方在拉马夸巴内河一带偏西施工，绕开测线所过河段。",
+      "source_ids": [
+        "bwr2"
+      ],
+      "person_ids": [
+        "person:historical_bw_w_tower"
+      ]
+    },
+    {
+      "record_id": "technology:bw_fishplates",
+      "name_zh": "铁路接头夹板经海路输入受阻",
+      "date": "1896-11",
+      "stage": "import_delay",
+      "organization_ids": [
+        "organization:bechuanaland_railway"
+      ],
+      "scope_zh": "铺轨受阻原因之一是从英国装运的夹板压在舱底，伊丽莎白港恶劣天气影响卸货。",
+      "source_ids": [
+        "bwr2"
+      ]
+    },
+    {
+      "record_id": "technology:bw_trestles",
+      "name_zh": "小溪木栈桥施工",
+      "date": "1896 / 1897",
+      "stage": "construction",
+      "organization_ids": [
+        "organization:bechuanaland_railway"
+      ],
+      "scope_zh": "先用木架支承长木栈桥跨越小型水道。报道还提到后来使用石砌桥台和钢梁，未明确逐桥替换日期。",
+      "source_ids": [
+        "bwr1",
+        "bwr2"
+      ]
+    },
+    {
+      "record_id": "technology:bw_fords",
+      "name_zh": "沙希河和塔蒂河河床临时铺轨",
+      "date": "1897",
+      "stage": "temporary_application",
+      "organization_ids": [
+        "organization:bechuanaland_railway"
+      ],
+      "scope_zh": "在沙床上直接铺临时线，桥梁后建。施工次序据博茨瓦纳铁路年表和助理工程师 Edward M. Rosher 的回顾。",
+      "source_ids": [
+        "bwr1",
+        "bwr2"
+      ]
+    },
+    {
+      "record_id": "technology:bw_sleeper",
+      "name_zh": "钢枕与局部铺砟",
+      "date": "1896 / 1897",
+      "stage": "construction",
+      "organization_ids": [
+        "organization:bechuanaland_railway"
+      ],
+      "scope_zh": "地面平坦处随地形铺轨，钢枕下少铺道砟。优先为雨季行车安全需要铺砟的地段施工。每小时12英里为合同竣工要求，非实测均速。",
+      "source_ids": [
+        "bwr2"
+      ]
+    }
+  ]
+}

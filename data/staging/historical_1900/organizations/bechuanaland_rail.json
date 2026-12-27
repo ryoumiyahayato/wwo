@@ -1,0 +1,95 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "bwr1": "https://www.botswanarailways.co.bw/timeline",
+    "bwr2": "https://www.tothevictoriafalls.com/vfpages/railway/bulawayo.html",
+    "co332": "https://archive.org/details/colonial-office-list-1900/page/n332/mode/1up",
+    "co331": "https://archive.org/details/colonial-office-list-1900/page/n331/mode/1up",
+    "cn370": "https://archive.org/details/ldpd_11897910_001/page/n370/mode/1up",
+    "bwrh": "https://en.wikipedia.org/wiki/Rhodesia_Regiment",
+    "bwroll": "https://www.samilitaryhistory.org/vol132rb.html",
+    "bwhp": "https://en.wikipedia.org/wiki/Herbert_Plumer%2C_1st_Viscount_Plumer"
+  },
+  "reference_scope_zh": "沿用 transport/bechuanaland_rail.tsv 的公司和运营人，跨开普、保护地和南罗得西亚的同一线路。bwr1 为博茨瓦纳铁路年表，bwr2、bwr4 为 Peter Roberts 据同期报纸、1926年鲍林回忆录等整理的工程史。任职不明的铁路勘测和施工人员只记已知业务。战时记录以所述部队为主体，明确交战双方。",
+  "organizations": [
+    {
+      "organization_id": "organization:bechuanaland_railway",
+      "name_zh": "贝专纳兰铁路公司",
+      "name_original": "Bechuanaland Railway Company Limited",
+      "kind": "railway_company",
+      "scope_zh": "1893年5月成立，初拟从弗赖堡接开普官铁北筑至马弗京。1897年与开普方面约定由官铁营运养护至布拉瓦约。1899年6月1日董事会决定改名，登记日待考。",
+      "source_ids": [
+        "bwr1",
+        "bwr2",
+        "co332"
+      ],
+      "name_approved_by_board": "Rhodesia Railways Limited",
+      "operator_id": "organization:cape_government_railways"
+    },
+    {
+      "organization_id": "organization:cape_government_railways",
+      "name_zh": "开普政府铁路局",
+      "name_original": "Cape Government Railways",
+      "kind": "railway_operator",
+      "scope_zh": "按约分段从承建方接管运营，提供车务、线路养护和机务人员。两版名录均称穿过保护地的铁路由该局运营。",
+      "source_ids": [
+        "co331",
+        "cn370",
+        "bwr2"
+      ],
+      "task_id": "cshapes_gw_561"
+    },
+    {
+      "organization_id": "organization:cape_post",
+      "name_zh": "开普殖民地邮政总局",
+      "name_original": "Postmaster-General of the Cape Colony",
+      "kind": "postal_administration",
+      "scope_zh": "两版名录均称保护地邮务由开普邮政总长管理。原名栏据主管官职，未推定驻地有独立邮政总局。",
+      "source_ids": [
+        "co331",
+        "cn370"
+      ],
+      "task_id": "cshapes_gw_561"
+    },
+    {
+      "organization_id": "organization:zw_rhodesia_regiment_1899",
+      "name_zh": "罗得西亚团",
+      "name_original": "Rhodesia Regiment",
+      "kind": "mounted_infantry",
+      "scope_zh": "1899年组建的骑马步兵，以马塔贝莱兰征募人员为主，有人此前属南罗得西亚志愿队。马弗京解围后解散，后续同名部队不并入。",
+      "source_ids": [
+        "bwrh",
+        "bwroll",
+        "bwhp"
+      ],
+      "task_id": "cshapes_gw_552"
+    },
+    {
+      "organization_id": "organization:zar_marico_commando",
+      "name_zh": "马里科突击队",
+      "name_original": "Marico Burgers",
+      "kind": "commando",
+      "scope_zh": "德兰士瓦一方。战前斯瓦特部集结于洛巴齐对面，1899年10月越境。仅记所述地方武装，不推整个地方编制悉数出动。",
+      "source_ids": [
+        "bwroll"
+      ],
+      "task_id": "south_african_republic"
+    },
+    {
+      "organization_id": "organization:zar_rustenburg_commando",
+      "name_zh": "勒斯滕堡突击队",
+      "name_original": "Rustenburg Commando",
+      "kind": "commando",
+      "scope_zh": "德兰士瓦一方，1899年10月一部随皮特·克鲁格沿铁路北进，后在鳄鱼潭以南设防。",
+      "source_ids": [
+        "bwroll"
+      ],
+      "task_id": "south_african_republic",
+      "aliases": [
+        "Rustenberg Commando"
+      ]
+    }
+  ]
+}

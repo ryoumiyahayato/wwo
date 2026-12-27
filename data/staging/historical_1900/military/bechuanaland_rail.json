@@ -1,0 +1,68 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_571",
+  "sources": {
+    "bwroll": "https://www.samilitaryhistory.org/vol132rb.html"
+  },
+  "reference_scope_zh": "沿用 transport/bechuanaland_rail.tsv 的公司和运营人，跨开普、保护地和南罗得西亚的同一线路。bwr1 为博茨瓦纳铁路年表，bwr2、bwr4 为 Peter Roberts 据同期报纸、1926年鲍林回忆录等整理的工程史。任职不明的铁路勘测和施工人员只记已知业务。战时记录以所述部队为主体，明确交战双方。",
+  "records": [
+    {
+      "record_id": "military:bw_marico",
+      "name_zh": "德兰士瓦马里科队破坏洛巴齐以北铁路",
+      "date": "1899-10-13",
+      "organization_id": "organization:zar_marico_commando",
+      "scope_zh": "斯瓦特部越界，次日占洛巴齐，15日获勒斯滕堡队增援后沿线北进。",
+      "source_ids": [
+        "bwroll"
+      ]
+    },
+    {
+      "record_id": "military:bw_powerful",
+      "name_zh": "罗得西亚方面装甲列车交战",
+      "date": "1899-10-18",
+      "organization_id": "organization:zar_marico_commando",
+      "scope_zh": "斯瓦特部在洛巴齐以北遭对方卢埃林指挥的 HM Powerful 装甲列车攻击。列车装备及指挥人均属交战对方，非马里科队，列车不作海军舰船。",
+      "source_ids": [
+        "bwroll"
+      ],
+      "opposing_equipment_original": [
+        "HM Powerful",
+        "Maxim gun",
+        "7-pounder"
+      ]
+    },
+    {
+      "record_id": "military:bw_rustenburg",
+      "name_zh": "勒斯滕堡队加强鳄鱼潭以南阵地",
+      "date": "1899-11-30",
+      "organization_id": "organization:zar_rustenburg_commando",
+      "scope_zh": "锡普策山脊在德兰士瓦一侧。自马弗京增援者带来火炮。后续侦察估数不作当日点名。",
+      "source_ids": [
+        "bwroll"
+      ]
+    },
+    {
+      "record_id": "military:bw_plumer",
+      "name_zh": "普卢默部从图利堡方向南下",
+      "date": "1899-12",
+      "organization_id": "organization:zw_rhodesia_regiment_1899",
+      "scope_zh": "12月下旬向南解援马弗京。此前曾在图利堡驻守。",
+      "source_ids": [
+        "bwroll"
+      ],
+      "commander_id": "person:historical_herbert_plumer"
+    },
+    {
+      "record_id": "military:bw_gaberones",
+      "name_zh": "罗得西亚团主力抵加贝罗内斯",
+      "date": "1900-01-14",
+      "organization_id": "organization:zw_rhodesia_regiment_1899",
+      "scope_zh": "12日两列装甲列车与试图破坏车站北面桥梁的布尔巡逻队接触，14日该团主力才抵驻地。",
+      "source_ids": [
+        "bwroll"
+      ],
+      "commander_id": "person:historical_herbert_plumer"
+    }
+  ]
+}
