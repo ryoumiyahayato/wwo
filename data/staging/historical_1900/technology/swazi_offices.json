@@ -1,0 +1,24 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "sak": "https://samilitaryhistory.org/vol113hj.html"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。goth1090 为1900年法文哥达印1090页。该页仍列布努和兄弟继承预期，与战后所见不同。官署按撤离前名册列职，战时留守另记，民团隶共和国，英方警站只按交战方收录。",
+  "records": [
+    {
+      "record_id": "technology:sz_maxim",
+      "name_zh": "警队使用马克沁机枪",
+      "date": "1899-09-27",
+      "stage": "training_use",
+      "organization_ids": [
+        "organization:sz_police"
+      ],
+      "scope_zh": "演练实有其事，未见当日机枪总数，未将1898年外来炮兵携入的四挺计入警队。",
+      "source_ids": [
+        "sak"
+      ]
+    }
+  ]
+}

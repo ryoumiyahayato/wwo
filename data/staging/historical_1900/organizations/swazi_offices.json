@@ -1,0 +1,121 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "hert": "https://archive.org/details/mapofafricabytr01hert/page/255/mode/1up",
+    "goth1090": "https://archive.org/details/almanachdegotha00unse_81/page/n1127/mode/1up",
+    "g90": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=107",
+    "g115": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=132",
+    "sak": "https://samilitaryhistory.org/vol113hj.html",
+    "g94": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=111",
+    "g95": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=112",
+    "g92": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=109",
+    "g93": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=110",
+    "g116": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=133",
+    "g184": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=201",
+    "g111": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=128",
+    "sxam": "https://www.library.uneswa.ac.sz/pastpapers/quest/huma/his/2016/h626m2016.pdf"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。goth1090 为1900年法文哥达印1090页。该页仍列布努和兄弟继承预期，与战后所见不同。官署按撤离前名册列职，战时留守另记，民团隶共和国，英方警站只按交战方收录。",
+  "organizations": [
+    {
+      "organization_id": "organization:sz_special_commission",
+      "name_zh": "南非共和国驻斯威士兰专员署",
+      "name_original": "Special Commissioner",
+      "kind": "territorial_administration",
+      "source_ids": [
+        "hert",
+        "goth1090",
+        "g90",
+        "g115",
+        "sak"
+      ],
+      "seat_original": "Bremersdorp",
+      "scope_zh": "共和国战前主事机关。克罗赫主管，哥达列秘书及文职，10月停办公务后未以年鉴名单推定当地全员在署。条约权限、实际撤离、王廷接管各有时间。",
+      "earlier_head": "person:historical_sz_krogh",
+      "status": "withdrawn_at_opening"
+    },
+    {
+      "organization_id": "organization:sz_supreme_court",
+      "name_zh": "斯威士兰高等法院",
+      "name_original": "Haute Cour de justice",
+      "kind": "territorial_court",
+      "source_ids": [
+        "goth1090",
+        "g94",
+        "g95"
+      ],
+      "scope_zh": "年鉴称管白人定居者诉讼，列登记官 P. S. Steyn。治安法官另列五处。Gillis 关于宗博泽无特定辖地的职务描述是较早的安排，不据此将其与每位后任法官的驻地合并。",
+      "status": "prewar_roster"
+    },
+    {
+      "organization_id": "organization:sz_post_telegraph",
+      "name_zh": "斯威士兰邮电处",
+      "name_original": "Postes et télégr.",
+      "kind": "postal_and_telegraph_service",
+      "source_ids": [
+        "goth1090",
+        "sak"
+      ],
+      "parent_organization_id": "organization:sz_special_commission",
+      "scope_zh": "年鉴在专员系统下列邮电业务；战时停办公务，未见元旦各站通信时刻。",
+      "status": "prewar_roster"
+    },
+    {
+      "organization_id": "organization:uk_swaziland_consulate",
+      "name_zh": "英国驻斯威士兰领事馆",
+      "name_original": "British Consulate",
+      "kind": "consulate",
+      "source_ids": [
+        "goth1090",
+        "g92",
+        "g93",
+        "g116",
+        "g184"
+      ],
+      "scope_zh": "英方领事代表。永久领事约翰内斯·斯穆茨接续早先代理，战时撤往开普，保留对王廷通信。",
+      "consul_id": "person:historical_sz_johannes_smuts",
+      "status": "evacuated"
+    },
+    {
+      "organization_id": "organization:sz_police",
+      "name_zh": "南非共和国斯威士兰警察队",
+      "name_original": "Swaziland Police",
+      "kind": "police_force",
+      "source_ids": [
+        "goth1090",
+        "g111",
+        "sak"
+      ],
+      "scope_zh": "布尔政府辖警队。1898年危机扩员，1899年参与动员后撤离，不是王廷卫队。",
+      "earlier_commander": "person:historical_sz_christiaan_botha",
+      "status": "withdrawn_at_opening"
+    },
+    {
+      "organization_id": "organization:za_swaziland_commando",
+      "name_zh": "南非共和国斯威士兰民团",
+      "name_original": "Swaziland Commando",
+      "kind": "commando",
+      "source_ids": [
+        "sak",
+        "sxam"
+      ],
+      "scope_zh": "共和国动员的布尔市民武装，不能按地名算作布努的战团。1899年10月由克里斯蒂安·博塔指挥，后转往纳塔尔。",
+      "documented_commander": "person:historical_sz_christiaan_botha"
+    },
+    {
+      "organization_id": "organization:sz_kwaliweni",
+      "name_zh": "夸利韦尼警站",
+      "name_original": "Kwaliweni police post",
+      "kind": "police_post",
+      "source_ids": [
+        "sak",
+        "sxam"
+      ],
+      "scope_zh": "英方边区警站，1899年10月遇袭后撤往恩瓜武马。不得列为共和国在斯威士兰的驻军。",
+      "status": "destroyed_1899",
+      "jurisdiction_original": "Zululand"
+    }
+  ]
+}

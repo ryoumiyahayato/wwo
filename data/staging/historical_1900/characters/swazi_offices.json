@@ -1,0 +1,196 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "g90": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=107",
+    "g115": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=132",
+    "goth1090": "https://archive.org/details/almanachdegotha00unse_81/page/n1127/mode/1up",
+    "sak": "https://samilitaryhistory.org/vol113hj.html",
+    "g92": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=109",
+    "g93": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=110",
+    "g184": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=201",
+    "g116": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=133",
+    "g119": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=136",
+    "g186": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=203",
+    "zcb": "https://en.wikipedia.org/wiki/Christiaan_Botha",
+    "g95": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=112"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。goth1090 为1900年法文哥达印1090页。该页仍列布努和兄弟继承预期，与战后所见不同。官署按撤离前名册列职，战时留守另记，民团隶共和国，英方警站只按交战方收录。",
+  "people": [
+    {
+      "person_id": "person:historical_sz_krogh",
+      "name_zh": "约翰内斯·克罗赫",
+      "name_original": "Johannes Krogh",
+      "opening_office": null,
+      "career_to_opening_zh": "1895年南非共和国接掌行政后任特别专员。1899年9月主持政府新楼奠基，10月4日发布撤离通知，撤往贝尔斯科普。",
+      "source_ids": [
+        "g90",
+        "g115",
+        "goth1090",
+        "sak"
+      ],
+      "aliases": [
+        "J. C. Krogh"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_special_commission",
+          "title_zh": "特别专员",
+          "title_original": "Special Commissioner"
+        }
+      ],
+      "later_history_zh": "1900年2月4日到宗博泽赠牛。战时后来加入共和国行营行政委员会，参与弗里尼欣谈判，不把后任职务提前。"
+    },
+    {
+      "person_id": "person:historical_sz_johannes_smuts",
+      "name_zh": "约翰内斯·斯穆茨",
+      "name_original": "Johannes Smuts",
+      "opening_office": {
+        "organization_id": "organization:uk_swaziland_consulate",
+        "title_zh": "英国领事",
+        "title_original": "British Consul"
+      },
+      "career_to_opening_zh": "开普荷裔，1895年英国就其任领事一事往复通信。赴任后与王室会议交涉。战争中途经营地撤往开普敦。",
+      "source_ids": [
+        "g92",
+        "g93",
+        "g184",
+        "g116",
+        "g119",
+        "g186",
+        "goth1090",
+        "sak"
+      ],
+      "identity_scope_zh": "王廷来函仍以领事相称，本人已离驻地。年鉴同书还将共和国国家检察长缩写成 J. Smuts，后者另为 Jan Smuts。",
+      "later_history_zh": "1900年1月24日王廷致信报告布努死讯。年内谋求回驻未成。"
+    },
+    {
+      "person_id": "person:historical_sz_christiaan_botha",
+      "name_zh": "克里斯蒂安·博塔",
+      "name_original": "Christiaan Botha",
+      "opening_office": {
+        "organization_id": "organization:za_swaziland_commando",
+        "title_zh": "民团指挥官",
+        "title_original": "Commandant"
+      },
+      "career_to_opening_zh": "路易斯·博塔的弟弟。1898年任警队指挥官。1899年10月率布尔民团向夸利韦尼进军。",
+      "source_ids": [
+        "zcb",
+        "goth1090",
+        "sak"
+      ],
+      "birth_date": "1864-10-06",
+      "death_date": "1902-10-29",
+      "aliases": [
+        "Chris Botha",
+        "C. Botha"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_police",
+          "title_zh": "警队指挥官",
+          "title_original": "Commandant"
+        }
+      ],
+      "later_history_zh": "奥珀曼其后接任。博塔后升副总司令，参加弗里尼欣谈判。"
+    },
+    {
+      "person_id": "person:historical_sz_jd_opperman",
+      "name_zh": "J.D.奥珀曼",
+      "name_original": "J. D. Opperman",
+      "opening_office": null,
+      "career_to_opening_zh": "警队军士，兼任斯威士兰地区动员区军官。1899年9月25日向法庭聚会的布尔市民解释局势，两日后经手配发枪弹。",
+      "source_ids": [
+        "sak"
+      ],
+      "death_date": "1902-01-04",
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_police",
+          "title_zh": "军士",
+          "title_original": "Sergeant"
+        },
+        {
+          "organization_id": "organization:za_swaziland_commando",
+          "title_zh": "动员区军官",
+          "title_original": "field cornet"
+        }
+      ],
+      "later_history_zh": "博塔之后任民团指挥官，后升副总司令，在班克科普阵亡。"
+    },
+    {
+      "person_id": "person:historical_sz_tenbergen",
+      "name_zh": "P.F.滕贝亨",
+      "name_original": "P. F. de B Tenbergen",
+      "opening_office": null,
+      "career_to_opening_zh": "战前任地方长官，1899年9月25日在布雷默斯多普法庭宣读茹贝尔来信。",
+      "source_ids": [
+        "sak"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_special_commission",
+          "title_zh": "地方长官",
+          "title_original": "landdrost"
+        }
+      ],
+      "later_history_zh": "战争期间被俘后送往百慕大。"
+    },
+    {
+      "person_id": "person:historical_sz_jj_ferreira",
+      "name_zh": "J.J.费雷拉",
+      "name_original": "J. J. Ferreira",
+      "opening_office": null,
+      "career_to_opening_zh": "1895年起任姆夸奎尼治安法官。1899年10月随共和国民团行动，未据此列为民团指挥。",
+      "source_ids": [
+        "sak",
+        "g95"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_special_commission",
+          "title_zh": "治安法官",
+          "title_original": "vrederechter"
+        }
+      ],
+      "associated_force": "organization:za_swaziland_commando"
+    },
+    {
+      "person_id": "person:historical_sz_wac_emmett",
+      "name_zh": "W.A.C.埃米特",
+      "name_original": "W. A. C. Emmett",
+      "opening_office": null,
+      "career_to_opening_zh": "姆巴巴内治安法官。撤离期间将家人送往埃尔默洛。",
+      "source_ids": [
+        "sak"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_special_commission",
+          "title_zh": "治安法官",
+          "title_original": "vrederechter"
+        }
+      ],
+      "later_history_zh": "1901年4月转任皮特雷蒂夫地方长官，后被俘送往百慕大。"
+    },
+    {
+      "person_id": "person:historical_sz_vm_stewart",
+      "name_zh": "V.M.斯图尔特",
+      "name_original": "V. M. Stewart",
+      "opening_office": null,
+      "career_to_opening_zh": "施瓦布商行布雷默斯多普分号经理，获准留驻兼代理地方官并向共和国报告事态。1899年12月报告布努去世。",
+      "source_ids": [
+        "sak"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_special_commission",
+          "title_zh": "代理地方官",
+          "title_original": "acting magistrate"
+        }
+      ],
+      "identity_scope_zh": "特许留驻不表示战前行政机关照常办公。"
+    }
+  ]
+}

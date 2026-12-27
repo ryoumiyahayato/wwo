@@ -673,3 +673,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [Gillis 印186注30](https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=203)据王廷署函记布努12月11日卒。[Jones 战时研究](https://samilitaryhistory.org/vol113hj.html)写作10日夜，同时记19日已有顾问报丧。[纪念公园所述](https://web.archive.org/web/20150302103153/http://www.sntc.org.sz/cultural/sobhuza.asp)幼儿获选与1921年12月22日移交政务是两个阶段。王廷署名的议事会未逐人指认为利科科成员。
 
 正式 `events_1900.json` 修订 `zombodze_gift` 的背景及标题所用亲属称谓，依据 Jones 的 Swazi diplomacy 段。去除交易处理说明，区分克罗赫与格罗布勒两次赠牛。选项 `refusal` 仍带记账提示，单记此处，未动选项及互动资料。
+
+### C75　战前官署、撤离和民团
+
+`swazi_offices.json` 五表增7个组织键、8份人物档案、6事件、6军警记录、1项机枪使用证据。累计1336键，主体733、附属与场所513、其他90。人物835，技术499，事件490，军事284。
+
+[1900年哥达印1090](https://archive.org/details/almanachdegotha00unse_81/page/n1127/mode/1up)仍列布努及战前职官，[Jones](https://samilitaryhistory.org/vol113hj.html)载1899年10月3日官署停办和4日撤离通告。将驻地专员署、法院、警队和共和国民团列主体，邮电处、英方领事馆及边区交战警站列分支。后者仅据交战地关联。英国领事 Johannes Smuts 与共和国国家检察长 Jan Smuts 各有其人。1898年警队扩员、1899年演练和战时民团人数各有时点，未推算元旦兵额。

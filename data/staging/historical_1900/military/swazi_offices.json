@@ -1,0 +1,86 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "sak": "https://samilitaryhistory.org/vol113hj.html",
+    "sxam": "https://www.library.uneswa.ac.sz/pastpapers/quest/huma/his/2016/h626m2016.pdf",
+    "g116": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=133"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。goth1090 为1900年法文哥达印1090页。该页仍列布努和兄弟继承预期，与战后所见不同。官署按撤离前名册列职，战时留守另记，民团隶共和国，英方警站只按交战方收录。",
+  "records": [
+    {
+      "record_id": "military:sz_strength",
+      "name_zh": "危机时警队扩编",
+      "date": "1898",
+      "organization_id": "organization:sz_police",
+      "scope_zh": "警队由89增至120人。1898年当次扩编，不作元旦在地兵数。",
+      "source_ids": [
+        "sak"
+      ],
+      "commander_id": "person:historical_sz_christiaan_botha"
+    },
+    {
+      "record_id": "military:sz_arming",
+      "name_zh": "布雷默斯多普动员",
+      "date": "1899-09-27",
+      "organization_id": "organization:sz_police",
+      "scope_zh": "警队进行马克沁射击演练，奥珀曼另向布尔市民配发枪弹。",
+      "source_ids": [
+        "sak"
+      ],
+      "person_ids": [
+        "person:historical_sz_jd_opperman"
+      ]
+    },
+    {
+      "record_id": "military:sz_kwaliweni",
+      "name_zh": "布尔民团进攻夸利韦尼",
+      "date": "1899-10-28",
+      "organization_id": "organization:za_swaziland_commando",
+      "scope_zh": "约200名共和国市民分队行动，攻击英方警站。后续转向恩瓜武马，不能把200人复计两次。",
+      "source_ids": [
+        "sak",
+        "sxam"
+      ],
+      "opposing_organization_id": "organization:sz_kwaliweni",
+      "commander_id": "person:historical_sz_christiaan_botha"
+    },
+    {
+      "record_id": "military:sz_kwaliweni_retreat",
+      "name_zh": "警站守军撤离",
+      "date": "1899-10-28",
+      "organization_id": "organization:sz_kwaliweni",
+      "scope_zh": "英方两名骑警与祖鲁兰警队一名军士及十七人撤向恩瓜武马。同篇另列恩瓜武马警队25人，未合计。",
+      "source_ids": [
+        "sak",
+        "sxam"
+      ],
+      "opposing_organization_id": "organization:za_swaziland_commando"
+    },
+    {
+      "record_id": "military:sz_regiments",
+      "name_zh": "王廷约束战团",
+      "date": "1899_war_to_bhunu_death",
+      "organization_id": "organization:sz_royal_court",
+      "scope_zh": "王廷限制战团参战，布努部属据报看守布雷默斯多普官署。未将战前征集能力推定为外派部队。",
+      "source_ids": [
+        "g116"
+      ],
+      "person_ids": [
+        "person:historical_sz_bhunu"
+      ]
+    },
+    {
+      "record_id": "military:sz_thukela",
+      "name_zh": "民团南调",
+      "date": "1900-01",
+      "organization_id": "organization:za_swaziland_commando",
+      "scope_zh": "共和国将部队调向图盖拉河上游。仅知月份，未定元旦已调离。",
+      "source_ids": [
+        "sak"
+      ],
+      "opening_status": "month_only"
+    }
+  ]
+}

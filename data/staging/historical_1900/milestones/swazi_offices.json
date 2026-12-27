@@ -1,0 +1,115 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "sak": "https://samilitaryhistory.org/vol113hj.html",
+    "hert": "https://archive.org/details/mapofafricabytr01hert/page/255/mode/1up",
+    "g114": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=131",
+    "g115": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=132",
+    "g186": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=203"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。goth1090 为1900年法文哥达印1090页。该页仍列布努和兄弟继承预期，与战后所见不同。官署按撤离前名册列职，战时留守另记，民团隶共和国，英方警站只按交战方收录。",
+  "records": [
+    {
+      "record_id": "history:sz_recognition",
+      "name_zh": "共和国代表赴恩卡尼尼",
+      "date": "1895-03-15",
+      "organization_ids": [
+        "organization:sz_royal_court",
+        "organization:sz_special_commission"
+      ],
+      "scope_zh": "茹贝尔、副总统斯米特一行承认布努的王位。此前王室内部推举与对外承认分列。",
+      "source_ids": [
+        "sak",
+        "hert"
+      ],
+      "person_ids": [
+        "person:historical_sz_bhunu"
+      ],
+      "related_person_id": "person:historical_piet_joubert"
+    },
+    {
+      "record_id": "history:sz_foundation",
+      "name_zh": "新官署奠基",
+      "date": "1899-09-18",
+      "organization_ids": [
+        "organization:sz_special_commission"
+      ],
+      "scope_zh": "克罗赫在布雷默斯多普主持奠基，未据此确认已完工。",
+      "source_ids": [
+        "sak"
+      ],
+      "person_ids": [
+        "person:historical_sz_krogh"
+      ]
+    },
+    {
+      "record_id": "history:sz_meeting",
+      "name_zh": "布雷默斯多普法庭集会",
+      "date": "1899-09-25",
+      "organization_ids": [
+        "organization:sz_special_commission",
+        "organization:sz_police"
+      ],
+      "scope_zh": "滕贝亨宣读茹贝尔告布努信，奥珀曼解释撤离形势。与10月9日档案另记。",
+      "source_ids": [
+        "sak"
+      ],
+      "person_ids": [
+        "person:historical_sz_jd_opperman",
+        "person:historical_sz_tenbergen"
+      ],
+      "related_person_id": "person:historical_piet_joubert"
+    },
+    {
+      "record_id": "history:sz_suspension",
+      "name_zh": "官署停办公务",
+      "date": "1899-10-03",
+      "organization_ids": [
+        "organization:sz_special_commission"
+      ],
+      "scope_zh": "前一日有关迁署的消息仍属传言，次日正式停办公务。",
+      "source_ids": [
+        "sak"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:sz_evacuation",
+      "name_zh": "专员发出撤离通告",
+      "date": "1899-10-04",
+      "organization_ids": [
+        "organization:sz_special_commission"
+      ],
+      "scope_zh": "通知白人居民离境，获征召服役的共和国市民除外。另有获准留下的代理人。",
+      "source_ids": [
+        "sak",
+        "g114"
+      ],
+      "person_ids": [
+        "person:historical_sz_krogh",
+        "person:historical_sz_vm_stewart"
+      ]
+    },
+    {
+      "record_id": "history:sz_joubert_message",
+      "name_zh": "茹贝尔交托战时地方秩序",
+      "date": "1899-10-09",
+      "organization_ids": [
+        "organization:sz_special_commission",
+        "organization:sz_royal_court"
+      ],
+      "scope_zh": "Gillis 据 CO879/57/573 No.59 附件六记日期。嘱布努照看留存财物、避免参战，未据此认定1894年条约正式废止。",
+      "source_ids": [
+        "g115",
+        "g186",
+        "hert"
+      ],
+      "person_ids": [
+        "person:historical_sz_bhunu"
+      ],
+      "related_person_id": "person:historical_piet_joubert"
+    }
+  ]
+}
