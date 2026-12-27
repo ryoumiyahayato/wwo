@@ -3,14 +3,16 @@
   "use": "historical_reference_only",
   "task_id": "cshapes_gw_850",
   "reference_scope_zh": "编目、历法核对与文献整理按实际工作归属。",
-  "source_notes_zh": "nt加数字为Notulen合订本扫描页索引。第37卷1899年会务1900年印，nt429起为附录XXIII。第38卷1900年会务1901年印，nt792起为附录XX。d547与d548是1900年Directory & Chronicle页码。",
+  "source_notes_zh": "nt加数字为Notulen合订本扫描页索引。第37卷1899年会务1900年印，nt429起为附录XXIII。第38卷1900年会务1901年印，nt792起为附录XX。d547与d548是1900年Directory & Chronicle页码。kv100为荷印1900年报告第100页，kv01为1901年东印度卷Oudheidkunde及前节。",
   "sources": {
     "hbr": "https://www.dbnl.org/tekst/_jaa003190601_01/_jaa003190601_01_0012.htm",
     "nt429": "https://archive.org/details/notulenvandealg14indogoog/page/n429/mode/1up",
     "nt113": "https://archive.org/details/notulenvandealg14indogoog/page/n113/mode/1up",
     "nt271": "https://archive.org/details/notulenvandealg14indogoog/page/n271/mode/1up",
     "nt272": "https://archive.org/details/notulenvandealg14indogoog/page/n272/mode/1up",
-    "nt273": "https://archive.org/details/notulenvandealg14indogoog/page/n273/mode/1up"
+    "nt273": "https://archive.org/details/notulenvandealg14indogoog/page/n273/mode/1up",
+    "kv100": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n107/mode/1up",
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901"
   },
   "records": [
     {
@@ -60,9 +62,11 @@
       "person_ids": [
         "person:historical_jla_brandes"
       ],
-      "scope_zh": "范德图克编纂遗稿，布兰德斯整理印行。第一卷1897、第二卷1899，第三卷1901。未据编者职务把原编撰归于学会。",
+      "scope_zh": "范德图克编纂遗稿，布兰德斯整理印行。第一卷1897，第二卷据年报1899年末由巴达维亚官印厂出版。第三卷据1901年报告为1900年末问世，传记作1901年。未将原编撰归于学会。",
       "source_ids": [
-        "hbr"
+        "hbr",
+        "kv100",
+        "kv01"
       ]
     }
   ]

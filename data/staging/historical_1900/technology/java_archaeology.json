@@ -1,0 +1,196 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "实地测绘、拍摄、制版、出版及管道建成与炼油投产的时间分别处理。",
+  "source_notes_zh": "w8、w5、w9、w1为格罗内曼1888、1895、1899及1901年著述。kv98、kv99、kv01检索东印度卷Oudheidkunde，kv100、kv101、kv171为1900年报告印刷页，kv_oil为其矿业附表。nt为学会会议录扫描页索引。",
+  "sources": {
+    "w1": "https://archive.org/details/hinduruinsplain00gron",
+    "ace": "https://nl.wikipedia.org/wiki/Kassian_Cephas",
+    "eac": "https://en.wikipedia.org/wiki/Kassian_Cephas",
+    "ceag": "https://hdl.handle.net/10020/cifa2002r40",
+    "w8": "https://archive.org/details/gri_33125012279960",
+    "w5": "https://archive.org/details/gri_33125010084040",
+    "ij": "https://nl.wikipedia.org/wiki/Jan_Willem_IJzerman",
+    "kv_oil": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n606/mode/1up",
+    "ijp": "https://parlement.com/node/18479",
+    "kv171": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n178/mode/1up",
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901"
+  },
+  "records": [
+    {
+      "record_id": "history:id_kalasan_plan",
+      "name_zh": "卡拉桑寺平面复原",
+      "stage": "survey_and_reconstruction",
+      "organization_ids": [
+        "organization:id_staatsspoorwegen",
+        "organization:id_yogyakarta_archaeology"
+      ],
+      "person_ids": [
+        "person:historical_jan_willem_ijzerman",
+        "person:historical_jb_hupenet",
+        "person:historical_l_melville"
+      ],
+      "scope_zh": "格罗内曼1901年英文版第5页追述，1886年工程师与绘图员利用残存构件复原寺庙平面，1891年见刊。图纸重建不代表现场重建。",
+      "source_ids": [
+        "w1"
+      ]
+    },
+    {
+      "record_id": "history:id_cephas_studio",
+      "name_zh": "日惹宫廷肖像摄影",
+      "stage": "professional_application",
+      "organization_ids": [
+        "organization:id_cephas_studio",
+        "organization:id_yogyakarta_kraton"
+      ],
+      "person_ids": [
+        "person:historical_kassian_cephas"
+      ],
+      "scope_zh": "约1871年起从事宫廷人像摄影。王廷培训委托、个人职业和家庭经营分别记录。",
+      "source_ids": [
+        "ace",
+        "eac"
+      ]
+    },
+    {
+      "record_id": "history:id_cephas_albumen",
+      "name_zh": "古迹照片的蛋白相纸印相",
+      "stage": "documented_prints",
+      "organization_ids": [
+        "organization:id_cephas_studio",
+        "organization:id_borobudur"
+      ],
+      "person_ids": [
+        "person:historical_kassian_cephas"
+      ],
+      "scope_zh": "Getty藏品2002.R.40著录婆罗浮屠及普兰巴南一带蛋白照片18张，年代范围1872至1896。馆藏不代表全部作品或底片数。",
+      "source_ids": [
+        "ceag"
+      ]
+    },
+    {
+      "record_id": "history:id_cephas_collotype",
+      "name_zh": "爪哇宫廷舞蹈摄影与珂罗版复制",
+      "stage": "published_reproduction",
+      "organization_ids": [
+        "organization:id_yogyakarta_kraton"
+      ],
+      "person_ids": [
+        "person:historical_isaac_groneman",
+        "person:historical_kassian_cephas",
+        "person:historical_hamengkubuwana_vii"
+      ],
+      "scope_zh": "《In den kĕdáton》由莱顿E. J. Brill于1888年刊行，记录王室器用及舞蹈。传记记16幅珂罗版，苏丹准许拍摄，未把制版工场归给摄影者。",
+      "source_ids": [
+        "w8",
+        "eac"
+      ]
+    },
+    {
+      "record_id": "history:id_cephas_exposure",
+      "name_zh": "庆典慢速曝光与队列摄影",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:nl_kitlv",
+        "organization:id_yogyakarta_kraton"
+      ],
+      "person_ids": [
+        "person:historical_isaac_groneman",
+        "person:historical_kassian_cephas",
+        "person:historical_hamengkubuwana_vii",
+        "person:historical_paku_alam_v"
+      ],
+      "scope_zh": "《De garĕbĕg’s》第83至84页图XI、XII。较早照片拍摄时尚无瞬时摄影器材，需请苏丹短暂停步，舞动中的仪仗兵未能摄入。另一张可见帕库阿拉姆五世。",
+      "source_ids": [
+        "w5"
+      ]
+    },
+    {
+      "record_id": "history:id_cephas_drawings",
+      "name_zh": "普兰巴南寺群摄影与制图",
+      "stage": "field_documentation",
+      "organization_ids": [
+        "organization:id_yogyakarta_archaeology",
+        "organization:id_cephas_studio",
+        "organization:nl_kitlv"
+      ],
+      "person_ids": [
+        "person:historical_isaac_groneman",
+        "person:historical_kassian_cephas",
+        "person:historical_sem_cephas"
+      ],
+      "scope_zh": "1889年后由塞法斯摄影、森协助测绘，格罗内曼1891年送稿，1893年出版。62幅珂罗版是出版数量。",
+      "source_ids": [
+        "eac"
+      ]
+    },
+    {
+      "record_id": "history:id_cephas_base",
+      "name_zh": "婆罗浮屠基座浮雕摄影",
+      "stage": "field_documentation",
+      "organization_ids": [
+        "organization:id_yogyakarta_archaeology",
+        "organization:id_borobudur"
+      ],
+      "person_ids": [
+        "person:historical_kassian_cephas"
+      ],
+      "scope_zh": "1890至1891年摄影记录隐蔽基座，160段浮雕另有全景4张。文献指明使用明胶干版，不把数十年后出版的图集前置。",
+      "source_ids": [
+        "ij",
+        "eac"
+      ]
+    },
+    {
+      "record_id": "history:id_moeara_pipeline",
+      "name_zh": "穆阿拉埃尼姆原油管道",
+      "stage": "completed_link",
+      "organization_ids": [
+        "organization:nl_moeara_enim",
+        "organization:id_moeara_pladjoe_refinery"
+      ],
+      "person_ids": [
+        "person:historical_jan_willem_ijzerman"
+      ],
+      "scope_zh": "1899年末通至穆阿拉普拉朱。巴巴特油田的泵站与管道至次年报告时仍误期。公司经理只关联经营管理。",
+      "source_ids": [
+        "kv_oil",
+        "ijp"
+      ]
+    },
+    {
+      "record_id": "history:id_pladjoe_refining",
+      "name_zh": "穆阿拉普拉朱炼制灯油",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:nl_moeara_enim",
+        "organization:id_moeara_pladjoe_refinery"
+      ],
+      "person_ids": [
+        "person:historical_jan_willem_ijzerman"
+      ],
+      "scope_zh": "1899年已有原油，炼厂至1900年1月才投产，随后逐步解决炼制问题。与1898年11月已运行的另一公司厂区分。",
+      "source_ids": [
+        "kv171",
+        "kv_oil",
+        "ijp"
+      ]
+    },
+    {
+      "record_id": "history:id_java_casts",
+      "name_zh": "古迹影像与石膏翻模计划",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:id_java_madura_antiquities_commission"
+      ],
+      "person_ids": [
+        "person:historical_jla_brandes"
+      ],
+      "scope_zh": "1901年委员会获派建筑和考古描述、补绘或摄影、石膏翻模和保护建议任务，不据委任认定已经完成。",
+      "source_ids": [
+        "kv01"
+      ]
+    }
+  ]
+}

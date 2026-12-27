@@ -427,3 +427,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 正式社会组织沿 `civic_batavia_genootschap` 更新简介和两项出处，复工以来累计修订13处。理事名册、会务骨干和全体会籍不宜混同。四份 `batavia_genootschap.json` 资料列目录12键，包括正式学会一键、司法机关两键、馆藏六键、出版物三键，新增人物15、技术与学术实践3、沿革7。累计目录817键，主体474、附属和场所282、网络及其他61。人物610键、技术384、沿革318。
 
 [1899年12月31日名册附录XXIII](https://archive.org/details/notulenvandealg14indogoog/page/n429/mode/1up)全录九名理事。[1900年12月31日附录XX](https://archive.org/details/notulenvandealg14indogoog/page/n792/mode/1up)已换副会长、学报编辑并增手稿保管职位。两卷合订，分别在次年印行。[《荷兰传记辞典》阿本达农条](https://resources.huygens.knaw.nl/bwn1880-2000/lemmata/bwn3/abendanon)区分高院法官与1900年3月以后教育主管职务。[布兰德斯传](https://www.dbnl.org/tekst/_jaa003190601_01/_jaa003190601_01_0012.htm)另记返爪哇后引入莱顿图书编目法。
+
+### C35　日惹宫廷摄影、古迹调查与铁路工程人员
+
+`java_archaeology.json` 四表列目录11键，包括6个既设主体、2处设施、1座遗迹及2个后设委员会，后两类共3键计入其他。新增6人、技术10、沿革10。沿原键补 `characters/batavia_genootschap.json` 布兰德斯与范龙克尔的职务、`technology/batavia_genootschap.json` 词典卷次。第三卷年报记1900年末，传记记1901年，两说均晚于开局。
+
+[格罗内曼1895年庆典图册序言及第83至84页](https://archive.org/details/gri_33125010084040)可辨塞法斯受苏丹许可摄影、序写于1888年及队列暂驻的缘由。 [Getty档案2002.R.40](https://hdl.handle.net/10020/cifa2002r40)的18张蛋白照片不是底片或浮雕总数。[1899年10月会报](https://archive.org/details/notulenvandealg14indogoog/page/n210/mode/1up)与[格罗内曼1901年英文版第70页](https://archive.org/details/hinduruinsplain00gron)均区分博览会委托与日惹学会任务。
+
+[艾泽尔曼传记](https://parlement.com/node/18479)与[矿业附表](https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n606/mode/1up)串联国铁、考古及石油公司。穆阿拉埃尼姆管道已成而穆阿拉普拉朱炼厂尚未投产，上游巴巴特的泵站、管线进度另记。

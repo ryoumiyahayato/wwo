@@ -1,0 +1,151 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "摄影师父子、侍医和铁路工程人员按实际职务关联。后出回忆与当年报告对照。",
+  "source_notes_zh": "w8、w5、w9、w1为格罗内曼1888、1895、1899及1901年著述。kv98、kv99、kv01检索东印度卷Oudheidkunde，kv100、kv101、kv171为1900年报告印刷页，kv_oil为其矿业附表。nt为学会会议录扫描页索引。",
+  "sources": {
+    "nt431": "https://archive.org/details/notulenvandealg14indogoog/page/n431/mode/1up",
+    "eac": "https://en.wikipedia.org/wiki/Kassian_Cephas",
+    "ace": "https://nl.wikipedia.org/wiki/Kassian_Cephas",
+    "ceag": "https://hdl.handle.net/10020/cifa2002r40",
+    "cea": "https://doi.org/10.3406/arch.1981.1669",
+    "w5": "https://archive.org/details/gri_33125010084040",
+    "w9": "https://archive.org/details/dewajangorangpr00buwogoog",
+    "agr": "https://nl.wikipedia.org/wiki/Isaac_Groneman",
+    "w8": "https://archive.org/details/gri_33125012279960",
+    "kv98": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1898",
+    "nt227": "https://archive.org/details/notulenvandealg14indogoog/page/n227/mode/1up",
+    "nt228": "https://archive.org/details/notulenvandealg14indogoog/page/n228/mode/1up",
+    "w1": "https://archive.org/details/hinduruinsplain00gron",
+    "ijp": "https://parlement.com/node/18479",
+    "ij": "https://nl.wikipedia.org/wiki/Jan_Willem_IJzerman",
+    "nt210": "https://archive.org/details/notulenvandealg14indogoog/page/n210/mode/1up"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_kassian_cephas",
+      "name_zh": "卡西安·塞法斯",
+      "name_original": "Kassian Cephas",
+      "related_organization_ids": [
+        "organization:id_cephas_studio",
+        "organization:id_yogyakarta_kraton",
+        "organization:id_yogyakarta_archaeology",
+        "organization:civic_batavia_genootschap",
+        "organization:nl_kitlv"
+      ],
+      "career_to_opening_zh": "父Kartodrono，母Minah。少年受教于传教士Philips-Steven，1860年受洗。受哈孟古布沃诺六世支持，师从宫廷摄影师Simon Willem Camerik。约1871年已任宫廷画师及摄影师。妻Dina Rakijah，长子森随父学艺。受托记录日惹宫廷和中爪哇古迹，1896年接受荷兰皇家东印度研究所会籍。1899年末为巴达维亚学会特别会员。",
+      "source_ids": [
+        "nt431",
+        "eac",
+        "ace",
+        "ceag",
+        "cea",
+        "w5",
+        "w9"
+      ],
+      "birthplace_original": "Jogjakarta",
+      "death_date": "1912-11-16",
+      "death_place_original": "Jogjakarta",
+      "variants_zh": "Getty藏品2002.R.40及英荷传记列1845年生，后两者给1月15日。Guillot 1981论文题列1844年。暂不定日。"
+    },
+    {
+      "person_id": "person:historical_sem_cephas",
+      "name_zh": "森·塞法斯",
+      "name_original": "Sem Kassian Cephas",
+      "related_organization_ids": [
+        "organization:id_cephas_studio"
+      ],
+      "career_to_opening_zh": "卡西安长子，随父学习摄影，普兰巴南遗址调查时承担建筑立面轮廓和平面图绘制。",
+      "source_ids": [
+        "eac",
+        "ace"
+      ],
+      "birth_year": 1870,
+      "death_date": "1918-03-20",
+      "later_zh": "父亲去世后继续经营照相业务。"
+    },
+    {
+      "person_id": "person:historical_isaac_groneman",
+      "name_zh": "伊萨克·格罗内曼",
+      "name_original": "Isaäc Groneman",
+      "related_organization_ids": [
+        "organization:id_yogyakarta_kraton",
+        "organization:id_yogyakarta_archaeology",
+        "organization:civic_batavia_genootschap",
+        "organization:nl_kitlv"
+      ],
+      "career_to_opening_zh": "父Johannes Casparus Theodorus Groneman，母Florentia Adriana Francina de Bruin。习医后在聚特芬和福尔登行医，1858年赴荷印，先居万隆，后定居日惹并任苏丹侍医。研究王室典礼和爪哇古迹，与塞法斯合作编印图册。日惹考古学会名誉会员、巴达维亚学会特别会员。",
+      "source_ids": [
+        "agr",
+        "w5",
+        "w8",
+        "w9",
+        "kv98",
+        "nt431",
+        "nt227",
+        "nt228",
+        "w1"
+      ],
+      "birth_date": "1832-08-15",
+      "birthplace_original": "Zutphen",
+      "death_date": "1912-12-02",
+      "death_place_original": "Jogjakarta",
+      "variants_zh": "荷文版著述及名册署J. Groneman。1901年英文版题名页署日惹考古学会名誉会长，未前推职期。",
+      "later_zh": "1901年普兰巴南古迹英文版见w1。"
+    },
+    {
+      "person_id": "person:historical_jan_willem_ijzerman",
+      "name_zh": "扬·威廉·艾泽尔曼",
+      "name_original": "Jan Willem IJzerman",
+      "related_organization_ids": [
+        "organization:id_yogyakarta_archaeology",
+        "organization:id_staatsspoorwegen",
+        "organization:nl_moeara_enim",
+        "organization:nl_knag"
+      ],
+      "career_to_opening_zh": "父阿里为蹄铁匠，母约翰娜·范马尔森。1870年任陆军工兵少尉，1874至1876年参加苏门答腊西岸煤田铁路选线，1876年转爪哇铁路，1881年升总工程师。日惹考古学会首任主席，1885年发现婆罗浮屠隐蔽基部。1887至1892年主管苏门答腊铁路建设，1897年创办石油公司并任经理。1899年任荷兰皇家地理学会主席，9月5日入阿姆斯特丹市议会。",
+      "source_ids": [
+        "ijp",
+        "ij",
+        "w1"
+      ],
+      "birth_date": "1851-04-09",
+      "birthplace_original": "Leerdam",
+      "death_date": "1932-10-10",
+      "death_place_original": "’s-Gravenhage",
+      "aliases": [
+        "J. W. Yzerman"
+      ],
+      "later_zh": "1904年结束石油公司经理任期，1905年首次进入荷兰议会下院。"
+    },
+    {
+      "person_id": "person:historical_jb_hupenet",
+      "name_zh": "许珀内特",
+      "name_original": "J. B. Hupenet",
+      "related_organization_ids": [
+        "organization:id_staatsspoorwegen",
+        "organization:id_yogyakarta_archaeology"
+      ],
+      "career_to_opening_zh": "铁路工程师、日惹考古学会成员。格罗内曼记其1886年参与卡拉桑寺平面复原。",
+      "source_ids": [
+        "w1"
+      ]
+    },
+    {
+      "person_id": "person:historical_l_melville",
+      "name_zh": "梅尔维尔",
+      "name_original": "L. Melville",
+      "related_organization_ids": [
+        "organization:id_staatsspoorwegen",
+        "organization:id_yogyakarta_archaeology"
+      ],
+      "career_to_opening_zh": "铁路绘图员。1886年参与卡拉桑寺测绘。后来受巴黎博览会筹办委员会委托在塞乌寺等地作业，1899年日惹学会声明不对该项发掘负责。",
+      "source_ids": [
+        "w1",
+        "nt210"
+      ],
+      "variants_zh": "会议记录作Lydie Melville。参与1886年学会测绘与后来的展览任务分开。"
+    }
+  ]
+}

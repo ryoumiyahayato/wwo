@@ -3,7 +3,7 @@
   "use": "historical_reference_only",
   "task_id": "cshapes_gw_850",
   "reference_scope_zh": "理事全录，另取爪哇王廷、司法、地方文稿和会务相关人物。关联会员并不表示受聘。",
-  "source_notes_zh": "nt加数字为Notulen合订本扫描页索引。第37卷1899年会务1900年印，nt429起为附录XXIII。第38卷1900年会务1901年印，nt792起为附录XX。d547与d548是1900年Directory & Chronicle页码。",
+  "source_notes_zh": "nt加数字为Notulen合订本扫描页索引。第37卷1899年会务1900年印，nt429起为附录XXIII。第38卷1900年会务1901年印，nt792起为附录XX。d547与d548是1900年Directory & Chronicle页码。kv100为荷印1900年报告第100页，kv01为1901年东印度卷Oudheidkunde及前节。",
   "sources": {
     "nt23": "https://archive.org/details/notulenvandealg14indogoog/page/n23/mode/1up",
     "nt197": "https://archive.org/details/notulenvandealg14indogoog/page/n197/mode/1up",
@@ -33,7 +33,9 @@
     "ys": "https://id.wikipedia.org/wiki/Pakubuwana_X",
     "nt432": "https://archive.org/details/notulenvandealg14indogoog/page/n432/mode/1up",
     "d548": "https://archive.org/details/directorychina1900/page/548/mode/1up",
-    "nt431": "https://archive.org/details/notulenvandealg14indogoog/page/n431/mode/1up"
+    "nt431": "https://archive.org/details/notulenvandealg14indogoog/page/n431/mode/1up",
+    "kv100": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n107/mode/1up",
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901"
   },
   "people": [
     {
@@ -106,12 +108,13 @@
         "ibr",
         "nt429",
         "nt575",
-        "nt234"
+        "nt234",
+        "kv01"
       ],
       "birth_date": "1857-01-13",
       "birthplace_original": "Rotterdam",
       "death_date": "1905-06-26",
-      "later_zh": "1900年12月改管阿拉伯文、马来文以外的手稿。"
+      "later_zh": "1900年12月改管阿拉伯文、马来文以外的手稿。1900年7月主持婆罗浮屠保护调查，1901年7月起任爪哇马都拉古迹调查委员会主席。"
     },
     {
       "person_id": "person:historical_jh_abendanon",
@@ -192,14 +195,16 @@
         "organization:civic_batavia_genootschap",
         "organization:id_bg_library"
       ],
-      "career_to_opening_zh": "理事，1899年9月与瑙豪特同被指派协助图书馆事务。",
+      "career_to_opening_zh": "理事，1899年9月与瑙豪特同被指派协助图书馆事务。年报另载暂代巴达维亚威廉三世中学乙部马来语教师。",
       "source_ids": [
         "nt197",
         "nt429",
         "nt575",
-        "nt792"
+        "nt792",
+        "kv100",
+        "kv01"
       ],
-      "later_zh": "1900年12月10日获选保管阿拉伯文及马来文手稿。年底兼任学报编辑。"
+      "later_zh": "1900年12月10日获选保管阿拉伯文及马来文手稿。年底兼任学报编辑。1901年报告另载马来语教职已获实授。"
     },
     {
       "person_id": "person:historical_rm_oetoyo",

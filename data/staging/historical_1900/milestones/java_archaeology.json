@@ -1,0 +1,193 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "学会和政府委员会分列，会议决议与实际工作分开。",
+  "source_notes_zh": "w8、w5、w9、w1为格罗内曼1888、1895、1899及1901年著述。kv98、kv99、kv01检索东印度卷Oudheidkunde，kv100、kv101、kv171为1900年报告印刷页，kv_oil为其矿业附表。nt为学会会议录扫描页索引。",
+  "sources": {
+    "ij": "https://nl.wikipedia.org/wiki/Jan_Willem_IJzerman",
+    "w5": "https://archive.org/details/gri_33125010084040",
+    "kv98": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1898",
+    "kv99": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899",
+    "kv100": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n107/mode/1up",
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901",
+    "nt131": "https://archive.org/details/notulenvandealg14indogoog/page/n131/mode/1up",
+    "w9": "https://archive.org/details/dewajangorangpr00buwogoog",
+    "kv101": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n108/mode/1up",
+    "nt209": "https://archive.org/details/notulenvandealg14indogoog/page/n209/mode/1up",
+    "nt210": "https://archive.org/details/notulenvandealg14indogoog/page/n210/mode/1up",
+    "nt211": "https://archive.org/details/notulenvandealg14indogoog/page/n211/mode/1up",
+    "w1": "https://archive.org/details/hinduruinsplain00gron"
+  },
+  "records": [
+    {
+      "record_id": "history:id_borobudur_base",
+      "name_zh": "发现婆罗浮屠基部",
+      "stage": "discovery",
+      "organization_ids": [
+        "organization:id_yogyakarta_archaeology",
+        "organization:id_borobudur"
+      ],
+      "person_ids": [
+        "person:historical_jan_willem_ijzerman"
+      ],
+      "scope_zh": "艾泽尔曼发现隐蔽基部，后续揭露及摄影另计。",
+      "source_ids": [
+        "ij"
+      ],
+      "year": 1885
+    },
+    {
+      "record_id": "history:id_garebeg",
+      "name_zh": "日惹庆典记录刊行",
+      "stage": "publication",
+      "organization_ids": [
+        "organization:nl_kitlv",
+        "organization:id_yogyakarta_kraton"
+      ],
+      "person_ids": [
+        "person:historical_isaac_groneman",
+        "person:historical_kassian_cephas"
+      ],
+      "scope_zh": "序言署1888年11月12日，称经苏丹许可，由塞法斯摄影。题名页标海牙1895年出版，不以出版年替代拍摄年。",
+      "source_ids": [
+        "w5"
+      ],
+      "year": 1895
+    },
+    {
+      "record_id": "history:id_sewu_1898",
+      "name_zh": "布布拉寺发掘",
+      "stage": "fieldwork",
+      "organization_ids": [
+        "organization:id_yogyakarta_archaeology"
+      ],
+      "person_ids": [],
+      "scope_zh": "1897年12月开工，1898年露出南侧前寺并清理伦邦小寺基座。",
+      "source_ids": [
+        "kv98",
+        "kv99"
+      ]
+    },
+    {
+      "record_id": "history:id_sewu_1899",
+      "name_zh": "塞乌寺及邻近遗迹调查",
+      "stage": "fieldwork",
+      "organization_ids": [
+        "organization:id_yogyakarta_archaeology"
+      ],
+      "person_ids": [],
+      "scope_zh": "1899年塞乌主寺清理大部完成，伦邦和普劳桑两处当年工作完成。次年报告记塞乌主寺为防坍塌暂时停工。",
+      "source_ids": [
+        "kv100",
+        "kv01"
+      ],
+      "year": 1899
+    },
+    {
+      "record_id": "history:id_pregiwa",
+      "name_zh": "日惹宫廷戏剧记录",
+      "stage": "publication",
+      "organization_ids": [
+        "organization:id_yogyakarta_kraton",
+        "organization:civic_batavia_genootschap"
+      ],
+      "person_ids": [
+        "person:historical_isaac_groneman",
+        "person:historical_kassian_cephas",
+        "person:historical_hamengkubuwana_vii"
+      ],
+      "scope_zh": "6月5日学会讨论格罗内曼拟交的剧本研究。1899年三宝垄刊本记当年6月宫廷演出并署苏丹肖像摄影者塞法斯；不把该书直接认作学报来稿。",
+      "source_ids": [
+        "nt131",
+        "w9"
+      ],
+      "year": 1899
+    },
+    {
+      "record_id": "history:id_mendut",
+      "name_zh": "门杜寺维修经费",
+      "stage": "appropriation",
+      "organization_ids": [],
+      "person_ids": [],
+      "scope_zh": "1899年7月拨25142荷盾执行修理计划，1901年报告记维修继续，非当年决算。",
+      "source_ids": [
+        "kv101",
+        "kv01"
+      ],
+      "date": "1899-07"
+    },
+    {
+      "record_id": "history:id_monuments_coordination",
+      "name_zh": "王领古迹监督争议",
+      "stage": "proposal",
+      "organization_ids": [
+        "organization:id_yogyakarta_archaeology",
+        "organization:civic_batavia_genootschap",
+        "organization:id_yogyakarta_kraton",
+        "organization:id_surakarta_kraton"
+      ],
+      "person_ids": [
+        "person:historical_lindor_serrurier",
+        "person:historical_l_melville"
+      ],
+      "scope_zh": "日惹学会否认对巴黎展览方面的发掘负责。巴达维亚学会理事会决定提请政府让两驻扎官与王廷协商改善监督。土地与建筑所有权移交意见未获采用。",
+      "source_ids": [
+        "nt209",
+        "nt210",
+        "nt211",
+        "w1"
+      ],
+      "date": "1899-10-16"
+    },
+    {
+      "record_id": "history:id_borobudur_guard",
+      "name_zh": "婆罗浮屠管理增款",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:id_borobudur"
+      ],
+      "person_ids": [],
+      "scope_zh": "增拨看守、维护与树篱经费，拟将出入口集中一侧。",
+      "source_ids": [
+        "kv101"
+      ],
+      "date": "1900-02"
+    },
+    {
+      "record_id": "history:id_borobudur_committee",
+      "name_zh": "婆罗浮屠保护调查",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:id_borobudur",
+        "organization:id_borobudur_committee",
+        "organization:civic_batavia_genootschap"
+      ],
+      "person_ids": [
+        "person:historical_jla_brandes"
+      ],
+      "scope_zh": "布兰德斯受命主持调查，浮雕保存处置仍在研究。",
+      "source_ids": [
+        "kv01"
+      ],
+      "date": "1900-07"
+    },
+    {
+      "record_id": "history:id_java_madura_commission",
+      "name_zh": "古迹调查委员会成立",
+      "stage": "after_opening",
+      "organization_ids": [
+        "organization:id_java_madura_antiquities_commission",
+        "organization:nl_kitlv"
+      ],
+      "person_ids": [
+        "person:historical_jla_brandes"
+      ],
+      "scope_zh": "1901年5月18日第4号决定，7月1日生效。皇家研究所承诺协助刊行成果。",
+      "source_ids": [
+        "kv01"
+      ],
+      "date": "1901-07-01"
+    }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_850",
+  "reference_scope_zh": "主体六，包括日惹学会、照相馆、皇家研究所、地理学会、国铁和石油公司。另列两处设施、一座遗迹和两个后设委员会。",
+  "source_notes_zh": "w8、w5、w9、w1为格罗内曼1888、1895、1899及1901年著述。kv98、kv99、kv01检索东印度卷Oudheidkunde，kv100、kv101、kv171为1900年报告印刷页，kv_oil为其矿业附表。nt为学会会议录扫描页索引。",
+  "sources": {
+    "kv99": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1899",
+    "kv100": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n107/mode/1up",
+    "nt210": "https://archive.org/details/notulenvandealg14indogoog/page/n210/mode/1up",
+    "w1": "https://archive.org/details/hinduruinsplain00gron",
+    "kv98": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1898",
+    "kv101": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n108/mode/1up",
+    "eac": "https://en.wikipedia.org/wiki/Kassian_Cephas",
+    "ace": "https://nl.wikipedia.org/wiki/Kassian_Cephas",
+    "ceag": "https://hdl.handle.net/10020/cifa2002r40",
+    "w5": "https://archive.org/details/gri_33125010084040",
+    "ijp": "https://parlement.com/node/18479",
+    "ij": "https://nl.wikipedia.org/wiki/Jan_Willem_IJzerman",
+    "kv171": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n178/mode/1up",
+    "kv_oil": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1900/page/n606/mode/1up",
+    "kv01": "https://archive.org/details/UNIVERSITEITLEIDEN-DIG-KOLONIAAL-VERSLAG-1901",
+    "ibr": "https://id.wikipedia.org/wiki/Jan_Laurens_Andries_Brandes"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:id_yogyakarta_archaeology",
+      "name_zh": "日惹考古语言地理民族学会",
+      "name_original": "Vereeniging voor oudheid-, taal-, land- en volkenkunde te Djokjokarta",
+      "kind": "learned_society",
+      "scope_zh": "地方社团，主管遗迹调查和看护。1898年获调查补助3000荷盾，另按月获70荷盾用于维护。1899年继续获政府资助，具体金额未沿用上年。",
+      "source_ids": [
+        "kv99",
+        "kv100",
+        "nt210",
+        "w1"
+      ],
+      "area_key": "gap:yogyakarta",
+      "aliases": [
+        "Archeologische Vereeniging te Jogjakarta",
+        "Archaeological Society"
+      ]
+    },
+    {
+      "organization_id": "organization:id_yogyakarta_archaeology_museum",
+      "name_zh": "日惹考古学会博物馆",
+      "name_original": "Museumgebouw der Vereeniging te Djokjokarta",
+      "kind": "museum",
+      "scope_zh": "1898年开始整理发掘的雕像等物品，随后完成馆舍改造，继续迁入雕像与浮雕。",
+      "source_ids": [
+        "kv98",
+        "kv100",
+        "kv101"
+      ],
+      "parent_organization_id": "organization:id_yogyakarta_archaeology"
+    },
+    {
+      "organization_id": "organization:id_cephas_studio",
+      "name_zh": "塞法斯照相馆",
+      "name_original": "Kassian Cephas",
+      "kind": "photographic_studio",
+      "scope_zh": "日惹Lodji Ketjil Wetan住宅楼上开设的家庭照相馆。业主另获王廷和考古学会委托，馆名按摄影者标识。",
+      "source_ids": [
+        "eac",
+        "ace",
+        "ceag"
+      ]
+    },
+    {
+      "organization_id": "organization:nl_kitlv",
+      "name_zh": "荷兰皇家东印度语言地理民族学研究所",
+      "name_original": "Koninklijk Instituut voor de Taal-, Land- en Volkenkunde van Nederlandsch-Indië",
+      "kind": "learned_society",
+      "scope_zh": "出版格罗内曼与塞法斯合作的典礼摄影资料。与日惹地方学会、巴达维亚学会分立。",
+      "source_ids": [
+        "w5",
+        "ace",
+        "eac"
+      ]
+    },
+    {
+      "organization_id": "organization:nl_knag",
+      "name_zh": "荷兰皇家地理学会",
+      "name_original": "Koninklijk Nederlandsch Aardrijkskundig Genootschap",
+      "kind": "learned_society",
+      "scope_zh": "1899年起由铁路工程师、石油公司经理艾泽尔曼出任主席。",
+      "source_ids": [
+        "ijp",
+        "ij"
+      ]
+    },
+    {
+      "organization_id": "organization:id_staatsspoorwegen",
+      "name_zh": "荷属东印度国有铁路",
+      "name_original": "Staatsspoorwegen",
+      "kind": "government_railway",
+      "scope_zh": "爪哇和苏门答腊铁路建设，技术人员参与日惹考古协会测绘，未据此把古迹调查列作国铁业务。",
+      "source_ids": [
+        "ijp",
+        "w1"
+      ]
+    },
+    {
+      "organization_id": "organization:nl_moeara_enim",
+      "name_zh": "穆阿拉埃尼姆石油公司",
+      "name_original": "N.V. Petroleum Maatschappij Moeara-Enim",
+      "kind": "company",
+      "scope_zh": "设于阿姆斯特丹。经营南苏门答腊巨港的穆阿拉埃尼姆和巴巴特两处特许权。",
+      "source_ids": [
+        "ijp",
+        "kv171",
+        "kv_oil"
+      ]
+    },
+    {
+      "organization_id": "organization:id_moeara_pladjoe_refinery",
+      "name_zh": "穆阿拉普拉朱炼油厂",
+      "name_original": "Raffinaderij te Moeara Pladjoe",
+      "kind": "refinery",
+      "scope_zh": "位于普拉朱河与穆西河汇流处附近。管线于1899年末通至厂区，炼制在1900年1月才开始。",
+      "source_ids": [
+        "kv171",
+        "kv_oil"
+      ],
+      "parent_organization_id": "organization:nl_moeara_enim",
+      "opening_stage": "not_yet_in_operation"
+    },
+    {
+      "organization_id": "organization:id_borobudur",
+      "name_zh": "婆罗浮屠",
+      "name_original": "Boro-Boedoer",
+      "kind": "monument",
+      "scope_zh": "记录浮雕摄影、保护和委员会活动的地点。1900年2月才增拨看守与维修经费。",
+      "source_ids": [
+        "ij",
+        "ceag",
+        "kv101",
+        "kv01"
+      ]
+    },
+    {
+      "organization_id": "organization:id_borobudur_committee",
+      "name_zh": "婆罗浮屠保护调查委员会",
+      "name_original": "Commissie tot behoud van den Boro-Boedoer",
+      "kind": "ad_hoc_committee",
+      "scope_zh": "1900年7月成立，主席布兰德斯。研究保存方案，包括将基部浮雕移入巴达维亚博物馆的可行性，不能据此认定已迁。荷文按任务描述。",
+      "source_ids": [
+        "kv01"
+      ],
+      "opening_stage": "future"
+    },
+    {
+      "organization_id": "organization:id_java_madura_antiquities_commission",
+      "name_zh": "爪哇与马都拉古迹调查委员会",
+      "name_original": "Commissie voor oudheidkundig onderzoek",
+      "kind": "government_commission",
+      "scope_zh": "1901年5月18日第4号决定，7月1日起在巴达维亚设三人委员会。以爪哇、马都拉为初期范围，拟从玛琅附近通庞开始。",
+      "source_ids": [
+        "kv01",
+        "ibr"
+      ],
+      "opening_stage": "future"
+    }
+  ]
+}
