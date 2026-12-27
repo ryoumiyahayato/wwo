@@ -381,3 +381,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [努美阿市博物馆地方史第16页](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=16)和[第200页所引商会自述](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=200)均称努美阿商会。正式表按此修订名称及简介。1894年11月14日商会起草海运请愿，1895年2月28日获公司答复。[第229页](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=229)的1893年2月16日信件则出自总议会议长。保留22人的代表规模估计。
 
 [《哥达年鉴》第782页](https://archive.org/details/almanachdegotha00unse_81/page/782/mode/1up)与地方史第65页对读，总议会19席含主席，议长姓取Caulry，另存印本Caubry。市议会按第86页1899年3月2日栏，1900年换届另记。总督任命、卒日及代理交接有异文。瓦加普调查截至开局已经枢密院审议，公开刊登结果在1月6日。
+
+### C28　努美阿照明、港工和报刊
+
+`noumea_press_works.json` 四表新增15个目录键，按主体6、附属2、报刊及临时委员会7，另6份人物、8项技术、8条沿革。累计目录738键，人物566键，技术357条，沿革271条。
+
+[Angleviel与Tuck第125页](https://www.persee.fr/doc/outre_1631-0438_2002_num_89_334_3928)记1882年许可，煤气照明从1883年起计。1899年商号电话据[《努美阿1900》第234页](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=234)图录说明。第226页引1899年10月26日《喀里多尼亚报》记轻便轨道已达港务码头。第221页及[Petit第二卷第720页](https://archive.org/details/lescoloniesfran02petiuoft/page/720/mode/1up)记布拉伊干线动工迟至1901年8月17日。
+
+地方史第78至81页区分办报、社论、印刷设备租赁和刊物发行。迪朗1899年1月已离境，布里东6月退出新闻业。乌莱后来担任的市长、总议会议长均按后续履历列出。

@@ -1,0 +1,154 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "照明许可、使用阶段和水电设想分时。城区电话与电报、施工轨道与计划干线分开。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "ncp1": "https://www.persee.fr/doc/outre_1631-0438_2002_num_89_334_3928",
+    "ncwne": "https://fr.wikipedia.org/wiki/Noum%C3%A9a",
+    "m54": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=54",
+    "m203": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=203",
+    "m209": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=209",
+    "m234": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=234",
+    "pet720": "https://archive.org/details/lescoloniesfran02petiuoft/page/720/mode/1up",
+    "m226": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=226",
+    "m220": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=220",
+    "m221": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=221",
+    "m81": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=81",
+    "m78": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=78"
+  },
+  "records": [
+    {
+      "record_id": "history:nc_oil_lamps",
+      "name_zh": "努美阿煤油路灯",
+      "stage": "municipal_application",
+      "organization_ids": [
+        "organization:nc_noumea_municipal"
+      ],
+      "person_ids": [],
+      "scope_zh": "市区早期在沿街和路口用煤油灯，居民抱怨灯少、冒烟和火焰不稳。",
+      "source_ids": [
+        "ncp1",
+        "ncwne"
+      ]
+    },
+    {
+      "record_id": "history:nc_gas_lighting",
+      "name_zh": "努美阿煤气照明",
+      "stage": "service_adoption",
+      "organization_ids": [
+        "organization:nc_noumea_municipal",
+        "organization:nc_noumea_gaz"
+      ],
+      "person_ids": [],
+      "scope_zh": "1882年市议会许可在先，照明史把1883年列为煤气照明起点。路灯所用煤气与电力分列。",
+      "source_ids": [
+        "ncp1",
+        "ncwne"
+      ],
+      "period_start_year": 1883,
+      "later_zh": "照明史将煤气照明阶段延伸至1932年，不能据此排除过渡期间局部用电。"
+    },
+    {
+      "record_id": "history:nc_electric_potential",
+      "name_zh": "水力发电设想",
+      "stage": "resource_proposal",
+      "organization_ids": [
+        "organization:nc_gouvernement"
+      ],
+      "person_ids": [
+        "person:historical_paul_feillet"
+      ],
+      "scope_zh": "费耶把瀑布作为未来工业动力资源。未由设想推定实际装机。",
+      "source_ids": [
+        "m54",
+        "m203",
+        "m209"
+      ],
+      "later_zh": "1907年起贝恩海姆为矿石电冶筹划水电，未完成。1915年普埃博另有供电案例。"
+    },
+    {
+      "record_id": "history:nc_commercial_telephone",
+      "name_zh": "商号使用电话",
+      "stage": "subscriber_evidence",
+      "organization_ids": [
+        "organization:nc_reichenbach_stilling"
+      ],
+      "person_ids": [],
+      "scope_zh": "1899年图录所见商号电话标记为具体用户证据。Petit第720页另记城区有电话及各主要农业矿业中心以电报通首府，未列市话交换机型式。",
+      "source_ids": [
+        "m234",
+        "pet720"
+      ],
+      "documented_year": 1899
+    },
+    {
+      "record_id": "history:nc_quay_decauville",
+      "name_zh": "港区施工轻便轨道",
+      "stage": "construction_application",
+      "organization_ids": [
+        "organization:nc_travaux_municipaux",
+        "organization:nc_noumea_municipal"
+      ],
+      "person_ids": [],
+      "scope_zh": "1899年10月26日报道，德科维尔轻便轨道从射击谷绕医院以北至港务码头，延伸路基已经开始施工。与布拉伊方向干线分列。",
+      "source_ids": [
+        "m226"
+      ],
+      "document_date": "1899-10-26"
+    },
+    {
+      "record_id": "history:nc_bourail_railway",
+      "name_zh": "努美阿至布拉伊铁路计划",
+      "stage": "engineering_estimate",
+      "organization_ids": [
+        "organization:nc_commission_travaux",
+        "organization:nc_gouvernement"
+      ],
+      "person_ids": [
+        "person:historical_paul_feillet"
+      ],
+      "scope_zh": "1898年委员会意见支持500万法郎估价，1892年工程估价为1000万。两轮估价不作实际支出，线路各阶段范围须另比。",
+      "source_ids": [
+        "m220",
+        "m221",
+        "pet720"
+      ],
+      "later_zh": "1901年6月6日获准借款，8月17日举行动工仪式。Petit记米轨、计划150公里。"
+    },
+    {
+      "record_id": "history:nc_mission_print",
+      "name_zh": "圣路易传教站印刷设施",
+      "stage": "local_production",
+      "organization_ids": [
+        "organization:nc_saint_louis_press",
+        "organization:nc_echo_france_catholique"
+      ],
+      "person_ids": [
+        "person:historical_hilarion_fraysse"
+      ],
+      "scope_zh": "1885年设置后承印周刊，1899年另印年历，未见设备产地。",
+      "source_ids": [
+        "m81"
+      ],
+      "later_zh": "多种地方语言出版的教理书为1905年。"
+    },
+    {
+      "record_id": "history:nc_leased_press",
+      "name_zh": "商号租出报刊印刷设备",
+      "stage": "commercial_application",
+      "organization_ids": [
+        "organization:nc_france_australe",
+        "organization:nc_maison_jouve"
+      ],
+      "person_ids": [
+        "person:historical_edouard_bridon"
+      ],
+      "scope_zh": "1892年后布里东借助商号出租的设备经营报纸，承租人与设备所有者分列。",
+      "source_ids": [
+        "m78"
+      ]
+    }
+  ]
+}

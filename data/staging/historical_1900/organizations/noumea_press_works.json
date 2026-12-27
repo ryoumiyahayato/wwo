@@ -1,0 +1,194 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "5家经营者、1所学校、市政工务处与传教站印刷所、1个临时委员会和6种刊物按实际关系分列。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "ncp1": "https://www.persee.fr/doc/outre_1631-0438_2002_num_89_334_3928",
+    "ncwne": "https://fr.wikipedia.org/wiki/Noum%C3%A9a",
+    "m234": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=234",
+    "m226": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=226",
+    "m221": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=221",
+    "m79": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=79",
+    "m84": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=84",
+    "m65": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=65",
+    "m78": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=78",
+    "m80": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=80",
+    "m81": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=81"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:nc_noumea_gaz",
+      "name_zh": "努美阿煤气公司",
+      "name_original": "Nouméa Gaz Society",
+      "kind": "gas_company",
+      "scope_zh": "1882年获市议会许可。照明史把1883至1932年归为煤气照明阶段，未据此设定该公司在全期独家经营。",
+      "source_ids": [
+        "ncp1",
+        "ncwne"
+      ],
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_reichenbach_stilling",
+      "name_zh": "赖兴巴赫与施蒂林商行",
+      "name_original": "Société Reichenbach et Stilling",
+      "kind": "trading_firm",
+      "scope_zh": "1899年图录刊出电话字样。两位经营者也有矿业权益，收购南部小矿主的钴矿等产品。",
+      "source_ids": [
+        "m234"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_fraysse_kresser",
+      "name_zh": "弗雷斯与克雷塞商行",
+      "name_original": "Maison Fraysse et Kresser",
+      "kind": "trading_firm",
+      "scope_zh": "1899年图录载热带产品出口商号。未凭同姓与宗教人士建立关系。",
+      "source_ids": [
+        "m234"
+      ],
+      "later_zh": "地方史记其于20世纪初经济危机中停业。"
+    },
+    {
+      "organization_id": "organization:nc_travaux_municipaux",
+      "name_zh": "努美阿市工务处",
+      "name_original": "Service des travaux municipaux",
+      "kind": "municipal_department",
+      "scope_zh": "1899年10月报载在里沃利街延长线土丘北坡开工，利用轻便轨道接至港务码头。与殖民地公共工程处区分。",
+      "source_ids": [
+        "m226"
+      ],
+      "parent_organization_id": "organization:nc_noumea_municipal",
+      "seat_id": "place:noumea"
+    },
+    {
+      "organization_id": "organization:nc_commission_travaux",
+      "name_zh": "铁路工程审议委员会",
+      "name_original": "Commission des travaux",
+      "kind": "temporary_committee",
+      "scope_zh": "费耶任命并主持，1898年铁路估价以委员会意见为据。",
+      "source_ids": [
+        "m221"
+      ],
+      "chair_id": "person:historical_paul_feillet"
+    },
+    {
+      "organization_id": "organization:nc_la_caledonie",
+      "name_zh": "《喀里多尼亚报》",
+      "name_original": "La Calédonie",
+      "kind": "newspaper",
+      "scope_zh": "1892年2月16日创刊，支持费耶的日报。1899年10月26日刊登努美阿市码头工地报道。与1899年配图刊物La Calédonie illustrée分列。",
+      "source_ids": [
+        "m79",
+        "m84",
+        "m226",
+        "m234"
+      ],
+      "editor_id": "person:historical_max_boe",
+      "cofounder_id": "person:historical_jean_oules",
+      "last_issue": "1907-05-15"
+    },
+    {
+      "organization_id": "organization:nc_france_australe",
+      "name_zh": "《南方法兰西报》",
+      "name_original": "La France Australe",
+      "kind": "newspaper",
+      "scope_zh": "1889年8月26日创刊，1896年以后成为反对总督政策的主要报刊。先后有巴朗德商号和镍公司资助，未定交替月份。",
+      "source_ids": [
+        "m65",
+        "m78",
+        "m80"
+      ],
+      "later_funder_reference": "organization:nc_le_nickel",
+      "last_issue": "1979-09-24"
+    },
+    {
+      "organization_id": "organization:nc_maison_brun",
+      "name_zh": "布朗商行",
+      "name_original": "Maison Brun",
+      "kind": "trading_firm",
+      "scope_zh": "乌莱曾任其会计和经理。该项为早期履历关系。",
+      "source_ids": [
+        "m84"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_maison_jouve",
+      "name_zh": "茹夫商行",
+      "name_original": "Maison Jouve",
+      "kind": "trading_firm",
+      "scope_zh": "布里东经营《南方法兰西报》期间出租印刷设备给他。设备产权与报纸所有权有别。",
+      "source_ids": [
+        "m78"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_viviane",
+      "name_zh": "《薇薇安》",
+      "name_original": "Viviane",
+      "kind": "weekly",
+      "scope_zh": "阿尔博夫人经办的妇女与社交周刊，1895年创办。",
+      "source_ids": [
+        "m81"
+      ],
+      "end_year": 1909
+    },
+    {
+      "organization_id": "organization:nc_la_lanterne",
+      "name_zh": "《灯笼报》",
+      "name_original": "La Lanterne",
+      "kind": "weekly",
+      "scope_zh": "迪朗经营的反对派周刊，仅于1897年7月至9月出版。",
+      "source_ids": [
+        "m80"
+      ],
+      "first_issue": "1897-07-06",
+      "opening_status": "ceased"
+    },
+    {
+      "organization_id": "organization:nc_bulletin_union_agricole",
+      "name_zh": "《农业联合会会报》",
+      "name_original": "Bulletin de l’Union agricole",
+      "kind": "periodical",
+      "scope_zh": "宣传自由移民，免费赠送联合会会员。",
+      "source_ids": [
+        "m81"
+      ],
+      "parent_organization_id": "organization:nc_union_agricole"
+    },
+    {
+      "organization_id": "organization:nc_saint_louis_press",
+      "name_zh": "圣路易传教站印刷所",
+      "name_original": "Imprimerie de Saint-Louis",
+      "kind": "mission_press",
+      "scope_zh": "1885年应弗雷斯主教倡议设置，印刷宗教教育读物、周刊及1899年年历。",
+      "source_ids": [
+        "m81"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_echo_france_catholique",
+      "name_zh": "《天主教法兰西回声报》",
+      "name_original": "L’Écho de la France catholique",
+      "kind": "weekly",
+      "scope_zh": "1885年起在圣路易传教站印刷的周刊。",
+      "source_ids": [
+        "m81"
+      ],
+      "printing_organization_id": "organization:nc_saint_louis_press",
+      "end_year": 1939
+    },
+    {
+      "organization_id": "organization:nc_college_colonial",
+      "name_zh": "殖民地中学",
+      "name_original": "Collège colonial",
+      "kind": "secondary_school",
+      "scope_zh": "校长1907年回忆任教于此的马克斯·博埃在费耶时代兼写报纸社论。具体减课起日未详。",
+      "source_ids": [
+        "m79"
+      ]
+    }
+  ]
+}

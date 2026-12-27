@@ -1,0 +1,143 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "日期区分审批、实际发刊和报道日。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "ncp1": "https://www.persee.fr/doc/outre_1631-0438_2002_num_89_334_3928",
+    "m81": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=81",
+    "m78": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=78",
+    "m79": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=79",
+    "m84": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=84",
+    "m220": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=220",
+    "m80": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=80",
+    "m224": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=224",
+    "m226": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=226"
+  },
+  "records": [
+    {
+      "record_id": "history:nc_gas_permit",
+      "name_zh": "市议会批准煤气照明",
+      "stage": "authorization",
+      "organization_ids": [
+        "organization:nc_noumea_municipal",
+        "organization:nc_noumea_gaz"
+      ],
+      "person_ids": [],
+      "scope_zh": "审批发生在1882年，早于煤气照明时期。",
+      "source_ids": [
+        "ncp1"
+      ],
+      "year": 1882
+    },
+    {
+      "record_id": "history:nc_st_press",
+      "name_zh": "圣路易印刷所设置",
+      "stage": "installation",
+      "organization_ids": [
+        "organization:nc_saint_louis_press"
+      ],
+      "person_ids": [
+        "person:historical_hilarion_fraysse"
+      ],
+      "scope_zh": "由弗雷斯主教推动。",
+      "source_ids": [
+        "m81"
+      ],
+      "year": 1885
+    },
+    {
+      "record_id": "history:nc_australe_start",
+      "name_zh": "《南方法兰西报》创刊",
+      "stage": "publication",
+      "organization_ids": [
+        "organization:nc_france_australe"
+      ],
+      "person_ids": [],
+      "scope_zh": "发刊时与1896年后的政治立场有别。",
+      "source_ids": [
+        "m78"
+      ],
+      "date": "1889-08-26"
+    },
+    {
+      "record_id": "history:nc_caledonie_start",
+      "name_zh": "《喀里多尼亚报》创刊",
+      "stage": "publication",
+      "organization_ids": [
+        "organization:nc_la_caledonie"
+      ],
+      "person_ids": [
+        "person:historical_jean_oules"
+      ],
+      "scope_zh": "乌莱为共同创办者之一。",
+      "source_ids": [
+        "m79",
+        "m84"
+      ],
+      "date": "1892-02-16"
+    },
+    {
+      "record_id": "history:nc_rail_declaration",
+      "name_zh": "铁路列为公共利益工程",
+      "stage": "declaration",
+      "organization_ids": [
+        "organization:nc_gouvernement"
+      ],
+      "person_ids": [
+        "person:historical_paul_feillet"
+      ],
+      "scope_zh": "尚待落实造价与融资。",
+      "source_ids": [
+        "m220"
+      ],
+      "date": "1895-02-18"
+    },
+    {
+      "record_id": "history:nc_lanterne",
+      "name_zh": "《灯笼报》创刊",
+      "stage": "publication",
+      "organization_ids": [
+        "organization:nc_la_lanterne"
+      ],
+      "person_ids": [
+        "person:historical_nc_jules_durand"
+      ],
+      "scope_zh": "周刊只延续至同年9月。",
+      "source_ids": [
+        "m80"
+      ],
+      "date": "1897-07-06"
+    },
+    {
+      "record_id": "history:nc_noumea_quay",
+      "name_zh": "市议会同意举债建设码头等设施",
+      "stage": "financing_authorization",
+      "organization_ids": [
+        "organization:nc_noumea_municipal"
+      ],
+      "person_ids": [],
+      "scope_zh": "市议会同意65万法郎借款，其中40万计划用于码头，余额用于有顶市场和街道。未作为到款或结算。",
+      "source_ids": [
+        "m224"
+      ],
+      "date": "1899-07-28"
+    },
+    {
+      "record_id": "history:nc_quay_works",
+      "name_zh": "市政码头工程开工报道",
+      "stage": "construction_report",
+      "organization_ids": [
+        "organization:nc_travaux_municipaux",
+        "organization:nc_la_caledonie"
+      ],
+      "person_ids": [],
+      "scope_zh": "报道描述既有轻便轨道及新工地，不等于码头工程竣工。",
+      "source_ids": [
+        "m226"
+      ],
+      "date": "1899-10-26"
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "报人原职与兼业分列，已离任或离境者不作开局编辑。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "m84": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=84",
+    "m79": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=79",
+    "m78": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=78",
+    "m80": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=80",
+    "m81": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=81",
+    "g782": "https://archive.org/details/almanachdegotha00unse_81/page/782/mode/1up",
+    "m73": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=73",
+    "m74": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=74",
+    "m75": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=75",
+    "m242": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=242"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_jean_oules",
+      "name_zh": "让·乌莱",
+      "name_original": "Jean Oulès",
+      "related_organization_ids": [
+        "organization:nc_maison_brun",
+        "organization:nc_la_caledonie",
+        "organization:nc_conseil_general"
+      ],
+      "career_to_opening_zh": "以军事看守身份来到当地，四年后辞职，转任布朗商行会计、经理。1892年参与创办《喀里多尼亚报》，重整印刷所。1894年当选总议员。",
+      "source_ids": [
+        "m84"
+      ],
+      "uncertainty_zh": "约1900年任枢密院成员，当日名额不据约年指派。",
+      "later_zh": "1907年当选市长，1908至1909年间一度卸任。1909至1912年主持总议会。"
+    },
+    {
+      "person_id": "person:historical_max_boe",
+      "name_zh": "马克斯·博埃",
+      "name_original": "Max Boë",
+      "related_organization_ids": [
+        "organization:nc_college_colonial",
+        "organization:nc_la_caledonie"
+      ],
+      "career_to_opening_zh": "中学教师兼《喀里多尼亚报》编辑和主要社论作者。据校长事后致函，费耶安排其下午不授课以便办报。",
+      "source_ids": [
+        "m79"
+      ],
+      "later_zh": "1901年发表抨击圣母会的小册子。校长回顾信日期为1907年7月5日。"
+    },
+    {
+      "person_id": "person:historical_edouard_bridon",
+      "name_zh": "爱德华·布里东",
+      "name_original": "Édouard Bridon",
+      "related_organization_ids": [
+        "organization:nc_france_australe",
+        "organization:nc_maison_jouve"
+      ],
+      "career_to_opening_zh": "采矿失利后转业。1892年经营《南方法兰西报》，从茹夫商行租用印刷设备。1899年6月已离开新闻界。",
+      "source_ids": [
+        "m78"
+      ],
+      "birth_year": 1837,
+      "death_date": "1902-12-28",
+      "death_place_original": "Nouméa"
+    },
+    {
+      "person_id": "person:historical_nc_jules_durand",
+      "name_zh": "朱尔·迪朗",
+      "name_original": "Jules Durand",
+      "related_organization_ids": [
+        "organization:nc_la_lanterne",
+        "organization:nc_france_australe",
+        "organization:nc_noumea_municipal",
+        "organization:nc_conseil_general"
+      ],
+      "career_to_opening_zh": "1896年12月13日当选布拉伊选区总议员。1897年当选市议员，先后任两届市长的第二副手，7月创《灯笼报》。1898年转入《南方法兰西报》任编辑。辞去市议会职务后于1899年1月18日离开当地。",
+      "source_ids": [
+        "m80"
+      ]
+    },
+    {
+      "person_id": "person:historical_nc_mme_albo",
+      "name_zh": "阿尔博夫人",
+      "name_original": "Mme Albo",
+      "related_organization_ids": [
+        "organization:nc_viviane"
+      ],
+      "career_to_opening_zh": "经办1895年创刊的妇女与社交周刊《薇薇安》。",
+      "source_ids": [
+        "m81"
+      ]
+    },
+    {
+      "person_id": "person:historical_hilarion_fraysse",
+      "name_zh": "伊拉里翁·弗雷斯",
+      "name_original": "Hilarion Fraysse",
+      "related_organization_ids": [
+        "organization:nc_saint_louis_press",
+        "organization:nc_echo_france_catholique"
+      ],
+      "career_to_opening_zh": "当地天主教主教，支持在圣路易传教站设印刷所。1899年9月14日出席蒂耶教堂落成仪式。",
+      "source_ids": [
+        "g782",
+        "m73",
+        "m74",
+        "m75",
+        "m81",
+        "m242"
+      ],
+      "death_date": "1905-09-18"
+    }
+  ]
+}
