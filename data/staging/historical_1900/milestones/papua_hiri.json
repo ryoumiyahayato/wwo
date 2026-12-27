@@ -1,0 +1,135 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "区分日记日期、事件和回顾估计。商船未列为海军装备。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "pio13": "https://archive.org/details/pioneeringinnewg00chaliala/page/13/mode/1up",
+    "pio14": "https://archive.org/details/pioneeringinnewg00chaliala/page/14/mode/1up",
+    "pio25": "https://archive.org/details/pioneeringinnewg00chaliala/page/25/mode/1up",
+    "pio26": "https://archive.org/details/pioneeringinnewg00chaliala/page/26/mode/1up",
+    "jameschalmershi00chalgoog": "https://archive.org/details/jameschalmershi00chalgoog",
+    "pio45": "https://archive.org/details/pioneeringinnewg00chaliala/page/45/mode/1up",
+    "pio46": "https://archive.org/details/pioneeringinnewg00chaliala/page/46/mode/1up",
+    "pio44": "https://archive.org/details/pioneeringinnewg00chaliala/page/44/mode/1up",
+    "pio51": "https://archive.org/details/pioneeringinnewg00chaliala/page/51/mode/1up",
+    "pio69": "https://archive.org/details/pioneeringinnewg00chaliala/page/69/mode/1up",
+    "pio70": "https://archive.org/details/pioneeringinnewg00chaliala/page/70/mode/1up",
+    "hi3.pdf": "https://png-data.sprep.org/system/files/The_Hiri_in_History.pdf"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_hiri_west",
+      "name_zh": "凯瓦乌巴达号启航",
+      "stage": "departure",
+      "organization_ids": [
+        "organization:pg_kevaubada_1883"
+      ],
+      "person_ids": [
+        "person:historical_pg_vaaburi",
+        "person:historical_pg_aruako",
+        "person:historical_james_chalmers"
+      ],
+      "scope_zh": "查默斯在距莫尔兹比港约两英里的科胡登船。",
+      "source_ids": [
+        "pio13",
+        "pio14"
+      ],
+      "date": "1883-10-05"
+    },
+    {
+      "record_id": "history:pg_vailala",
+      "name_zh": "凯瓦乌巴达号进入瓦伊拉拉",
+      "stage": "arrival_reported",
+      "organization_ids": [
+        "organization:pg_kevaubada_1883"
+      ],
+      "person_ids": [
+        "person:historical_pg_avea",
+        "person:historical_pg_vaaburi",
+        "person:historical_pg_aruako",
+        "person:historical_james_chalmers"
+      ],
+      "scope_zh": "10月10日日记记晚间进河。后出传记第225页也作10日。",
+      "source_ids": [
+        "pio25",
+        "pio26",
+        "jameschalmershi00chalgoog"
+      ],
+      "date": "1883-10-10"
+    },
+    {
+      "record_id": "history:pg_maipua_cross",
+      "name_zh": "迈普阿首领接渡访客",
+      "stage": "meeting",
+      "organization_ids": [
+        "organization:pg_maipua_dubu"
+      ],
+      "person_ids": [
+        "person:historical_pg_ipaivaitani",
+        "person:historical_james_chalmers",
+        "person:historical_pg_aruako"
+      ],
+      "scope_zh": "应来客要求换用较大、无舷外支架的独木舟，渡过急流。",
+      "source_ids": [
+        "pio45",
+        "pio46"
+      ],
+      "date": "1883-10-15"
+    },
+    {
+      "record_id": "history:pg_maipua_preach",
+      "name_zh": "莫图讲道者在迈普阿会屋活动",
+      "stage": "reported_meeting",
+      "organization_ids": [
+        "organization:pg_maipua_dubu"
+      ],
+      "person_ids": [
+        "person:historical_pg_aruadaela",
+        "person:historical_pg_aruako"
+      ],
+      "scope_zh": "10月16日日记追记前夜两人共同讲道，另有奥罗科洛活动。",
+      "source_ids": [
+        "pio44",
+        "pio51"
+      ],
+      "report_date": "1883-10-16"
+    },
+    {
+      "record_id": "history:pg_sago_return",
+      "name_zh": "安妮河回程装货记述",
+      "stage": "retrospective_estimate",
+      "organization_ids": [
+        "organization:pg_hiri_traders"
+      ],
+      "person_ids": [
+        "person:historical_james_chalmers"
+      ],
+      "scope_zh": "按每艘平均载西米31吨、港口该季从西面预计共收190吨分别记录。后者是港口总预测，非所见三艘合计。奥拉姆指出历史文献的吨位估计方法未说明。",
+      "source_ids": [
+        "pio69",
+        "pio70",
+        "hi3.pdf"
+      ],
+      "report_date": "1884-01",
+      "average_tons_as_printed": 31,
+      "projected_port_total_tons_approx": 190
+    },
+    {
+      "record_id": "history:pg_geographical_paper",
+      "name_zh": "英国皇家地理学会听取新几内亚旅行报告",
+      "stage": "presentation",
+      "organization_ids": [],
+      "person_ids": [
+        "person:historical_james_chalmers"
+      ],
+      "scope_zh": "查默斯介绍1878至1885年旅行及莫图商船航程。",
+      "source_ids": [
+        "jameschalmershi00chalgoog"
+      ],
+      "date": "1887-01-17",
+      "reference_zh": "查默斯自传和书信转述并引英国皇家地理学会会刊新辑第9卷71至86页。"
+    }
+  ]
+}

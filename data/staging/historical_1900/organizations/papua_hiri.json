@@ -1,0 +1,126 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "按习惯贸易、单次航行、村间接待与会屋分别记录。大多是1883年观察，均不作1900年登记机构。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "pio7": "https://archive.org/details/pioneeringinnewg00chaliala/page/7/mode/1up",
+    "pio8": "https://archive.org/details/pioneeringinnewg00chaliala/page/8/mode/1up",
+    "pio9": "https://archive.org/details/pioneeringinnewg00chaliala/page/9/mode/1up",
+    "pio10": "https://archive.org/details/pioneeringinnewg00chaliala/page/10/mode/1up",
+    "pio11": "https://archive.org/details/pioneeringinnewg00chaliala/page/11/mode/1up",
+    "king80": "https://archive.org/details/wglawesofsavagei00king/page/80/mode/1up",
+    "hi3.pdf": "https://png-data.sprep.org/system/files/The_Hiri_in_History.pdf",
+    "hi2": "https://png-data.sprep.org/dataset/hiri-history",
+    "hip": "https://en.wikipedia.org/wiki/Hiri_trade_cycle",
+    "pio13": "https://archive.org/details/pioneeringinnewg00chaliala/page/13/mode/1up",
+    "pio14": "https://archive.org/details/pioneeringinnewg00chaliala/page/14/mode/1up",
+    "pio15": "https://archive.org/details/pioneeringinnewg00chaliala/page/15/mode/1up",
+    "pio25": "https://archive.org/details/pioneeringinnewg00chaliala/page/25/mode/1up",
+    "pio26": "https://archive.org/details/pioneeringinnewg00chaliala/page/26/mode/1up",
+    "jameschalmershi00chalgoog": "https://archive.org/details/jameschalmershi00chalgoog",
+    "pio31": "https://archive.org/details/pioneeringinnewg00chaliala/page/31/mode/1up",
+    "pio39": "https://archive.org/details/pioneeringinnewg00chaliala/page/39/mode/1up",
+    "pio40": "https://archive.org/details/pioneeringinnewg00chaliala/page/40/mode/1up",
+    "pio42": "https://archive.org/details/pioneeringinnewg00chaliala/page/42/mode/1up",
+    "pio43": "https://archive.org/details/pioneeringinnewg00chaliala/page/43/mode/1up",
+    "pio44": "https://archive.org/details/pioneeringinnewg00chaliala/page/44/mode/1up",
+    "pio46": "https://archive.org/details/pioneeringinnewg00chaliala/page/46/mode/1up",
+    "pio47": "https://archive.org/details/pioneeringinnewg00chaliala/page/47/mode/1up",
+    "pio48": "https://archive.org/details/pioneeringinnewg00chaliala/page/48/mode/1up",
+    "pio51": "https://archive.org/details/pioneeringinnewg00chaliala/page/51/mode/1up",
+    "pio54": "https://archive.org/details/pioneeringinnewg00chaliala/page/54/mode/1up"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:pg_hiri_traders",
+      "name_zh": "莫图希里贸易网络",
+      "name_original": "Hiri",
+      "kind": "customary_trade_network",
+      "scope_zh": "亲族按季组织远航，以陶器、贝饰等换西米和船材。通常由两人主持，各有一人管桅、一人管帆，也有独自筹办的航次。聚合多村不同航次，无统一法人、固定领袖或员额。",
+      "source_ids": [
+        "pio7",
+        "pio8",
+        "pio9",
+        "pio10",
+        "pio11",
+        "king80",
+        "hi3.pdf",
+        "hi2",
+        "hip"
+      ],
+      "region_original": "Port Moresby and Gulf of Papua",
+      "reported_roles": [
+        "baditauna",
+        "doritauna"
+      ],
+      "single_sponsor_form": "hiridudu",
+      "scope_limit_zh": "奥拉姆对19世纪末记述和后来口述的综合见《The Hiri in History》11至18页。发起与仪式职务不等于实际操舵。未把神话中的创航者建作人物。"
+    },
+    {
+      "organization_id": "organization:pg_kevaubada_1883",
+      "name_zh": "凯瓦乌巴达号商船队员",
+      "name_original": "Kevaubada",
+      "kind": "single_voyage_crew",
+      "scope_zh": "1883年秋一次具体航行的人员与组织。瓦布里和阿鲁阿科共同领船，含乘客共35人。未以该数当作水手编制。",
+      "source_ids": [
+        "pio13",
+        "pio14",
+        "pio15",
+        "pio25",
+        "pio26",
+        "jameschalmershi00chalgoog"
+      ],
+      "related_network_id": "organization:pg_hiri_traders",
+      "vessel_id": "vessel:pg_kevaubada_1883",
+      "reported_leader_ids": [
+        "person:historical_pg_vaaburi",
+        "person:historical_pg_aruako"
+      ],
+      "passenger_id": "person:historical_james_chalmers",
+      "persons_aboard": 35,
+      "opening_status": "historical_voyage"
+    },
+    {
+      "organization_id": "organization:pg_orokolo_leaders",
+      "name_zh": "奥罗科洛首领接待制度",
+      "name_original": "Chiefs of Orokolo",
+      "kind": "local_host_network",
+      "scope_zh": "1883年见闻中，阿波赫接待自东而来者，再引至马马处，来自西面的访客由马马接待后引至阿波赫处。另有迁瓦伊拉拉的阿韦阿享有仪式权威。",
+      "source_ids": [
+        "pio31",
+        "pio39",
+        "pio40",
+        "pio42",
+        "pio43",
+        "pio44"
+      ],
+      "place_original": "Orokolo",
+      "reported_leaders": [
+        "person:historical_pg_apohe",
+        "person:historical_pg_mama",
+        "person:historical_pg_avea"
+      ],
+      "observation_year": 1883,
+      "scope_limit_zh": "仅记录具体协作关系。各首领地位据转述有分歧，未立单一执政职位。"
+    },
+    {
+      "organization_id": "organization:pg_maipua_dubu",
+      "name_zh": "迈普阿会屋组织",
+      "name_original": "Dubu, Maipua",
+      "kind": "meeting_house",
+      "scope_zh": "村中有多所会屋，各设仪式空间和分隔的小室。伊派瓦伊塔尼在一处会屋接待查默斯。",
+      "source_ids": [
+        "pio46",
+        "pio47",
+        "pio48",
+        "pio51",
+        "pio54"
+      ],
+      "place_original": "Maipua",
+      "host_id": "person:historical_pg_ipaivaitani",
+      "scope_limit_zh": "记录接待活动及其场所，不由建筑数量推断首领或人口。"
+    }
+  ]
+}

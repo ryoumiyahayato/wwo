@@ -1,0 +1,242 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "pio为James Chalmers《Pioneering in New Guinea》印刷页。hi3.pdf为Tom Dutton编《The Hiri in History》，1982年，参见Nigel Oram第一章。传统工艺仅记观察地点和用途，未赋发明日期或普及率。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "pio7": "https://archive.org/details/pioneeringinnewg00chaliala/page/7/mode/1up",
+    "pio8": "https://archive.org/details/pioneeringinnewg00chaliala/page/8/mode/1up",
+    "pio11": "https://archive.org/details/pioneeringinnewg00chaliala/page/11/mode/1up",
+    "king80": "https://archive.org/details/wglawesofsavagei00king/page/80/mode/1up",
+    "hi3.pdf": "https://png-data.sprep.org/system/files/The_Hiri_in_History.pdf",
+    "pio12": "https://archive.org/details/pioneeringinnewg00chaliala/page/12/mode/1up",
+    "pio9": "https://archive.org/details/pioneeringinnewg00chaliala/page/9/mode/1up",
+    "pio13": "https://archive.org/details/pioneeringinnewg00chaliala/page/13/mode/1up",
+    "pio14": "https://archive.org/details/pioneeringinnewg00chaliala/page/14/mode/1up",
+    "pio15": "https://archive.org/details/pioneeringinnewg00chaliala/page/15/mode/1up",
+    "pio25": "https://archive.org/details/pioneeringinnewg00chaliala/page/25/mode/1up",
+    "pio26": "https://archive.org/details/pioneeringinnewg00chaliala/page/26/mode/1up",
+    "pio69": "https://archive.org/details/pioneeringinnewg00chaliala/page/69/mode/1up",
+    "pio70": "https://archive.org/details/pioneeringinnewg00chaliala/page/70/mode/1up",
+    "pio71": "https://archive.org/details/pioneeringinnewg00chaliala/page/71/mode/1up",
+    "pio10": "https://archive.org/details/pioneeringinnewg00chaliala/page/10/mode/1up",
+    "pio47": "https://archive.org/details/pioneeringinnewg00chaliala/page/47/mode/1up",
+    "pio48": "https://archive.org/details/pioneeringinnewg00chaliala/page/48/mode/1up",
+    "pio54": "https://archive.org/details/pioneeringinnewg00chaliala/page/54/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_motu_pottery",
+      "name_zh": "莫图妇女制陶与器物标记",
+      "stage": "local_craft",
+      "organization_ids": [
+        "organization:pg_hiri_traders"
+      ],
+      "person_ids": [],
+      "scope_zh": "女性采挖不同色黏土，晒干捣碎，加细砂和盐水揉制，成形后烧制，趁热用红树树皮制成的染料着色。陶工各有私人标记。奥拉姆另据口述记录女性对所制陶器的所有权。",
+      "source_ids": [
+        "pio7",
+        "pio8",
+        "pio11",
+        "king80",
+        "hi3.pdf"
+      ],
+      "sites_original": [
+        "Pari",
+        "Port Moresby",
+        "Porebada",
+        "Boera",
+        "Lealea",
+        "Manumanu",
+        "Delena"
+      ],
+      "reported_forms": {
+        "Hodu": "水器",
+        "Uro": "炊器",
+        "Nau": "食盘",
+        "Ipuro": "大杯",
+        "Keikei": "小罐",
+        "Ituru": "小杯",
+        "Kibo": "盆",
+        "Kibokibo": "小盆",
+        "Kaiva": "带沿罐",
+        "Tohe": "西米贮器"
+      },
+      "scope_limit_zh": "查默斯按沿海制陶地点和见闻分类。各村未必均有十种制品，远航所携种类亦不一。"
+    },
+    {
+      "record_id": "history:pg_motu_shell",
+      "name_zh": "凯雷普努贝饰工艺",
+      "stage": "local_craft",
+      "organization_ids": [],
+      "person_ids": [],
+      "scope_zh": "退潮时拾取小贝，用石磨平，连缀成长项链等饰物，向西交换。当地口述把工艺来源与梦境联系，未据此认定发明人或起始年。",
+      "source_ids": [
+        "pio11",
+        "pio12"
+      ],
+      "place_original": "Kerepunu",
+      "term_original": "taotao"
+    },
+    {
+      "record_id": "history:pg_lakatoi",
+      "name_zh": "莫图多体商船的捆扎与帆装",
+      "stage": "local_shipbuilding",
+      "organization_ids": [
+        "organization:pg_hiri_traders",
+        "organization:pg_kevaubada_1883"
+      ],
+      "person_ids": [
+        "person:historical_pg_vaaburi",
+        "person:historical_pg_aruako"
+      ],
+      "scope_zh": "四条独木舟并扎，双红树桅以藤索固定。席片缝成蟹爪形帆，树叶舷墙由木杆加固。船周设操作平台，首尾有带顶木屋。",
+      "source_ids": [
+        "pio8",
+        "pio9",
+        "pio13",
+        "pio14",
+        "king80",
+        "hi3.pdf"
+      ],
+      "vessel": {
+        "vessel_id": "vessel:pg_kevaubada_1883",
+        "name_original": "Kevaubada",
+        "type_original": "lakatoi",
+        "variant_original": "lagatoi",
+        "hulls": 4,
+        "masts": 2,
+        "platform_width_ft": 2.5,
+        "observed": "1883-10-05"
+      },
+      "scope_limit_zh": "特定去程船舶。1982年汇编记录船壳数量可变，不套用固定形制，不作现役军舰。"
+    },
+    {
+      "record_id": "history:pg_packing",
+      "name_zh": "莫图陶器海运包装",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:pg_hiri_traders"
+      ],
+      "person_ids": [],
+      "scope_zh": "每个舟体内由编织隔板划分有主的货位，垫干芭蕉叶防碰撞。亲属托带陶器和不同家庭间分散运输另见奥拉姆记述。",
+      "source_ids": [
+        "pio9",
+        "hi3.pdf"
+      ],
+      "source_pages": "Oram 12–13"
+    },
+    {
+      "record_id": "history:pg_vailala_entry",
+      "name_zh": "瓦伊拉拉河口引船",
+      "stage": "observed_navigation",
+      "organization_ids": [
+        "organization:pg_kevaubada_1883"
+      ],
+      "person_ids": [
+        "person:historical_pg_vaaburi",
+        "person:historical_pg_aruako",
+        "person:historical_james_chalmers"
+      ],
+      "scope_zh": "风弱流急，避开深水通道，借岸火指路。船过浅滩后岸上来人牵缆引入河道。此前首日航速约四节，仅属单日观察。",
+      "source_ids": [
+        "pio15",
+        "pio25",
+        "pio26"
+      ],
+      "vessel_id": "vessel:pg_kevaubada_1883",
+      "entry_date_reported": "1883-10-10"
+    },
+    {
+      "record_id": "history:pg_return_lagatoi",
+      "name_zh": "商船回程增拼舟体",
+      "stage": "observed_reassembly",
+      "organization_ids": [
+        "organization:pg_hiri_traders"
+      ],
+      "person_ids": [
+        "person:historical_james_chalmers"
+      ],
+      "scope_zh": "另一趟西行记述中，三船各用十、十二、十四个舟体。先以长直木和藤条连结，次日搭建平台，再安装桅杆与前后舱屋。",
+      "source_ids": [
+        "pio69",
+        "pio70",
+        "pio71",
+        "hi3.pdf"
+      ],
+      "hulls_by_vessel": [
+        10,
+        12,
+        14
+      ],
+      "report_month": "1884-01",
+      "scope_limit_zh": "安妮河一带回程装载见闻。未把三船中的任一艘认作此前去程的凯瓦乌巴达号。"
+    },
+    {
+      "record_id": "history:pg_sago_storage",
+      "name_zh": "西米分装和湿藏",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:pg_hiri_traders"
+      ],
+      "person_ids": [],
+      "scope_zh": "以西谷椰叶基部缝成锥形大包，小包填空隙，熟西米串另放格内。抵港后以陶器贮存并保持湿润。",
+      "source_ids": [
+        "pio10",
+        "pio70",
+        "hi3.pdf"
+      ],
+      "wet_sago_gorugoru_cwt": {
+        "large": 4,
+        "medium_approx": 2.5,
+        "small_approx": 1
+      },
+      "kokoaro_approx_lb": 40,
+      "cooked_sago_term": "dikea",
+      "scope_limit_zh": "均留原单位。奥拉姆第16页按地区分别记录vai与kokohara等名称，兑换随分量和关系而异。"
+    },
+    {
+      "record_id": "history:pg_maipua_building",
+      "name_zh": "迈普阿会屋结构",
+      "stage": "observed_building",
+      "organization_ids": [
+        "organization:pg_maipua_dubu"
+      ],
+      "person_ids": [
+        "person:historical_pg_ipaivaitani"
+      ],
+      "scope_zh": "门前设双柱与尖顶，西谷椰树皮铺设公共平台，椰叶隔开小室。另见一座更长会屋，中央走道铺有刻纹树皮。",
+      "source_ids": [
+        "pio47",
+        "pio48",
+        "pio54"
+      ],
+      "observed_approx_ft": [
+        {
+          "length": 160,
+          "front_width": 30,
+          "front_posts_height": 80
+        },
+        {
+          "length": 200
+        }
+      ],
+      "scope_limit_zh": "两处见闻，英尺估计，未据以统计村落总数。"
+    },
+    {
+      "record_id": "history:pg_maipua_platform",
+      "name_zh": "迈普阿高台栽培",
+      "stage": "observed_horticulture",
+      "organization_ids": [],
+      "person_ids": [],
+      "scope_zh": "高潮时村落满水。住宅附近搭起有围栏的平台，运土覆在台面上栽植多种植物，烟草尤多。",
+      "source_ids": [
+        "pio54"
+      ],
+      "place_original": "Maipua",
+      "approx_platform_height_ft": 10,
+      "approx_soil_depth_ft": 2
+    }
+  ]
+}

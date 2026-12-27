@@ -1,0 +1,150 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_911",
+  "reference_scope_zh": "据查默斯航行日记及人物专记。查默斯和阿鲁阿代拉沿用papua_mission_schools原键，称谓按观察者当时记录，不推定元旦在任。",
+  "source_notes_zh": "col和nxt分别指《殖民部名录》1900、1901两版扫描序号。nbch为Hank Nelson《Black, White and Gold》各章。adb为《澳大利亚传记辞典》传记题头及摘要。",
+  "sources": {
+    "pio13": "https://archive.org/details/pioneeringinnewg00chaliala/page/13/mode/1up",
+    "pio14": "https://archive.org/details/pioneeringinnewg00chaliala/page/14/mode/1up",
+    "pio103": "https://archive.org/details/pioneeringinnewg00chaliala/page/103/mode/1up",
+    "pio104": "https://archive.org/details/pioneeringinnewg00chaliala/page/104/mode/1up",
+    "pio44": "https://archive.org/details/pioneeringinnewg00chaliala/page/44/mode/1up",
+    "pio45": "https://archive.org/details/pioneeringinnewg00chaliala/page/45/mode/1up",
+    "pio51": "https://archive.org/details/pioneeringinnewg00chaliala/page/51/mode/1up",
+    "pio207": "https://archive.org/details/pioneeringinnewg00chaliala/page/207/mode/1up",
+    "pio208": "https://archive.org/details/pioneeringinnewg00chaliala/page/208/mode/1up",
+    "pio211": "https://archive.org/details/pioneeringinnewg00chaliala/page/211/mode/1up",
+    "pio212": "https://archive.org/details/pioneeringinnewg00chaliala/page/212/mode/1up",
+    "king104": "https://archive.org/details/wglawesofsavagei00king/page/104/mode/1up",
+    "pio26": "https://archive.org/details/pioneeringinnewg00chaliala/page/26/mode/1up",
+    "pio31": "https://archive.org/details/pioneeringinnewg00chaliala/page/31/mode/1up",
+    "pio42": "https://archive.org/details/pioneeringinnewg00chaliala/page/42/mode/1up",
+    "pio43": "https://archive.org/details/pioneeringinnewg00chaliala/page/43/mode/1up",
+    "pio39": "https://archive.org/details/pioneeringinnewg00chaliala/page/39/mode/1up",
+    "pio40": "https://archive.org/details/pioneeringinnewg00chaliala/page/40/mode/1up",
+    "pio46": "https://archive.org/details/pioneeringinnewg00chaliala/page/46/mode/1up",
+    "pio48": "https://archive.org/details/pioneeringinnewg00chaliala/page/48/mode/1up",
+    "pio53": "https://archive.org/details/pioneeringinnewg00chaliala/page/53/mode/1up"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_pg_vaaburi",
+      "name_zh": "瓦布里",
+      "name_original": "Vaaburi",
+      "related_organization_ids": [
+        "organization:pg_kevaubada_1883",
+        "organization:pg_hiri_traders"
+      ],
+      "career_to_opening_zh": "1883年10月与阿鲁阿科同领凯瓦乌巴达号，由莫尔兹比港往瓦伊拉拉。查默斯还记录了他讲述的传统口头作品。",
+      "source_ids": [
+        "pio13",
+        "pio14",
+        "pio103",
+        "pio104"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_aruako",
+      "name_zh": "阿鲁阿科",
+      "name_original": "Aruako",
+      "related_organization_ids": [
+        "organization:pg_kevaubada_1883",
+        "organization:pg_hiri_traders"
+      ],
+      "career_to_opening_zh": "莫图首领家族旁支，曾随父辈传统率队袭掠，后与胡拉的雷纳基和解。早年反对传教士驻留，后来参与传教。1883年共同领船西行，赴迈普阿途中渡水联络船只，与执事阿鲁阿代拉在当地共同讲道。",
+      "source_ids": [
+        "pio13",
+        "pio14",
+        "pio44",
+        "pio45",
+        "pio51",
+        "pio207",
+        "pio208",
+        "pio211",
+        "pio212"
+      ],
+      "colleague_id": "person:historical_pg_aruadaela",
+      "identity_scope_zh": "查默斯在同一段落同时提及Aruako与Aruadaera，非一人异写。"
+    },
+    {
+      "person_id": "person:historical_pg_boi_vagi",
+      "name_zh": "博伊·瓦吉",
+      "name_original": "Boi Vagi",
+      "related_organization_ids": [],
+      "career_to_opening_zh": "莫尔兹比港首领，出自莫图首领家族，与早期驻村教师交往。查默斯记其父在当地的权力已分散于多位首领。",
+      "source_ids": [
+        "pio207",
+        "pio208",
+        "pio212",
+        "king104"
+      ],
+      "death_year": 1886,
+      "opening_status": "deceased",
+      "possible_alias_zh": "劳斯日记所见Poivaki亦为首领，未以音近视为确定同人。"
+    },
+    {
+      "person_id": "person:historical_pg_avea",
+      "name_zh": "阿韦阿",
+      "name_original": "Avea",
+      "related_organization_ids": [
+        "organization:pg_orokolo_leaders"
+      ],
+      "career_to_opening_zh": "曾居奥罗科洛，有主持仪式的地位。移居瓦伊拉拉后，1883年10月登船迎接查默斯。",
+      "source_ids": [
+        "pio26",
+        "pio31",
+        "pio42",
+        "pio43"
+      ],
+      "related_person_ids": [
+        "person:historical_james_chalmers",
+        "person:historical_fanny_wickham_lawes"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_apohe",
+      "name_zh": "阿波赫",
+      "name_original": "Apohe",
+      "related_organization_ids": [
+        "organization:pg_orokolo_leaders"
+      ],
+      "career_to_opening_zh": "居科瓦拉的奥罗科洛首领之一，接待东来的旅行者。曾陪同查默斯拜访附近村落。",
+      "source_ids": [
+        "pio31",
+        "pio39",
+        "pio40",
+        "pio42",
+        "pio43"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_mama",
+      "name_zh": "马马",
+      "name_original": "Mama",
+      "related_organization_ids": [
+        "organization:pg_orokolo_leaders"
+      ],
+      "career_to_opening_zh": "奥罗科洛首领之一，接待西来的旅行者。1883年向迈普阿传信安排来客渡河。",
+      "source_ids": [
+        "pio31",
+        "pio42",
+        "pio44"
+      ]
+    },
+    {
+      "person_id": "person:historical_pg_ipaivaitani",
+      "name_zh": "伊派瓦伊塔尼",
+      "name_original": "Ipaivaitani",
+      "related_organization_ids": [
+        "organization:pg_maipua_dubu"
+      ],
+      "career_to_opening_zh": "迈普阿首领。1883年10月乘大独木舟迎接访客，同行渡河，在会屋让出自己的住处。",
+      "source_ids": [
+        "pio46",
+        "pio48",
+        "pio53"
+      ]
+    }
+  ]
+}
