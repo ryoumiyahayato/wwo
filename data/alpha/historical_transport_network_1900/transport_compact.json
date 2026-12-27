@@ -88,7 +88,7 @@
   ["cshapes_gw_481",0,0,0,0,9,3,"minimal_or_external",2500,["Libreville"]],
   ["cshapes_gw_484",0,0,0,0,9,3,"minimal_or_external",2500,["Loango"]],
   ["cshapes_gw_500",0,0,0,0,0,0,"minimal_or_external",2500,["Mombasa (external gateway)"]],
-  ["cshapes_gw_501",0,0,0,0,22,7,"minimal_or_external",3500,["Mombasa"]],
+  ["cshapes_gw_501",582,495,669,0,22,7,"minimal_or_external",3500,["Mombasa"]],
   ["cshapes_gw_51",298,253,343,0,25,8,"minimal_or_external",3500,["Kingston"]],
   ["cshapes_gw_510",0,0,0,0,16,5,"minimal_or_external",2500,["Dar es Salaam"]],
   ["cshapes_gw_52",130,110,150,0,23,7,"minimal_or_external",3500,["Port-of-Spain"]],

@@ -1,0 +1,4 @@
+project_task_ids	project	answer_date	organization_id	agent	amount	unit	scope_zh	source
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1900-03-08	organization:uk_crown_agents	Crown Agents for the Colonies	1	percent	全部代运材料、储备品成本，含运费。	https://api.parliament.uk/historic-hansard/commons/1900/mar/08/uganda-railway
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1900-03-08	organization:uk_crown_agents	Crown Agents for the Colonies	15090 18 7	GBP s d	自1896年起累计已付佣金。	https://api.parliament.uk/historic-hansard/commons/1900/mar/08/uganda-railway
+cshapes_gw_501;cshapes_gw_500	Uganda Railway	1900-03-22	organization:uk_freeland_shipping	J. and A. B. Freeland	6	d/ton	代办船运，受托人佣金不纳入上述1%基数。	https://api.parliament.uk/historic-hansard/commons/1900/mar/22/uganda-railway-contracts
