@@ -1,0 +1,5 @@
+task_id	edition	origin	destination	departure	beja_arrival	beja_departure	arrival	beja_overnight	printed_page	source
+beylicate_of_tunis	1881	Ghrardimaou	Tunis	11:12	14:43	14:45	19:16	no	132	https://archive.org/details/latripolitainee00bissgoog/page/n149/mode/1up
+beylicate_of_tunis	1881	Ghrardimaou	Tunis	15:00	18:24	06:55	11:28	yes	132	https://archive.org/details/latripolitainee00bissgoog/page/n149/mode/1up
+beylicate_of_tunis	1881	Tunis	Ghrardimaou	06:00	10:39	10:40	14:04	no	132	https://archive.org/details/latripolitainee00bissgoog/page/n149/mode/1up
+beylicate_of_tunis	1881	Tunis	Ghrardimaou	14:00	18:33	06:30	09:54	yes	132	https://archive.org/details/latripolitainee00bissgoog/page/n149/mode/1up

@@ -591,7 +591,7 @@ Vignéras [第 56–64 页](https://archive.org/download/noticesurlactef00vigngo
 - Maurice Antoine Bernard [1913 年巴黎大学论文第 24–25 页](https://archive.org/download/lescheminsdefera00bern/lescheminsdefera00bern.pdf#page=40)列 1912 年末[33 段铁路和历年通车区间](../data/staging/historical_1900/transport/algeria_rail_sections.tsv)。1899 年以前各段与六网数相应，PLM 和 Franco-Algérienne 还各有 5 公里港口支线差。Tuillier 第 56 页前文提到 Aïn-Sefra 南延 84 公里开放，第 73 页又把直至 Duveyrier 的全线列作在建。Bernard 第 20、24 页列首段 1901 年营业，[Morton](https://alger-roi.fr/Alger/transports/chemin_fer/morton/developpement_gamt71.htm) 记 118 公里至 Duveyrier 于 1901 年 8 月 31 日开通。未证实较早军运与公众营业的界限，故保留六网明载总数，不另加减南延段。
 - [阿尔及利亚与突尼斯联合统计](../data/staging/historical_1900/transport/algeria_rail_combined.tsv)仅作两地合报。[法国统计年鉴 1901 年卷第 446 页表 II](https://archive.org/details/annuaire-statistique-de-la-france_1901_21/page/n489/mode/1up)记 1899 年底 3,590 公里，年均 3,567 公里。两地合数不用于倒推突尼斯里程。
 - [营业与验收时点](../data/staging/historical_1900/transport/algeria_rail_opening.tsv) 15 行。由[法文维基](https://fr.wikipedia.org/wiki/Ligne_d%27Alger_%C3%A0_Skikda)追至 Morton，另据 Bernard 第 13–16、22 页。四条正式线保留键、主体、两端和运行参数。阿尔及尔至奥兰全通 1871 年 5 月 1 日，至君士坦丁全通 1886 年 11 月 3 日。君士坦丁经 Kroub、Guelma 和 Duvivier 至苏克阿赫拉斯以末段 1881 年 6 月 30 日营业为准，替换原跨境年份。Guelma 至 Kroub 的月日有异，不影响末段判断。
-- [1893 年第二卷第 166 页](https://archive.org/download/latunisieavante02faucgoog/latunisieavante02faucgoog.pdf#page=177)载苏克阿赫拉斯至 Ghardimaou 于 1884 年 9 月 22 日验收。正式日期取 Bernard 与 Morton 同载的 9 月 29 日营业接通。[法国外交部 1881–1890 年报告第 65 页](https://archive.org/download/rapportauprside02trgoog/rapportauprside02trgoog.pdf#page=76)明确突尼斯国内线早于 1884 年已到 Ghardimaou。1880 年 10 月 11 日验收记录笼统写突尼斯诸线，尚须具体营业记录以修正该国内线旧日期。
+- [1893 年第二卷第 166 页](https://archive.org/download/latunisieavante02faucgoog/latunisieavante02faucgoog.pdf#page=177)载苏克阿赫拉斯至 Ghardimaou 于 1884 年 9 月 22 日验收。正式日期取 Bernard 与 Morton 同载的 9 月 29 日营业接通。[法国外交部 1881–1890 年报告第 65 页](https://archive.org/download/rapportauprside02trgoog/rapportauprside02trgoog.pdf#page=76)明确突尼斯国内线早于 1884 年已到 Ghardimaou。1880 年 10 月 11 日验收记录笼统写突尼斯诸线，该国内线日期的后续修订见下文突尼斯国内线。
 
 ### 各地蔗糖、甜菜糖和出口量
 
@@ -930,25 +930,35 @@ Internet Archive 的 [directorychina1900](https://archive.org/details/directoryc
 
 仅改来源定位，资源 3 表 34 行、产业 13 表 147 行、经济 3 表 18 行、交通 7 表 58 行，合计 26 表 257 行。香港原表 10 张 112 行，其余 16 张 145 行属本轮天津、开平、上海、厦门、广州材料。无新增记录。
 
+### 突尼斯国内线、公司分网与旅费
+
+`named_rail.json` 的 `rail:tn:ghardimaou_tunis` 原 1884-12-31 改 1881-05-12，只改日期和出处。原引[研究论文](https://dspace.ummto.dz/server/api/core/bitstreams/2248d6b2-946e-413a-9800-f634c6872944/content#page=25)和[SNCFT](https://www.sncft.com.tn/en/the-sncft/history/)。法文维基[公司](https://fr.wikipedia.org/wiki/Compagnie_des_chemins_de_fer_B%C3%B4ne-Guelma)和[本线](https://fr.wikipedia.org/wiki/Ligne_de_Tunis_%C3%A0_Ghardimaou)对 Jendouba 末段的表述不同。1880-10-11 验收记突尼斯诸线，[Bonzom 印125](https://archive.org/details/durgimefiscalen00bonzgoog/page/n150/mode/1up)引驻突工程师 de Fages 明记[条约签字时](https://mjp.univ-perp.fr/constit/tn1881.htm)国内 193 公里线已由 Bône-Guelma 经营。取有直接记录的营业最晚界，确切首班日期仍待查。1884 年 9 月阿方接通日期保持。
+
+六表共用前缀 `tunisia_rail_`。
+
+- 交通 `chronology` 9 行。另据 [Broadley 1882 卷二印73](https://archive.org/details/lastpunicwartun00broagoog/page/n90/mode/1up)、[123–124](https://archive.org/details/lastpunicwartun00broagoog/page/n141/mode/1up)，1881 年 9 月遇袭停运，10 月 25 日信仅预告恢复。巴黎 [1883 年经纪人年鉴印656](https://dfih.fr/issuers/1604/yearbook-ocr?source=annuaire_cac_1883)也明确 1882 年底尚缺 Ghrardimaou 至边界。
+- 交通 `stations` 14 个沿线地点、`timetable` 4 班，产业 `corridor` 4 行，经济 `travel` 11 行。[Léon de Bisson 1881 印68–71](https://archive.org/details/latripolitainee00bissgoog/page/n83/mode/1up)及[印132](https://archive.org/details/latripolitainee00bissgoog/page/n149/mode/1up)明记直通和两向各两班，一班在 Béja 由晚续晨。Ghrardimaou 距 Tunis 记 190 公里，保留与工程师口径差异。距 Bône 还含乘车骑马段。三等票价照印保留逗点，行李额每人 30 公斤。旅馆价格、沿线经营、班时均为该版资料。
+- 交通 `receipts` 27 行。[法外交部 1901 年报告印73–75](https://archive.org/details/rapportauprside00trgoog/page/n93/mode/1up)分旧网、宽轨新线、窄轨、轻轨、滨海及矿区线。Djedeïda–Bizerte 收入 613,163 法郎，包干营业费 448,920、政府余款 194,243 的和高 30,000，照印不倒算。旧网 226 公里仅为一组，旧开局交通 200 公里与经济 0 均缺全国同年分网核准值，未用年报收入回算里程或改动运行参数。
+
 ## 数量口径
 
-截至廷杜夫。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
+截至突尼斯铁路。分界为 `c8faa66`，只计 `data/staging/historical_1900` 下资源、产业、经济、交通四目录的 TSV 正文。分表及关联范围见各地各业小节。法国八张旧表的 704 行已含在左栏，其中零售与工资 400 行、内河 304 行。第一季报数社数从 451 改为 452，八个品类共用一个数。补登来源、原表订正及复读不另加行。
 
 | 领域 | 分界时已有 | 接续新增 | 合计 |
 |---|---:|---:|---:|
 | 资源 | 22 表 1,239 行 | 51 表 694 行 | 73 表 1,933 行 |
-| 产业 | 18 表 416 行 | 115 表 2,443 行 | 133 表 2,859 行 |
-| 经济 | 33 表 2,310 行 | 130 表 2,423 行 | 163 表 4,733 行 |
-| 交通 | 49 表 1,394 行 | 104 表 1,538 行 | 153 表 2,932 行 |
-| 合计 | 122 表 5,359 行 | 400 表 7,098 行 | 522 表 12,457 行 |
+| 产业 | 18 表 416 行 | 116 表 2,447 行 | 134 表 2,863 行 |
+| 经济 | 33 表 2,310 行 | 131 表 2,434 行 | 164 表 4,744 行 |
+| 交通 | 49 表 1,394 行 | 108 表 1,592 行 | 157 表 2,986 行 |
+| 合计 | 122 表 5,359 行 | 406 表 7,167 行 | 528 表 12,526 行 |
 
 表内有总分项、跨区流量、重复年度、估值异文、关联和分类。日本 28 行矿权对应仅联系 80 行矿产表及其他旧主体。达荷美 3 行代理关系附于 84 条名录。洛杉矶两版井主、同一航线正反向票价、分矿与装港数量、油区与各州合报均有交集。资源表包括旧有 330 区定位资料，本轮西瓦和西奈 3 区、红海 1 区、利比亚 2 区、阿根廷 2 区、法属索马里 2 区、撒哈拉绿洲 1 区、瓦尔格拉 1 区、阿哈加尔 1 区、贾奈特与加特 2 区、廷杜夫 1 区为其中 16 区补证，面积仍待定。表数与记录数不用于推计独立矿井、企业、地区或任务完成量。
 
-正式对象按原键各计一次。分界前已有四处矿业时点、四家企业名称、四处年度钢产量参考、十四条具名铁路日期和三十八个经济单元铁路里程的修订。企业名副本和两张紧凑表同一里程不重计。分界后无新增或删除正式实体，补改 31 个已有对象、60 个字段，其中 29 个对象改事实或名称，2 个仅换引文。
+正式对象按原键各计一次。分界前已有四处矿业时点、四家企业名称、四处年度钢产量参考、十四条具名铁路日期和三十八个经济单元铁路里程的修订。企业名副本和两张紧凑表同一里程不重计。分界后无新增或删除正式实体，补改 32 个已有对象、62 个字段，其中 30 个对象改事实或名称，2 个仅换引文。
 
 | 领域 | 接续操作 | 对象口径 |
 |---|---|---|
 | 资源 | 补 10 处商业开采年，改 10 处出处及 1 处既有简史 | 夕张、别子、高尔特、科巴尔、波卡洪塔斯、马凯特、赫尔利、利马、勒多克、穆阿拉埃尼姆，按矿点计。别子沿用原出处，另有庞卡兰布兰丹仅换引文 |
 | 产业 | 更正 1 家企业名称及出处，另 1 家仅改出处 | 普尔曼公司，中文展示副本另由政体线同步。伯利恒钢铁公司仅换承租运营出处 |
 | 经济 | 同步 1 处铁路里程的 3 个字段，按交通对象计 | 矿点年份已计入资源。实产、工价和会计表留在候选 |
-| 交通 | 补改 13 个日期及 13 个出处，同步 4 个备用名称，另改两表铁路里程 6 个字段 | 贝专纳兰 2 条、比利时 7 条、阿尔及利亚及突尼斯边境 4 条，阿尔及利亚两表同计一项里程。名称为贝专纳兰保护地、达荷美及属地、西属撒哈拉海岸、拉希德酋长国，分别对应三条国家备用身份和一条地图区备用身份，未加线路 |
+| 交通 | 补改 14 个日期及 14 个出处，同步 4 个备用名称，另改两表铁路里程 6 个字段 | 贝专纳兰 2 条、比利时 7 条、阿尔及利亚及突尼斯边境 4 条、突尼斯国内 1 条，阿尔及利亚两表同计一项里程。名称为贝专纳兰保护地、达荷美及属地、西属撒哈拉海岸、拉希德酋长国，分别对应三条国家备用身份和一条地图区备用身份，未加线路 |
