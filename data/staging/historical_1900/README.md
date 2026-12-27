@@ -39,15 +39,15 @@
 | 人口 | 518 | 327 | 219 | 0 |
 | 资源 | 518 | 159 | 159 | 0 |
 | 产业 | 518 | 93 | 93 | 0 |
-| 经济 | 518 | 121 | 121 | 0 |
+| 经济 | 518 | 127 | 127 | 0 |
 | 交通 | 518 | 177 | 177 | 0 |
-| 组织 | 518 | 114 | 106 | 0 |
-| 人物 | 518 | 118 | 113 | 0 |
+| 组织 | 518 | 115 | 107 | 0 |
+| 人物 | 518 | 119 | 114 | 0 |
 | 科技 | 518 | 75 | 75 | 0 |
-| 军事 | 518 | 112 | 100 | 0 |
+| 军事 | 518 | 114 | 102 | 0 |
 
-下级地区参考 5,916 条中，643 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。另计汉堡与符腾堡[工会驻址](organizations/civic_affiliations.json)，密歇根、威斯康星、俄亥俄及加利福尼亚四州矿区和阿根廷[圣克鲁斯牧业](resources/argentina_santa_cruz_stock.tsv)。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
-统计分区参考 1,470 条中，199 条对应已开展的分项调查，0 条完成。西班牙[四十省年龄性别](population/spain_1900_provincial_age.tsv)同时列出下级行政区和统计分区原键，两个名录重合。旧分配见 c8faa66 同名 v46 快照。西班牙加的斯省[在场人数与休达分报](population/spain_african_possessions.tsv)另列，省级统计与行政身份使用不同键。菲律宾的六省和苏里高统计区均有[同名省域对读](geography/philippines_provinces.tsv)及[战后分项](population/philippines_1903_returns.tsv)。[两省市镇](population/philippines_1903_municipalities.tsv)不纳入元旦政区计数。爪哇、马都拉 17 个统计区新增[原报职业](population/java_madoera_occupations_1900.tsv)及[驻地人口](population/java_madoera_seats_1900.tsv)，17 区只在统计分区中计一次。
+下级地区参考 5,916 条中，651 条对应已开展的分项调查，0 条完成。其中法国 16 省有[1899 年消费合作社价格](economy/france_cooperative_retail_1899.tsv)，仅计经济分项。美国部分另有[阿拉斯加普查区和夏威夷各岛分区](population/alaska_hawaii_1900_districts.tsv)，[80 行城村记录](population/us_1900_localities.tsv)及[社会原表](population/alaska_hawaii_1900_social.tsv)与其交叉。另计汉堡与符腾堡[工会驻址](organizations/civic_affiliations.json)，密歇根、威斯康星、俄亥俄及加利福尼亚四州矿区和阿根廷[圣克鲁斯牧业](resources/argentina_santa_cruz_stock.tsv)。弗吉尼亚、西弗吉尼亚的[煤矿](industry/us_virginias_coal.tsv)、哥伦比亚特区、日德九处地方参考仅按人口、舰船、矿业或任职等直接涉及分项登记。
+统计分区参考 1,470 条中，207 条对应已开展的分项调查，0 条完成。西班牙[四十省年龄性别](population/spain_1900_provincial_age.tsv)和[四十九省婚姻与读写](population/spain_1900_provincial_social.tsv)同时列出下级行政区和统计分区原键，两个名录重合。人口范围表保留原统计父级，现行社会分布已分省。旧分配见 c8faa66 同名 v46 快照。西班牙加的斯省[在场人数与休达分报](population/spain_african_possessions.tsv)另列，省级统计与行政身份使用不同键。菲律宾的六省和苏里高统计区均有[同名省域对读](geography/philippines_provinces.tsv)及[战后分项](population/philippines_1903_returns.tsv)。[两省市镇](population/philippines_1903_municipalities.tsv)不纳入元旦政区计数。爪哇、马都拉 17 个统计区新增[原报职业](population/java_madoera_occupations_1900.tsv)及[驻地人口](population/java_madoera_seats_1900.tsv)，17 区只在统计分区中计一次。
 
 [法国内河跨境货重](transport/france_inland_international.tsv)按法国进出口方向列示。比利时和德国各只关联本国对应列，三方均仅计交通分项。
 

@@ -29634,8 +29634,8 @@
       }
     },
     {
-      "unit_id": "es_1900_civil_status_scope",
-      "opening_total": 12557539,
+      "unit_id": "es_census_1900_province_01",
+      "opening_total": 96213,
       "marginal_distributions": {
         "marital_status": {
           "classification_id": "spain_1900_reported_marital_status",
@@ -29643,19 +29643,1833 @@
             "es_census_1900_age_marital"
           ],
           "observed_date": "1900-12-31",
-          "observed_unit_id": "es_census_1900_peninsula_islas",
-          "observed_scope": "Population present in the peninsula, the Balearic Islands and the Canary Islands, less the nine assigned provinces",
-          "locator": "pp. 64–65, 292–293, 296–297; subtract nine separately reported provinces",
-          "observed_total": 12593027,
-          "observed_unknown": 2814,
+          "observed_unit_id": "es_census_1900_province_01",
+          "observed_scope": "Álava",
+          "locator": "Vol. III, printed pp. 2–3; Province summary",
+          "observed_total": 96385,
+          "observed_unknown": 11,
           "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
-          "definition": "The census reports civil status for all ages. African possessions are removed by category.",
+          "definition": "The census reports civil status for all ages of the population present.",
           "counts": {
-            "Casados": 4810961,
-            "Solteros": 6893747,
-            "Viudos": 850025
+            "Casados": 34417,
+            "Solteros": 55238,
+            "Viudos": 6547
           },
-          "unknown": 2806
+          "unknown": 11
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_01",
+          "observed_scope": "Álava",
+          "locator": "Vol. III, printed pp. 2–3; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 96385,
+          "observed_unknown": 11,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 32995,
+            "Read and write": 57724,
+            "Read only": 5483
+          },
+          "unknown": 11
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_02",
+      "opening_total": 237269,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_02",
+          "observed_scope": "Albacete",
+          "locator": "Vol. III, printed pp. 8–9; Province summary",
+          "observed_total": 237877,
+          "observed_unknown": 19,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 98558,
+            "Solteros": 123829,
+            "Viudos": 14863
+          },
+          "unknown": 19
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_02",
+          "observed_scope": "Albacete",
+          "locator": "Vol. III, printed pp. 8–9; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 237877,
+          "observed_unknown": 20,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 184169,
+            "Read and write": 50980,
+            "Read only": 2100
+          },
+          "unknown": 20
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_03",
+      "opening_total": 467478,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_03",
+          "observed_scope": "Alicante",
+          "locator": "Vol. III, printed pp. 18–19; Province summary",
+          "observed_total": 470149,
+          "observed_unknown": 15,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 182740,
+            "Solteros": 253684,
+            "Viudos": 31039
+          },
+          "unknown": 15
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_03",
+          "observed_scope": "Alicante",
+          "locator": "Vol. III, printed pp. 18–19; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 470149,
+          "observed_unknown": 112,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 353989,
+            "Read and write": 101299,
+            "Read only": 12079
+          },
+          "unknown": 111
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_04",
+      "opening_total": 355798,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_04",
+          "observed_scope": "Almería",
+          "locator": "Vol. III, printed pp. 28–29; Province summary",
+          "observed_total": 359013,
+          "observed_unknown": 567,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 142190,
+            "Solteros": 189879,
+            "Viudos": 23167
+          },
+          "unknown": 562
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_04",
+          "observed_scope": "Almería",
+          "locator": "Vol. III, printed pp. 28–29; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 359013,
+          "observed_unknown": 604,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 283810,
+            "Read and write": 67667,
+            "Read only": 3722
+          },
+          "unknown": 599
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_05",
+      "opening_total": 200393,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_05",
+          "observed_scope": "Ávila",
+          "locator": "Vol. III, printed pp. 30–31; Province summary",
+          "observed_total": 200457,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 79587,
+            "Solteros": 107952,
+            "Viudos": 12854
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_05",
+          "observed_scope": "Ávila",
+          "locator": "Vol. III, printed pp. 30–31; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 200457,
+          "observed_unknown": 16,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 115037,
+            "Read and write": 79347,
+            "Read only": 5993
+          },
+          "unknown": 16
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_06",
+      "opening_total": 515384,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_06",
+          "observed_scope": "Badajoz",
+          "locator": "Vol. III, printed pp. 38–39; Province summary",
+          "observed_total": 520246,
+          "observed_unknown": 122,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 206035,
+            "Solteros": 273734,
+            "Viudos": 35494
+          },
+          "unknown": 121
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_06",
+          "observed_scope": "Badajoz",
+          "locator": "Vol. III, printed pp. 38–39; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 520246,
+          "observed_unknown": 26,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 387929,
+            "Read and write": 119525,
+            "Read only": 7904
+          },
+          "unknown": 26
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_07",
+      "opening_total": 311325,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_07",
+          "observed_scope": "Baleares",
+          "locator": "Vol. III, printed pp. 44–45; Province summary",
+          "observed_total": 311649,
+          "observed_unknown": 77,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 117090,
+            "Solteros": 172064,
+            "Viudos": 22094
+          },
+          "unknown": 77
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_07",
+          "observed_scope": "Baleares",
+          "locator": "Vol. III, printed pp. 44–45; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 311649,
+          "observed_unknown": 79,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 239815,
+            "Read and write": 68737,
+            "Read only": 2694
+          },
+          "unknown": 79
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_09",
+      "opening_total": 340670,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_09",
+          "observed_scope": "Burgos",
+          "locator": "Vol. III, printed pp. 56–57; Province summary",
+          "observed_total": 338828,
+          "observed_unknown": 349,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 138018,
+            "Solteros": 180065,
+            "Viudos": 22236
+          },
+          "unknown": 351
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_09",
+          "observed_scope": "Burgos",
+          "locator": "Vol. III, printed pp. 56–57; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 338828,
+          "observed_unknown": 790,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 139056,
+            "Read and write": 189181,
+            "Read only": 11639
+          },
+          "unknown": 794
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_10",
+      "opening_total": 361131,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_10",
+          "observed_scope": "Cáceres",
+          "locator": "Vol. III, printed pp. 60–61; Province summary",
+          "observed_total": 362164,
+          "observed_unknown": 41,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 148777,
+            "Solteros": 186611,
+            "Viudos": 25702
+          },
+          "unknown": 41
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_10",
+          "observed_scope": "Cáceres",
+          "locator": "Vol. III, printed pp. 60–61; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 362164,
+          "observed_unknown": 50,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 245467,
+            "Read and write": 107230,
+            "Read only": 8384
+          },
+          "unknown": 50
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_12",
+      "opening_total": 352061,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_12",
+          "observed_scope": "Canarias",
+          "locator": "Vol. III, printed pp. 80–81; Province summary",
+          "observed_total": 358564,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 107425,
+            "Solteros": 227193,
+            "Viudos": 17443
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_12",
+          "observed_scope": "Canarias",
+          "locator": "Vol. III, printed pp. 80–81; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 358564,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 264970,
+            "Read and write": 74104,
+            "Read only": 12987
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_13",
+      "opening_total": 309945,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_13",
+          "observed_scope": "Castellón",
+          "locator": "Vol. III, printed pp. 84–85; Province summary",
+          "observed_total": 310828,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 126478,
+            "Solteros": 163091,
+            "Viudos": 20376
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_13",
+          "observed_scope": "Castellón",
+          "locator": "Vol. III, printed pp. 84–85; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 310828,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 240340,
+            "Read and write": 63990,
+            "Read only": 5615
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_14",
+      "opening_total": 317482,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_14",
+          "observed_scope": "Ciudad Real",
+          "locator": "Vol. III, printed pp. 92–93; Province summary",
+          "observed_total": 321580,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 130810,
+            "Solteros": 167026,
+            "Viudos": 19646
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_14",
+          "observed_scope": "Ciudad Real",
+          "locator": "Vol. III, printed pp. 92–93; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 321580,
+          "observed_unknown": 23,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 237863,
+            "Read and write": 75915,
+            "Read only": 3681
+          },
+          "unknown": 23
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_15",
+      "opening_total": 453728,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_15",
+          "observed_scope": "Córdoba",
+          "locator": "Vol. III, printed pp. 108–109; Province summary",
+          "observed_total": 455859,
+          "observed_unknown": 248,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 181480,
+            "Solteros": 239684,
+            "Viudos": 32317
+          },
+          "unknown": 247
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_15",
+          "observed_scope": "Córdoba",
+          "locator": "Vol. III, printed pp. 108–109; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 455859,
+          "observed_unknown": 2166,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 339363,
+            "Read and write": 106207,
+            "Read only": 6002
+          },
+          "unknown": 2156
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_17",
+      "opening_total": 248070,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_17",
+          "observed_scope": "Cuenca",
+          "locator": "Vol. III, printed pp. 118–119; Province summary",
+          "observed_total": 249696,
+          "observed_unknown": 15,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 107492,
+            "Solteros": 125337,
+            "Viudos": 15226
+          },
+          "unknown": 15
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_17",
+          "observed_scope": "Cuenca",
+          "locator": "Vol. III, printed pp. 118–119; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 249696,
+          "observed_unknown": 53,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 174778,
+            "Read and write": 68374,
+            "Read only": 4865
+          },
+          "unknown": 53
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_18",
+      "opening_total": 300497,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_18",
+          "observed_scope": "Gerona",
+          "locator": "Vol. III, printed pp. 122–123; Province summary",
+          "observed_total": 299287,
+          "observed_unknown": 27,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 121463,
+            "Solteros": 159392,
+            "Viudos": 19615
+          },
+          "unknown": 27
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_18",
+          "observed_scope": "Gerona",
+          "locator": "Vol. III, printed pp. 122–123; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 299287,
+          "observed_unknown": 38,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 177626,
+            "Read and write": 119301,
+            "Read only": 3532
+          },
+          "unknown": 38
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_19",
+      "opening_total": 490077,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_19",
+          "observed_scope": "Granada",
+          "locator": "Vol. III, printed pp. 130–131; Province summary",
+          "observed_total": 492460,
+          "observed_unknown": 137,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 194147,
+            "Solteros": 262313,
+            "Viudos": 33481
+          },
+          "unknown": 136
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_19",
+          "observed_scope": "Granada",
+          "locator": "Vol. III, printed pp. 130–131; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 492460,
+          "observed_unknown": 137,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 392653,
+            "Read and write": 94993,
+            "Read only": 2295
+          },
+          "unknown": 136
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_20",
+      "opening_total": 200766,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_20",
+          "observed_scope": "Guadalajara",
+          "locator": "Vol. III, printed pp. 132–133; Province summary",
+          "observed_total": 200186,
+          "observed_unknown": 48,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 80523,
+            "Solteros": 105568,
+            "Viudos": 14627
+          },
+          "unknown": 48
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_20",
+          "observed_scope": "Guadalajara",
+          "locator": "Vol. III, printed pp. 132–133; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 200186,
+          "observed_unknown": 174,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 114446,
+            "Read and write": 79607,
+            "Read only": 6539
+          },
+          "unknown": 174
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_21",
+      "opening_total": 195349,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_21",
+          "observed_scope": "Guipúzcoa",
+          "locator": "Vol. III, printed pp. 134–135; Province summary",
+          "observed_total": 195850,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 61621,
+            "Solteros": 120323,
+            "Viudos": 13405
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_21",
+          "observed_scope": "Guipúzcoa",
+          "locator": "Vol. III, printed pp. 134–135; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 195850,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 90362,
+            "Read and write": 84906,
+            "Read only": 20081
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_22",
+      "opening_total": 260004,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_22",
+          "observed_scope": "Huelva",
+          "locator": "Vol. III, printed pp. 138–139; Province summary",
+          "observed_total": 260880,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 97367,
+            "Solteros": 145257,
+            "Viudos": 17380
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_22",
+          "observed_scope": "Huelva",
+          "locator": "Vol. III, printed pp. 138–139; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 260880,
+          "observed_unknown": 36,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 167826,
+            "Read and write": 84002,
+            "Read only": 8140
+          },
+          "unknown": 36
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_23",
+      "opening_total": 243983,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_23",
+          "observed_scope": "Huesca",
+          "locator": "Vol. III, printed pp. 140–141; Province summary",
+          "observed_total": 244867,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 98082,
+            "Solteros": 128895,
+            "Viudos": 17006
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_23",
+          "observed_scope": "Huesca",
+          "locator": "Vol. III, printed pp. 140–141; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 244867,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 150793,
+            "Read and write": 84277,
+            "Read only": 8913
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_24",
+      "opening_total": 473724,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_24",
+          "observed_scope": "Jaén",
+          "locator": "Vol. III, printed pp. 150–151; Province summary",
+          "observed_total": 474490,
+          "observed_unknown": 368,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 191297,
+            "Solteros": 249966,
+            "Viudos": 32094
+          },
+          "unknown": 367
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_24",
+          "observed_scope": "Jaén",
+          "locator": "Vol. III, printed pp. 150–151; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 474490,
+          "observed_unknown": 704,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 380370,
+            "Read and write": 87805,
+            "Read only": 4846
+          },
+          "unknown": 703
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_25",
+      "opening_total": 387368,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_25",
+          "observed_scope": "León",
+          "locator": "Vol. III, printed pp. 152–153; Province summary",
+          "observed_total": 386083,
+          "observed_unknown": 3,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 141099,
+            "Solteros": 220575,
+            "Viudos": 25691
+          },
+          "unknown": 3
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_25",
+          "observed_scope": "León",
+          "locator": "Vol. III, printed pp. 152–153; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 386083,
+          "observed_unknown": 85,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 203981,
+            "Read and write": 158778,
+            "Read only": 24524
+          },
+          "unknown": 85
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_26",
+      "opening_total": 275966,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_26",
+          "observed_scope": "Lérida",
+          "locator": "Vol. III, printed pp. 154–155; Province summary",
+          "observed_total": 274590,
+          "observed_unknown": 97,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 114634,
+            "Solteros": 142069,
+            "Viudos": 19166
+          },
+          "unknown": 97
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_26",
+          "observed_scope": "Lérida",
+          "locator": "Vol. III, printed pp. 154–155; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 274590,
+          "observed_unknown": 228,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 178526,
+            "Read and write": 88918,
+            "Read only": 8293
+          },
+          "unknown": 229
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_27",
+      "opening_total": 189229,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_27",
+          "observed_scope": "Logroño",
+          "locator": "Vol. III, printed pp. 156–157; Province summary",
+          "observed_total": 189376,
+          "observed_unknown": 23,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 74890,
+            "Solteros": 100719,
+            "Viudos": 13597
+          },
+          "unknown": 23
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_27",
+          "observed_scope": "Logroño",
+          "locator": "Vol. III, printed pp. 156–157; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 189376,
+          "observed_unknown": 436,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 96648,
+            "Read and write": 88909,
+            "Read only": 3236
+          },
+          "unknown": 436
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_28",
+      "opening_total": 465286,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_28",
+          "observed_scope": "Lugo",
+          "locator": "Vol. III, printed pp. 168–169; Province summary",
+          "observed_total": 465386,
+          "observed_unknown": 15,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 147008,
+            "Solteros": 288243,
+            "Viudos": 30020
+          },
+          "unknown": 15
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_28",
+          "observed_scope": "Lugo",
+          "locator": "Vol. III, printed pp. 168–169; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 465386,
+          "observed_unknown": 44,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 320142,
+            "Read and write": 124886,
+            "Read only": 20214
+          },
+          "unknown": 44
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_32",
+      "opening_total": 307472,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_32",
+          "observed_scope": "Navarra",
+          "locator": "Vol. III, printed pp. 200–201; Province summary",
+          "observed_total": 307669,
+          "observed_unknown": 46,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 107272,
+            "Solteros": 178290,
+            "Viudos": 21864
+          },
+          "unknown": 46
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_32",
+          "observed_scope": "Navarra",
+          "locator": "Vol. III, printed pp. 200–201; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 307669,
+          "observed_unknown": 51,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 137133,
+            "Read and write": 152152,
+            "Read only": 18136
+          },
+          "unknown": 51
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_33",
+      "opening_total": 405012,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_33",
+          "observed_scope": "Orense",
+          "locator": "Vol. III, printed pp. 202–203; Province summary",
+          "observed_total": 404311,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 133470,
+            "Solteros": 242165,
+            "Viudos": 29377
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_33",
+          "observed_scope": "Orense",
+          "locator": "Vol. III, printed pp. 202–203; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 404311,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 284619,
+            "Read and write": 93902,
+            "Read only": 26491
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_35",
+      "opening_total": 193716,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_35",
+          "observed_scope": "Palencia",
+          "locator": "Vol. III, printed pp. 222–223; Province summary",
+          "observed_total": 192473,
+          "observed_unknown": 14,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 76318,
+            "Solteros": 104062,
+            "Viudos": 13322
+          },
+          "unknown": 14
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_35",
+          "observed_scope": "Palencia",
+          "locator": "Vol. III, printed pp. 222–223; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 192473,
+          "observed_unknown": 18,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 78354,
+            "Read and write": 102280,
+            "Read only": 13064
+          },
+          "unknown": 18
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_36",
+      "opening_total": 456234,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_36",
+          "observed_scope": "Pontevedra",
+          "locator": "Vol. III, printed pp. 234–235; Province summary",
+          "observed_total": 457262,
+          "observed_unknown": 182,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 146665,
+            "Solteros": 273793,
+            "Viudos": 35594
+          },
+          "unknown": 182
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_36",
+          "observed_scope": "Pontevedra",
+          "locator": "Vol. III, printed pp. 234–235; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 457262,
+          "observed_unknown": 95,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 314519,
+            "Read and write": 125011,
+            "Read only": 16609
+          },
+          "unknown": 95
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_37",
+      "opening_total": 320889,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_37",
+          "observed_scope": "Salamanca",
+          "locator": "Vol. III, printed pp. 236–237; Province summary",
+          "observed_total": 320765,
+          "observed_unknown": 53,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 128188,
+            "Solteros": 172933,
+            "Viudos": 19715
+          },
+          "unknown": 53
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_37",
+          "observed_scope": "Salamanca",
+          "locator": "Vol. III, printed pp. 236–237; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 320765,
+          "observed_unknown": 127,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 163422,
+            "Read and write": 151411,
+            "Read only": 5929
+          },
+          "unknown": 127
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_38",
+      "opening_total": 273182,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_38",
+          "observed_scope": "Santander",
+          "locator": "Vol. III, printed pp. 240–241; Province summary",
+          "observed_total": 276003,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 89725,
+            "Solteros": 165036,
+            "Viudos": 18421
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_38",
+          "observed_scope": "Santander",
+          "locator": "Vol. III, printed pp. 240–241; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 276003,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 110751,
+            "Read and write": 149812,
+            "Read only": 12619
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_39",
+      "opening_total": 158877,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_39",
+          "observed_scope": "Segovia",
+          "locator": "Vol. III, printed pp. 242–243; Province summary",
+          "observed_total": 159243,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 64775,
+            "Solteros": 84052,
+            "Viudos": 10050
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_39",
+          "observed_scope": "Segovia",
+          "locator": "Vol. III, printed pp. 242–243; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 159243,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 67803,
+            "Read and write": 84555,
+            "Read only": 6519
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_41",
+      "opening_total": 150243,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_41",
+          "observed_scope": "Soria",
+          "locator": "Vol. III, printed pp. 254–255; Province summary",
+          "observed_total": 150462,
+          "observed_unknown": 6,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 61851,
+            "Solteros": 78494,
+            "Viudos": 9892
+          },
+          "unknown": 6
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_41",
+          "observed_scope": "Soria",
+          "locator": "Vol. III, printed pp. 254–255; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 150462,
+          "observed_unknown": 16,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 70499,
+            "Read and write": 73684,
+            "Read only": 6044
+          },
+          "unknown": 16
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_42",
+      "opening_total": 338765,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_42",
+          "observed_scope": "Tarragona",
+          "locator": "Vol. III, printed pp. 260–261; Province summary",
+          "observed_total": 337964,
+          "observed_unknown": 54,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 140351,
+            "Solteros": 175405,
+            "Viudos": 22955
+          },
+          "unknown": 54
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_42",
+          "observed_scope": "Tarragona",
+          "locator": "Vol. III, printed pp. 260–261; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 337964,
+          "observed_unknown": 640,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 225766,
+            "Read and write": 108498,
+            "Read only": 3860
+          },
+          "unknown": 641
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_43",
+      "opening_total": 245067,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_43",
+          "observed_scope": "Teruel",
+          "locator": "Vol. III, printed pp. 262–263; Province summary",
+          "observed_total": 246001,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 103503,
+            "Solteros": 123883,
+            "Viudos": 17681
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_43",
+          "observed_scope": "Teruel",
+          "locator": "Vol. III, printed pp. 262–263; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 246001,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 169788,
+            "Read and write": 69346,
+            "Read only": 5933
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_44",
+      "opening_total": 376237,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_44",
+          "observed_scope": "Toledo",
+          "locator": "Vol. III, printed pp. 266–267; Province summary",
+          "observed_total": 376814,
+          "observed_unknown": 76,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 151229,
+            "Solteros": 199344,
+            "Viudos": 25588
+          },
+          "unknown": 76
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_44",
+          "observed_scope": "Toledo",
+          "locator": "Vol. III, printed pp. 266–267; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 376814,
+          "observed_unknown": 34,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 264089,
+            "Read and write": 106693,
+            "Read only": 5421
+          },
+          "unknown": 34
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_46",
+      "opening_total": 279390,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_46",
+          "observed_scope": "Valladolid",
+          "locator": "Vol. III, printed pp. 280–281; Province summary",
+          "observed_total": 278561,
+          "observed_unknown": 170,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 107028,
+            "Solteros": 152535,
+            "Viudos": 19657
+          },
+          "unknown": 170
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_46",
+          "observed_scope": "Valladolid",
+          "locator": "Vol. III, printed pp. 280–281; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 278561,
+          "observed_unknown": 882,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 133732,
+            "Read and write": 137098,
+            "Read only": 7676
+          },
+          "unknown": 884
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_47",
+      "opening_total": 305784,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_47",
+          "observed_scope": "Vizcaya",
+          "locator": "Vol. III, printed pp. 284–285; Province summary",
+          "observed_total": 311361,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 103631,
+            "Solteros": 182656,
+            "Viudos": 19497
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_47",
+          "observed_scope": "Vizcaya",
+          "locator": "Vol. III, printed pp. 284–285; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 311361,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 142946,
+            "Read and write": 151658,
+            "Read only": 11180
+          },
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_48",
+      "opening_total": 276651,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_48",
+          "observed_scope": "Zamora",
+          "locator": "Vol. III, printed pp. 286–287; Province summary",
+          "observed_total": 275545,
+          "observed_unknown": 3,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 110095,
+            "Solteros": 148068,
+            "Viudos": 18485
+          },
+          "unknown": 3
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_48",
+          "observed_scope": "Zamora",
+          "locator": "Vol. III, printed pp. 286–287; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 275545,
+          "observed_unknown": 5,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 143125,
+            "Read and write": 121101,
+            "Read only": 12420
+          },
+          "unknown": 5
+        }
+      }
+    },
+    {
+      "unit_id": "es_census_1900_province_49",
+      "opening_total": 420824,
+      "marginal_distributions": {
+        "marital_status": {
+          "classification_id": "spain_1900_reported_marital_status",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_49",
+          "observed_scope": "Zaragoza",
+          "locator": "Vol. III, printed pp. 290–291; Province summary",
+          "observed_total": 421843,
+          "observed_unknown": 28,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "The census reports civil status for all ages of the population present.",
+          "counts": {
+            "Casados": 164182,
+            "Solteros": 223627,
+            "Viudos": 32987
+          },
+          "unknown": 28
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_49",
+          "observed_scope": "Zaragoza",
+          "locator": "Vol. III, printed pp. 290–291; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 421843,
+          "observed_unknown": 264,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 276363,
+            "Read and write": 135937,
+            "Read only": 8261
+          },
+          "unknown": 263
         }
       }
     },
@@ -29675,13 +31489,33 @@
           "observed_total": 1054541,
           "observed_unknown": 436,
           "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
-          "definition": "The census reports civil status for all ages. African possessions are removed by category.",
+          "definition": "The census reports civil status for all ages of the population present.",
           "counts": {
             "Casados": 409112,
             "Solteros": 573510,
             "Viudos": 69477
           },
           "unknown": 435
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_08",
+          "observed_scope": "Barcelona",
+          "locator": "Vol. III, printed pp. 54–55; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 1054541,
+          "observed_unknown": 2221,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 570233,
+            "Read and write": 466372,
+            "Read only": 13712
+          },
+          "unknown": 2217
         }
       }
     },
@@ -29701,13 +31535,33 @@
           "observed_total": 439390,
           "observed_unknown": 262,
           "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
-          "definition": "The census reports civil status for all ages. African possessions are removed by category.",
+          "definition": "The census reports civil status for all ages of the population present. Each category excludes the corresponding count for Ceuta.",
           "counts": {
             "Casados": 154635,
             "Solteros": 246880,
             "Viudos": 33469
           },
           "unknown": 259
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_11",
+          "observed_scope": "Cádiz",
+          "locator": "Vol. III, printed pp. 76–77; Province summary less Ceuta, cell by cell (pp. 64–65); Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 439390,
+          "observed_unknown": 404,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 291164,
+            "Read and write": 140044,
+            "Read only": 3635
+          },
+          "unknown": 400
         }
       }
     },
@@ -29727,13 +31581,33 @@
           "observed_total": 653556,
           "observed_unknown": 97,
           "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
-          "definition": "The census reports civil status for all ages. African possessions are removed by category.",
+          "definition": "The census reports civil status for all ages of the population present.",
           "counts": {
             "Casados": 208999,
             "Solteros": 395090,
             "Viudos": 45234
           },
           "unknown": 96
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_16",
+          "observed_scope": "Coruña",
+          "locator": "Vol. III, printed pp. 116–117; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 653556,
+          "observed_unknown": 435,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 461108,
+            "Read and write": 163624,
+            "Read only": 24255
+          },
+          "unknown": 432
         }
       }
     },
@@ -29753,13 +31627,33 @@
           "observed_total": 775034,
           "observed_unknown": 1096,
           "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
-          "definition": "The census reports civil status for all ages. African possessions are removed by category.",
+          "definition": "The census reports civil status for all ages of the population present.",
           "counts": {
             "Casados": 261982,
             "Solteros": 435186,
             "Viudos": 67577
           },
           "unknown": 1083
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_29",
+          "observed_scope": "Madrid",
+          "locator": "Vol. III, printed pp. 174–175; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 775034,
+          "observed_unknown": 857,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 281416,
+            "Read and write": 463142,
+            "Read only": 20423
+          },
+          "unknown": 847
         }
       }
     },
@@ -29779,13 +31673,33 @@
           "observed_total": 511989,
           "observed_unknown": 975,
           "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
-          "definition": "The census reports civil status for all ages. African possessions are removed by category.",
+          "definition": "The census reports civil status for all ages of the population present.",
           "counts": {
             "Casados": 197860,
             "Solteros": 269704,
             "Viudos": 36721
           },
           "unknown": 962
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_30",
+          "observed_scope": "Málaga",
+          "locator": "Vol. III, printed pp. 182–183; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 511989,
+          "observed_unknown": 5520,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 394395,
+            "Read and write": 102570,
+            "Read only": 2835
+          },
+          "unknown": 5447
         }
       }
     },
@@ -29805,11 +31719,31 @@
           "observed_total": 577987,
           "observed_unknown": 0,
           "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
-          "definition": "The census reports civil status for all ages. African possessions are removed by category.",
+          "definition": "The census reports civil status for all ages of the population present.",
           "counts": {
             "Casados": 217045,
             "Solteros": 313397,
             "Viudos": 35602
+          },
+          "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_31",
+          "observed_scope": "Murcia",
+          "locator": "Vol. III, printed pp. 198–199; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 577987,
+          "observed_unknown": 0,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 438154,
+            "Read and write": 123899,
+            "Read only": 3991
           },
           "unknown": 0
         }
@@ -29831,13 +31765,33 @@
           "observed_total": 627069,
           "observed_unknown": 276,
           "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
-          "definition": "The census reports civil status for all ages. African possessions are removed by category.",
+          "definition": "The census reports civil status for all ages of the population present.",
           "counts": {
             "Casados": 204800,
             "Solteros": 377743,
             "Viudos": 42153
           },
           "unknown": 275
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_34",
+          "observed_scope": "Oviedo",
+          "locator": "Vol. III, printed pp. 220–221; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 627069,
+          "observed_unknown": 1990,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 337362,
+            "Read and write": 246398,
+            "Read only": 39228
+          },
+          "unknown": 1983
         }
       }
     },
@@ -29857,13 +31811,33 @@
           "observed_total": 555256,
           "observed_unknown": 68,
           "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
-          "definition": "The census reports civil status for all ages. African possessions are removed by category.",
+          "definition": "The census reports civil status for all ages of the population present.",
           "counts": {
             "Casados": 210485,
             "Solteros": 300062,
             "Viudos": 44524
           },
           "unknown": 68
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_40",
+          "observed_scope": "Sevilla",
+          "locator": "Vol. III, printed pp. 252–253; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 555256,
+          "observed_unknown": 271,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 360437,
+            "Read and write": 188262,
+            "Read only": 6169
+          },
+          "unknown": 271
         }
       }
     },
@@ -29883,13 +31857,33 @@
           "observed_total": 806556,
           "observed_unknown": 0,
           "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
-          "definition": "The census reports civil status for all ages. African possessions are removed by category.",
+          "definition": "The census reports civil status for all ages of the population present.",
           "counts": {
             "Casados": 308328,
             "Solteros": 443417,
             "Viudos": 48098
           },
           "unknown": 0
+        },
+        "literacy": {
+          "classification_id": "spain_1900_reported_literacy",
+          "source_ids": [
+            "es_census_1900_age_marital"
+          ],
+          "observed_date": "1900-12-31",
+          "observed_unit_id": "es_census_1900_province_45",
+          "observed_scope": "Valencia",
+          "locator": "Vol. III, printed pp. 278–279; Province summary; Instrucción elemental. Category wording also in Estado núm. 6.",
+          "observed_total": 806556,
+          "observed_unknown": 555,
+          "method": "Hold the observed territorial shares at opening and allocate persons by integer largest remainders. The year-end shares are used for January 1; intervening change is unquantified.",
+          "definition": "Population present, all ages including young children. No saben leer, Saben escribir (Saben leer y escribir in Estado núm. 6), Saben sólo leer. No consta is unassigned. The age-specific percentages in Estado núm. 6 are not used.",
+          "counts": {
+            "Illiterate": 577134,
+            "Read and write": 206299,
+            "Read only": 15860
+          },
+          "unknown": 550
         }
       }
     },
