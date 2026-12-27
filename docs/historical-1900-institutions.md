@@ -405,3 +405,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 [蒙特鲁齐耶履历](https://cths.fr/an/savant.php?id=110260)与[哈佛植物学家名录](https://kiki.huh.harvard.edu/databases/botanist_search.php?mode=details&id=45383)有出生年异文。1853年通讯会籍归里昂林奈学会。索引另一条同年植物学会会籍早于[1872年建会](https://cths.fr/an/societe.php?id=100025)，不采用该起年。蒙特鲁齐耶和老师德塞尔均已去世。
 
 [1860年调查刊本第229至230页](https://archive.org/details/biostor-157430)列1858年会议、杜埃导言和学会审订分工。[博维萨日1891年自述](https://archive.org/details/BIUSante_110133x132x09)区分里昂市内和学院两个植物园。[法国参议院传记](https://www.senat.fr/senateur-3eme-republique/beauvisage_georges1129r3.html)和[学术名录](https://cths.fr/an/savant.php?id=2560)有卒日异文，参议员与正教授身份均晚于开局。
+
+### C31　蒂奥、内普伊及跨国镍业
+
+`thio_nepoui_mining.json` 四表在本目录新列25键，按主体14、矿区和厂址11。沿用 `industry/new_caledonia_operations.tsv` 两个公司键及 `economy/treasury_european_banks_1899.tsv` 的法兰西银行键。人物新增11，技术14，沿革12。累计目录800键，主体466、附属和场所276、其他58。人物588键，技术381条，沿革300条。
+
+[卡罗尔第38至39页](https://archive.org/details/enqutescolonial00carogoog/page/n73/mode/1up)将伦敦国际矿业业务分为四支。内普伊的英国出资公司只采用书中经营名称，不能与1902年成立的美国控股公司混同。[特里耶第208页](https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=208)载贝恩海姆转让后继续任经理至1900年1月，未给确日。议长科尔里的原记录 `characters/noumea_councils.json` 只补同姓工程师为可能关联。
+
+[Bencivengo第11至12段及33至38段](https://journals.openedition.org/ephaistos/11874)区分服刑劳工合同上限与实际到岗，沙莱角、乌鲁埃两厂已停，勒阿弗尔和英德生产线分列。蒂奥海上转运设备1906年建成，蒂奥传教站冶炼厂1912年才投用。[德意志传记](https://www.deutsche-biographie.de/gnd116613173.html#ndbcontent)区分伊瑟隆与施韦特两厂。开局前的研究与工业化、当地使用与跨国处理分别记录。

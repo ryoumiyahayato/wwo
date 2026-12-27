@@ -1,0 +1,221 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "技术报告中的投资、开工、投产、停工与后出事件分列。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "nepha": "https://journals.openedition.org/ephaistos/11874",
+    "ngarn": "https://www.annales.org/archives/x/garnier3.html",
+    "ncj": "https://fr.wikipedia.org/wiki/Jules_Garnier",
+    "ncslh": "https://sln.eramet.com/sln/nous-connaitre/histoire/",
+    "c28": "https://archive.org/details/enqutescolonial00carogoog/page/n63/mode/1up",
+    "ncwni": "https://fr.wikipedia.org/wiki/Histoire_du_nickel_en_Nouvelle-Cal%C3%A9donie",
+    "ncwsl": "https://fr.wikipedia.org/wiki/Soci%C3%A9t%C3%A9_Le_Nickel",
+    "ncbank": "https://books.openedition.org/pufr/12714",
+    "m206": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=206",
+    "m208": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=208",
+    "c55": "https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up",
+    "c37": "https://archive.org/details/enqutescolonial00carogoog/page/n72/mode/1up",
+    "c44": "https://archive.org/details/enqutescolonial00carogoog/page/n79/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:nc_nickel_find",
+      "name_zh": "新喀里多尼亚镍矿调查",
+      "stage": "survey",
+      "organization_ids": [
+        "organization:fr_mines_saint_etienne"
+      ],
+      "person_ids": [
+        "person:historical_jules_garnier"
+      ],
+      "scope_zh": "1864年为调查发现年份，调查任务与归国时间另见工程师传。",
+      "source_ids": [
+        "nepha",
+        "ngarn",
+        "ncj"
+      ],
+      "year": 1864
+    },
+    {
+      "record_id": "history:nc_thio_extraction",
+      "name_zh": "蒂奥矿石开采",
+      "stage": "extraction",
+      "organization_ids": [
+        "organization:nc_thio"
+      ],
+      "person_ids": [],
+      "scope_zh": "公司沿革把当地开采追溯到1873年。",
+      "source_ids": [
+        "ncslh"
+      ],
+      "year": 1873
+    },
+    {
+      "record_id": "history:nc_chaleix_plant",
+      "name_zh": "沙莱角初炼厂",
+      "stage": "construction",
+      "organization_ids": [
+        "organization:nc_pointe_chaleix"
+      ],
+      "person_ids": [
+        "person:historical_john_higginson",
+        "person:historical_jules_garnier"
+      ],
+      "scope_zh": "早于镍业公司组建。",
+      "source_ids": [
+        "nepha"
+      ],
+      "year": 1877
+    },
+    {
+      "record_id": "history:nc_sln_founded",
+      "name_zh": "镍业公司组建",
+      "stage": "merger",
+      "organization_ids": [
+        "organization:nc_le_nickel",
+        "organization:nc_higginson_hanckar",
+        "organization:fr_systemes_garnier"
+      ],
+      "person_ids": [
+        "person:historical_john_higginson",
+        "person:historical_henry_marbeau",
+        "person:historical_jules_garnier"
+      ],
+      "scope_zh": "合组时两方分别投入矿权、厂房权益和专利等资产。",
+      "source_ids": [
+        "c28",
+        "ncwni",
+        "ncwsl",
+        "nepha"
+      ],
+      "month": "1880-05"
+    },
+    {
+      "record_id": "history:nc_sln_finance",
+      "name_zh": "镍业公司财务整顿",
+      "stage": "management_change",
+      "organization_ids": [
+        "organization:nc_le_nickel"
+      ],
+      "person_ids": [
+        "person:historical_ernest_denormandie"
+      ],
+      "scope_zh": "德诺芒迪受命整顿公司。",
+      "source_ids": [
+        "ncbank"
+      ],
+      "year": 1883
+    },
+    {
+      "record_id": "history:nc_sln_merged",
+      "name_zh": "新喀里多尼亚矿业公司并入",
+      "stage": "merger",
+      "organization_ids": [
+        "organization:nc_new_caledonia_mines",
+        "organization:nc_le_nickel"
+      ],
+      "person_ids": [
+        "person:historical_john_higginson"
+      ],
+      "scope_zh": "地方史第206页载前一年组建的公司于1883年合并。",
+      "source_ids": [
+        "m206"
+      ],
+      "year": 1883
+    },
+    {
+      "record_id": "history:nc_sln_departure",
+      "name_zh": "希金森离开原镍业公司管理层",
+      "stage": "departure",
+      "organization_ids": [
+        "organization:nc_le_nickel"
+      ],
+      "person_ids": [
+        "person:historical_john_higginson"
+      ],
+      "scope_zh": "与1883年控制权变动分开。",
+      "source_ids": [
+        "ncbank"
+      ],
+      "year": 1885
+    },
+    {
+      "record_id": "history:nc_havre_acquired",
+      "name_zh": "购入勒阿弗尔工厂",
+      "stage": "acquisition",
+      "organization_ids": [
+        "organization:nc_le_nickel",
+        "organization:fr_le_nickel_havre"
+      ],
+      "person_ids": [],
+      "scope_zh": "先行改造为精炼厂，后来增加初炼能力。",
+      "source_ids": [
+        "nepha"
+      ],
+      "year": 1888
+    },
+    {
+      "record_id": "history:nc_japan_thio",
+      "name_zh": "日本合同工抵蒂奥",
+      "stage": "arrival",
+      "organization_ids": [
+        "organization:nc_le_nickel",
+        "organization:nc_thio"
+      ],
+      "person_ids": [],
+      "scope_zh": "日本合同工抵达。1900年恢复的大规模招募不提前计入。",
+      "source_ids": [
+        "nepha"
+      ],
+      "month": "1892-01"
+    },
+    {
+      "record_id": "history:nc_nepoui_centre",
+      "name_zh": "内普伊中心站建设",
+      "stage": "installation",
+      "organization_ids": [
+        "organization:nc_nepoui_moueo"
+      ],
+      "person_ids": [
+        "person:historical_lucien_bernheim"
+      ],
+      "scope_zh": "区别于1892年开采及其后线路完成。",
+      "source_ids": [
+        "m208",
+        "c55"
+      ],
+      "year": 1895
+    },
+    {
+      "record_id": "history:nc_diahot_survey",
+      "name_zh": "英国资本组织北部矿区调查",
+      "stage": "survey",
+      "organization_ids": [
+        "organization:nc_international_mining"
+      ],
+      "person_ids": [],
+      "scope_zh": "公司在伦敦筹组，派金融与工程人员联合勘查。",
+      "source_ids": [
+        "c37"
+      ],
+      "year": 1897
+    },
+    {
+      "record_id": "history:nc_ao_reopen",
+      "name_zh": "阿奥铜矿恢复工程",
+      "stage": "resumption",
+      "organization_ids": [
+        "organization:nc_ao",
+        "organization:nc_international_copper"
+      ],
+      "person_ids": [],
+      "scope_zh": "由国际铜业公司出资，工程完成日期未见。",
+      "source_ids": [
+        "c44"
+      ],
+      "year": 1898
+    }
+  ]
+}

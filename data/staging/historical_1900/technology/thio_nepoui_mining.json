@@ -1,0 +1,267 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "nepha为Bencivengo第11、12、33至38段。c为Jean Carol《Enquêtes coloniales》1900年印刷页。运输、精炼、金属加工分别按地域记录。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "nepha": "https://journals.openedition.org/ephaistos/11874",
+    "ngarn": "https://www.annales.org/archives/x/garnier3.html",
+    "ncj": "https://fr.wikipedia.org/wiki/Jules_Garnier",
+    "ncwni": "https://fr.wikipedia.org/wiki/Histoire_du_nickel_en_Nouvelle-Cal%C3%A9donie",
+    "ncslh": "https://sln.eramet.com/sln/nous-connaitre/histoire/",
+    "c20": "https://archive.org/details/enqutescolonial00carogoog/page/n55/mode/1up",
+    "c28": "https://archive.org/details/enqutescolonial00carogoog/page/n63/mode/1up",
+    "ndbfl": "https://www.deutsche-biographie.de/gnd116613173.html#ndbcontent",
+    "nfl": "https://de.wikipedia.org/wiki/Theodor_Fleitmann",
+    "m207": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=207",
+    "c31": "https://archive.org/details/enqutescolonial00carogoog/page/n66/mode/1up",
+    "c54": "https://archive.org/details/enqutescolonial00carogoog/page/n89/mode/1up",
+    "c55": "https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up",
+    "c56": "https://archive.org/details/enqutescolonial00carogoog/page/n91/mode/1up",
+    "m208": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=208",
+    "c57": "https://archive.org/details/enqutescolonial00carogoog/page/n92/mode/1up",
+    "c58": "https://archive.org/details/enqutescolonial00carogoog/page/n93/mode/1up",
+    "c24": "https://archive.org/details/enqutescolonial00carogoog/page/n59/mode/1up",
+    "c40": "https://archive.org/details/enqutescolonial00carogoog/page/n75/mode/1up",
+    "c41": "https://archive.org/details/enqutescolonial00carogoog/page/n76/mode/1up",
+    "c42": "https://archive.org/details/enqutescolonial00carogoog/page/n77/mode/1up"
+  },
+  "records": [
+    {
+      "record_id": "history:nc_garnierite",
+      "name_zh": "含镍矿物调查",
+      "stage": "field_identification",
+      "organization_ids": [
+        "organization:fr_mines_saint_etienne"
+      ],
+      "person_ids": [
+        "person:historical_jules_garnier"
+      ],
+      "scope_zh": "1864年调查确认矿物，与1873年开矿和1876年工业专利分开。不作发现镍元素或整个岛屿开采的起年。",
+      "source_ids": [
+        "nepha",
+        "ngarn",
+        "ncj",
+        "ncwni",
+        "ncslh",
+        "c20"
+      ]
+    },
+    {
+      "record_id": "history:nc_nickel_patent",
+      "name_zh": "镍矿加工方案",
+      "stage": "patent_and_design",
+      "organization_ids": [
+        "organization:fr_systemes_garnier"
+      ],
+      "person_ids": [
+        "person:historical_jules_garnier"
+      ],
+      "scope_zh": "法语工程师传记记1876年申请专利，卡罗尔记专利为1880年合组资产。专利不证明全部生产环节成功。",
+      "source_ids": [
+        "ncj",
+        "c28",
+        "nepha"
+      ]
+    },
+    {
+      "record_id": "history:nc_chaleix",
+      "name_zh": "初炼和异地精炼",
+      "stage": "industrial_trial",
+      "organization_ids": [
+        "organization:nc_pointe_chaleix",
+        "organization:fr_garnier_septemes"
+      ],
+      "person_ids": [
+        "person:historical_john_higginson",
+        "person:historical_jules_garnier"
+      ],
+      "scope_zh": "沙莱角初炼便于减少运输量，马赛郊外精炼未获稳定优质商品。两地工序分开。",
+      "source_ids": [
+        "nepha"
+      ]
+    },
+    {
+      "record_id": "history:nc_rolling",
+      "name_zh": "德国镍延展性研究",
+      "stage": "research_to_industry",
+      "organization_ids": [
+        "organization:de_fleitmann_witte",
+        "organization:de_schwerte_nickel"
+      ],
+      "person_ids": [
+        "person:historical_theodor_fleitmann"
+      ],
+      "scope_zh": "德意志传记载1874年开始研究，德语条目记1877年获得成果。轧制技术与原矿精炼为不同环节。",
+      "source_ids": [
+        "ndbfl",
+        "nfl"
+      ]
+    },
+    {
+      "record_id": "history:nc_cobalt",
+      "name_zh": "钴矿试炼和专利",
+      "stage": "trial_and_patent",
+      "organization_ids": [
+        "organization:nc_pointe_chaleix"
+      ],
+      "person_ids": [
+        "person:historical_john_higginson"
+      ],
+      "scope_zh": "地方史记1882年8月提交专利，两个月前曾在沙莱角试炼，未推定量产日。",
+      "source_ids": [
+        "m207"
+      ]
+    },
+    {
+      "record_id": "history:nc_ouroue",
+      "name_zh": "乌鲁埃初炼与出口",
+      "stage": "industrial_shutdown",
+      "organization_ids": [
+        "organization:nc_ouroue",
+        "organization:fr_messageries_maritimes",
+        "organization:fr_le_nickel_havre"
+      ],
+      "person_ids": [
+        "person:historical_david_levat"
+      ],
+      "scope_zh": "1889年开厂，初产品由海运公司运出。约两年后因场地等问题停厂，向勒阿弗尔及英国工厂运原矿。",
+      "source_ids": [
+        "nepha",
+        "c31"
+      ]
+    },
+    {
+      "record_id": "history:nc_european_chain",
+      "name_zh": "欧洲两套加工路线",
+      "stage": "industrial_processing",
+      "organization_ids": [
+        "organization:nc_le_nickel",
+        "organization:fr_le_nickel_havre",
+        "organization:de_iserlohn_nickel"
+      ],
+      "person_ids": [
+        "person:historical_john_higginson",
+        "person:historical_theodor_fleitmann"
+      ],
+      "scope_zh": "勒阿弗尔扩充为初炼与精炼一体。另一条经英国及德国工厂，包括伊瑟隆。分列本地采矿与欧洲精炼。",
+      "source_ids": [
+        "nepha"
+      ]
+    },
+    {
+      "record_id": "history:nc_thio_rail",
+      "name_zh": "蒂奥陆路及架空运输",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:nc_thio"
+      ],
+      "person_ids": [],
+      "scope_zh": "1889年起投资铁路与索道。仍依赖驳船装运。",
+      "source_ids": [
+        "nepha"
+      ],
+      "later_zh": "布赖歇特海上转运设施1906年完成。1909年事故后另建蒂奥传教站冶炼厂，1912年开厂。"
+    },
+    {
+      "record_id": "history:nc_nepoui_lab",
+      "name_zh": "内普伊矿石化验",
+      "stage": "industrial_assessment",
+      "organization_ids": [
+        "organization:nc_nepoui_moueo"
+      ],
+      "person_ids": [
+        "person:historical_lucien_bernheim"
+      ],
+      "scope_zh": "卡罗尔记肉眼相似矿样化验品位有差异，说明筛选以分析为据。记录现场应用，不将化验法归为当地首创。",
+      "source_ids": [
+        "c54"
+      ]
+    },
+    {
+      "record_id": "history:nc_nepoui_rail",
+      "name_zh": "内普伊铁路及漫水桥",
+      "stage": "industrial_transport",
+      "organization_ids": [
+        "organization:nc_nepoui_moueo"
+      ],
+      "person_ids": [
+        "person:historical_lucien_bernheim"
+      ],
+      "scope_zh": "1895至1898年间修建，从锚地至费耶站27公里。载有跨河低桥，科内及普昂布特延伸路段为计划。",
+      "source_ids": [
+        "c55",
+        "c56",
+        "m208"
+      ]
+    },
+    {
+      "record_id": "history:nc_nepoui_telephone",
+      "name_zh": "山谷矿点电话",
+      "stage": "internal_network",
+      "organization_ids": [
+        "organization:nc_nepoui_moueo"
+      ],
+      "person_ids": [
+        "person:historical_lucien_bernheim"
+      ],
+      "scope_zh": "管理处与各采场及其他要点之间通电话。未证与努美阿市话互通。",
+      "source_ids": [
+        "c57"
+      ]
+    },
+    {
+      "record_id": "history:nc_nepoui_workshops",
+      "name_zh": "内普伊工场与锻工",
+      "stage": "local_fabrication",
+      "organization_ids": [
+        "organization:nc_nepoui_moueo"
+      ],
+      "person_ids": [
+        "person:historical_lucien_bernheim"
+      ],
+      "scope_zh": "中心工场能够制造车轴。法国订购的机车与殖民当局拟租借的机车分列，未据此认定当地制造整车。",
+      "source_ids": [
+        "c55",
+        "c58"
+      ]
+    },
+    {
+      "record_id": "history:nc_aerial_haulage",
+      "name_zh": "矿用索道",
+      "stage": "observed_use",
+      "organization_ids": [
+        "organization:nc_picot_chrome",
+        "organization:nc_nepoui_moueo"
+      ],
+      "person_ids": [
+        "person:historical_nc_picot",
+        "person:historical_lucien_bernheim"
+      ],
+      "scope_zh": "内普伊可见多种索道。卡罗尔第24页称传闻皮科发明往复式牵引，第56页又引加利福尼亚木材运输起源说，均不作首创结论。",
+      "source_ids": [
+        "c24",
+        "c56"
+      ]
+    },
+    {
+      "record_id": "history:nc_pilou",
+      "name_zh": "皮卢矿区工程",
+      "stage": "construction_and_projection",
+      "organization_ids": [
+        "organization:nc_pilou"
+      ],
+      "person_ids": [
+        "person:historical_louis_pelatan"
+      ],
+      "scope_zh": "佩拉唐与科尔里分期主持。卡罗尔第41页列选矿运输设备投用后预期产量，不作当下产量。",
+      "source_ids": [
+        "c40",
+        "c41",
+        "c42"
+      ],
+      "other_engineer_as_printed": "Caulry"
+    }
+  ]
+}

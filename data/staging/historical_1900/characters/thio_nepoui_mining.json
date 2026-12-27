@@ -1,0 +1,266 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "佩拉唐的职业及前议长职两书相合。工程师Caulry仅有姓氏，未与同期议长确定合并。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "ngarn": "https://www.annales.org/archives/x/garnier3.html",
+    "ncj": "https://fr.wikipedia.org/wiki/Jules_Garnier",
+    "ncwni": "https://fr.wikipedia.org/wiki/Histoire_du_nickel_en_Nouvelle-Cal%C3%A9donie",
+    "nepha": "https://journals.openedition.org/ephaistos/11874",
+    "c19": "https://archive.org/details/enqutescolonial00carogoog/page/n54/mode/1up",
+    "c20": "https://archive.org/details/enqutescolonial00carogoog/page/n55/mode/1up",
+    "ncslh": "https://sln.eramet.com/sln/nous-connaitre/histoire/",
+    "ncp2": "https://www.persee.fr/doc/jso_0300-953x_1955_num_11_11_1847",
+    "ncwjo": "https://fr.wikipedia.org/wiki/John_Higginson",
+    "c28": "https://archive.org/details/enqutescolonial00carogoog/page/n63/mode/1up",
+    "c38": "https://archive.org/details/enqutescolonial00carogoog/page/n73/mode/1up",
+    "c39": "https://archive.org/details/enqutescolonial00carogoog/page/n74/mode/1up",
+    "m206": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=206",
+    "ncbank": "https://books.openedition.org/pufr/12714",
+    "ncwsl": "https://fr.wikipedia.org/wiki/Soci%C3%A9t%C3%A9_Le_Nickel",
+    "ndlev": "https://www.annales.org/archives/x/levat.html",
+    "ndbfl": "https://www.deutsche-biographie.de/gnd116613173.html#ndbcontent",
+    "nfl": "https://de.wikipedia.org/wiki/Theodor_Fleitmann",
+    "ncDSen": "https://www.senat.fr/senateur-3eme-republique/denormandie_ernest1461r3.html",
+    "ncwd": "https://fr.wikipedia.org/wiki/Ernest_Denormandie",
+    "ncwbe": "https://fr.wikipedia.org/wiki/Lucien_Bernheim",
+    "ncbf": "https://la1ere.francetvinfo.fr/nouvellecaledonie/lucien-bernheim-sa-vie-son-oeuvre-532347.html",
+    "m208": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=208",
+    "c53": "https://archive.org/details/enqutescolonial00carogoog/page/n88/mode/1up",
+    "c55": "https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up",
+    "c57": "https://archive.org/details/enqutescolonial00carogoog/page/n92/mode/1up",
+    "m24": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=24",
+    "c40": "https://archive.org/details/enqutescolonial00carogoog/page/n75/mode/1up",
+    "c24": "https://archive.org/details/enqutescolonial00carogoog/page/n59/mode/1up",
+    "c56": "https://archive.org/details/enqutescolonial00carogoog/page/n91/mode/1up"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_jules_garnier",
+      "name_zh": "朱尔·加尔尼耶",
+      "name_original": "Jules Garnier",
+      "related_organization_ids": [
+        "organization:fr_mines_saint_etienne",
+        "organization:fr_systemes_garnier",
+        "organization:nc_pointe_chaleix",
+        "organization:fr_garnier_septemes",
+        "organization:nc_le_nickel"
+      ],
+      "career_to_opening_zh": "父让-巴蒂斯特为面包师，母玛丽·雅韦勒，妻让娜·桑拉维尔。1860年自圣艾蒂安矿业学校毕业，在钢铁企业工作。1863年末赴新喀里多尼亚调查，1864年辨识含镍矿物。1876年申请工业加工专利，参与两地冶炼设计和镍业公司合组。与其合作的儿子帕斯卡尔1898年去世。",
+      "source_ids": [
+        "ngarn",
+        "ncj",
+        "ncwni",
+        "nepha",
+        "c19",
+        "c20",
+        "ncslh",
+        "ncp2"
+      ],
+      "birth_date": "1839-11-25",
+      "birthplace_original": "Montaud, Saint-Étienne",
+      "death_date": "1904-03-08",
+      "death_place_original": "Gorbio",
+      "variants_zh": "首见地点公司史作敦贝亚河岸，卡罗尔作金山。矿业史另载皮埃尔·科斯特1873年金山矿脉发现。个人调查、矿物定名、开矿与专利分别处理。"
+    },
+    {
+      "person_id": "person:historical_john_higginson",
+      "name_zh": "约翰·希金森",
+      "name_original": "John Higginson",
+      "related_organization_ids": [
+        "organization:nc_higginson_hanckar",
+        "organization:nc_le_nickel",
+        "organization:nc_new_caledonia_mines",
+        "organization:nc_pointe_chaleix",
+        "organization:nc_international_lead",
+        "organization:nc_international_copper",
+        "organization:nc_fernhill",
+        "organization:nc_international_nickel"
+      ],
+      "career_to_opening_zh": "爱尔兰裔家庭1840年迁澳大利亚。1859年到新喀里多尼亚，经商、参与糖业及招募岛民劳工，招募中有欺骗和强迫。1873年底申请镍矿权，与昂卡尔合作。1877年建初炼厂，1880年参与合组镍业公司，1882年另组矿业公司。1885年离开镍业公司管理层。卡罗尔记其后在国际矿业体系任执行董事。",
+      "source_ids": [
+        "ncwjo",
+        "ncwni",
+        "c28",
+        "c38",
+        "c39",
+        "m206",
+        "nepha",
+        "ncbank"
+      ],
+      "birth_date": "1839-11-13",
+      "birthplace_original": "Hitchin",
+      "death_date": "1904-10-24",
+      "death_place_original": "Paris"
+    },
+    {
+      "person_id": "person:historical_hubert_hanckar",
+      "name_zh": "于贝尔·昂卡尔",
+      "name_original": "Jean-Louis Hubert Hanckar",
+      "related_organization_ids": [
+        "organization:nc_higginson_hanckar"
+      ],
+      "career_to_opening_zh": "矿工，与希金森在瓦伊卢、卡纳拉和蒂奥等地申报矿权。其合伙企业参与1880年合组。",
+      "source_ids": [
+        "c28",
+        "ncwni"
+      ]
+    },
+    {
+      "person_id": "person:historical_henry_marbeau",
+      "name_zh": "亨利·马尔博",
+      "name_original": "Henry Marbeau",
+      "related_organization_ids": [
+        "organization:fr_systemes_garnier",
+        "organization:nc_le_nickel",
+        "organization:fr_garnier_septemes"
+      ],
+      "career_to_opening_zh": "与加尔尼耶合作，1880年合组时代表加尔尼耶一方的利益，与巴塞共同投入有关资产。",
+      "source_ids": [
+        "ncwni",
+        "ncwjo",
+        "ncwsl",
+        "c28"
+      ],
+      "aliases": [
+        "Henri Marbeau"
+      ]
+    },
+    {
+      "person_id": "person:historical_david_levat",
+      "name_zh": "达维德·勒瓦",
+      "name_original": "Édouard Paul Antoine David Levat",
+      "related_organization_ids": [
+        "organization:fr_mines_paris",
+        "organization:nc_le_nickel",
+        "organization:nc_pointe_chaleix",
+        "organization:nc_ouroue"
+      ],
+      "career_to_opening_zh": "父古斯塔夫为工程师，母亨丽埃特·利希滕施泰因。巴黎综合理工学校1875年级，巴黎矿业学校1877年级。出任镍业公司总经理，决定由沙莱角迁往乌鲁埃冶炼。1894至1896年在西伯利亚考察，1898年出版法属圭亚那黄金勘采指南。",
+      "source_ids": [
+        "ndlev",
+        "nepha"
+      ],
+      "birth_date": "1855-04-26",
+      "birthplace_original": "Montpellier",
+      "death_date": "1918-04-10",
+      "death_place_original": "Bray-sur-Maulne",
+      "opening_status_zh": "过往经理，未按1890年前后的决策推定元旦仍在职。"
+    },
+    {
+      "person_id": "person:historical_theodor_fleitmann",
+      "name_zh": "特奥多尔·弗莱特曼",
+      "name_original": "Franz Friedrich Theodor Fleitmann",
+      "related_organization_ids": [
+        "organization:de_fleitmann_witte",
+        "organization:de_iserlohn_nickel",
+        "organization:de_schwerte_nickel"
+      ],
+      "career_to_opening_zh": "商人之子，在吉森师从李比希，1848年赴柏林，1849年返吉森任助手，1850年获博士。1851年任镍厂厂长，1856年与玛丽亚·温克豪斯结婚，1861年接手工厂并与维特合伙。1874年开始研究镍的轧制与延展性。1898年获伊瑟隆荣誉市民称号。",
+      "source_ids": [
+        "ndbfl",
+        "nfl",
+        "nepha"
+      ],
+      "birth_date": "1828-08-20",
+      "birthplace_original": "Schwerte",
+      "death_date": "1904-10-25",
+      "death_place_original": "Iserlohn",
+      "later_zh": "德语条目记1901年向两子移交经营。"
+    },
+    {
+      "person_id": "person:historical_ernest_denormandie",
+      "name_zh": "埃内斯特·德诺芒迪",
+      "name_original": "Louis Jules Ernest Denormandie",
+      "related_organization_ids": [
+        "organization:nc_le_nickel",
+        "organization:banque_de_france",
+        "organization:comptoir_national_escompte_paris"
+      ],
+      "career_to_opening_zh": "巴黎学法律，1851年8月27日接父业任塞纳省民事法院诉讼代理人。1871至1875年为国民议会代表，1875年12月当选终身参议员。1879年任法兰西银行总裁，1883年受罗斯柴尔德方面委托整顿镍业公司。曾任巴黎国家贴现银行董事长。",
+      "source_ids": [
+        "ncDSen",
+        "ncwd",
+        "ncbank"
+      ],
+      "birth_month": "1821-08",
+      "birthplace_original": "Paris",
+      "death_month": "1902-01",
+      "death_place_original": "Paris",
+      "variants_zh": "参议院题头生日16日，两段传记均6日。参议员当选栏16日、旧传18日。参议院记卒于28日，法语条目30日。银行继任年旧传作1880，法语条目1881。"
+    },
+    {
+      "person_id": "person:historical_edmond_recope",
+      "name_zh": "埃德蒙·雷科佩",
+      "name_original": "Edmond Récopé",
+      "related_organization_ids": [
+        "organization:nc_international_lead",
+        "organization:nc_international_copper",
+        "organization:nc_fernhill",
+        "organization:nc_international_nickel"
+      ],
+      "career_to_opening_zh": "卡罗尔列为国际矿业四主体的驻巴黎董事，区别于执行董事希金森。",
+      "source_ids": [
+        "c38",
+        "c39"
+      ],
+      "title_original": "comte"
+    },
+    {
+      "person_id": "person:historical_lucien_bernheim",
+      "name_zh": "吕西安·贝恩海姆",
+      "name_original": "Lucien Bernheim",
+      "related_organization_ids": [
+        "organization:nc_nepoui_moueo",
+        "organization:nc_international_nickel"
+      ],
+      "career_to_opening_zh": "阿尔萨斯纺织业家庭出身，在印度支那经营石灰窑，继而赴澳大利亚探矿。1884年4月抵新喀里多尼亚，1892年开发内普伊矿床。1894年与布朗什·迪蒂尚结婚，育有两子。1895至1898年修铁路。1898年诉讼失利后转让西岸业务，仍任经理；东岸另有梅雷等权益。",
+      "source_ids": [
+        "ncwbe",
+        "ncbf",
+        "m208",
+        "c38",
+        "c53",
+        "c55",
+        "c57"
+      ],
+      "birth_date": "1856-06-25",
+      "birthplace_original": "Mulhouse",
+      "death_date": "1917-10-15",
+      "death_place_original": "Paris",
+      "later_zh": "内普伊经理任止只精确到1900年1月。1901年为努美阿图书馆捐资，1902年另设铬业公司。"
+    },
+    {
+      "person_id": "person:historical_louis_pelatan",
+      "name_zh": "路易·佩拉唐",
+      "name_original": "Louis Pélatan",
+      "related_organization_ids": [
+        "organization:nc_pilou",
+        "organization:nc_conseil_general"
+      ],
+      "career_to_opening_zh": "矿业工程师，皮卢矿早期工程至第六层巷道由其主持。1889年以总议会议长身份致函驻巴黎代表。",
+      "source_ids": [
+        "m24",
+        "c40"
+      ],
+      "aliases": [
+        "Pelatan"
+      ]
+    },
+    {
+      "person_id": "person:historical_nc_picot",
+      "name_zh": "皮科",
+      "name_original": "Picot",
+      "related_organization_ids": [
+        "organization:nc_picot_chrome"
+      ],
+      "career_to_opening_zh": "拥有恩戈湾和皮罗格湾间铬矿。卡罗尔所述运输装置发明归属为转述，不据此授予原创。",
+      "source_ids": [
+        "c24",
+        "c56"
+      ]
+    }
+  ]
+}

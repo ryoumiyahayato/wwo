@@ -24,7 +24,11 @@
     "m254": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=254",
     "m132": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=132",
     "m62": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=62",
-    "m241": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=241"
+    "m241": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=241",
+    "c20": "https://archive.org/details/enqutescolonial00carogoog/page/n55/mode/1up",
+    "c40": "https://archive.org/details/enqutescolonial00carogoog/page/n75/mode/1up",
+    "c42": "https://archive.org/details/enqutescolonial00carogoog/page/n77/mode/1up",
+    "c44": "https://archive.org/details/enqutescolonial00carogoog/page/n79/mode/1up"
   },
   "people": [
     {
@@ -68,10 +72,19 @@
         "m65",
         "m229",
         "m253",
-        "g782"
+        "g782",
+        "c20",
+        "c40",
+        "c42",
+        "c44"
       ],
       "name_variant": "Caubry",
-      "continuity_zh": "两次任职证据之间不补连续任期。"
+      "continuity_zh": "两次任职证据之间不补连续任期。",
+      "possible_organization_ids": [
+        "organization:nc_pilou",
+        "organization:nc_ao"
+      ],
+      "possible_match_zh": "卡罗尔称同时代工程师Caulry主持皮卢设施工程并调查阿奥矿脉。与曾任议长的矿业工程师佩拉唐并述，另称其较早处理绿色镍矿。仅列姓氏，保留人名对应待补，不把优先权作技术首创。"
     },
     {
       "person_id": "person:historical_charles_loupias",

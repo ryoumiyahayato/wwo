@@ -1,0 +1,392 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_930",
+  "reference_scope_zh": "镍业公司、矿业开发公司与法兰西银行复用行业及财政表键。英国出资的公司以卡罗尔报告中的业务名称分列，尚未逐一取得公司章程。",
+  "source_notes_zh": "m加页码为努美阿市博物馆2014年Christiane Terrier所著《Nouméa 1900》印刷页，g782为1900年《哥达年鉴》第782页。",
+  "sources": {
+    "nepha": "https://journals.openedition.org/ephaistos/11874",
+    "c28": "https://archive.org/details/enqutescolonial00carogoog/page/n63/mode/1up",
+    "ncslh": "https://sln.eramet.com/sln/nous-connaitre/histoire/",
+    "ncbank": "https://books.openedition.org/pufr/12714",
+    "ncwni": "https://fr.wikipedia.org/wiki/Histoire_du_nickel_en_Nouvelle-Cal%C3%A9donie",
+    "ncwsl": "https://fr.wikipedia.org/wiki/Soci%C3%A9t%C3%A9_Le_Nickel",
+    "b263": "https://archive.org/details/lescoloniesfran01unkngoog/page/n267/mode/1up",
+    "m206": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=206",
+    "c37": "https://archive.org/details/enqutescolonial00carogoog/page/n72/mode/1up",
+    "c38": "https://archive.org/details/enqutescolonial00carogoog/page/n73/mode/1up",
+    "c39": "https://archive.org/details/enqutescolonial00carogoog/page/n74/mode/1up",
+    "c44": "https://archive.org/details/enqutescolonial00carogoog/page/n79/mode/1up",
+    "m208": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=208",
+    "mi489": "https://archive.org/details/gri_33125014727057",
+    "m207": "https://christianeterriercom.files.wordpress.com/2017/09/livre-noumc3a9a-nouvelel-calc3a9donie-1900.pdf#page=207",
+    "ncwjo": "https://fr.wikipedia.org/wiki/John_Higginson",
+    "c31": "https://archive.org/details/enqutescolonial00carogoog/page/n66/mode/1up",
+    "c53": "https://archive.org/details/enqutescolonial00carogoog/page/n88/mode/1up",
+    "c55": "https://archive.org/details/enqutescolonial00carogoog/page/n90/mode/1up",
+    "c40": "https://archive.org/details/enqutescolonial00carogoog/page/n75/mode/1up",
+    "c41": "https://archive.org/details/enqutescolonial00carogoog/page/n76/mode/1up",
+    "c42": "https://archive.org/details/enqutescolonial00carogoog/page/n77/mode/1up",
+    "c43": "https://archive.org/details/enqutescolonial00carogoog/page/n78/mode/1up",
+    "c24": "https://archive.org/details/enqutescolonial00carogoog/page/n59/mode/1up",
+    "ndbfl": "https://www.deutsche-biographie.de/gnd116613173.html#ndbcontent",
+    "nfl": "https://de.wikipedia.org/wiki/Theodor_Fleitmann",
+    "ngarn": "https://www.annales.org/archives/x/garnier3.html",
+    "ncj": "https://fr.wikipedia.org/wiki/Jules_Garnier",
+    "ndlev": "https://www.annales.org/archives/x/levat.html",
+    "ncDSen": "https://www.senat.fr/senateur-3eme-republique/denormandie_ernest1461r3.html",
+    "ncwd": "https://fr.wikipedia.org/wiki/Ernest_Denormandie"
+  },
+  "related_task_ids": [
+    "country_fra",
+    "german_empire",
+    "british_isles_1900"
+  ],
+  "organizations": [
+    {
+      "organization_id": "organization:nc_le_nickel",
+      "name_zh": "镍业公司",
+      "name_original": "Société Le Nickel",
+      "kind": "mining_company",
+      "scope_zh": "1880年5月在巴黎组建，汇合新喀里多尼亚矿业权益与加尔尼耶一方专利等资产。公司史称生于蒂奥，区别于注册城市。1883年后罗斯柴尔德方面主导整顿财务。",
+      "source_ids": [
+        "nepha",
+        "c28",
+        "ncslh",
+        "ncbank",
+        "ncwni",
+        "ncwsl",
+        "b263"
+      ],
+      "registration_polity_id": "country_fra",
+      "related_enterprise_ids": [
+        "organization:nc_higginson_hanckar",
+        "organization:fr_systemes_garnier",
+        "organization:nc_new_caledonia_mines"
+      ],
+      "date_variants_zh": "法语矿业史条目作5月10日，公司条目作5月18日，取学术文献支持的月。",
+      "labour_zh": "1897年前后流放船停运，按工日计算的合同最多折合约1300至1400人，实际不足。Barré所列1900年1400人与行业表new_caledonia_operations同源，不作当日工人总数。"
+    },
+    {
+      "organization_id": "organization:nc_exploitation_miniere",
+      "name_zh": "矿业开发公司",
+      "name_original": "Société d’Exploitation Minière",
+      "kind": "mining_company",
+      "scope_zh": "Barré第263页记1900年有服刑劳工350人，次年合同期满。只对应年度工地记载，不作年初到岗记录。",
+      "source_ids": [
+        "b263"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_higginson_hanckar",
+      "name_zh": "希金森与昂卡尔公司",
+      "name_original": "Higginson, Hanckar et Cie",
+      "kind": "mining_company",
+      "scope_zh": "希金森主持经营，以其矿业资产参与1880年合组。",
+      "source_ids": [
+        "c28",
+        "ncwni"
+      ],
+      "status_zh": "前身，未认定开局独立。"
+    },
+    {
+      "organization_id": "organization:fr_systemes_garnier",
+      "name_zh": "加尔尼耶法矿石加工公司",
+      "name_original": "Société française anonyme pour le traitement des minerais par les systèmes Jules Garnier",
+      "kind": "metallurgy_company",
+      "scope_zh": "1880年合组提供专利等资产，与加尔尼耶个人的发明及厂房租赁有别。",
+      "source_ids": [
+        "c28",
+        "ncwni",
+        "nepha"
+      ],
+      "status_zh": "前身。",
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:nc_new_caledonia_mines",
+      "name_zh": "新喀里多尼亚矿业公司",
+      "name_original": "New Caledonia Mines Company",
+      "kind": "mining_company",
+      "scope_zh": "1882年由希金森与英籍合伙人发起，1883年并入镍业公司。",
+      "source_ids": [
+        "m206"
+      ],
+      "opening_status": "merged"
+    },
+    {
+      "organization_id": "organization:nc_international_mining",
+      "name_zh": "国际矿业公司",
+      "name_original": "International Mining Corporation",
+      "kind": "mining_company",
+      "scope_zh": "卡罗尔第37、38页记1897年伦敦成立考察公司，派工程师和金融人士赴迪亚奥河流域，后分四个业务主体。记述所见的分工不代各公司的注册日期。",
+      "source_ids": [
+        "c37",
+        "c38",
+        "c39"
+      ],
+      "formation_place_original": "London",
+      "business_ids": [
+        "organization:nc_international_lead",
+        "organization:nc_international_copper",
+        "organization:nc_fernhill",
+        "organization:nc_international_nickel"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_international_lead",
+      "name_zh": "国际公司",
+      "name_original": "International Corp.",
+      "kind": "mining_company",
+      "scope_zh": "梅雷特里斯含银铅矿。卡罗尔以希金森为执行董事，雷科佩为驻巴黎董事。",
+      "source_ids": [
+        "c38",
+        "c39"
+      ],
+      "reported_director_ids": [
+        "person:historical_john_higginson",
+        "person:historical_edmond_recope"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_international_copper",
+      "name_zh": "国际铜业公司",
+      "name_original": "International Copper Corp.",
+      "kind": "mining_company",
+      "scope_zh": "经营铜矿。卡罗尔第44页另称International Copper Society，记1898年恢复阿奥矿工程。卡罗尔以希金森为执行董事，雷科佩为驻巴黎董事。",
+      "source_ids": [
+        "c38",
+        "c39",
+        "c44"
+      ],
+      "reported_director_ids": [
+        "person:historical_john_higginson",
+        "person:historical_edmond_recope"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_fernhill",
+      "name_zh": "费恩希尔金矿公司",
+      "name_original": "Fernhill Gold Mines Society",
+      "kind": "mining_company",
+      "scope_zh": "经营迪亚奥河流域金矿。卡罗尔以希金森为执行董事，雷科佩为驻巴黎董事。",
+      "source_ids": [
+        "c38",
+        "c39"
+      ],
+      "reported_director_ids": [
+        "person:historical_john_higginson",
+        "person:historical_edmond_recope"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_international_nickel",
+      "name_zh": "国际镍矿公司",
+      "name_original": "International Nickel Corp.",
+      "kind": "mining_company",
+      "scope_zh": "科佩托、科尼昂博和内普伊穆埃奥一带矿权。地方史第208页另作International Nickel Company。不得与1902年美国同名控股公司合并。卡罗尔以希金森为执行董事，雷科佩为驻巴黎董事。",
+      "source_ids": [
+        "c38",
+        "c39",
+        "m208",
+        "nepha",
+        "mi489"
+      ],
+      "reported_director_ids": [
+        "person:historical_john_higginson",
+        "person:historical_edmond_recope"
+      ]
+    },
+    {
+      "organization_id": "organization:nc_pointe_chaleix",
+      "name_zh": "沙莱角冶炼厂",
+      "name_original": "Fonderie de la pointe Chaleix",
+      "kind": "smelter",
+      "scope_zh": "1877年按加尔尼耶图纸建，初炼产品送马赛附近继续加工。1889年改往乌鲁埃设厂，原厂停用。",
+      "source_ids": [
+        "nepha",
+        "m207",
+        "ncwjo"
+      ],
+      "opening_status": "closed"
+    },
+    {
+      "organization_id": "organization:nc_ouroue",
+      "name_zh": "乌鲁埃冶炼厂",
+      "name_original": "Fonderie d’Ouroué",
+      "kind": "smelter",
+      "scope_zh": "1889年开设于蒂奥矿区山脚。场地常淹，熟练劳工招募困难，约两年后停用；卡罗尔也记地基沉陷。",
+      "source_ids": [
+        "nepha",
+        "c31"
+      ],
+      "parent_organization_id": "organization:nc_le_nickel",
+      "opening_status": "closed"
+    },
+    {
+      "organization_id": "organization:nc_thio",
+      "name_zh": "蒂奥矿区",
+      "name_original": "Mines de Thio",
+      "kind": "mining_centre",
+      "scope_zh": "公司史记1873年开采。1889年起投资铁路和空中运输。矿区与先后几代冶炼厂分开。",
+      "source_ids": [
+        "nepha",
+        "ncslh",
+        "c31"
+      ],
+      "parent_organization_id": "organization:nc_le_nickel"
+    },
+    {
+      "organization_id": "organization:nc_nepoui_moueo",
+      "name_zh": "内普伊穆埃奥矿区",
+      "name_original": "Népoui-Mouéo",
+      "kind": "mining_centre",
+      "scope_zh": "贝恩海姆经营的西海岸矿群，1895年起建中心站。1898年诉讼失利后转让，仍受托经营至1900年1月，具体交割与卸任日未明。",
+      "source_ids": [
+        "c38",
+        "c53",
+        "c55",
+        "m208"
+      ],
+      "reported_operator_id": "organization:nc_international_nickel",
+      "manager_through_month": "1900-01",
+      "manager_id": "person:historical_lucien_bernheim"
+    },
+    {
+      "organization_id": "organization:nc_pilou",
+      "name_zh": "皮卢铜矿",
+      "name_original": "Mine Pilou",
+      "kind": "mine",
+      "scope_zh": "佩拉唐主管早期至第六层巷道工程。科尔里主管后续设施建设。",
+      "source_ids": [
+        "c40",
+        "c41",
+        "c42"
+      ],
+      "engineer_ids": [
+        "person:historical_louis_pelatan"
+      ],
+      "engineer_original": "Caulry",
+      "possible_person_id": "person:historical_constant_caulry"
+    },
+    {
+      "organization_id": "organization:nc_ao",
+      "name_zh": "阿奥铜矿",
+      "name_original": "Mine Ao",
+      "kind": "mine",
+      "scope_zh": "1898年由国际铜业公司出资恢复工程。科尔里辨识矿脉分布，访查时仍在掘井。",
+      "source_ids": [
+        "c43",
+        "c44"
+      ],
+      "reported_operator_id": "organization:nc_international_copper",
+      "engineer_original": "Caulry",
+      "possible_person_id": "person:historical_constant_caulry"
+    },
+    {
+      "organization_id": "organization:nc_picot_chrome",
+      "name_zh": "皮科铬矿",
+      "name_original": "Mine de chrome entre la baie de N’go et la baie des Pirogues",
+      "kind": "mine",
+      "scope_zh": "按矿主及位置记述，非正式矿名。以轨道通向海岸。",
+      "source_ids": [
+        "c24"
+      ],
+      "owner_id": "person:historical_nc_picot"
+    },
+    {
+      "organization_id": "organization:fr_le_nickel_havre",
+      "name_zh": "勒阿弗尔镍厂",
+      "name_original": "Usine du Havre",
+      "kind": "smelter",
+      "scope_zh": "镍业公司1888年购入后用作精炼。乌鲁埃停产后扩大并增设初炼环节。",
+      "source_ids": [
+        "nepha"
+      ],
+      "parent_organization_id": "organization:nc_le_nickel",
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:fr_garnier_septemes",
+      "name_zh": "塞泰姆镍厂",
+      "name_original": "Usine de Septèmes",
+      "kind": "smelter",
+      "scope_zh": "加尔尼耶在马赛近郊转租厂房精炼，成品质素不稳定，后交还业主。",
+      "source_ids": [
+        "nepha"
+      ],
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:de_fleitmann_witte",
+      "name_zh": "弗莱特曼与维特镍钴厂",
+      "name_original": "Fleitmann & Witte, Nickel- und Kobaltfabrik",
+      "kind": "metal_company",
+      "scope_zh": "弗莱特曼与维特在1861年接手原厂后经营。厂区和公司主体分开。",
+      "source_ids": [
+        "ndbfl",
+        "nfl"
+      ],
+      "polity_id": "german_empire"
+    },
+    {
+      "organization_id": "organization:de_iserlohn_nickel",
+      "name_zh": "伊瑟隆镍厂",
+      "name_original": "Nickelfabrik auf der Iserlohnerheide",
+      "kind": "smelter",
+      "scope_zh": "原赫贝尔斯厂，弗莱特曼1851年任厂长。法方技术史述希金森谈妥受让伊瑟隆工厂，不能据此认定施韦特厂同时转让。",
+      "source_ids": [
+        "ndbfl",
+        "nepha"
+      ],
+      "polity_id": "german_empire"
+    },
+    {
+      "organization_id": "organization:de_schwerte_nickel",
+      "name_zh": "施韦特镍厂",
+      "name_original": "Nickelhütte in Schwerte",
+      "kind": "smelter",
+      "scope_zh": "德意志传记记1869年为交通便利扩建新厂，德语条目称1870年转移生产。保留扩建与迁产区别。",
+      "source_ids": [
+        "ndbfl",
+        "nfl"
+      ],
+      "polity_id": "german_empire"
+    },
+    {
+      "organization_id": "organization:fr_mines_saint_etienne",
+      "name_zh": "圣艾蒂安矿业学校",
+      "name_original": "École des Mineurs de Saint-Étienne",
+      "kind": "engineering_school",
+      "scope_zh": "加尔尼耶受训学校，另称École des mines de Saint-Étienne。",
+      "source_ids": [
+        "ngarn",
+        "ncj"
+      ],
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:fr_mines_paris",
+      "name_zh": "巴黎矿业学校",
+      "name_original": "École des mines de Paris",
+      "kind": "engineering_school",
+      "scope_zh": "勒瓦为1877年级矿业工程师。",
+      "source_ids": [
+        "ndlev"
+      ],
+      "polity_id": "country_fra"
+    },
+    {
+      "organization_id": "organization:banque_de_france",
+      "name_zh": "法兰西银行",
+      "name_original": "Banque de France",
+      "kind": "bank",
+      "scope_zh": "德诺芒迪于1879年1月18日获任总裁。其后继者上任年资料冲突，未作开局在任。财政调查金银储备按同期经济表。",
+      "source_ids": [
+        "ncDSen",
+        "ncwd"
+      ],
+      "polity_id": "country_fra"
+    }
+  ]
+}
