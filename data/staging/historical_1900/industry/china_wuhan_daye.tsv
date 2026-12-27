@@ -1,0 +1,13 @@
+task_id	location	period	related_id	event	value	unit	basis	source
+qing_empire	大冶铁山铺	1890-07	daye_iron_mine	大冶矿务局设立			征地建采场	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	石灰窑	1893	daye_iron_mine	迁局			大冶运道矿务总局	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	大冶铁山	1893	daye_iron_mine	投产			机器露采	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	汉阳、大冶	1896	hanyang_iron_works daye_iron_mine	官督商办			盛宣怀接办，汉阳为总厂，铁矿隶总厂	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	汉阳、大冶、萍乡	1908	hanyang_iron_works daye_iron_mine	合组公司			汉冶萍煤铁厂矿有限公司	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	石灰窑	1890年后		石灰厂	3	家	三厂	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	石灰窑	1890年后		年产石灰高达	2500	吨	三厂合列	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	汉阳铁厂内	张之洞兴办时期	hanyang_iron_works	机器制砖厂			三处之一	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	武昌金沙洲	张之洞兴办时期		机器制砖厂			三处之一	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	大冶下陆村	张之洞兴办时期		机器制砖厂			三处之一	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	石灰窑	1894		水泥用石送验			德国化验	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	石灰窑	1907		商办水泥厂决议			后建成湖北水泥厂	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml

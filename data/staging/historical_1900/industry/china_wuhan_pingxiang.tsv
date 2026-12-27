@@ -1,0 +1,6 @@
+task_id	area	period	item	measure	value	unit	basis	source
+qing_empire	萍乡	report_1901	steam coal	annual_capacity	300000	tons	mines across Hunan border in Kiangsi	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=169
+qing_empire	萍乡	report_1901	coke	operating ovens			sole coke supplier to hanyang_iron_works	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=169
+qing_empire	萍乡	report_1901	railway bridge girders	workshop capability			Pinghsiang-Liling line	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=169
+qing_empire	湖南	report_1901	coal	annual export lower estimate	4000000	tons	junks past Yochow	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=169
+qing_empire	湖南	report_1901	coal	annual export upper estimate	5000000	tons	same estimate	https://archive.org/download/CustomsDecennialReports18921901Vol1/Customs%2C%20Decennial_Rept_1892-1901%20vol%201.pdf#page=169

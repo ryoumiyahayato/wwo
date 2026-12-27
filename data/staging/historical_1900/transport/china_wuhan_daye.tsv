@@ -1,0 +1,6 @@
+task_id	period	segment	item	value	unit	basis	source
+qing_empire	1893	铁山铺至石灰窑江岸	运矿铁路建成	31	公里	大冶铁矿	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	张之洞兴办时期	石灰窑至汉阳铁厂	拖轮	7	艘	湖北铁政局，列名楚富、楚强、汉兴、汉发	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	张之洞兴办时期	石灰窑至汉阳铁厂	每轮带驳	2	只	汉冶航线	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	张之洞兴办时期	石灰窑至汉阳铁厂	平均载矿	350	吨	一拖二	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
+qing_empire	张之洞兴办时期	石灰窑至汉阳铁厂	开航	1	次每日	汉冶航线	https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799389.shtml
