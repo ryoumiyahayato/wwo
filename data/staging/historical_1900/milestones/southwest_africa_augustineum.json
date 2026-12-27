@@ -1,0 +1,107 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "nanam2": "https://www.klausdierks.com/Biographies/Biographies_H.htm",
+    "naug": "https://de.wikipedia.org/wiki/Augustineum_(Namibia)",
+    "naug1": "https://en.wikipedia.org/wiki/Augustineum_Secondary_School",
+    "nami": "https://www.klausdierks.com/Biographies/Biographies_I.htm",
+    "namd": "https://www.klausdierks.com/Biographies/Biographies_D.htm",
+    "df186": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up",
+    "nact45": "https://www.klausdierks.com/Chronology/45.htm",
+    "namv": "https://www.klausdierks.com/Biographies/Biographies_V.htm",
+    "df208": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n208/mode/1up",
+    "nact55": "https://www.klausdierks.com/Chronology/55.htm"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。navr3 为 Walter Moritz 传记摘录，navr2 为2005年当地德文报，navre2 为南非莱茵传教会人员汇录。nact 加数字为迪尔克斯年表。",
+  "records": [
+    {
+      "record_id": "history:na_aug_start",
+      "name_zh": "奥古斯丁师范学校创立",
+      "date": "1866",
+      "organization_ids": [
+        "organization:na_otjimbingwe_mission",
+        "organization:na_augustineum"
+      ],
+      "scope_zh": "哈恩获伊丽莎白及其他资助者支持，设校培养当地教师与传教助手。",
+      "source_ids": [
+        "nanam2",
+        "naug",
+        "naug1"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:na_ok_station",
+      "name_zh": "奥卡汉贾传教站复设",
+      "date": "1870-05-18",
+      "organization_ids": [
+        "organization:na_okahandja_mission"
+      ],
+      "scope_zh": "伊勒、迪尔在老马哈雷罗驻地重开传教事业，此前科尔贝在1850年离去。",
+      "source_ids": [
+        "nami",
+        "namd",
+        "df186"
+      ],
+      "person_ids": [
+        "person:historical_na_jj_irle",
+        "person:historical_na_philipp_diehl"
+      ]
+    },
+    {
+      "record_id": "history:na_aug_transfer",
+      "name_zh": "师范学校迁到奥卡汉贾",
+      "date": "1890-04-14",
+      "organization_ids": [
+        "organization:na_augustineum",
+        "organization:na_otjimbingwe_mission",
+        "organization:na_okahandja_mission"
+      ],
+      "scope_zh": "菲厄主持，移校时有14名学生。手册在新旧两地均记学校迁移。",
+      "source_ids": [
+        "nact45",
+        "namv",
+        "df186",
+        "df208"
+      ],
+      "person_ids": [
+        "person:historical_na_viehe"
+      ]
+    },
+    {
+      "record_id": "history:na_omaruru_post",
+      "name_zh": "奥马鲁鲁传教所兼作邮局",
+      "date": "1895–1898",
+      "organization_ids": [
+        "organization:na_omaruru_mission"
+      ],
+      "scope_zh": "设在菲厄建造的旧传教所，时由丹纳特负责。",
+      "source_ids": [
+        "namv",
+        "namd"
+      ],
+      "person_ids": [
+        "person:historical_na_eduard_dannert"
+      ]
+    },
+    {
+      "record_id": "history:na_okakango",
+      "name_zh": "教士质疑奥卡坎戈抵债售地",
+      "date": "1899-07",
+      "organization_ids": [
+        "organization:na_okahandja_mission"
+      ],
+      "scope_zh": "迪尔和菲厄批评塞缪尔·马哈雷罗为清偿债务转让奥卡汉贾以北的奥卡坎戈。未将批评转为产权交割事实。",
+      "source_ids": [
+        "nact55",
+        "namv"
+      ],
+      "person_ids": [
+        "person:historical_na_philipp_diehl",
+        "person:historical_na_viehe"
+      ]
+    }
+  ]
+}

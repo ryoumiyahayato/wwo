@@ -1,0 +1,113 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "df208": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n208/mode/1up",
+    "df393": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up",
+    "df186": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up",
+    "df391": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n391/mode/1up",
+    "namd": "https://www.klausdierks.com/Biographies/Biographies_D.htm",
+    "nami": "https://www.klausdierks.com/Biographies/Biographies_I.htm",
+    "df207": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n207/mode/1up",
+    "df392": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n392/mode/1up",
+    "namv": "https://www.klausdierks.com/Biographies/Biographies_V.htm",
+    "df210": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n210/mode/1up",
+    "df187": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n187/mode/1up",
+    "nanam2": "https://www.klausdierks.com/Biographies/Biographies_H.htm",
+    "nact45": "https://www.klausdierks.com/Chronology/45.htm",
+    "naug": "https://de.wikipedia.org/wiki/Augustineum_(Namibia)",
+    "naug1": "https://en.wikipedia.org/wiki/Augustineum_Secondary_School"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。navr3 为 Walter Moritz 传记摘录，navr2 为2005年当地德文报，navre2 为南非莱茵传教会人员汇录。nact 加数字为迪尔克斯年表。",
+  "organizations": [
+    {
+      "organization_id": "organization:na_otjimbingwe_mission",
+      "name_zh": "奥奇宾圭莱茵传教站",
+      "name_original": "Otyimbingwe",
+      "kind": "mission_station",
+      "scope_zh": "1849年由拉特设立。1867年12月1日教堂落成，内有荷兰文及赫雷罗文经句，容纳约200人，与学校相对。曾设奥古斯丁师范学校。",
+      "source_ids": [
+        "df208",
+        "df393"
+      ],
+      "parent_id": "organization:de_rheinische_mission",
+      "place_ref": "swa_05_02"
+    },
+    {
+      "organization_id": "organization:na_okahandja_mission",
+      "name_zh": "奥卡汉贾莱茵传教站",
+      "name_original": "Okahandja",
+      "kind": "mission_station",
+      "scope_zh": "伊勒和迪尔1870年重设。迪尔于1875至1877年建教堂。另有四个分站，由当地教师负责。手册列总教众1320人，含本站600人。",
+      "source_ids": [
+        "df186",
+        "df391",
+        "namd",
+        "nami"
+      ],
+      "parent_id": "organization:de_rheinische_mission",
+      "place_ref": "swa_01_19"
+    },
+    {
+      "organization_id": "organization:na_omaruru_mission",
+      "name_zh": "奥马鲁鲁莱茵传教站",
+      "name_original": "Omaruru",
+      "kind": "mission_station",
+      "scope_zh": "菲厄1870年创站，1872年建传教所，1874年建教堂，另有学校。旧传教所一度兼作邮政机构。",
+      "source_ids": [
+        "df207",
+        "df392",
+        "namv"
+      ],
+      "parent_id": "organization:de_rheinische_mission",
+      "place_ref": "swa_05_01"
+    },
+    {
+      "organization_id": "organization:na_omburo_mission",
+      "name_zh": "翁布罗莱茵传教站",
+      "name_original": "Omburo",
+      "kind": "mission_station",
+      "scope_zh": "丹纳特1876年在奥马鲁鲁河左岸设站，设学校与房舍，附属两处分站。",
+      "source_ids": [
+        "namd",
+        "df210"
+      ],
+      "parent_id": "organization:de_rheinische_mission",
+      "place_ref": "swa_05_16"
+    },
+    {
+      "organization_id": "organization:na_otjosazu_mission",
+      "name_zh": "奥奇奥萨祖莱茵传教站",
+      "name_original": "Otyiosazu",
+      "kind": "mission_station",
+      "scope_zh": "伊勒1872年在奥卡汉贾以东设立，驻地居民包括赫雷罗人及姆班德鲁人。",
+      "source_ids": [
+        "nami",
+        "df187",
+        "df393"
+      ],
+      "parent_id": "organization:de_rheinische_mission",
+      "place_ref": "swa_01_22"
+    },
+    {
+      "organization_id": "organization:na_augustineum",
+      "name_zh": "奥古斯丁师范学校",
+      "name_original": "Augustineum",
+      "kind": "teacher_training_school",
+      "scope_zh": "卡尔·胡戈·哈恩1866年在奥奇宾圭创办，培养教师及传教人员。1890年迁至奥卡汉贾南端。校舍有两翼，分设课堂和储藏室。讲授德语、当地语言、圣经史、教义、算术、地理和唱歌，兼授手工及园艺。",
+      "source_ids": [
+        "nanam2",
+        "nact45",
+        "df186",
+        "df208",
+        "naug",
+        "naug1"
+      ],
+      "parent_id": "organization:na_okahandja_mission",
+      "previous_station_id": "organization:na_otjimbingwe_mission",
+      "place_ref": "swa_01_19",
+      "source_note_zh": "1866年创校、1890年迁址、1968年再迁温得和克为不同阶段。迁校时所记14名不推算开局学生。"
+    }
+  ]
+}

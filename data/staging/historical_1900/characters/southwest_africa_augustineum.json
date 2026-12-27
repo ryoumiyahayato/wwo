@@ -1,0 +1,189 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "navr3": "https://www.namibiana.de/namibia-information/literaturauszuege/titel/mennighueffener-missionar-gottlieb-viehe-als-missionsstratege-unter-den-herero-von-walter-moritz.html",
+    "navr2": "https://web.archive.org/web/20150803220437/http://www.az.com.na/lokales/auf-den-spuren-von-missionar-gottlieb-viehe.9974.php",
+    "navie": "https://de.wikipedia.org/wiki/Gottlieb_Viehe",
+    "naviee": "https://en.wikipedia.org/wiki/Gottlieb_Viehe",
+    "navre2": "https://safrika.org/Names/RhenMiss.html",
+    "namv": "https://www.klausdierks.com/Biographies/Biographies_V.htm",
+    "df391": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n391/mode/1up",
+    "nact45": "https://www.klausdierks.com/Chronology/45.htm",
+    "nact55": "https://www.klausdierks.com/Chronology/55.htm",
+    "nact58": "https://www.klausdierks.com/Chronology/58.htm",
+    "namb": "https://www.klausdierks.com/Biographies/Biographies_B.htm",
+    "nact34": "https://www.klausdierks.com/Chronology/34.htm",
+    "namd": "https://www.klausdierks.com/Biographies/Biographies_D.htm",
+    "nami": "https://www.klausdierks.com/Biographies/Biographies_I.htm",
+    "df186": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up",
+    "df187": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n187/mode/1up",
+    "df393": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up",
+    "df392": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n392/mode/1up",
+    "df210": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n210/mode/1up",
+    "namo": "https://www.klausdierks.com/Biographies/Biographies_O.htm"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。navr3 为 Walter Moritz 传记摘录，navr2 为2005年当地德文报，navre2 为南非莱茵传教会人员汇录。nact 加数字为迪尔克斯年表。",
+  "people": [
+    {
+      "person_id": "person:historical_na_viehe",
+      "name_zh": "卡尔·弗里德里希·威廉·戈特利布·菲厄",
+      "name_original": "Carl Friedrich Wilhelm Gottlieb Viehe",
+      "opening_office": {
+        "organization_id": "organization:na_augustineum",
+        "title_zh": "校长",
+        "title_original": "Leiter"
+      },
+      "career_to_opening_zh": "1844年随家人迁居美国印第安纳，1861年回巴门接受训练，1866年受按立。1867年赴奥奇宾圭，1870年在奥马鲁鲁办学，后从事赫雷罗语翻译与气象观测。1890年主持师范学校迁址。1896年曾与勒特魏因就殖民当局对待当地人的方式交涉。",
+      "source_ids": [
+        "navr3",
+        "navr2",
+        "navie",
+        "naviee",
+        "navre2",
+        "namv",
+        "df391",
+        "nact45",
+        "nact55",
+        "nact58"
+      ],
+      "birth_date": "1839-03-27",
+      "birthplace_original": "Mennighüffen, Westfalen",
+      "death_date": "1901-01-15",
+      "deathplace_original": "Okahandja",
+      "family_zh": "家中十二个孩子里排行第六。1869年娶米内特·福格特，1894年丧妻，1896年再娶克拉拉·罗特。",
+      "other_roles": [
+        {
+          "organization_id": "organization:na_okahandja_mission",
+          "title_zh": "传教士",
+          "title_original": "Missionar"
+        }
+      ],
+      "aliases": [
+        "Friedrich Wilhelm Gottlieb Viehe",
+        "Gottlob Viehe"
+      ],
+      "source_note_zh": "生年日期据莫里茨、传教会人员表和迪尔克斯。当地德文报作7月17日。卒日据地方报、墓碑说明与名册，英文百科作1月1日。手册印375页将名写作 Gottlob。"
+    },
+    {
+      "person_id": "person:historical_na_brincker",
+      "name_zh": "彼得·海因里希·布林克尔",
+      "name_original": "Peter Heinrich Brincker",
+      "opening_office": null,
+      "career_to_opening_zh": "1863年到奥奇宾圭，1864年在斯泰伦博斯与约翰娜·克纳布成婚。学习赫雷罗语，曾回到哈恩早年设立的奥奇坎戈站。1880至1889年主持师范学校，1890年离境。",
+      "source_ids": [
+        "namb",
+        "nact34",
+        "navre2",
+        "navie"
+      ],
+      "birth_year": 1836,
+      "death_date": "1904-11-26",
+      "deathplace_original": "Stellenbosch",
+      "former_role": {
+        "organization_id": "organization:na_augustineum",
+        "title_zh": "校长",
+        "title_original": "Leiter"
+      },
+      "source_note_zh": "迪尔克斯记2月9日出生，传教人员表 Brinker 作5月9日。"
+    },
+    {
+      "person_id": "person:historical_na_philipp_diehl",
+      "name_zh": "菲利普·迪尔",
+      "name_original": "Philipp Diehl",
+      "opening_office": {
+        "organization_id": "organization:na_okahandja_mission",
+        "title_zh": "传教士",
+        "title_original": "Missionar"
+      },
+      "career_to_opening_zh": "1868年受按立，1870年5月18日与伊勒抵奥卡汉贾，同年9月见证地方首领和约。负责新建教堂，曾任赫雷罗传教区负责人。1899年7月与菲厄共同批评首领抵债售地。",
+      "source_ids": [
+        "namd",
+        "nami",
+        "nact55",
+        "df186",
+        "df391",
+        "navre2"
+      ],
+      "birth_date": "1837-05-18",
+      "birthplace_original": "Ehringshausen",
+      "death_year": 1920,
+      "deathplace_original": "Usakos",
+      "family_zh": "1872年娶赫尔米娜·施密特，1879年丧妻，1882年再娶阿玛莉娅·斯科格隆德。",
+      "aliases": [
+        "Diehl I"
+      ],
+      "source_note_zh": "任职以1899年记载与1901年版同地名录夹定。Diehl II 为1901年后另派人员。"
+    },
+    {
+      "person_id": "person:historical_na_jj_irle",
+      "name_zh": "约翰·雅各布·伊勒",
+      "name_original": "Johann Jakob Irle",
+      "opening_office": {
+        "organization_id": "organization:na_otjosazu_mission",
+        "title_zh": "传教士",
+        "title_original": "Missionar"
+      },
+      "career_to_opening_zh": "早年学习木工，服役两年后入莱茵传教会。1870年与迪尔在奥卡汉贾重设传教站，1872年10月9日另创奥奇奥萨祖站，长期在姆班德鲁人中工作。",
+      "source_ids": [
+        "nami",
+        "df186",
+        "df187",
+        "df393",
+        "navre2"
+      ],
+      "birth_year": 1843,
+      "birthplace_original": "Hatzfeld",
+      "death_date": "1924-09-07",
+      "deathplace_original": "Witten",
+      "after_opening_zh": "1903年返德，1906年出版赫雷罗人研究，1917年出版德语与赫雷罗语词典。"
+    },
+    {
+      "person_id": "person:historical_na_eduard_dannert",
+      "name_zh": "古斯塔夫·海因里希·爱德华·丹纳特",
+      "name_original": "Gustav Heinrich Eduard Dannert",
+      "opening_office": {
+        "organization_id": "organization:na_omaruru_mission",
+        "title_zh": "传教士",
+        "title_original": "Missionar"
+      },
+      "career_to_opening_zh": "1874年赴奥奇宾圭，1876年5月16日创立翁布罗站。其后在奥马鲁鲁工作，1895至1898年旧传教所兼作邮局。",
+      "source_ids": [
+        "namd",
+        "namv",
+        "df392",
+        "df210"
+      ],
+      "aliases": [
+        "Eduard Dannert"
+      ],
+      "birth_date": "1849-07-30",
+      "birthplace_original": "Vörde",
+      "death_year": 1924,
+      "family_zh": "1877年与奥古斯特·达尔结婚。",
+      "source_note_zh": "印376页另将 Ed. Dannert 列在邮代办所，未认定与1898年以前办公地点相同。"
+    },
+    {
+      "person_id": "person:historical_na_johannes_olpp_jr",
+      "name_zh": "约翰内斯·奥尔普",
+      "name_original": "Johannes Olpp",
+      "opening_office": null,
+      "career_to_opening_zh": "生于吉贝翁，1895年起任莱茵传教会传教士，兼事语言研究。曾驻卡里比布和奥奇宾圭。",
+      "source_ids": [
+        "namo",
+        "navre2",
+        "df393"
+      ],
+      "birth_date": "1870-10-22",
+      "birthplace_original": "Gibeon",
+      "family_zh": "父为同名传教士，母路易丝·瓦格纳。1896年娶玛丽亚·约翰森。",
+      "directory_office": {
+        "organization_id": "organization:na_otjimbingwe_mission",
+        "title_zh": "传教士兼学校教师",
+        "title_original": "Missionar, Pastor"
+      },
+      "source_note_zh": "父亲1837年生，1879年已离开。手册印377页同站另列 Spellmeyer，传教人员表记其1899年驻吉贝翁，不由此倒推元旦调站。"
+    }
+  ]
+}

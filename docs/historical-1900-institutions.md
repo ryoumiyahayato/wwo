@@ -832,3 +832,10 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 
 - [德国期刊目录](https://ld.zdb-services.de/resource/972824-7)与[继刊](https://ld.zdb-services.de/resource/972996-3)卷次连贯。手册和1899年1月2日总督公文均用 Anzeiger，避免据后出传记混入 Nachrichten。律师兼主编与后来任区长的同名军官分开。
 - [手册印370页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n386/mode/1up)、[377页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n393/mode/1up)、[雷德克父子传](https://www.klausdierks.com/Biographies/Biographies_R.htm)区分商店、造车厂和承建工程师，未用单姓缩写确定商店业主。矿务官杜夫特早年雇主复用经济线商号键。
+
+### C98　师范教育、传教站与气象观测
+
+`southwest_africa_augustineum.json` 组织、人物、里程碑和技术四表增6个附属学校与传教站键、6人、5节点、3技术。累计1470键，主体789、附属及场所585、其他96。人物956，事件589，技术549，军事314及另列舰档。
+
+- [1866年创办](https://www.klausdierks.com/Biographies/Biographies_H.htm)、[1890年4月14日迁校](https://www.klausdierks.com/Chronology/45.htm)、[手册印173页课程](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up)分开。手工课程不作生产规模。奥马鲁鲁传教所设气象站不据后出首创说定全国优先权。
+- [南非传教人员表](https://safrika.org/Names/RhenMiss.html)、[菲厄传](https://www.klausdierks.com/Biographies/Biographies_V.htm)与[当地墓碑说明](https://www.klausdierks.com/Chronology/58.htm)对读。奥尔普父子和两位迪尔分清。1899年7月牧师批评售地按争议记载，不据此确认土地交割。

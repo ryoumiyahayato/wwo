@@ -1,0 +1,59 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_565",
+  "sources": {
+    "namv": "https://www.klausdierks.com/Biographies/Biographies_V.htm",
+    "naviee": "https://en.wikipedia.org/wiki/Gottlieb_Viehe",
+    "df206": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n206/mode/1up",
+    "df186": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n186/mode/1up",
+    "df208": "https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n208/mode/1up"
+  },
+  "reference_scope_zh": "df 和 sw 加扫描页号分别为 Fitzner《Deutsches Kolonial-Handbuch》1901年版和 Leutwein《Elf Jahre Gouverneur in Deutsch-Südwestafrika》1908年版。nam 加字母和 nanam、nanam2 为 Klaus Dierks 纳米比亚人名辞典。navr3 为 Walter Moritz 传记摘录，navr2 为2005年当地德文报，navre2 为南非莱茵传教会人员汇录。nact 加数字为迪尔克斯年表。",
+  "records": [
+    {
+      "record_id": "technology:na_omaruru_weather",
+      "name_zh": "奥马鲁鲁设气象观测站",
+      "date": "1885",
+      "stage": "local_observation",
+      "organization_ids": [
+        "organization:na_omaruru_mission"
+      ],
+      "scope_zh": "据人物辞典，菲厄在原传教所设站。手册另记当地1894年降水量，未证为该站测得。",
+      "source_ids": [
+        "namv",
+        "naviee",
+        "df206"
+      ],
+      "person_ids": [
+        "person:historical_na_viehe"
+      ]
+    },
+    {
+      "record_id": "technology:na_aug_trades",
+      "name_zh": "师范生学习砌筑、木工和金工",
+      "date": "1901 edition",
+      "stage": "vocational_training",
+      "organization_ids": [
+        "organization:na_augustineum"
+      ],
+      "scope_zh": "手册印173页将砌筑、木工、锁匠、裁缝和园艺列入课程，不推算毕业人数或制造产量。",
+      "source_ids": [
+        "df186"
+      ]
+    },
+    {
+      "record_id": "technology:na_otm_harmonium",
+      "name_zh": "奥奇宾圭教堂应用簧风琴",
+      "date": "1901 edition",
+      "stage": "local_use",
+      "organization_ids": [
+        "organization:na_otjimbingwe_mission"
+      ],
+      "scope_zh": "礼拜唱诗以簧风琴伴奏，与教堂1867年落成日期无必然联系。",
+      "source_ids": [
+        "df208"
+      ]
+    }
+  ]
+}
