@@ -1,0 +1,243 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_belgium",
+  "polity_id": "kingdom_of_belgium",
+  "sources": {
+    "bpen": "https://www.monarchie.be/en/royal-family/history/king-leopold-ii",
+    "bk2": "https://nl.wikipedia.org/wiki/Leopold_II_van_Belgi%C3%AB",
+    "g692": "https://archive.org/details/almanachdegotha00unse_81/page/692/mode/1up",
+    "g693": "https://archive.org/details/almanachdegotha00unse_81/page/693/mode/1up",
+    "brn": "https://nl.wikipedia.org/wiki/Regering-De_Smet_de_Naeyer_II",
+    "bdn": "https://nl.wikipedia.org/wiki/Paul_de_Smet_de_Naeyer",
+    "bfn": "https://nl.wikipedia.org/wiki/Paul_de_Favereau",
+    "bjn": "https://nl.wikipedia.org/wiki/Jules_Van_den_Heuvel",
+    "arb2.pdf": "https://www.kaowarsom.be/documents/bbom/Tome_V/Heuvel_van_den.Jules_Norbert_Marie.pdf",
+    "btn": "https://nl.wikipedia.org/wiki/Jules_de_Trooz",
+    "bvn": "https://nl.wikipedia.org/wiki/Maurice_van_der_Bruggen",
+    "brf": "https://fr.wikipedia.org/wiki/Gouvernement_de_Smet_de_Naeyer_II",
+    "bcn2": "https://nl.wikipedia.org/wiki/Alexandre_Cousebant_d'Alkemade",
+    "bcf2": "https://fr.wikipedia.org/wiki/Alexandre_Cousebandt_d'Alkemade",
+    "bln": "https://nl.wikipedia.org/wiki/Julien_Liebaert"
+  },
+  "reference_scope_zh": "g为《哥达年鉴》1900年版印刷页码。荷、法两种内阁表分辨阁员同名、兼职和任期，传记补入教育与履历。arb2.pdf为比利时皇家海外科学院所藏人物辞典第五卷第368栏。",
+  "people": [
+    {
+      "person_id": "person:historical_leopold_ii",
+      "name_zh": "利奥波德二世",
+      "name_original": "Léopold Louis Philippe Marie Victor",
+      "birth_date": "1835-04-09",
+      "birth_place": "Bruxelles",
+      "death_date": "1909-12-17",
+      "opening_office": {
+        "organization_id": "organization:gov_kingdom_of_belgium",
+        "title_zh": "比利时人之王",
+        "from": "1865-12-17"
+      },
+      "concurrent_offices": [
+        {
+          "polity_id": "congo_free_state",
+          "title_zh": "刚果自由邦君主",
+          "from": "1885"
+        }
+      ],
+      "career_to_opening_zh": "利奥波德一世与路易丝·玛丽之子。1853年进入参议院，同年与玛丽·亨丽埃特结婚。1865年12月17日宣誓。1885年获得比利时议会同意，兼任刚果自由邦君主。",
+      "source_ids": [
+        "bpen",
+        "bk2"
+      ]
+    },
+    {
+      "person_id": "person:historical_paul_de_smet_de_naeyer",
+      "name_zh": "保罗·德斯梅特·德纳耶尔",
+      "name_original": "Paul Joseph de Smet de Naeyer",
+      "birth_date": "1843-05-13",
+      "birth_place": "Gent",
+      "death_date": "1913-09-09",
+      "opening_office": {
+        "organization_id": "organization:be_finances",
+        "title_zh": "财政及公共工程大臣",
+        "title_original": "Ministre — Finances et travaux publics",
+        "from": "1899-08-05",
+        "term_scope_zh": "本届内阁内的任职"
+      },
+      "career_to_opening_zh": "出身根特棉纺业家庭，父为欧仁，母为欧仁妮·莱朗。曾经营棉纺业，1886年起任众议员。1894年起历任财政大臣，1899年8月再度组阁时兼掌公共工程。",
+      "source_ids": [
+        "g692",
+        "g693",
+        "brn",
+        "bdn"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:gov_kingdom_of_belgium",
+          "title_zh": "内阁首席大臣",
+          "title_original": "Président du Conseil des ministres",
+          "from": "1899-08-05",
+          "term_scope_zh": "本届内阁内的任职"
+        }
+      ],
+      "later_zh": "1900年获伯爵封号。"
+    },
+    {
+      "person_id": "person:historical_paul_favereau",
+      "name_zh": "保罗·德·法弗罗",
+      "name_original": "Paul Louis Marie Célestin de Favereau",
+      "birth_date": "1856-01-15",
+      "birth_place": "Liège",
+      "death_date": "1922-09-26",
+      "opening_office": {
+        "organization_id": "organization:be_etrangeres",
+        "title_zh": "外交大臣",
+        "title_original": "Ministre — Affaires étrangères",
+        "from": "1899-08-05",
+        "term_scope_zh": "本届内阁内的任职"
+      },
+      "career_to_opening_zh": "父为卢森堡省议会主席。获列日大学法学博士，1882至1891年任地方议员，1882至1884年兼省议员。1896年出掌外交，历经前阁，本届续任。",
+      "source_ids": [
+        "g692",
+        "g693",
+        "brn",
+        "bfn"
+      ]
+    },
+    {
+      "person_id": "person:historical_jules_van_den_heuvel",
+      "name_zh": "朱尔·范登赫费尔",
+      "name_original": "Jules Norbert Marie Van den Heuvel",
+      "birth_date": "1854-11-16",
+      "birth_place": "Gent",
+      "death_date": "1926-10-22",
+      "opening_office": {
+        "organization_id": "organization:be_justice",
+        "title_zh": "司法大臣",
+        "title_original": "Ministre — Justice",
+        "from": "1899-08-05",
+        "term_scope_zh": "本届内阁内的任职"
+      },
+      "career_to_opening_zh": "父母经营针织品商店。1873年进入根特大学，获法学及政治行政学博士。赴巴黎、柏林、罗马等地求学，在英国考察司法。1879年加入根特律师公会。参与创办天主教周报《帝国报》，以Codex署名论述教育、结社自由。1883年任鲁汶天主教大学教授，1899年从议会外入阁。",
+      "source_ids": [
+        "g692",
+        "g693",
+        "brn",
+        "bjn",
+        "arb2.pdf"
+      ],
+      "related_organization_ids": [
+        "organization:be_louvain",
+        "organization:be_gent"
+      ]
+    },
+    {
+      "person_id": "person:historical_jules_de_trooz",
+      "name_zh": "朱尔·德·特罗兹",
+      "name_original": "Jules Henri Ghislain Marie de Trooz",
+      "birth_date": "1857-02-21",
+      "birth_place": "Leuven",
+      "death_date": "1907-12-31",
+      "opening_office": {
+        "organization_id": "organization:be_interieur",
+        "title_zh": "内政及公共教育大臣",
+        "title_original": "Ministre — Intérieur et instruction publique",
+        "from": "1899-08-05",
+        "term_scope_zh": "本届内阁内的任职"
+      },
+      "career_to_opening_zh": "骑兵中校马蒂厄之子，在鲁汶天主教大学研习哲学。1883至1889年在布拉班特省议会任职，1889年起为鲁汶选区众议员。",
+      "source_ids": [
+        "g692",
+        "g693",
+        "brn",
+        "btn"
+      ],
+      "related_organization_ids": [
+        "organization:be_louvain"
+      ]
+    },
+    {
+      "person_id": "person:historical_maurice_van_der_bruggen",
+      "name_zh": "莫里斯·范德布吕根",
+      "name_original": "Maurice Louis van der Bruggen",
+      "birth_date": "1852-01-06",
+      "birth_place": "Gent",
+      "death_date": "1919-09-30",
+      "opening_office": {
+        "organization_id": "organization:be_agriculture",
+        "title_zh": "农业大臣",
+        "title_original": "Ministre — Agriculture",
+        "from": "1899-08-05",
+        "term_scope_zh": "本届内阁内的任职"
+      },
+      "career_to_opening_zh": "东佛兰德省议员弗雷德里克之子。曾任温赫讷市议员、西佛兰德省议员，1885至1895年任温赫讷市长。农业部亦辖公共卫生和美术等事务。",
+      "source_ids": [
+        "g692",
+        "g693",
+        "brn",
+        "bvn",
+        "brf"
+      ],
+      "name_basis_zh": "法语内阁汇表作Louis，荷语传记全名Maurice Louis，荷语内阁表作Maurice。年鉴列男爵姓氏。"
+    },
+    {
+      "person_id": "person:historical_alexandre_cousebant_d_alkemade",
+      "name_zh": "亚历山大·库瑟邦·达尔克马德",
+      "name_original": "Alexandre Cousebant d’Alkemade",
+      "birth_date": "1840-04-26",
+      "birth_place": "Oudenaarde",
+      "death_date": "1922-11-02",
+      "opening_office": {
+        "organization_id": "organization:be_guerre",
+        "title_zh": "陆军大臣",
+        "title_original": "Ministre — Guerre",
+        "from": "1899-08-05",
+        "term_scope_zh": "本届内阁内的任职"
+      },
+      "career_to_opening_zh": "1858年11月入伍，就读皇家军事学校。1863年完成应用课程，获参谋少尉衔。1889年晋中校，1893年12月晋上校，1898年晋少将。入阁时为议会外军职大臣。",
+      "source_ids": [
+        "g692",
+        "g693",
+        "brn",
+        "bcn2",
+        "bcf2"
+      ],
+      "name_variant": "Alexandre Cousebandt d’Alkemade",
+      "rank_zh": "少将"
+    },
+    {
+      "person_id": "person:historical_julien_liebaert",
+      "name_zh": "朱利安·利巴尔",
+      "name_original": "Julien Auguste Marie Joseph Liebaert",
+      "birth_date": "1848-06-22",
+      "birth_place": "Kortrijk",
+      "death_date": "1930-09-16",
+      "opening_office": {
+        "organization_id": "organization:be_industrie",
+        "title_zh": "工业及劳工大臣",
+        "title_original": "Ministre — Industrie et travail",
+        "from": "1899-08-05",
+        "term_scope_zh": "本届内阁内的任职"
+      },
+      "career_to_opening_zh": "1870及1871年先后在鲁汶天主教大学取得法学及政治行政学博士学位。在布鲁塞尔、科特赖克执律师业。曾任西佛兰德省议员。1890年4月起为科特赖克选区众议员，1899年1至8月任前阁财政大臣。",
+      "source_ids": [
+        "g692",
+        "g693",
+        "brn",
+        "bln",
+        "brf"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:be_chemins_postes_telegraphes",
+          "title_zh": "代理铁路邮电大臣",
+          "title_original": "Chemins de fer, postes et télégraphes par intérim",
+          "from": "1899-08-05",
+          "term_scope_zh": "本届内阁内的任职"
+        }
+      ],
+      "later_zh": "1900年2月5日交出工业及劳工职务，正式出掌铁路邮电。1912年起转任国家银行董事。",
+      "name_basis_zh": "年鉴铁路邮电栏作Libaert，工业及劳工栏作Liebaert。法荷两种内阁表同指一人。",
+      "related_organization_ids": [
+        "organization:be_louvain"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,197 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_belgium",
+  "polity_id": "kingdom_of_belgium",
+  "sources": {
+    "g692": "https://archive.org/details/almanachdegotha00unse_81/page/692/mode/1up",
+    "brn": "https://nl.wikipedia.org/wiki/Regering-De_Smet_de_Naeyer_II",
+    "brf": "https://fr.wikipedia.org/wiki/Gouvernement_de_Smet_de_Naeyer_II",
+    "g691": "https://archive.org/details/almanachdegotha00unse_81/page/691/mode/1up",
+    "g693": "https://archive.org/details/almanachdegotha00unse_81/page/693/mode/1up",
+    "bln": "https://nl.wikipedia.org/wiki/Julien_Liebaert",
+    "bjn": "https://nl.wikipedia.org/wiki/Jules_Van_den_Heuvel",
+    "arb2.pdf": "https://www.kaowarsom.be/documents/bbom/Tome_V/Heuvel_van_den.Jules_Norbert_Marie.pdf",
+    "btn": "https://nl.wikipedia.org/wiki/Jules_de_Trooz"
+  },
+  "reference_scope_zh": "g为《哥达年鉴》1900年版印刷页码。荷、法两种内阁表分辨阁员同名、兼职和任期，传记补入教育与履历。arb2.pdf为比利时皇家海外科学院所藏人物辞典第五卷第368栏。",
+  "organizations": [
+    {
+      "organization_id": "organization:gov_kingdom_of_belgium",
+      "name_zh": "比利时政府",
+      "name_original": "Gouvernement de Smet de Naeyer II",
+      "kind": "national_government",
+      "scope_zh": "1899年8月5日组阁。七人分掌八项部务，工业及劳工大臣暂代铁路邮电。年鉴另列的国务大臣荣衔不计入。",
+      "source_ids": [
+        "g692",
+        "brn",
+        "brf"
+      ],
+      "chair_person_id": "person:historical_paul_de_smet_de_naeyer"
+    },
+    {
+      "organization_id": "organization:civic_be_catholic",
+      "name_zh": "比利时天主教党",
+      "name_original": "Parti catholique",
+      "kind": "party",
+      "scope_zh": "1898年5月选举后在众议院占112席。七人内阁中，司法、陆军二人由议会外出任。",
+      "source_ids": [
+        "g692",
+        "brn"
+      ]
+    },
+    {
+      "organization_id": "organization:be_chambre",
+      "name_zh": "比利时众议院",
+      "name_original": "Chambre des Représentants",
+      "kind": "lower_house",
+      "scope_zh": "年鉴记1898年5月席次，天主教112、社会主义28、自由派6、激进派6。议长Beernaert。",
+      "source_ids": [
+        "g691",
+        "g692"
+      ]
+    },
+    {
+      "organization_id": "organization:be_senat",
+      "name_zh": "比利时参议院",
+      "name_original": "Sénat",
+      "kind": "upper_house",
+      "scope_zh": "议长T’Kint de Roodenbeke。省议会选出26名参议员，与直接选举产生的参议员分列。",
+      "source_ids": [
+        "g691",
+        "g692"
+      ]
+    },
+    {
+      "organization_id": "organization:be_finances",
+      "name_zh": "比利时财政及公共工程部",
+      "name_original": "Finances et travaux publics",
+      "kind": "ministry",
+      "scope_zh": "国库、公债、直接税、关税及消费税、登记、地产、铸币、桥梁与道路。",
+      "source_ids": [
+        "g692",
+        "g693"
+      ],
+      "parent_organization_id": "organization:gov_kingdom_of_belgium"
+    },
+    {
+      "organization_id": "organization:be_etrangeres",
+      "name_zh": "比利时外交部",
+      "name_original": "Affaires étrangères",
+      "kind": "ministry",
+      "scope_zh": "秘书长F. A. Lambermont。设政治、争端与礼宾、商业及领事、会计、文书、档案等部门。",
+      "source_ids": [
+        "g692",
+        "g693"
+      ],
+      "parent_organization_id": "organization:gov_kingdom_of_belgium"
+    },
+    {
+      "organization_id": "organization:be_justice",
+      "name_zh": "比利时司法部",
+      "name_original": "Justice",
+      "kind": "ministry",
+      "scope_zh": "宗教及基金、监狱与公共安全、立法与赦免、慈善机构。",
+      "source_ids": [
+        "g692",
+        "g693"
+      ],
+      "parent_organization_id": "organization:gov_kingdom_of_belgium"
+    },
+    {
+      "organization_id": "organization:be_interieur",
+      "name_zh": "比利时内政及公共教育部",
+      "name_original": "Intérieur et instruction publique",
+      "kind": "ministry",
+      "scope_zh": "省市、选举及统计、公民卫队和民兵、高教与文理、中学及小学。",
+      "source_ids": [
+        "g692",
+        "g693"
+      ],
+      "parent_organization_id": "organization:gov_kingdom_of_belgium"
+    },
+    {
+      "organization_id": "organization:be_agriculture",
+      "name_zh": "比利时农业部",
+      "name_original": "Agriculture",
+      "kind": "ministry",
+      "scope_zh": "农业、水林、卫生等事务。美术及博物馆业务另列。",
+      "source_ids": [
+        "g692",
+        "g693"
+      ],
+      "parent_organization_id": "organization:gov_kingdom_of_belgium"
+    },
+    {
+      "organization_id": "organization:be_guerre",
+      "name_zh": "比利时陆军部",
+      "name_original": "Guerre",
+      "kind": "ministry",
+      "scope_zh": "军事行动及训练、人事及征募、炮兵器材、工兵器材、军事测绘和军需行政。",
+      "source_ids": [
+        "g692",
+        "g693"
+      ],
+      "parent_organization_id": "organization:gov_kingdom_of_belgium"
+    },
+    {
+      "organization_id": "organization:be_industrie",
+      "name_zh": "比利时工业及劳工部",
+      "name_original": "Industrie et travail",
+      "kind": "ministry",
+      "scope_zh": "分工业、劳工局、矿务。矿务总监E. Harzé。",
+      "source_ids": [
+        "g692",
+        "g693"
+      ],
+      "parent_organization_id": "organization:gov_kingdom_of_belgium"
+    },
+    {
+      "organization_id": "organization:be_chemins_postes_telegraphes",
+      "name_zh": "比利时铁路邮电部",
+      "name_original": "Chemins de fer, postes et télégraphes",
+      "kind": "ministry",
+      "scope_zh": "秘书长C. H. B. Ramaeckers。列国有铁路管理、邮政、电报、海事。",
+      "source_ids": [
+        "g692",
+        "g693"
+      ],
+      "parent_organization_id": "organization:gov_kingdom_of_belgium"
+    },
+    {
+      "organization_id": "organization:be_banque_nationale",
+      "name_zh": "比利时国家银行",
+      "name_original": "Banque nationale",
+      "kind": "bank",
+      "scope_zh": "总裁V. Van Hoegaerden。利巴尔后来转入该行管理层，当时仍任阁员。",
+      "source_ids": [
+        "g693",
+        "bln"
+      ]
+    },
+    {
+      "organization_id": "organization:be_gent",
+      "name_zh": "根特大学",
+      "name_original": "Rijksuniversiteit Gent",
+      "kind": "university",
+      "scope_zh": "范登赫费尔1873年入学，研习法律、政治及行政学。",
+      "source_ids": [
+        "bjn",
+        "arb2.pdf"
+      ]
+    },
+    {
+      "organization_id": "organization:be_louvain",
+      "name_zh": "鲁汶天主教大学",
+      "name_original": "Université catholique de Louvain",
+      "kind": "university",
+      "scope_zh": "德·特罗兹研习哲学，利巴尔曾在此取得两个博士学位。范登赫费尔1883年任教授，开拓比较法教学。",
+      "source_ids": [
+        "bjn",
+        "btn",
+        "bln",
+        "arb2.pdf"
+      ]
+    }
+  ]
+}

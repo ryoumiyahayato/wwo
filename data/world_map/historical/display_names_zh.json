@@ -3975,7 +3975,7 @@
       },
       "person:historical_paul_de_smet_de_naeyer": {
         "name_zh": "保罗·德斯梅特·德纳耶尔",
-        "title_zh": "内阁首席大臣兼财政大臣"
+        "title_zh": "内阁首席大臣兼财政及公共工程大臣"
       },
       "person:historical_paul_favereau": {
         "name_zh": "保罗·德·法弗罗",
@@ -3984,6 +3984,22 @@
       "person:historical_jules_van_den_heuvel": {
         "name_zh": "朱尔·范登赫费尔",
         "title_zh": "司法大臣"
+      },
+      "person:historical_jules_de_trooz": {
+        "name_zh": "朱尔·德·特罗兹",
+        "title_zh": "内政及公共教育大臣"
+      },
+      "person:historical_maurice_van_der_bruggen": {
+        "name_zh": "莫里斯·范德布吕根",
+        "title_zh": "农业大臣"
+      },
+      "person:historical_alexandre_cousebant_d_alkemade": {
+        "name_zh": "亚历山大·库瑟邦·达尔克马德",
+        "title_zh": "陆军大臣"
+      },
+      "person:historical_julien_liebaert": {
+        "name_zh": "朱利安·利巴尔",
+        "title_zh": "工业及劳工大臣兼代铁路邮电大臣"
       },
       "person:historical_guangxu": {
         "name_zh": "载湉",

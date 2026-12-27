@@ -1,0 +1,50 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "kingdom_of_belgium",
+  "polity_id": "kingdom_of_belgium",
+  "sources": {
+    "g692": "https://archive.org/details/almanachdegotha00unse_81/page/692/mode/1up",
+    "brn": "https://nl.wikipedia.org/wiki/Regering-De_Smet_de_Naeyer_II",
+    "arb2.pdf": "https://www.kaowarsom.be/documents/bbom/Tome_V/Heuvel_van_den.Jules_Norbert_Marie.pdf",
+    "bln": "https://nl.wikipedia.org/wiki/Julien_Liebaert"
+  },
+  "reference_scope_zh": "g为《哥达年鉴》1900年版印刷页码。荷、法两种内阁表分辨阁员同名、兼职和任期，传记补入教育与履历。arb2.pdf为比利时皇家海外科学院所藏人物辞典第五卷第368栏。",
+  "records": [
+    {
+      "record_id": "history:be_smet_ii",
+      "name_zh": "德斯梅特·德纳耶尔第二届内阁成立",
+      "date": "1899-08-05",
+      "organization_ids": [
+        "organization:gov_kingdom_of_belgium",
+        "organization:civic_be_catholic"
+      ],
+      "person_ids": [
+        "person:historical_paul_de_smet_de_naeyer"
+      ],
+      "scope_zh": "在选举制度争论中接替范登佩雷博姆内阁。",
+      "source_ids": [
+        "g692",
+        "brn",
+        "arb2.pdf"
+      ]
+    },
+    {
+      "record_id": "history:be_liebaert",
+      "name_zh": "比利时工业及劳工、铁路邮电分任",
+      "date": "1900-02-05",
+      "organization_ids": [
+        "organization:be_industrie",
+        "organization:be_chemins_postes_telegraphes"
+      ],
+      "person_ids": [
+        "person:historical_julien_liebaert"
+      ],
+      "scope_zh": "利巴尔由兼代转为专掌铁路邮电，Arthur Surmont de Volsberghe接管工业及劳工。",
+      "source_ids": [
+        "brn",
+        "bln"
+      ]
+    }
+  ]
+}

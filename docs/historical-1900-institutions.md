@@ -457,3 +457,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 正式补内政、财政、公共工程三人，细化艾申本人的三项兼任。保留大公、政府组织与人员原键。商会按[自述](https://www.cc.lu/en/missions/our-history)交代1841年设立及首任会长的主张，人数估计移至来源说明，数字保留。复工后政府新增21、原职称改2，社会组织修订14。
 
 五目录同名 `luxembourg_eyschen.json` 新增主体10键，含正式政府、商会原键。人物7键，含正式5位中的原2及新增3。技术3、沿革6、军事编制2。[年鉴960页](https://archive.org/details/almanachdegotha00unse_81/page/960/mode/1up)与[政府沿革53页](https://sip.gouvernement.lu/dam-assets/publications/brochure-livre/minist-etat/sip/livre/gouvernements_depuis_1848_-_version_2011/Gouvernements_depuis_1848-version_2011.pdf#page=54)合读。国务委员会和高等法院院长兼任，独立于四人政府。电话1897、电报1898、军警法定编制见[962页](https://archive.org/details/almanachdegotha00unse_81/page/962/mode/1up)。志愿兵包括军乐手，250人为特殊情况上限。累计868目录键，主体514、分支场所287、网络等67。人物639含正式53，技术401、沿革343、军事223，军队单位及舰船档数未变。
+
+### C40　比利时德斯梅特·德纳耶尔第二届内阁
+
+[年鉴692页](https://archive.org/details/almanachdegotha00unse_81/page/692/mode/1up)首席大臣兼财政、公共工程。工业及劳工写 Liebaert，代铁路邮电写 Libaert。[荷语表](https://nl.wikipedia.org/wiki/Regering-De_Smet_de_Naeyer_II)明列1900年2月5日才分任，[法语表](https://fr.wikipedia.org/wiki/Gouvernement_de_Smet_de_Naeyer_II)也作一人。农业大臣依荷语传记全名 Maurice Louis，陆军大臣的两种拼写保留。利奥波德二世兼任刚果自由邦君主，原总督继续分列。
+
+正式政府新增4人，首席大臣补兼职，复工以来共新增25、原职称改3。三目录 `belgium_smet.json` 新增主体15键，含政府与天主教党两原键。人物8均对应正式表，含原4及新增4，沿革2。累计883目录键，主体529、分支场所287、网络等67。人物647含正式61，沿革345。

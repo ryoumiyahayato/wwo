@@ -557,7 +557,7 @@
       "seat": "place:brussels",
       "residence_pool": "be_census_brabant",
       "district": "modern_admin1_fallback:BEL-3474:kingdom_of_belgium",
-      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC ; https://en.wikipedia.org/wiki/Paul_de_Favereau ; https://en.wikipedia.org/wiki/Jules_Van_den_Heuvel",
+      "source": "https://play.google.com/store/books/details/Almanach_de_Gotha?id=iPhtyKlzRNEC ; https://en.wikipedia.org/wiki/Paul_de_Favereau ; https://en.wikipedia.org/wiki/Jules_Van_den_Heuvel ; https://archive.org/details/almanachdegotha00unse_81/page/692/mode/1up ; https://archive.org/details/almanachdegotha00unse_81/page/693/mode/1up ; https://nl.wikipedia.org/wiki/Regering-De_Smet_de_Naeyer_II ; https://fr.wikipedia.org/wiki/Gouvernement_de_Smet_de_Naeyer_II ; https://nl.wikipedia.org/wiki/Paul_de_Smet_de_Naeyer ; https://nl.wikipedia.org/wiki/Jules_de_Trooz ; https://nl.wikipedia.org/wiki/Maurice_van_der_Bruggen ; https://nl.wikipedia.org/wiki/Alexandre_Cousebant_d'Alkemade ; https://nl.wikipedia.org/wiki/Julien_Liebaert",
       "members": [
         {
           "person": "person:historical_leopold_ii",
@@ -571,7 +571,7 @@
           "name": "保罗·德斯梅特·德纳耶尔",
           "birth_year": 1843,
           "sex": "male",
-          "title": "内阁首席大臣兼财政大臣"
+          "title": "内阁首席大臣兼财政及公共工程大臣"
         },
         {
           "person": "person:historical_paul_favereau",
@@ -586,6 +586,34 @@
           "birth_year": 1854,
           "sex": "male",
           "title": "司法大臣"
+        },
+        {
+          "person": "person:historical_jules_de_trooz",
+          "name": "朱尔·德·特罗兹",
+          "birth_year": 1857,
+          "sex": "male",
+          "title": "内政及公共教育大臣"
+        },
+        {
+          "person": "person:historical_maurice_van_der_bruggen",
+          "name": "莫里斯·范德布吕根",
+          "birth_year": 1852,
+          "sex": "male",
+          "title": "农业大臣"
+        },
+        {
+          "person": "person:historical_alexandre_cousebant_d_alkemade",
+          "name": "亚历山大·库瑟邦·达尔克马德",
+          "birth_year": 1840,
+          "sex": "male",
+          "title": "陆军大臣"
+        },
+        {
+          "person": "person:historical_julien_liebaert",
+          "name": "朱利安·利巴尔",
+          "birth_year": 1848,
+          "sex": "male",
+          "title": "工业及劳工大臣兼代铁路邮电大臣"
         }
       ]
     },
