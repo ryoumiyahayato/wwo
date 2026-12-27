@@ -1,0 +1,12 @@
+task_id	period	operator_id	place	subject	scope_zh	reference	page	source
+cshapes_gw_433	1897	organization:sn_bop_nkion	Bop’ N’Kion	briqueterie	Bruzeaux 与 Poyard 设厂，初用手动及马力设备，后有改良。展品是早期制品。	exposition	60	https://archive.org/details/sngalsoudana00expo/page/n67/mode/1up
+cshapes_gw_433	1900_exhibition_report		Saint-Louis	éclairage électrique	政府及各主管官邸和多处民宅用电照明。	exposition	60	https://archive.org/details/sngalsoudana00expo/page/n67/mode/1up
+cshapes_gw_433	1900_exhibition_report		Rufisque	éclairage électrique	有电照明，未报机组功率。	exposition	60	https://archive.org/details/sngalsoudana00expo/page/n67/mode/1up
+cshapes_gw_433	1900_exhibition_report		Sénégal	usine à glace	原刊未明业主，可能与1897年铁路公司制冰厂重合。	exposition	60	https://archive.org/details/sngalsoudana00expo/page/n67/mode/1up
+cshapes_gw_433	1900_exhibition_report	organization:sn_dakar_saint_louis	Dakar	ateliers de réparation	铁路车辆修理工场。	exposition	60	https://archive.org/details/sngalsoudana00expo/page/n67/mode/1up
+cshapes_gw_433	1900_exhibition_report	organization:sn_dakar_rail_school	Dakar	école professionnelle	由铁路公司在工场办学，据印60–61培训本地司机和司炉工。	exposition	60	https://archive.org/details/sngalsoudana00expo/page/n67/mode/1up
+cshapes_gw_433	1900_exhibition	organization:sn_dakar_saint_louis	Dakar–Saint-Louis	classe 113	展营业发展图表，获大奖。	exposition	61	https://archive.org/details/sngalsoudana00expo/page/n68/mode/1up
+cshapes_gw_433	1900_exhibition	organization:fr_hersent	Dakar	port militaire	Hersent et Cie 承建，展工程图，未据此定竣工。	exposition	61	https://archive.org/details/sngalsoudana00expo/page/n68/mode/1up
+cshapes_gw_433	1897-10-09	organization:sn_dakar_saint_louis	Dakar	fabrique de glace	铁路公司设制冰厂。	railway_press	20	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=20
+cshapes_gw_433	1899_meeting		Dakar	port militaire	股东会报道国家已令开工，未列承建者。	railway_press	22	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=22
+cshapes_gw_433	1899	organization:sn_dakar_saint_louis	Dakar–Saint-Louis	carrières	支出含采石用于道床，未列具体采石场位置和产量。	railway_press	23	https://www.entreprises-coloniales.fr/afrique-occidentale/Chfer_Dakar-Saint-Louis.pdf#page=23
