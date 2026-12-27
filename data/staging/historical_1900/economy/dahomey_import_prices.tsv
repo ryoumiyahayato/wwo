@@ -1,0 +1,22 @@
+task_id	period	scope	commodity	strength_degrees	kind	quantity_unit	francs_low	francs_high	detail_zh	printed_page	source
+cshapes_gw_434	reported_1900	Dahomey	Alcool	90	wholesale	450_litre_cask	550	600	不含桶价。	463	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n472/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Alcool	90	sale	17_litre_estagnon	24	25	汉堡装箱，每箱两罐。	463	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n472/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Alcool	100	consumption_tax	hectolitre	90	90	按纯酒精计。	463	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n472/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Alcool	90	consumption_tax	450_litre_cask	365	365	按书列约额。	463	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n472/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Alcool	90	consumption_tax	17_litre_estagnon	13.50	13.50	按书列额。	463	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n472/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Alcool	60	sale	450_litre_cask	350	400	不含桶价，空桶留作出口棕榈油。	464	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n473/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Alcool	60	consumption_tax	450_litre_cask	243	243	约数。	464	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n473/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Anisado	33	wholesale	12_bottles_50cl_each	6.50	7	马赛制，每瓶容量约数。	464	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n473/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Anisado	33	consumption_tax	case	1.65	1.65	每箱十二瓶。	464	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n473/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Rosolio, Moscatel et liqueurs assorties	18	wholesale	12_bottles_50cl_each	6.50	7	马赛制，每瓶容量约数。	464	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n473/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Rosolio, Moscatel et liqueurs assorties	18	consumption_tax	case	0.90	0.90	每箱十二瓶。	464	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n473/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Genièvre	50	sale	12_bottles_70cl_each	9.50	10	汉堡制，每瓶容量约数。	464	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n473/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Genièvre	50	consumption_tax	case	6	6	每箱十二瓶，税款约数。	464	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n473/mode/1up
+cshapes_gw_434	reported_1900	Royaume de Porto-Novo	Sel gemme		sale	bag_20kg	1.85	1.85	汉堡进口。	466	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n474/mode/1up
+cshapes_gw_434	reported_1900	Royaume de Porto-Novo	Sel gemme		sale	bag_40kg	3.70	3.70	汉堡进口。	466	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n474/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Sel gemme		consumption_tax	1000kg	14	14	岩盐。	466	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n474/mode/1up
+cshapes_gw_434	reported_1900	Popos et Dahomey proprement dit	Sel marin		sale	bag_25kg	2.50	2.50	经马赛转运的布克港盐或卡利亚里盐。	466	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n474/mode/1up
+cshapes_gw_434	reported_1900	Dahomey	Sel marin		consumption_tax	1000kg	6	6	海盐。	466	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n474/mode/1up
+cshapes_gw_434	1897	Dahomey	Tissus		imports	annual_value	1241079.80	1241079.80	织物进口额。	466	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n474/mode/1up
+cshapes_gw_434	1898	Dahomey	Tissus		imports	annual_value	2077326.58	2077326.58	织物进口额。	466	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n474/mode/1up
+cshapes_gw_434	1899	Dahomey	Tissus		imports	annual_value	1933396.15	1933396.15	织物进口额。	466	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n474/mode/1up

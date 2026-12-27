@@ -1,0 +1,7 @@
+task_id	period	scope	measure	low	high	unit	terms_zh	printed_page	source
+cshapes_gw_434	reported_1900	French nationals	concession	0	0	franc	先列本国人免费条款。正式取得土地时另有计费条款。	431	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n441/mode/1up
+cshapes_gw_434	reported_1900	foreign nationals	provisional	100	100	franc_per_ha_year	外国人临时特许。	431	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n441/mode/1up
+cshapes_gw_434	1890-02-18	coastal	definitive	10	10	centime_per_m2	正式特许，沿海地。	432	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n442/mode/1up
+cshapes_gw_434	1890-02-18	other	definitive	1	1	centime_per_m2	正式特许，其他地。	432	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n442/mode/1up
+cshapes_gw_434	reported_1900	agriculture	monthly_pay	10	15	franc_per_month	另配小块地或分给少量粮食收获。	433	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n443/mode/1up
+cshapes_gw_434	reported_1900	railway	earthworkers_needed	2200	2200	persons	叙及由村长派徭役。列工程需求，未列在工人数。	433	https://archive.org/details/dahomeyetdpenda01gietgoog/page/n443/mode/1up

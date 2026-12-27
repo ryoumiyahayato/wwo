@@ -389,3 +389,13 @@
 - `industry/new_south_wales_cobar_output.tsv` 37 行，按[印页 108](https://archive.org/details/reportoncobarcop17andr/page/n193/mode/1up)截到 1903 年，次年才合并切斯尼。首行原题 1871–1876，随后列截至 1876 年底的半年，不自行划开首段。1889 年栏按 8 月 3 日和脚注所称八个月并存，缺年不补零。原印矿石量、折铜吨数和百分数各列，含原表对 1881 年下半年品位、1887 年下半年日期的订正。1899 年矿石 123,834 吨、折铜 3,746 吨，1900 年分别为 114,465 和 3,475 吨，不作为精铜出厂量。
 - `industry/tasmania_mount_lyell_leases.tsv` 30 行，J. W. Gregory [1905 年专著印页 19–20](https://archive.org/details/mountlyellminin00greggoog/page/n31/mode/2up)所录 1900 年 6 月 5 日矿租名录。租约年份可早于现持有公司成立，面积为英亩、路得和平方杆。带星三家矿址在达尔文山，表内面积没有赋给莱尔山单点。
 - `industry/tasmania_mount_lyell_operations.tsv` 5 行和 `transport/tasmania_mount_lyell_rail.tsv` 4 行。印页 17–19 分开 1891 年送样、1893 年公司成立、1895 年熔炼建议和 1896 年首炉运行。后述日均处理矿石约千吨未给 1900 年分年量，亦不能定首次商业采矿年。[1898 年出版物印页 7–8](https://archive.org/details/mountlyellminest00russiala/page/n16/mode/2up)所说十炉全开仍属展望。矿山铁路 1896 年通至金河码头，1899 年再到斯特拉恩。
+
+### 达荷美及属地的商人、种植经营、劳务和商品报价
+
+Brunet 与 Giethlen 的 [1900 年地志附录印页 533–535](https://archive.org/details/dahomeyetdpenda01gietgoog/page/n535/mode/1up)列各地主要商人。前一页行政会写有 1 月 1 日，商人名录没有同样的日款。以下将无月日的当时资料列为 `reported_1900`，没有把商人、农场或价格指定到元旦当天。
+
+- `industry/dahomey_merchant_directory.tsv` 12 个地点或地区组、84 个名录条目，分开行业及原书所用商人组别，保留 Porto-Novo、Whydah、Agoué 等处本地商人姓名。每地列一次的商号仍可能经营多个站点。共同列名的种植者、同一商号和联合地区照原书成组，未按行数推算人数、分店数或资本。缩写 Fabre (C.) 和 C.-F. Fabre、各处的 Layet 等不强配。
+- `industry/dahomey_merchant_agents.tsv` 3 行补代理关系，Montaignac、Baudry 仅同册同地商人姓氏可通到前页行政会，保留候选。Maurice Olivier, Armand et Cie 连同 Deleuze 代理关系按原文列出，不拆逗号处的商号，不关联 A. Olivier。Armandon、Badou、Paraïso 等亦未因同姓就绑定人员。
+- `industry/dahomey_farm_and_concession.tsv` 8 行。印页 [423](https://archive.org/details/dahomeyetdpenda01gietgoog/page/n434/mode/1up)列 Allada 两位种植者的试种、畜养及运输。印页 [431](https://archive.org/details/dahomeyetdpenda01gietgoog/page/n441/mode/1up)列 Ouémé 左岸特许 136,000 公顷、Dogba 商站、野生橡胶、棉作及棕榈产品交易。特许地不能全算农地或公司自营种植园。
+- `economy/dahomey_land_and_labor.tsv` 6 行。印页 431–433 区分临时许可年费与正式土地费，农工每月 10–15 法郎另有实物权益，铁路土工需求 2,200 人并涉及村落徭役。
+- `economy/dahomey_import_prices.tsv` 21 行。印页 [463–464、466](https://archive.org/details/dahomeyetdpenda01gietgoog/page/n472/mode/1up)分酒精度、包装、批售、销价和消费税，保留原列近似税额。波多诺伏王国常销汉堡岩盐每 20 公斤 1.85 法郎，波波地区与达荷美本地常销海盐每 25 公斤 2.50 法郎。各自消费税按每千公斤 14 或 6 法郎计。1897–1899 年织物数字为全境年度进口额。缺印页 465，未据前后页补商品。
