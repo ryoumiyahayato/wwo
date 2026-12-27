@@ -1,0 +1,125 @@
+task_id	locality_id	district_id	zone_id	统计日	地名	异名	原报白人	详表标注机构或用途	另表重述	范围与异说	来源	定位
+congo_free_state	eic_1898_01_p01	eic_1898_01		1898-01-01	Banana		35	邮政、税务、民事登记、公证、引航、灯塔、商站	35		https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442，参p.441
+congo_free_state	eic_1898_01_p02	eic_1898_01		1898-01-01	Moanda		8	天主教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_01_p03	eic_1898_01		1898-01-01	Shimbete		10	税站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_01_p04	eic_1898_01		1898-01-01	Zobe		1	邮政、税站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_01_p05	eic_1898_01		1898-01-01	Lemba		3	军事法庭			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_02_p01	eic_1898_02		1898-01-01	Boma		210	首都、两级法院、军事法庭、邮电、民事登记、公证、医疗、疫苗、军士学校、学校聚落、两教传教站、商站	210	城区全体居民估数另表，非区总数	https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442，参p.441
+congo_free_state	eic_1898_02_p02	eic_1898_02		1898-01-01	Mateba		4	Compagnie des Produits du Congo主站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_02_p03	eic_1898_02		1898-01-01	Shinkakasa		17	装甲炮台	17		https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442，参p.441
+congo_free_state	eic_1898_02_p04	eic_1898_02		1898-01-01	Zambi		5	训练营			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_02_p05	eic_1898_02		1898-01-01	Loango		3	商站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_02_p06	eic_1898_02		1898-01-01	Lengi		1	农业设施			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_02_p07	eic_1898_02		1898-01-01	Boma Lendi		2	农业设施			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_02_p08	eic_1898_02		1898-01-01	Tshoa		1	税站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_03_p01	eic_1898_03		1898-01-01	Matadi		64	铁路起点、地区法院、军事法庭、邮电、税务、公证、民事登记、医疗、两教传教站、商站	64	此为驻地，不受区级异说相差100直接改算	https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442，参p.441
+congo_free_state	eic_1898_03_p02	eic_1898_03		1898-01-01	Kinkanda		7	铁路公司医院			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_03_p03	eic_1898_03		1898-01-01	Gangila		4	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	lower_congo_nokki_cf_03	eic_1898_03		1898-01-01	Palabala		1	新教传教站		与勘界Palaballa可能同地，仅引用边界键待同址确认	https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_03_p05	eic_1898_03		1898-01-01	Congo da Lemba		4	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_03_p06	eic_1898_03		1898-01-01	Vivi		1	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_03_p07	eic_1898_03		1898-01-01	Isangila		1	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_03_p08	eic_1898_03		1898-01-01	Vunga		4	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_03_p09	eic_1898_03		1898-01-01	Fuka-Fuka		2	商站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_04_p01	eic_1898_04		1898-01-01	Tumba		25	军事法庭、邮电、民事登记、医疗、税务、公证、铁路车站	25		https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442，参p.441
+congo_free_state	eic_1898_04_p02	eic_1898_04		1898-01-01	Lukungu		6	民事登记、新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_04_p03	eic_1898_04		1898-01-01	Banza-Manteka		6	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_04_p04	eic_1898_04		1898-01-01	Diadia		5	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n463/mode/1up	Wauters p.442
+congo_free_state	eic_1898_04_p05	eic_1898_04		1898-01-01	Mukimbungu		5	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_04_p06	eic_1898_04		1898-01-01	Manyanga		3	民事登记			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_04_p07	eic_1898_04		1898-01-01	Gombe Lutete		4	民事登记、新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_04_p08	eic_1898_04		1898-01-01	Kitobola		5				https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_04_p09	eic_1898_04		1898-01-01	Kibunzi		5				https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_05_p01	eic_1898_05		1898-01-01	Léopoldville		96	地区法院、军事法庭、民事登记、邮政、税务、公证、医疗、学校聚落、天主教主教座、新教传教站、铁路车站	96	与Kinshasa分列	https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443，参p.441
+congo_free_state	eic_1898_05_p02	eic_1898_05		1898-01-01	Kinshasa		29	税站、电报、新教传教站、S.A.B.主站、商站	28	p.441另报28；与Léopoldville分列	https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443，参p.441
+congo_free_state	eic_1898_05_p03	eic_1898_05		1898-01-01	Dolo		1	铁路车站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_05_p04	eic_1898_05		1898-01-01	Gongolo		15	铁路车站	15		https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443，参p.441
+congo_free_state	eic_1898_05_p05	eic_1898_05		1898-01-01	Kisantu		9	天主教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_05_p06	eic_1898_05		1898-01-01	Dombo		12	天主教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_05_p07	eic_1898_05		1898-01-01	Kimuenza		11	天主教传教站、圣母圣心会基地			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_05_p08	eic_1898_05		1898-01-01	Berghe-Sainte-Marie		3	天主教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_05_p09	eic_1898_05		1898-01-01	Kwamouth		1	税站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_05_p10	eic_1898_05		1898-01-01	Tshumbiri		8	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_05_p11	eic_1898_05		1898-01-01	Bolobo		11	民事登记、训练营、新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_05_p12	eic_1898_05		1898-01-01	Yumbi		5				https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_06_p01	eic_1898_06		1898-01-01	Popokabaka		10	地区法院、军事法庭、民事登记、邮政、公证、医疗			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_06_p02	eic_1898_06		1898-01-01	Fayala		5	C.C.C.主站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_06_p03	eic_1898_06		1898-01-01	Tumba Mani		4	邮政			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_07_p01	eic_1898_07		1898-01-01	Banziville		7	民事登记、邮政、医疗			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_07_p02	eic_1898_07		1898-01-01	Yakoma		2				https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_07_p03	eic_1898_07		1898-01-01	Mokwange		1				https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_07_p04	eic_1898_07		1898-01-01	Libenge		2	军事法庭			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_07_p05	eic_1898_07		1898-01-01	Imese		1				https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_08_p01	eic_1898_08	eic_1898_08_z1	1898-01-01	Stanley-Falls		32	地区法院、军事法庭、民事登记、邮政、医疗、公证、天主教传教站、商站	32		https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443，参p.441
+congo_free_state	eic_1898_08_p02	eic_1898_08	eic_1898_08_z2	1898-01-01	Albertville		11	地区法院、军事法庭、民事登记、邮政、税务、公证、医疗、天主教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n464/mode/1up	Wauters p.443
+congo_free_state	eic_1898_08_p03	eic_1898_08	eic_1898_08_z3	1898-01-01	Kabambare		10	军事法庭、医疗、公证		普查在并区前	https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p04	eic_1898_08	eic_1898_08_z4	1898-01-01	Nyangwe		10	军事法庭、医疗、邮政、公证			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p05	eic_1898_08	eic_1898_08_z5	1898-01-01	Ponthierville		5	军事法庭、公证			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p06	eic_1898_08	eic_1898_08_z6	1898-01-01	Avakubi		10	军事法庭、公证			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p07	eic_1898_08		1898-01-01	Baudouinville		16	天主教主教座	16		https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444，参p.441
+congo_free_state	eic_1898_08_p08	eic_1898_08		1898-01-01	Saint-Louis du Rumbi		1	天主教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p09	eic_1898_08		1898-01-01	Pala		7	天主教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p10	eic_1898_08		1898-01-01	Romée		4	农业设施			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p11	eic_1898_08		1898-01-01	Pueto		1	税站			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p12	eic_1898_08		1898-01-01	Moliro		2	税站			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p13	eic_1898_08		1898-01-01	Senge		8				https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p14	eic_1898_08		1898-01-01	Lofoi		4				https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p15	eic_1898_08		1898-01-01	Lusaka		4				https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p16	eic_1898_08		1898-01-01	Lokandu	Riba-Riba	4				https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p17	eic_1898_08		1898-01-01	Kasongo		2				https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_08_p18	eic_1898_08		1898-01-01	Towa		1				https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_09_p01	eic_1898_09		1898-01-01	Lusambo		19	地区法院、军事法庭、民事登记、邮政、公证、医疗、Lacourt农场、商站	19		https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444，参p.441
+congo_free_state	eic_1898_09_p02	eic_1898_09		1898-01-01	Luluabourg		17	地区法院、民事登记、天主教传教站、商站	17		https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444，参p.441
+congo_free_state	eic_1898_09_p03	eic_1898_09		1898-01-01	Luebo		16	民事登记、新教传教站、商站	16		https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444，参p.441
+congo_free_state	eic_1898_09_p04	eic_1898_09		1898-01-01	Galikoko		5	Société des Produits végétaux主站			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_09_p05	eic_1898_09		1898-01-01	Inkongu		5	新教传教站、商站			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_09_p06	eic_1898_09		1898-01-01	Saint-Trudon		5	天主教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_09_p07	eic_1898_09		1898-01-01	Bena-Bendi		1	邮政			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_09_p08	eic_1898_09		1898-01-01	Bena Dibele		2				https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_10_p01	eic_1898_10		1898-01-01	Kutu		8	军事法庭、民事登记、税务、公证			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_10_p02	eic_1898_10		1898-01-01	Talo		2				https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_10_p03	eic_1898_10		1898-01-01	Mushie		1				https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_11_p01	eic_1898_11		1898-01-01	Coquilhatville		12	地区法院、军事法庭、民事登记、邮政、税务、医疗、公证			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_11_p02	eic_1898_11		1898-01-01	Bamania		12	天主教传教站、特拉普修会基地			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_11_p03	eic_1898_11		1898-01-01	Irebu		9	训练营、民事登记、税站、新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n465/mode/1up	Wauters p.444
+congo_free_state	eic_1898_11_p04	eic_1898_11		1898-01-01	Lulongo		9	新教传教站、商站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p05	eic_1898_11		1898-01-01	Basankusu		4	Abir主站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p06	eic_1898_11		1898-01-01	Équateurville		4	新教传教站、商站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p07	eic_1898_11		1898-01-01	Lukolela		3	林业、税站、新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p08	eic_1898_11		1898-01-01	Bonginda		4	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p09	eic_1898_11		1898-01-01	Ikoko		4	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p10	eic_1898_11		1898-01-01	Ikau		4	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p11	eic_1898_11		1898-01-01	Bongandanga		3	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p12	eic_1898_11		1898-01-01	Bombinda		2	商站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p13	eic_1898_11		1898-01-01	Boyenge		2	商站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p14	eic_1898_11		1898-01-01	Busira-Monene		2	商站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p15	eic_1898_11		1898-01-01	Bikolo		4				https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p16	eic_1898_11		1898-01-01	Bolondo		3				https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_11_p17	eic_1898_11		1898-01-01	Ikenge		2				https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_12_p01	eic_1898_12		1898-01-01	Basoko		14	地区法院、军事法庭、民事登记、邮政、医疗、公证			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_12_p02	eic_1898_12		1898-01-01	Isangi		5	Société d’agriculture et de plantation主站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_12_p03	eic_1898_12		1898-01-01	Ilambi		5	Compagnie du Lomami主站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_12_p04	eic_1898_12		1898-01-01	Yambuya		2				https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p01	eic_1898_13		1898-01-01	Nouvelle-Anvers	Bangala	26	地区法院、军事法庭、民事登记、邮政、医疗、公证、学校聚落、天主教传教站、商站	26		https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445，参p.441
+congo_free_state	eic_1898_13_p02	eic_1898_13		1898-01-01	Umangi		8	训练营			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p03	eic_1898_13		1898-01-01	Mobeka		4	Société anversoise主站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p04	eic_1898_13		1898-01-01	Irengi		4	商站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p05	eic_1898_13		1898-01-01	Bumba		1	邮政、乌埃莱中转站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p06	eic_1898_13		1898-01-01	Upoto		3	新教传教站、商站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p07	eic_1898_13		1898-01-01	Mosembi		4	新教传教站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p08	eic_1898_13		1898-01-01	Lie		2	商站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p09	eic_1898_13		1898-01-01	Yambinga		2	商站			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p10	eic_1898_13		1898-01-01	Bokopa			商站		原报未单列人数	https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p11	eic_1898_13		1898-01-01	Populi			商站		原报未单列人数	https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p12	eic_1898_13		1898-01-01	Mobuaka			商站		原报未单列人数	https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p13	eic_1898_13		1898-01-01	Monweda			商站		原报未单列人数	https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_13_p14	eic_1898_13		1898-01-01	Mandungu		4				https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_14_p01	eic_1898_14	eic_1898_14_z1	1898-01-01	Djabir		17	军事法庭、医疗、公证			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_14_p02	eic_1898_14	eic_1898_14_z2	1898-01-01	Uere		8	军事法庭、医疗、公证			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_14_p03	eic_1898_14	eic_1898_14_z3	1898-01-01	Nyangara		9	军事法庭、民事登记、医疗、公证			https://archive.org/details/ltatindpendantdu00waut/page/n466/mode/1up	Wauters p.445
+congo_free_state	eic_1898_14_p04	eic_1898_14	eic_1898_14_z4	1898-01-01	Vankerckhovenville	Surur	7	军事法庭、公证			https://archive.org/details/ltatindpendantdu00waut/page/n467/mode/1up	Wauters p.446
+congo_free_state	eic_1898_14_p05	eic_1898_14		1898-01-01	Dungu		11				https://archive.org/details/ltatindpendantdu00waut/page/n467/mode/1up	Wauters p.446
+congo_free_state	eic_1898_14_p06	eic_1898_14		1898-01-01	Enguetra		6				https://archive.org/details/ltatindpendantdu00waut/page/n467/mode/1up	Wauters p.446
+congo_free_state	eic_1898_14_p07	eic_1898_14		1898-01-01	Bomokandi		2				https://archive.org/details/ltatindpendantdu00waut/page/n467/mode/1up	Wauters p.446
+congo_free_state	eic_1898_14_p08	eic_1898_14		1898-01-01	Bembo		3	邮政			https://archive.org/details/ltatindpendantdu00waut/page/n467/mode/1up	Wauters p.446
+gap:lado	eic_1898_14_p09	eic_1898_14	eic_1898_14_z4	1898-01-01	Redjaf		21	租地治所、军事法庭、民事登记、医疗、公证	21	租地治所，按原表附入Uele	https://archive.org/details/ltatindpendantdu00waut/page/n467/mode/1up	Wauters p.446，参p.441

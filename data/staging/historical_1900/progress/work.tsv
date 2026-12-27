@@ -3068,3 +3068,29 @@ qing_empire	经济	部分有据	正在进行	上海华界棉厂工资、股息�
 qing_empire	交通	部分有据	正在进行	上海华界船坞分址规模	transport/china_shanghai_dock_dimensions.tsv	船坞尺寸不推全年运力
 qing_empire	产业	部分有据	正在进行	上海丝厂实产、船坞工程	industry/china_shanghai_{silk_plants,dock_works}.tsv	跨区样厂未全归租界
 qing_empire	经济	部分有据	正在进行	上海丝业分工工资与交易	economy/china_shanghai_silk_{pay,trade}.tsv	样厂报价须区别同城各厂
+congo_free_state	政治	部分有据	正在进行	共主国家、驻欧中央与当地政府、旗色、十四统计区及分区更动	geography/political_review.tsv | geography/jurisdiction_candidates.tsv | geography/congo_districts.tsv | geography/congo_zones.tsv | geography/opening_names_and_relations.tsv	法令保留并区前名称，东方省分期调整，特许区及当地权力待续
+congo_free_state	人口	部分有据	正在进行	博马城区约数、原报登记外来人口及分区与主要聚落	population/congo_localities.tsv | geography/congo_districts.tsv | population/congo_residents.tsv	特定群体不能推全区人口，马塔迪区和金沙萨原表不合，四处无人数
+gap:lado	政治	部分有据	正在进行	拉多租约、雷贾夫驻地与乌埃莱分区挂靠	geography/jurisdiction_candidates.tsv | geography/congo_zones.tsv	1894年租约和后续范围不同，实际驻防待逐站辨
+gap:lado	人口	部分有据	正在进行	雷贾夫租地治所原报特定居民	population/congo_localities.tsv	仅1898年初当地登记白人，非当地总人口
+gap:amoy	产业	部分有据	正在进行	厦门英租界装卸与仓储	industry/china_amoy_firms.tsv	按各自地点保留，不据海关扩租界
+qing_empire	产业	部分有据	正在进行	厦门港市与闽南装卸与仓储	industry/china_amoy_firms.tsv	按各自地点保留，不据海关扩租界
+gap:amoy	经济	部分有据	正在进行	厦门英租界市场	economy/china_amoy_market.tsv	按各自地点保留，不据海关扩租界
+qing_empire	经济	部分有据	正在进行	厦门港市与闽南市场	economy/china_amoy_market.tsv	按各自地点保留，不据海关扩租界
+qing_empire	资源	部分有据	正在进行	厦门及闽南物产	resources/china_amoy_products.tsv	全港和鼓浪屿另列
+qing_empire	交通	部分有据	正在进行	厦门航运及邮局	transport/china_amoy_{shipping,post}.tsv	全港和鼓浪屿另列
+gap:shameen	产业	部分有据	正在进行	沙面机器与企业	industry/china_canton_{shameen,machinery}.tsv	各营业址与厂仓分列，客流未外推航线总额
+gap:shameen	经济	部分有据	正在进行	沙面交易	economy/china_canton_business.tsv	各营业址与厂仓分列，客流未外推航线总额
+gap:shameen	交通	部分有据	正在进行	沙面港口客货流	transport/china_canton_{harbour,passengers,launches}.tsv	各营业址与厂仓分列，客流未外推航线总额
+qing_empire	产业	部分有据	正在进行	广州机器与企业	industry/china_canton_{shameen,machinery}.tsv	各营业址与厂仓分列，客流未外推航线总额
+qing_empire	经济	部分有据	正在进行	广州交易	economy/china_canton_business.tsv	各营业址与厂仓分列，客流未外推航线总额
+qing_empire	交通	部分有据	正在进行	广州港口客货流	transport/china_canton_{harbour,passengers,launches}.tsv	各营业址与厂仓分列，客流未外推航线总额
+cshapes_gw_541	组织	部分有据	正在进行	加扎军区及辖权限制	organizations/gaza_district.json	1897年改制保留原两区部分职权
+cshapes_gw_541	组织	部分有据	正在进行	葡属东非市政任免与改制	organizations/mozambique_municipal.json	已撤机关不计在任
+cshapes_gw_541	人物	部分有据	正在进行	加扎军区及辖权限制	characters/gaza_district.json	1897年改制保留原两区部分职权
+cshapes_gw_541	人物	部分有据	正在进行	葡属东非市政任免与改制	characters/mozambique_municipal.json	已撤机关不计在任
+cshapes_gw_541	军事	部分有据	正在进行	加扎军区及辖权限制	military/gaza_district.json	1897年改制保留原两区部分职权
+cshapes_gw_541	军事	部分有据	正在进行	葡属东非市政任免与改制	military/mozambique_municipal.json	已撤机关不计在任
+cshapes_gw_541	科技	部分有据	正在进行	加扎军区及辖权限制	technology/gaza_district.json	1897年改制保留原两区部分职权
+gap:angoche	组织	部分有据	正在进行	地方市议会撤销与改制	organizations/mozambique_municipal.json	已撤机关不计在任
+gap:niassa_company	组织	部分有据	正在进行	地方市议会撤销与改制	organizations/mozambique_municipal.json	已撤机关不计在任
+gap:mozambique_company	组织	部分有据	正在进行	地方市议会撤销与改制	organizations/mozambique_municipal.json	已撤机关不计在任

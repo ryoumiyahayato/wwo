@@ -52,7 +52,7 @@
 {"id":"place:bolama","name":"Bolama","name_zh":"博拉马","capital_of":"cshapes_gw_404","coordinates":[-15.4828,11.5829]}
 {"id":"place:bologna","name":"Bologna","city_id":"reba:chandler:195","coordinates":[11.33875,44.49381],"population":124424}
 {"id":"place:bolton","name":"Bolton","city_id":"reba:chandler:196","coordinates":[-2.43333,53.58333],"population":168215}
-{"id":"place:boma","name":"Boma","name_zh":"博马","capital_of":"congo_free_state","coordinates":[13.05,-5.82999]}
+{"id":"place:boma","name":"Boma","name_zh":"博马","capital_of":"congo_free_state","coordinates":[13.05,-5.82999],"population":2000}
 {"id":"place:bombay","name":"Bombay","city_id":"raj_bombay_bombay_city","coordinates":[72.875839,19.068408],"population":776006}
 {"id":"place:bordeaux","name":"Bordeaux","city_id":"reba:chandler:199","coordinates":[-0.596959,44.851959],"population":256638}
 {"id":"place:boston","name":"Boston","city_id":"reba:chandler:202","coordinates":[-71.07196,42.331906],"population":560892}
