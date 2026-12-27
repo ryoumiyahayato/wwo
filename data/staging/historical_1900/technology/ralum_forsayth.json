@@ -1,0 +1,127 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "作物试验、既有栽培、加工设施、商船及植物采集分列。1900年4月的设备清单无启用年月，不提前。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "park91": "https://archive.org/details/imbismarckarchi00unkngoog/page/n114/mode/1up",
+    "park92": "https://archive.org/details/imbismarckarchi00unkngoog/page/n115/mode/1up",
+    "ra174": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=192",
+    "ra201": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=219",
+    "ra204": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=222",
+    "flora": "https://archive.org/details/bub_gb_SEUYAAAAYAAJ"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_ral_coffee",
+      "name_zh": "拉卢姆试种咖啡",
+      "stage": "trial",
+      "organization_ids": [
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "person_ids": [
+        "person:historical_richard_robert_heinrich_parkinson"
+      ],
+      "scope_zh": "帕金森著述称除种棉外已试设咖啡园，未记试种起日。",
+      "source_ids": [
+        "park91",
+        "park92"
+      ],
+      "observed_by": "1887"
+    },
+    {
+      "record_id": "history:pg_ral_coffee_field",
+      "name_zh": "拉卢姆咖啡园",
+      "stage": "local_cultivation",
+      "organization_ids": [
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "person_ids": [
+        "person:historical_emma_eliza_coe"
+      ],
+      "scope_zh": "年报列10公顷咖啡。与早期试验分列，未见产量。",
+      "source_ids": [
+        "ra174"
+      ],
+      "date": "1899-04-01"
+    },
+    {
+      "record_id": "history:pg_ral_cotton",
+      "name_zh": "椰林间作棉花",
+      "stage": "local_application",
+      "organization_ids": [
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "person_ids": [
+        "person:historical_emma_eliza_coe"
+      ],
+      "scope_zh": "1899年棉椰混种780公顷，另有纯椰园220公顷，混种地只计一次。",
+      "source_ids": [
+        "ra174"
+      ],
+      "date": "1899-04-01"
+    },
+    {
+      "record_id": "history:pg_ral_experiments",
+      "name_zh": "马塔纳塔尔作物试验田",
+      "stage": "post_opening_trial",
+      "organization_ids": [
+        "organization:pg_matanatar"
+      ],
+      "person_ids": [],
+      "scope_zh": "10公顷试验地分试香荚兰、可可、肉豆蔻、丁香、古塔胶树与可乐果，未给各作物面积与成果。",
+      "source_ids": [
+        "ra201"
+      ],
+      "date": "1900-04-01"
+    },
+    {
+      "record_id": "history:pg_ral_cotton_treatment",
+      "name_zh": "古南坦布棉花加工和设备修理",
+      "stage": "post_opening_application",
+      "organization_ids": [
+        "organization:pg_gunantambu"
+      ],
+      "person_ids": [],
+      "scope_zh": "次年年报列棉花清洗设备与修理工场，动力及厂家未明。",
+      "source_ids": [
+        "ra201"
+      ],
+      "date": "1900-04-01",
+      "reported_equipment": [
+        "cotton-scouring plant",
+        "repair shop"
+      ]
+    },
+    {
+      "record_id": "history:pg_ral_schooners",
+      "name_zh": "福赛思商行机帆船",
+      "stage": "post_opening_report",
+      "organization_ids": [
+        "organization:ee_forsayth"
+      ],
+      "person_ids": [],
+      "scope_zh": "贸易经理管理一艘150登记吨的机帆船，另有两艘50及40登记吨的帆船。与1887年著述的船只不作同一认定。",
+      "source_ids": [
+        "ra204",
+        "park91"
+      ],
+      "report_period": "1899–1900"
+    },
+    {
+      "record_id": "history:pg_ral_parkinson_herbarium",
+      "name_zh": "新不列颠植物标本转送悉尼及柏林",
+      "stage": "collection_reported_later",
+      "organization_ids": [],
+      "person_ids": [
+        "person:historical_richard_robert_heinrich_parkinson"
+      ],
+      "scope_zh": "帕金森将标本送至悉尼。柏林植物学者通过悉尼植物园主任梅登收到该批标本，采点不详。植物志刊年只作记载上限。",
+      "source_ids": [
+        "flora"
+      ],
+      "reported_by": "1901"
+    }
+  ]
+}

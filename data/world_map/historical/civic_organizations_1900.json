@@ -9609,7 +9609,7 @@
       "ideology_tag": "agrarian",
       "legality": "legal",
       "initial_members_estimate": 14,
-      "opening_note": "新不列颠岛拉卢姆的多处种植场由同一业主管理，取邻近赫伯茨赫厄的登记锚点。",
+      "opening_note": "埃玛·科尔贝在新不列颠岛经营拉卢姆等四处种植站，主要种植椰树和棉花，另有小片咖啡园。",
       "polity": "cshapes_gw_912",
       "continent": "Oceania",
       "id": "organization:civic_ralum_kolbe_estates",
@@ -9622,7 +9622,7 @@
       "leader_person_id": null,
       "leader_binding": "not_bound_no_verified_roster_leader",
       "location": {
-        "name": "科科波",
+        "name": "赫伯茨赫厄",
         "longitude": 152.274,
         "latitude": -4.35,
         "basis": "capital_district_anchor"
@@ -9631,7 +9631,15 @@
       "source": [
         {
           "url": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=192",
-          "claim": "澳大利亚国立大学所藏德属新几内亚资料记载 Emma Kolbe 名下的 Ralum 种植园、下属各站及1899年4月的经营规模。"
+          "claim": "年报第174页列1899年4月1日科尔贝名下四站共1010公顷，棉椰混种780公顷，单种椰树220公顷，咖啡10公顷。雇员5人及3人分列，另有650名劳工，与核心参与人数估计分开。"
+        },
+        {
+          "url": "https://archive.org/details/almanachdegotha00unse_81",
+          "claim": "《哥达年鉴》1900年版德属新几内亚章列赫伯茨赫厄为行政中心。沿用首府区域定位，非园区或同名新几内亚公司种植园坐标。"
+        },
+        {
+          "url": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=219",
+          "claim": "次年报告列拉瓦利恩各分站及埃玛参股的福赛思商行。分站细目不提前，商行单列。"
         }
       ],
       "entity_form": "business_network",

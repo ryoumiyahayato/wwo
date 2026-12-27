@@ -1,0 +1,224 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "业主名下的园区、分站与参股商行分列。1899年四站与1900年4月1日分项范围不同，后者职员与园工不回填元旦。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "ra174": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=192",
+    "ra200": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=218",
+    "ra201": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=219",
+    "park91": "https://archive.org/details/imbismarckarchi00unkngoog/page/n114/mode/1up",
+    "park92": "https://archive.org/details/imbismarckarchi00unkngoog/page/n115/mode/1up",
+    "ra175": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=193",
+    "ra204": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=222",
+    "ra202": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=220",
+    "rad2": "https://www.pngaa.net/Photo_Gallery/QueenEmma/intro.htm"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:civic_ralum_kolbe_estates",
+      "name_zh": "埃玛·科尔贝拉卢姆种植园集团",
+      "name_original": "Ralum plantation",
+      "kind": "estate",
+      "scope_zh": "1899年4月1日列拉卢姆、托库卡、拉瓦利恩和马塔纳塔尔四站。5名白人员工和3名华人或马来员工的职务范围不详。另列650名当地劳工。与年报所列新几内亚公司赫伯茨赫厄园及科尔贝参与的商行分开。",
+      "source_ids": [
+        "ra174",
+        "ra200",
+        "ra201",
+        "park91",
+        "park92"
+      ],
+      "owner_id": "person:historical_emma_eliza_coe",
+      "formal_id_reused": true,
+      "opening_evidence": {
+        "as_of": "1899-04-01",
+        "hectares": 1010,
+        "listed_stations_original": [
+          "Ralum",
+          "Tokuka",
+          "Ravalien",
+          "Matanatar"
+        ],
+        "labourers": 650
+      },
+      "earlier_scope_zh": "帕金森记当时雇用150名布卡岛劳工，1885年初采购点遍布新不列颠、新爱尔兰、查尔斯哈迪群岛及布卡岛。",
+      "later_scope_zh": "1900年4月1日全园约1050公顷。各站分项说明不完整，未由其重算。第201页约十万株椰树的范围由译者推定为全园。"
+    },
+    {
+      "organization_id": "organization:ee_forsayth",
+      "name_zh": "E·E·福赛思商行",
+      "name_original": "E. E. Forsayth",
+      "kind": "trading_firm",
+      "scope_zh": "以拉卢姆为贸易中心，科尔贝为合伙人。次年年报称贸易经理本人亦是合伙人，未记姓名。",
+      "source_ids": [
+        "ra175",
+        "ra201",
+        "ra204"
+      ],
+      "partner_id": "person:historical_emma_eliza_coe",
+      "later_report_zh": "主站列商人3、木匠5、监工1和劳工180，下派船上及各站。年报称贸易站15处，名单中有共用一人的地名及接手经营的遗孀，另列阿卡尼双重职能站。",
+      "posts_original": [
+        "Unapaka",
+        "Matakabang",
+        "Unalobo",
+        "Kabanga",
+        "Novan",
+        "Bobsi",
+        "Putput",
+        "Louan",
+        "Sors",
+        "Fischer Island",
+        "Pokonien and Essau",
+        "Mortlock Islands",
+        "Nina-Reva",
+        "Carteret Island",
+        "Hetau"
+      ]
+    },
+    {
+      "organization_id": "organization:pg_ravalien",
+      "name_zh": "拉瓦利恩种植区",
+      "name_original": "Ravalien",
+      "kind": "plantation_section",
+      "scope_zh": "1899年四站之一。次年年报将古南坦布等五站列在本区。",
+      "source_ids": [
+        "ra174",
+        "ra201"
+      ],
+      "parent_id": "organization:civic_ralum_kolbe_estates"
+    },
+    {
+      "organization_id": "organization:pg_malapao",
+      "name_zh": "马拉帕奥种植站",
+      "name_original": "Malapao",
+      "kind": "estate_station",
+      "scope_zh": "拉卢姆站所辖，约205公顷，椰树已结果。另有经理和助理各一名。",
+      "source_ids": [
+        "ra174",
+        "ra200",
+        "ra201"
+      ],
+      "parent_id": "organization:civic_ralum_kolbe_estates",
+      "return_date": "1900-04-01",
+      "labourers": 113,
+      "overseers": 4
+    },
+    {
+      "organization_id": "organization:pg_gunantambu",
+      "name_zh": "古南坦布种植站",
+      "name_original": "Gunantambu",
+      "kind": "estate_station",
+      "scope_zh": "另列经理、机械师、华人木匠各一名，设洗棉设备和修理工场。与同名住宅分开。",
+      "source_ids": [
+        "ra174",
+        "ra200",
+        "ra201"
+      ],
+      "parent_id": "organization:pg_ravalien",
+      "return_date": "1900-04-01",
+      "labourers": 117,
+      "overseers": 2
+    },
+    {
+      "organization_id": "organization:pg_bitalovo",
+      "name_zh": "比塔洛沃种植站",
+      "name_original": "Bitalovo",
+      "kind": "estate_station",
+      "scope_zh": "雇有两名助理，另有劳工医院。种植296公顷棉花和椰树。",
+      "source_ids": [
+        "ra174",
+        "ra200",
+        "ra201"
+      ],
+      "parent_id": "organization:pg_ravalien",
+      "return_date": "1900-04-01",
+      "labourers": 299,
+      "overseers": 5
+    },
+    {
+      "organization_id": "organization:pg_matanatar",
+      "name_zh": "马塔纳塔尔种植站",
+      "name_original": "Matanatar",
+      "kind": "estate_station",
+      "scope_zh": "1899年已列名。次年改列分站，另有助理一名及10公顷试验田。",
+      "source_ids": [
+        "ra174",
+        "ra200",
+        "ra201"
+      ],
+      "parent_id": "organization:pg_ravalien",
+      "return_date": "1900-04-01",
+      "labourers": 87,
+      "overseers": 1
+    },
+    {
+      "organization_id": "organization:pg_tokuka",
+      "name_zh": "托库卡种植站",
+      "name_original": "Tokuka",
+      "kind": "estate_station",
+      "scope_zh": "1899年已列名。次年改列分站，另有助理一名，面积200公顷。",
+      "source_ids": [
+        "ra174",
+        "ra200",
+        "ra201"
+      ],
+      "parent_id": "organization:pg_ravalien",
+      "return_date": "1900-04-01",
+      "labourers": 75,
+      "overseers": 2
+    },
+    {
+      "organization_id": "organization:pg_girre_girre",
+      "name_zh": "吉雷吉雷帕拉库鲁尔种植站",
+      "name_original": "Girre-Girre Palakurur",
+      "kind": "estate_station",
+      "scope_zh": "1900年2月1日始设，另有助理一名，已清理约20公顷。",
+      "source_ids": [
+        "ra174",
+        "ra200",
+        "ra201"
+      ],
+      "parent_id": "organization:pg_ravalien",
+      "return_date": "1900-04-01",
+      "labourers": 17
+    },
+    {
+      "organization_id": "organization:pg_maulapao",
+      "name_zh": "菲比·帕金森的毛拉帕奥种植园",
+      "name_original": "Plantations of Frau Phoebe Parkinson in Maulapao",
+      "kind": "estate",
+      "scope_zh": "1900年4月1日另列约30公顷椰园。与拉卢姆所列Malapao拼法接近，业主和面积不同，不能合并。",
+      "source_ids": [
+        "ra202",
+        "ra200",
+        "rad2"
+      ],
+      "owner_id": "person:historical_phoebe_coe"
+    },
+    {
+      "organization_id": "organization:pg_kabakaul_forsayth",
+      "name_zh": "福赛思商行卡巴考尔种植园",
+      "name_original": "Kabakaul",
+      "kind": "estate",
+      "scope_zh": "1900年4月种植约20公顷。勿与穆通商行同地贸易点混同。",
+      "source_ids": [
+        "ra201",
+        "ra204"
+      ],
+      "parent_id": "organization:ee_forsayth"
+    },
+    {
+      "organization_id": "organization:pg_akani",
+      "name_zh": "阿卡尼种植贸易站",
+      "name_original": "Akani Station",
+      "kind": "trading_plantation",
+      "scope_zh": "菲德群岛上的种植、贸易两用站，1900年4月列1名白人及50名劳工，两个章节重复列报。群岛100公顷椰园未全划给此站。",
+      "source_ids": [
+        "ra201",
+        "ra204"
+      ],
+      "parent_id": "organization:ee_forsayth"
+    }
+  ]
+}

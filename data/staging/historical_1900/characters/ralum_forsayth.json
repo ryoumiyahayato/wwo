@@ -1,0 +1,144 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "家族史与同期德文著述、公司年报并读，姓名异文、配偶和定居时间各按证据精度。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "rad2": "https://www.pngaa.net/Photo_Gallery/QueenEmma/intro.htm",
+    "rad": "https://de.wikipedia.org/wiki/Emma_Kolbe",
+    "rae": "https://en.wikipedia.org/wiki/Emma_Forsayth",
+    "rafr": "https://fr.wikipedia.org/wiki/Emma_Forsayth",
+    "ra174": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=192",
+    "ra201": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=219",
+    "rich": "https://de.wikipedia.org/wiki/Richard_Parkinson",
+    "ra202": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=220",
+    "park91": "https://archive.org/details/imbismarckarchi00unkngoog/page/n114/mode/1up",
+    "park92": "https://archive.org/details/imbismarckarchi00unkngoog/page/n115/mode/1up",
+    "flora": "https://archive.org/details/bub_gb_SEUYAAAAYAAJ",
+    "ra93": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=111"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_emma_eliza_coe",
+      "name_zh": "埃玛·伊莱扎·科尔贝",
+      "name_original": "Emma Eliza Kolbe",
+      "related_organization_ids": [
+        "organization:civic_ralum_kolbe_estates",
+        "organization:ee_forsayth"
+      ],
+      "career_to_opening_zh": "在阿皮亚、悉尼一带和旧金山受教育，1869年与船长詹姆斯·福赛思结婚。后与托马斯·法雷尔共同经商，1878年转赴米奥科。在加泽尔半岛购地，经营种植园及贸易，1886年建古南坦布住宅。1899年年报将四站列在她名下。",
+      "source_ids": [
+        "rad2",
+        "rad",
+        "rae",
+        "rafr",
+        "ra174",
+        "ra201"
+      ],
+      "birth_date": "1850-09-26",
+      "birthplace_alternatives": [
+        "Savaiʻi, Samoa",
+        "Apia, Upolu, Samoa"
+      ],
+      "death_date": "1913-07-21",
+      "deathplace_original": "Monte Carlo",
+      "aliases": [
+        "Emma Eliza Coe",
+        "Emma Forsayth",
+        "Emma Farrell",
+        "Queen Emma"
+      ],
+      "sister_id": "person:historical_phoebe_coe",
+      "spouse_id": "person:historical_pg_paul_kolbe",
+      "post_opening_zh": "1909年前后出售产业，曾居悉尼莫斯曼。1913年夫妻先后在蒙特卡洛去世。",
+      "uncertainty_zh": "家族资料将法雷尔列为同居伴侣，德文条目列为婚姻。与科尔贝的婚期英法条目作1893年，德文作1894年2月24日，未定为事件日。",
+      "father_original": "Jonas Myndersee Coe",
+      "mother_original": "Joana Coe née Le’utu",
+      "family_zh": "父亲在阿皮亚任美国领事，母亲出自萨摩亚马列托亚家族。"
+    },
+    {
+      "person_id": "person:historical_phoebe_coe",
+      "name_zh": "菲比·帕金森",
+      "name_original": "Phoebe Parkinson",
+      "related_organization_ids": [
+        "organization:civic_ralum_kolbe_estates",
+        "organization:pg_maulapao"
+      ],
+      "career_to_opening_zh": "受教于萨摩亚天主教学校。1879年与理查德·帕金森结婚，1881年赴米奥科。夫妇受雇于姐姐埃玛，菲比负责招募劳工，也照料孤儿及亲属。",
+      "source_ids": [
+        "rad2",
+        "rich",
+        "ra202"
+      ],
+      "birth_date": "1863-06-05",
+      "death_date": "1944-05-28",
+      "aliases": [
+        "Phoebe Coe",
+        "Phebe Coe",
+        "Miti"
+      ],
+      "sister_id": "person:historical_emma_eliza_coe",
+      "spouse_id": "person:historical_richard_robert_heinrich_parkinson",
+      "post_opening_zh": "1900年4月列有自己的椰园，第一次世界大战后失去产业，1944年死于新爱尔兰岛日军拘禁营。",
+      "father_original": "Jonas Myndersee Coe",
+      "mother_original": "Joana Coe née Le’utu",
+      "family_zh": "父亲在阿皮亚任美国领事，母亲出自萨摩亚马列托亚家族。"
+    },
+    {
+      "person_id": "person:historical_richard_robert_heinrich_parkinson",
+      "name_zh": "理查德·罗伯特·海因里希·帕金森",
+      "name_original": "Richard Robert Heinrich Parkinson",
+      "related_organization_ids": [
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "career_to_opening_zh": "曾在黑尔戈兰教书。1875年代表汉堡戈德弗罗伊父子商行赴萨摩亚，1879年与菲比成婚。1881年底起协助埃玛购地，次年迁到新不列颠。1887年出版《在俾斯麦群岛》，记载当地种植、招工和贸易。",
+      "source_ids": [
+        "rich",
+        "rad2",
+        "park91",
+        "park92",
+        "flora"
+      ],
+      "birth_date": "1844-11-13",
+      "birthplace_original": "Augustenborg, Alsen",
+      "death_date": "1909-07-24",
+      "mother_original": "Luise Sophie Caroline Brüning",
+      "spouse_id": "person:historical_phoebe_coe",
+      "family_zh": "生父有争议。",
+      "post_opening_zh": "1901年刊行的植物志记其曾把植物送往悉尼。1907年出版《南海三十年》。"
+    },
+    {
+      "person_id": "person:historical_thomas_farrell",
+      "name_zh": "托马斯·法雷尔",
+      "name_original": "Thomas Farrell",
+      "related_organization_ids": [
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "career_to_opening_zh": "船长，曾在马绍尔群岛经商，后与埃玛在萨摩亚经营，转往米奥科。",
+      "source_ids": [
+        "rad",
+        "rad2"
+      ],
+      "opening_scope_zh": "仅关联种植经营前史，未将其列为1899年四站业主。"
+    },
+    {
+      "person_id": "person:historical_pg_paul_kolbe",
+      "name_zh": "保罗·科尔贝",
+      "name_original": "Paul Kolbe",
+      "related_organization_ids": [
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "career_to_opening_zh": "埃玛的丈夫。公司年报记赫伯茨赫厄站长科尔贝1893年12月因纪律原因被免职。",
+      "source_ids": [
+        "ra93",
+        "rad",
+        "rad2",
+        "rae",
+        "rafr"
+      ],
+      "identity_scope_zh": "年报仅记姓，结合人物传记归属。与园主为婚姻关系，未认定为种植站经理。",
+      "post_opening_zh": "1913年先于妻子两日去世。"
+    }
+  ]
+}

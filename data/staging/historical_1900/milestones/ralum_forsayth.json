@@ -1,0 +1,137 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_912",
+  "reference_scope_zh": "区分商人迁入、建园、住宅建成与分站开垦。",
+  "source_notes_zh": "ra接印刷页码为Peter Sack及Dymphna Clark编译德属新几内亚公司与帝国历年报告《German New Guinea, The Annual Reports》。park为帕金森《Im Bismarck-Archipel》1887年版。rad2为巴布亚新几内亚澳大利亚协会家族相册引言。",
+  "sources": {
+    "rad": "https://de.wikipedia.org/wiki/Emma_Kolbe",
+    "rad2": "https://www.pngaa.net/Photo_Gallery/QueenEmma/intro.htm",
+    "rich": "https://de.wikipedia.org/wiki/Richard_Parkinson",
+    "park91": "https://archive.org/details/imbismarckarchi00unkngoog/page/n114/mode/1up",
+    "park92": "https://archive.org/details/imbismarckarchi00unkngoog/page/n115/mode/1up",
+    "ra93": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=111",
+    "ra200": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=218",
+    "ra201": "https://openresearch-repository.anu.edu.au/bitstreams/95d5a626-7020-4180-ac7b-a3888c4c39cb/download#page=219"
+  },
+  "records": [
+    {
+      "record_id": "history:pg_ral_mioko",
+      "name_zh": "埃玛与法雷尔赴米奥科经营",
+      "stage": "relocation",
+      "organization_ids": [
+        "organization:dhpg"
+      ],
+      "person_ids": [
+        "person:historical_emma_eliza_coe",
+        "person:historical_thomas_farrell"
+      ],
+      "scope_zh": "据家族史，两人在德国商行安排下转赴约克公爵群岛。未据此推算拉卢姆设立年份。",
+      "source_ids": [
+        "rad",
+        "rad2"
+      ],
+      "date": "1878"
+    },
+    {
+      "record_id": "history:pg_ral_phoebe",
+      "name_zh": "菲比赴米奥科",
+      "stage": "relocation",
+      "organization_ids": [
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "person_ids": [
+        "person:historical_phoebe_coe",
+        "person:historical_richard_robert_heinrich_parkinson"
+      ],
+      "scope_zh": "帕金森夫妇随后协助埃玛开拓种植场。",
+      "source_ids": [
+        "rad2",
+        "rich"
+      ],
+      "date": "1881"
+    },
+    {
+      "record_id": "history:pg_ral_started",
+      "name_zh": "拉卢姆种植园设立",
+      "stage": "foundation",
+      "organization_ids": [
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "person_ids": [
+        "person:historical_richard_robert_heinrich_parkinson"
+      ],
+      "scope_zh": "据帕金森本人著述第91页，早于古南坦布住宅的建成。",
+      "source_ids": [
+        "park91"
+      ],
+      "date": "1883"
+    },
+    {
+      "record_id": "history:pg_ral_depots",
+      "name_zh": "拉卢姆采购网",
+      "stage": "trading_stations",
+      "organization_ids": [
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "person_ids": [
+        "person:historical_richard_robert_heinrich_parkinson"
+      ],
+      "scope_zh": "1885年初列新不列颠7处、新爱尔兰8处，查尔斯哈迪群岛与布卡岛各1处，主要采购椰干。",
+      "source_ids": [
+        "park91",
+        "park92"
+      ],
+      "date": "1885",
+      "precision_zh": "年初"
+    },
+    {
+      "record_id": "history:pg_ral_house",
+      "name_zh": "埃玛在拉卢姆建古南坦布住宅",
+      "stage": "residence",
+      "organization_ids": [
+        "organization:civic_ralum_kolbe_estates"
+      ],
+      "person_ids": [
+        "person:historical_emma_eliza_coe"
+      ],
+      "scope_zh": "家族回忆称此处成为加泽尔半岛社交场所。",
+      "source_ids": [
+        "rad2"
+      ],
+      "date": "1886"
+    },
+    {
+      "record_id": "history:pg_ral_kolbe_dismissal",
+      "name_zh": "赫伯茨赫厄站长科尔贝被免职",
+      "stage": "dismissal",
+      "organization_ids": [
+        "organization:neu_guinea_compagnie"
+      ],
+      "person_ids": [
+        "person:historical_pg_paul_kolbe"
+      ],
+      "scope_zh": "1894年2月由测量员门德暂代，5月又交冯·汉内肯。与1899年的总督驻地分期。",
+      "source_ids": [
+        "ra93",
+        "rad"
+      ],
+      "date": "1893-12"
+    },
+    {
+      "record_id": "history:pg_ral_girre",
+      "name_zh": "吉雷吉雷帕拉库鲁尔分站开始垦殖",
+      "stage": "post_opening",
+      "organization_ids": [
+        "organization:pg_girre_girre"
+      ],
+      "person_ids": [],
+      "scope_zh": "据1900年4月1日调查所记2月1日。",
+      "source_ids": [
+        "ra200",
+        "ra201"
+      ],
+      "date": "1900-02-01"
+    }
+  ]
+}
