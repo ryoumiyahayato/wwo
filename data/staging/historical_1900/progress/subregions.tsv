@@ -7344,3 +7344,11 @@ gap:sao_tome	st_v_5		st_d_st	堂区驻地	Nossa Senhora das Neves	data/staging/h
 gap:sao_tome	st_v_6		st_d_st	堂区驻地	Santa Cruz	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
 gap:sao_tome	st_v_7		st_d_st	堂区驻地	Sant'Anna	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
 gap:sao_tome	st_f_ajuda		gap:sao_tome	堡垒	S. João Baptista de Ajuda	data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv	正在进行
+gap:burundi	bi_rumonge		gap:burundi	教站旧址	Rumonge	geography/great_lakes_authorities.tsv	正在进行
+gap:burundi	bi_kawanga		gap:burundi	教站旧址	Kawanga	geography/great_lakes_authorities.tsv	正在进行
+gap:burundi	bi_muyaga		gap:burundi	教站	Muyaga	geography/great_lakes_authorities.tsv	正在进行
+gap:burundi	bi_mugera		gap:burundi	教站	Mugera	geography/great_lakes_authorities.tsv	正在进行
+gap:burundi	bi_kajaga		gap:burundi	德方初驻地	Kajaga	geography/great_lakes_authorities.tsv	正在进行
+gap:rwanda	rw_isavi		rw_mganamukari	后出教站	Isavi | Issavi	geography/great_lakes_authorities.tsv	正在进行
+map_authority:arabia_aden_treaty_states_1900	ad_lower_aulaki_ahwar		map_authority:arabia_aden_treaty_states_1900	地方首领驻地	Ahwar	data/staging/historical_1900/geography/administrative_seats.tsv	正在进行
+map_authority:arabia_aden_treaty_states_1900	ad_lower_aulaki_hauta		map_authority:arabia_aden_treaty_states_1900	海岸聚落	Hauta	data/staging/historical_1900/geography/jurisdiction_candidates.tsv	正在进行

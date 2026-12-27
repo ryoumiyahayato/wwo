@@ -3541,3 +3541,21 @@ gap:sao_tome	人口	部分有据	正在进行	两岛人口估数及圣多美身�
 gap:perim	资源	部分有据	正在进行	地貌、气候分录	resources/perim_island.tsv | resources/perim_climate.tsv	仅及丕林岛，不推亚丁总额
 gap:perim	产业	部分有据	正在进行	煤站库存、冷凝设施	industry/perim_station.tsv	仅及丕林岛，不推亚丁总额
 gap:perim	交通	部分有据	正在进行	锚地、灯塔和电缆	transport/perim_harbour.tsv | transport/perim_lights.tsv | transport/perim_cables.tsv	仅及丕林岛，不推亚丁总额
+gap:burundi	政治	部分有据	正在进行	坦噶尼喀湖岸旧驻地和内陆迁站次序	geography/great_lakes_authorities.tsv	驻军旧站与教站分开，卡贾加初驻年份异说
+gap:rwanda	政治	部分有据	正在进行	伊萨维首座教站位址与王廷时序	geography/great_lakes_authorities.tsv	1900年2月创设不提前
+gap:burundi	组织	部分有据	正在进行	王廷、传教单位与军站	organizations/burundi_court.json | organizations/burundi_missions.json | organizations/burundi_stations.json	王权、驻军与教会角色分列
+gap:burundi	人物	部分有据	正在进行	王廷成员、传教士和驻军指挥	characters/burundi_court.json | characters/burundi_missions.json | characters/burundi_stations.json	王权、驻军与教会角色分列
+gap:burundi	军事	部分有据	正在进行	王军与德方驻防	military/burundi_court.json | military/burundi_stations.json	王权、驻军与教会角色分列
+gap:burundi	科技	部分有据	正在进行	本地工艺	technology/burundi_crafts.json	1903年记录作邻近对照
+cshapes_gw_510	组织	部分有据	正在进行	乌吉吉辖区与乌松布拉分站	organizations/burundi_stations.json	不按后来区级建制改划
+cshapes_gw_510	人物	部分有据	正在进行	乌吉吉辖区与乌松布拉分站	characters/burundi_stations.json	不按后来区级建制改划
+cshapes_gw_510	军事	部分有据	正在进行	乌吉吉辖区与乌松布拉分站	military/burundi_stations.json	不按后来区级建制改划
+map_authority:arabia_aden_treaty_states_1900	政治	部分有据	正在进行	下奥拉基保护约管辖、首领驻地与海岸	geography/jurisdiction_candidates.tsv | geography/administrative_seats.tsv	不与上奥拉基两支合算
+map_authority:arabia_aden_treaty_states_1900	人口	部分有据	正在进行	艾赫沃尔镇居民约数	population/aden_1901_returns.tsv	与部族人口分列
+map_authority:arabia_aden_treaty_states_1900	资源	部分有据	正在进行	Hauta至Bir Ali沿岸水源位置	resources/ahwar_locations.tsv | resources/ahwar_littoral.tsv	旧市场9253等仅索引，镇与上岸点分列
+map_authority:arabia_aden_treaty_states_1900	经济	部分有据	正在进行	各地津贴及港市	economy/ahwar_stipends.tsv | economy/ahwar_markets.tsv	旧市场9253等仅索引，镇与上岸点分列
+map_authority:arabia_aden_treaty_states_1900	交通	部分有据	正在进行	海岸航程及贸易路线	transport/ahwar_routes.tsv	旧市场9253等仅索引，镇与上岸点分列
+gap:rub_al_khali	政治	部分有据	正在进行	沙漠、沿边部族及地理范围	geography/jurisdiction_candidates.tsv	跨区检索，不代表单一政体
+gap:rub_al_khali	资源	部分有据	正在进行	沿边水源、沙地及水井位置	resources/rub_central_reports.tsv | resources/rub_central_sands.tsv | resources/rub_central_water_samples.tsv | resources/rub_central_waterholes.tsv	后期调查仅作位置补证，不推开局控制
+trucial_states	资源	部分有据	正在进行	沿边水源、沙地及水井位置	resources/rub_central_reports.tsv | resources/rub_central_sands.tsv | resources/rub_central_waterholes.tsv	后期调查仅作位置补证，不推开局控制
+gap:rub_al_khali	交通	部分有据	正在进行	穿越路线、沿途补水与驮运	transport/rub_central_traverse.tsv	1930–31年后证

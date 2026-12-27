@@ -466,3 +466,9 @@ v46 只在 32 个郡级统计范围和 6 个郡自治市增加读写分类。按
 葡萄牙[1892 年 12 月 24 日敕令](https://archive.org/details/organisaoadmini00portgoog/page/n14/mode/1up)及所附章程第 1–3、12–13 条与 Vasconcellos 1896 年地志[印 32](https://archive.org/details/ascoloniasportu00vascgoog/page/n42/mode/1up)均列九市镇、二十九堂区，布拉瓦等第有异，未据座次补议员。1899 年英国海军《Africa Pilot》卷一第七章及[印 245](https://archive.org/details/africapilotvol1-1899/page/n276/mode/1up)为 Cape Verde Islands 的来源。普拉亚镇人口取当版的约 4,000，无另列调查年。普拉亚辖圣地亚哥岛南部和马约岛，城市数不补入市镇或两岛合计。圣维森特岛 1895 年 6,211 人，明德卢镇 1896 年 6,666 人，两数在同版相邻页。各岛异期估数均不重建经济控制。
 
 [两省分区](../data/staging/historical_1900/geography/portuguese_atlantic_districts.tsv)另记圣多美总督兼区长、普林西比另有区长和维达堡的葡方行政隶属，不以堡地代整城。[人口估数](../data/staging/historical_1900/population/portuguese_atlantic_islands.tsv)中圣多美岛五类 22,100 较全岛多 100，亦混用劳工、法律身份与族群口径，未以分项改总量。普林西比 2,662 是全岛人口。
+
+### 大湖区站址和南阿拉伯地理范围
+
+[Van der Burgt 1903 年专书印 64–65](https://archive.org/details/ldpd_11899050_000/page/64/mode/1up)记本人所经各站。1898 年 5 月 25 日米苏吉站迁穆亚加。另一路的乌松布拉圣安多尼站在 1898 年 1 月撤离，1899 年 2 月 11 日于中部穆盖拉设同奉献名站。德方手册正文的 Urundi 和附录的 Misugi 分存于[驻地原表](../data/staging/historical_1900/geography/great_lakes_authorities.tsv)，不再据名录推定旧址开局仍驻。伊萨维站在 1900 年 2 月才设。
+
+[下奥拉基条约](https://archive.org/details/in.ernet.dli.2015.206824/page/n150/mode/1up)第 1 条与[1900 年海军领航书印 419](https://archive.org/details/redseaadenpilot1900/page/n619/mode/1up)分列艾赫沃尔属地、首领驻地、镇上约 5,000 人和海岸。另列鲁卜哈利沙漠的地理索引，详见[区域条目](../data/staging/historical_1900/geography/jurisdiction_candidates.tsv)。以 7454 检索的井路不计入英属印度资源或通行。
