@@ -4955,7 +4955,7 @@
         "location_source_name": "Berlin"
       },
       "organization:civic_de_free_unions": {
-        "name_zh": "德国工会总委员会（自由工会）",
+        "name_zh": "德国工会总委员会",
         "location_name_zh": "柏林",
         "location_source_name": "Berlin"
       },
@@ -5210,7 +5210,7 @@
         "location_source_name": "Tokyo"
       },
       "organization:civic_jp_kenseito": {
-        "name_zh": "宪政党（1898年后自由党系）",
+        "name_zh": "宪政党",
         "location_name_zh": "东京",
         "location_source_name": "Tokyo"
       },
@@ -5680,7 +5680,7 @@
         "location_source_name": "Montevideo"
       },
       "organization:civic_uy_national": {
-        "name_zh": "乌拉圭民族党（白党）",
+        "name_zh": "乌拉圭民族党",
         "location_name_zh": "蒙得维的亚",
         "location_source_name": "Montevideo"
       },

@@ -211,3 +211,11 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 - [1898年11月8日《官报》号外](https://dl.ndl.go.jp/pid/2947898/1/10)与[首相官邸名册存档](https://web.archive.org/web/19980415153520/https://www.kantei.go.jp/jp/rekidai/kakuryo/09.html)对读。桂太郎留任，未随另九人重发任命。任期另据日文人物年表，分工亦见[《哥达年鉴》1900年第949页](https://archive.org/details/almanachdegotha00unse_81/page/949/mode/1up)。芳川显正的旧历生日天保十二年十二月初十折公历已到[1842年1月21日](https://www.ndl.go.jp/portrait/datas/471/)。
 - [1895年3月17日《官报》号外](https://dl.ndl.go.jp/pid/2946785/1/2)载黑田清隆由递信大臣改任枢密院议长，[年鉴第950页](https://archive.org/details/almanachdegotha00unse_81/page/950/mode/1up)仍列其为正职。日文年表所用卸任日与国会图书馆的卒日相差两天，均在1900年8月，未据此推定代理人或元旦出席情况。
 - 伊藤博文原职称误列枢密院议长，改为帝室制度调查局总裁，姓名、生年和身份键照旧。[塩川彩香，第34至35页](https://www.jstage.jst.go.jp/article/shintostudies/2024/273/2024_23/_pdf/-char/ja)区分1899年8月24日设局、9月5日定员和9月11日首次总会。[国分航士，第1545、1548页](https://www.jstage.jst.go.jp/article/shigaku/124/9/124_KJ00010133323/_pdf/-char/ja)说明伊藤在出任立宪政友会总裁时才辞去调查局总裁，1903年再任枢密院议长并回到调查局。三名内阁外中央官员的实际机构各自列出。现有登记机制把政府名簿成员归入同一创始班子，不能据此认定各人皆为国务大臣。
+
+## 德国工会、日本与乌拉圭政党
+
+`organizations/civic_affiliations.json` 与 `characters/civic_affiliations.json` 关联五个既有组织及四人。正式社会组织表调整五条沿革，三项名称的派系或通称留在史料表。人物关系不另绑定职务。
+
+- [艾伯特基金会德国工会编年史，1890年11月18日](https://library.fes.de/fulltext/bibliothek/tit00148/00148024.htm)记选举莱金及选定会址。[1899年末](https://library.fes.de/fulltext/bibliothek/tit00148/00148031.htm)55家中央工会共580470会籍，内含女性19280、金属工人协会约85000会籍。两项正式开局估计分别采用总数与分项。5月大会代表约50万工人，时间及对象均不同。[1902年6月大会](https://library.fes.de/fulltext/bibliothek/tit00148/00148033.htm)决定迁址，[《德意志新传记》莱金条](https://www.deutsche-biographie.de/gnd11857101X.html#ndbcontent)记1903年迁至柏林。1900年总部在汉堡，正式柏林锚点保持不动。
+- [《改订新版世界大百科事典》憲政党条](https://kotobank.jp/word/憲政党-60769)将1898年6月合党与10月29日分裂后袭用党名分开，旧进步党派11月3日另组宪政本党。星亨、大隈重信的政治关联与正式党首身份分开记录。
+- [乌拉圭民族党年表](https://partidonacional.org.uy/linea_tiempo.html?v=2)区分1836年白色标记、1891年党章和1897年拉克鲁斯和约。[西文和约条目](https://es.wikipedia.org/wiki/Pacto_de_la_Cruz)所记六省人事口头约定不能替代地方职官名册。

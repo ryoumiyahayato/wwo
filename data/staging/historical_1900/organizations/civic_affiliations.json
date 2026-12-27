@@ -1,0 +1,152 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "reference_scope_zh": "仅补充已有正式机构。人数指会籍，分项与所属联合组织重叠。总部变迁与登记锚点分列。政党派系、异名不拆作并存组织。",
+  "organizations": [
+    {
+      "organization_id": "organization:civic_de_free_unions",
+      "polity_id": "german_empire",
+      "name_zh": "德国工会总委员会",
+      "name_original": "Generalkommission der Gewerkschaften Deutschlands",
+      "movement_original": "Freie Gewerkschaften",
+      "movement_zh": "自由工会",
+      "constituted": "1890-11-18",
+      "head_person_id": "person:historical_carl_legien",
+      "historical_seat": {
+        "name_original": "Hamburg",
+        "district_id": "administrative_region:germany_hamburg"
+      },
+      "registration_anchor": "place:berlin",
+      "congress": {
+        "place_original": "Frankfurt am Main",
+        "start": "1899-05-08",
+        "end": "1899-05-13",
+        "delegates": 130,
+        "workers_represented_approx": 500000
+      },
+      "affiliation_return": {
+        "period": "1899-end",
+        "central_unions": 55,
+        "members": 580470,
+        "female_members": 19280,
+        "selected_affiliates": [
+          {
+            "organization_id": "organization:civic_de_metal",
+            "members": 85000
+          },
+          {
+            "name_original": "Maurerverband",
+            "members": 74534
+          },
+          {
+            "name_original": "Holzarbeiter",
+            "members": 62570
+          }
+        ],
+        "scope_zh": "分项包含在总数内。大会所代表人数另有时点。地方协会、赫希与敦克尔工会和基督教工会的统计另列。"
+      },
+      "seat_move": {
+        "resolution_month": "1902-06",
+        "effective_year": 1903,
+        "destination": "Berlin"
+      },
+      "sources": {
+        "fes24": "https://library.fes.de/fulltext/bibliothek/tit00148/00148024.htm",
+        "fes31": "https://library.fes.de/fulltext/bibliothek/tit00148/00148031.htm",
+        "fes33": "https://library.fes.de/fulltext/bibliothek/tit00148/00148033.htm",
+        "legien": "https://www.deutsche-biographie.de/gnd11857101X.html#ndbcontent",
+        "de1": "https://de.wikipedia.org/wiki/Generalkommission_der_Gewerkschaften_Deutschlands"
+      }
+    },
+    {
+      "organization_id": "organization:civic_de_metal",
+      "polity_id": "german_empire",
+      "name_zh": "德国金属工人协会",
+      "name_original": "Deutscher Metallarbeiter-Verband",
+      "established": "1891-08-01",
+      "historical_seat": {
+        "name_original": "Stuttgart",
+        "district_id": "administrative_region:germany_wuerttemberg"
+      },
+      "affiliated_to": "organization:civic_de_free_unions",
+      "affiliation_return": {
+        "period": "1899-end",
+        "members_approx": 85000,
+        "organization_rate_percent": 16.62
+      },
+      "sources": {
+        "dmv": "https://de.wikipedia.org/wiki/Deutscher_Metallarbeiter-Verband",
+        "fes31": "https://library.fes.de/fulltext/bibliothek/tit00148/00148031.htm"
+      }
+    },
+    {
+      "organization_id": "organization:civic_jp_kenseito",
+      "polity_id": "empire_of_japan",
+      "name_zh": "宪政党",
+      "name_original": "憲政党",
+      "lineage_original": "旧自由党系",
+      "pre_split_formation": "1898-06-22",
+      "reorganized": "1898-10-29",
+      "other_successor": "organization:civic_jp_kensei_honto",
+      "associated_people": [
+        "person:historical_hoshi_toru"
+      ],
+      "sources": {
+        "kenkot": "https://kotobank.jp/word/%E6%86%B2%E6%94%BF%E5%85%9A-60769",
+        "jp1ken": "https://ja.wikipedia.org/wiki/%E6%86%B2%E6%94%BF%E5%85%9A"
+      }
+    },
+    {
+      "organization_id": "organization:civic_jp_kensei_honto",
+      "polity_id": "empire_of_japan",
+      "name_zh": "宪政本党",
+      "name_original": "憲政本党",
+      "lineage_original": "旧進歩党系",
+      "established": "1898-11-03",
+      "other_successor": "organization:civic_jp_kenseito",
+      "associated_people": [
+        "person:historical_okuma_shigenobu"
+      ],
+      "sources": {
+        "kenkot": "https://kotobank.jp/word/%E6%86%B2%E6%94%BF%E5%85%9A-60769",
+        "jp2ken": "https://ja.wikipedia.org/wiki/%E6%86%B2%E6%94%BF%E6%9C%AC%E5%85%9A"
+      }
+    },
+    {
+      "organization_id": "organization:civic_uy_national",
+      "polity_id": "uruguay_1900",
+      "name_zh": "乌拉圭民族党",
+      "name_original": "Partido Nacional",
+      "aliases": [
+        {
+          "name_original": "Partido Blanco",
+          "name_zh": "白党"
+        }
+      ],
+      "white_insignia_year": 1836,
+      "party_charter": "1891-06-28",
+      "peace_agreement": {
+        "name_original": "Pacto de La Cruz",
+        "date": "1897-09-18",
+        "oral_terms_departments": [
+          "Cerro Largo",
+          "Treinta y Tres",
+          "Rivera",
+          "Maldonado",
+          "Flores",
+          "San José"
+        ],
+        "scope_zh": "口头约定由民族党人出任六省政治长官。各省实际任命与到任仍须个别核实。"
+      },
+      "associated_people": [
+        "person:historical_aparicio_saravia"
+      ],
+      "sources": {
+        "uyline": "https://partidonacional.org.uy/linea_tiempo.html?v=2",
+        "uy1": "https://es.wikipedia.org/wiki/Partido_Nacional_%28Uruguay%29",
+        "uy2": "https://es.wikipedia.org/wiki/Pacto_de_la_Cruz",
+        "saravia": "https://www.biografiasyvidas.com/biografia/s/saravia.htm"
+      }
+    }
+  ]
+}

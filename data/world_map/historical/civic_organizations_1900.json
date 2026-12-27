@@ -1931,8 +1931,8 @@
       "organization_kind": "LaborUnion",
       "ideology_tag": "socialist",
       "legality": "legal",
-      "initial_members_estimate": 600000,
-      "opening_note": "1890年设立协调委员会；联合口径不与分会人数相加。",
+      "initial_members_estimate": 580470,
+      "opening_note": "1890年在柏林召开工会代表会议，随后选定汉堡为会址，由卡尔·莱金任主席。",
       "polity": "german_empire",
       "continent": "Europe",
       "id": "organization:civic_de_free_unions",
@@ -1955,10 +1955,30 @@
         {
           "url": "https://en.wikipedia.org/wiki/General_Commission_of_German_Trade_Unions",
           "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+        },
+        {
+          "url": "https://library.fes.de/fulltext/bibliothek/tit00148/00148024.htm",
+          "claim": "1890年11月16至18日的会议、名称、首届主席与会址。"
+        },
+        {
+          "url": "https://library.fes.de/fulltext/bibliothek/tit00148/00148031.htm",
+          "claim": "1899年末55家中央工会的会籍，含金属工人协会等各分项。这里按总数估计开局附属会籍。"
+        },
+        {
+          "url": "https://library.fes.de/fulltext/bibliothek/tit00148/00148033.htm",
+          "claim": "1902年6月斯图加特大会才决定迁往柏林。"
+        },
+        {
+          "url": "https://www.deutsche-biographie.de/gnd11857101X.html#ndbcontent",
+          "claim": "莱金任期和汉堡会址，1903年迁往柏林。正式登记继续沿用首都锚点。"
+        },
+        {
+          "url": "https://de.wikipedia.org/wiki/Generalkommission_der_Gewerkschaften_Deutschlands",
+          "claim": "自由工会的协调组织。"
         }
       ],
       "entity_form": "organized_association",
-      "name_zh": "德国工会总委员会（自由工会）"
+      "name_zh": "德国工会总委员会"
     },
     {
       "organization_kind": "Conglomerate",
@@ -1997,8 +2017,8 @@
       "organization_kind": "LaborUnion",
       "ideology_tag": "socialist",
       "legality": "legal",
-      "initial_members_estimate": 80000,
-      "opening_note": "1891年成立。",
+      "initial_members_estimate": 85000,
+      "opening_note": "1891年在法兰克福议决组建，会址设在斯图加特。",
       "polity": "german_empire",
       "continent": "Europe",
       "id": "organization:civic_de_metal",
@@ -2021,6 +2041,14 @@
         {
           "url": "https://en.wikipedia.org/wiki/German_Metal_Workers%27_Union",
           "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+        },
+        {
+          "url": "https://de.wikipedia.org/wiki/Deutscher_Metallarbeiter-Verband",
+          "claim": "组建会议、成立日期及会址。"
+        },
+        {
+          "url": "https://library.fes.de/fulltext/bibliothek/tit00148/00148031.htm",
+          "claim": "1899年末金属工人协会会籍约85000，已包含在总委员会的附属会籍中。"
         }
       ],
       "entity_form": "organized_association",
@@ -3582,7 +3610,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 15000,
-      "opening_note": "1898年成立的大隈系政党。",
+      "opening_note": "1898年11月，原宪政党内的旧进步党派另组宪政本党。",
       "polity": "empire_of_japan",
       "continent": "Asia",
       "id": "organization:civic_jp_kensei_honto",
@@ -3605,6 +3633,14 @@
         {
           "url": "https://en.wikipedia.org/wiki/Kensei_Hont%C5%8D",
           "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+        },
+        {
+          "url": "https://kotobank.jp/word/%E6%86%B2%E6%94%BF%E5%85%9A-60769",
+          "claim": "分裂时间及旧进步党系。"
+        },
+        {
+          "url": "https://ja.wikipedia.org/wiki/%E6%86%B2%E6%94%BF%E6%9C%AC%E5%85%9A",
+          "claim": "组织沿革与大隈的地位。"
         }
       ],
       "entity_form": "organized_association",
@@ -3615,7 +3651,7 @@
       "ideology_tag": "liberal",
       "legality": "legal",
       "initial_members_estimate": 20000,
-      "opening_note": "1898年分裂后仍存在；1900年9月并入政友会。",
+      "opening_note": "1898年10月旧自由党派沿用宪政党党名和纲领，与第二次山县内阁合作推动地租增征。",
       "polity": "empire_of_japan",
       "continent": "Asia",
       "id": "organization:civic_jp_kenseito",
@@ -3638,10 +3674,18 @@
         {
           "url": "https://en.wikipedia.org/wiki/Kenseit%C5%8D",
           "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+        },
+        {
+          "url": "https://kotobank.jp/word/%E6%86%B2%E6%94%BF%E5%85%9A-60769",
+          "claim": "《改订新版世界大百科事典》分列合流前后两段，旧自由党派承名。"
+        },
+        {
+          "url": "https://ja.wikipedia.org/wiki/%E6%86%B2%E6%94%BF%E5%85%9A",
+          "claim": "宪政党分裂及星亨的交涉。"
         }
       ],
       "entity_form": "organized_association",
-      "name_zh": "宪政党（1898年后自由党系）"
+      "name_zh": "宪政党"
     },
     {
       "organization_kind": "LaborUnion",
@@ -6720,7 +6764,7 @@
       "ideology_tag": "conservative",
       "legality": "legal",
       "initial_members_estimate": 10000,
-      "opening_note": "1836年起源的政治集团。",
+      "opening_note": "1836年以白色标志相认，1891年通过党章。1897年与政府达成拉克鲁斯和约。",
       "polity": "uruguay_1900",
       "continent": "South America",
       "id": "organization:civic_uy_national",
@@ -6743,10 +6787,26 @@
         {
           "url": "https://en.wikipedia.org/wiki/National_Party_(Uruguay)",
           "claim": "组织沿革与开局身份；具体范围见 opening_note。人数、路线与意识形态标签为情景设定，非来源逐项统计。"
+        },
+        {
+          "url": "https://partidonacional.org.uy/linea_tiempo.html?v=2",
+          "claim": "党的年表列白色标记、党章和拉克鲁斯和约。"
+        },
+        {
+          "url": "https://es.wikipedia.org/wiki/Partido_Nacional_%28Uruguay%29",
+          "claim": "Partido Blanco为同一组织的常用名。"
+        },
+        {
+          "url": "https://es.wikipedia.org/wiki/Pacto_de_la_Cruz",
+          "claim": "1897年协议的书面与口头条款。"
+        },
+        {
+          "url": "https://www.biografiasyvidas.com/biografia/s/saravia.htm",
+          "claim": "萨拉维亚参与1897年起事。"
         }
       ],
       "entity_form": "organized_association",
-      "name_zh": "乌拉圭民族党（白党）"
+      "name_zh": "乌拉圭民族党"
     },
     {
       "organization_kind": "PoliticalParty",

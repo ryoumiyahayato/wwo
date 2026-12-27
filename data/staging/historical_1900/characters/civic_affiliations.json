@@ -1,0 +1,79 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "reference_scope_zh": "只记具名人物及其组织关系。总委员会有明确主席，政党活动家与武装首领不据此推为正式党首。原资料未给确切公历日的生日只记年，卒日仅供传记使用。",
+  "people": [
+    {
+      "person_id": "person:historical_carl_legien",
+      "name_zh": "卡尔·莱金",
+      "name_original": "Carl Rudolf Legien",
+      "birth_date": "1861-12-01",
+      "death_date": "1920-12-26",
+      "polity_id": "german_empire",
+      "organization_id": "organization:civic_de_free_unions",
+      "role_zh": "工会总委员会主席",
+      "career_to_opening_zh": "车工出身，1886年定居汉堡，参与车工组织。1893至1898年曾任帝国议会议员。",
+      "birth_place": "Marienburg in Westpreußen",
+      "party_id": "organization:civic_de_spd",
+      "elected": "1890-11-18",
+      "sources": {
+        "legien": "https://www.deutsche-biographie.de/gnd11857101X.html#ndbcontent",
+        "de3": "https://de.wikipedia.org/wiki/Carl_Legien",
+        "fes24": "https://library.fes.de/fulltext/bibliothek/tit00148/00148024.htm",
+        "fes31": "https://library.fes.de/fulltext/bibliothek/tit00148/00148031.htm"
+      }
+    },
+    {
+      "person_id": "person:historical_hoshi_toru",
+      "name_zh": "星亨",
+      "name_original": "星亨",
+      "birth_date": "1850",
+      "death_date": "1901-06-21",
+      "polity_id": "empire_of_japan",
+      "organization_id": "organization:civic_jp_kenseito",
+      "role_zh": "宪政党骨干、众议院议员",
+      "career_to_opening_zh": "曾任横滨海关长，赴英学习法律，1877年取得英国出庭律师资格。曾任众议院议长和驻美公使，1899年当选东京市会议员。",
+      "birth_date_original": "嘉永3年4月",
+      "sources": {
+        "j_ndl190": "https://www.ndl.go.jp/portrait/datas/190/",
+        "jp1ken": "https://ja.wikipedia.org/wiki/%E6%86%B2%E6%94%BF%E5%85%9A",
+        "jp4ken": "https://ja.wikipedia.org/wiki/%E6%98%9F%E4%BA%A8"
+      }
+    },
+    {
+      "person_id": "person:historical_okuma_shigenobu",
+      "name_zh": "大隈重信",
+      "name_original": "大隈重信",
+      "birth_date": "1838-03-11",
+      "death_date": "1922-01-10",
+      "polity_id": "empire_of_japan",
+      "organization_id": "organization:civic_jp_kensei_honto",
+      "role_zh": "旧进步党派领袖",
+      "career_to_opening_zh": "曾主管财政和外交。1882年组织立宪改进党并创立东京专门学校。1898年参与组建宪政党并任内阁总理大臣。",
+      "birth_date_original": "天保9年2月16日",
+      "sources": {
+        "j_ndl33": "https://www.ndl.go.jp/portrait/datas/33/",
+        "jp1ken": "https://ja.wikipedia.org/wiki/%E6%86%B2%E6%94%BF%E5%85%9A",
+        "jp2ken": "https://ja.wikipedia.org/wiki/%E6%86%B2%E6%94%BF%E6%9C%AC%E5%85%9A"
+      }
+    },
+    {
+      "person_id": "person:historical_aparicio_saravia",
+      "name_zh": "阿帕里西奥·萨拉维亚",
+      "name_original": "Aparicio Saravia da Rosa",
+      "birth_date": "1856-08-16",
+      "death_date": "1904-09-10",
+      "polity_id": "uruguay_1900",
+      "organization_id": "organization:civic_uy_national",
+      "role_zh": "民族党地方武装领袖",
+      "career_to_opening_zh": "参与巴西南部联邦派起事，返回乌拉圭后在1897年领导白党武装，要求保障选举与少数派代表权。",
+      "birth_place": "Cerro Largo",
+      "sources": {
+        "uyline": "https://partidonacional.org.uy/linea_tiempo.html?v=2",
+        "uy2": "https://es.wikipedia.org/wiki/Pacto_de_la_Cruz",
+        "uy3": "https://es.wikipedia.org/wiki/Aparicio_Saravia",
+        "saravia": "https://www.biografiasyvidas.com/biografia/s/saravia.htm"
+      }
+    }
+  ]
+}
