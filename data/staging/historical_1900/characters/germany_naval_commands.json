@@ -1,0 +1,255 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "german_empire",
+  "reference_scope_zh": "以《哥达年鉴》1900年版第518页为起点，兼采德语人物志、普鲁士国务部会议记录第8卷下册人名索引及德英舰历。只有 opening_office 表示基准日的职务。",
+  "sources": {
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/518/mode/1up",
+    "ab8": "https://webarchive.bbaw.de/default/20181026084735id_/http://preussenprotokolle.bbaw.de//bilder/Band%208-2.pdf",
+    "ndsn": "https://www.deutsche-biographie.de/gnd117471712.html",
+    "dpsn": "https://de.wikipedia.org/wiki/Gustav_von_Senden-Bibran",
+    "dgoh": "https://de.wikipedia.org/wiki/Otto_von_Diederichs",
+    "ndoh": "https://www.deutsche-biographie.de/gnd128966777.html",
+    "na1": "https://en.wikipedia.org/wiki/German_Imperial_Admiralty_Staff",
+    "na6": "https://en.wikipedia.org/wiki/Otto_von_Diederichs",
+    "k5": "https://de.wikipedia.org/wiki/Admiralstab_der_Kaiserlichen_Marine",
+    "desea3": "https://de.wikipedia.org/wiki/Ostasiengeschwader",
+    "dgkm": "https://de.wikipedia.org/wiki/Felix_von_Bendemann",
+    "ndkm": "https://www.deutsche-biographie.de/gnd116117885.html",
+    "menha": "https://en.wikipedia.org/wiki/SMS_Hansa_(1898)",
+    "ndko": "https://www.deutsche-biographie.de/gnd116301147.html",
+    "k3": "https://de.wikipedia.org/wiki/Marinestation_der_Ostsee",
+    "desea4": "https://de.wikipedia.org/wiki/Hans_von_Koester",
+    "desea1": "https://de.wikipedia.org/wiki/Hochseeflotte",
+    "mdeka": "https://de.wikipedia.org/wiki/Guido_Karcher",
+    "k2": "https://de.wikipedia.org/wiki/Marinestation_der_Nordsee",
+    "dpthm": "https://de.wikipedia.org/wiki/August_von_Thomsen",
+    "ndthm": "https://www.deutsche-biographie.de/gnd1030214581.html",
+    "mhfn": "https://en.wikipedia.org/wiki/Paul_Hoffmann_(naval_officer)",
+    "menkf": "https://en.wikipedia.org/wiki/SMS_Kaiser_Friedrich_III",
+    "mbu": "https://de.wikipedia.org/wiki/Wilhelm_B%C3%BCchsel",
+    "dghttp": "https://de.wikipedia.org/wiki/Heinrich_von_Preu%C3%9Fen_(1862%E2%80%931929)",
+    "ndhttp": "https://www.deutsche-biographie.de/gnd118709798.html",
+    "mfrit": "https://de.wikipedia.org/wiki/Ernst_Fritze_(Admiral)",
+    "mdekf": "https://de.wikipedia.org/wiki/SMS_Kaiser_Friedrich_III.",
+    "mera": "https://de.wikipedia.org/wiki/Erich_von_Dresky"
+  },
+  "people": [
+    {
+      "person_id": "person:historical_gustav_senden_bibran",
+      "name_zh": "古斯塔夫·冯·森登-比布兰",
+      "name_original": "Gustav Freiherr von Senden-Bibran",
+      "birth_date": "1847-07-23",
+      "death_date": "1909-11-23",
+      "career_to_opening_zh": "1862年入海军，曾在海军部和军事内阁供职。1899年晋海军中将，年鉴仍列少将。",
+      "source_ids": [
+        "gotha",
+        "ab8",
+        "ndsn",
+        "dpsn"
+      ],
+      "opening_office": {
+        "organization_id": "organization:de_marine_kabinett",
+        "title_zh": "海军事务内阁长官",
+        "from": "1889-03"
+      }
+    },
+    {
+      "person_id": "person:historical_otto_diederichs",
+      "name_zh": "奥托·冯·迪德里希斯",
+      "name_original": "Ernst Otto von Diederichs",
+      "birth_date": "1843-09-07",
+      "death_date": "1918-03-08",
+      "career_to_opening_zh": "曾指挥东亚巡洋舰分舰队，1899年4月在青岛交接。接替年鉴所列本德曼。",
+      "source_ids": [
+        "gotha",
+        "dgoh",
+        "ndoh",
+        "na1",
+        "na6",
+        "k5",
+        "desea3"
+      ],
+      "opening_office": {
+        "organization_id": "organization:de_admiralstab",
+        "title_zh": "海军参谋长",
+        "from": "1900-01-01"
+      }
+    },
+    {
+      "person_id": "person:historical_felix_bendemann",
+      "name_zh": "费利克斯·本德曼",
+      "name_original": "Felix Bendemann",
+      "birth_date": "1848-08-08",
+      "death_date": "1915-10-31",
+      "career_to_opening_zh": "1899年3月14日起任海军参谋长。年鉴列为现职，德文传记记12月13日卸任，历任表作31日。未取定具体卸任日。",
+      "source_ids": [
+        "gotha",
+        "dgkm",
+        "ndkm",
+        "k5",
+        "na1",
+        "desea3",
+        "menha"
+      ],
+      "former_office_id": "organization:de_admiralstab",
+      "later_alias_original": "Felix von Bendemann",
+      "alias_from": 1905
+    },
+    {
+      "person_id": "person:historical_hans_koester",
+      "name_zh": "汉斯·克斯特",
+      "name_original": "Hans Koester",
+      "birth_date": "1844-04-29",
+      "death_date": "1928-02-21",
+      "career_to_opening_zh": "1896年掌基尔海军站，1899年兼任海军总监，同年秋季指挥演习舰队。授贵族称号见1900年，月份待考。",
+      "source_ids": [
+        "gotha",
+        "ndko",
+        "k3",
+        "desea4",
+        "desea1"
+      ],
+      "concurrent_offices": [
+        {
+          "organization_id": "organization:de_marine_inspection",
+          "title_zh": "海军总监",
+          "since": 1899
+        }
+      ],
+      "alias_original": "Hans von Koester",
+      "opening_office": {
+        "organization_id": "organization:de_marine_ostsee",
+        "title_zh": "波罗的海海军站长官",
+        "from": "1896"
+      }
+    },
+    {
+      "person_id": "person:historical_guido_karcher",
+      "name_zh": "吉多·卡歇尔",
+      "name_original": "Guido Philipp Kilian Karcher",
+      "birth_date": "1844-07-08",
+      "death_date": "1905-12-27",
+      "career_to_opening_zh": "1896年任北海海军站长官。1899年6月26日升海军上将，9月18日退出现役。",
+      "source_ids": [
+        "gotha",
+        "mdeka",
+        "k2"
+      ],
+      "former_office_id": "organization:de_marine_nordsee"
+    },
+    {
+      "person_id": "person:historical_august_thomsen",
+      "name_zh": "奥古斯特·汤姆森",
+      "name_original": "Gustav Friedrich August Thomsen",
+      "birth_date": "1846-08-06",
+      "death_date": "1920-09-26",
+      "career_to_opening_zh": "1896至1899年指挥第一分舰队，继卡歇尔出掌北海海军站。",
+      "source_ids": [
+        "gotha",
+        "dpthm",
+        "ndthm",
+        "k2"
+      ],
+      "later_alias_original": "August von Thomsen",
+      "alias_from": 1913,
+      "opening_office": {
+        "organization_id": "organization:de_marine_nordsee",
+        "title_zh": "北海海军站长官",
+        "from": "1899"
+      }
+    },
+    {
+      "person_id": "person:historical_paul_hoffmann",
+      "name_zh": "保罗·霍夫曼",
+      "name_original": "Paul Hoffmann",
+      "birth_date": "1846-06-20",
+      "death_date": "1917-04-18",
+      "career_to_opening_zh": "曾任皇帝号舰长，1894至1896年指挥东亚巡洋舰支队。腓特烈三世皇帝号1899年10月复役时已统率第一分舰队。",
+      "source_ids": [
+        "mhfn",
+        "menkf",
+        "desea3",
+        "dpthm"
+      ],
+      "opening_office": {
+        "organization_id": "organization:de_geschwader_1",
+        "title_zh": "第一分舰队司令"
+      }
+    },
+    {
+      "person_id": "person:historical_wilhelm_buchsel",
+      "name_zh": "威廉·比克塞尔",
+      "name_original": "Wilhelm Gotthilf Karl Büchsel",
+      "birth_date": "1848-04-12",
+      "death_date": "1920-04-07",
+      "career_to_opening_zh": "曾任帝国海军局技术部门负责人，1899年秋接掌第二支队。1900年6月出任分舰队第二将官为后事。",
+      "source_ids": [
+        "gotha",
+        "mbu",
+        "menkf"
+      ],
+      "opening_office": {
+        "organization_id": "organization:de_geschwader_1_div2",
+        "title_zh": "第二支队司令"
+      }
+    },
+    {
+      "person_id": "person:historical_heinrich_preussen",
+      "name_zh": "普鲁士的海因里希亲王",
+      "name_original": "Albert Wilhelm Heinrich Prinz von Preußen",
+      "birth_date": "1862-08-14",
+      "death_date": "1929-04-20",
+      "career_to_opening_zh": "威廉二世之弟，1889年已任海军上校。接替迪德里希斯指挥驻东亚舰群，乘德意志号。",
+      "source_ids": [
+        "gotha",
+        "ab8",
+        "dghttp",
+        "ndhttp",
+        "na6",
+        "desea3",
+        "menha"
+      ],
+      "opening_office": {
+        "organization_id": "organization:de_ostasiengeschwader",
+        "title_zh": "东亚巡洋舰分舰队司令",
+        "from": "1899-04-14"
+      }
+    },
+    {
+      "person_id": "person:historical_ernst_fritze",
+      "name_zh": "恩斯特·弗里策",
+      "name_original": "Ernst Fritze",
+      "birth_date": "1850-04-20",
+      "death_date": "1941-02-27",
+      "career_to_opening_zh": "历任波罗的海海军站和第一分舰队参谋长。1899年3月22日晋海军少将，11月4日在厦门登汉萨号。",
+      "source_ids": [
+        "gotha",
+        "mfrit",
+        "menha",
+        "desea3"
+      ],
+      "opening_office": {
+        "organization_id": "organization:de_ostasiengeschwader",
+        "title_zh": "东亚巡洋舰分舰队第二将官"
+      }
+    },
+    {
+      "person_id": "person:historical_erich_dresky",
+      "name_zh": "埃里希·冯·德雷斯基",
+      "name_original": "Erich Hans Gotthard Hermann von Dresky",
+      "birth_date": "1850-06-27",
+      "death_date": "1918-04-27",
+      "career_to_opening_zh": "1899年10月21日随腓特烈三世皇帝号复役而任舰长。",
+      "source_ids": [
+        "mdekf",
+        "mera"
+      ],
+      "opening_office": {
+        "vessel_id": "vessel:de_kaiser_friedrich_iii",
+        "title_zh": "舰长",
+        "since": "1899-10-21"
+      }
+    }
+  ]
+}

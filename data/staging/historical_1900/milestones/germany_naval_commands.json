@@ -1,0 +1,132 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "german_empire",
+  "reference_scope_zh": "指挥交接及年度演习。基准日以后两条只作任期界线。",
+  "sources": {
+    "na6": "https://en.wikipedia.org/wiki/Otto_von_Diederichs",
+    "mende": "https://en.wikipedia.org/wiki/SMS_Deutschland_(1874)",
+    "desea3": "https://de.wikipedia.org/wiki/Ostasiengeschwader",
+    "desea1": "https://de.wikipedia.org/wiki/Hochseeflotte",
+    "k5": "https://de.wikipedia.org/wiki/Admiralstab_der_Kaiserlichen_Marine",
+    "na1": "https://en.wikipedia.org/wiki/German_Imperial_Admiralty_Staff",
+    "dgoh": "https://de.wikipedia.org/wiki/Otto_von_Diederichs",
+    "mfrit": "https://de.wikipedia.org/wiki/Ernst_Fritze_(Admiral)",
+    "menha": "https://en.wikipedia.org/wiki/SMS_Hansa_(1898)",
+    "na3": "https://en.wikipedia.org/wiki/German_East_Asia_Squadron",
+    "dgkm": "https://de.wikipedia.org/wiki/Felix_von_Bendemann",
+    "mengg": "https://en.wikipedia.org/wiki/SMS_Gefion"
+  },
+  "records": [
+    {
+      "record_id": "history:de_navy_east",
+      "name_zh": "海因里希在青岛接任指挥",
+      "stage": "change_of_command",
+      "date": "1899-04-14",
+      "task_id": "german_empire",
+      "organization_ids": [
+        "organization:de_ostasiengeschwader"
+      ],
+      "vessel_ids": [
+        "vessel:de_deutschland"
+      ],
+      "source_ids": [
+        "na6",
+        "mende",
+        "desea3"
+      ],
+      "scope_zh": "迪德里希斯向海因里希亲王移交。",
+      "person_ids": [
+        "person:historical_otto_diederichs",
+        "person:historical_heinrich_preussen"
+      ]
+    },
+    {
+      "record_id": "history:de_navy_exercise",
+      "name_zh": "秋季演习舰队编成",
+      "stage": "exercise",
+      "date": "1899-08-16",
+      "task_id": "german_empire",
+      "organization_ids": [
+        "organization:de_marine_inspection"
+      ],
+      "vessel_ids": [],
+      "source_ids": [
+        "desea1"
+      ],
+      "scope_zh": "演习至9月16日，克斯特在布吕歇尔号指挥。临时合编不跨年。",
+      "person_ids": [
+        "person:historical_hans_koester"
+      ],
+      "end_date": "1899-09-16"
+    },
+    {
+      "record_id": "history:de_navy_staff",
+      "name_zh": "迪德里希斯任海军参谋长",
+      "stage": "change_of_command",
+      "date": "1900-01-01",
+      "task_id": "german_empire",
+      "organization_ids": [
+        "organization:de_admiralstab"
+      ],
+      "vessel_ids": [],
+      "source_ids": [
+        "k5",
+        "na1",
+        "dgoh"
+      ],
+      "scope_zh": "取历任表到任日。前任卸任日期有分歧。",
+      "person_ids": [
+        "person:historical_otto_diederichs"
+      ]
+    },
+    {
+      "record_id": "history:de_navy_acting",
+      "name_zh": "弗里策代理东亚巡洋舰分舰队司令",
+      "stage": "post_opening_change",
+      "date": "1900-01-04",
+      "task_id": "german_empire",
+      "organization_ids": [
+        "organization:de_ostasiengeschwader"
+      ],
+      "vessel_ids": [
+        "vessel:de_deutschland",
+        "vessel:de_hansa"
+      ],
+      "source_ids": [
+        "mfrit",
+        "menha",
+        "desea3"
+      ],
+      "scope_zh": "海因里希乘德意志号归国，弗里策在汉萨号代理至2月16日。",
+      "person_ids": [
+        "person:historical_ernst_fritze"
+      ],
+      "end_date": "1900-02-16"
+    },
+    {
+      "record_id": "history:de_navy_bend",
+      "name_zh": "本德曼接掌东亚巡洋舰分舰队",
+      "stage": "post_opening_change",
+      "date": "1900-02-17",
+      "task_id": "german_empire",
+      "organization_ids": [
+        "organization:de_ostasiengeschwader"
+      ],
+      "vessel_ids": [
+        "vessel:de_hertha"
+      ],
+      "source_ids": [
+        "menha",
+        "na3",
+        "desea3",
+        "dgkm",
+        "mengg"
+      ],
+      "scope_zh": "赫塔号改作旗舰。格菲昂号舰历的1月说未采。",
+      "person_ids": [
+        "person:historical_felix_bendemann"
+      ]
+    }
+  ]
+}

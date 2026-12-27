@@ -1,0 +1,169 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "german_empire",
+  "reference_scope_zh": "皇帝直属海军机构、海军站、分舰队与船厂。柏林帝国海军局沿用 germany_imperial_prussian，斯德丁伏尔铿厂沿用 japan_naval_programme。",
+  "sources": {
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/518/mode/1up",
+    "dpsn": "https://de.wikipedia.org/wiki/Gustav_von_Senden-Bibran",
+    "ab8": "https://webarchive.bbaw.de/default/20181026084735id_/http://preussenprotokolle.bbaw.de//bilder/Band%208-2.pdf",
+    "k5": "https://de.wikipedia.org/wiki/Admiralstab_der_Kaiserlichen_Marine",
+    "na1": "https://en.wikipedia.org/wiki/German_Imperial_Admiralty_Staff",
+    "ndko": "https://www.deutsche-biographie.de/gnd116301147.html",
+    "desea4": "https://de.wikipedia.org/wiki/Hans_von_Koester",
+    "k3": "https://de.wikipedia.org/wiki/Marinestation_der_Ostsee",
+    "k2": "https://de.wikipedia.org/wiki/Marinestation_der_Nordsee",
+    "dpthm": "https://de.wikipedia.org/wiki/August_von_Thomsen",
+    "menkf": "https://en.wikipedia.org/wiki/SMS_Kaiser_Friedrich_III",
+    "mbu": "https://de.wikipedia.org/wiki/Wilhelm_B%C3%BCchsel",
+    "desea3": "https://de.wikipedia.org/wiki/Ostasiengeschwader",
+    "menha": "https://en.wikipedia.org/wiki/SMS_Hansa_(1898)",
+    "na3": "https://en.wikipedia.org/wiki/German_East_Asia_Squadron",
+    "mwerp": "https://de.wikipedia.org/wiki/Kaiserliche_Werft_Wilhelmshaven",
+    "menkw": "https://en.wikipedia.org/wiki/SMS_Kaiser_Wilhelm_II",
+    "mensg": "https://en.wikipedia.org/wiki/SMS_Kurf%C3%BCrst_Friedrich_Wilhelm",
+    "mgerm": "https://de.wikipedia.org/wiki/Germaniawerft",
+    "menwo": "https://en.wikipedia.org/wiki/SMS_W%C3%B6rth"
+  },
+  "organizations": [
+    {
+      "organization_id": "organization:de_marine_kabinett",
+      "name_zh": "海军事务内阁",
+      "name_original": "Marinekabinett",
+      "kind": "imperial_military_cabinet",
+      "source_ids": [
+        "gotha",
+        "dpsn",
+        "ab8"
+      ],
+      "scope_zh": "直属皇帝的海军事务机构。与提尔皮茨主管的帝国海军局分立。",
+      "related_office_id": "organization:de_marine",
+      "head_person_id": "person:historical_gustav_senden_bibran"
+    },
+    {
+      "organization_id": "organization:de_admiralstab",
+      "name_zh": "海军参谋部",
+      "name_original": "Admiralstab der Kaiserlichen Marine",
+      "kind": "naval_staff",
+      "source_ids": [
+        "gotha",
+        "k5",
+        "na1"
+      ],
+      "year": 1899,
+      "place_original": "Berlin",
+      "seat_district_id": "administrative_region:germany_prussia_berlin",
+      "head_person_id": "person:historical_otto_diederichs"
+    },
+    {
+      "organization_id": "organization:de_marine_inspection",
+      "name_zh": "海军总监署",
+      "name_original": "Generalinspektion der Marine",
+      "kind": "naval_inspectorate",
+      "source_ids": [
+        "gotha",
+        "ndko",
+        "desea4"
+      ],
+      "place_original": "Kiel",
+      "seat_district_id": "administrative_region:germany_prussia_rb_schleswig",
+      "head_person_id": "person:historical_hans_koester"
+    },
+    {
+      "organization_id": "organization:de_marine_ostsee",
+      "name_zh": "波罗的海海军站",
+      "name_original": "Marinestation der Ostsee",
+      "kind": "naval_station",
+      "source_ids": [
+        "gotha",
+        "ndko",
+        "k3"
+      ],
+      "place_original": "Kiel",
+      "seat_district_id": "administrative_region:germany_prussia_rb_schleswig",
+      "head_person_id": "person:historical_hans_koester"
+    },
+    {
+      "organization_id": "organization:de_marine_nordsee",
+      "name_zh": "北海海军站",
+      "name_original": "Marinestation der Nordsee",
+      "kind": "naval_station",
+      "source_ids": [
+        "gotha",
+        "k2",
+        "dpthm"
+      ],
+      "place_original": "Wilhelmshaven",
+      "seat_district_id": "administrative_region:germany_prussia_rb_aurich",
+      "head_person_id": "person:historical_august_thomsen"
+    },
+    {
+      "organization_id": "organization:de_geschwader_1",
+      "name_zh": "第一分舰队",
+      "name_original": "I. Geschwader",
+      "kind": "squadron",
+      "source_ids": [
+        "gotha",
+        "dpthm",
+        "menkf"
+      ],
+      "head_person_id": "person:historical_paul_hoffmann"
+    },
+    {
+      "organization_id": "organization:de_geschwader_1_div2",
+      "name_zh": "第一分舰队第二支队",
+      "name_original": "II. Division des I. Geschwaders",
+      "kind": "division",
+      "source_ids": [
+        "gotha",
+        "mbu",
+        "menkf"
+      ],
+      "parent_id": "organization:de_geschwader_1",
+      "head_person_id": "person:historical_wilhelm_buchsel"
+    },
+    {
+      "organization_id": "organization:de_ostasiengeschwader",
+      "name_zh": "东亚巡洋舰分舰队",
+      "name_original": "Ostasiatisches Kreuzergeschwader",
+      "kind": "squadron",
+      "source_ids": [
+        "gotha",
+        "desea3",
+        "menha",
+        "na3"
+      ],
+      "deputy_person_id": "person:historical_ernst_fritze",
+      "head_person_id": "person:historical_heinrich_preussen"
+    },
+    {
+      "organization_id": "organization:de_wilhelmshaven_yard",
+      "name_zh": "威廉港帝国造船厂",
+      "name_original": "Kaiserliche Werft Wilhelmshaven",
+      "kind": "state_naval_yard",
+      "source_ids": [
+        "mwerp",
+        "menkf",
+        "menkw",
+        "mensg"
+      ],
+      "imperial_since": 1871,
+      "place_original": "Wilhelmshaven",
+      "seat_district_id": "administrative_region:germany_prussia_rb_aurich"
+    },
+    {
+      "organization_id": "organization:de_germania_kiel",
+      "name_zh": "日耳曼尼亚造船机器股份公司",
+      "name_original": "Schiff- und Maschinenbau Aktiengesellschaft Germania",
+      "kind": "private_yard",
+      "source_ids": [
+        "mgerm",
+        "menwo"
+      ],
+      "scope_zh": "1882年合并船厂与机器厂。1896年起由克虏伯租赁，1902年才转为收购。",
+      "alias_original": "Germaniawerft",
+      "place_original": "Kiel",
+      "seat_district_id": "administrative_region:germany_prussia_rb_schleswig"
+    }
+  ]
+}

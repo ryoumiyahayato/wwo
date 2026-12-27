@@ -1,0 +1,89 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "german_empire",
+  "reference_scope_zh": "舰用蒸汽机与锅炉的装舰、试航及服役实绩。未据使用推断技术发明、许可、整机进口或全国普及。",
+  "sources": {
+    "menwo": "https://en.wikipedia.org/wiki/SMS_W%C3%B6rth",
+    "mgerm": "https://de.wikipedia.org/wiki/Germaniawerft",
+    "menkf": "https://en.wikipedia.org/wiki/SMS_Kaiser_Friedrich_III",
+    "mdekf": "https://de.wikipedia.org/wiki/SMS_Kaiser_Friedrich_III.",
+    "menha": "https://en.wikipedia.org/wiki/SMS_Hansa_(1898)",
+    "mera": "https://de.wikipedia.org/wiki/Erich_von_Dresky"
+  },
+  "records": [
+    {
+      "record_id": "history:de_navy_zweischrauber",
+      "name_zh": "双轴三胀机战列舰服役",
+      "stage": "application",
+      "date": "1893-10-31",
+      "task_id": "german_empire",
+      "organization_ids": [
+        "organization:de_germania_kiel"
+      ],
+      "vessel_ids": [
+        "vessel:de_worth"
+      ],
+      "source_ids": [
+        "menwo",
+        "mgerm"
+      ],
+      "scope_zh": "沃尔特号装两台立式三缸三胀蒸汽机，各驱动一轴。只据完工舰证实应用。"
+    },
+    {
+      "record_id": "history:de_navy_drei",
+      "name_zh": "三轴战列舰海试",
+      "stage": "sea_trials",
+      "date": "1898-10-07",
+      "task_id": "german_empire",
+      "organization_ids": [
+        "organization:de_wilhelmshaven_yard"
+      ],
+      "vessel_ids": [
+        "vessel:de_kaiser_friedrich_iii"
+      ],
+      "source_ids": [
+        "menkf",
+        "mdekf"
+      ],
+      "scope_zh": "该级采用三轴推进，1898年10月开始海试，1899年2月试航结束后停役整修。"
+    },
+    {
+      "record_id": "history:de_navy_hansa",
+      "name_zh": "巡洋舰采用贝尔维尔锅炉",
+      "stage": "application",
+      "date": "1899-04-20",
+      "task_id": "german_empire",
+      "organization_ids": [
+        "organization:de_vulcan_stettin"
+      ],
+      "vessel_ids": [
+        "vessel:de_hansa"
+      ],
+      "source_ids": [
+        "menha"
+      ],
+      "scope_zh": "汉萨号入役时动力装置为三台四缸三胀机和十八座贝尔维尔锅炉。这里只认定德国造舰应用。"
+    },
+    {
+      "record_id": "history:de_navy_recommission",
+      "name_zh": "三轴战列舰复役",
+      "stage": "operational_use",
+      "date": "1899-10-21",
+      "task_id": "german_empire",
+      "organization_ids": [
+        "organization:de_geschwader_1_div2",
+        "organization:de_wilhelmshaven_yard"
+      ],
+      "vessel_ids": [
+        "vessel:de_kaiser_friedrich_iii"
+      ],
+      "source_ids": [
+        "menkf",
+        "mdekf",
+        "mera"
+      ],
+      "scope_zh": "经维修后复役，编入第一分舰队第二支队。单舰投入使用与全队改换动力另计。"
+    }
+  ]
+}

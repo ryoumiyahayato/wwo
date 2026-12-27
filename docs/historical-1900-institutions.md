@@ -235,3 +235,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 - [《哥达年鉴》1900年版第505页](https://archive.org/details/almanachdegotha00unse_81/page/505/mode/1up)分列联邦参议院普鲁士正任全权代表和候补。[第585页](https://archive.org/details/almanachdegotha00unse_81/page/585/mode/1up)为普鲁士国务部。《普鲁士国务部会议记录》[第8卷下册人名索引](https://webarchive.bbaw.de/default/20181026084735id_/http://preussenprotokolle.bbaw.de//bilder/Band%208-2.pdf)列有任职时间及兼任分工。普鲁士内务大臣赖因巴本与宗教教育及医务大臣施图特均在1899年9月2日到任。原米克尔一职保留。现有正式政府登记会将全部具名成员纳入同一班子，故未继续把仅有邦国行政职和联邦代表资格的大臣列为帝国执政成员。
 - 正式登记增加帝国内务、司法、邮政、财政四位国务秘书，其中内务国务秘书兼副宰相。两名铁路机关首长分列。[年鉴第513至514页](https://archive.org/details/almanachdegotha00unse_81/page/513/mode/1up)把林克街44号舒尔茨的帝国铁路局与威廉街79号蒂伦的铁路管理机关分别列出，另有斯特拉斯堡总管理处。会议记录索引第638、655页和[蒂伦传记](https://de.wikipedia.org/wiki/Karl_von_Thielen)显示两人1890、1891年已分别就任。
 - 蒂伦于1900年1月1日受封，[提尔皮茨](https://de.wikipedia.org/wiki/Alfred_von_Tirpitz)到6月12日才获贵族身份。后者仅调整中文显示，原居民身份名和出生年均保留。波德别尔斯基出生地在[《德意志新传记》](https://www.deutsche-biographie.de/gnd116247479.html)与德文人物条目间有异说，史料表并列。
+
+### 德国海军的职务交接与跨年修舰
+
+五个专题目录同名 `germany_naval_commands.json` 记录 10 个机构与船厂、11 名军官、14 艘舰艇、4 项动力技术实绩与 5 条年表。帝国海军局与斯德丁伏尔铿厂沿用既有键。[《哥达年鉴》1900 年版第 518 页](https://archive.org/details/almanachdegotha00unse_81/page/518/mode/1up)的卡歇尔、汤姆森、本德曼等人已发生调动，按[德国传记](https://www.deutsche-biographie.de/gnd116301147.html)、普鲁士国务部会议记录第八卷下册人名索引及德英任职表、分舰队与单舰舰历分列前后任。东亚分舰队在 1 月 4 日、2 月 17 日两度交接，基准日仍由海因里希亲王指挥。
+
+威廉二世皇帝号已下水而未服役，沃尔特号在威廉港修理。部分舰艇的入役日及旗舰转换日期记载有分歧，未把列名、编入和可用等同。动力材料只记装舰、试航与复役。保留场景舰队原键、港口和规模，不把演习舰队视为元旦的常设合编。

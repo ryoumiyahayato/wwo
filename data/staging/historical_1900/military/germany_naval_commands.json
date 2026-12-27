@@ -1,0 +1,262 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "polity_id": "german_empire",
+  "reference_scope_zh": "第一分舰队与东亚巡洋舰分舰队选舰。1900年元旦尚无常设公海舰队，汉堡仅为合并舰队的场景港口。编入不保证当日可动用，不将冬修、尚未服役舰折算为现役战力。船历分歧逐项列出。",
+  "sources": {
+    "menbr": "https://en.wikipedia.org/wiki/SMS_Brandenburg",
+    "mdesg": "https://de.wikipedia.org/wiki/SMS_Kurf%C3%BCrst_Friedrich_Wilhelm",
+    "mensg": "https://en.wikipedia.org/wiki/SMS_Kurf%C3%BCrst_Friedrich_Wilhelm",
+    "mwi": "https://de.wikipedia.org/wiki/SMS_Wei%C3%9Fenburg",
+    "menwe": "https://en.wikipedia.org/wiki/SMS_Weissenburg",
+    "menwo": "https://en.wikipedia.org/wiki/SMS_W%C3%B6rth",
+    "mkl": "https://de.wikipedia.org/wiki/SMS_W%C3%B6rth",
+    "mgerm": "https://de.wikipedia.org/wiki/Germaniawerft",
+    "menkf": "https://en.wikipedia.org/wiki/SMS_Kaiser_Friedrich_III",
+    "mdekf": "https://de.wikipedia.org/wiki/SMS_Kaiser_Friedrich_III.",
+    "mera": "https://de.wikipedia.org/wiki/Erich_von_Dresky",
+    "menkw": "https://en.wikipedia.org/wiki/SMS_Kaiser_Wilhelm_II",
+    "mdekw": "https://de.wikipedia.org/wiki/SMS_Kaiser_Wilhelm_II.",
+    "mende": "https://en.wikipedia.org/wiki/SMS_Deutschland_(1874)",
+    "menha": "https://en.wikipedia.org/wiki/SMS_Hansa_(1898)",
+    "desea3": "https://de.wikipedia.org/wiki/Ostasiengeschwader",
+    "mfrit": "https://de.wikipedia.org/wiki/Ernst_Fritze_(Admiral)",
+    "mengg": "https://en.wikipedia.org/wiki/SMS_Gefion",
+    "gotha": "https://archive.org/details/almanachdegotha00unse_81/page/518/mode/1up",
+    "desea1": "https://de.wikipedia.org/wiki/Hochseeflotte"
+  },
+  "scene_fleet_id": "fleet:german_high_seas",
+  "command_ids": [
+    "organization:de_marine_kabinett",
+    "organization:de_admiralstab",
+    "organization:de_marine_inspection",
+    "organization:de_marine_ostsee",
+    "organization:de_marine_nordsee",
+    "organization:de_geschwader_1",
+    "organization:de_geschwader_1_div2",
+    "organization:de_ostasiengeschwader"
+  ],
+  "source_notes_zh": "司令及机构见同名人物组织表。另据德文 Hochseeflotte 年表，1907年始见该名称。英文汉萨号和腓特烈三世皇帝号条目所引 Hildebrand、Röhr、Steinmetz《Die deutschen Kriegsschiffe》第4卷92至93页及第5卷28至29页为后续追溯线索，未直接取读原卷。",
+  "vessels": [
+    {
+      "vessel_id": "vessel:de_brandenburg",
+      "name_zh": "勃兰登堡号",
+      "name_original": "SMS Brandenburg",
+      "type_original": "Linienschiff",
+      "status_at_opening": "in_commission",
+      "scope_zh": "1894年试航时发生蒸汽事故。1899年四艘同级舰改列战列舰，赴华为1900年夏。",
+      "source_ids": [
+        "menbr",
+        "mdesg"
+      ],
+      "launched": "1891-09-21",
+      "first_commissioned": "1893-11-19",
+      "formation_id": "organization:de_geschwader_1",
+      "builder_id": "organization:de_vulcan_stettin"
+    },
+    {
+      "vessel_id": "vessel:de_kurfurst",
+      "name_zh": "腓特烈·威廉选帝侯号",
+      "name_original": "SMS Kurfürst Friedrich Wilhelm",
+      "type_original": "Linienschiff",
+      "status_at_opening": "winter_yard_period",
+      "scope_zh": "1899年12月访问克里斯蒂安桑前后所涉为支队行程。德文舰历记跨年及新年进厂，未断定元旦泊位。",
+      "source_ids": [
+        "mensg",
+        "mdesg"
+      ],
+      "launched": "1891-06-30",
+      "first_commissioned": "1894-04-29",
+      "formation_id": "organization:de_geschwader_1",
+      "builder_id": "organization:de_wilhelmshaven_yard"
+    },
+    {
+      "vessel_id": "vessel:de_weissenburg",
+      "name_zh": "魏森堡号",
+      "name_original": "SMS Weißenburg",
+      "type_original": "Linienschiff",
+      "status_at_opening": "in_commission",
+      "scope_zh": "1894年投入使用。德文正文记6月5日，英文记8月28日试航、10月10日正式服役，两表另见10月14日，保留年。",
+      "source_ids": [
+        "mwi",
+        "menwe",
+        "mdesg"
+      ],
+      "launched": "1891-12-14",
+      "first_commission_year": 1894,
+      "formation_id": "organization:de_geschwader_1",
+      "builder_id": "organization:de_vulcan_stettin"
+    },
+    {
+      "vessel_id": "vessel:de_worth",
+      "name_zh": "沃尔特号",
+      "name_original": "SMS Wörth",
+      "type_original": "Linienschiff",
+      "status_at_opening": "under_repair",
+      "scope_zh": "1899年11月25日在埃肯弗德湾触礁，威廉港修理跨年，未参加冬季巡航。",
+      "source_ids": [
+        "menwo",
+        "mkl",
+        "mgerm"
+      ],
+      "launched": "1892-08-06",
+      "first_commissioned": "1893-10-31",
+      "repair_from": "1899-12",
+      "repair_to": "1900-02",
+      "formation_id": "organization:de_geschwader_1",
+      "builder_id": "organization:de_germania_kiel"
+    },
+    {
+      "vessel_id": "vessel:de_kaiser_friedrich_iii",
+      "name_zh": "腓特烈三世皇帝号",
+      "name_original": "SMS Kaiser Friedrich III.",
+      "type_original": "Linienschiff",
+      "status_at_opening": "recommissioned",
+      "scope_zh": "试航后停役整改。德文概述径称复役后任旗舰，英文舰历将比克塞尔实际移旗记在1月24日，未据此指定元旦为旗舰。",
+      "source_ids": [
+        "menkf",
+        "mdekf",
+        "mera"
+      ],
+      "launched": "1896-07-01",
+      "first_commissioned": "1898-10-07",
+      "recommissioned": "1899-10-21",
+      "captain_id": "person:historical_erich_dresky",
+      "formation_id": "organization:de_geschwader_1_div2",
+      "builder_id": "organization:de_wilhelmshaven_yard"
+    },
+    {
+      "vessel_id": "vessel:de_kaiser_wilhelm_ii",
+      "name_zh": "威廉二世皇帝号",
+      "name_original": "SMS Kaiser Wilhelm II.",
+      "type_original": "Linienschiff",
+      "status_at_opening": "launched_not_commissioned",
+      "scope_zh": "德文资料框记1900年2月12日，正文、服役分段和英文舰历作13日。6月完成试航。",
+      "source_ids": [
+        "menkw",
+        "mdekw"
+      ],
+      "launched": "1897-09-14",
+      "commission_month": "1900-02",
+      "builder_id": "organization:de_wilhelmshaven_yard"
+    },
+    {
+      "vessel_id": "vessel:de_deutschland",
+      "name_zh": "德意志号",
+      "name_original": "SMS Deutschland",
+      "type_original": "Großer Kreuzer",
+      "status_at_opening": "outgoing_flagship",
+      "scope_zh": "海因里希指挥时的旗舰，1900年1月4日启程返德。",
+      "source_ids": [
+        "mende",
+        "menha",
+        "desea3"
+      ],
+      "launched": "1874-09-12",
+      "builder_original": "Samuda Brothers",
+      "formation_id": "organization:de_ostasiengeschwader"
+    },
+    {
+      "vessel_id": "vessel:de_hansa",
+      "name_zh": "汉萨号",
+      "name_original": "SMS Hansa",
+      "type_original": "Großer Kreuzer",
+      "status_at_opening": "deputy_flagship",
+      "scope_zh": "1899年11月4日弗里策登舰，12月2至28日在香港大修主机。翌年1月4日代理期间用作指挥舰。",
+      "source_ids": [
+        "menha",
+        "desea3",
+        "mfrit"
+      ],
+      "launched": "1898-03-12",
+      "first_commissioned": "1899-04-20",
+      "formation_id": "organization:de_ostasiengeschwader",
+      "builder_id": "organization:de_vulcan_stettin"
+    },
+    {
+      "vessel_id": "vessel:de_hertha",
+      "name_zh": "赫塔号",
+      "name_original": "SMS Hertha",
+      "type_original": "Großer Kreuzer",
+      "status_at_opening": "on_station",
+      "scope_zh": "1899年11月2日到厦门，1900年2月才作本德曼旗舰。",
+      "source_ids": [
+        "menha",
+        "desea3"
+      ],
+      "east_asia_departure": "1899-04-11",
+      "formation_id": "organization:de_ostasiengeschwader"
+    },
+    {
+      "vessel_id": "vessel:de_kaiserin_augusta",
+      "name_zh": "奥古斯塔皇后号",
+      "name_original": "SMS Kaiserin Augusta",
+      "type_original": "Großer Kreuzer",
+      "status_at_opening": "on_station",
+      "scope_zh": "1897年12月至1902年3月见于东亚编制。",
+      "source_ids": [
+        "desea3",
+        "mgerm"
+      ],
+      "formation_id": "organization:de_ostasiengeschwader",
+      "builder_id": "organization:de_germania_kiel"
+    },
+    {
+      "vessel_id": "vessel:de_gefion",
+      "name_zh": "格菲昂号",
+      "name_original": "SMS Gefion",
+      "type_original": "Kleiner Kreuzer",
+      "status_at_opening": "on_station",
+      "scope_zh": "曾护送受损德意志号到香港。英文舰历将本德曼到任置于1月，与汉萨号舰历及历任表冲突。",
+      "source_ids": [
+        "mengg",
+        "desea3"
+      ],
+      "first_commissioned": "1895-06-05",
+      "east_asia_departure": "1897-12-16",
+      "builder_original": "Schichau-Werke, Danzig",
+      "formation_id": "organization:de_ostasiengeschwader"
+    },
+    {
+      "vessel_id": "vessel:de_irene",
+      "name_zh": "伊雷妮号",
+      "name_original": "SMS Irene",
+      "type_original": "Kleiner Kreuzer",
+      "status_at_opening": "on_station",
+      "scope_zh": "1894年赴东亚，1901年6月与格菲昂号返航。",
+      "source_ids": [
+        "desea3",
+        "mende"
+      ],
+      "east_asia_departure": "1894-11-17",
+      "formation_id": "organization:de_ostasiengeschwader"
+    },
+    {
+      "vessel_id": "vessel:de_iltis",
+      "name_zh": "鸡貂号",
+      "name_original": "SMS Iltis",
+      "type_original": "Kanonenboot",
+      "status_at_opening": "on_station",
+      "scope_zh": "2月出发与4月列入当地编制分列。",
+      "source_ids": [
+        "desea3"
+      ],
+      "east_asia_departure": "1899-02-06",
+      "reported_from": "1899-04",
+      "formation_id": "organization:de_ostasiengeschwader"
+    },
+    {
+      "vessel_id": "vessel:de_jaguar",
+      "name_zh": "美洲豹号",
+      "name_original": "SMS Jaguar",
+      "type_original": "Kanonenboot",
+      "status_at_opening": "squadron_list",
+      "scope_zh": "名录载赴东亚时间，未据出航日推具体抵达日。",
+      "source_ids": [
+        "desea3"
+      ],
+      "east_asia_departure": "1899-06-01",
+      "formation_id": "organization:de_ostasiengeschwader"
+    }
+  ]
+}
