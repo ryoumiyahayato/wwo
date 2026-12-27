@@ -6249,3 +6249,38 @@ gap:mozambique_company	mz_company_govuro		gap:mozambique_company	circonscription
 gap:mozambique_company	mz_company_barue		gap:mozambique_company	circonscription théorique	Barué	geography/mozambique_company_districts.tsv	正在进行
 gap:mozambique_company	mz_company_moribane		gap:mozambique_company	circonscription théorique	Moribane	geography/mozambique_company_districts.tsv	正在进行
 gap:mozambique_company	mz_company_mossurize		gap:mozambique_company	circonscription théorique	Mossurize	geography/mozambique_company_districts.tsv	正在进行
+gap:niassa_company	mz_nyassa_ibo		gap:niassa_company	concelho	Ibo	geography/nyassa_districts.tsv	正在进行
+gap:niassa_company	mz_nyassa_mocimboa		gap:niassa_company	concelho	Mocimboa	geography/nyassa_districts.tsv	正在进行
+gap:niassa_company	mz_nyassa_quissanga		gap:niassa_company	concelho	Quissanga	geography/nyassa_districts.tsv	正在进行
+gap:niassa_company	mz_nyassa_tungue		gap:niassa_company	concelho	Tungue	geography/nyassa_districts.tsv	正在进行
+gap:niassa_company	mz_nyassa_pemba		gap:niassa_company	concelho	Pemba	geography/nyassa_districts.tsv	正在进行
+gap:niassa_company	mz_nyassa_medo		gap:niassa_company	concelho	Medo	geography/nyassa_districts.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_01		mz_nyassa_ibo	povoação 1903	Changane	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_02		mz_nyassa_ibo	povoação 1903	Chibe	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_03		mz_nyassa_ibo	povoação 1903	Funze	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_04		mz_nyassa_ibo	povoação 1903	Ibo	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_05		mz_nyassa_ibo	povoação 1903	Inglezes	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_06		mz_nyassa_ibo	povoação 1903	Ingoane	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_07		mz_nyassa_ibo	povoação 1903	Iringula	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_08		mz_nyassa_ibo	povoação 1903	Macojo-moja	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_09		mz_nyassa_ibo	povoação 1903	Magobe	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_10		mz_nyassa_ibo	povoação 1903	Massala	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_11		mz_nyassa_ibo	povoação 1903	Matemo	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_12		mz_nyassa_ibo	povoação 1903	Matibane	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_13		mz_nyassa_ibo	povoação 1903	Memba	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_14		mz_nyassa_ibo	povoação 1903	Mipande	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_15		mz_nyassa_ibo	povoação 1903	Mucojo	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_16		mz_nyassa_ibo	povoação 1903	Mujaca	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_17		mz_nyassa_ibo	povoação 1903	Mussano	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_18		mz_nyassa_ibo	povoação 1903	Mussemuco	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_19		mz_nyassa_ibo	povoação 1903	Namberenga	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_20		mz_nyassa_ibo	povoação 1903	Naquituco	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_21		mz_nyassa_ibo	povoação 1903	Naunde	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_22		mz_nyassa_ibo	povoação 1903	Olumboa	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_23		mz_nyassa_ibo	povoação 1903	Paiesse	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_24		mz_nyassa_ibo	povoação 1903	Pangane	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_25		mz_nyassa_ibo	povoação 1903	Quirambo	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_26		mz_nyassa_ibo	povoação 1903	Quiriamacoma	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_27		mz_nyassa_ibo	povoação 1903	Quirimba	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_28		mz_nyassa_ibo	povoação 1903	Quirimize	population/nyassa_ibo_villages_1903.tsv	正在进行
+gap:niassa_company	mz_ibo_1903_29		mz_nyassa_ibo	povoação 1903	Simbolongo	population/nyassa_ibo_villages_1903.tsv	正在进行

@@ -1,0 +1,12 @@
+task_id	district_id	原称	设立年	后册所列驻地	元旦处理	来源	印页	口径
+gap:niassa_company	mz_nyassa_ibo	Ibo	1894	Ibo	已置	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	旧军管基础，岛镇交付另有1897令。1910年大陆部分另分Mucojo
+gap:niassa_company	mz_nyassa_mocimboa	Mocimboa	1894	Mocimboa	已置	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	亦作Mazimbwa
+gap:niassa_company	mz_nyassa_quissanga	Quissanga	1894	Quissanga	已置	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	亦作Kisanga
+gap:niassa_company	mz_nyassa_tungue	Tungue	1894	Palma	已置	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	县名另作Tunghi
+gap:niassa_company	mz_nyassa_pemba	Pemba	1898	Porto Amelia	已置	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	县治不能替代1900年公司领地首府
+gap:niassa_company	mz_nyassa_medo	Medo	1899	Montepuezi	已置	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	后册记临时治所，另于Mwalia设军事站
+gap:niassa_company		Lago	1901	Mtengula	后出	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	1900年内设站在先
+gap:niassa_company		Mtarica	1901	Mtarica	后出	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	亦作Mtarika
+gap:niassa_company		Amaramba	1901	Kuamba	后出	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	亦作Kwamba
+gap:niassa_company		Lurio	1904	Mucufi	后出	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	自Pemba南部析出
+gap:niassa_company		Mucojo	1910	Mucojo	后出	https://archive.org/details/handbkportuguesenyasaland	Admiralty 1920 pp.52–53,56–59	自Ibo大陆部分析出。1903年已有同名聚落与征收处

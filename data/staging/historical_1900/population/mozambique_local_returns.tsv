@@ -30,3 +30,10 @@ gap:mozambique_company	Pungue以南等		1897	茅屋税范围上限		65000	含河
 gap:mozambique_company	公司征税区域		1897	两种税基估算合计	85000		北南两组合报，含分区数，不及Barué和未征地区	https://archive.org/details/lacompagniedemoz00bonn	119
 gap:mozambique_company	公司名义全境		首任时期	Machado估计	400000		作者引首任总督，另有明显较低估计	https://archive.org/details/lacompagniedemoz00bonn	117
 gap:mozambique_company	公司名义全境		1899刊	作者估计上限		200000	作者无法估计Barué、Mossurize及南部Sabi等，称即使超过十万亦不到二十万人	https://archive.org/details/lacompagniedemoz00bonn	119–120
+gap:niassa_company	Ibo	mz_nyassa_ibo	1856	全岛	2422		据Romero旧报。岛、镇、县分开，仅作历史对照	https://archive.org/details/companhiadenyas00vilhgoog/page/n227/mode/1up	214
+gap:niassa_company	Ibo	mz_nyassa_ibo	1899刊	镇区约数	15000		无普查日，远高于总督后报，不作开局	https://archive.org/details/portuguesenyass00edgcgoog	211
+gap:niassa_company	Ibo	mz_nyassa_ibo	1904序、1905刊	城周居民	2600		约数。多于1200间茅屋	https://archive.org/details/companhiadenyas00vilhgoog/page/n227/mode/1up	214
+gap:niassa_company	Ibo	mz_nyassa_ibo	1904序、1905刊	镇内居民		600	包括住家和附属院落内的仆役，原报为上限	https://archive.org/details/companhiadenyas00vilhgoog/page/n227/mode/1up	214
+gap:niassa_company	Ibo	mz_nyassa_ibo	1904序、1905刊	两组合计	3200		无完整人口普查。不得以镇区及城周人数再增县数	https://archive.org/details/companhiadenyas00vilhgoog/page/n227/mode/1up	214
+gap:angoche	Sangage a Moebase		1907刊	港口商贸腹地估计	72000		为推算购买力，作者取18000平方公里、每平方公里4人。没有相同辖境的户口调查	https://archive.org/details/angochebrevemem00lupigoog/page/n251/mode/1up	246
+gap:angoche	Angoche		1907刊	另一组消费人口约数	2000		欧洲人与邻近居民，欧洲人平均不逾20。估计分母，未作市镇人口	https://archive.org/details/angochebrevemem00lupigoog/page/n251/mode/1up	246

@@ -3006,3 +3006,24 @@ gap:mozambique_company	交通	部分有据	正在进行	贝拉铁路、港务、
 gap:mozambique_company	经济	部分有据	正在进行	贝拉铁路资本、义务、交易、市价和汇率	economy/mozambique_beira_{capital,obligations}.tsv | economy/mozambique_port_{market,money,trade,goods}.tsv	跨境资本与地方收支区分
 cshapes_gw_552	交通	部分有据	正在进行	贝拉铁路边外索尔兹伯里段及马绍纳兰铁路	transport/mozambique_beira_{stations,sections}.tsv	开局沿用公司管辖键，跨境联络线单列
 cshapes_gw_552	经济	部分有据	正在进行	贝拉铁路边外索尔兹伯里段及马绍纳兰铁路	economy/mozambique_beira_{capital,obligations}.tsv	开局沿用公司管辖键，跨境联络线单列
+gap:niassa_company	政治	部分有据	正在进行	尼亚萨特许、伊博镇移交、原六县及内陆征税范围	geography/jurisdiction_candidates.tsv | geography/nyassa_districts.tsv	湖滨等五县后出。实征不及全部领地，驻地迁移分期
+gap:niassa_company	人口	部分有据	正在进行	伊博岛、县、镇异口径与三组财政册分村和逐屋人口	population/mozambique_local_returns.tsv | population/nyassa_ibo_villages_1903.tsv | population/nyassa_ibo_registers_1903.tsv | population/nyassa_changane_huts_1903.tsv	1903年税册为约数，28村女童栏不明，年龄线不详
+gap:angoche	政治	部分有据	正在进行	安戈谢岛、大陆据点与内陆权力	geography/jurisdiction_candidates.tsv	苏丹继位异说及实际控制范围未明
+gap:angoche	人口	部分有据	正在进行	贸易腹地人口及消费群体估算	population/mozambique_local_returns.tsv	购买力估算采用的分母不能代辖区人口
+gap:niassa_company	组织	部分有据	正在进行	尼亚萨特许公司、董事会及职权	organizations/nyassa_company.json	特许、派驻与内陆实控分开，后出事件未回填
+gap:niassa_company	人物	部分有据	正在进行	尼亚萨董事及职员	characters/nyassa_company.json	特许、派驻与内陆实控分开，后出事件未回填
+gap:niassa_company	军事	部分有据	正在进行	尼亚萨公司武装与征行	military/nyassa_company.json	特许、派驻与内陆实控分开，后出事件未回填
+gap:niassa_company	科技	部分有据	正在进行	尼亚萨通道与勘察技术	technology/nyassa_company.json	特许、派驻与内陆实控分开，后出事件未回填
+kingdom_of_portugal	组织	部分有据	正在进行	葡萄牙首相与各部职务	organizations/portugal_cabinet.json	年内改组未前推，6月终日有异
+kingdom_of_portugal	人物	部分有据	正在进行	葡萄牙首相与各部职务	characters/portugal_cabinet.json	年内改组未前推，6月终日有异
+cshapes_gw_541	经济	部分有据	正在进行	洛伦索马贵斯港货物及费率	economy/mozambique_lm_{cargo,rates}.tsv	领地内局部观测
+cshapes_gw_541	产业	部分有据	正在进行	洛伦索马贵斯港区设施	industry/mozambique_lm_facilities.tsv	领地内局部观测
+cshapes_gw_541	资源	部分有据	正在进行	洛伦索马贵斯沿海物产及气候	resources/mozambique_lm_coast.tsv	气温数存疑
+cshapes_gw_541	交通	部分有据	正在进行	洛伦索马贵斯港口船次与港务	transport/mozambique_lm_{arrivals,steamers,works}.tsv	军舰与商船分报有异
+gap:hankow	经济	部分有据	正在进行	汉口各租界地价、市政及工业报价	economy/china_hankow_{land,municipal,factory_prices}.tsv	海关篇署1901年底，后出建设须分开
+gap:hankow	产业	部分有据	正在进行	汉口各租界工场与建设	industry/china_hankow_concession_works.tsv	海关篇署1901年底，后出建设须分开
+gap:hankow	交通	部分有据	正在进行	汉口各租界江岸建设	transport/china_hankow_bunds.tsv	海关篇署1901年底，后出建设须分开
+qing_empire	经济	部分有据	正在进行	汉口蛋品贸易和口岸费用	economy/china_hankow_{egg_trade,port_rates}.tsv	开局前后产运分列，未推辖区整体
+qing_empire	产业	部分有据	正在进行	汉阳、大冶、萍乡矿冶	industry/china_wuhan_{daye,hanyang,pingxiang}.tsv	开局前后产运分列，未推辖区整体
+qing_empire	资源	部分有据	正在进行	大冶矿冶原料	resources/china_wuhan_daye_inputs.tsv	开局前后产运分列，未推辖区整体
+qing_empire	交通	部分有据	正在进行	大冶铁路与萍乡运焦	transport/china_wuhan_{daye,pingxiang}.tsv	开局前后产运分列，未推辖区整体
