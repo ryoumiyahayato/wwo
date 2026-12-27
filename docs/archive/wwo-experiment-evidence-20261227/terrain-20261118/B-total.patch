@@ -1,0 +1,321 @@
+diff --git a/rust/strategic-host/src/globe.wgsl b/rust/strategic-host/src/globe.wgsl
+index 32d2a1b..22b0fca 100644
+--- a/rust/strategic-host/src/globe.wgsl
++++ b/rust/strategic-host/src/globe.wgsl
+@@ -246,7 +246,8 @@ fn natural_surface(ll:vec2f) -> vec4f {
+     for(var z=i32(view.map_style.z);z>0;z-=1) {
+         let opacity=view.natural_lod[u32(z)/4u][u32(z)%4u];
+         let grouped=opacity>=0.;
+-        let page=page_surface(uv,z,grouped);
++        if grouped && opacity==0. {continue;}
++        let page=page_surface(uv,z,false);
+         let weight=remaining*page.coverage*select(1.,opacity,grouped);
+         color+=page.color*weight;
+         remaining-=weight;
+@@ -254,10 +255,10 @@ fn natural_surface(ll:vec2f) -> vec4f {
+     }
+     return color+natural_global(uv)*remaining;
+ }
+-fn land_material_band(earth:vec3f, planes:vec3f, footprint:f32, period:f32) -> vec4f {
++fn land_material_band(earth:vec3f, planes:vec3f, footprint:f32, period:f32, mip_bias:f32) -> vec4f {
+     let world=earth*(EARTH/period);
+     let p=world+sin(world.zxy*.19+vec3f(.4,1.7,2.8))*.46;
+-    let mip=log2(max(1.,footprint*f32(textureDimensions(land_surface).x)/period));
++    let mip=log2(max(1.,footprint*f32(textureDimensions(land_surface).x)/period))+mip_bias;
+     return textureSampleLevel(land_surface,land_repeat,p.yz,mip)*planes.x
+         +textureSampleLevel(land_surface,land_repeat,p.xz+vec2f(.21,.43),mip)*planes.y
+         +textureSampleLevel(land_surface,land_repeat,p.xy+vec2f(.67,.29),mip)*planes.z;
+@@ -281,23 +282,33 @@ fn natural_land_material(terrain:vec4f, earth:vec3f, footprint:f32) -> vec3f {
+     let chroma=land_chroma(base);
+     let woods=max(land_palette_weight(chroma,vec3f(.255,.41,.31),.106),
+                   land_palette_weight(chroma,vec3f(.25,.41,.33),.106));
+-    let soil=max(land_palette_weight(chroma,vec3f(.61,.57,.36),.060),
+-                 .60*land_palette_weight(chroma,vec3f(.47,.53,.33),.100));
++    let crop=land_palette_weight(chroma,vec3f(.61,.57,.36),.060);
++    let grass=land_palette_weight(chroma,vec3f(.47,.53,.33),.100);
++    let soil=max(crop,.60*grass);
+     let rock=land_palette_weight(chroma,vec3f(.51,.47,.41),.105);
+     let sand=land_palette_weight(chroma,vec3f(.775,.632,.433),.051);
+     let motifs=vec4f(woods,soil,rock,sand);
+-    let materials=motifs/max(1.,dot(motifs,vec4f(1.)));
++    let total=max(1.,dot(motifs,vec4f(1.)));
++    let materials=motifs/total;
+ 
+     let facing=abs(earth)*abs(earth);
+     let planes=facing*facing/dot(facing,facing);
+-    let broad=land_material_band(earth,planes,footprint,14500.)-.5;
++    let broad=land_material_band(earth,planes,footprint,14500.,0.)-.5;
+     // Broad forest and sand grain stays weaker than exposed rock. The baked
+     // geographic albedo and shading remain legible on flat, uniform surfaces.
+     var relief=dot(broad,materials*vec4f(.16,.18,.33,.17))*(1.-smoothstep(210.,LAND_DETAIL_MPP,footprint));
+     if footprint<102. {
+-        let fine=land_material_band(earth,planes,footprint,2900.)-.5;
++        let fine=land_material_band(earth,planes,footprint,2900.,0.)-.5;
+         relief+=dot(fine,materials*vec4f(.13,.12,.20,.12))*(1.-smoothstep(38.,102.,footprint));
+     }
++    // Use only the finer variation of the shared soil texture on open land.
++    // Subtract its coarser mip to keep the baked color at broader scales.
++    let open_land=max(crop,grass)/total;
++    if footprint<66. && open_land>0. {
++        let detail=land_material_band(earth,planes,footprint,1100.,0.).g;
++        let reference=land_material_band(earth,planes,footprint,1100.,2.).g;
++        relief+=(detail-reference)*.32*open_land*(1.-smoothstep(32.,66.,footprint));
++    }
+     return clamp(base*(1.+relief*land*(1.-snow)),vec3f(0.),vec3f(1.));
+ }
+ 
+@@ -400,9 +411,9 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f) -> vec3f
+         color=terrain.rgb;
+         if view.settings.y<.5 && base_mpp<LAND_DETAIL_MPP {
+             let foreshortening=mix(max(.25,dot(normal_world,view.chart_forward.xyz)),1.,view.viewport.w);
+-            let footprint=base_mpp/foreshortening;
++            let footprint=base_mpp/(foreshortening*max(.3,view.chart_origin.z));
+             color=natural_land_material(terrain,normal_world,footprint);
+-            let close=close_terrain(ll,footprint/max(.3,view.chart_origin.z),vec4f(color,terrain.a));
++            let close=close_terrain(ll,footprint,vec4f(color,terrain.a));
+             color=close.rgb;
+             terrain.a=close.a;
+         }
+diff --git a/rust/strategic-host/src/terrain.rs b/rust/strategic-host/src/terrain.rs
+index 744c802..6b1f172 100644
+--- a/rust/strategic-host/src/terrain.rs
++++ b/rust/strategic-host/src/terrain.rs
+@@ -296,30 +296,25 @@ impl ViewportTransition {
+         for &(key,margin) in &self.nearby {
+             if !pages.contains_key(&key) {
+                 self.missing+=usize::from(margin==0.);
+-                // An outgoing Z7 needs its current viewport, even when no
+-                // further detail is available outside the retreating view.
+-                if target || level!=MAX_LEVEL || margin==0. {coverage=coverage.min(margin);}
++                coverage=coverage.min(margin);
+             }
+         }
+-        if self.visible==0 || coverage==0.
+-            || !self.parents.iter().all(|key|pages.get(key).is_some_and(|page|page.fade==255)) {
+-            self.mix=0.;
+-            self.goal=0.;
+-            return;
+-        }
++        let parents_loaded=self.parents.iter().all(|key|pages.contains_key(key));
+         // World views keep full contrast through most of the exit range.
+         // Higher layers have more room to start yielding to their parent earlier.
+         let exit=f64::from(level)-0.5-LOD_HYSTERESIS;
+         let exit_span=if level<=4 {0.05} else {0.37};
+         let t=((lod-exit)/exit_span).clamp(0.,1.) as f32;
+-        self.goal=if target {t*t*(3.-2.*t)} else {0.};
+-        // Start yielding before a missing tile enters the viewport. At Z7 the
+-        // margin is advisory: complete visible coverage can still fade gradually.
+         let ceiling=coverage*coverage*(3.-2.*coverage);
+-        self.goal=self.goal.min(ceiling);
++        self.goal=if target && self.visible>0 && parents_loaded {
++            (t*t*(3.-2.*t)).min(ceiling)
++        } else {0.};
++        // The page table handles holes at each pixel. Fade the resident parts
++        // instead of clearing the whole level when one page leaves coverage.
+         let step=seconds.min(1./30.)/PAGE_FADE_SECONDS;
+-        self.mix+=(self.goal-self.mix).clamp(-step,step);
+-        if level!=MAX_LEVEL {self.mix=self.mix.min(ceiling);}
++        let change=self.goal-self.mix;
++        if change.abs()<=step {self.mix=self.goal;}
++        else {self.mix+=change.signum()*step;}
+     }
+ }
+ 
+@@ -472,7 +467,7 @@ impl Terrain {
+                     let (key,q)=cell(uv,z);
+                     let coverage=if self.exact() {f32::from(self.pages.contains_key(&key) as u8)}
+                         else if let Some(index)=grouped_lod(z) {
+-                            if self.pages.contains_key(&key) {self.transitions[index].mix} else {0.}
++                            self.coverage(key,q)*self.transitions[index].mix
+                         }
+                         else {self.coverage(key,q)};
+                     let weight=remaining*coverage;
+@@ -580,7 +575,6 @@ impl Terrain {
+         // Spare slots can retain detail through about three outward wheel steps.
+         // Visible pages, the ordinary margin and the immediate parent have priority.
+         let retreat_prefetch=if !exact && target==MAX_LEVEL {camera.extent(size,half_diagonal*0.85)}else{0.};
+-        let retiring_detail=!exact && target+1==MAX_LEVEL && self.transitions[GROUPED_LOD_COUNT-1].mix>0.;
+         let mut needed=[false;GROUPED_LOD_COUNT];
+         let mut inspected=target;
+         for (index,transition) in self.transitions.iter_mut().enumerate() {
+@@ -623,7 +617,8 @@ impl Terrain {
+                         else if target==MAX_LEVEL && tile.key.0+1==target {2}
+                         else {u8::from(retreat_detail)};
+                     near.push((tile.key,proximity,priority));
+-                } else if retiring_detail && in_view && self.pages.contains_key(&tile.key) {
++                } else if in_view && self.pages.contains_key(&tile.key) {
++                    // Keep visible pages of the adjacent outgoing level through its fade.
+                     near.push((tile.key,proximity,2));
+                 }
+             }
+@@ -664,7 +659,7 @@ impl Terrain {
+         };
+         write_texture_layer(queue,&self.atlas,0,slot,PAGE_SIZE,&tile.pixels);
+         let now=Instant::now();
+-        let fade=if self.exact() || grouped_lod(completion.key.0).is_some() {255} else {0};
++        let fade=if self.exact() {255} else {0};
+         Self::write_index(&self.table,queue,completion.key,u32::from(fade)<<16|(slot+1));
+         self.pages.insert(completion.key,Page{slot,ready:now,used:now,fade});
+         if !self.exact() && self.view_max>=GROUPED_LOD_START && self.requests_this_frame<GROUPED_LOADS_PER_FRAME {
+@@ -700,3 +695,39 @@ fn projected_lod(camera:&Camera,center:[f64;3],size:[u32;2])->f64 {
+     let north=projected(north);
+     (east.hypot(north)*angular_step/std::f64::consts::SQRT_2).max(f64::MIN_POSITIVE).log2()
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn lod_transition_keeps_resident_pages_during_a_coverage_gap() {
++        let now=Instant::now();
++        let parent=Key(5,0,0);
++        let resident=Key(6,0,0);
++        let missing=Key(6,1,0);
++        let page=||Page{slot:0,ready:now,used:now,fade:255};
++        let mut pages=HashMap::from([(parent,page()),(resident,page()),(missing,page())]);
++        let mut transition=ViewportTransition {
++            nearby:vec![(resident,0.),(missing,0.)],visible:2,parents:vec![parent],
++            mix:1.,goal:1.,previous:Some(now),..Default::default()
++        };
++        pages.remove(&missing);
++        let frame=Duration::from_millis(30);
++        transition.update(&pages,6,true,6.2,now+frame);
++        assert_eq!(transition.missing,1);
++        assert_eq!(transition.goal,0.);
++        assert!(transition.mix>0. && transition.mix<1.);
++
++        for tick in 2..=8 {
++            transition.update(&pages,6,false,5.6,now+frame*tick);
++        }
++        assert_eq!(transition.mix,0.);
++
++        pages.insert(missing,Page{fade:0,..page()});
++        transition.update(&pages,6,true,6.2,now+frame*9);
++        assert_eq!(transition.missing,0);
++        assert_eq!(transition.goal,1.);
++        assert!(transition.mix>0. && transition.mix<1.);
++    }
++}
+diff --git a/rust/strategic-host/src/terrain_detail.rs b/rust/strategic-host/src/terrain_detail.rs
+index 77063c4..b628475 100644
+--- a/rust/strategic-host/src/terrain_detail.rs
++++ b/rust/strategic-host/src/terrain_detail.rs
+@@ -176,28 +176,37 @@ impl Stream {
+         });
+         let scale = 1. - smooth(75., MAX_MPP, camera.mpp) as f32;
+         self.target_weight = self.wanted.filter(|&index| self.resident == Some(index)).map_or(0., |_| scale);
+-        let step = self.time.replace(now).map_or(0., |previous| (now - previous).as_secs_f32().min(1./30.) / 0.18);
+-        // Coverage fades in the shader. A newly decoded region ramps up
+-        // together so rendering never exposes a half-uploaded detail layer.
+-        self.weight = (self.weight + step).min(self.target_weight);
+-        self.wanted.filter(|&id| self.resident != Some(id) && self.inflight.is_none())
++        let step = self.time.replace(now).map_or(0., |previous| {
++            now.saturating_duration_since(previous).as_secs_f32().min(1./30.) / 0.18
++        });
++        let difference = self.target_weight - self.weight;
++        if !enabled || difference.abs() <= step {
++            self.weight = self.target_weight;
++        } else {
++            self.weight += difference.signum() * step;
++        }
++        // Keep the outgoing texture bound until it no longer contributes.
++        self.wanted.filter(|&id| {
++            self.weight == 0. && self.resident != Some(id) && self.inflight.is_none()
++        })
+     }
+ 
+     pub fn requested(&mut self, id: usize) { self.inflight = Some(id); }
+ 
+     pub fn completed(&mut self, id: usize, success: bool) -> bool {
++        if self.inflight != Some(id) { return false; }
+         self.inflight = None;
+         if !success {
+             self.failed.insert(id);
+             return false;
+         }
+-        if self.wanted != Some(id) { return false; }
++        if self.wanted != Some(id) || self.weight > 0. { return false; }
+         self.resident = Some(id);
+         self.weight = 0.;
+         true
+     }
+ 
+-    pub fn fading(&self) -> bool { self.weight < self.target_weight }
++    pub fn fading(&self) -> bool { self.weight != self.target_weight }
+ 
+     pub fn status(&self) -> serde_json::Value {
+         serde_json::json!({
+@@ -210,3 +219,72 @@ impl Stream {
+         })
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::time::Duration;
++
++    const SIZE: [u32; 2] = [600, 400];
++    const FRAME: Duration = Duration::from_millis(30);
++
++    fn resident() -> (Stream, Camera, Instant) {
++        let regions = [[-1., -1., 0., 1.], [0., -1., 1., 1.]].into_iter().enumerate()
++            .map(|(i, extent)| Region {
++                id: i.to_string(), extent, size: [32, 32], offset: 0, bytes: 0,
++                sources: vec![], modern_reference: true,
++            }).collect();
++        let mut stream = Stream::new(Catalogue {path: PathBuf::new(), data_offset: 0, regions});
++        let mut camera = Camera::new(SIZE);
++        let start = Instant::now();
++        camera.focus([-0.02, 0.], 40.);
++        assert_eq!(stream.update(&camera, SIZE, true, start), Some(0));
++        stream.requested(0);
++        assert!(stream.completed(0, true));
++        assert_eq!(stream.weight, 0.);
++        for frame in 1..=7 {
++            assert_eq!(stream.update(&camera, SIZE, true, start + FRAME * frame), None);
++        }
++        assert_eq!(stream.weight, 1.);
++        (stream, camera, start + FRAME * 7)
++    }
++
++    #[test]
++    fn zooming_out_fades_resident_detail_and_reuses_it_on_return() {
++        let (mut stream, mut camera, start) = resident();
++        camera.focus([-0.02, 0.], 125.);
++        assert_eq!(stream.update(&camera, SIZE, true, start + FRAME), None);
++        assert!(stream.weight > 0. && stream.weight < 1.);
++        assert!(stream.fading());
++        for frame in 2..=7 {
++            assert_eq!(stream.update(&camera, SIZE, true, start + FRAME * frame), None);
++        }
++        assert_eq!(stream.weight, 0.);
++        assert!(!stream.fading());
++        camera.focus([-0.02, 0.], 40.);
++        assert_eq!(stream.update(&camera, SIZE, true, start + FRAME * 8), None);
++        assert_eq!(stream.resident, Some(0));
++        assert!(stream.weight > 0. && stream.fading());
++    }
++
++    #[test]
++    fn crossing_regions_waits_for_fade_and_ignores_a_stale_completion() {
++        let (mut stream, mut camera, start) = resident();
++        camera.focus([0.02, 0.], 40.);
++        for frame in 1..=5 {
++            assert_eq!(stream.update(&camera, SIZE, true, start + FRAME * frame), None);
++            assert_eq!(stream.resident, Some(0));
++            assert!(stream.weight > 0. && stream.fading());
++        }
++        let next = (6..=7).find(|&frame| {
++            stream.update(&camera, SIZE, true, start + FRAME * frame) == Some(1)
++        }).unwrap();
++        assert_eq!(stream.weight, 0.);
++        stream.requested(1);
++        camera.focus([-0.02, 0.], 40.);
++        assert_eq!(stream.update(&camera, SIZE, true, start + FRAME * (next + 1)), None);
++        assert!(!stream.completed(1, true));
++        assert_eq!(stream.resident, Some(0));
++        assert!(stream.weight > 0.);
++    }
++}

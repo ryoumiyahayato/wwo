@@ -1,0 +1,295 @@
+diff --git a/rust/strategic-host/src/globe.wgsl b/rust/strategic-host/src/globe.wgsl
+index 32d2a1b..573130e 100644
+--- a/rust/strategic-host/src/globe.wgsl
++++ b/rust/strategic-host/src/globe.wgsl
+@@ -233,26 +233,51 @@ fn page_surface(uv:vec2f, zoom:i32, exact:bool) -> NaturalPage {
+     }
+     return NaturalPage(refined,fade);
+ }
+-fn natural_surface(ll:vec2f) -> vec4f {
++struct LandBands {
++    broad:vec4f,
++    fine:vec4f,
++    open:f32,
++    planes:vec3f,
++    sampled:bool,
++    open_sampled:bool,
++}
++struct NaturalSurface { base:vec4f, material_delta:vec3f }
++
++fn blend_natural_page(surface:ptr<function,NaturalSurface>, bands:ptr<function,LandBands>,
++                      color:vec4f, weight:f32, earth:vec3f, footprint:f32) {
++    if weight<=0. {return;}
++    // A blended palette color can imply a third material between the two pages.
++    // Shade each source with the same world-space marks before blending it.
++    (*surface).base+=color*weight;
++    if footprint<LAND_DETAIL_MPP {
++        let shaded=natural_land_material(color,earth,footprint,bands);
++        (*surface).material_delta+=(shaded-color.rgb)*weight;
++    }
++}
++
++fn natural_surface(ll:vec2f, earth:vec3f, footprint:f32) -> NaturalSurface {
++    var surface:NaturalSurface;
++    var bands:LandBands;
+     // Keep a rounded-up longitude fraction inside the last column at the antimeridian.
+     let u=min(fract(ll.x/360.+.5),.99999994);
+     let uv=vec2f(u,clamp(.5-ll.y/180.,0.,.99999994));
+     if view.chart_origin.w>.5 && view.map_style.z>0. {
+         let page=page_surface(uv,i32(view.map_style.z),true);
+-        return mix(vec4f(1.,0.,1.,0.),page.color,page.coverage);
++        let color=mix(vec4f(1.,0.,1.,0.),page.color,page.coverage);
++        return NaturalSurface(color,natural_land_material(color,earth,footprint,&bands)-color.rgb);
+     }
+-    var color=vec4f(0.);
+     var remaining=1.;
+     for(var z=i32(view.map_style.z);z>0;z-=1) {
+         let opacity=view.natural_lod[u32(z)/4u][u32(z)%4u];
+         let grouped=opacity>=0.;
+         let page=page_surface(uv,z,grouped);
+         let weight=remaining*page.coverage*select(1.,opacity,grouped);
+-        color+=page.color*weight;
++        blend_natural_page(&surface,&bands,page.color,weight,earth,footprint);
+         remaining-=weight;
+-        if remaining<.0001 {return color;}
++        if remaining<.0001 {return surface;}
+     }
+-    return color+natural_global(uv)*remaining;
++    blend_natural_page(&surface,&bands,natural_global(uv),remaining,earth,footprint);
++    return surface;
+ }
+ fn land_material_band(earth:vec3f, planes:vec3f, footprint:f32, period:f32) -> vec4f {
+     let world=earth*(EARTH/period);
+@@ -268,7 +293,7 @@ fn land_chroma(rgb:vec3f) -> vec2f {
+ fn land_palette_weight(chroma:vec2f, reference:vec3f, radius:f32) -> f32 {
+     return 1.-smoothstep(.008,radius,distance(chroma,land_chroma(reference)));
+ }
+-fn natural_land_material(terrain:vec4f, earth:vec3f, footprint:f32) -> vec3f {
++fn natural_land_material(terrain:vec4f, earth:vec3f, footprint:f32, bands:ptr<function,LandBands>) -> vec3f {
+     let base=terrain.rgb;
+     let land=1.-smoothstep(.02,.42,terrain.a);
+     let brightest=max(base.r,max(base.g,base.b));
+@@ -288,15 +313,34 @@ fn natural_land_material(terrain:vec4f, earth:vec3f, footprint:f32) -> vec3f {
+     let motifs=vec4f(woods,soil,rock,sand);
+     let materials=motifs/max(1.,dot(motifs,vec4f(1.)));
+ 
+-    let facing=abs(earth)*abs(earth);
+-    let planes=facing*facing/dot(facing,facing);
+-    let broad=land_material_band(earth,planes,footprint,14500.)-.5;
++    if !(*bands).sampled {
++        // All levels share the same footprint and world coordinates at this pixel.
++        let facing=abs(earth)*abs(earth);
++        (*bands).planes=facing*facing/dot(facing,facing);
++        (*bands).broad=land_material_band(earth,(*bands).planes,footprint,14500.)-.5;
++        if footprint<102. {
++            (*bands).fine=land_material_band(earth,(*bands).planes,footprint,2900.)-.5;
++        }
++        (*bands).sampled=true;
++    }
+     // Broad forest and sand grain stays weaker than exposed rock. The baked
+     // geographic albedo and shading remain legible on flat, uniform surfaces.
+-    var relief=dot(broad,materials*vec4f(.16,.18,.33,.17))*(1.-smoothstep(210.,LAND_DETAIL_MPP,footprint));
++    var relief=dot((*bands).broad,materials*vec4f(.16,.18,.33,.17))*(1.-smoothstep(210.,LAND_DETAIL_MPP,footprint));
+     if footprint<102. {
+-        let fine=land_material_band(earth,planes,footprint,2900.)-.5;
+-        relief+=dot(fine,materials*vec4f(.13,.12,.20,.12))*(1.-smoothstep(38.,102.,footprint));
++        let fine_relief=dot((*bands).fine,materials*vec4f(.13,.12,.20,.12))*(1.-smoothstep(38.,102.,footprint));
++        // The grass and crop palette cues favor broader ground marks that
++        // survive the 25 m/pixel view. Their positions carry no cover data.
++        let open_ground=max(land_palette_weight(chroma,vec3f(.47,.53,.33),.072),
++                            land_palette_weight(chroma,vec3f(.61,.57,.36),.064));
++        let open_weight=open_ground*(1.-smoothstep(40.,100.,footprint));
++        relief+=fine_relief*(1.-.55*open_weight);
++        if open_weight>.001 {
++            if !(*bands).open_sampled {
++                (*bands).open=land_material_band(earth,(*bands).planes,footprint,6200.).g-.5;
++                (*bands).open_sampled=true;
++            }
++            relief+=(*bands).open*.22*open_weight;
++        }
+     }
+     return clamp(base*(1.+relief*land*(1.-snow)),vec3f(0.),vec3f(1.));
+ }
+@@ -396,12 +440,13 @@ fn shade_map(ll:vec2f, uv:vec2f, normal_world:vec3f, normal_view:vec3f) -> vec3f
+     var relief_light=clamp(.92+.58*(dot(normal,sun)-sun.z),.48,1.12);
+     color *= relief_light;
+     if use_natural {
+-        terrain=natural_surface(ll);
+-        color=terrain.rgb;
+-        if view.settings.y<.5 && base_mpp<LAND_DETAIL_MPP {
+-            let foreshortening=mix(max(.25,dot(normal_world,view.chart_forward.xyz)),1.,view.viewport.w);
+-            let footprint=base_mpp/foreshortening;
+-            color=natural_land_material(terrain,normal_world,footprint);
++        let material_enabled=view.settings.y<.5 && base_mpp<LAND_DETAIL_MPP;
++        let foreshortening=mix(max(.25,dot(normal_world,view.chart_forward.xyz)),1.,view.viewport.w);
++        let footprint=base_mpp/foreshortening;
++        let surface=natural_surface(ll,normal_world,select(LAND_DETAIL_MPP,footprint,material_enabled));
++        terrain=surface.base;
++        color=terrain.rgb+surface.material_delta;
++        if material_enabled {
+             let close=close_terrain(ll,footprint/max(.3,view.chart_origin.z),vec4f(color,terrain.a));
+             color=close.rgb;
+             terrain.a=close.a;
+diff --git a/rust/strategic-host/src/render.rs b/rust/strategic-host/src/render.rs
+index b22d430..6e6cf2d 100644
+--- a/rust/strategic-host/src/render.rs
++++ b/rust/strategic-host/src/render.rs
+@@ -597,7 +597,7 @@ impl Renderer {
+ 
+     pub fn close_terrain_ready(&mut self,index:usize,result:io::Result<Vec<u8>>) {
+         let Some(detail)=&mut self.detail else {return;};
+-        if !detail.completed(index,result.is_ok()) {return;}
++        if !detail.completed(index,result.is_ok(),Instant::now()) {return;}
+         let Ok(blocks)=result else {return;};
+         let region=&detail.catalogue.regions[index];
+         let [w,h]=region.size;
+diff --git a/rust/strategic-host/src/terrain_detail.rs b/rust/strategic-host/src/terrain_detail.rs
+index 77063c4..34eaa9b 100644
+--- a/rust/strategic-host/src/terrain_detail.rs
++++ b/rust/strategic-host/src/terrain_detail.rs
+@@ -13,7 +13,10 @@ pub const FILE_NAME: &str = "terrain-detail-v1.qdt";
+ pub const MIPS: u32 = 4;
+ const FORMAT: &[u8; 8] = b"WWODTL01";
+ const MAX_INDEX: u32 = 131_072;
+-const MAX_MPP: f64 = 110.;
++const FULL_DETAIL_MPP: f64 = 75.;
++const DETAIL_FADE_OUT_MPP: f64 = 110.;
++const PREFETCH_MPP: f64 = 180.;
++const LOAD_FADE_SECONDS: f64 = 0.18;
+ 
+ #[derive(Deserialize)]
+ struct Index {
+@@ -147,23 +150,23 @@ fn overlap([west, south, east, north]: [f64; 4], view: [f64; 4], center: f64) ->
+ 
+ pub struct Stream {
+     pub catalogue: Arc<Catalogue>,
+-    pub resident: Option<usize>,
++    resident: Option<(usize, Instant)>,
+     wanted: Option<usize>,
+     inflight: Option<usize>,
+     failed: HashSet<usize>,
+-    time: Option<Instant>,
+     pub weight: f32,
+-    target_weight: f32,
++    fading: bool,
+ }
+ 
+ impl Stream {
+     pub fn new(catalogue: Catalogue) -> Self {
+         Self { catalogue: Arc::new(catalogue), resident: None, wanted: None, inflight: None,
+-               failed: HashSet::new(), time: None, weight: 0., target_weight: 0. }
++               failed: HashSet::new(), weight: 0., fading: false }
+     }
+ 
+     pub fn update(&mut self, camera: &Camera, size: [u32; 2], enabled: bool, now: Instant) -> Option<usize> {
+-        let corners = (enabled && camera.mpp < MAX_MPP).then(|| viewport(camera, size)).flatten();
++        // Request detail before it can contribute to the visible zoom blend.
++        let corners = (enabled && camera.mpp < PREFETCH_MPP).then(|| viewport(camera, size)).flatten();
+         self.wanted = corners.and_then(|corners| {
+             let center = camera.coordinates()[0];
+             let view = view_extent(corners, center);
+@@ -174,39 +177,92 @@ impl Stream {
+                 .max_by(|a, b| a.1.total_cmp(&b.1))
+                 .map(|(index, _)| index)
+         });
+-        let scale = 1. - smooth(75., MAX_MPP, camera.mpp) as f32;
+-        self.target_weight = self.wanted.filter(|&index| self.resident == Some(index)).map_or(0., |_| scale);
+-        let step = self.time.replace(now).map_or(0., |previous| (now - previous).as_secs_f32().min(1./30.) / 0.18);
+-        // Coverage fades in the shader. A newly decoded region ramps up
+-        // together so rendering never exposes a half-uploaded detail layer.
+-        self.weight = (self.weight + step).min(self.target_weight);
+-        self.wanted.filter(|&id| self.resident != Some(id) && self.inflight.is_none())
++        let resident_id = self.resident.map(|(id, _)| id);
++        let zoom_weight = 1. - smooth(FULL_DETAIL_MPP, DETAIL_FADE_OUT_MPP, camera.mpp) as f32;
++        let ready = self.resident.filter(|(id, _)| self.wanted == Some(*id));
++        let load_weight = ready.map_or(0., |(_, uploaded)| {
++            smooth(0., LOAD_FADE_SECONDS, now.saturating_duration_since(uploaded).as_secs_f64()) as f32
++        });
++        self.weight = zoom_weight * load_weight;
++        self.fading = ready.is_some() && zoom_weight > 0. && load_weight < 1.;
++        self.wanted.filter(|&id| resident_id != Some(id) && self.inflight.is_none())
+     }
+ 
+     pub fn requested(&mut self, id: usize) { self.inflight = Some(id); }
+ 
+-    pub fn completed(&mut self, id: usize, success: bool) -> bool {
++    pub fn completed(&mut self, id: usize, success: bool, now: Instant) -> bool {
+         self.inflight = None;
+         if !success {
+             self.failed.insert(id);
+             return false;
+         }
+         if self.wanted != Some(id) { return false; }
+-        self.resident = Some(id);
++        self.resident = Some((id, now));
+         self.weight = 0.;
+         true
+     }
+ 
+-    pub fn fading(&self) -> bool { self.weight < self.target_weight }
++    pub fn fading(&self) -> bool { self.fading }
+ 
+     pub fn status(&self) -> serde_json::Value {
+         serde_json::json!({
+             "available_regions":self.catalogue.regions.len(),
+-            "resident":self.resident.map(|i| &self.catalogue.regions[i]),
++            "resident":self.resident.map(|(id, _)| &self.catalogue.regions[id]),
+             "loading":self.inflight.is_some(),
+             "failed_regions":self.failed.len(),
+             "weight":self.weight,
+-            "texture_bytes":self.resident.map_or(0, |i| mips(self.catalogue.regions[i].size).map(|(_,_,n)| n).sum()),
++            "texture_bytes":self.resident.map_or(0, |(id, _)| mips(self.catalogue.regions[id].size).map(|(_,_,n)| n).sum()),
+         })
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::time::Duration;
++
++    #[test]
++    fn qdt_prefetch_keeps_zoom_and_load_fades_independent() {
++        let mut stream = Stream::new(Catalogue {
++            path: PathBuf::new(),
++            data_offset: 0,
++            regions: vec![Region {
++                id: "local".into(),
++                extent: [19.8, 46.5, 20.4, 46.9],
++                size: [1664, 1472],
++                offset: 0,
++                bytes: 1,
++                sources: vec!["test".into()],
++                modern_reference: true,
++            }],
++        });
++        let size = [1920, 1080];
++        let mut camera = Camera::new(size);
++        let now = Instant::now();
++        camera.focus([20.1, 46.7], PREFETCH_MPP + 1.);
++        assert_eq!(stream.update(&camera, size, true, now), None);
++
++        camera.mpp = 150.;
++        assert_eq!(stream.update(&camera, size, false, now), None);
++        assert_eq!(stream.update(&camera, size, true, now), Some(0));
++        stream.requested(0);
++        assert_eq!(stream.update(&camera, size, true, now), None);
++        assert!(stream.completed(0, true, now));
++        assert_eq!(stream.update(&camera, size, true, now), None);
++        assert_eq!(stream.weight, 0.);
++        assert!(!stream.fading());
++
++        camera.mpp = (FULL_DETAIL_MPP + DETAIL_FADE_OUT_MPP) * 0.5;
++        assert_eq!(stream.update(&camera, size, true, now + Duration::from_millis(90)), None);
++        assert_eq!(stream.weight, 0.25);
++        assert!(stream.fading());
++
++        assert_eq!(stream.update(&camera, size, true, now + Duration::from_millis(200)), None);
++        assert_eq!(stream.weight, 0.5);
++        assert!(!stream.fading());
++        camera.mpp = FULL_DETAIL_MPP;
++        stream.update(&camera, size, true, now + Duration::from_millis(200));
++        assert_eq!(stream.weight, 1.);
++        assert!(!stream.fading());
++    }
++}
