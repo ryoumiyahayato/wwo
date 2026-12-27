@@ -57,7 +57,7 @@
   ["cshapes_gw_920",3500,2975,4025,1200,65,50,"developing_trunk",6500,["Auckland","Wellington","Lyttelton","Dunedin"]],
   ["cuba_occupation_1900",2000,1700,2300,400,64,35,"developing_trunk",6500,["Havana","Santiago de Cuba"]],
   ["grand_duchy_of_luxembourg",500,425,575,120,5,2,"minimal_or_external",4000,["Antwerp (external gateway)","Rotterdam (external gateway)"]],
-  ["beylicate_of_tunis",200,140,260,0,24,8,"minimal_or_external",3500,["La Goulette"]],
+  ["beylicate_of_tunis",925,786,1064,0,24,8,"minimal_or_external",3500,["La Goulette"]],
   ["colony_of_newfoundland",1027,873,1181,0,17,5,"minimal_or_external",2500,["St. John's"]],
   ["costa_rica_1900",388,330,446,0,14,4,"minimal_or_external",2500,["Limon"]],
   ["cshapes_gw_110",88,75,101,0,15,5,"minimal_or_external",2500,["Georgetown"]],

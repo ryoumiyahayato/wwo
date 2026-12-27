@@ -1,0 +1,9 @@
+task_id	reference_period	system	subject	value	unit	scope_zh	printed_page	source
+beylicate_of_tunis	1900_edition	Medjerda	rail	25	kg/m	钢轨。	11	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=21
+beylicate_of_tunis	1900_edition	Medjerda	running_limit	45	km/h	行车速度上限。	12	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=22
+beylicate_of_tunis	1900_edition	Medjerda	fastest_commercial	27	km/h	最快混合列车。	12	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=22
+beylicate_of_tunis	1900_edition	Medjerda	slowest_optional_commercial	20	km/h	最慢加开车。	12	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=22
+beylicate_of_tunis	1900_edition	Bône-Guelma	ordered	6	locomotives	较强机车，未作到货。	12	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=22
+beylicate_of_tunis	1900_edition	metre	rail	20	kg/m	米轨钢轨。	14	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=24
+beylicate_of_tunis	1900_edition	metre	rail_length	9.6	m	轨长。	14	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=24
+beylicate_of_tunis	1900_edition	metre	commercial	25	km/h	客货混合运行约数。	15	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=25

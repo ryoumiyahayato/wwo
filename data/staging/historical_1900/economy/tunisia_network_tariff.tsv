@@ -1,0 +1,13 @@
+task_id	reference_period	system	item	tariff	unit	status	printed_page	source
+beylicate_of_tunis	1900_edition	Medjerda	class_1	0.112	franc/km	applied	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	class_2	0.085	franc/km	applied	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	class_3	0.060	franc/km	applied	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	class_1	0.16	franc/km	ceiling	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	class_2	0.12	franc/km	ceiling	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	class_3	0.08	franc/km	ceiling	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	round_trip	30	percent	discount	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	freight_1	0.24	franc/t_km	contract_before_special_rates	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	freight_2	0.20	franc/t_km	contract_before_special_rates	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	freight_3	0.15	franc/t_km	contract_before_special_rates	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	freight_4	0.12	franc/t_km	contract_before_special_rates	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23
+beylicate_of_tunis	1900_edition	Medjerda	freight_5	0.10	franc/t_km	contract_before_special_rates	13	https://archive.org/download/latunisieagricul02assouoft/latunisieagricul02assouoft.pdf#page=23

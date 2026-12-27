@@ -1,0 +1,11 @@
+task_id	year	route_km	basis	scope_zh	printed_page	source
+beylicate_of_tunis	1880	225	end_of_exercise	不据网长定某站开办日。	409	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=4
+beylicate_of_tunis	1890	260	end_of_exercise	国内合计。	409	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=4
+beylicate_of_tunis	1900	925	end_of_exercise	采用此独立合计作开局邻年近似，表内未细分线路。	409	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=4
+cshapes_gw_615	1900	2948	end_of_exercise	较广统计可能含其他网，未代一般利益铁路。	409	https://www.numdam.org/item/JSFS_1902__43__407_0.pdf#page=4
+cshapes_gw_615	1899	2905	annual_mean	一般利益铁路，与本地六网报告合计一致。	146	https://www.numdam.org/item/JSFS_1902__43__145_0.pdf#page=3
+cshapes_gw_615	1900	2905	annual_mean	一般利益铁路。	146	https://www.numdam.org/item/JSFS_1902__43__145_0.pdf#page=3
+cshapes_gw_615|beylicate_of_tunis	1898	3504	annual_mean	两地合报，1900年4月11日公报口径。	354	https://www.numdam.org/item/JSFS_1900__41__353_0.pdf#page=3
+cshapes_gw_615|beylicate_of_tunis	1899	3589	annual_mean	两地合报，与法国统计年鉴平均数有异。	354	https://www.numdam.org/item/JSFS_1900__41__353_0.pdf#page=3
+cshapes_gw_615|beylicate_of_tunis	1900	3613	annual_mean	两地合报。	354	https://www.numdam.org/item/JSFS_1902__43__354_0.pdf#page=2
+cshapes_gw_615|beylicate_of_tunis	1901	3653	annual_mean	两地合报。	354	https://www.numdam.org/item/JSFS_1902__43__354_0.pdf#page=2
