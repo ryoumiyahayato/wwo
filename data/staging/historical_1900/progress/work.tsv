@@ -2369,3 +2369,37 @@ cshapes_gw_438	军事	部分有据	正在进行	18组织及地方首领辖地、
 cshapes_gw_438	组织	部分有据	正在进行	10机关及临时队、15人、9技术、12节点	organizations/guinea_surveys.json + milestones/guinea_surveys.json	关税警力与驻军分列，边界、工程、邮电与调查保留原时点
 cshapes_gw_438	人物	部分有据	正在进行	10机关及临时队、15人、9技术、12节点	characters/guinea_surveys.json	关税警力与驻军分列，边界、工程、邮电与调查保留原时点
 cshapes_gw_438	科技	部分有据	正在进行	10机关及临时队、15人、9技术、12节点	technology/guinea_surveys.json	关税警力与驻军分列，边界、工程、邮电与调查保留原时点
+cshapes_gw_821	政治	部分有据	正在进行	1895年协定六条、四邦及行政中心，旗年异说	geography/political_review.tsv + geography/flags.tsv + geography/administrative_seats.tsv + geography/malaya_seats_and_districts.tsv	官船旗、总督旗及陆上旗分开，仍待当年图令
+cshapes_gw_821	人口	部分有据	正在进行	经济根及同名区和市镇，四邦分年龄与吉隆坡市人口	population/malaya_population_ledger.tsv + population/malaya_age_sex_1901.tsv + data/world_map/historical/opening_cities_1900.jsonl	共用根按面积分摊，与各地普查范围有别
+cshapes_gw_822	政治	部分有据	正在进行	苏丹与议会、首府与新加坡住所，英文政体名称	geography/political_review.tsv + geography/flags.tsv + geography/administrative_seats.tsv + geography/opening_names_and_relations.tsv + data/world_map/historical/display_names_zh.json	外交、内治分列，1885年原约未取得
+cshapes_gw_822	人口	部分有据	正在进行	经济根及同名区和市镇，首府约数与同期同文地志	population/malaya_population_ledger.tsv + population/johor_estimates.tsv	共用根按面积分摊，与各地普查范围有别
+cshapes_gw_827	政治	部分有据	正在进行	总督、两局及附属地，法院巡回与官旗	geography/political_review.tsv + geography/flags.tsv + geography/administrative_seats.tsv + geography/malaya_seats_and_districts.tsv	官船旗、总督旗及陆上旗分开，仍待当年图令
+cshapes_gw_827	人口	部分有据	正在进行	经济根及同名区和市镇，五分区及两岛年龄性别	population/malaya_population_ledger.tsv + population/malaya_age_sex_1901.tsv	共用根按面积分摊，与各地普查范围有别
+cshapes_gw_780	政治	部分有据	正在进行	同期锡兰英文称谓	geography/opening_names_and_relations.tsv + data/world_map/historical/display_names_zh.json	保留原地理键
+gap:pahang	政治	部分有据	正在进行	地方驻地、特许状或行政机关地方职掌	geography/malaya_seats_and_districts.tsv + geography/administrative_seats.tsv	仅统计范围的记录未作开局实控界线
+gap:pahang	人口	部分有据	正在进行	地方分年龄及男女原报口径	population/malaya_age_sex_1901.tsv	各地流动人口、驻军、未报及年龄档不同
+gap:negeri_sembilan	政治	部分有据	正在进行	地方驻地、特许状或行政机关地方职掌	geography/malaya_seats_and_districts.tsv + geography/administrative_seats.tsv	仅统计范围的记录未作开局实控界线
+gap:negeri_sembilan	人口	部分有据	正在进行	地方分年龄及男女原报口径	population/malaya_age_sex_1901.tsv	各地流动人口、驻军、未报及年龄档不同
+gap:selangor	政治	部分有据	正在进行	地方驻地、特许状或行政机关地方职掌	geography/malaya_seats_and_districts.tsv + geography/administrative_seats.tsv	仅统计范围的记录未作开局实控界线
+gap:selangor	人口	部分有据	正在进行	地方分年龄及男女原报口径	population/malaya_age_sex_1901.tsv	各地流动人口、驻军、未报及年龄档不同
+gap:perak	政治	部分有据	正在进行	地方驻地、特许状或行政机关地方职掌	geography/malaya_seats_and_districts.tsv + geography/administrative_seats.tsv	仅统计范围的记录未作开局实控界线
+gap:perak	人口	部分有据	正在进行	地方分年龄及男女原报口径	population/malaya_age_sex_1901.tsv	各地流动人口、驻军、未报及年龄档不同
+gap:penang	政治	部分有据	正在进行	地方驻地、特许状或行政机关地方职掌	geography/malaya_seats_and_districts.tsv + geography/administrative_seats.tsv	仅统计范围的记录未作开局实控界线
+gap:penang	人口	部分有据	正在进行	地方分年龄及男女原报口径	population/malaya_age_sex_1901.tsv	各地流动人口、驻军、未报及年龄档不同
+gap:dindings	政治	部分有据	正在进行	地方驻地、特许状或行政机关地方职掌	geography/malaya_seats_and_districts.tsv + geography/administrative_seats.tsv	仅统计范围的记录未作开局实控界线
+gap:dindings	人口	部分有据	正在进行	地方分年龄及男女原报口径	population/malaya_age_sex_1901.tsv	各地流动人口、驻军、未报及年龄档不同
+gap:christmas	政治	部分有据	正在进行	地方驻地、特许状或行政机关地方职掌	geography/malaya_seats_and_districts.tsv	仅统计范围的记录未作开局实控界线
+gap:christmas	人口	部分有据	正在进行	地方分年龄及男女原报口径	population/malaya_age_sex_1901.tsv	各地流动人口、驻军、未报及年龄档不同
+gap:cocos	政治	部分有据	正在进行	地方驻地、特许状或行政机关地方职掌	geography/malaya_seats_and_districts.tsv	仅统计范围的记录未作开局实控界线
+gap:cocos	人口	部分有据	正在进行	地方分年龄及男女原报口径	population/malaya_age_sex_1901.tsv	各地流动人口、驻军、未报及年龄档不同
+gap:malacca	政治	部分有据	正在进行	地方驻地、特许状或行政机关地方职掌	geography/malaya_seats_and_districts.tsv	仅统计范围的记录未作开局实控界线
+gap:malacca	人口	部分有据	正在进行	地方分年龄及男女原报口径	population/malaya_age_sex_1901.tsv	各地流动人口、驻军、未报及年龄档不同
+gap:singapore	政治	部分有据	正在进行	地方驻地、特许状或行政机关地方职掌	geography/malaya_seats_and_districts.tsv	仅统计范围的记录未作开局实控界线
+gap:singapore	人口	部分有据	正在进行	地方分年龄及男女原报口径	population/malaya_age_sex_1901.tsv	各地流动人口、驻军、未报及年龄档不同
+united_states_1900	产业	部分有据	正在进行	苏必利尔湖铁矿首运、矿价与货批	industry/us_lake_superior_chronology.tsv + industry/us_lake_superior_output.tsv + data/world_map/historical/district_resources_1900.json	跨州产量和在地开采、首运及年度批次分录
+united_states_1900	资源	部分有据	正在进行	苏必利尔湖铁矿首运、矿价与货批	resources/us_lake_superior_cargo.tsv	跨州产量和在地开采、首运及年度批次分录
+united_states_1900	经济	部分有据	正在进行	苏必利尔湖铁矿首运、矿价与货批	economy/us_lake_superior_ore_prices.tsv	跨州产量和在地开采、首运及年度批次分录
+united_states_1900	交通	部分有据	正在进行	苏必利尔湖铁矿首运、矿价与货批	transport/us_lake_superior_cumulative.tsv + transport/us_lake_superior_early_shipments.tsv + transport/us_lake_superior_lake_freight.tsv + transport/us_lake_superior_mine_shipments.tsv + transport/us_lake_superior_rail_freight.tsv	跨州产量和在地开采、首运及年度批次分录
+cshapes_gw_911	组织	部分有据	正在进行	两局及地方治安官任职和警队、村警、政府船	organizations/british_new_guinea.json + milestones/british_new_guinea.json	默里任西区治安官月份不明，分年留录
+cshapes_gw_911	人物	部分有据	正在进行	两局及地方治安官任职和警队、村警、政府船	characters/british_new_guinea.json + characters/colonial_officeholders.json	默里任西区治安官月份不明，分年留录
+cshapes_gw_911	军事	部分有据	正在进行	两局及地方治安官任职和警队、村警、政府船	military/british_new_guinea.json	默里任西区治安官月份不明，分年留录

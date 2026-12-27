@@ -181,7 +181,7 @@
 {"id":"place:konigsberg","name":"Königsberg","city_id":"reba:chandler:734","coordinates":[20.516667,54.716667],"population":187897}
 {"id":"place:krakow","name":"Krakow","city_id":"reba:chandler:742","coordinates":[19.93658,50.06143],"population":108000}
 {"id":"place:krefeld","name":"Krefeld","city_id":"reba:chandler:745","coordinates":[6.58615,51.33921],"population":106928}
-{"id":"place:kuala_lumpur","name":"Kuala Lumpur","name_zh":"吉隆坡","capital_of":"cshapes_gw_821","coordinates":[101.7,3.16667]}
+{"id":"place:kuala_lumpur","name":"Kuala Lumpur","name_zh":"吉隆坡","capital_of":"cshapes_gw_821","coordinates":[101.7,3.16667],"population":32381}
 {"id":"place:kuching","name":"Kuching","name_zh":"古晋","capital_of":"cshapes_gw_824","coordinates":[110.33,1.52997]}
 {"id":"place:kyoto","name":"Kyoto","city_id":"landscape:kyoto","coordinates":[135.748052,35.031938],"population":353139}
 {"id":"place:la_paz","name":"La Paz","name_zh":"拉巴斯","capital_of":"bolivia_1900","coordinates":[-68.15,-16.5]}

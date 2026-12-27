@@ -284,3 +284,12 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 
 - [种植园表](../data/staging/historical_1900/population/ceylon_estates_q1_1900.tsv)列八个地区的园区泰米尔人口估计和出生死亡。科伦坡一项只计 Avisawella。[27 座城镇](../data/staging/historical_1900/population/ceylon_town_registers_1900.tsv)及[科伦坡九街区](../data/staging/historical_1900/population/ceylon_colombo_wards_1900.tsv)所报人口基期为 1891 年。表 F 和表 G 的科伦坡人口差一人，医院死亡包括外区病人。1900 年季报登记区与 1901 年普查的 20 个区、112 个首领辖区、12,898 个村镇分别统计。[Denham 1911 年普查回顾](https://archive.org/details/b28069365)第 16 页列尼甘布并入科伦坡及 1909 年奇洛并普塔勒姆，东省总部 1870 年由亭可马里移往拜蒂克洛。
 - [1901 年读写表](../data/staging/historical_1900/population/ceylon_literacy_1901.tsv)分列民籍、军人、船上人员及战俘。Denham 第 398–399 页重刊 1901 年二选一问法，须能读且能写任一语言。民籍能读写 773,196，另有军人 2,909、船上 2,468。英语列为其中项。正式 v46 社会分布沿用 3,573,419 人年龄表口径，不含战俘。将各年龄合计的两项比例折到开局人口，不能据此推出成年人识字率。
+
+## 马来亚的驻地、城市及共用人口
+
+[地方名录](../data/staging/historical_1900/geography/malaya_seats_and_districts.tsv)对读 1900 年《东方各埠行名录》、1902 年《马来联邦手册》和 1901 年分区普查。联邦约第 1、3、4、6 条分别说明保护关系、邦际权限、驻扎官制度和各邦原有权限。吉隆坡兼联邦和雪兰莪行政中心，霹雳行政中心太平与江沙王宫分开，彭亨的瓜拉立卑和北根亦分列。森美兰五个行政区与组成邦联的各地首领分开。彭亨在 1900 年名录与 1901 年普查列四区，后出手册分五区。霹雳的 New Territory 只按普查范围收录。
+
+- [城市表](../data/world_map/historical/opening_cities_1900.jsonl)补 `place:kuala_lumpur` 市镇 32,381 人，见 Cd.2660 第 127 页表 3。同名县 77,234 人已含市镇。新加坡市 193,089 人为市政区居民。新山约两万与柔佛全邦约二十万在两本 1900 年书中有同文记载，保留为同一估计。[英文名](../data/world_map/historical/display_names_zh.json)使用 State and Territory of Johore 及 Ceylon，保留地图来源与控制字段。
+- [年龄表](../data/staging/historical_1900/population/malaya_age_sex_1901.tsv)的四邦合计 670,042，未列雪兰莪 1,213 和彭亨 7,340 人。海峡殖民地表 4 年龄底数 556,605，含威省及天定流动男 99 人，但槟榔屿另有 381 人未报年龄。圣诞岛和科科斯另见脚注。八十岁以上总计栏与男女之和有差，保留原印数，不作正式分配。
+- [三地人口对照](../data/staging/historical_1900/population/malaya_population_ledger.tsv)从研究表 `world_accounts.json` 的 `ft_british_malaya` 到[经济表](../data/alpha/historical_world_economy_1900/countries_compact.json)三项 `population_allocations`。研究账户本身标为 `research_only`。[清单](../data/historical_population_1900/runtime-manifest.json)的现行统计分区经 v46、v45、v44 继承 v43，未给这三地另设原报组。年龄和社会资料取当版。[开局读取](../rust/strategic-host/src/formal_population/opening.rs)按经济根重新分摊其下统计分区并重算年龄和社会分布。单增普查分区仍会回到 73,764、1,407,562 与 391,460 三项经济人口。[城市名录读取](../rust/strategic-host/src/world/opening_cities.rs)赋地点人口，不增加所属根人口。
+- 若要改正海峡殖民地人口少于新加坡一市的错配，须先厘清[原重建](https://www.uc3m.es/investigacion/federico-tena-population)的马来亚与暹罗年度边界、柔佛独立估计及共同总量的未分配部分，再连同经济根和旧档人口依据统筹。尚未取得研究附录全文。不采用三地面积倒推市区或按相对人口比例消除差额。

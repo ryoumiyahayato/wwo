@@ -5786,3 +5786,35 @@ cshapes_gw_780	lk_1900_colombo_ward_new_bazaar		place:colombo	ward	New Bazaar	da
 cshapes_gw_780	lk_1900_colombo_ward_maradana		place:colombo	ward	Maradana	data/staging/historical_1900/population/ceylon_colombo_wards_1900.tsv	正在进行
 cshapes_gw_780	lk_1900_colombo_ward_slave_island		place:colombo	ward	Slave Island	data/staging/historical_1900/population/ceylon_colombo_wards_1900.tsv	正在进行
 cshapes_gw_780	lk_1900_colombo_ward_kollupitiya		place:colombo	ward	Kollupitiya	data/staging/historical_1900/population/ceylon_colombo_wards_1900.tsv	正在进行
+cshapes_gw_827	ss_1900_sg			census_territory	Singapore	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_827	ss_1900_malacca			census_territory	Malacca	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_827	ss_1900_penang_island			census_territory	Penang Island	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_827	ss_1900_province_wellesley			census_territory	Province Wellesley	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_827	ss_1900_dindings			census_territory	Dindings	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_827	ss_1900_cocos			census_territory	Cocos or Keeling Islands	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_827	ss_1900_christmas			census_territory	Christmas Island	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_perak_larut		gap:perak	census_district	Larut	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_perak_matang		gap:perak	census_district	Matang	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_perak_selama		gap:perak	census_district	Selama	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_perak_kinta		gap:perak	census_district	Kinta	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_perak_krian		gap:perak	census_district	Krian	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_perak_kuala_kangsar		gap:perak	census_district	Kuala Kangsar	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_perak_lower_perak		gap:perak	census_district	Lower Perak	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_perak_batang_padang		gap:perak	census_district	Batang Padang	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_perak_upper_perak		gap:perak	census_district	Upper Perak	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_perak_new_territory		gap:perak	census_district	New Territory	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_selangor_kuala_lumpur		gap:selangor	census_district	Kuala Lumpur	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_selangor_ulu_selangor		gap:selangor	census_district	Ulu Selangor	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_selangor_klang		gap:selangor	census_district	Klang	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_selangor_kuala_langat		gap:selangor	census_district	Kuala Langat	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_selangor_kuala_selangor		gap:selangor	census_district	Kuala Selangor	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_selangor_ulu_langat		gap:selangor	census_district	Ulu Langat	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_negeri_sembilan_seremban		gap:negeri_sembilan	census_district	Seremban	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_negeri_sembilan_coast		gap:negeri_sembilan	census_district	Coast	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_negeri_sembilan_jelebu		gap:negeri_sembilan	census_district	Jelebu	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_negeri_sembilan_kuala_pilah		gap:negeri_sembilan	census_district	Kuala Pilah	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_negeri_sembilan_tampin		gap:negeri_sembilan	census_district	Tampin	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_pahang_ulu_pahang		gap:pahang	census_district	Ulu Pahang	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_pahang_temerloh		gap:pahang	census_district	Temerloh	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_pahang_pekan		gap:pahang	census_district	Pekan	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
+cshapes_gw_821	fms_1901_pahang_kuantan		gap:pahang	census_district	Kuantan	data/staging/historical_1900/geography/malaya_seats_and_districts.tsv	正在进行
