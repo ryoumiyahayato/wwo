@@ -1,0 +1,174 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "g60": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=77",
+    "g61": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=78",
+    "g114": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=131",
+    "g116": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=133",
+    "g182": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=199",
+    "sak": "https://samilitaryhistory.org/vol113hj.html",
+    "sntf0": "https://web.archive.org/web/20131202233453/http://www.sz.one.un.org/index.php/about-swaziland/media/125-times-of-swaziland-newspaper",
+    "snt": "https://en.wikipedia.org/wiki/Times_of_Swaziland",
+    "g52": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=69",
+    "mmno": "https://no.wikipedia.org/wiki/Malla_Moe",
+    "mmnn": "https://nn.wikipedia.org/wiki/Malla_Moe",
+    "mmdcb": "https://dacb.org/stories/eswatini/moe-malla/"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。商会及金矿公司引用 industry/swaziland_wartime.tsv 同键。特许权票面与实业运营，矿权与场所，报刊与出版者，差会与分站分别记录。",
+  "people": [
+    {
+      "person_id": "person:historical_sz_allister_miller",
+      "name_zh": "阿利斯特·米勒",
+      "name_original": "Allister M. Miller",
+      "opening_office": null,
+      "career_to_opening_zh": "曾任巴伯顿当地报纸编辑、姆班泽尼代理人。1897年创办当地报纸。任斯威士兰公司当地经理、矿业工商会主席。战时经卢邦博前往英国报告公司情况。",
+      "source_ids": [
+        "g60",
+        "g61",
+        "g114",
+        "g116",
+        "g182",
+        "sak",
+        "sntf0",
+        "snt"
+      ],
+      "birth_year": 1864,
+      "death_year": 1951,
+      "aliases": [
+        "A. M. Miller",
+        "Allister Mitchel Miller"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_mining_industrial_commercial_chamber",
+          "title_zh": "主席",
+          "title_original": "chairman"
+        },
+        {
+          "organization_id": "organization:sz_corporation",
+          "title_zh": "当地经理",
+          "title_original": "Swaziland manager"
+        }
+      ],
+      "later_history_zh": "1900年5月8日向皇家殖民学会报告，9月随英方前领事斯穆茨出行任无薪秘书。战时材料另有兄弟 R. P. Miller 与阵亡的 A. J. Miller，均不合并。"
+    },
+    {
+      "person_id": "person:historical_sz_et_mccarthy",
+      "name_zh": "E.T.麦卡锡",
+      "name_original": "E. T. McCarthy",
+      "opening_office": null,
+      "career_to_opening_zh": "皮格斯峰金矿经理。伦敦董事原令留守，麦卡锡自行在巴伯顿购置罐头和帆布，1899年9月关闭矿山并组织车队。",
+      "source_ids": [
+        "sak",
+        "g114"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_piggs_peak_mining_company",
+          "title_zh": "矿场经理",
+          "title_original": "manager"
+        }
+      ],
+      "source_scope_zh": "Jones 注4引其1938年回忆录印136至139。"
+    },
+    {
+      "person_id": "person:historical_sz_david_forbes_jr",
+      "name_zh": "小戴维·福布斯",
+      "name_original": "David Forbes Junior",
+      "opening_office": null,
+      "career_to_opening_zh": "来自阿姆斯特丹附近的阿索尔。曾在1884年随民团出征。1899年照看家族低地煤矿，接征召令后关矿，转入葡属地。",
+      "source_ids": [
+        "sak"
+      ],
+      "related_organization_ids": [
+        "organization:sz_forbes_lowveld_coal"
+      ],
+      "related_person_ids": [
+        "person:historical_sz_james_forbes"
+      ]
+    },
+    {
+      "person_id": "person:historical_sz_james_forbes",
+      "name_zh": "詹姆斯·福布斯",
+      "name_original": "James Forbes",
+      "opening_office": null,
+      "career_to_opening_zh": "小戴维的兄弟，战时受托带四车煤到葡属莫桑比克 Pessene。未与早年在新苏格兰地区取得特许权的同名开拓者合并。",
+      "source_ids": [
+        "sak",
+        "g52"
+      ],
+      "related_organization_ids": [
+        "organization:sz_forbes_lowveld_coal"
+      ]
+    },
+    {
+      "person_id": "person:historical_sz_fa_goulding",
+      "name_zh": "F.A.古尔丁",
+      "name_original": "F. A. Goulding",
+      "opening_office": null,
+      "career_to_opening_zh": "照管福布斯里夫矿区财产，被捕并在比勒陀利亚拘留，1899年11月19日到达洛伦索马贵斯。",
+      "source_ids": [
+        "sak"
+      ],
+      "related_organization_ids": [
+        "organization:sz_forbes_reef"
+      ]
+    },
+    {
+      "person_id": "person:historical_sz_malla_moe",
+      "name_zh": "马拉·莫",
+      "name_original": "Petra Malena Moe",
+      "opening_office": {
+        "organization_id": "organization:sz_bethel",
+        "title_zh": "传教士",
+        "title_original": "missionary"
+      },
+      "career_to_opening_zh": "生于挪威哈夫斯洛莫农场，父母去世后与妹妹移居芝加哥。1891年参加弗兰松的聚会，后受两周训练。1892年受差派，在纳塔尔学习语言，1890年代中期到斯威士兰，建立贝特尔站，兼事教学与传教。",
+      "source_ids": [
+        "mmno",
+        "mmnn",
+        "mmdcb",
+        "sak"
+      ],
+      "aliases": [
+        "Malla Moe"
+      ],
+      "birth_date": "1863-09-12",
+      "death_date": "1953-10-16",
+      "later_history_zh": "1900年初被迫离站，后获准返回。1903年有人接替后得以回美国。"
+    },
+    {
+      "person_id": "person:historical_sz_wf_dawson",
+      "name_zh": "W.F.道森",
+      "name_original": "W. F. Dawson",
+      "opening_office": null,
+      "career_to_opening_zh": "战时携妻从布隆古站出发，转往祖鲁兰。未据同属一个差会将其接管贝特尔站的职务提前。",
+      "source_ids": [
+        "sak"
+      ],
+      "related_organization_ids": [
+        "organization:sz_bulungu"
+      ],
+      "later_history_zh": "1903年到贝特尔站接任。"
+    },
+    {
+      "person_id": "person:historical_sz_f_dlamini",
+      "name_zh": "F.德拉米尼",
+      "name_original": "F. Dlamini",
+      "opening_office": null,
+      "career_to_opening_zh": "乌苏图站教理教师，战时与妻一同受托照管该站。",
+      "source_ids": [
+        "sak"
+      ],
+      "earlier_offices": [
+        {
+          "organization_id": "organization:sz_usutu",
+          "title_zh": "教理教师",
+          "title_original": "catechist"
+        }
+      ]
+    }
+  ]
+}

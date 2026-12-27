@@ -1,0 +1,43 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "sak": "https://samilitaryhistory.org/vol113hj.html"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。商会及金矿公司引用 industry/swaziland_wartime.tsv 同键。特许权票面与实业运营，矿权与场所，报刊与出版者，差会与分站分别记录。",
+  "records": [
+    {
+      "record_id": "technology:sz_piggs_route",
+      "name_zh": "金矿物资的铁路与车运衔接",
+      "date": "before_1899-09-28",
+      "stage": "operational_transport",
+      "organization_ids": [
+        "organization:sz_piggs_peak_mining_company"
+      ],
+      "scope_zh": "平时经科马蒂普特铁路转畜力车运。撤离前改从巴伯顿雇驴挽车直送准备物资，不能据此记铁路直达矿山。",
+      "source_ids": [
+        "sak"
+      ],
+      "person_ids": [
+        "person:historical_sz_et_mccarthy"
+      ]
+    },
+    {
+      "record_id": "technology:sz_schwab_route",
+      "name_zh": "商行货物的港铁与畜力车联运",
+      "date": "1899_wartime",
+      "stage": "operational_transport",
+      "organization_ids": [
+        "organization:sz_schwab_bremersdorp"
+      ],
+      "scope_zh": "斯图尔特从洛伦索马贵斯经铁路将货物运至科马蒂普特，再由共和国警员护送车队往布雷默斯多普。",
+      "source_ids": [
+        "sak"
+      ],
+      "person_ids": [
+        "person:historical_sz_vm_stewart"
+      ]
+    }
+  ]
+}

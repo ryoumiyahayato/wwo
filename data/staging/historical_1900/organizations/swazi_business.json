@@ -1,0 +1,176 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "g51": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=68",
+    "g52": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=69",
+    "g116": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=133",
+    "sak": "https://samilitaryhistory.org/vol113hj.html",
+    "g114": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=131",
+    "sntf0": "https://web.archive.org/web/20131202233453/http://www.sz.one.un.org/index.php/about-swaziland/media/125-times-of-swaziland-newspaper",
+    "snt": "https://en.wikipedia.org/wiki/Times_of_Swaziland",
+    "g115": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=132",
+    "mmdcb": "https://dacb.org/stories/eswatini/moe-malla/",
+    "mmno": "https://no.wikipedia.org/wiki/Malla_Moe"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。商会及金矿公司引用 industry/swaziland_wartime.tsv 同键。特许权票面与实业运营，矿权与场所，报刊与出版者，差会与分站分别记录。",
+  "organizations": [
+    {
+      "organization_id": "organization:sz_corporation",
+      "name_zh": "斯威士兰公司",
+      "name_original": "Swaziland Corporation, Limited",
+      "kind": "concession_company",
+      "source_ids": [
+        "g51",
+        "g52",
+        "g116",
+        "sak"
+      ],
+      "scope_zh": "承接乌姆班迪内辛迪加在斯威士兰的权益。名义资本三十万英镑，与地方实际投资额有别。战前及战时在伦敦有董事。",
+      "local_manager_id": "person:historical_sz_allister_miller",
+      "rights_from": "organization:sz_umbandine_syndicate"
+    },
+    {
+      "organization_id": "organization:sz_umbandine_syndicate",
+      "name_zh": "乌姆班迪内斯威士兰特许权辛迪加",
+      "name_original": "Umbandine Swaziland Concession Syndicate",
+      "kind": "concession_company",
+      "source_ids": [
+        "g51",
+        "g52"
+      ],
+      "scope_zh": "1891年6月29日在伦敦注册，股本五万英镑。取得共十五项完整或部分权益，其后转让给斯威士兰公司。",
+      "status": "historical_predecessor"
+    },
+    {
+      "organization_id": "organization:sz_piggs_peak_mining_company",
+      "name_zh": "皮格斯峰矿业公司",
+      "name_original": "Piggs Peak Mining Company",
+      "kind": "gold_mining_company",
+      "source_ids": [
+        "g114",
+        "sak"
+      ],
+      "scope_zh": "董事在伦敦。经理麦卡锡组织金矿停工撤离。事后仍留守的人员包括一名负责氰化业务的主管，不能由职称推断机器数量或元旦仍在生产。",
+      "local_manager_id": "person:historical_sz_et_mccarthy",
+      "status": "shutdown_1899"
+    },
+    {
+      "organization_id": "organization:sz_mining_industrial_commercial_chamber",
+      "name_zh": "斯威士兰矿业工商会",
+      "name_original": "Swaziland Mining, Industrial and Commercial Chamber",
+      "kind": "trade_association",
+      "source_ids": [
+        "g114"
+      ],
+      "scope_zh": "战前特许经营者担心行政并轨时利益无人代表，组织商会，约四十名成员在当地投资。",
+      "chair_id": "person:historical_sz_allister_miller"
+    },
+    {
+      "organization_id": "organization:sz_times",
+      "name_zh": "斯威士兰时报",
+      "name_original": "The Times of Swaziland",
+      "kind": "newspaper",
+      "source_ids": [
+        "sntf0",
+        "snt",
+        "g115",
+        "sak"
+      ],
+      "scope_zh": "1897年米勒创办，1899年10月7日停刊。Jones 撤离一节用 Swazieland 拼法。",
+      "founder_id": "person:historical_sz_allister_miller",
+      "status": "suspended"
+    },
+    {
+      "organization_id": "organization:sz_schwab",
+      "name_zh": "施瓦布商行",
+      "name_original": "Schwab & Co.",
+      "kind": "trading_company",
+      "source_ids": [
+        "sak",
+        "g52"
+      ],
+      "scope_zh": "布雷默斯多普设分号。Gillis 记古斯塔夫·施瓦布个人早年免税权，未推定商行仍享同一税制。"
+    },
+    {
+      "organization_id": "organization:sz_schwab_bremersdorp",
+      "name_zh": "施瓦布商行布雷默斯多普分号",
+      "name_original": "Schwab & Co., Bremersdorp branch",
+      "kind": "merchant_branch",
+      "source_ids": [
+        "sak"
+      ],
+      "scope_zh": "撤离后继续经科马蒂普特转运货物，经理兼向布尔官署通报当地情况。",
+      "parent_organization_id": "organization:sz_schwab",
+      "manager_id": "person:historical_sz_vm_stewart"
+    },
+    {
+      "organization_id": "organization:sz_scandinavian_alliance",
+      "name_zh": "斯堪的纳维亚联合差会",
+      "name_original": "Scandinavian Alliance Mission",
+      "kind": "mission_society",
+      "source_ids": [
+        "sak",
+        "mmdcb",
+        "mmno"
+      ],
+      "scope_zh": "弗兰松组织的差会，向非洲派遣传教人员。战时布隆古与贝特尔两站人员去留有别。"
+    },
+    {
+      "organization_id": "organization:sz_bethel",
+      "name_zh": "贝特尔传教站",
+      "name_original": "Bethel Mission Station",
+      "kind": "mission_station",
+      "source_ids": [
+        "mmdcb",
+        "sak"
+      ],
+      "scope_zh": "马拉·莫在斯威士兰南部建立的活动基地。传记与战时记述所举邻近地名不同，未据今址指定坐标。",
+      "parent_organization_id": "organization:sz_scandinavian_alliance",
+      "founder_id": "person:historical_sz_malla_moe"
+    },
+    {
+      "organization_id": "organization:sz_bulungu",
+      "name_zh": "布隆古传教站",
+      "name_original": "Scandinavian Alliance Mission at Bulungu",
+      "kind": "mission_station",
+      "source_ids": [
+        "sak"
+      ],
+      "scope_zh": "道森夫妇离站南下并托人知会贝特尔站，消息未能送到。",
+      "parent_organization_id": "organization:sz_scandinavian_alliance"
+    },
+    {
+      "organization_id": "organization:sz_usutu",
+      "name_zh": "乌苏图传教站",
+      "name_original": "Usutu Mission",
+      "kind": "mission_station",
+      "source_ids": [
+        "sak"
+      ],
+      "scope_zh": "圣公会传教站。斯温纳顿夫妇离站时交由当地教理教师德拉米尼及其妻照管。"
+    },
+    {
+      "organization_id": "organization:sz_forbes_lowveld_coal",
+      "name_zh": "福布斯家族低地煤矿",
+      "name_original": "Forbes family coal mine in the lowveld",
+      "kind": "mine_site",
+      "source_ids": [
+        "sak"
+      ],
+      "scope_zh": "由小戴维·福布斯照管，战时结薪关矿，兄弟转往葡属地。未将家族金矿特许权并入。"
+    },
+    {
+      "organization_id": "organization:sz_forbes_reef",
+      "name_zh": "福布斯里夫矿区",
+      "name_original": "Forbes’ Reef",
+      "kind": "mine_site",
+      "source_ids": [
+        "sak",
+        "g52"
+      ],
+      "scope_zh": "古尔丁照看矿产后被捕。矿址与福布斯家族另营低地煤矿分列，未据姓氏合并矿权。"
+    }
+  ]
+}

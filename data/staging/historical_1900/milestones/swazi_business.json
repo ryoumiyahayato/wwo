@@ -1,0 +1,108 @@
+{
+  "reference_date": "1900-01-01",
+  "use": "historical_reference_only",
+  "task_id": "cshapes_gw_572",
+  "sources": {
+    "g51": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=68",
+    "g52": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=69",
+    "sntf0": "https://web.archive.org/web/20131202233453/http://www.sz.one.un.org/index.php/about-swaziland/media/125-times-of-swaziland-newspaper",
+    "sak": "https://samilitaryhistory.org/vol113hj.html",
+    "g114": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=131",
+    "g115": "https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=132"
+  },
+  "reference_scope_zh": "g 加印页指 Gillis《The Kingdom of Swaziland》。sak 为 Huw M Jones 在南非军事史学会刊发表的战时研究。商会及金矿公司引用 industry/swaziland_wartime.tsv 同键。特许权票面与实业运营，矿权与场所，报刊与出版者，差会与分站分别记录。",
+  "records": [
+    {
+      "record_id": "history:sz_syndicate",
+      "name_zh": "伦敦辛迪加成立",
+      "date": "1891-06-29",
+      "organization_ids": [
+        "organization:sz_umbandine_syndicate"
+      ],
+      "scope_zh": "吸收较早的两千英镑小辛迪加。十五项特许权益为后来累计，并非注册日持有数。",
+      "source_ids": [
+        "g51",
+        "g52"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:sz_paper",
+      "name_zh": "米勒办报",
+      "date": "1897",
+      "organization_ids": [
+        "organization:sz_times"
+      ],
+      "scope_zh": "报纸最初在后来的曼齐尼出版，战前地名布雷默斯多普。",
+      "source_ids": [
+        "sntf0",
+        "sak"
+      ],
+      "person_ids": [
+        "person:historical_sz_allister_miller"
+      ]
+    },
+    {
+      "record_id": "history:sz_pigg_shutdown",
+      "name_zh": "皮格斯峰金矿停工撤离",
+      "date": "1899-09-28",
+      "organization_ids": [
+        "organization:sz_piggs_peak_mining_company"
+      ],
+      "scope_zh": "当夜关矿结薪，74人启程往德拉戈阿湾。准备20车、400挽牛和45匹马。车队包括家属，不能当作在册矿工总数。",
+      "source_ids": [
+        "sak",
+        "g114"
+      ],
+      "person_ids": [
+        "person:historical_sz_et_mccarthy"
+      ]
+    },
+    {
+      "record_id": "history:sz_coal_shutdown",
+      "name_zh": "低地煤矿结薪停工",
+      "date": "1899-10",
+      "organization_ids": [
+        "organization:sz_forbes_lowveld_coal"
+      ],
+      "scope_zh": "小戴维·福布斯获征召后关矿并离境，未由征召记录确认参战。",
+      "source_ids": [
+        "sak"
+      ],
+      "person_ids": [
+        "person:historical_sz_david_forbes_jr"
+      ]
+    },
+    {
+      "record_id": "history:sz_paper_suspension",
+      "name_zh": "斯威士兰时报停刊",
+      "date": "1899-10-07",
+      "organization_ids": [
+        "organization:sz_times"
+      ],
+      "scope_zh": "最后一期发行日。联合国驻地媒体简介还称战争期间印机受损，未记机器损坏日期。",
+      "source_ids": [
+        "g115",
+        "sak",
+        "sntf0"
+      ],
+      "person_ids": []
+    },
+    {
+      "record_id": "history:sz_miller_lecture",
+      "name_zh": "米勒报告当地开发情况",
+      "date": "1900-05-08",
+      "organization_ids": [
+        "organization:sz_corporation"
+      ],
+      "scope_zh": "伦敦皇家殖民学会会议上介绍公司经营与当地资源。",
+      "source_ids": [
+        "sak"
+      ],
+      "person_ids": [
+        "person:historical_sz_allister_miller"
+      ],
+      "after_opening": true
+    }
+  ]
+}

@@ -679,3 +679,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 `swazi_offices.json` 五表增7个组织键、8份人物档案、6事件、6军警记录、1项机枪使用证据。累计1336键，主体733、附属与场所513、其他90。人物835，技术499，事件490，军事284。
 
 [1900年哥达印1090](https://archive.org/details/almanachdegotha00unse_81/page/n1127/mode/1up)仍列布努及战前职官，[Jones](https://samilitaryhistory.org/vol113hj.html)载1899年10月3日官署停办和4日撤离通告。将驻地专员署、法院、警队和共和国民团列主体，邮电处、英方领事馆及边区交战警站列分支。后者仅据交战地关联。英国领事 Johannes Smuts 与共和国国家检察长 Jan Smuts 各有其人。1898年警队扩员、1899年演练和战时民团人数各有时点，未推算元旦兵额。
+
+### C76　斯威士兰矿商、报刊和传教站
+
+`swazi_business.json` 组织、人物、里程碑、技术四表增6个主体、6个分支或场所、1报刊、8档、6事件、2项运输实务。累计1349键，主体739、附属与场所519、其他91。人物843，技术501，事件496，军事284。
+
+复用工业表皮格斯峰公司、矿业工商会两键。[特许权变动](https://sahistory.org.za/sites/default/files/archive-files/d._hugh_gillis_the_kingdom_of_swaziland_studiesbook4you.pdf#page=68)与生产经营分别处理。[Jones 第2节](https://samilitaryhistory.org/vol113hj.html)记录车队人数及备车、牲畜，不能折作雇员或机具。报纸依[驻地媒体介绍](https://web.archive.org/web/20131202233453/http://www.sz.one.un.org/index.php/about-swaziland/media/125-times-of-swaziland-newspaper)与撤离材料分建刊、停刊。[马拉·莫](https://dacb.org/stories/eswatini/moe-malla/)按在任地与离站期处理。
