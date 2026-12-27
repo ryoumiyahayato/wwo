@@ -1,0 +1,147 @@
+task_id	subregion_id	名录分区	上级或联系点	地名	别称	类别	时点	来源	定位	说明
+cshapes_gw_470	place:duala	km_bezirk_kamerun	km_bezirk_kamerun	Kamerun	Kamerunstadt	Sitz der Regierung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n106/mode/1up	Fitzner p.94	政府驻地，六村另见四区表
+cshapes_gw_470	km_fitzner_002	km_bezirk_kamerun	km_bezirk_kamerun	Bonewonda		Dualladorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	列有货栈分支
+cshapes_gw_470	km_fitzner_003	km_bezirk_kamerun	km_bezirk_kamerun	Bonamusadi		Dualladorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	列有货栈分支
+cshapes_gw_470	km_fitzner_004	km_bezirk_kamerun	km_bezirk_kamerun	Bonangang		Dualladorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	列有货栈分支
+cshapes_gw_470	km_fitzner_005	km_bezirk_kamerun	km_bezirk_kamerun	Bonendale		Dualladorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	列有货栈分支
+cshapes_gw_470	km_fitzner_006	km_bezirk_kamerun	km_bezirk_kamerun	Bonambasi		Dualladorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	列有货栈分支
+cshapes_gw_470	km_fitzner_007	km_bezirk_kamerun	km_bezirk_kamerun	Bonebeike		Dualladorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	列有货栈分支
+cshapes_gw_470	km_fitzner_008	km_bezirk_kamerun	km_bezirk_kamerun	Bonangando		Dualladorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	列有货栈分支
+cshapes_gw_470	km_fitzner_009	km_bezirk_kamerun	km_bezirk_kamerun	Bonadimoto		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_010	km_bezirk_kamerun	km_bezirk_kamerun	Ndokobe		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_011	km_bezirk_kamerun	km_bezirk_kamerun	Lokobaba		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_012	km_bezirk_kamerun	km_bezirk_kamerun	Manjokwa		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_013	km_bezirk_kamerun	km_bezirk_kamerun	Ndokopasi		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_014	km_bezirk_kamerun	km_bezirk_kamerun	Ndokoti		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_015	km_bezirk_kamerun	km_bezirk_kamerun	Lopum		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_016	km_bezirk_kamerun	km_bezirk_kamerun	Logbesu		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_017	km_bezirk_kamerun	km_bezirk_kamerun	Ndokobong		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_018	km_bezirk_kamerun	km_bezirk_kamerun	Ndokobati		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_019	km_bezirk_kamerun	km_bezirk_kamerun	Banadiwondi		Bassadorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	与河口商行直接往来
+cshapes_gw_470	km_fitzner_020	km_bezirk_kamerun	km_bezirk_kamerun	Mangamba		Siedelung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	Abo河中游，巴塞尔会站1889年设
+cshapes_gw_470	km_fitzner_021	km_bezirk_kamerun	km_fitzner_020	Bonayan		Dorfteil	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	另有未具名传教院落
+cshapes_gw_470	km_fitzner_022	km_bezirk_kamerun	km_fitzner_020	Bonambule		Dorfteil	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	另有未具名传教院落
+cshapes_gw_470	km_fitzner_023	km_bezirk_kamerun	km_fitzner_020	Sigatutu		Dorfteil	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	另有未具名传教院落
+cshapes_gw_470	km_fitzner_024	km_bezirk_kamerun	km_fitzner_020	Bonakwasi		Dorfteil	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n110/mode/1up	Fitzner p.98	另有未具名传教院落
+cshapes_gw_470	km_fitzner_025	km_bezirk_kamerun	km_fitzner_020	Kunang		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_026	km_bezirk_kamerun	km_fitzner_020	Besunkang		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470		km_bezirk_kamerun	km_fitzner_020	Mbombo		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，与Mungo沿岸本站异同待考
+cshapes_gw_470	km_fitzner_028	km_bezirk_kamerun	km_fitzner_020	Kolomban		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_029	km_bezirk_kamerun	km_fitzner_020	Baiseng Mpobo		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_030	km_bezirk_kamerun	km_fitzner_020	Londo		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_031	km_bezirk_kamerun	km_fitzner_020	Bakomba Susa		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_032	km_bezirk_kamerun	km_fitzner_020	Bayong		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_033	km_bezirk_kamerun	km_fitzner_020	Kaki		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_034	km_bezirk_kamerun	km_fitzner_020	Makemba		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_035	km_bezirk_kamerun	km_fitzner_020	Yabea		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_036	km_bezirk_kamerun	km_fitzner_020	Koki		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_037	km_bezirk_kamerun	km_fitzner_020	Fiko		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470		km_bezirk_kamerun	km_fitzner_020	Bonaku		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，与首府Akwadorf别名同形，尚未辨别
+cshapes_gw_470	km_fitzner_039	km_bezirk_kamerun	km_fitzner_020	Ndulu-Bwapaki		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_040	km_bezirk_kamerun	km_fitzner_020	Susa		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_041	km_bezirk_kamerun	km_fitzner_020	Nkom		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Abo，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_042	km_bezirk_kamerun	km_fitzner_020	Boneko		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_043	km_bezirk_kamerun	km_fitzner_020	Ngombe		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_044	km_bezirk_kamerun	km_fitzner_020	Bonamakong		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_045	km_bezirk_kamerun	km_fitzner_020	Bonjo		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_046	km_bezirk_kamerun	km_fitzner_020	Munjamusadi		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_047	km_bezirk_kamerun	km_fitzner_020	Mutimbilembe		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_048	km_bezirk_kamerun	km_fitzner_020	Bonabeloke		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_049	km_bezirk_kamerun	km_fitzner_020	Bonanjoa		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_050	km_bezirk_kamerun	km_fitzner_020	Bwene		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_051	km_bezirk_kamerun	km_fitzner_020	Bosua		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_006	km_bezirk_kamerun	km_fitzner_020	Bonambasi		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，与同名村只计一次
+cshapes_gw_470	km_fitzner_053	km_bezirk_kamerun	km_fitzner_020	Bonanyamsi		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_054	km_bezirk_kamerun	km_fitzner_020	Bonanjeng		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Wuri，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_055	km_bezirk_kamerun	km_fitzner_020	Njanga		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Mabombe，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_056	km_bezirk_kamerun	km_fitzner_020	Lamba		Außenstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n111/mode/1up	Fitzner p.99	Ndogeripenda，挂靠传教站，不是行政隶属
+cshapes_gw_470	km_fitzner_057	km_bezirk_kamerun	km_bezirk_kamerun	Mbombo	Bombe	Mission	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n112/mode/1up	Fitzner p.100	Mungo河畔，1897年设
+cshapes_gw_470	km_fitzner_058	km_bezirk_kamerun	km_bezirk_kamerun	Budiman		Handelsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n112/mode/1up	Fitzner p.100	
+cshapes_gw_470	km_fitzner_059	km_bezirk_kamerun	km_bezirk_kamerun	Wuri		Handelsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n112/mode/1up	Fitzner p.100	
+cshapes_gw_470	km_fitzner_060	km_bezirk_kamerun	km_bezirk_kamerun	Jabassi		Handelsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n112/mode/1up	Fitzner p.100	
+cshapes_gw_470	km_fitzner_061	km_bezirk_kamerun	km_bezirk_kamerun	Mundame		Handelsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n112/mode/1up	Fitzner p.100	
+cshapes_gw_470	km_fitzner_062	km_bezirk_kamerun	km_bezirk_kamerun	Mungo		Handelsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n112/mode/1up	Fitzner p.100	
+cshapes_gw_470	km_fitzner_063	km_bezirk_kamerun	km_bezirk_kamerun	Johann-Albrechts-Höhe		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n112/mode/1up	Fitzner p.100	Elefanten-See，与旧Barombi站分列
+cshapes_gw_470	km_fitzner_064	km_bezirk_kamerun	km_bezirk_kamerun	Nyasoso		Mission	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n112/mode/1up	Fitzner p.100	1895年末设站见p.101
+cshapes_gw_470		km_bezirk_kamerun	km_bezirk_kamerun	Tinto-Station		ehemalige Station	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n114/mode/1up	Fitzner p.102	1893年撤销，不计现辖站
+cshapes_gw_470		km_bezirk_kamerun	km_bezirk_kamerun	Baliburg		ehemalige Station	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n114/mode/1up	Fitzner p.102	1889年1月设，1892年撤销，距Balidorf步行15分钟
+cshapes_gw_470	km_fitzner_067	km_bezirk_kamerun	km_bezirk_kamerun	Balidorf		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n114/mode/1up	Fitzner p.102	Garega驻地，原报村落位于与旧站相对的山丘上
+cshapes_gw_470	km_fitzner_068	km_bezirk_edea	km_bezirk_edea	Edea		Hauptort	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n114/mode/1up	Fitzner p.102	1891年11月设站，1897年升区署
+cshapes_gw_470	km_fitzner_069	km_bezirk_edea	km_bezirk_edea	Ndogotunda		Umschlagstelle	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n115/mode/1up	Fitzner p.103	枯水季在Kwakwa出口换运
+cshapes_gw_470	km_fitzner_070	km_bezirk_edea	km_bezirk_edea	Pungo Sungo		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n115/mode/1up	Fitzner p.103	左岸，正对Marienberg
+cshapes_gw_470	km_fitzner_071	km_bezirk_edea	km_bezirk_edea	Marienberg	Tokodorf	Mission	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n116/mode/1up	Fitzner p.104	1890年11月设，Bona Ngango村附近
+cshapes_gw_470	km_fitzner_072	km_bezirk_edea	km_bezirk_edea	Bona Ngango		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n116/mode/1up	Fitzner p.104	右岸传教站附近
+cshapes_gw_470	km_fitzner_073	km_bezirk_edea	km_bezirk_edea	Lobethal		Mission	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n116/mode/1up	Fitzner p.104	1891年设站
+cshapes_gw_470	km_fitzner_074	km_bezirk_edea	km_bezirk_edea	Ndogominyi		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n116/mode/1up	Fitzner p.104	距Lobethal约200米
+cshapes_gw_470	km_fitzner_075	km_bezirk_edea	km_bezirk_edea	Malimba		Handelsniederlassung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n117/mode/1up	Fitzner p.105	Bungo汊道左岸
+cshapes_gw_470	km_fitzner_076	km_bezirk_victoria	km_bezirk_victoria	Victoria		Bezirksamt	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n117/mode/1up	Fitzner p.105	港埠、政府学校及医院
+cshapes_gw_470	km_fitzner_077	km_bezirk_victoria	km_bezirk_victoria	Kriegsschiffhafen		Hauptpflanzung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n119/mode/1up	Fitzner p.107	Bimbia三经营区之首
+cshapes_gw_470	km_fitzner_078	km_bezirk_victoria	km_bezirk_victoria	N’Bamba		Wirtschaftsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n119/mode/1up	Fitzner p.107	Bimbia园地经营区
+cshapes_gw_470	km_fitzner_079	km_bezirk_victoria	km_bezirk_victoria	Wasserfall		Wirtschaftsbezirk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n119/mode/1up	Fitzner p.107	Bimbia园地经营区。与Lobedorf异地
+cshapes_gw_470	km_fitzner_080	km_bezirk_victoria	km_bezirk_victoria	Bimbia		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	
+cshapes_gw_470	km_fitzner_081	km_bezirk_victoria	km_bezirk_victoria	Mondoleh		Insel	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	疗养院及传教站
+cshapes_gw_470	km_fitzner_082	km_bezirk_victoria	km_bezirk_victoria	Moliwe-Pflanzung		Pflanzung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	
+cshapes_gw_470	km_fitzner_083	km_bezirk_victoria	km_fitzner_082	Buenga		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	位于公司土地之内，不作行政隶属
+cshapes_gw_470	km_fitzner_084	km_bezirk_victoria	km_fitzner_082	Bonyo		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	位于公司土地之内，不作行政隶属
+cshapes_gw_470	km_fitzner_085	km_bezirk_victoria	km_fitzner_082	Dibanda		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	位于公司土地之内，不作行政隶属
+cshapes_gw_470	km_fitzner_086	km_bezirk_victoria	km_fitzner_082	Mpundu		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	位于公司土地之内，不作行政隶属
+cshapes_gw_470	km_fitzner_087	km_bezirk_victoria	km_bezirk_victoria	Lisoka		Häuptlingssitz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	种植区与其中同名首领驻地不重复列
+cshapes_gw_470	km_fitzner_088	km_bezirk_victoria	km_fitzner_087	Etona		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	同种植区，非行政隶属
+cshapes_gw_470	km_fitzner_089	km_bezirk_victoria	km_fitzner_087	Wotome		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	同种植区，非行政隶属
+cshapes_gw_470	km_fitzner_090	km_bezirk_victoria	km_fitzner_087	Matango		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	同种植区，非行政隶属
+cshapes_gw_470	km_fitzner_091	km_bezirk_victoria	km_fitzner_087	Maomu		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	同种植区，非行政隶属
+cshapes_gw_470	km_fitzner_092	km_bezirk_victoria	km_fitzner_087	Muea		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	同种植区，非行政隶属
+cshapes_gw_470	km_fitzner_093	km_bezirk_victoria	km_bezirk_victoria	Soppo		Pflanzung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n121/mode/1up	Fitzner p.109	
+cshapes_gw_470	km_fitzner_094	km_bezirk_victoria	km_bezirk_victoria	Buea		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n122/mode/1up	Fitzner p.110	1894年末设，原村居民被迫迁离，1898年12月再遭驱逐
+cshapes_gw_470	km_fitzner_095	km_bezirk_victoria	km_fitzner_094	Ober-Buea		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n122/mode/1up	Fitzner p.110	山坡三处
+cshapes_gw_470	km_fitzner_096	km_bezirk_victoria	km_fitzner_094	Mittel-Buea		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n122/mode/1up	Fitzner p.110	山坡三处
+cshapes_gw_470	km_fitzner_097	km_bezirk_victoria	km_fitzner_094	Unter-Buea		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n122/mode/1up	Fitzner p.110	山坡三处
+cshapes_gw_470	km_fitzner_098	km_bezirk_victoria	km_bezirk_victoria	Buea-Pflanzung		Kakaopflanzung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n123/mode/1up	Fitzner p.111	据种植地列点，与同名聚落分开
+cshapes_gw_470	km_fitzner_099	km_bezirk_victoria	km_bezirk_victoria	Buana-Pflanzung		Kakaopflanzung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n123/mode/1up	Fitzner p.111	据种植地列点，与同名聚落分开
+cshapes_gw_470	km_fitzner_100	km_bezirk_victoria	km_bezirk_victoria	Limbe-Pflanzung		Kakaopflanzung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n123/mode/1up	Fitzner p.111	据种植地列点，与同名聚落分开
+cshapes_gw_470	km_fitzner_101	km_bezirk_victoria	km_bezirk_victoria	Victoria-Pflanzung		Kakaopflanzung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n123/mode/1up	Fitzner p.111	据种植地列点，与同名聚落分开
+cshapes_gw_470	km_fitzner_102	km_bezirk_victoria	km_bezirk_victoria	Engelberg		Mission	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n123/mode/1up	Fitzner p.111	Bonjongo附近，1894年设
+cshapes_gw_470	km_fitzner_103	km_bezirk_victoria	km_bezirk_victoria	Mapanya		Erholungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n123/mode/1up	Fitzner p.111	1897年设
+cshapes_gw_470	km_fitzner_104	km_bezirk_victoria	km_bezirk_victoria	Ngeme		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n124/mode/1up	Fitzner p.112	
+cshapes_gw_470	km_fitzner_105	km_bezirk_victoria	km_bezirk_victoria	Debundscha	Dibundja	Kakaopflanzung	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n124/mode/1up	Fitzner p.112	
+cshapes_gw_470	km_fitzner_106	km_bezirk_victoria	km_bezirk_victoria	Bibundi		Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n124/mode/1up	Fitzner p.112	种植园主站
+cshapes_gw_470	km_fitzner_107	km_bezirk_victoria	km_fitzner_106	Isongo		Vorwerk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n124/mode/1up	Fitzner p.112	附属经营点
+cshapes_gw_470	km_fitzner_108	km_bezirk_victoria	km_fitzner_106	Mokundange		Vorwerk	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n124/mode/1up	Fitzner p.112	附属经营点
+cshapes_gw_470	km_fitzner_109	km_bezirk_victoria	km_bezirk_victoria	Balundu		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n124/mode/1up	Fitzner p.112	
+cshapes_gw_470	km_fitzner_110	km_bezirk_victoria	km_bezirk_victoria	Bonge		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n124/mode/1up	Fitzner p.112	
+cshapes_gw_470	km_fitzner_111	km_bezirk_victoria	km_bezirk_victoria	Beninga		Ortschaft	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n124/mode/1up	Fitzner p.112	
+cshapes_gw_470	km_fitzner_112	km_bezirk_victoria	km_bezirk_victoria	Bavo		Ort	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n125/mode/1up	Fitzner p.113	
+cshapes_gw_470		km_bezirk_victoria	km_bezirk_victoria	Lobe	Ndobe	Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n125/mode/1up	Fitzner p.113	1893年11月设，原书称暂撤，不推为元旦在职站
+cshapes_gw_470	km_fitzner_114	km_bezirk_victoria	km_bezirk_victoria	Rio del Rey		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n125/mode/1up	Fitzner p.113	副海关、邮政及轮船站
+cshapes_gw_470	km_fitzner_115	km_bezirk_victoria	km_bezirk_victoria	Ndian		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n125/mode/1up	Fitzner p.113	
+cshapes_gw_470	km_fitzner_116	km_bezirk_kribi	km_bezirk_kribi	Kribi		Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n126/mode/1up	Fitzner p.114	区署及天主教传教站在聚落之外
+cshapes_gw_470	km_fitzner_117	km_bezirk_kribi	km_fitzner_116	Loowe		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n126/mode/1up	Fitzner p.114	Loowe为核心，另三村邻近
+cshapes_gw_470	km_fitzner_118	km_bezirk_kribi	km_fitzner_116	Tale		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n126/mode/1up	Fitzner p.114	Loowe为核心，另三村邻近
+cshapes_gw_470	km_fitzner_119	km_bezirk_kribi	km_fitzner_116	Engu		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n126/mode/1up	Fitzner p.114	Loowe为核心，另三村邻近
+cshapes_gw_470	km_fitzner_120	km_bezirk_kribi	km_fitzner_116	Bongamwe		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n126/mode/1up	Fitzner p.114	Loowe为核心，另三村邻近
+cshapes_gw_470	km_fitzner_121	km_bezirk_kribi	km_bezirk_kribi	Plantation		Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n126/mode/1up	Fitzner p.114	均列轮船站
+cshapes_gw_470	km_fitzner_122	km_bezirk_kribi	km_bezirk_kribi	Longji		Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n126/mode/1up	Fitzner p.114	均列轮船站
+cshapes_gw_470	km_fitzner_123	km_bezirk_kribi	km_bezirk_kribi	Klein-Batanga		Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n127/mode/1up	Fitzner p.115	Nyong左岸两货栈
+cshapes_gw_470	km_fitzner_124	km_bezirk_kribi	km_bezirk_kribi	Dehane		Ort	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n127/mode/1up	Fitzner p.115	分别在Nyong和Lokundje瀑布区
+cshapes_gw_470	km_fitzner_125	km_bezirk_kribi	km_bezirk_kribi	Ebea		Ort	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n127/mode/1up	Fitzner p.115	分别在Nyong和Lokundje瀑布区
+cshapes_gw_470	km_fitzner_126	km_bezirk_kribi	km_bezirk_kribi	Ehikihiki		Mission	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n127/mode/1up	Fitzner p.115	美国长老会本部
+cshapes_gw_470	km_fitzner_127	km_bezirk_kribi	km_bezirk_kribi	Groß-Batanga		Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n127/mode/1up	Fitzner p.115	两村合称
+cshapes_gw_470	km_fitzner_128	km_bezirk_kribi	km_fitzner_127	Bapuko		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n127/mode/1up	Fitzner p.115	属合称范围
+cshapes_gw_470	km_fitzner_129	km_bezirk_kribi	km_fitzner_127	Bongaheli		Dorf	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n127/mode/1up	Fitzner p.115	属合称范围
+cshapes_gw_470	km_fitzner_130	km_bezirk_kribi	km_bezirk_kribi	Wasserfall	Lobedorf	Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n128/mode/1up	Fitzner p.116	Lobe河左岸
+cshapes_gw_470	km_fitzner_131	km_bezirk_kribi	km_bezirk_kribi	Bapuka		Handelsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n128/mode/1up	Fitzner p.116	原报在Groß-Batanga南偏东，不同于组成村Bapuko
+cshapes_gw_470	km_fitzner_132	km_bezirk_kribi	km_bezirk_kribi	Mabea		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n128/mode/1up	Fitzner p.116	
+cshapes_gw_470	km_fitzner_133	km_bezirk_kribi	km_bezirk_kribi	Dumali		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n128/mode/1up	Fitzner p.116	
+cshapes_gw_470	km_fitzner_134	km_bezirk_kribi	km_bezirk_kribi	Bipindi		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n128/mode/1up	Fitzner p.116	
+cshapes_gw_470	km_fitzner_135	km_bezirk_kribi	km_bezirk_kribi	Mapoa		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n128/mode/1up	Fitzner p.116	
+cshapes_gw_470	km_fitzner_136	km_bezirk_kribi	km_bezirk_kribi	Boambi		Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n128/mode/1up	Fitzner p.116	Lobe河右岸
+cshapes_gw_470	km_fitzner_137	km_bezirk_kribi	km_bezirk_kribi	Efulen		Mission	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n128/mode/1up	Fitzner p.116	美国长老会传教站
+cshapes_gw_470	km_fitzner_138	km_bezirk_kribi	km_bezirk_kribi	Elat		Mission	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n128/mode/1up	Fitzner p.116	美国长老会传教站
+cshapes_gw_470	km_fitzner_139	km_bezirk_kribi	km_bezirk_kribi	Campo		Küstenplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n128/mode/1up	Fitzner p.116	副海关，政府站另见第92页
+cshapes_gw_470	km_fitzner_140	km_bezirk_kribi	km_bezirk_kribi	Ngumba		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n129/mode/1up	Fitzner p.117	
+cshapes_gw_470	km_fitzner_141	km_bezirk_kribi	km_bezirk_kribi	Etima		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n129/mode/1up	Fitzner p.117	
+cshapes_gw_470	km_fitzner_142	km_bezirk_kribi	km_bezirk_kribi	Kuambe		Handelsplatz	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n129/mode/1up	Fitzner p.117	
+cshapes_gw_470	km_fitzner_143	km_bezirk_kribi	km_bezirk_kribi	Lolodorf		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n129/mode/1up	Fitzner p.117	1893年9月1日设，连接克里比与雅温得
+cshapes_gw_470	km_fitzner_144	km_bezirk_kribi	km_bezirk_kribi	Yaünde-Station		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n129/mode/1up	Fitzner p.117	雅温得通海商路
+cshapes_gw_470	km_fitzner_145	km_bezirk_kribi	cshapes_gw_470	Yoko		Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n130/mode/1up	Fitzner p.118	1899年4月在旧有集镇设站，观察南阿达马瓦。仅据全书条目顺序归组，不推为克里比区实际管辖
+cshapes_gw_470	km_fitzner_146	km_bezirk_kribi	cshapes_gw_470	Ngoko	Sanga Ngoko	Regierungsstation	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n130/mode/1up	Fitzner p.118	1899年3月设。仅据全书条目顺序归组，行政隶属另核

@@ -3170,3 +3170,11 @@ qing_empire	人物	部分有据	正在进行	两广总督署任与到任	charact
 beylicate_of_tunis	交通	部分有据	正在进行	突尼斯铁路开通最晚界、车站与班次	transport/tunisia_rail_{chronology,stations,timetable,receipts}.tsv	1881国内段与1884跨境另计，未换合报总量
 beylicate_of_tunis	经济	部分有据	正在进行	突尼斯铁路旅费	economy/tunisia_rail_travel.tsv	1881国内段与1884跨境另计，未换合报总量
 beylicate_of_tunis	产业	部分有据	正在进行	突尼斯铁路沿线厂市	industry/tunisia_rail_corridor.tsv	1881国内段与1884跨境另计，未换合报总量
+cshapes_gw_470	政治	部分有据	正在进行	四区及站点、村落、商站和六组地方司法适用范围	geography/kamerun_places.tsv | geography/kamerun_districts.tsv | geography/jurisdiction_candidates.tsv	已撤站另列。Yoko和Ngoko仅按名录顺序归组
+cshapes_gw_470	人口	部分有据	正在进行	分地居民、村落约数、政府学校和教会	population/kamerun_local_returns.tsv	仅局地估数及学校合报，国籍小计不作总人口
+beylicate_of_tunis	交通	部分有据	正在进行	加夫萨铁路及运量	transport/tunisia_gafsa_{line,traffic}.tsv	1899年公司分报
+beylicate_of_tunis	经济	部分有据	正在进行	加夫萨公司账目	economy/tunisia_gafsa_accounts.tsv	1899年公司分报
+beylicate_of_tunis	产业	部分有据	正在进行	加夫萨特许和磷矿	industry/tunisia_gafsa_{concession,phosphates}.tsv	1899年公司分报
+qing_empire	组织	部分有据	正在进行	南洋及跨省电报	organizations/nanyang.json | milestones/nanyang.json	附属班时点在后
+qing_empire	人物	部分有据	正在进行	南洋及跨省电报	characters/nanyang.json | milestones/nanyang.json	附属班时点在后
+qing_empire	科技	部分有据	正在进行	南洋及跨省电报	technology/nanyang.json | milestones/nanyang.json	附属班时点在后
