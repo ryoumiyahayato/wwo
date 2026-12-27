@@ -6955,3 +6955,16 @@ cshapes_gw_510	doa_08_kreis_3_3		doa_08_wilayet_3	Kreis	Mchichira	geography/east
 cshapes_gw_510	doa_08_kreis_3_4		doa_08_wilayet_3	Kreis	Ober-Rovuma	geography/east_africa_districts.tsv	正在进行
 cshapes_gw_510	doa_08_kreis_3_5		doa_08_wilayet_3	Kreis	Kionga	geography/east_africa_districts.tsv	正在进行
 cshapes_gw_510	doa_08_stadt		doa_bez_08	Stadtkreis	Mikindani	geography/east_africa_districts.tsv	正在进行
+gap:rwanda	rw_nyanza		gap:rwanda	王都	Nyanza	geography/great_lakes_authorities.tsv	正在进行
+gap:rwanda	rw_nduga		gap:rwanda	王廷省份	Nduga	geography/great_lakes_authorities.tsv	正在进行
+gap:rwanda	rw_mganamukari		gap:rwanda	省份	Mganamukari	geography/great_lakes_authorities.tsv	正在进行
+gap:rwanda	rw_bugoie		gap:rwanda	地方辖地	Bugoie	geography/great_lakes_authorities.tsv	正在进行
+gap:rwanda	rw_kasebeya		gap:rwanda	地方辖地	Kasebeya	geography/great_lakes_authorities.tsv	正在进行
+gap:rwanda	rw_ishangi		gap:rwanda	地方首领辖地	Ishangi	geography/great_lakes_authorities.tsv	正在进行
+gap:rwanda	rw_mikirambo		gap:rwanda	地方首领辖地	Mikirambo	geography/great_lakes_authorities.tsv	正在进行
+gap:rwanda	rw_ishuli		gap:rwanda	地方首领辖地	Ishuli	geography/great_lakes_authorities.tsv	正在进行
+gap:rwanda	rw_kissakka		gap:rwanda	省份	Kissakka	geography/great_lakes_authorities.tsv	正在进行
+gap:rwanda	rw_bugessera		gap:rwanda	省份	Bugessera	geography/great_lakes_authorities.tsv	正在进行
+gap:burundi	bi_usumbura		gap:burundi	德方分站	Usumbura	geography/great_lakes_authorities.tsv	正在进行
+gap:burundi	bi_usige		gap:burundi	教站	Usige	geography/great_lakes_authorities.tsv	正在进行
+gap:burundi	bi_misugi		gap:burundi	教站	Misugi	geography/great_lakes_authorities.tsv	正在进行

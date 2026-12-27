@@ -1,4 +1,4 @@
-task_id	上级范围	原报地点	原报类别	数量	日期或版本	来源	定位	说明
+task_id	上级范围	原报地点	原报类别	数量	source_date	来源	定位	说明
 cshapes_gw_510	doa_bez_01	Dar-es-Salâm	Einwohner	20000	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n285/mode/1up	Fitzner p.272	居民约数，书中Europäer分类含美籍等十一栏，含于约数内。Inder为约数，阿拉伯两类合报
 cshapes_gw_510	doa_bez_01	Dar-es-Salâm	Deutsche	354	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n285/mode/1up	Fitzner p.272	居民约数，书中Europäer分类含美籍等十一栏，含于约数内。Inder为约数，阿拉伯两类合报
 cshapes_gw_510	doa_bez_01	Dar-es-Salâm	Österreicher	14	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n285/mode/1up	Fitzner p.272	居民约数，书中Europäer分类含美籍等十一栏，含于约数内。Inder为约数，阿拉伯两类合报

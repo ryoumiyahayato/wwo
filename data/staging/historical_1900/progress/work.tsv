@@ -3358,3 +3358,20 @@ kingdom_of_spain	科技	部分有据	正在进行	西班牙舰艇、技术与造
 kingdom_of_spain	军事	部分有据	正在进行	西班牙舰艇、技术与造船机构年表	military/spain_armada.json | milestones/spain_armada.json	舰艇在役状态与建造期区分
 kingdom_of_spain	组织	部分有据	正在进行	西尔韦拉内阁及各部任职	organizations/spain_silvela.json | milestones/spain_silvela.json	依开局职与后续任免分列
 kingdom_of_spain	人物	部分有据	正在进行	西尔韦拉内阁及各部任职	characters/spain_silvela.json | milestones/spain_silvela.json	依开局职与后续任免分列
+gap:rwanda	政治	部分有据	正在进行	王权、王廷与德方乌吉吉和乌松布拉驻站关系	geography/jurisdiction_candidates.tsv | geography/administrative_seats.tsv | geography/great_lakes_authorities.tsv	军站层级、当地统治与条约年代分开
+gap:burundi	政治	部分有据	正在进行	王权、王廷与德方乌吉吉和乌松布拉驻站关系	geography/jurisdiction_candidates.tsv | geography/administrative_seats.tsv | geography/great_lakes_authorities.tsv	军站层级、当地统治与条约年代分开
+cshapes_gw_510	政治	部分有据	正在进行	王国与驻站并存，军站设立和升格时点待对照	geography/jurisdiction_candidates.tsv | geography/great_lakes_authorities.tsv	不同资料记初设年不一，1898年已有到访实录
+gap:rwanda	人口	部分有据	正在进行	全国估计及Issavi周围两小时行程内的社群与劳动	population/great_lakes_estimates.tsv	未以据点周边人口代城镇或全省
+gap:burundi	人口	部分有据	正在进行	Usige与Misugi两教站人员分项	population/great_lakes_estimates.tsv	仅驻站神父及辅理人员，缺当地总人口
+cshapes_gw_510	人口	部分有据	正在进行	德属东非全境估计与达累斯萨拉姆异址候选	population/great_lakes_estimates.tsv | population/east_africa_local_returns.tsv | geography/seat_candidates.tsv	经济旧控制含卢旺达和布隆迪，驻地数不累加
+cshapes_gw_510	政治	部分有据	正在进行	达累斯萨拉姆首府身份与多多马异址的实际关联	geography/seat_candidates.tsv	异址、旧市场键与城市名录身份未解决，见专题
+cshapes_gw_565	交通	部分有据	正在进行	大西洋航线、靠港、价格与牛车道	transport/southwest_africa_{maritime_calls,maritime_distances,maritime_rates,roads}.tsv	原报邮班与定期停靠口径并列
+gap:walvis_bay	交通	部分有据	正在进行	大西洋航线、靠港、价格与牛车道	transport/southwest_africa_{maritime_calls,maritime_distances,maritime_rates,roads}.tsv	原报邮班与定期停靠口径并列
+cshapes_gw_561	交通	部分有据	正在进行	开普敦往西南非洲港口航班	transport/southwest_africa_maritime_calls.tsv	仅开普敦始发边
+congo_free_state	经济	部分有据	正在进行	领事贸易报告与商品表	economy/kongo_commercial_trade.tsv	资料期及商品范围分列
+republic_of_liberia	经济	部分有据	正在进行	领事贸易报告与商品表	economy/liberia_commercial_trade.tsv	资料期及商品范围分列
+congo_free_state	交通	部分有据	正在进行	领事报告刚果运输网	transport/kongo_commercial_network.tsv	未按联运关系重算营业里程
+republic_of_liberia	产业	部分有据	正在进行	领事报告矿业	industry/liberia_commercial_mining.tsv	仅原报所述范围
+cshapes_gw_571	组织	部分有据	正在进行	贝专纳兰官署、军政任职与沿革	organizations/bechuanaland_authorities.json | milestones/bechuanaland_authorities.json	战时驻地与法定管辖另列
+cshapes_gw_571	人物	部分有据	正在进行	贝专纳兰官署、军政任职与沿革	characters/bechuanaland_authorities.json | milestones/bechuanaland_authorities.json | characters/colonial_officeholders.json	战时驻地与法定管辖另列
+cshapes_gw_571	军事	部分有据	正在进行	贝专纳兰官署、军政任职与沿革	military/bechuanaland_authorities.json | milestones/bechuanaland_authorities.json	战时驻地与法定管辖另列

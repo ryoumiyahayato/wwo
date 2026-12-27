@@ -1,0 +1,9 @@
+task_id	范围	分项	最小值或原数	最大值	单位	时点	出处	定位	限制
+gap:rwanda	Ruanda	全境人口估计	2500000	3000000	人	1904年估数，1906年转引	https://archive.org/details/dieergebnisseder00vett	Vetter p.94注7引Kandt, Zeitschrift für Ethnologie 36 p.330	未确同一时点、边界和原估法
+gap:rwanda	Issavi	两小时半径内人数	80000	100000	人	1900-10-20	https://archive.org/details/mittheilungenvon14unse | https://archive.org/details/dieergebnisseder00vett	Kandt XIV p.119 | Vetter p.94注6	原信估数与转引同源，非城市或全省人口
+gap:rwanda	Issavi	两小时半径内社群	200		超过所列数的Gemeinden	1900-10-20	https://archive.org/details/mittheilungenvon14unse	Kandt XIV p.119	无逐个名单，不增计下级
+gap:rwanda	Issavi	教站有偿劳动	9		小时/日	1900-10-20	https://archive.org/details/mittheilungenvon14unse	Kandt XIV p.119	原报数百人、各年龄男女，未换算人数或日薪，年内后证
+gap:burundi	Usige	Patres	3		人	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up	Fitzner p.335	教站人员，不作信众
+gap:burundi	Urundi (Misugi)	Patres	3		人	1899年1月重开	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up	Fitzner p.335	教站人员，不作信众
+gap:burundi	Urundi (Misugi)	Laienbruder	1		人	1899年1月重开	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up	Fitzner p.335	修会辅理人员另列
+cshapes_gw_510	Deutsch-Ostafrika	保护领人口约数	6000000		人	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n220/mode/1up	Fitzner p.207	估计范围包含与王国统计的重合，未并入既有经济控制数

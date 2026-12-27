@@ -1,0 +1,16 @@
+task_id	reference_id	原报辖地或驻地	类别	关系及所见	资料时点	来源	定位	限制
+gap:rwanda	rw_nyanza	Nyanza	王都	穆辛加在此前流动王廷传统下定都	1899	https://visitrwanda.com/destinations/nyanza/ | https://www.visitrwanda.com/interests/heritage/kings-palace/ | https://archive.org/details/dieergebnisseder00vett	Visit Rwanda Nyanza | Vetter p.13	Niansa和Mkingo相联，未将不同时间宫址逐一计地
+gap:rwanda	rw_nduga	Nduga	王廷省份	Vetter据1902年Parish旅程列为王都所属省	1902年末	https://archive.org/details/dieergebnisseder00vett	Vetter p.13	近年观察，不强定1898年范围
+gap:rwanda	rw_mganamukari	Mganamukari	省份	Issavi教站所在省，Kandt自述距王廷五小时行程处写信	1900-10-20	https://archive.org/details/mittheilungenvon14unse	Mittheilungen XIV pp.114–119	原文亦作Mgana-Mukarri，书信地点非教站精确坐标
+gap:rwanda	rw_bugoie	Bugoie	地方辖地	报告称王廷权力已及火山带，1900年东岸行程亦称当地首领来见	1899年秋、1900年6月	https://archive.org/details/mittheilungenvon14unse	v. Beringe XIV pp.27–30,34	Kigeri与Mssinga、Nyuhi系原报写法，未作三名统治者
+gap:rwanda	rw_kasebeya	Kasebeya	地方辖地	Luhara受卢旺达王廷约束，同时承认Nyawingi并向两方纳贡	1899年10月	https://archive.org/details/mittheilungenvon14unse	v. Beringe XIV p.30	保留作者的权力描述，未由纳贡断定排他的主权或世俗君号
+gap:rwanda		Buisha	北方邻境	Mtamuhanga主事。作者称火山以北诸小邦名义服从Nyawingi并纳贡，实有自主权	1899年秋	https://archive.org/details/mittheilungenvon14unse	v. Beringe XIV pp.27–30	邻接记录，未作卢旺达分区
+gap:rwanda	rw_ishangi	Ishangi	地方首领辖地	Watoale Isengorole曾任向导	1900年6月	https://archive.org/details/mittheilungenvon14unse	v. Beringe XIV p.34	行程后证，非德方同名驻站名录
+gap:rwanda	rw_mikirambo	Mikirambo	地方首领辖地	Watoale Ishamlensi曾任向导	1900年6月	https://archive.org/details/mittheilungenvon14unse	v. Beringe XIV p.34	后证
+gap:rwanda	rw_ishuli	Ishuli	地方首领辖地	Watoale Luwimbura曾任向导	1900年6月	https://archive.org/details/mittheilungenvon14unse	v. Beringe XIV p.34	后证
+gap:rwanda	rw_kissakka	Kissakka	省份	Vetter称与Bugessera同由Kaware管辖	1906年版	https://archive.org/details/dieergebnisseder00vett	Vetter p.91注	后出汇述，不据此定元旦省长
+gap:rwanda	rw_bugessera	Bugessera	省份	Vetter称与Kissakka同由Kaware管辖	1906年版	https://archive.org/details/dieergebnisseder00vett	Vetter p.91注	后出汇述，不据此定元旦省长
+gap:rwanda		Kubutaka / Kumuheto	省级职权	前者征田产、蜂蜜和烟草税，后者管牲畜及Butega。二职可兼，赴王廷时有代理，下有Mtwale管山地基层社群	1906年版	https://archive.org/details/dieergebnisseder00vett	Vetter pp.91–92	制度资料未另立地域
+gap:burundi	bi_usumbura	Usumbura	德方分站	手册记离岸约600米，设军站后商人聚集。驻站与第九连派遣部队分开	1897年10月及1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n347/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up | https://archive.org/details/caputnilieineemp00kanduoft/page/n363/mode/1up	Fitzner pp.334–335,404 | Kandt p.330	按所在地域检索，不属王廷机关
+gap:burundi	bi_usige	Usige	教站	白衣神父会Herz Jesu，坦噶尼喀湖北端，原报两年内两度被毁	1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up	Fitzner p.335	未以教会组织替代辖地
+gap:burundi	bi_misugi	Misugi	教站	白衣神父会St. Antonius，撤离一年后1899年1月恢复	1899年1月及1901年版	https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n348/mode/1up | https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n420/mode/1up	Fitzner pp.335,404	正文仅作Urundi，附录原文Urundi [Misugi]

@@ -418,3 +418,17 @@ v46 分区年龄与性别取附表 7 第 103–111 页的原年龄档，按明�
 [八市对照](../data/staging/historical_1900/population/scotland_1901_cities.tsv)采用 1901 年 3 月 31 日普查[卷一表 VII](https://archive.org/details/op1254516-1001/page/n253/mode/1up)，含船上人口。阿伯丁横跨两郡，整市 153,503 人。旧数 153,114 出现在[表 VIII 第 216 页](https://archive.org/details/op1254516-1001/page/n259/mode/1up)的不含船上人口合计中。原城市名录所引《英帝国普查》表 3 第 8 页的苏格兰栏只见爱丁堡与格拉斯哥。邓迪、爱丁堡、格拉斯哥沿用原有全市人口。另列[86 个市内区](../data/staging/historical_1900/population/scotland_1901_city_wards.tsv)，不拆派船上人数。
 
 [历史城市名录](../data/historical_population_1900/gazetteer/cities.jsonl)的 `reba:chandler:1071`、`315`、`954` 分别接普通城市 `place:paisley`、`place:coatbridge`、`place:motherwell`，沿用原地点坐标。三市在[第 212–213 页](https://archive.org/details/op1254516-1001/page/n255/mode/1up)单列，未含在格拉斯哥全市数中。旧名录的综合估计与普查市界不必相同，原始选择记录保留。格里诺克仅有邻岸定位，暂存市镇与市内区资料。无新增统计根或上级人口。
+
+### 德属东非首府的地点和市场关联
+
+[《哥达年鉴》1900 年版第 518 页](https://archive.org/details/almanachdegotha00unse_81/page/n555/mode/1up)和 [Fitzner 1901 年版第 272–273 页](https://archive.org/details/bub_gb_sBQOAAAAIAAJ/page/n285/mode/1up)均列总督驻达累斯萨拉姆。手册称 Dar-es-Salâm，原报居民约 20,000，十一栏合称 Europäer 397，另报印度人约 600、两类阿拉伯人合计 150。原表未标同一普查日。[驻地关系](../data/staging/historical_1900/geography/seat_candidates.tsv)保留 Dar-es-Salaam、Dar es Salaam 与港口对应，[人口分栏](../data/staging/historical_1900/population/east_africa_local_returns.tsv)以 source_date 表示手册版本或原报日期。
+
+首府替换有架构阻碍，须先处理下列关联。
+
+- `cshapes_1900_snapshot.json` 和 `political_units_1900.json` 的 510 记录指向内陆多多马。后者及 `opening_cities_1900.jsonl` 的 `place:dodoma` 都在 35.7419°E、6.173°S，`display_names_zh.json` 的首府条目覆盖中文。沿海总督驻地与多多马异址。用达累斯萨拉姆替换中文会把历史城市标在内陆。
+- `city_landscape_1900/political-screening.csv` 记录四个检索地名，`coverage.jsonl` 的 510 项为 `no_city_statistics_located`。没有一条候选记录确认该城的既有地点键或明确其不存在。现代 `world_admin1.json` 的 TZA-3378 是区名。宿主 `world.rs` 的 `World::open` 先读外置 `world.json`，随后 `world/opening_cities.rs` 按地点键匹配，已有地点沿用发布坐标，参考点不能升格。另补普通城市也须先取得原地点名录，排除同地异键和参考点。
+- `historical_transport_network_1900/gateway_positions.json` 的 `geonames:160263` 坐标为 39.26951°E、6.82349°S。`transport_compact.json` 第 93、261–262 行用 Dar es Salaam 承接莫桑比克岛的 sea:103 和往桑给巴尔的 sea:104。`map_identities.json` 的 `state:cshapes_gw_510` 只标政体。宿主 `transport/historical.rs` 中 `key`、`register`、`city` 以同一范围和标准化地名建键，先以首府经纬度建立节点，再读门户。直接改首府原文时两种拼写都会落入 `hub:cshapes_gw_510:dar_es_salaam`，原有 `hub:cshapes_gw_510:dodoma` 将不再生成，港口的城市点优先采用新首府坐标。须保留旧档节点对应和原有海运连接。
+- 宿主 `formal_bootstrap/administration.rs` 的 `market:center:{place}`、`administration/markets.rs` 的 `market_capital`、`formal_telegraph.rs` 和 `formal_organization_registration/directory.rs` 都会引用首府节点。现有 `government_offices_1900.json` 和 `diplomacy_1900.json` 未提供该城的独立席位键。`civic_organizations_1900.json` 的 `organization:civic_doag_dar_es_salaam` 为商业活动所在地，`seat` 为空，采用政体回退区，不能作为总督驻地的地点绑定。
+- [人口控制](../data/staging/historical_1900/population/population_controls.tsv)无本地普查根。[经济分量](../data/staging/historical_1900/population/economic_components.tsv)把德属东非 4,998,859 人与卢旺达及布隆迪合报 3,130,388 人归入 510，共 8,129,247 人。未据首府人口和手册全境约数替换、叠加或拆分两项。
+
+[王廷和辖区](../data/staging/historical_1900/geography/great_lakes_authorities.tsv)另作区域登记。[卢旺达官方旅游资料](https://visitrwanda.com/destinations/nyanza/)将固定王都定于 1899 年的尼安扎。Kandt 在 1898 年 6 月 14 日致信时已到 Mkingo 王廷，1900 年 10 月 20 日的报告另述王太后和亲族权力。德方乌松布拉分站据手册设于 1897 年 10 月，Kandt 于 1898 年 9 月 6 日到访，晚出比方回述称 1899 年设军站。两说均保留，不据此把营站、军政辖区和地方王廷混为同一机构。
