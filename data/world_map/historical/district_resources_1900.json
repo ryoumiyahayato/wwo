@@ -10827,8 +10827,8 @@
         "capacity_ceiling_milli": 6000000,
         "available_1900_bp": 1000,
         "opening_output_milli": 0,
-        "first_commercial_year": null,
-        "source": "https://majorprojects.planningportal.nsw.gov.au/prweb/PRRestService/mp/01/getContent?AttachRef=SSD-10419%2120210212T073529.391+GMT#page=48",
+        "first_commercial_year": 1871,
+        "source": "https://archive.org/details/reportoncobarcop17andr/page/n20/mode/1up",
         "note": "Western New South Wales copper district developed from the 1870s."
       },
       {

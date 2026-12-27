@@ -1,0 +1,5 @@
+task_id	admin_id	calibration_name	period	route	event	observation_zh	printed_page	source
+cshapes_gw_906	9584	Mount Lyell / Tasmanian copper	1894-11	Queenstown–Teepookana	construction	矿山铁路开始建设。	19	https://archive.org/details/mountlyellminin00greggoog/page/n31/mode/1up
+cshapes_gw_906	9584	Mount Lyell / Tasmanian copper	1896-07	Queenstown–Teepookana	opening	通至金河通航尽头。	19	https://archive.org/details/mountlyellminin00greggoog/page/n31/mode/1up
+cshapes_gw_906	9584	Mount Lyell / Tasmanian copper	1899	Teepookana–Strahan	extension	延伸至麦夸里港的斯特拉恩。	19	https://archive.org/details/mountlyellminin00greggoog/page/n31/mode/1up
+cshapes_gw_906	9584	Mount Lyell / Tasmanian copper	reported_1905	Linda–Queen Valley	ore_transfer	以架空索道和牵引运矿越过分水岭，未按原案修隧道。	18	https://archive.org/details/mountlyellminin00greggoog/page/n30/mode/1up
