@@ -380,6 +380,10 @@ fn wake(input: InstanceOut) -> @location(0) vec4f {
     return vec4f(mix(foam.rgb,vec3f(.84,.934,.962),.27),min(1.,1.16*foam.a));
 }
 
+// Shadow-pass tags outside the grove and smoke tint ranges.
+const MILL_CONTACT: f32 = -17.;
+const MINE_CONTACT: f32 = -18.;
+
 @vertex
 fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(4) upright: vec3f,
         @location(5) raw_z: vec4f, @location(6) raw_origin: vec4f) -> InstanceOut {
@@ -409,13 +413,52 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         let shade=dot(uv,down);
         opacity*=select(1.18+.77*shade,1.34+.60*shade,works);
     }
-    let contact=raw_x.w<= -16. && (origin.w>1. || raw_z.w==1.);
-    return InstanceOut(vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.),vec4f(uv,select(0.,1.,contact),opacity),origin.w,0.);
+    let position=vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.);
+    if works && (raw_z.w==1. || raw_z.w==2.) {
+        // Invert the centred kit registration from worksites::Details.
+        // Keep UV for clipping and pass local XZ in the two spare scalars.
+        let mill=raw_z.w==1.;
+        let shift=select(vec2f(3.955,2.55)-span,vec2f(3.432-span.x,span.y-3.025),mill);
+        let kit=uv*span-shift;
+        return InstanceOut(position,vec4f(uv,kit.x,opacity),select(MINE_CONTACT,MILL_CONTACT,mill),kit.y);
+    }
+    let contact=raw_x.w<= -16. && origin.w>1.;
+    return InstanceOut(position,vec4f(uv,select(0.,1.,contact),opacity),origin.w,0.);
+}
+
+// Use the same coordinates as Fittings::mill and Fittings::headframe.
+// The strongest contact wins where feet overlap, so the gaps stay open.
+fn works_contact(p:vec2f,mill:bool) -> f32 {
+    if mill {
+        let hall=abs(p-vec2f(-.60,.685))-vec2f(2.67,1.865);
+        let wall=1.-smoothstep(-.12,.84,max(hall.x,hall.y));
+        let stack=vec2f(abs(p.x+.875)-.975,p.y+2.73);
+        let foot=1.-smoothstep(.40,1.38,dot(stack,stack));
+        return max(.88*wall,foot);
+    }
+    let legs=abs(p-vec2f(.45,-1.))-vec2f(.82,.88);
+    let frame=1.-smoothstep(.08,1.56,dot(legs,legs));
+    let a=(p-vec2f(-.76,2.46))/1.33;
+    let b=(p-vec2f(1.94,1.48))/1.21;
+    let piles=1.-smoothstep(.68,2.52,min(dot(a,a),dot(b,b)));
+    return max(frame,.91*piles);
 }
 
 @fragment
 fn shadow(input: InstanceOut) -> @location(0) vec4f {
     let d = abs(input.rgba.xy);
+    if input.tint==MILL_CONTACT || input.tint==MINE_CONTACT {
+        let mill=input.tint==MILL_CONTACT;
+        let foot=works_contact(vec2f(input.rgba.z,input.height),mill);
+        // Retain the original rounded footprint and directional opacity.
+        // The broad shadow falls away sooner than the individual feet.
+        let radius=mix(max(d.x,d.y),length(d),select(.45,.18,mill));
+        let broad=1.-smoothstep(select(.35,.54,mill),1.,radius);
+        let rim=1.-smoothstep(.74,1.,radius);
+        let depth=.15*broad+.26*foot*rim;
+        let ink=mix(vec3f(.098,.083,.071),vec3f(.038,.036,.035),foot);
+        return vec4f(ink,depth*input.rgba.w);
+    }
     if input.tint == -2. {
         return vec4f(.76,.74,.69,input.rgba.w*(1.-smoothstep(.04,1.,length(d))));
     }
@@ -425,8 +468,7 @@ fn shadow(input: InstanceOut) -> @location(0) vec4f {
         return vec4f(.115,.105,.072,.44*veil*input.rgba.w);
     }
     // A wing's outer wall lands at 1/1.38 of the quad. Let the soft
-    // contact follow its corners without filling the courtyard. The
-    // mill's quad still ends at the dry footprint.
+    // contact follow its corners without filling the courtyard.
     let contact=input.rgba.z>.5;
     let radius=mix(max(d.x,d.y),length(d),select(.45,.18,contact));
     let end=select(1.,select(.78,.90,contact),input.tint>1.);
