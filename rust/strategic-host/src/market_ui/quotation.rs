@@ -84,8 +84,8 @@ impl Display<'_> {
         m.rect(left,card,3.,card_h,if ready {p.gold} else {p.line});
         let heading=if editing {skin.choose("上次报价 · 仅供对照","Previous quote · reference only")}
             else if submitted {skin.choose("提交的报价","Submitted quote")}
-            else if compact && shipping {skin.choose("两种购入均扣款 · 货批另选目的地，运费另计","Both options charge cash · choose destination separately · shipping extra")}
-            else if ready && q.onsite && shipping {skin.choose("两种购入方式共用货款报价 · 运费另计","Same goods quote for both options · shipping extra")}
+            else if compact && shipping {skin.choose("同一货款报价 · 两种购入均扣款 · 货批另选目的地，运费另计","Both charge the same goods total · choose destination later · shipping extra")}
+            else if ready && q.onsite && shipping {skin.choose("两种购入均按同一货款报价扣款 · 运费另计","Both purchases charge the same goods total · shipping extra")}
             else if ready {skin.choose("核对本次采购","Review purchase")}
             else {skin.choose("无法按此数量购买","Unable to buy this quantity")};
         self.ledger_text(t,heading,[left+13.,card+6.,width-26.],if ready {p.gold} else {p.muted},false);
@@ -103,23 +103,30 @@ impl Display<'_> {
                     value=format!("{} {denomination}",money.number(amount));
                 }
             }
+            let edges=[0.,0.35,0.62,1.];
             for (i,(label,value)) in [
                 (skin.choose("核定单价","Unit price"),price),
                 (skin.choose("交付数量","Quantity"),format!("{shown} {unit}")),
                 (due.as_str(),value)
             ].into_iter().enumerate() {
-                let span=(width-22.)/3.;
-                let x=left+11.+i as f32*span;
+                let span=(width-22.)*(edges[i+1]-edges[i]);
+                let x=left+11.+(width-22.)*edges[i];
                 if i>0 {m.rect(x,card+32.,1.,card_h-43.,p.line);}
-                self.ledger_text(t,label,[x+9.,card+31.,span-18.],p.muted,false);
-                self.ledger_text(t,&value,[x+9.,card+card_h-29.,span-18.],
-                    if !ready {p.muted} else if i==2 {p.gold} else {p.ivory},true);
+                let total=i==2 && ready;
+                self.ledger_text(t,label,[x+9.,card+31.,span-18.],if total {p.gold} else {p.muted},false);
+                let center=card+if card_h>90. {76.} else {66.};
+                let ink=if !ready {p.muted} else if total {p.gold} else {p.ivory};
+                if total || card_h>90. {
+                    self.ledger_value(t,&value,[x+span-9.,center,span-18.],ink,total);
+                } else {
+                    self.ledger_text(t,&value,[x+9.,center-11.,span-18.],ink,true);
+                }
             }
         } else {
             self.ledger_text(t,&names::text(&q.error,skin.english()),[left+13.,card+44.,width-26.],p.warning,false);
         }
         let bw=if shipping {(width-12.)*0.5} else {width};
-        let buy=if q.onsite {skin.choose("个人购入 · 存入持有物","Buy for personal use")} else {skin.choose("购买","Buy")};
+        let buy=if q.onsite {skin.choose("个人购入 · 存入持有物","Buy for personal inventory")} else {skin.choose("购买","Buy")};
         // Both commands spend the quote immediately. Neither is a selected tab.
         self.market_tab(m,t,hits,[left,buttons,bw,34.],buy,ready.then(||command("buy",0)).flatten(),false);
         if shipping {
@@ -127,10 +134,18 @@ impl Display<'_> {
                 ready.then(||command("freight_buy",0)).flatten(),false);
         }
         if buttons+68.<y+h-28. && !(compact && shipping) {
-            let tip=if !q.onsite {skin.choose("购买后预留资金，到货后取得物品。","Payment is reserved until delivery.")}
-                else if !shipping {skin.choose("确认购买后现场交付。","Collected on site after purchase.")}
-                else {skin.choose("两种购买均会扣款。货批须另选目的地、查询运费。","Both purchases charge cash. Freight routing and fares are separate.")};
-            self.ledger_text(t,tip,[left,buttons+44.,width],p.ivory,false);
+            if q.onsite && shipping {
+                for (i,tip) in [
+                    skin.choose("扣款后现场交付，存入个人持有物","Pay and collect on site"),
+                    skin.choose("扣款后另选目的地、查询运费","Pay, then choose a destination and check freight")
+                ].into_iter().enumerate() {
+                    skin.tab_label(t,tip,[left+i as f32*(bw+12.),buttons+40.,bw,25.],p.ivory);
+                }
+            } else {
+                let tip=if !q.onsite {skin.choose("购买后预留资金，到货后取得物品。","Payment is reserved until delivery.")}
+                    else {skin.choose("确认购买后现场交付。","Collected on site after purchase.")};
+                self.ledger_text(t,tip,[left,buttons+44.,width],p.ivory,false);
+            }
         }
         if ready && q.onsite && q.amount.is_some() && buttons+93.<y+h-43. {
             let step=money.localized(1,skin.english());

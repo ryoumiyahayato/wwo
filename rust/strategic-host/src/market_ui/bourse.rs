@@ -35,6 +35,14 @@ impl Market {
 }
 
 impl Display<'_> {
+    // Right-align values by their column edge. Scale the complete reading,
+    // including its denomination, without shortening the displayed number.
+    pub(super) fn ledger_value(&self,t:&mut Mesh,value:&str,[right,center,width]:[f32;3],ink:[u8;4],large:bool) {
+        let (font,height)=if large {(2,31.)} else {(1,27.)};
+        let scale=((width-1.)/self.skin.width(value,font).max(1.)).clamp(0.,1.);
+        self.skin.text_scaled(t,value,font,[right,center-height*scale*0.5,width],ink,scale,true);
+    }
+
     pub(super) fn ledger_text(&self,t:&mut Mesh,label:&str,[x,y,w]:[f32;3],color:[u8;4],right:bool) {
         let scale=((w-1.)/self.skin.width(label,0).max(1.)).clamp(0.,1.);
         self.skin.text_scaled(t,label,0,[if right {x+w} else {x},y+(1.-scale)*9.,w],color,scale,right);
@@ -91,11 +99,12 @@ impl Display<'_> {
             self.ledger_text(t,&location_prices(site,&v.good_unit,english),[x,(y+88.).min(foot-30.),w],p.gold,false);
         } else {
             let compact=space<173.;
+            let roomy=foot-y>=324.;
             let inline=space<121.;
             let tight=space<64.;
             let top=y+if tight {63.} else if inline {65.} else {70.};
             let tw=(w-10.)/3.;
-            let card_height=if tight {18.} else if inline {21.} else if compact {45.} else {56.};
+            let card_height=if tight {18.} else if inline {21.} else if compact {45.} else if roomy {76.} else {56.};
             let price=|n:Option<i64>|n.map_or_else(||"—".to_owned(),|n|format!("{} {currency}/{unit}",money.number(n)));
             for (i,(label,value,ink)) in [
                 (skin.choose("市场卖价",if inline {"Ask"} else {"Market ask"}),price(site.ask),p.gold),
@@ -110,20 +119,32 @@ impl Display<'_> {
                     continue;
                 }
                 m.rect(left,top,tw,2.,ink);
-                self.ledger_text(t,label,[left+8.,top+3.,tw-16.],p.muted,false);
-                self.ledger_text(t,&value,[left+8.,top+card_height-24.,tw-16.],ink,true);
+                self.ledger_text(t,label,[left+8.,top+if roomy {7.} else {3.},tw-16.],p.muted,false);
+                if !compact {
+                    self.ledger_value(t,&value,[left+tw-10.,top+if roomy {49.} else {38.},tw-20.],ink,roomy);
+                } else {
+                    self.ledger_text(t,&value,[left+8.,top+card_height-24.,tw-16.],ink,true);
+                }
             }
             let stamp=v.observed.map(stamp).unwrap_or_else(||"—".into());
             let report=format!("{} {stamp}",skin.choose("报价发布","Published"));
             let delta=format!("{} {}",skin.choose("较上次报价","vs prior quote"),change(v.change_bp));
-            let meta=top+card_height+if inline {0.} else {3.};
+            let meta=top+card_height+if inline {0.} else if roomy {6.} else {3.};
             let meta_width=if tight {w*0.55} else {w};
-            self.ledger_text(t,&report,[x,meta,meta_width*0.55],p.muted,false);
-            self.ledger_text(t,&delta,[x+meta_width*0.56,meta,meta_width*0.44],p.muted,true);
+            let delta_ink=match v.change_bp {Some(n) if n>0=>p.success,Some(n) if n<0=>p.danger,_=>p.muted};
+            self.ledger_text(t,&report,[x,meta+if roomy {3.} else {0.},meta_width*0.55],p.muted,false);
+            if roomy {
+                let percent=change(v.change_bp);
+                let amount=(skin.width(&percent,1)+2.).min(w*0.23);
+                self.ledger_text(t,skin.choose("较上次报价","vs prior quote"),[x+w*0.56,meta+3.,w*0.44-amount-9.],p.muted,true);
+                self.ledger_value(t,&percent,[x+w,meta+14.,amount],delta_ink,false);
+            } else {
+                self.ledger_text(t,&delta,[x+meta_width*0.56,meta,meta_width*0.44],delta_ink,true);
+            }
             let max=site.production.max(site.demand);
             let span=w*0.53;
-            let stride=if compact {23.} else {28.};
-            let start=meta+25.;
+            let stride=if compact {23.} else if roomy {35.} else {28.};
+            let start=meta+if roomy {37.} else {25.};
             let flows=[(skin.choose("日产","Output/day"),site.production,p.success),
                 (skin.choose("日需","Demand/day"),site.demand,p.warning)];
             let bar=if inline && !tight {
@@ -133,11 +154,11 @@ impl Display<'_> {
             for (i,(title,n,ink)) in flows.into_iter().enumerate() {
                 if inline {
                     let left=if tight {x+w*(0.56+0.22*i as f32)} else {x+w*0.51*i as f32};
-                    let yy=if tight {meta} else {meta+20.};
+                    let yy=if tight {meta} else {meta+19.};
                     let width=if tight {w*0.22} else {w*0.49};
                     let reading=format!("{title}  {} {unit}",units(n));
                     if bar>0. {
-                        m.rect(left+width-bar,yy+6.,bar,8.,p.shade);
+                        m.rect(left+width-bar,yy+6.,bar,8.,p.line);
                         if max>0. && n>0. {m.rect(left+width-bar,yy+6.,bar*(n/max) as f32,8.,ink);}
                     }
                     self.ledger_text(t,&reading,[left,yy,width-bar-3.],ink,false);
@@ -145,9 +166,14 @@ impl Display<'_> {
                 }
                 let yy=start+i as f32*stride;
                 self.ledger_text(t,title,[x,yy,w*0.17],ink,false);
-                m.rect(x+w*0.18,yy+6.,span,9.,p.shade);
+                m.rect(x+w*0.18,yy+6.,span,9.,p.line);
                 if max>0. && n>0. { m.rect(x+w*0.18,yy+6.,span*(n/max) as f32,9.,ink); }
-                self.ledger_text(t,&format!("{} {unit}",units(n)),[x+w*0.72,yy,w*0.28],p.ivory,true);
+                let reading=format!("{} {unit}",units(n));
+                if roomy {
+                    self.ledger_value(t,&reading,[x+w,yy+11.,w*0.28],p.ivory,false);
+                } else {
+                    self.ledger_text(t,&reading,[x+w*0.72,yy,w*0.28],p.ivory,true);
+                }
             }
             let last=if inline {meta+42.} else {start+2.*stride};
             // Keep the quote and enterprise actions at their original positions.
@@ -160,15 +186,29 @@ impl Display<'_> {
                     None=>"—".to_owned(),
                 };
                 let unmet=v.unmet.map_or_else(||"—".to_owned(),|n|format!("{} {unit}",units(n)));
-                m.rect(x,row-2.,w,24.,p.shade);
-                m.rect(x+w*0.5,row+2.,1.,16.,p.line);
-                self.ledger_text(t,&format!("{}  {volume}",skin.choose("上期成交量","Last closed volume")),
-                    [x+5.,row,w*0.5-12.],if v.volume.is_some(){p.ivory}else{p.muted},false);
-                self.ledger_text(t,&format!("{}  {unmet}",skin.choose("未满足需求","Unmet demand")),
-                    [x+w*0.5+7.,row,w*0.5-12.],if v.unmet.is_some(){p.ivory}else{p.muted},true);
+                if roomy {
+                    m.rect(x,row,w,53.,p.shade);
+                    m.rect(x+w*0.5,row+6.,1.,41.,p.line);
+                    for (i,(label,value,known)) in [
+                        (skin.choose("上期成交量","Last closed volume"),volume.as_str(),v.volume.is_some()),
+                        (skin.choose("未满足需求","Unmet demand"),unmet.as_str(),v.unmet.is_some())
+                    ].into_iter().enumerate() {
+                        let left=x+w*0.5*i as f32;
+                        self.ledger_text(t,label,[left+10.,row+2.,w*0.5-20.],p.muted,false);
+                        self.ledger_value(t,value,[left+w*0.5-10.,row+36.,w*0.5-20.],if known {p.ivory} else {p.muted},false);
+                    }
+                } else {
+                    m.rect(x,row-2.,w,24.,p.shade);
+                    m.rect(x+w*0.5,row+2.,1.,16.,p.line);
+                    self.ledger_text(t,&format!("{}  {volume}",skin.choose("上期成交量","Last closed volume")),
+                        [x+5.,row,w*0.5-12.],if v.volume.is_some(){p.ivory}else{p.muted},false);
+                    self.ledger_text(t,&format!("{}  {unmet}",skin.choose("未满足需求","Unmet demand")),
+                        [x+w*0.5+7.,row,w*0.5-12.],if v.unmet.is_some(){p.ivory}else{p.muted},true);
+                }
             }
         }
-        if space>=64. {rule(m,x,foot-6.,w);}
+        if (64.0..121.0).contains(&space) {m.rect(x,foot-3.,w,1.,p.line);}
+        else if space>=121. {rule(m,x,foot-6.,w);}
         let bw=(w*0.27).min(165.);
         if site.carrier && self.session.is_some_and(|s|s.place!=site.place) {
             self.market_tab(m,t,hits,[x+w-bw,foot,bw,29.],skin.choose("查询运输","Check transport"),command("carrier",index),false);
