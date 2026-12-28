@@ -1882,47 +1882,68 @@ impl MarketPage {
             .chain(economy.shipments().iter().map(|shipment| (shipment, false))).filter(|(shipment, _)| {
             self.scope == "international" || shipment.origin == self.unit || shipment.destination == self.unit
         }).map(|(shipment, arrived)| {
+            // Only the shipments sheet needs the alternate display text. Resolve
+            // existing contract identifiers here, before they become labels.
+            let bilingual=self.content=="transport";
+            fn place<'a>(world:&'a InitialWorld,id:&'a str,en:bool)->&'a str {
+                let name=world.place_display_name(id,en);
+                if en && names::is_placeholder(name) {world.place_name(id)} else {name}
+            }
+            let mut timing_en=None;
             let timing = if let Some(c) = &shipment.carriage {
                 if let Some(arrival) = world.transport_return_arrival_minute(c.reservation) {
-                    let stop = world.transport_stop_for_reservation(c.reservation).map(|id| world.place_name(id)).unwrap_or_default();
-                    format!("返航 · {stop} · 预计 {} 返港", minute_text(arrival))
+                    let stop = world.transport_stop_for_reservation(c.reservation);
+                    let date=minute_text(arrival);
+                    if bilingual {timing_en=Some(format!("返航 · {} · 预计 {date} 返港",stop.map(|id|place(world,id,true)).unwrap_or_default()));}
+                    format!("返航 · {} · 预计 {date} 返港",stop.map(|id|world.place_name(id)).unwrap_or_default())
                 } else if c.held {
-                    let stop = world.transport_stop_for_reservation(c.reservation).map(|id| world.place_name(id)).unwrap_or_default();
-                    format!("停运待续 · {stop}")
+                    let stop = world.transport_stop_for_reservation(c.reservation);
+                    if bilingual {timing_en=Some(format!("停运待续 · {}",stop.map(|id|place(world,id,true)).unwrap_or_default()));}
+                    format!("停运待续 · {}",stop.map(|id|world.place_name(id)).unwrap_or_default())
                 } else {
                     format!("{} {}", if arrived {"已交付"} else {"预计到达"}, minute_text(c.arrival_minute))
                 }
             } else {
                 format!("{} {}", if arrived {"已交付"} else {"旧约到达"}, minute_text(shipment.arrival_hour * 60))
             };
-            let unit = economy.commodity_info(&shipment.commodity).map_or("", |(_,_,unit)|unit);
-            let mut details = format!("{:.3} {unit} · {timing}\n货值 {}", shipment.units, wwo_map_lab::display_currency::currency(&shipment.origin).amount(shipment.value_centimes));
-            if let Some(c) = &shipment.carriage {
-                if let Some(slots) = c.mass_slots { details.push_str(&format!(" · {slots} 货位")); }
-                details.push_str(&format!(" · 本次预约运费 {}", wwo_map_lab::display_currency::currency(&shipment.origin).amount(c.fare_centimes)));
-            }
-            // Contracting centers remain the same even when a carrier reroutes or returns.
-            let from = label(&shipment.origin);
-            let to = label(&shipment.destination);
-            let endpoints = match shipment.carriage.as_ref().and_then(|c| c.centers.as_ref()) {
-                Some([a,b]) => {
-                    let (start,end)=(world.place_name(a),world.place_name(b));
-                    if shipment.origin == shipment.destination {
-                        if start==from || end==from {format!("{start} → {end}")}
-                        else {format!("{from} · {start} → {end}")}
-                    } else {
-                        let endpoint=|country:&str,place:&str| if country==place {
-                            country.to_owned()
-                        } else {format!("{country} {place}")};
-                        format!("{} → {}",endpoint(&from,start),endpoint(&to,end))
-                    }
+            let info=economy.commodity_info(&shipment.commodity);
+            let money=wwo_map_lab::display_currency::currency(&shipment.origin);
+            let display=|en:bool| {
+                let unit = crate::market_ui::market_unit(info.map_or("", |(_,_,unit)|unit),en);
+                let timing=if en {timing_en.as_ref().unwrap_or(&timing)} else {&timing};
+                let mut details = format!("{:.3} {unit} · {timing}\n货值 {}", shipment.units, money.localized(shipment.value_centimes,en));
+                if let Some(c) = &shipment.carriage {
+                    if let Some(slots) = c.mass_slots { details.push_str(&format!(" · {slots} 货位")); }
+                    details.push_str(&format!(" · 本次预约运费 {}", money.localized(c.fare_centimes,en)));
                 }
-                None => format!("{from} → {to}"),
+                // Contracting centers remain the same even when a carrier reroutes or returns.
+                let country=|id:&str|if en {
+                    names::entity_ref("political_units",id,true).map(str::to_owned).unwrap_or_else(||label(id))
+                } else {label(id)};
+                let from = country(&shipment.origin);
+                let to = country(&shipment.destination);
+                let endpoints = match shipment.carriage.as_ref().and_then(|c| c.centers.as_ref()) {
+                    Some([a,b]) => {
+                        let (start,end)=(place(world,a,en),place(world,b,en));
+                        if shipment.origin == shipment.destination {
+                            if start==from || end==from {format!("{start} → {end}")}
+                            else {format!("{from} · {start} → {end}")}
+                        } else {
+                            let endpoint=|country:&str,place:&str| if country==place {
+                                country.to_owned()
+                            } else {format!("{country} {place}")};
+                            format!("{} → {}",endpoint(&from,start),endpoint(&to,end))
+                        }
+                    }
+                    None => format!("{from} → {to}"),
+                };
+                let good=names::entity_or("commodities",&shipment.commodity,info.map_or("",|(name,_,_)|name),en);
+                [format!("{endpoints} · {good}"),details]
             };
-            json!({"name":format!("{endpoints} · {}",
-                names::entity_or("commodities", &shipment.commodity,
-                    economy.commodity_info(&shipment.commodity).map_or("", |(name,_,_)| name), false)),
-                "details":details})
+            let [name,details]=display(false);
+            let mut row=json!({"name":name,"details":details});
+            if bilingual {row["english"]=json!(display(true));}
+            row
         }).collect();
         let chart:Vec<_> = if self.content=="trend" {
             world.player_market_publications(&self.unit,&self.good,self.window as u32).into_iter().map(|row|

@@ -101,7 +101,18 @@ pub struct Order {
 #[derive(Deserialize)]
 pub struct Collection {pub order:String,pub shipment:String,pub quantity:u64}
 #[derive(Deserialize)]
-struct Logistics {name:String,details:String}
+struct Logistics {
+    name:String, details:String,
+    #[serde(default)] english:Option<Box<[String;2]>>,
+}
+impl Logistics {
+    fn display(&self,en:bool)->(&str,&str) {
+        if en {
+            if let Some([name,details])=self.english.as_deref() {return (name,details);}
+        }
+        (&self.name,&self.details)
+    }
+}
 #[derive(Deserialize)]
 struct Sample {minute:u64,value:f64}
 #[derive(Deserialize)]
@@ -287,18 +298,53 @@ impl Display<'_> {
             self.ledger_text(t,&footer,[bx,y+h-34.,bw],if v.result.is_empty(){theme.muted}else{theme.warning},false);
         }
         if let Some(query)=self.hud.market_search.as_deref() {
-            self.skin.text(t,&format!("{}  {query}_",self.skin.choose("搜索地点或国家","Find site or country")),1,[bx,top],bw-82.,theme.ivory);
-            self.row(m,t,hits,[bx+bw-76.,top,76.,27.],"地图",command("map_locations",0),false);
             let start=top+39.;
             let count=v.matching_sites(query).count();
-            if count==0 { self.skin.text(t,"暂无符合条件的交易地点",0,[bx,start],bw,theme.muted); }
+            let en=self.skin.english();
+            let title=self.skin.choose("搜索地点或国家","Find site or country");
+            let matches=format!("{}  {count} / {}",self.skin.choose("匹配","Matches"),v.sites.len());
+            let tag=(self.skin.width(title,0)+10.).min(bw*0.3);
+            let tally=(self.skin.width(&matches,0)+10.).min(bw*0.26);
+            let field=bw-88.-tag-tally;
+            self.ledger_text(t,title,[bx,top+4.,tag-7.],theme.muted,false);
+            m.rect(bx+tag,top,field,28.,theme.shade);
+            m.rect(bx+tag,top+27.,field,1.,theme.gold);
+            let input=self.skin.search_input(query,field-12.);
+            self.skin.text_raw(t,&input,1,[bx+tag+6.,top],field-12.,theme.ivory);
+            self.ledger_text(t,&matches,[bx+tag+field+6.,top+4.,tally-6.],theme.gold,true);
+            self.row(m,t,hits,[bx+bw-76.,top,76.,27.],self.skin.choose("地图","Map"),command("map_locations",0),false);
+            if count==0 {
+                let empty=v.sites.is_empty();
+                let title=if empty {self.skin.choose("暂无可见的交易地点","No visible trading sites")}
+                    else {self.skin.choose("暂无符合搜索条件的可见交易地点","No visible sites match your search")};
+                let hint=if empty {self.skin.choose("搜索范围仅限当前商品的可见交易地点。","Search covers only visible trading sites for this commodity.")}
+                    else {self.skin.choose("请更改地点或国家名称，或清空搜索查看全部可见地点。","Try a different site or country, or clear the search to see all visible sites.")};
+                m.rect(bx,start,bw,63.,theme.shade);
+                m.rect(bx,start,3.,63.,theme.line);
+                self.ledger_text(t,title,[bx+13.,start+7.,bw-26.],theme.ivory,false);
+                self.ledger_text(t,hint,[bx+13.,start+33.,bw-26.],theme.muted,false);
+            }
             for (row,(index,site)) in v.matching_sites(query).skip(first).take(((floor-start)/38.) as usize).enumerate() {
                 let yy=start+row as f32*38.;
                 let place = names::entity_or("places", &site.place, &site.name, self.skin.english());
                 let country = names::entity_or("political_units", &site.unit, &site.country, self.skin.english());
                 let label = if place == country { place } else { format!("{place} · {country}") };
                 self.row(m,t,hits,[bx,yy,bw*0.51,31.],&label,command("location",index),false);
-                self.ledger_text(t,&location_prices(site,&v.good_unit,self.skin.english()),[bx+bw*0.54,yy+6.,bw*0.46],theme.ivory,false);
+                if let (0,Some(ask),Some(bid))=(site.pending_order,site.ask,site.bid) {
+                    let money=currency(&site.unit);
+                    let unit=market_unit(&v.good_unit,en);
+                    let denomination=if en {money.symbol} else {money.name};
+                    let per=format!("{denomination}/{unit}");
+                    let right=(self.skin.width(&per,0)+6.).min(bw*0.19);
+                    let cell=(bw*0.48-right)*0.5;
+                    for (i,(tag,price,ink)) in [(self.skin.choose("卖","Ask"),ask,theme.gold),
+                        (self.skin.choose("收","Bid"),bid,theme.success)].into_iter().enumerate() {
+                        self.ledger_text(t,&format!("{tag} {}",money.number(price)),[bx+bw*0.52+i as f32*cell,yy+5.,cell-7.],ink,true);
+                    }
+                    self.ledger_text(t,&per,[bx+bw-right,yy+5.,right],theme.muted,true);
+                } else {
+                    self.ledger_text(t,&location_prices(site,&v.good_unit,en),[bx+bw*0.53,yy+5.,bw*0.47],theme.ivory,true);
+                }
             }
             return;
         }
@@ -367,7 +413,8 @@ impl Display<'_> {
                 let mut target=1_f32;
                 let mut goods=0_f32;
                 for row in rows.clone() {
-                    let (route,good)=row.name.rsplit_once(" · ").unwrap_or((&row.name,""));
+                    let (name,_)=row.display(en);
+                    let (route,good)=name.rsplit_once(" · ").unwrap_or((name,""));
                     goods=goods.max(self.skin.width(good,0)+4.);
                     if let Some((from,to))=route.split_once(" → ") {
                         source=source.max(self.skin.width(from,0));
@@ -383,8 +430,9 @@ impl Display<'_> {
                 for (i,row) in rows.enumerate(){
                     let start=shipment_top+i as f32*pitch;
                     let yy=start+((pitch-60.)*0.5).floor();
-                    let (route,good)=row.name.rsplit_once(" · ").unwrap_or((&row.name,""));
-                    let mut lines=row.details.lines();
+                    let (name,details)=row.display(en);
+                    let (route,good)=name.rsplit_once(" · ").unwrap_or((name,""));
+                    let mut lines=details.lines();
                     let status=lines.next().unwrap_or_default();
                     let (quantity,timing)=status.split_once(" · ").unwrap_or(("",status));
                     let (state,time)=timing.split_once(' ').unwrap_or((timing,""));
@@ -463,7 +511,7 @@ pub(crate) fn book_page_size(h:f32,catalog:bool)->usize {
 }
 
 // Translate a catalogue unit as a whole, before composing prices or quantities.
-fn market_unit(unit:&str,en:bool)->&str {
+pub(crate) fn market_unit(unit:&str,en:bool)->&str {
     if !en {return unit;}
     match unit {
         "吨"=>"t", "千克"=>"kg", "百头"=>"(100 head)", "兆瓦时"=>"MWh",
