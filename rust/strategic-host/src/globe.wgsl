@@ -672,7 +672,13 @@ fn flag_page(row:i32,count:u32,level:u32,unit:vec2f,aspect:f32) -> vec4f {
     let b=mix(flag_color(base,p+vec2u(0,1)),flag_color(base,p+vec2u(1,1)),f.x);
     return mix(a,b,f.y);
 }
-fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> vec4f {
+struct FlagImprint {
+    color:vec4f,
+    // Only precomposited artwork needs a separate share. Straight alpha
+    // is already applied once when the flag is printed on the district.
+    artwork:f32,
+}
+fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional:f32) -> FlagImprint {
     let source=flag_pose(3,i32(controller));
     let slot=flag_slot(flag_pose(2,i32(controller)));
     if source.x>0. {
@@ -704,7 +710,7 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
         let unit=vec2f((d-360.*round(d/360.))*metric,mid-ll.y)/h+vec2f(source.y,1.)*.5;
         let backing=country_ink(controller).rgb;
         if pennant && (any(unit<vec2f(0.)) || any(unit>vec2f(source.y,1.))) {
-            return vec4f(backing,1.);
+            return FlagImprint(vec4f(backing,1.),0.);
         }
         let row=i32(source.x);
         var header=0u;
@@ -725,17 +731,17 @@ fn fixed_flag(controller:u32,bounds:vec4f,center:vec2f,ll:vec2f,mpp:f32,regional
             }
         }
         if texel.a>=0. {
-            if pennant {return vec4f(texel.rgb+backing*(1.-texel.a),1.);}
-            return vec4f(texel.rgb/max(texel.a,1./255.),texel.a);
+            if pennant {return FlagImprint(vec4f(texel.rgb+backing*(1.-texel.a),1.),texel.a);}
+            return FlagImprint(vec4f(texel.rgb/max(texel.a,1./255.),texel.a),1.);
         }
         // The resident mip has centred, aspect-fitted artwork in 2:1 cells.
         let fit=min(vec2f(1.),vec2f(source.y*.5,2./source.y));
         let uv=clamp(unit/vec2f(source.y,1.),vec2f(0.),vec2f(1.));
         let mip=political_flag(slot,vec2f(.5)+(uv-.5)*fit);
-        return vec4f(mix(backing,mip.rgb,mip.a),1.);
+        return FlagImprint(vec4f(mix(backing,mip.rgb,mip.a),1.),mip.a);
     }
     let flag=political_flag(slot,cover_uv(bounds,center,ll));
-    return flag;
+    return FlagImprint(flag,1.);
 }
 // Preserve the source hue. Relief changes only the brightness.
 fn terrain_print(ground:vec3f, pigment:vec3f) -> vec3f {
@@ -883,14 +889,28 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         let bounds=bitcast<vec4f>(palette[piece_row(land_piece(pixel))+1u]);
         if show_flag {
             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
-            let flag=fixed_flag(display,bounds,center,ll,mpp,regional);
+            let imprint=fixed_flag(display,bounds,center,ll,mpp,regional);
+            let flag=imprint.color;
             let print_color=terrain_print(base,flag.rgb);
             // The flag and its devices share the same paper. Keep relief
             // visible through solid bands before hatching and borders.
             let light=clamp(.91+.50*(relief-.90),.78,1.);
-            let paper=mix(vec3f(dot(base,vec3f(.24,.66,.10))),base,.65);
+            let ground_tone=vec3f(dot(base,vec3f(.24,.66,.10)));
+            let paper=mix(ground_tone,base,.65);
             let impression=mix(print_color*light,paper,.19);
-            color=mix(color,mix(print_color,impression,overview),flag.a);
+            var printed=mix(print_color,impression,overview);
+            if !thematic && view.settings.y==1. {
+                // Let terrain through as the political layer reaches full
+                // opacity. Keep more pigment as small flags recede.
+                let solid=smoothstep(625.,1250.,mpp)*imprint.artwork;
+                let recede=smoothstep(1450.,6500.,mpp);
+                let tone=dot(print_color,vec3f(.24,.66,.10));
+                let contrast=smoothstep(.23,.46,abs(tone-.49));
+                let absorb=mix(.32,.25,recede)+.045*contrast;
+                let sheet=mix(ground_tone,base,.40);
+                printed=mix(printed,mix(print_color*light,sheet,absorb),solid);
+            }
+            color=mix(color,printed,flag.a);
         }
         if occupied {
             let point=admin_wrapped_point(bounds,ll);
@@ -3215,7 +3235,7 @@ fn legacy_country_fill(base:vec3f,ll:vec2f,uv:vec2f,at:vec2i,dims_id:vec2i,id:ve
             slot=flag_slot(rotation);
         }
         if controller!=0u && flag_pose(3,i32(controller)).x>0. {
-            svg=fixed_flag(controller,frame,center,ll,base_mpp,regional);
+            svg=fixed_flag(controller,frame,center,ll,base_mpp,regional).color;
         }
         let visibility=select(flag_visibility(span,view.viewport.xy),1.,svg.a>=0.);
         var flag=svg;
