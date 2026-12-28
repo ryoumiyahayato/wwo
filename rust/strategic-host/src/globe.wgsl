@@ -2460,8 +2460,18 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         // A narrow inland channel can lose its sky colour to both banks.
         // Recover the darker tones inside the existing wet fraction only.
         let banks=smoothstep(.46,.86,wm.land_near)*(1.-smoothstep(.21,.59,wm.fetch));
-        let dim=1.-smoothstep(.22,.43,dot(water_col,vec3f(.21,.72,.07)));
-        water_col+=vec3f(.04,.105,.138)*banks*surface*dim*(1.-smoothstep(164.,405.,mpp));
+        let value=dot(water_col,vec3f(.21,.72,.07));
+        let dim=1.-smoothstep(.22,.43,value);
+        let narrow=banks*surface*(1.-smoothstep(164.,405.,mpp));
+        water_col+=vec3f(.04,.105,.138)*narrow*dim;
+        // The sky wash darkens a thin channel along with the forest. Reflect
+        // some sky on confirmed inland water only, leaving dry gaps intact.
+        if narrow>0. && ice==0. && view.settings.y<.5 && view.map_style.y>.5
+            && view.road_layer.x==0u && view.chart_origin.w==0. {
+            let night=1.-smoothstep(-.19,.14,dot(world,sun_world()));
+            let shade=1.-smoothstep(.28,.48,value);
+            water_col+=vec3f(.039,.128,.176)*(narrow*shade*night*water_weight(shore.sample));
+        }
     }
 
     let wave_amp = mix(.36, .62, openness) * smoothstep(.35, .95, coverage);
@@ -4795,15 +4805,18 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     // A diagonal edge crosses both pixel axes. Blend toward a linear
     // coverage ramp inside the same ink band. Both ramps integrate to
     // the same width and keep the original core, caps and outer limit.
+    let local_ink=select(0.,near,view.settings.y<.5 && view.map_style.y>.5);
     let diagonal=near*smoothstep(.06,.66,min(abs(pixel_gradient.x),abs(pixel_gradient.y)));
     let footprint=abs(pixel_gradient.x)+abs(pixel_gradient.y);
-    let edge_blend=mix(.56*diagonal,1.,detail*smoothstep(.50,1.16,footprint));
+    let edge_blend=mix(.56*diagonal,1.,local_ink*smoothstep(.45,.98,footprint));
     let ramp=clamp((.995-abs(side))/(.995-.25),0.,1.);
     // When a pixel spans more than the feather, soften the change between
     // one and two lit rows. The antisymmetric term preserves integrated
     // width, the half-height contour and both ends of the ramp.
     let major=max(abs(pixel_gradient.x),abs(pixel_gradient.y));
-    let soften=detail*clamp(2.*(1.-.745/max(.745,major)),0.,.45);
+    // Pixel coverage still needs filtering after the close bend markers
+    // fade out. Bias nearly axial strokes toward a steadier two-row sum.
+    let soften=local_ink*clamp(3.*(1.-.70/max(.70,major)),0.,.88);
     let coverage=mix(ramp*ramp*(3.-2.*ramp),ramp,edge_blend)
         +soften*ramp*(1.-ramp)*(1.-2.*ramp);
     // Reuse one world-space field for reflected light and paint load. Vary
@@ -4813,7 +4826,6 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let load=clamp(grain*1.65,-1.,1.)*paint;
     // A close reach can straddle two pixel rows. Keep both half-covered
     // rows legible, with paint variation confined to the outer wash.
-    let local_ink=select(0.,near,view.settings.y<.5 && view.map_style.y>.5);
     let body=smoothstep(.16,.84,coverage);
     let pressure=mix(.22*load,.24*body+.20*load*(1.-body),local_ink);
     let edge=coverage*(1.+pressure*(1.-coverage));
@@ -4835,6 +4847,13 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
         let light=centre*gleam*(.65+.35*paint);
         let pigment=mix(bank,channel,body)+vec3f(.097,.114,.096)*light;
         stream=mix(stream,pigment,local_ink);
+        // Carry the reflection across split pixel rows using integrated
+        // coverage. Keep the original mask and the two fixed quad edges.
+        if view.road_layer.x==0u && view.chart_origin.w==0. {
+            let night=1.-smoothstep(-.19,.14,dot(world,sun_world()));
+            let reflection=(.36+.64*body)*(.89+.22*wash);
+            stream+=vec3f(.051,.147,.186)*(local_ink*night*reflection);
+        }
     }
     // Match the local night wash without widening the surveyed stroke.
     if view.road_layer.w!=0u && view.settings.y==1. && view.viewport.z*EARTH<625. {
