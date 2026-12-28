@@ -44,7 +44,8 @@ pub struct State {
     overlay: RefCell<Option<CachedOverlay>>,
     overview: RefCell<Option<(Camera, [u32; 2], i32, Mode, Option<i64>, Mesh)>>,
     category_offset: usize,
-    projected_groups: std::cell::Cell<Option<usize>>,
+    // Current draw only: marker count and whether a group represents the selection.
+    projected_groups: std::cell::Cell<Option<(usize, bool)>>,
     category: Option<Category>,
     kind: Option<ResourceType>,
     agriculture: Option<Field>,
@@ -602,7 +603,8 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
         occupied.entry(key).or_default().push(([x, y], record));
     }
     // One projected marker per group, including those behind floating panels.
-    state.projected_groups.set(Some(occupied.len()));
+    let marker_count = occupied.len();
+    let mut selected_marker = false;
     let mut symbols: Vec<_> = occupied.into_iter().collect();
     symbols.sort_unstable_by_key(|(key, _)| *key);
     for (_, mut group) in symbols {
@@ -610,6 +612,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
         let selected = group.iter().position(|(_, record)| {
             matches!(state.selected, Some(Selection::Site(site, _)) if site.resource_id == record.resource_id)
         });
+        selected_marker |= selected.is_some();
         let count = group.len();
         let ([x, y], record) = group[selected.unwrap_or(0)];
         let next = selected.map_or(0, |i| (i + 1) % count);
@@ -634,6 +637,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
             action: Action::Resources(Command::Site(&group[next].1.resource_id)),
         });
     }
+    state.projected_groups.set(Some((marker_count, selected_marker)));
     0..0
 }
 
@@ -953,7 +957,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         lines.push(skin.choose("LUH2 1900 历史重建 · 0.25°", "LUH2 1900 reconstruction · 0.25°").into());
         lines.push(skin.choose("深灰：0% · 透明：无资料", "Gray: 0% · Clear: no data").into());
     } else if Directory::opening().in_view(kind, Bounds::WORLD, year).next().is_some() {
-        let projection = state.projected_groups.get().map(|count| {
+        let projection = state.projected_groups.get().map(|(count, _)| {
             if count == 0 {
                 skin.choose("开局目录 · 当前视野无目录标记", "Opening catalogue · No markers in view").to_owned()
             } else if !matches!(state.selected, Some(Selection::Site(..))) {
@@ -985,7 +989,12 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         Some(Selection::Site(site, polity)) if site.valid_from <= year && year < site.valid_to => {
             owner = *polity;
             legend = std::mem::take(&mut lines);
-            lines.push(skin.choose(site.name_zh.as_deref().unwrap_or(&site.name), &site.name).into());
+            let name = skin.choose(site.name_zh.as_deref().unwrap_or(&site.name), &site.name);
+            lines.push(match state.projected_groups.get() {
+                Some((_, true)) => format!("{name} · {}", skin.choose("本屏已标记", "Selection marked")),
+                Some((_, false)) => format!("{name} · {}", skin.choose("本屏未标记", "Selection not marked")),
+                None => name.to_owned(),
+            });
             let status = match site.development_status {
                 Development::Working if kind.category() == Category::Renewable => ["已开发", "Developed"],
                 Development::Working => ["开采中", "Active"],
