@@ -946,6 +946,9 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     let mut dy = 79. + count.div_ceil(2) as f32 * 29.;
     let grid = LandGrid::opening(kind);
     let mut lines = Vec::new();
+    let mut legend = Vec::new();
+    let mut hint = false;
+    let mut reserve_row = None;
     if grid.is_some() {
         lines.push(skin.choose("LUH2 1900 历史重建 · 0.25°", "LUH2 1900 reconstruction · 0.25°").into());
         lines.push(skin.choose("深灰：0% · 透明：无资料", "Gray: 0% · Clear: no data").into());
@@ -953,6 +956,13 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         let projection = state.projected_groups.get().map(|count| {
             if count == 0 {
                 skin.choose("开局目录 · 当前视野无目录标记", "Opening catalogue · No markers in view").to_owned()
+            } else if !matches!(state.selected, Some(Selection::Site(..))) {
+                hint = true;
+                if skin.english() {
+                    format!("Opening · {count} projected · Click a marker")
+                } else {
+                    format!("开局目录 · 屏内投影标记 {count} · 点标记看详情")
+                }
             } else {
                 format!("{} {count}", skin.choose("开局目录 · 屏内投影标记", "Opening catalogue · Projected markers"))
             }
@@ -974,6 +984,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     match &state.selected {
         Some(Selection::Site(site, polity)) if site.valid_from <= year && year < site.valid_to => {
             owner = *polity;
+            legend = std::mem::take(&mut lines);
             lines.push(skin.choose(site.name_zh.as_deref().unwrap_or(&site.name), &site.name).into());
             let status = match site.development_status {
                 Development::Working if kind.category() == Category::Renewable => ["已开发", "Developed"],
@@ -1008,7 +1019,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 if let Some(variant) = &site.variant { lines.push(variant.clone()); }
                 if let Some(attributes) = &site.attributes { lines.push(attributes.clone()); }
             } else {
-                lines.push(format!("{} · {}", skin.choose("开局状态", "Opening status"), title(status)));
+                let opening = format!("{} · {}", skin.choose("开局状态", "Opening status"), title(status));
                 if let Some(world) = formal.written_world {
                     let scope = world.resource_viewer_for_player();
                     if let Some(live) = world.mineral_site_live_states(&scope).into_iter()
@@ -1016,17 +1027,33 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                     {
                         let precious = matches!(live.commodity_id.as_str(), "gold" | "silver");
                         let status_text = mineral_status_label(live.status, skin.english());
-                        let depth_text = mineral_depth_label(live.working_depth, skin.english());
-                        let amount = format_reserve(precious, live.reserve_milli, skin.english());
-                        lines.push(format!("{} · {status_text} · {depth_text} · {amount}", skin.choose("当前", "Now")));
-                        if live.seam_allowance_milli > 0 {
+                        if live.discovered || live.reserve_milli > 0 {
+                            let depth_text = mineral_depth_label(live.working_depth, skin.english());
+                            lines.push(format!("{} · {status_text} · {depth_text}", skin.choose("当前", "Now")));
+                            let amount = format_reserve(precious, live.reserve_milli, skin.english());
+                            reserve_row = Some(lines.len());
+                            lines.push(format!("{}  {amount}", skin.choose("剩余已探明储量", "Proven reserves left")));
                             let seam = format_reserve(precious, live.seam_allowance_milli, skin.english());
-                            lines.push(format!("{} {seam}", skin.choose("当日可采上限", "Daily seam cap")));
+                            lines.push(format!("{}  {seam}", skin.choose("本层当日可采上限", "Daily seam cap")));
+                        } else {
+                            lines.push(format!("{} · {status_text} · {}", skin.choose("当前", "Now"),
+                                skin.choose("待勘探", "Unsurveyed")));
+                            lines.push(skin.choose("储量及可采上限未知", "Reserves and cap unknown").into());
                         }
                     } else {
-                        lines.push(skin.choose("暂无可见的勘探资料", "No survey data available").into());
+                        lines.push(skin.choose("暂无可见的勘探资料", "No visible survey data").into());
+                        lines.push(skin.choose("储量及可采上限未知", "Reserves and cap unknown").into());
+                    }
+                    // On short panels keep both statuses and leave room for
+                    // the variant and jurisdiction without losing a quantity.
+                    if h - dy < 7. * 22. && reserve_row.is_some() {
+                        lines[1].push_str(" · ");
+                        lines[1].push_str(&opening);
+                    } else {
+                        lines.push(opening);
                     }
                 } else {
+                    lines.push(opening);
                     let book = mineral_lifecycle::opening();
                     if let Some((_, good, mine)) = book.iter().find(|(_, _, m)| m.id() == site.resource_id) {
                         let state = if !mine.discovered() {
@@ -1036,8 +1063,16 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                         } else if mine.reserve_milli() == 0 {
                             skin.choose("待深勘", "Deep survey needed")
                         } else { skin.choose("剩余已探明储量", "Proven reserves left") };
-                        let amount = format_reserve(matches!(good, "gold" | "silver"), mine.reserve_milli(), skin.english());
-                        lines.push(format!("{state} · {amount}"));
+                        if mine.discovered() || mine.reserve_milli() > 0 {
+                            let amount = format_reserve(matches!(good, "gold" | "silver"), mine.reserve_milli(), skin.english());
+                            reserve_row = Some(lines.len());
+                            lines.push(format!("{state} · {amount}"));
+                        } else {
+                            lines.push(state.into());
+                        }
+                        lines.push(skin.choose("当日可采上限未知", "Daily seam cap unknown").into());
+                    } else {
+                        lines.push(skin.choose("储量及可采上限未知", "Reserves and cap unknown").into());
                     }
                 }
                 if let Some(variant) = &site.variant { lines.push(variant.clone()); }
@@ -1060,10 +1095,26 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     } else if matches!(state.selected, Some(Selection::Site(..))) {
         lines.push(skin.choose("地图归属未知", "Unknown jurisdiction").into());
     }
-    for line in lines {
+    let details = if legend.is_empty() { 0 } else { lines.len() };
+    for (index, line) in lines.into_iter().chain(legend).enumerate() {
         if dy + 20. > h { break; }
-        let scale = ((w - 24.) / (skin.width(&line, 0) + 1.)).min(1.);
-        skin.text_scaled(text, &line, 0, [x + 12., y + dy, w - 24.], theme.muted, scale, false);
+        let name = index == 0 && details > 0;
+        if name {
+            panel.rect(x + 12., y + dy + 2., 3., 16., theme.gold);
+        } else if details > 0 && index == details {
+            panel.rect(x + 12., y + dy - 2., w - 24., 1., theme.line);
+        }
+        let ink = if name || reserve_row == Some(index) || (hint && index == 0) {
+            theme.gold
+        } else if index < details {
+            theme.ivory
+        } else {
+            theme.muted
+        };
+        let inset = if name { 8. } else { 0. };
+        let span = w - 24. - inset;
+        let scale = (span / (skin.width(&line, 0) + 1.)).min(1.);
+        skin.text_scaled(text, &line, 0, [x + 12. + inset, y + dy, span], ink, scale, false);
         dy += 22.;
     }
 }
