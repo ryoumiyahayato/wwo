@@ -744,7 +744,15 @@ impl Hud {
         }
         if self.desk.drawer == gameplay::Drawer::Forces {
             if let Some((_, needed)) = self.desk.forces_height.get().filter(|(screen, _)| *screen == size) {
-                rect[3] = rect[3].min(needed);
+                if needed<=rect[3] {
+                    rect[3]=needed;
+                } else {
+                    // Check the old origin before growing. Do not move a
+                    // dragged fleet sheet to make it fit over the map controls.
+                    let [x,y,_,_]=self.floating.bounds(self.drawer_kind(),size,rect);
+                    let reserve=if x<154. {190.} else {96.};
+                    if y+needed<=size[1] as f32-reserve {rect[3]=needed;}
+                }
             }
         }
         if self.desk.drawer == gameplay::Drawer::Commerce && rect[3] < 372. {

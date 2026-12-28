@@ -510,9 +510,16 @@ impl Display<'_> {
                     operations::Control::Tab(operations::Panel::Forces, _)))))));
         let mut force_rows = Vec::new();
         desk.forces_height.set(None);
+        let ordinary=drawer_rect(self.size)[3];
+        let fleet_limit=if desk.drawer==Drawer::Forces && desk.message.is_empty()
+            && list.is_some_and(|list|list.fleet_heading.is_some()) {
+            // Only a complete fleet detail can borrow the space above the controls.
+            (self.size[1] as f32-2.*96.).max(ordinary)
+        } else {ordinary};
         if let Some(list) = list.filter(|list| has_force_tabs(&list.entries)
             && list.route_summary.is_empty() && list.destination_pages.is_none()
-            && list.entries.len() as f32 * 24. + 117. < drawer_rect(self.size)[3]
+            && (list.entries.len() as f32 * 24. + 117. < ordinary
+                || (fleet_limit>ordinary && list.entries.len() as f32 * 24. + 117. <= fleet_limit))
             && list.entries.iter().all(|row| matches!(row, Entry::Text(..) | Entry::Button(..))
                 || (list.fleet_heading.is_some() && matches!(row, Entry::Progress(..))))) {
             let width = drawer_rect(self.size)[2] - 44.;
@@ -533,7 +540,8 @@ impl Display<'_> {
                 }
             }
             if !force_rows.is_empty() {
-                desk.forces_height.set(Some((self.size, needed)));
+                let height=if needed<=fleet_limit {needed} else {ordinary};
+                desk.forces_height.set(Some((self.size, height)));
             }
         }
         let area @ [x, y, w, h] = self.hud.drawer_bounds(self.size);
