@@ -1726,7 +1726,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
                   slope:vec2f,h:f32,ridge:f32,valley:f32,mpp:f32,farm:f32,oil:bool,
                   paint_slope:vec2f,residency:f32,scan_light:f32,
                   bank_paint:vec3f,light_slope:vec2f,near_bend:f32,snow_light_frame:SheetLight,
-                  slope_match:f32,face_support:f32)->StrataPaint {
+                  slope_match:f32,face_support:f32,bend_support:f32)->StrataPaint {
     let grade=length(slope);
     let site=habitat_at(ll,h,grade,land);
     let w=natural_weights(site,land,h);
@@ -2013,7 +2013,17 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let mountain_side=highland*smoothstep(.062,.23,grade);
     let regional_turn=mountain_side*(.38+.58*smoothstep(32.,136.,mpp))*(1.-.79*face_support);
     let bend_gain=1.-.32*mountain_side-.63*regional_turn;
-    let outcrop=smoothstep(.099,.47,grade+.04*drift)*smoothstep(270.,1590.,h);
+    // Opposite slopes can cancel at a narrow crest or gully. Only the
+    // pigment and extra lighting share this support. Keep the actual
+    // grade for habitat, snow retention, the surface normal and farms.
+    var rock_turn=0.;
+    if !oil && bend_support>0. {
+        rock_turn=bend_support*terrain*smoothstep(1250.,2300.,h)
+            *(1.-smoothstep(.06,.32,grade))
+            *(1.-smoothstep(.01,.32,land.forest+land.crop+land.damp));
+    }
+    let slope_rock=smoothstep(.099,.47,grade+.04*drift)*smoothstep(270.,1590.,h);
+    let outcrop=slope_rock+(1.-slope_rock)*rock_turn*(.39+.16*land.bare);
     if outcrop>.001 {
         // Elevation controls exposure of rock. Keep its colour continuous
         // down a wall instead of repeating bands at fixed height intervals.
@@ -2131,7 +2141,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let undergrowth=grassland*seedbed+scan_light*(.31*woods+.43*grassland);
         // The measured normal shades this slope again below. Retain
         // shallow variations, then taper just the extra negative light.
-        let grazing_light=rolling*facing+low_light;
+        // At the turn the main normal still receives directional light.
+        // Fade out the separate low-slope boost before it outlines the lip.
+        let grazing_light=(rolling*facing+low_light)*(1.-.84*rock_turn);
         let overlap=max(0.,-.025-grazing_light);
         material*=1.+terrain*(grazing_light+overlap*overlap/(.11+overlap)+undergrowth);
     }
@@ -2197,7 +2209,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Compress both extremes before clipping, keeping the normal's sign.
     // Carry part of the same rolloff through retained snow on the
     // steep face. Level snow keeps its original diffuse response.
-    let wall=high_face*(1.-.57*snow);
+    let wall=max(high_face,.83*rock_turn)*(1.-.57*snow);
     let wall_light=1.+(direct-1.)/(1.+abs(direct-1.)*select(1.57,2.14,direct>1.));
     let shading=clamp(mix(diffuse,wall_light,wall)+texture_relief*grain_gain*(1.-.56*high_face),
         .54,1.31-.206*snow);
@@ -2241,7 +2253,8 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         +dry_light*select(.57-.04*site.desert,1.,oil)+snow_light;
     // A dark facet and a restored hollow describe the same face. Retain
     // their order without imposing a second full shadow on the scan.
-    let secondary=.085*sharp*face_bend+restored+relief_light*(1.-.64*regional_turn);
+    let secondary=.085*sharp*face_bend*(1.-.71*rock_turn)+restored
+        +relief_light*(1.-.64*max(regional_turn,rock_turn));
     let shared_loss=max(0.,-secondary-.024);
     let coupled=max(0.,-sunward);
     let recovered=terrain*shared_loss*coupled/(.21+coupled);
@@ -2530,8 +2543,13 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // steep wall. Where the near stencil fades, only the wider
         // measured grade is available to distinguish a sustained face.
         let face_support=smoothstep(.11,.52,grade)*mix(1.,smoothstep(.12,.87,agreement),near);
+        // Compare the wider centre-minus-neighbours residual with the
+        // cubic bend before blending them. A flat bench or opposite
+        // signs at the two footprints cannot establish a rock turn.
+        let bend_support=near*smoothstep(.005,.079,ridge*form.z);
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,valley,mpp,
-            farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support);
+            farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support,
+            bend_support);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
         if polar_cap {tilt=mix(tilt,sheet.tilt,strata.weak_sheet*strata_gain);}
         ground=mix(motif,strata.color,strata_gain);
