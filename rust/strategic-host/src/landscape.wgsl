@@ -642,10 +642,10 @@ fn oil_unit(v: vec3f) -> vec3f {
 // Flow carries signed relief, stand margin, moisture and damp low cover.
 // For the water brush alone, flow.w opens the flat side of the brush
 // over resolved sea. Lakes, ice and the orbital wash keep the round tip.
-// Snow strokes carry plain and escarpment weights only on the land pass.
+// Snow strokes carry plain, escarpment and dry ice sheet weights on land.
 // Cliff is the close, two-footprint support for short alpine strokes.
 fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4f,
-               mineral:vec2f, flow:vec4f, snow_brush:vec2f, flank:f32, flat_wash:f32, cliff:f32) -> OilMark {
+               mineral:vec2f, flow:vec4f, snow_brush:vec3f, flank:f32, flat_wash:f32, cliff:f32) -> OilMark {
     let latitude_support = length(world.xz);
     let east = oil_unit(vec3f(world.z,0.,-world.x));
     let north = cross(world,east);
@@ -665,7 +665,8 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let trade=east+north*(bow+1.68*gust);
     let dry_axis=projected+backup*(1.-smoothstep(.02,.16,length(projected)));
     // Keep the field of directions coherent over several brush lengths.
-    let sheet=snow_brush.x;
+    let ice_lay=snow_brush.z;
+    let sheet=max(snow_brush.x,ice_lay);
     let scarp=snow_brush.y;
     let plain=max(sheet,(mineral.x+mineral.y)*(1.-mountain));
     let knife=max(scarp,mineral.x*mountain);
@@ -675,7 +676,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     // broad heel, and the next draw the narrower side out across it.
     let sweep_turn=flat_wash*(smoothstep(-.26,.24,gust+.19*(flow.z-.5))-.5);
     let sweep=dry_axis+cross(world,dry_axis)*((1.46+.91*ground.z-1.09*low_mat)
-        *(1.-.78*plain)*gust*(1.-.71*flank)*(1.-.95*flat_wash)+.82*wind+.72*sweep_turn);
+        *(1.-.78*plain+.32*ice_lay)*gust*(1.-.71*flank)*(1.-.95*flat_wash)+.82*wind+.72*sweep_turn);
     let length_scale=mix(.88,.685,brush.x)-.264*brush.z;
     let width=mix(.244,.284,brush.x)-.043*brush.y-.023*brush.z;
     // Adjacent marine strokes share a lay. Their shoulders open together,
@@ -766,13 +767,15 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let width_base=1.+.16*facet+.18*tuft-.11*lay+.15*forest-.18*crest+.17*hollow+.07*fringe
         +.17*plain-.57*scrape+flank*(.61-.12*long_pull)+.22*flat_wash-.29*sweep_turn-.36*grass_turn
         -.27*cliff;
-    let span_draw=(.44-.24*flank)*facet+.32*flat_wash;
-    let width_draw=(.25-.15*flank)*facet+.23*flat_wash;
+    // A short heel opens out beside a long, narrow pull. Each fixed
+    // grid uses its existing draw and one lay across a group.
+    let span_draw=(.44-.24*flank)*facet+.32*flat_wash+.52*ice_lay;
+    let width_draw=(.25-.15*flank)*facet+.23*flat_wash+.21*ice_lay;
     let thickness=1.+.18*fringe-.32*wet-.43*sand-.44*sheet+.19*knife;
     let reach=length_scale+sea*.166-low*(.105-.081*brush.x)-.048*grass-.21*scrub
-        +.33*sand-.09*rock+.16*lay+.17*wet-.13*fringe+.16*flat_wash;
+        +.33*sand-.09*rock+.16*lay+.17*wet-.13*fringe+.16*flat_wash-.15*ice_lay;
     let breadth=width-sea*.019+low*(.128-.115*brush.x)+.026*grass+.076*scrub
-        -.127*sand-.061*rock*low+.13*flat_wash;
+        -.127*sand-.061*rock*low+.13*flat_wash+.041*ice_lay;
     let scatter=(mix(.51,.97,brush.x)+low*.19-sea*.26+.41*scrub-.09*grass-.31*sand)
         *(1.-.63*foliage)*(1.-.49*facet-.23*lay)*(1.-.73*plain)*(1.-.43*flank)*(1.-.64*flat_wash);
     let turn_bias=eddy*(.67-.29*sea)*(1.-.71*plain)*(1.-.41*rolling)*(1.-.84*flank)*(1.-.91*flat_wash)
@@ -953,7 +956,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
 }
 
 fn oil_stroke_field(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4f,
-                    mineral:vec2f, flow:vec4f, snow_brush:vec2f, flank:f32, flat_wash:f32, cliff:f32) -> OilMark {
+                    mineral:vec2f, flow:vec4f, snow_brush:vec3f, flank:f32, flat_wash:f32, cliff:f32) -> OilMark {
     // The chart supplies the sphere normal. Only adjacent, fixed grids blend.
     var footprints = array<f32,8>(25.5,62.5,200.,625.,2000.,6250.,18000.,48000.);
     var periods = array<f32,8>(515.,1280.,3960.,12100.,37400.,114000.,288000.,768000.);
@@ -975,7 +978,7 @@ fn oil_stroke_field(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4
 
 fn oil_surface_mark(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4f,
                     mineral:vec2f, flow:vec4f) -> OilMark {
-    return oil_stroke_field(world,slope,m,brush,ground,mineral,flow,vec2f(0.),0.,0.,0.);
+    return oil_stroke_field(world,slope,m,brush,ground,mineral,flow,vec3f(0.),0.,0.,0.);
 }
 
 fn oil_mark(world:vec3f, slope:vec2f, m:f32, brush:vec3f) -> OilMark {
@@ -2570,7 +2573,14 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             *(1.-farm)*(1.-mineral);
         let meadow=clamp(low_cover.x+low_cover.y,0.,1.)*(1.-smoothstep(.03,.13,grade));
         let steeper=smoothstep(.026,.156,length(paint_grade));
-        let snow_brush=snow_paint*vec2f(1.-steeper,steeper);
+        // Parent pages carry DEM and ice pigment but no detailed cover.
+        // Retain the existing dry sheet through the page handoff. Do not
+        // extend this treatment to seasonal snow, shelf or bank mixtures.
+        let ice_wash=select(0.,ice_plane*smoothstep(.78,.99,farm_site.y)*smoothstep(0.,35.,height/weight)
+            *(1.-smoothstep(.014,.074,max(grade,length(tilt))))
+            *(1.-smoothstep(0.,.14,cover.forest+cover.urban+cover.damp+farm)),
+            view.settings.y<.5 && water<=0. && shelf<=0. && missing_bank<=0.);
+        let snow_brush=vec3f(snow_paint*vec2f(1.-steeper,steeper),ice_wash);
         // Require a slope in both DEM footprints. A single high texel
         // in flat pasture cannot turn the entire wash into knife work.
         let base_flank=terrain*smoothstep(.032,.109,grade)*smoothstep(.022,.084,length(paint_grade))
@@ -2681,6 +2691,20 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             pigment=mix(pigment,layer*(1.-.52*wet)*(1.-.38*rest),plant_paint.x);
         }
         var color=mix(lit,paint,load*pigment)+load*(wash*ground_gain*(1.-.52*ice_plane)+impasto+raised);
+        if ice_wash>0. {
+            // Keep the measured sheet light under a broad wash. Open
+            // stretches carry its tint alone. The same two fixed fields
+            // gather the shorter cuts around turns in the long stroke.
+            let turn=.84*plane+.41*slip+.54*rake;
+            let bank=smoothstep(-.45,-.06,turn)+smoothstep(.07,.47,turn)-1.;
+            let veil=vec3f(.034,.032,.026)*bank+vec3f(.018,.012,.003)*slip;
+            let charge=.12+.37*group+.55*scrape;
+            let side=clamp(.72*mark.stroke+.52*lift,-.67,.67);
+            let tip=smoothstep(.085,.38,abs(side))*scrape;
+            let cut=vec3f(.095,.098,.106)*side*(charge+.71*tip);
+            let deposit=veil+cut+(paint-lit)*(.08+.31*charge);
+            color=mix(color,lit+load*deposit,ice_wash);
+        }
         if flat_wash>0. {
             // Stain the lit substrate without adding a second relief light.
             // Let the same broad stroke cross mixtures of grass and damp
