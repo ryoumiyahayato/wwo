@@ -381,15 +381,17 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         let band=&sheet.bands[i];
         let area=[x,top,w,26.];
         if sheet.range.is_some() && !sheet.charted.contains(&i) {
-            // Leave the swatch column vacant. The interval is an annotation,
-            // never a filter target, even when a neighbouring band is selected.
+            // Use the absent swatch's space for the interval. Neither column is clickable.
             let interval=band.label.replace(" – <","–<").replace(" – ","–");
-            let status=format!("{scope}{}",skin.choose("无记录·不可筛选"," · no records · disabled"));
-            let span=w-36.;
-            let scale=(span/(skin.width(&interval,0)+skin.width(&status,0)+10.)).min(1.);
-            let baseline=top+13.-9.*scale;
-            skin.text_scaled(c.text,&interval,0,[x+31.,baseline,span],p.ivory,scale,false);
-            skin.text_scaled(c.text,&status,0,[x+w-5.,baseline,span],p.muted,scale,true);
+            let status=format!("{scope}{}",skin.choose("无记录·不可选"," · no records · disabled"));
+            let iw=skin.width(&interval,0);
+            let sw=skin.width(&status,0);
+            let scale=((w-20.)/(iw+sw)).min(1.);
+            let baseline=(top+13.-9.*scale).round();
+            let split=(x+(w+(iw-sw)*scale)*0.5).round();
+            c.m.rect(split,top+6.,1.,14.,p.line);
+            skin.text_scaled(c.text,&interval,0,[x+4.,baseline,split-x-5.],p.ivory,scale,false);
+            skin.text_scaled(c.text,&status,0,[x+w-4.,baseline,x+w-split-5.],p.muted,scale,true);
             top+=29.;
             continue;
         }
