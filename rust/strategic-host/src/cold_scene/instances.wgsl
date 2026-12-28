@@ -106,7 +106,8 @@ fn vs(@builtin(vertex_index) vertex:u32,
     // The forest matrix marks its buried plinth with a negative tint.
     // Bespoke metropolitan anchors use a dedicated tint. Standalone
     // census landmarks use static finish 15, outside the worksite range.
-    let site = origin.w == .5 || (raw_x.w<= -16. && raw_z.w==15.);
+    let monument=raw_x.w<= -16. && raw_z.w==15.;
+    let site = origin.w == .5 || monument;
     let architecture = origin.w == 0. || district || site;
     let height = rise - select(0.,.055,grove);
     let ambient = mix(vec3f(.49,.54,.63),vec3f(.68,.70,.73),smoothstep(0.,6.,height));
@@ -299,6 +300,37 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let skylight=mix(vec3f(.66,.73,.82),vec3f(1.12,1.06,.97),key);
         let paint=mix(stone*skylight*(.21+.79*ao),tiles,upper);
         shaded=pow(paint,vec3f(2.2));
+    } else if monument {
+        // Census miniatures carry their own stone, roof, bridge and water
+        // colours. Modulate the original linear pigment on each face.
+        let span=max(vec2f(.01),vec2f(x.w,z.w));
+        let level=height/max(span.x,span.y);
+        let axis=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
+        let across=dot(plan/span,axis);
+        let sky=clamp(normal.y,0.,1.);
+        let horizontal=smoothstep(.88,.995,sky);
+        // Remove the common vertical light from the two roof pitches.
+        // A pitched face and a wall below it still share the same sun.
+        let facing=smoothstep(-.37,.42,dot(normal.xz,axis));
+        let high=smoothstep(.035,.24,level);
+        let crown=smoothstep(.31,.89,level);
+        let exposure=smoothstep(-.78,.78,across);
+        let slope=smoothstep(.12,.65,sky);
+        let wall=.29+.69*facing;
+        let pitch=.39+.91*facing;
+        let planes=mix(mix(wall,pitch,slope),.76+.27*exposure,horizontal);
+        // Recess the low courts and the skirt. Preserve the value
+        // differences between adjacent stones on raised terraces.
+        let court=.36+.26*exposure;
+        let footing=horizontal*(1.-high);
+        let rise_light=.57+.43*high+.13*crown;
+        let diffuse=mix(planes*rise_light,court,footing);
+        let lip=high*slope*(.25+.75*facing)*(.47+.53*crown);
+        let trim=lip*(1.-.71*horizontal);
+        let coat=color.rgb*(diffuse+.16*trim);
+        let peak=max(coat.r,max(coat.g,coat.b));
+        let excess=max(0.,peak-.74);
+        shaded=coat*(1.-excess*excess/((.26+excess)*max(.74,peak)));
     } else if site {
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
         let value = dot(paint,vec3f(.2126,.7152,.0722));
@@ -322,15 +354,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let peak=max(coat.r,max(coat.g,coat.b));
         let excess=max(0.,peak-.72);
         let shoulder=1.-excess*excess/((.22+excess)*max(.72,peak));
-        var stone=coat*shoulder;
-        if raw_x.w<= -16. && raw_z.w==15. {
-            // Only the horizontal footing of standalone monuments picks
-            // up the town's paving tone. Keep darker original stone and
-            // leave upright courtyard walls and the upper masonry alone.
-            let slab=smoothstep(.92,.995,normal.y)*(1.-smoothstep(.016,.062,level));
-            let paving=mix(vec3f(.56,.51,.44),paint,.22);
-            stone=mix(stone,min(stone,paving),slab);
-        }
+        let stone=coat*shoulder;
         shaded = pow(stone,vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
@@ -383,6 +407,7 @@ fn wake(input: InstanceOut) -> @location(0) vec4f {
 // Shadow-pass tags outside the grove and smoke tint ranges.
 const MILL_CONTACT: f32 = -17.;
 const MINE_CONTACT: f32 = -18.;
+const MONUMENT_CONTACT: f32 = -19.;
 
 @vertex
 fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(4) upright: vec3f,
@@ -414,6 +439,13 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         opacity*=select(1.18+.77*shade,1.34+.60*shade,works);
     }
     let position=vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.);
+    if raw_x.w<= -16. && raw_z.w==15. {
+        // Reuse the plinth's original quad. Interpolate distance down-sun
+        // in the same local frame as the miniature's roof pitches.
+        let east=normalize(vec2f(x.x,z.x));
+        let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
+        return InstanceOut(position,vec4f(uv,dot(uv,down),opacity),MONUMENT_CONTACT,0.);
+    }
     if works && (raw_z.w==1. || raw_z.w==2.) {
         // Invert the centred kit registration from worksites::Details.
         // Keep UV for clipping and pass local XZ in the two spare scalars.
@@ -447,6 +479,14 @@ fn works_contact(p:vec2f,mill:bool) -> f32 {
 @fragment
 fn shadow(input: InstanceOut) -> @location(0) vec4f {
     let d = abs(input.rgba.xy);
+    if input.tint==MONUMENT_CONTACT {
+        // The plinth ends near .725. Keep the old rounded outer limit
+        // and concentrate contact at the foot of the shaded walls.
+        let radius=mix(max(d.x,d.y),length(d),.45);
+        let side=smoothstep(-.23,.46,input.rgba.z);
+        let foot=1.-smoothstep(.67,.88+.12*side,radius);
+        return vec4f(.051,.042,.035,(.12+.47*side)*foot*input.rgba.w);
+    }
     if input.tint==MILL_CONTACT || input.tint==MINE_CONTACT {
         let mill=input.tint==MILL_CONTACT;
         let foot=works_contact(vec2f(input.rgba.z,input.height),mill);
