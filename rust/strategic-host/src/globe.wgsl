@@ -130,6 +130,16 @@ fn solar_ground(ink:vec3f, normal:vec3f, water:f32)->vec3f {
         let light=smoothstep(.03,.87,incidence);
         land*=1.+day*(.106*light+.079*facing-.143);
     }
+    if view.map_style.y>.5 && incidence < -.19 && water<.5 {
+        // The atmospheric wash compresses the shaded terrain's midtones.
+        // Expand them about a fixed grey, tapering off at both ends so
+        // dark forests and bright snow retain their original limits.
+        let value=dot(ink,vec3f(.2126,.7152,.0722));
+        let mid=smoothstep(.15,.37,value)*(1.-smoothstep(.57,.90,value));
+        let contrast=(smoothstep(.27,.59,value)-.42)*mid;
+        let night=(1.-smoothstep(-.55,-.19,incidence))*smoothstep(.08,.44,normal.z);
+        land*=1.+.40*contrast*night*(1.-smoothstep(0.,.50,water));
+    }
     return lit*mix(vec3f(1.),mix(land,sea,water),distant);
 }
 
