@@ -4076,17 +4076,26 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
     let edge=ground_field(fringe*8.27+detail*.66)*(1.-smoothstep(22000.,51000.,mpp))*(1.-.84*rolloff);
     var grain=1.;
     var spread=0.;
+    var streak=0.;
+    var core_loss=0.;
     if distant>0. {
         // Thin outlying filaments stay soft. Only a supported cloud bank
         // carries the finer lobes, with a broader veil on its diffuse side.
         let bank=.59*wide+.42*folded+.32*(wet-.5)+.122*belt+.127*tropics-.137;
-        grain=mix(1.,.25+.72*smoothstep(-.17,.23,bank),distant);
+        let support=smoothstep(-.17,.23,bank);
+        grain=mix(1.,.25+.72*support,distant);
         spread=distant*(.06+.11*curl-.065*folded);
+        // Bridge the thinner reaches of a moving belt. Let only the
+        // deeper, wetter folds keep a fully opaque core.
+        streak=distant*support*(.22+.49*belt);
+        core_loss=.31*distant*(1.-smoothstep(.09,.53,bank+.18*wet+.12*folded));
     }
     let density=.59*wide+.42*folded+.28*billows*grain+.15*edge*grain+.32*(wet-.5)
         +.122*belt+.127*tropics-.137;
     var veil=smoothstep(-.115-spread,.36+.37*spread,density);
     var cumulus=smoothstep(.06,.51,density+.12*edge*grain);
+    veil+=streak*veil*(1.-veil);
+    cumulus*=1.-core_loss;
     var relief=.56+.45*billows+.31*edge+.25*folded;
     let nearby=1.-smoothstep(115.,740.,mpp);
     if nearby>0. && veil+cumulus>.001 {
@@ -4203,7 +4212,10 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
         let weather=weather_bands(world,wet,mpp,distant,rolloff);
         let broad=oil_s(330.,9000.,mpp);
         let shower=smoothstep(.54,.98,weather.y)*smoothstep(.33,.84,wet);
-        let shade=weather.x*(.088+.06*broad+.075*local_sky)*day;
+        // Transmitted light under this column only. Clear gaps receive
+        // no shadow and a thin veil admits more daylight than a bank.
+        let shade=weather.x*(.088+.06*broad+.075*local_sky)*day
+            *(1.+distant*(.97*weather.y-.39));
         rgb=rgb*(1.-shade)+vec3f(.055,.121,.196)*shade;
         opacity=opacity+(1.-opacity)*shade;
         let tops=.36*weather.x+.55*weather.y;
@@ -4217,14 +4229,15 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             // follows the same sheared front as the moving weather field.
             let bank=smoothstep(-.35,.37,weather.w);
             let thick=smoothstep(.07,.91,weather.y);
-            let height=clamp(.43*weather.z+.18*bank+.39*thick,0.,1.);
+            let height=clamp(.44*weather.z+.24*bank+.32*thick,0.,1.);
             let shoulder_light=weather.x*(1.-thick)*weather.z;
             // Low sunlight reaches the crowns before the lower folds.
             let high_sun=smoothstep(.0,.55,incidence);
             let under=mix(vec3f(.054,.11,.203),vec3f(.408,.535,.659),day*(.57+.43*high_sun));
             let top=mix(vec3f(.171,.273,.415),vec3f(.921,.932,.916),day*(.72+.28*high_sun));
             let body=mix(under,top,smoothstep(.12,.96,height));
-            let rim=(.36+.64*height)*(.65+.35*thick)+.23*shoulder_light;
+            let crown=smoothstep(.32,.91,height);
+            let rim=crown*(.54+.46*thick)+.17*shoulder_light;
             let light=body+vec3f(.082,.076,.062)*shoulder_light*day
                 +vec3f(.342,.149,.038)*dusk*rim;
             let peak=max(light.r,max(light.g,light.b));
