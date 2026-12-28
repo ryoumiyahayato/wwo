@@ -4290,7 +4290,7 @@ impl Renderer {
                 None
             };
             self.relief.prepare(&self.device,&self.queue,[w,h],format,camera.mpp as f32,
-                if show_map && map_frame {view.projection_origin[2]} else {1.});
+                if show_map && map_frame {view.projection_origin[2]} else {1.},view.settings[3]);
             let ground_image=self.relief.target(&image);
             let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label:Some("WWO map"),color_attachments:&[Some(wgpu::RenderPassColorAttachment{

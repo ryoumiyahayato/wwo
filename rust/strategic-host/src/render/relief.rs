@@ -16,7 +16,7 @@ pub(super) struct Relief {
     material: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     drape: Option<Drape>,
-    cells: [u32; 2],
+    header: [u32; 8],
 }
 
 fn storage(binding: u32, stage: wgpu::ShaderStages, read_only: bool) -> wgpu::BindGroupLayoutEntry {
@@ -122,7 +122,7 @@ impl Relief {
             material,
             sampler,
             drape: None,
-            cells: [0; 2],
+            header: [0; 8],
         }
     }
 
@@ -134,16 +134,14 @@ impl Relief {
         format: wgpu::TextureFormat,
         mpp: f32,
         cos: f32,
+        map_theme: f32,
     ) {
+        // Cold models also read the header on a flat chart. Only the
+        // elevation grid disappears when the camera points straight down.
+        let mut cells = [0; 2];
         if cos >= 1. {
             self.drape = None;
-            if self.cells != [0; 2] {
-                self.cells = [0; 2];
-                queue.write_buffer(&self.grid, 16, &[0; 8]);
-            }
-            return;
-        }
-        if self.drape.as_ref().is_none_or(|t| t.size != size) {
+        } else if self.drape.as_ref().is_none_or(|t| t.size != size) {
             let view = device
                 .create_texture(&wgpu::TextureDescriptor {
                     label: Some("Terrain drape"),
@@ -168,29 +166,26 @@ impl Relief {
             );
             self.drape = Some(Drape { size, view, group });
         }
-        let mut step = 6;
-        loop {
-            self.cells = size.map(|v| v.div_ceil(step));
-            if (self.cells[0] + 1) * (self.cells[1] + 1) <= Self::MAX_POINTS {
-                break;
+        if self.drape.is_some() {
+            let mut step = 6;
+            loop {
+                cells = size.map(|v| v.div_ceil(step));
+                if (cells[0] + 1) * (cells[1] + 1) <= Self::MAX_POINTS {
+                    break;
+                }
+                step += 1;
             }
-            step += 1;
         }
-        let [x, y] = self.cells;
-        queue.write_buffer(
-            &self.grid,
-            0,
-            bytemuck::cast_slice(&[
-                (size[0] as f32).to_bits(),
-                (size[1] as f32).to_bits(),
-                mpp.to_bits(),
-                cos.to_bits(),
-                x,
-                y,
-                0,
-                0,
-            ]),
-        );
+        // ReliefGrid.pad.x carries MapStyleTheme::shader_index. The DEM
+        // compute pass writes metres only, so unchanged headers persist.
+        let header = [
+            (size[0] as f32).to_bits(), (size[1] as f32).to_bits(),
+            mpp.to_bits(), cos.to_bits(), cells[0], cells[1], map_theme as u32, 0,
+        ];
+        if self.header != header {
+            queue.write_buffer(&self.grid, 0, bytemuck::cast_slice(&header));
+            self.header = header;
+        }
     }
 
     pub(super) fn release_target(&mut self) {
@@ -212,7 +207,7 @@ impl Relief {
             return false;
         };
         let depth = &depth.expect("tilted map depth").1;
-        let [x, y] = self.cells;
+        let [x, y] = [self.header[4], self.header[5]];
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
             pass.set_pipeline(&self.sample);
