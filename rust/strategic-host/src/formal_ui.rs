@@ -957,7 +957,7 @@ impl Display<'_> {
         };
         Self::hit(hits,area,command);
     }
-    pub fn draw(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, clock:&mut Mesh, flags:&mut Mesh, instrument:&mut Mesh, hits:&mut Vec<Hit>) -> Option<[f32; 4]> {
+    pub fn draw(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, clock:&mut Mesh, flags:&mut Mesh, instrument:&mut Mesh, hits:&mut Vec<Hit>, hidden_topic:Option<&str>) -> Option<[f32; 4]> {
         let [w,h]=self.size.map(|v|v as f32);
         let radius=globe_radius(w);
         let cx=w*0.5;
@@ -1068,7 +1068,10 @@ impl Display<'_> {
         let row=length+visual.width(&scale,0)+28.;
         let width=row.max(visual.width(&coordinates,0)+20.).max(visual.width(version,0)+20.)
             .max(visual.width(label,0)+20.).min((w-20.).max(1.));
-        let height=if label.is_empty(){65.}else{85.};
+        // Esc hides the legend but leaves district colouring active.
+        let topic_line=hidden_topic.map(|title|format!("{} · {title}",visual.choose("专题","Layer")));
+        let width=topic_line.as_deref().map_or(width,|line|width.max((visual.width(line,0)+20.).min(248.).min(w-20.)));
+        let height=(if label.is_empty(){65.}else{85.}) + if topic_line.is_some(){20.}else{0.};
         let right=w-10.;
         let mut search=[cx+radius+23.,h-50.,42.,42.];
         if search[0]+search[2]+6.>right-width {
@@ -1084,6 +1087,9 @@ impl Display<'_> {
         let right_line=|label:&str|right-visual.width(label,0).min(width-16.)-9.;
         visual.text(text,version,0,[right_line(version),h-66.],width-16.,palette().ivory);
         visual.text(text,label,0,[right_line(label),h-86.],width-16.,palette().muted);
+        if let Some(line)=topic_line {
+            visual.tab_label(text,&line,[right-width+2.,h-height-3.,width-12.,20.],palette().gold);
+        }
         visual.text(text,&coordinates,0,[right_line(&coordinates),h-46.],width-16.,palette().muted);
         let start=right-visual.width(&scale,0)-length-17.;
         panels.line([start,h-17.],[start+length,h-17.],1.,palette().gold);

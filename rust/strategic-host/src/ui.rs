@@ -564,7 +564,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     let mut marker_type=Mesh::default();
     let mut hits=Vec::new();
     if ui.formal.hud.menu.modal() {
-        let reference=ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits);
+        let reference=ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits,None);
         return (vec![(map,Ink::Solid),(instrument,Ink::Instrument),(Mesh::default(),Ink::HistoryLight),
             (marker_art,Ink::HudArt),(labels_mesh,Ink::CountryText),(marker_type,Ink::HudText),(panels,Ink::Solid),(text,Ink::Text),(flags,Ink::Flag),(ui.formal.clock_gears(),Ink::ClockGears),(hud_art,if ui.formal.hud.mechanical.hidden {Ink::HudArt}else{Ink::HudArtGlass}),(clock,Ink::Solid),(hud_type,Ink::HudText)],hits,reference);
     }
@@ -615,6 +615,9 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     let atlas_visible=map_page && ui.formal.native_session && ui.formal.hud.menu==crate::formal_ui::Menu::None
         && ui.search.is_none() && ui.country.is_none() && !ui.details && ui.transport_detail.is_none();
     let atlas_sheet=ui.thematic.atlas.sheet.as_ref().filter(|_|atlas_visible);
+    let hidden_topic=atlas_sheet.filter(|_|layout.hidden(Kind::Legend(ui.mode)))
+        .map(|sheet|sheet.topic.title(ui.formal.skin.english()));
+    if hidden_topic.is_some() {occupied.push([w-269.,h-118.,269.,20.]);}
     if atlas_visible {
         if ui.thematic.atlas.open {occupied.push(atlas::selector_rect(&ui));}
     }
@@ -790,7 +793,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     }
     let history_light=ui.formal.history_light();
     let marker_end=hits.len();
-    let reference=crate::map_timing::timed("formal_hud",||ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits));
+    let reference=crate::map_timing::timed("formal_hud",||ui.formal.draw(&mut panels,&mut hud_art,&mut hud_type,&mut clock,&mut flags,&mut instrument,&mut hits,hidden_topic));
     if ui.gameplay_visible {
         ui.formal.crisis_badge(ui.formal.hud.crisis_badge.get(),&mut panels,&mut hud_type,&mut hits);
     }

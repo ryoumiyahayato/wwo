@@ -146,6 +146,12 @@ fn category_color(topic: Topic, label: &str, index: usize) -> [u8; 4] {
         _ => {
             // Vary value after each turn of the hue set. The picker also isolates
             // a named class so the player need not distinguish every polity by hue.
+            // The two fixed language swatches must never be assigned again by
+            // the generic cycle. Keep the assignment independent of legend order.
+            let index = if topic == Language {
+                let slot = index % (CLASSES.len() * 4 - 2);
+                if slot == 0 { 0 } else { slot + 2 }
+            } else { index };
             let base = CLASSES[index % CLASSES.len()];
             let factor = [1., 0.76, 1.16, 0.9][(index / CLASSES.len()) % 4];
             base.map(|c| (f32::from(c) * factor).round() as u8)

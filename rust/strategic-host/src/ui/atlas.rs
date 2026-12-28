@@ -52,7 +52,8 @@ pub(super) fn selector_rect(ui: &Ui<'_>) -> Rect {
 
 pub(super) fn legend_rect(ui: &Ui<'_>, sheet: &Sheet) -> Rect {
     let [w,h] = ui.size.map(|v| v as f32);
-    let width = (w-54.).clamp(206.,282.);
+    let preferred: f32 = if ui.formal.skin.english() {356.} else {306.};
+    let width = (w-54.).clamp(206.,preferred.min((w*0.38).max(282.)));
     let mut height = 156. + sheet.charted.len().min(PER_PAGE) as f32 * 29.;
     if sheet.topic.diplomatic() { height+=33.; }
     if sheet.charted.len()>PER_PAGE { height+=33.; }
@@ -173,19 +174,18 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     let x=x+12.;
     let w=w-24.;
     let source = sheet.topic.source(skin.english());
-    let scope=if world.atlas_anchors.is_empty() {skin.choose("档案","Registry")} else {skin.choose("全球底图","Base map")};
-    let source_line = if sheet.range.is_some() { format!("{source} · {}", sheet.date) } else { source.to_owned() };
+    let scope=if world.atlas_anchors.is_empty() {skin.choose("档案","Registry")} else {skin.choose("全球","Global")};
+    let source_line = if sheet.topic.geography() {
+        format!("{source} · 1900")
+    } else { format!("{source} · {}", sheet.date) };
     skin.tab_label(c.text,&source_line,[x,y+40.,w,22.],p.ivory);
     let info = match &sheet.range {
-        Some(range)=>{
-            let coverage = if world.atlas_anchors.is_empty() { skin.choose("档案有记录区","Reported districts") }
-                else { skin.choose("全球有记录区","Global reported districts") };
-            format!("{coverage} · {range}")
-        }
-        None if sheet.mapped > 0 => format!("{} · {} {}{}", sheet.date,
-            skin.choose("有记录", "Reported"), sheet.mapped.saturating_sub(sheet.missing),
-            skin.choose("区", " districts")),
-        None=>sheet.date.clone(),
+        Some(range) if !matches!(sheet.charted.as_slice(), [i] if sheet.bands[*i].label == *range) =>
+            format!("{scope}{} · {range}",skin.choose("有记录区"," reported range")),
+        _ if sheet.mapped > 0 => format!("{scope}{} {} / {}{}",
+            skin.choose("有记录", " reports"), sheet.mapped.saturating_sub(sheet.missing),
+            sheet.mapped,skin.choose(" 区", " districts")),
+        _ => format!("{scope} · {}",skin.choose("统计范围未定","Scope unavailable")),
     };
     skin.tab_label(c.text,&info,[x,y+63.,w,22.],p.muted);
     let mut top=y+91.;
@@ -230,8 +230,10 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     c.m.rect(x+4.,top+5.,23.,16.,missing_color);
     let missing=if sheet.mapped==0 {
         format!("{scope} · {} —",skin.choose("缺测区","Missing"))
+    } else if sheet.charted.is_empty() {
+        format!("{scope} · {} {}{}",skin.choose("无记录","No records in"),sheet.mapped,skin.choose(" 区"," districts"))
     } else {
-        format!("{scope} · {} {}/{}",skin.choose("缺测区","Missing"),sheet.missing,sheet.mapped)
+        format!("{scope}{} {} / {}{}",skin.choose("缺测"," missing"),sheet.missing,sheet.mapped,skin.choose(" 区"," districts"))
     };
     skin.tab_label(c.text,&missing,[x+31.,top,w-32.,25.],p.muted);
     skin1900::rule(c.m,x,top+26.,w);
@@ -242,13 +244,13 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     } else if ui.camera.mpp<crate::flag_territory::FLAG_START_MPP {
         skin.choose("缩小地图显示政区底色","Zoom out for district fills")
     } else if a.isolate.is_some() {
-        skin.choose("未选档 · 再点选中档取消","Filtered out · click again to reset")
+        skin.choose("其他档 · 再点所选色块取消","Other bands · reselect to reset")
     } else if sheet.charted.len()==1 {
         skin.choose("有记录的政区均为同一档","One band across reported districts")
     } else if matches!(sheet.topic,Topic::Markets|Topic::Capacity) {
-        skin.choose("市集章大小按能力指数 · 点色阶筛选","Symbol size = capacity · filter by color")
+        skin.choose("市集章大小表示能力指数 · 点色块筛选","Size shows capacity · click to filter")
     } else {
-        skin.choose("仅列有记录档 · 点击筛选 · 悬停查值","Reported bands · click to filter · hover for values")
+        skin.choose("点色块筛选 · 悬停政区查值","Click to filter · hover districts for values")
     };
     let inset = if a.isolate.is_some() && ui.camera.mpp >= crate::flag_territory::FLAG_START_MPP {
         c.m.rect(x+4.,top+31.,23.,16.,FILTERED);
