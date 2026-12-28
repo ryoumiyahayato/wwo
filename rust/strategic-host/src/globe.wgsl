@@ -800,12 +800,14 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
                 || (l!=id && control_boundary(state,l)) || (b!=id && control_boundary(state,b));
             if state_edge || (show_internal && ((x!=0u && x!=id) || (y!=0u && y!=id)
                 || (l!=0u && l!=id) || (b!=0u && b!=id))) { border_id=id; }
-            else if atlas && tile.administration.x==4u && shore.basin==3u
-                && shore.wet>0. && shore.wet<.10 {
-                // One inland neighbour and no diagonal support in pixel_shore.
-                // Keep its water pixel without adding a four-sided district
-                // outline. A different observed district already won above.
-                border_id=0u;
+            else if atlas {
+                // Only zero IDs differ here. A wet or unassigned pixel has
+                // no opposing district and must not acquire four borders.
+                // Keep the existing crisis perimeter and its inland-dot rule.
+                let crisis=(state.x&524288u)!=0u;
+                let inland_dot=tile.administration.x==4u && shore.basin==3u
+                    && shore.wet>0. && shore.wet<.10;
+                if !crisis || inland_dot {border_id=0u;}
             }
         }
     }
