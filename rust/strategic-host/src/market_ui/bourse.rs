@@ -87,12 +87,14 @@ impl Display<'_> {
         let foot=bottom-if has_bread {66.} else {32.};
         let space=(foot-y-71.).min(224.);
         if site.pending_order>0 {
-            self.ledger_text(t,&location_prices(site,unit),[x,y+88.,w],p.gold,false);
+            self.ledger_text(t,&location_prices(site,unit),[x,(y+88.).min(foot-30.),w],p.gold,false);
         } else {
             let compact=space<173.;
-            let top=y+70.;
+            let inline=space<121.;
+            let tight=space<64.;
+            let top=y+if tight {63.} else if inline {65.} else {70.};
             let tw=(w-10.)/3.;
-            let card_height=if compact {45.} else {56.};
+            let card_height=if tight {18.} else if inline {21.} else if compact {45.} else {56.};
             let price=|n:Option<i64>|n.map_or_else(||"—".to_owned(),|n|format!("{} {currency}/{unit}",money.number(n)));
             for (i,(label,value,ink)) in [
                 (skin.choose("市场卖价","Market ask"),price(site.ask),p.gold),
@@ -101,6 +103,11 @@ impl Display<'_> {
             ].into_iter().enumerate() {
                 let left=x+(tw+5.)*i as f32;
                 m.rect(left,top,tw,card_height,p.shade);
+                if inline {
+                    m.rect(left,top,2.,card_height,ink);
+                    self.ledger_text(t,&format!("{label}  {value}"),[left+5.,top,tw-8.],ink,false);
+                    continue;
+                }
                 m.rect(left,top,tw,2.,ink);
                 self.ledger_text(t,label,[left+8.,top+3.,tw-16.],p.muted,false);
                 self.ledger_text(t,&value,[left+8.,top+card_height-24.,tw-16.],ink,true);
@@ -108,22 +115,40 @@ impl Display<'_> {
             let stamp=v.observed.map(stamp).unwrap_or_else(||"—".into());
             let report=format!("{} {stamp}",skin.choose("报价发布","Published"));
             let delta=format!("{} {}",skin.choose("较上次报价","vs prior quote"),change(v.change_bp));
-            let meta=top+card_height+3.;
-            self.ledger_text(t,&report,[x,meta,w*0.55],p.muted,false);
-            self.ledger_text(t,&delta,[x+w*0.56,meta,w*0.44],p.muted,true);
+            let meta=top+card_height+if inline {0.} else {3.};
+            let meta_width=if tight {w*0.55} else {w};
+            self.ledger_text(t,&report,[x,meta,meta_width*0.55],p.muted,false);
+            self.ledger_text(t,&delta,[x+meta_width*0.56,meta,meta_width*0.44],p.muted,true);
             let max=site.production.max(site.demand);
             let span=w*0.53;
             let stride=if compact {23.} else {28.};
             let start=meta+25.;
-            for (i,(title,n,ink)) in [(skin.choose("日产","Output/day"),site.production,p.success),
-                (skin.choose("日需","Demand/day"),site.demand,p.warning)].into_iter().enumerate() {
+            let flows=[(skin.choose("日产","Output/day"),site.production,p.success),
+                (skin.choose("日需","Demand/day"),site.demand,p.warning)];
+            let bar=if inline && !tight {
+                flows.iter().map(|(title,n,_)|w*0.49-skin.width(&format!("{title}  {} {unit}",units(*n)),0)-10.)
+                    .fold(w*0.20,f32::min).max(0.)
+            } else {0.};
+            for (i,(title,n,ink)) in flows.into_iter().enumerate() {
+                if inline {
+                    let left=if tight {x+w*(0.56+0.22*i as f32)} else {x+w*0.51*i as f32};
+                    let yy=if tight {meta} else {meta+20.};
+                    let width=if tight {w*0.22} else {w*0.49};
+                    let reading=format!("{title}  {} {unit}",units(n));
+                    if bar>0. {
+                        m.rect(left+width-bar,yy+6.,bar,8.,p.shade);
+                        if max>0. && n>0. {m.rect(left+width-bar,yy+6.,bar*(n/max) as f32,8.,ink);}
+                    }
+                    self.ledger_text(t,&reading,[left,yy,width-bar-3.],ink,false);
+                    continue;
+                }
                 let yy=start+i as f32*stride;
                 self.ledger_text(t,title,[x,yy,w*0.17],ink,false);
                 m.rect(x+w*0.18,yy+6.,span,9.,p.shade);
                 if max>0. && n>0. { m.rect(x+w*0.18,yy+6.,span*(n/max) as f32,9.,ink); }
                 self.ledger_text(t,&format!("{} {unit}",units(n)),[x+w*0.72,yy,w*0.28],p.ivory,true);
             }
-            let last=start+2.*stride;
+            let last=if inline {meta+42.} else {start+2.*stride};
             if last+22.<=foot-3. {
                 let volume=v.volume.map_or_else(||skin.choose("未日结","No close").into(),|n|format!("{} {unit}",units(n)));
                 self.ledger_text(t,&format!("{}  {volume}",skin.choose("上期成交量","Last closed volume")),[x,last,w*0.49],p.ivory,false);
@@ -133,7 +158,7 @@ impl Display<'_> {
                 }
             }
         }
-        rule(m,x,foot-6.,w);
+        if space>=64. {rule(m,x,foot-6.,w);}
         let bw=(w*0.27).min(165.);
         if site.carrier && self.session.is_some_and(|s|s.place!=site.place) {
             self.market_tab(m,t,hits,[x+w-bw,foot,bw,29.],skin.choose("查询运输","Check transport"),command("carrier",index),false);
