@@ -1477,13 +1477,14 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let fir=mix(smoothstep(.12,.8,land.forest),land.forest,flatland)*(1.-ice);
     // Quiet ice plains follow the DEM. Keep long changes of elevation
     // distinct from the small, cooler concavities on the same slope.
-    // Retain grazing light on shallow slopes without amplifying sharp
-    // DEM steps. No relief is inferred on a level, constant-height page.
-    // At the pole, avoid magnifying a weak gradient measured over a
-    // subpixel eastward reach. Keep the signed exposure itself.
-    let weak_sheet=sheet*(1.-smoothstep(.006,.035,grade));
-    let grazing=mix(exposure/(.006+abs(exposure)),exposure,weak_sheet*unresolved_east);
-    let plane_light=clamp(.82*grazing+.54*ridge-.22*valley,-1.,1.);
+    // A small DEM step can flip the sign of the gradient across a single
+    // row. Use the existing close-up normal on low slopes and keep small
+    // changes in slope and curvature out of the high-contrast range.
+    let sheet_blanket=flatland*smoothstep(.72,1.,snow)*(1.-land.forest);
+    let weak_sheet=max(sheet,sheet_blanket)*(1.-smoothstep(.006,.035,grade));
+    let sheet_exposure=mix(exposure,-dot(paint_slope,LANDSCAPE_SUN.xy),weak_sheet);
+    let grazing=mix(sheet_exposure/(.024+abs(sheet_exposure)),sheet_exposure,weak_sheet*unresolved_east);
+    let plane_light=clamp(.82*grazing+(.54*ridge-.22*valley)*(1.-.65*weak_sheet),-1.,1.);
     var shelf=mix(vec3f(.630,.747,.817),vec3f(.804,.844,.887),smoothstep(0.,3650.,h))
         +vec3f(.115,.085,.046)*plane_light;
     if oil {
@@ -1493,7 +1494,10 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         shelf+=vec3f(.044,.034,.022)*glaze+vec3f(.041,.033,.022)*plane_light
             -vec3f(.053,.051,.042)*polar*(1.-.41*plane_light);
     }
-    let frost_tone=mix(frost_bed,shelf,sheet);
+    // Where snow already blankets level ground, its surface also carries
+    // light across changes in the underlying permanent-ice classification.
+    // Keep the actual snow coverage and exposed substrate unchanged.
+    let frost_tone=mix(mix(frost_bed,shelf,sheet),mix(SNOW_GROUND,shelf,.35),.64*sheet_blanket);
     let glint=mix(frost_tone,vec3f(.494,.595,.559),(.68-.37*flatland)*fir)
         -ice_shade*vec3f(.21,.133,.069)
         +vec3f(.108,.093,.066)*(country+.79*sweep+.19*drift)*(1.-.91*sheet)*(1.-.46*polar*ice);

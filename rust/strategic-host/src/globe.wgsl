@@ -1311,56 +1311,30 @@ fn city_dry_fraction(ll:vec2f,shore:Shore) -> f32 {
 
 const QPK_SHELF=vec3f(215.,226.,229.)/255.;
 
-// SCAR ADD was blended into packed_ocean_color before BC7 compression.
-// On a marine texel the shallow end of that ramp gives a conservative
-// estimate of the ice fraction. Reject colours off the mixing line.
-fn packed_shelf_fraction(texel:vec4f) -> f32 {
-    if texel.a<=.005 || texel.r<=.22 {return 0.;}
-    let pure=1.-smoothstep(.03,.14,distance(texel.rgb,QPK_SHELF));
-    if pure>=1. {return pure;}
-    let sea=vec3f(.17,.32,.38);
-    let fraction=clamp((texel.r-sea.r)/(QPK_SHELF.r-sea.r),0.,1.);
-    let error=distance(texel.gb,mix(sea.gb,QPK_SHELF.gb,fraction));
-    // At a partly dry shoreline require the brighter ice end of the
-    // mixture. Dim water and ordinary shore colours are ambiguous there.
-    let support=max(smoothstep(.93,.995,texel.a),smoothstep(.52,.74,texel.r));
-    let match_weight=smoothstep(.22,.32,texel.r)*(1.-smoothstep(.024,.056,error));
-    return max(pure,fraction*support*match_weight);
-}
-
-struct ExposedPage {
-    dry: vec4f,
-    shelf: f32,
-};
-
-fn exposed_page_ground(page:NaturalPage) -> ExposedPage {
+fn exposed_page_ground(page:NaturalPage) -> vec4f {
     // Rebuild the same bilinear QPK footprint from dry texels only. Sampling
     // already-filtered RGB pulls water pigment and distant land onto the bank.
     let position=page.texel-.5;
     let origin=vec2i(floor(position));
     let f=fract(position);
     var sum=vec4f(0.);
-    var shelf=0.;
     for (var y=0;y<2;y++) {
         for (var x=0;x<2;x++) {
             let texel=textureLoad(terrain_detail,page_origin(page.slot)+origin+vec2i(x,y),page.slot>>4u,0);
             let weight=select(1.-f.x,f.x,x==1)*select(1.-f.y,f.y,y==1);
             let excluded=smoothstep(.005,.12,texel.a);
             sum+=vec4f(texel.rgb,1.)*(weight*(1.-excluded));
-            shelf+=packed_shelf_fraction(texel)*(weight*excluded);
         }
     }
-    let dry=vec4f(sum.rgb/max(.00001,sum.a),smoothstep(0.,.65,sum.a));
-    return ExposedPage(dry,min(shelf,1.-dry.a));
+    return vec4f(sum.rgb/max(.00001,sum.a),smoothstep(0.,.65,sum.a));
 }
 
-// The last component carries recovered shelf pigment, not water coverage.
+// Alpha is the share for which neither dry QPK nor land cover supplied a class.
 fn exposed_ground(ll:vec2f, fallback:vec3f) -> vec4f {
     let uv=natural_uv(ll);
     var ground=vec3f(0.);
     var remaining=1.;
     var observed=0.;
-    var shelf=0.;
     for(var z=u32(view.map_style.z);z>0u;z-=1u) {
         let opacity=natural_lod_weight(z);
         if opacity<=0. {continue;}
@@ -1368,17 +1342,14 @@ fn exposed_ground(ll:vec2f, fallback:vec3f) -> vec4f {
         let visible=remaining*page.coverage*opacity;
         if visible<=0. {continue;}
         let source=exposed_page_ground(page);
-        let weight=visible*source.dry.a;
-        ground+=source.dry.rgb*weight;
-        shelf+=source.shelf*visible;
+        let weight=visible*source.a;
+        ground+=source.rgb*weight;
         observed+=weight;
         remaining-=visible;
         if remaining<.0001 {break;}
     }
     if observed>=.9999 {return vec4f(ground,0.);}
-    let tint=geographic_ground_tint(ll,fallback);
-    let recovered=shelf*tint.a;
-    return vec4f(ground+tint.rgb*(1.-observed)+(QPK_SHELF-fallback)*recovered,recovered);
+    return vec4f(ground,0.)+geographic_ground_tint(ll,fallback)*(1.-observed);
 }
 
 struct WaterMetrics {
@@ -1516,9 +1487,34 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
     if w>0. && shore.wet<1. {
         var bank=base.rgb;
         if base.a>0. {
-            let exposed=exposed_ground(ll,ground);
-            bank=exposed.rgb;
-            *ground_ice=exposed.a*w;
+            // Use the filtered shelf colour. Inverting the marine ramp per
+            // texel mistakes partially dry colours for patches of ice.
+            var support=shelf_pigment;
+            var exposed:vec4f;
+            if base.a>=.99 {
+                // Dry taps below 1% have negligible weight after filtering.
+                // Only the two detailed levels carry the shelf overlay.
+                exposed=geographic_ground_tint(ll,ground);
+                let fine_share=natural_lod_weight(7u)*smoothstep(.99,1.,base.a);
+                if exposed.a>0. && support<1. && fine_share>0. {
+                    let uv=natural_uv(ll);
+                    let fine=natural_page(uv,7u,false);
+                    if fine.coverage>0. {
+                        let parent=natural_page(uv,6u,false);
+                        if parent.coverage>0. {
+                            let coarse=natural_page_sample(parent,vec2f(0.));
+                            let match_ice=1.-smoothstep(.025,.065,distance(coarse.rgb,QPK_SHELF));
+                            let evidence=match_ice*smoothstep(.96,.995,coarse.a);
+                            support=max(support,evidence*parent.coverage*fine.coverage*fine_share);
+                        }
+                    }
+                }
+            } else {
+                exposed=exposed_ground(ll,ground);
+            }
+            let recovered=exposed.a*support;
+            bank=exposed.rgb+(QPK_SHELF-ground)*recovered;
+            *ground_ice=recovered*w;
         }
         resolved=vec4f(mix(bank,ink,shore.wet),shore.wet);
     }
