@@ -152,37 +152,36 @@ fn vs(@builtin(vertex_index) vertex:u32,
         leaves*=vec3f(1.)+warmth*hue;
         let crown=smoothstep(.42,2.94,height);
         let pine=x.w== -1.;
-        var crown_light=light*.81+vec3f(.13,.15,.18);
         if garden {
             let tip=crown*smoothstep(-.21,.68,sun);
             leaves*=mix(.74,1.06,crown);
             leaves+=select(vec3f(.053,.068,.019),vec3f(.074,.086,.025),pine)*tip;
+            let crown_light=light*.81+vec3f(.13,.15,.18);
+            shaded=mix(lit,(leaves+vec3f(.008,.014,.009))*crown_light,canopy);
         } else {
-            // Share one illuminated side across the whole grove. The
-            // projected cluster position is continuous between crowns,
-            // while a single face normal can change within a pixel.
+            // Project landscape.wgsl's LANDSCAPE_SUN into the rotated
+            // stand. Its local Z points south before the random turn.
+            let axis=vec2f(-.59*east.x+.54*east.y,-.59*east.y-.54*east.x);
             let aspect=exposure/32.;
-            let facing=dot(plan,vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x));
-            let plane=smoothstep(-.92,.86,facing+.65*aspect+.28*crown);
+            let facing=dot(plan,axis);
+            let plane=smoothstep(-1.12,1.04,facing+.49*aspect+.21*crown);
             let shoulder=smoothstep(.47,2.20,height+.14*warmth);
-            let open_light=plane*(.41+.59*shoulder);
-            let facet=smoothstep(-.35,.85,sun);
-            let key=mix(open_light,facet,.29-.12*closure);
-            let shelter=closure*(1.-.69*shoulder);
-            leaves*=.82+.16*shoulder+.10*aspect-.15*shelter;
-            let bounce=mix(vec3f(.009,.023,.018),vec3f(.037,.049,.012),plane);
-            leaves+=shoulder*select(bounce,bounce*vec3f(.79,.91,1.13),pine);
-            // Keep the facets on emergent branches. Frost still follows
-            // the actual upper surface and receives the same stand light.
-            let emergent=smoothstep(.53,.95,crown+.12*warmth);
-            leaves+=vec3f(.018,.023,.009)*emergent*facet*open_light;
-            crown_light=vec3f(.68,.73,.78)+vec3f(.46,.39,.28)*key
-                +vec3f(.041,.054,.063)*cover*(1.-key);
+            // Let neighbouring crowns read as one mass at the foot.
+            // Resolve individual facets where the tops break into light.
+            let facet=smoothstep(-.29,.91,dot(normal.xz,axis)+.60*normal.y);
+            let key=mix(plane,facet,.13+.24*crown-.07*closure);
+            let shelter=closure*(1.-shoulder);
+            let direct=key*(.24+.76*shoulder)*clamp(.93+.83*aspect,.10,1.22);
+            let sky=(.73+.24*shoulder-.17*shelter)*(.91+.36*aspect);
+            let crown_light=vec3f(.49,.57,.64)*sky+vec3f(.86,.73,.49)*direct;
+            let tip=crown*facet*plane;
+            leaves+=select(vec3f(.059,.052,.009),vec3f(.033,.043,.016),pine)*tip;
+            // Keep the seasonal coat on upward faces. Snow in the lower
+            // tier shares the shadow instead of lifting the entire grove.
+            let frosted=mix(leaves,vec3f(.49,.556,.584),snow*(.35+.54*shoulder));
+            let bounce=mix(vec3f(.008,.015,.010),vec3f(.023,.026,.006),plane);
+            shaded=mix(lit,(frosted+bounce)*crown_light,canopy);
         }
-        let frosted=mix(leaves,vec3f(.49,.556,.584),snow*.89);
-        let bounce=select(vec3f(.013,.014,.004),vec3f(.008,.014,.009),garden);
-        let sky=mix(bounce,vec3f(.065,.084,.096),cover);
-        shaded=mix(lit,(frosted+sky)*crown_light,canopy);
     }
     if service && origin.w == 5. {
         // Only the liner's existing V mesh. Its origin is at the stern
