@@ -61,7 +61,7 @@ impl Display<'_> {
         self.ledger_text(t,&location,[x+86.+span,y+4.,available-span],p.ivory,true);
     }
 
-    pub(super) fn good_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,[x,y,w,h]:[f32;4]) {
+    pub(super) fn good_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,[x,y,w,h]:[f32;4],free_footer:bool) {
         let skin=self.skin;
         let p=palette();
         self.good_header(m,t,hits,v,[x,y,w],"quotes");
@@ -150,13 +150,22 @@ impl Display<'_> {
                 self.ledger_text(t,&format!("{} {unit}",units(n)),[x+w*0.72,yy,w*0.28],p.ivory,true);
             }
             let last=if inline {meta+42.} else {start+2.*stride};
-            if last+22.<=foot-3. {
-                let volume=v.volume.map_or_else(||skin.choose("未日结","No close").into(),|n|format!("{} {unit}",units(n)));
-                self.ledger_text(t,&format!("{}  {volume}",skin.choose("上期成交量","Last closed volume")),[x,last,w*0.49],p.ivory,false);
-                if let Some(unmet)=v.unmet {
-                    self.ledger_text(t,&format!("{}  {} {unit}",skin.choose("未满足需求","Unmet demand"),units(unmet)),
-                        [x+w*0.50,last,w*0.50],p.ivory,true);
-                }
+            // Keep the quote and enterprise actions at their original positions.
+            let fits=last+22.<=foot-3.;
+            if fits || free_footer {
+                let row=if fits {last} else {bottom+12.};
+                let volume=match v.volume {
+                    Some(n)=>format!("{} {unit}",units(n)),
+                    None if v.observed.is_some()=>skin.choose("未日结","No close").to_owned(),
+                    None=>"—".to_owned(),
+                };
+                let unmet=v.unmet.map_or_else(||"—".to_owned(),|n|format!("{} {unit}",units(n)));
+                m.rect(x,row-2.,w,24.,p.shade);
+                m.rect(x+w*0.5,row+2.,1.,16.,p.line);
+                self.ledger_text(t,&format!("{}  {volume}",skin.choose("上期成交量","Last closed volume")),
+                    [x+5.,row,w*0.5-12.],if v.volume.is_some(){p.ivory}else{p.muted},false);
+                self.ledger_text(t,&format!("{}  {unmet}",skin.choose("未满足需求","Unmet demand")),
+                    [x+w*0.5+7.,row,w*0.5-12.],if v.unmet.is_some(){p.ivory}else{p.muted},true);
             }
         }
         if space>=64. {rule(m,x,foot-6.,w);}

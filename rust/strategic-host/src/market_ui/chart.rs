@@ -16,7 +16,7 @@ fn stock_change(before:f64,after:f64)->Option<String> {
 }
 
 impl Display<'_> {
-    pub(super) fn trend_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,[x,y,w,h]:[f32;4]) {
+    pub(super) fn trend_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,[x,y,w,h]:[f32;4],free_footer:bool) {
         let skin=self.skin;
         let p=palette();
         self.good_header(m,t,hits,v,[x,y,w],"back_good");
@@ -50,7 +50,7 @@ impl Display<'_> {
         let left=x+if supply {(skin.width(&value(high),0)+30.).max(86.).min(w*0.30)} else {92.};
         let right=x+w-14.;
         let top=y+if compact {97.} else {113.};
-        // Combine both time labels and the precision note on short stock plots.
+        // A blank footer can hold the precision note without moving the plot.
         let reserve=if !compact {81.} else if v.result.starts_with("现场交付") {27.} else {19.};
         let bottom=(y+h-reserve).max(top+18.);
         let divisions=if bottom-top<44. {1} else if bottom-top<100. {2} else {4};
@@ -142,13 +142,17 @@ impl Display<'_> {
         let now=format!("{} {}",skin.choose("当前","Now"),stamp(v.minute));
         if compact {
             let start=stamp(from);
-            let a=(skin.width(&start,0)+5.).min(w*0.24);
-            let b=(skin.width(&now,0)+5.).min(w*0.30);
+            let a=(skin.width(&start,0)+5.).min(w*if free_footer {0.46} else {0.24});
+            let b=(skin.width(&now,0)+5.).min(w*if free_footer {0.52} else {0.30});
             let detail=if skin.english() {format!("{count} received · gaps blank · floor to 0.001")}
                 else {format!("{count} 点 · 非连续日留空 · 向下取至 0.001")};
             let axis=bottom+9.;
             if from!=v.minute {self.ledger_text(t,&start,[x,axis,a],p.muted,false);}
-            self.ledger_text(t,&detail,[x+a+6.,axis,w-a-b-12.],p.muted,false);
+            if free_footer {
+                self.ledger_text(t,&detail,[x,axis+24.,w],p.muted,false);
+            } else {
+                self.ledger_text(t,&detail,[x+a+6.,axis,w-a-b-12.],p.muted,false);
+            }
             self.ledger_text(t,&now,[x+w-b,axis,b],p.ivory,true);
             return;
         }

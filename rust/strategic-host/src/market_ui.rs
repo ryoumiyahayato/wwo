@@ -314,8 +314,8 @@ impl Display<'_> {
         }
         match v.content.as_str() {
             "freight"=>self.freight_page(m,t,hits,[bx,top,bw,floor-top]),
-            "good"=>self.good_panel(m,t,hits,v,[bx,top,bw,floor-top]),
-            "trend"=>self.trend_panel(m,t,hits,v,[bx,top,bw,floor-top]),
+            "good"=>self.good_panel(m,t,hits,v,[bx,top,bw,floor-top],footer.is_empty() && v.result.is_empty()),
+            "trend"=>self.trend_panel(m,t,hits,v,[bx,top,bw,floor-top],footer.is_empty() && v.result.is_empty()),
             "activity"=>{
                 if v.orders.is_empty(){
                     self.empty_market(m,t,hits,[bx,top,bw,floor-top],
