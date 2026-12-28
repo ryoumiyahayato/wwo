@@ -121,8 +121,9 @@ impl Key {
         let mut left=sw-width-45.;
         let top=121.;
         let hud=ui.formal.hud;
+        use crate::formal_ui::gameplay::Drawer;
         if ui.mode==Mode::Military && ui.gameplay_visible
-            && hud.desk.drawer==crate::formal_ui::gameplay::Drawer::Forces {
+            && matches!(hud.desk.drawer, Drawer::Forces | Drawer::Diplomacy) {
             let [x,y,w,h]=hud.drawer_bounds(ui.size);
             let shifted=x+w+6.;
             let handle_y=((116.+20.+sh-120.)*0.5).max(190.);
