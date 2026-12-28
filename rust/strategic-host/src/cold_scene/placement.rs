@@ -277,9 +277,13 @@ impl Stream {
     }
 }
 
-fn corridor(up: DVec3, (start, delta): (DVec3, DVec3)) -> f64 {
+fn corridor_offset(up: DVec3, (start, delta): (DVec3, DVec3)) -> DVec3 {
     let t = ((up - start).dot(delta) / delta.length_squared()).clamp(0., 1.);
-    (start + t * delta).normalize().distance(up) * EARTH
+    up - (start + t * delta).normalize()
+}
+
+fn corridor(up: DVec3, line: (DVec3, DVec3)) -> f64 {
+    corridor_offset(up, line).length() * EARTH
 }
 
 // Use the physical oriented footprint at close range, so a long facade
@@ -1102,14 +1106,15 @@ impl<'a> Plan<'a> {
             let t = distance / radius;
             let p = shifted(origin, d);
             let here = radial(p);
-            let mut nearest = (1e6, DVec2::ZERO, false);
+            let mut nearest = (1e6, DVec2::ZERO, false, DVec3::ZERO);
             for &(line, rail) in &lines {
-                let gap = corridor(here, line);
+                let offset = corridor_offset(here, line);
+                let gap = offset.length() * EARTH;
                 if gap < nearest.0 {
-                    nearest = (gap, project(line.1).normalize_or_zero(), rail);
+                    nearest = (gap, project(line.1).normalize_or_zero(), rail, offset);
                 }
             }
-            let (gap, tangent, rail) = nearest;
+            let (gap, tangent, rail, offset) = nearest;
             let bend = (d.x / 880. + phase).sin() * 0.35 + (d.y / 1230. - phase).cos() * 0.46;
             // Independent rows follow the approach and the local block
             // orientation. Do not cut equal-angle gaps around the centre.
@@ -1197,7 +1202,13 @@ impl<'a> Plan<'a> {
             pose.roof = roof * (0.94 + 0.06 * rng.next() - band * 0.068)
                 / (scale * f64::from(asset.bounds.max[1]));
             // Vary related finishes in clusters, independent of the placement stream.
-            let finish = ((bend * 1.8 + roll + phase).rem_euclid(3.)) as usize;
+            let finish = if !outer && asset != factory {
+                // Keep roofs within one run close in colour. The street
+                // kit and population band still determine form and height.
+                (bend * 1.8 + pocket + 0.22 * roll + phase).rem_euclid(3.) as usize
+            } else {
+                (bend * 1.8 + roll + phase).rem_euclid(3.) as usize
+            };
             let form = if outer || asset == factory {
                 0
             } else if roll > 0.77 {
@@ -1210,7 +1221,14 @@ impl<'a> Plan<'a> {
                 0
             };
             pose.pigment = colors.pigment(t, finish) | form;
-            if asset != factory { frontages::finish(pose, origin, tier, outer, roll); }
+            if asset != factory {
+                frontages::finish(pose, origin, tier, outer, roll);
+                if !outer && avenue.0 < 380. {
+                    frontages::face_road(pose, axis, avenue.2, 0.48 * boulevard);
+                } else if !outer && !rail && gap < 460. {
+                    frontages::face_road(pose, axis, project(offset) * EARTH, 36.);
+                }
+            }
             ground.lot(d, if outer { 0.39 } else { 1. });
             if !outer && t < 0.93 {
                 let mut extend = |f: DVec2, count: u8| {
@@ -1652,14 +1670,15 @@ impl<'a> Plan<'a> {
             if !self.water.land(p)? {
                 continue;
             }
-            let mut nearest = (1e6, DVec2::ZERO);
-            for &(line, _) in &lines {
-                let gap = corridor(here, line);
+            let mut nearest = (1e6, DVec2::ZERO, false, DVec3::ZERO);
+            for &(line, rail) in &lines {
+                let offset = corridor_offset(here, line);
+                let gap = offset.length() * EARTH;
                 if gap < nearest.0 {
-                    nearest = (gap, project(line.1).normalize_or_zero());
+                    nearest = (gap, project(line.1).normalize_or_zero(), rail, offset);
                 }
             }
-            let (gap, tangent) = nearest;
+            let (gap, tangent, rail, offset) = nearest;
             if gap < 26. {
                 continue;
             }
@@ -1701,7 +1720,8 @@ impl<'a> Plan<'a> {
                     let band = (t * 3.).floor().min(4.);
                     pose.roof = roof_ref * (0.94 + 0.06 * rng.next() - band * 0.068)
                         / (scale * f64::from(asset.bounds.max[1]));
-                    let finish = ((roll * 3. + phase).rem_euclid(3.)) as usize;
+                    let finish = (phase + d.dot(DVec2::new(0.0017, 0.0009))
+                        + 0.35 * roll).rem_euclid(3.) as usize;
                     let form = if outer {
                         0
                     } else if roll > 0.77 {
@@ -1715,6 +1735,9 @@ impl<'a> Plan<'a> {
                     };
                     pose.pigment = colors.pigment(t, finish) | form;
                     frontages::finish(pose, center, tier, outer, roll);
+                    if !outer && !rail && gap < 460. {
+                        frontages::face_road(pose, axis, project(offset) * EARTH, 36.);
+                    }
                     placed.push(d);
                     succeeded = true;
                     break;

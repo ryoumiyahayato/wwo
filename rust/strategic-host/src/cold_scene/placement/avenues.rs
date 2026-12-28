@@ -9,16 +9,19 @@ fn foot([a, b]: Edge, p: DVec2) -> DVec2 {
     a + v * ((p - a).dot(v) / v.length_squared()).clamp(0., 1.)
 }
 
-pub(super) fn nearest(roads: &[Edge], p: DVec2) -> (f64, DVec2) {
-    let mut best = (f64::INFINITY, DVec2::Y);
+// Distance, tangent, and displacement from the closest point on the
+// finished segment. Keep the foot so plots on opposite sides face in.
+pub(super) fn nearest(roads: &[Edge], p: DVec2) -> (f64, DVec2, DVec2) {
+    let mut best = (f64::INFINITY, DVec2::Y, DVec2::ZERO);
     for &edge in roads {
         let [a, b] = edge;
-        let d = p.distance_squared(foot(edge, p));
+        let offset = p - foot(edge, p);
+        let d = offset.length_squared();
         if d < best.0 {
-            best = (d, b - a);
+            best = (d, b - a, offset);
         }
     }
-    (best.0.sqrt(), best.1.normalize())
+    (best.0.sqrt(), best.1.normalize(), best.2)
 }
 
 struct Site<'a> {
