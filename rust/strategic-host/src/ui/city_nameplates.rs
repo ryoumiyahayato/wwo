@@ -443,6 +443,11 @@ impl Plate {
             let leader=[from[0].min(to[0])-1.,from[1].min(to[1])-1.,
                 (from[0]-to[0]).abs()+2.,(from[1]-to[1]).abs()+2.];
             if occupied.iter().any(|&r|intersects(leader,r)) {continue;}
+            // Keep the original collision corridor and plate. Trim only the
+            // painted segment over the centre, leaving at least 10 px when available.
+            let length=(to[0]-from[0]).hypot(to[1]-from[1]);
+            let trim=(reach*0.60-stop).clamp(0.,(length-10.).max(0.));
+            let from=[from[0]+u*trim,from[1]+v*trim];
             let palette=crate::skin1900::palette();
             map.line(from,to,2.4,fade(palette.shade,self.opacity*0.77));
             map.line(from,to,1.,fade(palette.gold,self.opacity));
