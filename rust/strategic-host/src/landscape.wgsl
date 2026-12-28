@@ -1639,6 +1639,7 @@ struct StrataPaint {
     sheet:f32,
     mineral:vec2f,
     dry_face:f32,
+    high_face:f32,
     terrain:f32,
     flow:vec4f,
     plants:vec2f,
@@ -1904,12 +1905,11 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     }
     let outcrop=smoothstep(.099,.47,grade+.04*drift)*smoothstep(270.,1590.,h);
     if outcrop>.001 {
-        // Follow elevation and the observed ridge curvature. A bed changes
-        // thickness across the mountain but never shifts with camera zoom.
-        let bed=sin(h*.031+country*2.9+drift*1.68+.52*fine);
-        let resolved=1.-smoothstep(32.,115.,mpp*grade);
-        let granite=mix(vec3f(.322,.333,.373),vec3f(.633,.565,.461),
-            smoothstep(-.55,.53,.72*ridge+country+drift*.65+bed*.17*resolved));
+        // Elevation controls exposure of rock. Keep its colour continuous
+        // down a wall instead of repeating bands at fixed height intervals.
+        let stone_tone=.56*ridge+.76*country+.35*sweep+.49*drift;
+        let granite=mix(vec3f(.335,.347,.380),vec3f(.592,.558,.508),
+            smoothstep(-.61,.60,stone_tone));
         substrate=mix(substrate,granite,outcrop*.69);
     }
     if farm>.001 {
@@ -2035,7 +2035,10 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let covered=mix(floor_tone,valley_snow,snow);
     material=mix(material,covered,.91*floor_blend*(1.-.69*low_snow));
     material=mix(material,blanket,.54*low_snow);
-    let alpine=close*smoothstep(1400.,3400.,h);
+    let upland=smoothstep(1400.,3400.,h);
+    let alpine=close*upland;
+    let highland=upland*residency*(1.-polar)*(1.-farm)*(1.-smoothstep(.01,.36,land.forest+land.urban));
+    let high_face=highland*smoothstep(.09,.37,grade);
     let sharp=alpine*smoothstep(.015,.54,abs(lit_ridge));
     let lit_slope=mix(light_slope,snow_light_frame.normal_slope,weak_sheet);
     let normal=normalize(vec3f(-lit_slope*(1.35+.78*sharp),1.));
@@ -2050,7 +2053,13 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Fine and grit already modulate the stone colour. Reduce their
     // second impression in the diffuse pass only, after snow retention.
     let grain_gain=select(1.-.61*dry_face,1.,oil);
-    let shading=clamp(diffuse+texture_relief*grain_gain,.54,1.31-.206*snow);
+    // Bare walls above the snowline may retain no snow. Their direct
+    // light can run below the diffuse floor over an entire shaded face.
+    // Compress both extremes before clipping, keeping the normal's sign.
+    let wall=high_face*(1.-snow);
+    let wall_light=1.+(direct-1.)/(1.+abs(direct-1.)*select(1.57,2.14,direct>1.));
+    let shading=clamp(mix(diffuse,wall_light,wall)+texture_relief*grain_gain*(1.-.56*high_face),
+        .54,1.31-.206*snow);
     let half_sun=normalize(LANDSCAPE_SUN+vec3f(0.,0.,1.));
     let spec=pow(max(0.,dot(normal,half_sun)),38.)*(.68+.54*fine);
     let frost=alpine*snow*(1.-sheet);
@@ -2078,7 +2087,12 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let snow_face=snow*residency*(1.-land.forest)*(1.-farm)*smoothstep(.032,.23,grade);
     let split=clamp(.89*light+.35*lit_ridge+.18*near_bend,-.36,.36);
     let facets=smoothstep(-.29,.29,split)-.5;
-    let snow_light=snow_face*facets*smoothstep(.48,.84,shading)*select(.13,.21,oil);
+    // Use the measured turn into shade on gently rolling snow before
+    // the steep-face term takes over. Leave level ice sheets untouched.
+    let roll=highland*snow*smoothstep(.014,.068,grade)*(1.-smoothstep(.12,.26,grade));
+    let hollow_light=clamp(.86*light+.23*lit_ridge+.12*near_bend,-.19,.054);
+    let snow_light=snow_face*facets*smoothstep(.48,.84,shading)*select(.13,.21,oil)
+        +roll*hollow_light*select(.72,.28,oil);
     let relief_light=relief_gain*facet_light*select(1.,.43,oil)
         +dry_light*select(.57-.04*site.desert,1.,oil)+snow_light;
     // A dark facet and a restored hollow describe the same face. Retain
@@ -2117,7 +2131,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let swale=patch_light+.21*(.5-moisture);
         plants.y=mix(swale,crown,stand_share);
     }
-    return StrataPaint(clamp(face_color*rolloff,vec3f(0.),vec3f(.984)),sheet,mineral_paint,dry_face,
+    return StrataPaint(clamp(face_color*rolloff,vec3f(0.),vec3f(.984)),sheet,mineral_paint,dry_face,high_face,
         terrain,flow,plants,weak_sheet);
 }
 
@@ -2321,6 +2335,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var snow_paint=0.;
     var bare_paint=vec2f(0.);
     var dry_face=0.;
+    var high_face=0.;
     var terrain=0.;
     var brush_flow=vec4f(0.);
     var plant_paint=vec2f(0.);
@@ -2373,6 +2388,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             *(1.-smoothstep(.03,.54,cover.forest+cover.urban));
         bare_paint=strata.mineral*strata_gain;
         dry_face=strata.dry_face*strata_gain;
+        high_face=strata.high_face*strata_gain;
         terrain=strata.terrain*strata_gain;
         brush_flow=strata.flow;
         plant_paint=vec2f(strata.plants.x*strata_gain,strata.plants.y);
@@ -2401,7 +2417,10 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let base_flank=terrain*smoothstep(.032,.109,grade)*smoothstep(.022,.084,length(paint_grade))
             *(1.-smoothstep(0.,.09,bare_paint.y+ice_plane+farm_site.y+cover.snow))
             *(1.-.82*brush_flow.w);
-        let flank=max(base_flank,dry_face);
+        // The exposed part of a cliff can lie above the climatic ice
+        // line. Carry one brush direction across the retained snow edge.
+        let flank=max(max(base_flank,dry_face),high_face*(1.-farm_site.y));
+        let snow_cut=high_face*farm_site.y;
         // Require both DEM footprints to be level. A bank or escarpment
         // resolved by either footprint keeps its original relief and knife.
         let level_ground=1.-smoothstep(.007,.032,max(grade,length(paint_grade)));
@@ -2411,8 +2430,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let flat_wash=terrain*level_ground*(1.-.44*bare_paint.x)*(1.-.13*cover.crop)
             *(1.-smoothstep(.025,.37,cover.forest+farm+bare_paint.y+cover.snow+farm_site.y));
         let lay_slope=mix(paint_grade,slope/weight*ground_gain,.34*dry_face);
-        let mark=oil_stroke_field(world,lay_slope,mpp,brush,vec4f(low_cover,1.,terrain),
-            bare_paint,brush_flow,snow_brush,flank,flat_wash);
+        let mark=oil_stroke_field(world,lay_slope,mpp,brush,vec4f(low_cover,1.,max(terrain,high_face)),
+            bare_paint,brush_flow,snow_brush,max(flank,high_face),flat_wash);
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
         // Lay the impasto in grouped passes, leaving broad planes between
         // them. Keep the cut of a steep face strong all the way to its crest.
@@ -2567,6 +2586,16 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let facets=lit+load*deposit*(1.-excess*excess/(max(.01,gain)*(.045+excess)));
             color=mix(color,facets,flank);
         }
+        if snow_cut>0. {
+            // Keep the snow's DEM light under the broad side of the
+            // brush. A broken lip turns towards the light on the crest.
+            let crest=smoothstep(-.18,.36,.69*rake+.31*brush_flow.x);
+            let side=.46*mark.stroke+.36*lift;
+            let tip=mark.plant_lip*(.26+.74*crest)*(1.-.61*distant);
+            let deposit=.24*(paint-lit)+vec3f(.062,.073,.085)*(side+tip)
+                +vec3f(.082,.073,.051)*(crest-.5);
+            color=mix(color,lit+load*deposit,snow_cut);
+        }
         // A loaded tip can press through a dark wash. Limit only the
         // lost luminance on a shaded slope, keeping the pigment's hue
         // and leaving the bright lip and flat ground untouched.
@@ -2581,7 +2610,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         color=mix(color,vec3f(dot(color,OIL_LUMA)),.24*foliage*straw);
         // Leave headroom for the subsequent paper and daylight passes.
         // Roll the brightest paint off together to retain the snow's hue.
-        let snow_load=max(ice_plane,farm_site.y*ground_gain*smoothstep(59.,70.,abs(ll.y)));
+        let snow_load=max(max(ice_plane,snow_cut),farm_site.y*ground_gain*smoothstep(59.,70.,abs(ll.y)));
         if snow_load>.001 {
             let peak=max(color.r,max(color.g,color.b));
             let high=max(0.,peak-.76);
