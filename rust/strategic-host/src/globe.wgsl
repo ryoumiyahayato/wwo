@@ -4475,13 +4475,18 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let t=min(stroke.joint.x,1.-stroke.joint.x);
     let turn=select(stroke.joint.y,stroke.joint.z,end)*detail/max(.5,1.-t);
     let length_px=1./max(1e-5,length(along_gradient));
-    let run=max(0.,length_px*t-.32);
+    let signed_run=length_px*t-.32;
+    let run=max(0.,signed_run);
     let reach=clamp(.44*length_px-.32,.5,6.);
     let ease=1.-min(1.,run/reach);
     let bend=turn*ease*ease;
     let shift=clamp(bend*run*length(pixel_gradient),-.34,.34);
     let side=stroke.side+shift*(1.-stroke.side*stroke.side);
-    let steering=select(bend,-bend,end);
+    // Only a verified shared endpoint carries a turn. Both overlapping
+    // caps use the same bisector for the duplicate-channel search.
+    let joint_weight=select(0.,1.-smoothstep(.48,1.12,abs(signed_run)),turn!=0.);
+    let heading=mix(bend,turn,joint_weight);
+    let steering=select(heading,-heading,end);
     let across=pixel_gradient+vec2f(pixel_gradient.y,-pixel_gradient.x)*steering;
     let direction=across*vec2f(1.,-view.chart_origin.z);
     // At smaller map scales the displacement is comparable to a stroke pixel.
@@ -4492,7 +4497,13 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
         // opposite edges of a thin stroke share the same cross-section.
         // The actual bank and survey masks still use each fragment's pixel.
         let offset=pixel_gradient*(stroke.side/max(dot(pixel_gradient,pixel_gradient),1e-6));
-        distinct=1.-near*parallel_water_area(stroke.clip.xy-detail*offset,normalize(direction));
+        let to_joint=along_gradient*(length_px*select(-signed_run,signed_run,end));
+        let origin=stroke.clip.xy+detail*(joint_weight*to_joint-offset);
+        let overlap=parallel_water_area(origin,normalize(direction));
+        // A narrow channel hit on adjacent pixels can leave a pale second
+        // line. Only three supported sections can exceed the lower bound.
+        let confirmed=detail*smoothstep(.68,.90,overlap);
+        distinct=1.-near*mix(overlap,1.,confirmed);
     }
     if distinct<=.001 {discard;}
     var surveyed=0.;
@@ -4509,7 +4520,13 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let footprint=abs(pixel_gradient.x)+abs(pixel_gradient.y);
     let edge_blend=mix(.56*diagonal,1.,detail*smoothstep(.50,1.16,footprint));
     let ramp=clamp((.995-abs(side))/(.995-.25),0.,1.);
-    let coverage=mix(ramp*ramp*(3.-2.*ramp),ramp,edge_blend);
+    // When a pixel spans more than the feather, soften the change between
+    // one and two lit rows. The antisymmetric term preserves integrated
+    // width, the half-height contour and both ends of the ramp.
+    let major=max(abs(pixel_gradient.x),abs(pixel_gradient.y));
+    let soften=detail*clamp(2.*(1.-.745/max(.745,major)),0.,.45);
+    let coverage=mix(ramp*ramp*(3.-2.*ramp),ramp,edge_blend)
+        +soften*ramp*(1.-ramp)*(1.-2.*ramp);
     // Reuse one world-space field for reflected light and paint load. Vary
     // only the feathered edge of the ink, leaving the solid core continuous.
     let grain=ground_field(world*EARTH/mix(max(480.,mpp_ground*9.),720.,detail));
