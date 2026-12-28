@@ -2177,12 +2177,14 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     let margin=mix(margins[u32(month)],margins[(u32(month)+1u)%12u],fract(month));
     let polar = smoothstep(margin-2.,margin+9.,abs_lat);
     var ice = ice_color;
+    var pack_bias=0.;
     if polar > .01 {
         let floe = stochastic_surface(ocean_material, world.xz * 2.4 + vec2f(.5), 0.).a;
         let shelf=ground_field(world*(EARTH/983000.));
         let pack=ground_field(world.zxy*(EARTH/311000.)+shelf*.58);
         let leads=ground_field(world.yzx*(EARTH/167000.)+pack*.87);
         let splinters=ground_field(world.zxy*(EARTH/68000.)+leads);
+        pack_bias=.75*splinters-.42*leads;
         let fissure=abs(pack+.26*leads+.14*splinters);
         let fractures=(1.-smoothstep(.01,.105,fissure))*smoothstep(.05,.44,leads-.35*shelf)*(.43+.29*floe);
         let mass=smoothstep(-.82,.60,shelf+.31*pack+.16*leads+.19*(floe-.5));
@@ -2313,15 +2315,57 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             let depth=mix(.54,.10+.086*fine,marine);
             let plane=mix(snow,vec3f(.135,.31,.413),gap*depth);
             let relief=shoulder*pressure*.137+theme.realistic*(smoothstep(-.37,.38,drift)-.5)*.050*fine;
-            ice_pigment=mix(ice_pigment,plane+vec3f(1.,.93,.78)*relief*marine,local_pack);
+            // Keep the amount of pack ice, including the original gaps,
+            // independent of the pigment and the viewing scale below.
             ice=max(ice,local_pack*(.64+.31*brash-.15*gap));
+            var bed=plane+vec3f(1.,.93,.78)*relief*marine;
+            // The cached colour cannot distinguish a thin fixed-shelf
+            // fringe from a bright sea tap. Keep its existing paint for
+            // the whole detailed shelf domain, including level handoffs.
+            let fixed_domain=shelf_marine(ll,wm.sea_blend)
+                && (natural_lod_weight(6u)>0. || natural_lod_weight(7u)>0.);
+            let mobile=select(marine*(1.-smoothstep(0.,.12,ice_color)),0.,fixed_domain);
+            var face_load=0.;
+            var lip_load=0.;
+            if mobile>0. {
+                // Group several slabs under one broad wash. Cut their
+                // faces where the two existing signed fields intersect.
+                // Repeating brash in the albedo doubles its round patches.
+                let close=1.-smoothstep(68.,225.,mpp);
+                let resolved=1.-smoothstep(245.,730.,mpp);
+                let sweep=smoothstep(-.32,.34,pack_bias)-.5;
+                let crosscut=.86*bank-.39*pack_bias-.15;
+                let seam=max(fault,crosscut);
+                let side=smoothstep(-.054,.072,seam)-.5;
+                let plate=smoothstep(-.085,.065,bank+.23*slab+.31*pack_bias)-.5;
+                let grain=smoothstep(-.15,.18,drift+.27*fault)-.5;
+                let lift=.154*sweep+.108*plate-.071*(brash-.6)
+                    +resolved*(.097*side+.062*grain*close*theme.realistic);
+                let sheet=vec3f(.642,.753,.811)+vec3f(1.,.86,.64)*lift;
+
+                // Keep a few interrupted leads across the larger faces.
+                // Widen the optical footprint as a lead becomes subpixel,
+                // fading its contrast and the single lit shoulder together.
+                let reach=smoothstep(-.16,.23,.71*pack_bias-.62*bank+.54*slab);
+                let width=.012+clamp(mpp/5840.,.004,.08);
+                let core=(1.-smoothstep(.28*width,1.52*width,abs(seam)))*reach;
+                let lip=smoothstep(.39*width,1.26*width,seam)*(1.-smoothstep(1.26*width,3.1*width,seam));
+                let opening=resolved*max(core*(.41+.27*close),gap*.42*close);
+                lip_load=resolved*lip*reach*(.43+.57*close);
+                face_load=resolved*(.5+side)*(.24+.76*close);
+                let cut=mix(sheet,vec3f(.14,.305,.396),opening);
+                bed=mix(bed,cut+vec3f(.174,.149,.097)*lip_load,mobile);
+            }
+            ice_pigment=mix(ice_pigment,bed,local_pack);
             if theme.realistic<.5 {
                 let crest=oil_mark(world,vec2f(0.),mpp,vec3f(0.,1.,0.));
                 let old_load=(crest.stroke+crest.ridge.y)*(.22+.78*smoothstep(.10,.51,slab+drift));
                 let lay=smoothstep(-.30,.38,slab+.58*drift-.23*bank);
                 let facet=smoothstep(-.26,.30,drift+.37*slab+.16*crest.stroke)-.5;
                 let load=(1.42*crest.stroke+.66*crest.ridge.y)*(.32+.68*lay)+.91*facet;
-                ice_pigment+=vec3f(.044,.052,.061)*local_pack*mix(old_load,load,marine);
+                let blade=dot(crest.ridge,vec2f(-.59,.54));
+                let paint=crest.stroke*(.25+1.47*face_load)+blade*(.15+.66*face_load+1.42*lip_load);
+                ice_pigment+=vec3f(.044,.052,.061)*local_pack*mix(mix(old_load,load,marine),paint,mobile);
             }
         }
         base = mix(base, ice_pigment, ice * .82*wet);
