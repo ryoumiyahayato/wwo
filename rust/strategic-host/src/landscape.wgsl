@@ -1946,7 +1946,7 @@ fn bank_surroundings(layers:LandscapeLayers,latitude_support:f32)->f32 {
 }
 
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
-                  unrecorded: f32, shelf: f32) -> vec3f {
+                  unrecorded: f32, shelf: f32, missing_bank: f32) -> vec3f {
     let theme = map_theme();
     let oil = theme.realistic < .5 && view.road_layer.x != 4u;
     if water > .65 || (!oil && mpp >= LAND_MATERIAL_MPP) || all(base==vec3f(1.,0.,1.)) { return base; }
@@ -1988,11 +1988,11 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let glacier=unassigned_cover*dry_glacier_pigment(dry);
         land.snow+=glacier;
         bank_paint.z=glacier;
-        // The same placeholder is passed to natural_ground in the map and
-        // cache paths. Do not borrow pigment for measured soil or rock.
-        let absent=1.-smoothstep(.0005,.005,distance(dry,vec3f(.50,.48,.40)));
+        // A filtered bank can hold both measured and unclassified pigment.
+        // Keep the reflection within the remaining unsurveyed share.
+        let absent=min(missing_bank,unassigned_cover);
         if absent*smoothstep(59.,70.,abs(ll.y))>.001 && view.road_layer.x!=4u {
-            bank_paint.x=absent*unassigned_cover;
+            bank_paint.x=absent;
             bank_paint.y=bank_surroundings(layers,latitude_support);
         }
     }
@@ -2303,7 +2303,8 @@ fn paris_core_weight(ll: vec2f) -> f32 {
     return smoothstep(0.,.0025,min(border.x,border.y));
 }
 
-fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_streets:bool,shelf:f32) -> vec3f {
+fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_streets:bool,
+                    shelf:f32,missing_bank:f32) -> vec3f {
     farm_site=vec2f(0.);
     let page=historic_surface_page(ll,mpp);
     // Keep a single call site for the full terrain shader. Empty pages
@@ -2338,7 +2339,7 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
     let natural=unassigned-garden;
     var color=vec3f(0.);
     let fringe=select(0.,1.-paris_core_weight(ll),surveyed && page.paris);
-    if natural>.001 {color=natural_relief(base,ll,world,water,mpp,fringe,shelf)*natural;}
+    if natural>.001 {color=natural_relief(base,ll,world,water,mpp,fringe,shelf,missing_bank)*natural;}
     if !surveyed {return color;}
     if park.a>.001 {color+=park_pigment(park,world,mpp)*support;}
     farm_site.x*=natural;

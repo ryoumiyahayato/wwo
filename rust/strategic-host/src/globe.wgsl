@@ -1457,7 +1457,8 @@ fn marine_ramp(shade:f32) -> vec3f {
 }
 
 fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pixel:vec2f,
-                 ground_ice:ptr<function,f32>, dry_bank:ptr<function,vec4f>, lake_pixel:bool) -> vec4f {
+                 ground_ice:ptr<function,f32>, missing_bank:ptr<function,f32>,
+                 dry_bank:ptr<function,vec4f>, lake_pixel:bool) -> vec4f {
     if view.water_clock==0u || view.chart_origin.w>.5 {return base;}
     let zoom=geographic_water_weight();
     if lake_pixel {return lake_ground(base);}
@@ -1556,6 +1557,7 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
                 support=max(support,shelf_share*natural_lod_weight(6u));
             }
             var exposed:vec4f;
+            var parent_dry=0.;
             if base.a>=.99 {
                 // Dry taps below 1% have negligible weight after filtering.
                 // Only the two detailed levels carry the shelf overlay.
@@ -1575,8 +1577,8 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
                             // A resident parent can also have actual dry
                             // albedo at this point. Carry it only in the
                             // unassigned part, outside the shelf overlay.
-                            let dry=(1.-smoothstep(.001,.035,coarse.a))*resident;
-                            exposed=vec4f(exposed.rgb+(coarse.rgb-ground)*(exposed.a*dry*(1.-support)),exposed.a);
+                            parent_dry=(1.-smoothstep(.001,.035,coarse.a))*resident;
+                            exposed=vec4f(exposed.rgb+(coarse.rgb-ground)*(exposed.a*parent_dry*(1.-support)),exposed.a);
                         }
                     }
                 }
@@ -1596,6 +1598,11 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
             let recovered=exposed.a*support;
             bank=exposed.rgb+(QPK_SHELF-ground)*recovered;
             *ground_ice=recovered*w;
+            // The parent supplies dry pigment only outside the restored shelf.
+            // This share belongs to the dry component before coverage blending.
+            if w>=1. && shore.wet<.65 {
+                *missing_bank=exposed.a*(1.-support)*(1.-parent_dry);
+            }
         }
         if w>=1. && shore.wet>0. && shore.wet<.65 {
             *dry_bank=vec4f(bank,1.);
@@ -3184,34 +3191,39 @@ struct NaturalGround {
     terrain: vec4f,
     dry_bank: vec4f,
     shelf: f32,
+    missing_bank: f32,
     lake_mask: f32,
 };
 
 fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> NaturalGround {
     var shelf=0.;
+    var missing_bank=0.;
     var dry_bank=vec4f(0.);
     // Share the existing overview lookup with the distant water paint.
     let lake_pixel=shore.sample==0u && overview_lake(ll);
-    let terrain=water_surface(ll,shore,natural_surface(ll),under,0.,pixel,&shelf,&dry_bank,lake_pixel);
+    let terrain=water_surface(ll,shore,natural_surface(ll),under,0.,pixel,&shelf,&missing_bank,&dry_bank,lake_pixel);
     let lake_mask=select(0.,1.,lake_pixel);
     let mpp=view.viewport.z*EARTH;
     if view.close_sample.x>0. && mpp<LAND_DETAIL_MPP {
         let foreshortening=mix(max(.25,dot(world,view.chart_forward.xyz)),1.,view.viewport.w);
         let close=close_terrain(ll,mpp/(foreshortening*max(.3,view.chart_origin.z)),terrain);
-        if any(close.rgb!=terrain.rgb) {dry_bank.a=0.;}
-        return NaturalGround(close,dry_bank,shelf,lake_mask);
+        if any(close.rgb!=terrain.rgb) {
+            dry_bank.a=0.;
+            missing_bank=0.;
+        }
+        return NaturalGround(close,dry_bank,shelf,missing_bank,lake_mask);
     }
-    return NaturalGround(terrain,dry_bank,shelf,lake_mask);
+    return NaturalGround(terrain,dry_bank,shelf,missing_bank,lake_mask);
 }
 
 fn bank_relief(ground:NaturalGround,ll:vec2f,world:vec3f,mpp:f32,survey_streets:bool) -> vec3f {
-    // The relief pass recognises a glacier or an unassigned bank by its
-    // dry albedo. Mixing in water before that test produced a soil line.
+    // The relief pass uses dry albedo for glaciers and the remaining
+    // unassigned share for banks. Keep water out of the dry pigment.
     // Apply its colour change to the dry area only, once, in every pass.
     let terrain=ground.terrain;
     let dry=ground.dry_bank.a>0. && mpp<820.;
     let source=select(terrain,vec4f(ground.dry_bank.rgb,0.),dry);
-    let surface=landscape_relief(source.rgb,ll,world,source.a,mpp,survey_streets,ground.shelf);
+    let surface=landscape_relief(source.rgb,ll,world,source.a,mpp,survey_streets,ground.shelf,ground.missing_bank);
     let weight=(1.-terrain.a)*(1.-smoothstep(.48,.65,terrain.a));
     return select(surface,terrain.rgb+(surface-source.rgb)*weight,dry);
 }
