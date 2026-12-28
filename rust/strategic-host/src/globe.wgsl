@@ -2449,18 +2449,20 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
                 let close=1.-smoothstep(68.,225.,mpp);
                 let resolved=1.-smoothstep(245.,730.,mpp);
                 let sweep=smoothstep(-.32,.34,pack_bias)-.5;
-                // Each broad facet has its own direction. The shorter
-                // sheets break across it without any repeating wave phase.
-                let along=floes.y+.21*plates.y+.16*pack_bias;
-                let across=plates.y-.32*floes.y-.15*bank;
+                // Break the straight facets with the shorter drift field.
+                // Spread the change in albedo across the overlapping faces.
+                let rubble=drift-.47*slab+.29*plates.y;
+                let chip=smoothstep(-.11,.15,rubble);
+                let along=floes.y+.21*plates.y+.16*pack_bias+.058*close*(slab+.42*drift);
+                let across=plates.y-.32*floes.y-.15*bank+.074*close*rubble;
                 let overlap=max(along,.52*across-.092);
                 let width=.0024+clamp(mpp/16400.,.001,.048);
-                let side=smoothstep(-2.4*width,2.4*width,overlap);
+                let blend_width=2.4*width+.062*close;
+                let side=smoothstep(-blend_width,blend_width,overlap);
                 let plate=smoothstep(-.057,.057,across);
-                let chip=smoothstep(-.11,.15,drift-.47*slab+.29*plates.y);
                 let slant=clamp(.93*along-.43*across,-.5,.5);
-                let lift=.134*sweep-.096*(brash-.6)+resolved*(.126*(side-.5)
-                    +.071*(plate-.5)+.104*slant+.065*(chip-.5)*close*theme.realistic);
+                let lift=.134*sweep-.096*(brash-.6)+resolved*((.126-.042*close)*(side-.5)
+                    +.071*(plate-.5)+.104*slant+.065*(chip-.5)*close*mix(.53,1.,theme.realistic));
                 let sheet=vec3f(.654,.764,.814)+vec3f(1.,.88,.69)*lift;
 
                 // Stop leads at the crossing plate. Let pressure collect
@@ -2468,13 +2470,19 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
                 let reach=smoothstep(-.062,.26,.64*slab-.52*bank-.22*pack_bias);
                 let exposed=1.-smoothstep(-.12,.09,across);
                 let core=1.-smoothstep(.16*width,1.17*width,abs(along));
-                let opening=resolved*core*exposed*reach*(.37+.19*close);
-                let lip=1.-smoothstep(.32*width,2.46*width,abs(across-1.1*width));
+                let opening=resolved*core*exposed*reach*mix(.37,.32-.28*chip,close);
+                // Only piled fragments catch a bright rim. Pair each
+                // exposed lip with a broader shaded face on its lower side.
+                let rim_width=width*(1.+close*(.23+.85*chip));
+                let lip=1.-smoothstep(.32*rim_width,2.46*rim_width,abs(across-1.1*rim_width));
                 let pressure_face=smoothstep(-.057,.25,along+.49*bank-.36*slab);
-                lip_load=resolved*lip*pressure_face*(.45+.55*close)*(.4+.6*chip);
+                let piled=smoothstep(.04,.35,rubble+.28*bank);
+                let ridge=resolved*pressure_face*mix(.45*(.4+.6*chip),piled,close);
+                lip_load=lip*ridge;
+                let shade=close*ridge*(1.-smoothstep(.24*rim_width,4.8*rim_width,abs(across+2.9*rim_width)));
                 face_load=resolved*(.16+.55*side+.29*plate)*(.42+.58*close);
                 let cut=mix(sheet,vec3f(.14,.305,.396),opening);
-                bed=mix(bed,cut+vec3f(.214,.183,.128)*lip_load,mobile);
+                bed=mix(bed,cut+vec3f(.214,.183,.128)*lip_load-vec3f(.096,.078,.047)*shade,mobile);
             }
             ice_pigment=mix(ice_pigment,bed,local_pack);
             if theme.realistic<.5 {
