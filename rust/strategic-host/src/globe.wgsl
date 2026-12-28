@@ -3986,14 +3986,14 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
     var relief=.56+.45*billows+.31*edge+.25*folded;
     let nearby=1.-smoothstep(115.,740.,mpp);
     if nearby>0. && veil+cumulus>.001 {
-        // The orbital edge spans tens of kilometres. Break up its
-        // interior at street scale in the same moving coordinate frame.
-        // Multiplication keeps clear sky clear, even in a wet climate.
+        // Carry the broad front through the thin veil. A steep cutoff
+        // on the same local roll in both opacity and light stamps a
+        // bright spot on every crest, even inside a uniform cloud bank.
         let roll=ground_field(advected.zxy*1450.+vec3f(curl,wide,billows)*1.7+drift.yzx);
-        let lobes=smoothstep(-.28,.36,roll+.28*edge);
-        veil*=mix(1.,.27+.73*lobes,nearby);
-        cumulus*=mix(1.,.12+.88*lobes,nearby);
-        relief+=nearby*(.68*roll+.15*lobes);
+        let depth=clamp(.44*edge+.24*billows+.23*roll,-.48,.48);
+        veil*=mix(1.,.61+.24*depth,nearby);
+        cumulus*=mix(1.,.53+.69*depth,nearby);
+        relief+=nearby*(.13*roll+.09*edge);
     }
     // Carry the broad, elongated front into the paint pass. The fourth
     // channel changes only the light on existing clouds, never coverage.
