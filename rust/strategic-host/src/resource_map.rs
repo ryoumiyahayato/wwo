@@ -292,6 +292,36 @@ pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32;
             area[1] = area[1].max(53_f32.min(size[1] as f32-181.-area[3]-27.));
         }
     }
+    if state.strategic.is_none() && state.agriculture.is_none() {
+        if let (Some(category), Some(_)) = (state.category, state.kind) {
+            let [sw,sh]=size.map(|v|v as f32);
+            let count=ResourceType::ALL.iter().filter(|kind| kind.category()==category).count();
+            let notes=79.+29.*count.div_ceil(2) as f32;
+            let site=match &state.selected {
+                Some(Selection::Site(record,_)) => Some(record),
+                _ => None,
+            };
+            // Reserve the full mineral detail, including its optional variant,
+            // jurisdiction and three key lines. Renewable records vary in length.
+            if let Some(record)=site.filter(|_|category!=Category::Renewable) {
+                let rows=if record.variant.is_some() {10.} else {9.};
+                area[3]=area[3].min(notes+rows*22.+10.);
+            }
+            // On short screens use the strip beside the portrait, below research
+            // and left of the centre marker. The resource origin adds (54,27).
+            let width=(sw*0.5-148.-24.).min(area[2]);
+            let height=sh-64.-((sw*0.056).clamp(52.,78.)+74.);
+            if sh-181.-bounds(size)[3]<80. && width>=224. && height>=bounds(size)[3]
+                && (state.selected.is_none() || site.is_some()) {
+                area[0]=148.-54.;
+                area[1]=64.-27.;
+                area[2]=width;
+                if site.is_some() {
+                    area[3]=height.min(area[3]+10.);
+                }
+            }
+        }
+    }
     hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area)
 }
 
@@ -742,7 +772,12 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     } else {
         skin.choose("资源分布 · 详细目录", "Resources · Catalogue")
     };
-    skin.text(text, heading, 0, [x + 12., y + 8.], w - 62., theme.gold);
+    if w < bounds(size)[2] {
+        let scale=((w-62.)/(skin.width(heading,0)+1.)).min(1.);
+        skin.text_scaled(text,heading,0,[x+12.,y+8.,w-62.],theme.gold,scale,false);
+    } else {
+        skin.text(text, heading, 0, [x + 12., y + 8.], w - 62., theme.gold);
+    }
     crate::formal_ui::close_button(panel, hits, [x + w - 12., y + 7.], Action::Resources(Command::Toggle));
     crate::skin1900::rule(panel, x + 12., y + 36., w - 24.);
     if let Some(filter) = state.strategic {
@@ -1105,11 +1140,14 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         lines.push(skin.choose("地图归属未知", "Unknown jurisdiction").into());
     }
     let details = if legend.is_empty() { 0 } else { lines.len() };
+    let stride = if details>0 {
+        ((h-dy-7.)/(details+legend.len()) as f32).clamp(16.,22.)
+    } else {22.};
     for (index, line) in lines.into_iter().chain(legend).enumerate() {
-        if dy + 20. > h { break; }
+        if dy + stride.min(20.) > h { break; }
         let name = index == 0 && details > 0;
         if name {
-            panel.rect(x + 12., y + dy + 2., 3., 16., theme.gold);
+            panel.rect(x + 12., y + dy + 2., 3., (stride-4.).min(16.), theme.gold);
         } else if details > 0 && index == details {
             panel.rect(x + 12., y + dy - 2., w - 24., 1., theme.line);
         }
@@ -1122,8 +1160,8 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         };
         let inset = if name { 8. } else { 0. };
         let span = w - 24. - inset;
-        let scale = (span / (skin.width(&line, 0) + 1.)).min(1.);
+        let scale = (span / (skin.width(&line, 0) + 1.)).min(stride/21.).min(1.);
         skin.text_scaled(text, &line, 0, [x + 12. + inset, y + dy, span], ink, scale, false);
-        dy += 22.;
+        dy += stride;
     }
 }
