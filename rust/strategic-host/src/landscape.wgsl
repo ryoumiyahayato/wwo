@@ -957,18 +957,58 @@ fn oil_dry(water: f32) -> f32 {
     return 1.-smoothstep(.04,.65,water);
 }
 
+// The distant geographic page has baked colour and water coverage.
+// Leave detail, exact-page views and the administrative inks alone.
+fn orbital_ground(water:f32,mpp:f32)->f32 {
+    if view.settings.y>=.5 || view.map_style.y<=.5 || view.chart_origin.w>.5
+        || view.road_layer.x!=0u {return 0.;}
+    return smoothstep(LAND_MATERIAL_MPP,7000.,mpp)*(1.-smoothstep(0.,.08,water));
+}
+
+// The overview palette blends bare earth (.73,.61,.44) with exposed
+// rock (.65,.60,.53) before multiplying by a scalar hillshade. Both
+// colours sum to 1.78. Estimate only this light and the colour mixture,
+// never height or a slope vector. Fade off the palette line on mixed
+// ground, including the uncertainty of the compressed overview.
+fn orbital_mineral(base:vec3f)->vec3f {
+    let light=(base.r+base.g+base.b)/1.78;
+    let tone=base/max(.35,light);
+    let rock=clamp((.29-(tone.r-tone.b))/.17,0.,.77);
+    let dry_tone=vec3f(.73,.61,.44)+vec3f(-.08,-.01,.09)*rock;
+    let error=abs(tone-dry_tone);
+    let match_gain=1.-smoothstep(.008,.048,max(error.r,max(error.g,error.b)));
+    let support=match_gain*smoothstep(.55,.74,light)*(1.-smoothstep(1.11,1.23,light));
+    let delta=light-.98;
+    return vec3f(support,delta/(1.+22.*abs(delta)),rock);
+}
+
 fn oil_macro(base: vec3f, world: vec3f, water: f32, mpp: f32, theme: MapThemeParams) -> vec3f {
     let m = view.viewport.z*EARTH;
     let flat = vec2f(0.);
     let canopy=smoothstep(.018,.119,base.g-base.r)*(1.-smoothstep(.27,.52,base.g));
     let brush=vec3f(canopy,smoothstep(.52,.81,base.b),0.);
-    let mark=oil_surface_mark(world,flat,m,brush,vec4f(0.,0.,1.,0.),vec2f(0.),vec4f(0.));
-    let paint = oil_paint(base,flat,mark,oil_zoom_weights(m),
-        brush,oil_overlay_gain(mpp),theme);
+    var mark=oil_surface_mark(world,flat,m,brush,vec4f(0.,0.,1.,0.),vec2f(0.),vec4f(0.));
     let drift=ground_field(world.zxy*(EARTH/max(4930.,mpp*84.)));
     let touch=smoothstep(-.02,.56,drift+.3*ground_field(world*(EARTH/max(1630.,mpp*27.))));
-    let press=mix(.59+.41*touch,.18+.58*touch,brush.y);
-    let wash=vec3f(.028,.034,.044)*drift*brush.y;
+    var press=mix(.59+.41*touch,.18+.58*touch,brush.y);
+    var wash=vec3f(.028,.034,.044)*drift*brush.y;
+    let orbit=orbital_ground(water,mpp)*(1.-smoothstep(.56,.79,min(base.r,base.b)));
+    if orbit>0. {
+        let mineral=orbital_mineral(base);
+        let dry=orbit*mineral.x;
+        let source_form=smoothstep(.004,.028,abs(mineral.y)+.017*mineral.z);
+        // Keep the broad colour load. Give up more of the raised edge
+        // where it would run straight across a shaded face in the QPK.
+        let rest=orbit*(.16+.13*(1.-touch))+dry*(.29+.26*source_form);
+        mark.ridge*=1.-rest;
+        mark.stroke*=1.-.49*rest;
+        press*=1.-.39*rest;
+        let shade=base*(1.49*mineral.y);
+        let rock_tint=vec3f(-.037,-.009,.022)*mineral.z;
+        wash+=dry*(shade+rock_tint+vec3f(.035,.022,.006)*drift*(1.-source_form));
+    }
+    let paint = oil_paint(base,flat,mark,oil_zoom_weights(m),
+        brush,oil_overlay_gain(mpp),theme);
     return clamp(base+((paint-base)*press+wash)*oil_dry(water),vec3f(0.),vec3f(1.));
 }
 
@@ -2029,7 +2069,14 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                   unrecorded: f32, shelf: f32, missing_bank: f32) -> vec3f {
     let theme = map_theme();
     let oil = theme.realistic < .5 && view.road_layer.x != 4u;
-    if water > .65 || (!oil && mpp >= LAND_MATERIAL_MPP) || all(base==vec3f(1.,0.,1.)) { return base; }
+    if water > .65 || all(base==vec3f(1.,0.,1.)) { return base; }
+    if !oil && mpp>=LAND_MATERIAL_MPP {
+        let orbit=orbital_ground(water,mpp);
+        if orbit<=0. {return base;}
+        let mineral=orbital_mineral(base);
+        let shade=base*(1.76*mineral.y)+vec3f(-.024,-.005,.018)*mineral.z;
+        return clamp(base+shade*(orbit*mineral.x),vec3f(0.),vec3f(1.));
+    }
     let strength = ground_material_weight(water,mpp);
     let detailed_scale = mpp < LAND_MATERIAL_MPP && strength > .001;
     var layers:LandscapeLayers;
