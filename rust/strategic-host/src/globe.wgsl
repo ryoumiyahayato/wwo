@@ -4041,11 +4041,14 @@ struct RiverStroke {
     @builtin(position) clip:vec4f,
     @location(0) ink:vec4f,
     @location(1) side:f32,
+    @location(2) joint:vec3f,
 }
 
 @vertex fn river_stroke(@location(0) pixel:vec2f,@location(1) ink:vec4f,@location(2) uv:vec2f) -> RiverStroke {
     let clip=pixel/view.viewport.xy*vec2f(2.,-2.)+vec2f(-1.,1.);
-    return RiverStroke(vec4f(clip,0.,1.),ink,uv.x);
+    // Only projected close river quads carry a signed end marker.
+    let joint=select(vec3f(0.),select(vec3f(0.,uv.y+2.,0.),vec3f(1.,0.,uv.y-2.),uv.y>0.),abs(uv.y)>1.);
+    return RiverStroke(vec4f(clip,0.,1.),ink,uv.x,joint);
 }
 
 fn river_coordinates(xy:vec2f,r:f32) -> vec2f {
@@ -4190,6 +4193,26 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
                 wet[1]=wet[0];
                 age[1]=age[0];
             }
+            // A short chord can cross its measured bend. At that point the
+            // two ends switch banks, so neither half of the scan sees both.
+            // Pair opposing ends only if a measured middle also follows
+            // their chord. A transverse branch with just one hit stays put.
+            let radius=f32(i)*stride;
+            if side==1u && narrow>0. && radius<limit {
+                let left=vec3f(radius)-age[0];
+                let right=vec3f(radius)-age[1];
+                let spread=left.xz+right.zx;
+                let center=.5*(left.xz-right.zx);
+                let tolerance=vec2f(stride*1.25);
+                let edge=vec2f(stride*2.75);
+                let a=wet[0].y*(vec2f(1.)-smoothstep(tolerance,edge,abs(center-left.y)));
+                let b=wet[1].y*(vec2f(1.)-smoothstep(tolerance,edge,abs(center+right.y)));
+                let ends=min(wet[0].xz,wet[1].zx);
+                let fit=vec2f(1.)-smoothstep(vec2f(hold),vec2f(limit),spread);
+                let pair=min(ends,max(a,b))*fit;
+                coverage=max(coverage,narrow*max(pair.x,pair.y));
+                if coverage>=.999 {return 1.;}
+            }
             // Require both ends. A lone tributary crossing is insufficient.
             // A displaced middle should still lie close to their midpoint.
             let support=max(hit,prior);
@@ -4211,7 +4234,7 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
 
 @fragment fn river_ink(stroke:RiverStroke) -> @location(0) vec4f {
     let pixel_gradient=vec2f(dpdx(stroke.side),dpdy(stroke.side));
-    let direction=pixel_gradient*vec2f(1.,-view.chart_origin.z);
+    let along_gradient=vec2f(dpdx(stroke.joint.x),dpdy(stroke.joint.x));
     let xy=(stroke.clip.xy-view.chart_origin.xy)*view.viewport.z*vec2f(1.,-1./view.chart_origin.z);
     let r=length(xy);
     if r>=1.+view.viewport.w*(PI*.5-1.) {discard;}
@@ -4227,6 +4250,23 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let mpp_ground=view.viewport.z*EARTH;
     let regional=smoothstep(55.,128.,mpp_ground);
     let detail=select(0.,1.-regional,view.settings.y<.5 && view.map_style.y>.5);
+    // Round the ink inside the original band. The displacement vanishes
+    // at the common anchor (0.32 px inside each cap) and again a few
+    // pixels upstream and downstream. The two end gradients meet on the
+    // bisector, so a bend also shares one transverse water search there.
+    let end=stroke.joint.x>.5;
+    let t=min(stroke.joint.x,1.-stroke.joint.x);
+    let turn=select(stroke.joint.y,stroke.joint.z,end)*detail/max(.5,1.-t);
+    let length_px=1./max(1e-5,length(along_gradient));
+    let run=max(0.,length_px*t-.32);
+    let reach=clamp(.44*length_px-.32,.5,6.);
+    let ease=1.-min(1.,run/reach);
+    let bend=turn*ease*ease;
+    let shift=clamp(bend*run*length(pixel_gradient),-.34,.34);
+    let side=stroke.side+shift*(1.-stroke.side*stroke.side);
+    let steering=select(bend,-bend,end);
+    let across=pixel_gradient+vec2f(pixel_gradient.y,-pixel_gradient.x)*steering;
+    let direction=across*vec2f(1.,-view.chart_origin.z);
     // At smaller map scales the displacement is comparable to a stroke pixel.
     // The coverage above already masks the visible overlap.
     let near=1.-smoothstep(290.,440.,mpp_ground);
@@ -4251,7 +4291,7 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let diagonal=near*smoothstep(.06,.66,min(abs(pixel_gradient.x),abs(pixel_gradient.y)));
     let footprint=abs(pixel_gradient.x)+abs(pixel_gradient.y);
     let edge_blend=mix(.56*diagonal,1.,detail*smoothstep(.50,1.16,footprint));
-    let ramp=clamp((.995-abs(stroke.side))/(.995-.25),0.,1.);
+    let ramp=clamp((.995-abs(side))/(.995-.25),0.,1.);
     let coverage=mix(ramp*ramp*(3.-2.*ramp),ramp,edge_blend);
     // Reuse one world-space field for reflected light and paint load. Vary
     // only the feathered edge of the ink, leaving the solid core continuous.
@@ -4261,7 +4301,7 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let edge=coverage*(1.+.22*load*(1.-coverage));
     let alpha=stroke.ink.a*edge
         *(1.-smoothstep(.22,.57,water))*(1.-surveyed)*distinct;
-    let centre=1.-smoothstep(.08,.74,abs(stroke.side));
+    let centre=1.-smoothstep(.08,.74,abs(side));
     let glimmer=centre*(.52+.48*grain+.42*load);
     var stream=stroke.ink.rgb*(.86+.20*centre)+vec3f(.055,.101,.096)*glimmer
         +vec3f(.023,.092,.119)*regional*centre;
