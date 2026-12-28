@@ -70,6 +70,16 @@
 
 ## 当前进度摘要
 
+12 月 28 日以 `8c09069` 接续。[原始空白 57 项](progress/gaps_8c09069.tsv)按稳定键追踪后续分项，分属南欧 1、俄罗斯及北亚 1、东亚 2、东南亚 11、南亚 1、中亚 2、西亚 3、北非 2、西非 12、中非 1、南部非洲 2、北美洲 1、中美洲及加勒比地区 1、南美洲 6、澳大利亚及新西兰 1、其他地区 10。基准 524 项中已调查 467，至少部分有据 461，完整 0。下级及统计参考交叉去重后有材料 2,207 项，分组见[增改统计](progress/record_counts.md)。
+
+### 12 月 27 日末批归账
+
+- B114 的吕宋铁路[账目 14 行](economy/luzon_rail_accounts.tsv)、[工资 80 行](economy/luzon_rail_wages.tsv)、[设施运量 49 行](transport/luzon_rail_operations.tsv)均归菲律宾群岛，经济和交通已有分项。B115 只存[战时通行线索](../../../docs/historical-1900-resources-economy.md)，1902 年主干里程不代填元旦。
+- C109 将[加扎哨长](characters/gaza_district.json)与[尼亚萨征募差事](characters/nyassa_survey.json)分存，尚不能判同异。[萨韦教站](organizations/rwanda_white_fathers.json)用 `rw_isavi`，1900 年 2 月始设。[乌松布拉分站](organizations/burundi_stations.json)保留 `bi_usumbura`，`bi_kajaga` 仅作早期驻地。
+- C110 将[比利时国家银行](organizations/belgium_smet.json)旧键 `organization:be_banque_nationale` 并入[财政表](economy/treasury_european_banks_1899.tsv)的 `organization:banque_nationale_belgique`，组织目录仍只计一条。上述末批不增已调查的任务或领域数。
+
+### 十领域覆盖
+
 下表以 [工作明细](progress/work.tsv) 为限，按任务去重。身份行按至少一个领域计入调查或有据，须十个领域均完整才计完成。分领域行按该领域计。调查数包含有据数，有据数包含能定位的修改和未接入的候选。后出快照与待厘定范围不算新的开局政体。各行彼此有交集。
 
 | 范围 | 列入名录 | 已调查 | 至少部分有据 | 完成 |

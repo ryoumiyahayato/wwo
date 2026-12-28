@@ -2889,7 +2889,7 @@ kingdom_of_netherlands	组织	部分有据	正在进行	皮尔逊内阁机构与
 kingdom_of_netherlands	人物	部分有据	正在进行	皮尔逊内阁大臣及兼任	characters/netherlands_pierson.json | milestones/netherlands_pierson.json	限中央政府及所涉机构
 grand_duchy_of_luxembourg	组织	部分有据	正在进行	艾申政府机构与沿革	organizations/luxembourg_eyschen.json | milestones/luxembourg_eyschen.json	限中央政府及所涉机构
 grand_duchy_of_luxembourg	人物	部分有据	正在进行	艾申政府大臣及兼任	characters/luxembourg_eyschen.json | milestones/luxembourg_eyschen.json	限中央政府及所涉机构
-kingdom_of_belgium	组织	部分有据	正在进行	德斯梅特内阁机构与沿革	organizations/belgium_smet.json | milestones/belgium_smet.json	限中央政府及所涉机构
+kingdom_of_belgium	组织	部分有据	正在进行	德斯梅特内阁机构与沿革，国家银行沿用organization:banque_nationale_belgique	organizations/belgium_smet.json | milestones/belgium_smet.json | economy/treasury_european_banks_1899.tsv#organization:banque_nationale_belgique	限中央政府及所涉机构，比利时国家银行跨表同键，只计一个主体
 kingdom_of_belgium	人物	部分有据	正在进行	德斯梅特内阁大臣及兼任	characters/belgium_smet.json | milestones/belgium_smet.json	限中央政府及所涉机构
 grand_duchy_of_luxembourg	军事	部分有据	正在进行	宪兵驻站与兵额	military/luxembourg_eyschen.json	
 grand_duchy_of_luxembourg	科技	部分有据	正在进行	邮电网络及终端	technology/luxembourg_eyschen.json	1897年申报
@@ -3032,7 +3032,7 @@ cshapes_gw_540	人口	部分有据	正在进行	罗安达城区与全省四种�
 gap:cabinda	政治	部分有据	正在进行	卡宾达条约、刚果行政区与港治三层及行政驻地	geography/jurisdiction_candidates.tsv | geography/angola_districts.tsv	先约及批准日未决，刚果区另有河南一片
 gap:cabinda	人口	部分有据	正在进行	飞地约数与当地族群、驻地界限	population/angola_local_returns.tsv	地志转述，无城市或居民分类
 gap:niassa_company	组织	部分有据	正在进行	尼亚萨调查队、地方领袖体系	organizations/nyassa_survey.json | organizations/nyassa_chiefs.json	1900年2月驻站报告及1903年继承不前推
-gap:niassa_company	人物	部分有据	正在进行	尼亚萨调查人员、马塔卡与姆塔里卡	characters/nyassa_survey.json | characters/nyassa_chiefs.json	1900年2月驻站报告及1903年继承不前推
+gap:niassa_company	人物	部分有据	正在进行	尼亚萨调查人员、马塔卡与姆塔里卡，1899年征募职员另存未决差事	characters/nyassa_survey.json | characters/nyassa_chiefs.json | characters/nyassa_survey.json#history:mz_niassa_trindade_assignment	1900年2月驻站报告及1903年继承不前推，征募差事不计人物，未据同姓推定晋升
 gap:niassa_company	军事	部分有据	正在进行	尼亚萨1899、1900年军事行动	military/nyassa_chiefs.json	1900年2月驻站报告及1903年继承不前推
 gap:niassa_company	科技	部分有据	正在进行	尼亚萨路线勘察及行军	technology/nyassa_survey.json | technology/nyassa_chiefs.json	1900年2月驻站报告及1903年继承不前推
 gap:angoche	组织	部分有据	正在进行	卡塔莫约岛及大陆权力与苏丹继承	organizations/angoche_succession.json	1902年仪式与1890年代联盟分开
@@ -3086,7 +3086,7 @@ qing_empire	经济	部分有据	正在进行	广州交易	economy/china_canton_b
 qing_empire	交通	部分有据	正在进行	广州港口客货流	transport/china_canton_{harbour,passengers,launches}.tsv	各营业址与厂仓分列，客流未外推航线总额
 cshapes_gw_541	组织	部分有据	正在进行	加扎军区及辖权限制	organizations/gaza_district.json	1897年改制保留原两区部分职权
 cshapes_gw_541	组织	部分有据	正在进行	葡属东非市政任免与改制	organizations/mozambique_municipal.json	已撤机关不计在任
-cshapes_gw_541	人物	部分有据	正在进行	加扎军区及辖权限制	characters/gaza_district.json	1897年改制保留原两区部分职权
+cshapes_gw_541	人物	部分有据	正在进行	加扎军区及辖权限制，1897年特林达德·多斯桑托斯中尉任伊布拉伊莫哨长	characters/gaza_district.json#person:historical_mz_trindade_santos	1897年改制保留原两区部分职权，未证实与1899年尼亚萨征募职员同人
 cshapes_gw_541	人物	部分有据	正在进行	葡属东非市政任免与改制	characters/mozambique_municipal.json	已撤机关不计在任
 cshapes_gw_541	军事	部分有据	正在进行	加扎军区及辖权限制	military/gaza_district.json	1897年改制保留原两区部分职权
 cshapes_gw_541	军事	部分有据	正在进行	葡属东非市政任免与改制	military/mozambique_municipal.json	已撤机关不计在任
@@ -3528,8 +3528,8 @@ gap:futa_jallon	军事	部分有据	正在进行	拉贝北部驻防分遣队	mil
 cshapes_gw_500	经济	部分有据	正在进行	乌干达铁路跨境分期账及代理佣金	economy/victoria_rail_estimates.tsv | economy/victoria_rail_operations.tsv | economy/kikuyu_rail_commissions.tsv	全线账不按地拆分
 cshapes_gw_500	交通	部分有据	正在进行	乌干达铁路分期工程、车辆及通车进度	transport/victoria_rail_stock.tsv | transport/victoria_rail_works.tsv | transport/kikuyu_rail_progress.tsv	基库尤段里程只归东非保护地
 cshapes_gw_501	经济	部分有据	正在进行	乌干达铁路跨境分期账及代理佣金	economy/victoria_rail_estimates.tsv | economy/victoria_rail_operations.tsv | economy/kikuyu_rail_commissions.tsv	全线账不按地拆分
-cshapes_gw_501	交通	部分有据	正在进行	乌干达铁路分期工程、车辆及通车进度	transport/victoria_rail_stock.tsv | transport/victoria_rail_works.tsv | transport/kikuyu_rail_progress.tsv	基库尤段里程只归东非保护地
-gap:rwanda	组织	部分有据	正在进行	基伍湖考察、王廷及早期传教分项	organizations/rwanda_kivu.json | organizations/rwanda_court.json | organizations/rwanda_white_fathers.json	两处传教站均后设
+cshapes_gw_501	交通	部分有据	正在进行	乌干达铁路分期工程、车辆及通车进度，营业里程两表同步582公里	transport/victoria_rail_stock.tsv | transport/victoria_rail_works.tsv | transport/kikuyu_rail_progress.tsv | data/alpha/historical_transport_network_1900/transport_compact.json | data/alpha/historical_world_economy_1900/countries_compact.json	基库尤段里程只归东非保护地，年底营业里程作邻期近似，未含乌干达延伸段
+gap:rwanda	组织	部分有据	正在进行	基伍湖考察、王廷及早期传教分项，萨韦教站rw_save定位至rw_isavi	organizations/rwanda_kivu.json | organizations/rwanda_court.json | organizations/rwanda_white_fathers.json | geography/great_lakes_authorities.tsv#rw_isavi	两处传教站均后设，伊萨维站1900年2月始设
 gap:rwanda	人物	部分有据	正在进行	基伍湖考察、王廷及早期传教分项	characters/rwanda_kivu.json | characters/rwanda_court.json | characters/rwanda_white_fathers.json	两处传教站均后设
 gap:rwanda	军事	部分有据	正在进行	王廷变动与基伍湖驻防	military/rwanda_kivu.json | military/rwanda_court.json	驻防不等同整区控制
 gap:rwanda	科技	部分有据	正在进行	基伍湖考察与传教技术	technology/rwanda_kivu.json | technology/rwanda_white_fathers.json	两处传教站均后设
@@ -3543,11 +3543,11 @@ gap:perim	产业	部分有据	正在进行	煤站库存、冷凝设施	industry/
 gap:perim	交通	部分有据	正在进行	锚地、灯塔和电缆	transport/perim_harbour.tsv | transport/perim_lights.tsv | transport/perim_cables.tsv	仅及丕林岛，不推亚丁总额
 gap:burundi	政治	部分有据	正在进行	坦噶尼喀湖岸旧驻地和内陆迁站次序	geography/great_lakes_authorities.tsv	驻军旧站与教站分开，卡贾加初驻年份异说
 gap:rwanda	政治	部分有据	正在进行	伊萨维首座教站位址与王廷时序	geography/great_lakes_authorities.tsv	1900年2月创设不提前
-gap:burundi	组织	部分有据	正在进行	王廷、传教单位与军站	organizations/burundi_court.json | organizations/burundi_missions.json | organizations/burundi_stations.json	王权、驻军与教会角色分列
+gap:burundi	组织	部分有据	正在进行	王廷、传教单位与军站，乌松布拉分站bi_usumbura另引初驻地bi_kajaga	organizations/burundi_court.json | organizations/burundi_missions.json | organizations/burundi_stations.json | geography/great_lakes_authorities.tsv#bi_kajaga	王权、驻军与教会角色分列，初驻地与正式驻站分列，首驻日未定
 gap:burundi	人物	部分有据	正在进行	王廷成员、传教士和驻军指挥	characters/burundi_court.json | characters/burundi_missions.json | characters/burundi_stations.json	王权、驻军与教会角色分列
 gap:burundi	军事	部分有据	正在进行	王军与德方驻防	military/burundi_court.json | military/burundi_stations.json	王权、驻军与教会角色分列
 gap:burundi	科技	部分有据	正在进行	本地工艺	technology/burundi_crafts.json	1903年记录作邻近对照
-cshapes_gw_510	组织	部分有据	正在进行	乌吉吉辖区与乌松布拉分站	organizations/burundi_stations.json	不按后来区级建制改划
+cshapes_gw_510	组织	部分有据	正在进行	乌吉吉辖区与乌松布拉分站，乌松布拉分站bi_usumbura另引初驻地bi_kajaga	organizations/burundi_stations.json | geography/great_lakes_authorities.tsv#bi_kajaga	不按后来区级建制改划，初驻地与正式驻站分列，首驻日未定
 cshapes_gw_510	人物	部分有据	正在进行	乌吉吉辖区与乌松布拉分站	characters/burundi_stations.json	不按后来区级建制改划
 cshapes_gw_510	军事	部分有据	正在进行	乌吉吉辖区与乌松布拉分站	military/burundi_stations.json	不按后来区级建制改划
 map_authority:arabia_aden_treaty_states_1900	政治	部分有据	正在进行	下奥拉基保护约管辖、首领驻地与海岸	geography/jurisdiction_candidates.tsv | geography/administrative_seats.tsv	不与上奥拉基两支合算
@@ -3559,3 +3559,6 @@ gap:rub_al_khali	政治	部分有据	正在进行	沙漠、沿边部族及地理
 gap:rub_al_khali	资源	部分有据	正在进行	沿边水源、沙地及水井位置	resources/rub_central_reports.tsv | resources/rub_central_sands.tsv | resources/rub_central_water_samples.tsv | resources/rub_central_waterholes.tsv	后期调查仅作位置补证，不推开局控制
 trucial_states	资源	部分有据	正在进行	沿边水源、沙地及水井位置	resources/rub_central_reports.tsv | resources/rub_central_sands.tsv | resources/rub_central_waterholes.tsv	后期调查仅作位置补证，不推开局控制
 gap:rub_al_khali	交通	部分有据	正在进行	穿越路线、沿途补水与驮运	transport/rub_central_traverse.tsv	1930–31年后证
+cshapes_gw_840	经济	部分有据	正在进行	吕宋两线1902年账目及主干工资，B114	economy/luzon_rail_accounts.tsv | economy/luzon_rail_wages.tsv	墨西哥银元分列日薪与月薪，特许保证不作实付
+cshapes_gw_840	交通	部分有据	正在进行	吕宋主干及马拉邦街车的设施和运量，B114	transport/luzon_rail_operations.tsv	1902年主干与侧线分列，街车另计
+cshapes_gw_840	交通	直接调查	正在进行	马尼拉至达古潘战时修复与军民通行，B115在建	docs/historical-1900-resources-economy.md#2026-年-12-月-27-日暂停位置	年内遇袭及断桥不能证明元旦通车，未改里程

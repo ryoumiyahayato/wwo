@@ -78,3 +78,7 @@ c8faa66 后至 2026-12-27 02:55 UTC	人口	地区与社会属性	增补	17	java_
 2026-12-27 05:56–07:50 UTC	城市	普通城市	新增	1	place:cork	data/world_map/historical/opening_cities_1900.jsonl	population/ireland_1901_city_areas.tsv	科克1901年郡自治市76122，地点名录原键reba:chandler:332
 2026-12-27 05:56–07:50 UTC	人口	地区与社会属性	增补	38	ireland_1901_reported_literacy	data/historical_population_1900/opening_social_v46.json	population/ireland_1901_education.tsv	爱尔兰38区，满五岁按三类登记，未足五岁留空
 2026-12-27 05:56–07:50 UTC	人口	地区与社会属性	增补	1	ireland_1901_reported_residence	data/historical_population_1900/opening_social_v46.json	population/ireland_1901_towns.tsv	爱尔兰全岛城乡，含107个原报城镇，另列21镇归在其余地区
+2026-12-27 07:50 UTC 至 8c09069	政治	政体英文名	增补	2	cshapes_gw_404,cshapes_gw_402	data/world_map/historical/display_names_zh.json	geography/opening_names_and_relations.tsv	葡属几内亚、佛得角群岛仅补英文显示
+2026-12-27 07:50 UTC 至 8c09069	城市	现有城市人口	增补	1	place:praia	data/world_map/historical/opening_cities_1900.jsonl	population/portuguese_atlantic_islands.tsv	1899年版领航书普拉亚镇约4000，不含同名市镇其余辖境
+2026-12-27 07:50 UTC 至 8c09069	人口	地区与社会属性	分区替换	38	ireland_1901_four_principal_religious_professions	data/historical_population_1900/opening_social_v46.json	population/ireland_1901_religion.tsv	1901年表142四主类及未分配，沿既有38区，各区控制数不变。同步总来源及英国分来源
+2026-12-27 07:50 UTC 至 8c09069	人口	地区与社会属性	清理	1	administrative_region:uk_constituent_ireland	data/historical_population_1900/opening_social_v46.json	population/ireland_1901_religion_previous.tsv	撤全岛宗教分配，五项旧数存档，保留其他属性
