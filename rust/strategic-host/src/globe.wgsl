@@ -4062,13 +4062,13 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
 // Atmospheric extinction and backscatter share one straight-alpha output.
 // Only the loaded district footprints can catch warm lamplight. This is a
 // surface treatment, not a map of utilities or an economic activity signal.
-fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
-    if mpp>=245. || (screen_water(pixel)&2u)!=0u {return 0.;}
+fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
+    if mpp>=245. || (screen_water(pixel)&2u)!=0u {return vec2f(0.);}
     let root=city_water[arrayLength(&city_water)-4u];
-    if root==0u {return 0.;}
+    if root==0u {return vec2f(0.);}
     let bin=vec2u(clamp(floor(ll)+vec2f(180.,90.),vec2f(0.),vec2f(359.,179.)));
     var link=city_water[root+bin.y*360u+bin.x];
-    var block=0.;
+    var block=vec2f(0.);
     loop {
         if link==0u {break;}
         let head=root+city_water[root+link];
@@ -4080,14 +4080,20 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
         let mask=head+11u+city_water[head+7u]*2u+city_water[head+8u]*4u+city_water[head+9u]*50u;
         let packed=city_water[mask];
         let texel=vec2f(vec2u(packed&255u,(packed>>8u)&255u))+uv+.5;
-        block=max(block,textureSampleLevel(layouts,linear,texel/256.,i32(packed>>16u)+2,0.).a);
+        // Keep both weights from the same district. Its wider influence
+        // (G) cannot light a pixel outside the local lot coverage (A).
+        let lot=textureSampleLevel(layouts,linear,texel/256.,i32(packed>>16u)+2,0.).ag;
+        if lot.x>block.x {block=lot;}
     }
-    if block<.08 {return 0.;}
+    if block.x<.08 {return vec2f(0.);}
+    let density=smoothstep(.21,.97,.57*block.x+.43*block.y);
     let groups=ground_field(world.zxy*(EARTH/510.));
     let glints=ground_field(world.yzx*(EARTH/112.));
-    let pools=.078*smoothstep(-.25,.29,groups);
-    let windows=.42*smoothstep(.30,.49,glints+.24*groups)*(1.-smoothstep(46.,136.,mpp));
-    return smoothstep(.08,.84,block)*(pools+windows)*(1.-smoothstep(138.,245.,mpp));
+    let pools=(.025+.074*density)*smoothstep(-.16,.34,groups);
+    let fleck=smoothstep(.45,.65,glints+.38*groups+.15*density);
+    let windows=(.25+.31*density)*fleck*(1.-smoothstep(46.,136.,mpp));
+    let amount=smoothstep(.08,.84,block.x)*(pools+windows)*(1.-smoothstep(138.,245.,mpp));
+    return vec2f(amount,clamp(.48*density+.38*fleck+.31*groups,0.,1.));
 }
 
 @fragment fn atmosphere(@builtin(position) p:vec4f)->@location(0) vec4f {
@@ -4115,28 +4121,34 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
     let dusk=1.-smoothstep(.015,.18,abs(incidence+.013));
     let plain=view.road_layer.w!=0u && view.settings.y==1. && mpp<625.;
     let local_sky=1.-smoothstep(195.,625.,mpp);
-    let sky_gain=select(1.,.67*local_sky,plain);
+    let sky_gain=select(1.,(.67+.19*(1.-day))*local_sky,plain);
     let orbit=1.-t;
     let horizon_light=pow(clamp(r/horizon,0.,1.),8.)*orbit;
-    // Preserve chart readability through night. Use solar elevation
-    // rather than a local-hour test for the cooler pre-dawn sky.
+    // The eastward component of sunlight changes sign between sunrise
+    // and sunset. Fade the distinction toward the rotation axis.
+    let rising=smoothstep(-.31,.31,world.z*sun.x-world.x*sun.z);
+    let near_light=select(0.,local_sky,geographic || plain);
     let deep=1.-smoothstep(-.82,-.12,incidence);
-    let local_night=mix(.325,.493,deep);
+    let local_night=mix(.438,.563,deep);
     let strength=mix(mix(.247,.657,oil_s(950.,12700.,mpp)),local_night,local_sky);
     let night=(1.-day)*select(.22*orbit,strength,geographic || plain)*(1.+distant*(.15*deep-.043));
-    let low_sky=mix(vec3f(.048,.095,.181),vec3f(.083,.148,.244),local_sky*(1.-deep));
+    let twilight=mix(vec3f(.146,.127,.295),vec3f(.057,.188,.405),rising);
+    let low_sky=mix(vec3f(.048,.095,.181),mix(twilight,vec3f(.012,.069,.253),deep),near_light);
     let blue_hour=mix(vec3f(.021,.057,.132),vec3f(.085,.159,.275),1.-deep);
     var rgb=mix(low_sky,blue_hour,distant)*night;
     var opacity=night;
-    let sunset=dusk*select(.047*orbit,.059+.14*orbit+.073*local_sky,geographic || plain);
+    let sunset=dusk*select(.047*orbit,.059+.14*orbit+(.073-.045*rising)*local_sky,geographic || plain);
     let amber=mix(vec3f(.434,.29,.362),vec3f(.962,.51,.211),day);
-    rgb=rgb*(1.-sunset)+mix(vec3f(.93,.429,.166),amber,distant)*sunset;
+    let horizon_tint=mix(vec3f(.93,.429,.166),vec3f(.924,.569,.436),rising*near_light);
+    rgb=rgb*(1.-sunset)+mix(horizon_tint,amber,distant)*sunset;
     opacity=opacity+(1.-opacity)*sunset;
     if geographic || plain {
         let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
         if night>.001 && mpp<245. {
-            let lamps=lamplight(ll,world,p.xy,mpp)*(1.-day);
-            rgb=rgb*(1.-lamps)+vec3f(1.,.662,.278)*lamps;
+            let light=lamplight(ll,world,p.xy,mpp);
+            let lamps=light.x*(1.-day);
+            let glow=mix(vec3f(1.,.547,.202),vec3f(1.,.787,.481),light.y);
+            rgb=rgb*(1.-lamps)+glow*lamps;
             opacity=opacity+(1.-opacity)*lamps;
         }
         let climate=climate_at(ll);
@@ -4151,8 +4163,9 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
         let tops=.36*weather.x+.55*weather.y;
         let cloud=tops*mix(.041+.18*local_sky,.806,broad)+shower*.082*(1.-broad);
         let scatter=mix(vec3f(.475,.578,.68),vec3f(1.07,1.055,1.),weather.z);
+        let low_sun=mix(vec3f(.48,.19,.04),vec3f(.34,.173,.106),rising*near_light);
         var lit=scatter*mix(vec3f(.185,.268,.415),vec3f(1.),day)
-            +dusk*vec3f(.48,.19,.04);
+            +dusk*low_sun*(1.-near_light*.58*(1.-weather.z));
         if distant>0. && cloud>0. {
             // Keep a cool underside beneath sunlit folds. Stripe direction
             // follows the same sheared front as the moving weather field.
