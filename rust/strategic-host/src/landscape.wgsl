@@ -2801,8 +2801,23 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
     // Zero outside the survey, including empty pages where support is zero.
     survey_share=1.-natural;
     var color=vec3f(0.);
+    var reflected=vec3f(0.);
     let fringe=select(0.,1.-paris_core_weight(ll),surveyed && page.paris);
-    if natural>.001 {color=natural_relief(base,ll,world,water,mpp,fringe,shelf,missing_bank)*natural;}
+    if natural>.001 {
+        let surface=natural_relief(base,ll,world,water,mpp,fringe,shelf,missing_bank);
+        color=surface*natural;
+        if surveyed && water<=.001 && view.settings.y<.5 && view.road_layer.x==0u && view.chart_origin.w<=.5 {
+            // Only a source sample with room for natural ground can
+            // reflect it into the yard. Count all surveyed streets, even
+            // when a different pass draws them. Page fade is not a gap.
+            let ground_room=1.-dot(land.built+land.open,vec3f(1.))-land.garden;
+            let contact=smoothstep(.002,.39,ground_room)*(1.-park.a);
+            // Reuse the seasonal floor, including the resolved brush or
+            // scan. Snow already on that floor returns more diffuse light.
+            let bounce=clamp(surface-vec3f(.50,.49,.43),vec3f(-.13),vec3f(.30));
+            reflected=bounce*contact*(.26+.36*farm_site.y);
+        }
+    }
     if !surveyed {return color;}
     if park.a>.001 {color+=park_pigment(park,world,mpp)*support;}
     farm_site.x*=natural;
@@ -2823,18 +2838,18 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
         // from the filtered ground texel.
         let surveyed_court=smoothstep(.06,.36,land.built.y);
         let near_roof=mix(1.,mix(surveyed_court,1.,smoothstep(4.,15.,mpp)),fringe);
-        color+=mix(meadow,roof,near_roof)*built.x+court*built.y;
+        color+=mix(meadow,roof,near_roof)*built.x+(court+reflected)*built.y;
     }
     if built.z>.001 {
         let ballast=select(vec3f(.507,.475,.423),vec3f(.533,.521,.481),page.paris);
         let yard=ballast*(1.+material_grain(world,mpp,GRAVEL,34.,12.)*.5);
-        color+=yard*built.z;
+        color+=(yard+.76*reflected)*built.z;
     }
     if open.x>.001 {
         let season=local_season(ll.y);
         let growing=1.-smoothstep(.34,1.16,abs(season-.73));
         let stubble=mix(vec3f(.549,.512,.324),vec3f(.373,.545,.264),growing);
-        color+=mix(meadow,stubble,.63)*open.x;
+        color+=(mix(meadow,stubble,.63)+reflected)*open.x;
     }
     if open.y>.001 {
         let foliage=woodland_ground(world,ll.y,mpp,land.open.y);
