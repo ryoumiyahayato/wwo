@@ -215,7 +215,7 @@ fn close_wave_share(mpp:f32) -> f32 {
     return 1. - smoothstep(30., 62.5, mpp);
 }
 
-fn close_wave_slope(earth:vec3f) -> vec2f {
+fn close_wave_slope(earth:vec3f, marine:bool) -> vec2f {
     // Orthonormal directions in Earth space: no UV seam or polar singularity.
     // Broad modulating packets bend each crest without another texture tap.
     let axes = mat3x3f(vec3f(.8,.48,.36), vec3f(-.6,.64,.48), vec3f(0.,-.6,.8));
@@ -227,14 +227,30 @@ fn close_wave_slope(earth:vec3f) -> vec2f {
     let packet = sin(tau * (fract(p / vec3f(1277.,1861.,1531.)) + fract(t * vec3f(.011,-.017,.013)))
         +vec3f(3.*wind,2.*gust,wind-gust));
     let phase = fract(p / vec3f(273.,213.,337.)) + fract(t * vec3f(.071,-.083,.053));
-    // Let one family of crests dominate each patch. Otherwise the two
-    // strongest projected waves make a regular crosshatch in oblique views.
     let crests = cos(tau * phase + packet.yzx * 1.35 + packet.zxy * .72
         + vec3f(4.2*wind+2.5*gust,3.6*gust-2.*wind,2.6*wind-2.*gust));
-    let strength=smoothstep(-.25,.45,wind+.56*gust);
-    let cross_sea=smoothstep(-.44,.48,gust-.53*wind+.16*packet.z);
-    let energy=mix(vec3f(.145,.028,.034),vec3f(.037,.128,.051),cross_sea);
-    let slope = axes * (crests * energy)*(.19+1.23*strength);
+    let drive=wind+.56*gust;
+    let heading=gust-.53*wind+.16*packet.z;
+    var energy:vec3f;
+    var gain:f32;
+    if marine {
+        // The same travelling packets that bend a crest also break up
+        // its reflection. Keep the carrier wavelengths and speeds fixed.
+        let swell=smoothstep(-.36,.53,drive+dot(packet,vec3f(.28,.19,-.23)));
+        let cross_sea=smoothstep(-.26,.30,heading);
+        // Let the first train subside before the crossing train gathers.
+        // A little oblique chop survives the lull between the two.
+        let along=1.-cross_sea;
+        energy=vec3f(.009+.136*along*along,.010+.118*cross_sea*cross_sea,
+            .015+.040*along*cross_sea);
+        gain=.12+1.24*swell*(.35+.65*swell);
+    } else {
+        let strength=smoothstep(-.25,.45,drive);
+        let cross_sea=smoothstep(-.44,.48,heading);
+        energy=mix(vec3f(.145,.028,.034),vec3f(.037,.128,.051),cross_sea);
+        gain=.19+1.23*strength;
+    }
+    let slope = axes * (crests * energy)*gain;
     return vec2f(dot(slope,view.chart_east.xyz), dot(slope,view.chart_north.xyz));
 }
 
@@ -245,7 +261,7 @@ fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
         let close = close_wave_share(view.viewport.z * EARTH);
         if close > 0. {
             let unfrozen = 1. - smoothstep(.91355,.99452,abs(earth.y));
-            ink *= 1. + dot(close_wave_slope(earth),vec2f(.23,.47)) * close * unfrozen;
+            ink *= 1. + dot(close_wave_slope(earth,false),vec2f(.23,.47)) * close * unfrozen;
         }
         if regional >= 1. { return ink; }
     }
@@ -2343,7 +2359,9 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     }
 
     if close_w > 0. {
-        n_xy += close_wave_slope(world) * close_w * smoothstep(.15,.84,openness);
+        let marine=lake_mask==0. && (shore.sample&3u)==2u && ice==0.
+            && view.settings.y<.5 && view.map_style.y>.5;
+        n_xy += close_wave_slope(world,marine) * close_w * smoothstep(.15,.84,openness);
     }
 
     var water_col = base * mix(vec3f(1.), theme.ocean_tint, surface);
