@@ -2218,9 +2218,11 @@ pub fn page_rect(hud:&Hud,size:[u32;2],session:Option<&Session>)->Option<[f32;4]
             let compact=hud.market_chooser.is_none() && hud.market_search.is_none()
                 && session.and_then(|s|s.market.as_ref()).is_some_and(|v|v.quote.is_none()
                     && ((v.content=="activity" && v.orders.is_empty()) || (v.content=="transport" && v.logistics_len()==0)));
-            let height=(h-118.).min(if compact {324.} else {560.});
+            // Keep both rows of tabs stationary when an empty ledger shrinks.
+            let full_height=(h-118.).min(560.);
+            let height=if compact {full_height.min(324.)} else {full_height};
             let width=(w-36.).min((w*0.54).clamp(570.,720.));
-            Some([18.,((h-height)*0.5).max(64.),width,height])
+            Some([18.,((h-full_height)*0.5).max(64.),width,height])
         }
     }?;
     Some(hud.floating.bounds(hud.page_kind(session),size,rect))

@@ -236,6 +236,10 @@ impl Display<'_> {
             self.market_tab(m,t,hits,[bx+i as f32*tab_width,y+100.,tab_width-5.,28.],label,
                 if id=="trends"&&v.book.is_empty(){None}else{command(id,0)},selected&&self.hud.market_chooser.is_none());
         }
+        let top=y+145.;let floor=y+h-49.;
+        let first=self.hud.market_offset;
+        let order_rows=((floor-top)/64.) as usize;
+        let shipment_rows=((floor-top)/66.) as usize;
         let footer=if !v.result.is_empty(){names::text(&v.result, self.skin.english())}
             else if self.hud.market_search.is_some(){self.skin.choose("仅列可见交易地点 · 卖为市场卖价，收为市场收购价","Visible sites only · ask and funded bid").into()}
             else if self.hud.market_chooser==Some("countries"){self.skin.choose("选国后切换至该国国内市场 · 仅显示已送达的报价","Select a country to open its domestic book of received quotes").into()}
@@ -251,20 +255,31 @@ impl Display<'_> {
                     self.skin.choose("仅列所选国 · 可在商品目录查看未报价商品","Selected country only · See the catalogue for unquoted goods").into()
                 }
             } else if v.content=="transport" {
-                self.skin.choose("列在途及最近到货 · 箭头表示签约起讫地，缺地点时只列国家","In transit and recent arrivals · Contract endpoints, or countries if unknown").into()
+                self.skin.choose("在途及最近到货 · 箭头为签约起讫地，缺地点时只列国家","In transit and recent arrivals · Contract endpoints, or countries if unknown").into()
+            } else if v.content=="activity" && !v.orders.is_empty() {
+                self.skin.choose("只列本人或获准企业的原料订单","Materials orders for you or authorized firms only").into()
             } else if international && !all {self.skin.choose("按所选国家和地点显示已送达报价","Received reports for the selected country and site").into()}
             else {String::new()};
+        let (rows,total)=match v.content.as_str(){
+            "transport"=>(shipment_rows,v.logistics.len()),
+            "activity"=>(order_rows,v.orders.len()),
+            _=>(0,0),
+        };
         if v.result.starts_with("现场交付") {
             m.rect(bx,y+h-43.,bw,34.,theme.shade);
             m.rect(bx,y+h-43.,3.,34.,theme.success);
             self.ledger_text(t,&footer,[bx+10.,y+h-36.,bw-131.],theme.success,false);
             self.market_tab(m,t,hits,[bx+bw-113.,y+h-41.,110.,30.],
                 self.skin.choose("查看持有物","Inventory"),command("inventory",0),false);
+        } else if v.result.is_empty() && self.hud.market_search.is_none() && self.hud.market_chooser.is_none()
+            && rows>0 && first<total && (total>rows || first>0) {
+            let range=format!("{}–{} / {} · {}",first+1,(first+rows).min(total),total,self.skin.choose("滚轮翻阅","Scroll"));
+            let span=(self.skin.width(&range,0)+4.).min(bw*0.32);
+            self.ledger_text(t,&range,[bx,y+h-34.,span],theme.gold,false);
+            self.ledger_text(t,&footer,[bx+span+12.,y+h-34.,bw-span-12.],theme.muted,true);
         } else {
             self.ledger_text(t,&footer,[bx,y+h-34.,bw],if v.result.is_empty(){theme.muted}else{theme.warning},false);
         }
-        let top=y+145.;let floor=y+h-49.;
-        let first=self.hud.market_offset;
         if let Some(query)=self.hud.market_search.as_deref() {
             self.skin.text(t,&format!("搜索地点或国家  {query}_"),1,[bx,top],bw-82.,theme.ivory);
             self.row(m,t,hits,[bx+bw-76.,top,76.,27.],"地图",command("map_locations",0),false);
@@ -302,22 +317,29 @@ impl Display<'_> {
                         self.skin.choose("只列本人或获准企业的订单。个人现场购买请查看持有物。","Only your own or authorized firms’ orders appear here. See Inventory for personal purchases."),
                         "inventory",self.skin.choose("查看持有物","Inventory"));
                 }
-                for (i,row) in v.orders.iter().skip(first).take(((floor-top)/64.) as usize).enumerate(){
+                for (i,row) in v.orders.iter().skip(first).take(order_rows).enumerate(){
                     let yy=top+i as f32*64.;
-                    self.skin.text(t,&format!("{} · {} → {}",
-                        names::entity_or("commodities", &row.good, &row.good, self.skin.english()),
-                        names::entity_or("places", &row.from, &row.from, self.skin.english()),
-                        names::entity_or("places", &row.to, &row.to, self.skin.english())),0,[bx,yy],bw,theme.ivory);
-                    let stage=if row.onsite {format!("待交付 {} 千克 · 已交付 {} 千克",row.pending,row.delivered)}
+                    let en=self.skin.english();
+                    let route=format!("{} → {}",names::entity_or("places",&row.from,&row.from,en),
+                        names::entity_or("places",&row.to,&row.to,en));
+                    let good=names::entity_or("commodities",&row.good,&row.good,en);
+                    self.market_record_header(m,t,[bx,yy,bw,62.],first+i,&route,&good);
+                    let collection=v.collections.iter().enumerate().find(|(_,c)|c.order==row.id);
+                    let width=bw-20.-if collection.is_some(){96.}else{0.};
+                    let stage=if en && row.onsite {format!("Pending {} kg · Delivered {} kg",row.pending,row.delivered)}
+                        else if en {format!("Pending {} · In transit {} · Ready {} · Delivered {} · Cancelled {}",row.pending,row.transit,row.arrived,row.delivered,row.cancelled)}
+                        else if row.onsite {format!("待交付 {} 千克 · 已交付 {} 千克",row.pending,row.delivered)}
                         else {format!("待发 {} · 在途 {} · 待领 {} · 已交付 {} · 已取消 {}",row.pending,row.transit,row.arrived,row.delivered,row.cancelled)};
-                    self.ledger_text(t,&stage,[bx,yy+19.,bw],theme.muted,false);
-                    let paid=row.goods_amount.map_or_else(|| "货款未公开或未结算".into(),|amount|format!("已付货款 {}",currency(&row.currency).amount(amount)));
-                    let delivery=if row.onsite {"现场交割".into()}else{format!("运费 {}",currency(&row.currency).amount(row.freight_amount))};
-                    self.skin.text(t,&format!("{paid} · {delivery}"),0,[bx,yy+37.],bw-96.,theme.muted);
-                    if let Some((index,collection))=v.collections.iter().enumerate().find(|(_,c)|c.order==row.id){
+                    self.ledger_text(t,&stage,[bx+10.,yy+21.,width],theme.ivory,false);
+                    let paid=row.goods_amount.map_or_else(|| self.skin.choose("货款未公开或未结算","Payment undisclosed or unsettled").to_owned(),
+                        |amount|format!("{} {}",self.skin.choose("已付货款","Paid"),currency(&row.currency).amount(amount)));
+                    let delivery=if row.onsite {self.skin.choose("现场交割","On site").to_owned()}
+                        else {format!("{} {}",self.skin.choose("运费","Freight"),currency(&row.currency).amount(row.freight_amount))};
+                    self.ledger_text(t,&paid,[bx+10.,yy+40.,width*0.56],theme.muted,false);
+                    self.ledger_text(t,&delivery,[bx+10.+width*0.58,yy+40.,width*0.42],theme.muted,true);
+                    if let Some((index,collection))=collection {
                         self.row(m,t,hits,[bx+bw-93.,yy+30.,93.,24.],&format!("提货 {}",collection.quantity),command("collect",index),false);
                     }
-                    crate::skin1900::rule(m,bx,yy+57.,bw);
                 }
             },
             "transport"=>{
@@ -328,16 +350,39 @@ impl Display<'_> {
                         self.skin.choose("本页列市场间货运。个人及企业可经办的货批另见实物货运。","Market shipments only. See Cargo for lots you can manage."),
                         if cargo {"freight"} else {"quotes"},if cargo {self.skin.choose("查看实物货运","Cargo")} else {self.skin.choose("查看报价簿","Quotes")});
                 }
-                for (i,row) in v.logistics.iter().skip(first).take(((floor-top)/66.) as usize).enumerate(){
+                for (i,row) in v.logistics.iter().skip(first).take(shipment_rows).enumerate(){
                     let yy=top+i as f32*66.;
-                    self.ledger_text(t,&names::text(&row.name,self.skin.english()),[bx,yy,bw],theme.ivory,false);
-                    for (j,line) in row.details.lines().take(2).enumerate(){
-                        self.ledger_text(t,&names::text(line,self.skin.english()),[bx,yy+19.+j as f32*18.,bw],theme.muted,false);
-                    }
+                    // Place names and return itineraries can contain the same divider.
+                    let (route,good)=row.name.rsplit_once(" · ").unwrap_or((&row.name,""));
+                    let local=|s:&str|names::text(s,self.skin.english());
+                    self.market_record_header(m,t,[bx,yy,bw,63.],first+i,&local(route),&local(good));
+                    let mut lines=row.details.lines();
+                    let status=lines.next().unwrap_or_default();
+                    let (quantity,timing)=status.split_once(" · ").unwrap_or(("",status));
+                    let x=bx+10.;let width=bw-20.;
+                    self.ledger_text(t,&local(timing),[x,yy+22.,width*0.69],theme.ivory,false);
+                    self.ledger_text(t,&local(quantity),[x+width*0.71,yy+22.,width*0.29],theme.ivory,true);
+                    let costs=lines.next().unwrap_or_default();
+                    let (value,rest)=costs.split_once(" · ").unwrap_or((costs,""));
+                    let (slots,fare)=rest.split_once(" · ").unwrap_or(("",rest));
+                    self.ledger_text(t,&local(value),[x,yy+41.,width*0.38],theme.muted,false);
+                    self.ledger_text(t,&local(slots),[x+width*0.39,yy+41.,width*0.15],theme.muted,false);
+                    self.ledger_text(t,&local(fare),[x+width*0.55,yy+41.,width*0.45],theme.muted,true);
                 }
             },
             _=>self.book_panel(m,t,hits,v,[bx,top,bw,floor-top]),
         }
+    }
+
+    fn market_record_header(&self,m:&mut Mesh,t:&mut Mesh,[x,y,w,h]:[f32;4],index:usize,route:&str,good:&str) {
+        let theme=crate::skin1900::palette();
+        let fill=if index%2==0 {crate::skin1900::alpha(theme.raised,85)} else {theme.shade};
+        m.rect(x,y,w,h,fill);
+        m.rect(x,y+4.,2.,16.,theme.edge);
+        let width=w-20.;
+        let span=(self.skin.width(good,0)+3.).min(width*0.34);
+        self.ledger_text(t,route,[x+10.,y+2.,width-span-8.],theme.ivory,false);
+        self.ledger_text(t,good,[x+w-10.-span,y+2.,span],theme.gold,true);
     }
 }
 
