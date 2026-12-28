@@ -55,7 +55,9 @@ fn vs(@builtin(vertex_index) vertex:u32,
     if origin.w<0. && x.w== -4. && vertex<658u {
         return InstanceOut(vec4f(0.,0.,2.,1.),vec4f(0.),origin.w,0.);
     }
-    let district = origin.w > 1.;
+    // SERVICE_HULL is a live tint only. Static swatches use negative profile indices.
+    let service_hull = raw_x.w > 0. && origin.w == 2.;
+    let district = origin.w > 1. && !service_hull;
     let grove = origin.w < 0.;
     let wild=grove && raw_x.w> -16.;
     let forest_coat=select(0.,floor(z.w*.5),wild);
@@ -171,7 +173,19 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let sky=mix(bounce,vec3f(.065,.084,.096),cover);
         shaded=mix(lit,(frosted+sky)*(light*.81+vec3f(.13,.15,.18)),canopy);
     }
-    if raw_x.w<= -16. && raw_z.w>0. {
+    if service_hull {
+        // The waterline sits at local Y zero. Keep a dark side under
+        // the promenade even where the deck spans just a few pixels.
+        let level=height/max(.01,x.w);
+        let top=smoothstep(.22,.86,normal.y);
+        let upper=smoothstep(.66,1.12,level);
+        let side=(1.-top)*(1.-upper);
+        let enamel=lit/(1.+.91*max(lit.r,max(lit.g,lit.b)));
+        let steel=vec3f(.006,.012,.021)+.24*enamel;
+        let deck=enamel*(.64+.24*top+.10*upper);
+        let rim=top*smoothstep(.46,.92,sun)*smoothstep(.48,1.,level);
+        shaded=mix(deck,steel,side)+vec3f(.068,.059,.044)*rim;
+    } else if raw_x.w<= -16. && raw_z.w>0. {
         shaded=facility_surface(raw_z.w,raw_origin.w,color.rgb,normal,p,sun);
     } else if district {
         // The packed finish belongs only to raised, upward-facing facets.
@@ -213,7 +227,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         shaded = pow(coat*shoulder,vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
-    return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture),height);
+    return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture || service_hull),height);
 }
 
 // Interpolate in linear space before encoding for the UNORM map surface.

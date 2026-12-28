@@ -6,6 +6,8 @@ use wwo_map_lab::transport::TransportMode;
 
 pub(crate) const MAX_MPP: f64 = placement::MAX_MPP;
 const SEA_SCALE: f64 = 3.5;
+// Live hull tint in instances.wgsl. Consignment models bypass visit_span.
+const SERVICE_HULL: u32 = 2;
 const TRAIN_SCALE: f64 = 8.;
 
 #[derive(Deserialize)]
@@ -466,7 +468,7 @@ impl Consist {
                     scale: SEA_SCALE,
                     lift: 0.,
                     roof: 1.,
-                    pigment: 0,
+                    pigment: SERVICE_HULL,
                     limit_mpp: MAX_MPP,
                 };
                 emit(ship);
@@ -475,6 +477,7 @@ impl Consist {
                     up: (pivot + forward * (stern * SEA_SCALE / EARTH)).normalize(),
                     scale: wake_scale * SEA_SCALE,
                     lift,
+                    pigment: 0,
                     ..ship
                 });
             }
