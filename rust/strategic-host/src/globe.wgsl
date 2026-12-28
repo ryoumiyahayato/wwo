@@ -1424,7 +1424,7 @@ fn shelf_fraction(rgb:vec3f) -> f32 {
     return share*smoothstep(.10,.24,share)*(1.-smoothstep(.031,.066,error));
 }
 
-fn exposed_page_ground(page:NaturalPage) -> vec4f {
+fn exposed_page_ground(page:NaturalPage, shelf_weight:f32, shelf_mass:ptr<function,f32>) -> vec4f {
     // Rebuild the same bilinear QPK footprint from dry texels only. Sampling
     // already-filtered RGB pulls water pigment and distant land onto the bank.
     let position=page.texel-.5;
@@ -1437,13 +1437,21 @@ fn exposed_page_ground(page:NaturalPage) -> vec4f {
             let weight=select(1.-f.x,f.x,x==1)*select(1.-f.y,f.y,y==1);
             let excluded=smoothstep(.005,.12,texel.a);
             sum+=vec4f(texel.rgb,1.)*(weight*(1.-excluded));
+            // The same footprint can contain a dry colour and a recorded
+            // shelf. Count only nearly opaque wet taps on the shelf palette.
+            // A mixed tap alone cannot establish either component's colour.
+            if shelf_weight>0. && texel.a>.96 {
+                let match_ice=1.-smoothstep(.015,.035,distance(texel.rgb,QPK_SHELF));
+                *shelf_mass+=shelf_weight*weight*texel.a*smoothstep(.96,.995,texel.a)*match_ice;
+            }
         }
     }
     return vec4f(sum.rgb/max(.00001,sum.a),smoothstep(0.,.65,sum.a));
 }
 
 // Alpha is the share for which neither dry QPK nor land cover supplied a class.
-fn exposed_ground(ll:vec2f, fallback:vec3f, base:vec4f) -> vec4f {
+fn exposed_ground(ll:vec2f, fallback:vec3f, base:vec4f, check_shelf:bool,
+                  shelf_mass:ptr<function,f32>) -> vec4f {
     let uv=natural_uv(ll);
     var ground=vec3f(0.);
     var remaining=1.;
@@ -1454,7 +1462,7 @@ fn exposed_ground(ll:vec2f, fallback:vec3f, base:vec4f) -> vec4f {
         let page=natural_page(uv,z,false);
         let visible=remaining*page.coverage*opacity;
         if visible<=0. {continue;}
-        let source=exposed_page_ground(page);
+        let source=exposed_page_ground(page,select(0.,visible,check_shelf && z>=6u),shelf_mass);
         let weight=visible*source.a;
         ground+=source.rgb*weight;
         observed+=weight;
@@ -1751,7 +1759,18 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
                     }
                 }
             } else {
-                exposed=exposed_ground(ll,ground,base);
+                var shelf_mass=0.;
+                let check_shelf=w>=1. && (shore.sample&3u)==1u && area!=3u
+                    && detail>0. && support<1. && base.a>.05;
+                exposed=exposed_ground(ll,ground,base,check_shelf,&shelf_mass);
+                if shelf_mass>0. && exposed.a>0. {
+                    // Compare like fractions: the wet share includes all
+                    // visible levels, but only the detailed taps can vote.
+                    // Fade out before the whole-wet fast path takes over.
+                    let fraction=min(1.,shelf_mass/base.a);
+                    let mixed=smoothstep(.05,.24,base.a)*(1.-smoothstep(.96,.99,base.a));
+                    support=max(support,fraction*mixed);
+                }
                 // The refined QPK replaced the wet contribution, leaving
                 // dry pigment in the same RGB. Test the remaining colour
                 // against the recorded shelf, without inferring ice from
