@@ -2383,9 +2383,9 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     if detailed>.001 {
         land=mix_cover(land,blended_landcover(layers,detailed,mpp),detailed/weight);
     }
-    // This share already excludes all mapped ground. Resolve it before the
-    // close-up biome selection and the shared relief and brush passes.
-    land.snow+=shelf;
+    // The filtered shelf can share a footprint with mapped snow. Keep its
+    // full relief mask below, but assign only the unclassified cover here.
+    land.snow+=min(shelf,max(0.,1.-classified_ground(land)));
     // QPK also contains a glaciated-area overlay on dry land. QSC only
     // stores the independent cover survey. Compare the ice palette after
     // removing the baked scalar relief light, only in its unassigned share.

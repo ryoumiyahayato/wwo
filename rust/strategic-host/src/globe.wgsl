@@ -1424,34 +1424,52 @@ fn shelf_fraction(rgb:vec3f) -> f32 {
     return share*smoothstep(.10,.24,share)*(1.-smoothstep(.031,.066,error));
 }
 
-fn exposed_page_ground(page:NaturalPage, shelf_weight:f32, shelf_mass:ptr<function,f32>) -> vec4f {
+fn exposed_page_ground(page:NaturalPage, shelf_weight:f32, shelf_mass:ptr<function,f32>,
+                       shelf_overlap:ptr<function,vec4f>) -> vec4f {
     // Rebuild the same bilinear QPK footprint from dry texels only. Sampling
     // already-filtered RGB pulls water pigment and distant land onto the bank.
     let position=page.texel-.5;
     let origin=vec2i(floor(position));
     let f=fract(position);
     var sum=vec4f(0.);
+    var clean_dry=vec4f(0.);
+    var page_shelf=0.;
     for (var y=0;y<2;y++) {
         for (var x=0;x<2;x++) {
             let texel=textureLoad(terrain_detail,page_origin(page.slot)+origin+vec2i(x,y),page.slot>>4u,0);
             let weight=select(1.-f.x,f.x,x==1)*select(1.-f.y,f.y,y==1);
             let excluded=smoothstep(.005,.12,texel.a);
             sum+=vec4f(texel.rgb,1.)*(weight*(1.-excluded));
+            if shelf_weight>0. && texel.a<=.005 {clean_dry+=vec4f(texel.rgb,1.)*weight;}
             // The same footprint can contain a dry colour and a recorded
             // shelf. Count only nearly opaque wet taps on the shelf palette.
             // A mixed tap alone cannot establish either component's colour.
             if shelf_weight>0. && texel.a>.96 {
                 let match_ice=1.-smoothstep(.015,.035,distance(texel.rgb,QPK_SHELF));
-                *shelf_mass+=shelf_weight*weight*texel.a*smoothstep(.96,.995,texel.a)*match_ice;
+                page_shelf+=weight*texel.a*smoothstep(.96,.995,texel.a)*match_ice;
             }
         }
     }
-    return vec4f(sum.rgb/max(.00001,sum.a),smoothstep(0.,.65,sum.a));
+    let dry=vec4f(sum.rgb/max(.00001,sum.a),smoothstep(0.,.65,sum.a));
+    if page_shelf>0. {
+        *shelf_mass+=shelf_weight*page_shelf;
+        // A confident dry estimate can occupy the entire footprint even
+        // though some of these same taps carry the recorded shelf. Only
+        // replace the excess dry glacier weight, never a mixed tap's RGB.
+        let excess=max(0.,dry.a+page_shelf-1.);
+        if excess>0. && clean_dry.a>.00001 && view.settings.y<.5 && view.map_style.y>.5
+            && view.chart_origin.w==0. && view.road_layer.x==0u {
+            let glacier=clean_dry.rgb/clean_dry.a;
+            let share=excess*shelf_weight*(clean_dry.a/sum.a)*dry_glacier_pigment(glacier);
+            *shelf_overlap+=vec4f(QPK_SHELF-glacier,1.)*share;
+        }
+    }
+    return dry;
 }
 
 // Alpha is the share for which neither dry QPK nor land cover supplied a class.
 fn exposed_ground(ll:vec2f, fallback:vec3f, base:vec4f, check_shelf:bool,
-                  shelf_mass:ptr<function,f32>) -> vec4f {
+                  shelf_mass:ptr<function,f32>, shelf_overlap:ptr<function,vec4f>) -> vec4f {
     let uv=natural_uv(ll);
     var ground=vec3f(0.);
     var remaining=1.;
@@ -1462,7 +1480,7 @@ fn exposed_ground(ll:vec2f, fallback:vec3f, base:vec4f, check_shelf:bool,
         let page=natural_page(uv,z,false);
         let visible=remaining*page.coverage*opacity;
         if visible<=0. {continue;}
-        let source=exposed_page_ground(page,select(0.,visible,check_shelf && z>=6u),shelf_mass);
+        let source=exposed_page_ground(page,select(0.,visible,check_shelf && z>=6u),shelf_mass,shelf_overlap);
         let weight=visible*source.a;
         ground+=source.rgb*weight;
         observed+=weight;
@@ -1734,6 +1752,7 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
             }
             var exposed:vec4f;
             var parent_dry=0.;
+            var shelf_overlap=vec4f(0.);
             if base.a>=.99 {
                 // Dry taps below 1% have negligible weight after filtering.
                 // Only the two detailed levels carry the shelf overlay.
@@ -1761,8 +1780,9 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
             } else {
                 var shelf_mass=0.;
                 let check_shelf=w>=1. && (shore.sample&3u)==1u && area!=3u
-                    && detail>0. && support<1. && base.a>.05;
-                exposed=exposed_ground(ll,ground,base,check_shelf,&shelf_mass);
+                    && detail>0. && base.a>.05;
+                exposed=exposed_ground(ll,ground,base,check_shelf,&shelf_mass,&shelf_overlap);
+                shelf_overlap*=smoothstep(.05,.24,base.a);
                 if shelf_mass>0. && exposed.a>0. {
                     // Compare like fractions: the wet share includes all
                     // visible levels, but only the detailed taps can vote.
@@ -1783,8 +1803,10 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
                 }
             }
             let recovered=exposed.a*support;
-            bank=exposed.rgb+(QPK_SHELF-ground)*recovered;
-            *ground_ice=recovered*w;
+            // These corrections occupy disjoint shares. The first replaces
+            // the fallback, the second subtracts the excess dry pigment.
+            bank=exposed.rgb+(QPK_SHELF-ground)*recovered+shelf_overlap.rgb;
+            *ground_ice=min(1.,recovered+shelf_overlap.a)*w;
             // The parent supplies dry pigment only outside the restored shelf.
             // This share belongs to the dry component before coverage blending.
             if w>=1. && shore.wet<.65 {
