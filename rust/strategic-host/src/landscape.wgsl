@@ -1452,8 +1452,9 @@ struct BiomeWeights {
 
 // A shared, oblique division inside each pair makes adjacent plots
 // complementary. Unsplit pairs form longer uninterrupted fields.
-// Return the plot number and distance to the closest boundary in metres.
-fn field_division(at:f32, unit:f32, salt:u32, lateral:f32, merge:f32)->vec2f {
+// Return plot number, nearest boundary distance in metres and position
+// across the actual holding (-1 to 1). A merged pair has no centre seam.
+fn field_division(at:f32, unit:f32, salt:u32, lateral:f32, merge:f32)->vec3f {
     let pair=floor(at*.5);
     let id=salt+bitcast<u32>(i32(pair))*39119u;
     let position=at-2.*pair;
@@ -1461,13 +1462,18 @@ fn field_division(at:f32, unit:f32, salt:u32, lateral:f32, merge:f32)->vec2f {
         +.26*(landscape_random(id+241u)-.5)*lateral;
     let divided=landscape_random(id+73u)>=merge;
     let gap=min(position,2.-position);
-    return vec2f(pair*2.+select(0.,1.,divided && position>=cut),
-        unit*select(gap,min(gap,abs(position-cut)),divided));
+    let upper=divided && position>=cut;
+    let start=select(0.,cut,upper);
+    let end=select(2.,cut,divided && !upper);
+    return vec3f(pair*2.+select(0.,1.,upper),
+        unit*select(gap,min(gap,abs(position-cut)),divided),
+        2.*(position-start)/max(.001,end-start)-1.);
 }
 
 // Warped seed cells span about 7–10 km at the equator. Only the seed
 // address wraps. The displacement remains continuous at the dateline.
-fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:vec2f)->vec3f {
+fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:vec2f,
+                 relief_gain:f32,oil:bool)->vec4f {
     let bend=ground_field(world.yzx*(EARTH/4530.));
     let q=ll*vec2f(4096./360.,2730./180.)+vec2f(bend*.092+.015*drift,.023*drift-.06*bend);
     let cell=vec2i(floor(q));
@@ -1547,7 +1553,38 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:
         let pull=smoothstep(.24,.81,.53*plot_load+.47*strip_load+.25*lane);
         crop+=vec3f(.108,.082,.046)*brush*pull*(face+.43*furrow+rim);
     }
-    return mix(bed,crop,(.76+.24*interior)*(.22+.78*seam))*(1.+.058*drift);
+    let pigment=mix(bed,crop,(.76+.24*interior)*(.22+.78*seam))*(1.+.058*drift);
+    // A signed light term travels separately from the crop colour. On
+    // seasonal snow only the turn of the surface should remain visible.
+    var relief=0.;
+    if relief_gain*seam*resolved>0. {
+        let reach_m=min(.19*step,spacing*(.28+.17*holding));
+        let resolved_bank=smoothstep(.94,2.8,reach_m/mpp);
+        let distance_m=vec2f(strip.y,lot.y);
+        let band=1.-smoothstep(vec2f(.16*reach_m),vec2f(reach_m),distance_m);
+        let side=clamp(-1.75*vec2f(strip.z,lot.z),vec2f(-1.),vec2f(1.));
+        let exposure=vec2f(dot(cross_row,LANDSCAPE_SUN.xy),
+            dot(axis+turn*cross_row,LANDSCAPE_SUN.xy));
+        // Break up the runs with the existing field stroke. Ease off at
+        // corners and where the district changes bearing. Short ends and
+        // long banks do not both receive a continuous outline.
+        let run=smoothstep(-.34,.31,furrow+.38*lane+.47*(strip_load-.5));
+        let banks=dot(band*side*exposure,vec2f(.24+.76*run,.59-.48*run));
+        let edge=resolved_bank*banks*(1.+rim)*(.65+.35*broken);
+        var pass_light=.43*furrow+.33*rim+.21*(strip_load-.5);
+        if oil {
+            // A short loaded side tapers along the lot, not along a
+            // screen axis. Keep broad colour between selected pulls.
+            let draw=select(-1.,1.,turn>0.);
+            let advance=lot.z*draw+.31*furrow;
+            let tip=smoothstep(-.66,.45,advance);
+            let width_key=abs(strip.z*draw-.26+.34*furrow+.11*advance);
+            let wedge=1.-smoothstep(.035,.55-.39*tip,width_key);
+            pass_light+=.64*(wedge-.23)*smoothstep(-.92,-.33,advance)*(.27+.73*run);
+        }
+        relief=relief_gain*seam*(resolved*interior*edge+brush*pass_light);
+    }
+    return vec4f(pigment,relief);
 }
 
 // Dual of the triangular lattice. Each vertex owns a hexagonal region.
@@ -1971,10 +2008,17 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
             smoothstep(-.61,.60,stone_tone));
         substrate=mix(substrate,granite,outcrop*(.69-.27*regional_turn*(1.-land.bare)));
     }
+    var field_light=0.;
     if farm>.001 {
-        let tilled=field_parcels(ll,world,drift,mpp,mix(pasture,loam,.51),slope);
+        // Only open, gently graded historical farmland on dry pages
+        // can carry the imprint. Do not infer fields from modern cover.
+        let open_field=select(0.,residency*farm,land.forest+land.damp+land.urban+ice<=0.)
+            *(1.-smoothstep(.026,.086,max(grade,length(paint_slope))))
+            *(1.-smoothstep(0.,.045,land.bare));
+        let tilled=field_parcels(ll,world,drift,mpp,mix(pasture,loam,.51),slope,open_field,oil);
         let group=smoothstep(-.59,.21,.56*drift+sweep+.41*country);
-        substrate=mix(substrate,mix(loam,tilled,.22+.64*group),.90*farm);
+        substrate=mix(substrate,mix(loam,tilled.rgb,.22+.64*group),.90*farm);
+        field_light=tilled.w*(.41+.59*group);
     }
     // Wet lowland snow reflects less of the sky in sheltered swales.
     // Apply the same response to both snow paints, leaving the snow
@@ -2108,6 +2152,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     material=mix(material,covered,.91*floor_blend*(1.-.69*low_snow));
     // The final valley wash must not fill back in the shaded stand.
     material=mix(material,blanket,.54*low_snow*(1.-.92*sheltered_snow));
+    // Keep the same signed relief through the snow wash without lifting
+    // the crop pigment through snow or changing the retention fraction.
+    material+=field_light*mix(vec3f(.114,.092,.054),vec3f(.085,.084,.078),snow);
     let alpine=close*upland;
     let face_bend=lit_ridge*bend_gain;
     let sharp=alpine*smoothstep(.015,.54,abs(face_bend));
