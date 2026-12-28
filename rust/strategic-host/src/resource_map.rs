@@ -1020,15 +1020,17 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         lines.push(skin.choose("此时期暂无已纳入的记录", "No mapped records for this period").into());
     }
     let mut owner = None;
+    let mut site_marker = None;
     match &state.selected {
         Some(Selection::Site(site, polity)) if site.valid_from <= year && year < site.valid_to => {
             owner = *polity;
             legend = std::mem::take(&mut lines);
             let name = skin.choose(site.name_zh.as_deref().unwrap_or(&site.name), &site.name);
-            lines.push(match state.projected_groups.get() {
-                Some((_, true)) => format!("{name} · {}", skin.choose("本屏已标记", "Selection marked")),
-                Some((_, false)) => format!("{name} · {}", skin.choose("本屏未标记", "Selection not marked")),
-                None => name.to_owned(),
+            lines.push(name.to_owned());
+            // This flag belongs to the selected record, not the projected group count.
+            site_marker = state.projected_groups.get().map(|(_, marked)| {
+                if marked { skin.choose("本屏已标记", "Marked in view") }
+                else { skin.choose("本屏未标记", "Not marked in view") }
             });
             let status = match site.development_status {
                 Development::Working if kind.category() == Category::Renewable => ["已开发", "Developed"],
@@ -1134,7 +1136,14 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         Some(Selection::Unknown) => lines.push(skin.choose("此处无地点", "No site here").into()),
         _ => {}
     }
-    if let Some(polity) = owner.and_then(|index| world.polities.get(index)) {
+    if !legend.is_empty() && !lines.is_empty() {
+        // Insert after assembling the compact status line so its index stays fixed.
+        let jurisdiction = owner.and_then(|index| world.polities.get(index))
+            .map(|polity| skin.country_name(polity).to_owned())
+            .unwrap_or_else(|| skin.choose("地图归属未知", "Unknown jurisdiction").to_owned());
+        lines.insert(1, jurisdiction);
+        reserve_row = reserve_row.map(|row| row + 1);
+    } else if let Some(polity) = owner.and_then(|index| world.polities.get(index)) {
         lines.push(skin.country_name(polity).into());
     } else if matches!(state.selected, Some(Selection::Site(..))) {
         lines.push(skin.choose("地图归属未知", "Unknown jurisdiction").into());
@@ -1160,6 +1169,24 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         };
         let inset = if name { 8. } else { 0. };
         let span = w - 24. - inset;
+        if let Some(marker) = site_marker.filter(|_| index == 1 && details > 1) {
+            let gap = 6.;
+            let limit = (stride / 21.).min(1.);
+            let marker_width = skin.width(marker, 0) + 2.;
+            let owner_width = skin.width(&line, 0) + 2.;
+            let available = span - gap;
+            let marker_span = (marker_width * limit).min(available * 0.5)
+                .max((available - owner_width * limit).min(marker_width * limit));
+            let owner_span = available - marker_span;
+            let owner_scale = (owner_span / owner_width).min(limit);
+            let marker_scale = (marker_span / marker_width).min(limit);
+            skin.text_scaled(text, &line, 0, [x + 12., y + dy + 9. * (limit - owner_scale), owner_span],
+                theme.ivory, owner_scale, false);
+            skin.text_scaled(text, marker, 0, [x + w - 12., y + dy + 9. * (limit - marker_scale), marker_span],
+                theme.gold, marker_scale, true);
+            dy += stride;
+            continue;
+        }
         let scale = (span / (skin.width(&line, 0) + 1.)).min(stride/21.).min(1.);
         skin.text_scaled(text, &line, 0, [x + 12. + inset, y + dy, span], ink, scale, false);
         dy += stride;
