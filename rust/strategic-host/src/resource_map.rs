@@ -287,8 +287,9 @@ fn panel_layout(state:&State,hud:&crate::formal_ui::Hud,size:[u32;2])->([f32;4],
     // The default floating origin adds 27 px. Keep an 8 px gap above
     // the map character card (h - 173). Saved positions still win.
     area[1]=area[1].min(size[1] as f32-173.-8.-area[3]-27.);
-    // Keep the detail view's top edge when a map pick expands its records.
-    if state.strategic.is_none() && state.agriculture.is_none() && state.selected.is_none() {
+    // A pick without a site adds a message inside the existing catalogue.
+    let catalogue_only = matches!(state.selected, None | Some(Selection::Unknown));
+    if state.strategic.is_none() && state.agriculture.is_none() && catalogue_only {
         if let (Some(category), Some(_)) = (state.category, state.kind) {
             let count = ResourceType::ALL.iter().filter(|kind| kind.category() == category).count();
             let notes = 79. + 29. * count.div_ceil(2) as f32;
@@ -317,7 +318,7 @@ fn panel_layout(state:&State,hud:&crate::formal_ui::Hud,size:[u32;2])->([f32;4],
             let width=(sw*0.5-148.-24.).min(area[2]);
             let height=sh-64.-((sw*0.056).clamp(52.,78.)+74.);
             if sh-181.-bounds(size)[3]<80. && width>=224. && height>=bounds(size)[3]
-                && (state.selected.is_none() || site.is_some()) {
+                && (catalogue_only || site.is_some()) {
                 area[0]=148.-54.;
                 area[1]=64.-27.;
                 area[2]=width;
@@ -997,8 +998,15 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     let column = (w - 29.) * 0.5;
     let mut count: usize = 0;
     for (i, kind) in ResourceType::ALL.iter().copied().filter(|kind| kind.category() == category).enumerate() {
-        command([x + 12. + (column + 5.) * (i % 2) as f32, y + 73. + (i / 2) as f32 * 29., column, 25.],
-            &title(kind.name()), Command::Kind(kind), state.kind == Some(kind), panel, text, hits);
+        let left = x + 12. + (column + 5.) * (i % 2) as f32;
+        let top = y + 73. + (i / 2) as f32 * 29.;
+        command([left, top, column, 25.], "",
+            Command::Kind(kind), state.kind == Some(kind), panel, text, hits);
+        let name = title(kind.name());
+        let span = column - 18.;
+        let scale = (span / (skin.width(&name, 0) + 1.)).min(1.);
+        skin.text_scaled(text, &name, 0, [left + 9., top + 2. + 9.*(1.-scale), span],
+            theme.ivory, scale, false);
         count += 1;
     }
     let Some(kind) = state.kind else { return; };
@@ -1176,13 +1184,19 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         // Keep both sides of the divider clear. Use the final frame height
         // here, after the short-panel status lines have been combined.
         let gap = 6.;
-        let space = (frame_height - dy - 7. - gap).max(0.);
+        // Shift the text block away from the lower corners without shrinking values.
+        dy -= 3.;
+        let space = (frame_height - dy - 10. - gap).max(0.);
         let even = space / (details + legend.len()) as f32;
         let key = (even - 1.5).clamp(15., 22.).min(even);
         let body = ((space - key * legend.len() as f32) / details as f32).min(22.);
         (body, key, gap)
     } else if details > 0 {
         let stride = ((h-dy-7.)/(details+legend.len()) as f32).clamp(16.,22.);
+        (stride, stride, 0.)
+    } else if matches!(state.selected, Some(Selection::Unknown)) {
+        // Leave room for "No site here" even with all three key lines.
+        let stride = ((frame_height - dy - 10.) / lines.len() as f32).clamp(0., 22.);
         (stride, stride, 0.)
     } else { (22., 22., 0.) };
     let value_column = quantities.as_ref().map(|values| {
