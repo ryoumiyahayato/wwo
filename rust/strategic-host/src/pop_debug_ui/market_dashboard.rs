@@ -117,9 +117,14 @@ fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>
 }
 
 struct StockColumns {
-    values:Vec<(String,String)>,
+    prices:Vec<String>,
     stock_width:f32,
     price_width:f32,
+}
+
+fn stock_reading(value:f64,unit:&str)->String {
+    let number=if value.abs()<1. {quantity(value)} else {format!("{value:.2}")};
+    if unit.is_empty() {number} else {format!("{number} {unit}")}
 }
 
 fn paint_bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>,section:MarketSection,
@@ -159,6 +164,12 @@ fn paint_bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f
         }
     }
     let width=x+w-left;
+    // Shift the whole local scale into spare label space, never one row at a time.
+    let shift=if matches!(section,MarketSection::Local) && columns.is_none() && width<820. {
+        let names=rows.iter().map(|r|ui.skin.width(&r.name,0)+13.).fold(0.,f32::max);
+        let labels=rows.iter().map(|r|ui.skin.width(&r.label,0)+12.).fold(0.,f32::max);
+        (names-width*0.35).min(width*0.26-labels).max(0.)
+    } else {0.};
     let row_h=if pie {(h/rows.len() as f32).min(42.)} else {(h/rows.len() as f32).min(ROW_H)};
     let top=if pie {y+(h-row_h*rows.len() as f32)*0.5} else {y};
     for (i,row) in rows.iter().enumerate() {
@@ -167,7 +178,7 @@ fn paint_bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f
         if cursor.is_some_and(|p|inside(rect,p)) {hot=Some(i);}
         ui.fill.rect(left,y,width,row_h-1.,if hot==Some(i){palette().raised}else{palette().shade});
         ui.fill.rect(left,y,3.,row_h-1.,row.color);
-        let start=left+width*0.35;
+        let start=left+width*0.35+shift;
         let extent=columns.map_or(width*0.38,|c|
             (width*0.65-c.stock_width-c.price_width-34.).min(width*0.38));
         let origin=if signed {start+extent*0.5} else {start};
@@ -185,9 +196,10 @@ fn paint_bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f
             ui.fill.rect(if row.metric<0. {origin-amount}else{origin},y+row_h*0.4-2.,amount,9.,row.color);
         }
         let y=y+(row_h-18.)*0.5;
-        ui.market_note(&row.name,[left+7.,y,width*0.35-10.,19.],palette().ivory);
+        ui.market_note(&row.name,[left+7.,y,width*0.35+shift-10.,19.],palette().ivory);
         if let Some(c)=columns {
-            let (stock,price)=&c.values[i];
+            let stock=row.label.as_str();
+            let price=c.prices[i].as_str();
             let right=left+width-4.;
             let price_x=right-c.price_width;
             ui.fitted_right(stock,[price_x-18.-c.stock_width,y,c.stock_width,19.],
@@ -196,7 +208,7 @@ fn paint_bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f
             ui.fitted_right(price,[price_x,y,c.price_width,19.],
                 if price=="—" {palette().muted} else {palette().ivory});
         } else {
-            let label=[left+width*0.74,y,width*0.26-4.,19.];
+            let label=[left+width*0.74+shift,y,width*0.26-4.-shift,19.];
             ui.fitted_right(&row.label,label,row.color);
         }
     }
@@ -605,7 +617,7 @@ impl Panel {
                 let guidance=format!("{}  {span}  ·  {}",ui.word(("市场","Markets")),
                     ui.word(("滚动查看 · 点行看行情 · 左右箭头切换商品","Scroll · Select for quotes · Arrows change product")));
                 let mut columns=(w>=820. && !unit.is_empty()).then(||StockColumns {
-                    values:Vec::with_capacity(visible.len()),
+                    prices:Vec::with_capacity(visible.len()),
                     stock_width:skin.width(stock_title,0)+6.,
                     price_width:skin.width(quote_title,0)+6.,
                 });
@@ -617,8 +629,7 @@ impl Panel {
                         .map(|id|world.place_display_name(id,en)).unwrap_or_else(||skin.choose("本区","Core")))} else {country};
                     let q=goods.get(good);
                     let mut detail=vec![name.clone()];
-                    let label=q.map_or_else(||"—".into(),|r|
-                        if r.inventory.abs()<1. {quantity(r.inventory)} else {compact(r.inventory,skin,2)});
+                    let label=q.map_or_else(||"—".into(),|r|stock_reading(r.inventory,unit));
                     if let Some(q)=q {
                         has_stock=true;
                         let quote=wwo_map_lab::display_currency::currency(polity).localized(q.price_centimes,en);
@@ -626,14 +637,13 @@ impl Panel {
                         detail.push(format!("{} {} {unit}",ui.word(("库存","Stock")),quantity(q.inventory)));
                         detail.push(format!("{} {}  ·  {} {} {unit}",ui.word(("产量","Output")),quantity(q.produced),ui.word(("需求","Demand")),quantity(q.demanded)));
                         if let Some(c)=&mut columns {
-                            let stock=format!("{label} {unit}");
                             let price=format!("{quote}/{unit}");
-                            c.stock_width=c.stock_width.max(skin.width(&stock,0)+6.);
+                            c.stock_width=c.stock_width.max(skin.width(&label,0)+6.);
                             c.price_width=c.price_width.max(skin.width(&price,0)+6.);
-                            c.values.push((stock,price));
+                            c.prices.push(price);
                         }
                     } else if let Some(c)=&mut columns {
-                        c.values.push(("—".into(),"—".into()));
+                        c.prices.push("—".into());
                     }
                     Bar{name,metric:q.map_or(0.,|r|r.inventory),label,color:TEAL,detail}
                 }).collect();
@@ -659,8 +669,8 @@ impl Panel {
                 } else if max==0. {
                     if en {format!("Max in view 0 {unit}")} else {format!("本屏最大值 0 {unit}")}
                 } else {
-                    let value=if max<1. {quantity(max)} else {format!("{max:.2}")};
-                    if en {format!("Full bar {value} {unit} · in view")} else {format!("满条 {value} {unit} · 本屏")}
+                    let value=stock_reading(max,unit);
+                    if en {format!("Full bar {value} · in view")} else {format!("满条 {value} · 本屏")}
                 };
                 let room=w-72.;
                 let key_width=(skin.width(&basis,0)+12.).min(room*0.45);
