@@ -561,7 +561,6 @@ pub(crate) struct Scene {
     supercities: BTreeMap<GpuMeshId, String>,
     clock: Clock,
     traffic: traffic::Traffic,
-    service_liner: GpuMeshId,
     fleet: consignments::Fleet,
     opaque: wgpu::RenderPipeline,
     wake: wgpu::RenderPipeline,
@@ -767,7 +766,6 @@ impl Scene {
             site_indices,
             heritage,
             traffic,
-            service_liner: catalog.get("ocean_liner_1900")?.id,
             fleet: consignments::Fleet::read(&catalog)?,
             landmarks: plan
                 .landmarks
@@ -909,15 +907,10 @@ impl Scene {
                         row.0[0][3] = -16. - index as f32;
                         row.0[2][3] = finish;
                         row.0[3][3] = load;
-                    } else if service {
-                        // Only the scheduled models use these live finishes.
-                        // Keep the stock locomotive transform and the hull's
-                        // own wake, even when a consignment shares a mesh.
-                        if pose.pigment == LOCOMOTIVE {
-                            row.0[3][3] = 3.;
-                        } else if pose.asset.id == self.service_liner {
-                            row.0[3][3] = 4.;
-                        }
+                    } else if service && pose.pigment == LOCOMOTIVE {
+                        // Ship finishes arrive via Pose::tint. The locomotive
+                        // keeps its transform flag until after projection.
+                        row.0[3][3] = 3.;
                     }
                     batch.push(row);
                 };
