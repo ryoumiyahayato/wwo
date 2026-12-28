@@ -268,7 +268,12 @@ fn scroll_height(size: [u32; 2]) -> f32 {
 }
 
 pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32; 2]) -> [f32; 4] {
+    panel_layout(state,hud,size).0
+}
+
+fn panel_layout(state:&State,hud:&crate::formal_ui::Hud,size:[u32;2])->([f32;4],f32) {
     let mut area=bounds(size);
+    let mut foot=0_f32;
     if state.strategic.is_some() || state.category.is_none() {
         area[3]=scroll_height(size);
     }
@@ -319,10 +324,18 @@ pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32;
                 if site.is_some() {
                     area[3]=height.min(area[3]+10.);
                 }
+                if category!=Category::Renewable {
+                    area[1]-=10.;
+                    if site.is_some() {foot=10.;}
+                }
             }
         }
     }
-    hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area)
+    // Resolve any saved drag position before adding the lower frame margin.
+    let mut rect=hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area);
+    let content_height=rect[3];
+    rect[3]+=foot.min((size[1] as f32-rect[1]-content_height).max(0.));
+    (rect,content_height)
 }
 
 const STRATEGIC_ROWS: usize = ResourceKind::ALL.len().div_ceil(2);
@@ -751,14 +764,15 @@ fn format_reserve(precious: bool, milli: u64, english: bool) -> String {
 
 pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32; 2],
     year: i32, panel: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
-    let area @ [x, y, w, h] = panel_bounds(state,formal.hud,size);
+    // Extra frame space must not split the compact status into another row.
+    let (area @ [x, y, w, frame_height],h) = panel_layout(state,formal.hud,size);
     hits.push(Hit{area,action:Action::Floating(crate::ui::floating::Kind::Resources)});
     let moved = |([left,top,width,height],rows):([f32;4],usize)| {
         let [ox,oy,_,_]=bounds(size);
         ([left+x-ox,top+y-oy,width,height],rows)
     };
     let theme = crate::skin1900::palette();
-    crate::skin1900::panel(panel, [x, y, w, h]);
+    crate::skin1900::panel(panel, [x, y, w, frame_height]);
     let skin = formal.skin;
     let title = |labels: [&str; 2]| skin.choose(labels[0], labels[1]).to_owned();
     let label = |text: &mut Mesh, value: &str, dy: f32, ink| skin.text(text, value, 0, [x + 12., y + dy], w - 24., ink);
