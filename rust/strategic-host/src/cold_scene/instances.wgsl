@@ -252,15 +252,16 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let car=1.-smoothstep(.20,.33,p.z);
         let engine=smoothstep(2.59,2.79,p.z);
         let boiler=smoothstep(4.04,4.39,p.z);
-        let slate=vec3f(.129,.184,.235)*(.52+.58*key);
-        let coach=mix(lit*vec3f(1.35,1.04,.83),slate+.42*lit,roof);
+        let slate=vec3f(.186,.245,.297)*(.54+.55*key);
+        let coach=mix(lit*vec3f(1.42,1.09,.86),slate+.42*lit,roof);
         let coal=vec3f(.009,.012,.016)+.29*lit;
-        let copper=lit*vec3f(1.51,1.15,.89)+vec3f(.18,.061,.026)*roof;
+        let copper=lit*vec3f(1.51,1.15,.89)+vec3f(.30,.11,.036)*roof*(.60+.40*key);
         let brass=smoothstep(.06,.25,color.r-color.b);
-        let iron=lit*(.78+.36*key)+vec3f(.049,.071,.09)*sky;
+        // Keep the high stack dark against the curved boiler.
+        let iron=lit*(.78+.36*key)+vec3f(.078,.102,.124)*sky*(1.-smoothstep(2.05,2.29,height));
         let nose=iron+vec3f(.42,.21,.043)*brass*(.55+.45*key);
         let train=mix(mix(coal,coach,car),mix(copper,nose,boiler),engine);
-        shaded=mix(.50*lit,train,body);
+        shaded=mix(.40*lit,train,body);
     } else if service {
         // The waterline sits at local Y zero. Keep a dark side under
         // the promenade even where the deck spans just a few pixels.

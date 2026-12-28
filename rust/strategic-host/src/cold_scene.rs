@@ -892,7 +892,7 @@ impl Scene {
             return;
         }
         let buckets = &mut self.buckets;
-        let mut stage = |pose: Pose, fixed_id: Option<usize>, service: bool| {
+        let mut stage = |pose: Pose, fixed_id: Option<usize>| {
             let stationary = fixed_id.is_some();
             if let Some(matrix) = view.matrix(pose) {
                 if stationary
@@ -923,9 +923,9 @@ impl Scene {
                         // Ordinary street rows have no worksite finish or
                         // activity. Their swatch stays in the fixed profile.
                         row.0[3][3] = if finish == 0. { parcel } else { load };
-                    } else if service && pose.pigment == LOCOMOTIVE {
-                        // Ship finishes arrive via Pose::tint. The locomotive
-                        // keeps its transform flag until after projection.
+                    } else if pose.pigment == LOCOMOTIVE {
+                        // Cargo markers and single-kit services share unit_steam_train.
+                        // Keep its transform flag until projection has finished.
                         row.0[3][3] = 3.;
                     }
                     batch.push(row);
@@ -936,28 +936,28 @@ impl Scene {
         let mut start = 0;
         if !mode.landmarks() {
             for &index in &self.heritage {
-                for i in start..index { stage(self.fixed[i], Some(i), false); }
+                for i in start..index { stage(self.fixed[i], Some(i)); }
                 start = index + 1;
             }
         }
-        for i in start..self.fixed.len() { stage(self.fixed[i], Some(i), false); }
+        for i in start..self.fixed.len() { stage(self.fixed[i], Some(i)); }
         let near_cargo = match mode {
             crate::ui::Mode::Economic => camera.mpp <= consignments::HANDOFF,
             crate::ui::Mode::Political => camera.mpp < consignments::POLITICAL_MAX,
             _ => false,
         };
         if let Some(snapshot) = logistics.filter(|_|near_cargo) {
-            self.fleet.project(snapshot.cargo_markers(),camera.mpp,selected,water,|pose|stage(pose,None,false));
+            self.fleet.project(snapshot.cargo_markers(),camera.mpp,selected,water,|pose|stage(pose,None));
         }
         if let Some(network) = active.filter(|_| mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP) {
             self.traffic.visit_services(
                 clock,
                 &live_traffic::LiveTraffic::scheduled(network),
                 true,
-                |pose| stage(pose, None, true),
+                |pose| stage(pose, None),
             );
         } else if mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP {
-            self.traffic.visit_published(clock, |pose| stage(pose, None, true));
+            self.traffic.visit_published(clock, |pose| stage(pose, None));
         } else {
             self.traffic.clear(clock);
         }
