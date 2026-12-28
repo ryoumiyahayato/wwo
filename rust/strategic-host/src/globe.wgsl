@@ -319,18 +319,13 @@ fn sky(p: vec2f) -> vec3f {
     let highland=mix(vec3f(.658,.667,.687),vec3f(.868,.815,.724),bank);
     let basalt=mix(vec3f(.376,.407,.472),vec3f(.547,.541,.518),bank);
     let rim=maria*(1.-maria)*(.24+.16*low);
-    var stone=mix(highland,basalt,maria);
+    // Changing the terrestrial map layer must leave the same lunar disk.
+    let rock=mix(highland,basalt,maria);
+    let grey=dot(rock,vec3f(.26,.61,.13));
+    let stone=mix(rock,vec3f(.175+.75*grey),.78);
     let direct=sqrt(max(0.,incidence));
-    var light=.55+.57*direct;
-    var fringe=pow(1.-n.z,3.);
-    if view.settings.y<.5 && view.viewport.w==0. {
-        // Let the phase and foreshortening model the disk, keeping the
-        // painted material changes quieter than the relief of the basins.
-        let grey=dot(stone,vec3f(.26,.61,.13));
-        stone=mix(stone,vec3f(.175+.75*grey),.78);
-        light=(.29+.84*direct)*(.82+.18*n.z);
-        fringe*=.42;
-    }
+    let light=(.29+.84*direct)*(.82+.18*n.z);
+    let fringe=.42*pow(1.-n.z,3.);
     let albedo=stone*(1.+.13*grain+.069*low+craters+ejecta+rim);
     let glow=smoothstep(-.09,.08,incidence+.072*grain);
     let lit=albedo*mix(vec3f(.125,.175,.25),vec3f(light),glow)
@@ -3871,7 +3866,7 @@ fn chart_normal(xy:vec2f,r:f32,t:f32) -> vec3f {
 // Visual weather only. CRU supplies a land climatology and a seasonal
 // precipitation harmonic, not observations for individual hours. Shape the
 // cloud field in Earth space to cross the date line without a texture seam.
-fn weather_bands(world:vec3f, wet:f32, mpp:f32, rolloff:f32)->vec4f {
+fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f {
     let equator=world.y-.39*sun_world().y;
     let tropics=1.-smoothstep(.015,.255,abs(equator));
     let belt=smoothstep(.40,.68,abs(world.y))*(1.-smoothstep(.84,.99,abs(world.y)));
@@ -3887,9 +3882,11 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, rolloff:f32)->vec4f {
     let curl=ground_field(advected.zxy*9.7+drift.yzx+wide*.93);
     let front=advected*vec3f(12.,21.,12.)+vec3f(curl,wide,curl-wide)*.94+drift;
     let folded=ground_field(front);
+    // Vary the direction of orbital wisps across each front. Offsetting
+    // all three axes by the same curl repeats parallel hooks down a bank.
+    let offset=mix(vec3f(curl*1.25),vec3f(wide,folded,curl),distant);
+    let detail=ground_field(front.yzx*3.41+offset);
     // Taper the two finest scales first where the globe turns away.
-    // Keep the broad front and its advection independent of zoom.
-    let detail=ground_field(front.yzx*3.41+curl*1.25);
     let billows=detail*(1.-.25*rolloff);
     let edge=ground_field(front.zxy*8.27+detail*.66)*(1.-smoothstep(22000.,51000.,mpp))*(1.-.84*rolloff);
     let density=.59*wide+.42*folded+.28*billows+.15*edge+.32*(wet-.5)
@@ -3997,7 +3994,7 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
         let climate=climate_at(ll);
         let wet=clamp(climate.x+seasonal_rain(climate)*.67,0.,1.);
         let rolloff=distant*smoothstep(11000.,36000.,mpp*(1.+horizon_light));
-        let weather=weather_bands(world,wet,mpp,rolloff);
+        let weather=weather_bands(world,wet,mpp,distant,rolloff);
         let broad=oil_s(330.,9000.,mpp);
         let shower=smoothstep(.54,.98,weather.y)*smoothstep(.33,.84,wet);
         let shade=weather.x*(.088+.06*broad+.075*local_sky)*day;
