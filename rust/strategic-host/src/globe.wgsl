@@ -215,7 +215,8 @@ fn close_wave_share(mpp:f32) -> f32 {
     return 1. - smoothstep(30., 62.5, mpp);
 }
 
-fn close_wave_slope(earth:vec3f, marine:bool) -> vec2f {
+// xy is the projected slope. z carries the broad face of a marine swell.
+fn close_wave_slope(earth:vec3f, marine:bool) -> vec3f {
     // Orthonormal directions in Earth space: no UV seam or polar singularity.
     // Broad modulating packets bend each crest without another texture tap.
     let axes = mat3x3f(vec3f(.8,.48,.36), vec3f(-.6,.64,.48), vec3f(0.,-.6,.8));
@@ -233,25 +234,31 @@ fn close_wave_slope(earth:vec3f, marine:bool) -> vec2f {
     let heading=gust-.53*wind+.16*packet.z;
     var energy:vec3f;
     var gain:f32;
+    var shoulder=vec3f(0.);
+    var front=0.;
     if marine {
         // The same travelling packets that bend a crest also break up
         // its reflection. Keep the carrier wavelengths and speeds fixed.
         let swell=smoothstep(-.36,.53,drive+dot(packet,vec3f(.28,.19,-.23)));
         let cross_sea=smoothstep(-.26,.30,heading);
-        // Let the first train subside before the crossing train gathers.
-        // A little oblique chop survives the lull between the two.
+        // The transverse packets shorten each run independently. The
+        // broader shoulder remains visible between groups of short crests.
         let along=1.-cross_sea;
-        energy=vec3f(.009+.136*along*along,.010+.118*cross_sea*cross_sea,
-            .015+.040*along*cross_sea);
-        gain=.12+1.24*swell*(.35+.65*swell);
+        let run=smoothstep(-.17,.76,packet.y-.39*packet.z+.66*gust);
+        let flank=smoothstep(-.21,.81,packet.x+.46*packet.z-.72*gust);
+        energy=vec3f(.006+.127*along*along*run,.007+.115*cross_sea*cross_sea*flank,
+            .010+.034*along*cross_sea);
+        gain=.19+1.02*swell;
+        shoulder=vec3f(.032,.038,.026)*packet;
+        front=clamp(.93*wind+.37*gust+.21*(swell-.5),-.68,.68);
     } else {
         let strength=smoothstep(-.25,.45,drive);
         let cross_sea=smoothstep(-.44,.48,heading);
         energy=mix(vec3f(.145,.028,.034),vec3f(.037,.128,.051),cross_sea);
         gain=.19+1.23*strength;
     }
-    let slope = axes * (crests * energy)*gain;
-    return vec2f(dot(slope,view.chart_east.xyz), dot(slope,view.chart_north.xyz));
+    let slope = axes * (crests * energy+shoulder)*gain;
+    return vec3f(dot(slope,view.chart_east.xyz), dot(slope,view.chart_north.xyz),front);
 }
 
 fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
@@ -261,7 +268,7 @@ fn chart_ocean(ll:vec2f,earth:vec3f,normal:vec3f)->vec3f {
         let close = close_wave_share(view.viewport.z * EARTH);
         if close > 0. {
             let unfrozen = 1. - smoothstep(.91355,.99452,abs(earth.y));
-            ink *= 1. + dot(close_wave_slope(earth,false),vec2f(.23,.47)) * close * unfrozen;
+            ink *= 1. + dot(close_wave_slope(earth,false).xy,vec2f(.23,.47)) * close * unfrozen;
         }
         if regional >= 1. { return ink; }
     }
@@ -2521,14 +2528,24 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         n_xy += s3 * fine_w;
     }
 
+    var sea_front=0.;
     if close_w > 0. {
         let marine=lake_mask==0. && (shore.sample&3u)==2u && ice==0.
             && view.settings.y<.5 && view.map_style.y>.5;
         // Break long trains with the irregular mid-scale field already
         // moving under the crests. Leave their phase and heading intact.
+        let waves=close_wave_slope(world,marine);
+        let strength=close_w*smoothstep(.15,.84,openness);
+        sea_front=waves.z*strength*sea_face;
         let catch_light=smoothstep(-.14,.37,chop_group-.31*wave_group+dot(n_xy,vec2f(.83,-.46)));
         let glancing=mix(1.,.23+.84*catch_light,sea_face);
-        n_xy += close_wave_slope(world,marine) * close_w * smoothstep(.15,.84,openness)*glancing;
+        n_xy += waves.xy * strength*glancing;
+        // Keep the painted dabs anchored. Move the light across the
+        // loaded side of each group as the long swell passes underneath.
+        if theme.realistic<.5 {
+            base+=vec3f(.036,.096,.086)*sea_front*(.68+.64*brush_edge)*surface;
+            reflected_paint*=1.+1.24*sea_front;
+        }
     }
 
     var water_col = base * mix(vec3f(1.), theme.ocean_tint, surface);
@@ -2543,7 +2560,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     if sea_face*sheen>0. {
         // Broad cool troughs and smaller sky-facing facets share the
         // existing normal field. The latter catch light intermittently.
-        let face=clamp(1.72*wave_group+.53*chop_group,-.68,.68);
+        let face=clamp(1.72*wave_group+.53*chop_group+.92*sea_front,-.68,.68);
         let facet=dot(n_xy,vec2f(.43,.76));
         let glimmer=smoothstep(.048,.20,facet)*smoothstep(-.10,.43,chop_group+.32*face);
         water_col+=sea_face*sheen*(vec3f(.044,.104,.072)*face+vec3f(.081,.107,.123)*glimmer);
