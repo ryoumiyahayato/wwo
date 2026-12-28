@@ -90,11 +90,14 @@ impl Layout {
         use crate::formal_ui::gameplay::Drawer;
         let [sw,sh]=size.map(|n|n as f32);
         let left=(sw*0.5-w-40.).floor();
-        // A tall diplomacy list can sit above the portrait instead of beside
-        // it. Keep its height stable during a drag so the footer never jumps.
-        let above_portrait=kind==Kind::Desk(Drawer::Diplomacy) && sh>=sw
-            && (12. ..154.).contains(&left) && 96.+h>=sh*0.5-40.;
-        let h=if above_portrait {h.min(sh-96.-190.)} else {h};
+        // Keep clear of the command strip and the portrait. Only shorten a
+        // diplomacy drawer if the title, column heading, eight ordinary rows
+        // and footer still fit. Keep that height stable throughout a drag.
+        let available=sh-96.-190.;
+        let above_portrait=kind==Kind::Desk(Drawer::Diplomacy)
+            && (12. ..154.).contains(&left) && 96.+h>=sh*0.5-40.
+            && available>=66.+24.+8.*34.+51.;
+        let h=if above_portrait {h.min(available)} else {h};
         // Leave the station card at the left and the search bar above the market map.
         // A user placement always wins, including after a window resize.
         let origin=self.origins.iter().find(|row|row.0==kind).map_or_else(||match kind {
