@@ -511,17 +511,21 @@ impl State {
                 if let Some(node)=logistics.snapshot().and_then(|s|s.nodes.binary_search_by(|n|n.id.cmp(id)).ok()
                     .and_then(|i|s.nodes.get(i))) {
                     let status=match node.status {
-                        NodeStatus::Normal=>skin.choose("畅通","Normal"),
+                        NodeStatus::Normal=>skin.choose("未报短缺","No shortage reported"),
                         NodeStatus::Shortage=>skin.choose("短缺","Shortage"),
                         NodeStatus::Congested=>skin.choose("压港","Queue"),
                         NodeStatus::NoData=>skin.choose("暂无站报","No report"),
                     };
-                    let station=format!("{} · {}",skin.choose("站报","Station"),place(id));
+                    let location=place(id);
+                    let station=format!("{} · {location}",skin.choose("站报","Station"));
                     let mut title=format!("{station} · {status}");
                     if self.good.is_some() {
                         let single=format!("{station} · {name} · {status}");
-                        // The selector above retains the full name for long labels.
                         if skin.width(&single,0)*0.84<span {title=single;}
+                        else {
+                            let compact=format!("{location} · {name} · {status}");
+                            if skin.width(&compact,0)*0.84<span {title=compact;}
+                        }
                     }
                     report(text,104.,&title,palette.gold);
                     let links=logistics.visible_links(id);
@@ -533,11 +537,31 @@ impl State {
                     if let Some(balance)=&node.balance {
                         let basis=if unit.is_empty() {skin.choose("每日","Daily").to_owned()}
                             else if en {format!("{unit}/day")} else {format!("{unit}/日")};
-                        let flow=format!("{} {:+.1} · {} {:.1}  ({basis})",skin.choose("净供给","Net supply"),
-                            balance.net_units_per_day,skin.choose("缺口","Unmet"),balance.unmet_units_per_day);
-                        report(text,150.,&flow,palette.gold);
+                        // A small non-zero reading must still agree with the marker and report.
+                        let amount=|v:f64| {
+                            if v==0. {"0.0".to_owned()}
+                            else if v.abs()<0.001 {format!("{v:.2e}")}
+                            else if v.abs()<0.1 {format!("{v:.3}")}
+                            else {format!("{v:.1}")}
+                        };
+                        let net=balance.net_units_per_day;
+                        let sign=if net>0. {"+"} else {""};
+                        let values=[
+                            format!("{} {sign}{}",skin.choose("产需净值","Net"),amount(net)),
+                            format!("{} {}",skin.choose("未满足量","Unmet"),amount(balance.unmet_units_per_day)),
+                            format!("({basis})"),
+                        ];
+                        let widths=values.each_ref().map(|v|skin.width(v,0)+1.);
+                        let scale=((span-20.)/widths.iter().sum::<f32>()).min(1.);
+                        let mut left=x;
+                        for (i,value) in values.iter().enumerate() {
+                            let width=widths[i]*scale;
+                            let ink=if i==2 {palette.muted} else {palette.gold};
+                            skin.text_scaled(text,value,0,[left,top+150.+8.*(1.-scale),width],ink,scale,false);
+                            left+=width+10.;
+                        }
                     } else if self.good.is_some() {
-                        report(text,150.,skin.choose("净供给 — · 缺口 —","Net supply — · Unmet —"),palette.muted);
+                        report(text,150.,skin.choose("产需净值 — · 未满足量 —","Net — · Unmet —"),palette.muted);
                     }
                     if let Some(price)=node.quote_price_centimes {
                         let age=node.balance.as_ref().and_then(|b|report_age(w.clock().snapshot().total_minutes,b.observed_minute,en));

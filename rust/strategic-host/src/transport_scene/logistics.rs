@@ -21,7 +21,7 @@ const PAPER: [u8;4] = [248, 231, 189, 255];
 const UNREPORTED: [u8;4] = [152, 177, 185, 255];
 const SURPLUS: [u8;4] = [76, 207, 167, 255];
 const DEFICIT: [u8;4] = [239, 115, 84, 255];
-const BALANCED: [u8;4] = [237, 218, 159, 255];
+const ZERO_NET: [u8;4] = [237, 218, 159, 255];
 
 #[derive(Clone, PartialEq)]
 struct Source {
@@ -381,7 +381,7 @@ impl Logistics {
                 match n.balance.as_ref().map(|b| b.net_units_per_day) {
                     Some(v) if v>0. => SURPLUS,
                     Some(v) if v<0. => DEFICIT,
-                    Some(_) => BALANCED,
+                    Some(_) => ZERO_NET,
                     None => UNREPORTED,
                 }
             } else { match n.status {
@@ -541,16 +541,24 @@ impl Logistics {
             let scale=(width/(skin.width(value,0)+1.)).min(1.);
             skin.text_scaled(text,value,0,[x+left,y+dy+8.*(1.-scale),width],color,scale,false);
         };
-        let title=if single {skin.choose("图例 · 节点日供给减需求","Key · Daily supply less demand")}
+        let title=if single {skin.choose("图例 · 日净值 = 产量减需求","Key · Daily net = output minus demand")}
             else {skin.choose("图例 · 节点大小为在途吞吐量","Key · Node size by throughput")};
         label(title,11.,7.,w-22.,style.ivory);
-        let nodes = if single { [(SURPLUS,"盈余","Surplus"),(BALANCED,"平衡","Even"),(DEFICIT,"短缺","Deficit")] }
-            else { [(CLEAR,"正常","Normal"),(DEFICIT,"缺货","Shortage"),(BUSY,"压港","Queue")] };
+        // Net output and reported unmet demand are independent readings.
+        let nodes = if single {
+            [(SURPLUS,"产>需","Output > demand"),(ZERO_NET,"产=需","Output = demand"),
+             (DEFICIT,"产<需","Output < demand"),(UNREPORTED,"无资料","No data")]
+        } else {
+            [(CLEAR,"未报短缺","No shortage reported"),(DEFICIT,"缺货","Shortage"),
+             (BUSY,"压港","Queue"),(UNREPORTED,"无站报","No report")]
+        };
         let columns=if skin.english() {2} else {4};
-        let cell=(w-22.)/columns as f32;
+        let first=if single {(w-22.)/columns as f32} else if skin.english() {174.} else {78.};
+        let rest=(w-22.-first)/(columns-1) as f32;
         let shift=if skin.english() {20.} else {0.};
-        for (i,(ink,zh,en)) in nodes.into_iter().chain([(UNREPORTED,"无站报","No report")]).enumerate() {
-            let dx=15.+(i%columns) as f32*cell;
+        for (i,(ink,zh,en)) in nodes.into_iter().enumerate() {
+            let col=i%columns;
+            let (dx,cell)=if col==0 {(15.,first)} else {(15.+first+(col-1) as f32*rest,rest)};
             let dy=31.+(i/columns) as f32*20.;
             dot(panels,Vec2::new(x+dx,y+dy+9.),4.,ink);
             label(skin.choose(zh,en),dx+8.,dy,cell-13.,style.ivory);
