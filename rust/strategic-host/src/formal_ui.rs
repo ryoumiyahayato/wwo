@@ -736,6 +736,12 @@ impl Hud {
     }
     pub(crate) fn drawer_bounds(&self, size: [u32;2]) -> [f32;4] {
         let mut rect = gameplay::drawer_rect(size);
+        if self.desk.drawer == gameplay::Drawer::Events {
+            // Fit seven 24 px log lines on short windows, leaving the
+            // default 96 px top offset and the lower map controls clear.
+            let room=size[1] as f32-2.*96.;
+            rect[3]=rect[3].max(room.min(66.+7.*24.+54.));
+        }
         if self.desk.drawer == gameplay::Drawer::Forces {
             if let Some((_, needed)) = self.desk.forces_height.get().filter(|(screen, _)| *screen == size) {
                 rect[3] = rect[3].min(needed);

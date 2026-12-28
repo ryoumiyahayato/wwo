@@ -548,7 +548,7 @@ impl Display<'_> {
         skin1900::heading(m,area,56.);
         let fleet = list.filter(|_|desk.drawer==Drawer::Forces)
             .and_then(|rows|rows.fleet_heading.as_ref());
-        if fleet.is_none() {
+        if fleet.is_none() && (!events || list.is_none()) {
             self.center(t,title,1,[x+w*0.5,y+21.],w-114.,p.ivory);
         }
         // Keep the control inside the strip excluded from dragging by ui::floating.
@@ -652,6 +652,7 @@ impl Display<'_> {
         let last_start=if fleet_detail {page_before(entries.len())} else {entries.len()};
         let offset=desk.offset.min(entries.len().saturating_sub(1)).min(last_start);
         let mut event_previous=0;
+        let mut event_context=None;
         let mut limit=entries.len();
         if events {
             // One forward pass defines both button directions. A wheel offset
@@ -661,8 +662,16 @@ impl Display<'_> {
             let room=bottom-list_top;
             let mut used=0.;
             let mut start=0;
-            'records: for pair in event_rows.windows(2) {
+            'records: for (record,pair) in event_rows.windows(2).enumerate() {
                 let (first,last)=(pair[0],pair[1]);
+                // A wheel scroll or a long entry can start inside a record.
+                // Repeat only its actual, unwrapped heading in the title strip.
+                if first<offset && offset<last {
+                    if let Some(Entry::Text(heading,ink))=list.event_starts.get(record)
+                        .and_then(|&source|list.entries.get(source)) {
+                        if *ink==p.gold {event_context=Some(heading);}
+                    }
+                }
                 let height=entries[first..last].iter().map(&row_height).sum::<f32>();
                 for i in first..last {
                     if i==offset && start!=offset {
@@ -671,7 +680,8 @@ impl Display<'_> {
                         used=0.;
                     }
                     let stride=row_height(&entries[i]);
-                    let need=if i==first && height<=room {height} else {stride};
+                    // Even an oversized record should start on a fresh page.
+                    let need=if i==first {height.min(room)} else {stride};
                     if i>start && used+need>room {
                         if i>offset {
                             limit=i;
@@ -683,6 +693,11 @@ impl Display<'_> {
                     }
                     used+=stride;
                 }
+            }
+            let top=if event_context.is_some() {6.} else {21.};
+            self.center(t,title,1,[x+w*0.5,y+top],w-114.,p.ivory);
+            if let Some(heading)=event_context {
+                self.skin.tab_label(t,heading,[x+57.,y+31.,w-114.,21.],p.gold);
             }
         }
         if let Some((number,port)) = fleet {
@@ -822,13 +837,14 @@ impl Display<'_> {
         if events && end>offset {
             // Use the margins of the existing title strip, clear of its close button.
             let side=(w-self.skin.width(title,1).min(w-114.))*0.5-8.;
+            let cue_y=if event_context.is_some() {9.} else {24.};
             for (index,caption,anchor,span,right) in [
                 (offset,self.skin.choose("接上页","Cont."),x+16.,side-16.,false),
                 (end,self.skin.choose("下页续","More"),x+w-58.,side-58.,true),
             ] {
                 if span>0. && event_rows.binary_search(&index).is_err() {
                     let scale=(span/(self.skin.width(caption,0)+1.)).min(1.);
-                    self.skin.text_scaled(t,caption,0,[anchor,y+24.+10.*(1.-scale),span],p.muted,scale,right);
+                    self.skin.text_scaled(t,caption,0,[anchor,y+cue_y+10.*(1.-scale),span],p.muted,scale,right);
                 }
             }
         }
