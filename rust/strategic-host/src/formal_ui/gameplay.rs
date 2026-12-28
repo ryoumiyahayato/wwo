@@ -66,6 +66,29 @@ const REGISTER: &[(&str, RegisterEntry)] = &[
     ("动态危机", RegisterEntry::Child(Drawer::Crises)),
 ];
 
+// Only register captions and drawer headings pass through this lookup.
+fn register_caption(skin: &super::Skin, zh: &'static str) -> &'static str {
+    skin.choose(zh, match zh {
+        "政务簿" => "Government register",
+        "科技研发" => "Research",
+        "外交与条约" => "Diplomacy and treaties",
+        "人物档案" => "Character profile",
+        "组织与任职" => "Organizations and posts",
+        "赴任与通勤" => "Travel and commuting",
+        "历史事件日志" => "Historical event log",
+        "事件日志" => "Event log",
+        "财政与市场" => "Budget and markets",
+        "个人行动" => "Personal actions",
+        "政务与继承" => "Government and succession",
+        "陆海军指挥" => "Army and navy command",
+        "银行与企业" => "Banks and businesses",
+        "世界电讯报" => "World Telegraph",
+        "动态危机" => "Dynamic crises",
+        "动荡与危机" => "Unrest and crises",
+        _ => zh,
+    })
+}
+
 #[derive(Clone, Copy)]
 pub enum Control {
     Commerce(commerce::Order),
@@ -401,9 +424,10 @@ impl Display<'_> {
             }
             Drawer::Register => {
                 for (i,(label,entry)) in REGISTER.iter().enumerate() {
+                    let label=register_caption(self.skin,label);
                     match entry {
-                        RegisterEntry::Child(_) => list.button(*label,Control::Open(Drawer::RegisterItem(i))),
-                        RegisterEntry::Link(page) => list.link(*label,Command::Page(*page)),
+                        RegisterEntry::Child(_) => list.button(label,Control::Open(Drawer::RegisterItem(i))),
+                        RegisterEntry::Link(page) => list.link(label,Command::Page(*page)),
                     }
                 }
                 "政务簿"
@@ -430,6 +454,7 @@ impl Display<'_> {
                 "动荡与危机"
             }
         };
+        let title=register_caption(self.skin,title);
         self.desk_list(title, Some(&list), m, t, hits);
         *desk.published_list.borrow_mut() = Some((desk.drawer, title.to_owned(), list));
     }
