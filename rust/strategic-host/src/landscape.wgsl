@@ -670,8 +670,11 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let knife=max(scarp,mineral.x*mountain);
     // Keep the broad world-space lay across nearly level ground. A tiny
     // change in the sampled gradient should not turn each wet patch uphill.
+    // Turn a group of parallel pulls together. Let one group spread the
+    // broad heel, and the next draw the narrower side out across it.
+    let sweep_turn=flat_wash*(smoothstep(-.26,.24,gust+.19*(flow.z-.5))-.5);
     let sweep=dry_axis+cross(world,dry_axis)*((1.46+.91*ground.z-1.09*low_mat)
-        *(1.-.78*plain)*gust*(1.-.71*flank)*(1.-.81*flat_wash)+.82*wind);
+        *(1.-.78*plain)*gust*(1.-.71*flank)*(1.-.95*flat_wash)+.82*wind+.72*sweep_turn);
     let length_scale=mix(.88,.685,brush.x)-.264*brush.z;
     let width=mix(.244,.284,brush.x)-.043*brush.y-.023*brush.z;
     // Adjacent marine strokes share a lay. Their shoulders open together,
@@ -747,9 +750,9 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     // Avoid narrowing the same dab at the crest, the heel and the tip.
     let taper=lay*(.62-.48*flow.z)+.22*fringe+.33*sand+.24*scrape+.14*flank*long_pull;
     let span_base=1.-.17*facet-.24*tuft+.36*crest-.21*hollow-.12*fringe-.14*grove
-        +.19*plain+.41*scrape+flank*(.23*long_pull-.07+.15*fringe)-.24*flat_wash;
+        +.19*plain+.41*scrape+flank*(.23*long_pull-.07+.15*fringe)-.19*flat_wash+.31*sweep_turn;
     let width_base=1.+.16*facet+.18*tuft-.11*lay+.08*grove-.18*crest+.17*hollow+.14*fringe
-        +.17*plain-.57*scrape+flank*(.61-.12*long_pull)+.13*flat_wash;
+        +.17*plain-.57*scrape+flank*(.61-.12*long_pull)+.22*flat_wash-.29*sweep_turn;
     let span_draw=(.44-.24*flank)*facet+.32*flat_wash;
     let width_draw=(.25-.15*flank)*facet+.23*flat_wash;
     let thickness=1.+.18*fringe-.32*wet-.43*sand-.44*sheet+.19*knife;
@@ -759,7 +762,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
         -.127*sand-.061*rock*low+.13*flat_wash;
     let scatter=(mix(.51,.97,brush.x)+low*.19-sea*.26+.41*scrub-.09*grass-.31*sand)
         *(1.-.63*foliage)*(1.-.49*facet-.23*lay)*(1.-.73*plain)*(1.-.43*flank)*(1.-.64*flat_wash);
-    let turn_bias=eddy*(.67-.29*sea)*(1.-.71*plain)*(1.-.41*rolling)*(1.-.84*flank)*(1.-.73*flat_wash);
+    let turn_bias=eddy*(.67-.29*sea)*(1.-.71*plain)*(1.-.41*rolling)*(1.-.84*flank)*(1.-.91*flat_wash);
     let pull=(1.-.59*low-.76*sea)*(1.-.62*rock-.48*sand)*(1.-.73*sheet)*(1.-.63*rolling)
         *(1.-.86*flank)*(1.-.81*flat_wash);
     // Neighbours draw from one wash. On a plain its value changes over
@@ -864,11 +867,11 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
                 // longer pull sheds it sooner. The loaded side follows the
                 // raked cut and carries the dab's hue, not a sunlit rim.
                 let heel_load=load*(1.35-tip*(.28+.39*draw));
-                let side_cut=abs(across-.49*rake-.39*load+.17*along);
-                let strip=1.-smoothstep(.08,.31,side_cut);
-                let ink=heel_load+.41*fold*(1.-tip)+.27*load*cut;
+                let side_cut=abs(edge-.72*rake-.67*load+.14*end);
+                let strip=1.-smoothstep(.07,.29,side_cut);
+                let ink=heel_load+.52*fold*(1.-tip)+.21*load*cut;
                 pressure=mix(pressure,ink,flat_wash);
-                plant_lip=mix(plant_lip,strip*(1.-.81*tip)*(load+.72*rake),flat_wash);
+                plant_lip=mix(plant_lip,strip*(1.-.76*tip)*(load+.87*rake),flat_wash);
             }
             if flank>0. {
                 // The broad fold carries signed pressure. Only a loaded
@@ -2402,8 +2405,11 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // Require both DEM footprints to be level. A bank or escarpment
         // resolved by either footprint keeps its original relief and knife.
         let level_ground=1.-smoothstep(.007,.032,max(grade,length(paint_grade)));
-        let flat_wash=terrain*level_ground*(1.-.44*bare_paint.x)*(1.-smoothstep(.025,.37,
-            cover.forest+cover.crop+farm+bare_paint.y+cover.snow+farm_site.y));
+        // A modern crop fraction can share the lay of an open plain.
+        // Keep the historical field mask separate so the parcel cuts,
+        // planting and fallow colours remain visible.
+        let flat_wash=terrain*level_ground*(1.-.44*bare_paint.x)*(1.-.13*cover.crop)
+            *(1.-smoothstep(.025,.37,cover.forest+farm+bare_paint.y+cover.snow+farm_site.y));
         let lay_slope=mix(paint_grade,slope/weight*ground_gain,.34*dry_face);
         let mark=oil_stroke_field(world,lay_slope,mpp,brush,vec4f(low_cover,1.,terrain),
             bare_paint,brush_flow,snow_brush,flank,flat_wash);
@@ -2505,16 +2511,25 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let margin=4.*cover.damp*(1.-cover.damp);
             let field=mix(vec3f(.069,.047,.026),vec3f(.071,.065,.033),meadow);
             let earth=mix(field,vec3f(.080,.048,.036),cover.bare);
-            let tint=mix(earth,vec3f(.040,.057,.047),max(brush_flow.z,damp));
-            let stain=tint*(.84*stroke+.21*plant_paint.y*meadow);
-            // A broken swath carries distinct pressure planes, with thin
-            // colour between groups. Lose the short edge first at distance.
-            let cluster=max(group,max(scrape,accents));
-            let density=.31+.54*cluster+.15*margin;
+            let moisture=max(brush_flow.z,damp);
+            let tint=mix(earth,vec3f(.040,.057,.047),moisture);
+            // Carry warm and cool colour over several brush lengths.
+            // Use the broad plant wash rather than the relief or the
+            // individual stroke to place the transition between them.
+            let open_ground=clamp(meadow+cover.bare+.68*cover.crop,0.,1.)*(1.-damp);
+            let key=.92*plane+.29*slip+.24*plant_paint.y*meadow;
+            let hue=mix(vec3f(.047,.011,-.018),vec3f(.029,.003,-.027),moisture);
+            let stain=tint*(.84*stroke+.21*plant_paint.y*meadow)
+                +hue*open_ground*(smoothstep(-.32,.29,key)-.5);
+            // Leave the substrate exposed between groups. A narrower
+            // passage within each group carries the thick, signed edge.
+            let cluster=smoothstep(.10,.42,abs(.87*slip-.63*plane));
+            let density=mix(.26+.57*cluster+.13*margin,.13+.91*cluster,open_ground);
             let body=smoothstep(-.39,-.06,mark.stroke)+smoothstep(.055,.36,mark.stroke)-1.;
-            let layer=(.72*body+.42*mark.stroke)*density*(1.-.32*distant);
-            let drag=mark.plant_lip*(.35+.65*cluster)*(1.-.73*distant);
-            let coat=stain*ground_gain+tint*layer+mix(tint,field,.42)*1.79*drag;
+            let layer=(.72*body+.42*mark.stroke)*density*(1.-.28*distant);
+            let loaded=cluster*(.43+.57*smoothstep(.04,.33,abs(mark.stroke)));
+            let drag=mark.plant_lip*(.24+loaded*(.76+.64*open_ground))*(1.-.59*distant);
+            let coat=stain*ground_gain+tint*layer+mix(tint,field,.42)*1.92*drag;
             let shade=mix(.39,1.,smoothstep(.04,.24,dot(lit,OIL_LUMA)));
             color=mix(color,lit+load*shade*coat,flat_wash);
         }
