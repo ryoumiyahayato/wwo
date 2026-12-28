@@ -352,24 +352,78 @@ impl Display<'_> {
                         self.skin.choose("本页列市场间货运。个人及企业可经办的货批另见实物货运。","Market shipments only. See Cargo for lots you can manage."),
                         if cargo {"freight"} else {"quotes"},if cargo {self.skin.choose("查看实物货运","Cargo")} else {self.skin.choose("查看报价簿","Quotes")});
                 }
-                for (i,row) in v.logistics.iter().skip(first).take(shipment_rows).enumerate(){
-                    let yy=top+i as f32*66.;
-                    // Place names and return itineraries can contain the same divider.
+                let en=self.skin.english();
+                let local=|s:&str|names::text(s,en);
+                let x=bx+20.;
+                let width=(bw-30.).max(0.);
+                // Size columns from this page only. Country and city can share the
+                // same endpoint, so keep the contract arrow separate from the dots.
+                let rows=v.logistics.iter().skip(first).take(shipment_rows);
+                let mut source=1_f32;
+                let mut target=1_f32;
+                let mut goods=0_f32;
+                for row in rows.clone() {
                     let (route,good)=row.name.rsplit_once(" · ").unwrap_or((&row.name,""));
-                    let local=|s:&str|names::text(s,self.skin.english());
-                    self.market_record_header(m,t,[bx,yy,bw,63.],first+i,&local(route),&local(good));
+                    goods=goods.max(self.skin.width(good,0)+4.);
+                    if let Some((from,to))=route.split_once(" → ") {
+                        source=source.max(self.skin.width(from,0));
+                        target=target.max(self.skin.width(to,0));
+                    }
+                }
+                let goods=goods.clamp(width*0.19,width*0.32);
+                let route_width=width-goods-8.;
+                let split=(route_width-24.)*(source/(source+target)).clamp(0.32,0.68);
+                let mut previous=None;
+                for (i,row) in rows.enumerate(){
+                    let yy=top+i as f32*66.;
+                    let (route,good)=row.name.rsplit_once(" · ").unwrap_or((&row.name,""));
                     let mut lines=row.details.lines();
                     let status=lines.next().unwrap_or_default();
                     let (quantity,timing)=status.split_once(" · ").unwrap_or(("",status));
-                    let x=bx+10.;let width=bw-20.;
-                    self.ledger_text(t,&local(timing),[x,yy+22.,width*0.69],theme.ivory,false);
+                    let (state,time)=timing.split_once(' ').unwrap_or((timing,""));
+                    let (label,ink)=match state {
+                        "已交付"=>(self.skin.choose("已交付","Delivered"),theme.success),
+                        "预计到达"=>(self.skin.choose("预计到达","Expected"),theme.gold),
+                        "旧约到达"=>(self.skin.choose("旧约到达","Legacy ETA"),theme.muted),
+                        "返航"=>(self.skin.choose("返航","Returning"),theme.warning),
+                        "停运待续"=>(self.skin.choose("停运待续","On hold"),theme.warning),
+                        _=>(state,theme.ivory),
+                    };
+                    let fill=if (first+i)%2==0 {crate::skin1900::alpha(theme.raised,85)} else {theme.shade};
+                    m.rect(bx,yy,bw,63.,fill);
+                    if previous.is_some_and(|s|s!=state) {m.rect(bx,yy-2.,bw,1.,theme.edge);}
+                    previous=Some(state);
+                    let cx=bx+10.;
+                    let cy=yy+31.;
+                    let diamond=|r:f32|[[cx,cy-r],[cx+r,cy],[cx,cy+r],[cx-r,cy]];
+                    if state=="已交付" {m.shape(&diamond(5.),ink);}
+                    else {
+                        let ring=diamond(4.5);
+                        for j in 0..4 {m.line(ring[j],ring[(j+1)%4],1.5,ink);}
+                    }
+                    if let Some((from,to))=route.split_once(" → ") {
+                        self.ledger_text(t,&local(from),[x,yy+2.,split],theme.ivory,false);
+                        self.ledger_text(t,"→",[x+split+3.,yy+2.,18.],theme.muted,false);
+                        self.ledger_text(t,&local(to),[x+split+24.,yy+2.,route_width-split-24.],theme.ivory,false);
+                    } else { self.ledger_text(t,&local(route),[x,yy+2.,route_width],theme.ivory,false); }
+                    self.ledger_text(t,&local(good),[x+width-goods,yy+2.,goods],theme.gold,true);
+                    let tag=width.min(if en {440.} else {370.})*0.2;
+                    let time=if en && state=="返航" {
+                        time.replace("预计 ","ETA ").replace(" 返港"," at port")
+                    } else {local(time)};
+                    self.ledger_text(t,label,[x,yy+22.,tag-4.],ink,false);
+                    self.ledger_text(t,&time,[x+tag,yy+22.,width*0.69-tag],theme.ivory,false);
                     self.ledger_text(t,&local(quantity),[x+width*0.71,yy+22.,width*0.29],theme.ivory,true);
                     let costs=lines.next().unwrap_or_default();
                     let (value,rest)=costs.split_once(" · ").unwrap_or((costs,""));
                     let (slots,fare)=rest.split_once(" · ").unwrap_or(("",rest));
-                    self.ledger_text(t,&local(value),[x,yy+41.,width*0.38],theme.muted,false);
-                    self.ledger_text(t,&local(slots),[x+width*0.39,yy+41.,width*0.15],theme.muted,false);
-                    self.ledger_text(t,&local(fare),[x+width*0.55,yy+41.,width*0.45],theme.muted,true);
+                    let value=if en {value.replacen("货值 ","Value ",1)} else {local(value)};
+                    let slots=if en && slots=="1 货位" {"1 slot".to_owned()}
+                        else if en {slots.replace(" 货位"," slots")} else {local(slots)};
+                    let fare=if en {fare.replacen("本次预约运费 ","Booked fare ",1)} else {local(fare)};
+                    self.ledger_text(t,&value,[x,yy+41.,width*0.38],theme.muted,false);
+                    self.ledger_text(t,&slots,[x+width*0.39,yy+41.,width*0.15],theme.muted,false);
+                    self.ledger_text(t,&fare,[x+width*0.55,yy+41.,width*0.45],theme.muted,true);
                 }
             },
             _=>self.book_panel(m,t,hits,v,[bx,top,bw,floor-top]),

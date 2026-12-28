@@ -347,11 +347,20 @@ impl Display<'_> {
 
         let cargo = freight || v.cargo;
         let mut top = y;
-        let heading = if v.destination_label.is_empty() { "选择目的地".to_owned() }
-            else { format!("运往 {}", names::entity_or("places", &v.destination, &v.destination_label, self.skin.english())) };
+        let heading = if cargo && v.lots.is_empty() && v.destination_label.is_empty() {
+            self.skin.choose("实物货运 · 已有货物","Freight · Existing cargo").to_owned()
+        } else if v.destination_label.is_empty() {
+            if cargo && !v.lots.iter().any(|lot|lot.selected) {
+                self.skin.choose("选择货物","Select cargo").to_owned()
+            } else if cargo {
+                self.skin.choose("选择目的地","Select destination").to_owned()
+            } else {"选择目的地".to_owned()}
+        } else {
+            format!("运往 {}", names::entity_or("places", &v.destination, &v.destination_label, self.skin.english()))
+        };
         self.skin.text(t,&heading,1,[x,top],w,theme.ivory);
         top += 30.;
-        if v.planning() {
+        if v.planning() && !(cargo && v.lots.is_empty()) {
             self.skin.text(t,"点击地图上的城市或港口",0,[x,top+5.],half-4.,theme.muted);
         }
         self.row(m,t,hits,[x+half,top,half,27.],"搜索地点",action(Command::TransportDirectory),false);
@@ -367,7 +376,7 @@ impl Display<'_> {
                 m.rect(x,top,w,107.,theme.shade);
                 m.rect(x,top,3.,107.,theme.edge);
                 self.skin.text(t,self.skin.choose("暂无可经办货批","No freight lots to manage"),0,[x+12.,top+8.],w-24.,theme.gold);
-                self.skin.tab_label(t,self.skin.choose("在市场查看报价后选「采购货批」。个人持有物另列。","Get a market quote and select Buy freight lot. Inventory is separate."),
+                self.skin.tab_label(t,self.skin.choose("查看市场报价后选「采购货批」。个人购买请查看持有物。","Choose Buy freight lot after a quote. See Inventory for personal purchases."),
                     [x+6.,top+34.,w-12.,22.],theme.ivory);
                 self.row(m,t,hits,[x+12.,top+65.,half,29.],self.skin.choose("查看市场报价","Market quotes"),
                     action(Command::Market("local_market",0)),false);
