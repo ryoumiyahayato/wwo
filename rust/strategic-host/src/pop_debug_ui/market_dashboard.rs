@@ -434,14 +434,59 @@ impl Panel {
                 let f=&data.freight;
                 let congested=self.market.area.as_ref().map_or(&f.congested_nodes,|a|&a.congested);
                 let blocked=self.market.area.as_ref().map_or(&f.blocked_nodes,|a|&a.blocked);
-                cards(ui,[x,y+60.,w,50.],&[
-                    (("全球上日到达货位","Global slots arrived last day"),
-                        if f.arrived_slots.is_none() && data.day==0 {ui.word(("未日结","No close")).to_owned()} else {option_number(f.arrived_slots)},TEAL),
-                    (("当前压港节点","Current congestion"),congested.len().to_string(),GOLD),
-                    (("当前封锁节点","Current blockade"),blocked.len().to_string(),ALERT)]);
-                let sets=[(("压港","Congestion"),congested,GOLD),(("封锁","Blockade"),blocked,ALERT)];
-                let names=|id:&String|world.map_or_else(||id.clone(),|world|world.place_display_name(id,en).to_string());
                 let empty=congested.is_empty() && blocked.is_empty();
+                let p=palette();
+                let queued_ink=if congested.is_empty() {p.ivory} else {p.warning};
+                let blocked_ink=if blocked.is_empty() {p.ivory} else {p.danger};
+                let arrived=match f.arrived_slots {
+                    Some(n)=>number(n),
+                    None if data.day==0=>ui.word(("未日结","No close yet")).to_owned(),
+                    None=>ui.word(("缺测","Unavailable")).to_owned(),
+                };
+                let metrics=[
+                    (("全球上日到达货位","Global slots · prior day"),arrived,
+                        if f.arrived_slots.is_some() {p.ivory} else {p.muted}),
+                    (("当前压港节点","Queued ports · now"),number(congested.len() as u64),queued_ink),
+                    (("当前封锁节点","Blocked nodes · now"),number(blocked.len() as u64),blocked_ink),
+                ];
+                // Only expand into space that has neither a table nor a node list.
+                let expanded=empty && !self.details_open && h>=260.;
+                let pitch=((h-132.)/3.).clamp(42.,72.);
+                for (i,(label,value,ink)) in metrics.iter().enumerate() {
+                    let global=i==0;
+                    let (left,top,width,height)=if expanded {
+                        (x,y+89.+i as f32*pitch+if global {0.} else {35.},w,pitch-3.)
+                    } else {
+                        (x+i as f32*w/3.,y+60.,w/3.-4.,50.)
+                    };
+                    ui.fill.rect(left,top,width,height,p.shade);
+                    let (vx,vy,vw,font)=if expanded {
+                        if i<2 {
+                            let scope=if global {("全球 · 上日","Global · previous day")}
+                                else {("当前范围 · 无压港或封锁节点","Current scope · No congestion or blockade")};
+                            ui.market_note(ui.word(scope),[left+4.,top-25.,width-8.,20.],p.gold);
+                        }
+                        let (key,detail)=match i {
+                            0=>(("到达货位","Slots arrived"),("全球合计，暂无分站明细","Global total · no station breakdown")),
+                            1=>(("压港节点","Congestion"),("货物排队的港口","Ports with cargo waiting")),
+                            _=>(("封锁节点","Blockade"),("受影响的线路端点","Affected route endpoints")),
+                        };
+                        let middle=top+height*0.5;
+                        let span=(width*0.24).min(196.);
+                        let val=(width*0.23).min(185.);
+                        ui.market_note(ui.word(key),[left+10.,middle-10.,span-16.,20.],p.ivory);
+                        ui.market_note(ui.word(detail),[left+span+val,middle-10.,width-span-val-12.,20.],p.muted);
+                        (left+span,middle-15.,val-12.,2)
+                    } else {
+                        ui.market_note(ui.word(*label),[left+6.,top+1.,width-12.,20.],p.muted);
+                        (left+8.,top+21.,width-16.,1)
+                    };
+                    let scale=((vw-2.)/skin.width(value,font).max(1.)).clamp(0.,1.);
+                    skin.text_scaled(ui.text,value,font,[vx,vy+12.*(1.-scale),vw],*ink,scale,false);
+                }
+                if expanded {self.max_scroll.set(0);return;}
+                let sets=[(("压港","Congestion"),congested,queued_ink),(("封锁","Blockade"),blocked,blocked_ink)];
+                let names=|id:&String|world.map_or_else(||id.clone(),|world|world.place_display_name(id,en).to_string());
                 if self.details_open {
                     let rows=sets.iter().flat_map(|(key,ids,_)|ids.iter().map(move |id|vec![skin.choose(key.0,key.1).to_owned(),names(id),id.clone()]));
                     self.table(ui,[x,y+115.,w,h-115.],&[("状态","Status"),("节点","Place"),("节点编号","Node ID")],
