@@ -754,7 +754,7 @@ fn resolved_land_piece(pixel:vec2i) -> u32 {
     return piece;
 }
 fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
-               home:u32,regional:f32,relief:f32,width:f32) -> vec3f {
+               home:u32,regional:f32,relief:f32,width:f32,shore:Shore) -> vec3f {
     let exact=fixed_admin_id(pixel);
     var id=exact;
     if view.settings.y<1.5 && (fixed_admin_state(exact).x&0xff02ffffu)==0u && fixed_admin_state(exact).z==0u {
@@ -793,6 +793,13 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
                 || (l!=id && control_boundary(state,l)) || (b!=id && control_boundary(state,b));
             if state_edge || (show_internal && ((x!=0u && x!=id) || (y!=0u && y!=id)
                 || (l!=0u && l!=id) || (b!=0u && b!=id))) { border_id=id; }
+            else if atlas && tile.administration.x==4u && shore.basin==3u
+                && shore.wet>0. && shore.wet<.10 {
+                // One inland neighbour and no diagonal support in pixel_shore.
+                // Keep its water pixel without adding a four-sided district
+                // outline. A different observed district already won above.
+                border_id=0u;
+            }
         }
     }
     if view.settings.y>1.5 || atlas {
@@ -3322,7 +3329,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
                 let resolved=tile.administration.x==4u;
                 color=admin_color(color,ll,select(at,vec2i(pixel),resolved),select(dims_id,vec2i(view.viewport.xy),resolved),
                     id,base_mpp,u32(view.map_style.x),regional,relief_light,
-                    raster*select(clamp(base_mpp/max(spacing.x,spacing.y),.035,1.),1.,resolved));
+                    raster*select(clamp(base_mpp/max(spacing.x,spacing.y),.035,1.),1.,resolved),shore);
             }
         } else {
             let index=(u32(view.settings.y)-1u)*256u+id.x;
@@ -4210,7 +4217,8 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let stride=clamp(mpp*1.45,36.,70.);
     let across_step=across*screen_per_metre*stride;
     let tangent=vec2f(-across.y,across.x)*screen_per_metre;
-    let along=tangent*max(160.,mpp*2.);
+    let reach=max(160.,mpp*2.);
+    let along=tangent*reach;
     // At this footprint a measured narrow river can miss a pixel centre.
     let narrow=smoothstep(15.,28.,mpp)*(1.-smoothstep(85.,130.,mpp));
     let adjacent=normalize(tangent);
@@ -4222,6 +4230,10 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let aligned=2.*stride;
     let hold=mix(aligned,240.,narrow);
     let limit=mix(aligned+stride,460.,narrow);
+    // Age differences measure lateral displacement between the two ends.
+    // A crossing can hit all three sections without following the reach.
+    let parallel_start=min(hold,max(aligned,.75*reach));
+    let parallel_end=min(limit,parallel_start+reach);
     var coverage=0.;
     let span=u32(ceil(select(560.,980.,narrow>0.)/stride));
     for (var i=0u;i<=span;i++) {
@@ -4262,7 +4274,7 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
                 let a=wet[0].y*(vec2f(1.)-smoothstep(tolerance,edge,abs(center-left.y)));
                 let b=wet[1].y*(vec2f(1.)-smoothstep(tolerance,edge,abs(center+right.y)));
                 let ends=min(wet[0].xz,wet[1].zx);
-                let fit=vec2f(1.)-smoothstep(vec2f(hold),vec2f(limit),spread);
+                let fit=vec2f(1.)-smoothstep(vec2f(parallel_start),vec2f(parallel_end),spread);
                 let pair=min(ends,max(a,b))*fit;
                 coverage=max(coverage,narrow*max(pair.x,pair.y));
                 if coverage>=.999 {return 1.;}
@@ -4276,8 +4288,12 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
             let fit=1.-smoothstep(aligned,aligned+160.,delta);
             let distant=f32(i)*stride>560.;
             let spread=max(age[side].x,age[side].z);
-            let gap=select(.24,0.,distant)*(1.-smoothstep(aligned,aligned+stride,spread));
-            var overlap=min(ends,mix(gap,1.,support.y*fit));
+            // Near the subpixel limit, two separate wet ends cannot erase
+            // QHL ink in a dry middle. Reuse the same three measurements.
+            let gap=select(.24,0.,distant)*(1.-narrow)*(1.-smoothstep(aligned,aligned+stride,spread));
+            let across_delta=abs(age[side].x-age[side].z);
+            let follows=1.-narrow*smoothstep(parallel_start,parallel_end,across_delta);
+            var overlap=min(ends,mix(gap,1.,support.y*fit))*follows;
             if distant {overlap*=narrow;}
             coverage=max(coverage,overlap);
             if coverage>=.999 {return 1.;}
@@ -4294,7 +4310,8 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     if r>=1.+view.viewport.w*(PI*.5-1.) {discard;}
     let world=chart_normal(xy,r,view.viewport.w);
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
-    let shore=screen_shore(stroke.clip.xy,ll,world);
+    // Use the same resident mixed-bank coverage as the underlying chart.
+    let shore=surface_shore(stroke.clip.xy,ll,world,true);
     let area=shore.sample&3u;
     let exact=water_weight(shore.sample)>=.999;
     var water=shore.wet;
@@ -4641,7 +4658,7 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
     if (sample&2u)!=0u {return vec4f(base,1.);}
     let id=vec4u(0u,0u,resolved_land_piece(vec2i(p.xy)),0u);
     let ink=admin_color(base,ll,vec2i(p.xy),vec2i(view.viewport.xy),id,mpp,
-        u32(view.map_style.x),1.,light,smoothstep(650.,800.,mpp));
+        u32(view.map_style.x),1.,light,smoothstep(650.,800.,mpp),shore);
     return vec4f(mix(base,ink,political_opacity(mpp)*(1.-wet)),1.);
 }
 
@@ -4721,7 +4738,7 @@ fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
         let spacing=span*111195.*vec2f(max(.035,cos(radians(ll.y))),1.)/vec2f(dims);
         let width=clamp(mpp/max(spacing.x,spacing.y),.035,1.);
         let light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
-        let ink=admin_color(base,ll,at,dims,ids(at,dims),mpp,u32(view.map_style.x),0.,light,width);
+        let ink=admin_color(base,ll,at,dims,ids(at,dims),mpp,u32(view.map_style.x),0.,light,width,Shore(0u,0u,0.));
         color=mix(ink,base,terrain.a);
     }
     let edge=1.-smoothstep(0.,view.viewport.z*1.2,1.-r);
