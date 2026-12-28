@@ -184,7 +184,6 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     let source_line = if sheet.topic.geography() {
         format!("{source} · 1900")
     } else { format!("{source} · {}", sheet.date) };
-    skin.tab_label(c.text,&source_line,[x,y+40.,w,22.],p.ivory);
     let info = match &sheet.range {
         Some(range) if !matches!(sheet.charted.as_slice(), [i] if sheet.bands[*i].label == *range) =>
             format!("{scope}{} · {range}",skin.choose("有记录区"," reported range")),
@@ -193,7 +192,20 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
             sheet.mapped,skin.choose(" 区", " districts")),
         _ => format!("{scope} · {}",skin.choose("统计范围未定","Scope unavailable")),
     };
-    skin.tab_label(c.text,&info,[x,y+63.,w,22.],p.muted);
+    if let Some(band) = a.isolate.filter(|_| market_points).and_then(|id| sheet.bands.get(id)) {
+        // Fit all three lines above the first swatch without shifting page controls.
+        let label = format!("{} · {}", skin.choose("已选", "Selected"), band.label);
+        for (i, (line, ink)) in [(&source_line, p.ivory), (&info, p.muted), (&label, p.gold)]
+            .into_iter().enumerate() {
+            let run = skin.width(line, 0);
+            let scale = ((w - 4.) / (run + 1.)).min(0.83);
+            skin.text_scaled(c.text, line, 0,
+                [x + (w - run * scale) * 0.5, y + 38. + 17. * i as f32, w], ink, scale, false);
+        }
+    } else {
+        skin.tab_label(c.text,&source_line,[x,y+40.,w,22.],p.ivory);
+        skin.tab_label(c.text,&info,[x,y+63.,w,22.],p.muted);
+    }
     let mut top=y+91.;
     if sheet.topic.diplomatic() {
         let name = sheet.reference.as_deref().unwrap_or(skin.choose("选择政府","Choose government"));

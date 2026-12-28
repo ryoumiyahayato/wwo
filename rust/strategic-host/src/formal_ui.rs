@@ -715,6 +715,11 @@ impl Hud {
     }
     pub(crate) fn drawer_bounds(&self, size: [u32;2]) -> [f32;4] {
         let mut rect = gameplay::drawer_rect(size);
+        if self.desk.drawer == gameplay::Drawer::Forces {
+            if let Some((_, needed)) = self.desk.forces_height.get().filter(|(screen, _)| *screen == size) {
+                rect[3] = rect[3].min(needed);
+            }
+        }
         if self.desk.drawer == gameplay::Drawer::Commerce && rect[3] < 372. {
             // Leave the bottom navigation strip free on short windows.
             let available = [size[0], size[1].saturating_sub(96)];

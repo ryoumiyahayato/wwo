@@ -271,6 +271,15 @@ pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32;
     // The default floating origin adds 27 px. Keep an 8 px gap above
     // the map character card (h - 173). Saved positions still win.
     area[1]=area[1].min(size[1] as f32-173.-8.-area[3]-27.);
+    // Keep the detail view's top edge when a map pick expands its records.
+    if state.strategic.is_none() && state.agriculture.is_none() && state.selected.is_none() {
+        if let (Some(category), Some(_)) = (state.category, state.kind) {
+            let count = ResourceType::ALL.iter().filter(|kind| kind.category() == category).count();
+            let notes = 79. + 29. * count.div_ceil(2) as f32;
+            // Reserve the largest opening legend, independent of survey coverage.
+            area[3] = area[3].min(notes + 3. * 22. + 12.);
+        }
+    }
     hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area)
 }
 

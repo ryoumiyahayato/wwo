@@ -88,6 +88,7 @@ pub struct Desk {
     pub operations: operations::State,
     pub briefings: briefings::State,
     pub row_count: std::cell::Cell<usize>,
+    pub(super) forces_height: std::cell::Cell<Option<([u32; 2], f32)>>,
     pub leverage: Option<u64>,
     pub drawer: Drawer,
     pub offset: usize,
@@ -105,6 +106,7 @@ pub struct Desk {
 
 impl Desk {
     pub fn open(&mut self, drawer: Drawer) {
+        self.forces_height.set(None);
         if self.drawer != drawer {
             self.commerce = commerce::State::default();
             while self.operations.dismiss() {}
@@ -496,8 +498,41 @@ impl Display<'_> {
     }
 
     fn desk_list(&self, title: &str, list: Option<&List>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
-        let area @ [x, y, w, h] = self.hud.drawer_bounds(self.size);
         let desk=&self.hud.desk;
+        // Size ordinary force lists from the whole list, never the scrolled tail.
+        // Use the same wrapped rows for layout and painting.
+        // Confirmation sheets replace the tabs. Only recognise actual tab actions.
+        let has_force_tabs = |rows: &[Entry]| desk.drawer == Drawer::Forces
+            && rows.iter().take(3).any(|e| matches!(e,
+                Entry::Button(_, Action::Hud(Command::Gameplay(Control::Operations(
+                    operations::Control::Tab(operations::Panel::Forces, _)))))));
+        let mut force_rows = Vec::new();
+        desk.forces_height.set(None);
+        if let Some(list) = list.filter(|list| has_force_tabs(&list.entries)
+            && list.route_summary.is_empty() && list.destination_pages.is_none()
+            && list.entries.len() as f32 * 24. + 117. < drawer_rect(self.size)[3]
+            && list.entries.iter().all(|row| matches!(row, Entry::Text(..) | Entry::Button(..)))) {
+            let width = drawer_rect(self.size)[2] - 44.;
+            let mut needed = 66. + if desk.message.is_empty() { 51. } else { 94. };
+            for row in &list.entries {
+                match row {
+                    Entry::Text(s, color) => {
+                        for line in self.skin.wrapped_lines(s, 0, width, 1.) {
+                            force_rows.push(Entry::Text(line, *color));
+                            needed += 24.;
+                        }
+                    }
+                    _ => {
+                        force_rows.push(row.clone());
+                        needed += 34.;
+                    }
+                }
+            }
+            if !force_rows.is_empty() {
+                desk.forces_height.set(Some((self.size, needed)));
+            }
+        }
+        let area @ [x, y, w, h] = self.hud.drawer_bounds(self.size);
         let p=palette();
         let register=desk.drawer==Drawer::Register;
         let margin=if register {w*0.09} else {22.};
@@ -541,7 +576,8 @@ impl Display<'_> {
         } else {40.};
         let bottom=y+h-if msg.is_empty(){51.}else{54.+message_height};
         // Keep the current route in view while the player pages through controls.
-        let mut entries=Vec::new();
+        let unwrapped = if force_rows.is_empty() { list.entries.as_slice() } else { &[] };
+        let mut entries=force_rows;
         let mut list_top = y + 66.;
         let nav_height = if list.destination_pages.is_some() { 34. } else { 0. };
         let line_height = ((bottom - list_top - nav_height - 38.) / list.route_summary.len().max(1) as f32).min(23.);
@@ -571,7 +607,7 @@ impl Display<'_> {
             }
             list_top += nav_height;
         }
-        for row in list.entries.iter().cloned() {
+        for row in unwrapped.iter().cloned() {
             match row {
                 Entry::Text(s,color) => {
                     for line in self.skin.wrapped_lines(&s,0,width,1.) {
@@ -588,11 +624,7 @@ impl Display<'_> {
             }
         }
         desk.row_count.set(entries.len());
-        // A confirmation sheet replaces the tabs. Recognise the actual
-        // controls, so no order or message can be styled as a page switch.
-        let force_tabs = desk.drawer == Drawer::Forces && entries.iter().take(3).any(|e|
-            matches!(e, Entry::Button(_, Action::Hud(Command::Gameplay(Control::Operations(
-                operations::Control::Tab(operations::Panel::Forces, _)))))));
+        let force_tabs = has_force_tabs(&entries);
         let offset=desk.offset.min(entries.len().saturating_sub(1));
         let mut yy=list_top;
         let mut end=offset;
