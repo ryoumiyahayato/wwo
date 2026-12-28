@@ -72,7 +72,7 @@ impl Entry {
             Self::District(t) => t.title(en),
             Self::Network(lens) => {
                 Lens::ALL.iter().find(|(id,_,_)| *id==lens)
-                    .map_or_else(||tr(("货运与商路","Freight and trade routes"),en),
+                    .map_or_else(||tr((Lens::Freight.note(false),"Freight and trade routes"),en),
                         |&(_,zh,eng)|tr((zh,eng),en))
             }
             Self::Resources=>tr(("资源分布","Resource distribution"),en),
@@ -85,10 +85,13 @@ impl Entry {
     pub(crate) fn match_rank(self, query:&str) -> Option<u8> {
         let group=self.group(); let root=root_label(group.root());
         let mut best=None;
-        for (i,word) in [self.title(false),self.title(true),group.label(false),group.label(true),root.0,root.1].into_iter().enumerate() {
+        let old_title=matches!(self,Self::Network(Lens::Freight)).then_some("货运与商路");
+        let titles=[self.title(false),self.title(true)].into_iter().chain(old_title);
+        let parents=[group.label(false),group.label(true),root.0,root.1];
+        for (word,base) in titles.map(|w|(w,0)).chain(parents.into_iter().map(|w|(w,3))) {
             let word=word.to_lowercase();
             let tier=if word==query {0} else if word.starts_with(query) {1} else if word.contains(query) {2} else {continue};
-            let rank=tier+if i<2 {0} else {3}; best=Some(best.map_or(rank,|old:u8|old.min(rank)));
+            let rank=tier+base; best=Some(best.map_or(rank,|old:u8|old.min(rank)));
         }
         best
     }
