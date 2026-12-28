@@ -237,8 +237,11 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // The opaque liner has one fade per instance. Store it in the
         // flat slot below the grove range. Interpolate signed X and Z
         // across the long deck triangles in the two remaining scalars.
+        // The relief header is vertex-only. Use disjoint Z ranges for
+        // the flat chart and the tilted view without packing the fade.
         let across=p.x/max(.01,x.w);
-        return InstanceOut(vec4f(position,1.),vec4f(shaded,across),-2.-opacity,along-2.);
+        let bias=select(2.,6.,relief.chart.w>=1.);
+        return InstanceOut(vec4f(position,1.),vec4f(shaded,across),-2.-opacity,along-bias);
     } else if service && origin.w == 3. {
         // unit_steam_train has two slate roofs aft of the tender, with
         // a copper-coloured cab and the boiler at the positive Z end.
@@ -403,7 +406,11 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // and sunward tower faces carry the strongest colour contrast.
         let lift=(.50+.50*raised)*(.80+.20*ao);
         let ambient_face=vec3f(.31,.36,.46)+.12*sky;
-        let direct=vec3f(1.13,1.04,.90)*key*(.83+.44*sky+.43*crest);
+        // The lateral key distinguishes pitches but omits the vertical
+        // component of the shared light. Restore part of it on raised
+        // upward faces only, leaving low courts and vertical walls alone.
+        let overhead=raised*sky*max(0.,sun)*(.37+.28*crest);
+        let direct=vec3f(1.13,1.04,.90)*(key*(.83+.44*sky+.43*crest)+overhead);
         let lip=raised*key*(.12+.46*crest+.42*sky)*(1.-.76*flat);
         let coat=color.rgb*(ambient_face+direct)*lift+vec3f(.076,.063,.042)*lip;
         let peak=max(coat.r,max(coat.g,coat.b));
@@ -428,25 +435,28 @@ fn solid(input: InstanceOut) -> @location(0) vec4f {
             // Only the liner shares this range with the buried tree
             // bases. Ordinary opaque faces and visible leaves bypass it.
             if input.tint<= -2. {
-                let along=input.height+2.;
+                let plan_view=select(0.,1.,input.height < -4.);
+                let along=input.height+2.+4.*plan_view;
                 let across=abs(input.rgba.a);
                 let bow=smoothstep(.36,.78,along);
-                let stern=1.-smoothstep(-.81,-.37,along);
+                let stern=1.-smoothstep(-.81,-.37+.13*plan_view,along);
                 // The four raked funnels meet the roof at local Z about
-                // -42, -12, 18 and 48 m. Soften their contact shade on
-                // the pale deck, leaving the red barrels and black caps.
-                let z=along*105.;
-                let station=clamp(round((z+42.)/30.),0.,3.);
-                let offset=vec2f((z+42.-30.*station)/6.5,across*1.92);
-                let contact=1.-smoothstep(.16,1.06,dot(offset,offset));
+                // -42, -12, 18 and 48 m. From overhead the openings are
+                // 1.75 m aft of those roots. Filter their contact on the
+                // pale roof only, preserving the red barrels and dark caps.
+                let z=along*105.+42.+1.75*plan_view;
+                let station=clamp(round(z/30.),0.,3.);
+                let offset=vec2f((z-30.*station)/6.5,across*1.92);
+                let contact=1.-smoothstep(.16+.21*plan_view,1.06+.46*plan_view,dot(offset,offset));
                 let pale=smoothstep(.16,.44,input.rgba.g);
-                let fore=mix(vec3f(1.),vec3f(1.14,.86,.56),bow);
-                let deck=fore*mix(vec3f(1.),vec3f(.34,.46,.59),stern);
+                let fore=mix(vec3f(1.),vec3f(1.14,.86,.56)-plan_view*vec3f(.06,.14,.24),bow);
+                let deck=fore*mix(vec3f(1.),vec3f(.34,.46,.59)-plan_view*vec3f(.18,.21,.24),stern);
                 // Let the mesh taper the bow. Darken only the outer rail,
                 // keeping the white promenade clear of the waterline tone.
-                let side=smoothstep(.71,.99,across);
+                let side=smoothstep(.71-.25*plan_view,.99-.22*plan_view,across);
                 let wash=mix(vec3f(1.),deck,max(pale,smoothstep(.48,.71,abs(along))));
-                let finish=wash*(1.-.61*contact*pale)*mix(vec3f(1.),vec3f(.17,.21,.26),side);
+                let shade=mix(vec3f(.61),vec3f(.83,.93,.96),plan_view)*contact*pale;
+                let finish=wash*(vec3f(1.)-shade)*mix(vec3f(1.),vec3f(.17,.21,.26),side);
                 let hull=vec4f(input.rgba.rgb*finish,-input.tint-2.);
                 return encode(InstanceOut(input.position,hull,1.,0.));
             }
