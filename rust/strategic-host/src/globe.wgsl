@@ -4130,12 +4130,9 @@ fn inland_water(pixel:vec2f) -> f32 {
     return water_weight(sample);
 }
 
-fn nearby_inland_water(pixel:vec2f, across:vec2f, adjacent:vec2f, narrow:f32) -> f32 {
-    let center=inland_water(pixel);
-    if center>=.999 {return center;}
-    let lateral=max(center,max(inland_water(pixel+across),inland_water(pixel-across)));
-    if lateral>=.999 || narrow<=0. {return lateral;}
-    return max(lateral,narrow*max(inland_water(pixel+adjacent),inland_water(pixel-adjacent)));
+fn nearby_inland_water(pixel:vec2f, center:f32, adjacent:vec2f, narrow:f32) -> f32 {
+    if center>=narrow {return center;}
+    return max(center,narrow*max(inland_water(pixel+adjacent),inland_water(pixel-adjacent)));
 }
 
 fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
@@ -4150,26 +4147,51 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     // At this footprint a measured narrow river can miss a pixel centre.
     let narrow=smoothstep(15.,28.,mpp)*(1.-smoothstep(85.,130.,mpp));
     let adjacent=normalize(tangent);
-    // Allow a short gap in the observed area. Both along-reach anchors still
-    // need water, so a tributary meeting a mapped river keeps its own symbol.
+    // Follow the three cross-sections (upstream, middle, downstream) on
+    // each side independently. A chord of a bend can miss the same channel
+    // at one offset, even when all three sections intersect it nearby.
+    var wet:array<vec3f,2>;
+    var age:array<vec3f,2>;
+    let aligned=2.*stride;
+    let hold=mix(aligned,240.,narrow);
+    let limit=mix(aligned+stride,460.,narrow);
     var coverage=0.;
     let span=u32(ceil(select(560.,980.,narrow>0.)/stride));
     for (var i=0u;i<=span;i++) {
         let offset=across_step*f32(i);
         for (var side=0u;side<select(2u,1u,i==0u);side++) {
             let p=pixel+select(offset,-offset,side==1u);
-            let before=nearby_inland_water(p-along,across_step,adjacent,narrow);
-            if before<=coverage {continue;}
-            let after=nearby_inland_water(p+along,across_step,adjacent,narrow);
-            var overlap=min(before,after);
-            if overlap>coverage {
-                // A broken run of subpixel samples may have water at both
-                // anchors but no visible ink at this cross-section.
-                let middle=nearby_inland_water(p,across_step,adjacent,narrow);
-                let distant=f32(i)*stride>560.;
-                overlap=min(overlap,mix(select(.24,0.,distant),1.,middle));
-                if distant {overlap*=narrow;}
+            // The scan itself supplies the lateral neighbours. Probe the
+            // two extra along-channel pixels at the ends only near a hit.
+            let middle=nearby_inland_water(p,inland_water(p),adjacent,narrow);
+            var hit=vec3f(inland_water(p-along),middle,inland_water(p+along));
+            if any(hit>vec3f(0.)) || any(wet[side]>vec3f(0.)) {
+                hit.x=nearby_inland_water(p-along,hit.x,adjacent,narrow);
+                hit.z=nearby_inland_water(p+along,hit.z,adjacent,narrow);
+            } else {
+                continue;
             }
+            let distance=age[side]+vec3f(stride);
+            let prior=wet[side]*(vec3f(1.)-smoothstep(vec3f(hold),vec3f(limit),distance));
+            let refresh=hit>=prior;
+            wet[side]=select(wet[side],hit,refresh);
+            age[side]=select(distance,vec3f(0.),refresh);
+            if i==0u {
+                wet[1]=wet[0];
+                age[1]=age[0];
+            }
+            // Require both ends. A lone tributary crossing is insufficient.
+            // A displaced middle should still lie close to their midpoint.
+            let support=max(hit,prior);
+            let ends=min(support.x,support.z);
+            if ends<=coverage {continue;}
+            let delta=abs(age[side].y-.5*(age[side].x+age[side].z));
+            let fit=1.-smoothstep(aligned,aligned+160.,delta);
+            let distant=f32(i)*stride>560.;
+            let spread=max(age[side].x,age[side].z);
+            let gap=select(.24,0.,distant)*(1.-smoothstep(aligned,aligned+stride,spread));
+            var overlap=min(ends,mix(gap,1.,support.y*fit));
+            if distant {overlap*=narrow;}
             coverage=max(coverage,overlap);
             if coverage>=.999 {return 1.;}
         }
@@ -4217,8 +4239,10 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     // coverage ramp inside the same ink band. Both ramps integrate to
     // the same width and keep the original core, caps and outer limit.
     let diagonal=near*smoothstep(.06,.66,min(abs(pixel_gradient.x),abs(pixel_gradient.y)));
+    let footprint=abs(pixel_gradient.x)+abs(pixel_gradient.y);
+    let edge_blend=mix(.56*diagonal,1.,detail*smoothstep(.50,1.16,footprint));
     let ramp=clamp((.995-abs(stroke.side))/(.995-.25),0.,1.);
-    let coverage=mix(ramp*ramp*(3.-2.*ramp),ramp,(.56+.24*detail)*diagonal);
+    let coverage=mix(ramp*ramp*(3.-2.*ramp),ramp,edge_blend);
     // Reuse one world-space field for reflected light and paint load. Vary
     // only the feathered edge of the ink, leaving the solid core continuous.
     let grain=ground_field(world*EARTH/mix(max(480.,mpp_ground*9.),720.,detail));
