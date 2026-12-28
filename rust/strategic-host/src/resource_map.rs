@@ -335,6 +335,12 @@ fn panel_layout(state:&State,hud:&crate::formal_ui::Hud,size:[u32;2])->([f32;4],
     let mut rect=hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area);
     let content_height=rect[3];
     rect[3]+=foot.min((size[1] as f32-rect[1]-content_height).max(0.));
+    if foot > 0. && rect[0] >= 148. && rect[0]+rect[2] <= size[0] as f32*0.5-24. {
+        // Grow down only in the clear strip. Keep the expanded compass
+        // buttons clear even when the user has moved the panel.
+        let bottom = size[1] as f32 - (size[0] as f32*0.056).clamp(52.,78.) - 70.;
+        rect[3] += (bottom - rect[1] - rect[3]).clamp(0.,4.);
+    }
     (rect,content_height)
 }
 
@@ -1002,6 +1008,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     let mut legend = Vec::new();
     let mut hint = false;
     let mut reserve_row = None;
+    let mut quantities = None;
     if grid.is_some() {
         lines.push(skin.choose("LUH2 1900 历史重建 · 0.25°", "LUH2 1900 reconstruction · 0.25°").into());
         lines.push(skin.choose("深灰：0% · 透明：无资料", "Gray: 0% · Clear: no data").into());
@@ -1044,7 +1051,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             // This flag belongs to the selected record, not the projected group count.
             site_marker = state.projected_groups.get().map(|(_, marked)| {
                 if marked { skin.choose("本屏已标记", "Marked in view") }
-                else { skin.choose("本屏未标记", "Not marked in view") }
+                else { skin.choose("仍选中 · 本屏无标记", "Still selected · Unmarked in view") }
             });
             let status = match site.development_status {
                 Development::Working if kind.category() == Category::Renewable => ["已开发", "Developed"],
@@ -1092,9 +1099,10 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                             lines.push(format!("{} · {status_text} · {depth_text}", skin.choose("当前", "Now")));
                             let amount = format_reserve(precious, live.reserve_milli, skin.english());
                             reserve_row = Some(lines.len());
-                            lines.push(format!("{}  {amount}", skin.choose("剩余已探明储量", "Proven reserves left")));
+                            lines.push(skin.choose("剩余已探明储量", "Proven reserves left").into());
                             let seam = format_reserve(precious, live.seam_allowance_milli, skin.english());
-                            lines.push(format!("{}  {seam}", skin.choose("本层当日可采上限", "Daily seam cap")));
+                            lines.push(skin.choose("本层当日可采上限", "Daily seam cap").into());
+                            quantities = Some([amount, seam]);
                         } else {
                             lines.push(format!("{} · {status_text} · {}", skin.choose("当前", "Now"),
                                 skin.choose("待勘探", "Unsurveyed")));
@@ -1163,16 +1171,34 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         lines.push(skin.choose("地图归属未知", "Unknown jurisdiction").into());
     }
     let details = if legend.is_empty() { 0 } else { lines.len() };
-    let stride = if details>0 {
-        ((h-dy-7.)/(details+legend.len()) as f32).clamp(16.,22.)
-    } else {22.};
+    let mineral = details > 0 && category != Category::Renewable;
+    let (detail_stride, key_stride, gap) = if mineral {
+        // Keep both sides of the divider clear. Use the final frame height
+        // here, after the short-panel status lines have been combined.
+        let gap = 6.;
+        let space = (frame_height - dy - 7. - gap).max(0.);
+        let even = space / (details + legend.len()) as f32;
+        let key = (even - 1.5).clamp(15., 22.).min(even);
+        let body = ((space - key * legend.len() as f32) / details as f32).min(22.);
+        (body, key, gap)
+    } else if details > 0 {
+        let stride = ((h-dy-7.)/(details+legend.len()) as f32).clamp(16.,22.);
+        (stride, stride, 0.)
+    } else { (22., 22., 0.) };
+    let value_column = quantities.as_ref().map(|values| {
+        let width = values.iter().map(|v| skin.width(v, 0) + 2.).fold(0_f32, f32::max);
+        let scale = (detail_stride / 20.).min(1.).min((w - 30.) * 0.57 / width);
+        (width * scale, scale)
+    });
     for (index, line) in lines.into_iter().chain(legend).enumerate() {
-        if dy + stride.min(20.) > h { break; }
+        let stride = if index < details { detail_stride } else { key_stride };
+        if index == details { dy += gap; }
+        if dy + stride.min(20.) > frame_height { break; }
         let name = index == 0 && details > 0;
         if name {
             panel.rect(x + 12., y + dy + 2., 3., (stride-4.).min(16.), theme.gold);
         } else if details > 0 && index == details {
-            panel.rect(x + 12., y + dy - 2., w - 24., 1., theme.line);
+            panel.rect(x + 12., y + dy - 2. - gap * 0.5, w - 24., 1., theme.line);
         }
         let ink = if name || reserve_row == Some(index) || (hint && index == 0) {
             theme.gold
@@ -1183,14 +1209,25 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         };
         let inset = if name { 8. } else { 0. };
         let span = w - 24. - inset;
+        if let (Some(first), Some(values), Some((width, scale))) = (reserve_row, &quantities, value_column) {
+            if (first..first + values.len()).contains(&index) {
+                let left = span - width - 6.;
+                let label_scale = (left / (skin.width(&line, 0) + 1.)).min(stride / 21.).min(1.);
+                skin.text_scaled(text, &line, 0, [x + 12., y + dy + 9. * (scale - label_scale), left],
+                    theme.ivory, label_scale, false);
+                skin.text_scaled(text, &values[index - first], 0, [x + w - 12., y + dy, width],
+                    ink, scale, true);
+                dy += stride;
+                continue;
+            }
+        }
         if let Some(marker) = site_marker.filter(|_| index == 1 && details > 1) {
             let gap = 6.;
             let limit = (stride / 21.).min(1.);
             let marker_width = skin.width(marker, 0) + 2.;
             let owner_width = skin.width(&line, 0) + 2.;
             let available = span - gap;
-            let marker_span = (marker_width * limit).min(available * 0.5)
-                .max((available - owner_width * limit).min(marker_width * limit));
+            let marker_span = marker_width * (available / (marker_width + owner_width)).min(limit);
             let owner_span = available - marker_span;
             let owner_scale = (owner_span / owner_width).min(limit);
             let marker_scale = (marker_span / marker_width).min(limit);
