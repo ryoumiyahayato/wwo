@@ -2092,6 +2092,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     }
     let openness = clamp(wm.fetch * .82 + wm.sea_blend * .18, 0., 1.);
     var reflected_paint=0.;
+    var ice_stroke=0.;
     if theme.realistic<.5 && wet>.001 {
         let marine_water=lake_mask==0. && (shore.sample==0u || (shore.sample&3u)==2u);
         let sea_brush=select(0.,(1.-smoothstep(240.,1480.,mpp))*smoothstep(.66,.98,coverage)
@@ -2143,10 +2144,26 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             reflected_paint=smoothstep(.16,.56,broken+.12*mark.stroke)*flurry*shelter*oil_gain*sea_brush;
         }
         base+=pigment*oil_gain;
+        // The sea brush already has a fixed footprint under the ice.
+        // Reuse its load without carrying wave glints onto a frozen sheet.
+        if ice_color>0. && polar<1. {
+            let plane=smoothstep(-.36,.42,current+.51*rip)-.5;
+            ice_stroke=.039*plane+.047*mark.stroke*(.42+.58*smoothstep(-.23,.42,rip-.34*current));
+        }
     }
     if ice > .01 {
         var ice_pigment=vec3f(.68,.78,.82);
-        let local_pack=polar*(1.-smoothstep(260.,1870.,mpp));
+        let detail=1.-smoothstep(260.,1870.,mpp);
+        let local_pack=polar*detail;
+        let marine=select(0.,detail*water_weight(shore.sample)*smoothstep(.90,.995,min(coverage,shore.wet))
+            *smoothstep(.67,.98,wm.sea_blend),lake_mask==0. && (shore.sample&3u)==2u);
+        // A shelf can retain its packed colour outside the seasonal ice
+        // band. Preserve its local variations without introducing new leads.
+        if marine>0. && ice_color>0. && polar<1. {
+            let source=marine*ice_color*(1.-polar)*(1.-smoothstep(.04,.14,distance(color,QPK_SHELF)));
+            let tint=(color-QPK_SHELF)*mix(.42,.65,theme.realistic)+(QPK_SHELF-ice_pigment)*.16;
+            ice_pigment+=source*(tint+vec3f(1.,.96,.86)*ice_stroke);
+        }
         if local_pack>.001 {
             // Axis-free fields avoid bunching meridians near either pole.
             // Pressure ridges and open leads remain water material only.
@@ -2154,14 +2171,27 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             let slab=ground_field(world.yzx*(EARTH/5840.)+bank*.47);
             let drift=ground_field(world*(EARTH/1530.)+slab*.37);
             let brash=smoothstep(-.63,.22,bank+.46*slab+.18*drift);
-            let shear=abs(slab+.073*drift+.32*bank);
+            let fault=slab+.073*drift+.32*bank;
+            let shear=abs(fault);
             let gap=(1.-smoothstep(.007,.067,shear))*smoothstep(.17,.61,drift-.56*bank);
             let snow=mix(vec3f(.46,.61,.692),vec3f(.88,.924,.916),brash)+drift*.049;
-            ice_pigment=mix(ice_pigment,mix(snow,vec3f(.135,.31,.413),gap*.54),local_pack);
+            // Use the signed field on both shoulders. Leave the original
+            // gap and mass calculation independent of the colour response.
+            let shoulder=smoothstep(-.17,.15,fault)-.5;
+            let pressure=(1.-smoothstep(.04,.36,shear))*smoothstep(-.36,.45,drift-.56*bank);
+            let fine=1.-smoothstep(90.,490.,mpp);
+            let depth=mix(.54,.10+.086*fine,marine);
+            let plane=mix(snow,vec3f(.135,.31,.413),gap*depth);
+            let relief=shoulder*pressure*.137+theme.realistic*(smoothstep(-.37,.38,drift)-.5)*.050*fine;
+            ice_pigment=mix(ice_pigment,plane+vec3f(1.,.93,.78)*relief*marine,local_pack);
             ice=max(ice,local_pack*(.64+.31*brash-.15*gap));
             if theme.realistic<.5 {
                 let crest=oil_mark(world,vec2f(0.),mpp,vec3f(0.,1.,0.));
-                ice_pigment+=vec3f(.044,.052,.061)*local_pack*(crest.stroke+crest.ridge.y)*(.22+.78*smoothstep(.10,.51,slab+drift));
+                let old_load=(crest.stroke+crest.ridge.y)*(.22+.78*smoothstep(.10,.51,slab+drift));
+                let lay=smoothstep(-.30,.38,slab+.58*drift-.23*bank);
+                let facet=smoothstep(-.26,.30,drift+.37*slab+.16*crest.stroke)-.5;
+                let load=(1.42*crest.stroke+.66*crest.ridge.y)*(.32+.68*lay)+.91*facet;
+                ice_pigment+=vec3f(.044,.052,.061)*local_pack*mix(old_load,load,marine);
             }
         }
         base = mix(base, ice_pigment, ice * .82*wet);
