@@ -22,8 +22,9 @@ impl Display<'_> {
         self.good_header(m,t,hits,v,[x,y,w],"back_good");
         let supply=v.chart_kind=="supply";
         let money=currency(&v.polity);
-        let unit=if supply {v.good_unit.clone()} else {
-            format!("{}/{}",if skin.english() {money.symbol} else {money.name},v.good_unit)
+        let measure=market_unit(&v.good_unit,skin.english());
+        let unit=if supply {measure.to_owned()} else {
+            format!("{}/{measure}",if skin.english() {money.symbol} else {money.name})
         };
         // Match MarketQuoteSnapshot::stock_milli for labels. Plot original observations.
         let value=|n:f64|if supply {

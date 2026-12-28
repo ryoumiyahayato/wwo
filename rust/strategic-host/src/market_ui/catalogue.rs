@@ -203,8 +203,8 @@ impl Display<'_> {
             y+32.
         } else {y};
         let money=currency(&v.polity);
-        let price=format!("{} · {}",skin.choose("报价","Quote"),if en {money.symbol} else {money.name});
-        let cols=[0.,0.285,0.435,0.613,0.754,1.];
+        let price=format!("{} · {}",skin.choose("报价","Unit price"),if en {money.symbol} else {money.name});
+        let cols=if en {[0.,0.275,0.415,0.61,0.735,1.]} else {[0.,0.285,0.435,0.613,0.754,1.]};
         let column=|i:usize| (x+(w-9.)*cols[i]+5.,(w-9.)*(cols[i+1]-cols[i])-10.);
         m.rect(x,header,w,25.,p.shade);
         for (i,label) in [skin.choose("商品","Commodity"),skin.choose("类别","Category"),price.as_str(),
@@ -238,9 +238,19 @@ impl Display<'_> {
             let name=names::entity_or("commodities",&row.id,&row.label,en);
             let delta=change(row.change_bp);
             let color=match row.change_bp {Some(n) if n>0=>p.success, Some(n) if n<0=>p.danger,_=>p.muted};
-            let quote=if row.unit.is_empty() || row.price=="—" {row.price.clone()} else {format!("{}/{}",row.price,row.unit)};
+            let unit=market_unit(&row.unit,en);
+            let quantity=if en && !row.unit.is_empty() {
+                row.quantity.strip_suffix(row.unit.as_str()).map(|prefix|format!("{prefix}{unit}"))
+            } else {None};
+            // Wide units appear in full with stock. Keep their unit price legible.
+            let quote=if en && row.price=="按企业订单" {"Firm order".to_owned()}
+                else if unit.is_empty() || row.price=="—" {row.price.clone()}
+                else {
+                    let reading=format!("{}/{unit}",row.price);
+                    if quantity.is_some() && skin.width(&reading,0)>column(2).1*1.25 {row.price.clone()} else {reading}
+                };
             for (k,(value,ink)) in [(name.as_str(),p.ivory),(category(&row.category,en),p.muted),(quote.as_str(),p.gold),
-                                     (delta.as_str(),color),(row.quantity.as_str(),p.ivory)].into_iter().enumerate() {
+                                     (delta.as_str(),color),(quantity.as_deref().unwrap_or(&row.quantity),p.ivory)].into_iter().enumerate() {
                 let (left,width)=column(k);
                 let inset=if k==0 {28.} else {0.};
                 self.ledger_text(t,value,[left+inset,center-10.,width-inset],ink,k>=2);

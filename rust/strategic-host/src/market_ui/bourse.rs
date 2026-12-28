@@ -69,7 +69,8 @@ impl Display<'_> {
         self.market_tab(m,t,hits,nav(0.,0.2),skin.choose("地图选点","Map"),command("map_locations",0),false);
         self.market_tab(m,t,hits,nav(0.2,0.21),skin.choose("搜索地点","Find sites"),command("search_locations",0),false);
         let count=v.sites.len();
-        let coverage=if skin.english() {format!("{count} visible trading sites")} else {format!("当前可见 {count} 个交易地点")};
+        let coverage=if skin.english() && count==1 {"1 visible trading site".to_owned()}
+            else if skin.english() {format!("{count} visible trading sites")} else {format!("当前可见 {count} 个交易地点")};
         skin.tab_label(t,&coverage,nav(0.41,0.38),p.muted);
         self.market_tab(m,t,hits,nav(0.79,0.21),skin.choose("行情趋势","History"),command("trend",0),false);
         let Some((index,site))=v.site() else {
@@ -81,13 +82,13 @@ impl Display<'_> {
         let english=skin.english();
         let money=currency(&site.unit);
         let currency=if english {money.symbol} else {money.name};
-        let unit=&v.good_unit;
+        let unit=market_unit(&v.good_unit,english);
         let bottom=y+h;
         let has_bread=v.enterprise_offer.is_some();
         let foot=bottom-if has_bread {66.} else {32.};
         let space=(foot-y-71.).min(224.);
         if site.pending_order>0 {
-            self.ledger_text(t,&location_prices(site,unit),[x,(y+88.).min(foot-30.),w],p.gold,false);
+            self.ledger_text(t,&location_prices(site,&v.good_unit,english),[x,(y+88.).min(foot-30.),w],p.gold,false);
         } else {
             let compact=space<173.;
             let inline=space<121.;
@@ -97,9 +98,9 @@ impl Display<'_> {
             let card_height=if tight {18.} else if inline {21.} else if compact {45.} else {56.};
             let price=|n:Option<i64>|n.map_or_else(||"—".to_owned(),|n|format!("{} {currency}/{unit}",money.number(n)));
             for (i,(label,value,ink)) in [
-                (skin.choose("市场卖价","Market ask"),price(site.ask),p.gold),
-                (skin.choose("市场收购价","Funded bid"),price(site.bid),p.success),
-                (skin.choose("可见库存","Reported stock"),format!("{} {unit}",format_quantity(site.stock,1000)),p.ivory)
+                (skin.choose("市场卖价",if inline {"Ask"} else {"Market ask"}),price(site.ask),p.gold),
+                (skin.choose("市场收购价",if inline {"Bid"} else {"Funded bid"}),price(site.bid),p.success),
+                (skin.choose("可见库存",if inline {"Stock"} else {"Reported stock"}),format!("{} {unit}",format_quantity(site.stock,1000)),p.ivory)
             ].into_iter().enumerate() {
                 let left=x+(tw+5.)*i as f32;
                 m.rect(left,top,tw,card_height,p.shade);
@@ -172,7 +173,8 @@ impl Display<'_> {
         for (i,offer) in v.offers.iter().enumerate() {
             let yy=foot+i as f32*34.;
             if yy+28.>bottom {break;}
-            let label=format!("{} · {}",names::text(&offer.seller,english),skin.choose("可现场交付","On-site delivery"));
+            let seller=if english && offer.seller=="当地市场" {"Local market".to_owned()} else {names::text(&offer.seller,english)};
+            let label=format!("{seller} · {}",skin.choose("可现场交付","On-site delivery"));
             self.ledger_text(t,&label,[x,yy+4.,w-bw-8.],p.ivory,false);
             self.market_tab(m,t,hits,[x+w-bw,yy,bw,29.],skin.choose("查看报价","Get quote"),
                 (offer.available>0).then(||command("offer",i)).flatten(),false);

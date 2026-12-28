@@ -208,7 +208,7 @@ impl Display<'_> {
         if let Some(q)=&v.quote {self.quote_panel(m,t,hits,v,[x,y,w,h],q);return;}
         let bx=x+20.;let bw=w-40.;
         let scope_width=bw/5.;
-        for (i,(id,label)) in [("international","国际市场"),("domestic","国内市场")].into_iter().enumerate(){
+        for (i,(id,label)) in [("international",self.skin.choose("国际市场","International")),("domestic",self.skin.choose("国内市场","Domestic"))].into_iter().enumerate(){
             self.market_tab(m,t,hits,[bx+i as f32*scope_width,y+62.,scope_width-5.,27.],label,
                 command(id,0),v.scope==id);
         }
@@ -227,11 +227,11 @@ impl Display<'_> {
             format!("{} · {market_name}", self.skin.choose("所选国","Selected country"))
         } else { market_name };
         self.skin.tab_label(t,&market_name,[bx+2.*scope_width,y+62.,scope_width*2.-5.,27.],theme.gold);
-        self.market_tab(m,t,hits,[bx+4.*scope_width,y+62.,scope_width-5.,27.],"选择国家",
+        self.market_tab(m,t,hits,[bx+4.*scope_width,y+62.,scope_width-5.,27.],self.skin.choose("选择国家","Country"),
             (!v.countries.is_empty()).then(|| command("countries",0)).flatten(),self.hud.market_chooser==Some("countries"));
-        let mut tabs = vec![("quotes","报价簿"),("trends","商品地点"),("goods","商品目录"),
+        let mut tabs = vec![("quotes",self.skin.choose("报价簿","Quotes")),("trends",self.skin.choose("商品地点","Sites")),("goods",self.skin.choose("商品目录","Catalogue")),
             ("transport",self.skin.choose("货运记录", "Shipments")),("activity",self.skin.choose("订单记录","Orders"))];
-        if self.session.is_some_and(|s| s.transport.is_some()) { tabs.push(("freight","实物货运")); }
+        if self.session.is_some_and(|s| s.transport.is_some()) { tabs.push(("freight",self.skin.choose("实物货运","Cargo"))); }
         let tab_width = bw / tabs.len() as f32;
         for (i,(id,label)) in tabs.into_iter().enumerate(){
             let selected=match id{"trends"=>matches!(v.content.as_str(),"good"|"trend"),_=>v.content==id};
@@ -287,7 +287,7 @@ impl Display<'_> {
             self.ledger_text(t,&footer,[bx,y+h-34.,bw],if v.result.is_empty(){theme.muted}else{theme.warning},false);
         }
         if let Some(query)=self.hud.market_search.as_deref() {
-            self.skin.text(t,&format!("搜索地点或国家  {query}_"),1,[bx,top],bw-82.,theme.ivory);
+            self.skin.text(t,&format!("{}  {query}_",self.skin.choose("搜索地点或国家","Find site or country")),1,[bx,top],bw-82.,theme.ivory);
             self.row(m,t,hits,[bx+bw-76.,top,76.,27.],"地图",command("map_locations",0),false);
             let start=top+39.;
             let count=v.matching_sites(query).count();
@@ -298,7 +298,7 @@ impl Display<'_> {
                 let country = names::entity_or("political_units", &site.unit, &site.country, self.skin.english());
                 let label = if place == country { place } else { format!("{place} · {country}") };
                 self.row(m,t,hits,[bx,yy,bw*0.51,31.],&label,command("location",index),false);
-                self.skin.text(t,&location_prices(site,&v.good_unit),0,[bx+bw*0.54,yy+6.],bw*0.46,theme.ivory);
+                self.ledger_text(t,&location_prices(site,&v.good_unit,self.skin.english()),[bx+bw*0.54,yy+6.,bw*0.46],theme.ivory,false);
             }
             return;
         }
@@ -462,9 +462,31 @@ pub(crate) fn book_page_size(h:f32,catalog:bool)->usize {
     (((h-headers-35.)/pitch) as usize).max(1)
 }
 
-fn location_prices(site:&MarketSite,unit:&str)->String {
-    if site.pending_order > 0 { return format!("企业待交 {} 千克",site.pending_order); }
+// Translate a catalogue unit as a whole, before composing prices or quantities.
+fn market_unit(unit:&str,en:bool)->&str {
+    if !en {return unit;}
+    match unit {
+        "吨"=>"t", "千克"=>"kg", "百头"=>"(100 head)", "兆瓦时"=>"MWh",
+        "百吨公里"=>"(100 t-km)", "千件"=>"(1,000 items)", "标准机组"=>"standard machine set",
+        "标准车组"=>"standard trainset", "千支"=>"(1,000 arms)", "百万发"=>"million rounds",
+        "百套"=>"(100 sets)", "百匹"=>"(100 bolts)", "百箱"=>"(100 cases)",
+        "百件"=>"(100 items)", "百万支"=>"million sticks", _=>unit,
+    }
+}
+
+fn location_prices(site:&MarketSite,unit:&str,en:bool)->String {
+    if site.pending_order > 0 { return if en {format!("Firm order · {} kg pending",site.pending_order)}
+        else {format!("企业待交 {} 千克",site.pending_order)}; }
     let money = currency(&site.unit);
+    if en {
+        let unit=market_unit(unit,true);
+        return match (site.ask,site.bid) {
+            (Some(a),Some(b))=>format!("Ask {} · Bid {} {}/{unit}",money.number(a),money.number(b),money.symbol),
+            (Some(a),None)=>format!("Ask {}/{unit}",money.localized(a,true)),
+            (None,Some(b))=>format!("Bid {}/{unit}",money.localized(b,true)),
+            _=>String::new(),
+        };
+    }
     match (site.ask,site.bid) {
         (Some(ask),Some(bid))=>format!("卖 {} · 收 {} {} / {unit}",money.number(ask),money.number(bid),money.name),
         (Some(ask),None)=>format!("卖 {} / {unit}",money.amount(ask)),

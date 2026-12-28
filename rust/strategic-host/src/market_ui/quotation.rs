@@ -3,6 +3,27 @@
 use super::*;
 use crate::skin1900::{palette,rule};
 
+// Currency names describe the existing quote. Several currencies share a
+// symbol, and several distinct denominations use the same Chinese name.
+fn currency_label<'a>(name:&'a str,symbol:&str)->&'a str {
+    match (name,symbol) {
+        ("克朗","kr")=>"krone", ("克朗","K")=>"krone", ("克朗","kran")=>"kran",
+        ("法郎",_)=>"franc", ("卢布",_)=>"ruble", ("马克",_)=>"mark",
+        ("英镑",_)=>"pound sterling", ("卢比",_)=>"rupee", ("盾",_)=>"guilder",
+        ("米尔雷斯",_)=>"mil-réis", ("比塞塔",_)=>"peseta", ("里拉",_)=>"lira",
+        ("第纳尔",_)=>"dinar", ("德拉克马",_)=>"drachma", ("列弗",_)=>"lev",
+        ("列伊",_)=>"leu", ("奥斯曼里拉",_)=>"Ottoman lira", ("埃及镑",_)=>"Egyptian pound",
+        ("关平银两",_)=>"Haikwan tael", ("日元",_)=>"yen", ("两",_)=>"yang",
+        ("铢",_)=>"tical", ("皮阿斯特",_)=>"piastre", ("银元",_)=>"silver dollar",
+        ("美元",_)=>"US dollar", ("加元",_)=>"Canadian dollar", ("纽芬兰元",_)=>"Newfoundland dollar",
+        ("比索",_)=>"peso", ("古德",_)=>"gourde", ("科朗",_)=>"colón",
+        ("玻利瓦尔",_)=>"bolívar", ("苏克雷",_)=>"sucre", ("索尔",_)=>"sol",
+        ("玻利维亚诺",_)=>"boliviano", ("金比索",_)=>"gold peso", ("里亚尔",_)=>"rial",
+        ("比尔",_)=>"birr", ("莫哈尔（估）",_)=>"mohar (est.)", ("德布卢比",_)=>"deb rupee",
+        _=>name,
+    }
+}
+
 impl Display<'_> {
     pub(super) fn quote_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,
                               [x,y,w,h]:[f32;4],q:&Quote) {
@@ -36,14 +57,15 @@ impl Display<'_> {
         if editing {
             m.rect(box_x+10.+skin.width(visible,0),field+6.,1.5,21.,p.gold);
         }
-        self.ledger_text(t,&q.unit,[left+width*0.47,field+7.,width*0.17],p.ivory,false);
+        let unit=market_unit(&q.unit,skin.english());
+        self.ledger_text(t,unit,[left+width*0.47,field+7.,width*0.17],p.ivory,false);
         self.market_tab(m,t,hits,[left+split,field,width-split,33.],skin.choose("更新报价","Refresh quote"),
             (valid && !submitted).then(||command("requote",0)).flatten(),valid);
         let status=if submitted {skin.choose("已提交，等待交易结果","Submitted · awaiting result")}
             else if editing && valid {skin.choose("新数量尚未报价 · 按回车或点更新报价","New quantity · Enter to refresh quote")}
             else if editing {skin.choose("请输入可用数量，再更新报价","Enter a valid quantity, then refresh")}
             else if !q.accepted {skin.choose("未获报价 · 点数量修改","Quote unavailable · edit quantity")}
-            else {skin.choose("当前报价 · 点数量可修改","Current quote · click quantity to edit")};
+            else {skin.choose("当前报价 · 点数量可修改","Quote · click qty to edit")};
         let card=field+75.;
         let card_h=if h>=440. {106.} else {86.};
         let buttons=card+card_h+16.;
@@ -68,12 +90,17 @@ impl Display<'_> {
             else {skin.choose("无法按此数量购买","Unable to buy this quantity")};
         self.ledger_text(t,heading,[left+13.,card+6.,width-26.],if ready {p.gold} else {p.muted},false);
         if let Some(amount)=q.amount {
-            let price=q.price.map_or_else(||"—".into(),|price|format!("{} {}/{}",money.number(price),q.currency_name,q.unit));
-            let value=format!("{} {}",money.number(amount),q.currency_name);
+            let currency=if skin.english() && q.currency_name==money.name {money.symbol} else {q.currency_name.as_str()};
+            let price=q.price.map_or_else(||"—".into(),|price|format!("{} {currency}/{unit}",money.number(price)));
+            let value=format!("{} {currency}",money.number(amount));
+            let due=if q.onsite && shipping {skin.choose("应付货款","Goods")} else {skin.choose("应付总额","Due")};
+            let due=if skin.english() && q.currency_name==money.name {
+                format!("{due} · {}",currency_label(money.name,money.symbol))
+            } else {due.to_owned()};
             for (i,(label,value)) in [
                 (skin.choose("核定单价","Unit price"),price),
-                (skin.choose("交付数量","Quantity"),format!("{shown} {}",q.unit)),
-                (if q.onsite && shipping {skin.choose("应付货款","Goods amount")} else {skin.choose("应付总额","Amount due")},value)
+                (skin.choose("交付数量","Quantity"),format!("{shown} {unit}")),
+                (due.as_str(),value)
             ].into_iter().enumerate() {
                 let span=(width-22.)/3.;
                 let x=left+11.+i as f32*span;
