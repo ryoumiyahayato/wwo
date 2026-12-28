@@ -74,6 +74,8 @@ fn landscape_slope(page: LandscapePage, latitude: f32, radius: f32, level: u32) 
 }
 
 const LANDSCAPE_SUN: vec3f = vec3f(-.59, .54, .60);
+const SAND_AXIS: vec3f = vec3f(.80,-.36,.48);
+const SAND_CROSS: vec3f = vec3f(-.48,.36,.80);
 
 struct LandCover {
     forest: f32,
@@ -696,8 +698,16 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let grazing=ground.w*clamp(ground.x+ground.y,0.,1.)*(1.-brush.x)
         *(1.-brush.y)*(1.-flow.w);
     let rolling=grazing*(.31+.69*recess);
-    let turn=lay*(.42-.87*flow.z)+grove*(1.24*flow.y-.57)+1.72*sand;
-    let dry=sweep+cross(world,sweep)*turn;
+    let turn=lay*(.42-.87*flow.z)+grove*(1.24*flow.y-.57);
+    var dry=sweep+cross(world,sweep)*turn;
+    if sand>0. {
+        // Pull along the long side of the same deposit as dune_light.
+        // Keep a little of the hand bias before the measured slope
+        // takes over on the shoulder of a rocky bank.
+        let band=cross(world,SAND_AXIS);
+        let line=mix(band,cross(world,SAND_CROSS),sand_crossfade(world));
+        dry=mix(dry,line+.27*gust*cross(world,line),.83*sand);
+    }
     let flat=oil_unit(mix(dry,trade,brush.z));
     let flat_side=cross(world,flat);
     let follow=max(mountain*(1.-.54*rolling),wet*smoothstep(.005,.045,length(slope)));
@@ -1277,34 +1287,43 @@ fn habitat_at(ll:vec2f,h:f32,grade:f32,cover:LandCover)->Habitat {
         desert,sand,plateau,treeline,snowline,permanent);
 }
 
-// Two wind directions in Earth-fixed metres. Fade foreshortened waves
-// and frequencies below Nyquist instead of scaling up sand with zoom.
-fn dune_light(world:vec3f,mpp:f32,drift:f32,detail:f32)->f32 {
-    let a=vec3f(.80,-.36,.48);
-    let b=vec3f(-.48,.36,.80);
+// Switch to the second tangent only where the first is foreshortened.
+fn sand_crossfade(world:vec3f)->f32 {
+    return smoothstep(.58,.91,abs(dot(world,SAND_AXIS)));
+}
+
+// A wide lit flank and a short return of pigment. The same two
+// physical scales are filtered by footprint in both styles. Only the
+// paint profile changes, never the terrain normal or horizon.
+fn dune_light(world:vec3f,mpp:f32,drift:f32,detail:f32,sweep:f32,
+              exposure:f32,oil:bool)->f32 {
     let t=world*EARTH;
-    let bend=ground_field(t.yzx/745.);
-    let ripple=ground_field(t/373.);
-    let u=dot(t,a)/253.+drift*2.6+bend*1.1+.37*ripple;
-    let v=dot(t,b)/192.+drift*1.6-bend*.91+.34*ripple;
-    let blend=smoothstep(-.28,.32,drift+.6*bend);
-    let wave=2.*PI*(u+.23*sin(v*1.23));
-    let mask=1.-smoothstep(.48,.84,abs(dot(world,a)));
-    let ridge=(sin(wave)+.32*sin(2.*wave+.58)*(1.-smoothstep(25.,58.,mpp)))*mask;
-    let crosswind=sin(2.*PI*v+1.2*cos(1.52*u))*(1.-smoothstep(.48,.84,abs(dot(world,b))));
-    let fine=sin(2.*PI*dot(t,a-b)/93.+9.*drift)*(1.-smoothstep(18.,32.,mpp));
-    let lee=mix(crosswind*(1.-smoothstep(45.,90.,mpp)),ridge*(1.-smoothstep(61.,119.,mpp)),blend);
-    let grain=(.046*lee+.024*fine)*smoothstep(-.24,.26,bend-.35*ripple)+.038*ripple;
-    // Only broken groups of slip faces survive at middle distance.
-    let span=dot(t,a)/1380.+.29*sin(dot(t,b)/1110.+drift)+.61*drift+.13*bend;
-    let phase=2.*PI*span;
-    let crest=sin(phase)-.46*sin(2.*phase+.35);
-    let weight=1.-smoothstep(70.,119.,mpp);
-    let exposure=smoothstep(.02,.46,drift-.56*bend+.19*ripple);
-    // Retain the broad slip face between sparse groups of small ripples.
-    let ripples=smoothstep(-.12,.40,bend+.37*drift-.24*ripple);
-    return weight*grain*mix(1.,.11+.89*ripples,detail)
-        +weight*(.058*crest-.024*abs(crest))*mask*exposure;
+    let bend=ground_field(t.yzx/1230.);
+    let ripple=ground_field(t/415.);
+    let u=dot(t,SAND_AXIS);
+    let v=dot(t,SAND_CROSS);
+    let turn=sand_crossfade(world);
+    let east=oil_unit(vec3f(world.z,0.,-world.x));
+    let sun=east*LANDSCAPE_SUN.x+cross(world,east)*LANDSCAPE_SUN.y;
+    let side=vec2f(dot(sun,SAND_AXIS),dot(sun,SAND_CROSS));
+    let phase=2.*PI*vec2f(u/965.,v/1210.)+2.9*sweep+1.7*drift+.61*bend
+        +1.23*sin(vec2f(v,u)/1850.+sweep);
+    let face=sin(phase);
+    let roll=cos(phase);
+    let lit=face*side;
+    let blade=smoothstep(vec2f(-.29),vec2f(.29),lit)-.5;
+    let profile=mix(lit,blade,select(.08,.55,oil))*(1.+.68*roll);
+    let bank=mix(profile.x,profile.y,turn);
+    let reach=.71*sweep+.61*drift+.43*bend+clamp(4.*exposure,-.21,.21);
+    let group=smoothstep(-.24,.43,reach+.12*ripple);
+    // Leave space between groups. Short strokes trail just one part
+    // of the long pull and disappear before the broad face does.
+    let flecks=smoothstep(.01,.54,bend-.36*drift+.21*ripple);
+    let teeth=sin(phase*3.+2.1*bend+.53*ripple);
+    let grain=mix(teeth.x,teeth.y,turn)*flecks*(1.-smoothstep(32.,75.,mpp));
+    let mass=bank*select(.112,.171,oil)*group;
+    return detail*(1.-smoothstep(71.,119.,mpp))
+        *(mass+select(.024,.013,oil)*grain+.023*ripple);
 }
 struct BiomeWeights {
     open:vec4f, // grassland, savanna, mobile sand, stony desert
@@ -1567,7 +1586,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let grains=drift*(.065+.14*broken_edge)+fine*(.027+.054*close*broken_edge);
     let stone=mix(vec3f(.443,.337,.266),vec3f(.637,.33,.164),site.heat)
         *(1.+.23*deposit+.29*grains+(.14*fine+.105*grit)*(.18+.82*rubble));
-    var sand=mix(vec3f(.723,.481,.289),vec3f(.882,.733,.488),clamp(.58+deposit+grains,0.,1.));
+    let sand_base=mix(vec3f(.723,.481,.289),vec3f(.882,.733,.488),clamp(.58+deposit+grains,0.,1.));
     let high=mix(vec3f(.562,.457,.367),vec3f(.407,.492,.326),
         smoothstep(.23,.63,site.moisture+drift*.17+.23*country))*(1.+.14*fine+.09*ridge);
     let conifers=landscape_conifers(ll.y,h);
@@ -1639,8 +1658,17 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // still takes a mineral brush. Keep the scan gain separate from it.
     let mineral_lay=terrain*land.bare*open_rock*(1.-smoothstep(.02,.44,land.urban+land.damp));
     let mineral_paint=max(mineral,vec2f(1.-loose,loose)*mineral_lay);
-    if w.open.z>.001 && mpp<119. {sand*=1.+dune_light(world,mpp,drift,dry_detail);}
-    let pigment=turf+sand*w.open.z+stone*w.open.w
+    var sand=sand_base;
+    if w.open.z>.001 && mpp<119. {
+        sand*=1.+dune_light(world,mpp,drift,dry_detail,sweep,exposure,oil);
+    }
+    // Exposed stone has less warm bounce than the neighbouring sand.
+    // Let its measured aspect carry the cut, fading back on level soil.
+    let shoulder_gain=mineral_lay*smoothstep(.007,.079,length(paint_slope));
+    let stone_face=clamp(-dot(paint_slope,LANDSCAPE_SUN.xy)*3.8+.12*ridge,-.24,.24);
+    let gravel=stone+shoulder_gain*(vec3f(-.048,.009,.038)
+        +vec3f(.29,.24,.18)*stone_face);
+    let pigment=turf+sand*w.open.z+gravel*w.open.w
         +high*w.upland.x+wood*w.upland.y+bedrock*w.soil;
     let sheet=flatland*ice;
     let ice_shade=smoothstep(.20,.59,-ridge)*ice*(1.-flatland);
@@ -1743,12 +1771,20 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let contact=clamp(2.*(mapped*mapped-dot(patches,patches)),0.,1.);
         let core=max(loose,resolved_stand*crown_mass*land.forest)*(1.-contact);
         earth_share=dry_basin*min(1.,mapped)*(1.-.67*core);
-        let seep=clamp(.21*wet+.42*land.damp+.15*land.forest
-            +.19*sweep-.15*aspect-.11*ridge,0.,1.);
-        let earth=mix(ochre,sand,.29+.14*land.bare);
+        // Both herb and ochre pick up the local wet fraction. Carry
+        // the unlit dry pigment beneath them so that the same sample
+        // cannot turn all three layers green at the edge of a swale.
+        let verge=smoothstep(-.105,.065,substrate.g-substrate.r);
+        let bank=clamp(land.damp+land.forest+.61*verge,0.,1.);
+        let shade_mix=smoothstep(-.27,.31,.47*sweep+.58*drift-.43*aspect-.21*ridge);
+        let seep=clamp(.16*wet+(.19+.34*shade_mix)*land.damp+.13*land.forest
+            +.13*sweep-.15*aspect-.11*ridge,0.,1.)*(1.-.64*contact);
+        let silt=mix(stone,sand_base,.66+.13*shade_mix);
+        let dry_ground=mix(ochre,sand_base,.29+.14*land.bare);
+        let earth=mix(dry_ground,silt,bank*(.58+.32*contact));
         let alluvium=mix(earth,olive,seep);
         let surface=alluvium+vec3f(.084,.069,.042)*(.65*sweep+.49*drift+.32*country);
-        let share=select(.41,.48,oil)+.20*contact+.14*land.damp;
+        let share=select(.41,.48,oil)+.20*contact+bank*(.29-.17*shade_mix);
         substrate=mix(substrate,surface,earth_share*share);
     }
     let outcrop=smoothstep(.099,.47,grade+.04*drift)*smoothstep(270.,1590.,h);
@@ -1898,8 +1934,10 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // A continuous, low-angle measurement survives on dry plains.
     // At low grades the broad pigment must not substitute for a normal.
     let low_exposure=-dot(paint_slope,LANDSCAPE_SUN.xy);
+    let dry_grazing=(5.7+2.1*site.desert)*low_exposure+(.56+.09*site.desert)*near_bend;
+    let dry_limit=.085+.020*site.desert;
     let dry_light=mineral_lay*(1.-smoothstep(.013,.065,length(paint_slope)))
-        *clamp(5.7*low_exposure+.56*near_bend,-.085,.085);
+        *clamp(dry_grazing,-dry_limit,dry_limit);
     // Separate the two sides of an alpine ridge. The high part of the
     // curve rolls off before the snow clips. Keep flat ice out of it.
     let snow_face=snow*residency*(1.-land.forest)*(1.-farm)*smoothstep(.032,.23,grade);
@@ -1907,7 +1945,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let facets=smoothstep(-.29,.29,split)-.5;
     let snow_light=snow_face*facets*smoothstep(.48,.84,shading)*select(.13,.21,oil);
     let relief_light=relief_gain*facet_light*select(1.,.43,oil)
-        +dry_light*select(.57,1.,oil)+snow_light;
+        +dry_light*select(.57-.04*site.desert,1.,oil)+snow_light;
     let lit=material*(shading+.085*sharp*ridge+restored+relief_light)
         *mix(vec3f(1.),vec3f(.86,.979,1.17),sky_fill);
     let detail=vec3f(.13,.142,.154)*spec-vec3f(.068,.053,.038);
