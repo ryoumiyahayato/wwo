@@ -1368,6 +1368,7 @@ impl Panel {
             return;
         }
         if inside(detail_rect(size), point) {
+            self.chart_cursor = None;
             self.details_open = !self.details_open;
             self.scroll = 0;
             self.max_scroll.set(0);
@@ -1383,6 +1384,7 @@ impl Panel {
                 let sections = self.market_sections();
                 for (i, &(section, _)) in sections.iter().enumerate() {
                     if inside(section_rect(x, y, w, i, sections.len()), point) {
+                        self.chart_cursor = None;
                         self.market.section = section;
                         self.scroll = 0;
                         return;
@@ -1390,7 +1392,10 @@ impl Panel {
                 }
                 if self.target.is_none() || self.market.area.as_ref().is_some_and(|a|
                     a.unit.is_some() && (self.market.section != MarketSection::Physical || a.physical.is_some())) {
+                    let section = self.market.section;
                     self.click_quotes(self.body(size), point);
+                    // A column on the old page may coincide with an unrelated quote row.
+                    if section != self.market.section { self.chart_cursor = None; }
                 }
             }
             Page::Structure => {
@@ -1611,7 +1616,7 @@ impl Panel {
             };
             let subpage = self.market.section == MarketSection::Ranking
                 || !self.observer && matches!(self.market.section, MarketSection::Domestic | MarketSection::Local);
-            ui.button(label, section_rect(x, y, w, i, sections.len()),
+            ui.market_section(label, section_rect(x, y, w, i, sections.len()),
                 section == self.market.section || (section == MarketSection::Goods && subpage));
         }
         let selected = self.target.as_ref().map(|_| self.place_name.as_deref().unwrap_or(&self.query));
@@ -1739,13 +1744,13 @@ impl Panel {
                     ui.market_note(ui.word(reason),note,palette().gold);
                     return;
                 }
-                let rate = share(industry.operating as u64, total as u64);
+                let rate = industrial_share(industry.operating, total);
                 let summary = format!("{} {rate}   ·   {} {} / {total}   ·   {} {}",
                     ui.word(("全球开工率", "Operating rate")), ui.word(("开工", "Running")), industry.operating,
                     ui.word(("停工", "Stopped")), industry.stopped);
                 ui.text(&summary, note, palette().gold);
                 let rows = data.stops.iter().map(|&((zh, en), count)| vec![
-                    skin.choose(zh, en).into(), number(count as u64), share(count as u64, industry.stopped as u64),
+                    skin.choose(zh, en).into(), number(count as u64), industrial_share(count, industry.stopped),
                 ]);
                 self.table(ui, table, &[("停工原因", "Stop reason"), ("工厂数", "Plants"), ("占停工", "Of stops")],
                     &[0.52, 0.23, 0.25], data.stops.len(), rows);
@@ -1874,6 +1879,21 @@ fn hide_behind(vertices: &mut [crate::compact::Vertex], [left,top,width,height]:
     }
 }
 
+// Keep the row under the pointer readable. Prefer the side away from the selection.
+fn row_tooltip(ui: &mut Surface<'_>, [x,y,w,h]: [f32;4], top: f32, height: f32,
+    selected: Option<f32>, anchor: [f64;2], lines: &[String]) {
+    let need = 23. * lines.len() as f32 + 10.;
+    let above = [x,y,w,top-y-3.];
+    let below = [x,top+height+3.,w,y+h-top-height-3.];
+    let prefer_above = selected.filter(|&at| at >= y && at < y+h && at != top)
+        .map_or(above[3] >= below[3], |at| at > top);
+    let (first, second) = if prefer_above { (above,below) } else { (below,above) };
+    let card = if first[3] >= need { first } else if second[3] >= need { second }
+        else if above[3].max(below[3]) < 50. { [x,y,w,h] }
+        else if above[3] >= below[3] { above } else { below };
+    tooltip(ui,card,anchor,lines);
+}
+
 fn tooltip(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], anchor: [f64; 2], lines: &[String]) {
     if w < 40. || h < 26. || lines.is_empty() { return; }
     let width = (lines.iter().map(|s| ui.skin.width(s, 0)).fold(80_f32, f32::max) + 26.).min(w);
@@ -1937,6 +1957,24 @@ impl Surface<'_> {
     fn button_text(&mut self, label: &str, area: [f32; 4], active: bool) {
         crate::skin1900::button(self.fill, area, active, true);
         self.skin.tab_label(self.text, label, area, if active { palette().gold } else { palette().ivory });
+    }
+
+    fn market_section(&mut self, label: Words, area @ [x, y, w, h]: [f32; 4], active: bool) {
+        let p = palette();
+        self.fill.rect(x, y, w, h, if active { p.raised } else { p.shade });
+        self.fill.rect(x, y+h-2., w, 1., p.line);
+        if active {
+            match p.style {
+                crate::skin1900::Style::Staff => self.fill.rect(x+2., y+3., 3., h-6., p.gold),
+                crate::skin1900::Style::Walnut => {
+                    let cy = y + h * 0.5;
+                    self.fill.shape(&[[x+6.,cy-4.],[x+9.,cy],[x+6.,cy+4.],[x+3.,cy]],p.gold);
+                }
+                crate::skin1900::Style::Enamel => self.fill.rect(x+w*0.2, y+h-3., w*0.6, 2., p.gold),
+            }
+        }
+        let text = self.word(label);
+        self.skin.tab_label(self.text, text, area, if active { p.gold } else { p.muted });
     }
 
     fn pair(&mut self, label: Words, value: &str, [x, y, w, h]: [f32; 4]) {
@@ -2065,6 +2103,15 @@ fn option_number(count: Option<u64>) -> String { count.map(number).unwrap_or_els
 
 fn event_count(count: u64, observed_zero: bool) -> String {
     option_number((count > 0 || observed_zero).then_some(count))
+}
+
+fn industrial_share(count: usize, total: usize) -> String {
+    if total == 0 { return "—".into(); }
+    let raw = format!("{:.4}", count as f64 / total as f64 * 100.);
+    let pct = raw.trim_end_matches('0').trim_end_matches('.');
+    if count > 0 && pct == "0" { return "<0.0001%".into(); }
+    if count < total && pct == "100" { return ">99.9999%".into(); }
+    format!("{pct}%")
 }
 
 fn share(count: u64, total: u64) -> String {

@@ -177,7 +177,13 @@ fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>
         let label=[left+width*0.74,y,width*0.26-4.,19.];
         ui.fitted_right(&row.label,label,row.color);
     }
-    if let (Some(i),Some(p))=(hot,cursor) { tooltip(ui,[x,y,w,h],p,&rows[i].detail); }
+    if let (Some(i),Some(p))=(hot,cursor) {
+        if !pie && h >= 135. {
+            row_tooltip(ui,[x,y,w,h],top+i as f32*row_h,row_h,None,p,&rows[i].detail);
+        } else {
+            tooltip(ui,[x,y,w,h],p,&rows[i].detail);
+        }
+    }
 }
 
 impl Panel {
@@ -189,13 +195,14 @@ impl Panel {
             read.minute == world.clock().snapshot().total_minutes
                 && read.position == world.ledger().cash_book_position());
         let difference = reading.map(|read| read.difference);
-        let (label,ink,background)=match difference {
-            None=>(ui.word(("现金 —","Cash —")),palette().muted,palette().shade),
-            Some(0)=>(ui.word(("现金守恒","Cash balanced")),BALANCED,[14,61,43,255]),
-            Some(_)=>(ui.word(("现金告警","Cash alert")),[255,222,205,255],[155,24,28,255]),
+        let theme=palette();
+        let (label,ink,light)=match difference {
+            None=>(ui.word(("现金 —","Cash —")),theme.muted,theme.muted),
+            Some(0)=>(ui.word(("现金守恒","Cash balanced")),theme.ivory,theme.success),
+            Some(_)=>(ui.word(("现金告警","Cash alert")),theme.danger,theme.danger),
         };
-        ui.fill.rect(x,y,w,h,background);
-        let light=if difference.is_some_and(|v|v!=0) {[255,82,70,255]} else {ink};
+        ui.fill.rect(x,y,w,h,theme.shade);
+        ui.fill.rect(x,y+h-1.,w,1.,if difference.is_some_and(|v|v!=0) {theme.danger} else {theme.line});
         let points:[[f32;2];20]=std::array::from_fn(|i| {
             let a=TAU*i as f32/20.;
             [x+13.+6.*a.cos(),y+h*0.5+6.*a.sin()]
@@ -203,14 +210,14 @@ impl Panel {
         ui.fill.shape(&points,light);
         // Keep the amount, warning colour and type size fixed across the
         // handoff. Only the small annotation in its own slot changes.
-        let tag = (w * 0.20).min(39.);
+        let tag = (w * 0.24).min(46.);
         let top = y + (h - 18.) * 0.5;
         let amount=difference.map_or_else(String::new,|d|format!(" {} Fr",cash_number(d,false)));
         ui.market_note(&format!("{label}{amount}"),[x+23.,top,w-28.-tag,18.],ink);
         if !current && difference.is_some() {
             let last = ui.word(("上次","Last"));
-            let muted = if difference == Some(0) { [153,185,162,255] } else { [255,196,176,255] };
-            ui.skin.tab_label(ui.text,last,[x+w-tag-3.,y,tag,h],muted);
+            ui.fill.rect(x+w-tag-3.,y+3.,tag,h-6.,theme.raised);
+            ui.skin.tab_label(ui.text,last,[x+w-tag-3.,y,tag,h],theme.gold);
         }
     }
 
@@ -290,7 +297,7 @@ impl Panel {
                 let strike=ind.by_reason.iter().find(|(reason,_)|*reason==StopReason::Strike).map_or(0,|v|v.1);
                 let absent=if data.day==0 {ui.word(("未日结","No close"))} else {ui.word(("无日记录","No report"))};
                 cards(ui,[x,y+60.,w,50.],&[
-                    (("开工率","Operating"),if total==0 {absent.to_owned()} else {share(ind.operating as u64,total as u64)},TEAL),
+                    (("开工率","Operating"),if total==0 {absent.to_owned()} else {industrial_share(ind.operating,total)},TEAL),
                     (("罢工停产","On strike"),if total==0 {absent.to_owned()} else {strike.to_string()},ALERT),
                     (("未结破产案","Open insolvencies"),f.bankruptcies.to_string(),GOLD),
                     (("已完成并购","Acquisitions"),f.acquisitions.to_string(),BLUE)]);
@@ -298,7 +305,7 @@ impl Panel {
                 for (key,n,color) in [(("开工","Operating"),ind.operating,TEAL),(("停产","Stopped"),ind.stopped,ALERT)] {
                     if total==0 {break;}
                     let name=ui.word(key).to_string();
-                    let percent=share(n as u64,total as u64);
+                    let percent=industrial_share(n,total);
                     rows.push(Bar{name:name.clone(),metric:n as f64,label:number(n as u64),color,
                         detail:vec![name,format!("{n} / {total}   ·   {percent}")]});
                 }
@@ -451,14 +458,14 @@ impl Panel {
                     ui.market_note(ui.word(if self.details_open {
                         ("明细 0 行 · 当前范围没有压港或封锁节点","0 rows · No current congestion or blockade in this scope")
                     } else {
-                        ("当前范围暂无压港或封锁节点","No current congestion or blockade in this scope")
+                        ("当前范围无压港或封锁节点","No current congestion or blockade in this scope")
                     }),[x+12.,top+3.,w-24.,20.],palette().ivory);
                     if space>=50. {
-                        ui.market_note(ui.word(("本表只列有货物排队的港口和受封锁影响的线路端点。","Only queued ports and endpoints of blockaded routes are listed.")),
+                        ui.market_note(ui.word(("压港指货物排队的港口，封锁指受影响的线路端点。","Congestion counts queued ports. Blockades count affected route endpoints.")),
                             [x+12.,top+29.,w-24.,20.],palette().muted);
                     }
                     if space>=76. {
-                        ui.market_note(ui.word(("到达货位按全球上日汇总，本表没有分站到货明细。","Previous-day arrivals are global. There is no breakdown by station here.")),
+                        ui.market_note(ui.word(("到达货位为全球上日合计，暂无分站明细。","Previous-day arrivals are global. There is no breakdown by station here.")),
                             [x+12.,top+54.,w-24.,20.],palette().muted);
                     }
                     return;

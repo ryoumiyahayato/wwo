@@ -31,7 +31,7 @@ pub(super) enum Trend { Operating, Cash, Issued }
 impl Trend {
     fn label(self, row: &Reading) -> String {
         match self {
-            Self::Operating => format!("{:.4}%", row.operating as f64 / row.plants as f64 * 100.),
+            Self::Operating => industrial_share(row.operating, row.plants),
             Self::Cash => cash_number(row.net_cash, false),
             Self::Issued => cash_number(row.issued, false),
         }
@@ -660,7 +660,9 @@ impl Panel {
                 ui.fill.rect(if row.change<0 {origin-length}else{origin},top+8.,length,8.,ink);
                 ui.fitted_right(&cells[2],[x+w*0.73,top+3.,w*0.27-9.,20.],ink);
                 if let Some(p)=self.chart_cursor.filter(|&p|inside([x,top,w-7.,ROW_H],p)) {
-                    tip=Some((p,vec![row.name.clone(),format!("{} {denomination}",price(money.average(row.price))),
+                    let unit = world.macro_economy().commodity_info(&market.products[row.product]).map_or("", |v| v.2);
+                    tip=Some((p,top,vec![row.name.clone(),
+                        format!("{} {} {denomination}/{unit}",ui.word(("行情价","Quote")),price(money.average(row.price))),
                         format!("{} {}   ·   {} {}",ui.word(("较目录基价","vs catalogue")),cells[2],ui.word(("缺口","Gap")),cells[3])]));
                 }
             }
@@ -675,6 +677,13 @@ impl Panel {
             let thumb = (track * visible as f32 / rows.len() as f32).max(13.);
             ui.fill.rect(x + w - 4., y + ROW_H, 3., track, theme.line);
             ui.fill.rect(x + w - 4., y + ROW_H + (track - thumb) * first as f32 / limit as f32, 3., thumb, theme.gold);
+        }
+        if let Some((p,top,lines)) = tip {
+            let selected_top = selected.and_then(|i| i.checked_sub(first)).filter(|&i| i < visible)
+                .map(|i| y + (i + 1) as f32 * ROW_H);
+            // A short list can use the space over its own toolbar, never the price chart.
+            let start = if h < 210. { area[1] } else { y + ROW_H };
+            row_tooltip(ui,[x,start,w-7.,y+h-start],top,ROW_H,selected_top,p,&lines);
         }
         let Some(row) = selected.map(|i| &rows[i]) else { return; };
         let id = &market.products[row.product];
@@ -792,7 +801,6 @@ impl Panel {
                 return;
             }
         }
-        if let Some((p,lines))=tip { tooltip(ui,area,p,&lines); }
     }
 }
 
