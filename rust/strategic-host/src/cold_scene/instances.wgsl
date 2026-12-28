@@ -217,18 +217,18 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let bow=smoothstep(.39,.86,along);
         let stern=1.-smoothstep(-.88,-.30,along);
         let waterline=smoothstep(.08,.61,level);
-        let cabin=smoothstep(.56,.93,level);
+        let cabin=smoothstep(.70,1.01,level);
         let paint=lit/(1.+.48*max(lit.r,max(lit.g,lit.b)));
         // Keep the water contact dark. A cool upper sheer and a warmer
         // foredeck separate the bow from the short, shaded stern.
         let sheer=vec3f(.046,.077,.105)*(.31+.69*key+.48*bow);
         let hull=vec3f(.002,.004,.009)+waterline*(.20*paint+sheer)*(1.-.54*stern);
-        let teak=paint*(.61+.26*key-.41*stern)+vec3f(.53,.306,.115)*bow;
-        // Carry the aft shade across the existing cabin roof too. In plan
-        // view the narrow strips of exposed deck can be subpixel.
-        let enamel=paint*(.47+.20*key)+mix(vec3f(.14,.166,.19),vec3f(.39,.405,.41),sky);
-        let ivory=enamel*(vec3f(1.)-vec3f(.59,.49,.39)*stern+vec3f(.12,.056,0.)*bow);
-        shaded=mix(mix(hull,teak,sky),ivory,cabin);
+        let teak=paint*(.54+.22*key-.37*stern)+vec3f(.52,.257,.072)*bow;
+        // Separate the lit roof from the shaded promenade. Apply the
+        // longitudinal tint per fragment across the long cabin faces.
+        let wall=paint*(.25+.15*key)+vec3f(.053,.077,.10);
+        let roof=paint*(.44+.15*key)+vec3f(.33,.327,.29);
+        shaded=mix(mix(hull,teak,sky),mix(wall,roof,sky),cabin);
         // Retain the four original dark caps and oxide-red barrel faces.
         let funnel=smoothstep(1.39,1.67,level);
         let oxide=smoothstep(.033,.14,color.r-color.b);
@@ -415,16 +415,24 @@ fn solid(input: InstanceOut) -> @location(0) vec4f {
             // bases. Ordinary opaque faces and visible leaves bypass it.
             if input.tint<= -2. {
                 let along=input.height+2.;
-                // The outer funnel caps lie within 0.45 half-lengths.
-                // Start the fore and aft washes beyond them.
-                let bow=smoothstep(.45,.75,along);
-                let stern=1.-smoothstep(-.79,-.45,along);
-                // At 25.5 m/px a sample one pixel off centre is still
-                // only 0.58 half-beams across. Keep it on the light deck.
-                let side=smoothstep(.48,.88,abs(input.rgba.a)+.08*bow+.05*stern);
-                let fore=mix(vec3f(1.),vec3f(1.14,.83,.45),bow);
-                let deck=fore*mix(vec3f(1.),vec3f(.33,.44,.55),stern);
-                let finish=mix(deck,vec3f(.054,.075,.098),side);
+                let across=abs(input.rgba.a);
+                let bow=smoothstep(.12,.72,along);
+                let stern=1.-smoothstep(-.76,-.08,along);
+                // The four raked funnels meet the roof at local Z about
+                // -42, -12, 18 and 48 m. Soften their contact shade on
+                // the pale deck, leaving the red barrels and black caps.
+                let z=along*105.;
+                let station=clamp(round((z+42.)/30.),0.,3.);
+                let offset=vec2f((z+42.-30.*station)/8.,across*1.5);
+                let contact=1.-smoothstep(.16,1.06,dot(offset,offset));
+                let pale=smoothstep(.16,.44,input.rgba.g);
+                let fore=mix(vec3f(1.),vec3f(1.16,.70,.30),bow);
+                let deck=fore*mix(vec3f(1.),vec3f(.18,.31,.46),stern);
+                // A pixel from the centreline is already 0.58 half-beams
+                // across at the 2 km ruler. Keep a narrow dark gunwale.
+                let side=smoothstep(.34,.77,across+.10*bow+.08*stern);
+                let wash=mix(vec3f(1.),deck,max(pale,smoothstep(.48,.71,abs(along))));
+                let finish=mix(wash*(1.-.82*contact*pale),vec3f(.025,.046,.070),side);
                 let hull=vec4f(input.rgba.rgb*finish,-input.tint-2.);
                 return encode(InstanceOut(input.position,hull,1.,0.));
             }
