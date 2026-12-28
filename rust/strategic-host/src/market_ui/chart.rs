@@ -6,13 +6,13 @@ use crate::skin1900::palette;
 
 // Compare the same thousandths as the published stock labels. A positive
 // sub-milli observation is a bound, not a measured zero.
-fn stock_change(before:f64,after:f64)->Option<String> {
+fn stock_delta(before:f64,after:f64)->Option<i64> {
     let a=(before*1000.).floor() as i64;
     let b=(after*1000.).floor() as i64;
     if (a==0 && before>0.) || (b==0 && after>0.) {return None;}
-    if a==b {return Some("0".into());}
-    let sign=if b>a {"+"} else {"-"};
-    Some(format!("{sign}{}",format_quantity(b.checked_sub(a)?.checked_abs()?,1000)))
+    let delta=b.checked_sub(a)?;
+    delta.checked_abs()?;
+    Some(delta)
 }
 
 impl Display<'_> {
@@ -100,12 +100,13 @@ impl Display<'_> {
             match previous {
                 None=>skin.choose("无前次发布点","No earlier report").to_owned(),
                 Some(prev)=> {
-                    let change=stock_change(prev.value,current.value);
+                    let change=stock_delta(prev.value,current.value);
                     let basis=skin.choose("较前一可用发布点","vs previous report");
                     match change {
                         Some(delta)=>{
-                            let color=if delta=="0" {p.ivory} else if prev.value>current.value {p.warning} else {p.success};
-                            comparison=Some((format!("{delta} {unit}"),color));
+                            let (sign,color)=if delta==0 {("",p.ivory)} else if delta<0 {("-",p.warning)} else {("+",p.success)};
+                            let amount=if delta==0 {"0".into()} else {format_quantity(delta.abs(),1000)};
+                            comparison=Some((format!("{sign}{amount} {unit}"),color,delta));
                             basis.to_owned()
                         }
                         None=>format!("{basis} —"),
@@ -116,13 +117,21 @@ impl Display<'_> {
             format!("{} {}",skin.choose("较前次报价","vs prior"),change(v.change_bp))
         } else {skin.choose("历史报价","Earlier quote").to_owned()};
         let header=y+if compact {65.} else {74.};
-        if let Some((amount,color))=comparison {
+        if let Some((amount,color,delta))=comparison {
             // A small change can be less than a pixel on the zero-based plot.
             // Emphasize the signed reading, never exaggerate the slope.
             let font=if compact {0} else {1};
             let amount_width=(skin.width(&amount,font)+3.).min(w*0.27);
             let basis_width=(skin.width(&info,0)+2.).min(w*0.49-amount_width-8.);
-            let basis_x=x+w-amount_width-8.-basis_width;
+            let arrow=delta!=0 && current.value>0. &&
+                skin.width(&label,0)+basis_width+amount_width+31.<=w;
+            let basis_x=x+w-amount_width-8.-basis_width-if arrow {14.} else {0.};
+            if arrow {
+                let cx=x+w-amount_width-8.;
+                let cy=header+11.;
+                let dy=if delta>0 {-4.} else {4.};
+                m.shape(&[[cx-5.,cy-dy],[cx+5.,cy-dy],[cx,cy+dy]],color);
+            }
             self.ledger_text(t,&label,[x,header,basis_x-x-7.],p.ivory,false);
             self.ledger_text(t,&info,[basis_x,header,basis_width],p.muted,true);
             if compact {
@@ -155,13 +164,37 @@ impl Display<'_> {
                 m.line(point(pair[0]),point(pair[1]),2.,ink);
             }
         }
-        for s in &rows {
+        // Compare only with a strictly earlier received report, even at duplicate timestamps.
+        let mut previous=None;
+        for (i,s) in rows.iter().enumerate() {
             let [xx,yy]=point(s);
             let r=if current.minute==s.minute {5.} else {3.5};
             if current.minute==s.minute {
                 m.rect(xx-0.5,top,1.,bottom-top+8.,p.edge);
             }
-            m.shape(&[[xx-r,yy],[xx,yy-r],[xx+r,yy],[xx,yy+r]],ink);
+            if supply && i>0 && rows[i-1].minute<s.minute {
+                previous=Some(rows[i-1].value);
+            }
+            let delta=previous.filter(|_|s.value>0.).and_then(|before|stock_delta(before,s.value));
+            let tone=match delta {
+                Some(0)=>p.ivory,
+                Some(d) if d<0=>p.warning,
+                _=>ink,
+            };
+            m.shape(&[[xx-r,yy],[xx,yy-r],[xx+r,yy],[xx,yy+r]],tone);
+            // Attach a chevron to the diamond without extending the time axis.
+            // In dense runs leave room for the selected sample only.
+            if let Some(d)=delta.filter(|d|*d!=0) {
+                let clear=(i==0 || xx-point(rows[i-1])[0]>=11.)
+                    && rows.get(i+1).is_none_or(|next|point(next)[0]-xx>=11.);
+                let dir=if d>0 {-1.} else {1.};
+                let tip=yy+dir*(r+5.);
+                if (clear || current.minute==s.minute) && tip>=top-7. && tip<=bottom+6. {
+                    let base=tip-dir*4.;
+                    m.line([xx-r,base],[xx,tip],2.,tone);
+                    m.line([xx,tip],[xx+r,base],2.,tone);
+                }
+            }
         }
         let count=rows.len();
         let now=format!("{} {}",skin.choose("当前","Now"),stamp(v.minute));
