@@ -1686,7 +1686,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
                   slope:vec2f,h:f32,ridge:f32,valley:f32,mpp:f32,farm:f32,oil:bool,
                   paint_slope:vec2f,residency:f32,scan_light:f32,
                   bank_paint:vec3f,light_slope:vec2f,near_bend:f32,snow_light_frame:SheetLight,
-                  slope_match:f32)->StrataPaint {
+                  slope_match:f32,face_support:f32)->StrataPaint {
     let grade=length(slope);
     let site=habitat_at(ll,h,grade,land);
     let w=natural_weights(site,land,h);
@@ -1951,14 +1951,25 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let bank_tone=mix(ground_mix,olive,land.damp*(.10+.21*damp_light));
         substrate=mix(substrate,bank_tone,verge_share*(.77-.24*damp_light));
     }
+    let upland=smoothstep(1400.,3400.,h);
+    let highland=upland*residency*(1.-polar)*(1.-farm)*(1.-smoothstep(.01,.36,land.forest+land.urban));
+    let high_face=highland*smoothstep(.09,.37,grade);
+    // The regional bend is a height difference over a wider footprint.
+    // A short reversal can saturate it even with little net fall across
+    // the stencil. Keep more contrast where the slope carries through.
+    let mountain_side=highland*smoothstep(.062,.23,grade);
+    let regional_turn=mountain_side*(.38+.58*smoothstep(32.,136.,mpp))*(1.-.79*face_support);
+    let bend_gain=1.-.32*mountain_side-.63*regional_turn;
     let outcrop=smoothstep(.099,.47,grade+.04*drift)*smoothstep(270.,1590.,h);
     if outcrop>.001 {
         // Elevation controls exposure of rock. Keep its colour continuous
         // down a wall instead of repeating bands at fixed height intervals.
-        let stone_tone=.56*ridge+.76*country+.35*sweep+.49*drift;
+        // Leave the finer folds to the normal. Otherwise the rock
+        // pigment itself draws the same dark valley as the light pass.
+        let stone_tone=.56*ridge*bend_gain+.76*country+.35*sweep+.49*drift;
         let granite=mix(vec3f(.335,.347,.380),vec3f(.592,.558,.508),
             smoothstep(-.61,.60,stone_tone));
-        substrate=mix(substrate,granite,outcrop*.69);
+        substrate=mix(substrate,granite,outcrop*(.69-.27*regional_turn*(1.-land.bare)));
     }
     if farm>.001 {
         let tilled=field_parcels(ll,world,drift,mpp,mix(pasture,loam,.51),slope);
@@ -2001,7 +2012,8 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
             *(1.-.66*max(plants.x,earth_share)),oil);
         let clear_sand=loose*mineral_lay*(1.-rubble);
         let frost_fade=select(.32+.32*broken_edge,.79,oil);
-        material=mix(material,resolved,visible*grain*(1.-frost_fade*sheet)*(1.-.57*clear_sand));
+        let scan_gain=select(1.-.32*mountain_side*(1.-snow),1.,oil);
+        material=mix(material,resolved,visible*grain*scan_gain*(1.-frost_fade*sheet)*(1.-.57*clear_sand));
     }
     // One continuous detail scale crosses the dry bank. In oil the
     // broader variation leaves the bristle relief to the final pass.
@@ -2096,11 +2108,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     material=mix(material,covered,.91*floor_blend*(1.-.69*low_snow));
     // The final valley wash must not fill back in the shaded stand.
     material=mix(material,blanket,.54*low_snow*(1.-.92*sheltered_snow));
-    let upland=smoothstep(1400.,3400.,h);
     let alpine=close*upland;
-    let highland=upland*residency*(1.-polar)*(1.-farm)*(1.-smoothstep(.01,.36,land.forest+land.urban));
-    let high_face=highland*smoothstep(.09,.37,grade);
-    let sharp=alpine*smoothstep(.015,.54,abs(lit_ridge));
+    let face_bend=lit_ridge*bend_gain;
+    let sharp=alpine*smoothstep(.015,.54,abs(face_bend));
     let lit_slope=mix(light_slope,snow_light_frame.normal_slope,weak_sheet);
     let normal=normalize(vec3f(-lit_slope*(1.35+.78*sharp),1.));
     let light=dot(normal,LANDSCAPE_SUN)-LANDSCAPE_SUN.z;
@@ -2108,16 +2118,18 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Roll the back slope into skylight before the floor clips adjacent
     // normals to one tone. Keep the sunlit face and the texture relief.
     let back_slope=terrain*smoothstep(.023,.174,-light);
-    let direct=1.+light*.86+lit_ridge*.162;
+    let direct=1.+light*(.86-.34*regional_turn)+face_bend*.162;
     let deficit=max(0.,.93-direct);
     let diffuse=direct+back_slope*deficit*deficit/(.47+deficit);
     // Fine and grit already modulate the stone colour. Reduce their
     // second impression in the diffuse pass only, after snow retention.
-    let grain_gain=select(1.-.61*dry_face,1.,oil);
+    let grain_gain=select((1.-.61*dry_face)*(1.-.45*mountain_side*(1.-snow)),1.,oil);
     // Bare walls above the snowline may retain no snow. Their direct
     // light can run below the diffuse floor over an entire shaded face.
     // Compress both extremes before clipping, keeping the normal's sign.
-    let wall=high_face*(1.-snow);
+    // Carry part of the same rolloff through retained snow on the
+    // steep face. Level snow keeps its original diffuse response.
+    let wall=high_face*(1.-.57*snow);
     let wall_light=1.+(direct-1.)/(1.+abs(direct-1.)*select(1.57,2.14,direct>1.));
     let shading=clamp(mix(diffuse,wall_light,wall)+texture_relief*grain_gain*(1.-.56*high_face),
         .54,1.31-.206*snow);
@@ -2134,7 +2146,10 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // taken from the same footprint. Roll off deep shade before adding
     // contrast. On level ground there is no extra relief.
     let incline=smoothstep(.013,.14,length(paint_slope));
-    let facet_light=clamp(sunward*.53+ridge*.17,-.19,.22);
+    // The pasture light reaches its limit on moderate slopes. On a
+    // mountain wall use the unsaturated aspect to separate steepness
+    // within the shade, without repeating a dark line at each bend.
+    let facet_light=clamp(mix(sunward*.53,.36*exposure,mountain_side)+ridge*bend_gain*.17,-.19,.22);
     let relief_gain=terrain*incline*smoothstep(.51,.87,shading);
     // A continuous, low-angle measurement survives on dry plains.
     // At low grades the broad pigment must not substitute for a normal.
@@ -2146,7 +2161,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Separate the two sides of an alpine ridge. The high part of the
     // curve rolls off before the snow clips. Keep flat ice out of it.
     let snow_face=snow*residency*(1.-land.forest)*(1.-farm)*smoothstep(.032,.23,grade);
-    let split=clamp(.89*light+.35*lit_ridge+.18*near_bend,-.36,.36);
+    let split=clamp(.89*light+.35*face_bend+.18*near_bend*bend_gain,-.36,.36);
     let facets=smoothstep(-.29,.29,split)-.5;
     // Use the measured turn into shade on gently rolling snow before
     // the steep-face term takes over. Leave level ice sheets untouched.
@@ -2158,7 +2173,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         +dry_light*select(.57-.04*site.desert,1.,oil)+snow_light;
     // A dark facet and a restored hollow describe the same face. Retain
     // their order without imposing a second full shadow on the scan.
-    let secondary=.085*sharp*lit_ridge+restored+relief_light;
+    let secondary=.085*sharp*face_bend+restored+relief_light*(1.-.64*regional_turn);
     let shared_loss=max(0.,-secondary-.024);
     let coupled=max(0.,-sunward);
     let recovered=terrain*shared_loss*coupled/(.21+coupled);
@@ -2443,8 +2458,12 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let agreement=dot(slope/weight,paint_grade)/max(.0001,grade*local_grade);
         let slope_match=smoothstep(.032,.074,min(grade,local_grade))
             *(1.-smoothstep(.22,.43,max(grade,local_grade)))*smoothstep(.22,.86,agreement);
+        // Unlike the dry-scrub cut, broad face support persists on a
+        // steep wall. Where the near stencil fades, only the wider
+        // measured grade is available to distinguish a sustained face.
+        let face_support=smoothstep(.11,.52,grade)*mix(1.,smoothstep(.12,.87,agreement),near);
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,valley,mpp,
-            farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match);
+            farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
         if polar_cap {tilt=mix(tilt,sheet.tilt,strata.weak_sheet*strata_gain);}
         ground=mix(motif,strata.color,strata_gain);
