@@ -229,16 +229,18 @@ impl Display<'_> {
         let en=skin.english();
         let catalog=v.content=="goods";
         let list=if catalog {&v.catalog} else {&v.book};
-        let header=if catalog {
+        let (offset,footer,pitch)=book_layout(h,catalog);
+        let header=if catalog && list.is_empty() {y+32.} else {y+offset-27.};
+        if catalog {
             let span=(w+5.)/GOODS_GROUPS.len() as f32;
             for (i,(key,label)) in GOODS_GROUPS.into_iter().enumerate() {
                 let label=if en {["All","Staples","Industrial inputs","Other goods"][i]} else {label};
-                self.market_tab(m,t,hits,[x+i as f32*span,y,span-5.,26.],label,command("goods_group",i),v.goods_group==key);
+                self.market_tab(m,t,hits,[x+i as f32*span,header-32.,span-5.,26.],label,command("goods_group",i),v.goods_group==key);
             }
-            y+32.
-        } else {y};
+        }
         let money=currency(&v.polity);
-        let price=format!("{} · {}",skin.choose("报价","Unit price"),if en {money.symbol} else {money.name});
+        let price=if catalog && en && w<600. {format!("Unit price {}",money.symbol)}
+            else {format!("{} · {}",skin.choose("报价","Unit price"),if en {money.symbol} else {money.name})};
         let cols=if en {[0.,0.298,0.439,0.636,0.758,1.]} else {[0.,0.285,0.435,0.613,0.754,1.]};
         let usable=w-18.;
         let column=|i:usize| {
@@ -253,7 +255,6 @@ impl Display<'_> {
             self.ledger_text(t,label,[left,header+2.,width],p.muted,i>=2);
         }
         let start=header+27.;
-        let pitch=if h>=295. {33.} else {29.};
         let visible=book_page_size(h,catalog);
         let quotes=v.content=="quotes";
         let last=if quotes {list.len().saturating_sub(1)} else {list.len().saturating_sub(visible)};
@@ -322,7 +323,7 @@ impl Display<'_> {
             m.rect(track[0],track[1],track[2],track[3],p.shade);
             m.rect(thumb[0]+3.,thumb[1],thumb[2]-6.,thumb[3],p.gold);
         }
-        let footer=y+h-30.;
+        let footer=y+footer;
         rule(m,x,footer-4.,w);
         let range=format!("{} – {end} / {}",first+1,list.len());
         self.ledger_text(t,&range,[x,footer+4.,w*0.23],p.ivory,false);

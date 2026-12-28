@@ -511,10 +511,17 @@ impl Display<'_> {
     }
 }
 
-pub(crate) fn book_page_size(h:f32,catalog:bool)->usize {
-    let headers=if catalog {59.} else {27.};
+// Keep catalogue paging and wheel limits on the same row interval as the panel.
+fn book_layout(h:f32,catalog:bool)->(f32,f32,f32) {
     let pitch=if h>=295. {33.} else {29.};
-    (((h-headers-35.)/pitch) as usize).max(1)
+    let (lift,drop)=if catalog && h<295. {(10.,6.)} else {(0.,0.)};
+    let start=if catalog {59.-lift} else {27.};
+    (start,h-30.+drop,pitch)
+}
+
+pub(crate) fn book_page_size(h:f32,catalog:bool)->usize {
+    let (start,footer,pitch)=book_layout(h,catalog);
+    (((footer-start-5.)/pitch) as usize).max(1)
 }
 
 // Translate a catalogue unit as a whole, before composing prices or quantities.
