@@ -599,9 +599,9 @@ fn oil_unit(v: vec3f) -> vec3f {
 // brush.x is canopy, y is exposed mineral, z is water. Work in a tangent
 // frame at every point. Both sides of a tile or longitude seam see the
 // same daubs and the same pair of neighbouring physical brush sizes.
-// Ground carries the grass and scrub fractions, plus a switch for land
-// paint. Water and sea ice use their original swell and crest profiles.
-fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec3f, mineral:vec2f) -> OilMark {
+// Ground carries grass, scrub, the land switch and resolved dry terrain.
+// Water and sea ice use their original swell and crest profiles.
+fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4f, mineral:vec2f) -> OilMark {
     let latitude_support = length(world.xz);
     let east = oil_unit(vec3f(world.z,0.,-world.x));
     let north = cross(world,east);
@@ -634,6 +634,9 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec3
     // A short bevel cuts rock. Drag a longer, flatter brush through sand.
     let rock=mineral.x;
     let sand=mineral.y;
+    let facet=mountain*ground.w;
+    let tuft=brush.x*ground.w*(1.-.65*mountain);
+    let lay=low_mat*ground.w;
     let reach=length_scale+sea*.166-low*(.105-.081*brush.x)-.048*grass-.21*scrub
         +.26*sand-.13*rock;
     let breadth=width-sea*.019+low*(.128-.115*brush.x)+.026*grass+.076*scrub
@@ -666,18 +669,21 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec3
         // load falls down-slope, while woodland takes short changes of hand.
         // Project onto the bevel without flipping the heel and tip when
         // the contour crosses perpendicular to the original stroke.
-        // Alternate along-contour cuts with downhill pulls on bare faces.
-        // Keep a stable choice per cell as the view turns or the LOD fades.
-        let downhill=rock*mountain*smoothstep(.33,.62,jitter.z);
+        // A short cut follows the contour. A longer stroke carries paint
+        // downhill, even where grass or shrubs cover a steep face.
+        let draw=smoothstep(.42,.59,jitter.z);
+        let downhill=mix(rock*mountain*smoothstep(.33,.62,jitter.z),mountain*draw,ground.w);
         let bevel=mix(contour+downslope*(.39*brush.y+.53*bias+.41*gust),
             downslope+contour*(.28*bias),downhill);
         let tangent=oil_unit(plains*(1.-.82*mountain)+bevel*(mountain*dot(bevel,plains)));
         let side = oil_unit(cross(world,tangent));
         // Reuse the cell's fixed phase for a loaded heel or a thin tip,
         // independent of the frame and the direction of camera motion.
-        let along=dot(delta,tangent)/(reach*(.59+.82*jitter.z));
-        let bend=(along*along-.2)*(.16*eddy+.048*bias)*pull;
-        let across=dot(delta,side)/(breadth*(.56+.88*jitter.x))+bend;
+        let span=1.+facet*(.61*draw-.22)+lay*(jitter.y-.34)-.26*tuft;
+        let width_scale=1.+facet*(.21-.34*draw)+.18*tuft-.13*lay;
+        let along=dot(delta,tangent)/(reach*(.59+.82*jitter.z)*span);
+        let bend=(along*along-.2)*(.16*eddy+.048*bias)*pull*(1.-.68*facet);
+        let across=dot(delta,side)/(breadth*(.56+.88*jitter.x)*width_scale)+bend;
         let depth=dot(delta,world)/.76;
         let drag=sin(across*(4.3+4.7*jitter.y)+.64*along+bias*4.);
         let load=mix(-1.,1.,landscape_random(key+157u));
@@ -694,13 +700,13 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec3
             let incision=abs(across+.31*load-.14*along)+.55*abs(along+.47*load);
             let notch=1.-smoothstep(.09,.45,incision);
             let tooth=mix(smoothstep(.31,.94,drag),notch,max(low_mat,.69*rock))*(1.-.83*sand);
-            let rake=(jitter.y-.5)*1.46;
+            let rake=(jitter.y-.5)*(1.46+.88*facet-.72*lay);
             let end=along+across*rake+(.09-.061*mountain+.19*rock)*tooth;
             let tip=smoothstep(-.35,.94,end);
             let edge=across*(1.+along*(jitter.x-.47)*1.1+tip*(.56*sand+.24*rock))
                 +.061*drag*(1.-low_mat)*(1.-sand);
             let shape=abs(vec2f(end,edge));
-            let blade=max(shape.x,shape.y)+(.22+.19*scrub-.15*mountain)*min(shape.x,shape.y);
+            let blade=max(shape.x,shape.y)+(.22+.19*scrub-.15*mountain+.23*tuft)*min(shape.x,shape.y);
             rim=blade+.35*depth*depth;
             // Keep the highlight on a broken leading edge, not on the
             // entire perimeter. The broad plane carries the pigment.
@@ -711,6 +717,11 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec3
             pressure=load*(1.19+.23*face-.36*low_mat+(.38-tip)*(.72*sand+.43*rock))
                 +furrow+.19*along+.25*cut;
             rise=vec2f(.21*along+cut,(face-.5)*(.52+.84*thick)+furrow+.38*cut*rake);
+            // A broad, loaded heel breaks into a dry tip. Across a slope
+            // the two planes of a stroke meet along an offset fold.
+            let fold=smoothstep(-.24,.21,across+.36*load+.13*along)-.5;
+            pressure+=lay*(.53*load*(1.-tip)-.32*tooth)+facet*(.37*fold+.30*cut);
+            rise+=vec2f(.57*tuft*along,.86*facet*fold+.44*tuft*across);
         } else {
             let shape=vec2f(along*(1.+.085*drag),across*(1.+.18*along));
             let squarish=max(abs(shape.x),abs(shape.y));
@@ -734,7 +745,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec3
     return OilMark(stroke_sum/total,ridge/max(1.,length(ridge)));
 }
 
-fn oil_surface_mark(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec3f, mineral:vec2f) -> OilMark {
+fn oil_surface_mark(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4f, mineral:vec2f) -> OilMark {
     // The chart supplies the sphere normal. Only adjacent, fixed grids blend.
     var footprints = array<f32,8>(25.5,62.5,200.,625.,2000.,6250.,18000.,48000.);
     var periods = array<f32,8>(515.,1280.,3960.,12100.,37400.,114000.,288000.,768000.);
@@ -745,12 +756,16 @@ fn oil_surface_mark(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec3
     let lod_weight=oil_s(footprints[i],footprints[i+1u],m);
     if lod_weight<=0. {return fine;}
     let coarse=oil_lattice(world,slope,periods[i+1u],brush,ground,mineral);
-    let ridge=mix(fine.ridge,coarse.ridge,lod_weight);
-    return OilMark(mix(fine.stroke,coarse.stroke,lod_weight),ridge/max(1.,length(ridge)));
+    // Let a loaded stroke survive the handoff instead of averaging its
+    // heel with empty canvas. The two endpoints stay exactly on their LOD.
+    let pull=clamp(abs(coarse.stroke)-abs(fine.stroke),-.8,.8);
+    let t=lod_weight+ground.w*lod_weight*(1.-lod_weight)*pull;
+    let ridge=mix(fine.ridge,coarse.ridge,t);
+    return OilMark(mix(fine.stroke,coarse.stroke,t),ridge/max(1.,length(ridge)));
 }
 
 fn oil_mark(world:vec3f, slope:vec2f, m:f32, brush:vec3f) -> OilMark {
-    return oil_surface_mark(world,slope,m,brush,vec3f(0.),vec2f(0.));
+    return oil_surface_mark(world,slope,m,brush,vec4f(0.),vec2f(0.));
 }
 
 fn oil_overlay_gain(mpp: f32) -> f32 {
@@ -803,7 +818,7 @@ fn oil_macro(base: vec3f, world: vec3f, water: f32, mpp: f32, theme: MapThemePar
     let flat = vec2f(0.);
     let canopy=smoothstep(.018,.119,base.g-base.r)*(1.-smoothstep(.27,.52,base.g));
     let brush=vec3f(canopy,smoothstep(.52,.81,base.b),0.);
-    let mark=oil_surface_mark(world,flat,m,brush,vec3f(0.,0.,1.),vec2f(0.));
+    let mark=oil_surface_mark(world,flat,m,brush,vec4f(0.,0.,1.,0.),vec2f(0.));
     let paint = oil_paint(base,flat,mark,oil_zoom_weights(m),
         brush,oil_overlay_gain(mpp),theme);
     let drift=ground_field(world.zxy*(EARTH/max(4930.,mpp*84.)));
@@ -1354,11 +1369,12 @@ struct StrataPaint {
     color:vec3f,
     sheet:f32,
     mineral:vec2f,
+    terrain:f32,
 };
 
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
                   slope:vec2f,h:f32,ridge:f32,valley:f32,mpp:f32,farm:f32,oil:bool,
-                  unresolved_east:f32,paint_slope:vec2f,detail_gain:f32,scan_light:f32)->StrataPaint {
+                  unresolved_east:f32,paint_slope:vec2f,residency:f32,scan_light:f32)->StrataPaint {
     let grade=length(slope);
     let site=habitat_at(ll,h,grade,land);
     let w=natural_weights(site,land,h);
@@ -1444,6 +1460,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let snow=max(ice,smoothstep(site.snowline-230.,site.snowline+205.,line))*retain;
     farm_site.y=snow;
     let polar=smoothstep(59.,70.,abs(ll.y))*(1.-site.heat);
+    let detail_gain=residency*(1.-smoothstep(80.,125.,mpp));
+    let terrain=residency*(1.-farm)*(1.-polar)*(1.-smoothstep(.01,.22,max(snow,ice)))
+        *(1.-smoothstep(.02,.44,land.urban));
     let dry_detail=detail_gain*(1.-farm)*(1.-polar)*(1.-smoothstep(.01,.22,max(snow,ice)))
         *(1.-smoothstep(.02,.44,land.urban+land.damp));
     let loose=site.desert*site.sand;
@@ -1545,6 +1564,29 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let grain=select(1.,1.-.39*plain*(1.-.58*land.regional),oil);
         material=mix(material,resolved,visible*grain*(1.-.79*sheet));
     }
+    // Share the seasonal ground colour across a stand's openings. The
+    // measured forest share and the placement of individual trees stay put.
+    // Use the existing stand pattern for closure and the shorter ground
+    // wavelengths for coherent clumps of sunlit leaves and shaded gaps.
+    let woods=resolved_stand*smoothstep(.03,.72,w.upland.y);
+    let cluster=smoothstep(-.26,.36,fine+.36*grit+.31*drift+.22*(stand_edge-.5));
+    let closure=crown_mass*(.64+.36*cluster);
+    let opening=(1.-closure)*(.21+.23*flatland+.15*fringe)*(1.-.68*land.regional);
+    let floor_light=mix(understory,herb,.38)+vec3f(.038,.042,.021)*(cluster-.5);
+    let leaves=vec3f(.137,.144,.063)*cluster*(.42+.63*shoulder)
+        -vec3f(.061,.062,.018)*(1.-cluster);
+    material+=terrain*woods*(opening*(floor_light-material)+leaves*(.31+.69*closure));
+
+    // A dry swath picks up warm straw. Damp ground takes a cooler, darker
+    // layer. Keep these broad changes continuous through low cover and
+    // reduce their strength where the short, scanned texture is visible.
+    let grassland=flatland*clamp(land.grass+.81*land.shrub+.36*land.damp,0.,1.);
+    let moisture=clamp(.64*wet+.36*site.moisture+.43*riparian,0.,1.);
+    let sunward=clamp(-dot(paint_slope,LANDSCAPE_SUN.xy)*4.,-.39,.39);
+    let light_patch=smoothstep(-.26,.36,.68*drift+.51*sweep+.19*fine+sunward);
+    let stems=mix(vec3f(.139,.093,.028),vec3f(.062,.093,.034),moisture);
+    let roots=mix(vec3f(.043,.042,.019),vec3f(.086,.071,.013),moisture);
+    material+=terrain*grassland*mix(-roots,stems,light_patch)*select(.66-.13*visible,.86,oil);
     // Where the field layer fades out, mixing separately shaded woodland
     // into each mixed urban texel draws a dark rim around every cell.
     // Join the two surfaces after the fine-grained pass. Keep mapped
@@ -1573,9 +1615,17 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let relief=clamp(.13*ridge+.16*aspect,-.11,.11);
     let restored=select(dry_detail*.87*(1.-w.soil)*scan_light
         +relief*(mineral.x+.31*mineral.y),0.,oil);
-    let lit=material*(shading+.085*sharp*ridge+restored)*mix(vec3f(1.),vec3f(.86,.979,1.17),sky_fill);
+    // Face light comes from the DEM normal, with crest and hollow relief
+    // taken from the same footprint. Roll off deep shade before adding
+    // contrast. On level ground there is no extra relief.
+    let incline=smoothstep(.013,.14,length(paint_slope));
+    let facet_light=clamp(sunward*.53+ridge*.17,-.19,.22);
+    let relief_gain=terrain*incline*smoothstep(.51,.87,shading);
+    let relief_light=relief_gain*facet_light*select(1.,.43,oil);
+    let lit=material*(shading+.085*sharp*ridge+restored+relief_light)
+        *mix(vec3f(1.),vec3f(.86,.979,1.17),sky_fill);
     let detail=vec3f(.13,.142,.154)*spec-vec3f(.068,.053,.038);
-    return StrataPaint(clamp(lit+frost*detail,vec3f(0.),vec3f(.984)),sheet,mineral);
+    return StrataPaint(clamp(lit+frost*detail,vec3f(0.),vec3f(.984)),sheet,mineral,terrain);
 }
 
 // Ground colour and cold forest placement share the field mask.
@@ -1691,6 +1741,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var ground=motif;
     var ice_plane=0.;
     var bare_paint=vec2f(0.);
+    var terrain=0.;
     let tilt=mix(slope/weight,form.xy,near)*ground_gain;
     if view.road_layer.x!=4u && mpp<1250. {
         let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
@@ -1703,7 +1754,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             unresolved_east=(1.-smoothstep(.014,.095,latitude_support))
                 *(1.-smoothstep(0.,mpp,east_reach*latitude_support/weight));
         }
-        let local=select(0.,detailed/weight*(1.-smoothstep(80.,125.,mpp)),
+        let local=select(0.,detailed/weight*(1.-smoothstep(250.,580.,mpp)),
             view.settings.y<.5 && water<=.001);
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,valley,mpp,
             farm,oil,unresolved_east,tilt,local,scan_light);
@@ -1711,6 +1762,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         ground=mix(motif,strata.color,strata_gain);
         ice_plane=strata.sheet*strata_gain;
         bare_paint=strata.mineral*strata_gain;
+        terrain=strata.terrain*strata_gain;
     }
     if mpp<145. {
         let suitable=(1.-smoothstep(.04,.135+valley*.04,grade))
@@ -1729,7 +1781,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let low_cover=clamp(vec2f(cover.grass,cover.shrub),vec2f(0.),vec2f(1.))
             *(1.-farm)*(1.-mineral);
         let meadow=clamp(low_cover.x+low_cover.y,0.,1.)*(1.-smoothstep(.03,.13,grade));
-        let mark=oil_surface_mark(world,tilt,mpp,brush,vec3f(low_cover,1.),bare_paint);
+        let mark=oil_surface_mark(world,tilt,mpp,brush,vec4f(low_cover,1.,terrain),bare_paint);
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
         // Lay the impasto in grouped passes, leaving broad planes between
         // them. Keep the cut of a steep face strong all the way to its crest.
@@ -1762,7 +1814,17 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let low_paint=vec3f(.033,.022,-.009)*low_cover.x+vec3f(.020,.034,.012)*low_cover.y;
         let mineral_paint=vec3f(.062,.025,-.014)*bare_paint.x+vec3f(.041,.048,.029)*bare_paint.y;
         let broad=(vec3f(.062,.046,.023)+low_paint+mineral_paint)*stroke+vec3f(.019,.016,.010)*lip;
-        var color=mix(lit,paint,load*laid)+broad*ground_gain*load*(1.-.52*ice_plane);
+        // Keep loaded strokes distinct inside a broad plain. The pressure
+        // groups leave space between them; the ridge catches only the
+        // directional light on the raised face of the brush.
+        let fill=max(meadow,canopy)*(1.-face);
+        let passage=terrain*(.18+.62*group)*fill;
+        let pigment=laid+(1.-laid)*passage;
+        let lift=clamp(dot(mark.ridge,LANDSCAPE_SUN.xy),-.48,.51);
+        let shoulder=vec3f(.087,.079,.051)*(lift+.34*mark.stroke)*face;
+        let daub=mix(vec3f(.076,.059,.019),vec3f(.043,.072,.025),canopy)*mark.stroke*fill;
+        let impasto=(shoulder+daub)*terrain*(.18+.82*group);
+        var color=mix(lit,paint,load*pigment)+load*(broad*ground_gain*(1.-.52*ice_plane)+impasto);
         // Leave headroom for the subsequent paper and daylight passes.
         // Roll the brightest paint off together to retain the snow's hue.
         let snow_load=max(ice_plane,farm_site.y*ground_gain*smoothstep(59.,70.,abs(ll.y)));
@@ -2245,6 +2307,22 @@ fn landscape_vertex(
     let bark = vec3f(.184,.154,.111)+vec3f(.047)*(hue-.5);
     var color = clamp(select((foliage+pigment+canopy_light)*mix(1.,tone,.70),bark,trunk)*light,
         vec3f(0.),vec3f(1.));
+    if stand && !trunk && view.settings.y<.5 {
+        // At this scale a grove stands for many crowns. Its flattened
+        // ground footprint would otherwise light the whole top uniformly.
+        // Keep its actual aspect, adding the rounded local crown normal.
+        let cap=dot(rotate*normal.xy,LANDSCAPE_SUN.xy)+normal.z*LANDSCAPE_SUN.z;
+        let face=mix(sunlight,cap,select(.42,.72,grove));
+        let oil=clamp(1.-view.settings.w,0.,1.);
+        let high=mix(clamp(face,0.,1.),smoothstep(.26,.86,face),oil);
+        let lower=select(1.,.28,understory);
+        let warm=vec3f(.154,.124,.032)*high*lower;
+        let shade=vec3f(.062,.067,.028)*(1.-high*lower);
+        let seasonal=(1.-tropical)*select(1.,.23,kind==1u);
+        let autumn=1.-smoothstep(.12,.95,abs(local_season(ll.y)-2.));
+        let leaf=vec3f(.083,-.032,-.047)*(autumn*seasonal);
+        color=clamp(color+warm-shade+leaf-vec3f(.012,.007,.039),vec3f(0.),vec3f(1.));
+    }
     if farm {
         let slate = field_region(ll,vec2f(-5.,54.),vec2f(13.,7.));
         let roof = mix(vec3f(.438,.334,.270),vec3f(.310,.342,.345),slate)+pigment;
