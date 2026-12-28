@@ -55,9 +55,10 @@ fn vs(@builtin(vertex_index) vertex:u32,
     if origin.w<0. && x.w== -4. && vertex<658u {
         return InstanceOut(vec4f(0.,0.,2.,1.),vec4f(0.),origin.w,0.);
     }
-    // SERVICE_HULL is a live tint only. Static swatches use negative profile indices.
-    let service_hull = raw_x.w > 0. && origin.w == 2.;
-    let district = origin.w > 1. && !service_hull;
+    // Live finishes occupy the origin tint only on moving rows. Static
+    // city swatches are looked up with a negative profile index.
+    let service = raw_x.w > 0. && origin.w >= 2. && origin.w <= 4.;
+    let district = origin.w > 1. && !service;
     let grove = origin.w < 0.;
     let wild=grove && raw_x.w> -16.;
     let forest_coat=select(0.,floor(z.w*.5),wild);
@@ -183,7 +184,47 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let sky=mix(bounce,vec3f(.065,.084,.096),cover);
         shaded=mix(lit,(frosted+sky)*crown_light,canopy);
     }
-    if service_hull {
+    if service && origin.w == 4. {
+        // ocean_liner_1900: local +Z is the pointed bow. Shade the long
+        // foredeck and the short afterdeck differently even in plan view.
+        let along=p.z/max(.01,z.w);
+        let level=height/max(.01,x.w);
+        let sky=smoothstep(.16,.81,normal.y);
+        let key=smoothstep(-.36,.84,sun);
+        let bow=smoothstep(.59,.97,along);
+        let stern=1.-smoothstep(-.98,-.62,along);
+        let waterline=smoothstep(.0,.49,level);
+        let cabin=smoothstep(.61,.99,level);
+        let paint=lit/(1.+.48*max(lit.r,max(lit.g,lit.b)));
+        let hull=vec3f(.005,.009,.016)+waterline*(.31*paint+vec3f(.018,.029,.045)*key);
+        let teak=paint*(.75+.30*key-.32*stern)+vec3f(.20,.147,.081)*bow;
+        let ivory=paint*(.68+.22*key)+vec3f(.29,.31,.32)*(.43+.57*sky);
+        shaded=mix(mix(hull,teak,sky),ivory,cabin);
+        // Retain the four original dark caps and oxide-red barrel faces.
+        let funnel=smoothstep(1.43,1.76,level);
+        let oxide=smoothstep(.025,.16,color.r-color.b);
+        let barrel=vec3f(.53,.098,.035)*(.63+.37*key)+.40*paint;
+        shaded=mix(shaded,mix(vec3f(.009,.011,.015),barrel,oxide),funnel);
+    } else if service && origin.w == 3. {
+        // unit_steam_train has two slate roofs aft of the tender, with
+        // a copper-coloured cab and the boiler at the positive Z end.
+        let sky=smoothstep(.19,.82,normal.y);
+        let key=smoothstep(-.39,.86,sun);
+        let body=smoothstep(.41,.68,height);
+        let roof=sky*smoothstep(1.55,1.78,height);
+        let car=1.-smoothstep(.20,.33,p.z);
+        let engine=smoothstep(2.59,2.79,p.z);
+        let boiler=smoothstep(4.04,4.39,p.z);
+        let slate=vec3f(.129,.184,.235)*(.52+.58*key);
+        let coach=mix(lit*vec3f(1.35,1.04,.83),slate+.42*lit,roof);
+        let coal=vec3f(.009,.012,.016)+.29*lit;
+        let copper=lit*vec3f(1.51,1.15,.89)+vec3f(.18,.061,.026)*roof;
+        let brass=smoothstep(.06,.25,color.r-color.b);
+        let iron=lit*(.78+.36*key)+vec3f(.049,.071,.09)*sky;
+        let nose=iron+vec3f(.42,.21,.043)*brass*(.55+.45*key);
+        let train=mix(mix(coal,coach,car),mix(copper,nose,boiler),engine);
+        shaded=mix(.50*lit,train,body);
+    } else if service {
         // The waterline sits at local Y zero. Keep a dark side under
         // the promenade even where the deck spans just a few pixels.
         let level=height/max(.01,x.w);
@@ -244,7 +285,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         shaded = pow(coat*shoulder,vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
-    return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture || service_hull),height);
+    return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture || service),height);
 }
 
 // Interpolate in linear space before encoding for the UNORM map surface.

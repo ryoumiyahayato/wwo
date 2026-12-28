@@ -561,6 +561,7 @@ pub(crate) struct Scene {
     supercities: BTreeMap<GpuMeshId, String>,
     clock: Clock,
     traffic: traffic::Traffic,
+    service_liner: GpuMeshId,
     fleet: consignments::Fleet,
     opaque: wgpu::RenderPipeline,
     wake: wgpu::RenderPipeline,
@@ -766,6 +767,7 @@ impl Scene {
             site_indices,
             heritage,
             traffic,
+            service_liner: catalog.get("ocean_liner_1900")?.id,
             fleet: consignments::Fleet::read(&catalog)?,
             landmarks: plan
                 .landmarks
@@ -878,7 +880,7 @@ impl Scene {
             return;
         }
         let buckets = &mut self.buckets;
-        let mut stage = |pose: Pose, fixed_id: Option<usize>| {
+        let mut stage = |pose: Pose, fixed_id: Option<usize>, service: bool| {
             let stationary = fixed_id.is_some();
             if let Some(matrix) = view.matrix(pose) {
                 if stationary
@@ -907,6 +909,15 @@ impl Scene {
                         row.0[0][3] = -16. - index as f32;
                         row.0[2][3] = finish;
                         row.0[3][3] = load;
+                    } else if service {
+                        // Only the scheduled models use these live finishes.
+                        // Keep the stock locomotive transform and the hull's
+                        // own wake, even when a consignment shares a mesh.
+                        if pose.pigment == LOCOMOTIVE {
+                            row.0[3][3] = 3.;
+                        } else if pose.asset.id == self.service_liner {
+                            row.0[3][3] = 4.;
+                        }
                     }
                     batch.push(row);
                 };
@@ -916,28 +927,28 @@ impl Scene {
         let mut start = 0;
         if !mode.landmarks() {
             for &index in &self.heritage {
-                for i in start..index { stage(self.fixed[i], Some(i)); }
+                for i in start..index { stage(self.fixed[i], Some(i), false); }
                 start = index + 1;
             }
         }
-        for i in start..self.fixed.len() { stage(self.fixed[i], Some(i)); }
+        for i in start..self.fixed.len() { stage(self.fixed[i], Some(i), false); }
         let near_cargo = match mode {
             crate::ui::Mode::Economic => camera.mpp <= consignments::HANDOFF,
             crate::ui::Mode::Political => camera.mpp < consignments::POLITICAL_MAX,
             _ => false,
         };
         if let Some(snapshot) = logistics.filter(|_|near_cargo) {
-            self.fleet.project(snapshot.cargo_markers(),camera.mpp,selected,water,|pose|stage(pose,None));
+            self.fleet.project(snapshot.cargo_markers(),camera.mpp,selected,water,|pose|stage(pose,None,false));
         }
         if let Some(network) = active.filter(|_| mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP) {
             self.traffic.visit_services(
                 clock,
                 &live_traffic::LiveTraffic::scheduled(network),
                 true,
-                |pose| stage(pose, None),
+                |pose| stage(pose, None, true),
             );
         } else if mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP {
-            self.traffic.visit_published(clock, |pose| stage(pose, None));
+            self.traffic.visit_published(clock, |pose| stage(pose, None, true));
         } else {
             self.traffic.clear(clock);
         }
