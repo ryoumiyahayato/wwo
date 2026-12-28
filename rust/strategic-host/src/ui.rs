@@ -388,6 +388,17 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
             opacity.min((1.-crate::camera::smooth(end*0.82,end,ui.camera.mpp)) as f32)
         } else {opacity};
         if city_nameplates::fade([255;4],opacity)[3]==0 {continue;}
+        // At the limb, foreshortening puts an inward caption far from its
+        // apparent coast. Retain the actual symbol and its original pick area.
+        let distant = globe.filter(|edge| edge.radius < 480. && !ui.formal.population_debug
+            && matches!(ui.mode,Mode::Geographic|Mode::Political));
+        if !chosen && anchor[2]>0. && distant.is_some_and(|edge| {
+            let [x,y,b,a]=anchor;
+            let dx=x+b*0.5-edge.center[0];
+            let dy=(y+a*0.5-edge.center[1])/edge.pitch;
+            let inset=((480.-edge.radius)*0.12).min(28.);
+            dx.hypot(dy)>edge.radius-inset
+        }) {continue;}
         let object=Object::Place(i);
         let name=object_name(world,skin,object);
         if let Some(tier)=tier {
@@ -437,6 +448,10 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
         };
         let area=bounds([x,y]);
         occupied.push(area);
+        if let Some(edge)=distant.filter(|_|ui.mode==Mode::Geographic) {
+            let alpha=(154.*((480.-edge.radius)/160.).min(1.)) as u8;
+            plates.rect(area[0],area[1],area[2],area[3],crate::skin1900::alpha(theme.shade,alpha));
+        }
         for [dx,dy] in [[-1.,0.],[1.,0.],[0.,-1.],[0.,1.]] {
             skin.text(text,name,0,[x+dx,y+dy],width+1.,city_nameplates::fade(crate::skin1900::alpha(theme.shade,230),if overview {opacity} else {1.}));
         }

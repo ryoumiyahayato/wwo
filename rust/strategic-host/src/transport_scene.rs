@@ -887,9 +887,9 @@ impl TransportScene {
 
         // Only reduce ordinary ink on the distant political globe. Leave
         // transport selection and the full hit radii unchanged.
-        let terminal_scale = if mode == Mode::Political && !picking && camera.level == camera::Level::World {
-            1. - 0.59 * camera::smooth(6500., 20500., camera.mpp) as f32
-        } else { 1. };
+        let distance_fade = if mode == Mode::Political && !picking && camera.level == camera::Level::World {
+            camera::smooth(6500., 20500., camera.mpp) as f32
+        } else { 0. };
         let chord = 2. * (reach.min(std::f64::consts::PI * EARTH) / (2. * EARTH)).sin();
         let low = (center - DVec3::splat(chord)).to_array().map(cell_axis);
         let high = (center + DVec3::splat(chord)).to_array().map(cell_axis);
@@ -948,9 +948,9 @@ impl TransportScene {
                         let supply_port = military && port;
                         let radius = map_markers::DIAMOND_RADIUS + if supply_port { 2. } else { 0. };
                         if context || highlighted_terminal {
-                            let ink_radius = if !highlighted_terminal && status.is_none() {
-                                radius * terminal_scale
-                            } else { radius };
+                            let fade = if !highlighted_terminal && status.is_none() { distance_fade } else { 0. };
+                            let scale = 1. - 0.69 * fade;
+                            let ink_radius = radius * scale;
                             // Reserve brackets at full size on an active terminal.
                             // A compact caption already adds at least two pixels
                             // around its own frame. Keep the entire pick disc clear.
@@ -961,7 +961,15 @@ impl TransportScene {
                                 map_markers::diamond(&mut self.overlay, position.to_array(), 3., [255; 4], true);
                             } else {
                                 let first=self.overlay.vertices.len();
-                                terminal_marker(&mut self.overlay, position, ink_radius, port, has_direct_link);
+                                terminal_marker(&mut self.overlay, position, radius, port, has_direct_link);
+                                // Scale the whole glyph about the station. Otherwise the fixed
+                                // rim and drop shadow become wider than the blue or gold centre.
+                                if fade > 0. {
+                                    for v in &mut self.overlay.vertices[first..] {
+                                        v.position = (position + (Vec2::from_array(v.position) - position) * scale).to_array();
+                                        v.color[3] = (f32::from(v.color[3]) * (1. - 0.58 * fade)).round() as u8;
+                                    }
+                                }
                                 // Keep the original hit envelope and all availability marks.
                                 if picking && selected_route.is_some() && !highlighted_terminal {
                                     for v in &mut self.overlay.vertices[first..] {v.color[3]=v.color[3].min(116);}
