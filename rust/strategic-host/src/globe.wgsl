@@ -2111,11 +2111,11 @@ fn bank_distance(pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f32) -> f32 {
     return metres;
 }
 
-// x = optical shelf weight; y = fractional surf coverage. This estimates
-// shoaling from QWG distance, not from the currently zero depth argument.
-fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f32) -> vec2f {
+// xy = optical shelf and surf coverage. Retain the same swell and
+// normalised bank distance in zw to shade both faces of the shallows.
+fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f32) -> vec4f {
     if (shore.sample&3u)!=2u || mpp>=820. || (wm.dry4==0u && wm.dry14==0u && shore.wet>=.999) {
-        return vec2f(0.);
+        return vec4f(0.);
     }
     let distance_m=bank_distance(pixel,shore,wm,mpp);
     let sea=water_weight(shore.sample)*smoothstep(.20,.94,shore.wet);
@@ -2124,13 +2124,14 @@ fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f
     let swell=ground_field(world.zxy*(EARTH/1260.));
     let exposure=smoothstep(.13,.9,wm.fetch+.36*swell);
     let shelf_width=min(12.*mpp,365.+3.*mpp)*mix(.65,1.,exposure);
-    let shelf=sea*(1.-smoothstep(0.,shelf_width,distance_m))*(1.-smoothstep(155.,820.,mpp))
+    let across=smoothstep(0.,shelf_width,distance_m);
+    let shelf=sea*(1.-across)*(1.-smoothstep(155.,820.,mpp))
         *clamp(.74+.19*exposure+.34*swell,.42,1.);
     // Both the roll and its ragged front disappear before aliasing at
     // regional scales. No camera-relative UVs or wall-clock animation.
     let footprint=mpp/max(.3,view.chart_origin.z);
     let surf=sea*(1.-smoothstep(39.,150.,footprint))*(1.-smoothstep(12.,147.,distance_m));
-    if surf<=0. {return vec2f(shelf,0.);}
+    if surf<=0. {return vec4f(shelf,0.,swell,across);}
     let point=world*EARTH;
     let curl=ground_field(point/254.);
     let fleck=ground_field(point/116.)*(1.-smoothstep(38.,82.,footprint));
@@ -2138,7 +2139,7 @@ fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f
     let roll=cos(2.*PI*(fract(view.east.w*.080)+distance_m/180.+.21*curl));
     let broken=smoothstep(-.44,.52,.18+curl*.62+fleck*.82);
     let foam=surf*(.14+.86*smoothstep(-.76,.88,roll))*(.27+.73*broken)*mix(.16,.95,exposure);
-    return vec2f(shelf,foam);
+    return vec4f(shelf,foam,swell,across);
 }
 
 fn coastal_pigment(color:vec3f, profile:vec2f, surface:f32, realistic:f32, fetch:f32, local:f32) -> vec3f {
@@ -2166,7 +2167,7 @@ fn chart_coastal_water(ll:vec2f, world:vec3f, normal:vec3f, pixel:vec2f, shore:S
     let mpp=view.viewport.z*EARTH;
     if (shore.sample&3u)!=2u || mpp>=820. {return color;}
     let wm=sample_water_metrics(pixel,shore);
-    let profile=coastal_profile(world,pixel,shore,wm,mpp);
+    let profile=coastal_profile(world,pixel,shore,wm,mpp).xy;
     return coastal_pigment(color,profile,1.-smoothstep(.91355,.99452,abs(world.y)),map_theme().realistic,wm.fetch,0.);
 }
 
@@ -2229,6 +2230,9 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     let channel=channel_paint(shore,wm,mpp,ice);
     let marine_share=marine_paint(shore.sample&3u,wm.sea_blend,channel);
     let inland_share=select(0.,1.-marine_share,(shore.sample&2u)!=0u);
+    let sea_face=select(0.,channel*marine_share*smoothstep(.52,.94,wm.sea_blend),
+        lake_mask==0. && (shore.sample&3u)==2u);
+    var brush_edge=0.;
     var reflected_paint=0.;
     var ice_stroke=0.;
     var shelf_light=0.;
@@ -2279,6 +2283,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             let body=vec3f(.004,.012,.016)+vec3f(.028,.126,.117)*wash+vec3f(.029,.063,.048)*swath;
             let flurry=smoothstep(.08,.57,abs(.56*current+rip)+.10*mark.stroke);
             let paint=vec3f(.054,.094,.087)*mark.stroke*(.22+.61*flurry)*shelter;
+            brush_edge=clamp(broken+.41*mark.stroke+.24*rip,-.65,.65);
             pigment=mix(pigment,body+paint,sea_brush);
             reflected_paint=smoothstep(.16,.56,broken+.12*mark.stroke)*flurry*shelter*oil_gain*sea_brush;
         }
@@ -2432,6 +2437,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
 
     var n_xy = vec2f(0.);
     var wave_group=0.;
+    var chop_group=0.;
     let tex_side = f32(textureDimensions(ocean_material).x);
     // Discard only exact zero-energy bands. A nonzero band always contributes.
     if swell_w > 0. {
@@ -2451,10 +2457,11 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         let p2 = point / 2743.;
         let m2 = max(0., log2(max(1., mpp * tex_side / 2743.)));
         let d2 = vec2f(-.048, .039) * time;
-        let s2 = (stochastic_surface(ocean_material, rot * p2.zy + d2, m2).gb * planes.x
-            + stochastic_surface(ocean_material, rot * p2.xz + vec2f(.47,.19) + d2, m2).gb * planes.y
-            + stochastic_surface(ocean_material, rot * p2.xy + vec2f(.13,.83) + d2, m2).gb * planes.z) * 2. - 1.;
-        n_xy += s2 * mid_w;
+        let s2 = stochastic_surface(ocean_material, rot * p2.zy + d2, m2).rgb * planes.x
+            + stochastic_surface(ocean_material, rot * p2.xz + vec2f(.47,.19) + d2, m2).rgb * planes.y
+            + stochastic_surface(ocean_material, rot * p2.xy + vec2f(.13,.83) + d2, m2).rgb * planes.z;
+        n_xy += (s2.gb*2.-1.) * mid_w;
+        chop_group=clamp((s2.r-.28)*6.,-.66,.66)*middle_share;
     }
     if fine_w > 0. {
         let rot2 = mat2x2f(vec2f(.6018, .7986), vec2f(-.7986, .6018));
@@ -2470,7 +2477,11 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     if close_w > 0. {
         let marine=lake_mask==0. && (shore.sample&3u)==2u && ice==0.
             && view.settings.y<.5 && view.map_style.y>.5;
-        n_xy += close_wave_slope(world,marine) * close_w * smoothstep(.15,.84,openness);
+        // Break long trains with the irregular mid-scale field already
+        // moving under the crests. Leave their phase and heading intact.
+        let catch_light=smoothstep(-.14,.37,chop_group-.31*wave_group+dot(n_xy,vec2f(.83,-.46)));
+        let glancing=mix(1.,.23+.84*catch_light,sea_face);
+        n_xy += close_wave_slope(world,marine) * close_w * smoothstep(.15,.84,openness)*glancing;
     }
 
     var water_col = base * mix(vec3f(1.), theme.ocean_tint, surface);
@@ -2482,6 +2493,14 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     // Sheltered inlets and ice keep their own lighting.
     let sheen=surface*(1.-smoothstep(140.,530.,mpp))*theme.realistic;
     water_col+=vec3f(.036,.074,.087)*wave_group*sheen;
+    if sea_face*sheen>0. {
+        // Broad cool troughs and smaller sky-facing facets share the
+        // existing normal field. The latter catch light intermittently.
+        let face=clamp(1.72*wave_group+.53*chop_group,-.68,.68);
+        let facet=dot(n_xy,vec2f(.43,.76));
+        let glimmer=smoothstep(.048,.20,facet)*smoothstep(-.10,.43,chop_group+.32*face);
+        water_col+=sea_face*sheen*(vec3f(.044,.104,.072)*face+vec3f(.081,.107,.123)*glimmer);
+    }
     let deep_tone = mix(vec3f(.055, .175, .265), water_col, theme.realistic);
     let shallow_tone = mix(vec3f(.13, .36, .44), vec3f(.15, .35, .42), theme.realistic);
     water_col = mix(water_col, deep_tone, openness * (1. - theme.realistic) * .32 * surface);
@@ -2538,7 +2557,25 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         }
     }
 
-    let coast=coastal_profile(world,pixel,shore,wm,mpp)*marine_share;
+    let profile=coastal_profile(world,pixel,shore,wm,mpp);
+    var coast=profile.xy*marine_share;
+    if sea_face>0. && coast.x>0. {
+        // The band follows the measured bank. Vary its breadth and
+        // interrupt the reflecting shoulder with patches of dark water.
+        let load=profile.z+.49*chop_group+.31*wave_group;
+        let lit=smoothstep(-.15,.38,load);
+        let cross_bank=profile.w-.21*load;
+        let side=smoothstep(.015,.25,cross_bank)*(1.-smoothstep(.30,.74,cross_bank));
+        let slope_light=clamp(dot(n_xy,vec2f(.43,.76)),-.24,.24);
+        let shoulder=mix(brush_edge,slope_light,theme.realistic);
+        let flash=smoothstep(.055,.34,load+shoulder)*side;
+        let shade=(1.-lit)*(1.-.52*side);
+        let reflected=mix(vec3f(.141,.204,.143),vec3f(.097,.152,.154),theme.realistic);
+        let weight=sea_face*coast.x*surface;
+        water_col+=weight*(reflected*flash-vec3f(.028,.072,.066)*shade);
+        coast.x*=mix(1.,.34+.66*lit,sea_face);
+        coast.y*=mix(1.,.08+.92*smoothstep(-.04,.31,load+.61*shoulder),sea_face);
+    }
     water_col=coastal_pigment(water_col,coast,surface,theme.realistic,wm.fetch,1.-smoothstep(.001,.12,ice));
     if (shore.sample&3u)==3u && mpp<405. {
         // A narrow inland channel can lose its sky colour to both banks.
