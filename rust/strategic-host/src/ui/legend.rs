@@ -117,8 +117,22 @@ impl Key {
         } else {
             (width, 0., 45. + 21. * rows.len() as f32)
         };
-        let area = ui.formal.hud.floating.bounds(Kind::Legend(ui.mode), ui.size,
-            [ui.size[0] as f32 - width - 45., 121., width, height]);
+        let [sw,sh]=ui.size.map(|v|v as f32);
+        let mut left=sw-width-45.;
+        let top=121.;
+        let hud=ui.formal.hud;
+        if ui.mode==Mode::Military && ui.gameplay_visible
+            && hud.desk.drawer==crate::formal_ui::gameplay::Drawer::Forces {
+            let [x,y,w,h]=hud.drawer_bounds(ui.size);
+            let shifted=x+w+6.;
+            let handle_y=((116.+20.+sh-120.)*0.5).max(190.);
+            let clearance=if top+height<=handle_y-65. || top>=handle_y+65. {8.} else {45.};
+            if y<top+height && y+h>top && left<x+w && left+width>x && shifted+width<=sw-clearance {
+                left=shifted;
+            }
+        }
+        // A saved drag origin always takes precedence over this default.
+        let area = hud.floating.bounds(Kind::Legend(ui.mode), ui.size,[left,top,width,height]);
         Some(Self { area, title, rows, split })
     }
 

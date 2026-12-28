@@ -458,22 +458,9 @@ impl Display<'_> {
             for s in [-1., 1.] {
                 m.line([x+w-19.,cy+s*4.], [x+w-15.,cy], 1.3, p.gold);
             }
-        } else if row == 1 {
+        } else {
             // Use the theme's active finish without hover or a new hit target.
             skin1900::button(m, area, true, true);
-            super::diamond(m, [x+w-17.,cy], 3.8, p.gold);
-        } else {
-            use crate::skin1900::{alpha,Style};
-            let (wash,trim)=match p.style {
-                Style::Staff => (alpha(p.accent,164),p.line),
-                Style::Walnut => (alpha(p.gold,54),p.edge),
-                Style::Enamel => (alpha(p.accent,155),p.line),
-            };
-            m.rect(x,y,w,h,trim);
-            m.rect(x+1.,y+1.,w-2.,h-2.,p.shade);
-            m.rect(x+1.,y+1.,w-2.,h-2.,wash);
-            m.rect(x+3.,y+1.,31.,h-2.,alpha(p.shade,95));
-            m.rect(x, y, 3., h, p.gold);
             super::diamond(m, [x+w-17.,cy], 3.8, p.gold);
         }
         let ink = if action.is_some() { p.gold } else { p.ivory };
@@ -556,19 +543,9 @@ impl Display<'_> {
         hits.push(Hit { area, action: Action::Floating(self.hud.drawer_kind()) });
         skin1900::panel(m,area);
         skin1900::heading(m,area,56.);
-        if let Some((number,port)) = list.filter(|_|desk.drawer==Drawer::Forces)
-            .and_then(|rows|rows.fleet_heading.as_ref()) {
-            let caption = if desk.offset > 3 {
-                format!("舰队 {number} · 母港 {port}")
-            } else {
-                format!("{title} · 舰队 {number}")
-            };
-            let span=(w-106.).max(1.);
-            let width=self.skin.width(&caption,1);
-            let scale=(span/(width+1.)).min(1.);
-            self.skin.text_scaled(t,&caption,1,
-                [x+(w-width*scale)*0.5,y+21.+11.*(1.-scale),span],p.ivory,scale,false);
-        } else {
+        let fleet = list.filter(|_|desk.drawer==Drawer::Forces)
+            .and_then(|rows|rows.fleet_heading.as_ref());
+        if fleet.is_none() {
             self.center(t,title,1,[x+w*0.5,y+21.],w-114.,p.ivory);
         }
         // Keep the control inside the strip excluded from dragging by ui::floating.
@@ -640,17 +617,47 @@ impl Display<'_> {
         }
         desk.row_count.set(entries.len());
         let force_tabs = has_force_tabs(&entries);
-        let offset=desk.offset.min(entries.len().saturating_sub(1));
-        let mut yy=list_top;
-        let mut end=offset;
-        for entry in &entries[offset..] {
-            let height=match entry {
+        let row_height=|entry: &Entry| -> f32 {
+            match entry {
                 Entry::Text(_,_) | Entry::Headline(_,_) | Entry::DiplomaticRow(_,_,None)=>24.,
                 Entry::Person(name,_)=>if self.skin.width(name,0)<=width-1. {24.} else {44.},
                 Entry::Button(_,_) if register=>36.,
                 _ if receipt && !list.route_summary.is_empty() && h < 410. => 32.,
                 _=>34.,
+            }
+        };
+        // Pack whole wrapped rows backwards, using the same height as painting.
+        let page_before=|end: usize| {
+            let mut room=bottom-list_top;
+            let mut start=end;
+            while start>0 {
+                let height=row_height(&entries[start-1]);
+                if height>room {break;}
+                room-=height;
+                start-=1;
+            }
+            start
+        };
+        let fleet_detail=fleet.is_some() && force_tabs && list.route_summary.is_empty()
+            && list.destination_pages.is_none();
+        let last_start=if fleet_detail {page_before(entries.len())} else {entries.len()};
+        let offset=desk.offset.min(entries.len().saturating_sub(1)).min(last_start);
+        if let Some((number,port)) = fleet {
+            let caption = if offset > 3 {
+                format!("舰队 {number} · 母港 {port}")
+            } else {
+                format!("{title} · 舰队 {number}")
             };
+            let span=(w-106.).max(1.);
+            let run=self.skin.width(&caption,1);
+            let scale=(span/(run+1.)).min(1.);
+            self.skin.text_scaled(t,&caption,1,
+                [x+(w-run*scale)*0.5,y+21.+11.*(1.-scale),span],p.ivory,scale,false);
+        }
+        let mut yy=list_top;
+        let mut end=offset;
+        for entry in &entries[offset..] {
+            let height=row_height(entry);
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
             match entry {
@@ -767,9 +774,10 @@ impl Display<'_> {
                     Control::Commerce(commerce::Order::Destination(_)))))));
             let prev = if directory { self.skin.choose("上一屏","Scroll up") } else { self.skin.choose("上一页","Previous") };
             let next_screen = if directory { self.skin.choose("下一屏","Scroll down") } else { self.skin.choose("下一页","Next") };
+            let previous=if fleet_detail {page_before(offset)} else {offset.saturating_sub((end-offset).max(1))};
             for (i,(label,next,enabled)) in [
-                (prev,offset.saturating_sub((end-offset).max(1)),offset>0),
-                (next_screen,end,end<entries.len()),
+                (prev,previous,offset>0),
+                (next_screen,end.min(last_start),end<entries.len()),
             ].into_iter().enumerate() {
                 let xpos=left+width-part-(1-i) as f32*(part+6.);
                 self.row(m,t,hits,[xpos,footer,part,27.],label,enabled.then_some(act(Control::Scroll(next))),false);
