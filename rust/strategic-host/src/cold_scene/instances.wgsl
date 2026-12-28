@@ -386,30 +386,29 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let excess=max(0.,peak-.74);
         shaded=coat*(1.-excess*excess/((.26+excess)*max(.74,peak)));
     } else if site {
-        let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
-        let value = dot(paint,vec3f(.2126,.7152,.0722));
-        // Use the authored footprint as a reference across different
-        // model units. Keep the base in shade and catch light on upper
-        // cornices, spires and ridges without scaling the monument.
-        let level=height/max(.01,max(x.w,z.w));
-        let relief=smoothstep(.01,.18,level);
-        let crest=smoothstep(.34,1.1,level);
-        let side=smoothstep(-.42,.69,sun);
-        let tone=.43+.75*(value-.42)+.46*(side-.36)+.24*(ao-1.)
-            +.09*(relief-1.)+.075*crest;
-        let slope = smoothstep(.32,.87,normal.y);
-        let bounce=mix(vec3f(.71,.84,1.06),vec3f(1.08,1.024,.91),max(.68*slope,side));
-        let cornice=(.56*side+.44*slope)*relief*(1.+.22*crest);
-        let finish=paint*bounce*(max(.04,tone)/max(.09,value));
-        let edge=mix(vec3f(.038,.060,.099),vec3f(.153,.123,.081),side);
-        let coat=finish+cornice*edge;
-        // Roll all channels together so pale stone retains its authored
-        // hue and a sunward facet is still distinct from the cornice.
+        // Metropolitan anchors retain their linear vertex pigments.
+        // The vertical part of the key would otherwise saturate both
+        // slopes of a shallow roof, leaving only a pale disc.
+        let span=max(vec2f(.01),vec2f(x.w,z.w));
+        let level=height/max(span.x,span.y);
+        let raised=smoothstep(.01,.19,level);
+        let crest=smoothstep(.31,1.08,level);
+        let facing=smoothstep(-.31,.36,sun-.73*normal.y);
+        let sky=smoothstep(.07,.70,normal.y);
+        let flat=smoothstep(.91,.997,normal.y);
+        let axis=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
+        let across=clamp(.5+.65*dot(plan/span,axis),0.,1.);
+        let key=mix(facing,.42+.35*across,flat);
+        // Recess skirts and low courts. Let the mesh's pitched planes
+        // and sunward tower faces carry the strongest colour contrast.
+        let lift=(.50+.50*raised)*(.80+.20*ao);
+        let ambient_face=vec3f(.31,.36,.46)+.12*sky;
+        let direct=vec3f(1.13,1.04,.90)*key*(.83+.44*sky+.43*crest);
+        let lip=raised*key*(.12+.46*crest+.42*sky)*(1.-.76*flat);
+        let coat=color.rgb*(ambient_face+direct)*lift+vec3f(.076,.063,.042)*lip;
         let peak=max(coat.r,max(coat.g,coat.b));
-        let excess=max(0.,peak-.72);
-        let shoulder=1.-excess*excess/((.22+excess)*max(.72,peak));
-        let stone=coat*shoulder;
-        shaded = pow(stone,vec3f(2.2));
+        let excess=max(0.,peak-.56);
+        shaded=coat*(1.-excess*excess/((.23+excess)*max(.56,peak)));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
     return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture || service),height);
@@ -522,7 +521,7 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         }
     }
     let position=vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.);
-    if raw_x.w<= -16. && raw_z.w==15. {
+    if raw_x.w<= -16. && (raw_z.w==15. || origin.w==.5) {
         // Reuse the plinth's original quad. Interpolate distance down-sun
         // in the same local frame as the miniature's roof pitches.
         let east=normalize(vec2f(x.x,z.x));
