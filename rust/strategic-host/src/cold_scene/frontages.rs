@@ -79,10 +79,18 @@ pub(super) fn extra_rows(p: &Pose) -> usize {
     }
 }
 
-pub(super) fn draw(pose: Pose, mut matrix: Matrix, mut emit: impl FnMut(Matrix)) {
+// Four six-bit fields fit exactly in the unused load scalar of a street row.
+// Quantise the wash coordinates only, never the placement matrix.
+fn parcel_frame(cx: f32, cz: f32, half_x: f32, half_z: f32) -> f32 {
+    let center = |v: f32| (31.5 + 31. * v) as u32;
+    let span = |v: f32| (0.5 + 63. * v) as u32;
+    (center(cx) | center(cz) << 6 | span(half_x) << 12 | span(half_z) << 18) as f32
+}
+
+pub(super) fn draw(pose: Pose, mut matrix: Matrix, mut emit: impl FnMut(Matrix, f32)) {
     let form = pose.pigment & FORM;
     if !(ROW..=STREET_BLOCK).contains(&form) {
-        return emit(matrix);
+        return emit(matrix, 0.);
     }
     let yard = pose.pigment >> 30;
     if yard != 0 {
@@ -114,7 +122,8 @@ pub(super) fn draw(pose: Pose, mut matrix: Matrix, mut emit: impl FnMut(Matrix))
             m[2][i] *= half_z;
             m[1][i] *= rise;
         }
-        emit(Matrix(m));
+        let parcel = if yard != 0 { parcel_frame(cx, cz, half_x, half_z) } else { 0. };
+        emit(Matrix(m), parcel);
     };
     match form {
         STREET_BLOCK => {
@@ -151,7 +160,7 @@ pub(super) fn draw(pose: Pose, mut matrix: Matrix, mut emit: impl FnMut(Matrix))
         }
         PLATFORM => wing(0., 0., 0.56, 1., 1.),
         HALL => wing(0., 0., 0.46, 1., 1.),
-        _ => emit(matrix),
+        _ => emit(matrix, 0.),
     }
 }
 

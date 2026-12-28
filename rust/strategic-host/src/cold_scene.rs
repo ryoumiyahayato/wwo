@@ -906,12 +906,14 @@ impl Scene {
                     }
                 }
                 let batch = buckets.get_mut(&pose.asset.id).unwrap();
-                let project = |mut row: Matrix| {
+                let project = |mut row: Matrix, parcel: f32| {
                     if let Some(index) = fixed_id {
                         // The negative range -1..-4 belongs to forest variants.
                         row.0[0][3] = -16. - index as f32;
                         row.0[2][3] = finish;
-                        row.0[3][3] = load;
+                        // Ordinary street rows have no worksite finish or
+                        // activity. Their swatch stays in the fixed profile.
+                        row.0[3][3] = if finish == 0. { parcel } else { load };
                     } else if service && pose.pigment == LOCOMOTIVE {
                         // Ship finishes arrive via Pose::tint. The locomotive
                         // keeps its transform flag until after projection.

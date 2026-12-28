@@ -312,7 +312,18 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let axis=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
         let wing=plan/max(vec2f(.01),vec2f(x.w,z.w));
         var wash=wing;
-        if brush>0. {
+        var frontage=0.;
+        if raw_x.w<= -16. && raw_z.w==0. && raw_origin.w>1. {
+            // Invert frontages::parcel_frame. A single light gradient now
+            // crosses the street wing, side returns and rear of this yard.
+            // Keep the real pitch normals for the smaller changes of plane.
+            let frame=u32(raw_origin.w);
+            let center=vec2f(vec2u(frame,frame>>6u)&vec2u(63u))/31.-1.;
+            let extent=vec2f(vec2u(frame>>12u,frame>>18u)&vec2u(63u))/63.;
+            let parcel=center+wing*extent;
+            frontage=1.-smoothstep(52.,120.,relief.chart.z);
+            wash=mix(wing,parcel,frontage*(.65+.29*brush));
+        } else if brush>0. {
             let width=basis*x.w;
             let depth=wing_axis(z.xy)*z.w;
             let wx=dot(width,width);
@@ -324,7 +335,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let side=dot(wash,axis);
         let exposure=smoothstep(-.69,.69,side);
         let facet=mix(pitch,.72,smoothstep(.90,.996,normal.y));
-        let plane=mix(facet,exposure,.33+.27*brush);
+        let plane=mix(facet,exposure,.33+.27*brush+frontage*(.15*brush-.07));
         // Keep the regional tiles. Put the extra contrast in their own
         // pigment and reduce the small albedo changes between triangles.
         let tiles=roof*(.75+.43*plane+.13*value+brush*(.38*plane-.16-.07*value))
@@ -337,7 +348,11 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let flags=smoothstep(.83,.99,normal.y)*(1.-upper);
         let court=paving*(.67+.42*exposure);
         let lower=mix(masonry_face,court,flags*(.40+.47*brush));
-        let paint=mix(lower,tiles,upper);
+        // Separate the lit pitch from the shaded wall using the existing
+        // roof pigment. Only the mesh's lowest faces take the contact tone.
+        let slope_tone=.38*(facet-.5)+.21*(exposure-.5);
+        let wall_tone=.16*(key-.5)-.34*(1.-ao);
+        let paint=mix(lower,tiles,upper)*(1.+frontage*mix(wall_tone,slope_tone,upper));
         shaded=pow(paint,vec3f(2.2));
     } else if monument {
         // Census miniatures carry their own stone, roof, bridge and water
@@ -486,6 +501,11 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
         let shade=dot(uv,down);
         opacity*=select(1.18+.77*shade,1.34+.60*shade,works);
+        if raw_z.w==0. && raw_origin.w>1. {
+            // Weight the original shadow towards the foot of the unlit
+            // wall. Leave the quad, courtyard opening and edge fade intact.
+            opacity*=1.+(.10+.20*shade)*(1.-smoothstep(52.,120.,relief.chart.z));
+        }
     }
     let position=vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.);
     if raw_x.w<= -16. && raw_z.w==15. {
