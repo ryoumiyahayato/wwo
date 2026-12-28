@@ -316,6 +316,7 @@ impl Host {
             }
             HudCommand::CloseTransportDetail=>self.select_transport(None),
             HudCommand::MarketScroll(delta)=>{
+                let mut quote_start=None;
                 let count=self.state.session.as_ref().map_or(0,|s| {
                     if self.hud.page==HudPage::Travel || self.hud.market_chooser==Some("transport_lots")
                         || s.market.as_ref().is_some_and(|v|v.content=="freight") {
@@ -338,7 +339,13 @@ impl Host {
                             let len=if catalog {v.catalog.len()} else {v.book.len()};
                             let body=formal_ui::page_rect(&self.hud,self.size,Some(s)).map_or(0.,|r|r[3]-194.);
                             let rows=crate::market_ui::book_page_size(body,catalog);
-                            len.saturating_sub(rows-1)
+                            if catalog {len.saturating_sub(rows-1)} else {
+                                let first=v.quote_first(&self.hud,rows);
+                                quote_start=Some(first);
+                                // A partial page reached by an arrow after scrolling
+                                // must not jump backwards on another downward tick.
+                                v.quote_last_start(rows).max(first)+1
+                            }
                         }
                         "activity"=>v.orders.len(),"transport"=>v.logistics_len(),
                         _=>v.book.len(),
@@ -347,6 +354,10 @@ impl Host {
                 if self.hud.transport_lots_open {
                     self.hud.lot_offset=self.hud.lot_offset.saturating_add_signed(delta as isize).min(count.saturating_sub(1));
                 } else {
+                    if let Some(first)=quote_start {
+                        self.hud.market_offset=first;
+                        self.hud.quote_origin=None;
+                    }
                     self.hud.market_offset=self.hud.market_offset.saturating_add_signed(delta as isize).min(count.saturating_sub(1));
                 }
             },

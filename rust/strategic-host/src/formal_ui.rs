@@ -681,8 +681,15 @@ impl Menu {
 }
 #[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
 pub enum Tech {#[default] Capacity,Chronicle,Public}
+// A quotation-book visit is local to this HUD, not to the saved market.
+pub(crate) struct QuoteOrigin {
+    pub scope:String, pub polity:String, pub market:String, pub region:String,
+    pub good:String, pub first:usize,
+}
+
 #[derive(Default)]
 pub struct Hud {
+    pub(crate) quote_origin:Option<QuoteOrigin>,
     pub(crate) affairs: country_affairs::Cache,
     pub(crate) floating: crate::ui::floating::Layout,
     pub desk: gameplay::Desk,

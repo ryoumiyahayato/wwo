@@ -190,6 +190,28 @@ pub(super) fn seal(m:&mut Mesh,x:f32,y:f32,id:&str,cat:&str) {
     }
 }
 
+impl Market {
+    pub(crate) fn quote_last_start(&self,visible:usize)->usize {
+        self.book.len().saturating_sub(1)/visible*visible
+    }
+
+    pub(crate) fn quote_first(&self,hud:&crate::formal_ui::Hud,visible:usize)->usize {
+        let last=self.quote_last_start(visible);
+        // A page turn after a wheel scroll may start between page boundaries.
+        // Keep that exact offset so the reverse turn returns to the same row.
+        let Some(origin)=hud.quote_origin.as_ref() else {
+            return if hud.market_offset<self.book.len() {hud.market_offset} else {last};
+        };
+        if origin.scope!=self.scope || origin.polity!=self.polity || origin.market!=self.market_id
+            || origin.region!=self.region || origin.good!=self.good {return 0;}
+        let Some(index)=self.book.iter().position(|row|row.id==origin.good) else {return 0;};
+        // Preserve a scrolled window when possible. Reflow after a resize
+        // or a changed offer list only if the selected good would be hidden.
+        let first=origin.first;
+        if (first..first+visible).contains(&index) {first} else {index/visible*visible}
+    }
+}
+
 impl Display<'_> {
     pub(super) fn empty_market(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,[x,y,w,h]:[f32;4],title:&str,
                              body:&str,verb:&'static str,button:&str) {
@@ -233,7 +255,9 @@ impl Display<'_> {
         let start=header+27.;
         let pitch=if h>=295. {33.} else {29.};
         let visible=book_page_size(h,catalog);
-        let first=self.hud.market_offset.min(list.len().saturating_sub(visible));
+        let quotes=v.content=="quotes";
+        let last=if quotes {list.len().saturating_sub(1)} else {list.len().saturating_sub(visible)};
+        let first=if quotes {v.quote_first(self.hud,visible)} else {self.hud.market_offset.min(last)};
         let end=(first+visible).min(list.len());
         if list.is_empty() {
             self.empty_market(m,t,hits,[x,start+7.,w,y+h-start-7.],
@@ -294,7 +318,7 @@ impl Display<'_> {
             }
             hits.push(Hit {area,action:Action::Hud(Command::Market(if catalog {"catalog_good"} else {"good"},i))});
         }
-        if let Some((track,thumb))=crate::formal_ui::drawer_scrollbar([x,start,w,visible as f32*pitch],visible,list.len(),first) {
+        if let Some((track,thumb))=crate::formal_ui::drawer_scrollbar([x,start,w,visible as f32*pitch],end-first,list.len(),first) {
             m.rect(track[0],track[1],track[2],track[3],p.shade);
             m.rect(thumb[0]+3.,thumb[1],thumb[2]-6.,thumb[3],p.gold);
         }
@@ -306,7 +330,7 @@ impl Display<'_> {
             else if v.scope=="international" {skin.choose("仅列所选国可购报价 · 可切换国家","Selected country only · Change country above")}
             else {skin.choose("已送达 · 有库存 · 点行查行情","Received · in stock · select a row")};
         self.ledger_text(t,note,[x+w*0.23,footer+4.,w*0.52],p.muted,false);
-        for (i,(label,offset,enabled)) in [("<",first.saturating_sub(visible),first>0),(">",end.min(list.len().saturating_sub(visible)),end<list.len())].into_iter().enumerate() {
+        for (i,(label,offset,enabled)) in [("<",first.saturating_sub(visible),first>0),(">",end.min(last),end<list.len())].into_iter().enumerate() {
             self.market_tab(m,t,hits,[x+w-84.+44.*i as f32,footer,40.,27.],label,
                 enabled.then(||command("book_page",offset)).flatten(),false);
         }

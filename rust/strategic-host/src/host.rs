@@ -513,6 +513,7 @@ impl Host {
             return;
         }
         if verb=="close"{
+            self.hud.quote_origin=None;
             self.hud.page=HudPage::Map;self.hud.market_chooser=None;self.hud.quantity=None;
             self.hud.market_map=false;self.hud.market_search=None;
             self.focus=None;self.velocity=[0.;2];
@@ -523,6 +524,7 @@ impl Host {
         let mut id=String::new();let mut site=String::new();let mut quantity=0;let mut token=0;
         let actual=match verb {
             "book_page"=>{
+                self.hud.quote_origin=None;
                 self.hud.market_offset=index;
                 return;
             }
@@ -566,6 +568,7 @@ impl Host {
             }
             "international"|"domestic"|"regional"=>{id=verb.into();"scope"}
             "freight"=>{
+                self.hud.quote_origin=None;
                 self.emit(Request::Transport{verb:"cargo",id:""});
                 self.hud.page=HudPage::Travel;
                 self.hud.market_search=None;
@@ -593,6 +596,16 @@ impl Host {
                 let rows=if verb=="catalog_good"{&v.catalog}else{&v.book};
                 let Some(row)=rows.get(index) else{return;};
                 id=row.id.clone();
+                if verb=="good" && v.content=="quotes" {
+                    let body=formal_ui::page_rect(&self.hud,self.size,Some(session)).map_or(0.,|r|r[3]-194.);
+                    let first=v.quote_first(&self.hud,market_ui::book_page_size(body,false));
+                    self.hud.quote_origin=Some(formal_ui::QuoteOrigin {
+                        scope:v.scope.clone(),polity:v.polity.clone(),market:v.market_id.clone(),
+                        region:v.region.clone(),good:row.id.clone(),first,
+                    });
+                } else {
+                    self.hud.quote_origin=None;
+                }
                 "good"
             }
             "offer"|"seller"=>{
@@ -619,6 +632,10 @@ impl Host {
             }
             _=>return,
         };
+        if matches!(verb,"international"|"domestic"|"regional"|"country"|"region"|"goods"|"goods_group"|"transport"|"activity")
+            || (verb=="quotes" && !matches!(v.content.as_str(),"good"|"trend")) {
+            self.hud.quote_origin=None;
+        }
         self.hud.quantity=None;self.hud.market_offset=0;self.hud.market_chooser=None;self.hud.market_search=None;
         self.emit(Request::Market{verb:actual,id:&id,site:&site,quantity,token,viewport:self.size});
     }
@@ -639,6 +656,7 @@ impl Host {
             return;
         }
         self.hud_action(HudCommand::Page(HudPage::Market));
+        self.hud.quote_origin=None;
         self.hud.market_chooser=None;
         self.emit(Request::Market{verb:"open",id,site:"",quantity:0,token:0,viewport:self.size});
     }
