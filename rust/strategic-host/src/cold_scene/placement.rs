@@ -1757,6 +1757,51 @@ impl<'a> Plan<'a> {
         Ok(())
     }
 
+    // A centre beside a river or an existing street can accept a miniature
+    // before the full works has been tried on the same parcel. Only the
+    // dated mills get this short search. Keep the nearest dry anchor inside
+    // the oriented footprint and never cross a channel to find more room.
+    fn mill_plot(&mut self, asset: Asset, p: Geo) -> io::Result<bool> {
+        use wwo_map_lab::military_grid::MilitaryCell;
+        let cell = MilitaryCell::at(p, 5);
+        let mut anchor = None;
+        for scale in [79., 53.] {
+            let size = asset.extent() * scale;
+            let radius = size.x.hypot(size.z);
+            for i in 0..=(radius / 17.) as usize {
+                let delta = DVec2::from_angle(i as f64 * 2.399963) * (i as f64 * 17.);
+                let q = shifted(p, delta);
+                if MilitaryCell::at(q, 5) != cell || !self.water.land(q)? {
+                    continue;
+                }
+                // Read the bank once at the first dry position. The long
+                // frontage follows the bank, with the stacks behind the roof.
+                let (dry, origin, axis) = if let Some(previous) = anchor {
+                    previous
+                } else {
+                    let mut axis = self.shore_axis(q, 350.)?
+                        .map_or(DVec2::new(0.6, -0.8), |bank| bank.perp());
+                    if axis.y > 0. { axis = -axis; }
+                    *anchor.insert((q, delta, axis))
+                };
+                if !self.vacant(radial(q), radius + 2.)
+                    || (q != dry && !self.water.clear(dry, q, false)?)
+                {
+                    continue;
+                }
+                let d = delta - origin;
+                for facing in [axis, -DVec2::Y] {
+                    if d.dot(facing).abs() <= size.z && d.dot(facing.perp()).abs() <= size.x
+                        && self.place_scaled(asset, q, facing, 125., scale)?
+                    {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+        Ok(false)
+    }
+
     pub(super) fn resources(&mut self, routes: &traffic::Routes) -> io::Result<()> {
         use wwo_map_lab::military_grid::MilitaryCell;
         // Same physical grid as the resource/military overlay. Coalesce only
@@ -1770,7 +1815,11 @@ impl<'a> Plan<'a> {
             if cells.contains(&(cell, asset.id)) {
                 return Ok(());
             }
+            let mill = matches!(&source, Some(worksites::Site::Mill(_)));
+            let mut placed = mill && self.mill_plot(asset, p)?;
+            let scales = if quay { [67., 39., 29., 16.] } else { [79., 53., 29., 16.] };
             for i in 0..=160 {
+                if placed { break; }
                 let axis = DVec2::from_angle(i as f64 * 2.399963);
                 let q = shifted(p, axis * (i as f64 * 17.));
                 if MilitaryCell::at(q, 5) != Some(cell) || !self.water.land(q)? {
@@ -1781,19 +1830,28 @@ impl<'a> Plan<'a> {
                         continue;
                     };
                     bank
+                } else if mill {
+                    -DVec2::Y
                 } else {
                     DVec2::Y
                 };
-                if self.place_scaled(asset, q, direction, 125., if quay { 67. } else { 79. })?
-                    || self.place_scaled(asset, q, direction, 125., if quay { 39. } else { 53. })?
-                    || self.place_scaled(asset, q, direction, 125., 29.)?
-                    || self.place_scaled(asset, q, direction, 125., 16.)?
-                {
-                    cells.insert((cell, asset.id));
-                    if let Some(work) = source {
-                        self.worksites.plots.insert(self.instances.len() - 1, work);
+                // A three-quarter view separates the sheaves, engine
+                // house and low heaps. Retain the cardinal fallback on a
+                // tight bank, at the same centre and before reducing size.
+                for scale in scales {
+                    if (key == "site_coal_mine"
+                        && self.place_scaled(asset, q, DVec2::new(0.6, -0.8), 125., scale)?)
+                        || self.place_scaled(asset, q, direction, 125., scale)?
+                    {
+                        placed = true;
+                        break;
                     }
-                    break;
+                }
+            }
+            if placed {
+                cells.insert((cell, asset.id));
+                if let Some(work) = source {
+                    self.worksites.plots.insert(self.instances.len() - 1, work);
                 }
             }
             Ok(())

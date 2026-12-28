@@ -148,9 +148,11 @@ impl Fittings<'_> {
                 let [c, d] = edge(0.34, 0.85);
                 let [e, f] = edge(-0.34, 0.44);
                 let [g, h] = edge(0.34, 0.44);
-                self.face(a, b, d, c, OCHRE);
-                self.face(a, e, f, b, STEEL);
-                self.face(c, d, h, g, STEEL);
+                // In three-quarter view the outer disc reads as a ring.
+                // Keep the edge of the groove steel and the throat dark.
+                self.face(a, b, d, c, STEEL);
+                self.face(a, e, f, b, OCHRE);
+                self.face(c, d, h, g, OCHRE);
                 self.face(e, g, h, f, IRON);
             }
         }
