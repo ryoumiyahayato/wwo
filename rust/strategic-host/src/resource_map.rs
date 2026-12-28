@@ -725,7 +725,8 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         let extras = usize::from(room >= 66.) + usize::from(room >= 88.);
         let separate = hovered.is_some() && room >= 19. * (3 + extras) as f32 + 5.;
         let info_rows = if separate { 3 } else { 2 };
-        let pitch = ((room - 5.) / (info_rows + extras) as f32).min(22.);
+        let inset = if extras==2 {12.} else {5.};
+        let pitch = ((room - inset) / (info_rows + extras) as f32).min(22.);
         let line = |text: &mut Mesh, index: usize, value: &str, ink| {
             let scale = ((w - 24.) / (skin.width(value, 0) + 1.)).min(1.);
             skin.text_scaled(text, value, 0, [x + 12., y + footer + index as f32 * pitch, w - 24.], ink, scale, false);

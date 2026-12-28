@@ -166,6 +166,11 @@ fn player_point(ui:&Ui<'_>)->Option<[f32;2]> {
     ui.camera.project([*lon,*lat],ui.size).map(|p|p.map(|n|n as f32))
 }
 
+fn player_pin_gap(ui:&Ui<'_>,x:f32,y:f32)->f32 {
+    if ui.mode==Mode::Economic && ui.logistics.node_at([f64::from(x),f64::from(y)]).is_some()
+        || matches!(ui.thematic.atlas.selected,Some(crate::thematic_map::atlas::Topic::Markets | crate::thematic_map::atlas::Topic::Capacity)) {14.} else {0.}
+}
+
 fn fade_new(mesh:&mut Mesh,first:usize,alpha:f32) {
     if alpha<1. {
         for vertex in &mut mesh.vertices[first..] {
@@ -462,8 +467,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
     }
     if let Some([x,y])=player {
             if x>=0.&&x<w&&y>=0.&&y<h {
-                let gap=if ui.mode==Mode::Economic && ui.logistics.node_at([f64::from(x),f64::from(y)]).is_some()
-                    || matches!(ui.thematic.atlas.selected,Some(crate::thematic_map::atlas::Topic::Markets | crate::thematic_map::atlas::Topic::Capacity)) {14.} else {0.};
+                let gap=player_pin_gap(ui,x,y);
                 let cy=y-17.-gap;
                 let blue=[67,143,227,255];
                 let white=[255;4];
@@ -632,7 +636,13 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     let mut map_ink=Ink::Solid;
     if resource_detail {
         occupied.push(crate::resource_map::panel_bounds(ui.resources,ui.formal.hud,ui.size));
+        let pin_slot=occupied.len();
+        let pin=player_point(&ui).filter(|&[x,y]|x>=0. && x<w && y>=0. && y<h);
+        if let Some([x,y])=pin {
+            occupied.push([x-13.,y-player_pin_gap(&ui,x,y)-30.,26.,32.]);
+        }
         let land=crate::resource_map::draw_layer(ui.resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits,&mut occupied);
+        if pin.is_some() {occupied.remove(pin_slot);}
         if !land.is_empty() {map_ink=Ink::LandCells(land.start,land.end);}
     } else if atlas_sheet.is_none() && map_page && ui.labels && (!matches!(ui.mode,Mode::Military|Mode::Economic)
         || (ui.mode==Mode::Military && ui.camera.mpp<crate::camera::CITY_INK_MPP && ui.formal.written_world.is_some())) {
