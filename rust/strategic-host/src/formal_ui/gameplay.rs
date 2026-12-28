@@ -216,6 +216,8 @@ struct List {
     // Current zero-based page and count for the open destination directory only.
     destination_pages: Option<(usize, usize)>,
     entries: Vec<Entry>,
+    // Source row of each log record, including unresolved definitions.
+    event_starts: Vec<usize>,
     back: Option<Control>,
     // Display-only identifier for the selected, authorised fleet. Reused
     // when its home port has scrolled out of this list's current page.
@@ -600,14 +602,16 @@ impl Display<'_> {
             }
             list_top += nav_height;
         }
-        // Only a wrap inside one source entry is a known continuation. Two
-        // consecutive notes, even in the same colour, may describe different events.
-        let mut event_wraps=Vec::new();
-        for row in unwrapped.iter().cloned() {
+        let mut event_rows=Vec::new();
+        let mut starts=list.event_starts.iter().copied().peekable();
+        for (source,row) in unwrapped.iter().cloned().enumerate() {
+            if events && starts.peek()==Some(&source) {
+                event_rows.push(entries.len());
+                starts.next();
+            }
             match row {
                 Entry::Text(s,color) => {
-                    for (line_no,line) in self.skin.wrapped_lines(&s,0,width,1.).into_iter().enumerate() {
-                        if events && line_no>0 {event_wraps.push(entries.len());}
+                    for line in self.skin.wrapped_lines(&s,0,width,1.) {
                         entries.push(Entry::Text(line,color));
                     }
                 }
@@ -647,6 +651,40 @@ impl Display<'_> {
             && list.destination_pages.is_none();
         let last_start=if fleet_detail {page_before(entries.len())} else {entries.len()};
         let offset=desk.offset.min(entries.len().saturating_sub(1)).min(last_start);
+        let mut event_previous=0;
+        let mut limit=entries.len();
+        if events {
+            // One forward pass defines both button directions. A wheel offset
+            // can begin inside any record, so measure its suffix independently.
+            if event_rows.is_empty() {event_rows.push(0);}
+            event_rows.push(entries.len());
+            let room=bottom-list_top;
+            let mut used=0.;
+            let mut start=0;
+            'records: for pair in event_rows.windows(2) {
+                let (first,last)=(pair[0],pair[1]);
+                let height=entries[first..last].iter().map(&row_height).sum::<f32>();
+                for i in first..last {
+                    if i==offset && start!=offset {
+                        event_previous=start;
+                        start=offset;
+                        used=0.;
+                    }
+                    let stride=row_height(&entries[i]);
+                    let need=if i==first && height<=room {height} else {stride};
+                    if i>start && used+need>room {
+                        if i>offset {
+                            limit=i;
+                            break 'records;
+                        }
+                        event_previous=start;
+                        start=i;
+                        used=0.;
+                    }
+                    used+=stride;
+                }
+            }
+        }
         if let Some((number,port)) = fleet {
             let caption = if offset > 3 {
                 format!("舰队 {number} · 母港 {port}")
@@ -661,7 +699,7 @@ impl Display<'_> {
         }
         let mut yy=list_top;
         let mut end=offset;
-        for entry in &entries[offset..] {
+        for entry in &entries[offset..limit] {
             let height=row_height(entry);
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
@@ -724,7 +762,7 @@ impl Display<'_> {
                 Entry::Text(s,c) if events => {
                     if *c==p.gold {
                         // Headings retain their full text width and original stride.
-                        if end>offset && event_wraps.binary_search(&end).is_err() {
+                        if end>offset && event_rows.binary_search(&end).is_ok() {
                             m.rect(left,yy-2.,width,1.,p.line);
                         }
                         m.rect(left-7.,yy+3.,2.,15.,p.gold);
@@ -781,14 +819,14 @@ impl Display<'_> {
             let parent=list.back.unwrap_or(Control::Open(Drawer::Register));
             back_button(m,hits,[left,footer,36.,27.],act(parent));
         }
-        if events && end>offset && !event_wraps.is_empty() {
+        if events && end>offset {
             // Use the margins of the existing title strip, clear of its close button.
             let side=(w-self.skin.width(title,1).min(w-114.))*0.5-8.;
             for (index,caption,anchor,span,right) in [
                 (offset,self.skin.choose("接上页","Cont."),x+16.,side-16.,false),
                 (end,self.skin.choose("下页续","More"),x+w-58.,side-58.,true),
             ] {
-                if span>0. && event_wraps.binary_search(&index).is_ok() {
+                if span>0. && event_rows.binary_search(&index).is_err() {
                     let scale=(span/(self.skin.width(caption,0)+1.)).min(1.);
                     self.skin.text_scaled(t,caption,0,[anchor,y+24.+10.*(1.-scale),span],p.muted,scale,right);
                 }
@@ -826,19 +864,8 @@ impl Display<'_> {
                     self.skin.text(t,caption,0,[(left+44.+(span-run)*0.5).round(),footer+4.],run+2.,p.muted);
                 }
             }
-            let previous=if events && offset>0 {
-                // A 34 px decision button between 24 px lines can leave enough
-                // room for an extra line when packing backwards. Reuse forward
-                // page breaks, falling back to a full screen for a wheel offset.
-                let mut start=0;
-                let mut cursor=list_top;
-                for (i,entry) in entries[..offset].iter().enumerate() {
-                    let height=row_height(entry);
-                    if cursor+height>bottom {start=i;cursor=list_top;}
-                    cursor+=height;
-                }
-                if cursor+row_height(&entries[offset])>bottom {start} else {page_before(offset)}
-            } else if register || fleet_detail {page_before(offset)}
+            let previous=if events {event_previous}
+            else if register || fleet_detail {page_before(offset)}
             else {offset.saturating_sub((end-offset).max(1))};
             for (i,(label,next,enabled)) in [
                 (prev,previous,offset>0),

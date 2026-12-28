@@ -102,6 +102,7 @@ impl Display<'_> {
             list.note("暂无历史事件。");
         }
         for (i, r) in w.historical_event_log().iter().enumerate().rev() {
+            list.event_starts.push(list.entries.len());
             let Some(d) = w.historical_event_definition(&r.event) else {
                 list.note(format!("{} · 事件名称暂无记录", instant(r.opened)));
                 continue;
