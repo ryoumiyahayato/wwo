@@ -2567,6 +2567,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         wave_group=clamp((s1.r-.28)*4.,-.72,.72)*smoothstep(.18,.82,openness);
         n_xy += (s1.gb*2.-1.) * swell_w * (1.+.62*wave_group);
     }
+    let long_slope=n_xy;
     if mid_w > 0. {
         let rot = mat2x2f(vec2f(.7986, -.6018), vec2f(.6018, .7986));
         let p2 = point / 2743.;
@@ -2589,7 +2590,9 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         n_xy += s3 * fine_w;
     }
 
+    let short_slope=n_xy-long_slope;
     var sea_front=0.;
+    var sunlit_sea=0.;
     var wave_face=sea_face;
     if close_w > 0. {
         // The unprinted political ground shares the geographic wave field,
@@ -2611,6 +2614,10 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         let catch_light=smoothstep(-.14,.37,chop_group-.31*wave_group+dot(n_xy,vec2f(.83,-.46)));
         let glancing=mix(1.,.23+.84*catch_light,wave_face);
         let open_sea=wave_face*strength*smoothstep(.62,.95,wm.fetch);
+        if marine && open_sea>0. {
+            sunlit_sea=open_sea*smoothstep(.04,.38,dot(world,sun_world()))
+                *smoothstep(.84,.99,min(coverage,shore.wet));
+        }
         let loaded=smoothstep(-.02,.46,waves.z+.26*wave_group+.13*chop_group);
         n_xy*=mix(1.,.34+.58*loaded,open_sea);
         n_xy += waves.xy * strength*glancing;
@@ -2623,6 +2630,29 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         }
     }
 
+    let wave_amp = mix(.36, .62, openness) * smoothstep(.35, .95, coverage);
+    let n = normalize(vec3f(n_xy * wave_amp, 1.));
+    let pitch = sqrt(max(0., 1. - view.chart_origin.z * view.chart_origin.z));
+    let view_dir = normalize(vec3f(0., -pitch, max(.28, view.chart_origin.z)));
+    let sun_dir = normalize(vec3f(.22, .48, .85));
+    let half_vec = normalize(sun_dir + view_dir);
+    let alignment=dot(n,half_vec);
+    var crest_flash=0.;
+    if sunlit_sea>0. {
+        // Only a facet turned closer to the specular direction than level
+        // water can flash. Independently moving chop breaks up long trains.
+        let turn=alignment-half_vec.z;
+        let chop=dot(short_slope,half_vec.xy);
+        let split=smoothstep(-.001,.007,chop+.006*chop_group);
+        let lift=smoothstep(-.08,.42,sea_front+.36*chop_group+.19*wave_group);
+        if theme.realistic>.5 {
+            crest_flash=smoothstep(.002,.014,turn)*split*lift;
+        } else {
+            let facet=smoothstep(0.,.009,turn)*(.32+.68*split);
+            reflected_paint*=mix(1.,.36+1.58*facet,sunlit_sea);
+            crest_flash=facet*lift*smoothstep(.03,.48,brush_edge+.18*chop_group);
+        }
+    }
     var water_col = base * mix(vec3f(1.), theme.ocean_tint, surface);
     if reflected_paint>0. {
         let sparkle=smoothstep(-.09,.13,dot(n_xy,vec2f(.43,.76))+.10*wave_group);
@@ -2631,7 +2661,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     // A long reflection on open water, under the short specular crests.
     // Sheltered inlets and ice keep their own lighting.
     let sheen=surface*(1.-smoothstep(140.,530.,mpp))*theme.realistic;
-    water_col+=vec3f(.036,.074,.087)*wave_group*sheen;
+    water_col+=vec3f(.036,.074,.087)*(wave_group-.43*sunlit_sea*max(wave_group,0.))*sheen;
     let sheen_face=mix(sea_face,wave_face,close_w);
     if sheen_face*sheen>0. {
         // Broad cool troughs and smaller sky-facing facets share the
@@ -2639,7 +2669,8 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         let face=clamp(1.72*wave_group+.53*chop_group+.92*sea_front,-.68,.68);
         let facet=dot(n_xy,vec2f(.43,.76));
         let glimmer=smoothstep(.048,.20,facet)*smoothstep(-.10,.43,chop_group+.32*face);
-        water_col+=sheen_face*sheen*(vec3f(.044,.104,.072)*face+vec3f(.081,.107,.123)*glimmer);
+        let wash=face-.52*sunlit_sea*max(face,0.);
+        water_col+=sheen_face*sheen*(vec3f(.044,.104,.072)*wash+vec3f(.081,.107,.123)*glimmer);
     }
     let deep_tone = mix(vec3f(.055, .175, .265), water_col, theme.realistic);
     let shallow_tone = mix(vec3f(.13, .36, .44), vec3f(.15, .35, .42), theme.realistic);
@@ -2751,17 +2782,12 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         }
     }
 
-    let wave_amp = mix(.36, .62, openness) * smoothstep(.35, .95, coverage);
-    let n = normalize(vec3f(n_xy * wave_amp, 1.));
-    let pitch = sqrt(max(0., 1. - view.chart_origin.z * view.chart_origin.z));
-    let view_dir = normalize(vec3f(0., -pitch, max(.28, view.chart_origin.z)));
     let fresnel = (.02 + .96 * pow(1. - max(dot(n, view_dir), 0.), 4.5)) * theme.fresnel_strength * surface;
     let sky_refl = mix(vec3f(.20, .34, .44), vec3f(.28, .44, .56), openness * .5 + .5);
     water_col = mix(water_col, sky_refl, clamp(fresnel * .52, 0., .45));
-    let sun_dir = normalize(vec3f(.22, .48, .85));
-    let half_vec = normalize(sun_dir + view_dir);
     let spec_pow = mix(110., 220., openness);
-    let glint = pow(max(dot(n, half_vec), 0.), spec_pow) * theme.sun_glint_strength * surface * (.35 + .65 * smoothstep(.75, 1., coverage));
+    let glint = (pow(max(alignment, 0.), spec_pow)+.73*sunlit_sea*crest_flash)
+        * theme.sun_glint_strength * surface * (.35 + .65 * smoothstep(.75, 1., coverage));
     let swell_shade = clamp(dot(n, sun_dir) - .85, -.14, .16) * mix(.45, .88, close_w) * surface;
     return clamp(water_col * (1. + swell_shade) + vec3f(.86, .91, .93) * (glint * .28), vec3f(0.), vec3f(1.));
 }
