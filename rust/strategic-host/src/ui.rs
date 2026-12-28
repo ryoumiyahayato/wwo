@@ -408,6 +408,15 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     let local_detail=if regional && ui.mode.landmarks() && !ui.formal.population_debug {
         1.-crate::camera::smooth(96.,165.,ui.camera.mpp) as f32
     } else {0.};
+    // At regional scales the economic overlay carries the primary marks.
+    // Ease ordinary city ink back in as the camera approaches street level.
+    let economic_context=if regional && ui.mode==Mode::Economic && ui.formal.native_session
+        && !ui.formal.population_debug && !ui.resources.open && !ui.formal.hud.market_map {
+        let freight=ui.thematic.atlas.selected.is_none() && ui.resource_controls;
+        let atlas=ui.thematic.atlas.sheet.as_ref().is_some_and(|s|ui.thematic.atlas.selected==Some(s.topic));
+        let weight=if freight {1.} else if atlas {0.88} else {0.};
+        weight * crate::camera::smooth(180.,1450.,ui.camera.mpp) as f32
+    } else {0.};
     let orbit=globe.filter(|_|overview && ui.search.is_none() && ui.thematic.atlas.selected.is_none())
         .map_or(0.,|edge|((500.-edge.radius)/280.).clamp(0.,1.));
     let mut terminals=crate::transport_scene::TerminalProximity::default();
@@ -478,8 +487,16 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
                     * if major {0.48} else {1.}
             } else {0.};
             let star_relief=if tier==Some(Tier::Capital) {relief} else {0.};
-            let inset=px*(detail*0.235+relief*0.175+star_relief*0.035);
-            let alpha=alpha*(1.-0.23*relief-0.05*star_relief);
+            let context=if economic_context>0. && !chosen && matches!(kind,"admin_primary"|"admin_secondary"|"city"|"town") {
+                economic_context * match tier {
+                    Some(Tier::Hub)=>0.68,
+                    Some(Tier::City)=>0.88,
+                    Some(Tier::Town)=>1.,
+                    _=>0.,
+                }
+            } else {0.};
+            let inset=px*(detail*0.235+relief*0.175+star_relief*0.035+context*0.145);
+            let alpha=alpha*(1.-0.23*relief-0.05*star_relief-0.24*context);
             let side=px-2.*inset;
             let near_pin_or_terminal=if orbit>0. && !regional && ui.transport_detail.is_none()
                 && !chosen && tier==Some(Tier::Capital) {
@@ -492,10 +509,15 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
                 });
                 pin.max(terminals.near(point))*orbit.sqrt()
             } else {0.};
-            let halo=1.25-0.52*detail-0.48*star_relief-0.4*near_pin_or_terminal;
+            let halo=1.25-0.52*detail-0.48*star_relief-0.4*near_pin_or_terminal-0.43*context;
             skin.tinted_sprite(art,&asset,[x+inset-halo,y+inset-halo,side+2.*halo,side+2.*halo],
                 city_nameplates::fade([25,38,36,217],alpha*(1.-0.24*near_pin_or_terminal)));
-            let color=if place.selectable {[255;4]} else {[184,184,184,153]};
+            let mut color=if place.selectable {[255;4]} else {[184,184,184,153]};
+            if context>0. {
+                // Temper the cream highlights while retaining the dark roof outline.
+                color[0]=(color[0] as f32*(1.-0.16*context)).round() as u8;
+                color[1]=(color[1] as f32*(1.-0.08*context)).round() as u8;
+            }
             skin.tinted_sprite(art,&asset,[x+inset,y+inset,side,side],city_nameplates::fade(color,alpha));
         }
         if overview {fade_new(map,first,opacity);}
