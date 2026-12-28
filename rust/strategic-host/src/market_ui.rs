@@ -241,7 +241,11 @@ impl Display<'_> {
         let top=y+145.;let floor=y+h-49.;
         let first=self.hud.market_offset;
         let order_rows=((floor-top)/64.) as usize;
-        let shipment_rows=((floor-top)/66.) as usize;
+        // Freight starts six pixels below the tabs. Reserve the taller receipt
+        // footer when present and fit only complete three-line records.
+        let shipment_top=y+134.;
+        let shipment_height=y+h-shipment_top-if v.result.starts_with("现场交付") {46.} else {40.};
+        let shipment_rows=(shipment_height/60.) as usize;
         let footer=if !v.result.is_empty(){names::text(&v.result, self.skin.english())}
             else if self.hud.market_search.is_some(){self.skin.choose("仅列可见交易地点 · 卖为市场卖价，收为市场收购价","Visible sites only · ask and funded bid").into()}
             else if self.hud.market_chooser==Some("countries"){self.skin.choose("选国后切换至该国国内市场 · 仅显示已送达的报价","Select a country to open its domestic book of received quotes").into()}
@@ -373,9 +377,12 @@ impl Display<'_> {
                 let goods=goods.clamp(width*0.19,width*0.32);
                 let route_width=width-goods-8.;
                 let split=(route_width-24.)*(source/(source+target)).clamp(0.32,0.68);
+                let pitch=(shipment_height/shipment_rows.max(1) as f32).floor().clamp(60.,66.);
+                let shown=rows.len();
                 let mut previous=None;
                 for (i,row) in rows.enumerate(){
-                    let yy=top+i as f32*66.;
+                    let start=shipment_top+i as f32*pitch;
+                    let yy=start+((pitch-60.)*0.5).floor();
                     let (route,good)=row.name.rsplit_once(" · ").unwrap_or((&row.name,""));
                     let mut lines=row.details.lines();
                     let status=lines.next().unwrap_or_default();
@@ -390,11 +397,11 @@ impl Display<'_> {
                         _=>(state,theme.ivory),
                     };
                     let fill=if (first+i)%2==0 {crate::skin1900::alpha(theme.raised,85)} else {theme.shade};
-                    m.rect(bx,yy,bw,63.,fill);
-                    if previous.is_some_and(|s|s!=state) {m.rect(bx,yy-2.,bw,1.,theme.edge);}
+                    m.rect(bx,start,bw,pitch-2.,fill);
+                    if previous.is_some_and(|s|s!=state) {m.rect(bx,start-2.,bw,1.,theme.edge);}
                     previous=Some(state);
                     let cx=bx+10.;
-                    let cy=yy+31.;
+                    let cy=yy+29.;
                     let diamond=|r:f32|[[cx,cy-r],[cx+r,cy],[cx,cy+r],[cx-r,cy]];
                     if state=="已交付" {m.shape(&diamond(5.),ink);}
                     else {
@@ -411,9 +418,9 @@ impl Display<'_> {
                     let time=if en && state=="返航" {
                         time.replace("预计 ","ETA ").replace(" 返港"," at port")
                     } else {local(time)};
-                    self.ledger_text(t,label,[x,yy+22.,tag-4.],ink,false);
-                    self.ledger_text(t,&time,[x+tag,yy+22.,width*0.69-tag],theme.ivory,false);
-                    self.ledger_text(t,&local(quantity),[x+width*0.71,yy+22.,width*0.29],theme.ivory,true);
+                    self.ledger_text(t,label,[x,yy+20.,tag-4.],ink,false);
+                    self.ledger_text(t,&time,[x+tag,yy+20.,width*0.69-tag],theme.ivory,false);
+                    self.ledger_text(t,&local(quantity),[x+width*0.71,yy+20.,width*0.29],theme.ivory,true);
                     let costs=lines.next().unwrap_or_default();
                     let (value,rest)=costs.split_once(" · ").unwrap_or((costs,""));
                     let (slots,fare)=rest.split_once(" · ").unwrap_or(("",rest));
@@ -421,9 +428,16 @@ impl Display<'_> {
                     let slots=if en && slots=="1 货位" {"1 slot".to_owned()}
                         else if en {slots.replace(" 货位"," slots")} else {local(slots)};
                     let fare=if en {fare.replacen("本次预约运费 ","Booked fare ",1)} else {local(fare)};
-                    self.ledger_text(t,&value,[x,yy+41.,width*0.38],theme.muted,false);
-                    self.ledger_text(t,&slots,[x+width*0.39,yy+41.,width*0.15],theme.muted,false);
-                    self.ledger_text(t,&fare,[x+width*0.55,yy+41.,width*0.45],theme.muted,true);
+                    self.ledger_text(t,&value,[x,yy+38.,width*0.38],theme.muted,false);
+                    self.ledger_text(t,&slots,[x+width*0.39,yy+38.,width*0.15],theme.muted,false);
+                    self.ledger_text(t,&fare,[x+width*0.55,yy+38.,width*0.45],theme.muted,true);
+                }
+                if shown>0 && total>shown {
+                    let track=pitch*shipment_rows as f32-2.;
+                    let thumb=(track*shown as f32/total as f32).max(12.);
+                    let offset=(track-thumb)*first as f32/(total-shown) as f32;
+                    m.rect(bx+bw-6.,shipment_top,3.,track,theme.edge);
+                    m.rect(bx+bw-6.,shipment_top+offset,3.,thumb,theme.gold);
                 }
             },
             _=>self.book_panel(m,t,hits,v,[bx,top,bw,floor-top]),
