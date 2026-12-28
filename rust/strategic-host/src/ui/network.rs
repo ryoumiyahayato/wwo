@@ -40,7 +40,7 @@ pub(super) fn draw(ui:&Ui<'_>,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>) {
             let dx=x+(i%2) as f32*w*0.5;
             let dy=y+(i/2) as f32*23.;
             if lens==Lens::Hubs && y==top+103. {
-                m.rect(dx+6.,dy+6.,10.,10.,color);
+                crate::transport_scene::logistics::hub_key(m,[dx+11.,dy+11.],i,color);
             } else {
                 m.rect(dx+2.,dy+8.,20.,5.,p.shade);
                 m.rect(dx+2.,dy+9.,20.,3.,color);

@@ -15,7 +15,7 @@ use wwo_map_lab::formal_bootstrap::freight::logistics::{
 const CLEAR: [u8;4] = [44, 184, 154, 255];
 const BUSY: [u8;4] = [236, 176, 79, 236];
 const FULL: [u8;4] = [224, 105, 51, 248];
-const IDLE: [u8;4] = [35, 79, 96, 235];
+const IDLE: [u8;4] = [145, 199, 227, 255];
 const PAPER: [u8;4] = [248, 231, 189, 255];
 const UNREPORTED: [u8;4] = [152, 177, 185, 255];
 const SURPLUS: [u8;4] = [76, 207, 167, 255];
@@ -553,7 +553,7 @@ impl Logistics {
             let dx=11.+(i%2) as f32*125.;
             let dy=74.+(i/2) as f32*20.;
             if ink == IDLE {
-                panels.rect(x+dx-1.,y+dy+7.,15.,5.,style.muted);
+                panels.rect(x+dx-1.,y+dy+7.,15.,5.,DARK);
             }
             panels.rect(x+dx,y+dy+8.,13.,3.,ink);
             label(skin.choose(zh,en),dx+18.,dy,103.,style.ivory);
@@ -603,6 +603,17 @@ fn draw_summary_access(mesh: &mut Mesh, camera: &Camera, size: [u32;2], path: &P
         }
         previous = next;
     }
+}
+
+// Same rings as a non-local station, at the base radius for its group.
+pub(crate) fn hub_key(mesh:&mut Mesh, center:[f32;2], group:usize, ink:[u8;4]) {
+    let point=Vec2::from_array(center);
+    let r=if group==0 {3.} else {5.};
+    dot(mesh,point,r+2.,DARK);
+    dot(mesh,point,r+1.,PAPER);
+    dot(mesh,point,r,ink);
+    if group==0 || group>=2 {dot(mesh,point,r*0.54,DARK);}
+    if group==3 {dot(mesh,point,r*0.32,ink);}
 }
 
 fn dot(mesh:&mut Mesh, p:Vec2, r:f32, color:[u8;4]) {
