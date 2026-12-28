@@ -90,6 +90,17 @@ impl Layout {
         // Leave the station card at the left and the search bar above the market map.
         // A user placement always wins, including after a window resize.
         let origin=self.origins.iter().find(|row|row.0==kind).map_or_else(||match kind {
+            Kind::Desk(crate::formal_ui::gameplay::Drawer::Forces) => {
+                let [sw,sh]=size.map(|n|n as f32);
+                let usual=((sw-w)*0.48).clamp(22.,332.);
+                // Use the full drawer envelope so switching between the roster
+                // and fleet details never shifts its title or tabs sideways.
+                let bottom=96.+crate::formal_ui::gameplay::drawer_rect(size)[3];
+                let left=(sw*0.5-w-40.).floor();
+                // Keep the portrait and its three actions clear on the left.
+                let fits=left>=154. && bottom>=sh*0.5-40. && 96.<=sh*0.5+40.;
+                [if fits {usual.min(left)} else {usual},96.]
+            }
             Kind::Drawer | Kind::Desk(_) => [((size[0] as f32-w)*0.48).clamp(22.,332.),96.],
             Kind::PlaceDetails => [(size[0] as f32-w)*0.62,154.],
             Kind::MarketMap => [x,124.],
