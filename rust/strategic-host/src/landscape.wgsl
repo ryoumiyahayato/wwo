@@ -1346,20 +1346,29 @@ fn dune_light(world:vec3f,mpp:f32,drift:f32,detail:f32,sweep:f32,
     let east=oil_unit(vec3f(world.z,0.,-world.x));
     let sun=east*LANDSCAPE_SUN.x+cross(world,east)*LANDSCAPE_SUN.y;
     let side=vec2f(dot(sun,SAND_AXIS),dot(sun,SAND_CROSS));
-    let phase=2.*PI*vec2f(u/965.,v/1210.)+2.9*sweep+1.7*drift+.61*bend
-        +1.23*sin(vec2f(v,u)/1850.+sweep);
+    // Vary spacing across a bank and the run of each pull along it.
+    // Both envelopes drift through the crest phase, so neighbouring
+    // flanks need not widen, turn or trail off together.
+    let across=vec2f(u/965.,v/1210.);
+    let along=vec2f(v,u);
+    let fan=sin(2.31*across+along/2120.+1.25*drift+.83*bend);
+    let run=sin(1.19*across-along/1140.+2.14*sweep+.64*bend);
+    let phase=2.*PI*across+2.9*sweep+1.7*drift+.72*bend+.94*fan+.81*run;
     let face=sin(phase);
     let roll=cos(phase);
     let lit=face*side;
-    let blade=smoothstep(vec2f(-.29),vec2f(.29),lit)-.5;
-    let profile=mix(lit,blade,select(.08,.55,oil))*(1.+.68*roll);
+    let width=.30+.12*run;
+    let blade=smoothstep(-width,width,lit)-.5;
+    let taper=smoothstep(vec2f(-.76),vec2f(.25),.61*run-.46*fan+.52*bend+.17*ripple);
+    let profile=mix(lit,blade,select(.08,.55,oil))*(1.+(.61+.27*fan)*roll)
+        *(.14+.98*taper);
     let bank=mix(profile.x,profile.y,turn);
     let reach=.71*sweep+.61*drift+.43*bend+clamp(4.*exposure,-.21,.21);
     let group=smoothstep(-.24,.43,reach+.12*ripple);
     // Leave space between groups. Short strokes trail just one part
     // of the long pull and disappear before the broad face does.
     let flecks=smoothstep(.01,.54,bend-.36*drift+.21*ripple);
-    let teeth=sin(phase*3.+2.1*bend+.53*ripple);
+    let teeth=face*(2.*roll-.76)*taper;
     let grain=mix(teeth.x,teeth.y,turn)*flecks*(1.-smoothstep(32.,75.,mpp));
     let mass=bank*select(.112,.171,oil)*group;
     return detail*(1.-smoothstep(71.,119.,mpp))
@@ -1919,7 +1928,11 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         low_light=low*clamp(1.62*sunward*visible+.68*near_bend,-.081,.081);
         let seedbed=(.13*fine+.051*grit)*(.27+.73*abs(2.*light_patch-1.));
         let undergrowth=grassland*seedbed+scan_light*(.31*woods+.43*grassland);
-        material*=1.+terrain*(rolling*facing+undergrowth+low_light);
+        // The measured normal shades this slope again below. Retain
+        // shallow variations, then taper just the extra negative light.
+        let grazing_light=rolling*facing+low_light;
+        let overlap=max(0.,-.025-grazing_light);
+        material*=1.+terrain*(grazing_light+overlap*overlap/(.11+overlap)+undergrowth);
     }
     // Where the field layer fades out, mixing separately shaded woodland
     // into each mixed urban texel draws a dark rim around every cell.
@@ -1955,7 +1968,14 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let sharp=alpine*smoothstep(.015,.54,abs(ridge));
     let normal=normalize(vec3f(-light_slope*(1.35+.78*sharp),1.));
     let light=dot(normal,LANDSCAPE_SUN)-LANDSCAPE_SUN.z;
-    let shading=clamp(1.+light*.86+ridge*.162+texture_relief,.54,1.31-.206*snow);
+    // The close scan already carries diffuse light on the same DEM.
+    // Roll the back slope into skylight before the floor clips adjacent
+    // normals to one tone. Keep the sunlit face and the texture relief.
+    let back_slope=terrain*smoothstep(.023,.174,-light);
+    let direct=1.+light*.86+ridge*.162;
+    let deficit=max(0.,.93-direct);
+    let diffuse=direct+back_slope*deficit*deficit/(.47+deficit);
+    let shading=clamp(diffuse+texture_relief,.54,1.31-.206*snow);
     let half_sun=normalize(LANDSCAPE_SUN+vec3f(0.,0.,1.));
     let spec=pow(max(0.,dot(normal,half_sun)),38.)*(.68+.54*fine);
     let frost=alpine*snow*(1.-sheet);
@@ -1986,7 +2006,13 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let snow_light=snow_face*facets*smoothstep(.48,.84,shading)*select(.13,.21,oil);
     let relief_light=relief_gain*facet_light*select(1.,.43,oil)
         +dry_light*select(.57-.04*site.desert,1.,oil)+snow_light;
-    let lit=material*(shading+.085*sharp*ridge+restored+relief_light)
+    // A dark facet and a restored hollow describe the same face. Retain
+    // their order without imposing a second full shadow on the scan.
+    let secondary=.085*sharp*ridge+restored+relief_light;
+    let shared_loss=max(0.,-secondary-.024);
+    let coupled=max(0.,-sunward);
+    let recovered=terrain*shared_loss*coupled/(.21+coupled);
+    let lit=material*(shading+secondary+recovered)
         *mix(vec3f(1.),vec3f(.86,.979,1.17),sky_fill);
     let detail=vec3f(.13,.142,.154)*spec-vec3f(.068,.053,.038);
     // Keep snow highlights below clipping before the shared daylight pass.
@@ -2333,6 +2359,13 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             pigment=mix(pigment,(.31+.32*group)*(1.-.52*wet)*(1.-.38*rest),plant_paint.x);
         }
         var color=mix(lit,paint,load*pigment)+load*(wash*ground_gain*(1.-.52*ice_plane)+impasto+raised);
+        // A loaded tip can press through a dark wash. Limit only the
+        // lost luminance on a shaded slope, keeping the pigment's hue
+        // and leaving the bright lip and flat ground untouched.
+        let base_light=dot(lit,OIL_LUMA);
+        let loss=max(0.,base_light-dot(color,OIL_LUMA));
+        let shaded=terrain*max(face,steeper)*(1.-smoothstep(.16,.38,base_light));
+        color=mix(color,lit,shaded*loss/(.27*max(.045,base_light)+loss));
         // Keep the pale side of a green wash closer to the colour of
         // the understory. Leave deep shade and the mineral faces alone.
         let straw=smoothstep(.12,.34,min(color.r,color.g)-color.b)*smoothstep(.34,.61,color.g);
