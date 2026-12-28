@@ -407,6 +407,13 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
     // must clear both. Keep this after symbol selection so capitals retain their art.
     occupied.extend_from_slice(ui.terminal_bounds);
     occupied.extend(legend);
+    // Only the regional political lettering bridges the sprite-to-star change.
+    // Keep the same admitted places and the country and terminal reservations.
+    let regional_names=regional && overview && ui.labels && ui.search.is_none()
+        && ui.transport_detail.is_none() && !ui.formal.hud.market_map;
+    let regional_gap=if regional_names {
+        6.*crate::camera::smooth(1025.,2400.,ui.camera.mpp) as f32
+    } else {0.};
     // Add breathing room for lettering only, after all icon picks are fixed.
     if orbit>0. {
         let pad=2.+2.*orbit;
@@ -422,7 +429,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
     }
     placed.sort_by_key(|&(_,_,_,chosen,tier,_)|std::cmp::Reverse((chosen,tier)));
     // Space only the lettering. Do not enlarge geographical symbol bounds.
-    let caption_gap=orbit*7.+orbit*(1.-orbit)*6.;
+    let caption_gap=(orbit*7.+orbit*(1.-orbit)*6.).max(regional_gap);
     let local_scale=local_detail*(25.5/ui.camera.mpp.max(25.5)).sqrt() as f32;
     let protected=ui.caption_cell.and_then(|(cell,hover)| {
         let step=cell.step_m();
@@ -438,17 +445,25 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
     });
     for (i,place,anchor,chosen,tier,opacity) in placed {
         if opacity<=0. {continue;}
-        // Keep world symbols through the region transition. The larger
-        // regional captions still yield space until their normal zoom.
+        // The capital star replaces only the sprite. Its caption follows
+        // the admitted marker's own fade through the regional/world handoff.
         let opacity=if regional && overview && tier==Some(Tier::Capital) && !chosen {
             let far=crate::camera::smooth(1025.,1250.,ui.camera.mpp) as f32;
             if far>0. {
                 let [x,y,w,h]=anchor;
                 city_nameplates::capital_star(map,[x+w*0.5,y+h*0.5],city_nameplates::fade(GOLD,opacity*far));
             }
-            opacity*(1.-far)
+            if regional_names {opacity} else {opacity*(1.-far)}
         } else if regional && overview && !chosen && place.city_population.is_some() {
-            let end=if tier==Some(Tier::Hub) {1250.} else {625.};
+            // Use the city's own reported population, never its district's.
+            // The original marker cutoff and collisions remain upper bounds.
+            let end=match tier {
+                Some(Tier::Hub | Tier::City) if regional_names
+                    && place.city_population.is_some_and(|n|n>=100_000) => 3900.,
+                Some(Tier::Hub) if regional_names => 1950.,
+                Some(Tier::Hub) => 1250.,
+                _ => 625.,
+            };
             opacity.min((1.-crate::camera::smooth(end*0.82,end,ui.camera.mpp)) as f32)
         } else {opacity};
         if city_nameplates::fade([255;4],opacity)[3]==0 {continue;}
@@ -470,10 +485,10 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
             // lettering readable against the lines until its normal cutoff.
             let opacity=if ui.mode==Mode::Economic && !ui.logistics_station_bounds.is_empty() {
                 opacity.max(0.89)
-            } else if regional && overview && !chosen && ui.thematic.atlas.selected.is_some()
+            } else if regional && overview && !chosen && (regional_names || ui.thematic.atlas.selected.is_some())
                 && ui.search.is_none() && matches!(tier,Tier::Capital | Tier::Hub)
                 && ui.camera.mpp>1025. && ui.camera.mpp<1250. {
-                // Ease only admitted thematic plates through the regional fade.
+                // Ease admitted plates whose marker itself fades at this zoom.
                 // Both ends of the original opacity range remain fixed.
                 let ramp=crate::camera::smooth(1025.,1160.,ui.camera.mpp) as f32;
                 let legible=1.-(1.-opacity).powi(12);
