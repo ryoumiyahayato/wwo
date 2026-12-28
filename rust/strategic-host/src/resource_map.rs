@@ -44,6 +44,7 @@ pub struct State {
     overlay: RefCell<Option<CachedOverlay>>,
     overview: RefCell<Option<(Camera, [u32; 2], i32, Mode, Option<i64>, Mesh)>>,
     category_offset: usize,
+    projected_groups: std::cell::Cell<Option<usize>>,
     category: Option<Category>,
     kind: Option<ResourceType>,
     agriculture: Option<Field>,
@@ -163,6 +164,7 @@ impl State {
     }
 
     pub fn command(&mut self, command: Command, polity: Option<usize>) {
+        self.projected_groups.set(None);
         self.overlay.get_mut().take();
         match command {
             Command::Toggle => self.open = !self.open,
@@ -259,8 +261,16 @@ pub fn bounds([width, height]: [u32; 2]) -> [f32; 4] {
     [15., 110., width, (height as f32 - 202.).clamp(260., 420.)]
 }
 
+fn scroll_height(size: [u32; 2]) -> f32 {
+    // Between the flag (80) and the portrait, including its 8 px margin.
+    bounds(size)[3].min((size[1] as f32 - 181. - 80.).max(154.))
+}
+
 pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32; 2]) -> [f32; 4] {
     let mut area=bounds(size);
+    if state.strategic.is_some() || state.category.is_none() {
+        area[3]=scroll_height(size);
+    }
     if state.strategic.is_none() && state.agriculture.is_none() && state.kind.is_none() {
         let height=if let Some(category)=state.category {
             let n=ResourceType::ALL.iter().filter(|kind|kind.category()==category).count();
@@ -278,6 +288,7 @@ pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32;
             let notes = 79. + 29. * count.div_ceil(2) as f32;
             // Reserve the largest opening legend, independent of survey coverage.
             area[3] = area[3].min(notes + 3. * 22. + 12.);
+            area[1] = area[1].max(53_f32.min(size[1] as f32-181.-area[3]-27.));
         }
     }
     hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area)
@@ -286,14 +297,16 @@ pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32;
 const STRATEGIC_ROWS: usize = ResourceKind::ALL.len().div_ceil(2);
 
 fn strategic_drawer(size: [u32; 2]) -> ([f32; 4], usize) {
-    let [x, y, w, h] = bounds(size);
+    let [x, y, w, _] = bounds(size);
+    let h = scroll_height(size);
     // Two rows below the filters show the hovered deposit and its reserve.
     let rows = (((h - 73. - 52.) / 29.).floor() as usize).min(STRATEGIC_ROWS);
     ([x + 12., y + 73., w - 24., rows as f32 * 29. - 4.], rows)
 }
 
 fn category_drawer(size: [u32; 2]) -> ([f32; 4], usize) {
-    let [x, y, w, h] = bounds(size);
+    let [x, y, w, _] = bounds(size);
+    let h = scroll_height(size);
     // Keep the 42 px heading and 42 px footer separate from the scrollable rows.
     let rows = (((h-84.)/29.).floor() as usize).min(Category::ALL.len());
     ([x+12.,y+42.,w-24.,rows as f32*29.-4.],rows)
@@ -535,6 +548,7 @@ fn deposit_corners(map: &mut Mesh, [x,y,w,h]: [f32;4], occupied: &[[f32;4]]) {
 pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh, text: &mut Mesh,
                   hits: &mut Vec<Hit>, occupied: &mut Vec<[f32;4]>) -> std::ops::Range<u32> {
     let (camera, size) = (formal.camera, formal.size);
+    state.projected_groups.set(None);
     let snapshot = match formal.written_world {
         Some(world) => state.strategic_snapshot_world(camera, size, year, world),
         None => state.strategic_snapshot(camera, size, year, None),
@@ -587,6 +601,8 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
         let key = ((x / span) as i32, (y / span) as i32);
         occupied.entry(key).or_default().push(([x, y], record));
     }
+    // One projected marker per group, including those behind floating panels.
+    state.projected_groups.set(Some(occupied.len()));
     let mut symbols: Vec<_> = occupied.into_iter().collect();
     symbols.sort_unstable_by_key(|(key, _)| *key);
     for (_, mut group) in symbols {
@@ -607,6 +623,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
             radius
         } else {
             let radius = map_markers::DIAMOND_RADIUS + 1.;
+            map.shape(&diamond([x,y], radius + 2.5), DARK);
             if selected.is_some() { map_markers::diamond(map, [x, y], radius + 3., INK, false); }
             map_markers::diamond(map, [x, y], radius, ink, working);
             map_markers::glyph(map, "pick", [x, y], radius * 1.55, if working { DARK } else { ink });
@@ -933,14 +950,22 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         lines.push(skin.choose("LUH2 1900 历史重建 · 0.25°", "LUH2 1900 reconstruction · 0.25°").into());
         lines.push(skin.choose("深灰：0% · 透明：无资料", "Gray: 0% · Clear: no data").into());
     } else if Directory::opening().in_view(kind, Bounds::WORLD, year).next().is_some() {
+        let projection = state.projected_groups.get().map(|count| {
+            if count == 0 {
+                skin.choose("开局目录 · 当前视野无目录标记", "Opening catalogue · No markers in view").to_owned()
+            } else {
+                format!("{} {count}", skin.choose("开局目录 · 屏内投影标记", "Opening catalogue · Projected markers"))
+            }
+        });
         if kind.category() == Category::Renewable {
-            lines.push(skin.choose("空心：区域或汇集点", "Hollow: district or cluster").into());
+            lines.push(projection.unwrap_or_else(|| skin.choose("开局目录", "Opening catalogue").into()));
             lines.push(skin.choose("金色：已开发 · 蓝色：待核实", "Gold: developed · Blue: unverified").into());
-            lines.push(skin.choose("空白：未核实", "Blank: unverified").into());
+            lines.push(skin.choose("空心：区域或汇集点 · 空白：未核实", "Hollow: area or group · Blank: unverified").into());
         } else {
-            lines.push(skin.choose("空心标记表示矿区、矿床或汇集点", "Hollow symbols mark deposits or groups").into());
-            lines.push(skin.choose("开局金色为开采，棕色为已知矿藏", "Opening · Gold active, brown known").into());
-            lines.push(skin.choose("开局蓝色为地质点或状态未知", "Opening · Blue occurrence or unknown").into());
+            lines.push(projection.unwrap_or_else(|| skin.choose("开局目录", "Opening catalogue").into()));
+            lines.push(skin.choose("空心标记表示矿区、矿床或汇集点", "Hollow: area, deposit or group").into());
+            lines.push(skin.choose("金开采 · 棕已知 · 蓝地质点或状态未知",
+                "Gold active · Brown known · Blue occurrence or unknown").into());
         }
     } else {
         lines.push(skin.choose("此时期暂无已纳入的记录", "No mapped records for this period").into());
