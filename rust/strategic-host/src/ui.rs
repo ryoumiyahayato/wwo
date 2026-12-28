@@ -172,6 +172,47 @@ struct PlayerPin {
 }
 
 impl PlayerPin {
+    fn at_tip(tip:[f32;2],cx:f32,direction:f32,length:f32)->Self {
+        let cy=tip[1]-direction*length;
+        let top=if direction>0. {cy-12.} else {tip[1]-2.};
+        Self{tip,center:[cx,cy],area:[cx-12.,top,24.,length+14.],direction}
+    }
+
+    // Only move the portrait after the actual city sprites have been admitted.
+    // The point on the map, including any existing station offset, stays put.
+    fn clear_head(self,ui:&Ui<'_>,occupied:&[[f32;4]],marker_start:usize,legend:Option<[f32;4]>)->Self {
+        let [cx,cy]=self.center;
+        let touches=|y:f32,[left,top,w,h]:[f32;4]| {
+            let dx=cx-cx.clamp(left,left+w);
+            let dy=y-y.clamp(top,top+h);
+            dx*dx+dy*dy<12.*12.
+        };
+        let [w,h]=ui.size.map(|n|n as f32);
+        let handle=message_tab_reservation(w,h);
+        let tab=ui.formal.session.is_some_and(|s|!s.observer) && touches(cy,handle);
+        if !tab && !occupied[marker_start..].iter().any(|&area|touches(cy,area)) {return self;}
+        // Do not reverse across an offset station or a market diamond.
+        let fixed_side=ui.mode==Mode::Economic
+            || matches!(ui.thematic.atlas.selected,Some(crate::thematic_map::atlas::Topic::Markets | crate::thematic_map::atlas::Topic::Capacity));
+        let reach=|d:f32| {
+            if !tab {return 31.;}
+            let edge=if d>0. {handle[1]} else {handle[1]+handle[3]};
+            ((self.tip[1]-edge)*d+13.).clamp(17.,36.)
+        };
+        let d=self.direction;
+        for (direction,length) in [(-d,17.),(d,reach(d)),(-d,reach(-d))] {
+            if fixed_side && direction!=self.direction {continue;}
+            let pin=Self::at_tip(self.tip,cx,direction,length);
+            let y=pin.center[1];
+            if y<12. || y>h-12. || legend.is_some_and(|area|touches(y,area))
+                || occupied.iter().any(|&area|area!=self.area && touches(y,area))
+                || ui.logistics_station_bounds.iter().any(|&area|intersects(pin.area,area))
+                || ui.terminal_bounds.iter().any(|&area|touches(y,area)) {continue;}
+            return pin;
+        }
+        self
+    }
+
     fn touches_station(self, [x,y]:[f32;2], radius:f32)->bool {
         let [cx,cy]=self.center;
         let [tx,ty]=self.tip;
@@ -188,6 +229,10 @@ impl PlayerPin {
     }
 }
 
+fn message_tab_reservation(w:f32,h:f32)->[f32;4] {
+    [w-37.,h*0.5-64.,37.,128.]
+}
+
 fn player_pin(ui:&Ui<'_>)->Option<PlayerPin> {
     let [lon,lat]=ui.formal.session?.coordinates.as_slice() else {return None;};
     let [x,y]=ui.camera.project([*lon,*lat],ui.size)?.map(|n|n as f32);
@@ -197,12 +242,7 @@ fn player_pin(ui:&Ui<'_>)->Option<PlayerPin> {
     // Keep the tip over the projection and the original logistics clearance.
     // Only the disc moves sideways. Flip the stem, never the portrait.
     let cx=x.clamp(12.,(w-12.).max(12.));
-    let pin=|direction:f32| {
-        let tip=[x,y-direction*gap];
-        let cy=tip[1]-direction*17.;
-        let top=if direction>0. {cy-12.} else {tip[1]-2.};
-        PlayerPin{tip,center:[cx,cy],area:[cx-12.,top,24.,31.],direction}
-    };
+    let pin=|direction:f32|PlayerPin::at_tip([x,y-direction*gap],cx,direction,17.);
     if y-gap<29. {return Some(pin(-1.));}
     let above=pin(1.);
     if ui.mode!=Mode::Economic || ui.logistics_station_bounds.is_empty() || y+gap+29.>h {
@@ -261,6 +301,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
     let overview=ui.mode==Mode::Political && !ui.formal.population_debug;
     let overview_mpp=crate::camera::Camera::overview(ui.size);
     let player=player_pin(ui);
+    let pin_slot=occupied.len();
     if !regional && overview && ui.labels {
         if let Some(pin)=player {occupied.push(pin.area);}
     }
@@ -373,6 +414,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
         }
     }
     let marker_start=occupied.len();
+    let marker_hits=hits.len();
     for (i,place,kind,[x,y,px,_],chosen,_,_,facility,tier,opacity) in candidates {
         if placed.len()>=(if regional {160} else {24}) {break;}
         if ui.mode==Mode::Economic && tier.is_some() {
@@ -459,8 +501,11 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
         previous.insert(i);
         placed.push((i,place,[x,y,px,px],chosen,tier,opacity));
     }
-    if (regional || !overview) && ui.labels {
-        if let Some(pin)=player {occupied.push(pin.area);}
+    let adjusted=player.map(|pin|pin.clear_head(ui,occupied,marker_start,legend));
+    let moved=player.zip(adjusted).is_some_and(|(a,b)|a.center!=b.center);
+    let player=adjusted;
+    if let Some(pin)=player.filter(|_|ui.labels) {
+        if regional || !overview {occupied.push(pin.area);} else {occupied[pin_slot]=pin.area;}
     }
     // Political and travel terminals are behind the city sprites, but captions
     // must clear both. Keep this after symbol selection so capitals retain their art.
@@ -617,7 +662,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
     if let Some(PlayerPin{tip,center:[x,cy],area,direction:d})=player {
                 let blue=[67,143,227,255];
                 let white=[255;4];
-                let inner=[tip[0]+(x-tip[0])*3./13.,tip[1]-3.*d];
+                let inner=[tip[0]+(x-tip[0])*3./((cy-tip[1]).abs()-4.),tip[1]-3.*d];
                 map.shape(&[tip,[x-8.*d,cy+4.*d],[x+8.*d,cy+4.*d]],white);
                 map.shape(&[inner,[x-6.*d,cy+3.*d],[x+6.*d,cy+3.*d]],blue);
                 let circle=|mesh:&mut Mesh,center:[f32;2],radius:f32,color| {
@@ -637,7 +682,12 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
                     map.line(prev,next,2.,white);
                     prev=next;
                 }
-                hits.push(Hit{area,action:Action::Hud(Command::PlayerMarker)});
+                let action=Action::Hud(Command::PlayerMarker);
+                if moved {
+                    // A sprite drawn over the stem keeps its original pick.
+                    hits.insert(marker_hits,Hit{area,action});
+                    hits.push(Hit{area:[x-11.,cy-11.,22.,22.],action});
+                } else {hits.push(Hit{area,action});}
     }
 }
 
@@ -724,7 +774,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         occupied.push(crate::formal_ui::status_plaque(ui.size));
         occupied.push([29.,h-210.,101.,135.]);
         occupied.push([8.,h-68.,138.,68.]);
-        occupied.push([w-37.,h*0.5-64.,37.,128.]);
+        occupied.push(message_tab_reservation(w,h));
     }
     use floating::Kind;
     let layout=&ui.formal.hud.floating;
