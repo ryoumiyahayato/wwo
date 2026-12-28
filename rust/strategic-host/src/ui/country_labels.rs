@@ -35,6 +35,7 @@ struct LabelGlyph {
 pub(super) struct Layout {
     pub area: [f32; 4],
     compact: f32,
+    inset_name: bool,
     quads: Vec<Quad>,
 }
 
@@ -65,7 +66,7 @@ impl Layout {
                            size: [u32; 2], occupied: &[[f32;4]]) {
         let Some(room) = &territory.room else {return;};
         let [x,y,w,h] = self.area;
-        if self.compact > 0.5 || w < 52. || self.quads.len() < 2 {return;}
+        if (self.compact > 0.5 && !self.inset_name) || w < 52. || self.quads.len() < 2 {return;}
         let mid = [x+w*0.5,y+h*0.5];
         let last = self.quads.len()-1;
         let height = self.quads.iter().map(|q|q.points[2][1]-q.points[0][1]).fold(0_f32,f32::max);
@@ -119,8 +120,9 @@ impl Layout {
 
     pub fn draw(&self, map_type: &mut Mesh, hud_type: &mut Mesh, selected: bool) {
         // Draw every outline before the fill so adjacent glyphs cannot darken one another.
-        let stroke = 1. - 0.39 * self.compact;
-        let ink = [13, 16, 19, (255. - 116. * self.compact) as u8];
+        let compact = if self.inset_name {self.compact.min(0.64)} else {self.compact};
+        let stroke = 1. - 0.39 * compact;
+        let ink = [13, 16, 19, (255. - 116. * compact) as u8];
         for [dx, dy] in OUTLINE {
             for quad in &self.quads {
                 let mesh = if quad.dedicated { &mut *map_type } else { &mut *hud_type };
@@ -140,7 +142,7 @@ pub(super) fn layout(
 ) -> Option<Layout> {
     let shape = match territory {
         Some(territory) => projected_territory(territory, projection)?,
-        None => Projected { compact: 0., radius: 0., room: [f32::INFINITY; 2], size: 0., slope: 0., curvature: 0. },
+        None => Projected { compact: 0., flag: 0., radius: 0., room: [f32::INFINITY; 2], size: 0., slope: 0., curvature: 0. },
     };
     let size = shape.size;
     let name = skin.country_label_text(name);
@@ -157,6 +159,10 @@ pub(super) fn layout(
     };
     let compact = shape.compact;
     let font_scale = font_scale.min(MAX_SCALE - (MAX_SCALE - 1.39) * compact);
+    let measured = territory.is_some_and(|t|t.room.is_some());
+    let font_scale = if measured {
+        font_scale.min(MAX_SCALE - 1.8 * shape.flag)
+    } else {font_scale};
     let tracking = (0.40 + 2.35 * weight).min(3.35) * (1. - 0.60 * compact);
     let extra_tracking = 1.45 * large * (1. - compact);
     let glyphs = |large_raster| name.chars().map(|character| {
@@ -208,7 +214,29 @@ pub(super) fn layout(
     let bend = (shape.curvature * width).clamp(-0.18, 0.18) / width;
     // Keep the centre of a small flag free, even on a sloping baseline.
     // Shift before computing both the collision box and the selection hit.
-    let shift = compact * (shape.radius + (hi[1] - lo[1]) * scale * 0.55);
+    let height = (hi[1] - lo[1]) * scale;
+    let mut shift = compact * (shape.radius + height * 0.55);
+    let mut inset_name = false;
+    if measured && shape.flag > 0. && shape.radius > 2. * height {
+        // Bound the complete curved run, not just the middle glyph. Keep
+        // the old callout when the clearance circle cannot contain both
+        // ends while leaving a clear band across the flag centre.
+        let half = width * 0.5;
+        let reach = half + 5.;
+        let rise = height * 0.5 + half * (shape.slope.abs() + bend.abs() * half) + 4.;
+        let radius = shape.radius * 0.90;
+        let low = rise + (height * 0.35).max(6.);
+        let high = (radius * radius - reach * reach).max(0.).sqrt() - rise;
+        if high >= low {
+            let inner = (shape.radius * 0.54).clamp(low, high);
+            // Large flags previously used almost no offset. Do not send
+            // their names hundreds of pixels away from the original anchor.
+            let target = (shape.flag * low).max(shift.min(shape.flag * inner));
+            let blend = ((high-low)/height.max(1.)).min(1.);
+            shift += (target-shift)*blend;
+            inset_name = blend >= 0.99;
+        }
+    }
     for quad in &mut quads {
         let x = ((quad.points[0][0] + quad.points[1][0]) * 0.5 - mid[0]) * scale;
         let dy = x * (shape.slope + bend * x);
@@ -218,12 +246,13 @@ pub(super) fn layout(
     }
     let [lo, hi] = bounds(&quads)?;
     let area = [lo[0] - 4., lo[1] - 3., hi[0] - lo[0] + 8., hi[1] - lo[1] + 6.];
-    Some(Layout { area, quads, compact })
+    Some(Layout { area, quads, compact, inset_name })
 }
 
 struct Projected {
     radius: f32,
     compact: f32,
+    flag: f32,
     room: Point,
     size: f32,
     slope: f32,
@@ -265,10 +294,10 @@ fn projected_territory(territory: &LabelTerritory, projection: &PointProjection)
     // sqrt(det) is local pixels/km. Ease into the 50 km ruler and
     // keep the offset through the entire flag fade before returning to atlas labels.
     let mpp = 1000. / f64::from(det.sqrt());
-    let compact = (crate::camera::smooth(480., 625., mpp)
-        * (1. - crate::camera::smooth(1250., 1500., mpp))
-        * (1. - crate::camera::smooth(630., 880., size.into()))) as f32;
-    Some(Projected { room, size, slope, curvature, compact, radius: diameter * 0.5 })
+    let flag = crate::camera::smooth(480., 625., mpp)
+        * (1. - crate::camera::smooth(1250., 1500., mpp));
+    let compact = (flag * (1. - crate::camera::smooth(630., 880., size.into()))) as f32;
+    Some(Projected { room, size, slope, curvature, compact, flag: flag as f32, radius: diameter * 0.5 })
 }
 
 fn typeset(glyphs: &[LabelGlyph], tracking: f32) -> Vec<Quad> {
