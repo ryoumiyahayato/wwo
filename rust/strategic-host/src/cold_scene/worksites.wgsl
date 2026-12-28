@@ -21,7 +21,10 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
     // These small silhouettes have only a few visible pixels in plan
     // view. Separate adjacent facets with the authored slope, height
     // and albedo rather than stamping tiny lines on top of the mesh.
-    let pitch=clamp(.81*normal.x-.59*normal.z,-1.,1.);
+    // Installed mills and mines turn with their plots. Use the lateral
+    // part of the same key as the walls on both faces of each pitch.
+    let pitch=clamp(select(.81*normal.x-.59*normal.z,
+        1.46*(sun-.73*normal.y),code==1. || code==2.),-1.,1.);
     let rake=smoothstep(-.46,.55,pitch+.26*pass_light);
     let skylight=upper*(.31+.69*rake);
     let eave=raised*(1.-roof)*(.25+.75*key);
@@ -45,12 +48,12 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         let stack=shaft*(1.-roof)*brick;
         light=vec3f(1.25,.245,.032)*load*(shop+.13*edge);
         coat=mix(vec3f(1.34,.91,.77),iron*vec3f(.72,.94,1.15),monitor);
-        coat=mix(coat,vec3f(1.57,.78,.53),stack);
+        coat=mix(coat,vec3f(1.38,.84,.62)*(.71+.39*key),stack);
         // Cooler iron collars frame the original coal-black mouths.
         coat=mix(coat,vec3f(.34,.43,.53),collar);
-        let gleam=monitor*(.11+.65*key)+.39*ridge;
+        let gleam=monitor*(.07+.68*rake)+.43*ridge;
         reflected=vec3f(.266,.355,.439)*gleam
-            +vec3f(.184,.082,.033)*stack*key
+            +vec3f(.152,.084,.044)*stack*key
             +vec3f(.068,.029,.016)*eave*brick*(1.-shaft);
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
@@ -75,8 +78,8 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
             let masonry=smoothstep(.04,.085,paint.r-paint.b)*(1.-tower);
             coat=mix(coat,vec3f(1.43,.91,.72),masonry);
             coat*=.66+.34*smoothstep(.03,.14,paint.r);
-            reflected+=vec3f(.19,.24,.28)*drum*(.4+.6*key)
-                +vec3f(.158,.208,.255)*slate*(.33+.67*key)
+            reflected+=vec3f(.19,.24,.28)*drum*(.27+.73*key)
+                +vec3f(.171,.222,.258)*slate*(.23+.77*rake)
                 +vec3f(.094,.037,.015)*masonry*eave;
         }
     } else if code==4. {

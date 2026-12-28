@@ -553,22 +553,29 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
     return InstanceOut(position,vec4f(uv,select(0.,1.,contact),opacity),origin.w,brush);
 }
 
-// Use the same coordinates as Fittings::mill and Fittings::headframe.
-// The strongest contact wins where feet overlap, so the gaps stay open.
+// Footprints from world_kit_v1/source/models.py, before XZ centring.
+// The roof monitors and winding gear sit inside the walls below them.
+fn work_walls(p:vec2f, a:vec4f, b:vec4f) -> f32 {
+    let first=abs(p-a.xy)-a.zw;
+    let second=abs(p-b.xy)-b.zw;
+    let gap=min(max(first.x,first.y),max(second.x,second.y));
+    return 1.-smoothstep(-.04,.87,gap);
+}
+
 fn works_contact(p:vec2f,mill:bool) -> f32 {
     if mill {
-        let hall=abs(p-vec2f(-.60,.685))-vec2f(2.67,1.865);
-        let wall=1.-smoothstep(-.12,1.08,max(hall.x,hall.y));
+        // Three contiguous bays and the low block under the side canopy.
+        let wall=work_walls(p,vec4f(-.60,.68,2.775,2.22),vec4f(3.34,-.16,.535,1.455));
         let stack=vec2f(abs(p.x+.875)-.975,p.y+2.73);
         let foot=1.-smoothstep(.40,1.38,dot(stack,stack));
-        return max(.88*wall,foot);
+        return max(wall,foot);
     }
-    let legs=abs(p-vec2f(.45,-1.))-vec2f(.82,.88);
-    let frame=1.-smoothstep(.08,1.56,dot(legs,legs));
+    // The four legs land on a common brick base beside the winding house.
+    let wall=work_walls(p,vec4f(.45,-1.,1.12,1.065),vec4f(-2.7,-.64,1.14,1.795));
     let a=(p-vec2f(-.76,2.46))/1.33;
     let b=(p-vec2f(1.94,1.48))/1.21;
     let piles=1.-smoothstep(.68,2.52,min(dot(a,a),dot(b,b)));
-    return max(frame,.91*piles);
+    return max(wall,.84*piles);
 }
 
 @fragment
@@ -585,15 +592,11 @@ fn shadow(input: InstanceOut) -> @location(0) vec4f {
     if input.tint==MILL_CONTACT || input.tint==MINE_CONTACT {
         let mill=input.tint==MILL_CONTACT;
         let foot=works_contact(vec2f(input.rgba.z,input.height),mill);
-        // Retain the original rounded footprint and directional opacity.
-        // The broad shadow falls away sooner than the individual feet.
+        // Keep the rounded plot limit. Concentrate shade at the walls
+        // and allow snow and soil to show through between separate feet.
         let radius=mix(max(d.x,d.y),length(d),select(.45,.18,mill));
-        let broad=1.-smoothstep(select(.35,.54,mill),1.,radius);
-        // The front of the steel shop lies at about .85 of the tested
-        // half-depth. Keep the contact up to the wall before fading to
-        // zero at the original boundary. Coal piles keep a softer edge.
-        let rim=1.-smoothstep(select(.74,.87,mill),1.,radius);
-        let depth=.15*broad+select(.26,.36,mill)*foot*rim;
+        let rim=1.-smoothstep(select(.86,.93,mill),1.,radius);
+        let depth=(.076*(1.-radius)+select(.39,.43,mill)*foot)*rim;
         let ink=mix(vec3f(.098,.083,.071),vec3f(.038,.036,.035),foot);
         return vec4f(ink,depth*input.rgba.w);
     }
