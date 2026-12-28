@@ -807,6 +807,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
     }
     let form=mix(1.,relief,mix(.22,1.,regional));
     var color=mix(base,ink*form,.19);
+    let overview=select(smoothstep(1050.,2250.,mpp),0.,thematic);
     let show_flag=display!=0u;
     let occupied=((state.x>>16u)&3u)==2u;
     if show_flag || occupied {
@@ -815,7 +816,12 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
             let center=bitcast<vec2f>(palette[piece_row(land_piece(pixel))].yz);
             let flag=fixed_flag(display,bounds,center,ll,mpp,regional);
             let print_color=terrain_print(base,flag.rgb);
-            color=mix(color,print_color,flag.a);
+            // The flag and its devices share the same paper. Keep relief
+            // visible through solid bands before hatching and borders.
+            let light=clamp(.91+.50*(relief-.90),.78,1.);
+            let paper=mix(vec3f(dot(base,vec3f(.24,.66,.10))),base,.65);
+            let impression=mix(print_color*light,paper,.19);
+            color=mix(color,mix(print_color,impression,overview),flag.a);
         }
         if occupied {
             let point=admin_wrapped_point(bounds,ll);
@@ -852,10 +858,10 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
             // Use only the existing control edge and its second texel.
             // Where a dark flag swallows the fine rule, reverse the two
             // inks. At closer scales the vector stroke takes over as before.
-            let dark=1.-smoothstep(.12,.34,dot(color,vec3f(.24,.66,.10)));
+            let dark=1.-smoothstep(.12+.15*overview,.34+.105*overview,dot(color,vec3f(.24,.66,.10)));
             let reverse=select(dark,1.-dark,guard);
             let ink_line=mix(vec3f(.063,.071,.070),vec3f(.962,.869,.691),reverse);
-            let coverage=select(1.-(1.-outline)*(1.-outline),outline*.83,guard);
+            let coverage=select(1.-(1.-outline)*(1.-outline),outline*(.83+.13*overview),guard);
             color=mix(color,ink_line,.96*coverage);
         } else {
             color=mix(color,vec3f(.30,.27,.21),outline*internal);
@@ -2561,6 +2567,32 @@ fn military_edge_v2_mark(mark:MilitaryMark,chart:vec4f,y:f32,width:f32,phi:f32,w
     return military_mark(mark,point,u32(chart.z),false,scale,clip_px);
 }
 
+// Both grid projections supply the same antialiased coverage. Invert
+// the ruling over snow and leave the lighter offshore outline subdued.
+fn military_grid_ink(base:vec3f,stroke:f32,fade:f32,dry:bool,coarse:bool)->vec3f {
+    let bright=smoothstep(.51,.66,dot(base,vec3f(.24,.66,.10)));
+    let line=mix(vec3f(.79,.90,.69),vec3f(.063,.193,.151),bright);
+    let alpha=select(.54,select(.17,.445,dry),coarse);
+    return mix(base,line,stroke*alpha*fade);
+}
+
+fn military_cell_ink(base:vec3f,hover:vec2f,selected:vec2f,fade:f32)->vec3f {
+    // Use the centre and shoulder of the existing edge mask for a
+    // luminous stroke and a dark keyline without moving the cell edge.
+    var c=base;
+    if hover.x>0. {
+        c=mix(c,vec3f(.09,.59,.26),.16*hover.x*fade);
+        c=mix(c,vec3f(.015,.185,.105),smoothstep(.02,.50,hover.y)*fade);
+        c=mix(c,vec3f(.51,1.,.60),smoothstep(.57,.98,hover.y)*fade);
+    }
+    if selected.x>0. {
+        c=mix(c,vec3f(.32,.16,.68),.27*selected.x*fade);
+        c=mix(c,vec3f(.173,.057,.346),smoothstep(.02,.50,selected.y)*fade);
+        c=mix(c,vec3f(.89,.755,1.),smoothstep(.57,.98,selected.y)*fade);
+    }
+    return c;
+}
+
 fn military_edge_v2_shade(base:vec3f,ll:vec2f,world:vec3f,dx:vec3f,dy:vec3f,
                           dry:bool,coarse:bool,mpp:f32)->vec3f {
     if abs(ll.y)>view.military_chart.z || (!dry && !coarse) {return base;}
@@ -2599,15 +2631,12 @@ fn military_edge_v2_shade(base:vec3f,ll:vec2f,world:vec3f,dx:vec3f,dy:vec3f,
     if !dry && coarse {
         stroke=military_edge_v2_coarse(chart,y,row,x,step,lines,seam,earth,half);
     }
-    let alpha=select(.45,select(.17,.35,dry),coarse);
-    var c=mix(base,vec3f(.72,.81,.63),stroke*alpha*fade);
+    let c=military_grid_ink(base,stroke,fade,dry,coarse);
     if !dry {return c;}
     let clip=min(seam_px,polar_px);
     let selected=military_edge_v2_mark(view.military_selected,chart,y,width,phi,world,dx,dy,earth,half,clip);
     let hover=military_edge_v2_mark(view.military_hover,chart,y,width,phi,world,dx,dy,earth,half,clip);
-    c=mix(c,vec3f(.72,.81,.63),(.055*hover.x+.52*hover.y)*fade);
-    c=mix(c,vec3f(.25,.18,.56),(.20*selected.x+.64*selected.y)*fade);
-    return mix(c,vec3f(.93,.85,1.),smoothstep(.42,1.,selected.y)*fade);
+    return military_cell_ink(c,hover,selected,fade);
 }
 
 fn legacy_military_point(ll:vec2f)->vec2f {
@@ -3471,15 +3500,11 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             if !legacy {stroke=max(stroke,seam)*polar_fade;}
         }
         // Retain the full cell outline while subduing its step over water.
-        let grid_alpha=select(.45,select(.17,.35,dry),closed);
-        color=mix(color,vec3f(.72,.81,.63),stroke*grid_alpha*fade);
+        color=military_grid_ink(color,stroke,fade,dry,closed);
         if !dry {return color;}
         let selected=military_mark(view.military_selected,point,u32(chart.z),legacy,pixel_m,clip_px);
         let hover=military_mark(view.military_hover,point,u32(chart.z),legacy,pixel_m,clip_px);
-        color=mix(color,vec3f(.72,.81,.63),(.055*hover.x+.52*hover.y)*fade);
-        // An indigo wash and a pale rim separate the pick from ochre roads.
-        color=mix(color,vec3f(.25,.18,.56),(.20*selected.x+.64*selected.y)*fade);
-        color=mix(color,vec3f(.93,.85,1.),smoothstep(.42,1.,selected.y)*fade);
+        color=military_cell_ink(color,hover,selected,fade);
     }
     return color;
 }
