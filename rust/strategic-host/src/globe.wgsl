@@ -733,7 +733,7 @@ fn terrain_print(ground:vec3f, pigment:vec3f) -> vec3f {
 }
 // Reserved occupation bits 18..21 select read-only thematic ink.
 // The legal/control fields and the national display slot in bits 24..31 stay intact.
-fn thematic_admin_color(base:vec3f,ll:vec2f,edge:bool,state_edge:bool,state:vec4u,
+fn thematic_admin_color(base:vec3f,ll:vec2f,edge:bool,state_edge:bool,paper_side:bool,state:vec4u,
                         mpp:f32,regional:f32,relief:f32,width:f32) -> vec3f {
     var color=base;
     if (state.x&1048576u)!=0u {
@@ -759,10 +759,11 @@ fn thematic_admin_color(base:vec3f,ll:vec2f,edge:bool,state_edge:bool,state:vec4
         color=mix(color,vec3f(.43,.12,.14),.26*hatch);
     }
     if edge {
-        let light=dot(color,vec3f(.2126,.7152,.0722));
-        let contrasting=mix(vec3f(.91,.85,.68),vec3f(.24,.21,.18),smoothstep(.34,.64,light));
-        let boundary=select(contrasting,vec3f(.73,.18,.19),crisis);
-        color=mix(color,boundary,width*select(select(.27,.69,state_edge),.92,crisis));
+        // The two incident districts carry opposite inks. A change of
+        // heat band or a relief shadow cannot reverse their roles.
+        let rule=select(vec3f(.083,.062,.050),vec3f(.978,.888,.687),paper_side);
+        let boundary=select(rule,vec3f(.73,.18,.19),crisis);
+        color=mix(color,boundary,width*select(select(.30,.79,state_edge),.92,crisis));
     }
     return color;
 }
@@ -818,6 +819,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
     let own_thematic=thematic && show_internal;
     var border_id=select(0u,id,own_thematic);
     var state_edge=false;
+    var paper_side=false;
     var edge=false;
     if id!=0u && width>0. {
         let adjacent=adjacent_ids(at,dims,1).pixels;
@@ -827,6 +829,9 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         let b=fixed_admin_id(adjacent[3]);
         if x!=id || y!=id || l!=id || b!=id {
             edge=true;
+            // Order the two existing sides by district, independent of
+            // the flag underneath. Zero can never be the larger ID.
+            paper_side=id<max(max(x,y),max(l,b));
             state_edge=(x!=id && control_boundary(state,x)) || (y!=id && control_boundary(state,y))
                 || (l!=id && control_boundary(state,l)) || (b!=id && control_boundary(state,b));
             if state_edge || (show_internal && ((x!=0u && x!=id) || (y!=0u && y!=id)
@@ -843,7 +848,7 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         }
     }
     if view.settings.y>1.5 || atlas {
-        return thematic_admin_color(base,ll,edge && border_id!=0u,state_edge,state,mpp,regional,relief,width);
+        return thematic_admin_color(base,ll,edge && border_id!=0u,state_edge,paper_side,state,mpp,regional,relief,width);
     }
     let legal=country_ink(state.x&65535u);
     let controller=country_ink(state.y);
@@ -897,21 +902,21 @@ fn admin_color(base:vec3f,ll:vec2f,at:vec2i,dims:vec2i,pixel:vec4u,mpp:f32,
         }
     }
     if thematic {
-        return thematic_admin_color(color,ll,edge && border_id!=0u,state_edge,state,mpp,regional,relief,outline);
+        return thematic_admin_color(color,ll,edge && border_id!=0u,state_edge,paper_side,state,mpp,regional,relief,outline);
     }
     if border_id!=0u {
-        let internal=select(.22,.34,home_admin_lines(display,home));
+        let internal=select(.29,.39,home_admin_lines(display,home));
+        let dark_ink=vec3f(.062,.045,.036);
+        let paper_ink=vec3f(.996,.908,.702);
         if state_edge {
-            // Use only the existing control edge and its second texel.
-            // Where a dark flag swallows the fine rule, reverse the two
-            // inks. At closer scales the vector stroke takes over as before.
-            let dark=1.-smoothstep(.12+.15*overview,.34+.105*overview,dot(color,vec3f(.24,.66,.10)));
-            let reverse=select(dark,1.-dark,guard);
-            let ink_line=mix(vec3f(.063,.071,.070),vec3f(.962,.869,.691),reverse);
-            let coverage=select(1.-(1.-outline)*(1.-outline),outline*(.83+.13*overview),guard);
+            // Hand the light accent to the existing second ring as it
+            // appears. The first ring then reads as a solid dark rule.
+            let accent=select(0.,1.-smoothstep(1025.,1175.,mpp),paper_side);
+            let ink_line=mix(dark_ink,paper_ink,select(accent,1.,guard));
+            let coverage=select(1.-(1.-outline)*(1.-outline),outline,guard);
             color=mix(color,ink_line,.96*coverage);
         } else {
-            color=mix(color,vec3f(.30,.27,.21),outline*internal);
+            color=mix(color,select(dark_ink,paper_ink,paper_side),outline*internal);
         }
     }
     return color;
