@@ -1649,7 +1649,12 @@ impl Host {
             thematic:&self.thematic,
             labels:self.labels,formal,
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
-        },&mut shown_markers,&mut windows,&site_bounds)};
+        },&mut shown_markers,&mut windows,&site_bounds,|point| {
+            // Only invoked for a sparse atlas view with no admitted district label.
+            if !active || !self.fixed_administrative_view() {return None;}
+            let index=self.object_at(point).1?;
+            (self.renderer.as_ref()?.political_water_at(point)==Some(false)).then_some(index)
+        })};
         // Label placement uses the same occupied areas before the final z-order is known.
         let base_hit_count=hits.len();
         hits.extend(windows.hits());

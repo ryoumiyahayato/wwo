@@ -288,11 +288,14 @@ fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<[f32;4]> {
     })
 }
 
-fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:std::ops::Range<usize>,legend:Option<[f32;4]>,previous:&mut HashSet<usize>,
-    art:&mut Mesh,text:&mut Mesh,map:&mut Mesh,plates:&mut Mesh,hits:&mut Vec<Hit>)
+fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:std::ops::Range<usize>,legend:Option<[f32;4]>,previous:&mut HashSet<usize>,
+    art:&mut Mesh,text:&mut Mesh,map:&mut Mesh,plates:&mut Mesh,hits:&mut Vec<Hit>)->Vec<network::City<'a>>
 {
     use crate::formal_ui::Command;
     use city_nameplates::{Plate, Tier, WorldCity};
+    let mut cities=Vec::new();
+    let hubs=ui.mode==Mode::Economic && !ui.logistics_station_bounds.is_empty()
+        && ui.logistics.lens()==crate::transport_scene::logistics::network::Lens::Hubs;
     let [w,h]=ui.size.map(|n|n as f32);
     let skin=ui.formal.skin;
     let theme=crate::skin1900::palette();
@@ -598,6 +601,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
                 let legible=1.-(1.-opacity).powi(12);
                 opacity+(legible-opacity)*ramp
             } else {opacity};
+            let station_anchor=anchor;
             let anchor=if overview && globe.is_some_and(|edge|edge.radius<680.) {
                 // A nearby transport diamond is not the city's position.
                 anchor
@@ -618,7 +622,11 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
             };
             if let Some(area)=area {
                 let gap=caption_gap;
-                occupied.push([area[0]-gap,area[1]-gap,area[2]+gap*2.,area[3]+gap*2.]);
+                let padded=[area[0]-gap,area[1]-gap,area[2]+gap*2.,area[3]+gap*2.];
+                occupied.push(padded);
+                if hubs && !name.is_empty() {
+                    cities.push((place.id.as_str(),name,station_anchor,padded));
+                }
                 if place.selectable {hits.push(Hit{area,action:Action::Select(object)});}
             }
             continue;
@@ -689,6 +697,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
                     hits.push(Hit{area:[x-11.,cy-11.,22.,22.],action});
                 } else {hits.push(Hit{area,action});}
     }
+    cities
 }
 
 pub(crate) fn place_card(selected:Option<Object>,map_page:bool)->Option<usize> {
@@ -749,13 +758,14 @@ pub type Layers = [(Mesh,Ink);13];
 #[cfg(test)]
 pub fn compose(world:&World,atlas:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>)->(Vec<(Mesh,Ink)>,Vec<Hit>) {
     let mut windows=floating::Stack::default();
-    let (mut layers,mut hits,_)=compose_frame(world,atlas,ui,markers,&mut windows,&[]);
+    let (mut layers,mut hits,_)=compose_frame(world,atlas,ui,markers,&mut windows,&[],|_|None);
     windows.publish(&mut floating::Layout::default(),&mut layers,&mut hits);
     (layers,hits)
 }
 
 pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet<usize>,
-    windows:&mut floating::Stack,sites:&[crate::cold_scene::SiteBounds])->(Vec<(Mesh,Ink)>,Vec<Hit>,Option<[f32;4]>) {
+    windows:&mut floating::Stack,sites:&[crate::cold_scene::SiteBounds],
+    center_admin:impl FnOnce([f64;2])->Option<usize>)->(Vec<(Mesh,Ink)>,Vec<Hit>,Option<[f32;4]>) {
     let [w,h]=ui.size.map(|x|x as f32);
     let mut map=Mesh::default();let mut labels_mesh=Mesh::default();
     let mut panels=Mesh::default();let text=Mesh::default();let mut flags=Mesh::default();
@@ -857,11 +867,12 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         ui.resources.draw_overview(ui.camera,ui.size,ui.year,ui.mode,ui.formal.written_world,&mut map);
     }
     let overview_end=map.vertices.len();
+    let mut hubs=Vec::new();
     if map_page {
         ui.thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
         if network_active {
             if let Some(pin)=player {occupied.push(pin.area);}
-            network::names(&ui,&mut map,&mut marker_type,&mut occupied);
+            hubs=network::names(&ui,&mut occupied);
         }
         use crate::thematic_map::atlas::Topic;
         if atlas_sheet.is_some_and(|sheet|matches!(sheet.topic,Topic::Markets|Topic::Capacity)) {
@@ -991,10 +1002,13 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     } else {None};
     let mut plates=Mesh::default();
     let before_places=occupied.len();
-    crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,countries,resource_legend.map(|(_,_,area)|area),markers,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
+    let cities=crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,countries,resource_legend.map(|(_,_,area)|area),markers,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
+    if !hubs.is_empty() {
+        network::draw_names(&ui,hubs,&cities,&mut occupied,&mut map,&mut marker_type);
+    }
     if let Some(sheet)=atlas_sheet.filter(|_|ui.labels && ui.mode!=Mode::Military && !resource_detail
         && !ui.thematic.atlas.open && occupied.len()<before_places+16) {
-        atlas::district_names(&ui,world,sheet,&occupied,&mut plates,&mut marker_type);
+        atlas::district_names(&ui,world,sheet,&occupied,&mut plates,&mut marker_type,center_admin);
     }
     if !sites.is_empty() && atlas_visible && atlas_sheet.is_none() && !resource_detail
         && !ui.thematic.atlas.open && ui.labels && ui.mode.landmarks() {

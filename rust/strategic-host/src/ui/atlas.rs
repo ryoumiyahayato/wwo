@@ -20,7 +20,7 @@ thread_local! {
 }
 
 pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
-    occupied:&[Rect],plates:&mut Mesh,text:&mut Mesh) {
+    occupied:&[Rect],plates:&mut Mesh,text:&mut Mesh,center_admin:impl FnOnce([f64;2])->Option<usize>) {
     let anchors=&world.atlas_anchors;
     if anchors.is_empty() || ui.thematic.atlas.selected!=Some(sheet.topic)
         || !(900. ..=3200.).contains(&ui.camera.mpp) || ui.camera.level!=crate::camera::Level::Region
@@ -32,6 +32,7 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
     let projection=ui.camera.point_projection(ui.size);
     let skin=ui.formal.skin;
     let p=skin1900::palette();
+    let mut shown:Vec<(&crate::world::Admin,&str,Rect,String)> = Vec::new();
     SAMPLES.with(|cache| {
         let mut index=cache.borrow_mut();
         let source=(anchors.as_ptr() as usize,anchors.len());
@@ -46,7 +47,6 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
         }
         // Probe only the neighbourhood of the view centre, including across
         // the date line. Crowded views do not need a complete enumeration.
-        let mut shown=Vec::new();
         let mut budget=384;
         for x in [a,a-1,a+1] {
             for y in [b,b-1,b+1] {
@@ -64,23 +64,57 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
                         let Some(area)=world.fixed_admin_index(id).and_then(|i|world.admin.get(i)) else {continue;};
                         if area.admin_id!=Some(id) {continue;}
                         let name=wwo_map_lab::display_names::safe_label(skin.division_name(area),true,"").trim();
-                        if name.is_empty() || name.contains('\n') || name==area.id
-                            || shown.iter().any(|&(old,rect)|old==name || super::intersects(rect,[u-90.,v-46.,180.,92.])) {continue;}
+                        if name.is_empty() || name.contains('\n') || name==area.id {continue;}
+                        // Only compete for annotation space. Keep each reading and
+                        // each name attached to its own registered district.
+                        let alias=shown.iter().position(|(old,_,_,_)| {
+                            !area.name.is_empty() && old.name==area.name
+                                && area.polity_id().is_some() && area.polity_id()==old.polity_id()
+                        });
+                        let local=|s:&str| !skin.english() && s.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c));
+                        if alias.is_some_and(|i| !local(name) || local(shown[i].1))
+                            || shown.iter().enumerate().any(|(i,(_,old,rect,_))|Some(i)!=alias &&
+                                (*old==name || super::intersects(*rect,[u-90.,v-46.,180.,92.]))) {continue;}
                         let label=format!("{} · {name}",skin.choose("政区","District"));
                         let width=skin.width(&label,0).ceil()+14.;
                         let left=(u-width*0.5).round();
                         let pad=[left-28.,v-31.,width+56.,62.];
                         if width>210. || left<16. || left+width>w-16.
                             || occupied.iter().any(|&r|super::intersects(pad,r)) {continue;}
-                        plates.rect(left,v-11.,width,22.,skin1900::alpha(p.shade,184));
-                        skin.text(text,&label,0,[left+7.,v-10.],width-12.,p.ivory);
-                        shown.push((name,pad));
+                        let candidate=(area,name,pad,label);
+                        if let Some(i)=alias {shown[i]=candidate;} else {shown.push(candidate);}
                         if shown.len()>=3 {return;}
                     }
                 }
             }
         }
     });
+    if shown.is_empty() {
+        // The centre is a point query, not a replacement district anchor.
+        let Some(i)=center_admin(crate::camera::geographic(center)) else {return;};
+        let Some(area)=world.admin.get(i) else {return;};
+        let Some(id)=area.admin_id.filter(|&id|world.fixed_admin_index(id)==Some(i)) else {return;};
+        let Some(row)=sheet.read(id) else {return;};
+        if ui.thematic.atlas.isolate.is_some_and(|band|band!=row.band) {return;}
+        let name=wwo_map_lab::display_names::safe_label(skin.division_name(area),true,"").trim();
+        if name.is_empty() || name.contains('\n') || name==area.id {return;}
+        let label=format!("{} · {name}",skin.choose("画面中心政区","District at centre"));
+        let width=skin.width(&label,0).ceil()+14.;
+        let left=((w-width)*0.5).round();
+        if width>320. || left<32. {return;}
+        for offset in [-50.,50.] {
+            let v=(h*0.5+offset).round();
+            let pad=[left-28.,v-31.,width+56.,62.];
+            if v>=105. && v<=h-115. && !occupied.iter().any(|&r|super::intersects(pad,r)) {
+                shown.push((area,name,pad,label));
+                break;
+            }
+        }
+    }
+    for (_,_,[x,y,w,_],label) in shown {
+        plates.rect(x+28.,y+20.,w-56.,22.,skin1900::alpha(p.shade,202));
+        skin.text(text,&label,0,[x+35.,y+21.],w-68.,p.ivory);
+    }
 }
 
 fn choose(choice: Choice) -> Action { Action::Thematic(Command::Atlas(choice)) }
@@ -254,6 +288,8 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     let mut c = Controls {ui,m,text,hits};
     let area @ [x,y,w,_] = legend_rect(ui,sheet);
     let market_points = sheet.topic==Topic::Markets && sheet.charted.len()>PER_PAGE && !world.atlas_anchors.is_empty();
+    let sparse=sheet.mapped>0 && sheet.missing>sheet.mapped/2;
+    let info_ink=if sparse {p.ivory} else {p.muted};
     c.header(Kind::Legend(ui.mode),area,sheet.topic.title(skin.english()),Choice::Clear);
     if market_points {
         let title_width=skin.width(sheet.topic.title(skin.english()),0);
@@ -261,6 +297,16 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
             else {skin.choose("屏内政区代表点数","District anchors in view")};
         skin.tab_label(c.text,caption,
             [x+20.+title_width,y+6.,w-66.-title_width,26.],p.muted);
+    } else if sparse && a.isolate.is_none() {
+        // Filtered-out records can also be grey. Explain unfiltered fills only.
+        let title_width=skin.width(sheet.topic.title(skin.english()),0);
+        let room=w-66.-title_width;
+        let note=skin.choose("灰色缺测","Grey: missing");
+        let detail=skin.choose("灰色缺测 · 非低值","Grey: missing, not low");
+        let note=if sheet.range.is_some() && skin.width(detail,0)+4.<=room {detail} else {note};
+        if skin.width(note,0)+4.<=room {
+            skin.tab_label(c.text,note,[x+20.+title_width,y+6.,room,26.],p.ivory);
+        }
     }
     let x=x+12.;
     let w=w-24.;
@@ -294,7 +340,7 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     if let Some((band,n)) = a.isolate.filter(|_| market_points).and_then(|id|sheet.bands.get(id).zip(visible.get(id))) {
         // Fit all three lines above the first swatch without shifting page controls.
         let label = format!("{} · {} · {n}", skin.choose("已选", "Selected"), band.label);
-        for (i, (line, ink)) in [(&source_line, p.ivory), (&info, p.muted)]
+        for (i, (line, ink)) in [(&source_line, p.ivory), (&info, info_ink)]
             .into_iter().enumerate() {
             let run = skin.width(line, 0);
             let scale = ((w - 4.) / (run + 1.)).min(0.83);
@@ -312,7 +358,7 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
             [left+30., y+69.+10.*(1.-scale), w-30.], p.gold, scale, false);
     } else {
         skin.tab_label(c.text,&source_line,[x,y+40.,w,22.],p.ivory);
-        skin.tab_label(c.text,&info,[x,y+63.,w,22.],p.muted);
+        skin.tab_label(c.text,&info,[x,y+63.,w,22.],info_ink);
     }
     let mut top=y+91.;
     if sheet.topic.diplomatic() {
@@ -392,7 +438,12 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         top+=33.;
     }
     let missing_color = if a.isolate.is_some() { MISSING_FILTERED } else { UNKNOWN };
+    if sparse {c.m.rect(x,top+1.,w,23.,skin1900::alpha(p.shade,156));}
     c.m.rect(x+4.,top+5.,23.,16.,missing_color);
+    if sheet.missing>0 {
+        c.m.line([x+8.,top+19.],[x+23.,top+7.],3.,p.shade);
+        c.m.line([x+8.,top+19.],[x+23.,top+7.],1.5,p.ivory);
+    }
     let missing=if sheet.mapped==0 {
         format!("{scope} · {} —",skin.choose("缺测区","Missing"))
     } else if sheet.charted.is_empty() {
@@ -405,7 +456,7 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     } else {
         format!("{scope}{} {} / {}{}",skin.choose("缺测"," missing"),sheet.missing,sheet.mapped,skin.choose(" 区"," districts"))
     };
-    skin.tab_label(c.text,&missing,[x+31.,top,w-32.,25.],p.muted);
+    skin.tab_label(c.text,&missing,[x+31.,top,w-32.,25.],info_ink);
     skin1900::rule(c.m,x,top+26.,w);
     let page_tip;
     let tip=if sheet.mapped==0 {

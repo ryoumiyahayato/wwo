@@ -14,7 +14,8 @@ use wwo_map_lab::formal_bootstrap::freight::logistics::{
 
 const CLEAR: [u8;4] = [44, 184, 154, 255];
 const BUSY: [u8;4] = [236, 176, 79, 236];
-const FULL: [u8;4] = [224, 105, 51, 248];
+const FULL: [u8;4] = [62, 201, 255, 255];
+const CLOSED: [u8;4] = [232, 67, 61, 255];
 const IDLE: [u8;4] = [145, 199, 227, 255];
 const PAPER: [u8;4] = [248, 231, 189, 255];
 const UNREPORTED: [u8;4] = [152, 177, 185, 255];
@@ -64,7 +65,7 @@ pub(crate) struct Logistics {
 }
 
 fn edge_color(edge: &LogisticsEdge, moving: u64) -> [u8;4] {
-    if !edge.open || edge.capacity_slots == 0 { BLOCKED }
+    if !edge.open || edge.capacity_slots == 0 { CLOSED }
     else if edge.load_bp == Some(10_000) { FULL }
     else if edge.load_bp.is_some_and(|bp|bp>=7_500) { BUSY }
     else if moving > 0 { CLEAR }
@@ -559,7 +560,7 @@ impl Logistics {
         label(load,11.,53.+shift,w-22.,style.muted);
         let lanes=[(IDLE,"未见在途","No flow seen"),(CLEAR,"在途 <75%","Moving <75%"),
             (BUSY,"75% – <100%","75% – <100%"),(FULL,"满载","Full"),
-            (BLOCKED,"中断","Closed"),(SELECTED,"选中或预览","Selected / preview")];
+            (CLOSED,"中断","Closed"),(SELECTED,"选中或预览","Selected / preview")];
         for (i,(ink,zh,en)) in lanes.into_iter().enumerate() {
             let split=if skin.english() {132.} else {125.};
             let dx=11.+(i%2) as f32*split;
