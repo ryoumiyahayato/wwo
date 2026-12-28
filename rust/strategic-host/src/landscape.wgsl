@@ -1140,13 +1140,31 @@ fn height_stencil(page: LandscapePage) -> mat4x4f {
     return rows;
 }
 
-fn closeup_form(page: LandscapePage, latitude: f32) -> vec3f {
+// The two incident intervals share a harmonic tangent at each DEM knot.
+// An extremum or a flat interval has zero tangent. Constant grades pass
+// unchanged, including across the gutter of adjacent pages.
+fn monotone_grade(heights:vec4f,t:f32)->f32 {
+    let d=heights.yzw-heights.xyz;
+    let a=d.xy;
+    let b=d.yz;
+    let tangent=sign(a+b)*2.*max(a*b,vec2f(0.))/max(abs(a)+abs(b),vec2f(.0001));
+    let u=1.-t;
+    return 6.*t*u*d.y+u*(1.-3.*t)*tangent.x+t*(3.*t-2.)*tangent.y;
+}
+
+fn closeup_form(page: LandscapePage, latitude: f32, refine:bool,
+                light_delta:ptr<function,vec2f>) -> vec3f {
     let rows = height_stencil(page);
     let t = fract(page.texel - .5);
     let east = rows * cover_spline(t.y);
     let south = cover_spline(t.x) * rows;
     let span = (PI*EARTH)/f32(256u<<7u) * vec2f(max(.12,cos(radians(latitude))),1.);
     let slope = vec2f(dot(east,height_derivative(t.x)),-dot(south,height_derivative(t.y))) / span;
+    if refine {
+        // Each axis retains the cubic filter across the other axis.
+        // Keep this residual separate from the mesh slope and curvature.
+        *light_delta=vec2f(monotone_grade(east,t.x),-monotone_grade(south,t.y))/span-slope;
+    }
     let bend = vec2f(dot(east,height_convexity(t.x)),dot(south,height_convexity(t.y))) / span;
     return vec3f(slope,bend.x + bend.y);
 }
@@ -1454,6 +1472,7 @@ struct BiomeWeights {
     open:vec4f, // grassland, savanna, mobile sand, stony desert
     upland:vec2f, // plateau, woodland
     soil:f32,
+    bare:vec2f, // measured bare portions of plateau and soil, already counted above
 };
 
 // A shared, oblique division inside each pair makes adjacent plots
@@ -1693,11 +1712,20 @@ fn natural_weights(site:Habitat,land:LandCover,h:f32)->BiomeWeights {
     let dry=site.desert*(1.-land.damp);
     let open=vec4f(meadow*(1.-site.savanna),site.savanna*(meadow+.26),
         dry*site.sand,dry*(1.-site.sand));
-    // A high DEM sample alone does not establish a vegetated plateau.
-    let upland=vec2f(site.plateau*(1.-.64*dry)*clamp(classified_ground(land)-land.snow,0.,1.),wood);
-    let soil=.10+.86*land.urban+.65*land.crop+.60*land.bare*(1.-dry)*(1.-site.plateau);
+    // Keep the plateau scan weight independent of its pigment. Only
+    // the surveyed bare part follows the mineral bed onto a shoulder.
+    let plateau=site.plateau*(1.-.64*dry);
+    let mapped=classified_ground(land)-land.snow;
+    let upland=vec2f(plateau*clamp(mapped,0.,1.),wood);
+    let bare_soil=.60*land.bare*(1.-dry)*(1.-site.plateau);
+    let soil=.10+.86*land.urban+.65*land.crop+bare_soil;
     let sum=dot(open,vec4f(1.))+dot(upland,vec2f(1.))+soil;
-    return BiomeWeights(open/sum,upland/sum,soil/sum);
+    let bare_plateau=max(0.,upland.x-plateau*clamp(mapped-land.bare,0.,1.));
+    return BiomeWeights(open/sum,upland/sum,soil/sum,vec2f(bare_plateau,bare_soil)/sum);
+}
+
+fn mountain_stone(tone:f32)->vec3f {
+    return mix(vec3f(.335,.347,.380),vec3f(.592,.558,.508),smoothstep(-.61,.60,tone));
 }
 
 // Layer 2. Shared DEM slope, signed curvature, snow retention and ice.
@@ -1852,8 +1880,18 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let stone_face=clamp(-dot(paint_slope,LANDSCAPE_SUN.xy)*3.8+.12*ridge,-.24,.24);
     let gravel=stone+shoulder_gain*(vec3f(-.048,.009,.038)
         +vec3f(.29,.24,.18)*stone_face);
-    let pigment=turf+sand*w.open.z+gravel*w.open.w
+    let upland=smoothstep(1400.,3400.,h);
+    let stone_body=.76*country+.35*sweep+.49*drift;
+    var pigment=turf+sand*w.open.z+gravel*w.open.w
         +high*w.upland.x+wood*w.upland.y+bedrock*w.soil;
+    // As the slope eases, rock loses its cliff light but retains the
+    // mineral colour of the same wall. Leave meadow and crop shares in
+    // place, including in mixed cells. Keep part of the local soil scan.
+    let talus=w.bare*vec2f(1.,.67*upland)*residency*(1.-polar)*(1.-farm);
+    if talus.x+talus.y>0. {
+        let stone_bed=mountain_stone(stone_body);
+        pigment+=(stone_bed-high)*talus.x+(stone_bed-bedrock)*talus.y;
+    }
     let sheet=flatland*ice;
     let ice_shade=smoothstep(.20,.59,-ridge)*ice*(1.-flatland);
     let frost_bed=mix(vec3f(.912,.897,.858),vec3f(.77,.844,.889),ice);
@@ -2008,7 +2046,6 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let bank_tone=mix(ground_mix,olive,land.damp*(.10+.21*damp_light));
         substrate=mix(substrate,bank_tone,verge_share*(.77-.24*damp_light));
     }
-    let upland=smoothstep(1400.,3400.,h);
     let highland=upland*residency*(1.-polar)*(1.-farm)*(1.-smoothstep(.01,.36,land.forest+land.urban));
     let high_face=highland*smoothstep(.09,.37,grade);
     // The regional bend is a height difference over a wider footprint.
@@ -2033,9 +2070,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         // down a wall instead of repeating bands at fixed height intervals.
         // Leave the finer folds to the normal. Otherwise the rock
         // pigment itself draws the same dark valley as the light pass.
-        let stone_tone=.56*ridge*bend_gain+.76*country+.35*sweep+.49*drift;
-        let granite=mix(vec3f(.335,.347,.380),vec3f(.592,.558,.508),
-            smoothstep(-.61,.60,stone_tone));
+        let granite=mountain_stone(stone_body+.56*ridge*bend_gain);
         substrate=mix(substrate,granite,outcrop*(.69-.27*regional_turn*(1.-land.bare)));
     }
     var field_light=0.;
@@ -2482,8 +2517,15 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     // bilinear heights for curvature otherwise lights entire DEM rows.
     let near=closeup_weight(mpp)*layers.fine.weight;
     var form=vec3f(slope/weight,0.);
+    var face_gain=0.;
+    var face_delta=vec2f(0.);
     if near>.001 {
-        let fine=closeup_form(layers.fine.page,ll.y)*relief_share;
+        if !oil && view.road_layer.x!=4u && view.settings.y<.5 && water<=0. && shelf<=0. {
+            face_gain=near*smoothstep(1450.,3050.,height/weight)*smoothstep(.035,.16,grade)
+                *(1.-farm)*(1.-smoothstep(.01,.36,cover.forest+cover.urban+cover.crop+cover.damp))
+                *smoothstep(.12,.37,latitude_support);
+        }
+        let fine=closeup_form(layers.fine.page,ll.y,face_gain>0.,&face_delta)*relief_share;
         form=vec3f(mix(fine.xy,slope/weight,.19),fine.z);
     }
     var motif=base;
@@ -2523,8 +2565,16 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let resolved=smoothstep(.12,.37,latitude_support)*smoothstep(.7*mpp,1.75*mpp,column);
             sheet_grade.x=mix(slope.x/weight*ground_gain,paint_grade.x,resolved);
         }
-        let light_slope=cap_light*normal_slope;
+        var light_slope=cap_light*normal_slope;
         var sheet=SheetLight(cap_light*sheet_grade,light_slope,crest,valley,0.);
+        if face_gain>0. {
+            // Replace at most the fine cubic share in lighting. Cap
+            // the change below the original grade so a shaded wall
+            // cannot turn over at a narrow crest or a terrace corner.
+            let budget=min(.32,.82*length(normal_slope));
+            let gain=min(.81,budget/max(.0001,length(face_delta)));
+            light_slope+=(cap_light*face_delta)*(face_gain*gain);
+        }
         if polar_cap && dot(normal_slope,normal_slope)<.035*.035 {
             let frame=mat2x2f(cap_light[0],snow_north);
             sheet.tilt=frame*sheet_grade;
