@@ -2350,33 +2350,42 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             var face_load=0.;
             var lip_load=0.;
             if mobile>0. {
-                // Group several slabs under one broad wash. Cut their
-                // faces where the two existing signed fields intersect.
-                // Repeating brash in the albedo doubles its round patches.
                 let close=1.-smoothstep(68.,225.,mpp);
                 let resolved=1.-smoothstep(245.,730.,mpp);
                 let sweep=smoothstep(-.32,.34,pack_bias)-.5;
-                let crosscut=.86*bank-.39*pack_bias-.15;
-                let seam=max(fault,crosscut);
-                let side=smoothstep(-.054,.072,seam)-.5;
-                let plate=smoothstep(-.085,.065,bank+.23*slab+.31*pack_bias)-.5;
-                let grain=smoothstep(-.15,.18,drift+.27*fault)-.5;
-                let lift=.154*sweep+.108*plate-.071*(brash-.6)
-                    +resolved*(.097*side+.062*grain*close*theme.realistic);
-                let sheet=vec3f(.642,.753,.811)+vec3f(1.,.86,.64)*lift;
+                // Oblique, unequal spans in the polar plane stay continuous
+                // through the pole. Fold the long faces against shorter
+                // cross cuts. The broad load shifts their meeting points.
+                let metres=world.xz*EARTH;
+                let axes=metres.x*vec4f(.83,-.29,.986,.53)+metres.y*vec4f(.558,.957,-.167,-.848);
+                let phase=axes/vec4f(31970.,21340.,12670.,7820.)
+                    +vec4f(.18,.54,.31,.87)+pack_bias*vec4f(.43,-.31,-.62,.54);
+                let fold=2.*abs(fract(phase)-.5)-.5;
+                let along=fold.x+.61*fold.y-.137*fold.w+.12*bank;
+                let across=fold.z-.41*fold.x+.32*fold.w-.19*bank;
+                let short_face=across+.33*fold.y-.23*slab;
+                let overlap=max(along,.58*across-.14);
+                let width=.0035+clamp(mpp/8700.,.002,.063);
+                let side=smoothstep(-2.1*width,2.1*width,overlap);
+                let plate=smoothstep(-.10,.10,short_face);
+                let chip=smoothstep(-.062,.075,fold.w+.36*fold.z+.28*drift);
+                let slant=clamp(.68*along-.27*across,-.5,.5);
+                let lift=.134*sweep-.092*(brash-.6)+resolved*(.144*(side-.5)
+                    +.076*(plate-.5)+.084*slant+.068*(chip-.5)*close*theme.realistic);
+                let sheet=vec3f(.654,.764,.814)+vec3f(1.,.88,.69)*lift;
 
-                // Keep a few interrupted leads across the larger faces.
-                // Widen the optical footprint as a lead becomes subpixel,
-                // fading its contrast and the single lit shoulder together.
-                let reach=smoothstep(-.16,.23,.71*pack_bias-.62*bank+.54*slab);
-                let width=.012+clamp(mpp/5840.,.004,.08);
-                let core=(1.-smoothstep(.28*width,1.52*width,abs(seam)))*reach;
-                let lip=smoothstep(.39*width,1.26*width,seam)*(1.-smoothstep(1.26*width,3.1*width,seam));
-                let opening=resolved*max(core*(.41+.27*close),gap*.42*close);
-                lip_load=resolved*lip*reach*(.43+.57*close);
-                face_load=resolved*(.5+side)*(.24+.76*close);
+                // Stop leads at the crossing plate. Let pressure collect
+                // separately on short exposed pieces of the other face.
+                let reach=smoothstep(.01,.34,.67*fold.y-.49*fold.w-.32*bank+.18*slab);
+                let exposed=1.-smoothstep(.055,.24,across);
+                let core=1.-smoothstep(.16*width,1.17*width,abs(along));
+                let opening=resolved*core*exposed*reach*(.36+.17*close);
+                let lip=1.-smoothstep(.37*width,2.85*width,abs(short_face-1.35*width));
+                let pressure_face=smoothstep(-.14,.29,.65*fold.x+.6*fold.w+.41*bank);
+                lip_load=resolved*lip*pressure_face*(.52+.48*close)*(.58+.42*chip);
+                face_load=resolved*(.16+.55*side+.29*plate)*(.42+.58*close);
                 let cut=mix(sheet,vec3f(.14,.305,.396),opening);
-                bed=mix(bed,cut+vec3f(.174,.149,.097)*lip_load,mobile);
+                bed=mix(bed,cut+vec3f(.214,.183,.128)*lip_load,mobile);
             }
             ice_pigment=mix(ice_pigment,bed,local_pack);
             if theme.realistic<.5 {
@@ -2386,7 +2395,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
                 let facet=smoothstep(-.26,.30,drift+.37*slab+.16*crest.stroke)-.5;
                 let load=(1.42*crest.stroke+.66*crest.ridge.y)*(.32+.68*lay)+.91*facet;
                 let blade=dot(crest.ridge,vec2f(-.59,.54));
-                let paint=crest.stroke*(.25+1.47*face_load)+blade*(.15+.66*face_load+1.42*lip_load);
+                let paint=crest.stroke*(.26+1.73*face_load)+blade*(.16+.82*face_load+1.74*lip_load);
                 ice_pigment+=vec3f(.044,.052,.061)*local_pack*mix(mix(old_load,load,marine),paint,mobile);
             }
         }
