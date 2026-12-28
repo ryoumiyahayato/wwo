@@ -772,8 +772,18 @@ impl Display<'_> {
             let directory = desk.drawer == Drawer::Commerce && entries.iter().any(|e|
                 matches!(e, Entry::Button(_, Action::Hud(Command::Gameplay(
                     Control::Commerce(commerce::Order::Destination(_)))))));
-            let prev = if directory { self.skin.choose("上一屏","Scroll up") } else { self.skin.choose("上一页","Previous") };
-            let next_screen = if directory { self.skin.choose("下一屏","Scroll down") } else { self.skin.choose("下一页","Next") };
+            let prev = if directory || fleet_detail { self.skin.choose("上一屏","Scroll up") } else { self.skin.choose("上一页","Previous") };
+            let next_screen = if directory || fleet_detail { self.skin.choose("下一屏","Scroll down") } else { self.skin.choose("下一页","Next") };
+            if fleet_detail && end>offset {
+                let span=width-2.*part-58.;
+                let range=format!("{}–{} / {}",offset+1,end,entries.len());
+                let label=if self.skin.english() {format!("Rows {range}")} else {format!("{range} 行")};
+                let caption=if self.skin.width(&label,0)+2.<=span {&label} else {&range};
+                let run=self.skin.width(caption,0);
+                if run+2.<=span {
+                    self.skin.text(t,caption,0,[(left+44.+(span-run)*0.5).round(),footer+4.],run+2.,p.muted);
+                }
+            }
             let previous=if fleet_detail {page_before(offset)} else {offset.saturating_sub((end-offset).max(1))};
             for (i,(label,next,enabled)) in [
                 (prev,previous,offset>0),
