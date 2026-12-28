@@ -112,8 +112,8 @@ const INKS:[Color;6]=[TEAL,GOLD,BLUE,[211,137,157,255],[168,147,219,255],BALANCE
 
 // Use the same row height and origin as the detail table. Clicking a
 // market or ranked product resolves to the same row in either presentation.
-fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>,section:MarketSection) {
-    if h<10. || rows.is_empty() { return; }
+fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>,section:MarketSection) -> f64 {
+    if h<10. || rows.is_empty() { return 0.; }
     let pie=matches!(section,MarketSection::Cash | MarketSection::Industry);
     let total=rows.iter().map(|row|row.metric).sum::<f64>();
     let signed=rows.iter().any(|row|row.metric<0.);
@@ -184,6 +184,7 @@ fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>
             tooltip(ui,[x,y,w,h],p,&rows[i].detail);
         }
     }
+    max
 }
 
 impl Panel {
@@ -449,9 +450,11 @@ impl Panel {
                     (("当前压港节点","Queued ports · now"),number(congested.len() as u64),queued_ink),
                     (("当前封锁节点","Blocked nodes · now"),number(blocked.len() as u64),blocked_ink),
                 ];
-                // Only expand into space that has neither a table nor a node list.
-                let expanded=empty && !self.details_open && h>=260.;
-                let pitch=((h-132.)/3.).clamp(42.,72.);
+                // An empty detail table needs its header and one scope message.
+                // Keep the original table origin whenever it has actual nodes.
+                let reserve=if self.details_open {ROW_H+44.} else {0.};
+                let expanded=empty && h>=260.+reserve;
+                let pitch=((h-132.-reserve)/3.).clamp(42.,if self.details_open {96.} else {72.});
                 let arrivals_width=if en && !expanded {
                     (skin.width(ui.word(metrics[0].0),0)+20.).clamp(w/3.,w*0.40)
                 } else {w/3.};
@@ -469,6 +472,7 @@ impl Panel {
                     let (vx,vy,vw,font)=if expanded {
                         if i<2 {
                             let scope=if global {("全球 · 上日","Global · previous day")}
+                                else if self.details_open {("当前范围 · 现在","Current scope · now")}
                                 else {("当前范围 · 无压港或封锁节点","Current scope · No congestion or blockade")};
                             ui.market_note(ui.word(scope),[left+4.,top-25.,width-8.,20.],p.gold);
                         }
@@ -490,32 +494,55 @@ impl Panel {
                     let scale=((vw-2.)/skin.width(value,font).max(1.)).clamp(0.,1.);
                     skin.text_scaled(ui.text,value,font,[vx,vy+12.*(1.-scale),vw],*ink,scale,false);
                 }
-                if expanded {self.max_scroll.set(0);return;}
+                if expanded && !self.details_open {self.max_scroll.set(0);return;}
                 let sets=[(("压港","Congestion"),congested,queued_ink),(("封锁","Blockade"),blocked,blocked_ink)];
                 let names=|id:&String|world.map_or_else(||id.clone(),|world|world.place_display_name(id,en).to_string());
+                let table_offset=if expanded {132.+3.*pitch} else {115.};
                 if self.details_open {
                     let rows=sets.iter().flat_map(|(key,ids,_)|ids.iter().map(move |id|vec![skin.choose(key.0,key.1).to_owned(),names(id),id.clone()]));
-                    self.table(ui,[x,y+115.,w,h-115.],&[("状态","Status"),("压港或封锁节点","Queued or blocked nodes"),("节点编号","Node ID")],
+                    self.table(ui,[x,y+table_offset,w,h-table_offset],&[("状态","Status"),("压港或封锁节点","Queued or blocked nodes"),("节点编号","Node ID")],
                         &[0.18,0.36,0.46],congested.len()+blocked.len(),rows);
                     if !empty {return;}
                 }
                 if empty {
                     self.max_scroll.set(0);
-                    let top=y+118.+if self.details_open {ROW_H}else{0.};
+                    let top=y+table_offset+3.+if self.details_open {ROW_H}else{0.};
                     let space=y+h-top;
                     if space<22. {return;}
+                    if self.details_open {
+                        let height=space.min(86.);
+                        ui.fill.rect(x,top,w,height,p.shade);
+                        ui.fill.rect(x,top,3.,height,p.muted);
+                        let separate=!expanded && height>=43.;
+                        let message=if expanded || separate {
+                            ("当前范围无压港或封锁节点","No queued ports or blocked nodes in this scope")
+                        } else {
+                            ("当前范围无压港或封锁节点 · 到达货位暂无分站明细","No queues or blockades in this scope · No station arrivals breakdown")
+                        };
+                        let definitions=separate && height>=66.;
+                        let lines=if definitions {3.} else if separate {2.} else {1.};
+                        let step=height/lines;
+                        let line=top+(step-20.)*0.5;
+                        ui.market_note(ui.word(message),[x+12.,line,w-24.,20.],p.ivory);
+                        if definitions {
+                            ui.market_note(ui.word(("压港指货物排队的港口，封锁指受影响的线路端点。","Congestion counts queued ports. Blockades count affected route endpoints.")),
+                                [x+12.,line+step,w-24.,20.],p.muted);
+                        }
+                        if separate {
+                            ui.market_note(ui.word(("上日到达货位为全球合计，暂无分站明细","Previous-day arrivals are global totals only · No station breakdown")),
+                                [x+12.,line+height-step,w-24.,20.],p.muted);
+                        }
+                        return;
+                    }
                     ui.fill.rect(x,top,w,space.min(89.),palette().shade);
                     ui.fill.rect(x,top,3.,space.min(89.),palette().muted);
-                    ui.market_note(ui.word(if self.details_open {
-                        ("当前范围无压港或封锁节点 · 到达货位暂无分站明细","No queues or blockades in this scope · Arrivals are global totals only")
-                    } else {
-                        ("当前范围无压港或封锁节点","No queues or blockades in this scope")
-                    }),[x+12.,top+3.,w-24.,20.],palette().ivory);
+                    ui.market_note(ui.word(("当前范围无压港或封锁节点","No queues or blockades in this scope")),
+                        [x+12.,top+3.,w-24.,20.],palette().ivory);
                     if space>=50. {
                         ui.market_note(ui.word(("压港指货物排队的港口，封锁指受影响的线路端点。","Congestion counts queued ports. Blockades count affected route endpoints.")),
                             [x+12.,top+29.,w-24.,20.],palette().muted);
                     }
-                    if space>=76. && !self.details_open {
+                    if space>=76. {
                         ui.market_note(ui.word(("到达货位为全球上日合计，暂无分站明细。","Previous-day arrivals are global. There is no breakdown by station here.")),
                             [x+12.,top+54.,w-24.,20.],palette().muted);
                     }
@@ -547,12 +574,12 @@ impl Panel {
                 ui.button((">",">"),next,false);
                 let product=format!("{} {} / {}  ·  {}  ·  {unit}",ui.word(("商品","Product")),
                     self.market.product+1,self.market.products.len(),market_name(good,label,en));
-                ui.skin.tab_label(ui.text,&product,[x+36.,y+57.,w-72.,24.],palette().gold);
                 let visible=range(count);
                 let span=if visible.is_empty() {format!("— / {count}")} else {format!("{}–{} / {count}",visible.start+1,visible.end)};
                 ui.market_note(&format!("{}  {span}  ·  {}",ui.word(("市场","Markets")),
                     ui.word(("滚动查看库存 · 点行看行情","Scroll for stock · Select a row for quotes"))),[x,y+85.,w*0.69,20.],palette().muted);
                 ui.fitted_right(ui.word(("左右箭头切换商品","Arrows change product")),[x+w*0.7,y+85.,w*0.3-5.,20.],palette().gold);
+                let mut has_stock=false;
                 let rows:Vec<_>=markets.skip(visible.start).take(visible.len()).map(|(id,polity,goods)| {
                     let original=world.sources().polities().get(polity).map_or(polity,|p|p.name_zh.as_str());
                     let country=wwo_map_lab::display_names::entity_or("political_units",polity,original,en);
@@ -561,6 +588,7 @@ impl Panel {
                     let q=goods.get(good);
                     let mut detail=vec![name.clone()];
                     if let Some(q)=q {
+                        has_stock=true;
                         let quote=wwo_map_lab::display_currency::currency(polity).localized(q.price_centimes,en);
                         detail.push(format!("{} {quote}/{unit}",ui.word(("行情价","Quote"))));
                         detail.push(format!("{} {} {unit}",ui.word(("库存","Stock")),quantity(q.inventory)));
@@ -569,7 +597,20 @@ impl Panel {
                     Bar{name,metric:q.map_or(0.,|r|r.inventory),label:q.map_or_else(||"—".into(),|r|
                         if r.inventory.abs()<1. {quantity(r.inventory)} else {compact(r.inventory,skin,2)}),color:TEAL,detail}
                 }).collect();
-                bars(ui,list,&rows,cursor,self.market.section);
+                // Use the same visible rows and denominator as the painted bars.
+                let max=bars(ui,list,&rows,cursor,self.market.section);
+                let basis=if !has_stock {
+                    ui.word(("本屏暂无库存数据","No stock data in view")).to_owned()
+                } else if max==0. {
+                    if en {format!("Max in view 0 {unit}")} else {format!("本屏最大值 0 {unit}")}
+                } else {
+                    let value=if max<1. {quantity(max)} else {format!("{max:.2}")};
+                    if en {format!("Full bar {value} {unit} · in view")} else {format!("满条 {value} {unit} · 本屏")}
+                };
+                let room=w-72.;
+                let key_width=(skin.width(&basis,0)+12.).min(room*0.45);
+                ui.skin.tab_label(ui.text,&product,[x+36.,y+57.,room-key_width,24.],palette().gold);
+                ui.fitted_right(&basis,[x+w-40.-key_width,y+60.,key_width,20.],TEAL);
             }
             MarketSection::Ranking=>{
                 ui.market_note(ui.word(("涨跌幅对比目录基价 · 缺口按有资金需求计算","Change vs catalogue · Gaps relative to funded demand")),heading,palette().muted);
