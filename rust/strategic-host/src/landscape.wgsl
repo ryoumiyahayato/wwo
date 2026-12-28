@@ -1867,7 +1867,8 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // distinct from the small, cooler concavities on the same slope.
     // Only the shallow snow wash needs the filtered east derivative.
     // Escarpments and exposed rock keep the original measured normal.
-    let sheet_blanket=flatland*smoothstep(.72,1.,snow)*(1.-land.forest);
+    let level_snow=flatland*smoothstep(.72,1.,snow);
+    let sheet_blanket=level_snow*(1.-land.forest);
     let weak_sheet=max(sheet,sheet_blanket)*(1.-smoothstep(.006,.035,grade));
     let sheet_exposure=mix(exposure,-dot(snow_light_frame.tilt,LANDSCAPE_SUN.xy),weak_sheet);
     // Only the unresolved component loses its grazing gain. A narrow
@@ -1897,12 +1898,11 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Where snow already blankets level ground, its surface also carries
     // light across changes in the underlying permanent-ice classification.
     // Keep the actual snow coverage and exposed substrate unchanged.
-    let frost_tone=mix(mix(frost_bed,shelf,sheet),mix(SNOW_GROUND,shelf,.35),.64*sheet_blanket);
-    // Return to the local snow colour between groups. Neither the
-    // extent of snow nor the permanent ice mask follows the crowns.
-    // Let resolved gaps take the colour of open snow. Keep the contact
-    // under the crowns in the stand pass, including on fractional cover.
+    // Carry the open snow pigment through resolved lowland gaps. Keep
+    // the measured slope filter above independent of canopy packing.
     let snow_gap=(.43+.54*low_floor)*stand_gap*(1.-farm);
+    let gap_blanket=sheet_blanket+level_snow*land.forest*low_floor*snow_gap;
+    let frost_tone=mix(mix(frost_bed,shelf,sheet),mix(SNOW_GROUND,shelf,.35),.64*gap_blanket);
     let glint=mix(frost_tone,vec3f(.494,.595,.559),(.68-.37*flatland)*fir*(1.-snow_gap))
         -ice_shade*vec3f(.21,.133,.069)
         +vec3f(.108,.093,.066)*(country+.79*sweep+.19*drift)*(1.-.91*sheet)*(1.-.46*polar*ice);
@@ -2036,11 +2036,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         substrate=mix(substrate,mix(loam,tilled.rgb,.22+.64*group),.90*farm);
         field_light=tilled.w*(.41+.59*group);
     }
-    // Wet lowland snow reflects less of the sky in sheltered swales.
-    // Apply the same response to both snow paints, leaving the snow
-    // fraction, exposed field parcels and permanent ice unchanged.
-    let snow_return=1.-fringe_floor*land.damp*(.13+.12*grove+.11*(1.-shoulder));
-    var material=mix(substrate,glint*snow_return,snow);
+    // Wet cover colours the exposed soil. Resolved stands shade the
+    // snow here. The DEM lights both snow layers together below.
+    var material=mix(substrate,glint,snow);
     var sheltered_snow=0.;
     if crown_mass>0. {
         let stand=crown_mass*resolved_stand*smoothstep(.14,.82,land.forest)
@@ -2170,7 +2168,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // isolated forest and built pixels. Keep the mapped undergrowth and
     // the alpine snowline; only reduce the colour jump on low ground.
     let low_snow=plain*low_belt*smoothstep(.08,.78,snow)*(1.-sheet);
-    let blanket=mix(vec3f(.739,.804,.821),valley_snow,.52+.28*sweep)*snow_return;
+    let blanket=mix(vec3f(.739,.804,.821),valley_snow,.52+.28*sweep);
     let covered=mix(floor_tone,valley_snow,snow);
     material=mix(material,covered,.91*floor_blend*(1.-.69*low_snow));
     // The final valley wash must not fill back in the shaded stand.
