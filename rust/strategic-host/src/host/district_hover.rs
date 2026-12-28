@@ -211,7 +211,7 @@ impl Cache {
                 else { format!("{scope} · {name}缺口率 {rate}") }
             } else { format!("{scope} · {}", skin.choose("无需求缺口", "No unmet demand")) };
             let age = (self.minute - reading.minute) / MINUTES_PER_DAY;
-            let mut note = skin.choose("最高缺口率 · 未满足量 / 需求量", "Highest shortfall · unmet / demand").to_owned();
+            let mut note = skin.choose("有需求品种中最高 · 未满足量 / 需求量", "Highest unmet / demand (demand > 0)").to_owned();
             if age > 0 {
                 note.push_str(&if skin.english() { format!(" · {age}d ago") } else { format!(" · {age} 日前") });
             }
@@ -232,6 +232,32 @@ impl Cache {
         let [x, y, w, h] = rect;
         let theme = skin1900::palette();
         let (mut fill, mut text) = (Mesh::default(), Mesh::default());
+        if h == FREIGHT_STRIP {
+            // Keep the district results distinct from the market-wide comparison.
+            let region=if region.is_empty() {missing} else {region};
+            let place=format!("{region} · {country}");
+            let population=format!("{}  {residents}",labels[1].0);
+            let factories=format!("{}  {plants}",labels[2].0);
+            fill.rect(x,y,w,h,theme.shade);
+            fill.rect(x,y,3.,h,theme.gold);
+            fill.rect(x+8.,y+40.,w-16.,1.,theme.line);
+            let mut row=|top:f32,left:&str,right:&str,ink,second| {
+                let a=skin.width(left,0)+2.;
+                let b=skin.width(right,0)+2.;
+                let gap=if right.is_empty() {0.} else {12.};
+                let scale=((w-20.-gap)/(a+b)).min(1.);
+                let baseline=(y+top+9.*(1.-scale)).round();
+                skin.text_scaled(&mut text,left,0,[x+10.,baseline,a*scale],ink,scale,false);
+                if !right.is_empty() {
+                    skin.text_scaled(&mut text,right,0,[x+w-10.,baseline,b*scale],second,scale,true);
+                }
+            };
+            row(1.,&place,&population,theme.gold,theme.ivory);
+            row(20.,&factories,"",theme.ivory,theme.ivory);
+            row(41.,&item,&note,theme.gold,theme.ivory);
+            layers.extend([(fill,Ink::Solid),(text,Ink::HudText)]);
+            return;
+        }
         skin1900::panel(&mut fill, rect);
         skin1900::rule(&mut fill, x + 12., y + 34., w - 24.);
         skin1900::rule(&mut fill, x + 12., y + 112., w - 24.);
@@ -307,6 +333,8 @@ fn grouped(n: u64) -> String {
     out
 }
 
+const FREIGHT_STRIP:f32=63.;
+
 fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], hits: &[Hit], last_side: &mut Option<[bool; 2]>, thematic: bool)
     -> Option<[f32; 4]>
 {
@@ -328,6 +356,8 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
         _ => None,
     });
     let mut obstacles: Vec<_> = reference.into_iter().map(|r| (r, true)).chain(windows).collect();
+    let freight=!thematic && (!stations.is_empty() || hits.iter().any(|hit|
+        matches!(hit.action,Action::Floating(Kind::Logistics | Kind::LogisticsLegend))));
     if let Some(area) = atlas { obstacles.push((area, true)); }
     obstacles.extend([([0.,height-214.,145.,214.],true),([width-125.,0.,125.,117.],true)]);
     if obstacles.iter().any(|&(area,_)|crate::lobby::contains(area,ui.cursor)) {return None;}
@@ -337,12 +367,27 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
     ui.reserve_compass_seals(&mut reserved);
     obstacles.extend(reserved.into_iter().map(|[x,y,w,h]| ([x-4.,y-4.,w+8.,h+8.],true)));
     obstacles.push(([0.,height-54.,width,54.],true));
+    let window_count=obstacles.len();
+    if freight {
+        obstacles.push((crate::formal_ui::status_plaque(ui.size),true));
+        for hit in hits {
+            match hit.action {
+                Action::Hud(Command::Page(crate::formal_ui::Page::Technology)) => {
+                    // The visible research badge is inset within a taller hit target.
+                    let [x,y,w,_]=hit.area;
+                    obstacles.push(([x,y+12.,w,29.],true));
+                }
+                Action::Hud(Command::PlayerMarker) => obstacles.push((hit.area,true)),
+                _=>{}
+            }
+        }
+    }
     let right = width - w - 8.;
     let bottom = height - h - 8.;
     let (gx,gy)=if thematic {(30.,26.)} else {(18.,17.)};
     let mut xs = vec![px + gx, px - w - gx, px - w * 0.5, 8., right];
     let mut ys = vec![py + gy, py - h - gy, py - h * 0.5, 8., bottom];
-    for &([x, y, width, height], _) in &obstacles {
+    for &([x, y, width, height], _) in &obstacles[..window_count] {
         xs.extend([x - w, x + width]);
         ys.extend([y - h, y + height]);
     }
@@ -369,16 +414,22 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
             if commerce.is_some_and(|area| overlap(area) > 0.)
                 || atlas.is_some_and(|area| overlap(area) > 0.) { continue; }
             let covers_cursor = x <= px && px <= x+w && y <= py && py <= y+h;
+            if freight && (covers_cursor || obstacles.iter().any(|&(area,_)|overlap(area)>0.)) {continue;}
             let mut priority = overlap([px - gx, py - gy, 2.*gx, 2.*gy]);
             let mut other = 0.;
-            for &(area, important) in &obstacles {
-                if important { priority += overlap(area); } else { other += overlap(area); }
+            if !freight {
+                for &(area, important) in &obstacles {
+                    if important { priority += overlap(area); } else { other += overlap(area); }
+                }
             }
             if !stations.is_empty() {
                 other += overlap([width*0.33,height*0.3,width*0.34,height*0.4])*0.5;
+                let mut blocked=false;
                 for &[a,b,c,d] in stations {
+                    if freight && overlap([a,b,c,d])>0. {blocked=true;break;}
                     other += overlap([a-7.,b-7.,c+14.,d+14.])*1.75;
                 }
+                if blocked {continue;}
             }
             other += overlap([0.,0.,width,75.])+overlap([0.,height-87.,width,87.]);
             // Prefer a nearby corner. Retain its direction across small pointer movements.
@@ -390,6 +441,28 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
             if score < best_score {
                 best_score = score;
                 best = Some(([x, y, w, h], side));
+            }
+        }
+    }
+    if freight && best.is_none() {
+        let [fx,_,fw,_]=crate::formal_ui::status_plaque(ui.size);
+        let left=fx+fw+3.;
+        let fits=|x:f32,y:f32,span:f32| {
+            let intersects=|[a,b,c,d]:[f32;4]| x<a+c && x+span>a && y<b+d && y+FREIGHT_STRIP>b;
+            y>=4. && y+FREIGHT_STRIP<=height-4. && !intersects([px-3.,py-3.,6.,6.])
+                && !obstacles.iter().any(|&(area,_)|intersects(area))
+                && !stations.iter().any(|&area|intersects(area))
+        };
+        for y in [51.,height-154.,height-192.,height-232.] {
+            let right=if y<117. {width-128.} else {width-8.};
+            let span=(right-left).min(750.);
+            if span<420. {continue;}
+            let x=((width-span)*0.5).round().max(left);
+            if fits(x,y,span) {return Some([x,y,span,FREIGHT_STRIP]);}
+            if span>470. {
+                for edge in [left,right-470.] {
+                    if fits(edge,y,470.) {return Some([edge,y,470.,FREIGHT_STRIP]);}
+                }
             }
         }
     }
