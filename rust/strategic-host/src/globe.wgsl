@@ -2996,7 +2996,8 @@ fn corridor_list(ll:vec2f,root:u32)->u32 {
 // Ferry, sea and shore transfers never enter the land index.
 fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     if wet>=.65 || mpp>=250. || view.road_layer.x==4u {return base;}
-    let town=town_ground(base,ll,world,wet,mpp);
+    let surface=town_ground(base,ll,world,wet,mpp);
+    let town=surface.rgb;
     if mpp>=145. {return town;}
     let root=city_water[arrayLength(&city_water)-4u];
     let list=corridor_list(ll,root);
@@ -3054,12 +3055,28 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
         let separation=dot(road_delta-rail_delta,normal);
         let offset=max(0.,rw+ballast+px*.48-abs(separation));
         let side=select(-1.,1.,separation>=-1.);
-        road=length(road_delta+normal*side*parallel*offset);
+        road_delta+=normal*side*parallel*offset;
+        road=length(road_delta);
     }
     let edge=1.-smoothstep(rw-aa*.32,rw+aa,road);
     let core=1.-smoothstep(rw*.48,rw*.83+aa*.28,road);
     let fill=select(vec3f(.623,.505,.364),vec3f(.752,.680,.553),grade.x==1u);
-    var color=mix(town,mix(vec3f(.382,.337,.285),fill,core),edge*fade*.93);
+    var lots=town;
+    // Reuse the nearest finished street, including its rail setback.
+    // The perpendicular and the signed side both flip if a segment is
+    // reversed, so the lit side stays continuous along joined streets.
+    if surface.a>0. && grade.x==1u && road<rw+88. && rail>ballast+aa {
+        let normal=vec2f(-road_axis.y,road_axis.x);
+        let side=dot(road_delta,normal)/max(aa,road);
+        let sun=side*dot(normal,vec2f(-.54,.42));
+        let end=1.-smoothstep(0.,rw,abs(dot(road_delta,road_axis)));
+        let gap=road-rw;
+        let curb=1.-smoothstep(0.,32.,gap);
+        let band=smoothstep(-aa*.32,aa,gap)*(1.-smoothstep(22.,88.,gap));
+        let flags=mix(town,fill,.29)*(.78+.27*sun+.16*curb);
+        lots=mix(town,flags,surface.a*fade*band*end);
+    }
+    var color=mix(lots,mix(vec3f(.382,.337,.285),fill,core),edge*fade*.93);
     if rail<ballast+aa {
         let bed=1.-smoothstep(ballast-aa*.44,ballast+aa,rail);
         let sleeper=smoothstep(.15,.88,cos(station*.05236))*(1.-smoothstep(34.,64.,mpp));
@@ -3077,8 +3094,10 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
 // Apply historical town limits here, after the surveyed surface weights
 // are known. Modern built cover extends far beyond the 1900 settlements.
 var<private> farm_site:vec2f;
-fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
-    if wet>=.65 || mpp>=310. || view.road_layer.x==4u {return base;}
+// Alpha is local support for street-side stone, consumed in district_ground
+// before the final ground colour is cached. It is not water coverage.
+fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec4f {
+    if wet>=.65 || mpp>=310. || view.road_layer.x==4u {return vec4f(base,0.);}
     let root=city_water[arrayLength(&city_water)-4u];
     let bin=vec2u(clamp(floor(ll)+vec2f(180.,90.),vec2f(0.),vec2f(359.,179.)));
     var link=city_water[root+bin.y*360u+bin.x];
@@ -3154,11 +3173,11 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     // wider mask alone must never lay stone across a valley or a park.
     let open=(1.-smoothstep(.035,.61,cover.x))*(1.-.28*cover.y);
     var ground=fields_1900(base,ll,world,mpp,farm_site.y,farm_site.x*open);
-    if edge>=8500. && cover.x<.001 {return ground;}
+    if edge>=8500. && cover.x<.001 {return vec4f(ground,0.);}
     let fade=(1.-smoothstep(100.,250.,mpp))*(1.-smoothstep(.02,.65,wet));
     // Skip the three detail fields outside the influence of any town feature.
     if cover.x==0. && plaza==0. && park_distance>2.5 && road_distance>300. {
-        return mix(base,ground,fade);
+        return vec4f(mix(base,ground,fade),0.);
     }
     let drift=ground_field(world*(EARTH/790.));
     let fine=ground_field(world.zxy*(EARTH/186.)+vec3f(1.6,4.7,2.2));
@@ -3184,7 +3203,9 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     ground=mix(ground,stone*.91+grain*.035,verge*main*(.30-.20*snow));
     ground=mix(ground,avenue,stripe*(.49+.39*main)*(1.-smoothstep(6800.,8500.,edge)));
     ground=mix(ground,flagstone,plaza*(.83-.32*snow));
-    return mix(base,ground,fade);
+    let frontage=select(0.,smoothstep(.24,.87,urban)*(1.-.74*snow),
+        wet==0. && park==0. && park_distance>1. && plaza==0.);
+    return vec4f(mix(base,ground,fade),frontage);
 }
 
 struct NaturalGround {

@@ -262,14 +262,16 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // verticals and pick up reflected light from the local paving.
         let wall = vec3f(.225,.207,.18)+.29*paving+.43*color.rgb;
         let stone = mix(wall,paving,smoothstep(.25,.85,normal.y));
-        // The light-facing slope catches sky even on dark tiles. Keep
-        // the coloured return on the opposite plane and under the eaves.
-        let plane=smoothstep(.16,.98,sun);
-        let rake=dot(normal.xz,vec2f(.64,-.48));
-        let tiles=roof*(.73+.34*plane+.20*value+.12*rake)
-            +vec3f(.094,.115,.135)*plane;
+        // Each wing already faces its street. Remove the shared vertical
+        // light from the pitch contrast so opposite roof faces separate
+        // even at shallow angles. Keep flat tops on the sky value.
+        let rake=sun-.73*normal.y;
+        let pitch=smoothstep(-.32,.39,rake);
+        let plane=mix(pitch,.75,smoothstep(.90,.996,normal.y));
+        let tiles=roof*(.67+.50*plane+.19*value)
+            +vec3f(.111,.134,.152)*plane;
         let skylight=mix(vec3f(.59,.68,.82),vec3f(1.12,1.06,.97),smoothstep(-.57,.55,sun));
-        let paint=mix(stone*skylight*(.48+.52*ao),tiles,upper);
+        let paint=mix(stone*skylight*(.32+.68*ao),tiles,upper);
         shaded=pow(paint,vec3f(2.2));
     } else if site {
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
@@ -353,12 +355,14 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         // of the randomly rotated cluster axes.
         let east=normalize(vec2f(x.x,z.x));
         offset+=x.xyz*(.58*east.x-.46*east.y)+z.xyz*(.58*east.y+.46*east.x);
-    } else if works {
-        // On a bank, keep the entire contact shadow inside the dry
-        // rectangle. Weight its corners away from the roof's key light.
+    } else if works || (raw_x.w<= -16. && origin.w>1.) {
+        // Weight the existing corners away from the roof's key light.
+        // Street wings keep their short contact falloff below, without
+        // moving the quad into the yard or across a neighbouring parcel.
         let east=normalize(vec2f(x.x,z.x));
         let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
-        opacity*=1.34+.60*dot(uv,down);
+        let shade=dot(uv,down);
+        opacity*=select(1.18+.77*shade,1.34+.60*shade,works);
     }
     return InstanceOut(vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.),vec4f(uv,0.,opacity),origin.w,0.);
 }
