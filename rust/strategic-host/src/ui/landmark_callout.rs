@@ -69,9 +69,19 @@ pub(super) fn sites(
         if occupied.iter().any(|&old| intersects(extension,old)) { continue; }
         occupied.push(extension);
         let edge = left + if right { -2. } else { 2. };
-        plates.rect(edge,y+2.,w,h-4.,palette.face);
+        backing_strip(plates, [edge,y+2.,w,h-4.], palette.face, palette);
+        let divider=if right {edge} else {edge+w-1.};
+        plates.rect(divider,y+6.,1.,h-12.,palette.edge);
         site_mark(plates,kind,[edge.round()+3.,y+5.],palette);
     }
+}
+
+// A single 21 px strip, including the optional end piece. Keep the bevel
+// inside the existing ink rectangle and leave the hit padding untouched.
+fn backing_strip(m:&mut Mesh, [x,y,w,h]:[f32;4], fill:[u8;4], p:crate::skin1900::Palette) {
+    m.rect(x,y,w,h,fill);
+    m.rect(x,y,w,1.,crate::skin1900::alpha(p.edge,148));
+    m.rect(x,y+h-1.,w,1.,p.shade);
 }
 
 // Fifteen-pixel silhouettes printed in the same two inks as the lettering
@@ -172,7 +182,7 @@ fn callout(
     let wide = span.ceil() + 13.;
     let high = 21.;
     let mut backing = palette.shade;
-    backing[3] = if selected { 248 } else { 216 };
+    backing[3] = if selected { 248 } else { 232 };
     // Put the elbow on a corner of the projected model. Leave the whole
     // roofline unobscured even in a steeply pitched view.
     for (right, above) in [(true, true), (false, true), (true, false), (false, false)] {
@@ -209,14 +219,23 @@ fn callout(
             }) { continue; }
             space = fits.then_some(extension);
         }
+        // Taper towards the projected corner, never into the model. Both
+        // sides of the taper stay within the original leader reservation.
+        let dx=(elbow[0]-from[0])/10.;
+        let dy=(elbow[1]-from[1])/11.;
+        let neck=[from[0]+4.*dx,from[1]+4.4*dy];
         for (stroke, color) in [(3., backing), (1.25, palette.gold)] {
-            plates.line(from, elbow, stroke, color);
+            let d=stroke*0.45;
+            plates.shape(&[from,[neck[0]-dy*d,neck[1]+dx*d],
+                [neck[0]+dy*d,neck[1]-dx*d]],color);
+            plates.line(neck, elbow, stroke, color);
             plates.line(elbow, to, stroke, color);
         }
-        plates.rect(at[0], at[1], wide, high, backing);
-        plates.rect(to[0]-if right { 0. } else { 2. }, at[1], 2., high, palette.gold);
+        backing_strip(plates,[at[0],at[1],wide,high],backing,palette);
+        plates.rect(to[0]-if right { 0. } else { 2. }, at[1]+2., 2., high-4., palette.gold);
         if selected { plates.rect(at[0], at[1]+high-1., wide, 1., palette.gold); }
-        skin.text(text, name, 0, [at[0]+if right { 8. } else { 5. }, at[1]+3.], span+1., palette.ivory);
+        // Centre the font's ink, including its own top bearing, on the mark.
+        skin.text(text, name, 0, [at[0].round()+if right { 8. } else { 5. }, at[1]], span+1., palette.ivory);
         return Some((area,line,space));
     }
     None
