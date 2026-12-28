@@ -4533,21 +4533,18 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let mpp_ground=view.viewport.z*EARTH;
     let regional=smoothstep(55.,128.,mpp_ground);
     let detail=select(0.,1.-regional,view.settings.y<.5 && view.map_style.y>.5);
-    // Round the ink inside the original band. The displacement vanishes
-    // at the common anchor (0.32 px inside each cap) and again a few
-    // pixels upstream and downstream. The two end gradients meet on the
-    // bisector, so a bend also shares one transverse water search there.
+    // Keep the original transverse search for ordinary bends. A square
+    // elbow has an ink-only code and keeps the straight reach search.
     let end=stroke.joint.x>.5;
     let t=min(stroke.joint.x,1.-stroke.joint.x);
-    let turn=select(stroke.joint.y,stroke.joint.z,end)*detail/max(.5,1.-t);
+    let elbow=select(stroke.joint.y,stroke.joint.z,end)/max(.5,1.-t);
+    let turn=select(elbow*detail,0.,abs(elbow)>.90);
     let length_px=1./max(1e-5,length(along_gradient));
     let signed_run=length_px*t-.32;
     let run=max(0.,signed_run);
     let reach=clamp(.44*length_px-.32,.5,6.);
     let ease=1.-min(1.,run/reach);
     let bend=turn*ease*ease;
-    let shift=clamp(bend*run*length(pixel_gradient),-.34,.34);
-    let side=stroke.side+shift*(1.-stroke.side*stroke.side);
     // Only a verified shared endpoint carries a turn. Both overlapping
     // caps use the same bisector for the duplicate-channel search.
     let joint_weight=select(0.,1.-smoothstep(.48,1.12,abs(signed_run)),turn!=0.);
@@ -4572,6 +4569,19 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
         distinct=1.-near*mix(overlap,1.,confirmed);
     }
     if distinct<=.001 {discard;}
+    // The signed normal points into the bend on both legs. A short
+    // parabolic fillet meets each straight leg with zero slope. Keep the
+    // anchor inside the ink and fix both outer edges of the original quad.
+    var side=stroke.side;
+    var curl=0.;
+    if detail>0. && elbow!=0. && run<3.75 {
+        let leg=min(3.75,1.22/max(.10,abs(elbow)));
+        let u=1.-min(1.,run/leg);
+        let lift=min(.58,.5*abs(elbow)*leg*length(pixel_gradient));
+        curl=lift*detail*u*u*(1.-smoothstep(.24,.48,t));
+        let shift=sign(elbow)*curl;
+        side=(stroke.side-shift)/(1.-stroke.side*shift);
+    }
     var surveyed=0.;
     if view.close_sample.z>.5 {
         let mpp=view.viewport.z*EARTH/max(.3,view.chart_origin.z);
@@ -4602,7 +4612,8 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let alpha=stroke.ink.a*edge
         *(1.-smoothstep(.22,.57,water))*(1.-surveyed)*distinct;
     let centre=1.-smoothstep(.08,.74,abs(side));
-    let glimmer=centre*(.52+.48*grain+.42*load);
+    // Carry a short, broken reflection round the same common point.
+    let glimmer=centre*(.52+.48*grain+.42*load+curl*(.68+.41*grain));
     var stream=stroke.ink.rgb*(.86+.20*centre)+vec3f(.055,.101,.096)*glimmer
         +vec3f(.023,.092,.119)*regional*centre;
     // Match the local night wash without widening the surveyed stroke.

@@ -1225,8 +1225,16 @@ impl Rivers {
                         && length > 3. && len > 3.
                     {
                         let cosine = (px * dx + py * dy) / (len * length);
-                        if cosine > 0.15 && cosine < 0.997 {
-                            let turn = (px * dy - py * dx) / (len * length * (1. + cosine));
+                        if cosine > -0.025 && cosine < 0.997 {
+                            let cross = px * dy - py * dx;
+                            // The old search bisector has |tan(theta/2)| < .86.
+                            // Reserve .96 for ink at a square elbow. A full
+                            // unit would collide with the vertex cap marker.
+                            let turn = if cosine > 0.15 {
+                                cross / (len * length * (1. + cosine))
+                            } else {
+                                0.96_f64.copysign(cross)
+                            };
                             // Temporary slots in this quad survive until all
                             // visible branches have contributed their ends.
                             self.mesh.vertices[start].uv[1] = (joint + 1) as f32;
@@ -1239,7 +1247,7 @@ impl Rivers {
         }
         if close {
             // Sign identifies the end of the quad, magnitude carries the
-            // signed tangent of the half turn. No extra ink or vertices.
+            // signed half-turn tangent or the ink-only elbow code.
             let vertices = &mut self.mesh.vertices;
             for start in (0..vertices.len()).step_by(4) {
                 let code = vertices[start].uv[1] as usize;
