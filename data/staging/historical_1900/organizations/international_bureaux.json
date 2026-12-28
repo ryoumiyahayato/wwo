@@ -197,22 +197,6 @@
       "seat_id": "hub:swiss_confederation:bern"
     },
     {
-      "organization_id": "organization:intl_be_foreign",
-      "name_zh": "比利时外交部",
-      "name_original": "Département des affaires étrangères de Belgique",
-      "scope_zh": "负责比利时外交事务，并承办布鲁塞尔总议定书约定的资料汇集事项。",
-      "source_ids": [
-        "g1188",
-        "g1189",
-        "g692"
-      ],
-      "parent_id": "organization:gov_kingdom_of_belgium",
-      "seat_task_id": "kingdom_of_belgium",
-      "seat_original": "Bruxelles",
-      "head_person_id": "person:historical_paul_favereau",
-      "seat_id": "place:brussels"
-    },
-    {
       "organization_id": "organization:intl_anti_traite",
       "name_zh": "禁止奴隶贸易局",
       "name_original": "Bureau de la Répression de la Traite",
@@ -221,7 +205,7 @@
         "g1188",
         "g1189"
       ],
-      "parent_id": "organization:intl_be_foreign",
+      "parent_id": "organization:be_etrangeres",
       "operations_from": "1892-07-10",
       "published_collections": 7,
       "approximate_mean_annual_expense_francs": 7900,

@@ -952,3 +952,9 @@ Tiong Foah Fooykoon 早在1898年表就有800人。该表列1887年公告，后�
 ### 暂停交接
 
 2026年12月27日08:26 UTC 用户要求立即暂停。C109 已交，C110 仅保存上述在建统计和银行对齐。全线未完成、未测试、未验收。明日须等用户明确恢复后，从中小国现有政府名簿和海军名录接续，对读实任、船舶启退与部署，后续补东非王廷、技术采用分期及经济目录尚未对齐的主体。沿用原身份，勿将未决差事、预计产量及后出日期直接当作开局实况。
+
+## 12 月 28 日既有机构归并
+
+C110 保留 12 月 27 日原统计时点。12 月 28 日将[国际局名录](../data/staging/historical_1900/organizations/international_bureaux.json)的 `organization:intl_be_foreign` 作为[比利时外交部](../data/staging/historical_1900/organizations/belgium_smet.json) `organization:be_etrangeres` 的别称键。两录均属比利时政府，按《哥达年鉴》1900 年版第 692 页及外交大臣 Paul Favereau 对应。主档保留两种法文名称、布鲁塞尔驻地、负责人和第 1188–1189 页的条约资料职责。禁止奴隶贸易局仍单列，直接隶属主键。合并 1 组，组织主档从 1,518 减至 1,517，未增新机构或人物。
+
+C110 约 08:25 UTC 的四目录显式引用未含随后保存的 B114。[吕宋铁路账目](../data/staging/historical_1900/economy/luzon_rail_accounts.tsv)、[工资](../data/staging/historical_1900/economy/luzon_rail_wages.tsv)及[设施运量](../data/staging/historical_1900/transport/luzon_rail_operations.tsv)增加 `organization:ph_manila_railway` 130 次、`organization:ph_tranvias` 13 次。两键均在原直接对应范围以外。计入后资源、产业、经济、交通四目录共 2,005 次、180 键，已直接对应 780 次、85 键，未直接对应 1,225 次、95 键。后者含场所等不同性质的引用，不能视为缺少 95 家组织。

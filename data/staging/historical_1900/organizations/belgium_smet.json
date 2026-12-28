@@ -12,7 +12,9 @@
     "bln": "https://nl.wikipedia.org/wiki/Julien_Liebaert",
     "bjn": "https://nl.wikipedia.org/wiki/Jules_Van_den_Heuvel",
     "arb2.pdf": "https://www.kaowarsom.be/documents/bbom/Tome_V/Heuvel_van_den.Jules_Norbert_Marie.pdf",
-    "btn": "https://nl.wikipedia.org/wiki/Jules_de_Trooz"
+    "btn": "https://nl.wikipedia.org/wiki/Jules_de_Trooz",
+    "g1188": "https://archive.org/details/almanachdegotha00unse_81/page/1188/mode/1up",
+    "g1189": "https://archive.org/details/almanachdegotha00unse_81/page/1189/mode/1up"
   },
   "reference_scope_zh": "g为《哥达年鉴》1900年版印刷页码。荷、法两种内阁表分辨阁员同名、兼职和任期，传记补入教育与履历。arb2.pdf为比利时皇家海外科学院所藏人物辞典第五卷第368栏。",
   "organizations": [
@@ -79,12 +81,24 @@
       "name_zh": "比利时外交部",
       "name_original": "Affaires étrangères",
       "kind": "ministry",
-      "scope_zh": "秘书长F. A. Lambermont。设政治、争端与礼宾、商业及领事、会计、文书、档案等部门。",
+      "scope_zh": "秘书长F. A. Lambermont。设政治、争端与礼宾、商业及领事、会计、文书、档案等部门。负责比利时外交事务，并承办布鲁塞尔总议定书约定的资料汇集事项。",
       "source_ids": [
         "g692",
-        "g693"
+        "g693",
+        "g1188",
+        "g1189"
       ],
-      "parent_organization_id": "organization:gov_kingdom_of_belgium"
+      "parent_organization_id": "organization:gov_kingdom_of_belgium",
+      "alias_ids": [
+        "organization:intl_be_foreign"
+      ],
+      "aliases_original": [
+        "Département des affaires étrangères de Belgique"
+      ],
+      "seat_task_id": "kingdom_of_belgium",
+      "seat_original": "Bruxelles",
+      "head_person_id": "person:historical_paul_favereau",
+      "seat_id": "place:brussels"
     },
     {
       "organization_id": "organization:be_justice",
