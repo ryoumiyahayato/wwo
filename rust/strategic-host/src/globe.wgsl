@@ -4477,6 +4477,12 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     // At this footprint a measured narrow river can miss a pixel centre.
     let narrow=smoothstep(15.,28.,mpp)*(1.-smoothstep(85.,130.,mpp));
     let adjacent=normalize(tangent);
+    let geographic=view.settings.y<.5 && view.map_style.y>.5;
+    // Three direct hits at one offset must occupy distinct pixels, even
+    // when pitch compresses the reach. Fade before the long scan ends.
+    let separated=smoothstep(1.,1.30,max(abs(along.x),abs(along.y)));
+    let direct_band=select(0.,separated*smoothstep(98.,116.,mpp)
+        *(1.-smoothstep(125.,130.,mpp)),geographic);
     // Follow the three cross-sections (upstream, middle, downstream) on
     // each side independently. A chord of a bend can miss the same channel
     // at one offset, even when all three sections intersect it nearby.
@@ -4497,8 +4503,13 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
             let p=pixel+select(offset,-offset,side==1u);
             // The scan itself supplies the lateral neighbours. Probe the
             // two extra along-channel pixels at the ends only near a hit.
-            let middle=nearby_inland_water(p,inland_water(p),adjacent,narrow);
-            var hit=vec3f(inland_water(p-along),middle,inland_water(p+along));
+            let direct=vec3f(inland_water(p-along),inland_water(p),inland_water(p+along));
+            var middle=nearby_inland_water(p,direct.y,adjacent,narrow);
+            // A wet neighbour along the channel is weak evidence at a dry
+            // centreline pixel. Keep the mapped stroke there unless another
+            // cross-section finds a displaced channel.
+            if geographic && i==0u {middle=max(direct.y,.28*middle);}
+            var hit=vec3f(direct.x,middle,direct.z);
             if any(hit>vec3f(0.)) || any(wet[side]>vec3f(0.)) {
                 hit.x=nearby_inland_water(p-along,hit.x,adjacent,narrow);
                 hit.z=nearby_inland_water(p+along,hit.z,adjacent,narrow);
@@ -4541,15 +4552,22 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
             if ends<=coverage {continue;}
             let delta=abs(age[side].y-.5*(age[side].x+age[side].z));
             let fit=1.-smoothstep(aligned,aligned+160.,delta);
-            let distant=f32(i)*stride>560.;
+            let distant=radius>560.;
             let spread=max(age[side].x,age[side].z);
             // Near the subpixel limit, two separate wet ends cannot erase
             // QHL ink in a dry middle. Reuse the same three measurements.
-            let gap=select(.24,0.,distant)*(1.-narrow)*(1.-smoothstep(aligned,aligned+stride,spread));
+            let gap=select(.24,0.,distant || geographic)*(1.-narrow)*(1.-smoothstep(aligned,aligned+stride,spread));
             let across_delta=abs(age[side].x-age[side].z);
             let follows=1.-narrow*smoothstep(parallel_start,parallel_end,across_delta);
             var overlap=min(ends,mix(gap,1.,support.y*fit))*follows;
-            if distant {overlap*=narrow;}
+            if distant {
+                // Only the three unexpanded samples on this side and at
+                // this radius qualify. Neither stale hits nor adjacent
+                // pixels can strengthen a remote match.
+                let window=smoothstep(560.,700.,radius)*(1.-smoothstep(840.,980.,radius));
+                let measured=min(direct.x,min(direct.y,direct.z));
+                overlap=max(overlap*narrow,measured*direct_band*window);
+            }
             coverage=max(coverage,overlap);
             if coverage>=.999 {return 1.;}
         }
@@ -4604,7 +4622,8 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
         // The actual bank and survey masks still use each fragment's pixel.
         let offset=pixel_gradient*(stroke.side/max(dot(pixel_gradient,pixel_gradient),1e-6));
         let to_joint=along_gradient*(length_px*select(-signed_run,signed_run,end));
-        let origin=stroke.clip.xy+detail*(joint_weight*to_joint-offset);
+        let anchor=select(0.,1.-smoothstep(125.,130.,mpp_ground),view.settings.y<.5 && view.map_style.y>.5);
+        let origin=stroke.clip.xy+detail*joint_weight*to_joint-anchor*offset;
         let overlap=parallel_water_area(origin,normalize(direction));
         // A narrow channel hit on adjacent pixels can leave a pale second
         // line. Only three supported sections can exceed the lower bound.
