@@ -2319,6 +2319,11 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             let resolved=1.-smoothstep(1880.,6950.,mpp);
             let broad_load=mix(.58,.095+.45*group,orbit);
             pigment=marine*mix(broad_load,load,resolved)+glaze*(1.-distant)*resolved;
+            // Save the painted face before the inland sky wash softens
+            // it. Marine strokes have their own edge below.
+            if (shore.sample&3u)==3u {
+                brush_edge=clamp(.85*current+.49*rip+.52*mark.stroke+.31*broken+.47*crest,-.68,.76);
+            }
         }
         if sea_brush>0. {
             // Earth-fixed washes span many dabs. Leave quiet gaps between
@@ -2328,7 +2333,9 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             let body=vec3f(.004,.012,.016)+vec3f(.028,.126,.117)*wash+vec3f(.029,.063,.048)*swath;
             let flurry=smoothstep(.08,.57,abs(.56*current+rip)+.10*mark.stroke);
             let paint=vec3f(.054,.094,.087)*mark.stroke*(.22+.61*flurry)*shelter;
-            brush_edge=clamp(broken+.41*mark.stroke+.24*rip,-.65,.65);
+            if (shore.sample&3u)!=3u {
+                brush_edge=clamp(broken+.41*mark.stroke+.24*rip,-.65,.65);
+            }
             pigment=mix(pigment,body+paint,sea_brush);
             reflected_paint=smoothstep(.16,.56,broken+.12*mark.stroke)*flurry*shelter*oil_gain*sea_brush;
         }
@@ -2625,13 +2632,29 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         let dim=1.-smoothstep(.22,.43,value);
         let narrow=banks*surface*(1.-smoothstep(164.,405.,mpp));
         water_col+=vec3f(.04,.105,.138)*narrow*dim;
-        // The sky wash darkens a thin channel along with the forest. Reflect
-        // some sky on confirmed inland water only, leaving dry gaps intact.
-        if narrow>0. && ice==0. && view.settings.y<.5 && view.map_style.y>.5
+        // The sky wash darkens water along with the forest. Preserve the
+        // narrow channel's reflection and give open inland water a separate
+        // response. Only the existing wet centre can carry either one.
+        if ice==0. && view.settings.y<.5 && view.map_style.y>.5
             && view.road_layer.x==0u && view.chart_origin.w==0. {
             let night=1.-smoothstep(-.19,.14,dot(world,sun_world()));
             let shade=1.-smoothstep(.28,.48,value);
-            water_col+=vec3f(.039,.128,.176)*(narrow*shade*night*water_weight(shore.sample));
+            let resident=water_weight(shore.sample);
+            water_col+=vec3f(.039,.128,.176)*(narrow*shade*night*resident);
+            let inland=resident*inland_share*(1.-smoothstep(.02,.42,wm.sea_blend))
+                *surface*(1.-smoothstep(190.,405.,mpp));
+            let open_water=smoothstep(.23,.83,wm.fetch)*(1.-.52*wm.land_near);
+            // Long slopes carry the sky colour. At short fetch keep only
+            // a quiet reflection, especially on split rows of thin water.
+            let facet=dot(n_xy,vec2f(.43,.76));
+            let face=clamp(1.62*wave_group+.65*chop_group+.52*facet,-.65,.72);
+            let light=mix(brush_edge+.29*face,face,theme.realistic);
+            let glint=smoothstep(.055,.24,facet)*smoothstep(.03,.48,light+.28*chop_group);
+            let tones=vec3f(.053,.137,.108)*light+vec3f(.098,.142,.145)*glint;
+            let reflection=mix(vec3f(.035,.094,.123),vec3f(.047,.127,.146),open_water);
+            let headroom=1.-smoothstep(.34,.54,value);
+            water_col+=inland*(reflection*night*headroom*(1.-.36*banks*shade)
+                +tones*open_water*(.34+.66*night));
         }
     }
 
