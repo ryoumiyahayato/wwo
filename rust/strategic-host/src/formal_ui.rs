@@ -734,7 +734,21 @@ impl Hud {
             menu=>menu,
         })
     }
+    fn register_bounds(&self, size: [u32;2]) -> [f32;4] {
+        let kind=crate::ui::floating::Kind::Desk(gameplay::Drawer::Register);
+        let mut rect=self.floating.bounds(kind,size,gameplay::drawer_rect(size));
+        // Keep the title under the original grab point. Only borrow space
+        // below it on short windows, clear of the portrait and bottom strip.
+        let reserve=if rect[0]<154. {190.} else {96.};
+        let room=size[1] as f32-rect[1].max(96.)-reserve;
+        let target=66.+5.*gameplay::REGISTER_ROW_HEIGHT+51.;
+        rect[3]=rect[3].max(room.min(target));
+        rect
+    }
     pub(crate) fn drawer_bounds(&self, size: [u32;2]) -> [f32;4] {
+        if self.desk.drawer == gameplay::Drawer::Register {
+            return self.register_bounds(size);
+        }
         let mut rect = gameplay::drawer_rect(size);
         if self.desk.drawer == gameplay::Drawer::Events {
             // Fit seven 24 px log lines on short windows, leaving the

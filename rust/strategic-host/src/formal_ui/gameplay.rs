@@ -29,6 +29,9 @@ pub enum Drawer {
     Research,
     Diplomacy,
     Register,
+    // Navigation targets resolved by Desk::open, never active drawers.
+    RegisterItem(usize),
+    RegisterBack(usize),
     Events,
     Actions,
     Government,
@@ -37,6 +40,31 @@ pub enum Drawer {
     Telegraph,
     Crises,
 }
+
+pub(super) const REGISTER_ROW_HEIGHT: f32 = 36.;
+fn register_rows(height: f32) -> usize {
+    ((height-66.-51.)/REGISTER_ROW_HEIGHT).max(1.) as usize
+}
+
+enum RegisterEntry {
+    Child(Drawer),
+    Link(super::Page),
+}
+const REGISTER: &[(&str, RegisterEntry)] = &[
+    ("科技研发", RegisterEntry::Child(Drawer::Research)),
+    ("外交与条约", RegisterEntry::Child(Drawer::Diplomacy)),
+    ("人物档案", RegisterEntry::Link(super::Page::Character)),
+    ("组织与任职", RegisterEntry::Link(super::Page::Relations)),
+    ("赴任与通勤", RegisterEntry::Link(super::Page::Travel)),
+    ("历史事件日志", RegisterEntry::Child(Drawer::Events)),
+    ("财政与市场", RegisterEntry::Child(Drawer::Economy)),
+    ("个人行动", RegisterEntry::Child(Drawer::Actions)),
+    ("政务与继承", RegisterEntry::Child(Drawer::Government)),
+    ("陆海军指挥", RegisterEntry::Child(Drawer::Forces)),
+    ("银行与企业", RegisterEntry::Child(Drawer::Finance)),
+    ("世界电讯报", RegisterEntry::Child(Drawer::Telegraph)),
+    ("动态危机", RegisterEntry::Child(Drawer::Crises)),
+];
 
 #[derive(Clone, Copy)]
 pub enum Control {
@@ -92,6 +120,8 @@ pub struct Desk {
     pub leverage: Option<u64>,
     pub drawer: Drawer,
     pub offset: usize,
+    register_return: Option<(usize, usize)>, // visible start and selected item
+    register_capacity: std::cell::Cell<usize>,
     pub category: usize,
     pub research_orders: std::cell::RefCell<Vec<wwo_map_lab::formal_bootstrap::tech::ResearchOrder>>,
     pub region_orgs: std::cell::RefCell<Vec<String>>,
@@ -106,6 +136,34 @@ pub struct Desk {
 
 impl Desk {
     pub fn open(&mut self, drawer: Drawer) {
+        // Only a register row arms the direct return arrow. The flag and
+        // shortcuts open the same drawers independently of this context.
+        let mut offset=0;
+        let drawer=match drawer {
+            Drawer::RegisterItem(i) => {
+                if self.drawer!=Drawer::Register {return;}
+                let Some((_, RegisterEntry::Child(target)))=REGISTER.get(i) else {return;};
+                self.register_return=Some((self.offset,i));
+                *target
+            }
+            Drawer::RegisterBack(rows) => {
+                if let Some((start,item))=self.register_return.take() {
+                    let rows=rows.max(1);
+                    // Keep a partial wheel scroll exactly. After a resize,
+                    // return to the page containing the original choice.
+                    offset=if self.register_capacity.get()==rows && start<=item && item-start<rows {
+                        start
+                    } else {
+                        item/rows*rows
+                    };
+                }
+                Drawer::Register
+            }
+            other => {
+                self.register_return=None;
+                other
+            }
+        };
         self.forces_height.set(None);
         if self.drawer != drawer {
             self.commerce = commerce::State::default();
@@ -117,7 +175,7 @@ impl Desk {
         self.region_mineral_ops.get_mut().clear();
         self.drawer = drawer;
         self.proposal = None;
-        self.offset = 0;
+        self.offset = offset;
         self.select_cession = false;
         self.message.clear();
     }
@@ -318,7 +376,7 @@ impl Display<'_> {
         if desk.drawer == Drawer::Closed { return; }
         let mut list = List::default();
         let title = match desk.drawer {
-            Drawer::Closed => return,
+            Drawer::Closed | Drawer::RegisterItem(_) | Drawer::RegisterBack(_) => return,
             Drawer::Commerce => {
                 commerce::draw(&mut list, &desk.commerce, world);
                 self.skin.choose("商簿", "Trade ledger")
@@ -342,19 +400,12 @@ impl Display<'_> {
                 "外交与条约"
             }
             Drawer::Register => {
-                list.button("科技研发", Control::Open(Drawer::Research));
-                list.button("外交与条约", Control::Open(Drawer::Diplomacy));
-                list.link("人物档案", Command::Page(super::Page::Character));
-                list.link("组织与任职", Command::Page(super::Page::Relations));
-                list.link("赴任与通勤", Command::Page(super::Page::Travel));
-                list.button("历史事件日志", Control::Open(Drawer::Events));
-                list.button("财政与市场", Control::Open(Drawer::Economy));
-                list.button("个人行动", Control::Open(Drawer::Actions));
-                list.button("政务与继承", Control::Open(Drawer::Government));
-                list.button("陆海军指挥", Control::Open(Drawer::Forces));
-                list.button("银行与企业", Control::Open(Drawer::Finance));
-                list.button("世界电讯报", Control::Open(Drawer::Telegraph));
-                list.button("动态危机", Control::Open(Drawer::Crises));
+                for (i,(label,entry)) in REGISTER.iter().enumerate() {
+                    match entry {
+                        RegisterEntry::Child(_) => list.button(*label,Control::Open(Drawer::RegisterItem(i))),
+                        RegisterEntry::Link(page) => list.link(*label,Command::Page(*page)),
+                    }
+                }
                 "政务簿"
             }
             Drawer::Events => {
@@ -548,6 +599,7 @@ impl Display<'_> {
         let p=palette();
         let register=desk.drawer==Drawer::Register;
         let events=desk.drawer==Drawer::Events;
+        if register {desk.register_capacity.set(register_rows(h));}
         let margin=if register {w*0.09} else {22.};
         let left=x+margin;
         let width=w-2.*margin;
@@ -638,7 +690,7 @@ impl Display<'_> {
             match entry {
                 Entry::Text(_,_) | Entry::Headline(_,_) | Entry::DiplomaticRow(_,_,None)=>24.,
                 Entry::Person(name,_)=>if self.skin.width(name,0)<=width-1. {24.} else {44.},
-                Entry::Button(_,_) if register=>36.,
+                Entry::Button(_,_) if register=>REGISTER_ROW_HEIGHT,
                 _ if receipt && !list.route_summary.is_empty() && h < 410. => 32.,
                 _=>34.,
             }
@@ -839,7 +891,14 @@ impl Display<'_> {
         }
         let footer=y+h-44.;
         if !matches!(desk.drawer,Drawer::Register|Drawer::Region(_)) {
-            let parent=list.back.unwrap_or(Control::Open(Drawer::Register));
+            let parent=list.back.unwrap_or_else(|| {
+                if desk.register_return.is_some() {
+                    let height=self.hud.register_bounds(self.size)[3];
+                    Control::Open(Drawer::RegisterBack(register_rows(height)))
+                } else {
+                    Control::Open(Drawer::Register)
+                }
+            });
             back_button(m,hits,[left,footer,36.,27.],act(parent));
         }
         if events && end>offset {
