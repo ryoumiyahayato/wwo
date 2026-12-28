@@ -258,8 +258,15 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         let band=&sheet.bands[i];
         let area=[x,top,w,26.];
         if sheet.range.is_some() && !sheet.charted.contains(&i) {
-            let label=format!("{} · {scope}{}",band.label,skin.choose("无记录 · 不可筛选"," · no records · disabled"));
-            skin.tab_label(c.text,&label,area,p.muted);
+            // Leave the swatch column vacant. The interval is an annotation,
+            // never a filter target, even when a neighbouring band is selected.
+            let interval=band.label.replace(" – <","–<").replace(" – ","–");
+            let status=format!("{scope}{}",skin.choose("无记录·不可筛选"," · no records · disabled"));
+            let span=w-36.;
+            let scale=(span/(skin.width(&interval,0)+skin.width(&status,0)+10.)).min(1.);
+            let baseline=top+13.-9.*scale;
+            skin.text_scaled(c.text,&interval,0,[x+31.,baseline,span],p.ivory,scale,false);
+            skin.text_scaled(c.text,&status,0,[x+w-5.,baseline,span],p.muted,scale,true);
             top+=29.;
             continue;
         }
