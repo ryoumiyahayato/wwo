@@ -56,6 +56,7 @@ fn landscape_coverage(page: LandscapePage) -> f32 {
 // the same gradient. Reuse them for the agricultural mask.
 var<private> valley_height:f32=0.;
 var<private> surrounding_height:f32=0.;
+var<private> opposing_heights:vec2f=vec2f(0.);
 fn landscape_slope(page: LandscapePage, latitude: f32, radius: f32, level: u32) -> vec2f {
     let longitude_scale = max(.025, cos(radians(latitude)));
     let polar = 1.-smoothstep(.12,.37,longitude_scale);
@@ -66,6 +67,7 @@ fn landscape_slope(page: LandscapePage, latitude: f32, radius: f32, level: u32) 
     let west = landscape_elevation(page, vec2f(-east_radius,0.));
     let north = landscape_elevation(page, vec2f(0.,-radius));
     let south = landscape_elevation(page, vec2f(0.,radius));
+    opposing_heights=.5*vec2f(east+west,north+south);
     valley_height=max(east+west,north+south)*.5;
     surrounding_height=(east+west+north+south)*.25;
     let metres = (PI * EARTH) / f32(256u << level);
@@ -1616,12 +1618,23 @@ struct StrataPaint {
     terrain:f32,
     flow:vec4f,
     plants:vec2f,
+    weak_sheet:f32,
+};
+
+// Lighting only. The measured gradient and curvature used for cover,
+// ice retention and the agricultural mask stay in their original frame.
+struct SheetLight {
+    tilt:vec2f,
+    normal_slope:vec2f,
+    ridge:f32,
+    valley:f32,
+    unresolved:f32,
 };
 
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
                   slope:vec2f,h:f32,ridge:f32,valley:f32,mpp:f32,farm:f32,oil:bool,
-                  unresolved_east:f32,paint_slope:vec2f,residency:f32,scan_light:f32,
-                  bank_paint:vec3f,light_slope:vec2f,near_bend:f32,sheet_tilt:vec2f)->StrataPaint {
+                  paint_slope:vec2f,residency:f32,scan_light:f32,
+                  bank_paint:vec3f,light_slope:vec2f,near_bend:f32,snow_light_frame:SheetLight)->StrataPaint {
     let grade=length(slope);
     let site=habitat_at(ll,h,grade,land);
     let w=natural_weights(site,land,h);
@@ -1748,10 +1761,14 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Escarpments and exposed rock keep the original measured normal.
     let sheet_blanket=flatland*smoothstep(.72,1.,snow)*(1.-land.forest);
     let weak_sheet=max(sheet,sheet_blanket)*(1.-smoothstep(.006,.035,grade));
-    let sheet_exposure=mix(exposure,-dot(sheet_tilt,LANDSCAPE_SUN.xy),weak_sheet);
-    let grazing=mix(sheet_exposure/(.024-.010*weak_sheet+abs(sheet_exposure)),
-        sheet_exposure,weak_sheet*unresolved_east);
-    let plane_light=clamp(.82*grazing+(.54*ridge-.22*valley)*(1.-.65*weak_sheet),-1.,1.);
+    let sheet_exposure=mix(exposure,-dot(snow_light_frame.tilt,LANDSCAPE_SUN.xy),weak_sheet);
+    // Only the unresolved component loses its grazing gain. A narrow
+    // east baseline can coexist with a full north-south measurement.
+    let unscaled=weak_sheet*snow_light_frame.unresolved;
+    let grazing=(sheet_exposure-unscaled)/(.024-.010*weak_sheet+abs(sheet_exposure))+unscaled;
+    let lit_ridge=mix(ridge,snow_light_frame.ridge,weak_sheet);
+    let lit_valley=mix(valley,snow_light_frame.valley,weak_sheet);
+    let plane_light=clamp(.82*grazing+(.54*lit_ridge-.22*lit_valley)*(1.-.65*weak_sheet),-1.,1.);
     var shelf=mix(vec3f(.630,.747,.817),vec3f(.804,.844,.887),smoothstep(0.,3650.,h))
         +vec3f(.115,.085,.046)*plane_light;
     if oil {
@@ -1983,14 +2000,15 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     material=mix(material,covered,.91*floor_blend*(1.-.69*low_snow));
     material=mix(material,blanket,.54*low_snow);
     let alpine=close*smoothstep(1400.,3400.,h);
-    let sharp=alpine*smoothstep(.015,.54,abs(ridge));
-    let normal=normalize(vec3f(-light_slope*(1.35+.78*sharp),1.));
+    let sharp=alpine*smoothstep(.015,.54,abs(lit_ridge));
+    let lit_slope=mix(light_slope,snow_light_frame.normal_slope,weak_sheet);
+    let normal=normalize(vec3f(-lit_slope*(1.35+.78*sharp),1.));
     let light=dot(normal,LANDSCAPE_SUN)-LANDSCAPE_SUN.z;
     // The close scan already carries diffuse light on the same DEM.
     // Roll the back slope into skylight before the floor clips adjacent
     // normals to one tone. Keep the sunlit face and the texture relief.
     let back_slope=terrain*smoothstep(.023,.174,-light);
-    let direct=1.+light*.86+ridge*.162;
+    let direct=1.+light*.86+lit_ridge*.162;
     let deficit=max(0.,.93-direct);
     let diffuse=direct+back_slope*deficit*deficit/(.47+deficit);
     let shading=clamp(diffuse+texture_relief,.54,1.31-.206*snow);
@@ -2019,14 +2037,14 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Separate the two sides of an alpine ridge. The high part of the
     // curve rolls off before the snow clips. Keep flat ice out of it.
     let snow_face=snow*residency*(1.-land.forest)*(1.-farm)*smoothstep(.032,.23,grade);
-    let split=clamp(.89*light+.35*ridge+.18*near_bend,-.36,.36);
+    let split=clamp(.89*light+.35*lit_ridge+.18*near_bend,-.36,.36);
     let facets=smoothstep(-.29,.29,split)-.5;
     let snow_light=snow_face*facets*smoothstep(.48,.84,shading)*select(.13,.21,oil);
     let relief_light=relief_gain*facet_light*select(1.,.43,oil)
         +dry_light*select(.57-.04*site.desert,1.,oil)+snow_light;
     // A dark facet and a restored hollow describe the same face. Retain
     // their order without imposing a second full shadow on the scan.
-    let secondary=.085*sharp*ridge+restored+relief_light;
+    let secondary=.085*sharp*lit_ridge+restored+relief_light;
     let shared_loss=max(0.,-secondary-.024);
     let coupled=max(0.,-sunward);
     let recovered=terrain*shared_loss*coupled/(.21+coupled);
@@ -2056,7 +2074,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         plants.y=mix(swale,crown,stand_share);
     }
     return StrataPaint(clamp(face_color*rolloff,vec3f(0.),vec3f(.984)),sheet,mineral_paint,
-        terrain,flow,plants);
+        terrain,flow,plants,weak_sheet);
 }
 
 // Ground colour and cold forest placement share the field mask.
@@ -2172,7 +2190,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var banks = 0.;
     var surrounding=0.;
     let polar_cap=latitude_support<.095;
-    var east_reach=0.;
+    var reach=vec2f(0.);
+    var opposite=vec2f(0.);
     for (var i=0u; i<3u; i+=1u) {
         var layer = layers.fine;
         if i == 1u { layer = layers.regional; }
@@ -2183,7 +2202,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         slope += landscape_slope(layer.page,ll.y,radius,level)*layer.weight;
         // In this cap landscape_slope always reaches the 3.5-texel gutter.
         if polar_cap {
-            east_reach+=layer.weight*(3.5*PI*EARTH/f32(256u<<level));
+            reach+=layer.weight*vec2f(3.5,radius)*(PI*EARTH/f32(256u<<level));
+            opposite+=opposing_heights*layer.weight;
         }
         banks+=valley_height*layer.weight;
         surrounding+=surrounding_height*layer.weight;
@@ -2199,7 +2219,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         banks=mix(height,banks,relief_share);
         surrounding=mix(height,surrounding,relief_share);
     }
-    var unresolved_east=0.;
+    var unresolved=vec2f(0.);
+    var snow_north=vec2f(0.,1.);
     var cap_light=mat2x2f(vec2f(1.,0.),vec2f(0.,1.));
     if polar_cap {
         // Use the same tangent frame as the brush lips on either cap.
@@ -2207,12 +2228,18 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // at the largest available gutter radius. Fade its unreliable
         // directional light, without changing the measured terrain grade.
         let turn=1.-smoothstep(.014,.095,latitude_support);
-        let span=east_reach*latitude_support/weight;
+        let span=reach.x*latitude_support/weight;
         let resolved=smoothstep(0.,mpp,span);
-        unresolved_east=turn*(1.-resolved);
         let axis=vec2f(world.z,sign(world.y)*world.x)/max(.000001,latitude_support);
         let key=mix(vec2f(1.,0.),axis*resolved,turn);
         cap_light=mat2x2f(key,vec2f(-key.y,key.x));
+        // A north-south pair that straddles the pole cannot define a
+        // meridian slope. Fade it in over the next actual DEM radius.
+        let radius=max(1.,reach.y/weight);
+        let meridian=smoothstep(radius,2.*radius,EARTH*asin(latitude_support));
+        let north_key=mix(vec2f(1.,0.),axis*meridian,turn);
+        snow_north=vec2f(-north_key.y,north_key.x);
+        unresolved=turn*(1.-vec2f(resolved,meridian));
     }
     let cover = rural_cover(land,length(slope)/weight,height/weight,0.0);
     let grade=length(slope)/weight;
@@ -2253,7 +2280,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var brush_flow=vec4f(0.);
     var plant_paint=vec2f(0.);
     let paint_grade=mix(slope/weight,form.xy,near)*ground_gain;
-    let tilt=cap_light*paint_grade;
+    var tilt=cap_light*paint_grade;
     if view.road_layer.x!=4u && mpp<1250. {
         let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
         let mountain=near*smoothstep(.05,.19,grade);
@@ -2264,17 +2291,30 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // A metre step in a narrow Z7 column can dominate the grazing
         // light on a level sheet. Reuse landscape_slope's wider east
         // baseline before rotating the two axes into the polar frame.
-        var sheet_tilt=tilt;
+        var sheet_grade=paint_grade;
         if near>0. && latitude_support<.37 {
             let column=latitude_support*(PI*EARTH/f32(256u<<7u));
             let resolved=smoothstep(.12,.37,latitude_support)*smoothstep(.7*mpp,1.75*mpp,column);
-            let east=mix(slope.x/weight*ground_gain,paint_grade.x,resolved);
-            sheet_tilt=cap_light*vec2f(east,paint_grade.y);
+            sheet_grade.x=mix(slope.x/weight*ground_gain,paint_grade.x,resolved);
+        }
+        let light_slope=cap_light*normal_slope;
+        var sheet=SheetLight(cap_light*sheet_grade,light_slope,crest,valley,0.);
+        if polar_cap && dot(normal_slope,normal_slope)<.035*.035 {
+            let frame=mat2x2f(cap_light[0],snow_north);
+            sheet.tilt=frame*sheet_grade;
+            sheet.normal_slope=frame*normal_slope;
+            sheet.unresolved=-dot(frame*(unresolved*sheet_grade),LANDSCAPE_SUN.xy);
+            // Remove the centre height before applying the confidence.
+            // An unresolved pair contributes zero curvature, not a
+            // second copy of the surviving axis. Preserve shelf masking.
+            let residual=(opposite-vec2f(height))*(relief_share/weight)*(1.-unresolved);
+            sheet.ridge=clamp(-.5*(residual.x+residual.y)/95.,-1.,1.);
+            sheet.valley=max(cover.damp,smoothstep(1.5,14.,max(residual.x,residual.y)));
         }
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,valley,mpp,
-            farm,oil,unresolved_east,tilt,local,scan_light,bank_paint,cap_light*normal_slope,
-            form.z*near,sheet_tilt);
+            farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
+        if polar_cap {tilt=mix(tilt,sheet.tilt,strata.weak_sheet*strata_gain);}
         ground=mix(motif,strata.color,strata_gain);
         ice_plane=strata.sheet*strata_gain;
         snow_paint=local*strata_gain*max(strata.sheet,farm_site.y)*(1.-farm)
