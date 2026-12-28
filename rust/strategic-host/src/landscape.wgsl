@@ -644,7 +644,7 @@ fn oil_unit(v: vec3f) -> vec3f {
 // over resolved sea. Lakes, ice and the orbital wash keep the round tip.
 // Snow strokes carry plain and escarpment weights only on the land pass.
 fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4f,
-               mineral:vec2f, flow:vec4f, snow_brush:vec2f, flank:f32) -> OilMark {
+               mineral:vec2f, flow:vec4f, snow_brush:vec2f, flank:f32, flat_wash:f32) -> OilMark {
     let latitude_support = length(world.xz);
     let east = oil_unit(vec3f(world.z,0.,-world.x));
     let north = cross(world,east);
@@ -668,8 +668,10 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let scarp=snow_brush.y;
     let plain=max(sheet,(mineral.x+mineral.y)*(1.-mountain));
     let knife=max(scarp,mineral.x*mountain);
+    // Keep the broad world-space lay across nearly level ground. A tiny
+    // change in the sampled gradient should not turn each wet patch uphill.
     let sweep=dry_axis+cross(world,dry_axis)*((1.46+.91*ground.z-1.09*low_mat)
-        *(1.-.78*plain)*gust*(1.-.71*flank)+.82*wind);
+        *(1.-.78*plain)*gust*(1.-.71*flank)*(1.-.81*flat_wash)+.82*wind);
     let length_scale=mix(.88,.685,brush.x)-.264*brush.z;
     let width=mix(.244,.284,brush.x)-.043*brush.y-.023*brush.z;
     // Adjacent marine strokes share a lay. Their shoulders open together,
@@ -712,7 +714,8 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     }
     let flat=oil_unit(mix(dry,trade,brush.z));
     let flat_side=cross(world,flat);
-    let follow=max(max(mountain*(1.-.54*rolling),wet*smoothstep(.005,.045,length(slope))),flank);
+    let follow=max(max(mountain*(1.-.54*rolling),wet*smoothstep(.005,.045,length(slope)))
+        *(1.-.84*flat_wash),flank);
     // One lay per group. Draw along a shoulder, then turn the shorter
     // stroke down the face. Use the same turn at the adjoining treeline.
     let p=world*(EARTH/period);
@@ -751,19 +754,20 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let width_draw=(.25-.15*flank)*facet;
     let thickness=1.+.18*fringe-.32*wet-.43*sand-.44*sheet+.19*knife;
     let reach=length_scale+sea*.166-low*(.105-.081*brush.x)-.048*grass-.21*scrub
-        +.33*sand-.09*rock+.16*lay+.17*wet-.13*fringe;
+        +.33*sand-.09*rock+.16*lay+.17*wet-.13*fringe+.16*flat_wash;
     let breadth=width-sea*.019+low*(.128-.115*brush.x)+.026*grass+.076*scrub
-        -.127*sand-.061*rock*low;
+        -.127*sand-.061*rock*low+.13*flat_wash;
     let scatter=(mix(.51,.97,brush.x)+low*.19-sea*.26+.41*scrub-.09*grass-.31*sand)
-        *(1.-.63*foliage)*(1.-.49*facet-.23*lay)*(1.-.73*plain)*(1.-.43*flank);
-    let turn_bias=eddy*(.67-.29*sea)*(1.-.71*plain)*(1.-.41*rolling)*(1.-.84*flank);
-    let pull=(1.-.59*low-.76*sea)*(1.-.62*rock-.48*sand)*(1.-.73*sheet)*(1.-.63*rolling)*(1.-.86*flank);
+        *(1.-.63*foliage)*(1.-.49*facet-.23*lay)*(1.-.73*plain)*(1.-.43*flank)*(1.-.64*flat_wash);
+    let turn_bias=eddy*(.67-.29*sea)*(1.-.71*plain)*(1.-.41*rolling)*(1.-.84*flank)*(1.-.73*flat_wash);
+    let pull=(1.-.59*low-.76*sea)*(1.-.62*rock-.48*sand)*(1.-.73*sheet)*(1.-.63*rolling)
+        *(1.-.86*flank)*(1.-.81*flat_wash);
     // Neighbours draw from one wash. On a plain its value changes over
     // several brush lengths. Individual dabs carry less independent tint
     // as the crowns recede. Keep the cut of rock and steep faces intact.
     let sweep_load=clamp(.72*gust+.54*eddy,-.48,.48);
     let broad=marine*smoothstep(-.39,.32,eddy-.62*gust+.16*wind);
-    let pickup=mix(max(max(foliage,.87*rolling)*(.59+.18*recess),plain*.73-.21*scrape)+.38*broad,
+    let pickup=mix(max(max(max(foliage,.87*rolling)*(.59+.18*recess),plain*.73-.21*scrape)+.38*broad,.72*flat_wash),
         .49-.11*fringe,flank);
     let notch_gain=max(max(low_mat,.76*rolling),.69*rock);
     let seam_gain=mix(.52-.26*flow.z,1.,brush.x);
@@ -907,17 +911,17 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
 }
 
 fn oil_stroke_field(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4f,
-                    mineral:vec2f, flow:vec4f, snow_brush:vec2f, flank:f32) -> OilMark {
+                    mineral:vec2f, flow:vec4f, snow_brush:vec2f, flank:f32, flat_wash:f32) -> OilMark {
     // The chart supplies the sphere normal. Only adjacent, fixed grids blend.
     var footprints = array<f32,8>(25.5,62.5,200.,625.,2000.,6250.,18000.,48000.);
     var periods = array<f32,8>(515.,1280.,3960.,12100.,37400.,114000.,288000.,768000.);
     var i=0u;
     while i<7u && m>=footprints[i+1u] {i++;}
-    let fine=oil_lattice(world,slope,periods[i],brush,ground,mineral,flow,snow_brush,flank);
+    let fine=oil_lattice(world,slope,periods[i],brush,ground,mineral,flow,snow_brush,flank,flat_wash);
     if i==7u {return fine;}
     let lod_weight=oil_s(footprints[i],footprints[i+1u],m);
     if lod_weight<=0. {return fine;}
-    let coarse=oil_lattice(world,slope,periods[i+1u],brush,ground,mineral,flow,snow_brush,flank);
+    let coarse=oil_lattice(world,slope,periods[i+1u],brush,ground,mineral,flow,snow_brush,flank,flat_wash);
     // Let a loaded stroke survive the handoff instead of averaging its
     // heel with empty canvas. The two endpoints stay exactly on their LOD.
     let pull=clamp(abs(coarse.stroke)-abs(fine.stroke),-.8,.8);
@@ -929,7 +933,7 @@ fn oil_stroke_field(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4
 
 fn oil_surface_mark(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4f,
                     mineral:vec2f, flow:vec4f) -> OilMark {
-    return oil_stroke_field(world,slope,m,brush,ground,mineral,flow,vec2f(0.),0.);
+    return oil_stroke_field(world,slope,m,brush,ground,mineral,flow,vec2f(0.),0.,0.);
 }
 
 fn oil_mark(world:vec3f, slope:vec2f, m:f32, brush:vec3f) -> OilMark {
@@ -2362,8 +2366,13 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let flank=terrain*smoothstep(.032,.109,grade)*smoothstep(.022,.084,length(paint_grade))
             *(1.-smoothstep(0.,.09,bare_paint.y+ice_plane+farm_site.y+cover.snow))
             *(1.-.82*brush_flow.w);
+        // Require both DEM footprints to be level. A bank or escarpment
+        // resolved by either footprint keeps its original relief and knife.
+        let level_ground=1.-smoothstep(.007,.032,max(grade,length(paint_grade)));
+        let flat_wash=terrain*level_ground*(1.-smoothstep(.025,.37,
+            cover.forest+cover.crop+farm+bare_paint.x+bare_paint.y+cover.snow+farm_site.y));
         let mark=oil_stroke_field(world,paint_grade,mpp,brush,vec4f(low_cover,1.,terrain),
-            bare_paint,brush_flow,snow_brush,flank);
+            bare_paint,brush_flow,snow_brush,flank,flat_wash);
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
         // Lay the impasto in grouped passes, leaving broad planes between
         // them. Keep the cut of a steep face strong all the way to its crest.
@@ -2451,6 +2460,17 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             pigment=mix(pigment,layer*(1.-.52*wet)*(1.-.38*rest),plant_paint.x);
         }
         var color=mix(lit,paint,load*pigment)+load*(wash*ground_gain*(1.-.52*ice_plane)+impasto+raised);
+        if flat_wash>0. {
+            // Keep the lit soil visible between sweeps. A few groups at
+            // the turn of the wash carry thicker paint on mapped damp land.
+            let damp=brush_flow.w;
+            let catch_light=max(scrape,accents)*(.41+.59*damp)*(1.-.48*distant);
+            let earth=mix(vec3f(.066,.051,.032),vec3f(.038,.049,.037),brush_flow.z);
+            let stain=earth*(stroke+.24*mark.stroke);
+            let dab=(paint-lit)*(.11+.41*catch_light)
+                +vec3f(.064,.059,.041)*(lift+.34*mark.plant_lip)*catch_light;
+            color=mix(color,lit+load*(stain*ground_gain+dab),flat_wash);
+        }
         if flank>0. {
             // Measured aspect and curvature set the shared light. Keep
             // individual planes visible even on the shaded side of a ridge.
