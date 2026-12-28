@@ -26,9 +26,8 @@ fn category(key:&str,en:bool)->&'static str {
     if en {eng} else {zh}
 }
 
-fn seal(m:&mut Mesh,x:f32,y:f32,row:&Book) {
+pub(super) fn seal(m:&mut Mesh,x:f32,y:f32,id:&str,cat:&str) {
     let p=palette();
-    let cat=row.category.as_str();
     let ink=match cat {
         "agricultural_food"|"agricultural_raw"|"colonial_consumable"=>p.success,
         "processed_food"|"luxury"=>p.gold,
@@ -39,40 +38,129 @@ fn seal(m:&mut Mesh,x:f32,y:f32,row:&Book) {
     let paper=p.shade;
     m.shape(&[[x-11.,y-7.],[x-7.,y-11.],[x+7.,y-11.],[x+11.,y-7.],
         [x+11.,y+7.],[x+7.,y+11.],[x-7.,y+11.],[x-11.,y+7.]],paper);
-    match cat {
-        "agricultural_food"|"agricultural_raw"|"colonial_consumable"|"order"=>{
-            line(m,0.,8.,0.,-8.);
-            for dy in [-5.,-1.,3.] {
-                for dx in [-5.,5.] {line(m,0.,dy+2.,dx,dy-1.);}
-            }
-        }
-        "processed_food" if row.id=="bread"=>{
+    let cut=|m:&mut Mesh,a:f32,b:f32,c:f32,d:f32|m.line([x+a,y+b],[x+c,y+d],1.5,paper);
+    // Local outlines are convex. Interior cuts use the same paper as the seal.
+    macro_rules! face {
+        ($([$a:expr,$b:expr]),+) => {m.shape(&[$([x+$a,y+$b]),+],ink)};
+    }
+    match id {
+        "bread"=>{
             m.shape(&[[x-8.,y+4.],[x-8.,y-1.],[x-5.,y-5.],[x+5.,y-5.],[x+8.,y-1.],[x+8.,y+4.]],ink);
             for dx in [-4.,0.,4.] { m.line([x+dx-1.,y-5.],[x+dx+1.,y-1.],1.4,paper); }
             line(m,-7.,6.,7.,6.);
         }
-        "processed_food"|"household_consumable"=>{
-            line(m,-6.,-5.,6.,-5.);line(m,-5.,-3.,-4.,6.);
-            line(m,5.,-3.,4.,6.);line(m,-4.,6.,4.,6.);line(m,-4.,0.,4.,0.);
+        "butter"=>{
+            face!([-7.,-2.],[-3.,-6.],[7.,-6.],[7.,1.],[3.,4.],[-7.,4.]);
+            cut(m,-7.,-2.,3.,-2.);cut(m,3.,-2.,7.,-6.);cut(m,3.,-2.,3.,4.);
+            line(m,-8.,6.,8.,6.);
         }
-        "military_good"=>{
+        "candles_matches"=>{
+            m.rect(x-5.,y-1.,6.,8.,ink);
+            face!([-2.,-9.],[1.,-5.],[-2.,-2.],[-4.,-4.]);
+            line(m,3.,7.,6.,-2.);m.rect(x+5.,y-4.,3.,4.,ink);
+            line(m,-7.,7.,2.,7.);
+        }
+        "cement"|"flour"=>{
+            line(m,-4.,-7.,4.,-7.);
+            face!([-4.,-5.],[4.,-5.],[7.,5.],[5.,7.],[-5.,7.],[-7.,5.]);
+            if id=="cement" {
+                cut(m,-5.,-1.,5.,-1.);cut(m,-6.,3.,6.,3.);cut(m,0.,-1.,0.,3.);
+            } else {cut(m,0.,-3.,0.,5.);cut(m,-3.,0.,0.,3.);cut(m,3.,-2.,0.,1.);}
+        }
+        "clothing"|"fine_clothing"=>{
+            m.rect(x-5.,y-6.,10.,13.,ink);
+            for s in [-1.,1.] {
+                face!([4.*s,-6.],[9.*s,-2.],[7.*s,1.],[4.*s,0.]);
+                cut(m,3.*s,-6.,0.,-3.);
+            }
+            if id=="fine_clothing" {cut(m,0.,-3.,0.,7.);cut(m,-4.,0.,0.,3.);cut(m,4.,0.,0.,3.);}
+        }
+        "cigars"=>{
+            face!([-8.,3.],[4.,-7.],[7.,-7.],[9.,-4.],[8.,-2.],[-4.,8.]);
+            cut(m,0.,-4.,4.,2.);cut(m,3.,-6.,7.,0.);
+            cut(m,-6.,2.,-2.,7.);
+        }
+        "coffee"=>{
+            face!([-7.,1.],[-3.,-5.],[2.,-8.],[6.,-6.],[7.,-1.],[3.,5.],[-2.,8.],[-6.,6.]);
+            cut(m,-5.,7.,0.,2.);cut(m,0.,2.,0.,-2.);cut(m,0.,-2.,5.,-7.);
+        }
+        "cocoa"=>{
+            face!([0.,-7.],[5.,-4.],[6.,1.],[3.,6.],[0.,9.],[-3.,6.],[-6.,1.],[-5.,-4.]);
+            line(m,0.,-6.,3.,-9.);
+            for s in [-1.,1.] {cut(m,s,-6.,s*3.,0.);cut(m,s*3.,0.,s,7.);}
+        }
+        "tobacco"|"tea"=>{
+            face!([-6.,5.],[-5.,-2.],[0.,-6.],[7.,-8.],[6.,-1.],[2.,4.]);
+            line(m,-8.,8.,-4.,4.);cut(m,-5.,5.,5.,-6.);
+            if id=="tobacco" {cut(m,-1.,1.,-2.,-4.);cut(m,1.,-2.,6.,-2.);}
+            else {line(m,-7.,-7.,-5.,-4.);line(m,-7.,-7.,-3.,-6.);}
+        }
+        "timber"=>{
+            face!([-8.,0.],[2.,-7.],[6.,-7.],[8.,-3.],[8.,1.],[-2.,8.],[-6.,8.],[-8.,5.]);
+            cut(m,-8.,0.,-3.,0.);cut(m,-3.,0.,-1.,4.);cut(m,-1.,4.,-2.,8.);
+            cut(m,-4.,0.,5.,-6.);m.rect(x-6.,y+3.,2.,2.,paper);
+        }
+        "lumber"=>{
+            for dy in [-6.,-1.,4.] {m.rect(x-8.,y+dy,16.,3.,ink);cut(m,4.,dy,4.,dy+3.);}
+        }
+        "crude_petroleum"=>{
+            face!([0.,-9.],[6.,1.],[5.,5.],[2.,8.],[-2.,8.],[-5.,5.],[-6.,1.]);
+            cut(m,-3.,1.,-2.,4.);cut(m,-2.,4.,1.,5.);
+        }
+        "kerosene"=>{
+            m.rect(x-6.,y-3.,12.,11.,ink);m.rect(x-5.,y-7.,4.,4.,ink);
+            line(m,1.,-3.,1.,-7.);line(m,1.,-7.,5.,-7.);line(m,5.,-7.,5.,-3.);
+            cut(m,-4.,-1.,4.,6.);cut(m,4.,-1.,-4.,6.);
+        }
+        "steel"|"pig_iron"|"copper"=>{
+            for (a,b) in [(-4.,2.),(4.,2.),(0.,-5.)] {
+                face!([a-2.,b],[a+2.,b],[a+3.5,b+5.],[a-3.5,b+5.]);
+            }
+        }
+        "iron_ore"|"copper_ore"=>{
+            face!([-8.,5.],[-6.,-2.],[0.,-8.],[6.,-5.],[8.,4.],[3.,7.],[-4.,7.]);
+            cut(m,-6.,-2.,1.,0.);cut(m,1.,0.,5.,-6.);cut(m,1.,0.,3.,7.);
+            if id=="copper_ore" {cut(m,-5.,3.,-1.,4.);}
+        }
+        "ammunition"=>{
             for dx in [-5.,0.,5.] {
                 m.rect(x+dx-1.5,y-3.,3.,8.,ink);
                 m.shape(&[[x+dx-1.5,y-4.],[x+dx,y-8.],[x+dx+1.5,y-4.]],ink);
             }
             line(m,-7.,7.,7.,7.);
         }
-        "mineral_raw"|"energy_raw"=>{
-            m.shape(&[[x-8.,y+4.],[x-3.,y-6.],[x+3.,y-7.],[x+8.,y+1.],[x+5.,y+6.],[x-4.,y+6.]],ink);
-            m.line([x-6.,y+1.],[x+4.,y-2.],1.5,paper);
-            m.line([x+4.,y-2.],[x+2.,y+6.],1.5,paper);
-        }
-        "luxury"=>{
+        "jewelry_watches"=>{
             for sign in [-1.,1.] {
                 line(m,0.,7.,sign*7.,-2.);line(m,sign*7.,-2.,sign*4.,-6.);
                 line(m,sign*4.,-6.,0.,-6.);line(m,0.,7.,sign*2.,-2.);
             }
             line(m,-7.,-2.,7.,-2.);
+        }
+        _=>match cat {
+        "military_good"=>{
+            face!([-7.,-7.],[7.,-7.],[6.,2.],[0.,8.],[-6.,2.]);
+            cut(m,0.,-6.,0.,6.);cut(m,-6.,-2.,6.,-2.);
+        }
+        "luxury"=>{
+            line(m,-6.,6.,6.,6.);
+            face!([-8.,-5.],[-3.,-1.],[0.,3.],[-6.,3.]);
+            face!([8.,-5.],[3.,-1.],[0.,3.],[6.,3.]);
+            face!([0.,-8.],[3.,-2.],[0.,3.],[-3.,-2.]);
+        }
+        "agricultural_food"|"agricultural_raw"|"colonial_consumable"|"order"=>{
+            line(m,0.,8.,0.,-8.);
+            for dy in [-5.,-1.,3.] {
+                for dx in [-5.,5.] {line(m,0.,dy+2.,dx,dy-1.);}
+            }
+        }
+        "processed_food"|"household_consumable"=>{
+            line(m,-6.,-5.,6.,-5.);line(m,-5.,-3.,-4.,6.);
+            line(m,5.,-3.,4.,6.);line(m,-4.,6.,4.,6.);line(m,-4.,0.,4.,0.);
+        }
+        "mineral_raw"|"energy_raw"=>{
+            m.shape(&[[x-8.,y+4.],[x-3.,y-6.],[x+3.,y-7.],[x+8.,y+1.],[x+5.,y+6.],[x-4.,y+6.]],ink);
+            m.line([x-6.,y+1.],[x+4.,y-2.],1.5,paper);
+            m.line([x+4.,y-2.],[x+2.,y+6.],1.5,paper);
         }
         "capital_good"|"local_service"=>{
             for i in 0..8 {
@@ -85,6 +173,7 @@ fn seal(m:&mut Mesh,x:f32,y:f32,row:&Book) {
             for dy in [-6.,-2.,2.,6.] {line(m,-7.,dy,7.,dy);}
             line(m,-6.,-6.,-6.,6.);line(m,6.,-6.,6.,6.);
         }
+        },
     }
 }
 
@@ -145,7 +234,7 @@ impl Display<'_> {
             m.rect(x,top,w-9.,pitch-1.,fill);
             if hover||active {m.rect(x,top,3.,pitch-1.,p.gold);}
             let center=top+(pitch-1.)*0.5;
-            seal(m,x+17.,center,row);
+            seal(m,x+17.,center,&row.id,&row.category);
             let name=names::entity_or("commodities",&row.id,&row.label,en);
             let delta=change(row.change_bp);
             let color=match row.change_bp {Some(n) if n>0=>p.success, Some(n) if n<0=>p.danger,_=>p.muted};

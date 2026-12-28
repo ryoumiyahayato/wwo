@@ -44,14 +44,21 @@ impl Display<'_> {
                    [x,y,w]:[f32;3],back:&'static str) {
         let skin=self.skin;
         let p=palette();
+        let entry=v.book.iter().chain(v.catalog.iter()).find(|row|row.id==v.good);
         let original=if v.good_label.is_empty() {
-            v.book.iter().find(|row|row.id==v.good).map_or("",|row|row.label.as_str())
+            entry.map_or("",|row|row.label.as_str())
         } else {&v.good_label};
         let name=names::entity_or("commodities",&v.good,original,skin.english());
         crate::formal_ui::back_button(m,hits,[x,y,38.,28.],Action::Hud(Command::Market(back,0)));
-        let gap=(skin.width(&name,1)+28.).min(w*0.46);
-        skin.text(t,&name,1,[x+48.,y],gap-12.,p.gold);
-        self.ledger_text(t,&v.location(skin.english()),[x+48.+gap,y+4.,w-48.-gap],p.ivory,true);
+        super::catalogue::seal(m,x+58.,y+14.,&v.good,entry.map_or("",|row|row.category.as_str()));
+        let available=(w-86.).max(1.);
+        let location=v.location(skin.english());
+        let title=skin.width(&name,1)+4.;
+        let site=(skin.width(&location,0)+4.).min(available*0.56);
+        let span=title.min(available-site);
+        let scale=span/title;
+        skin.text_scaled(t,&name,1,[x+75.,y+12.*(1.-scale),span],p.gold,scale,false);
+        self.ledger_text(t,&location,[x+86.+span,y+4.,available-span],p.ivory,true);
     }
 
     pub(super) fn good_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,[x,y,w,h]:[f32;4]) {

@@ -1756,10 +1756,37 @@ impl Panel {
                     return;
                 }
                 let rate = industrial_share(industry.operating, total);
-                let summary = format!("{} {rate}   ·   {} {} / {total}   ·   {} {}",
-                    ui.word(("全球开工率", "Operating rate")), ui.word(("开工", "Running")), industry.operating,
-                    ui.word(("停工", "Stopped")), industry.stopped);
-                ui.market_note(&summary, note, palette().gold);
+                let rate = format!("{} {rate}",ui.word(("全球开工率", "Global operating rate")));
+                let summary = format!("{rate}   ·   {} {} / {total}   ·   {} {}",
+                    ui.word(("开工", "Running")), industry.operating,ui.word(("停工", "Stopped")), industry.stopped);
+                let peak=data.stops.iter().map(|r|r.1).max().unwrap_or(0);
+                if industry.stopped==0 {
+                    ui.market_note(&summary,note,palette().gold);
+                } else {
+                    let [left,top,width,height]=note;
+                    let mut lead=ui.word(("停工原因缺测","Stop reasons unavailable")).to_owned();
+                    if peak>0 {
+                        let reasons=data.stops.iter().filter(|r|r.1==peak)
+                            .map(|r|ui.word(r.0)).collect::<Vec<_>>();
+                        let share=industrial_share(peak,industry.stopped);
+                        let amount=format!("{peak} / {} · {share}",industry.stopped);
+                        if reasons.len()==1 {
+                            lead=format!("{} · {} {amount}",ui.word(("停工最多","Top stop")),reasons[0]);
+                        } else {
+                            let tie=ui.word(("并列最高","Joint top"));
+                            let each=ui.word(("各","each"));
+                            lead=format!("{tie} · {} · {each} {amount}",reasons.join(" / "));
+                            if skin.width(&lead,0)+skin.width(&rate,0)+24.>width {
+                                lead=format!("{tie} {} · {each} {amount}",reasons.len());
+                            }
+                        }
+                    }
+                    let needed=skin.width(&lead,0)+6.;
+                    let text=if skin.width(&summary,0)+needed+18.<=width {&summary} else {&rate};
+                    let span=(skin.width(text,0)+6.).min(width*0.56);
+                    ui.market_note(text,[left,top,span,height],palette().gold);
+                    ui.fitted_right(&lead,[left+span+10.,top,width-span-10.,height],palette().gold);
+                }
                 self.stop_reasons(ui, table, &data.stops, industry.stopped);
             }
             MarketSection::Goods => {
