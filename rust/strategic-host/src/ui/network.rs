@@ -94,7 +94,9 @@ pub(super) fn names(ui:&Ui<'_>,m:&mut Mesh,t:&mut Mesh,occupied:&mut Vec<Rect>) 
             (gap+d*0.5,-24.-d),(-gap-width-d*0.5,-24.-d),
             (-width*0.5,gap+d),(-width*0.5,-gap-24.-d)
         ]);
-        for (dx,dy) in nearby.into_iter().chain(offsets.take(if major {32} else {0})) {
+        // Leave the horizontal band for the city plate and the centre for the junction.
+        let diagonals=[(gap+6.,-54.),(-gap-width-6.,-54.),(gap+6.,32.),(-gap-width-6.,32.)];
+        for (dx,dy) in diagonals.into_iter().chain(nearby).chain(offsets.take(if major {32} else {0})) {
             let rect=[x+dx,y+dy,width,24.];
             if rect[0]<3. || rect[0]+width>w-3. || rect[1]<3. || rect[1]+24.>h-3.
                 || occupied.iter().any(|&area|super::intersects(area,rect)) {continue;}

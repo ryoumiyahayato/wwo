@@ -483,6 +483,9 @@ impl State {
             if !self.note.is_empty(){label(text,216.,&self.note,palette.gold);}
         } else if !self.note.is_empty() && self.detail.is_none() {
             label(text,107.,&self.note,palette.gold);
+        } else if self.detail.is_none() && resources {
+            label(text,104.,skin.choose("资源分布 · 按品类查看资源点","Resources · Browse by category"),palette.ivory);
+            label(text,128.,skin.choose("再点「资源分布」收起资源图","Select Resources again to close"),palette.muted);
         } else if self.detail.is_none() {
             if let Some(ObjectId::Node(id))=self.hover.as_ref().or(self.selected.as_ref()) {
                 label(text,104.,&place(id),palette.ivory);
@@ -507,10 +510,17 @@ impl State {
                     }
                 }
             } else {
-                let hint=if d.session.is_some_and(|s|s.observer) {skin.choose("点选站点查看行情","Pick a station for quotes")}
-                    else {skin.choose("点选商号所在站发货","Pick a station to ship")};
+                use crate::transport_scene::logistics::network::Lens;
+                let hint=match logistics.lens() {
+                    Lens::Routes=>skin.choose("线路类型 · 颜色区分线路与限制","Routes · Type and restrictions"),
+                    Lens::Load=>skin.choose("在途占用 · 查看通道负荷","Load · Capacity in use"),
+                    Lens::Pressure=>skin.choose("运营瓶颈 · 查看受限通道","Pressure · Route restrictions"),
+                    Lens::Hubs=>skin.choose("城市枢纽 · 条数为可见通道数","Hubs · Visible links per station"),
+                    Lens::Freight if d.session.is_some_and(|s|s.observer)=>skin.choose("观察模式 · 商路与货运","Observer · Trade routes"),
+                    Lens::Freight=>skin.choose("点站选起点 · 发货需商号调度权","Pick origin · Dispatch rights needed"),
+                };
                 label(text,104.,hint,palette.ivory);
-                label(text,128.,skin.choose("悬停通道查看运力","Hover a route for capacity"),palette.muted);
+                label(text,128.,skin.choose("悬停站点看站报，悬停通道看运力","Hover a station or route for details"),palette.muted);
             }
         }
         if let Some(detail)=&self.detail {

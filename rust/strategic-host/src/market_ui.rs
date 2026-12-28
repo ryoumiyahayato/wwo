@@ -221,7 +221,9 @@ impl Display<'_> {
         } else {
             names::entity_or("political_units",&v.polity,&v.country,self.skin.english())
         };
-        let market_name = if international && !all {
+        let market_name = if !international && v.content=="transport" {
+            format!("{market_name} · {}",self.skin.choose("始发或到达，含跨境","From or to, incl. cross-border"))
+        } else if international && !all {
             format!("{} · {market_name}", self.skin.choose("所选国","Selected country"))
         } else { market_name };
         self.skin.tab_label(t,&market_name,[bx+2.*scope_width,y+62.,scope_width*2.-5.,27.],theme.gold);
