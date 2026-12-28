@@ -546,8 +546,8 @@ impl Logistics {
         label(title,11.,7.,w-22.,style.ivory);
         // Net output and reported unmet demand are independent readings.
         let nodes = if single {
-            [(SURPLUS,"产>需","Output > demand"),(ZERO_NET,"产=需","Output = demand"),
-             (DEFICIT,"产<需","Output < demand"),(UNREPORTED,"无资料","No data")]
+            [(SURPLUS,"产>需","Net > 0"),(ZERO_NET,"产=需","Net = 0"),
+             (DEFICIT,"产<需","Net < 0"),(UNREPORTED,"无资料","No data")]
         } else {
             [(CLEAR,"未报短缺","No shortage reported"),(DEFICIT,"缺货","Shortage"),
              (BUSY,"压港","Queue"),(UNREPORTED,"无站报","No report")]
@@ -561,7 +561,8 @@ impl Logistics {
             let (dx,cell)=if col==0 {(15.,first)} else {(15.+first+(col-1) as f32*rest,rest)};
             let dy=31.+(i/columns) as f32*20.;
             dot(panels,Vec2::new(x+dx,y+dy+9.),4.,ink);
-            label(skin.choose(zh,en),dx+8.,dy,cell-13.,style.ivory);
+            let padding=if single && skin.english() {24.} else {13.};
+            label(skin.choose(zh,en),dx+8.,dy,cell-padding,style.ivory);
         }
         let load = if self.source.as_ref().is_some_and(|s|s.debug) {skin.choose("线路 · 在途负荷","Routes · In transit")}
             else {skin.choose("线路 · 可见负荷","Routes · Visible load")};

@@ -86,6 +86,12 @@ impl Layout {
     }
     pub fn hidden(&self, kind:Kind) -> bool {self.hidden.contains(&kind)}
     pub fn restore(&mut self, kind:Kind) {self.hidden.retain(|&k|k!=kind);}
+    // Keep the grabbed title at its original width until release. A saved
+    // position then takes precedence over automatic edge placement.
+    pub(crate) fn placement_width(&self, kind:Kind, automatic:f32, manual:f32) -> f32 {
+        if let Some(c)=self.capture.filter(|c|c.kind==kind) {return c.dimensions[0];}
+        if self.origins.iter().any(|row|row.0==kind) {manual} else {automatic}
+    }
     pub fn bounds(&self, kind: Kind, size: [u32; 2], [x,y,w,h]: [f32; 4]) -> [f32; 4] {
         use crate::formal_ui::gameplay::Drawer;
         let [sw,sh]=size.map(|n|n as f32);
