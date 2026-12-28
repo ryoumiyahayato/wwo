@@ -108,7 +108,7 @@ impl Cache {
     pub(super) fn draw(&mut self, ui: &Display<'_>, map: &World, area: &Admin, state: Option<&AdminState>,
         owner: Option<usize>, sheet: Option<&crate::thematic_map::atlas::Sheet>,
         observer: bool, reference: Option<[f32; 4]>, stations:&[[f32;4]], hits: &[Hit], layers: &mut Vec<(Mesh, Ink)>) {
-        let Some(rect) = position(ui, reference, stations, hits, &mut self.last_side) else { return };
+        let Some(rect) = position(ui, reference, stations, hits, &mut self.last_side, sheet.is_some()) else { return };
         let skin = ui.skin;
         let missing = skin.choose("暂无资料", "Unavailable");
         let mut region = skin.division_name(area);
@@ -127,9 +127,26 @@ impl Cache {
             .or_else(|| map.admin_parent(area))
             .map(|p| skin.country_name(p)).filter(|name| !name.is_empty()).unwrap_or(missing);
         if let Some(sheet) = sheet {
+            use crate::thematic_map::atlas::Topic;
             let [x,y,w,h] = rect;
             let p = skin1900::palette();
             let (mut fill, mut text) = (Mesh::default(), Mesh::default());
+            // A short pointer on the nearest edge, never a line across the map.
+            let [px,py]=ui.cursor.map(|v| v as f32);
+            let (dx,dy)=(px-px.clamp(x,x+w),py-py.clamp(y,y+h));
+            let vertical=dy.abs()>dx.abs();
+            let base=if vertical {
+                [px.clamp(x+13.,x+w-13.),py.clamp(y,y+h)]
+            } else {
+                [px.clamp(x,x+w),py.clamp(y+13.,y+h-13.)]
+            };
+            let delta=[px-base[0],py-base[1]];
+            let distance=delta[0].hypot(delta[1]);
+            if (18.0..=60.0).contains(&distance) && dx.abs().max(dy.abs())>=16. {
+                let tip=[base[0]+delta[0]*11./distance,base[1]+delta[1]*11./distance];
+                let [a,b]=if vertical {[5.,0.]} else {[0.,5.]};
+                fill.shape(&[[base[0]-a,base[1]-b],tip,[base[0]+a,base[1]+b]],p.gold);
+            }
             skin1900::panel(&mut fill, rect);
             let reading = id.and_then(|id| sheet.read(id));
             let color = reading.map_or(crate::thematic_map::atlas::UNKNOWN, |r| sheet.reading_color(r));
@@ -139,7 +156,18 @@ impl Cache {
                     .map(|(name,n)| if skin.english() {format!("Parent account · {name}  {n} people")}
                         else {format!("上级统计范围 · {name}  {n} 人")})
             } else {None};
-            let note = reading.map(|r| r.note.as_str()).filter(|s| !s.is_empty())
+            // Numeric market notes start with the market label and may also
+            // carry a modelling qualifier. Markets itself uses a capacity note.
+            let market = reading.filter(|_| sheet.topic.market_snapshot() && sheet.topic!=Topic::Markets)
+                .map(|r| r.note.as_str()).filter(|s| {
+                    let name=s.split(" · ").next().unwrap_or("").trim();
+                    !name.is_empty() && !name.contains("译名待补")
+                        && !(name.ends_with('°') && name.starts_with(skin.choose("市场 ", "Market ")))
+                }).map(|name| format!("{} · {name}",skin.choose("所属市场","Local market")));
+            let source = if market.is_some() && sheet.topic!=Topic::Reach {
+                skin.choose("经济汇总","Economic accounts")
+            } else { sheet.topic.source(skin.english()) };
+            let note = market.as_deref().or_else(||reading.map(|r| r.note.as_str()).filter(|s| !s.is_empty()))
                 .or(larger.as_deref()).or_else(||reading.is_none().then_some(sheet.unavailable))
                 .or(sheet.reference.as_deref()).unwrap_or("");
             skin.tab_label(&mut text, &format!("{country} · {region}"), [x+8., y+5., w-16., 25.], p.gold);
@@ -149,8 +177,8 @@ impl Cache {
             skin.tab_label(&mut text, &title, [x+31., y+40., w-41., 26.], p.ivory);
             skin.tab_label(&mut text, note, [x+8., y+71., w-16., 25.], p.ivory);
             skin1900::rule(&mut fill, x+12., y+102., w-24.);
-            skin.tab_label(&mut text, sheet.topic.source(skin.english()), [x+8., y+108., w-16., 25.], p.muted);
-            skin.tab_label(&mut text, &sheet.date, [x+8., y+h-30., w-16., 25.], p.gold);
+            skin.tab_label(&mut text, source, [x+8., y+108., w-16., 25.], p.muted);
+            skin.tab_label(&mut text, &sheet.date, [x+8., y+h-37., w-16., 25.], p.gold);
             layers.extend([(fill, Ink::Solid), (text, Ink::HudText)]);
             return;
         }
@@ -279,7 +307,7 @@ fn grouped(n: u64) -> String {
     out
 }
 
-fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], hits: &[Hit], last_side: &mut Option<[bool; 2]>)
+fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], hits: &[Hit], last_side: &mut Option<[bool; 2]>, thematic: bool)
     -> Option<[f32; 4]>
 {
     let [width, height] = ui.size.map(|n| n as f32);
@@ -311,11 +339,21 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
     obstacles.push(([0.,height-54.,width,54.],true));
     let right = width - w - 8.;
     let bottom = height - h - 8.;
-    let mut xs = vec![px + 18., px - w - 18., px - w * 0.5, 8., right];
-    let mut ys = vec![py + 17., py - h - 17., py - h * 0.5, 8., bottom];
+    let (gx,gy)=if thematic {(30.,26.)} else {(18.,17.)};
+    let mut xs = vec![px + gx, px - w - gx, px - w * 0.5, 8., right];
+    let mut ys = vec![py + gy, py - h - gy, py - h * 0.5, 8., bottom];
     for &([x, y, width, height], _) in &obstacles {
         xs.extend([x - w, x + width]);
         ys.extend([y - h, y + height]);
+    }
+    // Score nearby city captions without adding new placement candidates.
+    if thematic {
+        obstacles.extend(hits.iter().filter_map(|hit| {
+            let [x,y,w,h]=hit.area;
+            (matches!(hit.action,Action::Select(crate::ui::Object::Place(_)))
+                && px>=x-48. && px<=x+w+48. && py>=y-30. && py<=y+h+30.)
+                .then_some(([x-4.,y-4.,w+8.,h+8.],false))
+        }).take(6));
     }
     let mut best = None;
     let mut best_score = (true, f32::INFINITY, f32::INFINITY, f32::INFINITY);
@@ -331,7 +369,7 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
             if commerce.is_some_and(|area| overlap(area) > 0.)
                 || atlas.is_some_and(|area| overlap(area) > 0.) { continue; }
             let covers_cursor = x <= px && px <= x+w && y <= py && py <= y+h;
-            let mut priority = overlap([px - 18., py - 17., 36., 34.]);
+            let mut priority = overlap([px - gx, py - gy, 2.*gx, 2.*gy]);
             let mut other = 0.;
             for &(area, important) in &obstacles {
                 if important { priority += overlap(area); } else { other += overlap(area); }
@@ -345,8 +383,8 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
             other += overlap([0.,0.,width,75.])+overlap([0.,height-87.,width,87.]);
             // Prefer a nearby corner. Retain its direction across small pointer movements.
             let side = [x + w * 0.5 < px, y + h * 0.5 < py];
-            let dx = if side[0] { x + w + 18. - px } else { x - 18. - px };
-            let dy = if side[1] { y + h + 17. - py } else { y - 17. - py };
+            let dx = if side[0] { x + w + gx - px } else { x - gx - px };
+            let dy = if side[1] { y + h + gy - py } else { y - gy - py };
             let switch = if last_side.is_some_and(|old| old != side) { 24. } else { 0. };
             let score = (covers_cursor, priority, other, dx.abs() + dy.abs() + switch);
             if score < best_score {
