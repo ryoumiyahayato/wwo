@@ -103,10 +103,18 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
         let width=skin.width(&label,0).ceil()+14.;
         let left=((w-width)*0.5).round();
         if width>320. || left<32. {return;}
-        for offset in [-50.,50.] {
+        for offset in [-50.,50.,0.] {
             let v=(h*0.5+offset).round();
+            // If the right legend crowds both centred captions, put the
+            // caption beside the query. The leader still ends at screen centre.
+            let left=if offset==0. {(w*0.5-width-18.).floor()} else {left};
+            if left<32. {continue;}
             let pad=[left-28.,v-31.,width+56.,62.];
-            let leader=[w*0.5-4.,v.min(h*0.5)-4.,8.,(v-h*0.5).abs()+8.];
+            let leader=if offset==0. {
+                [left+width-4.,h*0.5-4.,w*0.5-left-width+8.,8.]
+            } else {
+                [w*0.5-4.,v.min(h*0.5)-4.,8.,(v-h*0.5).abs()+8.]
+            };
             if v>=105. && v<=h-115. && !occupied.iter().any(|&r|super::intersects(pad,r)||super::intersects(leader,r)) {
                 shown.push((area,name,pad,label,[w*0.5,h*0.5]));
                 break;
@@ -117,7 +125,7 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
         // Both the sample and its caption fit inside the original 62px clearance.
         // The centre lookup keeps its separate, more distant caption.
         let top=if centre_fallback {y+20.} else {y+2.};
-        let edge=[u,if v<top {top} else {top+22.}];
+        let edge=if u>x+w-28. {[x+w-28.,v]} else {[u,if v<top {top} else {top+22.}]};
         plates.line(edge,point,3.,skin1900::alpha(p.shade,208));
         plates.line(edge,point,1.,p.ivory);
         plates.rect(u-2.5,v-2.5,5.,5.,p.shade);
@@ -184,7 +192,12 @@ pub(super) fn legend_rect(ui: &Ui<'_>, sheet: &Sheet) -> Rect {
     let mut height = 156. + rows as f32 * 29.;
     if sheet.topic.diplomatic() { height+=33.; }
     if sheet.charted.len()>PER_PAGE { height+=33.; }
-    ui.formal.hud.floating.bounds(Kind::Legend(ui.mode),ui.size,[w-width-45.,112f32.min(h-height-90.),width,height])
+    let top=112f32.min(h-height-90.);
+    // Reclaim only the footer margin. Keep the header, swatches and hits fixed.
+    if rows==5 && !sheet.topic.diplomatic() && sheet.charted.len()<=PER_PAGE {
+        height-=(top+height-(h-98.)).clamp(0.,8.);
+    }
+    ui.formal.hud.floating.bounds(Kind::Legend(ui.mode),ui.size,[w-width-45.,top,width,height])
 }
 
 struct Controls<'a,'b> {
@@ -449,6 +462,8 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         c.pages([x,top,w,28.],page,count,Choice::LegendPage);
         top+=33.;
     }
+    // Consume at most the three spare pixels below the final filter hit.
+    if count<=1 {top-=(top+65.-(y+area[3])).clamp(0.,3.);}
     let missing_color = if a.isolate.is_some() { MISSING_FILTERED } else { UNKNOWN };
     if sparse {c.m.rect(x,top+1.,w,23.,skin1900::alpha(p.shade,156));}
     c.m.rect(x+4.,top+5.,23.,16.,missing_color);
