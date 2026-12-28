@@ -690,6 +690,11 @@ impl Panel {
         let d = if chart.descending { 3. } else { -3. };
         ui.fill.shape(&[[arrow_x - 4., arrow_y - d], [arrow_x + 4., arrow_y - d], [arrow_x, arrow_y + d]], theme.gold);
         let scale=rows.iter().map(|r|r.change.unsigned_abs()).max().unwrap_or(0).max(1) as f32;
+        // Keep both signs on the same scale and reserve the full percentage column.
+        let english = ui.skin.english();
+        let half_bar = w * if english { 0.10 } else { 0.16 };
+        let origin = x + w * 0.71 - half_bar;
+        let name_width = w * 0.69 - 2. * half_bar - 6.;
         let mut tip=None;
         for (i, row) in rows.iter().skip(first).take(visible).enumerate() {
             let top = y + (i + 1) as f32 * ROW_H;
@@ -699,16 +704,17 @@ impl Panel {
             if self.details_open {
                 ui.row(&cells, &COLUMNS, [x, top, w - 7., ROW_H], false);
             } else {
-                let origin=x+w*0.55;
-                let length=row.change.unsigned_abs() as f32/scale*w*0.16;
+                let length=row.change.unsigned_abs() as f32/scale*half_bar;
                 let ink=if row.change<0 {BALANCED}else if row.change>0 {ALERT}else{MUTED};
                 ui.fill.rect(x,top,w-7.,ROW_H-1.,theme.shade);
-                ui.market_note(&row.name,[x+5.,top+3.,w*0.37-6.,20.],theme.ivory);
+                let name_color=if row.product==market.product {theme.gold} else {theme.ivory};
+                ui.market_note(&row.name,[x+5.,top+3.,name_width,20.],name_color);
                 ui.fill.rect(origin,top+2.,1.,ROW_H-4.,theme.line);
                 ui.fill.rect(if row.change<0 {origin-length}else{origin},top+8.,length,8.,ink);
                 ui.fitted_right(&cells[2],[x+w*0.73,top+3.,w*0.27-9.,20.],ink);
                 if let Some(p)=self.chart_cursor.filter(|&p|inside([x,top,w-7.,ROW_H],p)) {
                     let unit = world.macro_economy().commodity_info(&market.products[row.product]).map_or("", |v| v.2);
+                    let unit = crate::market_ui::market_unit(unit, english);
                     tip=Some((p,top,vec![row.name.clone(),
                         format!("{} {} {denomination}/{unit}",ui.word(("行情价","Quote")),price(money.average(row.price))),
                         format!("{} {}   ·   {} {}",ui.word(("较目录基价","vs catalogue")),cells[2],ui.word(("缺口","Gap")),cells[3])]));
@@ -736,7 +742,7 @@ impl Panel {
         let Some(row) = selected.map(|i| &rows[i]) else { return; };
         let id = &market.products[row.product];
         let economy = world.macro_economy();
-        let unit = economy.commodity_info(id).map_or("", |v| v.2);
+        let unit = crate::market_ui::market_unit(economy.commodity_info(id).map_or("", |v| v.2), english);
         let scope = chart.scope.key();
         let aggregate = !matches!(scope, MarketScope::Local(_));
         let bars = chart.bars.get_or_init(|| candles(&economy.daily_trades(scope, id), chart.period, scope));
