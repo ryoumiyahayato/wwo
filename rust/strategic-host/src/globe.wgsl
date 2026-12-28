@@ -4245,7 +4245,6 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     let incidence=dot(world,sun);
     let plain=view.road_layer.w!=0u && view.settings.y==1. && mpp<625.;
     let local_sky=1.-smoothstep(195.,625.,mpp);
-    let sky_gain=select(1.,(.67+.19*(1.-day))*local_sky,plain);
     let orbit=1.-t;
     let horizon_light=pow(clamp(r/horizon,0.,1.),8.)*orbit;
     // The eastward component of sunlight changes sign between sunrise
@@ -4254,6 +4253,7 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     // Narrow the first light inside the blue hour, leaving a wider
     // afterglow at sunset. Keep the terminator at the same incidence.
     let day=smoothstep(-.19,.14,incidence*(1.+distant*(.29*rising-.045)));
+    let sky_gain=select(1.,(.67+.19*(1.-day))*local_sky,plain);
     let dusk=1.-smoothstep(.015,.18,abs(incidence+.013)*(1.+distant*(.12+.43*rising)));
     let near_light=select(0.,local_sky,geographic || plain);
     let deep=1.-smoothstep(-.82,-.12,incidence);
