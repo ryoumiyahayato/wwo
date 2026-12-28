@@ -2817,7 +2817,9 @@ fn military_cell_ink(base:vec3f,hover:vec2f,selected:vec2f,fade:f32)->vec3f {
         c=mix(c,vec3f(.51,1.,.60),smoothstep(.57,.98,hover.y)*fade);
     }
     if selected.x>0. {
-        c=mix(c,vec3f(.32,.16,.68),.27*selected.x*fade);
+        let cell_px=view.military_selected.cell.z/(view.viewport.z*EARTH);
+        let fill_opacity=mix(.27,.125,smoothstep(60.,220.,cell_px));
+        c=mix(c,vec3f(.32,.16,.68),fill_opacity*selected.x*fade);
         c=mix(c,vec3f(.173,.057,.346),smoothstep(.02,.50,selected.y)*fade);
         c=mix(c,vec3f(.89,.755,1.),smoothstep(.57,.98,selected.y)*fade);
     }
