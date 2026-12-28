@@ -219,6 +219,11 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let oxide=smoothstep(.033,.14,color.r-color.b);
         let barrel=vec3f(.72,.086,.023)*(.66+.34*key)+.31*paint;
         shaded=mix(shaded,mix(vec3f(.004,.006,.010),barrel,oxide),funnel);
+        // The opaque liner has one fade per instance. Store it in the
+        // flat slot below the grove range. Interpolate signed X and Z
+        // across the long deck triangles in the two remaining scalars.
+        let across=p.x/max(.01,x.w);
+        return InstanceOut(vec4f(position,1.),vec4f(shaded,across),-2.-opacity,along-2.);
     } else if service && origin.w == 3. {
         // unit_steam_train has two slate roofs aft of the tender, with
         // a copper-coloured cab and the boiler at the positive Z end.
@@ -342,7 +347,23 @@ fn encode(input: InstanceOut) -> vec4f {
 @fragment
 fn solid(input: InstanceOut) -> @location(0) vec4f {
     if input.tint<0. {
-        if input.height<=0. {discard;}
+        if input.height<=0. {
+            // Only the liner shares this range with the buried tree
+            // bases. Ordinary opaque faces and visible leaves bypass it.
+            if input.tint<= -2. {
+                let along=input.height+2.;
+                let bow=smoothstep(.36,.78,along);
+                let stern=1.-smoothstep(-.78,-.36,along);
+                // Keep the bright promenade inboard. The bow tapers to
+                // warm timber and the shorter afterdeck falls into shade.
+                let side=smoothstep(.23,.64,abs(input.rgba.a)+.19*bow+.10*stern);
+                let deck=mix(vec3f(.93,.97,1.),vec3f(.99,.65,.31),bow)*(1.-.63*stern);
+                let finish=mix(deck,vec3f(.042,.063,.089),side);
+                let hull=vec4f(input.rgba.rgb*finish,-input.tint-2.);
+                return encode(InstanceOut(input.position,hull,1.,0.));
+            }
+            discard;
+        }
         let leaf=smoothstep(.035,.58,input.height);
         let rgba=encode(input);
         return vec4f(mix(vec3f(.22,.21,.14),rgba.rgb,leaf),rgba.a*leaf);
