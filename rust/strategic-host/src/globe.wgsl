@@ -2140,15 +2140,19 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             let close_water=1.-smoothstep(92.,420.,mpp);
             let charged=smoothstep(-.26,.34,mark.stroke+.58*rip-.31*current);
             let crest=smoothstep(.32-.08*close_water,.67,broken+.35*mark.stroke+.15*rip)*charged;
-            let lip=broken*mix(1.,select(.18,.56,broken>0.),orbit);
-            let marine=mark.stroke*vec3f(.057,.089,.093)+lip*vec3f(.031,.042,.051)
-                +crest*vec3f(.092,.146,.139);
+            // In orbit carry the light across the loaded face. Only the
+            // fullest dabs in a swath retain a distinct bright edge.
+            let group=smoothstep(-.16,.42,basin_flow+.21*mark.stroke);
+            let face=group*smoothstep(.02,.43,mark.stroke);
+            let tip=face*face;
+            let lip=broken*mix(1.,select(.18,.15+.21*tip,broken>0.),orbit);
+            let marine=(mark.stroke+.18*orbit*face)*vec3f(.057,.089,.093)+lip*vec3f(.031,.042,.051)
+                +crest*mix(1.,.11+.38*tip,orbit)*vec3f(.092,.146,.139);
             let run=smoothstep(-.12,.47,current+.51*rip);
             let gust=.058+(.29+.65*run)*smoothstep(.04,.59,rip+.61*current)+.08*crest;
             let load=(gust+close_water*(.041+.12*run))*shelter*(.50+.68*charged);
             let glaze=vec3f(.021,.085,.076)*current+vec3f(.014,.038,.031)*rip;
             let resolved=1.-smoothstep(1880.,6950.,mpp);
-            let group=smoothstep(-.16,.42,basin_flow+.21*mark.stroke);
             let broad_load=mix(.58,.095+.45*group,orbit);
             pigment=marine*mix(broad_load,load,resolved)+glaze*(1.-distant)*resolved;
         }
