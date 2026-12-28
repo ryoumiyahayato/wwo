@@ -1605,6 +1605,7 @@ impl Display<'_> {
     pub(crate) fn decorated_folio(&self,m:&mut Mesh,art:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],title:&str,crest:&str){
         let [x,y,w,_]=a;
         skin1900::panel(m,a);
+        skin1900::heading(m,a,52.);
         let [px,py,pw,ph]=status_plaque(self.size);
         let crest_x=x+w*0.5-97.;
         if y>=49. && (self.session.is_none_or(|s|s.observer) || crest_x>=px+pw || y-49.>=py+ph) {
@@ -1621,6 +1622,7 @@ impl Display<'_> {
         let view=self.session.and_then(|session|session.relations.as_ref());
         let selected=view.and_then(|view|view.rows.iter().find(|row|row.id==view.selected));
         skin1900::panel(m,[x,y,w,height]);
+        skin1900::heading(m,[x,y,w,height],44.);
         skin1900::rule(m,x+20.,y+44.,w-40.);
         let selected_name=selected.map(|row| names::entity_or("civic_organizations", &row.id, &row.label, self.skin.english()));
         self.skin.text(t,selected_name.as_deref().unwrap_or(say("组织与工作","Organisations and work")),1,[x+20.,y+14.],w-110.,palette().ivory);
@@ -1989,6 +1991,7 @@ impl Display<'_> {
         let left=x+23.;
         let span=width-46.;
         skin1900::panel(m,a);
+        skin1900::heading(m,a,51.);
         self.center(t,self.skin.choose("消息记录","Messages"),1,[x+width*0.5,y+17.],width-108.,p.ivory);
         close_button(m,hits,[x+width-21.,y+17.],Action::Hud(Command::Messages));
         skin1900::rule(m,left,y+51.,span);
@@ -2072,6 +2075,7 @@ impl Display<'_> {
             }
             Menu::None=>unreachable!(),
         };
+        skin1900::heading(m,area,49.);
         self.center(t,title,1,[x+width*0.5,y+17.],width-116.,palette().ivory);
         skin1900::rule(m,x+28.,y+49.,width-56.);
         let action=|command|Some(Action::Hud(command));

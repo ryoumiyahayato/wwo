@@ -66,7 +66,7 @@ pub fn colors(style: Style) -> Palette {
             face: [22, 45, 43, 255],
             shade: [9, 24, 25, 255],
             raised: [46, 75, 69, 255],
-            accent: [44, 106, 87, 255],
+            accent: [43, 126, 99, 255],
             gold: [240, 212, 149, 255],
             edge: [180, 156, 104, 255],
             ivory: [246, 244, 221, 255],
@@ -84,7 +84,7 @@ pub fn colors(style: Style) -> Palette {
             face: [64, 31, 26, 255],
             shade: [32, 13, 14, 255],
             raised: [107, 57, 39, 255],
-            accent: [154, 41, 41, 255],
+            accent: [164, 40, 44, 255],
             gold: [255, 207, 128, 255],
             edge: [203, 139, 79, 255],
             ivory: [255, 239, 213, 255],
@@ -102,7 +102,7 @@ pub fn colors(style: Style) -> Palette {
             face: [14, 34, 81, 255],
             shade: [5, 14, 46, 255],
             raised: [41, 69, 126, 255],
-            accent: [26, 97, 166, 255],
+            accent: [17, 102, 183, 255],
             gold: [255, 221, 151, 255],
             edge: [189, 156, 94, 255],
             ivory: [237, 247, 255, 255],
@@ -167,6 +167,35 @@ pub fn loading_train(m: &mut Mesh, area: Rect) {
 }
 pub fn cover(m: &mut Mesh, area: Rect) {
     panel(m, area);
+    let [x,y,w,h] = area;
+    let p = palette();
+    if w > 48. && h > 80. {
+        for rail in [x+13.,x+w-14.] {
+            m.rect(rail,y+29.,1.,h-58.,alpha(p.edge,108));
+        }
+    }
+}
+
+// Place the heading within the existing frame, clear of its corners and rule.
+pub(crate) fn heading(m: &mut Mesh, [x,y,w,h]: Rect, bottom: f32) {
+    let p = palette();
+    let depth = bottom.min(h-10.) - 11.;
+    if w < 80. || depth < 12. { return; }
+    let strip = [x+12.,y+9.,w-24.,depth];
+    match p.style {
+        Style::Staff => {
+            bevel(m,strip,0.,alpha(p.raised,215),alpha(p.face,210));
+            m.rect(x+12.,y+9.,w-24.,1.,alpha(p.edge,146));
+        }
+        Style::Walnut => {
+            bevel(m,strip,5.,alpha(p.raised,129),alpha(p.shade,121));
+            m.rect(x+24.,y+bottom-3.,w-48.,1.,alpha(p.edge,105));
+        }
+        Style::Enamel => {
+            surface(m,strip,8.,p.style,p.raised,p.face);
+            m.rect(x+22.,y+9.,w-44.,1.,alpha(p.ivory,106));
+        }
+    }
 }
 // C · 皇家珐琅. Keep the gilt rails and corner leaves at instrument scale.
 fn enamel_frame(m: &mut Mesh, area @ [x, y, w, h]: Rect, p: Palette) {
@@ -176,7 +205,7 @@ fn enamel_frame(m: &mut Mesh, area @ [x, y, w, h]: Rect, p: Palette) {
     bevel(m, inset(1.5), 0., p.raised, p.shade);
     bevel(m, inset(5. * unit), 12. * unit, p.edge, p.gold);
     bevel(m, inset(5. * unit + 1.), 11.5 * unit, p.face, p.shade);
-    surface(m, inset(6. * unit + 1.), 10. * unit, p.style, p.raised, p.shade);
+    body(m, inset(6. * unit + 1.), 10. * unit, p.style, p.face, p.shade);
     for (cx, sx) in [(x, unit), (x + w, -unit)] {
         for (cy, sy) in [(y, unit), (y + h, -unit)] {
             let pt = |u: f32, v: f32| [cx + u * sx, cy + v * sy];
@@ -195,7 +224,13 @@ pub fn panel(m: &mut Mesh, area @ [x, y, w, h]: Rect) {
     }
     let p = palette();
     if w.min(h) < 60. {
-        button(m, area, false, true);
+        // Short readouts share the body finish, without a raised control rim.
+        let cut = match p.style {Style::Staff=>0.,Style::Walnut=>3.,Style::Enamel=>5.};
+        bevel(m,area,cut,p.line,p.line);
+        if w>2. && h>2. {
+            bevel(m,[x+1.,y+1.,w-2.,h-2.],(cut-1.).max(0.),p.face,p.shade);
+            if w>24. {m.rect(x+9.,y,w-18.,1.,p.edge);}
+        }
         return;
     }
     // Nine slices preserve the cast corner hardware on both narrow and wide panels.
@@ -221,8 +256,8 @@ pub fn panel(m: &mut Mesh, area @ [x, y, w, h]: Rect) {
     // Keep the hardware from the original sheet. The inlay follows the actual
     // panel bounds, including the tall home rail and wide, short report strips.
     let d = inset.min(8.);
-    let opacity = if p.style == Style::Staff { 221 } else { 156 };
-    surface(m, [x+d,y+d,w-2.*d,h-2.*d], 0., p.style,
+    let opacity = if p.style == Style::Staff { 193 } else { 138 };
+    body(m, [x+d,y+d,w-2.*d,h-2.*d], 0., p.style,
         alpha(p.face,opacity), alpha(p.shade,opacity));
     for (left, dir) in [(x+d,1.),(x+w-d,-1.)] {
         for (top, dy) in [(y+d,1.),(y+h-d,-1.)] {
@@ -235,6 +270,16 @@ pub fn panel(m: &mut Mesh, area @ [x, y, w, h]: Rect) {
                 m.shape(&[pt(0.,2.),pt(2.,0.),pt(0.,-2.),pt(-2.,0.)],p.edge);
             }
         }
+    }
+}
+
+// Body UVs use distance from the lip so a taller window never stretches the highlight.
+fn body(m: &mut Mesh, area @ [x,y,w,_]: Rect, cut: f32, style: Style, top: Color, bottom: Color) {
+    let base = match style { Style::Staff => 6., Style::Walnut => 8., Style::Enamel => 10. };
+    let start = m.vertices.len();
+    bevel(m, area, cut, top, bottom);
+    for v in &mut m.vertices[start..] {
+        v.uv = [base + (v.position[0]-x)/w, 8. + (v.position[1]-y)/48.];
     }
 }
 
@@ -310,15 +355,23 @@ pub fn themed_button(
     } else {
         (p.edge, p.raised, p.shade)
     };
-    let rim = if hover && enabled { p.ivory } else { rim };
+    let rim = if hover && enabled && !active { p.ivory } else { rim };
+    let dark = if active && enabled {
+        match style {
+            Style::Staff => [22,68,59,255],
+            Style::Walnut => [88,19,24,255],
+            Style::Enamel => [10,50,106,255],
+        }
+    } else {dark};
     bevel(
         m,
         area,
         cut,
         rim,
-        if active || hover { p.edge } else { p.line },
+        if active && enabled { p.edge } else if hover && enabled {p.ivory} else { p.line },
     );
-    let d = if active || hover { 2. } else { 1. };
+    let d = if enabled && (active || hover) { 2. } else { 1. };
+    if w<=2.*d || h<=2.*d {return;}
     surface(
         m,
         [x + d, y + d, w - d * 2., h - d * 2.],
@@ -327,14 +380,17 @@ pub fn themed_button(
         light,
         dark,
     );
+    if enabled && hover && active && w>24. {
+        m.rect(x+10.,y+2.,w-20.,1.5,p.ivory);
+    }
     if enabled && active && w >= 42. && h >= 16. {
         match style {
-            Style::Staff => m.rect(x+3.,y+3.,2.5,h-6.,p.gold),
+            Style::Staff => m.rect(x+3.,y+3.,3.,h-6.,p.gold),
             Style::Walnut => {
                 let mid = y+h*0.5;
                 m.shape(&[[x+5.,mid-4.],[x+7.5,mid],[x+5.,mid+4.],[x+2.5,mid]],p.gold);
             }
-            Style::Enamel => m.rect(x+w*0.28,y+h-4.,w*0.44,1.5,p.ivory),
+            Style::Enamel => m.rect(x+w*0.18,y+h-4.,w*0.64,2.,p.gold),
         }
     }
 }

@@ -38,28 +38,47 @@ fn output(p: vec2<f32>, v: Input) -> Output {
 @fragment fn solid(o: Output) -> @location(0) vec4f { return solid_color(o); }
 
 // Each band carries local coordinates, so highlights stay on the object when
-// a window moves. Only skin1900::surface emits these bands.
+// a window moves. Only skin1900::surface and skin1900::body emit these bands.
 fn furniture(o: Output) -> vec4f {
     let material = floor((o.uv.x - 6.) * .5);
     let p = o.uv - vec2f(6. + 2. * material, 6.);
     let side = abs(2. * p.x - 1.);
     let rim = side * side * side * side;
     var face = o.color.rgb;
+    // The first 48 pixels catch the light. Leave the reading area matte,
+    // preserving the original metal and walnut inlays beneath the tint.
+    if o.uv.y >= 8. {
+        let depth = o.uv.y - 8.;
+        let lip = 1. - smoothstep(.0, .94, depth);
+        let edge = 1. - smoothstep(.0, .09, depth);
+        if material < .5 {
+            face = face * (.98 - .22 * rim) + vec3f(.045,.074,.066) * lip
+                 + vec3f(.069,.055,.029) * edge;
+        } else if material < 1.5 {
+            face = face * (.90 - .24 * rim) + vec3f(.108,.046,.017) * lip;
+        } else {
+            let gleam = 1. - smoothstep(.0, .16, abs(depth + .27 * p.x - .34));
+            face = face * (.95 - .24 * rim) + vec3f(.052,.124,.245) * lip
+                 + vec3f(.026,.047,.073) * gleam;
+        }
+        return vec4f(face, o.color.a);
+    }
     if material < .5 {
         // Brushed green steel, with a broad light along its upper lip.
-        let bevel = 1. - smoothstep(.0,.14,p.y);
-        face = face * (1.04 - .15 * rim) + vec3f(.052,.063,.053) * bevel;
+        let bevel = 1. - smoothstep(.0,.09,p.y);
+        face = face * (1.01 - .13 * rim) + vec3f(.087,.092,.072) * bevel;
     } else if material < 1.5 {
         // Warm, curved bands in the varnish over the original walnut grain.
         let curl = 2.3 * p.y + .30 * sin(6.2 * p.x + p.y) + .21 * p.x;
         let grain = sin(9.8 * curl) * .011 + sin(3.1 * curl) * .021;
-        face = face * (1.04 - .19 * rim) + vec3f(1.,.54,.30) * grain;
+        let shoulder = 1. - smoothstep(.0,.15,p.y);
+        face = face * (1.02 - .22 * rim) + vec3f(1.,.54,.30) * (grain + .09 * shoulder);
     } else {
         // Two reflected bands across a domed, blue enamel surface.
         let across = p.y + .28 * p.x + .08 * side * side;
         let glass = 1. - smoothstep(.04,.32,abs(across-.32));
-        let line = 1. - smoothstep(.0,.045,abs(across-.17));
-        face = face * (.97 - .22 * rim) + vec3f(.18,.40,.64) * (.14 * glass + .055 * line);
+        let line = 1. - smoothstep(.0,.065,abs(across-.25));
+        face = face * (.96 - .24 * rim) + vec3f(.22,.43,.72) * (.15 * glass + .11 * line);
     }
     return vec4f(face, o.color.a);
 }

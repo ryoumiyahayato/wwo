@@ -505,6 +505,7 @@ impl Display<'_> {
         let width=w-2.*margin;
         hits.push(Hit { area, action: Action::Floating(self.hud.drawer_kind()) });
         skin1900::panel(m,area);
+        skin1900::heading(m,area,56.);
         if let Some((number,port)) = list.filter(|_|desk.drawer==Drawer::Forces)
             .and_then(|rows|rows.fleet_heading.as_ref()) {
             let caption = if desk.offset > 3 {
@@ -608,13 +609,23 @@ impl Display<'_> {
             match entry {
                 Entry::DiplomaticRow(name, score, action) => {
                     if let Some(action) = action {
-                        self.button_face(m, a, false, true);
+                        let hover = crate::lobby::contains(a,self.cursor);
+                        let fill = if hover { p.raised } else if end % 2 == 0 {
+                            skin1900::alpha(p.raised,90)
+                        } else { skin1900::alpha(p.shade,148) };
+                        m.rect(left,yy,width,29.,fill);
+                        m.rect(left,yy+28.,width,1.,skin1900::alpha(p.line,142));
+                        m.rect(left+width-80.,yy+4.,1.,21.,skin1900::alpha(p.line,175));
+                        if hover {m.rect(left,yy,3.,29.,p.gold);}
                         hits.push(Hit { area: a, action: *action });
+                    } else {
+                        m.rect(left,yy,width,22.,skin1900::alpha(p.shade,175));
+                        m.rect(left,yy+21.,width,1.,p.edge);
                     }
                     let ink = if action.is_some() { p.ivory } else { p.gold };
                     let cy = yy + if action.is_some() { 14.5 } else { 10. };
                     let score_width = 66.;
-                    let span = width - score_width - 22.;
+                    let span = width - score_width - 29.;
                     let scale = (span / (self.skin.width(name, 0) + 1.)).min(1.);
                     self.skin.text_scaled(t, name, 0, [left+9., cy-10.*scale, span], ink, scale, false);
                     self.skin.text_scaled(t, score, 0, [left+width-9., cy-10., score_width], p.gold, 1., true);
