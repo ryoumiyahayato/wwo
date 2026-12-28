@@ -61,12 +61,18 @@ impl Layout {
     }
 
     // Do this after clearing the capital. Moving the baseline can put either
-    // end on a narrower part of the country. Keep the small-flag callouts.
+    // end on a narrower part of the country. Regional additions need a
+    // confirmed fit, even for short runs that normally skip tightening.
     pub(super) fn fit_ends(&mut self, territory: &LabelTerritory, camera: &crate::camera::Camera,
-                           size: [u32; 2], occupied: &[[f32;4]]) {
-        let Some(room) = &territory.room else {return;};
+                           size: [u32; 2], occupied: &[[f32;4]], required: bool) -> bool {
+        let Some(room) = &territory.room else {return false;};
         let [x,y,w,h] = self.area;
-        if (self.compact > 0.5 && !self.inset_name) || w < 52. || self.quads.len() < 2 {return;}
+        if self.compact > 0.5 && !self.inset_name {return false;}
+        if w < 52. || self.quads.len() < 2 {
+            return required && self.quads.iter().all(|q|q.points.iter().all(|&[u,v]| {
+                camera.vector([u as f64,v as f64],size).is_some_and(|v|room.contains(v))
+            }));
+        }
         let mid = [x+w*0.5,y+h*0.5];
         let last = self.quads.len()-1;
         let height = self.quads.iter().map(|q|q.points[2][1]-q.points[0][1]).fold(0_f32,f32::max);
@@ -89,7 +95,7 @@ impl Layout {
                 })
             })
         };
-        if fits(1.,0.,0.) {return;}
+        if fits(1.,0.,0.) {return true;}
         let minimum = (14./height.max(1.)).clamp(0.35,1.);
         let mut chosen = None;
         'fit: for scale in [1_f32,0.92,0.84,0.76,0.68,0.6,0.52,0.44,0.35] {
@@ -107,8 +113,8 @@ impl Layout {
             }
             if scale<=minimum {break;}
         }
-        // Long names and narrow islands can be wider than their territory
-        // even at the legibility floor. Keep the name visible in that case.
+        // Only the original names keep the fallback for very long runs.
+        if required && chosen.is_none() {return false;}
         let (scale,dx)=chosen.unwrap_or((minimum.max(0.68),0.));
         for (i,q) in self.quads.iter_mut().enumerate() {
             q.points=q.points.map(|p|transform(p,i,scale,tighten,dx));
@@ -116,6 +122,7 @@ impl Layout {
         if let Some([lo,hi])=bounds(&self.quads) {
             self.area=[lo[0]-4.,lo[1]-3.,hi[0]-lo[0]+8.,hi[1]-lo[1]+6.];
         }
+        chosen.is_some()
     }
 
     pub fn draw(&self, map_type: &mut Mesh, hud_type: &mut Mesh, selected: bool) {
@@ -144,6 +151,25 @@ pub(super) fn layout(
         Some(territory) => projected_territory(territory, projection)?,
         None => Projected { compact: 0., callout: 0., flag: 0., radius: 0., room: [f32::INFINITY; 2], size: 0., slope: 0., curvature: 0. },
     };
+    layout_projected(skin,name,center,territory,shape)
+}
+
+pub(super) fn regional_layout(
+    skin: &Skin, name: &str, center: Point, territory: &LabelTerritory, projection: &PointProjection, mpp: f64,
+) -> Option<Layout> {
+    let mut shape = projected_territory(territory, projection)?;
+    if shape.size < 90. || shape.radius < 22. || shape.room[0] < 52. || shape.room[1] < 18. {return None;}
+    // Keep the small type, but bring the exterior callout back inside the
+    // territory before the original name fades. Retain a flag inset if it fits.
+    let inset = crate::camera::smooth(1025.,1125.,mpp) as f32;
+    shape.compact = shape.compact.max(inset);
+    shape.callout *= 1.-inset;
+    layout_projected(skin,name,center,Some(territory),shape)
+}
+
+fn layout_projected(
+    skin: &Skin, name: &str, center: Point, territory: Option<&LabelTerritory>, shape: Projected,
+) -> Option<Layout> {
     let size = shape.size;
     let name = skin.country_label_text(name);
     let name = name.trim().split('\n').next()?;

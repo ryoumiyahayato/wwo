@@ -64,6 +64,7 @@ struct Label<'a> {
     name: &'a str,
     rank: u32,
     territory: Option<&'a crate::world::country_label::LabelTerritory>,
+    regional: bool,
 }
 pub struct Ui<'a> {
     pub mode:Mode,
@@ -96,24 +97,40 @@ pub struct Ui<'a> {
 }
 
 pub fn active(date:&str,from:&str,to:&str)->bool {(from.is_empty() || date>=from) && (to.is_empty() || date<to)}
-fn labels<'a>(world:&'a World,ui:&Ui<'a>,projection:&crate::camera::PointProjection)->Vec<Label<'a>> {
+fn labels<'a>(world:&'a World,ui:&Ui<'a>,projection:&crate::camera::PointProjection,ordinary:bool)->Vec<Label<'a>> {
     let mut list=Vec::new();
     let threshold=ui.camera.mpp;
-    if ui.mode==Mode::Political && World::active_politics(ui.date) && threshold>=crate::flag_territory::FLAG_START_MPP {
+    if ui.labels && ui.mode==Mode::Political && World::active_politics(ui.date) && threshold>=crate::flag_territory::FLAG_START_MPP {
+        let extend=ordinary && (1025.0..4600.0).contains(&threshold);
+        let [w,h]=ui.size.map(f64::from);
+        let km=threshold*0.001;
         for (i,p) in world.polities.iter().enumerate() {
             if !p.active(ui.date) {continue;}
             let territory = world.country_labels.get(i).and_then(Option::as_ref);
-            if p.rank>2 && threshold>=1250. && ui.thematic.atlas.selected.is_none() {continue;}
+            // Reject small footprints before projecting anchors. Only the actual
+            // projected spans and the measured glyph run can admit a name.
+            let extra=p.rank>2 && threshold>=1250. && ui.thematic.atlas.selected.is_none();
+            let candidate=extend && p.rank>2
+                && !p.display_only && territory.is_some_and(|t|t.room.is_some()
+                    && t.area_km2 >= (75.*km).powi(2) && t.clearance>=18.*km);
+            if extra && !candidate {continue;}
             let anchor = territory.map_or_else(|| crate::camera::frame(p.coordinates)[2], |shape| shape.anchor);
             if let Some(xy)=projection.project(anchor) {
-                list.push(Label{object:Object::Polity(i),xy:xy.map(|v|v as f32),name:ui.formal.skin.country_name(p),rank:p.rank+1,territory});
+                let regional=candidate && (xy[0]-w*0.5).abs()<w*0.32 && (xy[1]-h*0.5).abs()<h*0.33;
+                if extra && !regional {continue;}
+                list.push(Label{object:Object::Polity(i),xy:xy.map(|v|v as f32),name:ui.formal.skin.country_name(p),rank:p.rank+1,territory,regional});
             }
         }
     }
     list.sort_by(|a,b| {
         if a.object==b.object {return Ordering::Equal;}
+        if a.regional!=b.regional {return a.regional.cmp(&b.regional);}
         if Some(a.object)==ui.selected {return Ordering::Less;}
         if Some(b.object)==ui.selected {return Ordering::Greater;}
+        if a.regional {
+            let distance=|p:[f32;2]| (p[0]-ui.size[0] as f32*0.5).powi(2)+(p[1]-ui.size[1] as f32*0.5).powi(2);
+            return distance(a.xy).total_cmp(&distance(b.xy));
+        }
         a.rank.cmp(&b.rank).then(a.name.cmp(b.name))
     });
     list
@@ -918,7 +935,9 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     let projection = ui.camera.point_projection(ui.size);
     let player_area=globe.and(player).map(|pin|pin.area);
     let country_start=occupied.len();
-    for label in labels(world,&ui,&projection).into_iter().filter(|_|ui.labels) {
+    let ordinary=map_page && ui.thematic.atlas.selected.is_none() && ui.thematic.atlas.sheet.is_none();
+    let (mut probes,mut added)=(0,0);
+    for label in labels(world,&ui,&projection,ordinary) {
         if occupied.len()>label_limit {break;}
         let [x,y]=label.xy;
         if x<8. || x>w-8. || y<55. || y>h-51. {continue;}
@@ -940,9 +959,20 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         }
         let m=ui.camera.mpp;
         let alpha=(crate::camera::smooth(312.5,375.,m)
-            * if label.rank>3 {1.-crate::camera::smooth(1025.,1250.,m)} else {1.}) as f32;
+            * if label.regional {1.-crate::camera::smooth(3600.,4600.,m)}
+              else if label.rank>3 {1.-crate::camera::smooth(1025.,1250.,m)} else {1.}) as f32;
+        // A nearly invisible minor label must not reserve a city slot or a hit.
+        if ordinary && label.rank>3 && m>=1025. && alpha<0.45 {continue;}
         {
-            let Some(mut layout) = country_labels::layout(ui.formal.skin, label.name, label.xy, label.territory, &projection) else {continue;};
+            let run=if label.regional {
+                if probes>=6 || added>=3 {break;}
+                probes+=1;
+                let Some(t)=label.territory else {continue;};
+                country_labels::regional_layout(ui.formal.skin,label.name,label.xy,t,&projection,m)
+            } else {
+                country_labels::layout(ui.formal.skin,label.name,label.xy,label.territory,&projection)
+            };
+            let Some(mut layout)=run else {continue;};
             let mut capital=None;
             if let Object::Polity(i)=label.object {
                 let polity=&world.polities[i];
@@ -958,7 +988,8 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
                 }
             }
             if let Some(territory)=label.territory {
-                layout.fit_ends(territory,ui.camera,ui.size,&occupied);
+                let required=label.regional && m>=1125.;
+                if !layout.fit_ends(territory,ui.camera,ui.size,&occupied,required) && required {continue;}
             }
             let mut leader=None;
             if let Some(edge)=globe {
@@ -979,6 +1010,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
                 if player_area.is_some_and(|pin|intersects(pin,area)) {continue;}
             }
             let area = layout.area;
+            if label.regional && map_pin.is_some_and(|pin|intersects(pin.area,area)) {continue;}
             if area[0]<4. || area[0]+area[2]>w-3. || area[1]<0. || area[1]+area[3]>h
                 || occupied.iter().any(|old|intersects(area,*old)) {continue;}
             if let Some((end,line))=leader {
@@ -992,6 +1024,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             fade_new(&mut marker_type,start.1,alpha);
             occupied.push(area);
             hits.push(Hit{area,action:Action::Select(label.object)});
+            if label.regional {added+=1;}
         }
     }
     let countries=country_start..occupied.len();
