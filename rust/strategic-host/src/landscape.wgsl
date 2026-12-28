@@ -642,7 +642,7 @@ fn oil_unit(v: vec3f) -> vec3f {
 // over resolved sea. Lakes, ice and the orbital wash keep the round tip.
 // Snow strokes carry plain and escarpment weights only on the land pass.
 fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4f,
-               mineral:vec2f, flow:vec4f, snow_brush:vec2f) -> OilMark {
+               mineral:vec2f, flow:vec4f, snow_brush:vec2f, flank:f32) -> OilMark {
     let latitude_support = length(world.xz);
     let east = oil_unit(vec3f(world.z,0.,-world.x));
     let north = cross(world,east);
@@ -667,7 +667,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let plain=max(sheet,(mineral.x+mineral.y)*(1.-mountain));
     let knife=max(scarp,mineral.x*mountain);
     let sweep=dry_axis+cross(world,dry_axis)*((1.46+.91*ground.z-1.09*low_mat)
-        *(1.-.78*plain)*gust+.82*wind);
+        *(1.-.78*plain)*gust*(1.-.71*flank)+.82*wind);
     let length_scale=mix(.88,.685,brush.x)-.264*brush.z;
     let width=mix(.244,.284,brush.x)-.043*brush.y-.023*brush.z;
     // Adjacent marine strokes share a lay. Their shoulders open together,
@@ -698,7 +698,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let grazing=ground.w*clamp(ground.x+ground.y,0.,1.)*(1.-brush.x)
         *(1.-brush.y)*(1.-flow.w);
     let rolling=grazing*(.31+.69*recess);
-    let turn=lay*(.42-.87*flow.z)+grove*(1.24*flow.y-.57);
+    let turn=(lay*(.42-.87*flow.z)+grove*(1.24*flow.y-.57))*(1.-.85*flank);
     var dry=sweep+cross(world,sweep)*turn;
     if sand>0. {
         // Pull along the long side of the same deposit as dune_light.
@@ -710,9 +710,15 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     }
     let flat=oil_unit(mix(dry,trade,brush.z));
     let flat_side=cross(world,flat);
-    let follow=max(mountain*(1.-.54*rolling),wet*smoothstep(.005,.045,length(slope)));
+    let follow=max(max(mountain*(1.-.54*rolling),wet*smoothstep(.005,.045,length(slope))),flank);
+    // One lay per group. Draw along a shoulder, then turn the shorter
+    // stroke down the face. Use the same turn at the adjoining treeline.
+    let p=world*(EARTH/period);
+    let eddy=ground_field(p*.37);
+    let long_pull=smoothstep(-.24,.21,.87*flow.x+.58*gust+.49*eddy-.17*fringe);
     let cut_across=clamp(.43-.83*flow.x+.41*gust+.21*(flow.z-.5),.02,.97);
-    let downhill=follow*rock_face*mix(mix(cut_across,.04+.28*flow.y,brush.x),.96,flow.w);
+    let fall=mix(mix(cut_across,.04+.28*flow.y,brush.x),.96,flow.w);
+    let downhill=follow*rock_face*mix(fall,.82-.69*long_pull,flank);
     let bevel_head=mix(contour+downslope*(.39*brush.y*(1.-rock_face)+.41*gust),
         downslope,downhill);
     let bevel_side=mix(downslope*(.53-.33*rock_face),contour*.19,downhill);
@@ -731,33 +737,36 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     // hollows. Drier grass catches on the tip, wet grasses lie down.
     let crest=facet*max(0.,flow.x)*(1.-brush.x);
     let hollow=facet*max(0.,-flow.x)*(1.-brush.x);
-    let p=world*(EARTH/period);
-    let eddy=ground_field(p*.37);
     let scrape=plain*smoothstep(-.21,.45,eddy-.71*gust+.39*wind);
-    let taper=lay*(.62-.48*flow.z)+.22*fringe+.33*sand+.24*scrape;
+    let taper=lay*(.62-.48*flow.z)+.22*fringe+.33*sand+.24*scrape+.38*flank*long_pull;
     let span_base=1.-.17*facet-.24*tuft+.36*crest-.21*hollow-.12*fringe-.14*grove
-        +.19*plain+.41*scrape;
+        +.19*plain+.41*scrape+flank*(.48*long_pull-.11+.15*fringe);
     let width_base=1.+.16*facet+.18*tuft-.11*lay-.23*grove-.18*crest+.17*hollow+.14*fringe
-        +.17*plain-.57*scrape;
+        +.17*plain-.57*scrape+flank*(.55-.31*long_pull);
     let thickness=1.+.18*fringe-.32*wet-.43*sand-.44*sheet+.19*knife;
     let reach=length_scale+sea*.166-low*(.105-.081*brush.x)-.048*grass-.21*scrub
         +.33*sand-.09*rock+.16*lay+.17*wet-.13*fringe;
     let breadth=width-sea*.019+low*(.128-.115*brush.x)+.026*grass+.076*scrub
         -.127*sand-.061*rock*low;
     let scatter=(mix(.51,.97,brush.x)+low*.19-sea*.26+.41*scrub-.09*grass-.31*sand)
-        *(1.-.63*foliage)*(1.-.49*facet-.23*lay)*(1.-.73*plain);
-    let turn_bias=eddy*(.67-.29*sea)*(1.-.71*plain)*(1.-.41*rolling);
-    let pull=(1.-.59*low-.76*sea)*(1.-.62*rock-.48*sand)*(1.-.73*sheet)*(1.-.63*rolling);
+        *(1.-.63*foliage)*(1.-.49*facet-.23*lay)*(1.-.73*plain)*(1.-.78*flank);
+    let turn_bias=eddy*(.67-.29*sea)*(1.-.71*plain)*(1.-.41*rolling)*(1.-.84*flank);
+    let pull=(1.-.59*low-.76*sea)*(1.-.62*rock-.48*sand)*(1.-.73*sheet)*(1.-.63*rolling)*(1.-.86*flank);
     // Neighbours draw from one wash. On a plain its value changes over
     // several brush lengths. Individual dabs carry less independent tint
     // as the crowns recede. Keep the cut of rock and steep faces intact.
     let sweep_load=clamp(.72*gust+.54*eddy,-.48,.48);
     let broad=marine*smoothstep(-.39,.32,eddy-.62*gust+.16*wind);
-    let pickup=max(max(foliage,.87*rolling)*(.59+.18*recess),plain*.73-.21*scrape)+.38*broad;
+    let pickup=mix(max(max(foliage,.87*rolling)*(.59+.18*recess),plain*.73-.21*scrape)+.38*broad,
+        .67-.18*fringe,flank);
     let notch_gain=max(max(low_mat,.76*rolling),.69*rock);
     let seam_gain=mix(.52-.26*flow.z,1.,brush.x);
     let drag_gain=(1.68-1.19*flow.z)*(1.-brush.x);
     let plant_cover=max(forest,ground.w*(ground.x+ground.y));
+    let bristle=(1.-.83*sand)*(1.-.86*flank);
+    let drag_edge=1.-.89*flank;
+    let fold_trim=.133*flank;
+    let corner_bias=(.22+.19*scrub-.15*mountain+.23*tuft-.31*grove)*(1.-.76*flank);
     let lower = vec3i(floor(p));
     let feather = smoothstep(vec3f(0.),vec3f(1.),fract(p));
     var stroke_sum = 0.;
@@ -804,14 +813,14 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
             // the chisel on steeper faces. Vary the heel with the cell.
             let incision=abs(across+.31*load-.14*along)+.55*abs(along+.47*load);
             let notch=1.-smoothstep(.09,.45,incision);
-            let tooth=mix(smoothstep(.31,.94,drag),notch,notch_gain)*(1.-.83*sand);
+            let tooth=mix(smoothstep(.31,.94,drag),notch,notch_gain)*bristle;
             let rake=(jitter.y-.5)*(1.46+.88*facet-.72*lay);
             let end=along+across*rake+(.09-.061*mountain+.19*rock)*tooth;
             let tip=smoothstep(-.35,.94,end);
             let edge=across*(1.+along*(jitter.x-.47)*1.1+tip*(.56*sand+.24*rock+.38*grove+taper))
-                +.061*drag*(1.-low_mat)*(1.-sand);
+                +.061*drag*(1.-low_mat)*(1.-sand)*drag_edge;
             let shape=abs(vec2f(end,edge));
-            let blade=max(shape.x,shape.y)+(.22+.19*scrub-.15*mountain+.23*tuft-.31*grove)*min(shape.x,shape.y);
+            let blade=max(shape.x,shape.y)+corner_bias*min(shape.x,shape.y);
             rim=blade+.35*depth*depth;
             // Keep the highlight on a broken leading edge, not on the
             // entire perimeter. The broad plane carries the pigment.
@@ -824,7 +833,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
             rise=vec2f(.21*along+cut,(face-.5)*(.52+.84*thick)+furrow+.38*cut*rake);
             // A broad, loaded heel breaks into a dry tip. Across a slope
             // the two planes of a stroke meet along an offset fold.
-            let fold=smoothstep(-.24,.21,across+.36*load+.13*along)-.5;
+            let fold=smoothstep(-.24+fold_trim,.21-fold_trim,across+.36*load+.13*along)-.5;
             // Keep a signed seam inside the stroke. A short crown turns
             // over the fold, a dry swath drags out to a broken tip.
             // Both sides vanish at the same footprint as the pigment.
@@ -838,6 +847,16 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
                 +.34*crest*cut+.29*fringe*(face-tip)+.26*sand*(face-.5)
                 +scrape*(.49*fold-.33*tooth)+knife*(.34*cut+.28*fold);
             rise+=vec2f(.57*tuft*along,(.86*facet+.45*crest)*fold+.44*tuft*across);
+            if flank>0. {
+                // A straight knife leaves two planes meeting at the fold.
+                // Release the heel into the cut at just one end. Carry
+                // that edge through the existing weighted lip channel.
+                let bevel=fold*(1.-.59*tip);
+                let end_cut=cut*(.42+.84*face);
+                plant_lip=mix(plant_lip,bevel+.61*end_cut,flank);
+                pressure=mix(pressure,.81*load+.87*bevel+.36*end_cut,flank);
+                rise=mix(rise,vec2f(.18*tip+.94*end_cut,1.57*bevel+.43*rake*cut),flank);
+            }
             rise*=thickness;
         } else {
             // A raked, uneven tip presents a flat plane to the light.
@@ -883,17 +902,17 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
 }
 
 fn oil_stroke_field(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4f,
-                    mineral:vec2f, flow:vec4f, snow_brush:vec2f) -> OilMark {
+                    mineral:vec2f, flow:vec4f, snow_brush:vec2f, flank:f32) -> OilMark {
     // The chart supplies the sphere normal. Only adjacent, fixed grids blend.
     var footprints = array<f32,8>(25.5,62.5,200.,625.,2000.,6250.,18000.,48000.);
     var periods = array<f32,8>(515.,1280.,3960.,12100.,37400.,114000.,288000.,768000.);
     var i=0u;
     while i<7u && m>=footprints[i+1u] {i++;}
-    let fine=oil_lattice(world,slope,periods[i],brush,ground,mineral,flow,snow_brush);
+    let fine=oil_lattice(world,slope,periods[i],brush,ground,mineral,flow,snow_brush,flank);
     if i==7u {return fine;}
     let lod_weight=oil_s(footprints[i],footprints[i+1u],m);
     if lod_weight<=0. {return fine;}
-    let coarse=oil_lattice(world,slope,periods[i+1u],brush,ground,mineral,flow,snow_brush);
+    let coarse=oil_lattice(world,slope,periods[i+1u],brush,ground,mineral,flow,snow_brush,flank);
     // Let a loaded stroke survive the handoff instead of averaging its
     // heel with empty canvas. The two endpoints stay exactly on their LOD.
     let pull=clamp(abs(coarse.stroke)-abs(fine.stroke),-.8,.8);
@@ -905,7 +924,7 @@ fn oil_stroke_field(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4
 
 fn oil_surface_mark(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4f,
                     mineral:vec2f, flow:vec4f) -> OilMark {
-    return oil_stroke_field(world,slope,m,brush,ground,mineral,flow,vec2f(0.));
+    return oil_stroke_field(world,slope,m,brush,ground,mineral,flow,vec2f(0.),0.);
 }
 
 fn oil_mark(world:vec3f, slope:vec2f, m:f32, brush:vec3f) -> OilMark {
@@ -2284,8 +2303,13 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let meadow=clamp(low_cover.x+low_cover.y,0.,1.)*(1.-smoothstep(.03,.13,grade));
         let steeper=smoothstep(.026,.156,length(paint_grade));
         let snow_brush=snow_paint*vec2f(1.-steeper,steeper);
+        // Require a slope in both DEM footprints. A single high texel
+        // in flat pasture cannot turn the entire wash into knife work.
+        let flank=terrain*smoothstep(.032,.109,grade)*smoothstep(.022,.084,length(paint_grade))
+            *(1.-smoothstep(0.,.09,bare_paint.y+ice_plane+farm_site.y+cover.snow))
+            *(1.-.82*brush_flow.w);
         let mark=oil_stroke_field(world,paint_grade,mpp,brush,vec4f(low_cover,1.,terrain),
-            bare_paint,brush_flow,snow_brush);
+            bare_paint,brush_flow,snow_brush,flank);
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
         // Lay the impasto in grouped passes, leaving broad planes between
         // them. Keep the cut of a steep face strong all the way to its crest.
@@ -2368,6 +2392,26 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             pigment=mix(pigment,(.31+.32*group)*(1.-.52*wet)*(1.-.38*rest),plant_paint.x);
         }
         var color=mix(lit,paint,load*pigment)+load*(wash*ground_gain*(1.-.52*ice_plane)+impasto+raised);
+        if flank>0. {
+            // Adjacent pulls share the broad light, with a short change
+            // of value at the fold. A recessed flank carries the wash
+            // through the hollow without another row of bright tips.
+            let convex=brush_flow.x;
+            let margin=canopy*brush_flow.y;
+            let recess=smoothstep(.035,.31,-convex-.44*rake);
+            let run=smoothstep(-.19,.34,.73*convex+.56*rake+.49*group+.25*lip+.13*margin-.16);
+            let charge=(.17+.83*run)*(1.-.86*recess);
+            let panel_key=.84*rake+.41*convex+.27*slip+.16*plane+.31*mark.stroke;
+            let panel=smoothstep(-.19,-.065,panel_key)+smoothstep(.048,.173,panel_key)-1.;
+            let body=mix(vec3f(.059,.048,.033),vec3f(.042,.057,.032),canopy);
+            let broken_tip=smoothstep(.036,.28,lift+.35*mark.plant_lip)
+                *smoothstep(.023,.245,abs(mark.plant_lip)+.19*abs(mark.stroke));
+            let edge_light=mix(vec3f(.149,.129,.091),vec3f(.112,.137,.079),canopy);
+            let deposit=body*(panel*(.72-.33*recess)+.47*mark.plant_lip*charge)
+                +edge_light*broken_tip*charge;
+            let facets=mix(lit,paint,load*(.21+.39*charge))+load*deposit;
+            color=mix(color,facets,flank);
+        }
         // A loaded tip can press through a dark wash. Limit only the
         // lost luminance on a shaded slope, keeping the pigment's hue
         // and leaving the bright lip and flat ground untouched.
