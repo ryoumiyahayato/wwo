@@ -537,6 +537,7 @@ impl Display<'_> {
         let area @ [x, y, w, h] = self.hud.drawer_bounds(self.size);
         let p=palette();
         let register=desk.drawer==Drawer::Register;
+        let events=desk.drawer==Drawer::Events;
         let margin=if register {w*0.09} else {22.};
         let left=x+margin;
         let width=w-2.*margin;
@@ -599,10 +600,14 @@ impl Display<'_> {
             }
             list_top += nav_height;
         }
+        // Only a wrap inside one source entry is a known continuation. Two
+        // consecutive notes, even in the same colour, may describe different events.
+        let mut event_wraps=Vec::new();
         for row in unwrapped.iter().cloned() {
             match row {
                 Entry::Text(s,color) => {
-                    for line in self.skin.wrapped_lines(&s,0,width,1.) {
+                    for (line_no,line) in self.skin.wrapped_lines(&s,0,width,1.).into_iter().enumerate() {
+                        if events && line_no>0 {event_wraps.push(entries.len());}
                         entries.push(Entry::Text(line,color));
                     }
                 }
@@ -716,7 +721,17 @@ impl Display<'_> {
                     }
                     self.skin.text(t,s,0,[left,yy],width+1.,*c);
                 }
-                Entry::Text(s,c) if matches!(desk.drawer,Drawer::Events | Drawer::Telegraph)=>
+                Entry::Text(s,c) if events => {
+                    if *c==p.gold {
+                        // Headings retain their full text width and original stride.
+                        if end>offset && event_wraps.binary_search(&end).is_err() {
+                            m.rect(left,yy-2.,width,1.,p.line);
+                        }
+                        m.rect(left-7.,yy+3.,2.,15.,p.gold);
+                    }
+                    self.skin.text_raw(t,s,0,[left,yy],width+1.,*c);
+                }
+                Entry::Text(s,c) if desk.drawer==Drawer::Telegraph=>
                     self.skin.text_raw(t,s,0,[left,yy],width+1.,*c),
                 Entry::Text(s,c)=>self.skin.text(t,s,0,[left,yy],width+1.,*c),
                 Entry::Headline(line,action)=>{
@@ -766,8 +781,35 @@ impl Display<'_> {
             let parent=list.back.unwrap_or(Control::Open(Drawer::Register));
             back_button(m,hits,[left,footer,36.,27.],act(parent));
         }
-        if offset>0 || end<entries.len() {
-            let part=((width-51.)*0.5).min(86.);
+        if events && end>offset && !event_wraps.is_empty() {
+            // Use the margins of the existing title strip, clear of its close button.
+            let side=(w-self.skin.width(title,1).min(w-114.))*0.5-8.;
+            for (index,caption,anchor,span,right) in [
+                (offset,self.skin.choose("接上页","Cont."),x+16.,side-16.,false),
+                (end,self.skin.choose("下页续","More"),x+w-58.,side-58.,true),
+            ] {
+                if span>0. && event_wraps.binary_search(&index).is_ok() {
+                    let scale=(span/(self.skin.width(caption,0)+1.)).min(1.);
+                    self.skin.text_scaled(t,caption,0,[anchor,y+24.+10.*(1.-scale),span],p.muted,scale,right);
+                }
+            }
+        }
+        let paged=offset>0 || end<entries.len();
+        let part=((width-51.)*0.5).min(86.);
+        if (register || events) && end>offset {
+            let start=left+if register {0.} else {42.};
+            let span=left+width-start-if paged {2.*part+12.} else {0.};
+            if span>0. {
+                // Count painted rows, including wrapped lines and pending choices.
+                let range=if offset+1==end {end.to_string()} else {format!("{}–{end}",offset+1)};
+                let label=|rows:&str|if self.skin.english() {format!("Rows {rows}")} else {format!("{rows} 行")};
+                let mut caption=label(&format!("{range} / {}",entries.len()));
+                if self.skin.width(&caption,0)*0.78>span {caption=label(&range);}
+                let scale=(span/(self.skin.width(&caption,0)+1.)).min(1.);
+                self.skin.text_scaled(t,&caption,0,[start,footer+4.+10.*(1.-scale),span],p.muted,scale,false);
+            }
+        }
+        if paged {
             // Scrolling a screen of destinations leaves the directory page unchanged.
             let directory = desk.drawer == Drawer::Commerce && entries.iter().any(|e|
                 matches!(e, Entry::Button(_, Action::Hud(Command::Gameplay(
@@ -784,7 +826,20 @@ impl Display<'_> {
                     self.skin.text(t,caption,0,[(left+44.+(span-run)*0.5).round(),footer+4.],run+2.,p.muted);
                 }
             }
-            let previous=if fleet_detail {page_before(offset)} else {offset.saturating_sub((end-offset).max(1))};
+            let previous=if events && offset>0 {
+                // A 34 px decision button between 24 px lines can leave enough
+                // room for an extra line when packing backwards. Reuse forward
+                // page breaks, falling back to a full screen for a wheel offset.
+                let mut start=0;
+                let mut cursor=list_top;
+                for (i,entry) in entries[..offset].iter().enumerate() {
+                    let height=row_height(entry);
+                    if cursor+height>bottom {start=i;cursor=list_top;}
+                    cursor+=height;
+                }
+                if cursor+row_height(&entries[offset])>bottom {start} else {page_before(offset)}
+            } else if register || fleet_detail {page_before(offset)}
+            else {offset.saturating_sub((end-offset).max(1))};
             for (i,(label,next,enabled)) in [
                 (prev,previous,offset>0),
                 (next_screen,end.min(last_start),end<entries.len()),
