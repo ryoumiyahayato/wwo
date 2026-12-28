@@ -4839,8 +4839,12 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             var shade_tint=vec3f(.349,.484,.643);
             var sun_tint=vec3f(.925,.946,.966);
             let grazing=(1.-high_sun)*(.48*day+.52*dusk);
-            let facing=smoothstep(.06,.74,sunward);
-            let turn=sunward*(.12+.24*thick)*(.57+.43*day+.32*dusk);
+            // A thick bank scatters grazing light across the fold. Keep
+            // its signed orientation without cutting the shadow side off
+            // from the sky as the direct light moves over the crown.
+            let diffusion=grazing*(.32+.68*thick);
+            let facing=smoothstep(.06-.42*diffusion,.74+.19*diffusion,sunward);
+            let turn=sunward*(.12+.24*thick)*(.57+.43*day+.32*dusk)*(1.-.48*diffusion);
             let load=.27+.39*height+.11*high_sun-.23*grazing+turn;
             let finish=(weather.z-.61)*thick*(.20*facing+.11*high_sun)*(1.-rolloff);
             var face=smoothstep(.01,1.01,load+finish);
@@ -4849,7 +4853,7 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
                 // Follow the long fold across adjacent billows. Let the
                 // middle plane run on between broken sunlit tips. Broaden
                 // the transitions as the strokes approach pixel size.
-                let blur=.08*rolloff;
+                let blur=.08*rolloff+.10*diffusion;
                 let plane=smoothstep(.33-blur,.57+blur,load);
                 let tip=smoothstep(.72-blur,.94+blur,load+finish)*thick;
                 face=.60*plane+.24*tip+.16*face;
@@ -4864,7 +4868,13 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             let crest_day=day+.52*dusk*crown*(1.-day);
             let under=mix(vec3f(.036,.084,.172),shade_tint,base_day*(.49+.51*high_sun));
             let top=mix(vec3f(.156,.251,.403),sun_tint,crest_day*(.76+.24*high_sun));
-            let body=mix(under,top,face);
+            // Existing cloud opacity already attenuates the ground. Let
+            // the broad upper deck return diffuse skylight into the lower
+            // face, without a second directional cutoff or a new night glow.
+            let deck=mix(shade_tint,sun_tint,.28+.35*height);
+            let skylight=mix(blue_hour,deck,day+.68*dusk*(1.-day));
+            let indirect=mix(under,skylight,.72*diffusion);
+            let body=mix(indirect,top,face);
             let rim=crown*(.48+.52*thick)+.14*shoulder_light*facing;
             let crest_tint=mix(vec3f(.46,.135,.009),vec3f(.313,.202,.105),rising);
             let light=body+vec3f(.082,.076,.062)*shoulder_light*day
