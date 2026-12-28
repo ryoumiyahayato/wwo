@@ -1582,7 +1582,14 @@ impl Display<'_> {
             let cy=top(offset);
             let l=left+span-62.;
             let a=[left,cy-16.*scale,span,32.*scale];
-            self.skin.text(t,label,0,[left,cy-10.],span-72.,p.ivory);
+            let state=if on {say("已开","On")} else {say("已关","Off")};
+            let state_w=self.skin.width(state,0)+4.;
+            let label_w=(l-left-state_w-20.).max(1.);
+            let text_scale=(a[3]/20.).min(1.);
+            let label_scale=(label_w/self.skin.width(label,0).max(1.)).min(text_scale);
+            self.skin.text_scaled(t,label,0,[left,cy-10.*label_scale,label_w],p.ivory,label_scale,false);
+            self.skin.text_scaled(t,state,0,[l-10.,cy-10.*text_scale,state_w],
+                if on {p.gold} else {p.muted},text_scale,true);
             skin1900::button(m,[l,a[1],62.,a[3]],on,true);
             let c=[l+if on {46.} else {16.},cy];
             knob(m,c,8.*scale,p.gold);

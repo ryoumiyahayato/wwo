@@ -459,7 +459,16 @@ impl Display<'_> {
                 m.line([x+w-19.,cy+s*4.], [x+w-15.,cy], 1.3, p.gold);
             }
         } else {
-            m.rect(x, y, w, h, p.accent);
+            use crate::skin1900::{alpha,Style};
+            let (wash,trim)=match p.style {
+                Style::Staff => (alpha(p.accent,164),p.line),
+                Style::Walnut => (alpha(p.gold,54),p.edge),
+                Style::Enamel => (alpha(p.accent,155),p.line),
+            };
+            m.rect(x,y,w,h,trim);
+            m.rect(x+1.,y+1.,w-2.,h-2.,p.shade);
+            m.rect(x+1.,y+1.,w-2.,h-2.,wash);
+            m.rect(x+3.,y+1.,31.,h-2.,alpha(p.shade,95));
             m.rect(x, y, 3., h, p.gold);
             super::diamond(m, [x+w-17.,cy], 3.8, p.gold);
         }
