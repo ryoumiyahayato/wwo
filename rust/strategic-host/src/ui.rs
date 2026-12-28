@@ -309,6 +309,12 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
     } else {0.};
     let orbit=globe.filter(|_|overview && ui.search.is_none() && ui.thematic.atlas.selected.is_none())
         .map_or(0.,|edge|((500.-edge.radius)/280.).clamp(0.,1.));
+    let mut terminals=crate::transport_scene::TerminalProximity::default();
+    if orbit>0. && !regional && ui.transport_detail.is_none() {
+        for &[x,y,w,h] in ui.terminal_bounds {
+            terminals.add([x+w*0.5,y+h*0.5]);
+        }
+    }
     let marker_start=occupied.len();
     for (i,place,kind,[x,y,px,_],chosen,_,_,facility,tier,opacity) in candidates {
         if placed.len()>=(if regional {160} else {24}) {break;}
@@ -373,9 +379,18 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
             let inset=px*(detail*0.235+relief*0.175+star_relief*0.035);
             let alpha=alpha*(1.-0.23*relief-0.05*star_relief);
             let side=px-2.*inset;
-            let halo=1.25-0.52*detail-0.48*star_relief;
+            let near_pin_or_terminal=if orbit>0. && !regional && ui.transport_detail.is_none()
+                && !chosen && tier==Some(Tier::Capital) {
+                let point=[x+px*0.5,y+px*0.5];
+                let pin=player.map_or(0.,|[u,v]|{
+                    let dy=point[1]-point[1].clamp(v-17.,v);
+                    ((24.-(point[0]-u).hypot(dy))/12.).clamp(0.,1.)
+                });
+                pin.max(terminals.near(point))*orbit.sqrt()
+            } else {0.};
+            let halo=1.25-0.52*detail-0.48*star_relief-0.4*near_pin_or_terminal;
             skin.tinted_sprite(art,&asset,[x+inset-halo,y+inset-halo,side+2.*halo,side+2.*halo],
-                city_nameplates::fade([25,38,36,217],alpha));
+                city_nameplates::fade([25,38,36,217],alpha*(1.-0.24*near_pin_or_terminal)));
             let color=if place.selectable {[255;4]} else {[184,184,184,153]};
             skin.tinted_sprite(art,&asset,[x+inset,y+inset,side,side],city_nameplates::fade(color,alpha));
         }
