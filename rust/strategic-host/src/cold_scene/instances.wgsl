@@ -199,8 +199,8 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let level=height/max(.01,x.w);
         let sky=smoothstep(.16,.81,normal.y);
         let key=smoothstep(-.36,.84,sun);
-        let bow=smoothstep(.49,.91,along);
-        let stern=1.-smoothstep(-.96,-.52,along);
+        let bow=smoothstep(.39,.86,along);
+        let stern=1.-smoothstep(-.88,-.30,along);
         let waterline=smoothstep(.08,.61,level);
         let cabin=smoothstep(.56,.93,level);
         let paint=lit/(1.+.48*max(lit.r,max(lit.g,lit.b)));
@@ -208,8 +208,11 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // foredeck separate the bow from the short, shaded stern.
         let sheer=vec3f(.046,.077,.105)*(.31+.69*key+.48*bow);
         let hull=vec3f(.002,.004,.009)+waterline*(.20*paint+sheer)*(1.-.54*stern);
-        let teak=paint*(.68+.26*key-.42*stern)+vec3f(.34,.238,.105)*bow;
-        let ivory=paint*(.54+.23*key)+mix(vec3f(.15,.176,.20),vec3f(.46,.475,.47),sky);
+        let teak=paint*(.61+.26*key-.41*stern)+vec3f(.34,.213,.082)*bow;
+        // Carry the aft shade across the existing cabin roof too. In plan
+        // view the narrow strips of exposed deck can be subpixel.
+        let enamel=paint*(.47+.20*key)+mix(vec3f(.14,.166,.19),vec3f(.39,.405,.41),sky);
+        let ivory=enamel*(vec3f(1.)-vec3f(.59,.49,.39)*stern+vec3f(.12,.056,0.)*bow);
         shaded=mix(mix(hull,teak,sky),ivory,cabin);
         // Retain the four original dark caps and oxide-red barrel faces.
         let funnel=smoothstep(1.39,1.67,level);
@@ -248,7 +251,19 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let rim=top*smoothstep(.46,.92,sun)*smoothstep(.48,1.,level);
         shaded=mix(deck,steel,side)+vec3f(.068,.059,.044)*rim;
     } else if raw_x.w<= -16. && raw_z.w>0. && !site {
-        shaded=facility_surface(raw_z.w,raw_origin.w,color.rgb,normal,p,sun);
+        var pigment=color.rgb;
+        if raw_z.w==1. {
+            // Local steel-shop paint only. Leave the brick classification
+            // range, the chimney caps and the separate load term intact.
+            let hall=1.-smoothstep(3.6,4.9,height);
+            let oxide=max(0.,pigment.r-pigment.b-.08);
+            let face=smoothstep(-.40,.51,sun-.73*normal.y);
+            let pitch=smoothstep(.19,.55,normal.y)*smoothstep(1.42,1.63,height);
+            pigment+=vec3f(-.33,.13,.09)*oxide*hall;
+            let lift=mix(.80+.22*face,.62+.64*face,pitch);
+            pigment+=vec3f(min(pigment.r,min(pigment.g,pigment.b))*(lift-1.)*hall);
+        }
+        shaded=facility_surface(raw_z.w,raw_origin.w,pigment,normal,p,sun);
     } else if district {
         // The packed finish belongs only to raised, upward-facing facets.
         // Keep the plinth on the same stone swatch as the ground below it.
@@ -266,11 +281,18 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // even at shallow angles. Keep flat tops on the sky value.
         let rake=sun-.73*normal.y;
         let pitch=smoothstep(-.32,.39,rake);
-        let plane=mix(pitch,.75,smoothstep(.90,.996,normal.y));
-        let tiles=roof*(.67+.50*plane+.19*value)
-            +vec3f(.111,.134,.152)*plane;
-        let skylight=mix(vec3f(.59,.68,.82),vec3f(1.12,1.06,.97),smoothstep(-.57,.55,sun));
-        let paint=mix(stone*skylight*(.32+.68*ao),tiles,upper);
+        // Give each street wing a common light gradient across its own
+        // footprint. Small facets retain their pitch within that gradient.
+        let axis=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
+        let side=dot(plan/max(vec2f(.01),vec2f(x.w,z.w)),axis);
+        let exposure=smoothstep(-.69,.69,side);
+        let facet=mix(pitch,.72,smoothstep(.90,.996,normal.y));
+        let plane=.67*facet+.33*exposure;
+        let tiles=roof*(.75+.43*plane+.13*value)
+            +mix(vec3f(.026,.038,.057),vec3f(.122,.134,.139),plane);
+        let key=.78*smoothstep(-.57,.55,sun)+.22*exposure;
+        let skylight=mix(vec3f(.66,.73,.82),vec3f(1.12,1.06,.97),key);
+        let paint=mix(stone*skylight*(.21+.79*ao),tiles,upper);
         shaded=pow(paint,vec3f(2.2));
     } else if site {
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
@@ -363,7 +385,8 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         let shade=dot(uv,down);
         opacity*=select(1.18+.77*shade,1.34+.60*shade,works);
     }
-    return InstanceOut(vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.),vec4f(uv,0.,opacity),origin.w,0.);
+    let contact=raw_x.w<= -16. && (origin.w>1. || raw_z.w==1.);
+    return InstanceOut(vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.),vec4f(uv,select(0.,1.,contact),opacity),origin.w,0.);
 }
 
 @fragment
@@ -377,9 +400,13 @@ fn shadow(input: InstanceOut) -> @location(0) vec4f {
         let veil=1.-smoothstep(.04,1.,r);
         return vec4f(.115,.105,.072,.44*veil*input.rgba.w);
     }
-    let radius = mix(max(d.x,d.y),length(d),.45);
-    // Overlapping terrace wings share the same street. Keep the contact
-    // darkening short so it does not fill every gap between the wings.
-    let end=select(1.,.78,input.tint>1.);
-    return vec4f(.048,.035,.027,.56*(1.-smoothstep(.35,end,radius))*input.rgba.w);
+    // A wing's outer wall lands at 1/1.38 of the quad. Let the soft
+    // contact follow its corners without filling the courtyard. The
+    // mill's quad still ends at the dry footprint.
+    let contact=input.rgba.z>.5;
+    let radius=mix(max(d.x,d.y),length(d),select(.45,.18,contact));
+    let end=select(1.,select(.78,.90,contact),input.tint>1.);
+    let fade=1.-smoothstep(select(.35,.54,contact),end,radius);
+    let ink=select(vec4f(.048,.035,.027,.56),vec4f(.090,.078,.066,.42),contact);
+    return vec4f(ink.rgb,ink.a*fade*input.rgba.w);
 }
