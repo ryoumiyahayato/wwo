@@ -510,7 +510,11 @@ fn draw_grid(map: &mut Mesh, camera: &Camera, size: [u32; 2], grid: &LandGrid, k
 }
 
 fn symbol(record: &Resource) -> [u8; 4] {
-    match record.development_status {
+    development_ink(&record.development_status)
+}
+
+fn development_ink(status: &Development) -> [u8; 4] {
+    match status {
         Development::Working => [247, 201, 109, 255],
         Development::Discovered | Development::Former => [225, 169, 135, 255],
         Development::Geological | Development::Unknown => [142, 185, 202, 255],
@@ -1015,6 +1019,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     let mut lines = Vec::new();
     let mut legend = Vec::new();
     let mut hint = false;
+    let mut mineral_key = false;
     let mut reserve_row = None;
     let mut quantities = None;
     if grid.is_some() {
@@ -1040,10 +1045,16 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             lines.push(skin.choose("金色：已开发 · 蓝色：待核实", "Gold: developed · Blue: unverified").into());
             lines.push(skin.choose("空心：区域或汇集点 · 空白：未核实", "Hollow: area or group · Blank: unverified").into());
         } else {
+            mineral_key = true;
             lines.push(projection.unwrap_or_else(|| skin.choose("开局目录", "Opening catalogue").into()));
             lines.push(skin.choose("空心标记表示矿区、矿床或汇集点", "Hollow: area, deposit or group").into());
-            lines.push(skin.choose("金开采 · 棕已知 · 蓝地质点或状态未知",
-                "Gold active · Brown known · Blue occurrence or unknown").into());
+            if skin.english() {
+                // The second colour is drawn alongside this label below.
+                lines.push("Gold: active".into());
+                lines.push("Blue: occurrence or status unknown".into());
+            } else {
+                lines.push("金开采 · 棕已知 · 蓝地质点或状态未知".into());
+            }
         }
     } else {
         lines.push(skin.choose("此时期暂无已纳入的记录", "No mapped records for this period").into());
@@ -1094,7 +1105,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 if let Some(variant) = &site.variant { lines.push(variant.clone()); }
                 if let Some(attributes) = &site.attributes { lines.push(attributes.clone()); }
             } else {
-                let opening = format!("{} · {}", skin.choose("开局状态", "Opening status"), title(status));
+                let opening = format!("{} · {}", skin.choose("开局状态", "Opening"), title(status));
                 if let Some(world) = formal.written_world {
                     let scope = world.resource_viewer_for_player();
                     if let Some(live) = world.mineral_site_live_states(&scope).into_iter()
@@ -1120,14 +1131,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                         lines.push(skin.choose("暂无可见的勘探资料", "No visible survey data").into());
                         lines.push(skin.choose("储量及可采上限未知", "Reserves and cap unknown").into());
                     }
-                    // On short panels keep both statuses and leave room for
-                    // the variant and jurisdiction without losing a quantity.
-                    if h - dy < 7. * 22. && reserve_row.is_some() {
-                        lines[1].push_str(" · ");
-                        lines[1].push_str(&opening);
-                    } else {
-                        lines.push(opening);
-                    }
+                    lines.push(opening);
                 } else {
                     lines.push(opening);
                     let book = mineral_lifecycle::opening();
@@ -1167,7 +1171,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         _ => {}
     }
     if !legend.is_empty() && !lines.is_empty() {
-        // Insert after assembling the compact status line so its index stays fixed.
+        // Keep jurisdiction and marker status immediately under the site name.
         let jurisdiction = owner.and_then(|index| world.polities.get(index))
             .map(|polity| skin.country_name(polity).to_owned())
             .unwrap_or_else(|| skin.choose("地图归属未知", "Unknown jurisdiction").to_owned());
@@ -1181,8 +1185,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     let details = if legend.is_empty() { 0 } else { lines.len() };
     let mineral = details > 0 && category != Category::Renewable;
     let (detail_stride, key_stride, gap) = if mineral {
-        // Keep both sides of the divider clear. Use the final frame height
-        // here, after the short-panel status lines have been combined.
+        // Fit both status rows and the complete key inside the existing frame.
         let gap = 6.;
         // Shift the text block away from the lower corners without shrinking values.
         dy -= 3.;
@@ -1194,8 +1197,8 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     } else if details > 0 {
         let stride = ((h-dy-7.)/(details+legend.len()) as f32).clamp(16.,22.);
         (stride, stride, 0.)
-    } else if matches!(state.selected, Some(Selection::Unknown)) {
-        // Leave room for "No site here" even with all three key lines.
+    } else if mineral_key || matches!(state.selected, Some(Selection::Unknown)) {
+        // Leave room for "No site here" below the complete key.
         let stride = ((frame_height - dy - 10.) / lines.len() as f32).clamp(0., 22.);
         (stride, stride, 0.)
     } else { (22., 22., 0.) };
@@ -1223,6 +1226,22 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         };
         let inset = if name { 8. } else { 0. };
         let span = w - 24. - inset;
+        if mineral_key && skin.english() && index==details+2 {
+            let active=line.as_str();
+            let known="Brown: known";
+            let first=skin.width(active,0)+2.;
+            let second=skin.width(known,0)+2.;
+            let scale=((span-10.)/(first+second)).min(stride/21.).min(1.);
+            skin.text_scaled(text,active,0,[x+12.,y+dy,first*scale],
+                development_ink(&Development::Working),scale,false);
+            skin.text_scaled(text,known,0,[x+22.+first*scale,y+dy,second*scale],
+                development_ink(&Development::Discovered),scale,false);
+            dy+=stride;
+            continue;
+        }
+        let ink=if mineral_key && skin.english() && index==details+3 {
+            development_ink(&Development::Geological)
+        } else {ink};
         if let (Some(first), Some(values), Some((width, scale))) = (reserve_row, &quantities, value_column) {
             if (first..first + values.len()).contains(&index) {
                 let left = span - width - 6.;
