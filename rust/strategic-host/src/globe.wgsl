@@ -1499,26 +1499,36 @@ fn marine_ramp(shade:f32) -> vec3f {
     return mix(blue,vec3f(.057,.191,.316),smoothstep(.36,.97,shade));
 }
 
+fn shelf_marine(ll:vec2f, sea_blend:f32) -> bool {
+    return ll.y<-60. && sea_blend>.5;
+}
+
 // A fully marine footprint contains two independent pigment axes. Remove
 // the sea ramp from the ice axis before estimating the filtered shelf share.
 // The remaining depth contribution belongs only to the open part of the tap.
-fn shelf_sea_ink(rgb:vec3f, detail:f32, sheltered:f32, river:vec3f) -> vec4f {
+fn shelf_sea_ink(sample:vec4f, detail:f32, sheltered:f32, river:vec3f) -> vec4f {
     let ice_axis=QPK_SHELF-QPK_SEA;
     let depth_axis=-QPK_DEPTH;
     let depth_scale=depth_axis/dot(depth_axis,depth_axis);
     let distinct=ice_axis-depth_axis*dot(ice_axis,depth_scale);
-    let delta=rgb-QPK_SEA;
+    let delta=sample.rgb-QPK_SEA;
     let share=clamp(dot(delta,distinct)/dot(ice_axis,distinct),0.,min(1.,detail));
     let ocean=1.-share;
-    // Ignore sub-quantisation colour errors and leave pure ice alone.
-    let mixed=smoothstep(.012,.029,share)*smoothstep(.016,.10,ocean);
+    // A trace of dry pigment can project onto the shelf axis. Bound
+    // its contribution before relaxing the full-alpha cutoff at a bank.
+    let dry_error=max(0.,1.-sample.a)*dot(abs(distinct),vec3f(1.))/dot(ice_axis,distinct);
+    let mixed=smoothstep(.012,.029,share-dry_error)*smoothstep(.016,.10,ocean);
     if mixed<=0. {return vec4f(0.);}
     let residual=delta-ice_axis*share;
     let contribution=clamp(dot(residual,depth_scale),0.,ocean);
     let error=length(residual-depth_axis*contribution);
-    let confidence=mixed*(1.-smoothstep(.004,.012,error));
+    let confidence=mixed*(1.-smoothstep(.004,.012,error))*smoothstep(.995,.9999,sample.a);
     let water=mix(marine_ramp(contribution/ocean),river,sheltered);
-    return vec4f(mix(water,QPK_SHELF,share),confidence);
+    // Only the interior carries the opaque white reflection. In filtered
+    // fringe samples the same sea tint shows through the ice pigment.
+    let scattering=mix(.14,1.,smoothstep(.055,.72,share));
+    let reflected=mix(water,QPK_SHELF,scattering);
+    return vec4f(mix(water,reflected,share),confidence);
 }
 
 fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, depth:f32, pixel:vec2f,
@@ -1544,7 +1554,7 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
     // keeping their water alpha. Nearby bright ground and lakes do not carry
     // that shelf pigment. Retain the generic ice tint only in raster fallback.
     let shelf_pigment=1.-smoothstep(.03,.14,distance(base.rgb,QPK_SHELF));
-    let shelf_domain=ll.y<-60. && wm.sea_blend > .5;
+    let shelf_domain=shelf_marine(ll,wm.sea_blend);
     let shelf=select(0.,shelf_pigment
         *smoothstep(.93,.995,base.a),shelf_domain);
     let preserve_all=max(ice,max(shelf,preserve));
@@ -1629,10 +1639,10 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
     var water_ink=mix(mix(marine,river,inland_mix),base.rgb,preserve_all);
     // Do not fit a third (land) colour or borrow QWG coverage for ice.
     // Keep the marine exposure independent of the mixed pixel's brightness.
-    if shelf_domain && detail>0. && base.a>=.9999 && shore.wet==1.
+    if shelf_domain && detail>0. && base.a>.995 && shore.wet==1.
         && (shore.sample&3u)==2u && area==2u && preserve<1. {
         let sheltered=clamp((1.-wm.fetch)*mix(.55,.13,near*wm.sea_blend)+(1.-wm.sea_blend)*.20,0.,1.);
-        let split=shelf_sea_ink(base.rgb,detail,sheltered,river);
+        let split=shelf_sea_ink(base,detail,sheltered,river);
         water_ink=mix(water_ink,split.rgb,split.a*(1.-preserve)*smoothstep(.67,.98,wm.sea_blend));
     }
     let ink=mix(fallback,water_ink,zoom);
@@ -2142,6 +2152,19 @@ fn chart_coastal_water(ll:vec2f, world:vec3f, normal:vec3f, pixel:vec2f, shore:S
     return coastal_pigment(color,profile,1.-smoothstep(.91355,.99452,abs(world.y)),map_theme().realistic,wm.fetch,0.);
 }
 
+// Earth-fixed broad and fine pigment fields, independent of wave time.
+fn water_wash(world:vec3f,mpp:f32,orbit:f32,basin_flow:f32) -> vec2f {
+    var current=basin_flow;
+    if orbit<1. {
+        current=mix(ground_field(world.yzx*(EARTH/16700.)),basin_flow,orbit);
+    }
+    var rip=0.;
+    if mpp<1480. {
+        rip=ground_field(world.zxy*(EARTH/2830.)+current*.69)*(1.-smoothstep(330.,1480.,mpp));
+    }
+    return vec2f(current,rip);
+}
+
 fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mask:f32, coverage:f32, mpp:f32, shore:Shore) -> vec3f {
     if coverage <= .04 { return color; }
     let theme = map_theme();
@@ -2185,6 +2208,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     let openness = clamp(wm.fetch * .82 + wm.sea_blend * .18, 0., 1.);
     var reflected_paint=0.;
     var ice_stroke=0.;
+    var shelf_light=0.;
     if theme.realistic<.5 && wet>.001 {
         let marine_water=lake_mask==0. && (shore.sample==0u || (shore.sample&3u)==2u);
         let sea_brush=select(0.,(1.-smoothstep(240.,1480.,mpp))*smoothstep(.66,.98,coverage)
@@ -2196,14 +2220,9 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         let sea=view.settings.y<.5 && marine_water;
         let orbit=select(0.,smoothstep(4000.,11000.,mpp)*smoothstep(.90,1.,coverage)
             *(1.-smoothstep(0.,.01,ice)),sea);
-        var current=basin_flow;
-        if orbit<1. {
-            current=mix(ground_field(world.yzx*(EARTH/16700.)),basin_flow,orbit);
-        }
-        var rip=0.;
-        if mpp<1480. {
-            rip=ground_field(world.zxy*(EARTH/2830.)+current*.69)*(1.-smoothstep(330.,1480.,mpp));
-        }
+        let fields=water_wash(world,mpp,orbit,basin_flow);
+        let current=fields.x;
+        let rip=fields.y;
         let broken=dot(mark.ridge,vec2f(-.34+.71*current+.62*rip,.91-.28*rip));
         let shelter=mix(.18,1.,smoothstep(.22,.84,openness))*(1.-.48*wm.land_near);
         let oil_gain=(1.-ice)*wet*oil_overlay_gain(mpp);
@@ -2244,7 +2263,10 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         // Reuse its load without carrying wave glints onto a frozen sheet.
         if ice_color>0. && polar<1. {
             let plane=smoothstep(-.36,.42,current+.51*rip)-.5;
-            ice_stroke=.039*plane+.047*mark.stroke*(.42+.58*smoothstep(-.23,.42,rip-.34*current));
+            let load=smoothstep(-.23,.42,rip-.34*current);
+            ice_stroke=.039*plane+.047*mark.stroke*(.42+.58*load);
+            let lip=dot(mark.ridge,vec2f(-.59,.54));
+            shelf_light=.072*plane+.049*mark.stroke*load+.052*lip*(.24+.76*load);
         }
     }
     if ice > .01 {
@@ -2256,9 +2278,21 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         // A shelf can retain its packed colour outside the seasonal ice
         // band. Preserve its local variations without introducing new leads.
         if marine>0. && ice_color>0. && polar<1. {
-            let source=marine*ice_color*(1.-polar)*(1.-smoothstep(.04,.14,distance(color,QPK_SHELF)));
+            let error=distance(color,QPK_SHELF);
+            let source=marine*ice_color*(1.-polar)*(1.-smoothstep(.04,.14,error));
             let tint=(color-QPK_SHELF)*mix(.42,.65,theme.realistic)+(QPK_SHELF-ice_pigment)*.16;
             ice_pigment+=source*(tint+vec3f(1.,.96,.86)*ice_stroke);
+            // Keep the fixed shelf's albedo inside the recorded pigment.
+            // No bathymetric normal or seasonal fracture enters this wash.
+            if error<.084 && shelf_marine(ll,wm.sea_blend) && min(coverage,shore.wet)>=.9999 {
+                let interior=source*(1.-smoothstep(.019,.084,error))
+                    *max(natural_lod_weight(6u),natural_lod_weight(7u))*(1.-smoothstep(260.,820.,mpp));
+                if interior>0. && theme.realistic>=.5 {
+                    let fields=water_wash(world,mpp,0.,0.);
+                    shelf_light=dot(fields,vec2f(.127,.076));
+                }
+                ice_pigment+=vec3f(1.,.86,.62)*clamp(shelf_light,-.096,.096)*interior;
+            }
         }
         if local_pack>.001 {
             // Axis-free fields avoid bunching meridians near either pole.
