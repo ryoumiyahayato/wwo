@@ -40,6 +40,7 @@ pub(crate) struct Reading {
     pub value: String,
     pub note: String,
     pub band: usize,
+    shade: Option<[u8; 4]>,
 }
 
 pub(crate) struct Sheet {
@@ -51,6 +52,7 @@ pub(crate) struct Sheet {
     pub mapped: usize,
     pub rows: Vec<Option<Reading>>,
     pub range: Option<String>,
+    pub within_band: bool,
     pub missing: usize,
     pub unavailable: &'static str,
 }
@@ -98,6 +100,19 @@ impl Observation {
 }
 
 fn ink([r, g, b]: [u8; 3]) -> [u8; 4] { [r, g, b, 249] }
+
+// Both the legend and district fills interpolate between the same tint and
+// shade of the original band. Alpha and the band used for filtering stay fixed.
+pub(crate) fn band_shade([r,g,b,a]: [u8; 4], fraction: f64) -> [u8; 4] {
+    let t = fraction.clamp(0., 1.);
+    let channel = |v: u8| {
+        let v = f64::from(v);
+        let light = v + (255. - v) * 0.36;
+        let dark = v * 0.68;
+        (light + (dark - light) * t).round() as u8
+    };
+    [channel(r), channel(g), channel(b), a]
+}
 
 fn sequence(topic: Topic) -> [[u8; 3]; 5] {
     use Topic::*;
@@ -232,7 +247,7 @@ impl Sheet {
         },english);
         Self {
             topic, date, reference: None, bands, rows: (0..size).map(|_| None).collect(),
-            range: None, missing: 0, mapped: 0, charted: Vec::new(), unavailable,
+            range: None, within_band: false, missing: 0, mapped: 0, charted: Vec::new(), unavailable,
         }
     }
 
@@ -250,6 +265,7 @@ impl Sheet {
         let mut groups = BTreeMap::new();
         let mut min = f64::INFINITY;
         let mut max = f64::NEG_INFINITY;
+        let mut numbers = Vec::new();
         let mut charted = std::collections::BTreeSet::new();
         for area in &map.admin {
             let Some(id) = area.admin_id else { continue; };
@@ -262,7 +278,11 @@ impl Sheet {
             };
             let (band, value) = match (obs.measure, topic.scale()) {
                 (Measure::Number(n), Scale::Number(breaks, unit)) => {
-                    if mapped { min = min.min(n); max = max.max(n); }
+                    if mapped {
+                        min = min.min(n);
+                        max = max.max(n);
+                        numbers.push((id.index(), n));
+                    }
                     let unit = tr(unit, english);
                     (breaks.partition_point(|&b| n >= b), format!("{}{unit}", reading_number(n, unit)))
                 }
@@ -281,13 +301,30 @@ impl Sheet {
                 }
             };
             if mapped { charted.insert(band); }
-            *slot = Some(Reading { band, value, note: obs.note });
+            *slot = Some(Reading { band, value, note: obs.note, shade: None });
         }
         if let Scale::Number(_, unit) = topic.scale() {
             if min.is_finite() {
                 let unit = tr(unit, english);
-                sheet.range = Some(if min==max {format!("{}{unit}",reading_number(min,unit))}
-                    else {format!("{} – {}{unit}", reading_number(min,unit), reading_number(max,unit))});
+                let low = reading_number(min, unit);
+                let high = reading_number(max, unit);
+                sheet.range = Some(if min==max {format!("{low}{unit}")}
+                    else {format!("{low} – {high}{unit}")});
+                // Integer and decimal formatting can express the same endpoint
+                // differently (e.g. 1 versus 1.00). Keep those sheets flat.
+                let visible_value = |s: &str| s.replace(',', "").parse::<f64>().ok();
+                let distinct = low != high && match (visible_value(&low), visible_value(&high)) {
+                    (Some(lo), Some(hi)) => lo < hi,
+                    _ => true,
+                };
+                if charted.len()==1 && min < max && distinct {
+                    sheet.within_band = true;
+                    for (index, n) in numbers {
+                        if let Some(row) = &mut sheet.rows[index] {
+                            row.shade = Some(band_shade(sheet.bands[row.band].color, (n-min)/(max-min)));
+                        }
+                    }
+                }
             }
             if min==max && charted.len()==1 {
                 if let Some(&i)=charted.first() {
@@ -309,7 +346,7 @@ impl Sheet {
         for (row, observation) in table.zip(&self.rows).skip(1) {
             let color = match observation {
                 Some(r) if isolate.is_some_and(|i| r.band != i) => FILTERED,
-                Some(r) => self.bands[r.band].color,
+                Some(r) => r.shade.unwrap_or(self.bands[r.band].color),
                 None if isolate.is_some() => MISSING_FILTERED,
                 None => UNKNOWN,
             };

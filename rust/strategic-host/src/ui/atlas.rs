@@ -237,8 +237,22 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         let area=[x,top,w,26.];
         let selected=a.isolate==Some(i);
         if selected || crate::lobby::contains(area,ui.formal.cursor) {skin1900::button(c.m,area,selected,true);}
-        c.m.rect(x+4.,top+5.,23.,16.,band.color);
         let ink=if selected {p.gold} else if a.isolate.is_some() {p.muted} else {p.ivory};
+        if sheet.within_band {
+            // One continuous swatch still selects the original full interval.
+            let strip = (w * 0.27).min(76.);
+            for step in 0..24 {
+                let color = crate::thematic_map::atlas::band_shade(band.color, f64::from(step) / 23.);
+                let left = (strip * step as f32 / 24.).round();
+                let right = (strip * (step+1) as f32 / 24.).round();
+                c.m.rect(x+4.+left,top+5.,right-left,16.,color);
+            }
+            let label = format!("{} · {}", band.label,
+                skin.choose("色深值高", "Darker is higher"));
+            skin.tab_label(c.text,&label,[x+strip+9.,top,w-strip-10.,26.],ink);
+        } else {
+            c.m.rect(x+4.,top+5.,23.,16.,band.color);
+        }
         if market_points {
             let n=visible[i];
             let number=n.to_string();
@@ -247,7 +261,7 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
             c.m.rect(x+w-gutter,top+5.,1.,16.,p.line);
             skin.text_scaled(c.text,&number,0,[x+w-5.,top+3.,gutter-9.],
                 if n==0 && !selected {p.muted} else {ink},1.,true);
-        } else {
+        } else if !sheet.within_band {
             skin.tab_label(c.text,&band.label,[x+31.,top,w-32.,26.],ink);
         }
         c.hits.push(Hit{area,action:choose(Choice::Isolate(i))});
@@ -281,6 +295,8 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         page_tip.as_str()
     } else if a.isolate.is_some() {
         skin.choose("其他档 · 再点所选色块取消","Other bands · reselect to reset")
+    } else if sheet.within_band {
+        skin.choose("同档内按全球范围着色 · 点色块筛选","One band · global range · click to filter")
     } else if sheet.charted.len()==1 {
         skin.choose("有记录的政区均为同一档","One band across reported districts")
     } else if matches!(sheet.topic,Topic::Markets|Topic::Capacity) {
