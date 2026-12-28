@@ -1050,7 +1050,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                     format!("开局目录 · 屏内投影标记 {count} · 点标记看详情")
                 }
             } else {
-                format!("{} {count}", skin.choose("开局目录 · 屏内投影标记", "Opening catalogue · Projected markers"))
+                format!("{} {count}", skin.choose("开局目录 · 屏内投影标记共", "Opening · Projected markers in view"))
             }
         });
         if kind.category() == Category::Renewable {
@@ -1082,8 +1082,8 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             lines.push(name.to_owned());
             // This flag belongs to the selected record, not the projected group count.
             site_marker = state.projected_groups.get().map(|(_, marked)| {
-                if marked { skin.choose("本屏已标记", "Marked in view") }
-                else { skin.choose("仍选中 · 本屏无标记", "Still selected · Unmarked in view") }
+                if marked { skin.choose("所选点已标记", "Selection marked") }
+                else { skin.choose("所选点本屏未标记", "Selection unmarked in view") }
             });
             let status = match site.development_status {
                 Development::Working if kind.category() == Category::Renewable => ["已开发", "Developed"],
@@ -1180,7 +1180,16 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 |bp| format!("{} {:.2}%", skin.choose("网格覆盖", "Cell cover"), f64::from(bp) / 100.),
             ));
         }
-        Some(Selection::Unknown) => lines.push(skin.choose("此处无地点", "No site here").into()),
+        Some(Selection::Unknown) => {
+            let message=if grid.is_some() || kind.category()==Category::Renewable {
+                skin.choose("此处无地点", "No site here")
+            } else if mineral_key {
+                skin.choose("未点中目录标记", "No marker selected")
+            } else {
+                skin.choose("该品种暂无可选标记", "No markers for this resource")
+            };
+            lines.push(message.into());
+        }
         _ => {}
     }
     if !legend.is_empty() && !lines.is_empty() {
@@ -1211,7 +1220,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         let stride = ((h-dy-7.)/(details+legend.len()) as f32).clamp(16.,22.);
         (stride, stride, 0.)
     } else if mineral_key || matches!(state.selected, Some(Selection::Unknown)) {
-        // Leave room for "No site here" below the complete key.
+        // Leave room for the pick result below the complete key.
         let stride = ((frame_height - dy - 10.) / lines.len() as f32).clamp(0., 22.);
         (stride, stride, 0.)
     } else { (22., 22., 0.) };
