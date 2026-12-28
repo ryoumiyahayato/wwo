@@ -472,3 +472,7 @@ v46 只在 32 个郡级统计范围和 6 个郡自治市增加读写分类。按
 [Van der Burgt 1903 年专书印 64–65](https://archive.org/details/ldpd_11899050_000/page/64/mode/1up)记本人所经各站。1898 年 5 月 25 日米苏吉站迁穆亚加。另一路的乌松布拉圣安多尼站在 1898 年 1 月撤离，1899 年 2 月 11 日于中部穆盖拉设同奉献名站。德方手册正文的 Urundi 和附录的 Misugi 分存于[驻地原表](../data/staging/historical_1900/geography/great_lakes_authorities.tsv)，不再据名录推定旧址开局仍驻。伊萨维站在 1900 年 2 月才设。
 
 [下奥拉基条约](https://archive.org/details/in.ernet.dli.2015.206824/page/n150/mode/1up)第 1 条与[1900 年海军领航书印 419](https://archive.org/details/redseaadenpilot1900/page/n619/mode/1up)分列艾赫沃尔属地、首领驻地、镇上约 5,000 人和海岸。另列鲁卜哈利沙漠的地理索引，详见[区域条目](../data/staging/historical_1900/geography/jurisdiction_candidates.tsv)。以 7454 检索的井路不计入英属印度资源或通行。
+
+### 12 月 28 日南印度洋及两极的开局取舍
+
+[十项管辖资料](../data/staging/historical_1900/geography/jurisdiction_candidates.tsv)沿用[原单](../data/staging/historical_1900/progress/gaps_8c09069.tsv)任务键。南乔治亚依1900年殖民部名录联系福克兰，[福克兰1901年居民表](../data/staging/historical_1900/population/british_census_local.tsv)的2,043人不再拆给该岛。南设得兰、南奥克尼不得与苏格兰同名岛组混用。阿代尔角及鲁道夫岛有元旦在地考察队，营地只作临时活动地点。法国占有声明、获准经营与岛上常驻机关分别记录。未新增正式城市、人口、市场或行政编号。

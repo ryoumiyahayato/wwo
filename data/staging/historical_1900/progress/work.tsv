@@ -3562,3 +3562,15 @@ gap:rub_al_khali	交通	部分有据	正在进行	穿越路线、沿途补水与
 cshapes_gw_840	经济	部分有据	正在进行	吕宋两线1902年账目及主干工资，B114	economy/luzon_rail_accounts.tsv | economy/luzon_rail_wages.tsv	墨西哥银元分列日薪与月薪，特许保证不作实付
 cshapes_gw_840	交通	部分有据	正在进行	吕宋主干及马拉邦街车的设施和运量，B114	transport/luzon_rail_operations.tsv	1902年主干与侧线分列，街车另计
 cshapes_gw_840	交通	直接调查	正在进行	马尼拉至达古潘战时修复与军民通行，B115在建	docs/historical-1900-resources-economy.md#2026-年-12-月-27-日暂停位置	年内遇袭及断桥不能证明元旦通车，未改里程
+gap:amsterdam_st_paul	政治	部分有据	正在进行	法国占有与驻站，两岛分址，法国占有	geography/jurisdiction_candidates.tsv#gap:amsterdam_st_paul	圣保罗渔业试办不证明元旦有常驻人口
+gap:kerguelen	政治	部分有据	正在进行	主权与特许，法国重申占有并授经营特许	geography/jurisdiction_candidates.tsv#gap:kerguelen	获准经营不证明元旦已有工厂或定居点，Port-aux-Français常设站1950年才设
+gap:crozet	政治	部分有据	正在进行	占有与实际驻留，法国早期占有声明	geography/jurisdiction_candidates.tsv#gap:crozet	元旦常驻管辖待确认。马达加斯加管理在1923年后
+gap:heard	政治	部分有据	正在进行	两岛组活动与主张，赫德岛曾有捕猎营地，未证元旦有常设管辖	geography/jurisdiction_candidates.tsv#gap:heard	british_isles_1900仅作后出主张检索。英国主张原件待查
+gap:south_georgia	政治	部分有据	正在进行	属地与居民，福克兰属地，无常住居民记载	geography/jurisdiction_candidates.tsv#gap:south_georgia	福克兰普查合报面积不用于分派居民。格里特维肯捕鲸营业在1904年
+gap:south_georgia	人口	部分有据	正在进行	殖民部名录的无人居住说明与福克兰合报范围	geography/jurisdiction_candidates.tsv#gap:south_georgia	福克兰普查合报面积不用于分派居民。格里特维肯捕鲸营业在1904年
+gap:south_shetland	政治	部分有据	正在进行	登陆与正式主张，早期英国登陆，后有多国捕猎	geography/jurisdiction_candidates.tsv#gap:south_shetland	元旦常驻统治未证，不能套用北半球设得兰群岛键
+gap:south_orkney	政治	部分有据	正在进行	发现与驻站，有捕猎往来，劳里岛气象站尚未设立	geography/jurisdiction_candidates.tsv#gap:south_orkney	元旦实控未证，不使用北半球奥克尼群岛键
+gap:cape_adare	政治	部分有据	正在进行	临时越冬站，英国私人资助的南十字星考察队驻留	geography/jurisdiction_candidates.tsv#gap:cape_adare	9人为推算，非普查。不能并入新西兰殖民地常住人口
+gap:cape_adare	人口	部分有据	正在进行	越冬队在营人数推算及常住排除	geography/jurisdiction_candidates.tsv#gap:cape_adare	9人为推算，非普查。不能并入新西兰殖民地常住人口
+gap:franz_josef	政治	部分有据	正在进行	越冬与主张，鲁道夫岛特普利茨湾意大利考察队越冬	geography/jurisdiction_candidates.tsv#gap:franz_josef	奥方发现和命名不证明管辖，不能倒推russian_empire控制
+gap:jan_mayen	政治	部分有据	正在进行	考察与管辖，奥匈考察结束，挪威常设气象站尚未建	geography/jurisdiction_candidates.tsv#gap:jan_mayen	元旦有无越冬者待确认，不据后出主权推当日实控

@@ -46,13 +46,13 @@ gap:easter_island	南美洲	复活节岛	尚未开始	尚未开始
 gap:juan_fernandez	南美洲	胡安·费尔南德斯群岛	尚未开始	尚未开始			
 gap:galapagos	南美洲	加拉帕戈斯群岛	尚未开始	尚未开始			
 gap:lord_howe	澳大利亚及新西兰	豪勋爵岛	尚未开始	尚未开始			
-gap:amsterdam_st_paul	其他有人类活动或已有历史资料的地区	阿姆斯特丹岛和圣保罗岛	尚未开始	尚未开始			
-gap:kerguelen	其他有人类活动或已有历史资料的地区	凯尔盖朗群岛	尚未开始	尚未开始			
-gap:crozet	其他有人类活动或已有历史资料的地区	克罗泽群岛	尚未开始	尚未开始			
-gap:heard	其他有人类活动或已有历史资料的地区	赫德岛和麦克唐纳群岛	尚未开始	尚未开始			
-gap:south_georgia	其他有人类活动或已有历史资料的地区	南乔治亚岛	尚未开始	尚未开始			
-gap:south_shetland	其他有人类活动或已有历史资料的地区	南设得兰群岛	尚未开始	尚未开始			
-gap:south_orkney	其他有人类活动或已有历史资料的地区	南奥克尼群岛	尚未开始	尚未开始			
-gap:cape_adare	其他有人类活动或已有历史资料的地区	阿代尔角越冬站	尚未开始	尚未开始			
-gap:franz_josef	其他有人类活动或已有历史资料的地区	法兰士约瑟夫地群岛	尚未开始	尚未开始			
-gap:jan_mayen	其他有人类活动或已有历史资料的地区	扬马延岛	尚未开始	尚未开始			
+gap:amsterdam_st_paul	其他有人类活动或已有历史资料的地区	阿姆斯特丹岛和圣保罗岛	尚未开始	正在进行	政治	政治	geography/jurisdiction_candidates.tsv#gap:amsterdam_st_paul
+gap:kerguelen	其他有人类活动或已有历史资料的地区	凯尔盖朗群岛	尚未开始	正在进行	政治	政治	geography/jurisdiction_candidates.tsv#gap:kerguelen
+gap:crozet	其他有人类活动或已有历史资料的地区	克罗泽群岛	尚未开始	正在进行	政治	政治	geography/jurisdiction_candidates.tsv#gap:crozet
+gap:heard	其他有人类活动或已有历史资料的地区	赫德岛和麦克唐纳群岛	尚未开始	正在进行	政治	政治	geography/jurisdiction_candidates.tsv#gap:heard
+gap:south_georgia	其他有人类活动或已有历史资料的地区	南乔治亚岛	尚未开始	正在进行	政治、人口	政治、人口	geography/jurisdiction_candidates.tsv#gap:south_georgia
+gap:south_shetland	其他有人类活动或已有历史资料的地区	南设得兰群岛	尚未开始	正在进行	政治	政治	geography/jurisdiction_candidates.tsv#gap:south_shetland
+gap:south_orkney	其他有人类活动或已有历史资料的地区	南奥克尼群岛	尚未开始	正在进行	政治	政治	geography/jurisdiction_candidates.tsv#gap:south_orkney
+gap:cape_adare	其他有人类活动或已有历史资料的地区	阿代尔角越冬站	尚未开始	正在进行	政治、人口	政治、人口	geography/jurisdiction_candidates.tsv#gap:cape_adare
+gap:franz_josef	其他有人类活动或已有历史资料的地区	法兰士约瑟夫地群岛	尚未开始	正在进行	政治	政治	geography/jurisdiction_candidates.tsv#gap:franz_josef
+gap:jan_mayen	其他有人类活动或已有历史资料的地区	扬马延岛	尚未开始	正在进行	政治	政治	geography/jurisdiction_candidates.tsv#gap:jan_mayen
