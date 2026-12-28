@@ -2508,6 +2508,8 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
     let unassigned=max(0.,1.-dot(built+vec3f(open.xy,street),vec3f(1.))-park.a*support);
     let garden=min(unassigned,land.garden*share);
     let natural=unassigned-garden;
+    // Zero outside the survey, including empty pages where support is zero.
+    survey_share=1.-natural;
     var color=vec3f(0.);
     let fringe=select(0.,1.-paris_core_weight(ll),surveyed && page.paris);
     if natural>.001 {color=natural_relief(base,ll,world,water,mpp,fringe,shelf,missing_bank)*natural;}

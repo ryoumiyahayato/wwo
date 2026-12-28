@@ -3025,11 +3025,19 @@ fn corridor_list(ll:vec2f,root:u32)->u32 {
     return city_water[root+page+(row>>16u)+countOneBits(row&(bit-1u))];
 }
 
+// Between the two ground functions only. The cache still receives RGB.
+struct TownSurface {
+    color: vec3f,
+    frontage: f32,
+    stone: vec3f,
+    dense: f32,
+}
+
 // Ferry, sea and shore transfers never enter the land index.
 fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     if wet>=.65 || mpp>=250. || view.road_layer.x==4u {return base;}
     let surface=town_ground(base,ll,world,wet,mpp);
-    let town=surface.rgb;
+    let town=surface.color;
     if mpp>=145. {return town;}
     let root=city_water[arrayLength(&city_water)-4u];
     let list=corridor_list(ll,root);
@@ -3097,16 +3105,22 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     // Reuse the nearest finished street, including its rail setback.
     // The perpendicular and the signed side both flip if a segment is
     // reversed, so the lit side stays continuous along joined streets.
-    if surface.a>0. && grade.x==1u && road<rw+88. && rail>ballast+aa {
+    let reach=88.+68.*surface.dense;
+    if surface.frontage>0. && grade.x==1u && road<rw+reach && rail>ballast+aa {
         let normal=vec2f(-road_axis.y,road_axis.x);
         let side=dot(road_delta,normal)/max(aa,road);
         let sun=side*dot(normal,vec2f(-.54,.42));
         let end=1.-smoothstep(0.,rw,abs(dot(road_delta,road_axis)));
         let gap=road-rw;
         let curb=1.-smoothstep(0.,32.,gap);
-        let band=smoothstep(-aa*.32,aa,gap)*(1.-smoothstep(22.,88.,gap));
+        let band=1.-smoothstep(22.,88.,gap);
         let flags=mix(town,fill,.29)*(.78+.27*sun+.16*curb);
-        lots=mix(town,flags,surface.a*fade*band*end);
+        // Beyond the flags pick up the courtyard stone, never the road
+        // fill. Only overlapping lots carry this tone back to the houses.
+        let link=surface.dense*(1.-smoothstep(54.,reach,gap));
+        let yard=mix(town,surface.stone*(.84+.15*sun),.68*link);
+        let weight=surface.frontage*fade*smoothstep(-aa*.32,aa,gap)*end;
+        lots=mix(town,mix(yard,flags,band),weight);
     }
     var color=mix(lots,mix(vec3f(.382,.337,.285),fill,core),edge*fade*.93);
     if rail<ballast+aa {
@@ -3126,10 +3140,9 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
 // Apply historical town limits here, after the surveyed surface weights
 // are known. Modern built cover extends far beyond the 1900 settlements.
 var<private> farm_site:vec2f;
-// Alpha is local support for street-side stone, consumed in district_ground
-// before the final ground colour is cached. It is not water coverage.
-fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec4f {
-    if wet>=.65 || mpp>=310. || view.road_layer.x==4u {return vec4f(base,0.);}
+var<private> survey_share:f32;
+fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> TownSurface {
+    if wet>=.65 || mpp>=310. || view.road_layer.x==4u {return TownSurface(base,0.,vec3f(0.),0.);}
     let root=city_water[arrayLength(&city_water)-4u];
     let bin=vec2u(clamp(floor(ll)+vec2f(180.,90.),vec2f(0.),vec2f(359.,179.)));
     var link=city_water[root+bin.y*360u+bin.x];
@@ -3185,10 +3198,12 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec4f {
         let packed=city_water[mask];
         let texel=vec2f(vec2u(packed&255u,(packed>>8u)&255u))+uv+.5;
         let weight=textureSampleLevel(layouts,linear,texel/256.,i32(packed>>16u)+2,0.).ag;
-        if weight.x+weight.y>cover.x+cover.y {
+        // A neighbouring district's diffuse fringe cannot complete a
+        // sparse plot. Keep both channels and the paving from one entry.
+        if weight.x>cover.x || (weight.x==cover.x && weight.y>cover.y) {
+            cover=weight;
             stone=unpack4x8unorm(city_water[head+5u]).rgb;
         }
-        cover=max(cover,weight);
         for(var k=head+11u;k<parks;k+=2u){
             let dist=length(local-town_point(k))*metres;
             plaza=max(plaza,1.-smoothstep(145.,355.,dist));
@@ -3205,11 +3220,11 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec4f {
     // wider mask alone must never lay stone across a valley or a park.
     let open=(1.-smoothstep(.035,.61,cover.x))*(1.-.28*cover.y);
     var ground=fields_1900(base,ll,world,mpp,farm_site.y,farm_site.x*open);
-    if edge>=8500. && cover.x<.001 {return vec4f(ground,0.);}
+    if edge>=8500. && cover.x<.001 {return TownSurface(ground,0.,vec3f(0.),0.);}
     let fade=(1.-smoothstep(100.,250.,mpp))*(1.-smoothstep(.02,.65,wet));
     // Skip the three detail fields outside the influence of any town feature.
     if cover.x==0. && plaza==0. && park_distance>2.5 && road_distance>300. {
-        return vec4f(mix(base,ground,fade),0.);
+        return TownSurface(mix(base,ground,fade),0.,vec3f(0.),0.);
     }
     let drift=ground_field(world*(EARTH/790.));
     let fine=ground_field(world.zxy*(EARTH/186.)+vec3f(1.6,4.7,2.2));
@@ -3237,7 +3252,10 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec4f {
     ground=mix(ground,flagstone,plaza*(.83-.32*snow));
     let frontage=select(0.,smoothstep(.24,.87,urban)*(1.-.74*snow),
         wet==0. && park==0. && park_distance>1. && plaza==0.);
-    return vec4f(mix(base,ground,fade),frontage);
+    // A single full lot contributes at most 179/255. Preserve its gaps,
+    // and leave the surveyed share of each pixel to the historical map.
+    let dense=smoothstep(.71,.99,urban)*(1.-survey_share);
+    return TownSurface(mix(base,ground,fade),frontage,stone*(1.+.075*drift+.046*grain),dense);
 }
 
 struct NaturalGround {
