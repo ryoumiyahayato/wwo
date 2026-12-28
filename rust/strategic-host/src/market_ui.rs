@@ -221,6 +221,9 @@ impl Display<'_> {
         } else {
             names::entity_or("political_units",&v.polity,&v.country,self.skin.english())
         };
+        let market_name = if international && !all {
+            format!("{} · {market_name}", self.skin.choose("所选国","Selected country"))
+        } else { market_name };
         self.skin.tab_label(t,&market_name,[bx+2.*scope_width,y+62.,scope_width*2.-5.,27.],theme.gold);
         self.market_tab(m,t,hits,[bx+4.*scope_width,y+62.,scope_width-5.,27.],"选择国家",
             (!v.countries.is_empty()).then(|| command("countries",0)).flatten(),self.hud.market_chooser==Some("countries"));
@@ -235,12 +238,18 @@ impl Display<'_> {
         }
         let footer=if !v.result.is_empty(){names::text(&v.result, self.skin.english())}
             else if self.hud.market_search.is_some(){self.skin.choose("仅列可见交易地点 · 卖为市场卖价，收为市场收购价","Visible sites only · ask and funded bid").into()}
-            else if self.hud.market_chooser.is_some(){self.skin.choose("选择国家后打开该国报价簿 · 报价须已送达","Choose a country to view its received quotes").into()}
+            else if self.hud.market_chooser==Some("countries"){self.skin.choose("选国后切换至该国国内市场 · 仅显示已送达的报价","Select a country to open its domestic book of received quotes").into()}
+            else if self.hud.market_chooser.is_some(){self.skin.choose("选择交易地点 · 报价须已送达","Select a site · Received quotes only").into()}
             else if matches!(v.content.as_str(),"quotes"|"goods") {
                 let list=if v.content=="goods" {&v.catalog} else {&v.book};
-                let time=list.iter().filter_map(|r|r.observed).max().map(bourse::stamp).unwrap_or_else(||"—".into());
-                if self.skin.english() {format!("Selected country · Latest {time} · Change vs prior quote · — unavailable")}
-                else {format!("所选国最新发布 {time} · 涨跌比前次报价 · — 暂无可见记录")}
+                if let Some(time)=list.iter().filter_map(|r|r.observed).max().map(bourse::stamp) {
+                    if self.skin.english() {format!("Selected country only · Latest {time} · vs prior quote · — unavailable")}
+                    else {format!("仅列所选国 · 最新发布 {time} · 涨跌比前次报价 · — 缺测")}
+                } else if v.content=="goods" {
+                    self.skin.choose("当前目录未见已送达的报价 · — 表示缺测，库存未知","No received quotes in this selection · — means unknown, including stock").into()
+                } else {
+                    self.skin.choose("仅列所选国 · 可在商品目录查看未报价商品","Selected country only · See the catalogue for unquoted goods").into()
+                }
             } else if v.content=="transport" {
                 self.skin.choose("列在途及最近到货 · 箭头表示签约起讫地，缺地点时只列国家","In transit and recent arrivals · Contract endpoints, or countries if unknown").into()
             } else if international && !all {self.skin.choose("按所选国家和地点显示已送达报价","Received reports for the selected country and site").into()}

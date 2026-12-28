@@ -130,8 +130,9 @@ impl Display<'_> {
         let end=(first+visible).min(list.len());
         if list.is_empty() {
             self.empty_market(m,t,hits,[x,start+7.,w,y+h-start-7.],
-                if catalog {skin.choose("该分类暂无商品","No products in this group")} else {skin.choose("暂无可见卖方报价","No visible offers")},
-                skin.choose("报价簿仅列已收到报价、可采购且有库存的商品。","Only received offers on purchasable stock are listed."),
+                if catalog {skin.choose("该分类暂无商品","No products in this group")} else {skin.choose("所选国暂无可见卖方报价","No visible offers for this country")},
+                if catalog {skin.choose("请选择其他分类或查看报价簿。","Select another group or view the quote book.")}
+                else {skin.choose("报价须已送达，商品须可采购且有库存。空表无法判断当地库存。","Only received, purchasable offers in stock appear. Local stock may be unknown.")},
                 if catalog {"quotes"} else {"goods"},if catalog {skin.choose("查看报价簿","View quotes")} else {skin.choose("查看商品目录","Catalogue")});
             return;
         }
@@ -166,6 +167,7 @@ impl Display<'_> {
         let range=format!("{} – {end} / {}",first+1,list.len());
         self.ledger_text(t,&range,[x,footer+4.,w*0.23],p.ivory,false);
         let note=if catalog {skin.choose("含无报价商品 · 点行查详情","Includes unquoted items")}
+            else if v.scope=="international" {skin.choose("仅列所选国可购报价 · 可切换国家","Selected country only · Change country above")}
             else {skin.choose("已送达 · 有库存 · 点行查行情","Received · in stock · select a row")};
         self.ledger_text(t,note,[x+w*0.23,footer+4.,w*0.52],p.muted,false);
         for (i,(label,offset,enabled)) in [("<",first.saturating_sub(visible),first>0),(">",end.min(list.len().saturating_sub(visible)),end<list.len())].into_iter().enumerate() {

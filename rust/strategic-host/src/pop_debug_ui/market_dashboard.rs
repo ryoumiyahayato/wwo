@@ -494,11 +494,14 @@ impl Panel {
                 let [prev,next]=product_arrows(x,y,w);
                 ui.button(("<","<"),prev,false);
                 ui.button((">",">"),next,false);
-                ui.center(&format!("{}  ·  {} / {}  ·  {unit}",market_name(good,label,en),
-                    self.market.product+1,self.market.products.len()),[x+36.,y+60.,w-72.,20.],palette().gold);
+                let product=format!("{} {} / {}  ·  {}  ·  {unit}",ui.word(("商品","Product")),
+                    self.market.product+1,self.market.products.len(),market_name(good,label,en));
+                ui.skin.tab_label(ui.text,&product,[x+36.,y+57.,w-72.,24.],palette().gold);
                 let visible=range(count);
-                ui.market_note(&format!("{}  {}–{} / {count}",ui.word(("库存 · 点击查看行情","Stock · Click for quotes")),
-                    visible.start+1,visible.end),[x,y+85.,w,20.],palette().muted);
+                let span=if visible.is_empty() {format!("— / {count}")} else {format!("{}–{} / {count}",visible.start+1,visible.end)};
+                ui.market_note(&format!("{}  {span}  ·  {}",ui.word(("市场","Markets")),
+                    ui.word(("滚动查看库存 · 点行看行情","Scroll for stock · Select a row for quotes"))),[x,y+85.,w*0.69,20.],palette().muted);
+                ui.fitted_right(ui.word(("左右箭头切换商品","Arrows change product")),[x+w*0.7,y+85.,w*0.3-5.,20.],palette().gold);
                 let rows:Vec<_>=markets.skip(visible.start).take(visible.len()).map(|(id,polity,goods)| {
                     let original=world.sources().polities().get(polity).map_or(polity,|p|p.name_zh.as_str());
                     let country=wwo_map_lab::display_names::entity_or("political_units",polity,original,en);

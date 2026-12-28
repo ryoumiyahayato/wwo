@@ -379,7 +379,7 @@ impl Layout {
     // Reserve a separate line for the price basis; input uses this same chart origin.
     fn chart(&self) -> [f32; 4] {
         let [x, y, w, h] = self.plot;
-        let extra = if h >= 200. { 23. } else { 0. };
+        let extra = if h >= 250. { 69. } else if h >= 200. { 23. } else { 0. };
         [x, y + extra, w, h - extra]
     }
 
@@ -697,6 +697,13 @@ impl Panel {
         ui.button((">", ">"), layout.arrows[1], window.end < bars.len());
         let [x, y, w, h] = layout.plot;
         let days=&bars[window.clone()];
+        let current = days.iter().find(|c| Some(c.start) == chart.selected_day).or_else(|| days.last());
+        let quote_label = if matches!(chart.scope, Scope::World) {
+            ui.word(("当前行情价（服务人口加权）","Current quote · population weighted"))
+        } else { ui.word(("当前行情价","Current quote")) };
+        let quote_price = price(money.average(row.price));
+        let period_label = |c: &Candle| if c.start == c.end { date_label(c.start) }
+            else { format!("{} – {}", date_label(c.start), date_label(c.end)) };
         let missing = ui.word(("缺测","Unavailable"));
         let turnover = |amount: Option<f64>| amount.map_or_else(
             || missing.to_owned(),
@@ -705,14 +712,13 @@ impl Panel {
             let mut lines = vec![format!("{} · {} · {} {} {denomination}/{unit}",
                 chart.scope.label(world, ui.skin.english()), row.name,
                 ui.word(("目录基价","Base")), money.number(row.base))];
-            let quote = || format!("{} {denomination}/{unit}", price(money.average(row.price)));
-            if let Some(c) = days.iter().find(|c| Some(c.start) == chart.selected_day).or_else(|| days.last()) {
-                let mut date = date_label(c.start);
-                if c.start != c.end { date += &format!(" – {}", date_label(c.end)); }
+            lines.push(format!("{quote_label} {quote_price} · {} {:+.2}%",ui.word(("较基价","vs base")),row.change as f64 / 100.));
+            if let Some(c) = current {
+                let date = period_label(c);
                 let reading = if c.volume == 0. {
                     ui.word(("无成交","No trades")).to_owned()
                 } else if let Some(v) = c.vwap {
-                    format!("VWAP {} {denomination}/{unit}", price(money.average(v)))
+                    format!("{} {} {denomination}/{unit}",ui.word(("成交均价 VWAP","VWAP")),price(money.average(v)))
                 } else if let Some(b) = c.bar {
                     format!("{} {} {denomination}/{unit}", ui.word(("收盘价","Close")), price(money.average(b.close)))
                 } else {
@@ -724,14 +730,9 @@ impl Panel {
                 if let (false, Some(b)) = (aggregate, c.bar) {
                     lines.push(format!("{} {} / {} / {}", ui.word(("开高低","O/H/L")),
                         price(money.average(b.open)), price(money.average(b.high)), price(money.average(b.low))));
-                } else if c.volume > 0. && c.vwap.is_some() {
-                    lines.push(ui.word(("成交量加权均价 VWAP = 成交额 ÷ 成交量","VWAP = turnover / volume")).into());
-                } else {
-                    lines.push(format!("{} {}", ui.word(("行情价","Quote")), quote()));
                 }
             } else {
                 lines.push(ui.word(("尚无日结记录 · 暂无成交价","No settlements · no traded price")).into());
-                lines.push(format!("{} {}", ui.word(("行情价","Quote")), quote()));
             }
             let step = (h / lines.len() as f32).min(24.);
             for (i, line) in lines.iter().enumerate() {
@@ -748,55 +749,84 @@ impl Panel {
             row.name, chart.scope.label(world, ui.skin.english()));
         let base = format!("{} {}", ui.word(("目录基价", "Base")), money.number(row.base));
         let plot = layout.chart();
-        if plot[1] > y {
+        if h >= 250. {
+            let half = (w - 5.) * 0.5;
+            let right = x + half + 5.;
+            ui.market_note(&name, [x,y+2.,w,21.],theme.gold);
+            for left in [x,right] {
+                ui.fill.rect(left,y+25.,half,68.,theme.shade);
+                ui.fill.rect(left,y+25.,half,1.,theme.line);
+            }
+            let quote = format!("{quote_price} {denomination}/{unit}");
+            let reference = format!("{base}  ·  {} {:+.2}%",ui.word(("较基价","vs base")),row.change as f64/100.);
+            let date = current.map_or_else(||ui.word(("尚无日结记录","No settlements")).to_owned(),period_label);
+            let kind = if aggregate {ui.word(("成交均价","VWAP"))} else {ui.word(("收盘价","Close"))};
+            let traded = match current {
+                None => missing.to_owned(),
+                Some(c) if c.volume == 0. => ui.word(("无成交","No trades")).to_owned(),
+                Some(c) => c.vwap.or_else(||c.bar.map(|b|b.close)).map_or_else(||missing.to_owned(),
+                    |v|format!("{} {denomination}/{unit}",price(money.average(v)))),
+            };
+            for (left, label, reading, note, ink) in [
+                (x,quote_label.to_owned(),quote,reference,theme.ivory),
+                (right,format!("{kind} · {date}"),traded,basis.to_owned(),theme.gold)
+            ] {
+                ui.market_note(&label,[left+6.,y+27.,half-12.,20.],theme.muted);
+                ui.market_note(&reading,[left+6.,y+49.,half-12.,20.],ink);
+                ui.market_note(&note,[left+6.,y+71.,half-12.,20.],theme.muted);
+            }
+        } else if plot[1] > y {
             ui.market_note(&name, [x, y + 3., w, 21.], theme.gold);
             let span = (ui.skin.width(&base, 0) + 8.).min(w * 0.4);
-            ui.market_note(basis, [x, y + 26., w - span - 5., 21.], theme.muted);
+            ui.market_note(&format!("{quote_label} {quote_price}"), [x, y + 26., w - span - 5., 21.], theme.muted);
             ui.fitted_right(&base, [x + w - span, y + 26., span, 21.], theme.muted);
         } else {
-            let kind = if aggregate { "VWAP" } else { "OHLC" };
-            ui.market_note(&format!("{name} · {kind} · {base}"), [x, y + 3., w, 21.], theme.gold);
+            ui.market_note(&format!("{name} · {quote_label} {quote_price} · {base}"), [x, y + 3., w, 21.], theme.gold);
         }
         let [x, y, w, h] = plot;
-        if bars.is_empty() || bars[window.clone()].iter().all(|c|c.volume==0.) {
-            let quote=price(money.average(row.price));
-            let detail=format!("{} {quote} {denomination}/{unit}   ·   {} {:+.2}%   ·   {} —",
-                ui.word(("行情","Quote")),ui.word(("较基价","vs base")),row.change as f64/100.,if aggregate {"VWAP"} else {"OHLC"});
+        if (bars.is_empty() || days.iter().all(|c|c.volume==0.)) && layout.plot[3] < 250. {
+            let detail=format!("{} {:+.2}%   ·   {} —",
+                ui.word(("较基价","vs base")),row.change as f64/100.,if aggregate {"VWAP"} else {"OHLC"});
             ui.market_note(&detail,[x,y+26.,w,21.],theme.ivory);
         }
         draw_candles(ui, plot, days, chart.selected_day, unit, aggregate && chart.period == Period::Day, money);
         if let Some(p)=self.chart_cursor.filter(|&p|inside([x+6.,y+53.,w-90.,h-77.],p)) {
             let index=((p[0] as f32-x-6.)/(w-90.)*days.len() as f32) as usize;
             if let Some(c)=days.get(index) {
-                let mut date=date_label(c.start);
-                if c.end!=c.start {date+=&format!(" – {}",date_label(c.end));}
+                let date=period_label(c);
                 let value=|v:Option<f64>|v.map_or_else(||"—".to_string(),|n|price(money.average(n)));
                 let previous=(window.start+index).checked_sub(1).and_then(|i|bars.get(i));
                 let close=|bar:&Candle|bar.vwap.or_else(||bar.bar.map(|b|b.close));
                 let change=close(c).zip(previous.and_then(close)).map(|(a,b)|a-b);
+                let comparison = match (previous,change) {
+                    (None,_) => ui.word(("无上期记录","No prior period")).to_owned(),
+                    (_,None) => ui.word(("无可比价格","No comparable price")).to_owned(),
+                    (_,Some(_)) => format!("{} {} {denomination}/{unit}",ui.word(("较上期","vs prior")),value(change)),
+                };
+                if days.len()==1 && aggregate && c.vwap.is_some() && chart.period==Period::Day
+                    && layout.plot[3] >= 250. {
+                    // The header already gives the exact price, volume and value for this date.
+                    // Keep the comparison next to the point without masking the quote list.
+                    let cy = y + 53. + (h-77.)*0.36;
+                    let cx=x+6.+(w-90.)*0.5;
+                    let card=if p[0] < f64::from(cx) {
+                        [x+3.,y+53.,cx-x-12.,(h-77.)*0.72]
+                    } else {
+                        [cx+9.,y+53.,x+w-cx-12.,(h-77.)*0.72]
+                    };
+                    let anchor=[p[0],f64::from(cy+24.)];
+                    tooltip(ui,card,anchor,&[comparison]);
+                    return;
+                }
                 let mut lines=vec![date,format!("{} {} {unit}",ui.word(("成交量","Volume")),price(c.volume)),
                     format!("{} {}",ui.word(("成交额","Value")),turnover(c.turnover)),
-                    format!("{} {}   ·   {} {}",if aggregate {"VWAP"}else{ui.word(("收","C"))},value(close(c)),ui.word(("变动","Change")),value(change))];
+                    format!("{} {}   ·   {comparison}",if aggregate {"VWAP"}else{ui.word(("收","C"))},value(close(c)))];
                 if !aggregate {
                     if let Some(b)=c.bar {lines.push(format!("{} {} / {} / {}",ui.word(("开高低","O/H/L")),value(Some(b.open)),value(Some(b.high)),value(Some(b.low))));}
                 }
-                let card = if days.len() == 1 && layout.list[3] >= 108. {
-                    // Keep the only price point visible and avoid the selected row when possible.
-                    let [lx, ly, lw, lh] = layout.list;
-                    let top = (selected.unwrap_or_default().saturating_sub(first) + 1) as f32 * ROW_H;
-                    let need = 23. * lines.len() as f32 + 10.;
-                    if top <= lh && top - ROW_H >= need {
-                        [lx, ly + ROW_H, lw - 7., top - ROW_H]
-                    } else if lh - top - ROW_H >= need {
-                        [lx, ly + top + ROW_H, lw - 7., lh - top - ROW_H]
-                    } else {
-                        [lx, ly, lw - 7., lh]
-                    }
-                } else if h-77. >= 20.*lines.len() as f32 + 10. {
-                    [x+6., y+53., w-90., h-77.]
-                } else {
-                    [area[0], y, layout.list[2]-7., h]
-                };
+                let card = if h-77. >= 20.*lines.len() as f32 + 10. {
+                    [x+6., y+53., w-12., h-77.]
+                } else { layout.plot };
                 tooltip(ui, card, p, &lines);
                 return;
             }
@@ -930,8 +960,8 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
             let span = (ui.skin.width(&point, 0) + 8.).min(width);
             let tx = (cx - span * 0.5).clamp(left, (left + width - span).max(left));
             ui.market_note(&point, [tx, cy - 30., span, 21.], theme.gold);
-            if candles.len() == 1 && split - top >= 94. {
-                ui.center(ui.word(("仅一期成交均价", "One daily average")), [left, cy + 11., width, 21.], theme.muted);
+            if candles.len() == 1 && split - top >= 62. {
+                ui.center(ui.word(("仅一期成交均价", "One daily average")), [left, cy + 9., width, 21.], theme.muted);
             }
         }
         return;
