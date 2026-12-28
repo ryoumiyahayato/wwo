@@ -496,6 +496,31 @@ fn draw_area(map: &mut Mesh, camera: &Camera, size: [u32; 2], record: &Resource,
     }
 }
 
+fn pointed_deposit<'a>(snapshot: &'a resource_overlay::Snapshot, formal: &Display<'_>, panel: [f32;4])
+    -> Option<&'a resource_overlay::ResourceHit> {
+    if crate::lobby::contains(panel,formal.cursor) {return None;}
+    snapshot.hit_test(formal.cursor.map(|v|v as f32))
+        .filter(|hit|hit.reserve_milli.is_some() || hit.live_status.is_some())
+}
+
+// Keep the corners inside the same exclusion box used for resource captions.
+fn deposit_corners(map: &mut Mesh, [x,y,w,h]: [f32;4], occupied: &[[f32;4]]) {
+    let p=crate::skin1900::palette();
+    let arm=(w.min(h)*0.27).min(5.);
+    for (left,dx) in [(x+1.5,1.),(x+w-1.5,-1.)] {
+        for (top,dy) in [(y+1.5,1.),(y+h-1.5,-1.)] {
+            let end_x=left+arm*dx;
+            let end_y=top+arm*dy;
+            if occupied.iter().any(|&[a,b,c,d]|a<left.max(end_x)+1.5 && a+c>left.min(end_x)-1.5
+                && b<top.max(end_y)+1.5 && b+d>top.min(end_y)-1.5) {continue;}
+            for (stroke,ink) in [(3.,p.shade),(1.5,p.gold)] {
+                map.line([left,top],[end_x,top],stroke,ink);
+                map.line([left,top],[left,end_y],stroke,ink);
+            }
+        }
+    }
+}
+
 // Only the filled land cells participate in shoreline masking. Keep catalogue
 // polygons, selection outlines, labels and port symbols in their original order.
 pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh, text: &mut Mesh,
@@ -509,6 +534,9 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
         let start = map.indices.len() as u32;
         resource_overlay::draw(&snapshot, map);
         draw_labels(&snapshot, formal, map, text, occupied);
+        if let Some(hit)=pointed_deposit(&snapshot,formal,panel_bounds(state,formal.hud,size)) {
+            deposit_corners(map,hit.bounds,occupied);
+        }
         return start..start + snapshot.land_indices;
     }
     if let Some(category) = state.category {
@@ -717,10 +745,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         let footer = drawer[1] + drawer[3] - y + 8.;
         panel.rect(x + 12., y + footer - 4., w - 24., 1., theme.line);
         let cached = state.overlay.borrow();
-        let hovered = cached.as_ref()
-            .filter(|_| !crate::lobby::contains([x, y, w, h], formal.cursor))
-            .and_then(|c| c.snapshot.hit_test(formal.cursor.map(|v| v as f32)))
-            .filter(|hit| hit.reserve_milli.is_some() || hit.live_status.is_some());
+        let hovered = cached.as_ref().and_then(|c|pointed_deposit(&c.snapshot,formal,area));
         let room = h - footer;
         let extras = usize::from(room >= 66.) + usize::from(room >= 88.);
         let separate = hovered.is_some() && room >= 19. * (3 + extras) as f32 + 5.;
@@ -732,22 +757,32 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             skin.text_scaled(text, value, 0, [x + 12., y + footer + index as f32 * pitch, w - 24.], ink, scale, false);
         };
         if let Some(hit) = hovered {
-            let scope = if hit.cluster_count > 1 { skin.choose("代表矿藏 · ", "Representative · ") } else { "" };
+            let scope = if hit.cluster_count > 1 {
+                if skin.english() {
+                    format!("Rep. of {} records", hit.cluster_count)
+                } else if separate {
+                    format!("{} 条记录 · 代表矿藏", hit.cluster_count)
+                } else {
+                    format!("{}条记录·代表", hit.cluster_count)
+                }
+            } else {
+                skin.choose("单条记录", "Single record").to_owned()
+            };
             let status = hit.live_status.map(|s| mineral_status_label(s, skin.english()))
                 .unwrap_or(skin.choose("开采状态未知", "Status unknown"));
             let depth = hit.working_depth.map(|d| mineral_depth_label(d, skin.english()))
                 .unwrap_or(skin.choose("层位未知", "Seam unknown"));
-            let name = format!("{scope}{} · {}", title(hit.kind.name()), hit.place_name);
+            let name = format!("{} · {}", title(hit.kind.name()), hit.place_name);
             let amount = hit.reserve_milli.map_or_else(
                 || skin.choose("暂无储量资料", "No reserve data").to_owned(),
-                |reserve| format!("{}  {}", skin.choose("剩余已探明储量", "Proven reserves left"),
+                |reserve| format!("{}  {}", skin.choose("本条剩余已探明储量", "Record's proven reserves left"),
                     reserve_text(hit.kind, reserve, skin.english())));
             if separate {
                 line(text, 0, &name, theme.ivory);
-                line(text, 1, &format!("{status} · {depth}"), theme.ivory);
+                line(text, 1, &format!("{scope} · {status} · {depth}"), theme.ivory);
                 line(text, 2, &amount, theme.gold);
             } else {
-                line(text, 0, &format!("{name} · {status}"), theme.ivory);
+                line(text, 0, &format!("{name} · {scope} · {status}"), theme.ivory);
                 line(text, 1, &format!("{amount} · {depth}"), theme.gold);
             }
         } else {
