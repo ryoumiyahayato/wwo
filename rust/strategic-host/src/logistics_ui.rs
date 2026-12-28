@@ -397,7 +397,14 @@ impl State {
         let x=left+11.;
         let span=width-22.;
         let row=|offset,dy,width| [x+offset,top+dy,width,26.];
-        let place=|id:&str|w.place_display_name(id,skin.english()).to_owned();
+        let place=|id:&str| {
+            // Keep catalogue precedence for IDs also present in the map's geography table.
+            let en=skin.english();
+            match skin.geographic_name(id) {
+                Some(name)=>wwo_map_lab::display_names::place_ref(id,en).unwrap_or(name).to_owned(),
+                None=>w.place_display_name(id,en).to_owned(),
+            }
+        };
         let label=|t:&mut Mesh,dy,value:&str,ink| skin.text(t,value,0,[x,top+dy],span,ink);
         let report=|t:&mut Mesh,dy,value:&str,ink| {
             let scale=(span/(skin.width(value,0)+1.)).min(1.);
@@ -674,30 +681,41 @@ impl State {
             let access=if !edge.open {skin.choose("停运","Closed")}
                 else if edge.restricted || !detail.interruptions.is_empty() {skin.choose("受限","Restricted")}
                 else {skin.choose("通行","Open")};
-            let load=if self.debug {format!("{} {}",skin.choose("运力","Capacity"),edge.capacity_slots)} else {
-                edge.load_bp.map_or_else(||skin.choose("无运报","No load report").to_owned(),
-                    |bp|format!("{} {:.2}%",skin.choose("可见占用","Visible load"),f32::from(bp)/100.))
+            // Only current movement counts against the displayed capacity. Bookings
+            // can span later departures and aren't a measure of free cargo space.
+            let traffic=if self.debug {
+                format!("{} {moving} / {} {}",skin.choose("在途","Moving"),skin.choose("运力","Capacity"),edge.capacity_slots)
+            } else {
+                let load=edge.load_bp.map_or_else(||skin.choose("无运报","No load report").to_owned(),
+                    |bp|format!("{} {:.2}%",skin.choose("可见占用","Visible load"),f32::from(bp)/100.));
+                format!("{} {moving} · {load}",skin.choose("在途","Moving"))
             };
-            let fare=w.currency_at(&edge.from).localized(detail.base_fare_centimes,en);
+            let status=if en {format!("{mode} · {access}")} else {format!("{mode}{access}")};
+            if compact {
+                report(text,y+step,&status,palette.gold);
+                report(text,y+2.*step,&traffic,palette.gold);
+            } else {
+                report(text,y+step,&format!("{status} · {traffic}"),palette.gold);
+            }
+            // Keep a separate booking column without using the restriction rows.
+            let booking=format!("{} {booked}",skin.choose("预约舱位","Slots booked"));
+            let fare=format!("{} {}",skin.choose("基础运费","Base fare"),
+                w.currency_at(&edge.from).localized(detail.base_fare_centimes,en));
+            let booking_width=skin.width(&booking,0)+1.;
+            let gap=12.;
+            let scale=((span-gap)/(booking_width+skin.width(&fare,0)+1.)).min(1.);
+            let offset=booking_width*scale+gap;
+            let costs_y=top+y+step*(if compact {3.}else{2.})+8.*(1.-scale);
+            skin.text_scaled(text,&booking,0,[x,costs_y,offset-gap],palette.ivory,scale,false);
+            skin.text_scaled(text,&fare,0,[x+span,costs_y,span-offset],palette.muted,scale,true);
             let rate=|v:Option<i64>|v.map_or_else(||"—".into(),|bp|format!("{:.2}%",bp as f64/100.));
             let outbound=rate(detail.bilateral_tariff_bp);
             let returning=rate(detail.reverse_tariff_bp);
             if compact {
-                report(text,y+step,&format!("{mode} · {access} · {load}"),palette.gold);
-                let slots=if en {format!("Slots · Moving {moving} · Booked {booked}")}
-                    else {format!("舱位 · 在途 {moving} · 预约 {booked}")};
-                report(text,y+2.*step,&slots,palette.ivory);
-                report(text,y+3.*step,&format!("{} {fare}",skin.choose("基础运费","Base fare")),palette.ivory);
                 let tariff=if en {format!("Tariff · Out {outbound} · Return {returning}")}
                     else {format!("去程关税 {outbound} · 返程关税 {returning}")};
                 report(text,y+4.*step,&tariff,palette.muted);
             } else {
-                let traffic=if en {format!("{mode} · {access} · {load}")}
-                    else {format!("{mode}{access} · {load} · 在途 {moving} · 预约 {booked}")};
-                report(text,y+22.,&traffic,palette.gold);
-                let costs=if en {format!("Slots · Moving {moving} · Booked {booked} · Base fare {fare}")}
-                    else {format!("基础运费 {fare}")};
-                report(text,y+44.,&costs,palette.ivory);
                 report(text,y+66.,&format!("{} {outbound} · {} {returning}",skin.choose("去程关税","Outbound tariff"),
                     skin.choose("返程关税","Return tariff")),palette.muted);
             }
