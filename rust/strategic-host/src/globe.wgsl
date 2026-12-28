@@ -3554,7 +3554,7 @@ fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> N
     return NaturalGround(terrain,dry_bank,shelf,missing_bank,lake_mask);
 }
 
-fn bank_relief(ground:NaturalGround,ll:vec2f,world:vec3f,mpp:f32,survey_streets:bool) -> vec3f {
+fn bank_relief(ground:NaturalGround,ll:vec2f,world:vec3f,mpp:f32,survey_streets:bool,shore:Shore) -> vec3f {
     // The relief pass uses dry albedo for glaciers and the remaining
     // unassigned share for banks. Keep water out of the dry pigment.
     // Apply its colour change to the dry area only, once, in every pass.
@@ -3563,7 +3563,22 @@ fn bank_relief(ground:NaturalGround,ll:vec2f,world:vec3f,mpp:f32,survey_streets:
     let source=select(terrain,vec4f(ground.dry_bank.rgb,0.),dry);
     let surface=landscape_relief(source.rgb,ll,world,source.a,mpp,survey_streets,ground.shelf,ground.missing_bank);
     let weight=(1.-terrain.a)*(1.-smoothstep(.48,.65,terrain.a));
-    return select(surface,terrain.rgb+(surface-source.rgb)*weight,dry);
+    if !dry {return surface;}
+    let pigment=terrain.rgb+(surface-source.rgb)*weight;
+    // A subpixel inland reach may contribute only the diagonal part of
+    // the screen filter against bright relief. Use the actual difference
+    // from this pixel's lit dry bank. Below .48 coverage the dry component
+    // cancels exactly, so the correction vanishes with the wet fraction.
+    if terrain.a<.38 && shore.basin==3u && (shore.sample&3u)==1u && mpp<405.
+        && ground.shelf==0. && ground.missing_bank==0. && view.settings.y<.5
+        && view.map_style.y>.5 && view.chart_origin.w==0. && view.road_layer.x==0u {
+        let bright=smoothstep(.47,.79,min(surface.r,surface.g));
+        let feather=1.-smoothstep(.11,.38,terrain.a);
+        let scale=(.43+.45*smoothstep(55.,125.,mpp))*(1.-smoothstep(245.,405.,mpp));
+        let contrast=clamp(surface-pigment,vec3f(0.),vec3f(.13));
+        return pigment-contrast*(bright*feather*scale);
+    }
+    return pigment;
 }
 
 fn lit_surface(rgb:vec3f,world:vec3f,normal:vec3f,water:f32,lighting:f32,mpp:f32) -> vec3f {
@@ -3673,7 +3688,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         if !reused {
             let ground=natural_ground(ll,pixel,normal_world,shore,color);
             terrain=ground.terrain;
-            color=bank_relief(ground,ll,normal_world,base_mpp,survey_streets);
+            color=bank_relief(ground,ll,normal_world,base_mpp,survey_streets,shore);
             color=district_ground(color,ll,normal_world,terrain.a,base_mpp);
             if view.chart_origin.w <= .5 {
                 color=land_pigment(color,normal_world,terrain.a,base_mpp);
@@ -5070,7 +5085,7 @@ fn ground_pixel(p:vec4f) -> vec4f {
     let shore=surface_shore(p.xy,ll,world,view.chart_forward.w<=.5);
     let ground=natural_ground(ll,p.xy,world,shore,vec3f(.50,.48,.40));
     let terrain=ground.terrain;
-    let surface=bank_relief(ground,ll,world,mpp,true);
+    let surface=bank_relief(ground,ll,world,mpp,true,shore);
     let district=district_ground(surface,ll,world,terrain.a,mpp);
     var pigment=land_pigment(district,world,terrain.a,mpp);
     if view.chart_north.w>.5 {
@@ -5250,7 +5265,7 @@ fn stroke_piece(ll:vec2f,first:u32,piece:u32,display:u32) -> u32 {
         let ground=natural_ground(ll,p.xy,world,edge,vec3f(.50,.48,.40));
         let terrain=ground.terrain;
         wet=terrain.a;
-        let surface=bank_relief(ground,ll,world,mpp,true);
+        let surface=bank_relief(ground,ll,world,mpp,true,edge);
         let district=district_ground(surface,ll,world,wet,mpp);
         let pigment=land_pigment(district,world,wet,mpp);
         rgb=natural_water_color(pigment,ll,world,p.xy,ground.lake_mask,wet,mpp,edge);
