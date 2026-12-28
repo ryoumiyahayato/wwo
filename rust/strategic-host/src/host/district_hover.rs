@@ -113,10 +113,7 @@ impl Cache {
         let Some(rect) = position(ui, reference, stations, hits, &mut self.last_side, sheet.is_some(), freight) else { return };
         let skin = ui.skin;
         let missing = skin.choose("暂无资料", "Unavailable");
-        let mut region = skin.division_name(area);
-        if !skin.english() && display_names::safe_label(region, false, "").is_empty() {
-            region = reference_name(&area.id).unwrap_or(region);
-        }
+        let region = district_display_name(skin, area);
         let id = area.admin_id;
         let state = id.and_then(|id| ui.written_world?.administration().get(id)).or(state);
         let legal = state.and_then(|row| row.legal_polity_id.as_deref());
@@ -291,6 +288,14 @@ impl Cache {
 
 // Modern reference districts can be split by the historical political boundaries.
 // Only retain the source IDs and Chinese labels. Serde skips the geometry.
+pub(crate) fn district_display_name<'a>(skin: &'a crate::formal_ui::Skin, area: &'a Admin) -> &'a str {
+    let region = skin.division_name(area);
+    if !skin.english() && display_names::safe_label(region, false, "").is_empty() {
+        return reference_name(&area.id).unwrap_or(region);
+    }
+    region
+}
+
 fn reference_name(id: &str) -> Option<&'static str> {
     let source = id.strip_prefix("modern_admin1_fallback:")?.split(':').next()?;
     #[derive(serde::Deserialize)]

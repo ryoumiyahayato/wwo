@@ -1,5 +1,6 @@
 mod config;
 mod district_hover;
+pub(crate) use district_hover::district_display_name;
 mod events;
 mod map;
 mod menus;

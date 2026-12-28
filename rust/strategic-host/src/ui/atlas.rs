@@ -32,7 +32,7 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
     let projection=ui.camera.point_projection(ui.size);
     let skin=ui.formal.skin;
     let p=skin1900::palette();
-    let mut shown:Vec<(&crate::world::Admin,&str,Rect,String)> = Vec::new();
+    let mut shown:Vec<(&crate::world::Admin,&str,Rect,String,[f32;2])> = Vec::new();
     SAMPLES.with(|cache| {
         let mut index=cache.borrow_mut();
         let source=(anchors.as_ptr() as usize,anchors.len());
@@ -63,17 +63,17 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
                         if ui.thematic.atlas.isolate.is_some_and(|band|band!=row.band) {continue;}
                         let Some(area)=world.fixed_admin_index(id).and_then(|i|world.admin.get(i)) else {continue;};
                         if area.admin_id!=Some(id) {continue;}
-                        let name=wwo_map_lab::display_names::safe_label(skin.division_name(area),true,"").trim();
+                        let name=wwo_map_lab::display_names::safe_label(crate::host::district_display_name(skin,area),true,"").trim();
                         if name.is_empty() || name.contains('\n') || name==area.id {continue;}
                         // Only compete for annotation space. Keep each reading and
                         // each name attached to its own registered district.
-                        let alias=shown.iter().position(|(old,_,_,_)| {
+                        let alias=shown.iter().position(|(old,_,_,_,_)| {
                             !area.name.is_empty() && old.name==area.name
                                 && area.polity_id().is_some() && area.polity_id()==old.polity_id()
                         });
                         let local=|s:&str| !skin.english() && s.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c));
                         if alias.is_some_and(|i| !local(name) || local(shown[i].1))
-                            || shown.iter().enumerate().any(|(i,(_,old,rect,_))|Some(i)!=alias &&
+                            || shown.iter().enumerate().any(|(i,(_,old,rect,_,_))|Some(i)!=alias &&
                                 (*old==name || super::intersects(*rect,[u-90.,v-46.,180.,92.]))) {continue;}
                         let label=format!("{} · {name}",skin.choose("政区","District"));
                         let width=skin.width(&label,0).ceil()+14.;
@@ -81,7 +81,7 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
                         let pad=[left-28.,v-31.,width+56.,62.];
                         if width>210. || left<16. || left+width>w-16.
                             || occupied.iter().any(|&r|super::intersects(pad,r)) {continue;}
-                        let candidate=(area,name,pad,label);
+                        let candidate=(area,name,pad,label,[u,v]);
                         if let Some(i)=alias {shown[i]=candidate;} else {shown.push(candidate);}
                         if shown.len()>=3 {return;}
                     }
@@ -89,14 +89,15 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
             }
         }
     });
-    if shown.is_empty() {
+    let centre_fallback=shown.is_empty();
+    if centre_fallback {
         // The centre is a point query, not a replacement district anchor.
         let Some(i)=center_admin(crate::camera::geographic(center)) else {return;};
         let Some(area)=world.admin.get(i) else {return;};
         let Some(id)=area.admin_id.filter(|&id|world.fixed_admin_index(id)==Some(i)) else {return;};
         let Some(row)=sheet.read(id) else {return;};
         if ui.thematic.atlas.isolate.is_some_and(|band|band!=row.band) {return;}
-        let name=wwo_map_lab::display_names::safe_label(skin.division_name(area),true,"").trim();
+        let name=wwo_map_lab::display_names::safe_label(crate::host::district_display_name(skin,area),true,"").trim();
         if name.is_empty() || name.contains('\n') || name==area.id {return;}
         let label=format!("{} · {name}",skin.choose("画面中心政区","District at centre"));
         let width=skin.width(&label,0).ceil()+14.;
@@ -105,15 +106,24 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
         for offset in [-50.,50.] {
             let v=(h*0.5+offset).round();
             let pad=[left-28.,v-31.,width+56.,62.];
-            if v>=105. && v<=h-115. && !occupied.iter().any(|&r|super::intersects(pad,r)) {
-                shown.push((area,name,pad,label));
+            let leader=[w*0.5-4.,v.min(h*0.5)-4.,8.,(v-h*0.5).abs()+8.];
+            if v>=105. && v<=h-115. && !occupied.iter().any(|&r|super::intersects(pad,r)||super::intersects(leader,r)) {
+                shown.push((area,name,pad,label,[w*0.5,h*0.5]));
                 break;
             }
         }
     }
-    for (_,_,[x,y,w,_],label) in shown {
-        plates.rect(x+28.,y+20.,w-56.,22.,skin1900::alpha(p.shade,202));
-        skin.text(text,&label,0,[x+35.,y+21.],w-68.,p.ivory);
+    for (_,_,[x,y,w,_],label,point @ [u,v]) in shown {
+        // Both the sample and its caption fit inside the original 62px clearance.
+        // The centre lookup keeps its separate, more distant caption.
+        let top=if centre_fallback {y+20.} else {y+2.};
+        let edge=[u,if v<top {top} else {top+22.}];
+        plates.line(edge,point,3.,skin1900::alpha(p.shade,208));
+        plates.line(edge,point,1.,p.ivory);
+        plates.rect(u-2.5,v-2.5,5.,5.,p.shade);
+        plates.rect(u-1.5,v-1.5,3.,3.,p.ivory);
+        plates.rect(x+28.,top,w-56.,22.,skin1900::alpha(p.shade,202));
+        skin.text(text,&label,0,[x+35.,top+1.],w-68.,p.ivory);
     }
 }
 
