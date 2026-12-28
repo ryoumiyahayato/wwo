@@ -1298,46 +1298,76 @@ fn city_dry_fraction(ll:vec2f,shore:Shore) -> f32 {
     return 1.-shore_coverage(shore,natural_surface(ll).a);
 }
 
-fn exposed_page_ground(page:NaturalPage) -> vec4f {
+const QPK_SHELF=vec3f(215.,226.,229.)/255.;
+
+// SCAR ADD was blended into packed_ocean_color before BC7 compression.
+// On a marine texel the shallow end of that ramp gives a conservative
+// estimate of the ice fraction. Reject colours off the mixing line.
+fn packed_shelf_fraction(texel:vec4f) -> f32 {
+    if texel.a<=.005 || texel.r<=.22 {return 0.;}
+    let pure=1.-smoothstep(.03,.14,distance(texel.rgb,QPK_SHELF));
+    if pure>=1. {return pure;}
+    let sea=vec3f(.17,.32,.38);
+    let fraction=clamp((texel.r-sea.r)/(QPK_SHELF.r-sea.r),0.,1.);
+    let error=distance(texel.gb,mix(sea.gb,QPK_SHELF.gb,fraction));
+    // At a partly dry shoreline require the brighter ice end of the
+    // mixture. Dim water and ordinary shore colours are ambiguous there.
+    let support=max(smoothstep(.93,.995,texel.a),smoothstep(.52,.74,texel.r));
+    let match_weight=smoothstep(.22,.32,texel.r)*(1.-smoothstep(.024,.056,error));
+    return max(pure,fraction*support*match_weight);
+}
+
+struct ExposedPage {
+    dry: vec4f,
+    shelf: f32,
+};
+
+fn exposed_page_ground(page:NaturalPage) -> ExposedPage {
     // Rebuild the same bilinear QPK footprint from dry texels only. Sampling
     // already-filtered RGB pulls water pigment and distant land onto the bank.
     let position=page.texel-.5;
     let origin=vec2i(floor(position));
     let f=fract(position);
     var sum=vec4f(0.);
+    var shelf=0.;
     for (var y=0;y<2;y++) {
         for (var x=0;x<2;x++) {
             let texel=textureLoad(terrain_detail,page_origin(page.slot)+origin+vec2i(x,y),page.slot>>4u,0);
-            let weight=select(1.-f.x,f.x,x==1)*select(1.-f.y,f.y,y==1)
-                *(1.-smoothstep(.005,.12,texel.a));
-            sum+=vec4f(texel.rgb,1.)*weight;
+            let weight=select(1.-f.x,f.x,x==1)*select(1.-f.y,f.y,y==1);
+            let excluded=smoothstep(.005,.12,texel.a);
+            sum+=vec4f(texel.rgb,1.)*(weight*(1.-excluded));
+            shelf+=packed_shelf_fraction(texel)*(weight*excluded);
         }
     }
-    return vec4f(sum.rgb/max(.00001,sum.a),smoothstep(0.,.65,sum.a));
+    let dry=vec4f(sum.rgb/max(.00001,sum.a),smoothstep(0.,.65,sum.a));
+    return ExposedPage(dry,min(shelf,1.-dry.a));
 }
 
-// The last component is the share still lacking both dry QPK colour and
-// classified ground. It is unrelated to the QWG water coverage.
+// The last component carries recovered shelf pigment, not water coverage.
 fn exposed_ground(ll:vec2f, fallback:vec3f) -> vec4f {
     let uv=natural_uv(ll);
     var ground=vec3f(0.);
     var remaining=1.;
     var observed=0.;
+    var shelf=0.;
     for(var z=u32(view.map_style.z);z>0u;z-=1u) {
         let opacity=natural_lod_weight(z);
         if opacity<=0. {continue;}
         let page=natural_page(uv,z,false);
         let visible=remaining*page.coverage*opacity;
         if visible<=0. {continue;}
-        let dry=exposed_page_ground(page);
-        let weight=visible*dry.a;
-        ground+=dry.rgb*weight;
+        let source=exposed_page_ground(page);
+        let weight=visible*source.dry.a;
+        ground+=source.dry.rgb*weight;
+        shelf+=source.shelf*visible;
         observed+=weight;
         remaining-=visible;
         if remaining<.0001 {break;}
     }
     if observed>=.9999 {return vec4f(ground,0.);}
-    return vec4f(ground,0.)+geographic_ground_tint(ll,fallback)*(1.-observed);
+    let tint=geographic_ground_tint(ll,fallback);
+    let recovered=shelf*tint.a;
+    return vec4f(ground+tint.rgb*(1.-observed)+(QPK_SHELF-fallback)*recovered,recovered);
 }
 
 struct WaterMetrics {
@@ -1417,8 +1447,7 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
     // The Antarctic QPK paints SCAR ADD shelves into marine samples while
     // keeping their water alpha. Nearby bright ground and lakes do not carry
     // that shelf pigment. Retain the generic ice tint only in raster fallback.
-    let shelf_color=vec3f(215.,226.,229.)/255.;
-    let shelf_pigment=1.-smoothstep(.03,.14,distance(base.rgb,shelf_color));
+    let shelf_pigment=1.-smoothstep(.03,.14,distance(base.rgb,QPK_SHELF));
     let shelf=select(0.,shelf_pigment
         *smoothstep(.93,.995,base.a),ll.y<-60. && wm.sea_blend > .5);
     let preserve_all=max(ice,max(shelf,preserve));
@@ -1450,12 +1479,8 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
         var bank=base.rgb;
         if base.a>0. {
             let exposed=exposed_ground(ll,ground);
-            // The QPK ice-shelf pass retained the original marine alpha.
-            // Recover its pigment only in the otherwise unassigned part of
-            // the QWG bank. Keep the wet portion on the marine path below.
-            let recovered=shelf_pigment*exposed.a;
-            bank=exposed.rgb+(base.rgb-ground)*recovered;
-            *ground_ice=recovered*w;
+            bank=exposed.rgb;
+            *ground_ice=exposed.a*w;
         }
         resolved=vec4f(mix(bank,ink,shore.wet),shore.wet);
     }

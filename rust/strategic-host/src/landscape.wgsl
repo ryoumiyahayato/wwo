@@ -1648,6 +1648,16 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         surrounding+=surrounding_height*layer.weight;
         height += landscape_elevation(layer.page,vec2f(0.))*layer.weight;
     }
+    // The shelf overlay did not replace the marine elevation frame. Keep
+    // the measured height, but do not light its submerged gradient and
+    // curvature as the exposed face of floating ice.
+    var relief_share=1.;
+    if shelf>0. && height<0. {
+        relief_share-=shelf*smoothstep(0.,8.*weight,-height);
+        slope*=relief_share;
+        banks=mix(height,banks,relief_share);
+        surrounding=mix(height,surrounding,relief_share);
+    }
     let cover = rural_cover(land,length(slope)/weight,height/weight,0.0);
     let grade=length(slope)/weight;
     let valley=max(cover.damp,smoothstep(1.5,14.,(banks-height)/weight));
@@ -1667,7 +1677,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     let near=closeup_weight(mpp)*layers.fine.weight;
     var form=vec3f(slope/weight,0.);
     if near>.001 {
-        let fine=closeup_form(layers.fine.page,ll.y);
+        let fine=closeup_form(layers.fine.page,ll.y)*relief_share;
         form=vec3f(mix(fine.xy,slope/weight,.19),fine.z);
     }
     var motif=base;
