@@ -621,6 +621,12 @@ impl State {
                 } else {
                     report(text,104.,&format!("{} · {}",skin.choose("站点","Station"),place(id)),palette.gold);
                 }
+            } else if self.selected.is_none() && self.preview.is_none() && logistics.snapshot().is_none() {
+                report(text,104.,skin.choose("暂无可见运输记录","No visible transport records"),palette.gold);
+            } else if self.selected.is_none() && self.preview.is_none()
+                && crate::transport_ribbons::logistics_opacity(d.camera.mpp)<=0.01 {
+                report(text,104.,skin.choose("缩小地图查看运输网络","Zoom out to see the network"),palette.gold);
+                report(text,128.,skin.choose("再悬停站点或通道查看详情","Then hover a station or route"),palette.ivory);
             } else {
                 use crate::transport_scene::logistics::network::Lens;
                 let hint=match logistics.lens() {
