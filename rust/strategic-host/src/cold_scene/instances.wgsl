@@ -148,30 +148,38 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let hue=select(vec3f(.24,.095,-.15),vec3f(.14,.012,-.11),garden);
         leaves*=vec3f(1.)+warmth*hue;
         let crown=smoothstep(.42,2.94,height);
-        let tip=crown*smoothstep(-.21,.68,sun);
         let pine=x.w== -1.;
-        leaves*=mix(select(.60,.74,garden),1.06,crown);
-        leaves+=select(vec3f(.053,.068,.019),vec3f(.074,.086,.025),pine)*tip;
-        if !garden {
-            // Mix the grove's slope light with the individual facets.
-            // Keep a cool sky-facing edge above a shaded stand, and a
-            // broader warm plane on sunlit deciduous crowns.
+        var crown_light=light*.81+vec3f(.13,.15,.18);
+        if garden {
+            let tip=crown*smoothstep(-.21,.68,sun);
+            leaves*=mix(.74,1.06,crown);
+            leaves+=select(vec3f(.053,.068,.019),vec3f(.074,.086,.025),pine)*tip;
+        } else {
+            // Share one illuminated side across the whole grove. The
+            // projected cluster position is continuous between crowns,
+            // while a single face normal can change within a pixel.
             let aspect=exposure/32.;
-            let shoulder=smoothstep(.69,1.95,height+.26*warmth);
-            let plane=smoothstep(-.18,.54,sun+.22*aspect);
-            let top=shoulder*(.28+.72*plane);
-            let bounce=mix(vec3f(.022,.042,.045),vec3f(.091,.081,.028),.5+.5*aspect);
-            // Sheltered branches share a cool midtone. Isolate the
-            // warm facets on emergent crowns instead of every tip.
-            let level=smoothstep(.83,2.33,height);
-            leaves*=.85+.19*shoulder+.12*aspect-.23*closure*(1.-level);
-            leaves+=closure*vec3f(-.014,.008,.012)*shoulder;
-            leaves+=top*select(bounce,bounce*vec3f(.76,.94,1.16),pine);
+            let facing=dot(plan,vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x));
+            let plane=smoothstep(-.92,.86,facing+.65*aspect+.28*crown);
+            let shoulder=smoothstep(.47,2.20,height+.14*warmth);
+            let open_light=plane*(.41+.59*shoulder);
+            let facet=smoothstep(-.35,.85,sun);
+            let key=mix(open_light,facet,.29-.12*closure);
+            let shelter=closure*(1.-.69*shoulder);
+            leaves*=.82+.16*shoulder+.10*aspect-.15*shelter;
+            let bounce=mix(vec3f(.009,.023,.018),vec3f(.037,.049,.012),plane);
+            leaves+=shoulder*select(bounce,bounce*vec3f(.79,.91,1.13),pine);
+            // Keep the facets on emergent branches. Frost still follows
+            // the actual upper surface and receives the same stand light.
+            let emergent=smoothstep(.53,.95,crown+.12*warmth);
+            leaves+=vec3f(.018,.023,.009)*emergent*facet*open_light;
+            crown_light=vec3f(.68,.73,.78)+vec3f(.46,.39,.28)*key
+                +vec3f(.041,.054,.063)*cover*(1.-key);
         }
         let frosted=mix(leaves,vec3f(.49,.556,.584),snow*.89);
         let bounce=select(vec3f(.013,.014,.004),vec3f(.008,.014,.009),garden);
         let sky=mix(bounce,vec3f(.065,.084,.096),cover);
-        shaded=mix(lit,(frosted+sky)*(light*.81+vec3f(.13,.15,.18)),canopy);
+        shaded=mix(lit,(frosted+sky)*crown_light,canopy);
     }
     if service_hull {
         // The waterline sits at local Y zero. Keep a dark side under

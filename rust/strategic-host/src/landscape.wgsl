@@ -1236,44 +1236,53 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:
     let estate=field_division(reach,width*4.8,district+1547u,drift,.18);
     let owner=district+bitcast<u32>(i32(estate.x))*31943u;
     let step=width*mix(.68,1.34,landscape_random(owner+421u));
-    let across=local.y/step+.16*drift+.21*lane+landscape_random(owner);
+    // Tilt each holding about its own origin. A shift shared across its
+    // width keeps the furrow and the cut of the parcel in the same frame.
+    let turn=.41*(landscape_random(owner+73u)-.5);
+    let offset=(reach-estate.x-.5)*width*4.8;
+    let cross_distance=local.y-turn*offset+step*(.11*drift+.15*lane);
+    let across=cross_distance/step+landscape_random(owner);
     let strip=field_division(across,step,owner,drift*2.,.34);
-    let row=district+bitcast<u32>(i32(strip.x))*12517u;
+    let row=owner+bitcast<u32>(i32(strip.x))*12517u;
     let span=step*mix(.82,2.10,landscape_random(row+790u));
-    let along=local.x/span+landscape_random(row)+.09*drift+.14*lane;
-    let lot=field_division(along,span,row+643u,across-strip.x-.5,.24);
+    let lateral=across-strip.x-.5;
+    let along=(local.x+turn*lateral*step)/span+landscape_random(row)+.09*drift+.14*lane;
+    let lot=field_division(along,span,row+643u,lateral,.24);
     let plot=row+bitcast<u32>(i32(lot.x))*24133u;
-    let interior=smoothstep(0.,1.14*mpp,min(estate.y,min(strip.y,lot.y)));
-    let seam=smoothstep(0.,.0012*mpp,second-nearest);
-    let ripeness=.32*landscape_random(plot+111u)+.23*landscape_random(district+99u)
-        +.23*landscape_random(owner+31u)+.22*landscape_random(row+439u)+.13*bend;
+    let interior=smoothstep(0.,1.18*mpp,min(strip.y,lot.y));
+    let seam=smoothstep(0.,.0012*mpp,second-nearest)*smoothstep(0.,1.8*mpp,estate.y);
+    let plot_load=landscape_random(plot+111u);
+    let holding=landscape_random(owner+31u);
+    let strip_load=landscape_random(row+439u);
+    let ripeness=.28*plot_load+.15*landscape_random(district+99u)
+        +.27*holding+.30*strip_load+.11*bend;
     var tint=mix(vec3f(.201,.388,.171),vec3f(.548,.656,.282),smoothstep(.12,.62,ripeness));
     tint=mix(tint,vec3f(.919,.706,.291),smoothstep(.54,.81,ripeness));
     let fallow=smoothstep(.78,.96,landscape_random(plot+57u)+.09*drift);
     tint=mix(tint,vec3f(.743,.568,.384),fallow);
-    let verge=mix(season,vec3f(.346,.453,.219),.58);
-    // The long strokes bend with the existing strips. Fade the shorter
-    // strokes by their physical width before the parcel as a whole fades.
-    let spacing=clamp(step*.34,103.,193.);
-    let row_offset=step*(.16*drift+.21*lane);
-    let furrow=ground_field(vec3f(local.x/(width+253.),(local.y+row_offset)/spacing,bend*1.4));
+    // Keep a shared soil colour between adjacent plots. Let the broader
+    // strips carry the wash after individual furrows become subpixel.
+    let spacing=clamp(step*(.31+.29*strip_load),107.,248.);
+    let furrow=ground_field(vec3f(local.x/(span+253.),cross_distance/spacing,bend*1.4));
     let resolved=smoothstep(1.65,5.4,min(step,span)/mpp);
-    let brush=smoothstep(1.42,3.75,spacing/mpp)*interior*resolved;
-    let stroke=smoothstep(-.43,.38,furrow+.26*drift)-.42;
-    let cross_row=vec2f(-axis.y,axis.x);
+    let brush=smoothstep(1.75,4.5,spacing/mpp)*interior*resolved*(1.-.75*fallow);
+    let cross_row=vec2f(-axis.y,axis.x)-axis*turn;
     let rim=clamp(-dot(slope,cross_row)*dot(cross_row,LANDSCAPE_SUN.xy)*9.,-.35,.35);
     let broken=smoothstep(-.33,.39,lane+.53*bend+.26*drift);
-    let bed=mix(season,verge,.29+.24*lane)+vec3f(.09,.076,.039)*bend;
-    var crop=mix(bed,tint,(.13+.40*broken)*mix(.44,1.,resolved))
-        +vec3f(.103,.081,.039)*brush*stroke*(1.+rim);
+    let bed=mix(season,vec3f(.346,.453,.219),.12+.10*lane)+vec3f(.068,.059,.033)*bend;
+    let strip_light=(strip_load-.5)*(.61+.39*holding)+rim;
+    let coat=mix(bed,tint,(.19+.32*broken)*mix(.31,1.,resolved));
+    var crop=coat+vec3f(.063,.059,.039)*strip_light*resolved
+        +vec3f(.061,.049,.029)*brush*furrow*(1.+rim);
     if view.settings.w<.5 {
-        // Taper the loaded edge along a strip, inside the existing lot.
-        let heel=smoothstep(.02,.32,stroke)*(1.-smoothstep(.32,.57,stroke));
-        let light=heel*(.33+broken+rim)-.35*smoothstep(.04,.40,-stroke);
-        crop+=vec3f(.087,.074,.043)*brush*light;
+        // Drag pigment from one side of a selected lot. A monotone face
+        // avoids drawing both contours of every bright band in the scan.
+        let side=select(-1.,1.,turn>.0);
+        let face=smoothstep(-.42,.47,side*lateral+.22*furrow)-.5;
+        let pull=smoothstep(.24,.81,.53*plot_load+.47*strip_load+.25*lane);
+        crop+=vec3f(.108,.082,.046)*brush*pull*(face+.43*furrow+rim);
     }
-    return mix(bed,crop,(.67+.33*interior)*(.35+.65*seam))
-        *(1.+.094*drift-(.037-.063*rim)*(1.-interior)*resolved);
+    return mix(bed,crop,(.76+.24*interior)*(.22+.78*seam))*(1.+.058*drift);
 }
 
 // Dual of the triangular lattice. Each vertex owns a hexagonal region.
@@ -1572,7 +1581,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         substrate=mix(substrate,granite,outcrop*.69);
     }
     if farm>.001 {
-        let tilled=field_parcels(ll,world,drift,mpp,pasture,slope);
+        let tilled=field_parcels(ll,world,drift,mpp,mix(pasture,loam,.51),slope);
         let group=smoothstep(-.59,.21,.56*drift+sweep+.41*country);
         substrate=mix(substrate,mix(loam,tilled,.22+.64*group),.90*farm);
     }
@@ -1636,14 +1645,30 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Join the two surfaces after the fine-grained pass. Keep mapped
     // stands, their positions and the historical land-use weights intact.
     let transition=plain*smoothstep(.008,.32,land.urban)*(1.-.63*farm);
+    // Where the built and field masks taper together, keep the valley
+    // floor continuous underneath. A mixed texel should not leave a
+    // dark moat of woodland between dry loam and the last tilled strip.
+    var floor_blend=transition;
+    var floor_tone=loam;
+    if land.urban>.001 && plain*close*residency>.001 && max(snow,ice)<.17 {
+        let dry_floor=residency*close*plain*(1.-polar)*(1.-smoothstep(.01,.17,max(snow,ice)))
+            *(1.-smoothstep(.11,.62,land.forest+land.damp+land.bare));
+        let margin_floor=smoothstep(.001,.09,land.urban)*(1.-.63*farm);
+        floor_blend=max(transition,.84*dry_floor*margin_floor);
+        let damp_soil=smoothstep(.06,.78,.45*wet+.29*low_green+.41*hollow-.31*aspect);
+        let till_light=.65*drift+.44*sweep+.26*country+.61*sunward;
+        let granules=select(.066*fine+.037*grit+.31*scan_light,.037*fine,oil);
+        floor_tone+=dry_floor*(vec3f(.089,.063,.033)*till_light
+            +vec3f(.094,.035,-.018)*(.52-damp_soil)+loam*granules);
+    }
     let valley_snow=frost_tone+vec3f(.088,.073,.047)*sweep_light;
     // A thin winter cover should carry the valley's broad light through
     // isolated forest and built pixels. Keep the mapped undergrowth and
     // the alpine snowline; only reduce the colour jump on low ground.
     let low_snow=plain*(1.-smoothstep(465.,1230.,h))*smoothstep(.08,.78,snow)*(1.-sheet);
     let blanket=mix(vec3f(.739,.804,.821),valley_snow,.52+.28*sweep);
-    let covered=mix(loam,valley_snow,snow);
-    material=mix(material,covered,.91*transition*(1.-.69*low_snow));
+    let covered=mix(floor_tone,valley_snow,snow);
+    material=mix(material,covered,.91*floor_blend*(1.-.69*low_snow));
     material=mix(material,blanket,.54*low_snow);
     let alpine=close*smoothstep(1400.,3400.,h);
     let sharp=alpine*smoothstep(.015,.54,abs(ridge));
