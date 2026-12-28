@@ -4283,13 +4283,29 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             let bank=smoothstep(-.35,.37,weather.w);
             let thick=smoothstep(.07,.91,weather.y);
             let height=clamp(.44*weather.z+.24*bank+.32*thick,0.,1.);
-            let shoulder_light=weather.x*(1.-thick)*weather.z;
             // Low sunlight reaches the crowns before the lower folds.
             let high_sun=smoothstep(.0,.55,incidence);
-            let under=mix(vec3f(.054,.11,.203),vec3f(.408,.535,.659),day*(.57+.43*high_sun));
-            let top=mix(vec3f(.171,.273,.415),vec3f(.921,.932,.916),day*(.72+.28*high_sun));
-            let body=mix(under,top,smoothstep(.12,.96,height));
-            let crown=smoothstep(.32,.91,height);
+            var shade_tint=vec3f(.409,.539,.681);
+            var sun_tint=vec3f(.925,.946,.966);
+            var face=smoothstep(.11,1.,height);
+            var shoulder_light=weather.x*(1.-thick)*weather.z;
+            if view.settings.w<.5 {
+                // Follow the long fold across adjacent billows. Let the
+                // middle plane run on between broken sunlit tips. Broaden
+                // the transitions as the strokes approach pixel size.
+                let load=clamp(.25+.34*weather.w+.26*thick+.18*weather.z,0.,1.);
+                let blur=.08*rolloff;
+                let plane=smoothstep(.30-blur,.51+blur,load);
+                let tip=smoothstep(.63-blur,.79+blur,load);
+                face=.46*plane+.42*tip+.12*weather.z;
+                shoulder_light*=plane*smoothstep(.34,.74,weather.z+.13*bank);
+                shade_tint=vec3f(.324,.448,.583);
+                sun_tint=vec3f(.993,.946,.838);
+            }
+            let under=mix(vec3f(.054,.11,.203),shade_tint,day*(.57+.43*high_sun));
+            let top=mix(vec3f(.171,.273,.415),sun_tint,day*(.72+.28*high_sun));
+            let body=mix(under,top,face);
+            let crown=smoothstep(.32,.91,.64*height+.36*face);
             let rim=crown*(.54+.46*thick)+.17*shoulder_light;
             let light=body+vec3f(.082,.076,.062)*shoulder_light*day
                 +vec3f(.342,.149,.038)*dusk*rim;
