@@ -140,7 +140,22 @@ fn solar_ground(ink:vec3f, normal:vec3f, water:f32)->vec3f {
         let night=(1.-smoothstep(-.55,-.19,incidence))*smoothstep(.08,.44,normal.z);
         land*=1.+.40*contrast*night*(1.-smoothstep(0.,.50,water));
     }
-    return lit*mix(vec3f(1.),mix(land,sea,water),distant);
+    let ground=lit*mix(vec3f(1.),mix(land,sea,water),distant);
+    if water<=0. && incidence>.12 && view.map_style.y>.5
+        && view.road_layer.x==0u && view.chart_origin.w==0. {
+        // Reserve headroom beneath the cloud pass on sunlit, pale ground.
+        // Select the neutral or cool substrate before the warm solar wash.
+        // A shared reduction preserves its hue and the folds in the page.
+        let pale=smoothstep(.60,.85,min(ink.r,min(ink.g,ink.b)))
+            *(1.-smoothstep(.036,.13,ink.r-ink.b));
+        let peak=max(ground.r,max(ground.g,ground.b));
+        // Start beyond the last QWG bank / shelf reconstruction.
+        let orbit=(1.-view.viewport.w)*smoothstep(4200.,11000.,view.viewport.z*EARTH);
+        let reduction=.086+.49*max(0.,peak-.93);
+        let reserve=orbit*smoothstep(.12,.36,incidence)*pale*reduction;
+        return ground*(1.-reserve/max(.60,peak));
+    }
+    return ground;
 }
 
 struct MapThemeParams {
@@ -4757,7 +4772,16 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     let groups=ground_field(world.zxy*(EARTH/510.));
     let glints=ground_field(world.yzx*(EARTH/112.));
     let pools=(.025+.074*density)*smoothstep(-.16,.34,groups);
-    let fleck=smoothstep(.45,.65,glints+.38*groups+.15*density);
+    var fleck=smoothstep(.45,.65,glints+.38*groups+.15*density);
+    if view.settings.y<.5 && view.map_style.y>.5 && view.chart_origin.w==0.
+        && view.road_layer.x==0u && mpp<94. {
+        // A dense district can saturate the whole fleck. Let the 112 m
+        // field pick its bright centre, retaining a dim amber skirt within
+        // the same footprint. Merge them before the windows fade to pools.
+        let core=smoothstep(.40,.78,glints+.16*groups+.085*density);
+        let resolved=1.-smoothstep(30.,94.,mpp);
+        fleck*=1.-.81*resolved*(1.-core);
+    }
     let windows=(.25+.31*density)*fleck*(1.-smoothstep(46.,136.,mpp));
     let amount=smoothstep(.08,.84,block.x)*(pools+windows)*(1.-smoothstep(138.,245.,mpp));
     return vec2f(amount,clamp(.48*density+.38*fleck+.31*groups,0.,1.));
