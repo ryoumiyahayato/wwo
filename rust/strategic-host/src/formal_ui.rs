@@ -808,6 +808,19 @@ pub(crate) fn volume_track([x,y,w,h]:[f32;4])->[f32;4] {
 fn diamond(m:&mut Mesh,[x,y]:[f32;2],r:f32,color:[u8;4]) {
     m.shape(&[[x-r,y],[x,y-r],[x+r,y],[x,y+r]],color);
 }
+// Thin glaze over the common atlas art. Keep the engraved highlights and
+// silhouettes, using the current finish on the face and a solid inset rim.
+fn instrument_finish(hover: bool) -> ([u8;4], [u8;4], [u8;4]) {
+    use crate::skin1900::{alpha,Style};
+    let p=palette();
+    let (face, rim)=match p.style {
+        Style::Staff => (alpha(p.accent,82),p.gold),
+        Style::Walnut => (alpha(p.raised,120),p.edge),
+        Style::Enamel => (alpha(p.accent,83),p.muted),
+    };
+    if hover { (alpha(p.accent,102),p.accent,p.ivory) }
+    else { (face,p.accent,rim) }
+}
 fn knob(m:&mut Mesh,[x,y]:[f32;2],r:f32,color:[u8;4]) {
     let points: [[f32;2];24]=std::array::from_fn(|i|{
         let (s,c)=(std::f32::consts::TAU*i as f32/24.).sin_cos();
@@ -895,6 +908,14 @@ impl Display<'_> {
         let highlight=p.gold;
         let ivory=p.ivory;
         self.skin.tinted_sprite(art,"clock",[w-radius,0.,radius,radius],p.ivory);
+        let active=self.hud.clock_drag.is_some() || (self.hud.menu==Menu::None
+            && clock_hit(self.cursor,self.size[0],self.session,self.hud.mechanical.angle));
+        let (wash,band,rim)=instrument_finish(active);
+        // The pivot is at the viewport corner. Leave the engraved ticks clear.
+        knob(clock,pivot,radius*0.80,wash);
+        let quarter=std::f32::consts::FRAC_PI_2;
+        arc(clock,pivot,radius-3.,quarter,quarter*2.,if active {4.} else {3.},band);
+        arc(clock,pivot,radius-1.,quarter,quarter*2.,1.2,rim);
         let radial=|angle:f32,r:f32,t:f32|{
             let (dy,dx)=angle.to_radians().sin_cos();
             [w+dx*r-dy*t,dy*r+dx*t]
@@ -1015,10 +1036,15 @@ impl Display<'_> {
           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
             let hover=portrait_action_hit(i,h,self.cursor);
-            knob(panels,[cx,cy],20.,if hover {palette().gold} else {palette().edge});
-            knob(panels,[cx,cy],18.5,palette().raised);
+            let (wash,band,rim)=instrument_finish(hover);
+            knob(panels,[cx,cy],21.,rim);
+            knob(panels,[cx,cy],20.,band);
             let tint=if hover {[255;4]} else {palette().ivory};
             visual.tinted_sprite(art,key,portrait_action_sprite(i,h),tint);
+            knob(clock,[cx,cy],15.,wash);
+            if hover {
+                arc(clock,[cx,cy],19.,0.,std::f32::consts::TAU,1.7,rim);
+            }
             Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i));
             if hover {
                 let label = match label {
@@ -1045,9 +1071,15 @@ impl Display<'_> {
         let center=((116.+20.+h-120.)*0.5).max(190.);
         if !observer && !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
             let handle=[w-36.,center-61.,36.,122.];
+            let hover=self.hud.menu==Menu::None && crate::lobby::contains(handle,self.cursor);
+            let (wash,band,rim)=instrument_finish(hover);
             panels.shape(&[[w,center-61.],[w,center+61.],[w-32.,center+41.],[w-36.,center],
-                [w-32.,center-41.]],palette().raised);
-            visual.tinted_sprite(art,"messages",handle,palette().ivory);
+                [w-32.,center-41.]],band);
+            visual.tinted_sprite(art,"messages",handle,if hover {[255;4]} else {palette().ivory});
+            clock.shape(&[[w-7.,center-44.],[w-7.,center+44.],[w-28.,center+32.],
+                [w-28.,center-32.]],wash);
+            clock.rect(w-5.,center-47.,3.,94.,band);
+            clock.rect(w-2.,center-47.,if hover {2.} else {1.},94.,rim);
             Self::hit(hits,handle,Command::Messages);
         }
         let target=self.camera.mpp*crate::camera::SCALE_TARGET_PIXELS;
