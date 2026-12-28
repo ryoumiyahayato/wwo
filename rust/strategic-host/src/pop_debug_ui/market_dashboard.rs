@@ -345,14 +345,14 @@ impl Panel {
                     let n=peaks.count()+1;
                     let label=if n==1 {ui.word(("已报日成交额最高","Highest reported daily turnover")).to_owned()}
                         else {format!("{} {n} {}",ui.word(("并列最高","Top tie")),ui.word(("种","goods")))};
-                    format!("{label}   {}   {high:.2} Fr",g.name[en as usize])
+                    format!("{label}   {}   {} Fr",g.name[en as usize],displayed_amount(Some(high)))
                 } else if goods.iter().any(|g|g.amount.is_some()) {
                     ui.word(("已报商品成交额均为零","All reported turnover is zero")).to_owned()
                 } else {
                     ui.word(("暂无当日成交额记录","No daily turnover reported")).to_owned()
                 };
                 ui.market_note(&key,[x+3.,y+83.,w*0.59-5.,20.],palette().gold);
-                ui.fitted_right(ui.word(("金色为最高 · 蓝色为下降 · 灰点为缺测","Gold high · Blue decline · Gray unavailable")),
+                ui.fitted_right(ui.word(("金色最高 · 蓝色下降 · 菱形小额 · 灰点缺测","Gold peak · Blue decline · Diamond tiny · Gray missing")),
                     [x+w*0.59,y+83.,w*0.41-4.,20.],palette().muted);
                 if ph<35. {return;}
                 ui.fill.rect(px,py,pw,ph,palette().shade);
@@ -362,47 +362,65 @@ impl Panel {
                     let part=i as f32/ticks.max(1) as f32;
                     let top=py+ph-usable*part;
                     let amount=high*f64::from(part);
-                    let label=if i==0 {"0 Fr".to_owned()} else if amount<1. {format!("{amount:.4} Fr")} else {format!("{amount:.2} Fr")};
+                    let label=if i==0 {"0 Fr".to_owned()} else {format!("{} Fr",displayed_amount(Some(amount)))};
                     ui.fill.rect(px-3.,top,pw+3.,1.,palette().line);
                     ui.fitted_right(&label,[x,top-9.,px-x-7.,19.],palette().muted);
                 }
                 for (i,g) in goods.iter().enumerate() {
                     let left=px+i as f32*step;
-                    if hot==Some(i) {ui.fill.rect(left,plot[1],step,plot[3],palette().raised);}
+                    let cx=left+step*0.5;
+                    let bottom=py+ph;
+                    if hot==Some(i) {
+                        ui.fill.shape(&[[cx,bottom+1.],[cx+4.,bottom+6.],[cx-4.,bottom+6.]],palette().ivory);
+                    }
                     if let Some(v)=g.amount {
                         let bar=if high>0. {(v/high) as f32*usable}else{0.};
                         let color=if v==high{palette().gold}else if g.previous.is_some_and(|old|v<old){BLUE}else{TEAL};
-                        if bar>0. {ui.fill.rect(left+1.,y+h-29.-bar,(step-2.).max(1.),bar,color);}
+                        if v>0. && bar<2. {
+                            let r=(step*0.42).min(3.);
+                            ui.fill.shape(&[[cx,bottom-7.],[cx+r,bottom-4.],[cx,bottom-1.],[cx-r,bottom-4.]],color);
+                        } else if bar>0. {ui.fill.rect(left+1.,bottom-bar,(step-2.).max(1.),bar,color);}
                     } else {
-                        ui.fill.rect(left+1.,y+h-33.,(step-2.).max(1.),3.,MUTED);
+                        ui.fill.rect(cx-1.5,bottom-4.,3.,3.,MUTED);
                     }
                 }
                 // Reserve the peak caption before placing the sparse axis labels.
                 // Keep every tick at the same centre as its clickable column.
                 let mut captions=Vec::<(f32,f32)>::new();
-                for peak in [true,false] {
+                for priority in 0..3 {
                     for (i,g) in goods.iter().enumerate() {
-                        if (high>0. && g.amount==Some(high))!=peak || (!peak && i%8!=0) {continue;}
+                        let peak=high>0. && g.amount==Some(high);
+                        let active=hot==Some(i);
+                        let rank=if active {0} else if peak {1} else if i%8==0 {2} else {continue;};
+                        if rank!=priority {continue;}
                         let cx=px+(i as f32+0.5)*step;
                         let name=&g.name[en as usize];
                         let width=(skin.width(name,0)+5.).min(154.).min(pw);
                         let left=(cx-width*0.5).clamp(px,px+(pw-width).max(0.));
                         let right=left+width;
-                        let ink=if peak {palette().gold} else {palette().muted};
+                        let ink=if peak {palette().gold} else if active {palette().ivory} else {palette().muted};
                         if captions.iter().any(|&(l,r)|left<r+9. && right+9.>l) {continue;}
                         captions.push((left,right));
                         let line=if peak {3.} else {1.};
-                        ui.fill.rect(cx-line*0.5,y+h-28.,line,5.,ink);
+                        if !active {ui.fill.rect(cx-line*0.5,y+h-28.,line,5.,ink);}
                         ui.market_note(name,[left,y+h-23.,width,20.],ink);
                     }
                 }
                 if let (Some(p),Some(g))=(cursor,hot.and_then(|i|goods.get(i))) {
                     let share=g.amount.zip(sum).map_or_else(||"—".into(),|(v,t)|pct(v,t));
+                    let missing=ui.word(("缺测","Unavailable"));
+                    let units=|v:Option<f64>|v.map_or_else(||missing.to_owned(),|n|format!("{} {}",quantity(n),g.unit));
+                    let amount=g.amount.map_or_else(||missing.to_owned(),|n|format!("{} Fr  ·  {share}",displayed_amount(Some(n))));
+                    let change=match (g.amount,g.previous) {
+                        (None,_)=>ui.word(("缺本期成交额","Current value unavailable")).to_owned(),
+                        (_,None)=>ui.word(("无上期成交额","No previous value")).to_owned(),
+                        (Some(a),Some(b))=>format!("{} Fr",displayed_amount(Some(a-b))),
+                    };
                     tooltip(ui,table,p,&[g.name[en as usize].clone(),
-                        format!("{} {} {}",ui.word(("日成交量","Volume")),value(g.volume),g.unit),
-                        format!("{} {} Fr  ·  {share}",ui.word(("成交额","Turnover")),displayed_amount(g.amount)),
-                        format!("{} {} Fr",ui.word(("日变动","Day change")),displayed_amount(g.amount.zip(g.previous).map(|(a,b)|a-b))),
-                        format!("{} {} {}",ui.word(("仓储损耗","Storage loss")),value(g.loss),g.unit)]);
+                        format!("{} {}",ui.word(("日成交量","Volume")),units(g.volume)),
+                        format!("{} {amount}",ui.word(("成交额","Turnover"))),
+                        format!("{} {change}",ui.word(("日变动","Day change"))),
+                        format!("{} {}",ui.word(("仓储损耗","Storage loss")),units(g.loss))]);
                 }
             }
             MarketSection::Freight=>{
@@ -482,7 +500,8 @@ impl Panel {
                     let q=goods.get(good);
                     let mut detail=vec![name.clone()];
                     if let Some(q)=q {
-                        detail.push(wwo_map_lab::display_currency::currency(polity).localized(q.price_centimes,en));
+                        let quote=wwo_map_lab::display_currency::currency(polity).localized(q.price_centimes,en);
+                        detail.push(format!("{} {quote}/{unit}",ui.word(("行情价","Quote"))));
                         detail.push(format!("{} {} {unit}",ui.word(("库存","Stock")),quantity(q.inventory)));
                         detail.push(format!("{} {}  ·  {} {} {unit}",ui.word(("产量","Output")),quantity(q.produced),ui.word(("需求","Demand")),quantity(q.demanded)));
                     }

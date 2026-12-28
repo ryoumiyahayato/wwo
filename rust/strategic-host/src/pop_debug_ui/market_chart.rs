@@ -204,6 +204,7 @@ struct Quote {
 pub(super) struct Chart {
     reveal_product: bool,
     revealed_scroll: Cell<Option<usize>>,
+    last_list: Cell<Option<(usize, usize, bool)>>,
     scope: Scope,
     sort: Sort,
     descending: bool,
@@ -375,6 +376,13 @@ struct Layout {
 }
 
 impl Layout {
+    // Reserve a separate line for the price basis; input uses this same chart origin.
+    fn chart(&self) -> [f32; 4] {
+        let [x, y, w, h] = self.plot;
+        let extra = if h >= 200. { 23. } else { 0. };
+        [x, y + extra, w, h - extra]
+    }
+
     fn new([x, y, w, h]: [f32; 4]) -> Self {
         let left = (w * 0.40).floor();
         let right = x + left + 12.;
@@ -437,6 +445,7 @@ impl Panel {
 
     fn open_scope(&mut self, scope: Scope) {
         self.market.chart.scope = scope;
+        self.market.chart.reveal_product = true;
         self.market.chart.rows.take();
         self.market.chart.reset_window();
         self.market.section = MarketSection::Goods;
@@ -495,6 +504,7 @@ impl Panel {
                 if let Some(i) = row_at(table, p, self.scroll, goods.len()) {
                     if let Ok(product) = market.products.binary_search(&goods[i].id) {
                         market.product = product;
+                        chart.reveal_product = true;
                         market.section = MarketSection::Goods;
                         self.scroll = 0;
                         self.apply_market_scope();
@@ -504,7 +514,11 @@ impl Panel {
             MarketSection::Goods => {
                 let layout = Layout::new(area);
                 if let Some(i) = layout.tools.iter().position(|&rect| inside(rect, p)) {
-                    if i == 0 { self.show_world(); return; }
+                    if i == 0 {
+                        self.show_world();
+                        self.market.chart.reveal_product = true;
+                        return;
+                    }
                     market.section = [MarketSection::Goods, MarketSection::Domestic,
                         MarketSection::Local, MarketSection::Ranking][i];
                     self.scroll = 0;
@@ -524,6 +538,7 @@ impl Panel {
                     chart.descending = if chart.sort == key { !chart.descending } else { key != Sort::Name };
                     chart.sort = key;
                     chart.rows.take();
+                    chart.reveal_product = true;
                     self.scroll = 0;
                     return;
                 }
@@ -544,7 +559,7 @@ impl Panel {
                     } else { (bars.len() - range.end).saturating_sub(stride) };
                     chart.selected_day = None;
                 } else {
-                    let [x, y, w, h] = layout.plot;
+                    let [x, y, w, h] = layout.chart();
                     if inside([x + 6., y + 50., w - 90., h - 50.], p) {
                         let i = ((p[0] as f32 - x - 6.) / (w - 90.) * range.len() as f32) as usize;
                         chart.selected_day = bars[range].get(i).map(|b| b.start);
@@ -584,13 +599,17 @@ impl Panel {
         let [x, y, w, h] = layout.list;
         let visible = ((h - ROW_H) / ROW_H).floor() as usize;
         let limit = rows.len().saturating_sub(visible);
-        let first = if chart.reveal_product {
-            let first = chart.revealed_scroll.get().unwrap_or_else(|| rows.iter()
-                .position(|r| r.product == market.product)
-                .map_or(0, |i| i.saturating_sub(visible / 2))).min(limit);
+        let selected = rows.iter().position(|r| r.product == market.product);
+        let resized = chart.last_list.get().is_some_and(|(first, count, details)| {
+            details != self.details_open || (visible < count && selected.is_some_and(|i|
+                (first..first + count).contains(&i) && i >= first + visible))
+        });
+        let first = if chart.reveal_product || resized {
+            let first = selected.map_or(0, |i| i.saturating_sub(visible / 2)).min(limit);
             chart.revealed_scroll.set(Some(first));
             first
-        } else { self.scroll.min(limit) };
+        } else { chart.revealed_scroll.get().unwrap_or(self.scroll).min(limit) };
+        chart.last_list.set(Some((first, visible, self.details_open)));
         self.max_scroll.set(limit);
         let labels = [
             format!("{} {}", ui.word(("商品", "Name")), rows.len()),
@@ -602,20 +621,26 @@ impl Panel {
             ui.row(&labels, &COLUMNS, [x, y, w - 7., ROW_H], true);
         } else {
             let basis = if matches!(chart.scope, Scope::World) {
-                ("全球行情价（按服务人口加权）较目录基价", "Population-weighted quote vs catalogue")
+                ("服务人口加权行情较目录基价", "Pop.-weighted quote vs catalogue")
             } else {
                 ("行情价较目录基价", "Quote vs catalogue")
             };
-            ui.market_note(ui.word(basis),[x,y+3.,w-7.,ROW_H],theme.gold);
+            let order = match chart.sort {
+                Sort::Name => ui.word(("品名","Name")),
+                Sort::Move => ui.word(("涨跌幅","Change")),
+                Sort::Gap => ui.word(("缺口","Gap")),
+            };
+            let span = (ui.skin.width(order, 0) + 8.).min(w * 0.27);
+            ui.market_note(ui.word(basis),[x,y+3.,w-span-28.,ROW_H],theme.gold);
+            ui.fitted_right(order,[x+w-span-23.,y+3.,span,ROW_H],theme.muted);
         }
         let column = match chart.sort { Sort::Name => 0, Sort::Move => 2, Sort::Gap => 3 };
-        let arrow_x = if column==0 {x+(w-7.)*COLUMNS[0]-10.}
+        let arrow_x = if !self.details_open { x+w-14. }
+            else if column==0 {x+(w-7.)*COLUMNS[0]-10.}
             else {x+(w-7.)*COLUMNS[..column].iter().sum::<f32>()+7.};
         let arrow_y = y + ROW_H * 0.5;
         let d = if chart.descending { 3. } else { -3. };
-        if self.details_open {
-            ui.fill.shape(&[[arrow_x - 4., arrow_y - d], [arrow_x + 4., arrow_y - d], [arrow_x, arrow_y + d]], theme.gold);
-        }
+        ui.fill.shape(&[[arrow_x - 4., arrow_y - d], [arrow_x + 4., arrow_y - d], [arrow_x, arrow_y + d]], theme.gold);
         let scale=rows.iter().map(|r|r.change.unsigned_abs()).max().unwrap_or(0).max(1) as f32;
         let mut tip=None;
         for (i, row) in rows.iter().skip(first).take(visible).enumerate() {
@@ -651,7 +676,7 @@ impl Panel {
             ui.fill.rect(x + w - 4., y + ROW_H, 3., track, theme.line);
             ui.fill.rect(x + w - 4., y + ROW_H + (track - thumb) * first as f32 / limit as f32, 3., thumb, theme.gold);
         }
-        let Some(row) = rows.iter().find(|r| r.product == market.product) else { return; };
+        let Some(row) = selected.map(|i| &rows[i]) else { return; };
         let id = &market.products[row.product];
         let economy = world.macro_economy();
         let unit = economy.commodity_info(id).map_or("", |v| v.2);
@@ -663,7 +688,10 @@ impl Panel {
         ui.button((">", ">"), layout.arrows[1], window.end < bars.len());
         let [x, y, w, h] = layout.plot;
         let days=&bars[window.clone()];
-        let turnover = |amount: Option<f64>| displayed_amount(amount.map(|n| money.average(n)));
+        let missing = ui.word(("缺测","Unavailable"));
+        let turnover = |amount: Option<f64>| amount.map_or_else(
+            || missing.to_owned(),
+            |n| format!("{} {denomination}", displayed_amount(Some(money.average(n)))));
         if compact_quotes(area) {
             let mut lines = vec![format!("{} · {} · {} {} {denomination}/{unit}",
                 chart.scope.label(world, ui.skin.english()), row.name,
@@ -682,7 +710,7 @@ impl Panel {
                     ui.word(("缺成交额 · 均价未知","Missing turnover · VWAP unknown")).to_owned()
                 };
                 lines.push(format!("{date} · {reading}"));
-                lines.push(format!("{} {} {unit} · {} {} {denomination}",
+                lines.push(format!("{} {} {unit} · {} {}",
                     ui.word(("成交量","Volume")), price(c.volume), ui.word(("成交额","Turnover")), turnover(c.turnover)));
                 if let (false, Some(b)) = (aggregate, c.bar) {
                     lines.push(format!("{} {} / {} / {}", ui.word(("开高低","O/H/L")),
@@ -707,17 +735,27 @@ impl Panel {
         } else if aggregate {
             ui.word(("成交量加权均价 VWAP", "Volume-weighted price (VWAP)"))
         } else { "OHLC" };
-        let title = format!("{basis}  ·  {}  ·  {}  ·  {} / {}    {} {}",
-            chart.scope.label(world, ui.skin.english()), row.name, denomination, unit,
-            ui.word(("目录基价", "Base")), money.number(row.base));
-        ui.market_note(&title, [x, y + 3., w, 21.], theme.gold);
+        let name = format!("{}  ·  {}  ·  {denomination}/{unit}",
+            row.name, chart.scope.label(world, ui.skin.english()));
+        let base = format!("{} {}", ui.word(("目录基价", "Base")), money.number(row.base));
+        let plot = layout.chart();
+        if plot[1] > y {
+            ui.market_note(&name, [x, y + 3., w, 21.], theme.gold);
+            let span = (ui.skin.width(&base, 0) + 8.).min(w * 0.4);
+            ui.market_note(basis, [x, y + 26., w - span - 5., 21.], theme.muted);
+            ui.fitted_right(&base, [x + w - span, y + 26., span, 21.], theme.muted);
+        } else {
+            let kind = if aggregate { "VWAP" } else { "OHLC" };
+            ui.market_note(&format!("{name} · {kind} · {base}"), [x, y + 3., w, 21.], theme.gold);
+        }
+        let [x, y, w, h] = plot;
         if bars.is_empty() || bars[window.clone()].iter().all(|c|c.volume==0.) {
             let quote=price(money.average(row.price));
             let detail=format!("{} {quote} {denomination}/{unit}   ·   {} {:+.2}%   ·   {} —",
                 ui.word(("行情","Quote")),ui.word(("较基价","vs base")),row.change as f64/100.,if aggregate {"VWAP"} else {"OHLC"});
             ui.market_note(&detail,[x,y+26.,w,21.],theme.ivory);
         }
-        draw_candles(ui, layout.plot, days, chart.selected_day, unit, aggregate && chart.period == Period::Day, money);
+        draw_candles(ui, plot, days, chart.selected_day, unit, aggregate && chart.period == Period::Day, money);
         if let Some(p)=self.chart_cursor.filter(|&p|inside([x+6.,y+53.,w-90.,h-77.],p)) {
             let index=((p[0] as f32-x-6.)/(w-90.)*days.len() as f32) as usize;
             if let Some(c)=days.get(index) {
@@ -728,12 +766,24 @@ impl Panel {
                 let close=|bar:&Candle|bar.vwap.or_else(||bar.bar.map(|b|b.close));
                 let change=close(c).zip(previous.and_then(close)).map(|(a,b)|a-b);
                 let mut lines=vec![date,format!("{} {} {unit}",ui.word(("成交量","Volume")),price(c.volume)),
-                    format!("{} {} {denomination}",ui.word(("成交额","Value")),turnover(c.turnover)),
+                    format!("{} {}",ui.word(("成交额","Value")),turnover(c.turnover)),
                     format!("{} {}   ·   {} {}",if aggregate {"VWAP"}else{ui.word(("收","C"))},value(close(c)),ui.word(("变动","Change")),value(change))];
                 if !aggregate {
                     if let Some(b)=c.bar {lines.push(format!("{} {} / {} / {}",ui.word(("开高低","O/H/L")),value(Some(b.open)),value(Some(b.high)),value(Some(b.low))));}
                 }
-                let card = if h-77. >= 20.*lines.len() as f32 + 10. {
+                let card = if days.len() == 1 && layout.list[3] >= 108. {
+                    // Keep the only price point visible and avoid the selected row when possible.
+                    let [lx, ly, lw, lh] = layout.list;
+                    let top = (selected.unwrap_or_default().saturating_sub(first) + 1) as f32 * ROW_H;
+                    let need = 23. * lines.len() as f32 + 10.;
+                    if top <= lh && top - ROW_H >= need {
+                        [lx, ly + ROW_H, lw - 7., top - ROW_H]
+                    } else if lh - top - ROW_H >= need {
+                        [lx, ly + top + ROW_H, lw - 7., lh - top - ROW_H]
+                    } else {
+                        [lx, ly, lw - 7., lh]
+                    }
+                } else if h-77. >= 20.*lines.len() as f32 + 10. {
                     [x+6., y+53., w-90., h-77.]
                 } else {
                     [area[0], y, layout.list[2]-7., h]
@@ -753,7 +803,12 @@ pub(super) fn displayed_amount(amount: Option<f64>) -> String {
         Some(n) if n != 0. && n.abs() < 0.0001 =>
             (if n < 0. { ">-0.0001" } else { "<0.0001" }).into(),
         Some(n) if n != 0. && n.abs() < 0.1 => format!("{n:.4}"),
-        Some(n) => format!("{n:.2}"),
+        Some(n) => {
+            let raw = format!("{:.2}", n.abs());
+            let Some((whole, decimals)) = raw.split_once('.') else { return format!("{n:.2}"); };
+            let sign = if n < 0. { "-" } else { "" };
+            format!("{sign}{}.{decimals}", grouped_digits(whole))
+        },
     }
 }
 
@@ -806,6 +861,13 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     let mut prices = candles.iter().enumerate().filter_map(|(i, c)| c.vwap.map(|v| (i, v)));
     let single = prices.next().filter(|_| vwap_line && prices.next().is_none());
     let detail = match (current.bar, current.vwap) {
+        (_, Some(_)) if single.is_some() && candles.len() == 1 && split - top >= 62. => {
+            let denomination = if ui.skin.english() { money.symbol } else { money.name };
+            let amount = current.turnover.map_or_else(||ui.word(("缺测","Unavailable")).to_owned(),
+                |n|format!("{} {denomination}",displayed_amount(Some(money.average(n)))));
+            format!("{} {} {unit}   ·   {} {amount}",ui.word(("成交量","Volume")),price(current.volume),
+                ui.word(("成交额","Value")))
+        }
         (_, Some(_)) if single.is_some() && split - top >= 62. =>
             format!("{label}   {} {} {unit}", ui.word(("成交量", "Volume")), magnitude(current.volume, ui.skin)),
         (_, Some(vwap)) => format!("{label}   VWAP {}   {} {} {unit}", display_price(vwap),
@@ -823,8 +885,10 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     let step = width / candles.len() as f32;
     let body = (step * 0.62).clamp(2., 19.);
     let axis = left + width + 4.;
-    ui.market_note(ui.word(("量轴峰值", "Peak vol.")), [axis, split + 2., 76., 18.], theme.muted);
-    ui.market_note(&magnitude(volume, ui.skin), [axis, bottom - 18., 76., 18.], theme.ivory);
+    if bottom - split >= 39. {
+        ui.market_note(ui.word(("量轴峰值", "Peak vol.")), [axis, split + 2., 76., 18.], theme.muted);
+        ui.market_note(&magnitude(volume, ui.skin), [axis, bottom - 18., 76., 18.], theme.ivory);
+    }
     for (i, candle) in candles.iter().enumerate() {
         let cx = left + (i as f32 + 0.5) * step;
         if candle.start == current.start && single.is_none() {
@@ -848,16 +912,19 @@ fn draw_candles(ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4], candles: &[Candle]
     if let Some((i, value)) = single {
         let cx = left + (i as f32 + 0.5) * step;
         let cy = (top + split) * 0.5;
-        ui.fill.rect(cx - 4., cy - 4., 8., 8., candles[i].color);
+        ui.fill.shape(&[[cx,cy-6.],[cx+6.,cy],[cx,cy+6.],[cx-6.,cy]],theme.gold);
         if split - top >= 62. {
             let point = if start != end && candles[i].start != current.start {
                 format!("{}   VWAP {}", date_label(candles[i].start), display_price(value))
             } else {
-                format!("VWAP {}", display_price(value))
+                format!("{} {}", ui.word(("成交均价 VWAP","VWAP")), display_price(value))
             };
             let span = (ui.skin.width(&point, 0) + 8.).min(width);
             let tx = (cx - span * 0.5).clamp(left, (left + width - span).max(left));
-            ui.market_note(&point, [tx, cy - 30., span, 21.], theme.ivory);
+            ui.market_note(&point, [tx, cy - 30., span, 21.], theme.gold);
+            if candles.len() == 1 && split - top >= 94. {
+                ui.center(ui.word(("仅一期成交均价", "One daily average")), [left, cy + 11., width, 21.], theme.muted);
+            }
         }
         return;
     }
