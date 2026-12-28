@@ -458,7 +458,6 @@ impl Panel {
         let market = &mut self.market;
         let count = market.products.len();
         if count == 0 { return; }
-        let chart = &mut market.chart;
         match market.section {
             MarketSection::Physical => {
                 let plot=turnover_plot(area);
@@ -469,7 +468,7 @@ impl Panel {
                 } else {None};
                 if let Some(i)=index.filter(|&i|i<count) {
                     market.product=i;
-                    chart.reveal_product = true;
+                    market.chart.reveal_product = true;
                     market.section = MarketSection::Goods;
                     self.scroll = 0;
                     self.apply_market_scope();
@@ -480,7 +479,7 @@ impl Panel {
                 if inside(back, p) || inside(next, p) {
                     let step = if inside(back, p) { count - 1 } else { 1 };
                     market.product = (market.product + step) % count;
-                    chart.reset_window();
+                    market.chart.reset_window();
                     return;
                 }
                 let Some(data) = market.report() else { return; };
@@ -504,7 +503,7 @@ impl Panel {
                 if let Some(i) = row_at(table, p, self.scroll, goods.len()) {
                     if let Ok(product) = market.products.binary_search(&goods[i].id) {
                         market.product = product;
-                        chart.reveal_product = true;
+                        market.chart.reveal_product = true;
                         market.section = MarketSection::Goods;
                         self.scroll = 0;
                         self.apply_market_scope();
@@ -524,6 +523,7 @@ impl Panel {
                     self.scroll = 0;
                     return;
                 }
+                let chart = &mut market.chart;
                 if let Some(i) = layout.periods.iter().position(|&rect| inside(rect, p)) {
                     chart.period = PERIODS[i].0;
                     chart.reset_window();
