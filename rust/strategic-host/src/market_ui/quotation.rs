@@ -61,7 +61,7 @@ impl Display<'_> {
             for (i,(label,value)) in [
                 (skin.choose("核定单价","Unit price"),price),
                 (skin.choose("交付数量","Quantity"),format!("{shown} {}",q.unit)),
-                (skin.choose("应付总额","Amount due"),value)
+                (if q.onsite && shipping {skin.choose("应付货款","Goods amount")} else {skin.choose("应付总额","Amount due")},value)
             ].into_iter().enumerate() {
                 let span=(width-22.)/3.;
                 let x=left+11.+i as f32*span;
@@ -89,8 +89,8 @@ impl Display<'_> {
         }
         if ready && q.onsite && q.amount.is_some() && buttons+93.<y+h-43. {
             let step=money.localized(1,skin.english());
-            let detail=if skin.english() {format!("Total rounds up to the next accounting centime ({step}).")}
-                else {format!("按精确单价计费，总额向上取整到 1 记账生丁（{step}）。")};
+            let detail=if skin.english() {format!("Goods amount rounds up to the next accounting centime ({step}).")}
+                else {format!("按精确单价计费，货款向上取整到 1 记账生丁（{step}）。")};
             self.ledger_text(t,&detail,[left,buttons+70.,width],if q.amount==Some(1) {p.gold} else {p.muted},false);
         }
         if !v.result.is_empty() {

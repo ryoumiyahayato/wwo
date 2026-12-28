@@ -376,7 +376,7 @@ impl Display<'_> {
                 m.rect(x,top,w,107.,theme.shade);
                 m.rect(x,top,3.,107.,theme.edge);
                 self.skin.text(t,self.skin.choose("暂无可经办货批","No freight lots to manage"),0,[x+12.,top+8.],w-24.,theme.gold);
-                self.skin.tab_label(t,self.skin.choose("查看市场报价后选「采购货批」。个人购买请查看持有物。","Choose Buy freight lot after a quote. See Inventory for personal purchases."),
+                self.skin.tab_label(t,self.skin.choose("报价后选「购入货批 · 另办运输」。个人购买请查看持有物。","Choose “Buy freight lot · ship separately”. Personal purchases go to Inventory."),
                     [x+6.,top+34.,w-12.,22.],theme.ivory);
                 self.row(m,t,hits,[x+12.,top+65.,half,29.],self.skin.choose("查看市场报价","Market quotes"),
                     action(Command::Market("local_market",0)),false);

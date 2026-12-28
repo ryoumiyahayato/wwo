@@ -4,6 +4,17 @@ use super::*;
 use super::bourse::{change,stamp};
 use crate::skin1900::palette;
 
+// Compare the same thousandths as the published stock labels. A positive
+// sub-milli observation is a bound, not a measured zero.
+fn stock_change(before:f64,after:f64)->Option<String> {
+    let a=(before*1000.).floor() as i64;
+    let b=(after*1000.).floor() as i64;
+    if (a==0 && before>0.) || (b==0 && after>0.) {return None;}
+    if a==b {return Some("0".into());}
+    let sign=if b>a {"+"} else {"-"};
+    Some(format!("{sign}{}",format_quantity(b.checked_sub(a)?.checked_abs()?,1000)))
+}
+
 impl Display<'_> {
     pub(super) fn trend_panel(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,v:&Market,[x,y,w,h]:[f32;4]) {
         let skin=self.skin;
@@ -34,14 +45,23 @@ impl Display<'_> {
             return;
         };
         let (low,high)=rows.iter().fold((f64::INFINITY,f64::NEG_INFINITY),|(lo,hi),s|(lo.min(s.value),hi.max(s.value)));
-        let left=x+92.;
+        let compact=supply && h<242.;
+        let left=x+if supply {(skin.width(&value(high),0)+30.).max(86.).min(w*0.30)} else {92.};
         let right=x+w-14.;
-        let top=y+113.;
-        let bottom=(y+h-81.).max(top+18.);
+        let top=y+if compact {97.} else {113.};
+        let bottom=(y+h-if compact {43.} else {81.}).max(top+18.);
+        let divisions=if bottom-top<44. {1} else if bottom-top<100. {2} else {4};
         let span=(v.minute-from).max(1) as f64;
         // Quotes are integer minor units. Leave headroom and keep a one-unit
         // move from filling the whole plot. Inventory keeps its own scale.
-        let (floor,ceiling)=if supply {(low,high)} else {
+        let (floor,ceiling)=if supply {
+            // Fit zero and leave headroom. Keep ticks on whole thousandths
+            // even for a series of zeros or very small positive samples.
+            let step=(high.max(0.)*1.1/f64::from(divisions)).max(0.001);
+            let quantum=(0.5*10_f64.powf(step.log10().floor())).max(0.001);
+            let tick=(step/quantum).ceil()*quantum;
+            (0.,tick*f64::from(divisions))
+        } else {
             let mid=low+(high-low)*0.5;
             let tick=(((high-low)*1.25).max(mid.abs()*0.04)/4.).ceil().max(2.);
             let base=(mid-2.*tick).floor().max(0.).min(low);
@@ -67,25 +87,41 @@ impl Display<'_> {
             m.rect(latest_x,top,1.,bottom-top+8.,p.edge);
         }
         let label=format!("{}   {} {unit}",stamp(current.minute),value(current.value));
-        self.ledger_text(t,&label,[x,y+74.,w*0.68],ink,false);
-        let info=if !supply && current.minute==last.minute {
+        let info=if supply {
+            let previous=rows.iter().rev().find(|row|row.minute<current.minute);
+            match previous {
+                None=>skin.choose("无前次发布点","No earlier report").to_owned(),
+                Some(prev)=> {
+                    let change=stock_change(prev.value,current.value);
+                    let basis=skin.choose("较前一可用发布点","vs previous report");
+                    match change {
+                        Some(delta)=>format!("{basis} {delta} {unit}"),
+                        None=>format!("{basis} —"),
+                    }
+                }
+            }
+        } else if current.minute==last.minute {
             format!("{} {}",skin.choose("较前次报价","vs prior"),change(v.change_bp))
         } else {skin.choose("按发布时点","At publication").to_owned()};
-        self.ledger_text(t,&info,[x+w*0.69,y+74.,w*0.31],p.muted,true);
+        let header=y+if compact {65.} else {74.};
+        let side=if supply {(skin.width(&info,0)+5.).min(w*0.48)} else {w*0.31};
+        self.ledger_text(t,&label,[x,header,w-side-7.],ink,false);
+        self.ledger_text(t,&info,[x+w-side,header,side],p.muted,true);
         if ceiling==floor {
             self.ledger_text(t,&value(low),[x+3.,(top+bottom)*0.5-10.,80.],p.ivory,true);
         } else {
-            let divisions=if supply || bottom-top<48. {1} else if bottom-top<100. {2} else {4};
+            let divisions=if !supply && bottom-top<48. {1} else {divisions};
             for i in 0..=divisions {
                 let fraction=f64::from(i)/f64::from(divisions);
                 let n=floor+(ceiling-floor)*fraction;
                 let y=bottom-(bottom-top)*fraction as f32;
-                self.ledger_text(t,&value(n),[x+3.,y-9.,80.],p.ivory,true);
-                m.rect(left,y,right-left,1.,p.line);
+                let tick=if supply {format_quantity((n*1000.).round() as i64,1000)} else {value(n)};
+                self.ledger_text(t,&tick,[x+3.,y-9.,left-x-12.],p.ivory,true);
+                m.rect(left,y,right-left,1.,if supply && i==0 {p.muted} else {p.line});
             }
         }
-        m.rect(left,top,1.,bottom-top+9.,p.line);
-        m.rect(left,bottom+8.,right-left,1.,p.line);
+        m.rect(left,top,1.,bottom-top+if supply {1.} else {9.},p.line);
+        if !supply {m.rect(left,bottom+8.,right-left,1.,p.line);}
         for pair in rows.windows(2) {
             if pair[1].minute-pair[0].minute==1440 {
                 m.line(point(pair[0]),point(pair[1]),2.,ink);
@@ -107,6 +143,12 @@ impl Display<'_> {
             self.ledger_text(t,&stamp(v.minute),[right-axis_width,bottom+11.,axis_width],p.muted,true);
         }
         let count=rows.len();
+        if compact {
+            let detail=if skin.english() {format!("{count} received reports · gaps left blank · compare stock floored to 0.001")}
+                else {format!("{count} 个已送达发布点 · 非连续日留空 · 库存向下取至 0.001 后对比")};
+            self.ledger_text(t,&detail,[x,bottom+31.,w],p.muted,false);
+            return;
+        }
         let mut explanation=if count==1 {skin.choose("仅有一个发布点，暂无连续变化","Only one observation · no trend yet").to_owned()}
             else if skin.english() {format!("{count} publications · gaps between nonconsecutive dates")}
             else {format!("{count} 个发布点 · 非连续日留空 · 悬停查看数值")};
@@ -115,7 +157,7 @@ impl Display<'_> {
         }
         self.ledger_text(t,&explanation,[x,bottom+36.,w],p.ivory,false);
         let note=if supply {
-            skin.choose("库存向下取至 0.001 单位 · 仅列已送达且留存的记录","Stock rounded down to 0.001 · retained reports received only")
+            skin.choose("库存向下取至 0.001 后对比 · 仅列已送达且留存的记录","Change compares stock floored to 0.001 · retained reports received only")
         } else if v.window_days>7 {
             skin.choose("仅展示留存且已送达的日报和周报。","Only retained daily and weekly reports received are shown.")
         } else {skin.choose("发布报价与实际成交价可能不同。","Quoted prices may differ from executed prices.")};
