@@ -2504,8 +2504,8 @@ impl Renderer {
     pub(crate) fn has_cold_scene(&self) -> bool { self.cold_scene.is_some() }
 
     pub(crate) fn landmark_bounds(&self, camera: &Camera, size: [u32; 2],
-        covered: impl Fn([f64; 2]) -> bool) -> Vec<([f64;2], [f32;4])> {
-        self.cold_scene.as_ref().map(|scene| scene.landmark_bounds(camera, size, covered))
+        covered: impl Fn([f64; 2]) -> bool, roofs: Option<&mut Vec<[f32;4]>>) -> Vec<([f64;2], [f32;4])> {
+        self.cold_scene.as_ref().map(|scene| scene.landmark_bounds(camera, size, covered, roofs))
             .unwrap_or_default()
     }
 

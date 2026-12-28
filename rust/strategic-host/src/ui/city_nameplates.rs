@@ -403,6 +403,35 @@ fn frame(map: &mut Mesh, area: Rect, tier: Tier, selected: bool, opacity: f32) {
     }
 }
 
+// Walk from the plate towards the city. Keep only the contiguous part
+// before the first projected roof, after all layout decisions are final.
+fn leader_tip(edge: [f32;2], tip: [f32;2], roofs: &[Rect]) -> Option<[f32;2]> {
+    let delta=[tip[0]-edge[0],tip[1]-edge[1]];
+    let mut limit=1.0_f32;
+    'roof: for r in roofs {
+        let mut enter=0.0_f32;
+        let mut exit=limit;
+        for i in 0..2 {
+            let lo=r[i]-edge[i];
+            let hi=lo+r[i+2];
+            if delta[i]==0. {
+                if lo>0. || hi<0. {continue 'roof;}
+                continue;
+            }
+            let a=lo/delta[i];
+            let b=hi/delta[i];
+            enter=enter.max(a.min(b));
+            exit=exit.min(a.max(b));
+            if enter>exit {continue 'roof;}
+        }
+        limit=enter;
+    }
+    if limit>=1. {return Some(tip);}
+    // The projected bounds already include two pixels of clearance.
+    if limit*delta[0].hypot(delta[1])<5. {return None;}
+    Some([edge[0]+limit*delta[0],edge[1]+limit*delta[1]])
+}
+
 pub(super) struct Plate {
     pub tier: Tier,
     pub opacity: f32,
@@ -414,7 +443,7 @@ impl Plate {
     // Leave the centre legible when houses are resolved. Only the label
     // moves. Both the icon and its original pick remain at the map anchor.
     fn clear_centre(&self, size: [f32; 2], screen: [f32; 2], occupied: &[Rect],
-                    map: &mut Mesh, local_scale: f32, avoid: Option<Rect>) -> Option<Rect> {
+                    map: &mut Mesh, local_scale: f32, avoid: Option<Rect>, roofs: &[Rect]) -> Option<Rect> {
         let [x,y,w,h]=self.anchor;
         let [cx,cy]=[x+w*0.5,y+h*0.5];
         let radius=match self.tier {
@@ -448,9 +477,11 @@ impl Plate {
             let length=(to[0]-from[0]).hypot(to[1]-from[1]);
             let trim=(reach*0.60-stop).clamp(0.,(length-10.).max(0.));
             let from=[from[0]+u*trim,from[1]+v*trim];
-            let palette=crate::skin1900::palette();
-            map.line(from,to,2.4,fade(palette.shade,self.opacity*0.77));
-            map.line(from,to,1.,fade(palette.gold,self.opacity));
+            if let Some(from)=leader_tip(to,from,roofs) {
+                let palette=crate::skin1900::palette();
+                map.line(from,to,2.4,fade(palette.shade,self.opacity*0.77));
+                map.line(from,to,1.,fade(palette.gold,self.opacity));
+            }
             return Some([left,top,width,height]);
         }
         None
@@ -460,7 +491,7 @@ impl Plate {
         &self, skin: &Skin, name: &str, screen: [f32; 2], occupied: &[Rect],
         map: &mut Mesh, text: &mut Mesh,
     ) -> Option<Rect> {
-        self.draw_local(skin,name,screen,occupied,map,text,0.,None,None,0.)
+        self.draw_local(skin,name,screen,occupied,map,text,0.,None,None,0.,&[])
     }
 
     pub(super) fn draw_local(
@@ -475,6 +506,7 @@ impl Plate {
         globe: Option<super::GlobeEdge>,
         avoid: Option<Rect>,
         orbit: f32,
+        roofs: &[Rect],
     ) -> Option<Rect> {
         if self.opacity <= 0. {
             return None;
@@ -502,7 +534,7 @@ impl Plate {
         // Only test the plate, not its leader or the original selectable symbol.
         // Keep the original placement if all in-range alternatives are blocked.
         let area = avoid.map(Some).into_iter().chain(std::iter::once(None)).find_map(|avoid| {
-            self.clear_centre(size,screen,occupied,map,local_scale,avoid)
+            self.clear_centre(size,screen,occupied,map,local_scale,avoid,roofs)
             .or_else(||match globe {
                 _ if avoid.is_some() || globe.is_some() => locate_inside(self.anchor, size, screen, occupied, globe,avoid),
                 _ => locate(self.anchor, size, screen, occupied),
@@ -553,7 +585,7 @@ impl Plate {
                     }
                     let stop=if short {w.max(h)*0.5+3.} else {w.max(h)*0.75+4.};
                     if globe.is_some() && (start[0]-cx).hypot(start[1]-cy)>stop {continue;}
-                    if start!=end {
+                    if let Some(start)=leader_tip(end,start,roofs).filter(|&p|p!=end) {
                         let p=crate::skin1900::palette();
                         map.line(start,end,2.5,fade(p.shade,self.opacity));
                         map.line(start,end,1.,fade(p.gold,self.opacity));
@@ -884,6 +916,7 @@ mod tests {
                         logistics_station_bounds: &[],
                         caption_cell: None,
                         landmark_bounds: &[],
+                        city_roofs: &[],
                         terminal_bounds: &[],
                         thematic: &crate::thematic_map::State::default(),
                         year: 1900,

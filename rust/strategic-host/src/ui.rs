@@ -84,6 +84,7 @@ pub struct Ui<'a> {
     pub logistics_station_bounds: &'a [[f32;4]],
     pub caption_cell: Option<(wwo_map_lab::military_grid::MilitaryCell,bool)>,
     pub landmark_bounds: &'a [([f64;2],[f32;4])],
+    pub city_roofs: &'a [[f32;4]],
     pub terminal_bounds: &'a [[f32;4]],
     pub logistics: &'a crate::thematic_map::Logistics,
     pub resource_controls: bool,
@@ -507,7 +508,8 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
                     .then_some(rect)
             });
             let area=if local || globe.is_some() || avoid.is_some() {
-                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit)
+                let roofs=if local {ui.city_roofs} else {&[]};
+                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit,roofs)
             } else {
                 plate.draw(skin,name,[w,h],occupied,plates,text)
             };

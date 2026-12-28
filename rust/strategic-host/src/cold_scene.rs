@@ -824,13 +824,18 @@ impl Scene {
     // without a resident model retain the regular marker.
     pub(crate) fn landmark_bounds(
         &self, camera: &Camera, size: [u32; 2], covered: impl Fn(Geo) -> bool,
+        mut roofs: Option<&mut Vec<[f32; 4]>>,
     ) -> Vec<(Geo, [f32; 4])> {
         let view = View::new(camera, size);
         let mut result = Vec::new();
         for &index in &self.heritage {
             let pose = self.fixed[index];
-            if pose.pigment != SITE_PIGMENT { continue; }
-            if let Some(row) = view.caption_bounds(pose, &covered) { result.push(row); }
+            if pose.pigment == SITE_PIGMENT {
+                if let Some(row) = view.caption_bounds(pose, &covered) { result.push(row); }
+            } else if let Some(roofs) = roofs.as_mut() {
+                // Census monuments have no site binding. Only clip leader ink.
+                if let Some((_, area)) = view.caption_bounds(pose, &covered) { roofs.push(area); }
+            }
         }
         result
     }

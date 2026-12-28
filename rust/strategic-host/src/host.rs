@@ -137,6 +137,7 @@ struct Host {
     natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<HostEvent>)>,
     events:winit::event_loop::EventLoopProxy<HostEvent>,
     landmarks:Option<landmarks::Landmarks>,
+    city_roofs:Vec<[f32;4]>,
     city_models:Option<crate::city_models::Catalogue>,
     city_reloading:bool,
     city_elevation:Option<terrain::SharedElevation>,
@@ -411,6 +412,7 @@ impl Host {
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
         let mut host = Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,logistics:Default::default(),logistics_ui:Default::default(),thematic:crate::thematic_map::State::default(),config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+            city_roofs:Vec::new(),
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
@@ -1605,9 +1607,11 @@ impl Host {
         let seconds=self.started.elapsed().as_secs_f32();
         let ui_start=crate::map_timing::timer();
         let mut windows=ui::floating::Stack::default();
+        self.city_roofs.clear();
         let landmark_bounds=if !loading && self.map_detail_active() && self.mode.landmarks() && self.camera.mpp<=65. {
+            let roofs=(self.labels && self.population_debug.is_none()).then_some(&mut self.city_roofs);
             self.renderer.as_ref().map(|r|r.landmark_bounds(&self.camera,self.size,|point|
-                self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))))
+                self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),roofs))
                 .unwrap_or_default()
         } else { Vec::new() };
         let site_bounds=if on_map && self.labels && self.mode.landmarks() && self.camera.mpp<=65.
@@ -1638,6 +1642,7 @@ impl Host {
             logistics_station_bounds:if show_logistics {self.logistics.station_bounds()} else {&[]},
             caption_cell,
             landmark_bounds:&landmark_bounds,
+            city_roofs:&self.city_roofs,
             terminal_bounds:if show_routes && self.published_map.is_some() {
                 self.transport_scene.as_ref().map_or(&[][..], |scene|scene.terminal_bounds.as_slice())
             } else {&[]},
