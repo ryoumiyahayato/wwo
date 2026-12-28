@@ -820,6 +820,15 @@ impl Scene {
         })
     }
 
+    pub(crate) fn outside_landmark_districts(&self, point: Geo) -> bool {
+        // The supplied composites can include a building away from their named
+        // centre. Use the widest street catchment in Plan::streets around
+        // every placed anchor, including census composites and bridge groups.
+        let up = radial(point);
+        let reach = (3650. * 1.85 / EARTH).powi(2);
+        self.landmarks.values().all(|&index| self.fixed[index].up.distance_squared(up) > reach)
+    }
+
     // Match the opening scene's projection and page suppression. Records
     // without a resident model retain the regular marker.
     pub(crate) fn landmark_bounds(

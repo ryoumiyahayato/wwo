@@ -1822,11 +1822,11 @@ impl ModelLayer {
                     let [low,high]=lod_range;
                     let waterline=f32::from(u8::from(key.clips_at_waterline()));
                     let [x,y,z]=model.model_scale;
-                    // Only the landmark and legacy city paths project a place ID.
-                    // Reserve negative style.w for the former in landmark.wgsl.
+                    // Draw-only sites use the same authored material as pickable
+                    // landmarks. The asset kind is independent of the hit target.
                     // This is a shading tag, never a texture or city batch index.
                     const AUTHORED_LANDMARK: f32 = -1.;
-                    let material = if model.place.is_some() && !key.is_city() && !key.is_transport() {
+                    let material = if key.is_landmark() {
                         AUTHORED_LANDMARK
                     } else {city_material};
                     resident.overview_indices = overview;
@@ -2502,6 +2502,11 @@ impl Renderer {
     #[allow(dead_code)] // Read-only entry point for world-instance producers.
     pub fn cold_meshes(&self) -> &crate::glb_cold_loader::ColdMeshes { &self.cold_meshes }
     pub(crate) fn has_cold_scene(&self) -> bool { self.cold_scene.is_some() }
+
+    pub(crate) fn isolated_opening_site(&self, model: &VisibleModel, point: [f64; 2]) -> bool {
+        self.models.opening_details.contains(&model.key) && self.has_model(model)
+            && self.cold_scene.as_ref().is_some_and(|scene| scene.outside_landmark_districts(point))
+    }
 
     pub(crate) fn landmark_bounds(&self, camera: &Camera, size: [u32; 2],
         covered: impl Fn([f64; 2]) -> bool, roofs: Option<&mut Vec<[f32;4]>>) -> Vec<([f64;2], [f32;4])> {

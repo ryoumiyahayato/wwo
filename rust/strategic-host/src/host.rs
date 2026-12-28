@@ -1908,8 +1908,9 @@ impl Host {
                     }).map(|(_,_,_,alpha)|*alpha).next().unwrap_or(0.)
                 });
             }
-            models.extend(landmarks.visible(&date,&self.camera,self.size,geographic_detail,self.mode.landmarks(),|point|
-                self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))));
+            models.extend(landmarks.visible(&date,&self.camera,self.size,geographic_detail,self.mode.landmarks(),
+                |point|self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),
+                |model,point|self.renderer.as_ref().is_some_and(|r|r.isolated_opening_site(model,point))));
             models
         } else {
             Vec::new()
