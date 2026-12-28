@@ -517,8 +517,11 @@ impl Logistics {
         if self.data.is_none() || logistics_opacity(formal.camera.mpp) <= 0.01 { return None; }
         let kind=crate::ui::floating::Kind::LogisticsLegend;
         let english=formal.skin.english();
-        let width=if english {310.} else {270.};
-        let base=if english {185.} else {165.};
+        let regular=if english {310.} else {270.};
+        let width=if formal.size[1]<580 {
+            formal.hud.floating.placement_width(kind,if english {264.} else {234.},regular)
+        } else {regular};
+        let base=if english || width<270. {185.} else {165.};
         // Leave the no-quote key on its own line below the paired price bands.
         let rows=if formal.size[1]<580 && prices.len()>2 {
             (prices.len()-1).div_ceil(2)+1
@@ -541,7 +544,9 @@ impl Logistics {
             let scale=(width/(skin.width(value,0)+1.)).min(1.);
             skin.text_scaled(text,value,0,[x+left,y+dy+8.*(1.-scale),width],color,scale,false);
         };
-        let title=if single {skin.choose("图例 · 日净值 = 产量减需求","Key · Daily net = output minus demand")}
+        let narrow=w<(if skin.english() {310.} else {270.});
+        let title=if single && narrow {skin.choose("图例 · 日净值 = 产量减需求","Daily net = output - demand")}
+            else if single {skin.choose("图例 · 日净值 = 产量减需求","Key · Daily net = output minus demand")}
             else {skin.choose("图例 · 节点大小为在途吞吐量","Key · Node size by throughput")};
         label(title,11.,7.,w-22.,style.ivory);
         // Net output and reported unmet demand are independent readings.
@@ -552,10 +557,11 @@ impl Logistics {
             [(CLEAR,"未报短缺","No shortage reported"),(DEFICIT,"缺货","Shortage"),
              (BUSY,"压港","Queue"),(UNREPORTED,"无站报","No report")]
         };
-        let columns=if skin.english() {2} else {4};
-        let first=if single {(w-22.)/columns as f32} else if skin.english() {174.} else {78.};
+        let columns=if skin.english() || narrow {2} else {4};
+        let first=if single || !skin.english() && narrow {(w-22.)/columns as f32}
+            else if narrow {151.} else if skin.english() {174.} else {78.};
         let rest=(w-22.-first)/(columns-1) as f32;
-        let shift=if skin.english() {20.} else {0.};
+        let shift=if columns==2 {20.} else {0.};
         for (i,(ink,zh,en)) in nodes.into_iter().enumerate() {
             let col=i%columns;
             let (dx,cell)=if col==0 {(15.,first)} else {(15.+first+(col-1) as f32*rest,rest)};
@@ -571,7 +577,8 @@ impl Logistics {
             (BUSY,"75% – <100%","75% – <100%"),(FULL,"满载","Full"),
             (CLOSED,"中断","Closed"),(SELECTED,"选中或预览","Selected / preview")];
         for (i,(ink,zh,en)) in lanes.into_iter().enumerate() {
-            let split=if skin.english() {132.} else {125.};
+            let split=if narrow {if skin.english() {111.} else {107.}}
+                else if skin.english() {132.} else {125.};
             let dx=11.+(i%2) as f32*split;
             let dy=74.+shift+(i/2) as f32*20.;
             if ink == IDLE {

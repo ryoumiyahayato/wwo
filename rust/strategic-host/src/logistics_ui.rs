@@ -350,12 +350,12 @@ impl State {
         let mut area=self.bounds(size);
         if self.origin.is_none() && size[1]<580 {
             let right=area[0]+area[2];
-            let available=(right-size[0] as f32*0.5-90.).max(266.).min(area[2]);
+            let available=(right-size[0] as f32*0.5-126.).max(230.).min(area[2]);
             let width=hud.floating.placement_width(kind,available,area[2]);
             if width<area[2] {
                 // A hover is picked against the previous frame. Keep both
                 // dimensions stable so the report never swallows its own target.
-                area=[right-width,area[1],width,232.];
+                area=[right-width,area[1],width,248.];
             }
         }
         hud.floating.bounds(kind,size,area)
@@ -394,6 +394,7 @@ impl State {
         let bounds=self.panel_bounds(d.hud,d.size);
         let [left,top,width,_]=bounds;
         let compact=width<self.bounds(d.size)[2];
+        let narrow=compact && width<266.;
         let x=left+11.;
         let span=width-22.;
         let row=|offset,dy,width| [x+offset,top+dy,width,26.];
@@ -428,23 +429,25 @@ impl State {
             if !network || d.hud.floating.hidden(crate::ui::floating::Kind::LogisticsLegend) {
                 let lens=if network {Lens::Freight} else {Lens::Routes};
                 let title=if network {skin.choose("返回物流","Freight")} else {skin.choose("交通网络","Routes")};
-                d.row(mesh,text,hits,row(span-106.,6.,106.),title,Some(Action::Thematic(MapCommand::Atlas(Choice::Network(lens)))),false);
+                let tab=if narrow {86.} else {106.};
+                d.row(mesh,text,hits,row(span-tab,6.,tab),title,Some(Action::Thematic(MapCommand::Atlas(Choice::Network(lens)))),false);
             }
         }
-        let all=if compact {52.} else {76.};
+        let all=if narrow {42.} else if compact {52.} else {76.};
+        let arrow=if narrow {26.} else {32.};
         d.row(mesh,text,hits,row(0.,38.,all),skin.choose("综合","All"),Some(Action::Logistics(Overview)),self.good.is_none());
         let info=self.good.as_ref().and_then(|id|w.macro_economy().commodity_info(id));
         let name=self.good.as_ref().map(|id|wwo_map_lab::display_names::entity_or("commodities",id,
             info.map_or("",|v|v.0),skin.english())).unwrap_or_else(||skin.choose("选择单品","Commodity").into());
         if self.reroute.is_none() {
-            d.row(mesh,text,hits,row(all+4.,38.,32.),"<",Some(Action::Logistics(Good(-1))),false);
-            let selector=row(all+40.,38.,span-all-76.);
+            d.row(mesh,text,hits,row(all+4.,38.,arrow),"<",Some(Action::Logistics(Good(-1))),false);
+            let selector=row(all+arrow+8.,38.,span-all-2.*arrow-12.);
             d.row(mesh,text,hits,selector,if compact {""} else {&name},Some(Action::Logistics(Good(1))),self.good.is_some());
             if compact {
                 let [sx,sy,sw,sh]=selector;
                 skin.tab_label(text,&name,[sx+5.,sy,sw-8.,sh],palette.ivory);
             }
-            d.row(mesh,text,hits,row(span-32.,38.,32.),">",Some(Action::Logistics(Good(1))),false);
+            d.row(mesh,text,hits,row(span-arrow,38.,arrow),">",Some(Action::Logistics(Good(1))),false);
         } else {
             skin.text(text,&name,0,[x+92.,top+40.],span-96.,palette.ivory);
         }
@@ -546,7 +549,10 @@ impl State {
                     let location=place(id);
                     let station=format!("{} · {location}",skin.choose("站报","Station"));
                     if compact {
-                        let title=if self.good.is_some() {format!("{station} · {name}")} else {station};
+                        let title=if self.good.is_some() {
+                            let full=format!("{station} · {name}");
+                            if narrow && skin.width(&full,0)*0.88>span {format!("{location} · {name}")} else {full}
+                        } else {station};
                         report(text,browse_line(0),&title,palette.gold);
                         report(text,browse_line(1),status,palette.ivory);
                     } else {
@@ -589,7 +595,7 @@ impl State {
                         ];
                         let widths=values.each_ref().map(|v|skin.width(v,0)+1.);
                         let mut scale=((span-20.)/widths.iter().sum::<f32>()).min(1.);
-                        let split=compact && !held && scale<0.82;
+                        let split=compact && (!held || narrow) && scale<0.90;
                         if split {
                             scale=((span-10.)/(widths[0]+widths[1])).min(1.);
                             report(text,browse_line(4),&values[2],palette.muted);
@@ -609,14 +615,19 @@ impl State {
                         let age=node.balance.as_ref().and_then(|b|report_age(w.clock().snapshot().total_minutes,b.observed_minute,en));
                         let suffix=age.map_or_else(String::new,|age|if en {format!(" · Report {age} ago")} else {format!(" · 电报距今 {age}")});
                         let per=if unit.is_empty() {String::new()} else {format!("/{unit}")};
-                        report(text,quote_y,&format!("{} {}{per}{suffix}",skin.choose("报价","Quote"),w.currency_at(id).localized(price,en)),palette.muted);
+                        let reading=format!("{} {}{per}",skin.choose("报价","Quote"),w.currency_at(id).localized(price,en));
+                        let full=format!("{reading}{suffix}");
+                        if narrow && !held && !suffix.is_empty() && skin.width(&full,0)*0.88>span {
+                            report(text,quote_y,&reading,palette.muted);
+                            report(text,quote_y+20.5,suffix.trim_start_matches(" · "),palette.muted);
+                        } else {report(text,quote_y,&full,palette.muted);}
                     } else if self.good.is_some() {
                         report(text,quote_y,skin.choose("暂无成交报价","No traded quote"),palette.muted);
                     }
                     if held {
                         let count=node.held_trade_count;
                         let held=if en {format!("Held trade lots · {count}")} else {format!("滞留商运 {count} 批")};
-                        report(text,if compact {browse_line(5)} else {197.},&held,palette.gold);
+                        report(text,if compact {quote_y+20.5} else {197.},&held,palette.gold);
                     }
                 } else {
                     report(text,104.,&format!("{} · {}",skin.choose("站点","Station"),place(id)),palette.gold);
@@ -654,7 +665,7 @@ impl State {
             let edge=&detail.edge;
             let mut y=if self.origin.is_some(){366.}else if compact {101.}else{105.};
             let split_reasons=compact && detail.interruptions.len()>1;
-            let mut step=if split_reasons {18.} else if compact {20.5} else {22.};
+            let mut step=if split_reasons {17.5} else if narrow {19.5} else if compact {20.5} else {22.};
             let en=skin.english();
             let mode=match edge.mode {
                 wwo_map_lab::transport::TransportMode::Road=>skin.choose("公路","Road"),
@@ -672,7 +683,7 @@ impl State {
                 // Give a long endpoint pair the spare line unless it is
                 // needed for multiple independently reported restrictions.
                 if compact && !split_reasons && skin.width(&title,0)*0.8>span {
-                    step=18.;
+                    step=17.5;
                     report(text,y,&format!("{route} · {from}"),palette.gold);
                     y+=step;
                     report(text,y,&format!("— {to}"),palette.gold);
@@ -707,18 +718,25 @@ impl State {
             let booking=format!("{} {booked}",skin.choose("预约舱位","Slots booked"));
             let fare=format!("{} {}",skin.choose("基础运费","Base fare"),
                 w.currency_at(&edge.from).localized(detail.base_fare_centimes,en));
-            let booking_width=skin.width(&booking,0)+1.;
-            let gap=12.;
-            let scale=((span-gap)/(booking_width+skin.width(&fare,0)+1.)).min(1.);
-            let offset=booking_width*scale+gap;
-            let costs_y=top+y+step*(if compact {3.}else{2.})+8.*(1.-scale);
-            skin.text_scaled(text,&booking,0,[x,costs_y,offset-gap],palette.ivory,scale,false);
-            skin.text_scaled(text,&fare,0,[x+span,costs_y,span-offset],palette.muted,scale,true);
+            if narrow {
+                report(text,y+3.*step,&booking,palette.ivory);
+                y+=step;
+                report(text,y+3.*step,&fare,palette.muted);
+            } else {
+                let booking_width=skin.width(&booking,0)+1.;
+                let gap=12.;
+                let scale=((span-gap)/(booking_width+skin.width(&fare,0)+1.)).min(1.);
+                let offset=booking_width*scale+gap;
+                let costs_y=top+y+step*(if compact {3.}else{2.})+8.*(1.-scale);
+                skin.text_scaled(text,&booking,0,[x,costs_y,offset-gap],palette.ivory,scale,false);
+                skin.text_scaled(text,&fare,0,[x+span,costs_y,span-offset],palette.muted,scale,true);
+            }
             let rate=|v:Option<i64>|v.map_or_else(||"—".into(),|bp|format!("{:.2}%",bp as f64/100.));
             let outbound=rate(detail.bilateral_tariff_bp);
             let returning=rate(detail.reverse_tariff_bp);
             if compact {
-                let tariff=if en {format!("Tariff · Out {outbound} · Return {returning}")}
+                let tariff=if narrow && en {format!("Tariff out {outbound} / back {returning}")}
+                    else if en {format!("Tariff · Out {outbound} · Return {returning}")}
                     else {format!("去程关税 {outbound} · 返程关税 {returning}")};
                 report(text,y+4.*step,&tariff,palette.muted);
             } else {
