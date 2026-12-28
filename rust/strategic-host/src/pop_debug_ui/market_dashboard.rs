@@ -187,6 +187,13 @@ fn paint_bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f
         ui.fill.rect(origin,mid-6.,1.,13.,palette().muted);
         if row.metric!=0. {
             ui.fill.rect(start,mid,extent,1.,palette().line);
+            // Mark the midpoint and end of the existing stock scale behind
+            // the fill. Keep the origin and subpixel diamond unobstructed.
+            if !signed && matches!(section,MarketSection::Domestic | MarketSection::Local) {
+                for tick in [start+extent*0.5,start+extent] {
+                    ui.fill.rect(tick.floor(),mid-6.,1.,13.,palette().line);
+                }
+            }
         }
         if row.metric!=0. && amount<2. {
             // A point marks a nonzero reading below the resolution of the common scale.
@@ -672,10 +679,20 @@ impl Panel {
                     let value=stock_reading(max,unit);
                     if en {format!("Full bar {value} · in view")} else {format!("满条 {value} · 本屏")}
                 };
-                let room=w-72.;
-                let key_width=(skin.width(&basis,0)+12.).min(room*0.45);
-                ui.skin.tab_label(ui.text,&product,[x+36.,y+57.,room-key_width,24.],palette().gold);
-                ui.fitted_right(&basis,[x+w-40.-key_width,y+60.,key_width,20.],TEAL);
+                // Share only the space between the existing arrows. Both
+                // captions can contain a long unit, so reserve the gap first.
+                let left=prev[0]+prev[2]+5.;
+                let right=next[0]-6.;
+                let gap=18.;
+                let title_width=skin.width(&product,0);
+                let basis_width=skin.width(&basis,0);
+                let scale=((right-left-gap)/(title_width+basis_width).max(1.)).clamp(0.,1.);
+                let key=right-basis_width*scale;
+                let title_x=left+(key-gap-left-title_width*scale).max(0.)*0.5;
+                let line_y=prev[1]+(prev[3]-18.*scale)*0.5;
+                ui.fill.rect((key-gap*0.5).round(),prev[1]+5.,1.,prev[3]-10.,palette().line);
+                skin.text_scaled(ui.text,&product,0,[title_x,line_y,title_width*scale+1.],palette().gold,scale,false);
+                skin.text_scaled(ui.text,&basis,0,[right,line_y,basis_width*scale+1.],TEAL,scale,true);
             }
             MarketSection::Ranking=>{
                 ui.market_note(ui.word(("涨跌幅对比目录基价 · 缺口按有资金需求计算","Change vs catalogue · Gaps relative to funded demand")),heading,palette().muted);
