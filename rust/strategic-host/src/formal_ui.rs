@@ -525,6 +525,20 @@ impl Skin {
         self.localized(s).chars().take_while(|&ch| ch != '\n').map(|ch| self.glyph(font, ch).advance).sum()
     }
 
+    pub(crate) fn search_input(&self, query: &str, width: f32) -> String {
+        // Measure literal input in the same font as text_raw. Keep the caret
+        // and whole UTF-8 characters when the start scrolls out of view.
+        let room=width-1.-self.glyph(1,'_').advance;
+        let mut used=query.chars().map(|ch|self.glyph(1,ch).advance).sum::<f32>();
+        if used<=room {return format!("{query}_");}
+        used+=self.glyph(1,'…').advance;
+        for (i,ch) in query.char_indices() {
+            used-=self.glyph(1,ch).advance;
+            if used<=room {return format!("…{}_",&query[i+ch.len_utf8()..]);}
+        }
+        "_".to_owned()
+    }
+
     pub(crate) fn country_label_text<'a>(&'a self, name: &'a str) -> std::borrow::Cow<'a, str> {
         self.localized(name)
     }
@@ -1144,7 +1158,7 @@ impl Display<'_> {
                 visual.text_raw(text, line, 0, [x + 12., 96. + 22. * row as f32], width - 24., palette().ivory);
             }
         }
-        let feedback = [(!self.feedback.is_empty() && !settlement_error).then_some(self.feedback), self.saved_battle_feedback];
+        let feedback = [(!self.feedback.is_empty() && !settlement_error && !self.search_miss()).then_some(self.feedback), self.saved_battle_feedback];
         let count = feedback.iter().flatten().count();
         if count>0 && self.hud.menu==Menu::None && !self.military_notice_active() {
             let x=left.max((w-680.)*0.5);
@@ -1187,6 +1201,24 @@ impl Display<'_> {
         Some(reference)
     }
 
+    pub(crate) fn search_miss(&self) -> bool {
+        self.search_open && matches!(self.feedback,
+            "没有匹配的地点、国家或专题" | "No matching place, country or layer")
+    }
+
+    pub(crate) fn search_default_top(&self) -> f32 {
+        if !self.search_open {return 83.;}
+        if self.feedback.starts_with("日结失败 · ") || self.feedback.starts_with("读取失败 · ") {
+            let width=(self.size[0] as f32-32.).min(960.);
+            return 110.+22.*self.skin.wrapped_lines_raw(self.feedback,0,width-24.,1.).len() as f32;
+        }
+        // Military notices already place themselves around floating windows.
+        if self.military_notice_active() {return 83.;}
+        let rows=usize::from(!self.feedback.is_empty() && !self.search_miss())
+            +usize::from(self.saved_battle_feedback.is_some());
+        (77.+20.*rows as f32).max(83.)
+    }
+
     fn military_notice_active(&self) -> bool {
         self.mode==Mode::Military && self.hud.page==Page::Map && self.hud.menu==Menu::None
             && !self.population_debug && self.military_grid_km.is_some()
@@ -1200,7 +1232,7 @@ impl Display<'_> {
         let p=palette();
         let mut lines=Vec::new();
         let feedback=self.feedback;
-        if !feedback.is_empty() && !feedback.starts_with("日结失败 · ") && !feedback.starts_with("读取失败 · ") {
+        if !feedback.is_empty() && !self.search_miss() && !feedback.starts_with("日结失败 · ") && !feedback.starts_with("读取失败 · ") {
             lines.extend(feedback.lines().map(|line|(line,if line.starts_with("J  "){p.gold}else{p.ivory})));
         }
         if let Some(saved)=self.saved_battle_feedback {lines.push((saved,p.ivory));}

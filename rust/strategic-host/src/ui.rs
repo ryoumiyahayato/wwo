@@ -671,7 +671,17 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     }
     use floating::Kind;
     let layout=&ui.formal.hud.floating;
-    let search_area=layout.bounds(Kind::Search,ui.size,[w/2.-226.,83.,452.,78.+ui.search_results.len() as f32*30.]);
+    // A submitted miss may remain in feedback while the user edits the query.
+    // Coordinates are accepted separately from the place and topic list.
+    let missed=ui.formal.search_miss() && ui.search_results.is_empty() && ui.search.is_some_and(|query| {
+        if query.trim().is_empty() {return false;}
+        let mut parts=query.split(|ch:char| ch.is_whitespace() || ch==',').filter(|s|!s.is_empty());
+        !matches!((parts.next().and_then(|s|s.parse::<f64>().ok()),
+            parts.next().and_then(|s|s.parse::<f64>().ok()),parts.next()),
+            (Some(lon),Some(lat),None) if (-180. ..=180.).contains(&lon) && (-90. ..=90.).contains(&lat))
+    });
+    let search_rows=ui.search_results.len()+usize::from(missed);
+    let search_area=layout.bounds(Kind::Search,ui.size,[w/2.-226.,ui.formal.search_default_top(),452.,78.+search_rows as f32*30.]);
     if ui.search.is_some() {
         let [x,y,width,height]=search_area;
         occupied.push([x-2.,y-2.,width+4.,height+4.]);
@@ -1012,7 +1022,11 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         skin.text(&mut hud_type,skin.choose("搜索地点、国家、专题或经纬度","Search places, countries, layers or coordinates"),0,[x+15.,y+9.],420.,theme.gold);
         panels.rect(x+13.,y+31.,width-26.,32.,theme.shade);
         crate::skin1900::rule(&mut panels,x+13.,y+63.,width-26.);
-        skin.text(&mut hud_type,&format!("{query}_"),1,[x+19.,y+33.],412.,theme.ivory);
+        let input=skin.search_input(query,width-40.);
+        skin.text_raw(&mut hud_type,&input,1,[x+19.,y+33.],width-40.,theme.ivory);
+        if missed {
+            skin.tab_label(&mut hud_type,ui.formal.feedback,[x+15.,y+71.,420.,27.],theme.muted);
+        }
         for (i,&result) in ui.search_results.iter().enumerate() {
             let (label,action)=match result {
                 SearchHit::Place(o)=>(format!("{} · {}",skin.choose("地点","Place"),object_name(world,skin,o)), Action::Select(o)),
