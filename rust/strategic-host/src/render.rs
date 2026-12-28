@@ -3541,10 +3541,11 @@ impl Renderer {
                            index:&crate::world::Index,frames:&crate::flag_territory::TerritoryFrames,ink_target:Option<&Camera>) {
         let mpp=camera.mpp;
         let runs=frames.political_runs();
-        let resolve=crate::flag_territory::vector_flags(mpp) && !runs.layers.is_empty()
+        let resolve=crate::flag_territory::vector_flags(mpp)
             && view.settings[1]==1. && view.settings[2]>0.5 && view.administration[0]!=0
             && view.viewport[3]==1. && view.map_style[1]>0.5 && view.projection_origin[3]==0.
-            && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;
+            && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0
+            && frames.political_runs_cover(camera,size);
         if !resolve || self.near.political.as_ref().is_some_and(|t|t.size!=size) {
             // Keep the shared colour attachment across a direct transition
             // to near terrain. Its key includes the political mode.

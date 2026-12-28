@@ -5062,7 +5062,7 @@ fn run_interval(index:u32,width:u32) -> vec4u {
 }
 // Find the nearest occupied interval on each overview scanline. Only
 // uncovered QWG land pays for the search. Compare distances in ground km.
-fn coast_piece(ll:vec2f,grid:vec4u,cell:vec2f) -> u32 {
+fn coast_piece(ll:vec2f,grid:vec4u,cell:vec2f,packed_end:u32) -> u32 {
     let scale=vec2f(max(.001,cos(radians(ll.y))),1.)*111.2*vec2f(360.,180.)/vec2f(grid.xy);
     var best=96.*96.;
     var piece=0u;
@@ -5072,7 +5072,7 @@ fn coast_piece(ll:vec2f,grid:vec4u,cell:vec2f) -> u32 {
         for(var side=0i;side<2;side++) {
             if step==0 && side==1 {continue;}
             let y=i32(cell.y)+select(step,-step,side==1);
-            if y<i32(grid.w) || y>=i32(grid.y) {continue;}
+            if y<i32(grid.w) || y>=i32(packed_end) {continue;}
             let dy=max(0.,abs(cell.y-(f32(y)+.5))-.5)*scale.y;
             if dy*dy>=best {continue;}
             let row=run_word(grid.z+u32(y)-grid.w);
@@ -5083,7 +5083,7 @@ fn coast_piece(ll:vec2f,grid:vec4u,cell:vec2f) -> u32 {
                 var a=row.z;
                 var b=a+row.w;
                 while a<b {
-                    let mid=(a+b)/2u;
+                    let mid=a+((b-a)>>1u);
                     if f32(run_interval(mid,grid.x).y)<x {a=mid+1u;} else {b=mid;}
                 }
                 for(var i=max(a-1u,row.z);i<min(a+1u,row.z+row.w);i++) {
@@ -5102,8 +5102,7 @@ fn coast_piece(ll:vec2f,grid:vec4u,cell:vec2f) -> u32 {
 }
 // Reconcile a land fragment with the same directed segment as the ink.
 // Only the two incident displays may exchange coverage inside this strip.
-fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
-    let first=run_word(grid.z-1u).x;
+fn stroke_piece(ll:vec2f,first:u32,piece:u32,display:u32) -> u32 {
     if first==0u || display==0u {return piece;}
     let frame=bitcast<vec4f>(run_word(first));
     let size=run_word(first+1u).xy;
@@ -5144,11 +5143,13 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
     let grid=run_word(input.layer+2u);
     let uv=vec2f(ll.x-bounds.x,bounds.w-ll.y)/(bounds.zw-bounds.xy);
     let p=min(vec2u(uv*vec2f(grid.xy)),grid.xy-1u);
+    let packed=run_word(grid.z-1u);
+    if p.y<grid.w || p.y>=packed.y {discard;}
     let header=run_word(grid.z+p.y-grid.w);
     var a=header.x;
     var b=a+header.y;
     while a<b {
-        let mid=(a+b)/2u;
+        let mid=a+((b-a)>>1u);
         let run=run_interval(mid,grid.x);
         if p.x<run.x {b=mid;}
         else if p.x>=run.y {a=mid+1u;}
@@ -5157,7 +5158,7 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
             let state=fixed_admin_state(data.x);
             // Never substitute an occupied, contested or live unflagged government.
             if (state.x&0xff02ffffu)!=0u || state.z!=0u {
-                return unpack4x8unorm(stroke_piece(ll,grid,run.z,state.x>>24u));
+                return unpack4x8unorm(stroke_piece(ll,packed.x,run.z,state.x>>24u));
             }
             if area==1u && input.layer==0u && data.w!=0u {return unpack4x8unorm(run.z);}
             break;
@@ -5166,7 +5167,7 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
     // Empty regional surveys cannot erase the best earlier observation.
     // DXC requires an explicit return even when the other path discards.
     if input.layer!=0u || area!=1u {discard;}
-    return unpack4x8unorm(0x80000000u | coast_piece(ll,grid,uv*vec2f(grid.xy)));
+    return unpack4x8unorm(0x80000000u | coast_piece(ll,grid,uv*vec2f(grid.xy),packed.y));
 }
 
 // Paused regional political layer through the 50 km ruler. The planar
