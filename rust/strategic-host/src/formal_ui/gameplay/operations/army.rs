@@ -181,15 +181,17 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
             offer(
                 list,
                 state,
-                format!("{label} {count} · {title} · {} 人", unit.strength),
+                format!("{label} {count} · {} 人 · {title}", unit.strength),
                 "",
                 Request::Select(Panel::Forces, id.clone()),
                 false,
             );
         }
         if count == 0 {
-            list.note("当前没有可指挥或服役的军团。");
-            list.note("可在同一五公里格的公开驻军处申请入伍。");
+            list.text("暂无本人指挥或服役的军团记录。");
+            list.text("所在地暂无可见驻军。");
+            list.note("驻军按人物所在地的 5 公里格查找。");
+            list.note("可向同格的公开驻军申请入伍。");
         }
         list.link("显示军事格网", super::super::super::Command::MilitaryGrid);
         return;

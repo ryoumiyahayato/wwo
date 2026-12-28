@@ -2,6 +2,13 @@
 use super::{floating::Kind, Action, Hit, Mesh, Mode, Ui, World};
 use crate::{thematic_map::{rgba8, warning}, transport_scene};
 
+const TERMINALS: [(&str, &str); 4] = [
+    ("补给港", "Port"),
+    ("实体线路", "Direct"),
+    ("仅接驳", "Feeder only"),
+    ("示意线", "Schematic"),
+];
+
 enum Mark {
     Tint([u8; 4]),
     Line([u8; 4]),
@@ -16,6 +23,7 @@ pub(super) struct Key {
     pub(super) area: [f32; 4],
     title: &'static str,
     rows: Vec<(Mark, String)>,
+    split: f32,
 }
 
 impl Key {
@@ -90,10 +98,18 @@ impl Key {
         let width = rows.iter().fold(skin.width(title, 0) + 24., |w, (_, value)| {
             w.max(skin.width(value, 0) + 48.)
         }).clamp(212., 340.);
-        let height = 45. + 21. * rows.len() as f32;
+        let (width, split, height) = if ui.mode == Mode::Military {
+            let left = rows.iter().take(4).fold(0_f32, |v, (_, label)| v.max(skin.width(label, 0))) + 50.;
+            let right = TERMINALS.iter().fold(0_f32, |v, &(zh,en)| v.max(skin.width(skin.choose(zh,en), 0))) + 48.;
+            let width = width.max(left + right).min((ui.size[0] as f32 - 60.).max(212.));
+            let grid_gap = if rows.len() > 4 { 8. } else { 0. };
+            (width, width * left / (left + right), 49. + 24. * rows.len() as f32 + grid_gap)
+        } else {
+            (width, 0., 45. + 21. * rows.len() as f32)
+        };
         let area = ui.formal.hud.floating.bounds(Kind::Legend(ui.mode), ui.size,
             [ui.size[0] as f32 - width - 45., 121., width, height]);
-        Some(Self { area, title, rows })
+        Some(Self { area, title, rows, split })
     }
 
     pub(super) fn draw(self, ui: &Ui<'_>, panels: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
@@ -106,37 +122,37 @@ impl Key {
         crate::skin1900::rule(panels, x + 11., y + 31., width - 22.);
         // Pair route and terminal keys inside the existing draggable bounds.
         let military = ui.mode == Mode::Military;
-        let split = width * 0.565;
+        let split = self.split;
         if military {
             use crate::map_markers::{diamond, GOLD};
-            panels.rect(x + split, y + 38., 1., 80., theme.line);
-            for (i, (zh, en)) in [
-                ("补给港", "Port"),
-                ("实体线路", "Direct"),
-                ("仅接驳", "Feeder only"),
-                ("示意线", "Schematic"),
-            ].into_iter().enumerate() {
-                let cy = y + 45. + 21. * i as f32;
-                let cx = x + split + 14.;
+            panels.rect(x + split, y + 39., 1., 90., theme.line);
+            if self.rows.len() > 4 {
+                panels.rect(x + 12., y + 136., width - 24., 1., theme.line);
+            }
+            for (i, (zh, en)) in TERMINALS.into_iter().enumerate() {
+                let cy = y + 48. + 24. * i as f32;
+                let cx = x + split + 18.;
                 match i {
                     0 => {
-                        diamond(panels, [cx, cy], 7., transport_scene::SUPPLY_SEA, true);
-                        diamond(panels, [cx, cy], 2.6, [255; 4], true);
+                        diamond(panels, [cx, cy], crate::map_markers::DIAMOND_RADIUS + 2., transport_scene::SUPPLY_SEA, true);
+                        diamond(panels, [cx, cy], 3., [255; 4], true);
                     }
-                    1 | 2 => diamond(panels, [cx, cy], 5.8, GOLD, i == 1),
+                    1 | 2 => diamond(panels, [cx, cy], crate::map_markers::DIAMOND_RADIUS, GOLD, i == 1),
                     _ => for dx in [-8., 2.] {
                         panels.rect(cx + dx, cy - 1., 6., 2., theme.ivory);
                     },
                 }
                 let label = skin.choose(zh, en);
-                let span = width - split - 34.;
+                let span = width - split - 44.;
                 let scale = (span / (skin.width(label, 0) + 1.)).min(1.);
-                skin.text_scaled(text, label, 0, [cx + 11., cy - 9. * scale, span],
+                skin.text_scaled(text, label, 0, [cx + 14., cy - 9. * scale, span],
                     theme.ivory, scale, false);
             }
         }
         for (i, (mark, label)) in self.rows.into_iter().enumerate() {
-            let top = y + 36. + i as f32 * 21.;
+            let top = if military {
+                y + 39. + i as f32 * 24. + if i >= 4 { 8. } else { 0. }
+            } else { y + 36. + i as f32 * 21. };
             let note = matches!(mark, Mark::Note);
             match mark {
                 Mark::Tint(mut ink) => {
@@ -180,8 +196,8 @@ impl Key {
                 Mark::Crisis => warning(panels, [x + 20., top + 9.], 7.),
                 Mark::Note => {}
             }
-            let inset = if note { 12. } else { 36. };
-            let span = if military && i < 4 { split - inset - 4. } else { width - inset - 12. };
+            let inset = if note { 12. } else if military { 39. } else { 36. };
+            let span = if military && i < 4 { split - inset - 9. } else { width - inset - 12. };
             let scale = (span / (skin.width(&label, 0) + 1.)).min(1.);
             skin.text_scaled(text, &label, 0, [x + inset, top + 8. * (1. - scale), span],
                 if note { theme.muted } else { theme.ivory }, scale, false);

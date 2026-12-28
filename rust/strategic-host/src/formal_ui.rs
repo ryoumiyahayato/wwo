@@ -1163,42 +1163,50 @@ impl Display<'_> {
         if let Some(saved)=self.saved_battle_feedback {lines.push((saved,p.ivory));}
         if lines.is_empty() {return;}
         let [w,h]=self.size.map(|n|n as f32);
-        let left=self.history_rect()[0].max((w-680.)*0.5);
+        let margin=self.history_rect()[0];
         let right=if self.hud.day_closing {self.close_badge()[0]-6.}else{w-clock_radius(w)-24.};
-        let width=(right-left).min(680.);
+        // Size the plaque to the longer of the selection and command rows.
+        // Keep the remaining strip available when a floating panel crowds it.
+        let natural=lines.iter().map(|(s,_)|visual.width(s,0)).fold(0_f32,f32::max)+30.;
+        let available=(right-margin).min(680.);
+        let width=natural.max(160.).min(available);
         if width<=24. {return;}
+        let left=((w-width)*0.5).max(margin).min(right-width);
         let occupied:Vec<_>=windows.hits().filter_map(|hit|matches!(hit.action,Action::Floating(_)).then_some(hit.area)).collect();
         let free=|[x,y,b,a]:[f32;4]| occupied.iter().all(|&[i,j,u,v]| x+b+4.<=i || i+u+4.<=x || y+a+4.<=j || j+v+4.<=y);
         let mut area=[left,59.,width,12.+21.*lines.len() as f32];
         let mut inline=false;
         if !free(area) {
-            let compact=[left,59.,width,32.];
+            let compact_width=if lines.len()==2 {
+                (visual.width(lines[0].0,0)+visual.width(lines[1].0,0)+46.).min(available)
+            } else {width};
+            let compact=[((w-compact_width)*0.5).max(margin).min(right-compact_width),59.,compact_width,32.];
             if lines.len()==2 && lines[1].0.starts_with("J  ") && free(compact)
-                && (visual.width(lines[0].0,0)+visual.width(lines[1].0,0))*0.82+44.<=width {
+                && (visual.width(lines[0].0,0)+visual.width(lines[1].0,0))*0.82+44.<=compact_width {
                 inline=true;
                 area=compact;
             } else {
                 let mut choices=Vec::new();
                 for &[x,y,b,a] in &occupied {
-                    let start=(x+b+6.).max(left);
-                    choices.extend([[start,59.,right-start,area[3]],[left,59.,(x-left-6.).min(width),area[3]],
+                    let start=(x+b+6.).max(margin);
+                    choices.extend([[start,59.,(right-start).min(width),area[3]],[margin,59.,(x-margin-6.).min(width),area[3]],
                         [left,y+a+6.,width,area[3]],[left,y-area[3]-6.,width,area[3]]]);
                 }
-                if let Some(best)=choices.into_iter().filter(|r|r[2]>=240. && r[1]>=2. && r[1]+r[3]<=h-90. && free(*r))
+                if let Some(best)=choices.into_iter().filter(|r|r[2]>=width.min(240.) && r[1]>=2. && r[1]+r[3]<=h-90. && free(*r))
                     .min_by_key(|r|((r[1]-59.).abs()*3.+(width-r[2]).max(0.)
                         +if r[1]<59.{3000.}else{0.}) as i32) {area=best;}
             }
         }
         let mut step=21.;
         let mut inset=5.;
-        if !inline && lines.len()==2 && visual.width(lines[1].0,0)*0.82>area[2]-24. {
+        if !inline && lines.len()==2 && visual.width(lines[1].0,0)*0.94>area[2]-24. {
             let keys=visual.military_keys();
             if let Some(army)=lines[1].0.strip_prefix(keys).map(str::trim).filter(|s|!s.is_empty()) {
-                let taller=[area[0],area[1],area[2],58.];
-                if free(taller) {
+                let taller=[area[0],area[1],area[2],70.];
+                if taller[1]+taller[3]<=h-56. && free(taller) {
                     area=taller;
-                    step=18.;
-                    inset=1.;
+                    step=20.;
+                    inset=4.;
                     lines[1]=(keys,p.gold);
                     lines.push((army,p.ivory));
                 }
