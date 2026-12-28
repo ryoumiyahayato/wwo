@@ -553,7 +553,7 @@ impl Display<'_> {
         if let Some((number,port)) = list.filter(|_|desk.drawer==Drawer::Forces)
             .and_then(|rows|rows.fleet_heading.as_ref()) {
             let caption = if desk.offset > 3 {
-                format!("舰队 {number} · 母港{port}")
+                format!("舰队 {number} · 母港 {port}")
             } else {
                 format!("{title} · 舰队 {number}")
             };

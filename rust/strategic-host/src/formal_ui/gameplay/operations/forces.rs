@@ -16,7 +16,7 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
         list.heading("可指挥舰队");
         let mut count = 0;
         for (i, (id, fleet)) in w.naval_fleets().iter().enumerate().filter(|(_, (_, f))| w.player_commands_government(&f.government)) {
-            offer(list, state, format!("舰队 {} · 母港{}", i + 1, port_name(w, &fleet.home_port_id)), "", Request::Select(Panel::Forces, id.clone()), false);
+            offer(list, state, format!("舰队 {} · 母港 {}", i + 1, port_name(w, &fleet.home_port_id)), "", Request::Select(Panel::Forces, id.clone()), false);
             count += 1;
         }
         if count == 0 { list.note("当前人物没有可指挥的舰队"); }
@@ -82,7 +82,14 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
     // selected fleet has already passed the command permission check.
     list.fleet_heading = w.naval_fleets().keys().position(|key|key==id)
         .map(|index|(index+1,home.to_owned()));
-    list.heading(format!("{}舰队 · 母港{}", org_name(w, &fleet.government), home));
+    list.heading(format!("{}舰队 · 母港 {}", org_name(w, &fleet.government), home));
+    list.text(match &fleet.station {
+        NavalStation::Port(p) => format!("驻港 {}", port_name(w, p)),
+        NavalStation::Sea { zone, .. } => format!("巡弋 {}", sea_name(w, zone)),
+    });
+    list.text(format!("战列舰 {} · 巡洋舰 {} · 护航舰 {} · 运输舰 {}", fleet.ships.battleships, fleet.ships.cruisers, fleet.ships.escorts, fleet.ships.transports));
+    progress(list, format!("完好度 {:.1}%", fleet.integrity_bp as f32 / 100.), fleet.integrity_bp);
+    progress(list, format!("战备度 {:.1}%", fleet.readiness_bp as f32 / 100.), fleet.readiness_bp);
     let ready = fleet.voyage.is_none() && !fleet.repairing && fleet.embarked_army.is_none();
     back(list, Control::Tab(Panel::Forces, 1));
     if ready {
@@ -100,10 +107,6 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
     if let Some(target) = &fleet.blockade_target {
         offer(list, state, format!("解除对{}的封锁", org_name(w, target)), "", Request::Blockade(id.into(), None), false);
     } else { button(list, "设定海区／海峡封锁", Control::Picker(Picker::Blockade)); }
-    list.text(match &fleet.station { NavalStation::Port(p) => format!("驻港：{}", port_name(w, p)), NavalStation::Sea { zone, .. } => format!("巡弋：{}", sea_name(w, zone)) });
-    list.text(format!("战列舰 {} · 巡洋舰 {} · 护航舰 {} · 运输舰 {}", fleet.ships.battleships, fleet.ships.cruisers, fleet.ships.escorts, fleet.ships.transports));
-    progress(list, format!("完好度 {:.1}%", fleet.integrity_bp as f32 / 100.), fleet.integrity_bp);
-    progress(list, format!("战备度 {:.1}%", fleet.readiness_bp as f32 / 100.), fleet.readiness_bp);
     list.text(format!("燃煤 {:.3} 单位 · 运输容量 {} 人", fleet.fuel_milli as f64 / 1000., fleet.ships.transport_capacity()));
     if let Some(voyage) = &fleet.voyage { list.note(format!("航行中 · 预计 {} 抵达", super::super::pages::instant(voyage.arrival_day * 1440))); }
     if ready && (!matches!(fleet.station, NavalStation::Port(_)) || fleet.ships.transports == 0) {
