@@ -1325,6 +1325,19 @@ fn city_dry_fraction(ll:vec2f,shore:Shore) -> f32 {
 }
 
 const QPK_SHELF=vec3f(215.,226.,229.)/255.;
+const QPK_SEA=vec3f(.17,.32,.38);
+const QPK_DEPTH=vec3f(.092,.128,.122);
+
+// A filtered shelf texel can contain any point on the packed sea ramp.
+// Project along the ice/sea segment and reject off-palette colours. The
+// result is a pigment share, never a replacement for QWG coverage.
+fn shelf_fraction(rgb:vec3f) -> f32 {
+    let sea=QPK_SEA-.5*QPK_DEPTH;
+    let delta=QPK_SHELF-sea;
+    let share=clamp(dot(rgb-sea,delta)/dot(delta,delta),0.,1.);
+    let error=distance(rgb,mix(sea,QPK_SHELF,share));
+    return share*smoothstep(.10,.24,share)*(1.-smoothstep(.031,.066,error));
+}
 
 fn exposed_page_ground(page:NaturalPage) -> vec4f {
     // Rebuild the same bilinear QPK footprint from dry texels only. Sampling
@@ -1345,7 +1358,7 @@ fn exposed_page_ground(page:NaturalPage) -> vec4f {
 }
 
 // Alpha is the share for which neither dry QPK nor land cover supplied a class.
-fn exposed_ground(ll:vec2f, fallback:vec3f) -> vec4f {
+fn exposed_ground(ll:vec2f, fallback:vec3f, base:vec4f) -> vec4f {
     let uv=natural_uv(ll);
     var ground=vec3f(0.);
     var remaining=1.;
@@ -1364,7 +1377,20 @@ fn exposed_ground(ll:vec2f, fallback:vec3f) -> vec4f {
         if remaining<.0001 {break;}
     }
     if observed>=.9999 {return vec4f(ground,0.);}
-    return vec4f(ground,0.)+geographic_ground_tint(ll,fallback)*(1.-observed);
+    var missing=geographic_ground_tint(ll,fallback)*(1.-observed);
+    // A partly wet footprint may have no completely dry tap. Recover
+    // glacier albedo only from a resolved dry fraction with the recorded
+    // hue. Keep measured cover and never amplify a tiny dry remainder.
+    if missing.a>0. && base.a<.85 && natural_lod_weight(6u)>0. {
+        let sea=QPK_SEA-.5*QPK_DEPTH;
+        let dry=(base.rgb-sea*base.a)/(1.-base.a);
+        let peak=max(max(dry.r,dry.b),dry.g);
+        let match_glacier=dry_glacier_pigment(dry)*(1.-smoothstep(1.,1.10,peak));
+        let weight=match_glacier*(1.-smoothstep(.55,.85,base.a))*natural_lod_weight(6u);
+        let recovered=missing.a*weight;
+        missing=vec4f(missing.rgb+(dry-fallback)*recovered,missing.a-recovered);
+    }
+    return vec4f(ground,0.)+missing;
 }
 
 struct WaterMetrics {
@@ -1431,7 +1457,7 @@ fn marine_ramp(shade:f32) -> vec3f {
 }
 
 fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pixel:vec2f,
-                 ground_ice:ptr<function,f32>, lake_pixel:bool) -> vec4f {
+                 ground_ice:ptr<function,f32>, dry_bank:ptr<function,vec4f>, lake_pixel:bool) -> vec4f {
     if view.water_clock==0u || view.chart_origin.w>.5 {return base;}
     let zoom=geographic_water_weight();
     if lake_pixel {return lake_ground(base);}
@@ -1465,8 +1491,8 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
     var raster=mix(sea,river,basin);
     var marine=sea;
     if (area==2u || (shore.sample==0u && coastal>0.)) && preserve_all<1. {
-        let origin=vec3f(.17,.32,.38);
-        let axis=vec3f(.092,.128,.122);
+        let origin=QPK_SEA;
+        let axis=QPK_DEPTH;
         let projected=dot(origin-base.rgb,axis)/dot(axis,axis);
         let shade=clamp(projected,0.,1.);
         let deviation=length(base.rgb-(origin-axis*shade));
@@ -1486,7 +1512,11 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
             let dry_scale=(1.-base.a)/dot(axis,axis);
             let lower=projected-dry_scale*dot(origin,axis);
             let upper=projected+dry_scale*dot(vec3f(1.)-origin,axis);
-            wet_shade=clamp(clamp(shoal*base.a,lower,upper)/base.a,0.,1.);
+            let bounded=clamp(clamp(shoal*base.a,lower,upper)/base.a,0.,1.);
+            // The admissible interval spans most of the ramp after just
+            // a few percent of dry colour. Ease into the bounded estimate
+            // instead of tracing the first non-opaque texel of every bay.
+            wet_shade=mix(bounded,shade,coastal*smoothstep(.80,1.,base.a));
         }
         let local=marine_ramp(mix(shoal,wet_shade,trust));
         if coastal>0. && w<1. {
@@ -1518,6 +1548,13 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
             // Use the filtered shelf colour. Inverting the marine ramp per
             // texel mistakes partially dry colours for patches of ice.
             var support=shelf_pigment;
+            // The shelf overlay exists at the two detailed levels. Only
+            // a water-dominated footprint can expose the ice/sea segment.
+            // A mixed dry texel has a third, unknown hue.
+            if base.a>.90 && natural_lod_weight(6u)>0. && support<1. {
+                let shelf_share=shelf_fraction(base.rgb)*smoothstep(.90,.995,base.a);
+                support=max(support,shelf_share*natural_lod_weight(6u));
+            }
             var exposed:vec4f;
             if base.a>=.99 {
                 // Dry taps below 1% have negligible weight after filtering.
@@ -1544,7 +1581,7 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
                     }
                 }
             } else {
-                exposed=exposed_ground(ll,ground);
+                exposed=exposed_ground(ll,ground,base);
                 // The refined QPK replaced the wet contribution, leaving
                 // dry pigment in the same RGB. Test the remaining colour
                 // against the recorded shelf, without inferring ice from
@@ -1559,6 +1596,9 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
             let recovered=exposed.a*support;
             bank=exposed.rgb+(QPK_SHELF-ground)*recovered;
             *ground_ice=recovered*w;
+        }
+        if w>=1. && shore.wet>0. && shore.wet<.65 {
+            *dry_bank=vec4f(bank,1.);
         }
         resolved=vec4f(mix(bank,ink,shore.wet),shore.wet);
     }
@@ -2201,8 +2241,10 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             let granule = ground_field(world * (EARTH / 730.));
             let wash = smoothstep(.02,.61,wm.land_mid * .56 + wm.land_near * .44)
                 * coast_detail * smoothstep(.08,.83,coverage);
+            // Keep the pen on the wet part of the footprint. Without
+            // this fade a trace of water turns on a full dark outline.
             let keyline = smoothstep(.19,.68,wm.land_near)
-                * (1. - smoothstep(.76,1.,shore.wet)) * coast_detail;
+                * (1. - smoothstep(.76,1.,shore.wet)) * coast_detail * surface;
             let sheltered=1.-smoothstep(.16,.79,wm.fetch);
             water_col = mix(water_col,vec3f(.147,.317,.329),wash * (.29 + granule * .11));
             water_col = mix(water_col,vec3f(.048,.136,.153),
@@ -3117,22 +3159,38 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
 
 struct NaturalGround {
     terrain: vec4f,
+    dry_bank: vec4f,
     shelf: f32,
     lake_mask: f32,
 };
 
 fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> NaturalGround {
     var shelf=0.;
+    var dry_bank=vec4f(0.);
     // Share the existing overview lookup with the distant water paint.
     let lake_pixel=shore.sample==0u && overview_lake(ll);
-    let terrain=water_surface(ll,shore,natural_surface(ll),under,0.,pixel,&shelf,lake_pixel);
+    let terrain=water_surface(ll,shore,natural_surface(ll),under,0.,pixel,&shelf,&dry_bank,lake_pixel);
     let lake_mask=select(0.,1.,lake_pixel);
     let mpp=view.viewport.z*EARTH;
     if view.close_sample.x>0. && mpp<LAND_DETAIL_MPP {
         let foreshortening=mix(max(.25,dot(world,view.chart_forward.xyz)),1.,view.viewport.w);
-        return NaturalGround(close_terrain(ll,mpp/(foreshortening*max(.3,view.chart_origin.z)),terrain),shelf,lake_mask);
+        let close=close_terrain(ll,mpp/(foreshortening*max(.3,view.chart_origin.z)),terrain);
+        if any(close.rgb!=terrain.rgb) {dry_bank.a=0.;}
+        return NaturalGround(close,dry_bank,shelf,lake_mask);
     }
-    return NaturalGround(terrain,shelf,lake_mask);
+    return NaturalGround(terrain,dry_bank,shelf,lake_mask);
+}
+
+fn bank_relief(ground:NaturalGround,ll:vec2f,world:vec3f,mpp:f32,survey_streets:bool) -> vec3f {
+    // The relief pass recognises a glacier or an unassigned bank by its
+    // dry albedo. Mixing in water before that test produced a soil line.
+    // Apply its colour change to the dry area only, once, in every pass.
+    let terrain=ground.terrain;
+    let dry=ground.dry_bank.a>0. && mpp<820.;
+    let source=select(terrain,vec4f(ground.dry_bank.rgb,0.),dry);
+    let surface=landscape_relief(source.rgb,ll,world,source.a,mpp,survey_streets,ground.shelf);
+    let weight=(1.-terrain.a)*(1.-smoothstep(.48,.65,terrain.a));
+    return select(surface,terrain.rgb+(surface-source.rgb)*weight,dry);
 }
 
 fn lit_surface(rgb:vec3f,world:vec3f,normal:vec3f,water:f32,lighting:f32,mpp:f32) -> vec3f {
@@ -3242,7 +3300,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         if !reused {
             let ground=natural_ground(ll,pixel,normal_world,shore,color);
             terrain=ground.terrain;
-            color=landscape_relief(terrain.rgb,ll,normal_world,terrain.a,base_mpp,survey_streets,ground.shelf);
+            color=bank_relief(ground,ll,normal_world,base_mpp,survey_streets);
             color=district_ground(color,ll,normal_world,terrain.a,base_mpp);
             if view.chart_origin.w <= .5 {
                 color=land_pigment(color,normal_world,terrain.a,base_mpp);
@@ -4488,7 +4546,7 @@ fn ground_pixel(p:vec4f) -> vec4f {
     let shore=surface_shore(p.xy,ll,world,view.chart_forward.w<=.5);
     let ground=natural_ground(ll,p.xy,world,shore,vec3f(.50,.48,.40));
     let terrain=ground.terrain;
-    let surface=landscape_relief(terrain.rgb,ll,world,terrain.a,mpp,true,ground.shelf);
+    let surface=bank_relief(ground,ll,world,mpp,true);
     let district=district_ground(surface,ll,world,terrain.a,mpp);
     var pigment=land_pigment(district,world,terrain.a,mpp);
     if view.chart_north.w>.5 {
@@ -4667,7 +4725,7 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
         let ground=natural_ground(ll,p.xy,world,edge,vec3f(.50,.48,.40));
         let terrain=ground.terrain;
         wet=terrain.a;
-        let surface=landscape_relief(terrain.rgb,ll,world,wet,mpp,true,ground.shelf);
+        let surface=bank_relief(ground,ll,world,mpp,true);
         let district=district_ground(surface,ll,world,wet,mpp);
         let pigment=land_pigment(district,world,wet,mpp);
         rgb=natural_water_color(pigment,ll,world,p.xy,ground.lake_mask,wet,mpp,edge);
