@@ -163,9 +163,28 @@ impl GlobeEdge {
     }
 }
 
-fn player_point(ui:&Ui<'_>)->Option<[f32;2]> {
+#[derive(Clone,Copy)]
+struct PlayerPin {
+    tip:[f32;2],
+    center:[f32;2],
+    area:[f32;4],
+    direction:f32,
+}
+
+fn player_pin(ui:&Ui<'_>)->Option<PlayerPin> {
     let [lon,lat]=ui.formal.session?.coordinates.as_slice() else {return None;};
-    ui.camera.project([*lon,*lat],ui.size).map(|p|p.map(|n|n as f32))
+    let [x,y]=ui.camera.project([*lon,*lat],ui.size)?.map(|n|n as f32);
+    let [w,h]=ui.size.map(|n|n as f32);
+    if !(x>=0. && x<w && y>=0. && y<h) {return None;}
+    let gap=player_pin_gap(ui,x,y);
+    // Keep the tip over the projection and the original logistics clearance.
+    // Only the disc moves sideways. Flip the stem, never the portrait.
+    let direction=if y-gap<29. { -1. } else { 1. };
+    let tip=[x,y-direction*gap];
+    let cx=x.clamp(12.,(w-12.).max(12.));
+    let cy=tip[1]-direction*17.;
+    let top=if direction>0. {cy-12.} else {tip[1]-2.};
+    Some(PlayerPin{tip,center:[cx,cy],area:[cx-12.,top,24.,31.],direction})
 }
 
 fn player_pin_gap(ui:&Ui<'_>,x:f32,y:f32)->f32 {
@@ -204,9 +223,9 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
     let globe=GlobeEdge::projected(ui);
     let overview=ui.mode==Mode::Political && !ui.formal.population_debug;
     let overview_mpp=crate::camera::Camera::overview(ui.size);
-    let player=player_point(ui);
+    let player=player_pin(ui);
     if !regional && overview && ui.labels {
-        if let Some([x,y])=player {occupied.push([x-12.,y-29.,24.,31.]);}
+        if let Some(pin)=player {occupied.push(pin.area);}
     }
     occupied.extend(ui.landmark_bounds.iter().map(|&(_,area)|area));
     let mut candidates=Vec::new();
@@ -371,7 +390,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
                 let zone=[x-29.,y-24.,px+58.,px+48.];
                 let neighbours=occupied[marker_start..].iter().rev().skip(1)
                     .filter(|&&r|intersects(zone,r)).take(2).count();
-                let near_player=player.is_some_and(|[u,v]|intersects(zone,[u-12.,v-29.,24.,31.]));
+                let near_player=player.is_some_and(|pin|intersects(zone,pin.area));
                 let major=tier==Some(Tier::Capital) && place.city_population.is_some_and(|n|n>=500_000);
                 orbit * if near_player {1.} else {neighbours as f32 * 0.5}
                     * if major {0.48} else {1.}
@@ -383,9 +402,11 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
             let near_pin_or_terminal=if orbit>0. && !regional && ui.transport_detail.is_none()
                 && !chosen && tier==Some(Tier::Capital) {
                 let point=[x+px*0.5,y+px*0.5];
-                let pin=player.map_or(0.,|[u,v]|{
-                    let dy=point[1]-point[1].clamp(v-17.,v);
-                    ((24.-(point[0]-u).hypot(dy))/12.).clamp(0.,1.)
+                let pin=player.map_or(0.,|pin|{
+                    let [u,v]=pin.center;
+                    let [dx,dy]=[pin.tip[0]-u,pin.tip[1]-v];
+                    let t=(((point[0]-u)*dx+(point[1]-v)*dy)/(dx*dx+dy*dy)).clamp(0.,1.);
+                    ((24.-(point[0]-u-t*dx).hypot(point[1]-v-t*dy))/12.).clamp(0.,1.)
                 });
                 pin.max(terminals.near(point))*orbit.sqrt()
             } else {0.};
@@ -402,7 +423,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
         placed.push((i,place,[x,y,px,px],chosen,tier,opacity));
     }
     if (regional || !overview) && ui.labels {
-        if let Some([x,y])=player {occupied.push([x-12.,y-29.,24.,31.]);}
+        if let Some(pin)=player {occupied.push(pin.area);}
     }
     // Political and travel terminals are behind the city sprites, but captions
     // must clear both. Keep this after symbol selection so capitals retain their art.
@@ -424,8 +445,8 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
             *w+=2.*pad;
             *h+=2.*pad;
         }
-        if let Some([x,y])=player {
-            occupied.push([x-12.-pad,y-29.-pad,24.+2.*pad,31.+2.*pad]);
+        if let Some(PlayerPin{area:[x,y,w,h],..})=player {
+            occupied.push([x-pad,y-pad,w+2.*pad,h+2.*pad]);
         }
     }
     placed.sort_by_key(|&(_,_,_,chosen,tier,_)|std::cmp::Reverse((chosen,tier)));
@@ -556,14 +577,12 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
             hits.push(Hit { area, action: Action::Select(Object::Place(i)) });
         }
     }
-    if let Some([x,y])=player {
-            if x>=0.&&x<w&&y>=0.&&y<h {
-                let gap=player_pin_gap(ui,x,y);
-                let cy=y-17.-gap;
+    if let Some(PlayerPin{tip,center:[x,cy],area,direction:d})=player {
                 let blue=[67,143,227,255];
                 let white=[255;4];
-                map.shape(&[[x,y-gap],[x-8.,cy+4.],[x+8.,cy+4.]],white);
-                map.shape(&[[x,y-gap-3.],[x-6.,cy+3.],[x+6.,cy+3.]],blue);
+                let inner=[tip[0]+(x-tip[0])*3./13.,tip[1]-3.*d];
+                map.shape(&[tip,[x-8.*d,cy+4.*d],[x+8.*d,cy+4.*d]],white);
+                map.shape(&[inner,[x-6.*d,cy+3.*d],[x+6.*d,cy+3.*d]],blue);
                 let circle=|mesh:&mut Mesh,center:[f32;2],radius:f32,color| {
                     let points=std::array::from_fn::<_,24,_>(|i|{
                         let angle=i as f32*std::f32::consts::TAU/24.;
@@ -581,8 +600,7 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
                     map.line(prev,next,2.,white);
                     prev=next;
                 }
-                hits.push(Hit{area:[x-12.,cy-12.,24.,31.],action:Action::Hud(Command::PlayerMarker)});
-            }
+                hits.push(Hit{area,action:Action::Hud(Command::PlayerMarker)});
     }
 }
 
@@ -735,15 +753,15 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         .then(|| legend::Key::new(&ui,world)).flatten();
     if let Some(key)=&map_key { occupied.push(key.area); }
     let mut map_ink=Ink::Solid;
+    let player=player_pin(&ui);
     if resource_detail {
         occupied.push(crate::resource_map::panel_bounds(ui.resources,ui.formal.hud,ui.size));
         let pin_slot=occupied.len();
-        let pin=player_point(&ui).filter(|&[x,y]|x>=0. && x<w && y>=0. && y<h);
-        if let Some([x,y])=pin {
-            occupied.push([x-13.,y-player_pin_gap(&ui,x,y)-30.,26.,32.]);
+        if let Some(PlayerPin{area:[x,y,w,h],direction,..})=player {
+            occupied.push([x-1.,y-if direction>0. {1.} else {0.},w+2.,h+1.]);
         }
         let land=crate::resource_map::draw_layer(ui.resources,&ui.formal,ui.year,&mut map,&mut marker_type,&mut hits,&mut occupied);
-        if pin.is_some() {occupied.remove(pin_slot);}
+        if player.is_some() {occupied.remove(pin_slot);}
         if !land.is_empty() {map_ink=Ink::LandCells(land.start,land.end);}
     } else if atlas_sheet.is_none() && map_page && ui.labels && (!matches!(ui.mode,Mode::Military|Mode::Economic)
         || (ui.mode==Mode::Military && ui.camera.mpp<crate::camera::CITY_INK_MPP && ui.formal.written_world.is_some())) {
@@ -776,7 +794,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     if let Some(detail)=ui.transport_detail {occupied.push(detail.floating_rect(ui.formal.hud,ui.size));}
     let projection = ui.camera.point_projection(ui.size);
     let globe=GlobeEdge::projected(&ui);
-    let player_area=globe.and_then(|_|player_point(&ui)).map(|[x,y]|[x-12.,y-29.,24.,31.]);
+    let player_area=globe.and(player).map(|pin|pin.area);
     let country_start=occupied.len();
     for label in labels(world,&ui,&projection).into_iter().filter(|_|ui.labels) {
         if occupied.len()>label_limit {break;}
