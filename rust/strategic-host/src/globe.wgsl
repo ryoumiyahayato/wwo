@@ -4517,8 +4517,9 @@ fn chart_normal(xy:vec2f,r:f32,t:f32) -> vec3f {
 // Visual weather only. CRU supplies a land climatology and a seasonal
 // precipitation harmonic, not observations for individual hours. Shape the
 // cloud field in Earth space to cross the date line without a texture seam.
-fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f {
-    let equator=world.y-.39*sun_world().y;
+fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
+                 sun:vec3f, sunward:ptr<function,f32>)->vec4f {
+    let equator=world.y-.39*sun.y;
     let tropics=1.-smoothstep(.015,.255,abs(equator));
     let belt=smoothstep(.40,.68,abs(world.y))*(1.-smoothstep(.84,.99,abs(world.y)));
     let days=view.forward.w;
@@ -4536,7 +4537,46 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
     let bend=mix(.94,.38+.49*smoothstep(-.32,.40,wide+.19*belt),distant);
     let sweep=vec3f(curl,wide,curl-wide)*bend;
     let front=advected*vec3f(12.,21.,12.)+sweep+drift;
-    let folded=ground_field(front);
+    var folded:f32;
+    if distant>0. {
+        // Rotate the tangential sunlight into the drifting front. Hold the
+        // local warp fixed: shear moves the fold but is not a second slope.
+        // The tangent vanishes under an overhead sun.
+        let ray=sun-world*dot(world,sun);
+        let axis=rot*ray.xz;
+        let along=vec3f(axis.x,1.75*ray.y,axis.y);
+        // Same eight words and interpolation as ground_field(front).
+        // Differentiate both the corner planes and the quintic weights.
+        let cell=bitcast<vec3u>(vec3i(floor(front)));
+        let f=fract(front);
+        let t=f*f*f*(f*(6.*f-15.)+10.);
+        let h=f*(1.-f);
+        let dt=30.*h*h*along;
+        let key=cell.x*116831u+cell.y*24571u+cell.z*141937u;
+        var edges:vec4f;
+        var slopes:vec4f;
+        for (var i=0u;i<4u;i++) {
+            let y=i&1u;
+            let z=i>>1u;
+            let start=key+y*24571u+z*141937u;
+            let delta=f-vec3f(0.,f32(y),f32(z));
+            let left=landscape_word(start);
+            let right=landscape_word(start+116831u);
+            let a=ground_gradient_word(left,delta);
+            let b=ground_gradient_word(right,delta-vec3f(1.,0.,0.));
+            edges[i]=mix(a,b,t.x);
+            slopes[i]=mix(ground_gradient_word(left,along),ground_gradient_word(right,along),t.x)
+                +(b-a)*dt.x;
+        }
+        let bands=mix(edges.xz,edges.yw,t.y);
+        let turns=mix(slopes.xz,slopes.yw,t.y)+(edges.yw-edges.xz)*dt.y;
+        folded=mix(bands.x,bands.y,t.z);
+        let rise=mix(turns.x,turns.y,t.z)+(bands.y-bands.x)*dt.z;
+        // Height falls towards the sun on a lit face.
+        *sunward=-rise*inverseSqrt(.62+rise*rise)*(1.-.34*rolloff);
+    } else {
+        folded=ground_field(front);
+    }
     // Let wisps run across the large folds. Scaling the entire bend by
     // both octave frequencies draws nested hooks around every turn.
     let offset=mix(vec3f(curl*1.25),vec3f(wide,folded,curl)-1.76*sweep.yzx,distant);
@@ -4593,7 +4633,10 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
     }
     // Carry the broad, elongated front into the paint pass. The fourth
     // channel changes only the light on existing clouds, never coverage.
-    return vec4f(veil,cumulus,clamp(relief,0.,1.),folded+.52*wide-.34*curl+.31*shoulder);
+    let body=folded+.52*wide-.34*curl+.31*shoulder;
+    let plume=.78*wide+.22*curl+.11*folded+.47*shoulder;
+    let front_light=mix(body,plume,distant*(1.-smoothstep(.04,.68,cumulus)));
+    return vec4f(veil,cumulus,clamp(relief,0.,1.),front_light);
 }
 
 // Blend after scene geometry so cities, forests and relief inherit one sky.
@@ -4704,7 +4747,8 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
         let climate=climate_at(ll);
         let wet=clamp(climate.x+seasonal_rain(climate)*.67,0.,1.);
         let rolloff=distant*smoothstep(11000.,36000.,mpp*(1.+horizon_light));
-        let weather=weather_bands(world,wet,mpp,distant,rolloff);
+        var sunward=0.;
+        let weather=weather_bands(world,wet,mpp,distant,rolloff,sun,&sunward);
         let broad=oil_s(330.,9000.,mpp);
         let shower=smoothstep(.54,.98,weather.y)*smoothstep(.33,.84,wet);
         // Transmitted light under this column only. Clear gaps receive
@@ -4724,30 +4768,32 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             // follows the same sheared front as the moving weather field.
             let bank=smoothstep(-.35,.37,weather.w);
             let thick=smoothstep(.07,.91,weather.y);
-            // Thickness deepens the shadow but does not expose a whole
-            // bank to grazing sunlight. Let the higher folds emerge first.
-            let height=clamp(.57*weather.z+.25*bank+.18*thick,0.,1.);
-            // Low sunlight reaches the crowns before the lower folds.
+            // The broad bank carries the light. Fine billows break up
+            // only an exposed thick crown, leaving the thin skirt long.
+            let height=.54*bank+.28*weather.x+.18*thick;
             let high_sun=smoothstep(.0,.55,incidence);
             var shade_tint=vec3f(.349,.484,.643);
             var sun_tint=vec3f(.925,.946,.966);
             let grazing=(1.-high_sun)*(.48*day+.52*dusk);
-            var face=smoothstep(.12+.18*grazing,.96,height);
-            var shoulder_light=weather.x*(1.-thick)*weather.z;
+            let facing=smoothstep(.06,.74,sunward);
+            let turn=sunward*(.12+.24*thick)*(.57+.43*day+.32*dusk);
+            let load=.27+.39*height+.11*high_sun-.23*grazing+turn;
+            let finish=(weather.z-.61)*thick*(.20*facing+.11*high_sun)*(1.-rolloff);
+            var face=smoothstep(.01,1.01,load+finish);
+            var shoulder_light=weather.x*(1.-thick)*bank*(.34+.66*face);
             if view.settings.w<.5 {
                 // Follow the long fold across adjacent billows. Let the
                 // middle plane run on between broken sunlit tips. Broaden
                 // the transitions as the strokes approach pixel size.
-                let load=clamp(.22+.33*weather.w+.19*thick+.31*weather.z-.085*grazing,0.,1.);
                 let blur=.08*rolloff;
-                let plane=smoothstep(.30-blur,.51+blur,load);
-                let tip=smoothstep(.63-blur,.79+blur,load);
-                face=.42*plane+.46*tip+.12*weather.z;
-                shoulder_light*=plane*smoothstep(.34,.74,weather.z+.13*bank);
+                let plane=smoothstep(.33-blur,.57+blur,load);
+                let tip=smoothstep(.72-blur,.94+blur,load+finish)*thick;
+                face=.60*plane+.24*tip+.16*face;
+                shoulder_light*=plane;
                 shade_tint=vec3f(.292,.387,.553);
                 sun_tint=vec3f(.993,.946,.838);
             }
-            let crown=smoothstep(.32,.91,.64*height+.36*face);
+            let crown=facing*smoothstep(.31,.87,.60*height+.40*face+finish);
             // Separate the first illuminated crests from the shaded bank
             // only during the transition. Both use the same solar angle.
             let base_day=day*(1.-.55*dusk*thick);
@@ -4755,7 +4801,7 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             let under=mix(vec3f(.036,.084,.172),shade_tint,base_day*(.49+.51*high_sun));
             let top=mix(vec3f(.156,.251,.403),sun_tint,crest_day*(.76+.24*high_sun));
             let body=mix(under,top,face);
-            let rim=crown*(.54+.46*thick)+.17*shoulder_light;
+            let rim=crown*(.48+.52*thick)+.14*shoulder_light*facing;
             let crest_tint=mix(vec3f(.46,.135,.009),vec3f(.313,.202,.105),rising);
             let light=body+vec3f(.082,.076,.062)*shoulder_light*day
                 +crest_tint*dusk*rim;
