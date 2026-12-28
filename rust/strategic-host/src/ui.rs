@@ -82,6 +82,7 @@ pub struct Ui<'a> {
     pub resources: &'a crate::resource_map::State,
     pub logistics_ui: &'a crate::logistics_ui::State,
     pub logistics_station_bounds: &'a [[f32;4]],
+    pub caption_cell: Option<(wwo_map_lab::military_grid::MilitaryCell,bool)>,
     pub landmark_bounds: &'a [([f64;2],[f32;4])],
     pub terminal_bounds: &'a [[f32;4]],
     pub logistics: &'a crate::thematic_map::Logistics,
@@ -377,6 +378,18 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
     occupied.extend(legend);
     placed.sort_by_key(|&(_,_,_,chosen,tier,_)|std::cmp::Reverse((chosen,tier)));
     let local_scale=local_detail*(25.5/ui.camera.mpp.max(25.5)).sqrt() as f32;
+    let protected=ui.caption_cell.and_then(|(cell,hover)| {
+        let step=cell.step_m();
+        let lo=if cell.size_km==50 {wwo_map_lab::battlefield_terrain::REGION_BOUNDS[0]} else {-step*0.5};
+        let hi=lo+step;
+        let (mut x0,mut y0,mut x1,mut y1)=(f32::INFINITY,f32::INFINITY,f32::NEG_INFINITY,f32::NEG_INFINITY);
+        for point in [[lo,lo],[lo,hi],[hi,lo],[hi,hi]] {
+            let [x,y]=ui.camera.project(cell.local_to_lon_lat(point),ui.size)?.map(|v|v as f32);
+            if !x.is_finite() || !y.is_finite() {return None;}
+            x0=x0.min(x); y0=y0.min(y); x1=x1.max(x); y1=y1.max(y);
+        }
+        Some(([x0,y0,x1-x0,y1-y0],hover))
+    });
     for (i,place,anchor,chosen,tier,opacity) in placed {
         if opacity<=0. {continue;}
         // Keep world symbols through the region transition. The larger
@@ -418,8 +431,14 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
             } else {city_nameplates::caption_anchor(anchor,ui.terminal_bounds,ui.camera.mpp)};
             let plate=Plate {tier,opacity,anchor,chosen};
             let local=local_scale>0. && city_nameplates::urban(map_facilities::symbol(&place.symbol));
-            let area=if local || globe.is_some() {
-                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe)
+            // Hover affects the site in that cell only, never adjacent captions.
+            let avoid=protected.and_then(|(rect,hover)| {
+                let [ax,ay,aw,ah]=anchor;
+                (!hover || crate::lobby::contains(rect,[f64::from(ax+aw*0.5),f64::from(ay+ah*0.5)]))
+                    .then_some(rect)
+            });
+            let area=if local || globe.is_some() || avoid.is_some() {
+                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid)
             } else {
                 plate.draw(skin,name,[w,h],occupied,plates,text)
             };

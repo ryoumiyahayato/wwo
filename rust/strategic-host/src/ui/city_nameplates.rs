@@ -303,11 +303,11 @@ pub(super) fn caption_anchor([x, y, w, h]: Rect, terminals: &[Rect], mpp: f64) -
 }
 
 fn locate(anchor: Rect, size: [f32; 2], screen: [f32; 2], occupied: &[Rect]) -> Option<Rect> {
-    locate_inside(anchor, size, screen, occupied, None)
+    locate_inside(anchor, size, screen, occupied, None, None)
 }
 
 fn locate_inside([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2], occupied: &[Rect],
-    globe: Option<super::GlobeEdge>) -> Option<Rect> {
+    globe: Option<super::GlobeEdge>, avoid: Option<Rect>) -> Option<Rect> {
     const GAP: f32 = 5.;
     let [cx, cy] = [x + (w - width) * 0.5, y + (h - height) * 0.5];
     let [right, bottom] = [screen[0] - width - 3., screen[1] - height - 3.];
@@ -348,6 +348,7 @@ fn locate_inside([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2]
             && u <= right
             && v <= bottom
             && globe.is_none_or(|edge| edge.contains(padded))
+            && avoid.is_none_or(|cell| !intersects(padded,cell))
             && !occupied.iter().any(|&old| intersects(padded, old)))
         .then_some([u, v, width, height])
     })
@@ -413,7 +414,7 @@ impl Plate {
     // Leave the centre legible when houses are resolved. Only the label
     // moves. Both the icon and its original pick remain at the map anchor.
     fn clear_centre(&self, size: [f32; 2], screen: [f32; 2], occupied: &[Rect],
-                    map: &mut Mesh, local_scale: f32) -> Option<Rect> {
+                    map: &mut Mesh, local_scale: f32, avoid: Option<Rect>) -> Option<Rect> {
         let [x,y,w,h]=self.anchor;
         let [cx,cy]=[x+w*0.5,y+h*0.5];
         let radius=match self.tier {
@@ -431,6 +432,7 @@ impl Plate {
             let left=(cx+u*(distance+width*0.5)-width*0.5).round();
             let top=(cy+v*(distance+height*0.5)-height*0.5).round();
             let pad=[left-3.,top-3.,width+6.,height+6.];
+            if avoid.is_some_and(|cell| intersects(pad,cell)) {continue;}
             if left<4. || top<4. || left+width>screen[0]-4. || top+height>screen[1]-4.
                 || occupied.iter().any(|&r|intersects(pad,r)) {continue;}
             // A label-only settlement has no icon to stop the leader.
@@ -453,7 +455,7 @@ impl Plate {
         &self, skin: &Skin, name: &str, screen: [f32; 2], occupied: &[Rect],
         map: &mut Mesh, text: &mut Mesh,
     ) -> Option<Rect> {
-        self.draw_local(skin,name,screen,occupied,map,text,0.,None)
+        self.draw_local(skin,name,screen,occupied,map,text,0.,None,None)
     }
 
     pub(super) fn draw_local(
@@ -466,6 +468,7 @@ impl Plate {
         text: &mut Mesh,
         local_scale: f32,
         globe: Option<super::GlobeEdge>,
+        avoid: Option<Rect>,
     ) -> Option<Rect> {
         if self.opacity <= 0. {
             return None;
@@ -490,10 +493,13 @@ impl Plate {
             (width * scale).ceil() + badge + 2.*side,
             (height * scale).ceil().max(if compact { 12. } else { 16. }) + 3.,
         ];
-        let area = self.clear_centre(size,screen,occupied,map,local_scale)
+        // Only test the plate, not its leader or the original selectable symbol.
+        // Keep the original placement if all in-range alternatives are blocked.
+        let area = avoid.map(Some).into_iter().chain(std::iter::once(None)).find_map(|avoid| {
+            self.clear_centre(size,screen,occupied,map,local_scale,avoid)
             .or_else(||match globe {
-                Some(_) => locate_inside(self.anchor, size, screen, occupied, globe),
-                None => locate(self.anchor, size, screen, occupied),
+                _ if avoid.is_some() || globe.is_some() => locate_inside(self.anchor, size, screen, occupied, globe,avoid),
+                _ => locate(self.anchor, size, screen, occupied),
             }).or_else(|| {
             if self.tier!=Tier::Capital && !(globe.is_some() && self.chosen) {return None;}
             let [x,y,w,h]=self.anchor;
@@ -515,6 +521,7 @@ impl Plate {
                     let top=(cy+v-size[1]*0.5).round();
                     let pad=[left-3.,top-3.,size[0]+6.,size[1]+6.];
                     if globe.is_some_and(|edge| !edge.contains(pad)) {continue;}
+                    if avoid.is_some_and(|cell| intersects(pad,cell)) {continue;}
                     if left<4. || top<4. || left+size[0]>screen[0]-4. || top+size[1]>screen[1]-4.
                         || occupied.iter().any(|&r|intersects(pad,r)) {continue;}
                     // Stop the leader at the nearest occupied edge. Do not
@@ -539,6 +546,7 @@ impl Plate {
                 }
             }
             None
+        })
         })?;
         if compact {
             let [x,y,w,h]=area;
@@ -854,6 +862,7 @@ mod tests {
                         logistics: &crate::thematic_map::Logistics::default(),
                         logistics_ui: &crate::logistics_ui::State::default(),
                         logistics_station_bounds: &[],
+                        caption_cell: None,
                         landmark_bounds: &[],
                         terminal_bounds: &[],
                         thematic: &crate::thematic_map::State::default(),

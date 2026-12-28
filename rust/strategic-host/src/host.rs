@@ -1391,10 +1391,13 @@ impl Host {
         let military_grid_km=self.military_grid_active().then(||self.military_grid_size());
         self.last_grid_km=military_grid_km;
         self.published_military_grid_topology = self.military_grid_topology();
+        let mut caption_cell=None;
         if let Some(size)=military_grid_km {
             let hover=coord.filter(|_|self.military_pointer_on_map()).and_then(|point|self.military_cell_at(point,size));
             self.published_cell=self.visible_military_selection();
             let selected=self.published_cell.map(|selection|selection.cell);
+            // A selection stays fixed while the pointer moves to another cell.
+            caption_cell=selected.or(hover).map(|cell|(cell,selected.is_none()));
             match self.published_military_grid_topology {
                 GridTopology::Legacy => view.set_military_grid(size,selected,hover,None),
                 GridTopology::EdgeV2 => view.set_military_grid_edge_v2(size,selected,hover),
@@ -1633,6 +1636,7 @@ impl Host {
             resources:&self.resources,resource_controls:self.resources_available(),year:self.state.date.year,
             logistics:&self.logistics,logistics_ui:&self.logistics_ui,
             logistics_station_bounds:if show_logistics {self.logistics.station_bounds()} else {&[]},
+            caption_cell,
             landmark_bounds:&landmark_bounds,
             terminal_bounds:if show_routes && self.published_map.is_some() {
                 self.transport_scene.as_ref().map_or(&[][..], |scene|scene.terminal_bounds.as_slice())
