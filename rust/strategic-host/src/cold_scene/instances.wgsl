@@ -470,6 +470,8 @@ fn wake(input: InstanceOut) -> @location(0) vec4f {
 const MILL_CONTACT: f32 = -17.;
 const MINE_CONTACT: f32 = -18.;
 const MONUMENT_CONTACT: f32 = -19.;
+// Streamed forest shadows alone use the interval [-21,-20] for snow.
+const FOREST_CONTACT: f32 = -20.;
 
 @vertex
 fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(4) upright: vec3f,
@@ -490,7 +492,19 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         // Offset the grove shadow down-sun in the ground plane, independent
         // of the randomly rotated cluster axes.
         let east=normalize(vec2f(x.x,z.x));
-        offset+=x.xyz*(.58*east.x-.46*east.y)+z.xyz*(.58*east.y+.46*east.x);
+        let drift=vec2f(.58*east.x-.46*east.y,.58*east.y+.46*east.x);
+        offset+=x.xyz*drift.x+z.xyz*drift.y;
+        if raw_x.w> -16. {
+            // Keep the projected quad fixed. Its root is at -shift in UV,
+            // much closer to the edge for a single crown than for a stand.
+            let shift=drift/(1.38*span.x);
+            let coat=floor(z.w*.5);
+            let closure=floor((coat+32.)/65.)/15.;
+            let snow=z.w-2.*coat;
+            let position=vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.);
+            let row=vec4f(uv,dot(uv,shift),opacity*(.91+.22*closure));
+            return InstanceOut(position,row,FOREST_CONTACT-snow,dot(shift,shift));
+        }
     } else if works || (raw_x.w<= -16. && origin.w>1.) {
         // Weight the existing corners away from the roof's key light.
         // Street wings keep their short contact falloff below, without
@@ -575,6 +589,24 @@ fn shadow(input: InstanceOut) -> @location(0) vec4f {
     }
     if input.tint == -2. {
         return vec4f(.76,.74,.69,input.rgba.w*(1.-smoothstep(.04,1.,length(d))));
+    }
+    if input.tint<=FOREST_CONTACT {
+        // Recover squared distance to the stand's foot and the component
+        // across the cast direction from the two interpolated dot products.
+        let r2=dot(d,d);
+        let along=input.rgba.z;
+        let shift2=input.height;
+        let root2=r2+2.*along+shift2;
+        let cross2=r2*shift2-along*along;
+        let foot=1.-smoothstep(0.,.33*(1.-shift2),root2);
+        let crown=1.-smoothstep(0.,.84,r2+4.*cross2);
+        // Thin the outer veil inside the old unit disc. Snow cools the
+        // diffuse crown shadow more than the sheltered ground at the foot.
+        let rim=1.-smoothstep(.56,1.,r2);
+        let snow=FOREST_CONTACT-input.tint;
+        let ink=mix(vec3f(.087,.085,.058),vec3f(.155,.188,.248),snow*(1.-.58*foot));
+        let depth=.34*foot+(.23-.07*snow)*crown;
+        return vec4f(ink,depth*rim*input.rgba.w);
     }
     if input.tint < 0. {
         let r=length(d);
