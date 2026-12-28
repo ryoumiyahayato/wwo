@@ -1788,12 +1788,16 @@ fn landscape_random(seed: u32) -> f32 {
     return f32(landscape_word(seed) >> 8u) / 16777216.;
 }
 
-fn ground_gradient(key: u32, offset: vec3f) -> f32 {
+fn ground_gradient_word(word:u32, offset:vec3f) -> f32 {
     // The high four bits select the gradient directly.
-    let code = landscape_word(key) >> 28u;
+    let code = word >> 28u;
     let u = select(offset.y,offset.x,code<8u);
     let v = select(select(offset.z,offset.x,(code&13u)==12u),offset.y,code<4u);
     return select(-u,u,(code&1u)==0u) + select(-v,v,(code&2u)==0u);
+}
+
+fn ground_gradient(key: u32, offset: vec3f) -> f32 {
+    return ground_gradient_word(landscape_word(key),offset);
 }
 
 fn ground_field(point: vec3f) -> f32 {
@@ -2189,6 +2193,42 @@ fn water_wash(world:vec3f,mpp:f32,orbit:f32,basin_flow:f32) -> vec2f {
     return vec2f(current,rip);
 }
 
+// As in ground_field, eight gradients feed the smooth coverage field.
+// Reuse the same words for a second, piecewise linear pigment channel.
+// Only the two pack scales that need facets carry these extra values.
+fn pack_field(point:vec3f) -> vec2f {
+    let cell=bitcast<vec3u>(vec3i(floor(point)));
+    let f=fract(point);
+    let t=f*f*f*(f*(6.*f-15.)+10.);
+    let dx=116831u;
+    let dy=24571u;
+    let dz=141937u;
+    let key=cell.x*dx+cell.y*dy+cell.z*dz;
+    var edges:vec4f;
+    var left:vec4f;
+    var right:vec4f;
+    for (var i=0u; i<4u; i++) {
+        let y=i&1u;
+        let z=i>>1u;
+        let start=key+y*dy+z*dz;
+        let delta=f-vec3f(0.,f32(y),f32(z));
+        let a=landscape_word(start);
+        let b=landscape_word(start+dx);
+        edges[i]=mix(ground_gradient_word(a,delta),ground_gradient_word(b,delta-vec3f(1.,0.,0.)),t.x);
+        left[i]=f32(a&65535u);
+        right[i]=f32(b&65535u);
+    }
+    let smooth_value=mix(mix(edges.x,edges.y,t.y),mix(edges.z,edges.w,t.y),t.z);
+    // Tetrahedral weights for the four pairs of corners along X. Each
+    // shared triangle agrees on both sides, including through the pole.
+    let lo=vec4f(max(f.y,f.z),f.z,f.y,0.);
+    let hi=vec4f(1.,f.y,f.z,min(f.y,f.z));
+    let l=max(vec4f(0.),hi-max(lo,vec4f(f.x)));
+    let r=max(vec4f(0.),min(hi,vec4f(f.x))-lo);
+    let facet=(dot(l,left)+dot(r,right))/65535.-.5;
+    return vec2f(smooth_value,facet);
+}
+
 fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mask:f32, coverage:f32, mpp:f32, shore:Shore) -> vec3f {
     if coverage <= .04 { return color; }
     let theme = map_theme();
@@ -2331,8 +2371,10 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         if local_pack>.001 {
             // Axis-free fields avoid bunching meridians near either pole.
             // Pressure ridges and open leads remain water material only.
-            let bank=ground_field(world.zxy*(EARTH/16700.));
-            let slab=ground_field(world.yzx*(EARTH/5840.)+bank*.47);
+            let floes=pack_field(world.zxy*(EARTH/16700.));
+            let bank=floes.x;
+            let plates=pack_field(world.yzx*(EARTH/5840.)+bank*.47);
+            let slab=plates.x;
             let drift=ground_field(world*(EARTH/1530.)+slab*.37);
             let brash=smoothstep(-.63,.22,bank+.46*slab+.18*drift);
             let fault=slab+.073*drift+.32*bank;
@@ -2363,36 +2405,29 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
                 let close=1.-smoothstep(68.,225.,mpp);
                 let resolved=1.-smoothstep(245.,730.,mpp);
                 let sweep=smoothstep(-.32,.34,pack_bias)-.5;
-                // Oblique, unequal spans in the polar plane stay continuous
-                // through the pole. Fold the long faces against shorter
-                // cross cuts. The broad load shifts their meeting points.
-                let metres=world.xz*EARTH;
-                let axes=metres.x*vec4f(.83,-.29,.986,.53)+metres.y*vec4f(.558,.957,-.167,-.848);
-                let phase=axes/vec4f(31970.,21340.,12670.,7820.)
-                    +vec4f(.18,.54,.31,.87)+pack_bias*vec4f(.43,-.31,-.62,.54);
-                let fold=2.*abs(fract(phase)-.5)-.5;
-                let along=fold.x+.61*fold.y-.137*fold.w+.12*bank;
-                let across=fold.z-.41*fold.x+.32*fold.w-.19*bank;
-                let short_face=across+.33*fold.y-.23*slab;
-                let overlap=max(along,.58*across-.14);
-                let width=.0035+clamp(mpp/8700.,.002,.063);
-                let side=smoothstep(-2.1*width,2.1*width,overlap);
-                let plate=smoothstep(-.10,.10,short_face);
-                let chip=smoothstep(-.062,.075,fold.w+.36*fold.z+.28*drift);
-                let slant=clamp(.68*along-.27*across,-.5,.5);
-                let lift=.134*sweep-.092*(brash-.6)+resolved*(.144*(side-.5)
-                    +.076*(plate-.5)+.084*slant+.068*(chip-.5)*close*theme.realistic);
+                // Each broad facet has its own direction. The shorter
+                // sheets break across it without any repeating wave phase.
+                let along=floes.y+.21*plates.y+.16*pack_bias;
+                let across=plates.y-.32*floes.y-.15*bank;
+                let overlap=max(along,.52*across-.092);
+                let width=.0024+clamp(mpp/16400.,.001,.048);
+                let side=smoothstep(-2.4*width,2.4*width,overlap);
+                let plate=smoothstep(-.057,.057,across);
+                let chip=smoothstep(-.11,.15,drift-.47*slab+.29*plates.y);
+                let slant=clamp(.93*along-.43*across,-.5,.5);
+                let lift=.134*sweep-.096*(brash-.6)+resolved*(.126*(side-.5)
+                    +.071*(plate-.5)+.104*slant+.065*(chip-.5)*close*theme.realistic);
                 let sheet=vec3f(.654,.764,.814)+vec3f(1.,.88,.69)*lift;
 
                 // Stop leads at the crossing plate. Let pressure collect
                 // separately on short exposed pieces of the other face.
-                let reach=smoothstep(.01,.34,.67*fold.y-.49*fold.w-.32*bank+.18*slab);
-                let exposed=1.-smoothstep(.055,.24,across);
+                let reach=smoothstep(-.062,.26,.64*slab-.52*bank-.22*pack_bias);
+                let exposed=1.-smoothstep(-.12,.09,across);
                 let core=1.-smoothstep(.16*width,1.17*width,abs(along));
-                let opening=resolved*core*exposed*reach*(.36+.17*close);
-                let lip=1.-smoothstep(.37*width,2.85*width,abs(short_face-1.35*width));
-                let pressure_face=smoothstep(-.14,.29,.65*fold.x+.6*fold.w+.41*bank);
-                lip_load=resolved*lip*pressure_face*(.52+.48*close)*(.58+.42*chip);
+                let opening=resolved*core*exposed*reach*(.37+.19*close);
+                let lip=1.-smoothstep(.32*width,2.46*width,abs(across-1.1*width));
+                let pressure_face=smoothstep(-.057,.25,along+.49*bank-.36*slab);
+                lip_load=resolved*lip*pressure_face*(.45+.55*close)*(.4+.6*chip);
                 face_load=resolved*(.16+.55*side+.29*plate)*(.42+.58*close);
                 let cut=mix(sheet,vec3f(.14,.305,.396),opening);
                 bed=mix(bed,cut+vec3f(.214,.183,.128)*lip_load,mobile);
