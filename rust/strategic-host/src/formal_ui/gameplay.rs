@@ -780,6 +780,14 @@ impl Display<'_> {
             let a=[left,yy,width,29.];
             match entry {
                 Entry::DiplomaticRow(name, score, action) => {
+                    // Use only the published signed score. Conflict text belongs to the name column.
+                    let value = if action.is_some() { score.parse::<i16>().ok() } else { None };
+                    let score_ink = match value {
+                        Some(n) if n > 0 => p.success,
+                        Some(n) if n < 0 => p.danger,
+                        Some(_) => skin1900::alpha(p.muted, 224),
+                        None => p.gold,
+                    };
                     if let Some(action) = action {
                         let hover = crate::lobby::contains(a,self.cursor);
                         let fill = if hover { p.raised } else if end % 2 == 0 {
@@ -787,7 +795,11 @@ impl Display<'_> {
                         } else { skin1900::alpha(p.shade,148) };
                         m.rect(left,yy,width,29.,fill);
                         m.rect(left,yy+28.,width,1.,skin1900::alpha(p.line,142));
-                        m.rect(left+width-80.,yy+4.,1.,21.,skin1900::alpha(p.line,175));
+                        if value.is_some_and(|n| n != 0) {
+                            m.rect(left+width-80.,yy+7.,2.,15.,score_ink);
+                        } else {
+                            m.rect(left+width-80.,yy+4.,1.,21.,skin1900::alpha(p.line,175));
+                        }
                         if hover {m.rect(left,yy,3.,29.,p.gold);}
                         hits.push(Hit { area: a, action: *action });
                     } else {
@@ -800,7 +812,7 @@ impl Display<'_> {
                     let span = width - score_width - 29.;
                     let scale = (span / (self.skin.width(name, 0) + 1.)).min(1.);
                     self.skin.text_scaled(t, name, 0, [left+9., cy-10.*scale, span], ink, scale, false);
-                    self.skin.text_scaled(t, score, 0, [left+width-9., cy-10., score_width], p.gold, 1., true);
+                    self.skin.text_scaled(t, score, 0, [left+width-9., cy-10., score_width], score_ink, 1., true);
                 }
                 Entry::RouteControls(buttons) => {
                     let stride = (width + 6.) / buttons.len() as f32;
