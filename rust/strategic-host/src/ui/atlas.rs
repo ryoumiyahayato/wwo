@@ -182,7 +182,9 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     c.header(Kind::Legend(ui.mode),area,sheet.topic.title(skin.english()),Choice::Clear);
     if market_points {
         let title_width=skin.width(sheet.topic.title(skin.english()),0);
-        skin.tab_label(c.text,skin.choose("屏内政区代表点数","District anchors in view"),
+        let caption=if a.isolate.is_some() {skin.choose("屏内代表点数 · 含其他档","All anchors in view")}
+            else {skin.choose("屏内政区代表点数","District anchors in view")};
+        skin.tab_label(c.text,caption,
             [x+20.+title_width,y+6.,w-66.-title_width,26.],p.muted);
     }
     let x=x+12.;
@@ -200,39 +202,6 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
             sheet.mapped,skin.choose(" 区", " districts")),
         _ => format!("{scope} · {}",skin.choose("统计范围未定","Scope unavailable")),
     };
-    if let Some(band) = a.isolate.filter(|_| market_points).and_then(|id| sheet.bands.get(id)) {
-        // Fit all three lines above the first swatch without shifting page controls.
-        let label = format!("{} · {}", skin.choose("已选", "Selected"), band.label);
-        for (i, (line, ink)) in [(&source_line, p.ivory), (&info, p.muted)]
-            .into_iter().enumerate() {
-            let run = skin.width(line, 0);
-            let scale = ((w - 4.) / (run + 1.)).min(0.83);
-            skin.text_scaled(c.text, line, 0,
-                [x + (w - run * scale) * 0.5, y + 38. + 16. * i as f32, w], ink, scale, false);
-        }
-        // Keep the selection key beside its text, separate from the clickable column.
-        let run = skin.width(&label, 0);
-        let scale = ((w - 25.) / (run + 1.)).min(0.83);
-        let left = x + (w - 21. - run * scale) * 0.5;
-        c.m.rect(left, y+73., 16., 12., p.gold);
-        c.m.rect(left+1., y+74., 14., 10., p.shade);
-        c.m.rect(left+1., y+74., 14., 10., band.color);
-        skin.text_scaled(c.text, &label, 0,
-            [left+21., y+69.+10.*(1.-scale), w-21.], p.gold, scale, false);
-    } else {
-        skin.tab_label(c.text,&source_line,[x,y+40.,w,22.],p.ivory);
-        skin.tab_label(c.text,&info,[x,y+63.,w,22.],p.muted);
-    }
-    let mut top=y+91.;
-    if sheet.topic.diplomatic() {
-        let name = sheet.reference.as_deref().unwrap_or(skin.choose("选择政府","Choose government"));
-        let label = format!("{} · {name}",skin.choose("参照","Reference"));
-        c.tab([x,top,w,29.],&label,choose(Choice::Governments),a.picking);
-        top+=33.;
-    }
-    let count = sheet.charted.len().div_ceil(PER_PAGE);
-    let page = a.legend_page.min(count.saturating_sub(1));
-    let start = page*PER_PAGE;
     let mut order=sheet.charted.clone();
     let mut visible=Vec::new();
     if order.len()>PER_PAGE {
@@ -247,6 +216,39 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         }
         order.sort_by_key(|&i|std::cmp::Reverse(visible[i]));
     }
+    if let Some((band,n)) = a.isolate.filter(|_| market_points).and_then(|id|sheet.bands.get(id).zip(visible.get(id))) {
+        // Fit all three lines above the first swatch without shifting page controls.
+        let label = format!("{} · {} · {n}", skin.choose("已选", "Selected"), band.label);
+        for (i, (line, ink)) in [(&source_line, p.ivory), (&info, p.muted)]
+            .into_iter().enumerate() {
+            let run = skin.width(line, 0);
+            let scale = ((w - 4.) / (run + 1.)).min(0.83);
+            skin.text_scaled(c.text, line, 0,
+                [x + (w - run * scale) * 0.5, y + 38. + 16. * i as f32, w], ink, scale, false);
+        }
+        // Keep the selection key beside its text, separate from the clickable column.
+        let run = skin.width(&label, 0);
+        let scale = ((w - 34.) / (run + 1.)).min(0.92);
+        let left = x + (w - 30. - run * scale) * 0.5;
+        c.m.rect(left, y+71., 24., 16., p.gold);
+        c.m.rect(left+1., y+72., 22., 14., p.shade);
+        c.m.rect(left+1., y+72., 22., 14., band.color);
+        skin.text_scaled(c.text, &label, 0,
+            [left+30., y+69.+10.*(1.-scale), w-30.], p.gold, scale, false);
+    } else {
+        skin.tab_label(c.text,&source_line,[x,y+40.,w,22.],p.ivory);
+        skin.tab_label(c.text,&info,[x,y+63.,w,22.],p.muted);
+    }
+    let mut top=y+91.;
+    if sheet.topic.diplomatic() {
+        let name = sheet.reference.as_deref().unwrap_or(skin.choose("选择政府","Choose government"));
+        let label = format!("{} · {name}",skin.choose("参照","Reference"));
+        c.tab([x,top,w,29.],&label,choose(Choice::Governments),a.picking);
+        top+=33.;
+    }
+    let count = sheet.charted.len().div_ceil(PER_PAGE);
+    let page = a.legend_page.min(count.saturating_sub(1));
+    let start = page*PER_PAGE;
     let selection_page=a.isolate.and_then(|id|order.iter().position(|&i|i==id))
         .map(|i|i/PER_PAGE);
     if let Some(span)=numeric_span(sheet) {
@@ -286,7 +288,14 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
                 skin.choose("色深值高", "Darker is higher"));
             skin.tab_label(c.text,&label,[x+strip+9.,top,w-strip-10.,26.],ink);
         } else {
-            c.m.rect(x+4.,top+5.,23.,16.,band.color);
+            if market_points && a.isolate.is_some() && !selected && ui.camera.mpp>=crate::flag_territory::FLAG_START_MPP {
+                // Retain the category key beside the fill actually used on the map.
+                c.m.rect(x+4.,top+5.,8.,16.,band.color);
+                c.m.rect(x+13.,top+5.,14.,16.,FILTERED);
+            } else {
+                if selected && market_points {c.m.rect(x+3.,top+4.,25.,18.,p.gold);}
+                c.m.rect(x+4.,top+5.,23.,16.,band.color);
+            }
         }
         if market_points {
             let n=visible[i];
@@ -331,9 +340,11 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     } else if ui.camera.mpp<crate::flag_territory::FLAG_START_MPP {
         skin.choose("缩小地图显示政区底色","Zoom out for district fills")
     } else if let Some(target)=selection_page.filter(|&target|market_points && target!=page) {
-        page_tip=if skin.english() {format!("Others · clear selection on p. {}",target+1)}
-            else {format!("其他档 · 第 {} 页再点取消筛选",target+1)};
+        page_tip=if skin.english() {format!("Others grey · reselect on p. {} to clear",target+1)}
+            else {format!("其他档灰显 · 第 {} 页再点取消",target+1)};
         page_tip.as_str()
+    } else if market_points && a.isolate.is_some() {
+        skin.choose("其他档灰显 · 再点所选色块取消","Others grey · reselect to clear")
     } else if a.isolate.is_some() {
         skin.choose("其他档 · 再点所选色块取消","Other bands · reselect to reset")
     } else if sheet.within_band {
