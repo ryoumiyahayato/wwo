@@ -2596,17 +2596,25 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // planting and fallow colours remain visible.
         let flat_wash=terrain*level_ground*(1.-.44*bare_paint.x)*(1.-.13*cover.crop)
             *(1.-smoothstep(.025,.37,cover.forest+farm+bare_paint.y+cover.snow+farm_site.y));
-        let lay_slope=mix(paint_grade,slope/weight*ground_gain,.34*dry_face);
-        let mark=oil_stroke_field(world,lay_slope,mpp,brush,vec4f(low_cover,1.,max(terrain,high_face)),
-            bare_paint,brush_flow,snow_brush,max(flank,high_face),flat_wash,cliff);
+        // Group neighbouring strokes before drawing the individual tips.
+        // A bank of snow and exposed rock on the same face share a lay.
+        // Keep the lowland wash and the level ice brush separate.
+        let plane=ground_field(world.zxy*(EARTH/17300.));
+        let slip=ground_field(world.yzx*(EARTH/3290.)+.7*plane)*(1.-smoothstep(230.,930.,mpp));
+        let sustained=smoothstep(.078,.226,min(grade,length(paint_grade)))
+            *smoothstep(350.,1270.,height/weight)
+            *(1.-smoothstep(.01,.22,cover.forest+cover.urban+cover.damp+farm));
+        let mountain_lay=max(high_face,sustained*max(flank,snow_brush.y));
+        let cluster=smoothstep(.10,.42,abs(.87*slip-.63*plane));
+        let short_cut=cliff*(.22+.78*cluster);
+        let lay_slope=mix(paint_grade,slope/weight*ground_gain,
+            max(.34*dry_face,mountain_lay*(.47-.31*short_cut)));
+        let mark=oil_stroke_field(world,lay_slope,mpp,brush,vec4f(low_cover,1.,max(terrain,mountain_lay)),
+            bare_paint,brush_flow,snow_brush,max(flank,mountain_lay),flat_wash,short_cut);
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
         // Lay the impasto in grouped passes, leaving broad planes between
         // them. Keep the cut of a steep face strong all the way to its crest.
         let face=smoothstep(.022,.168,grade);
-        // Fade by footprint instead of changing the position of the
-        // loaded and bare parts of a stroke as the camera zooms.
-        let plane=ground_field(world.zxy*(EARTH/17300.));
-        let slip=ground_field(world.yzx*(EARTH/3290.)+.7*plane)*(1.-smoothstep(230.,930.,mpp));
         let rake=clamp(-dot(tilt,LANDSCAPE_SUN.xy)*4.,-.32,.32);
         let swath=plane+.62*slip-.14*mix(valley,cover.damp,meadow)+rake;
         // A thin pass still carries colour on the quiet side of a plain.
@@ -2723,7 +2731,6 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                 +hue*open_ground*(smoothstep(-.32,.29,key)-.5);
             // Leave the substrate exposed between groups. A narrower
             // passage within each group carries the thick, signed edge.
-            let cluster=smoothstep(.10,.42,abs(.87*slip-.63*plane));
             let density=mix(.26+.57*cluster+.13*margin,.13+.91*cluster,open_ground);
             let body=smoothstep(-.39,-.06,mark.stroke)+smoothstep(.055,.36,mark.stroke)-1.;
             let layer=(.72*body+.42*mark.stroke)*density*(1.-.28*distant);
@@ -2733,7 +2740,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let shade=mix(.39,1.,smoothstep(.04,.24,dot(lit,OIL_LUMA)));
             color=mix(color,lit+load*shade*coat,flat_wash);
         }
-        if flank>0. {
+        if flank>0. && mountain_lay<1. {
             // Measured aspect and curvature set the shared light. Keep
             // individual planes visible even on the shaded side of a ridge.
             let convex=brush_flow.x;
@@ -2767,29 +2774,33 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let facets=lit+load*deposit*(1.-excess*excess/(max(.01,gain)*(.045+excess)));
             color=mix(color,facets,flank);
         }
-        if snow_cut>0. {
-            // Keep the snow's DEM light under the broad side of the
-            // brush. A broken lip turns towards the light on the crest.
-            let crest=smoothstep(-.18,.36,.69*rake+.31*brush_flow.x);
-            let side=.46*mark.stroke+.36*lift;
-            let tip=mark.plant_lip*(.26+.74*crest)*(1.-.61*distant);
-            let deposit=.24*(paint-lit)+vec3f(.062,.073,.085)*(side+tip)
-                +vec3f(.082,.073,.051)*(crest-.5);
-            color=mix(color,lit+load*deposit,snow_cut);
-        }
-        if cliff>0. {
-            // One pressure break on the broad side, with cool reflected
-            // light in shade. Keep the snow and rock lit by their own DEM.
-            let press=.71*mark.stroke+.42*lift;
-            let fold=smoothstep(-.21,-.04,press)+smoothstep(.035,.22,press)-1.;
-            let side=smoothstep(.045,.30,mark.plant_lip)*smoothstep(-.19,.24,lift+.26*rake);
+        if mountain_lay>0. {
+            // Keep three broad values across a shoulder. Only the two
+            // DEM normals, the bend and the shared wash place the turn.
+            // Individual strokes cannot move the whole face into shade.
+            let aspect=clamp(-dot(lay_slope,LANDSCAPE_SUN.xy)*1.67,-.49,.49);
+            let turn=.69*aspect+.29*rake+.105*brush_flow.x+.21*plane+.17*slip;
+            let panel=smoothstep(-.33,-.075,turn)+smoothstep(.052,.30,turn)-1.;
+            let tint=mix(vec3f(.053,.049,.042),vec3f(.057,.052,.043),farm_site.y);
+            let wash_side=tint*(.54*panel+.36*stroke);
+            // Break one loaded side inside selected groups. Retain
+            // the oblique cut on a dark cliff, but let the long side
+            // carry most of the colour between cuts and at distance.
+            let press=.76*mark.stroke+.44*lift;
+            let fold=smoothstep(-.27,-.05,press)+smoothstep(.043,.25,press)-1.;
+            let charge=(.18+.48*cluster+.39*short_cut)*(1.-.52*distant);
             let key=dot(lit,OIL_LUMA);
-            let room=1.-smoothstep(.55,.89,key);
-            let shade=smoothstep(.085,.36,key);
-            let body=fold*mix(shade,room,smoothstep(-.04,.04,fold));
-            let tint=mix(vec3f(.031,.034,.037),vec3f(.041,.038,.032),farm_site.y);
-            let edge_tone=vec3f(.071,.078,.085)*room*side;
-            color+=cliff*load*(.39+.61*group)*(tint*body+edge_tone);
+            let room=1.-smoothstep(.56,.91,key);
+            let shade=smoothstep(.085,.37,key);
+            let side=fold*mix(shade,room,smoothstep(-.045,.045,fold));
+            let tip=smoothstep(.055,.32,mark.plant_lip)*smoothstep(-.04,.26,lift+.21*aspect);
+            let opening=cluster*(.28+.72*smoothstep(-.14,.29,turn+.19*brush_flow.x));
+            let lip_load=room*tip*opening*(1.-.78*distant);
+            let body=mix(vec3f(.052,.051,.047),vec3f(.053,.063,.077),farm_site.y);
+            let coat=body*(.88*side+.36*press)+.31*(paint-lit);
+            let deposit=wash_side*mix(shade,room,smoothstep(-.17,.16,turn))
+                +charge*coat+vec3f(.101,.103,.108)*lip_load;
+            color=mix(color,lit+load*deposit,mountain_lay);
         }
         // A loaded tip can press through a dark wash. Limit only the
         // lost luminance on a shaded slope, keeping the pigment's hue
