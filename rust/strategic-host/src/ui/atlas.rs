@@ -170,7 +170,13 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     let p = skin1900::palette();
     let mut c = Controls {ui,m,text,hits};
     let area @ [x,y,w,_] = legend_rect(ui,sheet);
+    let market_points = sheet.topic==Topic::Markets && sheet.charted.len()>PER_PAGE && !world.atlas_anchors.is_empty();
     c.header(Kind::Legend(ui.mode),area,sheet.topic.title(skin.english()),Choice::Clear);
+    if market_points {
+        let title_width=skin.width(sheet.topic.title(skin.english()),0);
+        skin.tab_label(c.text,skin.choose("屏内政区代表点数","District anchors in view"),
+            [x+20.+title_width,y+6.,w-66.-title_width,26.],p.muted);
+    }
     let x=x+12.;
     let w=w-24.;
     let source = sheet.topic.source(skin.english());
@@ -199,10 +205,11 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     let page = a.legend_page.min(count.saturating_sub(1));
     let start = page*PER_PAGE;
     let mut order=sheet.charted.clone();
+    let mut visible=Vec::new();
     if order.len()>PER_PAGE {
         let projection=ui.camera.point_projection(ui.size);
         let [width,height]=ui.size.map(f64::from);
-        let mut visible=vec![0usize;sheet.bands.len()];
+        visible.resize(sheet.bands.len(),0usize);
         for (anchor,row) in world.atlas_anchors.iter().zip(&sheet.rows) {
             let (Some(point), Some(row)) = (anchor,row) else {continue;};
             if let Some([px,py])=projection.project(*point) {
@@ -211,6 +218,8 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         }
         order.sort_by_key(|&i|std::cmp::Reverse(visible[i]));
     }
+    let selection_page=a.isolate.and_then(|id|order.iter().position(|&i|i==id))
+        .map(|i|i/PER_PAGE);
     for i in order.into_iter().skip(start).take(PER_PAGE) {
         let band=&sheet.bands[i];
         let area=[x,top,w,26.];
@@ -218,7 +227,17 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         if selected || crate::lobby::contains(area,ui.formal.cursor) {skin1900::button(c.m,area,selected,true);}
         c.m.rect(x+4.,top+5.,23.,16.,band.color);
         let ink=if selected {p.gold} else if a.isolate.is_some() {p.muted} else {p.ivory};
-        skin.tab_label(c.text,&band.label,[x+31.,top,w-32.,26.],ink);
+        if market_points {
+            let n=visible[i];
+            let number=n.to_string();
+            let gutter=(skin.width(&number,0)+13.).max(32.);
+            skin.tab_label(c.text,&band.label,[x+31.,top,w-32.-gutter,26.],ink);
+            c.m.rect(x+w-gutter,top+5.,1.,16.,p.line);
+            skin.text_scaled(c.text,&number,0,[x+w-5.,top+3.,gutter-9.],
+                if n==0 && !selected {p.muted} else {ink},1.,true);
+        } else {
+            skin.tab_label(c.text,&band.label,[x+31.,top,w-32.,26.],ink);
+        }
         c.hits.push(Hit{area,action:choose(Choice::Isolate(i))});
         top+=29.;
     }
@@ -237,12 +256,17 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     };
     skin.tab_label(c.text,&missing,[x+31.,top,w-32.,25.],p.muted);
     skin1900::rule(c.m,x,top+26.,w);
+    let page_tip;
     let tip=if sheet.mapped==0 {
         skin.choose("暂无可统计政区","No districts in scope")
     } else if sheet.charted.is_empty() {
         sheet.unavailable
     } else if ui.camera.mpp<crate::flag_territory::FLAG_START_MPP {
         skin.choose("缩小地图显示政区底色","Zoom out for district fills")
+    } else if let Some(target)=selection_page.filter(|&target|market_points && target!=page) {
+        page_tip=if skin.english() {format!("Others · clear selection on p. {}",target+1)}
+            else {format!("其他档 · 第 {} 页再点取消筛选",target+1)};
+        page_tip.as_str()
     } else if a.isolate.is_some() {
         skin.choose("其他档 · 再点所选色块取消","Other bands · reselect to reset")
     } else if sheet.charted.len()==1 {
