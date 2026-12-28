@@ -405,17 +405,22 @@ fn rural_cover(land: LandCover, grade: f32, height: f32, detail: f32) -> LandCov
     return result;
 }
 
-fn geographic_ground_tint(ll: vec2f, fallback: vec3f) -> vec3f {
-    if textureNumLayers(landscape_data) <= 1u { return fallback; }
+fn classified_ground(land: LandCover) -> f32 {
+    return land.forest + land.shrub + land.grass + land.damp + land.crop + land.urban + land.bare + land.snow;
+}
+
+fn geographic_ground_tint(ll: vec2f, fallback: vec3f) -> vec4f {
+    if textureNumLayers(landscape_data) <= 1u { return vec4f(fallback,1.); }
     let layers = landscape_layers(ll);
     let weight = layers.fine.weight+layers.regional.weight;
-    if weight <= .001 { return fallback; }
+    if weight <= .001 { return vec4f(fallback,1.); }
     let land = blended_landcover(layers,weight,view.viewport.z*EARTH);
     let tint = (FOREST_GROUND-fallback)*land.forest+(SHRUB_GROUND-fallback)*land.shrub
         +(GRASS_GROUND-fallback)*land.grass+(DAMP_GROUND-fallback)*land.damp
         +(CROP_GROUND-fallback)*land.crop+(BUILT_GROUND-fallback)*land.urban*.23
         +(SOIL_GROUND-fallback)*land.bare+(SNOW_GROUND-fallback)*land.snow;
-    return fallback+tint*weight;
+    // A subdued urban tint still accounts for the entire mapped urban area.
+    return vec4f(fallback+tint*weight,max(0.,1.-classified_ground(land)));
 }
 
 fn landscape_survey_mask(ll: vec2f, mpp: f32) -> f32 {
@@ -479,8 +484,7 @@ struct BiomeTop3 {
 
 fn select_top3_biomes(land: LandCover, grade: f32, height: f32, abs_lat: f32, water: f32) -> BiomeTop3 {
     // 100% global physical biome weights from LandCover + slope + elevation + latitude + water proximity.
-    let cover_sum = land.forest + land.shrub + land.grass + land.damp + land.crop + land.urban + land.bare + land.snow;
-    let unclassified = max(0., 1. - cover_sum);
+    let unclassified = max(0., 1. - classified_ground(land));
     let safe_bare = land.bare + unclassified * .55;
     let safe_grass = land.grass + unclassified * .45;
 
@@ -1553,7 +1557,7 @@ fn historical_farm(ll:vec2f, cover:LandCover, grade:f32, height:f32, mpp:f32) ->
 }
 
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
-                  unrecorded: f32) -> vec3f {
+                  unrecorded: f32, shelf: f32) -> vec3f {
     let theme = map_theme();
     let oil = theme.realistic < .5 && view.road_layer.x != 4u;
     if water > .65 || (!oil && mpp >= LAND_MATERIAL_MPP) || all(base==vec3f(1.,0.,1.)) { return base; }
@@ -1579,6 +1583,9 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     if detailed>.001 {
         land=mix_cover(land,blended_landcover(layers,detailed,mpp),detailed/weight);
     }
+    // This share already excludes all mapped ground. Resolve it before the
+    // close-up biome selection and the shared relief and brush passes.
+    land.snow+=shelf;
     var slope = vec2f(0.);
     var height = 0.;
     var banks = 0.;
@@ -1789,7 +1796,7 @@ fn paris_core_weight(ll: vec2f) -> f32 {
     return smoothstep(0.,.0025,min(border.x,border.y));
 }
 
-fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_streets:bool) -> vec3f {
+fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_streets:bool,shelf:f32) -> vec3f {
     farm_site=vec2f(0.);
     let page=historic_surface_page(ll,mpp);
     // Keep a single call site for the full terrain shader. Empty pages
@@ -1824,7 +1831,7 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
     let natural=unassigned-garden;
     var color=vec3f(0.);
     let fringe=select(0.,1.-paris_core_weight(ll),surveyed && page.paris);
-    if natural>.001 {color=natural_relief(base,ll,world,water,mpp,fringe)*natural;}
+    if natural>.001 {color=natural_relief(base,ll,world,water,mpp,fringe,shelf)*natural;}
     if !surveyed {return color;}
     if park.a>.001 {color+=park_pigment(park,world,mpp)*support;}
     farm_site.x*=natural;
