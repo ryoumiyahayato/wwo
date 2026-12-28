@@ -166,6 +166,14 @@ fn category_color(topic: Topic, label: &str, index: usize) -> [u8; 4] {
         (Climate, "温带" | "Temperate") => [176, 191, 120],
         (Climate, "大陆性" | "Continental") => [87, 137, 183],
         (Climate, "极地" | "Polar") => [212, 228, 226],
+        (Phase, "播种" | "Sowing") => [155, 100, 66],
+        (Phase, "生长" | "Growing") => [74, 154, 80],
+        (Phase, "收获" | "Harvest") => [236, 192, 76],
+        (Phase, "休耕" | "Dormant") => [201, 183, 149],
+        (Shock, "干旱" | "Drought") => [215, 126, 52],
+        (Shock, "洪灾" | "Flood") => [57, 104, 182],
+        (Shock, "霜冻" | "Frost") => [168, 225, 243],
+        (Shock, "季风偏弱" | "Weak monsoon") => [167, 123, 173],
         (Shock, "无灾害" | "None") | (Health, "无公告" | "No notice")
         | (Occupied, "未占领" | "Unoccupied") | (WarStatus, "未交战" | "At peace") => PRESSURE[0],
         (Treaties | WarStatus, "交战" | "War") | (Health, "卫生公告生效" | "Under notice")
