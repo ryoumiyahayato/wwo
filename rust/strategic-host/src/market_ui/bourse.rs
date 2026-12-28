@@ -142,6 +142,7 @@ impl Display<'_> {
                 self.ledger_text(t,&delta,[x+meta_width*0.56,meta,meta_width*0.44],delta_ink,true);
             }
             let max=site.production.max(site.demand);
+            let track=crate::skin1900::alpha(p.muted,32);
             let span=w*0.53;
             let stride=if compact {23.} else if roomy {35.} else {28.};
             let start=meta+if roomy {37.} else {25.};
@@ -152,13 +153,14 @@ impl Display<'_> {
                     .fold(w*0.20,f32::min).max(0.)
             } else {0.};
             for (i,(title,n,ink)) in flows.into_iter().enumerate() {
+                let ink=if n==0. {p.muted} else {ink};
                 if inline {
                     let left=if tight {x+w*(0.56+0.22*i as f32)} else {x+w*0.51*i as f32};
                     let yy=if tight {meta} else {meta+19.};
                     let width=if tight {w*0.22} else {w*0.49};
                     let reading=format!("{title}  {} {unit}",units(n));
                     if bar>0. {
-                        m.rect(left+width-bar,yy+6.,bar,8.,p.line);
+                        m.rect(left+width-bar,yy+6.,bar,8.,track);
                         if max>0. && n>0. {m.rect(left+width-bar,yy+6.,bar*(n/max) as f32,8.,ink);}
                     }
                     self.ledger_text(t,&reading,[left,yy,width-bar-3.],ink,false);
@@ -166,7 +168,7 @@ impl Display<'_> {
                 }
                 let yy=start+i as f32*stride;
                 self.ledger_text(t,title,[x,yy,w*0.17],ink,false);
-                m.rect(x+w*0.18,yy+6.,span,9.,p.line);
+                m.rect(x+w*0.18,yy+6.,span,9.,track);
                 if max>0. && n>0. { m.rect(x+w*0.18,yy+6.,span*(n/max) as f32,9.,ink); }
                 let reading=format!("{} {unit}",units(n));
                 if roomy {

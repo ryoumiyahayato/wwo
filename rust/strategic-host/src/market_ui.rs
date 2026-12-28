@@ -302,11 +302,18 @@ impl Display<'_> {
             let count=v.matching_sites(query).count();
             let en=self.skin.english();
             let title=self.skin.choose("搜索地点或国家","Find site or country");
+            let fallback=if v.good_label.is_empty() {
+                v.book.iter().chain(&v.catalog).find(|r|r.id==v.good).map_or("",|r|r.label.as_str())
+            } else {v.good_label.as_str()};
+            let product=names::entity_or("commodities",&v.good,fallback,en);
             let matches=format!("{}  {count} / {}",self.skin.choose("匹配","Matches"),v.sites.len());
-            let tag=(self.skin.width(title,0)+10.).min(bw*0.3);
+            let tag=(self.skin.width(title,0).max(self.skin.width(&product,0))+10.).min(bw*0.36);
             let tally=(self.skin.width(&matches,0)+10.).min(bw*0.26);
             let field=bw-88.-tag-tally;
-            self.ledger_text(t,title,[bx,top+4.,tag-7.],theme.muted,false);
+            if !product.is_empty() {
+                self.ledger_text(t,&product,[bx,top-5.,tag-7.],theme.gold,false);
+            }
+            self.ledger_text(t,title,[bx,top+if product.is_empty(){4.}else{14.},tag-7.],theme.muted,false);
             m.rect(bx+tag,top,field,28.,theme.shade);
             m.rect(bx+tag,top+27.,field,1.,theme.gold);
             let input=self.skin.search_input(query,field-12.);

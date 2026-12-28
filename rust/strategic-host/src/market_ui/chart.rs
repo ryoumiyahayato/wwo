@@ -94,6 +94,7 @@ impl Display<'_> {
             m.rect(latest_x,top,1.,bottom-top+8.,p.edge);
         }
         let label=format!("{} {}   {} {unit}",skin.choose("发布","Issued"),stamp(current.minute),value(current.value));
+        let mut comparison=None;
         let info=if supply {
             let previous=rows.iter().rev().find(|row|row.minute<current.minute);
             match previous {
@@ -102,7 +103,11 @@ impl Display<'_> {
                     let change=stock_change(prev.value,current.value);
                     let basis=skin.choose("较前一可用发布点","vs previous report");
                     match change {
-                        Some(delta)=>format!("{basis} {delta} {unit}"),
+                        Some(delta)=>{
+                            let color=if delta=="0" {p.ivory} else if prev.value>current.value {p.warning} else {p.success};
+                            comparison=Some((format!("{delta} {unit}"),color));
+                            basis.to_owned()
+                        }
                         None=>format!("{basis} —"),
                     }
                 }
@@ -111,9 +116,25 @@ impl Display<'_> {
             format!("{} {}",skin.choose("较前次报价","vs prior"),change(v.change_bp))
         } else {skin.choose("历史报价","Earlier quote").to_owned()};
         let header=y+if compact {65.} else {74.};
-        let side=if supply {(skin.width(&info,0)+5.).min(w*0.48)} else {w*0.31};
-        self.ledger_text(t,&label,[x,header,w-side-7.],ink,false);
-        self.ledger_text(t,&info,[x+w-side,header,side],p.muted,true);
+        if let Some((amount,color))=comparison {
+            // A small change can be less than a pixel on the zero-based plot.
+            // Emphasize the signed reading, never exaggerate the slope.
+            let font=if compact {0} else {1};
+            let amount_width=(skin.width(&amount,font)+3.).min(w*0.27);
+            let basis_width=(skin.width(&info,0)+2.).min(w*0.49-amount_width-8.);
+            let basis_x=x+w-amount_width-8.-basis_width;
+            self.ledger_text(t,&label,[x,header,basis_x-x-7.],p.ivory,false);
+            self.ledger_text(t,&info,[basis_x,header,basis_width],p.muted,true);
+            if compact {
+                self.ledger_text(t,&amount,[x+w-amount_width,header,amount_width],color,true);
+            } else {
+                self.ledger_value(t,&amount,[x+w,header+11.,amount_width],color,false);
+            }
+        } else {
+            let side=if supply {(skin.width(&info,0)+5.).min(w*0.48)} else {w*0.31};
+            self.ledger_text(t,&label,[x,header,w-side-7.],if supply {p.ivory} else {ink},false);
+            self.ledger_text(t,&info,[x+w-side,header,side],p.muted,true);
+        }
         if ceiling==floor {
             self.ledger_text(t,&value(low),[x+3.,(top+bottom)*0.5-10.,80.],p.ivory,true);
         } else {
