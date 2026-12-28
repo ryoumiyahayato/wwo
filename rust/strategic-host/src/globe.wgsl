@@ -1447,7 +1447,8 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
     if (area==2u || (shore.sample==0u && coastal>0.)) && preserve_all<1. {
         let origin=vec3f(.17,.32,.38);
         let axis=vec3f(.092,.128,.122);
-        let shade=clamp(dot(origin-base.rgb,axis)/dot(axis,axis),0.,1.);
+        let projected=dot(origin-base.rgb,axis)/dot(axis,axis);
+        let shade=clamp(projected,0.,1.);
         let deviation=length(base.rgb-(origin-axis*shade));
         // A coarse land/water texel can be entirely dry over a mapped
         // bay. Ease its unreliable colour toward the shallow end of the
@@ -1455,7 +1456,19 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
         let trust=smoothstep(.06,.98,base.a)*(1.-smoothstep(.018,.21,deviation));
         let exposed=clamp(.68*wm.fetch+.32*wm.sea_blend,0.,1.);
         let shoal=(.07+.13*smoothstep(12.,62.,abs(ll.y)))*(.58+.42*exposed);
-        let local=marine_ramp(mix(shoal,shade,trust));
+        // The packed RGB is a coverage-weighted sum. A bright dry fraction
+        // can drive the projection below zero even over deep water. Bound
+        // the wet projection by the possible RGB range of the dry part.
+        // At full water coverage the interval collapses to the original
+        // ramp sample. At a mixed bank keep the supported shoal estimate.
+        var wet_shade=shade;
+        if base.a<1. && trust>0. {
+            let dry_scale=(1.-base.a)/dot(axis,axis);
+            let lower=projected-dry_scale*dot(origin,axis);
+            let upper=projected+dry_scale*dot(vec3f(1.)-origin,axis);
+            wet_shade=clamp(clamp(shoal*base.a,lower,upper)/base.a,0.,1.);
+        }
+        let local=marine_ramp(mix(shoal,wet_shade,trust));
         if coastal>0. && w<1. {
             // Missing pages retain the raster's original coverage. A lake
             // tint is close to the shallow marine ramp, so compare both
@@ -1500,12 +1513,28 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
                             let coarse=natural_page_sample(parent,vec2f(0.));
                             let match_ice=1.-smoothstep(.025,.065,distance(coarse.rgb,QPK_SHELF));
                             let evidence=match_ice*smoothstep(.96,.995,coarse.a);
-                            support=max(support,evidence*parent.coverage*fine.coverage*fine_share);
+                            let resident=parent.coverage*fine.coverage*fine_share;
+                            support=max(support,evidence*resident);
+                            // A resident parent can also have actual dry
+                            // albedo at this point. Carry it only in the
+                            // unassigned part, outside the shelf overlay.
+                            let dry=(1.-smoothstep(.001,.035,coarse.a))*resident;
+                            exposed=vec4f(exposed.rgb+(coarse.rgb-ground)*(exposed.a*dry*(1.-support)),exposed.a);
                         }
                     }
                 }
             } else {
                 exposed=exposed_ground(ll,ground);
+                // The refined QPK replaced the wet contribution, leaving
+                // dry pigment in the same RGB. Test the remaining colour
+                // against the recorded shelf, without inferring ice from
+                // a blue sea ramp or reclassifying the observed dry share.
+                if exposed.a>0. && exposed.a<1. && base.a>.5 {
+                    let residual=base.rgb-mix(exposed.rgb,QPK_SHELF,base.a);
+                    let match_ice=1.-smoothstep(.024,.069,length(residual));
+                    let observed=1.-smoothstep(.60,1.,exposed.a);
+                    support=max(support,match_ice*observed*smoothstep(.50,.83,base.a));
+                }
             }
             let recovered=exposed.a*support;
             bank=exposed.rgb+(QPK_SHELF-ground)*recovered;
