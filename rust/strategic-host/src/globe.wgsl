@@ -306,7 +306,13 @@ fn sky(p: vec2f) -> vec3f {
     // A decorative satellite with a synodic light cycle. Its chart position
     // and the painted basins are illustrative, not an ephemeris or a survey.
     let phase=2.*PI*fract(view.forward.w/29.53059+.32);
-    let key=normalize(vec3f(.92*sin(phase),.29,-cos(phase)));
+    let cycle=normalize(vec3f(.92*sin(phase),.29,-cos(phase)));
+    // Rotate the original phase about the viewing axis. Its axial
+    // component fixes the illuminated fraction of the disk.
+    let projected=sun_view().xy;
+    let span=length(projected);
+    let alignment=smoothstep(.01,.12,span);
+    let key=vec3f(projected*(length(cycle.xy)/max(.01,span)),cycle.z);
     let incidence=dot(n,key);
     let grain=.64*ground_field(n*16.)+.36*ground_field(n.yzx*32.);
     let low=ground_field(n*4.3)+.33*ground_field(n.zxy*9.1);
@@ -317,11 +323,13 @@ fn sky(p: vec2f) -> vec3f {
     let rays=q-vec2f(-.14,.58);
     let ejecta=.061*smoothstep(.53,.97,sin(27.*atan2(rays.y,rays.x)+3.*low))
         *(1.-smoothstep(.08,.53,length(rays)))*smoothstep(6.,14.,length(rays)*moon);
-    let craters=lunar_basin(q,vec2f(-.14,.58),.073,key.xy)
-        +lunar_basin(q,vec2f(.55,-.06),.110,key.xy)
-        +lunar_basin(q,vec2f(-.44,-.21),.083,key.xy)
-        +lunar_basin(q,vec2f(.26,.34),.047,key.xy)
-        +lunar_basin(q,vec2f(.68,.24),.045,key.xy);
+    // Basin coordinates follow pixels down, while the normal faces north.
+    let rake=mix(cycle.xy,key.xy,alignment)*vec2f(1.,-1.);
+    let craters=lunar_basin(q,vec2f(-.14,.58),.073,rake)
+        +lunar_basin(q,vec2f(.55,-.06),.110,rake)
+        +lunar_basin(q,vec2f(-.44,-.21),.083,rake)
+        +lunar_basin(q,vec2f(.26,.34),.047,rake)
+        +lunar_basin(q,vec2f(.68,.24),.045,rake);
     let bank=smoothstep(-.25,.31,low+.23*grain);
     let highland=mix(vec3f(.658,.667,.687),vec3f(.868,.815,.724),bank);
     let basalt=mix(vec3f(.376,.407,.472),vec3f(.547,.541,.518),bank);
@@ -330,11 +338,18 @@ fn sky(p: vec2f) -> vec3f {
     let rock=mix(highland,basalt,maria);
     let grey=dot(rock,vec3f(.26,.61,.13));
     let stone=mix(rock,vec3f(.175+.75*grey),.78);
-    let direct=sqrt(max(0.,incidence));
+    var direct=sqrt(max(0.,incidence));
+    var glow=smoothstep(-.09,.08,incidence+.072*grain);
+    if alignment<1. {
+        // At conjunction the projected direction vanishes. Blend two
+        // equal-phase masks rather than normalizing opposing directions.
+        let fallback=dot(n,cycle);
+        direct=mix(sqrt(max(0.,fallback)),direct,alignment);
+        glow=mix(smoothstep(-.09,.08,fallback+.072*grain),glow,alignment);
+    }
     let light=(.29+.84*direct)*(.82+.18*n.z);
     let fringe=.42*pow(1.-n.z,3.);
     let albedo=stone*(1.+.13*grain+.069*low+craters+ejecta+rim);
-    let glow=smoothstep(-.09,.08,incidence+.072*grain);
     let lit=albedo*mix(vec3f(.125,.175,.25),vec3f(light),glow)
         +vec3f(.094,.137,.18)*fringe;
     let peak=max(lit.r,max(lit.g,lit.b));
