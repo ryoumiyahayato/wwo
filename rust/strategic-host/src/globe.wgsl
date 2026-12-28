@@ -1426,6 +1426,13 @@ fn sample_water_metrics(pixel: vec2f, shore: Shore) -> WaterMetrics {
     return WaterMetrics(land_near, land_mid, fetch, sea_blend, dry4, dry14);
 }
 
+// Invert the packed_ocean_color tint, not a measured depth. The same
+// transfer curve applies on both sides of a resident QWG page boundary.
+fn marine_ramp(shade:f32) -> vec3f {
+    let blue=mix(vec3f(.143,.497,.512),vec3f(.088,.295,.409),smoothstep(.01,.48,shade));
+    return mix(blue,vec3f(.057,.191,.316),smoothstep(.36,.97,shade));
+}
+
 fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pixel:vec2f,
                  ground_ice:ptr<function,f32>) -> vec4f {
     if view.water_clock==0u || view.chart_origin.w>.5 {return base;}
@@ -1452,26 +1459,46 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
         *smoothstep(.93,.995,base.a),ll.y<-60. && wm.sea_blend > .5);
     let preserve_all=max(ice,max(shelf,preserve));
     let lake=vec3f(.15,.29,.36);
-    let basin=max(1.-smoothstep(.012,.040,distance(base.rgb,river)),
-                  (1.-smoothstep(.009,.027,distance(base.rgb,lake)))*(1.-smoothstep(5.,38.,depth)));
-    let fallback=mix(base.rgb,mix(mix(sea,river,basin),base.rgb,preserve_all),
-                     zoom*smoothstep(.15,.92,base.a));
-    let inland_mix = clamp((1. - wm.fetch) * .55 + (1. - wm.sea_blend) * .20, 0., 1.);
+    let river_error=distance(base.rgb,river);
+    let lake_error=distance(base.rgb,lake);
+    let basin=max(1.-smoothstep(.012,.040,river_error),
+                  (1.-smoothstep(.009,.027,lake_error))*(1.-smoothstep(5.,38.,depth)));
+    let near=1.-smoothstep(820.,1650.,view.viewport.z*EARTH);
+    let coastal=near*(1.-smoothstep(.001,.12,max(ice,shelf)));
+    var raster=mix(sea,river,basin);
     var marine=sea;
-    if area==2u && base.a>.74 && preserve_all<1. {
-        // packed_ocean_color encodes the relief tint along this RGB ramp.
-        // Use its existing colour variation, never as a depth measurement.
-        // Fade out mixed QPK coasts, foreign pigments and uncertain pages.
+    if (area==2u || (shore.sample==0u && coastal>0.)) && preserve_all<1. {
         let origin=vec3f(.17,.32,.38);
         let axis=vec3f(.092,.128,.122);
         let shade=clamp(dot(origin-base.rgb,axis)/dot(axis,axis),0.,1.);
         let deviation=length(base.rgb-(origin-axis*shade));
-        let support=smoothstep(.74,.99,base.a)*(1.-smoothstep(.016,.058,deviation))
-            *smoothstep(.45,.96,wm.sea_blend);
-        let blue=mix(vec3f(.143,.497,.512),vec3f(.088,.295,.409),smoothstep(.01,.48,shade));
-        let basin_color=mix(blue,vec3f(.057,.191,.316),smoothstep(.36,.97,shade));
-        marine=mix(sea,basin_color,support);
+        // A coarse land/water texel can be entirely dry over a mapped
+        // bay. Ease its unreliable colour toward the shallow end of the
+        // ramp. Do not trace the QPK alpha contour in deep blue.
+        let trust=smoothstep(.06,.98,base.a)*(1.-smoothstep(.018,.21,deviation));
+        let exposed=clamp(.68*wm.fetch+.32*wm.sea_blend,0.,1.);
+        let shoal=(.07+.13*smoothstep(12.,62.,abs(ll.y)))*(.58+.42*exposed);
+        let local=marine_ramp(mix(shoal,shade,trust));
+        if coastal>0. && w<1. {
+            // Missing pages retain the raster's original coverage. A lake
+            // tint is close to the shallow marine ramp, so compare both
+            // errors before accepting ocean pigment in the fallback.
+            let match_weight=smoothstep(-.002,.003,min(lake_error,river_error)-deviation);
+            raster=mix(raster,local,coastal*trust*mix(1.,match_weight,basin));
+        }
+        if coastal>=1. {
+            marine=local;
+        } else {
+            let clean=smoothstep(.74,.99,base.a)*(1.-smoothstep(.016,.058,deviation));
+            let support=clean*smoothstep(.45,.96,wm.sea_blend);
+            marine=mix(mix(sea,marine_ramp(shade),support),local,coastal);
+        }
     }
+    let fallback=mix(base.rgb,mix(raster,base.rgb,preserve_all),zoom*smoothstep(.15,.92,base.a));
+    // Keep a sheltered sea channel on its marine ramp. Inland reaches
+    // retain their own pigment even when the inlet fills most of the view.
+    let open_sea=select(0.,coastal*wm.sea_blend,area==2u);
+    let inland_mix=clamp((1.-wm.fetch)*mix(.55,.13,open_sea)+(1.-wm.sea_blend)*.20,0.,1.);
     let water_ink=mix(mix(marine,river,inland_mix),base.rgb,preserve_all);
     let ink=mix(fallback,water_ink,zoom);
     var resolved=vec4f(ink,1.);
@@ -1894,14 +1921,20 @@ fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f
     return vec2f(shelf,foam);
 }
 
-fn coastal_pigment(color:vec3f, profile:vec2f, surface:f32, realistic:f32, fetch:f32) -> vec3f {
+fn coastal_pigment(color:vec3f, profile:vec2f, surface:f32, realistic:f32, fetch:f32, local:f32) -> vec3f {
+    if profile.x<=0. && profile.y<=0. {return color;}
     let exposed=smoothstep(.22,.80,fetch);
     let shallows=mix(vec3f(.145,.474,.471),vec3f(.136,.538,.561),realistic);
     // The narrow reflection is most visible against a sheltered bank.
     // Do not draw a second bright contour around every exposed island.
     let bank=mix(vec3f(.225,.361,.325),vec3f(.192,.414,.390),realistic);
     let mirror=smoothstep(.23,.84,profile.x)*(1.-exposed);
-    let tinted=mix(color,mix(shallows,bank,mirror),mix(.68,.59,realistic)*surface*profile.x);
+    // Return more green over a short optical path. Let the underlying
+    // water carry its own hue into the surf, including at sheltered banks.
+    let scatter=mix(vec3f(.14,.29,.11),vec3f(.48,.13,-.04),mirror);
+    let reflected=color+color*scatter*(1.-color)*mix(1.,1.22,realistic);
+    let tint=mix(mix(shallows,bank,mirror),reflected,local);
+    let tinted=mix(color,tint,mix(.68,.59,realistic)*surface*profile.x);
     let foam=profile.y*surface*mix(.21+.24*profile.x,.68,realistic);
     return mix(tinted,vec3f(.90,.965,.955),foam);
 }
@@ -1914,7 +1947,7 @@ fn chart_coastal_water(ll:vec2f, world:vec3f, normal:vec3f, pixel:vec2f, shore:S
     if (shore.sample&3u)!=2u || mpp>=820. {return color;}
     let wm=sample_water_metrics(pixel,shore);
     let profile=coastal_profile(world,pixel,shore,wm,mpp);
-    return coastal_pigment(color,profile,1.-smoothstep(.91355,.99452,abs(world.y)),map_theme().realistic,wm.fetch);
+    return coastal_pigment(color,profile,1.-smoothstep(.91355,.99452,abs(world.y)),map_theme().realistic,wm.fetch,0.);
 }
 
 fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f32, coverage:f32, mpp:f32, shore:Shore) -> vec3f {
@@ -2120,7 +2153,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
     }
 
     let coast=coastal_profile(world,pixel,shore,wm,mpp);
-    water_col=coastal_pigment(water_col,coast,surface,theme.realistic,wm.fetch);
+    water_col=coastal_pigment(water_col,coast,surface,theme.realistic,wm.fetch,1.-smoothstep(.001,.12,ice));
     if (shore.sample&3u)==3u && mpp<405. {
         // A narrow inland channel can lose its sky colour to both banks.
         // Recover the darker tones inside the existing wet fraction only.
