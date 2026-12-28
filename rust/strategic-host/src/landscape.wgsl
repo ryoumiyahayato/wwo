@@ -1938,27 +1938,26 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // One continuous detail scale crosses the dry bank. In oil the
     // broader variation leaves the bristle relief to the final pass.
     material*=1.+earth_share*select(.084*fine+.047*grit,.044*fine,oil);
-    // Packing describes gaps inside mapped woodland. As the crowns recede,
-    // return to the forest fraction instead of resolving each small opening.
-    let woods=smoothstep(.03,.72,w.upland.y);
+    // The biome weights divide by the sum of the available pigments.
+    // A small stand can dominate that sum. Bound its extra coat by actual
+    // forest cover and resolve packing only inside the mapped fraction.
+    let woods=min(land.forest,w.upland.y);
     let moisture=clamp(.64*wet+.36*site.moisture+.43*riparian,0.,1.);
-    let closure=mix(land.forest,crown_mass*(.73+.27*stand_edge),resolved_stand);
-    let stand_light=.57*sweep+.46*country+.21*close*drift+.74*(shoulder-.5)
-        +.24*(.5-moisture)+.23*(.5-closure);
+    let closure=land.forest*mix(1.,crown_mass*(.73+.27*stand_edge),resolved_stand);
+    let stand_light=.53*sweep+.38*country+.23*drift+.68*(shoulder-.5)
+        +.10*(.5-moisture)+.14*(.5-closure);
     let margin=1.-smoothstep(.05,.35,abs(stand_light+.23*(stand_edge-.5)*resolved_stand));
     if terrain*woods>0. {
-        // One face spans several crowns. A damp closed stand keeps the
-        // cool leaf pigment. Grass shows through the existing gaps.
-        let opening=(1.-closure)*(.21+.29*flatland+.24*fringe+.10*open_wood);
-        let cool=moisture*closure;
-        let shade_leaf=leaf*(.97-.12*cool)+vec3f(.007,.010,.023)*cool;
-        let floor_light=mix(understory,herb,.37+.41*moisture);
-        let stand_tone=mix(shade_leaf,floor_light,opening);
-        // Preserve more of the near scan. In oil the wide face carries
-        // the middle tone and the final stroke pass supplies the bevel.
-        let share=select(.24+.19*(1.-close),.38+.29*(1.-close),oil);
+        // The soil already carries woodland, seasonal colour and shade
+        // under accepted crowns. Retain that variation across a group.
+        // Let the floor show through deciduous winter stands and gaps.
+        let winter=s.w*(1.-max(conifers,site.heat));
+        let opening=(1.-closure)*(.22+.29*flatland+.18*fringe+.11*open_wood);
+        let floor_light=mix(understory,herb,.31+.38*moisture);
+        let stand_tone=mix(wood,floor_light,mix(opening,.78,.66*winter));
+        let share=select(.11,.18,oil)+.13*resolved_stand*(1.-closure);
         let plane=smoothstep(-.46,.44,stand_light);
-        let canopy_tone=mix(vec3f(-.030,-.023,.006),vec3f(.052,.046,.021),plane);
+        let canopy_tone=mix(vec3f(-.017,-.012,.003),vec3f(.041,.035,.018),plane);
         let twig=(fine+.33*grit)*resolved_stand*(.17+.83*margin);
         let leaves=canopy_tone*(1.-.45*plants.x)+vec3f(.080,.089,.062)*twig*select(1.,.39,oil);
         material+=terrain*woods*(share*(stand_tone-material)+leaves*(.66+.34*closure));
@@ -2084,8 +2083,8 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let baked=bank_paint.z*(1.-snow);
     // Keep the sunward canopy from clipping to lime as the normal adds
     // light to the warm side of the leaf. Leave the shaded face intact.
-    let excess_leaf=max(0.,lit.g-.44);
-    let leaf_roll=terrain*woods*excess_leaf*excess_leaf/(.19+excess_leaf);
+    let excess_leaf=max(0.,lit.g-.51);
+    let leaf_roll=terrain*woods*closure*excess_leaf*excess_leaf/(.22+excess_leaf);
     let face_color=lit+frost*detail-max(lit-material,vec3f(0.))*baked
         -vec3f(.24,.62,.07)*leaf_roll;
     let peak_light=max(face_color.x,max(face_color.y,face_color.z));
@@ -2459,7 +2458,10 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let plant_plane=smoothstep(-.29,-.07,key)+smoothstep(.06,.27,key)-1.;
             let straw_tint=mix(vec3f(.068,.046,.018),vec3f(.041,.051,.029),moisture);
             let tint=mix(straw_tint,vec3f(.046,.046,.034),canopy);
-            let laid_tone=tint*(plant_plane+(.32-.15*canopy)*dab)*(1.-.56*wet);
+            // Crown shade is already in the substrate. Keep the grouped
+            // brushwork without shading the whole stand a second time.
+            let crown_plane=plant_plane-.39*canopy*min(0.,plant_plane);
+            let laid_tone=tint*(crown_plane+(.32-.11*canopy)*dab)*(1.-.56*wet);
             wash=mix(wash,laid_tone,plant_paint.x);
             // A few exposed groups take a loaded edge. Use the same
             // filtered stand light for the pigment and the signed lip.
