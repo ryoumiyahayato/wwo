@@ -1,12 +1,12 @@
 use super::*;
 use wwo_map_lab::formal_bootstrap::{navy::{LandingStatus, NavalStation}, organization_diplomacy::Conflict};
 
-pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
+pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld, grid: bool) {
     tabs(list, state, Panel::Forces, &["陆军军团", "海军舰队", "跨海行动"]);
     match state.tabs[Panel::Forces.index()] {
         1 => navy(list, state, w),
         2 => landings(list, w),
-        _ => super::army::draw(list, state, map, w),
+        _ => super::army::draw(list, state, map, w, grid),
     }
 }
 

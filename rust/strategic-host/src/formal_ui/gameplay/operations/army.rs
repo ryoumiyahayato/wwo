@@ -155,7 +155,7 @@ impl Action {
     }
 }
 
-pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
+pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld, grid: bool) {
     let selected = state.selected[Panel::Forces.index()].as_deref();
     let Some(id) = selected.filter(|id| visible(w, id) && w.armies().contains_key(*id)) else {
         list.heading("本人军团与当地驻军");
@@ -193,7 +193,7 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
             list.note("驻军按人物所在地的 5 公里格查找。");
             list.note("可向同格的公开驻军申请入伍。");
         }
-        list.link("显示军事格网", super::super::super::Command::MilitaryGrid);
+        list.link(if grid {"关闭军事格网"} else {"显示军事格网"}, super::super::super::Command::MilitaryGrid);
         return;
     };
     let unit = &w.armies()[id];

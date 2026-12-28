@@ -1767,42 +1767,69 @@ impl Display<'_> {
         let location = if character.in_transit { Some(say("旅途中","In transit")) }
             else { character.location.as_deref().filter(|value| !names::is_placeholder(value)) };
         let day = character.settled_day + 1;
-        let place_and_day = match (location, skin.english()) {
-            (Some(location), true) => format!("Location · {location} · Day {day}"),
-            (Some(location), false) => format!("所在地 · {location} · 第 {day} 日"),
-            (None, true) => format!("Day {day}"),
-            (None, false) => format!("第 {day} 日"),
-        };
-        let caption_height = skin.person_name(t, &caption, 0, [x+22.,y+61.,w-44.,42.], palette().ivory, 1.);
-        let extra = (caption_height - 22.).max(0.);
-        let entries = [
-            place_and_day,
-            format!("{} · {}",say("工作","Work"),social.occupation.as_deref().unwrap_or(absent)),
-            social.economic_situation.as_deref().unwrap_or(say("现金资料不可用","Cash record unavailable")).into(),
-            format!("{} · {}",say("组织","Organisations"),social.relationships.as_deref().filter(|r|!r.is_empty()).map_or_else(||absent.into(),|r|r.join("、"))),
-            format!("{} · {}",social.family_background.as_deref().unwrap_or(absent),social.education.as_deref().unwrap_or(absent)),
+        let p = palette();
+        let left = x+22.;
+        let span = w-44.;
+        let compact = h < 395.;
+        let caption_height = skin.person_name(t,&caption,0,[left+9.,y+59.,span-9.,if compact {22.} else {42.}],p.gold,1.);
+        m.rect(left,y+62.,3.,(caption_height-6.).max(14.),p.edge);
+        let top = y+83.+(caption_height-22.).max(0.);
+        // The first activity line may start at h-139, including an oral work offer.
+        let room = (y+h-143.-top).max(1.);
+        let column = self.draw_opening_details(t,character,[left,top,span,room.min(105.)]);
+        if column < span {m.rect(left+column+4.,top,1.,room.min(105.),p.line);}
+        let place = location.unwrap_or(absent);
+        let place_day = if skin.english() { format!("{place} · Day {day}") }
+            else {format!("{place} · 第 {day} 日")};
+        let work = social.occupation.as_deref().filter(|s|!s.is_empty());
+        let links = social.relationships.as_deref().unwrap_or_default();
+        let shared = work.is_some_and(|job|links.iter().any(|org|org==job));
+        let other = links.iter().map(String::as_str).filter(|org|Some(*org)!=work).collect::<Vec<_>>().join("、");
+        let money = social.economic_situation.as_deref().unwrap_or(absent);
+        let education = social.education.as_deref().unwrap_or(absent);
+        let mut fields = vec![
+            (say("所在地","Location"),place_day.as_str()),
+            (if shared {say("工作与组织","Work & org.")} else {say("工作","Work")},work.unwrap_or(absent)),
         ];
-        // The former always-open HUD card now lives in the character folio.
-        // Only reserve its column when there are actual published details.
-        let label_width = self.draw_opening_details(t, character, [x+22., y+83.+extra, w-44., 105.]);
-        for (index, entry) in entries.iter().enumerate() {
-            skin.text(t, entry, 0, [x+22.,y+83.+extra+index as f32*22.], label_width, palette().ivory);
+        if !shared || !other.is_empty() {
+            fields.push((if shared {say("其他组织","Other orgs")} else {say("组织","Organisation")},
+                if other.is_empty() {absent} else {other.as_str()}));
         }
+        fields.push((say("现金","Cash"),money.strip_prefix("现金 ").unwrap_or(money)));
+        fields.push((say("家庭","Family"),social.family_background.as_deref().unwrap_or(absent)));
+        fields.push(match education.strip_prefix("识字 · ") {
+            Some(languages) => (say("识字语言","Reads"), languages),
+            None => (say("教育","Education"),education),
+        });
+        let row = (room/(fields.len()+1) as f32).min(29.);
+        let key = if skin.english() {108.} else {94.};
+        let scale = (row/21.).min(1.);
+        for (index,(label,value)) in fields.iter().enumerate() {
+            let line = top + index as f32*row;
+            let baseline = line + (row-20.*scale)*0.5;
+            m.rect(left,line,column,row-1.,skin1900::alpha(if index%2==0 {p.raised} else {p.shade},79));
+            skin.text_scaled(t,label,0,[left+5.,baseline,key-9.],p.muted,scale,false);
+            let available = column-key-4.;
+            let fit = scale.min(available/(skin.width(value,0)+1.));
+            skin.text_scaled(t,value,0,[left+key,line+(row-20.*fit)*0.5,available],
+                if *value==absent {p.muted} else {p.ivory},fit,false);
+        }
+        let history_top = top + row*fields.len() as f32;
+        let history_width = if history_top < top+105. {column} else {span};
         let history = if profile.history.is_empty() { absent.to_owned() } else { profile.history.join("、") };
-        let oral_work = self.session.and_then(|session| session.activities.as_ref())
-            .is_some_and(|activities| activities.oral_work.is_some());
-        let history_height = (h-333.).clamp(24.,85.);
-        let history_height = if oral_work { history_height.min(h-336.) } else { history_height };
-        let history_height = history_height - extra;
-        if history_height >= 18. {
-            skin.paragraph(t, &format!("{} · {history}", say("经历","History")),
-                0, [x+22.,y+193.+extra,w-44.,history_height], palette().ivory, 1.);
-        }
+        let mut summary = format!("{} · {history}",say("经历","History"));
         let conditions = profile.traits.iter().filter(|value| !profile.history.contains(value)).map(String::as_str).collect::<Vec<_>>();
-        let traits_y = y + (h - 140.).clamp(221., 282.);
-        if !conditions.is_empty() && (!oral_work || traits_y + 21. <= y+h-139.) {
-            skin.text(t,&conditions.join("、"),0,[x+22.,traits_y],w-44.,palette().ivory);
+        if !conditions.is_empty() {
+            summary.push_str(&format!("    {} · {}",say("特质","Traits"),conditions.join("、")));
         }
+        let remaining = top+room-history_top;
+        if remaining>=43. {
+            skin.paragraph(t,&summary,0,[left+5.,history_top+2.,history_width-9.,remaining-2.],p.ivory,1.);
+        } else {
+            let fit = scale.min((history_width-10.)/(skin.width(&summary,0)+1.));
+            skin.text_scaled(t,&summary,0,[left+5.,history_top,history_width-9.],p.ivory,fit,false);
+        }
+        let traits_y = y+h-155.;
         if self.session.is_some_and(|session| session.activities.is_some()) {
             self.personal_activities(m,t,hits,[x,y+h-151.,w,151.]);
         } else if let Some(assessment) = &character.assessment {
