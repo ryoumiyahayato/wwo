@@ -458,6 +458,10 @@ impl Display<'_> {
             for s in [-1., 1.] {
                 m.line([x+w-19.,cy+s*4.], [x+w-15.,cy], 1.3, p.gold);
             }
+        } else if row == 1 {
+            // Use the theme's active finish without hover or a new hit target.
+            skin1900::button(m, area, true, true);
+            super::diamond(m, [x+w-17.,cy], 3.8, p.gold);
         } else {
             use crate::skin1900::{alpha,Style};
             let (wash,trim)=match p.style {
@@ -520,7 +524,8 @@ impl Display<'_> {
         if let Some(list) = list.filter(|list| has_force_tabs(&list.entries)
             && list.route_summary.is_empty() && list.destination_pages.is_none()
             && list.entries.len() as f32 * 24. + 117. < drawer_rect(self.size)[3]
-            && list.entries.iter().all(|row| matches!(row, Entry::Text(..) | Entry::Button(..)))) {
+            && list.entries.iter().all(|row| matches!(row, Entry::Text(..) | Entry::Button(..))
+                || (list.fleet_heading.is_some() && matches!(row, Entry::Progress(..))))) {
             let width = drawer_rect(self.size)[2] - 44.;
             let mut needed = 66. + if desk.message.is_empty() { 51. } else { 94. };
             for row in &list.entries {
@@ -532,6 +537,7 @@ impl Display<'_> {
                         }
                     }
                     _ => {
+                        // Fleet progress bars use the same 34 px stride as buttons.
                         force_rows.push(row.clone());
                         needed += 34.;
                     }
