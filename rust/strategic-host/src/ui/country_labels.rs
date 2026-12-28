@@ -142,7 +142,7 @@ pub(super) fn layout(
 ) -> Option<Layout> {
     let shape = match territory {
         Some(territory) => projected_territory(territory, projection)?,
-        None => Projected { compact: 0., flag: 0., radius: 0., room: [f32::INFINITY; 2], size: 0., slope: 0., curvature: 0. },
+        None => Projected { compact: 0., callout: 0., flag: 0., radius: 0., room: [f32::INFINITY; 2], size: 0., slope: 0., curvature: 0. },
     };
     let size = shape.size;
     let name = skin.country_label_text(name);
@@ -215,7 +215,9 @@ pub(super) fn layout(
     // Keep the centre of a small flag free, even on a sloping baseline.
     // Shift before computing both the collision box and the selection hit.
     let height = (hi[1] - lo[1]) * scale;
-    let mut shift = compact * (shape.radius + height * 0.55);
+    // Only the original callout may sit outside the clearance circle.
+    let offset = shape.radius + height * 0.55;
+    let mut shift = shape.callout * offset;
     let mut inset_name = false;
     if measured && shape.flag > 0. && shape.radius > 2. * height {
         // Bound the complete curved run, not just the middle glyph. Keep
@@ -231,7 +233,7 @@ pub(super) fn layout(
             let inner = (shape.radius * 0.54).clamp(low, high);
             // Large flags previously used almost no offset. Do not send
             // their names hundreds of pixels away from the original anchor.
-            let target = (shape.flag * low).max(shift.min(shape.flag * inner));
+            let target = (shape.flag * low).max((compact * offset).min(shape.flag * inner));
             let blend = ((high-low)/height.max(1.)).min(1.);
             shift += (target-shift)*blend;
             inset_name = blend >= 0.99;
@@ -246,12 +248,13 @@ pub(super) fn layout(
     }
     let [lo, hi] = bounds(&quads)?;
     let area = [lo[0] - 4., lo[1] - 3., hi[0] - lo[0] + 8., hi[1] - lo[1] + 6.];
-    Some(Layout { area, quads, compact, inset_name })
+    Some(Layout { area, quads, compact: shape.callout, inset_name })
 }
 
 struct Projected {
     radius: f32,
     compact: f32,
+    callout: f32,
     flag: f32,
     room: Point,
     size: f32,
@@ -291,13 +294,30 @@ fn projected_territory(territory: &LabelTerritory, projection: &PointProjection)
         }
         _ => 0.,
     };
-    // sqrt(det) is local pixels/km. Ease into the 50 km ruler and
-    // keep the offset through the entire flag fade before returning to atlas labels.
+    // sqrt(det) is local pixels/km. Let exterior callouts return to the
+    // anchor as before, independently of the type size and tracking.
     let mpp = 1000. / f64::from(det.sqrt());
-    let flag = crate::camera::smooth(480., 625., mpp)
-        * (1. - crate::camera::smooth(1250., 1500., mpp));
-    let compact = (flag * (1. - crate::camera::smooth(630., 880., size.into()))) as f32;
-    Some(Projected { room, size, slope, curvature, compact, flag: flag as f32, radius: diameter * 0.5 })
+    let near = crate::camera::smooth(480., 625., mpp);
+    let fade_start = 1250.;
+    let flag = near * (1. - crate::camera::smooth(fade_start, 1500., mpp));
+    let narrow = |px| 1. - crate::camera::smooth(630., 880., px);
+    let callout = flag * narrow(size.into());
+    let (compact, flag) = if mpp > fade_start && projection.blend > 0. && territory.room.is_some() {
+        // Retain the type ceiling at the start of the fade for territories
+        // with room to inscribe a name. Measure at that same scale throughout:
+        // retesting a shrinking circle would just postpone the jump in size.
+        // Actual projected spans and glyph bounds still limit every label.
+        let reference = mpp / fade_start;
+        let extent = f64::from(size) * reference;
+        let circle = f64::from(diameter) * reference;
+        let keep = projection.blend * crate::camera::smooth(140., 380., extent)
+            * crate::camera::smooth(96., 192., circle);
+        (callout + keep * (near * narrow(extent) - callout), flag + keep * (near - flag))
+    } else {
+        (callout, flag)
+    };
+    Some(Projected { room, size, slope, curvature, compact: compact as f32, callout: callout as f32,
+        flag: flag as f32, radius: diameter * 0.5 })
 }
 
 fn typeset(glyphs: &[LabelGlyph], tracking: f32) -> Vec<Quad> {
