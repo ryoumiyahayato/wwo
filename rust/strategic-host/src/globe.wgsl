@@ -5141,6 +5141,7 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     // Both legs share the anchor and its projected bisector. Limit the
     // displacement rather than shortening the run on steeper bends.
     var side=stroke.side;
+    var ink_gradient=pixel_gradient;
     var curl=0.;
     if elbow!=0. && run<10. && view.settings.y<.5 && view.map_style.y>.5 {
         let tangent=select(elbow,sign(elbow)*(abs(elbow)-.91)*25.,abs(elbow)>.90);
@@ -5153,12 +5154,20 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
         // Unit derivative at the anchor, bounded by .60 half-widths.
         // Regional ink fades independently of the close water search.
         let fade=1.-smoothstep(225.,280.,mpp_ground);
-        let shift=fade*offset*inverseSqrt(1.+offset*offset/.36);
+        let bound=inverseSqrt(1.+offset*offset/.36);
+        let shift=fade*offset*bound;
         curl=abs(shift);
         // Split the same ink band at the bent centre. The two half-widths
         // sum to two, keeping the integrated opacity through the turn.
         let delta=stroke.side-shift;
-        side=delta/select(1.+shift,1.-shift,delta>=0.);
+        let half_band=select(1.+shift,1.-shift,delta>=0.);
+        side=delta/half_band;
+        // Differentiate the existing Hermite stroke inside the same quad.
+        // The cap has u=1. The shoulder reaches zero slope at u=0.
+        // Its two feather widths vary oppositely around the common point.
+        let rate=-fade*slope*u*(3.*u-2.)*bound*bound*bound;
+        let along=along_gradient*select(length_px,-length_px,end);
+        ink_gradient=(pixel_gradient-along*(rate*(1.-abs(side))))/half_band;
     }
     var surveyed=0.;
     if view.close_sample.z>.5 {
@@ -5171,14 +5180,14 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     // coverage ramp inside the same ink band. Both ramps integrate to
     // the same width and keep the original core, caps and outer limit.
     let local_ink=select(0.,near,view.settings.y<.5 && view.map_style.y>.5);
-    let diagonal=near*smoothstep(.06,.66,min(abs(pixel_gradient.x),abs(pixel_gradient.y)));
-    let footprint=abs(pixel_gradient.x)+abs(pixel_gradient.y);
+    let diagonal=near*smoothstep(.06,.66,min(abs(ink_gradient.x),abs(ink_gradient.y)));
+    let footprint=abs(ink_gradient.x)+abs(ink_gradient.y);
     let edge_blend=mix(.56*diagonal,1.,local_ink*smoothstep(.45,.98,footprint));
     let ramp=clamp((.995-abs(side))/(.995-.25),0.,1.);
     // When a pixel spans more than the feather, soften the change between
     // one and two lit rows. The antisymmetric term preserves integrated
     // width, the half-height contour and both ends of the ramp.
-    let major=max(abs(pixel_gradient.x),abs(pixel_gradient.y));
+    let major=max(abs(ink_gradient.x),abs(ink_gradient.y));
     // Pixel coverage still needs filtering after the close bend markers
     // fade out. Bias nearly axial strokes toward a steadier two-row sum.
     let soften=local_ink*clamp(3.*(1.-.70/max(.70,major)),0.,.88);
