@@ -654,7 +654,11 @@ fn format_reserve(precious: bool, milli: u64, english: bool) -> String {
         (_, true) => "t",
         (_, false) => "吨",
     };
-    format!("{}.{:03} {unit}", milli / 1000, milli % 1000)
+    let mut whole = (milli / 1000).to_string();
+    for index in (1..whole.len()).rev().skip(2).step_by(3) {
+        whole.insert(index, ',');
+    }
+    format!("{whole}.{:03} {unit}", milli % 1000)
 }
 
 pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32; 2],
@@ -675,7 +679,12 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     let back = |panel: &mut Mesh, hits: &mut Vec<Hit>, top, action| {
         crate::formal_ui::back_button(panel, hits, [x + 12., top, 38., 25.], Action::Resources(action));
     };
-    label(text, skin.choose("资源分布", "Resources"), 8., theme.gold);
+    let heading = if state.strategic.is_some() {
+        skin.choose("资源分布 · 战略资源", "Resources · Strategic")
+    } else {
+        skin.choose("资源分布 · 详细目录", "Resources · Catalogue")
+    };
+    skin.text(text, heading, 0, [x + 12., y + 8.], w - 62., theme.gold);
     crate::formal_ui::close_button(panel, hits, [x + w - 12., y + 7.], Action::Resources(Command::Toggle));
     crate::skin1900::rule(panel, x + 12., y + 36., w - 24.);
     if let Some(filter) = state.strategic {
@@ -691,51 +700,67 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         for (i, kind) in ResourceKind::ALL.into_iter().skip(offset * 2).take(rows * 2).enumerate() {
             let left = drawer[0] + (column + 5.) * (i % 2) as f32;
             let top = drawer[1] + (i / 2) as f32 * 29.;
-            command([left, top, column, 25.], &title(kind.name()),
+            command([left, top, column, 25.], "",
                 Command::Strategic(Some(kind)), filter == Some(kind), panel, text, hits);
-            panel.rect(left + column - 8., top + 7., 3., 11., kind.color());
+            let name = title(kind.name());
+            let span = column - 34.;
+            let scale = (span / (skin.width(&name, 0) + 1.)).min(1.);
+            let ink = if filter == Some(kind) {theme.gold} else {theme.ivory};
+            skin.text_scaled(text, &name, 0, [left + 9., top + 2. + 9.*(1.-scale), span], ink, scale, false);
+            panel.rect(left + column - 21., top + 5., 14., 15., theme.shade);
+            panel.rect(left + column - 20., top + 6., 12., 13., kind.color());
         }
         if let Some((track, thumb)) = scrollbar {
             panel.rect(track[0], track[1], track[2], track[3], theme.shade);
             panel.rect(thumb[0] + 3., thumb[1], thumb[2] - 6., thumb[3], theme.gold);
         }
         let footer = drawer[1] + drawer[3] - y + 8.;
+        panel.rect(x + 12., y + footer - 4., w - 24., 1., theme.line);
         let cached = state.overlay.borrow();
         let hovered = cached.as_ref()
             .filter(|_| !crate::lobby::contains([x, y, w, h], formal.cursor))
             .and_then(|c| c.snapshot.hit_test(formal.cursor.map(|v| v as f32)))
             .filter(|hit| hit.reserve_milli.is_some() || hit.live_status.is_some());
+        let room = h - footer;
+        let extras = usize::from(room >= 66.) + usize::from(room >= 88.);
+        let separate = hovered.is_some() && room >= 19. * (3 + extras) as f32 + 5.;
+        let info_rows = if separate { 3 } else { 2 };
+        let pitch = ((room - 5.) / (info_rows + extras) as f32).min(22.);
+        let line = |text: &mut Mesh, index: usize, value: &str, ink| {
+            let scale = ((w - 24.) / (skin.width(value, 0) + 1.)).min(1.);
+            skin.text_scaled(text, value, 0, [x + 12., y + footer + index as f32 * pitch, w - 24.], ink, scale, false);
+        };
         if let Some(hit) = hovered {
             let scope = if hit.cluster_count > 1 { skin.choose("代表矿藏 · ", "Representative · ") } else { "" };
-            let status_suffix = hit.live_status
-                .map(|s| format!(" · {}", mineral_status_label(s, skin.english())))
-                .unwrap_or_default();
-            let heading = format!("{scope}{} · {}{status_suffix}", title(hit.kind.name()), hit.place_name);
-            let h_scale = ((w - 24.) / skin.width(&heading, 0).max(1.)).min(1.);
-            skin.text_scaled(text, &heading, 0, [x + 12., y + footer, w - 24.], theme.ivory, h_scale, false);
-            let amount = if let Some(reserve) = hit.reserve_milli {
-                let depth = hit.working_depth
-                    .map(|d| format!(" · {}", mineral_depth_label(d, skin.english())))
-                    .unwrap_or_default();
-                format!("{}  {}{depth}", skin.choose("剩余已探明储量", "Proven reserves left"),
-                    reserve_text(hit.kind, reserve, skin.english()))
+            let status = hit.live_status.map(|s| mineral_status_label(s, skin.english()))
+                .unwrap_or(skin.choose("开采状态未知", "Status unknown"));
+            let depth = hit.working_depth.map(|d| mineral_depth_label(d, skin.english()))
+                .unwrap_or(skin.choose("层位未知", "Seam unknown"));
+            let name = format!("{scope}{} · {}", title(hit.kind.name()), hit.place_name);
+            let amount = hit.reserve_milli.map_or_else(
+                || skin.choose("暂无储量资料", "No reserve data").to_owned(),
+                |reserve| format!("{}  {}", skin.choose("剩余已探明储量", "Proven reserves left"),
+                    reserve_text(hit.kind, reserve, skin.english())));
+            if separate {
+                line(text, 0, &name, theme.ivory);
+                line(text, 1, &format!("{status} · {depth}"), theme.ivory);
+                line(text, 2, &amount, theme.gold);
             } else {
-                skin.choose("暂无储量资料", "No reserve data").to_owned()
-            };
-            let scale = ((w - 24.) / skin.width(&amount, 0).max(1.)).min(1.);
-            skin.text_scaled(text, &amount, 0, [x + 12., y + footer + 22., w - 24.], theme.ivory, scale, false);
+                line(text, 0, &format!("{name} · {status}"), theme.ivory);
+                line(text, 1, &format!("{amount} · {depth}"), theme.gold);
+            }
         } else {
-            label(text, skin.choose("色块为土地覆盖，空心为开局未开发", "Land cover · Hollow if idle in 1900"), footer, theme.muted);
-            label(text, skin.choose("悬停矿藏查看剩余已探明储量", "Hover a deposit for proven reserves"), footer + 22., theme.muted);
+            line(text, 0, skin.choose("色块为土地覆盖，空心为开局未开发", "Land cover · Hollow if idle in 1900"), theme.ivory);
+            line(text, 1, skin.choose("悬停矿藏查看剩余已探明储量", "Hover a deposit for proven reserves"), theme.ivory);
         }
-        if let Some(cached) = cached.as_ref().filter(|_| footer + 66. <= h) {
+        if let Some(cached) = cached.as_ref().filter(|_| extras >= 1) {
             let stats = &cached.snapshot.stats;
-            label(text, &format!("{} {} / {} · {} {}", skin.choose("标记", "Markers"),
+            line(text, info_rows, &format!("{} {} / {} · {} {}", skin.choose("标记", "Markers"),
                 stats.drawn_markers, stats.marker_budget, skin.choose("标签", "Labels"),
-                cached.snapshot.labels.len()), footer + 44., theme.muted);
+                cached.snapshot.labels.len()), theme.muted);
         }
-        if footer + 88. <= h {
-            label(text, skin.choose("渔港显示邻近海岸资源", "Ports show nearby coastal potential"), footer + 66., theme.muted);
+        if extras == 2 {
+            line(text, info_rows + 1, skin.choose("渔港显示邻近海岸资源", "Ports show nearby coastal potential"), theme.muted);
         }
         return;
     }
@@ -753,7 +778,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             panel.rect(thumb[0]+3.,thumb[1],thumb[2]-6.,thumb[3],theme.gold);
         }
         back(panel, hits, y + h - 31., Command::Strategic(None));
-        skin.text(text, skin.choose("详细资源目录", "Detailed catalogue"), 0, [x + 58., y + h - 29.], w - 70., theme.muted);
+        skin.text(text, skin.choose("返回战略资源总览", "Back to overview"), 0, [x + 58., y + h - 29.], w - 70., theme.muted);
         return;
     };
     if let Some(field) = state.agriculture {
@@ -923,13 +948,13 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                         let status_text = mineral_status_label(live.status, skin.english());
                         let depth_text = mineral_depth_label(live.working_depth, skin.english());
                         let amount = format_reserve(precious, live.reserve_milli, skin.english());
-                        lines.push(format!("{status_text} · {depth_text} · {amount}"));
+                        lines.push(format!("{} · {status_text} · {depth_text} · {amount}", skin.choose("当前", "Now")));
                         if live.seam_allowance_milli > 0 {
                             let seam = format_reserve(precious, live.seam_allowance_milli, skin.english());
                             lines.push(format!("{} {seam}", skin.choose("当日可采上限", "Daily seam cap")));
                         }
                     } else {
-                        lines.push(skin.choose("未探明 · 暂无勘探资料", "Undiscovered · No survey data").into());
+                        lines.push(skin.choose("暂无可见的勘探资料", "No survey data available").into());
                     }
                 } else {
                     let book = mineral_lifecycle::opening();
@@ -967,7 +992,8 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     }
     for line in lines {
         if dy + 20. > h { break; }
-        label(text, &line, dy, theme.muted);
+        let scale = ((w - 24.) / (skin.width(&line, 0) + 1.)).min(1.);
+        skin.text_scaled(text, &line, 0, [x + 12., y + dy, w - 24.], theme.muted, scale, false);
         dy += 22.;
     }
 }
