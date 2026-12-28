@@ -4295,23 +4295,29 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
     var spread=0.;
     var streak=0.;
     var core_loss=0.;
+    var shoulder=0.;
     if distant>0. {
-        // Thin outlying filaments stay soft. Only a supported cloud bank
-        // carries the finer lobes, with a broader veil on its diffuse side.
+        // Follow the stretched front through gaps between billows on
+        // its trailing side. Keep the dry breaks in the larger bank.
         let bank=.59*wide+.42*folded+.32*(wet-.5)+.122*belt+.127*tropics-.137;
         let support=smoothstep(-.17,.23,bank);
-        grain=mix(1.,.25+.72*support,distant);
-        spread=distant*(.06+.11*curl-.065*folded);
-        // Bridge the thinner reaches of a moving belt. Let only the
-        // deeper, wetter folds keep a fully opaque core.
-        streak=distant*support*(.22+.49*belt);
-        core_loss=.31*distant*(1.-smoothstep(.09,.53,bank+.18*wet+.12*folded));
+        let tail=smoothstep(-.22,.34,curl+.18*belt+.11*wide);
+        let ribbon=smoothstep(.015,.39,folded+.23*wide+.08*billows);
+        shoulder=distant*tail*ribbon*smoothstep(-.27,.035,bank)*(.32+.26*belt+.14*wet);
+        grain=mix(1.,(.24+.76*support)*(1.-.47*tail),distant);
+        spread=distant*(.008+.139*tail-.055*folded);
+        streak=distant*support*(.13+.39*belt+.21*tail);
+        // Concentrate the opaque tops in the wetter, curling folds.
+        // Leave the other side as a translucent skirt over the surface.
+        let tower=smoothstep(.10,.48,bank+.19*wet+.16*folded-.21*curl);
+        core_loss=distant*(1.-tower)*(.42+.31*tail);
     }
     let density=.59*wide+.42*folded+.28*billows*grain+.15*edge*grain+.32*(wet-.5)
         +.122*belt+.127*tropics-.137;
     var veil=smoothstep(-.115-spread,.36+.37*spread,density);
     var cumulus=smoothstep(.06,.51,density+.12*edge*grain);
     veil+=streak*veil*(1.-veil);
+    veil=max(veil,shoulder);
     cumulus*=1.-core_loss;
     var relief=.56+.45*billows+.31*edge+.25*folded;
     let nearby=1.-smoothstep(115.,740.,mpp);
