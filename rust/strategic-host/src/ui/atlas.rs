@@ -203,13 +203,22 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     if let Some(band) = a.isolate.filter(|_| market_points).and_then(|id| sheet.bands.get(id)) {
         // Fit all three lines above the first swatch without shifting page controls.
         let label = format!("{} · {}", skin.choose("已选", "Selected"), band.label);
-        for (i, (line, ink)) in [(&source_line, p.ivory), (&info, p.muted), (&label, p.gold)]
+        for (i, (line, ink)) in [(&source_line, p.ivory), (&info, p.muted)]
             .into_iter().enumerate() {
             let run = skin.width(line, 0);
             let scale = ((w - 4.) / (run + 1.)).min(0.83);
             skin.text_scaled(c.text, line, 0,
-                [x + (w - run * scale) * 0.5, y + 38. + 17. * i as f32, w], ink, scale, false);
+                [x + (w - run * scale) * 0.5, y + 38. + 16. * i as f32, w], ink, scale, false);
         }
+        // Keep the selection key beside its text, separate from the clickable column.
+        let run = skin.width(&label, 0);
+        let scale = ((w - 25.) / (run + 1.)).min(0.83);
+        let left = x + (w - 21. - run * scale) * 0.5;
+        c.m.rect(left, y+73., 16., 12., p.gold);
+        c.m.rect(left+1., y+74., 14., 10., p.shade);
+        c.m.rect(left+1., y+74., 14., 10., band.color);
+        skin.text_scaled(c.text, &label, 0,
+            [left+21., y+69.+10.*(1.-scale), w-21.], p.gold, scale, false);
     } else {
         skin.tab_label(c.text,&source_line,[x,y+40.,w,22.],p.ivory);
         skin.tab_label(c.text,&info,[x,y+63.,w,22.],p.muted);
