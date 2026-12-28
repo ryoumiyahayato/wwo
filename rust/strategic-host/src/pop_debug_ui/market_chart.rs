@@ -83,11 +83,31 @@ impl History {
             .filter(|row| !matches!(kind, Trend::Operating) || row.plants > 0);
         let readings = (0..len).filter_map(get);
         let count = readings.clone().count();
-        let coverage = format!("D{first} – D{}   ·   {} {count}   ·   {} {}", self.end,
-            ui.word(("面板采样", "Panel samples")), ui.word(("缺测", "Missing")), len - count);
+        // A reported day without plants has no rate. A missing panel sample is different.
+        let no_close_label=ui.word(("未日结","No close"));
+        let no_report_label=ui.word(("无日记录","No report"));
+        let missing_label=ui.word(("缺测","Missing"));
+        let absent = |i: usize| {
+            if matches!(kind,Trend::Operating) && self.days[i].is_some_and(|r|r.plants==0) {
+                if first+i as i64==0 {no_close_label} else {no_report_label}
+            } else {missing_label}
+        };
+        let mut coverage = format!("D{first} – D{}   ·   {} {count}",self.end,ui.word(("面板采样","Panel samples")));
+        let mut missing=len-count;
+        if matches!(kind,Trend::Operating) {
+            let no_close=first==0 && self.days[0].is_some_and(|r|r.plants==0);
+            let no_report=self.days.iter().flatten().filter(|r|r.plants==0).count()-usize::from(no_close);
+            missing-=no_report+usize::from(no_close);
+            if no_close {coverage.push_str(ui.word(("   ·   D0 未日结","   ·   D0 no close")));}
+            if no_report>0 {coverage.push_str(&format!("   ·   {no_report_label} {no_report}"));}
+        }
+        if missing>0 || !matches!(kind,Trend::Operating) {
+            coverage.push_str(&format!("   ·   {missing_label} {missing}"));
+        }
         ui.market_note(&coverage, [x + 6., y + h - 21., w - 12., 20.], theme.muted);
         let Some(origin) = readings.clone().next() else {
-            ui.market_note(ui.word(("无有效记录", "No readings")), [x + 6., y + h * 0.5 - 10., w - 12., 20.], theme.muted);
+            let message=if len==1 && matches!(kind,Trend::Operating) {absent(0)} else {ui.word(("无有效记录","No readings"))};
+            ui.market_note(message, [x + 6., y + h * 0.5 - 10., w - 12., 20.], theme.muted);
             return;
         };
         // Subtract centimes before converting to plot coordinates so even a
@@ -114,7 +134,7 @@ impl History {
         let selected = hover.map_or(len - 1, |p| {
             (((p[0] as f32 - left) / width * (len - 1) as f32).round() as usize).min(len - 1)
         });
-        let amount = get(selected).map_or_else(|| ui.word(("缺测", "Missing")).to_owned(),
+        let amount = get(selected).map_or_else(|| absent(selected).to_owned(),
             |row| format!("{}{unit}", kind.label(row)));
         ui.market_note(&amount, [x + w * 0.41, y + 1., w * 0.59 - 6., 20.], theme.ivory);
         ui.fill.rect(left, top, 1., height, theme.line);
@@ -712,7 +732,8 @@ impl Panel {
         let quote_price = price(money.average(row.price));
         let period_label = |c: &Candle| if c.start == c.end { date_label(c.start) }
             else { format!("{} – {}", date_label(c.start), date_label(c.end)) };
-        let missing = ui.word(("缺测","Unavailable"));
+        let missing = if data.day==0 && bars.is_empty() {ui.word(("未日结","No close"))}
+            else {ui.word(("缺测","Unavailable"))};
         let turnover = |amount: Option<f64>| amount.map_or_else(
             || missing.to_owned(),
             |n| format!("{} {denomination}", displayed_amount(Some(money.average(n)))));
@@ -746,9 +767,11 @@ impl Panel {
             } else {
                 lines.push(ui.word(("尚无日结记录 · 暂无成交价","No settlements · no traded price")).into());
             }
-            let step = (h / lines.len() as f32).min(30.);
+            let step = ((h-6.) / lines.len() as f32).min(30.);
             for (i, line) in lines.iter().enumerate() {
-                ui.market_note(line, [x, y + i as f32 * step, w, step], if i == 0 { theme.gold } else { theme.ivory });
+                let ink=if i==0 {theme.gold} else {theme.ivory};
+                let scale=(step/20.).min((w-12.)/ui.skin.width(line,0).max(1.)).min(1.);
+                ui.skin.text_scaled(ui.text,line,0,[x+2.,y+i as f32*step,w-11.],ink,scale,false);
             }
             return;
         }

@@ -1575,8 +1575,14 @@ impl Panel {
         let footer = [x + 12., y + h - FOOTER + 3., w - 24., 20.];
         if self.page == Page::Market && self.market.section == MarketSection::Goods
             && market_chart::compact_quotes(self.body(size)) {
-            ui.market_note(ui.word(("F6 / F7 开关 · 放大窗口查看量价图 · 涨跌幅对比目录基价 · Enter 刷新",
-                "F6 / F7 toggle · Enlarge for chart · Move vs base · Enter refresh")), footer, palette().muted);
+            let hint = if self.market.chart.single_or_empty() {
+                ("F6 / F7 开关 · 放大窗口对比价格 · 涨跌幅对比目录基价 · Enter 刷新",
+                 "F6 / F7 toggle · Enlarge to compare prices · Move vs base · Enter refresh")
+            } else {
+                ("F6 / F7 开关 · 放大窗口查看量价图 · 涨跌幅对比目录基价 · Enter 刷新",
+                 "F6 / F7 toggle · Enlarge for chart · Move vs base · Enter refresh")
+            };
+            ui.market_note(ui.word(hint), footer, palette().muted);
         } else if self.page == Page::Market && self.market.section == MarketSection::Goods
             && self.market.chart.single_or_empty() {
             ui.market_note(ui.word(("F6 / F7 开关  ·  点表头排序  ·  涨跌幅对比目录基价  ·  成交量与成交额按日结记录  ·  Enter 刷新",
@@ -1753,12 +1759,8 @@ impl Panel {
                 let summary = format!("{} {rate}   ·   {} {} / {total}   ·   {} {}",
                     ui.word(("全球开工率", "Operating rate")), ui.word(("开工", "Running")), industry.operating,
                     ui.word(("停工", "Stopped")), industry.stopped);
-                ui.text(&summary, note, palette().gold);
-                let rows = data.stops.iter().map(|&((zh, en), count)| vec![
-                    skin.choose(zh, en).into(), number(count as u64), industrial_share(count, industry.stopped),
-                ]);
-                self.table(ui, table, &[("停工原因", "Stop reason"), ("工厂数", "Plants"), ("占停工", "Of stops")],
-                    &[0.52, 0.23, 0.25], data.stops.len(), rows);
+                ui.market_note(&summary, note, palette().gold);
+                self.stop_reasons(ui, table, &data.stops, industry.stopped);
             }
             MarketSection::Goods => {
                 if let Some(world) = world { self.draw_quotes(ui, [x, y, w, h], world, data); }
@@ -1847,6 +1849,58 @@ impl Panel {
         }
     }
 
+
+    fn stop_reasons(&self, ui: &mut Surface<'_>, [x,y,w,h]: [f32;4], rows: &[(Words,usize)], stopped: usize) {
+        let theme=palette();
+        let header=ROW_H;
+        let step=((h-header)/rows.len().max(1) as f32).floor().clamp(22.,45.);
+        let visible=((h-header)/step).max(0.) as usize;
+        let limit=rows.len().saturating_sub(visible);
+        self.max_scroll.set(limit);
+        if h<header {return;}
+        let first=self.scroll.min(limit);
+        let width=if limit>0 {w-7.} else {w};
+        let reason=(width*0.32).min(230.);
+        let count=(width*0.17).min(98.);
+        let percent=(width*0.25).min(120.);
+        let start=x+reason+count+13.;
+        let span=(width-reason-count-percent-16.).max(0.);
+        ui.fill.rect(x,y,width,header-1.,theme.raised);
+        ui.market_note(ui.word(("停工原因","Stop reason")),[x+7.,y+3.,reason-11.,20.],theme.muted);
+        ui.fitted_right(ui.word(("工厂数","Plants")),[x+reason,y+3.,count-4.,20.],theme.muted);
+        ui.fitted_right(ui.word(("占停工","Of stops")),[x+width-percent,y+3.,percent-6.,20.],theme.muted);
+        if stopped>0 && span>=86. {
+            ui.market_note("0%",[start-2.,y+3.,span*0.4,20.],theme.muted);
+            ui.fitted_right("100%",[start+span*0.5,y+3.,span*0.5,20.],theme.muted);
+        }
+        // Use the full report for both the denominator and the highlight, even when scrolled.
+        let peak=rows.iter().map(|r|r.1).max().unwrap_or(0);
+        for (i,&(label,n)) in rows.iter().skip(first).take(visible).enumerate() {
+            let top=y+header+i as f32*step;
+            let mid=top+step*0.5;
+            let lead=stopped>0 && n>0 && n==peak;
+            let ink=if lead {theme.gold} else if n==0 {theme.muted} else {theme.ivory};
+            ui.fill.rect(x,top,width,step-1.,theme.shade);
+            if lead {ui.fill.rect(x,top,3.,step-1.,theme.gold);}
+            ui.market_note(ui.word(label),[x+7.,mid-10.,reason-11.,20.],ink);
+            ui.fitted_right(&number(n as u64),[x+reason,mid-10.,count-4.,20.],ink);
+            if stopped>0 && span>0. {
+                let thick=(step*0.28).clamp(6.,11.);
+                ui.fill.rect(start,mid-thick*0.5,span,thick,theme.raised);
+                if n>0 {
+                    let length=span*(n as f64/stopped as f64) as f32;
+                    ui.fill.rect(start,mid-thick*0.5,length,thick,if lead {theme.gold} else {theme.muted});
+                }
+            }
+            ui.fitted_right(&industrial_share(n,stopped),[x+width-percent,mid-10.,percent-6.,20.],ink);
+        }
+        if limit>0 && visible>0 {
+            let track=visible as f32*step;
+            let thumb=(track*visible as f32/rows.len() as f32).max(13.);
+            ui.fill.rect(x+w-4.,y+header,3.,track,theme.line);
+            ui.fill.rect(x+w-4.,y+header+(track-thumb)*first as f32/limit as f32,3.,thumb,theme.gold);
+        }
+    }
 
     fn table<const N: usize>(
         &self, ui: &mut Surface<'_>, [x, y, w, h]: [f32; 4],
