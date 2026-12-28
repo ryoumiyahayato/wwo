@@ -14,6 +14,8 @@ enum Mark {
     Line([u8; 4]),
     Grid([u8; 4], bool),
     National,
+    Control,
+    District,
     Hatched,
     Crisis,
     Note,
@@ -84,19 +86,26 @@ impl Key {
                     rows.push((Tint(rgba8(no_data.rgba)), skin.choose(no_data.label_zh, "No coverage").to_owned()));
                     rows.push((Note, skin.choose("热力底色叠加在旗色与地形上", "Heat overlays flags and terrain").to_owned()));
                 } else if visible {
-                    rows.push((Note, skin.choose("旗帜及底色区分政体", "Flags and tints identify polities").to_owned()));
+                    rows.push((Note, skin.choose("旗色示政体 · 旗纹非界", "Flags show polities, not borders").to_owned()));
                     if fixed {
                         rows.push((Hatched, skin.choose("占领区斜纹", "Occupied territory").to_owned()));
                         // Both the vector stroke and the raster outline can be
                         // visible during their transition between 650 and 800 m/px.
-                        if ui.camera.mpp > crate::flag_territory::FLAG_START_MPP && ui.camera.mpp < 800. {
+                        let mpp=ui.camera.mpp;
+                        // local_borders includes the first flag tick. Its national
+                        // stroke stops once the projected ink alpha falls below 1.
+                        if crate::flag_territory::vector_flags(mpp)
+                            && 217.*(1.-crate::camera::smooth(650.,800.,mpp))>=1. {
                             rows.push((National, skin.choose("近景国界 · 金色点划线", "Local border · gold dash-dot").to_owned()));
                         }
-                        if ui.camera.mpp > 650. && ui.thematic.layer(ui.mode).is_none() {
-                            rows.push((Line(rgba8([0.16, 0.145, 0.13, 1.])),
-                                skin.choose("国界或控制权边界", "National or control boundary").to_owned()));
-                            rows.push((Line(rgba8([0.30, 0.27, 0.21, 1.])),
-                                skin.choose("内部政区界线", "Internal district boundary").to_owned()));
+                        if mpp > 650. && ui.thematic.layer(ui.mode).is_none() {
+                            rows.push((Control,skin.choose("国界或控制权边界", "National or control boundary").to_owned()));
+                            let district=if mpp<1550. {
+                                skin.choose("内部政区细线", "Internal district line")
+                            } else {
+                                skin.choose("政区细线 · 仅限本国", "Districts · home polity only")
+                            };
+                            rows.push((District,district.to_owned()));
                         }
                     }
                 }
@@ -201,11 +210,31 @@ impl Key {
                     // hud.wgsl supplies the same dash-dot pattern and gold rim.
                     panels.image([x + 9., top + 7., 22., 4.], [0., -10., 22., -6.], [107, 40, 42, 255]);
                 }
+                Mark::Control | Mark::District => {
+                    // admin_color: both boundaries use the same dark and
+                    // paper inks. The control rule alone gains an outer rim.
+                    let dark=rgba8([0.062,0.045,0.036,1.]);
+                    let paper=rgba8([0.996,0.908,0.702,1.]);
+                    panels.rect(x+10.,top+4.,21.,11.,[156,145,121,255]);
+                    if matches!(mark,Mark::Control) {
+                        if ui.camera.mpp>1025. {
+                            panels.rect(x+10.,top+7.,21.,5.,paper);
+                            panels.rect(x+10.,top+8.,21.,3.,dark);
+                        } else {
+                            panels.rect(x+10.,top+7.,21.,2.,paper);
+                            panels.rect(x+10.,top+9.,21.,2.,dark);
+                        }
+                    } else {
+                        panels.rect(x+10.,top+8.,21.,1.,crate::skin1900::alpha(paper,100));
+                        panels.rect(x+10.,top+9.,21.,1.,crate::skin1900::alpha(dark,100));
+                    }
+                }
                 Mark::Hatched => {
-                    panels.rect(x+10.,top+3.,21.,13.,theme.raised);
+                    panels.rect(x+10.,top+3.,21.,13.,[156,145,121,255]);
                     for i in 0..3 {
                         let dx=x+10.+i as f32*6.;
-                        panels.line([dx,top+15.],[dx+8.,top+4.],1.7,theme.gold);
+                        panels.line([dx+1.,top+15.],[dx+8.,top+4.],3.,rgba8([0.19,0.20,0.18,0.65]));
+                        panels.line([dx+2.,top+15.],[dx+9.,top+4.],1.,rgba8([0.95,0.84,0.63,0.80]));
                     }
                 }
                 Mark::Grid(ink, selected) => {
