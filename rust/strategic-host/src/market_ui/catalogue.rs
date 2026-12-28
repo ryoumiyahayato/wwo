@@ -8,22 +8,35 @@ fn category(key:&str,en:bool)->&'static str {
     let (zh,eng)=match key {
         "agricultural_food"=>("基础食品","Staples"),
         "processed_food"=>("加工食品","Processed"),
-        "colonial_consumable"=>("茶烟等","Tea & tobacco"),
+        "colonial_consumable"=>("茶烟等","Colonial"),
         "agricultural_raw"=>("农牧原料","Farm goods"),
         "industrial_raw"=>("工业原料","Raw inputs"),
-        "industrial_intermediate"=>("中间品","Intermediates"),
+        "industrial_intermediate"=>("中间品","Intermed."),
         "energy_raw"=>("能源","Energy"),
         "mineral_raw"=>("矿产","Minerals"),
-        "mass_manufacture"=>("量产制品","Manufactures"),
-        "local_service"=>("本地服务","Local service"),
+        "mass_manufacture"=>("量产制品","Mass mfg."),
+        "local_service"=>("本地服务","Local svc."),
         "household_consumable"=>("日用品","Household"),
-        "capital_good"=>("设备","Equipment"),
+        "capital_good"=>("设备","Equip."),
         "military_good"=>("军用品","Military"),
         "luxury"=>("高档品","Luxury"),
         "order"=>("企业订单","Orders"),
         _=>("—","—"),
     };
     if en {eng} else {zh}
+}
+
+// Stock and unit price use the same lot size. Keep the stock multiplier
+// separate from its quantity, e.g. 0.257 (1M sticks).
+pub(super) fn book_unit(unit:&str,en:bool)->&str {
+    if !en {return unit;}
+    match unit {
+        "百万发"=>"1M rds", "百万支"=>"1M sticks", "千支"=>"1k arms",
+        "标准车组"=>"std trainset", "标准机组"=>"std mach. set",
+        "百吨公里"=>"100 t-km", "百头"=>"100 head", "千件"=>"1k pcs",
+        "百件"=>"100 pcs", "百套"=>"100 sets", "百匹"=>"100 bolts",
+        "百箱"=>"100 cases", _=>market_unit(unit,en),
+    }
 }
 
 pub(super) fn seal(m:&mut Mesh,x:f32,y:f32,id:&str,cat:&str) {
@@ -204,11 +217,13 @@ impl Display<'_> {
         } else {y};
         let money=currency(&v.polity);
         let price=format!("{} · {}",skin.choose("报价","Unit price"),if en {money.symbol} else {money.name});
-        let cols=if en {[0.,0.275,0.415,0.61,0.735,1.]} else {[0.,0.285,0.435,0.613,0.754,1.]};
+        let cols=if en {[0.,0.298,0.439,0.636,0.758,1.]} else {[0.,0.285,0.435,0.613,0.754,1.]};
+        let usable=w-18.;
         let column=|i:usize| {
-            let pad=if en && i==2 {2.} else {5.};
-            (x+(w-9.)*cols[i]+pad,(w-9.)*(cols[i+1]-cols[i])-2.*pad)
+            let pad=if en {4.} else {5.};
+            (x+usable*cols[i]+pad,usable*(cols[i+1]-cols[i])-2.*pad)
         };
+        let category_scale=if en {((column(1).1-1.)/skin.width("Household",0).max(1.)).min(0.93)} else {1.};
         m.rect(x,header,w,25.,p.shade);
         for (i,label) in [skin.choose("商品","Commodity"),skin.choose("类别","Category"),price.as_str(),
                             skin.choose("较前次","Change"),skin.choose("可见库存","Reported stock")].into_iter().enumerate() {
@@ -241,32 +256,41 @@ impl Display<'_> {
             let name=names::entity_or("commodities",&row.id,&row.label,en);
             let delta=change(row.change_bp);
             let color=match row.change_bp {Some(n) if n>0=>p.success, Some(n) if n<0=>p.danger,_=>p.muted};
-            let unit=market_unit(&row.unit,en);
+            let unit=book_unit(&row.unit,en);
             let quantity=if en && !row.unit.is_empty() {
-                row.quantity.strip_suffix(row.unit.as_str()).map(|prefix|format!("{prefix}{unit}"))
+                row.quantity.strip_suffix(row.unit.as_str()).map(|prefix|{
+                    if unit.starts_with(|c:char|c.is_ascii_digit()) {format!("{prefix}({unit})")}
+                    else {format!("{prefix}{unit}")}
+                })
             } else {None};
-            // Keep the denominator even in narrow books. Only the price uses
-            // abbreviations; stock retains the full catalogue unit.
             let quote=if en && row.price=="按企业订单" {"Firm order".to_owned()}
                 else if unit.is_empty() || row.price=="—" {row.price.clone()}
-                else {
-                    let reading=format!("{}/{unit}",row.price);
-                    if en && skin.width(&reading,0)>column(2).1 {
-                        let short=match row.unit.as_str() {
-                            "百万发"=>"1M rds", "百万支"=>"1M sticks", "千支"=>"1k arms",
-                            "标准车组"=>"std trainset", "标准机组"=>"std mach. set",
-                            "百吨公里"=>"100 t-km", "百头"=>"100 hd", "千件"=>"1k pcs",
-                            "百件"=>"100 pcs", "百套"=>"100 sets", "百匹"=>"100 bolts",
-                            "百箱"=>"100 cases", _=>unit,
-                        };
-                        format!("{}/{short}",row.price)
-                    } else {reading}
-                };
+                else {format!("{}/{unit}",row.price)};
             for (k,(value,ink)) in [(name.as_str(),p.ivory),(category(&row.category,en),p.muted),(quote.as_str(),p.gold),
                                      (delta.as_str(),color),(quantity.as_deref().unwrap_or(&row.quantity),p.ivory)].into_iter().enumerate() {
                 let (left,width)=column(k);
-                let inset=if k==0 {28.} else {0.};
-                self.ledger_text(t,value,[left+inset,center-10.,width-inset],ink,k>=2);
+                let inset=if k==0 {29.} else {0.};
+                let (left,width)=(left+inset,width-inset);
+                if en && k==1 {
+                    let scale=category_scale.min((width-1.)/skin.width(value,0).max(1.));
+                    skin.text_scaled(t,value,0,[left,center-10.+(1.-scale)*9.,width],ink,scale,false);
+                    continue;
+                }
+                if en && k==0 && skin.width(value,0)*0.81>width-1. {
+                    let split=value.match_indices(' ').map(|(at,_)|{
+                        let (a,b)=(&value[..at],&value[at+1..]);
+                        (a,b,skin.width(a,0).max(skin.width(b,0)))
+                    }).min_by(|a,b|a.2.total_cmp(&b.2));
+                    if let Some((a,b,longest))=split {
+                        let step=(pitch-2.)*0.5;
+                        let scale=(step/19.).min((width-1.)/longest.max(1.));
+                        for (line,offset) in [(a,-step*0.5),(b,step*0.5)] {
+                            skin.text_scaled(t,line,0,[left,center+offset-10.*scale,width],ink,scale,false);
+                        }
+                        continue;
+                    }
+                }
+                self.ledger_text(t,value,[left,center-10.,width],ink,k>=2);
             }
             hits.push(Hit {area,action:Action::Hud(Command::Market(if catalog {"catalog_good"} else {"good"},i))});
         }

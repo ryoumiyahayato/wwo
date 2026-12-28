@@ -72,7 +72,7 @@ impl Display<'_> {
         let compact=ready && q.onsite && q.amount.is_some() && buttons+93.>=y+h-43.;
         if compact {
             let step=money.localized(1,skin.english());
-            let detail=if skin.english() {format!("Goods rounded up to 1 centime ({step})")}
+            let detail=if skin.english() {format!("Total rounded up to 1 centime ({step})")}
                 else {format!("货款向上取整到 1 记账生丁（{step}）")};
             let span=(skin.width(status,0)+4.).min(width*0.41);
             self.ledger_text(t,status,[left,field+42.,span],p.success,false);
@@ -92,11 +92,17 @@ impl Display<'_> {
         if let Some(amount)=q.amount {
             let currency=if skin.english() && q.currency_name==money.name {money.symbol} else {q.currency_name.as_str()};
             let price=q.price.map_or_else(||"—".into(),|price|format!("{} {currency}/{unit}",money.number(price)));
-            let value=format!("{} {currency}",money.number(amount));
-            let due=if q.onsite && shipping {skin.choose("应付货款","Goods")} else {skin.choose("应付总额","Due")};
-            let due=if skin.english() && q.currency_name==money.name {
-                format!("{due} · {}",currency_label(money.name,money.symbol))
-            } else {due.to_owned()};
+            let mut value=format!("{} {currency}",money.number(amount));
+            let mut due=if q.onsite && shipping {skin.choose("应付货款","Goods total")} else {skin.choose("应付总额","Total due")}.to_owned();
+            if skin.english() && q.currency_name==money.name {
+                let denomination=currency_label(money.name,money.symbol);
+                let title=format!("{due} · {denomination}");
+                if skin.width(&title,0)*0.86<=(width-22.)/3.-19. {
+                    due=title;
+                } else {
+                    value=format!("{} {denomination}",money.number(amount));
+                }
+            }
             for (i,(label,value)) in [
                 (skin.choose("核定单价","Unit price"),price),
                 (skin.choose("交付数量","Quantity"),format!("{shown} {unit}")),

@@ -22,10 +22,14 @@ impl Display<'_> {
         self.good_header(m,t,hits,v,[x,y,w],"back_good");
         let supply=v.chart_kind=="supply";
         let money=currency(&v.polity);
-        let measure=market_unit(&v.good_unit,skin.english());
+        let measure=if w<600. {super::catalogue::book_unit(&v.good_unit,skin.english())}
+            else {market_unit(&v.good_unit,skin.english())};
         let unit=if supply {measure.to_owned()} else {
             format!("{}/{measure}",if skin.english() {money.symbol} else {money.name})
         };
+        let unit=if supply && skin.english() && unit.starts_with(|c:char|c.is_ascii_digit()) {
+            format!("({unit})")
+        } else {unit};
         // Match MarketQuoteSnapshot::stock_milli for labels. Plot original observations.
         let value=|n:f64|if supply {
             if n>0. && n<0.001 {"<0.001".into()} else {format_quantity((n*1000.).floor() as i64,1000)}
@@ -105,7 +109,7 @@ impl Display<'_> {
             }
         } else if current.minute==last.minute {
             format!("{} {}",skin.choose("较前次报价","vs prior"),change(v.change_bp))
-        } else {skin.choose("按发布时点","At publication").to_owned()};
+        } else {skin.choose("历史报价","Earlier quote").to_owned()};
         let header=y+if compact {65.} else {74.};
         let side=if supply {(skin.width(&info,0)+5.).min(w*0.48)} else {w*0.31};
         self.ledger_text(t,&label,[x,header,w-side-7.],ink,false);
@@ -144,8 +148,11 @@ impl Display<'_> {
             let start=stamp(from);
             let a=(skin.width(&start,0)+5.).min(w*if free_footer {0.46} else {0.24});
             let b=(skin.width(&now,0)+5.).min(w*if free_footer {0.52} else {0.30});
-            let detail=if skin.english() {format!("{count} received · gaps blank · floor to 0.001")}
+            let mut detail=if skin.english() {format!("{count} received · gaps blank · floor to 0.001")}
                 else {format!("{count} 点 · 非连续日留空 · 向下取至 0.001")};
+            if free_footer && last.minute<v.minute {
+                detail.push_str(skin.choose(" · 末点后未收到新报"," · No later report received"));
+            }
             let axis=bottom+9.;
             if from!=v.minute {self.ledger_text(t,&start,[x,axis,a],p.muted,false);}
             if free_footer {
