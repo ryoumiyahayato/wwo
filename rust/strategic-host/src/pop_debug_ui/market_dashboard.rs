@@ -113,6 +113,17 @@ const INKS:[Color;6]=[TEAL,GOLD,BLUE,[211,137,157,255],[168,147,219,255],BALANCE
 // Use the same row height and origin as the detail table. Clicking a
 // market or ranked product resolves to the same row in either presentation.
 fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>,section:MarketSection) -> f64 {
+    paint_bars(ui,[x,y,w,h],rows,cursor,section,None)
+}
+
+struct StockColumns {
+    values:Vec<(String,String)>,
+    stock_width:f32,
+    price_width:f32,
+}
+
+fn paint_bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>,section:MarketSection,
+    columns:Option<&StockColumns>) -> f64 {
     if h<10. || rows.is_empty() { return 0.; }
     let pie=matches!(section,MarketSection::Cash | MarketSection::Industry);
     let total=rows.iter().map(|row|row.metric).sum::<f64>();
@@ -157,7 +168,8 @@ fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>
         ui.fill.rect(left,y,width,row_h-1.,if hot==Some(i){palette().raised}else{palette().shade});
         ui.fill.rect(left,y,3.,row_h-1.,row.color);
         let start=left+width*0.35;
-        let extent=width*0.38;
+        let extent=columns.map_or(width*0.38,|c|
+            (width*0.65-c.stock_width-c.price_width-34.).min(width*0.38));
         let origin=if signed {start+extent*0.5} else {start};
         let amount=if max>0. {(row.metric.abs()/max) as f32*extent*if signed {0.5}else{1.}} else {0.};
         let mid=y+row_h*0.4+2.;
@@ -174,8 +186,19 @@ fn bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f64;2]>
         }
         let y=y+(row_h-18.)*0.5;
         ui.market_note(&row.name,[left+7.,y,width*0.35-10.,19.],palette().ivory);
-        let label=[left+width*0.74,y,width*0.26-4.,19.];
-        ui.fitted_right(&row.label,label,row.color);
+        if let Some(c)=columns {
+            let (stock,price)=&c.values[i];
+            let right=left+width-4.;
+            let price_x=right-c.price_width;
+            ui.fitted_right(stock,[price_x-18.-c.stock_width,y,c.stock_width,19.],
+                if stock=="—" {palette().muted} else {row.color});
+            ui.fill.rect(price_x-9.,y+2.,1.,15.,palette().line);
+            ui.fitted_right(price,[price_x,y,c.price_width,19.],
+                if price=="—" {palette().muted} else {palette().ivory});
+        } else {
+            let label=[left+width*0.74,y,width*0.26-4.,19.];
+            ui.fitted_right(&row.label,label,row.color);
+        }
     }
     if let (Some(i),Some(p))=(hot,cursor) {
         if !pie && h >= 135. {
@@ -569,6 +592,7 @@ impl Panel {
                 let local=self.market.section==MarketSection::Local;
                 let (count,markets)=self.market_rows(world,local);
                 let (label,_,unit)=world.macro_economy().commodity_info(good).unwrap_or((good,"",""));
+                let unit=crate::market_ui::market_unit(unit,en);
                 let [prev,next]=product_arrows(x,y,w);
                 ui.button(("<","<"),prev,false);
                 ui.button((">",">"),next,false);
@@ -576,9 +600,15 @@ impl Panel {
                     self.market.product+1,self.market.products.len(),market_name(good,label,en));
                 let visible=range(count);
                 let span=if visible.is_empty() {format!("— / {count}")} else {format!("{}–{} / {count}",visible.start+1,visible.end)};
-                ui.market_note(&format!("{}  {span}  ·  {}",ui.word(("市场","Markets")),
-                    ui.word(("滚动查看库存 · 点行看行情","Scroll for stock · Select a row for quotes"))),[x,y+85.,w*0.69,20.],palette().muted);
-                ui.fitted_right(ui.word(("左右箭头切换商品","Arrows change product")),[x+w*0.7,y+85.,w*0.3-5.,20.],palette().gold);
+                let stock_title=ui.word(("条形表示库存","Bars show stock"));
+                let quote_title=ui.word(("本币行情价","Quote · local currency"));
+                let guidance=format!("{}  {span}  ·  {}",ui.word(("市场","Markets")),
+                    ui.word(("滚动查看 · 点行看行情 · 左右箭头切换商品","Scroll · Select for quotes · Arrows change product")));
+                let mut columns=(w>=820. && !unit.is_empty()).then(||StockColumns {
+                    values:Vec::with_capacity(visible.len()),
+                    stock_width:skin.width(stock_title,0)+6.,
+                    price_width:skin.width(quote_title,0)+6.,
+                });
                 let mut has_stock=false;
                 let rows:Vec<_>=markets.skip(visible.start).take(visible.len()).map(|(id,polity,goods)| {
                     let original=world.sources().polities().get(polity).map_or(polity,|p|p.name_zh.as_str());
@@ -587,18 +617,43 @@ impl Panel {
                         .map(|id|world.place_display_name(id,en)).unwrap_or_else(||skin.choose("本区","Core")))} else {country};
                     let q=goods.get(good);
                     let mut detail=vec![name.clone()];
+                    let label=q.map_or_else(||"—".into(),|r|
+                        if r.inventory.abs()<1. {quantity(r.inventory)} else {compact(r.inventory,skin,2)});
                     if let Some(q)=q {
                         has_stock=true;
                         let quote=wwo_map_lab::display_currency::currency(polity).localized(q.price_centimes,en);
                         detail.push(format!("{} {quote}/{unit}",ui.word(("行情价","Quote"))));
                         detail.push(format!("{} {} {unit}",ui.word(("库存","Stock")),quantity(q.inventory)));
                         detail.push(format!("{} {}  ·  {} {} {unit}",ui.word(("产量","Output")),quantity(q.produced),ui.word(("需求","Demand")),quantity(q.demanded)));
+                        if let Some(c)=&mut columns {
+                            let stock=format!("{label} {unit}");
+                            let price=format!("{quote}/{unit}");
+                            c.stock_width=c.stock_width.max(skin.width(&stock,0)+6.);
+                            c.price_width=c.price_width.max(skin.width(&price,0)+6.);
+                            c.values.push((stock,price));
+                        }
+                    } else if let Some(c)=&mut columns {
+                        c.values.push(("—".into(),"—".into()));
                     }
-                    Bar{name,metric:q.map_or(0.,|r|r.inventory),label:q.map_or_else(||"—".into(),|r|
-                        if r.inventory.abs()<1. {quantity(r.inventory)} else {compact(r.inventory,skin,2)}),color:TEAL,detail}
+                    Bar{name,metric:q.map_or(0.,|r|r.inventory),label,color:TEAL,detail}
                 }).collect();
+                // Reserve the original name column and at least a quarter of the
+                // panel for a common stock scale. Never squeeze individual prices.
+                let columns=columns.filter(|c|c.stock_width+c.price_width+34.<=w*0.40
+                    && skin.width(&guidance,0)+c.stock_width+c.price_width+40.<=w);
+                if let Some(c)=&columns {
+                    let price_x=x+w-4.-c.price_width;
+                    let stock_x=price_x-18.-c.stock_width;
+                    ui.market_note(&guidance,[x,y+85.,stock_x-x-10.,20.],palette().muted);
+                    ui.fitted_right(stock_title,[stock_x,y+85.,c.stock_width,20.],TEAL);
+                    ui.fitted_right(quote_title,[price_x,y+85.,c.price_width,20.],palette().gold);
+                } else {
+                    ui.market_note(&format!("{}  {span}  ·  {}",ui.word(("市场","Markets")),
+                        ui.word(("滚动查看库存 · 点行看行情","Scroll for stock · Select a row for quotes"))),[x,y+85.,w*0.69,20.],palette().muted);
+                    ui.fitted_right(ui.word(("左右箭头切换商品","Arrows change product")),[x+w*0.7,y+85.,w*0.3-5.,20.],palette().gold);
+                }
                 // Use the same visible rows and denominator as the painted bars.
-                let max=bars(ui,list,&rows,cursor,self.market.section);
+                let max=paint_bars(ui,list,&rows,cursor,self.market.section,columns.as_ref());
                 let basis=if !has_stock {
                     ui.word(("本屏暂无库存数据","No stock data in view")).to_owned()
                 } else if max==0. {
