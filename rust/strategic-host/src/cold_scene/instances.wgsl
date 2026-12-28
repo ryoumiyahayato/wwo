@@ -282,7 +282,16 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let peak=max(coat.r,max(coat.g,coat.b));
         let excess=max(0.,peak-.72);
         let shoulder=1.-excess*excess/((.22+excess)*max(.72,peak));
-        shaded = pow(coat*shoulder,vec3f(2.2));
+        var stone=coat*shoulder;
+        if raw_x.w<= -16. && raw_z.w==15. {
+            // Only the horizontal footing of standalone monuments picks
+            // up the town's paving tone. Keep darker original stone and
+            // leave upright courtyard walls and the upper masonry alone.
+            let slab=smoothstep(.92,.995,normal.y)*(1.-smoothstep(.016,.062,level));
+            let paving=mix(vec3f(.56,.51,.44),paint,.22);
+            stone=mix(stone,min(stone,paving),slab);
+        }
+        shaded = pow(stone,vec3f(2.2));
     }
     // Linear baseColorFactor * COLOR_0 was packed per primitive at cold upload.
     return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),select(origin.w,1.,architecture || service),height);

@@ -36,17 +36,22 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         // comes from settled shifts, never from district registration.
         let shop=raised*(1.-smoothstep(1.,2.6,height))*(1.-roof);
         let shaft=smoothstep(3.6,4.9,height);
-        let stack=shaft*(1.-roof);
-        let monitor=upper*(1.-shaft);
-        light=vec3f(1.25,.245,.032)*load*(shop+.13*edge)+vec3f(.164,.166,.168)*monitor*edge;
-        // Separate the long steel roof monitors from the red brick stacks.
-        coat=mix(vec3f(1.58,.73,.50),iron*vec3f(.72,.94,1.15),upper);
-        coat=mix(coat,vec3f(1.84,.61,.33),stack);
-        // A cool continuous ridge separates the long roof pitches from
-        // the two dark mouths. Only the brick courses catch warm light.
-        let brick=smoothstep(.04,.16,paint.r-paint.b);
-        let gleam=monitor*(.06+.70*key+.24*smoothstep(.80,.99,normal.y));
-        reflected=vec3f(.281,.403,.511)*gleam+vec3f(.241,.081,.029)*stack*key*brick;
+        // The monitor pitches have normal.y near .57. Include the full
+        // slope, but keep the brick gable ends and the doors below it.
+        let monitor=smoothstep(.19,.55,normal.y)*smoothstep(1.42,1.63,height)*(1.-shaft);
+        let ridge=monitor*smoothstep(.83,.98,normal.y);
+        let brick=smoothstep(.046,.078,paint.r-paint.b);
+        let collar=smoothstep(5.1,5.36,height)*(1.-brick);
+        let stack=shaft*(1.-roof)*brick;
+        light=vec3f(1.25,.245,.032)*load*(shop+.13*edge);
+        coat=mix(vec3f(1.34,.91,.77),iron*vec3f(.72,.94,1.15),monitor);
+        coat=mix(coat,vec3f(1.57,.78,.53),stack);
+        // Cooler iron collars frame the original coal-black mouths.
+        coat=mix(coat,vec3f(.34,.43,.53),collar);
+        let gleam=monitor*(.11+.65*key)+.39*ridge;
+        reflected=vec3f(.266,.355,.439)*gleam
+            +vec3f(.184,.082,.033)*stack*key
+            +vec3f(.068,.029,.016)*eave*brick*(1.-shaft);
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
         let ore=select(vec3f(.71,.85,.98),vec3f(1.35,.78,.50),code==3.);
@@ -63,10 +68,16 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
             // Preserve the negative space through the sheaves and let
             // the winding house stand out from the low coal heaps.
             let drum=smoothstep(4.,4.7,height)*smoothstep(.14,.35,paint.b);
-            let shed=smoothstep(1.37,1.8,height)*(1.-tower);
-            reflected+=vec3f(.16,.20,.24)*drum*(.4+.6*key)
-                +vec3f(.112,.146,.187)*shed*upper;
-            coat*=.74+.26*smoothstep(.03,.14,paint.r);
+            // The slate pitches start above the piles and end below
+            // the paired winding wheels. Keep the iron struts dark.
+            let shed=smoothstep(1.38,1.91,height)*(1.-smoothstep(2.82,3.08,height));
+            let slate=shed*roof*smoothstep(.025,.056,paint.b);
+            let masonry=smoothstep(.04,.085,paint.r-paint.b)*(1.-tower);
+            coat=mix(coat,vec3f(1.43,.91,.72),masonry);
+            coat*=.66+.34*smoothstep(.03,.14,paint.r);
+            reflected+=vec3f(.19,.24,.28)*drum*(.4+.6*key)
+                +vec3f(.158,.208,.255)*slate*(.33+.67*key)
+                +vec3f(.094,.037,.015)*masonry*eave;
         }
     } else if code==4. {
         let ledge=smoothstep(-.13,.48,normal.y)*(.64+.36*pass_light);
