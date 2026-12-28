@@ -44,13 +44,25 @@ impl Display<'_> {
             else if editing {skin.choose("请输入可用数量，再更新报价","Enter a valid quantity, then refresh")}
             else if !q.accepted {skin.choose("未获报价 · 点数量修改","Quote unavailable · edit quantity")}
             else {skin.choose("当前报价 · 点数量可修改","Current quote · click quantity to edit")};
-        self.ledger_text(t,status,[left,field+42.,width],if ready {p.success} else {p.warning},false);
         let card=field+75.;
         let card_h=if h>=440. {106.} else {86.};
+        let buttons=card+card_h+16.;
+        let compact=ready && q.onsite && q.amount.is_some() && buttons+93.>=y+h-43.;
+        if compact {
+            let step=money.localized(1,skin.english());
+            let detail=if skin.english() {format!("Goods rounded up to 1 centime ({step})")}
+                else {format!("货款向上取整到 1 记账生丁（{step}）")};
+            let span=(skin.width(status,0)+4.).min(width*0.41);
+            self.ledger_text(t,status,[left,field+42.,span],p.success,false);
+            self.ledger_text(t,&detail,[left+span+8.,field+42.,width-span-8.],p.muted,true);
+        } else {
+            self.ledger_text(t,status,[left,field+42.,width],if ready {p.success} else {p.warning},false);
+        }
         m.rect(left,card,width,card_h,p.shade);
         m.rect(left,card,3.,card_h,if ready {p.gold} else {p.line});
         let heading=if editing {skin.choose("上次报价 · 仅供对照","Previous quote · reference only")}
             else if submitted {skin.choose("提交的报价","Submitted quote")}
+            else if compact && shipping {skin.choose("两种购入均扣款 · 货批另选目的地，运费另计","Both options charge cash · choose destination separately · shipping extra")}
             else if ready && q.onsite && shipping {skin.choose("两种购入方式共用货款报价 · 运费另计","Same goods quote for both options · shipping extra")}
             else if ready {skin.choose("核对本次采购","Review purchase")}
             else {skin.choose("无法按此数量购买","Unable to buy this quantity")};
@@ -74,14 +86,13 @@ impl Display<'_> {
             self.ledger_text(t,&names::text(&q.error,skin.english()),[left+13.,card+44.,width-26.],p.warning,false);
         }
         let bw=if shipping {(width-12.)*0.5} else {width};
-        let buttons=card+card_h+16.;
         let buy=if q.onsite {skin.choose("个人购入 · 存入持有物","Buy for personal use")} else {skin.choose("购买","Buy")};
         self.market_tab(m,t,hits,[left,buttons,bw,34.],buy,ready.then(||command("buy",0)).flatten(),ready);
         if shipping {
             self.market_tab(m,t,hits,[left+bw+12.,buttons,bw,34.],skin.choose("购入货批 · 另办运输","Buy freight lot · ship separately"),
                 ready.then(||command("freight_buy",0)).flatten(),false);
         }
-        if buttons+68.<y+h-28. {
+        if buttons+68.<y+h-28. && !(compact && shipping) {
             let tip=if !q.onsite {skin.choose("购买后预留资金，到货后取得物品。","Payment is reserved until delivery.")}
                 else if !shipping {skin.choose("确认购买后现场交付。","Collected on site after purchase.")}
                 else {skin.choose("两种购买均会扣款。货批须另选目的地、查询运费。","Both purchases charge cash. Freight routing and fares are separate.")};

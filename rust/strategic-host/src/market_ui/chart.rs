@@ -49,7 +49,9 @@ impl Display<'_> {
         let left=x+if supply {(skin.width(&value(high),0)+30.).max(86.).min(w*0.30)} else {92.};
         let right=x+w-14.;
         let top=y+if compact {97.} else {113.};
-        let bottom=(y+h-if compact {43.} else {81.}).max(top+18.);
+        // Combine both time labels and the precision note on short stock plots.
+        let reserve=if !compact {81.} else if v.result.starts_with("现场交付") {27.} else {19.};
+        let bottom=(y+h-reserve).max(top+18.);
         let divisions=if bottom-top<44. {1} else if bottom-top<100. {2} else {4};
         let span=(v.minute-from).max(1) as f64;
         // Quotes are integer minor units. Leave headroom and keep a one-unit
@@ -79,14 +81,14 @@ impl Display<'_> {
             (xx-cursor_x).abs()<=10. && (top-9.0..=bottom+9.0).contains(&cursor_y)
         }).min_by(|a,b|(point(a)[0]-cursor_x).abs().total_cmp(&(point(b)[0]-cursor_x).abs()));
         let current=picked.unwrap_or(last);
-        m.rect(x,top-9.,w,bottom-top+42.,p.shade);
+        m.rect(x,top-9.,w,bottom-top+if compact {38.} else {42.},p.shade);
         let latest_x=point(last)[0];
         if last.minute<v.minute {
             // A report may still be in transit. Do not infer publication status.
             m.rect(latest_x,top,right-latest_x,bottom-top+8.,p.raised);
             m.rect(latest_x,top,1.,bottom-top+8.,p.edge);
         }
-        let label=format!("{}   {} {unit}",stamp(current.minute),value(current.value));
+        let label=format!("{} {}   {} {unit}",skin.choose("发布","Issued"),stamp(current.minute),value(current.value));
         let info=if supply {
             let previous=rows.iter().rev().find(|row|row.minute<current.minute);
             match previous {
@@ -135,19 +137,26 @@ impl Display<'_> {
             }
             m.shape(&[[xx-r,yy],[xx,yy-r],[xx+r,yy],[xx,yy+r]],ink);
         }
+        let count=rows.len();
+        let now=format!("{} {}",skin.choose("当前","Now"),stamp(v.minute));
+        if compact {
+            let start=stamp(from);
+            let a=(skin.width(&start,0)+5.).min(w*0.24);
+            let b=(skin.width(&now,0)+5.).min(w*0.30);
+            let detail=if skin.english() {format!("{count} received · gaps blank · floor to 0.001")}
+                else {format!("{count} 点 · 非连续日留空 · 向下取至 0.001")};
+            let axis=bottom+9.;
+            if from!=v.minute {self.ledger_text(t,&start,[x,axis,a],p.muted,false);}
+            self.ledger_text(t,&detail,[x+a+6.,axis,w-a-b-12.],p.muted,false);
+            self.ledger_text(t,&now,[x+w-b,axis,b],p.ivory,true);
+            return;
+        }
         if from==v.minute {
-            skin.tab_label(t,&stamp(from),[left,bottom+10.,right-left,22.],p.muted);
+            skin.tab_label(t,&now,[left,bottom+10.,right-left,22.],p.muted);
         } else {
             let axis_width=(right-left)*0.48;
             self.ledger_text(t,&stamp(from),[left,bottom+11.,axis_width],p.muted,false);
-            self.ledger_text(t,&stamp(v.minute),[right-axis_width,bottom+11.,axis_width],p.muted,true);
-        }
-        let count=rows.len();
-        if compact {
-            let detail=if skin.english() {format!("{count} received reports · gaps left blank · compare stock floored to 0.001")}
-                else {format!("{count} 个已送达发布点 · 非连续日留空 · 库存向下取至 0.001 后对比")};
-            self.ledger_text(t,&detail,[x,bottom+31.,w],p.muted,false);
-            return;
+            self.ledger_text(t,&now,[right-axis_width,bottom+11.,axis_width],p.muted,true);
         }
         let mut explanation=if count==1 {skin.choose("仅有一个发布点，暂无连续变化","Only one observation · no trend yet").to_owned()}
             else if skin.english() {format!("{count} publications · gaps between nonconsecutive dates")}

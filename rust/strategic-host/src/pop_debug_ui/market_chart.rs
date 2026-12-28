@@ -137,18 +137,38 @@ impl History {
         let amount = get(selected).map_or_else(|| absent(selected).to_owned(),
             |row| format!("{}{unit}", kind.label(row)));
         ui.market_note(&amount, [x + w * 0.41, y + 1., w * 0.59 - 6., 20.], theme.ivory);
-        ui.fill.rect(left, top, 1., height, theme.line);
-        for (row, label) in [high, low].into_iter().zip(labels) {
-            let tick = ordinate(row);
-            ui.fill.rect(left, tick, width, 1., theme.line);
-            ui.market_note(&label, [x + 5., tick - 9., axis + 3., 18.], theme.muted);
-            if span == 0. || height < 19. { break; }
+        let single = matches!(kind, Trend::Operating) && count == 1;
+        if !single {
+            ui.fill.rect(left, top, 1., height, theme.line);
+            for (row, label) in [high, low].into_iter().zip(labels) {
+                let tick = ordinate(row);
+                ui.fill.rect(left, tick, width, 1., theme.line);
+                ui.market_note(&label, [x + 5., tick - 9., axis + 3., 18.], theme.muted);
+                if span == 0. || height < 19. { break; }
+            }
+            ui.fill.rect(abscissa(selected) - 0.5, top, 1., height, theme.muted);
         }
-        ui.fill.rect(abscissa(selected) - 0.5, top, 1., height, theme.muted);
         let mut previous = None;
         for i in 0..len {
             let Some(row) = get(i) else { previous = None; continue };
             let point = [abscissa(i), ordinate(row)];
+            if single {
+                // Keep the actual day on the time axis. A full-width price rule
+                // through a lone reading would look like a constant rate.
+                let [cx,cy]=point;
+                ui.fill.shape(&[[cx,cy-5.],[cx+5.,cy],[cx,cy+5.],[cx-5.,cy]],ink);
+                let date=date_label(first+i as i64);
+                let caption=format!("{} · {date} · {} {} / {} · {}",ui.word(("仅一个采样点","One sample")),
+                    ui.word(("开工","Running")),row.operating,row.plants,kind.label(row));
+                let before=cx-x-22.;
+                let after=x+w-cx-22.;
+                if before>=after {
+                    ui.fitted_right(&caption,[x+8.,cy-10.,before,20.],theme.ivory);
+                } else {
+                    ui.market_note(&caption,[cx+14.,cy-10.,after,20.],theme.ivory);
+                }
+                continue;
+            }
             if let Some(last) = previous { ui.fill.line(last, point, 1.8, ink); }
             let r = if i == selected { 3.5 } else { 1.8 };
             ui.fill.rect(point[0] - r, point[1] - r, 2. * r, 2. * r, ink);
