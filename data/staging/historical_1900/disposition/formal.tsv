@@ -1,0 +1,26 @@
+原表	已写范围	读表性质	Rust静态位置	用途和边界
+data/world_map/historical/political_units_1900.json	units.id 32	直接	formal_bootstrap/historical_places.rs、formal_organization_registration/government.rs	中文名10、关系18、capital对象7，交集按政体去重。1月29日生效的三项不提前
+data/world_map/historical/historical_authorities_1900.json	assignments.id 4	未见直接读取	未见同名正式调用	管辖补表名义关系2、名称2。不可作控制方
+data/world_map/historical/display_names_zh.json	entities 115	显示	display_names.rs	政体40、首府10、社会组织3、企业5、人物57。人物含提尔皮茨译名，和名簿重合
+data/world_map/historical/opening_cities_1900.jsonl	id 33	展示目录	world/opening_cities.rs	新增5、既有28。含27项人口，城市数字不增经济人口
+data/historical_population_1900/runtime-manifest.json	current_version及versions.46	直接	formal_population/opening.rs	指向地理增量和两份全量分布，保留旧版本
+data/historical_population_1900/opening_v46.json	cshapes_gw_920一根	直接	formal_population/opening.rs	继承v45，1899年末796359人沿用原值，补口径
+data/historical_population_1900/opening_structure_v46.json	groups.unit_id 57	直接	formal_population/opening.rs	对v42新增17、更新40，含1251年龄档
+data/historical_population_1900/opening_social_v46.json	regions.unit_id×属性454	直接	formal_population/opening.rs、formal_population/social.rs	相对v42新增445、更新9，另撤2个旧汇总。按经济控制重标
+data/historical_population_1900/sources.json	来源条目12	出处索引	未见同名表直接加载	文献身份与观测范围分列，正式表保留source_id
+data/historical_population_1900/collections/britain/sources.json	来源条目2	出处索引	未见同名表直接加载	与总目录不累加
+data/historical_population_1900/collections/scotland_civil_counties/sources.json	来源条目1	出处索引	未见同名表直接加载	语言、居住分组
+data/historical_population_1900/collections/spain_census_1900/sources.json	来源条目1	出处索引	未见同名表直接加载	原报与旧合并区分开
+data/alpha/historical_world_economy_1900.json	scope一段	未见直接读取	formal_population/historical.rs只提及校准日	旧50项与8个剩余合计不能并入151经济根
+data/alpha/historical_world_economy_1900/countries_compact.json	rows.entity_id 50	按字段	formal_population/workforce.rs、formal_bootstrap/opening.rs	年度钢产量4为参考吨数，铁路49含其中3。铁路数的直接运输输入见transport_compact
+data/alpha/historical_transport_network_1900/transport_compact.json	domestic_rows.entity_id 49	直接	transport/historical.rs、formal_ai/civic_upkeep.rs	营业里程及上下限公里，同经济表49条，不增线路
+data/alpha/historical_transport_network_1900/named_rail.json	id 31	直接	transport/historical.rs	日期29、出处31、站对文字10。京都大阪和东京横滨仅文字与出处
+data/alpha/historical_transport_network_1900/map_identities.json	polities.id 11	备用身份	transport/historical.rs	十个state及一个拉希德地图键，不增政体
+data/world_map/historical/district_resources_1900.json	strategic_calibration.minerals 15	按字段	resource_geography/endowments.rs、mineral_lifecycle/opening.rs	14项商业年改补含撤去无据年份，庞卡兰布兰丹仅出处。上限与实际开采分开
+data/resource-geography/sites-1900.json	history:kennecott-occurrence	直接	resource_geography.rs	地质点，同矿不累加
+rust/strategic-host/src/mineral_lifecycle/occurrences_1900.json	9636×copper_ore	查询索引	formal_bootstrap/resource_query.rs	地质计数1，同矿非开局矿产量
+data/world_map/historical/industrial_enterprises_1900.json	sites.key 9	直接	formal_enterprise/industry.rs、tech_v2/opening_loader.rs	5家名称，另4家仅引文，未增产能
+data/world_map/historical/civic_organizations_1900.json	organizations.id 146	直接	formal_organization_registration/civic.rs	146项背景及出处；其中名称4、会员估计3、地点1，仍含场景估计
+data/world_map/historical/civic_organizations_1900.supplement.json	coverage_policy一段	变更字段未见消费	tech_v2/opening_loader.rs	科技读取身份，政策说明不增1月1日机构
+data/world_map/historical/government_offices_1900.json	members.person 56	直接	formal_organization_registration/historical_offices.rs、formal_bootstrap/opening.rs	43新增、13修既有职称。官署驻地不证当日在场
+data/world_map/historical/events_1900.json	events.id 96	直接	formal_events.rs	96项背景含2处题名，事件选项不作实录
