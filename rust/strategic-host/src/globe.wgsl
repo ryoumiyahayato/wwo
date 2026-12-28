@@ -4225,8 +4225,6 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     }
     let world=chart_normal(xy,r,t);
     let incidence=dot(world,sun);
-    let day=smoothstep(-.19,.14,incidence);
-    let dusk=1.-smoothstep(.015,.18,abs(incidence+.013));
     let plain=view.road_layer.w!=0u && view.settings.y==1. && mpp<625.;
     let local_sky=1.-smoothstep(195.,625.,mpp);
     let sky_gain=select(1.,(.67+.19*(1.-day))*local_sky,plain);
@@ -4235,6 +4233,10 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     // The eastward component of sunlight changes sign between sunrise
     // and sunset. Fade the distinction toward the rotation axis.
     let rising=smoothstep(-.31,.31,world.z*sun.x-world.x*sun.z);
+    // Narrow the first light inside the blue hour, leaving a wider
+    // afterglow at sunset. Keep the terminator at the same incidence.
+    let day=smoothstep(-.19,.14,incidence*(1.+distant*(.29*rising-.045)));
+    let dusk=1.-smoothstep(.015,.18,abs(incidence+.013)*(1.+distant*(.12+.43*rising)));
     let near_light=select(0.,local_sky,geographic || plain);
     let deep=1.-smoothstep(-.82,-.12,incidence);
     let local_night=mix(.438,.563,deep);
@@ -4242,11 +4244,13 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     let night=(1.-day)*select(.22*orbit,strength,geographic || plain)*(1.+distant*(.15*deep-.043));
     let twilight=mix(vec3f(.146,.127,.295),vec3f(.057,.188,.405),rising);
     let low_sky=mix(vec3f(.048,.095,.181),mix(twilight,vec3f(.012,.069,.253),deep),near_light);
-    let blue_hour=mix(vec3f(.021,.057,.132),vec3f(.085,.159,.275),1.-deep);
+    let twilight_air=mix(vec3f(.119,.134,.261),vec3f(.057,.171,.314),rising);
+    let blue_hour=mix(vec3f(.021,.057,.132),twilight_air,1.-deep);
     var rgb=mix(low_sky,blue_hour,distant)*night;
     var opacity=night;
     let sunset=dusk*select(.047*orbit,.059+.14*orbit+(.073-.045*rising)*local_sky,geographic || plain);
-    let amber=mix(vec3f(.434,.29,.362),vec3f(.962,.51,.211),day);
+    let amber=mix(mix(vec3f(.463,.235,.342),vec3f(.213,.328,.538),rising),
+        mix(vec3f(.998,.437,.151),vec3f(.965,.638,.411),rising),day);
     let horizon_tint=mix(vec3f(.93,.429,.166),vec3f(.924,.569,.436),rising*near_light);
     rgb=rgb*(1.-sunset)+mix(horizon_tint,amber,distant)*sunset;
     opacity=opacity+(1.-opacity)*sunset;
@@ -4302,13 +4306,18 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
                 shade_tint=vec3f(.324,.448,.583);
                 sun_tint=vec3f(.993,.946,.838);
             }
-            let under=mix(vec3f(.054,.11,.203),shade_tint,day*(.57+.43*high_sun));
-            let top=mix(vec3f(.171,.273,.415),sun_tint,day*(.72+.28*high_sun));
-            let body=mix(under,top,face);
             let crown=smoothstep(.32,.91,.64*height+.36*face);
+            // Separate the first illuminated crests from the shaded bank
+            // only during the transition. Both use the same solar angle.
+            let base_day=day*(1.-.31*dusk*thick);
+            let crest_day=day+.34*dusk*crown*(1.-day);
+            let under=mix(vec3f(.054,.11,.203),shade_tint,base_day*(.57+.43*high_sun));
+            let top=mix(vec3f(.171,.273,.415),sun_tint,crest_day*(.72+.28*high_sun));
+            let body=mix(under,top,face);
             let rim=crown*(.54+.46*thick)+.17*shoulder_light;
+            let crest_tint=mix(vec3f(.367,.126,.017),vec3f(.268,.169,.094),rising);
             let light=body+vec3f(.082,.076,.062)*shoulder_light*day
-                +vec3f(.342,.149,.038)*dusk*rim;
+                +crest_tint*dusk*rim;
             let peak=max(light.r,max(light.g,light.b));
             let excess=max(0.,peak-.766);
             let shoulder=1.-excess*excess/((.235+excess)*max(.766,peak));
