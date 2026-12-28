@@ -50,11 +50,19 @@ pub(super) fn selector_rect(ui: &Ui<'_>) -> Rect {
     directory(ui).area
 }
 
+// Numeric bands have fixed thresholds. Only fill gaps inside the reported
+// span, and only when all original filter rows fit on that same page.
+fn numeric_span(sheet: &Sheet) -> Option<std::ops::RangeInclusive<usize>> {
+    if sheet.range.is_none() || sheet.bands.len()>PER_PAGE {return None;}
+    Some(*sheet.charted.first()?..=*sheet.charted.last()?)
+}
+
 pub(super) fn legend_rect(ui: &Ui<'_>, sheet: &Sheet) -> Rect {
     let [w,h] = ui.size.map(|v| v as f32);
     let preferred: f32 = if ui.formal.skin.english() {356.} else {306.};
     let width = (w-54.).clamp(206.,preferred.min((w*0.38).max(282.)));
-    let mut height = 156. + sheet.charted.len().min(PER_PAGE) as f32 * 29.;
+    let rows=numeric_span(sheet).map_or(sheet.charted.len().min(PER_PAGE), |span| span.count());
+    let mut height = 156. + rows as f32 * 29.;
     if sheet.topic.diplomatic() { height+=33.; }
     if sheet.charted.len()>PER_PAGE { height+=33.; }
     ui.formal.hud.floating.bounds(Kind::Legend(ui.mode),ui.size,[w-width-45.,112f32.min(h-height-90.),width,height])
@@ -232,9 +240,20 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
     }
     let selection_page=a.isolate.and_then(|id|order.iter().position(|&i|i==id))
         .map(|i|i/PER_PAGE);
+    if let Some(span)=numeric_span(sheet) {
+        order.clear();
+        order.extend(span);
+    }
+    let mut zero_in_view=false;
     for i in order.into_iter().skip(start).take(PER_PAGE) {
         let band=&sheet.bands[i];
         let area=[x,top,w,26.];
+        if sheet.range.is_some() && !sheet.charted.contains(&i) {
+            let label=format!("{} · {scope}{}",band.label,skin.choose("无记录 · 不可筛选"," · no records · disabled"));
+            skin.tab_label(c.text,&label,area,p.muted);
+            top+=29.;
+            continue;
+        }
         let selected=a.isolate==Some(i);
         if selected || crate::lobby::contains(area,ui.formal.cursor) {skin1900::button(c.m,area,selected,true);}
         let ink=if selected {p.gold} else if a.isolate.is_some() {p.muted} else {p.ivory};
@@ -255,6 +274,7 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         }
         if market_points {
             let n=visible[i];
+            zero_in_view |= n==0;
             let number=n.to_string();
             let gutter=(skin.width(&number,0)+13.).max(32.);
             skin.tab_label(c.text,&band.label,[x+31.,top,w-32.-gutter,26.],ink);
@@ -277,6 +297,11 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         format!("{scope} · {} —",skin.choose("缺测区","Missing"))
     } else if sheet.charted.is_empty() {
         format!("{scope} · {} {}{}",skin.choose("无记录","No records in"),sheet.mapped,skin.choose(" 区"," districts"))
+    } else if sheet.topic==Topic::Occupied && sheet.missing>0 {
+        format!("{scope}{} {} / {}{}",skin.choose("缺测 · 占领状态未知"," unknown occupation"),sheet.missing,sheet.mapped,skin.choose(" 区"," districts"))
+    } else if zero_in_view {
+        format!("{scope}{} {}/{} · {}",skin.choose("缺测"," missing"),sheet.missing,sheet.mapped,
+            skin.choose("0 表示屏内无代表点","0 = no anchors in view"))
     } else {
         format!("{scope}{} {} / {}{}",skin.choose("缺测"," missing"),sheet.missing,sheet.mapped,skin.choose(" 区"," districts"))
     };

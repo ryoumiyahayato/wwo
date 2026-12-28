@@ -12,7 +12,7 @@ use wwo_map_lab::{
     thematic_overlays::ThematicSnapshot,
 };
 
-pub(crate) const UNKNOWN: [u8; 4] = [102, 107, 111, 210];
+pub(crate) const UNKNOWN: [u8; 4] = [100, 107, 116, 231];
 pub(crate) const FILTERED: [u8; 4] = [50, 57, 80, 244];
 pub(crate) const MISSING_FILTERED: [u8; 4] = [157, 158, 156, 240];
 const LOW_HIGH: [[u8; 3]; 5] = [
@@ -231,6 +231,7 @@ impl Sheet {
             Operating | Turnover | Nutrition | Needs | Health if world.clock().current_day()==0 =>
                 ("尚未日结 · 暂无当日记录","No daily record before first close"),
             Operating => ("没有当日班次记录","No current shift report"),
+            Occupied => ("占领状态未知","Occupation status unknown"),
             Fatigue | Draft | Antiwar => ("暂无政区战争影响记录","No district war effects recorded"),
             Health => ("缺少当日市政卫生记录","No current municipal record"),
             Nutrition | Needs => ("缺少有效的住户日结记录","No current household close"),

@@ -470,6 +470,14 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:st
             // lettering readable against the lines until its normal cutoff.
             let opacity=if ui.mode==Mode::Economic && !ui.logistics_station_bounds.is_empty() {
                 opacity.max(0.89)
+            } else if regional && overview && !chosen && ui.thematic.atlas.selected.is_some()
+                && ui.search.is_none() && matches!(tier,Tier::Capital | Tier::Hub)
+                && ui.camera.mpp>1025. && ui.camera.mpp<1250. {
+                // Ease only admitted thematic plates through the regional fade.
+                // Both ends of the original opacity range remain fixed.
+                let ramp=crate::camera::smooth(1025.,1160.,ui.camera.mpp) as f32;
+                let legible=1.-(1.-opacity).powi(12);
+                opacity+(legible-opacity)*ramp
             } else {opacity};
             let anchor=if overview && globe.is_some_and(|edge|edge.radius<680.) {
                 // A nearby transport diamond is not the city's position.
