@@ -1387,7 +1387,8 @@ struct StrataPaint {
 
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
                   slope:vec2f,h:f32,ridge:f32,valley:f32,mpp:f32,farm:f32,oil:bool,
-                  unresolved_east:f32,paint_slope:vec2f,residency:f32,scan_light:f32)->StrataPaint {
+                  unresolved_east:f32,paint_slope:vec2f,residency:f32,scan_light:f32,
+                  bank_paint:vec3f,light_slope:vec2f)->StrataPaint {
     let grade=length(slope);
     let site=habitat_at(ll,h,grade,land);
     let w=natural_weights(site,land,h);
@@ -1426,7 +1427,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let sweep=ground_field(world.yzx*(EARTH/6170.)+country*.51);
     // Open the canopy colour on sun-facing shoulders. The broad, damp
     // hollows stay cool, even where the cover page has just one class.
-    let exposure=-dot(slope,LANDSCAPE_SUN.xy);
+    let exposure=-dot(light_slope,LANDSCAPE_SUN.xy);
     let aspect=clamp(exposure*3.8,-.42,.42);
     let shoulder=clamp(.51+aspect+.28*ridge-.26*valley+.23*sweep,0.,1.);
     let deep=leaf*(.87+.16*grove+.12*country+.10*sweep+.025*fine)
@@ -1526,6 +1527,15 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // fraction and the colour of the adjoining water untouched.
     let scree=vec3f(.49,.528,.549)+vec3f(.086,.072,.052)*(sweep+.49*drift+aspect);
     substrate=mix(substrate,scree,.77*polar*land.bare);
+    // Only the unassigned part of a dry bank can carry the chart's
+    // neutral placeholder. Give it the local mineral ground colour.
+    // Neighbouring QPK pigment lends reflected light to this substrate,
+    // never to the cover survey, snowline, retention or water mask.
+    if bank_paint.x>.001 {
+        let mineral_bed=mix(scree,ROCK_GROUND,.22+.32*(1.-flatland));
+        let reflection=mix(mineral_bed,shelf,bank_paint.y*(.46+.46*flatland));
+        substrate=mix(substrate,reflection,bank_paint.x*polar);
+    }
     if oil {
         // Give the single-class pages a shared underpaint. Do not move
         // cover samples, shift the treeline or paint over packed crowns.
@@ -1637,7 +1647,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     material=mix(material,blanket,.54*low_snow);
     let alpine=close*smoothstep(1400.,3400.,h);
     let sharp=alpine*smoothstep(.015,.54,abs(ridge));
-    let normal=normalize(vec3f(-slope*(1.35+.78*sharp),1.));
+    let normal=normalize(vec3f(-light_slope*(1.35+.78*sharp),1.));
     let light=dot(normal,LANDSCAPE_SUN)-LANDSCAPE_SUN.z;
     let shading=clamp(1.+light*.86+ridge*.162+texture_relief,.54,1.31-.206*snow);
     let half_sun=normalize(LANDSCAPE_SUN+vec3f(0.,0.,1.));
@@ -1661,10 +1671,13 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let detail=vec3f(.13,.142,.154)*spec-vec3f(.068,.053,.038);
     // Keep snow highlights below clipping before the shared daylight pass.
     // Scale all channels together to preserve the hue of a shaded face.
-    let face_color=lit+frost*detail;
+    // A dry QPK glacier already carries baked relief. Retain the live
+    // shadow but limit a second positive light on its exposed pigment.
+    let baked=bank_paint.z*(1.-snow);
+    let face_color=lit+frost*detail-max(lit-material,vec3f(0.))*baked;
     let peak_light=max(face_color.x,max(face_color.y,face_color.z));
     let excess=max(0.,peak_light-.73);
-    let rolloff=1.-snow*excess*excess/((.18+excess)*max(.73,peak_light));
+    let rolloff=1.-(snow+baked)*excess*excess/((.18+excess)*max(.73,peak_light));
     return StrataPaint(clamp(face_color*rolloff,vec3f(0.),vec3f(.984)),sheet,mineral,terrain);
 }
 
@@ -1684,6 +1697,38 @@ fn historical_farm(ll:vec2f, cover:LandCover, grade:f32, height:f32, mpp:f32) ->
             *(1.-smoothstep(.14,.56,cover.urban+cover.bare+cover.snow));
     }
     return farm;
+}
+
+fn dry_glacier_pigment(rgb:vec3f)->f32 {
+    let ice_rgb=vec3f(.89,.92,.91);
+    let light_scale=clamp(dot(rgb,ice_rgb)/dot(ice_rgb,ice_rgb),.58,1.10);
+    let error=distance(rgb,ice_rgb*light_scale);
+    return (1.-smoothstep(.028,.064,error))*smoothstep(.49,.63,min(rgb.r,rgb.b));
+}
+
+fn bank_reflection(sample:vec4f)->f32 {
+    let shelf=1.-smoothstep(.025,.065,distance(sample.rgb,QPK_SHELF));
+    let glacier=dry_glacier_pigment(sample.rgb);
+    return max(glacier*(1.-smoothstep(.005,.12,sample.a)),shelf*smoothstep(.90,.99,sample.a));
+}
+
+fn bank_surroundings(layers:LandscapeLayers,latitude_support:f32)->f32 {
+    // Use only one resident detailed page. Fade its contribution to zero
+    // at a level tie, before switching footprints. Coarse relief has no
+    // measured shelf overlay. QPK's four-texel border includes the filter.
+    let difference=layers.fine.weight-layers.regional.weight;
+    if abs(difference)<=.001 {return 0.;}
+    var source=layers.fine.page;
+    if difference<0. {source=layers.regional.page;}
+    if source.slot<0 {return 0.;}
+    let page=NaturalPage(source.texel,source.slot,source.fade);
+    let dx=vec2f(min(3.25,1.35/max(.01,latitude_support)),0.);
+    let dy=vec2f(0.,1.35);
+    let east=bank_reflection(natural_page_sample(page,dx));
+    let west=bank_reflection(natural_page_sample(page,-dx));
+    let north=bank_reflection(natural_page_sample(page,-dy));
+    let south=bank_reflection(natural_page_sample(page,dy));
+    return abs(difference)*smoothstep(0.,2.1,east+west+north+south);
 }
 
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
@@ -1720,18 +1765,28 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     // stores the independent cover survey. Compare the ice palette after
     // removing the baked scalar relief light, only in its unassigned share.
     let unassigned_cover=max(0.,1.-classified_ground(land));
-    if unassigned_cover>.001 && water<=.001 && shelf<=.001 {
-        let ice_rgb=vec3f(.89,.92,.91);
-        let light_scale=clamp(dot(base,ice_rgb)/dot(ice_rgb,ice_rgb),.58,1.10);
-        let error=distance(base,ice_rgb*light_scale);
-        let frozen=(1.-smoothstep(.028,.064,error))*smoothstep(.49,.63,min(base.r,base.b));
-        land.snow+=unassigned_cover*frozen;
+    let latitude_support=length(world.xz);
+    var bank_paint=vec3f(0.);
+    if unassigned_cover>.001 && water<=.001 {
+        // water_surface has already restored the shelf part of a mixed
+        // pixel. Match only the remaining colour, even on a partial shelf.
+        let dry=(base-QPK_SHELF*shelf)/max(.001,1.-shelf);
+        let glacier=unassigned_cover*dry_glacier_pigment(dry);
+        land.snow+=glacier;
+        bank_paint.z=glacier;
+        // The same placeholder is passed to natural_ground in the map and
+        // cache paths. Do not borrow pigment for measured soil or rock.
+        let absent=1.-smoothstep(.0005,.005,distance(dry,vec3f(.50,.48,.40)));
+        if absent*smoothstep(59.,70.,abs(ll.y))>.001 && view.road_layer.x!=4u {
+            bank_paint.x=absent*unassigned_cover;
+            bank_paint.y=bank_surroundings(layers,latitude_support);
+        }
     }
     var slope = vec2f(0.);
     var height = 0.;
     var banks = 0.;
     var surrounding=0.;
-    let south_cap=ll.y<0. && length(world.xz)<.095;
+    let polar_cap=latitude_support<.095;
     var east_reach=0.;
     for (var i=0u; i<3u; i+=1u) {
         var layer = layers.fine;
@@ -1742,7 +1797,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let level=select(7u-i,layers.parent_level,i==2u);
         slope += landscape_slope(layer.page,ll.y,radius,level)*layer.weight;
         // In this cap landscape_slope always reaches the 3.5-texel gutter.
-        if south_cap {
+        if polar_cap {
             east_reach+=layer.weight*(3.5*PI*EARTH/f32(256u<<level));
         }
         banks+=valley_height*layer.weight;
@@ -1758,6 +1813,21 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         slope*=relief_share;
         banks=mix(height,banks,relief_share);
         surrounding=mix(height,surrounding,relief_share);
+    }
+    var unresolved_east=0.;
+    var cap_light=mat2x2f(vec2f(1.,0.),vec2f(0.,1.));
+    if polar_cap {
+        // Use the same tangent frame as the brush lips on either cap.
+        // A longitude step can become smaller than a screen pixel even
+        // at the largest available gutter radius. Fade its unreliable
+        // directional light, without changing the measured terrain grade.
+        let turn=1.-smoothstep(.014,.095,latitude_support);
+        let span=east_reach*latitude_support/weight;
+        let resolved=smoothstep(0.,mpp,span);
+        unresolved_east=turn*(1.-resolved);
+        let axis=vec2f(world.z,sign(world.y)*world.x)/max(.000001,latitude_support);
+        let key=mix(vec2f(1.,0.),axis*resolved,turn);
+        cap_light=mat2x2f(key,vec2f(-key.y,key.x));
     }
     let cover = rural_cover(land,length(slope)/weight,height/weight,0.0);
     let grade=length(slope)/weight;
@@ -1794,22 +1864,17 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var ice_plane=0.;
     var bare_paint=vec2f(0.);
     var terrain=0.;
-    let tilt=mix(slope/weight,form.xy,near)*ground_gain;
+    let paint_grade=mix(slope/weight,form.xy,near)*ground_gain;
+    let tilt=cap_light*paint_grade;
     if view.road_layer.x!=4u && mpp<1250. {
         let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
         let mountain=near*smoothstep(.05,.19,grade);
         let normal_slope=mix(slope/weight,form.xy,mountain);
         let crest=mix(ridge,clamp(form.z,-1.,1.),mountain);
-        var unresolved_east=0.;
-        if south_cap {
-            let latitude_support=length(world.xz);
-            unresolved_east=(1.-smoothstep(.014,.095,latitude_support))
-                *(1.-smoothstep(0.,mpp,east_reach*latitude_support/weight));
-        }
         let local=select(0.,detailed/weight*(1.-smoothstep(250.,580.,mpp)),
             view.settings.y<.5 && water<=.001);
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,valley,mpp,
-            farm,oil,unresolved_east,tilt,local,scan_light);
+            farm,oil,unresolved_east,tilt,local,scan_light,bank_paint,cap_light*normal_slope);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
         ground=mix(motif,strata.color,strata_gain);
         ice_plane=strata.sheet*strata_gain;
@@ -1833,7 +1898,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let low_cover=clamp(vec2f(cover.grass,cover.shrub),vec2f(0.),vec2f(1.))
             *(1.-farm)*(1.-mineral);
         let meadow=clamp(low_cover.x+low_cover.y,0.,1.)*(1.-smoothstep(.03,.13,grade));
-        let mark=oil_surface_mark(world,tilt,mpp,brush,vec4f(low_cover,1.,terrain),bare_paint);
+        let mark=oil_surface_mark(world,paint_grade,mpp,brush,vec4f(low_cover,1.,terrain),bare_paint);
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
         // Lay the impasto in grouped passes, leaving broad planes between
         // them. Keep the cut of a steep face strong all the way to its crest.
