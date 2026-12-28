@@ -114,7 +114,8 @@ impl Display<'_> {
         }
         let bw=if shipping {(width-12.)*0.5} else {width};
         let buy=if q.onsite {skin.choose("个人购入 · 存入持有物","Buy for personal use")} else {skin.choose("购买","Buy")};
-        self.market_tab(m,t,hits,[left,buttons,bw,34.],buy,ready.then(||command("buy",0)).flatten(),ready);
+        // Both commands spend the quote immediately. Neither is a selected tab.
+        self.market_tab(m,t,hits,[left,buttons,bw,34.],buy,ready.then(||command("buy",0)).flatten(),false);
         if shipping {
             self.market_tab(m,t,hits,[left+bw+12.,buttons,bw,34.],skin.choose("购入货批 · 另办运输","Buy freight lot · ship separately"),
                 ready.then(||command("freight_buy",0)).flatten(),false);
