@@ -271,9 +271,10 @@ pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32;
     panel_layout(state,hud,size).0
 }
 
-fn panel_layout(state:&State,hud:&crate::formal_ui::Hud,size:[u32;2])->([f32;4],f32) {
+fn panel_layout(state:&State,hud:&crate::formal_ui::Hud,size:[u32;2])->([f32;4],f32,bool) {
     let mut area=bounds(size);
     let mut foot=0_f32;
+    let mut compact=false;
     if state.strategic.is_some() || state.category.is_none() {
         area[3]=scroll_height(size);
     }
@@ -299,7 +300,7 @@ fn panel_layout(state:&State,hud:&crate::formal_ui::Hud,size:[u32;2])->([f32;4],
         }
     }
     if state.strategic.is_none() && state.agriculture.is_none() {
-        if let (Some(category), Some(_)) = (state.category, state.kind) {
+        if let Some(category) = state.category.filter(|c|state.kind.is_some() || *c!=Category::Renewable) {
             let [sw,sh]=size.map(|v|v as f32);
             let count=ResourceType::ALL.iter().filter(|kind| kind.category()==category).count();
             let notes=79.+29.*count.div_ceil(2) as f32;
@@ -326,6 +327,9 @@ fn panel_layout(state:&State,hud:&crate::formal_ui::Hud,size:[u32;2])->([f32;4],
                     area[3]=height.min(area[3]+10.);
                 }
                 if category!=Category::Renewable {
+                    // Use the same header and button origins before and after picking a mineral.
+                    compact=true;
+                    if state.kind.is_none() {area[3]-=32.;}
                     area[1]-=10.;
                     if site.is_some() {foot=10.;}
                 }
@@ -342,7 +346,7 @@ fn panel_layout(state:&State,hud:&crate::formal_ui::Hud,size:[u32;2])->([f32;4],
         let bottom = size[1] as f32 - (size[0] as f32*0.056).clamp(52.,78.) - 70.;
         rect[3] += (bottom - rect[1] - rect[3]).clamp(0.,4.);
     }
-    (rect,content_height)
+    (rect,content_height,compact)
 }
 
 const STRATEGIC_ROWS: usize = ResourceKind::ALL.len().div_ceil(2);
@@ -776,7 +780,7 @@ fn format_reserve(precious: bool, milli: u64, english: bool) -> String {
 pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32; 2],
     year: i32, panel: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
     // Extra frame space must not split the compact status into another row.
-    let (area @ [x, y, w, frame_height],h) = panel_layout(state,formal.hud,size);
+    let (area @ [x, y, w, frame_height],h,compact) = panel_layout(state,formal.hud,size);
     hits.push(Hit{area,action:Action::Floating(crate::ui::floating::Kind::Resources)});
     let moved = |([left,top,width,height],rows):([f32;4],usize)| {
         let [ox,oy,_,_]=bounds(size);
@@ -797,7 +801,13 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     } else {
         skin.choose("资源分布 · 详细目录", "Resources · Catalogue")
     };
-    if w < bounds(size)[2] {
+    if let Some(category)=state.category.filter(|_|compact) {
+        back(panel,hits,y+7.,Command::Categories);
+        let crumb=format!("{} · {}",skin.choose("资源目录","Resources"),title(category.name()));
+        let span=w-98.;
+        let scale=(span/(skin.width(&crumb,0)+1.)).min(1.);
+        skin.text_scaled(text,&crumb,0,[x+54.,y+10.+9.*(1.-scale),span],theme.gold,scale,false);
+    } else if w < bounds(size)[2] {
         let scale=((w-62.)/(skin.width(heading,0)+1.)).min(1.);
         skin.text_scaled(text,heading,0,[x+12.,y+8.,w-62.],theme.gold,scale,false);
     } else {
@@ -997,13 +1007,16 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         }
         return;
     }
-    back(panel, hits, y + 41., Command::Categories);
-    skin.text(text, &title(category.name()), 0, [x + 58., y + 43.], w - 70., theme.ivory);
+    let first_row=if compact {41.} else {
+        back(panel, hits, y + 41., Command::Categories);
+        skin.text(text, &title(category.name()), 0, [x + 58., y + 43.], w - 70., theme.ivory);
+        73.
+    };
     let column = (w - 29.) * 0.5;
     let mut count: usize = 0;
     for (i, kind) in ResourceType::ALL.iter().copied().filter(|kind| kind.category() == category).enumerate() {
         let left = x + 12. + (column + 5.) * (i % 2) as f32;
-        let top = y + 73. + (i / 2) as f32 * 29.;
+        let top = y + first_row + (i / 2) as f32 * 29.;
         command([left, top, column, 25.], "",
             Command::Kind(kind), state.kind == Some(kind), panel, text, hits);
         let name = title(kind.name());
@@ -1014,7 +1027,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         count += 1;
     }
     let Some(kind) = state.kind else { return; };
-    let mut dy = 79. + count.div_ceil(2) as f32 * 29.;
+    let mut dy = first_row + 6. + count.div_ceil(2) as f32 * 29.;
     let grid = LandGrid::opening(kind);
     let mut lines = Vec::new();
     let mut legend = Vec::new();
