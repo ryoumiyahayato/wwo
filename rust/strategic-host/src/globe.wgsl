@@ -247,20 +247,20 @@ fn close_wave_slope(earth:vec3f, marine:bool) -> vec3f {
     var shoulder=vec3f(0.);
     var front=0.;
     if marine {
-        // The same travelling packets that bend a crest also break up
-        // its reflection. Keep the carrier wavelengths and speeds fixed.
-        let swell=smoothstep(-.36,.53,drive+dot(packet,vec3f(.28,.19,-.23)));
+        // Wind sets the broad quiet stretches. The periodic packet
+        // fields bend the crests but no longer tile the energy envelope.
+        let swell=smoothstep(-.09,.46,wind+.34*gust);
         let cross_sea=smoothstep(-.26,.30,heading);
-        // The transverse packets shorten each run independently. The
-        // broader shoulder remains visible between groups of short crests.
         let along=1.-cross_sea;
-        let run=smoothstep(-.17,.76,packet.y-.39*packet.z+.66*gust);
-        let flank=smoothstep(-.21,.81,packet.x+.46*packet.z-.72*gust);
-        energy=vec3f(.006+.127*along*along*run,.007+.115*cross_sea*cross_sea*flank,
-            .010+.034*along*cross_sea);
-        gain=.19+1.02*swell;
-        shoulder=vec3f(.032,.038,.026)*packet;
-        front=clamp(.93*wind+.37*gust+.21*(swell-.5),-.68,.68);
+        // Let the oblique crest interrupt either train. The gust varies
+        // the length of a run independently of the spacing of its peaks.
+        let run=smoothstep(.03,.71,.34*packet.y-.27*packet.x-.73*gust+.22*crests.z);
+        let flank=smoothstep(.06,.68,.37*packet.x+.24*packet.z+.62*gust-.24*crests.z);
+        energy=vec3f(.003+.121*along*along*run,.004+.108*cross_sea*cross_sea*flank,
+            .006+.021*along*cross_sea);
+        gain=.14+1.06*swell;
+        shoulder=vec3f(.034,.037,.021)*packet+vec3f(.045*gust,.057*wind,.029*drive);
+        front=clamp(.87*wind+.33*gust+.27*(swell-.5),-.68,.68);
     } else {
         let strength=smoothstep(-.25,.45,drive);
         let cross_sea=smoothstep(-.44,.48,heading);
@@ -1536,13 +1536,17 @@ fn sample_water_metrics(pixel: vec2f, shore: Shore) -> WaterMetrics {
 
 // Use the same wet votes on both sides of a river mouth. This controls
 // pigment only. Sparse water hits across a bank carry little evidence.
+fn channel_strength(shore:Shore, wm:WaterMetrics, mpp:f32) -> f32 {
+    return water_weight(shore.sample)*(1.-smoothstep(164.,405.,mpp))
+        *smoothstep(.10,.39,wm.fetch)*smoothstep(.35,.84,shore.wet);
+}
+
 fn channel_paint(shore:Shore, wm:WaterMetrics, mpp:f32, ice:f32) -> f32 {
     if (shore.sample&2u)==0u || mpp>=405. || ice>0. || view.settings.y>=.5
         || view.map_style.y<=.5 || view.road_layer.x!=0u || view.chart_origin.w!=0. {
         return 0.;
     }
-    return water_weight(shore.sample)*(1.-smoothstep(164.,405.,mpp))
-        *smoothstep(.10,.39,wm.fetch)*smoothstep(.35,.84,shore.wet);
+    return channel_strength(shore,wm,mpp);
 }
 
 fn marine_paint(area:u32, share:f32, strength:f32) -> f32 {
@@ -2567,22 +2571,36 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     }
 
     var sea_front=0.;
+    var wave_face=sea_face;
     if close_w > 0. {
+        // The unprinted political ground shares the geographic wave field,
+        // never its coast pigment. Keep the renderer's plain-ground guard.
+        let plain=view.road_layer.w!=0u && view.settings.y==1. && view.viewport.w==1.
+            && view.selection.y==0. && view.selection.z==0. && view.road_layer.y==0u
+            && view.road_layer.x==0u && view.chart_origin.w==0.;
         let marine=lake_mask==0. && (shore.sample&3u)==2u && ice==0.
-            && view.settings.y<.5 && view.map_style.y>.5;
+            && (view.settings.y<.5 || plain) && view.map_style.y>.5;
+        if plain && marine {
+            let support=channel_strength(shore,wm,mpp);
+            wave_face=support*marine_paint(2u,wm.sea_blend,support)*smoothstep(.52,.94,wm.sea_blend);
+        }
         // Break long trains with the irregular mid-scale field already
         // moving under the crests. Leave their phase and heading intact.
         let waves=close_wave_slope(world,marine);
         let strength=close_w*smoothstep(.15,.84,openness);
-        sea_front=waves.z*strength*sea_face;
+        sea_front=waves.z*strength*wave_face;
         let catch_light=smoothstep(-.14,.37,chop_group-.31*wave_group+dot(n_xy,vec2f(.83,-.46)));
-        let glancing=mix(1.,.23+.84*catch_light,sea_face);
+        let glancing=mix(1.,.23+.84*catch_light,wave_face);
+        let open_sea=wave_face*strength*smoothstep(.62,.95,wm.fetch);
+        let loaded=smoothstep(-.02,.46,waves.z+.26*wave_group+.13*chop_group);
+        n_xy*=mix(1.,.34+.58*loaded,open_sea);
         n_xy += waves.xy * strength*glancing;
         // Keep the painted dabs anchored. Move the light across the
         // loaded side of each group as the long swell passes underneath.
         if theme.realistic<.5 {
             base+=vec3f(.036,.096,.086)*sea_front*(.68+.64*brush_edge)*surface;
-            reflected_paint*=1.+1.24*sea_front;
+            let knife=smoothstep(.04,.49,brush_edge+.19*waves.z);
+            reflected_paint*=mix(1.+1.24*sea_front,.17+loaded*(.42+1.85*knife),open_sea);
         }
     }
 
@@ -2595,13 +2613,14 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     // Sheltered inlets and ice keep their own lighting.
     let sheen=surface*(1.-smoothstep(140.,530.,mpp))*theme.realistic;
     water_col+=vec3f(.036,.074,.087)*wave_group*sheen;
-    if sea_face*sheen>0. {
+    let sheen_face=mix(sea_face,wave_face,close_w);
+    if sheen_face*sheen>0. {
         // Broad cool troughs and smaller sky-facing facets share the
         // existing normal field. The latter catch light intermittently.
         let face=clamp(1.72*wave_group+.53*chop_group+.92*sea_front,-.68,.68);
         let facet=dot(n_xy,vec2f(.43,.76));
         let glimmer=smoothstep(.048,.20,facet)*smoothstep(-.10,.43,chop_group+.32*face);
-        water_col+=sea_face*sheen*(vec3f(.044,.104,.072)*face+vec3f(.081,.107,.123)*glimmer);
+        water_col+=sheen_face*sheen*(vec3f(.044,.104,.072)*face+vec3f(.081,.107,.123)*glimmer);
     }
     let deep_tone = mix(vec3f(.055, .175, .265), water_col, theme.realistic);
     let shallow_tone = mix(vec3f(.13, .36, .44), vec3f(.15, .35, .42), theme.realistic);
