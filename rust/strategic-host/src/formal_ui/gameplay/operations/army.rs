@@ -190,7 +190,7 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
         if count == 0 {
             list.text("暂无本人指挥或服役的军团记录。");
             list.text("所在地暂无可见驻军。");
-            list.note("驻军按人物所在地的 5 公里格查找。");
+            list.note("驻军只查人物所在的 5 公里格。");
             list.note("可向同格的公开驻军申请入伍。");
         }
         list.link(if grid {"关闭军事格网"} else {"显示军事格网"}, super::super::super::Command::MilitaryGrid);

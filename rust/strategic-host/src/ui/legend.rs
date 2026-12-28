@@ -43,10 +43,20 @@ impl Key {
                 }
                 if let Some(km) = ui.formal.military_grid_km {
                     // globe.wgsl uses the same pigment for the grid and hover.
+                    let grid = if matches!(ui.caption_cell, Some((_, true))) {
+                        skin.choose("当前格网 · 悬停中", "Grid · hovering")
+                    } else {
+                        skin.choose("当前格网及悬停", "Grid and hover")
+                    };
+                    let selected = match ui.caption_cell {
+                        Some((cell, false)) => format!("{} · {} km",
+                            skin.choose("已选格", "Selected cell"), cell.size_km),
+                        _ => skin.choose("未选格", "No cell selected").to_owned(),
+                    };
                     rows.push((Grid(rgba8([0.72, 0.81, 0.63, 1.]), false),
-                        format!("{km} km · {}", skin.choose("格网及悬停", "Grid and hover"))));
+                        format!("{km} km · {grid}")));
                     rows.push((Grid(rgba8([0.93, 0.85, 1., 1.]), true),
-                        skin.choose("地图选格", "Selected map cell").to_owned()));
+                        selected));
                 }
                 skin.choose("图例 · 军事", "Key · Military")
             }
