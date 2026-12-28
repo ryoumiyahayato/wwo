@@ -1074,6 +1074,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     }
     let mut owner = None;
     let mut site_marker = None;
+    let mut variant_row = None;
     match &state.selected {
         Some(Selection::Site(site, polity)) if site.valid_from <= year && year < site.valid_to => {
             owner = *polity;
@@ -1082,6 +1083,10 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             lines.push(name.to_owned());
             // This flag belongs to the selected record, not the projected group count.
             site_marker = state.projected_groups.get().map(|(_, marked)| {
+                if compact {
+                    return if marked { skin.choose("所选点本屏已标记", "Marked in view") }
+                        else { skin.choose("所选点本屏未标记", "Unmarked in view") };
+                }
                 if marked { skin.choose("所选点已标记", "Selection marked") }
                 else { skin.choose("所选点本屏未标记", "Selection unmarked in view") }
             });
@@ -1131,9 +1136,11 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                             lines.push(format!("{} · {status_text} · {depth_text}", skin.choose("当前", "Now")));
                             let amount = format_reserve(precious, live.reserve_milli, skin.english());
                             reserve_row = Some(lines.len());
-                            lines.push(skin.choose("剩余已探明储量", "Proven reserves left").into());
+                            lines.push(skin.choose("剩余已探明储量",
+                                if compact {"Proven res. left"} else {"Proven reserves left"}).into());
                             let seam = format_reserve(precious, live.seam_allowance_milli, skin.english());
-                            lines.push(skin.choose("本层当日可采上限", "Daily seam cap").into());
+                            lines.push(skin.choose("本层当日可采上限",
+                                if compact {"Seam cap today"} else {"Daily seam cap"}).into());
                             quantities = Some([amount, seam]);
                         } else {
                             lines.push(format!("{} · {status_text} · {}", skin.choose("当前", "Now"),
@@ -1168,7 +1175,13 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                         lines.push(skin.choose("储量及可采上限未知", "Reserves and cap unknown").into());
                     }
                 }
-                if let Some(variant) = &site.variant { lines.push(variant.clone()); }
+                if let Some(variant) = &site.variant {
+                    let label=if compact && kind==ResourceType::Coal && variant=="无烟煤 / Anthracite" {
+                        skin.choose("无烟煤","Anthracite")
+                    } else {variant.as_str()};
+                    variant_row=Some(lines.len());
+                    lines.push(label.to_owned());
+                }
             }
         }
         Some(Selection::Grid(cell, polity)) => {
@@ -1193,11 +1206,12 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         _ => {}
     }
     if !legend.is_empty() && !lines.is_empty() {
-        // Keep jurisdiction and marker status immediately under the site name.
+        // A short variant can share the marker note instead of a long jurisdiction.
         let jurisdiction = owner.and_then(|index| world.polities.get(index))
             .map(|polity| skin.country_name(polity).to_owned())
             .unwrap_or_else(|| skin.choose("地图归属未知", "Unknown jurisdiction").to_owned());
         lines.insert(1, jurisdiction);
+        variant_row = variant_row.map(|row| row + 1);
         reserve_row = reserve_row.map(|row| row + 1);
     } else if let Some(polity) = owner.and_then(|index| world.polities.get(index)) {
         lines.push(skin.country_name(polity).into());
@@ -1205,6 +1219,8 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         lines.push(skin.choose("地图归属未知", "Unknown jurisdiction").into());
     }
     let details = if legend.is_empty() { 0 } else { lines.len() };
+    let marker_row=variant_row.filter(|&i| compact && site_marker.is_some() && details>i
+        && skin.width(&lines[i],0)<skin.width(&lines[1],0)).unwrap_or(1);
     let mineral = details > 0 && category != Category::Renewable;
     let (detail_stride, key_stride, gap) = if mineral {
         // Fit both status rows and the complete key inside the existing frame.
@@ -1276,7 +1292,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 continue;
             }
         }
-        if let Some(marker) = site_marker.filter(|_| index == 1 && details > 1) {
+        if let Some(marker) = site_marker.filter(|_| index == marker_row && details > 1) {
             let gap = 6.;
             let limit = (stride / 21.).min(1.);
             let marker_width = skin.width(marker, 0) + 2.;
