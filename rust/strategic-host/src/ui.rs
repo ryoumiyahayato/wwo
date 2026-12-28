@@ -191,7 +191,7 @@ fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<[f32;4]> {
     })
 }
 
-fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Option<[f32;4]>,previous:&mut HashSet<usize>,
+fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:std::ops::Range<usize>,legend:Option<[f32;4]>,previous:&mut HashSet<usize>,
     art:&mut Mesh,text:&mut Mesh,map:&mut Mesh,plates:&mut Mesh,hits:&mut Vec<Hit>)
 {
     use crate::formal_ui::Command;
@@ -369,10 +369,11 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
                 orbit * if near_player {1.} else {neighbours as f32 * 0.5}
                     * if major {0.48} else {1.}
             } else {0.};
-            let inset=px*(detail*0.235+relief*0.175);
-            let alpha=alpha*(1.-0.23*relief);
+            let star_relief=if tier==Some(Tier::Capital) {relief} else {0.};
+            let inset=px*(detail*0.235+relief*0.175+star_relief*0.035);
+            let alpha=alpha*(1.-0.23*relief-0.05*star_relief);
             let side=px-2.*inset;
-            let halo=1.25-0.52*detail;
+            let halo=1.25-0.52*detail-0.48*star_relief;
             skin.tinted_sprite(art,&asset,[x+inset-halo,y+inset-halo,side+2.*halo,side+2.*halo],
                 city_nameplates::fade([25,38,36,217],alpha));
             let color=if place.selectable {[255;4]} else {[184,184,184,153]};
@@ -391,9 +392,22 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
     // must clear both. Keep this after symbol selection so capitals retain their art.
     occupied.extend_from_slice(ui.terminal_bounds);
     occupied.extend(legend);
+    // Add breathing room for lettering only, after all icon picks are fixed.
+    if orbit>0. {
+        let pad=2.+2.*orbit;
+        for [x,y,w,h] in &mut occupied[countries] {
+            *x-=pad;
+            *y-=pad;
+            *w+=2.*pad;
+            *h+=2.*pad;
+        }
+        if let Some([x,y])=player {
+            occupied.push([x-12.-pad,y-29.-pad,24.+2.*pad,31.+2.*pad]);
+        }
+    }
     placed.sort_by_key(|&(_,_,_,chosen,tier,_)|std::cmp::Reverse((chosen,tier)));
     // Space only the lettering. Do not enlarge geographical symbol bounds.
-    let caption_gap=orbit*7.;
+    let caption_gap=orbit*7.+orbit*(1.-orbit)*6.;
     let local_scale=local_detail*(25.5/ui.camera.mpp.max(25.5)).sqrt() as f32;
     let protected=ui.caption_cell.and_then(|(cell,hover)| {
         let step=cell.step_m();
@@ -713,6 +727,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     let projection = ui.camera.point_projection(ui.size);
     let globe=GlobeEdge::projected(&ui);
     let player_area=globe.and_then(|_|player_point(&ui)).map(|[x,y]|[x-12.,y-29.,24.,31.]);
+    let country_start=occupied.len();
     for label in labels(world,&ui,&projection).into_iter().filter(|_|ui.labels) {
         if occupied.len()>label_limit {break;}
         let [x,y]=label.xy;
@@ -789,6 +804,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             hits.push(Hit{area,action:Action::Select(label.object)});
         }
     }
+    let countries=country_start..occupied.len();
     // Reserve all market diamonds before placing city and market captions.
     let mut market_points=Vec::new();
     if ui.formal.hud.market_map && ui.formal.hud.menu==crate::formal_ui::Menu::None {
@@ -822,7 +838,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         Some((title,legend,area))
     } else {None};
     let mut plates=Mesh::default();
-    crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,resource_legend.map(|(_,_,area)|area),markers,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
+    crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,countries,resource_legend.map(|(_,_,area)|area),markers,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
     if !sites.is_empty() && atlas_visible && atlas_sheet.is_none() && !resource_detail
         && !ui.thematic.atlas.open && ui.labels && ui.mode.landmarks() {
         // Industry is last and non-interactive. Do not displace a marker,

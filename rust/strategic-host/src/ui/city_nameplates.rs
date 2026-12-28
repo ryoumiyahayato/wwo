@@ -508,7 +508,9 @@ impl Plate {
             // The cap on distance is measured from the actual star. A
             // crowded coast often needs half a line of lateral clearance
             // before a short leader can pass between nearby terminals.
-            let gaps: &[f32] = if compact { &[8.,14.,20.] } else { &[8.,20.,36.,55.] };
+            let short = compact && !self.chosen && orbit > 0.;
+            let gaps: &[f32] = if short { &[6.,10.,14.] }
+                else if compact { &[8.,14.,20.] } else { &[8.,20.,36.,55.] };
             for &gap in gaps {
                 if globe.is_some() && gap>20. {break;}
                 let dx=size[0]*0.5+w*0.5+gap;
@@ -517,7 +519,13 @@ impl Plate {
                 let sy=size[1]*0.47;
                 let offsets=[[0.,dy],[0.,-dy],[dx,0.],[-dx,0.],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy],
                     [dx,-sy],[-dx,-sy],[dx,sy],[-dx,sy],[sx,dy],[-sx,dy],[sx,-dy],[-sx,-dy]];
-                for &[u,v] in &offsets[..if compact {16} else {8}] {
+                // Side-shifted plates can keep a straight leader. Try them
+                // before diagonals, whose nearest corner is farther away.
+                let order: &[usize] = if short { &[0,1,2,3,8,9,10,11,12,13,14,15,4,5,6,7] }
+                    else if compact { &[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] }
+                    else { &[0,1,2,3,4,5,6,7] };
+                for &index in order {
+                    let [u,v]=offsets[index];
                     let left=(cx+u-size[0]*0.5).round();
                     let top=(cy+v-size[1]*0.5).round();
                     let pad=[left-3.,top-3.,size[0]+6.,size[1]+6.];
@@ -529,7 +537,8 @@ impl Plate {
                     // paint on top of buildings or another label's lettering.
                     let end=[cx.clamp(left,left+size[0]),cy.clamp(top,top+size[1])];
                     let len=(end[0]-cx).hypot(end[1]-cy).max(1.);
-                    if compact && !self.chosen && len>w.max(h)*0.5+21. {continue;}
+                    let clearance=if short {15.} else {21.};
+                    if compact && !self.chosen && len>w.max(h)*0.5+clearance {continue;}
                     let mut start=end;
                     for i in 1..len.floor() as usize {
                         let t=i as f32/len;
@@ -537,7 +546,8 @@ impl Plate {
                         if occupied.iter().any(|&r|intersects([point[0]-1.,point[1]-1.,2.,2.],r)) {break;}
                         start=point;
                     }
-                    if globe.is_some() && (start[0]-cx).hypot(start[1]-cy)>w.max(h)*0.75+4. {continue;}
+                    let stop=if short {w.max(h)*0.5+3.} else {w.max(h)*0.75+4.};
+                    if globe.is_some() && (start[0]-cx).hypot(start[1]-cy)>stop {continue;}
                     if start!=end {
                         let p=crate::skin1900::palette();
                         map.line(start,end,2.5,fade(p.shade,self.opacity));
