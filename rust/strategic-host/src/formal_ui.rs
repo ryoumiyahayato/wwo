@@ -1879,31 +1879,56 @@ impl Display<'_> {
         });
         let row = (room/(fields.len()+1) as f32).min(29.);
         let key = if skin.english() {108.} else {94.};
-        let scale = (row/21.).min(1.);
-        for (index,(label,value)) in fields.iter().enumerate() {
-            let line = top + index as f32*row;
-            let baseline = line + (row-20.*scale)*0.5;
-            m.rect(left,line,column,row-1.,skin1900::alpha(if index%2==0 {p.raised} else {p.shade},79));
-            skin.text_scaled(t,label,0,[left+5.,baseline,key-9.],p.muted,scale,false);
-            let available = column-key-4.;
-            let fit = scale.min(available/(skin.width(value,0)+1.));
-            skin.text_scaled(t,value,0,[left+key,line+(row-20.*fit)*0.5,available],
-                if *value==absent {p.muted} else {p.ivory},fit,false);
-        }
-        let history_top = top + row*fields.len() as f32;
-        let history_width = if history_top < top+105. {column} else {span};
         let history = if profile.history.is_empty() { absent.to_owned() } else { profile.history.join("、") };
         let mut summary = format!("{} · {history}",say("经历","History"));
         let conditions = profile.traits.iter().filter(|value| !profile.history.contains(value)).map(String::as_str).collect::<Vec<_>>();
         if !conditions.is_empty() {
             summary.push_str(&format!("    {} · {}",say("特质","Traits"),conditions.join("、")));
         }
+        // Share one row only when the full single-column body can return to native size.
+        let paired_row = ((top+room-top.ceil())/fields.len() as f32).floor();
+        let half = ((column-16.)*0.5).floor();
+        let pair = if compact && column==span && row<21. && paired_row>=21.
+            && !summary.contains('\n') && skin.width(&summary,0)+11.<=column
+            && fields.iter().all(|&(label,value)| !value.contains('\n')
+                && skin.width(label,0)+10.<=key && skin.width(value,0)+key+5.<=column) {
+            fields.windows(2).enumerate().filter_map(|(i,items)| {
+                let a=skin.width(items[0].1,0);
+                let b=skin.width(items[1].1,0);
+                (a.max(b)+key+5.<=half).then_some((i,a+b))
+            }).min_by(|a,b|a.1.total_cmp(&b.1)).map(|(i,_)|i)
+        } else {None};
+        let (body_top,row) = if pair.is_some() {(top.ceil(),paired_row)} else {(top,row)};
+        let scale = (row/21.).min(1.);
+        for (i,(label,value)) in fields.iter().enumerate() {
+            let index=i-usize::from(pair.is_some_and(|first|i>first));
+            let second=index!=i && pair==Some(index);
+            let line = body_top + index as f32*row;
+            let baseline = |s:f32| {
+                let pos=line+(row-20.*s)*0.5;
+                if pair.is_some() {pos.round()} else {pos}
+            };
+            if !second {
+                m.rect(left,line,column,row-1.,skin1900::alpha(if index%2==0 {p.raised} else {p.shade},79));
+            } else {
+                m.rect((left+half+8.).round(),line+4.,1.,row-9.,p.line);
+            }
+            let start=if pair.is_some() {left.round()+if second {half+16.} else {0.}} else {left};
+            skin.text_scaled(t,label,0,[start+5.,baseline(scale),key-9.],p.muted,scale,false);
+            let available = (if pair==Some(index) {half} else {column})-key-4.;
+            let fit = scale.min(available/(skin.width(value,0)+1.));
+            skin.text_scaled(t,value,0,[start+key,baseline(fit),available],
+                if *value==absent {p.muted} else {p.ivory},fit,false);
+        }
+        let history_top = body_top + row*(fields.len()-usize::from(pair.is_some())) as f32;
+        let history_width = if history_top < top+105. {column} else {span};
         let remaining = top+room-history_top;
         if remaining>=43. {
             skin.paragraph(t,&summary,0,[left+5.,history_top+2.,history_width-9.,remaining-2.],p.ivory,1.);
         } else {
             let fit = scale.min((history_width-10.)/(skin.width(&summary,0)+1.));
-            skin.text_scaled(t,&summary,0,[left+5.,history_top,history_width-9.],p.ivory,fit,false);
+            let start=if pair.is_some() {left.round()} else {left};
+            skin.text_scaled(t,&summary,0,[start+5.,history_top,history_width-9.],p.ivory,fit,false);
         }
         let traits_y = y+h-155.;
         if self.session.is_some_and(|session| session.activities.is_some()) {
