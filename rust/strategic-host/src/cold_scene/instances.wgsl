@@ -103,7 +103,9 @@ fn vs(@builtin(vertex_index) vertex:u32,
     let east = normalize(vec2f(x.x,z.x));
     let sun = dot(normal,vec3f(-.54*east.x-.42*east.y,.73,-.54*east.y+.42*east.x));
     // The forest matrix marks its buried plinth with a negative tint.
-    let site = origin.w == .5;
+    // Bespoke metropolitan anchors use a dedicated tint. Standalone
+    // census landmarks use static finish 15, outside the worksite range.
+    let site = origin.w == .5 || (raw_x.w<= -16. && raw_z.w==15.);
     let architecture = origin.w == 0. || district || site;
     let height = rise - select(0.,.055,grove);
     let ambient = mix(vec3f(.49,.54,.63),vec3f(.68,.70,.73),smoothstep(0.,6.,height));
@@ -193,7 +195,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let deck=enamel*(.64+.24*top+.10*upper);
         let rim=top*smoothstep(.46,.92,sun)*smoothstep(.48,1.,level);
         shaded=mix(deck,steel,side)+vec3f(.068,.059,.044)*rim;
-    } else if raw_x.w<= -16. && raw_z.w>0. {
+    } else if raw_x.w<= -16. && raw_z.w>0. && !site {
         shaded=facility_surface(raw_z.w,raw_origin.w,color.rgb,normal,p,sun);
     } else if district {
         // The packed finish belongs only to raised, upward-facing facets.
@@ -219,13 +221,20 @@ fn vs(@builtin(vertex_index) vertex:u32,
     } else if site {
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
         let value = dot(paint,vec3f(.2126,.7152,.0722));
-        let side=smoothstep(-.55,.68,sun);
-        let tone = .45+.64*(value-.42)+.35*(side-.31)+.30*(ao-1.);
+        // Use the authored footprint as a reference across different
+        // model units. Keep the base in shade and catch light on upper
+        // cornices, spires and ridges without scaling the monument.
+        let level=height/max(.01,max(x.w,z.w));
+        let relief=smoothstep(.01,.18,level);
+        let crest=smoothstep(.34,1.1,level);
+        let side=smoothstep(-.42,.69,sun);
+        let tone=.43+.75*(value-.42)+.46*(side-.36)+.24*(ao-1.)
+            +.09*(relief-1.)+.075*crest;
         let slope = smoothstep(.32,.87,normal.y);
         let bounce=mix(vec3f(.71,.84,1.06),vec3f(1.08,1.024,.91),max(.68*slope,side));
-        let cornice=(.67*side+.33*slope)*smoothstep(.65,1.,ao);
+        let cornice=(.56*side+.44*slope)*relief*(1.+.22*crest);
         let finish=paint*bounce*(max(.04,tone)/max(.09,value));
-        let edge=mix(vec3f(.027,.046,.076),vec3f(.099,.078,.042),side);
+        let edge=mix(vec3f(.038,.060,.099),vec3f(.153,.123,.081),side);
         let coat=finish+cornice*edge;
         // Roll all channels together so pale stone retains its authored
         // hue and a sunward facet is still distinct from the cornice.
@@ -274,19 +283,20 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         vec2f(1.,1.),vec2f(-1.,1.),vec2f(-1.,-1.));
     let uv = corners[index];
     let span=select(vec2f(x.w,z.w),vec2f(select(1.52,.72,x.w== -4.)),origin.w<0. && origin.w!= -2.);
-    var offset = (uv.x*x.xyz*span.x + uv.y*z.xyz*span.y)*1.38;
+    let works=raw_x.w<= -16. && (raw_z.w==1. || raw_z.w==2. || raw_z.w==5. || raw_z.w==8.);
+    var offset = (uv.x*x.xyz*span.x + uv.y*z.xyz*span.y)*select(1.38,1.,works);
     var opacity = y.w;
     if origin.w<0. && origin.w!= -2. {
         // Offset the grove shadow down-sun in the ground plane, independent
         // of the randomly rotated cluster axes.
         let east=normalize(vec2f(x.x,z.x));
         offset+=x.xyz*(.58*east.x-.46*east.y)+z.xyz*(.58*east.y+.46*east.x);
-    } else if raw_x.w<= -16. && (raw_z.w==1. || raw_z.w==2.) {
-        // Keep the original contact footprint under steel shops and coal
-        // headframes. Weight its corners away from the same key as the roof.
+    } else if works {
+        // On a bank, keep the entire contact shadow inside the dry
+        // rectangle. Weight its corners away from the roof's key light.
         let east=normalize(vec2f(x.x,z.x));
         let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
-        opacity*=1.19+.64*dot(uv,down);
+        opacity*=1.34+.60*dot(uv,down);
     }
     return InstanceOut(vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.),vec4f(uv,0.,opacity),origin.w,0.);
 }

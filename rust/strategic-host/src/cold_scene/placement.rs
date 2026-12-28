@@ -1873,6 +1873,16 @@ impl<'a> Plan<'a> {
             }
             if placed {
                 cells.insert((cell, asset.id));
+                // A confined lot can fall back to the two smallest scales.
+                // Keep the ground axes, pivot and installation unchanged.
+                // The shared vertical axis also carries fittings, a working
+                // stack's cap and the projected bounds of the callout.
+                if matches!(key, "site_heavy_mill" | "site_coal_mine" | "site_sea_port" | "site_river_wharf") {
+                    let pose = self.instances.last_mut().unwrap();
+                    if pose.scale <= 29. {
+                        pose.roof = if pose.scale <= 16. { 1.30 } else { 1.15 };
+                    }
+                }
                 if let Some(work) = source {
                     self.worksites.plots.insert(self.instances.len() - 1, work);
                 }

@@ -83,7 +83,9 @@ impl Details {
 type Paint = [u8; 4];
 const IRON: Paint = [7, 10, 13, 255];
 const STEEL: Paint = [34, 44, 51, 255];
+const ZINC: Paint = [91, 111, 122, 255];
 const OCHRE: Paint = [88, 47, 14, 255];
+const LIGHT_OCHRE: Paint = [144, 84, 24, 255];
 const WOOD: Paint = [41, 21, 10, 255];
 const BRICK: Paint = [57, 19, 12, 255];
 const COAL: Paint = [2, 3, 4, 255];
@@ -146,13 +148,13 @@ impl Fittings<'_> {
                 let edge = |dx, r| [rim(j, dx, r), rim(j + 1, dx, r)];
                 let [a, b] = edge(-0.34, 0.85);
                 let [c, d] = edge(0.34, 0.85);
-                let [e, f] = edge(-0.34, 0.44);
-                let [g, h] = edge(0.34, 0.44);
+                let [e, f] = edge(-0.34, 0.50);
+                let [g, h] = edge(0.34, 0.50);
                 // In three-quarter view the outer disc reads as a ring.
                 // Keep the edge of the groove steel and the throat dark.
-                self.face(a, b, d, c, STEEL);
-                self.face(a, e, f, b, OCHRE);
-                self.face(c, d, h, g, OCHRE);
+                self.face(a, b, d, c, ZINC);
+                self.face(a, e, f, b, LIGHT_OCHRE);
+                self.face(c, d, h, g, LIGHT_OCHRE);
                 self.face(e, g, h, f, IRON);
             }
         }
@@ -186,24 +188,24 @@ impl Fittings<'_> {
         let run = vec3(0., 0., 3.73);
         for x in [-2.49, -0.60, 1.29] {
             let a = vec3(x - 0.78, 2.80, -1.18);
-            let b = vec3(x - 0.16, 3.59, -1.18);
-            let c = vec3(x + 0.16, 3.59, -1.18);
+            let b = vec3(x - 0.23, 3.59, -1.18);
+            let c = vec3(x + 0.23, 3.59, -1.18);
             let d = vec3(x + 0.78, 2.80, -1.18);
             self.face(a, a + run, b + run, b, STEEL);
-            self.face(b, b + run, c + run, c, STEEL);
+            self.face(b, b + run, c + run, c, ZINC);
             self.face(c, c + run, d + run, d, IRON);
             self.face(a, b, c, d, BRICK);
             self.face(d + run, c + run, b + run, a + run, BRICK);
         }
-        // Widen the courses at both stack shoulders, below the actual
-        // chimney caps. The rear course already reaches the lot edge in Z.
+        // Leave daylight between the two collars. Retain each cap's
+        // centre, the original rear course and the full brick shaft.
         for (x, h) in [(-1.85, 5.86), (0.1, 6.67)] {
             let at = vec3(x, 0., -2.73);
-            let shoulder = (h - 1.05, 0.76, 0.59);
-            let collar = (h - 0.48, 0.79, 0.61);
+            let shoulder = (h - 1.05, 0.59, 0.59);
+            let collar = (h - 0.48, 0.65, 0.61);
             self.mantle(at, (1.4, 0.57, 0.44), shoulder, BRICK);
             self.mantle(at, shoulder, collar, OCHRE);
-            self.mantle(at, collar, (h - 0.12, 0.37, 0.37), STEEL);
+            self.mantle(at, collar, (h - 0.12, 0.37, 0.37), IRON);
         }
     }
 
@@ -214,7 +216,7 @@ impl Fittings<'_> {
             0.83 - 0.97030 * x + 0.24192 * z);
         for s in [-1., 1.] {
             let tip = boom(s * 0.13, 2.58, 3.19);
-            self.beam(boom(s * 0.54, 0.44, 0.29), tip, 0.49, OCHRE);
+            self.beam(boom(s * 0.54, 0.44, 0.29), tip, 0.49, LIGHT_OCHRE);
             self.beam(boom(s * 0.54, 1.45, -0.92), tip, 0.29, IRON);
             for t in [-1., 1.] {
                 self.beam(vec3(1.05 + s * 0.94, 1., 0.83 + t * 0.86),
@@ -226,7 +228,7 @@ impl Fittings<'_> {
     fn wharf(&mut self) {
         let tip = vec3(3.42, 3.40, 0.39);
         self.beam(vec3(1.08, 0.71, -0.41), vec3(1.08, 3.59, -0.41), 0.56, WOOD);
-        self.beam(vec3(1.08, 2.55, -0.4), tip, 0.46, OCHRE);
+        self.beam(vec3(1.08, 2.55, -0.4), tip, 0.46, LIGHT_OCHRE);
         self.beam(vec3(1.08, 3.51, -0.4), tip, 0.20, IRON);
         self.beam(vec3(3.42, 1.44, 0.39), tip, 0.24, IRON);
     }
@@ -254,6 +256,10 @@ pub(super) fn materials(catalog: &Catalog) -> BTreeMap<GpuMeshId, f32> {
             "village_med_ottoman" => 12.,
             "village_west_europe" => 13.,
             "village_industrial_farm" => 14.,
+            // Non-metropolitan landmarks carry no district swatch.
+            // This static finish has no worksite activity or site label.
+            "kyoto" => 15.,
+            _ if super::placement::LANDMARKS.iter().any(|&(_, key)| key == name) => 15.,
             _ => return None,
         };
         Some((asset.id, finish))

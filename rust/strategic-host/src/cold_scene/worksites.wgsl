@@ -35,13 +35,18 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         // Hot masonry at the foot of a working steel shop. The grade
         // comes from settled shifts, never from district registration.
         let shop=raised*(1.-smoothstep(1.,2.6,height))*(1.-roof);
-        let stack=smoothstep(2.6,5.2,height)*(1.-roof);
-        light=vec3f(1.25,.245,.032)*load*(shop+.13*edge)+vec3f(.164,.166,.168)*roof*edge;
+        let shaft=smoothstep(3.6,4.9,height);
+        let stack=shaft*(1.-roof);
+        let monitor=upper*(1.-shaft);
+        light=vec3f(1.25,.245,.032)*load*(shop+.13*edge)+vec3f(.164,.166,.168)*monitor*edge;
         // Separate the long steel roof monitors from the red brick stacks.
         coat=mix(vec3f(1.58,.73,.50),iron*vec3f(.72,.94,1.15),upper);
         coat=mix(coat,vec3f(1.84,.61,.33),stack);
-        // Follow the key across the pitches, leaving the return in shadow.
-        reflected=vec3f(.245,.351,.448)*upper*(.12+.88*key)+vec3f(.263,.085,.032)*stack*key;
+        // A cool continuous ridge separates the long roof pitches from
+        // the two dark mouths. Only the brick courses catch warm light.
+        let brick=smoothstep(.04,.16,paint.r-paint.b);
+        let gleam=monitor*(.06+.70*key+.24*smoothstep(.80,.99,normal.y));
+        reflected=vec3f(.281,.403,.511)*gleam+vec3f(.241,.081,.029)*stack*key*brick;
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
         let ore=select(vec3f(.71,.85,.98),vec3f(1.35,.78,.50),code==3.);
@@ -54,6 +59,15 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         let return_light=mix(vec3f(.014,.022,.030),vec3f(.577,.320,.072),ochre);
         reflected=vec3f(.123,.187,.261)*skylight*(1.-tower)*smoothstep(1.,1.6,height)
             +return_light*tower*(.42+.58*key)+vec3f(.078,.044,.019)*eave;
+        if code==2. {
+            // Preserve the negative space through the sheaves and let
+            // the winding house stand out from the low coal heaps.
+            let drum=smoothstep(4.,4.7,height)*smoothstep(.14,.35,paint.b);
+            let shed=smoothstep(1.37,1.8,height)*(1.-tower);
+            reflected+=vec3f(.16,.20,.24)*drum*(.4+.6*key)
+                +vec3f(.112,.146,.187)*shed*upper;
+            coat*=.74+.26*smoothstep(.03,.14,paint.r);
+        }
     } else if code==4. {
         let ledge=smoothstep(-.13,.48,normal.y)*(.64+.36*pass_light);
         coat=mix(vec3f(.76,.65,.64),vec3f(1.41,1.10,.86),ledge);
@@ -69,8 +83,11 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
             +vec3f(.064,.051,.034)*(1.-raised)*roof;
         let rim=select(vec3f(.094,.155,.218),vec3f(.146,.093,.039),river);
         // Lift the ochre boom but leave its iron stays dark against the quay.
-        let boom=smoothstep(1.6,3.1,height)*clamp(4.*(paint.r-paint.b),0.,1.);
-        reflected=rim*skylight+vec3f(.448,.244,.053)*boom*(.5+.5*key);
+        let crane=smoothstep(1.6,3.1,height);
+        let boom=crane*smoothstep(.10,.37,paint.r-paint.b);
+        let stay=crane*(1.-smoothstep(.04,.12,paint.r));
+        light*=1.-.85*stay;
+        reflected=rim*skylight*(1.-stay)+vec3f(.581,.321,.064)*boom*(.58+.42*key);
     } else if code==6. {
         let bin=mix(wood,vec3f(1.24,1.22,1.06),smoothstep(.14,2.4,height));
         coat=mix(bin,cool_face,upper);
