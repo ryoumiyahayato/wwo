@@ -1225,15 +1225,22 @@ impl Rivers {
                         && length > 3. && len > 3.
                     {
                         let cosine = (px * dx + py * dy) / (len * length);
-                        if cosine > -0.025 && cosine < 0.997 {
+                        // Pitch can make a right angle between diagonal reaches
+                        // look obtuse. Undo the vertical compression for this
+                        // check only. Leave extreme screen folds unrounded.
+                        let ground_corner = cosine <= -0.025 && cosine > -0.60
+                            && px * dx * pitch * pitch + py * dy
+                                > -0.025 * (px * pitch).hypot(py) * (dx * pitch).hypot(dy);
+                        if (cosine > -0.025 || ground_corner) && cosine < 0.997 {
                             let cross = px * dy - py * dx;
-                            // The old search bisector has |tan(theta/2)| < .86.
-                            // Reserve .96 for ink at a square elbow. A full
-                            // unit would collide with the vertex cap marker.
+                            let tangent = cross / (len * length * (1. + cosine));
+                            // Preserve the search bisector below .86. Pack
+                            // ink-only tangents (magnitude < 2) above .90
+                            // without reaching the vertex cap marker at 1.
                             let turn = if cosine > 0.15 {
-                                cross / (len * length * (1. + cosine))
+                                tangent
                             } else {
-                                0.96_f64.copysign(cross)
+                                (0.91 + 0.04 * tangent.abs()).copysign(cross)
                             };
                             // Temporary slots in this quad survive until all
                             // visible branches have contributed their ends.

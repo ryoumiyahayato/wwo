@@ -4661,8 +4661,8 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let mpp_ground=view.viewport.z*EARTH;
     let regional=smoothstep(55.,128.,mpp_ground);
     let detail=select(0.,1.-regional,view.settings.y<.5 && view.map_style.y>.5);
-    // Keep the original transverse search for ordinary bends. A square
-    // elbow has an ink-only code and keeps the straight reach search.
+    // Keep the original transverse search for ordinary bends. Steeper
+    // projected elbows have an ink-only code and retain a straight search.
     let end=stroke.joint.x>.5;
     let t=min(stroke.joint.x,1.-stroke.joint.x);
     let elbow=select(stroke.joint.y,stroke.joint.z,end)/max(.5,1.-t);
@@ -4698,17 +4698,22 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
         distinct=1.-near*mix(overlap,1.,confirmed);
     }
     if distinct<=.001 {discard;}
-    // The signed normal points into the bend on both legs. A short
-    // parabolic fillet meets each straight leg with zero slope. Keep the
-    // anchor inside the ink and fix both outer edges of the original quad.
+    // A cubic Hermite offset on each leg passes through the source anchor
+    // with the common screen bisector, then returns to the straight stroke
+    // with zero slope. The local run points away from the joint on both legs.
     var side=stroke.side;
     var curl=0.;
-    if detail>0. && elbow!=0. && run<3.75 {
-        let leg=min(3.75,1.22/max(.10,abs(elbow)));
+    if detail>0. && elbow!=0. && run<6. {
+        let tangent=select(elbow,sign(elbow)*(abs(elbow)-.91)*25.,abs(elbow)>.90);
+        let slope=tangent*length(pixel_gradient);
+        // max(s*(1-s/L)^2) = 4L/27. Bound the shift to .52 half-widths
+        // and leave the middle of short reaches free of both tangents.
+        let leg=min(clamp(.46*(length_px-.64),.01,6.),3.51/max(.01,abs(slope)));
         let u=1.-min(1.,run/leg);
-        let lift=min(.58,.5*abs(elbow)*leg*length(pixel_gradient));
-        curl=lift*detail*u*u*(1.-smoothstep(.24,.48,t));
-        let shift=sign(elbow)*curl;
+        // Continue the tangent only inside the existing .32 px cap.
+        // The remap fixes both sides of the original quad at +/-1.
+        let shift=detail*clamp(-slope*signed_run*u*u,-.52,.52);
+        curl=abs(shift);
         side=(stroke.side-shift)/(1.-stroke.side*shift);
     }
     var surveyed=0.;
