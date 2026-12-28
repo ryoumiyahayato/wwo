@@ -1852,6 +1852,11 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let frost_bed=mix(vec3f(.912,.897,.858),vec3f(.77,.844,.889),ice);
     let fir=mix(smoothstep(.12,.8,land.forest),land.forest,flatland)*(1.-ice);
     let low_belt=1.-smoothstep(465.,1230.,h);
+    // Restrict the shared dry pigment to contacts in the open lowlands.
+    // Fade out before the seasonal snowline reaches the sample.
+    let open_mix=select(0.,residency*close*flatland*low_belt*(1.-polar)
+        *smoothstep(230.,345.,site.snowline-line),land.forest+land.damp+snow+ice<=0.);
+    let open_cover=land.crop+land.grass+land.shrub;
     let low_floor=residency*close*flatland*low_belt*(1.-ice)*(1.-polar)
         *(1.-smoothstep(.02,.44,land.urban+land.bare));
     let fringe_floor=low_floor*(1.-.76*land.regional);
@@ -1899,6 +1904,14 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         -ice_shade*vec3f(.21,.133,.069)
         +vec3f(.108,.093,.066)*(country+.79*sweep+.19*drift)*(1.-.91*sheet)*(1.-.46*polar*ice);
     var substrate=mix(bedrock,pigment,.87);
+    // On a dry plain the desert weight rises before the sand weight.
+    // This can put more red gravel in the mixed sample than on either
+    // side. Return only that coat to the local soil and sand underpaint.
+    let dry_contact=open_mix*min(1.,4.*land.bare*(land.urban+open_cover));
+    if dry_contact*w.open.w>0. {
+        let sandy_soil=mix(loam,sand_base,land.bare*smoothstep(0.,.31,site.sand));
+        substrate+=.87*dry_contact*w.open.w*(sandy_soil-gravel);
+    }
     // One legacy class per texel gives a dark, square floor even where
     // few crowns were accepted. Light only the open understory. Leave
     // fractional regional observations and the tree placement untouched.
@@ -2136,6 +2149,13 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
             *(1.-smoothstep(.11,.62,land.forest+land.damp+land.bare));
         let margin_floor=smoothstep(.001,.09,land.urban)*(1.-.63*farm);
         floor_blend=max(transition,.84*dry_floor*margin_floor);
+        // Settled soil is already in bedrock. On open mixed pixels the
+        // second pass used to reach most of its strength at 9% urban
+        // cover, even over a full field. Respect the remaining dry area
+        // and leave the surveyed fractions and parcel light untouched.
+        let contact=open_mix*smoothstep(0.,.19,open_cover+land.bare);
+        let remainder=plain*land.urban*(1.-farm);
+        floor_blend-=contact*max(0.,floor_blend-remainder);
         let damp_soil=smoothstep(.06,.78,.45*wet+.29*low_green+.41*hollow-.31*aspect);
         let till_light=.65*drift+.44*sweep+.26*country+.61*sunward;
         let granules=select(.066*fine+.037*grit+.31*scan_light+low_light*(1.-farm),.037*fine,oil);
