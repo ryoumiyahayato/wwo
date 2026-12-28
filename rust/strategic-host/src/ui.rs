@@ -171,6 +171,23 @@ struct PlayerPin {
     direction:f32,
 }
 
+impl PlayerPin {
+    fn touches_station(self, [x,y]:[f32;2], radius:f32)->bool {
+        let [cx,cy]=self.center;
+        let [tx,ty]=self.tip;
+        if (x-cx).abs()>12.+radius || (y-cy).abs()>17.+radius {return false;}
+        if (x-cx).powi(2)+(y-cy).powi(2)<(11.+radius).powi(2) {return true;}
+        // The stem's base is inside the disc. Test both slanted sides
+        // from the unchanged tip, including pins tucked into a side edge.
+        [-8.,8.].into_iter().any(|side| {
+            let dx=cx+side-tx;
+            let dy=cy+4.*self.direction-ty;
+            let t=(((x-tx)*dx+(y-ty)*dy)/(dx*dx+dy*dy)).clamp(0.,1.);
+            (x-tx-t*dx).powi(2)+(y-ty-t*dy).powi(2)<radius*radius
+        })
+    }
+}
+
 fn player_pin(ui:&Ui<'_>)->Option<PlayerPin> {
     let [lon,lat]=ui.formal.session?.coordinates.as_slice() else {return None;};
     let [x,y]=ui.camera.project([*lon,*lat],ui.size)?.map(|n|n as f32);
@@ -179,12 +196,32 @@ fn player_pin(ui:&Ui<'_>)->Option<PlayerPin> {
     let gap=player_pin_gap(ui,x,y);
     // Keep the tip over the projection and the original logistics clearance.
     // Only the disc moves sideways. Flip the stem, never the portrait.
-    let direction=if y-gap<29. { -1. } else { 1. };
-    let tip=[x,y-direction*gap];
     let cx=x.clamp(12.,(w-12.).max(12.));
-    let cy=tip[1]-direction*17.;
-    let top=if direction>0. {cy-12.} else {tip[1]-2.};
-    Some(PlayerPin{tip,center:[cx,cy],area:[cx-12.,top,24.,31.],direction})
+    let pin=|direction:f32| {
+        let tip=[x,y-direction*gap];
+        let cy=tip[1]-direction*17.;
+        let top=if direction>0. {cy-12.} else {tip[1]-2.};
+        PlayerPin{tip,center:[cx,cy],area:[cx-12.,top,24.,31.],direction}
+    };
+    if y-gap<29. {return Some(pin(-1.));}
+    let above=pin(1.);
+    if ui.mode!=Mode::Economic || ui.logistics_station_bounds.is_empty() || y+gap+29.>h {
+        return Some(above);
+    }
+    let below=pin(-1.);
+    use crate::transport_scene::logistics::network::Lens;
+    let rim=match ui.logistics.lens() {Lens::Freight=>2.4,Lens::Hubs=>2.,_=>1.5};
+    let mut blocked=false;
+    for &[left,top,w,_] in ui.logistics_station_bounds {
+        let extent=w*0.5;
+        let point=[left+extent,top+extent];
+        // Logistics reserves radius + 3 + 3 + 0.7 for selection corners.
+        // Compare the painted station ring, not the unused square corners.
+        let radius=extent-6.7+rim;
+        if below.touches_station(point,radius) {return Some(above);}
+        blocked=blocked || above.touches_station(point,radius);
+    }
+    Some(if blocked {below} else {above})
 }
 
 fn player_pin_gap(ui:&Ui<'_>,x:f32,y:f32)->f32 {
@@ -753,7 +790,9 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         .then(|| legend::Key::new(&ui,world)).flatten();
     if let Some(key)=&map_key { occupied.push(key.area); }
     let mut map_ink=Ink::Solid;
-    let player=player_pin(&ui);
+    // Regional freight needs the pin only in place_symbols.
+    let globe=GlobeEdge::projected(&ui);
+    let player=if resource_detail || network_active || globe.is_some() {player_pin(&ui)} else {None};
     if resource_detail {
         occupied.push(crate::resource_map::panel_bounds(ui.resources,ui.formal.hud,ui.size));
         let pin_slot=occupied.len();
@@ -771,11 +810,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     if map_page {
         ui.thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
         if network_active {
-            if let Some([lon,lat])=ui.formal.session.map(|s|s.coordinates.as_slice()) {
-                if let Some([x,y])=ui.camera.project([*lon,*lat],ui.size) {
-                    occupied.push([x as f32-13.,y as f32-45.,26.,33.]);
-                }
-            }
+            if let Some(pin)=player {occupied.push(pin.area);}
             network::names(&ui,&mut map,&mut marker_type,&mut occupied);
         }
         use crate::thematic_map::atlas::Topic;
@@ -793,7 +828,6 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     if let Some(country)=ui.country {occupied.push(ui.formal.hud.country_bounds(country,ui.size));}
     if let Some(detail)=ui.transport_detail {occupied.push(detail.floating_rect(ui.formal.hud,ui.size));}
     let projection = ui.camera.point_projection(ui.size);
-    let globe=GlobeEdge::projected(&ui);
     let player_area=globe.and(player).map(|pin|pin.area);
     let country_start=occupied.len();
     for label in labels(world,&ui,&projection).into_iter().filter(|_|ui.labels) {
