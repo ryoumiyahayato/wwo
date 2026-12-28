@@ -1602,7 +1602,7 @@ struct StrataPaint {
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
                   slope:vec2f,h:f32,ridge:f32,valley:f32,mpp:f32,farm:f32,oil:bool,
                   unresolved_east:f32,paint_slope:vec2f,residency:f32,scan_light:f32,
-                  bank_paint:vec3f,light_slope:vec2f,near_bend:f32)->StrataPaint {
+                  bank_paint:vec3f,light_slope:vec2f,near_bend:f32,sheet_tilt:vec2f)->StrataPaint {
     let grade=length(slope);
     let site=habitat_at(ll,h,grade,land);
     let w=natural_weights(site,land,h);
@@ -1725,12 +1725,11 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let fir=mix(smoothstep(.12,.8,land.forest),land.forest,flatland)*(1.-ice);
     // Quiet ice plains follow the DEM. Keep long changes of elevation
     // distinct from the small, cooler concavities on the same slope.
-    // A small DEM step can flip the sign of the gradient across a single
-    // row. Use the existing close-up normal on low slopes and keep small
-    // changes in slope and curvature out of the high-contrast range.
+    // Only the shallow snow wash needs the filtered east derivative.
+    // Escarpments and exposed rock keep the original measured normal.
     let sheet_blanket=flatland*smoothstep(.72,1.,snow)*(1.-land.forest);
     let weak_sheet=max(sheet,sheet_blanket)*(1.-smoothstep(.006,.035,grade));
-    let sheet_exposure=mix(exposure,-dot(paint_slope,LANDSCAPE_SUN.xy),weak_sheet);
+    let sheet_exposure=mix(exposure,-dot(sheet_tilt,LANDSCAPE_SUN.xy),weak_sheet);
     let grazing=mix(sheet_exposure/(.024-.010*weak_sheet+abs(sheet_exposure)),
         sheet_exposure,weak_sheet*unresolved_east);
     let plane_light=clamp(.82*grazing+(.54*ridge-.22*valley)*(1.-.65*weak_sheet),-1.,1.);
@@ -2243,9 +2242,19 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let crest=mix(ridge,clamp(form.z,-1.,1.),mountain);
         let local=select(0.,detailed/weight*(1.-smoothstep(250.,580.,mpp)),
             view.settings.y<.5 && water<=.001);
+        // A metre step in a narrow Z7 column can dominate the grazing
+        // light on a level sheet. Reuse landscape_slope's wider east
+        // baseline before rotating the two axes into the polar frame.
+        var sheet_tilt=tilt;
+        if near>0. && latitude_support<.37 {
+            let column=latitude_support*(PI*EARTH/f32(256u<<7u));
+            let resolved=smoothstep(.12,.37,latitude_support)*smoothstep(.7*mpp,1.75*mpp,column);
+            let east=mix(slope.x/weight*ground_gain,paint_grade.x,resolved);
+            sheet_tilt=cap_light*vec2f(east,paint_grade.y);
+        }
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,valley,mpp,
             farm,oil,unresolved_east,tilt,local,scan_light,bank_paint,cap_light*normal_slope,
-            form.z*near);
+            form.z*near,sheet_tilt);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
         ground=mix(motif,strata.color,strata_gain);
         ice_plane=strata.sheet*strata_gain;
