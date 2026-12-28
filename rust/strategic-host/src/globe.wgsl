@@ -1521,13 +1521,33 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
             // instead of tracing the first non-opaque texel of every bay.
             wet_shade=mix(bounded,shade,coastal*smoothstep(.80,1.,base.a));
         }
-        let local=marine_ramp(mix(shoal,wet_shade,trust));
+        let packed_tint=mix(shoal,wet_shade,trust);
+        var local=marine_ramp(packed_tint);
         if coastal>0. && w<1. {
             // Missing pages retain the raster's original coverage. A lake
             // tint is close to the shallow marine ramp, so compare both
             // errors before accepting ocean pigment in the fallback.
             let match_weight=smoothstep(-.002,.003,min(lake_error,river_error)-deviation);
             raster=mix(raster,local,coastal*trust*mix(1.,match_weight,basin));
+        }
+        // Land in the coarse colour footprint can hide the marine pigment
+        // well beyond the QWG bank. Only there, recover packed_ocean_color
+        // from the same Z7 relief that supplied it before the land blend.
+        if (shore.sample&3u)==2u && base.a<.995 && coastal>0. && w>0.
+            && view.settings.y<.5 && view.map_style.y>.5 && natural_lod_weight(7u)>0. {
+            let mixed=(1.-smoothstep(.92,.995,base.a))*smoothstep(.72,1.,wm.sea_blend);
+            let weight=mixed*coastal*natural_lod_weight(7u)*(1.-smoothstep(96.,195.,view.viewport.z*EARTH));
+            if weight>0. {
+                let page=landscape_page(ll,7u,true);
+                if page.slot>=0 && page.fade>0. {
+                    let z=landscape_elevation(page,vec2f(0.));
+                    // A dry DEM sample supplies no sea tint. Leave the
+                    // fallback, handed-off pages and shore coverage alone.
+                    let confidence=page.fade*(1.-smoothstep(-6.,0.,z));
+                    let tint=pow(clamp(-z/5100.,0.,1.),.43);
+                    local=marine_ramp(mix(packed_tint,tint,weight*confidence));
+                }
+            }
         }
         if coastal>=1. {
             marine=local;
