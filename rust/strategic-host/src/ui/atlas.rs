@@ -10,16 +10,50 @@ const ROSTER_PAGE: usize = 14;
 
 fn choose(choice: Choice) -> Action { Action::Thematic(Command::Atlas(choice)) }
 
-pub(super) fn selector_rect(ui: &Ui<'_>) -> Rect {
+struct Directory {
+    area: Rect,
+    columns: usize,
+    divider: f32,
+    entries: usize,
+}
+
+fn directory(ui: &Ui<'_>) -> Directory {
     let [w,h] = ui.size.map(|v| v as f32);
-    let width = (w-20.).clamp(300.,416.);
-    ui.formal.hud.floating.bounds(Kind::Atlas,ui.size,[(w-width)*0.5,(h-378.)*0.46,width,378.])
+    let atlas = &ui.thematic.atlas;
+    let root = atlas.root.unwrap_or(ui.mode);
+    let width = (w*0.5-48.).clamp(320.,416.).min(w-20.);
+    let groups = Group::ALL.iter().filter(|g| g.root()==root).count();
+    let columns = if groups>4 && !ui.formal.skin.english() {3} else {2};
+    let divider = 46. + groups.div_ceil(columns) as f32 * 32.;
+    let entries = atlas.section.filter(|g| g.root()==root)
+        .map_or(0, |group| Entry::all().filter(|e| e.group()==group).count());
+    let height = if atlas.picking {378.} else {divider + 76. + entries.div_ceil(2) as f32 * 30.};
+    let layout = &ui.formal.hud.floating;
+    // Keep the category tabs stationary as the list grows below them.
+    let max_rows = match root { Mode::Economic | Mode::Military => 3, _ => 4 };
+    let max_height = if atlas.picking {height} else {divider+76.+max_rows as f32*30.};
+    let mut top = 116f32;
+    if root==Mode::Economic && !atlas.picking && !layout.hidden(Kind::LogisticsLegend) {
+        if let Some([x,y,b,a])=ui.logistics.legend_bounds(&ui.formal,ui.econ_legend) {
+            if x<15.+width && x+b>15. && y<top+max_height && y+a>top {
+                top = y+a+8.;
+            }
+        }
+    }
+    top = top.min(h-max_height-8.);
+    let left = if top+max_height>h-181. {150.} else {15.};
+    let area = layout.bounds(Kind::Atlas,ui.size,[left,top,width,height]);
+    Directory {area,columns,divider,entries}
+}
+
+pub(super) fn selector_rect(ui: &Ui<'_>) -> Rect {
+    directory(ui).area
 }
 
 pub(super) fn legend_rect(ui: &Ui<'_>, sheet: &Sheet) -> Rect {
     let [w,h] = ui.size.map(|v| v as f32);
     let width = (w-54.).clamp(206.,282.);
-    let mut height = 150. + sheet.charted.len().min(PER_PAGE) as f32 * 29.;
+    let mut height = 156. + sheet.charted.len().min(PER_PAGE) as f32 * 29.;
     if sheet.topic.diplomatic() { height+=33.; }
     if sheet.charted.len()>PER_PAGE { height+=33.; }
     ui.formal.hud.floating.bounds(Kind::Legend(ui.mode),ui.size,[w-width-45.,112f32.min(h-height-90.),width,height])
@@ -65,7 +99,8 @@ pub(super) fn selector(ui: &Ui<'_>, m: &mut Mesh, text: &mut Mesh, hits: &mut Ve
     let a = &ui.thematic.atlas;
     let skin = ui.formal.skin;
     let mut c = Controls {ui,m,text,hits};
-    let area @ [x,y,w,_] = selector_rect(ui);
+    let Directory {area,columns,divider,entries} = directory(ui);
+    let [x,y,w,height] = area;
     let x=x+13.;
     let w=w-26.;
     let half=(w-6.)*0.5;
@@ -84,16 +119,20 @@ pub(super) fn selector(ui: &Ui<'_>, m: &mut Mesh, text: &mut Mesh, hits: &mut Ve
     }
     let root=a.root.unwrap_or(ui.mode);
     let (zh,en)=root_label(root);
-    c.header(Kind::Atlas,area,skin.choose(zh,en),Choice::Toggle);
+    let title = format!("{} · {}", skin.choose(zh,en), skin.choose("专题目录","Atlas"));
+    c.header(Kind::Atlas,area,&title,Choice::Toggle);
     let group=a.section.filter(|g|g.root()==root);
-    let mut n:usize=0;
+    let span=(w+6.)/columns as f32;
     for (i,g) in Group::ALL.iter().copied().filter(|g|g.root()==root).enumerate() {
-        c.tab(row(i,50.,36.),g.label(skin.english()),choose(Choice::Section(g)),group==Some(g));
-        n=i+1;
+        let rect=[x+(i%columns) as f32*span,y+44.+(i/columns) as f32*32.,span-6.,28.];
+        c.tab(rect,g.label(skin.english()),choose(Choice::Section(g)),group==Some(g));
     }
-    let top=54.+n.div_ceil(2) as f32*36.;
+    let p=skin1900::palette();
+    let top=y+divider;
     skin1900::rule(c.m,x,top,w);
     if let Some(group)=group {
+        let label=format!("{} · {}",group.label(skin.english()),skin.choose("专题","Layers"));
+        skin.tab_label(c.text,&label,[x,top+3.,w,24.],p.gold);
         for (i,entry) in Entry::all().filter(|e|e.group()==group).enumerate() {
             let active=match entry {
                 Entry::District(t)=>a.selected==Some(t), Entry::Resources=>ui.resources.open,
@@ -102,13 +141,26 @@ pub(super) fn selector(ui: &Ui<'_>, m: &mut Mesh, text: &mut Mesh, hits: &mut Ve
                 Entry::Supply=>ui.mode==Mode::Military && !ui.formal.hud.military_grid,
                 Entry::Deployment=>ui.mode==Mode::Military && ui.formal.hud.military_grid,
             };
-            c.tab(row(i,top+10.,34.),entry.title(skin.english()),Action::Catalog(entry),active);
+            let mut area=row(i,divider+28.,30.);
+            if i+1==entries && entries%2==1 {
+                area[2]=w;
+            }
+            let [left,up,b,h]=area;
+            let hovered=crate::lobby::contains(area,ui.formal.cursor);
+            if active || hovered {
+                skin1900::button_state(c.m,area,active,true,hovered);
+            } else {
+                c.m.rect(left,up,b,h,p.shade);
+                c.m.rect(left,up+h-1.,b,1.,p.line);
+            }
+            skin.tab_label(c.text,entry.title(skin.english()),area,if active {p.gold} else {p.ivory});
+            c.hits.push(Hit {area,action:Action::Catalog(entry)});
         }
     } else {
         skin.tab_label(c.text,skin.choose("选择分类查看专题","Choose a category to see its layers"),
-            [x,top+13.,w,28.],skin1900::palette().muted);
+            [x,top+3.,w,26.],p.muted);
     }
-    c.tab([x,y+334.,w,31.],skin.choose("返回当前主图","Show base map"),Action::Mode(root),false);
+    c.tab([x,y+height-41.,w,28.],skin.choose("返回当前主图","Show base map"),Action::Mode(root),false);
 }
 
 pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
