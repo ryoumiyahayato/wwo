@@ -1018,8 +1018,24 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             width.max(skin.width(label,0)+46.)
         }).clamp(219.,374.);
         let extra=if ui.resource_controls {28.}else{0.};
-        let area=layout.bounds(Kind::Legend(ui.mode),ui.size,
-            [w-width-17.,121.,width,51.+legend.len() as f32*20.+extra]);
+        let height=51.+legend.len() as f32*20.+extra;
+        let left=w-width-17.;
+        let mut top=121_f32;
+        if geographic {
+            // Match sky() in globe.wgsl, including the end of the lunar fade.
+            let radius=1./((ui.camera.mpp/crate::camera::EARTH) as f32);
+            if radius<0.516*h {
+                let [cx,cy]=projection.center.map(|v|v as f32);
+                let (mx,my,r)=(cx+1.26*radius,cy-0.58*radius,0.158*radius);
+                let dx=mx-mx.clamp(left,left+width);
+                let dy=my-my.clamp(top,top+height);
+                let below=(my+r+8.).ceil();
+                if dx*dx+dy*dy<r*r && below+height<=h-98. {
+                    top=below;
+                }
+            }
+        }
+        let area=layout.bounds(Kind::Legend(ui.mode),ui.size,[left,top,width,height]);
         Some((title,legend,area))
     } else {None};
     let mut plates=Mesh::default();
