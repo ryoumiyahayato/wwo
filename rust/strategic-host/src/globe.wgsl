@@ -4624,7 +4624,12 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let grain=ground_field(world*EARTH/mix(max(480.,mpp_ground*9.),720.,detail));
     let paint=detail*(1.-map_theme().realistic);
     let load=clamp(grain*1.65,-1.,1.)*paint;
-    let edge=coverage*(1.+.22*load*(1.-coverage));
+    // A close reach can straddle two pixel rows. Keep both half-covered
+    // rows legible, with paint variation confined to the outer wash.
+    let local_ink=select(0.,near,view.settings.y<.5 && view.map_style.y>.5);
+    let body=smoothstep(.16,.84,coverage);
+    let pressure=mix(.22*load,.24*body+.20*load*(1.-body),local_ink);
+    let edge=coverage*(1.+pressure*(1.-coverage));
     let alpha=stroke.ink.a*edge
         *(1.-smoothstep(.22,.57,water))*(1.-surveyed)*distinct;
     let centre=1.-smoothstep(.08,.74,abs(side));
@@ -4632,6 +4637,18 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let glimmer=centre*(.52+.48*grain+.42*load+curl*(.68+.41*grain));
     var stream=stroke.ink.rgb*(.86+.20*centre)+vec3f(.055,.101,.096)*glimmer
         +vec3f(.023,.092,.119)*regional*centre;
+    if local_ink>0. {
+        // Ground shows through the warmer, low-chroma shoulder. Keep the
+        // cool channel intact even where the broken reflection goes quiet.
+        let wash=smoothstep(-.37,.41,grain);
+        let bank=stroke.ink.rgb*vec3f(1.31,.83,.70)+vec3f(.047,.035,.019)*wash;
+        let channel=stroke.ink.rgb*vec3f(.83,.81,.86)
+            +vec3f(.021,.049,.057)*regional+vec3f(.033,.053,.045)*(wash-.5);
+        let gleam=smoothstep(.03,.44,grain+.10*curl);
+        let light=centre*gleam*(.65+.35*paint);
+        let pigment=mix(bank,channel,body)+vec3f(.097,.114,.096)*light;
+        stream=mix(stream,pigment,local_ink);
+    }
     // Match the local night wash without widening the surveyed stroke.
     if view.road_layer.w!=0u && view.settings.y==1. && view.viewport.z*EARTH<625. {
         let night=1.-smoothstep(-.19,.14,dot(world,sun_world()));
