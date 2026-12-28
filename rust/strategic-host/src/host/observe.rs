@@ -457,11 +457,7 @@ impl Host {
             }
             "hover"=>{self.cursor=[input.x,input.y];self.dirty=true;}
             "click"=>self.click([input.x,input.y]),
-            "wheel"=>{
-                let point=[input.x,input.y];
-                if !self.scroll_population_debug(point,input.steps) && !self.scroll_countries(point,input.steps)
-                    && !self.scroll_resources(point,input.steps) {self.zoom(point,input.steps);}
-            }
+            "wheel"=>self.dispatch_wheel([input.x,input.y],input.steps),
             "drag"=>{
                 self.velocity=[0.;2];
                 // Replaying a movement to PNG is separate from profiling. Captures
