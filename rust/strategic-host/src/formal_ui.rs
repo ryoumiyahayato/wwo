@@ -1598,6 +1598,18 @@ impl Display<'_> {
         let [x,y,w,h] = area;
         let p = palette();
         let preview = slot.preview.as_ref().filter(|_| slot.can_read && !slot.empty);
+        // Translate only the exact system label for this slot, never a custom
+        // name or the composed diagnostic caption.
+        let label=if self.skin.english() && label==slot.name && slot.diagnostic.is_none() {
+            match (slot.slot,label) {
+                (0,"自动存档")=>"Autosave",
+                (1,"手动存档 1")=>"Manual save 1",
+                (2,"手动存档 2")=>"Manual save 2",
+                (3,"手动存档 3")=>"Manual save 3",
+                (4,"手动存档 4")=>"Manual save 4",
+                _=>label,
+            }
+        } else {label};
         if let Some(preview) = preview {
             // Native saves always resume as a player. The header keeps the opening
             // country even when succession has changed the controlled character.
@@ -1614,7 +1626,10 @@ impl Display<'_> {
         }
         let top = y+h+2.;
         if slot.empty || !slot.can_read {
-            self.skin.text(t,&slot.description,0,[x+8.,top],w-16.,p.muted);
+            let description=if slot.empty && slot.description=="空" && slot.diagnostic.is_none() {
+                self.skin.choose("空","Empty")
+            } else {slot.description.as_str()};
+            self.skin.text(t,description,0,[x+8.,top],w-16.,p.muted);
             return;
         }
         let build = preview.and_then(|info|info.build).filter(|&n|n>0)
@@ -2279,10 +2294,29 @@ impl Display<'_> {
                     let color=if cmd.is_some(){p.ivory}else{p.muted};
                     self.button_face(m,a,false,cmd.is_some());
                     if i==3 {m.rect(a[0]+18.,a[1]-5.,a[2]-36.,1.,p.line);}
-                    if i>=3 {
+                    {
                         let (cx,cy)=(a[0]+23.,a[1]+18.);
-                        let ink=if cmd.is_none(){p.line}else if i==3 {p.gold}else{p.danger};
-                        if i==3 {
+                        let ink=if cmd.is_none(){p.line}else if i==4 {p.danger}else{p.gold};
+                        if i<2 {
+                            // Tray with an inward or outward arrow.
+                            m.rect(cx-8.,cy+6.,16.,2.,ink);
+                            for side in [-1.,1.] {
+                                m.rect(cx+side*7.-1.,cy+2.,2.,5.,ink);
+                            }
+                            let dir=if i==0 {1.} else {-1.};
+                            let tip=cy-2.5+dir*5.5;
+                            m.rect(cx-1.,cy-8.,2.,11.,ink);
+                            for side in [-1.,1.] {
+                                m.line([cx,tip],[cx+side*4.5,tip-dir*4.5],2.,ink);
+                            }
+                        } else if i==2 {
+                            arc(m,[cx,cy],5.5,0.,std::f32::consts::TAU,2.,ink);
+                            for tooth in 0..8 {
+                                let (s,c)=(tooth as f32*std::f32::consts::FRAC_PI_4).sin_cos();
+                                m.line([cx+6.*c,cy+6.*s],[cx+9.*c,cy+9.*s],2.5,ink);
+                            }
+                            m.rect(cx-1.,cy-1.,2.,2.,ink);
+                        } else if i==3 {
                             m.line([cx+7.,cy+6.],[cx+7.,cy-2.],2.,ink);
                             m.line([cx+8.,cy-2.],[cx-7.,cy-2.],2.,ink);
                             for dy in [-5.,5.] {m.line([cx-7.,cy-2.],[cx-2.,cy-2.+dy],2.,ink);}
@@ -2291,7 +2325,7 @@ impl Display<'_> {
                             m.line([cx,cy-9.],[cx,cy+1.],2.,ink);
                         }
                     }
-                    let space=if i>=3 {a[2]-72.} else {a[2]-16.};
+                    let space=a[2]-72.;
                     let text_width=self.skin.width(label,0);
                     let scale=(space/(text_width+1.)).min(1.);
                     self.skin.text_scaled(t,label,0,[x+(width-text_width*scale)*0.5,
