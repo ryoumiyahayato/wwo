@@ -4372,16 +4372,19 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
     var core_loss=0.;
     var shoulder=0.;
     if distant>0. {
-        // Follow the stretched front through gaps between billows on
-        // its trailing side. Keep the dry breaks in the larger bank.
         let bank=.59*wide+.42*folded+.32*(wet-.5)+.122*belt+.127*tropics-.137;
         let support=smoothstep(-.17,.23,bank);
         let tail=smoothstep(-.22,.34,curl+.18*belt+.11*wide);
-        let ribbon=smoothstep(.015,.39,folded+.23*wide+.08*billows);
-        shoulder=distant*tail*ribbon*smoothstep(-.27,.035,bank)*(.32+.26*belt+.14*wet);
-        grain=mix(1.,(.24+.76*support)*(1.-.47*tail),distant);
-        spread=distant*(.008+.139*tail-.055*folded);
-        streak=distant*support*(.13+.39*belt+.21*tail);
+        // Trace one flank of the broad moving front, independent of
+        // peaks in the billow field. The sheared folds taper each reach.
+        let flank=wide+.24*curl+.085*folded+.026*billows;
+        let ribbon=smoothstep(-.075-.07*tail,.093,flank)
+            *(1.-smoothstep(.093,.175+.10*tail+.04*rolloff,flank));
+        let reach=smoothstep(-.27,.22,folded+.46*curl+.38*(wet-.5)+.12*belt);
+        shoulder=distant*ribbon*reach*(.53+.19*belt+.12*wet);
+        grain=mix(1.,(.18+.67*support)*(1.-.49*tail),distant);
+        spread=distant*(.006+.089*tail-.046*folded);
+        streak=distant*support*(.09+.26*belt+.13*tail);
         // Concentrate the opaque tops in the wetter, curling folds.
         // Leave the other side as a translucent skirt over the surface.
         let tower=smoothstep(.10,.48,bank+.19*wet+.16*folded-.21*curl);
@@ -4392,9 +4395,12 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
     var veil=smoothstep(-.115-spread,.36+.37*spread,density);
     var cumulus=smoothstep(.06,.51,density+.12*edge*grain);
     veil+=streak*veil*(1.-veil);
-    veil=max(veil,shoulder);
+    veil+=shoulder*(1.-veil);
     cumulus*=1.-core_loss;
     var relief=.56+.45*billows+.31*edge+.25*folded;
+    // Reserve the broken highlights for deep folds. The thinner side
+    // carries one continuous plane of light across successive crests.
+    relief+=distant*(1.-cumulus)*(.15*shoulder-.21*billows-.24*edge);
     let nearby=1.-smoothstep(115.,740.,mpp);
     if nearby>0. && veil+cumulus>.001 {
         // Carry the broad front through the thin veil. A steep cutoff
@@ -4408,7 +4414,7 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
     }
     // Carry the broad, elongated front into the paint pass. The fourth
     // channel changes only the light on existing clouds, never coverage.
-    return vec4f(veil,cumulus,clamp(relief,0.,1.),folded+.52*wide-.34*curl);
+    return vec4f(veil,cumulus,clamp(relief,0.,1.),folded+.52*wide-.34*curl+.31*shoulder);
 }
 
 // Blend after scene geometry so cities, forests and relief inherit one sky.
