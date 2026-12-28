@@ -40,7 +40,8 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         // Separate the long steel roof monitors from the red brick stacks.
         coat=mix(vec3f(1.58,.73,.50),iron*vec3f(.72,.94,1.15),upper);
         coat=mix(coat,vec3f(1.84,.61,.33),stack);
-        reflected=vec3f(.235,.325,.418)*skylight+vec3f(.21,.069,.029)*stack*key;
+        // Follow the key across the pitches, leaving the return in shadow.
+        reflected=vec3f(.245,.351,.448)*upper*(.12+.88*key)+vec3f(.263,.085,.032)*stack*key;
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
         let ore=select(vec3f(.71,.85,.98),vec3f(1.35,.78,.50),code==3.);
@@ -50,7 +51,7 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         // The ochre wheel rims and cross-braces catch light against
         // dark supports. Keep the cool reflection off low coal piles.
         let ochre=clamp(4.*(paint.r-paint.b),0.,1.);
-        let return_light=mix(vec3f(.045,.066,.088),vec3f(.455,.252,.061),ochre);
+        let return_light=mix(vec3f(.014,.022,.030),vec3f(.577,.320,.072),ochre);
         reflected=vec3f(.123,.187,.261)*skylight*(1.-tower)*smoothstep(1.,1.6,height)
             +return_light*tower*(.42+.58*key)+vec3f(.078,.044,.019)*eave;
     } else if code==4. {
@@ -67,8 +68,9 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         light=select(vec3f(.145,.154,.169),vec3f(.12,.086,.049),river)*edge
             +vec3f(.064,.051,.034)*(1.-raised)*roof;
         let rim=select(vec3f(.094,.155,.218),vec3f(.146,.093,.039),river);
-        // Keep the raised boom separate from the low quay deck.
-        reflected=rim*skylight+vec3f(.237,.14,.037)*eave*smoothstep(.4,2.5,height);
+        // Lift the ochre boom but leave its iron stays dark against the quay.
+        let boom=smoothstep(1.6,3.1,height)*clamp(4.*(paint.r-paint.b),0.,1.);
+        reflected=rim*skylight+vec3f(.448,.244,.053)*boom*(.5+.5*key);
     } else if code==6. {
         let bin=mix(wood,vec3f(1.24,1.22,1.06),smoothstep(.14,2.4,height));
         coat=mix(bin,cool_face,upper);

@@ -253,13 +253,20 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
     let uv = corners[index];
     let span=select(vec2f(x.w,z.w),vec2f(select(1.52,.72,x.w== -4.)),origin.w<0. && origin.w!= -2.);
     var offset = (uv.x*x.xyz*span.x + uv.y*z.xyz*span.y)*1.38;
+    var opacity = y.w;
     if origin.w<0. && origin.w!= -2. {
         // Offset the grove shadow down-sun in the ground plane, independent
         // of the randomly rotated cluster axes.
         let east=normalize(vec2f(x.x,z.x));
         offset+=x.xyz*(.58*east.x-.46*east.y)+z.xyz*(.58*east.y+.46*east.x);
+    } else if raw_x.w<= -16. && (raw_z.w==1. || raw_z.w==2.) {
+        // Keep the original contact footprint under steel shops and coal
+        // headframes. Weight its corners away from the same key as the roof.
+        let east=normalize(vec2f(x.x,z.x));
+        let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
+        opacity*=1.19+.64*dot(uv,down);
     }
-    return InstanceOut(vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.),vec4f(uv,0.,y.w),origin.w,0.);
+    return InstanceOut(vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.),vec4f(uv,0.,opacity),origin.w,0.);
 }
 
 @fragment

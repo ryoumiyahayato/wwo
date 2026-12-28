@@ -119,10 +119,10 @@ impl Fittings<'_> {
 
     // Two exposed rings of a faceted pile, mantle or collar. Let the
     // original foot and cap close the profile where it meets the mesh.
-    fn mantle(&mut self, at: Vec3, base: (f32, f32), top: (f32, f32), color: Paint) {
-        let point = |j: usize, (y, r): (f32, f32)| {
+    fn mantle(&mut self, at: Vec3, base: (f32, f32, f32), top: (f32, f32, f32), color: Paint) {
+        let point = |j: usize, (y, rx, rz): (f32, f32, f32)| {
             let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
-            at + vec3(r * c, y, r * s)
+            at + vec3(rx * c, y, rz * s)
         };
         for j in 0..6 {
             self.face(point(j, base), point(j, top), point(j + 1, top), point(j + 1, base), color);
@@ -134,7 +134,7 @@ impl Fittings<'_> {
         // and axle stay visible through the open centre.
         for x in [-0.37, 1.27] {
             for s in [-1., 1.] {
-                self.beam(vec3(x, 1.06, -1. + 0.88 * s), vec3(x, 4.49, -1. + 0.23 * s), 0.38, IRON);
+                self.beam(vec3(x, 1.06, -1. + 0.88 * s), vec3(x, 4.49, -1. + 0.23 * s), 0.54, IRON);
             }
         }
         for x in [-0.35, 1.25] {
@@ -144,10 +144,10 @@ impl Fittings<'_> {
             };
             for j in 0..8 {
                 let edge = |dx, r| [rim(j, dx, r), rim(j + 1, dx, r)];
-                let [a, b] = edge(-0.22, 0.85);
-                let [c, d] = edge(0.22, 0.85);
-                let [e, f] = edge(-0.22, 0.50);
-                let [g, h] = edge(0.22, 0.50);
+                let [a, b] = edge(-0.34, 0.85);
+                let [c, d] = edge(0.34, 0.85);
+                let [e, f] = edge(-0.34, 0.44);
+                let [g, h] = edge(0.34, 0.44);
                 self.face(a, b, d, c, OCHRE);
                 self.face(a, e, f, b, STEEL);
                 self.face(c, d, h, g, STEEL);
@@ -156,8 +156,9 @@ impl Fittings<'_> {
         }
         for (x, z, r, h) in [(-0.76, 2.46, 1.33, 1.37), (1.94, 1.48, 1.21, 1.11)] {
             let at = vec3(x, 0., z);
-            self.mantle(at, (0.2 * h, 0.84 * r), (0.73 * h, 0.69 * r), COAL);
-            self.mantle(at, (0.73 * h, 0.69 * r), (0.97 * h, 0.03 * r), IRON);
+            let ring = |y: f32, k: f32| (y * h, k * r, k * r);
+            self.mantle(at, ring(0.2, 0.84), ring(0.73, 0.69), COAL);
+            self.mantle(at, ring(0.73, 0.69), ring(0.97, 0.03), IRON);
         }
     }
 
@@ -178,17 +179,29 @@ impl Fittings<'_> {
     }
 
     fn mill(&mut self) {
-        // Raised roof monitors over the three existing parallel bays.
-        for (x, paint) in [(-2.49, STEEL), (-0.60, IRON), (1.29, STEEL)] {
-            self.beam(vec3(x, 3.03, -1.18), vec3(x, 3.03, 2.55), 0.72, paint);
+        // Two pitches and a narrow ridge on each existing roof monitor.
+        // The underside is buried in the shed.
+        let run = vec3(0., 0., 3.73);
+        for x in [-2.49, -0.60, 1.29] {
+            let a = vec3(x - 0.78, 2.80, -1.18);
+            let b = vec3(x - 0.16, 3.59, -1.18);
+            let c = vec3(x + 0.16, 3.59, -1.18);
+            let d = vec3(x + 0.78, 2.80, -1.18);
+            self.face(a, a + run, b + run, b, STEEL);
+            self.face(b, b + run, c + run, c, STEEL);
+            self.face(c, c + run, d + run, d, IRON);
+            self.face(a, b, c, d, BRICK);
+            self.face(d + run, c + run, b + run, a + run, BRICK);
         }
         // Widen the courses at both stack shoulders, below the actual
-        // chimney caps. Keep the original openings and unequal heights.
+        // chimney caps. The rear course already reaches the lot edge in Z.
         for (x, h) in [(-1.85, 5.86), (0.1, 6.67)] {
             let at = vec3(x, 0., -2.73);
-            self.mantle(at, (1.4, 0.44), (h - 0.95, 0.59), BRICK);
-            self.mantle(at, (h - 0.95, 0.59), (h - 0.48, 0.61), OCHRE);
-            self.mantle(at, (h - 0.48, 0.61), (h - 0.12, 0.37), STEEL);
+            let shoulder = (h - 1.05, 0.76, 0.59);
+            let collar = (h - 0.48, 0.79, 0.61);
+            self.mantle(at, (1.4, 0.57, 0.44), shoulder, BRICK);
+            self.mantle(at, shoulder, collar, OCHRE);
+            self.mantle(at, collar, (h - 0.12, 0.37, 0.37), STEEL);
         }
     }
 
@@ -199,21 +212,21 @@ impl Fittings<'_> {
             0.83 - 0.97030 * x + 0.24192 * z);
         for s in [-1., 1.] {
             let tip = boom(s * 0.13, 2.58, 3.19);
-            self.beam(boom(s * 0.54, 0.44, 0.29), tip, 0.38, OCHRE);
-            self.beam(boom(s * 0.54, 1.45, -0.92), tip, 0.17, IRON);
+            self.beam(boom(s * 0.54, 0.44, 0.29), tip, 0.49, OCHRE);
+            self.beam(boom(s * 0.54, 1.45, -0.92), tip, 0.29, IRON);
             for t in [-1., 1.] {
                 self.beam(vec3(1.05 + s * 0.94, 1., 0.83 + t * 0.86),
-                    vec3(1.05 + s * 0.59, 2.56, 0.83 + t * 0.6), 0.4, STEEL);
+                    vec3(1.05 + s * 0.59, 2.56, 0.83 + t * 0.6), 0.50, STEEL);
             }
         }
     }
 
     fn wharf(&mut self) {
         let tip = vec3(3.42, 3.40, 0.39);
-        self.beam(vec3(1.08, 0.71, -0.41), vec3(1.08, 3.59, -0.41), 0.42, WOOD);
-        self.beam(vec3(1.08, 2.55, -0.4), tip, 0.39, OCHRE);
-        self.beam(vec3(1.08, 3.51, -0.4), tip, 0.17, IRON);
-        self.beam(vec3(3.42, 1.44, 0.39), tip, 0.16, IRON);
+        self.beam(vec3(1.08, 0.71, -0.41), vec3(1.08, 3.59, -0.41), 0.56, WOOD);
+        self.beam(vec3(1.08, 2.55, -0.4), tip, 0.46, OCHRE);
+        self.beam(vec3(1.08, 3.51, -0.4), tip, 0.20, IRON);
+        self.beam(vec3(3.42, 1.44, 0.39), tip, 0.24, IRON);
     }
 }
 

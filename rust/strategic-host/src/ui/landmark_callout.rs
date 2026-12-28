@@ -1,5 +1,6 @@
 //! Label the visible monument at its projected bounds, outside the masonry.
 use super::{Mesh, intersects};
+use crate::cold_scene::SiteKind;
 use crate::formal_ui::Skin;
 
 pub(super) fn draw(
@@ -12,7 +13,7 @@ pub(super) fn draw(
     plates: &mut Mesh,
     text: &mut Mesh,
 ) -> Option<[f32; 4]> {
-    callout(skin,name,size,anchor,selected,occupied,None,plates,text).map(|(area,_)| area)
+    callout(skin,name,size,anchor,selected,occupied,None,plates,text).map(|(area,_,_)| area)
 }
 
 pub(super) fn sites(
@@ -24,7 +25,7 @@ pub(super) fn sites(
     plates: &mut Mesh,
     text: &mut Mesh,
 ) {
-    use crate::cold_scene::SiteKind::*;
+    use SiteKind::*;
     // All projected sites, including the ones without room for a caption,
     // obstruct later lettering. Keep these reservations local to this pass.
     let base = occupied.len();
@@ -39,6 +40,7 @@ pub(super) fn sites(
         candidates.push((score,kind,area));
     }
     candidates.sort_by(|a,b| b.0.total_cmp(&a.0));
+    let mut marks = [None; 4];
     let mut count = 0;
     for (_,kind,anchor) in candidates {
         let name = match kind {
@@ -52,10 +54,103 @@ pub(super) fn sites(
             Estate => skin.choose("庄园示意","Estate (typical)"),
             Sawmill => skin.choose("锯木厂示意","Sawmill (typical)"),
         };
-        if let Some((area,line)) = callout(skin,name,size,anchor,false,occupied,Some(badges),plates,text) {
+        if let Some((area,line,space)) = callout(skin,name,size,anchor,false,occupied,Some(badges),plates,text) {
             occupied.extend([area,line]);
+            marks[count] = space.map(|extra| (kind,extra,extra[0] > area[0]));
             count += 1;
-            if count == 4 { break; }
+            if count == marks.len() { break; }
+        }
+    }
+    // Fit the ornament last. It cannot displace even the lowest-ranked
+    // caption or shorten a "typical" designation. Keep the original 2px
+    // clearance on the new outer edge, opposite the leader.
+    let palette = crate::skin1900::palette();
+    for (kind, extension @ [left,y,w,h], right) in marks.into_iter().flatten() {
+        if occupied.iter().any(|&old| intersects(extension,old)) { continue; }
+        occupied.push(extension);
+        let edge = left + if right { -2. } else { 2. };
+        plates.rect(edge,y+2.,w,h-4.,palette.face);
+        site_mark(plates,kind,[edge.round()+3.,y+5.],palette);
+    }
+}
+
+// Fifteen-pixel silhouettes printed in the same two inks as the lettering
+// and rule. The marks encode the existing asset type, never production.
+fn site_mark(m: &mut Mesh, kind: SiteKind, [x,y]: [f32;2], palette: crate::skin1900::Palette) {
+    use SiteKind::*;
+    let gold = palette.gold;
+    let light = palette.ivory;
+    let dark = palette.shade;
+    let p = |u: f32, v: f32| [x+u,y+v];
+    match kind {
+        Steel => {
+            m.rect(x+1.,y+1.,3.,12.,gold);
+            m.rect(x+1.,y+9.,13.,5.,gold);
+            for u in [4.,9.] {
+                m.shape(&[p(u,9.),p(u+5.,5.),p(u+5.,9.)],light);
+            }
+            for u in [3.,7.,11.] { m.rect(x+u,y+10.,2.,2.,dark); }
+        }
+        Coal => {
+            m.shape(&[p(2.,6.),p(6.,2.),p(10.,2.),p(13.,6.)],light);
+            m.shape(&[p(0.,6.),p(15.,6.),p(13.,11.),p(2.,11.)],gold);
+            m.rect(x+2.,y+6.,11.,1.,dark);
+            for u in [3.,10.] { m.rect(x+u,y+12.,2.,2.,light); }
+        }
+        Oil => {
+            m.line(p(2.,14.),p(7.,1.),2.,gold);
+            m.line(p(13.,14.),p(8.,1.),2.,gold);
+            m.rect(x+5.,y+1.,5.,2.,light);
+            m.rect(x+4.,y+6.,7.,2.,light);
+            m.rect(x+2.,y+10.,11.,2.,gold);
+        }
+        Iron => {
+            m.line(p(2.,14.),p(11.,3.),2.5,gold);
+            m.shape(&[p(3.,1.),p(10.,2.),p(14.,6.),p(15.,11.)],light);
+            m.shape(&[p(8.,14.),p(11.,10.),p(15.,14.)],gold);
+        }
+        Port => {
+            m.rect(x+6.,y,3.,3.,light);
+            m.rect(x+6.,y+3.,3.,10.,gold);
+            m.rect(x+3.,y+4.,9.,2.,light);
+            for s in [-1.,1.] {
+                m.line(p(7.5,13.),p(7.5+6.*s,9.),2.,gold);
+                m.shape(&[p(7.5+7.*s,7.),p(7.5+7.*s,11.),p(7.5+3.*s,9.)],gold);
+            }
+        }
+        Wharf => {
+            m.rect(x+2.,y+2.,3.,10.,gold);
+            m.line(p(4.,7.),p(13.,2.),2.,gold);
+            m.rect(x+2.,y+1.,12.,2.,light);
+            m.rect(x+12.,y+3.,2.,7.,light);
+            m.rect(x+9.,y+8.,4.,2.,gold);
+            m.rect(x+9.,y+6.,2.,2.,gold);
+            m.rect(x,y+12.,15.,2.,light);
+        }
+        Grain => {
+            m.rect(x+7.,y+3.,1.5,12.,gold);
+            m.shape(&[p(5.5,3.),p(7.5,0.),p(9.5,3.),p(7.5,6.)],light);
+            for v in [3.,7.] {
+                for s in [-1.,1.] {
+                    m.line(p(7.5+5.*s,v),p(7.5+1.5*s,v+3.5),2.6,gold);
+                }
+            }
+        }
+        Estate => {
+            m.shape(&[p(0.,8.),p(5.,3.),p(10.,8.)],gold);
+            m.rect(x+1.,y+8.,8.,6.,light);
+            m.rect(x+4.,y+10.,2.,4.,dark);
+            m.rect(x+12.,y+6.,1.5,8.,gold);
+            m.shape(&[p(10.,6.),p(12.5,0.),p(15.,6.),p(12.5,10.)],gold);
+        }
+        Sawmill => {
+            m.shape(&[p(0.,2.),p(12.,2.),p(12.,6.),p(0.,4.)],light);
+            m.rect(x+12.,y+1.,3.,6.,gold);
+            for u in [3.,7.,11.] {
+                m.shape(&[p(u-2.,4.),p(u,8.),p(u+1.,4.)],light);
+            }
+            m.rect(x+1.,y+10.,13.,4.,gold);
+            m.rect(x+3.,y+10.,1.,4.,dark);
         }
     }
 }
@@ -70,7 +165,7 @@ fn callout(
     badges: Option<&[crate::compact::Vertex]>,
     plates: &mut Mesh,
     text: &mut Mesh,
-) -> Option<([f32; 4], [f32; 4])> {
+) -> Option<([f32; 4], [f32; 4], Option<[f32; 4]>)> {
     if name.is_empty() { return None; }
     let palette = crate::skin1900::palette();
     let span = skin.width(name, 0);
@@ -97,15 +192,22 @@ fn callout(
         let to = [if right { at[0] } else { at[0]+wide }, elbow[1]];
         let line = [from[0].min(to[0])-2.,from[1].min(to[1])-2.,
             (from[0]-to[0]).abs()+4.,(from[1]-to[1]).abs()+4.];
+        let mut space = None;
         if let Some(points) = badges {
             if occupied.iter().any(|&old| old != [x,y,w,h] && intersects(line,old)) { continue; }
+            let left = if right { area[0]+area[2] } else { area[0]-21. };
+            let extension = [left,area[1],21.,area[3]];
+            let mut fits = left >= 0. && left+21. <= width;
             // Use only the ink already present in the public overview. The
-            // mineral badge can be displaced from the actual model.
+            // mineral badge can be displaced from the actual model. Test
+            // the optional end piece in the same pass as the lettering.
             if points.iter().any(|v| {
                 let [u,v] = v.position;
                 let ink = [u-2.,v-2.,4.,4.];
+                fits = fits && !intersects(ink,extension);
                 intersects(ink,area) || intersects(ink,line)
             }) { continue; }
+            space = fits.then_some(extension);
         }
         for (stroke, color) in [(3., backing), (1.25, palette.gold)] {
             plates.line(from, elbow, stroke, color);
@@ -115,7 +217,7 @@ fn callout(
         plates.rect(to[0]-if right { 0. } else { 2. }, at[1], 2., high, palette.gold);
         if selected { plates.rect(at[0], at[1]+high-1., wide, 1., palette.gold); }
         skin.text(text, name, 0, [at[0]+if right { 8. } else { 5. }, at[1]+3.], span+1., palette.ivory);
-        return Some((area,line));
+        return Some((area,line,space));
     }
     None
 }
