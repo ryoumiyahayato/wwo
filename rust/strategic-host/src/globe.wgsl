@@ -4901,13 +4901,15 @@ struct RiverStroke {
     @location(0) ink:vec4f,
     @location(1) side:f32,
     @location(2) joint:vec3f,
+    @location(3) runs:vec2f,
 }
 
 @vertex fn river_stroke(@location(0) pixel:vec2f,@location(1) ink:vec4f,@location(2) uv:vec2f) -> RiverStroke {
     let clip=pixel/view.viewport.xy*vec2f(2.,-2.)+vec2f(-1.,1.);
     // Only projected close and regional river quads carry a signed end marker.
     let joint=select(vec3f(0.),select(vec3f(0.,uv.y+2.,0.),vec3f(1.,0.,uv.y-2.),uv.y>0.),abs(uv.y)>1.);
-    return RiverStroke(vec4f(clip,0.,1.),ink,uv.x,joint);
+    let runs=vec2f(1.-joint.x,joint.x)*(abs(uv.x)-1.);
+    return RiverStroke(vec4f(clip,0.,1.),ink,sign(uv.x),joint,runs);
 }
 
 fn river_coordinates(xy:vec2f,r:f32) -> vec2f {
@@ -5182,26 +5184,41 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     if elbow!=0. && run<10. && view.settings.y<.5 && view.map_style.y>.5 {
         let tangent=select(elbow,sign(elbow)*(abs(elbow)-.91)*25.,abs(elbow)>.90);
         let slope=tangent*length(pixel_gradient);
-        // Subtract both original caps. End the two Hermite shoulders
-        // before the middle of a short reach, each with zero final slope.
-        let leg=clamp(.48*(length_px-.64),.01,10.);
-        let u=1.-min(1.,run/leg);
-        let offset=-slope*signed_run*u*u;
-        // Unit derivative at the anchor, bounded by .60 half-widths.
-        // Regional ink fades independently of the close water search.
         let fade=1.-smoothstep(225.,280.,mpp_ground);
-        let bound=inverseSqrt(1.+offset*offset/.36);
-        let shift=fade*offset*bound;
+        let shared_leg=select(stroke.runs.x,stroke.runs.y,end)/max(.5,1.-t);
+        var shift=0.;
+        var rate=0.;
+        if shared_leg>0. {
+            // Two parabolas meet on the inside bisector. At distance
+            // k*tangent^2 along either leg, their offset is k*tangent
+            // pixels and their common tangent bisects the source turn.
+            // Both flatten into the original leg at the shared run.
+            let k=shared_leg/(2.+tangent*tangent);
+            let u=clamp((shared_leg-signed_run)/(2.*k),0.,1.);
+            let peak=slope*k;
+            // Continue into the existing cap with the same derivative,
+            // saturating below .60 half-widths even at steep turns.
+            let tail=slope*max(0.,k*tangent*tangent-signed_run);
+            let bound=1./(1.+abs(tail)/max(.01,.60-abs(peak)));
+            shift=fade*(peak*u*u+tail*bound);
+            rate=-fade*slope*u*bound*bound;
+        } else {
+            // Keep the original through-point stroke at reach boundaries.
+            let leg=clamp(.48*(length_px-.64),.01,10.);
+            let u=1.-min(1.,run/leg);
+            let offset=-slope*signed_run*u*u;
+            let bound=inverseSqrt(1.+offset*offset/.36);
+            shift=fade*offset*bound;
+            rate=-fade*slope*u*(3.*u-2.)*bound*bound*bound;
+        }
         curl=abs(shift);
         // Split the same ink band at the bent centre. The two half-widths
         // sum to two, keeping the integrated opacity through the turn.
         let delta=stroke.side-shift;
         let half_band=select(1.+shift,1.-shift,delta>=0.);
         side=delta/half_band;
-        // Differentiate the existing Hermite stroke inside the same quad.
-        // The cap has u=1. The shoulder reaches zero slope at u=0.
-        // Its two feather widths vary oppositely around the common point.
-        let rate=-fade*slope*u*(3.*u-2.)*bound*bound*bound;
+        // Filter the curved stroke inside the same quad. Its two feather
+        // widths vary oppositely around the common point.
         let along=along_gradient*select(length_px,-length_px,end);
         ink_gradient=(pixel_gradient-along*(rate*(1.-abs(side))))/half_band;
     }

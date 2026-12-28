@@ -1023,6 +1023,9 @@ type Segment = [[f32; 3]; 2];
 struct ReachCell {
     normal: V3,
     segments: Vec<Segment>,
+    // One bit per segment. Check adjacency before cell grouping and f32
+    // projection can make unrelated records appear to share an endpoint.
+    continues: Vec<u64>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1048,7 +1051,8 @@ impl Rivers {
             .strip_prefix(b"WWORIV01")
             .filter(|bytes| bytes.len() % 20 == 0)
             .ok_or_else(|| io::Error::other("河流中心线格式不匹配"))?;
-        let mut cells = vec![Vec::new(); COLUMNS * ROWS];
+        let mut cells = vec![(Vec::new(), Vec::<u64>::new()); COLUMNS * ROWS];
+        let mut previous = None;
         for (index, bytes) in geometry.chunks_exact(20).enumerate() {
             let coordinate = |offset| {
                 f64::from(f32::from_le_bytes(
@@ -1074,19 +1078,30 @@ impl Rivers {
             let lat = (from[1] + to[1]) * 0.5;
             let x = ((lon + 180.).rem_euclid(360.) / CELL) as usize;
             let y = (((lat + 90.) / CELL) as usize).min(ROWS - 1);
-            cells[y * COLUMNS + x]
-                .push([from, to].map(|ll| frame(ll)[2].map(|component| component as f32)));
+            let slot = y * COLUMNS + x;
+            let reach = u32::from_le_bytes(bytes[..4].try_into().unwrap());
+            let (segments, continues) = &mut cells[slot];
+            let i = segments.len();
+            if i % 64 == 0 {
+                continues.push(0);
+            }
+            if reach != 0 && previous == Some((slot, reach, from)) {
+                continues[i / 64] |= 1u64 << (i % 64);
+            }
+            previous = Some((slot, reach, to));
+            segments.push([from, to].map(|ll| frame(ll)[2].map(|component| component as f32)));
         }
         let cells = cells
             .into_iter()
             .enumerate()
-            .filter(|(_, segments)| !segments.is_empty())
-            .map(|(index, segments)| {
+            .filter(|(_, (segments, _))| !segments.is_empty())
+            .map(|(index, (segments, continues))| {
                 let lon = (index % COLUMNS) as f64 * CELL - 180. + CELL * 0.5;
                 let lat = (index / COLUMNS) as f64 * CELL - 90. + CELL * 0.5;
                 ReachCell {
                     normal: frame([lon, lat])[2],
                     segments,
+                    continues,
                 }
             })
             .collect();
@@ -1249,6 +1264,13 @@ impl Rivers {
                             // visible branches have contributed their ends.
                             self.mesh.vertices[start].uv[1] = (joint + 1) as f32;
                             self.mesh.vertices[start + 3].uv[1] = turn as f32;
+                            if cell.continues[index / 64] & (1u64 << (index % 64)) != 0 {
+                                // Both legs must agree on the same tangent run.
+                                // Limit its inner offset to .44 half-widths.
+                                let limit = 0.22 * f64::from(width) * (2. + tangent * tangent);
+                                let run = (0.47 * len.min(length)).min(4.8).min(limit / tangent.abs());
+                                self.mesh.vertices[start].uv[0] = 1. + run as f32;
+                            }
                         }
                     }
                 }
@@ -1269,6 +1291,14 @@ impl Rivers {
                     turn = vertices[start + 3].uv[1];
                     vertices[start - 3].uv[1] = 2. + turn;
                     vertices[start - 2].uv[1] = 2. + turn;
+                    // The sign is the original side, the excess magnitude
+                    // carries the common run. No extra geometry or cap.
+                    let side = vertices[start].uv[0];
+                    vertices[start - 3].uv[0] = side;
+                    vertices[start - 2].uv[0] = -side;
+                    vertices[start + 3].uv[0] = -side;
+                } else {
+                    vertices[start].uv[0] = 1.;
                 }
                 vertices[start].uv[1] = -2. + turn;
                 vertices[start + 3].uv[1] = -2. + turn;
