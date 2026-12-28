@@ -42,11 +42,18 @@ impl Key {
                     rows.push((Line(ink), skin.choose(zh, en).to_owned()));
                 }
                 if let Some(km) = ui.formal.military_grid_km {
+                    // Explain the near EdgeV2 site's 5/25 km transition
+                    // without deriving a new size from the selection.
+                    let local_grid = ui.camera.mpp < 180. && matches!(km, 5 | 25)
+                        && ui.formal.written_world.is_some_and(|world|
+                            world.military_grid_topology() == wwo_map_lab::military_grid::GridTopology::EdgeV2);
                     // globe.wgsl uses the same pigment for the grid and hover.
-                    let grid = if matches!(ui.caption_cell, Some((_, true))) {
-                        skin.choose("当前格网 · 悬停中", "Grid · hovering")
-                    } else {
-                        skin.choose("当前格网及悬停", "Grid and hover")
+                    let hovering = matches!(ui.caption_cell, Some((_, true)));
+                    let grid = match (local_grid, hovering) {
+                        (true, true) => skin.choose("悬停 · 格距因地而异", "Hover · grid varies by area"),
+                        (true, false) => skin.choose("格距随位置变化", "Grid size varies by location"),
+                        (false, true) => skin.choose("当前格网 · 悬停中", "Grid · hovering"),
+                        (false, false) => skin.choose("当前格网及悬停", "Grid and hover"),
                     };
                     let selected = match ui.caption_cell {
                         Some((cell, false)) => format!("{} · {} km",
