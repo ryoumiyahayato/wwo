@@ -122,7 +122,14 @@ fn solar_ground(ink:vec3f, normal:vec3f, water:f32)->vec3f {
     // Keep the night sea cooler than land under the shared sky wash.
     let day=smoothstep(-.19,.14,incidence);
     let sea=mix(vec3f(.55,.77,1.04),vec3f(.89,1.045,1.085),day);
-    let land=mix(vec3f(.91,1.03,1.17),vec3f(.982,.99,1.01),day);
+    var land=mix(vec3f(.91,1.03,1.17),vec3f(.982,.99,1.01),day);
+    if view.settings.w>.5 && view.map_style.y>.5 && water<=0. {
+        // Broad daylight on the sphere only. Retain the source page's
+        // local contrasts and leave the night wash to the atmosphere.
+        let facing=smoothstep(.04,.92,normal.z);
+        let light=smoothstep(.03,.87,incidence);
+        land*=1.+day*(.106*light+.079*facing-.143);
+    }
     return lit*mix(vec3f(1.),mix(land,sea,water),distant);
 }
 
@@ -1424,10 +1431,10 @@ fn marine_ramp(shade:f32) -> vec3f {
 }
 
 fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pixel:vec2f,
-                 ground_ice:ptr<function,f32>) -> vec4f {
+                 ground_ice:ptr<function,f32>, lake_pixel:bool) -> vec4f {
     if view.water_clock==0u || view.chart_origin.w>.5 {return base;}
     let zoom=geographic_water_weight();
-    if shore.sample==0u && overview_lake(ll) {return lake_ground(base);}
+    if lake_pixel {return lake_ground(base);}
     if zoom<=0. {return base;}
     let area=shore.basin;
     let w=water_weight(shore.sample);
@@ -1994,7 +2001,7 @@ fn chart_coastal_water(ll:vec2f, world:vec3f, normal:vec3f, pixel:vec2f, shore:S
     return coastal_pigment(color,profile,1.-smoothstep(.91355,.99452,abs(world.y)),map_theme().realistic,wm.fetch,0.);
 }
 
-fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f32, coverage:f32, mpp:f32, shore:Shore) -> vec3f {
+fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mask:f32, coverage:f32, mpp:f32, shore:Shore) -> vec3f {
     if coverage <= .04 { return color; }
     let theme = map_theme();
     let ice_color = smoothstep(.47,.68,min(color.r,color.g));
@@ -2021,11 +2028,12 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
     var base = color;
     let wet=smoothstep(.22,.92,coverage);
     let distant=oil_s(820.,11800.,mpp);
+    var basin_flow=0.;
     if distant>0. {
-        let current=ground_field(world*vec3f(7.,14.,7.));
+        basin_flow=ground_field(world*vec3f(7.,14.,7.));
         let belt=1.-smoothstep(13.,63.,abs_lat);
         let basin=mix(vec3f(.071,.198,.287),vec3f(.046,.272,.346),belt)
-            +vec3f(.041,.108,.134)*current;
+            +vec3f(.041,.108,.134)*basin_flow;
         base=mix(base,basin,distant*.51*wet*(1.-ice));
     }
     // Reuse the swell's bank samples for the painted highlights too.
@@ -2036,15 +2044,27 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
     let openness = clamp(wm.fetch * .82 + wm.sea_blend * .18, 0., 1.);
     if theme.realistic<.5 && wet>.001 {
         let mark=oil_mark(world,vec2f(0.),mpp,vec3f(0.,0.,1.));
-        let current=ground_field(world.yzx*(EARTH/16700.));
-        let rip=ground_field(world.zxy*(EARTH/2830.)+current*.69)*(1.-smoothstep(330.,1480.,mpp));
+        // In orbit a single pixel can exceed the 16.7 km ripple field.
+        // Let several strokes share the same broad load and direction.
+        let sea=view.settings.y<.5 && lake_mask==0. && (shore.sample==0u || (shore.sample&3u)==2u);
+        let orbit=select(0.,smoothstep(4000.,11000.,mpp)*smoothstep(.90,1.,coverage)
+            *(1.-smoothstep(0.,.01,ice)),sea);
+        var current=basin_flow;
+        if orbit<1. {
+            current=mix(ground_field(world.yzx*(EARTH/16700.)),basin_flow,orbit);
+        }
+        var rip=0.;
+        if mpp<1480. {
+            rip=ground_field(world.zxy*(EARTH/2830.)+current*.69)*(1.-smoothstep(330.,1480.,mpp));
+        }
         let broken=dot(mark.ridge,vec2f(-.34+.71*current+.62*rip,.91-.28*rip));
         let close_water=1.-smoothstep(92.,420.,mpp);
         // Break the raised edge with the stroke's own paint load. A
         // continuous high ridge on each side reads as parallel scratches.
         let charged=smoothstep(-.26,.34,mark.stroke+.58*rip-.31*current);
         let crest=smoothstep(.32-.08*close_water,.67,broken+.35*mark.stroke+.15*rip)*charged;
-        let marine=mark.stroke*vec3f(.057,.089,.093)+broken*vec3f(.031,.042,.051)
+        let lip=broken*mix(1.,select(.18,.56,broken>0.),orbit);
+        let marine=mark.stroke*vec3f(.057,.089,.093)+lip*vec3f(.031,.042,.051)
             +crest*vec3f(.092,.146,.139);
         let run=smoothstep(-.12,.47,current+.51*rip);
         let gust=.058+(.29+.65*run)*smoothstep(.04,.59,rip+.61*current)+.08*crest;
@@ -2052,7 +2072,9 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, depth:f3
         let load=(gust+close_water*(.041+.12*run))*shelter*(.50+.68*charged);
         let glaze=vec3f(.021,.085,.076)*current+vec3f(.014,.038,.031)*rip;
         let resolved=1.-smoothstep(1880.,6950.,mpp);
-        base+=(marine*mix(.58,load,resolved)+glaze*(1.-distant)*resolved)*(1.-ice)*wet*oil_overlay_gain(mpp);
+        let group=smoothstep(-.16,.42,basin_flow+.21*mark.stroke);
+        let broad_load=mix(.58,.095+.45*group,orbit);
+        base+=(marine*mix(broad_load,load,resolved)+glaze*(1.-distant)*resolved)*(1.-ice)*wet*oil_overlay_gain(mpp);
     }
     if ice > .01 {
         var ice_pigment=vec3f(.68,.78,.82);
@@ -3096,17 +3118,21 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
 struct NaturalGround {
     terrain: vec4f,
     shelf: f32,
+    lake_mask: f32,
 };
 
 fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> NaturalGround {
     var shelf=0.;
-    let terrain=water_surface(ll,shore,natural_surface(ll),under,0.,pixel,&shelf);
+    // Share the existing overview lookup with the distant water paint.
+    let lake_pixel=shore.sample==0u && overview_lake(ll);
+    let terrain=water_surface(ll,shore,natural_surface(ll),under,0.,pixel,&shelf,lake_pixel);
+    let lake_mask=select(0.,1.,lake_pixel);
     let mpp=view.viewport.z*EARTH;
     if view.close_sample.x>0. && mpp<LAND_DETAIL_MPP {
         let foreshortening=mix(max(.25,dot(world,view.chart_forward.xyz)),1.,view.viewport.w);
-        return NaturalGround(close_terrain(ll,mpp/(foreshortening*max(.3,view.chart_origin.z)),terrain),shelf);
+        return NaturalGround(close_terrain(ll,mpp/(foreshortening*max(.3,view.chart_origin.z)),terrain),shelf,lake_mask);
     }
-    return NaturalGround(terrain,shelf);
+    return NaturalGround(terrain,shelf,lake_mask);
 }
 
 fn lit_surface(rgb:vec3f,world:vec3f,normal:vec3f,water:f32,lighting:f32,mpp:f32) -> vec3f {
@@ -3220,7 +3246,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             color=district_ground(color,ll,normal_world,terrain.a,base_mpp);
             if view.chart_origin.w <= .5 {
                 color=land_pigment(color,normal_world,terrain.a,base_mpp);
-                color=natural_water_color(color,ll,normal_world,pixel,0.,terrain.a,base_mpp,shore);
+                color=natural_water_color(color,ll,normal_world,pixel,ground.lake_mask,terrain.a,base_mpp,shore);
             }
             relief_light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
         }
@@ -3941,7 +3967,10 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
     let drift=vec3f(.097,.052,-.064)*days;
     let wide=ground_field(advected*5.8+drift);
     let curl=ground_field(advected.zxy*9.7+drift.yzx+wide*.93);
-    let front=advected*vec3f(12.,21.,12.)+vec3f(curl,wide,curl-wide)*.94+drift;
+    // Let long reaches of a front run straight between tighter folds.
+    // Keep its motion and the near field in the original moving frame.
+    let bend=mix(.94,.38+.49*smoothstep(-.32,.40,wide+.19*belt),distant);
+    let front=advected*vec3f(12.,21.,12.)+vec3f(curl,wide,curl-wide)*bend+drift;
     let folded=ground_field(front);
     // Vary the direction of orbital wisps across each front. Offsetting
     // all three axes by the same curl repeats parallel hooks down a bank.
@@ -4071,15 +4100,16 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
             // follows the same sheared front as the moving weather field.
             let bank=smoothstep(-.35,.37,weather.w);
             let thick=smoothstep(.07,.91,weather.y);
-            let height=clamp(.55*weather.z+.27*bank+.18*thick,0.,1.);
-            let fold=smoothstep(.045,.28,weather.w)*(1.-smoothstep(.28,.51,weather.w));
+            let height=clamp(.51*weather.z+.19*bank+.30*thick,0.,1.);
+            let fold=smoothstep(-.03,.31,weather.w)*(1.-smoothstep(.31,.64,weather.w))
+                *thick*weather.z;
             // Low sunlight reaches the crowns before the lower folds.
             let high_sun=smoothstep(.0,.55,incidence);
             let under=mix(vec3f(.054,.11,.203),vec3f(.408,.535,.659),day*(.57+.43*high_sun));
             let top=mix(vec3f(.171,.273,.415),vec3f(.921,.932,.916),day*(.72+.28*high_sun));
-            let body=mix(under,top,smoothstep(.08,.92,height));
-            let rim=(.36+.64*height)*(.65+.35*thick)+.16*fold;
-            let light=body+vec3f(.046,.038,.026)*fold*day
+            let body=mix(under,top,smoothstep(.14,.96,height));
+            let rim=(.36+.64*height)*(.65+.35*thick)+.11*fold;
+            let light=body+vec3f(.034,.029,.021)*fold*day
                 +vec3f(.342,.149,.038)*dusk*rim;
             let peak=max(light.r,max(light.g,light.b));
             let excess=max(0.,peak-.766);
@@ -4462,7 +4492,7 @@ fn ground_pixel(p:vec4f) -> vec4f {
     let district=district_ground(surface,ll,world,terrain.a,mpp);
     var pigment=land_pigment(district,world,terrain.a,mpp);
     if view.chart_north.w>.5 {
-        pigment=natural_water_color(pigment,ll,world,p.xy,0.,terrain.a,mpp,shore);
+        pigment=natural_water_color(pigment,ll,world,p.xy,ground.lake_mask,terrain.a,mpp,shore);
         if view.chart_forward.w>.5 {
             // The political pass needs relief intensity on dry ground.
             // Reserve .8 for shore pixels and 1 for full water coverage.
@@ -4640,7 +4670,7 @@ fn stroke_piece(ll:vec2f,grid:vec4u,piece:u32,display:u32) -> u32 {
         let surface=landscape_relief(terrain.rgb,ll,world,wet,mpp,true,ground.shelf);
         let district=district_ground(surface,ll,world,wet,mpp);
         let pigment=land_pigment(district,world,wet,mpp);
-        rgb=natural_water_color(pigment,ll,world,p.xy,0.,wet,mpp,edge);
+        rgb=natural_water_color(pigment,ll,world,p.xy,ground.lake_mask,wet,mpp,edge);
         light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
         // Empty transform means the stationary path skipped the intermediate
         // RGBA8 image. Match its rounding only where that image was used.
@@ -4720,13 +4750,14 @@ fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
     let ll=degrees(vec2f(atan2(v.x,v.z),atan2(v.y,length(v.xz))));
     let mpp=view.viewport.z*EARTH;
     var terrain=natural_surface(ll);
-    if overview_lake(ll) {terrain=lake_ground(terrain);}
+    let lake_pixel=overview_lake(ll);
+    if lake_pixel {terrain=lake_ground(terrain);}
     let theme=map_theme();
     var rgb=terrain.rgb;
     if theme.realistic<.5 && terrain.a<=.65 && !all(rgb==vec3f(1.,0.,1.)) {
         rgb=oil_macro(rgb,v,terrain.a,mpp,theme);
     }
-    rgb=natural_water_color(rgb,ll,v,p.xy,0.,terrain.a,mpp,Shore(0u,0u,0.));
+    rgb=natural_water_color(rgb,ll,v,p.xy,select(0.,1.,lake_pixel),terrain.a,mpp,Shore(0u,0u,0.));
     let normal=vec3f(dot(v,view.east.xyz),dot(v,view.north.xyz),dot(v,view.forward.xyz));
     let base=lit_surface(rgb,v,normal,terrain.a,1.,mpp);
     var color=base;
