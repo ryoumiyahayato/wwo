@@ -948,11 +948,13 @@ fn natural_page_sample(page:NaturalPage, offset:vec2f) -> vec4f {
     let xy=vec2f(page_origin(page.slot))+page.texel+offset;
     return textureSampleLevel(terrain_detail,linear,xy/1056.,page.slot>>4u,0.);
 }
-fn natural_surface(ll:vec2f) -> vec4f {
+fn natural_surface_detail(ll:vec2f,detail:ptr<function,f32>) -> vec4f {
+    *detail=0.;
     let uv=natural_uv(ll);
     if view.chart_origin.w>.5 && view.map_style.z>0. {
         let page=natural_page(uv,u32(view.map_style.z),true);
         if page.coverage<=0. {return vec4f(1.,0.,1.,0.);}
+        *detail=select(0.,1.,view.map_style.z>=6.);
         return natural_page_sample(page,vec2f(0.));
     }
     var color=vec4f(0.);
@@ -964,10 +966,18 @@ fn natural_surface(ll:vec2f) -> vec4f {
         let weight=remaining*page.coverage*opacity;
         if weight<=0. {continue;}
         color+=natural_page_sample(page,vec2f(0.))*weight;
+        // Only the detailed levels can contribute the measured shelf.
+        // Include the same resident edge and fade as the colour itself.
+        if z>=6u {*detail+=weight;}
         remaining-=weight;
         if remaining<.0001 {return color;}
     }
     return color+natural_global(uv)*remaining;
+}
+
+fn natural_surface(ll:vec2f) -> vec4f {
+    var detail=0.;
+    return natural_surface_detail(ll,&detail);
 }
 
 fn water_page_area(page:u32, q:vec2f) -> u32 {
@@ -1458,7 +1468,29 @@ fn marine_ramp(shade:f32) -> vec3f {
     return mix(blue,vec3f(.057,.191,.316),smoothstep(.36,.97,shade));
 }
 
-fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pixel:vec2f,
+// A fully marine footprint contains two independent pigment axes. Remove
+// the sea ramp from the ice axis before estimating the filtered shelf share.
+// The remaining depth contribution belongs only to the open part of the tap.
+fn shelf_sea_ink(rgb:vec3f, detail:f32, sheltered:f32, river:vec3f) -> vec4f {
+    let ice_axis=QPK_SHELF-QPK_SEA;
+    let depth_axis=-QPK_DEPTH;
+    let depth_scale=depth_axis/dot(depth_axis,depth_axis);
+    let distinct=ice_axis-depth_axis*dot(ice_axis,depth_scale);
+    let delta=rgb-QPK_SEA;
+    let share=clamp(dot(delta,distinct)/dot(ice_axis,distinct),0.,min(1.,detail));
+    let ocean=1.-share;
+    // Ignore sub-quantisation colour errors and leave pure ice alone.
+    let mixed=smoothstep(.012,.029,share)*smoothstep(.016,.10,ocean);
+    if mixed<=0. {return vec4f(0.);}
+    let residual=delta-ice_axis*share;
+    let contribution=clamp(dot(residual,depth_scale),0.,ocean);
+    let error=length(residual-depth_axis*contribution);
+    let confidence=mixed*(1.-smoothstep(.004,.012,error));
+    let water=mix(marine_ramp(contribution/ocean),river,sheltered);
+    return vec4f(mix(water,QPK_SHELF,share),confidence);
+}
+
+fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, depth:f32, pixel:vec2f,
                  ground_ice:ptr<function,f32>, missing_bank:ptr<function,f32>,
                  dry_bank:ptr<function,vec4f>, lake_pixel:bool) -> vec4f {
     if view.water_clock==0u || view.chart_origin.w>.5 {return base;}
@@ -1481,8 +1513,9 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
     // keeping their water alpha. Nearby bright ground and lakes do not carry
     // that shelf pigment. Retain the generic ice tint only in raster fallback.
     let shelf_pigment=1.-smoothstep(.03,.14,distance(base.rgb,QPK_SHELF));
+    let shelf_domain=ll.y<-60. && wm.sea_blend > .5;
     let shelf=select(0.,shelf_pigment
-        *smoothstep(.93,.995,base.a),ll.y<-60. && wm.sea_blend > .5);
+        *smoothstep(.93,.995,base.a),shelf_domain);
     let preserve_all=max(ice,max(shelf,preserve));
     let lake=vec3f(.15,.29,.36);
     let river_error=distance(base.rgb,river);
@@ -1562,7 +1595,15 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, ground:vec3f, depth:f32, pix
     // retain their own pigment even when the inlet fills most of the view.
     let open_sea=select(0.,coastal*wm.sea_blend,area==2u);
     let inland_mix=clamp((1.-wm.fetch)*mix(.55,.13,open_sea)+(1.-wm.sea_blend)*.20,0.,1.);
-    let water_ink=mix(mix(marine,river,inland_mix),base.rgb,preserve_all);
+    var water_ink=mix(mix(marine,river,inland_mix),base.rgb,preserve_all);
+    // Do not fit a third (land) colour or borrow QWG coverage for ice.
+    // Keep the marine exposure independent of the mixed pixel's brightness.
+    if shelf_domain && detail>0. && base.a>=.9999 && shore.wet==1.
+        && (shore.sample&3u)==2u && area==2u && preserve<1. {
+        let sheltered=clamp((1.-wm.fetch)*mix(.55,.13,near*wm.sea_blend)+(1.-wm.sea_blend)*.20,0.,1.);
+        let split=shelf_sea_ink(base.rgb,detail,sheltered,river);
+        water_ink=mix(water_ink,split.rgb,split.a*(1.-preserve)*smoothstep(.67,.98,wm.sea_blend));
+    }
     let ink=mix(fallback,water_ink,zoom);
     var resolved=vec4f(ink,1.);
     if w>0. && shore.wet<1. {
@@ -3296,7 +3337,9 @@ fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> N
     var dry_bank=vec4f(0.);
     // Share the existing overview lookup with the distant water paint.
     let lake_pixel=shore.sample==0u && overview_lake(ll);
-    let terrain=water_surface(ll,shore,natural_surface(ll),under,0.,pixel,&shelf,&missing_bank,&dry_bank,lake_pixel);
+    var detail=0.;
+    let base=natural_surface_detail(ll,&detail);
+    let terrain=water_surface(ll,shore,base,detail,under,0.,pixel,&shelf,&missing_bank,&dry_bank,lake_pixel);
     let lake_mask=select(0.,1.,lake_pixel);
     let mpp=view.viewport.z*EARTH;
     if view.close_sample.x>0. && mpp<LAND_DETAIL_MPP {
