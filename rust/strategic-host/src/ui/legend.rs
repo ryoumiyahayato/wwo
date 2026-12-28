@@ -29,7 +29,8 @@ pub(super) struct Key {
 }
 
 impl Key {
-    pub(super) fn new(ui: &Ui<'_>, world: &World) -> Option<Self> {
+    pub(super) fn new(ui: &Ui<'_>, world: &World, protected: Option<([f32; 4], bool)>,
+                      pin: Option<super::PlayerPin>, occupied: &[[f32; 4]]) -> Option<Self> {
         use Mark::*;
         let skin = ui.formal.skin;
         let mut rows = Vec::new();
@@ -146,6 +147,22 @@ impl Key {
             let clearance=if top+height<=handle_y-65. || top>=handle_y+65. {8.} else {45.};
             if y<top+height && y+h>top && left<x+w && left+width>x && shifted+width<=sw-clearance {
                 left=shifted;
+            }
+        } else if ui.mode==Mode::Military && hud.desk.drawer==Drawer::Closed {
+            // Never chase the pointer. Use only the selected cell, and leave
+            // grazes alone. The opposite corner must clear the whole cell.
+            if let Some((cell @ [x,y,w,h],false))=protected {
+                let dx=(left+width).min(x+w)-left.max(x);
+                let dy=(top+height).min(y+h)-top.max(y);
+                let alternate=45.;
+                let margin=6.;
+                let area=[alternate-margin,top-margin,width+2.*margin,height+2.*margin];
+                if dx>=8. && dy>=8. && alternate+width+margin<left && top+height+margin<=sh
+                    && !super::intersects(area,cell)
+                    && !pin.is_some_and(|p|super::intersects(area,p.area))
+                    && !occupied.iter().any(|&rect|super::intersects(area,rect)) {
+                    left=alternate;
+                }
             }
         }
         // A saved drag origin always takes precedence over this default.

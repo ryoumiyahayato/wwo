@@ -288,7 +288,23 @@ fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<[f32;4]> {
     })
 }
 
+// Share the same projected corners between caption clearance and the military key.
+fn caption_cell_bounds(ui:&Ui<'_>)->Option<([f32;4],bool)> {
+    let (cell,hover)=ui.caption_cell?;
+    let step=cell.step_m();
+    let lo=if cell.size_km==50 {wwo_map_lab::battlefield_terrain::REGION_BOUNDS[0]} else {-step*0.5};
+    let hi=lo+step;
+    let (mut x0,mut y0,mut x1,mut y1)=(f32::INFINITY,f32::INFINITY,f32::NEG_INFINITY,f32::NEG_INFINITY);
+    for point in [[lo,lo],[lo,hi],[hi,lo],[hi,hi]] {
+        let [x,y]=ui.camera.project(cell.local_to_lon_lat(point),ui.size)?.map(|v|v as f32);
+        if !x.is_finite() || !y.is_finite() {return None;}
+        x0=x0.min(x); y0=y0.min(y); x1=x1.max(x); y1=y1.max(y);
+    }
+    Some(([x0,y0,x1-x0,y1-y0],hover))
+}
+
 fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,countries:std::ops::Range<usize>,legend:Option<[f32;4]>,previous:&mut HashSet<usize>,
+    player:Option<PlayerPin>,protected:Option<([f32;4],bool)>,
     art:&mut Mesh,text:&mut Mesh,map:&mut Mesh,plates:&mut Mesh,hits:&mut Vec<Hit>)->Vec<network::City<'a>>
 {
     use crate::formal_ui::Command;
@@ -303,7 +319,6 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     let globe=GlobeEdge::projected(ui);
     let overview=ui.mode==Mode::Political && !ui.formal.population_debug;
     let overview_mpp=crate::camera::Camera::overview(ui.size);
-    let player=player_pin(ui);
     let pin_slot=occupied.len();
     if !regional && overview && ui.labels {
         if let Some(pin)=player {occupied.push(pin.area);}
@@ -560,18 +575,6 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     // Space only the lettering. Do not enlarge geographical symbol bounds.
     let caption_gap=(orbit*7.+orbit*(1.-orbit)*6.).max(regional_gap);
     let local_scale=local_detail*(25.5/ui.camera.mpp.max(25.5)).sqrt() as f32;
-    let protected=ui.caption_cell.and_then(|(cell,hover)| {
-        let step=cell.step_m();
-        let lo=if cell.size_km==50 {wwo_map_lab::battlefield_terrain::REGION_BOUNDS[0]} else {-step*0.5};
-        let hi=lo+step;
-        let (mut x0,mut y0,mut x1,mut y1)=(f32::INFINITY,f32::INFINITY,f32::NEG_INFINITY,f32::NEG_INFINITY);
-        for point in [[lo,lo],[lo,hi],[hi,lo],[hi,hi]] {
-            let [x,y]=ui.camera.project(cell.local_to_lon_lat(point),ui.size)?.map(|v|v as f32);
-            if !x.is_finite() || !y.is_finite() {return None;}
-            x0=x0.min(x); y0=y0.min(y); x1=x1.max(x); y1=y1.max(y);
-        }
-        Some(([x0,y0,x1-x0,y1-y0],hover))
-    });
     for (i,place,anchor,chosen,tier,opacity) in placed {
         if opacity<=0. {continue;}
         // The capital star replaces only the sprite. Its caption follows
@@ -866,15 +869,17 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     if let Some(sheet)=atlas_sheet.filter(|_| !layout.hidden(Kind::Legend(ui.mode))) {
         occupied.push(atlas::legend_rect(&ui,sheet));
     }
+    let protected=caption_cell_bounds(&ui);
+    let map_pin=player_pin(&ui);
     let map_key = (atlas_sheet.is_none() && ui.formal.hud.page==crate::formal_ui::Page::Map && !ui.formal.hud.market_map
         && !layout.hidden(Kind::Legend(ui.mode)) && ui.formal.hud.menu==crate::formal_ui::Menu::None && ui.search.is_none()
         && ui.country.is_none() && !ui.details && ui.transport_detail.is_none())
-        .then(|| legend::Key::new(&ui,world)).flatten();
+        .then(|| legend::Key::new(&ui,world,protected,map_pin,&occupied)).flatten();
     if let Some(key)=&map_key { occupied.push(key.area); }
     let mut map_ink=Ink::Solid;
     // Regional freight needs the pin only in place_symbols.
     let globe=GlobeEdge::projected(&ui);
-    let player=if resource_detail || network_active || globe.is_some() {player_pin(&ui)} else {None};
+    let player=if resource_detail || network_active || globe.is_some() {map_pin} else {None};
     if resource_detail {
         occupied.push(crate::resource_map::panel_bounds(ui.resources,ui.formal.hud,ui.size));
         let pin_slot=occupied.len();
@@ -1040,7 +1045,8 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
     } else {None};
     let mut plates=Mesh::default();
     let before_places=occupied.len();
-    let cities=crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,countries,resource_legend.map(|(_,_,area)|area),markers,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
+    let cities=crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,countries,
+        resource_legend.map(|(_,_,area)|area),markers,map_pin,protected,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
     if !hubs.is_empty() {
         network::draw_names(&ui,hubs,&cities,&mut occupied,&mut map,&mut marker_type);
     }
