@@ -895,12 +895,27 @@ fn draw_marker(mesh: &mut Mesh, [x,y]: [f32;2], r: f32, kind: ResourceKind, unde
         _ => kind.color(),
     };
     let diamond = |r: f32| [[x, y-r], [x+r, y], [x, y+r], [x-r, y]];
+    // The overview has smaller, count-limited marks. Snapshot markers start
+    // above 4 px and must keep the original eight vertices before status ink.
+    let crystal = kind==ResourceKind::Salt && r<4.;
+    let face = |s:f32| match kind {
+        ResourceKind::Salt => [[x-s*0.8,y-s*0.8],[x+s*0.8,y-s*0.8],[x+s*0.8,y+s*0.8],[x-s*0.8,y+s*0.8]],
+        ResourceKind::Limestone => [[x-s*0.6,y-s*0.7],[x+s*0.6,y-s*0.7],[x+s,y+s*0.7],[x-s,y+s*0.7]],
+        ResourceKind::Phosphate => [[x-s*0.55,y-s*0.8],[x+s,y-s*0.8],[x+s*0.55,y+s*0.8],[x-s,y+s*0.8]],
+        ResourceKind::Nitrate => [[x,y-s],[x+s*0.64,y],[x,y+s],[x-s*0.64,y]],
+        ResourceKind::Sulfur => [[x,y-s],[x+s,y+s*0.66],[x,y+s*0.9],[x-s,y+s*0.66]],
+        _ => diamond(s),
+    };
+    let cube = |s:f32| [[x,y-s],[x+s*0.86,y-s*0.5],[x+s*0.86,y+s*0.5],
+        [x,y+s],[x-s*0.86,y+s*0.5],[x-s*0.86,y-s*0.5]];
     let metal=matches!(kind,ResourceKind::Coal|ResourceKind::Iron|ResourceKind::Copper|ResourceKind::Gold|ResourceKind::Silver);
     if metal {
         mesh.shape(&octagon([x,y],r+1.8),outline);
         mesh.shape(&octagon([x,y],r+0.8),[224,206,158,245]);
+    } else if crystal {
+        mesh.shape(&cube(r+1.6),outline);
     } else {
-        mesh.shape(&diamond(r+1.6),outline);
+        mesh.shape(&face(r+1.6),outline);
     }
     match kind {
         ResourceKind::Coal => {
@@ -931,7 +946,25 @@ fn draw_marker(mesh: &mut Mesh, [x,y]: [f32;2], r: f32, kind: ResourceKind, unde
             mesh.shape(&[[x,y-r], [x+r*0.65,y], [x+r*0.45,y+r*0.6],
                 [x-r*0.45,y+r*0.6], [x-r*0.65,y]], color);
         }
-        _ => mesh.shape(&diamond(r), color),
+        ResourceKind::Salt => {
+            let [red,green,blue,a]=color;
+            let dark=[red/2,green/2,blue/2,a];
+            let light=[red.saturating_add(red/6),green.saturating_add(green/6),blue.saturating_add(blue/6),a];
+            if crystal {
+                let [north,ne,se,south,sw,nw]=cube(r);
+                let joint=[x,y];
+                mesh.shape(&[north,ne,joint,nw],light);
+                mesh.shape(&[nw,joint,south,sw],color);
+                mesh.shape(&[joint,ne,se,south],dark);
+            } else {
+                // Shade opposite corners across the quad's diagonal.
+                let start=mesh.vertices.len();
+                mesh.shape(&face(r),color);
+                mesh.vertices[start+1].color=light;
+                mesh.vertices[start+3].color=dark;
+            }
+        }
+        _ => mesh.shape(&face(r), color),
     }
     if undeveloped { mesh.shape(&diamond(r*0.4), outline); }
     if matches!(live_status, Some(MineralSiteStatus::Halted { .. })) {
