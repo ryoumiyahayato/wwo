@@ -4051,19 +4051,30 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32)->vec4f
     // Let long reaches of a front run straight between tighter folds.
     // Keep its motion and the near field in the original moving frame.
     let bend=mix(.94,.38+.49*smoothstep(-.32,.40,wide+.19*belt),distant);
-    let front=advected*vec3f(12.,21.,12.)+vec3f(curl,wide,curl-wide)*bend+drift;
+    let sweep=vec3f(curl,wide,curl-wide)*bend;
+    let front=advected*vec3f(12.,21.,12.)+sweep+drift;
     let folded=ground_field(front);
-    // Vary the direction of orbital wisps across each front. Offsetting
-    // all three axes by the same curl repeats parallel hooks down a bank.
-    let offset=mix(vec3f(curl*1.25),vec3f(wide,folded,curl),distant);
+    // Let wisps run across the large folds. Scaling the entire bend by
+    // both octave frequencies draws nested hooks around every turn.
+    let offset=mix(vec3f(curl*1.25),vec3f(wide,folded,curl)-1.76*sweep.yzx,distant);
     let detail=ground_field(front.yzx*3.41+offset);
     // Taper the two finest scales first where the globe turns away.
     let billows=detail*(1.-.25*rolloff);
-    let edge=ground_field(front.zxy*8.27+detail*.66)*(1.-smoothstep(22000.,51000.,mpp))*(1.-.84*rolloff);
-    let density=.59*wide+.42*folded+.28*billows+.15*edge+.32*(wet-.5)
+    let fringe=front.zxy-vec3f(.83,.74,.52)*sweep.zxy*distant;
+    let edge=ground_field(fringe*8.27+detail*.66)*(1.-smoothstep(22000.,51000.,mpp))*(1.-.84*rolloff);
+    var grain=1.;
+    var spread=0.;
+    if distant>0. {
+        // Thin outlying filaments stay soft. Only a supported cloud bank
+        // carries the finer lobes, with a broader veil on its diffuse side.
+        let bank=.59*wide+.42*folded+.32*(wet-.5)+.122*belt+.127*tropics-.137;
+        grain=mix(1.,.25+.72*smoothstep(-.17,.23,bank),distant);
+        spread=distant*(.06+.11*curl-.065*folded);
+    }
+    let density=.59*wide+.42*folded+.28*billows*grain+.15*edge*grain+.32*(wet-.5)
         +.122*belt+.127*tropics-.137;
-    var veil=smoothstep(-.115,.36,density);
-    var cumulus=smoothstep(.06,.51,density+.12*edge);
+    var veil=smoothstep(-.115-spread,.36+.37*spread,density);
+    var cumulus=smoothstep(.06,.51,density+.12*edge*grain);
     var relief=.56+.45*billows+.31*edge+.25*folded;
     let nearby=1.-smoothstep(115.,740.,mpp);
     if nearby>0. && veil+cumulus>.001 {
@@ -4194,16 +4205,15 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             // follows the same sheared front as the moving weather field.
             let bank=smoothstep(-.35,.37,weather.w);
             let thick=smoothstep(.07,.91,weather.y);
-            let height=clamp(.51*weather.z+.19*bank+.30*thick,0.,1.);
-            let fold=smoothstep(-.03,.31,weather.w)*(1.-smoothstep(.31,.64,weather.w))
-                *thick*weather.z;
+            let height=clamp(.43*weather.z+.18*bank+.39*thick,0.,1.);
+            let shoulder_light=weather.x*(1.-thick)*weather.z;
             // Low sunlight reaches the crowns before the lower folds.
             let high_sun=smoothstep(.0,.55,incidence);
             let under=mix(vec3f(.054,.11,.203),vec3f(.408,.535,.659),day*(.57+.43*high_sun));
             let top=mix(vec3f(.171,.273,.415),vec3f(.921,.932,.916),day*(.72+.28*high_sun));
-            let body=mix(under,top,smoothstep(.14,.96,height));
-            let rim=(.36+.64*height)*(.65+.35*thick)+.11*fold;
-            let light=body+vec3f(.034,.029,.021)*fold*day
+            let body=mix(under,top,smoothstep(.12,.96,height));
+            let rim=(.36+.64*height)*(.65+.35*thick)+.23*shoulder_light;
+            let light=body+vec3f(.082,.076,.062)*shoulder_light*day
                 +vec3f(.342,.149,.038)*dusk*rim;
             let peak=max(light.r,max(light.g,light.b));
             let excess=max(0.,peak-.766);
