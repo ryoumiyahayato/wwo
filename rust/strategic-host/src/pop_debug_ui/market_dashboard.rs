@@ -444,7 +444,7 @@ impl Panel {
                     None=>ui.word(("缺测","Unavailable")).to_owned(),
                 };
                 let metrics=[
-                    (("全球上日到达货位","Global slots · prior day"),arrived,
+                    (("全球上日到达货位","Global slots arrived yesterday"),arrived,
                         if f.arrived_slots.is_some() {p.ivory} else {p.muted}),
                     (("当前压港节点","Queued ports · now"),number(congested.len() as u64),queued_ink),
                     (("当前封锁节点","Blocked nodes · now"),number(blocked.len() as u64),blocked_ink),
@@ -452,12 +452,18 @@ impl Panel {
                 // Only expand into space that has neither a table nor a node list.
                 let expanded=empty && !self.details_open && h>=260.;
                 let pitch=((h-132.)/3.).clamp(42.,72.);
+                let arrivals_width=if en && !expanded {
+                    (skin.width(ui.word(metrics[0].0),0)+20.).clamp(w/3.,w*0.40)
+                } else {w/3.};
+                let node_width=(w-arrivals_width)*0.5;
                 for (i,(label,value,ink)) in metrics.iter().enumerate() {
                     let global=i==0;
                     let (left,top,width,height)=if expanded {
                         (x,y+89.+i as f32*pitch+if global {0.} else {35.},w,pitch-3.)
+                    } else if global {
+                        (x,y+60.,arrivals_width-4.,50.)
                     } else {
-                        (x+i as f32*w/3.,y+60.,w/3.-4.,50.)
+                        (x+arrivals_width+(i-1) as f32*node_width,y+60.,node_width-4.,50.)
                     };
                     ui.fill.rect(left,top,width,height,p.shade);
                     let (vx,vy,vw,font)=if expanded {
@@ -489,7 +495,7 @@ impl Panel {
                 let names=|id:&String|world.map_or_else(||id.clone(),|world|world.place_display_name(id,en).to_string());
                 if self.details_open {
                     let rows=sets.iter().flat_map(|(key,ids,_)|ids.iter().map(move |id|vec![skin.choose(key.0,key.1).to_owned(),names(id),id.clone()]));
-                    self.table(ui,[x,y+115.,w,h-115.],&[("状态","Status"),("节点","Place"),("节点编号","Node ID")],
+                    self.table(ui,[x,y+115.,w,h-115.],&[("状态","Status"),("压港或封锁节点","Queued or blocked nodes"),("节点编号","Node ID")],
                         &[0.18,0.36,0.46],congested.len()+blocked.len(),rows);
                     if !empty {return;}
                 }
@@ -501,15 +507,15 @@ impl Panel {
                     ui.fill.rect(x,top,w,space.min(89.),palette().shade);
                     ui.fill.rect(x,top,3.,space.min(89.),palette().muted);
                     ui.market_note(ui.word(if self.details_open {
-                        ("明细 0 行 · 当前范围没有压港或封锁节点","0 rows · No current congestion or blockade in this scope")
+                        ("当前范围无压港或封锁节点 · 到达货位暂无分站明细","No queues or blockades in this scope · Arrivals are global totals only")
                     } else {
-                        ("当前范围无压港或封锁节点","No current congestion or blockade in this scope")
+                        ("当前范围无压港或封锁节点","No queues or blockades in this scope")
                     }),[x+12.,top+3.,w-24.,20.],palette().ivory);
                     if space>=50. {
                         ui.market_note(ui.word(("压港指货物排队的港口，封锁指受影响的线路端点。","Congestion counts queued ports. Blockades count affected route endpoints.")),
                             [x+12.,top+29.,w-24.,20.],palette().muted);
                     }
-                    if space>=76. {
+                    if space>=76. && !self.details_open {
                         ui.market_note(ui.word(("到达货位为全球上日合计，暂无分站明细。","Previous-day arrivals are global. There is no breakdown by station here.")),
                             [x+12.,top+54.,w-24.,20.],palette().muted);
                     }
