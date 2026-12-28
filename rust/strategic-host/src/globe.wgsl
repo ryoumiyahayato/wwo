@@ -4553,16 +4553,24 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     let deep=1.-smoothstep(-.82,-.12,incidence);
     let local_night=mix(.438,.563,deep);
     let strength=mix(mix(.247,.657,oil_s(950.,12700.,mpp)),local_night,local_sky);
-    let night=(1.-day)*select(.22*orbit,strength,geographic || plain)*(1.+distant*(.15*deep-.043));
+    // Keep more of the surface contrast through the shorter air path
+    // at the centre. Continue the darkening towards the antisolar point.
+    let oblique=(r*r)/(horizon*horizon);
+    let extinction=.18*max(0.,-incidence)+.074*oblique-.099;
+    let night=(1.-day)*select(.22*orbit,strength,geographic || plain)*(1.+distant*extinction);
     let twilight=mix(vec3f(.146,.127,.295),vec3f(.057,.188,.405),rising);
     let low_sky=mix(vec3f(.048,.095,.181),mix(twilight,vec3f(.012,.069,.253),deep),near_light);
-    let twilight_air=mix(vec3f(.119,.134,.261),vec3f(.057,.171,.314),rising);
-    let blue_hour=mix(vec3f(.021,.057,.132),twilight_air,1.-deep);
+    let twilight_air=mix(vec3f(.088,.117,.268),vec3f(.042,.166,.331),rising);
+    let blue_hour=mix(vec3f(.014,.043,.114),twilight_air,1.-deep)
+        +vec3f(.008,.034,.077)*oblique;
     var rgb=mix(low_sky,blue_hour,distant)*night;
     var opacity=night;
-    let sunset=dusk*select(.047*orbit,.059+.14*orbit+(.073-.045*rising)*local_sky,geographic || plain);
-    let amber=mix(mix(vec3f(.463,.235,.342),vec3f(.213,.328,.538),rising),
-        mix(vec3f(.998,.437,.151),vec3f(.965,.638,.411),rising),day);
+    // Let the broad cool twilight continue below the warm sun-facing
+    // edge. Keep the stronger amber light for the cloud crowns.
+    let sunset=dusk*select(.047*orbit,.059+.14*orbit+(.073-.045*rising)*local_sky,geographic || plain)
+        *mix(1.,.43+.34*day+.18*horizon_light,distant);
+    let amber=mix(mix(vec3f(.174,.112,.315),vec3f(.09,.245,.531),rising),
+        mix(vec3f(.983,.352,.096),vec3f(.966,.589,.346),rising),day*day);
     let horizon_tint=mix(vec3f(.93,.429,.166),vec3f(.924,.569,.436),rising*near_light);
     rgb=rgb*(1.-sunset)+mix(horizon_tint,amber,distant)*sunset;
     opacity=opacity+(1.-opacity)*sunset;
@@ -4598,36 +4606,39 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             // follows the same sheared front as the moving weather field.
             let bank=smoothstep(-.35,.37,weather.w);
             let thick=smoothstep(.07,.91,weather.y);
-            let height=clamp(.44*weather.z+.24*bank+.32*thick,0.,1.);
+            // Thickness deepens the shadow but does not expose a whole
+            // bank to grazing sunlight. Let the higher folds emerge first.
+            let height=clamp(.57*weather.z+.25*bank+.18*thick,0.,1.);
             // Low sunlight reaches the crowns before the lower folds.
             let high_sun=smoothstep(.0,.55,incidence);
-            var shade_tint=vec3f(.409,.539,.681);
+            var shade_tint=vec3f(.349,.484,.643);
             var sun_tint=vec3f(.925,.946,.966);
-            var face=smoothstep(.11,1.,height);
+            let grazing=(1.-high_sun)*(.48*day+.52*dusk);
+            var face=smoothstep(.12+.18*grazing,.96,height);
             var shoulder_light=weather.x*(1.-thick)*weather.z;
             if view.settings.w<.5 {
                 // Follow the long fold across adjacent billows. Let the
                 // middle plane run on between broken sunlit tips. Broaden
                 // the transitions as the strokes approach pixel size.
-                let load=clamp(.25+.34*weather.w+.26*thick+.18*weather.z,0.,1.);
+                let load=clamp(.22+.33*weather.w+.19*thick+.31*weather.z-.085*grazing,0.,1.);
                 let blur=.08*rolloff;
                 let plane=smoothstep(.30-blur,.51+blur,load);
                 let tip=smoothstep(.63-blur,.79+blur,load);
-                face=.46*plane+.42*tip+.12*weather.z;
+                face=.42*plane+.46*tip+.12*weather.z;
                 shoulder_light*=plane*smoothstep(.34,.74,weather.z+.13*bank);
-                shade_tint=vec3f(.324,.448,.583);
+                shade_tint=vec3f(.292,.387,.553);
                 sun_tint=vec3f(.993,.946,.838);
             }
             let crown=smoothstep(.32,.91,.64*height+.36*face);
             // Separate the first illuminated crests from the shaded bank
             // only during the transition. Both use the same solar angle.
-            let base_day=day*(1.-.31*dusk*thick);
-            let crest_day=day+.34*dusk*crown*(1.-day);
-            let under=mix(vec3f(.054,.11,.203),shade_tint,base_day*(.57+.43*high_sun));
-            let top=mix(vec3f(.171,.273,.415),sun_tint,crest_day*(.72+.28*high_sun));
+            let base_day=day*(1.-.55*dusk*thick);
+            let crest_day=day+.52*dusk*crown*(1.-day);
+            let under=mix(vec3f(.036,.084,.172),shade_tint,base_day*(.49+.51*high_sun));
+            let top=mix(vec3f(.156,.251,.403),sun_tint,crest_day*(.76+.24*high_sun));
             let body=mix(under,top,face);
             let rim=crown*(.54+.46*thick)+.17*shoulder_light;
-            let crest_tint=mix(vec3f(.367,.126,.017),vec3f(.268,.169,.094),rising);
+            let crest_tint=mix(vec3f(.46,.135,.009),vec3f(.313,.202,.105),rising);
             let light=body+vec3f(.082,.076,.062)*shoulder_light*day
                 +crest_tint*dusk*rim;
             let peak=max(light.r,max(light.g,light.b));
