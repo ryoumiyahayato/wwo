@@ -122,7 +122,7 @@ fn solar_ground(ink:vec3f, normal:vec3f, water:f32)->vec3f {
     // Keep the night sea cooler than land under the shared sky wash.
     let day=smoothstep(-.19,.14,incidence);
     let sea=mix(vec3f(.55,.77,1.04),vec3f(.89,1.045,1.085),day);
-    let land=mix(vec3f(1.05,1.085,1.11),vec3f(.982,.99,1.01),day);
+    let land=mix(vec3f(.91,1.03,1.17),vec3f(.982,.99,1.01),day);
     return lit*mix(vec3f(1.),mix(land,sea,water),distant);
 }
 
@@ -319,11 +319,22 @@ fn sky(p: vec2f) -> vec3f {
     let highland=mix(vec3f(.658,.667,.687),vec3f(.868,.815,.724),bank);
     let basalt=mix(vec3f(.376,.407,.472),vec3f(.547,.541,.518),bank);
     let rim=maria*(1.-maria)*(.24+.16*low);
-    let albedo=mix(highland,basalt,maria)
-        *(1.+.13*grain+.069*low+craters+ejecta+rim);
+    var stone=mix(highland,basalt,maria);
+    let direct=sqrt(max(0.,incidence));
+    var light=.55+.57*direct;
+    var fringe=pow(1.-n.z,3.);
+    if view.settings.y<.5 && view.viewport.w==0. {
+        // Let the phase and foreshortening model the disk, keeping the
+        // painted material changes quieter than the relief of the basins.
+        let grey=dot(stone,vec3f(.26,.61,.13));
+        stone=mix(stone,vec3f(.175+.75*grey),.78);
+        light=(.29+.84*direct)*(.82+.18*n.z);
+        fringe*=.42;
+    }
+    let albedo=stone*(1.+.13*grain+.069*low+craters+ejecta+rim);
     let glow=smoothstep(-.09,.08,incidence+.072*grain);
-    let lit=albedo*mix(vec3f(.125,.175,.25),vec3f(.55+.57*sqrt(max(0.,incidence))),glow)
-        +vec3f(.094,.137,.18)*pow(1.-n.z,3.);
+    let lit=albedo*mix(vec3f(.125,.175,.25),vec3f(light),glow)
+        +vec3f(.094,.137,.18)*fringe;
     let peak=max(lit.r,max(lit.g,lit.b));
     let high=max(0.,peak-.75);
     let surface=lit*(1.-high*high/((.23+high)*max(.75,peak)));
@@ -3864,7 +3875,7 @@ fn chart_normal(xy:vec2f,r:f32,t:f32) -> vec3f {
 // Visual weather only. CRU supplies a land climatology and a seasonal
 // precipitation harmonic, not observations for individual hours. Shape the
 // cloud field in Earth space to cross the date line without a texture seam.
-fn weather_bands(world:vec3f, wet:f32, mpp:f32)->vec4f {
+fn weather_bands(world:vec3f, wet:f32, mpp:f32, rolloff:f32)->vec4f {
     let equator=world.y-.39*sun_world().y;
     let tropics=1.-smoothstep(.015,.255,abs(equator));
     let belt=smoothstep(.40,.68,abs(world.y))*(1.-smoothstep(.84,.99,abs(world.y)));
@@ -3880,8 +3891,11 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32)->vec4f {
     let curl=ground_field(advected.zxy*9.7+drift.yzx+wide*.93);
     let front=advected*vec3f(12.,21.,12.)+vec3f(curl,wide,curl-wide)*.94+drift;
     let folded=ground_field(front);
-    let billows=ground_field(front.yzx*3.41+curl*1.25);
-    let edge=ground_field(front.zxy*8.27+billows*.66)*(1.-smoothstep(22000.,51000.,mpp));
+    // Taper the two finest scales first where the globe turns away.
+    // Keep the broad front and its advection independent of zoom.
+    let detail=ground_field(front.yzx*3.41+curl*1.25);
+    let billows=detail*(1.-.25*rolloff);
+    let edge=ground_field(front.zxy*8.27+detail*.66)*(1.-smoothstep(22000.,51000.,mpp))*(1.-.84*rolloff);
     let density=.59*wide+.42*folded+.28*billows+.15*edge+.32*(wet-.5)
         +.122*belt+.127*tropics-.137;
     var veil=smoothstep(-.115,.36,density);
@@ -3968,13 +3982,13 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
     let deep=1.-smoothstep(-.82,-.12,incidence);
     let local_night=mix(.325,.493,deep);
     let strength=mix(mix(.247,.657,oil_s(950.,12700.,mpp)),local_night,local_sky);
-    let night=(1.-day)*select(.22*orbit,strength,geographic || plain)*(1.-.067*distant);
+    let night=(1.-day)*select(.22*orbit,strength,geographic || plain)*(1.+distant*(.15*deep-.043));
     let low_sky=mix(vec3f(.048,.095,.181),vec3f(.083,.148,.244),local_sky*(1.-deep));
-    let blue_hour=mix(vec3f(.031,.065,.136),vec3f(.098,.163,.259),1.-deep);
+    let blue_hour=mix(vec3f(.021,.057,.132),vec3f(.085,.159,.275),1.-deep);
     var rgb=mix(low_sky,blue_hour,distant)*night;
     var opacity=night;
     let sunset=dusk*select(.047*orbit,.059+.14*orbit+.073*local_sky,geographic || plain);
-    let amber=mix(vec3f(.601,.34,.29),vec3f(.982,.536,.238),day);
+    let amber=mix(vec3f(.434,.29,.362),vec3f(.962,.51,.211),day);
     rgb=rgb*(1.-sunset)+mix(vec3f(.93,.429,.166),amber,distant)*sunset;
     opacity=opacity+(1.-opacity)*sunset;
     if geographic || plain {
@@ -3986,7 +4000,8 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
         }
         let climate=climate_at(ll);
         let wet=clamp(climate.x+seasonal_rain(climate)*.67,0.,1.);
-        let weather=weather_bands(world,wet,mpp);
+        let rolloff=distant*smoothstep(11000.,36000.,mpp*(1.+horizon_light));
+        let weather=weather_bands(world,wet,mpp,rolloff);
         let broad=oil_s(330.,9000.,mpp);
         let shower=smoothstep(.54,.98,weather.y)*smoothstep(.33,.84,wet);
         let shade=weather.x*(.088+.06*broad+.075*local_sky)*day;
@@ -4004,12 +4019,14 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> f32 {
             let thick=smoothstep(.07,.91,weather.y);
             let height=clamp(.55*weather.z+.27*bank+.18*thick,0.,1.);
             let fold=smoothstep(.045,.28,weather.w)*(1.-smoothstep(.28,.51,weather.w));
-            let under=mix(vec3f(.067,.126,.221),vec3f(.438,.564,.675),day);
-            let top=mix(vec3f(.207,.304,.455),vec3f(.987,.975,.926),day);
+            // Low sunlight reaches the crowns before the lower folds.
+            let high_sun=smoothstep(.0,.55,incidence);
+            let under=mix(vec3f(.054,.11,.203),vec3f(.408,.535,.659),day*(.57+.43*high_sun));
+            let top=mix(vec3f(.171,.273,.415),vec3f(.921,.932,.916),day*(.72+.28*high_sun));
             let body=mix(under,top,smoothstep(.08,.92,height));
             let rim=(.36+.64*height)*(.65+.35*thick)+.16*fold;
-            let light=body+vec3f(.053,.042,.026)*fold*day
-                +vec3f(.401,.183,.056)*dusk*rim;
+            let light=body+vec3f(.046,.038,.026)*fold*day
+                +vec3f(.342,.149,.038)*dusk*rim;
             let peak=max(light.r,max(light.g,light.b));
             let excess=max(0.,peak-.766);
             let shoulder=1.-excess*excess/((.235+excess)*max(.766,peak));
