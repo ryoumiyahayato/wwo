@@ -1600,6 +1600,7 @@ impl Display<'_> {
 
     pub(crate) fn settings(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],back:Command,slider:bool){
         use crate::interface::MapStyleTheme::{OilAtlas,RealisticNatural};
+        use skin1900::Style;
         let [x,y,width,height]=a;
         let p=palette();
         let say=|zh,en|self.skin.choose(zh,en);
@@ -1612,9 +1613,9 @@ impl Display<'_> {
         self.center(t,say("设置","Settings"),2,[x+width*0.5,top(57.)-15.],span-108.,p.ivory);
         back_button(m,hits,[left,top(57.)-15.,46.,30.],Action::Hud(back));
         skin1900::rule(m,left,top(88.),span);
-        self.skin.text(t,say("主音量","Master volume"),0,[left,top(113.)-10.],span-90.,p.ivory);
+        self.skin.text(t,say("主音量","Master volume"),0,[left,top(113.)-10.],span-90.,p.gold);
         let amount=format!("{}%",self.hud.volume);
-        self.skin.text_scaled(t,&amount,0,[left+span,top(113.)-10.,86.],p.gold,1.,true);
+        self.skin.text_scaled(t,&amount,0,[left+span,top(113.)-10.,86.],p.ivory,1.,true);
         let choice=|m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,col:f32,offset:f32,label:&str,cmd:Command,selected:bool| {
             let l=left+col*(half+12.);
             let a=[l,top(offset),half,line_h];
@@ -1623,15 +1624,19 @@ impl Display<'_> {
             // Display mode uses a toggle command. Only the other mode may flip it.
             if !selected || !matches!(cmd,Command::Fullscreen) {Self::hit(hits,a,cmd);}
         };
+        let handle=|m:&mut Mesh,c:[f32;2],r:f32,active:bool| {
+            knob(m,c,r,p.shade);
+            knob(m,c,r-1.,if active {p.gold} else {p.muted});
+            m.rect(c[0]-r*0.45,c[1]-r*0.55,r*0.9,1.,p.ivory);
+        };
         if slider {
             let [l,track_y,w,h]=volume_track(a);
             let cy=track_y+h*0.5;
             let amount=w*f32::from(self.hud.volume)/100.;
-            m.rect(l,cy-1.5,w,3.,p.line);
-            m.rect(l,cy-1.5,amount,3.,p.gold);
-            knob(m,[l+amount,cy],9.,p.gold);
-            knob(m,[l+amount,cy],7.3,p.shade);
-            diamond(m,[l+amount,cy],3.5,p.gold);
+            m.rect(l,cy-3.,w,6.,p.shade);
+            m.rect(l,cy-2.,w,4.,p.line);
+            m.rect(l,cy-2.,amount,4.,p.gold);
+            handle(m,[l+amount,cy],9.,true);
         } else {
             choice(m,t,hits,0.,130.,"− 10%",Command::Volume(self.hud.volume.saturating_sub(10)),false);
             choice(m,t,hits,1.,130.,"＋ 10%",Command::Volume(self.hud.volume.saturating_add(10).min(100)),false);
@@ -1654,10 +1659,17 @@ impl Display<'_> {
             self.skin.text_scaled(t,label,0,[left,cy-10.*label_scale,label_w],p.ivory,label_scale,false);
             self.skin.text_scaled(t,state,0,[l-10.,cy-10.*text_scale,state_w],
                 if on {p.gold} else {p.muted},text_scale,true);
-            skin1900::button(m,[l,a[1],62.,a[3]],on,true);
-            let c=[l+if on {46.} else {16.},cy];
-            knob(m,c,8.*scale,p.gold);
-            if on {diamond(m,c,3.3*scale,p.shade);}
+            // The entire row remains clickable. A selected button face would
+            // add a second indicator to the opposite end of the track.
+            let h=(a[3]-2.).min(22.);
+            let track=[l,cy-h*0.5,62.,h];
+            let cut=h*match p.style {Style::Staff=>0.10,Style::Walnut=>0.24,Style::Enamel=>0.34};
+            let rim=if crate::lobby::contains(a,self.cursor) {p.ivory} else if on {p.edge} else {p.line};
+            m.shape(&cornered(track,cut),rim);
+            m.shape(&cornered(inset(track,1.),cut-0.5),p.shade);
+            m.shape(&cornered(inset(track,3.),(cut-1.5).max(0.)),if on {p.accent} else {p.face});
+            let cx=if on {l+62.-h*0.5-2.} else {l+h*0.5+2.};
+            handle(m,[cx,cy],h*0.5-1.,on);
             Self::hit(hits,a,cmd);
         };
         toggle(m,t,hits,275.,say("地图名称","Map labels"),Command::Labels,self.labels);
@@ -1673,7 +1685,16 @@ impl Display<'_> {
         section(t,style,say("地图画风","Map style"));
         choice(m,t,hits,0.,style,say("油画地形图","Oil Atlas"),Command::MapTheme(OilAtlas),self.hud.map_style_theme==OilAtlas);
         choice(m,t,hits,1.,style,say("写实自然","Realistic Natural"),Command::MapTheme(RealisticNatural),self.hud.map_style_theme==RealisticNatural);
-        skin1900::rule(m,left+span*0.15,top((style+636.)*0.5),span*0.7);
+        let finish=match p.style {
+            Style::Staff=>say("A · 总参谋部","A · General Staff"),
+            Style::Walnut=>say("B · 条约火漆","B · Treaty Seal"),
+            Style::Enamel=>say("C · 皇家珐琅","C · Royal Enamel"),
+        };
+        let note=format!("{}  {finish}",say("当前界面主题","Current interface theme"));
+        let bottom=top(style+40.);
+        let room=y+height-bottom;
+        skin1900::rule(m,left+span*0.15,bottom+room*0.33,span*0.7);
+        self.center(t,&note,0,[x+width*0.5,bottom+room*0.62-10.],span,p.muted);
     }
     pub(crate) fn folio(&self,m:&mut Mesh,art:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],title:&str){
         self.decorated_folio(m,art,t,hits,a,title,"crest");
@@ -2195,7 +2216,7 @@ impl Display<'_> {
         hits.push(Hit{area,action:Action::Floating(self.hud.menu_kind())});
         skin1900::panel(m,area);
         let title=match menu{
-            Menu::System=>"系统菜单",Menu::Save=>"保存",Menu::Load=>"加载",
+            Menu::System=>self.skin.choose("系统菜单","System menu"),Menu::Save=>"保存",Menu::Load=>"加载",
             Menu::Overwrite(_)=>"覆盖已有存档？",Menu::Departure=>"保存当前游戏？",
             Menu::Settings=>{
                 self.settings(m,t,hits,area,Command::Menu(Menu::System),false);
@@ -2212,15 +2233,34 @@ impl Display<'_> {
                 let connected=self.session.is_some();
                 let slots=self.session.is_some_and(|s|!s.observer);
                 close_button(m,hits,[x+width-23.,y+17.],Action::Hud(Command::Menu(Menu::None)));
-                let rows=[("保存",slots.then_some(Command::Menu(Menu::Save))),("加载",slots.then_some(Command::Menu(Menu::Load))),
-                    ("设置",Some(Command::Menu(Menu::Settings))),
+                let p=palette();
+                let rows=[(self.skin.choose("保存","Save"),slots.then_some(Command::Menu(Menu::Save))),
+                    (self.skin.choose("加载","Load"),slots.then_some(Command::Menu(Menu::Load))),
+                    (self.skin.choose("设置","Settings"),Some(Command::Menu(Menu::Settings))),
                     (self.skin.choose("返回主菜单","Return to main menu"),self.managed.then_some(Command::Departure("system:main_menu"))),
-                    ("退出",(!connected||self.managed).then_some(Command::Quit))];
+                    (self.skin.choose("退出","Quit"),(!connected||self.managed).then_some(Command::Quit))];
                 for (i,(label,cmd)) in rows.into_iter().enumerate() {
                     let a=[x+32.,y+63.+i as f32*45.,width-64.,36.];
-                    let color=if cmd.is_some(){palette().ivory}else{palette().muted};
+                    let color=if cmd.is_some(){p.ivory}else{p.muted};
                     self.button_face(m,a,false,cmd.is_some());
-                    self.center(t,label,0,[x+width*0.5,a[1]+7.],a[2]-16.,color);
+                    if i==3 {m.rect(a[0]+18.,a[1]-5.,a[2]-36.,1.,p.line);}
+                    if i>=3 {
+                        let (cx,cy)=(a[0]+23.,a[1]+18.);
+                        let ink=if cmd.is_none(){p.line}else if i==3 {p.gold}else{p.danger};
+                        if i==3 {
+                            m.line([cx+7.,cy+6.],[cx+7.,cy-2.],2.,ink);
+                            m.line([cx+8.,cy-2.],[cx-7.,cy-2.],2.,ink);
+                            for dy in [-5.,5.] {m.line([cx-7.,cy-2.],[cx-2.,cy-2.+dy],2.,ink);}
+                        } else {
+                            arc(m,[cx,cy],7.,-0.94,4.08,2.,ink);
+                            m.line([cx,cy-9.],[cx,cy+1.],2.,ink);
+                        }
+                    }
+                    let space=if i>=3 {a[2]-72.} else {a[2]-16.};
+                    let text_width=self.skin.width(label,0);
+                    let scale=(space/(text_width+1.)).min(1.);
+                    self.skin.text_scaled(t,label,0,[x+(width-text_width*scale)*0.5,
+                        a[1]+7.+10.*(1.-scale),space],color,scale,false);
                     if let Some(cmd)=cmd {Self::hit(hits,a,cmd);}
                 }
             },
