@@ -191,6 +191,10 @@ const PERIODS: [(Period, Words); 3] = [
     (Period::Day, ("日线", "Day")), (Period::Week, ("周线", "Week")), (Period::Month, ("月线", "Month")),
 ];
 
+fn vs_base(change: i64) -> String {
+    if change == 0 { "0.00%".into() } else { format!("{:+.2}%", change as f64 / 100.) }
+}
+
 struct Quote {
     product: usize,
     name: String,
@@ -216,6 +220,10 @@ pub(super) struct Chart {
 }
 
 impl Chart {
+    pub(super) fn single_or_empty(&self) -> bool {
+        self.bars.get().is_some_and(|bars| bars.len() <= 1)
+    }
+
     pub(super) fn level(&self) -> Words {
         match self.scope {
             Scope::World => ("全球", "Global"),
@@ -646,7 +654,7 @@ impl Panel {
         for (i, row) in rows.iter().skip(first).take(visible).enumerate() {
             let top = y + (i + 1) as f32 * ROW_H;
             let cells = [row.name.clone(), price(money.average(row.price)),
-                format!("{:+.2}%", row.change as f64 / 100.),
+                vs_base(row.change),
                 row.gap.map_or_else(|| "—".to_owned(), |gap| format!("{:.2}%", gap * 100.))];
             if self.details_open {
                 ui.row(&cells, &COLUMNS, [x, top, w - 7., ROW_H], false);
@@ -708,11 +716,14 @@ impl Panel {
         let turnover = |amount: Option<f64>| amount.map_or_else(
             || missing.to_owned(),
             |n| format!("{} {denomination}", displayed_amount(Some(money.average(n)))));
-        if compact_quotes(area) {
-            let mut lines = vec![format!("{} · {} · {} {} {denomination}/{unit}",
+        let period = ui.word(match chart.period {
+            Period::Day => PERIODS[0].1, Period::Week => PERIODS[1].1, Period::Month => PERIODS[2].1,
+        });
+        if compact_quotes(area) || (bars.len() <= 1 && h < 182.) {
+            let mut lines = vec![format!("{} · {} · {period} · {} {} {denomination}/{unit}",
                 chart.scope.label(world, ui.skin.english()), row.name,
                 ui.word(("目录基价","Base")), money.number(row.base))];
-            lines.push(format!("{quote_label} {quote_price} · {} {:+.2}%",ui.word(("较基价","vs base")),row.change as f64 / 100.));
+            lines.push(format!("{quote_label} {quote_price} · {} {}",ui.word(("较基价","vs base")),vs_base(row.change)));
             if let Some(c) = current {
                 let date = period_label(c);
                 let reading = if c.volume == 0. {
@@ -724,7 +735,8 @@ impl Panel {
                 } else {
                     ui.word(("缺成交额 · 均价未知","Missing turnover · VWAP unknown")).to_owned()
                 };
-                lines.push(format!("{date} · {reading}"));
+                let prior = if bars.len()==1 {ui.word((" · 无上期记录"," · No prior period"))} else {""};
+                lines.push(format!("{date} · {reading}{prior}"));
                 lines.push(format!("{} {} {unit} · {} {}",
                     ui.word(("成交量","Volume")), price(c.volume), ui.word(("成交额","Turnover")), turnover(c.turnover)));
                 if let (false, Some(b)) = (aggregate, c.bar) {
@@ -734,7 +746,7 @@ impl Panel {
             } else {
                 lines.push(ui.word(("尚无日结记录 · 暂无成交价","No settlements · no traded price")).into());
             }
-            let step = (h / lines.len() as f32).min(24.);
+            let step = (h / lines.len() as f32).min(30.);
             for (i, line) in lines.iter().enumerate() {
                 ui.market_note(line, [x, y + i as f32 * step, w, step], if i == 0 { theme.gold } else { theme.ivory });
             }
@@ -745,8 +757,70 @@ impl Panel {
         } else if aggregate {
             ui.word(("成交量加权均价 VWAP", "Volume-weighted price (VWAP)"))
         } else { "OHLC" };
-        let name = format!("{}  ·  {}  ·  {denomination}/{unit}",
+        let name = format!("{}  ·  {}  ·  {period}  ·  {denomination}/{unit}",
             row.name, chart.scope.label(world, ui.skin.english()));
+        if bars.len() <= 1 {
+            // One observation has no time axis. Keep the three prices on a common
+            // zero-based scale and the settlement inputs visible without a tooltip.
+            let close = current.filter(|c| c.volume > 0.).and_then(|c| c.vwap.or_else(||c.bar.map(|b|b.close)));
+            let status = match current {
+                None => ui.word(("尚无日结记录","No settlements")).to_owned(),
+                Some(c) => format!("{}  ·  {}",period_label(c),ui.word(("无上期记录","No prior period"))),
+            };
+            let trade_label = if aggregate {ui.word(("成交均价 VWAP","Settled VWAP"))}
+                else {ui.word(("收盘价","Close"))};
+            let reading = if current.is_some_and(|c| c.volume==0.) {
+                ui.word(("无成交","No trades")).to_owned()
+            } else { close.map_or_else(||missing.to_owned(), |v|price(money.average(v))) };
+            let basis_label = ui.word(("目录基价","Catalogue"));
+            let delta = format!("{} {}",ui.word(("较目录基价","vs catalogue")),vs_base(row.change));
+            let peak = row.price.max(row.base as f64).max(close.unwrap_or_default());
+            let step = (h / 8.).min(72.);
+            let row_y = |i:usize| y + step*(i as f32+0.5)-10.;
+            ui.market_note(&name,[x,row_y(0),w,20.],theme.gold);
+            ui.fill.rect(x,y+step,w,1.,theme.line);
+            ui.market_note(&status,[x,row_y(1),w*0.58,20.],theme.ivory);
+            ui.fitted_right(&delta,[x+w*0.59,row_y(1),w*0.41-3.,20.],theme.muted);
+            let track = x+w*0.37;
+            let span = w*0.36;
+            for (i,(label,value,shown,ink)) in [
+                (basis_label,Some(row.base as f64),money.number(row.base),theme.muted),
+                (quote_label,Some(row.price),quote_price,theme.ivory),
+                (trade_label,close,reading,theme.gold),
+            ].into_iter().enumerate() {
+                let top = row_y(i+2);
+                let thick = (step*0.27).clamp(6.,14.);
+                ui.fill.rect(x,y+step*(i+2) as f32+1.,w,step-2.,theme.shade);
+                ui.market_note(label,[x+4.,top,w*0.37-10.,20.],ink);
+                ui.fitted_right(&shown,[track+span+5.,top,w*0.27-12.,20.],ink);
+                if let Some(n)=value {
+                    ui.fill.rect(track,top+10.-thick*0.5,span,thick,theme.line);
+                    if peak>0. && n>0. {
+                        ui.fill.rect(track,top+10.-thick*0.5,span*(n/peak) as f32,thick,ink);
+                    }
+                }
+            }
+            let quantity = current.map_or_else(||missing.to_owned(),|c|format!("{} {unit}",price(c.volume)));
+            let amount = turnover(current.and_then(|c| c.turnover));
+            let half = (w-5.)*0.5;
+            for (left,label,value) in [
+                (x,ui.word(("成交额","Turnover")),amount),
+                (x+half+5.,ui.word(("成交量","Volume")),quantity),
+            ] {
+                ui.fill.rect(left,y+step*5.+2.,half,step*2.-4.,theme.shade);
+                ui.fill.rect(left,y+step*5.+2.,half,1.,theme.line);
+                ui.market_note(label,[left+6.,row_y(5)+2.,half-12.,20.],theme.muted);
+                ui.market_note(&value,[left+6.,row_y(6)-2.,half-12.,20.],theme.ivory);
+            }
+            let note = if aggregate {
+                ui.word(("日结记录 · 成交均价 VWAP = 成交额 ÷ 成交量", "Settlements · VWAP = turnover / volume")).to_owned()
+            } else if let Some(b) = current.and_then(|c|c.bar) {
+                format!("{}  {} / {} / {}",ui.word(("开高低","O/H/L")),price(money.average(b.open)),
+                    price(money.average(b.high)),price(money.average(b.low)))
+            } else {ui.word(("暂无成交价","No traded price")).to_owned()};
+            ui.market_note(&note,[x,row_y(7),w,20.],theme.muted);
+            return;
+        }
         let base = format!("{} {}", ui.word(("目录基价", "Base")), money.number(row.base));
         let plot = layout.chart();
         if h >= 250. {
@@ -758,7 +832,7 @@ impl Panel {
                 ui.fill.rect(left,y+25.,half,1.,theme.line);
             }
             let quote = format!("{quote_price} {denomination}/{unit}");
-            let reference = format!("{base}  ·  {} {:+.2}%",ui.word(("较基价","vs base")),row.change as f64/100.);
+            let reference = format!("{base}  ·  {} {}",ui.word(("较基价","vs base")),vs_base(row.change));
             let date = current.map_or_else(||ui.word(("尚无日结记录","No settlements")).to_owned(),period_label);
             let kind = if aggregate {ui.word(("成交均价","VWAP"))} else {ui.word(("收盘价","Close"))};
             let traded = match current {
@@ -785,8 +859,8 @@ impl Panel {
         }
         let [x, y, w, h] = plot;
         if (bars.is_empty() || days.iter().all(|c|c.volume==0.)) && layout.plot[3] < 250. {
-            let detail=format!("{} {:+.2}%   ·   {} —",
-                ui.word(("较基价","vs base")),row.change as f64/100.,if aggregate {"VWAP"} else {"OHLC"});
+            let detail=format!("{} {}   ·   {} —",
+                ui.word(("较基价","vs base")),vs_base(row.change),if aggregate {"VWAP"} else {"OHLC"});
             ui.market_note(&detail,[x,y+26.,w,21.],theme.ivory);
         }
         draw_candles(ui, plot, days, chart.selected_day, unit, aggregate && chart.period == Period::Day, money);
@@ -803,21 +877,6 @@ impl Panel {
                     (_,None) => ui.word(("无可比价格","No comparable price")).to_owned(),
                     (_,Some(_)) => format!("{} {} {denomination}/{unit}",ui.word(("较上期","vs prior")),value(change)),
                 };
-                if days.len()==1 && aggregate && c.vwap.is_some() && chart.period==Period::Day
-                    && layout.plot[3] >= 250. {
-                    // The header already gives the exact price, volume and value for this date.
-                    // Keep the comparison next to the point without masking the quote list.
-                    let cy = y + 53. + (h-77.)*0.36;
-                    let cx=x+6.+(w-90.)*0.5;
-                    let card=if p[0] < f64::from(cx) {
-                        [x+3.,y+53.,cx-x-12.,(h-77.)*0.72]
-                    } else {
-                        [cx+9.,y+53.,x+w-cx-12.,(h-77.)*0.72]
-                    };
-                    let anchor=[p[0],f64::from(cy+24.)];
-                    tooltip(ui,card,anchor,&[comparison]);
-                    return;
-                }
                 let mut lines=vec![date,format!("{} {} {unit}",ui.word(("成交量","Volume")),price(c.volume)),
                     format!("{} {}",ui.word(("成交额","Value")),turnover(c.turnover)),
                     format!("{} {}   ·   {comparison}",if aggregate {"VWAP"}else{ui.word(("收","C"))},value(close(c)))];

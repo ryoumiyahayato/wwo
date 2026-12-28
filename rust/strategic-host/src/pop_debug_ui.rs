@@ -1577,6 +1577,11 @@ impl Panel {
             && market_chart::compact_quotes(self.body(size)) {
             ui.market_note(ui.word(("F6 / F7 开关 · 放大窗口查看量价图 · 涨跌幅对比目录基价 · Enter 刷新",
                 "F6 / F7 toggle · Enlarge for chart · Move vs base · Enter refresh")), footer, palette().muted);
+        } else if self.page == Page::Market && self.market.section == MarketSection::Goods
+            && self.market.chart.single_or_empty() {
+            ui.market_note(ui.word(("F6 / F7 开关  ·  点表头排序  ·  涨跌幅对比目录基价  ·  成交量与成交额按日结记录  ·  Enter 刷新",
+                "F6 / F7 toggle  ·  Sort by header  ·  Move vs base  ·  Volume and turnover from settlements  ·  Enter refresh")),
+                footer, palette().muted);
         } else if self.page == Page::Market && self.market.section == MarketSection::Goods {
             ui.market_note(ui.word(("世界运行总控台  ·  F6 / F7 开关  ·  点表头排序  ·  涨跌幅对比目录基价  ·  缺口 = 未成交量 / 有资金需求  ·  点图看量价  ·  Enter 刷新",
                 "World dashboard  ·  F6 / F7 toggle  ·  Sort by header  ·  Move vs base  ·  Gap = unfilled / funded  ·  Click chart to inspect  ·  Enter refresh")),
