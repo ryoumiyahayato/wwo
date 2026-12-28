@@ -295,6 +295,7 @@
       },
       "congo_free_state": {
         "name_zh": "刚果自由邦",
+        "name_en": "Congo Free State",
         "short_name_zh": "刚果自由邦"
       },
       "cshapes_gw_500": {
@@ -2990,6 +2991,9 @@
       },
       "country_fra::Nantes": {
         "name_zh": "南特"
+      },
+      "country_fra::Nancy": {
+        "name_zh": "南锡"
       },
       "austria_hungary::Trieste": {
         "name_zh": "的里雅斯特"
