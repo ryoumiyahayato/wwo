@@ -611,9 +611,12 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec3
     let wind=ground_field(world*vec3f(6.,9.,6.));
     let bow=sin(world.y*9.3)*.26+wind*.81;
     let gust=ground_field(world.zxy*(EARTH/(period*5.7)));
+    let grass=ground.x*(1.-mountain);
+    let scrub=ground.y*(1.-mountain);
+    let low_mat=clamp(grass+scrub,0.,1.);
     let trade=east+north*(bow+1.68*gust);
     let dry_axis=projected+backup*(1.-smoothstep(.02,.16,length(projected)));
-    let sweep=dry_axis+cross(world,dry_axis)*((1.46+.91*ground.z)*gust+.82*wind);
+    let sweep=dry_axis+cross(world,dry_axis)*((1.46+.91*ground.z-1.09*low_mat)*gust+.82*wind);
     let flat = oil_unit(mix(sweep,trade,brush.z));
     let flat_side = cross(world,flat);
 
@@ -624,11 +627,9 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec3
     let close=1.-smoothstep(1280.,8300.,period);
     let low=close*(1.-mountain)*(1.-brush.y)*(1.-brush.z);
     let sea=close*brush.z;
-    let grass=ground.x*(1.-mountain);
-    let scrub=ground.y*(1.-mountain);
-    let reach=length_scale+sea*.166-low*(.105-.081*brush.x)+.14*grass-.22*scrub;
-    let breadth=width-sea*.019+low*(.128-.115*brush.x)-.082*grass+.055*scrub;
-    let scatter=mix(.51,.97,brush.x)+low*.19-sea*.26+.41*scrub-.22*grass;
+    let reach=length_scale+sea*.166-low*(.105-.081*brush.x)-.048*grass-.21*scrub;
+    let breadth=width-sea*.019+low*(.128-.115*brush.x)+.026*grass+.076*scrub;
+    let scatter=mix(.51,.97,brush.x)+low*.19-sea*.26+.41*scrub-.09*grass;
     let pull=1.-.59*low-.76*sea;
     let p = world*(EARTH/period);
     let eddy=ground_field(p*.37);
@@ -674,20 +675,26 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec3
             // Tilt the cut across the tip and split some of the filaments.
             // The same bristles leave a notch in the silhouette and a
             // streak in the body. A rock face takes a straighter cut.
-            let tooth=smoothstep(.31,.94,drag);
+            // On low cover a brush leaves one short off-centre incision
+            // in a broad plane. Several parallel furrows are reserved for
+            // the chisel on steeper faces. Vary the heel with the cell.
+            let incision=abs(across+.31*load-.14*along)+.55*abs(along+.47*load);
+            let notch=1.-smoothstep(.09,.45,incision);
+            let tooth=mix(smoothstep(.31,.94,drag),notch,low_mat);
             let rake=(jitter.y-.5)*1.46;
-            let end=along+across*rake+(.09+.14*grass-.061*mountain)*tooth;
-            let edge=across*(1.+along*(jitter.x-.47)*1.1)+.061*drag;
+            let end=along+across*rake+(.09-.061*mountain)*tooth;
+            let edge=across*(1.+along*(jitter.x-.47)*1.1)+.061*drag*(1.-low_mat);
             let shape=abs(vec2f(end,edge));
             let blade=max(shape.x,shape.y)+(.22+.19*scrub-.15*mountain)*min(shape.x,shape.y);
             rim=blade+.35*depth*depth;
             // Keep the highlight on a broken leading edge, not on the
             // entire perimeter. The broad plane carries the pigment.
             let face=smoothstep(-.74,.64,across+rake*.39);
-            let cut=smoothstep(.41,.89,end)*(.86-.59*tooth);
-            let furrow=(tooth-.31)*(.38+.56*grass+.19*mountain);
-            pressure=load*(1.19+.23*face)+furrow+.19*along+.25*cut;
-            rise=vec2f(.21*along+cut, (face-.5)*1.36+furrow+.38*cut*rake);
+            let thick=mix(1.,smoothstep(.30,.72,jitter.x+.11*load),low_mat);
+            let cut=smoothstep(.41,.89,end)*(.86-.59*tooth)*thick;
+            let furrow=(tooth-.31+.2*low_mat)*(.38+.19*mountain)*thick;
+            pressure=load*(1.19+.23*face-.36*low_mat)+furrow+.19*along+.25*cut;
+            rise=vec2f(.21*along+cut,(face-.5)*(.52+.84*thick)+furrow+.38*cut*rake);
         } else {
             let shape=vec2f(along*(1.+.085*drag),across*(1.+.18*along));
             let squarish=max(abs(shape.x),abs(shape.y));
@@ -1324,7 +1331,7 @@ fn natural_weights(site:Habitat,land:LandCover,h:f32)->BiomeWeights {
 // Return flat permanent ice in w so the brush uses the same snowline.
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
                   slope:vec2f,h:f32,ridge:f32,valley:f32,mpp:f32,farm:f32,oil:bool,
-                  unresolved_east:f32)->vec4f {
+                  unresolved_east:f32,paint_slope:vec2f)->vec4f {
     let grade=length(slope);
     let site=habitat_at(ll,h,grade,land);
     let w=natural_weights(site,land,h);
@@ -1456,9 +1463,14 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         // Reuse the local relief, seasonal wetness and mapped low cover.
         // Dry shoulders catch a straw-coloured pass. Damp hollows keep
         // their darker ground even inside a single grassland sample.
-        let pasture_light=smoothstep(.16,.87,shoulder+.22*drift+.27*(.5-wet)-.24*hollow);
-        let straw=mix(vec3f(-.061,-.043,.006),vec3f(.119,.063,-.012),pasture_light);
-        let heath=mix(vec3f(-.036,-.055,-.029),vec3f(.076,.019,-.021),
+        // Opposing height taps peak separately on DEM rows and columns.
+        // For grass use the continuous near-field normal and mapped damp
+        // cover. Leave the valley estimate out of both colour and pressure.
+        let shoulder_light=clamp(-dot(paint_slope,LANDSCAPE_SUN.xy)*2.3,-.27,.27);
+        let pasture_light=smoothstep(.08,.91,.49+shoulder_light+.28*sweep+.16*drift
+            +.21*(.5-wet)-.22*riparian);
+        let straw=mix(vec3f(-.048,-.029,.007),vec3f(.078,.041,-.008),pasture_light);
+        let heath=mix(vec3f(-.033,-.043,-.021),vec3f(.066,.024,-.015),
             smoothstep(.18,.88,.73*pasture_light+.42*(1.-wet)+.26*grove));
         let wild=(1.-farm)*(1.-polar)*(1.-.74*site.desert)*(1.-.78*site.plateau);
         substrate+=(straw*land.grass+heath*land.shrub)*wild;
@@ -1619,6 +1631,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     }
     var ground=motif;
     var ice_plane=0.;
+    let tilt=mix(slope/weight,form.xy,near)*ground_gain;
     if view.road_layer.x!=4u && mpp<1250. {
         let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
         let mountain=near*smoothstep(.05,.19,grade);
@@ -1630,7 +1643,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             unresolved_east=(1.-smoothstep(.014,.095,latitude_support))
                 *(1.-smoothstep(0.,mpp,east_reach*latitude_support/weight));
         }
-        let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,valley,mpp,farm,oil,unresolved_east);
+        let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,valley,mpp,farm,oil,unresolved_east,tilt);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
         ground=mix(motif,strata.rgb,strata_gain);
         ice_plane=strata.w*strata_gain;
@@ -1649,8 +1662,9 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // Open the broad face of the same fixed brush on an ice plain.
         // Keep the narrow chisel on a steep mineral face.
         let brush=vec3f(canopy,min(1.,mineral)*(1.-.79*ice_plane),0.);
-        let tilt=mix(slope/weight,form.xy,near)*ground_gain;
-        let low_cover=vec2f(cover.grass,cover.shrub)*(1.-farm)*(1.-mineral);
+        let low_cover=clamp(vec2f(cover.grass,cover.shrub),vec2f(0.),vec2f(1.))
+            *(1.-farm)*(1.-mineral);
+        let meadow=clamp(low_cover.x+low_cover.y,0.,1.)*(1.-smoothstep(.03,.13,grade));
         let mark=oil_surface_mark(world,tilt,mpp,brush,vec3f(low_cover,1.));
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
         // Lay the impasto in grouped passes, leaving broad planes between
@@ -1661,18 +1675,23 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let plane=ground_field(world.zxy*(EARTH/17300.));
         let slip=ground_field(world.yzx*(EARTH/3290.)+.7*plane)*(1.-smoothstep(230.,930.,mpp));
         let rake=clamp(-dot(tilt,LANDSCAPE_SUN.xy)*4.,-.32,.32);
-        let swath=plane+.62*slip-.14*valley+rake;
+        let swath=plane+.62*slip-.14*mix(valley,cover.damp,meadow)+rake;
         // A thin pass still carries colour on the quiet side of a plain.
         // Individual loaded strokes can cut across the larger swath.
         let pressure=smoothstep(-.21,.43,swath+.22*abs(mark.stroke));
-        let open=mix(.30,.84,pressure)*(1.-.44*mineral)*(1.-.42*farm_site.y)*(1.-.27*canopy);
+        // Pick up paint in groups, with rests on both lit and shaded
+        // planes. A damp meadow keeps a broad wash at the water's edge.
+        let group=smoothstep(.04,.56,abs(slip-.54*plane)+.14*abs(mark.stroke));
+        let clearing=mix(.12,.68,group)*mix(1.,.37,smoothstep(.05,.53,cover.damp));
+        let open=mix(mix(.30,.84,pressure),clearing,meadow)
+            *(1.-.44*mineral)*(1.-.42*farm_site.y)*(1.-.27*canopy);
         let ice_load=mix(.16,.55,pressure);
         let rock=mix(.37,1.,pressure)+.29*(1.-pressure)*smoothstep(.17,.42,grade);
         let load=oil_dry(water)*(1.-.48*cover.urban)*(1.-.39*farm);
         let laid=mix(mix(open,ice_load,ice_plane),rock,face);
         let stroke=smoothstep(-.36,.28,swath)-.5;
         let lip=smoothstep(.12,.28,swath)*(1.-smoothstep(.28,.49,swath));
-        let low_paint=vec3f(.060,.034,-.009)*low_cover.x+vec3f(.032,.052,.021)*low_cover.y;
+        let low_paint=vec3f(.033,.022,-.009)*low_cover.x+vec3f(.020,.034,.012)*low_cover.y;
         let broad=(vec3f(.062,.046,.023)+low_paint)*stroke+vec3f(.019,.016,.010)*lip;
         var color=mix(lit,paint,load*laid)+broad*ground_gain*load*(1.-.52*ice_plane);
         // Leave headroom for the subsequent paper and daylight passes.

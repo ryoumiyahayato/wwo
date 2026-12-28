@@ -2509,6 +2509,12 @@ impl Renderer {
             .unwrap_or_default()
     }
 
+    pub(crate) fn site_bounds(&self, camera: &Camera, size: [u32; 2],
+        covered: impl Fn([f64; 2]) -> bool) -> Vec<crate::cold_scene::SiteBounds> {
+        self.cold_scene.as_ref().map(|scene| scene.site_bounds(camera, size, covered))
+            .unwrap_or_default()
+    }
+
     pub(crate) fn reuse_cold_rails(&self, transport: &mut crate::transport_scene::TransportScene) {
         if let Some(scene) = &self.cold_scene { transport.reuse_rails(&scene.rails); }
     }

@@ -1607,6 +1607,14 @@ impl Host {
                 self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))))
                 .unwrap_or_default()
         } else { Vec::new() };
+        let site_bounds=if on_map && self.labels && self.mode.landmarks() && self.camera.mpp<=65.
+            && self.map_detail_active() && !planning_transport && !self.resources.open
+            && self.thematic.layer(self.mode).is_none() && !self.hud.market_map
+            && self.hud.page==formal_ui::Page::Map && self.population_debug.is_none() {
+            self.renderer.as_ref().map(|r|r.site_bounds(&self.camera,self.size,|point|
+                self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))))
+                .unwrap_or_default()
+        } else { Vec::new() };
         let (mut meshes,mut hits,reference)=if let Some(stage) = &self.selection_warmup {
             (Vec::from(formal.loading_screen(self.menu_themes.aspect, seconds, stage.progress(&self.skin))), Vec::new(), None)
         }else if flying {
@@ -1632,7 +1640,7 @@ impl Host {
             thematic:&self.thematic,
             labels:self.labels,formal,
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
-        },&mut shown_markers,&mut windows)};
+        },&mut shown_markers,&mut windows,&site_bounds)};
         // Label placement uses the same occupied areas before the final z-order is known.
         let base_hit_count=hits.len();
         hits.extend(windows.hits());

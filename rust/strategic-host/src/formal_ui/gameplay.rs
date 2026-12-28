@@ -211,6 +211,8 @@ enum Entry {
 #[derive(Default)]
 struct List {
     route_summary: Vec<String>,
+    // Current zero-based page and count for the open destination directory only.
+    destination_pages: Option<(usize, usize)>,
     entries: Vec<Entry>,
     back: Option<Control>,
     // Display-only identifier for the selected, authorised fleet. Reused
@@ -540,7 +542,8 @@ impl Display<'_> {
         // Keep the current route in view while the player pages through controls.
         let mut entries=Vec::new();
         let mut list_top = y + 66.;
-        let line_height = ((bottom - list_top - 38.) / list.route_summary.len().max(1) as f32).min(23.);
+        let nav_height = if list.destination_pages.is_some() { 34. } else { 0. };
+        let line_height = ((bottom - list_top - nav_height - 38.) / list.route_summary.len().max(1) as f32).min(23.);
         for (i, line) in list.route_summary.iter().enumerate() {
             let color = if i == 0 { p.gold } else { p.ivory };
             if line_height >= 16. {
@@ -550,6 +553,22 @@ impl Display<'_> {
             } else {
                 entries.push(Entry::Text(line.clone(), color));
             }
+        }
+        if let Some((page, pages)) = list.destination_pages {
+            // Keep directory navigation fixed while the footer scrolls within a page.
+            let part = (width - 12.) / 4.;
+            for (i, (label, target)) in [
+                (self.skin.choose("-10页", "-10"), page.checked_sub(10)),
+                (self.skin.choose("上一页", "Prev"), page.checked_sub(1)),
+                (self.skin.choose("下一页", "Next"), page.checked_add(1)),
+                (self.skin.choose("+10页", "+10"), page.checked_add(10)),
+            ].into_iter().enumerate() {
+                let action = target.filter(|&n| n < pages)
+                    .map(|n| act(Control::Commerce(commerce::Order::Page(n))));
+                self.row(m, t, hits, [left + i as f32 * (part + 4.), list_top, part, 27.],
+                    label, action, false);
+            }
+            list_top += nav_height;
         }
         for row in list.entries.iter().cloned() {
             match row {

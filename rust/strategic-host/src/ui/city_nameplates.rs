@@ -498,12 +498,19 @@ impl Plate {
             if self.tier!=Tier::Capital && !(globe.is_some() && self.chosen) {return None;}
             let [x,y,w,h]=self.anchor;
             let [cx,cy]=[x+w*0.5,y+h*0.5];
-            for gap in [8.,20.,36.,55.] {
-                if compact && !self.chosen && gap>8. {break;}
+            // The cap on distance is measured from the actual star. A
+            // crowded coast often needs half a line of lateral clearance
+            // before a short leader can pass between nearby terminals.
+            let gaps: &[f32] = if compact { &[8.,14.,20.] } else { &[8.,20.,36.,55.] };
+            for &gap in gaps {
                 if globe.is_some() && gap>20. {break;}
                 let dx=size[0]*0.5+w*0.5+gap;
                 let dy=size[1]*0.5+h*0.5+gap;
-                for [u,v] in [[0.,dy],[0.,-dy],[dx,0.],[-dx,0.],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy]] {
+                let sx=size[0]*0.38;
+                let sy=size[1]*0.47;
+                let offsets=[[0.,dy],[0.,-dy],[dx,0.],[-dx,0.],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy],
+                    [dx,-sy],[-dx,-sy],[dx,sy],[-dx,sy],[sx,dy],[-sx,dy],[sx,-dy],[-sx,-dy]];
+                for &[u,v] in &offsets[..if compact {16} else {8}] {
                     let left=(cx+u-size[0]*0.5).round();
                     let top=(cy+v-size[1]*0.5).round();
                     let pad=[left-3.,top-3.,size[0]+6.,size[1]+6.];
@@ -514,6 +521,7 @@ impl Plate {
                     // paint on top of buildings or another label's lettering.
                     let end=[cx.clamp(left,left+size[0]),cy.clamp(top,top+size[1])];
                     let len=(end[0]-cx).hypot(end[1]-cy).max(1.);
+                    if compact && !self.chosen && len>w.max(h)*0.5+21. {continue;}
                     let mut start=end;
                     for i in 1..len.floor() as usize {
                         let t=i as f32/len;
