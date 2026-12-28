@@ -949,7 +949,11 @@ impl TransportScene {
                         let radius = map_markers::DIAMOND_RADIUS + if supply_port { 2. } else { 0. };
                         if context || highlighted_terminal {
                             let fade = if !highlighted_terminal && status.is_none() { distance_fade } else { 0. };
-                            let scale = 1. - 0.69 * fade;
+                            // Status terminals stay larger and fully opaque, even at orbit.
+                            let compact_status = if !highlighted_terminal && status.is_some() {
+                                distance_fade
+                            } else {0.};
+                            let scale = 1. - 0.69 * fade - 0.35 * compact_status;
                             let ink_radius = radius * scale;
                             // Reserve brackets at full size on an active terminal.
                             // A compact caption already adds at least two pixels
@@ -964,7 +968,7 @@ impl TransportScene {
                                 terminal_marker(&mut self.overlay, position, radius, port, has_direct_link);
                                 // Scale the whole glyph about the station. Otherwise the fixed
                                 // rim and drop shadow become wider than the blue or gold centre.
-                                if fade > 0. {
+                                if fade > 0. || compact_status > 0. {
                                     for v in &mut self.overlay.vertices[first..] {
                                         v.position = (position + (Vec2::from_array(v.position) - position) * scale).to_array();
                                         v.color[3] = (f32::from(v.color[3]) * (1. - 0.58 * fade)).round() as u8;
@@ -976,7 +980,14 @@ impl TransportScene {
                                 }
                             }
                             if let Some(ink) = status {
-                                self.overlay.rect(position.x + radius - 1., position.y - radius - 1., 2.7, 2.7, ink);
+                                let d = ink_radius - 0.75 * compact_status;
+                                let x = position.x + d - 1.;
+                                let y = position.y - d - 1.;
+                                let side = 2.7 + 0.65 * compact_status;
+                                if compact_status > 0. {
+                                    self.overlay.rect(x-1.,y-1.,side+2.,side+2.,[15,23,27,(236.*compact_status) as u8]);
+                                }
+                                self.overlay.rect(x,y,side,side,ink);
                             }
                             if highlighted_terminal {
                                 selection_corners(&mut self.overlay, position, radius + 3.);

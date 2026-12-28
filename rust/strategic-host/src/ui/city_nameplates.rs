@@ -455,7 +455,7 @@ impl Plate {
         &self, skin: &Skin, name: &str, screen: [f32; 2], occupied: &[Rect],
         map: &mut Mesh, text: &mut Mesh,
     ) -> Option<Rect> {
-        self.draw_local(skin,name,screen,occupied,map,text,0.,None,None)
+        self.draw_local(skin,name,screen,occupied,map,text,0.,None,None,0.)
     }
 
     pub(super) fn draw_local(
@@ -469,6 +469,7 @@ impl Plate {
         local_scale: f32,
         globe: Option<super::GlobeEdge>,
         avoid: Option<Rect>,
+        orbit: f32,
     ) -> Option<Rect> {
         if self.opacity <= 0. {
             return None;
@@ -551,9 +552,13 @@ impl Plate {
         if compact {
             let [x,y,w,h]=area;
             let p=crate::skin1900::palette();
-            map.shape(&corners(area,2.),fade(crate::skin1900::alpha(p.shade,204),self.opacity));
-            if self.chosen || self.tier==Tier::Capital {
-                map.rect(x+2.,y+h-1.,w-4.,1.,fade(p.gold,self.opacity));
+            let cover=204+(35.*orbit) as u8;
+            map.shape(&corners(area,2.),fade(crate::skin1900::alpha(p.shade,cover),self.opacity));
+            if self.chosen && orbit>0. {
+                map.rect(x+2.,y+h-2.,w-4.,2.,fade(p.gold,self.opacity));
+            } else if self.chosen || self.tier==Tier::Capital {
+                let margin=2.+(w-4.)*0.26*orbit;
+                map.rect(x+margin,y+h-1.,w-2.*margin,1.,fade(p.gold,self.opacity));
             }
         } else {
             frame(map, area, self.tier, self.chosen, self.opacity);

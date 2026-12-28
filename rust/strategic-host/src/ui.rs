@@ -307,6 +307,9 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
     let local_detail=if regional && ui.mode.landmarks() && !ui.formal.population_debug {
         1.-crate::camera::smooth(96.,165.,ui.camera.mpp) as f32
     } else {0.};
+    let orbit=globe.filter(|_|overview && ui.search.is_none() && ui.thematic.atlas.selected.is_none())
+        .map_or(0.,|edge|((500.-edge.radius)/280.).clamp(0.,1.));
+    let marker_start=occupied.len();
     for (i,place,kind,[x,y,px,_],chosen,_,_,facility,tier,opacity) in candidates {
         if placed.len()>=(if regional {160} else {24}) {break;}
         if ui.mode==Mode::Economic && tier.is_some() {
@@ -355,7 +358,19 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
             let detail=if !chosen && tier.is_some() && city_nameplates::urban(kind) && kind!="port" {
                 local_detail
             } else {0.};
-            let inset=px*detail*0.235;
+            // Only earlier, higher priority sites contribute to crowding. The
+            // world pass admits at most 24. Keep the full icon anchor and pick.
+            let relief=if orbit>0. && !chosen && tier.is_some() {
+                let zone=[x-29.,y-24.,px+58.,px+48.];
+                let neighbours=occupied[marker_start..].iter().rev().skip(1)
+                    .filter(|&&r|intersects(zone,r)).take(2).count();
+                let near_player=player.is_some_and(|[u,v]|intersects(zone,[u-12.,v-29.,24.,31.]));
+                let major=tier==Some(Tier::Capital) && place.city_population.is_some_and(|n|n>=500_000);
+                orbit * if near_player {1.} else {neighbours as f32 * 0.5}
+                    * if major {0.48} else {1.}
+            } else {0.};
+            let inset=px*(detail*0.235+relief*0.175);
+            let alpha=alpha*(1.-0.23*relief);
             let side=px-2.*inset;
             let halo=1.25-0.52*detail;
             skin.tinted_sprite(art,&asset,[x+inset-halo,y+inset-halo,side+2.*halo,side+2.*halo],
@@ -377,6 +392,8 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
     occupied.extend_from_slice(ui.terminal_bounds);
     occupied.extend(legend);
     placed.sort_by_key(|&(_,_,_,chosen,tier,_)|std::cmp::Reverse((chosen,tier)));
+    // Space only the lettering. Do not enlarge geographical symbol bounds.
+    let caption_gap=orbit*7.;
     let local_scale=local_detail*(25.5/ui.camera.mpp.max(25.5)).sqrt() as f32;
     let protected=ui.caption_cell.and_then(|(cell,hover)| {
         let step=cell.step_m();
@@ -438,12 +455,13 @@ fn place_symbols(world:&World,ui:&Ui<'_>,occupied:&mut Vec<[f32;4]>,legend:Optio
                     .then_some(rect)
             });
             let area=if local || globe.is_some() || avoid.is_some() {
-                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid)
+                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit)
             } else {
                 plate.draw(skin,name,[w,h],occupied,plates,text)
             };
             if let Some(area)=area {
-                occupied.push(area);
+                let gap=caption_gap;
+                occupied.push([area[0]-gap,area[1]-gap,area[2]+gap*2.,area[3]+gap*2.]);
                 if place.selectable {hits.push(Hit{area,action:Action::Select(object)});}
             }
             continue;
