@@ -747,11 +747,11 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     // Avoid narrowing the same dab at the crest, the heel and the tip.
     let taper=lay*(.62-.48*flow.z)+.22*fringe+.33*sand+.24*scrape+.14*flank*long_pull;
     let span_base=1.-.17*facet-.24*tuft+.36*crest-.21*hollow-.12*fringe-.14*grove
-        +.19*plain+.41*scrape+flank*(.23*long_pull-.07+.15*fringe);
+        +.19*plain+.41*scrape+flank*(.23*long_pull-.07+.15*fringe)-.24*flat_wash;
     let width_base=1.+.16*facet+.18*tuft-.11*lay+.08*grove-.18*crest+.17*hollow+.14*fringe
-        +.17*plain-.57*scrape+flank*(.61-.12*long_pull);
-    let span_draw=(.44-.24*flank)*facet;
-    let width_draw=(.25-.15*flank)*facet;
+        +.17*plain-.57*scrape+flank*(.61-.12*long_pull)+.13*flat_wash;
+    let span_draw=(.44-.24*flank)*facet+.32*flat_wash;
+    let width_draw=(.25-.15*flank)*facet+.23*flat_wash;
     let thickness=1.+.18*fringe-.32*wet-.43*sand-.44*sheet+.19*knife;
     let reach=length_scale+sea*.166-low*(.105-.081*brush.x)-.048*grass-.21*scrub
         +.33*sand-.09*rock+.16*lay+.17*wet-.13*fringe+.16*flat_wash;
@@ -767,8 +767,10 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     // as the crowns recede. Keep the cut of rock and steep faces intact.
     let sweep_load=clamp(.72*gust+.54*eddy,-.48,.48);
     let broad=marine*smoothstep(-.39,.32,eddy-.62*gust+.16*wind);
-    let pickup=mix(max(max(max(foliage,.87*rolling)*(.59+.18*recess),plain*.73-.21*scrape)+.38*broad,.72*flat_wash),
-        .49-.11*fringe,flank);
+    let shared_load=max(max(foliage,.87*rolling)*(.59+.18*recess),plain*.73-.21*scrape)+.38*broad;
+    // Keep part of each dab's own colour even when adjacent pulls share
+    // a heading. The wetter wash carries more of the common pigment.
+    let pickup=mix(mix(shared_load,.34+.16*flow.z,flat_wash),.49-.11*fringe,flank);
     let notch_gain=max(max(low_mat,.76*rolling),.69*rock);
     let seam_gain=mix(.52-.26*flow.z,1.,brush.x);
     let drag_gain=(1.68-1.19*flow.z)*(1.-brush.x);
@@ -857,6 +859,17 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
                 +.34*crest*cut+.29*fringe*(face-tip)+.26*sand*(face-.5)
                 +scrape*(.49*fold-.33*tooth)+knife*(.34*cut+.28*fold);
             rise+=vec2f(.57*tuft*along,(.86*facet+.45*crest)*fold+.44*tuft*across);
+            if flat_wash>0. {
+                // A short block deposits colour across its full heel. A
+                // longer pull sheds it sooner. The loaded side follows the
+                // raked cut and carries the dab's hue, not a sunlit rim.
+                let heel_load=load*(1.35-tip*(.28+.39*draw));
+                let side_cut=abs(across-.49*rake-.39*load+.17*along);
+                let strip=1.-smoothstep(.08,.31,side_cut);
+                let ink=heel_load+.41*fold*(1.-tip)+.27*load*cut;
+                pressure=mix(pressure,ink,flat_wash);
+                plant_lip=mix(plant_lip,strip*(1.-.81*tip)*(load+.72*rake),flat_wash);
+            }
             if flank>0. {
                 // The broad fold carries signed pressure. Only a loaded
                 // corner leaves a raised tip, fixed to the same world cell.
@@ -2369,8 +2382,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // Require both DEM footprints to be level. A bank or escarpment
         // resolved by either footprint keeps its original relief and knife.
         let level_ground=1.-smoothstep(.007,.032,max(grade,length(paint_grade)));
-        let flat_wash=terrain*level_ground*(1.-smoothstep(.025,.37,
-            cover.forest+cover.crop+farm+bare_paint.x+bare_paint.y+cover.snow+farm_site.y));
+        let flat_wash=terrain*level_ground*(1.-.44*bare_paint.x)*(1.-smoothstep(.025,.37,
+            cover.forest+cover.crop+farm+bare_paint.y+cover.snow+farm_site.y));
         let mark=oil_stroke_field(world,paint_grade,mpp,brush,vec4f(low_cover,1.,terrain),
             bare_paint,brush_flow,snow_brush,flank,flat_wash);
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
@@ -2461,15 +2474,25 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         }
         var color=mix(lit,paint,load*pigment)+load*(wash*ground_gain*(1.-.52*ice_plane)+impasto+raised);
         if flat_wash>0. {
-            // Keep the lit soil visible between sweeps. A few groups at
-            // the turn of the wash carry thicker paint on mapped damp land.
-            let damp=brush_flow.w;
-            let catch_light=max(scrape,accents)*(.41+.59*damp)*(1.-.48*distant);
-            let earth=mix(vec3f(.066,.051,.032),vec3f(.038,.049,.037),brush_flow.z);
-            let stain=earth*(stroke+.24*mark.stroke);
-            let dab=(paint-lit)*(.11+.41*catch_light)
-                +vec3f(.064,.059,.041)*(lift+.34*mark.plant_lip)*catch_light;
-            color=mix(color,lit+load*(stain*ground_gain+dab),flat_wash);
+            // Stain the lit substrate without adding a second relief light.
+            // Let the same broad stroke cross mixtures of grass and damp
+            // soil. Change its pigment and drag with the measured cover.
+            let damp=max(brush_flow.w,cover.damp);
+            let margin=4.*cover.damp*(1.-cover.damp);
+            let field=mix(vec3f(.069,.047,.026),vec3f(.071,.065,.033),meadow);
+            let earth=mix(field,vec3f(.080,.048,.036),cover.bare);
+            let tint=mix(earth,vec3f(.040,.057,.047),max(brush_flow.z,damp));
+            let stain=tint*(.84*stroke+.21*plant_paint.y*meadow);
+            // A broken swath carries distinct pressure planes, with thin
+            // colour between groups. Lose the short edge first at distance.
+            let cluster=max(group,max(scrape,accents));
+            let density=.31+.54*cluster+.15*margin;
+            let body=smoothstep(-.39,-.06,mark.stroke)+smoothstep(.055,.36,mark.stroke)-1.;
+            let layer=(.72*body+.42*mark.stroke)*density*(1.-.32*distant);
+            let drag=mark.plant_lip*(.35+.65*cluster)*(1.-.73*distant);
+            let coat=stain*ground_gain+tint*layer+mix(tint,field,.42)*1.79*drag;
+            let shade=mix(.39,1.,smoothstep(.04,.24,dot(lit,OIL_LUMA)));
+            color=mix(color,lit+load*shade*coat,flat_wash);
         }
         if flank>0. {
             // Measured aspect and curvature set the shared light. Keep
