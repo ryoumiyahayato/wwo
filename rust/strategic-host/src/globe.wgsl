@@ -4785,7 +4785,7 @@ struct RiverStroke {
 
 @vertex fn river_stroke(@location(0) pixel:vec2f,@location(1) ink:vec4f,@location(2) uv:vec2f) -> RiverStroke {
     let clip=pixel/view.viewport.xy*vec2f(2.,-2.)+vec2f(-1.,1.);
-    // Only projected close river quads carry a signed end marker.
+    // Only projected close and regional river quads carry a signed end marker.
     let joint=select(vec3f(0.),select(vec3f(0.,uv.y+2.,0.),vec3f(1.,0.,uv.y-2.),uv.y>0.),abs(uv.y)>1.);
     return RiverStroke(vec4f(clip,0.,1.),ink,uv.x,joint);
 }
@@ -5022,7 +5022,7 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let end=stroke.joint.x>.5;
     let t=min(stroke.joint.x,1.-stroke.joint.x);
     let elbow=select(stroke.joint.y,stroke.joint.z,end)/max(.5,1.-t);
-    let turn=select(elbow*detail,0.,abs(elbow)>.90);
+    let turn=select(elbow*detail,0.,abs(elbow)>.90 || mpp_ground>=125.);
     let length_px=1./max(1e-5,length(along_gradient));
     let signed_run=length_px*t-.32;
     let run=max(0.,signed_run);
@@ -5054,23 +5054,27 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
         distinct=1.-near*mix(overlap,1.,confirmed);
     }
     if distinct<=.001 {discard;}
-    // A cubic Hermite offset on each leg passes through the source anchor
-    // with the common screen bisector, then returns to the straight stroke
-    // with zero slope. The local run points away from the joint on both legs.
+    // Both legs share the anchor and its projected bisector. Limit the
+    // displacement rather than shortening the run on steeper bends.
     var side=stroke.side;
     var curl=0.;
-    if detail>0. && elbow!=0. && run<6. {
+    if elbow!=0. && run<10. && view.settings.y<.5 && view.map_style.y>.5 {
         let tangent=select(elbow,sign(elbow)*(abs(elbow)-.91)*25.,abs(elbow)>.90);
         let slope=tangent*length(pixel_gradient);
-        // max(s*(1-s/L)^2) = 4L/27. Bound the shift to .52 half-widths
-        // and leave the middle of short reaches free of both tangents.
-        let leg=min(clamp(.46*(length_px-.64),.01,6.),3.51/max(.01,abs(slope)));
+        // Subtract both original caps. End the two Hermite shoulders
+        // before the middle of a short reach, each with zero final slope.
+        let leg=clamp(.48*(length_px-.64),.01,10.);
         let u=1.-min(1.,run/leg);
-        // Continue the tangent only inside the existing .32 px cap.
-        // The remap fixes both sides of the original quad at +/-1.
-        let shift=detail*clamp(-slope*signed_run*u*u,-.52,.52);
+        let offset=-slope*signed_run*u*u;
+        // Unit derivative at the anchor, bounded by .60 half-widths.
+        // Regional ink fades independently of the close water search.
+        let fade=1.-smoothstep(225.,280.,mpp_ground);
+        let shift=fade*offset*inverseSqrt(1.+offset*offset/.36);
         curl=abs(shift);
-        side=(stroke.side-shift)/(1.-stroke.side*shift);
+        // Split the same ink band at the bent centre. The two half-widths
+        // sum to two, keeping the integrated opacity through the turn.
+        let delta=stroke.side-shift;
+        side=delta/select(1.+shift,1.-shift,delta>=0.);
     }
     var surveyed=0.;
     if view.close_sample.z>.5 {

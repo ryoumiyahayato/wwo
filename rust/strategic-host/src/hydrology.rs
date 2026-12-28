@@ -1153,7 +1153,10 @@ impl Rivers {
         // A bin can veto an ambiguous join, never create one. Quantise the
         // two tangential axes in world metres so a pan does not move a
         // shared point between bins. Collisions retain the original caps.
-        let close = camera.mpp < 125.;
+        // The regional ink tapers out at 280 m/px. The water search keeps
+        // its own close-view cutoff in river_ink.
+        let mark_bends = camera.mpp < 280.;
+        let cap = if mark_bends { 2. } else { 0. };
         let mut endpoints = [0u8; 128 * 128];
         let bin = |[a, b, c]: [f32; 3]| {
             let (u, v) = if a.abs() >= b.abs().max(c.abs()) {
@@ -1205,13 +1208,13 @@ impl Rivers {
                     width,
                     color,
                 );
-                for (vertex, side) in self.mesh.vertices[start..]
+                for (vertex, uv) in self.mesh.vertices[start..]
                     .iter_mut()
-                    .zip([1., 1., -1., -1.])
+                    .zip([[1., -cap], [1., cap], [-1., cap], [-1., -cap]])
                 {
-                    vertex.uv = [side, 0.];
+                    vertex.uv = uv;
                 }
-                if !close || self.mesh.vertices.len() == start {
+                if !mark_bends || self.mesh.vertices.len() == start {
                     continue;
                 }
                 let joint = bin(cell.segments[index][0]);
@@ -1252,21 +1255,22 @@ impl Rivers {
                 previous = Some((index, dx, dy, length));
             }
         }
-        if close {
-            // Sign identifies the end of the quad, magnitude carries the
-            // signed half-turn tangent or the ink-only elbow code.
+        if mark_bends {
+            // Only candidates replaced the negative start cap with a bin.
+            // Leave all ordinary quads untouched in this pass.
             let vertices = &mut self.mesh.vertices;
             for start in (0..vertices.len()).step_by(4) {
-                let code = vertices[start].uv[1] as usize;
+                let code = vertices[start].uv[1];
+                if code <= 0. {
+                    continue;
+                }
                 let mut turn = 0.;
-                if code != 0 && endpoints[code - 1] == 2 {
+                if endpoints[code as usize - 1] == 2 {
                     turn = vertices[start + 3].uv[1];
                     vertices[start - 3].uv[1] = 2. + turn;
                     vertices[start - 2].uv[1] = 2. + turn;
                 }
                 vertices[start].uv[1] = -2. + turn;
-                vertices[start + 1].uv[1] = 2.;
-                vertices[start + 2].uv[1] = 2.;
                 vertices[start + 3].uv[1] = -2. + turn;
             }
         }
