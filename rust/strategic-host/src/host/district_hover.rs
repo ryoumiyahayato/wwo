@@ -108,7 +108,9 @@ impl Cache {
     pub(super) fn draw(&mut self, ui: &Display<'_>, map: &World, area: &Admin, state: Option<&AdminState>,
         owner: Option<usize>, sheet: Option<&crate::thematic_map::atlas::Sheet>,
         observer: bool, reference: Option<[f32; 4]>, stations:&[[f32;4]], hits: &[Hit], layers: &mut Vec<(Mesh, Ink)>) {
-        let Some(rect) = position(ui, reference, stations, hits, &mut self.last_side, sheet.is_some()) else { return };
+        let freight=sheet.is_none() && (!stations.is_empty() || hits.iter().any(|hit|
+            matches!(hit.action,Action::Floating(Kind::Logistics | Kind::LogisticsLegend))));
+        let Some(rect) = position(ui, reference, stations, hits, &mut self.last_side, sheet.is_some(), freight) else { return };
         let skin = ui.skin;
         let missing = skin.choose("暂无资料", "Unavailable");
         let mut region = skin.division_name(area);
@@ -203,15 +205,22 @@ impl Cache {
         let (item, note) = if let Some(reading) = report {
             let scope = if Some(reading.source.as_str()) == market { skin.choose("所属市场", "Local market") }
                 else { skin.choose("主市场通报", "Main market report") };
+            let freight_scope=freight.then(||format!("{scope} · {}",skin.choose("已报各品种","Reported goods")));
+            let scope=freight_scope.as_deref().unwrap_or(scope);
             let item = if reading.gap > 0. {
                 let name = display_names::entity_or("commodities", &reading.good, &reading.name, skin.english());
                 let pct = reading.gap * 100.;
                 let rate = if pct < 0.01 { "<0.01%".to_owned() } else { format!("{pct:.2}%") };
-                if skin.english() { format!("{scope} · {name} shortfall {rate}") }
+                if freight && skin.english() { format!("{scope} · {name} gap {rate}") }
+                else if skin.english() { format!("{scope} · {name} shortfall {rate}") }
                 else { format!("{scope} · {name}缺口率 {rate}") }
             } else { format!("{scope} · {}", skin.choose("无需求缺口", "No unmet demand")) };
             let age = (self.minute - reading.minute) / MINUTES_PER_DAY;
-            let mut note = skin.choose("有需求品种中最高 · 未满足量 / 需求量", "Highest unmet / demand (demand > 0)").to_owned();
+            let mut note = if freight {
+                skin.choose("需求>0 · 未满足量/需求量最高","Max unmet/demand (demand > 0)")
+            } else {
+                skin.choose("有需求品种中最高 · 未满足量 / 需求量", "Highest unmet / demand (demand > 0)")
+            }.to_owned();
             if age > 0 {
                 note.push_str(&if skin.english() { format!(" · {age}d ago") } else { format!(" · {age} 日前") });
             }
@@ -232,14 +241,15 @@ impl Cache {
         let [x, y, w, h] = rect;
         let theme = skin1900::palette();
         let (mut fill, mut text) = (Mesh::default(), Mesh::default());
+        let region=if region.is_empty() {missing} else {region};
+        let title=freight.then(||format!("{} · {region}",skin.choose("指针下政区","District under cursor")));
+        let heading=title.as_deref().unwrap_or(region);
         if h == FREIGHT_STRIP {
             // Keep the district results distinct from the market-wide comparison.
-            let region=if region.is_empty() {missing} else {region};
-            let place=format!("{region} · {country}");
-            let population=format!("{}  {residents}",labels[1].0);
+            let population=format!("{}  {residents}",skin.choose("本区常住人口","Residents"));
             let factories=format!("{}  {plants}",labels[2].0);
             fill.rect(x,y,w,h,theme.shade);
-            fill.rect(x,y,3.,h,theme.gold);
+            fill.rect(x,y,3.,h,theme.line);
             fill.rect(x+8.,y+40.,w-16.,1.,theme.line);
             let mut row=|top:f32,left:&str,right:&str,ink,second| {
                 let a=skin.width(left,0)+2.;
@@ -252,9 +262,9 @@ impl Cache {
                     skin.text_scaled(&mut text,right,0,[x+w-10.,baseline,b*scale],second,scale,true);
                 }
             };
-            row(1.,&place,&population,theme.gold,theme.ivory);
-            row(20.,&factories,"",theme.ivory,theme.ivory);
-            row(41.,&item,&note,theme.gold,theme.ivory);
+            row(1.,heading,country,theme.ivory,theme.muted);
+            row(20.,&factories,&population,theme.muted,theme.muted);
+            row(41.,&item,&note,theme.ivory,theme.muted);
             layers.extend([(fill,Ink::Solid),(text,Ink::HudText)]);
             return;
         }
@@ -265,7 +275,7 @@ impl Cache {
             let scale = ((width - 1.) / skin.width(value, 0).max(1.)).min(1.);
             skin.text_scaled(&mut text, value, 0, [left, top + 8. * (1. - scale), width], ink, scale, false);
         };
-        line(if region.is_empty() { missing } else { region }, x + 12., y + 8., w - 24., theme.gold);
+        line(heading, x + 12., y + 8., w - 24., if freight {theme.ivory} else {theme.gold});
         let tag = if skin.english() { 111. } else { 81. };
         for (index, (label, value)) in labels.into_iter().enumerate() {
             let top = y + 41. + index as f32 * 24.;
@@ -273,7 +283,7 @@ impl Cache {
             line(label, x + 12., top, tag - 6., theme.muted);
             line(value, x + 12. + tag, top, w - 24. - tag, theme.ivory);
         }
-        line(&item, x + 12., y + 119., w - 24., theme.gold);
+        line(&item, x + 12., y + 119., w - 24., if freight {theme.ivory} else {theme.gold});
         line(&note, x + 12., y + h - 33., w - 24., theme.muted);
         layers.extend([(fill, Ink::Solid), (text, Ink::HudText)]);
     }
@@ -335,7 +345,7 @@ fn grouped(n: u64) -> String {
 
 const FREIGHT_STRIP:f32=63.;
 
-fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], hits: &[Hit], last_side: &mut Option<[bool; 2]>, thematic: bool)
+fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], hits: &[Hit], last_side: &mut Option<[bool; 2]>, thematic: bool, freight:bool)
     -> Option<[f32; 4]>
 {
     let [width, height] = ui.size.map(|n| n as f32);
@@ -356,8 +366,6 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
         _ => None,
     });
     let mut obstacles: Vec<_> = reference.into_iter().map(|r| (r, true)).chain(windows).collect();
-    let freight=!thematic && (!stations.is_empty() || hits.iter().any(|hit|
-        matches!(hit.action,Action::Floating(Kind::Logistics | Kind::LogisticsLegend))));
     if let Some(area) = atlas { obstacles.push((area, true)); }
     obstacles.extend([([0.,height-214.,145.,214.],true),([width-125.,0.,125.,117.],true)]);
     if obstacles.iter().any(|&(area,_)|crate::lobby::contains(area,ui.cursor)) {return None;}

@@ -516,7 +516,14 @@ impl State {
                         NodeStatus::Congested=>skin.choose("压港","Queue"),
                         NodeStatus::NoData=>skin.choose("暂无站报","No report"),
                     };
-                    report(text,104.,&format!("{} · {status}",place(id)),palette.ivory);
+                    let station=format!("{} · {}",skin.choose("站报","Station"),place(id));
+                    let mut title=format!("{station} · {status}");
+                    if self.good.is_some() {
+                        let single=format!("{station} · {name} · {status}");
+                        // The selector above retains the full name for long labels.
+                        if skin.width(&single,0)*0.84<span {title=single;}
+                    }
+                    report(text,104.,&title,palette.gold);
                     let links=logistics.visible_links(id);
                     let slots=node.throughput_slots;
                     let line=if en {
@@ -546,7 +553,7 @@ impl State {
                         report(text,197.,&held,palette.gold);
                     }
                 } else {
-                    report(text,104.,&place(id),palette.ivory);
+                    report(text,104.,&format!("{} · {}",skin.choose("站点","Station"),place(id)),palette.gold);
                 }
             } else {
                 use crate::transport_scene::logistics::network::Lens;
@@ -574,7 +581,12 @@ impl State {
                 wwo_map_lab::transport::TransportMode::PortTransfer=>skin.choose("转港","Port transfer"),
                 _=>skin.choose("转运","Transfer"),
             };
-            report(text,y,&format!("{} — {}",place(&edge.from),place(&edge.to)),palette.ivory);
+            let ends=format!("{} — {}",place(&edge.from),place(&edge.to));
+            if self.origin.is_none() {
+                report(text,y,&format!("{} · {ends}",skin.choose("线路","Route")),palette.gold);
+            } else {
+                report(text,y,&ends,palette.ivory);
+            }
             let moving=detail.flows.iter().map(|f|f.moving_slots).sum::<u64>();
             let booked=detail.flows.iter().map(|f|f.booked_slots).sum::<u64>();
             let access=if !edge.open {skin.choose("停运","Closed")}
