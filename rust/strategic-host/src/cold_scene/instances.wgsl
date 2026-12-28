@@ -208,7 +208,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // foredeck separate the bow from the short, shaded stern.
         let sheer=vec3f(.046,.077,.105)*(.31+.69*key+.48*bow);
         let hull=vec3f(.002,.004,.009)+waterline*(.20*paint+sheer)*(1.-.54*stern);
-        let teak=paint*(.61+.26*key-.41*stern)+vec3f(.34,.213,.082)*bow;
+        let teak=paint*(.61+.26*key-.41*stern)+vec3f(.53,.306,.115)*bow;
         // Carry the aft shade across the existing cabin roof too. In plan
         // view the narrow strips of exposed deck can be subpixel.
         let enamel=paint*(.47+.20*key)+mix(vec3f(.14,.166,.19),vec3f(.39,.405,.41),sky);
@@ -352,13 +352,16 @@ fn solid(input: InstanceOut) -> @location(0) vec4f {
             // bases. Ordinary opaque faces and visible leaves bypass it.
             if input.tint<= -2. {
                 let along=input.height+2.;
-                let bow=smoothstep(.36,.78,along);
-                let stern=1.-smoothstep(-.78,-.36,along);
-                // Keep the bright promenade inboard. The bow tapers to
-                // warm timber and the shorter afterdeck falls into shade.
-                let side=smoothstep(.23,.64,abs(input.rgba.a)+.19*bow+.10*stern);
-                let deck=mix(vec3f(.93,.97,1.),vec3f(.99,.65,.31),bow)*(1.-.63*stern);
-                let finish=mix(deck,vec3f(.042,.063,.089),side);
+                // The outer funnel caps lie within 0.45 half-lengths.
+                // Start the fore and aft washes beyond them.
+                let bow=smoothstep(.45,.75,along);
+                let stern=1.-smoothstep(-.79,-.45,along);
+                // At 25.5 m/px a sample one pixel off centre is still
+                // only 0.58 half-beams across. Keep it on the light deck.
+                let side=smoothstep(.48,.88,abs(input.rgba.a)+.08*bow+.05*stern);
+                let fore=mix(vec3f(1.),vec3f(1.14,.83,.45),bow);
+                let deck=fore*mix(vec3f(1.),vec3f(.33,.44,.55),stern);
+                let finish=mix(deck,vec3f(.054,.075,.098),side);
                 let hull=vec4f(input.rgba.rgb*finish,-input.tint-2.);
                 return encode(InstanceOut(input.position,hull,1.,0.));
             }
