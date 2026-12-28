@@ -132,7 +132,7 @@ impl Cache {
             let (mut fill, mut text) = (Mesh::default(), Mesh::default());
             skin1900::panel(&mut fill, rect);
             let reading = id.and_then(|id| sheet.read(id));
-            let color = reading.map_or(crate::thematic_map::atlas::UNKNOWN, |r| sheet.bands[r.band].color);
+            let color = reading.map_or(crate::thematic_map::atlas::UNKNOWN, |r| sheet.reading_color(r));
             let value = reading.map_or(missing, |r| &r.value);
             let larger = if reading.is_none() && sheet.topic==crate::thematic_map::atlas::Topic::Residents {
                 id.and_then(|id|ui.written_world?.atlas_parent_population(id))

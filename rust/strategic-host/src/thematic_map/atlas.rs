@@ -341,13 +341,17 @@ impl Sheet {
         self.rows.get(id.index())?.as_ref()
     }
 
+    pub(crate) fn reading_color(&self, reading: &Reading) -> [u8; 4] {
+        reading.shade.unwrap_or(self.bands[reading.band].color)
+    }
+
     pub(super) fn paint(&self, bytes: &mut [u8], isolate: Option<usize>) {
         use super::{paint_row, ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES};
         let table = bytes[LEGACY_PALETTE_BYTES..].chunks_exact_mut(ADMIN_PALETTE_ROW_BYTES);
         for (row, observation) in table.zip(&self.rows).skip(1) {
             let color = match observation {
                 Some(r) if isolate.is_some_and(|i| r.band != i) => FILTERED,
-                Some(r) => r.shade.unwrap_or(self.bands[r.band].color),
+                Some(r) => self.reading_color(r),
                 None if isolate.is_some() => MISSING_FILTERED,
                 None => UNKNOWN,
             };
