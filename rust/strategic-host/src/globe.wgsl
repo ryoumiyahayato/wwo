@@ -2082,11 +2082,16 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         wm = sample_water_metrics(pixel, shore);
     }
     let openness = clamp(wm.fetch * .82 + wm.sea_blend * .18, 0., 1.);
+    var reflected_paint=0.;
     if theme.realistic<.5 && wet>.001 {
-        let mark=oil_mark(world,vec2f(0.),mpp,vec3f(0.,0.,1.));
+        let marine_water=lake_mask==0. && (shore.sample==0u || (shore.sample&3u)==2u);
+        let sea_brush=select(0.,(1.-smoothstep(240.,1480.,mpp))*smoothstep(.66,.98,coverage)
+            *(1.-smoothstep(0.,.01,ice)),marine_water);
+        let mark=oil_surface_mark(world,vec2f(0.),mpp,vec3f(0.,0.,1.),
+            vec4f(0.),vec2f(0.),vec4f(0.,0.,0.,sea_brush));
         // In orbit a single pixel can exceed the 16.7 km ripple field.
         // Let several strokes share the same broad load and direction.
-        let sea=view.settings.y<.5 && lake_mask==0. && (shore.sample==0u || (shore.sample&3u)==2u);
+        let sea=view.settings.y<.5 && marine_water;
         let orbit=select(0.,smoothstep(4000.,11000.,mpp)*smoothstep(.90,1.,coverage)
             *(1.-smoothstep(0.,.01,ice)),sea);
         var current=basin_flow;
@@ -2098,23 +2103,37 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             rip=ground_field(world.zxy*(EARTH/2830.)+current*.69)*(1.-smoothstep(330.,1480.,mpp));
         }
         let broken=dot(mark.ridge,vec2f(-.34+.71*current+.62*rip,.91-.28*rip));
-        let close_water=1.-smoothstep(92.,420.,mpp);
-        // Break the raised edge with the stroke's own paint load. A
-        // continuous high ridge on each side reads as parallel scratches.
-        let charged=smoothstep(-.26,.34,mark.stroke+.58*rip-.31*current);
-        let crest=smoothstep(.32-.08*close_water,.67,broken+.35*mark.stroke+.15*rip)*charged;
-        let lip=broken*mix(1.,select(.18,.56,broken>0.),orbit);
-        let marine=mark.stroke*vec3f(.057,.089,.093)+lip*vec3f(.031,.042,.051)
-            +crest*vec3f(.092,.146,.139);
-        let run=smoothstep(-.12,.47,current+.51*rip);
-        let gust=.058+(.29+.65*run)*smoothstep(.04,.59,rip+.61*current)+.08*crest;
         let shelter=mix(.18,1.,smoothstep(.22,.84,openness))*(1.-.48*wm.land_near);
-        let load=(gust+close_water*(.041+.12*run))*shelter*(.50+.68*charged);
-        let glaze=vec3f(.021,.085,.076)*current+vec3f(.014,.038,.031)*rip;
-        let resolved=1.-smoothstep(1880.,6950.,mpp);
-        let group=smoothstep(-.16,.42,basin_flow+.21*mark.stroke);
-        let broad_load=mix(.58,.095+.45*group,orbit);
-        base+=(marine*mix(broad_load,load,resolved)+glaze*(1.-distant)*resolved)*(1.-ice)*wet*oil_overlay_gain(mpp);
+        let oil_gain=(1.-ice)*wet*oil_overlay_gain(mpp);
+        var pigment=vec3f(0.);
+        if sea_brush<1. {
+            let close_water=1.-smoothstep(92.,420.,mpp);
+            let charged=smoothstep(-.26,.34,mark.stroke+.58*rip-.31*current);
+            let crest=smoothstep(.32-.08*close_water,.67,broken+.35*mark.stroke+.15*rip)*charged;
+            let lip=broken*mix(1.,select(.18,.56,broken>0.),orbit);
+            let marine=mark.stroke*vec3f(.057,.089,.093)+lip*vec3f(.031,.042,.051)
+                +crest*vec3f(.092,.146,.139);
+            let run=smoothstep(-.12,.47,current+.51*rip);
+            let gust=.058+(.29+.65*run)*smoothstep(.04,.59,rip+.61*current)+.08*crest;
+            let load=(gust+close_water*(.041+.12*run))*shelter*(.50+.68*charged);
+            let glaze=vec3f(.021,.085,.076)*current+vec3f(.014,.038,.031)*rip;
+            let resolved=1.-smoothstep(1880.,6950.,mpp);
+            let group=smoothstep(-.16,.42,basin_flow+.21*mark.stroke);
+            let broad_load=mix(.58,.095+.45*group,orbit);
+            pigment=marine*mix(broad_load,load,resolved)+glaze*(1.-distant)*resolved;
+        }
+        if sea_brush>0. {
+            // Earth-fixed washes span many dabs. Leave quiet gaps between
+            // groups of loaded strokes and let the moving waves catch the tips.
+            let wash=smoothstep(-.49,.46,current+.40*rip)-.5;
+            let swath=smoothstep(-.40,.47,rip-.39*current+.15*mark.stroke)-.5;
+            let body=vec3f(.004,.012,.016)+vec3f(.028,.126,.117)*wash+vec3f(.029,.063,.048)*swath;
+            let flurry=smoothstep(.08,.57,abs(.56*current+rip)+.10*mark.stroke);
+            let paint=vec3f(.054,.094,.087)*mark.stroke*(.22+.61*flurry)*shelter;
+            pigment=mix(pigment,body+paint,sea_brush);
+            reflected_paint=smoothstep(.16,.56,broken+.12*mark.stroke)*flurry*shelter*oil_gain*sea_brush;
+        }
+        base+=pigment*oil_gain;
     }
     if ice > .01 {
         var ice_pigment=vec3f(.68,.78,.82);
@@ -2209,6 +2228,10 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     }
 
     var water_col = base * mix(vec3f(1.), theme.ocean_tint, surface);
+    if reflected_paint>0. {
+        let sparkle=smoothstep(-.09,.13,dot(n_xy,vec2f(.43,.76))+.10*wave_group);
+        water_col+=vec3f(.072,.13,.135)*reflected_paint*(.28+.72*sparkle);
+    }
     // A long reflection on open water, under the short specular crests.
     // Sheltered inlets and ice keep their own lighting.
     let sheen=surface*(1.-smoothstep(140.,530.,mpp))*theme.realistic;

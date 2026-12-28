@@ -635,7 +635,8 @@ fn oil_unit(v: vec3f) -> vec3f {
 // same daubs and the same pair of neighbouring physical brush sizes.
 // Ground carries grass, scrub, the land switch and resolved dry terrain.
 // Flow carries signed relief, stand margin, moisture and damp low cover.
-// Water and sea ice use their original swell and crest profiles.
+// For the water brush alone, flow.w opens the flat side of the brush
+// over resolved sea. Lakes, ice and the orbital wash keep the round tip.
 fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4f,
                mineral:vec2f, flow:vec4f) -> OilMark {
     let latitude_support = length(world.xz);
@@ -659,11 +660,12 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let sweep=dry_axis+cross(world,dry_axis)*((1.46+.91*ground.z-1.09*low_mat)*gust+.82*wind);
     let length_scale=mix(.88,.685,brush.x)-.264*brush.z;
     let width=mix(.244,.284,brush.x)-.043*brush.y-.023*brush.z;
-    // Reserve the long, narrow side of the brush for water. Lowlands
-    // use the broad face, turning more abruptly at woodland margins.
+    // Adjacent marine strokes share a lay. Their shoulders open together,
+    // while individual bristles can still catch the light at different ends.
     let close=1.-smoothstep(1280.,8300.,period);
     let low=close*(1.-mountain)*(1.-brush.y)*(1.-brush.z);
     let sea=close*brush.z;
+    let marine=brush.z*flow.w;
     let rock=mineral.x;
     let sand=mineral.y;
     let facet=mountain*ground.w;
@@ -720,8 +722,9 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     // several brush lengths. Individual dabs carry less independent tint
     // as the crowns recede. Keep the cut of rock and steep faces intact.
     let sweep_load=clamp(.72*gust+.54*eddy,-.48,.48);
+    let broad=marine*smoothstep(-.39,.32,eddy-.62*gust+.16*wind);
     let recess=smoothstep(1280.,3960.,period);
-    let pickup=foliage*(.59+.18*recess);
+    let pickup=foliage*(.59+.18*recess)+.38*broad;
     let lower = vec3i(floor(p));
     let feather = smoothstep(vec3f(0.),vec3f(1.),fract(p));
     var stroke_sum = 0.;
@@ -745,8 +748,9 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
         let side = oil_unit(cross(world,tangent));
         // Cell phase varies length and pressure, not the direction of a ridge.
         let draw=smoothstep(.42,.59,jitter.z);
-        let span=span_base+.44*facet*draw+lay*(jitter.y-.09)+grove*(.16+.41*draw);
-        let width_scale=width_base-.25*facet*draw;
+        let span=span_base+.44*facet*draw+lay*(jitter.y-.09)+grove*(.16+.41*draw)
+            +marine*(.20*draw-.24)-.12*broad;
+        let width_scale=width_base-.25*facet*draw+.77*broad+marine*(.48-.35*draw);
         let along=dot(delta,tangent)/(reach*(.59+.82*jitter.z)*span);
         let bend=(along*along-.2)*(.16*eddy+.048*bias)*pull*(1.-.68*facet);
         let across=dot(delta,side)/(breadth*(.56+.88*jitter.x)*width_scale)+bend;
@@ -791,12 +795,24 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
             rise+=vec2f(.57*tuft*along,(.86*facet+.45*crest)*fold+.44*tuft*across);
             rise*=thickness;
         } else {
-            let shape=vec2f(along*(1.+.085*drag),across*(1.+.18*along));
+            // A raked, uneven tip presents a flat plane to the light.
+            // Keep the break off centre and vary its position per dab.
+            let rake=marine*(jitter.y-.5)*1.48;
+            let shape=vec2f(along*(1.+.085*drag)+rake*across,
+                across*(1.+(.18+.43*rake)*along)+marine*.08*drag);
             let squarish=max(abs(shape.x),abs(shape.y));
-            rim=mix(length(shape),squarish,.62+.27*brush.y+.14*low-.32*sea-.19*brush.x)+.46*depth*depth;
+            let corner_weight=.62+.27*brush.y+.14*low-.32*sea-.19*brush.x;
+            rim=mix(length(shape),squarish,mix(corner_weight,.85,marine))+.46*depth*depth;
             let lip=smoothstep(.49-.24*sea+.105*clamp(along,-1.,1.),.84,rim);
             pressure=load+.115*drag*pull+.16*along+.16*lip*load;
             rise=vec2f(along*(.14+.46*lip),across*(.64+1.15*lip)+.26*drag*pull);
+            if marine>0. {
+                let plane=smoothstep(-.47,.43,shape.y+.27*load-.15*along)-.5;
+                let tip_gap=abs(shape.x+.46*load+.19*drag);
+                let fleck=(1.-smoothstep(.17,.63,tip_gap))*smoothstep(.02,.62,-shape.y+.12*drag);
+                pressure=mix(pressure,1.16*load+.43*plane+.11*drag+.18*fleck,marine);
+                rise=mix(rise,vec2f(.17*along+rake*fleck,.64*plane-.89*fleck),marine);
+            }
         }
         let coverage=1.-smoothstep(.71,1.05,rim);
         let weight=w*coverage;
