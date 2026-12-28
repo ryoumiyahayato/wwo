@@ -940,7 +940,12 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         Some((title,legend,area))
     } else {None};
     let mut plates=Mesh::default();
+    let before_places=occupied.len();
     crate::map_timing::timed("place_labels",||place_symbols(world,&ui,&mut occupied,countries,resource_legend.map(|(_,_,area)|area),markers,&mut marker_art,&mut marker_type,&mut map,&mut plates,&mut hits));
+    if let Some(sheet)=atlas_sheet.filter(|_|ui.labels && ui.mode!=Mode::Military && !resource_detail
+        && !ui.thematic.atlas.open && occupied.len()<before_places+16) {
+        atlas::district_names(&ui,world,sheet,&occupied,&mut plates,&mut marker_type);
+    }
     if !sites.is_empty() && atlas_visible && atlas_sheet.is_none() && !resource_detail
         && !ui.thematic.atlas.open && ui.labels && ui.mode.landmarks() {
         // Industry is last and non-interactive. Do not displace a marker,

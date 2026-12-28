@@ -8,6 +8,81 @@ type Rect = [f32; 4];
 const PER_PAGE: usize = 6;
 const ROSTER_PAGE: usize = 14;
 
+// The overview raster supplies one sample per fixed district. Index only
+// immutable sample IDs; names, readings and filters always come from this frame.
+#[derive(Default)]
+struct DistrictSamples {
+    source: (usize,usize),
+    buckets: std::collections::BTreeMap<[i8;3], Vec<crate::administrative::AdminId>>,
+}
+thread_local! {
+    static SAMPLES: std::cell::RefCell<DistrictSamples> = Default::default();
+}
+
+pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
+    occupied:&[Rect],plates:&mut Mesh,text:&mut Mesh) {
+    let anchors=&world.atlas_anchors;
+    if anchors.is_empty() || ui.thematic.atlas.selected!=Some(sheet.topic)
+        || !(900. ..=3200.).contains(&ui.camera.mpp) || ui.camera.level!=crate::camera::Level::Region
+        || matches!(sheet.topic,Topic::Markets|Topic::Capacity) {return;}
+    let [w,h]=ui.size.map(|v|v as f32);
+    let Some(center)=ui.camera.vector([f64::from(w)*0.5,f64::from(h)*0.5],ui.size) else {return;};
+    let bucket=|point:crate::camera::V3|point.map(|v|(v*8.).floor() as i8);
+    let [a,b,c]=bucket(center);
+    let projection=ui.camera.point_projection(ui.size);
+    let skin=ui.formal.skin;
+    let p=skin1900::palette();
+    SAMPLES.with(|cache| {
+        let mut index=cache.borrow_mut();
+        let source=(anchors.as_ptr() as usize,anchors.len());
+        if index.source!=source {
+            index.source=source;
+            index.buckets.clear();
+            for (slot,point) in anchors.iter().enumerate() {
+                let Some(point)=point else {continue;};
+                let Some(id)=u16::try_from(slot).ok().and_then(crate::administrative::AdminId::from_pixel) else {continue;};
+                index.buckets.entry(bucket(*point)).or_default().push(id);
+            }
+        }
+        // Probe only the neighbourhood of the view centre, including across
+        // the date line. Crowded views do not need a complete enumeration.
+        let mut shown=Vec::new();
+        let mut budget=384;
+        for x in [a,a-1,a+1] {
+            for y in [b,b-1,b+1] {
+                for z in [c,c-1,c+1] {
+                    let Some(ids)=index.buckets.get(&[x,y,z]) else {continue;};
+                    for &id in ids {
+                        if budget==0 {return;}
+                        budget-=1;
+                        let Some(point)=anchors[id.index()] else {continue;};
+                        let Some([u,v])=projection.project(point) else {continue;};
+                        let (u,v)=(u.round() as f32,v.round() as f32);
+                        if u<60. || u>w-60. || v<105. || v>h-115. {continue;}
+                        let Some(row)=sheet.read(id) else {continue;};
+                        if ui.thematic.atlas.isolate.is_some_and(|band|band!=row.band) {continue;}
+                        let Some(area)=world.fixed_admin_index(id).and_then(|i|world.admin.get(i)) else {continue;};
+                        if area.admin_id!=Some(id) {continue;}
+                        let name=wwo_map_lab::display_names::safe_label(skin.division_name(area),true,"").trim();
+                        if name.is_empty() || name.contains('\n') || name==area.id
+                            || shown.iter().any(|&(old,rect)|old==name || super::intersects(rect,[u-90.,v-46.,180.,92.])) {continue;}
+                        let label=format!("{} · {name}",skin.choose("政区","District"));
+                        let width=skin.width(&label,0).ceil()+14.;
+                        let left=(u-width*0.5).round();
+                        let pad=[left-28.,v-31.,width+56.,62.];
+                        if width>210. || left<16. || left+width>w-16.
+                            || occupied.iter().any(|&r|super::intersects(pad,r)) {continue;}
+                        plates.rect(left,v-11.,width,22.,skin1900::alpha(p.shade,184));
+                        skin.text(text,&label,0,[left+7.,v-10.],width-12.,p.ivory);
+                        shown.push((name,pad));
+                        if shown.len()>=3 {return;}
+                    }
+                }
+            }
+        }
+    });
+}
+
 fn choose(choice: Choice) -> Action { Action::Thematic(Command::Atlas(choice)) }
 
 struct Directory {
