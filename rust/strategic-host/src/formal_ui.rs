@@ -1165,19 +1165,63 @@ impl Display<'_> {
             search[1]=h-height-54.;
         }
         self.map_search(panels,text,hits,search);
-        let reference = [right-width-5.,h-height-10.,width+10.,height+6.];
+        let start=right-visual.width(&scale,0)-length-17.;
+        let mut reference = [right-width-5.,h-height-10.,width+10.,height+6.];
+        let mut strip=None;
+        if self.population_debug {
+            let [dx,dy,dw,dh]=crate::pop_debug_ui::placement(self.hud,self.size).rect;
+            // Use the strip below the actual dashboard, clear of the search roundel.
+            if dx+dw>reference[0] && dy+dh>reference[1] && dy+dh<=h-57. {
+                let mut header=version.to_owned();
+                for part in [Some(label),topic_line.as_deref()].into_iter().flatten() {
+                    if !part.is_empty() {header.push_str(" · ");header.push_str(part);}
+                }
+                let run=visual.width(&header,0)+2.;
+                let coords=visual.width(&coordinates,0)+2.;
+                let left=(right-10.-run).min(start-12.-coords).floor()
+                    .max(search[0]+search[2]+6.+12.);
+                if right-10.-left>=run*0.68 && start-12.-left>=coords*0.68 {
+                    reference=[left-12.,h-54.,right+17.-left,50.];
+                    strip=Some(header);
+                }
+            }
+        } else if self.hud.page==Page::Market {
+            if let Some([px,py,pw,ph])=self.page_rect() {
+                let left=px+pw+5.;
+                if py+ph>reference[1] && left>reference[0] && left+12.<=start
+                    && right-9.-left-12.>=(width-20.)*0.75 {
+                    reference[0]=left;
+                    reference[2]=right+5.-left;
+                }
+            }
+        }
         skin1900::panel(panels,reference);
         if self.population_debug {
             hits.push(Hit {area: reference, action: Action::DeskSurface});
         }
-        let right_line=|label:&str|right-visual.width(label,0).min(width-16.)-9.;
-        visual.text(text,version,0,[right_line(version),h-66.],width-16.,palette().ivory);
-        visual.text(text,label,0,[right_line(label),h-86.],width-16.,palette().muted);
-        if let Some(line)=topic_line {
-            visual.tab_label(text,&line,[right-width+2.,h-height-3.,width-12.,20.],palette().gold);
+        if strip.is_some() || reference[2]<width+10. {
+            let mut fit=|value:&str,end:f32,top:f32,ink| {
+                let span=end-reference[0]-12.;
+                let factor=(span/(visual.width(value,0)+2.)).min(1.);
+                visual.text_scaled(text,value,0,[end,top+9.*(1.-factor),span],ink,factor,true);
+            };
+            if let Some(header)=strip {
+                fit(&header,right-10.,h-50.,palette().ivory);
+                fit(&coordinates,start-12.,h-28.,palette().muted);
+            } else {
+                fit(version,right-9.,h-66.,palette().ivory);
+                fit(&coordinates,right-9.,h-46.,palette().muted);
+                if let Some(line)=topic_line { fit(&line,right-9.,h-height-3.,palette().gold); }
+            }
+        } else {
+            let right_line=|label:&str|right-visual.width(label,0).min(width-16.)-9.;
+            visual.text(text,version,0,[right_line(version),h-66.],width-16.,palette().ivory);
+            visual.text(text,label,0,[right_line(label),h-86.],width-16.,palette().muted);
+            if let Some(line)=topic_line {
+                visual.tab_label(text,&line,[right-width+2.,h-height-3.,width-12.,20.],palette().gold);
+            }
+            visual.text(text,&coordinates,0,[right_line(&coordinates),h-46.],width-16.,palette().muted);
         }
-        visual.text(text,&coordinates,0,[right_line(&coordinates),h-46.],width-16.,palette().muted);
-        let start=right-visual.width(&scale,0)-length-17.;
         panels.line([start,h-17.],[start+length,h-17.],1.,palette().gold);
         for x in [start,start+length]{panels.line([x,h-21.],[x,h-14.],1.,palette().gold);}
         visual.text(text,&scale,0,[start+length+8.,h-28.],75.,palette().ivory);
