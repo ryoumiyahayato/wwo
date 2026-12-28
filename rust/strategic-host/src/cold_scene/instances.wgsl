@@ -181,17 +181,19 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let roof = swatch(code>>12u);
         let upper = smoothstep(.18,.65,normal.y)*smoothstep(.025,.21,height);
         let value = dot(color.rgb,vec3f(.2126,.7152,.0722));
-        let wall = mix(vec3f(.62,.55,.455),paving,.29)*(.79+.65*value);
+        // Retain the original timber, plaster and brick colour on the
+        // verticals and pick up reflected light from the local paving.
+        let wall = vec3f(.225,.207,.18)+.29*paving+.43*color.rgb;
         let stone = mix(wall,paving,smoothstep(.25,.85,normal.y));
-        // Keep the roof planes subordinate to the named sites. A cool
-        // return and a narrower warm facet follow the authored normals.
-        let plane=smoothstep(-.31,.87,sun);
-        let rake=clamp(dot(normal.xz,vec2f(.64,-.48))+.28*(value-.42),-.56,.56);
-        let slate=roof*mix(vec3f(.74,.81,.92),vec3f(.93,.91,.858),plane)
-            *(1.+.135*rake);
-        let paint = mix(stone,slate,upper);
-        let skylight=mix(vec3f(.83,.89,.98),vec3f(1.05,1.01,.93),smoothstep(-.57,.55,sun));
-        shaded = pow(paint*skylight*(.70+.34*sun+.165*ao),vec3f(2.2));
+        // The light-facing slope catches sky even on dark tiles. Keep
+        // the coloured return on the opposite plane and under the eaves.
+        let plane=smoothstep(.16,.98,sun);
+        let rake=dot(normal.xz,vec2f(.64,-.48));
+        let tiles=roof*(.73+.34*plane+.20*value+.12*rake)
+            +vec3f(.094,.115,.135)*plane;
+        let skylight=mix(vec3f(.59,.68,.82),vec3f(1.12,1.06,.97),smoothstep(-.57,.55,sun));
+        let paint=mix(stone*skylight*(.48+.52*ao),tiles,upper);
+        shaded=pow(paint,vec3f(2.2));
     } else if site {
         let paint = pow(max(color.rgb,vec3f(0.)),vec3f(1./2.2));
         let value = dot(paint,vec3f(.2126,.7152,.0722));
@@ -272,5 +274,8 @@ fn shadow(input: InstanceOut) -> @location(0) vec4f {
         return vec4f(.115,.105,.072,.44*veil*input.rgba.w);
     }
     let radius = mix(max(d.x,d.y),length(d),.45);
-    return vec4f(.048,.035,.027,.56*(1.-smoothstep(.35,1.,radius))*input.rgba.w);
+    // Overlapping terrace wings share the same street. Keep the contact
+    // darkening short so it does not fill every gap between the wings.
+    let end=select(1.,.78,input.tint>1.);
+    return vec4f(.048,.035,.027,.56*(1.-smoothstep(.35,end,radius))*input.rgba.w);
 }

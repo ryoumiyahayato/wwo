@@ -2927,7 +2927,6 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
     var park_distance=10.;
     var road_distance=1e6;
     var edge=1e6;
-    var rural=1.;
 
     loop {
         if link==0u {break;}
@@ -2952,7 +2951,6 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
         let count=city_water[head+9u];
         let mask=roads+count*50u;
         edge=min(edge,r-radius);
-        rural=min(rural,smoothstep(.72,1.52,r/max(1.,radius)));
         if station<24. {
             for(var j=0u;j<count;j++){
                 let path=roads+j*50u;
@@ -2990,31 +2988,41 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
             park_distance=min(park_distance,length(pos));
         }
     }
-    let open=rural*(1.-smoothstep(.01,.43,cover.x));
+    // District::lot packs local density in A and wider lot influence in G.
+    // Leave gaps between outlying rows open to the recorded fields. The
+    // wider mask alone must never lay stone across a valley or a park.
+    let open=(1.-smoothstep(.035,.61,cover.x))*(1.-.28*cover.y);
     var ground=fields_1900(base,ll,world,mpp,farm_site.y,farm_site.x*open);
     if edge>=8500. && cover.x<.001 {return ground;}
+    let fade=(1.-smoothstep(100.,250.,mpp))*(1.-smoothstep(.02,.65,wet));
+    // Skip the three detail fields outside the influence of any town feature.
+    if cover.x==0. && plaza==0. && park_distance>2.5 && road_distance>300. {
+        return mix(base,ground,fade);
+    }
     let drift=ground_field(world*(EARTH/790.));
     let fine=ground_field(world.zxy*(EARTH/186.)+vec3f(1.6,4.7,2.2));
     let grain=ground_field(world.yzx*(EARTH/91.));
     let lane=1.-smoothstep(.012,.085+.001*mpp,abs(fine+.29*drift));
-    let urban=smoothstep(.03,.9,cover.x+.11*drift);
-    let minor=1.-smoothstep(.012,.088,abs(drift+.16*fine));
-    let paving=stone*(.96+.060*grain+.04*drift)+lane*.048+.03*fine+minor*.054;
-    ground=mix(ground,paving,urban);
+    let urban=cover.x*(.54+.46*cover.y);
+    let court=clamp(.65+.53*drift+.32*fine+.14*lane,.22,.97);
+    let paving=stone*(.95+.093*grain+.14*drift)+lane*.057+.073*fine;
+    // Preserve the local snow and relief between buildings. The roads
+    // and plazas below remain readable across the partly covered yards.
+    let snow=farm_site.y;
+    ground=mix(ground,paving,urban*court*(1.-.66*snow));
     let lawn=vec3f(.28,.39,.23)+.096*drift+.058*fine;
     let park=1.-smoothstep(.79,1.16,park_distance+drift*.31+fine*.18);
-    ground=mix(ground,lawn,park*.96);
-    let main=max(urban,.24*(1.-smoothstep(-500.,920.,edge)));
+    ground=mix(ground,lawn,park*(.91-.70*snow));
+    let main=max(urban,.24*cover.y);
     let half_width=mix(14.,39.+drift*9.,main);
     let shoulder=max(9.,mpp*.73);
     let stripe=1.-smoothstep(half_width-shoulder,half_width+shoulder,road_distance);
     let verge=1.-smoothstep(half_width+9.,half_width+38.,road_distance);
     let flagstone=mix(stone,vec3f(.72,.69,.59),.52)+grain*.036+lane*.022;
     let avenue=mix(vec3f(.636,.568,.484),flagstone,urban);
-    ground=mix(ground,stone*.91+grain*.035,verge*main*.30);
+    ground=mix(ground,stone*.91+grain*.035,verge*main*(.30-.20*snow));
     ground=mix(ground,avenue,stripe*(.49+.39*main)*(1.-smoothstep(6800.,8500.,edge)));
-    ground=mix(ground,flagstone,plaza*.83);
-    let fade=(1.-smoothstep(100.,250.,mpp))*(1.-smoothstep(.02,.65,wet));
+    ground=mix(ground,flagstone,plaza*(.83-.32*snow));
     return mix(base,ground,fade);
 }
 
