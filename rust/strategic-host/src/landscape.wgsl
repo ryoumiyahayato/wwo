@@ -705,7 +705,9 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let grazing=ground.w*clamp(ground.x+ground.y,0.,1.)*(1.-brush.x)
         *(1.-brush.y)*(1.-flow.w);
     let rolling=grazing*(.31+.69*recess);
-    let turn=(lay*(.42-.87*flow.z)+grove*(1.24*flow.y-.57))*(1.-.85*flank);
+    // Let the stand turn as a group. Keep a shorter turn on its slope
+    // so the DEM shoulder, rather than the wind, still carries the mass.
+    let turn=(lay*(.42-.87*flow.z)+(.61*forest+.39*grove)*(1.63*flow.y-.76))*(1.-.85*flank);
     var dry=sweep+cross(world,sweep)*turn;
     if sand>0. {
         // Pull along the long side of the same deposit as dune_light.
@@ -725,7 +727,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let eddy=ground_field(p*.37);
     let long_pull=smoothstep(-.24,.21,.87*flow.x+.58*gust+.49*eddy-.17*fringe);
     let cut_across=clamp(.43-.83*flow.x+.41*gust+.21*(flow.z-.5),.02,.97);
-    let fall=mix(mix(cut_across,.04+.28*flow.y,brush.x),.96,flow.w);
+    let fall=mix(mix(cut_across,.04+.28*flow.y,brush.x)+forest*(.04+.23*flow.y),.96,flow.w);
     let downhill=follow*rock_face*mix(fall,.82-.69*long_pull,flank);
     let bevel_head=mix(contour+downslope*(.39*brush.y*(1.-rock_face)+.41*gust),
         downslope,downhill);
@@ -748,11 +750,14 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
     let scrape=plain*smoothstep(-.21,.45,eddy-.71*gust+.39*wind);
     // On a shoulder the long pull still uses the side of the brush.
     // Avoid narrowing the same dab at the crest, the heel and the tip.
-    let taper=lay*(.62-.48*flow.z)+.22*fringe+.33*sand+.24*scrape+.14*flank*long_pull;
-    let span_base=1.-.17*facet-.24*tuft+.36*crest-.21*hollow-.12*fringe-.14*grove
+    // Grass on a rolling shoulder turns on its side as one passage.
+    // The level wash and mineral cuts already have their own taper.
+    let grass_turn=grazing*(1.-flat_wash)*(1.-flank)*(1.-recess)*clamp(eddy-.44*gust,-.5,.5);
+    let taper=lay*(.62-.48*flow.z)+.22*fringe+.33*sand+.24*scrape+.14*flank*long_pull+.21*grass_turn;
+    let span_base=1.-.17*facet-.24*tuft+.36*crest-.21*hollow-.16*fringe-.14*forest
         +.19*plain+.41*scrape+flank*(.23*long_pull-.07+.15*fringe)-.19*flat_wash+.31*sweep_turn;
-    let width_base=1.+.16*facet+.18*tuft-.11*lay+.08*grove-.18*crest+.17*hollow+.14*fringe
-        +.17*plain-.57*scrape+flank*(.61-.12*long_pull)+.22*flat_wash-.29*sweep_turn;
+    let width_base=1.+.16*facet+.18*tuft-.11*lay+.15*forest-.18*crest+.17*hollow+.07*fringe
+        +.17*plain-.57*scrape+flank*(.61-.12*long_pull)+.22*flat_wash-.29*sweep_turn-.36*grass_turn;
     let span_draw=(.44-.24*flank)*facet+.32*flat_wash;
     let width_draw=(.25-.15*flank)*facet+.23*flat_wash;
     let thickness=1.+.18*fringe-.32*wet-.43*sand-.44*sheet+.19*knife;
@@ -762,7 +767,8 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
         -.127*sand-.061*rock*low+.13*flat_wash;
     let scatter=(mix(.51,.97,brush.x)+low*.19-sea*.26+.41*scrub-.09*grass-.31*sand)
         *(1.-.63*foliage)*(1.-.49*facet-.23*lay)*(1.-.73*plain)*(1.-.43*flank)*(1.-.64*flat_wash);
-    let turn_bias=eddy*(.67-.29*sea)*(1.-.71*plain)*(1.-.41*rolling)*(1.-.84*flank)*(1.-.91*flat_wash);
+    let turn_bias=eddy*(.67-.29*sea)*(1.-.71*plain)*(1.-.41*rolling)*(1.-.84*flank)*(1.-.91*flat_wash)
+        +.79*grass_turn;
     let pull=(1.-.59*low-.76*sea)*(1.-.62*rock-.48*sand)*(1.-.73*sheet)*(1.-.63*rolling)
         *(1.-.86*flank)*(1.-.81*flat_wash);
     // Neighbours draw from one wash. On a plain its value changes over
@@ -1642,7 +1648,7 @@ struct StrataPaint {
     high_face:f32,
     terrain:f32,
     flow:vec4f,
-    plants:vec2f,
+    plants:vec3f,
     weak_sheet:f32,
 };
 
@@ -1724,6 +1730,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         stand_edge=pattern.y;
     }
     let resolved_stand=(1.-smoothstep(102.,163.,mpp))*smoothstep(.035,.30,land.forest);
+    let stand_gap=resolved_stand*(1.-crown_mass);
     let shade=mix(.24+.38*grove+.20*valley,crown_mass,resolved_stand);
     let openings=(1.-shade)*(.15+.19*flatland+.09*open_wood);
     let clearing=min(.87,.09+.13*flatland+.25*fringe+.13*shoulder+openings);
@@ -1822,7 +1829,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // light across changes in the underlying permanent-ice classification.
     // Keep the actual snow coverage and exposed substrate unchanged.
     let frost_tone=mix(mix(frost_bed,shelf,sheet),mix(SNOW_GROUND,shelf,.35),.64*sheet_blanket);
-    let glint=mix(frost_tone,vec3f(.494,.595,.559),(.68-.37*flatland)*fir)
+    // Return to the local snow colour between groups. Neither the
+    // extent of snow nor the permanent ice mask follows the crowns.
+    let glint=mix(frost_tone,vec3f(.494,.595,.559),(.68-.37*flatland)*fir*(1.-.43*stand_gap*(1.-farm)))
         -ice_shade*vec3f(.21,.133,.069)
         +vec3f(.108,.093,.066)*(country+.79*sweep+.19*drift)*(1.-.91*sheet)*(1.-.46*polar*ice);
     var substrate=mix(bedrock,pigment,.87);
@@ -1921,15 +1930,18 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     if crown_mass>0. {
         let stand=crown_mass*resolved_stand*smoothstep(.14,.82,land.forest)
             *(1.-farm)*(1.-ice)*(1.-.46*open_wood);
-        let under=mix(deep*mix(.97,.79,stand_edge),vec3f(.358,.453,.449),snow);
+        let lit_edge=.62*shoulder+.38*stand_edge;
+        let shade_leaf=deep*mix(.97,.79,stand_edge)+vec3f(.037,.051,.018)*lit_edge;
+        let under=mix(shade_leaf,vec3f(.358,.453,.449)+vec3f(.076,.066,.044)*(lit_edge-.5),snow);
         material=mix(material,under,stand*mix(.56,.69,snow));
     }
     // Reserve space in the near scan for a stand or a swath of grass.
     // Keep the surveyed ground visible through crop and mineral mixtures.
-    var plants=vec2f(0.);
+    var plants=vec3f(0.);
     var stand_share=0.;
     if oil {
-        stand_share=smoothstep(.17,.78,land.forest);
+        plants.z=terrain*stand_gap;
+        stand_share=smoothstep(.17,.78,land.forest)*(1.-.74*plants.z);
         let low=flatland*(land.grass+land.shrub);
         plants.x=terrain*clamp(stand_share+low,0.,1.)
             *(1.-smoothstep(.02,.46,land.bare+land.crop));
@@ -1963,10 +1975,13 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         // under accepted crowns. Retain that variation across a group.
         // Let the floor show through deciduous winter stands and gaps.
         let winter=s.w*(1.-max(conifers,site.heat));
+        // The mapped fraction still limits the entire pass. In gaps
+        // expose the same local floor on a bank as on adjacent turf.
         let opening=(1.-closure)*(.22+.29*flatland+.18*fringe+.11*open_wood);
         let floor_light=mix(understory,herb,.31+.38*moisture);
-        let stand_tone=mix(wood,floor_light,mix(opening,.78,.66*winter));
-        let share=select(.11,.18,oil)+.13*resolved_stand*(1.-closure);
+        let floor_share=mix(opening,.86,.68*stand_gap*(1.-outcrop));
+        let stand_tone=mix(wood,floor_light,mix(floor_share,.78,.66*winter));
+        let share=select(.11,.18,oil)+.13*resolved_stand*(1.-closure)+.14*stand_gap*(1.-riparian);
         let plane=smoothstep(-.46,.44,stand_light);
         let canopy_tone=mix(vec3f(-.017,-.012,.003),vec3f(.041,.035,.018),plane);
         let twig=(fine+.33*grit)*resolved_stand*(.17+.83*margin);
@@ -2123,11 +2138,14 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     var flow=vec4f(0.);
     if oil {
         let form_sign=clamp(2.65*ridge-.26*valley*smoothstep(.045,.16,grade),-1.,1.);
-        let stand_rim=max(fringe,mix(.55*margin,4.*closure*(1.-closure),resolved_stand));
+        // Distinguish opposite sides of a group even when both have
+        // the same packing. Fade to the mapped fraction at distance.
+        let stand_turn=.46*(1.-closure)+.32*stand_edge+.22*shoulder;
+        let stand_rim=mix(max(fringe,.55*margin),stand_turn,resolved_stand);
         flow=vec4f(form_sign,stand_rim,moisture,riparian);
         // Hold the same light across adjacent pulls. Openings interrupt
         // the crown plane only where stand packing has been resolved.
-        let crown=.84*stand_light+.11*(.5-closure)*resolved_stand;
+        let crown=.84*stand_light+(.19*(.5-closure)+.24*(stand_edge-.5))*resolved_stand;
         let swale=patch_light+.21*(.5-moisture);
         plants.y=mix(swale,crown,stand_share);
     }
@@ -2338,7 +2356,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var high_face=0.;
     var terrain=0.;
     var brush_flow=vec4f(0.);
-    var plant_paint=vec2f(0.);
+    var plant_paint=vec3f(0.);
     let paint_grade=mix(slope/weight,form.xy,near)*ground_gain;
     var tilt=cap_light*paint_grade;
     if view.road_layer.x!=4u && mpp<1250. {
@@ -2391,7 +2409,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         high_face=strata.high_face*strata_gain;
         terrain=strata.terrain*strata_gain;
         brush_flow=strata.flow;
-        plant_paint=vec2f(strata.plants.x*strata_gain,strata.plants.y);
+        plant_paint=vec3f(strata.plants.x*strata_gain,strata.plants.y,strata.plants.z*strata_gain);
     }
     if mpp<145. {
         let suitable=(1.-smoothstep(.04,.135+valley*.04,grade))
@@ -2402,7 +2420,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     }
     let lit=ground_temperature(ground,world,water,mpp,cover.damp,smoothstep(.015,.28,grade));
     if oil {
-        let canopy=smoothstep(.17,.78,cover.forest)*(1.-.68*farm_site.y);
+        let canopy=smoothstep(.17,.78,cover.forest)*(1.-.68*farm_site.y)*(1.-.74*plant_paint.z);
         let mineral=max(smoothstep(.056,.36,grade),max(cover.snow,farm_site.y));
         // Open the broad face of the same fixed brush on an ice plain.
         // Keep the narrow chisel on a steep mineral face.
@@ -2416,7 +2434,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // in flat pasture cannot turn the entire wash into knife work.
         let base_flank=terrain*smoothstep(.032,.109,grade)*smoothstep(.022,.084,length(paint_grade))
             *(1.-smoothstep(0.,.09,bare_paint.y+ice_plane+farm_site.y+cover.snow))
-            *(1.-.82*brush_flow.w);
+            *(1.-.82*brush_flow.w)*(1.-.64*plant_paint.x*canopy);
         // The exposed part of a cliff can lie above the climatic ice
         // line. Carry one brush direction across the retained snow edge.
         let flank=max(max(base_flank,dry_face),high_face*(1.-farm_site.y));
@@ -2501,20 +2519,20 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let dab=mark.stroke*(1.-.42*rest);
             // Group crown strokes on the stand's broad side. Let short
             // pulls turn the fold locally without splitting its interior.
-            let key=plant_paint.y+(.23*dab+.13*slip)*(1.-.67*canopy);
+            let key=plant_paint.y+(.23*dab+.13*slip)*(1.-.37*canopy);
             let plant_plane=smoothstep(-.29,-.07,key)+smoothstep(.06,.27,key)-1.;
             let straw_tint=mix(vec3f(.068,.046,.018),vec3f(.041,.051,.029),moisture);
             let tint=mix(straw_tint,vec3f(.046,.046,.034),canopy);
             // Crown shade is already in the substrate. Keep the grouped
             // brushwork without shading the whole stand a second time.
             let crown_plane=plant_plane-.39*canopy*min(0.,plant_plane);
-            let laid_tone=tint*(crown_plane+(.32-.11*canopy)*dab)*(1.-.56*wet);
+            let laid_tone=tint*(crown_plane+(.32+.15*canopy)*dab)*(1.-.56*wet);
             wash=mix(wash,laid_tone,plant_paint.x);
             // A few exposed groups take a loaded edge. Use the same
             // filtered stand light for the pigment and the signed lip.
             let break_light=smoothstep(-.04,.32,key+.36*rake+.12*brush_flow.y)
                 *(1.-smoothstep(.33,.67,key))*(1.-.57*distant);
-            let press=mix(.21+.79*group,.12+(.31+.57*group)*break_light,canopy);
+            let press=mix(.21+.79*group,.17+(.38+.63*group)*break_light,canopy);
             let rim=(mark.plant_lip+.26*lift)*press*(1.-.37*distant)*(1.-.76*wet);
             let paste=mix(vec3f(.181,.139,.082),vec3f(.119,.122,.097),canopy);
             raised=plant_paint.x*paste*rim;
