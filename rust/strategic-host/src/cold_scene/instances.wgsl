@@ -280,7 +280,12 @@ fn vs(@builtin(vertex_index) vertex:u32,
             let face=smoothstep(-.40,.51,sun-.73*normal.y);
             let pitch=smoothstep(.19,.55,normal.y)*smoothstep(1.42,1.63,height);
             pigment+=vec3f(-.33,.13,.09)*oxide*hall;
-            let lift=mix(.80+.22*face,.62+.64*face,pitch);
+            // The zinc ridge caps the two sloping iron faces. Carry their
+            // shared key light down to the eaves, leaving the foundation
+            // darker than the brickwork above the original ground datum.
+            let ridge=smoothstep(.84,.98,normal.y)*smoothstep(2.80,3.59,height);
+            let footing=smoothstep(-.05,.61,height);
+            let lift=mix((.72+.31*face)*(.47+.53*footing),.38+.98*face+.30*ridge,pitch);
             pigment+=vec3f(min(pigment.r,min(pigment.g,pigment.b))*(lift-1.)*hall);
         }
         shaded=facility_surface(raw_z.w,raw_origin.w,pigment,normal,p,sun);
@@ -501,7 +506,7 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
 fn works_contact(p:vec2f,mill:bool) -> f32 {
     if mill {
         let hall=abs(p-vec2f(-.60,.685))-vec2f(2.67,1.865);
-        let wall=1.-smoothstep(-.12,.84,max(hall.x,hall.y));
+        let wall=1.-smoothstep(-.12,1.08,max(hall.x,hall.y));
         let stack=vec2f(abs(p.x+.875)-.975,p.y+2.73);
         let foot=1.-smoothstep(.40,1.38,dot(stack,stack));
         return max(.88*wall,foot);
@@ -532,8 +537,11 @@ fn shadow(input: InstanceOut) -> @location(0) vec4f {
         // The broad shadow falls away sooner than the individual feet.
         let radius=mix(max(d.x,d.y),length(d),select(.45,.18,mill));
         let broad=1.-smoothstep(select(.35,.54,mill),1.,radius);
-        let rim=1.-smoothstep(.74,1.,radius);
-        let depth=.15*broad+.26*foot*rim;
+        // The front of the steel shop lies at about .85 of the tested
+        // half-depth. Keep the contact up to the wall before fading to
+        // zero at the original boundary. Coal piles keep a softer edge.
+        let rim=1.-smoothstep(select(.74,.87,mill),1.,radius);
+        let depth=.15*broad+select(.26,.36,mill)*foot*rim;
         let ink=mix(vec3f(.098,.083,.071),vec3f(.038,.036,.035),foot);
         return vec4f(ink,depth*input.rgba.w);
     }

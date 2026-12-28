@@ -1784,7 +1784,7 @@ impl<'a> Plan<'a> {
     // before the full works has been tried on the same parcel. Only the
     // dated mills get this short search. Keep the nearest dry anchor inside
     // the oriented footprint and never cross a channel to find more room.
-    fn mill_plot(&mut self, asset: Asset, p: Geo) -> io::Result<bool> {
+    fn mill_plot(&mut self, asset: Asset, p: Geo, axes: &traffic::Axes) -> io::Result<bool> {
         use wwo_map_lab::military_grid::MilitaryCell;
         let cell = MilitaryCell::at(p, 5);
         let mut anchor = None;
@@ -1822,6 +1822,60 @@ impl<'a> Plan<'a> {
                 }
             }
         }
+        // A spiral can miss the strip where the long shop fits parallel
+        // to the bank. Only retry on the original dry anchor, never on a
+        // substitute shore. Leave the old small-scale fallback untouched.
+        if !self.water.land(p)? {
+            return Ok(false);
+        }
+        let mut checked_routes = false;
+        for scale in [79., 53.] {
+            let size = asset.extent() * scale;
+            let radius = size.x.hypot(size.z);
+            let Some(bank) = self.shore_axis(p, size.z)? else { continue; };
+            let inland = bank.perp();
+            // Half the angular spacing of the bank estimate after
+            // averaging its two boundary rays.
+            let turn = std::f64::consts::PI / 24.;
+            for angle in [0., -turn, turn] {
+                let normal = DVec2::from_angle(angle).rotate(inland);
+                let facing = if normal.y > 0. { -normal } else { normal };
+                for inset in [0.78, 0.95] {
+                    // The surveyed point stays inside the rotated rectangle.
+                    let q = shifted(p, normal * (size.z * inset));
+                    if MilitaryCell::at(q, 5) != cell || !self.vacant(radial(q), radius + 2.)
+                        || !self.water.land(q)? || !self.water.clear(p, q, false)?
+                    {
+                        continue;
+                    }
+                    if !checked_routes {
+                        // Screen the whole remaining search envelope once,
+                        // including the widest city boulevard setback.
+                        let reach = size.z + radius + 159.;
+                        let margin = (reach / EARTH).to_degrees();
+                        let up = radial(p);
+                        if axes.lines().any(|(line, _)| corridor(up, line) < reach)
+                            || self.ground.1.iter().any(|leg| leg.lon_lat.windows(2).any(|edge| {
+                                let [a, b] = [edge[0], edge[1]];
+                                // Bound arc length before projecting distant legs.
+                                let span = (b[1] - a[1]).abs() + (b[0] - a[0]).abs();
+                                if a == b || (a[1] - p[1]).abs() > span + margin {
+                                    return false;
+                                }
+                                let start = radial(a);
+                                corridor(up, (start, radial(b) - start)) < reach
+                            }))
+                        {
+                            return Ok(false);
+                        }
+                        checked_routes = true;
+                    }
+                    if self.place_scaled(asset, q, facing, 125., scale)? {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
         Ok(false)
     }
 
@@ -1839,7 +1893,7 @@ impl<'a> Plan<'a> {
                 return Ok(());
             }
             let mill = matches!(&source, Some(worksites::Site::Mill(_)));
-            let mut placed = mill && self.mill_plot(asset, p)?;
+            let mut placed = mill && self.mill_plot(asset, p, &routes.axes)?;
             let scales = if quay { [67., 39., 29., 16.] } else { [79., 53., 29., 16.] };
             for i in 0..=160 {
                 if placed { break; }
