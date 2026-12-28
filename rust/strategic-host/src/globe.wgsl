@@ -1492,6 +1492,21 @@ fn sample_water_metrics(pixel: vec2f, shore: Shore) -> WaterMetrics {
     return WaterMetrics(land_near, land_mid, fetch, sea_blend, dry4, dry14);
 }
 
+// Use the same wet votes on both sides of a river mouth. This controls
+// pigment only. Sparse water hits across a bank carry little evidence.
+fn channel_paint(shore:Shore, wm:WaterMetrics, mpp:f32, ice:f32) -> f32 {
+    if (shore.sample&2u)==0u || mpp>=405. || ice>0. || view.settings.y>=.5
+        || view.map_style.y<=.5 || view.road_layer.x!=0u || view.chart_origin.w!=0. {
+        return 0.;
+    }
+    return water_weight(shore.sample)*(1.-smoothstep(164.,405.,mpp))
+        *smoothstep(.10,.39,wm.fetch)*smoothstep(.35,.84,shore.wet);
+}
+
+fn marine_paint(area:u32, share:f32, strength:f32) -> f32 {
+    return mix(select(0.,1.,area==2u),smoothstep(.09,.91,share),strength);
+}
+
 // Invert the packed_ocean_color tint, not a measured depth. The same
 // transfer curve applies on both sides of a resident QWG page boundary.
 fn marine_ramp(shade:f32) -> vec3f {
@@ -1567,7 +1582,9 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
     let coastal=near*(1.-smoothstep(.001,.12,max(ice,shelf)));
     var raster=mix(sea,river,basin);
     var marine=sea;
-    if (area==2u || (shore.sample==0u && coastal>0.)) && preserve_all<1. {
+    let channel=channel_paint(shore,wm,view.viewport.z*EARTH,max(ice,shelf));
+    let marine_share=marine_paint(area,wm.sea_blend,channel);
+    if (marine_share>0. || (shore.sample==0u && coastal>0.)) && preserve_all<1. {
         let origin=QPK_SEA;
         let axis=QPK_DEPTH;
         let projected=dot(origin-base.rgb,axis)/dot(axis,axis);
@@ -1597,7 +1614,7 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
         }
         let packed_tint=mix(shoal,wet_shade,trust);
         var local=marine_ramp(packed_tint);
-        if coastal>0. && w<1. {
+        if coastal>0. && w<1. && area!=3u {
             // Missing pages retain the raster's original coverage. A lake
             // tint is close to the shallow marine ramp, so compare both
             // errors before accepting ocean pigment in the fallback.
@@ -1632,9 +1649,10 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
         }
     }
     let fallback=mix(base.rgb,mix(raster,base.rgb,preserve_all),zoom*smoothstep(.15,.92,base.a));
-    // Keep a sheltered sea channel on its marine ramp. Inland reaches
-    // retain their own pigment even when the inlet fills most of the view.
-    let open_sea=select(0.,coastal*wm.sea_blend,area==2u);
+    // Soften the pigment boundary without widening the DEM lookup or
+    // lending coverage to either basin. Pure inland water keeps its ink.
+    marine=mix(sea,marine,marine_share);
+    let open_sea=coastal*wm.sea_blend*marine_share;
     let inland_mix=clamp((1.-wm.fetch)*mix(.55,.13,open_sea)+(1.-wm.sea_blend)*.20,0.,1.);
     var water_ink=mix(mix(marine,river,inland_mix),base.rgb,preserve_all);
     // Do not fit a third (land) colour or borrow QWG coverage for ice.
@@ -2208,13 +2226,17 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         wm = sample_water_metrics(pixel, shore);
     }
     let openness = clamp(wm.fetch * .82 + wm.sea_blend * .18, 0., 1.);
+    let channel=channel_paint(shore,wm,mpp,ice);
+    let marine_share=marine_paint(shore.sample&3u,wm.sea_blend,channel);
+    let inland_share=select(0.,1.-marine_share,(shore.sample&2u)!=0u);
     var reflected_paint=0.;
     var ice_stroke=0.;
     var shelf_light=0.;
     if theme.realistic<.5 && wet>.001 {
         let marine_water=lake_mask==0. && (shore.sample==0u || (shore.sample&3u)==2u);
+        let brush_share=select(marine_share,1.,shore.sample==0u);
         let sea_brush=select(0.,(1.-smoothstep(240.,1480.,mpp))*smoothstep(.66,.98,coverage)
-            *(1.-smoothstep(0.,.01,ice)),marine_water);
+            *(1.-smoothstep(0.,.01,ice))*brush_share,lake_mask==0.);
         let mark=oil_surface_mark(world,vec2f(0.),mpp,vec3f(0.,0.,1.),
             vec4f(0.),vec2f(0.),vec4f(0.,0.,0.,sea_brush));
         // In orbit a single pixel can exceed the 16.7 km ripple field.
@@ -2372,14 +2394,14 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     }
     if surface <= .001 { return base; }
 
-    if (shore.sample&3u)==3u {
+    if inland_share>0. {
         // Sheltered inlets reflect riparian vegetation. The centre of an
         // expansive lake keeps blue sky and can carry resolved whitecaps.
         let regional=smoothstep(61.,132.,view.viewport.z*EARTH);
         let open_lake=smoothstep(.18,.88,wm.fetch);
         let bank_green=mix(vec3f(.237,.412,.366),vec3f(.109,.382,.487),open_lake);
         let sky=mix(bank_green,vec3f(.158,.448,.546),regional*(.37+.41*open_lake));
-        base=mix(base,sky,surface*(.36+.31*wm.land_near+.23*regional));
+        base=mix(base,sky,surface*(.36+.31*wm.land_near+.23*regional)*inland_share);
     }
 
     let time = view.east.w;
@@ -2455,6 +2477,15 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     let shallow_tone = mix(vec3f(.13, .36, .44), vec3f(.15, .35, .42), theme.realistic);
     water_col = mix(water_col, deep_tone, openness * (1. - theme.realistic) * .32 * surface);
     water_col = mix(water_col, shallow_tone, (1. - openness) * .28 * surface);
+    // A pale reflection follows the two banks. Reveal the travelling
+    // slopes down the more open middle without inferring flow direction.
+    if channel*inland_share>0. {
+        let edge=clamp(.72*wm.land_near+.28*wm.land_mid,0.,1.);
+        let reach=channel*inland_share*surface*smoothstep(.06,.45,wm.land_mid+.38*wm.land_near);
+        let ripple=clamp(dot(n_xy,vec2f(.56,.82))+.23*wave_group,-.32,.32);
+        let gleam=vec3f(.055,.107,.131)*ripple*(1.-edge);
+        water_col+=reach*(gleam+vec3f(.074,.089,.038)*edge);
+    }
 
     if shore.sample != 0u {
         let coast_detail = 1. - smoothstep(1950.,4800.,mpp);
@@ -2467,11 +2498,11 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             let shallows = mix(vec3f(.13,.39,.45),vec3f(.16,.56,.54),tropical);
             water_col = mix(water_col,shallows,shoal * .46);
             // Retain the old low-contrast ripple on inland water only.
-            if (shore.sample&3u)!=2u {
+            if marine_share<1. {
                 let foam_band = wm.land_near * smoothstep(.52,.98,shore.wet) * (1. - shore.wet * .48)
                     * (1. - smoothstep(22.,240.,mpp)) * smoothstep(.20,.70,wm.fetch);
                 let foam_break = clamp(.45 + n_xy.x * .85 + n_xy.y * .55,0.,1.);
-                water_col = mix(water_col,vec3f(.72,.81,.84),foam_band * foam_break * .46);
+                water_col = mix(water_col,vec3f(.72,.81,.84),foam_band * foam_break * .46*(1.-marine_share));
             }
         } else {
             // Two distinct ink loads: a broad soft wet wash and the sharper
@@ -2498,7 +2529,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         }
     }
 
-    let coast=coastal_profile(world,pixel,shore,wm,mpp);
+    let coast=coastal_profile(world,pixel,shore,wm,mpp)*marine_share;
     water_col=coastal_pigment(water_col,coast,surface,theme.realistic,wm.fetch,1.-smoothstep(.001,.12,ice));
     if (shore.sample&3u)==3u && mpp<405. {
         // A narrow inland channel can lose its sky colour to both banks.
