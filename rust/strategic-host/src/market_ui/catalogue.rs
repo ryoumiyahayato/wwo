@@ -205,7 +205,10 @@ impl Display<'_> {
         let money=currency(&v.polity);
         let price=format!("{} · {}",skin.choose("报价","Unit price"),if en {money.symbol} else {money.name});
         let cols=if en {[0.,0.275,0.415,0.61,0.735,1.]} else {[0.,0.285,0.435,0.613,0.754,1.]};
-        let column=|i:usize| (x+(w-9.)*cols[i]+5.,(w-9.)*(cols[i+1]-cols[i])-10.);
+        let column=|i:usize| {
+            let pad=if en && i==2 {2.} else {5.};
+            (x+(w-9.)*cols[i]+pad,(w-9.)*(cols[i+1]-cols[i])-2.*pad)
+        };
         m.rect(x,header,w,25.,p.shade);
         for (i,label) in [skin.choose("商品","Commodity"),skin.choose("类别","Category"),price.as_str(),
                             skin.choose("较前次","Change"),skin.choose("可见库存","Reported stock")].into_iter().enumerate() {
@@ -242,12 +245,22 @@ impl Display<'_> {
             let quantity=if en && !row.unit.is_empty() {
                 row.quantity.strip_suffix(row.unit.as_str()).map(|prefix|format!("{prefix}{unit}"))
             } else {None};
-            // Wide units appear in full with stock. Keep their unit price legible.
+            // Keep the denominator even in narrow books. Only the price uses
+            // abbreviations; stock retains the full catalogue unit.
             let quote=if en && row.price=="按企业订单" {"Firm order".to_owned()}
                 else if unit.is_empty() || row.price=="—" {row.price.clone()}
                 else {
                     let reading=format!("{}/{unit}",row.price);
-                    if quantity.is_some() && skin.width(&reading,0)>column(2).1*1.25 {row.price.clone()} else {reading}
+                    if en && skin.width(&reading,0)>column(2).1 {
+                        let short=match row.unit.as_str() {
+                            "百万发"=>"1M rds", "百万支"=>"1M sticks", "千支"=>"1k arms",
+                            "标准车组"=>"std trainset", "标准机组"=>"std mach. set",
+                            "百吨公里"=>"100 t-km", "百头"=>"100 hd", "千件"=>"1k pcs",
+                            "百件"=>"100 pcs", "百套"=>"100 sets", "百匹"=>"100 bolts",
+                            "百箱"=>"100 cases", _=>unit,
+                        };
+                        format!("{}/{short}",row.price)
+                    } else {reading}
                 };
             for (k,(value,ink)) in [(name.as_str(),p.ivory),(category(&row.category,en),p.muted),(quote.as_str(),p.gold),
                                      (delta.as_str(),color),(quantity.as_deref().unwrap_or(&row.quantity),p.ivory)].into_iter().enumerate() {
