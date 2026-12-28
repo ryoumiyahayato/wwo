@@ -483,10 +483,10 @@ struct BiomeTop3 {
 };
 
 fn select_top3_biomes(land: LandCover, grade: f32, height: f32, abs_lat: f32, water: f32) -> BiomeTop3 {
-    // 100% global physical biome weights from LandCover + slope + elevation + latitude + water proximity.
-    let unclassified = max(0., 1. - classified_ground(land));
-    let safe_bare = land.bare + unclassified * .55;
-    let safe_grass = land.grass + unclassified * .45;
+    // A missing survey carries no measured bare or grass fraction. Its
+    // albedo comes from the QPK, outside the scanned biome blend.
+    let safe_bare = land.bare;
+    let safe_grass = land.grass;
 
     let slope_rock = smoothstep(.24, .72, grade) * (1. - land.snow * .55) * (1. - land.urban * .5);
     let talus = smoothstep(.15, .48, grade) * (1. - slope_rock)
@@ -1356,7 +1356,8 @@ fn natural_weights(site:Habitat,land:LandCover,h:f32)->BiomeWeights {
     let dry=site.desert*(1.-land.damp);
     let open=vec4f(meadow*(1.-site.savanna),site.savanna*(meadow+.26),
         dry*site.sand,dry*(1.-site.sand));
-    let upland=vec2f(site.plateau*(1.-.64*dry),wood);
+    // A high DEM sample alone does not establish a vegetated plateau.
+    let upland=vec2f(site.plateau*(1.-.64*dry)*clamp(classified_ground(land)-land.snow,0.,1.),wood);
     let soil=.10+.86*land.urban+.65*land.crop+.60*land.bare*(1.-dry)*(1.-site.plateau);
     let sum=dot(open,vec4f(1.))+dot(upland,vec2f(1.))+soil;
     return BiomeWeights(open/sum,upland/sum,soil/sum);
@@ -1629,7 +1630,13 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let lit=material*(shading+.085*sharp*ridge+restored+relief_light)
         *mix(vec3f(1.),vec3f(.86,.979,1.17),sky_fill);
     let detail=vec3f(.13,.142,.154)*spec-vec3f(.068,.053,.038);
-    return StrataPaint(clamp(lit+frost*detail,vec3f(0.),vec3f(.984)),sheet,mineral,terrain);
+    // Keep snow highlights below clipping before the shared daylight pass.
+    // Scale all channels together to preserve the hue of a shaded face.
+    let face_color=lit+frost*detail;
+    let peak_light=max(face_color.x,max(face_color.y,face_color.z));
+    let excess=max(0.,peak_light-.73);
+    let rolloff=1.-snow*excess*excess/((.18+excess)*max(.73,peak_light));
+    return StrataPaint(clamp(face_color*rolloff,vec3f(0.),vec3f(.984)),sheet,mineral,terrain);
 }
 
 // Ground colour and cold forest placement share the field mask.
@@ -1680,6 +1687,17 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     // This share already excludes all mapped ground. Resolve it before the
     // close-up biome selection and the shared relief and brush passes.
     land.snow+=shelf;
+    // QPK also contains a glaciated-area overlay on dry land. QSC only
+    // stores the independent cover survey. Compare the ice palette after
+    // removing the baked scalar relief light, only in its unassigned share.
+    let unassigned_cover=max(0.,1.-classified_ground(land));
+    if unassigned_cover>.001 && water<=.001 && shelf<=.001 {
+        let ice_rgb=vec3f(.89,.92,.91);
+        let light_scale=clamp(dot(base,ice_rgb)/dot(ice_rgb,ice_rgb),.58,1.10);
+        let error=distance(base,ice_rgb*light_scale);
+        let frozen=(1.-smoothstep(.028,.064,error))*smoothstep(.49,.63,min(base.r,base.b));
+        land.snow+=unassigned_cover*frozen;
+    }
     var slope = vec2f(0.);
     var height = 0.;
     var banks = 0.;
@@ -1725,6 +1743,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     // At 2 km the BC7 colours replace the legacy PBR scans, including
     // their ambient occlusion and steep-face selection.
     let detail_gain=smoothstep(32.,79.,mpp)*(1.-smoothstep(90.,210.,mpp))*detailed/weight
+        *min(1.,classified_ground(cover))
         *(1.-max(farm,alpine)*ground_gain);
     // Reuse the mesh's cubic basis in the alpine pass too. Differencing
     // bilinear heights for curvature otherwise lights entire DEM rows.
