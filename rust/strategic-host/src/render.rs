@@ -4303,7 +4303,7 @@ impl Renderer {
                 Ink::LandCells(..) if show_map && self.land_cells.is_none()=>{
                     let groups=[&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout];
                     self.land_cells=Some(render_pipeline(&self.device,format,&groups,&self.landscape_shader,
-                        "river_stroke","land_cell_ink",&[screen_vertex_layout()]));
+                        "land_cell_stroke","land_cell_ink",&[screen_vertex_layout()]));
                 }
                 Ink::MenuArt=>opening[0]=true,
                 Ink::ProloguePaper=>opening[1]=true,

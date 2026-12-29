@@ -72,8 +72,8 @@ fn edge(mesh: &mut Mesh, [x, y]: [f32; 2], [a, b]: [f32; 2], band: u8) {
     let length = dx.hypot(dy);
     if length < 0.01 { return; }
     let (u, v) = (-dy * 1.6 / length, dx * 1.6 / length);
-    // river_stroke interpolates the sign across the line and passes the
-    // zero-based band through runs.x for clipping legacy band remnants.
+    // land_cell_stroke passes the signed side for interpolation and the
+    // zero-based band in runs.x for clipping at the shared meridian.
     let chart = f32::from(band) + 1.;
     mesh.image_quad([[x + u, y + v], [x - u, y - v], [a - u, b - v], [a + u, b + v]],
         [-chart, 0., chart, 0.], [189, 234, 176, 225]);

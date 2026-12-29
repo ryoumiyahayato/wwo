@@ -3123,6 +3123,16 @@ const EDGE_V2_TAPER_BEGIN:f32 = 8600000.;
 const EDGE_V2_TAPER_END:f32 = 8800000.;
 const EDGE_V2_CAP:f32 = 8897099.611388745;
 
+// Only the grid uses the integer client position of a native mouse event.
+// Shift in screen space before applying pitch and the rotated chart axes.
+fn military_edge_v2_world(pixel:vec2f)->vec3f {
+    return near_world(floor(pixel));
+}
+
+fn military_edge_v2_coordinates(world:vec3f)->vec2f {
+    return degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
+}
+
 struct EdgeV2Row {
     inner:f32,
     outer:f32,
@@ -3996,7 +4006,7 @@ fn dry_pan_color(pixel:vec2f,ll:vec2f) -> vec4f {
 }
 
 fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore,
-             survey_streets:bool, world_dx:vec3f, world_dy:vec3f) -> vec3f {
+             survey_streets:bool, grid_world:vec3f, world_dx:vec3f, world_dy:vec3f) -> vec3f {
     let draw_grid=view.settings.y>2.5 && view.map_style.w>0.;
     let coarse_grid=draw_grid && view.map_style.w>=25000.;
     let dims=vec2f(tile.administration.zy);
@@ -4328,10 +4338,13 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         }
     }
     if draw_grid && view.military_edge_v2.x!=0u {
+        // The live shoreline and the overflow mask still belong to the
+        // original terrain fragment, including during a water page handoff.
         var mask=shore.sample;
         if base_mpp>=4200. {mask=projected_water_sample(pixel);}
         let dry=(mask&3u)==1u || (mask==0u && military_overflow_dry(pixel));
-        return military_edge_v2_shade(color,ll,normal_world,world_dx,world_dy,dry,coarse_grid,base_mpp);
+        let grid_ll=military_edge_v2_coordinates(grid_world);
+        return military_edge_v2_shade(color,grid_ll,grid_world,world_dx,world_dy,dry,coarse_grid,base_mpp);
     }
     if draw_grid {
         let chart=military_point(ll);
@@ -5287,6 +5300,16 @@ struct RiverStroke {
     return RiverStroke(vec4f(clip,0.,1.),ink,sign(uv.x),joint,runs);
 }
 
+// Raster samples are at i+.5. Place public EdgeV2 outlines there so
+// their interpolated sides match the grid evaluated at client position i.
+// Resource fills use the original positions. Rivers have their own entry.
+@vertex fn land_cell_stroke(@location(0) pixel:vec2f,@location(1) ink:vec4f,@location(2) uv:vec2f) -> RiverStroke {
+    let edge=view.settings.y>2.5 && view.map_style.w>0. && view.military_edge_v2.x!=0u;
+    let position=pixel+vec2f(select(0.,.5,edge));
+    let clip=position/view.viewport.xy*vec2f(2.,-2.)+vec2f(-1.,1.);
+    return RiverStroke(vec4f(clip,0.,1.),ink,sign(uv.x),vec3f(0.),vec2f(abs(uv.x)-1.,0.));
+}
+
 fn river_coordinates(xy:vec2f,r:f32) -> vec2f {
     let angle=chart_angle(r,view.viewport.w);
     let scale=select(1.,sin(angle)/max(r,.00000001),r>.00000001);
@@ -5308,7 +5331,12 @@ fn river_coordinates(xy:vec2f,r:f32) -> vec2f {
         // Military outlines follow the QWG centre bit used for selection.
         let mask=screen_water(pixel);
         if (mask&3u)!=1u && !(mask==0u && military_overflow_dry(pixel)) {discard;}
-        let ll=river_coordinates(xy,r);
+        var ll=vec2f(0.);
+        if view.military_edge_v2.x!=0u {
+            ll=military_edge_v2_coordinates(military_edge_v2_world(pixel));
+        } else {
+            ll=river_coordinates(xy,r);
+        }
         if abs(ll.y)>view.military_chart.z || abs(military_point(ll).z-cell.runs.x)>.5 {discard;}
         let d=abs(cell.side);
         let ink=mix(cell.ink.rgb,vec3f(.055,.18,.12),smoothstep(.22,.62,d));
@@ -5684,13 +5712,18 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     // The grid flag is uniform. All lanes supply the projected normal
     // before the horizon, tile, cached-water or QWG paths can discard a lane.
     let draw_grid=view.settings.y>2.5 && view.map_style.w>0.;
-    var v=vec3f(0.);
+    let edge_grid=draw_grid && view.military_edge_v2.x!=0u;
+    var grid_world=vec3f(0.);
     var world_dx=vec3f(0.);
     var world_dy=vec3f(0.);
     if draw_grid {
-        v=chart_normal(xy,r,t);
-        world_dx=dpdx(v);
-        world_dy=dpdy(v);
+        if edge_grid {
+            grid_world=military_edge_v2_world(p.xy);
+        } else {
+            grid_world=chart_normal(xy,r,t);
+        }
+        world_dx=dpdx(grid_world);
+        world_dy=dpdy(grid_world);
     }
     let is_world=tile.options.w>.5;
     if r>=horizon {
@@ -5698,7 +5731,8 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
         return vec4f(sky(p.xy),1.);
     }
     if !is_world && view.map_style.y>.5 && (view.settings.y<.5 || view.settings.y>2.5 && view.map_style.w<=0.) && tile.options.z<.5 && view.selection.y<.5 && view.selection.z<.5 {discard;}
-    if !draw_grid {v=chart_normal(xy,r,t);}
+    var v=grid_world;
+    if !draw_grid || edge_grid {v=chart_normal(xy,r,t);}
     let ll=degrees(vec2f(atan2(v.x,v.z),atan2(v.y,length(v.xz))));
     if !is_world && (ll.x<tile.core.x || ll.y<tile.core.y || ll.x>=tile.core.z || ll.y>=tile.core.w) {discard;}
     let uv=vec2f((ll.x-tile.extent.x)/(tile.extent.z-tile.extent.x),
@@ -5716,7 +5750,7 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     let ink_only=tile.options.z>1.5 || (city_on_natural && (view.settings.y<.5 || mpp<360.) && view.selection.z<.5);
     let shore=surface_shore(p.xy,ll,v,is_world && !ink_only);
     var color=vec3f(0.);
-    if !ink_only {color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets,world_dx,world_dy);}
+    if !ink_only {color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets,grid_world,world_dx,world_dy);}
     if ink_only || city_on_natural {
         let ink=city_ink(ll,v,uv,mpp,edge_distance,shore,survey_streets);
         if ink_only {return vec4f(ink.rgb,ink.a*tile.options.x*coverage);}
