@@ -3359,7 +3359,21 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             mark.ridge*=1.-.72*rest;
             mark.plant_lip*=1.-.79*rest;
         }
-        let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
+        // The open snow brush excludes forest. On wooded snow slopes
+        // ease the raised underpaint, keeping the DEM light and crest.
+        var base_mark=mark;
+        if near*farm_site.y>0. && cover.forest>.22 && water<=0. && shelf<=0.
+            && missing_bank<=0. && view.settings.y<.5 {
+            let snow_wood=near*smoothstep(.22,.78,farm_site.y)*smoothstep(.22,.72,cover.forest)
+                *(1.-smoothstep(.01,.22,cover.crop+cover.urban+cover.damp+farm))
+                *(1.-smoothstep(1400.,2600.,height/weight))*(1.-ice_plane)*(1.-mountain_lay);
+            let support=steeper*smoothstep(.026,.108,grade)*(.60+.40*agreement);
+            let crest=crest_axis.z*smoothstep(.04,.31,form.z);
+            let rest=snow_wood*support*(1.-.64*crest);
+            base_mark.ridge*=1.-.79*rest;
+            base_mark.stroke*=1.-.32*rest;
+        }
+        let paint=oil_paint(lit,tilt,base_mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
         // Lay the impasto in grouped passes, leaving broad planes between
         // them. Keep the cut of a steep face strong all the way to its crest.
         let face=smoothstep(.022,.168,grade);
@@ -3449,30 +3463,6 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             pigment=mix(pigment,layer*(1.-.52*wet)*(1.-.38*rest),plant_paint.x);
         }
         var color=mix(lit,paint,load*pigment)+load*(wash*ground_gain*(1.-.52*ice_plane)+impasto+raised);
-        // A sloping snow stroke catches the light through both its raised
-        // normal and the blade. Give their combined peak one shoulder in
-        // the ordinary wash only. The alpine pass replaces its own share.
-        if near*snow_brush.y>.001 && mountain_lay<1. && water<=0. && shelf<=0.
-            && missing_bank<=0. && ice_plane<=0. && abs(ll.y)<70. {
-            let clear=1.-smoothstep(0.,.13,cover.forest+cover.crop+cover.urban+cover.damp+farm);
-            let support=near*snow_brush.y*clear*smoothstep(.048,.14,min(grade,length(paint_grade)))
-                *(1.-smoothstep(59.,70.,abs(ll.y)))*smoothstep(.75,1.,layers.fine.weight);
-            if support>.001 {
-                let wide=normalize(vec3f(-1.35*(slope/weight),1.));
-                let fine=normalize(vec3f(-1.35*form.xy,1.));
-                let delta=fine-wide;
-                let bend=smoothstep(.04,.27,abs(form.z));
-                let turn=bend*smoothstep(.0009,.028,dot(delta,delta));
-                let shift=dot(delta,LANDSCAPE_SUN);
-                let face_light=.043*shift/(.11+abs(shift));
-                // Leave the diffuse ground, broad wash and dark cuts alone.
-                // Keep more of the tip where a real shoulder turns.
-                let peak=max(0.,dot((paint-lit)*pigment+impasto,OIL_LUMA)-.012);
-                let excess=peak*peak/(.027+peak);
-                let rim=(.47+.39*agreement)*(1.-.68*turn)*excess;
-                color+=vec3f(load*support*(turn*face_light-rim));
-            }
-        }
         if ice_wash>0. {
             // Keep the measured sheet light under a broad wash. Open
             // stretches carry its tint alone. The same two fixed fields
