@@ -387,12 +387,27 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // Each wing already faces its street. Remove the shared vertical
         // light from the pitch contrast so opposite roof faces separate
         // even at shallow angles. Keep flat tops on the sky value.
-        let rake=sun-.73*normal.y;
+        let axis=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
+        let depth_axis=wing_axis(z.xy);
+        var rake=sun-.73*normal.y;
+        var sky_normal=normal.y;
+        if raw_x.w<= -16. && raw_z.w==0. && upper>0. && normal.y<.996 && relief.chart.z<120. {
+            // frontages::draw scales each wing independently. View::matrix
+            // puts -cos(pitch)/(4*height*mpp) in the upright depth axis.
+            // Recover all three lengths in wing_axis units (2*cos/mpp).
+            // Inverse scale only the light normal. The original pitch
+            // still identifies plaster, paving and the roof itself.
+            let rise_axis=8.*y.z*relief.chart.y;
+            let scale2=vec3f(dot(basis,basis),rise_axis*rise_axis,dot(depth_axis,depth_axis));
+            let corrected=normalize(normal*inverseSqrt(max(scale2,vec3f(1e-12))));
+            let gain=upper*(1.-smoothstep(52.,120.,relief.chart.z));
+            rake=mix(rake,dot(corrected.xz,axis),gain);
+            sky_normal=mix(sky_normal,corrected.y,gain);
+        }
         let pitch=smoothstep(-.32,.39,rake);
         // Let the long eave carry one wash across separate roof facets.
         // A return wing can run along Z instead of the street's X axis.
         let brush=wing_brush();
-        let axis=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
         let wing=plan/max(vec2f(.01),vec2f(x.w,z.w));
         var wash=wing;
         var frontage=0.;
@@ -409,7 +424,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
             wash=mix(wing,parcel,frontage*(.65+.29*brush));
         } else {
             let width=basis*x.w;
-            let depth=wing_axis(z.xy)*z.w;
+            let depth=depth_axis*z.w;
             let wx=dot(width,width);
             let wz=dot(depth,depth);
             // Use the existing width in chart metres, independent of
@@ -423,7 +438,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         }
         let side=dot(wash,axis);
         let exposure=smoothstep(-.69,.69,side);
-        let facet=mix(pitch,.72,smoothstep(.90,.996,normal.y));
+        let facet=mix(pitch,.72,smoothstep(.90,.996,sky_normal));
         let plane=mix(facet,exposure,.33+.27*brush+frontage*(.15*brush-.07));
         // Keep the regional tiles. Put the extra contrast in their own
         // pigment and reduce the small albedo changes between triangles.
