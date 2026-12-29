@@ -142,7 +142,10 @@ impl Display<'_> {
         } else {
             let side=if supply {(skin.width(&info,0)+5.).min(w*0.48)} else {w*0.31};
             self.ledger_text(t,&label,[x,header,w-side-7.],if supply {p.ivory} else {ink},false);
-            self.ledger_text(t,&info,[x+w-side,header,side],p.muted,true);
+            let tone=if !supply && current.minute==last.minute {
+                match v.change_bp {Some(n) if n>0=>p.success,Some(n) if n<0=>p.danger,_=>p.muted}
+            } else {p.muted};
+            self.ledger_text(t,&info,[x+w-side,header,side],tone,true);
         }
         if ceiling==floor {
             self.ledger_text(t,&value(low),[x+3.,(top+bottom)*0.5-10.,80.],p.ivory,true);
@@ -181,7 +184,18 @@ impl Display<'_> {
                 Some(d) if d<0=>p.warning,
                 _=>ink,
             };
-            m.shape(&[[xx-r,yy],[xx,yy-r],[xx+r,yy],[xx,yy+r]],tone);
+            if !supply && current.minute==s.minute {
+                // A hollow quote marker stays visible even on the axis or report boundary.
+                // Keep the original footprint where neighbouring publications are close.
+                let room=(i==0 || xx-point(rows[i-1])[0]>=12.)
+                    && rows.get(i+1).is_none_or(|next|point(next)[0]-xx>=12.);
+                let radius=if room {7.} else {r};
+                for (size,color) in [(radius,tone),(radius-2.5,p.shade)] {
+                    m.shape(&[[xx-size,yy],[xx,yy-size],[xx+size,yy],[xx,yy+size]],color);
+                }
+            } else {
+                m.shape(&[[xx-r,yy],[xx,yy-r],[xx+r,yy],[xx,yy+r]],tone);
+            }
             // Attach a chevron to the diamond without extending the time axis.
             // In dense runs leave room for the selected sample only.
             if let Some(d)=delta.filter(|d|*d!=0) {
