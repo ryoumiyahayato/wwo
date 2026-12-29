@@ -131,11 +131,10 @@ impl InitialWorld {
             }
         }
         for ((use_for, stage, good), (count, n)) in loads {
-            let (name, _, unit) = self.macro_economy.commodity_info(good).unwrap_or((good, "", "单位"));
+            let (name, _, _) = self.macro_economy.commodity_info(good).unwrap_or((good, "", "单位"));
             let name = crate::display_names::entity_ref("commodities", good, false).unwrap_or(name);
-            let qty = if n % 1000 == 0 { (n / 1000).to_string() }
-                else { format!("{}.{:03}", n / 1000, n % 1000).trim_end_matches('0').to_owned() };
-            out.cargo.push(format!("{use_for}  ·  {stage}  ·  {name}  {qty} {unit}  ·  {count} 批"));
+            let qty = self.allocation_quantity(good, n);
+            out.cargo.push(format!("{use_for}  ·  {stage}  ·  {name}  {qty}  ·  {count} 批"));
         }
         Ok(out)
     }

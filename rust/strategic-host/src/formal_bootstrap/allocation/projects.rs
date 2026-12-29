@@ -1,5 +1,6 @@
 use super::*;
 use super::super::{army::MILITARY_GOODS, organization_registration::lifecycle::CivicState};
+use super::super::council::meeting_date;
 
 pub(super) struct Project {
     pub key: String,
@@ -20,6 +21,16 @@ fn commodity(good: &str) -> &str {
 }
 
 impl InitialWorld {
+    /// All merchandise and ordnance records use thousandths of the traded
+    /// unit. Display the same quantity for stores, projects and shipments.
+    pub(in crate::formal_bootstrap) fn allocation_quantity(&self, good: &str, n: i128) -> String {
+        let unit = self.macro_economy.commodity_info(good).map_or("单位", |v| v.2);
+        let amount = n.unsigned_abs();
+        let sign = if n < 0 { "−" } else { "" };
+        let value = format!("{sign}{}.{:03}", amount / 1000, amount % 1000);
+        format!("{}{}", value.trim_end_matches('0').trim_end_matches('.'), unit)
+    }
+
     // A dependency may own its local treasury without a sovereign cabinet,
     // foreign arms mandate or vote. The original payer keeps its contracts.
     pub(super) fn civic_payer(&self,row:&Org)->bool {
@@ -181,6 +192,8 @@ impl InitialWorld {
 
     pub(super) fn projects(&self, row: &Org) -> Vec<Project> {
         let id = row.id().as_str();
+        let currency = self.organization_currency(id);
+        let quantity = |good: &str, n: i64| self.allocation_quantity(good, i128::from(n));
         let mut v = Vec::new();
         let mut add = |key: &str, name: &str, basis: &str, external| {
             v.push(Project { key: key.into(), name: name.into(), basis: basis.into(), external });
@@ -200,7 +213,8 @@ impl InitialWorld {
                     "machinery"=>"战时按所供部队的机械编制，从辖区当日完工批次采购，库限七日",
                     _=>"现役与千分之一人口应急编制取较大值，枪每人一支，弹每日五发备四周",
                 };
-                add(good,&format!("储备{}",commodity(good)),&format!("{basis}，目标 {target}，已有 {stock}，在途 {inbound} 千分单位"),
+                add(good,&format!("储备{}",commodity(good)),&format!("{basis}。目标 {}，已有 {}，合约待交付 {}",
+                    quantity(good,target), quantity(good,stock), quantity(good,inbound)),
                     (inbound>0).then_some(AllocationPhase::Waiting));
             }
         }
@@ -225,9 +239,10 @@ impl InitialWorld {
                     let label = if good=="preserved_food" { "军粮（含伤员）" } else { commodity(&good) };
                     let held = self.interrupted_depot_milli(id, &good);
                     let moving = cargo - held;
-                    let mut basis = format!("战时编制上限 {q}，已配及待发 {stock}，在途 {moving} 千分单位");
+                    let mut basis = format!("战时编制上限 {}，已配及待发 {}，在途 {}",
+                        quantity(&good, q), quantity(&good, stock), quantity(&good, moving));
                     if held > 0 {
-                        basis.push_str(&format!("，停站待续运 {held} 千分单位"));
+                        basis.push_str(&format!("，停站待续运 {}", quantity(&good, held)));
                         if held == cargo { basis.push_str("。终止后原货主保留实停地库存，恢复受理不续原单"); }
                     }
                     add(&good,label,&basis,(cargo > 0).then_some(AllocationPhase::Waiting));
@@ -245,7 +260,7 @@ impl InitialWorld {
             }
         }
         if let Some(bank) = self.private_credit().banks().find(|b| b.organization==id) {
-            let basis = format!("按真实贷款申请分批，受银行准备金、抵押品和单户限额约束。法定准备 {} 分",bank.required_reserve());
+            let basis = format!("按贷款申请分批，受银行准备金、抵押品和单户限额约束。法定准备金 {}",currency.amount(bank.required_reserve()));
             add("working_credit","周转授信",&basis,None);
             add("investment_credit","扩产授信",&basis,None);
         }
@@ -263,13 +278,14 @@ impl InitialWorld {
                     let in_transit = self.has_owned_equipment(id);
                     let installing = self.production_method(firm).is_some_and(|m| m.retrofit().is_some());
                     if order.is_some() || in_transit || installing {
-                        let detail = if let Some((_,_,cap)) = order { format!("设备采购冻结 {cap} 分") }
+                        let detail = if let Some((_,_,cap)) = order { format!("设备采购已冻结 {}，尚未成交",currency.amount(cap)) }
                             else if in_transit { "设备已购，等待运达与安装".into() } else { "已付设备改装施工中".into() };
                         add("equipment","设备投资",&detail,Some(if installing { AllocationPhase::Active } else { AllocationPhase::Waiting }));
                         if in_transit {
                             for lot in self.allocation_lots() {
                                 let Some((key,cap,extra,day))=lot.equipment_offer(id) else {continue;};
-                                let detail=format!("设备货批 {}，第 {day} 日报价需追加 {extra} 分，本次授权上限 {cap} 分。只按实付余程，沿用原名额，撤销追加不改变货权",lot.id);
+                                let detail=format!("货批 {}，{} 报价需追加 {}，授权上限 {}。余程按实付，沿用原名额。撤销追加不改变货权。",
+                                    lot.id, meeting_date(day), currency.amount(extra), currency.amount(cap));
                                 add(&key,"设备续运追加运费",&detail,None);
                             }
                         }
@@ -282,14 +298,15 @@ impl InitialWorld {
                         let (n, volume) = lots.fold((0usize,0i64),|(n,qty),l|
                             (n+1,qty.saturating_add(if l.is_open_merchandise() {l.quantity_milli} else {0})));
                         add(&format!("trade:{good}"),&format!("经销{}",self.macro_economy.commodity_info(good).map_or(commodity(good),|v|v.0)),
-                            &format!("受目的地净买单、运力及到岸成本约束，含应收账未结 {n} 批，余货 {volume} 千分单位"),
+                            &format!("以目的地净买单、运力及到岸成本为限。未结货批 {n} 批，含待结票据。余货 {}", quantity(good,volume)),
                             (n > 0).then_some(AllocationPhase::Waiting));
                     }
                 }
             }
         }
         if let Some(project) = self.research_progress(id) {
-            add("research","研究",&format!("{}，已用 {} / {} 日", project.technology, project.elapsed_days, project.required_days),
+            let title = self.technologies().get(project.technology).map_or(project.technology, |t| t.name.as_str());
+            add("research","研究",&format!("{}，已用 {} / {} 日", title, project.elapsed_days, project.required_days),
                 Some(AllocationPhase::Active));
         }
         if row.kind().is_government() || row.kind() == Kind::MilitaryUnit {
@@ -298,8 +315,11 @@ impl InitialWorld {
                 let present = self.can_garrison(&order.government, order.district, army);
                 let status = if present { "驻防中" } else { "驻防中断，保留原预付和名额" };
                 add(&format!("security:{}", order.id), "治安派遣",
-                    &format!("区 {}，{} 派遣 {}，已预付 {} 分，剩余 {left} 日，{status}。签发后本区冷却 42 日",
-                        order.district.index(), order.government, army, decision.paid),
+                    &format!("区 {}，{} 派遣 {}，已预付 {}，剩余 {left} 日，{status}。签发后本区冷却 42 日",
+                        order.district.index(), self.org_registry.reporting_row(&order.government)
+                            .map_or_else(|| "原政府".into(), |org| self.council_name(org.id())),
+                        self.org_registry.reporting_row(army).map_or_else(|| "原驻军".into(), |org| self.council_name(org.id())),
+                        self.organization_currency(&order.government).amount(decision.paid)),
                     Some(if present { AllocationPhase::Active } else { AllocationPhase::Waiting }));
             }
         }
@@ -311,7 +331,7 @@ impl InitialWorld {
         if self.civic_payer(row) {self.open_municipal_works(id,Some(&mut v));}
         for (edge,done,total,held) in self.active_carrier_works(id) {
             v.push(Project{key:format!("corridor:{edge}"),name:"交通走廊建设".into(),
-                basis:format!("线路 {edge}，已付工时 {done}/{total}，工资冻结 {held} 分"),
+                basis:format!("线路 {edge}，已付工时 {done}/{total}，工资冻结 {}",currency.amount(held)),
                 external:Some(AllocationPhase::Active)});
         }
         v
@@ -322,7 +342,7 @@ impl InitialWorld {
         let (capacity, mut factors) = self.execution_capacity(row);
         let account = row.account_balance(&self.ledger).ok();
         if let Some(balance) = &account {
-            if balance.reserved > 0 { factors.push_str(&format!(" · 另冻结 {} 分", balance.reserved)); }
+            if balance.reserved > 0 { factors.push_str(&format!(" · 另冻结 {}", self.organization_currency(org).amount(balance.reserved))); }
         } else { factors.push_str(" · 无独立可用账户"); }
         if row.kind()==Kind::MilitaryUnit && self.armies().get(org).is_some_and(|a|self.army_supplied_by_home(a)) {
             factors.push_str(" · 采购从供给国库实付");
@@ -336,16 +356,24 @@ impl InitialWorld {
             let target = book.target(org,&p.key);
             let mut detail = p.basis;
             let last = policy.and_then(|p| p.last.as_ref());
+            let amount = |n: i64, unit: &str| match unit {
+                "分" => self.organization_currency(org).amount(n),
+                "千分单位" if matches!(p.key.as_str(), "office" | "activity") => format!("{n} 批"),
+                "千分单位" => self.allocation_quantity(&p.key, i128::from(n)),
+                _ => format!("{n}{unit}"),
+            };
             if let Some(last) = last {
-                detail.push_str(&format!(" · 第 {} 日实付/缺口 {}/{} {}",last.day,last.spent,last.gap,last.unit));
+                let action = if last.unit == "分" { "实付" } else { "已完成" };
+                detail.push_str(&format!(" · {} {action} {}，本批需求 {}",
+                    meeting_date(last.day), amount(last.spent,&last.unit), amount(last.gap,&last.unit)));
             }
             if manual && target != Satisfaction::Full { detail.push_str(" · 玩家限定"); }
             if let Some(record)=book.current(org,&p.key) {
                 let serial = policy.unwrap().serial;
-                detail.push_str(&format!(" · #{serial} 第 {} 日立项，{}",record.day,record.phase.label()));
+                detail.push_str(&format!(" · 第 {serial} 号于 {} 立项，{}",meeting_date(record.day),record.phase.label()));
                 if let Some(note)=record.note.as_ref() {detail.push_str(&format!(" · {note}"));}
                 if let Some(n)=record.remaining.filter(|_|record.phase.active()) {
-                    detail.push_str(&format!(" · 本批尚需 {n} {}",last.map_or("",|r|r.unit.as_str())));
+                    detail.push_str(&format!(" · 本批尚需 {}", amount(n,last.map_or("",|r|r.unit.as_str()))));
                 }
                 for old in book.recent_results(serial) {
                     let r=&book.results[old];

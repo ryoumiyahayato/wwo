@@ -36,8 +36,9 @@ impl InitialWorld {
     pub(super) fn service_history(&self,owner:&str)->String {
         let mut closed=self.org_registry.allocation.cancelled_works.iter().rev().filter(|w|w.owner==owner);
         let Some(last)=closed.next() else {return String::new();};
-        format!("。已终止 {} 项，最近第 {} 日终止区 {} {}工程，{} 组已建 {} 期，已登记实付 {} 分，未退款",
-            1+closed.count(),last.day,last.district.index(),SERVICE[last.service],last.blocks,last.stage,last.paid)
+        format!("。已终止 {} 项。最近一次于 {} 终止区 {} {}工程，{} 组已建 {} 期，实付 {}，未退款",
+            1+closed.count(),super::super::council::meeting_date(last.day),last.district.index(),
+            SERVICE[last.service],last.blocks,last.stage,self.organization_currency(owner).amount(last.paid))
     }
     pub(in crate::formal_bootstrap) fn municipal_sponsor<'a>(&'a self,w:&'a TownWorks,d:AdminId,i:usize)->Option<&'a str>{
         if let Some(p)=w.sponsor[i].as_deref() {return Some(p);}
@@ -63,7 +64,7 @@ impl InitialWorld {
                     if let Some(v)=projects.as_mut() {
                         let lost=self.fiscal_district_owner(d)!=Some(owner);
                         let state=if lost {"财政辖权改变，原合同待处理"} else {"按原规模分期施工"};
-                        let cost=if w.construction_paid[i]>0 {format!("已登记实付 {} 分",w.construction_paid[i])}
+                        let cost=if w.construction_paid[i]>0 {format!("已登记实付 {}",self.organization_currency(owner).amount(w.construction_paid[i]))}
                             else {"早期凭证按原账保留".into()};
                         v.push(Project{key:format!("municipality:{}:{i}",d.index()),name:format!("{label}工程"),
                             basis:format!("区 {}，{} 组，已建 {} / {} 期，{cost}，{state}。终止不退已用款料",
