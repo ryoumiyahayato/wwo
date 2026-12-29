@@ -3,6 +3,11 @@ use super::*;
 impl Sheet {
     pub(super) fn motions(&mut self, w: &InitialWorld, id: &OrgId) {
         let motions = w.organization_motions(id);
+        let limited = w.council_access(id) < 75;
+        if limited {
+            self.note("此处仅列入你有出资方授权的资本议案。");
+            self.button("核对出资方及表决份额", Choice::Detail(Page::Weights(Power::Capital)));
+        }
         if w.council_member(id, &w.player().id) {
             self.section("发起议事");
             self.options([("章程与人事".into(), detail(Page::CharterList), false),
@@ -12,7 +17,8 @@ impl Sheet {
         for (caption,closed) in [("当前议程",false),("最近结案",true)] {
             self.section(caption);
             let mut any = false;
-            for m in motions.iter().rev().filter(|m| m.stage.finished() == closed) {
+            for m in motions.iter().rev().filter(|m| m.stage.finished() == closed
+                && (!limited || m.basis == Power::Capital)) {
                 any = true;
                 self.button(format!("第 {} 号    {}    ·    {}", m.number, m.stage.label(),
                     w.measure_name(id, &m.measure)), Choice::Detail(Page::Motion(m.number)));
@@ -84,7 +90,7 @@ impl Sheet {
                 self.button("查看原决定", Choice::Detail(Page::Motion(*prior)));
             }
             self.button("查看表决主体及份额", Choice::Detail(Page::Weights(m.basis)));
-            for stance in &m.stances {
+            for stance in w.current_instructions(id, n) {
                 self.fact(w.principal_name(id, &stance.principal), stance.ballot.label());
             }
             if m.stage == Stage::Review {
@@ -152,7 +158,9 @@ impl Sheet {
                 if let Some(serial) = m.project {
                     self.fact("执行流水", format!("第 {serial} 号"));
                     if let Measure::Allocate(c) = &m.measure {
-                        self.button("核对执行项目", Choice::Detail(Page::Item(c.item().into())));
+                        if w.council_access(id) >= 75 {
+                            self.button("核对执行项目", Choice::Detail(Page::Item(c.item().into())));
+                        }
                     }
                 } else {
                     self.fact("执行期", format!("最早 {} 启动    期限 {}",date(m.implementation_day()),date(m.deadline)));

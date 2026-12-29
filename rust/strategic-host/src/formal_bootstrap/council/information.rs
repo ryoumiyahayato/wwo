@@ -45,6 +45,7 @@ impl InitialWorld {
         if let Some(role) = self.player_organization_role(id.as_str()) { return role.label(); }
         if self.domiciled_elector(id, &self.player) { return "本地选民"; }
         if self.council_member(id, &self.player) { return "成员"; }
+        if self.has_capital_mandate(id) { return "出资方代表"; }
         if self.org_registry.live(id).is_ok_and(|o| o.parent().is_some_and(|p|
             self.org_registry.office_held_by(p, &self.player))) { return "上级负责人"; }
         "访客"
@@ -81,7 +82,7 @@ impl InitialWorld {
             let id = r.id();
             let raw = id.as_str();
             let take = match filter {
-                Directory::Mine => self.council_member(id, &self.player),
+                Directory::Mine => self.council_member(id, &self.player) || self.has_capital_mandate(id),
                 Directory::Here => self.organization(raw).is_some_and(|o| self.organization_is_local(o))
                     || jurisdiction == Some(raw) || fiscal == Some(raw)
                     || (r.kind() == Kind::MilitaryUnit && self.army_at_player_station(raw)),
@@ -89,11 +90,12 @@ impl InitialWorld {
                 Directory::Commerce => matches!(r.kind(), Kind::Bank | Kind::Enterprise | Kind::Exchange),
                 Directory::Civic => matches!(r.kind(), Kind::Guild | Kind::Party),
                 Directory::Military => r.kind() == Kind::MilitaryUnit,
-                Directory::Proceedings => self.organization_motions(id).iter().any(|m| !m.stage.finished())
-                    && self.council_access(id) >= 75,
+                Directory::Proceedings => self.organization_motions(id).iter().any(|m|
+                    !m.stage.finished() && self.may_read_ballots(id, m.basis)),
             };
             if !take || !self.convened(r) { continue; }
-            if r.charter().openness.get() < 50 && self.council_access(id) == 0 { continue; }
+            if r.charter().openness.get() < 50 && self.council_access(id) == 0
+                && !self.has_capital_mandate(id) { continue; }
             list.push(id.clone());
         }
         if filter == Directory::Here || filter == Directory::Mine {
@@ -114,7 +116,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn knows_organization_name(&self, org: &Org) -> bool {
         org.charter().openness.get() >= 50 || self.council_access(org.id()) > 0
             || self.org_registry.office_held_by(org.id(), &self.player)
-            || self.knows_holding(org)
+            || self.knows_holding(org) || self.has_capital_mandate(org.id())
     }
 
     pub fn council_name(&self, id: &OrgId) -> String {

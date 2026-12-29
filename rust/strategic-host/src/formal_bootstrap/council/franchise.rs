@@ -323,6 +323,19 @@ impl InitialWorld {
         }
     }
 
+    /// The signatory of an investing firm has access to the relevant
+    /// shareholder docket even without a post in the issuer. This confers
+    /// neither membership nor the right to inspect the operating account.
+    pub fn has_capital_mandate(&self, id: &OrgId) -> bool {
+        self.org_registry.live(id).is_ok_and(|row|
+            matches!(row.kind(), Kind::Enterprise | Kind::Bank) && self.convened(row))
+            && !self.player_voices(id, Power::Capital).is_empty()
+    }
+
+    pub fn may_read_ballots(&self, id: &OrgId, basis: Power) -> bool {
+        self.council_access(id) >= 75 || basis == Power::Capital && self.has_capital_mandate(id)
+    }
+
     // The shareholder retains its registered weight in the denominator.
     // No former manager or automatic delegate can exercise a suspended title.
     pub(super) fn vote_suspended(&self, principal: &Principal) -> bool {

@@ -84,12 +84,21 @@ impl InitialWorld {
             && self.check_stance(id, n, voice, vote).is_ok()
     }
 
+    pub fn current_instructions<'a>(&'a self, id: &OrgId, n: u64) -> Vec<&'a Stance> {
+        let Ok(m) = self.motion(id, n) else { return vec![] };
+        if !m.stage.open() || m.stances.is_empty() || !self.may_read_ballots(id, m.basis) { return vec![]; }
+        self.constituency(id, m.basis).into_iter().filter(|(p, _)| !self.vote_suspended(p))
+            .filter_map(|(p, _)| self.standing_instruction(id, m, &p)).collect()
+    }
+
     /// Computed only when browsing a docket. Do not add a global scan to
     /// the daily simulation or assume that membership conveys a ballot.
     pub fn next_council_business(&self, id: &OrgId) -> Option<(u8, i64, &'static str)> {
-        if self.council_access(id) < 75 { return None; }
+        let internal = self.council_access(id) >= 75;
+        if !internal && !self.has_capital_mandate(id) { return None; }
         let member = self.council_member(id, &self.player);
-        self.organization_motions(id).iter().filter(|m| !m.stage.finished()).map(|m| {
+        self.organization_motions(id).iter().filter(|m| !m.stage.finished()
+            && (internal || m.basis == Power::Capital)).map(|m| {
             if m.stage == Stage::Review && self.player_voices(id, m.basis).iter()
                 .any(|(p, _)| self.standing_instruction(id, m, p).is_none()) {
                 (0, m.decide, "可表决")

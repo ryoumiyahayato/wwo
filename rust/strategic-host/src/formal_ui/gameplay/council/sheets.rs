@@ -40,10 +40,22 @@ impl Sheet {
             Page::Confirm(Decision::Partnership(_)) => 1,
             _ => 75,
         };
-        if access < minimum {
+        let capital = access < 75 && w.has_capital_mandate(id);
+        let entitled = capital && match &page {
+            Page::Main(Tab::Motions) | Page::Weights(Power::Capital) => true,
+            Page::Motion(n) | Page::Confirm(Decision::Vote(n, _, _)) => w.organization_motions(id)
+                .iter().any(|m| m.number == *n && m.basis == Power::Capital),
+            _ => false,
+        };
+        if access < minimum && !entitled {
             self.section("阅览权限");
-            self.text(format!("本组织公开度为 {access}%，此页需要 {minimum}% 或相应的内部身份。"));
-            self.button("查看公开登记", Choice::Section(Tab::Summary));
+            self.text(format!("本组织公开度为 {}%，此页需要 {minimum}% 或相应的内部身份。",
+                row.charter().openness.get()));
+            if capital {
+                self.note("现有出资方授权可查阅资本议案。经营账目和其他内部事务仍按章程开放。");
+                self.button("查阅出资方议程", Choice::Section(Tab::Motions));
+            }
+            if access > 0 { self.button("查看公开登记", Choice::Section(Tab::Summary)); }
             return;
         }
         match page {
@@ -132,6 +144,9 @@ impl Sheet {
             self.bar("实际掌控", u32::from(book.office_control(id)), 100);
             let primary = row.ruling_faction();
             self.fact("主导派系", format!("{}  ·  {} 个派系", w.faction_name(id, primary), row.factions().len()));
+        }
+        if w.council_access(id) < 75 && w.has_capital_mandate(id) {
+            self.button("查阅出资方议程", Choice::Section(Tab::Motions));
         }
         if w.council_access(id) >= 75 {
             self.section("当前事务");

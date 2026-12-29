@@ -253,7 +253,7 @@ impl State {
             sheet.application(w, form, fee);
         } else if let Some(id) = id {
             match w.organization_registry().get(&id) {
-                Ok(org) if w.convened(org) && w.council_access(&id) > 0 => {
+                Ok(org) if w.convened(org) && (w.council_access(&id) > 0 || w.has_capital_mandate(&id)) => {
                     sheet.title = w.council_name(&id);
                     sheet.identity = format!("{}  ·  {}  ·  {}",
                         org.kind().label(), w.council_role(&id), date(today));
@@ -343,7 +343,7 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
                 _ => id.ok_or_else(stale)?,
             };
             state.selected = Some(id.clone());
-            if w.council_access(&id) == 0 { return Err(stale()); }
+            if w.council_access(&id) == 0 && !w.has_capital_mandate(&id) { return Err(stale()); }
             match choice {
                 Choice::Draft(..) | Choice::Sign(_) | Choice::Visit(_) | Choice::Docket(_) => return Err(stale()),
                 Choice::Section(tab) => state.section(tab),

@@ -274,6 +274,14 @@ fn personal_tech_commissioned_branch_follows_current_sponsor_management() {
     }
     assert!(w.org_registry.live(&child).unwrap().parent().is_none());
     assert_eq!(w.proprietor(w.org_registry.live(&child).unwrap()).as_deref(), Some(parent.as_str()));
+    // A continuing capital mandate survives release of administrative
+    // authority. It cannot open the private ledger of the former branch.
+    w.org_registry.amend(&child, Amendment::Openness(crate::org_core::Percent::default())).unwrap();
+    assert!(w.has_capital_mandate(&child));
+    assert!(w.may_read_ballots(&child, Power::Capital));
+    assert!(!w.may_read_ballots(&child, Power::Members));
+    assert!(w.council_statement(&child).is_err());
+    assert!(w.council_directory(crate::formal_bootstrap::council::Directory::Mine).contains(&child));
 }
 
 #[test]
