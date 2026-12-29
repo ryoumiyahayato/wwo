@@ -153,10 +153,12 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let cover=select(z.w-2.*forest_coat,0.,garden);
         let snow=smoothstep(.08,.78,normal.y)*cover;
         var leaves=color.rgb;
+        var dormant=0.;
         if garden {
             leaves=vec3f(.066,.126,.039)*(.73+1.17*color.g);
         } else if x.w>=0. {
             let w=pose_weights(x.w);
+            dormant=w.w;
             let autumn=mix(vec3f(.49,.29,.041),vec3f(.29,.073,.022),smoothstep(.89,1.10,-origin.w));
             leaves=mat4x3f(vec3f(.144,.292,.055),vec3f(.034,.126,.026),autumn,vec3f(.115,.079,.045))*w;
             let variation=.73+1.65*color.g;
@@ -182,28 +184,48 @@ fn vs(@builtin(vertex_index) vertex:u32,
             leaves+=select(vec3f(.053,.068,.019),vec3f(.074,.086,.025),pine)*tip;
             let crown_light=light*.81+vec3f(.13,.15,.18);
             shaded=mix(lit,(leaves+vec3f(.008,.014,.009))*crown_light,canopy);
-        } else {
+        } else if canopy>0. {
             // Project landscape.wgsl's LANDSCAPE_SUN into the rotated
             // stand. Its local Z points south before the random turn.
             let axis=vec2f(-.59*east.x+.54*east.y,-.59*east.y-.54*east.x);
             let aspect=exposure/32.;
             let facing=dot(plan,axis);
-            let plane=smoothstep(-1.12,1.04,facing+.49*aspect+.21*crown);
+            let oil=wing_brush();
+            let needle=select(0.,1.,pine);
             let shoulder=smoothstep(.47,2.20,height+.14*warmth);
-            // Let neighbouring crowns read as one mass at the foot.
-            // Resolve individual facets where the tops break into light.
+            // One oblique break crosses the whole stand. Let tall
+            // branches meet it first. Keep the lower storey together
+            // even when individual upward normals catch the light.
+            let sweep=facing+.54*aspect+.27*shoulder+.18*warmth-.16*closure;
+            let plane=smoothstep(-1.07+.72*oil,1.10-.63*oil,sweep);
             let facet=smoothstep(-.29,.91,dot(normal.xz,axis)+.60*normal.y);
-            let key=mix(plane,facet,.13+.24*crown-.07*closure);
+            let grain=mix(.19+.31*crown+.13*needle,.08+.14*crown,oil);
+            let key=mix(plane,facet,grain*(1.-.38*closure*(1.-crown)));
             let shelter=closure*(1.-shoulder);
-            let direct=key*(.24+.76*shoulder)*clamp(.93+.83*aspect,.10,1.22);
-            let sky=(.73+.24*shoulder-.17*shelter)*(.91+.36*aspect);
-            let crown_light=vec3f(.49,.57,.64)*sky+vec3f(.86,.73,.49)*direct;
-            let tip=crown*facet*plane;
-            leaves+=select(vec3f(.059,.052,.009),vec3f(.033,.043,.016),pine)*tip;
+            let direct=key*(.19+.81*shoulder)*clamp(.93+.83*aspect,.10,1.22);
+            let sky=(.73+.24*shoulder-.22*shelter)*(.91+.36*aspect);
+            let cool=oil*(1.-plane);
+            let crown_light=vec3f(.46-.14*cool,.56-.08*cool,.67+.12*cool)*sky
+                +vec3f(.87+.13*oil,.73,.50)*direct;
+            // Open woodland and humid broadleaf can carry the same
+            // leaf phase. Use the packed moist closure for their colour
+            // difference, without assigning either a new season.
+            let green=(1.-dormant)*(1.-needle);
+            leaves+=mix(vec3f(.023,.005,-.005),vec3f(-.009,.007,.022),closure)*green;
+            // Resolve the fine needle facets in natural light. In oil
+            // let selected shoulders carry a warm broken patch across
+            // the lit side, without tipping every crown in yellow.
+            let leaf_patch=smoothstep(.34,.89,facet+.32*warmth-.13*closure);
+            let tip=plane*shoulder*mix(.55*facet,leaf_patch*(.49+.51*crown),oil);
+            let tint=mix(vec3f(.046,.037,.017),vec3f(.082,.048,.010),oil);
+            leaves+=tint*tip*(1.-.64*dormant-.62*needle);
+            let scatter=(1.-oil)*shoulder*(1.-plane)*facet*(1.-.55*closure)*(1.-dormant);
+            leaves+=select(vec3f(.016,.029,.006),vec3f(.006,.013,.009),pine)*scatter;
             // Keep the seasonal coat on upward faces. Snow in the lower
             // tier shares the shadow instead of lifting the entire grove.
             let frosted=mix(leaves,vec3f(.49,.556,.584),snow*(.35+.54*shoulder));
-            let bounce=mix(vec3f(.008,.015,.010),vec3f(.023,.026,.006),plane);
+            let bounce=mix(vec3f(.007,.012,.014),vec3f(.019,.019,.008),plane)
+                *(1.-.42*shelter-.34*dormant);
             shaded=mix(lit,(frosted+bounce)*crown_light,canopy);
         }
     }
