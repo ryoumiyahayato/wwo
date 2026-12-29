@@ -274,6 +274,10 @@ fn historical_and_labor_law_have_distinct_minor_unit_waterfalls() {
 #[test]
 fn actual_default_reduces_bank_capital_and_late_sale_reverses_loss() -> io::Result<()> {
     let (_, mut w) = super::super::credit_tests::funded_world();
+    super::super::credit_tests::spend_opening_cash(&mut w, FIRM);
+    let opening = &w.private_credit().banks[BANK];
+    let capital = opening.capital();
+    let cash = opening.balance(&w.ledger).unwrap().cash;
     w.request_enterprise_loan(LoanOrder {
         id: "short".into(),
         lender: BANK.into(),
@@ -309,7 +313,9 @@ fn actual_default_reduces_bank_capital_and_late_sale_reverses_loss() -> io::Resu
         }
     }
     let bank = &w.private_credit().banks[BANK];
-    assert_eq!((bank.capital(), bank.principal_written_off), (12000, 2000));
+    assert_eq!((bank.capital(), bank.principal_written_off), (capital - 2000, 2000));
+    assert_eq!(bank.balance(&w.ledger).unwrap().cash, cash - 2000);
+    assert_eq!(bank.balance(&w.ledger).unwrap().reserved, bank.reserve_commitment());
     assert_eq!(w.auctions().supplier_loss(SUPPLIER), 1000);
     assert_eq!(w.auctions().wage_shocks().map(|(_, _, loss)| loss).sum::<i64>(), 600);
     assert_eq!(w.wages.unpaid_for(&firm), 0);
@@ -321,7 +327,10 @@ fn actual_default_reduces_bank_capital_and_late_sale_reverses_loss() -> io::Resu
     assert_eq!(lot.claims["tax"].paid, 100);
     assert_eq!(lot.claims["coal"].paid, 500);
     assert_eq!(lot.claims["worker"].paid, 0);
-    assert_eq!(w.private_credit().banks[BANK].capital(), 13000);
+    let bank = &w.private_credit().banks[BANK];
+    assert_eq!((bank.capital(), bank.principal_written_off), (capital - 1000, 1000));
+    assert_eq!(bank.balance(&w.ledger).unwrap().cash, cash - 1000);
+    assert_eq!(bank.balance(&w.ledger).unwrap().reserved, bank.reserve_commitment());
     assert_eq!(w.auctions().supplier_loss(SUPPLIER), 500);
     assert_eq!(w.ledger.cash_conservation(), total);
     w.validate_private_credit()
@@ -515,6 +524,7 @@ fn idle_plant_depreciates_until_government_is_authorized() -> io::Result<()> {
 #[test]
 fn new_working_credit_breaks_the_streak_even_when_payroll_is_larger() -> io::Result<()> {
     let (_, mut w) = super::super::credit_tests::funded_world();
+    super::super::credit_tests::spend_opening_cash(&mut w, FIRM);
     w.submit_default_bill(ORG, "unpaid", ClaimKind::Wage, BUYER, 10000)?;
     for _ in 1..=29 {
         w.clock.advance_minutes(MINUTES_PER_DAY)?;
@@ -541,6 +551,7 @@ fn new_working_credit_breaks_the_streak_even_when_payroll_is_larger() -> io::Res
 #[test]
 fn paid_stock_enters_the_market_once_and_installed_machinery_stays() -> io::Result<()> {
     let (_, mut w) = super::super::credit_tests::funded_world();
+    super::super::credit_tests::spend_opening_cash(&mut w, SUPPLIER);
     let org = "organization:carnegie_steel";
     let p = w.credit_plant(org)?.clone();
     let center = w.credit_center(&p)?;

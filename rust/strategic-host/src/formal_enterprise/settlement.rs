@@ -1004,7 +1004,7 @@ mod tests {
     #[test]
     fn acquired_factory_retains_six_batches_and_their_pm_crews_after_restore() {
         use crate::formal_bootstrap::{WorldBootstrap, MINUTES_PER_DAY};
-        use crate::formal_bootstrap::finance::private_credit::{BankPolicy, EnterpriseStatus, LoanOrder, LoanPurpose};
+        use crate::formal_bootstrap::finance::private_credit::{EnterpriseStatus, LoanOrder, LoanPurpose};
         const FIRM: &str = "firm:fried_krupp";
         const BORROWER: &str = "organization:fried_krupp";
         const BUYER: &str = "organization:carnegie_steel";
@@ -1045,8 +1045,9 @@ mod tests {
         assert_eq!(world.enterprises.industry_daily_batches[FIRM], 10);
         assert_eq!(world.enterprises.industry_staffed_positions[FIRM], 12_000);
 
-        world.register_commercial_bank(BANK, BankPolicy::default()).unwrap();
-        world.subscribe_bank_capital("retained_workers_capital", BANK, INVESTOR, 20_000).unwrap();
+        crate::formal_bootstrap::finance::credit_tests::subscribe_opening_bank(
+            &mut world, "retained_workers_capital", BANK, INVESTOR, 20_000,
+        );
         world.request_enterprise_loan(LoanOrder {
             id: "retained_workers_loan".into(), lender: BANK.into(), borrower: BORROWER.into(),
             principal: 1_000, annual_rate_bp: 1_000, period_days: 1, periods: 2,

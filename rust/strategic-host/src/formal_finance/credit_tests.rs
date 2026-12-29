@@ -141,17 +141,63 @@ pub(in crate::formal_bootstrap) fn legacy_administration(world:&mut InitialWorld
     world.cascade_insolvent_assets().unwrap();
 }
 
+pub(in crate::formal_bootstrap) fn subscribe_opening_bank(
+    world: &mut InitialWorld, id: &str, bank: &str, investor: &str, amount: i64,
+) {
+    // The historical opening already includes paid subscriptions. New
+    // subscriptions must leave the bank's prior equity and reserves intact.
+    let prior = &world.private_credit().banks[bank];
+    let cash = prior.balance(&world.ledger).unwrap();
+    assert_eq!(prior.policy, BankPolicy::default());
+    if bank == BANK { assert!(prior.capital_paid > 0); }
+    let reserve = prior.reserve_commitment();
+    assert_eq!(cash.reserved, reserve.min(cash.cash));
+    let (paid, capital, balance) = (prior.capital_paid, prior.capital(), cash.cash);
+    let payer = world.ledger.default_account(investor).unwrap().available;
+    world.subscribe_bank_capital(id, bank, investor, amount).unwrap();
+    let funded = &world.private_credit().banks[bank];
+    let cash = funded.balance(&world.ledger).unwrap();
+    assert_eq!(world.ledger.default_account(investor).unwrap().available, payer - amount);
+    assert_eq!((funded.capital_paid, funded.capital()), (paid + amount, capital + amount));
+    assert_eq!((cash.cash, cash.reserved), (balance + amount, reserve));
+    assert_eq!(cash.reserved, funded.reserve_commitment());
+}
+
 pub(super) fn funded_world() -> (WorldBootstrap, InitialWorld) {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("united_states_1900").unwrap();
-    world.register_commercial_bank(BANK, BankPolicy::default()).unwrap();
+    let opening = world.private_credit().banks[BANK].capital();
+    let before = world.ledger.cash_conservation();
+    subscribe_seven(&mut world, BANK);
+    assert_eq!(world.private_credit().banks[BANK].capital(), opening + 14_000);
+    assert_eq!(world.ledger.cash_conservation(), before);
+    (bootstrap, world)
+}
+
+fn subscribe_seven(world: &mut InitialWorld, bank: &str) {
     let people: Vec<_> = world.named_people().filter_map(|id| world.ledger.default_account(id)
         .filter(|b| b.available >= 2_000).map(|_| id.to_owned())).take(7).collect();
     assert_eq!(people.len(), 7);
     for (i, person) in people.iter().enumerate() {
-        world.subscribe_bank_capital(&format!("opening_subscription:{i}"), BANK, person, 2_000).unwrap();
+        subscribe_opening_bank(world, &format!("opening_subscription:{i}"), bank, person, 2_000);
     }
-    (bootstrap, world)
+}
+
+// Put the firm's opening working cash into a settled expense before
+// testing inability to service a new loan. Do not erase capital receipts.
+pub(super) fn spend_opening_cash(world: &mut InitialWorld, firm: &str) {
+    let debit = world.ledger.default_account(firm).unwrap();
+    let (from, amount) = (debit.account_id.to_owned(), debit.available);
+    let payee = world.ledger.default_account(INVESTOR).unwrap();
+    let (to, prior) = (payee.account_id.to_owned(), payee.cash);
+    let before = world.ledger.cash_conservation();
+    if amount > 0 {
+        world.ledger.transfer(&format!("opening_expense:{firm}"), &from, &to, amount,
+            world.clock.snapshot().total_minutes, "service_fee", firm).unwrap();
+    }
+    assert_eq!(world.ledger.default_account(firm).unwrap().available, 0);
+    assert_eq!(world.ledger.default_account(INVESTOR).unwrap().cash, prior + amount);
+    assert_eq!(world.ledger.cash_conservation(), before);
 }
 #[test]
 fn private_credit_native_expansion_is_paid_and_roundtrips() {
@@ -278,10 +324,12 @@ fn private_credit_late_estate_recovery_compensates_haircut_depositors() {
 #[test]
 fn private_credit_native_withdraws_owned_deposits_before_default() {
     let (bootstrap, mut world) = funded_world();
+    spend_opening_cash(&mut world, "firm:carnegie_steel");
     let bank = crate::formal_bootstrap::market_party::OrgId::new(BANK).unwrap();
     let ownership = world.constituency(&bank, crate::org_core::Power::Capital);
-    assert_eq!(ownership.len(), 7);
-    assert!(ownership.iter().all(|(party, paid)| *paid == 2_000 && matches!(party, crate::org_core::Principal::Person(_))));
+    assert_eq!(ownership.iter().filter(|(party, _)| matches!(party, crate::org_core::Principal::Person(_))).count(), 7);
+    assert_eq!(ownership.iter().filter(|(party, paid)| *paid == 2_000 && matches!(party, crate::org_core::Principal::Person(_))).count(), 7);
+    assert_eq!(ownership.iter().map(|(_, paid)| *paid).sum::<u64>(), world.private_credit().banks[BANK].capital_paid as u64);
     let mut order = terms("deposited_loan", BORROWER, 1_000);
     order.period_days = 1;
     order.periods = 2;
@@ -475,18 +523,25 @@ fn private_credit_failed_second_recovery_preserves_the_whole_waterfall() {
 fn private_credit_native_bad_debt_conserves_market_cash_and_replays_once() {
     const FIRM: &str = "firm:carnegie_steel";
     const LOAN: &str = "working_default";
-    let (bootstrap, mut world) = funded_world();
+    // A new licence isolates the 14,000 base for the single-borrower limit
+    // without disturbing any opening bank or its depositors.
+    const LENDER: &str = "organization:civic_us_standard";
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("united_states_1900").unwrap();
+    world.register_commercial_bank(LENDER, BankPolicy::default()).unwrap();
+    subscribe_seven(&mut world, LENDER);
+    assert_eq!(world.private_credit().banks[LENDER].capital(), 14_000);
+    spend_opening_cash(&mut world, FIRM);
     let plant = world.enterprise_opening.industry[FIRM].clone();
     let center = world.credit_center(&plant).unwrap();
     let market = world.macro_economy.markets()[&plant.polity].id.clone();
-    let bank_owner = world.private_credit().banks[BANK].owner();
     let audit = |w: &InitialWorld, stage: &str| {
         let (cash, budget) = w.ledger.cash_conservation();
         assert_eq!(cash, budget, "{stage}");
-        let bank = &w.private_credit().banks[BANK];
+        let bank = &w.private_credit().banks[LENDER];
         let loan = w.private_credit().loans.get(LOAN);
         let outstanding = loan.map_or(0, |l| l.remaining_principal);
-        let bank_cash = w.ledger.default_account(&bank_owner).unwrap().cash;
+        let bank_cash = bank.balance(&w.ledger).unwrap().cash;
         assert_eq!(bank_cash + outstanding, bank.capital() + bank.deposit_total());
         println!("{stage}: cash={cash} budget={budget} gap={} bank={bank_cash} firm={} principal={outstanding} recovered={} loss={} capital={} market={} producer={}",
             cash - budget, w.ledger.default_account(FIRM).unwrap().cash, loan.map_or(0, |l| l.paid_principal),
@@ -503,7 +558,7 @@ fn private_credit_native_bad_debt_conserves_market_cash_and_replays_once() {
     let supply = world.ledger.cash_conservation();
     let receipts = world.ledger.market_cash(&market);
     world.request_enterprise_loan(LoanOrder { period_days: 1, periods: 1, annual_rate_bp: 3_000,
-        purpose: LoanPurpose::WorkingCapital, ..terms(LOAN, BORROWER, 2_500) }).unwrap();
+        lender: LENDER.into(), purpose: LoanPurpose::WorkingCapital, ..terms(LOAN, BORROWER, 2_500) }).unwrap();
     audit(&world, "issued");
     assert_eq!(world.ledger.default_account(FIRM).unwrap().cash, 2_500);
     world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("pig_iron").unwrap().set_price(25_000.);
@@ -523,7 +578,7 @@ fn private_credit_native_bad_debt_conserves_market_cash_and_replays_once() {
     }
     legacy_administration(&mut world,BORROWER);
     assert_eq!(world.private_credit().sites[BORROWER].status, EnterpriseStatus::Administration);
-    assert_eq!(world.private_credit().banks[BANK].status, BankStatus::CreditRestricted);
+    assert_eq!(world.private_credit().banks[LENDER].status, BankStatus::CreditRestricted);
     assert_eq!(world.private_credit().loans[LOAN].accrued_interest, 6);
     world = reload(&world);
     world.begin_enterprise_liquidation(BORROWER).unwrap();
@@ -563,8 +618,8 @@ fn private_credit_native_bad_debt_conserves_market_cash_and_replays_once() {
     assert_eq!((case.proceeds, case.principal_recovered, case.principal_written_off), (1_085, 1_085, 1_415));
     assert!(loan.closed);
     assert_eq!((loan.remaining_principal, loan.written_off, loan.paid_interest), (0, 1_415, 0));
-    assert_eq!(credit.banks[BANK].principal_written_off, 1_415);
-    assert_eq!(credit.banks[BANK].capital(), 12_585);
+    assert_eq!(credit.banks[LENDER].principal_written_off, 1_415);
+    assert_eq!(credit.banks[LENDER].capital(), 12_585);
     assert_eq!(world.ledger.default_account(FIRM).unwrap().cash, 0);
     let mut corrupted = world.snapshot();
     corrupted["finance"]["private_credit"]["loans"][LOAN]["closed"] = serde_json::json!(false);
@@ -583,7 +638,7 @@ fn private_credit_native_bad_debt_conserves_market_cash_and_replays_once() {
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     audit(&world, "next_day");
     assert_eq!(world.private_credit().cases[BORROWER].principal_written_off, 1_415);
-    assert_eq!(world.private_credit().banks[BANK].capital(), 12_585);
+    assert_eq!(world.private_credit().banks[LENDER].capital(), 12_585);
     // Let the separate banking panic run its seven recovery days (4..=10).
     // Once lending resumes, the 20% limit permits 2,517 instead of 2,800.
     for _ in 6..=10 {
@@ -591,13 +646,14 @@ fn private_credit_native_bad_debt_conserves_market_cash_and_replays_once() {
         let (cash, budget) = world.ledger.cash_conservation();
         assert_eq!(cash, budget);
     }
-    assert!(!world.crisis_bank_restricted(BANK));
+    assert!(!world.crisis_bank_restricted(LENDER));
     let before = world.ledger.snapshot();
-    assert!(world.request_enterprise_loan(terms("over_limit", "organization:fried_krupp", 2_518)).is_err());
+    let offer = |id, amount| LoanOrder { lender: LENDER.into(), ..terms(id, "organization:fried_krupp", amount) };
+    assert!(world.request_enterprise_loan(offer("over_limit", 2_518)).is_err());
     assert_eq!(world.ledger.snapshot(), before);
-    world.request_enterprise_loan(terms("at_limit", "organization:fried_krupp", 2_517)).unwrap();
+    world.request_enterprise_loan(offer("at_limit", 2_517)).unwrap();
     assert_eq!(world.private_credit().loans["at_limit"].remaining_principal, 2_517);
-    assert_eq!(world.ledger.default_account(&bank_owner).unwrap().cash, 10_068);
+    assert_eq!(world.private_credit().banks[LENDER].balance(&world.ledger).unwrap().cash, 10_068);
     let (cash, budget) = world.ledger.cash_conservation();
     assert_eq!(cash, budget);
     world.validate_private_credit().unwrap();
