@@ -3229,13 +3229,27 @@ fn military_edge_v2_mark(mark:MilitaryMark,chart:vec4f,y:f32,width:f32,phi:f32,w
     return military_mark(mark,point,u32(chart.z),false,scale,clip_px);
 }
 
-// Both grid projections supply the same antialiased coverage. Invert
-// the ruling over snow and leave the lighter offshore outline subdued.
+// Keep the original offshore coverage. On land carry distance out to
+// the pale shoulder so both inks follow exactly the same clipped line.
+fn military_grid_stroke(gap:vec2f,dry:bool)->vec2f {
+    if dry {return max(vec2f(0.),vec2f(1.)-gap/1.82);}
+    return vec2f(1.)-smoothstep(vec2f(.15),vec2f(1.08),gap);
+}
+
 fn military_grid_ink(base:vec3f,stroke:f32,fade:f32,dry:bool,coarse:bool)->vec3f {
+    if dry {
+        // A fixed dark centre remains legible across snow and bare soil.
+        // Its light surround separates it from woodland without switching
+        // the polarity of individual pixels as the underlying terrain moves.
+        let distance=1.82*(1.-stroke);
+        let core=1.-smoothstep(.21,1.12,distance);
+        let rim=(1.-smoothstep(.72,1.82,distance))*(1.-core);
+        let paper=mix(base,vec3f(.87,.94,.76),.38*rim*fade);
+        return mix(paper,vec3f(.037,.143,.115),select(.61,.56,coarse)*core*fade);
+    }
     let bright=smoothstep(.51,.66,dot(base,vec3f(.24,.66,.10)));
     let line=mix(vec3f(.79,.90,.69),vec3f(.063,.193,.151),bright);
-    let alpha=select(.54,select(.17,.445,dry),coarse);
-    return mix(base,line,stroke*alpha*fade);
+    return mix(base,line,stroke*.17*fade);
 }
 
 fn military_cell_ink(base:vec3f,hover:vec2f,selected:vec2f,fade:f32)->vec3f {
@@ -3273,7 +3287,7 @@ fn military_edge_v2_shade(base:vec3f,ll:vec2f,world:vec3f,dx:vec3f,dy:vec3f,
     let scale=military_edge_v2_scale(chart.xy,y,row,chart.z,phi,world,dx,dy,earth,half);
     let point=vec2f(x,y);
     let gap=abs(fract(point/step+vec2f(.5))-.5)*step/scale;
-    var lines=vec2f(1.)-smoothstep(vec2f(.15),vec2f(1.08),gap);
+    var lines=military_grid_stroke(gap,dry);
     // Outer edges are the shared meridian, not two independently drawn
     // transverse strokes. Keep actual internal columns and all row joins.
     if abs(round(x/step)*step)>=row.outer {lines.x=0.;}
@@ -3287,9 +3301,10 @@ fn military_edge_v2_shade(base:vec3f,ll:vec2f,world:vec3f,dx:vec3f,dy:vec3f,
             *inverseSqrt(max(.01,1.-transverse*transverse));
         seam_px=chart.w/max(.01,per_pixel);
     }
-    let seam=.54*(1.-smoothstep(.15,1.08,seam_px));
     let polar_px=(EDGE_V2_CAP-abs(y))/scale.y;
-    let polar=1.-smoothstep(.15,1.08,polar_px);
+    let bounds=military_grid_stroke(vec2f(seam_px,polar_px),dry);
+    let seam=select(.54,1.,dry)*bounds.x;
+    let polar=bounds.y;
     let fade=1.-smoothstep(3200.,5000.,mpp);
     var stroke=max(max(lines.x,lines.y),max(seam,polar));
     if !dry && coarse {
@@ -4213,9 +4228,9 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         }
         let clip_px=select(min(seam_px,polar_m/pixel_m.y),1.e6,legacy);
         let fade=(1.-smoothstep(3200.,5000.,base_mpp))*select(0.,1.,clip_px>=0.);
-        var lines=vec2f(1.)-smoothstep(vec2f(.15),vec2f(1.08),gap);
-        // Draw the shared meridian once and with a distinguishable weight.
-        let seam=.54*(1.-smoothstep(.15,1.08,seam_px));
+        var lines=military_grid_stroke(gap,dry);
+        // The shared meridian has one stroke, matching other land edges.
+        let seam=select(.54,1.,dry)*military_grid_stroke(vec2f(seam_px),dry).x;
         if near_seam && max(lines.x,lines.y)>0. {
             let earth=view.military_chart.y;
             let tan_half_band=tan(radians(view.military_chart.x*.5));
