@@ -4929,7 +4929,7 @@ fn cloud_fold(point:vec3f,origin:vec3i,along:vec3f)->vec2f {
 // cloud field in Earth space to cross the date line without a texture seam.
 fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
                  sun:vec3f, sunward:ptr<function,f32>, paint:ptr<function,vec3f>,
-                 local_day:f32, deck:ptr<function,f32>)->vec4f {
+                 local_day:f32, regional_day:f32, deck:ptr<function,vec2f>)->vec4f {
     let equator=world.y-.39*sun.y;
     let tropics=1.-smoothstep(.015,.255,abs(equator));
     let belt=smoothstep(.40,.68,abs(world.y))*(1.-smoothstep(.84,.99,abs(world.y)));
@@ -4950,7 +4950,7 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
     let sweep=vec3f(curl,wide,curl-wide)*bend;
     let front=advected*vec3f(12.,21.,12.)+sweep+drift;
     var folded:f32;
-    if distant>0. {
+    if distant>0. || regional_day>0. {
         // Rotate the tangential sunlight into the drifting front. Hold the
         // local warp fixed: shear moves the fold but is not a second slope.
         // The tangent vanishes under an overhead sun.
@@ -5025,9 +5025,8 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
             let axis=rot*ray.xz;
             let fold=cloud_fold(point,origin.yzx,vec3f(axis.y,axis.x,ray.y));
             roll=fold.x;
-            *sunward=-fold.y*inverseSqrt(.75+fold.y*fold.y);
-            // Preserve the broad bank before the local opacity rolloff.
-            *deck=cumulus;
+            // Keep the local roll separate from the broad front during zoom.
+            *deck=vec2f(cumulus,-fold.y*inverseSqrt(.75+fold.y*fold.y));
         } else {
             roll=shifted_field(point,origin.yzx);
         }
@@ -5187,8 +5186,10 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
         var sunward=0.;
         var paint=vec3f(0.);
         let local_day=select(0.,day*local_sky,geographic);
-        var near_deck=0.;
-        let weather=weather_bands(world,wet,mpp,distant,rolloff,sun,&sunward,&paint,local_day,&near_deck);
+        let regional_day=select(0.,day*(1.-local_sky),geographic);
+        var near_deck=vec2f(0.);
+        let weather=weather_bands(world,wet,mpp,distant,rolloff,sun,&sunward,&paint,
+                                  local_day,regional_day,&near_deck);
         let broad=oil_s(330.,9000.,mpp);
         let shower=smoothstep(.54,.98,weather.y)*smoothstep(.33,.84,wet);
         var shade=weather.x*(.088+.06*broad+.075*local_sky)*day
@@ -5200,13 +5201,13 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
         var lit=scatter*mix(vec3f(.185,.268,.415),vec3f(1.),day)
             +dusk*low_sun*(1.-near_light*.58*(1.-weather.z));
         if local_day>0. && tops>0. {
-            let thick=smoothstep(.08,.91,near_deck);
+            let thick=smoothstep(.08,.91,near_deck.x);
             let humid=thick*smoothstep(.40,.83,wet);
             let high=smoothstep(.015,.61,incidence);
             // Estimate the change in cover a short distance towards the
             // sun. The lee side darkens at grazing incidence, but the
             // bounded turn cannot cast a shadow into a clear gap.
-            let turn=sunward*(.46+.54*thick);
+            let turn=near_deck.y*(.46+.54*thick);
             let attenuation=.52+.41*thick+.10*humid-(.48-.23*high)*turn;
             shade*=mix(1.,attenuation,local_day);
             // A moist, loaded bank scatters cool light underneath. Keep
@@ -5220,6 +5221,17 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             lit=mix(lit,reflected,local_day);
             let veil=tops*(.16+.047*face-.038*thick)+.018*humid*weather.x;
             cloud=mix(cloud,veil,local_day);
+        }
+        if regional_day>0. && distant<1. && tops>0. {
+            // Resolve the broad sun-facing shoulder through the same small
+            // billows. Only the ground attenuation needs its own orbit fade:
+            // the orbital lighting below already replaces lit by that weight.
+            let grazing=1.-smoothstep(.02,.56,incidence);
+            let turn=sunward*regional_day*(.32+.68*weather.y)*(.62+.38*grazing);
+            let crown=vec3f(1.04,1.025,1.)+grazing*vec3f(.055,-.022,-.109);
+            lit+=max(vec3f(0.),crown-lit)*(.50*max(turn,0.));
+            lit*=vec3f(1.)+vec3f(.32,.24,.145)*min(turn,0.);
+            shade*=1.-.25*turn*(1.-distant);
         }
         rgb=rgb*(1.-shade)+vec3f(.055,.121,.196)*shade;
         opacity=opacity+(1.-opacity)*shade;
