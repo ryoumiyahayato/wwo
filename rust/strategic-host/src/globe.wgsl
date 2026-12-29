@@ -3163,6 +3163,7 @@ struct EdgeV2Row {
 }
 
 fn military_edge_v2_north(raw:f32, phi:f32, earth:f32, half_cos:f32)->f32 {
+    if abs(raw)<=EDGE_V2_TAPER_BEGIN {return raw;}
     let by_lat=earth*atan2(sin(phi),cos(phi)*half_cos);
     return mix(raw,by_lat,smoothstep(EDGE_V2_TAPER_BEGIN,EDGE_V2_TAPER_END,abs(raw)));
 }
@@ -3322,15 +3323,22 @@ fn military_edge_v2_coarse(chart:vec4f,y:f32,row:EdgeV2Row,x:f32,step:f32,
     return ink;
 }
 
-fn military_edge_v2_mark(mark:MilitaryMark,chart:vec4f,y:f32,width:f32,phi:f32,world:vec3f,
-                         dx:vec3f,dy:vec3f,earth:f32,half:f32,clip_px:f32)->vec2f {
+fn military_edge_v2_mark(mark:MilitaryMark,chart:vec4f,point:vec2f,scale:vec2f,width:f32,
+                         phi:f32,world:vec3f,dx:vec3f,dy:vec3f,earth:f32,half:f32,clip_px:f32)->vec2f {
     if mark.cell.w==0. || mark.band.y!=0u || mark.band.x!=u32(chart.z) {return vec2f(0.);}
-    // Marks can straddle a mother-row boundary. Use the marked cell's
-    // own transform there, never the neighbouring row's X coordinate.
-    let row=military_edge_v2_row((mark.cell.y+.5)*mark.cell.z,earth,tan(half));
-    let point=vec2f(military_edge_v2_east(chart.x,width,row),y);
-    let scale=military_edge_v2_scale(chart.xy,y,row,chart.z,phi,world,dx,dy,earth,half);
-    return military_mark(mark,point,u32(chart.z),false,scale,clip_px);
+    let y=point.y;
+    let mid_y=(mark.cell.y+.5)*mark.cell.z;
+    if floor(mid_y/EDGE_V2_MOTHER)==floor(y/EDGE_V2_MOTHER) {
+        return military_mark(mark,point,u32(chart.z),false,scale,clip_px);
+    }
+    // Northing and its derivative are independent of the mother row.
+    // Keep the entire outer shoulder of military_mark at a T-junction.
+    let edge_y=min(y-mark.cell.y*mark.cell.z,(mark.cell.y+1.)*mark.cell.z-y);
+    if edge_y/scale.y<=-.7 {return vec2f(0.);}
+    let row=military_edge_v2_row(mid_y,earth,tan(half));
+    let marked_point=vec2f(military_edge_v2_east(chart.x,width,row),y);
+    let marked_scale=military_edge_v2_scale(chart.xy,y,row,chart.z,phi,world,dx,dy,earth,half);
+    return military_mark(mark,marked_point,u32(chart.z),false,marked_scale,clip_px);
 }
 
 // Keep the original offshore coverage. On land carry distance out to
@@ -3432,8 +3440,8 @@ fn military_edge_v2_shade(base:vec3f,ll:vec2f,world:vec3f,dx:vec3f,dy:vec3f,
     let c=military_grid_ink(base,stroke,fade,dry,coarse);
     if !dry {return c;}
     let clip=min(seam_px,polar_px);
-    let selected=military_edge_v2_mark(view.military_selected,chart,y,width,phi,world,dx,dy,earth,half,clip);
-    let hover=military_edge_v2_mark(view.military_hover,chart,y,width,phi,world,dx,dy,earth,half,clip);
+    let selected=military_edge_v2_mark(view.military_selected,chart,point,scale,width,phi,world,dx,dy,earth,half,clip);
+    let hover=military_edge_v2_mark(view.military_hover,chart,point,scale,width,phi,world,dx,dy,earth,half,clip);
     return military_cell_ink(c,hover,selected,fade);
 }
 
