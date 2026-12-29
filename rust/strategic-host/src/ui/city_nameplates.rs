@@ -929,6 +929,7 @@ mod tests {
                         logistics_ui: &crate::logistics_ui::State::default(),
                         logistics_station_bounds: &[],
                         caption_cell: None,
+                        military_hovering: false,
                         landmark_bounds: &[],
                         city_roofs: &[],
                         terminal_bounds: &[],

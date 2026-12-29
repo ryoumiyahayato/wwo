@@ -884,38 +884,35 @@ impl Host {
             && !self.is_panel(self.cursor) && self.population_debug.is_none() && self.drag.is_none()
     }
 
-    fn military_cell_at(&self, point: [f64; 2], size: u8) -> Option<MilitaryCell> {
+    fn military_requested_size(&self) -> u8 {
+        if self.camera.mpp < 180. { 5 } else if self.camera.mpp < 800. { 25 } else { 50 }
+    }
+
+    fn military_cell_at(&self, point: [f64; 2]) -> Option<MilitaryCell> {
+        let size = self.military_requested_size();
         let topology = self.military_grid_topology();
         let cell = military_land_cell(point, size, topology,
             self.renderer.as_ref()?.military_water_at(&self.camera, self.size, point))?;
-        // A 5 km military site is selectable only if the world confirms that
-        // exact cell rather than falling back to its 25 km parent.
-        if topology == GridTopology::EdgeV2 && size == 5
-            && self.written_world()?.military_site_grid(point, size) != Some(cell)
-        {
-            return None;
+        // Only registered sites resolve to 5 km. The world returns the 25 km
+        // parent elsewhere. Resolve each point independently of the grid ink.
+        if size == 5 {
+            return self.written_world()?.military_site_grid(point, size);
         }
         Some(cell)
     }
 
     fn military_grid_size(&self) -> u8 {
-        if self.camera.mpp < 180. {
-            if self.written_world().is_none() { return self.last_grid_km.unwrap_or(25); }
-            if self.military_grid_topology() == GridTopology::EdgeV2 {
-                let pointer = if self.military_pointer_on_map() {
-                    self.camera.vector(self.cursor, self.size).map(camera::geographic)
-                } else { None };
-                return pointer.or(self.military_pick)
-                    .and_then(|point| self.military_cell_at(point, 5)).map_or(25, |_| 5);
-            }
-            let focus = self.camera.vector(self.cursor,self.size).map(camera::geographic)
-                .filter(|&p|self.military_cell_at(p,5).is_some()).or(self.military_pick);
-            focus.and_then(|p| self.written_world()?.military_site_grid(p,5)).map_or(25, |c| c.size_km)
-        } else if self.camera.mpp < 800. {
-            25
-        } else {
-            50
+        let requested = self.military_requested_size();
+        if requested != 5 { return requested; }
+        if self.written_world().is_none() {
+            return self.last_grid_km.filter(|&km| matches!(km, 5 | 25)).unwrap_or(25);
         }
+        let hover = if self.military_pointer_on_map() {
+            self.camera.vector(self.cursor, self.size).map(camera::geographic)
+                .and_then(|point| self.military_cell_at(point))
+        } else { None };
+        hover.or_else(|| self.visible_military_selection().map(|s| s.cell))
+            .map_or(25, |cell| cell.size_km)
     }
 
     fn resolve_army_selection(&mut self) {
@@ -932,15 +929,18 @@ impl Host {
         }
         let coordinates = self.military_pick?;
         let topology = self.military_grid_topology();
+        let requested = self.military_requested_size();
         let Some(world)=self.written_world() else {
-            let size = self.military_grid_size();
-            return self.published_cell.filter(|s|s.coordinates==coordinates && s.cell.size_km==size
-                && s.cell.topology()==topology);
+            // Settlement can borrow the world while the pointer is over a
+            // different tier. Retain the published pick at this zoom.
+            return self.published_cell.filter(|s| s.coordinates == coordinates
+                && s.cell.topology() == topology && (s.cell.size_km == requested
+                    || (requested == 5 && s.cell.size_km == 25)));
         };
         let cell = if topology == GridTopology::EdgeV2 {
-            self.military_cell_at(coordinates, self.military_grid_size())?
+            self.military_cell_at(coordinates)?
         } else {
-            world.military_site_grid(coordinates, if self.camera.mpp < 180. { 5 } else { self.military_grid_size() })?
+            world.military_site_grid(coordinates, requested)?
         };
         Some(SelectedMilitaryCell { cell, coordinates })
     }
@@ -1092,12 +1092,11 @@ impl Host {
 
     fn click_military_cell(&mut self, coordinates: [f64; 2], cursor: [f64; 2]) -> bool {
         if !self.military_grid_active(){return false;}
-        if self.military_grid_topology() == GridTopology::EdgeV2 {
-            // Scripted observation clicks, like regular pointer input, use the
-            // actual click location for both LOD and ground-to-cell conversion.
-            self.cursor = cursor;
+        self.cursor = cursor;
+        if self.military_requested_size() == 5 && self.written_world().is_none() {
+            return true;
         }
-        if self.military_cell_at(coordinates,self.military_grid_size()).is_some() {
+        if self.military_cell_at(coordinates).is_some() {
             self.military_pick=Some(coordinates);
             self.country_click=None;
             self.feedback.clear();
@@ -1413,10 +1412,12 @@ impl Host {
         self.last_grid_km=military_grid_km;
         self.published_military_grid_topology = self.military_grid_topology();
         let mut caption_cell=None;
+        let mut military_hovering=false;
         if let Some(size)=military_grid_km {
-            let hover=coord.filter(|_|self.military_pointer_on_map()).and_then(|point|self.military_cell_at(point,size));
+            let hover=coord.filter(|_|self.military_pointer_on_map()).and_then(|point|self.military_cell_at(point));
             self.published_cell=self.visible_military_selection();
             let selected=self.published_cell.map(|selection|selection.cell);
+            military_hovering=hover.is_some() && hover!=selected;
             // A selection stays fixed while the pointer moves to another cell.
             caption_cell=selected.or(hover).map(|cell|(cell,selected.is_none()));
             match self.published_military_grid_topology {
@@ -1680,7 +1681,7 @@ impl Host {
             resources:&self.resources,resource_controls:self.resources_available(),year:self.state.date.year,
             logistics:&self.logistics,logistics_ui:&self.logistics_ui,
             logistics_station_bounds:if show_logistics {self.logistics.station_bounds()} else {&[]},
-            caption_cell,
+            caption_cell,military_hovering,
             landmark_bounds:&landmark_bounds,
             city_roofs:&self.city_roofs,
             terminal_bounds:if show_routes && self.published_map.is_some() {

@@ -90,6 +90,7 @@ pub struct Ui<'a> {
     pub logistics_ui: &'a crate::logistics_ui::State,
     pub logistics_station_bounds: &'a [[f32;4]],
     pub caption_cell: Option<(wwo_map_lab::military_grid::MilitaryCell,bool)>,
+    pub military_hovering: bool,
     pub landmark_bounds: &'a [LandmarkBounds],
     pub city_roofs: &'a [[f32;4]],
     pub terminal_bounds: &'a [[f32;4]],
