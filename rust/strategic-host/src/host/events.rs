@@ -443,6 +443,8 @@ impl Host {
             self.hud.affairs=Default::default();
             self.published_desk=None;
             self.logistics=Default::default();
+            self.traffic_motion=Default::default();
+            self.published_map=None;
             self.logistics_ui=Default::default();
             self.last_palette=None;
             self.thematic=Default::default();
@@ -1550,7 +1552,10 @@ impl ApplicationHandler<HostEvent> for Host {
             let active=transition || clock_moving || meeting_motion || counter_motion
                 || (!world_busy && (fading || uploading || (battle && running)));
             let ambient=!self.native_session_active() && clock && running && focus && !self.config.background;
+            let traffic=map && focus && running && !world_busy && !self.config.background
+                && !self.hud.menu.modal() && !self.loading() && self.traffic_motion.pending();
             let periodic=if active {Some(self.last_frame_start+ACTIVE_FRAME)}
+                else if traffic {Some(self.last_frame_start+IDLE_FRAME)}
                 else if ambient {Some(self.last_frame_start+AMBIENT_FRAME)} else {None};
             let changed=self.dirty || capture || self.trial.movement.is_some()
                 || periodic.is_some_and(|due|now>=due);

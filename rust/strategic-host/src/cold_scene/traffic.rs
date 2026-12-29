@@ -2,6 +2,7 @@
 //! surveys or simulation orders. No A-to-B shortcut for an unmapped service.
 use super::*;
 use serde::Deserialize;
+use std::time::Instant;
 use wwo_map_lab::transport::TransportMode;
 
 pub(crate) const MAX_MPP: f64 = placement::MAX_MPP;
@@ -11,6 +12,52 @@ const SERVICE_HULL: u32 = 2;
 const SERVICE_LINER: u32 = 4;
 const LINER_WAKE: u32 = 5;
 const TRAIN_SCALE: f64 = 8.;
+
+// Presentation of already published world steps. No extrapolation, no tick
+// source of its own. Host commits a sample only after presenting the frame.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Motion {
+    target: Option<f64>,
+    from: f64,
+    started: Option<Instant>,
+    pub(crate) minute: f64,
+    pub(crate) visible: bool,
+}
+
+impl Motion {
+    pub(crate) fn pending(&self) -> bool {
+        self.visible && self.started.is_some()
+    }
+
+    pub(crate) fn sample(&mut self, now: Instant, minute: f64, paused: bool) {
+        let previous = self.target.replace(minute);
+        if previous.is_none_or(|last| minute < last || minute - last > 60.)
+            || (!self.visible && previous != Some(minute))
+        {
+            self.minute = minute;
+            self.started = None;
+            return;
+        }
+        if paused {
+            // Keep the last presented pose, including during a pending step.
+            self.started = None;
+            return;
+        }
+        if let Some(start) = self.started {
+            #[cfg(windows)]
+            let interval = crate::desktop_start::TICK_INTERVAL.as_secs_f64();
+            #[cfg(not(windows))]
+            let interval = 0.25;
+            let t = (now.saturating_duration_since(start).as_secs_f64() / interval).min(1.);
+            self.minute = self.from + (previous.unwrap() - self.from) * t;
+            if t >= 1. { self.started = None; }
+        }
+        if previous != Some(minute) || (self.started.is_none() && self.minute < minute) {
+            self.from = self.minute;
+            self.started = Some(now);
+        }
+    }
+}
 
 #[derive(Deserialize)]
 struct NetworkGeometry {
@@ -634,6 +681,8 @@ impl Traffic {
         }
     }
 
+    pub(super) fn seconds(&self) -> f64 { self.1 }
+
     pub(super) fn counts(&self) -> (usize, usize) {
         let mut counts = (0, 0);
         for actor in &self.0 {
@@ -713,7 +762,13 @@ impl Traffic {
                 flow.speed = 1.;
             }
             actor.active = flow.count.min(actor.capacity());
-            actor.elapsed += dt * flow.speed;
+            // Scheduled services have a stable route phase even when their
+            // layer was hidden. Actual loads are projected separately.
+            if opening && !actor.carrying_freight {
+                actor.elapsed = clock;
+            } else {
+                actor.elapsed += dt * flow.speed;
+            }
             actor.visit_active(&self.2, self.3, &mut emit);
         }
     }

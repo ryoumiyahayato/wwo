@@ -129,6 +129,10 @@ struct PublishedMap {
     mode: Mode,
     planning: bool,
     vehicles: overlay::Mesh,
+    vehicle_models: Vec<landmarks::VisibleModel>,
+    vehicle_selection: Option<transport_ui::ObjectId>,
+    cargo: bool,
+    viewer: Option<(String, bool)>,
     staff: Option<(overlay::Mesh, Vec<(overlay::Mesh, ui::Ink)>)>,
 }
 struct Host {
@@ -143,6 +147,7 @@ struct Host {
     city_reloading:bool,
     city_elevation:Option<terrain::SharedElevation>,
     transport_scene:Option<transport_scene::TransportScene>,
+    traffic_motion: crate::cold_scene::traffic::Motion,
     transport_selection:Option<transport_ui::ObjectId>,
     transport_detail:Option<(i64, transport_ui::Detail)>,
     resources: crate::resource_map::State,
@@ -419,6 +424,7 @@ impl Host {
             size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
+            traffic_motion:Default::default(),
             version:None,last_palette:None,water_phase:0.,last_water_tick:started,trial,hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,map_style_theme:preferences.map_style_theme,..Hud::default()},skin,exit_requested:false,
             prologue: None,menu_themes,selection_warmup:None,
             opening_nav: lobby::Selection::default(),
@@ -687,6 +693,8 @@ impl Host {
 
     fn published_projection_matches(&self, planning: bool) -> bool {
         self.published_map.as_ref().is_some_and(|map| map.camera==self.camera
+            && map.viewer.as_ref().map(|(id, observer)| (id.as_str(), *observer))
+                == self.state.session.as_ref().map(|s| (s.player.as_str(), s.observer))
             && map.size==self.size && map.mode==self.mode && map.planning==planning)
     }
 
@@ -1533,7 +1541,15 @@ impl Host {
         }
         if transport_world.is_some() && self.published_map.is_none() {
             self.published_map=Some(PublishedMap { camera:self.camera.clone(), size:self.size, mode:self.mode,
+                vehicle_models:Vec::new(), vehicle_selection:None, cargo:false,
+                viewer:self.state.session.as_ref().map(|s| (s.player.clone(), s.observer)),
                 planning:planning_transport, vehicles:Default::default(), staff:None });
+        }
+        let mut motion = self.traffic_motion;
+        if let Some(world) = written_world {
+            let stamp = world.clock().snapshot();
+            let minute = stamp.total_minutes as f64 + f64::from(stamp.subminute_millis) / 60_000.;
+            motion.sample(now, minute, !sim_running);
         }
         #[cfg(windows)]
         let transport_route = self.config.native.as_ref().and_then(native_start::NativeSession::selected_transport_route);
@@ -1572,12 +1588,14 @@ impl Host {
         let show_logistics = economic && !self.hud.market_map && on_map;
         let close_freight = on_map && self.mode==Mode::Political && !planning_transport
             && self.camera.mpp < crate::cold_scene::consignments::POLITICAL_MAX;
+        let display_minute = (self.camera.mpp < crate::cold_scene::consignments::POLITICAL_MAX)
+            .then_some(motion.minute);
         if let Some(world) = transport_world.filter(|_|close_freight) {
             // Use the same actor projection as the economic map. Do not draw
             // network labels or change the economic map's commodity filter.
             self.logistics.update(world,scope_debug,None,self.state.administration_revision);
             if let Some(scene)=self.transport_scene.as_ref() {
-                self.logistics.prepare_cargo(world,scene,&self.camera,self.size)?;
+                self.logistics.prepare_cargo_at(world,scene,&self.camera,self.size,display_minute)?;
             }
         }
         if let Some(world) = transport_world.filter(|_|show_logistics) {
@@ -1587,7 +1605,7 @@ impl Host {
                 self.last_palette = None;
             }
             if let Some(scene) = self.transport_scene.as_ref() {
-                self.logistics.prepare_cargo(world,scene,&self.camera,self.size)?;
+                self.logistics.prepare_cargo_at(world,scene,&self.camera,self.size,display_minute)?;
                 self.logistics.prepare(scene,&self.camera,self.size,&date,&self.logistics_ui.preview_edges);
             }
             let hover = (self.drag.is_none() && self.resources_available() && !self.is_panel(self.cursor))
@@ -1978,14 +1996,27 @@ impl Host {
                 crate::cold_scene::paired_city(&self.world.places[i].id).is_some()));
         }
         let city_models=&self.city_models;
+        // A worker borrows the world on ordinary steps as well as at
+        // midnight. Keep the exact published model and overlay together,
+        // only within the same session, filter and camera projection.
+        let good = if show_logistics { self.logistics_ui.good.as_deref() } else { None };
+        let show_cargo = show_logistics || close_freight;
+        if let Some(map) = &mut self.published_map {
+            if transport_world.is_some() {
+                map.cargo = show_cargo;
+            } else if !show_cargo || !self.state.session.as_ref().is_some_and(|s|
+                self.logistics.published_for(s, good)) {
+                map.cargo = false;
+            }
+        }
+        let cargo = self.published_map.as_ref().filter(|map| map.cargo).map(|_| &self.logistics);
         let selected_vehicle=match self.transport_selection.as_ref() {
             Some(transport_ui::ObjectId::Vehicle { reservation, .. }) if close_freight => Some(*reservation),
             _=>None,
         };
         renderer.prepare_cold_instances(&self.camera,self.size,self.mode,show_city_plan && resident_map,
             written_world.filter(|_|show_city_plan && resident_map).map(|w| w.transport()),
-            ((show_logistics || close_freight) && transport_world.is_some()).then_some(&self.logistics),
-            selected_vehicle,self.water_phase,!sim_running,
+            cargo, selected_vehicle,self.water_phase,!sim_running,&mut motion,
             written_world.map(|w| (w,scope_debug)),
             |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
         let civilian_routes = routes.filter(|_| self.mode!=Mode::Military || planning_transport);
@@ -1994,16 +2025,29 @@ impl Host {
                 && !self.hud.market_map && self.country.is_none() && self.search.is_none() {
                 scene.caption(&self.skin,self.cursor,self.size,world,&mut meshes);
             }
-            map.vehicles=scene.draw_vehicles(&self.camera,self.size,world,true,
-                &mut models,|model|renderer.has_model(model));
+            map.vehicle_models.clear();
+            map.vehicle_selection.clone_from(&self.transport_selection);
+            map.vehicles=scene.draw_vehicles(&self.camera,self.size,world,true,cargo,
+                &mut map.vehicle_models,|model|renderer.has_model(model));
         }
+        if let Some(map) = self.published_map.as_ref().filter(|map|
+            show_routes && map.vehicle_selection == self.transport_selection) {
+            // Vehicle models have no city page. Retain the unmodified LOD
+            // range here so the host fade is applied exactly once per draw.
+            models.extend(map.vehicle_models.iter().map(|m| landmarks::VisibleModel { city_page:None, ..*m }));
+            motion.visible |= selected_vehicle.is_some() && (!map.vehicle_models.is_empty() || !map.vehicles.indices.is_empty());
+        }
+        motion.visible |= show_logistics && display_minute.is_some()
+            && self.camera.mpp > crate::cold_scene::consignments::HANDOFF
+            && cargo.is_some_and(|layer| layer.cargo_markers().iter().any(|m| m.model_heading.is_some()));
         let transport=if economic {
-            self.published_map.as_ref().filter(|_|show_logistics).map(|_|self.logistics.overlay())
+            cargo.map(|layer|layer.overlay())
         } else {self.published_map.as_ref().zip(self.transport_scene.as_ref())
             .filter(|_| show_routes)
             .map(|(map,scene)|render::TransportOverlay{network:scene.map_overlay(),economy:None,
                 // Political and travel views still build live vehicles on every draw.
-                vehicles:(!map.vehicles.indices.is_empty()).then(||(transport_scene::next_revision(),&map.vehicles)),
+                vehicles:(map.vehicle_selection == self.transport_selection && !map.vehicles.indices.is_empty())
+                    .then(||(transport_scene::next_revision(),&map.vehicles)),
                 logistics:false})};
         if model_alpha<1. {
             for model in &mut models {model.lod_range[1]=model.lod_range[1].min(model_alpha);}
@@ -2078,6 +2122,7 @@ impl Host {
             }
             let presented=Instant::now();
             self.staff_map.presented(renderer.surface_presented_at().unwrap_or(presented));
+            self.traffic_motion = motion;
             self.last_present=presented;
             self.trial.presented+=1;
             if self.trial.first.is_none(){self.trial.first=Some(ms(self.started));}

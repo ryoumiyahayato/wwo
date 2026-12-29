@@ -1238,6 +1238,7 @@ impl TransportScene {
         size: [u32; 2],
         world: &InitialWorld,
         draw_freight_markers: bool,
+        cargo: Option<&logistics::Logistics>,
         models: &mut Vec<VisibleModel>,
         ready: impl Fn(&VisibleModel) -> bool,
     ) -> Mesh {
@@ -1324,7 +1325,11 @@ impl TransportScene {
             let Some(path) = path else {
                 continue;
             };
-            let progress = f64::from(vehicle.progress.clamp(0.0, 1.0));
+            // Selected models, corners and hit boxes must sample the same
+            // authorised leg as the resident freight layer.
+            let progress = cargo.filter(|_| selected && vehicle.freight)
+                .and_then(|layer| layer.selected_progress(vehicle.reservation_id, vehicle.segment_id, direction < 0.))
+                .unwrap_or_else(|| f64::from(vehicle.progress.clamp(0.0, 1.0)));
             let distance = if direction > 0.0 {
                 progress
             } else {

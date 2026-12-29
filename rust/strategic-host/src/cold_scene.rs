@@ -813,7 +813,7 @@ impl Scene {
             "ships":ships,"trains":trains,"instance_capacity":fixed+self.traffic.max_instances(),
             "total_instances":fixed+self.traffic.instances(),
             "visible_instances":self.rows.len()-self.smoke_range.len(),
-            "smoke_quads":self.smoke_range.len(),"traffic_seconds":self.clock.elapsed,
+            "smoke_quads":self.smoke_range.len(),"traffic_seconds":self.traffic.seconds(),
             "visible_trains_ndc":self.batches.iter().filter(|(id,_)|self.kit.get(id).is_some_and(|name|name=="unit_steam_train"))
                 .flat_map(|(_,range)|range.clone().map(|i|self.rows[i as usize].0[3][..2].to_vec())).collect::<Vec<_>>(),
             "visible_world_kit":self.batches.iter().filter_map(|(id, range)| {
@@ -884,23 +884,29 @@ impl Scene {
         water: impl Fn(Geo) -> Option<bool>,
         phase: f64,
         paused: bool,
+        motion: &mut traffic::Motion,
         activity: Option<(&wwo_map_lab::formal_bootstrap::InitialWorld, bool)>,
         covered: impl Fn(Geo) -> bool,
     ) {
         let clock = self.clock.update(phase, paused);
+        // At normal speed a 15-minute game step is presented in 250 ms.
+        // The water and plume phase must not determine service positions.
+        let service_seconds = motion.minute / 60.;
+        motion.visible = false;
         self.rows.clear();
         self.smoke_range = 0..0;
         self.batches.clear();
         let view = View::new(camera, size);
         self.great_walls.prepare(queue, &view, resident && mode.landmarks());
         if !resident || camera.mpp >= placement::MAX_MPP {
-            self.traffic.clear(clock);
+            self.traffic.clear(service_seconds);
             return;
         }
         let buckets = &mut self.buckets;
         let mut stage = |pose: Pose, fixed_id: Option<usize>| {
             let stationary = fixed_id.is_some();
             if let Some(matrix) = view.matrix(pose) {
+                if !stationary { motion.visible = true; }
                 if stationary
                     && pose.pigment != BRIDGE
                     && covered(camera::geographic(pose.up.to_array()))
@@ -960,15 +966,15 @@ impl Scene {
         }
         if let Some(network) = active.filter(|_| mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP) {
             self.traffic.visit_services(
-                clock,
+                service_seconds,
                 &live_traffic::LiveTraffic::scheduled(network),
                 true,
                 |pose| stage(pose, None),
             );
         } else if mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP {
-            self.traffic.visit_published(clock, |pose| stage(pose, None));
+            self.traffic.visit_published(service_seconds, |pose| stage(pose, None));
         } else {
-            self.traffic.clear(clock);
+            self.traffic.clear(service_seconds);
         }
         for (&id, part) in &mut self.buckets {
             if part.is_empty() {

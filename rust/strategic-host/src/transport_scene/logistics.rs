@@ -85,14 +85,30 @@ impl Logistics {
         self.cargo.as_ref().map_or(&[], |state| state.frame().markers.as_slice())
     }
 
+    pub(crate) fn selected_progress(&self, reservation: u64, edge: &str, reversed: bool) -> Option<f64> {
+        self.cargo.as_ref()?.selected_progress(reservation, edge, reversed)
+    }
+
+    pub(crate) fn published_for(&self, session: &crate::formal_ui::Session, good: Option<&str>) -> bool {
+        !self.stale && self.source.as_ref().is_some_and(|source|
+            source.debug == session.observer && (session.observer || source.actor == session.player)
+                && source.good.as_deref() == good)
+    }
+
     pub(crate) fn edge_visible(&self, id:&str) -> bool {
         self.paths.iter().any(|p|p.id == id) || self.cargo.as_ref().is_some_and(|state|
             state.frame().markers.iter().any(|m| m.segment_id == id) ||
             state.frame().warnings.iter().any(|w| w.segment_id == id))
     }
 
+    #[cfg(test)]
     pub(crate) fn prepare_cargo(&mut self, world:&InitialWorld, scene:&TransportScene,
         camera:&Camera, size:[u32;2]) -> io::Result<()> {
+        self.prepare_cargo_at(world, scene, camera, size, None)
+    }
+
+    pub(crate) fn prepare_cargo_at(&mut self, world:&InitialWorld, scene:&TransportScene,
+        camera:&Camera, size:[u32;2], display_minute:Option<f64>) -> io::Result<()> {
         let Some(data)=&self.data else { self.cargo=None; return Ok(()); };
         if self.cargo.is_none() {
             let layer = freight_overlay::State::new(world)?;
@@ -102,7 +118,7 @@ impl Logistics {
             self.cargo = Some(layer);
             self.projection = None;
         }
-        if let Some(layer) = self.cargo.as_mut() {layer.update_map(world,data,camera,size,Some(scene));}
+        if let Some(layer) = self.cargo.as_mut() {layer.update_map(world,data,camera,size,Some(scene),display_minute);}
         Ok(())
     }
 

@@ -241,10 +241,25 @@ struct ProjectedCargo<'a> {
 #[derive(Default)]
 struct Snapshot {
     minute: i64,
+    // Only position is interpolated. Authorisation and whether a leg is
+    // moving always come from the latest published minute.
+    display_minute: Option<f64>,
     moving_count: usize,
     unsupported: usize,
     cargo: Vec<MovingCargo>,
     warnings: BTreeMap<(String, WarningReason), Vec<String>>,
+}
+
+impl Snapshot {
+    fn progress(&self, cargo: &MovingCargo) -> Option<f64> {
+        if let Some(value) = cargo.return_progress { return Some(value); }
+        let value = normalized_progress(self.minute, cargo.starts, cargo.ends)?;
+        let Some(display) = self.display_minute else { return Some(value); };
+        let duration = (i128::from(cargo.ends) - i128::from(cargo.starts)) as f64;
+        // A new booking may have started inside this step. Never extend
+        // its motion back through another leg or beyond its arrival.
+        Some((value + (display - self.minute as f64) / duration).clamp(0., 1.))
+    }
 }
 
 pub struct State {
@@ -272,11 +287,12 @@ impl State {
     pub fn update(&mut self, world: &InitialWorld, camera: &Camera, size: [u32; 2]) {
         use wwo_map_lab::formal_bootstrap::freight::logistics::*;
         let data = world.logistics_map_snapshot(ViewerScope::DebugGlobal, LogisticsQuery {good:world.administration().commodity_id()}).unwrap();
-        self.update_map(world,&data,camera,size,None);
+        self.update_map(world,&data,camera,size,None,None);
     }
 
     pub fn update_map(&mut self, world: &InitialWorld, data: &LogisticsMapSnapshot,
-        camera: &Camera, size: [u32; 2], scene: Option<&crate::transport_scene::TransportScene>) {
+        camera: &Camera, size: [u32; 2], scene: Option<&crate::transport_scene::TransportScene>,
+        display_minute: Option<f64>) {
         let minute = world.clock().snapshot().total_minutes;
         let day = world.clock().current_day();
         if self.geometry_day != day {
@@ -290,9 +306,12 @@ impl State {
             self.revision = Some(data.revision);
             self.view = None;
         }
-        if self.snapshot.minute == minute && self.view.as_ref().is_some_and(|(c,s)| c == camera && *s == size) {return;}
+        let display_minute = display_minute.filter(|_| !self.snapshot.cargo.is_empty());
+        if self.snapshot.minute == minute && self.snapshot.display_minute == display_minute
+            && self.view.as_ref().is_some_and(|(c,s)| c == camera && *s == size) {return;}
         self.mesh_revision = self.mesh_revision.wrapping_add(1);
         self.snapshot.minute = minute;
+        self.snapshot.display_minute = display_minute;
         self.view = Some((camera.clone(), size));
         let alpha = crate::transport_ribbons::logistics_opacity(camera.mpp);
         (self.mesh, self.frame) = project_map(&self.snapshot, &self.geometry, camera, size, scene);
@@ -310,6 +329,16 @@ impl State {
     pub fn mesh(&self) -> &Mesh { &self.mesh }
     pub(crate) fn mesh_revision(&self) -> u64 { self.mesh_revision }
     pub fn frame(&self) -> &Frame { &self.frame }
+    pub(crate) fn selected_progress(&self, reservation: u64, edge: &str, reversed: bool) -> Option<f64> {
+        // A group representative can change. Always look up the selected
+        // reservation in the authorised list, never another member's pose.
+        let rows = &self.snapshot.cargo;
+        let i = rows.binary_search_by_key(&reservation, |row| row.info.reservation_id).ok()?;
+        let row = &rows[i];
+        if row.segment_id != edge || row.reversed != reversed
+            || !(row.starts..row.ends).contains(&self.snapshot.minute) { return None; }
+        self.snapshot.progress(row)
+    }
     /// The static fallback belongs to one registered segment, even when a
     /// dated corridor currently supersedes its endpoint record.
     pub(crate) fn registered_links(&self) -> impl Iterator<Item = (&str, [[f64; 2]; 2])> {
@@ -627,7 +656,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
     let mut clustered: BTreeMap<(i32,i32,VehicleKind,u8), ProjectedCargo<'_>> = BTreeMap::new();
     for cargo in &snapshot.cargo {
         let Some(path) = geometry.get(&cargo.segment_id) else { continue; };
-        let Some(progress) = cargo.return_progress.or_else(|| normalized_progress(snapshot.minute, cargo.starts, cargo.ends))
+        let Some(progress) = snapshot.progress(cargo)
             .filter(|progress| progress.is_finite()) else { frame.stats.unsupported_or_unmapped += 1; continue; };
         let rail = scene.and_then(|scene| scene.rail_sample(&cargo.segment_id, progress, cargo.reversed));
         let Some(sample) = rail.or_else(||path.path.sample(progress,cargo.reversed)) else { continue; };
