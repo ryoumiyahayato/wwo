@@ -18,8 +18,7 @@ mod tests;
 impl InitialWorld {
     fn office_active(&self, row: &Org) -> bool {
         self.convened(row) && (row.kind() != Kind::Enterprise ||
-            self.private_credit().sites.get(row.id().as_str()).is_none_or(|s|
-                s.status == super::finance::private_credit::EnterpriseStatus::Operating))
+            self.organization_operating(row.id().as_str()))
     }
 
     fn recorded_officer<'a>(&'a self, row: &'a Org) -> Option<&'a str> {
@@ -58,7 +57,7 @@ impl InitialWorld {
     fn origin_office(&self, row: &Org) -> Office {
         if let Some(chamber) = self.chamber(row.id().as_str()) {
             if let Ok(founder) = OrgId::new(&chamber.founder) {
-                if chamber.members().any(|m| m == founder.as_str()) && self.org_registry.live(&founder).is_ok() {
+                if chamber.members().any(|m| m == founder.as_str()) && self.organization_operating(founder.as_str()) {
                     return Office::initial(Some(Principal::Organization(founder)), self.clock.current_day());
                 }
             }
@@ -193,6 +192,7 @@ impl InitialWorld {
             Principal::Person(p) => {
                 if self.population.unit_for_person(p).is_none() { return false; }
                 if row.kind().is_government() { return self.serves_government(id, p); }
+                if let Some(chapter) = self.civic_chapter(id) { return chapter.members.contains(p); }
                 if row.kind() == Kind::MilitaryUnit {
                     return self.service.serving_in(id) == Some(p.as_str())
                         && self.service.field_duty(p).is_some_and(|d| d.commanding)
@@ -205,15 +205,15 @@ impl InitialWorld {
                     return true;
                 }
                 self.organization(id).is_some_and(|o| self.organization_role(o, p).is_some())
+                    || row.kind() == Kind::Department && self.domiciled_elector(row.id(), p)
                     || self.registered_civic_leader(id) == Some(p.as_str())
                     || self.enterprise_equity(id).is_some_and(|e| e.shares.contains_key(p))
             }
             Principal::Faction(slot) => *slot < row.factions().len(),
-            Principal::Organization(owner) => self.org_registry.live(owner).is_ok()
+            Principal::Organization(owner) => self.organization_operating(owner.as_str())
                 && match self.chamber(id) {
                     Some(c) => c.members().any(|firm| firm == owner.as_str()),
-                    None => self.organization_operating(owner.as_str())
-                        && row.parent() == Some(owner) && row.can_direct(SuperiorRight::Personnel),
+                    None => row.parent() == Some(owner) && row.can_direct(SuperiorRight::Personnel),
                 },
         }
     }
@@ -233,6 +233,7 @@ impl InitialWorld {
         if !self.office_active(row) { return Vec::new(); }
         let mut choices = BTreeSet::new();
         if row.kind() != Kind::MilitaryUnit {
+            choices.extend(self.local_delegates(row));
             for member in self.organization_members(id.as_str()) {
                 let nominee = Principal::Person(member.person.into());
                 if self.valid_office_candidate(id, &nominee) { choices.insert(nominee); }
@@ -244,7 +245,7 @@ impl InitialWorld {
             choices.extend((0..row.factions().len()).map(Principal::Faction));
             if let Some(c) = self.chamber(id.as_str()) {
                 choices.extend(c.members().filter_map(|firm| OrgId::new(firm).ok())
-                    .filter(|key| self.org_registry.live(key).is_ok()).map(Principal::Organization));
+                    .filter(|key| self.organization_operating(key.as_str())).map(Principal::Organization));
             } else if let Some(parent) = row.parent().filter(|p| row.can_direct(SuperiorRight::Personnel)
                 && self.organization_operating(p.as_str())) {
                 choices.insert(Principal::Organization(parent.clone()));

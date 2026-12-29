@@ -127,13 +127,7 @@ impl InitialWorld {
                 if player { p.player_target = target; } else { p.charter_target = target; }
             }
             AllocationChange::Start(item) => {
-                book.serial += 1;
-                let serial = book.serial;
-                let policy = book.entry(org,&item);
-                policy.stopped = false;
-                policy.serial = serial;
-                book.results.insert(serial, ResultRow {org:org.into(), item, day:self.clock.current_day(),
-                    phase:AllocationPhase::Active, lot:None,note:None,remaining:None,unanswered:None});
+                book.start(org,item,self.clock.current_day());
             }
             AllocationChange::Stop(item) => {
                 let policy = book.entry(org,&item);
@@ -174,7 +168,9 @@ impl InitialWorld {
             .map(|(id,_)|id.clone()).collect::<Vec<_>>();
         for id in unfunded {self.post_printed_issues(&id,day);}
         let mut updates = Vec::new();
-        for (&serial,r) in &self.org_registry.allocation.results {
+        let book=&self.org_registry.allocation;
+        for &serial in book.live_serials() {
+            let r=&book.results[&serial];
             if !r.phase.active() { continue; }
             let mut note=None;
             let phase = if let Some(lot) = r.lot {
@@ -227,6 +223,8 @@ impl InitialWorld {
             row.phase=phase;
             row.note=note;
         }
+        self.org_registry.allocation.forget_closed_serials();
+        if day.rem_euclid(REVIEW_DAYS)==0 {self.trim_allocation_history()?;}
         Ok(())
     }
 
@@ -286,7 +284,8 @@ impl InitialWorld {
         let book = &self.org_registry.allocation;
         let day = self.clock.current_day();
         let bad = || invalid("invalid saved allocation mandate or execution reference");
-        if book.serial != book.results.len() as u64 { return Err(bad()); }
+        if book.serial.checked_sub(book.removed) != Some(book.results.len() as u64)
+            || book.results.keys().next_back().copied().unwrap_or(0) != book.serial { return Err(bad()); }
         self.validate_closed_works()?;
         self.validate_equipment_supplements()?;
         for node in self.macro_economy.local.values() {

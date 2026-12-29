@@ -175,7 +175,7 @@ pub struct Stance {
     // A personal mandate lapses on loss of office. The holder cannot bind
     // their successor. An institutional agreement is attached to the principal.
     author: Option<String>,
-    agreement: bool,
+    pub agreement: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -288,6 +288,9 @@ impl InitialWorld {
         let row = self.org_registry.live(id)?;
         if !self.convened(row) || row.status() != Status::Active {
             return Err(invalid("组织未开业、停业或已改组"));
+        }
+        if !self.organization_operating(id.as_str()) {
+            return Err(invalid("企业已由债权处置程序接管，原经营机构暂停议事"));
         }
         Ok(row)
     }

@@ -26,6 +26,9 @@ impl InitialWorld {
                 let Principal::Person(parent) = prior? else { return None };
                 let child = self.first_child(parent, |p| self.population.unit_for_person(p).is_some())?;
                 if !self.person_age_years(child).is_ok_and(|age| age >= 18) { return None; }
+                if self.civic_chapter(id.as_str()).is_some_and(|chapter| !chapter.members.contains(child)) {
+                    return None;
+                }
                 if row.kind().is_government() {
                     if self.regime_office_for(child).is_some_and(|g| g != id.as_str()) { return None; }
                 }
@@ -51,8 +54,8 @@ impl InitialWorld {
                 Some(Principal::Faction(slot))
             }
             Succession::Appointment if !row.kind().is_government() && row.charter().power == Power::Command => {
-                if let Some(parent) = row.parent().filter(|_| self.chamber(id.as_str()).is_none()
-                    && row.can_direct(SuperiorRight::Personnel)) {
+                if let Some(parent) = row.parent().filter(|p| self.chamber(id.as_str()).is_none()
+                    && row.can_direct(SuperiorRight::Personnel) && self.organization_operating(p.as_str())) {
                     return Some(Principal::Organization(parent.clone()));
                 }
                 Some(Principal::Faction(row.ruling_faction()))

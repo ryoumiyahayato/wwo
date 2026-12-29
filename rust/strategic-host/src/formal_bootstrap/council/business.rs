@@ -59,7 +59,7 @@ impl InitialWorld {
     // A loss of effective supervision does not repeal a written reservation
     // of power. Test it at filing and decision, not again on publication.
     pub(super) fn check_local_decision(&self, id: &OrgId, measure: &Measure) -> io::Result<()> {
-        if measure.protected() && self.meeting_body(id)?.affiliation()
+        if self.requires_supermajority(id, measure) && self.meeting_body(id)?.affiliation()
             .is_some_and(|link| link.terms.grants(SuperiorRight::Charter)) {
             return Err(invalid("本项章程权保留于直接上级"));
         }
@@ -149,7 +149,7 @@ impl InitialWorld {
         Ok(None)
     }
 
-    fn executive_mandate(&self, id: &OrgId) -> bool {
+    pub(super) fn executive_mandate(&self, id: &OrgId) -> bool {
         self.org_registry.office_held_by(id, &self.player) && self.org_registry.office_control(id) > 0
             && self.meeting_body(id).is_ok()
     }
@@ -163,13 +163,19 @@ impl InitialWorld {
         match measure {
             article if article.protected() => parent && row.can_direct(SuperiorRight::Charter)
                 && self.check_business(id, article).is_ok(),
-            Measure::Allocate(_) => {
-                (direct || parent && row.can_direct(SuperiorRight::Finance)
-                    && row.can_direct(SuperiorRight::Intervention))
-                    && self.organization_operating(id.as_str())
+            Measure::Allocate(change) => {
+                // Financial supervision alone is not an operating mandate.
+                // Emergency payroll, supply and disclosure have their own
+                // predicates and never convey general control of the budget.
+                let delegated = parent && row.operating_budget_superior().is_some()
+                    && (!matches!(change, AllocationChange::Stop(key) if key.starts_with("construction:"))
+                        || row.can_direct(SuperiorRight::Property));
+                (direct || delegated) && self.organization_operating(id.as_str())
+                    && self.check_allocation(id.as_str(), change).is_ok()
             }
             Measure::Affiliation { action, .. } => direct && (action.is_intervention()
-                || row.charter().power == Power::Command && !matches!(action, AffiliationAction::Secede)),
+                || row.charter().power == Power::Command && !matches!(action, AffiliationAction::Secede))
+                && self.check_business(id, measure).is_ok(),
             _ => false,
         }
     }

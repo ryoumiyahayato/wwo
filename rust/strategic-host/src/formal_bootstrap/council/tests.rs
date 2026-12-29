@@ -95,7 +95,7 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     assert_eq!(w.faction_trust(&id, 0, 1), 2);
     let saved = serde_json::from_value(w.snapshot())?;
     drop(w);
-    let w = data.restore_native(saved)?;
+    let mut w = data.restore_native(saved)?;
     assert_eq!(w.faction_trust(&id, 0, 1), 2);
     assert!(w.named_people().count() <= count);
     let (actual, authorized) = w.ledger.cash_conservation();
@@ -103,6 +103,32 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     println!("London day {}   player agreements {}   fund {}   decision {:?} / {:?}   cash delta {}",
         w.clock.current_day(), totals.agreements, w.organization_fund(raw).unwrap().cash,
         w.motion(&id, chosen)?.tally, w.motion(&id, alternative)?.tally, actual - authorized);
+
+    // The representative now has the floor alone. When the other faction
+    // moves to repeal after one day, its vote falls on publication day.
+    let current = w.org_registry.live(&id)?.charter().openness;
+    assert_eq!(current.get(), 100);
+    let article = w.propose_organization_measure(&id, 1, Measure::Disclosure(75))?;
+    w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    w.cast_organization_vote(&id, article, Principal::Faction(1), Ballot::Support)?;
+    w.advance_migrated_domains(4 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.motion(&id, article)?.stage, Stage::Approved);
+    assert!(w.propose_organization_measure(&id, 1, Measure::Disclosure(50)).is_err());
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    let repeal = w.file_motion(&id, 0, Measure::Revoke(article))?;
+    assert!(w.requires_supermajority(&id, &w.motion(&id, repeal)?.measure));
+    assert_eq!(w.motion(&id, article)?.decide + 7, w.motion(&id, repeal)?.decide);
+    w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    w.cast_organization_vote(&id, repeal, Principal::Faction(1), Ballot::Support)?;
+    w.advance_migrated_domains(4 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.motion(&id, repeal)?.stage, Stage::Completed);
+    assert_eq!(w.motion(&id, article)?.stage, Stage::Revoked);
+    assert_eq!(w.org_registry.live(&id)?.charter().openness, current);
+    let (actual, authorized) = w.ledger.cash_conservation();
+    assert_eq!(actual, authorized);
+    println!("London day {}   repeal {:?}   publication cancelled   openness {}   cash delta {}",
+        w.clock.current_day(), w.motion(&id, repeal)?.tally, current.get(), actual - authorized);
+    w.validate_councils()?;
     Ok(())
 }
 

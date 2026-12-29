@@ -158,6 +158,15 @@ pub(super) struct ReportingLink {
     intervention_day: Option<i64>,
 }
 
+// Only the last mandate is needed. A transfer of title discards this
+// record. Early saves retained the reason alone and have no reach to restore.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub(super) enum EndedAffiliation {
+    Legacy(AffiliationAction),
+    Recorded { reason: AffiliationAction, previous: ReportingLink },
+}
+
 impl ReportingLink {
     pub(super) fn new(parent: &Org, basis: AffiliationBasis, control: Percent) -> Box<Self> {
         Box::new(Self {
@@ -256,8 +265,16 @@ impl Org {
         self.parent().filter(|_| self.can_direct(SuperiorRight::Command))
     }
 
+    /// Collecting a levy or issuing emergency relief gives no standing
+    /// mandate to start or suspend work in the child's operating budget.
+    pub fn operating_budget_superior(&self) -> Option<&OrgId> {
+        self.commanded_by().filter(|_| self.can_direct(SuperiorRight::Finance))
+    }
+
     pub fn ended_affiliation(&self) -> Option<AffiliationAction> {
-        self.ended_affiliation
+        match self.ended_affiliation.as_deref()? {
+            EndedAffiliation::Legacy(reason) | EndedAffiliation::Recorded { reason, .. } => Some(*reason),
+        }
     }
 
     pub fn supplied_by_parent(&self) -> bool {
@@ -312,8 +329,16 @@ impl Organizations {
     pub(crate) fn attach_affiliation(&mut self, child: &OrgId, parent: &OrgId,
         basis: AffiliationBasis, control: Percent) -> io::Result<()> {
         self.check_affiliation_link(child, parent)?;
-        let link = ReportingLink::new(self.live(parent)?, basis, control);
+        let mut link = ReportingLink::new(self.live(parent)?, basis, control);
         let row = self.row(child);
+        if let Some(EndedAffiliation::Recorded { previous, .. }) = row.ended_affiliation.as_deref() {
+            if previous.parent == *parent && previous.basis == basis {
+                // A renewed legal mandate cannot restore lost practical power
+                // or create an extra intervention. New opposition still counts.
+                link.control = Percent(control.get().min(previous.control.get()));
+                link.intervention_day = previous.intervention_day;
+            }
+        }
         row.affiliation = Some(link);
         row.ended_affiliation = None;
         if basis == AffiliationBasis::Military { row.treasury = Some(parent.clone()); }
@@ -329,8 +354,11 @@ impl Organizations {
     }
 
     pub(crate) fn end_affiliation(&mut self, child: &OrgId, reason: AffiliationAction) {
+        let previous = self.row(child).affiliation.take().expect("validated reporting line");
         self.detach_affiliation(child);
-        self.row(child).ended_affiliation = Some(reason);
+        self.row(child).ended_affiliation = Some(Box::new(EndedAffiliation::Recorded {
+            reason, previous: *previous,
+        }));
     }
 
     /// An external sale replaces any old mandate. Its single authoritative
@@ -374,9 +402,16 @@ impl Organizations {
             return Err(invalid("invalid affiliation review date"));
         }
         for row in self.rows.values() {
-            if row.ended_affiliation.is_some_and(|why| row.parent().is_some() ||
+            if row.ended_affiliation().is_some_and(|why| row.parent().is_some() ||
                 why == AffiliationAction::Establish || why.is_intervention()) {
                 return Err(invalid("invalid former affiliation"));
+            }
+            if let Some(EndedAffiliation::Recorded { previous, .. }) = row.ended_affiliation.as_deref() {
+                if &previous.parent == row.id() || !self.rows.contains_key(previous.parent.as_str())
+                    || previous.control.get() > 100 || previous.willingness.get() > 100
+                    || previous.intervention_day.is_some_and(|d| !(0..=day).contains(&d)) {
+                    return Err(invalid("invalid former reporting line"));
+                }
             }
             if let Owner::Organization(owner) = row.owner() {
                 let mut cursor = self.live(owner)?;
@@ -436,11 +471,15 @@ mod tests {
         let firm = insert(&mut book, "organization:mill", Kind::Enterprise, Some(&govt));
         assert!(book.check_affiliation_link(&unit, &firm).is_err());
         assert!(book.check_affiliation_link(&govt, &firm).is_err());
+        assert_eq!(book.live(&unit).unwrap().operating_budget_superior(), Some(&govt));
         for _ in 0..6 { book.review_affiliation(&unit, 100).unwrap(); }
         let row = book.live(&unit).unwrap();
         let link = row.affiliation().unwrap();
         assert!(link.terms.grants(SuperiorRight::Command));
         assert_eq!(row.commanded_by(), None);
+        assert!(row.can_direct(SuperiorRight::Finance));
+        assert!(row.can_direct(SuperiorRight::Intervention));
+        assert_eq!(row.operating_budget_superior(), None);
         assert_eq!(link.remittable(101), 40);
         for _ in 0..4 { book.review_affiliation(&unit, 100).unwrap(); }
         let row = book.live(&unit).unwrap();
@@ -472,7 +511,19 @@ mod tests {
         book.row(&firm).owner = Owner::Parent { org: group.clone(), control: Percent(90) };
         assert!(book.restore_legacy_affiliations().is_err());
         book.row(&firm).owner = Owner::Organization(group.clone());
+        book.mark_intervention(&firm, 0);
         book.end_affiliation(&firm, AffiliationAction::Release);
-        assert_eq!(book.live(&firm).unwrap().owner(), &Owner::Organization(group));
+        assert_eq!(book.live(&firm).unwrap().owner(), &Owner::Organization(group.clone()));
+        let mut saved = serde_json::to_value(book.live(&firm).unwrap()).unwrap();
+        *book.row(&firm) = serde_json::from_value(saved.clone()).unwrap();
+        book.validate_affiliation_rows(0).unwrap();
+        book.attach_affiliation(&firm, &group, AffiliationBasis::Subsidiary, Percent(100)).unwrap();
+        let renewed = book.live(&firm).unwrap().affiliation().unwrap();
+        assert_eq!(renewed.control, Percent(43));
+        assert_eq!(renewed.intervention_day, Some(0));
+        saved["ended_affiliation"] = serde_json::Value::String("Release".into());
+        *book.row(&firm) = serde_json::from_value(saved).unwrap();
+        book.validate_affiliation_rows(0).unwrap();
+        assert_eq!(book.live(&firm).unwrap().ended_affiliation(), Some(AffiliationAction::Release));
     }
 }

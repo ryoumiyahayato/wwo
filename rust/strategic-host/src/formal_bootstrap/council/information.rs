@@ -43,6 +43,7 @@ impl InitialWorld {
             return if self.org_registry.office_is_acting(id) { "代理负责人" } else { "负责人" };
         }
         if let Some(role) = self.player_organization_role(id.as_str()) { return role.label(); }
+        if self.domiciled_elector(id, &self.player) { return "本地选民"; }
         if self.council_member(id, &self.player) { return "成员"; }
         if self.org_registry.live(id).is_ok_and(|o| o.parent().is_some_and(|p|
             self.org_registry.office_held_by(p, &self.player))) { return "上级负责人"; }
@@ -52,7 +53,7 @@ impl InitialWorld {
     pub fn council_access(&self, id: &OrgId) -> u8 {
         let Ok(row) = self.org_registry.live(id) else { return 0 };
         if self.council_member(id, &self.player) || row.parent().is_some_and(|p|
-            self.org_registry.office_held_by(p, &self.player) && self.org_registry.office_control(p) > 0
+            self.executive_mandate(p)
                 && (row.can_direct(SuperiorRight::Intervention) || row.can_direct(SuperiorRight::Finance)
                     || row.can_direct(SuperiorRight::Charter) || row.can_direct(SuperiorRight::Personnel))) {
             return 100;
@@ -65,13 +66,15 @@ impl InitialWorld {
         let local = self.player_current_place();
         let jurisdiction = local.and_then(|p| self.administrative_opening.places.get(p))
             .and_then(|k| self.administration().get(*k)).and_then(|s| s.controlling_government_org_id.as_deref());
+        let fiscal = local.and_then(|p| self.administrative_opening.places.get(p))
+            .and_then(|k| self.fiscal_district_owner(*k));
         for r in self.org_registry.iter() {
             let id = r.id();
             let raw = id.as_str();
             let take = match filter {
                 Directory::Mine => self.council_member(id, &self.player),
                 Directory::Here => self.organization(raw).is_some_and(|o| self.organization_is_local(o))
-                    || jurisdiction == Some(raw)
+                    || jurisdiction == Some(raw) || fiscal == Some(raw)
                     || (r.kind() == Kind::MilitaryUnit && self.army_at_player_station(raw)),
                 Directory::Public => r.kind().is_government() || matches!(r.kind(), Kind::Department | Kind::TaxOffice),
                 Directory::Commerce => matches!(r.kind(), Kind::Bank | Kind::Enterprise | Kind::Exchange),
@@ -216,6 +219,9 @@ impl InitialWorld {
         let access = self.council_access(id);
         if access < 50 { return vec!["账目只向有权阅览的成员开放".into()]; }
         let mut lines = Vec::new();
+        if !self.organization_operating(raw) {
+            lines.push("经营权已暂停。保留资产和股本登记，原管理人不再代表企业发令或投票。".into());
+        }
         if let Ok(account) = row.account_balance(&self.ledger) {
             let currency = self.organization_currency(raw);
             lines.push(format!("账面 {}    冻结 {}    可用 {}", currency.amount(account.cash),

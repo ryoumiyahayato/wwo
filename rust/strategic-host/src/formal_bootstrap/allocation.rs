@@ -8,6 +8,7 @@ use std::{collections::BTreeMap, io};
 mod batch;
 mod demand;
 mod execution;
+mod history;
 mod municipal;
 mod paper;
 mod projects;
@@ -109,6 +110,11 @@ pub(crate) struct AllocationBook {
     // Explicit starts carry durable serials. Routine reviews overwrite only
     // the latest observation for that recurring expense, never this result.
     results: BTreeMap<u64, ResultRow>,
+    // Serial numbers are never reused, including after the journal is trimmed.
+    #[serde(default,skip_serializing_if = "history::none_removed")]
+    removed: u64,
+    #[serde(skip)]
+    index: std::sync::OnceLock<history::ExecutionIndex>,
     #[serde(default,skip_serializing_if = "Vec::is_empty")]
     cancelled_works: Vec<municipal::CancelledWorks>,
 }

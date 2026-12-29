@@ -158,7 +158,7 @@ pub struct Org {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     affiliation: Option<Box<ReportingLink>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    ended_affiliation: Option<AffiliationAction>,
+    ended_affiliation: Option<Box<EndedAffiliation>>,
     // Retain the public owner even if the reporting link breaks.
     treasury: Option<OrgId>,
     status: Status,

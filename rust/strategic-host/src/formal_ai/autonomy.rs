@@ -174,9 +174,7 @@ impl InitialWorld {
         if self.discretionary_cash(owner) <= 0 || self.fiscal_standing(owner).is_some_and(|s| s.under_pressure) {
             return Ok(());
         }
-        let Some(actor) = self.government_cabinet(owner).and_then(|cabinet|
-            cabinet.members().find(|person| self.serves_government(owner, person) && *person != self.player)
-        ).map(str::to_owned) else { return Ok(()); };
+        if !self.autonomous_mineral_authority(owner) { return Ok(()); }
         let mut candidates: Vec<_> = districts.iter().copied().flat_map(|district|
             self.minerals().district(district.index() as u16).filter_map(move |(good, mine)| {
                 let total = mine.shallow_total_milli();
@@ -204,9 +202,9 @@ impl InitialWorld {
         candidates.sort_unstable();
         for (_, district, good, target) in candidates.into_iter().take(4) {
             let stage = if let Some(capacity) = target {
-                self.invest_mineral_mine_as(owner, &actor, district, good, Some(capacity))
+                self.invest_mineral_mine_as(owner, owner, district, good, Some(capacity))
             } else {
-                self.dispatch_mineral_survey_as(owner, &actor, district, good, MineralSurveyKind::Deep)
+                self.dispatch_mineral_survey_as(owner, owner, district, good, MineralSurveyKind::Deep)
             };
             match stage {
                 Ok(_) => break,

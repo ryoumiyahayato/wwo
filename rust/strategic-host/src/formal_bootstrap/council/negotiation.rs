@@ -100,13 +100,13 @@ impl InitialWorld {
                 self.draft_date(id, slot, measure)?;
                 let faction_interest = self.issue_preference(row, &Principal::Faction(slot), measure);
                 if faction_interest <= -25 { return Err(invalid("与该派核心利益冲突，拒绝代提")); }
-                (if measure.protected() { 40. } else { 29. }, "派系提出议案", faction_interest)
+                (if self.requires_supermajority(id, measure) { 40. } else { 29. }, "派系提出议案", faction_interest)
             }
             Request::Endorsement(n) => {
                 let proposal = self.motion(id, *n)?;
                 let attitude = self.preference(row, &terms.counterpart, proposal.sponsor, &proposal.measure);
                 if attitude <= -25 { return Err(invalid("交涉对象拒绝放弃其立场")); }
-                (if proposal.measure.protected() { 50. } else { 34. }, "承诺本案支持票", attitude)
+                (if self.requires_supermajority(id, &proposal.measure) { 50. } else { 34. }, "承诺本案支持票", attitude)
             }
         };
         let mut scale = Balance::new();

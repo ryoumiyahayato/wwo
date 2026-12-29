@@ -50,7 +50,7 @@ impl InitialWorld {
 
     fn follow_decision(&mut self, id: &OrgId, n: u64, day: i64) -> io::Result<()> {
         let m = self.motion(id, n)?;
-        if !m.stage.binding() || m.decide >= day { return Ok(()); }
+        if !m.stage.binding() || m.decide > day { return Ok(()); }
         let raw = id.as_str();
         if let (Some(serial), Measure::Allocate(AllocationChange::Start(item))) = (m.project, &m.measure) {
             // A live order can outlast the mandate to *start*. Never free its
@@ -69,7 +69,8 @@ impl InitialWorld {
         if self.org_registry.live(id).is_err() || self.political_successor(raw).is_some() || self.civic_retired(raw) {
             return self.close_motion(id, n, Stage::Failed, "实施主体已撤销或合并");
         }
-        let wait = if m.measure.protected() { 7 } else { 1 };
+        let wait = if matches!(m.measure, Measure::Revoke(_)) { 0 }
+            else if m.measure.protected() { 7 } else { 1 };
         let due = m.decide + wait;
         let deadline = m.deadline;
         let measure = m.measure.clone();
@@ -130,6 +131,15 @@ impl InitialWorld {
             });
             batch.sort_unstable();
             self.resolve_batch(id, &batch)?;
+            // A lawful repeal takes effect at the vote, before publication of
+            // the prior decision. Contract checks in implement_measure still
+            // protect every paid or dispatched lot.
+            for n in batch {
+                let m = self.motion(id, n)?;
+                if m.stage.binding() && matches!(m.measure, Measure::Revoke(_)) {
+                    run.push((false, n));
+                }
+            }
         }
         // A duly passed repeal takes precedence over a still pending commission.
         run.sort_unstable();

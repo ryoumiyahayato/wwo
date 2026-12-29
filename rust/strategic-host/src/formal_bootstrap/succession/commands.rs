@@ -23,6 +23,7 @@ impl InitialWorld {
         }
         if let Some(parent) = row.parent() {
             return row.can_direct(SuperiorRight::Personnel)
+                && self.organization_operating(parent.as_str())
                 && !self.org_registry.office_is_acting(parent)
                 && self.org_registry.office_held_by(parent, &self.player)
                 && self.org_registry.office_control(parent) > 0;

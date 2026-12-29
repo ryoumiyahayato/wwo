@@ -83,8 +83,15 @@ fn funded_founding_and_admission_use_only_signed_local_accounts() {
     assert!(world.leave_civic_chapter(&id, "person:unknown").is_err());
     world.leave_civic_chapter(&id, &first).unwrap();
     assert_eq!(world.organization_members(&id).len(), 1);
-    assert_ne!(world.civic_leader(&id), Some(first.as_str()));
+    assert_eq!(world.civic_leader(&id), None);
+    let remaining = world.civic_chapter(&id).unwrap().members.first().unwrap().clone();
+    assert_eq!(world.effective_organization_role(&id, &remaining), Some(OrganizationRole::Member));
+    assert!(world.post_organization_payment("contact", &id, &remaining, 1, FundPayment::Service { enterprise: SHOP }).is_err());
     assert!(world.post_organization_payment("former", &id, &first, 2, FundPayment::Dues).is_err());
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_offices().unwrap();
+    assert_eq!(world.civic_leader(&id), Some(remaining.as_str()));
+    world.validate_offices().unwrap();
 }
 
 #[test]

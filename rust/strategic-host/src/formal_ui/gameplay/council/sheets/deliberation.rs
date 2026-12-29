@@ -75,6 +75,14 @@ impl Sheet {
         self.fact("日程", format!("起草 {} 日   审议 {} 日   决定 {} 日", m.opened, m.opened + 2, m.decide));
         self.note(m.note.clone());
         if m.stage.open() {
+            let majority = if w.requires_supermajority(id, &m.measure) {
+                "支持须达全部票权的三分之二"
+            } else { "至少半数出席，支持须超过反对" };
+            self.text(format!("{majority}。弃权计入出席，中立不出席。有权主体主动否决可阻止通过。"));
+            if let Measure::Revoke(prior) = &m.measure {
+                self.note("撤销案通过即生效。其间原案照常执行，已支付和在途的合同仍须结算。");
+                self.button("查看原决定", Choice::Detail(Page::Motion(*prior)));
+            }
             self.button("查看表决主体及份额", Choice::Detail(Page::Weights(m.basis)));
             for stance in &m.stances {
                 self.fact(w.principal_name(id, &stance.principal), stance.ballot.label());
@@ -86,7 +94,8 @@ impl Sheet {
                     self.section(format!("{}  ·  权重 {weight}", w.principal_name(id, &person)));
                     let options = Ballot::ALL.into_iter().map(|v| {
                         let selected = m.stances.iter().any(|s| s.principal == person && s.ballot == v);
-                        let allowed = v != Ballot::Veto || w.has_veto(id,m,&person);
+                        let promised = m.stances.iter().any(|s| s.principal == person && s.agreement);
+                        let allowed = !promised && (v != Ballot::Veto || w.has_veto(id,m,&person));
                         let choice = if allowed && !selected {
                             detail(Page::Confirm(Decision::Vote(n,person.clone(),v)))
                         } else { None };
@@ -95,11 +104,19 @@ impl Sheet {
                     self.options(options);
                 }
                 if w.council_member(id,&w.player().id) {
-                    let slot = w.participation(id,&w.player().id).support.unwrap_or(m.sponsor);
+                    let current = w.participation(id,&w.player().id).support;
+                    let preferred = current.unwrap_or(m.sponsor);
                     let request = Request::Endorsement(n);
-                    if let Some(partner) = w.council_partners(id,slot,&request).into_iter().next() {
+                    let count = w.organization_registry().get(id).map_or(0, |r| r.factions().len());
+                    // A representative might already control every voice of
+                    // their own faction. Other authorized parties can still negotiate.
+                    let first = std::iter::once(preferred).chain((0..count).filter(|&s| s != preferred))
+                        .find_map(|slot| w.council_partners(id,slot,&request).into_iter().next()
+                            .map(|partner| (slot, partner)));
+                    if let Some((slot, partner)) = first {
                         self.button("协商支持票",Choice::Detail(Page::Talk(Negotiation {
-                            counterpart: partner, faction: slot, request, days: 28, dues: 0
+                            counterpart: partner, faction: slot, request,
+                            days: if current == Some(slot) { 28 } else { 0 }, dues: 0
                         })));
                     }
                 }

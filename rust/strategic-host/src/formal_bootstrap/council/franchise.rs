@@ -7,10 +7,39 @@ impl Power {
 }
 
 impl InitialWorld {
+    /// In self-governing territories the electorate is derived from the
+    /// population register. A traveller, a taxpayer elsewhere in the empire
+    /// or a resident of an occupied district cannot acquire a local mandate.
+    pub fn domiciled_elector(&self, id: &OrgId, person: &str) -> bool {
+        use super::super::organization_registration::GovernmentStatus;
+        let Some((subject, _)) = self.fiscal_subject(id.as_str()) else { return false };
+        if subject.status != GovernmentStatus::Dominion { return false; }
+        let Some(home) = self.person_home(person) else { return false };
+        let Some(district) = self.administrative_opening.places.get(home) else { return false };
+        self.fiscal_district_owner(*district) == Some(id.as_str())
+            && self.person_age_years(person).is_ok_and(|n| n >= 18)
+    }
+
+    /// Only existing delegates are listed on a local ballot. The electorate
+    /// stays aggregate until a named character has actually obtained a seat.
+    pub(in crate::formal_bootstrap) fn local_delegates(&self, row: &Org) -> Vec<Principal> {
+        if row.kind() != Kind::Department || row.charter().succession != Succession::Election {
+            return Vec::new();
+        }
+        let id = row.id();
+        let Some(body) = self.org_registry.councils.sessions.get(id) else { return Vec::new() };
+        body.participation.iter().filter_map(|(actor, p)| {
+            let slot = p.joined?;
+            (self.domiciled_elector(id, actor) && self.represents_faction(id, slot, actor))
+                .then(|| Principal::Person(actor.clone()))
+        }).collect()
+    }
+
     pub fn council_member(&self, id: &OrgId, person: &str) -> bool {
         let raw = id.as_str();
         self.population.unit_for_person(person).is_some() && (
             self.org_registry.office_held_by(id, person)
+            || self.domiciled_elector(id, person)
             || self.effective_organization_role(raw, person).is_some()
             || self.serves_government(raw, person)
             || self.service.serving_in(raw) == Some(person)
@@ -262,6 +291,13 @@ impl InitialWorld {
         }
     }
 
+    // The shareholder retains its registered weight in the denominator.
+    // No former manager or automatic delegate can exercise a suspended title.
+    pub(super) fn vote_suspended(&self, principal: &Principal) -> bool {
+        matches!(principal, Principal::Organization(org)
+            if self.meeting_body(org).is_err() || self.org_registry.office_control(org) == 0)
+    }
+
     pub(super) fn authorized_voice(&self, id: &OrgId, basis: Power, principal: &Principal, actor: &str) -> bool {
         if self.population.unit_for_person(actor).is_none() { return false; }
         match principal {
@@ -277,8 +313,7 @@ impl InitialWorld {
                     && self.org_registry.office_holder(id).as_ref() == Some(principal),
             },
             Principal::Organization(org) => self.org_registry.office_held_by(org, actor)
-                && self.org_registry.office_control(org) > 0
-                && self.meeting_body(org).is_ok(),
+                && !self.vote_suspended(principal),
         }
     }
 }

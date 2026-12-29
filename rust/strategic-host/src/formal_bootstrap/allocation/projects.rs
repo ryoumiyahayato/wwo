@@ -306,9 +306,16 @@ impl InitialWorld {
             }
             if manual && target != Satisfaction::Full { detail.push_str(" · 玩家限定"); }
             if let Some(record)=book.current(org,&p.key) {
+                let serial = policy.unwrap().serial;
+                detail.push_str(&format!(" · #{serial} 第 {} 日立项，{}",record.day,record.phase.label()));
                 if let Some(note)=record.note.as_ref() {detail.push_str(&format!(" · {note}"));}
                 if let Some(n)=record.remaining.filter(|_|record.phase.active()) {
                     detail.push_str(&format!(" · 本批尚需 {n} {}",last.map_or("",|r|r.unit.as_str())));
+                }
+                for old in book.recent_results(serial) {
+                    let r=&book.results[old];
+                    detail.push_str(&format!(" · #{old} {}",r.phase.label()));
+                    if let Some(note)=r.note.as_ref() {detail.push_str(&format!("（{note}）"));}
                 }
             }
             let phase = p.external.or_else(|| stopped.then_some(AllocationPhase::Terminated))

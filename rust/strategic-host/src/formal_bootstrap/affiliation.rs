@@ -128,6 +128,18 @@ impl InitialWorld {
             self.org_registry.set_parent_control(&id, Percent::default())?;
             self.org_registry.withdraw_superior_office(&id, day);
         }
+        // A member firm can hold a chamber office independently of any
+        // reporting line. Revoke its mandate in the same filing settlement,
+        // before a save or a further instruction can use the suspended firm.
+        let chambers: Vec<_> = self.org_registry.offices.0.iter().filter_map(|(id, office)| {
+            let affected = office.incumbent.iter().chain(&office.acting).chain(&office.designated)
+                .any(|holder| matches!(holder, crate::org_core::Principal::Organization(firm)
+                    if estates.contains(firm.as_str())));
+            (affected && self.chamber(id.as_str()).is_some()).then(|| id.clone())
+        }).collect();
+        for id in chambers {
+            self.release_departed_officers(id.as_str());
+        }
         Ok(())
     }
 
@@ -720,11 +732,25 @@ mod tests {
         let before = world.ledger.cash_conservation();
         world.validate_affiliations()?;
         assert!(world.check_affiliation_decision(railway, state, Withdraw).is_err());
+        let line = OrgId::new(railway)?;
+        world.org_registry.set_parent_control(&line, Percent::new(23)?)?;
+        world.org_registry.mark_intervention(&line, world.clock.current_day());
         world.apply_affiliation_decision(state, railway, Release)?;
         assert!(world.check_affiliation_decision(other, railway, Establish).is_err());
         assert_eq!(world.org_registry.reporting_row(railway).unwrap().treasury().unwrap().as_str(), state);
         world.apply_affiliation_decision(state, railway, Establish)?;
+        let renewed = world.org_registry.live(&line)?.affiliation().unwrap();
+        assert_eq!(renewed.control.get(), 23);
+        assert_eq!(renewed.intervention_day, Some(world.clock.current_day()));
+        assert!(!renewed.can_direct(SuperiorRight::Personnel));
         assert!(world.check_affiliation_decision(state, railway, Establish).is_err());
+        world.org_registry.set_parent_control(&line, Percent::default())?;
+        world.apply_affiliation_decision(railway, state, Secede)?;
+        world.apply_affiliation_decision(state, railway, Establish)?;
+        let nominal = world.org_registry.live(&line)?;
+        assert_eq!(nominal.parent().unwrap().as_str(), state);
+        assert_eq!(nominal.affiliation().unwrap().control.get(), 0);
+        assert!(!nominal.can_direct(SuperiorRight::Finance));
         let (subject, parent) = world.org_registry.iter().find_map(|row| {
             (row.affiliation()?.terms.basis == AffiliationBasis::HomeRule)
                 .then(|| (row.id().clone(), row.parent().unwrap().clone()))

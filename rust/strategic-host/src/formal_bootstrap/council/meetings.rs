@@ -62,12 +62,20 @@ impl InitialWorld {
             self.authorized_voice(id, basis, p, &self.player)).collect()
     }
 
+    /// A repeal inherits the franchise, quorum and veto of the decision under
+    /// review. It cannot amend the original text or authorize a replacement.
+    pub fn requires_supermajority(&self, id: &OrgId, measure: &Measure) -> bool {
+        measure.protected() || matches!(measure, Measure::Revoke(n)
+            if self.motion(id, *n).is_ok_and(|prior| prior.measure.protected()))
+    }
+
     pub fn has_veto(&self, id: &OrgId, proposal: &Motion, principal: &Principal) -> bool {
+        if self.vote_suspended(principal) { return false; }
         let voters = self.constituency(id, proposal.basis);
         let Some((_, n)) = voters.iter().find(|(p, _)| p == principal) else { return false };
         match proposal.basis {
             Power::Command => self.org_registry.office_holder(id).as_ref() == Some(principal),
-            Power::Capital => proposal.measure.protected()
+            Power::Capital => self.requires_supermajority(id, &proposal.measure)
                 && u128::from(*n) * 3 > voters.iter().map(|(_, n)| u128::from(*n)).sum::<u128>(),
             Power::Members => false,
         }
@@ -82,6 +90,7 @@ impl InitialWorld {
         if !self.constituency(id, m.basis).iter().any(|(p, _)| p == principal) {
             return Err(invalid("本事项无对应表决权"));
         }
+        if self.vote_suspended(principal) { return Err(invalid("出资组织暂时无法行使票权")); }
         if vote == Ballot::Veto && !self.has_veto(id, m, principal) {
             return Err(invalid("没有本事项的主动否决权"));
         }
@@ -170,6 +179,7 @@ impl InitialWorld {
     }
 
     fn vote_for_batch(&self, row: &Org, voter: &Principal, choices: &[&Motion]) -> Vec<Ballot> {
+        if self.vote_suspended(voter) { return vec![Ballot::Neutral; choices.len()]; }
         let mut votes = Vec::with_capacity(choices.len());
         let mut preferred: Option<(usize, i32)> = None;
         let mut committed = false;
@@ -222,9 +232,8 @@ impl InitialWorld {
             self.measure_basis(id, &m.measure).ok() == Some(m.basis)
                 && self.check_local_decision(id, &m.measure).is_ok()
         }).collect();
-        let required: Vec<_> = choices.iter().map(|m| m.measure.protected()
-            || matches!(m.measure, Measure::Revoke(n) if self.motion(id, n).is_ok_and(|a| a.measure.protected())))
-            .collect();
+        let required: Vec<_> = choices.iter()
+            .map(|m| self.requires_supermajority(id, &m.measure)).collect();
         let best = tallies.iter().enumerate().filter(|(i, t)| valid[*i] && t.carried(required[*i]))
             .map(|(_, t)| t.support).max();
         let ties = best.is_some_and(|w| tallies.iter().enumerate()

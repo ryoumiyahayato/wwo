@@ -124,6 +124,7 @@ fn a_delegating_head_keeps_a_cabinet_vote_but_cannot_issue_war_orders() {
     let mut w = WorldBootstrap::load().unwrap().create_sovereign("german_empire").unwrap();
     let id = OrgId::new("organization:gov_german_empire").unwrap();
     assert!(w.player_commands_government(id.as_str()));
+    assert!(!w.autonomous_mineral_authority(id.as_str()));
     let delegate = w.office_options(&id).into_iter()
         .find(|o| matches!(o, OfficeCommand::Delegate(Principal::Person(_)))).unwrap();
     let order = DiplomaticOrder {
@@ -134,10 +135,12 @@ fn a_delegating_head_keeps_a_cabinet_vote_but_cannot_issue_war_orders() {
     w.issue_office_command(&id, delegate).unwrap();
     assert!(w.serves_government(id.as_str(), &w.player));
     assert!(!w.player_commands_government(id.as_str()));
+    assert!(w.autonomous_mineral_authority(id.as_str()));
     assert!(w.apply_player_diplomatic_order(order.clone()).is_err());
     assert_eq!(w.next_diplomatic_order_id(), order.id);
     w.issue_office_command(&id, OfficeCommand::Resume).unwrap();
     assert!(w.player_commands_government(id.as_str()));
+    assert!(!w.autonomous_mineral_authority(id.as_str()));
     w.validate_governance().unwrap();
     w.validate_offices().unwrap();
 }
