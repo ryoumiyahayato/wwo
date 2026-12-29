@@ -129,6 +129,8 @@ struct PublishedMap {
     mode: Mode,
     planning: bool,
     routes_projected: bool,
+    #[cfg(windows)]
+    supply_session: Option<u64>,
     vehicles: overlay::Mesh,
     vehicle_models: Vec<landmarks::VisibleModel>,
     vehicle_selection: Option<transport_ui::ObjectId>,
@@ -1564,9 +1566,18 @@ impl Host {
         let show_routes = self.mode.route_overlay() || planning_transport;
         let routes = transport_world.filter(|_| show_routes);
         let on_map = !loading && !self.in_lobby() && !self.hud.menu.modal() && self.native_session_active();
+        let military_supply=on_map && self.mode==Mode::Military && !planning_transport;
+        #[cfg(windows)]
+        let borrowed_supply=self.published_map.as_ref()
+            .filter(|_|military_supply && self.published_scope_matches(false))
+            .and_then(|map|self.config.native.as_ref()?.borrowed_supply(&self.state,map.supply_session?))
+            .filter(|r|r.topology==self.published_military_grid_topology);
+        #[cfg(not(windows))]
+        let borrowed_supply=None;
         let camera_changed=!self.published_projection_matches(planning_transport);
         if !on_map || !self.published_scope_matches(planning_transport)
-            || (camera_changed && !self.published_map.as_ref().is_some_and(|map|map.cargo_date.is_some())) {
+            || (camera_changed && borrowed_supply.is_none()
+                && !self.published_map.as_ref().is_some_and(|map|map.cargo_date.is_some())) {
             self.published_map=None;
         } else if camera_changed {
             // Keep only the publication and the identity of an authorised
@@ -1584,6 +1595,8 @@ impl Host {
         if transport_world.is_some() && self.published_map.is_none() {
             self.published_map=Some(PublishedMap { camera:self.camera.clone(), size:self.size, mode:self.mode,
                 vehicle_models:Vec::new(), vehicle_selection:None, cargo:false, cargo_date:None, routes_projected:false,
+                #[cfg(windows)]
+                supply_session:None,
                 viewer:self.state.session.as_ref().map(|s| (s.player.clone(), s.observer)),
                 planning:planning_transport, vehicles:Default::default(), staff:None });
         }
@@ -1618,11 +1631,25 @@ impl Host {
             }
         }
         let routes_start=crate::map_timing::timer();
+        let ground_routes=self.renderer.as_ref().is_some_and(Renderer::has_cold_scene) && self.trial.road_layer==0;
         if let Some(world)=routes {
             let route_mode = if planning_transport { Mode::Political } else { self.mode };
             self.transport_scene.as_mut().unwrap().update_map(&self.camera,self.size,&date,route_mode,world,
-                self.transport_selection.as_ref(), transport_route, planning_transport, self.renderer.as_ref().is_some_and(Renderer::has_cold_scene) && self.trial.road_layer==0)?;
-            if let Some(map)=&mut self.published_map {map.routes_projected=true;}
+                self.transport_selection.as_ref(), transport_route, planning_transport, ground_routes)?;
+            if let Some(map)=&mut self.published_map {
+                map.routes_projected=true;
+                #[cfg(windows)]
+                {map.supply_session=self.config.native.as_ref().filter(|_|military_supply).map(|n|n.revision);}
+            }
+        } else if military_supply {
+            // Even an unchanged camera must drop ink from another revision.
+            if let Some(map)=&mut self.published_map {
+                map.routes_projected=match (borrowed_supply,self.transport_scene.as_mut()) {
+                    (Some(revision),Some(scene)) =>
+                        scene.reproject_supply(&self.camera,self.size,&date,revision,ground_routes)?,
+                    _ => false,
+                };
+            }
         }
         // The performance HUD is available in ordinary play. Only an
         // observer session may request the global logistics projection.

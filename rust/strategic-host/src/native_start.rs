@@ -46,6 +46,7 @@ pub struct NativeSession {
     world: Option<InitialWorld>,
     closing: Option<DaySettlement>,
     borrowed_sites: Option<(u64, StaffSiteIndex)>,
+    borrowed_supply: Option<BorrowedSupply>,
     pending_view: Option<std::sync::mpsc::Receiver<TickView>>,
     pub(crate) published_battle: Option<crate::battle_view::PublishedBattle>,
     save_after_step: bool,
@@ -76,6 +77,28 @@ pub struct NativeSession {
     oral_work_feedback: Option<OralWorkFeedback>,
     work_revision: u64,
     session_view_dirty: bool,
+}
+
+// Capture the state actually handed to the worker, before it can advance.
+// Route geometry and the verified display attributes remain in TransportScene.
+struct BorrowedSupply {
+    session: u64,
+    player: Option<String>,
+    date: Date,
+    minute: u64,
+    revision: crate::transport_scene::SupplyRevision,
+}
+
+impl BorrowedSupply {
+    fn capture(world:&InitialWorld, session:u64, observer:bool) -> Option<Self> {
+        let date=world.clock().current_date();
+        Some(Self {
+            session, player:(!observer).then(||world.player().id.clone()),
+            date:Date::new(i32::try_from(date.year).ok()?,date.month,date.day),
+            minute:u64::try_from(world.clock().snapshot().total_minutes).ok()?,
+            revision:crate::transport_scene::SupplyRevision::read(world),
+        })
+    }
 }
 
 // These are selection and display inputs. The world is never cloned.
@@ -176,6 +199,18 @@ impl NativeSession {
         (self.closing.is_some() && self.world.is_none() && *session == self.revision).then_some(sites)
     }
 
+    pub(crate) fn borrowed_supply(&self, state:&State, published_session:u64)
+        -> Option<crate::transport_scene::SupplyRevision> {
+        let borrowed=self.borrowed_supply.as_ref()?;
+        let viewer=state.session.as_ref()?;
+        (self.closing.is_some() && self.world.is_none()
+            && published_session==self.revision && borrowed.session==self.revision
+            && borrowed.date==state.date && borrowed.minute==viewer.total_minutes
+            && self.observer==viewer.observer
+            && borrowed.player.as_ref()==(!viewer.observer).then_some(&viewer.player))
+            .then_some(borrowed.revision)
+    }
+
     pub fn prepare_opening_map(&self) -> io::Result<std::thread::JoinHandle<io::Result<Box<OpeningMap>>>> {
         let bootstrap = self.bootstrap.clone();
         std::thread::Builder::new().name("opening-map".into()).spawn(move || {
@@ -207,8 +242,10 @@ impl NativeSession {
     pub fn read_panel(&mut self, read: impl FnOnce(&InitialWorld) + Send + 'static) -> io::Result<()> {
         let wake = self.world_waker();
         let sites = self.world.as_ref().and_then(InitialWorld::cached_staff_sites);
+        let supply = self.world.as_ref().and_then(|w|BorrowedSupply::capture(w,self.revision,self.observer));
         self.closing = Some(DaySettlement::read_and_wake(&mut self.world, read, wake)?);
         self.borrowed_sites = sites.map(|sites| (self.revision, sites));
+        self.borrowed_supply = supply;
         Ok(())
     }
 
@@ -264,7 +301,7 @@ impl NativeSession {
     fn from_bootstrap(bootstrap: impl Into<std::sync::Arc<WorldBootstrap>>, save_dir: PathBuf,
                       preferences: PathBuf, lock: impl Into<std::sync::Arc<File>>) -> Self {
         Self {
-            world_events: None, closes_day: false,
+            world_events: None, closes_day: false, borrowed_supply: None,
             bootstrap: bootstrap.into(), world: None, closing: None, borrowed_sites: None, pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
@@ -295,6 +332,7 @@ impl NativeSession {
         self.pending_view = None;
         self.published_battle = None;
         self.borrowed_sites = None;
+        self.borrowed_supply = None;
         self.world = Some(world);
         self.observer = false;
         self.revision += 1;
@@ -524,6 +562,7 @@ impl NativeSession {
         // A completed reply may already own an entire world. Destructors
         // for the map and ledger must not run inside the close callback.
         self.published_battle = None;
+        self.borrowed_supply = None;
         let retired = (self.world.take().map(Box::new), self.closing.take(), self.pending_view.take(),
             self.borrowed_sites.take());
         let _ = std::thread::Builder::new().name("wwo-retire".into()).spawn(move || drop(retired));
@@ -675,6 +714,7 @@ impl NativeSession {
             if matches!(ready, Ok(false)) { return Ok(false); }
             self.closing = None;
             self.borrowed_sites = None;
+            self.borrowed_supply = None;
             self.published_battle = None;
             let pending = self.pending_view.take();
             let save = std::mem::take(&mut self.save_after_step);
@@ -739,6 +779,7 @@ impl NativeSession {
                 crate::battle_view::PublishedBattle::capture(world)
             } else { None };
             let sites = world.cached_staff_sites();
+            let supply = BorrowedSupply::capture(world,self.revision,self.observer);
             let advance = move |world: &mut InitialWorld| {
                 if battle {
                     world.advance_active_land_battle(steps, terrain.as_ref().map(|(cell, t)| (*cell, t.as_ref())), controls)
@@ -778,6 +819,7 @@ impl NativeSession {
                     self.closes_day = closes;
                     self.closing = Some(job);
                     self.borrowed_sites = sites.map(|sites| (self.revision, sites));
+                    self.borrowed_supply = supply;
                     self.pending_view = Some(rx);
                     self.published_battle = published;
                 }

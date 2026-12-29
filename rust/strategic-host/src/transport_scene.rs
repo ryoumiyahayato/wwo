@@ -159,6 +159,48 @@ impl SeaGeometry {
 // never the old world's availability, selection, movement or view state.
 pub(crate) struct GroundRails(Vec<(String, Arc<Path>)>);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SupplyRevision {
+    pub(crate) topology: wwo_map_lab::military_grid::GridTopology,
+    geometry: u64,
+    availability: u64,
+}
+
+impl SupplyRevision {
+    pub(crate) fn read(world: &InitialWorld) -> Self {
+        Self { topology: world.military_grid_topology(), geometry: world.network_geometry_revision(),
+            availability: world.transport().availability_revision() }
+    }
+}
+
+// Military supply uses a subset of the existing transport geometry. These
+// are the only segment attributes its strokes and terminal diamonds need.
+#[derive(Clone, Copy)]
+struct LinkInk {
+    mode: TransportMode,
+    direct: bool,
+    status: Option<[u8; 4]>,
+}
+
+impl LinkInk {
+    fn read(network: &TransportNetwork, id: &str, date: &str) -> Option<Self> {
+        let edge = network.segment(id)?;
+        let evidence = network.evidence(id).filter(|e| e.applies_on(date))?;
+        let access = network.availability(id)?;
+        let status = if !access.open || access.capacity_units == 0 { Some(BLOCKED) }
+            else if access.capacity_units < edge.profile.capacity_units { Some(RESTRICTED) }
+            else { None };
+        Some(Self { mode:edge.mode, direct:evidence.layer != NetworkLayer::Domestic, status })
+    }
+}
+
+struct SupplyInk {
+    revision: SupplyRevision,
+    date: String,
+    // An unavailable record is not evidence of an open corridor.
+    segments: BTreeMap<String, Option<LinkInk>>,
+}
+
 pub struct TransportScene {
     backbone: BTreeMap<String, Arc<Path>>,
     schematic: BTreeMap<String, Path>,
@@ -168,7 +210,7 @@ pub struct TransportScene {
     sea: BTreeMap<String, SeaGeometry>,
     regions: Vec<Region>,
     incident: BTreeMap<String, Vec<String>>,
-    supply_segments: Option<BTreeSet<String>>,
+    supply: Option<SupplyInk>,
     terminals: Vec<Terminal>,
     terminal_cells: Vec<Vec<usize>>,
     opening_dates: Vec<String>,
@@ -635,7 +677,7 @@ impl TransportScene {
             terminals,
             terminal_cells,
             incident,
-            supply_segments: None,
+            supply: None,
             // Prepare the fixed embedded corridors once per network. Only the
             // derived paths survive construction, never the parsed catalogues.
             regions: SHARDS
@@ -662,6 +704,43 @@ impl TransportScene {
         })
     }
 
+    fn refresh_supply(&mut self, world: &InitialWorld, date: &str) {
+        let revision = SupplyRevision::read(world);
+        let network = world.transport();
+        if let Some(previous) = self.supply.as_mut().filter(|previous|
+            previous.revision.topology == revision.topology)
+        {
+            if previous.revision == revision && previous.date == date { return; }
+            let epoch = |day: &str| self.opening_dates.partition_point(|start| start.as_str() <= day);
+            if previous.revision != revision || epoch(&previous.date) != epoch(date) {
+                // Capacity projects can change the geometry revision without
+                // changing the fixed set of resolved supply endpoints.
+                for (id, ink) in &mut previous.segments {
+                    *ink = LinkInk::read(network,id,date);
+                }
+                self.previous_view = None;
+            }
+            previous.revision = revision;
+            previous.date = date.to_owned();
+        } else {
+            let segments = world.military_supply_segments().into_iter().map(|id| {
+                let ink = LinkInk::read(network,&id,date);
+                (id, ink)
+            }).collect();
+            self.supply = Some(SupplyInk { revision, date:date.to_owned(), segments });
+            self.previous_view = None;
+        }
+    }
+
+    pub(crate) fn reproject_supply(&mut self, camera:&Camera, size:[u32;2], date:&str,
+        revision:SupplyRevision, ground_routes:bool) -> io::Result<bool> {
+        if !self.supply.as_ref().is_some_and(|s|s.revision==revision && s.date==date) {
+            return Ok(false);
+        }
+        self.project_map(camera,size,date,Mode::Military,None,None,None,false,ground_routes)?;
+        Ok(true)
+    }
+
     pub fn update_map(
         &mut self,
         camera: &Camera,
@@ -674,8 +753,21 @@ impl TransportScene {
         picking: bool,
         ground_routes: bool,
     ) -> io::Result<()> {
-        let network = world.transport();
+        if mode == Mode::Military { self.refresh_supply(world,date); }
+        self.project_map(camera,size,date,mode,Some(world),selection,selected_route,picking,ground_routes)
+    }
+
+    fn project_map(&mut self, camera:&Camera, size:[u32;2], date:&str, mode:Mode,
+        world:Option<&InitialWorld>, selection:Option<&ObjectId>, selected_route:Option<&Route>,
+        picking:bool, ground_routes:bool) -> io::Result<()> {
         let military = mode == Mode::Military;
+        let network = world.map(|w| w.transport());
+        let supply = self.supply.as_ref().filter(|_|military);
+        let availability = match (supply,network) {
+            (Some(s),_) => s.revision.availability,
+            (_,Some(net)) => net.availability_revision(),
+            _ => return Err(io::Error::other("缺少已发布的补给线路")),
+        };
         let selected_route = selected_route.filter(|_| !military);
         let selection = selection.filter(|_| !military);
         let selected_leg_ids = || {
@@ -683,7 +775,7 @@ impl TransportScene {
                 .flat_map(|route| route.legs.iter().map(|leg| leg.segment_id.as_str()))
         };
         let vehicle = match selection {
-            Some(ObjectId::Vehicle { reservation, .. }) => world.transport_vehicle(*reservation),
+            Some(ObjectId::Vehicle { reservation, .. }) => world.and_then(|w| w.transport_vehicle(*reservation)),
             _ => None,
         };
         let view = MapView {
@@ -695,7 +787,7 @@ impl TransportScene {
             picking,
             ground_routes,
             date: date.to_owned(),
-            availability: network.availability_revision(),
+            availability,
             vehicle_segment: vehicle.as_ref().map(|vehicle| vehicle.segment_id.to_owned()),
         };
         // Keep the projected routes on ordinary midnights. Rebuild on a
@@ -706,10 +798,10 @@ impl TransportScene {
             if old != date && epoch(old) == epoch(date)
                 && self.regions.iter().filter_map(|region| region.geometry.as_ref().ok())
                     .all(|g| g.period.contains(old) == g.period.contains(date))
-                && world.sources().polities().values().all(|p| {
+                && world.is_some_and(|w|w.sources().polities().values().all(|p| {
                     let active = |day: &str| p.valid_from.as_str() <= day && day < p.valid_to.as_str();
                     active(old) == active(date)
-                }) {
+                })) {
                 previous.date.clone_from(&view.date);
             }
         }
@@ -720,13 +812,13 @@ impl TransportScene {
             return Ok(());
         }
 
-        // The topology is fixed for this scene. Availability and dates still
-        // follow the live network when the projection is refreshed.
-        if military && self.supply_segments.is_none() {
-            self.supply_segments = Some(world.military_supply_segments());
-        }
-        let supply = self.supply_segments.as_ref().filter(|_| military);
-        let included = |id: &str| supply.is_none_or(|ids| ids.contains(id));
+        let link = |id: &str| match supply {
+            Some(s) => s.segments.get(id).copied().flatten(),
+            None => LinkInk::read(network?,id,date),
+        };
+        let crosses_border = |id:&str| world.is_some_and(|w| w.transport().segment(id)
+            .is_some_and(|edge| endpoints_cross_jurisdiction(w,&edge.from,&edge.to,date)));
+        let cause = |id:&str| network.and_then(|net| net.availability(id)).and_then(|a| a.cause);
         let selected_segment = match selection {
             Some(ObjectId::Segment(id)) => Some(id.as_str()),
             Some(ObjectId::Vehicle { segment, .. }) =>
@@ -774,10 +866,10 @@ impl TransportScene {
             .map(|(id, path)| (id, path, false))
             .chain(self.schematic.iter().map(|(id, path)| (id, path, true)))
         {
-            if !view_reach.intersects(path.center, path.radius) || !included(id) {
+            if !view_reach.intersects(path.center, path.radius) {
                 continue;
             }
-            let Some(edge) = network.segment(id) else { continue; };
+            let Some(edge) = link(id) else { continue; };
             // Land links are baked into the terrain below the handoff. Keep
             // shipping, river services and terminal interaction independent.
             let ground_rail = ground_routes && path.ground_rail;
@@ -786,14 +878,9 @@ impl TransportScene {
                 && matches!(edge.mode, TransportMode::Rail | TransportMode::Road) {
                 continue;
             }
-            if edge.mode == TransportMode::Shipping
-                || !network.evidence(id).is_some_and(|e| e.applies_on(date)) || !drawn.insert(id)
-            {
+            if edge.mode == TransportMode::Shipping || !drawn.insert(id) {
                 continue;
             }
-            let availability = network.availability(id).expect("segment has availability");
-            let closed = !availability.open || availability.capacity_units == 0;
-            let restricted = availability.capacity_units < edge.profile.capacity_units;
             let highlight = highlighted(id);
             let mapped = self.backbone.contains_key(id);
             let mut opacity = if mapped && !highlight {
@@ -814,7 +901,7 @@ impl TransportScene {
             {
                 self.vehicle_segments.push(id.clone());
             }
-            let status = if closed { Some(BLOCKED) } else if restricted { Some(RESTRICTED) } else { None };
+            let status = edge.status;
             let color = if highlight { SELECTED } else { mode_ink(edge.mode) };
             let named_rail = schematic && edge.mode == TransportMode::Rail;
             if named_rail && camera.mpp > 1200. {
@@ -834,7 +921,7 @@ impl TransportScene {
                 ink = with_alpha(color, if mode == Mode::Political { 144 } else { 174 });
             }
             if mode == Mode::Political && !highlight && status.is_none()
-                && !endpoints_cross_jurisdiction(world, &edge.from, &edge.to, date)
+                && !crosses_border(id)
             {
                 if !mapped { continue; }
                 // Domestic links emerge only at local scale on the political overview.
@@ -863,7 +950,7 @@ impl TransportScene {
             if military {
                 draw_supply_core(&mut self.overlay, &path_hits, ink);
             } else if mode == Mode::Economic {
-                draw_interruption(&mut self.overlay, &path_hits, availability.cause, ink);
+                draw_interruption(&mut self.overlay, &path_hits, cause(id), ink);
             }
             if !path_hits.strokes().is_empty() {
                 self.paths.push(path_hits);
@@ -872,24 +959,19 @@ impl TransportScene {
 
         for (id, geometry) in self.sea.iter().filter(|_| mode == Mode::Economic || military || picking) {
             let path = &geometry.path;
-            if !included(id) { continue; }
             let highlight = highlighted(id);
             let opacity = if highlight { 1. } else { route_opacity(camera.mpp, geometry.max_mpp) };
-            if opacity == 0.
-                || !view_reach.intersects(path.center, path.radius)
-                || !network.evidence(id).is_some_and(|e| e.applies_on(date))
-            {
-                continue;
-            }
+            if opacity == 0. || !view_reach.intersects(path.center, path.radius) {continue;}
+            let Some(edge) = link(id) else {continue;};
             let mut path_hits = VisiblePath { id: id.clone(), fragments: Vec::new(), dash_strokes: Some(Vec::new()) };
             let (width, ink) = if military { (SUPPLY_WIDTH, SUPPLY_SEA) }
                 else if highlight { (1.65, SELECTED) }
                 else if geometry.kind == SeaGeometryKind::EstimatedTrack { (1.1, [90, 199, 190, 165]) }
                 else { (0.95, SEA_RELATION_INK) };
             let (width, ink) = if mode == Mode::Economic || military {
-                match network.segment(id).zip(network.availability(id)) {
-                    Some((_, a)) if !a.open || a.capacity_units == 0 => (1.8, BLOCKED),
-                    Some((edge, a)) if a.capacity_units < edge.profile.capacity_units => (1.6, RESTRICTED),
+                match edge.status {
+                    Some(BLOCKED) => (1.8, BLOCKED),
+                    Some(RESTRICTED) => (1.6, RESTRICTED),
                     _ => (width, ink),
                 }
             } else { (width, ink) };
@@ -903,7 +985,7 @@ impl TransportScene {
             if military {
                 draw_supply_core(&mut self.overlay, &path_hits, ink);
             } else if mode == Mode::Economic {
-                draw_interruption(&mut self.overlay, &path_hits, network.availability(id).and_then(|a| a.cause), ink);
+                draw_interruption(&mut self.overlay, &path_hits, cause(id), ink);
             }
             if !path_hits.strokes().is_empty() {
                 self.paths.push(path_hits);
@@ -933,38 +1015,25 @@ impl TransportScene {
                         let mut connected = false;
                         let mut highlighted_terminal = selected_node == Some(terminal.id.as_str());
                         for id in self.incident[&terminal.id].iter() {
-                            if !included(id) { continue; }
-                            let edge = network.segment(id).expect("indexed segment");
-                            let evidence = network.evidence(id).filter(|e| e.applies_on(date));
-                            let Some(evidence) = evidence else { continue; };
-                            let access = network.availability(id).expect("segment has availability");
-                            let other = if edge.from == terminal.id { &edge.to } else { &edge.from };
+                            let Some(edge) = link(id) else { continue; };
                             connected = true;
                             highlighted_terminal |= highlighted(id);
-                            let physical_relation = evidence.layer != NetworkLayer::Domestic;
-                            has_direct_link |= physical_relation;
-                            if !physical_relation {
+                            has_direct_link |= edge.direct;
+                            if !edge.direct {
                                 continue;
                             }
                             water |= matches!(edge.mode, TransportMode::Shipping | TransportMode::InlandWaterway);
                             if mode == Mode::Political {
-                                international |= endpoints_cross_jurisdiction(world, &terminal.id, other, date);
+                                international |= crosses_border(id);
                             }
-                            let closed = !access.open || access.capacity_units == 0;
-                            if closed {
-                                status = Some(BLOCKED);
-                            } else {
-                                if status.is_none() && access.capacity_units < edge.profile.capacity_units {
-                                    status = Some(RESTRICTED);
-                                }
-                            }
+                            if status.is_none() || edge.status == Some(BLOCKED) {status = edge.status;}
                         }
                         if !connected && !highlighted_terminal {
                             continue;
                         }
                         let port = terminal.kind == NodeKind::Port;
                         let destination = picking && (port || terminal.kind == NodeKind::City && camera.mpp <= camera::ENTER)
-                            && world.can_book_transport_to(&terminal.id);
+                            && world.is_some_and(|w|w.can_book_transport_to(&terminal.id));
                         let context = destination || match mode {
                             Mode::Political => international || status.is_some() || port && camera.mpp <= 1200.,
                             Mode::Economic => water || camera.mpp <= camera::ENTER,
@@ -1054,7 +1123,7 @@ impl TransportScene {
             for &(port, basin) in DOCK_BASINS {
                 if center.angle_between(radial(basin)) * EARTH <= reach {
                     self.vehicle_segments.extend(self.incident.get(port).into_iter().flatten().filter(|id|
-                        network.segment(id).is_some_and(|s| s.mode == TransportMode::PortTransfer)).cloned());
+                        network.and_then(|net|net.segment(id)).is_some_and(|s| s.mode == TransportMode::PortTransfer)).cloned());
                 }
             }
         }
