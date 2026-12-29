@@ -873,11 +873,13 @@ struct GroundTarget {
 }
 
 #[derive(Clone,Copy,PartialEq)]
-struct MilitaryProjection {
+struct DryProjection {
     axes: [crate::camera::V3;3],
     origin: [f64;2],
     mpp: f64,
     pitch: f64,
+    // The economic paper wash is part of the stored colour.
+    economic: bool,
 }
 
 #[derive(Clone,Copy,PartialEq)]
@@ -895,17 +897,17 @@ struct GroundKey {
     water: u64,
     paused_phase: Option<f32>,
     political: bool,
-    military: Option<MilitaryProjection>,
+    dry: Option<DryProjection>,
 }
 
 impl GroundKey {
     // Compare against the original bake, never against a reprojected frame.
     // Only a moving dry-colour pass may use a fractional offset.
-    fn military_translation(&self,previous:&Self,allow_fractional:bool)->Option<([f32;4],bool)> {
-        let current=self.military?;
-        let prior=previous.military?;
+    fn dry_translation(&self,previous:&Self,allow_fractional:bool)->Option<([f32;4],bool)> {
+        let current=self.dry?;
+        let prior=previous.dry?;
         let mut aligned=*previous;
-        aligned.military.as_mut()?.origin=current.origin;
+        aligned.dry.as_mut()?.origin=current.origin;
         aligned.origin[..2].copy_from_slice(&self.origin[..2]);
         if aligned!=*self {return None;}
         let mut transform=[previous.origin[0],previous.origin[1],0.,0.];
@@ -977,10 +979,10 @@ impl NearGround {
         groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool,capture:bool,moving:bool) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
         if self.target.as_ref().is_some_and(|t| t.size!=size) {self.target=None;}
         let target=self.target.get_or_insert_with(||Self::ground(device,size,layout,fallback,Self::attachment(device,size)));
-        if key.military.is_some() {
+        if key.dry.is_some() {
             let allow_fractional=moving && key.close[0]==0. && target.moving.as_ref()!=Some(&key);
             let reuse=target.key.as_ref().filter(|_|settled && !target.transient && !capture)
-                .and_then(|old|key.military_translation(old,allow_fractional));
+                .and_then(|old|key.dry_translation(old,allow_fractional));
             let (transform,fractional)=reuse.unwrap_or(([key.origin[0],key.origin[1],0.,0.],false));
             // World page with the material in the unused city slot. The bake
             // binds base.group, so it never samples its own colour attachment.
@@ -1001,7 +1003,7 @@ impl NearGround {
         // the GPU for several presentation intervals. Reproject only a short
         // gesture from the original bake. Never accumulate filtered samples.
         if let Some(prev)=target.key.as_ref().filter(|prev|moving && !capture
-            && key.military.is_none() && prev.military.is_none()) {
+            && key.dry.is_none() && prev.dry.is_none()) {
             // Local pan and anchored zoom change region.offset, not the
             // projection basis. Match the same chart coordinates in both
             // views, including the pitch-dependent north/south scale.
@@ -4373,7 +4375,7 @@ impl Renderer {
                 && self.has_near_ground() && view.map_style[1]>0.5 && view.map_style[2]>=7.
                 && view.selection[0]==0. && view.selection[1]==0. && view.selection[2]==0.
                 && view.road_layer[0]==0 && view.road_layer[1]==0 && view.projection_origin[3]==0.;
-            let cache_military=military_base_only && capture.is_none() && view.projection_origin[3]==0.
+            let cache_dry=(military_base_only || economic_base_only) && capture.is_none() && view.projection_origin[3]==0.
                 && size==[w,h] && view.viewport[..2]==[w as f32,h as f32]
                 && self.terrain.as_ref().is_some_and(|t|t.selected_ready() && !t.fading())
                 && !self.detail.as_ref().is_some_and(terrain_detail::Stream::fading)
@@ -4391,7 +4393,7 @@ impl Renderer {
                     month:view.axes[1][3],theme:view.settings[3],level:view.map_style[2],
                     lod:view.natural_lod,close:view.close_sample,road_layer:view.road_layer[0],
                     pages:self.terrain.as_ref().unwrap().ground_revision(),water:water.revision(),
-                    paused_phase:Some(view.axes[0][3]),political:true,military:None,
+                    paused_phase:Some(view.axes[0][3]),political:true,dry:None,
                 };
                 self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
                     [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving);
@@ -4446,26 +4448,26 @@ impl Renderer {
                 // water, grades and parks. No later pass needs its alpha.
                 self.near.target=None;
                 Some((&base.group,&self.near.motion))
-            } else if let (true,Some(terrain),Some(water))=(use_near || cache_military,&self.terrain,&self.water_pages) {
+            } else if let (true,Some(terrain),Some(water))=(use_near || cache_dry,&self.terrain,&self.water_pages) {
                 let key=GroundKey {
                     axes:view.projection_axes,origin:view.projection_origin,viewport:view.viewport,
                     month:view.axes[1][3],
                     theme:view.settings[3],level:view.map_style[2],lod:view.natural_lod,close:view.close_sample,
                     road_layer:view.road_layer[0],pages:terrain.ground_revision(),water:water.revision(),
                     paused_phase:(view.projection_axes[1][3]>0.).then_some(view.axes[0][3]),political:false,
-                    military:cache_military.then(|| {
+                    dry:cache_dry.then(|| {
                         let (axes,origin)=camera.projection(size);
-                        MilitaryProjection{axes,origin,mpp:camera.mpp,pitch:camera.pitch()}
+                        DryProjection{axes,origin,mpp:camera.mpp,pitch:camera.pitch(),economic:economic_base_only}
                     }),
                 };
                 // Survey streets and garden plans can be baked into dry
                 // colour. Keep exact sampling throughout their padded bounds.
-                let motion=moving && (!cache_military || !self.surface.survey_bounds.iter()
+                let motion=moving && (!cache_dry || !self.surface.survey_bounds.iter()
                     .any(|&bounds|self::road_scissor(camera,size,bounds).is_some()));
                 let (page,pipeline)=self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
                     [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),motion);
                 // Keep the full grid, water, park and selection pass live.
-                Some((page,if cache_military {&self.globe} else {pipeline}))
+                Some((page,if cache_dry {&self.globe} else {pipeline}))
             } else {
                 self.near.target=None;
                 None

@@ -3912,14 +3912,19 @@ fn lit_surface(rgb:vec3f,world:vec3f,normal:vec3f,water:f32,lighting:f32,mpp:f32
     return mix(color,solar_ground(color,normal,water),solar);
 }
 
-fn military_cache_land(shore:Shore) -> bool {
+fn economic_paper(color:vec3f,water:f32,mpp:f32) -> vec3f {
+    let paper=mix(color,vec3f(.24,.31,.32),.29);
+    return mix(color,paper,(1.-water)*smoothstep(2040.,5000.,mpp*80.));
+}
+
+fn cacheable_land(shore:Shore) -> bool {
     return view.water_clock!=0u && (shore.sample&3u)==1u && shore.wet==0.
         && water_weight(shore.sample)==1.;
 }
 
 // A temporary pan may filter dry pigment only. Check the source texels
 // individually: filtered alpha could round a small invalid weight to zero.
-fn military_pan_color(pixel:vec2f,ll:vec2f) -> vec4f {
+fn dry_pan_color(pixel:vec2f,ll:vec2f) -> vec4f {
     let invalid=vec4f(0.,0.,0.,1.);
     let shift=tile.edge_ready.zw;
     let lo=vec2i(pixel)+vec2i(floor(shift));
@@ -4018,28 +4023,31 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
         relief_light=clamp(.92+.58*(dot(normal,sun)-sun.z),.48,1.12);
         color *= relief_light;
     }
-    var military_cached=false;
+    // Pages 5 and 6 hold dry colour only. Their owner texture is a
+    // placeholder, even where the current shore requires a fresh draw.
+    let economic_page=view.settings.y==2. && view.settings.z==0. && view.administration.x!=0u
+        && (tile.administration.x==5u || tile.administration.x==6u);
+    var dry_cached=false;
     if use_natural {
-        // The military page contains only graded dry colour. The current
-        // QWG sample and the unmodified chart derivatives still drive all ink.
-        if draw_grid && tile.administration.x==5u && military_cache_land(shore) {
+        // The current QWG sample and chart derivatives still drive all ink.
+        if (draw_grid || economic_page) && tile.administration.x==5u && cacheable_land(shore) {
             let old=pixel+tile.edge_ready.zw;
             if all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5)
                 && all(old-tile.edge_ready.xy==pixel-view.chart_origin.xy) {
                 let cached=textureLoad(city_data,vec2i(old),0);
                 if cached.a==0. {
                     color=cached.rgb;
-                    military_cached=true;
+                    dry_cached=true;
                 }
             }
-        } else if draw_grid && tile.administration.x==6u && military_cache_land(shore) {
-            let cached=military_pan_color(pixel,ll);
+        } else if (draw_grid || economic_page) && tile.administration.x==6u && cacheable_land(shore) {
+            let cached=dry_pan_color(pixel,ll);
             if cached.a==0. {
                 color=cached.rgb;
-                military_cached=true;
+                dry_cached=true;
             }
         }
-        var reused=military_cached;
+        var reused=dry_cached;
         if tile.administration.x==4u && view.chart_forward.w>.5 {
             let old=pixel*tile.edge_ready.xy+tile.edge_ready.zw;
             if all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5) {
@@ -4140,12 +4148,9 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     let surface_water=select(data.b,terrain.a,use_natural);
     let regional=clamp(view.viewport.w,0.,1.);
     let lighting=1.-regional;
-    if !military_cached {
+    if !dry_cached {
         color=lit_surface(color,normal_world,normal_view,surface_water,lighting,base_mpp);
-    }
-    if view.settings.y==2. {
-        let paper = mix(color,vec3f(.24,.31,.32),.29);
-        color=mix(color,paper,(1.-surface_water)*smoothstep(2040.,5000.,base_mpp*80.));
+        if view.settings.y==2. {color=economic_paper(color,surface_water,base_mpp);}
     }
     let lit_terrain=color;
     let politics=select(1.,political_opacity(base_mpp),view.settings.y<1.5);
@@ -4153,7 +4158,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     // decoding administrative neighbours there. Regional pages still need
     // their land-gap discard even when the underlying water is opaque.
     let ocean=use_natural && tile.options.w>.5 && terrain.a==1.;
-    if !ocean && view.settings.y>.5 && view.settings.y<2.5 && politics>0. && !(view.settings.y<1.5 && water_bit(shore.sample)>0.) {
+    if !ocean && !economic_page && view.settings.y>.5 && view.settings.y<2.5 && politics>0. && !(view.settings.y<1.5 && water_bit(shore.sample)>0.) {
         let dims_id=political_dimensions(view.administration.x!=0u);
         let at=vec2i(floor(uv*vec2f(dims_id)));
         var id=vec4u(0u);
@@ -5687,11 +5692,12 @@ fn ground_pixel(p:vec4f) -> vec4f {
     let mpp=view.viewport.z*EARTH;
     // The political cache discards mixed pixels and shades them at resolve.
     let shore=surface_shore(p.xy,ll,world,view.chart_forward.w<=.5);
-    let military=view.settings.y==3. && view.map_style.w>0.;
-    if military {
+    let economic=view.settings.y==2. && view.settings.z==0. && view.administration.x!=0u;
+    let dry_only=economic || (view.settings.y==3. && view.map_style.w>0.);
+    if dry_only {
         // Alpha is a validity flag here. Never round fractional coverage to
         // a dry hit. Missing pages, partial banks and water stay in shade_map.
-        if !military_cache_land(shore) {return vec4f(0.,0.,0.,1.);}
+        if !cacheable_land(shore) {return vec4f(0.,0.,0.,1.);}
         let page=natural_page(natural_uv(ll),u32(view.map_style.z),false);
         if page.coverage!=1. || natural_page_sample(page,vec2f(0.)).a!=0. {
             return vec4f(0.,0.,0.,1.);
@@ -5699,13 +5705,16 @@ fn ground_pixel(p:vec4f) -> vec4f {
     }
     let ground=natural_ground(ll,p.xy,world,shore,vec3f(.50,.48,.40));
     let terrain=ground.terrain;
-    if military && terrain.a!=0. {return vec4f(0.,0.,0.,1.);}
+    if dry_only && terrain.a!=0. {return vec4f(0.,0.,0.,1.);}
     let surface=bank_relief(ground,ll,world,mpp,true,shore);
     let district=district_ground(surface,ll,world,terrain.a,mpp);
     var pigment=land_pigment(district,world,terrain.a,mpp);
-    if military {
-        // Regional solar weight is zero. Parks and all overlays follow the grid.
-        return vec4f(theme_grade_color(pigment,world,0.),0.);
+    if dry_only {
+        // Regional solar weight is zero. Apply the same wash as shade_map
+        // before RGBA8 quantization. Parks and all overlays remain live.
+        let graded=theme_grade_color(pigment,world,0.);
+        if economic {return vec4f(economic_paper(graded,0.,mpp),0.);}
+        return vec4f(graded,0.);
     }
     if view.chart_north.w>.5 {
         pigment=natural_water_color(pigment,ll,world,p.xy,ground.lake_mask,terrain.a,mpp,shore);
