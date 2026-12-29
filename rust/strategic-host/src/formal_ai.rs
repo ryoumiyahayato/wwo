@@ -278,7 +278,9 @@ impl InitialWorld {
                 }
             }
             for owner in owners {
-                if !self.player_directs(&owner) && self.fiscal_subject(&owner).is_some() {
+                // Settle only the levy that was actually collected. The
+                // local signatory does not cancel an existing remittance.
+                if self.fiscal_subject(&owner).is_some() {
                     self.close_imperial_revenue(&area.unit, &owner, day, &area.districts)?;
                 }
             }

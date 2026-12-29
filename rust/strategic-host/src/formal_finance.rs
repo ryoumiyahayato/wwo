@@ -684,21 +684,36 @@ impl InitialWorld {
         // A dominion keeps its own budget. Directly administered territories can remit
         // only this review's collected levy after retaining local services and one tax cycle.
         if child.status == super::organization_registration::GovernmentStatus::Dominion { return Ok(()); }
-        let Some(link) = self.fiscal_affiliation(child, parent) else { return Ok(()) };
+        let link = self.fiscal_affiliation(child, parent);
         let parent = parent.organization.clone();
         let market = &self.macro_economy.markets()[unit].id;
         let payer = format!("account:treasury:{subject}");
         let levy_id = format!("levy:{unit}:{payer}:{day}");
         let levy = self.ledger.posted_amount(&levy_id, &Ledger::market_account_id(market), &payer, "market_levy", unit)
             .unwrap_or(0);
-        let parent_room = MAX_AMOUNT - self.ledger.default_account(&parent).map_or(0, |a| a.cash);
-        let remit = link.remittable(self.discretionary_cash(subject).saturating_sub(levy).max(0).min(levy))
-            .min(parent_room);
-        if remit > 0 {
-            let receiver = self.ledger.treasury_account(&parent)?;
-            self.ledger.transfer(&format!("imperial-levy:{unit}:{subject}:{day}"), &payer, &receiver, remit,
-                self.clock.snapshot().total_minutes, "imperial_remittance", unit)?;
-        }
+        let receiver = format!("account:treasury:{parent}");
+        let payment = format!("imperial-levy:{unit}:{subject}:{day}");
+        // Close even a detached territory's funded assessment. Reattaching
+        // later that day cannot reach an already settled local tax cycle.
+        let remit = if let Some(paid) = self.ledger.posted_amount(&payment, &payer, &receiver,
+            "imperial_remittance", unit) {
+            if paid > levy { return Err(invalid("remittance exceeds the collected levy")); }
+            paid
+        } else {
+            let amount = link.map_or(0, |a| {
+                let available = self.ledger.default_account(subject)
+                    .filter(|account| account.account_id == payer).map_or(0, |account| account.available);
+                let free = self.discretionary_cash(subject).min(available).saturating_sub(levy);
+                a.remittable(free.max(0).min(levy))
+                    .min(self.ledger.room_for_receipt(&receiver).unwrap_or(MAX_AMOUNT))
+            });
+            if amount > 0 {
+                let receiver = self.ledger.treasury_account(&parent)?;
+                self.ledger.transfer(&payment, &payer, &receiver, amount,
+                    self.clock.snapshot().total_minutes, "imperial_remittance", unit)?;
+            }
+            amount
+        };
         self.finance.imperial_closes.entry(unit.to_owned()).or_default()
             .insert(subject.to_owned(), ImperialClose {day, remitted: remit, locally_retained: Some(levy - remit)});
         Ok(())

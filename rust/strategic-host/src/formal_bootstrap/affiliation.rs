@@ -150,9 +150,13 @@ impl InitialWorld {
             self.org_registry.set_parent_control(&id, Percent::default())?;
             self.org_registry.withdraw_superior_office(&id, day);
         }
-        // Chamber members and controlling shareholders can hold office
-        // without a reporting line. Revoke it in the same filing settlement,
-        // before a save or a further instruction can use the suspended firm.
+        self.release_inactive_holders(&estates);
+        Ok(())
+    }
+
+    // Chamber members and controlling shareholders may hold office without
+    // a reporting line. Filing and demolition both end that eligibility.
+    fn release_inactive_holders(&mut self, estates: &std::collections::BTreeSet<&str>) {
         let chambers: Vec<_> = self.org_registry.offices.0.iter().filter_map(|(id, office)| {
             let affected = office.incumbent.iter().chain(&office.acting).chain(&office.designated)
                 .any(|holder| matches!(holder, crate::org_core::Principal::Organization(firm)
@@ -164,7 +168,6 @@ impl InitialWorld {
         for id in chambers {
             self.release_departed_officers(id.as_str());
         }
-        Ok(())
     }
 
     pub(super) fn retire_estate_mandate(&mut self, organization: &str, day: i64) {
@@ -262,6 +265,19 @@ impl InitialWorld {
         // Legacy saves recorded the estate and the former reporting line
         // separately. Reconcile only documented changes of title or custody.
         let day = self.clock.current_day();
+        let removed: Vec<_> = self.runtime_organizations.keys().filter(|id| self.removed_factory(id))
+            .cloned().collect();
+        if !removed.is_empty() {
+            let inactive = removed.iter().map(String::as_str).collect::<std::collections::BTreeSet<_>>();
+            let children: Vec<_> = self.org_registry.iter().filter(|row|
+                row.parent().is_some_and(|p| inactive.contains(p.as_str())))
+                .map(|row| row.id().clone()).collect();
+            for child in children {
+                self.org_registry.detach_affiliation(&child);
+                self.org_registry.withdraw_superior_office(&child, day);
+            }
+            self.release_inactive_holders(&inactive);
+        }
         let superseded: Vec<_> = self.org_registry.iter().filter_map(|row| {
             let id = row.id().as_str();
             let previous = row.parent()?;
@@ -312,6 +328,7 @@ impl InitialWorld {
         self.org_registry.detach_affiliation(&key);
         self.org_registry.vacate_acquired_office(&key, day);
         self.retire_branch_delegations(&key, day);
+        self.release_inactive_holders(&std::collections::BTreeSet::from([id]));
     }
 
     fn retire_branch_delegations(&mut self, key: &OrgId, day: i64) {
@@ -361,6 +378,10 @@ impl InitialWorld {
             }
         }
         if action == AffiliationAction::FundPayroll && row.kind() == Kind::Enterprise && a.obligations.appropriation {
+            // A paid receipt survives a change of owner. A second motion
+            // cannot claim an intervention on an earlier sponsor's transfer.
+            let receipt = format!("affiliation:payroll:{}:{}", self.clock.current_day(), row.id().as_str());
+            if self.ledger.payment_minute(&receipt).is_some() { return None; }
             let firm = self.organization(row.id().as_str())?.firm.as_deref()?;
             let arrears: i128 = self.wages.arrears(self.clock.current_day())
                 .filter(|(_, employer, _, _)| *employer == firm)
@@ -515,8 +536,9 @@ impl InitialWorld {
             let duties = [(o.levy, "上缴"), (o.appropriation, "拨款"), (o.supplies, "供应"),
                 (o.military_service, "服役"), (o.guarantee, "担保"), (o.protection, "保护")]
                 .into_iter().filter_map(|(yes, text)| yes.then_some(text)).collect::<Vec<_>>().join("、");
-            lines.push(format!("义务 {} · {}", show(duties),
+            lines.push(format!("法定义务 {} · {}", show(duties),
                 if a.terms.voluntary_exit { "允许自主退出" } else { "须解除或强行脱离" }));
+            lines.extend(self.affiliation_payments(row, parent));
             if let Some(day) = a.intervention_day { lines.push(format!("上次干预  {}", super::council::meeting_date(day))); }
         } else if let Some(why) = row.ended_affiliation() {
             lines.push(format!("无直属上级 · 已{}", why.label()));
@@ -576,6 +598,62 @@ impl InitialWorld {
         }
         lines
     }
+
+    // The ledger retains seven days of ordinary receipts. Read the indexed
+    // account only, and verify the other party before attributing a transfer
+    // to the current pair. A payroll grant is not proof that wages were paid.
+    fn affiliation_payments(&self, child: &Org, parent: &OrgId) -> Vec<String> {
+        if self.council_access(child.id()) < 75 || self.council_access(parent) < 75 {
+            return Vec::new();
+        }
+        let raw = child.id().as_str();
+        let Some(superior) = self.org_registry.reporting_row(parent.as_str()) else { return Vec::new() };
+        let military = child.kind() == Kind::MilitaryUnit;
+        let owner = if military { parent.as_str() } else {
+            self.organization(raw).and_then(|o| o.firm.as_deref()).unwrap_or(raw)
+        };
+        let from = if superior.kind().is_government() || self.fiscal_subject(parent.as_str()).is_some() {
+            format!("account:treasury:{}", parent.as_str())
+        } else if let Ok(account) = superior.account_balance(&self.ledger) {
+            account.account_id.to_owned()
+        } else { return Vec::new(); };
+        let to = if military { None } else { child.account_balance(&self.ledger).ok().map(|a| a.account_id) };
+        let since = self.clock.snapshot().total_minutes.saturating_sub(crate::formal_ledger::WINDOW);
+        let mut paid = BTreeMap::<&str, (i128, i64)>::new();
+        for r in self.ledger.personal_receipts(owner).take_while(|r| r.minute >= since) {
+            let day = r.minute / MINUTES_PER_DAY;
+            let label = if military {
+                if r.incoming || r.kind != "wage" || r.reference != raw
+                    || !r.id.starts_with(&format!("army-payroll:{day}:{}:{raw}:{}:{}:",
+                        raw.len(), parent.as_str().len(), parent.as_str())) { continue; }
+                "上级代付军饷"
+            } else {
+                let Some(to) = to else { continue };
+                let label = match (r.incoming, r.kind) {
+                    (false, "imperial_remittance") => "实际向上缴款",
+                    (true, "production_subsidy") if r.reference == raw
+                        && r.id.starts_with("affiliation:guarantee:") => "收到担保补款",
+                    (true, "production_subsidy") if r.reference == raw
+                        && r.id.starts_with("affiliation:payroll:") => "收到欠薪拨款",
+                    (true, "production_subsidy") if r.id.starts_with("subsidy:plant:") => "收到生产补贴",
+                    _ => continue,
+                };
+                let (payer, payee) = if r.incoming { (from.as_str(), to) } else { (to, from.as_str()) };
+                if self.ledger.posted_amount(r.id, payer, payee, r.kind, r.reference) != Some(r.amount) { continue; }
+                label
+            };
+            let total = paid.entry(label).or_insert((0, day));
+            total.0 += i128::from(r.amount);
+        }
+        if paid.is_empty() && (military || child.kind() == Kind::Enterprise
+            || self.fiscal_subject(raw).is_some()) {
+            return vec!["近七日未见上缴、担保补款、欠薪拨款、生产补贴或代付军饷凭证".to_owned()];
+        }
+        let currency = self.organization_currency(raw);
+        paid.into_iter().map(|(kind, (amount, day))|
+            format!("近七日{kind} {} · 最近一笔 {}", currency.ledger_amount(amount),
+                super::council::meeting_date(day))).collect()
+    }
 }
 
 enum Intervention {
@@ -596,7 +674,8 @@ impl InitialWorld {
             return None;
         }
         let parent = self.org_registry.live(child.parent()?).ok()?;
-        if parent.status() != Status::Active || self.political_successor(parent.id().as_str()).is_some()
+        if !self.organization_operating(child.id().as_str()) || !self.organization_operating(parent.id().as_str())
+            || self.political_successor(parent.id().as_str()).is_some()
             || self.proprietor(child).as_deref() != Some(parent.id().as_str()) { return None; }
         let target = child.account_balance(&self.ledger).ok()?;
         let gap = amount_due - i128::from(target.available);
@@ -608,13 +687,12 @@ impl InitialWorld {
         } else { parent.account_balance(&self.ledger).ok()? };
         if source.account_id == target.account_id || source.denomination != target.denomination
             || self.ledger.is_corridor_bank(source.account_id) { return None; }
-        let free = if treasury {
+        let reserve = parent_due.max(i128::from(self.wages.unpaid_for(source.account_id)));
+        let available = if treasury {
             self.discretionary_cash(parent.id().as_str()).min(source.available)
-        } else {
-            let reserve = parent_due.max(i128::from(self.wages.unpaid_for(source.account_id)));
-            (i128::from(source.available) - reserve).max(0) as i64
-        };
-        let amount = gap.min(i128::from(free)).min(i128::from(MAX_AMOUNT - target.cash));
+        } else { source.available };
+        let free = (i128::from(available) - reserve).max(0);
+        let amount = gap.min(free).min(i128::from(MAX_AMOUNT - target.cash));
         (amount > 0).then(|| Assistance {
             from: source.account_id.to_owned(), to: target.account_id.to_owned(), amount: amount as i64,
         })
@@ -638,10 +716,6 @@ impl InitialWorld {
             if !link.obligations.guarantee || link.control.get() == 0 { continue; }
             let senior = due.get(child.parent().unwrap().as_str()).copied().unwrap_or(0);
             let Some(payment) = self.assistance(child, total, senior) else { continue };
-            if [id.as_str(), child.parent().unwrap().as_str()].iter().any(|key|
-                self.private_credit().sites.get(*key).is_some_and(|s| s.status != EnterpriseStatus::Operating)) {
-                continue;
-            }
             let child = child.id().clone();
             self.post_assistance(&child, day, day * MINUTES_PER_DAY, payment, "guarantee")?;
         }
@@ -745,6 +819,75 @@ impl InitialWorld {
 mod tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn funded_dependency_levy_closes_once_and_respects_access_and_control() -> io::Result<()> {
+        let bootstrap = WorldBootstrap::load()?;
+        let mut w = bootstrap.create("empire_of_japan")?;
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+        let day = w.clock.current_day();
+        let mut checked = 0;
+        // Use real sales still awaiting the staggered fiscal review. The
+        // scenario capital below supplies the reserve, never the tax receipt.
+        for area in bootstrap.ai_calendar.jurisdictions.values() {
+            let unit = &area.unit;
+            let Some((child, parent)) = area.districts.iter().find_map(|&d| {
+                let (s, p) = w.imperial_district(d)?;
+                let link = w.fiscal_affiliation(s, p)?;
+                (link.terms.basis == AffiliationBasis::Dependency && link.remittable(100) > 0)
+                    .then(|| (s.organization.clone(), p.organization.clone()))
+            }) else { continue };
+            let child_id = OrgId::new(&child)?;
+            let parent_id = OrgId::new(&parent)?;
+            if w.council_member(&parent_id, &w.player) { continue; }
+            let payer = format!("account:treasury:{child}");
+            let tax = format!("levy:{unit}:{payer}:{day}");
+            if w.ledger.payment_minute(&tax).is_some() { continue; }
+            w.collect_domestic_tax(area, day)?;
+            let market = &w.macro_economy.markets()[unit].id;
+            let Some(levy) = w.ledger.posted_amount(&tax, &crate::formal_ledger::Ledger::market_account_id(market),
+                &payer, "market_levy", unit) else { continue };
+            if levy < 10 || w.macro_economy.trade_budget(unit, &w.ledger) < 100 { continue; }
+            w.macro_economy.fund_scenario_treasury(unit, &mut w.ledger, &payer, day, 100)?;
+            if w.discretionary_cash(&child) < levy + 10 { continue; }
+            let receiver = w.ledger.treasury_account(&parent)?;
+            let payment = format!("imperial-levy:{unit}:{child}:{day}");
+            let before = w.ledger.default_account(&child).unwrap().cash;
+            let superior_before = w.ledger.default_account(&parent).unwrap().cash;
+            let expected = match checked {
+                0 => {
+                    w.org_registry.set_parent_control(&child_id, Percent::new(40)?)?;
+                    (w.discretionary_cash(&child) - levy).min(levy) * 40 / 100
+                },
+                1 => {
+                    w.org_registry.set_parent_control(&child_id, Percent::default())?;
+                    0
+                },
+                _ => {
+                    // A prior posted transfer must survive a retried close.
+                    w.ledger.transfer(&payment, &payer, &receiver, 3, day * MINUTES_PER_DAY,
+                        "imperial_remittance", unit)?;
+                    3
+                },
+            };
+            w.close_imperial_revenue(unit, &child, day, &area.districts)?;
+            w.org_registry.set_parent_control(&child_id, Percent::new(100)?)?;
+            w.close_imperial_revenue(unit, &child, day, &area.districts)?;
+            assert_eq!(before - w.ledger.default_account(&child).unwrap().cash, expected);
+            assert_eq!(w.ledger.default_account(&parent).unwrap().cash - superior_before, expected);
+            assert_eq!(w.ledger.posted_amount(&payment, &payer, &receiver, "imperial_remittance", unit)
+                .unwrap_or(0), expected);
+            w.org_registry.amend(&parent_id, Amendment::Openness(Percent::new(100)?))?;
+            let shown = |w: &InitialWorld| w.affiliation_summary(&child).iter().any(|s| s.contains("实际向上缴款"));
+            assert_eq!(shown(&w), expected > 0);
+            w.org_registry.amend(&parent_id, Amendment::Openness(Percent::new(74)?))?;
+            assert!(!shown(&w));
+            checked += 1;
+            if checked == 3 { break; }
+        }
+        assert_eq!(checked, 3, "expected three funded dependent territories");
+        Ok(())
+    }
 
     #[test]
     fn public_title_and_home_rule_survive_independent_exit_decisions() -> io::Result<()> {
