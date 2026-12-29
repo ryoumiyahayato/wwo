@@ -314,6 +314,16 @@ fn forest_packing(pattern:vec2f)->f32 {
     return smoothstep(.455,.648,pattern.x);
 }
 
+// A packed group is still porous in hot dry woodland. Use the same
+// climatic thinning for the tree candidates and their ground shade.
+fn woodland_retention(open_wood:f32, desert:f32, grove:f32)->f32 {
+    return (1.-desert)*mix(1.,.025+.975*grove,open_wood);
+}
+
+fn moist_canopy(heat:f32, moisture:f32, forest:f32, packing:f32)->f32 {
+    return heat*smoothstep(.56,.78,moisture)*smoothstep(.49,.89,forest)*packing;
+}
+
 fn landscape_conifers(latitude: f32, height: f32) -> f32 {
     return smoothstep(34.,67.,abs(latitude)+smoothstep(400.,1950.,height)*20.);
 }
@@ -1885,18 +1895,29 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let open_wood=site.heat*(1.-smoothstep(.52,.77,site.moisture));
     var crown_mass=0.;
     var stand_edge=0.;
+    var open_floor=0.;
     if land.forest>.035 && mpp<163. {
         let pattern=forest_patch(world);
         let packing=forest_packing(pattern);
         crown_mass=packing*mix(.62,1.,packing);
         stand_edge=pattern.y;
+        // Estimate shelter from the existing patch and hollow. Only the
+        // instance pass resolves individual sites and their clearances.
+        let shelter=smoothstep(.60,.77,.74*pattern.x+.26*pattern.y
+            +.19*max(land.damp,valley*flatland));
+        let retention=woodland_retention(open_wood,site.desert,shelter);
+        let lowland=flatland*(1.-smoothstep(800.,1700.,h))*(1.-farm)*(1.-riparian)
+            *(1.-smoothstep(80.,125.,mpp))*(1.-land.snow)*smoothstep(.035,.27,land.forest);
+        open_floor=lowland*open_wood*(1.-retention);
+        let dense=moist_canopy(site.heat,site.moisture,land.forest,packing);
+        crown_mass=mix(crown_mass,1.,.52*lowland*dense)*(1.-open_floor);
     }
     let resolved_stand=(1.-smoothstep(102.,163.,mpp))*smoothstep(.035,.30,land.forest);
     let stand_gap=resolved_stand*(1.-crown_mass);
     let shade=mix(.24+.38*grove+.20*valley,crown_mass,resolved_stand);
     let openings=(1.-shade)*(.15+.19*flatland+.09*open_wood);
     let clearing=min(.87,.09+.13*flatland+.25*fringe+.13*shoulder+openings);
-    let wood=mix(deep,herb,clearing);
+    let wood=mix(deep,herb,mix(clearing,.91,open_floor));
     let turf=herb*w.open.x+savanna*blade*w.open.y;
     // A contemporary built-cover cell is not a surveyed street in 1900.
     // Extend the valley palette through its mixed samples; the historical
@@ -2018,7 +2039,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // the measured slope filter above independent of canopy packing.
     // Packing alone can darken the whole forest class even where only
     // a fraction carries crowns. Use the same support as the shadow below.
-    let crown_cover=smoothstep(.14,.82,land.forest)*(1.-farm)*(1.-.46*open_wood);
+    let crown_cover=smoothstep(.14,.82,land.forest)*(1.-farm)*(1.-.46*open_wood*(1.-open_floor));
     let stand=crown_mass*resolved_stand*crown_cover*(1.-ice);
     let opening_share=resolved_stand*(1.-crown_mass*crown_cover);
     let near_floor=low_floor*(1.-smoothstep(80.,125.,mpp));

@@ -120,7 +120,7 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let moisture=max(cover.damp,hollow);
     let grove=smoothstep(.60,.77,.74*woodland_structure(world*.19)+.26*closure+.19*moisture);
     let openWood=site.heat*(1.-smoothstep(.52,.77,site.moisture));
-    let closed=woodland*(1.-site.desert)*mix(1.,.025+.975*grove,openWood);
+    let closed=woodland*woodland_retention(openWood,site.desert,grove);
     let wild=max(closed*mix(.94,.012,farm),
         sparse*(.014+.91*grove)*mix(1.,.04,farm));
     let chance=landscape_random(seed+7891u);
@@ -160,7 +160,12 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     // the root position or the radius used to clear the stand.
     let moist=smoothstep(.36,.78,site.moisture+.14*cover.damp);
     let closure_light=clamp(.56*woodland+.28*depth+.16*packing,0.,1.);
-    let canopy=moist*closure_light*(1.-.65*sparse);
+    // Close the upper canopy inside accepted moist groups without
+    // changing the population, horizontal radius or clearance tests.
+    let dense=moist_canopy(site.heat,site.moisture,cover.forest,packing)
+        *(1.-smoothstep(80.,125.,mpp))*(1.-smoothstep(.035,.17,grade))
+        *(1.-smoothstep(800.,1700.,height))*(1.-farm);
+    let canopy=mix(moist*closure_light,1.,.63*dense)*(1.-.65*sparse);
     let profile=mix(vec3f(.68,.65,.53),vec3f(1.,.93,.83),shelter)[kind]
         *mix(.77,1.24,canopy);
     let crown_height=select((411.+156.*woodland)*mix(.67,1.12,depth)*profile,858.,palm);
