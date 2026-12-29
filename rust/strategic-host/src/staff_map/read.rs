@@ -2,6 +2,7 @@
 //! no duplicated positions, model writes, new save fields or terrain generation.
 use crate::{
     administrative::AdminState,
+    military_grid::{MilitaryCell, BAND_LONGITUDE_DEGREES, GRID_EARTH_RADIUS_M},
     formal_bootstrap::{army::StrategicArmy, navy, InitialWorld, WorldLandBattle},
     land_battle::{formation_terrain, FormationTerrain, LandTeam},
 };
@@ -20,6 +21,41 @@ impl WorldLandBattle {
 }
 
 impl InitialWorld {
+    /// Public strategic sites near a local chart. Reuse the cached 50 km
+    /// district index, ordered by size, easting, northing and then band.
+    pub fn staff_map_sites(&self, [lon, lat]: [f64; 2], radius_m: f64,
+                           mut visit: impl FnMut(MilitaryCell)) -> bool {
+        let Some(sites) = self.map_sites() else { return false; };
+        let radius = radius_m / GRID_EARTH_RADIUS_M;
+        let phi = lat.to_radians();
+        let half = BAND_LONGITUDE_DEGREES * 0.5;
+        let longitude_span = if phi.abs() + radius >= std::f64::consts::FRAC_PI_2 {
+            180.
+        } else {
+            (radius.sin() / phi.cos()).asin().to_degrees() + half
+        };
+        // Transverse northing differs from latitude by less than one
+        // mother row, including the polar blend. Pad both ends.
+        let row = |angle: f64| (angle * GRID_EARTH_RADIUS_M / 50_000.).floor() as i32;
+        let first = row(phi - radius) - 1;
+        let end = row(phi + radius) + 2;
+        let columns = (half.to_radians() * GRID_EARTH_RADIUS_M / 50_000.).ceil() as i32;
+        for east in -columns..columns {
+            let bound = |north| MilitaryCell { size_km: 50, east, north, band: None };
+            for (region, cells) in sites.districts.range(bound(first)..bound(end)) {
+                let Some(band) = region.band else { continue; };
+                let center = (f64::from(band.index()) + 0.5) * BAND_LONGITUDE_DEGREES - 180.;
+                if ((center - lon + 180.).rem_euclid(360.) - 180.).abs() > longitude_span { continue; }
+                for &cell in cells.keys() {
+                    if sites.keys.contains(&cell) && !sites.parcel_only.contains(&cell) {
+                        visit(cell);
+                    }
+                }
+            }
+        }
+        true
+    }
+
     pub fn staff_deployed(&self, id: &str) -> bool {
         !self.army_unavailable_for_land(id)
     }

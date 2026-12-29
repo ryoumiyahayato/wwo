@@ -467,12 +467,13 @@ impl Host {
             }
             self.select_transport(None);
             self.military_pick=None;
+            self.pending_military_pick=None;
             self.selected_army=None;
             self.pending_army=None;
             self.published_cell=None;
             self.staff_map=Default::default();
             self.published_map=None;
-            self.last_grid_km=None;
+            self.military_edges=Default::default();
             // Reset the published topology on replacement; never inherit it
             // from a different campaign. A worker read does not enter this path.
             self.published_military_grid_topology = self.written_world()
@@ -759,6 +760,7 @@ impl Host {
             }
         }
         self.resolve_army_selection();
+        self.resolve_military_pick();
         wwo_map_lab::runtime_perf::clock(self.state.session.as_ref()
             .map(|s| (s.total_minutes, if s.paused { 0 } else { s.speed })));
         if self.battle_view.as_ref().is_some_and(|view|

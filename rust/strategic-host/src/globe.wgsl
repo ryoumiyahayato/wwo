@@ -5059,6 +5059,16 @@ fn river_coordinates(xy:vec2f,r:f32) -> vec2f {
     let xy=(pixel-view.chart_origin.xy)*view.viewport.z*vec2f(1.,-1./view.chart_origin.z);
     let r=length(xy);
     if r>=1.+view.viewport.w*(PI*.5-1.) {discard;}
+    if view.settings.y>2.5 && view.map_style.w>0. {
+        // Military outlines follow the QWG centre bit used for selection.
+        let mask=screen_water(pixel);
+        if (mask&3u)!=1u && !(mask==0u && military_overflow_dry(pixel)) {discard;}
+        let ll=river_coordinates(xy,r);
+        if abs(ll.y)>view.military_chart.z || abs(military_point(ll).z-cell.runs.x)>.5 {discard;}
+        let d=abs(cell.side);
+        let ink=mix(cell.ink.rgb,vec3f(.055,.18,.12),smoothstep(.22,.62,d));
+        return vec4f(ink,cell.ink.a*(1.-smoothstep(.45,1.,d)));
+    }
     if view.map_style.y<=.5 {
         let ll=river_coordinates(xy,r);
         let uv=vec2f(ll.x-tile.extent.x,tile.extent.w-ll.y)/(tile.extent.zw-tile.extent.xy);

@@ -133,7 +133,7 @@ struct PublishedMap {
 }
 struct Host {
     published_map: Option<PublishedMap>,
-    last_grid_km: Option<u8>,
+    military_edges: ui::SiteEdges,
     published_military_grid_topology: GridTopology,
     natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<HostEvent>)>,
     events:winit::event_loop::EventLoopProxy<HostEvent>,
@@ -183,6 +183,7 @@ struct Host {
     surface_hidden:bool,surface_retry_at:Instant,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
+    pending_military_pick:Option<[f64;2]>,
     last_camera_input:Option<Instant>,
     wheel_zoom:Option<map::WheelZoom>,
     sim_deferred_since:Option<Instant>,
@@ -430,8 +431,8 @@ impl Host {
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
             surface_hidden:false,surface_retry_at:started,
-            military_pick:None,last_camera_input:None,wheel_zoom:None,sim_deferred_since:None,
-            published_map:None,last_grid_km:None,published_military_grid_topology:GridTopology::Legacy,staff_map:Default::default(),selected_army:None,pending_army:None,published_cell:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
+            military_pick:None,pending_military_pick:None,last_camera_input:None,wheel_zoom:None,sim_deferred_since:None,
+            published_map:None,military_edges:Default::default(),published_military_grid_topology:GridTopology::Legacy,staff_map:Default::default(),selected_army:None,pending_army:None,published_cell:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
         #[cfg(windows)]
         if let Some(native) = &mut host.config.native { native.set_world_events(host.events.clone()); }
@@ -888,31 +889,25 @@ impl Host {
         if self.camera.mpp < 180. { 5 } else if self.camera.mpp < 800. { 25 } else { 50 }
     }
 
+    fn military_ground_at(&self, point: [f64; 2]) -> Option<MilitaryCell> {
+        military_land_cell(point, self.military_requested_size(), self.military_grid_topology(),
+            self.renderer.as_ref()?.military_water_at(&self.camera, self.size, point))
+    }
+
     fn military_cell_at(&self, point: [f64; 2]) -> Option<MilitaryCell> {
-        let size = self.military_requested_size();
-        let topology = self.military_grid_topology();
-        let cell = military_land_cell(point, size, topology,
-            self.renderer.as_ref()?.military_water_at(&self.camera, self.size, point))?;
+        let cell = self.military_ground_at(point)?;
         // Only registered sites resolve to 5 km. The world returns the 25 km
         // parent elsewhere. Resolve each point independently of the grid ink.
-        if size == 5 {
-            return self.written_world()?.military_site_grid(point, size);
+        if cell.size_km == 5 {
+            return self.written_world()?.military_site_grid(point, 5);
         }
         Some(cell)
     }
 
     fn military_grid_size(&self) -> u8 {
-        let requested = self.military_requested_size();
-        if requested != 5 { return requested; }
-        if self.written_world().is_none() {
-            return self.last_grid_km.filter(|&km| matches!(km, 5 | 25)).unwrap_or(25);
-        }
-        let hover = if self.military_pointer_on_map() {
-            self.camera.vector(self.cursor, self.size).map(camera::geographic)
-                .and_then(|point| self.military_cell_at(point))
-        } else { None };
-        hover.or_else(|| self.visible_military_selection().map(|s| s.cell))
-            .map_or(25, |cell| cell.size_km)
+        // Local sites subdivide only their own area. The pointer never
+        // changes the background ruling or the selected order address.
+        self.military_requested_size().max(25)
     }
 
     fn resolve_army_selection(&mut self) {
@@ -1093,11 +1088,14 @@ impl Host {
     fn click_military_cell(&mut self, coordinates: [f64; 2], cursor: [f64; 2]) -> bool {
         if !self.military_grid_active(){return false;}
         self.cursor = cursor;
-        if self.military_requested_size() == 5 && self.written_world().is_none() {
-            return true;
-        }
-        if self.military_cell_at(coordinates).is_some() {
-            self.military_pick=Some(coordinates);
+        // A worker may own the world, but the current projection and QWG
+        // are still available. Keep at most one confirmed ground position.
+        let pending = self.military_requested_size() == 5 && self.written_world().is_none();
+        let cell = if pending { self.military_ground_at(coordinates) } else { self.military_cell_at(coordinates) };
+        if cell.is_some() {
+            self.pending_military_pick=pending.then_some(coordinates);
+            self.military_pick=(!pending).then_some(coordinates);
+            self.published_cell=None;
             self.country_click=None;
             self.feedback.clear();
             self.dirty=true;
@@ -1108,6 +1106,20 @@ impl Host {
             self.dirty=true;
         }
         false
+    }
+
+    fn resolve_military_pick(&mut self) {
+        let Some(point) = self.pending_military_pick else { return; };
+        if !self.military_grid_active() {
+            self.pending_military_pick = None;
+            return;
+        }
+        let Some(world) = self.written_world() else { return; };
+        // Resolve the original location once. Cursor motion must not redirect
+        // the request. Ordinary zoom changes still use the saved coordinates.
+        self.military_pick = world.military_site_grid(point, 5).map(|_| point);
+        self.pending_military_pick = None;
+        self.dirty = true;
     }
 
     #[cfg(windows)]
@@ -1409,15 +1421,14 @@ impl Host {
         }
         let coord=self.camera.vector(self.cursor,self.size).map(camera::geographic);
         let military_grid_km=self.military_grid_active().then(||self.military_grid_size());
-        self.last_grid_km=military_grid_km;
         self.published_military_grid_topology = self.military_grid_topology();
         let mut caption_cell=None;
-        let mut military_hovering=false;
+        let mut military_hover_km=None;
         if let Some(size)=military_grid_km {
             let hover=coord.filter(|_|self.military_pointer_on_map()).and_then(|point|self.military_cell_at(point));
             self.published_cell=self.visible_military_selection();
             let selected=self.published_cell.map(|selection|selection.cell);
-            military_hovering=hover.is_some() && hover!=selected;
+            military_hover_km=hover.filter(|cell|Some(*cell)!=selected).map(|cell|cell.size_km);
             // A selection stays fixed while the pointer moves to another cell.
             caption_cell=selected.or(hover).map(|cell|(cell,selected.is_none()));
             match self.published_military_grid_topology {
@@ -1652,6 +1663,9 @@ impl Host {
                     admitted
                 })
         } else { Vec::new() };
+        let military_edges = (military_grid_km.is_some() && self.military_requested_size() == 5
+            && self.military_edges.project(&self.camera, self.size, written_world))
+            .then_some(&self.military_edges.mesh);
         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,native_session:self.native_session_active(),session:self.state.session.as_ref(),date:season,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
@@ -1681,7 +1695,7 @@ impl Host {
             resources:&self.resources,resource_controls:self.resources_available(),year:self.state.date.year,
             logistics:&self.logistics,logistics_ui:&self.logistics_ui,
             logistics_station_bounds:if show_logistics {self.logistics.station_bounds()} else {&[]},
-            caption_cell,military_hovering,
+            caption_cell,military_hover_km,military_edges,
             landmark_bounds:&landmark_bounds,
             city_roofs:&self.city_roofs,
             terminal_bounds:if show_routes && self.published_map.is_some() {

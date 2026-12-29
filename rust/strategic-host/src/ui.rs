@@ -3,6 +3,8 @@ mod landmark_callout;
 pub(crate) mod country_labels;
 pub(crate) mod floating;
 mod legend;
+mod military_sites;
+pub(crate) use military_sites::SiteEdges;
 mod atlas;
 mod network;
 mod market_hubs;
@@ -90,7 +92,8 @@ pub struct Ui<'a> {
     pub logistics_ui: &'a crate::logistics_ui::State,
     pub logistics_station_bounds: &'a [[f32;4]],
     pub caption_cell: Option<(wwo_map_lab::military_grid::MilitaryCell,bool)>,
-    pub military_hovering: bool,
+    pub military_hover_km: Option<u8>,
+    pub military_edges: Option<&'a Mesh>,
     pub landmark_bounds: &'a [LandmarkBounds],
     pub city_roofs: &'a [[f32;4]],
     pub terminal_bounds: &'a [[f32;4]],
@@ -1000,6 +1003,11 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         ui.resources.draw_overview(ui.camera,ui.size,ui.year,ui.mode,ui.formal.written_world,&mut map);
     }
     let overview_end=map.vertices.len();
+    if let Some(edges) = ui.military_edges.filter(|m| !m.indices.is_empty()) {
+        let start = map.indices.len() as u32;
+        map.append(edges);
+        map_ink = Ink::LandCells(start, map.indices.len() as u32);
+    }
     let mut hubs=Vec::new();
     if map_page {
         ui.thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);

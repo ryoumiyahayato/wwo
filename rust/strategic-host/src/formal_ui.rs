@@ -1252,7 +1252,9 @@ impl Display<'_> {
         }
         if self.hud.page==Page::Map && self.hud.menu==Menu::None {
             let military_grid_label = self.military_grid_km.map(|km| {
-                if visual.english() { format!("{km} km grid") } else { format!("{km} 公里格网") }
+                if self.camera.mpp < 180. {
+                    visual.choose("25/5 公里格网", "25/5 km grid").to_owned()
+                } else if visual.english() { format!("{km} km grid") } else { format!("{km} 公里格网") }
             });
             let shortcut=match self.mode {
                 Mode::Economic if s.is_some()=>Some((visual.choose("打开市场","Market"),Command::Market("open",0),false)),

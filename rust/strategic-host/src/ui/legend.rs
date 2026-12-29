@@ -46,19 +46,18 @@ impl Key {
                 }
                 if let Some(km) = ui.formal.military_grid_km {
                     // A hovered area can contain the selected site and vice versa.
-                    let grid = match (ui.military_hovering, km) {
-                        (true, 5) => skin.choose("悬停 · 关键格", "Hover · strategic site"),
-                        (true, _) => skin.choose("悬停 · 区域格", "Hover · area"),
-                        (false, 5) => skin.choose("关键格网", "Strategic site grid"),
-                        (false, _) => skin.choose("区域格网", "Area grid"),
+                    let grid = match ui.military_hover_km {
+                        Some(5) => skin.choose("5 km · 悬停关键格", "5 km · Hovered site").to_owned(),
+                        Some(size) => format!("{size} km · {}", skin.choose("悬停区域格", "Hovered area")),
+                        None if ui.camera.mpp < 180. => skin.choose("25 km 区域 · 5 km 关键格", "25 km areas · 5 km sites").to_owned(),
+                        None => format!("{km} km · {}", skin.choose("区域格网", "Area grid")),
                     };
                     let selected = match ui.caption_cell {
                         Some((cell, false)) => format!("{} · {} km",
                             skin.choose("已选格", "Selected cell"), cell.size_km),
                         _ => skin.choose("未选格", "No cell selected").to_owned(),
                     };
-                    rows.push((Grid(rgba8([0.72, 0.81, 0.63, 1.]), false),
-                        format!("{km} km · {grid}")));
+                    rows.push((Grid(rgba8([0.72, 0.81, 0.63, 1.]), false), grid));
                     rows.push((Grid(rgba8([0.93, 0.85, 1., 1.]), true),
                         selected));
                 }

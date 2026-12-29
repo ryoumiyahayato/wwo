@@ -378,6 +378,9 @@ impl Host {
                 }
             }
         }
+        if self.pending_military_pick.is_some() && !self.military_grid_active() {
+            self.pending_military_pick=None;
+        }
         self.dirty=true;
     }
     pub(super) fn end_map_search(&mut self) {
@@ -566,6 +569,11 @@ impl Host {
     }
 
     pub(super) fn click(&mut self,p:[f64;2]) {
+        // A newer click supersedes an unresolved pick, even on water, a
+        // marker, or outside the projected globe.
+        self.pending_military_pick=None;
+        if self.military_grid_active() && !p.into_iter().zip(self.size)
+            .all(|(pixel, limit)| (0.0..f64::from(limit)).contains(&pixel)) {return;}
         if self.meeting_active() {return;}
         self.wheel_zoom=None;
         if self.opening_transition_active() {
