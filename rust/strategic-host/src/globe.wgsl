@@ -3912,6 +3912,32 @@ fn military_cache_land(shore:Shore) -> bool {
         && water_weight(shore.sample)==1.;
 }
 
+// A temporary pan may filter dry pigment only. Check the source texels
+// individually: filtered alpha could round a small invalid weight to zero.
+fn military_pan_color(pixel:vec2f,ll:vec2f) -> vec4f {
+    let invalid=vec4f(0.,0.,0.,1.);
+    let shift=tile.edge_ready.zw;
+    let lo=vec2i(pixel)+vec2i(floor(shift));
+    let hi=vec2i(pixel)+vec2i(ceil(shift));
+    if any(lo<vec2i(0)) || any(hi>=vec2i(view.viewport.xy)) {return invalid;}
+    // The current QPK footprint must itself be dry and complete. With no
+    // close survey or lower LOD contribution this also excludes bank relief.
+    let level=u32(view.map_style.z);
+    if view.close_sample.x!=0. || natural_lod_weight(level)!=1. {return invalid;}
+    let page=natural_page(natural_uv(ll),level,false);
+    if page.coverage!=1. || natural_page_sample(page,vec2f(0.)).a!=0. {return invalid;}
+    let a=textureLoad(city_data,lo,0);
+    let d=textureLoad(city_data,hi,0);
+    if a.a!=0. || d.a!=0. {return invalid;}
+    let f=fract(shift);
+    if lo.y==hi.y {return vec4f(mix(a.rgb,d.rgb,f.x),0.);}
+    if lo.x==hi.x {return vec4f(mix(a.rgb,d.rgb,f.y),0.);}
+    let b=textureLoad(city_data,vec2i(hi.x,lo.y),0);
+    let c=textureLoad(city_data,vec2i(lo.x,hi.y),0);
+    if b.a!=0. || c.a!=0. {return invalid;}
+    return vec4f(mix(mix(a.rgb,b.rgb,f.x),mix(c.rgb,d.rgb,f.x),f.y),0.);
+}
+
 fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore,
              survey_streets:bool, world_dx:vec3f, world_dy:vec3f) -> vec3f {
     let draw_grid=view.settings.y>2.5 && view.map_style.w>0.;
@@ -4000,6 +4026,12 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
                     color=cached.rgb;
                     military_cached=true;
                 }
+            }
+        } else if draw_grid && tile.administration.x==6u && military_cache_land(shore) {
+            let cached=military_pan_color(pixel,ll);
+            if cached.a==0. {
+                color=cached.rgb;
+                military_cached=true;
             }
         }
         var reused=military_cached;

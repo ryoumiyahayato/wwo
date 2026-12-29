@@ -894,8 +894,8 @@ struct GroundKey {
 
 impl GroundKey {
     // Compare against the original bake, never against a reprojected frame.
-    // Both the camera and the shader must see the same whole-pixel offset.
-    fn military_translation(&self,previous:&Self)->Option<[f32;4]> {
+    // Only a moving dry-colour pass may use a fractional offset.
+    fn military_translation(&self,previous:&Self,allow_fractional:bool)->Option<([f32;4],bool)> {
         let current=self.military?;
         let prior=previous.military?;
         let mut aligned=*previous;
@@ -903,13 +903,24 @@ impl GroundKey {
         aligned.origin[..2].copy_from_slice(&self.origin[..2]);
         if aligned!=*self {return None;}
         let mut transform=[previous.origin[0],previous.origin[1],0.,0.];
+        let mut fractional=false;
         for i in 0..2 {
             let shift=prior.origin[i]-current.origin[i];
-            if shift.fract()!=0. || shift.abs()>=f64::from(self.viewport[i])*0.06
-                || shift!=f64::from(previous.origin[i])-f64::from(self.origin[i]) {return None;}
-            transform[2+i]=shift as f32;
+            let projected=f64::from(previous.origin[i])-f64::from(self.origin[i]);
+            let limit=f64::from(self.viewport[i])*0.06;
+            if prior.origin[i] as f32!=previous.origin[i] || current.origin[i] as f32!=self.origin[i]
+                || !shift.is_finite() || shift.abs()>=limit || projected.abs()>=limit {return None;}
+            if shift.fract()==0. {
+                if shift!=projected {return None;}
+            } else {
+                // Use the displayed chart origins. Never round a fractional
+                // gesture to an apparently exact integer cache hit.
+                if !allow_fractional || (projected as f32).fract()==0. {return None;}
+                fractional=true;
+            }
+            transform[2+i]=projected as f32;
         }
-        Some(transform)
+        Some((transform,fractional))
     }
 }
 
@@ -961,8 +972,10 @@ impl NearGround {
         if self.target.as_ref().is_some_and(|t| t.size!=size) {self.target=None;}
         let target=self.target.get_or_insert_with(||Self::ground(device,size,layout,fallback,Self::attachment(device,size)));
         if key.military.is_some() {
+            let allow_fractional=moving && key.close[0]==0. && target.moving.as_ref()!=Some(&key);
             let reuse=target.key.as_ref().filter(|_|settled && !target.transient && !capture)
-                .and_then(|old|key.military_translation(old));
+                .and_then(|old|key.military_translation(old,allow_fractional));
+            let (transform,fractional)=reuse.unwrap_or(([key.origin[0],key.origin[1],0.,0.],false));
             // World page with the material in the unused city slot. The bake
             // binds base.group, so it never samples its own colour attachment.
             let mut state=TileState::zeroed();
@@ -970,10 +983,12 @@ impl NearGround {
             state.core=state.extent;
             state.region=state.extent;
             state.options=[1.,0.,0.,1.];
-            state.administration=[5,size[1],size[0],size[1]];
-            state.edge_ready=reuse.unwrap_or([key.origin[0],key.origin[1],0.,0.]);
+            state.administration=[if fractional {6} else {5},size[1],size[0],size[1]];
+            state.edge_ready=transform;
             queue.write_buffer(&target.projection,0,bytemuck::bytes_of(&state));
-            target.moving=None;
+            // Request a sharp follow-up even if the pointer stops mid-drag.
+            // Keep target.key anchored at the original unfiltered bake.
+            target.moving=fractional.then_some(key);
             if reuse.is_some() {return (&target.page,&self.present);}
         }
         // At idle clocks an immediate full-screen material bake can saturate
@@ -4394,8 +4409,12 @@ impl Renderer {
                         MilitaryProjection{axes,origin,mpp:camera.mpp,pitch:camera.pitch()}
                     }),
                 };
+                // Survey streets and garden plans can be baked into dry
+                // colour. Keep exact sampling throughout their padded bounds.
+                let motion=moving && (!cache_military || !self.surface.survey_bounds.iter()
+                    .any(|&bounds|road_scissor(camera,size,bounds).is_some()));
                 let (page,pipeline)=self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
-                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving);
+                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),motion);
                 // Keep the full grid, water, park and selection pass live.
                 Some((page,if cache_military {&self.globe} else {pipeline}))
             } else {
