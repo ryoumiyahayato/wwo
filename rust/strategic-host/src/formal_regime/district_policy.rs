@@ -409,7 +409,22 @@ mod tests {
         assert_eq!(w.ledger.cash_conservation(), unfunded);
         w.recruit_army("army:guard", OWNER, "place:tokyo", 75, 5).unwrap();
         w.refresh_administrative_markets();
-        assert!(w.apply_district_order(order.clone()).is_err());
+        assert!(w.can_police(OWNER, d, "army:guard"));
+        // Opening treasuries may already cover the entire duty. Only free cash can pay.
+        let treasury = w.ledger.treasury_account(OWNER).unwrap();
+        let available = w.ledger.default_account(OWNER).unwrap().available;
+        if available > 0 {
+            w.ledger.reserve("police_fixture_hold", &treasury, available).unwrap();
+        }
+        let held = w.ledger.cash_conservation();
+        let denied = w.apply_district_order(order.clone()).unwrap_err();
+        assert_eq!(denied.to_string(), "insufficient free treasury balance");
+        assert_eq!(w.ledger.cash_conservation(), held);
+        assert_eq!(w.district_decisions().count(), 0);
+        assert!(w.can_police(OWNER, d, "army:guard"));
+        if available > 0 {
+            w.ledger.release("police_fixture_hold", available).unwrap();
+        }
         fund(&mut w);
         let before = w.ledger.cash_conservation();
         let inventory = w.macro_economy.local[&c].goods.clone();

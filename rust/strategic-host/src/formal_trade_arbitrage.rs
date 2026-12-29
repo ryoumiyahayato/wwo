@@ -2080,7 +2080,7 @@ mod tests {
     }
 
     #[test]
-    fn p494_deceased_manager_replaced_before_arbitrage() {
+    fn p494_vacant_merchant_trades_without_appointing_a_resident() {
         let b = WorldBootstrap::load().unwrap();
         let mut w = london_market(&b, false);
         let payer = w.balance().unwrap().account_id.to_owned();
@@ -2097,6 +2097,7 @@ mod tests {
     }
 
     fn check_succession(b: &WorldBootstrap, mut w: InitialWorld, partner: bool) {
+        let id = w.market_org_id(SHOP).unwrap();
         let founder = w.organization(SHOP).unwrap().principal().unwrap().to_owned();
         let character = crate::formal_character::political_death(&w.player, &w.identities, w.character.day,
             &w.character, &founder, "merchant succession").unwrap();
@@ -2105,23 +2106,31 @@ mod tests {
         w.settle_will_succession().unwrap();
         assert_eq!(w.current_place(&founder), None);
         let cash = w.ledger.cash_conservation();
+        let office = w.org_registry.office(&id).unwrap().clone();
+        assert_eq!(w.work.merchant_manager(OWNER), None);
         w.settle_trade_arbitrage().unwrap();
+        assert_eq!(w.org_registry.office(&id), Some(&office));
         let next = w.merchant_operator(w.organization(SHOP).unwrap()).unwrap();
         assert_ne!(next, founder);
         if partner {
             assert_eq!(next, w.player);
+            assert_eq!(w.current_place(next), Some(FROM));
+            assert!(w.org_can_operate(SHOP, next));
         } else {
-            assert_ne!(next, w.player);
-            assert_eq!(w.work.merchant_manager(OWNER), Some(next));
+            assert_eq!(next, SHOP);
+            assert_eq!(w.organization(SHOP).unwrap().place, FROM);
+            assert!(office.effective().is_none());
+            assert!(!w.org_can_operate(SHOP, next));
+            assert!(!w.org_can_operate(SHOP, &w.player));
         }
         assert_ne!(w.estate_owner(&founder), next);
-        assert_eq!(w.current_place(next), Some(FROM));
-        assert!(w.org_can_operate(SHOP, next));
+        assert_eq!(w.work.merchant_manager(OWNER), None);
         assert!(w.arbitrage_lots().any(|lot| lot.owner == OWNER));
         let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+        assert_eq!(restored.org_registry.office(&id), Some(&office));
         assert_eq!(restored.work.merchant_manager(OWNER), w.work.merchant_manager(OWNER));
         assert_eq!(restored.merchant_operator(restored.organization(SHOP).unwrap()), Some(next));
-        assert!(restored.org_can_operate(SHOP, next));
+        assert_eq!(restored.org_can_operate(SHOP, next), partner);
         assert_eq!(restored.ledger.cash_conservation(), cash);
     }
 

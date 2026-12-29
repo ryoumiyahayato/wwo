@@ -587,8 +587,17 @@ mod tests {
         assert_eq!(w.constituency(&id, Power::Capital), vec![(institution.clone(), 10_000)]);
         assert!(w.office_candidates(&id).contains(&institution));
         let mut w = resume(&b, &w, "institutional-beneficiary");
+        let firm = w.organization(shop).unwrap().firm.clone().unwrap();
+        let vacant = w.org_registry.office(&id).unwrap().clone();
+        assert_eq!(vacant.predecessor, Some(Principal::Person(founder.clone())));
+        assert!(vacant.effective().is_none());
+        w.appoint_merchant_managers().unwrap();
+        assert_eq!(w.work.merchant_manager(&firm), None);
+        assert_eq!(w.org_registry.office(&id), Some(&vacant));
         w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert_eq!(w.org_registry.office_holder(&id), Some(institution.clone()));
+        assert_eq!(w.org_registry.office(&id).unwrap().predecessor, vacant.predecessor);
+        assert_eq!(w.work.merchant_manager(&firm), None);
         assert!(w.org_registry.live(&id).unwrap().parent().is_none());
         assert!(!w.org_registry.office_is_acting(&id));
         assert!(w.org_registry.office_control(&id) > 0);

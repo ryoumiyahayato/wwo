@@ -779,38 +779,17 @@ impl InitialWorld {
                 if self.current_place(&current) == Some(&org.place) {
                     continue;
                 }
-                let contract_only = org.principal() != Some(current.as_str()) && !self.has_partnership_as(org, &current);
                 self.work.release(&current)?;
-                if contract_only {
-                    self.release_organization_officer(&id, &current);
-                }
+                // A shareholder or an heir may hold the office independently
+                // of this job. Recheck eligibility after ending the contract.
+                self.release_ended_employment_offices(&current);
             }
-            let may_hire = !self.appointment_pending(&key) && self.org_registry.live(&key).is_ok_and(|row|
-                row.charter().succession == crate::org_core::Succession::Appointment)
-                && self.org_registry.office(&key).is_none_or(|office|
-                    !self.org_registry.office_override(&key) || office.effective().is_none()
-                        && matches!(&office.predecessor, Some(crate::org_core::Principal::Person(p))
-                            if self.population.known_dead(p)));
-            let org = self.organization(&id).unwrap();
-            let hire = operator.or_else(|| {
-                if !may_hire || !self.independent_merchant(org) { return None; }
-                let officers: BTreeSet<_> = self.appointed_officers().collect();
-                self.named_people().filter(|&p| p != self.player && !self.work.has_contract(p)
-                    && self.current_place(p) == Some(&org.place) && self.eligible_for_civil_work(p)
-                    && !self.character_action_busy(p) && self.local_merchant_deputy(org, p))
-                    .min_by_key(|&p| officers.contains(p)).map(str::to_owned)
-            });
-            if let Some(person) = hire.filter(|p| p != &self.player && !self.work.has_contract(p)
+            // Payroll follows an authorized operator. During a vacancy the
+            // shop trades on its own account until the charter fills the seat.
+            if let Some(person) = operator.filter(|p| p != &self.player && !self.work.has_contract(p)
+                && self.org_registry.office_held_by(&key, p)
                 && self.eligible_for_civil_work(p) && self.ledger.default_account(p).is_some()) {
                 self.work.appoint_manager(&self.work_opening, &firm, &person)?;
-                if may_hire && self.org_registry.office(&key).is_none_or(|office|
-                    office.effective().is_none() || self.org_registry.office_person(&key).is_none()) {
-                    self.record_existing_officer(&id, &person);
-                }
-                if !self.org_can_operate(&id, &person) {
-                    self.work.release(&person)?;
-                    self.release_organization_officer(&id, &person);
-                }
             }
         }
         Ok(())
@@ -1311,6 +1290,7 @@ mod tests {
         world.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let mut outputs = BTreeMap::new();
         let mut spot_inputs = BTreeMap::new();
+        let mut historical_purchases = BTreeMap::new();
         for (plant, batches) in world.industrial_plants() {
             assert!((0..=plant.daily_capacity).contains(&batches));
             assert_eq!(stopped.industrial_plants().find(|(p,_)| p.firm() == plant.firm()).unwrap().1, 0);
@@ -1322,15 +1302,22 @@ mod tests {
                 let required = batches * per_batch;
                 let opening = plant.remaining_material_milli(good);
                 let used = opening - world.enterprises.opening_balance(plant, good);
+                assert_eq!(used, required.min(opening), "{} {good}", plant.firm());
+                let purchased = required - used;
+                // Historical freight firms prepay coal and equipment but buy
+                // jute and steel locally. Count only settled factory inputs.
                 if plant.is_market_opening() {
-                    // Seeded plants prepay only selected inputs. Spot purchases
-                    // enter settled turnover alongside other producers' orders.
-                    assert_eq!(used, required.min(opening));
-                    *spot_inputs.entry(good).or_insert(0) += required - used;
-                } else {
-                    assert_eq!(used, required);
+                    *spot_inputs.entry(good).or_insert(0) += purchased;
+                } else if purchased > 0 {
+                    let center = world.credit_center(plant).unwrap();
+                    *historical_purchases.entry((center, good)).or_insert(0) += purchased;
                 }
             }
+        }
+        assert!(!historical_purchases.is_empty());
+        for ((center, good), milli) in historical_purchases {
+            let delivered = world.macro_economy.local[&center].settled_factory_material_milli(good);
+            assert!(delivered >= milli, "{center} {good}: {delivered} < {milli}");
         }
         assert!(spot_inputs.values().any(|&milli| milli > 0));
         for (good, milli) in spot_inputs {

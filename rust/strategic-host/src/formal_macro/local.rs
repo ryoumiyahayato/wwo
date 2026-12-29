@@ -493,6 +493,12 @@ impl LocalMarket {
         (demand, self.net_hub_output(good, row.produced))
     }
     #[cfg(test)]
+    pub(crate) fn settled_factory_material_milli(&self, good: &str) -> i64 {
+        let all = self.material_turnover.get(good).copied().unwrap_or_default();
+        let workshop = self.internal_use.get(good).map_or(0., |q| q[1]);
+        ((all - workshop) * 1000.).round() as i64
+    }
+    #[cfg(test)]
     pub(crate) fn set_test_factory_order(&mut self, good: &str, quantity: f64) {
         let available = self.producer_cash / self.goods[good].unit_price();
         self.export_bids.insert(good.into(), quantity.min(available));
