@@ -2611,8 +2611,18 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let blanket=mix(vec3f(.739,.804,.821),valley_snow,.52+.28*sweep);
     let covered=mix(floor_tone,valley_snow,wash_snow);
     material=mix(material,covered,.91*floor_blend*(1.-.69*low_snow));
-    // The final valley wash must not fill back in the shaded stand.
-    material=mix(material,blanket,.54*low_snow*(1.-.92*sheltered_snow));
+    // Retain the filtered grazing light on seasonal snow. A damp hollow
+    // receives less light than an open gap. Keep the crown shadow separate
+    // and retire these differences with the surveyed cover footprint.
+    let seasonal_floor=low_snow*residency*(1.-ice)*(1.-polar)*(1.-.92*sheltered_snow);
+    let veil=.54*low_snow*(1.-.92*sheltered_snow)-.18*seasonal_floor;
+    material=mix(material,blanket,veil);
+    if seasonal_floor>.001 {
+        let hollow_shade=lit_valley*(.012+.025*land.damp)+.024*fir_shade;
+        let incidence=.056*plane_light-hollow_shade;
+        material+=seasonal_floor*(vec3f(1.,.94,.81)*incidence+
+            vec3f(.051,.050,.047)*clamp(field_light,-.38,.38));
+    }
     // Keep the same signed relief through the snow wash without lifting
     // the crop pigment through snow or changing the retention fraction.
     material+=field_light*mix(vec3f(.114,.092,.054),vec3f(.085,.084,.078),snow);
@@ -2827,6 +2837,22 @@ fn winter_extension(limits:vec2f,h:f32,resolved:f32,local:f32)->f32 {
     return mix(broad,resolved,local)*(1.-permanent)*smoothstep(0.,350.,limits.x-limits.y);
 }
 
+// The winter pass needs only a bilinear centre, always inside the four
+// texel gutter. Gather at the common corner so coordinate rounding cannot
+// change the quartet. Decode both byte planes before interpolating metres.
+fn winter_elevation(page:LandscapePage)->f32 {
+    let p=page.texel-.5;
+    let corner=vec2f(page_origin(page.slot))+floor(p)+1.;
+    let uv=corner/1056.;
+    let layer=3*(page.slot>>4u);
+    let low=round(textureGather(0,landscape_data,linear,uv,layer)*255.);
+    let high=round(textureGather(0,landscape_data,linear,uv,layer+1)*255.);
+    let metres=low+high*256.-32768.;
+    // Gather order is bottom left, bottom right, top right, top left.
+    let f=fract(p);
+    return mix(mix(metres.w,metres.z,f.x),mix(metres.x,metres.y,f.x),f.y);
+}
+
 // Beyond the strata pass read just the centre elevation of the visible
 // DEM. Follow colour opacity into the next resident page during a fade.
 // Lower global levels have no measured height to place the snowline.
@@ -2839,7 +2865,7 @@ fn winter_height(ll:vec2f,first:u32,initial:vec2f)->vec2f {
         let page=landscape_page(ll,z,true);
         let contribution=(1.-mass)*opacity*page.fade;
         if page.slot<0 || contribution<=.001 {continue;}
-        height+=landscape_elevation(page,vec2f(0.))*contribution;
+        height+=winter_elevation(page)*contribution;
         mass+=contribution;
         if mass>=.999 {break;}
     }
@@ -2847,7 +2873,8 @@ fn winter_height(ll:vec2f,first:u32,initial:vec2f)->vec2f {
 }
 
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
-                  unrecorded: f32, shelf: f32, missing_bank: f32, winter:ptr<function,f32>) -> vec3f {
+                  unrecorded: f32, shelf: f32, missing_bank: f32, winter_land:bool,
+                  winter:ptr<function,f32>) -> vec3f {
     let theme = map_theme();
     let oil = theme.realistic < .5 && view.road_layer.x != 4u;
     if water > .65 || all(base==vec3f(1.,0.,1.)) { return base; }
@@ -3130,7 +3157,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support,
             bend_support,planes);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
-        if mpp>390. && abs(ll.y)>20. && water<=.001 {
+        if winter_land {
             // The strata colour goes through two blends. Supply only
             // the missing share, reusing the filtered height and climate.
             let limits=snow_limits(ll.y,strata.climate_moisture);
@@ -3654,7 +3681,7 @@ fn paris_core_weight(ll: vec2f) -> f32 {
 }
 
 fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_streets:bool,
-                    shelf:f32,missing_bank:f32) -> vec3f {
+                    shelf:f32,missing_bank:f32,dry_bank:vec4f) -> vec3f {
     farm_site=vec2f(0.);
     let page=historic_surface_page(ll,mpp);
     // Keep a single call site for the full terrain shader. Empty pages
@@ -3693,11 +3720,16 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
     var reflected=vec3f(0.);
     let fringe=select(0.,1.-paris_core_weight(ll),surveyed && page.paris);
     if natural>.001 {
+        // A resident mixed pixel has an independent dry pigment. Below
+        // 820 m/px bank_relief already passed it here with zero water and
+        // will apply the dry fraction itself. Missing pages supply no bank.
+        let mixed_bank=water>0. && dry_bank.a>0.;
+        let winter_land=mpp>390. && mpp<5200. && abs(ll.y)>20. && view.map_style.z>=3.
+            && (water==0. || mixed_bank) && shelf<=.001 && missing_bank<=.001 && view.settings.y<.5
+            && view.road_layer.x==0u && view.chart_origin.w<=.5 && !all(base==vec3f(1.,0.,1.));
         var winter=0.;
-        var surface=natural_relief(base,ll,world,water,mpp,fringe,shelf,missing_bank,&winter);
-        if mpp>390. && mpp<5200. && abs(ll.y)>20. && view.map_style.z>=3.
-            && water<=.001 && shelf<=.001 && missing_bank<=.001 && view.settings.y<.5
-            && view.road_layer.x==0u && view.chart_origin.w<=.5 && !all(base==vec3f(1.,0.,1.)) {
+        var surface=natural_relief(base,ll,world,water,mpp,fringe,shelf,missing_bank,winter_land,&winter);
+        if winter_land {
             if mpp>=1250. {
                 let limits=snow_limits(ll.y,climate_at(ll).x);
                 if limits.x-limits.y>.001 {
@@ -3710,11 +3742,18 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
             if winter>.001 {
                 // Retain the QPK hillshade and dark canopy values even
                 // when the parent no longer has a forest survey.
-                let light=dot(base,OIL_LUMA);
+                let ground=select(base,dry_bank.rgb,mixed_bank);
+                let light=dot(ground,OIL_LUMA);
                 let snow=vec3f(.81,.85,.87)*clamp(.52+.84*light,.55,1.06);
-                let dry=(1.-dry_glacier_pigment(base))*(1.-smoothstep(.63,.83,light));
+                let dry=(1.-dry_glacier_pigment(ground))*(1.-smoothstep(.63,.83,light));
                 let reach=smoothstep(390.,810.,mpp)*(1.-smoothstep(2100.,5200.,mpp));
-                surface=mix(surface,snow,.64*winter*dry*reach);
+                let wash=.64*winter*dry*reach;
+                if mixed_bank {
+                    let share=(1.-water)*(1.-smoothstep(.48,.65,water));
+                    surface+=(snow-ground)*(wash*share);
+                } else {
+                    surface=mix(surface,snow,wash);
+                }
             }
         }
         color=surface*natural;

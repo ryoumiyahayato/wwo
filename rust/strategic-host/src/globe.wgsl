@@ -3927,7 +3927,10 @@ fn bank_relief(ground:NaturalGround,ll:vec2f,world:vec3f,mpp:f32,survey_streets:
     let terrain=ground.terrain;
     let dry=ground.dry_bank.a>0. && mpp<820.;
     let source=select(terrain,vec4f(ground.dry_bank.rgb,0.),dry);
-    let surface=landscape_relief(source.rgb,ll,world,source.a,mpp,survey_streets,ground.shelf,ground.missing_bank);
+    // Beyond the close bank pass only the seasonal wash needs the
+    // unmixed dry pigment. Keep all other relief on its original input.
+    let surface=landscape_relief(source.rgb,ll,world,source.a,mpp,survey_streets,
+        ground.shelf,ground.missing_bank,ground.dry_bank);
     let weight=(1.-terrain.a)*(1.-smoothstep(.48,.65,terrain.a));
     if !dry {return surface;}
     let pigment=terrain.rgb+(surface-source.rgb)*weight;
