@@ -240,8 +240,7 @@ fn callout(
             || occupied.iter().any(|&old| intersects(area, old))
         { continue; }
         let to = [if right { at[0] } else { at[0]+wide }, elbow[1]];
-        // Keep the last two pixels clear of the cap or hook itself. If
-        // both axes would cross the roof, retain the outside corner.
+        // If both axes would cross the roof, retain the outside corner.
         let fitting = match attachment {
             Attachment::Site(tip) => tip.filter(|_| right==r || above==t),
             Attachment::Sheaves([a,b]) => {
@@ -253,6 +252,8 @@ fn callout(
             }
             Attachment::Landmark(tips) => tips.map(|points| points.toward(right,above)),
         };
+        // Keep the original clearance rectangle and neck position. Only
+        // the narrow end of the ink reaches the projected fitting.
         let from = fitting.map_or(corner,|[u,v]| {
             let (dx,dy) = (elbow[0]-u,elbow[1]-v);
             let margin = 2./dx.hypot(dy);
@@ -285,10 +286,16 @@ fn callout(
         } else {
             (vx/ELBOW[0],vy/ELBOW[1],[from[0]+0.4*vx,from[1]+0.4*vy])
         };
-        for (stroke, color) in [(3., backing), (1.25, palette.gold)] {
+        for (stroke, color, tip) in [(3., backing, 0.65), (1.25, palette.gold, 0.5)] {
             let d=stroke*0.45;
-            plates.shape(&[from,[neck[0]-dy*d,neck[1]+dx*d],
-                [neck[0]+dy*d,neck[1]-dx*d]],color);
+            let a=[neck[0]-dy*d,neck[1]+dx*d];
+            let b=[neck[0]+dy*d,neck[1]-dx*d];
+            if let Some([u,v]) = fitting {
+                // A zero-width point can miss several single-sample pixels.
+                plates.shape(&[[u-dy*tip,v+dx*tip],a,b,[u+dy*tip,v-dx*tip]],color);
+            } else {
+                plates.shape(&[from,a,b],color);
+            }
             plates.line(neck, elbow, stroke, color);
             plates.line(elbow, to, stroke, color);
         }
