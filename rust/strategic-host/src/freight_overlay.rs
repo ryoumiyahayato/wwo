@@ -692,6 +692,8 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
                     other!=index && dx*dx+dy*dy < 31.*31.
                 });
             draw_marker(&mut mesh, &marker, compact);
+        } else if marker.kind == VehicleKind::Train {
+            draw_train_heading(&mut mesh, &marker);
         }
         frame.stats.represented_cargo += marker.aggregate_count;
         frame.stats.aggregated_cargo += marker.aggregate_count - 1;
@@ -707,6 +709,31 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
 fn volume_size(load: u64, lod: Lod) -> f32 {
     let grade = match load { 0..=4 => 0., 5..=24 => 1.5, 25..=99 => 3., _ => 4.5 };
     (match lod { Lod::Far => 4.5, Lod::Middle => 5.5, Lod::Near => 6.5 }) + grade
+}
+
+// The rail model owns the centre after handoff. Keep the tip beyond
+// its nose and leave the shaft open for the 24–30 px consist.
+fn draw_train_heading(mesh: &mut Mesh, marker: &Marker) {
+    let [x, y] = marker.position;
+    let [u, v] = marker.tangent;
+    let point = |a: f32, b: f32| [x + a*u - b*v, y + a*v + b*u];
+    let tip = 18. + 0.28 * marker.size;
+    // Two convex wings, the aggregate bar and the warning use at most
+    // 2*(4+4+3) + 2*4 + 2*3 = 36 vertices of the marker's 40.
+    for side in [-1., 1.] {
+        let wing = |a, b: f32| point(a, b * side);
+        mesh.shape(&[wing(tip, 0.), wing(8.5, 8.5), wing(0., 7.), wing(16., 0.)], EDGE);
+        mesh.shape(&[wing(tip-1.2, 0.), wing(8.3, 7.6), wing(3.2, 6.7), wing(17.1, 0.)], TRAIN_RGBA);
+        mesh.shape(&[wing(15., 1.4), wing(8.1, 6.9), wing(5.3, 6.4)], [238,208,166,240]);
+    }
+    if marker.aggregate_count > 1 {
+        mesh.line(point(-11., 7.), point(0., 7.), 3.5, EDGE);
+        mesh.line(point(-10.5, 7.), point(-0.5, 7.), 1.9, TRAIN_RGBA);
+    }
+    if marker.warning {
+        mesh.shape(&[point(-11., -5.), point(-2., -5.), point(-6.5, -12.5)], EDGE);
+        mesh.shape(&[point(-9.5, -5.9), point(-3.5, -5.9), point(-6.5, -11.)], WARNING_RGBA);
+    }
 }
 
 fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool) {
