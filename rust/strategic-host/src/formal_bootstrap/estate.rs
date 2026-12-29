@@ -583,7 +583,7 @@ mod tests {
     fn estate_equity_combines_same_beneficiary_without_creating_extra_shares() {
         let mut book = EstateBook::default();
         book.titles.insert("former".into(), Title { minute: 8, recipient: "beneficiary".into(),
-            public: false, nominated: true, sequence: 0, debt_limit: 0 });
+            public: false, nominated: true, sequence: 0, duty: None, debt_limit: 0 });
         let mut e = EnterpriseEquity { manager: "former".into(),
             shares: BTreeMap::from([("former".into(), 6000), ("beneficiary".into(), 4000)]) };
         book.vest_shares(&mut e, 7).unwrap();

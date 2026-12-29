@@ -24,21 +24,25 @@ class Wave1AIds(unittest.TestCase):
         errors, counts = audit.validate_ids(self.roster, self.enterprises, self.registry)
         self.assertEqual(errors, [])
         self.assertGreater(counts["commodity"], 0)
-        # Prepaid lots plus the *unpaid* operating purchases cover 14 full
-        # days of inputs. Never book an unpurchased ton as a free opening lot.
+        # Keep the originally prepaid freight coal reserve separate from its
+        # later operating rate. All other inputs cover 14 operating days,
+        # including separately paid spot steel and jute, not free opening lots.
         for site in self.enterprises["sites"]:
             with self.subTest(site=site["key"]):
                 recipe = self.registry["recipes"][site["recipe"]]
                 batches = 14 * site["daily_capacity"]
                 supply = dict(site["opening_stock_milli"])
+                need = {
+                    item["commodity_id"]: Decimal(str(item["units"])) * 1000 * batches
+                    for item in recipe["inputs"]
+                }
                 if site["recipe"] == "freight_network":
+                    self.assertEqual(supply.pop("coal"), 2000 * batches)
+                    self.assertEqual(need.pop("coal"), 489 * batches)
                     for good, milli in (("steel", 24), ("jute", 60)):
                         self.assertNotIn(good, supply)
                         supply[good] = batches * milli
-                self.assertEqual(supply, {
-                    item["commodity_id"]: Decimal(str(item["units"])) * 1000 * batches
-                    for item in recipe["inputs"]
-                })
+                self.assertEqual(supply, need)
         countries, bindings, pools, _, residual = audit.population_contract(ROOT)
         self.assertEqual(countries.keys(), self.registry["polities"].keys())
         self.assertEqual(residual.keys(), countries.keys())
@@ -64,6 +68,20 @@ class Wave1AIds(unittest.TestCase):
                     lots[good] = 1  # even a single free milli-unit is not paid stock
                 errors, _ = audit.validate_ids(self.roster, sites, self.registry)
                 self.assertTrue(any("opening input stock" in e for e in errors), errors)
+
+    def test_opening_coal_cannot_be_rebased_to_later_operating_rate(self):
+        sites = copy.deepcopy(self.enterprises)
+        site = next(s for s in sites["sites"] if s["recipe"] == "freight_network")
+        site["opening_stock_milli"]["coal"] = 489 * 14 * site["daily_capacity"]
+        errors, _ = audit.validate_ids(self.roster, sites, self.registry)
+        self.assertTrue(any("opening input stock" in e for e in errors), errors)
+
+    def test_operating_coal_cannot_revert_to_prepaid_rate(self):
+        registry = copy.deepcopy(self.registry)
+        recipe = registry["recipes"]["freight_network"]
+        next(row for row in recipe["inputs"] if row["commodity_id"] == "coal")["units"] = 2
+        errors, _ = audit.validate_ids(self.roster, self.enterprises, registry)
+        self.assertTrue(any("operating coal coefficient" in e for e in errors), errors)
 
     def test_operating_material_cannot_be_dropped_from_freight_recipe(self):
         for good in ("steel", "jute"):

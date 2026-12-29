@@ -1,6 +1,6 @@
 use super::*;
 use super::super::credit_world::reconcile_funded_banks;
-use crate::{formal_bootstrap::WorldBootstrap, formal_enterprise::EnterpriseOpening};
+use crate::{formal_bootstrap::WorldBootstrap, formal_clock::MINUTES_PER_DAY, formal_enterprise::EnterpriseOpening};
 use std::sync::Arc;
 
 const MILLS: [(&str, &str); 3] = [

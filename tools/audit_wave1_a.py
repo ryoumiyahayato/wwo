@@ -31,6 +31,11 @@ UPSTREAM_SITES = frozenset({"zollverein_colliery", "bradford_oil_producers",
 # P72 added these per-batch freight expenses, not prepaid lots. The host
 # charges uncovered inputs against actual stock on a funded shift.
 SPOT_INPUTS_MILLI = {"freight_network": {"steel": 24, "jute": 60}}
+# adf064002 funded opening freight coal at the then-current 2 t/batch.
+# 6016ae517 changed future consumption to 0.489 t/batch without changing
+# those already seeded lots. Keep the inventory and recipe checks separate.
+FREIGHT_OPENING_COAL_MILLI = 2000
+FREIGHT_OPERATING_COAL_MILLI = 489
 WORKFORCE = "rust/strategic-host/src/formal_population/workforce.rs"
 
 
@@ -169,10 +174,15 @@ def validate_ids(roster, enterprises, registry):
         if any(per_batch.get(good) != amount or good not in registry["goods"]
                for good, amount in spot.items()):
             errors.append(where + ": missing or incorrect operating purchase")
-        # All other recipe inputs still require the entire 14-day lot. An
-        # unfunded addition is as much an error as a missing prepaid lot.
-        prepaid = {good: amount * 14 * row["daily_capacity"]
-                   for good, amount in per_batch.items() if good not in spot}
+        # Keep exact prepaid opening quantities, independent of later
+        # operating recalibration. Unfunded additions are still rejected.
+        batches = 14 * row["daily_capacity"]
+        prepaid = {good: amount * batches for good, amount in per_batch.items() if good not in spot}
+        if row["recipe"] == "freight_network":
+            if per_batch.get("coal") != FREIGHT_OPERATING_COAL_MILLI:
+                errors.append(where + ": missing or incorrect operating coal coefficient")
+            if "coal" in per_batch:
+                prepaid["coal"] = FREIGHT_OPENING_COAL_MILLI * batches
         if row["opening_stock_milli"] != prepaid:
             errors.append(where + ": missing, incorrect or surplus opening input stock")
         for good, amount in row["opening_stock_milli"].items():

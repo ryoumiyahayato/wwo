@@ -1999,9 +1999,12 @@ mod tests {
         let plan=w.quote_freight(sample,to,crate::transport::ModeSet::ALL)?.with_carrier_account(&carrier);
         let bid=250;
         let order=|world:&mut InitialWorld| -> io::Result<Order> {
+            let quoted=world.macro_economy.retail_quote(&unit,&stock,good,1000,ask)?;
+            let premium=world.named_cover_premium(&plan,good,quoted.amount_centimes);
             Ok(Order{merchant:owner.party.org.clone(),good:good.into(),quantity:1000,
-                terms:Consignment{ticks:ask*PRICE_SCALE,bid,standing_route:None,standing_owner:None,duties:Some(vec![]),fills:vec![]},
-                ask:world.macro_economy.retail_quote(&unit,&stock,good,1000,ask)?,plan:plan.clone(),profit:1,
+                terms:Consignment{origin:None,ticks:ask*PRICE_SCALE,bid,standing_route:None,standing_owner:None,
+                    duties:Some(vec![]),fills:vec![],sea_discount_pending:false},
+                ask:quoted,plan:plan.clone(),profit:1,premium,
                 funding:Funding{supplier:BackgroundPool{stock:stock.clone(),unit:unit.clone()},
                     customer:BackgroundPool{stock:destination.clone(),unit:target.clone()},
                     capital:0,restock:0,posted:bid}})
