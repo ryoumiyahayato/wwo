@@ -280,6 +280,7 @@ impl Relief {
         mpp: f32,
         cos: f32,
         map_theme: f32,
+        building_light: u32,
     ) {
         // Cold models also read the header on a flat chart. Only the
         // elevation grid disappears when the camera points straight down.
@@ -325,7 +326,7 @@ impl Relief {
         // compute pass writes metres only, so unchanged headers persist.
         let header = [
             (size[0] as f32).to_bits(), (size[1] as f32).to_bits(),
-            mpp.to_bits(), cos.to_bits(), cells[0], cells[1], map_theme as u32, 0,
+            mpp.to_bits(), cos.to_bits(), cells[0], cells[1], map_theme as u32, building_light,
         ];
         if self.header != header {
             queue.write_buffer(&self.grid, 0, bytemuck::cast_slice(&header));

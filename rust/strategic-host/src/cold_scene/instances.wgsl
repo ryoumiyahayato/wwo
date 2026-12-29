@@ -8,17 +8,26 @@ struct InstanceOut {
 // The two 12-bit swatches fit in the exact integer range of a matrix f32.
 @group(1) @binding(0) var<storage,read> city_profiles: array<f32>;
 
-fn instance_profile(x:f32, z:f32, tint:f32) -> vec4f {
+struct InstanceProfile {
+    width:f32,
+    depth:f32,
+    tint:f32,
+    regional:bool,
+    housing:bool,
+}
+
+fn instance_profile(x:f32, z:f32, tint:f32) -> InstanceProfile {
     // -1 through -4 identify tree species. Static city rows reference
     // the opening upload by ordinal. Traffic, forest and smoke are live.
-    if x > -16. { return vec4f(x,z,tint,0.); }
+    if x > -16. { return InstanceProfile(x,z,tint,false,false); }
     let i = u32(-x - 16.) * 3u;
     // Only static roof profiles use this sign. Restore the entire original
     // finish for geometry, contact shadows and the garden's -0.76 tag.
     let finish=city_profiles[i+2u];
     let regional=finish<= -1.;
-    return vec4f(city_profiles[i],city_profiles[i+1u],
-        select(finish,-finish,regional),select(0.,1.,regional));
+    let width=city_profiles[i];
+    return InstanceProfile(abs(width),city_profiles[i+1u],
+        select(finish,-finish,regional),regional,width<0.);
 }
 
 fn swatch(code:u32) -> vec3f {
@@ -32,6 +41,17 @@ fn wing_axis(x:vec2f) -> vec2f {
     return x*vec2f(relief.chart.x*relief.chart.w,relief.chart.y);
 }
 
+// Local X is up cross forward. Local Z therefore turns clockwise from
+// X in the unpitched chart. Both the mesh and its footprint use this key.
+fn plot_key(e:vec2f, solar:bool) -> vec2f {
+    var chart=vec2f(-.54,-.42);
+    if solar {
+        let lanes=vec2u(relief.pad.y,relief.pad.y>>11u)&vec2u(2047u);
+        chart=(vec2f(lanes)-1024.)/1023.;
+    }
+    return vec2f(dot(chart,e),chart.x*e.y-chart.y*e.x);
+}
+
 fn wing_brush() -> f32 {
     // ReliefGrid.pad.x is the map theme. Keep the close oil treatment
     // off the natural map and fade it before the distant city view.
@@ -39,6 +59,9 @@ fn wing_brush() -> f32 {
 }
 
 const HALITE_FINISH: f32 = 16.;
+// A residential face can reuse the flat tint and interpolated height.
+// Other architecture keeps tint 1 and traffic uses values up to 8.
+const HOUSE_NIGHT: f32 = 9.;
 
 // Both the original piles and the fitted mantles use these kit coordinates.
 fn pile_radius_squared(p:vec2f) -> f32 {
@@ -72,9 +95,9 @@ fn vs(@builtin(vertex_index) vertex:u32,
       @location(3) raw_x: vec4f, @location(4) upright: vec3f,
       @location(5) raw_z: vec4f, @location(6) raw_origin: vec4f) -> InstanceOut {
     let profile=instance_profile(raw_x.w,raw_z.w,raw_origin.w);
-    let x=vec4f(raw_x.xyz,profile.x);
-    let z=vec4f(raw_z.xyz,profile.y);
-    let origin=vec4f(raw_origin.xyz,profile.z);
+    let x=vec4f(raw_x.xyz,profile.width);
+    let z=vec4f(raw_z.xyz,profile.depth);
+    let origin=vec4f(raw_origin.xyz,profile.tint);
     let y=vec4f(0.,upright);
     // Phase -4 reuses just the central tree of global_forest_broadleaf
     // v2. Its disjoint vertices start at 658 after the base and four trees.
@@ -147,10 +170,12 @@ fn vs(@builtin(vertex_index) vertex:u32,
     let foot = origin.xyz + x.xyz * plan.x + z.xyz * plan.y;
     let position = foot + y.xyz * rise + floor_offset(foot.xy);
     // Project a single key light onto the rotated axes of every district.
+    let solar=relief.pad.y!=0u && raw_x.w<= -16. && (district || raw_z.w>0. || origin.w==.5);
     var basis=vec2f(x.x,z.x);
-    if district { basis=wing_axis(x.xy); }
+    if district || solar { basis=wing_axis(x.xy); }
     let east = normalize(basis);
-    let sun = dot(normal,vec3f(-.54*east.x-.42*east.y,.73,-.54*east.y+.42*east.x));
+    let key_axis=plot_key(east,solar);
+    let sun=dot(normal,vec3f(key_axis.x,.73,key_axis.y));
     // The forest matrix marks its buried plinth with a negative tint.
     // Bespoke metropolitan anchors use a dedicated tint. Standalone
     // census landmarks use static finish 15, outside the worksite range.
@@ -404,13 +429,12 @@ fn vs(@builtin(vertex_index) vertex:u32,
         } else if raw_z.w>=11. && raw_z.w<=14. {
             // The village is one multi-house mesh. Carry the same broad
             // light across it while keeping the pitch of each small roof.
-            if profile.w>0. {
+            if profile.regional {
                 let tiles=village_roof(raw_z.w,shaded,color.rgb,normal.y,height);
                 shaded=mix(tiles,shaded,smoothstep(48.,78.,relief.chart.z));
             }
             let local=plan/max(vec2f(.01),vec2f(x.w,z.w));
-            let key=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
-            let exposure=smoothstep(-.83,.83,dot(local,key));
+            let exposure=smoothstep(-.83,.83,dot(local,key_axis));
             let slope=smoothstep(-.38,.43,sun-.73*normal.y);
             let foot=smoothstep(.01,.91,height);
             let pitch=smoothstep(.19,.70,normal.y)*foot;
@@ -425,7 +449,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let code = u32(origin.w);
         let paving = swatch(code);
         var roof = swatch(code>>12u);
-        if profile.w>0. && normal.y>.18 && color.g<=color.r {
+        if profile.regional && normal.y>.18 && color.g<=color.r {
             // The dry kit keeps the street's three original clay grades.
             // Leave verdigris, vertical walls and the plinth untouched.
             let grade=clamp((255.*roof.r-136.)/32.,0.,1.);
@@ -441,7 +465,6 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // Each wing already faces its street. Remove the shared vertical
         // light from the pitch contrast so opposite roof faces separate
         // even at shallow angles. Keep flat tops on the sky value.
-        let axis=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
         let depth_axis=wing_axis(z.xy);
         var rake=sun-.73*normal.y;
         var sky_normal=normal.y;
@@ -455,7 +478,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
             let scale2=vec3f(dot(basis,basis),rise_axis*rise_axis,dot(depth_axis,depth_axis));
             let corrected=normalize(normal*inverseSqrt(max(scale2,vec3f(1e-12))));
             let gain=upper*(1.-smoothstep(52.,120.,relief.chart.z));
-            rake=mix(rake,dot(corrected.xz,axis),gain);
+            rake=mix(rake,dot(corrected.xz,key_axis),gain);
             sky_normal=mix(sky_normal,corrected.y,gain);
         }
         let pitch=smoothstep(-.32,.39,rake);
@@ -490,10 +513,11 @@ fn vs(@builtin(vertex_index) vertex:u32,
             let sweep=mix(vec2f(1.46,.39),vec2f(.39,1.46),along_x);
             wash*=mix(vec2f(1.),sweep,brush);
         }
-        let side=dot(wash,axis);
+        let side=dot(wash,key_axis);
         let exposure=smoothstep(-.69,.69,side);
         let facet=mix(pitch,.72,smoothstep(.90,.996,sky_normal));
-        let plane=mix(facet,exposure,.33+.27*brush+frontage*(.15*brush-.07));
+        let pitch_gain=select(0.,.10*(1.-smoothstep(52.,120.,relief.chart.z)),solar);
+        let plane=mix(facet,exposure,.33+.27*brush+frontage*(.15*brush-.07)-pitch_gain);
         // Keep the regional tiles. Put the extra contrast in their own
         // pigment and reduce the small albedo changes between triangles.
         let tiles=roof*(.75+.43*plane+.13*value+brush*(.38*plane-.16-.07*value))
@@ -517,18 +541,29 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let pigment=mix(lower,tiles,upper)*(1.+frontage*mix(wall_tone,slope_tone,upper));
         let paint=pigment*mix(vec3f(1.),mix(cladding,gable,upper),small_plot);
         shaded=pow(paint,vec3f(2.2));
+        if profile.housing && (relief.pad.y>>22u)!=0u {
+            // The street wing faces local -Z. Keep the light attached to
+            // its raised walls and the low, outward edge of each pitch.
+            // The latter remains visible when the walls turn edge-on.
+            let night=f32(relief.pad.y>>22u)/1023.;
+            let facade=.68+.32*smoothstep(-.58,.64,.36*normal.x-normal.z);
+            let upright_face=1.-smoothstep(.16,.55,abs(normal.y));
+            let eave=smoothstep(.04,.38,dot(wing,normal.xz))
+                *smoothstep(.18,.50,normal.y)*(1.-smoothstep(.92,.998,normal.y));
+            let aperture=facade*smoothstep(.10,.56,height)*max(upright_face,.89*eave);
+            return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),HOUSE_NIGHT+night,aperture);
+        }
     } else if monument {
         // Census miniatures carry their own stone, roof, bridge and water
         // colours. Modulate the original linear pigment on each face.
         let span=max(vec2f(.01),vec2f(x.w,z.w));
         let level=height/max(span.x,span.y);
-        let axis=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
-        let across=dot(plan/span,axis);
+        let across=dot(plan/span,key_axis);
         let sky=clamp(normal.y,0.,1.);
         let horizontal=smoothstep(.88,.995,sky);
         // Remove the common vertical light from the two roof pitches.
         // A pitched face and a wall below it still share the same sun.
-        let facing=smoothstep(-.37,.42,dot(normal.xz,axis));
+        let facing=smoothstep(-.37,.42,dot(normal.xz,key_axis));
         let high=smoothstep(.035,.24,level);
         let crown=smoothstep(.31,.89,level);
         let exposure=smoothstep(-.78,.78,across);
@@ -559,8 +594,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let facing=smoothstep(-.31,.36,sun-.73*normal.y);
         let sky=smoothstep(.07,.70,normal.y);
         let flat=smoothstep(.91,.997,normal.y);
-        let axis=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
-        let across=clamp(.5+.65*dot(plan/span,axis),0.,1.);
+        let across=clamp(.5+.65*dot(plan/span,key_axis),0.,1.);
         let key=mix(facing,.42+.35*across,flat);
         // Recess skirts and low courts. Let the mesh's pitched planes
         // and sunward tower faces carry the strongest colour contrast.
@@ -583,9 +617,17 @@ fn vs(@builtin(vertex_index) vertex:u32,
 
 // Interpolate in linear space before encoding for the UNORM map surface.
 fn encode(input: InstanceOut) -> vec4f {
-    let linear = input.rgba.rgb;
+    var linear = input.rgba.rgb;
+    var tint=abs(input.tint);
+    if input.tint>HOUSE_NIGHT {
+        // Threshold after interpolation so the wash stops below the ridge.
+        // The existing atmospheric pass still applies the night extinction.
+        let warm=(input.tint-HOUSE_NIGHT)*smoothstep(.35,.95,input.height);
+        linear=mix(linear,max(linear,vec3f(.93,.46,.12)),.56*warm);
+        tint=1.;
+    }
     let rgb = select(1.055*pow(linear,vec3f(1./2.4))-.055,12.92*linear,linear<=vec3f(.0031308));
-    return vec4f(rgb*abs(input.tint),input.rgba.a);
+    return vec4f(rgb*tint,input.rgba.a);
 }
 
 fn forest_color(input: InstanceOut) -> vec4f {
@@ -690,9 +732,9 @@ const FOREST_CONTACT: f32 = -20.;
 fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(4) upright: vec3f,
         @location(5) raw_z: vec4f, @location(6) raw_origin: vec4f) -> InstanceOut {
     let profile=instance_profile(raw_x.w,raw_z.w,raw_origin.w);
-    let x=vec4f(raw_x.xyz,profile.x);
-    let z=vec4f(raw_z.xyz,profile.y);
-    let origin=vec4f(raw_origin.xyz,profile.z);
+    let x=vec4f(raw_x.xyz,profile.width);
+    let z=vec4f(raw_z.xyz,profile.depth);
+    let origin=vec4f(raw_origin.xyz,profile.tint);
     let y=vec4f(0.,upright);
     let corners = array<vec2f,6>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),
         vec2f(1.,1.),vec2f(-1.,1.),vec2f(-1.,-1.));
@@ -709,7 +751,7 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         // Stay inside the rotated, water-tested footprint. The station
         // wings have unequal scales, so recover east from one world axis.
         let east=normalize(wing_axis(x.xy));
-        let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
+        let down=-plot_key(east,relief.pad.y!=0u);
         var tag=select(PORT_CONTACT,WHARF_CONTACT,raw_z.w==8.);
         if shaft { tag=MINE_CONTACT; }
         if raw_z.w==1. { tag=MILL_CONTACT; }
@@ -740,7 +782,7 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         // Street wings keep their short contact falloff below, without
         // moving the quad into the yard or across a neighbouring parcel.
         let east=normalize(wing_axis(x.xy));
-        let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
+        let down=-plot_key(east,relief.pad.y!=0u);
         let shade=dot(uv,down);
         opacity*=1.18+.77*shade;
         if raw_z.w==0. && raw_origin.w>1. {
@@ -753,8 +795,8 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
     if raw_x.w<= -16. && (raw_z.w==15. || origin.w==.5) {
         // Reuse the plinth's original quad. Interpolate distance down-sun
         // in the same local frame as the miniature's roof pitches.
-        let east=normalize(vec2f(x.x,z.x));
-        let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
+        let east=normalize(select(vec2f(x.x,z.x),wing_axis(x.xy),relief.pad.y!=0u));
+        let down=-plot_key(east,relief.pad.y!=0u);
         return InstanceOut(position,vec4f(uv,dot(uv,down),opacity),MONUMENT_CONTACT,0.);
     }
     let contact=raw_x.w<= -16. && origin.w>1.;

@@ -24,6 +24,7 @@ struct View {
     sky: vec4f, // world sun direction, cloud rotation in radians
     weather_drift: vec4f, // local cloud drift, belt shear
     weather_cells: vec4f, // whole 100-cell blocks, continuous calendar month
+    scene_flags: vec4u, // x: close geographic housing under the current sky
 };
 struct MilitaryMark {
     cell: vec4f, // easting index, northing index, step metres, active
@@ -4986,11 +4987,14 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     let groups=ground_field(world.zxy*(EARTH/510.));
     let pool_mask=smoothstep(-.16,.34,groups);
     let pools=(.025+.074*density)*pool_mask;
-    // Unresolved windows feed the existing 510 m pools. Keep their
-    // brightest knots inside the lit part of each occupied block.
+    // The housing meshes carry the close highlights. Retain the 510 m
+    // wash on the ground, fading both kinds of window detail together.
+    let unresolved=select(1.,smoothstep(48.,94.,mpp),view.scene_flags.x!=0u);
     let knot=smoothstep(.20,.61,groups+.09*density);
     var fleck=pool_mask*(.23+.42*knot)*(.30+.70*density);
-    if mpp<136. {
+    if unresolved==0. {
+        fleck=0.;
+    } else if mpp<136. {
         let glints=ground_field(world.yzx*(EARTH/112.));
         var point=smoothstep(.45,.65,glints+.38*groups+.15*density);
         if view.settings.y<.5 && view.map_style.y>.5 && view.chart_origin.w==0.
@@ -5004,7 +5008,7 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             let local=smoothstep(.41*broad,.70*broad,block.x);
             point*=1.-.90*resolved*(1.-local);
         }
-        fleck=mix(point,fleck,smoothstep(46.,136.,mpp));
+        fleck=unresolved*mix(point,fleck,smoothstep(46.,136.,mpp));
     }
     let windows=(.25+.31*density)*fleck;
     let amount=smoothstep(.08,.84,block.x)*(pools+windows)*(1.-smoothstep(138.,245.,mpp));

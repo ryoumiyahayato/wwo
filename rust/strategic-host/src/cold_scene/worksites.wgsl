@@ -95,6 +95,12 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
             shade*=1.-miniature*(.32*collar+.20*(1.-roof)*(1.-shaft));
             reflected+=miniature*(vec3f(.18,.26,.32)*monitor*(.36+.64*rake)
                 +vec3f(.19,.078,.027)*stack*(.42+.58*face)*(1.-collar));
+            if relief.pad.y!=0u {
+                // Use the existing zinc cap and the recessed wall beneath.
+                // Keep the shaft, load-dependent light and plinth unchanged.
+                shade*=1.-.13*miniature*shop;
+                reflected+=vec3f(.072,.098,.116)*miniature*monitor*(.34*ridge+.66*high);
+            }
         }
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);

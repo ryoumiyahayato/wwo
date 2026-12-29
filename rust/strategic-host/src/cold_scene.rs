@@ -640,6 +640,7 @@ pub(crate) struct Scene {
     city_counts: [usize; 5],
     startup_ms: f64,
     profiles: wgpu::BindGroup,
+    residential_active: bool,
     uploaded: Vec<Upright>,
     buffer: wgpu::Buffer,
     rows: Vec<Matrix>,
@@ -808,6 +809,20 @@ impl Scene {
                 "t2_western_europe_core_commercial" | "t2_eastern_europe_core_commercial"
             ).then_some(asset.id)
         }).collect();
+        // Factories and workshops can carry the same district swatches.
+        // Only the urban housing kits receive the close night treatment.
+        let housing_kits: Vec<_> = catalog.0.iter().filter_map(|(&name, (asset, _))| {
+            matches!(name,
+                "block_west_europe" | "block_east_europe" | "block_americas" |
+                "block_east_asia" | "block_south_se_asia" | "block_mena" |
+                "t2_western_europe_suburb" | "t2_eastern_europe_suburb" |
+                "t2_americas_frontier_suburb" | "t2_east_asia_suburb" |
+                "t2_south_southeast_asia_suburb" | "t2_islamic_mena_suburb" |
+                "t4_western_europe_compact_block" | "t4_eastern_europe_compact_block" |
+                "t4_americas_frontier_compact_block" | "t4_east_asia_compact_block" |
+                "t4_south_southeast_asia_compact_block" | "t4_islamic_mena_compact_block"
+            ).then_some(asset.id)
+        }).collect();
         // Only tint domestic roofs. District colours also encode wing
         // placement, so leave the original poses and their bits intact.
         let sandstone_kits: Vec<_> = catalog.0.iter().filter_map(|(&name, (asset, _))| {
@@ -837,7 +852,11 @@ impl Scene {
                 finish == 0. && tint > 1. && sandstone_kits.contains(&p.asset.id)
                     && arid(camera::geographic(p.up.to_array()))
             };
-            [r.x as f32, r.z as f32, if regional { -tint } else { tint }]
+            // instance_profile restores the half-width for both model and shadow.
+            // Its sign is independent of the regional finish in the last lane.
+            let housing = finish == 0. && tint > 1. && housing_kits.contains(&p.asset.id);
+            let width = r.x as f32;
+            [if housing { -width } else { width }, r.z as f32, if regional { -tint } else { tint }]
         }).collect::<Vec<_>>();
         let profile_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Opening city instance footprints and finishes"),
@@ -889,6 +908,7 @@ impl Scene {
             wake: pipeline(device, format, "wake", grid, Some(&layout)),
             shadow: pipeline(device, format, "shadow", grid, Some(&layout)),
             profiles,
+            residential_active: false,
             uploaded: Vec::new(),
             stacks: catalog
                 .0
@@ -1007,6 +1027,11 @@ impl Scene {
         !self.rows.is_empty() || self.forest.visible() || self.great_walls.visible()
     }
 
+    // Keep the lighting handoff stable when the last house leaves the viewport.
+    pub(crate) fn residential_active(&self) -> bool {
+        self.residential_active
+    }
+
     pub(crate) fn prepare(
         &mut self,
         queue: &wgpu::Queue,
@@ -1034,9 +1059,11 @@ impl Scene {
         let view = View::new(camera, size);
         self.great_walls.prepare(queue, &view, resident && mode.landmarks());
         if !resident || camera.mpp >= placement::MAX_MPP {
+            self.residential_active = false;
             self.traffic.clear(service_seconds);
             return;
         }
+        self.residential_active = true;
         let buckets = &mut self.buckets;
         let mut stage = |pose: Pose, fixed_id: Option<usize>| -> bool {
             let stationary = fixed_id.is_some();

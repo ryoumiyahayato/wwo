@@ -65,6 +65,7 @@ pub struct View {
     sky:[f32;4],
     weather_drift:[f32;4],
     weather_cells:[f32;4],
+    scene_flags:[u32;4], // x: geographic night detail carried by the resident housing kits
 }
 impl View {
     pub fn new(camera:&Camera,size:[u32;2])->Self {
@@ -123,6 +124,28 @@ impl View {
         self.weather_drift[3]=(0.69*(0.149*days).sin()) as f32;
         let length=wwo_map_lab::calendar::month_length(date.year,date.month);
         self.weather_cells[3]=date.month_phase()+(fraction/f64::from(length)) as f32;
+    }
+
+    // One light for the close chart. Remove the vertical at the visible
+    // centre, then use the same unpitched chart axes as cold_scene::View.
+    // Neither the model clock nor the ground cache owns the solar phase.
+    fn building_light(&self, mpp:f64) -> u32 {
+        let h=(0..3).map(|i|self.sky[i]*self.axes[2][i]).sum::<f32>();
+        let day=crate::camera::smooth(-0.19,0.14,f64::from(h)) as f32;
+        let night=(1.-day)*(1.-crate::camera::smooth(48.,94.,mpp) as f32);
+        // Bound the lateral component by the original key. Fade it at
+        // the zenith instead of normalising a near-zero horizontal vector.
+        let gain=0.684*day/(1.-h*h).max(0.36).sqrt();
+        let close=1.-crate::camera::smooth(52.,120.,mpp) as f32;
+        let axis=|basis:[f32;4], fill:f32| {
+            let tangent=(0..3).map(|i|basis[i]*(self.sky[i]-h*self.axes[2][i])).sum::<f32>();
+            let key=fill+close*(gain*tangent-fill);
+            (1024.+(key*1023.).round()) as u32
+        };
+        // ReliefGrid.pad.y: two biased 11-bit components and 10 bits of
+        // night coverage. Zero is reserved for the original fixed lighting.
+        axis(self.projection_axes[0],-0.54) | (axis(self.projection_axes[1],-0.42)<<11)
+            | (((night*1023.).round() as u32)<<22)
     }
 
     pub(crate) fn sky_interval(&self) -> Duration {
@@ -4134,6 +4157,11 @@ impl Renderer {
         let pages = if audit_overview { &[][..] } else { pages };
         let map_frame = !audit_overview && battle.is_none();
         let show_atmosphere = show_map && map_frame && self.draws_atmosphere(view,camera);
+        let building_light=if show_atmosphere && view.settings[1]==0. && view.map_style[1]>0.5
+            && view.viewport[3]==1. && view.road_layer[1]==0 && camera.mpp<120.
+            && self.cold_scene.as_ref().is_some_and(|scene|scene.residential_active()) {
+            view.building_light(camera.mpp)
+        } else {0};
         if !show_map && self.has_map_targets() { self.release_map_targets(); }
         let layers=||meshes.iter().chain(journal).chain(fade.into_iter().flatten());
         let country=layers().any(|(mesh,ink)|matches!(ink,Ink::CountryText) && !mesh.indices.is_empty());
@@ -4221,6 +4249,7 @@ impl Renderer {
             let mut frame_view=*view;
             frame_view.projection_axes[0][3]=seconds;
             frame_view.projection_axes[2][3]=f32::from(cache_political);
+            frame_view.scene_flags[0]=u32::from(building_light!=0);
             if let Some(water)=&self.water_pages {
                 frame_view.water_clock=water.shader_clock(now);
                 // The sign enables the unused eighth bit of each QWG screen
@@ -4473,7 +4502,7 @@ impl Renderer {
                 None
             };
             self.relief.prepare(&self.device,&self.queue,[w,h],format,camera.mpp as f32,
-                if show_map && map_frame {view.projection_origin[2]} else {1.},view.settings[3]);
+                if show_map && map_frame {view.projection_origin[2]} else {1.},view.settings[3],building_light);
             let forest_marks=grid_enabled && view.settings[1]==3.
                 && (view.military_selected.cell[3]>0. || view.military_hover.cell[3]>0.);
             let marked=if let Some(scene)=self.cold_scene.as_ref().filter(|s|forest_marks && s.forest.visible()) {
