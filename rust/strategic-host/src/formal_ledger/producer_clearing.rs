@@ -334,6 +334,31 @@ impl Ledger {
         self.with_funding(&format!("retrofit-funding:{}", leg.reference), &[leg], minute, checkout)
     }
 
+    /// Commit the shortfall and the current installment together. A failed
+    /// lender batch also restores the sponsor's own spending attribution.
+    pub(crate) fn guaranteed_retrofit_payment(
+        &mut self, grant: PaymentLeg<'_>, batch: &str, repayments: &[PaymentLeg<'_>], minute: i64,
+    ) -> io::Result<()> {
+        if grant.kind != "production_subsidy" || !grant.id.starts_with("affiliation:guarantee:retrofit:")
+            || !batch.starts_with("retrofit-service:")
+            || repayments.iter().any(|p| p.from != grant.to
+                || !matches!(p.kind, "loan_repayment" | "private_loan_interest"))
+            || repayments.iter().map(|p| i128::from(p.amount)).sum::<i128>() < i128::from(grant.amount) {
+            return Err(invalid("guarantee requires a funded retrofit installment"));
+        }
+        let payer = grant.from;
+        let summary = self.accounts.get(payer).filter(|a| a.denomination == CURRENCY)
+            .ok_or_else(|| invalid("missing domestic guarantor account"))?.summary.clone();
+        let restore = self.factory.save_payer(payer);
+        let result = self.with_funding(&format!("affiliation-funding:{batch}"), &[grant], minute, |ledger|
+            ledger.batch_payment(batch, repayments, minute, &BTreeMap::new()));
+        if result.is_err() {
+            self.accounts.get_mut(payer).unwrap().summary = summary;
+            restore(&mut self.factory);
+        }
+        result
+    }
+
     fn with_funding(
         &mut self, batch: &str, legs: &[PaymentLeg<'_>], minute: i64,
         checkout: impl FnOnce(&mut Self) -> io::Result<()>,

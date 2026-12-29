@@ -320,6 +320,11 @@ fn consecutive_arrears_freeze_only_the_unpaid_claim() -> io::Result<()> {
     assert_eq!(claim.loan.default_day, Some(90));
     assert_eq!(claim.principal, loan.principal);
     assert_eq!(claim.unpaid_interest, loan.due(90).1 - 1);
+    // The receiver still sees the unpaid capital and interest. A guarantee
+    // may only fund items the original payer can actually settle today.
+    let frozen = i128::from(claim.principal) + i128::from(claim.unpaid_interest);
+    assert_eq!(w.factory_invoice_dues(90).get(&loan.borrower), Some(&frozen));
+    assert!(!w.factory_current_dues(90).contains_key(&loan.borrower));
     assert!(w.retrofit_offer(&w.enterprises.lines[FARM].plant).is_none());
     assert_eq!(w.private_credit().bankruptcies().count(), 0);
     w.validate_retrofits()?;
@@ -337,6 +342,8 @@ fn consecutive_arrears_freeze_only_the_unpaid_claim() -> io::Result<()> {
     w.service_retrofits()?;
     assert_eq!(bank_cash(&w), balance);
     assert_eq!(w.private_credit().retrofit_default_claims().count(), 1);
+    assert_eq!(w.factory_invoice_dues(120).get(&loan.borrower), Some(&frozen));
+    assert!(!w.factory_current_dues(120).contains_key(&loan.borrower));
     Ok(())
 }
 

@@ -16,7 +16,7 @@ pub(super) fn restricted(id: &str) -> bool {
 #[serde(transparent)]
 pub(super) struct Book(BTreeMap<String, Wallet>);
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Wallet {
     day: i64,
@@ -24,7 +24,7 @@ struct Wallet {
     sites: BTreeMap<String, Site>,
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Site {
     operator: String,
@@ -64,6 +64,15 @@ pub(crate) fn allocate(cash: i64, demand: &BTreeMap<String, i64>, week: i64) -> 
 }
 
 impl Book {
+    /// A failed guarantee may have consumed cleared proceeds at the sponsor.
+    /// No other factory's budget participates in the advance.
+    pub(super) fn save_payer(&self, payer: &str) -> impl FnOnce(&mut Self) + 'static {
+        let saved = self.0.get_key_value(payer).map(|(id, wallet)| (id.clone(), wallet.clone()));
+        move |book| {
+            if let Some((id, wallet)) = saved { book.0.insert(id, wallet); }
+        }
+    }
+
     pub(super) fn is_empty(&self) -> bool { self.0.is_empty() }
 
     pub(super) fn tracks(&self, payer: &str) -> bool { self.0.contains_key(payer) }
@@ -507,6 +516,34 @@ mod tests {
             earn(&mut l,D,site,amount);
         }
         l
+    }
+
+    #[test]
+    fn failed_retrofit_guarantee_restores_payer_wallet_and_receipts() {
+        let mut l = same_payer_with_three_sites();
+        let id = "affiliation:guarantee:retrofit:1:kit";
+        let batch = "retrofit-service:kit:1";
+        let advance = || PaymentLeg { id, from:PAYER, to:OTHER, amount:150,
+            kind:"production_subsidy", reference:"organization:other" };
+        let loan = |amount| PaymentLeg { id:"private_credit:loan_repayment:kit:1",
+            from:OTHER, to:SELLER, amount, kind:"loan_repayment", reference:"kit" };
+        let before = l.snapshot();
+        let limits = [A,B,C].map(|k| l.factory_limit(PAYER,k,D));
+        // The borrower has 100 of its own and the guarantor can furnish 150.
+        assert!(l.guaranteed_retrofit_payment(advance(), batch, &[loan(251)], D).is_err());
+        assert_eq!(l.snapshot(), before);
+        assert_eq!([A,B,C].map(|k| l.factory_limit(PAYER,k,D)), limits);
+        assert!(l.payment_minute(id).is_none());
+        assert!(!l.has_payment_batch(batch));
+        assert!(!l.has_payment_batch(&format!("affiliation-funding:{batch}")));
+        assert!(l.personal_receipts("firm:other").all(|r| r.id != id));
+        l.guaranteed_retrofit_payment(advance(), batch, &[loan(250)], D).unwrap();
+        assert_eq!(l.default_account(COMPANY).unwrap().cash, 60);
+        assert_eq!(l.default_account("firm:other").unwrap().cash, 0);
+        let mut l = reload(&l);
+        let paid = l.snapshot();
+        assert!(l.guaranteed_retrofit_payment(advance(), batch, &[loan(250)], D).is_err());
+        assert_eq!(l.snapshot(), paid);
     }
 
     #[test]

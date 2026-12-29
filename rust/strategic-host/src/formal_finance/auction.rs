@@ -296,23 +296,61 @@ impl InitialWorld {
         self.operating_factory_debtor(firm, plant)
     }
 
-    pub(super) fn factory_invoice_dues(&self, day: i64) -> BTreeMap<String, i128> {
+    pub(in crate::formal_bootstrap) fn factory_current_dues(&self, day: i64) -> BTreeMap<String, i128> {
         let mut due: BTreeMap<String, i128> = self
             .auctions()
             .pending
             .iter()
             .map(|(org, bills)| (org.clone(), bills.values().map(|b| i128::from(b.amount)).sum()))
             .collect();
-        for claim in self.private_credit().retrofit_default_claims() {
-            *due.entry(claim.loan.borrower.clone()).or_default() +=
-                i128::from(claim.principal) + i128::from(claim.unpaid_interest);
-        }
         for (_, firm, _, amount) in self.wages.arrears(day) {
             if let Some(org) = self.factory_wage_debtor(firm) {
                 *due.entry(org).or_default() += i128::from(amount);
             }
         }
         due
+    }
+
+    fn include_liquidation_claims(&self, due: &mut BTreeMap<String, i128>) {
+        for claim in self.private_credit().retrofit_default_claims() {
+            *due.entry(claim.loan.borrower.clone()).or_default() +=
+                i128::from(claim.principal) + i128::from(claim.unpaid_interest);
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn factory_invoice_dues(&self, day: i64) -> BTreeMap<String, i128> {
+        let mut due = self.factory_current_dues(day);
+        self.include_liquidation_claims(&mut due);
+        due
+    }
+
+    // The normal shift settlement has already run at this same boundary.
+    // Revisit only the supported employers, using the original claim IDs and
+    // paid amounts. An external wage invoice is not a recorded shift.
+    fn retry_guaranteed_wages(&mut self, day: i64, funded: &BTreeSet<String>,
+        bills: &mut BTreeMap<String, BTreeMap<String, Claim>>, due: &mut BTreeMap<String, i128>,
+    ) -> io::Result<()> {
+        let employers: BTreeSet<_> = funded.iter().filter(|id| bills.contains_key(*id))
+            .filter_map(|id| self.private_credit().sites.get(id).filter(|site|
+                site.status == EnterpriseStatus::Operating && !self.auctions().active.contains_key(id)
+                    && !self.private_credit().cases.contains_key(id)).map(|site| site.firm.clone()))
+            .collect();
+        if employers.is_empty() { return Ok(()); }
+        if self.clock.current_day() != day { return Err(invalid("guaranteed payroll outside current day")); }
+        self.wages.settle_due(&mut self.ledger, self.clock, |firm| !employers.contains(firm))?;
+        let remaining: BTreeMap<_, _> = self.wages.arrears(day).filter(|(_, firm, _, _)| employers.contains(*firm))
+            .map(|(id, _, _, amount)| (id, amount)).collect();
+        for org in funded {
+            let Some(rows) = bills.get_mut(org) else { continue };
+            if !self.private_credit().sites.get(org).is_some_and(|s| employers.contains(&s.firm)) { continue; }
+            rows.retain(|key, bill| {
+                let unpaid = remaining.get(key.as_str()).copied().unwrap_or(0);
+                if let Some(total) = due.get_mut(org) { *total -= i128::from(bill.amount - unpaid); }
+                bill.amount = unpaid;
+                unpaid > 0
+            });
+        }
+        Ok(())
     }
 
     fn dormant_estates(&mut self, day: i64) -> Vec<String> {
@@ -368,11 +406,22 @@ impl InitialWorld {
             let plant = self.credit_plant(org)?.clone();
             self.register_financed_plant(org, &plant);
         }
-        let mut due = self.factory_invoice_dues(day);
-        for (org, amount) in self.private_credit().debts_due(day) {
-            *due.entry(org).or_default() += amount;
+        let mut due = self.factory_current_dues(day);
+        let loans = self.private_credit().debts_due(day);
+        for (org, amount) in &loans {
+            *due.entry(org.clone()).or_default() += *amount;
         }
-        self.fund_affiliation_guarantees(day, &due)?;
+        let mut frozen = BTreeMap::new();
+        self.include_liquidation_claims(&mut frozen);
+        let mut partial_limit: BTreeMap<_, _> = self.auctions().pending.iter().map(|(id, invoices)|
+            (id.clone(), due[id] - invoices.values().map(|bill| i128::from(bill.amount)).sum::<i128>())).collect();
+        for id in self.private_credit().filings_if_short(day) {
+            partial_limit.insert(id.clone(), 0);
+        }
+        // A defaulted kit can only be recovered through the estate. Keep
+        // the original solvency test and the complete liquidation waterfall.
+        for (id, amount) in &frozen { *due.entry(id.clone()).or_default() += *amount; }
+        let funded = self.fund_affiliation_guarantees(day, &due, &frozen, &partial_limit)?;
         // A cured external default pays its invoices exactly once.
         for org in self.auctions().pending.keys().cloned().collect::<Vec<_>>() {
             let from = self
@@ -414,6 +463,7 @@ impl InitialWorld {
             self.finance.auctions.pending.remove(&org);
             due.remove(&org);
         }
+        self.retry_guaranteed_wages(day, &funded, &mut bills, &mut due)?;
         let dormant = self.dormant_estates(day);
         let mut opened = self.finance.private_credit.review_arrears(&self.ledger, day, &due);
         for org in dormant {

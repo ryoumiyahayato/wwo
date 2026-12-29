@@ -65,6 +65,7 @@ fn resolved_estate(shares: BTreeMap<String, u16>) -> (PrivateCredit, Ledger) {
     credit.service(&mut ledger, 73).unwrap();
     for day in RESOLUTION_DAY - 29..RESOLUTION_DAY {
         credit.service(&mut ledger, day).unwrap();
+        assert!(credit.filings_if_short(day).is_empty());
         assert!(credit.open_insolvencies(&ledger, day).is_empty());
     }
     credit.service(&mut ledger, RESOLUTION_DAY).unwrap();
@@ -73,6 +74,8 @@ fn resolved_estate(shares: BTreeMap<String, u16>) -> (PrivateCredit, Ledger) {
     assert_eq!(credit.loans[LOAN].accrued_interest, 10);
     assert_eq!(credit.loans[LOAN].paid_interest, 0);
     assert_eq!(credit.loans[LOAN].remaining_principal, 100);
+    assert!(credit.filings_if_short(RESOLUTION_DAY).iter().any(|id| id.as_str() == BORROWER));
+    assert!(credit.filings_if_short(RESOLUTION_DAY + 1).is_empty());
     assert_eq!(credit.open_insolvencies(&ledger, RESOLUTION_DAY), vec![BORROWER.to_owned()]);
     customer_payment(&mut ledger, "estate_asset_sale", 700, RESOLUTION_DAY);
     let case = credit.cases.get_mut(BORROWER).unwrap();

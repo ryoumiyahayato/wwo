@@ -3,6 +3,17 @@ use super::{private_credit::*, invalid, MINUTES_PER_DAY};
 use crate::formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT};
 use std::{collections::BTreeMap, io};
 
+const FILING_DAYS: u32 = 30;
+
+fn next_short_day(last_review: i64, day: i64, previous: u32) -> u32 {
+    if day == last_review + 1 { previous.saturating_add(1) } else { 1 }
+}
+
+fn renewals(loans: &BTreeMap<String, EnterpriseLoan>, day: i64) -> std::collections::BTreeSet<&String> {
+    loans.values().filter(|l| !l.closed && l.issued_day == day && l.order.purpose == LoanPurpose::WorkingCapital)
+        .map(|l| &l.order.borrower).collect()
+}
+
 impl PrivateCredit {
     #[cfg(test)]
     pub(crate) fn open_insolvencies(&mut self, ledger: &Ledger, day: i64) -> Vec<String> {
@@ -19,20 +30,29 @@ impl PrivateCredit {
         }
         dues
     }
+    // These firms cannot service even a partial ordinary installment after
+    // today's review unless the entire shortfall is cured first.
+    pub(super) fn filings_if_short(&self, day: i64) -> std::collections::BTreeSet<&String> {
+        let mut at_risk: std::collections::BTreeSet<_> = self.sites.iter().filter_map(|(id, site)|
+            (site.status == EnterpriseStatus::Operating && !self.cases.contains_key(id)
+                && next_short_day(self.insolvency_review_day, day, site.illiquid_days) >= FILING_DAYS)
+                .then_some(id)).collect();
+        if !at_risk.is_empty() {
+            for id in renewals(&self.loans, day) { at_risk.remove(id); }
+        }
+        at_risk
+    }
     pub(super) fn review_arrears(&mut self, ledger: &Ledger, day: i64, dues: &BTreeMap<String,i128>) -> Vec<String> {
         if day <= self.insolvency_review_day { return Vec::new(); }
         let mut opened = Vec::new();
-        let renewed: std::collections::BTreeSet<_> = self.loans.values()
-            .filter(|l| !l.closed && l.issued_day == day && l.order.purpose == LoanPurpose::WorkingCapital)
-            .map(|l| &l.order.borrower).collect();
+        let renewed = renewals(&self.loans, day);
         for (id, site) in &mut self.sites {
             if site.status != EnterpriseStatus::Operating || self.cases.contains_key(id) { continue; }
             let due = dues.get(id).copied().unwrap_or_default();
             let cash = ledger.default_account(&site.firm).map_or(0, |b| b.available);
             site.illiquid_days = if due <= i128::from(cash) || renewed.contains(id) { 0 }
-                else if day != self.insolvency_review_day + 1 { 1 }
-                else { site.illiquid_days.saturating_add(1) };
-            if site.illiquid_days >= 30 {
+                else { next_short_day(self.insolvency_review_day, day, site.illiquid_days) };
+            if site.illiquid_days >= FILING_DAYS {
                 site.status = EnterpriseStatus::Administration;
                 site.employed = 0;
                 opened.push(id.clone());

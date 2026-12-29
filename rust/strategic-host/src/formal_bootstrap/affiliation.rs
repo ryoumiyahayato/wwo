@@ -17,7 +17,7 @@ use crate::{
         Succession, SuperiorRight,
     },
 };
-use std::{collections::BTreeMap, io};
+use std::{collections::{BTreeMap, BTreeSet}, io};
 
 mod holdings;
 
@@ -671,10 +671,10 @@ enum Intervention {
     RequireDisclosure,
 }
 
-struct Assistance {
-    from: String,
-    to: String,
-    amount: i64,
+pub(super) struct Assistance {
+    pub(super) from: String,
+    pub(super) to: String,
+    pub(super) amount: i64,
 }
 
 impl InitialWorld {
@@ -715,20 +715,47 @@ impl InitialWorld {
             minute, "production_subsidy", child.as_str())
     }
 
-    /// Top up only the contractual shortfall before the existing creditor
-    /// waterfall. Loan and wage claims are settled exclusively by that engine.
+    pub(super) fn guaranteed_enterprise(&self, id: &str) -> Option<&Org> {
+        self.org_registry.reporting_row(id).filter(|child| child.kind() == Kind::Enterprise
+            && child.affiliation().is_some_and(|link| link.obligations.guarantee && link.control.get() > 0))
+    }
+
+    /// The installment is payable from unrestricted funds only. A transfer
+    /// that would first replenish someone else's protected budget is ineligible.
+    pub(super) fn retrofit_guarantee(&self, child: &Org, account: &str, due: i128,
+        guard: i64, parent_due: i128) -> Option<Assistance> {
+        let target = child.account_balance(&self.ledger).ok()?;
+        if target.account_id != account || target.available < guard { return None; }
+        self.assistance(child, due + i128::from(guard), parent_due)
+    }
+
+    /// The factory review settles external invoices as a whole. If the
+    /// sponsor cannot cure them, only current wages and ordinary installments
+    /// can absorb a partial payment, and only if the firm stays in operation.
     pub(super) fn fund_affiliation_guarantees(&mut self, day: i64,
-        due: &BTreeMap<String, i128>) -> io::Result<()> {
+        due: &BTreeMap<String, i128>, frozen: &BTreeMap<String, i128>,
+        partial_limit: &BTreeMap<String, i128>) -> io::Result<BTreeSet<String>> {
+        let mut funded = BTreeSet::new();
         for (id, &total) in due {
-            let Some(child) = self.org_registry.reporting_row(id) else { continue };
-            let Some(link) = child.affiliation() else { continue };
-            if !link.obligations.guarantee || link.control.get() == 0 { continue; }
+            let Some(child) = self.guaranteed_enterprise(id) else { continue };
+            if self.ledger.payment_minute(&format!("affiliation:guarantee:{day}:{id}")).is_some() {
+                funded.insert(id.clone());
+                continue;
+            }
             let senior = due.get(child.parent().unwrap().as_str()).copied().unwrap_or(0);
-            let Some(payment) = self.assistance(child, total, senior) else { continue };
+            let payable = total - frozen.get(id).copied().unwrap_or(0);
+            let Some(mut payment) = self.assistance(child, payable, senior) else { continue };
+            if let Some(&limit) = partial_limit.get(id) {
+                if i128::from(child.account_balance(&self.ledger)?.available) + i128::from(payment.amount) < total {
+                    let Some(partial) = self.assistance(child, limit, senior) else { continue };
+                    payment = partial;
+                }
+            }
             let child = child.id().clone();
             self.post_assistance(&child, day, day * MINUTES_PER_DAY, payment, "guarantee")?;
+            funded.insert(id.clone());
         }
-        Ok(())
+        Ok(funded)
     }
 
     /// Return organizations, never a named sponsor. The existing council
