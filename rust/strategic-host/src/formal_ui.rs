@@ -1317,7 +1317,11 @@ impl Display<'_> {
         if let Some(saved)=self.saved_battle_feedback {lines.push((saved,p.ivory));}
         if lines.is_empty() {return;}
         let [w,h]=self.size.map(|n|n as f32);
-        let margin=self.history_rect()[0];
+        let [margin,history_top,history_width,_]=self.history_rect();
+        let research=self.session.is_some_and(|s|!s.observer) && !self.hud.market_map;
+        // The visible research badge starts five pixels above the history
+        // strip and is 29px tall. Its larger click target remains unchanged.
+        let under_badge=history_top-5.+29.+2.;
         let right=if self.hud.day_closing {self.close_badge()[0]-6.}else{w-clock_radius(w)-24.};
         // Size the plaque to the longer of the selection and command rows.
         // Keep the remaining strip available when a floating panel crowds it.
@@ -1328,17 +1332,26 @@ impl Display<'_> {
         let left=((w-width)*0.5).max(margin).min(right-width);
         let occupied:Vec<_>=windows.hits().filter_map(|hit|matches!(hit.action,Action::Floating(_)).then_some(hit.area)).collect();
         let free=|[x,y,b,a]:[f32;4]| occupied.iter().all(|&[i,j,u,v]| x+b+4.<=i || i+u+4.<=x || y+a+4.<=j || j+v+4.<=y);
-        let mut area=[left,59.,width,12.+21.*lines.len() as f32];
+        let mut area=[left,59.,width,(12.+21.*lines.len() as f32).min(h-59.-6.)];
         let mut inline=false;
+        let mut step=21.;
+        let mut inset=5.;
         if !free(area) {
             let compact_width=if lines.len()==2 {
                 (visual.width(lines[0].0,0)+visual.width(lines[1].0,0)+46.).min(available)
             } else {width};
             let compact=[((w-compact_width)*0.5).max(margin).min(right-compact_width),59.,compact_width,32.];
+            let tight_width=width.min(history_width);
+            let tight=[left.min(margin+history_width-tight_width),under_badge,tight_width,42.];
             if lines.len()==2 && lines[1].0.starts_with("J  ") && free(compact)
                 && (visual.width(lines[0].0,0)+visual.width(lines[1].0,0))*0.82+44.<=compact_width {
                 inline=true;
                 area=compact;
+            } else if research && lines.len()==2 && lines[1].0.starts_with(visual.military_keys())
+                && free(tight) {
+                area=tight;
+                step=19.;
+                inset=1.;
             } else {
                 let mut choices=Vec::new();
                 for &[x,y,b,a] in &occupied {
@@ -1346,13 +1359,12 @@ impl Display<'_> {
                     choices.extend([[start,59.,(right-start).min(width),area[3]],[margin,59.,(x-margin-6.).min(width),area[3]],
                         [left,y+a+6.,width,area[3]],[left,y-area[3]-6.,width,area[3]]]);
                 }
-                if let Some(best)=choices.into_iter().filter(|r|r[2]>=width.min(240.) && r[1]>=2. && r[1]+r[3]<=h-90. && free(*r))
+                let min_top=if research {under_badge} else {2.};
+                if let Some(best)=choices.into_iter().filter(|r|r[2]>=width.min(240.) && r[1]>=min_top && r[1]+r[3]<=h-90. && free(*r))
                     .min_by_key(|r|((r[1]-59.).abs()*3.+(width-r[2]).max(0.)
                         +if r[1]<59.{3000.}else{0.}) as i32) {area=best;}
             }
         }
-        let mut step=21.;
-        let mut inset=5.;
         if !inline && lines.len()==2 && visual.width(lines[1].0,0)*0.94>area[2]-24. {
             let keys=visual.military_keys();
             if let Some(army)=lines[1].0.strip_prefix(keys).map(str::trim).filter(|s|!s.is_empty()) {
@@ -1376,9 +1388,10 @@ impl Display<'_> {
             visual.text_scaled(&mut text,lines[0].0,0,[x+12.,y+5.,b-24.],p.ivory,scale,false);
             visual.text_scaled(&mut text,lines[1].0,0,[x+b-12.,y+5.,b-24.],p.gold,scale,true);
         } else {
+            let fit=((area[3]-2.*inset)/(step*lines.len() as f32)).min(1.);
             for (i,(label,ink)) in lines.iter().enumerate() {
-                let scale=((b-24.)/(visual.width(label,0)+1.)).min(1.);
-                visual.text_scaled(&mut text,label,0,[x+12.,y+inset+step*i as f32,b-24.],*ink,scale,false);
+                let scale=((b-24.)/(visual.width(label,0)+1.)).min(fit);
+                visual.text_scaled(&mut text,label,0,[x+12.,y+inset+step*fit*i as f32,b-24.],*ink,scale,false);
             }
         }
         layers.extend([(bg,Ink::Solid),(text,Ink::HudText)]);
@@ -1794,6 +1807,11 @@ impl Display<'_> {
         self.decorated_folio(m,art,t,hits,a,title,"crest");
     }
     pub(crate) fn decorated_folio(&self,m:&mut Mesh,art:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],title:&str,crest:&str){
+        self.folio_frame(m,art,hits,a,crest);
+        let [x,y,w,_]=a;
+        self.center(t,title,1,[x+w*0.5,y+12.],w-118.,palette().ivory);
+    }
+    fn folio_frame(&self,m:&mut Mesh,art:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],crest:&str){
         let [x,y,w,_]=a;
         skin1900::panel(m,a);
         skin1900::heading(m,a,52.);
@@ -1803,7 +1821,6 @@ impl Display<'_> {
             self.skin.sprite(art,crest,[crest_x,y-49.,194.,55.]);
         }
         skin1900::rule(m,x+20.,y+52.,w-40.);
-        self.center(t,title,1,[x+w*0.5,y+12.],w-118.,palette().ivory);
         close_button(m, hits, [x + w - 25., y + 14.], Action::Hud(Command::Page(Page::Map)));
     }
     pub fn page_rect(&self)->Option<[f32;4]>{page_rect(self.hud,self.size,self.session)}
@@ -1913,18 +1930,30 @@ impl Display<'_> {
         let Some([x,y,w,h]) = self.page_rect() else { return; };
         let skin=self.skin;
         let say=|zh,en|skin.choose(zh,en);
-        self.folio(m,art,t,hits,[x,y,w,h],say("人物资料","Character record"));
-        if self.session.is_some_and(|session| session.transport.is_some()) {
-            self.row(m,t,hits,[x+w-202.,y+14.,141.,26.],say("旅行与通勤","Travel & commute"),
+        let character=self.session.and_then(|s|s.character.as_ref());
+        let contacts=character.is_some_and(|c|!c.oral_contacts.is_empty() || c.oral_referral.is_some());
+        let travel=self.session.is_some_and(|s|s.transport.is_some());
+        let contacts_x=x+w-335.;
+        let travel_x=x+w-202.;
+        self.folio_frame(m,art,hits,[x,y,w,h],"crest");
+        // Keep the title under the crest until its right edge reaches the
+        // first visible action. The buttons and title drag area stay fixed.
+        let title=say("人物资料","Character record");
+        let end=if contacts {contacts_x} else if travel {travel_x} else {x+w-53.};
+        let run=skin.width(title,1);
+        let start=(x+(w-run)*0.5).min(end-18.-run).max(x+22.);
+        skin.text(t,title,1,[start,y+12.],end-16.-start,palette().ivory);
+        if travel {
+            self.row(m,t,hits,[travel_x,y+14.,141.,26.],say("旅行与通勤","Travel & commute"),
                 Some(Action::Hud(Command::Page(Page::Travel))),false);
         }
-        let Some(character) = self.session.and_then(|s| s.character.as_ref()) else { return; };
+        let Some(character)=character else {return;};
         let has_contacts=!character.oral_contacts.is_empty();
-        if has_contacts || character.oral_referral.is_some() {
+        if contacts {
             let caption=if self.hud.contacts_open {say("人物资料","Profile")} else {say("工作介绍","Referrals")};
-            self.row(m,t,hits,[x+w-335.,y+14.,125.,26.],caption,Some(Action::Hud(Command::Contacts)),false);
+            self.row(m,t,hits,[contacts_x,y+14.,125.,26.],caption,Some(Action::Hud(Command::Contacts)),false);
         }
-        if self.hud.contacts_open && (has_contacts || character.oral_referral.is_some()) {
+        if self.hud.contacts_open && contacts {
             if has_contacts {
                 let offset=self.hud.market_offset.min(character.oral_contacts.len()-1);
                 self.skin.paragraph(t,&character.oral_contacts[offset],0,[x+22.,y+87.,w-44.,53.],palette().ivory,1.);
