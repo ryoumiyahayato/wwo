@@ -120,6 +120,11 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let id = OrgId::new(plant.organization())?;
             let row = world.org_registry.get(&id)?;
             assert_eq!(row.kind(), Kind::Enterprise);
+            if world.removed_factory(id.as_str()) || row.status() == Status::Closed {
+                assert!(!world.convened(row), "closed site {}", id.as_str());
+                assert!(world.clock.current_day() > 0);
+                continue;
+            }
             assert!(world.convened(row), "{}", id.as_str());
             assert!(world.org_registry.office_registered(&id), "{}", id.as_str());
             assert!(firms.insert(plant.firm()));
@@ -135,6 +140,8 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     println!("opening {:?}  live {:?}  people {}  industrial firms {sites}", start.elapsed(), groups, original);
     let mut timings = Vec::new();
     let mut phases = Vec::new();
+    let mut alternatives = 0;
+    let mut observed = 0;
     let duration = std::env::var("WWO_ORG_DAYS").ok()
         .and_then(|d| d.parse::<i64>().ok()).unwrap_or(56).max(56);
     for day in 1..=duration {
@@ -147,14 +154,18 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         assert_eq!(w.clock.current_day(), day);
         let (actual, authorized) = w.ledger.cash_conservation();
         assert_eq!(actual, authorized, "day {day}");
-        if day % 7 == 0 || day == 1 {
+        if day % 7 == 0 || day == 1 || day == duration {
             let mut activity = BTreeMap::new();
+            let mut delays = BTreeMap::new();
             let (mut charged, mut waiting, mut over_capacity, mut oldest, mut pending) = (0usize,0usize,0usize,0i64,0usize);
             for row in w.org_registry.iter() {
                 let motions = w.organization_motions(row.id());
                 if !motions.is_empty() {
                     *activity.entry(format!("{:?}", row.kind())).or_insert(0usize) += 1;
                 }
+                alternatives += motions.iter().filter(|m| m.opened > observed && motions.iter()
+                    .any(|other| other.number < m.number && other.decide == m.decide
+                        && other.measure.subject() == m.measure.subject())).count();
                 for m in motions.iter().filter(|m| m.stage.binding()) {
                     pending += 1;
                     oldest = oldest.max(day - m.decide);
@@ -163,9 +174,16 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     let view = w.allocation_view(row.id().as_str())?;
                     charged += view.active;
                     waiting += view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting).count();
+                    for item in view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting) {
+                        *delays.entry(item.id.split(':').next().unwrap().to_owned()).or_insert(0usize) += 1;
+                    }
                     over_capacity += usize::from(view.active > view.capacity);
                 }
             }
+            observed = day;
+            let counts = w.council_totals();
+            assert_eq!(counts.approved, counts.completed + counts.failed + counts.revoked + pending as u64);
+            println!("day {day}   rival filings {alternatives}   waiting by need {delays:?}");
             println!("day {day}   {:?}   active or historical {:?}   named {}   delta {}   step ms {:?}",
                 w.council_totals(), activity, w.named_people().count(), actual - authorized, timings);
             println!("day {day}   pending {pending} oldest {oldest}   occupied {charged} waiting {waiting} over capacity {over_capacity}   office/affiliation/council/allocation us {phases:?}");
@@ -175,6 +193,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         if day == 28 || day % 90 == 0 {
             let totals = w.council_totals();
             let sites = check_sites(&w)?;
+            let before = w.ledger.cash_conservation();
             let saved = serde_json::from_value(w.snapshot())?;
             drop(w);
             w = data.restore_native(saved)?;
@@ -182,6 +201,8 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             assert_eq!(totals, w.council_totals());
             w.advance_councils()?;
             assert_eq!(totals, w.council_totals());
+            assert_eq!(w.ledger.cash_conservation(), before);
+            println!("day {day}   reload {sites} active industrial sites   same-day cash and decisions unchanged");
         }
     }
     assert!(w.council_totals().completed > 0);
