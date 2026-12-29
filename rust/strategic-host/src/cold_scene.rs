@@ -559,6 +559,7 @@ pub(crate) struct SiteBounds {
     pub kind: SiteKind,
     pub area: [f32; 4],
     pub tip: Option<[f32; 2]>,
+    pub sheaves: Option<[[f32; 2]; 2]>,
 }
 
 pub(crate) struct Scene {
@@ -901,7 +902,15 @@ impl Scene {
                 _ => None,
             }.map(|&local| matrix.screen(local,[w,h]))
                 .filter(|&[u,v]| u>=x && u<=x+a && v>=y && v<=y+b);
-            Some(SiteBounds { kind, area, tip })
+            // Only a public coal site owns this leader. The salt works
+            // can share its mesh without acquiring a coal caption.
+            let sheaves = if matches!(kind, SiteKind::Coal) {
+                self.site_details.as_ref().and_then(|details| details.sheaves)
+                    .filter(|(id,_)| *id==pose.asset.id)
+                    .map(|(_,points)| points.map(|p| matrix.screen(p,[w,h])))
+                    .filter(|points| points.iter().all(|&[u,v]| u>=x && u<=x+a && v>=y && v<=y+b))
+            } else { None };
+            Some(SiteBounds { kind, area, tip, sheaves })
         }).collect()
     }
 

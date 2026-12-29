@@ -32,6 +32,7 @@ pub(super) struct Details {
     buffer: wgpu::Buffer,
     ranges: BTreeMap<GpuMeshId, Range<u32>>,
     pub(super) jib_tips: BTreeMap<GpuMeshId, [f32; 3]>,
+    pub(super) sheaves: Option<(GpuMeshId, [[f32; 3]; 2])>,
 }
 
 impl Details {
@@ -41,6 +42,7 @@ impl Details {
         let mut vertices = Vec::new();
         let mut ranges = BTreeMap::new();
         let mut jib_tips = BTreeMap::new();
+        let mut sheaves = None;
         for (&name, &count) in installed {
             if count == 0 { continue; }
             let (asset, _) = &catalog.0[name];
@@ -53,7 +55,7 @@ impl Details {
             match name {
                 "site_coal_mine" => {
                     kit.shift = vec3(left + 3.955, 0., back + 2.55);
-                    kit.headframe();
+                    sheaves = Some((asset.id, kit.headframe()));
                 }
                 "site_oil_derrick" => {
                     kit.shift = vec3(left + 2.88, 0., front - 2.70);
@@ -81,7 +83,7 @@ impl Details {
             contents: bytemuck::cast_slice(&vertices),
             usage: wgpu::BufferUsages::VERTEX,
         });
-        Some(Self { buffer, ranges, jib_tips })
+        Some(Self { buffer, ranges, jib_tips, sheaves })
     }
 
     pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, id: GpuMeshId, rows: Range<u32>) {
@@ -144,7 +146,7 @@ impl Fittings<'_> {
         }
     }
 
-    fn headframe(&mut self) {
+    fn headframe(&mut self) -> [[f32; 3]; 2] {
         // Keep the sight line through both YZ sheaves. The old spokes
         // and axle stay visible through the open centre.
         for x in [-0.37, 1.27] {
@@ -152,7 +154,8 @@ impl Fittings<'_> {
                 self.beam(vec3(x, 1.06, -1. + 0.88 * s), vec3(x, 4.49, -1. + 0.23 * s), 0.54, IRON);
             }
         }
-        for x in [-0.35, 1.25] {
+        let mut tops = [[0.; 3]; 2];
+        for (i, x) in [-0.35, 1.25].into_iter().enumerate() {
             let rim = |j: usize, dx: f32, r: f32| {
                 let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
                 vec3(x + dx, 5.045 + c * r, -1. + s * r)
@@ -161,6 +164,11 @@ impl Fittings<'_> {
                 let edge = |dx, r| [rim(j, dx, r), rim(j + 1, dx, r)];
                 let [a, b] = edge(-0.34, 0.85);
                 let [c, d] = edge(0.34, 0.85);
+                // Top of the outer rim of each wheel, in the same
+                // centred coordinates as the emitted steel faces.
+                if j == 0 {
+                    tops[i] = (self.shift + if i == 0 { a } else { c }).to_array();
+                }
                 let [e, f] = edge(-0.34, 0.50);
                 let [g, h] = edge(0.34, 0.50);
                 // In three-quarter view the outer disc reads as a ring.
@@ -177,6 +185,7 @@ impl Fittings<'_> {
             self.mantle(at, ring(0.2, 0.84), ring(0.73, 0.69), COAL);
             self.mantle(at, ring(0.73, 0.69), ring(0.97, 0.03), IRON);
         }
+        tops
     }
 
     fn derrick(&mut self) {

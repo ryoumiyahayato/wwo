@@ -32,6 +32,7 @@ impl LandmarkTips {
 enum Attachment {
     Landmark(Option<LandmarkTips>),
     Site(Option<[f32;2]>),
+    Sheaves([[f32;2];2]),
 }
 
 pub(super) fn draw(
@@ -87,7 +88,8 @@ pub(super) fn sites(
             Estate => skin.choose("庄园示意","Estate (typical)"),
             Sawmill => skin.choose("锯木厂示意","Sawmill (typical)"),
         };
-        if let Some((area,line,space)) = callout(skin,name,size,site.area,Attachment::Site(site.tip),false,occupied,Some(badges),plates,text) {
+        let attachment = site.sheaves.map_or(Attachment::Site(site.tip), Attachment::Sheaves);
+        if let Some((area,line,space)) = callout(skin,name,size,site.area,attachment,false,occupied,Some(badges),plates,text) {
             occupied.extend([area,line]);
             marks[count] = space.map(|extra| (kind,extra,extra[0] > area[0]));
             count += 1;
@@ -242,6 +244,13 @@ fn callout(
         // both axes would cross the roof, retain the outside corner.
         let fitting = match attachment {
             Attachment::Site(tip) => tip.filter(|_| right==r || above==t),
+            Attachment::Sheaves([a,b]) => {
+                let distance = |[u,v]: [f32;2]| (elbow[0]-u).powi(2)+(elbow[1]-v).powi(2);
+                let point = if distance(a)<=distance(b) { a } else { b };
+                // A lower slot approaching from the opposite side
+                // must not strike across the winding house.
+                (above || right==(point[0]>=x+w*0.5)).then_some(point)
+            }
             Attachment::Landmark(tips) => tips.map(|points| points.toward(right,above)),
         };
         let from = fitting.map_or(corner,|[u,v]| {
