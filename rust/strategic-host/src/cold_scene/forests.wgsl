@@ -100,10 +100,10 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let site=habitat_at(ll,height,grade,cover);
     let lower=rank>=cutoff;
     var interior_cutoff=cutoff;
-    if reserve>cutoff {
+    if reserve>cutoff && cover.crop+cover.urban+cover.bare+cover.snow+cover.damp<=0. {
         interior_cutoff=max(cutoff,reserve*humid_interior(cover,site,grade,height));
-        if rank>=interior_cutoff {return;}
     }
+    if rank>=interior_cutoff {return;}
     // Cold continental annual means can put the estimated tree line at
     // sea level. Trust mapped boreal forest on low ground below permanent ice.
     let boreal=smoothstep(52.,58.,abs(ll.y))*smoothstep(.40,.80,cover.forest);

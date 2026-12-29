@@ -1473,8 +1473,9 @@ fn forest_reserve(pattern:vec2f,mpp:f32)->f32 {
 }
 
 fn humid_interior(land:LandCover,site:Habitat,grade:f32,h:f32)->f32 {
-    if land.crop+land.urban+land.bare+land.snow+land.damp>0. {return 0.;}
-    return smoothstep(.78,.96,land.forest)*smoothstep(.71,.83,site.climate_moisture)
+    // habitat_at fades savanna to zero at .78 forest. Start here so
+    // the two habitats never overlap, without testing float equality.
+    return smoothstep(.78,.96,land.forest)*smoothstep(.63,.74,site.climate_moisture)
         *smoothstep(.52,.94,site.heat)*(1.-smoothstep(.035,.17,grade))
         *(1.-smoothstep(800.,1700.,h));
 }
@@ -1975,11 +1976,15 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         open_floor=lowland*open_wood*(1.-retention);
         let dense=moist_canopy(site.heat,site.moisture,land.forest,packing);
         crown_mass=mix(crown_mass,1.,.52*lowland*dense)*(1.-open_floor);
-        // The grouped meshes cover only part of the lower tier. Retain
-        // the local leaf and understory pigments between accepted sites.
-        if farm<=0. && mpp<125. && land.forest>.78 {
-            let lower=forest_reserve(pattern,mpp)*humid_interior(land,site,grade,h);
-            crown_mass=max(crown_mass,lower*(2.4+1.8*stand_edge));
+        // The mesh reserve limits work, not the amount of leaf shade.
+        // Keep the deepest openings and ease back into the original
+        // understory at a mixed edge. Only vary the forest pigment.
+        if mpp<125. && land.forest>.78 {
+            let margin=land.crop+land.urban+land.bare+land.snow+land.damp+farm;
+            let interior=humid_interior(land,site,grade,h)*(1.-smoothstep(0.,.05,margin))
+                *(1.-smoothstep(80.,125.,mpp))*smoothstep(.19,.41,pattern.x);
+            let shelter_light=.48+.27*stand_edge+.12*(1.-shoulder);
+            crown_mass=mix(crown_mass,1.,interior*shelter_light);
         }
     }
     let resolved_stand=(1.-smoothstep(102.,163.,mpp))*smoothstep(.035,.30,land.forest);
