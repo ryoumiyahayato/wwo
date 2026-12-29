@@ -5,10 +5,21 @@ use crate::formal_ui::Skin;
 
 const ELBOW: [f32;2] = [10.,11.];
 
+fn approach([x,y,w,h]: [f32;4], right: bool, above: bool) -> ([f32;2], [f32;2]) {
+    let corner = [if right { x+w } else { x }, if above { y } else { y+h }];
+    let elbow = [
+        corner[0] + if right { ELBOW[0] } else { -ELBOW[0] },
+        corner[1] + if above { -ELBOW[1] } else { ELBOW[1] },
+    ];
+    (corner, elbow)
+}
+
 impl LandmarkTips {
     // Each slot has a different outward normal. Project each candidate
     // once and keep the supporting vertex in each approach direction.
-    pub(crate) fn projected(points: impl Iterator<Item=[f32;2]>) -> Option<Self> {
+    pub(crate) fn projected(
+        points: impl Iterator<Item=[f32;2]>, area: [f32;4], pitch_sin: f32,
+    ) -> Option<Self> {
         let mut tips = [[0.;2];4];
         let mut scores = [f32::NEG_INFINITY;4];
         for p @ [u,v] in points {
@@ -21,7 +32,20 @@ impl LandmarkTips {
                 }
             }
         }
-        scores.iter().all(|s| s.is_finite()).then_some(Self(tips))
+        if !scores.iter().all(|s| s.is_finite()) { return None; }
+        // A foreshortened edge can fall between pixel centres. Extend the
+        // taper along its own line by at most one pixel, zero at nadir.
+        let overlap = (pitch_sin * 1.3).clamp(0.,1.);
+        if overlap > 0. {
+            for (i, tip) in tips.iter_mut().enumerate() {
+                let (_, elbow) = approach(area, i & 1 != 0, i & 2 != 0);
+                let (dx,dy) = (elbow[0]-tip[0], elbow[1]-tip[1]);
+                let scale = overlap / dx.hypot(dy).max(1.);
+                tip[0] -= dx * scale;
+                tip[1] -= dy * scale;
+            }
+        }
+        Some(Self(tips))
     }
 
     fn toward(self, right: bool, above: bool) -> [f32;2] {
@@ -226,11 +250,7 @@ fn callout(
         _ => (true,true),
     };
     for (right, above) in [(r,t), (!r,t), (r,!t), (!r,!t)] {
-        let corner = [if right { x+w } else { x }, if above { y } else { y+h }];
-        let elbow = [
-            corner[0] + if right { ELBOW[0] } else { -ELBOW[0] },
-            corner[1] + if above { -ELBOW[1] } else { ELBOW[1] },
-        ];
+        let (corner, elbow) = approach([x,y,w,h], right, above);
         let at = [
             elbow[0] + if right { 5. } else { -wide-5. },
             (elbow[1]-high*0.5).round(),

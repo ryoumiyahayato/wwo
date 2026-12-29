@@ -176,6 +176,40 @@ impl Pose {
             code => (code & PAINT) as f32,
         }
     }
+    fn street_tint(self, width: f64) -> f32 {
+        // Western roof swatches from placement::palette in TownColors' BGR444.
+        // Vienna uses these finishes on the eastern kit.
+        const SLATE: u32 = 0x444;
+        const TILE: u32 = 0x13a;
+        const STONE: u32 = 0x456;
+        let roof = (self.pigment & PAINT) >> 12;
+        if !matches!(roof, SLATE | TILE | STONE) || self.up.y <= 0. {
+            return self.tint();
+        }
+        // Short runs of related shades in fixed world metres. Reversing a
+        // frontage or turning a wing across its yard preserves the street axis.
+        let x = EARTH * self.up.x;
+        let y = EARTH * self.up.y;
+        let north2 = self.forward.y.powi(2) / (1. - self.up.y.powi(2)).max(1e-8);
+        let axis = (2. * north2 - 1.).powi(2);
+        let run = 0.48 * (x / 174. + y / 251.).sin() + 0.30 * (y / 126. - x / 243.).cos();
+        let lot = 0.23 * ((width - 254.) / 12.).sin() + 0.18 * (2. * axis - 1.);
+        let blend = 0.58 * camera::smooth(-0.4, 0.65, run + lot);
+        let other = match roof {
+            TILE if axis > 0.5 => SLATE,
+            TILE => STONE,
+            _ => TILE,
+        };
+        // Preserve paving. Only the shared GPU finish changes, since the
+        // CPU uses bits of the original roof for courtyard geometry.
+        let mut paint = self.pigment & 0xfff;
+        for shift in [0u32, 4, 8] {
+            let channel = |rgb: u32| f64::from((rgb >> shift) & 15);
+            let value = channel(roof) + blend * (channel(other) - channel(roof));
+            paint |= (value.round() as u32) << (12 + shift);
+        }
+        paint as f32
+    }
     fn longest(self) -> f64 {
         let b = self.asset.bounds;
         let span = |i: usize| f64::from(b.max[i]) - f64::from(b.min[i]);
@@ -763,11 +797,23 @@ impl Scene {
         }).collect();
         // The stationary footprint and finish are independent of camera,
         // simulation time and UI mode. Only the projected axes and centre
-        // change. Preserve f32 precision and the original 24-bit pigments.
+        // change. Preserve f32 precision and the 24-bit paint format.
         if fixed.len() > (1 << 24) - 16 { return Err(invalid("cold instance index overflow")); }
+        let street_kits: Vec<_> = catalog.0.iter().filter_map(|(&name, (asset, _))| {
+            matches!(name,
+                "block_west_europe" | "block_east_europe" |
+                "t5_western_europe_sparse_homes" | "t5_eastern_europe_sparse_homes" |
+                "t2_western_europe_suburb" | "t2_eastern_europe_suburb" |
+                "t4_western_europe_compact_block" | "t4_eastern_europe_compact_block" |
+                "t2_western_europe_core_commercial" | "t2_eastern_europe_core_commercial"
+            ).then_some(asset.id)
+        }).collect();
         let entries = fixed.iter().map(|p| {
             let r = p.asset.extent();
-            [r.x as f32, r.z as f32, p.tint()]
+            let tint = if street_kits.contains(&p.asset.id) {
+                p.street_tint(2. * r.x.max(r.z) * p.scale)
+            } else { p.tint() };
+            [r.x as f32, r.z as f32, tint]
         }).collect::<Vec<_>>();
         let profile_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Opening city instance footprints and finishes"),
@@ -887,7 +933,9 @@ impl Scene {
                     let id = (name=="london_westminster").then_some(WESTMINSTER_CLOCK);
                     let tips = self.landmark_outlines.get(&pose.asset.id).and_then(|points| {
                         let viewport = size.map(|n| n as f32);
-                        crate::ui::LandmarkTips::projected(points.iter().map(|&p| matrix.screen(p,viewport)))
+                        crate::ui::LandmarkTips::projected(
+                            points.iter().map(|&p| matrix.screen(p,viewport)), area, view.sin as f32,
+                        )
                     });
                     result.push(crate::ui::LandmarkBounds::Resident(point,area,id,tips));
                 }
