@@ -66,6 +66,12 @@ struct Label<'a> {
     territory: Option<&'a crate::world::country_label::LabelTerritory>,
     regional: bool,
 }
+#[derive(Clone, Copy)]
+pub enum LandmarkBounds {
+    Resident([f64;2], [f32;4]),
+    Independent(usize, [f32;4]),
+}
+
 pub struct Ui<'a> {
     pub mode:Mode,
     pub date:&'a str,
@@ -84,7 +90,7 @@ pub struct Ui<'a> {
     pub logistics_ui: &'a crate::logistics_ui::State,
     pub logistics_station_bounds: &'a [[f32;4]],
     pub caption_cell: Option<(wwo_map_lab::military_grid::MilitaryCell,bool)>,
-    pub landmark_bounds: &'a [([f64;2],[f32;4])],
+    pub landmark_bounds: &'a [LandmarkBounds],
     pub city_roofs: &'a [[f32;4]],
     pub terminal_bounds: &'a [[f32;4]],
     pub logistics: &'a crate::thematic_map::Logistics,
@@ -299,7 +305,8 @@ fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<[f32;4]> {
     let [lon,lat]=place.coordinates;
     // The atlas and the GLB directory round anchors independently.
     let cosine=lat.to_radians().cos();
-    ui.landmark_bounds.iter().find_map(|&([x,y],area)| {
+    ui.landmark_bounds.iter().find_map(|&bounds| {
+        let LandmarkBounds::Resident([x,y],area)=bounds else {return None;};
         let d=((lon-x)*cosine).hypot(lat-y)*111195.;
         (d<=55.).then_some(area)
     })
@@ -340,7 +347,11 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     if !regional && overview && ui.labels {
         if let Some(pin)=player {occupied.push(pin.area);}
     }
-    occupied.extend(ui.landmark_bounds.iter().map(|&(_,area)|area));
+    // Independent models keep the original sprite reservation and hit.
+    occupied.extend(ui.landmark_bounds.iter().filter_map(|&bounds| match bounds {
+        LandmarkBounds::Resident(_,area)=>Some(area),
+        LandmarkBounds::Independent(..)=>None,
+    }));
     let mut candidates=Vec::new();
     let mut monuments=Vec::new();
     for (index,place) in world.places.iter().enumerate() {
@@ -459,6 +470,7 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     }
     let marker_start=occupied.len();
     let marker_hits=hits.len();
+    let mut pending_icons=Vec::new();
     for (i,place,kind,[x,y,px,_],chosen,_,_,facility,tier,opacity) in candidates {
         if placed.len()>=(if regional {160} else {24}) {break;}
         if ui.mode==Mode::Economic && tier.is_some() {
@@ -542,15 +554,26 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
                 pin.max(terminals.near(point))*orbit.sqrt()
             } else {0.};
             let halo=1.25-0.52*detail-0.48*star_relief-0.4*near_pin_or_terminal-0.43*context;
-            skin.tinted_sprite(art,&asset,[x+inset-halo,y+inset-halo,side+2.*halo,side+2.*halo],
-                city_nameplates::fade([25,38,36,217],alpha*(1.-0.24*near_pin_or_terminal)));
             let mut color=if place.selectable {[255;4]} else {[184,184,184,153]};
             if context>0. {
                 // Temper the cream highlights while retaining the dark roof outline.
                 color[0]=(color[0] as f32*(1.-0.16*context)).round() as u8;
                 color[1]=(color[1] as f32*(1.-0.08*context)).round() as u8;
             }
-            skin.tinted_sprite(art,&asset,[x+inset,y+inset,side,side],city_nameplates::fade(color,alpha));
+            let icon=move |art:&mut Mesh| {
+                skin.tinted_sprite(art,&asset,[x+inset-halo,y+inset-halo,side+2.*halo,side+2.*halo],
+                    city_nameplates::fade([25,38,36,217],alpha*(1.-0.24*near_pin_or_terminal)));
+                skin.tinted_sprite(art,&asset,[x+inset,y+inset,side,side],city_nameplates::fade(color,alpha));
+            };
+            let projected=if tier.is_none() && place.reference && ui.labels {
+                ui.landmark_bounds.iter().find_map(|&bounds| match bounds {
+                    LandmarkBounds::Independent(place,area) if place==i=>Some(area),
+                    _=>None,
+                })
+            } else {None};
+            if let Some(bounds)=projected {
+                pending_icons.push((i,bounds,alpha,art.indices.len(),icon));
+            } else { icon(art); }
         }
         if overview {fade_new(map,first,opacity);}
         if chosen {map.line([x+px/2.-4.,y+px+2.],[x+px/2.+4.,y+px+2.],1.5,GOLD);}
@@ -715,13 +738,38 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
             let alpha=(154.*((480.-edge.radius)/160.).min(1.)) as u8;
             plates.rect(area[0],area[1],area[2],area[3],crate::skin1900::alpha(theme.shade,alpha));
         }
+        let before=text.vertices.len();
         for [dx,dy] in [[-1.,0.],[1.,0.],[0.,-1.],[0.,1.]] {
             skin.text(text,name,0,[x+dx,y+dy],width+1.,city_nameplates::fade(crate::skin1900::alpha(theme.shade,230),if overview {opacity} else {1.}));
         }
         skin.text(text,name,0,[x,y],width+1.,city_nameplates::fade(theme.ivory,if overview {opacity} else {1.}));
+        // Replace the two sprite quads only once real lettering fits.
+        // Keep the short leader between the padded model and the name.
+        if text.vertices.len()>before {
+            if let Some(slot)=pending_icons.iter().position(|row|row.0==i) {
+                let (_, [left,top,width,height],alpha,_,_)=&pending_icons[slot];
+                let from=[*left+*width,*top+*height*0.5];
+                let to=[area[0]-1.,area[1]+area[3]*0.5];
+                let own=[anchor[0]-2.,anchor[1]-2.,anchor[2]+4.,anchor[3]+4.];
+                let line=[from[0],from[1].min(to[1])-1.5,to[0]-from[0],(from[1]-to[1]).abs()+3.];
+                if line[2]>=3. && !occupied.iter().any(|&old|old!=own && intersects(line,old)) {
+                    map.line(from,to,3.,city_nameplates::fade(theme.shade,*alpha));
+                    map.line(from,to,1.25,city_nameplates::fade(theme.ivory,*alpha));
+                    drop(pending_icons.remove(slot));
+                }
+            }
+        }
         if place.selectable {
             hits.push(Hit { area, action: Action::Select(Object::Place(i)) });
         }
+    }
+    // A blocked name or leader keeps both sprite quads at the original
+    // depth in the marker layer. Restore later positions first.
+    for (_,_,_,at,icon) in pending_icons.into_iter().rev() {
+        let start=art.indices.len();
+        icon(art);
+        let count=art.indices.len()-start;
+        art.indices[at..].rotate_right(count);
     }
     if let Some(PlayerPin{tip,center:[x,cy],area,direction:d})=player {
                 let blue=[67,143,227,255];

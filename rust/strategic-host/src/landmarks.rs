@@ -461,19 +461,24 @@ impl Landmarks {
         self.cities.contains_key(&place) || self.landmarks.iter().any(|(i, _, _)| *i == place)
     }
 
-    pub fn visible(&self, date: &str, camera: &Camera, size: [u32; 2],
-        geographic_detail: bool, show_landmarks: bool, covered: impl Fn([f64;2])->bool,
-        isolated: impl Fn(&VisibleModel, [f64;2])->bool) -> Vec<VisibleModel> {
+    // Project once before symbol layout. Draw-only landmarks keep their
+    // catalogue place for the caption, never for a second model hit box.
+    pub(crate) fn visible_sites(&self, date: &str, camera: &Camera, size: [u32; 2],
+        covered: impl Fn([f64;2])->bool,
+        mut isolated: impl FnMut(usize, &VisibleModel, [f64;2])->bool) -> Vec<VisibleModel> {
         let pitch = camera.pitch();
-        let sites = if show_landmarks { self.landmarks.as_slice() } else { &[] };
-        let mut visible: Vec<_> = sites.iter().filter_map(|(place, asset, row)| {
+        self.landmarks.iter().filter_map(|(place, asset, row)| {
             let model = row.project(*place, *asset, date, camera, pitch, size)?;
             // Only query the small resident landmark index after frustum and
             // footprint culling of a draw-only site.
-            if model.place.is_none() && (covered(row.anchor()) || !isolated(&model, row.anchor())) { return None; }
+            if model.place.is_none() && (covered(row.anchor()) || !isolated(*place, &model, row.anchor())) { return None; }
             Some(model)
-        }).collect();
-        if !geographic_detail { return visible; }
+        }).collect()
+    }
+
+    pub(crate) fn extend_cities(&self, visible: &mut Vec<VisibleModel>, date: &str,
+        camera: &Camera, size: [u32; 2], covered: impl Fn([f64;2])->bool) {
+        let pitch = camera.pitch();
         for (&place, city) in &self.cities {
             let opacity=city.opacity(date,camera.mpp);
             if opacity <= 0. { continue; }
@@ -499,7 +504,6 @@ impl Landmarks {
             }
         }
         visible.extend(crate::city_parks::visible(camera, size));
-        visible
     }
 
     pub(crate) fn footprint_fit(&self, module: usize) -> ([[f32;4];4],[f32;3]) {
