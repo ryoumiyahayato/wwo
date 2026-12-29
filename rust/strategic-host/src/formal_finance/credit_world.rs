@@ -354,7 +354,10 @@ impl InitialWorld {
             self.macro_economy.construction_input_quote(&plant.polity, &center, commodity, quantity_milli)?;
         }
         let (quoted_price, invoice) = self.macro_economy.credit_spot_quote(&plant.polity, &center, commodity, quantity_milli)?;
-        let ticks = self.macro_economy.local[&center].goods[commodity].price_ticks();
+        // Keep the actual, possibly capped, invoice price. The displayed
+        // integer quote has already been capped and cannot supply its fraction.
+        let stock = self.macro_economy.local[&center].goods[commodity];
+        let ticks = stock.ask_ticks_at(stock.price_centimes);
         let unit_price_ticks = (ticks != quoted_price * crate::formal_macro::PRICE_SCALE).then_some(ticks);
         if expansion && site.equipment_value > crate::formal_ledger::MAX_AMOUNT - invoice
             || !expansion && site.purchased_materials_milli.get(commodity).copied().unwrap_or(0)

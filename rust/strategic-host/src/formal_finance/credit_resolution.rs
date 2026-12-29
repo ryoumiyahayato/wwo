@@ -35,6 +35,33 @@ impl InitialWorld {
             shares.retain(|_, n| *n > 0);
         }
         self.estates.vest_holders(&mut shares, self.clock.snapshot().total_minutes)?;
+        // An unissued branch can have a registered corporate title. Neither
+        // construction payments nor an administrative mandate confer shares.
+        // Never reopen a legacy escrow or replace a recorded sale.
+        if shares.is_empty() && self.private_credit().liquidation_revision == 1 {
+            let branch_owner = || -> Option<String> {
+                let case = self.private_credit().cases.get(borrower)?;
+                let site = self.private_credit().sites.get(borrower)?;
+                if case.acquirer.is_some() || case.resolved_day.is_some() || case.legacy_resolved_day.is_some()
+                    || case.unclaimed_equity != 0 || site.original_equity_extinguished
+                    || case.equity_snapshot.as_ref().is_some_and(BTreeMap::is_empty)
+                    || case.equity_snapshot.is_none() && (case.opened_day != self.clock.current_day()
+                        || site.status != EnterpriseStatus::Administration || case.equity_returned != 0)
+                    || self.auctions().last_sale(&site.firm).is_some()
+                { return None; }
+                let row = self.org_registry.reporting_row(borrower)?;
+                let owner = self.proprietor(row)?;
+                if self.enterprises.construction.sponsor(borrower)? != owner
+                    || row.parent().is_some_and(|p| p.as_str() != owner)
+                    || row.ended_affiliation() == Some(crate::org_core::AffiliationAction::Secede)
+                { return None; }
+                let company = self.organization(&owner)?;
+                let firm = company.firm.as_deref()?;
+                (firm != site.firm && self.ledger.equity_account(firm)?.account_id == company.account.as_deref()?)
+                    .then(|| firm.to_owned())
+            };
+            if let Some(owner) = branch_owner() { shares.insert(owner, 10_000); }
+        }
         Ok(shares)
     }
 

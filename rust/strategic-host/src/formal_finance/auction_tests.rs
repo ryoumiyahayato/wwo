@@ -7,6 +7,117 @@ const BANK: &str = "organization:civic_us_morgan";
 const BUYER: &str = "person:formal_generated_country_fra_0001";
 const SUPPLIER: &str = "firm:carnegie_steel";
 const US: &str = "united_states_1900";
+const SPONSOR: &str = "organization:opening_new_york_merchant";
+const BRANCH: &str = "organization:construction_auction_branch";
+const BRANCH_FIRM: &str = "firm:construction_auction_branch";
+
+fn commissioned_factory() -> io::Result<InitialWorld> {
+    use crate::formal_bootstrap::{bulk_trade::tests::three_continent_markets,
+        enterprise_construction::tests::industrial_plans, CityParcel, ConstructionKind, ConstructionStart};
+    let mut bootstrap = three_continent_markets(&[]);
+    let _plans = industrial_plans(&mut bootstrap, &[("new_york", "reba:chandler:996", 36)]);
+    let mut w = bootstrap.create("empire_of_japan")?;
+    w.register_arrival_organizations("place:new_york")?;
+    let account = w.organization(SPONSOR).unwrap().account.clone().unwrap();
+    w.ledger.transfer("auction:construction", "account:opening_paris_workshop", &account,
+        200, 0, "service_fee", SPONSOR)?;
+    let center = w.stock_center(US, "place:new_york");
+    for (good, price) in [("cement", 125.), ("steel", 430.), ("lumber", 180.)] {
+        w.macro_economy.set_test_local_inventory(&center, good, 1.);
+        w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(price);
+    }
+    w.start_organization_construction(ConstructionStart {
+        id: "construction:auction_branch".into(), organization: SPONSOR.into(),
+        kind: ConstructionKind::NewFactory,
+        parcel: CityParcel { city_id: "reba:chandler:996".into(), parcel_id: [1, 1] },
+        footprint_m2: 36,
+    }, None)?;
+    assert!(w.auction_factory(BRANCH_FIRM).is_none());
+    advance(&mut w)?;
+    assert_eq!(w.factory_wage_debtor(BRANCH_FIRM).as_deref(), Some(BRANCH));
+    assert!(w.enterprises.workshops.keys().all(|firm| w.auction_factory(firm).is_none()));
+    bootstrap.restore_native(serde_json::from_value(w.snapshot())?)
+}
+
+#[test]
+fn commissioned_factory_idle_clock_and_title() -> io::Result<()> {
+    use crate::formal_macro::{StopReason, StoppedPlantAttribution};
+    let mut w = commissioned_factory()?;
+    let plant = w.credit_plant(BRANCH)?.clone();
+    let center = w.credit_center(&plant)?;
+    for good in plant.inputs.keys() {
+        w.macro_economy.set_test_local_inventory(&center, good, 0.);
+    }
+    assert_eq!(w.ledger.default_account(BRANCH_FIRM).unwrap().cash, 0);
+    for days in 1..=IDLE_GRACE_DAYS {
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        let day = w.clock.current_day();
+        w.enterprises.industry_daily_stops.insert(BRANCH_FIRM.into(), StoppedPlantAttribution {
+            day, reason: StopReason::NoFundedDemand, assessment: None,
+        });
+        w.review_factory_defaults(day)?;
+        if days < IDLE_GRACE_DAYS {
+            assert_eq!(w.auctions().idle_reviews[BRANCH_FIRM], days);
+            assert!(!w.auctions().active.contains_key(BRANCH));
+        }
+        if days == 1 {
+            w.validate_auctions()?;
+            w.finance.auctions.idle_reviews.insert(BRANCH_FIRM.into(), 2);
+            assert!(w.validate_auctions().is_err());
+            w.finance.auctions.idle_reviews.insert(BRANCH_FIRM.into(), 1);
+        }
+    }
+    assert!(!w.auctions().idle_reviews.contains_key(BRANCH_FIRM));
+    assert_eq!(w.auctions().active[BRANCH].firm, BRANCH_FIRM);
+    let case = &w.private_credit().cases[BRANCH];
+    assert!(case.dormant_filing);
+    let owner = w.organization(SPONSOR).unwrap().firm.clone().unwrap();
+    let title = BTreeMap::from([(owner.clone(), 10_000)]);
+    assert_eq!(case.equity_snapshot.as_ref().unwrap(), &title);
+    w.validate_auctions()?;
+    w.validate_credit_resolution()?;
+    // An older filing with an unnamed beneficiary remains in escrow.
+    w.finance.private_credit.cases.get_mut(BRANCH).unwrap().equity_snapshot = Some(BTreeMap::new());
+    w.validate_credit_resolution()?;
+    w.finance.private_credit.cases.get_mut(BRANCH).unwrap().equity_snapshot = Some(title);
+    let before = w.ledger.default_account(&owner).unwrap().cash;
+    let day = w.clock.current_day();
+    w.ledger.transfer("branch:late", "account:opening_paris_workshop", &plant.account(),
+        25, day * MINUTES_PER_DAY, "goods", BRANCH)?;
+    w.finance.private_credit.return_estate_equity(&mut w.ledger, BRANCH, day)?;
+    assert_eq!(w.ledger.default_account(&owner).unwrap().cash, before + 25);
+    assert_eq!(w.private_credit().cases[BRANCH].unclaimed_equity, 0);
+    w.validate_credit_resolution()?;
+    Ok(())
+}
+
+#[test]
+fn commissioned_factory_wage_claim_follows_the_estate() -> io::Result<()> {
+    let mut w = commissioned_factory()?;
+    let worker = w.player.clone();
+    for (id, delay) in [("mill", 0), ("deferred", 30)] {
+        let job = serde_json::from_value(serde_json::json!({
+            "id":id, "employer":BRANCH_FIRM, "place":"place:new_york", "positions":1,
+            "hours":4, "wage_per_hour":10_000, "wage_delay":delay, "skill":0
+        }))?;
+        w.wages.record_shift(&worker, &job, 2, &w.ledger)?;
+    }
+    assert_eq!(w.factory_invoice_dues(2).get(BRANCH), Some(&40_000));
+    assert!(!w.factory_invoice_dues(2).contains_key(SPONSOR));
+    for day in 2..=31 {
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.service_private_credit()?;
+        assert_eq!(w.private_credit().sites[BRANCH].illiquid_days, day - 1);
+    }
+    let lot = &w.auctions().active[BRANCH];
+    assert_eq!(lot.claims[&format!("work:2:{worker}:mill")].kind, ClaimKind::Wage);
+    assert!(!w.private_credit().cases[BRANCH].dormant_filing);
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.review_factory_defaults(32)?;
+    let deferred = &w.auctions().active[BRANCH].claims[&format!("work:2:{worker}:deferred")];
+    assert_eq!((&deferred.creditor, deferred.amount), (&worker, 40_000));
+    Ok(())
+}
 
 fn advance(w: &mut InitialWorld) -> io::Result<()> {
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;

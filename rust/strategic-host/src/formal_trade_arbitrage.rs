@@ -27,10 +27,27 @@ struct Terminal {
     market: BackgroundPool,
 }
 
+// Uncontracted goods remain private stock. A shipment to one market
+// cannot displace an order for a different market, and a parcel without
+// an address uses the firm's aggregate headroom only once.
+#[derive(Clone, Default)]
+struct ManualStock {
+    unassigned: i64,
+    addressed: BTreeMap<String, (i64, i64)>, // total, arriving within the spot window
+}
+
+impl ManualStock {
+    fn cover(&self, center: &str) -> (f64, f64) {
+        let (all, soon) = self.addressed.get(center).copied().unwrap_or_default();
+        (all as f64 / 1000., soon as f64 / 1000.)
+    }
+}
+
 // One supplier quote per commodity during proposal collection. Recompute
 // it before each actual booking, after earlier merchants have spent stock.
 struct Supply {
     market: BackgroundPool,
+    manual: ManualStock,
     target_ratio: f64,
     mass: FreightMass,
     days: f64,
@@ -199,6 +216,13 @@ impl FreightLot {
         self.quantity_milli>0 && self.arbitrage.is_some()
             && self.dispatches.len() == 1
             && matches!(self.state, FreightState::Delivered { .. })
+    }
+
+    // Mirror add_arbitrage_inbound. After an interruption the original
+    // bid is released. The remaining cargo still belongs to the merchant.
+    fn held_outside_inbound_book(&self) -> bool {
+        self.is_open_merchandise() && (self.arbitrage.is_none()
+            || (!self.auto_sale_pending() && !matches!(self.state, FreightState::InTransit { .. })))
     }
 }
 
@@ -435,9 +459,15 @@ impl InitialWorld {
         }).collect::<Vec<_>>();
         let mut proposed = Vec::new();
         let mut active = BTreeMap::<String,usize>::new();
+        let mut stocks = BTreeMap::<String, BTreeMap<String, ManualStock>>::new();
         for lot in self.allocation_lots().filter(|l|l.is_open_merchandise() || self.unpaid_cargo_bill(l.id)) {
             *active.entry(lot.owner().to_owned()).or_default() += 1;
+            if lot.held_outside_inbound_book() {
+                let stock = stocks.entry(lot.owner().into()).or_default().entry(lot.good.clone()).or_default();
+                self.include_manual_lot(stock, lot);
+            }
         }
+        let held = |owner: &Merchant, good: &str| stocks.get(&owner.party.firm).and_then(|s|s.get(good));
         for (shop, owner) in merchants.iter().enumerate() {
             crate::formal_bootstrap::step::checkpoint()?;
             self.org_registry.allocation.reviewed_shop(owner.party.org.as_str(),self.clock.current_day());
@@ -466,7 +496,7 @@ impl InitialWorld {
                     lines.push((None,order,key,priority,bill));
                     continue;
                 }
-                let Some(supply) = self.merchant_supply(owner, good) else { continue };
+                let Some(supply) = self.merchant_supply(owner, good, held(owner,good), &incoming, &soon) else { continue };
                 // Preferences rank already feasible paid offers. They never create a bid,
                 // export consumed household staples, or send an unprofitable cargo.
                 let colonial_material = principal.is_some() && self.macro_economy.commodity_info(good)
@@ -517,7 +547,7 @@ impl InitialWorld {
                 };
                 if grant <= 1 { continue; }
                 if grant < bill {
-                    let Some(supply) = self.merchant_supply(owner,&order.good) else { continue };
+                    let Some(supply) = self.merchant_supply(owner,&order.good,held(owner,&order.good),&incoming,&soon) else { continue };
                     let Some(smaller) = self.arbitrage_offer_with_room(owner,&terminals[desk],&order.good,&supply,
                         grant,&policy,&incoming,&soon,None) else { continue };
                     if smaller.landed()? > grant { continue; }
@@ -577,7 +607,7 @@ impl InitialWorld {
             if cash <= 1 || room.posted + room.restock == 0 { continue; }
             // Stock, deadlines, reservations and protected cash can only
             // tighten this grant; never replace it with a sibling's share.
-            let Some(supply) = self.merchant_supply(owner, &proposed.good) else { continue };
+            let Some(supply) = self.merchant_supply(owner,&proposed.good,held(owner,&proposed.good),&incoming,&soon) else { continue };
             let Some(order) = self.arbitrage_offer_with_room(owner, &terminals[desk], &proposed.good, &supply, cash,
                 &policy, &incoming, &soon, Some(room)) else { continue };
             let center = order.funding.customer.stock.clone();
@@ -609,11 +639,13 @@ impl InitialWorld {
         let unit = self.market_unit_at(&carrier.station)?;
         let market = BackgroundPool { unit: unit.into(), stock: self.stock_center(unit, &carrier.station) };
         let terminal = Terminal { import_credit_bp: 0, station: carrier.station.clone(), agent: Some(carrier.party.account.clone()), market };
-        let supply = self.merchant_supply(owner, good)?;
+        let stock = self.manual_stock(&owner.party.firm,good);
+        let supply = self.merchant_supply(owner, good, Some(&stock), incoming, soon)?;
         self.arbitrage_offer_with_room(owner, &terminal, good, &supply, cash, policy, incoming, soon, None)
     }
 
-    fn merchant_supply(&self, owner: &Merchant, good: &str) -> Option<Supply> {
+    fn merchant_supply(&self, owner: &Merchant, good: &str, manual: Option<&ManualStock>,
+        incoming:&BTreeMap<(String,String),f64>, soon:&BTreeMap<(String,String),f64>) -> Option<Supply> {
         let org = owner.party.org.as_str();
         let key = format!("trade:{good}");
         if self.org_registry.allocation.stopped(org,&key) { return None; }
@@ -625,8 +657,41 @@ impl InitialWorld {
         let (price, ticks, supply) = self.consignment_supply(
             &from_stock, good, &buy, days, liquidity,
         ).ok()?;
-        Some(Supply { market: BackgroundPool { unit: source, stock: from_stock },
+        let manual = manual.cloned().unwrap_or_default();
+        let supply = if manual.unassigned>0 {
+            let room = self.remaining_consignment_milli(&source,&from_stock,good,days,target_ratio,&manual,incoming,soon,
+                (supply*1000.).ceil() as i64);
+            if room <= 0 {return None;}
+            supply.min(room as f64/1000.)
+        } else {supply};
+        Some(Supply { market: BackgroundPool { unit: source, stock: from_stock }, manual,
             target_ratio, mass, days, liquidity, units: supply, price, ticks })
+    }
+
+    fn include_manual_lot(&self, stock: &mut ManualStock, lot: &FreightLot) {
+        let addressed = match &lot.state {
+            FreightState::InTransit { reservation_id, destination } => {
+                let soon = self.transport.plan(*reservation_id).is_some_and(|p| p.arrival_minute() <= self.spot_cutoff());
+                Some((destination, soon))
+            }
+            FreightState::Delivered { destination } => Some((destination, true)),
+            _ => None,
+        };
+        if let Some((center, soon)) = addressed.and_then(|(place,soon)|Some((self.market_center_at(place)?,soon))) {
+            let entry = stock.addressed.entry(center).or_default();
+            entry.0 = entry.0.saturating_add(lot.quantity_milli);
+            if soon {entry.1 = entry.1.saturating_add(lot.quantity_milli);}
+        } else {
+            stock.unassigned = stock.unassigned.saturating_add(lot.quantity_milli);
+        }
+    }
+
+    fn manual_stock(&self, firm:&str, good:&str) -> ManualStock {
+        let mut stock = ManualStock::default();
+        for lot in self.allocation_lots().filter(|l|l.owner()==firm && l.good==good && l.held_outside_inbound_book()) {
+            self.include_manual_lot(&mut stock, lot);
+        }
+        stock
     }
 
     // Both merchant auctions and fixed-size standing instructions consume
@@ -638,31 +703,46 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn covered_by_known_demand(&self,org:&str,good:&str,quantity:i64)->bool {
         let Some(shop) = self.organization(org).filter(|shop|shop.is_merchant()) else { return false };
         let Some(source) = self.market_unit_at(&shop.place) else { return false };
-        let Some((_,days,_)) = self.macro_economy.freight_terms(good) else { return false };
-        // The inbound book already includes consigned stock. Unassigned
-        // manual lots have no customer yet and consume the remaining limit.
-        let loose=self.allocation_lots().filter(|l|Some(l.owner())==shop.firm.as_deref()
-            && l.good==good && l.arbitrage.is_none() && l.is_open_merchandise())
-            .fold(0i64,|s,l|s.saturating_add(l.quantity_milli));
-        let mut remaining=quantity.saturating_add(loose);
+        let Some((_,days,liquidity)) = self.macro_economy.freight_terms(good) else { return false };
+        let Some(firm)=shop.firm.as_deref() else {return false;};
         let origin = self.stock_center(source,&shop.place);
-        let incoming = self.inbound_book();
-        let credit = self.import_credit_bp();
         let ratio = f64::from(self.org_registry.allocation.target(org,&format!("trade:{good}")).percent())/100.;
-        self.macro_economy.local.iter().any(|(center,node)| {
-            if center == &origin || !node.goods.contains_key(good) { return false; }
-            let Some(sale) = self.market_quote_snapshot(&origin,center,good) else { return false };
+        // Before the first close there need not be a delivered telegram.
+        // A shop can stock for transshipment up to its home catchment's
+        // measured household turnover over the catalogue stock interval,
+        // limited by trade liquidity. This is a ceiling, not a second bid.
+        if self.macro_economy.last_settlement_hour()==0 {
+            if let Ok(local)=self.local_market_quote(source,&origin,good) {
+                let stock = self.allocation_lots().filter(|l|l.owner()==firm && l.good==good && l.is_open_merchandise())
+                    .fold(0_i64,|total,l|total.saturating_add(l.quantity_milli));
+                let cap=((local.demand_units_per_day*days).min(liquidity)*ratio*1000.).floor() as i64;
+                if quantity<=cap.saturating_sub(stock) {return true;}
+            }
+        }
+        let manual=self.manual_stock(firm,good);
+        let incoming = self.inbound_book();
+        quantity<=self.remaining_consignment_milli(source,&origin,good,days,ratio,&manual,&incoming.all,&incoming.soon,quantity)
+    }
+
+    fn remaining_consignment_milli(&self,source:&str,origin:&str,good:&str,days:f64,ratio:f64,manual:&ManualStock,
+        incoming:&BTreeMap<(String,String),f64>,soon:&BTreeMap<(String,String),f64>,ceiling:i64)->i64 {
+        let credit = self.import_credit_bp();
+        let mut total=0_i64;
+        for (center,node) in &self.macro_economy.local {
+            if center == origin || !node.goods.contains_key(good) {continue;}
+            let Some(sale) = self.market_quote_snapshot(origin,center,good) else {continue;};
             let customer = BackgroundPool { stock:center.clone(), unit:node.unit.clone() };
             let (near,regular) = self.consignment_demand(source,&customer,credit.get(&node.unit).copied().unwrap_or(0),
-                good,days,sale.demand,ratio,&incoming.all,&incoming.soon);
-            remaining=remaining.saturating_sub((near.max(regular).max(0.)*1000.).floor() as i64);
-            remaining<=0
-        })
+                good,days,sale.demand,ratio,manual,incoming,soon);
+            total=total.saturating_add((near.max(regular).max(0.)*1000.).floor() as i64);
+            if total.saturating_sub(manual.unassigned) >= ceiling {return ceiling;}
+        }
+        total.saturating_sub(manual.unassigned).max(0)
     }
 
     fn consignment_demand(
         &self, source: &str, customer: &BackgroundPool, import_credit_bp: i64,
-        good: &str, days: f64, opening_daily: f64, target_ratio: f64,
+        good: &str, days: f64, opening_daily: f64, target_ratio: f64, manual:&ManualStock,
         incoming: &BTreeMap<(String, String), f64>, soon: &BTreeMap<(String, String), f64>,
     ) -> (f64, f64) {
         let local = &self.macro_economy.local[&customer.stock];
@@ -672,8 +752,9 @@ impl InitialWorld {
         let financing = if source == customer.unit { 1. } else { 1. + import_credit_bp as f64 / 10_000. };
         let target = (days * financing * daily).max(local.reserve_bid(good, daily)) * target_ratio - on_hand;
         let key = (customer.stock.clone(), good.into());
-        let total = incoming.get(&key).copied().unwrap_or_default();
-        let near = soon.get(&key).copied().unwrap_or_default();
+        let (held, timely) = manual.cover(&customer.stock);
+        let total = incoming.get(&key).copied().unwrap_or_default() + held;
+        let near = soon.get(&key).copied().unwrap_or_default() + timely;
         (uncovered(target, crate::formal_macro::SPOT_DAYS * daily * target_ratio - on_hand, total, near), target - total)
     }
 
@@ -702,7 +783,7 @@ impl InitialWorld {
             return None;
         }
         let (need, regular_need) = self.consignment_demand(source, &carrier.market, carrier.import_credit_bp,
-            good, days, sale.demand, supply.target_ratio, incoming, soon);
+            good, days, sale.demand, supply.target_ratio, &supply.manual, incoming, soon);
         if need <= 0. { return None; }
         // Only the opening allocation can give a zero-balance owner a
         // positive quote limit. Eligibility is checked once per merchant.
@@ -927,8 +1008,11 @@ impl InitialWorld {
         let credit = self.import_credit_bp().get(&target).copied().unwrap_or_default();
         let customer = BackgroundPool { stock: to_stock, unit: target };
         let book = inbound.get_or_insert_with(|| self.inbound_book());
+        let manual = self.manual_stock(&owner.party.firm,good);
+        if manual.unassigned > 0 && quantity > self.remaining_consignment_milli(&source,&from_stock,good,days,ratio,
+            &manual,&book.all,&book.soon,quantity) {return Err(DenyReason::NoFundedDemand);}
         let (near, regular) = self.consignment_demand(&source, &customer, credit, good, days,
-            sale.demand, ratio, &book.all, &book.soon);
+            sale.demand, ratio, &manual, &book.all, &book.soon);
         let need = if plan.arrival_minute() <= self.spot_cutoff() { near } else { regular };
         if quantity > (need * 1000.).floor() as i64 { return Err(DenyReason::NoFundedDemand); }
         let preview = ShipmentPreview {
@@ -1523,6 +1607,34 @@ mod tests {
     fn standing_request() -> ShipmentRequest {
         ShipmentRequest { organization: SHOP.into(), destination: TO.into(), good: GOOD.into(),
             quantity_milli: 1000, minimum_margin_centimes: 1 }
+    }
+
+    #[test]
+    fn allocation_merchant_unassigned_and_addressed_stock_cover_once() {
+        let b = WorldBootstrap::load().unwrap();
+        let mut w = manual_london_market(&b, wwo_character_core::Education::ReadingLessons);
+        let from = center(&w, FROM);
+        let to = center(&w, TO);
+        let source = w.market_unit_at(FROM).unwrap().to_owned();
+        let (_, days, _) = w.macro_economy.freight_terms(GOOD).unwrap();
+        let (qty, price, _) = w.organization_freight_offer(SHOP, GOOD, Some(1000)).unwrap();
+        let id = w.buy_organization_freight(SHOP, GOOD, qty, price).unwrap();
+        let book = w.inbound_book();
+        let room = |stock: &ManualStock| w.remaining_consignment_milli(&source, &from, GOOD, days, 1.,
+            stock, &book.all, &book.soon, i64::MAX);
+        let stock = w.manual_stock(OWNER, GOOD);
+        assert_eq!(stock.unassigned, qty);
+        assert_eq!(room(&ManualStock::default()) - room(&stock), qty);
+
+        let plan = w.quote_freight(id, TO, crate::transport::ModeSet::ALL).unwrap();
+        let timely = plan.arrival_minute() <= w.spot_cutoff();
+        w.dispatch_quoted_freight(id, plan).unwrap();
+        let stock = w.manual_stock(OWNER, GOOD);
+        assert_eq!(stock.unassigned, 0);
+        assert_eq!(stock.cover(&to), (1., if timely { 1. } else { 0. }));
+        assert_eq!(stock.cover(&from), (0., 0.));
+        // Manual stock has no public bid. Only this shop sees its cover.
+        assert_eq!(book.all, w.inbound_book().all);
     }
 
     #[test]
