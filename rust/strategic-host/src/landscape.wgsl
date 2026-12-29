@@ -2451,11 +2451,13 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     canopy_lay*=terrain*woods;
     var leaf_light=0.;
     if canopy_lay>0. {
-        // Change the exposure of leaf groups, retaining the low gaps
-        // between stands. Resolve the short edge before the broad wash.
-        let face=clamp(-leaf_field.y,-1.,1.);
-        let group=smoothstep(-.37,.26,fine+.31*grit+.36*(stand_edge-.5));
-        leaf_light=(.23+.46*group)*face+.29*(group-.5)+.24*grit+.27*aspect;
+        // Resolve a few exposed groups within a broader passage. A
+        // gradient across every 292 m cell otherwise lights every rim.
+        let face=-leaf_field.y*inverseSqrt(1.+1.8*leaf_field.y*leaf_field.y);
+        let crown_light=.45*sweep+.52*drift+.37*(stand_edge-.5)+.48*(shoulder-.5);
+        let loaded=smoothstep(-.04,.44,crown_light)*smoothstep(.22,.79,closure);
+        let edge=(.10+.40*loaded)*(1.-.70*smoothstep(31.,74.,mpp));
+        leaf_light=edge*face+.15*fine+.09*grit+.17*aspect+.18*crown_light;
         let shade_leaf=deep*(.86+.14*closure)+vec3f(.042,.052,.021)*shoulder;
         material=mix(material,shade_leaf,canopy_lay*(.32+.23*closure))
             +vec3f(.084,.098,.054)*canopy_lay*leaf_light;
@@ -2713,7 +2715,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         // the crown plane only where stand packing has been resolved.
         let crown=.84*stand_light+(.19*(.5-closure)+.24*(stand_edge-.5))*resolved_stand;
         let swale=patch_light+.21*(.5-moisture);
-        plants.y=mix(mix(swale,crown,stand_share),.38*crown+.43*leaf_light,canopy_lay);
+        // Keep the small lit shoulders in the underpaint. The oil pass
+        // groups its highlights by stand instead of tracing them twice.
+        plants.y=mix(mix(swale,crown,stand_share),.62*crown+.09*drift,canopy_lay);
     }
     return StrataPaint(clamp(face_color*rolloff,vec3f(0.),vec3f(.984)),sheet,mineral_paint,dry_face,high_face,
         terrain,flow,plants,canopy_lay,wet_lay,weak_sheet,vec3f(plane_light,country+.34*sweep,polar));
@@ -3238,7 +3242,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let press=mix(.21+.79*group,.17+(.38+.63*group)*break_light,canopy);
             let rim=(mark.plant_lip+.26*lift)*press*(1.-.37*distant)*(1.-.76*wet);
             let paste=mix(vec3f(.181,.139,.082),vec3f(.119,.122,.097),canopy);
-            raised=plant_paint.x*paste*rim*(1.-.46*canopy_lay);
+            raised=plant_paint.x*paste*rim*(1.-canopy_lay*(.80-.38*group));
             let layer=mix(.31+.32*group,.17+.48*press,canopy);
             pigment=mix(pigment,layer*(1.-.52*wet)*(1.-.38*rest),plant_paint.x);
         }
