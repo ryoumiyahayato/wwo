@@ -305,7 +305,9 @@ impl View {
             let factors = if pose.pigment == BRIDGE {
                 [((48. + 90. * t) / pose.scale).min(1.), 1., 1.]
             } else {
-                [1. + 1.9 * t, 1. + 1.6 * t, 1. + 0.28 * t]
+                // Spread the coach roofs at close range. The longitudinal
+                // envelope and the distance from the track stay unchanged.
+                [1.72 + 1.18 * t, 1.23 + 1.37 * t, 1. + 0.28 * t]
             };
             for (column, factor) in columns.iter_mut().zip(factors) {
                 for v in &mut column[..3] {
@@ -905,7 +907,10 @@ impl Scene {
         let buckets = &mut self.buckets;
         let mut stage = |pose: Pose, fixed_id: Option<usize>| {
             let stationary = fixed_id.is_some();
-            if let Some(matrix) = view.matrix(pose) {
+            if let Some(mut matrix) = view.matrix(pose) {
+                if !stationary && !traffic::liner_matrix(pose, &mut matrix, view.mpp, &water) {
+                    return;
+                }
                 if !stationary { motion.visible = true; }
                 if stationary
                     && pose.pigment != BRIDGE
@@ -962,7 +967,7 @@ impl Scene {
             _ => false,
         };
         if let Some(snapshot) = logistics.filter(|_|near_cargo) {
-            self.fleet.project(snapshot.cargo_markers(),camera.mpp,selected,water,|pose|stage(pose,None));
+            self.fleet.project(snapshot.cargo_markers(),camera.mpp,selected,&water,|pose|stage(pose,None));
         }
         if let Some(network) = active.filter(|_| mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP) {
             self.traffic.visit_services(

@@ -255,8 +255,8 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let teak=paint*(.59+.23*key-.26*stern)+vec3f(.52,.257,.072)*bow;
         // Separate the lit roof from the shaded promenade. Apply the
         // longitudinal tint per fragment across the long cabin faces.
-        let wall=paint*(.35+.21*key)+vec3f(.073,.095,.113);
-        let roof=paint*(.48+.16*key)+vec3f(.33,.327,.29);
+        let wall=paint*(.42+.22*key)+vec3f(.12,.145,.158);
+        let roof=paint*(.50+.18*key)+vec3f(.42,.408,.35);
         shaded=mix(mix(hull,teak,sky),mix(wall,roof,sky),cabin);
         // Retain the four original dark caps and oxide-red barrel faces.
         let funnel=smoothstep(1.39,1.67,level);
@@ -281,16 +281,19 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let car=1.-smoothstep(.20,.33,p.z);
         let engine=smoothstep(2.59,2.79,p.z);
         let boiler=smoothstep(4.04,4.39,p.z);
-        let slate=vec3f(.186,.245,.297)*(.54+.55*key);
-        let coach=mix(lit*vec3f(1.42,1.09,.86),slate+.42*lit,roof);
-        let coal=vec3f(.009,.012,.016)+.29*lit;
-        let copper=lit*vec3f(1.51,1.15,.89)+vec3f(.30,.11,.036)*roof*(.60+.40*key);
+        let slate=mix(vec3f(.17,.232,.305),vec3f(.32,.372,.405),
+            smoothstep(-3.87,-3.74,p.z))*(.54+.55*key);
+        let coach=mix(lit*vec3f(1.52,1.14,.86),slate+.42*lit,roof);
+        let coal=vec3f(.006,.008,.012)+.22*lit;
+        let copper=lit*vec3f(1.51,1.15,.89)+vec3f(.48,.167,.042)*roof*(.60+.40*key);
         let brass=smoothstep(.06,.25,color.r-color.b);
         // Keep the high stack dark against the curved boiler.
         let iron=lit*(.78+.36*key)+vec3f(.078,.102,.124)*sky*(1.-smoothstep(2.05,2.29,height));
-        let nose=iron+vec3f(.42,.21,.043)*brass*(.55+.45*key);
+        let nose=iron+vec3f(.60,.32,.057)*brass*(.55+.45*key);
         let train=mix(mix(coal,coach,car),mix(copper,nose,boiler),engine);
-        shaded=mix(.40*lit,train,body);
+        // Keep local Z through rasterization. The real 0.12-unit opening
+        // between the roofs usually falls between pixel centres.
+        return InstanceOut(vec4f(position,1.),vec4f(mix(.40*lit,train,body),opacity),3.,p.z);
     } else if service {
         // The waterline sits at local Y zero. Keep a dark side under
         // the promenade even where the deck spans just a few pixels.
@@ -472,6 +475,13 @@ fn encode(input: InstanceOut) -> vec4f {
 
 @fragment
 fn solid(input: InstanceOut) -> @location(0) vec4f {
+    if input.tint==3. {
+        // Fall off towards the couplers, without interrupting the chassis.
+        let seam=1.-smoothstep(.10,.46,abs(input.height+3.805));
+        let joint=1.-smoothstep(.08,.34,abs(input.height-.25));
+        let finish=input.rgba.rgb*(1.-.79*max(seam,joint));
+        return encode(InstanceOut(input.position,vec4f(finish,input.rgba.a),1.,0.));
+    }
     if input.tint<0. {
         if input.height<=0. {
             // Only the liner shares this range with the buried tree
@@ -517,14 +527,14 @@ fn wake(input: InstanceOut) -> @location(0) vec4f {
         // Liner only. Lift weak coverage on the narrow strips without
         // filling the gap between them or their transparent outer edges.
         let a=input.rgba.x;
-        let crest=a/(.077+.923*a);
+        let crest=a/(.048+.952*a);
         let trail=input.height;
         let outer_foam=smoothstep(.02,.32,abs(input.rgba.z)-.46*trail);
         let root=1.-smoothstep(.08,.48,trail);
-        let veil=1.-smoothstep(.54,1.,trail);
+        let veil=1.-smoothstep(.48,1.,trail);
         let white=clamp(.22*input.rgba.w+.52*crest+.24*outer_foam+.14*root,0.,1.);
         let froth=mix(vec3f(.57,.81,.86),vec3f(.97,.99,.98),white);
-        return vec4f(froth,input.rgba.y*crest*veil*(.60+.15*outer_foam+.13*root));
+        return vec4f(froth,input.rgba.y*crest*veil*(.72+.16*outer_foam+.10*root));
     }
     let foam=encode(input);
     return vec4f(mix(foam.rgb,vec3f(.84,.934,.962),.27),min(1.,1.16*foam.a));

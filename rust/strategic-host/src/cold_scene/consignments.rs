@@ -93,15 +93,25 @@ impl Fleet {
 }
 
 fn afloat(pose: Pose, water: &impl Fn(Geo) -> Option<bool>) -> bool {
+    // Preserve the existing centre and two edge samples for cargo.
+    afloat_rows(pose, pose.asset.extent().x * pose.scale, 1, water)
+}
+
+pub(super) fn afloat_width(pose: Pose, half_width: f64, water: &impl Fn(Geo) -> Option<bool>) -> bool {
+    let lanes = (half_width / 32.).ceil().max(1.) as i32;
+    afloat_rows(pose, half_width, lanes, water)
+}
+
+fn afloat_rows(pose: Pose, half_width: f64, lanes: i32, water: &impl Fn(Geo) -> Option<bool>) -> bool {
     let side = pose.up.cross(pose.forward);
     let bounds = pose.asset.bounds;
-    let width = pose.asset.extent().x * pose.scale;
     let start = f64::from(bounds.min[2]) * pose.scale;
     let end = f64::from(bounds.max[2]) * pose.scale;
     let steps = ((end - start) / 32.).ceil().clamp(2., 48.) as i32;
     for i in 0..=steps {
         let along = start + (end - start) * f64::from(i) / f64::from(steps);
-        for across in [-width, 0., width] {
+        for lane in -lanes..=lanes {
+            let across = half_width * f64::from(lane) / f64::from(lanes);
             let unit = (pose.up + (pose.forward * along + side * across) / EARTH).normalize();
             if water(camera::geographic(unit.to_array())) != Some(true) { return false; }
         }

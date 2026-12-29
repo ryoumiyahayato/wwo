@@ -52,6 +52,7 @@ pub(crate) struct Logistics {
     edges: Vec<usize>,
     nodes: Vec<usize>,
     projection: Option<(Camera, [u32;2], String, Vec<String>)>,
+    model_rails: BTreeSet<String>,
     summary_access: bool,
     paths: Vec<VisiblePath>,
     dots: Vec<(String, Vec2, f32)>,
@@ -260,11 +261,30 @@ impl Logistics {
 
     pub(crate) fn prepare(&mut self, scene: &TransportScene, camera: &Camera, size: [u32;2],
         date: &str, preview: &[String]) {
-        if self.projection.as_ref().is_some_and(|(c,s,d,p)| c == camera && *s == size && p == preview && (d == date ||
+        // Only the authorised representatives on the installed rail bed
+        // can displace ink. Padded off-screen hits and arrivals do not.
+        // Invalidate on entry/exit, not on each interpolated position.
+        let mut rails = BTreeSet::new();
+        if camera.mpp <= crate::cold_scene::consignments::HANDOFF && logistics_opacity(camera.mpp) > 0.01 {
+            for marker in self.cargo_markers() {
+                if marker.kind != freight_overlay::VehicleKind::Train || marker.model_heading.is_none()
+                    || !visible(Vec2::from_array(marker.position),size,0.) || preview.contains(&marker.segment_id)
+                { continue; }
+                let Some(data) = self.data.as_ref() else { break; };
+                let Ok(i) = data.edges.binary_search_by(|edge|edge.id.cmp(&marker.segment_id)) else { continue; };
+                let edge = &data.edges[i];
+                if edge.open && edge.capacity_slots > 0 && !edge.restricted
+                    && self.loads.get(&edge.id).is_some_and(|load|load.total() > 0)
+                { rails.insert(marker.segment_id.as_str()); }
+            }
+        }
+        let same_rails = self.model_rails.iter().map(String::as_str).eq(rails.iter().copied());
+        if same_rails && self.projection.as_ref().is_some_and(|(c,s,d,p)| c == camera && *s == size && p == preview && (d == date ||
             scene.regions.iter().filter_map(|region| region.geometry.as_ref().ok())
                 .all(|g| g.period.contains(d) == g.period.contains(date)))) {
             return;
         }
+        if !same_rails { self.model_rails = rails.into_iter().map(str::to_owned).collect(); }
         self.projection = Some((camera.clone(), size, date.into(), preview.to_vec()));
         self.summary_access = self.data.is_some() && preview.iter().any(|id|scene.summary_access.contains_key(id));
         self.revision = next_revision();
@@ -334,8 +354,11 @@ impl Logistics {
             let ink = if highlighted { SELECTED } else { self.network.color(e,moving) };
             let width = if highlighted { 4.2 } else if self.network.lens == Lens::Hubs { 1.6 }
                 else { logistics_width(e.mode,moving,far) + 0.7 };
+            let model_rail = path.ground_rail && self.model_rails.contains(&e.id);
+            let width = if model_rail { (width * 0.53).max(1.4) } else { width };
             let edged = !far || self.network.lens != Lens::Freight || highlighted;
-            let (base, casing) = if edged { (DARK, width+1.6) } else { (ink, width) };
+            let border = if model_rail { 0.7 } else { 1.6 };
+            let (base, casing) = if edged { (DARK, width+border) } else { (ink, width) };
             let start = (self.lines.vertices.len(), self.lines.indices.len());
             if path.ground_rail && visible.dash_strokes.is_none() {
                 draw_rail(&mut self.lines,camera,size,&reach,path,casing,base,&mut visible);
@@ -366,7 +389,7 @@ impl Logistics {
                         let cell = (at / lod.cell_pixels() as f32).floor().as_ivec2();
                         let bucket = (heading + if sign < 0. {4} else {0}).rem_euclid(8);
                         if arrow_cells.insert((cell.x,cell.y,bucket)) {
-                            let off = if loads.moving.iter().all(|&n| n>0) {4.} else {0.};
+                            let off = if model_rail { 9. } else if loads.moving.iter().all(|&n| n>0) {4.} else {0.};
                             arrow(&mut self.symbols,at+dir.perp()*off*sign,dir*sign,flow_radius(n.min(u32::MAX as u64) as u32));
                         }
                     }
@@ -486,7 +509,8 @@ impl Logistics {
                 selection_corners(mesh,*p,r+3.);
             },
             Some(ObjectId::Segment(id)) => if let Some(path) = self.paths.iter().find(|p|p.id==*id) {
-                for &(a,b) in path.strokes() {mesh.line(a.to_array(),b.to_array(),2.8,SELECTED);}
+                let width = if self.model_rails.contains(id) { 1.2 } else { 2.8 };
+                for &(a,b) in path.strokes() {mesh.line(a.to_array(),b.to_array(),width,SELECTED);}
             },
             _ => {}
         }

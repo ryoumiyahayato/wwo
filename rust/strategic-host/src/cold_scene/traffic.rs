@@ -13,6 +13,36 @@ const SERVICE_LINER: u32 = 4;
 const LINER_WAKE: u32 = 5;
 const TRAIN_SCALE: f64 = 8.;
 
+// Only adjust a visible scheduled liner. Keep its world-space keel, bow and
+// stern fixed. Unloaded coastal cells cannot authorise a larger silhouette.
+pub(super) fn liner_matrix(
+    pose: Pose,
+    matrix: &mut Matrix,
+    mpp: f64,
+    water: &impl Fn(Geo) -> Option<bool>,
+) -> bool {
+    let [across, upright, along, _] = &mut matrix.0;
+    if pose.pigment == SERVICE_LINER {
+        let half = pose.asset.extent().x * pose.scale;
+        let width = (53. + 0.78 * mpp).min(122.);
+        if width > half && consignments::afloat_width(pose, width, water) {
+            let factor = width / half;
+            for v in &mut across[..3] { *v *= factor as f32; }
+            for v in &mut upright[..3] { *v *= factor.sqrt() as f32; }
+        }
+    } else if pose.pigment == LINER_WAKE {
+        // The extra wash stays inside the turnaround margin
+        // (367.5 m to stern + 200 m). Check the entire enlarged strip.
+        let extent = pose.asset.extent() * pose.scale;
+        let width = (42. + 0.65 * mpp).min(107.);
+        let wash = Pose { scale: pose.scale * (200. / extent.z), ..pose };
+        if !consignments::afloat_width(wash, width, water) { return false; }
+        for v in &mut across[..3] { *v *= (width / extent.x) as f32; }
+        for v in &mut along[..3] { *v *= (wash.scale / pose.scale) as f32; }
+    }
+    true
+}
+
 // Presentation of already published world steps. No extrapolation, no tick
 // source of its own. Host commits a sample only after presenting the frame.
 #[derive(Clone, Copy, Default)]

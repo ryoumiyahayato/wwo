@@ -747,13 +747,12 @@ fn draw_train_heading(mesh: &mut Mesh, marker: &Marker) {
     let [u, v] = marker.tangent;
     let point = |a: f32, b: f32| [x + a*u - b*v, y + a*v + b*u];
     let tip = 18. + 0.28 * marker.size;
-    // Two convex wings, the aggregate bar and the warning use at most
-    // 2*(4+4+3) + 2*4 + 2*3 = 36 vertices of the marker's 40.
+    // A short open chevron leaves the engine, coal tender and coaches
+    // visible. Retain the directional tip, aggregate bar and warning.
     for side in [-1., 1.] {
         let wing = |a, b: f32| point(a, b * side);
-        mesh.shape(&[wing(tip, 0.), wing(8.5, 8.5), wing(0., 7.), wing(16., 0.)], EDGE);
-        mesh.shape(&[wing(tip-1.2, 0.), wing(8.3, 7.6), wing(3.2, 6.7), wing(17.1, 0.)], TRAIN_RGBA);
-        mesh.shape(&[wing(15., 1.4), wing(8.1, 6.9), wing(5.3, 6.4)], [238,208,166,240]);
+        mesh.shape(&[wing(tip, 0.), wing(13.4, 6.6), wing(11.7, 5.), wing(tip-3.5, 0.)], EDGE);
+        mesh.shape(&[wing(tip-1., 0.), wing(13.4, 5.7), wing(12.8, 5.), wing(tip-2.4, 0.)], TRAIN_RGBA);
     }
     if marker.aggregate_count > 1 {
         mesh.line(point(-11., 7.), point(0., 7.), 3.5, EDGE);
