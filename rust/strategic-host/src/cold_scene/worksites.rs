@@ -31,6 +31,7 @@ pub(super) enum Site {
 pub(super) struct Details {
     buffer: wgpu::Buffer,
     ranges: BTreeMap<GpuMeshId, Range<u32>>,
+    pub(super) jib_tips: BTreeMap<GpuMeshId, [f32; 3]>,
 }
 
 impl Details {
@@ -39,6 +40,7 @@ impl Details {
     ) -> Option<Self> {
         let mut vertices = Vec::new();
         let mut ranges = BTreeMap::new();
+        let mut jib_tips = BTreeMap::new();
         for (&name, &count) in installed {
             if count == 0 { continue; }
             let (asset, _) = &catalog.0[name];
@@ -63,11 +65,11 @@ impl Details {
                 }
                 "site_sea_port" => {
                     kit.shift = vec3(left + 3.665, 0., front - 3.91);
-                    kit.seaport();
+                    jib_tips.insert(asset.id, kit.seaport().to_array());
                 }
                 "site_river_wharf" => {
                     kit.shift = vec3(left + 2.91, 0., front - 3.28);
-                    kit.wharf();
+                    jib_tips.insert(asset.id, kit.wharf().to_array());
                 }
                 _ => continue,
             }
@@ -79,7 +81,7 @@ impl Details {
             contents: bytemuck::cast_slice(&vertices),
             usage: wgpu::BufferUsages::VERTEX,
         });
-        Some(Self { buffer, ranges })
+        Some(Self { buffer, ranges, jib_tips })
     }
 
     pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, id: GpuMeshId, rows: Range<u32>) {
@@ -220,13 +222,14 @@ impl Fittings<'_> {
         }
     }
 
-    fn seaport(&mut self) {
+    fn seaport(&mut self) -> Vec3 {
         // A paired jib on the existing 76 degree slewing platform.
         // Keep its tip inside the outboard limit of the original hook.
         let boom = |x: f32, y: f32, z: f32| vec3(1.05 + 0.24192 * x + 0.97030 * z, 2.71 + y,
             0.83 - 0.97030 * x + 0.24192 * z);
+        let end = |s: f32| boom(s * 0.13, 2.58, 3.19);
         for s in [-1., 1.] {
-            let tip = boom(s * 0.13, 2.58, 3.19);
+            let tip = end(s);
             self.beam(boom(s * 0.54, 0.44, 0.29), tip, 0.49, LIGHT_OCHRE);
             self.beam(boom(s * 0.54, 1.45, -0.92), tip, 0.29, IRON);
             for t in [-1., 1.] {
@@ -234,14 +237,16 @@ impl Fittings<'_> {
                     vec3(1.05 + s * 0.59, 2.56, 0.83 + t * 0.6), 0.50, STEEL);
             }
         }
+        self.shift + end(1.)
     }
 
-    fn wharf(&mut self) {
+    fn wharf(&mut self) -> Vec3 {
         let tip = vec3(3.42, 3.40, 0.39);
         self.beam(vec3(1.08, 0.71, -0.41), vec3(1.08, 3.59, -0.41), 0.56, WOOD);
         self.beam(vec3(1.08, 2.55, -0.4), tip, 0.46, LIGHT_OCHRE);
         self.beam(vec3(1.08, 3.51, -0.4), tip, 0.20, IRON);
         self.beam(vec3(3.42, 1.44, 0.39), tip, 0.24, IRON);
+        self.shift + tip
     }
 }
 

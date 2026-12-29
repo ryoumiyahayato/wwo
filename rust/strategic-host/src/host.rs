@@ -1689,7 +1689,7 @@ impl Host {
                 self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))))
                 .unwrap_or_default();
             // Keep the public model clear even after its caption fades out.
-            self.city_roofs.extend(bounds.iter().map(|&(_,area)|area));
+            self.city_roofs.extend(bounds.iter().map(|site|site.area));
             if self.camera.mpp<=65. {bounds} else {Vec::new()}
         } else { Vec::new() };
         // As in the model pass, release streamed pages before checking

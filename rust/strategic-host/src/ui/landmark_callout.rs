@@ -13,7 +13,7 @@ pub(super) fn draw(
     plates: &mut Mesh,
     text: &mut Mesh,
 ) -> Option<([f32; 4], [f32; 4])> {
-    callout(skin,name,size,anchor,selected,occupied,None,plates,text).map(|(area,line,_)| (area,line))
+    callout(skin,name,size,anchor,None,selected,occupied,None,plates,text).map(|(area,line,_)| (area,line))
 }
 
 pub(super) fn sites(
@@ -30,18 +30,20 @@ pub(super) fn sites(
     // Keep them clear even if the site itself has no room for a caption.
     let base = occupied.len();
     let mut candidates = Vec::new();
-    for &(kind,area @ [x,y,w,h]) in sites {
+    for site in sites {
+        let area @ [x,y,w,h] = site.area;
         let cx = x+w*0.5;
         let cy = y+h*0.5;
         if occupied[..base].iter().any(|&old| old!=area && intersects([cx-1.,cy-1.,2.,2.],old)) { continue; }
         let distance = ((cx-size[0]*0.5)/size[0]).powi(2) + ((cy-size[1]*0.5)/size[1]).powi(2);
         let score = (w-4.).max(h-4.).min(24.) / (1. + 5.*distance);
-        candidates.push((score,kind,area));
+        candidates.push((score,site));
     }
     candidates.sort_by(|a,b| b.0.total_cmp(&a.0));
     let mut marks = [None; 4];
     let mut count = 0;
-    for (_,kind,anchor) in candidates {
+    for (_,site) in candidates {
+        let kind = site.kind;
         let name = match kind {
             Steel => skin.choose("钢厂","Steel mill"),
             Coal => skin.choose("煤矿","Coal mine"),
@@ -53,7 +55,7 @@ pub(super) fn sites(
             Estate => skin.choose("庄园示意","Estate (typical)"),
             Sawmill => skin.choose("锯木厂示意","Sawmill (typical)"),
         };
-        if let Some((area,line,space)) = callout(skin,name,size,anchor,false,occupied,Some(badges),plates,text) {
+        if let Some((area,line,space)) = callout(skin,name,size,site.area,site.tip,false,occupied,Some(badges),plates,text) {
             occupied.extend([area,line]);
             marks[count] = space.map(|extra| (kind,extra,extra[0] > area[0]));
             count += 1;
@@ -169,6 +171,7 @@ fn callout(
     name: &str,
     [width, height]: [f32; 2],
     [x, y, w, h]: [f32; 4],
+    tip: Option<[f32; 2]>,
     selected: bool,
     occupied: &[[f32; 4]],
     badges: Option<&[crate::compact::Vertex]>,
@@ -182,13 +185,14 @@ fn callout(
     let high = 21.;
     let mut backing = palette.shade;
     backing[3] = if selected { 248 } else { 232 };
-    // Put the elbow on a corner of the projected model. Leave the whole
-    // roofline unobscured even in a steeply pitched view.
-    for (right, above) in [(true, true), (false, true), (true, false), (false, false)] {
-        let from = [if right { x+w } else { x }, if above { y } else { y+h }];
+    // Keep the same four label slots outside the whole roof. Approach a
+    // known fitting from its own side first so the line clears the building.
+    let (r,t) = tip.map_or((true,true),|[u,v]| (u>=x+w*0.5,v<=y+h*0.5));
+    for (right, above) in [(r,t), (!r,t), (r,!t), (!r,!t)] {
+        let corner = [if right { x+w } else { x }, if above { y } else { y+h }];
         let elbow = [
-            from[0] + if right { 10. } else { -10. },
-            from[1] + if above { -11. } else { 11. },
+            corner[0] + if right { 10. } else { -10. },
+            corner[1] + if above { -11. } else { 11. },
         ];
         let at = [
             elbow[0] + if right { 5. } else { -wide-5. },
@@ -199,6 +203,14 @@ fn callout(
             || occupied.iter().any(|&old| intersects(area, old))
         { continue; }
         let to = [if right { at[0] } else { at[0]+wide }, elbow[1]];
+        // Keep the last two pixels clear of the cap or hook itself. If
+        // both axes would cross the roof, retain the outside corner.
+        let fitting = tip.filter(|_| right==r || above==t);
+        let from = fitting.map_or(corner,|[u,v]| {
+            let (dx,dy) = (elbow[0]-u,elbow[1]-v);
+            let margin = 2./dx.hypot(dy);
+            [u+dx*margin,v+dy*margin]
+        });
         let line = [from[0].min(to[0])-2.,from[1].min(to[1])-2.,
             (from[0]-to[0]).abs()+4.,(from[1]-to[1]).abs()+4.];
         if occupied.iter().any(|&old| old != [x,y,w,h] && intersects(line,old)) { continue; }
@@ -218,11 +230,14 @@ fn callout(
             }) { continue; }
             space = fits.then_some(extension);
         }
-        // Taper towards the projected corner, never into the model. Both
-        // sides of the taper stay within the original leader reservation.
-        let dx=(elbow[0]-from[0])/10.;
-        let dy=(elbow[1]-from[1])/11.;
-        let neck=[from[0]+4.*dx,from[1]+4.4*dy];
+        // A longer diagonal still needs a short, narrow taper.
+        let (vx,vy) = (elbow[0]-from[0],elbow[1]-from[1]);
+        let (dx,dy,neck) = if fitting.is_some() {
+            let scale=1./vx.hypot(vy);
+            (vx*scale,vy*scale,[from[0]+6.*vx*scale,from[1]+6.*vy*scale])
+        } else {
+            (vx/10.,vy/11.,[from[0]+0.4*vx,from[1]+0.4*vy])
+        };
         for (stroke, color) in [(3., backing), (1.25, palette.gold)] {
             let d=stroke*0.45;
             plates.shape(&[from,[neck[0]-dy*d,neck[1]+dx*d],

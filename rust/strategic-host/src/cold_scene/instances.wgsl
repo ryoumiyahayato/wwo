@@ -326,7 +326,16 @@ fn vs(@builtin(vertex_index) vertex:u32,
         }
         // Reuse the winding house, iron braces and ochre sheaves.
         let halite=raw_z.w==HALITE_FINISH;
-        shaded=facility_surface(select(raw_z.w,2.,halite),raw_origin.w,pigment,normal,p,sun);
+        var miniature=0.;
+        if raw_z.w==1. || raw_z.w==5. || raw_z.w==8. {
+            // Recover the ground scale from the horizontal axis, independent
+            // of the roof stretch. Only the confined 16 and 29 plots qualify.
+            let metres=length(wing_axis(x.xy))*.5*relief.chart.z/max(.01,relief.chart.w);
+            if metres>0. && metres<33. {
+                miniature=select(.55,1.,metres<22.)*(1.-smoothstep(48.,78.,relief.chart.z));
+            }
+        }
+        shaded=facility_surface(select(raw_z.w,2.,halite),raw_origin.w,pigment,normal,p,sun,miniature);
         if halite {
             let kit=p.xz-(vec2f(3.955,2.55)-vec2f(x.w,z.w));
             if height>=0. && height<=1.38 && pile_radius_squared(kit)<=1.001 {

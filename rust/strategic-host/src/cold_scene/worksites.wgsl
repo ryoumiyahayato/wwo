@@ -1,6 +1,6 @@
 // Local y is in the asset's original metres. Preserve authored differences
 // between masonry, timber, iron, cargo and the wet stone of the quay.
-fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:f32) -> vec3f {
+fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:f32, miniature:f32) -> vec3f {
     let height=p.y;
     let roof=smoothstep(.26,.86,normal.y);
     let raised=smoothstep(-.06,.55,height);
@@ -73,6 +73,13 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         reflected=vec3f(.266,.355,.439)*gleam
             +vec3f(.111,.067,.042)*stack*key
             +vec3f(.068,.029,.016)*eave*brick*(1.-shaft);
+        if miniature>0. {
+            // On a narrow lot the roof pitches are about one pixel apart.
+            // Separate zinc from brick without changing the active shop light.
+            shade*=1.-miniature*(.32*collar+.20*(1.-roof)*(1.-shaft));
+            reflected+=miniature*(vec3f(.18,.26,.32)*monitor*(.36+.64*rake)
+                +vec3f(.19,.078,.027)*stack*(.42+.58*face)*(1.-collar));
+        }
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
         let ore=select(vec3f(.71,.85,.98),vec3f(1.35,.78,.50),code==3.);
@@ -137,6 +144,12 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         light*=1.-.85*stay;
         reflected=rim*skylight*(1.-stay)+vec3f(.581,.321,.064)*boom*(.58+.42*key)
             +vec3f(.105,.136,.158)*warehouse*rake;
+        if miniature>0. {
+            // Contrast only the existing boom and its iron stays. Keep
+            // the quay footprint, hook position and waterline unchanged.
+            shade*=1.-.46*miniature*stay;
+            reflected+=vec3f(.30,.20,.074)*miniature*boom*(1.-stay);
+        }
     } else if code==6. {
         let bin=mix(wood,vec3f(1.24,1.22,1.06),smoothstep(.14,2.4,height));
         coat=mix(bin,cool_face,upper);

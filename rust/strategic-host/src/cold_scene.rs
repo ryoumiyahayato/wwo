@@ -212,6 +212,14 @@ impl Pose {
 #[derive(bytemuck::Pod, bytemuck::Zeroable, Clone, Copy)]
 struct Matrix([[f32; 4]; 4]);
 
+impl Matrix {
+    fn screen(&self, [u,v,t]: [f32; 3], [w,h]: [f32; 2]) -> [f32; 2] {
+        let [x,y,z,o] = self.0;
+        let axis = |i:usize| o[i]+u*x[i]+v*y[i]+t*z[i];
+        [(1.+axis(0))*w*0.5,(1.-axis(1))*h*0.5]
+    }
+}
+
 // The upright axis has zero screen X for buildings, vehicles, plumes and
 // groves. Keep every other f32 bit. Frontier spans use all 16 components.
 type Upright = [f32; 15];
@@ -324,10 +332,10 @@ impl View {
 
     // Same projected corners, opacity and page suppression as the resident
     // landmark captions. Never use the centre of a resource cell as a proxy.
-    fn caption_bounds(&self, pose: Pose, covered: &impl Fn(Geo) -> bool) -> Option<(Geo, [f32; 4])> {
-        let Matrix([x,y,z,o]) = self.matrix(pose)?;
+    fn caption_bounds(&self, pose: Pose, covered: &impl Fn(Geo) -> bool) -> Option<(Geo, [f32; 4], Matrix)> {
+        let matrix = self.matrix(pose)?;
         let point = camera::geographic(pose.up.to_array());
-        if covered(point) || y[3] < 0.5 { return None; }
+        if covered(point) || matrix.0[1][3] < 0.5 { return None; }
         let [w,h] = self.size.map(|n| n as f32);
         let MeshBounds { min, max } = pose.asset.bounds;
         let mut lo = [f32::INFINITY; 2];
@@ -335,8 +343,7 @@ impl View {
         for u in [min[0],max[0]] {
             for v in [min[1],max[1]] {
                 for t in [min[2],max[2]] {
-                    let axis = |i:usize| o[i]+u*x[i]+v*y[i]+t*z[i];
-                    let corner = [(1.+axis(0))*w*0.5,(1.-axis(1))*h*0.5];
+                    let corner = matrix.screen([u,v,t], [w,h]);
                     for i in 0..2 {
                         lo[i] = lo[i].min(corner[i]);
                         hi[i] = hi[i].max(corner[i]);
@@ -345,7 +352,7 @@ impl View {
             }
         }
         if (hi[0]-lo[0]).max(hi[1]-lo[1]) < 4. { return None; }
-        Some((point,[lo[0]-2.,lo[1]-2.,hi[0]-lo[0]+4.,hi[1]-lo[1]+4.]))
+        Some((point,[lo[0]-2.,lo[1]-2.,hi[0]-lo[0]+4.,hi[1]-lo[1]+4.],matrix))
     }
 }
 
@@ -547,7 +554,12 @@ impl SiteKind {
     }
 }
 
-pub(crate) type SiteBounds = (SiteKind, [f32; 4]);
+#[derive(Clone, Copy)]
+pub(crate) struct SiteBounds {
+    pub kind: SiteKind,
+    pub area: [f32; 4],
+    pub tip: Option<[f32; 2]>,
+}
 
 pub(crate) struct Scene {
     pub(crate) forest: forests::Forest,
@@ -849,7 +861,7 @@ impl Scene {
         for (name, &index) in &self.landmarks {
             let pose = self.fixed[index];
             if pose.pigment == SITE_PIGMENT && !placement::bridge(name) && camera.mpp<=65. {
-                if let Some((point,area)) = view.caption_bounds(pose, &covered) {
+                if let Some((point,area,_)) = view.caption_bounds(pose, &covered) {
                     // The palace complex and the clock have distinct surveyed
                     // origins. Bind only this mesh, retaining both coordinates.
                     let id = (name=="london_westminster").then_some(WESTMINSTER_CLOCK);
@@ -858,7 +870,7 @@ impl Scene {
             } else if let Some(roofs) = roofs.as_mut() {
                 // Visible bridge groups, census monuments and distant roofs
                 // clear lettering without adding a caption or a hit target.
-                if let Some((_, area)) = view.caption_bounds(pose, &covered) { roofs.push(area); }
+                if let Some((_, area, _)) = view.caption_bounds(pose, &covered) { roofs.push(area); }
             }
         }
         result
@@ -870,9 +882,20 @@ impl Scene {
         let view = View::new(camera, size);
         let [w,h] = size.map(|n| n as f32);
         self.site_indices.iter().filter_map(|&i| {
-            let (_,area @ [x,y,a,b]) = view.caption_bounds(self.fixed[i], &covered)?;
+            let pose = self.fixed[i];
+            let (_,area @ [x,y,a,b],matrix) = view.caption_bounds(pose, &covered)?;
             if x < 0. || y < 0. || x+a > w || y+b > h { return None; }
-            Some((SiteKind::from_finish(self.finishes[i])?,area))
+            let kind = SiteKind::from_finish(self.finishes[i])?;
+            // Share the actual chimney cap or the installed jib endpoint.
+            // Missing fittings retain the original corner leader.
+            let tip = match kind {
+                SiteKind::Steel => self.stacks.get(&pose.asset.id),
+                SiteKind::Port | SiteKind::Wharf => self.site_details.as_ref()
+                    .and_then(|details| details.jib_tips.get(&pose.asset.id)),
+                _ => None,
+            }.map(|&local| matrix.screen(local,[w,h]))
+                .filter(|&[u,v]| u>=x && u<=x+a && v>=y && v<=y+b);
+            Some(SiteBounds { kind, area, tip })
         }).collect()
     }
 
