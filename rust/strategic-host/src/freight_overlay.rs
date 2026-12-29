@@ -155,6 +155,9 @@ pub struct Marker {
     /// Resident projection and water checks must succeed in this frame.
     #[serde(skip)]
     pub(crate) admitted: bool,
+    /// Distance aft of the barge centre to the visible wash, in model metres.
+    #[serde(skip)]
+    pub(crate) wash_reach: f32,
     /// A logistics observer can see rows that have no public vehicle detail.
     #[serde(skip)]
     pub(crate) selectable: bool,
@@ -766,7 +769,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
         let marker = Marker {
             position: candidate.position, tangent: candidate.tangent, lon_lat: candidate.lon_lat,
             model_heading: candidate.model_heading,
-            admitted: false, selectable: candidate.cargo.selectable,
+            admitted: false, wash_reach: 0., selectable: candidate.cargo.selectable,
             kind: candidate.kind, segment_id: candidate.cargo.segment_id.clone(),
             geometry_evidence: candidate.evidence, progress: candidate.progress,
             aggregate_count: candidate.aggregate_count, load_units: candidate.load_units,

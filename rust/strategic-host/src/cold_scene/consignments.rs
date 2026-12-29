@@ -37,6 +37,7 @@ impl Fleet {
         mut draw: impl FnMut(Pose) -> bool,
     ) {
         for row in markers.iter_mut().take(MAX_ROWS / 2) {
+            row.wash_reach = 0.;
             let Some(heading) = row.model_heading else { continue; };
             let up = radial(row.lon_lat);
             let direction = DVec3::from_array(heading);
@@ -98,7 +99,10 @@ impl Fleet {
                             lift,
                             ..vessel
                         };
-                        if afloat_width(wash, wake.extent().x * wash.scale, &water) { draw(wash); }
+                        if afloat_width(wash, wake.extent().x * wash.scale, &water) && draw(wash) {
+                            // Leave the last, fading third under the route ink.
+                            row.wash_reach = (-aft - 0.68 * f64::from(wake.bounds.min[2]) * wash.scale) as f32;
+                        }
                     } else if row.admitted && !river {
                         let wash = Pose {
                             asset: wake,

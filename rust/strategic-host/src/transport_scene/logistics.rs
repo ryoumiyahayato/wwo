@@ -153,6 +153,20 @@ impl TrafficInk {
             };
             self.next.push(Gap {path:ribbon.map(|r|r.path),train:marker.kind==VehicleKind::Train,
                 center,radius:radius as f32});
+            if marker.kind == VehicleKind::RiverBoat && marker.wash_reach > 0. {
+                // Project the admitted strip on the same axes as the hull.
+                // A second overlapping cut extends only aft. It has no path
+                // key so direction arrows still respond to the hull alone.
+                let aft = Vec2::new(-camera::dot(projection.axes[0],heading) as f32,
+                    (camera::dot(projection.axes[1],heading) * projection.pitch_cos) as f32)
+                    * (marker.wash_reach / camera.mpp as f32);
+                let end = aft.length();
+                if end > radius as f32 {
+                    let r = 1.5 + (end - radius as f32) * 0.5;
+                    self.next.push(Gap {path:None,train:false,
+                        center:center + aft * (1. - r / end),radius:r});
+                }
+            }
         }
         self.next.sort_unstable_by_key(|g| (g.train,g.path));
         if self.gaps == self.next {return false;}
