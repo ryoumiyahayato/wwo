@@ -570,7 +570,8 @@ impl InitialWorld {
                 self.organization_display_name(&unit.government, false),
                 if self.home_commands_army(unit) { "接受军令" } else { "独立指挥" }));
         } else if let Some(org) = self.organization(organization) {
-            if let Some(district) = self.character_location_at(&org.place).admin_id {
+            if let Some(district) = self.character_location_at(&org.place).admin_id
+                .or_else(|| self.administrative_opening.district_at(self.place_coordinates(&org.place)?)) {
                 lines.push(format!("驻地 · {}", self.holding_jurisdiction(district)));
             }
         }

@@ -47,6 +47,7 @@ impl InitialWorld {
         let rival = match &draft.measure {
             Measure::Programme(axis) => Measure::Programme(self.platform_alternative(id, slot, *axis)?),
             Measure::Position(axis, value) => self.competing_position(id, slot, *axis, *value)?,
+            Measure::Levy { axis, before, after } => self.competing_levy(row, slot, *axis, *before, *after)?,
             Measure::Subscriptions(100) if self.check_subscription_rule(id, 50).is_ok() =>
                 Measure::Subscriptions(50),
             Measure::Subscriptions(50) if row.charter().openness.get() < 25

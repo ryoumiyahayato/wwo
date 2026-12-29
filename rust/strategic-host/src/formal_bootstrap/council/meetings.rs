@@ -147,6 +147,7 @@ impl InitialWorld {
             Measure::Subscriptions(bp) => self.subscription_preference(row, *bp, grassroots),
             Measure::Programme(axis) => self.programme_preference(row.id(), *axis, grassroots),
             Measure::Position(axis, value) => self.position_preference(row.id(), *axis, *value, grassroots),
+            Measure::Levy { axis, before, after } => self.levy_preference(row.id(), *axis, *before, *after, grassroots),
             Measure::Disclosure(n) if *n > opaque => if grassroots || unhappy { 38 } else { 15 },
             Measure::Disclosure(n) if *n >= 75 && !unhappy => if grassroots { 5 } else { 14 },
             Measure::Disclosure(_) => if grassroots || unhappy { -35 } else { -8 },
@@ -263,7 +264,13 @@ impl InitialWorld {
         let today = self.clock.current_day();
         for (i, &n) in numbers.iter().enumerate() {
             let tally = tallies[i];
-            let won = valid[i] && !ties && Some(tally.support) == best && tally.carried(required[i]);
+            let prevailed = valid[i] && !ties && Some(tally.support) == best && tally.carried(required[i]);
+            let fiscal_rejection = if prevailed {
+                if let Measure::Levy { axis, before, after } = self.motion(id, n)?.measure {
+                    !self.hear_levy(id, axis, before, after)?
+                } else { false }
+            } else { false };
+            let won = prevailed && !fiscal_rejection;
             let m = self.chamber_mut(id).motions.iter_mut().find(|m| m.number == n).unwrap();
             m.tally = tally;
             m.faction_votes = voices[i];
@@ -274,7 +281,8 @@ impl InitialWorld {
             } else {
                 m.stage = Stage::Rejected;
                 m.closed = Some(today);
-                m.note = if !valid[i] { "事项或法定权源已变化" }
+                m.note = if fiscal_rejection { "财政审议未获通过，维持原税率" }
+                    else if !valid[i] { "事项或法定权源已变化" }
                     else if tally.veto > 0 { "有权主体主动否决" }
                     else if ties { "替案同票，维持原状" }
                     else if tally.total() == 0 || !tally.quorum() { "未达法定出席数" }

@@ -157,6 +157,22 @@ impl Sheet {
         self.fact("任职规则", format!("{}制", c.succession.label()));
         self.fact("分配制度", c.distribution.label());
         self.bar("公开程度", u32::from(c.openness.get()), 100);
+        if let (Some(assembly), Some(legal), Some(current)) =
+            (w.elected_revenue(id), w.statutory_rates(id.as_str()), w.tax_rates(id.as_str())) {
+            self.section("征税定例");
+            self.fact("税率变更", if assembly { "派系提案和财政审议" } else { "签署人发令和财政审议" });
+            for axis in Levy::ALL {
+                let (law, actual) = (axis.rate(legal), axis.rate(current));
+                let mut rate = format!("{:.2}%", f64::from(law) / 100.);
+                if law != actual { rate += &format!("    ·    暂按 {:.2}% 征收", f64::from(actual) / 100.); }
+                self.fact(axis.label(), rate);
+            }
+            if w.council_member(id, &w.player().id) && w.council_access(id) >= 75 {
+                for m in w.council_agenda(id).into_iter().filter(|m| matches!(m, Measure::Levy { .. })) {
+                    self.button(w.measure_name(id, &m), Choice::Detail(Page::Issue(m)));
+                }
+            }
+        }
         if w.council_access(id) < 50 { return; }
         if let Some(chapter) = w.civic_chapter(id.as_str()) {
             self.section("登记政纲");
@@ -235,7 +251,8 @@ impl Sheet {
 
     fn amend(&mut self, w: &InitialWorld, id: &OrgId) {
         self.section("一次仅议一个事项");
-        let agenda = w.council_agenda(id);
+        let agenda = w.council_agenda(id).into_iter()
+            .filter(|m| !matches!(m, Measure::Levy { .. })).collect::<Vec<_>>();
         if agenda.is_empty() { self.note("当前没有可提出的条款或人事变更。"); }
         for measure in agenda {
             let basis = w.measure_basis(id, &measure).map_or("", |p| p.label());

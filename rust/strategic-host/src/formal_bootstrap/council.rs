@@ -24,11 +24,13 @@ mod positions;
 mod coalitions;
 mod subscriptions;
 mod pacts;
+mod revenue;
 #[cfg(test)]
 mod tests;
 pub use information::*;
 pub use negotiation::*;
 pub use positions::PolicyAxis;
+pub use revenue::Levy;
 
 pub fn meeting_date(day: i64) -> String {
     if day < 0 { return "未登记".into(); }
@@ -106,6 +108,7 @@ pub enum Measure {
     Subscriptions(u16),
     Programme(Ideology),
     Position(PolicyAxis, u16),
+    Levy { axis: Levy, before: u16, after: u16 },
     Disclosure(u8),
     Franchise(Power),
     Succession(Succession),
@@ -118,7 +121,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Subscriptions, Programme, Position(PolicyAxis),
+    Fund, Subscriptions, Programme, Position(PolicyAxis), Levy(Levy),
     Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
 }
@@ -130,6 +133,7 @@ impl Measure {
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
             Self::Position(axis, _) => Subject::Position(*axis),
+            Self::Levy { axis, .. } => Subject::Levy(*axis),
             Self::Disclosure(_) => Subject::Disclosure,
             Self::Franchise(_) => Subject::Franchise,
             Self::Succession(_) => Subject::Succession,

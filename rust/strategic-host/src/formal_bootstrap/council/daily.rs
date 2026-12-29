@@ -284,6 +284,8 @@ impl InitialWorld {
                     || matches!(m.measure, Measure::Revoke(n) if n == 0 || n >= m.number)
                     || matches!(m.measure, Measure::Disclosure(n) if n > 100 || n % 25 != 0)
                     || matches!(m.measure, Measure::Position(_, n) if n > 10_000 || m.basis != Power::Members)
+                    || matches!(m.measure, Measure::Levy { before, after, .. } if !row.kind().is_government()
+                        || before > 10_000 || after > 10_000 || before == after || m.basis != Power::Members)
                     || matches!(m.measure, Measure::Subscriptions(n) if !subscriptions::RATES.contains(&n) || m.basis != Power::Members)
                     || matches!(m.measure, Measure::Appoint(Principal::Faction(i)) if i >= seats)
                     || matches!(m.measure, Measure::Allocate(ref change) if change.item().is_empty())

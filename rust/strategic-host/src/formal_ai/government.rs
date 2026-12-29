@@ -238,7 +238,7 @@ impl InitialWorld {
         let strain = under_pressure || due > cash || interest > income / 4 || expense > income && cash < expense;
         let war = self.active_opponent(owner).is_some();
         let tired = self.war_exhaustion(owner).is_some_and(|w| w.war_exhaustion >= 6000);
-        let rates = self.tax_rates(owner).unwrap();
+        let rates = self.statutory_rates(owner).unwrap();
         // The domestic levy is per four-week assessment. Keep the opening 10 bp as its neutral rate.
         let household_stress = district.and_then(|id| self.administration().get(id)).is_some_and(|row| {
             row.price_index_bp.is_some_and(|index| index >= 12_500)
@@ -281,9 +281,7 @@ impl InitialWorld {
             import_bp: step(rates.import_bp, import, 100),
         };
         if next != rates {
-            if let Err(error) = self.set_tax_rates(owner, next) {
-                if !crate::org_core::parliament::is_veto(&error) { return Err(error); }
-            }
+            self.refer_budget_rates(owner, next)?;
         }
         // War borrowing follows an actual outstanding field quote rather than
         // capitalizing yesterday's already settled expenditures.

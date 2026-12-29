@@ -9,6 +9,7 @@ impl InitialWorld {
         let ordinary = row.charter().power;
         let basis = match measure {
             Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
             Measure::Revoke(number) => self.motion(id, *number)?.basis,
             Measure::Affiliation { action: AffiliationAction::Secede, .. } => Power::Members,
             Measure::Affiliation { action, .. } if action.is_intervention() => Power::Command,
@@ -59,6 +60,9 @@ impl InitialWorld {
     // A loss of effective supervision does not repeal a written reservation
     // of power. Test it at filing and decision, not again on publication.
     pub(super) fn check_local_decision(&self, id: &OrgId, measure: &Measure) -> io::Result<()> {
+        if matches!(measure, Measure::Levy { .. }) && self.elected_revenue(id) != Some(true) {
+            return Err(invalid("本辖区税令须由法定签署人办理"));
+        }
         if self.requires_supermajority(id, measure) && self.meeting_body(id)?.affiliation()
             .is_some_and(|link| link.terms.grants(SuperiorRight::Charter)) {
             return Err(invalid("本项章程权保留于直接上级"));
@@ -72,6 +76,7 @@ impl InitialWorld {
         match measure {
             Measure::Programme(axis) => self.next_programme(id, *axis).map(|_| ()),
             Measure::Position(axis, value) => self.check_position(raw, *axis, *value),
+            Measure::Levy { axis, before, after } => self.verify_levy(id, *axis, *before, *after),
             Measure::Subscriptions(bp) => self.check_subscription_rule(id, *bp),
             Measure::OpenFund => {
                 if !self.organization(raw).is_some_and(|org| org.kind.accepts_members())
@@ -125,6 +130,7 @@ impl InitialWorld {
         match measure {
             Measure::OpenFund => self.create_organization_fund(raw)?,
             Measure::Subscriptions(bp) => self.adopt_subscription_rule(id, *bp),
+            Measure::Levy { axis, before, after } => self.enact_rate(raw, *axis, *before, *after)?,
             Measure::Programme(axis) => self.adopt_programme(id, *axis)?,
             Measure::Position(axis, value) => {
                 self.civic_chapter_mut(raw).ok_or_else(|| invalid("分会登记已结束"))?
@@ -171,6 +177,8 @@ impl InitialWorld {
             // A superior's power over statutes cannot pledge the savings
             // of the affiliate's resident membership.
             Measure::Subscriptions(_) => false,
+            Measure::Levy { .. } => direct && self.elected_revenue(id) == Some(false)
+                && self.government_signatory(id.as_str(), &self.player) && self.check_business(id, measure).is_ok(),
             article if article.protected() => parent && row.can_direct(SuperiorRight::Charter)
                 && self.check_business(id, article).is_ok(),
             Measure::Allocate(change) => {
@@ -197,6 +205,7 @@ impl InitialWorld {
         }
         match measure {
             Measure::Allocate(change) => self.apply_player_allocation(id.as_str(), change)?,
+            Measure::Levy { axis, before, after } => self.order_levy(id, axis, before, after)?,
             _ => { self.implement_measure(id, &measure)?; }
         }
         self.org_registry.councils.totals.orders += 1;
@@ -212,6 +221,7 @@ impl InitialWorld {
         let Ok(row) = self.meeting_body(id) else { return Vec::new() };
         let mut choices: Vec<_> = [100, 75, 50, 25, 0].into_iter().map(Measure::Disclosure).collect();
         if self.check_business(id, &Measure::OpenFund).is_ok() { choices.insert(0, Measure::OpenFund); }
+        if row.kind().is_government() { choices.extend(self.levy_agenda(id)); }
         for rate in subscriptions::RATES {
             if self.check_subscription_rule(id, rate).is_ok() {
                 choices.push(Measure::Subscriptions(rate));

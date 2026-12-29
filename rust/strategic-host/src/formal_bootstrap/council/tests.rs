@@ -150,6 +150,57 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
 }
 
 #[test]
+fn elected_assessments_hold_separate_readings_and_execute_once_after_restore() -> io::Result<()> {
+    use crate::formal_bootstrap::finance::TaxRates;
+    let data = WorldBootstrap::load()?;
+    let mut w = data.create("empire_of_japan")?;
+    let id = w.org_registry.iter().find(|row| row.kind() == Kind::CentralGovernment
+        && w.elected_revenue(row.id()) == Some(true) && !w.constituency(row.id(), Power::Members).is_empty())
+        .expect("opening with elected public finances").id().clone();
+    let raw = id.as_str();
+    let prior = w.statutory_rates(raw).unwrap();
+    let next = TaxRates { domestic_bp: prior.domestic_bp - 3, import_bp: prior.import_bp - 100 };
+    w.refer_budget_rates(raw, next)?;
+    w.refer_budget_rates(raw, next)?;
+    let drafts: Vec<_> = w.organization_motions(&id).iter()
+        .filter(|m| matches!(m.measure, Measure::Levy { .. })).cloned().collect();
+    assert_eq!(drafts.len(), 2);
+    assert_ne!(drafts[0].measure.subject(), drafts[1].measure.subject());
+    for m in &drafts {
+        assert_eq!(m.basis, Power::Members);
+        assert!(!w.may_order(&id, &m.measure));
+        assert!(w.issue_organization_order(&id, m.measure.clone()).is_err());
+    }
+    assert_eq!(w.statutory_rates(raw), Some(prior));
+    w.advance_migrated_domains(6 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.statutory_rates(raw), Some(prior));
+    let mut approved = 0;
+    let mut expected = prior;
+    for d in &drafts {
+        let result = w.motion(&id, d.number)?;
+        println!("{} {:?} {:?} {:?} {}", raw, result.measure, result.stage, result.tally, result.note);
+        assert!(matches!(result.stage, Stage::Approved | Stage::Rejected));
+        if result.stage == Stage::Approved {
+            approved += 1;
+            let Measure::Levy { axis, after, .. } = result.measure else { unreachable!() };
+            axis.write(&mut expected, after);
+            assert!(w.file_motion(&id, 0, d.measure.clone()).is_err());
+        }
+    }
+    assert!(approved > 0);
+    let mut w = data.restore_native(serde_json::from_value(w.snapshot())?)?;
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.statutory_rates(raw), Some(expected));
+    let counters = w.council_totals();
+    w.advance_councils()?;
+    assert_eq!(w.council_totals().completed, counters.completed);
+    for d in &drafts {
+        assert!(matches!(w.motion(&id, d.number)?.stage, Stage::Completed | Stage::Rejected));
+    }
+    Ok(())
+}
+
+#[test]
 fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io::Result<()> {
     use crate::formal_bootstrap::step::day_measurement;
     use crate::formal_bootstrap::allocation::AllocationPhase;

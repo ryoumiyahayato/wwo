@@ -187,6 +187,8 @@ impl InitialWorld {
             Measure::Subscriptions(bp) => format!("四周会费上限调整为会员结余的 {}.{:02}%", bp / 100, bp % 100),
             Measure::Programme(axis) => format!("纲领调整  ·  {}增加至多 2.5 个百分点", axis.council_label()),
             Measure::Position(axis, bp) => format!("{}主张调整为 {}.{:02}%", axis.label(), bp / 100, bp % 100),
+            Measure::Levy { axis, before, after } => format!("{}  {:.2}% → {:.2}%", axis.label(),
+                f64::from(*before) / 100., f64::from(*after) / 100.),
             Measure::Disclosure(v) => format!("信息公开度调至 {v}%"),
             Measure::Franchise(v) => format!("常规议事改依{}权", v.label()),
             Measure::Succession(v) => format!("负责人改行{}制", v.label()),

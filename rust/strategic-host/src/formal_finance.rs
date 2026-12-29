@@ -736,8 +736,22 @@ impl InitialWorld {
         Some(rates)
     }
 
-    /// Concluded government policy command, like apply_diplomatic_order.
-    pub fn set_tax_rates(&mut self, government: &str, rates: TaxRates) -> io::Result<()> {
+    /// Change just the authorised source, preserving the other levy and any
+    /// temporary exemptions recorded on the separate emergency calendar.
+    pub(in crate::formal_bootstrap) fn enact_rate(&mut self, government: &str, axis: super::council::Levy,
+        before: u16, after: u16) -> io::Result<()> {
+        let mut rates = self.statutory_rates(government).ok_or_else(|| invalid("没有有效财政辖区"))?;
+        if !self.diplomatic_actor(government) || axis.rate(rates) != before || after > 10_000 || before == after {
+            return Err(invalid("税则已变更或税率无效"));
+        }
+        axis.write(&mut rates, after);
+        self.finance.rates.insert(government.into(), rates);
+        Ok(())
+    }
+
+    /// Existing finance fixtures set their starting assessment before play.
+    #[cfg(test)]
+    pub(crate) fn set_tax_rates(&mut self, government: &str, rates: TaxRates) -> io::Result<()> {
         if !self.diplomatic_actor(government) || !rates.valid() {
             return Err(invalid("invalid government or tax rates"));
         }

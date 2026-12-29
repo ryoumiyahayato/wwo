@@ -7,7 +7,7 @@ use std::{cell::{Cell, RefCell}, io};
 use wwo_map_lab::{
     formal_bootstrap::{
         allocation::{AllocationChange, Priority, Satisfaction},
-        council::{meeting_date as date, Ballot, Directory, Measure, Negotiation, PolicyAxis, Request, Stage},
+        council::{meeting_date as date, Ballot, Directory, Levy, Measure, Negotiation, PolicyAxis, Request, Stage},
         market_party::OrgId,
         organization_registration::{AssociationApplication, AssociationForm},
         regime::ConstitutionCommand, InitialWorld,
