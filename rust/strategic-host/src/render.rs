@@ -726,6 +726,8 @@ pub struct Renderer {
     pub frame_acquire_ms:f64,
     models: ModelLayer,
     relief: relief::Relief,
+    marked_window: Option<std::sync::Weak<Window>>,
+    marked_job: Option<relief::MarkedJob>,
     marked_forest: Option<relief::MarkedForest>,
     cold_meshes: Arc<crate::glb_cold_loader::ColdMeshes>,
     cold_upload_ms: f64,
@@ -2679,6 +2681,7 @@ impl Renderer {
         self.near.target=None;
         self.surface.city_masks=Arc::default();
         self.cold_shore=None;
+        if let Some(job)=&mut self.marked_job { job.install_profiles(&scene); }
         self.cold_scene=Some(scene);
         self.opening_done=None;
     }
@@ -2767,6 +2770,7 @@ impl Renderer {
             instance_options.backend_options.dx12 = wgpu::Dx12BackendOptions::from_env_or_default();
         }
         let instance = wgpu::Instance::new(&instance_options);
+        let marked_window=window.as_ref().map(Arc::downgrade);
         let surface=window.map(|window|instance.create_surface(window)).transpose().map_err(|error|
             Diagnostic::error("GPU_SURFACE_INIT_FAILED", "render", "renderer.init", "无法创建游戏窗口的显示表面。", error).into_io())?;
         let adapter=instance.request_adapter(&wgpu::RequestAdapterOptions {
@@ -3037,6 +3041,11 @@ impl Renderer {
                 texture_time.as_secs_f64()*1000.,terrain_time.as_secs_f64()*1000.,
                 shader_time.as_secs_f64()*1000.,started.elapsed().as_secs_f64()*1000.);
         }
+        // Start after the required startup pipelines. No forest can be
+        // installed without QWG. Offscreen captures don't have a redraw loop.
+        let marked_window=marked_window.filter(|_| cold_shore.is_some() && !observe_warp);
+        let marked_job=marked_window.as_ref().and_then(|window| relief::MarkedJob::start(
+            window,&device,format,&globe_shader,map_groups,&relief,None));
         Ok(Self{target,surface_presented_at:None,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
                 cold_meshes: Arc::new(cold_meshes), cold_upload_ms, cold_shore: cold_shore.map(Arc::new), cold_scene: None,
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
@@ -3046,7 +3055,7 @@ impl Renderer {
                 political_globe:political_globe.unwrap_or_else(||globe.clone()),globe,atmosphere,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
                 land_cells:None,solid,skin_solid,skin_art,text,glyph,flag,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
                 country_type,country_glyph,hud_alpha,
-                prologue:None,prologue_scene:None,prologue_paper,opening_cloud,marked_forest:None,
+                prologue:None,prologue_scene:None,prologue_paper,opening_cloud,marked_window,marked_job,marked_forest:None,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,relief,
                 battle:None,battle_pipeline:None,landscape:None,landscape_pipelines:None,opening_done:None,hold_opening_cloud:false,
                 map_layout:glob,landscape_shader:globe_shader,surface,survey_stencil,city_plan:None,city_plan_active:false,transport_network:None,
@@ -3068,10 +3077,15 @@ impl Renderer {
         };
         let device=&self.device;
         let groups=[&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout];
+        let mut current=self.marked_job.as_ref().map(|job|job.current.lock().unwrap());
         device.push_error_scope(wgpu::ErrorFilter::Validation);
         let shader=map_shader(device,globe.as_deref().unwrap_or(include_str!("globe.wgsl")),
             scenery.as_deref().unwrap_or(include_str!("landscape.wgsl")));
         let map=render_pipeline(device,format,&groups,&shader,"map_triangle","map",&[]);
+        // Validate the override's alternate entry point in the same debug
+        // transaction. On failure leave the live scene and its job untouched.
+        let marked_map=self.marked_window.as_ref().map(|_|
+            render_pipeline(device,format,&groups,&shader,"map_triangle","marked_map",&[]));
         let political_globe=render_pipeline(device,format,&groups,&shader,"triangle","political_globe",&[]);
         let atmosphere=render_pipeline(device,format,&groups,&shader,"triangle","atmosphere",&[]);
         let roads=render_pipeline(device,format,&groups,&shader,"triangle","map_roads",&[]);
@@ -3084,9 +3098,16 @@ impl Renderer {
         if let Some(error)=pollster::block_on(device.pop_error_scope()) {
             return Err(io::Error::other(format!("{error}")));
         }
+        if let Some(active)=current.as_deref_mut() { *active=false; }
+        drop(current);
         self.near=near;
         self.globe=map;
         self.marked_forest=None;
+        self.marked_job=self.marked_window.as_ref().and_then(|window| relief::MarkedJob::start(
+            window,device,format,&shader,groups,&self.relief,marked_map));
+        if let (Some(job),Some(scene))=(&mut self.marked_job,&self.cold_scene) {
+            job.install_profiles(scene);
+        }
         self.political_globe=political_globe;
         self.land_cells=None;
         self.atmosphere=atmosphere;
@@ -4093,6 +4114,19 @@ impl Renderer {
                   (camera,landscape_enabled,moving,now):(&Camera,bool,bool,Instant),
                   battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
         self.surface_presented_at=None;
+        if let Some(job)=&self.marked_job {
+            match job.ready.try_recv() {
+                Ok(forest)=>{
+                    self.marked_forest=Some(forest);
+                    self.marked_job=None;
+                }
+                Err(mpsc::TryRecvError::Disconnected)=>{
+                    eprintln!("Military forest worker stopped, keeping regular map");
+                    self.marked_job=None;
+                }
+                Err(mpsc::TryRecvError::Empty)=>(),
+            }
+        }
         // Keep the software adapter on the world overview, with the regular HUD compositing pass.
         let audit_overview = self.warp_device_loss.is_some();
         let pages = if audit_overview { &[][..] } else { pages };
@@ -4433,12 +4467,16 @@ impl Renderer {
             let forest_marks=grid_enabled && view.settings[1]==3.
                 && (view.military_selected.cell[3]>0. || view.military_hover.cell[3]>0.);
             let marked=if let Some(scene)=self.cold_scene.as_ref().filter(|s|forest_marks && s.forest.visible()) {
-                let masks=self.marked_forest.get_or_insert_with(||relief::MarkedForest::new(
-                    &self.device,format,&self.landscape_shader,
-                    [&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout],
-                    &self.relief,scene.profile_layout()));
-                masks.prepare(&self.device,format,[w,h],&self.relief);
-                Some(&*masks)
+                if matches!(&self.target,RenderTarget::Offscreen(_)) && self.marked_forest.is_none() {
+                    let groups=[&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout];
+                    let map=render_pipeline(&self.device,format,&groups,&self.landscape_shader,"map_triangle","marked_map",&[]);
+                    self.marked_forest=Some(relief::MarkedForest::new(&self.device,format,map,
+                        &self.relief.layout,&self.relief.material,scene.profile_layout()));
+                }
+                self.marked_forest.as_mut().map(|masks|{
+                    masks.prepare(&self.device,[w,h],&self.relief);
+                    &*masks
+                })
             } else {
                 // Keep the compiled variants when leaving the chart. Retain
                 // planes across short hover gaps while still on that chart.

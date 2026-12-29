@@ -6,12 +6,69 @@ struct Drape {
     group: wgpu::BindGroup,
 }
 
+// The expensive map stage can run before the scene has a profile layout.
+// Dropping the renderer closes both channels, including during opening.
+pub(super) struct MarkedJob {
+    profiles: Option<mpsc::SyncSender<wgpu::BindGroupLayout>>,
+    pub(super) ready: mpsc::Receiver<MarkedForest>,
+    // wgpu 24 error scopes belong to the device. Only a debug shader reload
+    // waits on this lock. Frames and the profile handoff never take it.
+    pub(super) current: Arc<Mutex<bool>>,
+}
+
+impl MarkedJob {
+    pub(super) fn start(
+        window: &std::sync::Weak<Window>, device: &wgpu::Device, format: wgpu::TextureFormat,
+        shader: &wgpu::ShaderModule, groups: [&wgpu::BindGroupLayout; 4], relief: &Relief,
+        validated_map: Option<wgpu::RenderPipeline>,
+    ) -> Option<Self> {
+        let (send, profiles) = mpsc::sync_channel(1);
+        let (publish, ready) = mpsc::sync_channel(1);
+        let current = Arc::new(Mutex::new(true));
+        let gate = current.clone();
+        let window = window.clone();
+        let device = device.clone();
+        let shader = shader.clone();
+        let groups = groups.map(Clone::clone);
+        let reader = relief.layout.clone();
+        let material = relief.material.clone();
+        let worker = std::thread::Builder::new().name("military-map".into()).spawn(move || {
+            let map = if let Some(map) = validated_map { map } else {
+                let active = gate.lock().unwrap();
+                if !*active { return; }
+                render_pipeline(&device, format, &groups.each_ref(), &shader, "map_triangle", "marked_map", &[])
+            };
+            // Never hold the reload lock while waiting for the city scene.
+            let Ok(profiles) = profiles.recv() else { return; };
+            let forest = {
+                let active = gate.lock().unwrap();
+                if !*active { return; }
+                MarkedForest::new(&device, format, map, &reader, &material, profiles)
+            };
+            if publish.send(forest).is_ok() {
+                if let Some(window) = window.upgrade() { window.request_redraw(); }
+            }
+        });
+        if let Err(error) = worker {
+            eprintln!("Military forest pipeline worker unavailable, keeping regular map: {error}");
+            return None;
+        }
+        Some(Self { profiles: Some(send), ready, current })
+    }
+
+    pub(super) fn install_profiles(&mut self, scene: &crate::cold_scene::Scene) {
+        if let Some(send) = self.profiles.take() {
+            let _ = send.send(scene.profile_layout());
+        }
+    }
+}
+
 // A single R8 plane suffices on a flat chart. On a tilted chart the DEM
 // pass produces the second plane at the same depth and UV as the colour.
 pub(super) struct MarkedForest {
     pub(super) map: wgpu::RenderPipeline,
     forest: wgpu::RenderPipeline,
-    mesh: Option<wgpu::RenderPipeline>,
+    mesh: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     ground: Option<Drape>,
     screen: Option<Drape>,
@@ -20,19 +77,17 @@ pub(super) struct MarkedForest {
 impl MarkedForest {
     pub(super) fn new(
         device: &wgpu::Device, format: wgpu::TextureFormat,
-        shader: &wgpu::ShaderModule, groups: [&wgpu::BindGroupLayout; 4],
-        relief: &Relief, profiles: wgpu::BindGroupLayout,
+        map: wgpu::RenderPipeline, reader: &wgpu::BindGroupLayout,
+        material: &wgpu::BindGroupLayout, profiles: wgpu::BindGroupLayout,
     ) -> Self {
         let layout = layout(device, &[sampled(0)]);
-        let (map, forest) = rayon::join(
-            || render_pipeline(device, format, &groups, shader, "map_triangle", "marked_map", &[]),
-            || crate::cold_scene::marked_forest_pipeline(device, format, [&relief.layout, &profiles, &layout]),
-        );
-        Self { map, forest, mesh: None, layout, ground: None, screen: None }
+        let forest = crate::cold_scene::marked_forest_pipeline(device, format, [reader, &profiles, &layout]);
+        let mesh = Relief::mesh_pipeline(device, format, reader, material, Some(&layout));
+        Self { map, forest, mesh, layout, ground: None, screen: None }
     }
 
     pub(super) fn prepare(
-        &mut self, device: &wgpu::Device, format: wgpu::TextureFormat,
+        &mut self, device: &wgpu::Device,
         size: [u32; 2], relief: &Relief,
     ) {
         let make_plane = || {
@@ -53,9 +108,6 @@ impl MarkedForest {
             self.screen = None;
         }
         if relief.drape.is_some() {
-            self.mesh.get_or_insert_with(|| Relief::mesh_pipeline(
-                device, format, &relief.layout, &relief.material, Some(&self.layout),
-            ));
             self.screen.get_or_insert_with(make_plane);
         } else {
             self.screen = None;
@@ -92,7 +144,7 @@ pub(super) struct Relief {
     output: wgpu::BindGroup,
     sample: wgpu::ComputePipeline,
     mesh: wgpu::RenderPipeline,
-    material: wgpu::BindGroupLayout,
+    pub(super) material: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     drape: Option<Drape>,
     header: [u32; 8],
@@ -336,7 +388,7 @@ impl Relief {
             timestamp_writes: None,
         });
         if let Some(marked) = marked {
-            pass.set_pipeline(marked.mesh.as_ref().expect("tilted forest pipeline"));
+            pass.set_pipeline(&marked.mesh);
             pass.set_bind_group(2, &marked.ground.as_ref().expect("ground stroke").group, &[]);
         } else {
             pass.set_pipeline(&self.mesh);
