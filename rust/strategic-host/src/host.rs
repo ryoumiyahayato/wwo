@@ -1616,7 +1616,11 @@ impl Host {
         });
         if let Some(stamp) = stamp {
             let minute = stamp.total_minutes as f64 + f64::from(stamp.subminute_millis) / 60_000.;
-            motion.sample(now, minute, !sim_running);
+            let normal = on_map && !camera_changed && !self.config.background && !self.meeting_active()
+                && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None && !self.hud.market_map
+                && !self.hud.desk.modal.get() && self.window.as_ref().is_some_and(|w|w.has_focus())
+                && self.state.session.as_ref().is_some_and(|s|s.speed==1);
+            motion.sample_traffic(now, minute, !sim_running, normal, written_world.is_none());
         } else if on_map {
             motion.advance_published(now, !sim_running);
         }

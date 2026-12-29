@@ -50,6 +50,8 @@ pub(crate) struct Motion {
     target: Option<f64>,
     from: f64,
     started: Option<Instant>,
+    regular_step: bool,
+    held_since: Option<Instant>,
     pub(crate) minute: f64,
     pub(crate) visible: bool,
 }
@@ -61,7 +63,40 @@ impl Motion {
 
     pub(crate) fn advance_published(&mut self, now: Instant, paused: bool) {
         if let Some(target) = self.target {
-            self.sample(now, target, paused);
+            self.sample_traffic(now, target, paused, false, true);
+        }
+    }
+
+    fn interval() -> f64 {
+        #[cfg(windows)]
+        { crate::desktop_start::TICK_INTERVAL.as_secs_f64() }
+        #[cfg(not(windows))]
+        { 0.25 }
+    }
+
+    pub(crate) fn sample_traffic(&mut self, now: Instant, minute: f64, paused: bool,
+        normal: bool, borrowed: bool) {
+        let previous = self.target;
+        self.sample(now, minute, paused);
+        if !normal || paused || !self.visible {
+            self.regular_step = false;
+            self.held_since = None;
+        } else if previous != Some(minute) {
+            let held = self.held_since.take();
+            self.regular_step = previous.is_some_and(|last| minute - last == 15.);
+            if self.regular_step && !borrowed {
+                if let Some(end) = held {
+                    // Spend at most one 30 Hz traffic frame inside this newly
+                    // published step. Keep its original start time and deadline.
+                    let elapsed = now.saturating_duration_since(end).as_secs_f64().min(1. / 30.);
+                    self.from += (minute - self.from) * (elapsed / Self::interval()).min(1.);
+                    self.minute = self.from;
+                }
+            }
+        } else if self.regular_step && self.started.is_none() {
+            // Only the first frame actually sampled at the endpoint counts.
+            // Like the pose itself this time survives only a successful draw.
+            self.held_since.get_or_insert(now);
         }
     }
 
@@ -84,11 +119,7 @@ impl Motion {
             return;
         }
         if let Some(start) = self.started {
-            #[cfg(windows)]
-            let interval = crate::desktop_start::TICK_INTERVAL.as_secs_f64();
-            #[cfg(not(windows))]
-            let interval = 0.25;
-            let t = (now.saturating_duration_since(start).as_secs_f64() / interval).min(1.);
+            let t = (now.saturating_duration_since(start).as_secs_f64() / Self::interval()).min(1.);
             self.minute = self.from + (minute - self.from) * t;
             if t >= 1. { self.started = None; }
         }
