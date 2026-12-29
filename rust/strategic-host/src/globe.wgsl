@@ -2410,6 +2410,21 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     let inland_share=select(0.,1.-marine_share,(shore.sample&2u)!=0u);
     let sea_face=select(0.,channel*marine_share*smoothstep(.52,.94,wm.sea_blend),
         lake_mask==0. && (shore.sample&3u)==2u);
+    // A short fetch can mean a marine inlet or an inland reach. Keep
+    // the two centre classes distinct even when pigment crosses a mouth.
+    // Reuse the three screen rings. Opposing rays only modulate a wash:
+    // a single island entering a ray must not switch a channel on.
+    let resolved_water=surface*smoothstep(.55,.97,min(coverage,shore.wet))
+        *(1.-smoothstep(80.,195.,mpp));
+    let inlet=sea_face*resolved_water*(1.-smoothstep(.35,1.,wm.fetch));
+    var reach_light=0.;
+    if (shore.sample&3u)==3u && channel>0. && resolved_water>0. {
+        let pairs=f32(countOneBits(wm.dry14 & (wm.dry14>>1u) & 0x55u));
+        let crossing=smoothstep(.05,.56,.48*wm.land_mid+.52*(1.-wm.fetch));
+        let narrow=1.-smoothstep(.36,.73,wm.land_near);
+        reach_light=channel*inland_share*resolved_water*crossing*narrow
+            *(.72+.28*min(1.,pairs*.5))*(1.-smoothstep(.04,.52,wm.sea_blend));
+    }
     // The short moving slopes fade before the regional brush does. Keep
     // the close highlights and the orbital wash at their own endpoints.
     var regional_sea=0.;
@@ -2439,7 +2454,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         let current=fields.x;
         let rip=fields.y;
         let broken=dot(mark.ridge,vec2f(-.34+.71*current+.62*rip,.91-.28*rip));
-        let shelter=mix(.18,1.,smoothstep(.22,.84,openness))*(1.-.48*wm.land_near);
+        let shelter=mix(.18,1.,smoothstep(.22,.84,openness))*(1.-.48*wm.land_near)*(1.-.45*inlet);
         let oil_gain=(1.-ice)*wet*oil_overlay_gain(mpp);
         var pigment=vec3f(0.);
         if sea_brush<1. {
@@ -2630,7 +2645,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         let open_lake=smoothstep(.18,.88,wm.fetch);
         let bank_green=mix(vec3f(.237,.412,.366),vec3f(.109,.382,.487),open_lake);
         let sky=mix(bank_green,vec3f(.158,.448,.546),regional*(.37+.41*open_lake));
-        base=mix(base,sky,surface*(.36+.31*wm.land_near+.23*regional)*inland_share);
+        base=mix(base,sky,surface*(.36+.31*wm.land_near+.23*regional)*inland_share*(1.-.54*reach_light));
     }
 
     let time = view.east.w;
@@ -2642,7 +2657,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     let middle_share = 1. - smoothstep(48., 160., mpp);
     let ripple_share = 1. - smoothstep(30., 94., mpp);
     let swell_w = mix(.58, .26, middle_share) * mix(1., .70, ripple_share)
-        * (1. - smoothstep(1400., 16000., mpp)) * smoothstep(.18, .82, openness);
+        * (1. - smoothstep(1400., 16000., mpp)) * smoothstep(.18, .82, openness)*(1.-.53*inlet);
     // Large lakes carry resolved crests too. Sheltered shore pixels
     // retain the fetch attenuation and the marine keyline stays separate.
     let close_w = close_wave_share(mpp) * max(wm.sea_blend, smoothstep(.18,.82,wm.fetch));
@@ -2781,7 +2796,15 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     let deep_tone = mix(vec3f(.055, .175, .265), water_col, theme.realistic);
     let shallow_tone = mix(vec3f(.13, .36, .44), vec3f(.15, .35, .42), theme.realistic);
     water_col = mix(water_col, deep_tone, openness * (1. - theme.realistic) * .32 * surface);
-    water_col = mix(water_col, shallow_tone, (1. - openness) * .28 * surface);
+    water_col = mix(water_col, shallow_tone, (1. - openness) * .28 * surface*(1.-.69*reach_light));
+    if inlet>0. {
+        // Preserve the packed sea ramp and the short waves in sheltered
+        // water. Tint the reflected sky without inferring a fresh reach,
+        // bottom depth or flow from the availability of open water.
+        let shoulder=clamp(.46*brush_edge+.57*chop_group+.25*wave_group,-.5,.5);
+        let quiet=inlet*(.83+.28*shoulder);
+        water_col+=quiet*(water_col*vec3f(.19,.045,-.12)+vec3f(.024,.037,.022)*shoulder);
+    }
     // A pale reflection follows the two banks. Reveal the travelling
     // slopes down the more open middle without inferring flow direction.
     if channel*inland_share>0. {
@@ -2789,14 +2812,24 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         let reach=channel*inland_share*surface*smoothstep(.06,.45,wm.land_mid+.38*wm.land_near);
         let ripple=clamp(dot(n_xy,vec2f(.56,.82))+.23*wave_group,-.32,.32);
         let gleam=vec3f(.055,.107,.131)*ripple*(1.-edge);
-        water_col+=reach*(gleam+vec3f(.074,.089,.038)*edge);
+        water_col+=reach*(gleam+vec3f(.074,.089,.038)*edge)*(1.-.74*reach_light);
+        if reach_light>0. {
+            // Leave the middle open to the moving sky. A bank on the
+            // inner ring replaces part of that reflection with quieter
+            // grey-green paint, broken by the existing short slopes.
+            let bank=smoothstep(.01,.49,wm.land_near+.13*wm.land_mid);
+            let facet=clamp(.56*brush_edge+.72*chop_group+.83*ripple,-.62,.62);
+            let tint=mix(vec3f(.051,.032,-.018),vec3f(.093,.064,-.048),bank);
+            let sky=vec3f(.058,.104,.099)*facet*(1.-.57*bank);
+            water_col+=reach_light*(tint+sky);
+        }
     }
 
     let coastal=coastal_profile(world,pixel,shore,wm,mpp);
     let profile=coastal.band;
     // Where the resolved marine shelf already reflects the bank, ease
     // out the broad reflection. Keep the moving front and inland ink.
-    var reflection_gain=1.;
+    var reflection_gain=1.-.67*reach_light;
     if sea_face>0. && profile.x>0. && water_weight(shore.sample)>=1. {
         reflection_gain-=.76*profile.x*sea_face*(1.-smoothstep(80.,125.,mpp));
     }
@@ -2828,7 +2861,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             let keyline = smoothstep(.19,.68,wm.land_near)
                 * (1. - smoothstep(.76,1.,shore.wet)) * coast_detail * surface;
             let sheltered=1.-smoothstep(.16,.79,wm.fetch);
-            water_col = mix(water_col,vec3f(.147,.317,.329),wash * (.29 + granule * .11));
+            water_col = mix(water_col,vec3f(.147,.317,.329),wash * (.29 + granule * .11)*(1.-.53*reach_light));
             water_col = mix(water_col,vec3f(.048,.136,.153),
                 keyline * theme.coast_ink * (.55 + granule * .21 - sheltered * .23));
             // Use the dry fractions already measured around this water
