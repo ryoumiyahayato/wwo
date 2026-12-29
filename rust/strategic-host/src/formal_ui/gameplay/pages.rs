@@ -39,112 +39,149 @@ impl Display<'_> {
         let Some(region) = map.admin.get(i) else {
             return;
         };
+        let en = self.skin.english();
+        let say = |zh, eng| self.skin.choose(zh, eng);
+        // Ledger rows split the label from the value. Longer source names
+        // still need the drawer's normal line wrapping and pagination.
+        let span = drawer_rect(self.size)[2] - 44. - 14.;
+        let stat = |label: &str, value: String| {
+            if self.skin.width(&value, 0) > span {
+                Entry::Text(format!("{label} · {value}"), palette().ivory)
+            } else {
+                Entry::LedgerRow(label.to_owned(), value, false)
+            }
+        };
+        let missing = say("资料未覆盖", "No data");
         list.heading(self.skin.division_name(region));
         if let Some(c) = region.coverage {
-            list.note(c.label().0);
+            let (zh, eng) = c.label();
+            list.note(say(zh, eng));
         }
         let Some(id) = region.admin_id else {
-            list.note("此区域未登记二级政区编号");
+            list.note(say("此区域未登记二级政区编号", "No level 2 district ID registered"));
             return;
         };
         let Some(state) = world.administration().get(id) else {
-            list.note("暂无政区记录");
+            list.note(say("暂无政区记录", "No district record"));
             return;
         };
         let gov = state.controlling_government_org_id.as_deref();
-        list.text(format!(
-            "实控政府   {}",
+        list.entries.push(stat(
+            say("实控政府", "Government in control"),
             gov.map(|id| names::entity_or("civic_organizations", id,
-                world.political_organization(id).map_or("", |g| g.identity.name.as_str()), self.skin.english()))
-                .unwrap_or_else(|| "未登记".into())
+                world.political_organization(id).map_or("", |g| g.identity.name.as_str()), en))
+                .unwrap_or_else(|| say("未登记", "Unregistered").into())
         ));
         let fighting = gov
             .and_then(|g| world.active_opponent(g))
             .and_then(|g| world.political_organization(g));
-        list.text(format!(
-            "交战状态   {}",
+        list.entries.push(stat(
+            say("交战状态", "Conflict status"),
             if state.contested {
-                "本区争夺中".into()
+                say("本区争夺中", "District contested").into()
             } else {
-                fighting.map_or("暂无交战记录".into(), |g| {
-                    format!("与{}交战", names::entity_or("civic_organizations", &g.identity.id, &g.identity.name, self.skin.english()))
+                fighting.map_or_else(|| say("暂无交战记录", "No conflict recorded").into(), |g| {
+                    let other = names::entity_or("civic_organizations", &g.identity.id, &g.identity.name, en);
+                    if en { format!("At war with {other}") } else { format!("与{other}交战") }
                 })
             }
         ));
-        list.heading("政区物理与人口");
+        list.heading(say("政区物理与人口", "District geography and population"));
         let pop = world.district_population_readout(id);
         let coverage = match pop.coverage {
-            wwo_map_lab::formal_bootstrap::DistrictPopulationCoverage::DirectCensus => "直属普查",
-            wwo_map_lab::formal_bootstrap::DistrictPopulationCoverage::LandWeightedShare => "土地权重分摊",
-            wwo_map_lab::formal_bootstrap::DistrictPopulationCoverage::Unmapped => "资料未覆盖",
+            wwo_map_lab::formal_bootstrap::DistrictPopulationCoverage::DirectCensus => say("直属普查", "direct census"),
+            wwo_map_lab::formal_bootstrap::DistrictPopulationCoverage::LandWeightedShare => say("土地权重分摊", "land-weighted share"),
+            wwo_map_lab::formal_bootstrap::DistrictPopulationCoverage::Unmapped => missing,
         };
+        let population = say("本区常住人口", "Residents");
         if let Some(residents) = pop.residents {
-            list.text(format!("本区常住人口   {residents}（{coverage}）"));
+            let value = if en { format!("{residents} ({coverage})") } else { format!("{residents}（{coverage}）") };
+            list.entries.push(stat(population, value));
             if residents > 0 {
-                list.text(format!(
-                    "城镇人口占比   {:.1}%",
-                    pop.urban_residents as f64 * 100.0 / residents as f64
-                ));
+                let share = pop.urban_residents as f64 * 100.0 / residents as f64;
+                list.entries.push(stat(say("城镇人口占比", "Urban share"), format!("{share:.1}%")));
             }
         } else {
-            list.text("本区常住人口   资料未覆盖");
+            list.entries.push(stat(population, missing.into()));
         }
-        list.text(pop.literacy_bp.map_or(
-            "识字率   资料未覆盖".into(),
-            |bp| format!("识字率   {:.1}%", f64::from(bp) / 100.0),
-        ));
-        list.text(format!(
-            "主导文化   {} · 信仰   {}",
-            pop.dominant_culture.as_deref().unwrap_or("资料未覆盖"),
-            pop.dominant_faith.as_deref().unwrap_or("资料未覆盖"),
-        ));
+        let literacy = pop.literacy_bp.map_or_else(|| missing.into(), |bp| format!("{:.1}%", f64::from(bp) / 100.0));
+        list.entries.push(stat(say("识字率", "Literacy"), literacy));
+        list.entries.push(stat(say("主导文化", "Leading culture"), pop.dominant_culture.unwrap_or_else(|| missing.into())));
+        // The readout contains census or catalogue labels, not faith IDs.
+        // Translate whole labels only and leave other source names intact.
+        let faith = match pop.dominant_faith.as_deref() {
+            None => missing,
+            Some(label) if !en => label,
+            Some("天主教") => "Catholicism",
+            Some("天主教（罗马公教）") => "Roman Catholicism",
+            Some("东正教（含旧礼仪派）") => "Eastern Orthodoxy (incl. Old Believers)",
+            Some("新教主流（路德／圣公会／改革宗）") => "Mainline Protestantism (Lutheran, Anglican, Reformed)",
+            Some("新教福音复兴与禁酒派") => "Protestant revival and temperance movements",
+            Some("伊斯兰教逊尼派") => "Sunni Islam",
+            Some("伊斯兰教什叶派") => "Shia Islam",
+            Some("苏菲兄弟会与内陆教团") => "Sufi brotherhoods and inland orders",
+            Some("犹太教") => "Judaism",
+            Some("印度教") => "Hinduism",
+            Some("上座部佛教") => "Theravada Buddhism",
+            Some("汉传儒释道与宗祠民间信仰") => "Chinese Confucian, Buddhist, Taoist and ancestral folk beliefs",
+            Some("日本神道（国家神道体系）") => "Japanese Shinto (State Shinto system)",
+            Some("锡克教") => "Sikhism",
+            Some("本土万物有灵与世俗反教权") => "Local animism and secular anticlericalism",
+            Some(label) => label,
+        };
+        list.entries.push(stat(say("信仰", "Leading faith"), faith.into()));
+        let ethos_title = say("群体精神", "Social ethos");
         match world.district_ethos_profile(id) {
             Some(ethos) => {
                 use wwo_map_lab::formal_population::ethos::SocialTraitAxis as Axis;
-                let parts: Vec<String> = [
-                    (Axis::CivicOrganization, "公共组织"),
-                    (Axis::MarketConsumption, "市场消费"),
-                    (Axis::CivicMobilization, "公民动员"),
-                    (Axis::PrecautionarySaving, "预防储蓄"),
-                    (Axis::Mobility, "人口流动"),
-                ]
-                .into_iter()
-                .filter_map(|(axis, label)| {
+                let mut balanced = true;
+                for (axis, label) in [
+                    (Axis::CivicOrganization, say("公共组织", "Civic organisation")),
+                    (Axis::MarketConsumption, say("市场消费", "Market consumption")),
+                    (Axis::CivicMobilization, say("公民动员", "Civic mobilisation")),
+                    (Axis::PrecautionarySaving, say("预防储蓄", "Precautionary saving")),
+                    (Axis::Mobility, say("人口流动", "Population mobility")),
+                ] {
                     let delta = i32::from(ethos.axis(axis).get()) - 5_000;
-                    (delta.abs() > 100).then(|| format!("{label} {:+.1}%", f64::from(delta) / 100.0))
-                })
-                .collect();
-                if parts.is_empty() {
-                    list.text("群体精神   均衡");
-                } else {
-                    list.text(format!("群体精神   {}", parts.join(" · ")));
+                    if delta.abs() > 100 {
+                        if balanced { list.heading(ethos_title); }
+                        balanced = false;
+                        list.entries.push(stat(label, format!("{:+.1}%", f64::from(delta) / 100.0)));
+                    }
+                }
+                if balanced {
+                    list.entries.push(stat(ethos_title, say("均衡", "Balanced").into()));
                 }
             }
-            None => list.text("群体精神   资料未覆盖"),
+            None => list.entries.push(stat(ethos_title, missing.into())),
         }
         let scope = world.resource_viewer_for_player();
         let mut mineral_ops = Vec::new();
         for site in world.mineral_site_live_states(&scope).into_iter().filter(|s| s.admin_id == id) {
             use wwo_map_lab::resource_layers::contract::{MineralHaltReason, MineralSiteStatus, MineralSurveyKind};
-            let good_name = names::entity_or("commodities", &site.commodity_id, &site.name, self.skin.english());
+            let good_name = names::entity_or("commodities", &site.commodity_id, &site.name, en);
             let status_label = match site.status {
-                MineralSiteStatus::Active => "开采中",
-                MineralSiteStatus::Undeveloped => "待开发",
-                MineralSiteStatus::Depleted => "已枯竭",
-                MineralSiteStatus::Halted { reason: MineralHaltReason::Contested } => "交战停工",
-                MineralSiteStatus::Halted { reason: MineralHaltReason::Strike } => "罢工停工",
-                MineralSiteStatus::Halted { reason: MineralHaltReason::Unfunded } => "资金不足停工",
+                MineralSiteStatus::Active => say("开采中", "Active"),
+                MineralSiteStatus::Undeveloped => say("待开发", "Undeveloped"),
+                MineralSiteStatus::Depleted => say("已枯竭", "Depleted"),
+                MineralSiteStatus::Halted { reason: MineralHaltReason::Contested } => say("交战停工", "Halted by conflict"),
+                MineralSiteStatus::Halted { reason: MineralHaltReason::Strike } => say("罢工停工", "Halted by strike"),
+                MineralSiteStatus::Halted { reason: MineralHaltReason::Unfunded } => say("资金不足停工", "Halted for lack of funds"),
             };
             let depth_label = match site.working_depth {
-                0 => "浅层",
-                1 => "中浅层",
-                _ => "深层",
+                0 => say("浅层", "Shallow"),
+                1 => say("中浅层", "Medium-shallow"),
+                _ => say("深层", "Deep"),
             };
-            let unit = if matches!(site.commodity_id.as_str(), "gold" | "silver") { "克" } else { "吨" };
-            list.text(format!(
-                "矿藏 · {good_name} · {status_label} · {depth_label} · {}.{:03} {unit}",
-                site.reserve_milli / 1000,
-                site.reserve_milli % 1000,
+            let unit = if matches!(site.commodity_id.as_str(), "gold" | "silver") {
+                say("克", "g")
+            } else {
+                say("吨", "t")
+            };
+            list.entries.push(stat(
+                &format!("{} · {good_name}", say("矿藏", "Deposit")),
+                format!("{status_label} · {depth_label} · {}.{:03} {unit}",
+                    site.reserve_milli / 1000, site.reserve_milli % 1000),
             ));
             if site.discovered && !site.deep_surveyed {
                 let idx = mineral_ops.len();
@@ -166,15 +203,15 @@ impl Display<'_> {
         *self.hud.desk.region_mineral_ops.borrow_mut() = mineral_ops;
         for slot in world.district_renewable_slots(id).into_iter().take(3) {
             use wwo_map_lab::formal_bootstrap::resource_query::HarvestPhase;
-            let good_name = names::entity_or("commodities", &slot.commodity, &slot.commodity, self.skin.english());
+            let good_name = names::entity_or("commodities", &slot.commodity, &slot.commodity, en);
             let phase = match slot.season {
-                Some(HarvestPhase::Sowing) => "播种期",
-                Some(HarvestPhase::Growing) => "生长期",
-                Some(HarvestPhase::Harvest) => "收获期",
-                Some(HarvestPhase::Dormant) => "休眠期",
-                None => "常年",
+                Some(HarvestPhase::Sowing) => say("播种期", "Sowing"),
+                Some(HarvestPhase::Growing) => say("生长期", "Growing"),
+                Some(HarvestPhase::Harvest) => say("收获期", "Harvest"),
+                Some(HarvestPhase::Dormant) => say("休眠期", "Dormant"),
+                None => say("常年", "Year-round"),
             };
-            list.note(format!("农林物候 · {good_name}（{phase}）"));
+            list.entries.push(stat(say("农林物候", "Farm & forest cycle"), format!("{good_name} · {phase}")));
         }
         let local_entries: Vec<_> = world
             .resource_layer_entries(&scope)
@@ -187,9 +224,13 @@ impl Display<'_> {
             .collect();
         if !local_entries.is_empty() {
             let titles: Vec<&str> = local_entries.iter().take(3).map(|e| e.hover.title.as_str()).collect();
-            list.note(format!("授权遗存（{}）：{}", local_entries.len(), titles.join("、")));
+            list.note(if en {
+                format!("Authorised relics ({}) · {}", local_entries.len(), titles.join(", "))
+            } else {
+                format!("授权遗存（{}）：{}", local_entries.len(), titles.join("、"))
+            });
         }
-        list.heading("本区组织（查看头目与共振）");
+        list.heading(say("本区组织（查看头目与共振）", "Local groups · leaders and resonance"));
         let mut org_ids = Vec::new();
         if let Some(g) = gov {
             org_ids.push(g.to_owned());
