@@ -2388,6 +2388,15 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     let inland_share=select(0.,1.-marine_share,(shore.sample&2u)!=0u);
     let sea_face=select(0.,channel*marine_share*smoothstep(.52,.94,wm.sea_blend),
         lake_mask==0. && (shore.sample&3u)==2u);
+    // The short moving slopes fade before the regional brush does. Keep
+    // the close highlights and the orbital wash at their own endpoints.
+    var regional_sea=0.;
+    if lake_mask==0. && (shore.sample&3u)==2u && ice==0. && mpp>32. && mpp<1480.
+        && view.settings.y<.5 && view.map_style.y>.5 && view.road_layer.x==0u && view.chart_origin.w==0. {
+        regional_sea=smoothstep(32.,73.,mpp)*(1.-smoothstep(740.,1480.,mpp))
+            *water_weight(shore.sample)*smoothstep(.61,.98,min(coverage,shore.wet))
+            *smoothstep(.24,.81,wm.fetch)*smoothstep(.52,.94,wm.sea_blend);
+    }
     var brush_edge=0.;
     var reflected_paint=0.;
     var ice_stroke=0.;
@@ -2449,6 +2458,24 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             }
             pigment=mix(pigment,body+paint,sea_brush);
             reflected_paint=smoothstep(.16,.56,broken+.12*mark.stroke)*flurry*shelter*oil_gain*sea_brush;
+            if regional_sea>0. {
+                // Carry the 16.7 km colour through adjacent pulls. Use the
+                // shorter field to load a group, not to colour every gap.
+                let sweep=smoothstep(-.46,.46,current+.065*rip)-.5;
+                let charge=smoothstep(-.19,.36,.67*current-.73*rip+.12*mark.stroke);
+                let side=.78*mark.stroke+.49*broken;
+                let heel=smoothstep(-.28,.23,side)-.5;
+                let drag=heel*(.43+.57*charge)+.27*side;
+                let tint=mix(vec3f(.032,.073,.093),vec3f(.067,.095,.071),charge);
+                let plane=vec3f(.004,.012,.016)+vec3f(.023,.069,.066)*sweep;
+                pigment=mix(pigment,plane+tint*drag*shelter,regional_sea);
+                // The raised side breaks across a few heels. Keep the
+                // glint on that side tied to the travelling normal below.
+                let tip=smoothstep(.078,.36,broken+.12*mark.stroke)
+                    *smoothstep(-.09,.28,side-.17*current);
+                let edge=tip*(.17+.93*charge)*shelter*oil_gain*sea_brush;
+                reflected_paint=mix(reflected_paint,edge,regional_sea);
+            }
         }
         base+=pigment*oil_gain;
         // The sea brush already has a fixed footprint under the ice.
@@ -2712,14 +2739,20 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
     // A long reflection on open water, under the short specular crests.
     // Sheltered inlets and ice keep their own lighting.
     let sheen=surface*(1.-smoothstep(140.,530.,mpp))*theme.realistic;
-    water_col+=vec3f(.036,.074,.087)*(wave_group-.43*sunlit_sea*max(wave_group,0.))*sheen;
+    let broad_reflection=wave_group-.43*sunlit_sea*max(wave_group,0.);
+    water_col+=vec3f(.036,.074,.087)*broad_reflection*sheen*(1.-.64*regional_sea);
     let sheen_face=mix(sea_face,wave_face,close_w);
     if sheen_face*sheen>0. {
         // Broad cool troughs and smaller sky-facing facets share the
         // existing normal field. The latter catch light intermittently.
-        let face=clamp(1.72*wave_group+.53*chop_group+.92*sea_front,-.68,.68);
         let facet=dot(n_xy,vec2f(.43,.76));
-        let glimmer=smoothstep(.048,.20,facet)*smoothstep(-.10,.43,chop_group+.32*face);
+        // Once the close crests recede, let the signed slope carry the
+        // reflection instead of superimposing the red swell channel twice.
+        let group_tone=1.72*wave_group+.53*chop_group;
+        let shoulder=.23*wave_group+.19*chop_group+2.27*facet;
+        let face=clamp(mix(group_tone,shoulder,regional_sea)+.92*sea_front,-.68,.68);
+        let glimmer=smoothstep(.048-.023*regional_sea,.20-.081*regional_sea,facet)
+            *smoothstep(-.10,.43,chop_group+.32*face);
         let wash=face-.52*sunlit_sea*max(face,0.);
         water_col+=sheen_face*sheen*(vec3f(.044,.104,.072)*wash+vec3f(.081,.107,.123)*glimmer);
     }
