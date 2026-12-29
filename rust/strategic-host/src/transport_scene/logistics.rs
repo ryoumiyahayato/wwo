@@ -73,6 +73,34 @@ fn edge_color(edge: &LogisticsEdge, moving: u64) -> [u8;4] {
     else { IDLE }
 }
 
+fn flow_anchor(path: &VisiblePath, ground_rail: bool) -> Option<(Vec2, Vec2)> {
+    let strokes = path.strokes();
+    if !ground_rail || path.dash_strokes.is_some() {
+        let &(a,b) = strokes.get(strokes.len()/2)?;
+        return Some(((a+b)*0.5, (b-a).try_normalize()?));
+    }
+    // Clipping and rail simplification change the stroke count during a pan.
+    // Measure the longest continuous visible run, excluding gaps and re-entry.
+    let mut longest = &strokes[..0];
+    let mut length = 0.;
+    for run in strokes.chunk_by(|left,right| left.1 == right.0) {
+        let pixels = run.iter().map(|&(a,b)| f64::from(a.distance(b))).sum::<f64>();
+        if pixels > length {
+            longest = run;
+            length = pixels;
+        }
+    }
+    let mut remaining = length * 0.5;
+    for &(a,b) in longest {
+        let pixels = f64::from(a.distance(b));
+        if remaining <= pixels {
+            return Some((a.lerp(b, (remaining/pixels) as f32), (b-a).try_normalize()?));
+        }
+        remaining -= pixels;
+    }
+    None
+}
+
 impl Logistics {
     pub(crate) fn snapshot(&self) -> Option<&LogisticsMapSnapshot> { self.data.as_ref() }
     pub(crate) fn station_bounds(&self) -> &[[f32;4]] { &self.station_bounds }
@@ -415,10 +443,7 @@ impl Logistics {
             // The marks denote directions on the visible line, never the
             // presumed real-time position of a particular shipment.
             if moving > 0 && arrow_cells.len() < lod.marker_limit() {
-                let strokes = visible.strokes();
-                let (a,b) = strokes[strokes.len()/2];
-                if let Some(dir) = (b-a).try_normalize() {
-                    let at = (a+b)*0.5;
+                if let Some((at,dir)) = flow_anchor(&visible, path.ground_rail) {
                     let heading = (dir.y.atan2(dir.x)*4./std::f32::consts::PI).round() as i32;
                     for (sign, n) in [1.,-1.].into_iter().zip(loads.moving) {
                         if n == 0 {continue;}
