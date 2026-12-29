@@ -156,7 +156,7 @@ fn generated_reserve_board_restores_and_invalidates_on_release() {
     .find(|(p, _)| p == &parcel)
     .unwrap()
     .1;
-    let region = MilitaryCell::at(point, 50).unwrap();
+    let region = w.world_military_cell_at(point, 50).unwrap();
     let local = region.local_at(point).unwrap().map(f64::from);
     w.occupy_military_reserve(
         "army_reserve",
@@ -181,7 +181,7 @@ fn generated_reserve_board_restores_and_invalidates_on_release() {
         assert_eq!(board.world_site_at(point).unwrap().building_parcel, None);
     }
     let point = w.place_coordinates("place:london").unwrap();
-    let cell = MilitaryCell::at(point, 5).unwrap();
+    let cell = w.world_military_cell_at(point, 5).unwrap();
     assert!(w.recruit_player_army(point, cell, 100).is_err());
     w.player = actor.into();
     let first = w.recruit_player_army(point, cell, 100).unwrap();
@@ -317,13 +317,24 @@ fn march_crosses_clipped_bands_and_date_line_one_cell_per_day() {
 fn canada_relief_requires_public_invasion_war_and_supplied_command() -> io::Result<()> {
     use crate::org_core::{Amendment, Percent};
     let mut w = WorldBootstrap::load()?.create("empire_of_japan")?;
-    let (london, uk, _, _) = CASES[0];
-    let (new_york, us, _, _) = CASES[2];
+    let uk = CASES[0].1;
+    let us = CASES[2].1;
     let guard = "army:canadian_relief";
     let enemy = "army:canadian_incursion";
     for owner in [uk, us] { wave5::settle_opening_fronts(&mut w, owner); }
-    w.recruit_army(guard, uk, london, 100, 5)?;
-    w.recruit_army(enemy, us, new_york, 100, 5)?;
+    // The full register may share a port's population pool across districts.
+    // Use only a home district with its own eligible civilian intake.
+    for (army, owner) in [(guard, uk), (enemy, us)] {
+        let place = w.administrative_opening.places.iter().find_map(|(place, &district)| {
+            if w.administration().get(district)?.controlling_government_org_id.as_deref() != Some(owner)
+                || w.imperial_district(district).is_some() || !w.registration_allows_recruitment(district)
+                || !strategic(w.world_military_cell_at(w.place_coordinates(place)?, 5)?) { return None; }
+            let (_, pool) = w.army_recruitment_site(place)?;
+            (w.army_volunteers(owner, district, pool, 100).ok()?.0 == 100).then(|| place.clone())
+        }).unwrap_or_else(|| panic!("no eligible home muster for {owner}, {} registered places",
+            w.administrative_opening.places.len()));
+        w.recruit_army(army, owner, &place, 100, 5)?;
+    }
     w.refresh_administrative_markets();
     let sites = w.army_sites()?;
     // This local order test starts with both recruited formations already
@@ -385,7 +396,7 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
         let mut w = b.create("empire_of_japan").unwrap();
         let enemy = CASES[(i + 1) % CASES.len()].1;
         let district = AdminId::from_pixel(id).unwrap();
-        let home = MilitaryCell::at(w.place_coordinates(place).unwrap(), scale).unwrap();
+        let home = w.world_military_cell_at(w.place_coordinates(place).unwrap(), scale).unwrap();
         let army = "army:first";
         assert!(w.recruit_army(army, enemy, place, 13, scale).is_err());
         assert!(w.recruit_army(army, owner, place, u64::MAX, scale).is_err());
@@ -583,7 +594,7 @@ fn tactical_2d_conserves_personnel_and_stores_and_writes_back_once() {
             o.maintenance_bp = 10_000;
         }
         let cell = w.armies()[attacker].cell;
-        let goal = MilitaryCell::at(w.place_coordinates(place).unwrap(), 1).unwrap();
+        let goal = w.world_military_cell_at(w.place_coordinates(place).unwrap(), 1).unwrap();
         super::super::battle::stage_previous_site_victories(&mut w, district, goal, owner);
         w.deploy_armies(attacker, Some(defender), cell, Some((goal, district))).unwrap();
         let pool = w.armies()[attacker].pool.clone();
@@ -857,7 +868,7 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
                 let bearing = f64::from(step) * std::f64::consts::TAU / 32.;
                 [point[0] + 0.45 * bearing.sin() / point[1].to_radians().cos(),
                  point[1] + 0.45 * bearing.cos()]
-            }).filter_map(|point| MilitaryCell::at(point, 5))
+            }).filter_map(|point| trained.world_military_cell_at(point, 5))
                 .find(|&cell| trained.land_march_point(cell).unwrap()
                     .is_some_and(|end| ground_distance_metres(point, end) > 35_000.
                         && trained.land_march_connected(point, end).unwrap()))
@@ -1131,7 +1142,7 @@ fn staff_fort_is_local_to_the_defender_and_does_not_grant_phantom_cover() {
     let (place, owner, id, scale) = CASES[2];
     let point = w.place_coordinates(place).unwrap();
     let district = AdminId::from_pixel(id).unwrap();
-    let objective = MilitaryCell::at(point, 1).unwrap();
+    let objective = w.world_military_cell_at(point, 1).unwrap();
     let attacker = "army:earlier";
     let defender = "army:later";
     w.recruit_army(attacker, owner, place, 113, scale).unwrap();
@@ -1200,7 +1211,7 @@ fn p75_registered_roster_is_the_only_strategic_source_for_parcel_damage() {
     let key = parcel.clone();
     let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap()
         .with_world_sites(move |point| BattleWorldSite {
-            admin_id: (MilitaryCell::at(point, 5) == Some(cell)).then_some(district),
+            admin_id: (MilitaryCell::at_with_topology(point, 5, cell.topology()) == Some(cell)).then_some(district),
             building_parcel: region.local_at(point).filter(|[px, pz]| {
                 (px - x).abs() < 10. && (1. ..10.).contains(&(pz - z))
             }).map(|_| key.clone()),

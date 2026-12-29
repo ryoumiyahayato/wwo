@@ -237,13 +237,13 @@ impl InitialWorld {
         lines.extend(self.subscription_detail(id));
         if let Some(eq) = self.enterprise_equity(raw) {
             for (key, share) in &eq.shares {
-                let holder = if key.starts_with("person:") { Principal::Person(key.clone()) }
-                    else if let Ok(k) = OrgId::new(key.as_str()) { Principal::Organization(k) } else { continue };
-                lines.push(format!("股权  {}   {:.2}%", self.principal_name(id, &holder), f64::from(*share) / 100.));
+                lines.push(format!("股权  {}   {:.2}%", self.council_shareholder_name(id, key), f64::from(*share) / 100.));
             }
         }
         if let Some(org) = self.organization(raw) {
-            if let Some(site) = &org.site { lines.push(format!("登记场所  {site}")); }
+            if org.site.is_some() {
+                lines.push(format!("登记地点  {}", self.place_name(&org.place)));
+            }
             if let Some(firm) = org.firm.as_deref() {
                 if row.kind() == Kind::Enterprise && row.status() == Status::Active {
                     let currency = self.organization_currency(raw);

@@ -19,6 +19,8 @@ use crate::{
 };
 use std::{collections::BTreeMap, io};
 
+mod holdings;
+
 impl InitialWorld {
     /// Already recognized dependent fiscal authorities keep their original
     /// identity. Only their internal charter is initialized, never a wallet,
@@ -521,7 +523,8 @@ impl InitialWorld {
 
     pub fn affiliation_summary(&self, organization: &str) -> Vec<String> {
         let Some(row) = self.org_registry.reporting_row(organization) else { return Vec::new() };
-        let name = |id: &OrgId| self.council_name(id);
+        if self.council_access(row.id()) < 75 { return Vec::new(); }
+        let name = |id: &OrgId| self.holding_party(id.as_str());
         let mut lines = Vec::new();
         if let Some(parent) = row.parent() {
             let a = row.affiliation().unwrap();
@@ -551,21 +554,14 @@ impl InitialWorld {
                 EnterpriseStatus::Administration => "司法接管中".into(),
                 EnterpriseStatus::Liquidating => "正在清算".into(),
                 EnterpriseStatus::Closed => "已停业清算".into(),
-                EnterpriseStatus::Acquired => self.private_credit().active_operator(&site.operator)
-                    .map(|id| format!("厂产接管方 {}", self.organization_display_name(id, false)))
-                    .unwrap_or_else(|| "接管方停业".into()),
+                EnterpriseStatus::Acquired => self.funded_site_base(&site.firm)
+                    .and_then(|plant| self.industrial_principal(plant))
+                    .map(|(id, _, _)| format!("厂产现经营方 {}", self.holding_party(&id)))
+                    .unwrap_or_else(|| "厂产暂无有效经营方".into()),
                 EnterpriseStatus::Operating => unreachable!(),
             });
-        } else if let Some(id) = self.proprietor(row) {
-            if let Some(owner) = self.org_registry.reporting_row(&id) {
-                lines.push(format!("产权方 {}", name(owner.id())));
-            }
-        } else if let Some(equity) = self.enterprises.equity.get(organization) {
-            let major = equity.shares.values().copied().max().unwrap_or(0);
-            lines.push(format!("股东 {} 名 · 最大持股 {:.2}%", equity.shares.len(), f64::from(major) / 100.));
-        } else if matches!(row.owner(), Owner::Person(_)) || self.organization(organization)
-            .is_some_and(|o| o.principal().is_some_and(|person| self.registered_site_owner(o, person))) {
-            lines.push("产权方 个人业主".into());
+        } else {
+            lines.extend(self.holding_title(row));
         }
         // Each relationship is read from its own registry, so a change in
         // employer, a trade agreement or an occupation cannot create a link.
@@ -574,12 +570,8 @@ impl InitialWorld {
                 self.organization_display_name(&unit.government, false),
                 if self.home_commands_army(unit) { "接受军令" } else { "独立指挥" }));
         } else if let Some(org) = self.organization(organization) {
-            if let Some(state) = self.administrative_opening.district_for_place(&org.place,
-                self.place_coordinates(&org.place)).and_then(|district| self.administration().get(district)) {
-                if let Some(government) = state.controlling_government_org_id.as_deref() {
-                    lines.push(format!("驻地管辖 {}{}", self.organization_display_name(government, false),
-                        if state.contested { "（争议中）" } else { "" }));
-                }
+            if let Some(district) = self.character_location_at(&org.place).admin_id {
+                lines.push(format!("驻地 · {}", self.holding_jurisdiction(district)));
             }
         }
         if let Some(chamber) = self.chamber(organization) {
@@ -590,11 +582,12 @@ impl InitialWorld {
             lines.push(format!("工会会员 {} 人 · 工作单位 {}", union.member_count(),
                 self.organization_display_name(&union.enterprise, false)));
         }
-        let mut children = self.org_registry.iter().filter(|o| o.parent() == Some(row.id()));
+        let mut children = self.org_registry.iter().filter(|o| o.parent() == Some(row.id())
+            && self.convened(o) && self.council_access(o.id()) > 0);
         let first: Vec<_> = children.by_ref().take(4).map(|o| name(o.id())).collect();
         let count = first.len() + children.count();
         if count > 0 {
-            lines.push(format!("直属下级 {count} 个 · {}{}", first.join("、"), if count > 4 { "等" } else { "" }));
+            lines.push(format!("可查直属下级 {count} 个 · {}{}", first.join("、"), if count > 4 { "等" } else { "" }));
         }
         lines
     }

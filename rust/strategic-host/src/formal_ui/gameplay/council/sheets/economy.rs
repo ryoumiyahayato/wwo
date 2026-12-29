@@ -4,6 +4,11 @@ impl Sheet {
     pub(super) fn assets(&mut self, w: &InitialWorld, id: &OrgId) {
         self.section("账本与产权");
         for line in w.council_assets(id) { self.text(line); }
+        let holdings = w.council_holding_details(id);
+        if !holdings.is_empty() {
+            self.section("资产、用地与经营关系");
+            for line in holdings { self.text(line); }
+        }
         if w.council_access(id) < 75 { return; }
         let view = match w.allocation_view(id.as_str()) {
             Ok(v) => v,
@@ -122,7 +127,8 @@ impl Sheet {
         self.section("隶属与实际控制");
         let access = w.council_access(id);
         if access < 75 {
-            self.fact("行政上级", row.parent().map_or_else(|| "无".into(), |p| w.council_name(p)));
+            self.fact("直属上级", row.parent().map_or_else(|| "无".into(), |p|
+                if w.council_access(p) > 0 { w.council_name(p) } else { "未公开".into() }));
             self.note("具体干预条件和义务仅供获准阅卷者查阅。");
             return;
         }
@@ -143,9 +149,13 @@ impl Sheet {
         for child in w.organization_registry().iter().filter(|org| org.parent() == Some(id) &&
             w.convened(org) && w.council_access(org.id()) > 0) {
             if !found { self.section("直属下级"); found = true; }
-            let pct = child.affiliation().map_or(0, |a| a.control.get());
-            self.button(format!("{}    ·    实控 {pct}%",w.council_name(child.id())),
-                Choice::Visit(child.id().clone()));
+            let mut label = w.council_name(child.id());
+            if w.council_access(child.id()) >= 75 {
+                if let Some(a) = child.affiliation() {
+                    label.push_str(&format!("    ·    {}    ·    实控 {}%", a.terms.basis.label(), a.control.get()));
+                }
+            }
+            self.button(label, Choice::Visit(child.id().clone()));
         }
     }
 }
