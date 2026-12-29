@@ -6,21 +6,14 @@ use super::*;
 pub(super) enum Need { Open, Covered, Absent }
 
 impl InitialWorld {
-    /// Check material, contractual and cash evidence before closing a
-    /// request. In particular a frozen machine order is not a failed bid.
+    /// Only a delivery against this request postpones the demand review.
+    /// Construction and equipment have their own contracts and slots. A
+    /// frozen machine order cannot keep an unrelated shift invoice alive.
     pub(super) fn active_supply_commitment(&self,id:&str,key:&str)->bool {
         if self.armies().get(id).is_some() {
             return self.in_transit_army_milli(id,key)>0;
         }
-        if matches!(key,"small_arms"|"ammunition") {return self.arms_inbound(id,key)>0;}
-        if !matches!(key,"production"|"upkeep"|"consumables") {return false;}
-        let Some(org)=self.organization(id) else {return false};
-        let Some(firm)=org.firm.as_deref() else {return false};
-        self.has_owned_equipment(id)
-            || self.production_method(firm).is_some_and(|m|m.retrofit().is_some())
-            || self.ledger.machine_holds().any(|(_,a,_)|Some(a)==org.account.as_deref())
-            || self.construction_records().any(|r|r.project.organization==id
-                && matches!(r.phase(),ConstructionPhase::Building|ConstructionPhase::Suspended))
+        matches!(key,"small_arms"|"ammunition") && self.arms_inbound(id,key)>0
     }
 
     pub(super) fn execution_need(&self,row:&Org,key:&str) -> Need {

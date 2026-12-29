@@ -368,6 +368,39 @@ impl InitialWorld {
 
 #[cfg(test)]
 #[test]
+fn idle_shift_releases_only_its_slot_while_machine_order_stays_frozen() -> io::Result<()> {
+    let data = crate::formal_bootstrap::WorldBootstrap::load()?;
+    let mut w = data.create("empire_of_japan")?;
+    w.clock.advance_minutes(56 * crate::formal_clock::MINUTES_PER_DAY)?;
+    let firm = "firm:carnegie_steel";
+    let plant = &w.enterprise_opening.industry[firm];
+    let org = plant.organization();
+    let account = plant.account();
+    let hold = format!("machine-order:56|{firm}|{}", w.credit_center(plant)?);
+    let before = w.allocation_view(&org)?.active;
+    if w.ledger.default_account(firm).unwrap().available == 0 {
+        let payer = w.ledger.cash_accounts().filter(|(_, role, _)| *role == "r1_cohort")
+            .max_by_key(|(_, _, cash)| *cash).unwrap().0.to_owned();
+        w.ledger.transfer("fixture:machine", &payer, &account, 1, w.clock.snapshot().total_minutes, "goods", firm)?;
+    }
+    w.ledger.reserve(&hold, &account, 1)?;
+    w.validate_machine_orders()?;
+    let reserved = w.ledger.default_account(firm).unwrap().reserved;
+    // Yesterday's unfilled request has no new completed shift to supply.
+    w.org_registry.allocation.start(&org, "consumables".into(), 55);
+    let serial = w.allocation_serial(&org, "consumables").unwrap();
+    assert_eq!(w.allocation_view(&org)?.active, before + 2);
+    w.advance_allocations()?;
+    assert_eq!(w.allocation_phase(&org, "consumables", serial), Some(AllocationPhase::Failed));
+    let view = w.allocation_view(&org)?;
+    assert_eq!(view.active, before + 1);
+    assert!(view.items.iter().any(|item| item.id == "equipment" && item.active));
+    assert_eq!(w.ledger.default_account(firm).unwrap().reserved, reserved);
+    w.validate_machine_orders()
+}
+
+#[cfg(test)]
+#[test]
 fn research_replacement_requires_room_after_downgrade() -> io::Result<()> {
     use crate::org_core::{Amendment, Percent};
     let data = crate::formal_bootstrap::WorldBootstrap::load()?;

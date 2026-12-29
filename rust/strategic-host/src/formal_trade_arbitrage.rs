@@ -3,6 +3,7 @@
 use super::logistics::{DenyReason, ShipmentPreview, ShipmentRequest, StandingRouteStatus};
 use super::{FreightLot, FreightState, InitialWorld, Ledger, Plan, TradePolicy, Traffic, TRANSPORT_ACCOUNT};
 use crate::{
+    formal_bootstrap::allocation::{AllocationBook, Claim, Priority},
     formal_bootstrap::bulk_trade::{InboundBook, uncovered},
     formal_bootstrap::market_party::{BackgroundPool, MarketFirm, OrgId},
     formal_ledger::PaymentLeg,
@@ -67,6 +68,79 @@ struct Order {
     profit: i64,
     premium: i64,
     funding: Funding,
+}
+
+// None denotes a fixed route, Some(desk) a resizable spot quote.
+type Offer = (Option<usize>, Order, String, Priority, i64);
+
+// The charter weights commodities, not route IDs. A shop cannot multiply
+// its share by registering the same good for several receiving markets.
+fn merchant_grants(book: &AllocationBook, org: &str, cash: i64,
+    quotes: &[(&str, i64, bool)]) -> Vec<i64> {
+    if !quotes.iter().any(|q| q.2) {
+        let claims = quotes.iter().map(|&(key,bill,_)| Claim::new(key,bill)).collect::<Vec<_>>();
+        return book.split(org,cash,&claims);
+    }
+    let mut totals = BTreeMap::<&str, i64>::new();
+    for &(item, bill, _) in quotes {
+        let total = totals.entry(item).or_default();
+        *total = total.saturating_add(bill);
+    }
+    let claims = totals.iter().map(|(&key,&bill)| Claim::new(key,bill)).collect::<Vec<_>>();
+    let shares = book.split(org,cash,&claims);
+    let mut room = totals.keys().copied().zip(shares).collect::<BTreeMap<_,_>>();
+    let mut grants = vec![0; quotes.len()];
+    let mut free = cash;
+    let mut indivisible = Vec::new();
+    for (i,&(key,bill,fixed)) in quotes.iter().enumerate() {
+        let share = room.get_mut(key).unwrap();
+        if fixed && bill > *share {
+            indivisible.push(i);
+            continue;
+        }
+        grants[i] = bill.min(*share);
+        *share -= grants[i];
+        free -= grants[i];
+    }
+    // Pool only unspent fractions. Never shrink a signed lot or borrow
+    // a flexible quote's award. Break equal residues by service age.
+    indivisible.sort_by(|&a,&b| {
+        let (x,px,_) = quotes[a];
+        let (y,py,_) = quotes[b];
+        book.priority(org,x).cmp(&book.priority(org,y))
+            .then_with(|| (i128::from(room[y])*i128::from(px)).cmp(&(i128::from(room[x])*i128::from(py))))
+            .then_with(|| book.last_served(org,x).cmp(&book.last_served(org,y)))
+    });
+    for tier in [Priority::First, Priority::Normal, Priority::Secondary] {
+        if free == 0 { break; }
+        for &i in &indivisible {
+            let (key,bill,_) = quotes[i];
+            if book.priority(org,key) == tier && bill <= free && room[key] > 0 {
+                grants[i] = bill;
+                free -= bill;
+                room.insert(key,0);
+            }
+        }
+        if free == 0 { break; }
+        let open = quotes.iter().enumerate().map(|(i,&(key,bill,fixed))| {
+            let available = if fixed || book.priority(org,key) != tier {0} else {bill-grants[i]};
+            Claim::new(key,bill).offered(available)
+        }).collect::<Vec<_>>();
+        for (g,extra) in grants.iter_mut().zip(book.split(org,free,&open)) {
+            *g += extra;
+            free -= extra;
+        }
+        // An unusable residue from a higher tier may now cover an exact
+        // order whose original grant was zero. Skip closed channels.
+        for &i in &indivisible {
+            let (key,bill,_) = quotes[i];
+            if grants[i] == 0 && bill <= free && book.priority(org,key) == tier && !book.stopped(org,key) {
+                grants[i] = bill;
+                free -= bill;
+            }
+        }
+    }
+    grants
 }
 
 impl Order {
@@ -440,11 +514,11 @@ impl InitialWorld {
             Some(Terminal { station, agent, import_credit_bp, market })
         }).collect::<Vec<_>>();
         if self.macro_economy.stock_revision() != before_retry { book = self.inbound_book(); }
-        // Merchant weekly instructions use the very same aggregate book as the
-        // following spot auction. Manual instructions retain their original phase.
+        // Protect the cash and slots of due fixed instructions in the spot
+        // auction too. Player renewals still settle after the spot auction.
         let mut shared = Some(book);
         self.review_repeat_trade(self.clock.current_day(), &mut shared);
-        let mut scheduled=self.autonomous_route_offers(&mut shared);
+        let mut scheduled=self.standing_offers(&mut shared,true);
         let mut route_grants=BTreeMap::new();
         let book = shared.expect("provided inbound book");
         let incoming = book.all;
@@ -481,20 +555,29 @@ impl InitialWorld {
                 continue;
             }
             let org = owner.party.org.as_str();
-            let mut slots = self.allocation_room_for(org,Some(active.get(&owner.party.firm).copied().unwrap_or(0)));
+            let slots = self.allocation_room_for(org,Some(active.get(&owner.party.firm).copied().unwrap_or(0)));
             let mut lines = Vec::new();
+            let mut supplies = BTreeMap::new();
             let principal = self.administrative_opening.station_district(self.transport.network(), &owner.place)
                 .and_then(|d| self.imperial_district(d))
                 .filter(|(subject,parent)| self.fiscal_affiliation(subject,parent).is_some_and(|a| a.control.get()>0))
                 .map(|(_, p)| p.organization.clone());
             for good in &owner.goods {
                 if slots == 0 && !self.org_registry.allocation.pending(org,&format!("trade:{good}")) { continue; }
-                if let Some(order)=scheduled.get_mut(org).and_then(|orders|orders.remove(good)) {
+                let mut reserved = Vec::new();
+                if let Some(orders)=scheduled.get_mut(org).and_then(|orders|orders.remove(good)) {
                     let key=format!("trade:{good}");
                     let priority=self.org_registry.allocation.priority(org,&key);
-                    let bill=order.landed()?;
-                    lines.push((None,order,key,priority,bill));
-                    continue;
+                    let mut weekly = false;
+                    for order in orders {
+                        let bill=order.landed()?;
+                        weekly |= order.terms.standing_route.is_some_and(|id| self.freight.standing[&id].merchant_misses.is_some());
+                        reserved.push(order.funding.customer.stock.clone());
+                        lines.push((None,order,key.clone(),priority,bill));
+                    }
+                    // A weekly route is this merchant's autonomous choice.
+                    // A player's fixed route still allows a different market.
+                    if weekly { continue; }
                 }
                 let Some(supply) = self.merchant_supply(owner, good, held(owner,good), &incoming, &soon) else { continue };
                 // Preferences rank already feasible paid offers. They never create a bid,
@@ -507,6 +590,7 @@ impl InitialWorld {
                 let mut destination: Option<(usize, Order)> = None;
                 for (desk, carrier) in terminals.iter().enumerate() {
                     if owner.station == carrier.station || carrier.agent.as_ref() == Some(&owner.party.account) { continue; }
+                    if reserved.contains(&carrier.market.stock) { continue; }
                     if let Some(order) = self.arbitrage_offer_with_room(owner, carrier, good, &supply, cash, &policy, &incoming, &soon, None) {
                         let priority = colonial_material && metro[desk].as_ref() == principal.as_ref()
                             && self.macro_economy.domestic_supply_shortfall(&carrier.market.stock, good) > 0.;
@@ -521,37 +605,57 @@ impl InitialWorld {
                     let key = format!("trade:{good}");
                     let priority = self.org_registry.allocation.priority(org,&key);
                     let bill = order.landed()?;
+                    supplies.insert(good.as_str(),supply);
                     lines.push((Some(desk),order,key,priority,bill));
                 }
             }
-            // A start already owns its slot. Rotate the remaining slots
-            // among equal priorities before breaking ties by return.
-            let book=&self.org_registry.allocation;
-            let rank=|key:&str|(!book.pending(org,key),book.last_served(org,key));
-            lines.sort_by(|a, b| a.3.cmp(&b.3).then_with(||rank(&a.2).cmp(&rank(&b.2)))
-                .then_with(|| b.1.earnings_cmp(&a.1)));
-            lines.retain(|(_,_,key,_,_)| {
-                if self.org_registry.allocation.pending(org,key) { return true; }
-                if slots == 0 { return false; }
-                slots -= 1;
-                true
-            });
-            if lines.first().is_some_and(|(_,o,..)|o.funding.capital>0) { lines.truncate(1); }
-            let claims:Vec<_> = lines.iter().map(|(_,_,key,_,bill)|crate::formal_bootstrap::allocation::Claim::new(key,*bill)).collect();
-            let grants = self.org_registry.allocation.split(org,cash,&claims);
-            for ((desk, mut order, key, _, bill), grant) in lines.into_iter().zip(grants) {
-                self.org_registry.allocation.observe(org,&key,self.clock.current_day(),bill,0,"分");
+            let mut grants = self.allocate_merchant_offers(org,slots,cash,&mut lines);
+            // A reduced spot bid may no longer cover a single profitable
+            // unit plus the fare. Remove one infeasible bid at a time, in
+            // reverse rank, so two small grants can still fund one order.
+            // Keep the selected destination and the original supply quote.
+            let mut resized: Vec<Option<(i64,Order)>> = (0..lines.len()).map(|_| None).collect();
+            loop {
+                let mut rejected = None;
+                for (i,(desk,order,_,_,bill)) in lines.iter().enumerate().rev() {
+                    let Some(desk) = *desk else { continue };
+                    let grant = grants[i];
+                    if grant == 0 || grant >= *bill || resized[i].as_ref().is_some_and(|q|q.0==grant) {continue;}
+                    let reduced = if grant <= 1 { None } else {
+                        self.arbitrage_offer_with_room(owner,&terminals[desk],&order.good,
+                            &supplies[order.good.as_str()],grant,&policy,&incoming,&soon,None)
+                    };
+                    if let Some(smaller) = reduced {
+                        if smaller.landed()? <= grant {
+                            resized[i] = Some((grant,smaller));
+                            continue;
+                        }
+                    }
+                    rejected = Some(i);
+                    break;
+                }
+                let Some(i) = rejected else { break };
+                let (_,_,key,_,bill) = lines.remove(i);
+                resized.remove(i);
+                self.org_registry.allocation.observe_routes(org,&key,self.clock.current_day(),bill);
+                let quotes = lines.iter().map(|(desk,_,key,_,bill)|
+                    (key.as_str(),*bill,desk.is_none())).collect::<Vec<_>>();
+                grants = merchant_grants(&self.org_registry.allocation,org,cash,&quotes);
+            }
+            for (((desk, mut order, key, _, bill), grant),reduced) in lines.into_iter().zip(grants).zip(resized) {
                 let Some(desk)=desk else {
-                    if let Some(route)=order.terms.standing_route {route_grants.insert(route,grant);}
+                    if let Some(route)=order.terms.standing_route {
+                        if self.freight.standing[&route].merchant_misses.is_some() {
+                            self.org_registry.allocation.observe_routes(org,&key,self.clock.current_day(),bill);
+                            route_grants.insert(route,grant);
+                        }
+                    }
                     continue;
                 };
+                self.org_registry.allocation.observe_routes(org,&key,self.clock.current_day(),bill);
                 if grant <= 1 { continue; }
                 if grant < bill {
-                    let Some(supply) = self.merchant_supply(owner,&order.good,held(owner,&order.good),&incoming,&soon) else { continue };
-                    let Some(smaller) = self.arbitrage_offer_with_room(owner,&terminals[desk],&order.good,&supply,
-                        grant,&policy,&incoming,&soon,None) else { continue };
-                    if smaller.landed()? > grant { continue; }
-                    order = smaller;
+                    order = reduced.expect("affordable resized bid").1;
                 }
                 proposed.push((shop, desk, order));
             }
@@ -560,7 +664,7 @@ impl InitialWorld {
         // balance. Requote weekly lots first, then tighten spot bids against
         // their actual stock withdrawals, transport slots and destination holds.
         let mut shared=Some(InboundBook{all:incoming,soon});
-        self.execute_route_group(Some(&route_grants),&mut shared)?;
+        self.execute_route_group(true,&route_grants,&mut shared)?;
         let InboundBook{all:mut incoming,mut soon}=shared.expect("shared receiving book");
         let day = self.clock.current_day();
         let mut wallets = Needs::new();
@@ -616,7 +720,7 @@ impl InitialWorld {
             let quantity = order.quantity as f64 / 1000.;
             let paid = order.landed()?;
             if self.book_arbitrage(owner, order)? {
-                self.org_registry.allocation.record_payment(owner.party.org.as_str(),&format!("trade:{name}"),day,paid);
+                self.org_registry.allocation.paid_route(owner.party.org.as_str(),&format!("trade:{name}"),day,paid);
                 #[cfg(test)]
                 dispatched.insert(name.clone());
                 if arrives_soon { *soon.entry((center.clone(), name.clone())).or_default() += quantity; }
@@ -1230,41 +1334,104 @@ impl InitialWorld {
         }
     }
 
-    pub(in crate::formal_bootstrap) fn settle_standing_routes(&mut self) -> io::Result<()> {
-        self.execute_route_group(None, &mut None)
+    fn allocate_merchant_offers(&self, org: &str, mut slots: usize, cash: i64,
+        lines: &mut Vec<Offer>) -> Vec<i64> {
+        let book = &self.org_registry.allocation;
+        let rank = |key:&str| (!book.pending(org,key),book.last_served(org,key));
+        let latest = |o:&Order| o.terms.standing_route.and_then(|r| self.freight.standing.get(&r)?.latest_lot);
+        lines.sort_by(|a,b| a.3.cmp(&b.3).then_with(|| rank(&a.2).cmp(&rank(&b.2)))
+            .then_with(|| a.0.is_some().cmp(&b.0.is_some()))
+            .then_with(|| latest(&a.1).cmp(&latest(&b.1)))
+            .then_with(|| b.1.earnings_cmp(&a.1)));
+        // One explicit start can cover one shipment, not all destinations.
+        let mut claimed = std::collections::BTreeSet::new();
+        lines.retain(|(_,_,key,_,_)| {
+            if book.pending(org,key) && claimed.insert(key.clone()) { return true; }
+            if slots == 0 { return false; }
+            slots -= 1;
+            true
+        });
+        if lines.first().is_some_and(|(_,o,..)| o.funding.capital>0) { lines.truncate(1); }
+        let quotes = lines.iter().map(|(desk,_,key,_,bill)| (key.as_str(),*bill,desk.is_none())).collect::<Vec<_>>();
+        merchant_grants(book,org,cash,&quotes)
     }
 
-    fn autonomous_route_offers(&mut self,inbound:&mut Option<InboundBook>)->BTreeMap<String,BTreeMap<String,Order>> {
+    pub(in crate::formal_bootstrap) fn settle_standing_routes(&mut self) -> io::Result<()> {
+        let mut inbound = None;
+        let mut grants = BTreeMap::new();
+        // Reprice after the auction. Lost stock, carrier space or funded
+        // demand no longer participates in this shop's remaining allocation.
+        for (org,goods) in self.standing_offers(&mut inbound,false) {
+            let mut lines = Vec::new();
+            for (good,orders) in goods {
+                let key = format!("trade:{good}");
+                let priority = self.org_registry.allocation.priority(&org,&key);
+                for order in orders {
+                    let bill = order.landed()?;
+                    lines.push((None,order,key.clone(),priority,bill));
+                }
+            }
+            let Some(cash) = self.organization(&org).and_then(|o|o.firm.as_deref())
+                .and_then(|firm|self.ledger.default_account(firm)).map(|a|a.available) else {continue};
+            let amounts = self.allocate_merchant_offers(&org,self.allocation_room(&org),cash,&mut lines);
+            for ((_,order,key,_,bill),grant) in lines.into_iter().zip(amounts) {
+                self.org_registry.allocation.observe_routes(&org,&key,self.clock.current_day(),bill);
+                if let Some(route) = order.terms.standing_route { grants.insert(route,grant); }
+            }
+        }
+        self.execute_route_group(false,&grants,&mut inbound)
+    }
+
+    fn standing_offers(&mut self,inbound:&mut Option<InboundBook>, include_weekly:bool)
+        ->BTreeMap<String,BTreeMap<String,Vec<Order>>> {
         let day=self.clock.current_day();
-        let mut orders=BTreeMap::<String,BTreeMap<String,Order>>::new();
+        let mut orders=BTreeMap::<String,BTreeMap<String,Vec<Order>>>::new();
         if self.freight.standing.is_empty() {return orders;}
-        let pending=self.pending_ocean_bills();
-        let due=self.freight.standing.values().filter(|r|r.merchant_misses.is_some() && !r.manually_paused
-            && r.last_attempt_day<day && review_day(r.owner.as_str(),day) && r.owner.as_str()==r.request.organization
-            && !r.latest_lot.is_some_and(|id|pending.contains(&id) || self.freight.lots.get(&id)
-                .is_some_and(|lot|!matches!(lot.state,FreightState::Sold{..}))))
-            .map(|r|(r.id,r.request.clone())).collect::<Vec<_>>();
-        for (route,request) in due {
-            if self.organization(&request.organization).and_then(|o|self.merchant_operator(o))
-                .is_none_or(|p|p==self.player) || self.org_can_manage_standing_route(&request.organization,&self.player) {
+        let pending=if include_weekly {self.pending_ocean_bills()} else {Default::default()};
+        let due=self.freight.standing.values().filter(|r| !r.manually_paused && r.last_attempt_day<day
+            && r.owner.as_str()==r.request.organization && self.org_registry.live(r.owner.org_id()).is_ok()
+            && (r.merchant_misses.is_none() || include_weekly && review_day(r.owner.as_str(),day)
+                && !r.latest_lot.is_some_and(|id|pending.contains(&id) || self.freight.lots.get(&id)
+                    .is_some_and(|lot|!matches!(lot.state,FreightState::Sold{..})))))
+            .map(|r|(r.id,r.request.clone(),r.merchant_misses.is_some())).collect::<Vec<_>>();
+        for (route,request,weekly) in due {
+            if weekly && (self.organization(&request.organization).and_then(|o|self.merchant_operator(o))
+                .is_none_or(|p|p==self.player) || self.org_can_manage_standing_route(&request.organization,&self.player)) {
                 continue;
             }
+            // A recurring quantity is not an exclusive forward sale. Price
+            // against residual demand at this destination, including prior
+            // contracts and the shop's stock outside the inbound book.
             let Ok((_,mut order,_))=self.quote_org_standing_order(&request,inbound) else {continue;};
-            let shop=orders.entry(request.organization).or_default();
-            if shop.get(&request.good).is_some_and(|other|!order.better_destination(other)) {continue;}
+            let group=orders.entry(request.organization).or_default().entry(request.good).or_default();
+            if weekly {
+                if let Some(other)=group.iter_mut().find(|o|o.terms.standing_route
+                    .is_some_and(|id|self.freight.standing[&id].merchant_misses.is_some())) {
+                    if order.better_destination(other) {
+                        order.terms.standing_route=Some(route);
+                        *other=order;
+                    }
+                    continue;
+                }
+            }
             order.terms.standing_route=Some(route);
-            shop.insert(request.good,order);
+            group.push(order);
         }
         orders
     }
 
-    fn execute_route_group(&mut self, grants:Option<&BTreeMap<u64,i64>>, inbound: &mut Option<InboundBook>) -> io::Result<()> {
-        let autonomous=grants.is_some();
+    fn execute_route_group(&mut self, autonomous:bool, grants:&BTreeMap<u64,i64>, inbound: &mut Option<InboundBook>) -> io::Result<()> {
         let day = self.clock.current_day();
         let pending = if autonomous { self.pending_ocean_bills() } else { Default::default() };
-        let due = self.freight.standing.values().filter(|r| !r.manually_paused && r.last_attempt_day < day
+        let mut due = self.freight.standing.values().filter(|r| !r.manually_paused && r.last_attempt_day < day
             && r.merchant_misses.is_some() == autonomous && (!autonomous || review_day(r.owner.as_str(), day)))
             .map(|r| (r.id, r.owner.clone(), r.request.clone(), r.latest_lot)).collect::<Vec<_>>();
+        due.sort_by_key(|(id,_,request,previous)| {
+            let key = format!("trade:{}",request.good);
+            let book = &self.org_registry.allocation;
+            (grants.get(id).copied().unwrap_or(0)==0, book.priority(&request.organization,&key),
+                book.last_served(&request.organization,&key), *previous)
+        });
         for (id, registered_owner, request, previous) in due {
             // No second purchase against an undelivered, interrupted or unpaid
             // contract, even when it falls outside the near-arrival horizon.
@@ -1283,7 +1450,7 @@ impl InitialWorld {
             let mut deferred=false;
             let outcome = match quote {
                 Err(reason) => Err(reason),
-                Ok((_,ref order,_)) if autonomous && order.landed()? > grants.and_then(|g|g.get(&id)).copied().unwrap_or(0)=>{
+                Ok((_,ref order,_)) if order.landed()? > grants.get(&id).copied().unwrap_or(0)=>{
                     deferred=true;
                     Err(DenyReason::NoCash)
                 }
@@ -1296,10 +1463,8 @@ impl InitialWorld {
                     let units = order.quantity as f64 / 1000.;
                     let soon = order.plan.arrival_minute() <= self.spot_cutoff();
                     self.book_consignment(&owner, order)?.ok_or(DenyReason::NoFundedDemand).map(|lot| {
-                        if autonomous {
-                            self.org_registry.allocation.record_payment(&request.organization,
-                                &format!("trade:{}",request.good),day,bill);
-                        }
+                        self.org_registry.allocation.paid_route(&request.organization,
+                            &format!("trade:{}",request.good),day,bill);
                         let book = inbound.as_mut().expect("quoted standing order has a receiving book");
                         if soon { *book.soon.entry(key.clone()).or_default() += units; }
                         *book.all.entry(key).or_default() += units;
@@ -1932,6 +2097,76 @@ mod tests {
         assert_eq!(w.freight.standing[&id], dispatched);
         w.settle_standing_routes().unwrap();
         assert_eq!(w.freight.lots.len(), 1);
+    }
+
+    #[test]
+    fn allocation_standing_routes_share_one_charter_weight_across_destinations() -> io::Result<()> {
+        use crate::formal_bootstrap::allocation::AllocationChange;
+        let mut w = WorldBootstrap::load()?.create("british_isles_1900")?;
+        let oil = "trade:kerosene";
+        let paper = "trade:paper";
+        let bids = [(oil,30,true),(oil,30,true),(paper,120,false)];
+        assert_eq!(merchant_grants(&w.org_registry.allocation,SHOP,90,&bids), [30,0,60]);
+        w.apply_allocation(SHOP,AllocationChange::Share(oil.into(),Some(1)))?;
+        // Each commodity receives 45. The second exact lot cannot take
+        // paper's share. Its unused 15 returns to the flexible bid.
+        assert_eq!(merchant_grants(&w.org_registry.allocation,SHOP,90,&bids), [30,0,60]);
+        assert_eq!(merchant_grants(&w.org_registry.allocation,SHOP,120,&bids), [30,30,60]);
+        w.apply_allocation(SHOP,AllocationChange::Share(oil.into(),Some(3)))?;
+        assert_eq!(merchant_grants(&w.org_registry.allocation,SHOP,80,&bids), [30,30,20]);
+        let fixed = [(paper,50,true),(oil,50,true)];
+        assert_eq!(merchant_grants(&w.org_registry.allocation,SHOP,50,&fixed), [0,50]);
+        w.apply_player_allocation(SHOP,AllocationChange::Priority(paper.into(),Priority::First))?;
+        assert_eq!(merchant_grants(&w.org_registry.allocation,SHOP,50,&fixed), [50,0]);
+        let residual = [(paper,60,true),(paper,60,true),(oil,40,true)];
+        assert_eq!(merchant_grants(&w.org_registry.allocation,SHOP,100,&residual), [60,0,40]);
+        Ok(())
+    }
+
+    #[test]
+    fn allocation_due_routes_respect_priority_and_frozen_cash_before_dispatch() -> io::Result<()> {
+        use crate::formal_bootstrap::allocation::AllocationChange;
+        let bootstrap = WorldBootstrap::load()?;
+        let mut w = manual_london_market(&bootstrap, wwo_character_core::Education::ReadingLessons);
+        let actor = w.player.clone();
+        let mut first = standing_request();
+        first.good = "paper".into();
+        for (place, stock, price) in [(FROM,100_000.,120.25),(TO,0.,800.)] {
+            let market = center(&w,place);
+            w.macro_economy.set_test_local_inventory(&market,&first.good,stock);
+            let node = w.macro_economy.local.get_mut(&market).unwrap();
+            let row = node.goods.get_mut(&first.good).unwrap();
+            row.set_price(price);
+            row.demanded = 10.;
+            node.input_orders.insert(first.good.clone(),10.);
+        }
+        publish_and_wait(&mut w,TO);
+        let landed = |w:&mut InitialWorld, request:&ShipmentRequest| {
+            w.standing_order_quote(&actor,request,&mut None).unwrap().1.landed().unwrap()
+        };
+        let paper = landed(&mut w,&first);
+        let oil = landed(&mut w,&standing_request());
+        let low = w.add_standing_route(&actor,first).unwrap();
+        let high = w.add_standing_route(&actor,standing_request()).unwrap();
+        w.apply_player_allocation(SHOP,AllocationChange::Priority("trade:paper".into(),Priority::Secondary))?;
+        w.apply_player_allocation(SHOP,AllocationChange::Priority("trade:kerosene".into(),Priority::First))?;
+        let account = w.ledger.default_account(OWNER).unwrap();
+        let reserve = account.available - paper.max(oil);
+        let account = account.account_id.to_owned();
+        assert!(reserve > 0);
+        w.ledger.reserve("test:unrelated",&account,reserve)?;
+        let before = cash(&w,OWNER);
+        for id in [low,high] { w.freight.standing.get_mut(&id).unwrap().last_attempt_day -= 1; }
+        w.settle_standing_routes()?;
+        assert!(w.freight.standing[&low].latest_lot.is_none());
+        let id = w.freight.standing[&high].latest_lot.unwrap();
+        assert_eq!(w.freight.lots[&id].quantity_milli,1000);
+        assert_eq!(cash(&w,OWNER),before-oil);
+        assert_eq!(w.ledger.default_account(OWNER).unwrap().available,paper.max(oil)-oil);
+        assert_eq!(w.org_registry.allocation.last_served(SHOP,"trade:kerosene"),Some(w.clock.current_day()));
+        w.validate_freight()?;
+        w.validate_allocations()?;
+        Ok(())
     }
 
     #[test]

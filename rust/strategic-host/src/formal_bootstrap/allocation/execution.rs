@@ -3,6 +3,22 @@ use super::demand::Need;
 use super::super::{ai::REVIEW_DAYS, freight::FreightState,
     organization_registration::{OrganizationGoodsUse, lifecycle::CivicState}};
 
+impl AllocationBook {
+    // Weekly and player-authored renewals settle in separate passes. The
+    // second pass adds only its own quotes and invoices to today's account.
+    pub(in crate::formal_bootstrap) fn observe_routes(&mut self, org:&str, key:&str, day:i64, bill:i64) {
+        let (gap,paid) = self.policy(org,key).and_then(|p|p.last.as_ref()).filter(|q|q.day==day)
+            .map_or((0,0), |q|(q.gap,q.spent));
+        self.observe(org,key,day,gap.saturating_add(bill),paid,"分");
+    }
+
+    pub(in crate::formal_bootstrap) fn paid_route(&mut self, org:&str, key:&str, day:i64, bill:i64) {
+        let paid = self.policy(org,key).and_then(|p|p.last.as_ref()).filter(|q|q.day==day)
+            .map_or(0, |q|q.spent);
+        self.record_payment(org,key,day,paid.saturating_add(bill));
+    }
+}
+
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn allocation_serial(&self, org:&str, item:&str) -> Option<u64> {
         self.org_registry.allocation.policy(org,item).map(|p|p.serial).filter(|s| *s!=0)
