@@ -1,25 +1,29 @@
 use super::*;
 use wwo_map_lab::formal_bootstrap::{navy::{LandingStatus, NavalStation}, organization_diplomacy::Conflict};
 
-pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld, grid: bool) {
-    tabs(list, state, Panel::Forces, &["陆军军团", "海军舰队", "跨海行动"]);
+pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld, grid: bool, en: bool) {
+    tabs(list, state, Panel::Forces, if en { &["Armies", "Naval fleets", "Amphibious operations"] }
+        else { &["陆军军团", "海军舰队", "跨海行动"] });
     match state.tabs[Panel::Forces.index()] {
-        1 => navy(list, state, w),
-        2 => landings(list, w),
-        _ => super::army::draw(list, state, map, w, grid),
+        1 => navy(list, state, w, en),
+        2 => landings(list, w, en),
+        _ => super::army::draw(list, state, map, w, grid, en),
     }
 }
 
-fn navy(list: &mut List, state: &State, w: &InitialWorld) {
+fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
     let selected = state.selected[Panel::Forces.index()].as_deref();
     let Some((id, fleet)) = selected.and_then(|id| w.naval_fleets().get(id).filter(|f| w.player_commands_government(&f.government)).map(|f| (id, f))) else {
-        list.heading("可指挥舰队");
+        list.heading(if en { "Fleets under my command" } else { "可指挥舰队" });
         let mut count = 0;
         for (i, (id, fleet)) in w.naval_fleets().iter().enumerate().filter(|(_, (_, f))| w.player_commands_government(&f.government)) {
-            offer(list, state, format!("舰队 {} · 母港 {}", i + 1, port_name(w, &fleet.home_port_id)), "", Request::Select(Panel::Forces, id.clone()), false);
+            let home = localized_port(w, &fleet.home_port_id, en);
+            let label = if en { format!("Fleet {} · Home port {home}", i + 1) }
+                else { format!("舰队 {} · 母港 {home}", i + 1) };
+            offer(list, state, label, "", Request::Select(Panel::Forces, id.clone()), false);
             count += 1;
         }
-        if count == 0 { list.note("当前人物没有可指挥的舰队"); }
+        if count == 0 { list.note(if en { "No fleets under this character's command." } else { "当前人物没有可指挥的舰队" }); }
         return;
     };
     match state.picker {
@@ -77,19 +81,27 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
         }
         _ => (),
     }
-    let home = port_name(w, &fleet.home_port_id);
+    let home = localized_port(w, &fleet.home_port_id, en);
     // Use the same unfiltered ordinal as the visible list above. The
     // selected fleet has already passed the command permission check.
     list.fleet_heading = w.naval_fleets().keys().position(|key|key==id)
         .map(|index|(index+1,home.to_owned()));
-    list.heading(format!("{}舰队 · 母港 {}", org_name(w, &fleet.government), home));
+    let government = w.organization_display_name(&fleet.government, en);
+    list.heading(if en { format!("{government} fleet · Home port {home}") }
+        else { format!("{government}舰队 · 母港 {home}") });
     list.text(match &fleet.station {
-        NavalStation::Port(p) => format!("驻港 {}", port_name(w, p)),
+        NavalStation::Port(p) => format!("{} {}", if en { "In port at" } else { "驻港" }, localized_port(w, p, en)),
+        NavalStation::Sea { zone, .. } if en => w.naval_zone_position(zone)
+            .map(|[lon, lat]| format!("Patrolling {:.0}°{} {:.0}°{}", lat.abs(), if lat < 0. {"S"} else {"N"},
+                lon.abs(), if lon < 0. {"W"} else {"E"}))
+            .unwrap_or_else(|| "Patrolling a registered sea zone".into()),
         NavalStation::Sea { zone, .. } => format!("巡弋 {}", sea_name(w, zone)),
     });
-    list.text(format!("战列舰 {} · 巡洋舰 {} · 护航舰 {} · 运输舰 {}", fleet.ships.battleships, fleet.ships.cruisers, fleet.ships.escorts, fleet.ships.transports));
-    progress(list, format!("完好度 {:.1}%", fleet.integrity_bp as f32 / 100.), fleet.integrity_bp);
-    progress(list, format!("战备度 {:.1}%", fleet.readiness_bp as f32 / 100.), fleet.readiness_bp);
+    let ships=&fleet.ships;
+    list.text(if en { format!("Battleships {} · Cruisers {} · Escorts {} · Transports {}", ships.battleships, ships.cruisers, ships.escorts, ships.transports) }
+        else { format!("战列舰 {} · 巡洋舰 {} · 护航舰 {} · 运输舰 {}", ships.battleships, ships.cruisers, ships.escorts, ships.transports) });
+    progress(list, format!("{} {:.1}%", if en {"Integrity"} else {"完好度"}, fleet.integrity_bp as f32 / 100.), fleet.integrity_bp);
+    progress(list, format!("{} {:.1}%", if en {"Readiness"} else {"战备度"}, fleet.readiness_bp as f32 / 100.), fleet.readiness_bp);
     let ready = fleet.voyage.is_none() && !fleet.repairing && fleet.embarked_army.is_none();
     back(list, Control::Tab(Panel::Forces, 1));
     if ready {
@@ -107,30 +119,53 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld) {
     if let Some(target) = &fleet.blockade_target {
         offer(list, state, format!("解除对{}的封锁", org_name(w, target)), "", Request::Blockade(id.into(), None), false);
     } else { button(list, "设定海区／海峡封锁", Control::Picker(Picker::Blockade)); }
-    list.text(format!("燃煤 {:.3} 单位 · 运输容量 {} 人", fleet.fuel_milli as f64 / 1000., fleet.ships.transport_capacity()));
-    if let Some(voyage) = &fleet.voyage { list.note(format!("航行中 · 预计 {} 抵达", super::super::pages::instant(voyage.arrival_day * 1440))); }
+    let coal = fleet.fuel_milli as f64 / 1000.;
+    let capacity = fleet.ships.transport_capacity();
+    list.text(if en { format!("Coal {coal:.3} units · Capacity {capacity} people") }
+        else { format!("燃煤 {coal:.3} 单位 · 运输容量 {capacity} 人") });
+    if let Some(voyage) = &fleet.voyage {
+        let eta = super::super::pages::instant(voyage.arrival_day * 1440);
+        list.note(if en { format!("Under way · ETA {eta}") } else { format!("航行中 · 预计 {eta} 抵达") });
+    }
     if ready && (!matches!(fleet.station, NavalStation::Port(_)) || fleet.ships.transports == 0) {
         list.disabled("跨海登陆", "须驻港且拥有运输舰");
     }
 }
 
-fn landings(list: &mut List, w: &InitialWorld) {
+fn landings(list: &mut List, w: &InitialWorld, en: bool) {
     let rows = w.amphibious_landings().values().filter(|r| w.player_commands_government(&r.government));
     let mut count = 0;
     for r in rows {
-        list.heading(format!("从{}出发的登陆行动", port_name(w, &r.origin_port_id)));
-        list.text(match r.status { LandingStatus::Sailing => "海上航渡", LandingStatus::Assault => "正在登陆作战", LandingStatus::Withdrawing => "撤回海上",
-            LandingStatus::Landed => "已建立登陆场", LandingStatus::Repelled => "进攻被击退", LandingStatus::Intercepted => "海上遭到拦截",
-            LandingStatus::Captured => "部队被俘", LandingStatus::Interned => "部队被扣留" });
-        list.text(format!("人员损失 {} · 运输损失 {} · 剩余补给 {} 人日", r.personnel_losses, r.transport_losses, r.provisions));
+        let origin = localized_port(w, &r.origin_port_id, en);
+        if en {
+            list.heading(format!("Landing operation from {origin}"));
+            list.text(match r.status {
+                LandingStatus::Sailing => "At sea", LandingStatus::Assault => "Landing assault",
+                LandingStatus::Withdrawing => "Withdrawing to sea", LandingStatus::Landed => "Beachhead established",
+                LandingStatus::Repelled => "Assault repelled", LandingStatus::Intercepted => "Intercepted at sea",
+                LandingStatus::Captured => "Troops captured", LandingStatus::Interned => "Troops interned",
+            });
+            list.text(format!("Personnel lost {} · Transport losses {} · Supplies left {} person-days",
+                r.personnel_losses, r.transport_losses, r.provisions));
+        } else {
+            list.heading(format!("从{origin}出发的登陆行动"));
+            list.text(match r.status { LandingStatus::Sailing => "海上航渡", LandingStatus::Assault => "正在登陆作战", LandingStatus::Withdrawing => "撤回海上",
+                LandingStatus::Landed => "已建立登陆场", LandingStatus::Repelled => "进攻被击退", LandingStatus::Intercepted => "海上遭到拦截",
+                LandingStatus::Captured => "部队被俘", LandingStatus::Interned => "部队被扣留" });
+            list.text(format!("人员损失 {} · 运输损失 {} · 剩余补给 {} 人日", r.personnel_losses, r.transport_losses, r.provisions));
+        }
         count += 1;
     }
-    if count == 0 { list.note("当前没有跨海行动。可在海军舰队页选择驻港运输舰队与军团。"); }
+    if count == 0 { list.note(if en { "No amphibious operations. Select a transport fleet in port and an army under Naval fleets." }
+        else { "当前没有跨海行动。可在海军舰队页选择驻港运输舰队与军团。" }); }
 }
 
 fn port_name(w: &InitialWorld, id: &str) -> String {
+    localized_port(w, id, false)
+}
+fn localized_port(w: &InitialWorld, id: &str, en: bool) -> String {
     let original = w.naval_port_choices().ok().and_then(|mut ports| ports.find(|(key, _, _)| *key == id).map(|(_, name, _)| name)).unwrap_or("");
-    names::entity_or("ports", id, original, false)
+    names::entity_or("ports", id, original, en)
 }
 fn sea_name(w: &InitialWorld, id: &str) -> String {
     w.naval_zone_position(id).map(|[lon, lat]| format!("{}纬{:.0}°{}经{:.0}°海区", if lat < 0. { "南" } else { "北" }, lat.abs(), if lon < 0. { "西" } else { "东" }, lon.abs()))
