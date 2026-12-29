@@ -227,6 +227,28 @@ impl LayerSelection {
     pub fn exact(self)->bool {matches!(self,Self::Exact(_))}
 }
 
+// Shared by the close dry-colour cache only. The azimuthal chart's
+// diagonal covers the tilted viewport. Keep the ground_bands margin
+// and the four-percent page collar, including across the antimeridian.
+pub(crate) struct DryGroundCap {
+    longitude: f64,
+    latitude: [f64;2],
+    min_dot: f64,
+}
+
+impl DryGroundCap {
+    pub(crate) fn new(camera:&Camera,size:[u32;2],center:[f64;3])->Option<Self> {
+        let [x,y,z]=camera.vector(size.map(|n|f64::from(n)*0.5),size)?;
+        if [x,y,z]!=center || camera.blend()!=1. {return None;}
+        Some(Self{longitude:x.atan2(z).to_degrees(),latitude:[y,x.hypot(z)],
+            min_dot:camera.extent(size,192.).cos()})
+    }
+
+    pub(crate) fn intersects(&self,key:Key)->bool {
+        key.intersects_viewport_cap(self.longitude,self.latitude,self.min_dot)
+    }
+}
+
 impl Key {
     fn path(self, root:&Path) -> PathBuf {
         let Self(z,x,y)=self;
@@ -1363,23 +1385,26 @@ impl Terrain {
         if self.exact() || !self.packed() || self.view_max!=MAX_LEVEL || blend!=1.
             || viewport!=size || camera.mpp!=mpp || camera.pitch()!=pitch || camera.blend()!=blend
             || camera.projection(size)!=(axes,origin)
-            || self.transitions.iter().any(|t|t.mix!=t.goal)
-            || self.selected.iter().any(|k|!self.pages.contains_key(k)) {return None;}
-        // Cover both the bounds of the tilted chart and the 4% neighbour
-        // blend in page_coverage. Keep the same extra margin as ground_bands.
-        let [x,y,z]=camera.vector(size.map(|n|f64::from(n)*0.5),size)?;
-        if [x,y,z]!=center {return None;}
-        let longitude=x.atan2(z).to_degrees();
-        let latitude=[y,x.hypot(z)];
-        let min_dot=camera.extent(size,192.).cos();
+            || self.transitions.iter().any(|t|t.mix!=t.goal) {return None;}
+        let cap=DryGroundCap::new(camera,size,center)?;
+        let outside_parent=|key:Key| (1..=5).contains(&key.0)
+            && !self.decode_visible.contains(&key) && !cap.intersects(key);
+        for &key in &self.selected {
+            if self.pages.contains_key(&key) {continue;}
+            // Only an identified live prefetch may be missing. Its upload
+            // and any slot eviction still advance the dry revision.
+            if !outside_parent(key) || !self.inflight.active.iter().any(|t|
+                t.key==key && t.kind==DecodeKind::Page && !t.cancelled.load(Ordering::Relaxed)) {
+                return None;
+            }
+        }
         for (&key,page) in &self.pages {
             if page.regional_slot.is_some() {
                 let target=if self.regional_wanted.contains(&key) {255} else {0};
                 if page.regional_fade!=target {return None;}
             }
             if page.fade==255 && !page.landscape_fade.is_some_and(|fade|fade<255) {continue;}
-            if !(1..=5).contains(&key.0) || page.ready.is_none() || self.decode_visible.contains(&key)
-                || key.intersects_viewport_cap(longitude,latitude,min_dot) {return None;}
+            if page.ready.is_none() || !outside_parent(key) {return None;}
         }
         Some(revision)
     }

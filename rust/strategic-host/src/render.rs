@@ -4407,7 +4407,7 @@ impl Renderer {
             let dry_pages=if (military_base_only || economic_base_only) && capture.is_none() && view.projection_origin[3]==0.
                 && size==[w,h] && view.viewport[..2]==[w as f32,h as f32]
                 && !self.detail.as_ref().is_some_and(terrain_detail::Stream::fading)
-                && self.water_pages.as_ref().is_some_and(|water|!water.jump_pending()) {
+                && self.water_pages.as_ref().is_some_and(|water|water.dry_ground_ready(camera,size,now)) {
                 self.terrain.as_ref().and_then(|terrain|terrain.dry_ground_revision(camera,size))
             } else {None};
             let cache_dry=dry_pages.is_some();
@@ -4495,8 +4495,10 @@ impl Renderer {
                 // colour. Keep exact sampling throughout their padded bounds.
                 let motion=moving && (!cache_dry || !self.surface.survey_bounds.iter()
                     .any(|&bounds|self::road_scissor(camera,size,bounds).is_some()));
+                // The dry path already checked every active water handoff
+                // against this projection. Keep the full water revision key.
                 let (page,pipeline)=self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
-                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),motion);
+                    [&self.globals,&self.close_group,&self.surface.group],key,cache_dry || !water.handoff_active(),capture.is_some(),motion);
                 // Keep the full grid, water, park and selection pass live.
                 Some((page,if cache_dry {&self.globe} else {pipeline}))
             } else {

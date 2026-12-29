@@ -854,6 +854,36 @@ impl WaterPages {
         self.inflight || self.handoff_active()
     }
 
+    // A page's broad selection cap can start its handoff far outside
+    // the chart. Only dry colour can use the tighter geographic bounds.
+    pub(crate) fn dry_ground_ready(&self, camera: &Camera, size: [u32; 2], now: Instant) -> bool {
+        if self.inflight { return false; }
+        if now >= self.handoff_until { return true; }
+        let Some(view) = &self.viewport else { return false; };
+        let clock = self.tick(now);
+        if clock == 0 || self.lake_inflight || self.upload.evicted != 0 || self.upload.repacked
+            || (WATER_COLUMNS, WATER_ROWS) != (256, 128)
+            || view.size != size || view.pixel_scale != EARTH / camera.mpp
+            || view.pitch != camera.pitch().cos() || view.blend != 1.
+            || (view.axes, view.origin) != camera.projection(size) {
+            return false;
+        }
+        let Some(cap) = crate::terrain::DryGroundCap::new(camera, size, view.axis) else { return false; };
+        // Include pages that left the selection ring during the handoff.
+        // Zero marks a prefetch. Include the twentieth tick as the 80 ms
+        // deadline can fall anywhere inside its quantized clock interval.
+        let mut found = false;
+        for (&index, page) in &self.resident {
+            let Some(&stamp) = page.words.first() else { return false; };
+            if stamp > clock || index >= WATER_PAGES { return false; }
+            if stamp == 0 || clock - stamp > 20 { continue; }
+            let key = crate::terrain::Key(7, (index % WATER_COLUMNS) as u32, (index / WATER_COLUMNS) as u32);
+            if cap.intersects(key) { return false; }
+            found = true;
+        }
+        found
+    }
+
     pub fn pending(&self) -> bool {
         self.jump_pending() || self.lake_inflight || self.grid.deferred ||
             (self.grid.active && self.grid.pending.is_some())
