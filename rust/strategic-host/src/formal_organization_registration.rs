@@ -1285,7 +1285,16 @@ mod tests {
             }
         }
         let mut stopped = bootstrap.create("country_fra").unwrap();
-        stopped.enterprises.stopped.extend(stopped.enterprise_opening.industry.keys().cloned());
+        // A plant idled by its last shift can restart against a paid order.
+        // A standing stop belongs to the operator and covers all its sites.
+        let operators = stopped.industrial_plants().map(|(plant, _)|
+            stopped.private_credit().sites.get(&plant.organization())
+                .map_or_else(|| plant.organization(), |site| site.operator.clone()))
+            .collect::<std::collections::BTreeSet<_>>();
+        for operator in operators {
+            stopped.apply_allocation(&operator, crate::formal_bootstrap::allocation::AllocationChange::Stop("production".into()))
+                .unwrap_or_else(|e| panic!("{operator}: {e}"));
+        }
         stopped.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         world.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let mut outputs = BTreeMap::new();
@@ -1293,7 +1302,7 @@ mod tests {
         let mut historical_purchases = BTreeMap::new();
         for (plant, batches) in world.industrial_plants() {
             assert!((0..=plant.daily_capacity).contains(&batches));
-            assert_eq!(stopped.industrial_plants().find(|(p,_)| p.firm() == plant.firm()).unwrap().1, 0);
+            assert_eq!(stopped.industrial_plants().find(|(p,_)| p.firm() == plant.firm()).unwrap().1, 0, "{}", plant.firm());
             if batches > 0 { assert!(world.ledger.default_account(&plant.firm()).unwrap().cash > 0); }
             for (good, per_batch) in &plant.outputs {
                 *outputs.entry((&plant.polity, good)).or_insert(0) += per_batch * batches;

@@ -336,14 +336,55 @@ fn private_credit_native_withdraws_owned_deposits_before_default() {
     world.request_enterprise_loan(order).unwrap();
     world.deposit_in_bank("parked_working_cash", BANK, "firm:carnegie_steel", 1_000).unwrap();
     assert_eq!(world.constituency(&bank, crate::org_core::Power::Capital), ownership);
-    world.enterprises.stopped.insert("firm:carnegie_steel".into());
-    for _ in 0..2 { world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap(); }
+    const FIRM: &str = "firm:carnegie_steel";
+    world.enterprises.stopped.insert(FIRM.into());
+    // An autonomous trial shift can reopen the mill. Use the actual receipts
+    // before each instalment, excluding later purchases at the same minute.
+    let mut deposit = 1_000;
+    assert_eq!(world.private_credit().banks[BANK].deposits[FIRM], deposit);
+    for day in 1..=2 {
+        let opening = world.ledger.default_account(FIRM).unwrap();
+        assert_eq!(opening.reserved, 0);
+        let mut cash = opening.cash;
+        let prior = world.ledger.personal_receipts(FIRM).count();
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let mut receipts: Vec<_> = world.ledger.personal_receipts(FIRM).collect();
+        receipts.reverse();
+        let (mut drawn, mut paid) = (0, 0);
+        for row in &receipts[prior..] {
+            if row.kind == "bank_withdrawal" {
+                assert!(row.incoming && row.reference == BANK && paid == 0);
+                assert_eq!(world.ledger.payment_party(row.id, true), Some(BANK));
+                drawn += row.amount;
+            } else if row.kind == "loan_repayment" && row.reference == "deposited_loan" {
+                assert!(!row.incoming);
+                assert_eq!(world.ledger.payment_party(row.id, false), Some(BANK));
+                // 500 principal plus one centime of provisional interest.
+                // Actual interest stays fractional over these two days.
+                let needed = (501 - (cash - drawn)).clamp(0, deposit);
+                assert_eq!(drawn, needed, "day {day}");
+                paid += row.amount;
+            } else if row.incoming {
+                println!("day {day} mill receipt {} {} {} {}",row.id,row.kind,row.reference,row.amount);
+            }
+            cash += if row.incoming { row.amount } else { -row.amount };
+        }
+        assert_eq!(paid, 500);
+        assert_eq!(world.ledger.default_account(FIRM).unwrap().cash, cash);
+        deposit -= drawn;
+        assert_eq!(world.private_credit().banks[BANK].deposits.get(FIRM).copied().unwrap_or(0), deposit);
+        assert_eq!(world.private_credit().loans["deposited_loan"].paid_principal, day * 500);
+    }
+    assert!(deposit < 1_000);
+    assert_eq!(world.private_credit().loans["deposited_loan"].paid_interest, 0);
     assert_eq!(world.private_credit().loans["deposited_loan"].paid_principal, 1_000);
     assert!(world.private_credit().loans["deposited_loan"].closed);
     assert!(world.private_credit().cases.is_empty());
-    assert_eq!(world.private_credit().banks[BANK].deposit_total(), 0);
+    assert_eq!(world.private_credit().banks[BANK].deposit_total(), deposit);
     world.validate_private_credit().unwrap();
-    bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    assert_eq!(restored.private_credit().banks[BANK].deposits, world.private_credit().banks[BANK].deposits);
+    assert_eq!(restored.ledger.snapshot(), world.ledger.snapshot());
 }
 #[test]
 fn private_credit_working_materials_are_registered_paid_owned_and_idempotent() {
@@ -589,17 +630,22 @@ fn private_credit_native_bad_debt_conserves_market_cash_and_replays_once() {
         stock.set_price(5.);
         stock.inventory
     });
-    // The funded buyer spends 784 + 196 + 98 + 7. Count its own cash
-    // alongside formal balances so a matching budget increase cannot hide minting.
+    // The four lots cost 784 + 196 + 98 + 7. Only the part not covered
+    // by unencumbered market cash can convert backing into ledger cash.
     let producer = local.producer_cash;
     let cash = world.ledger.cash_conservation().0;
     let receipts = world.ledger.market_cash(&market);
+    let backing = world.macro_economy.markets()[&plant.polity].convertible();
+    let free = world.macro_economy.trade_budget(&plant.polity, &world.ledger) - backing;
+    let conversion = (1_085 - free).max(0);
+    assert!(conversion <= backing);
     assert!(world.liquidate_enterprise_assets(BORROWER, BORROWER, 3).unwrap());
     for ((good, milli), stock) in lots.into_iter().zip(stocks) {
         assert!((world.macro_economy.local[&center].goods[good].inventory - stock - f64::from(milli) / 1_000.).abs() < 1e-8);
     }
-    assert_eq!(world.ledger.market_cash(&market), receipts);
-    assert_eq!(world.ledger.cash_conservation().0 - cash, 1_085);
+    assert_eq!(world.ledger.market_cash(&market), receipts - free.min(1_085));
+    assert_eq!(backing - world.macro_economy.markets()[&plant.polity].convertible(), conversion);
+    assert_eq!(world.ledger.cash_conservation().0 - cash, i128::from(conversion));
     assert_eq!(producer - world.macro_economy.local[&center].producer_cash, 1_085.);
     assert_eq!(world.ledger.default_account(FIRM).unwrap().cash, 1_085);
     audit(&world, "sold");
