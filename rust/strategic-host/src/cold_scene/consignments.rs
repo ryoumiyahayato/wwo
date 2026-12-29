@@ -14,6 +14,10 @@ const BARGE: u32 = 6;
 const BROAD_BARGE: u32 = 7;
 const BARGE_WASH: u32 = 8;
 
+pub(crate) fn waterline(kind: VehicleKind, mpp: f64) -> f64 {
+    if kind == VehicleKind::RiverBoat { (19. * mpp).min(550.) } else { (28. * mpp).min(1090.) }
+}
+
 pub(super) struct Fleet {
     locomotive: Asset,
     barge: Asset,
@@ -38,15 +42,16 @@ impl Fleet {
     ) {
         for row in markers.iter_mut().take(MAX_ROWS / 2) {
             row.wash_reach = 0.;
+            if let Some(turn) = row.water_turn { row.model_heading = Some(turn.course); }
             let Some(heading) = row.model_heading else { continue; };
             let up = radial(row.lon_lat);
             let direction = DVec3::from_array(heading);
             let Some(forward) = (direction - up * direction.dot(up)).try_normalize() else { continue; };
-            let pose = |asset: Asset, pixels: f64, metres: f64| {
+            let pose = |asset: Asset, length: f64| {
                 let span = (asset.extent().z * 2.).max(0.01);
                 Pose {
                     asset, up, forward,
-                    scale: (mpp * pixels).min(metres) / span,
+                    scale: length / span,
                     roof: 1., lift: 0., pigment: 0,
                     limit_mpp: POLITICAL_MAX,
                 }
@@ -55,7 +60,7 @@ impl Fleet {
                 VehicleKind::Train => {
                     // model_heading for rail comes only from the installed
                     // bed. Keep the train on the same arc, including bridges.
-                    let mut train = pose(self.locomotive, 30., 1080.);
+                    let mut train = pose(self.locomotive, (mpp * 30.).min(1080.));
                     train.pigment = LOCOMOTIVE;
                     row.admitted = draw(train);
                 }
@@ -66,8 +71,8 @@ impl Fleet {
                     let traffic::Consist::Ship {hull, wake, stern, wake_scale, lift} = self.freighter
                         else { continue; };
                     let river = row.kind == VehicleKind::RiverBoat;
-                    let mut vessel = if river { pose(self.barge, 19., 550.) }
-                        else { pose(hull, 28., 1090.) };
+                    let mut vessel = pose(if river { self.barge } else { hull }, waterline(row.kind, mpp));
+                    let nominal = vessel.scale;
                     // Near a quay shrink the footprint in place. A missing
                     // page is never evidence of open water.
                     let mut fits = false;
@@ -86,32 +91,48 @@ impl Fleet {
                             BROAD_BARGE
                         } else { BARGE };
                     }
-                    row.admitted = draw(vessel);
-                    if row.admitted && close_barge {
-                        // The barge's flat stern is at min Z. The shared wake
-                        // runs back from Z zero, with no offset at the bow.
-                        let aft = f64::from(vessel.asset.bounds.min[2]) * vessel.scale;
-                        let wash = Pose {
-                            asset: wake,
-                            up: (up + forward * (aft / EARTH)).normalize(),
-                            scale: 0.66 * length / wake.extent().z.max(0.01),
-                            pigment: BARGE_WASH,
-                            lift,
-                            ..vessel
-                        };
-                        if afloat_width(wash, wake.extent().x * wash.scale, &water) && draw(wash) {
-                            // Leave the last, fading third under the route ink.
-                            row.wash_reach = (-aft - 0.68 * f64::from(wake.bounds.min[2]) * wash.scale) as f32;
+                    if river && !close_barge {
+                        row.admitted = draw(vessel);
+                        continue;
+                    }
+                    // The barge's flat stern is at min Z. Both washes start
+                    // at the same attachment before and after turning.
+                    let aft = (if river { f64::from(vessel.asset.bounds.min[2]) } else { stern }) * vessel.scale;
+                    let wash = |ship: Pose| Pose {
+                        asset: wake,
+                        up: (up + ship.forward * (aft / EARTH)).normalize(),
+                        scale: if river { 0.66 * length / wake.extent().z.max(0.01) }
+                            else { wake_scale * ship.scale },
+                        pigment: if river { BARGE_WASH } else { ship.pigment },
+                        lift,
+                        ..ship
+                    };
+                    let mut trail = wash(vessel);
+                    let clear = |pose: Pose| {
+                        let beam = if pose.pigment == BROAD_BARGE { 1.30 } else { 1. };
+                        afloat_width(pose, beam * pose.asset.extent().x * pose.scale, &water)
+                    };
+                    let mut turned = false;
+                    if let Some(turn) = row.water_turn.filter(|_| vessel.scale == nominal && vessel.pigment != BARGE) {
+                        // Keep the original pose if either footprint lacks
+                        // water. A turn never permits a smaller or new hull.
+                        let next = Pose { forward: DVec3::from_array(turn.chord), ..vessel };
+                        let next_trail = wash(next);
+                        // The broad barge was already checked across its full beam.
+                        if (river || clear(vessel)) && clear(trail) && clear(next) && clear(next_trail) {
+                            vessel = next;
+                            trail = next_trail;
+                            row.model_heading = Some(turn.chord);
+                            turned = true;
                         }
-                    } else if row.admitted && !river {
-                        let wash = Pose {
-                            asset: wake,
-                            up: (up + forward * (stern * vessel.scale / EARTH)).normalize(),
-                            scale: wake_scale * vessel.scale,
-                            lift,
-                            ..vessel
-                        };
-                        if afloat(wash, &water) { draw(wash); }
+                    }
+                    row.admitted = draw(vessel);
+                    if !row.admitted { continue; }
+                    let afloat_trail = turned || if river { clear(trail) } else { afloat(trail, &water) };
+                    if !afloat_trail || !draw(trail) { continue; }
+                    if river {
+                        // Leave the last, fading third under the route ink.
+                        row.wash_reach = (-aft - 0.68 * f64::from(wake.bounds.min[2]) * trail.scale) as f32;
                     }
                 }
                 // Handling and administrative links have no track. Road

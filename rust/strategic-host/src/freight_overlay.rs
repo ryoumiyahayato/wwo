@@ -144,6 +144,12 @@ pub struct CargoInfo {
     pub endpoints_are_leg_only: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct WaterTurn {
+    pub course: [f64; 3],
+    pub chord: [f64; 3],
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Marker {
     pub position: [f32; 2],
@@ -152,6 +158,10 @@ pub struct Marker {
     /// Endpoint-only relations can still have a 2D mark, never a model.
     #[serde(skip)]
     pub(crate) model_heading: Option<[f64; 3]>,
+    /// Keep both directions across redraws. Water pages may change without
+    /// reprojecting a paused marker, so the original must stay available.
+    #[serde(skip)]
+    pub(crate) water_turn: Option<WaterTurn>,
     /// Resident projection and water checks must succeed in this frame.
     #[serde(skip)]
     pub(crate) admitted: bool,
@@ -660,6 +670,36 @@ impl Polyline {
         let lon_lat = if along == 0. { self.endpoints[0] } else if along == 1. { self.endpoints[1] } else { camera::geographic(unit.to_array()) };
         Some(PathSample { lon_lat, unit: unit.to_array(), tangent: tangent.to_array() })
     }
+
+    // Only the visible representative can request a model turn. The two
+    // samples stay on this booking's polyline, one on each side of a bend.
+    fn water_turn(&self, row: &ProjectedCargo<'_>, mpp: f64) -> Option<WaterTurn> {
+        let course = row.model_heading?;
+        let reversed = row.cargo.reversed;
+        let at = (if reversed { 1. - row.progress } else { row.progress }) * self.length;
+        let i = self.spans.partition_point(|span| span.to < at);
+        let span = self.spans.get(i)?;
+        let joint = if at - span.from < span.to - at { i } else { i + 1 };
+        let a = self.spans.get(joint.checked_sub(1)?)?;
+        let b = self.spans.get(joint)?;
+        // Adjacent turns never overlap. Do not aim across a tight turn,
+        // a terminal or a reversal, even when the chord would be nonzero.
+        let length = crate::cold_scene::consignments::waterline(row.kind, mpp);
+        let arm = 0.5 * (length / EARTH).min(a.to - a.from).min(b.to - b.from);
+        if (at - b.from).abs() >= arm { return None; }
+        let (sin, cos) = (a.to - a.from).sin_cos();
+        let incoming = a.forward * cos - a.start * sin;
+        if incoming.dot(b.forward) < std::f64::consts::FRAC_1_SQRT_2 { return None; }
+        let point = |span: &Span, d: f64| {
+            let (sin, cos) = (d - span.from).sin_cos();
+            span.start * cos + span.forward * sin
+        };
+        let delta = point(b, at + arm) - point(a, at - arm);
+        let up = radial(row.lon_lat);
+        let chord = (delta - up * delta.dot(up)).try_normalize()?;
+        let chord = if reversed { -chord } else { chord };
+        (chord.dot(DVec3::from_array(course)) > 0.).then_some(WaterTurn { course, chord: chord.to_array() })
+    }
 }
 
 /// Arc-length interpolation of the stored polyline, including dateline spans.
@@ -766,9 +806,16 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             frame.stats.budget_omitted_cargo += candidate.aggregate_count;
             continue;
         }
+        let water_turn = if camera.mpp <= crate::cold_scene::consignments::HANDOFF
+            && matches!(candidate.kind, VehicleKind::Ship | VehicleKind::RiverBoat)
+            && candidate.model_heading.is_some()
+        {
+            geometry.get(&candidate.cargo.segment_id)
+                .and_then(|g| g.path.water_turn(candidate, camera.mpp))
+        } else { None };
         let marker = Marker {
             position: candidate.position, tangent: candidate.tangent, lon_lat: candidate.lon_lat,
-            model_heading: candidate.model_heading,
+            model_heading: candidate.model_heading, water_turn,
             admitted: false, wash_reach: 0., selectable: candidate.cargo.selectable,
             kind: candidate.kind, segment_id: candidate.cargo.segment_id.clone(),
             geometry_evidence: candidate.evidence, progress: candidate.progress,
