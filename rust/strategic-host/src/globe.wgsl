@@ -4666,7 +4666,7 @@ fn chart_normal(xy:vec2f,r:f32,t:f32) -> vec3f {
 // precipitation harmonic, not observations for individual hours. Shape the
 // cloud field in Earth space to cross the date line without a texture seam.
 fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
-                 sun:vec3f, sunward:ptr<function,f32>)->vec4f {
+                 sun:vec3f, sunward:ptr<function,f32>, paint:ptr<function,vec3f>)->vec4f {
     let equator=world.y-.39*sun.y;
     let tropics=1.-smoothstep(.015,.255,abs(equator));
     let belt=smoothstep(.40,.68,abs(world.y))*(1.-smoothstep(.84,.99,abs(world.y)));
@@ -4784,6 +4784,13 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
     let body=folded+.52*wide-.34*curl+.31*shoulder;
     let plume=.78*wide+.22*curl+.11*folded+.47*shoulder;
     let front_light=mix(body,plume,distant*(1.-smoothstep(.04,.68,cumulus)));
+    if distant>0. && view.settings.w<.5 && veil+cumulus>0. {
+        // Keep the signed fold separate from the broader turn of the
+        // drifting front. Billows carry the broken edge of a stroke,
+        // without tracing another contour of the cloud's opacity.
+        *paint=vec3f(folded-.39*wide+.24*shoulder,
+                     .83*curl+.42*wide-.22*folded,billows-.46*edge);
+    }
     return vec4f(veil,cumulus,clamp(relief,0.,1.),front_light);
 }
 
@@ -4910,7 +4917,8 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
         let wet=clamp(climate.x+seasonal_rain(climate)*.67,0.,1.);
         let rolloff=distant*smoothstep(11000.,36000.,mpp*(1.+horizon_light));
         var sunward=0.;
-        let weather=weather_bands(world,wet,mpp,distant,rolloff,sun,&sunward);
+        var paint=vec3f(0.);
+        let weather=weather_bands(world,wet,mpp,distant,rolloff,sun,&sunward,&paint);
         let broad=oil_s(330.,9000.,mpp);
         let shower=smoothstep(.54,.98,weather.y)*smoothstep(.33,.84,wet);
         // Transmitted light under this column only. Clear gaps receive
@@ -4972,7 +4980,31 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             let deck=mix(shade_tint,sun_tint,.28+.35*height);
             let skylight=mix(blue_hour,deck,day+.68*dusk*(1.-day));
             let indirect=mix(under,skylight,.72*diffusion);
-            let body=mix(indirect,top,face);
+            var body=mix(indirect,top,face);
+            if view.settings.w<.5 && day>0. {
+                // Carry a broad plane across the windward shoulder. The
+                // wider turn breaks its length independently of the light.
+                // Leave the original twilight rim and night wash intact.
+                let blur=.072*rolloff+.058*diffusion;
+                let lean=load+.26*paint.x-.13*paint.y-.095*high_sun;
+                let plane=smoothstep(.422-blur,.562+blur,lean);
+                let sweep=smoothstep(-.21,.18,paint.y+.19*paint.x);
+                let back=smoothstep(.01,.53,-sunward+.34*paint.y-.27*paint.x);
+                let weight=.055+.54*plane+.17*face+.13*sweep;
+                let blue=indirect*vec3f(.69,.83,1.02);
+                let shoulder=mix(blue,top,weight*(1.-.47*back));
+                // A thin loaded edge catches the sun on selected folds.
+                // Let only the resolved part of the smaller rolls cut
+                // across it. The rest of the shoulder stays unbroken.
+                let cut=smoothstep(.02-blur,.22+blur,paint.z+.32*paint.y-.14*paint.x);
+                let tip=smoothstep(.11,.60,sunward+.29*high_sun-.34*paint.y);
+                let stroke=plane*tip*(.23+.77*thick)*(.38+.62*sweep);
+                let drag=(cut-.42)*(.12+.27*stroke)*(1.-.83*rolloff);
+                let cream=top*vec3f(1.12,1.08,1.015);
+                let pigment=mix(shoulder,cream,stroke*(.23+.68*cut))
+                    +(top-blue)*(drag*(.24+.76*thick));
+                body=mix(body,pigment,day*(1.-dusk)*(1.-horizon_light));
+            }
             let rim=crown*(.48+.52*thick)+.14*shoulder_light*facing;
             let crest_tint=mix(vec3f(.46,.135,.009),vec3f(.313,.202,.105),rising);
             let light=body+vec3f(.082,.076,.062)*shoulder_light*day
