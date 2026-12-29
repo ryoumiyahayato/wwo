@@ -1300,11 +1300,32 @@ fn shore_paint_enabled(mpp:f32) -> bool {
         && view.settings.y<1.5 && view.chart_origin.w<=.5 && view.water_clock!=0u;
 }
 
+// A pitched pixel can span both banks of an east-west reach. Only use
+// nearby packed centres to budget the polygon queries. They contribute
+// neither coverage nor pigment. Skip solid banks and marine contacts.
+fn narrow_reach_candidate(at:vec2u) -> bool {
+    let width=u32(view.viewport.x);
+    let col=at.x/4u;
+    if col<2u || col+2u>=width/4u {return false;}
+    let row=1u+at.y*((width+3u)/4u)+col;
+    let words=vec4u(water_pixels[row-2u],water_pixels[row-1u],
+                    water_pixels[row+1u],water_pixels[row+2u]);
+    let low=vec4u(0x01010101u);
+    if any((words&low)!=low) {return false;}
+    let hits=countOneBits((words>>vec4u(1u))&low);
+    let count=hits.x+hits.y+hits.z+hits.w;
+    return count>0u && count<8u;
+}
+
 // Refine only the colour of a mixed, resident pixel. Each rotated-grid
 // point goes through the same inverse chart projection and QWG polygon
 // test as the centre. Missing or fading data leave the old coverage intact.
-fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,corner:bool) -> Shore {
-    if raw.wet<=0. || raw.wet>=1. || water_weight(raw.sample)<1. {return raw;}
+fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,corner:bool,narrow:bool) -> Shore {
+    let missed=raw.wet<=0.;
+    if (missed && !narrow) || raw.wet>=1. || water_weight(raw.sample)<1. {return raw;}
+    if missed {
+        if (raw.sample&3u)!=1u || !narrow_reach_candidate(vec2u(pixel)) {return raw;}
+    }
     var offsets=array<vec2f,4>(vec2f(-.125,-.375),vec2f(.375,-.125),
                                vec2f(.125,.375),vec2f(-.375,.125));
     var wet=0.;
@@ -1312,8 +1333,15 @@ fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,corner:bool) -> Shore {
     for (var i=0u;i<4u;i++) {
         let sample=projected_water(pixel+offsets[i]);
         if water_weight(sample)<1. {return raw;}
+        if missed && (sample&3u)==2u {return raw;}
         uniform_corner=uniform_corner && (sample&3u)==(raw.sample&3u);
         wet+=water_bit(sample);
+    }
+    if missed {
+        if wet<=0. {return raw;}
+        let tilt=1.-smoothstep(.72,.94,view.chart_origin.z);
+        let fade=(1.-smoothstep(28.,36.,mpp))*(1.-smoothstep(43.,52.,mpp/max(.3,view.chart_origin.z)));
+        return Shore(raw.sample,3u,min(.49,.25*wet)*tilt*fade);
     }
     // The original centre owns the majority even on an isolated spit or
     // channel. Retain a little of the neighbour filter between quarter steps.
@@ -1328,15 +1356,23 @@ fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,corner:bool) -> Shore {
 
 fn screen_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
     var corner=false;
-    return canal_shore(bank_shore(pixel,ll,earth,false,&corner),ll);
+    var mixed=false;
+    return canal_shore(bank_shore(pixel,ll,earth,false,&corner,&mixed),ll);
 }
 
-fn surface_shore(pixel:vec2f,ll:vec2f,earth:vec3f,paint:bool) -> Shore {
+fn surface_shore(pixel:vec2f,ll:vec2f,earth:vec3f,paint:bool,ground:bool) -> Shore {
     let mpp=view.viewport.z*EARTH;
     let refine=paint && shore_paint_enabled(mpp);
     var corner=false;
-    var raw=bank_shore(pixel,ll,earth,refine,&corner);
-    if refine {raw=footprint_shore(pixel,raw,mpp,corner);}
+    var mixed=false;
+    var raw=bank_shore(pixel,ll,earth,refine,&corner,&mixed);
+    if refine {
+        let narrow=ground && mixed && view.settings.y<.5 && mpp<36. && view.chart_origin.z<.94
+            && mpp<52.*view.chart_origin.z;
+        let edge=footprint_shore(pixel,raw,mpp,corner,narrow);
+        if raw.wet<=0. {return edge;}
+        raw=edge;
+    }
     return canal_shore(raw,ll);
 }
 
@@ -1360,7 +1396,8 @@ fn canal_shore(raw:Shore,ll:vec2f) -> Shore {
     return shore;
 }
 
-fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool,corner:ptr<function,bool>) -> Shore {
+fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool,corner:ptr<function,bool>,
+              mixed:ptr<function,bool>) -> Shore {
     let center=screen_water(pixel);
     if center==0u {return Shore(0u,0u,0.);}
     let size=vec2i(view.viewport.xy);
@@ -1388,7 +1425,11 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool,corner:ptr<function,b
     }
     // The colour pass will resolve the actual footprint at a mixed edge.
     // It does not also need the coarse geographic reconstruction.
-    if refine {return pixel_bank(at,size,center,corner);}
+    if refine {
+        // A mixed cell or a cell rim where the footprint may cross cells.
+        *mixed=true;
+        return pixel_bank(at,size,center,corner);
+    }
     // All fragments in a patch project the same geographic knots to exactly
     // the same raster addresses, even when a knot lies on a pixel boundary.
     let origin_ll=round(ll*128.)/128.;
@@ -5578,7 +5619,7 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let world=chart_normal(xy,r,view.viewport.w);
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
     // Use the same resident mixed-bank coverage as the underlying chart.
-    let shore=surface_shore(stroke.clip.xy,ll,world,true);
+    let shore=surface_shore(stroke.clip.xy,ll,world,true,false);
     let area=shore.sample&3u;
     let exact=water_weight(shore.sample)>=.999;
     var water=shore.wet;
@@ -5784,7 +5825,7 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     let mpp=view.viewport.z*EARTH;
     let city_on_natural=view.map_style.y>.5 && tile.options.z>.5 && view.selection.y<.5;
     let ink_only=tile.options.z>1.5 || (city_on_natural && (view.settings.y<.5 || mpp<360.) && view.selection.z<.5);
-    let shore=surface_shore(p.xy,ll,v,is_world && !ink_only);
+    let shore=surface_shore(p.xy,ll,v,is_world && !ink_only,true);
     var color=vec3f(0.);
     if !ink_only {color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets,grid_world,world_dx,world_dy);}
     if ink_only || city_on_natural {
@@ -5816,7 +5857,7 @@ fn ground_pixel(p:vec4f) -> vec4f {
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
     let mpp=view.viewport.z*EARTH;
     // The political cache discards mixed pixels and shades them at resolve.
-    let shore=surface_shore(p.xy,ll,world,view.chart_forward.w<=.5);
+    let shore=surface_shore(p.xy,ll,world,view.chart_forward.w<=.5,true);
     let economic=view.settings.y==2. && view.settings.z==0. && view.administration.x!=0u;
     let dry_only=economic || (view.settings.y==3. && view.map_style.w>0.);
     if dry_only {
@@ -6011,7 +6052,7 @@ fn stroke_piece(ll:vec2f,first:u32,piece:u32,display:u32) -> u32 {
             // already mixed pixel. Keep the political centre class and
             // basin, including the fast paths for solid land and water.
             if shore_paint_enabled(mpp) {
-                edge.wet=canal_shore(footprint_shore(p.xy,shore,mpp,corner),ll).wet;
+                edge.wet=canal_shore(footprint_shore(p.xy,shore,mpp,corner,false),ll).wet;
             } else {
                 edge.wet=screen_shore(p.xy,ll,world).wet;
             }
