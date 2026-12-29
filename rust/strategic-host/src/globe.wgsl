@@ -3348,7 +3348,18 @@ fn military_cell_ink(base:vec3f,hover:vec2f,selected:vec2f,fade:f32)->vec3f {
 
 fn military_edge_v2_shade(base:vec3f,ll:vec2f,world:vec3f,dx:vec3f,dy:vec3f,
                           dry:bool,coarse:bool,mpp:f32)->vec3f {
-    if abs(ll.y)>view.military_chart.z || (!dry && !coarse) {return base;}
+    if !dry && !coarse {return base;}
+    let fade=1.-smoothstep(3200.,5000.,mpp);
+    if abs(ll.y)>view.military_chart.z {
+        // The latitude limit cuts through pixels. Keep only the outer
+        // half of its existing land stroke, never a cell or a mark.
+        if !dry {return base;}
+        let delta=abs(abs(world.y)-sin(radians(view.military_chart.z)));
+        let px=delta/max(1.e-9,length(vec2f(dx.y,dy.y)));
+        let cap=military_grid_stroke(vec2f(px),true).y;
+        if cap<=0. {return base;}
+        return military_grid_ink(base,cap,fade,true,coarse);
+    }
     let step=view.map_style.w;
     let earth=view.military_chart.y;
     let half=radians(view.military_chart.x*.5);
@@ -3380,7 +3391,6 @@ fn military_edge_v2_shade(base:vec3f,ll:vec2f,world:vec3f,dx:vec3f,dy:vec3f,
     let bounds=military_grid_stroke(vec2f(seam_px,polar_px),dry);
     let seam=select(.54,1.,dry)*bounds.x;
     let polar=bounds.y;
-    let fade=1.-smoothstep(3200.,5000.,mpp);
     var stroke=max(max(lines.x,lines.y),max(seam,polar));
     if !dry && coarse {
         stroke=military_edge_v2_coarse(chart,y,row,x,step,lines,seam,earth,half);

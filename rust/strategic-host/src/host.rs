@@ -68,6 +68,20 @@ struct Pose {camera:Camera,object:Option<Object>}
 #[derive(Clone, Copy)]
 struct SelectedMilitaryCell { cell: MilitaryCell, coordinates: [f64; 2] }
 
+// Inverse projection can approach a shared meridian or the inclusive
+// latitude limit from either side. Correct only pointer roundoff, before
+// the QWG lookup and any deferred selection, never stored world addresses.
+fn military_pointer_coordinates([mut lon, mut lat]: [f64; 2]) -> [f64; 2] {
+    use wwo_map_lab::military_grid::{BAND_LONGITUDE_DEGREES, MAX_GRID_LATITUDE_DEGREES};
+    const ROUNDING_DEGREES: f64 = 4. * f64::EPSILON * 180.;
+    let seam = (lon / BAND_LONGITUDE_DEGREES).round() * BAND_LONGITUDE_DEGREES;
+    if (lon - seam).abs() <= ROUNDING_DEGREES { lon = seam; }
+    if (lat.abs() - MAX_GRID_LATITUDE_DEGREES).abs() <= ROUNDING_DEGREES {
+        lat = MAX_GRID_LATITUDE_DEGREES.copysign(lat);
+    }
+    [lon, lat]
+}
+
 fn military_land_cell(point: [f64; 2], size: u8, topology: GridTopology, water: Option<bool>) -> Option<MilitaryCell> {
     // Keep unresolved QWG pages unpickable until the renderer can draw them.
     if water != Some(false) { return None; }
@@ -1138,6 +1152,7 @@ impl Host {
 
     fn click_military_cell(&mut self, coordinates: [f64; 2], cursor: [f64; 2]) -> bool {
         if !self.military_grid_active(){return false;}
+        let coordinates = military_pointer_coordinates(coordinates);
         self.cursor = cursor;
         // A worker may own the world, but the current projection and QWG
         // are still available. Keep at most one confirmed ground position.
@@ -1474,7 +1489,8 @@ impl Host {
         let mut military_hover_km=None;
         let mut military_hover=None;
         if military_grid_km.is_some() {
-            military_hover=coord.filter(|_|self.military_pointer_on_map()).and_then(|point|self.military_cell_at(point));
+            military_hover=coord.filter(|_|self.military_pointer_on_map()).map(military_pointer_coordinates)
+                .and_then(|point|self.military_cell_at(point));
             let hover=military_hover.filter(|_|!Self::military_hover_covered(
                 self.cursor,self.size,self.military_notice,&self.hits));
             self.published_cell=self.visible_military_selection();
