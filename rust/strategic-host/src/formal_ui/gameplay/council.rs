@@ -53,6 +53,7 @@ enum Decision {
     Partnership(i64),
     Chair(usize),
     Office(OfficeCommand),
+    Credential(OrgId, bool),
     Constitution(ConstitutionCommand),
     Issue(Measure),
     Sponsor(usize, Measure),
@@ -381,6 +382,11 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         Decision::Office(cmd) => {
             w.issue_office_command(id, cmd)?;
             (Tab::Charter, "职务记录已更新，相关权力随任职关系转移。".into())
+        }
+        Decision::Credential(bloc, grant) => {
+            w.change_civic_credential(id.as_str(), bloc.as_str(), grant)?;
+            (Tab::Charter, if grant { "已签发议会资格，下次听证按实际支持计票。" }
+                else { "已撤回议会资格，上次听证记录保留。" }.into())
         }
         Decision::Constitution(cmd) => {
             w.issue_constitution_command(id, cmd)?;

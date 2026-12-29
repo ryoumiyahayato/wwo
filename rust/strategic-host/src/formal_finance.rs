@@ -725,13 +725,15 @@ impl InitialWorld {
             && c.locally_retained.is_some_and(|retained| c.remitted > retained.saturating_mul(2)))
     }
 
-    pub fn tax_rates(&self, government: &str) -> Option<TaxRates> {
+    pub fn statutory_rates(&self, government: &str) -> Option<TaxRates> {
         (self.diplomatic_actor(government) || self.fiscal_subject(government).is_some())
-            .then(|| {
-                let mut rates=self.finance.rates.get(government).copied().unwrap_or_default();
-                if self.crisis_import_holiday(government) {rates.import_bp=0;}
-                rates
-            })
+            .then(|| self.finance.rates.get(government).copied().unwrap_or_default())
+    }
+
+    pub fn tax_rates(&self, government: &str) -> Option<TaxRates> {
+        let mut rates = self.statutory_rates(government)?;
+        if self.crisis_import_holiday(government) { rates.import_bp = 0; }
+        Some(rates)
     }
 
     /// Concluded government policy command, like apply_diplomatic_order.

@@ -166,12 +166,33 @@ impl Sheet {
                 let n = chapter.platform.program[axis as usize];
                 self.bar(axis.label(), u32::from(n), 10_000);
             }
-            if let Some(report) = w.chapter_registration(id.as_str()).and_then(|r| w.last_policy_session(r.anchor)) {
+            if let Some((anchor, report)) = w.chapter_registration(id.as_str())
+                .and_then(|r| Some((r.anchor, w.last_policy_session(r.anchor)?))) {
                 if let Some(n) = report.support.get(id.as_str()) {
-                    self.fact("上次议会民意", format!("本会 {n} 人  ·  样本 {} 人", report.population));
+                    if let Some(day) = w.chapter_hearing_day(anchor) { self.fact("辖区听证", date(day)); }
+                    self.fact("当地在册民意", format!("支持本会 {n} 人  ·  共 {} 人", report.population));
+                    self.fact("全场代表", format!("代表 {} 人  ·  实投 {} 票", report.represented, report.voting));
+                    if report.voting > 0 {
+                        for axis in PolicyAxis::ALL {
+                            self.fact(format!("建议{}", axis.label()), format!("{:.2}%",
+                                f64::from(report.policy[axis as usize]) / 100.));
+                        }
+                    }
                 }
             }
             self.note("本会逐项表决对外主张。税收和公共支出仍按政府法定程序决定。");
+        }
+        if row.kind().is_government() {
+            let credentials = w.civic_credentials(id.as_str());
+            if !credentials.is_empty() {
+                self.section("分会议会资格");
+                self.note("法定签署人办理。只影响后续听证，登记或撤回不改变已生效的决定。");
+                for (raw, current) in credentials {
+                    let Ok(bloc) = OrgId::new(raw) else { continue };
+                    self.confirm(format!("{}  ·  {}", if current { "撤回" } else { "签发" },
+                        w.council_name(&bloc)), Decision::Credential(bloc, !current));
+                }
+            }
         }
         if let Some(axes) = w.organization_policy_bps(id.as_str()) {
             self.section("政治纲领");

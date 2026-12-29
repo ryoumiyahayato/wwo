@@ -252,6 +252,11 @@ impl Sheet {
                 self.note("职务所附权力随任职转移，已有章程和产权另按原登记。");
             }
             Decision::Constitution(cmd) => self.text(cmd.label()),
+            Decision::Credential(bloc, grant) => {
+                self.fact("议会资格", if *grant { "签发" } else { "撤回" });
+                self.fact("在册分会", w.council_name(bloc));
+                self.note("资格决定不增发选票，不改变现行税收和法令。");
+            }
             Decision::Issue(m) => {
                 self.fact("行政命令",w.measure_name(id,m));
                 self.note("立即依现任权限办理。已结清的支付和交付予以保留。");

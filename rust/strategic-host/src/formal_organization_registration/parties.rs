@@ -14,6 +14,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{cmp::Reverse, collections::BTreeMap, io};
 
+#[path = "parties/hearings.rs"]
+mod hearings;
+
 #[cfg(test)]
 #[path = "parties_tests.rs"]
 mod tests;
@@ -28,6 +31,8 @@ pub enum Class {
     Artisan,
     Merchant,
     Owner,
+    /// A resident with no current occupation on file. No class is assigned.
+    Unclassified,
 }
 
 /// The host supplies disjoint resident counts, never sums of organization rolls.
@@ -84,7 +89,13 @@ impl Platform {
         self.program.iter().all(|&p| p <= 10_000)
     }
 
-    fn weight(&self, g: Group, x: Exposure, current: Policy, shock: u128, campaign: u16) -> u128 {
+    fn weight(&self, g: Group, rules: &AssemblyRules, current: Policy, shock: u128, campaign: u16) -> u128 {
+        if g.class == Class::Unclassified {
+            return [Class::Wage, Class::Smallholder, Class::Artisan, Class::Merchant, Class::Owner]
+                .into_iter().map(|class| self.weight(Group { class, ..g }, rules, current, shock, campaign))
+                .sum::<u128>() / 5;
+        }
+        let x = rules.classes[g.class as usize];
         let tax_stress = current[1].saturating_sub(x.tax_tolerance) as u128;
         let tax_cut = current[1].saturating_sub(self.program[1]) as u128;
         let food_stress = shock * x.staple_share as u128 / BP;
@@ -210,13 +221,12 @@ impl Ballot {
         let mut population = 0_u64;
         for &g in &self.groups {
             population = population.checked_add(g.people).ok_or_else(|| invalid("population overflow"))?;
-            let exposure = self.rules.classes[g.class as usize];
             let weights: Vec<_> = self
                 .blocs
                 .iter()
                 .map(|(id, b)| {
                     let gain = if b.action == Some(PolicyAction::Campaign) { self.rules.campaign_gain } else { 0 };
-                    (id, b.platform.weight(g, exposure, self.opening, pressure, gain))
+                    (id, b.platform.weight(g, &self.rules, self.opening, pressure, gain))
                 })
                 .collect();
             let total: u128 = weights.iter().map(|(_, w)| w).sum();
@@ -329,11 +339,16 @@ impl InitialWorld {
     /// Registration, legal status and parliamentary credentials are separate.
     /// A breakaway must receive its own mandate.
     pub fn set_civic_mandate(&mut self, id: &str, officer: &str, grant: bool) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        self.sign_civic_mandate(id, officer, grant)
+    }
+
+    fn sign_civic_mandate(&mut self, id: &str, officer: &str, grant: bool) -> io::Result<()> {
         let key = network_key(id).ok_or_else(|| invalid("invalid organization"))?;
         let r = self.civic_registration(key).ok_or_else(|| invalid("invalid network"))?;
-        let government = &self.government_scaffold(r.anchor).unwrap().organization;
-        self.ensure_no_incomplete_day()?;
-        if !eligible(r) || !self.government_signatory(government, officer) {
+        let government = &self.government_scaffold(r.anchor).ok_or_else(|| invalid("unknown jurisdiction"))?.organization;
+        if !eligible(r) || !self.government_signatory(government, officer)
+            || grant && self.civic_chapter(id).is_none_or(|c| c.state != CivicState::Active || c.members.is_empty()) {
             return Err(invalid("missing authority or ineligible bloc"));
         }
         let mandate = grant.then(|| Mandate {

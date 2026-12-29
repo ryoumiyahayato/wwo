@@ -53,6 +53,34 @@ fn officer(world: &InitialWorld) -> (GovernmentAnchor, String) {
 }
 
 #[test]
+fn monthly_hearing_counts_a_resident_once_and_does_not_enact_the_platform() -> io::Result<()> {
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("british_isles_1900")?;
+    let (anchor, signer) = officer(&w);
+    let gov = w.government_scaffold(anchor).unwrap().organization.clone();
+    let first = register(&mut w, "borough", OrganizationKind::PoliticalParty, CivicLegality::Legal, 5);
+    let second = register(&mut w, "federation", OrganizationKind::ParliamentaryFaction, CivicLegality::Legal, 5);
+    assert!(w.change_civic_credential(&gov, &first, true).is_err());
+    assert!(w.civic_credentials(&gov).is_empty());
+    for id in [&first, &second] { w.set_civic_mandate(id, &signer, true)?; }
+    assert!(w.last_policy_session(anchor).is_none());
+    for _ in 0..28 { w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?; }
+    let report = w.last_policy_session(anchor).expect("no hearing on the commercial close").clone();
+    assert_eq!(w.chapter_hearing_day(anchor), Some(28));
+    assert_eq!((report.population, report.represented, report.voting, report.fees_paid), (1, 1, 1, 0));
+    assert_eq!(report.support[&first] + report.support[&second], 1);
+    let law = w.statutory_rates(&gov).unwrap();
+    assert_ne!(law.import_bp, BASE[0]);
+    assert_ne!(law.domestic_bp, BASE[1]);
+    w.set_civic_mandate(&first, &signer, false)?;
+    w.review_chapter_hearings(28)?;
+    assert_eq!(w.last_policy_session(anchor), Some(&report));
+    assert_eq!(w.statutory_rates(&gov), Some(law));
+    w.validate_policy_sessions()?;
+    Ok(())
+}
+
+#[test]
 fn mandates_paid_actions_and_proposals_use_native_cash_and_restore() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("british_isles_1900").unwrap();

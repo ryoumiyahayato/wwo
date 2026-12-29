@@ -213,6 +213,7 @@ impl InitialWorld {
             .filter(|(_, body)| !body.participation.is_empty() || body.motions.iter().any(|m| !m.stage.finished()))
             .map(|(id, _)| id.clone()).collect();
         for id in active { self.process_chamber(&id, day)?; }
+        self.review_chapter_hearings(day)?;
 
         // Stagger ordinary review across the same four-week commercial period.
         // The daily pass only borrows row keys. No person lists are materialized.

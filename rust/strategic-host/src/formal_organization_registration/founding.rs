@@ -113,7 +113,7 @@ impl InitialWorld {
             && o.organization_kind == kind && o.legality == CivicLegality::Legal && !self.civic_retired(&o.id));
         let status = if precedent { CivicLegality::Legal } else { CivicLegality::SemiLegal };
         let mut program = self.last_policy_session(gov.anchor).map(|s| s.policy).unwrap_or([0, 0, 2500, 2500]);
-        if let Some(tax) = self.tax_rates(&gov.organization) {
+        if let Some(tax) = self.statutory_rates(&gov.organization) {
             program[0] = tax.import_bp;
             program[1] = tax.domestic_bp;
         }
