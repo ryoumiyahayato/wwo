@@ -41,7 +41,11 @@ fn existing_cabinets_and_contracted_partner_transfer_only_the_mandate() {
     w.issue_office_command(&id, OfficeCommand::Resume).unwrap();
     assert!(w.org_can_operate(id.as_str(), &w.player));
     w.org_registry.amend(&id, Amendment::Succession(Succession::Designation)).unwrap();
+    w.advance_offices().unwrap();
+    assert!(w.org_registry.office(&id).unwrap().designated.is_none());
     w.issue_office_command(&id, OfficeCommand::Designate(proxy.clone())).unwrap();
+    w.advance_offices().unwrap();
+    assert_eq!(w.org_registry.office(&id).unwrap().designated.as_ref(), Some(&proxy));
     assert!(w.org_registry.office_held_by(&id, &w.player));
     w.issue_office_command(&id, OfficeCommand::Resign).unwrap();
     assert!(w.org_registry.office_holder(&id).is_none());
@@ -55,6 +59,41 @@ fn existing_cabinets_and_contracted_partner_transfer_only_the_mandate() {
     assert_eq!(row.owner(), &title);
     assert_eq!(w.constituency(&id, Power::Capital), paid);
     assert!(!w.org_can_operate(id.as_str(), &w.player));
+    w.validate_offices().unwrap();
+}
+
+#[test]
+fn named_manager_designates_before_death_and_the_mandate_survives_reload() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut w = bootstrap.create("german_empire").unwrap();
+    let id = OrgId::new("organization:opening_berlin_merchant").unwrap();
+    let founder = w.org_registry.office_person(&id).unwrap().to_owned();
+    assert_ne!(founder, w.player);
+    let count = w.named_people().count();
+    w.org_registry.amend(&id, Amendment::Succession(Succession::Designation)).unwrap();
+    w.advance_offices().unwrap();
+    let nominee = w.org_registry.office(&id).unwrap().designated.clone().unwrap();
+    assert!(matches!(nominee, Principal::Faction(_)));
+    assert!(w.valid_office_candidate(&id, &nominee));
+    assert!(w.org_registry.office_held_by(&id, &founder));
+    assert_eq!(w.named_people().count(), count);
+    let mut w = bootstrap.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    let character = crate::formal_character::political_death(&w.player, &w.identities, w.character.day,
+        &w.character, &founder, "regression: named casualty").unwrap();
+    w.settle_person_death(&founder, w.clock.snapshot().total_minutes).unwrap();
+    w.character = character;
+    w.settle_will_succession().unwrap();
+    let vacant = w.org_registry.office(&id).unwrap();
+    assert!(vacant.incumbent.is_none());
+    assert_eq!(vacant.designated.as_ref(), Some(&nominee));
+    let capital = w.constituency(&id, Power::Capital);
+    w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    w.advance_offices().unwrap();
+    let seat = w.org_registry.office(&id).unwrap();
+    assert_eq!(seat.incumbent, Some(nominee));
+    assert_eq!(seat.predecessor, Some(Principal::Person(founder)));
+    assert!(seat.acting.is_none() && seat.designated.is_none());
+    assert_eq!(w.constituency(&id, Power::Capital), capital);
     w.validate_offices().unwrap();
 }
 

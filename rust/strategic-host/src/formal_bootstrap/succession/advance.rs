@@ -11,6 +11,42 @@ impl InitialWorld {
             crate::org_core::government_charter(g.clauses(), row.charter().openness).succession)
     }
 
+    // A bloc may vote for a chapter member without a chair of its own.
+    // Preference selects a nominee only. The franchise still sets every vote.
+    fn chapter_nominee(&self, id: &OrgId, slot: usize, office: &Office, renewal: bool) -> Option<Principal> {
+        let chair = self.faction_chair(id, slot);
+        let day = self.clock.current_day();
+        let members = &self.civic_chapter(id.as_str())?.members;
+        members.iter().filter_map(|person| {
+            let candidate = Principal::Person(person.clone());
+            if (!renewal && (office.incumbent.as_ref() == Some(&candidate)
+                || office.predecessor.as_ref() == Some(&candidate)))
+                || !self.valid_office_candidate(id, &candidate) { return None; }
+            let p = self.participation(id, person);
+            let joined = p.joined == Some(slot);
+            let rank = (chair == Some(person.as_str()), joined && p.representative_until > day,
+                joined, p.joined.is_none(), if joined { p.delivered } else { 0 },
+                office.incumbent.as_ref() == Some(&candidate), self.person_age_years(person).ok());
+            Some((rank, candidate))
+        }).max_by_key(|(rank, _)| *rank).map(|(_, candidate)| candidate)
+    }
+
+    fn automatic_designation(&self, row: &Org, office: &Office) -> Option<Principal> {
+        let id = row.id();
+        if self.civic_chapter(id.as_str()).is_some() {
+            let slot = (0..row.factions().len()).find(|&slot|
+                matches!(&office.incumbent, Some(Principal::Person(p))
+                    if self.faction_chair(id, slot) == Some(p.as_str())))
+                .unwrap_or_else(|| row.ruling_faction());
+            return self.chapter_nominee(id, slot, office, false);
+        }
+        row.factions().iter().enumerate().filter_map(|(slot, bloc)| {
+            let nominee = Principal::Faction(slot);
+            (office.incumbent.as_ref() != Some(&nominee) && self.valid_office_candidate(id, &nominee))
+                .then_some((bloc.control.get(), nominee))
+        }).max_by_key(|(control, _)| *control).map(|(_, nominee)| nominee)
+    }
+
     fn choose_successor(&self, row: &Org, office: &Office) -> Option<Principal> {
         let id = row.id();
         let prior = office.incumbent.as_ref().or(office.predecessor.as_ref());
@@ -47,7 +83,8 @@ impl InitialWorld {
                 if self.civic_chapter(id.as_str()).is_some() {
                     let candidates = self.office_candidates(id);
                     let position = prior.and_then(|p| candidates.iter().position(|c| c == p));
-                    return position.and_then(|n| candidates.get(n + 1)).or(candidates.first()).cloned();
+                    return position.and_then(|n| candidates.get(n + 1)).or(candidates.first())
+                        .filter(|p| office.incumbent.is_some() || prior != Some(*p)).cloned();
                 }
                 let previous = match prior {
                     Some(Principal::Faction(slot)) => *slot,
@@ -62,6 +99,15 @@ impl InitialWorld {
                 Some(Principal::Faction(slot))
             }
             Succession::Appointment if !row.kind().is_government() && row.charter().power == Power::Command => {
+                if self.civic_chapter(id.as_str()).is_some() {
+                    // A chapter cannot seat its parent as an individual
+                    // member or exercise an appointment reserved to it.
+                    if row.can_direct(SuperiorRight::Personnel) || self.org_registry.office_control(id) == 0 {
+                        return None;
+                    }
+                    let Principal::Faction(slot) = office.effective()? else { return None };
+                    return self.chapter_nominee(id, *slot, office, false);
+                }
                 if let Some(parent) = row.parent().filter(|p| self.chamber(id.as_str()).is_none()
                     && row.can_direct(SuperiorRight::Personnel) && self.organization_operating(p.as_str())) {
                     return Some(Principal::Organization(parent.clone()));
@@ -85,9 +131,14 @@ impl InitialWorld {
                     votes.iter().map(|(_, n)| u128::from(*n)).sum::<u128>() / 2
                 } else { 0 };
                 let eligible = |p: &Principal| self.valid_office_candidate(id, p);
+                let chapter = self.civic_chapter(id.as_str()).is_some();
                 let shares = votes.into_iter().filter_map(|(principal, weight)| {
-                    if u128::from(weight) <= threshold { return None; }
+                    if weight == 0 || u128::from(weight) <= threshold { return None; }
                     let nominee = if let Principal::Faction(slot) = principal {
+                        if chapter {
+                            let renewal = democratic && office.incumbent.is_some();
+                            return Some((self.chapter_nominee(id, slot, office, renewal)?, weight));
+                        }
                         self.faction_chair(id, slot)
                             .map(|p| Principal::Person(p.into()))
                             .filter(eligible)
@@ -102,16 +153,9 @@ impl InitialWorld {
         }
     }
 
-    fn interim_officer(&self, row: &Org, office: &Office) -> Principal {
-        let id = row.id().as_str();
-        // A surviving cabinet administers collectively while the head is
-        // vacant. Naming a minister here would give them royal voting rights.
-        if let Some(chapter) = self.civic_chapter(id) {
-            if let Some(member) = chapter.members.iter().find(|p| self.population.unit_for_person(p).is_some()
-                && !matches!(&office.predecessor, Some(Principal::Person(previous)) if previous == *p)) {
-                return Principal::Person(member.clone());
-            }
-        }
+    fn interim_officer(&self, row: &Org) -> Principal {
+        // Neither a minister nor the first name on a chapter roll obtains
+        // a personal signature just because the organization needs a proxy.
         let ruling = row.ruling_faction();
         if row.charter().succession == Succession::Designation && row.factions()[ruling].control.get() == 0 {
             if let Some((slot, _)) = row.factions().iter().enumerate().max_by_key(|(_, f)| f.control.get()) {
@@ -138,19 +182,24 @@ impl InitialWorld {
         let no_tenure = lost(&office.incumbent);
         let proxy_lost = lost(&office.acting) || row.kind().is_government()
             && office.incumbent.is_some() && matches!(office.acting, Some(Principal::Faction(_)));
-        let nominee_lost = office.designated.is_some() && (law != Succession::Designation || lost(&office.designated));
+        let nominee_lost = office.designated.as_ref().is_some_and(|p|
+            law != Succession::Designation || lost(&office.designated)
+                || self.civic_chapter(id.as_str()).is_some() && !self.valid_office_candidate(id, p));
         let pending = row.kind().is_government() && self.regime_government(id.as_str()).is_some_and(|g| g.motion.is_some());
         if pending {
             if office.effective().is_some() { return None; }
             let mut interim = office.clone();
-            interim.acting = Some(self.interim_officer(row, office));
+            interim.acting = Some(self.interim_officer(row));
             return Some(interim);
         }
 
-        let delegate = law == Succession::Designation && office.incumbent.is_some() && !no_tenure
-            && office.acting.is_none() && self.org_registry.office_control(id) > 0
-            && !matches!(office.incumbent, Some(Principal::Person(_)))
-            && (office.designated.is_none() || nominee_lost);
+        let delegate = law == Succession::Designation && !row.kind().is_government()
+            && row.status() == Status::Active && office.incumbent.is_some() && !no_tenure
+            && office.acting.is_none() && (office.designated.is_none() || nominee_lost)
+            && self.org_registry.office_control(id) > 0 && !self.appointment_pending(id)
+            && !matches!(&office.incumbent, Some(Principal::Person(p)) if p == &self.player)
+            && !matches!(&office.incumbent, Some(Principal::Faction(slot))
+                if self.faction_chair(id, *slot) == Some(self.player.as_str()));
         if !term_due && !delegate && !no_tenure && !proxy_lost && !nominee_lost && office.incumbent.is_some() {
             return None;
         }
@@ -159,9 +208,7 @@ impl InitialWorld {
         if proxy_lost { next.acting = None; }
         if nominee_lost { next.designated = None; }
         if delegate {
-            next.designated = row.factions().iter().enumerate()
-                .filter(|(slot, f)| f.control.get() > 0 && next.incumbent != Some(Principal::Faction(*slot)))
-                .max_by_key(|(_, f)| f.control.get()).map(|(slot, _)| Principal::Faction(slot));
+            next.designated = self.automatic_designation(row, &next);
         }
         if (term_due || next.incumbent.is_none() && day > next.since_day)
             && row.status() == Status::Active && !self.appointment_pending(id) {
@@ -172,7 +219,7 @@ impl InitialWorld {
             }
         }
         if next.incumbent.is_none() && next.acting.is_none() {
-            next.acting = Some(self.interim_officer(row, &next));
+            next.acting = Some(self.interim_officer(row));
         }
         (next != *office).then_some(next)
     }

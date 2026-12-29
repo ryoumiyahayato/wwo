@@ -68,13 +68,14 @@ impl InitialWorld {
         let person = self.recorded_officer(row)
             .filter(|p| self.population.unit_for_person(p).is_some())
             .filter(|p| row.kind() != Kind::Enterprise || self.person_age_years(p).is_ok_and(|age| age >= 18));
+        // Only the cabinet or signed chapter roll can provide a titular
+        // head. Without one, the organization may act in the interim.
         let principal = person.map(|p| Principal::Person(p.into())).or_else(|| {
-            // An empty constitutional cabinet has no fictitious head. The
-            // surviving administration can act while a transfer is pending.
-            (!row.kind().is_government()).then(|| Principal::Faction(row.ruling_faction()))
+            (!row.kind().is_government() && self.civic_chapter(row.id().as_str()).is_none())
+                .then(|| Principal::Faction(row.ruling_faction()))
         });
         let mut seat = Office::initial(principal, self.clock.current_day());
-        if row.kind().is_government() && seat.incumbent.is_none() {
+        if seat.incumbent.is_none() {
             seat.acting = Some(Principal::Faction(row.ruling_faction()));
         }
         seat
@@ -325,6 +326,10 @@ impl InitialWorld {
     pub fn office_candidates(&self, id: &OrgId) -> Vec<Principal> {
         let Ok(row) = self.org_registry.live(id) else { return Vec::new() };
         if !self.office_active(row) { return Vec::new(); }
+        if let Some(chapter) = self.civic_chapter(id.as_str()) {
+            return chapter.members.iter().cloned().map(Principal::Person)
+                .filter(|p| self.valid_office_candidate(id, p)).collect();
+        }
         let mut choices = BTreeSet::new();
         if row.kind() != Kind::MilitaryUnit {
             choices.extend(self.local_delegates(row));
@@ -335,7 +340,7 @@ impl InitialWorld {
         }
         // A named cabinet or chapter already has a defined roll. Its formal
         // head must come from that roll. A caretaker may still be collective.
-        if !row.kind().is_government() && self.civic_chapter(id.as_str()).is_none() {
+        if !row.kind().is_government() {
             choices.extend((0..row.factions().len()).map(Principal::Faction)
                 .filter(|p| self.valid_office_candidate(id, p)));
             if let Some(c) = self.chamber(id.as_str()) {

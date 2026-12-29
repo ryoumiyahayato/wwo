@@ -91,6 +91,41 @@ fn funded_founding_and_admission_use_only_signed_local_accounts() {
     world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
     world.advance_offices().unwrap();
     assert_eq!(world.civic_leader(&id), Some(remaining.as_str()));
+    let seat = world.market_org_id(&id).unwrap();
+    assert!(!world.org_registry.office_is_acting(&seat));
+    assert_eq!(world.civic_chapter(&id).unwrap().coordinator, remaining);
+    world.validate_offices().unwrap();
+}
+
+#[test]
+fn chapter_resignation_waits_for_another_signed_member_before_election() {
+    use crate::org_core::{OfficeCommand, Principal};
+    let mut world = WorldBootstrap::load().unwrap().create(UK).unwrap();
+    let applicants = local_signers(&mut world, 1);
+    let successor = applicants.first().unwrap().clone();
+    let player = world.player.clone();
+    let reg = registration(&world, CHARTER);
+    let key = world.register_civic_network("resign", reg, BTreeSet::from([player.clone()])).unwrap();
+    let id = chapter_id(&key, 1);
+    let seat = world.market_org_id(&id).unwrap();
+    let count = world.named_people().count();
+    world.issue_office_command(&seat, OfficeCommand::Resign).unwrap();
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_offices().unwrap();
+    let vacant = world.org_registry.office(&seat).unwrap();
+    assert!(vacant.incumbent.is_none());
+    assert_eq!(vacant.predecessor, Some(Principal::Person(player.clone())));
+    assert!(matches!(vacant.acting, Some(Principal::Faction(_))));
+    assert_eq!(world.civic_leader(&id), None);
+    assert!(world.post_organization_payment("former", &id, &player, 1,
+        FundPayment::Service { enterprise: SHOP }).is_err());
+    close(&mut world, &key, CivicClose { applicants, ..quote(8) });
+    world.advance_offices().unwrap();
+    let elected = world.org_registry.office(&seat).unwrap();
+    assert_eq!(elected.incumbent, Some(Principal::Person(successor.clone())));
+    assert!(elected.acting.is_none());
+    assert_eq!(world.civic_leader(&id), Some(successor.as_str()));
+    assert_eq!(world.named_people().count(), count);
     world.validate_offices().unwrap();
 }
 
