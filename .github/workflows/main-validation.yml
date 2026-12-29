@@ -284,6 +284,25 @@ jobs:
           path: local-artifacts/world-data-audit/wave9/wave9_b_*
           if-no-files-found: error
           retention-days: 14
+
+  rust-wave7-annual:
+    name: Rust native Wave 7 annual AI audit
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      RUST_BACKTRACE: full
+      CARGO_PROFILE_TEST_DEBUG: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Restore the published shoreline for the annual audit
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install zstandard
+          python tools/restore_map_test_resources.py --water-only --data data
       - name: Run the Wave 7 annual decision audit
         shell: pwsh
         env:
@@ -334,6 +353,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the formal game and state tool
+        id: formal-build
         working-directory: rust/strategic-host
         shell: pwsh
         env:
@@ -355,7 +375,55 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install zstandard
           python tools/restore_map_test_resources.py --water-only --data data
+      - name: Verify repository data with one Windows binary test
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        env:
+          WWO_DATA_DIR: ${{ github.workspace }}/data
+        run: |
+          $log = cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab logistics_ui::tests::logistics_frontend_two_picks_show_denial_and_clear_cached_selection -- --exact --nocapture
+          $testExit = $LASTEXITCODE
+          $log | Write-Output
+          if ($testExit -ne 0 -or -not ($log -match '^test logistics_ui::tests::logistics_frontend_two_picks_show_denial_and_clear_cached_selection \.\.\. ok
+        shell: pwsh
+        run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bins -- --nocapture
+          if ($LASTEXITCODE) { throw 'Windows game binary tests failed.' }
+      - name: Stage the offline Windows build
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'wwo-rust-windows'
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item rust/strategic-host/target/release/wwo-map-lab.exe -Destination $stage
+          Copy-Item rust/strategic-host/target/release/wwo-formal-state.exe -Destination $stage
+          ./rust/strategic-host/tools/package_population.ps1 -DataDirectory (Join-Path $stage 'data')
+          Copy-Item data/menu-themes -Destination (Join-Path $stage 'data') -Recurse
+          Copy-Item data/city-overlays -Destination (Join-Path $stage 'data') -Recurse
+      - name: Retain the Windows build in private repositories
+        if: github.ref == 'refs/heads/main' && github.event.repository.private
+        uses: actions/upload-artifact@v4
+        with:
+          name: wwo-rust-windows
+          path: ${{ runner.temp }}/wwo-rust-windows
+      - name: Archive the requested main Windows game in a release draft
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.archive_windows_game
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP 'wwo-rust-windows/wwo-map-lab.exe'
+          $shortCommit = $env:GITHUB_SHA.Substring(0, 10)
+          $tag = "wwo-rust-windows-$shortCommit-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          gh release create $tag $exe --repo $env:GITHUB_REPOSITORY --draft `
+            --target $env:GITHUB_SHA --title "WWO Rust Windows $shortCommit" --notes "Main validation: $runUrl"
+          if ($LASTEXITCODE) { throw 'Could not save the Windows game to an unpublished release draft.' }
+)) {
+            throw 'The targeted Windows runtime-data test did not pass.'
+          }
       - name: Test the Windows game binaries
+        if: ${{ !cancelled() && steps.formal-build.outcome == 'success' }}
         shell: pwsh
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bins -- --nocapture
