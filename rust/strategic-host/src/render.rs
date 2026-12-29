@@ -4254,6 +4254,13 @@ impl Renderer {
             let use_near=show_map && !mask_ground && no_fill && view.viewport[3]==1.
                 && view.projection_origin[3]==0. && (view.map_style[2]>=7. || view.settings[1]==1.) && view.settings[1]<1.5
                 && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;
+            // On the local military chart the world pass already draws QPK
+            // ground, parks and the live QWG-clipped grid. A regional ID page
+            // contributes no ink here. Keep every city pass and all pick data.
+            let military_base_only=grid_enabled && view.settings[1]==3. && camera.mpp<180.
+                && view.viewport[3]==1. && self.has_near_ground() && view.map_style[2]>=7.
+                && view.selection[0]==0. && view.selection[1]==0. && view.selection[2]==0.
+                && view.military_selected.cell[3]==0. && view.road_layer[0]==0 && view.road_layer[1]==0;
             let resolve=show_map && !mask_ground && self.near.political.is_some();
             let mut cached_page=None;
             // The paused compositor already computes full-quality terrain
@@ -4365,7 +4372,8 @@ impl Renderer {
                         pass.draw(0..3,instance..instance+1);
                     }
                     for (page,_,[x,y,w,h],_) in pages.iter()
-                        .filter(|(_,tile,_,_)|!resolve && !tile.city_ink_only && (near.is_none() || tile.city)) {
+                        .filter(|(_,tile,_,_)|!resolve && !tile.city_ink_only
+                            && (tile.city || (near.is_none() && !military_base_only))) {
                         pass.set_scissor_rect(*x,*y,*w,*h);
                         pass.set_bind_group(1,&page.group,&[]);
                         pass.draw(0..3,instance..instance+1);
