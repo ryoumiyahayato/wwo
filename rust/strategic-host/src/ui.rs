@@ -572,6 +572,13 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     // Keep the same admitted places and the country and terminal reservations.
     let regional_names=regional && overview && ui.labels && ui.search.is_none()
         && ui.transport_detail.is_none() && !ui.formal.hud.market_map;
+    let ordinary_plates=regional_names && ui.thematic.atlas.selected.is_none()
+        || regional && ui.mode==Mode::Economic && !ui.formal.population_debug
+        && ui.search.is_none() && ui.transport_detail.is_none() && !ui.formal.hud.market_map
+        && ui.thematic.atlas.sheet.as_ref().is_some_and(|sheet| {
+            use crate::thematic_map::atlas::Topic;
+            ui.thematic.atlas.selected==Some(sheet.topic) && !matches!(sheet.topic,Topic::Markets|Topic::Capacity)
+        });
     let regional_gap=if regional_names {
         6.*crate::camera::smooth(1025.,2400.,ui.camera.mpp) as f32
     } else {0.};
@@ -600,7 +607,9 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
             let far=crate::camera::smooth(1025.,1250.,ui.camera.mpp) as f32;
             if far>0. {
                 let [x,y,w,h]=anchor;
-                city_nameplates::capital_star(map,[x+w*0.5,y+h*0.5],city_nameplates::fade(GOLD,opacity*far));
+                let alpha=opacity*far;
+                city_nameplates::capital_star(map,[x+w*0.5,y+h*0.5],
+                    city_nameplates::fade(GOLD,alpha),Some(city_nameplates::fade(theme.shade,alpha)));
             }
             if regional_names {opacity} else {opacity*(1.-far)}
         } else if regional && overview && !chosen && place.city_population.is_some() {
@@ -634,6 +643,11 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
             // lettering readable against the lines until its normal cutoff.
             let opacity=if ui.mode==Mode::Economic && !ui.logistics_station_bounds.is_empty() {
                 opacity.max(0.89)
+            } else if ordinary_plates && !chosen && tier!=Tier::Capital && opacity<1.
+                && place.facility.is_none() && city_nameplates::urban(map_facilities::symbol(&place.symbol)) {
+                // The original fade already admitted this caption. Compress
+                // its translucent tail without altering the symbol or cutoff.
+                opacity/(opacity+(1.-opacity)/64.)
             } else if regional && overview && !chosen && (regional_names || ui.thematic.atlas.selected.is_some())
                 && ui.search.is_none() && matches!(tier,Tier::Capital | Tier::Hub)
                 && ui.camera.mpp>1025. && ui.camera.mpp<1250. {

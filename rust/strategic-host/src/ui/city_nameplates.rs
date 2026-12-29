@@ -367,15 +367,26 @@ fn corners([x, y, w, h]: Rect, cut: f32) -> [[f32; 2]; 8] {
     ]
 }
 
-pub(super) fn capital_star(map: &mut Mesh, center: [f32; 2], edge: [u8; 4]) {
+pub(super) fn capital_star(map: &mut Mesh, center: [f32; 2], gold: [u8; 4], rim: Option<[u8; 4]>) {
     // Fan triangles keep the five points concave without a font dependency.
-    let spoke = |i: usize| {
-        let (s, c) = (std::f32::consts::PI * (i % 10) as f32 * 0.2).sin_cos();
+    let points: [[f32; 2]; 10] = std::array::from_fn(|i| {
+        let (s, c) = (std::f32::consts::PI * i as f32 * 0.2).sin_cos();
         let r = if i % 2 == 0 { 7. } else { 3.2 };
         [center[0] + s * r, center[1] - c * r]
-    };
+    });
+    // Only the map anchor needs contrast against flag cloth. Keep the
+    // outline inside the reserved seven-pixel radius, separate from the fill
+    // so they fade together without double blending during the sprite swap.
+    let inner = |[x,y]: [f32;2]| [center[0]+(x-center[0])*0.74,center[1]+(y-center[1])*0.74];
     for i in 0..10 {
-        map.shape(&[center, spoke(i), spoke(i + 1)], edge);
+        let (a,b) = (points[i],points[(i+1)%10]);
+        if let Some(color) = rim {
+            let (u,v) = (inner(a),inner(b));
+            map.shape(&[a,b,v,u],color);
+            map.shape(&[center,u,v],gold);
+        } else {
+            map.shape(&[center,a,b],gold);
+        }
     }
 }
 
@@ -398,7 +409,7 @@ fn frame(map: &mut Mesh, area: Rect, tier: Tier, selected: bool, opacity: f32) {
         map.shape(&[outside[i], outside[j], inside[j], inside[i]], edge);
     }
     if tier == Tier::Capital {
-        capital_star(map, [x + 12., y + h * 0.5], edge);
+        capital_star(map, [x + 12., y + h * 0.5], edge, None);
         map.rect(x + 22., y + 5., 1., h - 10., fade(crate::skin1900::alpha(p.gold,166), opacity));
     }
 }
