@@ -404,7 +404,14 @@ fn sky(p: vec2f) -> vec3f {
     let peak=max(lit.r,max(lit.g,lit.b));
     let high=max(0.,peak-.75);
     let surface=lit*(1.-high*high/((.23+high)*max(.75,peak)));
-    return mix(base,surface,room*(1.-smoothstep(1.-2./moon,1.,r)));
+    // Keep the faint sky wash during zoom, but roll stellar highlights
+    // down to its level inside the disc. Restore them continuously as
+    // the moon leaves view. Apply pixel coverage only once at the limb.
+    let excess=max(0.,value-.026);
+    let sky_wash=chart*wash*(1.-excess*excess/((.009+excess)*max(.026,value)));
+    let behind=mix(base,sky_wash,smoothstep(0.,.24,room));
+    let coverage=1.-smoothstep(1.-2./moon,1.,r);
+    return mix(base,mix(behind,surface,room),coverage);
 }
 fn raw(uv: vec2f) -> vec4f {
     if tile.options.w>.5 { return textureSampleLevel(terrain_data,world_sampler,uv,0.); }
