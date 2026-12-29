@@ -4993,6 +4993,11 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             let core=smoothstep(.40,.78,glints+.16*groups+.085*density);
             let resolved=1.-smoothstep(30.,94.,mpp);
             point*=1.-.64*resolved*(1.-core);
+            // A single lot peaks at 179/255 of its wider weight. Use that
+            // ratio so isolated low-weight houses keep their bright centres.
+            let broad=max(.35,block.y);
+            let local=smoothstep(.41*broad,.70*broad,block.x);
+            point*=1.-.90*resolved*(1.-local);
         }
         fleck=mix(point,fleck,smoothstep(46.,136.,mpp));
     }
