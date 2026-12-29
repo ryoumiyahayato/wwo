@@ -1671,7 +1671,13 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
     var marine=sea;
     let channel=channel_paint(shore,wm,view.viewport.z*EARTH,max(ice,shelf));
     let marine_share=marine_paint(area,wm.sea_blend,channel);
-    if (marine_share>0. || (shore.sample==0u && coastal>0.)) && preserve_all<1. {
+    // At a missing page and during its handoff, a fully wet QPK texel
+    // can still carry the same sea ramp as the resident open ocean.
+    // Leave partial banks, measured depth and known inland water alone.
+    let ramp_fallback=w<1. && base.a>=.9999 && depth==0. && max(ice,shelf)==0.
+        && (shore.sample==0u || ((shore.sample&3u)==2u && shore.wet==1.
+            && wm.sea_blend>=.96 && wm.fetch==1.));
+    if (marine_share>0. || (shore.sample==0u && coastal>0.) || ramp_fallback) && preserve_all<1. {
         let origin=QPK_SEA;
         let axis=QPK_DEPTH;
         let projected=dot(origin-base.rgb,axis)/dot(axis,axis);
@@ -1701,12 +1707,20 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
         }
         let packed_tint=mix(shoal,wet_shade,trust);
         var local=marine_ramp(packed_tint);
-        if coastal>0. && w<1. && area!=3u {
+        if (coastal>0. || ramp_fallback) && w<1. && area!=3u {
             // Missing pages retain the raster's original coverage. A lake
             // tint is close to the shallow marine ramp, so compare both
             // errors before accepting ocean pigment in the fallback.
-            let match_weight=smoothstep(-.002,.003,min(lake_error,river_error)-deviation);
-            raster=mix(raster,local,coastal*trust*mix(1.,match_weight,basin));
+            let advantage=min(lake_error,river_error)-deviation;
+            let match_weight=smoothstep(-.002,.003,advantage);
+            var tint_weight=coastal*trust*mix(1.,match_weight,basin);
+            if ramp_fallback && coastal<1. {
+                // Within this tolerance the resident clean and trust terms
+                // are both one. Fade the extra share out before a lake tie.
+                let ocean=(1.-smoothstep(.008,.016,deviation))*smoothstep(0.,.003,advantage);
+                tint_weight+=(1.-coastal)*ocean;
+            }
+            raster=mix(raster,local,tint_weight);
         }
         // Land in the coarse colour footprint can hide the marine pigment
         // well beyond the QWG bank. Only there, recover packed_ocean_color
