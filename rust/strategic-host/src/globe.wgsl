@@ -4709,6 +4709,33 @@ fn chart_normal(xy:vec2f,r:f32,t:f32) -> vec3f {
     return normalize(view.chart_east.xyz*(xy.x*k)+view.chart_north.xyz*(xy.y*k)+view.chart_forward.xyz*cos(a));
 }
 
+// Widen the atmosphere's half-degree footprint without filtering the
+// surface climate. Reuse each cell for moisture and both rain harmonics.
+fn cloud_climate_row(p:vec2i, weights:vec3f)->vec3f {
+    return climate_cell(p-vec2i(1,0)).xzw*weights.x
+        +climate_cell(p).xzw*weights.y
+        +climate_cell(p+vec2i(1,0)).xzw*weights.z;
+}
+
+fn cloud_climate(ll:vec2f, distant:f32)->vec3f {
+    // Keep the original polar sample as longitude converges. climate_cell
+    // wraps the same three columns on either side of the date line.
+    let width=distant*(1.-smoothstep(88.,89.75,abs(ll.y)));
+    if width<=0. {return climate_at(ll).xzw;}
+    let uv=(vec2f(ll.x,-ll.y)+vec2f(180.,90.))*2.;
+    let p=vec2i(floor(uv));
+    let f=fract(uv);
+    // At full width average the four half-cell-offset bilinear samples
+    // in nine reads. At either cell boundary the departing weight is zero.
+    let lo=mix(max(vec2f(0.),.5-f),.5*(1.-f),width);
+    let hi=mix(max(vec2f(0.),f-.5),.5*f,width);
+    let mid=1.-lo-hi;
+    let x=vec3f(lo.x,mid.x,hi.x);
+    return cloud_climate_row(p-vec2i(0,1),x)*lo.y
+        +cloud_climate_row(p,x)*mid.y
+        +cloud_climate_row(p+vec2i(0,1),x)*hi.y;
+}
+
 // Visual weather only. CRU supplies a land climatology and a seasonal
 // precipitation harmonic, not observations for individual hours. Shape the
 // cloud field in Earth space to cross the date line without a texture seam.
@@ -4961,10 +4988,10 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             rgb=rgb*(1.-lamps)+glow*lamps;
             opacity=opacity+(1.-opacity)*lamps;
         }
-        let climate=climate_at(ll);
+        let climate=cloud_climate(ll,distant);
         // The same seasonal rainfall curve as the ground, sampled at sky time.
         let rain_angle=(view.weather_cells.w-.5)*PI/6.;
-        let rainfall=dot(climate.zw*2.-1.,vec2f(cos(rain_angle),sin(rain_angle)));
+        let rainfall=dot(climate.yz*2.-1.,vec2f(cos(rain_angle),sin(rain_angle)));
         let wet=clamp(climate.x+rainfall*.67,0.,1.);
         let rolloff=distant*smoothstep(11000.,36000.,mpp*(1.+horizon_light));
         var sunward=0.;
