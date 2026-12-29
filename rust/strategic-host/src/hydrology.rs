@@ -1,5 +1,5 @@
 use crate::{
-    camera::{dot, frame, Camera, EARTH, V3},
+    camera::{dot, frame, smooth, Camera, EARTH, V3},
     overlay::Mesh,
 };
 use std::{
@@ -1017,8 +1017,121 @@ const COLUMNS: usize = 360;
 const ROWS: usize = 180;
 const START_MPP: f64 = 650.;
 const END_MPP: f64 = 1450.;
+const ROUND_END_MPP: f64 = 165.;
+const ROUND_LIMIT: usize = 384;
 
 type Segment = [[f32; 3]; 2];
+
+// Only the screen symbol changes. Keep the original legs for crossing
+// rejection even if a preceding corner on this reach has been rounded.
+type ProjectedLeg = [[f64; 2]; 2];
+
+fn round_river_joins(
+    mesh: &mut Mesh,
+    legs: &[ProjectedLeg],
+    view: RiverView,
+    width: f32,
+    color: [u8; 4],
+) {
+    let pitch = view.pitch.cos();
+    let [w, h] = view.size.map(f64::from);
+    // Bound both the crossing search and the extra quads. Fade before
+    // dropping to the original shader joins in a dense or regional view.
+    let gain = (1. - smooth(95., ROUND_END_MPP, view.mpp))
+        * (1. - smooth(192., ROUND_LIMIT as f64, legs.len() as f64));
+    for i in 1..legs.len() {
+        let start = 4 * i;
+        // Excess side magnitude survives the endpoint veto only for a
+        // consecutive same-cell, same-reach pair with an exact shared node.
+        if mesh.vertices[start].uv[0] <= 1. {
+            continue;
+        }
+        let [[x, y], [bx, by]] = legs[i];
+        let [ax, ay] = legs[i - 1][0];
+        let (px, py) = (x - ax, y - ay);
+        let (dx, dy) = (bx - x, by - y);
+        let a = px.hypot(py / pitch);
+        let b = dx.hypot(dy / pitch);
+        let cosine = (px * dx + py * dy / (pitch * pitch)) / (a * b);
+        // Undo pitch before distinguishing grid diagonals from reversals.
+        if !(-0.025..0.97).contains(&cosine) {
+            continue;
+        }
+        let edge = x.min(w - x).min(y).min(h - y);
+        let run = (0.42 * a.min(b)).min(220. / view.mpp)
+            * gain * smooth(0., 12., edge);
+        let incoming = [px * run / a, py * run / a];
+        let outgoing = [dx * run / b, dy * run / b];
+        let short = incoming[0].hypot(incoming[1]).min(outgoing[0].hypot(outgoing[1]));
+        if short < 1.15 {
+            continue;
+        }
+        // The entire quadratic stays inside this box. Conservatively keep
+        // the source join if any other visible leg can cross it, including
+        // one from another cell without a node at the intersection.
+        let margin = 0.5 * f64::from(width);
+        let left = x + (-incoming[0]).min(outgoing[0]).min(0.) - margin;
+        let right = x + (-incoming[0]).max(outgoing[0]).max(0.) + margin;
+        let top = y + (-incoming[1]).min(outgoing[1]).min(0.) - margin;
+        let bottom = y + (-incoming[1]).max(outgoing[1]).max(0.) + margin;
+        if legs.iter().enumerate().any(|(j, &[[u, v], [s, t]])| {
+            j != i && j != i - 1 && u.min(s) <= right && u.max(s) >= left
+                && v.min(t) <= bottom && v.max(t) >= top
+        }) {
+            continue;
+        }
+        // Trim just the two touching caps. Their opposite ends can still
+        // share the existing shader tangent with the next unmodified leg.
+        for k in [start - 3, start - 2, start, start + 3] {
+            let vertex = &mut mesh.vertices[k];
+            let (delta, sign) = if k < start { (incoming, -1.) } else { (outgoing, 1.) };
+            for (component, offset) in vertex.position.iter_mut().zip(delta) {
+                *component += (sign * offset) as f32;
+            }
+            vertex.uv = [vertex.uv[0].signum(), -2. * sign as f32];
+        }
+        // The original node controls a short quadratic. Preserve the
+        // regular river UVs so water and survey masking still run per pixel.
+        let steps = if short > 4. { 3 } else { 2 };
+        let mut from = [x - incoming[0], y - incoming[1]];
+        for step in 1..=steps {
+            let t = f64::from(step) / f64::from(steps);
+            let u = 1. - t;
+            let to = [
+                x - u * u * incoming[0] + t * t * outgoing[0],
+                y - u * u * incoming[1] + t * t * outgoing[1],
+            ];
+            river_quad(mesh, from, to, width, color, 2.);
+            from = to;
+        }
+    }
+}
+
+fn river_quad(
+    mesh: &mut Mesh,
+    a: [f64; 2],
+    b: [f64; 2],
+    width: f32,
+    color: [u8; 4],
+    cap: f32,
+) -> f64 {
+    let start = mesh.vertices.len();
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let length = dx.hypot(dy);
+    let overlap = 0.32 / length.max(0.64);
+    mesh.line(
+        [a[0] - dx * overlap, a[1] - dy * overlap].map(|v| v as f32),
+        [b[0] + dx * overlap, b[1] + dy * overlap].map(|v| v as f32),
+        width,
+        color,
+    );
+    for (vertex, uv) in mesh.vertices[start..].iter_mut()
+        .zip([[1., -cap], [1., cap], [-1., cap], [-1., -cap]])
+    {
+        vertex.uv = uv;
+    }
+    length
+}
 
 struct ReachCell {
     normal: V3,
@@ -1171,6 +1284,8 @@ impl Rivers {
         // The regional ink tapers out at 280 m/px. The water search keeps
         // its own close-view cutoff in river_ink.
         let mark_bends = camera.mpp < 280.;
+        let round = camera.mpp < ROUND_END_MPP;
+        let mut legs = Vec::new();
         let cap = if mark_bends { 2. } else { 0. };
         let mut endpoints = [0u8; 128 * 128];
         let bin = |[a, b, c]: [f32; 3]| {
@@ -1215,22 +1330,12 @@ impl Rivers {
                 // Overlap the butt caps inside the ink radius to close pinholes
                 // at bends. The underlying route and water mask stay unchanged.
                 let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-                let length = dx.hypot(dy);
-                let overlap = 0.32 / length.max(0.64);
-                self.mesh.line(
-                    [a[0] - dx * overlap, a[1] - dy * overlap].map(|v| v as f32),
-                    [b[0] + dx * overlap, b[1] + dy * overlap].map(|v| v as f32),
-                    width,
-                    color,
-                );
-                for (vertex, uv) in self.mesh.vertices[start..]
-                    .iter_mut()
-                    .zip([[1., -cap], [1., cap], [-1., cap], [-1., -cap]])
-                {
-                    vertex.uv = uv;
-                }
+                let length = river_quad(&mut self.mesh, a, b, width, color, cap);
                 if !mark_bends || self.mesh.vertices.len() == start {
                     continue;
+                }
+                if round && legs.len() < ROUND_LIMIT {
+                    legs.push([a, b]);
                 }
                 let joint = bin(cell.segments[index][0]);
                 let end = bin(cell.segments[index][1]);
@@ -1303,6 +1408,9 @@ impl Rivers {
                 vertices[start].uv[1] = -2. + turn;
                 vertices[start + 3].uv[1] = -2. + turn;
             }
+        }
+        if round && legs.len() < ROUND_LIMIT {
+            round_river_joins(&mut self.mesh, &legs, view, width, color);
         }
         Some(&self.mesh)
     }
