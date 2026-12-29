@@ -417,6 +417,48 @@ impl Track {
         (up, dir.x * east + dir.y * north)
     }
 
+    // The scheduled steam kit is one rigid mesh. Aim it along the rail
+    // under its two ends, keeping the pivot on the original centre sample.
+    fn rail_heading(&self, s: f64, extent: DVec3, up: DVec3, tangent: DVec3) -> DVec3 {
+        let mut half = extent.z.min(s).min(self.length - s);
+        if half < 0.01 { return tangent; }
+        let first = self.legs.partition_point(|l| l.s + l.length <= s - half);
+        let end = self.legs.partition_point(|l| l.s < s + half);
+        if end <= first + 1 { return tangent; }
+
+        // rail_paths already splits unbridged gaps. Shorten both arms
+        // equally at a deck, discontinuity or bend too tight for window().
+        let (mut left, mut right) = (first, end);
+        for i in first + 1..end {
+            let (a, b) = (self.legs[i - 1], self.legs[i]);
+            if a.height != b.height
+                || Leg::new(a.at(b.s), b.start, 0.).length >= 0.01
+                || a.tangent(b.start).dot(b.tangent(b.start)) < 0.94
+            {
+                half = half.min((b.s - s).abs());
+                if b.s >= s {
+                    right = i;
+                    break;
+                }
+                left = i;
+            }
+        }
+        let arms = &self.legs[left..right];
+        if arms.len() < 2 || half < 0.01 { return tangent; }
+        let back = arms.partition_point(|l| l.s + l.length <= s - half);
+        let past_front = arms.partition_point(|l| l.s < s + half);
+        if past_front <= back + 1 { return tangent; }
+        let chord = radial(arms[past_front - 1].at(s + half)) - radial(arms[back].at(s - half));
+        let along = chord.dot(tangent);
+        if along <= 0. { return tangent; }
+        // Project into the centre tangent plane. Even on a compound bend
+        // neither end may swing more than one unexpanded half-width.
+        let side = up.cross(tangent);
+        let limit = extent.x / extent.z;
+        let slope = (chord.dot(side) / along).clamp(-limit, limit);
+        (tangent + side * slope).normalize()
+    }
+
     // Bound startup I/O even for transoceanic services. Clip to an actual
     // sub-arc, never connect separated clear segments over a peninsula.
     pub(super) fn window(
@@ -541,7 +583,7 @@ impl Consist {
 
     #[cfg(test)]
     pub(super) fn visit(&self, track: &Track, clock: f64, phase: f64, emit: impl FnMut(Pose)) {
-        self.visit_span(track, clock, phase, 0, 1, emit);
+        self.visit_span(track, clock, phase, (0, 1), true, emit);
     }
 
     fn visit_span(
@@ -549,8 +591,8 @@ impl Consist {
         track: &Track,
         clock: f64,
         phase: f64,
-        slot: usize,
-        count: usize,
+        (slot, count): (usize, usize),
+        scheduled: bool,
         mut emit: impl FnMut(Pose),
     ) {
         let span = track.length / count as f64;
@@ -562,6 +604,11 @@ impl Consist {
         let (mut pivot, tangent) = track.sample(s);
         match *self {
             Self::Kit { asset, scale, water } => {
+                let tangent = if scheduled && !water {
+                    track.rail_heading(s, asset.extent() * scale, pivot, tangent)
+                } else {
+                    tangent
+                };
                 emit(Pose {
                     asset,
                     up: pivot,
@@ -856,8 +903,10 @@ impl Actor {
             Consist::Ship { hull, wake, .. } if hull.id == liner => Some(wake.id),
             _ => None,
         };
+        let scheduled = !self.carrying_freight && self.active == 1;
         for slot in 0..self.active {
-            vehicle.visit_span(&self.path, self.elapsed, self.phase, slot, self.active, |mut pose| {
+            let span = (slot, self.active);
+            vehicle.visit_span(&self.path, self.elapsed, self.phase, span, scheduled, |mut pose| {
                 if let Some(wake) = liner_wake {
                     if pose.asset.id == liner {
                         pose.pigment = SERVICE_LINER;
