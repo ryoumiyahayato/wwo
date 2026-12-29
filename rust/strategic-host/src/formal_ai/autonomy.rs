@@ -46,6 +46,16 @@ impl InitialWorld {
         }
     }
 
+    // This week's equipment request joins the same day's field invoices.
+    // It has no second stock entitlement, cash grant or execution slot.
+    pub(in crate::formal_bootstrap) fn preposition_due(&self, id:&str, day:i64)->bool {
+        appointment(id,day) && self.armies().get(id).is_some_and(|a|
+            a.strength>0 && !a.ordnance.peacetime && !self.player_directs(&a.government)
+            && self.can_order_army_march(&a.government,id) && self.active_opponent(&a.government).is_some()
+            && self.deployed_district(a).is_some() && self.military_counter_public(a)
+            && a.destination.is_none() && !self.armies.engaged(id))
+    }
+
     pub(super) fn review_autonomous_logistics(&mut self, day: i64) -> io::Result<()> {
         let mut war = BTreeSet::new();
         let army_ids: Vec<_> = self.armies().iter().filter_map(|(id, army)| {
@@ -62,9 +72,6 @@ impl InitialWorld {
         }).collect();
         let mut recruited = BTreeSet::new();
         for (id, owner) in army_ids {
-            if let Err(error) = self.preposition_depot_equipment(&id) {
-                if !declined(&error) { return Err(error); }
-            }
             if recruited.contains(&owner) || self.discretionary_cash(&owner) <= 0 { continue; }
             let Some(need) = self.paid_replacement_need(&id) else { continue; };
             match self.reinforce_army(&owner, &id, need) {

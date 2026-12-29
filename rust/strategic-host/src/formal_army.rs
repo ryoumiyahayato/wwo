@@ -38,6 +38,8 @@ mod composition;
 mod arms_trade;
 #[path = "formal_army/ordnance.rs"]
 mod ordnance;
+#[path = "formal_army/supply_batch.rs"]
+mod supply_batch;
 #[path = "formal_army/rearm.rs"]
 mod rearm;
 #[path = "formal_army/rations.rs"]
@@ -127,6 +129,8 @@ pub(super) struct ArmyBook {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     directives: BTreeMap<String, ArmyDirective>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    field_visibility: BTreeMap<String, FieldVisibility>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     troop_transits: BTreeMap<u64, composition::TroopTransit>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     desertions: Vec<Desertion>,
@@ -147,6 +151,14 @@ pub(super) struct ArmyBook {
     legacy_contact: Option<Contact>,
     #[serde(skip)]
     cache: board::BoardCache,
+}
+
+// An explicit field order survives a change to the organization's charter.
+// Units without one follow their ordinary public recruiting status.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+enum FieldVisibility {
+    Concealed,
+    Announced,
 }
 
 impl ArmyBook {
@@ -856,18 +868,21 @@ impl InitialWorld {
             .filter(|owner| self.declared_opponent(owner).is_some()).map(str::to_owned).collect();
         let ids: Vec<_> = self.armies.units.keys().cloned().collect();
         for duty in self.service.duties.values_mut() { duty.settle(self.clock.current_day()); }
-        let mut by_priority = ids.clone();
-        by_priority.sort_by_key(|id| std::cmp::Reverse(self.army_directive(id).priority));
-        for id in &by_priority {
+        let mut groups = BTreeMap::<_,Vec<String>>::new();
+        for id in &ids {
             let army = &self.armies.units[id];
             if !self.army_unavailable_for_land(id) && self.army_supplied_by_home(army) {
-                self.procure_army_day_with_freight(id, &sites, Some(|world, army, good, limit| {
-                    let delivered = world.take_army_allocation(army, good, limit);
-                    let delayed = world.in_transit_army_milli(army, good)
-                        .saturating_add(world.missed_army_milli(army, good));
-                    (delivered, delayed)
-                }))?;
+                let tier=std::cmp::Reverse(self.army_directive(id).priority);
+                groups.entry((tier,army.government.clone())).or_default().push(id.clone());
             }
+        }
+        for group in groups.values() {
+            self.procure_army_group(group,&sites,Some(|world,army,good,limit|{
+                let delivered = world.take_army_allocation(army, good, limit);
+                let delayed = world.in_transit_army_milli(army, good)
+                    .saturating_add(world.missed_army_milli(army, good));
+                (delivered, delayed)
+            }))?;
         }
         for id in &ids {
             let army = &self.armies.units[id];

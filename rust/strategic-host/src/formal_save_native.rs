@@ -550,6 +550,12 @@ impl WorldBootstrap {
         world.freight = saved.freight;
         world.migration = saved.migration;
         world.homes = saved.homes;
+        // A steam call is booked at a particular local pier. Macro restore
+        // contains only national markets. Rebuild the actual catchment keys
+        // before matching either public or private bills to those piers.
+        // The saved quantities and employee balances replace the seeds below.
+        world.administrative_market_book = None;
+        world.refresh_administrative_markets();
         // Travel must see the validated reservation index. Equipment stock
         // and investment references need the saved books restored below.
         world.restore_freight_routes()?;
@@ -675,10 +681,8 @@ impl WorldBootstrap {
         world.validate_military_finance()?;
         world.validate_armies()?;
         world.validate_military_freight()?;
-        // Weekly industrial credit observations reference local market centers.
-        // Rebuild and restore those markets before validating the finance book.
-        world.administrative_market_book = None;
-        world.refresh_administrative_markets();
+        // Procurement and weekly credit refer to the same catchments.
+        // Install the saved balances before validating the finance book.
         world.validate_organization_procurements(saved.local_markets.is_some())?;
         if saved.market_quotes.is_some() && saved.trade_catalogue.is_none() {
             return Err(invalid("market quote catalogue missing"));

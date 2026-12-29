@@ -645,6 +645,10 @@ impl Ledger {
             .map(|r| (&*r.id, self.accounts[&*r.from].owner.as_str(), self.accounts[&*r.to].owner.as_str(), r.amount))
     }
 
+    pub(crate) fn registered_account_owner(&self, account: &str) -> Option<&str> {
+        Some(&self.accounts.get(account)?.owner)
+    }
+
     pub(crate) fn payment_party(&self, id: &str, sender: bool) -> Option<&str> {
         let account: &str = if let Some(index) = self.transaction_indexes.get(id) {
             let r = &self.transactions[*index];
@@ -653,7 +657,7 @@ impl Ledger {
             let (payer, firm, _, _) = self.partnership(id)?;
             if sender { payer } else { firm }
         };
-        Some(&self.accounts.get(account)?.owner)
+        self.registered_account_owner(account)
     }
 
     pub(crate) fn has_purchase(&self, owner: &str, record: &str) -> bool {

@@ -178,35 +178,69 @@ mod tests {
         let offer = Measure::Invest { issuer: shop.into(), units: 12 };
         assert!(w.council_agenda(&buyer).contains(&offer));
         assert!(w.issue_organization_order(&buyer, offer.clone()).is_err());
-        let n = w.file_motion(&buyer, 0, offer)?;
+        // Use the strongest current bloc for both filings. Slot zero holds
+        // no guaranteed majority. Neither chamber receives voting instructions.
+        let sponsor = |world: &InitialWorld| world.support_weights(&buyer).into_iter()
+            .enumerate().max_by_key(|(_, seats)| *seats).unwrap().0;
+        let n = w.file_motion(&buyer, sponsor(&w), offer)?;
+        let vote_day = w.motion(&buyer, n)?.decide;
         let bogus = Measure::Issue { subscriber: fund.into(), authorization: n, units: 12 };
         assert!(w.file_motion(&issuer, 0, bogus.clone()).is_err());
-        w.advance_migrated_domains(8 * MINUTES_PER_DAY, &BTreeMap::new())?;
-        let reply = w.organization_motions(&issuer).iter().find(|m| m.measure == bogus).unwrap();
+        w.advance_migrated_domains(6 * MINUTES_PER_DAY, &BTreeMap::new())?;
+        assert_eq!(w.clock.current_day(), vote_day, "未推进到会员表决日");
+        let request = w.motion(&buyer, n)?;
+        assert_eq!(request.basis, Power::Members);
+        assert_eq!(request.stage, Stage::Approved,
+            "会员表决 {request:?}，支持权重 {:?}，可用款 {:?}，认购意愿 {:?}，发行资格 {:?}",
+            w.support_weights(&buyer), w.organization_fund(fund).map(|b| b.available),
+            w.meeting_body(&buyer).map(|row| w.investment_preference(row, shop, 12)),
+            w.investment_limit(&buyer, &issuer));
+        assert!(request.stances.is_empty() && request.tally.carried(false));
+        assert_eq!(w.organization_capital(fund, shop), 0);
+        assert!(!w.organization_motions(&issuer).iter().any(|m| m.measure == bogus));
+        assert!(w.check_placement(&issuer, &Measure::Issue {
+            subscriber: fund.into(), authorization: n, units: 13,
+        }).is_err());
+        w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new())?;
+        assert_eq!(w.clock.current_day(), vote_day + 2, "未推进到增发受理日后");
+        let reply = w.organization_motions(&issuer).iter().find(|m| m.measure == bogus).unwrap_or_else(|| {
+            let schedule = w.meeting_body(&issuer).and_then(|row| w.draft_date(&issuer, row.ruling_faction(), &bogus));
+            panic!("认购案 {:?}，增发受理 {schedule:?}，发行方议程 {:?}", w.motion(&buyer, n), w.organization_motions(&issuer));
+        });
         let r = reply.number;
-        assert_eq!(w.motion(&buyer, n)?.basis, Power::Members);
+        let receipt = format!("organization_fund:issue_{r}_{n}");
+        assert_eq!(w.motion(&buyer, n)?.stage, Stage::Executing);
+        assert_eq!(reply.stage, Stage::Draft);
         assert_eq!(reply.basis, Power::Capital);
+        assert!(w.ledger.payment(&receipt).is_none());
         assert_eq!(w.organization_capital(fund, shop), 0);
         let snapshot = w.snapshot();
         drop(w);
         let mut revoked = bootstrap.restore_native(serde_json::from_value(snapshot.clone())?)?;
-        let majority = revoked.support_weights(&buyer).iter().enumerate()
-            .max_by_key(|(_, weight)| **weight).map(|(slot, _)| slot).unwrap();
-        let cancel = revoked.file_motion(&buyer, majority, Measure::Revoke(n))?;
+        let cancel = revoked.file_motion(&buyer, sponsor(&revoked), Measure::Revoke(n))?;
         revoked.advance_migrated_domains(6 * MINUTES_PER_DAY, &BTreeMap::new())?;
-        assert_eq!(revoked.motion(&buyer, cancel)?.stage, Stage::Completed);
+        assert_eq!(revoked.motion(&buyer, cancel)?.stage, Stage::Completed, "撤销案 {:?}", revoked.motion(&buyer, cancel)?);
         assert_eq!(revoked.motion(&buyer, n)?.stage, Stage::Revoked);
         assert_eq!(revoked.organization_capital(fund, shop), 0);
         assert_eq!(revoked.motion(&issuer, r)?.stage, Stage::Failed);
+        assert!(revoked.ledger.payment(&receipt).is_none());
         drop(revoked);
 
         let mut live = bootstrap.restore_native(serde_json::from_value(snapshot)?)?;
-        live.advance_migrated_domains(6 * MINUTES_PER_DAY, &BTreeMap::new())?;
-        assert_eq!(live.motion(&buyer, n)?.stage, Stage::Completed);
-        assert_eq!(live.motion(&issuer, r)?.stage, Stage::Completed);
+        live.advance_migrated_domains(5 * MINUTES_PER_DAY, &BTreeMap::new())?;
+        let issue = live.motion(&issuer, r)?;
+        assert_eq!(issue.stage, Stage::Approved, "增发案 {issue:?}，资本名册 {:?}", live.constituency(&issuer, Power::Capital));
+        assert!(issue.stances.is_empty() && issue.tally.carried(false));
+        assert_eq!(live.organization_capital(fund, shop), 0);
+        assert!(live.ledger.payment(&receipt).is_none());
+        live.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+        assert_eq!(live.motion(&buyer, n)?.stage, Stage::Completed,
+            "认购执行 {:?}，可用款 {:?}", live.motion(&buyer, n)?, live.organization_fund(fund).map(|b| b.available));
+        assert_eq!(live.motion(&issuer, r)?.stage, Stage::Completed, "增发执行 {:?}", live.motion(&issuer, r)?);
         assert_eq!(live.organization_capital(fund, shop), 12);
-        let receipt = format!("organization_fund:issue_{r}_{n}");
         assert_eq!(live.ledger.payment(&receipt).unwrap().amount, 12);
+        assert_eq!(live.ledger.payment_party(&receipt, true), Some(fund));
+        assert_eq!(live.ledger.payment_party(&receipt, false), live.organization(shop).unwrap().firm.as_deref());
         let votes = live.constituency(&issuer, Power::Capital);
         assert!(votes.contains(&(Principal::Organization(buyer.clone()), 12)));
         assert_eq!(votes.iter().map(|(_, n)| n).sum::<u64>(), 1212);

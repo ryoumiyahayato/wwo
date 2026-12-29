@@ -124,6 +124,51 @@ fn treasury_armory_remote_draw_requires_control_and_paid_freight() -> io::Result
 }
 
 #[test]
+fn priority_rations_precede_new_treasury_freight_without_losing_stock() -> io::Result<()> {
+    use crate::administrative::Occupation;
+    use crate::formal_bootstrap::allocation::{AllocationChange,Priority};
+    use crate::formal_livelihood::STAPLES;
+    let mut w=three_continent_bootstrap().create("united_states_1900")?;
+    let owner="organization:gov_united_states_1900";
+    let army="army:priority_draw";
+    let place="place:new_york";
+    w.recruit_army(army,owner,place,300,25)?;
+    let treasury=fund(&mut w,"united_states_1900",owner)?;
+    let origin=w.administrative_opening.places["place:berlin"];
+    Arc::make_mut(&mut w.administrative_state).set_control(origin,owner,Occupation::Unoccupied);
+    buy_arms(&mut w,owner,"german_empire","place:berlin")?;
+    w.apply_player_allocation(army,AllocationChange::Priority("preserved_food".into(),Priority::First))?;
+    w.apply_player_allocation(army,AllocationChange::Priority("small_arms".into(),Priority::Secondary))?;
+    w.apply_player_allocation(army,AllocationChange::Stop("ammunition".into()))?;
+    let unit=w.market_unit_at(place).unwrap().to_owned();
+    let center=w.stock_center(&unit,place);
+    for good in STAPLES.into_iter().chain(crate::formal_bootstrap::army::MILITARY_GOODS) {
+        w.macro_economy.set_test_local_inventory(&center,good,0.);
+    }
+    let demand=300*w.staple_weight_target();
+    w.macro_economy.set_test_local_inventory(&center,"bread",demand as f64/1000.+1.);
+    let price=w.local_market_quote(&unit,&center,"bread")?.unit_centimes;
+    let bill=w.macro_economy.retail_quote(&unit,&center,"bread",demand,price)?.amount_centimes;
+    let available=w.ledger.default_account(owner).unwrap().available;
+    w.ledger.reserve("priority_draw:other",&treasury,available-bill)?;
+    let before=w.ledger.default_account(owner).unwrap().cash;
+    w.advance_army_day()?;
+    let ration=w.armies()[army].ordnance.rations.as_ref().unwrap();
+    assert_eq!((ration.issued_milli(),ration.spending()),(demand,bill));
+    assert_eq!(w.ledger.default_account(owner).unwrap().cash,before-bill);
+    assert_eq!(w.military_depot_freight().count(),0);
+    assert_eq!(w.government_stock_milli(owner,"small_arms"),250);
+    // Prove the order was viable and the daily quote made no reservation.
+    w.ledger.release("priority_draw:other",available-bill)?;
+    w.preposition_depot_equipment(army)?;
+    assert_eq!(w.in_transit_army_milli(army,"small_arms"),250);
+    assert_eq!(w.government_stock_milli(owner,"small_arms"),0);
+    w.validate_military_freight()?;
+    conserved(&w);
+    Ok(())
+}
+
+#[test]
 fn treasury_foreign_district_uses_buyer_ceiling_and_local_quote() -> io::Result<()> {
     use crate::administrative::Occupation;
     use crate::formal_bootstrap::allocation::{AllocationChange as Change, Satisfaction};

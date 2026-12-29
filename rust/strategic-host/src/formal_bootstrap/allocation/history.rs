@@ -5,6 +5,27 @@ use std::collections::BTreeSet;
 // never displace the evidence for another shop or a less frequent expense.
 const RECENT: usize = 4;
 
+#[test]
+fn weekly_credit_tracks_the_original_cohort_after_a_partial_fill() -> io::Result<()> {
+    let mut book = AllocationBook::default();
+    let (bank, key) = ("organization:bank", "investment_credit");
+    let (a, b) = ("organization:mill", "organization:other");
+    book.review_credit(bank, key, 7, BTreeMap::from([(a.into(), (900, 100))]));
+    book.start(bank, key.into(), 8);
+    book.review_credit(bank, key, 14, BTreeMap::from([(a.into(), (800, 200)), (b.into(), (600, 600))]));
+    let mut book: AllocationBook = serde_json::from_str(&serde_json::to_string(&book)?)?;
+    assert_eq!(book.current(bank,key).unwrap().remaining, Some(600));
+    assert!(book.pending(bank,key));
+    book.review_credit(bank, key, 21, BTreeMap::from([(a.into(), (500, 500)), (b.into(), (900, 100))]));
+    assert_eq!(book.current(bank,key).unwrap().phase, AllocationPhase::Completed);
+    book.start(bank, key.into(), 22);
+    assert_eq!(book.current(bank,key).unwrap().remaining, Some(800));
+    book.review_credit(bank, key, 28, BTreeMap::from([(a.into(), (900, 900))]));
+    assert_eq!(book.current(bank,key).unwrap().phase, AllocationPhase::Failed);
+    assert!(!book.pending(bank,key));
+    Ok(())
+}
+
 pub(super) fn none_removed(n: &u64) -> bool { *n == 0 }
 
 #[derive(Default)]
@@ -37,9 +58,11 @@ impl AllocationBook {
         let previous = policy.serial;
         policy.serial = serial;
         policy.stopped = false;
+        let remaining = (!policy.credit_due.is_empty()).then(|| policy.credit_due.values()
+            .copied().fold(0i64, i64::saturating_add));
         self.results.insert(serial, ResultRow {
             org: org.into(), item, day, phase: AllocationPhase::Active,
-            lot: None, note: None, remaining: None, unanswered: None,
+            lot: None, note: None, remaining, unanswered: None,
         });
         if let Some(index) = self.index.get_mut() {
             if previous != 0 {

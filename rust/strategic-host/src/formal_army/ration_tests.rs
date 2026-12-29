@@ -262,6 +262,71 @@ fn two_formations_share_the_stock_once_and_exclude_captives() {
 }
 
 #[test]
+fn daily_supply_splits_one_shelf_by_gap_then_charter_and_priority() {
+    use crate::formal_bootstrap::allocation::{AllocationChange,Priority};
+    let b=opening();
+    let (place,owner,_,scale)=CASES[1];
+    let other="army:ration_b";
+    for (mode,stock,expected) in [(0,1000,[625,375]),(1,750,[250,500]),(2,500,[0,500])] {
+        let (mut w,center,seller)=ready(&b,1);
+        w.recruit_army(other,owner,place,600,scale).unwrap();
+        w.refresh_administrative_markets();
+        assert_eq!(w.army_directive(ID).priority,w.army_directive(other).priority);
+        if mode==1 {
+            for (id,weight) in [(ID,1),(other,2)] {
+                w.apply_player_allocation(id,AllocationChange::Share("preserved_food".into(),Some(weight))).unwrap();
+            }
+        } else if mode==2 {
+            w.apply_player_allocation(other,AllocationChange::Priority("preserved_food".into(),Priority::First)).unwrap();
+        }
+        w.macro_economy.set_test_local_inventory(&center,"bread",stock as f64/1000.);
+        let cash=w.ledger.default_account(owner).unwrap().cash;
+        let sold=w.ledger.market_cash(&seller);
+        w.advance_army_day().unwrap();
+        let mut total=0;
+        for (id,amount) in [ID,other].into_iter().zip(expected) {
+            let o=&w.armies()[id].ordnance;
+            let receipt=o.rations.as_ref().unwrap();
+            assert_eq!(receipt.issued_milli(),amount,"case {mode}, {id}");
+            assert!(receipt.valid(&w,id,o));
+            total+=receipt.spending();
+        }
+        assert_eq!(inventory(&w,&center,"bread"),0);
+        assert_eq!(w.ledger.market_cash(&seller)-sold,total);
+        assert_eq!(cash-w.ledger.default_account(owner).unwrap().cash,total);
+    }
+}
+
+#[test]
+fn daily_supply_prioritizes_later_unit_on_one_treasury() {
+    use crate::formal_bootstrap::allocation::{AllocationChange,Priority};
+    let b=opening();
+    let (mut w,center,seller)=ready(&b,2);
+    let (place,owner,_,scale)=CASES[2];
+    let other="army:ration_b";
+    w.recruit_army(other,owner,place,600,scale).unwrap();
+    w.refresh_administrative_markets();
+    assert_eq!(w.army_directive(ID).priority,w.army_directive(other).priority);
+    w.apply_player_allocation(other,AllocationChange::Priority("preserved_food".into(),Priority::First)).unwrap();
+    w.macro_economy.set_test_local_inventory(&center,"bread",10.);
+    let unit=w.market_unit_at(place).unwrap();
+    let price=w.local_market_quote(unit,&center,"bread").unwrap().unit_centimes;
+    let bill=w.macro_economy.retail_quote(unit,&center,"bread",600*w.staple_weight_target(),price).unwrap().amount_centimes;
+    let treasury=w.ledger.treasury_account(owner).unwrap();
+    let hold=w.ledger.default_account(owner).unwrap().available-bill;
+    w.ledger.reserve("ration:pooled",&treasury,hold).unwrap();
+    let sold=w.ledger.market_cash(&seller);
+    w.advance_army_day().unwrap();
+    let second=w.armies()[other].ordnance.rations.as_ref().unwrap();
+    assert_eq!(second.shortfall_milli(),0);
+    assert_eq!(second.spending(),bill);
+    assert_eq!(w.armies()[ID].ordnance.rations.as_ref().unwrap().issued_milli(),0);
+    assert_eq!(w.ledger.market_cash(&seller)-sold,bill);
+    assert_eq!(inventory(&w,&center,"bread"),10_000-second.issued_milli());
+    assert_eq!(w.ledger.default_account(owner).unwrap().available,0);
+}
+
+#[test]
 fn treasury_with_no_unreserved_funds_does_not_take_food_on_credit() {
     let b = opening();
     let (mut w, center, _) = ready(&b, 0);

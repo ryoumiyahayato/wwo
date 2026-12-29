@@ -55,8 +55,8 @@ impl InitialWorld {
             }
             Request::Endorsement(n) => {
                 let Ok(m) = self.motion(id, *n) else { return vec![] };
-                self.constituency(id, m.basis).into_iter().map(|(p, _)| p)
-                    .filter(|p| !self.authorized_voice(id, m.basis, p, &self.player))
+                self.measure_voters(id, m.basis, &m.measure).into_iter().map(|(p, _)| p)
+                    .filter(|p| !self.speaks_on_motion(id, m, p, &self.player))
                     // The unnamed capital pool cannot enter a private pact
                     // through a political representative sharing its index.
                     .filter(|p| !matches!(p, Principal::Faction(i) if *i != slot || m.basis == Power::Capital))
@@ -97,7 +97,7 @@ impl InitialWorld {
         let mut choices = Vec::new();
         for other in self.organization_motions(id).iter().filter(|m| m.stage == Stage::Review
             && m.measure.subject() != wanted.measure.subject() && self.may_read_ballots(id, m.basis)) {
-            for (voice, _) in self.player_voices(id, other.basis) {
+            for (voice, _) in self.motion_voices(id, other) {
                 if self.return_vote_value(id, terms, other.number, &voice).is_ok() {
                     choices.push((other.number, voice));
                 }
@@ -117,7 +117,7 @@ impl InitialWorld {
             return Err(invalid("只能承诺另一事项上本人有权行使、尚未支持的票"));
         }
         let row = self.meeting_body(id)?;
-        let register = self.constituency(id, other.basis);
+        let register = self.measure_voters(id, other.basis, &other.measure);
         let weight = register.iter().find(|(p, _)| p == voice).map_or(0, |(_, n)| *n);
         if weight == 0 { return Err(invalid("承诺票已无有效份额")); }
         let total = register.iter().map(|(_, n)| u128::from(*n)).sum::<u128>();

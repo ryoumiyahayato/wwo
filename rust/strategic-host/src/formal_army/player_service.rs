@@ -7,7 +7,7 @@ use crate::{
     formal_ledger::MAX_AMOUNT,
     formal_negotiation::{BreachLeverage, NegotiationVerdict},
     formal_service::{DutyCondition, FieldDuty},
-    org_core::{Alignment, Amendment, DemandKind, Leader, Outcome, Percent, Side},
+    org_core::{Alignment, DemandKind, Leader, Outcome, Percent, Side},
     org_core::{Holdings, Kind, Org},
 };
 
@@ -149,6 +149,30 @@ impl InitialWorld {
                 }))
     }
 
+    pub fn military_counter_public(&self, unit: &StrategicArmy) -> bool {
+        self.military_organization(&unit.organization).is_some_and(|row| {
+            match self.armies.field_visibility.get(unit.organization.as_str()) {
+                Some(FieldVisibility::Concealed) => false,
+                Some(FieldVisibility::Announced) => true,
+                None => row.charter().openness.get() >= 50,
+            }
+        })
+    }
+
+    pub fn announce_army_uprising(&mut self, army: &str) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        let unit = self.armies.units.get(army)
+            .filter(|a| a.strength > 0 && self.player_commands_army(army))
+            .ok_or_else(|| invalid("only a serving military commander can announce an uprising"))?;
+        if self.military_counter_public(unit) { return Ok(()); }
+        let district = self.deployed_district(unit);
+        self.armies.field_visibility.insert(army.into(), FieldVisibility::Announced);
+        if let Some(district) = district {
+            self.report_colonial_rising(district, army);
+        }
+        Ok(())
+    }
+
     pub fn issue_player_directive(&mut self, id: &str, order: ArmyDirective) -> io::Result<()> {
         self.ensure_no_incomplete_day()?;
         if !self.player_commands_army(id)
@@ -157,18 +181,13 @@ impl InitialWorld {
         {
             return Err(invalid("commander or unit unavailable"));
         }
-        let unit = self.armies.units[id].organization.clone();
         let previous = self.army_directive(id);
-        if order.posture != previous.posture
-            && (order.posture == ArmyPosture::Guerrilla || previous.posture == ArmyPosture::Guerrilla)
-        {
-            let open = if order.posture == ArmyPosture::Guerrilla {
-                5
-            } else {
-                100
-            };
-            self.org_registry
-                .amend(&unit, Amendment::Openness(Percent::new(open)?))?;
+        if order.posture != previous.posture {
+            if order.posture == ArmyPosture::Guerrilla {
+                self.armies.field_visibility.insert(id.into(), FieldVisibility::Concealed);
+            } else if previous.posture == ArmyPosture::Guerrilla {
+                self.armies.field_visibility.remove(id);
+            }
         }
         if order.posture == ArmyPosture::Defend {
             self.armies.units.get_mut(id).unwrap().destination = None;
@@ -339,7 +358,6 @@ impl InitialWorld {
             .units
             .get(id)
             .ok_or_else(|| invalid("unknown army"))?;
-        let unit = army.organization.clone();
         let gov = army.government.clone();
         if self.player_commands_army(id)
             || self.armies.engaged(id)
@@ -347,12 +365,7 @@ impl InitialWorld {
             || self
                 .player_field_duty()
                 .is_some_and(|d| d.condition != DutyCondition::Active)
-            || self.org_registry
-                .live(&unit)?
-                .charter()
-                .openness
-                .get()
-                < 50
+            || !self.military_counter_public(army)
         {
             return Err(invalid("no available military counterparty"));
         }
@@ -608,16 +621,16 @@ impl InitialWorld {
                 .ok_or_else(|| invalid("evidence time overflow"))?,
             grant: Some(grant.clone()),
         };
-        // Inherit the charter, not command seats, equipment or the treasury.
+        // The breakaway organization adopts its own founding disclosure rule.
+        let mut charter = parent.charter();
+        charter.openness = Percent::new(5)?;
         let shell = Org::new(
             Holdings::Organization(org.clone()),
             Kind::MilitaryUnit,
-            parent.charter(),
+            charter,
             parent.factions().to_vec(),
         )?;
         self.org_registry.insert(shell, None)?;
-        self.org_registry
-            .amend(&org, Amendment::Openness(Percent::new(5)?))?;
         self.org_registry.discharge_commander(&self.armies.units[&id].organization, &actor, self.clock.current_day());
         self.service.release_named(&actor);
         self.service.enlist_named(
@@ -635,6 +648,7 @@ impl InitialWorld {
         }
         old.resize_composition();
         self.armies.units.insert(fresh.clone(), row);
+        self.armies.field_visibility.insert(fresh.clone(), FieldVisibility::Concealed);
         self.armies.directives.insert(
             fresh.clone(),
             ArmyDirective {
@@ -683,6 +697,14 @@ impl InitialWorld {
             .any(|id| !self.armies.units.contains_key(id))
         {
             return Err(invalid("unknown directive unit"));
+        }
+        if self.armies.field_visibility.iter().any(|(id, state)|
+            !self.armies.units.contains_key(id) || *state == FieldVisibility::Concealed
+                && self.army_directive(id).posture != ArmyPosture::Guerrilla)
+            || self.armies.directives.iter().any(|(id, order)|
+                order.posture == ArmyPosture::Guerrilla && !self.armies.field_visibility.contains_key(id))
+        {
+            return Err(invalid("invalid military field visibility"));
         }
         let mut seen = BTreeSet::new();
         for d in &self.armies.desertions {

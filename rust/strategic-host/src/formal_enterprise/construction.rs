@@ -599,6 +599,7 @@ pub(super) mod tests {
             .economy.as_ref().unwrap().plant.organization();
         use crate::org_core::AffiliationAction::{Establish, Release};
         assert!(restored.change_enterprise_construction(SHOP, &project.id, Completed, Removed).is_err());
+        let authorized = restored.snapshot();
         // Administration takes the mandate away, never the construction title.
         restored.suspend_estate_mandates(&[SHOP.to_owned()], restored.clock.current_day()).unwrap();
         let held = restored.org_registry.reporting_row(&branch).unwrap();
@@ -609,6 +610,16 @@ pub(super) mod tests {
         assert!(restored.change_enterprise_construction(MANAGER, &project.id, Completed, Removed).is_err());
         restored.apply_affiliation_decision(SHOP, &branch, Release).unwrap();
         assert!(restored.change_enterprise_construction(MANAGER, &project.id, Completed, Removed).is_err());
+        restored.apply_affiliation_decision(SHOP, &branch, Establish).unwrap();
+        let held = restored.org_registry.reporting_row(&branch).unwrap();
+        assert_eq!(held.affiliation().unwrap().control.get(), 0);
+        assert_eq!(restored.proprietor(held).as_deref(), Some(SHOP));
+        assert!(restored.change_enterprise_construction(MANAGER, &project.id, Completed, Removed).is_err());
+        drop(restored);
+
+        // An uninterrupted owner's effective mandate also survives renewal.
+        let mut restored = bootstrap.restore_native(serde_json::from_value(authorized).unwrap()).unwrap();
+        restored.apply_affiliation_decision(SHOP, &branch, Release).unwrap();
         restored.apply_affiliation_decision(SHOP, &branch, Establish).unwrap();
         restored.change_enterprise_construction(MANAGER, &project.id, Completed, Removed).unwrap();
         assert!(restored.removed_factory(&branch));

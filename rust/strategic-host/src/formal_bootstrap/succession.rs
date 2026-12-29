@@ -225,8 +225,8 @@ impl InitialWorld {
         }).collect();
         for id in lost {
             self.release_organization_officer(id.as_str(), person);
-            self.leave_organization_factions(id.as_str(), person);
         }
+        self.release_ended_work_mandates(person);
     }
 
     /// Some existing capital contracts carry an express operating appointment.

@@ -161,7 +161,12 @@ impl InitialWorld {
                         >= i128::from(cost) + i128::from(self.wages.unpaid_for(a.account_id))))
                 && self.work.vacancies(j) > 0 && self.can_take_organization_job(player, j)
                 && self.can_access_player_job(&j.id)).cloned().ok_or_else(|| invalid("当地没有可升任的空缺"))?;
+        let changed_employer = current.employer != next.employer;
         self.work.promote_to_vacancy(player, &next)?;
+        if changed_employer {
+            self.release_ended_employment_offices(&self.player.clone());
+            self.travel.disable_commute();
+        }
         self.character_engine.career.employer = Some(next.employer.clone());
         self.character_engine.career.completed_shifts = 0;
         self.character_engine.career.standing = CareerStanding::Employee;

@@ -2,7 +2,7 @@ use super::*;
 use crate::formal_bootstrap::organization_registration::{
     PoliticalOrganizationKind, PoliticalOrganizationSeed, TerritorialChange, TerritorialOrder,
 };
-use crate::formal_bootstrap::{army::tests::opening, WorldBootstrap};
+use crate::formal_bootstrap::{army::tests::wave5::settle_opening_fronts, WorldBootstrap};
 use crate::formal_negotiation::{Power as Pledged, PowerPromise, PromiseRecord, PromiseStatus};
 use crate::org_core::{Engagement, Leader, Traits};
 
@@ -12,8 +12,10 @@ const PLACE: &str = "place:london";
 const ARMY: &str = "army:pay_guards";
 
 fn setup() -> (WorldBootstrap, InitialWorld, OrgId) {
-    let b = opening();
+    let b = WorldBootstrap::load().unwrap();
     let mut w = b.create("empire_of_japan").unwrap();
+    // Payroll and allegiance use the actual London recruitment register.
+    settle_opening_fronts(&mut w, GOV);
     w.recruit_army(ARMY, GOV, PLACE, 100, 25).unwrap();
     w.refresh_administrative_markets();
     let unit = w.armies()[ARMY].organization.clone();
@@ -105,6 +107,23 @@ fn one_real_assessment_is_shared_by_control_and_never_paid_twice() {
         (70, 31)
     );
     assert_eq!(posts, w.ledger.cash_conservation());
+    // Only a visible local formation participates in the next assessment.
+    // Neither posture change may rewrite the receipts above.
+    w.player = w.government_cabinet(GOV).unwrap().leader.clone().unwrap();
+    let participates = |world: &InitialWorld| {
+        world.levy_garrisons(&[district], GOV).unwrap().1.get(&district)
+            .is_some_and(|units| units.iter().any(|(id, _)| id == &unit))
+    };
+    assert!(participates(&w));
+    w.issue_player_directive(ARMY, ArmyDirective {
+        posture: ArmyPosture::Guerrilla, ..Default::default()
+    }).unwrap();
+    assert!(!participates(&w));
+    assert_eq!(w.military_organization(&unit).unwrap().charter().openness.get(), 100);
+    w.announce_army_uprising(ARMY).unwrap();
+    assert!(participates(&w));
+    assert_eq!((wallet(&w, GOV) - seed, wallet(&w, unit.as_str())), (70, 31));
+    assert_eq!(w.ledger.cash_conservation(), posts);
 }
 
 #[test]

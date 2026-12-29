@@ -122,10 +122,8 @@ impl InitialWorld {
         let head = gov.motion.as_ref().ok_or_else(|| invalid("没有待决提案"))?;
         let m = head.alternatives().nth(index).ok_or_else(|| invalid("替案已撤回"))?;
         if !head.reviewing(self.clock.snapshot().total_minutes)
-            || self.political_successor(raw).is_some() || !self.personal_signature_available(voter)
-            || !self.cabinet_age_qualified(raw, voter)
-            || self.exclusive_signature(gov) && !self.government_signatory(raw, voter)
-            || !m.electorate.contains(voter) || vote == Ballot::Veto && !self.can_veto_constitution(id, m, voter) {
+            || self.political_successor(raw).is_some() || !self.may_cast_constitution(raw, gov, m, voter)
+            || vote == Ballot::Veto && !self.can_veto_constitution(id, m, voter) {
             return Err(invalid("不在审议期，或无本案表决权、否决权"));
         }
         if vote == Ballot::Support && head.alternatives().enumerate()
@@ -182,6 +180,9 @@ impl InitialWorld {
         suggestion: Option<String>, proposal: GovernmentProposal) -> io::Result<()> {
         let raw = id.as_str();
         let gov = self.regime.governance.0.get(raw).ok_or_else(|| invalid("无此政府"))?;
+        if gov.deferred_succession && gov.motion.is_none() && matches!(proposal, GovernmentProposal::Amend(_)) {
+            return Err(invalid("到期换届已排入下一会期"));
+        }
         if self.political_successor(raw).is_some() || slot >= self.org_registry.live(id)?.factions().len()
             || !self.caucus_accepts(id, slot, &proposal)
                 && !suggestion.as_deref().is_some_and(|person| self.represents_faction(id,slot,person))

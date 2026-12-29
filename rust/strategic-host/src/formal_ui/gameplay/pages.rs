@@ -431,23 +431,9 @@ impl Display<'_> {
         }
         list.heading("城市地块");
         let mut n = 0;
-        for (kind, p) in world
-            .construction_records()
-            .filter(|r| r.phase().holds_parcel())
-            .map(|r| ("工业", &r.project.parcel))
-            .chain(
-                world
-                    .military_reserve_uses()
-                    .filter(|(_, r)| r.released.is_none())
-                    .map(|(_, r)| ("军事", &r.parcel)),
-            )
-        {
-            if world.parcel_district(p) != Some(id) {
-                continue;
-            }
+        for (kind, p, place) in world.readable_district_parcels(id) {
             n += 1;
-            let place = format!("place:{}", p.city_id.trim_start_matches("place:"));
-            let name = world.place_name(&place);
+            let name = place.map_or("地点待核", |id| world.place_display_name(id, en));
             list.text(format!(
                 "{name} · {kind} ({}, {}) · {}",
                 p.parcel_id[0],
@@ -460,7 +446,7 @@ impl Display<'_> {
             ));
         }
         if n == 0 {
-            list.note("本区无已登记占用的工业或军事地块");
+            list.note("本区暂无可查阅的工业或军事地块登记");
         }
         let mut damaged = BTreeSet::new();
         for event in world

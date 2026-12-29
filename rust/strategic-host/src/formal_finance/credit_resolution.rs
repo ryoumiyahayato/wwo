@@ -65,20 +65,26 @@ impl InitialWorld {
             let branch_owner = || -> Option<String> {
                 let case = self.private_credit().cases.get(borrower)?;
                 let site = self.private_credit().sites.get(borrower)?;
-                if case.acquirer.is_some() || case.resolved_day.is_some() || case.legacy_resolved_day.is_some()
-                    || case.unclaimed_equity != 0 || site.original_equity_extinguished
+                if case.legacy_resolved_day.is_some() || case.unclaimed_equity != 0
                     || case.equity_snapshot.as_ref().is_some_and(BTreeMap::is_empty)
                     || case.equity_snapshot.is_none() && (case.opened_day != self.clock.current_day()
                         || site.status != EnterpriseStatus::Administration || case.equity_returned != 0)
                     || self.auctions().last_sale(&site.firm).is_some()
+                    || self.organization(borrower)?.firm.as_deref()? != site.firm
                 { return None; }
-                let row = self.org_registry.reporting_row(borrower)?;
-                let owner = self.proprietor(row)?;
-                if self.enterprises.construction.sponsor(borrower)? != owner
-                    || row.parent().is_some_and(|p| p.as_str() != owner)
-                    || row.ended_affiliation() == Some(crate::org_core::AffiliationAction::Secede)
-                { return None; }
-                let company = self.organization(&owner)?;
+                let owner = self.enterprises.construction.sponsor(borrower)?;
+                if case.resolved_day.is_some() {
+                    // A completed liquidation or site purchase extinguishes live
+                    // title. Only verify a beneficiary already named at filing.
+                    if !site.original_equity_extinguished || case.equity_snapshot.is_none() { return None; }
+                } else {
+                    let row = self.org_registry.reporting_row(borrower)?;
+                    if case.acquirer.is_some() || site.original_equity_extinguished
+                        || self.proprietor(row).as_deref() != Some(owner)
+                        || row.parent().is_some_and(|p| p.as_str() != owner)
+                    { return None; }
+                }
+                let company = self.organization(owner)?;
                 let firm = company.firm.as_deref()?;
                 (firm != site.firm && self.ledger.equity_account(firm)?.account_id == company.account.as_deref()?)
                     .then(|| firm.to_owned())

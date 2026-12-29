@@ -9,35 +9,12 @@ const UNIT: &str = "army:command_enlist";
 const GOV: &str = "organization:gov_british_isles_1900";
 
 fn service_world() -> (WorldBootstrap, InitialWorld) {
-    // The officer directory binds London to the registered historical seat.
-    // The naval scenario intentionally tests alternate port jurisdictions;
-    // don't reuse its port location as the office or recruiting district.
-    let mut b = WorldBootstrap::load().unwrap();
-    let registry: BTreeMap<String, u16> = serde_json::from_slice(include_bytes!(
-        "../../../../data/world_map/historical/admin_id_registry.json"
-    ))
-    .unwrap();
-    let office = super::super::organization_registration::historical_offices()
-        .unwrap()
-        .iter()
-        .find(|row| row.seat == "place:london")
-        .unwrap();
-    let district = registry[office.district];
-    let fixture = serde_json::json!({
-        "admin":[{"id":office.district,"admin_id":district,"level":2}],
-        "admin_state":[{"region_id":office.district,"admin_id":district,"state":{
-            "controlling_government_org_id":GOV,"occupation":"unoccupied"
-        }}],
-        "administrative_places":{"place:london":district}
-    });
-    b.set_test_administration(
-        crate::administrative::AdministrativeOpening::decode(
-            &serde_json::to_vec(&fixture).unwrap(),
-        )
-        .unwrap(),
-    );
+    // Use the live London register and recruit at peace. Wartime equipment
+    // availability is covered by the separate treasury muster cases.
+    let b = WorldBootstrap::load().unwrap();
     let mut w = b.create("british_isles_1900").unwrap();
     assert_eq!(w.player_current_place(), Some("place:london"));
+    super::tests::wave5::settle_opening_fronts(&mut w, GOV);
     w.recruit_army(UNIT, GOV, "place:london", 40, 25).unwrap();
     assert!(!w.player_commands_army(UNIT));
     (b, w)
@@ -102,7 +79,14 @@ fn p75_desk_preview_does_not_sign_and_supply_edits_preserve_public_status() {
         posture: ArmyPosture::Guerrilla,
         priority: SupplyPriority::Normal,
     };
+    let org = w.armies()[UNIT].organization.clone();
+    let charter = w.military_organization(&org).unwrap().charter();
+    let capacity = w.allocation_view(UNIT).unwrap().capacity;
     w.issue_player_directive(UNIT, order).unwrap();
+    assert!(!w.military_counter_public(&w.armies()[UNIT]));
+    assert_eq!(w.military_organization(&org).unwrap().charter(), charter);
+    assert_eq!(w.allocation_view(UNIT).unwrap().capacity, capacity);
+    let mut w = resume(&b, &w);
     assert!(!w.military_counter_public(&w.armies()[UNIT]));
     w.announce_army_uprising(UNIT).unwrap();
     order.priority = SupplyPriority::High;
@@ -111,6 +95,7 @@ fn p75_desk_preview_does_not_sign_and_supply_edits_preserve_public_status() {
     let restored = resume(&b, &w);
     assert!(restored.military_counter_public(&restored.armies()[UNIT]));
     assert_eq!(restored.army_directive(UNIT), order);
+    assert_eq!(restored.military_organization(&org).unwrap().charter(), charter);
 }
 
 #[test]
@@ -163,6 +148,37 @@ fn registered_resident_is_not_recruited_twice_and_follows_unit() {
     assert_eq!(w.player_field_duty().unwrap().completed_days, 1);
     assert_eq!(w.soldier_point(&person), Some(w.armies()[UNIT].point));
     assert!(w.snapshot() == restored.snapshot());
+}
+
+#[test]
+fn command_preserves_an_independent_delegate_without_giving_a_second_faction() {
+    use crate::formal_bootstrap::council::{Negotiation, Request};
+    use crate::org_core::{Power, Principal};
+    let (b, mut w) = service_world();
+    w.enlist_player_army(UNIT).unwrap();
+    let id = w.armies()[UNIT].organization.clone();
+    w.support_faction(&id, Some(1)).unwrap();
+    w.join_faction(&id, Some(1)).unwrap();
+    w.advance_migrated_domains(7 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    w.settle_council_offer(&id, Negotiation {
+        counterpart: Principal::Faction(1), faction: 1, request: Request::Representation,
+        days: 90, dues: 0, return_vote: None,
+    }).unwrap();
+    assert!(w.represents_faction(&id, 1, &w.player));
+    let offer = bargain(251, ArmyMandate::Appoint, 50);
+    assert_eq!(w.negotiate_army_command(UNIT, offer).unwrap().decision, Decision::Accepted);
+    let restored = resume(&b, &w);
+    for world in [&w, &restored] {
+        assert!(world.player_commands_army(UNIT));
+        assert_eq!(world.army_signatory(UNIT), Some(world.player.as_str()));
+        assert_eq!(world.faction_chair(&id, 0), None);
+        assert!(!world.represents_faction(&id, 0, &world.player));
+        assert!(world.represents_faction(&id, 1, &world.player));
+        let voices = world.player_voices(&id, Power::Members);
+        assert_eq!(voices.len(), 1);
+        assert_eq!(voices[0].0, Principal::Faction(1));
+        assert_eq!(world.player_voices(&id, Power::Command), [(Principal::Person(world.player.clone()), 1)]);
+    }
 }
 
 #[test]
@@ -258,9 +274,42 @@ fn desertion_transfers_only_the_enlisted_person_and_no_treasury() {
         w.player
     );
     assert!(!w.can_order_army_march(GOV, &next));
-    let reloaded = resume(&b, &w);
+    let mut reloaded = resume(&b, &w);
     assert!(reloaded.player_commands_army(&next));
     assert_eq!(reloaded.army_desertion_records(&commander).count(), 1);
+    assert!(!reloaded.military_counter_public(&reloaded.armies()[&next]));
+    reloaded.announce_army_uprising(&next).unwrap();
+    let mut reloaded = resume(&b, &reloaded);
+    assert!(reloaded.military_counter_public(&reloaded.armies()[&next]));
+    assert_eq!(reloaded.military_organization(&unit.organization).unwrap().charter().openness.get(), 5);
+    reloaded.player = commander;
+    assert_eq!(reloaded.council_access(&unit.organization), 0);
+    assert_eq!(reloaded.council_name(&unit.organization), "未公开组织");
+}
+
+#[test]
+fn legacy_guerrilla_visibility_preserves_the_saved_charter_and_survives_reform() {
+    use crate::org_core::{Amendment, Percent};
+    let (b, mut w) = service_world();
+    w.enlist_player_army(UNIT).unwrap();
+    let id = w.desert_player_army().unwrap();
+    let org = w.armies()[&id].organization.clone();
+    for (saved, changed) in [(5, 100), (100, 5)] {
+        w.org_registry.amend(&org, Amendment::Openness(Percent::new(saved).unwrap())).unwrap();
+        let mut old = w.snapshot();
+        old["armies"].as_object_mut().unwrap().remove("field_visibility").unwrap();
+        let mut restored = b.restore_native(serde_json::from_value(old).unwrap()).unwrap();
+        assert_eq!(restored.military_counter_public(&restored.armies()[&id]), saved >= 50);
+        assert_eq!(restored.military_organization(&org).unwrap().charter().openness.get(), saved);
+        restored.org_registry.amend(&org, Amendment::Openness(Percent::new(changed).unwrap())).unwrap();
+        assert_eq!(restored.military_counter_public(&restored.armies()[&id]), saved >= 50);
+        restored.issue_player_directive(&id, ArmyDirective::default()).unwrap();
+        assert_eq!(restored.military_counter_public(&restored.armies()[&id]), changed >= 50);
+        assert_eq!(restored.military_organization(&org).unwrap().charter().openness.get(), changed);
+    }
+    let mut invalid = w.snapshot();
+    invalid["armies"]["field_visibility"][UNIT] = serde_json::json!("Concealed");
+    assert!(b.restore_native(serde_json::from_value(invalid).unwrap()).is_err());
 }
 
 #[test]

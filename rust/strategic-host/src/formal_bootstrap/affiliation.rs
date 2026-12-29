@@ -185,6 +185,22 @@ impl InitialWorld {
         }
     }
 
+    fn lost_corporate_title(&self, row: &Org, basis: AffiliationBasis, parent: &OrgId) -> bool {
+        matches!(basis, AffiliationBasis::Subsidiary | AffiliationBasis::PublicEnterprise | AffiliationBasis::Branch)
+            && self.proprietor(row).as_deref() != Some(parent.as_str())
+    }
+
+    /// A paid issue or resale can end a majority before the daily review.
+    /// Leave the share register and any independently valid appointment intact.
+    pub(super) fn review_capital_mandate(&mut self, issuer: &str) {
+        let Some(row) = self.org_registry.reporting_row(issuer) else { return };
+        if row.affiliation().is_some_and(|a| self.lost_corporate_title(row, a.terms.basis, row.parent().unwrap())) {
+            let id = row.id().clone();
+            self.org_registry.detach_affiliation(&id);
+        }
+        self.release_departed_officers(issuer);
+    }
+
     pub(super) fn retire_merged_mandate(&mut self, former: &OrgId) {
         let children: Vec<_> = self.org_registry.iter().filter(|row| row.parent() == Some(former))
             .map(|row| row.id().clone()).collect();
@@ -463,6 +479,7 @@ impl InitialWorld {
                 let basis = self.establishment_basis(parent, child).unwrap();
                 let initial = 100 - child.affiliation_pressure();
                 self.org_registry.attach_affiliation(&id, &parent_id, basis, Percent::new(initial)?)?;
+                self.release_departed_officers(id.as_str());
             }
             Release | Withdraw | Secede => {
                 if action == Secede {
@@ -804,9 +821,7 @@ impl InitialWorld {
             let Some(link) = row.affiliation() else { continue };
             let id = row.id().as_str();
             let parent = row.parent().unwrap();
-            let obsolete = matches!(link.terms.basis,
-                AffiliationBasis::Subsidiary | AffiliationBasis::PublicEnterprise | AffiliationBasis::Branch)
-                && self.proprietor(row).as_deref() != Some(parent.as_str());
+            let obsolete = self.lost_corporate_title(row, link.terms.basis, parent);
             let suspended = [id, parent.as_str()].iter().any(|key| self.private_credit().sites
                 .get(*key).is_some_and(|s| s.status != EnterpriseStatus::Operating));
             let mut pressure: u8 = if suspended || self.political_successor(parent.as_str()).is_some() { 100 }

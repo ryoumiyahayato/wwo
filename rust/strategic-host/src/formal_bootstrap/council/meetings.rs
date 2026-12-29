@@ -30,7 +30,7 @@ impl InitialWorld {
         if slot >= row.factions().len() { return Err(invalid("无此提案派系")); }
         self.check_local_decision(id, measure)?;
         let basis = self.measure_basis(id, measure)?;
-        if self.constituency(id, basis).is_empty() { return Err(invalid("当前无此事项的有效权利主体")); }
+        if self.measure_voters(id, basis, measure).is_empty() { return Err(invalid("当前无此事项的有效权利主体")); }
         let day = self.clock.current_day();
         let mut decide = day + DRAFT_DAYS + REVIEW_DAYS;
         let mut pending = 0;
@@ -38,6 +38,9 @@ impl InitialWorld {
             if m.stage.open() { pending += 1; }
             if m.measure.subject() != measure.subject() { continue; }
             if m.stage.binding() { return Err(invalid("同一事项已有生效决定，请先按制度申请撤销")); }
+            if matches!(m.measure, Measure::FillDesignation { .. }) != matches!(measure, Measure::FillDesignation { .. }) {
+                return Err(invalid("须待上一任职制度的议案结案"));
+            }
             if m.sponsor == slot || m.measure == *measure {
                 return Err(invalid("同派已提此事或已有相同议案，可在审议期表态"));
             }
@@ -83,32 +86,62 @@ impl InitialWorld {
             self.authorized_voice(id, basis, p, &self.player) && !self.vote_suspended(p)).collect()
     }
 
+    // A caretaker's operating signature cannot settle its own succession.
+    // In a command charter the institutional command bloc retains that
+    // specific vote, including on a repeal of the same commission.
+    pub fn collective_designation_vote(&self, id: &OrgId, basis: Power, measure: &Measure) -> bool {
+        basis == Power::Command && (matches!(measure, Measure::FillDesignation { .. })
+            || matches!(measure, Measure::Revoke(n) if self.motion(id, *n).is_ok_and(|m|
+                matches!(m.measure, Measure::FillDesignation { .. }))))
+    }
+
+    pub fn measure_voters(&self, id: &OrgId, basis: Power, measure: &Measure) -> Vec<(Principal, u64)> {
+        if !self.collective_designation_vote(id, basis, measure) { return self.constituency(id, basis); }
+        let Ok(row) = self.meeting_body(id) else { return Vec::new() };
+        if self.org_registry.office_control(id) == 0 { return Vec::new(); }
+        vec![(self.interim_officer(row), 1)]
+    }
+
+    pub(super) fn speaks_on_motion(&self, id: &OrgId, m: &Motion, voice: &Principal, actor: &str) -> bool {
+        if !self.collective_designation_vote(id, m.basis, &m.measure) {
+            return self.authorized_voice(id, m.basis, voice, actor);
+        }
+        matches!(voice, Principal::Faction(slot) if self.personal_signature_available(actor)
+            && self.faction_chair(id, *slot) == Some(actor)
+            && self.measure_voters(id, m.basis, &m.measure).iter().any(|(p, _)| p == voice))
+    }
+
+    pub fn motion_voices(&self, id: &OrgId, m: &Motion) -> Vec<(Principal, u64)> {
+        self.measure_voters(id, m.basis, &m.measure).into_iter().filter(|(p, _)|
+            self.speaks_on_motion(id, m, p, &self.player) && !self.vote_suspended(p)).collect()
+    }
+
     // A previously registered officeholder's instruction is no longer a
     // ballot once the mandate lapses. A negotiated pledge belongs to its
     // signatory body and is independent of who currently speaks for it.
     pub(super) fn standing_instruction<'a>(&self, id: &OrgId, m: &'a Motion, voice: &Principal) -> Option<&'a Stance> {
         m.stances.iter().find(|s| &s.principal == voice &&
-            s.author.as_ref().is_none_or(|p| self.authorized_voice(id, m.basis, voice, p))
+            s.author.as_ref().is_none_or(|p| self.speaks_on_motion(id, m, voice, p))
             && (s.ballot != Ballot::Veto || self.has_veto(id, m, voice)))
     }
 
     pub fn own_instruction(&self, id: &OrgId, n: u64, voice: &Principal) -> Option<(Ballot, bool)> {
         let m = self.motion(id, n).ok()?;
-        if m.stage != Stage::Review || !self.player_voices(id, m.basis).iter().any(|(p, _)| p == voice) {
+        if m.stage != Stage::Review || !self.motion_voices(id, m).iter().any(|(p, _)| p == voice) {
             return None;
         }
         self.standing_instruction(id, m, voice).map(|s| (s.ballot, s.agreement))
     }
 
     pub fn may_cast_ballot(&self, id: &OrgId, n: u64, voice: &Principal, vote: Ballot) -> bool {
-        self.motion(id, n).is_ok_and(|m| self.authorized_voice(id, m.basis, voice, &self.player))
+        self.motion(id, n).is_ok_and(|m| self.speaks_on_motion(id, m, voice, &self.player))
             && self.check_stance(id, n, voice, vote).is_ok()
     }
 
     pub fn current_instructions<'a>(&'a self, id: &OrgId, n: u64) -> Vec<&'a Stance> {
         let Ok(m) = self.motion(id, n) else { return vec![] };
         if !m.stage.open() || m.stances.is_empty() || !self.may_read_ballots(id, m.basis) { return vec![]; }
-        self.constituency(id, m.basis).into_iter().filter(|(p, _)| !self.vote_suspended(p))
+        self.measure_voters(id, m.basis, &m.measure).into_iter().filter(|(p, _)| !self.vote_suspended(p))
             .filter_map(|(p, _)| self.standing_instruction(id, m, &p)).collect()
     }
 
@@ -120,7 +153,7 @@ impl InitialWorld {
         let member = self.council_member(id, &self.player);
         self.organization_motions(id).iter().filter(|m| !m.stage.finished()
             && (internal || m.basis == Power::Capital)).map(|m| {
-            if m.stage == Stage::Review && self.player_voices(id, m.basis).iter()
+            if m.stage == Stage::Review && self.motion_voices(id, m).iter()
                 .any(|(p, _)| self.standing_instruction(id, m, p).is_none()) {
                 (0, m.decide, "可表决")
             } else if m.stage.open() {
@@ -140,10 +173,10 @@ impl InitialWorld {
 
     pub fn has_veto(&self, id: &OrgId, proposal: &Motion, principal: &Principal) -> bool {
         if self.vote_suspended(principal) { return false; }
-        let voters = self.constituency(id, proposal.basis);
+        let voters = self.measure_voters(id, proposal.basis, &proposal.measure);
         let Some((_, n)) = voters.iter().find(|(p, _)| p == principal) else { return false };
         match proposal.basis {
-            Power::Command => self.org_registry.office_holder(id).as_ref() == Some(principal),
+            Power::Command => true, // Only the current command voter is on this roll.
             Power::Capital => self.requires_supermajority(id, &proposal.measure)
                 && u128::from(*n) * 3 > voters.iter().map(|(_, n)| u128::from(*n)).sum::<u128>(),
             Power::Members => false,
@@ -156,7 +189,7 @@ impl InitialWorld {
         if m.stage != Stage::Review || self.clock.current_day() >= m.decide {
             return Err(invalid("目前不在审议期"));
         }
-        if !self.constituency(id, m.basis).iter().any(|(p, _)| p == principal) {
+        if !self.measure_voters(id, m.basis, &m.measure).iter().any(|(p, _)| p == principal) {
             return Err(invalid("本事项无对应表决权"));
         }
         if self.vote_suspended(principal) { return Err(invalid("出资组织暂时无法行使票权")); }
@@ -169,7 +202,7 @@ impl InitialWorld {
         if vote == Ballot::Support && self.organization_motions(id).iter().any(|other|
             other.number != number && other.stage.open() && other.measure.subject() == m.measure.subject()
                 && other.stances.iter().any(|s| &s.principal == principal && s.ballot == Ballot::Support
-                    && s.author.as_ref().is_none_or(|p| self.authorized_voice(id, other.basis, &s.principal, p)))) {
+                    && s.author.as_ref().is_none_or(|p| self.speaks_on_motion(id, other, &s.principal, p)))) {
             return Err(invalid("同一权利主体不能同时支持多份替案"));
         }
         Ok(())
@@ -184,7 +217,7 @@ impl InitialWorld {
 
     pub fn cast_organization_vote(&mut self, id: &OrgId, number: u64, principal: Principal, ballot: Ballot) -> io::Result<()> {
         self.ensure_no_incomplete_day()?;
-        if !self.authorized_voice(id, self.motion(id, number)?.basis, &principal, &self.player) {
+        if !self.speaks_on_motion(id, self.motion(id, number)?, &principal, &self.player) {
             return Err(invalid("本人没有该事项的表决授权"));
         }
         self.check_stance(id, number, &principal, ballot)?;
@@ -203,7 +236,8 @@ impl InitialWorld {
         if motion.basis != Power::Members {
             let interest = self.issue_preference(row, principal, measure);
             if motion.basis == Power::Capital {
-                if let Measure::Appoint(Principal::Person(person)) = measure {
+                if let Measure::Appoint(Principal::Person(person))
+                    | Measure::FillDesignation { nominee: Principal::Person(person), .. } = measure {
                     // Collective owners do not install a new employee over a
                     // serving officer solely because the employee filed.
                     if matches!(principal, Principal::Faction(_))
@@ -252,10 +286,12 @@ impl InitialWorld {
             Measure::Distribution(Distribution::ProfitSharing) => if grassroots || unhappy { 50 } else { -15 },
             Measure::Distribution(Distribution::Dividends) => if grassroots { -30 } else { 36 },
             Measure::Distribution(Distribution::Budget { .. }) => if debt { 28 } else { 0 },
-            Measure::Appoint(candidate) if candidate == principal => 64,
+            Measure::Appoint(candidate) | Measure::FillDesignation { nominee: candidate, .. }
+                if candidate == principal => 64,
             Measure::Appoint(Principal::Person(person))
+                | Measure::FillDesignation { nominee: Principal::Person(person), .. }
                 if self.organization_control_bps(row.id().as_str(), person) >= 5000 => 48,
-            Measure::Appoint(_) => if self.org_registry.office_is_acting(row.id())
+            Measure::Appoint(_) | Measure::FillDesignation { .. } => if self.org_registry.office_is_acting(row.id())
                 || self.org_registry.office_holder(row.id()).is_none() || unhappy { 38 } else { -10 },
             Measure::Allocate(AllocationChange::Start(_) | AllocationChange::Resume(_)) => if debt { -20 } else { 28 },
             Measure::Allocate(AllocationChange::Stop(_)) => if debt { 38 } else { -10 },
@@ -313,8 +349,8 @@ impl InitialWorld {
     pub fn own_ballot_preview(&self, id: &OrgId, number: u64, voice: &Principal) -> Option<Ballot> {
         let row = self.meeting_body(id).ok()?;
         let motion = self.motion(id, number).ok()?;
-        if !motion.stage.open() || !self.authorized_voice(id, motion.basis, voice, &self.player)
-            || !self.constituency(id, motion.basis).iter().any(|(v, n)| v == voice && *n > 0) {
+        if !motion.stage.open() || !self.speaks_on_motion(id, motion, voice, &self.player)
+            || !self.measure_voters(id, motion.basis, &motion.measure).iter().any(|(v, n)| v == voice && *n > 0) {
             return None;
         }
         let subject = motion.measure.subject();
@@ -331,7 +367,7 @@ impl InitialWorld {
         let mut tallies = vec![Tally::default(); choices.len()];
         let mut voices = vec![[None; 4]; choices.len()];
         if let Ok(row) = self.meeting_body(id) {
-            let voters = self.constituency(id, first.basis);
+            let voters = self.measure_voters(id, first.basis, &first.measure);
             for (voter, weight) in voters {
                 for (i, vote) in self.vote_for_batch(row, &voter, &choices).into_iter().enumerate() {
                     tallies[i].count(vote, weight);

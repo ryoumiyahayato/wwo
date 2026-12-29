@@ -67,10 +67,35 @@ impl InitialWorld {
             && self.regime_office_for(person).is_none()
     }
 
-    pub(super) fn government_electorate(&self, id: &str, cabinet: &Cabinet, clauses: GovernanceClauses, proposal: &GovernmentProposal) -> BTreeSet<String> {
-        let franchise = proposal.vacancy_electorate(clauses,
+    fn current_franchise(&self, cabinet: &Cabinet, clauses: GovernanceClauses, proposal: &GovernmentProposal) -> Electorate {
+        proposal.vacancy_electorate(clauses,
             cabinet.leader.as_ref().is_some_and(|p| self.population.unit_for_person(p).is_some()),
-            cabinet.members().any(|p| self.population.unit_for_person(p).is_some()));
+            cabinet.members().any(|p| self.population.unit_for_person(p).is_some()))
+    }
+
+    fn resident_vote(&self, id: &str, cabinet: &Cabinet, franchise: &Electorate, person: &str) -> bool {
+        matches!(franchise, Electorate::Residents | Electorate::WorkerDelegates)
+            && self.eligible_resident(id, cabinet, person)
+            && (*franchise == Electorate::Residents || self.service.named_target(person).is_some()
+                || self.work.contract(&self.work_opening, person).is_some())
+    }
+
+    // The original roll bounds admission. Check a single signer's present
+    // qualification without rebuilding a country's roll for every ballot.
+    pub(super) fn may_cast_constitution(&self, id: &str, gov: &Government, motion: &GovernmentMotion, voter: &str) -> bool {
+        if !motion.electorate.contains(voter) || !self.personal_signature_available(voter) { return false; }
+        let cabinet = gov.cabinet();
+        let franchise = self.current_franchise(cabinet, gov.clauses(), &motion.proposal);
+        if franchise == Electorate::Ruler {
+            return cabinet.leader.as_deref() == Some(voter) && self.cabinet_age_qualified(id, voter)
+                && self.government_signatory(id, voter);
+        }
+        if cabinet.contains(voter) { return self.cabinet_age_qualified(id, voter); }
+        self.resident_vote(id, cabinet, &franchise, voter)
+    }
+
+    pub(super) fn government_electorate(&self, id: &str, cabinet: &Cabinet, clauses: GovernanceClauses, proposal: &GovernmentProposal) -> BTreeSet<String> {
+        let franchise = self.current_franchise(cabinet, clauses, proposal);
         if franchise == Electorate::Ruler {
             return cabinet.leader.iter().filter(|p| self.government_signatory(id, p)).cloned().collect();
         }
@@ -78,9 +103,8 @@ impl InitialWorld {
             .filter(|p| self.population.unit_for_person(p).is_some() && self.cabinet_age_qualified(id, p))
             .map(str::to_owned).collect();
         if franchise == Electorate::Cabinet { return electorate; }
-        electorate.extend(self.named_people().filter(|person| self.eligible_resident(id, cabinet, person))
-            .filter(|person| franchise == Electorate::Residents ||
-                self.service.named_target(person).is_some() || self.work.contract(&self.work_opening, person).is_some())
+        electorate.extend(self.named_people().filter(|person| !cabinet.contains(person)
+                && self.resident_vote(id, cabinet, &franchise, person))
             .map(str::to_owned));
         electorate
     }
@@ -109,13 +133,6 @@ impl InitialWorld {
             && self.eligible_resident(id, gov.cabinet(), actor)
     }
 
-    pub(super) fn collective_since(&self, id: &str) -> Option<i64> {
-        let row = self.org_registry.reporting_row(id)?;
-        let seat = self.org_registry.office(row.id())?;
-        matches!(seat.incumbent, Some(crate::org_core::Principal::Faction(_)))
-            .then(|| seat.since_day.saturating_mul(MINUTES_PER_DAY))
-    }
-
     // A deputy may retain the cabinet signature after the elected office
     // falls vacant. Only a titular mandate protects an unexpired term.
     pub(super) fn executive_vacant(&self, id: &str, gov: &Government) -> bool {
@@ -131,6 +148,9 @@ impl InitialWorld {
                 Err(invalid("amendment must change one article")),
             GovernmentProposal::Transfer { path, incoming } => {
                 if !gov.clauses().permits_transfer(*path)
+                    || *path == PowerTransfer::RoyalAppointment && gov.cabinet().leader.is_none()
+                        && !gov.motion.as_ref().is_some_and(GovernmentMotion::carried)
+                        && !self.vacant_royal_ministry(id, gov)
                     || incoming.leader.as_deref().is_none_or(|p| !self.personal_signature_available(p)) || !incoming.valid()
                     || incoming == gov.cabinet() && *path != PowerTransfer::Election
                     || incoming.members().any(|person| !self.eligible_resident(id, gov.cabinet(), person)
@@ -138,10 +158,9 @@ impl InitialWorld {
                             && self.population.unit_for_person(person).is_some())) {
                     return Err(invalid("transfer or nominees do not qualify under the articles in force"));
                 }
-                let since = self.collective_since(id).or_else(|| gov.elected_since()
-                    .filter(|_| !self.executive_vacant(id, gov)));
                 if *path == PowerTransfer::Election
-                    && since.is_some_and(|since| self.clock.snapshot().total_minutes - since < ELECTED_TERM) {
+                    && gov.elected_since().is_some_and(|since|
+                        self.clock.snapshot().total_minutes - since < ELECTED_TERM) {
                     return Err(invalid("the incumbent's elected term has not expired"));
                 }
                 Ok(())
@@ -165,7 +184,7 @@ impl InitialWorld {
         let key = crate::formal_bootstrap::market_party::OrgId::new(id)?;
         let proposal = GovernmentProposal::Amend(article);
         let Some(gov) = self.regime_government(id) else { return Ok(()) };
-        if gov.motion.is_some() || gov.clauses() == gov.clauses().amended(article)
+        if gov.motion.is_some() || gov.deferred_succession || gov.clauses() == gov.clauses().amended(article)
             || self.political_successor(id).is_some() || self.org_registry.live(&key).is_err() { return Ok(()); }
         if self.government_electorate(id, gov.cabinet(), gov.clauses(), &proposal).is_empty()
             && (gov.cabinet().members().next().is_some() || proposal.electorate_under(gov.clauses()) == Electorate::Ruler) {
@@ -256,7 +275,18 @@ impl InitialWorld {
         }
         let ends_regency = (transfers || resulting_clauses.head != HeadOfState::Hereditary)
             && self.regime.governance.0.get_mut(id).unwrap().regency.take().is_some();
-        if let Some(slot) = election {
+        if resulting_clauses.head == HeadOfState::PeriodicallyElected && clauses.head != resulting_clauses.head {
+            // Publication creates the obligation to elect. The existing
+            // signature continues in the interim, including a former regent.
+            let key = crate::formal_bootstrap::market_party::OrgId::new(id)?;
+            self.initialize_organization_office(id);
+            if let Some(office) = self.org_registry.offices.0.get_mut(&key) {
+                let caretaker = office.mandate().cloned();
+                office.vacate(self.clock.current_day());
+                office.acting = caretaker;
+            }
+            self.regime.governance.0.get_mut(id).unwrap().deferred_succession = true;
+        } else if let Some(slot) = election {
             let key = crate::formal_bootstrap::market_party::OrgId::new(id)?;
             self.initialize_organization_office(id);
             if let Some(office) = self.org_registry.offices.0.get_mut(&key) {

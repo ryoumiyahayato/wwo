@@ -152,6 +152,23 @@ impl InitialWorld {
         })
     }
 
+    // A treasury grant to the sponsor and payment to the contractor are
+    // separate transfers on early contracts. Only the latter survives close.
+    pub(in crate::formal_bootstrap) fn construction_funding<'a>(&'a self, record: &ConstructionRecord)
+        -> Option<(&'a str, bool, Option<&'a str>)> {
+        let e = record.economy.as_ref()?;
+        if !self.construction_paid(record) { return None; }
+        let payer = self.ledger.registered_account_owner(&e.payer)?;
+        let id = &record.project.id;
+        let grant = if e.payment_id == *id { None } else {
+            self.ledger.payment_party(id, true).filter(|owner| self.ledger.default_account(owner)
+                .is_some_and(|a| a.account_id == format!("account:treasury:{owner}")
+                    && self.ledger.has_payment(id, a.account_id, &e.payer, e.cost, "public_construction", id)))
+        };
+        let public = e.kind == "public_construction" && e.payer == format!("account:treasury:{payer}");
+        Some((payer, public, grant))
+    }
+
     fn construction_paid(&self, record: &ConstructionRecord) -> bool {
         record.economy.as_ref().is_some_and(|e| e.settled.is_some()
             && self.ledger.before_window(e.contract_minute) && self.ledger.payment(&e.payment_id).is_none()

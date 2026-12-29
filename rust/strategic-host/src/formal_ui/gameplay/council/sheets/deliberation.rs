@@ -94,12 +94,18 @@ impl Sheet {
                 self.note("撤销案通过即生效。其间原案照常执行，已支付和在途的合同仍须结算。");
                 self.button("查看原决定", Choice::Detail(Page::Motion(*prior)));
             }
-            self.button("查看表决主体及份额", Choice::Detail(Page::Weights(m.basis)));
+            if w.collective_designation_vote(id, m.basis, &m.measure) {
+                if let Some((voter, _)) = w.measure_voters(id, m.basis, &m.measure).first() {
+                    self.fact("补指定表决权", format!("{}一票。代理人无个人指定权。", w.principal_name(id, voter)));
+                } else { self.note("指挥权暂时无法行使，代理人无个人指定权。"); }
+            } else {
+                self.button("查看表决主体及份额", Choice::Detail(Page::Weights(m.basis)));
+            }
             for stance in w.current_instructions(id, n) {
                 self.fact(w.voter_name(id, m.basis, &stance.principal), stance.ballot.label());
             }
             if m.stage == Stage::Review {
-                let voices = w.player_voices(id, m.basis);
+                let voices = w.motion_voices(id, m);
                 if voices.is_empty() { self.note("本人没有本案表决授权。"); }
                 for (person, weight) in voices {
                     self.section(format!("{}  ·  权重 {weight}", w.principal_name(id, &person)));

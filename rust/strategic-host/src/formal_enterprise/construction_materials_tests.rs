@@ -147,6 +147,7 @@ fn public_construction_charges_the_treasury_for_work_and_all_materials() {
     let market = w.macro_economy.markets()[CITIES[0].2].id.clone();
     let seller = w.ledger.market_cash(&market);
     w.start_funded_construction(&actor, p.clone(), Some(owner)).unwrap();
+    assert_eq!(w.construction_funding(&w.enterprises.construction.0[&p.id]), Some((owner, true, None)));
     assert_eq!(w.ledger.default_account(&firm).unwrap().cash, before);
     assert_eq!(funds - w.ledger.default_account(owner).unwrap().cash, 78);
     assert_eq!(w.ledger.market_cash(&market) - seller, 78);
@@ -154,6 +155,31 @@ fn public_construction_charges_the_treasury_for_work_and_all_materials() {
         assert!(w.ledger.has_payment(&receipt(&p, good), &treasury, &format!("account:market_receipts:{market}"),
             price, "public_construction", &reference(&center, good, milli)));
     }
+    conserved(&w);
+}
+
+#[test]
+fn legacy_grant_and_contractor_payment_have_different_payers() {
+    let (_b, mut w, _plans) = opening();
+    let (mut p, actor, _) = order(&mut w, CITIES[0]);
+    p.id = "construction:ai_legacy_grant".into();
+    let owner = "organization:gov_german_empire";
+    let treasury = w.ledger.treasury_account(owner).unwrap();
+    w.macro_economy.fund_scenario_treasury(CITIES[0].2, &mut w.ledger, &treasury, 0, 1_000).unwrap();
+    let firm = w.organization(&p.organization).unwrap().firm.clone().unwrap();
+    let e = w.prepare_construction_economy(&p, None).unwrap();
+    w.ledger.transfer(&p.id, &treasury, &e.payer, e.cost, 0, "public_construction", &p.id).unwrap();
+    w.enterprises.construction.0.insert(p.id.clone(), ConstructionRecord {
+        prior_parcel_events: Some(0), project: p.clone(), enterprise_id: firm.clone(),
+        expansion_site: w.organization(&p.organization).unwrap().site.clone(),
+        transitions: vec![ConstructionTransition { phase: ConstructionPhase::Building, minute: 0, actor }],
+        economy: None,
+    });
+    assert_eq!(w.construction_funding(&w.enterprises.construction.0[&p.id]), None);
+    w.advance_enterprise_construction_day().unwrap();
+    assert_eq!(w.construction_funding(&w.enterprises.construction.0[&p.id]), Some((firm.as_str(), false, Some(owner))));
+    assert!(w.ledger.has_payment(&format!("construction-capital:{}", p.id), &e.payer, &e.contractor,
+        e.cost, "capital_equipment", &p.id));
     conserved(&w);
 }
 

@@ -268,43 +268,63 @@ impl InitialWorld {
     // Only physically present stocks can be issued. Prepositioned field
     // stores remain at the receiving district; no distant depot teleports.
     pub(super) fn rearm_present_unit(&mut self,id:&str) {
-        let a=&self.armies.units[id];
-        let Some(d)=self.deployed_district(a) else {return};
-        if !self.army_supplied_by_home(a) || self.supply_controller(d) != Some(a.government.as_str())
-            || a.destination.is_some() || self.administration().get(d).is_none_or(|r| r.contested
-            || r.controlling_government_org_id.as_deref()!=Some(a.government.as_str())) {return}
-        let owner=a.government.clone();
-        let targets=a.equipment_targets();
-        let c=a.effective_composition();
-        let outstanding=|good:&str|self.in_transit_army_milli(id,good)
-            .saturating_add(self.unissued_army_freight_milli(id,good));
-        let reserved=[outstanding("small_arms"),outstanding("machinery")];
-        let Some(s)=self.armies.local_arsenals.get_mut(&owner).and_then(|rows|rows.get_mut(&d)) else {return};
-        let a=self.armies.units.get_mut(id).unwrap();
-        // Exchange older pieces at this very warehouse. Tagged quantities
-        // are subsets of carried physical stores, not second inventories.
-        for ((good,target,modern,old,tag),reserved) in [
-            ("small_arms",targets.get("small_arms").copied().unwrap_or(0),&mut s.rifles,&mut s.old,&mut a.ordnance.pattern_issue.rifles),
-            ("machinery",i64::try_from(c.artillery).unwrap_or(i64::MAX).saturating_mul(2),&mut s.field_sets,&mut s.old_machinery,&mut a.ordnance.pattern_issue.field_sets),
-        ].into_iter().zip(reserved) {
-            if self.org_registry.allocation.stopped(id,good) {continue}
-            let target=self.org_registry.allocation.target(id,good).limit(target).saturating_sub(reserved);
-            if target<=*tag || *modern==0 {continue}
-            let have=a.ordnance.equipment_milli.entry(good.into()).or_default();
-            exchange_equipment(target, modern, old, have, tag);
-        }
-        a.ordnance.equipment_bp=a.equipment_coverage();
+        self.rearm_present_group(&[id.to_owned()]);
     }
 
-    pub(super) fn local_issue(&mut self,id:&str,g:&str,need:i64)->i64 {
+    pub(super) fn rearm_present_group(&mut self,ids:&[String]) {
+        use crate::formal_bootstrap::allocation::Claim;
+        let mut bids=BTreeMap::<_,Vec<(&str,Claim<'_>)>>::new();
+        for id in ids {
+            let a=&self.armies.units[id];
+            if a.strength==0 || !self.armies.local_arsenals.contains_key(&a.government) {continue;}
+            let Some(d)=self.local_arsenal_district(id) else {continue};
+            let Some(s)=self.armies.local_arsenals.get(&a.government).and_then(|r|r.get(&d)) else {continue};
+            if s.rifles==0 && s.field_sets==0 {continue;}
+            let rifles=a.equipment_targets().get("small_arms").copied().unwrap_or(0);
+            let sets=i64::try_from(a.effective_composition().artillery).unwrap_or(i64::MAX).saturating_mul(2);
+            for (good,n,stock) in [("small_arms",rifles,s.rifles),("machinery",sets,s.field_sets)] {
+                if stock==0 {continue;}
+                let goal=self.org_registry.allocation.target(id,good).limit(n);
+                let gap=goal-a.ordnance.pattern_issue.for_good(good)
+                    -self.in_transit_army_milli(id,good)-self.unissued_army_freight_milli(id,good);
+                if gap>0 {
+                    bids.entry((a.government.clone(),d,good,stock)).or_default().push((id,Claim::new(good,gap)));
+                }
+            }
+        }
+        for ((owner,d,good,stock),rows) in bids {
+            let grants=self.org_registry.allocation.split_shared(stock,&rows);
+            let s=self.armies.local_arsenals.get_mut(&owner).unwrap().get_mut(&d).unwrap();
+            for ((id,request),n) in rows.into_iter().zip(grants) {
+                if n<=0 {continue;}
+                let a=self.armies.units.get_mut(id).unwrap();
+                let (modern,old,tag)=if good=="small_arms" {
+                    (&mut s.rifles,&mut s.old,&mut a.ordnance.pattern_issue.rifles)
+                } else {
+                    (&mut s.field_sets,&mut s.old_machinery,&mut a.ordnance.pattern_issue.field_sets)
+                };
+                let have=a.ordnance.equipment_milli.entry(good.into()).or_default();
+                let mut issued=n;
+                exchange_equipment(*tag+request.gap,&mut issued,old,have,tag);
+                *modern-=n-issued;
+                a.ordnance.equipment_bp=a.equipment_coverage();
+            }
+        }
+    }
+
+    pub(super) fn local_arsenal_district(&self,id:&str)->Option<AdminId> {
         let a=&self.armies.units[id];
-        let Some(d)=self.deployed_district(a) else {return 0};
-        if need<=0 || !self.army_supplied_by_home(a) || self.supply_controller(d) != Some(a.government.as_str())
-            || a.destination.is_some() || self.administration().get(d).is_none_or(|r|r.contested
-            || r.controlling_government_org_id.as_deref()!=Some(a.government.as_str())) {return 0}
-        let Some(s)=self.armies.local_arsenals.get_mut(&a.government).and_then(|r|r.get_mut(&d)) else{return 0};
-        let balance=match g {"ammunition"=>&mut s.rounds,"small_arms"=>&mut s.old,"machinery"=>&mut s.old_machinery,_=>return 0};
-        let n=need.min(*balance); *balance-=n; n
+        let d=self.deployed_district(a)?;
+        if !self.army_supplied_by_home(a) || self.supply_controller(d) != Some(a.government.as_str())
+            || a.destination.is_some() || self.administration().get(d).is_none_or(|r| r.contested
+            || r.controlling_government_org_id.as_deref()!=Some(a.government.as_str())) {return None}
+        Some(d)
+    }
+
+    pub(super) fn local_issue_stock(&mut self,owner:&str,d:AdminId,g:&str)->Option<&mut i64> {
+        let s=self.armies.local_arsenals.get_mut(owner)?.get_mut(&d)?;
+        match g {"ammunition"=>Some(&mut s.rounds),"small_arms"=>Some(&mut s.old),
+            "machinery"=>Some(&mut s.old_machinery),_=>None}
     }
 
     pub(super) fn formation_stock_ready(&self,id:&str,members:u64)->bool {

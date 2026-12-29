@@ -2105,13 +2105,16 @@ impl Display<'_> {
                 skin.text(t,line,0,[x+22.,traits_y+25.+index as f32*22.],w-44.,palette().muted);
             }
         }
+        let councils = self.written_world.is_some() && self.session.is_some_and(|s| !s.observer);
+        let stride = ((w-44.+11.) / if councils {4.} else {3.}).min(166.);
         for (index, (label, action)) in [
             (say("定位人物","Find player"), Command::LocatePlayer),
             (say("关系与工作","Work & relations"), Command::Page(Page::Relations)),
             (say("持有物","Inventory"), Command::Page(Page::Property)),
-        ].into_iter().enumerate() {
+            (say("组织议事","Councils"), Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Council))),
+        ].into_iter().take(if councils {4} else {3}).enumerate() {
             let enabled=!matches!(action,Command::LocatePlayer) || self.session.is_some_and(|session|!session.coordinates.is_empty());
-            self.row(m,t,hits,[x+22.+index as f32*166.,y+h-45.,155.,26.],label,enabled.then_some(Action::Hud(action)),false);
+            self.row(m,t,hits,[x+22.+index as f32*stride,y+h-45.,stride-11.,26.],label,enabled.then_some(Action::Hud(action)),false);
         }
     }
     fn personal_activities(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,[x,y,w,h]:[f32;4]) {

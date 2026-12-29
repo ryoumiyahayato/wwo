@@ -482,6 +482,31 @@ fn private_credit_resolved_estate_keeps_sweeping_late_deposit_returns() {
 }
 
 #[test]
+fn bank_assets_follow_paid_capital_and_returned_equity() {
+    use crate::org_core::Power;
+    let (_, mut world) = funded_world();
+    let id = world.org_registry.reporting_row(BANK).unwrap().id().clone();
+    let total = world.private_credit().banks[BANK].capital_paid;
+    let votes = world.constituency(&id, Power::Capital);
+    assert_eq!(votes.iter().map(|(_, n)| *n).sum::<u64>(), total as u64);
+    let assets = world.council_assets(&id);
+    assert!(assets.iter().any(|s| s.contains("银行累计实收股本") &&
+        s.contains(&world.organization_currency(BANK).amount(total))));
+    assert_eq!(assets.iter().filter(|s| s.starts_with("资本事项票权")).count(), votes.len());
+    let before = world.ledger.cash_conservation();
+    world.wind_down_commercial_bank(BANK).unwrap();
+    world.finance.private_credit.settle_withdrawals(&mut world.ledger, BANK, 0).unwrap();
+    let bank = &world.private_credit().banks[BANK];
+    assert_eq!(bank.status, BankStatus::Closed);
+    assert!(bank.equity_returned > 0);
+    assert_eq!(world.ledger.cash_conservation(), before);
+    let assets = world.council_assets(&id);
+    assert!(assets.iter().any(|s| s.contains(&format!("清退实付 {}", world.organization_currency(BANK).amount(bank.equity_returned)))));
+    assert!(assets.iter().any(|s| s.contains("当前无有效资本票权")));
+    assert!(!assets.iter().any(|s| s.starts_with("资本事项票权")));
+}
+
+#[test]
 fn private_credit_solvent_bank_wind_down_returns_shareholder_capital() {
     let (mut credit, mut ledger) = fixture();
     credit.fund(&mut ledger, "deposit", BANK, INVESTOR, 10_000, 0, true, false).unwrap();

@@ -44,17 +44,29 @@ impl AllocationBook {
     }
 
     fn split_using(&self, org:&str, budget:i64,claims:&[Claim<'_>],batch:&[Claim<'_>])->Vec<i64> {
+        self.split_rows(budget, claims, batch, |_| org)
+    }
+
+    // A treasury or store can supply multiple units. Each request keeps
+    // the policy of the unit that submitted it, including its last issue.
+    pub(in crate::formal_bootstrap) fn split_shared(&self, budget:i64, rows:&[(&str,Claim<'_>)])->Vec<i64> {
+        let claims=rows.iter().map(|(_,c)|*c).collect::<Vec<_>>();
+        self.split_rows(budget,&claims,&claims,|i| rows[i].0)
+    }
+
+    fn split_rows<'a>(&self, budget:i64, claims:&[Claim<'_>], batch:&[Claim<'_>],
+        org:impl Fn(usize)->&'a str)->Vec<i64> {
         let mut grants = vec![0; claims.len()];
         let mut free = budget.max(0);
         for tier in [Priority::First, Priority::Normal, Priority::Secondary] {
             if free == 0 { break; }
             let mut rows: Vec<_> = claims.iter().enumerate().filter_map(|(i, c)| {
-                let p = self.policy(org, c.item);
+                let p = self.policy(org(i), c.item);
                 (c.max_invoice > 0 && !p.is_some_and(|p| p.stopped)
                     && p.and_then(|p| p.priority).unwrap_or(c.priority) == tier)
                     .then_some((i, p.and_then(|p| p.share)))
             }).collect();
-            let charter = batch.iter().any(|c| c.max_invoice>0 && self.policy(org,c.item)
+            let charter = batch.iter().enumerate().any(|(i,c)| c.max_invoice>0 && self.policy(org(i),c.item)
                 .is_some_and(|p|!p.stopped && p.priority.unwrap_or(c.priority)==tier && p.share.is_some()));
             while !rows.is_empty() && free > 0 {
                 let weight = |i: usize, w: Option<u16>| if charter {
@@ -71,13 +83,13 @@ impl AllocationBook {
                     grants[i] += amount;
                     free -= amount;
                     if grants[i] < claims[i].max_invoice {
-                        let served=self.policy(org,claims[i].item).and_then(|p| p.served_on);
-                        remainders.push((std::cmp::Reverse(n % total), served, claims[i].item, i));
+                        let served=self.policy(org(i),claims[i].item).and_then(|p| p.served_on);
+                        remainders.push((std::cmp::Reverse(n % total), served, claims[i].item, org(i), i));
                     }
                 }
                 if remainders.len() == rows.len() {
                     remainders.sort_unstable();
-                    for (_, _, _, i) in remainders {
+                    for (_, _, _, _, i) in remainders {
                         if free == 0 { break; }
                         grants[i] += 1;
                         free -= 1;

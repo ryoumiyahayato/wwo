@@ -159,6 +159,11 @@ struct Policy {
     served_on: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     printed: Option<paper::Printed>,
+    /// Unfunded applications, by actual operator, at the last weekly
+    /// review. While an explicit project is active only its applicants
+    /// remain here. The loan ledger alone records money and repayments.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    credit_due: BTreeMap<String, i64>,
     /// Unbilled fractional limits for steel and machine parts, in hundredths
     /// of an indivisible lot. These are neither stock nor a cash claim.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -274,6 +279,55 @@ impl AllocationBook {
         }
     }
 
+    pub(in crate::formal_bootstrap) fn review_credit(&mut self, org: &str, item: &str,
+        day: i64, batch: BTreeMap<String, (i64, i64)>,
+    ) {
+        let (mut gap, mut spent) = (0i64, 0i64);
+        let mut unpaid = BTreeMap::new();
+        for (borrower, &(asked, paid)) in &batch {
+            gap = gap.saturating_add(asked);
+            spent = spent.saturating_add(paid);
+            if paid < asked { unpaid.insert(borrower.clone(), asked - paid); }
+        }
+        let policy = self.entry(org, item);
+        if spent > 0 { policy.served_on = Some(day); }
+        let serial = policy.serial;
+        policy.last = Some(Observation { day, gap, spent, unit: "分".into() });
+        let prior = std::mem::replace(&mut policy.credit_due, unpaid);
+        let Some(r) = self.results.get_mut(&serial).filter(|r| r.phase.active()) else { return; };
+        // A branch may not report another customer's disbursement as
+        // fulfilment. Repricing can reduce an existing need, never add a
+        // new borrower to a signed mandate. Older saves without names use
+        // the next complete review, never a single unrelated transaction.
+        let mut missing = 0usize;
+        let mut progress = false;
+        let mut continuing = BTreeMap::new();
+        if prior.is_empty() {
+            continuing = self.policies[org][item].credit_due.clone();
+            progress = spent > 0;
+        } else {
+            for (borrower, old) in prior {
+                let Some(&(asked, paid)) = batch.get(&borrower) else { missing += 1; continue; };
+                progress |= paid > 0;
+                let left = old.min(asked).saturating_sub(paid);
+                if left > 0 { continuing.insert(borrower, left); }
+            }
+        }
+        let left = continuing.values().copied().fold(0i64, i64::saturating_add);
+        r.remaining = Some(left);
+        if missing > 0 {
+            r.phase = AllocationPhase::Failed;
+            r.note = Some(format!("原批次有 {missing} 户不再具备有效申请，未发部分结案。已放贷款按原合同收回"));
+        } else if left == 0 {
+            r.phase = AllocationPhase::Completed;
+        } else {
+            r.phase = AllocationPhase::Waiting;
+            if progress { r.unanswered = None; }
+            else { r.unanswered.get_or_insert((day, day)).1 = day; }
+            self.entry(org, item).credit_due = continuing;
+        }
+    }
+
     pub(in crate::formal_bootstrap) fn observe(&mut self, org: &str, item: &str,
         day: i64, gap: i64, spent: i64, unit: &str,
     ) {
@@ -285,8 +339,7 @@ impl AllocationBook {
             if spent>0 {r.unanswered=None;}
             // A recurring commitment covers its first requested batch.
             // Later demand does not move the finish line on paid work.
-            let recurring=matches!(item,"production"|"upkeep"|"consumables"|"housing"|"services"
-                |"investment_credit"|"working_credit");
+            let recurring=matches!(item,"production"|"upkeep"|"consumables"|"housing"|"services");
             let fully_paid=if recurring && gap>0 {
                 let left=r.remaining.get_or_insert(gap);
                 *left=(*left).min(gap).saturating_sub(spent).max(0);

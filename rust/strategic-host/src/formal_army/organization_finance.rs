@@ -117,7 +117,7 @@ impl InitialWorld {
             if row
                 .parent()
                 .is_some_and(|parent| parent.as_str() == government)
-                && row.charter().openness.get() >= 50
+                && self.military_counter_public(army)
             {
                 garrisons
                     .entry(district)

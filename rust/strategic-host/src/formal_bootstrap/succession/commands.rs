@@ -11,7 +11,38 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn appointment_pending(&self, id: &OrgId) -> bool {
         self.organization_motions(id).iter().any(|m|
-            !m.stage.finished() && matches!(m.measure, Measure::Appoint(_)))
+            !m.stage.finished() && matches!(m.measure, Measure::Appoint(_) | Measure::FillDesignation { .. }))
+    }
+
+    // A named deputy cannot relinquish the incumbent's right to return.
+    // Even a suspended designation stays reserved until the regular lapse
+    // rules have cleared it. Bind a replacement to this vacancy only.
+    pub(in crate::formal_bootstrap) fn designation_vacancy(&self, row: &Org) -> Option<i64> {
+        if row.charter().succession != Succession::Designation || row.kind().is_government()
+            || row.kind() == Kind::MilitaryUnit || row.status() != Status::Active
+            || !self.office_active(row) { return None; }
+        let office = self.org_registry.office(row.id())?;
+        (office.incumbent.is_none() && office.designated.is_none()).then_some(office.since_day)
+    }
+
+    pub(in crate::formal_bootstrap) fn check_designation_replacement(
+        &self, row: &Org, nominee: &Principal, vacancy_day: i64,
+    ) -> io::Result<()> {
+        if self.designation_vacancy(row) != Some(vacancy_day)
+            || self.org_registry.office(row.id()).is_some_and(|o| o.predecessor.as_ref() == Some(nominee))
+            || !self.valid_office_candidate(row.id(), nominee) {
+            return Err(invalid("原空缺已结束、另有指定继任人或候选资格不符"));
+        }
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn fill_designation(
+        &mut self, id: &OrgId, nominee: Principal, vacancy_day: i64,
+    ) -> io::Result<()> {
+        self.check_designation_replacement(self.org_registry.live(id)?, &nominee, vacancy_day)?;
+        let mut office = self.org_registry.office(id).unwrap().clone();
+        office.install(nominee, self.clock.current_day());
+        self.commit_office(id, office)
     }
 
     // Direct appointment requires a real appointment mandate. A director with

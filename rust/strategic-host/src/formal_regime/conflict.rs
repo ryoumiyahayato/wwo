@@ -293,6 +293,9 @@ impl InitialWorld {
             Some(GovernmentRivalry::Standoff) => (),
             _ => return Err(invalid("rival governments are not in a standoff")),
         }
+        if !self.government_signatory(issuer, actor) {
+            return Err(invalid("当前人物没有政府宣战签署权"));
+        }
         self.apply_diplomatic_order(DiplomaticOrder {
             id: self.next_diplomatic_order_id(), issuer: issuer.clone(), counterparty: counterparty.clone(),
             decision: DiplomaticAction::DeclareWar,

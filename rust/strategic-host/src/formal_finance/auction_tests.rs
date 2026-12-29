@@ -128,6 +128,42 @@ fn legacy_site_purchase_binds_commissioned_operator_across_restore() -> io::Resu
 }
 
 #[test]
+fn commissioned_site_sale_preserves_filing_title_without_restoring_command() -> io::Result<()> {
+    let (bootstrap, mut w, _plans) = commissioned_fixture(true)?;
+    let branch = w.credit_plant(BIDDER)?.clone();
+    let peer = opening_peer(&w, &branch)?;
+    let buyer = peer.organization();
+    let owner = w.organization(SPONSOR).unwrap().firm.clone().unwrap();
+    let from = w.ledger.default_account(BUYER).unwrap().account_id.to_owned();
+    w.ledger.transfer("legacy_site_capital", &from, &peer.account(), 50_000_000,
+        MINUTES_PER_DAY, "capital_equipment", &buyer)?;
+    w.register_financed_plant(BIDDER, &branch);
+    super::super::credit_tests::legacy_administration(&mut w, BIDDER);
+    let title = BTreeMap::from([(owner.clone(), 10_000)]);
+    assert_eq!(w.private_credit().cases[BIDDER].equity_snapshot.as_ref(), Some(&title));
+    let before = w.ledger.default_account(&owner).unwrap().cash;
+    w.enterprises.stopped.remove(&peer.firm());
+    w.acquire_insolvent_enterprise(BIDDER, &buyer)?;
+    w.validate_credit_resolution()?;
+    let saved = serde_json::from_value(w.snapshot())?;
+    drop(w);
+    let loaded = bootstrap.restore_native(saved)?;
+    let row = loaded.org_registry.reporting_row(BIDDER).unwrap();
+    assert!(row.parent().is_none() && loaded.proprietor(row).is_none());
+    let assets = loaded.council_assets(row.id());
+    assert!(assets.iter().any(|s| s.contains("原股本已注销")));
+    assert!(!assets.iter().any(|s| s.contains("累计经营留存") || s.contains("保留资产和股本")));
+    let operator = loaded.council_name(loaded.org_registry.reporting_row(&buyer).unwrap().id());
+    assert!(loaded.council_holding_details(row.id()).contains(&format!("经营与结算方  {operator}")));
+    assert!(loaded.readable_district_parcels(branch.district_id).iter().any(|(kind, parcel, place)|
+        *kind == "工业" && parcel.city_id == "reba:chandler:996" && *place == Some("place:new_york")));
+    assert_eq!(loaded.private_credit().cases[BIDDER].equity_snapshot.as_ref(), Some(&title));
+    assert_eq!(loaded.ledger.default_account(&owner).unwrap().cash, before);
+    assert_eq!(loaded.industrial_principal(&branch), Some((buyer, peer.firm(), peer.account())));
+    Ok(())
+}
+
+#[test]
 fn commissioned_peer_buys_at_auction_and_restores_factory_accounts() -> io::Result<()> {
     let (bootstrap,mut w,_plans)=commissioned_fixture(true)?;
     let buyer=w.credit_plant(BIDDER)?.clone();
@@ -180,8 +216,25 @@ fn commissioned_peer_buys_at_auction_and_restores_factory_accounts() -> io::Resu
 
 #[test]
 fn commissioned_factory_idle_clock_and_title() -> io::Result<()> {
+    review_idle_branch(false)
+}
+
+#[test]
+fn seceded_branch_returns_estate_surplus_to_registered_owner() -> io::Result<()> {
+    review_idle_branch(true)
+}
+
+fn review_idle_branch(secede: bool) -> io::Result<()> {
     use crate::formal_macro::{StopReason, StoppedPlantAttribution};
     let mut w = commissioned_factory()?;
+    if secede {
+        let id = w.org_registry.reporting_row(BRANCH).unwrap().id().clone();
+        w.org_registry.set_parent_control(&id, crate::org_core::Percent::default())?;
+        w.apply_affiliation_decision(BRANCH, SPONSOR, crate::org_core::AffiliationAction::Secede)?;
+        let row = w.org_registry.live(&id)?;
+        assert!(row.parent().is_none());
+        assert_eq!(w.proprietor(row).as_deref(), Some(SPONSOR));
+    }
     let plant = w.credit_plant(BRANCH)?.clone();
     let center = w.credit_center(&plant)?;
     for good in plant.inputs.keys() {

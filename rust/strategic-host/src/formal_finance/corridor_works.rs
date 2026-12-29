@@ -101,7 +101,7 @@ impl InitialWorld {
         } else {return Err(invalid("承办商号没有本线运输业务。"))};
         let district=self.works_district(from).ok_or_else(||invalid("工区未定。"))?;
         let other=self.works_district(to).and_then(|d|self.fiscal_district_owner(d)).ok_or_else(||invalid("线路终点辖权未定。"))?;
-        let government=self.fiscal_district_owner(district).filter(|g|self.diplomatic_actor(g) && treasury_agent.map_or_else(||!self.player_directs(g),|a|self.org_can_borrow_or_transfer_asset(g,a)))
+        let government=self.fiscal_district_owner(district).filter(|g|self.public_works_authorized(g,treasury_agent))
             .ok_or_else(||invalid("须有当地国库的公共工程授权。"))?.to_owned();
         if self.allocation_room(&government)==0 {return Err(invalid("财政签约方执行名额已满。"));}
         if other!=government && !self.corridor_commercial_access(&government,other) {

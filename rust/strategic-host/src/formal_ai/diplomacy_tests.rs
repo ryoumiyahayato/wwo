@@ -44,6 +44,51 @@ fn has(w: &InitialWorld, a: &str, b: &str, kind: TreatyKind) -> bool {
 }
 
 #[test]
+fn vacancy_blocks_discretionary_diplomacy_but_not_an_adverse_act() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::org_core::{OfficeCommand, Percent, Principal};
+    let mut w = WorldBootstrap::load().unwrap().create_sovereign("german_empire").unwrap();
+    let (government, other) = PAIRS[0];
+    let id = OrgId::new(government).unwrap();
+    assert!(w.public_works_authorized(government, Some(&w.player)));
+    assert!(!w.public_works_authorized(government, None));
+    let deputy = w.government_cabinet(government).unwrap().ministers.first().unwrap().clone();
+    w.issue_office_command(&id, OfficeCommand::Delegate(Principal::Person(deputy.clone()))).unwrap();
+    assert_eq!(w.negotiating_officer(government).unwrap().person, deputy);
+    assert!(!w.public_works_authorized(government, None));
+    assert!(!w.public_works_authorized(government, Some(&deputy)));
+    assert!(w.diplomatic_mandate(government));
+    let existing = DiplomaticOrder { id: w.next_diplomatic_order_id(), issuer: government.into(),
+        counterparty: other.into(), decision: Conclude { treaty: NonAggression, until_day: None } };
+    w.apply_diplomatic_order(existing.clone()).unwrap();
+    let offer = DiplomaticOrder { id: w.next_diplomatic_order_id(), issuer: other.into(),
+        counterparty: government.into(), decision: Conclude { treaty: Alliance, until_day: None } };
+    w.assess_proposal(&offer).unwrap();
+    let n = w.org_registry.live(&id).unwrap().factions().len();
+    for i in 0..n { w.org_registry.set_discontent(&id, i, Percent::new(100).unwrap()).unwrap(); }
+    assert!(!w.diplomatic_mandate(government));
+    assert!(w.negotiating_officer(government).is_none());
+    assert!(w.government_decision_profile(government).is_none());
+    assert!(w.assess_proposal(&offer).is_err());
+    assert!(w.apply_diplomatic_order(offer.clone()).is_err());
+    assert!(w.apply_diplomatic_order(DiplomaticOrder { id: w.next_diplomatic_order_id(), issuer: government.into(),
+        counterparty: other.into(), decision: Conclude { treaty: Embargo, until_day: None } }).is_err());
+    w.apply_diplomatic_order(existing).unwrap();
+    assert_eq!(w.next_diplomatic_order_id(), offer.id);
+    seed(&mut w, other, government, Conclude { treaty: Embargo, until_day: None });
+    assert!(has(&w, other, government, Embargo));
+    assert!(has(&w, government, other, NonAggression));
+    let day = due(&w, government);
+    w.clock.advance_minutes(day * MINUTES_PER_DAY).unwrap();
+    w.review_diplomacy(day).unwrap();
+    assert!(w.diplomatic_events().iter().filter(|e| e.minute == day * MINUTES_PER_DAY)
+        .all(|e| e.order.issuer != government));
+    for i in 0..n { w.org_registry.set_discontent(&id, i, Percent::new(0).unwrap()).unwrap(); }
+    assert!(w.diplomatic_mandate(government));
+    w.assess_proposal(&DiplomaticOrder { id: w.next_diplomatic_order_id(), ..offer }).unwrap();
+}
+
+#[test]
 fn three_continents_conclude_alliances_and_directional_embargoes() {
     let bootstrap = WorldBootstrap::load().unwrap();
     for (score, expected) in [(85, Alliance), (-60, Embargo)] {

@@ -122,6 +122,7 @@ pub enum Measure {
     Allocate(AllocationChange),
     Affiliation { other: String, action: AffiliationAction },
     Revoke(u64),
+    FillDesignation { nominee: Principal, vacancy_day: i64 },
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -146,7 +147,7 @@ impl Measure {
             Self::Franchise(_) => Subject::Franchise,
             Self::Succession(_) => Subject::Succession,
             Self::Distribution(_) => Subject::Distribution,
-            Self::Appoint(_) => Subject::Office,
+            Self::Appoint(_) | Self::FillDesignation { .. } => Subject::Office,
             Self::Affiliation { other, .. } => Subject::Affiliation(other),
             Self::Revoke(n) => Subject::Revocation(*n),
             Self::Allocate(change) => match change {

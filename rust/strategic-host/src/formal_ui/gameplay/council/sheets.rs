@@ -106,13 +106,7 @@ impl Sheet {
             self.confirm(format!("申请合伙出资  ·  {}", w.organization_currency(raw).amount(amount)),
                 Decision::Partnership(amount));
         } else if w.council_member(id, actor) {
-            let p = w.participation(id, actor);
-            let affiliation = if let Some(slot) = p.joined {
-                let role = if w.faction_chair(id, slot) == Some(actor.as_str()) { "领导" }
-                    else if w.represents_faction(id, slot, actor) { "代表" } else { "成员" };
-                format!("{}  ·  {role}", w.faction_name(id, slot))
-            } else if let Some(i) = p.support { format!("支持{}", w.faction_name(id, i)) }
-                else { "尚未加入派系".into() };
+            let affiliation = w.my_faction_standing(id).unwrap_or_else(|| "尚未加入派系".into());
             self.fact("派系关系", affiliation);
             self.options([("参与派系".into(), tab(Tab::Factions), false),
                 ("查看议程".into(), tab(Tab::Motions), false)]);

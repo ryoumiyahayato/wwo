@@ -437,6 +437,19 @@ impl InitialWorld {
         for (id,items) in &book.policies {
             self.org_registry.get(&OrgId::new(id)?)?;
             for (key,p) in items {
+                if !p.credit_due.is_empty() {
+                    let Some(last) = p.last.as_ref() else { return Err(bad()); };
+                    let mut rest = 0i128;
+                    for (borrower, &amount) in &p.credit_due {
+                        if borrower == id || !(1..=crate::formal_ledger::MAX_AMOUNT).contains(&amount) { return Err(bad()); }
+                        self.org_registry.get(&OrgId::new(borrower)?)?;
+                        rest += i128::from(amount);
+                    }
+                    if !matches!(key.as_str(), "working_credit" | "investment_credit")
+                        || last.unit != "分" || rest > i128::from(last.gap) - i128::from(last.spent)
+                        || book.current(id,key).is_some_and(|r| r.phase.active()
+                            && r.remaining.map(i128::from) != Some(rest)) { return Err(bad()); }
+                }
                 let recognized=matches!(key.as_str(),"paper"|"housing"|"services"|"working_credit"|"investment_credit"
                     |"production"|"consumables"|"upkeep"|"office"|"activity")
                     || key.starts_with("reship:") && p.share.is_none() && p.player_target.is_none() && p.charter_target.is_none()

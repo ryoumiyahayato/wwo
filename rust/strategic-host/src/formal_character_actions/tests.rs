@@ -171,13 +171,58 @@ fn character_actions_real_workshop_equity_and_dividend_rights() {
         &format!("account:market_receipts:{}", world.macro_economy.markets()[&plant.polity].id),
         &plant.account(), "goods", &plant.site(),
     ).expect("the workshop must receive the settled batch surplus");
-    assert_eq!(cash_firm - before_batch, surplus);
-    assert!(surplus >= 5, "batch surplus was {surplus}");
+    let closed = world.clock.current_day() * MINUTES_PER_DAY;
+    let mut pay = 0;
+    let mut dividends = 0;
+    for receipt in world.ledger.personal_receipts(&firm).take_while(|r| r.minute >= closed) {
+        match (receipt.incoming, receipt.kind) {
+            (true, "goods") => assert_eq!(receipt.id, payment),
+            (false, "wage") => pay += receipt.amount,
+            (false, "dividend") => {
+                assert_eq!(receipt.reference, org);
+                dividends += receipt.amount;
+            }
+            _ => panic!("unexpected workshop payment {} ({})", receipt.id, receipt.kind),
+        }
+    }
+    // Production, the wage premium and an ordinary weekly declaration can
+    // share a close. Reconcile each actual leg before a manual declaration.
+    assert_eq!(cash_firm - before_batch, surplus - pay - dividends);
+    assert!(surplus - pay - dividends >= 5);
+    if dividends != 0 {
+        assert_eq!(dividends, (surplus - pay) / 2);
+        assert!(world.distribute_character_dividend(&investor, &org, 5).is_err());
+        advance(&mut world, 1);
+    }
     assert!(world.distribute_character_dividend(&owner, &org, 5).is_err());
     world.distribute_character_dividend(&investor, &org, 5).unwrap();
     assert_eq!(world.ledger.default_account(&owner).unwrap().cash, cash_owner + 2);
     assert_eq!(world.ledger.default_account(&investor).unwrap().cash, cash_investor + 3);
     assert_eq!(world.ledger.default_account(&firm).unwrap().cash, cash_firm - 5);
+    assert_restore(&bootstrap, &world);
+
+    // Reappoint the minority founder. The historical equity manager remains
+    // the investor. Only the founder's own remaining shares qualify this seat.
+    use crate::{formal_bootstrap::market_party::OrgId, org_core::Principal};
+    let key = OrgId::new(&org).unwrap();
+    world.execute_appointment(&key, Principal::Person(owner.clone())).unwrap();
+    advance(&mut world, 1); // Settle between daily office reviews.
+    let buyer = world.named_people().find(|&p| p != owner && p != investor
+        && world.current_place(p) == Some("place:paris") && world.person_age_years(p).is_ok_and(|n| n >= 18)
+        && world.service.named_target(p).is_none() && !world.character_action_busy(p)
+        && world.work.booking(p).is_none() && world.ledger.default_account(p).is_some_and(|a| a.available >= 250))
+        .expect("funded adult civilian in Paris").to_owned();
+    for (amount, shares) in [(10, 1_000), (30, 3_000)] {
+        assert!(world.org_can_operate(&org, &owner));
+        let offer = world.offer_character_equity(&owner, &buyer, &org, amount, shares).unwrap();
+        complete_eventually(&mut world, &buyer, CharacterAction::Invest { offer });
+        assert_eq!(world.org_registry.office_held_by(&key, &owner), shares == 1_000);
+        assert!(!world.org_can_operate(&org, &buyer));
+    }
+    let equity = world.enterprise_equity(&org).unwrap();
+    assert_eq!(equity.manager, investor);
+    assert_eq!(equity.shares, BTreeMap::from([(investor, 6_000), (buyer, 4_000)]));
+    world.validate_offices().unwrap();
     assert_restore(&bootstrap, &world);
 }
 

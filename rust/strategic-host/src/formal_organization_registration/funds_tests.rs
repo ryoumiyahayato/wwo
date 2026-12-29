@@ -152,6 +152,63 @@ fn grant_rounding_never_creates_cash_or_overpays_claims() {
 }
 
 #[test]
+fn paid_resale_revokes_a_lost_majority_before_the_next_day() -> io::Result<()> {
+    use crate::org_core::{AffiliationAction::Establish, Principal};
+    const PARIS: &str = "organization:opening_paris_association";
+    let bootstrap = WorldBootstrap::load()?;
+    let mut world = bootstrap.create("empire_of_japan")?;
+    let before = world.ledger.cash_conservation();
+    let paris = open(&mut world, PARIS);
+    let berlin = open(&mut world, BERLIN);
+    let company = OrgId::new(SHOP)?;
+    let owner = Principal::Organization(OrgId::new(PARIS)?);
+    let par = world.original_par(SHOP).unwrap() as i64;
+    let units = par + 12;
+    let donor = world.government_scaffold_for_polity("british_isles_1900").unwrap();
+    let officer = world.government_cabinet(&donor.organization).unwrap().members()
+        .find(|p| world.government_signatory(&donor.organization, p)).unwrap().to_owned();
+    let claims = BTreeMap::from([(PARIS.to_owned(), units), (BERLIN.to_owned(), units)]);
+    world.grant_organization_funds("funds", donor.anchor, &officer, 2 * units, &claims)?;
+
+    // Exercise the posting and appointment executors after authorization.
+    let original = world.org_registry.office_holder(&company);
+    // Each placement stays within a quarter of the opening issue.
+    for (i, lot) in [par / 4, par / 4, par / 4, par / 4, par % 4 + 12].into_iter().enumerate() {
+        world.book_organization_capital(&format!("issue_{i}"), OrganizationCapitalTrade {
+            enterprise: SHOP.into(), buyer: PARIS.into(), seller: None, units: lot, unit_price: 1,
+        })?;
+    }
+    assert_eq!(world.org_registry.office_holder(&company), original);
+    world.execute_appointment(&company, owner.clone())?;
+    world.apply_affiliation_decision(PARIS, SHOP, Establish)?;
+    let sell = |units| OrganizationCapitalTrade {
+        enterprise: SHOP.into(), buyer: BERLIN.into(), seller: Some(PARIS.into()), units, unit_price: 1,
+    };
+    world.trade_organization_capital("first", &berlin, &paris, sell(5))?;
+    assert_eq!(world.org_registry.office_holder(&company), Some(owner));
+    assert_eq!(world.org_registry.live(&company)?.parent().unwrap().as_str(), PARIS);
+    world.trade_organization_capital("half", &berlin, &paris, sell(1))?;
+    assert_eq!(world.organization_capital(PARIS, SHOP), units - 6);
+    assert!(world.org_registry.live(&company)?.parent().is_none());
+    assert_eq!(world.org_registry.office_holder(&company), None);
+    world.trade_organization_capital("balance", &berlin, &paris, sell(units - 6))?;
+    world.check_affiliation_decision(BERLIN, SHOP, Establish)?;
+    world.validate_affiliations()?;
+    world.validate_offices()?;
+    let saved = serde_json::from_value(world.snapshot())?;
+    drop(world);
+    let restored = bootstrap.restore_native(saved)?;
+    assert_eq!(restored.organization_capital(BERLIN, SHOP), units);
+    assert_eq!(restored.organization_capital(PARIS, SHOP), 0);
+    assert_eq!(restored.organization_fund(PARIS).unwrap().cash, units);
+    assert_eq!(restored.organization_fund(BERLIN).unwrap().cash, 0);
+    assert_eq!(restored.org_registry.office_holder(&company), None);
+    assert!(restored.org_registry.live(&company)?.parent().is_none());
+    conserved(&restored, before);
+    Ok(())
+}
+
+#[test]
 fn capital_subscription_and_resale_move_real_cash_and_only_existing_units() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("british_isles_1900").unwrap();

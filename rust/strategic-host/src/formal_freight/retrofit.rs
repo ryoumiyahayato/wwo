@@ -684,8 +684,8 @@ impl InitialWorld {
         let issues: Vec<_> = loans.iter().map(|l| l.funding(credit, payer)).collect();
         let result = fund(ledger, &issues, now, &checkout).map(|()| {
             for (loan, issue) in loans.into_iter().zip(issues) {
-                self.org_registry.allocation.observe(&loan.lender,"investment_credit",loan.issued_day,
-                    loan.principal,loan.principal,"分");
+                // Financing this delivered kit is separate from the bank's
+                // weekly register of industrial applicants.
                 credit.flows.insert(issue.id.clone(), issue);
                 credit.retrofits.insert(loan.kit.clone(), loan);
             }

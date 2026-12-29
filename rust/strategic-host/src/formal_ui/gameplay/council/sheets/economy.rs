@@ -86,7 +86,11 @@ impl Sheet {
         let member = w.council_member(id, &w.player().id);
         let amend = |change: AllocationChange| {
             let measure = Measure::Allocate(change);
-            if member || w.may_order(id,&measure) { issue(measure) } else { None }
+            if w.may_order(id,&measure) { return issue(measure); }
+            if item.manual && matches!(measure, Measure::Allocate(AllocationChange::Target(..))) {
+                return None;
+            }
+            member.then_some(Choice::Detail(Page::Issue(measure)))
         };
         // A signed or prepaid item has no new allocation terms. Show only
         // the remedies admitted by its own contract (if any).
@@ -140,7 +144,7 @@ impl Sheet {
         if item.manual {
             self.note("玩家限定仍有效，资金恢复不会解除限制。");
             if let Some(choice) = amend(AllocationChange::Target(key.clone(), None)) {
-                self.button("解除个人限制并恢复自动投入", choice);
+                self.button("解除个人限制，按章程目标投入", choice);
             }
         } else {
             self.note("实际投入受可用资金、库存和合同约束。短缺解除后自动恢复到目标。");

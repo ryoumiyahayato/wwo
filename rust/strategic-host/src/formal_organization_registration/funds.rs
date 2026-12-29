@@ -389,7 +389,9 @@ impl InitialWorld {
         let leg = PaymentLeg { id: &row.id, from: &from, to: &to, amount, kind, reference: &reference };
         self.ledger.batch_payment(&row.id, &[leg], self.clock.snapshot().total_minutes, &BTreeMap::new())?;
         // Nothing fallible follows the single native cash commit.
+        let issuer = row.trade.enterprise.clone();
         self.organization_members.capital_transfers.push(row);
+        self.review_capital_mandate(&issuer);
         Ok(())
     }
 

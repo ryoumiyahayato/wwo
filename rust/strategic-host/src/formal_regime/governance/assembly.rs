@@ -109,6 +109,9 @@ impl InitialWorld {
             };
             lines.push(format!("在位君主 {name} · 摄政 {signer} · 法定成年日 {year}年{month}月{day}日"));
         }
+        if gov.deferred_succession {
+            lines.push("换届待办 · 本轮议程结束后优先核对任期和空缺".into());
+        }
         if let Some(m) = &gov.motion {
             let franchise = if m.collective() { "无具名选民，按派系支持份额" } else {
                 match m.proposal.vacancy_electorate(law, gov.cabinet().leader.is_some(), gov.cabinet().members().next().is_some()) {
@@ -157,8 +160,7 @@ impl InitialWorld {
             for (index, m) in head.alternatives().enumerate() {
                 let introduced = head.introduced_minute;
                 let subject = self.constitution_subject(&m.proposal);
-                if head.reviewing(now) && m.electorate.contains(player) && self.cabinet_age_qualified(raw, player)
-                    && (!self.exclusive_signature(gov) || self.government_signatory(raw, player)) {
+                if head.reviewing(now) && self.may_cast_constitution(raw, gov, m, player) {
                     for vote in Ballot::ALL {
                         if vote == Ballot::Veto && !self.can_veto_constitution(id, m, player) { continue; }
                         if vote == Ballot::Support && head.alternatives().enumerate()
@@ -180,7 +182,8 @@ impl InitialWorld {
             || cabinet.contains(player) && self.cabinet_age_qualified(raw, player);
         if !local && !(0..slots).any(|s| self.represents_faction(id,s,player)) { return cmds; }
         let law = gov.clauses();
-        let mut proposals: Vec<_> = ARTICLES.into_iter().filter(|a| law.amended(*a) != law)
+        let mut proposals: Vec<_> = ARTICLES.into_iter().filter(|a| law.amended(*a) != law
+                && !(gov.deferred_succession && gov.motion.is_none()))
             .map(GovernmentProposal::Amend).collect();
         let mut candidates: BTreeSet<_> = cabinet.members().collect();
         candidates.insert(player.as_str());
@@ -324,9 +327,9 @@ impl InitialWorld {
                     }
                     continue;
                 }
-                // Captivity cannot cast a new ballot or erase a lawful
-                // vote already lodged before capture.
-                if *voter == self.player || !self.personal_signature_available(voter) { continue; }
+                // A move, loss of employment or capture bars a new ballot.
+                // Keep the original roll and any instruction lawfully cast.
+                if *voter == self.player || !self.may_cast_constitution(id.as_str(), gov, first, voter) { continue; }
                 let mut backed = ballot.iter().any(|m| m.approvals.contains(voter));
                 for m in &mut ballot {
                     if m.voted(voter) { continue; }
@@ -403,10 +406,19 @@ impl InitialWorld {
         let raw = id.as_str();
         let gov = &self.regime.governance.0[raw];
         let law = gov.clauses();
-        if law.hereditary_executive() || gov.regency.is_some() { return Ok(()); }
-        let Some(path) = PATHS.into_iter().find(|&p| law.permits_transfer(p)) else { return Ok(()) };
+        if gov.regency.is_some() || law.hereditary_executive() && !self.vacant_royal_ministry(raw, gov) {
+            return Ok(());
+        }
+        let Some(path) = PATHS.into_iter().find(|&p| law.permits_transfer(p)
+            && (p != PowerTransfer::Election || self.elected_term_elapsed(gov).is_some())) else { return Ok(()) };
         let cabinet = gov.cabinet();
         let mut candidates: BTreeSet<_> = cabinet.members().collect();
+        if path == PowerTransfer::RoyalAppointment {
+            if let Some(Principal::Person(previous)) = self.org_registry.office(id).and_then(|o| o.predecessor.as_ref()) {
+                candidates.remove(previous.as_str());
+            }
+            if candidates.is_empty() { return Ok(()); }
+        }
         let vacancy_roll = if candidates.is_empty() {
             self.government_electorate(raw, cabinet, law,
                 &GovernmentProposal::Transfer { path, incoming: Cabinet::default() })
@@ -415,7 +427,7 @@ impl InitialWorld {
         if candidates.is_empty() && !vacancy_roll.is_empty() { return Ok(()); }
         let collective = candidates.is_empty();
         let support = self.support_weights(id);
-        if !collective {
+        if !collective && path != PowerTransfer::RoyalAppointment {
             candidates.extend((0..support.len()).filter_map(|s| self.faction_chair(id, s))
                 .filter(|p| *p != self.player.as_str()));
         }
@@ -457,27 +469,44 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn elected_term_elapsed(&self, gov: &Government) -> Option<i64> {
+        if gov.clauses().head != HeadOfState::PeriodicallyElected { return None; }
+        // A new franchise has no completed election to date a full term
+        // from. Unfilled mandates retry on the normal monthly vacancy cycle.
+        let Some(since) = gov.elected_since() else { return Some(self.clock.current_day()); };
+        let elapsed = self.clock.snapshot().total_minutes.saturating_sub(since);
+        (elapsed >= motions::ELECTED_TERM).then_some((elapsed - motions::ELECTED_TERM) / MINUTES_PER_DAY)
+    }
+
     pub(in crate::formal_bootstrap) fn advance_constitutions(&mut self) -> io::Result<()> {
-        let now = self.clock.snapshot().total_minutes;
         let day = self.clock.current_day();
         let governments: Vec<_> = self.regime.governance.0.iter().filter_map(|(raw, gov)| {
             if self.political_successor(raw).is_some() { return None; }
-            let pending = gov.motion.is_some();
-            let collective = self.collective_since(raw);
             // A named deputy can still sign after the incumbent dies. This
             // does not turn the deputy's appointment into a permanent term.
-            let vacant = self.executive_vacant(raw, gov);
-            let since = collective.or_else(|| gov.elected_since()).unwrap_or(gov.founded_minute);
-            let due = gov.clauses().head == HeadOfState::PeriodicallyElected
-                && now.saturating_sub(since) >= motions::ELECTED_TERM;
-            let check = vacant && (day == 1 || day % 30 == 0)
-                || due && ((now - since) / MINUTES_PER_DAY - motions::ELECTED_TERM / MINUTES_PER_DAY) % 30 == 0;
-            (pending || check).then(|| (raw.clone(), pending))
+            let vacancy = (day == 1 || day % 30 == 0) && self.executive_vacant(raw, gov);
+            let election = self.elected_term_elapsed(gov).is_some_and(|days| days % 30 == 0);
+            // A change of ministry cannot discharge a due presidential election.
+            let covered = gov.motion.as_ref().is_some_and(|m| matches!(m.proposal,
+                GovernmentProposal::Transfer { path, .. } if path == PowerTransfer::Election
+                    || !election && !gov.deferred_succession));
+            let waiting = (vacancy || election || gov.deferred_succession) && !covered;
+            (gov.motion.is_some() || waiting).then(|| (raw.clone(), gov.motion.is_some(), waiting))
         }).collect();
-        for (raw, pending) in governments {
-            let id = OrgId::new(raw)?;
+        for (raw, pending, waiting) in governments {
+            let id = OrgId::new(&raw)?;
             if pending { self.review_constitution(&id)?; }
-            else { self.convene_succession(&id)?; }
+            // Finish the existing debate and any binding publication first.
+            // Consume the reservation once, even if no lawful candidate exists.
+            let gov = self.regime.governance.0.get_mut(&raw).unwrap();
+            let waiting = waiting || gov.deferred_succession && gov.motion.is_none();
+            gov.deferred_succession = waiting && gov.motion.is_some();
+            if waiting && gov.motion.is_none() {
+                let gov = &self.regime.governance.0[&raw];
+                if self.executive_vacant(&raw, gov) || self.elected_term_elapsed(gov).is_some() {
+                    self.convene_succession(&id)?;
+                }
+            }
         }
         Ok(())
     }

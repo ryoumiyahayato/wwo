@@ -261,6 +261,9 @@ impl InitialWorld {
                     e.manager = r.actor.clone();
                     self.record_capital_appointment(&offer.organization, &r.actor);
                 }
+                // A serving shareholder may have sold their last qualifying
+                // share without transferring a majority to anyone.
+                self.release_departed_officers(&offer.organization);
                 self.character_actions.offers.get_mut(&offer.id).unwrap().accepted_action = Some(r.id);
             }
         }

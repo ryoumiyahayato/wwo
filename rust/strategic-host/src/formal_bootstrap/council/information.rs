@@ -38,6 +38,24 @@ impl Distribution {
 }
 
 impl InitialWorld {
+    /// Personal political standing is separate from the job title. Do
+    /// not disclose the affiliations of other named people on their cards.
+    pub fn my_faction_standing(&self, id: &OrgId) -> Option<String> {
+        let actor = self.player.as_str();
+        let p = self.participation(id, actor);
+        if let Some(slot) = p.joined {
+            let rank = if self.faction_chair(id, slot) == Some(actor) { "领导" }
+                else if self.represents_faction(id, slot, actor) { "代表" } else { "成员" };
+            return Some(format!("{} · {rank}", self.faction_name(id, slot)));
+        }
+        if let Ok(row) = self.org_registry.live(id) {
+            if let Some(slot) = (0..row.factions().len()).find(|&i| self.faction_chair(id,i) == Some(actor)) {
+                return Some(format!("{} · 领导", self.faction_name(id,slot)));
+            }
+        }
+        p.support.map(|i| format!("支持{}", self.faction_name(id, i)))
+    }
+
     pub fn council_role(&self, id: &OrgId) -> &'static str {
         if self.org_registry.office_held_by(id, &self.player) {
             return if self.org_registry.office_is_acting(id) { "代理负责人" } else { "负责人" };
@@ -51,6 +69,13 @@ impl InitialWorld {
         "访客"
     }
 
+    // An announced force can operate in public without opening its books.
+    // A concealed one must not disclose its recruiting place via a search.
+    fn council_public_listing(&self, row: &Org) -> bool {
+        row.charter().openness.get() >= 50 && (row.kind() != Kind::MilitaryUnit
+            || self.armies().get(row.id().as_str()).is_none_or(|a| self.military_counter_public(a)))
+    }
+
     pub fn council_access(&self, id: &OrgId) -> u8 {
         let Ok(row) = self.org_registry.live(id) else { return 0 };
         if self.council_member(id, &self.player) { return 100; }
@@ -58,7 +83,7 @@ impl InitialWorld {
         // only to members and to the current chain of command. The treasury
         // can still inspect its own payroll without seeing operational data.
         let openness = row.charter().openness.get();
-        if row.kind() == Kind::MilitaryUnit && openness < 50 {
+        if row.kind() == Kind::MilitaryUnit && !self.council_public_listing(row) {
             return if self.player_commands_army(id.as_str())
                 || row.commanded_by().is_some_and(|p| self.executive_mandate(p)) { 100 } else { 0 };
         }
@@ -94,7 +119,7 @@ impl InitialWorld {
                     !m.stage.finished() && self.may_read_ballots(id, m.basis)),
             };
             if !take || !self.convened(r) { continue; }
-            if r.charter().openness.get() < 50 && self.council_access(id) == 0
+            if !self.council_public_listing(r) && self.council_access(id) == 0
                 && !self.has_capital_mandate(id) { continue; }
             list.push(id.clone());
         }
@@ -114,7 +139,7 @@ impl InitialWorld {
     /// A recorded holding or an existing mandate identifies the counterparty.
     /// It does not authorize viewing its accounts or intervening in its affairs.
     pub(in crate::formal_bootstrap) fn knows_organization_name(&self, org: &Org) -> bool {
-        org.charter().openness.get() >= 50 || self.council_access(org.id()) > 0
+        self.council_public_listing(org) || self.council_access(org.id()) > 0
             || self.org_registry.office_held_by(org.id(), &self.player)
             || self.knows_holding(org) || self.has_capital_mandate(org.id())
     }
@@ -202,9 +227,23 @@ impl InitialWorld {
         match principal {
             Principal::Faction(i) => self.faction_name(id, *i).into(),
             Principal::Organization(org) => self.council_name(org),
-            Principal::Person(p) => self.runtime_people.get(p).map(|r| r.name.clone())
-                .or_else(|| self.character.person_profile(p, wwo_character_core::SocialFacts::default()).ok().map(|r| r.name))
-                .unwrap_or_else(|| p.clone()),
+            Principal::Person(p) => {
+                let name = self.runtime_people.get(p).map(|r| r.name.clone())
+                    .or_else(|| self.character.person_profile(p, wwo_character_core::SocialFacts::default()).ok().map(|r| r.name));
+                if let Some(name) = name.filter(|n| !n.is_empty() && n != "姓名未记录") {
+                    return name;
+                }
+                // An existing resident need not have a personal name. Use the
+                // registration, never a generated surname or current location.
+                let label = if p == &self.player { "本人".to_owned() }
+                    else if let Some(origin) = self.person(p) {
+                        format!("{}登记居民", self.place_name(&origin.place_id))
+                    } else { "姓名未记录".to_owned() };
+                match self.person_age_years(p) {
+                    Ok(age) if self.population.unit_for_person(p).is_some() => format!("{label} · {age} 岁"),
+                    _ => label,
+                }
+            }
         }
     }
 
@@ -226,6 +265,8 @@ impl InitialWorld {
             Measure::Succession(v) => format!("负责人改行{}制", v.label()),
             Measure::Distribution(v) => format!("内部分配改为{}", v.label()),
             Measure::Appoint(p) => format!("任命{}履职", self.principal_name(id, p)),
+            Measure::FillDesignation { nominee, .. } =>
+                format!("补指定{}接任空缺职务", self.principal_name(id, nominee)),
             Measure::Revoke(number) => format!("撤销第 {number} 号决定"),
             Measure::Affiliation { other, action } => {
                 let Some(row) = self.org_registry.reporting_row(other) else { return "隶属事项 · 原组织已撤销".into() };
@@ -257,23 +298,60 @@ impl InitialWorld {
     }
 
     pub fn council_assets(&self, id: &OrgId) -> Vec<String> {
+        use crate::formal_bootstrap::finance::private_credit::EnterpriseStatus;
         let Ok(row) = self.org_registry.live(id) else { return vec![] };
         let raw = id.as_str();
         let access = self.council_access(id);
         if access < 50 { return vec!["账目只向有权阅览的成员开放".into()]; }
         let mut lines = Vec::new();
-        if !self.organization_operating(raw) {
-            lines.push("经营权已暂停。保留资产和股本登记，原管理人不再代表企业发令或投票。".into());
+        let site = self.private_credit().sites.get(raw);
+        let operating = self.organization_operating(raw);
+        let former = site.is_some_and(|s| matches!(s.status, EnterpriseStatus::Acquired | EnterpriseStatus::Closed));
+        if !operating && access >= 75 {
+            let status = match site.map(|s| s.status) {
+                Some(EnterpriseStatus::Acquired) => "厂址已转让。原账户与接办方分列。",
+                Some(EnterpriseStatus::Closed) => "企业已停业清算。",
+                Some(EnterpriseStatus::Administration) => "司法接管中，原经营权暂停。",
+                Some(EnterpriseStatus::Liquidating) => "清算中，原经营权暂停。",
+                _ => "经营权已暂停。",
+            };
+            lines.push(status.into());
+            if site.is_some_and(|s| s.original_equity_extinguished) {
+                lines.push("原股本已注销。".into());
+            }
         }
         if let Ok(account) = row.account_balance(&self.ledger) {
             let currency = self.organization_currency(raw);
-            lines.push(format!("账面 {}    冻结 {}    可用 {}", currency.amount(account.cash),
+            let label = if former && access >= 75 { "原企业账户" } else { "账面" };
+            lines.push(format!("{label} {}    冻结 {}    可用 {}", currency.amount(account.cash),
                 currency.amount(account.reserved), currency.amount(account.available)));
         } else {
             lines.push("未设独立结算账户".into());
         }
         if access < 75 { return lines; }
         lines.extend(self.subscription_detail(id));
+        if let Some(bank) = self.private_credit().banks.get(raw) {
+            let currency = self.organization_currency(raw);
+            if let Some(account) = self.ledger.org_account(id).filter(|a| a.account_id == bank.account &&
+                row.account_balance(&self.ledger).is_ok_and(|b| b.account_id != a.account_id)) {
+                lines.push(format!("另列银行账户 {}    冻结 {}    可用 {}", currency.amount(account.cash),
+                    currency.amount(account.reserved), currency.amount(account.available)));
+            }
+            lines.push(format!("银行累计实收股本 {}    清退实付 {}", currency.amount(bank.capital_paid),
+                currency.amount(bank.equity_returned)));
+            if bank.equity_returned > 0 {
+                lines.push("清退按实缴股本和已登记的救助出资分配。".into());
+            }
+            let votes = self.constituency(id, Power::Capital);
+            if votes.is_empty() {
+                lines.push("当前无有效资本票权".into());
+            } else {
+                let total: u128 = votes.iter().map(|(_, n)| u128::from(*n)).sum();
+                for (holder, n) in votes {
+                    lines.push(format!("资本事项票权  {}  {n}/{total}", self.voter_name(id, Power::Capital, &holder)));
+                }
+            }
+        }
         if let Some(owners) = self.mixed_capital(raw) {
             let total = owners.values().sum::<u64>();
             for (key, n) in owners {
@@ -290,7 +368,7 @@ impl InitialWorld {
                 lines.push(format!("登记地点  {}", self.place_name(&org.place)));
             }
             if let Some(firm) = org.firm.as_deref() {
-                if row.kind() == Kind::Enterprise && row.status() == Status::Active {
+                if row.kind() == Kind::Enterprise && operating {
                     let currency = self.organization_currency(raw);
                     let retained = self.ledger.realized_profit(firm);
                     let statement = match row.charter().distribution {
@@ -311,7 +389,8 @@ impl InitialWorld {
                     }
                 }
                 if let Some((grain, bread)) = self.enterprises.site_goods(&self.enterprise_opening, firm) {
-                    lines.push(format!("实物库存  谷物 {grain}   面包 {bread}"));
+                    let label = if former { "原企业库存记录" } else { "实物库存" };
+                    lines.push(format!("{label}  谷物 {grain}   面包 {bread}"));
                 }
                 let arrears: i128 = self.wages.arrears(self.clock.current_day())
                     .filter(|(_, employer, _, _)| *employer == firm).map(|(_, _, _, v)| i128::from(v)).sum();

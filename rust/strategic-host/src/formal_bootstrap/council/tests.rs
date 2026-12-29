@@ -21,6 +21,88 @@ fn ballot_attendance_and_veto_are_distinct() {
 }
 
 #[test]
+fn designation_vacancy_uses_one_capital_decision_and_survives_reload() -> io::Result<()> {
+    use crate::org_core::OfficeCommand;
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("german_empire")?;
+    let id = OrgId::new("organization:opening_berlin_merchant")?;
+    w.accept_organization_partnership(id.as_str())?;
+    w.org_registry.amend(&id, Amendment::Succession(Succession::Designation))?;
+    let vacancy_day = w.clock.current_day();
+    let option = |slot| Measure::FillDesignation { nominee: Principal::Faction(slot), vacancy_day };
+    let payer = Principal::Person(w.player.clone());
+    let people = w.named_people().count();
+    w.issue_office_command(&id, OfficeCommand::Delegate(Principal::Faction(1)))?;
+    assert!(w.file_motion(&id, 0, option(0)).is_err());
+    w.issue_office_command(&id, OfficeCommand::Resign)?;
+    assert!(w.council_agenda(&id).contains(&option(0)));
+    assert!(w.propose_organization_measure(&id, 0, option(0)).is_err());
+    assert!(w.file_motion(&id, 0, Measure::Appoint(Principal::Faction(0))).is_err());
+    let first = w.file_motion(&id, 0, option(0))?;
+    assert!(w.file_motion(&id, 0, option(1)).is_err());
+    let rival = w.file_motion(&id, 1, option(1))?;
+    assert_eq!(w.motion(&id, first)?.basis, Power::Capital);
+    assert_eq!(w.motion(&id, first)?.decide, w.motion(&id, rival)?.decide);
+    w.advance_migrated_domains(DRAFT_DAYS * MINUTES_PER_DAY, &BTreeMap::new())?;
+    w.cast_organization_vote(&id, first, payer.clone(), Ballot::Support)?;
+    assert!(!w.may_cast_ballot(&id, rival, &payer, Ballot::Support));
+    w.advance_migrated_domains(REVIEW_DAYS * MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.motion(&id, first)?.stage, Stage::Approved);
+    assert_eq!(w.motion(&id, rival)?.stage, Stage::Rejected);
+    assert!(w.org_registry.office_is_acting(&id));
+    let saved = serde_json::from_value(w.snapshot())?;
+    drop(w);
+    let mut w = b.restore_native(saved)?;
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.motion(&id, first)?.stage, Stage::Completed);
+    assert_eq!(w.org_registry.office_holder(&id), Some(Principal::Faction(0)));
+    assert!(!w.org_registry.office_is_acting(&id));
+    assert_eq!(w.constituency(&id, Power::Capital), vec![(payer, 10_000)]);
+    assert_eq!(w.org_registry.live(&id)?.charter().succession, Succession::Designation);
+    assert!(w.check_business(&id, &option(1)).is_err());
+    assert_eq!(w.named_people().count(), people);
+    w.validate_offices()?;
+    w.validate_councils()
+}
+
+#[test]
+fn command_caretaker_cannot_cast_the_appointment_vote_for_a_vacant_designation() -> io::Result<()> {
+    use crate::org_core::OfficeCommand;
+    let mut w = WorldBootstrap::load()?.create("german_empire")?;
+    let id = OrgId::new("organization:opening_berlin_merchant")?;
+    let founder = w.org_registry.office_person(&id).unwrap().to_owned();
+    let actor = Principal::Person(founder.clone());
+    w.accept_organization_partnership(id.as_str())?;
+    w.org_registry.amend(&id, Amendment::Power(Power::Command))?;
+    w.org_registry.amend(&id, Amendment::Succession(Succession::Designation))?;
+    w.issue_office_command(&id, OfficeCommand::Delegate(actor.clone()))?;
+    w.issue_office_command(&id, OfficeCommand::Resign)?;
+    let day = w.org_registry.iter().position(|r| r.id() == &id).unwrap() as i64 % 28 + 1;
+    w.clock.advance_minutes(day * MINUTES_PER_DAY)?;
+    w.advance_offices()?;
+    w.advance_councils()?;
+    let motion = w.organization_motions(&id).iter().find(|m|
+        matches!(m.measure, Measure::FillDesignation { .. })).expect("autonomous proposal");
+    let n = motion.number;
+    assert_eq!(motion.basis, Power::Command);
+    assert_eq!(w.constituency(&id, Power::Command), vec![(actor.clone(), 1)]);
+    assert!(!w.speaks_on_motion(&id, motion, &actor, &founder));
+    w.clock.advance_minutes(DRAFT_DAYS * MINUTES_PER_DAY)?;
+    w.advance_councils()?;
+    assert!(w.check_stance(&id, n, &actor, Ballot::Support).is_err());
+    assert!(w.check_stance(&id, n, &actor, Ballot::Veto).is_err());
+    w.clock.advance_minutes(REVIEW_DAYS * MINUTES_PER_DAY)?;
+    w.advance_councils()?;
+    assert_eq!(w.motion(&id, n)?.tally.support, 1);
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.advance_councils()?;
+    assert_eq!(w.motion(&id, n)?.stage, Stage::Completed);
+    assert!(matches!(w.org_registry.office_holder(&id), Some(Principal::Faction(_))));
+    assert!(!w.org_registry.office_is_acting(&id));
+    w.validate_councils()
+}
+
+#[test]
 fn london_delegates_exchange_two_distinct_pledges_on_the_live_register() -> io::Result<()> {
     let b = WorldBootstrap::load()?;
     let mut w = b.create("british_isles_1900")?;
@@ -97,7 +179,9 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     assert!(w.issue_organization_order(&id, Measure::OpenFund).is_err());
     assert!(w.join_faction(&id, Some(1)).is_err());
     w.support_faction(&id, Some(1))?;
+    assert_eq!(w.my_faction_standing(&id).as_deref(), Some("支持会员派"));
     w.join_faction(&id, Some(1))?;
+    assert_eq!(w.my_faction_standing(&id).as_deref(), Some("会员派 · 成员"));
     assert!(!w.represents_faction(&id, 1, &player));
     assert!(w.propose_organization_measure(&id, 1, Measure::OpenFund).is_err());
     let mut offer = Negotiation { counterpart: Principal::Faction(1), faction: 1, return_vote: None,
@@ -160,6 +244,8 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     assert_eq!(w.council_statement(&id)?, statement);
     assert_eq!(w.organization_fund(raw).unwrap().cash, 5);
     assert!(w.represents_faction(&id, 1, &player));
+    assert!(w.character_for_player().social.relationships.unwrap_or_default().iter()
+        .any(|s| s.ends_with("会员派 · 代表")));
     assert!(w.faction_chair(&id, 1) != Some(player.as_str()));
     assert!(!w.org_can_operate(raw, &player));
     let mut articles = w.council_agenda(&id).into_iter().filter(|m| matches!(m, Measure::Disclosure(_)));
@@ -366,7 +452,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                         Measure::Issue { .. } => "issue", Measure::Invest { .. } => "invest",
                         Measure::OpenFund => "fund", Measure::Subscriptions(_) => "dues",
                         Measure::Allocate(_) => "budget", Measure::Affiliation { .. } => "affiliation",
-                        Measure::Appoint(_) => "office", Measure::Levy { .. } => "levy",
+                        Measure::Appoint(_) | Measure::FillDesignation { .. } => "office", Measure::Levy { .. } => "levy",
                         Measure::Programme(_) | Measure::Position(..) => "platform",
                         Measure::Revoke(_) => "repeal", _ => "article",
                     };

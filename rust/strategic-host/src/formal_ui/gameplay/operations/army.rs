@@ -296,7 +296,7 @@ fn command(list: &mut List, state: &State, w: &InitialWorld, id: &str) {
             list,
             state,
             "公开起义",
-            "公开度提高到 100%，军团将显示在参谋图上。",
+            "军团将公开行动，并显示在参谋图上。章程公开度和查账权限保持不变。",
             request(Order::Announce),
             true,
         );

@@ -138,7 +138,8 @@ impl InitialWorld {
             }
             Ok(None) => {
                 self.close_motion(id, n, Stage::Completed, "决定已落实")?;
-                if let Measure::Appoint(Principal::Person(person)) = &measure {
+                if let Measure::Appoint(Principal::Person(person))
+                    | Measure::FillDesignation { nominee: Principal::Person(person), .. } = &measure {
                     self.publish_election_result(id, n, person);
                 }
                 Ok(())
@@ -214,6 +215,19 @@ impl InitialWorld {
     fn business_need(&self, row: &Org) -> Option<(usize, Measure)> {
         let raw = row.id().as_str();
         let lead = row.ruling_faction();
+        if let Some(vacancy_day) = self.designation_vacancy(row) {
+            // A vacancy gets the same staggered review and cooling-off as
+            // other business. A live docket must not block unrelated work.
+            let id = row.id();
+            if !self.organization_motions(id).iter().any(|m| m.measure.subject() == Subject::Office
+                && (!m.stage.finished() || m.closed.is_some_and(|d| d + 56 > self.clock.current_day()))) {
+                if let Some(nominee) = self.org_registry.office(id)
+                    .and_then(|seat| self.automatic_designation(row, seat)) {
+                    let measure = Measure::FillDesignation { nominee, vacancy_day };
+                    if self.draft_date(id, lead, &measure).is_ok() { return Some((lead, measure)); }
+                }
+            }
+        }
         if let Some(change) = self.allocation_agenda(row) {
             let sponsor = if matches!(change.item(), "housing" | "activity" | "upkeep") {
                 if row.kind().is_government() { 0 } else { (lead + 1) % row.factions().len() }
@@ -347,6 +361,11 @@ impl InitialWorld {
                         if *units <= 0 || *authorization == 0 || *authorization >= m.number
                         || OrgId::new(subscriber).is_err() || m.basis != Power::Capital || row.kind() != Kind::Enterprise)
                     || matches!(m.measure, Measure::Appoint(Principal::Faction(i)) if i >= seats)
+                    || matches!(&m.measure, Measure::FillDesignation { nominee, vacancy_day }
+                        if !(0..=m.opened).contains(vacancy_day) || row.kind().is_government()
+                            || row.kind() == Kind::MilitaryUnit
+                            || matches!(nominee, Principal::Faction(i) if *i >= seats)
+                            || matches!(nominee, Principal::Person(p) if !p.starts_with("person:")))
                     || matches!(m.measure, Measure::Allocate(ref change) if change.item().is_empty())
                     || m.stances.iter().any(|s| s.agreement == s.author.is_some()
                         || s.agreement && s.ballot != Ballot::Support

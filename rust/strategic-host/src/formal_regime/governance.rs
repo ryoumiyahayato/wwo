@@ -126,13 +126,16 @@ pub struct Government {
     pub motion: Option<GovernmentMotion>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     regency: Option<regency::Regency>,
+    /// One scheduled election was blocked by unfinished constitutional business.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    deferred_succession: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub last_decision: Vec<String>,
 }
 
 impl Government {
     fn founded(clauses: GovernanceClauses, cabinet: Cabinet, minute: i64) -> Self {
-        Self { founding_clauses: clauses, founding_cabinet: cabinet, founded_minute: minute, records: Vec::new(), motion: None, regency: None, last_decision: Vec::new() }
+        Self { founding_clauses: clauses, founding_cabinet: cabinet, founded_minute: minute, records: Vec::new(), motion: None, regency: None, deferred_succession: false, last_decision: Vec::new() }
     }
     fn clauses_after(&self, count: usize) -> GovernanceClauses {
         self.records[..count].iter().rev().find_map(|record| match &record.action {
@@ -152,16 +155,42 @@ impl Government {
     pub fn cabinet(&self) -> &Cabinet { self.cabinet_after(self.records.len()) }
 
     fn elected_since(&self) -> Option<i64> {
-        for record in self.records.iter().rev() {
-            if let GovernmentAction::Ratified { motion, .. } = &record.action {
-                match motion.proposal {
-                    GovernmentProposal::Transfer { path: PowerTransfer::Election, .. } => return Some(record.minute),
-                    GovernmentProposal::Amend(Amendment::Head(_)) | GovernmentProposal::Transfer { .. } => return None,
+        // An elected head can retain the term while a committee appoints
+        // another minister to sign. A delegation also leaves that term intact.
+        let mut cabinet = &self.founding_cabinet;
+        let mut head = cabinet.leader.as_deref();
+        let mut since = (self.founding_clauses.head == HeadOfState::PeriodicallyElected
+            && head.is_some()).then_some(self.founded_minute);
+        for record in &self.records {
+            match &record.action {
+                GovernmentAction::Ratified { motion, .. } => match &motion.proposal {
+                    GovernmentProposal::Transfer { path, incoming } => {
+                        cabinet = incoming;
+                        if *path == PowerTransfer::Election {
+                            // A collective election has a date but no personal title.
+                            head = incoming.leader.as_deref();
+                            since = Some(record.minute);
+                        }
+                    }
+                    GovernmentProposal::Amend(Amendment::Head(_)) => {
+                        head = None;
+                        since = None;
+                    }
                     _ => (),
+                },
+                GovernmentAction::HeadSuccession { remaining, relinquished } => {
+                    if head.is_some() && (head == relinquished.as_deref()
+                        || remaining.leader.is_none() && head == cabinet.leader.as_deref()) {
+                        since = None;
+                    }
+                    cabinet = remaining;
                 }
+                GovernmentAction::Defection { remaining, .. }
+                | GovernmentAction::Vacated { remaining, .. } => cabinet = remaining,
             }
+            if head.is_some_and(|person| !cabinet.contains(person)) { since = None; }
         }
-        (self.founding_clauses.head == HeadOfState::PeriodicallyElected).then_some(self.founded_minute)
+        since
     }
 }
 

@@ -114,10 +114,19 @@ impl InitialWorld {
 
     /// The last executive may have been a regent, an appointed minister
     /// or an envoy. Their relatives have no independent hereditary claim.
-    pub(in crate::formal_bootstrap) fn hereditary_predecessor(&self, id: &str, parent: &str) -> bool {
-        let Some(gov) = self.regime_government(id) else { return false };
+    pub(in crate::formal_bootstrap) fn hereditary_predecessor(&self, id: &str) -> Option<&str> {
+        let gov = self.regime_government(id)?;
+        if !gov.clauses().hereditary_executive() { return None; }
         let roles = self.recorded_titles(id, gov, gov.records.len());
-        gov.clauses().hereditary_executive() && roles.head.or(roles.departed) == Some(parent)
+        roles.head.or(roles.departed)
+    }
+
+    pub(in crate::formal_bootstrap) fn vacant_crown_heir(&self, id: &str) -> Option<&str> {
+        let parent = self.hereditary_predecessor(id)?;
+        let child = self.first_child(parent, |p| self.population.unit_for_person(p).is_some())?;
+        let gov = self.regime_government(id)?;
+        if gov.regency.is_some() || self.reigning_holder(id, gov).is_some() { return None; }
+        Some(child)
     }
 
     pub(super) fn inherits_vacant_crown(&self, id: &str, gov: &Government, index: usize, person: &str) -> bool {
@@ -127,6 +136,18 @@ impl InitialWorld {
 
     pub(super) fn reigning_holder<'a>(&self, id: &str, gov: &'a Government) -> Option<&'a str> {
         self.recorded_titles(id, gov, gov.records.len()).head
+    }
+
+    /// A surviving ministry may fill a vacant signature. It cannot displace
+    /// a reigning sovereign or prevent a registered child from succeeding.
+    pub(super) fn vacant_royal_ministry(&self, id: &str, gov: &Government) -> bool {
+        if !gov.clauses().hereditary_executive() || gov.regency.is_some()
+            || gov.cabinet().leader.is_some() || gov.cabinet().ministers.is_empty() {
+            return false;
+        }
+        let titles = self.recorded_titles(id, gov, gov.records.len());
+        titles.head.is_none() && !titles.departed.is_some_and(|parent|
+            self.first_child(parent, |p| self.population.unit_for_person(p).is_some()).is_some())
     }
 
     /// Royal appointment temporarily separated the ministry and the crown.

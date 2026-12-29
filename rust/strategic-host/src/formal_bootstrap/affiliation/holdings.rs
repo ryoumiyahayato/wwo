@@ -3,7 +3,7 @@
 use super::{EnterpriseStatus, InitialWorld, Kind, Org, OrgId, Owner};
 use crate::{
     administrative::{AdminId, Occupation},
-    formal_bootstrap::{organization_registration::historical_offices, ConstructionKind, ConstructionPhase},
+    formal_bootstrap::{organization_registration::historical_offices, CityParcel, ConstructionKind, ConstructionPhase},
     org_core::Principal,
 };
 
@@ -239,13 +239,21 @@ impl InitialWorld {
             let state = match phase { Building => "在建", Suspended => "停建", Completed => "竣工",
                 Cancelled => "已撤销，原用地已释放", Removed => "已拆除，原用地已释放" };
             let [x, y] = p.parcel.parcel_id;
-            let city = record.economy.as_ref().map_or(p.parcel.city_id.as_str(), |e| self.place_name(&e.place));
+            let city = record.economy.as_ref().map_or("地点待核", |e| self.place_name(&e.place));
             lines.push(format!("{kind} · {city} 地块 {x},{y} · {} 平方米 · {state}", p.footprint_m2));
-            if !phase.holds_parcel() { continue; }
-            lines.push(format!("建设委托方 {} · 工业用地登记未载明土地所有权", self.holding_party(&p.organization)));
-            if let Some(payer) = self.ledger.payment_party(&p.id, true) {
-                lines.push(format!("建设费付款方  {}", self.holding_party(payer)));
+            if phase.holds_parcel() {
+                lines.push(format!("建设委托方 {} · 工业用地登记未载明土地所有权", self.holding_party(&p.organization)));
+            } else {
+                lines.push(format!("原建设委托方 {}", self.holding_party(&p.organization)));
             }
+            if let Some((payer, public, grant)) = self.construction_funding(record) {
+                let label = if public { "建设费财政代付方" } else { "建设费付款方" };
+                lines.push(format!("{label}  {}", self.holding_party(payer)));
+                if let Some(source) = grant {
+                    lines.push(format!("建设补贴拨款方  {}", self.holding_party(source)));
+                }
+            }
+            if !phase.holds_parcel() { continue; }
             let Some(e) = &record.economy else { continue };
             if sponsor {
                 lines.push(self.holding_jurisdiction(e.plant.district_id));
@@ -272,11 +280,46 @@ impl InitialWorld {
         }
     }
 
+    fn reserve_issuer(&self, office: &str) -> Option<&str> {
+        historical_offices().ok().and_then(|rows| rows.iter().find(|o| o.organization == office))
+            .and_then(|o| self.sources.polities().get(o.polity))
+            .and_then(|polity| self.organization_directory.governments.for_polity(&polity.runtime_id()))
+    }
+
+    // A city plan key is not a place ID. Only expose the parcel details
+    // through a register that the player can inspect.
+    pub fn readable_district_parcels(&self, district: AdminId)
+        -> Vec<(&'static str, &CityParcel, Option<&str>)> {
+        let mut rows = Vec::new();
+        let readable = |raw: &str| self.org_registry.reporting_row(raw)
+            .is_some_and(|row| self.council_access(row.id()) >= 75);
+        for record in self.construction_records().filter(|r| r.phase().holds_parcel()) {
+            let p = &record.project;
+            let economy = record.economy.as_ref();
+            if economy.map(|e| e.plant.district_id).or_else(|| self.parcel_district(&p.parcel)) != Some(district) {
+                continue;
+            }
+            if !readable(&p.organization) && !economy.is_some_and(|e| readable(&e.plant.organization())
+                || self.industrial_principal(&e.plant).is_some_and(|(op, _, _)| readable(&op))) { continue; }
+            rows.push(("工业", &p.parcel, economy.map(|e| e.place.as_str())));
+        }
+        for (key, record) in self.military_reserve_uses().filter(|(_, r)| r.released.is_none()) {
+            let p = &record.parcel;
+            if self.parcel_district(p) != Some(district) { continue; }
+            let lease = self.administration().get(district)
+                .and_then(|state| state.concessions.iter().find(|l| l.reserve == key));
+            if !readable(&record.organization) && !self.reserve_issuer(&record.organization).is_some_and(readable)
+                && !lease.is_some_and(|l| readable(&l.host) || readable(&l.foreign) || readable(l.branch.as_str())) {
+                continue;
+            }
+            rows.push(("军事", p, self.military_reserve_place(&p.city_id)));
+        }
+        rows
+    }
+
     fn holding_reserves(&self, raw: &str, lines: &mut Vec<String>) {
         for (key, record) in self.military_reserve_uses() {
-            let issuer = historical_offices().ok().and_then(|rows| rows.iter().find(|o| o.organization == record.organization))
-                .and_then(|o| self.sources.polities().get(o.polity))
-                .and_then(|polity| self.organization_directory.governments.for_polity(&polity.runtime_id()));
+            let issuer = self.reserve_issuer(&record.organization);
             let district = self.parcel_district(&record.parcel);
             let lease = district.and_then(|d| self.administration().get(d))
                 .and_then(|state| state.concessions.iter().find(|l| l.reserve == key));
@@ -284,7 +327,9 @@ impl InitialWorld {
                 && !lease.is_some_and(|l| l.host == raw || l.foreign == raw || l.branch.as_str() == raw) { continue; }
             let [x, y] = record.parcel.parcel_id;
             let status = if record.released.is_none() { "占用登记有效" } else { "已释放" };
-            lines.push(format!("军用预留地 {} · 地块 {x},{y} · {status}", record.parcel.city_id));
+            let city = self.military_reserve_place(&record.parcel.city_id)
+                .map_or("地点待核", |place| self.place_name(place));
+            lines.push(format!("军用预留地 {city} · 地块 {x},{y} · {status}"));
             if record.released.is_some() { continue; }
             if let Some(d) = district { lines.push(self.holding_jurisdiction(d)); }
             if let Some(l) = lease {

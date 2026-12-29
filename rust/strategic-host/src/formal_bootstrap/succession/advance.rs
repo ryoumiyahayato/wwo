@@ -31,7 +31,7 @@ impl InitialWorld {
         }).max_by_key(|(rank, _)| *rank).map(|(_, candidate)| candidate)
     }
 
-    fn automatic_designation(&self, row: &Org, office: &Office) -> Option<Principal> {
+    pub(in crate::formal_bootstrap) fn automatic_designation(&self, row: &Org, office: &Office) -> Option<Principal> {
         let id = row.id();
         if self.civic_chapter(id.as_str()).is_some() {
             let slot = (0..row.factions().len()).find(|&slot|
@@ -42,7 +42,8 @@ impl InitialWorld {
         }
         row.factions().iter().enumerate().filter_map(|(slot, bloc)| {
             let nominee = Principal::Faction(slot);
-            (office.incumbent.as_ref() != Some(&nominee) && self.valid_office_candidate(id, &nominee))
+            (office.incumbent.as_ref().or(office.predecessor.as_ref()) != Some(&nominee)
+                && self.valid_office_candidate(id, &nominee))
                 .then_some((bloc.control.get(), nominee))
         }).max_by_key(|(control, _)| *control).map(|(_, nominee)| nominee)
     }
@@ -59,16 +60,16 @@ impl InitialWorld {
             Succession::Inheritance => {
                 // Existing filiation only. A private will, treasury fallback
                 // or a player's political deputy cannot establish descent.
-                let Principal::Person(parent) = prior? else { return None };
-                if row.kind().is_government() {
-                    if let Some(holder) = self.resume_royal_signature(row, office, parent) {
+                let Principal::Person(previous) = prior? else { return None };
+                let child = if row.kind().is_government() {
+                    if let Some(holder) = self.resume_royal_signature(row, office, previous) {
                         return Some(holder);
                     }
-                }
-                let child = self.first_child(parent, |p| self.population.unit_for_person(p).is_some())?;
-                if row.kind().is_government() && !self.hereditary_predecessor(id.as_str(), parent) {
-                    return None;
-                }
+                    // The last signer may have outlived the monarch.
+                    self.vacant_crown_heir(id.as_str())?
+                } else {
+                    self.first_child(previous, |p| self.population.unit_for_person(p).is_some())?
+                };
                 if !self.person_age_years(child).is_ok_and(|age| age >= 18) { return None; }
                 if self.civic_chapter(id.as_str()).is_some_and(|chapter| !chapter.members.contains(child)) {
                     return None;
@@ -125,6 +126,9 @@ impl InitialWorld {
                 let basis = self.measure_basis(id, &super::super::council::Measure::Appoint(
                     Principal::Faction(row.ruling_faction()))).ok()?;
                 let votes = self.constituency(id, basis);
+                if democratic && basis == Power::Capital {
+                    return self.capital_election(row, office.incumbent.as_ref(), votes);
+                }
                 // An ineligible majority retains title. Its absence never
                 // converts a minority holding into a unilateral appointment.
                 let threshold = if basis == Power::Capital && !democratic {
@@ -134,7 +138,11 @@ impl InitialWorld {
                 let chapter = self.civic_chapter(id.as_str()).is_some();
                 let shares = votes.into_iter().filter_map(|(principal, weight)| {
                     if weight == 0 || u128::from(weight) <= threshold { return None; }
-                    let nominee = if let Principal::Faction(slot) = principal {
+                    let nominee = if basis == Power::Capital {
+                        // Collective subscribers can appoint themselves,
+                        // not a political chair with a matching index.
+                        principal
+                    } else if let Principal::Faction(slot) = principal {
                         if chapter {
                             let renewal = democratic && office.incumbent.is_some();
                             return Some((self.chapter_nominee(id, slot, office, renewal)?, weight));
@@ -153,7 +161,7 @@ impl InitialWorld {
         }
     }
 
-    pub(super) fn interim_officer(&self, row: &Org) -> Principal {
+    pub(in crate::formal_bootstrap) fn interim_officer(&self, row: &Org) -> Principal {
         // Neither a minister nor the first name on a chapter roll obtains
         // a personal signature just because the organization needs a proxy.
         let ruling = row.ruling_faction();

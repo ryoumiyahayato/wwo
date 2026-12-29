@@ -16,6 +16,39 @@ fn opening_with_personal_item(b: &WorldBootstrap, starter: crate::formal_charact
 }
 
 #[test]
+fn same_day_rehire_does_not_revive_the_employees_faction_mandate() -> io::Result<()> {
+    use crate::formal_bootstrap::council::{Negotiation, Request};
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("british_isles_1900")?;
+    let shop = "organization:opening_london_merchant";
+    let good = w.organization(shop).unwrap().goods[0].clone();
+    let offer = w.organization_counter_offer(shop, &good).unwrap();
+    w.order_at_counter(shop, &good, offer.goods_centimes + offer.service_centimes)?;
+    let job = w.request_job_referral("organization:opening_london_association")?;
+    w.apply_for_work(&job)?;
+    let employer = &w.employment().unwrap().0.employer;
+    let id = OrgId::new(w.work_opening.organization(employer).unwrap())?;
+    w.support_faction(&id, Some(1))?;
+    w.join_faction(&id, Some(1))?;
+    w.clock.advance_minutes(7 * MINUTES_PER_DAY)?;
+    let terms = Negotiation { counterpart: Principal::Faction(1), faction: 1,
+        request: Request::Representation, days: 90, dues: 0, return_vote: None };
+    w.settle_council_offer(&id, terms.clone())?;
+    assert!(w.represents_faction(&id, 1, &w.player));
+    w.leave_employment()?;
+    assert!(!w.council_member(&id, &w.player));
+    w.apply_for_work(&job)?;
+    assert!(w.council_member(&id, &w.player));
+    assert!(!w.represents_faction(&id, 1, &w.player));
+    assert_eq!(w.participation(&id, &w.player).joined_day, None);
+    assert_eq!(w.my_council_agreements(&id).len(), 1);
+    w.support_faction(&id, Some(1))?;
+    w.join_faction(&id, Some(1))?;
+    assert!(w.settle_council_offer(&id, terms).is_err());
+    w.validate_councils()
+}
+
+#[test]
 fn named_contacts_follow_the_actual_officer_and_keep_cooldowns_across_resumption() {
     let b = WorldBootstrap::load().unwrap();
     let mut w = opening_with_personal_item(&b, crate::formal_character::StarterItem::Referral);
@@ -208,6 +241,39 @@ fn designated_bloc_chair_can_nominate_but_only_loss_of_control_transfers_the_sea
     assert_eq!(w.org_registry.office(&id).unwrap().predecessor, Some(bloc));
     assert!(!w.org_registry.office_is_acting(&id));
     w.validate_offices().unwrap();
+}
+
+#[test]
+fn automatic_capital_vote_keeps_suspended_shares_and_does_not_seat_the_bloc_chair() -> io::Result<()> {
+    use crate::org_core::{Engagement, HistoricalCandidate, Percent, Traits};
+    let mut w = WorldBootstrap::load()?.create_sovereign("german_empire")?;
+    let id = OrgId::new("organization:opening_berlin_merchant")?;
+    let treasury = OrgId::new("organization:gov_german_empire")?;
+    let owner = w.org_registry.office_person(&id).unwrap().to_owned();
+    let candidate = Principal::Person(owner.clone());
+    let shareholder = Principal::Organization(treasury.clone());
+    let collective = Principal::Faction(0);
+    let chair = HistoricalCandidate { person: &owner, ideology: Percent::default(), traits: Traits::default() };
+    w.org_registry.engage(&id, 0, Engagement::Enter, Percent::default(), &[chair],
+        || panic!("an existing officer is available"))?;
+    w.org_registry.amend(&id, Amendment::Succession(Succession::Election))?;
+    assert_eq!(w.faction_chair(&id, 0), Some(owner.as_str()));
+    assert!(w.valid_office_candidate(&id, &candidate));
+    // Exercise the ballot on the actual opening actors with explicit weights,
+    // without recording a sale of the shop to the treasury.
+    let row = w.org_registry.live(&id)?;
+    assert_eq!(w.capital_election(row, Some(&candidate),
+        vec![(collective.clone(), 51), (candidate.clone(), 49)]), Some(collective.clone()));
+    assert!(!w.valid_office_candidate(&id, &shareholder));
+    w.release_organization_officer(id.as_str(), &owner);
+    let row = w.org_registry.live(&id)?;
+    assert_eq!(w.capital_election(row, None, vec![(shareholder.clone(), 100)]), Some(collective));
+    w.issue_office_command(&treasury, OfficeCommand::Resign)?;
+    assert_eq!(w.org_registry.office_control(&treasury), 0);
+    let row = w.org_registry.live(&id)?;
+    assert_eq!(w.capital_election(row, None, vec![(shareholder.clone(), 51), (candidate.clone(), 49)]), None);
+    assert_eq!(w.capital_election(row, None, vec![(shareholder, 50), (candidate.clone(), 50)]), Some(candidate));
+    Ok(())
 }
 
 #[test]

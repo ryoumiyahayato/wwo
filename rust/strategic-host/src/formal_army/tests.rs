@@ -297,6 +297,8 @@ fn military_reserve_requires_the_issuing_governments_current_signature() {
     assert!(restored.administration().concessions().any(|(_, lease)|
         lease.reserve == reserve && lease.host == id.as_str() && lease.branch == branch));
     assert!(restored.council_holding_details(&id).iter().any(|line| line.contains("军用租界")));
+    assert!(restored.readable_district_parcels(district).iter()
+        .any(|(kind, p, place)| *kind == "军事" && *p == &parcel && *place == Some("place:london")));
     for slot in 0..w.org_registry.live(&id).unwrap().factions().len() {
         w.org_registry.set_discontent(&id, slot, Percent::new(100).unwrap()).unwrap();
     }
@@ -304,6 +306,7 @@ fn military_reserve_requires_the_issuing_governments_current_signature() {
     assert!(w.release_military_reserve(reserve, &deputy).is_err());
 
     restored.release_military_reserve(reserve, &deputy).unwrap();
+    assert!(!restored.readable_district_parcels(district).iter().any(|(_, p, _)| *p == &parcel));
     assert!(!restored.administration().concessions().any(|(_, lease)| lease.reserve == reserve));
     let released = restored.council_holding_details(&id);
     assert!(released.iter().any(|line| line.contains("军用预留地") && line.contains("已释放")));
@@ -371,6 +374,18 @@ fn former_enemy_garrison_is_not_a_subversion_target_after_release() {
     unit.supply = ArmySupply::CutOff;
     w.org_registry.set_parent_control(&unit.organization, Percent::new(0).unwrap()).unwrap();
     let proposal = w.subversion_targets(&actor).into_iter().find(|t| t.army == army).unwrap();
+    // Cover the seven-day operation with an actual payment from the local
+    // market. Being the signatory confers no personal right to treasury cash.
+    let purse = w.ledger.default_account(&actor).unwrap();
+    let gap = proposal.funds + 30 - purse.available;
+    if gap > 0 {
+        let recipient = purse.account_id.to_owned();
+        let residents = format!("cohort:producers:{}:0", w.market_center_at(place).unwrap());
+        let payer = w.ledger.default_account(&residents).unwrap().account_id.to_owned();
+        let balance = w.ledger.cash_conservation();
+        w.ledger.transfer("case:private_sale", &payer, &recipient, gap, 0, "goods", place).unwrap();
+        assert_eq!(w.ledger.cash_conservation(), balance);
+    }
     let available = w.ledger.default_account(&actor).unwrap().available;
     let action = w.start_character_action(&actor, CharacterAction::SubvertTroops {
         army: army.into(), government: proposal.government, funds: proposal.funds,

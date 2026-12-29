@@ -9,30 +9,92 @@ const MILLS: [(&str, &str); 3] = [
     ("firm:mitsubishi_goshi", "organization:civic_jp_mitsui"),
 ];
 
+#[test]
+fn credit_disbursement_cannot_end_another_applicants_project() -> io::Result<()> {
+    use crate::formal_bootstrap::allocation::AllocationChange;
+    let bootstrap = WorldBootstrap::load()?;
+    let mut world = bootstrap.create("united_states_1900")?;
+    let (mill, bank) = MILLS[0];
+    let item = LoanPurpose::WorkingCapital.portfolio();
+    let borrower = world.enterprise_opening.industry[mill].organization();
+    let other = world.enterprise_opening.industry["firm:carnegie_steel"].organization();
+    world.org_registry.allocation.review_credit(bank, item, 0, BTreeMap::from([(borrower.clone(), (800, 0))]));
+    world.apply_player_allocation(bank, AllocationChange::Start(item.into()))?;
+    let before = world.ledger.cash_conservation();
+    let order = LoanOrder {
+        id: "other_credit".into(), lender: bank.into(), borrower: other, principal: 400,
+        annual_rate_bp: 800, period_days: 7, periods: 4, purpose: LoanPurpose::WorkingCapital,
+    };
+    world.request_enterprise_loan(order.clone())?;
+    world.request_enterprise_loan(order)?;
+    assert_eq!(world.private_credit().loans().count(), 1);
+    assert!(world.org_registry.allocation.pending(bank, item));
+    assert_eq!(world.ledger.cash_conservation(), before);
+    let saved = serde_json::from_value(world.snapshot())?;
+    drop(world);
+    let world = bootstrap.restore_native(saved)?;
+    assert!(world.org_registry.allocation.pending(bank, item));
+    assert!(world.allocation_view(bank)?.items.iter()
+        .any(|p| p.id == item && p.detail.contains("原批待审 1 户")));
+    assert_eq!(world.ledger.cash_conservation(), before);
+    Ok(())
+}
+
+#[test]
+fn different_credit_purposes_do_not_block_one_another() -> io::Result<()> {
+    use crate::formal_bootstrap::allocation::AllocationChange;
+    let mut world = fixture(&MILLS[..1], None);
+    let (firm, bank) = MILLS[0];
+    let plant = world.enterprise_opening.industry[firm].shift_stock(Some(&BTreeMap::new()), None);
+    let center = world.credit_center(&plant)?;
+    let borrower = plant.organization();
+    let market = world.macro_economy.local.get_mut(&center).unwrap();
+    market.goods.get_mut("cotton_cloth").unwrap().set_price(20_000.);
+    market.set_test_factory_order("cotton_cloth", 50.);
+    let offer = |w: &InitialWorld| {
+        let limit = |purpose| w.bank_approval_room(bank, &borrower, purpose).min(50_000);
+        w.macro_economy.first_credit_purchase(&plant, &center, plant.shift_capacity(), 10_000, 0,
+            limit(LoanPurpose::Expansion), limit(LoanPurpose::WorkingCapital)).map(|q| q.0)
+    };
+    let expansion = LoanPurpose::Expansion.portfolio();
+    let working = LoanPurpose::WorkingCapital.portfolio();
+    world.apply_player_allocation(bank, AllocationChange::Stop(working.into()))?;
+    assert_eq!(offer(&world), Some(LoanPurpose::Expansion));
+    world.apply_player_allocation(bank, AllocationChange::Stop(expansion.into()))?;
+    assert_eq!(offer(&world), None);
+    world.apply_player_allocation(bank, AllocationChange::Resume(working.into()))?;
+    assert_eq!(offer(&world), Some(LoanPurpose::WorkingCapital));
+    assert_eq!(world.private_credit().loans().count(), 0);
+    Ok(())
+}
+
 // Restrict production to the named opening plants. Keep real accounts, labor,
 // catchments, recipes and fourteen days of opening inputs.
-fn fixture(lines: &[(&str, &str)], minimum_cash: i64) -> InitialWorld {
+fn fixture(lines: &[(&str, &str)], cash_ceiling: Option<i64>) -> InitialWorld {
     let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
     let mut opening = EnterpriseOpening::default();
     for &(firm, bank) in lines {
         let plant = world.enterprise_opening.industry[firm].clone();
         let center = world.credit_center(&plant).unwrap();
         assert_eq!(world.organization(bank).unwrap().unit, plant.polity);
-        world.register_commercial_bank(bank, BankPolicy { minimum_cash, ..Default::default() }).unwrap();
-        let people: Vec<_> = world.named_people().filter(|p| world.ledger.default_account(p)
-            .is_some_and(|a| a.available >= 2_000)).take(2).map(str::to_owned).collect();
-        assert_eq!(people.len(), 2);
-        for (i, person) in people.iter().enumerate() {
-            world.subscribe_bank_capital(&format!("equity:{bank}:{i}"), bank, person, 2_000).unwrap();
+        let lender = &world.private_credit().banks[bank];
+        assert!(lender.capital_paid > 0 && lender.single_borrower_limit() >= 800);
+        if let Some(available) = cash_ceiling {
+            let reserve = lender.balance(&world.ledger).unwrap().cash - available;
+            assert!(reserve > lender.required_reserve());
+            world.finance.private_credit.banks.get_mut(bank).unwrap().policy.minimum_cash = reserve;
+            world.finance.private_credit.update_reserve(&mut world.ledger, bank).unwrap();
         }
         for good in plant.inputs.keys() {
             world.macro_economy.set_test_local_inventory(&center, good, 2000.);
         }
         world.macro_economy.set_test_local_inventory(&center, "machinery", 1.);
-        let node = world.macro_economy.local.get_mut(&center).unwrap();
-        // One indivisible machine at the 20% single-name ceiling.
-        node.goods.get_mut("machinery").unwrap().set_price(800.);
         let good = plant.outputs.keys().next().unwrap();
+        world.macro_economy.set_test_local_inventory(&center, good, 0.);
+        world.prepay_test_order(firm, &center, good, 1_000_000);
+        let node = world.macro_economy.local.get_mut(&center).unwrap();
+        // One indivisible machine. Use the actual paid capital as the exposure base.
+        node.goods.get_mut("machinery").unwrap().set_price(800.);
         node.goods.get_mut(good).unwrap().set_price(if good == "cotton_cloth" { 1100. } else { 1300. });
         node.set_test_factory_order(good, 500.);
         opening.industry.insert(firm.into(), plant);
@@ -46,6 +108,26 @@ fn through(world: &mut InitialWorld, end: i64) {
         world.clock.advance_minutes(crate::formal_clock::MINUTES_PER_DAY).unwrap();
         let mut inputs = world.local_economic_inputs(&BTreeMap::new());
         world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
+        if day % WEEK == 0 {
+            // A cash-rich mill finances equipment itself. Move surplus above
+            // the four-week payroll/input reserve to its distribution account
+            // so these cases exercise new credit on actual paid shifts.
+            for (firm, plant) in &world.enterprise_opening.industry {
+                let signal = world.industrial_opportunity(plant, &world.dynamic_crises.industry_effects(day)).unwrap();
+                let account = plant.account();
+                let available = world.ledger.default_account(firm).unwrap().available;
+                let margin = world.ledger.operating_result(&account, day - WEEK + 1);
+                let shift = world.enterprises.industry_daily_batches.get(firm).copied().unwrap_or(0);
+                eprintln!("credit day={day} {firm} {shift}/{} cash={available} earnings={margin} reserve={} margin={} feasible={}",
+                    plant.shift_capacity(), signal.working_reserve, signal.margin, signal.feasible);
+                let surplus = available - signal.working_reserve.max(800);
+                if surplus > 0 {
+                    let to = world.ledger.default_account("person:formal_generated_country_fra_0001").unwrap().account_id.to_owned();
+                    world.ledger.transfer(&format!("case:distribution:{firm}:{day}"), &account, &to, surplus,
+                        world.clock.snapshot().total_minutes, "capital_equipment", firm).unwrap();
+                }
+            }
+        }
         let before = world.ledger.cash_conservation();
         world.service_private_credit().unwrap();
         assert_eq!(world.ledger.cash_conservation(), before, "credit issued cash on day {day}");
@@ -56,7 +138,7 @@ fn through(world: &mut InitialWorld, end: i64) {
 
 #[test]
 fn two_profitable_weeks_buy_and_run_one_machine_in_each_domestic_market() {
-    let mut world = fixture(&MILLS, 100);
+    let mut world = fixture(&MILLS, None);
     through(&mut world, 7);
     let saved = serde_json::to_value(&world.finance).unwrap();
     world.restore_finance(serde_json::from_value(saved).unwrap()).unwrap();
@@ -83,13 +165,14 @@ fn two_profitable_weeks_buy_and_run_one_machine_in_each_domestic_market() {
     }
     through(&mut world, 15);
     for (firm, _) in MILLS {
-        assert_eq!(world.enterprises.industry_daily_batches[firm], world.enterprise_opening.industry[firm].daily_capacity + 1);
+        let plant = &world.enterprise_opening.industry[firm];
+        assert_eq!(world.enterprises.industry_daily_batches[firm], (plant.daily_capacity + 1) * plant.shifts_per_line());
     }
 }
 
 #[test]
 fn paid_off_mill_can_borrow_again_only_for_consumed_inputs() {
-    let mut world = fixture(&MILLS[..1], 100);
+    let mut world = fixture(&MILLS[..1], None);
     let plant = world.enterprise_opening.industry[MILLS[0].0].clone();
     let center = world.credit_center(&plant).unwrap();
     world.macro_economy.set_test_local_inventory(&center, "machinery", 0.);
@@ -120,14 +203,14 @@ fn paid_off_mill_can_borrow_again_only_for_consumed_inputs() {
 
 #[test]
 fn reserve_blocks_overdraft_without_installing_or_draining_stock() {
-    let mut world = fixture(&MILLS[..1], 3_950);
+    let mut world = fixture(&MILLS[..1], Some(50));
     through(&mut world, 14);
     let (firm, bank) = MILLS[0];
     let plant = &world.enterprise_opening.industry[firm];
     let center = world.credit_center(plant).unwrap();
     let bank = &world.private_credit().banks[bank];
-    assert_eq!(world.ledger.default_account(&bank.owner()).unwrap().available, 50);
-    assert_eq!(bank.single_borrower_limit(), 800);
+    assert_eq!(bank.balance(&world.ledger).unwrap().available, 50);
+    assert!(bank.single_borrower_limit() >= 800);
     assert_eq!(world.private_credit().loans().count(), 0);
     assert!(world.private_credit().investments.is_empty());
     assert_eq!(world.macro_economy.local[&center].goods["machinery"].inventory, 1.);
@@ -144,7 +227,7 @@ fn reserve_blocks_overdraft_without_installing_or_draining_stock() {
 
 #[test]
 fn a_single_shortage_or_thin_margin_does_not_fast_track_machinery() {
-    let mut world = fixture(&MILLS[..2], 100);
+    let mut world = fixture(&MILLS[..2], None);
     let us = world.credit_center(&world.enterprise_opening.industry[MILLS[0].0]).unwrap();
     let uk = world.credit_center(&world.enterprise_opening.industry[MILLS[1].0]).unwrap();
     world.macro_economy.local.get_mut(&us).unwrap().set_test_factory_order("cotton_cloth", 0.);

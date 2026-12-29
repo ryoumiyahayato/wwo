@@ -72,6 +72,22 @@ impl InitialWorld {
             }
             self.armies.units.get_mut(&id).expect("listed army").organization = unit;
         }
+        // Old slots recorded both underground and announced guerrillas as
+        // Guerrilla. The saved charter is the only evidence of which was
+        // visible. Keep it intact and remember that projection separately.
+        if self.armies.field_visibility.is_empty() {
+            for (id, order) in &self.armies.directives {
+                if order.posture != ArmyPosture::Guerrilla { continue; }
+                let army = self.armies.units.get(id).ok_or_else(|| invalid("unknown directive unit"))?;
+                let row = self.org_registry.live(&army.organization)?;
+                let state = if row.charter().openness.get() < 50 {
+                    FieldVisibility::Concealed
+                } else {
+                    FieldVisibility::Announced
+                };
+                self.armies.field_visibility.insert(id.clone(), state);
+            }
+        }
         Ok(())
     }
 }

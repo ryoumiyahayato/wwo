@@ -678,47 +678,25 @@ impl ProposalAssessment {
 }
 
 impl InitialWorld {
-    /// Some political IDs and their cabinet's personnel register are separate at opening.
+    /// A council can conduct foreign affairs without a named negotiator.
+    /// A portrait or personal preference requires the actual signatory.
     pub fn negotiating_officer(
         &self,
         government: &str,
     ) -> Option<super::organization_registration::OrganizationMember<'_>> {
-        use super::organization_registration::{
-            opening_office_for, OrganizationMember, OrganizationRole,
-        };
-        if let Some(cabinet) = self.government_cabinet(government) {
-            let person = cabinet.members().find(|person| self.serves_government(government, person))?;
-            return Some(OrganizationMember { person, role: OrganizationRole::Officeholder,
-                title: self.government_title(government, person) });
-        }
-        if let Some(member) = self
-            .organization_members(government)
-            .into_iter()
-            .find(|m| m.role == OrganizationRole::Officeholder)
-        {
-            return Some(member);
-        }
-        let polity = self
-            .political_organization(government)?
-            .opening_polity_id
-            .as_deref()?
-            .strip_prefix("state:")?;
-        self.appointed_officers()
-            .filter_map(|person| {
-                let office = opening_office_for(person)?;
-                (office.polity == polity).then_some(OrganizationMember {
-                    person,
-                    role: OrganizationRole::Officeholder,
-                    title: office.title,
-                })
-            })
-            .next()
+        use super::organization_registration::{OrganizationMember, OrganizationRole};
+        let row = self.org_registry.reporting_row(government)?;
+        let person = self.org_registry.office_person(row.id())?;
+        self.government_signatory(government, person).then(|| OrganizationMember {
+            person, role: OrganizationRole::Officeholder, title: self.government_title(government, person),
+        })
     }
 
     pub fn assess_proposal(&self, order: &DiplomaticOrder) -> io::Result<ProposalAssessment> {
         use crate::negotiation_balance::{Chip, ChipKind::*};
         let pair = self.bilateral_relation(&order.issuer, &order.counterparty)
             .ok_or_else(|| invalid("交涉双方须为有效政府"))?;
+        self.check_diplomatic_mandates(order)?;
         self.diplomacy.next(order, self.clock.snapshot().total_minutes)?;
         self.validate_customs_offer(order)?;
         let (material, promise, threshold, offer, pledge) = match &order.decision {
@@ -820,6 +798,33 @@ impl InitialWorld {
 
     pub(super) fn diplomatic_actor(&self, id: &str) -> bool {
         self.political_organization(id).is_some() && self.political_successor(id).is_none()
+    }
+
+    /// Registration keeps treaties, debts and hostile acts addressable
+    /// during a vacancy. Only new discretionary decisions need a signer.
+    pub(super) fn diplomatic_mandate(&self, id: &str) -> bool {
+        let Some(row) = self.org_registry.reporting_row(id) else { return false; };
+        if !self.diplomatic_actor(id) || row.status() != crate::org_core::Status::Active
+            || self.org_registry.office_control(row.id()) == 0 { return false; }
+        self.org_registry.office_person(row.id()).is_none_or(|p| self.government_signatory(id,p))
+    }
+
+    fn check_diplomatic_mandates(&self, order: &DiplomaticOrder) -> io::Result<()> {
+        use DiplomaticAction::*;
+        // A relation update and an already triggered treaty obligation do not
+        // purport to bear a new signature. Adverse actions need no target vote.
+        if matches!(order.decision, SetRelation {..} | DefendAlly {..}) { return Ok(()); }
+        if !self.diplomatic_mandate(&order.issuer) { return Err(invalid("发起政府当前没有可执行的外交签署权")); }
+        let bilateral = match &order.decision {
+            Conclude { treaty, .. } => !treaty.unilateral(),
+            GrantPortTerms {..} | PledgeCustoms {..} | Armistice {..} | MakePeace {..}
+                | MakePeaceWithReparations {..} | ConcludePeace {..} => true,
+            _ => false,
+        };
+        if bilateral && !self.diplomatic_mandate(&order.counterparty) {
+            return Err(invalid("对方政府当前无权签署新的双边决定"));
+        }
+        Ok(())
     }
 
     pub fn bilateral_relation(&self, a: &str, b: &str) -> Option<&BilateralRelation> {
@@ -993,6 +998,7 @@ impl InitialWorld {
         if !self.diplomatic_actor(&order.issuer) || !self.diplomatic_actor(&order.counterparty) {
             return Err(invalid("diplomatic parties must be active political organizations"));
         }
+        self.check_diplomatic_mandates(&order)?;
         // Replay still accepts the old journal format, but a new treaty cannot
         // acquire sea control without a deployed, supplied belligerent fleet.
         if matches!(order.decision, DiplomaticAction::Conclude { treaty: TreatyKind::Blockade, .. }) {

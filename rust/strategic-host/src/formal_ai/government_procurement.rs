@@ -112,7 +112,7 @@ impl InitialWorld {
             let emergency = match good {
                 "small_arms"=>muster, "ammunition"=>muster.saturating_mul(5*REVIEW_DAYS)/1000, _=>0,
             };
-            // Match procure_army_day_with_freight. Only active formations in
+            // Match procure_army_group. Only active formations in
             // contact consume at battle intensity. The emergency muster is
             // a floor for the same reserve, never a second appropriation.
             let at_war = good == "ammunition" && self.active_opponent(owner).is_some();

@@ -285,7 +285,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(super) fn military_reserve_district(&self, city: &str) -> io::Result<crate::administrative::AdminId> {
+    fn reserve_city_places(city: &str) -> io::Result<&'static [String]> {
         #[derive(Deserialize)]
         struct CityRef { city_id: String, #[serde(default)] existing_place_ids: Vec<String> }
         static PLACES: std::sync::OnceLock<io::Result<BTreeMap<String, Vec<String>>>> = std::sync::OnceLock::new();
@@ -296,7 +296,18 @@ impl InitialWorld {
                     Ok((city.city_id, city.existing_place_ids))
                 }).collect()
         }).as_ref().map_err(|err| invalid(err.to_string()))?;
-        let districts: BTreeSet<_> = places.get(city).into_iter().flatten()
+        Ok(places.get(city).map(Vec::as_slice).unwrap_or_default())
+    }
+
+    pub(super) fn military_reserve_place(&self, city: &str) -> Option<&'static str> {
+        let mut places = Self::reserve_city_places(city).ok()?.iter()
+            .filter(|id| self.administrative_opening.places.contains_key(id.as_str()));
+        let first = places.next()?;
+        places.all(|p| p == first).then_some(first.as_str())
+    }
+
+    pub(super) fn military_reserve_district(&self, city: &str) -> io::Result<crate::administrative::AdminId> {
+        let districts: BTreeSet<_> = Self::reserve_city_places(city)?.iter()
             .filter_map(|id| self.administrative_opening.places.get(id).copied()).collect();
         if districts.len() != 1 { return Err(invalid("reserve city has no unambiguous formal district")); }
         Ok(*districts.first().unwrap())
@@ -1018,7 +1029,14 @@ impl InitialWorld {
             let Some(role) = self.effective_organization_role(&org.id, &profile.id) else { continue };
             // Compatibility IDs and the registered government describe one historical office.
             if role == OrganizationRole::Officeholder && opening_office_for(&profile.id).is_some_and(|office| office.organization != org.id) { continue; }
-            let label = format!("{} · {}", org.name, org.title(&profile.id, role));
+            let mut label = format!("{} · {}", org.name, org.title(&profile.id, role));
+            if profile.id == self.player {
+                if let Some(standing) = self.org_registry.reporting_row(&org.id)
+                    .and_then(|row| self.my_faction_standing(row.id())) {
+                    label.push_str(" · ");
+                    label.push_str(&standing);
+                }
+            }
             if matches!(role, OrganizationRole::Employee | OrganizationRole::Manager | OrganizationRole::Owner | OrganizationRole::Officeholder) {
                 profile.social.occupation = Some(label.clone());
             }
@@ -1029,7 +1047,14 @@ impl InitialWorld {
         }
         if let Some(id) = self.regime_office_for(&profile.id) {
             if let Some(org) = self.political_organization(id) {
-                let label = format!("{} · {}", org.identity.name, self.government_title(id, &profile.id));
+                let mut label = format!("{} · {}", org.identity.name, self.government_title(id, &profile.id));
+                if profile.id == self.player {
+                    if let Some(standing) = self.org_registry.reporting_row(id)
+                        .and_then(|row| self.my_faction_standing(row.id())) {
+                        label.push_str(" · ");
+                        label.push_str(&standing);
+                    }
+                }
                 profile.social.occupation = Some(label.clone());
                 profile.social.positions.get_or_insert_with(Vec::new).push(label.clone());
                 profile.social.relationships.get_or_insert_with(Vec::new).push(label);

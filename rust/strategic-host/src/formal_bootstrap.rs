@@ -1675,6 +1675,22 @@ impl InitialWorld {
         let mut profile = self.character().clone();
         profile.social.nationality = self.sources.polities.get(&self.player().opening_source_id).map(|row| row.name_zh.clone());
         self.apply_organization_profile(&mut profile);
+        if let (Some(ServiceTarget::Strategic(unit)), Some(duty)) = (self.player_service(), self.player_field_duty()) {
+            use crate::formal_service::DutyCondition;
+            if let Some(row) = self.org_registry.reporting_row(unit) {
+                let role = match duty.condition {
+                    DutyCondition::Wounded => "负伤在籍",
+                    DutyCondition::Captured => "被俘在籍",
+                    DutyCondition::Active if self.player_commands_army(unit) => "主将",
+                    DutyCondition::Active => "服役",
+                };
+                let mut label = format!("{} · {role}", self.council_name(row.id()));
+                if let Some(rank) = self.my_faction_standing(row.id()) { label.push_str(&format!(" · {rank}")); }
+                profile.social.occupation = Some(label.clone());
+                profile.social.positions.get_or_insert_with(Vec::new).push(label.clone());
+                profile.social.relationships.get_or_insert_with(Vec::new).push(label);
+            }
+        }
         profile.history.splice(..0, self.player_referral_contacts());
         profile.social.economic_situation = self.balance().map(|account| format!("现金 {}", self.local_currency().amount(account.cash)));
         profile

@@ -224,6 +224,19 @@ impl InitialWorld {
         self.technology.catalog.unlocked_on(key, state, id).is_some_and(|when| when <= day)
     }
 
+    /// Resolve the two research registers once per capacity calculation.
+    /// A technology common to both registers still contributes only once.
+    pub(super) fn shared_technology_count(&self, owner: &str, government: Option<&str>,
+        technologies: &[&str], day: i64) -> usize {
+        let empty = OwnerResearch::default();
+        let state = |id: &str| self.research_owner(id)
+            .map(|key| (key, self.technology.research.get(key).unwrap_or(&empty)));
+        let own = state(owner);
+        let public = government.filter(|&id| id != owner).and_then(state);
+        technologies.iter().filter(|id| [own, public].into_iter().flatten().any(|(key, book)|
+            self.technology.catalog.unlocked_on(key, book, id).is_some_and(|when| when <= day))).count()
+    }
+
     pub(crate) fn technology_unlocked(&self, owner: &str, id: &str) -> Option<bool> {
         let owner = self.research_owner(owner)?;
         self.technologies().get(id)?;
@@ -806,6 +819,13 @@ mod tests {
             let government = world.research_owner(&state).unwrap();
             assert_eq!(world.technology_unlocked(&state, known), Some(true), "{polity}");
             assert_eq!(world.technology_unlocked(government, pending), Some(false), "{polity}");
+            assert_eq!(world.shared_technology_count(&state, Some(government), &[known, pending], 0), 1);
+            let admin = ["railway_post","metric_standards","census_tabulation","vital_registers",
+                "telephone_repeaters","statistical_process_control"];
+            let firm = "organization:opening_paris_workshop";
+            let shared = admin.iter().filter(|id| world.technology_known_by(firm,id,0)
+                || world.technology_known_by(government,id,0)).count();
+            assert_eq!(world.shared_technology_count(firm,Some(government),&admin,0), shared, "{polity}");
         }
     }
 

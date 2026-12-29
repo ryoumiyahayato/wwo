@@ -163,7 +163,8 @@ impl InitialWorld {
         if !self.government_signatory(government, actor) {
             return Err(invalid("策反须由有权接收部队的政府首长或代理人发起"));
         }
-        let army = self.armies().get(id).ok_or_else(|| invalid("目标军团不存在"))?;
+        let army = self.armies().get(id).filter(|a| self.military_counter_public(a))
+            .ok_or_else(|| invalid("目标军团不存在"))?;
         // An army may retain its former government for service history after
         // it leaves. A nominally affiliated mutinous garrison is still eligible.
         if !self.military_organization(&army.organization).and_then(|unit| unit.parent())

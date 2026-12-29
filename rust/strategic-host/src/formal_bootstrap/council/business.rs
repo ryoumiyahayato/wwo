@@ -97,6 +97,8 @@ impl InitialWorld {
                 }
                 Ok(())
             }
+            Measure::FillDesignation { nominee, vacancy_day } =>
+                self.check_designation_replacement(row, nominee, *vacancy_day),
             Measure::Allocate(change) => {
                 self.check_allocation_request(raw, change)?;
                 if let AllocationChange::Target(..) = change {
@@ -141,6 +143,8 @@ impl InitialWorld {
                     .platform.program[*axis as usize] = *value;
             }
             Measure::Appoint(person) => self.execute_appointment(id, person.clone())?,
+            Measure::FillDesignation { nominee, vacancy_day } =>
+                self.fill_designation(id, nominee.clone(), *vacancy_day)?,
             Measure::Allocate(change) => {
                 self.apply_allocation(raw, change.clone())?;
                 if let AllocationChange::Start(item) = change {
@@ -159,6 +163,9 @@ impl InitialWorld {
             _ => {
                 let day = self.clock.current_day();
                 if self.org_registry.enact_article(id, measure.article()?, day)? {
+                    if matches!(measure, Measure::Franchise(_) | Measure::Succession(_)) {
+                        self.release_departed_officers(raw);
+                    }
                     self.report_charter_reform(raw, &format!("charter_reform:{raw}:{day}"));
                 }
             }
@@ -252,6 +259,9 @@ impl InitialWorld {
                 .map(Measure::Distribution));
             if self.can_propose_appointment(id) {
                 choices.extend(self.office_candidates(id).into_iter().map(Measure::Appoint));
+            } else if let Some(vacancy_day) = self.designation_vacancy(row) {
+                choices.extend(self.office_candidates(id).into_iter()
+                    .map(|nominee| Measure::FillDesignation { nominee, vacancy_day }));
             }
         }
         choices.extend(self.organization_motions(id).iter().filter(|m| m.stage.binding())
@@ -262,4 +272,28 @@ impl InitialWorld {
         });
         choices
     }
+}
+
+#[cfg(test)]
+#[test]
+fn election_ends_superior_appointment_but_preserves_railway_title() -> io::Result<()> {
+    let bootstrap = crate::formal_bootstrap::WorldBootstrap::load()?;
+    let mut world = bootstrap.create("empire_of_japan")?;
+    let line = OrgId::new("organization:chilean_state_railways")?;
+    let state = OrgId::new("organization:gov_chile_1900")?;
+    // Start with the government's institutional appointment in force.
+    world.org_registry.vacate_acquired_office(&line, world.clock.current_day());
+    assert_eq!(world.org_registry.office_holder(&line), Some(Principal::Organization(state.clone())));
+    world.implement_measure(&line, &Measure::Succession(Succession::Election))?;
+    assert_eq!(world.org_registry.office_holder(&line), None);
+    world.validate_offices()?;
+    let saved = serde_json::from_value(world.snapshot())?;
+    drop(world);
+    let restored = bootstrap.restore_native(saved)?;
+    let row = restored.org_registry.live(&line)?;
+    assert_eq!(row.parent(), Some(&state));
+    assert_eq!(restored.proprietor(row).as_deref(), Some(state.as_str()));
+    assert!(!row.can_direct(SuperiorRight::Personnel));
+    assert_eq!(restored.org_registry.office_holder(&line), None);
+    Ok(())
 }

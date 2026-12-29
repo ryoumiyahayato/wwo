@@ -94,7 +94,10 @@ impl InitialWorld {
     pub fn faction_chair(&self, id: &OrgId, slot: usize) -> Option<&str> {
         let row = self.org_registry.live(id).ok()?;
         row.factions().get(slot)?;
+        // The army stores the commission in its ruling seat, including
+        // when a former player's commission is converted to a named one.
         let legacy = match row.leader(slot) {
+            _ if row.kind() == Kind::MilitaryUnit && slot == row.ruling_faction() => None,
             Some(Leader::Historical { person, .. }) => Some(person.as_str()),
             Some(Leader::Player) => Some(self.player.as_str()),
             _ => None,
@@ -191,6 +194,17 @@ impl InitialWorld {
                 m.stances.retain(|s| s.author.as_deref() != Some(person));
             }
         }
+    }
+
+    // Only bodies with a recorded affiliation can retain a former
+    // employee's mandate. Recheck after releasing any job-bound office.
+    pub(in crate::formal_bootstrap) fn release_ended_work_mandates(&mut self, person: &str) {
+        let lost: Vec<_> = self.org_registry.councils.sessions.iter()
+            .filter(|(id, body)| body.participation.contains_key(person)
+                && self.org_registry.get(id).is_ok_and(|row| row.kind() == Kind::Enterprise)
+                && !self.council_member(id, person))
+            .map(|(id, _)| id.clone()).collect();
+        for id in lost { self.leave_organization_factions(id.as_str(), person); }
     }
 
     pub(in crate::formal_bootstrap) fn release_faction_memberships(&mut self, person: &str) {
@@ -358,6 +372,42 @@ impl InitialWorld {
             Principal::Organization(org) => self.meeting_body(org).is_err() || self.org_registry.office_control(org) == 0,
             Principal::Faction(_) => false,
         }
+    }
+
+    /// Expiry of a capital-elected term uses the ordinary attendance rule.
+    /// A shareholder may vote without qualifying to manage this particular
+    /// business. The unallocated stock is one collective actor, never the
+    /// political chair with the same index.
+    pub(in crate::formal_bootstrap) fn capital_election(
+        &self, row: &Org, incumbent: Option<&Principal>, register: Vec<(Principal, u64)>,
+    ) -> Option<Principal> {
+        let eligible = |p: &Principal| self.valid_office_candidate(row.id(), p);
+        let mut attendance = Tally::default();
+        let mut ballots = Vec::new();
+        for (voter, weight) in register {
+            if weight == 0 { continue; }
+            if self.vote_suspended(&voter) {
+                attendance.count(Ballot::Neutral, weight);
+                continue;
+            }
+            let candidate = if eligible(&voter) {
+                Some(voter)
+            } else {
+                // A shareholder unable to serve can back a continuing
+                // director or collective management, or abstain.
+                incumbent.into_iter().cloned().chain([Principal::Faction(0)])
+                    .find(|nominee| eligible(nominee)
+                        && self.issue_preference(row, &voter, &Measure::Appoint(nominee.clone())) >= 5)
+            };
+            if let Some(candidate) = candidate {
+                attendance.count(Ballot::Support, weight);
+                ballots.push((candidate, weight));
+            } else {
+                attendance.count(Ballot::Abstain, weight);
+            }
+        }
+        if !attendance.quorum() { return None; }
+        crate::org_core::election_winner(ballots, incumbent)
     }
 
     pub(super) fn authorized_voice(&self, id: &OrgId, basis: Power, principal: &Principal, actor: &str) -> bool {

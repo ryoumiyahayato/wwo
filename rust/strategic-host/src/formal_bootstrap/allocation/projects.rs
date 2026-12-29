@@ -82,7 +82,9 @@ impl InitialWorld {
     // Simulation coefficients. Organization and faction effects are recomputed
     // from live data. Openness mitigates diversion, control and administration
     // offset the coordination cost of scale. No office is created for a score.
-    fn execution_capacity(&self, row: &Org) -> (usize, String) {
+    // Quoting, budgeting and dispatch need only the number of places.
+    // Build a localized explanation only for an actual inspection.
+    fn execution_capacity(&self, row: &Org) -> (usize, impl FnOnce() -> String) {
         let id = row.id().as_str();
         let org = self.organization(id);
         let army = (row.kind() == Kind::MilitaryUnit).then(|| self.armies().get(id)).flatten();
@@ -92,10 +94,9 @@ impl InitialWorld {
                 .and_then(|d| self.administration().get(*d))
                 .and_then(|s| s.controlling_government_org_id.as_deref()))
             .or_else(|| row.treasury().map(OrgId::as_str));
-        let tech = ["railway_post","metric_standards","census_tabulation","vital_registers",
-            "telephone_repeaters","statistical_process_control"].into_iter().filter(|t|
-                self.technology_known_by(id,t,self.clock.current_day()) || government.is_some_and(|g|
-                    self.technology_known_by(g,t,self.clock.current_day()))).count() as i32;
+        let tech = self.shared_technology_count(id, government,
+            &["railway_post","metric_standards","census_tabulation","vital_registers",
+              "telephone_repeaters","statistical_process_control"], self.clock.current_day()) as i32;
         let count = government.and_then(|g| self.government_cabinet(g)).map_or(0, |c| c.members().count());
         let control = i32::from(self.org_registry.office_control(row.id()));
         let ability = i32::from(self.office_ability(row.id()));
@@ -128,7 +129,7 @@ impl InitialWorld {
         let management_effect = (ability * control / 100 - 25) / 2;
         let points = 55 + tech * 7 + management + organization + factions + management_effect + scale_effect;
         let capacity = if row.status() == Status::Active { (points / 20).clamp(1, 12) as usize } else { 0 };
-        let detail = format!("科技 {} · 行政 {management:+} · 组织 {organization:+} · 派系 {factions:+} · 能力 {ability} · 掌控 {control}% · 规模 {scale_effect:+}", tech * 7);
+        let detail = move || format!("科技 +{} · 行政 {management:+} · 组织 {organization:+} · 派系 {factions:+} · 能力 {ability} · 掌控 {control}% · 规模 {scale_effect:+}", tech * 7);
         (capacity, detail)
     }
 
@@ -341,7 +342,8 @@ impl InitialWorld {
 
     pub fn allocation_view(&self, org: &str) -> io::Result<AllocationView> {
         let row = self.org_registry.get(&OrgId::new(org)?)?;
-        let (capacity, mut factors) = self.execution_capacity(row);
+        let (capacity, explain) = self.execution_capacity(row);
+        let mut factors = explain();
         let account = row.account_balance(&self.ledger).ok();
         if let Some(balance) = &account {
             if balance.reserved > 0 { factors.push_str(&format!(" · 另冻结 {}", self.organization_currency(org).amount(balance.reserved))); }
@@ -370,6 +372,11 @@ impl InitialWorld {
                     meeting_date(last.day), amount(last.spent,&last.unit), amount(last.gap,&last.unit)));
             }
             if manual && target != Satisfaction::Full { detail.push_str(" · 玩家限定"); }
+            if let Some(policy) = policy.filter(|p| !p.credit_due.is_empty()) {
+                let count = policy.credit_due.len();
+                let label = if book.pending(org,&p.key) { "原批待审" } else { "上次周审未付" };
+                detail.push_str(&format!(" · {label} {count} 户"));
+            }
             if let Some(record)=book.current(org,&p.key) {
                 let serial = policy.unwrap().serial;
                 detail.push_str(&format!(" · 第 {serial} 号于 {} 立项，{}",meeting_date(record.day),record.phase.label()));

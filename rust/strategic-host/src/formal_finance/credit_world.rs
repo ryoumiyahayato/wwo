@@ -234,10 +234,6 @@ impl InitialWorld {
     }
 
     pub fn request_enterprise_loan(&mut self, order: LoanOrder) -> io::Result<()> {
-        self.settle_enterprise_loan(order,false)
-    }
-
-    pub(super) fn settle_enterprise_loan(&mut self, order:LoanOrder, weekly_batch:bool) -> io::Result<()> {
         let fresh = !self.finance.private_credit.loans.contains_key(&order.id);
         if fresh && order.principal > self.bank_approval_room(&order.lender,&order.borrower,order.purpose) {
             return Err(invalid("银行单户授信额度不足或已暂停此类新业务"));
@@ -249,13 +245,9 @@ impl InitialWorld {
         self.credit_center(&plant)?;
         let newly_enrolled = self.enroll_plant(&order.borrower, &plant)?;
         let borrower = order.borrower.clone();
-        let lender = order.lender.clone();
-        let key = order.purpose.portfolio();
-        let principal = order.principal;
+        // Record each disbursement in the loan book. Only the weekly review
+        // can close its own outstanding applications against those receipts.
         let result = self.finance.private_credit.issue(&mut self.ledger, order, self.clock.snapshot().total_minutes);
-        if result.is_ok() && fresh && !weekly_batch {
-            self.org_registry.allocation.observe(&lender,key,self.clock.current_day(),principal,principal,"分");
-        }
         self.publish_liquidity_notices();
         if result.is_err() && newly_enrolled {
             self.finance.private_credit.sites.remove(&borrower);

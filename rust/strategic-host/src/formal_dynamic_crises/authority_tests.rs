@@ -205,6 +205,7 @@ fn suppression_and_martial_law_require_present_available_supplied_garrison() {
     let center = world.stock_center("british_isles_1900", "place:london");
     let healthy = world.armies.units["army:crisis_guard"].clone();
     assert!(world.can_garrison(UK, district, "army:crisis_guard"));
+    world.macro_economy.validate_transport(&world.transport, &world.ledger).unwrap();
     let baseline = world.snapshot();
     for (kind, scope, decision) in [
         (CrisisKind::GeneralStrike, Scope::District(district), Decision::Suppress),

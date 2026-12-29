@@ -134,7 +134,8 @@ impl Organizations {
     }
 
     /// The service domain has already verified the appointment and active
-    /// soldier. Bind that identity directly without allocating a placeholder.
+    /// soldier. The ruling seat records a commission for army signatures
+    /// and save validation. Faction mandates have their own register.
     pub(crate) fn grant_military_command(
         &mut self, id: &OrgId, slot: usize, person: &str, day: i64,
     ) -> io::Result<()> {
