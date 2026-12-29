@@ -18,6 +18,9 @@ mod procedure;
 mod restore;
 #[path = "governance/regency.rs"]
 mod regency;
+#[path = "governance/mandate.rs"]
+mod mandate;
+pub use mandate::GovernmentMandate;
 #[cfg(test)]
 #[path = "governance/tests.rs"]
 mod tests;
@@ -99,7 +102,12 @@ pub enum GovernmentAction {
     Vacated { deceased: String, remaining: Cabinet },
     /// A change of head alone. Ministers keep their offices, the outgoing
     /// head joins them and the articles in force are not ratified again.
-    HeadSuccession { remaining: Cabinet },
+    HeadSuccession {
+        remaining: Cabinet,
+        /// The titular officer resigned while their deputy continued to sign.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        relinquished: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -163,11 +171,14 @@ pub struct Governance(BTreeMap<String, Government>);
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn record_head_succession(
-        &mut self, id: &str, leader: Option<String>,
+        &mut self, id: &str, leader: Option<String>, relinquished: Option<String>,
     ) -> io::Result<()> {
         let gov = self.regime.governance.0.get_mut(id).ok_or_else(|| invalid("unknown government"))?;
         let mut remaining = gov.cabinet().clone();
-        if remaining.leader == leader { return Ok(()); }
+        if remaining.leader == leader && relinquished.is_none() { return Ok(()); }
+        if relinquished.as_ref().is_some_and(|p| remaining.leader != leader || !remaining.ministers.contains(p)) {
+            return Err(invalid("辞职人或留任代理与内阁名册不符"));
+        }
         if gov.motion.is_some() {
             if !gov.regency.as_ref().is_some_and(|r| leader.as_deref() == Some(r.holder.as_str())) {
                 return Err(invalid("政府有待决议程，不能替换授权内阁"));
@@ -185,7 +196,7 @@ impl InitialWorld {
         remaining.leader = leader;
         gov.records.push(GovernmentRecord {
             minute: self.clock.snapshot().total_minutes,
-            action: GovernmentAction::HeadSuccession { remaining },
+            action: GovernmentAction::HeadSuccession { remaining, relinquished },
         });
         self.remember_player_office();
         self.refresh_crisis_reform_choices();
@@ -219,6 +230,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn government_signatory(&self, id: &str, person: &str) -> bool {
         self.diplomatic_actor(id) && self.serves_government(id, person)
             && self.government_cabinet(id).is_some_and(|cabinet| cabinet.leader.as_deref() == Some(person))
+            && self.cabinet_age_qualified(id, person)
             && self.org_registry.reporting_row(id).is_some_and(|row|
                 row.status() == crate::org_core::Status::Active
                     && self.org_registry.office_held_by(row.id(), person)
@@ -227,7 +239,8 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn government_title(&self, id: &str, person: &str) -> &'static str {
         let Some(gov) = self.regime_government(id) else { return "在任官员" };
-        if gov.cabinet() == &gov.founding_cabinet && gov.founded_minute == 0 {
+        if !self.serves_government(id, person) { return "已离任"; }
+        if gov.records.is_empty() && gov.founded_minute == 0 {
             if person.starts_with("person:opening_envoy_") { return "政务代表"; }
             if let Some(office) = historical_offices().ok().and_then(|rows| rows.iter().find(|o| o.person == person)) {
                 if self.government_key(id) == self.government_key(office.organization) { return office.title; }
@@ -235,7 +248,12 @@ impl InitialWorld {
         }
         if gov.regency.as_ref().is_some_and(|r| r.holder == person) { return "在位君主（未成年）"; }
         if gov.regency.is_some() && gov.cabinet().leader.as_deref() == Some(person) { return "摄政"; }
-        if gov.cabinet().leader.as_deref() == Some(person) { "政府首长" } else { "执政班子成员" }
+        if let Some(mandate) = self.government_mandate(id) {
+            if mandate.head_of_state == Some(person) { return "国家元首"; }
+            if mandate.cabinet_chiefs.contains(&person) { return "内阁首席"; }
+            if mandate.signatory == Some(person) && mandate.acting { return "代理签署人"; }
+        }
+        if gov.cabinet().leader.as_deref() == Some(person) { "政府签署人" } else { "执政班子成员" }
     }
 
     pub(in crate::formal_bootstrap) fn regime_office_for(&self, person: &str) -> Option<&str> {
@@ -327,7 +345,7 @@ impl InitialWorld {
                         if let Some(regent) = remaining.leader.take() {
                             remaining.ministers.insert(regent);
                             gov.records.push(GovernmentRecord { minute,
-                                action: GovernmentAction::HeadSuccession { remaining } });
+                                action: GovernmentAction::HeadSuccession { remaining, relinquished: None } });
                         }
                     }
                     // A deceased regent cannot put a minor in charge. The
@@ -352,7 +370,7 @@ impl InitialWorld {
                         remaining.ministers.remove(titular);
                         remaining.leader = Some(titular.clone());
                         gov.records.push(GovernmentRecord { minute,
-                            action: GovernmentAction::HeadSuccession { remaining } });
+                            action: GovernmentAction::HeadSuccession { remaining, relinquished: None } });
                         office.acting = None;
                     }
                 }

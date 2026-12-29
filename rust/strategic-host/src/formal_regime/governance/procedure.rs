@@ -102,11 +102,18 @@ impl InitialWorld {
         self.support_weights(id).into_iter().enumerate().filter(|(_, n)| *n > 0).collect()
     }
 
+    // The surviving cabinet can fill a vacant executive. Its members
+    // vote as a cabinet, without the sovereign's personal veto.
+    pub(super) fn exclusive_signature(&self, gov: &Government) -> bool {
+        let Some(m) = &gov.motion else { return false };
+        m.proposal.vacancy_electorate(gov.clauses(), gov.cabinet().leader.is_some(),
+            gov.cabinet().members().next().is_some()) == motions::Electorate::Ruler
+    }
+
     pub(super) fn can_veto_constitution(&self, id: &OrgId, m: &GovernmentMotion, voter: &str) -> bool {
         m.session.is_some() && m.electorate.contains(voter)
             && self.government_signatory(id.as_str(), voter)
-            && self.regime_government(id.as_str()).is_some_and(|g|
-                m.proposal.electorate_under(g.clauses()) == motions::Electorate::Ruler)
+            && self.regime_government(id.as_str()).is_some_and(|g| self.exclusive_signature(g))
     }
 
     pub(super) fn cast_constitution(&mut self, id: &OrgId, index: usize, voter: &str, vote: Ballot) -> io::Result<()> {
@@ -116,6 +123,8 @@ impl InitialWorld {
         let m = head.alternatives().nth(index).ok_or_else(|| invalid("替案已撤回"))?;
         if !head.reviewing(self.clock.snapshot().total_minutes)
             || self.political_successor(raw).is_some() || self.population.unit_for_person(voter).is_none()
+            || !self.cabinet_age_qualified(raw, voter)
+            || self.exclusive_signature(gov) && !self.government_signatory(raw, voter)
             || !m.electorate.contains(voter) || vote == Ballot::Veto && !self.can_veto_constitution(id, m, voter) {
             return Err(invalid("不在审议期，或无本案表决权、否决权"));
         }

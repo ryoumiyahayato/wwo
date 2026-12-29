@@ -371,9 +371,15 @@ impl InitialWorld {
         if self.estates.duties_bp.iter().any(|(id,bp)| self.political_organization(id).is_none() || !(1..=9999).contains(bp)){
             return Err(invalid("invalid estate duty statute"));
         }
+        // The quick opening grants one 5% dividend certificate. It can
+        // leave the starter account only at the first character handover.
+        // Later transfers of private property follow the owner's title chain.
         if self.estates.certificate.as_ref().is_some_and(|(original,org,shares)|{
-            self.person(original).is_none() || self.organization(org).is_none() || !(1..=10_000).contains(shares)
-                || self.character_engine.starter_equity_org.is_some()
+            self.will_succession_history().first().is_none_or(|entry| &entry.predecessor != original)
+                || self.organization(org).is_none_or(|o| o.kind != organization_registration::OrganizationKind::Enterprise)
+                || *shares != 500 || self.character_engine.starter_equity_org.is_some()
+                || self.character_engine.starter_equity_share_bps != 0
+                || self.character_engine.starter.is_some_and(|s| s != formal_character::StarterItem::Equity)
         }) || self.estates.certificate_day.is_some_and(|d|self.estates.certificate.is_none() || i64::from(d)>self.clock.current_day()){
             return Err(invalid("invalid inherited opening certificate"));
         }
@@ -453,6 +459,38 @@ mod tests {
         let restored = restored.unwrap();
         assert!(restored.snapshot() == w.snapshot(), "estate changed on native reload");
         restored
+    }
+
+    #[test]
+    fn opening_dividend_follows_the_estate_without_creating_an_office_or_extra_votes() {
+        use crate::formal_bootstrap::market_party::OrgId;
+        use crate::org_core::Power;
+        let b = WorldBootstrap::load().unwrap();
+        let place = b.opening_sites("german_empire").iter().filter(|s| s.unavailable.is_none())
+            .min_by_key(|s| s.id != "place:berlin").unwrap().id.clone();
+        let mut w = b.create_at_with_quick_opening(&formal_character::QuickOpeningConfig {
+            polity: "german_empire".into(), place, origin_tags: vec![],
+            starter: formal_character::StarterItem::Equity, golden_finger: None, remember_last: false,
+        }).unwrap();
+        let issuer = w.character_engine.starter_equity_org.clone().unwrap();
+        let id = OrgId::new(&issuer).unwrap();
+        let original = w.player.clone();
+        let next = w.will_deputy().unwrap().to_owned();
+        let office = w.org_registry.office_holder(&id);
+        let votes = w.constituency(&id, Power::Capital);
+        w.designate_will_heir(Some(&next)).unwrap();
+        die(&mut w, &original);
+        assert_eq!(w.estate_owner(&original), next);
+        assert_eq!(w.estates.certificate, Some((original.clone(), issuer, 500)));
+        assert_eq!(w.org_registry.office_holder(&id), office);
+        assert_eq!(w.constituency(&id, Power::Capital), votes);
+        w.validate_estates().unwrap();
+        let mut w = resume(&b, &w, "opening-certificate");
+        w.estates.certificate.as_mut().unwrap().0 = next;
+        assert!(w.validate_estates().is_err());
+        w.estates.certificate.as_mut().unwrap().0 = original;
+        w.estates.certificate.as_mut().unwrap().2 = 10_000;
+        assert!(w.validate_estates().is_err());
     }
 
     #[test]

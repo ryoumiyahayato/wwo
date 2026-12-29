@@ -24,7 +24,15 @@ impl InitialWorld {
                 // Existing filiation only. A private will, treasury fallback
                 // or a player's political deputy cannot establish descent.
                 let Principal::Person(parent) = prior? else { return None };
+                if row.kind().is_government() {
+                    if let Some(holder) = self.resume_royal_signature(row, office, parent) {
+                        return Some(holder);
+                    }
+                }
                 let child = self.first_child(parent, |p| self.population.unit_for_person(p).is_some())?;
+                if row.kind().is_government() && !self.hereditary_predecessor(id.as_str(), parent) {
+                    return None;
+                }
                 if !self.person_age_years(child).is_ok_and(|age| age >= 18) { return None; }
                 if self.civic_chapter(id.as_str()).is_some_and(|chapter| !chapter.members.contains(child)) {
                     return None;

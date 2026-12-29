@@ -346,6 +346,9 @@ impl InitialWorld {
             }
         }
         self.character_engine.starter_equity_share_bps = 0;
+        if self.player_alive() {
+            self.org_registry.bind_departing_player(&self.player);
+        }
         self.player = next;
         self.player_origin = Arc::new(origin);
         self.character = character;

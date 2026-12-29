@@ -12,6 +12,156 @@ const REGENT: &str = "person:historical_maria_cristina";
 const MAJORITY_MINUTE: i64 = 866 * MINUTES_PER_DAY; // 1902-05-17
 
 #[test]
+fn opening_titles_and_effective_signatures_are_distinct() {
+    let b = WorldBootstrap::load().unwrap();
+    let w = b.create_sovereign("british_isles_1900").unwrap();
+    let count = w.named_people().count();
+    for (id, gov) in &w.regime.governance.0 {
+        let roles = w.government_mandate(id).unwrap();
+        assert!(roles.head_of_state.into_iter().chain(roles.cabinet_chiefs.iter().copied())
+            .all(|p| w.serves_government(id, p)), "{id}");
+        assert_eq!(roles.signatory, gov.cabinet().leader.as_deref().filter(|p| w.government_signatory(id,p)), "{id}");
+    }
+    let uk = w.government_mandate("organization:historical_uk_government").unwrap();
+    assert_eq!(uk.head_of_state, Some("person:historical_victoria"));
+    assert_eq!(uk.cabinet_chiefs, ["person:historical_salisbury"]);
+    assert_eq!(uk.signatory, Some("person:historical_salisbury"));
+    let jp = w.government_mandate("organization:gov_empire_of_japan").unwrap();
+    assert_eq!(jp.head_of_state, Some("person:historical_meiji"));
+    assert_eq!(jp.signatory, jp.head_of_state);
+    assert_eq!(jp.cabinet_chiefs, ["person:historical_yamagata_aritomo"]);
+    let qing = "organization:gov_qing_empire";
+    let roles = w.government_mandate(qing).unwrap();
+    assert_eq!(roles.head_of_state, Some("person:historical_guangxu"));
+    assert_eq!(roles.signatory, Some("person:historical_cixi"));
+    assert!(!w.hereditary_predecessor(qing, "person:historical_cixi"));
+    assert!(w.hereditary_predecessor(qing, "person:historical_guangxu"));
+    assert_eq!(w.government_mandate("organization:gov_austria_hungary").unwrap().cabinet_chiefs.len(), 2);
+    assert_eq!(w.government_mandate("organization:gov_sweden_norway_union").unwrap().cabinet_chiefs.len(), 2);
+    assert_eq!(w.government_mandate("organization:gov_congo_free_state").unwrap().head_of_state, None);
+    assert_eq!(count, w.named_people().count());
+}
+
+#[test]
+fn reigning_monarch_resumes_after_the_signer_dies_only_with_actual_control() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::org_core::Percent;
+    let b = WorldBootstrap::load().unwrap();
+    let mut w = b.create("german_empire").unwrap();
+    let id = OrgId::new("organization:gov_qing_empire").unwrap();
+    let raw = id.as_str();
+    let emperor = "person:historical_guangxu";
+    let signer = "person:historical_cixi";
+    let law = w.regime_government(raw).unwrap().clauses();
+    assert!(w.government_signatory(raw, signer));
+    let dead = crate::formal_character::political_death(&w.player, &w.identities, w.character.day,
+        &w.character, signer, "regression: vacancy while the monarch is still in office").unwrap();
+    w.settle_person_death(signer, w.clock.snapshot().total_minutes).unwrap();
+    w.character = dead;
+    let mut w = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    let roles = w.government_mandate(raw).unwrap();
+    assert_eq!(roles.head_of_state, Some(emperor));
+    assert_eq!(roles.signatory, None);
+    let slots = w.org_registry.live(&id).unwrap().factions().len();
+    for slot in 0..slots {
+        w.org_registry.set_discontent(&id, slot, Percent::new(100).unwrap()).unwrap();
+    }
+    w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    w.advance_offices().unwrap();
+    assert!(w.org_registry.office_is_acting(&id));
+    assert_eq!(w.government_mandate(raw).unwrap().signatory, None);
+    for slot in 0..slots {
+        w.org_registry.set_discontent(&id, slot, Percent::new(0).unwrap()).unwrap();
+    }
+    w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    w.advance_offices().unwrap();
+    let roles = w.government_mandate(raw).unwrap();
+    assert_eq!(roles.head_of_state, Some(emperor));
+    assert_eq!(roles.signatory, Some(emperor));
+    assert!(!roles.acting);
+    assert_eq!(w.regime_government(raw).unwrap().clauses(), law);
+    assert!(!w.government_signatory(raw, signer));
+    w.validate_governance().unwrap();
+    w.validate_offices().unwrap();
+}
+
+#[test]
+fn abdication_with_a_continuing_deputy_survives_the_next_cabinet() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::org_core::{OfficeCommand, Principal};
+    let b = WorldBootstrap::load().unwrap();
+    let mut w = b.create_sovereign("german_empire").unwrap();
+    let id = OrgId::new("organization:gov_german_empire").unwrap();
+    let raw = id.as_str();
+    let sovereign = w.player.clone();
+    let cabinet = w.government_cabinet(raw).unwrap();
+    let deputy = cabinet.ministers.first().unwrap().clone();
+    let appointee = cabinet.ministers.last().unwrap().clone();
+    w.issue_office_command(&id, OfficeCommand::Delegate(Principal::Person(deputy.clone()))).unwrap();
+    w.issue_office_command(&id, OfficeCommand::Resign).unwrap();
+    let mut w = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    let roles = w.government_mandate(raw).unwrap();
+    assert_eq!(roles.signatory, Some(deputy.as_str()));
+    assert!(roles.acting && roles.head_of_state.is_none());
+    let mut incoming = w.government_cabinet(raw).unwrap().clone();
+    incoming.ministers.remove(&appointee);
+    incoming.ministers.insert(deputy.clone());
+    incoming.leader = Some(appointee.clone());
+    w.propose_government_change(raw, &deputy, GovernmentProposal::Transfer {
+        path: PowerTransfer::RoyalAppointment, incoming,
+    }).unwrap();
+    w.clock.advance_minutes(2 * MINUTES_PER_DAY).unwrap();
+    w.vote_government_change(raw, &deputy, true).unwrap();
+    w.clock.advance_minutes(5 * MINUTES_PER_DAY).unwrap();
+    w.advance_constitutions().unwrap();
+    let roles = w.government_mandate(raw).unwrap();
+    assert!(w.serves_government(raw, &sovereign));
+    assert!(roles.head_of_state.is_none());
+    assert!(!roles.acting);
+    assert_eq!(roles.signatory, Some(appointee.as_str()));
+    w.validate_governance().unwrap();
+    w.validate_offices().unwrap();
+}
+
+#[test]
+fn royal_ballot_requires_a_live_signature_through_the_decision() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::org_core::{OfficeCommand, Percent, Principal};
+    let b = WorldBootstrap::load().unwrap();
+    let mut w = b.create_sovereign("german_empire").unwrap();
+    let id = OrgId::new("organization:gov_german_empire").unwrap();
+    let raw = id.as_str();
+    let law = w.regime_government(raw).unwrap().clauses();
+    let sovereign = w.player.clone();
+    let deputy = w.government_cabinet(raw).unwrap().ministers.first().unwrap().clone();
+    w.issue_office_command(&id, OfficeCommand::Delegate(Principal::Person(deputy.clone()))).unwrap();
+    let roles = w.government_mandate(raw).unwrap();
+    assert_eq!(roles.head_of_state, Some(sovereign.as_str()));
+    assert_eq!(roles.signatory, Some(deputy.as_str()));
+    assert!(roles.acting);
+    let motion = GovernmentProposal::Amend(Amendment::Central(CentralDecision::ParliamentaryMajority));
+    w.propose_government_change(raw, &deputy, motion.clone()).unwrap();
+    w.clock.advance_minutes(2 * MINUTES_PER_DAY).unwrap();
+    assert!(w.vote_government_change(raw, &sovereign, true).is_err());
+    w.vote_government_change(raw, &deputy, true).unwrap();
+    for slot in 0..w.org_registry.live(&id).unwrap().factions().len() {
+        w.org_registry.set_discontent(&id, slot, Percent::new(100).unwrap()).unwrap();
+    }
+    let roles = w.government_mandate(raw).unwrap();
+    assert_eq!(roles.head_of_state, Some(sovereign.as_str()));
+    assert_eq!(roles.control, 0);
+    assert_eq!(roles.signatory, None);
+    assert!(w.vote_government_change(raw, &deputy, true).is_err());
+    w.clock.advance_minutes(4 * MINUTES_PER_DAY).unwrap();
+    w.advance_constitutions().unwrap();
+    assert!(w.regime_government(raw).unwrap().motion.is_none());
+    assert_eq!(w.regime_government(raw).unwrap().clauses(), law);
+    assert!(w.propose_government_change(raw, &deputy, motion).is_err());
+    w.validate_governance().unwrap();
+    w.validate_offices().unwrap();
+}
+
+#[test]
 fn spanish_regency_preserves_the_title_and_ends_on_the_statutory_birthday() {
     use crate::formal_bootstrap::market_party::OrgId;
     use crate::org_core::{Office, Principal};
@@ -23,6 +173,10 @@ fn spanish_regency_preserves_the_title_and_ends_on_the_statutory_birthday() {
     let clauses = world.regime_government(SPAIN).unwrap().clauses();
     assert_eq!(world.player, REGENT);
     assert!(world.registered_child(REGENT, KING));
+    let opening = world.government_mandate(SPAIN).unwrap();
+    assert_eq!(opening.head_of_state, Some(KING));
+    assert_eq!(opening.signatory, Some(REGENT));
+    assert!(opening.acting);
     assert!(world.player_commands_government(SPAIN));
     assert_eq!(world.org_registry.office(&id).unwrap().incumbent.as_ref(), Some(&king));
     assert_eq!(world.org_registry.office_person(&id), Some(REGENT));
@@ -41,6 +195,11 @@ fn spanish_regency_preserves_the_title_and_ends_on_the_statutory_birthday() {
     world.advance_offices().unwrap();
     assert!(!world.player_commands_government(SPAIN));
     assert!(world.government_signatory(SPAIN, KING));
+    let after = world.government_mandate(SPAIN).unwrap();
+    assert_eq!(after.head_of_state, Some(KING));
+    assert_eq!(after.signatory, Some(KING));
+    assert_eq!(after.cabinet_chiefs, ["person:historical_francisco_silvela"]);
+    assert!(!after.acting);
     assert_eq!(world.named_people().count(), count);
     assert_eq!(world.regime_government(SPAIN).unwrap().clauses(), clauses);
     let cabinet = world.government_cabinet(SPAIN).unwrap();
@@ -99,6 +258,10 @@ fn spanish_regency_expires_on_ratified_reform_without_reinstating_the_king() {
     world.advance_constitutions().unwrap();
     assert_eq!(world.regime_government(SPAIN).unwrap().clauses().head, reform);
     assert!(!world.under_regency(SPAIN, KING));
+    assert_eq!(world.government_mandate(SPAIN).unwrap().head_of_state, None);
+    let gov = world.regime_government(SPAIN).unwrap();
+    assert!(!world.government_electorate(SPAIN, gov.cabinet(), gov.clauses(),
+        &GovernmentProposal::Amend(Amendment::Property(PropertySystem::StateControl))).contains(KING));
     world.clock.advance_minutes(MAJORITY_MINUTE - 13 * MINUTES_PER_DAY).unwrap();
     world.advance_offices().unwrap();
     assert!(!world.government_signatory(SPAIN, KING));
@@ -120,6 +283,7 @@ fn spanish_regency_cannot_restore_a_deceased_holder_or_grant_the_parent_the_crow
     assert!(!world.under_regency(SPAIN, KING));
     assert!(!world.government_signatory(SPAIN, REGENT));
     assert!(!world.government_cabinet(SPAIN).unwrap().contains(KING));
+    assert_eq!(world.government_mandate(SPAIN).unwrap().head_of_state, None);
     world.validate_governance().unwrap();
     world.validate_offices().unwrap();
 }
@@ -215,6 +379,9 @@ fn parliamentary_vacancy_uses_confidence_without_inheriting_the_premiership() {
     world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
     world.advance_offices().unwrap();
     assert!(world.org_registry.office_is_acting(&uk));
+    let interim = world.government_mandate(raw).unwrap();
+    assert_eq!(interim.head_of_state, Some("person:historical_victoria"));
+    assert!(interim.cabinet_chiefs.is_empty());
     let m = world.regime_government(raw).unwrap().motion.as_ref().unwrap();
     let GovernmentProposal::Transfer { path, incoming } = &m.proposal else { panic!() };
     assert_eq!(*path, PowerTransfer::NoConfidence);
@@ -231,6 +398,10 @@ fn parliamentary_vacancy_uses_confidence_without_inheriting_the_premiership() {
     world.advance_offices().unwrap();
     assert_eq!(world.regime_government(raw).unwrap().clauses(), law);
     assert!(world.government_signatory(raw, &next));
+    let installed = world.government_mandate(raw).unwrap();
+    assert_eq!(installed.head_of_state, Some("person:historical_victoria"));
+    assert_eq!(installed.cabinet_chiefs, [next.as_str()]);
+    assert_eq!(installed.signatory, Some(next.as_str()));
     assert!(!world.org_registry.office_is_acting(&uk));
     world.validate_governance().unwrap();
     world.validate_offices().unwrap();
@@ -418,6 +589,11 @@ fn authorized_cabinet_change_binds_and_automatically_exchanges_only_the_signatur
     assert!(world.regime_government(DE).unwrap().motion.is_none());
     assert!(world.org_registry.office_held_by(&id, &successor));
     assert!(!world.org_registry.office_held_by(&id, &prior));
+    let roles = world.government_mandate(DE).unwrap();
+    assert_eq!(roles.head_of_state, Some(prior.as_str()));
+    assert_eq!(roles.cabinet_chiefs, [successor.as_str()]);
+    assert_eq!(roles.signatory, Some(successor.as_str()));
+    assert!(!world.hereditary_predecessor(DE, &successor));
     world.validate_governance().unwrap();
     world.validate_offices().unwrap();
 }

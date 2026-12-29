@@ -72,10 +72,10 @@ impl InitialWorld {
             cabinet.leader.as_ref().is_some_and(|p| self.population.unit_for_person(p).is_some()),
             cabinet.members().any(|p| self.population.unit_for_person(p).is_some()));
         if franchise == Electorate::Ruler {
-            return cabinet.leader.iter().filter(|p| self.population.unit_for_person(p).is_some()).cloned().collect();
+            return cabinet.leader.iter().filter(|p| self.government_signatory(id, p)).cloned().collect();
         }
         let mut electorate: BTreeSet<_> = cabinet.members()
-            .filter(|p| self.population.unit_for_person(p).is_some() && !self.under_regency(id, p))
+            .filter(|p| self.population.unit_for_person(p).is_some() && self.cabinet_age_qualified(id, p))
             .map(str::to_owned).collect();
         if franchise == Electorate::Cabinet { return electorate; }
         electorate.extend(self.named_people().filter(|person| self.eligible_resident(id, cabinet, person))
@@ -86,7 +86,7 @@ impl InitialWorld {
     }
 
     pub(super) fn may_manage_government_motion(&self, id: &str, gov: &Government, actor: &str, proposal: &GovernmentProposal) -> bool {
-        if self.political_successor(id).is_some() || self.under_regency(id, actor) { return false; }
+        if self.political_successor(id).is_some() || !self.cabinet_age_qualified(id, actor) { return false; }
         if self.regime_office_for(actor) == Some(id) { return true; }
         // Only an eligible incoming head may initiate or execute a constitutional
         // transfer after every incumbent is gone. This never authorizes amendments.
@@ -122,7 +122,8 @@ impl InitialWorld {
                 if !gov.clauses().permits_transfer(*path) || incoming.leader.is_none() || !incoming.valid()
                     || incoming == gov.cabinet() && *path != PowerTransfer::Election
                     || incoming.members().any(|person| !self.eligible_resident(id, gov.cabinet(), person)
-                        && !(self.under_regency(id, person) && incoming.ministers.contains(person))) {
+                        && !(gov.cabinet().contains(person) && incoming.ministers.contains(person)
+                            && self.population.unit_for_person(person).is_some())) {
                     return Err(invalid("transfer or nominees do not qualify under the articles in force"));
                 }
                 let since = self.collective_since(id).or_else(|| gov.elected_since().filter(|_|

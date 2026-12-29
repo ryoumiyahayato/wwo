@@ -155,7 +155,14 @@ impl InitialWorld {
             _ => None,
         };
         if self.regime_government(id.as_str()).is_some() {
-            self.record_head_succession(id.as_str(), named.clone())?;
+            // A titular resignation can leave the deputy signing the same
+            // instruments. Retain that loss of title in the government record.
+            let relinquished = self.org_registry.office(id).and_then(|old| match &old.incumbent {
+                Some(Principal::Person(person)) if office.incumbent.is_none() && named.is_some()
+                    && office.acting == old.acting => Some(person.clone()),
+                _ => None,
+            });
+            self.record_head_succession(id.as_str(), named.clone(), relinquished)?;
         }
         if let Some(chapter) = self.civic_chapter_mut(id.as_str()) {
             if named.as_ref().is_some_and(|p| !chapter.members.contains(p)) {

@@ -92,22 +92,34 @@ impl InitialWorld {
                         }
                         cabinet = remaining;
                     }
-                    GovernmentAction::HeadSuccession { remaining } => {
+                    GovernmentAction::HeadSuccession { remaining, relinquished } => {
+                        if let Some(former) = relinquished {
+                            let delegation = gov.records[..index].iter().enumerate().rev()
+                                .find_map(|(i, record)| match &record.action {
+                                    GovernmentAction::HeadSuccession { remaining: held, relinquished } => {
+                                        Some(relinquished.is_none() && held.leader == cabinet.leader
+                                            && gov.cabinet_after(i).leader.as_ref() == Some(former))
+                                    }
+                                    GovernmentAction::Ratified { motion, .. }
+                                        if matches!(motion.proposal, GovernmentProposal::Transfer { .. }) => Some(false),
+                                    _ => None,
+                                });
+                            if cabinet != remaining || cabinet.leader.is_none() || !cabinet.ministers.contains(former)
+                                || delegation != Some(true) {
+                                return Err(invalid("辞职记录缺少仍然有效的原委托"));
+                            }
+                        }
                         let mut members = cabinet.members().map(str::to_owned).collect::<BTreeSet<_>>();
                         if let Some(incoming) = &remaining.leader {
                             let known = self.identities.contains_key(incoming)
                                 && self.population.death_minute(incoming).is_none_or(|death| death >= record.minute);
-                            let descendant = clauses.hereditary_executive() && gov.records[..index]
-                                .iter().rev().filter_map(|record| match &record.action {
-                                    GovernmentAction::Vacated { deceased, .. } => Some(deceased),
-                                    _ => None,
-                                }).chain(cabinet.ministers.iter())
-                                .any(|parent| self.registered_child(parent, incoming));
-                            if !known || !members.remove(incoming) && !descendant {
+                            if !known || !members.remove(incoming) && !(clauses.hereditary_executive()
+                                && self.inherits_vacant_crown(id, gov, index, incoming)) {
                                 return Err(invalid("unregistered successor or non-cabinet nominee"));
                             }
                         }
-                        if !remaining.valid() || remaining.ministers != members || remaining == cabinet {
+                        if !remaining.valid() || remaining.ministers != members
+                            || remaining == cabinet && relinquished.is_none() {
                             return Err(invalid("head succession changed unrelated offices"));
                         }
                         cabinet = remaining;

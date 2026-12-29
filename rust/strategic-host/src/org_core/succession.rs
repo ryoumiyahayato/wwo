@@ -137,7 +137,7 @@ impl Organizations {
             if !seen.is_empty() && (row.status() != Status::Active || office.acting.is_some()) {
                 return 0;
             }
-            cap = cap.min(Self::local_office_control(row, office, holder));
+            cap = cap.min(Self::local_office_control(row, office.acting.is_some(), holder));
             // Only an independent business actually entrusted to its
             // shareholder follows this chain. An empty signature suspends
             // its authority without cancelling the company's share title.
@@ -149,7 +149,7 @@ impl Organizations {
         }
     }
 
-    fn local_office_control(row: &Org, office: &Office, holder: &Principal) -> u8 {
+    fn local_office_control(row: &Org, acting: bool, holder: &Principal) -> u8 {
         if row.paralyzed.is_some() { return 0; }
         let backing = match holder {
             Principal::Faction(slot) => Some(*slot),
@@ -160,7 +160,7 @@ impl Organizations {
         // The office's own bloc follows its mandate. Other blocs cooperate
         // in proportion to their satisfaction. A proxy has no personal bloc.
         let cooperation = row.factions.iter().enumerate().map(|(slot, faction)| {
-            let compliance = if backing == Some(slot) && office.acting.is_none() {
+            let compliance = if backing == Some(slot) && !acting {
                 100
             } else {
                 100u16.saturating_sub(u16::from(faction.discontent.get()))
@@ -173,6 +173,14 @@ impl Organizations {
             _ => 100,
         };
         cooperation.min(u16::from(cap)) as u8
+    }
+
+    /// A vacant government has no current signer whose cooperation we can
+    /// measure. Use the same local backing as the proposed personal term.
+    pub(crate) fn government_can_seat(row: &Org, person: &str) -> bool {
+        if !row.kind().is_government() || row.status() != Status::Active { return false; }
+        let holder = Principal::Person(person.into());
+        Self::local_office_control(row, false, &holder) > 0
     }
 
     pub(crate) fn withdraw_superior_office(&mut self, id: &OrgId, day: i64) {
@@ -205,6 +213,19 @@ impl Organizations {
         seat.designated = None;
         seat.overridden = true;
         if let Some(holder) = mandate { seat.install(holder, day); }
+    }
+
+    /// Political succession changes the controlled character. An anonymous
+    /// player seat must remain attached to the living former officeholder.
+    pub(crate) fn bind_departing_player(&mut self, person: &str) {
+        for row in self.rows.values_mut() {
+            let Some(seats) = &mut row.seats else { continue };
+            for seat in &mut seats.0 {
+                if matches!(seat, Some(Leader::Player)) {
+                    *seat = Some(Leader::Historical { person: person.into(), traits: Traits::default() });
+                }
+            }
+        }
     }
 
     /// Death ends a named mandate even if the player subsequently changes

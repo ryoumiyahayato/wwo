@@ -101,8 +101,12 @@ impl InitialWorld {
         if let Some(term) = &gov.regency {
             let (year, month, day) = term.majority;
             let name = self.person_profile(&term.holder).map_or_else(|_| term.holder.clone(), |p| p.name);
-            let signer = gov.cabinet().leader.as_deref().and_then(|p| self.person_profile(p).ok())
-                .map_or_else(|| "大臣会议临时代理".to_owned(), |p| p.name);
+            let signer = match self.government_mandate(id.as_str()) {
+                Some(m) if m.control > 0 && m.signatory.is_none() => "大臣会议临时代理".to_owned(),
+                Some(m) => m.signatory.and_then(|p| self.person_profile(p).ok())
+                    .map_or_else(|| "暂不能签署".to_owned(), |p| p.name),
+                None => "职权已终止".to_owned(),
+            };
             lines.push(format!("在位君主 {name} · 摄政 {signer} · 法定成年日 {year}年{month}月{day}日"));
         }
         if let Some(m) = &gov.motion {
@@ -148,7 +152,8 @@ impl InitialWorld {
             for (index, m) in head.alternatives().enumerate() {
                 let introduced = head.introduced_minute;
                 let subject = self.constitution_subject(&m.proposal);
-                if head.reviewing(now) && m.electorate.contains(player) {
+                if head.reviewing(now) && m.electorate.contains(player) && self.cabinet_age_qualified(raw, player)
+                    && (!self.exclusive_signature(gov) || self.government_signatory(raw, player)) {
                     for vote in Ballot::ALL {
                         if vote == Ballot::Veto && !self.can_veto_constitution(id, m, player) { continue; }
                         if vote == Ballot::Support && head.alternatives().enumerate()
@@ -166,7 +171,8 @@ impl InitialWorld {
             if !head.drafting(now) { return cmds; }
         }
         let slots = self.org_registry.live(id).map_or(0, |r| r.factions().len());
-        let local = self.eligible_resident(raw, cabinet, player);
+        let local = self.eligible_resident(raw, cabinet, player)
+            || cabinet.contains(player) && self.cabinet_age_qualified(raw, player);
         if !local && !(0..slots).any(|s| self.represents_faction(id,s,player)) { return cmds; }
         let law = gov.clauses();
         let mut proposals: Vec<_> = ARTICLES.into_iter().filter(|a| law.amended(*a) != law)
@@ -272,6 +278,9 @@ impl InitialWorld {
 
     fn decide_constitution(&self, id: &OrgId, gov: &Government, first: &GovernmentMotion)
         -> (Option<GovernmentMotion>, Vec<String>) {
+        if self.exclusive_signature(gov) && !first.electorate.iter().any(|p| self.government_signatory(id.as_str(), p)) {
+            return (None, vec!["法定签署人已失去实控，本案未能形成决定".into()]);
+        }
         let mut ballot: Vec<_> = first.alternatives().cloned().collect();
         for m in &mut ballot {
             if let Some(session) = m.session.as_mut() {
@@ -301,7 +310,8 @@ impl InitialWorld {
             }
         } else {
             for voter in &first.electorate {
-                if self.population.unit_for_person(voter).is_none() {
+                if self.population.unit_for_person(voter).is_none()
+                    || gov.cabinet().contains(voter) && !self.cabinet_age_qualified(id.as_str(), voter) {
                     for m in &mut ballot {
                         m.register(voter, Ballot::Neutral);
                         m.neutral.remove(voter);

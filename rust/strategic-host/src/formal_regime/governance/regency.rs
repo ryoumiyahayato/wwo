@@ -81,6 +81,26 @@ impl InitialWorld {
         self.regime_government(id).and_then(|g| g.regency.as_ref()).is_some_and(|r| r.holder == person)
     }
 
+    /// Dissolving a regency or replacing the ministry does not make a minor
+    /// an adult. The lower age applies solely to the reigning officeholder.
+    pub(super) fn cabinet_age_qualified(&self, id: &str, person: &str) -> bool {
+        if self.under_regency(id, person) { return false; }
+        let Some(holder) = self.person(person) else { return false };
+        let now = self.clock.current_date();
+        if now.year > i64::from(holder.birth_year) + 18 { return true; }
+        if self.person_age_years(person).is_ok_and(|age| age >= 18) { return true; }
+        let Some(source) = OPENING.iter().find(|s| s.government == id && s.holder == person) else {
+            return false;
+        };
+        let Some(gov) = self.regime_government(id) else { return false };
+        let majority = (i64::from(holder.birth_year) + i64::from(source.majority_age),
+            source.birthday.0, source.birthday.1);
+        (now.year, now.month, now.day) >= majority
+            && self.registered_child(source.parent, person)
+            && gov.clauses().head == HeadOfState::Hereditary
+            && self.reigning_holder(id, gov) == Some(person)
+    }
+
     pub(in crate::formal_bootstrap) fn caretaker_for_regency(&self, id: &OrgId) -> Option<Principal> {
         self.regime_government(id.as_str())?.regency.as_ref()?;
         Some(Principal::Faction(self.org_registry.live(id).ok()?.ruling_faction()))
