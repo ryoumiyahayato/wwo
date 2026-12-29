@@ -90,6 +90,14 @@ impl Logistics {
         self.cargo.as_ref()?.selected_progress(reservation, edge, reversed)
     }
 
+    #[cfg(windows)]
+    pub(crate) fn publish_cargo(&mut self, world: &InitialWorld) -> bool {
+        let (Some(data), Some(layer)) = (&self.data, &mut self.cargo) else { return false; };
+        if self.stale || world.clock().snapshot().total_minutes >= data.refresh_minute { return false; }
+        layer.publish_snapshot(world, data);
+        true
+    }
+
     pub(crate) fn reproject_published(&mut self, session: &crate::formal_ui::Session, good: Option<&str>,
         administration: u64, camera: &Camera, size: [u32;2], scene: &TransportScene,
         display_minute: Option<f64>) -> bool {

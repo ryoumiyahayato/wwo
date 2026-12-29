@@ -235,6 +235,21 @@ struct VehiclePose<'a> {
     progress: f64,
 }
 
+impl<'a> VehiclePose<'a> {
+    fn live(world: &InitialWorld, v: wwo_map_lab::transport::operations::ActiveVehicle<'a>) -> Option<Self> {
+        let edge = world.transport().segment(v.segment_id)?;
+        if edge.mode != v.mode || !v.progress.is_finite() { return None; }
+        let direction = if edge.from == v.from && edge.to == v.to {
+            1.
+        } else if edge.from == v.to && edge.to == v.from {
+            -1.
+        } else { return None; };
+        Some(Self { segment_id: v.segment_id, reservation_id: v.reservation_id,
+            alongside_seaport: v.alongside_seaport, mode: v.mode, direction,
+            freight: v.freight, progress: f64::from(v.progress.clamp(0., 1.)) })
+    }
+}
+
 struct Region {
     source: &'static RegionalSource,
     geometry: io::Result<RegionalGeometry>,
@@ -1255,10 +1270,26 @@ impl TransportScene {
         self.published_freight.is_some()
     }
 
+    #[cfg(windows)]
+    pub(crate) fn refresh_selected_freight(&mut self, world: &InitialWorld, cargo: Option<&logistics::Logistics>) {
+        self.vehicle_hits.clear();
+        self.published_freight = self.published_freight.take().and_then(|mut leg| {
+            let vehicle = VehiclePose::live(world, world.transport_vehicle(leg.reservation)?)?;
+            if !vehicle.freight || vehicle.alongside_seaport.is_some() { return None; }
+            cargo?.selected_progress(leg.reservation, vehicle.segment_id, vehicle.direction < 0.)?;
+            leg.segment.clear();
+            leg.segment.push_str(vehicle.segment_id);
+            leg.mode = vehicle.mode;
+            leg.direction = vehicle.direction;
+            Some(leg)
+        });
+    }
+
     pub fn draw_vehicles(
         &mut self,
         camera: &Camera,
         size: [u32; 2],
+        date: &str,
         world: Option<&InitialWorld>,
         draw_freight_markers: bool,
         cargo: Option<&logistics::Logistics>,
@@ -1286,19 +1317,10 @@ impl TransportScene {
             segments.iter().flat_map(move |id| w.transport_vehicles_on(id)).filter_map(move |v| {
                 if selected_reservation != Some(v.reservation_id) && (view.mode == Mode::Political
                     || (view.mode == Mode::Economic && !v.freight)) { return None; }
-                let edge = w.transport().segment(v.segment_id)?;
-                if edge.mode != v.mode || !v.progress.is_finite() { return None; }
-                let direction = if edge.from == v.from && edge.to == v.to {
-                    1.
-                } else if edge.from == v.to && edge.to == v.from {
-                    -1.
-                } else { return None; };
-                Some(VehiclePose { segment_id: v.segment_id, reservation_id: v.reservation_id,
-                    alongside_seaport: v.alongside_seaport, mode: v.mode, direction,
-                    freight: v.freight, progress: f64::from(v.progress.clamp(0., 1.)) })
+                VehiclePose::live(w, v)
             })
         });
-        // Only the live draw can publish a leg. With the world on loan,
+        // Only the live world can publish a leg. With the world on loan,
         // require its reservation, segment and direction to still match.
         let replay = self.published_freight.as_ref().and_then(|leg| {
             if selected_reservation != Some(leg.reservation) { return None; }
@@ -1354,7 +1376,7 @@ impl TransportScene {
             let path = if vehicle.mode == TransportMode::Shipping {
                 self.sea.get(vehicle.segment_id).and_then(SeaGeometry::navigation_path)
             } else {
-                self.reference_path(vehicle.segment_id, &view.date)
+                self.reference_path(vehicle.segment_id, date)
             };
             let Some(path) = path else {
                 continue;
@@ -1363,6 +1385,8 @@ impl TransportScene {
             // authorised leg as the resident freight layer.
             let tracked = cargo.filter(|_| world.is_some() && selected && vehicle.freight)
                 .and_then(|layer| layer.selected_progress(vehicle.reservation_id, vehicle.segment_id, direction < 0.));
+            if view.mode == Mode::Political && world.is_some() && cargo.is_some()
+                && selected && vehicle.freight && tracked.is_none() { continue; }
             let progress = tracked.unwrap_or(vehicle.progress);
             if tracked.is_some() && view.mode == Mode::Political {
                 published = Some(SelectedLeg { segment: vehicle.segment_id.to_owned(),

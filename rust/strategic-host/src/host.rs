@@ -149,6 +149,7 @@ struct Host {
     city_elevation:Option<terrain::SharedElevation>,
     transport_scene:Option<transport_scene::TransportScene>,
     traffic_motion: crate::cold_scene::traffic::Motion,
+    traffic_publication: Option<wwo_map_lab::formal_clock::ClockSnapshot>,
     sky_motion: crate::cold_scene::traffic::Motion,
     sky_interval: Duration,
     transport_selection:Option<transport_ui::ObjectId>,
@@ -427,7 +428,7 @@ impl Host {
             size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
-            traffic_motion:Default::default(),
+            traffic_motion:Default::default(),traffic_publication:None,
             sky_motion:Default::default(),sky_interval:Duration::ZERO,
             version:None,last_palette:None,water_phase:0.,last_water_tick:started,trial,hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,map_style_theme:preferences.map_style_theme,..Hud::default()},skin,exit_requested:false,
             prologue: None,menu_themes,selection_warmup:None,
@@ -1547,8 +1548,11 @@ impl Host {
                 planning:planning_transport, vehicles:Default::default(), staff:None });
         }
         let mut motion = self.traffic_motion;
-        if let Some(world) = written_world {
-            let stamp = world.clock().snapshot();
+        let stamp = written_world.map(|w|w.clock().snapshot()).or_else(|| {
+            self.traffic_publication.filter(|stamp|on_map && self.state.session.as_ref()
+                .is_some_and(|s|u64::try_from(stamp.total_minutes)==Ok(s.total_minutes)))
+        });
+        if let Some(stamp) = stamp {
             let minute = stamp.total_minutes as f64 + f64::from(stamp.subminute_millis) / 60_000.;
             motion.sample(now, minute, !sim_running);
         } else if on_map {
@@ -2057,7 +2061,7 @@ impl Host {
                 && map.vehicle_selection == self.transport_selection) {
                 map.vehicle_models.clear();
                 map.vehicle_selection.clone_from(&self.transport_selection);
-                map.vehicles=scene.draw_vehicles(&self.camera,self.size,civilian_routes,true,cargo,
+                map.vehicles=scene.draw_vehicles(&self.camera,self.size,&date,civilian_routes,true,cargo,
                     &mut map.vehicle_models,|model|renderer.has_model(model));
             }
         }

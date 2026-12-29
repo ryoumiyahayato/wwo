@@ -444,6 +444,7 @@ impl Host {
             self.published_desk=None;
             self.logistics=Default::default();
             self.traffic_motion=Default::default();
+            self.traffic_publication=None;
             self.sky_motion=Default::default();
             self.published_map=None;
             self.logistics_ui=Default::default();
@@ -568,6 +569,39 @@ impl Host {
             self.camera.focus_toward(focus.target,t,focus.mpp);
             self.dirty=true;
             if progress<1. {self.focus=Some(focus);}
+        }
+    }
+
+    #[cfg(windows)]
+    fn publish_returned_traffic(&mut self) {
+        let Some(world)=self.config.native.as_ref().and_then(native_start::NativeSession::active_world)
+            else {return;};
+        let Some(session)=self.state.session.as_ref() else {return;};
+        let stamp=world.clock().snapshot();
+        if u64::try_from(stamp.total_minutes)!=Ok(session.total_minutes) {return;}
+        // Publish the authoritative upper bound, never an animation sample.
+        // Motion is still committed only when its draw reaches the screen.
+        self.traffic_publication=Some(stamp);
+        if self.battle_view.is_some() || self.meeting_active() || self.in_lobby() || self.loading()
+            || self.hud.menu.modal() || self.planning_transport() || !self.published_projection_matches(false)
+            || self.logistics_ui.debug!=session.observer {return;}
+        let economic=self.mode==Mode::Economic && !self.hud.market_map && self.thematic.atlas.selected.is_none();
+        let political=self.mode==Mode::Political && self.camera.mpp<crate::cold_scene::consignments::POLITICAL_MAX;
+        if !economic && !political {return;}
+        let Some(map)=self.published_map.as_mut().filter(|map|map.cargo) else {return;};
+        if economic {self.logistics_ui.sync_viewer(world);}
+        let good=if economic {self.logistics_ui.good.as_deref()} else {None};
+        if self.logistics.update(world,session.observer,good,self.state.administration_revision) && economic {
+            self.logistics_ui.invalidate_detail();
+            self.last_palette=None;
+        }
+        map.cargo=self.logistics.publish_cargo(world);
+        map.cargo_date=self.state.date;
+        if let Some(scene)=self.transport_scene.as_mut().filter(|s|political && s.has_published_freight()) {
+            map.vehicle_models.clear();
+            map.vehicles=Default::default();
+            let cargo=map.cargo && map.vehicle_selection==self.transport_selection;
+            scene.refresh_selected_freight(world,cargo.then_some(&self.logistics));
         }
     }
 
@@ -739,7 +773,7 @@ impl Host {
                     Ok(changed)
                 });
                 self.exit_requested |= native.exit;
-                let flush_battle = matches!(result, Ok(true));
+                let published = matches!(result, Ok(true));
                 match result {
                     Ok(changed)=>self.dirty|=changed,
                     Err(error)=>{
@@ -754,7 +788,8 @@ impl Host {
                 if had_session && self.state.session.is_none() {
                     self.world_view_changed(true, false, now);
                 }
-                if flush_battle {
+                if published {
+                    self.publish_returned_traffic();
                     if let Some(view) = &mut self.battle_view {
                         let pending = std::mem::take(&mut view.pending);
                         for command in pending { self.battle_command(command); }

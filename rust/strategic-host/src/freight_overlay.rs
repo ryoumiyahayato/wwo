@@ -270,6 +270,7 @@ pub struct State {
     revision: Option<u64>,
     mesh_revision: u64,
     view: Option<(Camera, [u32; 2])>,
+    projection_dirty: bool,
     frame: Frame,
     mesh: Mesh,
 }
@@ -280,7 +281,8 @@ impl State {
         let date = arrival_date(world.clock().snapshot().total_minutes).expect("valid world clock");
         for path in geometry.values_mut() { path.select_date(&date); }
         Ok(Self { geometry, geometry_day: world.clock().current_day(), place_names: PlaceNames::new(world)?, snapshot: Snapshot::default(),
-            revision: None, mesh_revision: 0, view: None, frame: Frame::default(), mesh: Mesh::default() })
+            revision: None, mesh_revision: 0, view: None, projection_dirty: true,
+            frame: Frame::default(), mesh: Mesh::default() })
     }
 
     #[cfg(test)]
@@ -293,24 +295,33 @@ impl State {
     pub fn update_map(&mut self, world: &InitialWorld, data: &LogisticsMapSnapshot,
         camera: &Camera, size: [u32; 2], scene: Option<&crate::transport_scene::TransportScene>,
         display_minute: Option<f64>) {
+        self.publish_snapshot(world, data);
+        self.project_at(camera, size, scene, display_minute);
+    }
+
+    // A second worker may take the world before a paint. Keep the camera
+    // guard intact and invalidate only the projection of the previous rows.
+    pub(crate) fn publish_snapshot(&mut self, world: &InitialWorld, data: &LogisticsMapSnapshot) {
         let minute = world.clock().snapshot().total_minutes;
         let day = world.clock().current_day();
         if self.geometry_day != day {
             let date = arrival_date(minute).expect("valid world clock");
             for path in self.geometry.values_mut() { path.select_date(&date); }
             self.geometry_day = day;
-            self.view = None;
+            self.projection_dirty = true;
         }
         if self.revision != Some(data.revision) {
             self.snapshot = capture(world, data, &self.geometry, &self.place_names);
             self.revision = Some(data.revision);
-            self.view = None;
+            // A revoked or completed booking cannot remain a pick target
+            // while the newly published rows wait for their first draw.
+            self.frame = Frame::default();
+            self.projection_dirty = true;
         }
         if self.snapshot.minute != minute {
             self.snapshot.minute = minute;
-            self.view = None;
+            self.projection_dirty = true;
         }
-        self.project_at(camera, size, scene, display_minute);
     }
 
     pub(crate) fn reproject_published(&mut self, data: &LogisticsMapSnapshot, minute: u64,
@@ -329,8 +340,9 @@ impl State {
     fn project_at(&mut self, camera: &Camera, size: [u32; 2],
         scene: Option<&crate::transport_scene::TransportScene>, display_minute: Option<f64>) {
         let display_minute = display_minute.filter(|_| !self.snapshot.cargo.is_empty());
-        if self.snapshot.display_minute == display_minute
+        if !self.projection_dirty && self.snapshot.display_minute == display_minute
             && self.view.as_ref().is_some_and(|(c,s)| c == camera && *s == size) {return;}
+        self.projection_dirty = false;
         self.mesh_revision = self.mesh_revision.wrapping_add(1);
         self.snapshot.display_minute = display_minute;
         self.view = Some((camera.clone(), size));
