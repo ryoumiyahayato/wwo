@@ -2188,16 +2188,33 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let opening=mix(substrate,earth,.92*w.marsh+.79*gap_bed);
         substrate=mix(fringe_tone,opening,verge);
     }
-    // Use only a surveyed wet/dry mixture. A missing bank, a low
-    // elevation or a nearby river alone cannot establish moist soil.
-    let exposed_soil=land.bare+land.grass+land.shrub;
-    let wet_contact=4.*land.damp*exposed_soil*terrain*flatland*low_belt
-        *(1.-earth_share)*(1.-smoothstep(80.,125.,mpp));
-    if wet_contact>.001 {
+    // Damp cover admits the wet meadow. Only a measured overlap with
+    // grass or bare soil exposes the loam between the stands of sedge.
+    let wet_meadow=land.damp*terrain*flatland*low_belt*(1.-earth_share)
+        *(1.-smoothstep(80.,125.,mpp));
+    if wet_meadow>.00025 {
+        let exposed_soil=land.bare+land.grass+land.shrub;
         let damp=smoothstep(.18,.84,site.climate_rain+.21*land.damp-.23*aspect);
         let soil=mix(loam,stone,.28+.45*land.bare);
         let earth=mix(soil,olive,.27*damp)*(1.-.18*damp+.12*aspect);
-        substrate=mix(substrate,earth,.62*min(1.,wet_contact));
+        let contact=min(1.,4.*wet_meadow*exposed_soil);
+        let undercoat=mix(substrate,earth,.62*contact);
+        // Hold the seasonal rain apart from the moisture bonus in
+        // site.rain. Even a fully wet cell can carry dry, sunlit stems.
+        let sun=aspect+.31*ridge+.29*sweep+.45*drift;
+        let green=smoothstep(.14,.86,site.climate_rain+.16*riparian-.48*sun);
+        let stems=mix(grass,vec3f(.721,.555,.293),.62+.21*site.heat);
+        let sedges=mix(olive,vec3f(.204,.363,.225),.58);
+        let blades=mix(stems,sedges,green)*blade
+            +vec3f(.100,.083,.048)*(sun+select(.37,.19,oil)*fine);
+        let soil_share=clamp(4.*land.damp*(land.bare+.53*land.grass),0.,1.);
+        let mud=mix(soil,olive,.23*green)*(.94-.27*damp+.10*aspect);
+        let bed=mix(blades,mud,soil_share*(.81-.31*green));
+        let open_wet=(1.-stand)*(1.-smoothstep(.01,.30,land.crop+land.urban+land.forest));
+        // Retain the same elevation limits while easing the falloff
+        // on gently sloping, mapped wetlands above the lowland core.
+        let share=wet_meadow*(2.-low_belt)*open_wet;
+        substrate=mix(undercoat,bed,share*(.73+.19*land.grass));
     }
     let highland=upland*residency*(1.-polar)*(1.-farm)*(1.-smoothstep(.01,.36,land.forest+land.urban));
     let high_face=highland*smoothstep(.09,.37,grade);
