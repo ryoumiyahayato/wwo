@@ -33,6 +33,15 @@ fn wing_brush() -> f32 {
     return select(0.,1.-smoothstep(52.,120.,relief.chart.z),relief.pad.x==0u);
 }
 
+const HALITE_FINISH: f32 = 16.;
+
+// Both the original piles and the fitted mantles use these kit coordinates.
+fn pile_radius_squared(p:vec2f) -> f32 {
+    let a=(p-vec2f(-.76,2.46))/1.33;
+    let b=(p-vec2f(1.94,1.48))/1.21;
+    return min(dot(a,a),dot(b,b));
+}
+
 // At most two adjacent poses contribute. The circular distance also
 // interpolates the transition from fallow to spring.
 fn pose_weights(phase:f32)->vec4f {
@@ -292,7 +301,19 @@ fn vs(@builtin(vertex_index) vertex:u32,
             let lift=mix((.72+.31*face)*(.47+.53*footing),.38+.98*face+.30*ridge,pitch);
             pigment+=vec3f(min(pigment.r,min(pigment.g,pigment.b))*(lift-1.)*hall);
         }
-        shaded=facility_surface(raw_z.w,raw_origin.w,pigment,normal,p,sun);
+        // Reuse the winding house, iron braces and ochre sheaves.
+        let halite=raw_z.w==HALITE_FINISH;
+        shaded=facility_surface(select(raw_z.w,2.,halite),raw_origin.w,pigment,normal,p,sun);
+        if halite {
+            let kit=p.xz-(vec2f(3.955,2.55)-vec2f(x.w,z.w));
+            if height>=0. && height<=1.38 && pile_radius_squared(kit)<=1.001 {
+                // Cool salt in shade, warm broken facets toward the sun.
+                // Retain the dark contact edge even against snow.
+                let face=smoothstep(-.29,.68,sun);
+                let rise_light=smoothstep(.02,1.14,height);
+                shaded=mix(vec3f(.19,.26,.32),vec3f(.91,.86,.73),face)*(.45+.55*rise_light);
+            }
+        }
     } else if district {
         // The packed finish belongs only to raised, upward-facing facets.
         // Keep the plinth on the same stone swatch as the ground below it.
@@ -495,7 +516,8 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         vec2f(1.,1.),vec2f(-1.,1.),vec2f(-1.,-1.));
     let uv = corners[index];
     let span=select(vec2f(x.w,z.w),vec2f(select(1.52,.72,x.w== -4.)),origin.w<0. && origin.w!= -2.);
-    let works=raw_x.w<= -16. && (raw_z.w==1. || raw_z.w==2. || raw_z.w==5. || raw_z.w==8.);
+    let shaft=raw_z.w==2. || raw_z.w==HALITE_FINISH;
+    let works=raw_x.w<= -16. && (raw_z.w==1. || shaft || raw_z.w==5. || raw_z.w==8.);
     var offset = (uv.x*x.xyz*span.x + uv.y*z.xyz*span.y)*select(1.38,1.,works);
     var opacity = y.w;
     if origin.w<0. && origin.w!= -2. {
@@ -539,7 +561,7 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
         return InstanceOut(position,vec4f(uv,dot(uv,down),opacity),MONUMENT_CONTACT,0.);
     }
-    if works && (raw_z.w==1. || raw_z.w==2.) {
+    if works && (raw_z.w==1. || shaft) {
         // Invert the centred kit registration from worksites::Details.
         // Keep UV for clipping and pass local XZ in the two spare scalars.
         let mill=raw_z.w==1.;
@@ -572,9 +594,7 @@ fn works_contact(p:vec2f,mill:bool) -> f32 {
     }
     // The four legs land on a common brick base beside the winding house.
     let wall=work_walls(p,vec4f(.45,-1.,1.12,1.065),vec4f(-2.7,-.64,1.14,1.795));
-    let a=(p-vec2f(-.76,2.46))/1.33;
-    let b=(p-vec2f(1.94,1.48))/1.21;
-    let piles=1.-smoothstep(.68,2.52,min(dot(a,a),dot(b,b)));
+    let piles=1.-smoothstep(.68,2.52,pile_radius_squared(p));
     return max(wall,.84*piles);
 }
 

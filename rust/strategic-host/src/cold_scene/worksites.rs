@@ -6,12 +6,23 @@ use std::{collections::BTreeMap, ops::Range};
 use wgpu::util::DeviceExt;
 use wwo_map_lab::{
     formal_bootstrap::InitialWorld,
+    resource_geography::{Resource, ResourceType},
     resource_layers::contract::{MineralSiteStatus, ViewerScope},
 };
+
+pub(super) const HALITE: f32 = 16.;
+
+pub(super) fn working_year(r: &Resource, year: i32) -> bool {
+    (r.valid_from..r.valid_to).contains(&year)
+        && r.discovered_on.is_none_or(|y| y <= year)
+        && r.first_production_year.is_none_or(|y| y <= year)
+        && r.last_production_year.is_none_or(|y| y >= year)
+}
 
 pub(super) enum Site {
     Mill(&'static str),
     Mine { id: String, anchor: Geo },
+    Halite(&'static Resource),
 }
 
 // The original world-kit stays resident. Reinforce its subpixel members
@@ -273,39 +284,50 @@ pub(super) struct Worksites {
     // may change without advancing the clock and are checked on every draw.
     minute: Option<(usize, i64)>,
     working: BTreeMap<String, Vec<(Geo, f32)>>,
+    active_salt: Vec<(String, Geo)>,
 }
 
 impl Worksites {
-    pub(super) fn activity(&mut self, index: usize, world: &InitialWorld, observer: bool) -> f32 {
-        let Some(site) = self.plots.get(&index) else { return 0.; };
+    // None suppresses a conditional model. Some(0) draws it without heat
+    // or a plume, including a publicly active shaft on the opening day.
+    pub(super) fn activity(&mut self, index: usize, world: &InitialWorld, observer: bool) -> Option<f32> {
+        let Some(site) = self.plots.get(&index) else { return Some(0.); };
         let clock = world.clock();
         let day = clock.current_day();
-        if day <= 0 || world.macro_economy().last_settlement_hour() != day * 24 {
-            return 0.;
+        if let Site::Halite(r) = site {
+            let year = i32::try_from(clock.current_date().year).ok()?;
+            if !working_year(r, year) { return None; }
+        } else if day <= 0 || world.macro_economy().last_settlement_hour() != day * 24 {
+            return Some(0.);
         }
-        match site {
-            Site::Mill(firm) => world.visible_mill_workload(firm, observer).unwrap_or(0.),
-            Site::Mine { id, anchor } => {
-                let key = (std::ptr::from_ref(world) as usize, clock.snapshot().total_minutes);
-                if self.minute != Some(key) {
-                    self.working.clear();
-                    for row in world.mineral_site_live_states(&ViewerScope::Public) {
-                        if row.discovered && matches!(row.status, MineralSiteStatus::Active)
-                            && row.last_extraction_day == Some(day)
-                            && row.extraction_today_milli.is_some_and(|amount| amount > 0)
-                        {
-                            self.working.entry(row.resource_id).or_default().push((
-                                row.anchor, (row.extraction_rate_bp as f32 / 10_000.).min(1.),
-                            ));
-                        }
+        let key = (std::ptr::from_ref(world) as usize, clock.snapshot().total_minutes);
+        if !matches!(site, Site::Mill(_)) && self.minute != Some(key) {
+            self.working.clear();
+            self.active_salt.clear();
+            for row in world.mineral_site_live_states(&ViewerScope::Public) {
+                if !row.discovered || !matches!(row.status, MineralSiteStatus::Active) { continue; }
+                if Some(row.commodity_id.as_str()) == ResourceType::Salt.commodity_id() {
+                    if row.working_capacity_milli > 0 && row.daily_limit_milli > 0 {
+                        self.active_salt.push((row.resource_id, row.anchor));
                     }
-                    self.minute = Some(key);
+                } else if row.last_extraction_day == Some(day)
+                    && row.extraction_today_milli.is_some_and(|amount| amount > 0)
+                {
+                    self.working.entry(row.resource_id).or_default().push((
+                        row.anchor, (row.extraction_rate_bp as f32 / 10_000.).min(1.),
+                    ));
                 }
-                // Calibrated district centres sometimes retain the directory
-                // id but have a different anchor. They cannot light this plot.
-                self.working.get(id).and_then(|sites| sites.iter()
-                    .find(|(p, _)| p == anchor).map(|(_, load)| *load)).unwrap_or(0.)
             }
+            self.minute = Some(key);
+        }
+        // Calibrated district centres sometimes retain the directory
+        // id but have a different anchor. They cannot light this plot.
+        match site {
+            Site::Halite(r) => self.active_salt.iter()
+                .any(|(id, p)| id == &r.resource_id && *p == r.geometry.anchor()).then_some(0.),
+            Site::Mine { id, anchor } => Some(self.working.get(id).and_then(|sites| sites.iter()
+                .find(|(p, _)| p == anchor).map(|(_, load)| *load)).unwrap_or(0.)),
+            Site::Mill(firm) => Some(world.visible_mill_workload(firm, observer).unwrap_or(0.)),
         }
     }
 }

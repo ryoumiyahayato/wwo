@@ -1879,6 +1879,47 @@ impl<'a> Plan<'a> {
         Ok(false)
     }
 
+    // Run after the other parcels and traffic windows have been fixed.
+    // A traded salt balance or a calibrated district centre alone cannot
+    // establish a shaft. Require the very same working in both catalogues.
+    pub(super) fn rock_salt(&mut self) -> io::Result<()> {
+        use wwo_map_lab::{military_grid::MilitaryCell, mineral_lifecycle,
+            resource_geography::{EntityKind, Evidence, Geometry}};
+        let directory = Directory::opening();
+        let mut cells = std::collections::BTreeSet::new();
+        for (_, good, mine) in mineral_lifecycle::opening().iter() {
+            if Some(good) != ResourceType::Salt.commodity_id()
+                || !mine.discovered() || mine.opening_capacity_milli() == 0
+            {
+                continue;
+            }
+            let Some(r) = directory.by_id(mine.id()) else { continue };
+            let Geometry::Point(anchor) = &r.geometry else { continue };
+            if r.resource_type != ResourceType::Salt || r.variant.as_deref() != Some("Halite")
+                || r.kind != EntityKind::Working || r.development_status != Development::Working
+                || r.evidence_status != Evidence::Confirmed || mine.anchor() != *anchor
+                || !worksites::working_year(r, 1900)
+            {
+                continue;
+            }
+            let Some(cell) = MilitaryCell::at(*anchor, 5) else { continue };
+            if cells.contains(&cell) { continue; }
+            // Share the winding gear, not the coal label or activity.
+            // Try only the recorded point, shrinking to fit the dry plot.
+            let asset = self.catalog.get("site_coal_mine")?;
+            for scale in [79., 53., 29., 16.] {
+                if self.place_scaled(asset, *anchor, DVec2::new(0.6, -0.8), 125., scale)?
+                    || self.place_scaled(asset, *anchor, DVec2::Y, 125., scale)?
+                {
+                    cells.insert(cell);
+                    self.worksites.plots.insert(self.instances.len() - 1, worksites::Site::Halite(r));
+                    break;
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn resources(&mut self, routes: &traffic::Routes) -> io::Result<()> {
         use wwo_map_lab::military_grid::MilitaryCell;
         // Same physical grid as the resource/military overlay. Coalesce only

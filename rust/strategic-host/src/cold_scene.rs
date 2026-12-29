@@ -626,6 +626,7 @@ impl Scene {
         plan.resources(&routes)?;
         report(68)?;
         let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
+        plan.rock_salt()?;
         report(70)?;
         let mut kit = BTreeMap::new();
         let mut totals = BTreeMap::new();
@@ -718,6 +719,11 @@ impl Scene {
         let mut site_indices = Vec::new();
         let finishes = fixed.iter().enumerate().map(|(i,pose)| {
             let finish = materials.get(&pose.asset.id).copied().unwrap_or(0.);
+            // This shaft shares a mesh only. Leave the public resource
+            // layer in charge of its label, never emit a static coal icon.
+            if finish == 2. && matches!(plan.worksites.plots.get(&i), Some(worksites::Site::Halite(_))) {
+                return worksites::HALITE;
+            }
             if SiteKind::from_finish(finish).is_some() { site_indices.push(i); }
             finish
         }).collect();
@@ -903,8 +909,11 @@ impl Scene {
                 }
                 let finish = fixed_id.map_or(0., |i| self.finishes[i]);
                 let load = match (fixed_id, activity) {
-                    (Some(i), Some((world, observer))) if (1. ..=4.).contains(&finish) =>
-                        self.worksites.activity(i, world, observer),
+                    (Some(i), Some((world, observer))) if (1. ..=4.).contains(&finish) || finish == worksites::HALITE => {
+                        let Some(load) = self.worksites.activity(i, world, observer) else { return };
+                        load
+                    }
+                    _ if finish == worksites::HALITE => return,
                     _ => 0.,
                 };
                 if camera.mpp < 2500. / camera::SCALE_TARGET_PIXELS && (!stationary || load > 0.) {
