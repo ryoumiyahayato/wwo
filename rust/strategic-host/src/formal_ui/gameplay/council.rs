@@ -40,6 +40,7 @@ enum Page {
     Motion(u64),
     Talk(Negotiation),
     Agreements,
+    Journal,
     CharterList,
     OfficeList,
     Constitution,

@@ -3,6 +3,9 @@ use super::*;
 impl Sheet {
     pub(super) fn assets(&mut self, w: &InitialWorld, id: &OrgId) {
         self.section("账本与产权");
+        if w.council_access(id) >= 75 {
+            self.button("查阅收支、冻结款和货批", Choice::Detail(Page::Journal));
+        }
         for line in w.council_assets(id) { self.text(line); }
         let holdings = w.council_holding_details(id);
         if !holdings.is_empty() {
@@ -24,12 +27,51 @@ impl Sheet {
             return;
         }
         for item in view.items {
-            let share = item.share.map_or_else(|| "按缺口".into(), |s| format!("权重 {s}"));
+            let share = item.share.map_or_else(|| "随章程".into(), |s| format!("权重 {s}"));
             let locked = if item.manual { "锁定 " } else { "" };
             self.button(format!("{}   ·   {}   ·   {}   ·   {locked}{}%   ·   {share}", item.name, item.phase.label(),
                 item.priority.label(), item.target.percent()), Choice::Detail(Page::Item(item.id)));
             self.note(item.detail);
         }
+    }
+
+    pub(super) fn journal(&mut self, w: &InitialWorld, id: &OrgId) {
+        let book = match w.council_statement(id) {
+            Ok(book) => book,
+            Err(e) => { self.note(e.to_string()); return; }
+        };
+        let currency = w.organization_currency(id.as_str());
+        self.section(format!("收支凭证   {} 至 {}", date(book.from_day), date(book.to_day)));
+        if let Some((cash, frozen, free)) = book.balance {
+            self.text(format!("余额 {}     冻结 {}     可用 {}", currency.amount(cash),
+                currency.amount(frozen), currency.amount(free)));
+            let amount = |value| currency.ledger_amount(value);
+            self.fact(format!("共 {} 笔", book.total.count), format!("收 {}   支 {}",
+                amount(book.total.received), amount(book.total.paid)));
+            for (label, flow) in book.groups {
+                let value = match (flow.received, flow.paid) {
+                    (0, paid) => format!("支 {}", amount(paid)),
+                    (received, 0) => format!("收 {}", amount(received)),
+                    (received, paid) => format!("收 {}   支 {}", amount(received), amount(paid)),
+                };
+                self.text(format!("{label}  ·  {} 笔     {value}", flow.count));
+            }
+            self.note("只统计本账户近 28 日留存的收付凭证。冻结不计支出。");
+            self.section("现有冻结款");
+            if book.holds.is_empty() { self.note("无冻结款。"); }
+            for (label, (count, sum)) in book.holds {
+                let times = if count == 0 { String::new() } else { format!("  ·  {count} 笔") };
+                self.text(format!("{label}{times}     {}", amount(sum)));
+            }
+        } else {
+            self.note("未设独立结算账户。");
+        }
+        self.section("当前货批与交付");
+        if book.cargo.is_empty() { self.note("无待运、在运或到货未处理的货批。"); }
+        for line in book.cargo { self.text(line); }
+        if book.bills > 0 { self.text(format!("关联未结海运票据  {} 笔", book.bills)); }
+        self.note("货批按剩余数量列示。军购合约、在途设备和未结票据均不计作可用库存。");
+        self.button("返回资产与分配", Choice::Section(Tab::Assets));
     }
 
     pub(super) fn item(&mut self, w: &InitialWorld, id: &OrgId, key: String) {
@@ -96,11 +138,11 @@ impl Sheet {
         self.section("章程分配比例");
         self.options([None,Some(1),Some(2),Some(3),Some(4)].map(|share| {
             let selected = item.share == share;
-            let label = share.map_or_else(|| "按缺口".into(), |s| format!("权重 {s}"));
+            let label = share.map_or_else(|| "未指定".into(), |s| format!("权重 {s}"));
             let choice = (!selected).then(|| amend(AllocationChange::Share(key.clone(),share))).flatten();
             (label, choice, selected)
         }));
-        self.note("同档先按章程比例。未规定时按剩余缺口分配，达到实需上限后不再占用本批额度。");
+        self.note("同批同档均未指定时按剩余缺口分配。任一项指定权重时，其余未指定项按 1 份计算。达到目标即停止分配。");
         self.section("项目处理");
         if !item.stopped && !item.active && matches!(key.as_str(),
             "working_credit" | "investment_credit" | "office" | "activity" | "consumables" | "upkeep" | "production") {

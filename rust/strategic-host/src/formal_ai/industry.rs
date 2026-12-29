@@ -810,6 +810,8 @@ mod tests {
         let id = machine_id(&org, request.placed);
         assert!(cap > 0 && cap <= cash / 2);
         assert_eq!(world.ledger.default_account(firm).unwrap().available, cash - cap);
+        let owner = world.ledger.default_account(firm).unwrap();
+        assert_eq!(world.ledger.account_holds(&owner).collect::<Vec<_>>(), [(key, cap)]);
         assert_eq!(world.ledger.market_cash(&seller), proceeds);
         assert!(world.private_credit().investments.is_empty());
         let installed = |world: &InitialWorld| world.private_credit().sites.get(&org)
@@ -880,6 +882,8 @@ mod tests {
         world.review_industrial_capital(&Batch::default()).unwrap();
         assert_eq!(world.ledger.machine_holds().count(), 0);
         assert_eq!(world.ledger.default_account(firm).unwrap().available, cash - ask);
+        let owner = world.ledger.default_account(firm).unwrap();
+        assert!(world.ledger.account_holds(&owner).next().is_none());
         assert_eq!(world.ledger.market_cash(&seller), proceeds + ask);
         assert_eq!(world.macro_economy.local[&center].goods["machinery"].inventory, 0.);
         assert_eq!(world.private_credit().sites[&org].daily_capacity, plant.daily_capacity + 1);

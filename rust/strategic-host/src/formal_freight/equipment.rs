@@ -266,6 +266,10 @@ impl InitialWorld {
 }
 
 impl FreightLot {
+    pub(in crate::formal_bootstrap) fn pending_equipment_for(&self, org: &str) -> bool {
+        self.equipment.as_ref().is_some_and(|e| e.organization == org && e.installed_minute.is_none())
+    }
+
     pub(in crate::formal_bootstrap) fn equipment_offer(&self,org:&str)->Option<(String,i64,i64,i64)> {
         let e=self.equipment.as_ref()?;
         if e.organization!=org || e.installed_minute.is_some() || !matches!(self.state,FreightState::Interrupted{..}) {

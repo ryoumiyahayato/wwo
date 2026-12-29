@@ -493,6 +493,17 @@ impl Ledger {
         self.receipts_for_account(self.default_account(owner).map(|balance| balance.account_id))
     }
 
+    pub(crate) fn account_receipts<'a>(&'a self, balance: &Balance<'a>) -> impl Iterator<Item = PersonalReceipt<'a>> {
+        self.receipts_for_account(Some(balance.account_id))
+    }
+
+    pub(crate) fn account_holds<'a>(&'a self, balance: &Balance<'a>) -> impl Iterator<Item = (&'a str, i64)> {
+        let id = balance.account_id;
+        self.regional.iter().flat_map(|r| r.reservations.iter())
+            .filter(move |(_, row)| row.account_id == id)
+            .map(|(key, row)| (key.as_str(), row.amount))
+    }
+
     fn receipts_for_account<'a>(&'a self, account: Option<&'a str>) -> impl Iterator<Item = PersonalReceipt<'a>> {
         let indices = account.map_or(&[][..], |id| self.accounts[id].receipts.as_slice());
         indices.iter().rev().map(move |&index| {

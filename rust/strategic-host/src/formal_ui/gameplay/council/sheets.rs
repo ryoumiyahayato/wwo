@@ -55,6 +55,7 @@ impl Sheet {
             Page::Main(Tab::Hierarchy) => self.hierarchy(w, id, row),
             Page::Weights(p) => self.weights(w, id, p),
             Page::Item(key) => self.item(w, id, key),
+            Page::Journal => self.journal(w, id),
             Page::Motion(n) => self.motion(w, id, n),
             Page::Issue(m) => self.issue(w, id, row, m),
             Page::Talk(offer) => self.offer(w, id, row, offer),
@@ -125,7 +126,8 @@ impl Sheet {
         }
         self.fact("常规议事", format!("按{}权  ·  {}制  ·  {}", c.power.label(),
             c.succession.label(), c.distribution.label()));
-        self.fact("行政隶属", row.parent().map_or_else(|| "无直属上级".into(), |p| w.council_name(p)));
+        self.fact("行政隶属", row.parent().map_or_else(|| "无直属上级".into(), |p|
+            if w.council_access(p) > 0 { w.council_name(p) } else { "上级未公开".into() }));
         if w.council_access(id) >= 50 {
             self.bar("实际掌控", u32::from(book.office_control(id)), 100);
             let primary = row.ruling_faction();

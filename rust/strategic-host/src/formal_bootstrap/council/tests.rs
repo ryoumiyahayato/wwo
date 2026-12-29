@@ -79,6 +79,10 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     assert!(w.settle_council_offer(&id, offer).is_err());
     assert_eq!(w.balance().unwrap().cash, before - 5);
     assert_eq!(w.organization_fund(raw).unwrap().cash, 5);
+    let statement = w.council_statement(&id)?;
+    assert_eq!(statement.balance, Some((5, 0, 5)));
+    assert_eq!(statement.groups["议事协议"].received, 5);
+    assert_eq!(statement.total.paid, 0);
     let agreements = w.my_council_agreements(&id);
     assert_eq!(agreements.len(), 2);
     assert!(agreements[0].1.contains("已缴"));
@@ -86,6 +90,7 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     drop(w);
     let mut w = data.restore_native(saved)?;
     assert_eq!(w.my_council_agreements(&id), agreements);
+    assert_eq!(w.council_statement(&id)?, statement);
     assert_eq!(w.organization_fund(raw).unwrap().cash, 5);
     assert!(w.represents_faction(&id, 1, &player));
     assert!(w.faction_chair(&id, 1) != Some(player.as_str()));

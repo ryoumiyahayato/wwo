@@ -25,12 +25,14 @@ mod coalitions;
 mod subscriptions;
 mod pacts;
 mod revenue;
+mod statement;
 #[cfg(test)]
 mod tests;
 pub use information::*;
 pub use negotiation::*;
 pub use positions::PolicyAxis;
 pub use revenue::Levy;
+pub use statement::*;
 
 pub fn meeting_date(day: i64) -> String {
     if day < 0 { return "未登记".into(); }
