@@ -196,6 +196,7 @@ struct Host {
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
     pending_military_pick:Option<[f64;2]>,
+    military_notice:Option<formal_ui::MilitaryNotice>,
     last_camera_input:Option<Instant>,
     wheel_zoom:Option<map::WheelZoom>,
     sim_deferred_since:Option<Instant>,
@@ -445,7 +446,7 @@ impl Host {
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
             surface_hidden:false,surface_retry_at:started,
-            military_pick:None,pending_military_pick:None,last_camera_input:None,wheel_zoom:None,sim_deferred_since:None,
+            military_pick:None,pending_military_pick:None,military_notice:None,last_camera_input:None,wheel_zoom:None,sim_deferred_since:None,
             published_map:None,military_edges:Default::default(),published_military_grid_topology:GridTopology::Legacy,staff_map:Default::default(),selected_army:None,pending_army:None,published_cell:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
         #[cfg(windows)]
@@ -921,6 +922,14 @@ impl Host {
         self.cursor.into_iter().zip(self.size)
             .all(|(pixel, limit)| pixel >= 0. && pixel < f64::from(limit))
             && !self.is_panel(self.cursor) && self.population_debug.is_none() && self.drag.is_none()
+    }
+
+    // Map labels take clicks before a grid cell. Keep this separate from
+    // is_panel so the map still pans and zooms across labels and notices.
+    fn military_hover_covered(cursor: [f64; 2], size: [u32; 2], notice: Option<formal_ui::MilitaryNotice>,
+                              hits: &[Hit]) -> bool {
+        notice.is_some_and(|n| n.contains(cursor, size)) || hits.iter().rev().any(|hit|
+            matches!(hit.action, Action::Select(Object::Place(_))) && lobby::contains(hit.area, cursor))
     }
 
     fn military_requested_size(&self) -> u8 {
@@ -1457,22 +1466,21 @@ impl Host {
         if self.config.audit_output.is_none() {
             view.close_sample=self.renderer.as_mut().unwrap().update_close_terrain(&self.camera,self.size,land_detail,now);
         }
-        let coord=self.camera.vector(self.cursor,self.size).map(camera::geographic);
+        let coord=self.camera.geographic_at(self.cursor,self.size);
         let military_grid_km=self.military_grid_active().then(||self.military_grid_size());
         self.published_military_grid_topology = self.military_grid_topology();
         let mut caption_cell=None;
         let mut military_hover_km=None;
-        if let Some(size)=military_grid_km {
-            let hover=coord.filter(|_|self.military_pointer_on_map()).and_then(|point|self.military_cell_at(point));
+        let mut military_hover=None;
+        if military_grid_km.is_some() {
+            military_hover=coord.filter(|_|self.military_pointer_on_map()).and_then(|point|self.military_cell_at(point));
+            let hover=military_hover.filter(|_|!Self::military_hover_covered(
+                self.cursor,self.size,self.military_notice,&self.hits));
             self.published_cell=self.visible_military_selection();
             let selected=self.published_cell.map(|selection|selection.cell);
             military_hover_km=hover.filter(|cell|Some(*cell)!=selected).map(|cell|cell.size_km);
             // A selection stays fixed while the pointer moves to another cell.
             caption_cell=selected.or(hover).map(|cell|(cell,selected.is_none()));
-            match self.published_military_grid_topology {
-                GridTopology::Legacy => view.set_military_grid(size,selected,hover,None),
-                GridTopology::EdgeV2 => view.set_military_grid_edge_v2(size,selected,hover),
-            }
         }
         view.map_style[0]=if self.in_lobby() {0.} else {self.player_polity().map_or(0.,|i|(i+1) as f32)};
         let lobby_selected = (self.in_lobby()
@@ -2010,6 +2018,7 @@ impl Host {
         } else {
             self.published_desk = None;
         }
+        let mut military_notice=None;
         if show_windows {
             if let Some((_, _, layers, published)) = &self.published_desk {
                 hits.extend_from_slice(published);
@@ -2030,7 +2039,7 @@ impl Host {
                     windows.capture(vec![(surface,ui::Ink::Solid),(text,ui::Ink::HudText)],&mut hits);
                 }
             }
-            formal.military_notice(&windows,&mut journal);
+            military_notice=formal.military_notice(&windows,&mut journal);
             windows.publish(&mut self.hud.floating,&mut journal,&mut hits);
         }
         if let Some((_,status))=&self.screenshot_status {
@@ -2065,7 +2074,7 @@ impl Host {
             fade = Some(lobby::cloud_cover(self.size, opacity, travel));
         }
         let needs_overlay=matches!(self.mode,Mode::Political|Mode::Economic)
-            ||self.mode==Mode::Military&&view.map_style[3]>0.;
+            ||military_grid_km.is_some();
         let pages:Vec<_>=self.visible.iter().filter_map(|&id| {
             let tile=&self.world.tiles[id];
             if !tile.ids && !tile.city_ink_only && self.mode != Mode::Geographic { return None; }
@@ -2127,6 +2136,20 @@ impl Host {
                 area:model.screen_bounds,action:Action::Select(Object::Place(place)),
             })
         }).chain(hits).collect();
+        // The completed layout can move a plaque under a stationary pointer.
+        // Submit only the current frame's hover. Refresh the legend on a
+        // coverage transition without composing the map a second time.
+        let mut refresh_grid_legend=false;
+        if let Some(size)=military_grid_km {
+            let selected=self.published_cell.map(|selection|selection.cell);
+            let hover=military_hover.filter(|_|!Self::military_hover_covered(
+                self.cursor,self.size,military_notice,&self.hits));
+            refresh_grid_legend=hover.filter(|cell|Some(*cell)!=selected).map(|cell|cell.size_km)!=military_hover_km;
+            match self.published_military_grid_topology {
+                GridTopology::Legacy => view.set_military_grid(size,selected,hover,None),
+                GridTopology::EdgeV2 => view.set_military_grid_edge_v2(size,selected,hover),
+            }
+        }
         // Preserve selection of the historical sites, but draw their new
         // resident composites at every scale where the opening layer is active.
         if resident_map {
@@ -2254,6 +2277,8 @@ impl Host {
             *layers=journal;
         }
         if let Some(result) = rendered {
+            self.military_notice=military_notice;
+            redraw |= refresh_grid_legend;
             #[cfg(windows)]
             if !loading && self.config.native.is_some() {
                 crate::desktop_start::notify_program_update("ready");

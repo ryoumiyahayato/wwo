@@ -569,6 +569,10 @@ impl Host {
     }
 
     pub(super) fn click(&mut self,p:[f64;2]) {
+        // Floating windows are above the notice. A click on the notice
+        // itself does not supersede an earlier, still pending map pick.
+        if self.military_grid_active() && self.military_notice.is_some_and(|n|n.contains(p,self.size))
+            && self.floating_at(p).is_none() { return; }
         // A newer click supersedes an unresolved pick, even on water, a
         // marker, or outside the projected globe.
         self.pending_military_pick=None;
@@ -733,7 +737,7 @@ impl Host {
             }
         }
         if self.pick_transport_destination(p,None)||self.pick_transport(p)||self.hud.market_map{return;}
-        let coordinates=self.camera.vector(p,self.size).map(camera::geographic);
+        let coordinates=self.camera.geographic_at(p,self.size);
         let map_hit = coordinates.map(|q| self.object_at(q));
         let polity = map_hit.and_then(|hit| hit.0);
         if self.in_lobby(){

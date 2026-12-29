@@ -886,6 +886,22 @@ fn arc(m:&mut Mesh,[x,y]:[f32;2],r:f32,a:f32,b:f32,width:f32,color:[u8;4]){
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct MilitaryNotice {
+    area: [f32; 4],
+    cut: f32,
+    size: [u32; 2],
+}
+
+impl MilitaryNotice {
+    pub(crate) fn contains(self, point: [f64; 2], size: [u32; 2]) -> bool {
+        let [x, y, w, h] = self.area;
+        let [u, v] = point.map(|p| p as f32);
+        self.size == size && (x..x+w).contains(&u) && (y..y+h).contains(&v)
+            && (u-x).min(x+w-u) + (v-y).min(y+h-v) >= self.cut
+    }
+}
+
 #[derive(Clone,Copy)]
 pub struct Display<'a> {
     pub skin:&'a Skin,pub hud:&'a Hud,pub session:Option<&'a Session>,pub date:crate::timeline::Date,
@@ -1306,9 +1322,10 @@ impl Display<'_> {
     }
 
     // Wait for the assembled windows, including the movable staff report and all desk pages.
-    pub(crate) fn military_notice(&self, windows:&crate::ui::floating::Stack, layers:&mut Vec<(Mesh,crate::ui::Ink)>) {
+    pub(crate) fn military_notice(&self, windows:&crate::ui::floating::Stack, layers:&mut Vec<(Mesh,crate::ui::Ink)>)
+        -> Option<MilitaryNotice> {
         use crate::ui::Ink;
-        if !self.military_notice_active() { return; }
+        if !self.military_notice_active() { return None; }
         let visual=self.skin;
         let p=palette();
         let mut lines=Vec::new();
@@ -1317,7 +1334,7 @@ impl Display<'_> {
             lines.extend(feedback.lines().map(|line|(line,if line.starts_with("J  "){p.gold}else{p.ivory})));
         }
         if let Some(saved)=self.saved_battle_feedback {lines.push((saved,p.ivory));}
-        if lines.is_empty() {return;}
+        if lines.is_empty() {return None;}
         let [w,h]=self.size.map(|n|n as f32);
         let [margin,history_top,history_width,_]=self.history_rect();
         let research=self.session.is_some_and(|s|!s.observer) && !self.hud.market_map;
@@ -1330,7 +1347,7 @@ impl Display<'_> {
         let natural=lines.iter().map(|(s,_)|visual.width(s,0)).fold(0_f32,f32::max)+30.;
         let available=(right-margin).min(680.);
         let width=natural.max(160.).min(available);
-        if width<=24. {return;}
+        if width<=24. {return None;}
         let left=((w-width)*0.5).max(margin).min(right-width);
         let occupied:Vec<_>=windows.hits().filter_map(|hit|matches!(hit.action,Action::Floating(_)).then_some(hit.area)).collect();
         let free=|[x,y,b,a]:[f32;4]| occupied.iter().all(|&[i,j,u,v]| x+b+4.<=i || i+u+4.<=x || y+a+4.<=j || j+v+4.<=y);
@@ -1384,6 +1401,10 @@ impl Display<'_> {
         let mut bg=Mesh::default();
         let mut text=Mesh::default();
         skin1900::panel(&mut bg,area);
+        // Short plaques have symmetric bevels. Read the outer corner from
+        // the finished backing so the skin and its hit share one profile.
+        let cut = bg.vertices.iter().map(|v| (v.position[0]-x) + (v.position[1]-y))
+            .reduce(f32::min)?.max(0.);
         if inline {
             let used=visual.width(lines[0].0,0)+visual.width(lines[1].0,0)+2.;
             let scale=((b-44.)/used).min(1.);
@@ -1397,6 +1418,7 @@ impl Display<'_> {
             }
         }
         layers.extend([(bg,Ink::Solid),(text,Ink::HudText)]);
+        Some(MilitaryNotice { area, cut, size: self.size })
     }
 
     pub(crate) fn draw_page(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, hits:&mut Vec<Hit>) {

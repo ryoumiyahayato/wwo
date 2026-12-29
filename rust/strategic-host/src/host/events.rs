@@ -472,6 +472,7 @@ impl Host {
             self.select_transport(None);
             self.military_pick=None;
             self.pending_military_pick=None;
+            self.military_notice=None;
             self.selected_army=None;
             self.pending_army=None;
             self.published_cell=None;
