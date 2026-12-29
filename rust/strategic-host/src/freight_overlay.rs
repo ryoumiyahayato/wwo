@@ -827,10 +827,13 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
         && crate::transport_ribbons::logistics_opacity(camera.mpp) > 0.01) {
         passing_trains(&mut candidates[..visible], size);
     }
+    // Only at a meet, paint both engines after the opposing coaches.
+    // Use the pairs already identified for the direction arrows.
+    let mut fronts = Mesh::default();
     // Only compare markers already in the distant view's draw budget.
     // Keep the projected positions, load ranking and original pick radius.
     for (index,candidate) in candidates.iter().enumerate() {
-        if frame.markers.len() == lod.marker_limit() || mesh.vertices.len() + 40 > MAX_VERTICES {
+        if frame.markers.len() == lod.marker_limit() || mesh.vertices.len() + fronts.vertices.len() + 40 > MAX_VERTICES {
             frame.stats.budget_omitted_cargo += candidate.aggregate_count;
             continue;
         }
@@ -854,7 +857,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
         if let (VehicleKind::Train, Some(heading), Some((view, blend))) =
             (marker.kind, marker.model_heading, handoff.as_ref())
         {
-            draw_train_glyph(&mut mesh, &marker, candidate.passing, heading, view, *blend);
+            draw_train_glyph(&mut mesh, &mut fronts, &marker, candidate.passing, heading, view, *blend);
         } else if scene.is_none() || camera.mpp > HANDOFF || marker.model_heading.is_none() {
             let compact=matches!(lod,Lod::Far) && !marker.warning
                 && matches!(marker.kind,VehicleKind::Train|VehicleKind::Convoy)
@@ -873,6 +876,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
         frame.stats.aggregated_cargo += marker.aggregate_count - 1;
         frame.markers.push(marker);
     }
+    if !fronts.indices.is_empty() { mesh.append(&fronts); }
     frame.stats.markers = frame.markers.len();
     frame.stats.visible_warning_segments = frame.warnings.len();
     frame.stats.vertices = mesh.vertices.len();
@@ -949,10 +953,9 @@ fn draw_train_heading(mesh: &mut Mesh, marker: &Marker, passing: f32, camera: &C
     }
 }
 
-// Same diamond, direction arrow, tab and warning as draw_marker. Only
-// installed rail poses can inherit the resident train's screen dimensions
-// and the side chosen by passing_trains. The pick radius stays load-based.
-fn draw_train_glyph(mesh: &mut Mesh, marker: &Marker, passing: f32, heading: [f64; 3],
+// The near silhouette follows unit_steam_train. Its shoulders converge on
+// the original diamond at 60 m/px. The pick radius stays load-based.
+fn draw_train_glyph(mesh: &mut Mesh, fronts: &mut Mesh, marker: &Marker, passing: f32, heading: [f64; 3],
     view: &camera::PointProjection, blend: f32) {
     use crate::cold_scene::consignments::HANDOFF;
     let [x,y] = marker.position;
@@ -970,9 +973,33 @@ fn draw_train_glyph(mesh: &mut Mesh, marker: &Marker, passing: f32, heading: [f6
     let along = mix(half/1.35,r);
     let across = mix(3.3+0.12*(r-volume_size(0,Lod::Near)),r);
     let body = |a: f32,b: f32| point(a*along,b*across);
-    mesh.shape(&[body(1.35,0.),body(0.,0.95),body(-1.35,0.),body(0.,-0.95)], EDGE);
-    mesh.shape(&[body(1.1,0.),body(0.,0.68),body(-1.1,0.),body(0.,-0.68)], TRAIN_RGBA);
-    mesh.line(body(-0.3,-0.3),body(-0.3,0.3),1.2,[238,208,166,240]);
+    let near = 1.-blend;
+    let outline = |end: f32, shoulder: f32, width: f32| {
+        let s = shoulder*near;
+        [body(end,0.),body(s,width),body(-s,width),body(-end,0.),body(-s,-width),body(s,-width)]
+    };
+    let mut roof = TRAIN_RGBA;
+    for (c,slate) in roof[..3].iter_mut().zip([107.,128.,145.]) {
+        *c = mix(slate,f32::from(*c)).round() as u8;
+    }
+    mesh.shape(&outline(1.35,1.11,0.95),EDGE);
+    mesh.shape(&outline(1.1,0.96,0.68),roof);
+    let seam = mix(-0.66,-0.3);
+    let span = mix(0.65,0.3);
+    mesh.line(body(seam,-span),body(seam,span),1.2,[238,208,166,240]);
+
+    // Positive Z is the boiler end. Keep both pieces inside this train's
+    // envelope. The network opacity is applied later to the combined mesh.
+    let alpha = (250.*near).round() as u8;
+    if alpha > 0 {
+        let front = if passing > 0. { &mut *fronts } else { &mut *mesh };
+        let w = 0.67*near;
+        front.shape(&[body(1.29,0.),body(1.04,w),body(0.65,w),body(0.65,-w),body(1.04,-w)],
+            [14,21,25,alpha]);
+        let cab = 0.85*near;
+        front.shape(&[body(0.72,cab),body(0.38,cab),body(0.38,-cab),body(0.72,-cab)],
+            [226,127,56,alpha]);
+    }
 
     // Keep the whole arrow parallel to the track. At a meet its tip
     // starts at the matching chevron, on the opposite side to its tab.

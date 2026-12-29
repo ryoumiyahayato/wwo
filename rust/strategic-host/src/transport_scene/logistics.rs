@@ -800,18 +800,22 @@ impl Logistics {
         let mesh = &mut self.dynamic;
         mesh.vertices.clear();
         mesh.indices.clear();
-        let Some((camera, ..)) = &self.projection else { return; };
+        let Some((camera, size, ..)) = &self.projection else { return; };
         let alpha = logistics_opacity(camera.mpp);
         if alpha <= 0.01 {
             if let Some(layer) = layer { mesh.append(layer.mesh()); }
             return;
         }
-        // Waterway selection goes underneath the authorised 2D cargo marks.
-        // Keep station corners and all other targets in their original order.
+        // Like vessels, the short train glyph needs the selection stroke
+        // underneath it. Only a visible train on this very track qualifies.
         let water = matches!(target,Some(ObjectId::Segment(id)) if self.data.as_ref().is_some_and(|data|
             data.edges.binary_search_by(|edge|edge.id.cmp(id)).is_ok_and(|i|
                 matches!(data.edges[i].mode,TransportMode::Shipping|TransportMode::InlandWaterway))));
-        if let Some(layer) = layer.filter(|_| !water) {mesh.append(layer.mesh());}
+        let train = camera.mpp > crate::cold_scene::consignments::HANDOFF && camera.mpp < 60.
+            && matches!(target,Some(ObjectId::Segment(id)) if layer.is_some_and(|layer|
+                layer.frame().markers.iter().any(|m|m.kind == freight_overlay::VehicleKind::Train
+                    && m.model_heading.is_some() && &m.segment_id == id && visible(Vec2::from_array(m.position),*size,0.))));
+        if let Some(layer) = layer.filter(|_| !(water || train)) {mesh.append(layer.mesh());}
         let first = mesh.vertices.len();
         match target {
             Some(ObjectId::Node(id)) => if let Some((_,p,r)) = self.dots.iter().find(|(key,_,_)|key==id) {
@@ -837,7 +841,7 @@ impl Logistics {
                 vertex.color[3] = (f64::from(vertex.color[3]) * alpha).round() as u8;
             }
         }
-        if let Some(layer) = layer.filter(|_| water) {mesh.append(layer.mesh());}
+        if let Some(layer) = layer.filter(|_| water || train) {mesh.append(layer.mesh());}
     }
 
     pub(crate) fn overlay(&self) -> crate::render::TransportOverlay<'_> {
