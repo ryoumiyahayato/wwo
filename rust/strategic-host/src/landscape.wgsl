@@ -1147,31 +1147,13 @@ fn height_stencil(page: LandscapePage) -> mat4x4f {
     return rows;
 }
 
-// The two incident intervals share a harmonic tangent at each DEM knot.
-// An extremum or a flat interval has zero tangent. Constant grades pass
-// unchanged, including across the gutter of adjacent pages.
-fn monotone_grade(heights:vec4f,t:f32)->f32 {
-    let d=heights.yzw-heights.xyz;
-    let a=d.xy;
-    let b=d.yz;
-    let tangent=sign(a+b)*2.*max(a*b,vec2f(0.))/max(abs(a)+abs(b),vec2f(.0001));
-    let u=1.-t;
-    return 6.*t*u*d.y+u*(1.-3.*t)*tangent.x+t*(3.*t-2.)*tangent.y;
-}
-
-fn closeup_form(page: LandscapePage, latitude: f32, refine:bool,
-                light_delta:ptr<function,vec2f>) -> vec3f {
+fn closeup_form(page: LandscapePage, latitude: f32) -> vec3f {
     let rows = height_stencil(page);
     let t = fract(page.texel - .5);
     let east = rows * cover_spline(t.y);
     let south = cover_spline(t.x) * rows;
     let span = (PI*EARTH)/f32(256u<<7u) * vec2f(max(.12,cos(radians(latitude))),1.);
     let slope = vec2f(dot(east,height_derivative(t.x)),-dot(south,height_derivative(t.y))) / span;
-    if refine {
-        // Each axis retains the cubic filter across the other axis.
-        // Keep this residual separate from the mesh slope and curvature.
-        *light_delta=vec2f(monotone_grade(east,t.x),-monotone_grade(south,t.y))/span-slope;
-    }
     let bend = vec2f(dot(east,height_convexity(t.x)),dot(south,height_convexity(t.y))) / span;
     return vec3f(slope,bend.x + bend.y);
 }
@@ -2280,7 +2262,17 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let face_bend=lit_ridge*bend_gain;
     let sharp=alpine*smoothstep(.015,.54,abs(face_bend));
     let lit_slope=mix(light_slope,snow_light_frame.normal_slope,weak_sheet);
-    let normal=normalize(vec3f(-lit_slope*(1.35+.78*sharp),1.));
+    // Keep the two components of the cubic gradient together. Only
+    // steepen its lighting response where the wider slope agrees.
+    // Squared curvature eases through an inflection with zero gain.
+    var normal_gain=1.35+.78*sharp;
+    if !oil && highland>0. && near_bend!=0. {
+        let turn=near_bend*near_bend;
+        let support=highland*face_support*(1.-weak_sheet)
+            *(1.-smoothstep(.01,.36,land.crop+land.damp));
+        normal_gain+=.66*support*(.66+.34*bend_support)*turn/(.052+turn);
+    }
+    let normal=normalize(vec3f(-lit_slope*normal_gain,1.));
     let light=dot(normal,LANDSCAPE_SUN)-LANDSCAPE_SUN.z;
     // The close scan already carries diffuse light on the same DEM.
     // Roll the back slope into skylight before the floor clips adjacent
@@ -2566,15 +2558,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     // bilinear heights for curvature otherwise lights entire DEM rows.
     let near=closeup_weight(mpp)*layers.fine.weight;
     var form=vec3f(slope/weight,0.);
-    var face_gain=0.;
-    var face_delta=vec2f(0.);
     if near>.001 {
-        if !oil && view.road_layer.x!=4u && view.settings.y<.5 && water<=0. && shelf<=0. {
-            face_gain=near*smoothstep(1450.,3050.,height/weight)*smoothstep(.035,.16,grade)
-                *(1.-farm)*(1.-smoothstep(.01,.36,cover.forest+cover.urban+cover.crop+cover.damp))
-                *smoothstep(.12,.37,latitude_support);
-        }
-        let fine=closeup_form(layers.fine.page,ll.y,face_gain>0.,&face_delta)*relief_share;
+        let fine=closeup_form(layers.fine.page,ll.y)*relief_share;
         form=vec3f(mix(fine.xy,slope/weight,.19),fine.z);
     }
     var motif=base;
@@ -2614,16 +2599,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let resolved=smoothstep(.12,.37,latitude_support)*smoothstep(.7*mpp,1.75*mpp,column);
             sheet_grade.x=mix(slope.x/weight*ground_gain,paint_grade.x,resolved);
         }
-        var light_slope=cap_light*normal_slope;
+        let light_slope=cap_light*normal_slope;
         var sheet=SheetLight(cap_light*sheet_grade,light_slope,crest,valley,0.);
-        if face_gain>0. {
-            // Replace at most the fine cubic share in lighting. Cap
-            // the change below the original grade so a shaded wall
-            // cannot turn over at a narrow crest or a terrace corner.
-            let budget=min(.32,.82*length(normal_slope));
-            let gain=min(.81,budget/max(.0001,length(face_delta)));
-            light_slope+=(cap_light*face_delta)*(face_gain*gain);
-        }
         if polar_cap && dot(normal_slope,normal_slope)<.035*.035 {
             let frame=mat2x2f(cap_light[0],snow_north);
             sheet.tilt=frame*sheet_grade;
