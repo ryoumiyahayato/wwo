@@ -3288,7 +3288,12 @@ fn military_grid_ink(base:vec3f,stroke:f32,fade:f32,dry:bool,coarse:bool)->vec3f
     return mix(base,line,stroke*.17*fade);
 }
 
+// Only the marked forest pass reads this per-fragment value. Both charts
+// reach this function after the live QWG and overflow land tests.
+var<private> military_stroke:f32;
+
 fn military_cell_ink(base:vec3f,hover:vec2f,selected:vec2f,fade:f32)->vec3f {
+    military_stroke=max(hover.y,selected.y)*fade;
     // Use the centre and shoulder of the existing edge mask for a
     // luminous stroke and a dark keyline without moving the cell edge.
     var c=base;
@@ -5946,6 +5951,19 @@ fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
 
 @fragment fn map(input:MapTriangle) -> @location(0) vec4f {
     return map_color(input.pos,input.replacement==0u);
+}
+
+struct MarkedMap {
+    @location(0) color:vec4f,
+    @location(1) stroke:vec4f,
+}
+
+@fragment fn marked_map(input:MapTriangle) -> MarkedMap {
+    let color=map_color(input.pos,input.replacement==0u);
+    // R8 uses the same blend state as the colour attachment. A page
+    // containing only city ink must leave the underlying stroke intact.
+    let opacity=select(0.,color.a,military_stroke>0.);
+    return MarkedMap(color,vec4f(military_stroke,0.,0.,opacity));
 }
 
 // Use the real world overview on the software adapter without streaming terrain,

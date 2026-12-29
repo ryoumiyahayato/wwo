@@ -20,3 +20,14 @@ struct GroundPoint {
 @fragment fn terrain_color(input:GroundPoint)->@location(0) vec4f {
     return textureSample(drape,drape_filter,input.uv);
 }
+
+@group(2) @binding(0) var ground_stroke:texture_2d<f32>;
+struct MarkedTerrain {
+    @location(0) color:vec4f,
+    @location(1) stroke:f32,
+}
+
+@fragment fn marked_terrain(input:GroundPoint)->MarkedTerrain {
+    return MarkedTerrain(textureSample(drape,drape_filter,input.uv),
+                         textureSample(ground_stroke,drape_filter,input.uv).r);
+}

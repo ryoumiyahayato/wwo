@@ -534,6 +534,22 @@ fn encode(input: InstanceOut) -> vec4f {
     return vec4f(rgb*abs(input.tint),input.rgba.a);
 }
 
+fn forest_color(input: InstanceOut) -> vec4f {
+    let leaf=smoothstep(.035,.58,input.height);
+    let rgba=encode(input);
+    return vec4f(mix(vec3f(.22,.21,.14),rgba.rgb,leaf),rgba.a*leaf);
+}
+
+// Bound only for the three indirect forest meshes. A discarded fragment
+// leaves both the existing ground colour and the depth buffer untouched.
+@group(2) @binding(0) var military_mask:texture_2d<f32>;
+@fragment fn marked_forest(input: InstanceOut) -> @location(0) vec4f {
+    if input.height<=0. || textureLoad(military_mask,vec2i(input.position.xy),0).r>=.57 {
+        discard;
+    }
+    return forest_color(input);
+}
+
 @fragment
 fn solid(input: InstanceOut) -> @location(0) vec4f {
     if input.tint==3. {
@@ -575,9 +591,7 @@ fn solid(input: InstanceOut) -> @location(0) vec4f {
             }
             discard;
         }
-        let leaf=smoothstep(.035,.58,input.height);
-        let rgba=encode(input);
-        return vec4f(mix(vec3f(.22,.21,.14),rgba.rgb,leaf),rgba.a*leaf);
+        return forest_color(input);
     }
     return encode(input);
 }

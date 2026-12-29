@@ -540,15 +540,18 @@ fn overlay_pipeline(device:&wgpu::Device,format:wgpu::TextureFormat,groups:&[&wg
     });
     let layout=device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor{label:None,bind_group_layouts:groups,push_constant_ranges:&[]});
     let started=Instant::now();
+    // The near-ground target stores coverage in A. Blending here would
+    // erase the RGB of dry land (coverage zero).
+    let blend=(!matches!(fragment,"near_ground"|"political_piece")).then_some(wgpu::BlendState::ALPHA_BLENDING);
+    let marked=fragment=="marked_map";
+    let targets=[Some(wgpu::ColorTargetState{format,blend,write_mask:writes}),
+        Some(wgpu::ColorTargetState{format:wgpu::TextureFormat::R8Unorm,blend,write_mask:writes})];
     let pipeline=device.create_render_pipeline(&wgpu::RenderPipelineDescriptor{
         label:Some(fragment),layout:Some(&layout),primitive:Default::default(),depth_stencil,
         multisample:Default::default(),multiview:None,cache:None,
         vertex:wgpu::VertexState{module,entry_point:Some(vertex),compilation_options:Default::default(),buffers},
         fragment:Some(wgpu::FragmentState{module,entry_point:Some(fragment),compilation_options:Default::default(),
-            // The near-ground target stores coverage in A. Blending here would
-            // erase the RGB of dry land (coverage zero).
-            targets:&[Some(wgpu::ColorTargetState{format,blend:(!matches!(fragment,"near_ground"|"political_piece"))
-                .then_some(wgpu::BlendState::ALPHA_BLENDING),write_mask:writes})]}),
+            targets:&targets[..1+usize::from(marked)]}),
     });
     if started.elapsed().as_millis()>=100 {
         eprintln!("Pipeline {fragment} {:.2} ms",started.elapsed().as_secs_f64()*1000.);
@@ -723,6 +726,7 @@ pub struct Renderer {
     pub frame_acquire_ms:f64,
     models: ModelLayer,
     relief: relief::Relief,
+    marked_forest: Option<relief::MarkedForest>,
     cold_meshes: Arc<crate::glb_cold_loader::ColdMeshes>,
     cold_upload_ms: f64,
     cold_shore: Option<Arc<wwo_map_lab::water_geometry::WaterGeometry>>,
@@ -2133,7 +2137,8 @@ impl ModelLayer {
     }
 
     fn draw(&self, encoder: &mut wgpu::CommandEncoder, image: &wgpu::TextureView,
-        cold: Option<&crate::cold_scene::Scene>, meshes: &crate::glb_cold_loader::ColdMeshes, queries: Option<&wgpu::QuerySet>, grid:&wgpu::BindGroup, tilted:bool) {
+        cold: Option<&crate::cold_scene::Scene>, meshes: &crate::glb_cold_loader::ColdMeshes, queries: Option<&wgpu::QuerySet>, grid:&wgpu::BindGroup, tilted:bool,
+        marked:Option<(&wgpu::RenderPipeline,&wgpu::BindGroup)>) {
         let Some((_, depth)) = &self.depth else { return; };
         if self.residents.is_empty() && cold.is_none() { return; }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2185,7 +2190,7 @@ impl ModelLayer {
                 }
             }
         }
-        if let Some(scene) = cold { scene.draw_visible_instances(&mut pass, grid, meshes,queries.is_some()); }
+        if let Some(scene) = cold { scene.draw_visible_instances(&mut pass, grid, meshes,queries.is_some(),marked); }
     }
 }
 
@@ -3041,7 +3046,7 @@ impl Renderer {
                 political_globe:political_globe.unwrap_or_else(||globe.clone()),globe,atmosphere,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
                 land_cells:None,solid,skin_solid,skin_art,text,glyph,flag,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
                 country_type,country_glyph,hud_alpha,
-                prologue:None,prologue_scene:None,prologue_paper,opening_cloud,
+                prologue:None,prologue_scene:None,prologue_paper,opening_cloud,marked_forest:None,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,relief,
                 battle:None,battle_pipeline:None,landscape:None,landscape_pipelines:None,opening_done:None,hold_opening_cloud:false,
                 map_layout:glob,landscape_shader:globe_shader,surface,survey_stencil,city_plan:None,city_plan_active:false,transport_network:None,
@@ -3081,6 +3086,7 @@ impl Renderer {
         }
         self.near=near;
         self.globe=map;
+        self.marked_forest=None;
         self.political_globe=political_globe;
         self.land_cells=None;
         self.atmosphere=atmosphere;
@@ -3497,6 +3503,7 @@ impl Renderer {
         self.models.depth=None;
         self.survey_stencil.target=None;
         self.relief.release_target();
+        if let Some(marked)=&mut self.marked_forest {marked.release_targets();}
         for mesh in &mut self.meshes {
             // The next frame always uploads these transient screen meshes.
             if mesh.vertex_bytes+mesh.index_bytes>=1024*1024 {
@@ -4423,11 +4430,31 @@ impl Renderer {
             };
             self.relief.prepare(&self.device,&self.queue,[w,h],format,camera.mpp as f32,
                 if show_map && map_frame {view.projection_origin[2]} else {1.},view.settings[3]);
+            let forest_marks=grid_enabled && view.settings[1]==3.
+                && (view.military_selected.cell[3]>0. || view.military_hover.cell[3]>0.);
+            let marked=if let Some(scene)=self.cold_scene.as_ref().filter(|s|forest_marks && s.forest.visible()) {
+                let masks=self.marked_forest.get_or_insert_with(||relief::MarkedForest::new(
+                    &self.device,format,&self.landscape_shader,
+                    [&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout],
+                    &self.relief,scene.profile_layout()));
+                masks.prepare(&self.device,format,[w,h],&self.relief);
+                Some(&*masks)
+            } else {
+                // Keep the compiled variants when leaving the chart. Retain
+                // planes across short hover gaps while still on that chart.
+                if !grid_enabled || view.settings[1]!=3. {
+                    if let Some(masks)=&mut self.marked_forest {masks.release_targets();}
+                }
+                None
+            };
+            let map_pipeline=marked.map_or(&self.globe,|m|&m.map);
             let ground_image=self.relief.target(&image);
+            let attachments=[Some(wgpu::RenderPassColorAttachment{
+                view:ground_image,resolve_target:None,ops:wgpu::Operations {load:wgpu::LoadOp::Clear(wgpu::Color::BLACK),store:wgpu::StoreOp::Store}
+            }),marked.map(|m|m.attachment(false))];
             let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label:Some("WWO map"),color_attachments:&[Some(wgpu::RenderPassColorAttachment{
-                    view:ground_image,resolve_target:None,ops:wgpu::Operations {load:wgpu::LoadOp::Clear(wgpu::Color::BLACK),store:wgpu::StoreOp::Store}
-                })],depth_stencil_attachment:mask_ground.then(|| self.survey_stencil.attachment(wgpu::LoadOp::Clear(0),
+                label:Some("WWO map"),color_attachments:&attachments[..1+usize::from(marked.is_some())],
+                depth_stencil_attachment:mask_ground.then(|| self.survey_stencil.attachment(wgpu::LoadOp::Clear(0),
                     if mask_survey { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard })),
                 occlusion_query_set:None,timestamp_writes:None
             });
@@ -4441,10 +4468,10 @@ impl Renderer {
                 let draw_base = |pass:&mut wgpu::RenderPass<'_>, instance:u32| {
                     bind_map(pass);
                     if let Some((ground,pipeline))=near {
-                        crate::map_timing::pipeline(pass,pipeline);
+                        crate::map_timing::pipeline(pass,marked.map_or(pipeline,|m|&m.map));
                         pass.set_bind_group(1,ground,&[]);
                         pass.draw(0..3,instance..instance+1);
-                        crate::map_timing::pipeline(pass,&self.globe);
+                        crate::map_timing::pipeline(pass,map_pipeline);
                         pass.set_bind_group(1,&base.group,&[]);
                     } else {
                         pass.draw(0..3,instance..instance+1);
@@ -4464,12 +4491,12 @@ impl Renderer {
                     pass.set_stencil_reference(1);
                     pass.set_scissor_rect(0,0,w,h);
                 } else {
-                    let pipeline=if distant {&self.political_globe} else {&self.globe};
+                    let pipeline=if distant {&self.political_globe} else {map_pipeline};
                     crate::map_timing::pipeline(&mut pass,pipeline);
                 }
                 draw_base(&mut pass,u32::from(mask_ground));
                 if let Some(layer)=self.rivers.as_ref().filter(|layer|layer.rivers.as_ref().is_some_and(Rivers::visible)) {
-                    if mask_ground {
+                    if mask_ground || marked.is_some() {
                         drop(pass);
                         pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label:Some("WWO rivers"),color_attachments:&[Some(wgpu::RenderPassColorAttachment {
@@ -4544,8 +4571,9 @@ impl Renderer {
             let queries=(count>0).then(||self.device.create_query_set(&wgpu::QuerySetDescriptor {
                 label:Some("Captured city sites"),ty:wgpu::QueryType::Occlusion,count
             }));
-            let tilted=self.relief.draw(&mut encoder,&image,self.models.depth.as_ref(),[&self.globals,&self.close_group,&self.surface.group]);
-            self.models.draw(&mut encoder, &image, cold, &self.cold_meshes,queries.as_ref(),&self.relief.group,tilted);
+            let tilted=self.relief.draw(&mut encoder,&image,self.models.depth.as_ref(),[&self.globals,&self.close_group,&self.surface.group],marked);
+            self.models.draw(&mut encoder, &image, cold, &self.cold_meshes,queries.as_ref(),&self.relief.group,tilted,
+                marked.map(relief::MarkedForest::forest_bindings));
             if let Some(queries)=queries {
                 let resolved=self.device.create_buffer(&wgpu::BufferDescriptor {
                     label:Some("Captured site visibility"),size:u64::from(count)*8,

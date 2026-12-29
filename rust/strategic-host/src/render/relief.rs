@@ -6,6 +6,85 @@ struct Drape {
     group: wgpu::BindGroup,
 }
 
+// A single R8 plane suffices on a flat chart. On a tilted chart the DEM
+// pass produces the second plane at the same depth and UV as the colour.
+pub(super) struct MarkedForest {
+    pub(super) map: wgpu::RenderPipeline,
+    forest: wgpu::RenderPipeline,
+    mesh: Option<wgpu::RenderPipeline>,
+    layout: wgpu::BindGroupLayout,
+    ground: Option<Drape>,
+    screen: Option<Drape>,
+}
+
+impl MarkedForest {
+    pub(super) fn new(
+        device: &wgpu::Device, format: wgpu::TextureFormat,
+        shader: &wgpu::ShaderModule, groups: [&wgpu::BindGroupLayout; 4],
+        relief: &Relief, profiles: wgpu::BindGroupLayout,
+    ) -> Self {
+        let layout = layout(device, &[sampled(0)]);
+        let (map, forest) = rayon::join(
+            || render_pipeline(device, format, &groups, shader, "map_triangle", "marked_map", &[]),
+            || crate::cold_scene::marked_forest_pipeline(device, format, [&relief.layout, &profiles, &layout]),
+        );
+        Self { map, forest, mesh: None, layout, ground: None, screen: None }
+    }
+
+    pub(super) fn prepare(
+        &mut self, device: &wgpu::Device, format: wgpu::TextureFormat,
+        size: [u32; 2], relief: &Relief,
+    ) {
+        let make_plane = || {
+            let view = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("Military cell stroke"),
+                size: extent([size[0], size[1], 1]),
+                mip_level_count: 1, sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::R8Unorm,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            }).create_view(&Default::default());
+            let group = bind(device, &self.layout, &[tex_resource(0, &view)]);
+            Drape { size, view, group }
+        };
+        if self.ground.as_ref().is_none_or(|plane| plane.size != size) {
+            self.ground = Some(make_plane());
+            self.screen = None;
+        }
+        if relief.drape.is_some() {
+            self.mesh.get_or_insert_with(|| Relief::mesh_pipeline(
+                device, format, &relief.layout, &relief.material, Some(&self.layout),
+            ));
+            self.screen.get_or_insert_with(make_plane);
+        } else {
+            self.screen = None;
+        }
+    }
+
+    pub(super) fn release_targets(&mut self) {
+        self.ground = None;
+        self.screen = None;
+    }
+
+    pub(super) fn attachment(&self, tilted: bool) -> wgpu::RenderPassColorAttachment<'_> {
+        let plane = if tilted { &self.screen } else { &self.ground };
+        wgpu::RenderPassColorAttachment {
+            view: &plane.as_ref().expect("prepared cell stroke").view,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                store: wgpu::StoreOp::Store,
+            },
+        }
+    }
+
+    pub(super) fn forest_bindings(&self) -> (&wgpu::RenderPipeline, &wgpu::BindGroup) {
+        let plane = self.screen.as_ref().or(self.ground.as_ref()).expect("prepared cell stroke");
+        (&self.forest, &plane.group)
+    }
+}
+
 pub(super) struct Relief {
     pub grid: wgpu::Buffer,
     pub layout: wgpu::BindGroupLayout,
@@ -74,6 +153,26 @@ impl Relief {
             compilation_options: Default::default(),
             cache: None,
         });
+        let mesh = Self::mesh_pipeline(device, format, &reader, &material, None);
+        Self {
+            grid,
+            layout: reader,
+            group,
+            output,
+            sample,
+            mesh,
+            material,
+            sampler,
+            drape: None,
+            header: [0; 8],
+        }
+    }
+
+    fn mesh_pipeline(
+        device: &wgpu::Device, format: wgpu::TextureFormat,
+        reader: &wgpu::BindGroupLayout, material: &wgpu::BindGroupLayout,
+        mask: Option<&wgpu::BindGroupLayout>,
+    ) -> wgpu::RenderPipeline {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Terrain mesh"),
             source: wgpu::ShaderSource::Wgsl(
@@ -85,9 +184,15 @@ impl Relief {
                 .into(),
             ),
         });
-        let mesh = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let attachments = [Some(format.into()), Some(wgpu::TextureFormat::R8Unorm.into())];
+        let groups = [reader, material].into_iter().chain(mask).collect::<Vec<_>>();
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("Terrain mesh"),
-            layout: Some(&stages(&[&reader, &material])),
+            layout: Some(&device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("DEM drape"),
+                bind_group_layouts: &groups,
+                push_constant_ranges: &[],
+            })),
             vertex: wgpu::VertexState {
                 module: &shader,
                 entry_point: Some("terrain_vertex"),
@@ -96,8 +201,8 @@ impl Relief {
             },
             fragment: Some(wgpu::FragmentState {
                 module: &shader,
-                entry_point: Some("terrain_color"),
-                targets: &[Some(format.into())],
+                entry_point: Some(if mask.is_some() { "marked_terrain" } else { "terrain_color" }),
+                targets: &attachments[..1 + usize::from(mask.is_some())],
                 compilation_options: Default::default(),
             }),
             primitive: Default::default(),
@@ -111,19 +216,7 @@ impl Relief {
             multisample: Default::default(),
             multiview: None,
             cache: None,
-        });
-        Self {
-            grid,
-            layout: reader,
-            group,
-            output,
-            sample,
-            mesh,
-            material,
-            sampler,
-            drape: None,
-            header: [0; 8],
-        }
+        })
     }
 
     pub fn prepare(
@@ -202,6 +295,7 @@ impl Relief {
         image: &wgpu::TextureView,
         depth: Option<&([u32; 2], wgpu::TextureView)>,
         groups: [&wgpu::BindGroup; 3],
+        marked: Option<&MarkedForest>,
     ) -> bool {
         let Some(drape) = &self.drape else {
             return false;
@@ -219,16 +313,17 @@ impl Relief {
             }
             pass.dispatch_workgroups((x + 1).div_ceil(8), (y + 1).div_ceil(8), 1);
         }
+        let attachments = [Some(wgpu::RenderPassColorAttachment {
+            view: image,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                store: wgpu::StoreOp::Store,
+            },
+        }), marked.map(|m| m.attachment(true))];
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("Drape ground and infrastructure"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: image,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
+            color_attachments: &attachments[..1 + usize::from(marked.is_some())],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: depth,
                 depth_ops: Some(wgpu::Operations {
@@ -240,7 +335,12 @@ impl Relief {
             occlusion_query_set: None,
             timestamp_writes: None,
         });
-        pass.set_pipeline(&self.mesh);
+        if let Some(marked) = marked {
+            pass.set_pipeline(marked.mesh.as_ref().expect("tilted forest pipeline"));
+            pass.set_bind_group(2, &marked.ground.as_ref().expect("ground stroke").group, &[]);
+        } else {
+            pass.set_pipeline(&self.mesh);
+        }
         pass.set_bind_group(0, &self.group, &[]);
         pass.set_bind_group(1, &drape.group, &[]);
         pass.draw(0..6 * x * y, 0..1);

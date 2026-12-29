@@ -415,6 +415,23 @@ fn pipeline(
     grid: &wgpu::BindGroupLayout,
     profiles: Option<&wgpu::BindGroupLayout>,
 ) -> wgpu::RenderPipeline {
+    instance_pipeline(device, format, fragment, &std::iter::once(grid).chain(profiles).collect::<Vec<_>>())
+}
+
+pub(crate) fn marked_forest_pipeline(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+    layouts: [&wgpu::BindGroupLayout; 3],
+) -> wgpu::RenderPipeline {
+    instance_pipeline(device, format, "marked_forest", &layouts)
+}
+
+fn instance_pipeline(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+    fragment: &str,
+    groups: &[&wgpu::BindGroupLayout],
+) -> wgpu::RenderPipeline {
     let shadow = fragment == "shadow";
     let frontier = fragment == "frontier";
     let full = wgpu::vertex_attr_array![3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4];
@@ -435,7 +452,7 @@ fn pipeline(
         label: Some("WWO cold instances"),
         layout: Some(&device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("Terrain anchored instances"),
-            bind_group_layouts: &std::iter::once(grid).chain(profiles).collect::<Vec<_>>(),
+            bind_group_layouts: groups,
             push_constant_ranges: &[],
         })),
         // COLOR_0 palm fronds are two-sided.
@@ -445,7 +462,7 @@ fn pipeline(
         },
         depth_stencil: Some(wgpu::DepthStencilState {
             format: wgpu::TextureFormat::Depth32Float,
-            depth_write_enabled: matches!(fragment, "solid" | "frontier"),
+            depth_write_enabled: matches!(fragment, "solid" | "marked_forest" | "frontier"),
             depth_compare: wgpu::CompareFunction::LessEqual,
             stencil: Default::default(),
             bias: Default::default(),
@@ -1091,16 +1108,21 @@ impl Scene {
             .collect()
     }
 
+    pub(crate) fn profile_layout(&self) -> wgpu::BindGroupLayout {
+        self.opaque.get_bind_group_layout(1)
+    }
+
     pub(crate) fn draw_visible_instances(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         grid: &wgpu::BindGroup,
         meshes: &ColdMeshes,
         query: bool,
+        marked: Option<(&wgpu::RenderPipeline, &wgpu::BindGroup)>,
     ) {
         pass.set_bind_group(0,grid,&[]);
         pass.set_bind_group(1,&self.profiles,&[]);
-        self.forest.draw(pass, meshes, &self.shadow, &self.opaque);
+        self.forest.draw(pass, meshes, &self.shadow, &self.opaque, marked);
         self.great_walls.draw(pass);
         if self.rows.is_empty() {
             return;
