@@ -1178,6 +1178,7 @@ fn height_stencil(page: LandscapePage) -> mat4x4f {
 
 struct CloseupForm {
     slope: vec2f,
+    light_gain: f32,
     bend: f32,
     mountain_bend: f32,
     hollow: f32,
@@ -1217,9 +1218,18 @@ fn closeup_form(page: LandscapePage, latitude: f32) -> CloseupForm {
     let spine = vec3f(axis*(strength/max(spread,1e-8)),strength);
     let reach = .74*span.x;
     let hollow = .25*(spread-trace)*reach*reach;
+    // At fixed transverse smoothing the Catmull-Rom derivative differs
+    // from the B-spline derivative by t(1-t) times this signed third
+    // difference. Constant, planar and quadratic profiles need no lift.
+    // Project onto the existing gradient so the correction cannot turn
+    // a slope. Suppress balanced saddles and bound the gain to +/-30%.
+    let third = vec4f(1.,-3.,3.,-1.);
+    let correction = t*(1.-t)*vec2f(dot(east,third),-dot(south,third))/span;
+    let gain = .48*dot(slope,correction)/(.012+dot(slope,slope));
+    let light_gain = gain*inverseSqrt(1.+gain*gain/.09)*smoothstep(.28,.88,abs(ratio));
     // Ease a sharp crest into the existing unit bend limit before it
     // feeds the snow highlight and the stone pigment.
-    return CloseupForm(slope,bend.x+bend.y,turn*inverseSqrt(1.+turn*turn),hollow,spine);
+    return CloseupForm(slope,light_gain,bend.x+bend.y,turn*inverseSqrt(1.+turn*turn),hollow,spine);
 }
 
 fn closeup_surface(color: vec3f, world: vec3f, land: LandCover, form: vec3f,
@@ -1844,6 +1854,7 @@ struct MountainLight {
     change: f32,
     support: f32,
     steady: f32,
+    recovery: f32,
 }
 
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
@@ -2445,7 +2456,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Set the large face from the wide DEM. Keep the cubic normal's
     // signed change through the diffuse rolloff, even on a shaded wall.
     let face_mix=planes.support*select(.58,.85,oil);
-    let light=mix(local_light,planes.wide+.46*planes.change,face_mix);
+    let light=mix(local_light,planes.wide+.46*planes.change+planes.recovery,face_mix);
     // The close scan already carries diffuse light on the same DEM.
     // Roll the back slope into skylight before the floor clips adjacent
     // normals to one tone. Keep the sunlit face and the texture relief.
@@ -2749,6 +2760,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     let near=closeup_weight(mpp)*layers.fine.weight;
     var form=vec3f(slope/weight,0.);
     var mountain_form=0.;
+    var slope_gain=0.;
     var crest_axis=vec3f(0.);
     var paint_valley=valley;
     if near>.001 {
@@ -2761,6 +2773,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let relief=max(max(length(fine.slope),grade),.42*abs(fine.bend));
         mountain_form=select(0.,upland*smoothstep(.04,.16,relief),
             water<=.001 && shelf<=0. && missing_bank<=0.);
+        slope_gain=fine.light_gain;
         crest_axis=fine.spine;
         let normal=mix(fine.slope*relief_share,slope/weight,.19*(1.-mountain_form));
         form=vec3f(normal,mix(fine.bend,fine.mountain_bend,mountain_form)*relief_share);
@@ -2788,7 +2801,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var plant_paint=vec4f(0.);
     let paint_grade=mix(slope/weight,form.xy,near)*ground_gain;
     var tilt=cap_light*paint_grade;
-    var planes=MountainLight(0.,0.,0.,0.);
+    var planes=MountainLight(0.,0.,0.,0.,0.);
     if view.road_layer.x!=4u && mpp<1250. {
         let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
         let mountain=near*max(mountain_form,smoothstep(.05,.19,grade));
@@ -2841,10 +2854,19 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             *smoothstep(.08,.64,agreement)*(1.-smoothstep(.01,.23,cover.forest+cover.crop));
         if plane_support>0. {
             let wide=normalize(vec3f(-1.35*(cap_light*(slope/weight)),1.));
-            let fine=normalize(vec3f(-1.35*(cap_light*form.xy),1.));
+            let tangent=-1.35*(cap_light*form.xy);
+            let fine=normalize(vec3f(tangent,1.));
             let delta=fine-wide;
+            // Keep the measured normal difference and brush direction
+            // unchanged. Only sustained, agreeing faces get the bounded
+            // light difference, before the snow and wall rolloffs.
+            let confidence=near*smoothstep(.52,.91,agreement)
+                *(1.-smoothstep(.045,.19,dot(delta,delta)));
+            let sharpened=normalize(vec3f(tangent*(1.+slope_gain),1.));
+            let shift=dot(sharpened-fine,LANDSCAPE_SUN);
+            let recovery=confidence*shift*inverseSqrt(1.+shift*shift/.0049);
             planes=MountainLight(dot(wide,LANDSCAPE_SUN)-LANDSCAPE_SUN.z,
-                dot(delta,LANDSCAPE_SUN),plane_support,plane_support*(1.-smoothstep(.0025,.058,dot(delta,delta))));
+                dot(delta,LANDSCAPE_SUN),plane_support,plane_support*(1.-smoothstep(.0025,.058,dot(delta,delta))),recovery);
         }
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,paint_valley,mpp,
             farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support,
