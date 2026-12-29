@@ -56,7 +56,123 @@ pub(super) fn seal(m:&mut Mesh,x:f32,y:f32,id:&str,cat:&str) {
     macro_rules! face {
         ($([$a:expr,$b:expr]),+) => {m.shape(&[$([x+$a,y+$b]),+],ink)};
     }
+    let round=|m:&mut Mesh,a:f32,b:f32,r:f32| {
+        let d=r*0.45;
+        let (u,v)=(x+a,y+b);
+        m.shape(&[[u-d,v-r],[u+d,v-r],[u+r,v-d],[u+r,v+d],
+            [u+d,v+r],[u-d,v+r],[u-r,v+d],[u-r,v-d]],ink);
+    };
     match id {
+        "raw_cotton"=>{
+            round(m,0.,-5.,4.);round(m,-4.,-1.,4.);round(m,4.,-1.,4.);
+            for s in [-1.,1.] {face!([s*8.,4.],[0.,5.],[0.,9.]);}
+            line(m,0.,2.,0.,8.);
+        }
+        "raw_silk"=>{
+            // Cocoon and the unwinding filament.
+            face!([-7.,-4.],[-4.,-8.],[0.,-8.],[3.,-4.],[3.,3.],[0.,7.],[-4.,7.],[-7.,3.]);
+            cut(m,-7.,0.,3.,-4.);cut(m,-7.,4.,3.,0.);
+            line(m,0.,6.,5.,7.);line(m,5.,7.,8.,3.);line(m,8.,3.,8.,-4.);
+        }
+        "wool"=>{
+            round(m,-1.,-1.,7.);
+            cut(m,-7.,-5.,4.,5.);cut(m,-3.,-8.,6.,0.);cut(m,-7.,4.,-2.,0.);
+            line(m,-2.,5.,4.,8.);line(m,4.,8.,9.,5.);
+        }
+        "wool_cloth"=>{
+            m.rect(x-7.,y-8.,14.,13.,ink);
+            for a in [-3.,3.] {cut(m,a,-8.,a,5.);}
+            cut(m,-7.,0.,7.,0.);
+            for a in [-6.,-2.,2.,6.] {line(m,a,4.,a,8.);}
+        }
+        "silk_goods"=>{
+            face!([-9.,-7.],[0.,-3.],[0.,2.],[-8.,5.]);
+            face!([9.,-7.],[0.,-3.],[0.,2.],[8.,5.]);
+            for s in [-1.,1.] {
+                face!([0.,1.],[3.*s,2.],[6.*s,9.],[s,7.]);
+                cut(m,2.*s,-4.,2.*s,3.);
+            }
+        }
+        "perfume_cosmetics"=>{
+            m.rect(x-3.,y-9.,6.,3.,ink);line(m,0.,-7.,0.,-2.);
+            face!([-7.,0.],[-4.,-3.],[4.,-3.],[7.,0.],[6.,8.],[-6.,8.]);
+            m.rect(x-3.,y+1.,6.,4.,paper);line(m,5.,-7.,9.,-8.);
+        }
+        "porcelain_fine_glass"=>{
+            line(m,-5.,-8.,5.,-8.);m.rect(x-3.,y-7.,6.,6.,ink);
+            face!([-7.,1.],[-3.,-3.],[3.,-3.],[7.,1.],[5.,6.],[3.,8.],[-3.,8.],[-5.,6.]);
+            cut(m,-7.,1.,0.,4.);cut(m,0.,4.,7.,1.);
+        }
+        "potatoes"=>{
+            face!([-9.,-1.],[-6.,-6.],[2.,-8.],[7.,-6.],[9.,0.],[4.,6.],[-3.,8.],[-8.,5.]);
+            for (a,b) in [(-5.,0.),(0.,-5.),(4.,0.),(-1.,3.)] {m.rect(x+a,y+b,2.,2.,paper);}
+        }
+        "pulses"=>{
+            face!([-9.,6.],[-6.,-2.],[1.,-7.],[9.,-8.],[7.,0.],[1.,5.],[-6.,8.]);
+            for (a,b) in [(-5.,3.),(-1.,0.),(3.,-4.)] {m.rect(x+a,y+b,3.,3.,paper);}
+        }
+        "rice"=>{
+            round(m,-4.,-2.,3.);round(m,0.,-4.,4.);round(m,5.,-2.,3.);
+            face!([-9.,1.],[9.,1.],[5.,6.],[-5.,6.]);line(m,-3.,8.,3.,8.);
+        }
+        "rye"=>{
+            line(m,-6.,9.,5.,-7.);
+            for i in [0.,1.,2.] {
+                let a=-4.+i*3.;let b=5.-i*4.;
+                line(m,a,b,a,b-6.);line(m,a,b,a+6.,b-2.);
+            }
+        }
+        "wheat"=>{
+            line(m,0.,8.,0.,-8.);
+            for b in [-4.,1.,6.] {
+                for s in [-1.,1.] {face!([0.,b],[s*6.,b-5.],[s*5.,b-1.],[0.,b+2.]);}
+            }
+        }
+        "salt"=>{
+            m.rect(x-4.,y-8.,8.,4.,ink);
+            for a in [-3.,1.] {m.rect(x+a,y-7.,2.,2.,paper);}
+            face!([-4.,-3.],[4.,-3.],[7.,8.],[-7.,8.]);cut(m,-5.,1.,5.,1.);
+        }
+        "sugar"=>{
+            face!([-8.,-4.],[0.,-8.],[8.,-4.],[8.,4.],[0.,8.],[-8.,4.]);
+            cut(m,-8.,-4.,0.,0.);cut(m,0.,0.,8.,-4.);cut(m,0.,0.,0.,8.);
+        }
+        "preserved_food"=>{
+            m.rect(x-6.,y-5.,12.,10.,ink);
+            for b in [-7.,7.] {line(m,-7.,b,7.,b);}
+            cut(m,-5.,3.,5.,-3.);
+        }
+        "vegetable_oil"=>{
+            face!([-7.,-2.],[-3.,-8.],[1.,-2.],[1.,4.],[-3.,8.],[-7.,4.]);
+            face!([3.,0.],[4.,-5.],[9.,-8.],[8.,-2.]);line(m,2.,6.,6.,-4.);
+        }
+        "soap"=>{
+            face!([-8.,2.],[-5.,-1.],[6.,-1.],[9.,2.],[7.,7.],[-6.,7.]);
+            cut(m,-7.,4.,8.,4.);round(m,-4.,-6.,3.);round(m,3.,-5.,2.);
+        }
+        "railway_equipment"=>{
+            for s in [-1.,1.] {line(m,3.*s,-9.,7.*s,9.);}
+            for b in [-6.,-2.,2.,6.] {line(m,-7.-b*0.25,b,7.+b*0.25,b);}
+        }
+        "small_arms"=>{
+            face!([-9.,5.],[-2.,-1.],[0.,1.],[-6.,9.]);
+            line(m,-2.,1.,8.,-8.);line(m,-2.,-1.,4.,-6.);line(m,0.,1.,3.,4.);
+        }
+        "coke"=>{
+            face!([-9.,3.],[-7.,-5.],[-2.,-8.],[6.,-6.],[9.,1.],[5.,7.],[-5.,7.]);
+            for (a,b) in [(-5.,-4.),(1.,-5.),(-2.,0.),(4.,0.),(-6.,3.),(1.,4.)] {
+                m.rect(x+a,y+b,2.5,2.5,paper);
+            }
+        }
+        "phosphate_guano"=>{
+            face!([-9.,7.],[-4.,0.],[2.,-1.],[9.,7.]);
+            for (a,b) in [(-7.,-4.),(-1.,-7.),(5.,-5.)] {round(m,a,b,2.);}
+            cut(m,-5.,5.,-2.,2.);
+        }
+        "sulfur"=>{
+            face!([-8.,5.],[-5.,-5.],[0.,-9.],[5.,-5.],[8.,5.],[0.,8.]);
+            cut(m,-5.,-5.,0.,5.);cut(m,5.,-5.,0.,5.);cut(m,-7.,1.,7.,1.);
+        }
         "bread"=>{
             m.shape(&[[x-8.,y+4.],[x-8.,y-1.],[x-5.,y-5.],[x+5.,y-5.],[x+8.,y-1.],[x+8.,y+4.]],ink);
             for dx in [-4.,0.,4.] { m.line([x+dx-1.,y-5.],[x+dx+1.,y-1.],1.4,paper); }
@@ -234,7 +350,11 @@ pub(super) fn seal(m:&mut Mesh,x:f32,y:f32,id:&str,cat:&str) {
             line(m,1.,-3.,1.,-7.);line(m,1.,-7.,5.,-7.);line(m,5.,-7.,5.,-3.);
             cut(m,-4.,-1.,4.,6.);cut(m,4.,-1.,-4.,6.);
         }
-        "steel"|"pig_iron"|"copper"=>{
+        "steel"=>{
+            for b in [-8.,5.] {m.rect(x-7.,y+b,14.,3.,ink);}
+            m.rect(x-2.,y-5.,4.,10.,ink);
+        }
+        "pig_iron"|"copper"=>{
             for (a,b) in [(-4.,2.),(4.,2.),(0.,-5.)] {
                 face!([a-2.,b],[a+2.,b],[a+3.5,b+5.],[a-3.5,b+5.]);
             }
@@ -359,7 +479,7 @@ impl Display<'_> {
         let category_scale=if en {((column(1).1-1.)/skin.width("Household",0).max(1.)).min(0.93)} else {1.};
         m.rect(x,header,w,25.,p.shade);
         for (i,label) in [skin.choose("商品","Commodity"),skin.choose("类别","Category"),price.as_str(),
-                            skin.choose("较前次","Change"),skin.choose("可见库存","Reported stock")].into_iter().enumerate() {
+                            skin.choose("较前次","Change"),skin.choose("报价点库存","Site stock")].into_iter().enumerate() {
             let (left,width)=column(i);
             self.ledger_text(t,label,[left,header+2.,width],p.muted,i>=2);
         }
