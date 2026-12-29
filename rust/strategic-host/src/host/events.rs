@@ -447,6 +447,7 @@ impl Host {
             self.traffic_publication=None;
             self.sky_motion=Default::default();
             self.published_map=None;
+            self.presented_palaces.clear();
             self.logistics_ui=Default::default();
             self.last_palette=None;
             self.thematic=Default::default();

@@ -327,6 +327,7 @@ fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<([f32;4],Optio
     ui.landmark_bounds.iter().find_map(|&bounds| {
         let LandmarkBounds::Resident([x,y],area,registration,tips)=bounds else {return None;};
         if let Some(id)=registration {return (place.id==id).then_some((area,tips));}
+        if crate::cold_scene::registered_palace(&place.id) {return None;}
         let d=((lon-x)*cosine).hypot(lat-y)*111195.;
         (d<=55.).then_some((area,tips))
     })
@@ -385,7 +386,8 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
         let eligible=(place.display_symbol || name_only)
             && map_facilities::visible(ui.mode,place,filter_kind,facility);
         let ordinary_marker=ui.labels && eligible;
-        if eligible && active(ui.date,&place.from_date,&place.to_date) {
+        if (eligible || map_facilities::geographic_palace(ui.mode,place,facility))
+            && active(ui.date,&place.from_date,&place.to_date) {
             if let Some((area,tips))=landmark_anchor(place,ui) {
                 let object=Object::Place(index);
                 let chosen=ui.selected==Some(object);

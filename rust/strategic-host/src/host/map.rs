@@ -35,6 +35,7 @@ impl Host {
         let symbol=crate::map_facilities::symbol(&place.symbol);
         let kind=if symbol=="settlement" && facility.is_none() { "town" } else { symbol };
         crate::map_facilities::visible(mode,place,kind,facility)
+            || (self.presented_palaces.contains(&i) && crate::map_facilities::geographic_palace(mode,place,facility))
     }
     pub(super) fn id(&self,object:Object)->String {
         match object {Object::Place(i)=>self.world.places[i].id.clone(),Object::Polity(i)=>self.world.polities[i].map_id(),Object::Administration(i)=>self.world.admin[i].id.clone()}

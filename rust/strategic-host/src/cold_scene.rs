@@ -37,6 +37,12 @@ const ROW: u32 = 1 << 24;
 const CORNER: u32 = 2 << 24;
 const PAINT: u32 = (1 << 24) - 1;
 const WESTMINSTER_CLOCK: &str = "landmark:westminster_clock_tower_1900";
+const FORBIDDEN_CITY: &str = "landmark:forbidden_city_1900";
+const WINTER_PALACE: &str = "landmark:winter_palace_south_front_1900";
+
+pub(crate) fn registered_palace(id: &str) -> bool {
+    matches!(id, FORBIDDEN_CITY | WINTER_PALACE)
+}
 
 // These legacy details used to replace a T1 kit at close range.
 pub(crate) fn paired_city(landmark: &str) -> Option<&'static str> {
@@ -44,8 +50,8 @@ pub(crate) fn paired_city(landmark: &str) -> Option<&'static str> {
         "landmark:statue_of_liberty_1900" => Some("reba:chandler:996"),
         WESTMINSTER_CLOCK => Some("reba:chandler:817"),
         "landmark:eiffel_tower_1900" => Some("reba:chandler:1081"),
-        "landmark:forbidden_city_1900" => Some("reba:chandler:143"),
-        "landmark:winter_palace_south_front_1900" => Some("reba:chandler:1219"),
+        FORBIDDEN_CITY => Some("reba:chandler:143"),
+        WINTER_PALACE => Some("reba:chandler:1219"),
         "landmark:hagia_sophia_1900" => Some("reba:chandler:623"),
         _ => None,
     }
@@ -972,9 +978,14 @@ impl Scene {
             let pose = self.fixed[index];
             if pose.pigment == SITE_PIGMENT && !placement::bridge(name) && camera.mpp<=65. {
                 if let Some((point,area,matrix)) = view.caption_bounds(pose, &covered) {
-                    // The palace complex and the clock have distinct surveyed
-                    // origins. Bind only this mesh, retaining both coordinates.
-                    let id = (name=="london_westminster").then_some(WESTMINSTER_CLOCK);
+                    // These composites and their catalogue entries use
+                    // different origins. Keep both coordinates intact.
+                    let id = match name.as_str() {
+                        "london_westminster" => Some(WESTMINSTER_CLOCK),
+                        "beijing_forbidden_city" => Some(FORBIDDEN_CITY),
+                        "spb_winter_palace" => Some(WINTER_PALACE),
+                        _ => None,
+                    };
                     let tips = self.landmark_outlines.get(&pose.asset.id).and_then(|points| {
                         let viewport = size.map(|n| n as f32);
                         crate::ui::LandmarkTips::projected(

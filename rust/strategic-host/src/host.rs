@@ -160,6 +160,7 @@ struct Host {
     natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<HostEvent>)>,
     events:winit::event_loop::EventLoopProxy<HostEvent>,
     landmarks:Option<landmarks::Landmarks>,
+    presented_palaces:Vec<usize>,
     city_roofs:Vec<[f32;4]>,
     city_models:Option<crate::city_models::Catalogue>,
     city_reloading:bool,
@@ -444,7 +445,7 @@ impl Host {
             city_roofs:Vec::new(),
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
-            hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
+            hits:Vec::new(),shown_markers:HashSet::new(),presented_palaces:Vec::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
             traffic_motion:Default::default(),traffic_publication:None,
             sky_motion:Default::default(),sky_interval:Duration::ZERO,
@@ -1818,7 +1819,7 @@ impl Host {
             self.city_roofs.extend(bounds.iter().map(|site|site.area));
             if self.camera.mpp<=65. {bounds} else {Vec::new()}
         } else { Vec::new() };
-        let projected_sites=if let Some(landmarks)=self.landmarks.as_ref().filter(|_|show_city_plan && self.mode.landmarks()) {
+        let mut projected_sites=if let Some(landmarks)=self.landmarks.as_ref().filter(|_|show_city_plan && self.mode.landmarks()) {
             landmarks.visible_sites(&date,&self.camera,self.size,
                 |point|self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),
                 |place,model,point| {
@@ -1829,9 +1830,19 @@ impl Host {
                     admitted
                 })
         } else { Vec::new() };
+        // A palace's catalogue footprint may cover unrelated streets.
+        // Remove only the one replaced by this frame's resident projection.
+        let palace_roofs=landmark_bounds.iter().filter_map(|&bounds| match bounds {
+            ui::LandmarkBounds::Resident(_,area,Some(id),_) if crate::cold_scene::registered_palace(id)
+                => Some((id,area)),
+            _ => None,
+        });
+        for (id,_) in palace_roofs.clone() {
+            projected_sites.retain(|model| !model.place.is_some_and(|i|self.world.places[i].id==id));
+        }
         if local_names {
             if let Some(r)=self.renderer.as_ref() {
-                // Paired legacy models retain their pick but the resident
+                // Other paired legacy models retain their pick but the resident
                 // composite replaces their geometry in the draw list below.
                 self.city_roofs.extend(projected_sites.iter().filter(|model|r.has_model(model)
                     && !(resident_map && model.place.is_some_and(|i|
@@ -2306,6 +2317,17 @@ impl Host {
             }
             let presented=Instant::now();
             self.staff_map.presented(renderer.surface_presented_at().unwrap_or(presented));
+            // Require the exact projected roof hit admitted by place_symbols.
+            // A search entry, nearby monument or caption cannot grant a pick.
+            self.presented_palaces.clear();
+            for (id,area) in palace_roofs {
+                if let Some(i)=self.hits.iter().find_map(|hit| match hit.action {
+                    Action::Select(Object::Place(i)) if hit.area==area && self.world.places[i].id==id => Some(i),
+                    _ => None,
+                }) {
+                    self.presented_palaces.push(i);
+                }
+            }
             self.traffic_motion = motion;
             self.sky_motion = sky;
             self.sky_interval = view.sky_interval();
