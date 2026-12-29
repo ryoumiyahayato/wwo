@@ -697,10 +697,14 @@ impl Scene {
         plan.sites(|name| meshes.canal_lock_at(name, [1900, 1, 1]).is_some())?;
         report(20)?;
         plan.build_cities(&routes.axes, &factories, report)?;
+        // Fixed stations and the main streets already occupy their plots.
+        // Give sourced sites priority over both rounds of extra housing.
+        plan.facilities(&routes)?;
+        plan.opening_places(&routes.axes, &factories, report)?;
         plan.named_places(&mut sites.places, &routes.axes, &factories, report)?;
         report(65)?;
         plan.crossings.models.append(&mut plan.crossings.avenues);
-        plan.resources(&routes)?;
+        plan.representative_sites()?;
         report(68)?;
         let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
         plan.rock_salt()?;

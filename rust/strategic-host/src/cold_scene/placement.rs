@@ -311,6 +311,7 @@ pub(super) struct Plan<'a> {
     pub(super) walls: Vec<city_walls::Line>,
     pub(super) masks: &'a [CityMask],
     occupied: HashMap<[i32; 3], Vec<(DVec3, f64, Option<usize>)>>,
+    facility_slots: std::ops::Range<usize>,
     town_infill: Vec<(usize, f64)>,
     infill_ways: HashMap<i32, Vec<usize>>,
     infill_parks: Vec<(DVec3, DVec3)>,
@@ -342,6 +343,7 @@ impl<'a> Plan<'a> {
             walls: Vec::new(),
             masks: &[],
             occupied: HashMap::new(),
+            facility_slots: 0..0,
             town_infill: Vec::new(),
             infill_ways: HashMap::new(),
             infill_parks: Vec::new(),
@@ -1080,7 +1082,7 @@ impl<'a> Plan<'a> {
             "global_forest_broadleaf"
         })?;
         let roads = if let Some(lots) = envelope {
-            let roads = self.roads(origin, ground.radius, tier, layout, lots, city)?;
+            let roads = self.roads(origin, &ground, tier, layout, lots, city)?;
             for &(gate, _, _) in &layout.gates {
                 let terminal = project(radial(gate) - up) * EARTH;
                 if roads.iter().any(|edge| edge.contains(&terminal)) {
@@ -1338,7 +1340,8 @@ impl<'a> Plan<'a> {
         axes: &traffic::Axes,
         factories: impl Fn(Geo) -> u32,
     ) -> io::Result<()> {
-        self.build_cities(axes, factories, &|_| Ok(()))
+        self.build_cities(axes, &factories, &|_| Ok(()))?;
+        self.opening_places(axes, factories, &|_| Ok(()))
     }
 
     pub(super) fn build_cities(
@@ -1472,6 +1475,15 @@ impl<'a> Plan<'a> {
         if hamlets != 5895 || !layouts.is_empty() || self.instances.len() >= LIMIT {
             return Err(invalid("incomplete opening plan"));
         }
+        Ok(())
+    }
+
+    pub(super) fn opening_places(
+        &mut self,
+        axes: &traffic::Axes,
+        factories: impl Fn(Geo) -> u32,
+        report: Report<'_>,
+    ) -> io::Result<()> {
         let mut opening_rows = crate::world::opening_cities::named_rows()?;
         opening_rows.sort_by_key(|row| {
             (
@@ -2032,8 +2044,15 @@ impl<'a> Plan<'a> {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(super) fn resources(&mut self, routes: &traffic::Routes) -> io::Result<()> {
+        self.facilities(routes)?;
+        self.representative_sites()
+    }
+
+    pub(super) fn facilities(&mut self, routes: &traffic::Routes) -> io::Result<()> {
         use wwo_map_lab::military_grid::MilitaryCell;
+        let start = self.instances.len();
         // Same physical grid as the resource/military overlay. Coalesce only
         // identical activities in one cell. Never move a site into a neighbour.
         let mut cells = std::collections::BTreeSet::new();
@@ -2135,6 +2154,11 @@ impl<'a> Plan<'a> {
             }
         }
         eprintln!("P77 occupied 5km site/type pairs={}", cells.len());
+        self.facility_slots = start..self.instances.len();
+        Ok(())
+    }
+
+    pub(super) fn representative_sites(&mut self) -> io::Result<()> {
         // LUH2 v2h 1900 is an area fraction, not a parcel survey. Pick the
         // strongest local cell in each production belt, never the open water
         // inside a mixed cell. These are representative landmarks only.
