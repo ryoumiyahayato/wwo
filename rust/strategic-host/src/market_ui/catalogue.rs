@@ -509,7 +509,7 @@ impl Display<'_> {
             seal(m,x+17.,center,&row.id,&row.category);
             let name=names::entity_or("commodities",&row.id,&row.label,en);
             let delta=change(row.change_bp);
-            let color=match row.change_bp {Some(n) if n>0=>p.success, Some(n) if n<0=>p.danger,_=>p.muted};
+            let color=match row.change_bp {Some(n) if n>0=>p.danger,Some(n) if n<0=>p.success,_=>p.muted};
             let unit=book_unit(&row.unit,en);
             let quantity=if en && !row.unit.is_empty() {
                 row.quantity.strip_suffix(row.unit.as_str()).map(|prefix|{

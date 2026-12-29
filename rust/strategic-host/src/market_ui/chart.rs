@@ -143,7 +143,7 @@ impl Display<'_> {
             let side=if supply {(skin.width(&info,0)+5.).min(w*0.48)} else {w*0.31};
             self.ledger_text(t,&label,[x,header,w-side-7.],if supply {p.ivory} else {ink},false);
             let tone=if !supply && current.minute==last.minute {
-                match v.change_bp {Some(n) if n>0=>p.success,Some(n) if n<0=>p.danger,_=>p.muted}
+                match v.change_bp {Some(n) if n>0=>p.danger,Some(n) if n<0=>p.success,_=>p.muted}
             } else {p.muted};
             self.ledger_text(t,&info,[x+w-side,header,side],tone,true);
         }

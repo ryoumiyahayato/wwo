@@ -131,7 +131,7 @@ impl Display<'_> {
             let delta=format!("{} {}",skin.choose("较上次报价","vs prior quote"),change(v.change_bp));
             let meta=top+card_height+if inline {0.} else if roomy {6.} else {3.};
             let meta_width=if tight {w*0.55} else {w};
-            let delta_ink=match v.change_bp {Some(n) if n>0=>p.success,Some(n) if n<0=>p.danger,_=>p.muted};
+            let delta_ink=match v.change_bp {Some(n) if n>0=>p.danger,Some(n) if n<0=>p.success,_=>p.muted};
             self.ledger_text(t,&report,[x,meta+if roomy {3.} else {0.},meta_width*0.55],p.muted,false);
             if roomy {
                 let percent=change(v.change_bp);
