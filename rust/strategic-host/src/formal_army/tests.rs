@@ -263,6 +263,7 @@ fn military_reserve_requires_the_issuing_governments_current_signature() {
     let mut restored = resume(&b, &w, 2102);
     assert!(restored.administration().concessions().any(|(_, lease)|
         lease.reserve == reserve && lease.host == id.as_str() && lease.branch == branch));
+    assert!(restored.council_holding_details(&id).iter().any(|line| line.contains("军用租界")));
     for slot in 0..w.org_registry.live(&id).unwrap().factions().len() {
         w.org_registry.set_discontent(&id, slot, Percent::new(100).unwrap()).unwrap();
     }
@@ -271,6 +272,9 @@ fn military_reserve_requires_the_issuing_governments_current_signature() {
 
     restored.release_military_reserve(reserve, &deputy).unwrap();
     assert!(!restored.administration().concessions().any(|(_, lease)| lease.reserve == reserve));
+    let released = restored.council_holding_details(&id);
+    assert!(released.iter().any(|line| line.contains("军用预留地") && line.contains("已释放")));
+    assert!(!released.iter().any(|line| line.contains("军用租界")));
     restored.occupy_military_reserve("second_reserve", alias, &deputy, parcel).unwrap();
     restored.issue_office_command(&id, OfficeCommand::Resume).unwrap();
     assert!(restored.release_military_reserve("second_reserve", &deputy).is_err());

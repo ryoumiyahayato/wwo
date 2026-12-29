@@ -45,7 +45,7 @@ impl InitialWorld {
         let owner = |key| self.council_shareholder_name(row.id(), key);
         if let Some(eq) = self.enterprise_equity(raw) {
             if let Some((holder, share)) = eq.shares.iter().max_by_key(|(_, share)| **share) {
-                let label = if *share > 5000 { "控股股东" } else { "最大持股之一" };
+                let label = if *share > 5000 { "控股股东" } else { "最大持股" };
                 lines.push(format!("股东 {} 名 · {label} {}  {:.2}%", eq.shares.len(), owner(holder),
                     f64::from(*share) / 100.));
             }
@@ -127,7 +127,9 @@ impl InitialWorld {
                 if share == 0 { continue; }
                 // A holder's own portfolio is part of its books, even if the
                 // issuer does not publish its other shareholders.
-                let name = self.org_registry.reporting_row(company).map(|r| self.council_name(r.id()))
+                let name = self.org_registry.reporting_row(company)
+                    .filter(|_| self.council_member(id, &self.player))
+                    .map(|r| self.council_name(r.id()))
                     .unwrap_or_else(|| self.holding_party(company));
                 let status = if self.removed_factory(company) { " · 厂房已拆除" }
                     else if !self.organization_operating(company) { " · 经营权暂停" } else { "" };
@@ -147,10 +149,20 @@ impl InitialWorld {
             }
             self.holding_projects(raw, &mut lines);
         }
+        if let Some(chamber) = self.chamber(raw) {
+            for member in chamber.members() {
+                let terms = if chamber.signed(member) { "已签约" } else { "未签约" };
+                lines.push(format!("商会会员  {} · {terms}", self.holding_party(member)));
+            }
+        }
         if row.kind().is_government() || row.kind() == Kind::MilitaryUnit {
             self.holding_reserves(raw, &mut lines);
         }
         if row.kind().is_government() {
+            for (left, right) in self.active_trade_agreements() {
+                let partner = if left == raw { right } else if right == raw { left } else { continue };
+                lines.push(format!("贸易协定  {}", self.holding_party(partner)));
+            }
             for (port, host, other, _, factories) in self.commercial_ports().filter(|(_, h, o, _, _)| *h == raw || *o == raw) {
                 lines.push(format!("通商口岸 {} · 许可方 {} · 获准方 {} · {}", self.place_name(port),
                     self.holding_party(host), self.holding_party(other),
@@ -189,14 +201,21 @@ impl InitialWorld {
             let city = record.economy.as_ref().map_or(p.parcel.city_id.as_str(), |e| self.place_name(&e.place));
             lines.push(format!("{kind} · {city} 地块 {x},{y} · {} 平方米 · {state}", p.footprint_m2));
             if !phase.holds_parcel() { continue; }
-            lines.push(format!("建设委托方 {} · 登记为工业用地，未登记土地所有权", self.holding_party(&p.organization)));
+            lines.push(format!("建设委托方 {} · 工业用地登记未载明土地所有权", self.holding_party(&p.organization)));
             if let Some(payer) = self.ledger.payment_party(&p.id, true) {
                 lines.push(format!("建设费付款方  {}", self.holding_party(payer)));
             }
             let Some(e) = &record.economy else { continue };
             if sponsor {
                 lines.push(self.holding_jurisdiction(e.plant.district_id));
-                if phase == Completed { lines.push(self.plant_operator_note(&e.plant)); }
+                if phase == Completed {
+                    lines.push(self.plant_operator_note(&e.plant));
+                    if let Some(branch) = self.org_registry.reporting_row(&e.plant.organization())
+                        .filter(|r| self.council_access(r.id()) >= 75 && self.organization_operating(r.id().as_str())
+                            && self.enterprise_equity(r.id().as_str()).is_some()) {
+                        lines.extend(self.holding_title(branch));
+                    }
+                }
             }
             let source = self.organization(&p.organization).and_then(|o| self.character_location_at(&o.place).admin_id)
                 .and_then(|d| self.jurisdiction_controller(d));
@@ -215,7 +234,8 @@ impl InitialWorld {
     fn holding_reserves(&self, raw: &str, lines: &mut Vec<String>) {
         for (key, record) in self.military_reserve_uses() {
             let issuer = historical_offices().ok().and_then(|rows| rows.iter().find(|o| o.organization == record.organization))
-                .and_then(|o| self.organization_directory.governments.for_polity(&format!("state:{}", o.polity)));
+                .and_then(|o| self.sources.polities().get(o.polity))
+                .and_then(|polity| self.organization_directory.governments.for_polity(&polity.runtime_id()));
             let district = self.parcel_district(&record.parcel);
             let lease = district.and_then(|d| self.administration().get(d))
                 .and_then(|state| state.concessions.iter().find(|l| l.reserve == key));
@@ -227,8 +247,15 @@ impl InitialWorld {
             if record.released.is_some() { continue; }
             if let Some(d) = district { lines.push(self.holding_jurisdiction(d)); }
             if let Some(l) = lease {
+                if district.and_then(|d| self.administration().get(d)).is_some_and(|state|
+                    state.occupied_sites.iter().any(|(site, _)| *site == l.cell)) {
+                    lines.push("租界据点遭占领，军用地登记变更受限".into());
+                }
+                let branch = if self.council_access(&l.branch) >= 50 {
+                    self.holding_party(l.branch.as_str())
+                } else { "未公开".into() };
                 lines.push(format!("军用租界 · 授予方 {} · 承租方 {} · 获准部队 {}",
-                    self.holding_party(&l.host), self.holding_party(&l.foreign), self.holding_party(l.branch.as_str())));
+                    self.holding_party(&l.host), self.holding_party(&l.foreign), branch));
             }
         }
     }
