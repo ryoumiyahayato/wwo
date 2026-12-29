@@ -796,14 +796,14 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
     }
     let visible=candidates.len().min(lod.marker_limit());
     frame.markers.reserve(visible);
-    if scene.is_some() && camera.mpp <= HANDOFF
-        && crate::transport_ribbons::logistics_opacity(camera.mpp) > 0.01 {
-        passing_trains(&mut candidates[..visible], size);
-    }
     // Blend only the economic glyph. Never pass a near-glyph chord on
     // to the resident fleet or use it to admit a hull over unknown water.
     let handoff = (scene.is_some() && camera.mpp > HANDOFF && camera.mpp < 60.)
         .then(|| (camera.point_projection(size), camera::smooth(HANDOFF, 60., camera.mpp) as f32));
+    if handoff.is_some() || (scene.is_some() && camera.mpp <= HANDOFF
+        && crate::transport_ribbons::logistics_opacity(camera.mpp) > 0.01) {
+        passing_trains(&mut candidates[..visible], size);
+    }
     // Only compare markers already in the distant view's draw budget.
     // Keep the projected positions, load ranking and original pick radius.
     for (index,candidate) in candidates.iter().enumerate() {
@@ -827,7 +827,11 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             representative: candidate.cargo.info.clone(), warning: candidate.warning,
             size: volume_size(candidate.load_units, lod),
         };
-        if scene.is_none() || camera.mpp > HANDOFF || marker.model_heading.is_none() {
+        if let (VehicleKind::Train, Some(heading), Some((view, blend))) =
+            (marker.kind, marker.model_heading, handoff.as_ref())
+        {
+            draw_train_glyph(&mut mesh, &marker, candidate.passing, heading, view, *blend);
+        } else if scene.is_none() || camera.mpp > HANDOFF || marker.model_heading.is_none() {
             let compact=matches!(lod,Lod::Far) && !marker.warning
                 && matches!(marker.kind,VehicleKind::Train|VehicleKind::Convoy)
                 && candidates[..visible].iter().enumerate().any(|(other,near)| {
@@ -918,6 +922,55 @@ fn draw_train_heading(mesh: &mut Mesh, marker: &Marker, passing: f32, camera: &C
     if marker.warning {
         mesh.shape(&[point(-11., -5.), point(-2., -5.), point(-6.5, -12.5)], EDGE);
         mesh.shape(&[point(-9.5, -5.9), point(-3.5, -5.9), point(-6.5, -11.)], WARNING_RGBA);
+    }
+}
+
+// Same diamond, direction arrow, tab and warning as draw_marker. Only
+// installed rail poses can inherit the resident train's screen dimensions
+// and the side chosen by passing_trains. The pick radius stays load-based.
+fn draw_train_glyph(mesh: &mut Mesh, marker: &Marker, passing: f32, heading: [f64; 3],
+    view: &camera::PointProjection, blend: f32) {
+    use crate::cold_scene::consignments::HANDOFF;
+    let [x,y] = marker.position;
+    let [u,v] = marker.tangent;
+    let r = marker.size;
+    let mix = |a: f32,b: f32| a*(1.-blend) + b*blend;
+    let point = |a: f32,b: f32| [x + a*u - b*v, y + a*v + b*u];
+    // Match the projected longitudinal scale in View::matrix. Allow a
+    // narrow rim around the centre stripe even at the lightest load.
+    let scale = camera::smooth(28.,62.5,HANDOFF);
+    let axis = camera::dot(view.axes[0],heading)
+        .hypot(camera::dot(view.axes[1],heading)*view.pitch_cos);
+    let length = (1080./HANDOFF).min(30.);
+    let half = (0.5*length*(1.+0.28*scale)*axis) as f32;
+    let along = mix(half/1.35,r);
+    let across = mix(3.3+0.12*(r-volume_size(0,Lod::Near)),r);
+    let body = |a: f32,b: f32| point(a*along,b*across);
+    mesh.shape(&[body(1.35,0.),body(0.,0.95),body(-1.35,0.),body(0.,-0.95)], EDGE);
+    mesh.shape(&[body(1.1,0.),body(0.,0.68),body(-1.1,0.),body(0.,-0.68)], TRAIN_RGBA);
+    mesh.line(body(-0.3,-0.3),body(-0.3,0.3),1.2,[238,208,166,240]);
+
+    // Keep the whole arrow parallel to the track. At a meet its tip
+    // starts at the matching chevron, on the opposite side to its tab.
+    let tip = (18.+0.28*r)*(1.-0.38*passing);
+    let side = mix(-11.*passing,0.);
+    let base = mix(tip-4.,1.95*r);
+    let wing = mix(3.3,0.34*r);
+    let mut ink = TRAIN_RGBA;
+    for i in 0..3 {
+        ink[i] = mix(f32::from(EDGE[i]), f32::from(TRAIN_RGBA[i])).round() as u8;
+    }
+    mesh.line(point(mix(tip-5.,1.4*r),side),point(mix(tip-2.,2.15*r),side),1.3,ink);
+    mesh.shape(&[point(mix(tip,2.55*r),side),point(base,side-wing),point(base,side+wing)],ink);
+    if marker.aggregate_count > 1 {
+        let rise = length*(1.91/15.402)*(1.23+1.37*scale)*(1.-view.pitch_cos.powi(2)).max(0.).sqrt();
+        let tab = mix(4.55+(-u).max(0.)*rise as f32,1.05*r);
+        mesh.line(point(mix(-7.6,-1.1*r),tab),point(mix(-0.4,0.65*r),tab),1.8,ink);
+    }
+    if marker.warning {
+        let edge = mix(-5.,-r);
+        mesh.shape(&[point(mix(-11.,-1.1*r),edge),point(mix(-2.,-0.3*r),edge),
+            point(mix(-6.5,-0.7*r),mix(-12.5,-1.65*r))], WARNING_RGBA);
     }
 }
 
