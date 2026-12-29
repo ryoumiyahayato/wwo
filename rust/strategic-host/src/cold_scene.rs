@@ -31,6 +31,8 @@ pub(crate) mod traffic;
 type Geo = [f64; 2];
 const SITE_PIGMENT: u32 = u32::MAX;
 const BRIDGE: u32 = u32::MAX - 2;
+// Static material in instances.wgsl, outside the worksite and landmark range.
+const STONE_ARCH_FINISH: f32 = 17.;
 const LOCOMOTIVE: u32 = u32::MAX - 3;
 const GARDEN: u32 = u32::MAX - 1;
 const ROW: u32 = 1 << 24;
@@ -791,8 +793,12 @@ impl Scene {
         report(76)?;
         fixed.extend(plan.crossings.models);
         let materials = worksites::materials(&catalog);
+        let stone_arch = meshes.id("bridges-v1", "bridge_stone_arch");
         let mut site_indices = Vec::new();
         let finishes: Vec<_> = fixed.iter().enumerate().map(|(i,pose)| {
+            if pose.pigment == BRIDGE && Some(pose.asset.id) == stone_arch {
+                return STONE_ARCH_FINISH;
+            }
             let finish = materials.get(&pose.asset.id).copied().unwrap_or(0.);
             // This shaft shares a mesh only. Leave the public resource
             // layer in charge of its label, never emit a static coal icon.

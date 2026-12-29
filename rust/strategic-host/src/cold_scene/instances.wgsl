@@ -59,6 +59,7 @@ fn wing_brush() -> f32 {
 }
 
 const HALITE_FINISH: f32 = 16.;
+const STONE_ARCH_FINISH: f32 = 17.;
 // A residential face can reuse the flat tint and interpolated height.
 // Other architecture keeps tint 1 and traffic uses values up to 8.
 const HOUSE_NIGHT: f32 = 9.;
@@ -170,7 +171,8 @@ fn vs(@builtin(vertex_index) vertex:u32,
     let foot = origin.xyz + x.xyz * plan.x + z.xyz * plan.y;
     let position = foot + y.xyz * rise + floor_offset(foot.xy);
     // Project a single key light onto the rotated axes of every district.
-    let solar=relief.pad.y!=0u && raw_x.w<= -16. && (district || raw_z.w>0. || origin.w==.5);
+    let stone_arch=raw_x.w<= -16. && raw_z.w==STONE_ARCH_FINISH;
+    let solar=relief.pad.y!=0u && raw_x.w<= -16. && !stone_arch && (district || raw_z.w>0. || origin.w==.5);
     var basis=vec2f(x.x,z.x);
     if district || solar { basis=wing_axis(x.xy); }
     let east = normalize(basis);
@@ -387,6 +389,24 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let deck=enamel*(.64+.24*top+.10*upper);
         let rim=top*smoothstep(.46,.92,sun)*smoothstep(.48,1.,level);
         shaded=mix(deck,steel,side)+vec3f(.068,.059,.044)*rim;
+    } else if stone_arch {
+        // The stone deck spans X +/-1.42 at Y 1.89. Measure its projected
+        // width perpendicular to the span, including pitch and foreshortening.
+        let along=normalize(z.xy*relief.chart.xy);
+        let pixels=1.42*abs(dot(x.xy*relief.chart.xy,vec2f(-along.y,along.x)));
+        let resolved=smoothstep(1.4,3.8,pixels);
+        let key=plot_key(normalize(wing_axis(x.xy)),relief.pad.y!=0u);
+        let top=smoothstep(.76,.96,normal.y)*smoothstep(1.72,1.88,height);
+        let cap=smoothstep(1.90,2.21,height);
+        let across=key.x*p.x/1.42;
+        let paving=lit*vec3f(1.58,1.70,1.98)*(1.+.16*across+.14*cap);
+        // Keep the existing stone colours on piers and recessed arches.
+        // A single sample on a narrow crossing may see only the fascia.
+        let face=dot(normal.xz,key);
+        let shelter=(.65+.35*smoothstep(.06,1.82,height))*(1.-.36*max(0.,-normal.y));
+        let wall=color.rgb*vec3f(.64,.69,.79)*(.82+.39*face)*shelter;
+        let side=mix(.70*lit+vec3f(.080,.074,.065),wall,resolved);
+        shaded=mix(lit,mix(side,paving,top),1.-smoothstep(52.,94.,relief.chart.z));
     } else if raw_x.w<= -16. && raw_z.w>0. && !site {
         var pigment=color.rgb;
         if raw_z.w==1. {
