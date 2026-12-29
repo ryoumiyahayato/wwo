@@ -35,12 +35,28 @@ fn fixture(extra: i64, tight: bool) -> io::Result<(WorldBootstrap, InitialWorld,
     let principal = kit.total * 7 / 10;
     let capital = principal * 6;
     assert!(principal > week);
-    let policy = BankPolicy {
-        minimum_cash: if tight { capital - principal + 1 } else { 100 },
-        ..Default::default()
-    };
-    w.register_commercial_bank(BANK, policy)?;
-    w.subscribe_bank_capital("retrofit-test", BANK, INVESTOR, capital)?;
+    crate::formal_bootstrap::finance::credit_tests::subscribe_opening_bank(
+        &mut w, "retrofit-test", BANK, INVESTOR, capital);
+    if tight {
+        // An isolated liquidity constraint. Keep every opening subscription
+        // on its bank's books. Other banks keep all their cash in reserve,
+        // Morgan has exactly one centime less than the requested advance.
+        let names: Vec<_> = w.private_credit().banks.keys().cloned().collect();
+        assert!(names.len() > 1);
+        for id in names {
+            let cash = lender_cash(&w, &id);
+            let available = if id == BANK { principal - 1 } else { 0 };
+            let bank = w.finance.private_credit.banks.get_mut(&id).unwrap();
+            let paid = bank.capital_paid;
+            assert!(paid > 0 && cash > available);
+            bank.policy.minimum_cash = cash - available;
+            w.finance.private_credit.update_reserve(&mut w.ledger, &id)?;
+            assert_eq!(w.private_credit().banks[&id].capital_paid, paid);
+            let balance = w.ledger.default_account(&id).unwrap();
+            assert_eq!(balance.account_id, w.private_credit().banks[&id].account);
+            assert_eq!((balance.cash, balance.available), (cash, available));
+        }
+    }
     let needed = week + i64::from(target.retrofit_centimes) + kit.total - principal + extra;
     let diff = w.ledger.default_account(FARM).unwrap().available - needed;
     let person = w
@@ -167,7 +183,7 @@ fn secured_retrofit_quote_respects_whole_trip_arrival() -> io::Result<()> {
     let target = options.method("farm_wheat.reaper")?;
     let budget = w.ledger.default_account(FARM).unwrap().available;
     let first = w.quote_kit(&plant, &center, target, lines, FARM, budget)?.unwrap();
-    let source = first.test_shipments().next().unwrap().0.to_owned();
+    let source = first.test_shipments_for("machinery").next().unwrap().0.to_owned();
     for other in w.macro_economy.local.keys().cloned().collect::<Vec<_>>() {
         if other != source {
             w.macro_economy.set_test_local_inventory(&other, "machinery", 0.0005);
@@ -289,6 +305,55 @@ fn annuity_debits_and_returns_principal_and_interest() -> io::Result<()> {
     assert!(closed.paid_interest > 0);
     assert_eq!(bank_cash(&w), bank + closed.paid_interest);
     w.validate_retrofits()
+}
+
+#[test]
+fn opening_cross_border_retrofit_repays_the_actual_lender() -> io::Result<()> {
+    // Leave the opening banks, capital and approval terms untouched. Use
+    // the cross-border offer actually selected for one of the two plants.
+    let (b, mut w) = funded()?;
+    for (firm, method) in [(MINE, "coal_mine.electric"), (FARM, "farm_wheat.reaper")] {
+        let plant = w.enterprises.lines[firm].plant.clone();
+        let center = w.credit_center(&plant)
+            .unwrap_or_else(|_| w.macro_economy.markets()[&plant.polity].id.clone());
+        let lines = plant.daily_capacity as u32;
+        let options = catalog().site_options(&plant.recipe, lines, plant.batch_scale());
+        let target = options.method(method)?;
+        let cash = w.ledger.default_account(firm).unwrap().available;
+        let Some(kit) = w.quote_kit(&plant, &center, target, lines, firm, cash)? else { continue };
+        let Some(terms) = w.retrofit_offer(&plant).and_then(|offer|
+            offer.contract(&plant, kit.key(), 0, kit.total, cash)) else { continue };
+        if terms.len() != 1 || w.organization(&terms[0].lender).unwrap().unit == plant.polity { continue; }
+        let loan = terms[0].clone();
+        let bank = lender_cash(&w, &loan.lender);
+        let invoice = kit.total;
+        let money = w.ledger.cash_conservation();
+        w.checkout_kit(kit, &plant.account(), Some(terms))?;
+        assert_eq!(bank - lender_cash(&w, &loan.lender), loan.principal);
+        assert_eq!(cash - w.ledger.default_account(firm).unwrap().available, invoice - loan.principal);
+        assert_eq!(new_advances(&w, &loan.lender, 0), loan.principal);
+        w.check_492_reload(&b)?;
+        let investor = w.ledger.default_account(INVESTOR).unwrap().account_id.to_owned();
+        w.ledger.transfer("foreign-order", &investor, &plant.account(), loan.total_due, 0, "purchase", firm)?;
+        for _ in 0..PERIODS {
+            w.clock.advance_minutes(PERIOD_DAYS * MINUTES_PER_DAY)?;
+            let day = w.clock.current_day();
+            let (principal, interest) = w.private_credit().retrofits[&loan.kit].due(day);
+            let prior = lender_cash(&w, &loan.lender);
+            let payer = w.ledger.default_account(firm).unwrap().cash;
+            w.service_retrofits()?;
+            w.service_retrofits()?;
+            assert_eq!(lender_cash(&w, &loan.lender) - prior, principal + interest);
+            assert_eq!(payer - w.ledger.default_account(firm).unwrap().cash, principal + interest);
+            assert_eq!(w.ledger.cash_conservation(), money);
+        }
+        let closed = &w.private_credit().retrofits[&loan.kit];
+        assert_eq!(closed.remaining_principal(), 0);
+        assert!(closed.paid_interest > 0);
+        assert_eq!(lender_cash(&w, &loan.lender), bank + closed.paid_interest);
+        return w.validate_retrofits();
+    }
+    panic!("no funded cross-border offer for the opening farm or mine");
 }
 
 #[test]
@@ -618,7 +683,7 @@ fn p494_b_collect_same_supplier_over_multiple_days() -> io::Result<()> {
     let kit = w
         .quote_kit(&plant, &center, target, lines, FARM, cash)?
         .unwrap();
-    let (source, _, plan) = kit.test_shipments().next().unwrap();
+    let (source, _, plan) = kit.test_shipments_for("machinery").next().unwrap();
     let to = &plan.route().to;
     let edges: Vec<_> = w
         .transport
@@ -641,8 +706,17 @@ fn p494_b_collect_same_supplier_over_multiple_days() -> io::Result<()> {
     let split = w
         .quote_kit(&plant, &center, target, lines, FARM, cash)?
         .unwrap();
-    let shipments: Vec<_> = split.test_shipments().collect();
+    // A reaper also needs timber products and steel. Each good can use
+    // its own supplier and starts a separate series of dispatches.
+    for (good, &required) in &target.equipment_milli {
+        let booked = split.test_shipments_for(good).map(|s| s.1).sum::<i64>();
+        assert_eq!(booked, i64::from(required), "{good}");
+    }
+    assert_eq!(split.test_shipments().map(|s| s.1).sum::<i64>(),
+        target.equipment_milli.values().copied().map(i64::from).sum::<i64>());
+    let shipments: Vec<_> = split.test_shipments_for("machinery").collect();
     assert!(shipments.len() > 1);
+    assert!(shipments.iter().all(|s| s.0 == source));
     assert!(
         shipments
             .windows(2)
@@ -697,6 +771,7 @@ fn syndicate() -> io::Result<(WorldBootstrap, InitialWorld, i64)> {
     // First bank is cash-constrained, second is capped by its single-name limit.
     w.register_commercial_bank(SECOND, BankPolicy::default())?;
     w.subscribe_bank_capital("second", SECOND, INVESTOR, 3 * principal)?;
+    assert_eq!(w.private_credit().banks[SECOND].capital_paid, 3 * principal);
     Ok((b, w, principal))
 }
 
@@ -711,8 +786,15 @@ fn lender_cash(w: &InitialWorld, id: &str) -> i64 {
 fn p494_b_joint_advance_repayment_and_rollback() -> io::Result<()> {
     let (b, mut w, principal) = syndicate()?;
     let before = [lender_cash(&w, BANK), lender_cash(&w, SECOND)];
+    let other_banks = |w: &InitialWorld| w.private_credit().banks()
+        .filter(|b| b.organization != BANK && b.organization != SECOND)
+        .map(|b| (b.organization.clone(), (b.clone(), lender_cash(w, &b.organization),
+            w.ledger.personal_receipts(&b.organization).count()))).collect::<BTreeMap<_, _>>();
+    let untouched = other_banks(&w);
+    assert!(!untouched.is_empty());
     let money = w.ledger.cash_conservation();
     order(&mut w)?;
+    assert_eq!(other_banks(&w), untouched);
     let loans: Vec<_> = w.private_credit().retrofit_loans().cloned().collect();
     assert_eq!(loans.len(), 2);
     assert_eq!(loans.iter().map(|l| l.principal).sum::<i64>(), principal);
@@ -779,6 +861,7 @@ fn p494_b_joint_advance_repayment_and_rollback() -> io::Result<()> {
         .batch_payment(loans[0].order(), &[], 0, &BTreeMap::new())?;
     assert!(order(&mut w).is_err());
     assert_eq!([lender_cash(&w, BANK), lender_cash(&w, SECOND)], before);
+    assert_eq!(other_banks(&w), untouched);
     assert_eq!(w.private_credit().retrofit_loans().count(), 0);
     assert_eq!(w.retrofit_counts().0, 0);
     w.validate_private_credit()

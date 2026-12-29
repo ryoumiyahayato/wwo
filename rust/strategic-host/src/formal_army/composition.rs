@@ -145,19 +145,8 @@ impl InitialWorld {
         a.strength.checked_add(members).ok_or_else(||invalid("reinforcement overflow"))?;
         let issue=self.reinforce_issue(id,deployed,members)?;
         let pool = a.pool.clone();
-        let response = u128::from(self.recruitment_response_bp(owner, a.district));
-        let mut needed = members;
-        let mut assignments = vec![];
-        for (cohort,definition,n) in self.population.cohorts_in(&a.pool) {
-            if !definition.age_bounds(self.clock).is_some_and(|(min,max)| min >= 18 && max <= 64) { continue; }
-            let reserved = self.migration_reserved_cohort(&a.pool,Some(cohort));
-            let free = self.service.civilian_available(&self.population,&a.pool,cohort,n,reserved)?;
-            let response = (u128::from(n) * response / 10_000) as u64;
-            let take = needed.min(free).min(response.saturating_sub(n-free));
-            if take > 0 { assignments.push((cohort.clone(),take,reserved)); needed -= take; }
-            if needed == 0 { break; }
-        }
-        if needed != 0 { return Err(invalid("reinforcement exceeds available adult residents")); }
+        let (eligible, assignments) = self.army_volunteers(owner, a.district, &pool, members)?;
+        if eligible != members { return Err(invalid("reinforcement exceeds available adult residents")); }
         let origin = self.transport.network().routing_node(&a.recruiting_place);
         let at_recruiting_place = deployed == a.district
             && self.place_coordinates(&a.recruiting_place) == Some(a.point);

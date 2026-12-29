@@ -346,10 +346,13 @@ impl InitialWorld {
             }
         }
         self.character_engine.starter_equity_share_bps = 0;
+        self.character_engine.relinquish_starter_contacts();
+        self.character_engine.bridge_source_org = None;
         if self.player_alive() {
             self.org_registry.bind_departing_player(&self.player);
         }
         self.player = next;
+        self.character_engine.prune_lever_cooldowns(&self.player, self.clock.current_day().max(0) as u32);
         self.player_origin = Arc::new(origin);
         self.character = character;
         self.player_day = Default::default();

@@ -20,6 +20,15 @@ pub(in crate::formal_bootstrap) struct Kit {
 
 impl Kit {
     #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn test_shipments_for<'a>(
+        &'a self, good: &'a str,
+    ) -> impl Iterator<Item = (&'a str, i64, &'a Plan)> {
+        self.cargo.iter().zip(self.test_shipments()).filter_map(move |((lot, _, _), shipment)| {
+            (lot.good == good).then_some(shipment)
+        })
+    }
+
+    #[cfg(test)]
     pub(in crate::formal_bootstrap) fn test_shipments(
         &self,
     ) -> impl Iterator<Item = (&str, i64, &Plan)> {

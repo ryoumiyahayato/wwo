@@ -52,6 +52,8 @@ pub use exhaustion::{WarExhaustion, DistrictWarEffects};
 #[cfg(test)]
 #[path = "formal_army/tests.rs"]
 mod tests;
+#[cfg(test)]
+pub(in crate::formal_bootstrap) use tests::wave5::settle_opening_fronts;
 
 #[cfg(test)]
 #[path = "formal_army/player_service_tests.rs"]
@@ -377,15 +379,45 @@ impl InitialWorld {
         if population.resident_pool(pool).is_none()
             || population.parent_unit(pool) == Some(pool)
                 && self.administrative_opening.region_id(district) != Some(pool)
-            || self
-                .administrative_opening
-                .places
-                .iter()
-                .any(|(p, &id)| id != district && pool_for(p) == Some(pool))
         {
             return None;
         }
+        // Keep the birth register independent of today's control. A change of
+        // authority can suspend recruitment but must not invalidate veterans.
+        let register = population.joint_register(pool);
+        for (other, &id) in &self.administrative_opening.places {
+            if id == district || pool_for(other) != Some(pool) { continue; }
+            let covered = register?;
+            for site in [id, district] {
+                let name = self.administrative_opening.region_id(site)?;
+                if !covered.iter().any(|r| r == name) { return None; }
+            }
+        }
         Some((district, pool))
+    }
+
+    /// Separate stations can draw from one census register only while the
+    /// whole area owes service to the same command. They share a single
+    /// civilian balance and the lowest local response, never additive quotas.
+    fn muster_response(&self, owner: &str, district: AdminId, pool: &str) -> Option<u16> {
+        let mut response = self.recruitment_response_bp(owner, district);
+        let Some(members) = self.population.joint_register(pool) else { return Some(response) };
+        let opening = &self.administrative_opening;
+        let shared = opening.places.iter().any(|(p, &d)| d != district && self.population.partition_at(p)
+            .or_else(|| self.transport.network().population_at(p)) == Some(pool));
+        if !shared { return Some(response); }
+        let polity = self.administration().get(district)?.legal_polity_id.as_deref()?;
+        for name in members {
+            let &d = self.district_resources.by_region.get(name)?;
+            let state = self.administration().get(d)?;
+            if opening.region_id(d) != Some(name.as_str()) || state.legal_polity_id.as_deref() != Some(polity)
+                || state.controlling_government_org_id.as_deref() != Some(owner)
+                || !self.registration_allows_recruitment(d) || !self.district_owes_military_service(d,owner) {
+                return None;
+            }
+            response = response.min(self.recruitment_response_bp(owner,d));
+        }
+        Some(response)
     }
 
     fn army_volunteers(&self, owner: &str, district: AdminId, pool: &str, limit: u64)
@@ -393,7 +425,8 @@ impl InitialWorld {
     {
         let mut remaining = limit;
         let mut assignments = Vec::new();
-        let response = u128::from(self.recruitment_response_bp(owner, district));
+        let Some(rate) = self.muster_response(owner, district, pool) else { return Ok((0, assignments)) };
+        let response = u128::from(rate);
         for (cohort, definition, count) in self.population.cohorts_in(pool) {
             if !definition.age_bounds(self.clock).is_some_and(|(min, max)| min >= 18 && max <= 64) {
                 continue;

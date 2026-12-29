@@ -40,7 +40,7 @@ impl InitialWorld {
             if !self.army_supplied_by_home(a) { return Absent; }
             let daily = if key=="preserved_food" {
                 (a.strength.saturating_add(a.condition.wounded) as i64).saturating_mul(self.staple_weight_target())
-            } else { a.daily_military_demand(false).get(key).copied().unwrap_or_default() };
+            } else { self.current_army_demand(id).get(key).copied().unwrap_or_default() };
             let target = book.target(id,key);
             let equipment=a.equipment_targets().get(key).copied().unwrap_or(0);
             let stock=a.ordnance.equipment_milli.get(key).copied().unwrap_or(0);

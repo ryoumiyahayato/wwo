@@ -731,6 +731,7 @@ fn wave5_b_120_day_blockade_and_amphibious_campaign() {
 fn peace_aborts_a_convoy_without_teleporting_survivors_or_capturing_the_coast() {
     let b = campaign_opening();
     let mut w = b.create("british_isles_1900").unwrap();
+    crate::formal_bootstrap::army::settle_opening_fronts(&mut w, UK);
     fund(&mut w, UK, 10_000_000_000);
     stock(&mut w, "port_london", 1_000_000.);
     expedition(&mut w, "army:peace_convoy", 600);
@@ -820,6 +821,7 @@ fn convoy_returns_when_field_command_lapses_during_war() {
     let b = campaign_opening();
     let mut w = b.create("british_isles_1900").unwrap();
     let army = "army:recalled_convoy";
+    crate::formal_bootstrap::army::settle_opening_fronts(&mut w, UK);
     let fleet = "fleet:royal_home";
     let order = "recalled_convoy";
     let receipt = "navy:embark:recalled_convoy:wheat";

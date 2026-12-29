@@ -124,6 +124,42 @@ fn treasury_armory_remote_draw_requires_control_and_paid_freight() -> io::Result
 }
 
 #[test]
+fn treasury_foreign_district_uses_buyer_ceiling_and_local_quote() -> io::Result<()> {
+    use crate::administrative::Occupation;
+    use crate::formal_bootstrap::allocation::{AllocationChange as Change, Satisfaction};
+    let mut w = three_continent_bootstrap().create("country_fra")?;
+    let owner = "organization:gov_empire_of_japan";
+    let home = "empire_of_japan";
+    let unit = "german_empire";
+    let good = "small_arms";
+    let district = w.administrative_opening.places["place:berlin"];
+    Arc::make_mut(&mut w.administrative_state).set_control(district, owner, Occupation::Unoccupied);
+    w.refresh_administrative_markets();
+    let center = w.stock_center(unit, "place:berlin");
+    let payer = fund(&mut w, home, owner)?;
+    w.apply_player_allocation(owner, Change::Target(good.into(), Some(Satisfaction::Low)))?;
+    let target = w.public_store_target(owner, "", good);
+    assert!(target > 0 && target < w.population.population_total(unit).unwrap() as i64 / 4_000);
+    assert_eq!(target, w.public_store_target(owner, unit, good));
+    for item in STORES {
+        w.macro_economy.set_test_local_inventory(&center, item, if item == good { 100. } else { 0. });
+    }
+    w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(120.);
+    let (_, bill) = w.macro_economy.credit_spot_quote(unit, &center, good, target)?;
+    let market = w.macro_economy.markets()[unit].id.clone();
+    let receipts = w.ledger.market_cash(&market);
+    let balance = w.ledger.default_account(owner).unwrap().cash;
+    w.procure_government_stores(owner, unit, &[district], 10_000)?;
+    assert_eq!(w.government_stock_milli(owner, good), target);
+    assert_eq!(w.ledger.default_account(owner).unwrap().account_id, payer);
+    assert_eq!(w.ledger.default_account(owner).unwrap().cash, balance - bill);
+    assert_eq!(w.ledger.market_cash(&market), receipts + bill);
+    assert!((w.macro_economy.local[&center].goods[good].inventory - (100. - target as f64 / 1_000.)).abs() < 1e-8);
+    conserved(&w);
+    Ok(())
+}
+
+#[test]
 fn allocation_treasury_priority_manual_target_and_live_receipt() -> io::Result<()> {
     use crate::formal_bootstrap::allocation::{AllocationChange as Change,AllocationPhase,Priority,Satisfaction};
     let b=three_continent_bootstrap();

@@ -253,6 +253,25 @@ pub fn rough_bar_fraction(value: i16, exact: bool) -> f32 {
     }
 }
 
+// Only actual encounters carry a personal benefit or cooldown. The office
+// contact cache can disappear on delegation and come back on resumption.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct Encounter {
+    actor: String,
+    organization: String,
+    officer: String,
+}
+
+impl Encounter {
+    fn new(actor: &str, organization: &str, officer: &str) -> Self {
+        Self { actor: actor.into(), organization: organization.into(), officer: officer.into() }
+    }
+
+    fn matches(&self, actor: &str, organization: &str, officer: &str) -> bool {
+        self.actor == actor && self.organization == organization && self.officer == officer
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct CharacterEngineState {
     #[serde(default, skip_serializing_if = "super::career::PlayerCareer::is_empty")]
@@ -281,6 +300,10 @@ pub struct CharacterEngineState {
     pub starter_leverage_used: bool,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub leveraged_orgs: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    starter_encounter: Option<Encounter>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    lever_cooldowns: Vec<(Encounter, u32)>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub cash_bribed_orgs: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -359,6 +382,8 @@ impl CharacterEngineState {
             && self.starter_leverage_target.is_none()
             && !self.starter_leverage_used
             && self.leveraged_orgs.is_empty()
+            && self.starter_encounter.is_none()
+            && self.lever_cooldowns.is_empty()
             && self.cash_bribed_orgs.is_empty()
             && self.golden_finger.is_none()
             && self.golden_cooldown_until_day == 0
@@ -388,6 +413,8 @@ impl CharacterEngineState {
         self.starter_leverage_target = leverage_target;
         self.starter_leverage_used = false;
         self.leveraged_orgs.clear();
+        self.starter_encounter = None;
+        self.lever_cooldowns.clear();
         self.cash_bribed_orgs.clear();
         self.golden_finger = config.golden_finger;
         self.golden_cooldown_until_day = 0;
@@ -409,8 +436,45 @@ impl CharacterEngineState {
         self.golden_cooldown_until_day.saturating_sub(day)
     }
 
+    pub(crate) fn record_starter_encounter(&mut self, actor: &str, org: &str, officer: &str) {
+        self.starter_encounter = Some(Encounter::new(actor, org, officer));
+    }
+
+    fn personal_benefits(&self, actor: &str, org: &str, leader: &ActiveLeader) -> (bool, bool) {
+        // An old organization-only entry cannot identify either participant.
+        let Some(officer) = leader.bound_person_id.as_deref() else { return (false, false) };
+        if !self.starter_encounter.as_ref().is_some_and(|e| e.matches(actor, org, officer)) {
+            return (false, false);
+        }
+        (self.starter == Some(StarterItem::Referral) && self.referral_orgs.contains(org),
+            self.starter == Some(StarterItem::Leverage) && self.leveraged_orgs.contains(org))
+    }
+
+    pub(crate) fn relinquish_starter_contacts(&mut self) {
+        self.starter_referral_uses = 0;
+        if self.starter == Some(StarterItem::Leverage) {
+            if !self.starter_leverage_used { self.starter = None; }
+            self.starter_leverage_target = None;
+        }
+        self.starter_encounter = None;
+    }
+
+    pub(crate) fn prune_lever_cooldowns(&mut self, actor: &str, day: u32) {
+        self.lever_cooldowns.retain(|(e, until)| e.actor == actor && *until > day);
+    }
+
+    pub(crate) fn begin_lever_cooldown(&mut self, actor: &str, org: &str, officer: &str, day: u32)
+        -> Result<(), u32> {
+        self.prune_lever_cooldowns(actor, day);
+        if let Some((_, until)) = self.lever_cooldowns.iter().find(|(e, _)| e.matches(actor, org, officer)) {
+            return Err(*until - day);
+        }
+        self.lever_cooldowns.push((Encounter::new(actor, org, officer), day.saturating_add(15)));
+        Ok(())
+    }
+
     /// Core lever 1: inspect leader fulcrum (4-dim preferences and tag resonance).
-    pub fn evaluate_fulcrum(&self, org_id: &str, day: u32) -> Option<FulcrumReport> {
+    pub fn evaluate_fulcrum(&self, actor: &str, org_id: &str, day: u32) -> Option<FulcrumReport> {
         let leader = self.pool.active.get(org_id)?;
         let all_tags = leader.all_tags();
         let mut resonance = compute_resonance(&self.player_tags, &all_tags);
@@ -418,8 +482,7 @@ impl CharacterEngineState {
         let exact_revealed = self.golden_finger == Some(GoldenFinger::InsightFulcrum)
             || resonance.shared_tags.len() >= 3;
 
-        let referral_applied = self.referral_orgs.contains(org_id);
-        let leverage_applied = self.leveraged_orgs.contains(org_id);
+        let (referral_applied, leverage_applied) = self.personal_benefits(actor, org_id, leader);
         let cash_bribed = self.cash_bribed_orgs.contains(org_id);
         let equity_bound = self.starter_equity_org.as_deref() == Some(org_id);
 
@@ -485,7 +548,7 @@ impl CharacterEngineState {
     }
 
     /// Core lever 2: compute bounded mobilization amplification (never buffs factory/farm/mine output).
-    pub fn compute_amplifier(&self, org_id: &str, day: u32) -> Option<AmplifierPlan> {
+    pub fn compute_amplifier(&self, actor: &str, org_id: &str, day: u32) -> Option<AmplifierPlan> {
         let leader = self.pool.active.get(org_id)?;
         let coeffs = self.player_action_coeffs();
         let all_tags = leader.all_tags();
@@ -499,8 +562,8 @@ impl CharacterEngineState {
         } else {
             0
         };
-        let starter_bonus = i32::from(self.referral_orgs.contains(org_id)) * 15
-            + i32::from(self.leveraged_orgs.contains(org_id)) * 20;
+        let (referral, leverage) = self.personal_benefits(actor, org_id, leader);
+        let starter_bonus = i32::from(referral) * 15 + i32::from(leverage) * 20;
         let scale = (i32::from(coeffs.mobilization) + res.mobilization_bonus_pct + gf_bonus + starter_bonus)
             .clamp(60, 280);
         let mobilization_delta_bp = (450 * scale / 100).clamp(200, 1600) as u16;

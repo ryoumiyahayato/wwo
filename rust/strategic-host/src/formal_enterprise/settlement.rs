@@ -6,6 +6,16 @@ use std::collections::BTreeMap;
 #[path = "private_distribution.rs"]
 mod private_distribution;
 
+fn weekly_factory_split(book: &crate::formal_bootstrap::allocation::AllocationBook)
+    -> impl Fn(&str, i64, [i64; 2]) -> [i64; 2] + '_ {
+    use crate::formal_bootstrap::allocation::Claim;
+    move |operator, cash, [routine, repair]| {
+        let parts = book.split(operator, cash,
+            &[Claim::new("consumables", routine), Claim::new("upkeep", repair)]);
+        [parts[0], parts[1]]
+    }
+}
+
 impl InitialWorld {
     // Build employment supply once per shift. A residence contributes to
     // itself, its owning unit and its immediate statistical subtotal. Keep
@@ -571,8 +581,22 @@ impl InitialWorld {
             let bill = self.macro_economy.factory_service_budget_quote(center,lots);
             if let Some(cost) = bill { quotes.insert(firm.clone(), cost); }
         }
-        let overhauls = if opening.is_empty() { BTreeMap::new() } else { self.factory_overhauls() };
-        self.ledger.plan_factory_week(opening, &quotes, &overhauls)?;
+        if opening.is_empty() {
+            self.ledger.plan_factory_week(opening, &quotes, &BTreeMap::new())?;
+        } else {
+            let overhauls = self.factory_overhauls();
+            let book = &self.org_registry.allocation;
+            let stops = &self.enterprises.industry_daily_stops;
+            // A prior shift's consumables forecast cannot reopen a stopped
+            // plant. A separate funded repair of idle equipment is allowed.
+            let supplies = |operator: &str, firm: &str| !book.stopped(operator, "consumables")
+                && !book.stopped(operator, "production")
+                && !stops.get(firm).is_some_and(|s| matches!(s.reason,
+                    StopReason::OperatorStopped | StopReason::Removed | StopReason::Contested
+                    | StopReason::InactiveOperator | StopReason::CreditSuspension | StopReason::Retrofit));
+            let split = weekly_factory_split(book);
+            self.ledger.plan_factory_week_with(opening, &quotes, &overhauls, supplies, Some(&split))?;
+        }
         #[cfg(test)]
         let trace = std::env::var_os("WWO_FACTORY_TRACE").is_some();
         let mut maintenance_grants = BTreeMap::new();
@@ -999,6 +1023,51 @@ mod tests {
     #[test]
     fn runtime_workshop_initializes_its_own_pool_and_excludes_migrating_workers() {
         shared_market_migration_excludes_factory_crew(Some(true), true);
+    }
+
+    #[test]
+    fn acquired_sites_share_weekly_cash_by_operator_priority_and_charter() {
+        use crate::formal_bootstrap::{allocation::{AllocationChange, Priority}, WorldBootstrap, MINUTES_PER_DAY};
+        let mut b = WorldBootstrap::load().unwrap();
+        let investor = "person:formal_generated_country_fra_0001";
+        *b.residents.get_mut(investor).unwrap() = 1_000_000;
+        let mut w = b.create("german_empire").unwrap();
+        w.refresh_administrative_markets();
+        let peer = w.enterprise_opening.industry["firm:fried_krupp"].clone();
+        let buyer = w.enterprise_opening.industry["firm:carnegie_steel"].clone();
+        let org = buyer.organization();
+        let account = buyer.account();
+        let from = w.ledger.default_account(investor).unwrap().account_id.to_owned();
+        w.ledger.transfer("fixture:acquisition-capital", &from, &account, 500_000, 0,
+            "capital_equipment", &org).unwrap();
+        w.enterprises.stopped.remove(&buyer.firm());
+        w.register_financed_plant(&peer.organization(), &peer);
+        crate::formal_bootstrap::finance::credit_tests::legacy_administration(&mut w, &peer.organization());
+        w.acquire_insolvent_enterprise(&peer.organization(), &org).unwrap();
+        let roster = w.factory_roster();
+        assert!(roster.contains(&(peer.firm(), org.clone(), buyer.firm())));
+        let available = w.ledger.default_account(&buyer.firm()).unwrap().available;
+        // Leave 80 after both the outside reservation and accrued wages.
+        w.ledger.reserve("fixture:other", &account, available - 100).unwrap();
+        let supplies = BTreeMap::from([(buyer.firm(), 20)]);
+        let repairs = BTreeMap::from([(peer.firm(), 80)]);
+        w.apply_player_allocation(&org, AllocationChange::Share("upkeep".into(), Some(3))).unwrap();
+        for (day, tier, expected) in [
+            (1, Priority::First, [0, 80]),
+            (8, Priority::Normal, [20, 60]),
+            (15, Priority::Secondary, [80, 0]),
+        ] {
+            w.apply_player_allocation(&org, AllocationChange::Priority("upkeep".into(), tier)).unwrap();
+            let split = weekly_factory_split(&w.org_registry.allocation);
+            let opening = w.ledger.open_factory_day(day, roster.clone(), |a| if a == account { 20 } else { 0 }).unwrap();
+            w.ledger.plan_factory_week_with(opening, &supplies, &repairs, |_, _| true, Some(&split)).unwrap();
+            assert_eq!([buyer.firm(), peer.firm()].map(|firm|
+                w.ledger.factory_limit(&account, &firm, day * MINUTES_PER_DAY)), expected);
+            assert_eq!(w.ledger.default_account(&buyer.firm()).unwrap().available, 20);
+            assert_eq!(w.ledger.factory_limit(&peer.account(), &peer.firm(), day * MINUTES_PER_DAY), 0);
+        }
+        let (cash, issued) = w.ledger.cash_conservation();
+        assert_eq!(cash, issued);
     }
 
     #[test]

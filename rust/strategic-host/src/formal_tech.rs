@@ -709,10 +709,15 @@ mod tests {
         world.transport.set_freight_technology(legacy);
         let booked = world.transport_service_capacity(&leg.id, from).unwrap().cargo_limit;
         assert!(booked > physical_limit);
-        let good = "railway_equipment";
-        let mass = world.macro_economy.freight_mass(good).unwrap();
-        let quantity = (mass.units_fitting(booked - 1) * 1000.).floor() as i64 + 1;
-        let price = world.quote_stock(good, quantity).unwrap().unit_centimes;
+        // The test is for a fully booked transfer, not a particular product.
+        // Only use a lot actually offered at the departure market.
+        let (good, quantity, price) = ["railway_equipment", "coal", "iron_ore", "steel", "timber", "wheat"]
+            .into_iter().find_map(|good| {
+                let mass = world.macro_economy.freight_mass(good).ok()?;
+                let quantity = (mass.units_fitting(booked - 1) * 1000.).floor() as i64 + 1;
+                Some((good, quantity, world.quote_stock(good, quantity).ok()?.unit_centimes))
+            }).expect("a local lot large enough to occupy the whole departure");
+        println!("London terminal load {quantity} milli {good}, reserved {booked}, physical {physical_limit}");
         let lot = world.buy_freight(good, quantity, price).unwrap();
         let id = world.dispatch_freight(lot, to, modes).unwrap();
         assert_eq!(world.transport.plan(id).unwrap().load_units(), booked);

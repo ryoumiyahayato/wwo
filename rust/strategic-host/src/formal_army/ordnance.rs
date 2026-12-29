@@ -331,6 +331,13 @@ impl InitialWorld {
         self.procure_army_day_with_freight(id,sites,None)
     }
 
+    pub(in crate::formal_bootstrap) fn current_army_demand(&self, id: &str) -> BTreeMap<String,i64> {
+        let a = &self.armies.units[id];
+        let active = !a.ordnance.peacetime && self.armies.engaged(id)
+            && self.active_opponent(&a.government).is_some();
+        a.daily_military_demand(active)
+    }
+
     pub(super) fn procure_army_day_with_freight(&mut self, id: &str, sites: &board::Sites,
         delivery:Option<fn(&mut Self,&str,&str,i64)->(i64,i64)>
     ) -> io::Result<()> {
@@ -354,7 +361,7 @@ impl InitialWorld {
         self.rearm_present_unit(id);
         let owner = self.armies.units[id].government.clone();
         let war = self.active_opponent(&owner).is_some() && !self.armies.units[id].ordnance.peacetime;
-        let mut demand = self.armies.units[id].daily_military_demand(war && self.armies.engaged(id));
+        let mut demand = self.current_army_demand(id);
         let consumables = demand.clone();
         demand.retain(|good,n| {
             *n = self.org_registry.allocation.target(id,good).limit(*n);
@@ -483,7 +490,10 @@ impl InitialWorld {
         let mut maintenance = 10_000u16;
         army.ordnance.field_stores_milli.clear();
         for (good, n) in &consumables {
-            let got = issued(good).min(*n);
+            // Steel is both a daily issue and durable equipment. Use the
+            // authorized daily share, keeping full demand for readiness.
+            let daily = self.org_registry.allocation.target(id,good).limit(*n);
+            let got = issued(good).min(daily);
             if got > 0 && good != "maize" {
                 army.ordnance.field_stores_milli.insert(good.clone(), got);
             }
@@ -492,7 +502,7 @@ impl InitialWorld {
         }
         for good in EQUIPMENT {
             let received = issued(good)
-                .saturating_sub(consumables.get(good).copied().unwrap_or(0)).max(0);
+                .saturating_sub(army.ordnance.field_stores_milli.get(good).copied().unwrap_or(0));
             *army.ordnance.equipment_milli.entry(good.into()).or_default() += received;
         }
         army.ordnance.equipment_bp = army.equipment_coverage();

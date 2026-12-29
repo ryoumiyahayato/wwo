@@ -74,9 +74,11 @@ fn war_floats_claims_and_player_rebalances_without_cancelling_deposits() -> io::
     let before = w.banknote_quote(US).unwrap();
     assert!(w.set_player_convertibility(US, false).is_err());
     let bank = "organization:civic_us_morgan".to_owned();
-    w.register_commercial_bank(&bank, Default::default())?;
     let person = w.player.clone();
-    w.subscribe_bank_capital("currency:capital", &bank, &person, 200)?;
+    super::super::credit_tests::subscribe_opening_bank(
+        &mut w, "currency:capital", &bank, &person, 200,
+    );
+    let prior = w.private_credit().banks[&bank].deposit_total();
     w.deposit_in_bank("currency:deposit", &bank, &person, 300)?;
     assert_eq!(
         w.private_credit()
@@ -84,7 +86,7 @@ fn war_floats_claims_and_player_rebalances_without_cancelling_deposits() -> io::
             .find(|b| b.organization == bank)
             .unwrap()
             .deposit_total(),
-        300
+        prior + 300
     );
     let deposits = serde_json::to_value(w.private_credit())?;
     w.apply_diplomatic_order(DiplomaticOrder {

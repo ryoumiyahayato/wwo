@@ -221,6 +221,7 @@ impl InitialWorld {
         if row.kind() == Kind::MilitaryUnit {
             if let Some(army) = self.armies().get(id) {
                 let mut goods = army.daily_military_demand(true);
+                let current = self.current_army_demand(id);
                 let personnel = army.strength.saturating_add(army.condition.wounded);
                 if personnel>0 {
                     goods.insert("preserved_food".into(), (personnel as i64).saturating_mul(self.staple_weight_target() as i64));
@@ -239,8 +240,9 @@ impl InitialWorld {
                     let label = if good=="preserved_food" { "军粮（含伤员）" } else { commodity(&good) };
                     let held = self.interrupted_depot_milli(id, &good);
                     let moving = cargo - held;
-                    let mut basis = format!("战时编制上限 {}，已配及待发 {}，在途 {}",
-                        quantity(&good, q), quantity(&good, stock), quantity(&good, moving));
+                    let daily = if good=="preserved_food" {q} else {current.get(&good).copied().unwrap_or(0)};
+                    let mut basis = format!("当日日耗 {}，战时编制上限 {}，已配及待发 {}，在途 {}",
+                        quantity(&good, daily), quantity(&good, q), quantity(&good, stock), quantity(&good, moving));
                     if held > 0 {
                         basis.push_str(&format!("，停站待续运 {}", quantity(&good, held)));
                         if held == cargo { basis.push_str("。终止后原货主保留实停地库存，恢复受理不续原单"); }

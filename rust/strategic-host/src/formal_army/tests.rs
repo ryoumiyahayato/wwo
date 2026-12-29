@@ -142,6 +142,9 @@ fn generated_reserve_board_restores_and_invalidates_on_release() {
     let mut b = opening();
     let _plan = enterprise_construction::tests::london_plan(&mut b, "army-board");
     let mut w = b.create("british_isles_1900").unwrap();
+    // The reserve-board case starts in peacetime. Wartime muster cannot
+    // issue weapons from a distant warehouse, even to a valid signatory.
+    wave5::settle_opening_fronts(&mut w, CASES[0].1);
     let actor = "person:historical_salisbury";
     let parcel = CityParcel {
         city_id: "reba:chandler:817".into(),
@@ -918,7 +921,7 @@ fn researched_field_medicine_and_communications_change_service_losses_recovery_a
 mod ration_tests;
 
 #[path = "wave5_tests.rs"]
-mod wave5;
+pub(super) mod wave5;
 
 #[test]
 fn allocation_engaged_army_uses_one_four_week_ammunition_reserve() {
@@ -947,6 +950,48 @@ fn allocation_engaged_army_uses_one_four_week_ammunition_reserve() {
     let four_weeks = w.armies()[id].daily_military_demand(true)["ammunition"] * 28;
     assert!(before < four_weeks);
     assert_eq!(reserve(&w), four_weeks);
+}
+
+#[test]
+fn allocation_steel_daily_issue_does_not_consume_replacement_equipment() {
+    use crate::formal_bootstrap::allocation::{AllocationChange, Satisfaction::*};
+    let mut w = opening().create("empire_of_japan").unwrap();
+    let (place, owner, _, scale) = CASES[2];
+    let id = "army:steel_issue";
+    wave5::settle_opening_fronts(&mut w, owner);
+    wave5::fund(&mut w, owner, 1_000_000, "steel_issue");
+    w.recruit_army(id, owner, place, 1000, scale).unwrap();
+    w.set_army_composition(owner, id,
+        ArmyComposition { infantry: 800, artillery: 200, ..Default::default() }).unwrap();
+    w.refresh_administrative_markets();
+    let center = w.stock_center(w.market_unit_at(place).unwrap(), place);
+    for good in MILITARY_GOODS { w.macro_economy.set_test_local_inventory(&center, good, 100.); }
+    let sites = w.army_sites().unwrap();
+    assert_eq!(w.armies()[id].daily_military_demand(false)["steel"], 10);
+    assert_eq!(w.armies()[id].equipment_targets()["steel"], 6000);
+    let mut prior = 0;
+    // Lowering the target does not confiscate equipment already issued.
+    for (target, daily, held) in [(Low,2,1500),(Medium,5,3000),(High,7,4500),(Full,10,6000),(Low,2,6000)] {
+        w.apply_player_allocation(id, AllocationChange::Target("steel".into(),Some(target))).unwrap();
+        for _ in 0..2 {
+            w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+            let stock = w.macro_economy.local[&center].goods["steel"].inventory;
+            let cash = w.ledger.default_account(owner).unwrap().cash;
+            w.procure_army_day(id,&sites).unwrap();
+            w.procure_army_day(id,&sites).unwrap();
+            let issue = &w.armies()[id].ordnance;
+            let bill = daily + held - prior;
+            assert_eq!(issue.last_demand_milli["steel"], bill);
+            assert_eq!(issue.last_bought_milli["steel"], bill);
+            assert_eq!(issue.field_stores_milli["steel"], daily);
+            assert_eq!(issue.equipment_milli["steel"], held);
+            assert_eq!(i64::from(issue.maintenance_bp), daily*1000);
+            let left = w.macro_economy.local[&center].goods["steel"].inventory;
+            assert_eq!(((stock-left)*1000.).round() as i64, bill);
+            assert_eq!(cash - w.ledger.default_account(owner).unwrap().cash, issue.last_spending);
+            prior = held;
+        }
+    }
 }
 
 #[test]

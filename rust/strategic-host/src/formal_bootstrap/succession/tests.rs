@@ -6,6 +6,80 @@ use crate::{
 };
 use std::collections::BTreeMap;
 
+fn opening_with_personal_item(b: &WorldBootstrap, starter: crate::formal_character::StarterItem) -> InitialWorld {
+    let place = b.opening_sites("german_empire").iter().filter(|s| s.unavailable.is_none())
+        .min_by_key(|s| s.id != "place:berlin").unwrap().id.clone();
+    b.create_at_with_quick_opening(&crate::formal_character::QuickOpeningConfig {
+        polity: "german_empire".into(), place, origin_tags: vec![],
+        starter, golden_finger: None, remember_last: false,
+    }).unwrap()
+}
+
+#[test]
+fn named_contacts_follow_the_actual_officer_and_keep_cooldowns_across_resumption() {
+    let b = WorldBootstrap::load().unwrap();
+    let mut w = opening_with_personal_item(&b, crate::formal_character::StarterItem::Referral);
+    let org = "organization:opening_berlin_association";
+    let id = OrgId::new(org).unwrap();
+    let original = w.org_registry.office(&id).unwrap().clone();
+    let deputy = w.office_candidates(&id).into_iter().find(|p|
+        matches!(p, Principal::Person(person) if person != &w.player) && Some(p) != original.effective()
+    ).unwrap();
+    let people = w.named_people().count();
+    w.apply_player_starter_referral(org).unwrap();
+    w.apply_player_lever_amplify(org).unwrap();
+    let mut delegated = original.clone();
+    delegated.acting = Some(deputy);
+    w.commit_office(&id, delegated).unwrap();
+    assert!(w.evaluate_organization_fulcrum(org).is_none());
+    w.apply_player_lever_reduce(org).unwrap();
+    assert!(!w.evaluate_organization_fulcrum(org).unwrap().referral_applied);
+    let mut w = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    w.commit_office(&id, original).unwrap();
+    w.contact_organization_leader(org).unwrap();
+    assert!(w.evaluate_organization_fulcrum(org).unwrap().referral_applied);
+    assert!(w.apply_player_lever_reduce(org).is_err());
+    w.clock.advance_minutes(14 * MINUTES_PER_DAY).unwrap();
+    assert!(w.apply_player_lever_reduce(org).is_err());
+    w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    w.apply_player_lever_reduce(org).unwrap();
+    assert_eq!(w.named_people().count(), people);
+}
+
+#[test]
+fn personal_leverage_cannot_pass_to_a_successor_or_be_reconstructed_from_an_org_only_save() {
+    let b = WorldBootstrap::load().unwrap();
+    let mut w = opening_with_personal_item(&b, crate::formal_character::StarterItem::Leverage);
+    let original = w.player.clone();
+    let next = w.will_deputy().unwrap().to_owned();
+    let org = ["organization:opening_berlin_merchant", "organization:opening_berlin_association"]
+        .into_iter().find(|org| w.org_registry.office_person(&OrgId::new(*org).unwrap())
+            .is_some_and(|p| p != next && p != original)).unwrap();
+    w.apply_player_starter_leverage(org).unwrap();
+    w.apply_player_lever_reduce(org).unwrap();
+    assert!(w.evaluate_organization_fulcrum(org).unwrap().leverage_applied);
+    let mut old = w.snapshot();
+    let engine = old["character_engine"].as_object_mut().unwrap();
+    engine.remove("starter_encounter").unwrap();
+    engine.remove("lever_cooldowns").unwrap();
+    old["character_engine"]["pool"]["active"][org]["last_lever_day"] = serde_json::json!(1);
+    let mut restored = b.restore_native(serde_json::from_value(old).unwrap()).unwrap();
+    assert!(!restored.evaluate_organization_fulcrum(org).unwrap().leverage_applied);
+    assert!(restored.apply_player_starter_leverage(org).is_err());
+    assert!(restored.apply_player_lever_amplify(org).is_err());
+    drop(restored);
+    w.designate_will_heir(Some(&next)).unwrap();
+    let character = crate::formal_character::political_death(&w.player, &w.identities, w.character.day,
+        &w.character, &original, "regression: named casualty").unwrap();
+    w.settle_person_death(&original, w.clock.snapshot().total_minutes).unwrap();
+    w.character = character;
+    w.settle_will_succession().unwrap();
+    assert_eq!(w.player, next);
+    w.apply_player_lever_amplify(org).unwrap();
+    assert!(!w.evaluate_organization_fulcrum(org).unwrap().leverage_applied);
+    assert!(w.apply_player_starter_leverage(org).is_err());
+}
+
 #[test]
 fn existing_cabinets_and_contracted_partner_transfer_only_the_mandate() {
     let bootstrap = WorldBootstrap::load().unwrap();

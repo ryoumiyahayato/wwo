@@ -1230,7 +1230,7 @@ impl InitialWorld {
         );
         let report = self
             .character_engine
-            .evaluate_fulcrum(org_id, day)
+            .evaluate_fulcrum(&self.player, org_id, day)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         if report.exact_revealed {
             Ok(format!(
@@ -1251,22 +1251,28 @@ impl InitialWorld {
     }
 
     pub fn evaluate_organization_fulcrum(&self, org_id: &str) -> Option<formal_character::FulcrumReport> {
+        let contact = self.character_engine.pool.active.get(org_id)?;
+        let officer = contact.bound_person_id.as_deref()?;
+        if !contact.alive || officer == self.player
+            || self.org_leader_meta(org_id)?.3.as_deref() != Some(officer) { return None; }
         let day = self.clock.current_day().max(0) as u32;
-        self.character_engine.evaluate_fulcrum(org_id, day)
+        self.character_engine.evaluate_fulcrum(&self.player, org_id, day)
+    }
+
+    fn begin_personal_lever(&mut self, org_id: &str) -> io::Result<u32> {
+        let contact = self.contact_organization_leader(org_id)?;
+        let officer = contact.bound_person_id.as_deref().ok_or_else(|| invalid("缺少真实交涉对象"))?;
+        let day = self.clock.current_day().max(0) as u32;
+        self.character_engine.begin_lever_cooldown(&self.player, org_id, officer, day)
+            .map_err(|left| invalid(format!("与该负责人交涉冷却中，剩余 {left} 天")))?;
+        Ok(day)
     }
 
     pub fn apply_player_lever_amplify(&mut self, org_id: &str) -> io::Result<String> {
-        self.contact_organization_leader(org_id)?;
-        let day = self.clock.current_day().max(0) as u32;
-        if let Some(existing) = self.character_engine.pool.active.get(org_id) {
-            if existing.last_lever_day > 0 && day.saturating_sub(existing.last_lever_day) < 15 {
-                let left = 15 - day.saturating_sub(existing.last_lever_day);
-                return Err(invalid(format!("该组织杠杆冷却中，剩余 {left} 天")));
-            }
-        }
+        let day = self.begin_personal_lever(org_id)?;
         let plan = self
             .character_engine
-            .compute_amplifier(org_id, day)
+            .compute_amplifier(&self.player, org_id, day)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         let (district, pool) = self.org_district_and_pool(org_id);
         let leader = self
@@ -1283,7 +1289,6 @@ impl InitialWorld {
             .friction_bp
             .saturating_add(plan.friction_delta_bp)
             .min(10_000);
-        leader.last_lever_day = day.max(1);
         let leader_name = leader.name.clone();
         if let Some(pool) = pool.as_deref() {
             self.population.nudge_ethos_axis(
@@ -1331,14 +1336,7 @@ impl InitialWorld {
     }
 
     pub fn apply_player_lever_reduce(&mut self, org_id: &str) -> io::Result<String> {
-        self.contact_organization_leader(org_id)?;
-        let day = self.clock.current_day().max(0) as u32;
-        if let Some(existing) = self.character_engine.pool.active.get(org_id) {
-            if existing.last_lever_day > 0 && day.saturating_sub(existing.last_lever_day) < 15 {
-                let left = 15 - day.saturating_sub(existing.last_lever_day);
-                return Err(invalid(format!("该组织杠杆冷却中，剩余 {left} 天")));
-            }
-        }
+        let day = self.begin_personal_lever(org_id)?;
         let plan = self
             .character_engine
             .compute_reducer(org_id, day)
@@ -1351,7 +1349,6 @@ impl InitialWorld {
             .get_mut(org_id)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         leader.friction_bp = leader.friction_bp.saturating_sub(plan.friction_reduction_bp);
-        leader.last_lever_day = day.max(1);
         let leader_name = leader.name.clone();
         if let Some(pool) = pool.as_deref() {
             self.population.relax_ethos_axis(
@@ -1444,7 +1441,9 @@ impl InitialWorld {
         if self.character_engine.starter_referral_uses == 0 {
             return Err(invalid("当前没有可用的介绍信"));
         }
-        self.contact_organization_leader(org_id)?;
+        let contact = self.contact_organization_leader(org_id)?;
+        let officer = contact.bound_person_id.as_deref().ok_or_else(|| invalid("缺少真实交涉对象"))?;
+        self.character_engine.record_starter_encounter(&self.player, org_id, officer);
         let day = self.clock.current_day().max(0) as u32;
         self.character_engine.starter_referral_uses -= 1;
         self.character_engine.referral_orgs.insert(org_id.to_owned());
@@ -1471,7 +1470,9 @@ impl InitialWorld {
         {
             return Err(invalid("当前没有可用的起手把柄"));
         }
-        self.contact_organization_leader(org_id)?;
+        let contact = self.contact_organization_leader(org_id)?;
+        let officer = contact.bound_person_id.as_deref().ok_or_else(|| invalid("缺少真实交涉对象"))?;
+        self.character_engine.record_starter_encounter(&self.player, org_id, officer);
         let day = self.clock.current_day().max(0) as u32;
         self.character_engine.starter_leverage_used = true;
         self.character_engine.leveraged_orgs.insert(org_id.to_owned());
@@ -1585,12 +1586,26 @@ impl InitialWorld {
     }
 
     pub(super) fn refresh_organization_contacts(&mut self) {
+        let original = self.will_succession_history().is_empty();
+        if !original { self.character_engine.relinquish_starter_contacts(); }
+        let day = self.clock.current_day().max(0) as u32;
+        self.character_engine.prune_lever_cooldowns(&self.player, day);
         let expired: Vec<_> = self.character_engine.pool.active.iter().filter_map(|(org, contact)| {
             let serving = self.org_leader_meta(org).and_then(|(_, _, _, person)| person);
             (!contact.alive || serving.is_none() || serving != contact.bound_person_id)
                 .then(|| org.clone())
         }).collect();
         for org in expired { self.character_engine.pool.active.remove(&org); }
+        // Legacy cooldowns were kept on the cached contact. Import only
+        // where its bound officer and the sole player are still identifiable.
+        let legacy: Vec<_> = self.character_engine.pool.active.iter_mut().filter_map(|(org, contact)| {
+            let used = std::mem::take(&mut contact.last_lever_day);
+            if !original || used == 0 || used.saturating_add(15) <= day { return None; }
+            Some((org.clone(), contact.bound_person_id.clone()?, used.min(day)))
+        }).collect();
+        for (org, person, used) in legacy {
+            let _ = self.character_engine.begin_lever_cooldown(&self.player, &org, &person, used);
+        }
     }
 
     pub(crate) fn settle_character_engine_day(&mut self) {

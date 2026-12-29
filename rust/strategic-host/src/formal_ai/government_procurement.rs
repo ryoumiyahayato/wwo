@@ -95,13 +95,13 @@ impl InitialWorld {
     // Each reservist uses one rifle and five rounds per day for 28 days.
     // The civil ceiling is one 5 g form per resident.
     // The reserve never counts consignments a second time.
-    pub(in crate::formal_bootstrap) fn public_store_target(&self, owner:&str, unit:&str, good:&str) -> i64 {
-        let unit = if unit.is_empty() {
-            self.political_organization(owner).and_then(|g|g.opening_polity_id.as_deref())
-                .and_then(|p|self.sources.polity_population_bindings().get(p.trim_start_matches("state:")))
-                .map(String::as_str).or_else(||self.organization(owner).map(|o|o.unit.as_str())).unwrap_or("")
-        } else { unit };
-        let residents = self.population.population_total(unit).unwrap_or(0);
+    pub(in crate::formal_bootstrap) fn public_store_target(&self, owner:&str, _market_unit:&str, good:&str) -> i64 {
+        // The treasury has one reserve across all suppliers. Changing the
+        // purchase district changes its quote and stock, never its muster.
+        let residents = self.political_organization(owner).and_then(|g|g.opening_polity_id.as_deref())
+            .and_then(|p|self.sources.polity_population_bindings().get(p.trim_start_matches("state:")))
+            .map(String::as_str).or_else(||self.organization(owner).map(|o|o.unit.as_str()))
+            .and_then(|unit|self.population.population_total(unit)).unwrap_or(0);
         let upper = if good == "paper" {
             let mass = self.macro_economy.household_catalogue_rate(good).map_or(0, |g| g.mass_kg);
             if mass == 0 { return 0; }

@@ -10,7 +10,7 @@ pub(super) fn fund(w: &mut InitialWorld, owner: &str, cash: i64, label: &str) {
     let treasury = w.ledger.treasury_account(owner).unwrap();
     w.ledger.transfer(&format!("wave5-capital:{label}"), &account, &treasury, cash, 0, "opening_cash", owner).unwrap();
 }
-pub(super) fn settle_opening_fronts(w: &mut InitialWorld, owner: &str) {
+pub(in crate::formal_bootstrap) fn settle_opening_fronts(w: &mut InitialWorld, owner: &str) {
     let others: Vec<_> = w.government_roster().filter(|g| w.bilateral_relation(owner,&g.identity.id)
         .is_some_and(|r| r.conflict != Conflict::Peace)).map(|g|g.identity.id.clone()).collect();
     for (i,other) in others.into_iter().enumerate() {

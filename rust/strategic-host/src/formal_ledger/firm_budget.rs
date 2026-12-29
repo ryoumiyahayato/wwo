@@ -22,6 +22,10 @@ struct Wallet {
     day: i64,
     wages: i64,
     sites: BTreeMap<String, Site>,
+    // Only the first opening of the day may add its quote to next week's
+    // forecast. A restored wallet already includes the settled day's work.
+    #[serde(skip)]
+    collect_quotes: bool,
 }
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -125,6 +129,19 @@ pub(crate) struct Opening {
     prior: BTreeMap<String, i64>,
 }
 
+// A policy only divides an existing amount between supplies and repairs.
+// The ledger owns the payer, the sites, all ceilings and the reservations.
+type WeekSplit<'a> = dyn Fn(&str, i64, [i64; 2]) -> [i64; 2] + 'a;
+
+fn divide_week(split: &WeekSplit<'_>, operator: &str, cash: i64, gaps: [i64; 2]) -> io::Result<[i64; 2]> {
+    let grant = split(operator, cash, gaps);
+    if grant.iter().zip(gaps).any(|(&n, gap)| !(0..=gap).contains(&n))
+        || grant[0].checked_add(grant[1]) != Some(cash.min(gaps[0].saturating_add(gaps[1]))) {
+        return Err(invalid("invalid factory function allocation"));
+    }
+    Ok(grant)
+}
+
 impl Ledger {
     /// Bind every site before the first production posting, including idle
     /// lines. A change of operator invalidates both the old claim and hold.
@@ -166,6 +183,7 @@ impl Ledger {
         for (payer, sites) in active {
             let wallet = next.entry(payer.clone()).or_insert_with(Wallet::default);
             wallet.day = day;
+            wallet.collect_quotes = fresh;
             wallet.wages = unpaid(&payer).min(MAX_AMOUNT as u64) as i64;
             for (firm, operator) in sites {
                 wallet.sites.entry(firm).or_insert_with(|| Site { operator, since: day, ..Site::default() });
@@ -188,20 +206,64 @@ impl Ledger {
         &mut self, opening: BTreeMap<String, Opening>, quotes: &BTreeMap<String, i64>,
         overhauls: &BTreeMap<String, i64>,
     ) -> io::Result<()> {
+        self.plan_factory_week_with(opening, quotes, overhauls, |_, _| true, None)
+    }
+
+    pub(crate) fn plan_factory_week_with(
+        &mut self, opening: BTreeMap<String, Opening>, quotes: &BTreeMap<String, i64>,
+        overhauls: &BTreeMap<String, i64>, supplies_enabled: impl Fn(&str, &str) -> bool,
+        split: Option<&WeekSplit<'_>>,
+    ) -> io::Result<()> {
         for (payer, morning) in opening {
             let account = &self.accounts[&payer];
             let wallet = &self.factory.0[&payer];
             let day = wallet.day;
             let cash = morning.free.min((account.balance - account.reserved - wallet.wages - wallet.earned()).max(0));
             let mut bids = BTreeMap::new();
+            let mut needs = BTreeMap::<&str, [BTreeMap<String, i64>; 2]>::new();
+            let policy = split.filter(|_| wallet.sites.len() > 1 && cash > 0);
             for (firm, row) in &wallet.sites {
                 let first = quotes.get(firm).copied().unwrap_or(0);
                 let overhaul = overhauls.get(firm).copied().unwrap_or(0);
-                let forecast = (row.requested.max(first * WEEK) + overhaul).min(MAX_AMOUNT);
-                let prior = morning.prior[firm].min(row.cleared);
-                bids.insert(firm.clone(), (forecast - prior).max(0));
+                let supplies = if supplies_enabled(&row.operator, firm) {
+                    row.requested.max(first * WEEK)
+                } else { 0 };
+                let forecast = (supplies + overhaul).min(MAX_AMOUNT);
+                let prior = morning.prior[firm].min(row.cleared).min(forecast);
+                bids.insert(firm.clone(), forecast - prior);
+                if let Some(split) = policy {
+                    let due = [supplies, overhaul];
+                    let covered = divide_week(split, &row.operator, prior, due)?;
+                    let lines = needs.entry(&row.operator).or_default();
+                    for i in 0..2 {
+                        let gap = due[i] - covered[i];
+                        if gap > 0 { lines[i].insert(firm.clone(), gap); }
+                    }
+                }
             }
-            for (firm, grant) in allocate(cash, &bids, period(day)) {
+            // Preserve the ordinary division between distinct operators.
+            // No hold is posted until each operator's common money has
+            // been divided by function and then by its sites' net gaps.
+            let mut grants = allocate(cash, &bids, period(day));
+            if let Some(split) = policy {
+                for (operator, lines) in needs {
+                    if lines.iter().any(BTreeMap::is_empty) { continue; }
+                    let mut pooled = 0;
+                    for (firm, row) in &wallet.sites {
+                        if row.operator == operator {
+                            pooled += std::mem::take(grants.get_mut(firm).unwrap());
+                        }
+                    }
+                    let gaps = lines.each_ref().map(|line| line.values().copied().fold(0i64, i64::saturating_add));
+                    let by_function = divide_week(split, operator, pooled, gaps)?;
+                    for (line, amount) in lines.iter().zip(by_function) {
+                        for (firm, part) in allocate(amount, line, period(day)) {
+                            *grants.get_mut(&firm).unwrap() += part;
+                        }
+                    }
+                }
+            }
+            for (firm, grant) in grants {
                 if grant > 0 { self.reserve_checked(&key(day, &payer, &firm), &payer, grant)?; }
                 let row = self.factory.0.get_mut(&payer).unwrap().sites.get_mut(&firm).unwrap();
                 row.grant = grant;
@@ -209,6 +271,7 @@ impl Ledger {
             }
         }
         for wallet in self.factory.0.values_mut() {
+            if !std::mem::take(&mut wallet.collect_quotes) { continue; }
             for (firm, row) in &mut wallet.sites {
                 let quote = quotes.get(firm).copied().unwrap_or(0);
                 row.requested = (row.requested + quote).min(MAX_AMOUNT);
@@ -583,6 +646,45 @@ mod tests {
             assert_eq!([A,B,C].map(|key| l.factory_limit(PAYER,key,D)),[0,30,30]);
             reload(&l);
         }
+    }
+
+    #[test]
+    fn weekly_function_grants_use_net_site_gaps_once_and_survive_reload() {
+        let mut l = fixture(100);
+        l.reserve("loan-due", PAYER, 15).unwrap();
+        open(&mut l, 1, &[(A, 0), (B, 0), (C, 20)], 15);
+        earn(&mut l, D, "site:a", 35);
+        let roster = [C, B, A].map(|firm| (firm.to_owned(), "organization:parent".into(), COMPANY.to_owned()));
+        let opening = l.open_factory_day(8, roster.to_vec(), |_| 15).unwrap();
+        // Today's 25 belong to B alone and cannot reduce its opening gap.
+        earn(&mut l, 8 * D, "site:b", 25);
+        let quotes = BTreeMap::from([(A.to_owned(), 10), (B.to_owned(), 10)]);
+        let repairs = BTreeMap::from([(C.to_owned(), 40)]);
+        let split = |operator: &str, cash: i64, [supply, repair]: [i64; 2]| {
+            assert_eq!(operator, "organization:parent");
+            if cash == 70 { assert_eq!([supply, repair], [105, 40]); }
+            let upkeep = repair.min(cash);
+            [(cash - upkeep).min(supply), upkeep]
+        };
+        l.plan_factory_week_with(opening, &quotes, &repairs, |_, site| site != C, Some(&split)).unwrap();
+        // C's stale supplies bid is disabled. Its repair comes first.
+        // A:B have net weekly supplies gaps 35:70 after retained income.
+        let expected = [45, 45, 40];
+        assert_eq!([A, B, C].map(|s| l.factory_limit(PAYER, s, 8 * D)), expected);
+        let mut l = reload(&l);
+        let prior = l.snapshot();
+        let again = l.open_factory_day(8, roster.to_vec(), |_| 15).unwrap();
+        assert!(again.is_empty());
+        l.plan_factory_week_with(again, &quotes, &repairs, |_, site| site != C, Some(&split)).unwrap();
+        assert_eq!(prior, l.snapshot());
+        assert_eq!([A, B, C].map(|s| l.factory_limit(PAYER, s, 8 * D)), expected);
+        assert_eq!(l.default_account(COMPANY).unwrap().reserved, 85);
+        assert!(charge(&mut l, A, 8, 46).is_err());
+        charge(&mut l, A, 8, 45).unwrap();
+        charge(&mut l, B, 8, 45).unwrap();
+        assert_eq!(l.factory_limit(PAYER, C, 8 * D), 40);
+        assert_eq!(l.default_account(COMPANY).unwrap().available, 15);
+        reload(&l);
     }
 
     #[test]

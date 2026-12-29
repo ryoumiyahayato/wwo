@@ -3,6 +3,34 @@ use super::*;
 use crate::formal_ledger::MAX_AMOUNT;
 use crate::formal_macro::PRICE_SCALE;
 
+/// Fill empty places first. A returned piece must be both carried and
+/// replaced. An incomplete delivery cannot issue the unfilled balance.
+fn exchange_equipment(target: i64, modern: &mut i64, old: &mut i64, have: &mut i64, tag: &mut i64) {
+    let issue = (target - *tag).max(0).min(*modern);
+    let fill = issue.min((target - *have).max(0));
+    let replace = (issue - fill).min((*have - *tag).max(0));
+    *modern -= fill + replace;
+    *old += replace;
+    *have += fill;
+    *tag += fill + replace;
+}
+
+#[cfg(test)]
+#[test]
+fn a_partial_rearmament_returns_only_equipment_actually_replaced() {
+    for (initial, shipment, delivered, returned) in [
+        (0,10,10,0), (0,100,100,0), (80,10,90,0), (80,50,100,30), (100,130,100,100),
+    ] {
+        let (mut depot, mut old, mut have, mut tag) = (shipment, 0, initial, 0);
+        exchange_equipment(100, &mut depot, &mut old, &mut have, &mut tag);
+        assert_eq!((have, old, tag), (delivered, returned, shipment.min(100)));
+        assert_eq!(depot + old + have, shipment + initial);
+        let first = (depot, old, have, tag);
+        exchange_equipment(100, &mut depot, &mut old, &mut have, &mut tag);
+        assert_eq!((depot, old, have, tag), first);
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct PatternIssue {
@@ -262,10 +290,7 @@ impl InitialWorld {
             let target=self.org_registry.allocation.target(id,good).limit(target).saturating_sub(reserved);
             if target<=*tag || *modern==0 {continue}
             let have=a.ordnance.equipment_milli.entry(good.into()).or_default();
-            let issue=(target-*tag).min(*modern);
-            let replace=issue.saturating_sub((target-*have).max(0)).min((*have-*tag).max(0));
-            let net=issue-replace;
-            *modern-=issue; *old+=replace; *have+=net; *tag+=issue;
+            exchange_equipment(target, modern, old, have, tag);
         }
         a.ordnance.equipment_bp=a.equipment_coverage();
     }

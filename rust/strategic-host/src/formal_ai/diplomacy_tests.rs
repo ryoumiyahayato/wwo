@@ -216,6 +216,9 @@ fn registered_armies_reverse_the_same_threat_offer_after_recruitment() {
     let accepts = |w: &InitialWorld, target, sender| {
         single_chip(w.negotiation_sensitivity(target, sender).unwrap(), ChipKind::LeverageThreat)
     };
+    for country in [britain, usa] {
+        crate::formal_bootstrap::army::settle_opening_fronts(&mut w, country);
+    }
     let opening = accepts(&w, britain, usa);
     w.recruit_army("army:london", britain, "place:london", 40, 50).unwrap();
     assert_eq!(accepts(&w, britain, usa), opening);

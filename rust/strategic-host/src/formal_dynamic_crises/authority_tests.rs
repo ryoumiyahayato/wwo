@@ -197,6 +197,7 @@ fn suppression_and_martial_law_require_present_available_supplied_garrison() {
     std::sync::Arc::get_mut(&mut bootstrap.administrative_opening).unwrap()
         .set_district_sample([-1., 50., 2., 52.5], 1, &[london.index() as u16]);
     let mut world = bootstrap.create("british_isles_1900").unwrap();
+    crate::formal_bootstrap::army::settle_opening_fronts(&mut world, UK);
     fund(&mut world, UK, 10_000_000);
     stock(&mut world, "port_london", 1_000_000.);
     world.advance_migrated_domains(7 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
