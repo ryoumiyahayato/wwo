@@ -24,6 +24,36 @@ pub(super) fn nearest(roads: &[Edge], p: DVec2) -> (f64, DVec2, DVec2) {
     (best.0.sqrt(), best.1.normalize(), best.2)
 }
 
+// Sample both sides of the finished streets before trying a second rank.
+// Clip the walk to the town even if a station approach is much longer.
+pub(super) fn frontage_plots(roads: &[Edge], radius: f64, setback: f64, limit: usize) -> Vec<DVec2> {
+    let mut plots = Vec::new();
+    let first = 0.48 * setback + 0.41 * INNER_WIDTH + 4.;
+    for depth in [first, first + 190.] {
+        for &[a, b] in roads {
+            let length = a.distance(b);
+            if length < 1. { continue; }
+            let axis = (b - a) / length;
+            let foot = -a.dot(axis);
+            let start = (foot - radius).max(0.);
+            let end = (foot + radius).min(length);
+            if start >= end { continue; }
+            let count = ((end - start) / (0.82 * INNER_WIDTH)).round().max(1.) as usize;
+            for i in 0..count {
+                let along = start + (i as f64 + 0.5) * (end - start) / count as f64;
+                for side in [-depth, depth] {
+                    let d = a + axis * along + axis.perp() * side;
+                    if d.length_squared() <= radius * radius {
+                        plots.push(d);
+                        if plots.len() >= limit { return plots; }
+                    }
+                }
+            }
+        }
+    }
+    plots
+}
+
 struct Site<'a> {
     origin: Geo,
     plots: Vec<DVec2>,

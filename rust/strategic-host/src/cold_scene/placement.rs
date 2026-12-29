@@ -312,6 +312,8 @@ pub(super) struct Plan<'a> {
     pub(super) masks: &'a [CityMask],
     occupied: HashMap<[i32; 3], Vec<(DVec3, f64, Option<usize>)>>,
     town_infill: Vec<(usize, f64)>,
+    infill_ways: HashMap<i32, Vec<usize>>,
+    infill_parks: Vec<(DVec3, DVec3)>,
     site_neighbours: Vec<(DVec3, f64)>,
     pub(super) instances: Vec<Pose>,
     pub(super) worksites: worksites::Worksites,
@@ -341,6 +343,8 @@ impl<'a> Plan<'a> {
             masks: &[],
             occupied: HashMap::new(),
             town_infill: Vec::new(),
+            infill_ways: HashMap::new(),
+            infill_parks: Vec::new(),
             site_neighbours: Vec::new(),
             instances: Vec::new(),
             worksites: Default::default(),
@@ -981,11 +985,27 @@ impl<'a> Plan<'a> {
             }
             self.ground.1.extend(route.legs);
         }
+        self.index_infill_ways(0);
         eprintln!(
             "P77 rail endpoints={ends} station instances={}",
             heads.len()
         );
         Ok(())
+    }
+
+    // Index final, trimmed legs once. Pad the latitude rows beyond the
+    // largest urban_floor radius (2200 m) plus the 500 m approach margin.
+    fn index_infill_ways(&mut self, start: usize) {
+        for (i, leg) in self.ground.1.iter().enumerate().skip(start) {
+            let Some(&[_, lat]) = leg.lon_lat.first() else { continue };
+            let (lo, hi) = leg.lon_lat.iter().fold((lat, lat), |(lo, hi), p| {
+                (lo.min(p[1]), hi.max(p[1]))
+            });
+            let row = |y: f64| (y * 8.).floor() as i32;
+            for j in row(lo - 0.03)..=row(hi + 0.03) {
+                self.infill_ways.entry(j).or_default().push(i);
+            }
+        }
     }
 
     fn streets(
@@ -1297,12 +1317,17 @@ impl<'a> Plan<'a> {
             }
         }
         let totals = (roads.len(), ground.parks.len());
+        let first = self.ground.1.len();
         self.ground.1.extend(
             roads
                 .into_iter()
                 .enumerate()
                 .map(|(i, edge)| corridors::Leg::avenue(city, i, edge.map(|v| shifted(origin, v)))),
         );
+        self.index_infill_ways(first);
+        self.infill_parks.extend(ground.parks.iter().map(|&(p, axis)| {
+            (radial(shifted(origin, p)), east * axis.x + north * axis.y)
+        }));
         self.ground.add(ground);
         Ok(totals)
     }
@@ -1489,6 +1514,8 @@ impl<'a> Plan<'a> {
                 axes, &factories,
             )?;
         }
+        self.infill_ways = HashMap::new();
+        self.infill_parks = Vec::new();
         Ok(())
     }
 
@@ -1630,6 +1657,7 @@ impl<'a> Plan<'a> {
                 eff_tier,
                 check_radius,
                 min_buildings - after_streets,
+                existing > 0,
                 axes,
             )?;
             if !ran_streets && existing < 6 && !placed.is_empty() {
@@ -1658,6 +1686,7 @@ impl<'a> Plan<'a> {
         tier: u8,
         check_radius: f64,
         need: usize,
+        existing_district: bool,
         axes: &traffic::Axes,
     ) -> io::Result<Vec<DVec2>> {
         let culture = kit(center);
@@ -1678,19 +1707,64 @@ impl<'a> Plan<'a> {
         let phase = rng.next() * std::f64::consts::TAU;
         let max_attempts = (need * 42).max(1);
         let max_r = check_radius * 0.96;
+        // Only completed town streets supply frontages. Keep every other
+        // ground leg (including the actual trimmed tracks) clear of plots.
+        let mut streets = Vec::new();
+        let mut through = Vec::new();
+        let row = (center[1] * 8.).floor() as i32;
+        for &i in self.infill_ways.get(&row).into_iter().flatten() {
+            let leg = &self.ground.1[i];
+            let edges = if leg.edge_id.starts_with("avenue:") { &mut streets } else { &mut through };
+            for pair in leg.lon_lat.windows(2) {
+                let a = radial(pair[0]);
+                let b = radial(pair[1]);
+                if a == b || corridor(up, (a, b - a)) > check_radius + 500. { continue; }
+                let edge = [a, b].map(|v| project(v - up) * EARTH);
+                if edge[0] != edge[1] { edges.push(edge); }
+            }
+        }
+        let parks: Vec<_> = self.infill_parks.iter()
+            .filter(|(p, _)| up.distance(*p) * EARTH <= check_radius + 700.)
+            .map(|&(p, axis)| (project(p - up) * EARTH, project(axis)))
+            .collect();
+        let boulevard = [0., 159., 145., 90., 76., 64.][tier as usize];
+        let fronts = if existing_district {
+            avenues::frontage_plots(&streets, max_r, boulevard, need * 6)
+        } else {
+            Vec::new()
+        };
+        let mut front_rng = Stream(rng.0);
         let mut placed = Vec::with_capacity(need);
         let roof_ref = f64::from(block.bounds.max[1]) * INNER_WIDTH / 10.;
-        for step in 0..max_attempts {
+        for attempt in 0..fronts.len() + max_attempts {
             if placed.len() >= need || self.instances.len() + 2048 >= LIMIT {
                 break;
             }
-            let frac = (step as f64 / max_attempts as f64).sqrt();
-            let r = 110. + (max_r - 110.).max(0.) * frac;
-            let angle = phase + step as f64 * 2.399963229728653;
-            let d = DVec2::from_angle(angle) * r;
+            // The frontage pass never advances the original spiral stream.
+            let (d, r, rng) = if let Some(&d) = fronts.get(attempt) {
+                (d, d.length(), &mut front_rng)
+            } else {
+                let step = attempt - fronts.len();
+                let frac = (step as f64 / max_attempts as f64).sqrt();
+                let r = 110. + (max_r - 110.).max(0.) * frac;
+                let angle = phase + step as f64 * 2.399963229728653;
+                (DVec2::from_angle(angle) * r, r, &mut rng)
+            };
+            let avenue = avenues::nearest(&streets, d);
+            if avenue.0 < boulevard || parks.iter().any(|&(center, v)| {
+                let local = d - center;
+                local.dot(v).hypot(local.dot(v.perp()) / 0.62) < v.length() * (v.length() + 107.)
+            }) {
+                continue;
+            }
             let p = shifted(center, d);
             let here = radial(p);
             if !self.water.land(p)? {
+                continue;
+            }
+            let faces_street = avenue.0 < 380.
+                && self.water.clear(p, shifted(center, d - avenue.2), false)?;
+            if attempt < fronts.len() && !faces_street {
                 continue;
             }
             let mut nearest = (1e6, DVec2::ZERO, false, DVec3::ZERO);
@@ -1702,7 +1776,8 @@ impl<'a> Plan<'a> {
                 }
             }
             let (gap, tangent, rail, offset) = nearest;
-            if gap < 26. {
+            let corridor_gap = gap.min(avenues::nearest(&through, d).0);
+            if corridor_gap < 26. {
                 continue;
             }
             let t = r / check_radius.max(1.);
@@ -1723,19 +1798,22 @@ impl<'a> Plan<'a> {
             } else {
                 block
             };
-            let bank = self.shore_axis(p, 380.)?;
-            let flow = if gap < 460. && tangent != DVec2::ZERO {
+            let flow = if faces_street {
+                avenue.1.perp()
+            } else if let Some(bank) = self.shore_axis(p, 380.)? {
+                bank
+            } else if gap < 460. && tangent != DVec2::ZERO {
                 tangent
             } else {
                 DVec2::from_angle(phase + 0.35 * (d.dot(DVec2::new(0.0017, 0.0009))).sin())
             };
-            let axis = DVec2::from_angle((rng.next() - 0.5) * 0.14).rotate(bank.unwrap_or(flow));
+            let axis = DVec2::from_angle((rng.next() - 0.5) * 0.14).rotate(flow);
             let e = asset.extent();
             let mut succeeded = false;
             for width_factor in [0.82, 0.64, 0.48] {
                 let width = INNER_WIDTH * width_factor;
                 let scale = width / (2. * e.x.max(e.z));
-                if self.steep_drop(p, axis, e * scale)? {
+                if corridor_gap < e.x.hypot(e.z) * scale + 26. || self.steep_drop(p, axis, e * scale)? {
                     continue;
                 }
                 if self.place_plot(asset, p, axis, MAX_MPP, scale, false, true)? {
@@ -1758,7 +1836,9 @@ impl<'a> Plan<'a> {
                     };
                     pose.pigment = colors.pigment(t, finish) | form;
                     frontages::finish(pose, center, tier, outer, roll);
-                    if !outer && !rail && gap < 460. {
+                    if !outer && faces_street {
+                        frontages::face_road(pose, axis, avenue.2, 0.48 * boulevard);
+                    } else if !outer && !rail && gap < 460. {
                         frontages::face_road(pose, axis, project(offset) * EARTH, 36.);
                     }
                     // The common roof reference cancels the original width
