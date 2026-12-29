@@ -78,7 +78,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
     }
     // Live finishes occupy the origin tint only on moving rows. Static
     // city swatches are looked up with a negative profile index.
-    let service = raw_x.w > 0. && origin.w >= 2. && origin.w <= 5.;
+    let service = raw_x.w > 0. && origin.w >= 2. && origin.w <= 8.;
     let district = origin.w > 1. && !service;
     let grove = origin.w < 0.;
     let wild=grove && raw_x.w> -16.;
@@ -119,14 +119,21 @@ fn vs(@builtin(vertex_index) vertex:u32,
         normal=normalize(vec3f(facing.x,vertical/stretch,facing.y));
         warmth=clamp((-origin.w-1.)*4.+v.z,-1.,1.);
     }
-    if service && origin.w == 5. && relief.chart.z < 75. {
+    if service && origin.w == 7. {
+        // BROAD_BARGE has passed the additional 1.30 beam water check.
+        let beam=1.30-.30*smoothstep(45.,60.,relief.chart.z);
+        plan.x*=beam;
+        normal=normalize(vec3f(normal.x/beam,normal.yz));
+    }
+    if service && (origin.w == 5. || origin.w == 8.) && relief.chart.z < 75. {
         // ship_wake_plane has two strips. Their authored inner/outer X
         // pairs run from (.11,.39) to (5.4,7.6) metres. Separate the
         // edges geometrically, since both fade to zero at the trailing tip.
         let trail=clamp(-p.z/max(.01,z.w),0.,1.);
         let outer=abs(p.x)>mix(.25,6.5,trail);
-        let inner_edge=mix(.11,.38*x.w,trail);
-        let outer_edge=mix(.63*x.w,x.w,trail);
+        let barge=origin.w==8.;
+        let inner_edge=mix(.11,select(.38,.32,barge)*x.w,trail);
+        let outer_edge=mix(select(.63,.49,barge)*x.w,x.w,trail);
         // Widen inside the tested half-beam before the single floor lookup.
         // Keep the stern, course, open centre and authored foam coordinates.
         let wing=sign(p.x)*select(inner_edge,outer_edge,outer);
@@ -242,13 +249,44 @@ fn vs(@builtin(vertex_index) vertex:u32,
             shaded=mix(lit,(frosted+bounce)*crown_light,canopy);
         }
     }
-    if service && origin.w == 5. {
+    if service && (origin.w == 5. || origin.w == 8.) {
         // Both strips start at the stern and run down -Z. Interpolate
         // the original coverage before remapping it at the pixel centre.
         // Keep the camera fade independent of the subpixel foam.
         let trail=-p.z/max(.01,z.w);
         let across=p.x/max(.01,x.w);
-        return InstanceOut(vec4f(position,1.),vec4f(color.a,y.w,across,lit.g),origin.w,trail);
+        var fade=y.w;
+        if origin.w==8. { fade*=.87*(1.-smoothstep(45.,60.,relief.chart.z)); }
+        return InstanceOut(vec4f(position,1.),vec4f(color.a,fade,across,lit.g),origin.w,trail);
+    } else if service && (origin.w == 6. || origin.w == 7.) {
+        // unit_river_barge: oxblood waterline, copper sides and a flat
+        // oak deck. The cabin and stack sit behind the three loaded bays.
+        let top=smoothstep(.20,.78,normal.y);
+        let key=.65+.35*smoothstep(-.36,.84,sun);
+        let iron=vec3f(.011,.018,.026);
+        let copper=mix(vec3f(.036,.008,.004),vec3f(.38,.095,.024)*key,
+            smoothstep(.14,.63,p.y));
+        let hull=mix(copper,vec3f(.49,.244,.074)*key,top);
+        var finish=hull;
+        let loaded=p.z>= -.65 && p.z<3.80 && abs(p.x)<1.10 && p.y<1.48;
+        if loaded {
+            // Keep the original ochre and stone rows, with light on the
+            // upper faces and darker edges where the boxes meet the deck.
+            let cargo=select(vec3f(.54,.58,.57),vec3f(.84,.436,.094),p.x<0.);
+            finish=cargo*key*(.34+.66*top)+.18*lit;
+        } else if p.y>.65 && p.z< -.70 {
+            let cabin=vec3f(.73,.649,.454)*key;
+            let slate=vec3f(.052,.092,.134)*key;
+            finish=mix(.72*cabin+.34*lit,slate,top);
+            if p.y>=1.43 && p.z< -2.90 {
+                finish=select(iron,vec3f(.47,.071,.022)*key,color.r-color.b>.06);
+            }
+        } else if p.y>.65 {
+            finish=iron+.26*lit;
+        }
+        let detail=1.-smoothstep(45.,60.,relief.chart.z);
+        let tint=select(1.,6.+detail,loaded);
+        return InstanceOut(vec4f(position,1.),vec4f(mix(lit,finish,detail),opacity),tint,p.z);
     } else if service && origin.w == 4. {
         // ocean_liner_1900: local +Z is the pointed bow. Shade the long
         // foredeck and the short afterdeck differently even in plan view.
@@ -552,6 +590,12 @@ fn forest_color(input: InstanceOut) -> vec4f {
 
 @fragment
 fn solid(input: InstanceOut) -> @location(0) vec4f {
+    if input.tint>=6. && input.tint<=7. {
+        // The two actual gaps between the forward bays are subpixel.
+        let seam=1.-smoothstep(.07,.39,abs(abs(input.height-1.57)-.76));
+        let finish=input.rgba.rgb*(1.-.71*seam*(input.tint-6.));
+        return encode(InstanceOut(input.position,vec4f(finish,input.rgba.a),1.,0.));
+    }
     if input.tint==3. {
         // Fall off towards the couplers, without interrupting the chassis.
         let seam=1.-smoothstep(.10,.46,abs(input.height+3.805));
@@ -598,8 +642,8 @@ fn solid(input: InstanceOut) -> @location(0) vec4f {
 
 @fragment
 fn wake(input: InstanceOut) -> @location(0) vec4f {
-    if input.tint==5. {
-        // Liner only. Lift weak coverage on the narrow strips without
+    if input.tint==5. || input.tint==8. {
+        // Lift weak coverage on the liner and barge strips without
         // filling the gap between them or their transparent outer edges.
         let a=input.rgba.x;
         let crest=a/(.048+.952*a);

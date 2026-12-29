@@ -9,6 +9,11 @@ pub(super) const MAX_ROWS: usize = 384 * 2;
 pub(crate) const HANDOFF: f64 = 45.;
 pub(crate) const POLITICAL_MAX: f64 = 125.;
 
+// Live finishes in instances.wgsl. Only the wider hull needs extra water.
+const BARGE: u32 = 6;
+const BROAD_BARGE: u32 = 7;
+const BARGE_WASH: u32 = 8;
+
 pub(super) struct Fleet {
     locomotive: Asset,
     barge: Asset,
@@ -70,8 +75,31 @@ impl Fleet {
                         vessel.scale *= 0.66;
                     }
                     if !fits { continue; }
+                    let length = 2. * vessel.asset.extent().z * vessel.scale;
+                    let close_barge = river && mpp < 60. && length >= 8. * mpp;
+                    if close_barge {
+                        // Keep the tested length and existing model anchor. A
+                        // bank may rule out the extra beam without hiding the load.
+                        let half_width = 1.30 * vessel.asset.extent().x * vessel.scale;
+                        vessel.pigment = if afloat_width(vessel, half_width, &water) {
+                            BROAD_BARGE
+                        } else { BARGE };
+                    }
                     row.admitted = draw(vessel);
-                    if row.admitted && !river {
+                    if row.admitted && close_barge {
+                        // The barge's flat stern is at min Z. The shared wake
+                        // runs back from Z zero, with no offset at the bow.
+                        let aft = f64::from(vessel.asset.bounds.min[2]) * vessel.scale;
+                        let wash = Pose {
+                            asset: wake,
+                            up: (up + forward * (aft / EARTH)).normalize(),
+                            scale: 0.66 * length / wake.extent().z.max(0.01),
+                            pigment: BARGE_WASH,
+                            lift,
+                            ..vessel
+                        };
+                        if afloat_width(wash, wake.extent().x * wash.scale, &water) { draw(wash); }
+                    } else if row.admitted && !river {
                         let wash = Pose {
                             asset: wake,
                             up: (up + forward * (stern * vessel.scale / EARTH)).normalize(),
