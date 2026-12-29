@@ -1,7 +1,7 @@
 struct View {
     east: vec4f,
     north: vec4f,
-    forward: vec4f, // xyz camera, w elapsed game days including time of day
+    forward: vec4f, // xyz camera, w lunar phase in radians
     viewport: vec4f, // dimensions, radians / pixel, regional chart flag
     chart_east: vec4f, // axis and elapsed real seconds
     chart_north: vec4f,
@@ -21,6 +21,9 @@ struct View {
     military_chart: vec4f, // longitude width, Earth radius, latitude limit, last band
     administration: vec4u, // fixed theme, historical selection owner, fixed selection, first land-piece row
     military_edge_v2: vec4u, // x = isolated EdgeV2 geometry; unused lanes stay zero
+    sky: vec4f, // world sun direction, cloud rotation in radians
+    weather_drift: vec4f, // local cloud drift, belt shear
+    weather_cells: vec4f, // whole 100-cell blocks, continuous calendar month
 };
 struct MilitaryMark {
     cell: vec4f, // easting index, northing index, step metres, active
@@ -100,9 +103,7 @@ fn noise(p: vec2f) -> f32 {
 // Interpret the shared simulation hour at the prime meridian. Positive x
 // points east and z crosses Greenwich. Rotation is independent of the camera.
 fn sun_world()->vec3f {
-    let declination=.4091*sin((view.settings.x-80.+fract(view.forward.w))*(2.*PI/365.));
-    let longitude=PI*(1.-2.*fract(view.forward.w));
-    return vec3f(sin(longitude)*cos(declination),sin(declination),cos(longitude)*cos(declination));
+    return view.sky.xyz;
 }
 
 fn sun_view()->vec3f {
@@ -353,7 +354,7 @@ fn sky(p: vec2f) -> vec3f {
     let n=vec3f(q.x,-q.y,sqrt(1.-r));
     // A decorative satellite with a synodic light cycle. Its chart position
     // and the painted basins are illustrative, not an ephemeris or a survey.
-    let phase=2.*PI*fract(view.forward.w/29.53059+.32);
+    let phase=view.forward.w;
     let cycle=normalize(vec3f(.92*sin(phase),.29,-cos(phase)));
     // Rotate the original phase about the viewing axis. Its axial
     // component fixes the illuminated fraction of the disk.
@@ -1912,7 +1913,11 @@ fn ground_gradient(key: u32, offset: vec3f) -> f32 {
 }
 
 fn ground_field(point: vec3f) -> f32 {
-    let cell = bitcast<vec3u>(vec3i(floor(point)));
+    return shifted_field(point,vec3i(0));
+}
+
+fn shifted_field(point: vec3f, origin:vec3i) -> f32 {
+    let cell = bitcast<vec3u>(vec3i(floor(point))+origin);
     let f = fract(point);
     let t = f*f*f*(f*(6.*f-15.)+10.);
     let dx = 116831u;
@@ -4691,16 +4696,17 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
     let equator=world.y-.39*sun.y;
     let tropics=1.-smoothstep(.015,.255,abs(equator));
     let belt=smoothstep(.40,.68,abs(world.y))*(1.-smoothstep(.84,.99,abs(world.y)));
-    let days=view.forward.w;
     // Bound the differential drift so an old save cannot shear cloud
     // fronts into hundreds of parallel rings.
-    let angle=.043*days-.69*sin(.149*days)*belt;
+    let angle=view.sky.w-view.weather_drift.w*belt;
     let rot=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
     let jet=rot*world.xz;
     let advected=vec3f(jet.x,world.y,jet.y);
-    let drift=vec3f(.097,.052,-.064)*days;
-    let wide=ground_field(advected*5.8+drift);
-    let curl=ground_field(advected.zxy*9.7+drift.yzx+wide*.93);
+    let drift=view.weather_drift.xyz;
+    let blocks=vec3i(view.weather_cells.xyz);
+    let origin=blocks*100;
+    let wide=shifted_field(advected*5.8+drift,origin);
+    let curl=shifted_field(advected.zxy*9.7+drift.yzx+wide*.93,origin.yzx);
     // Let long reaches of a front run straight between tighter folds.
     // Keep its motion and the near field in the original moving frame.
     let bend=mix(.94,.38+.49*smoothstep(-.32,.40,wide+.19*belt),distant);
@@ -4716,7 +4722,7 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
         let along=vec3f(axis.x,1.75*ray.y,axis.y);
         // Same eight words and interpolation as ground_field(front).
         // Differentiate both the corner planes and the quintic weights.
-        let cell=bitcast<vec3u>(vec3i(floor(front)));
+        let cell=bitcast<vec3u>(vec3i(floor(front))+origin);
         let f=fract(front);
         let t=f*f*f*(f*(6.*f-15.)+10.);
         let h=f*(1.-f);
@@ -4744,16 +4750,16 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
         // Height falls towards the sun on a lit face.
         *sunward=-rise*inverseSqrt(.62+rise*rise)*(1.-.34*rolloff);
     } else {
-        folded=ground_field(front);
+        folded=shifted_field(front,origin);
     }
     // Let wisps run across the large folds. Scaling the entire bend by
     // both octave frequencies draws nested hooks around every turn.
     let offset=mix(vec3f(curl*1.25),vec3f(wide,folded,curl)-1.76*sweep.yzx,distant);
-    let detail=ground_field(front.yzx*3.41+offset);
+    let detail=shifted_field(front.yzx*3.41+offset,blocks.yzx*341);
     // Taper the two finest scales first where the globe turns away.
     let billows=detail*(1.-.25*rolloff);
     let fringe=front.zxy-vec3f(.83,.74,.52)*sweep.zxy*distant;
-    let edge=ground_field(fringe*8.27+detail*.66)*(1.-smoothstep(22000.,51000.,mpp))*(1.-.84*rolloff);
+    let edge=shifted_field(fringe*8.27+detail*.66,blocks.zxy*827)*(1.-smoothstep(22000.,51000.,mpp))*(1.-.84*rolloff);
     var grain=1.;
     var spread=0.;
     var streak=0.;
@@ -4794,7 +4800,7 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
         // Carry the broad front through the thin veil. A steep cutoff
         // on the same local roll in both opacity and light stamps a
         // bright spot on every crest, even inside a uniform cloud bank.
-        let roll=ground_field(advected.zxy*1450.+vec3f(curl,wide,billows)*1.7+drift.yzx);
+        let roll=shifted_field(advected.zxy*1450.+vec3f(curl,wide,billows)*1.7+drift.yzx,origin.yzx);
         let depth=clamp(.44*edge+.24*billows+.23*roll,-.48,.48);
         veil*=mix(1.,.61+.24*depth,nearby);
         cumulus*=mix(1.,.53+.69*depth,nearby);
@@ -4935,7 +4941,10 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             opacity=opacity+(1.-opacity)*lamps;
         }
         let climate=climate_at(ll);
-        let wet=clamp(climate.x+seasonal_rain(climate)*.67,0.,1.);
+        // The same seasonal rainfall curve as the ground, sampled at sky time.
+        let rain_angle=(view.weather_cells.w-.5)*PI/6.;
+        let rainfall=dot(climate.zw*2.-1.,vec2f(cos(rain_angle),sin(rain_angle)));
+        let wet=clamp(climate.x+rainfall*.67,0.,1.);
         let rolloff=distant*smoothstep(11000.,36000.,mpp*(1.+horizon_light));
         var sunward=0.;
         var paint=vec3f(0.);

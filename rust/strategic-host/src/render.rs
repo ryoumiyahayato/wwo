@@ -62,6 +62,9 @@ pub struct View {
     pub administration:[u32;4],
     // Keep all original View member offsets and the QWG sign flag unchanged.
     military_edge_v2:[u32;4],
+    sky:[f32;4],
+    weather_drift:[f32;4],
+    weather_cells:[f32;4],
 }
 impl View {
     pub fn new(camera:&Camera,size:[u32;2])->Self {
@@ -95,10 +98,39 @@ impl View {
         self.axes[1][3]=month;
     }
 
-    pub fn set_solar_time(&mut self, minutes:u64) {
-        // Keep time out of GroundKey. Light and cloud shadows are composited
-        // after the cached ground, relief, trees and architecture are drawn.
-        self.axes[2][3]=(minutes as f64 / 1440.) as f32;
+    pub fn set_solar_time(&mut self, minutes:f64, date:crate::timeline::Date) {
+        // Reduce long periods before converting to shader precision. None of
+        // these values belong in GroundKey or the vegetation's month lane.
+        use std::f64::consts::{PI,TAU};
+        let days=minutes/1440.;
+        let fraction=days.fract();
+        let year_days=crate::timeline::Date::new(date.year,12,31).ordinal();
+        let season=(f64::from(date.ordinal()-1)+fraction)/f64::from(year_days);
+        let declination=0.4091*((season-79./365.)*TAU).sin();
+        let (east,greenwich)=(PI*(1.-2.*fraction)).sin_cos();
+        let (north,radius)=declination.sin_cos();
+        self.sky=[(east*radius) as f32,north as f32,(greenwich*radius) as f32,
+            (0.043*days).rem_euclid(TAU) as f32];
+        self.axes[2][3]=(TAU*(days/29.53059+0.32).fract()) as f32;
+        // Translate the noise lattice in whole blocks. 100 cells also move
+        // the detail and edge octaves by integral amounts (341 and 827).
+        for (i,speed) in [0.097,0.052,-0.064].into_iter().enumerate() {
+            let displacement=speed*days;
+            let blocks=(displacement/100.).round();
+            self.weather_cells[i]=blocks as f32;
+            self.weather_drift[i]=(displacement-100.*blocks) as f32;
+        }
+        self.weather_drift[3]=(0.69*(0.149*days).sin()) as f32;
+        let length=wwo_map_lab::calendar::month_length(date.year,date.month);
+        self.weather_cells[3]=date.month_phase()+(fraction/f64::from(length)) as f32;
+    }
+
+    pub(crate) fn sky_interval(&self) -> Duration {
+        let incidence=(0..3).map(|i|self.axes[2][i]*self.sky[i]).sum::<f32>();
+        let horizon=self.viewport[2]*self.viewport[0].hypot(self.viewport[1])*0.5;
+        Duration::from_millis(if self.viewport[3]<1. || incidence.abs()<0.30+horizon {
+            50
+        } else if incidence>0. { 80 } else { 100 })
     }
 
     pub fn set_terrain_exact(&mut self,exact:bool) {
@@ -3292,6 +3324,11 @@ impl Renderer {
     }
     pub fn terrain_exact(&self)->bool {self.terrain.as_ref().is_some_and(Terrain::exact)}
 
+    pub(crate) fn draws_atmosphere(&self,view:&View,camera:&Camera)->bool {
+        self.warp_device_loss.is_none() && view.projection_origin[3]==0. && view.road_layer[0]==0
+            && (view.settings[1]==0. || camera.mpp>crate::camera::ENTER || view.plain_political_ground())
+    }
+
     pub fn packed_terrain(&self)->bool {self.terrain.as_ref().is_some_and(Terrain::packed)}
 
     pub fn terrain_status(&self) -> Option<serde_json::Value> {
@@ -3990,6 +4027,7 @@ impl Renderer {
         let audit_overview = self.warp_device_loss.is_some();
         let pages = if audit_overview { &[][..] } else { pages };
         let map_frame = !audit_overview && battle.is_none();
+        let show_atmosphere = show_map && map_frame && self.draws_atmosphere(view,camera);
         if !show_map && self.has_map_targets() { self.release_map_targets(); }
         let layers=||meshes.iter().chain(journal).chain(fade.into_iter().flatten());
         let country=layers().any(|(mesh,ink)|matches!(ink,Ink::CountryText) && !mesh.indices.is_empty());
@@ -4444,8 +4482,7 @@ impl Renderer {
                 })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None
             });
             // Leave labels, logistics symbols, and the rest of the UI unlit.
-            if show_map && map_frame && view.projection_origin[3]==0. && view.road_layer[0]==0
-                && (view.settings[1]==0. || camera.mpp>crate::camera::ENTER || view.plain_political_ground()) {
+            if show_atmosphere {
                 crate::map_timing::pipeline(&mut pass,&self.atmosphere);
                 pass.set_bind_group(0,&self.globals,&[]);
                 pass.set_bind_group(1,&base.group,&[]);

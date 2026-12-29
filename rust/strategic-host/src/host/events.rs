@@ -444,6 +444,7 @@ impl Host {
             self.published_desk=None;
             self.logistics=Default::default();
             self.traffic_motion=Default::default();
+            self.sky_motion=Default::default();
             self.published_map=None;
             self.logistics_ui=Default::default();
             self.last_palette=None;
@@ -1555,8 +1556,17 @@ impl ApplicationHandler<HostEvent> for Host {
             // Finish only the already published step while the worker runs.
             let traffic=map && focus && running && !self.config.background
                 && !self.hud.menu.modal() && !self.loading() && self.traffic_motion.pending();
+            let sky=map && focus && running && !self.config.background
+                && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None && !self.hud.market_map
+                && !self.hud.desk.modal.get() && !self.loading() && self.sky_motion.pending();
             let periodic=if active {Some(self.last_frame_start+ACTIVE_FRAME)}
                 else if traffic {Some(self.last_frame_start+IDLE_FRAME)}
+                else if sky {
+                    // Piggyback on any faster animation. On slower devices
+                    // leave at least one frame's work between sky-only draws.
+                    let cost=self.last_present.saturating_duration_since(self.last_frame_start);
+                    Some(self.last_frame_start+self.sky_interval.max(cost*2).min(Duration::from_millis(200)))
+                }
                 else if ambient {Some(self.last_frame_start+AMBIENT_FRAME)} else {None};
             let changed=self.dirty || capture || self.trial.movement.is_some()
                 || periodic.is_some_and(|due|now>=due);

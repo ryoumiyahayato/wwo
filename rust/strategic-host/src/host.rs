@@ -149,6 +149,8 @@ struct Host {
     city_elevation:Option<terrain::SharedElevation>,
     transport_scene:Option<transport_scene::TransportScene>,
     traffic_motion: crate::cold_scene::traffic::Motion,
+    sky_motion: crate::cold_scene::traffic::Motion,
+    sky_interval: Duration,
     transport_selection:Option<transport_ui::ObjectId>,
     transport_detail:Option<(i64, transport_ui::Detail)>,
     resources: crate::resource_map::State,
@@ -426,6 +428,7 @@ impl Host {
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
             traffic_motion:Default::default(),
+            sky_motion:Default::default(),sky_interval:Duration::ZERO,
             version:None,last_palette:None,water_phase:0.,last_water_tick:started,trial,hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,map_style_theme:preferences.map_style_theme,..Hud::default()},skin,exit_requested:false,
             prologue: None,menu_themes,selection_warmup:None,
             opening_nav: lobby::Selection::default(),
@@ -1420,9 +1423,6 @@ impl Host {
         view.set_water_phase(self.water_phase as f32);
         view.set_water_paused(!sim_running);
         view.set_month(season.month_phase());
-        // The map follows the same clock as the character and transport views.
-        // No session exists on the opening globe, so present that view at noon.
-        view.set_solar_time(self.state.session.as_ref().map_or(720, |s| s.total_minutes));
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
         let land_detail=self.map_detail_active() && (self.mode==Mode::Geographic || self.camera.mpp<450.);
         if self.config.audit_output.is_none() {
@@ -2012,6 +2012,9 @@ impl Host {
             .map(|(draft, opening)| prologue_ui::scene_index(opening, &draft.place));
         let in_lobby = self.in_lobby();
         let selection_globe = self.selection_globe();
+        let sky_active = on_map && sim_running && !self.config.background && !self.meeting_active()
+            && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None && !self.hud.market_map
+            && !self.hud.desk.modal.get() && self.window.as_ref().is_some_and(|w|w.has_focus());
         let renderer=self.renderer.as_mut().unwrap();
         if let Some(index) = scene { renderer.show_prologue_scene(index)?; }
         let model_alpha=if self.mode==Mode::Political {
@@ -2087,6 +2090,17 @@ impl Host {
         view.map_style[2]=renderer.terrain_view_level() as f32;
         view.natural_lod=renderer.terrain_viewport_mix();
         view.set_terrain_exact(renderer.terrain_exact());
+        // The session minute is the last publication even while the worker
+        // owns the world. Keep the sky independent of vehicle visibility.
+        let mut sky=self.sky_motion;
+        let published=self.state.session.as_ref().map_or(720,|s|s.total_minutes);
+        let visible_sky=sky_active && renderer.draws_atmosphere(&view,&self.camera);
+        sky.sample(now,published as f64,!visible_sky);
+        sky.visible=visible_sky;
+        // Midnight is published with the new date, while the tail of this
+        // step still belongs to the previous month or even the previous year.
+        let sky_date=if sky.minute < (published/1440*1440) as f64 {season.offset(-1)} else {season};
+        view.set_solar_time(sky.minute,sky_date);
         let landscape_enabled=!loading&&(!self.config.managed||self.state.session.is_some()||selection_globe);
         if self.config.audit_output.is_none() {
             renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
@@ -2151,6 +2165,8 @@ impl Host {
             let presented=Instant::now();
             self.staff_map.presented(renderer.surface_presented_at().unwrap_or(presented));
             self.traffic_motion = motion;
+            self.sky_motion = sky;
+            self.sky_interval = view.sky_interval();
             self.last_present=presented;
             self.trial.presented+=1;
             if self.trial.first.is_none(){self.trial.first=Some(ms(self.started));}
