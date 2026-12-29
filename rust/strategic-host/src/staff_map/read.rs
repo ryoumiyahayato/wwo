@@ -20,12 +20,28 @@ impl WorldLandBattle {
     }
 }
 
-impl InitialWorld {
+/// Immutable view of the last published grid while a worker owns the world.
+/// Keep the registry private. Only a single addressed point may resolve a
+/// parcel-only cell. The bulk projection always omits those cells.
+pub struct StaffSiteIndex {
+    sites: std::sync::Arc<super::Sites>,
+    revision: u64,
+}
+
+impl StaffSiteIndex {
+    pub fn revision(&self) -> u64 { self.revision }
+
+    pub fn topology(&self) -> crate::military_grid::GridTopology { self.sites.topology }
+
+    pub fn cell_at(&self, point: [f64; 2]) -> Option<MilitaryCell> {
+        self.sites.strategic_cell(point, 5)
+    }
+
     /// Public strategic sites near a local chart. Reuse the cached 50 km
     /// district index, ordered by size, easting, northing and then band.
     pub fn staff_map_sites(&self, [lon, lat]: [f64; 2], radius_m: f64,
-                           mut visit: impl FnMut(MilitaryCell)) -> bool {
-        let Some(sites) = self.map_sites() else { return false; };
+                           mut visit: impl FnMut(MilitaryCell)) {
+        let sites = &self.sites;
         let radius = radius_m / GRID_EARTH_RADIUS_M;
         let phi = lat.to_radians();
         let half = BAND_LONGITUDE_DEGREES * 0.5;
@@ -53,6 +69,22 @@ impl InitialWorld {
                 }
             }
         }
+    }
+}
+
+impl InitialWorld {
+    /// Called before a worker takes ownership. Never warm a cold military map.
+    pub fn cached_staff_sites(&self) -> Option<StaffSiteIndex> {
+        let sites = self.cached_map_sites()?;
+        (sites.topology == self.military_grid_topology())
+            .then_some(StaffSiteIndex { sites, revision: self.parcel_revision })
+    }
+
+    pub fn staff_map_sites(&self, center: [f64; 2], radius_m: f64,
+                           visit: impl FnMut(MilitaryCell)) -> bool {
+        let Some(sites) = self.map_sites() else { return false; };
+        let view = StaffSiteIndex { sites, revision: self.parcel_revision };
+        view.staff_map_sites(center, radius_m, visit);
         true
     }
 

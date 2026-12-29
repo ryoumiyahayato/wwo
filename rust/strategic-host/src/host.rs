@@ -935,7 +935,15 @@ impl Host {
         // Only registered sites resolve to 5 km. The world returns the 25 km
         // parent elsewhere. Resolve each point independently of the grid ink.
         if cell.size_km == 5 {
-            return self.written_world()?.military_site_grid(point, 5);
+            if let Some(world) = self.written_world() {
+                return world.military_site_grid(point, 5);
+            }
+            #[cfg(windows)]
+            if let Some(sites) = self.config.native.as_ref().and_then(native_start::NativeSession::borrowed_military_sites)
+                .filter(|sites| sites.topology() == cell.topology()) {
+                return sites.cell_at(point);
+            }
+            return None;
         }
         Some(cell)
     }
@@ -961,17 +969,12 @@ impl Host {
         let coordinates = self.military_pick?;
         let topology = self.military_grid_topology();
         let requested = self.military_requested_size();
-        let Some(world)=self.written_world() else {
-            // Settlement can borrow the world while the pointer is over a
-            // different tier. Retain the published pick at this zoom.
-            return self.published_cell.filter(|s| s.coordinates == coordinates
-                && s.cell.topology() == topology && (s.cell.size_km == requested
-                    || (requested == 5 && s.cell.size_km == 25)));
-        };
-        let cell = if topology == GridTopology::EdgeV2 {
-            self.military_cell_at(coordinates)?
-        } else {
+        // Re-evaluate the original point when the tier changes during a
+        // worker step. A previously shown 25 km cell may contain a 5 km site.
+        let cell = if let Some(world) = self.written_world().filter(|_| topology == GridTopology::Legacy) {
             world.military_site_grid(coordinates, requested)?
+        } else {
+            self.military_cell_at(coordinates)?
         };
         Some(SelectedMilitaryCell { cell, coordinates })
     }
@@ -1780,8 +1783,13 @@ impl Host {
                     .map(|model|model.screen_bounds));
             }
         }
+        #[cfg(windows)]
+        let borrowed_sites = self.config.native.as_ref().and_then(native_start::NativeSession::borrowed_military_sites)
+            .filter(|sites| sites.topology() == self.published_military_grid_topology);
+        #[cfg(not(windows))]
+        let borrowed_sites = None;
         let military_edges = (military_grid_km.is_some() && self.military_requested_size() == 5
-            && self.military_edges.project(&self.camera, self.size, written_world))
+            && self.military_edges.project(&self.camera, self.size, written_world, borrowed_sites))
             .then_some(&self.military_edges.mesh);
         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,native_session:self.native_session_active(),session:self.state.session.as_ref(),date:season,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,

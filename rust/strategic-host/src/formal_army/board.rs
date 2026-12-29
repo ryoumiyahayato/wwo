@@ -7,6 +7,7 @@ use std::sync::{Arc,RwLock};
 
 #[path = "../staff_map/read.rs"]
 mod staff_read;
+pub use staff_read::StaffSiteIndex;
 #[path = "../staff_map/facts.rs"]
 pub(super) mod facts;
 
@@ -256,7 +257,7 @@ impl InitialWorld {
         self.map_sites()?.strategic_cell(point, requested)
     }
 
-    fn map_sites(&self) -> Option<Arc<Sites>> {
+    fn cached_map_sites(&self) -> Option<Arc<Sites>> {
         let cache = &self.armies.cache;
         if cache.revision == Some(self.parcel_revision) { return Some(Arc::clone(&cache.sites)); }
         if let Ok(read) = cache.inspected.read() {
@@ -264,8 +265,13 @@ impl InitialWorld {
                 if *rev == self.parcel_revision { return Some(Arc::clone(sites)); }
             }
         }
+        None
+    }
+
+    fn map_sites(&self) -> Option<Arc<Sites>> {
+        if let Some(sites) = self.cached_map_sites() { return Some(sites); }
         let sites = Arc::new(Sites::from_world(self).ok()?);
-        if let Ok(mut write) = cache.inspected.write() {
+        if let Ok(mut write) = self.armies.cache.inspected.write() {
             *write = Some((self.parcel_revision, Arc::clone(&sites)));
         }
         Some(sites)

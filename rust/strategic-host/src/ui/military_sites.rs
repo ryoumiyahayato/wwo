@@ -2,21 +2,26 @@
 //! in the globe pass. These lines share its projection and QWG land mask.
 use crate::{camera::{self, Camera}, overlay::Mesh};
 use std::collections::BTreeSet;
-use wwo_map_lab::{formal_bootstrap::InitialWorld, military_grid::MilitaryCell};
+use wwo_map_lab::{formal_bootstrap::{army::StaffSiteIndex, InitialWorld}, military_grid::{GridTopology, MilitaryCell}};
 
 #[derive(Default)]
 pub(crate) struct SiteEdges {
-    last: Option<(Camera, [u32; 2], u64)>,
+    last: Option<(Camera, [u32; 2], GridTopology, u64)>,
     pub(crate) mesh: Mesh,
 }
 
 impl SiteEdges {
-    pub(crate) fn project(&mut self, camera: &Camera, size: [u32; 2], world: Option<&InitialWorld>) -> bool {
-        if self.last.as_ref().is_some_and(|(view, dims, rev)| view == camera && *dims == size
-            && world.is_none_or(|w| w.city_parcel_revision() == *rev)) {
+    pub(crate) fn project(&mut self, camera: &Camera, size: [u32; 2], world: Option<&InitialWorld>,
+                          borrowed: Option<&StaffSiteIndex>) -> bool {
+        let (topology, revision) = if let Some(world) = world {
+            (world.military_grid_topology(), world.city_parcel_revision())
+        } else if let Some(sites) = borrowed {
+            (sites.topology(), sites.revision())
+        } else { return false; };
+        if self.last.as_ref().is_some_and(|(view, dims, grid, rev)| view == camera && *dims == size
+            && *grid == topology && *rev == revision) {
             return true;
         }
-        let Some(world) = world else { return false; };
         let [w, h] = size.map(f64::from);
         let Some(center) = camera.vector([w * 0.5, h * 0.5], size) else { return false; };
         // In the local azimuthal chart inverse projection cannot increase
@@ -26,7 +31,8 @@ impl SiteEdges {
         self.mesh.vertices.clear();
         self.mesh.indices.clear();
         let mut drawn = BTreeSet::new();
-        let ready = world.staff_map_sites(camera::geographic(center), radius, |cell| {
+        let center = camera::geographic(center);
+        let visit = |cell: MilitaryCell| {
             let Some(band) = cell.band else { return; };
             let Some(corners) = corners(camera, size, cell) else { return; };
             if corners.iter().all(|p| p[0] < -2.) || corners.iter().all(|p| p[0] > w as f32 + 2.)
@@ -43,9 +49,14 @@ impl SiteEdges {
                     || !drawn.insert((band, east, north, vertical)) { continue; }
                 edge(&mut self.mesh, corners[i], corners[(i + 1) % 4], band.index());
             }
-        });
-        if ready { self.last = Some((camera.clone(), size, world.city_parcel_revision())); }
-        ready
+        };
+        if let Some(world) = world {
+            if !world.staff_map_sites(center, radius, visit) { return false; }
+        } else if let Some(sites) = borrowed {
+            sites.staff_map_sites(center, radius, visit);
+        }
+        self.last = Some((camera.clone(), size, topology, revision));
+        true
     }
 }
 
