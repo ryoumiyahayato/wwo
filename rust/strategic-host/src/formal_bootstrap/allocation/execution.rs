@@ -161,6 +161,7 @@ impl InitialWorld {
         let day = self.clock.current_day();
         self.resume_equipment_shipments()?;
         self.review_mutual_dues(day)?;
+        let subscribers = self.association_subscribers(day);
         let due: Vec<_> = self.ledger.organization_fund_ids().filter(|id| {
             let book = &self.org_registry.allocation;
             (i64::from(crate::formal_population::ethos::regional_review_slot(id)) == (day-1).rem_euclid(REVIEW_DAYS)
@@ -169,6 +170,9 @@ impl InitialWorld {
                 && self.association_size(id)>0
         }).map(str::to_owned).collect();
         for id in due {
+            if let Some(roll) = subscribers.get(&id) {
+                self.collect_association_subscription(&id, day, roll)?;
+            }
             self.purchase_association_supplies(&id, day)?;
             self.post_printed_issues(&id,day);
         }
@@ -239,12 +243,8 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(super) fn purchase_association_supplies(&mut self,id:&str,day:i64) -> io::Result<()> {
-        self.org_registry.allocation.reviewed(id,"office",day);
-        self.org_registry.allocation.reviewed(id,"activity",day);
-        let Some(fund) = self.organization_fund(id) else { return Ok(()) };
-        let budget = fund.available;
-        if budget <= 0 {return Ok(());}
+    fn association_supply_batch(&self, id: &str, day: i64)
+        -> (Vec<(&'static str, OrganizationGoodsUse, i64, i64)>, Vec<i64>, Vec<Claim<'static>>) {
         // Simulation assumption: per four-week session, one 5 g office
         // sheet and a 10 g meeting handout per member, converted by catalogue
         // mass. Already issued paper, including direct purchases, counts once.
@@ -271,6 +271,25 @@ impl InitialWorld {
         let claims = offers.iter().zip(&quantities).map(|((k,_,_,n),&q)|
             Claim::new(k,*n).offered(self.quote_organization_goods(id,"paper",q).map_or(0,|o|o.amount_centimes)))
             .collect::<Vec<_>>();
+        (offers, quantities, claims)
+    }
+
+    pub(in crate::formal_bootstrap) fn association_invoice_gap(&self, id: &str, day: i64) -> i64 {
+        let Some(fund) = self.organization_fund(id) else { return 0; };
+        let (_, _, claims) = self.association_supply_batch(id, day);
+        let cost = self.org_registry.allocation.split(id, MAX_AMOUNT, &claims)
+            .into_iter().fold(0i64, i64::saturating_add);
+        // Earmarked cash still belongs to this fund and is not a second liability.
+        cost.saturating_sub(fund.cash).max(0)
+    }
+
+    pub(super) fn purchase_association_supplies(&mut self,id:&str,day:i64) -> io::Result<()> {
+        self.org_registry.allocation.reviewed(id,"office",day);
+        self.org_registry.allocation.reviewed(id,"activity",day);
+        let Some(fund) = self.organization_fund(id) else { return Ok(()) };
+        let budget = fund.available;
+        if budget <= 0 {return Ok(());}
+        let (offers, quantities, claims) = self.association_supply_batch(id, day);
         let grants = self.org_registry.allocation.split(id,budget,&claims);
         for (((key,usage,gap,_),cap),quantity) in offers.into_iter().zip(grants).zip(quantities) {
             let mut low = 0i64;

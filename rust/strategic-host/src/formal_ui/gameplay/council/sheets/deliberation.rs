@@ -199,7 +199,8 @@ impl Sheet {
         }
         let quote = w.assess_council_offer(id,&offer);
         if let Ok(assessment) = &quote {
-            self.fact("支持承诺", format!("追加 {} 日    ·    {} 到期",offer.days, date(assessment.expires)));
+            self.fact("支持承诺", if offer.days == 0 { "本次不追加支持期限".into() }
+                else { format!("追加 {} 日    ·    {} 到期",offer.days, date(assessment.expires)) });
         } else { self.note("追加支持期限"); }
         self.options([0,14,28,56,90].map(|days| {
             let next = Negotiation { days, ..offer.clone() };
@@ -222,7 +223,15 @@ impl Sheet {
             Ok(q) => {
                 self.rows.push(Line::Scale(q.scale,q.offered,q.asked,q.accepted));
                 if q.accepted { self.confirm("按当前条件达成协议", Decision::Agree(offer)); }
-                else { self.note("对方暂不接受。调整条件后重新估价。"); }
+                else {
+                    let replies = w.counteroffers(id, &offer);
+                    if replies.is_empty() { self.note("对方暂不接受。可重新组合条件。"); }
+                    for reply in replies {
+                        let term = if offer.days != reply.days { format!("支持 {} 日", reply.days) }
+                            else { format!("会费 {}", w.organization_currency(id.as_str()).amount(reply.dues)) };
+                        self.button(format!("查看对方还价    ·    {term}"), Choice::Terms(reply));
+                    }
+                }
                 self.note(q.reasons.join("    ·    "));
             }
         }

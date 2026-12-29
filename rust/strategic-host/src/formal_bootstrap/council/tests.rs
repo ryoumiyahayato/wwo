@@ -45,11 +45,15 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     let mut low = offer.clone();
     low.days = 14;
     if !w.assess_council_offer(&id, &low)?.accepted {
+        let replies = w.counteroffers(&id, &low);
+        assert!(replies.iter().any(|r| r.days > 14 && r.dues == 0));
+        assert!(w.my_council_agreements(&id).is_empty());
         assert!(w.settle_council_offer(&id, low).is_err());
         assert_eq!(w.participation(&id, &player).pledged_until, 0);
     }
     w.settle_council_offer(&id, offer.clone())?;
     let n = w.organization_motions(&id)[0].number;
+    assert_eq!(w.my_council_agreements(&id)[0].2, Some(n));
     assert!(w.settle_council_offer(&id, offer.clone()).is_err());
     assert!(w.leave_local_association(raw).is_err());
     w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new())?;
@@ -74,6 +78,14 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     w.settle_council_offer(&id, offer.clone())?;
     assert!(w.settle_council_offer(&id, offer).is_err());
     assert_eq!(w.balance().unwrap().cash, before - 5);
+    assert_eq!(w.organization_fund(raw).unwrap().cash, 5);
+    let agreements = w.my_council_agreements(&id);
+    assert_eq!(agreements.len(), 2);
+    assert!(agreements[0].1.contains("已缴"));
+    let saved = serde_json::from_value(w.snapshot())?;
+    drop(w);
+    let mut w = data.restore_native(saved)?;
+    assert_eq!(w.my_council_agreements(&id), agreements);
     assert_eq!(w.organization_fund(raw).unwrap().cash, 5);
     assert!(w.represents_faction(&id, 1, &player));
     assert!(w.faction_chair(&id, 1) != Some(player.as_str()));
@@ -240,6 +252,8 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let counts = w.council_totals();
             assert_eq!(counts.approved, counts.completed + counts.failed + counts.revoked + pending as u64);
             println!("day {day}   rival filings {alternatives}   waiting by need {delays:?}");
+            let (rules, paid, debits, paper, balance) = w.recent_subscription_activity(day);
+            println!("day {day}   member rules {rules} paid in 28d {paid} centimes {debits} paper milli {paper} fund cash {balance}");
             println!("day {day}   {:?}   active or historical {:?}   named {}   delta {}   step ms {:?}",
                 w.council_totals(), activity, w.named_people().count(), actual - authorized, timings);
             println!("day {day}   pending {pending} oldest {oldest}   occupied {charged} waiting {waiting} over capacity {over_capacity}   office/affiliation/council/allocation us {phases:?}");
@@ -247,6 +261,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             phases.clear();
         }
         if day == 28 || day % 90 == 0 {
+            let subscriptions = w.recent_subscription_activity(day);
             let totals = w.council_totals();
             let sites = check_sites(&w)?;
             let before = w.ledger.cash_conservation();
@@ -258,6 +273,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             w.advance_councils()?;
             assert_eq!(totals, w.council_totals());
             assert_eq!(w.ledger.cash_conservation(), before);
+            assert_eq!(w.recent_subscription_activity(day), subscriptions);
             println!("day {day}   reload {sites} active industrial sites   same-day cash and decisions unchanged");
         }
     }

@@ -37,13 +37,14 @@ impl InitialWorld {
             Request::Representation => vec![Principal::Faction(slot)],
             Request::Sponsorship(_) => {
                 let mut partners = vec![Principal::Faction(slot)];
-                if self.org_registry.office_control(id) > 0 {
+                if self.org_registry.office_control(id) > 0 && !self.org_registry.office_held_by(id, &self.player) {
                     partners.push(Principal::Organization(id.clone()));
                 }
                 if let Some(chair) = self.faction_chair(id, slot).filter(|p| *p != self.player) {
                     partners.push(Principal::Person(chair.to_owned()));
                 }
-                if let Some(head) = self.org_registry.office_person(id).filter(|p| *p != self.player) {
+                if let Some(head) = self.org_registry.office_person(id).filter(|p|
+                    *p != self.player && self.org_registry.office_control(id) > 0) {
                     let head = Principal::Person(head.to_owned());
                     if !partners.contains(&head) { partners.push(head); }
                 }
@@ -73,7 +74,12 @@ impl InitialWorld {
             return Err(invalid("谈判条款超出范围"));
         }
         if terms.days == 0 && terms.dues == 0 { return Err(invalid("尚未提出交换条件")); }
+        // A move or loss of office ends the old mandate. It does not make
+        // already exchanged days available as new consideration.
         let start = p.pledged_until.max(now);
+        if terms.days > 0 && self.last_pledge(id, &self.player) > start {
+            return Err(invalid("前次协议期限尚未届满，暂不能再次抵押该段支持期"));
+        }
         let expires = start + i64::from(terms.days);
         if terms.days != 0 && (p.support != Some(slot) || expires > now + 365) {
             return Err(invalid("须支持该派，且累计承诺不能超过一年"));
@@ -100,7 +106,22 @@ impl InitialWorld {
                 self.draft_date(id, slot, measure)?;
                 let faction_interest = self.issue_preference(row, &Principal::Faction(slot), measure);
                 if faction_interest <= -25 { return Err(invalid("与该派核心利益冲突，拒绝代提")); }
-                (if self.requires_supermajority(id, measure) { 40. } else { 29. }, "派系提出议案", faction_interest)
+                // An intermediary can introduce a motion, but cannot commit a
+                // faction against its own interests. Use the weaker consent.
+                let interest = match &terms.counterpart {
+                    Principal::Faction(_) => faction_interest,
+                    Principal::Person(person) if self.faction_chair(id, slot) == Some(person) => faction_interest,
+                    other => {
+                        let interest = self.issue_preference(row, other, measure);
+                        if interest <= -25 { return Err(invalid("出面方自身利益受损，拒绝引介")); }
+                        let mandate = i32::from(self.org_registry.office_control(id));
+                        let support = self.faction_trust(id, slot, row.ruling_faction());
+                        let margin = interest + i32::from(support) / 2 - (100 - mandate) / 4;
+                        if margin < -15 { return Err(invalid("出面方缺少足够的实际影响力或派际信任")); }
+                        faction_interest.min(margin)
+                    }
+                };
+                (if self.requires_supermajority(id, measure) { 40. } else { 29. }, "派系提出议案", interest)
             }
             Request::Endorsement(n) => {
                 let proposal = self.motion(id, *n)?;
@@ -152,6 +173,31 @@ impl InitialWorld {
         Ok(Assessment { scale, accepted, offered: values[0], asked: values[1], expires, reasons })
     }
 
+    /// One changed term at a time. Quoting a feasible counteroffer never
+    /// pre-commits cash or days, and the final acceptance rechecks standing.
+    pub fn counteroffers(&self, id: &OrgId, terms: &Negotiation) -> Vec<Negotiation> {
+        let mut replies = Vec::new();
+        for days in [14, 28, 56, 90] {
+            if days <= terms.days { continue; }
+            let next = Negotiation { days, ..terms.clone() };
+            if self.assess_council_offer(id, &next).is_ok_and(|q| q.accepted) {
+                replies.push(next);
+                break;
+            }
+        }
+        if self.organization_fund(id.as_str()).is_some() {
+            for dues in [5, 15, 30, 60] {
+                if dues <= terms.dues { continue; }
+                let next = Negotiation { dues, ..terms.clone() };
+                if self.assess_council_offer(id, &next).is_ok_and(|q| q.accepted) {
+                    replies.push(next);
+                    break;
+                }
+            }
+        }
+        replies
+    }
+
     pub fn settle_council_offer(&mut self, id: &OrgId, terms: Negotiation) -> io::Result<String> {
         self.ensure_no_incomplete_day()?;
         let quote = self.assess_council_offer(id, &terms)?;
@@ -168,7 +214,7 @@ impl InitialWorld {
             self.post_organization_payment(&format!("council_{next}"), id.as_str(), &actor,
                 terms.dues, FundPayment::Dues)?;
         }
-        let outcome = match terms.request {
+        let outcome = match terms.request.clone() {
             Request::Representation => {
                 self.chamber_mut(id).participation.entry(actor.clone()).or_default().representative_until =
                     now + REPRESENTATION_DAYS;
@@ -179,7 +225,7 @@ impl InitialWorld {
                 format!("派系已提交第 {number} 号议案")
             }
             Request::Endorsement(n) => {
-                self.record_stance(id, n, Stance { principal: terms.counterpart,
+                self.record_stance(id, n, Stance { principal: terms.counterpart.clone(),
                     ballot: Ballot::Support, author: None, agreement: true });
                 format!("对方已承诺支持第 {n} 号议案")
             }
@@ -188,6 +234,7 @@ impl InitialWorld {
             self.chamber_mut(id).participation.entry(actor).or_default().pledged_until = quote.expires;
         }
         self.org_registry.councils.totals.agreements = next;
+        self.record_council_agreement(id, next, terms, quote.expires);
         Ok(outcome)
     }
 }

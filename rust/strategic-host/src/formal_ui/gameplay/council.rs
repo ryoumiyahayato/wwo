@@ -39,6 +39,7 @@ enum Page {
     Issue(Measure),
     Motion(u64),
     Talk(Negotiation),
+    Agreements,
     CharterList,
     OfficeList,
     Constitution,

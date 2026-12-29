@@ -8,7 +8,7 @@ impl InitialWorld {
         let row = self.meeting_body(id)?;
         let ordinary = row.charter().power;
         let basis = match measure {
-            Measure::Programme(_) | Measure::Position(..) => Power::Members,
+            Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Revoke(number) => self.motion(id, *number)?.basis,
             Measure::Affiliation { action: AffiliationAction::Secede, .. } => Power::Members,
             Measure::Affiliation { action, .. } if action.is_intervention() => Power::Command,
@@ -72,6 +72,7 @@ impl InitialWorld {
         match measure {
             Measure::Programme(axis) => self.next_programme(id, *axis).map(|_| ()),
             Measure::Position(axis, value) => self.check_position(raw, *axis, *value),
+            Measure::Subscriptions(bp) => self.check_subscription_rule(id, *bp),
             Measure::OpenFund => {
                 if !self.organization(raw).is_some_and(|org| org.kind.accepts_members())
                     || self.organization_fund(raw).is_some() {
@@ -123,6 +124,7 @@ impl InitialWorld {
         let raw = id.as_str();
         match measure {
             Measure::OpenFund => self.create_organization_fund(raw)?,
+            Measure::Subscriptions(bp) => self.adopt_subscription_rule(id, *bp),
             Measure::Programme(axis) => self.adopt_programme(id, *axis)?,
             Measure::Position(axis, value) => {
                 self.civic_chapter_mut(raw).ok_or_else(|| invalid("分会登记已结束"))?
@@ -166,6 +168,9 @@ impl InitialWorld {
         let direct = self.executive_mandate(id);
         let parent = row.parent().is_some_and(|p| self.executive_mandate(p));
         match measure {
+            // A superior's power over statutes cannot pledge the savings
+            // of the affiliate's resident membership.
+            Measure::Subscriptions(_) => false,
             article if article.protected() => parent && row.can_direct(SuperiorRight::Charter)
                 && self.check_business(id, article).is_ok(),
             Measure::Allocate(change) => {
@@ -207,6 +212,11 @@ impl InitialWorld {
         let Ok(row) = self.meeting_body(id) else { return Vec::new() };
         let mut choices: Vec<_> = [100, 75, 50, 25, 0].into_iter().map(Measure::Disclosure).collect();
         if self.check_business(id, &Measure::OpenFund).is_ok() { choices.insert(0, Measure::OpenFund); }
+        for rate in subscriptions::RATES {
+            if self.check_subscription_rule(id, rate).is_ok() {
+                choices.push(Measure::Subscriptions(rate));
+            }
+        }
         if self.civic_organization(id.as_str()).is_some() {
             choices.extend(IDEOLOGIES.map(Measure::Programme));
         }

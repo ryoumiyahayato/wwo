@@ -144,6 +144,7 @@ impl InitialWorld {
         let debt = row.account_balance(&self.ledger).is_ok_and(|a| a.available <= 0);
         match measure {
             Measure::OpenFund => 42,
+            Measure::Subscriptions(bp) => self.subscription_preference(row, *bp, grassroots),
             Measure::Programme(axis) => self.programme_preference(row.id(), *axis, grassroots),
             Measure::Position(axis, value) => self.position_preference(row.id(), *axis, *value, grassroots),
             Measure::Disclosure(n) if *n > opaque => if grassroots || unhappy { 38 } else { 15 },

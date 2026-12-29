@@ -22,6 +22,8 @@ mod information;
 mod platform;
 mod positions;
 mod coalitions;
+mod subscriptions;
+mod pacts;
 #[cfg(test)]
 mod tests;
 pub use information::*;
@@ -101,6 +103,7 @@ impl Tally {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum Measure {
     OpenFund,
+    Subscriptions(u16),
     Programme(Ideology),
     Position(PolicyAxis, u16),
     Disclosure(u8),
@@ -115,7 +118,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Programme, Position(PolicyAxis),
+    Fund, Subscriptions, Programme, Position(PolicyAxis),
     Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
 }
@@ -124,6 +127,7 @@ impl Measure {
     fn subject(&self) -> Subject<'_> {
         match self {
             Self::OpenFund => Subject::Fund,
+            Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Disclosure(_) => Subject::Disclosure,
@@ -144,7 +148,7 @@ impl Measure {
 
     fn protected(&self) -> bool {
         matches!(self, Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
-            | Self::Distribution(_) | Self::Allocate(AllocationChange::Share(..)))
+            | Self::Distribution(_) | Self::Subscriptions(_) | Self::Allocate(AllocationChange::Share(..)))
     }
 
     fn article(&self) -> io::Result<Amendment> {
@@ -233,6 +237,10 @@ pub struct Participation {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Chamber {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    agreements: Vec<pacts::Entry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    subscriptions: Option<subscriptions::Rule>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     programme: Option<platform::Adoption>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

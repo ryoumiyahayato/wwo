@@ -1,0 +1,292 @@
+//! Four-week authorizations for historical societies. The opening roll limits
+//! participation. It is neither a deposit nor a set of newly named people.
+use super::*;
+use crate::{
+    formal_bootstrap::{
+        ai::REVIEW_DAYS as PERIOD,
+        organization_registration::{CivicLegality, OrganizationKind},
+        MINUTES_PER_DAY,
+    },
+    formal_ledger::{PaymentLeg, Retention, MAX_AMOUNT},
+    formal_population::ethos::regional_review_slot,
+};
+
+pub(super) const RATES: [u16; 4] = [0, 25, 50, 100];
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Rule {
+    rate: u16,
+    pub(super) adopted: i64,
+    last: Option<Collection>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Collection {
+    minute: i64,
+    center: String,
+    rate: u16,
+    gap: i64,
+    members: [u64; 4],
+    debits: [i64; 4],
+}
+
+pub(in crate::formal_bootstrap) struct Roll {
+    center: String,
+    population: [u64; 4],
+    members: [u64; 4],
+    rate: u16,
+}
+
+fn batch(id: &str, day: i64) -> String {
+    format!("member-dues:{id}:{day}")
+}
+
+fn share(value: u64, part: u64, total: u64) -> u64 {
+    if total == 0 { 0 } else { (u128::from(value) * u128::from(part.min(total)) / u128::from(total)) as u64 }
+}
+
+// Use cumulative shares so a small local roll is not lost to four roundings.
+fn apportion(n: u64, weights: [u64; 4]) -> [u64; 4] {
+    let total = weights.iter().sum();
+    let (mut before, mut sum) = (0, 0);
+    weights.map(|weight| {
+        sum += weight;
+        let after = share(n, sum, total);
+        let part = after - before;
+        before = after;
+        part
+    })
+}
+
+impl InitialWorld {
+    fn historical_roll(&self, raw: &str) -> Option<(u64, [bool; 4])> {
+        let civic = self.civic_organization(raw)?;
+        if civic.initial_members_estimate == 0 || civic.district_id.is_none()
+            || civic.legality != CivicLegality::Legal { return None; }
+        let classes = match civic.organization_kind {
+            OrganizationKind::LaborUnion => [true, false, true, false],
+            OrganizationKind::Conglomerate | OrganizationKind::Syndicate => [false, false, false, true],
+            OrganizationKind::PoliticalParty | OrganizationKind::ParliamentaryFaction => [true; 4],
+            _ => return None,
+        };
+        Some((civic.initial_members_estimate, classes))
+    }
+
+    fn subscription(&self, id: &OrgId) -> Option<&Rule> {
+        self.org_registry.councils.sessions.get(id)?.subscriptions.as_ref()
+    }
+
+    pub(super) fn check_subscription_rule(&self, id: &OrgId, bp: u16) -> io::Result<()> {
+        let raw = id.as_str();
+        if !RATES.contains(&bp) || self.subscription(id).map_or(0, |r| r.rate) == bp
+            || self.historical_roll(raw).is_none() || self.organization_fund(raw).is_none()
+            || !self.organization_operating(raw) {
+            return Err(invalid("本会尚无可用的登记会员、独立账户或新费率"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn needs_subscription_rule(&self, row: &Org) -> bool {
+        let id = row.id();
+        matches!(row.kind(), Kind::Guild | Kind::Party)
+            && self.subscription(id).is_none()
+            && self.check_subscription_rule(id, 50).is_ok()
+            && self.association_invoice_gap(id.as_str(), self.clock.current_day()) > 0
+    }
+
+    pub(super) fn subscription_preference(&self, row: &Org, bp: u16, grassroots: bool) -> i32 {
+        let short = self.association_invoice_gap(row.id().as_str(), self.clock.current_day()) > 0;
+        match (bp, short, grassroots) {
+            (0, true, _) => -24,
+            (0, false, _) => 35,
+            (_, false, _) => -30,
+            (100, _, true) => -32,
+            (100, _, false) => 12,
+            (50, _, true) if row.charter().openness.get() < 25 => -18,
+            (50, _, true) => 22,
+            _ => 36,
+        }
+    }
+
+    pub(super) fn adopt_subscription_rule(&mut self, id: &OrgId, bp: u16) {
+        let adopted = self.clock.current_day();
+        let slot = &mut self.chamber_mut(id).subscriptions;
+        let last = slot.take().and_then(|r| r.last);
+        *slot = Some(Rule { rate: bp, adopted, last });
+    }
+
+    // Distinct schedules share one resident denominator. If several societies
+    // claim more members than a class contains, reduce every claim pro rata.
+    // No resident wallet can be assessed for the same population twice.
+    pub(in crate::formal_bootstrap) fn association_subscribers(&self, day: i64) -> BTreeMap<String, Roll> {
+        let mut due = BTreeMap::new();
+        if day < 1 { return due; }
+        let slot = (day - 1).rem_euclid(PERIOD);
+        let sessions = &self.org_registry.councils.sessions;
+        if !sessions.iter().any(|(id, s)| s.subscriptions.as_ref().is_some_and(|r| r.rate > 0)
+            && i64::from(regional_review_slot(id.as_str())) == slot) { return due; }
+        let Some(book) = self.administrative_market_book() else { return due; };
+        let mut demand = BTreeMap::<&str, [u64; 4]>::new();
+        for (id, session) in sessions {
+            let Some(rule) = session.subscriptions.as_ref().filter(|r| r.rate > 0) else { continue; };
+            let raw = id.as_str();
+            let Some((estimate, eligible)) = self.historical_roll(raw) else { continue; };
+            let Some(district) = self.civic_organization(raw).and_then(|c| c.district_id) else { continue; };
+            if !self.organization_operating(raw) || self.administration().get(district).is_none_or(|a| a.contested) {
+                continue;
+            }
+            let Some(center) = book.districts.get(&district).map(|(c, _)| c)
+                .or_else(|| book.resource_centers.get(&district)) else { continue; };
+            let Some(node) = book.nodes.get(center) else { continue; };
+            if self.organization(raw).is_none_or(|org| org.unit != node.unit) { continue; }
+            let pop = &node.population;
+            let population = std::array::from_fn(|i| share(pop.classes[i], pop.background, pop.residents));
+            let weights = std::array::from_fn(|i| if eligible[i] { population[i] } else { 0 });
+            let members = apportion(estimate.min(weights.iter().sum()), weights);
+            let total = demand.entry(center).or_default();
+            for i in 0..4 { total[i] = total[i].saturating_add(members[i]); }
+            if i64::from(regional_review_slot(raw)) == slot
+                && rule.last.as_ref().is_none_or(|p| day - p.minute / MINUTES_PER_DAY >= PERIOD) {
+                due.insert(raw.to_owned(), Roll { center: center.clone(), population, members, rate: rule.rate });
+            }
+        }
+        for roll in due.values_mut() {
+            let enrolled = demand[roll.center.as_str()];
+            for (i, n) in roll.members.iter_mut().enumerate() {
+                *n = share(*n, roll.population[i], enrolled[i].max(roll.population[i]));
+            }
+        }
+        due
+    }
+
+    pub(in crate::formal_bootstrap) fn collect_association_subscription(
+        &mut self, raw: &str, day: i64, roll: &Roll,
+    ) -> io::Result<()> {
+        let id = OrgId::new(raw)?;
+        if day != self.clock.current_day() || i64::from(regional_review_slot(raw)) != (day-1).rem_euclid(PERIOD)
+            || self.subscription(&id).is_none_or(|r| r.rate != roll.rate || r.rate == 0
+                || r.last.as_ref().is_some_and(|p| day - p.minute / MINUTES_PER_DAY < PERIOD)) { return Ok(()); }
+        let minute = self.clock.snapshot().total_minutes;
+        let center = roll.center.as_str();
+        let gap = self.association_invoice_gap(raw, day);
+        if gap <= 0 { return Ok(()); }
+        let Some(fund) = self.organization_fund(raw) else { return Ok(()); };
+        let Some(accounts) = self.macro_economy.local.get(center).and_then(|n| n.class_accounts) else {
+            return Ok(());
+        };
+        let wallets = self.ledger.household_wallets(center, minute)?;
+        let reserved = self.reserved_migration_cash(center);
+        let limits = std::array::from_fn(|i| {
+            let Some(basic) = accounts[i].basic_cost_centimes.filter(|cost| *cost > 0) else { return 0; };
+            let cash = wallets[i].available.min(accounts[i].cash as i64).max(0) as u64;
+            let spare = cash.saturating_sub(reserved[i].ceil() as u64)
+                .saturating_sub(basic.saturating_mul(PERIOD as u64));
+            share(share(spare, roll.members[i], roll.population[i]), u64::from(roll.rate), 10_000)
+        });
+        let gross = (gap.min(MAX_AMOUNT - fund.cash).max(0) as u64).min(limits.iter().sum());
+        if gross == 0 { return Ok(()); }
+        let debits = apportion(gross, limits).map(|v| v as i64);
+        let account = fund.account_id.to_owned();
+        let key = batch(raw, day);
+        let sources = (0..4).filter(|&i| debits[i] > 0).map(|i| {
+            Ok((format!("{key}:{i}"), self.ledger.opening_class_account(center, i)?, debits[i]))
+        }).collect::<io::Result<Vec<_>>>()?;
+        let legs = sources.iter().map(|(payment, from, amount)| PaymentLeg {
+            id: payment, from, to: &account, amount: *amount, kind: "service_fee", reference: raw,
+        }).collect::<Vec<_>>();
+        self.ledger.batch_payment(&key, &legs, minute, &BTreeMap::new())?;
+        // The macro account mirrors the very same purse. This transfer is
+        // neither a second retail sale nor producer income at the next close.
+        let local = self.macro_economy.local.get_mut(center).expect("verified market");
+        let accounts = local.class_accounts.as_mut().expect("verified class accounts");
+        for (a, debit) in accounts.iter_mut().zip(debits) { a.cash -= debit as f64; }
+        local.household_cash = accounts.iter().map(|a| a.cash).sum();
+        self.chamber_mut(&id).subscriptions.as_mut().expect("verified subscription").last = Some(Collection {
+            minute, center: roll.center.clone(), rate: roll.rate, gap, members: roll.members, debits,
+        });
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn retain_subscription_payments(&self, live: &mut Retention) {
+        for (id, session) in &self.org_registry.councils.sessions {
+            let Some(p) = session.subscriptions.as_ref().and_then(|r| r.last.as_ref()) else { continue; };
+            let key = batch(id.as_str(), p.minute / MINUTES_PER_DAY);
+            for (i, value) in p.debits.iter().enumerate() {
+                if *value > 0 { live.ids.insert(format!("{key}:{i}")); }
+            }
+            live.ids.insert(key);
+        }
+    }
+
+    pub(super) fn validate_subscription_rule(&self, id: &OrgId, rule: &Rule, today: i64) -> io::Result<()> {
+        let raw = id.as_str();
+        let bad = || invalid("社团会费决议、会员分户或实际缴费凭据不一致");
+        let (size, eligible) = self.historical_roll(raw).ok_or_else(bad)?;
+        let account = self.organization_fund(raw).ok_or_else(bad)?;
+        if !RATES.contains(&rule.rate) || !(0..=today).contains(&rule.adopted)
+            || !self.organization_motions(id).iter().any(|m| m.stage == Stage::Completed
+                && m.closed == Some(rule.adopted) && m.basis == Power::Members
+                && m.measure == Measure::Subscriptions(rule.rate)) { return Err(bad()); }
+        let Some(p) = &rule.last else { return Ok(()); };
+        let day = p.minute / MINUTES_PER_DAY;
+        let key = batch(raw, day);
+        let total = p.debits.iter().map(|&v| i128::from(v)).sum::<i128>();
+        if !(1..=self.clock.snapshot().total_minutes).contains(&p.minute) || day == 0
+            || i64::from(regional_review_slot(raw)) != (day-1).rem_euclid(PERIOD)
+            || !RATES.contains(&p.rate) || p.rate == 0 || day > rule.adopted && p.rate != rule.rate
+            || p.members.iter().map(|&n| u128::from(n)).sum::<u128>() > u128::from(size)
+            || !(1..=MAX_AMOUNT).contains(&p.gap) || !(1..=i128::from(p.gap)).contains(&total)
+            || !self.ledger.has_payment_batch(&key) { return Err(bad()); }
+        for (i, &value) in p.debits.iter().enumerate() {
+            let leg = format!("{key}:{i}");
+            if value < 0 || p.members[i] > 0 && !eligible[i] || value > 0 && p.members[i] == 0
+                || self.ledger.payment_minute(&leg) != (value > 0).then_some(p.minute)
+                || value > 0 && !self.ledger.has_payment(&leg, &self.ledger.opening_class_account(&p.center, i)?,
+                    account.account_id, value, "service_fee", raw) { return Err(bad()); }
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn recent_subscription_activity(&self, day: i64) -> (usize, usize, i128, i128, i128) {
+        let (mut registered, mut paid, mut debits, mut paper, mut remaining) = (0, 0, 0, 0, 0);
+        for (id, body) in &self.org_registry.councils.sessions {
+            let Some(rule) = body.subscriptions.as_ref() else { continue; };
+            registered += 1;
+            let Some(p) = rule.last.as_ref().filter(|p| day - p.minute / MINUTES_PER_DAY < PERIOD) else { continue; };
+            paid += 1;
+            debits += p.debits.iter().map(|&v| i128::from(v)).sum::<i128>();
+            paper += self.organization_procurements(id.as_str()).filter(|(_, r)|
+                r.minute >= p.minute && r.quote.commodity == "paper")
+                .map(|(_, r)| i128::from(r.quote.quantity_milli)).sum::<i128>();
+            remaining += self.organization_fund(id.as_str()).map_or(0, |a| i128::from(a.cash));
+        }
+        (registered, paid, debits, paper, remaining)
+    }
+
+    pub(super) fn subscription_detail(&self, id: &OrgId) -> Vec<String> {
+        let Some(r) = self.subscription(id) else { return Vec::new(); };
+        let display = self.organization_currency(id.as_str());
+        let mut lines = vec![if r.rate == 0 {
+            format!("居民会员会费自 {} 起暂停", meeting_date(r.adopted))
+        } else {
+            format!("每四周会费上限  会员结余的 {}.{:02}%    {} 生效", r.rate / 100, r.rate % 100, meeting_date(r.adopted))
+        }];
+        lines.push("先留足四周生活费和迁移款，仅补本期可采购的物资缺口。".into());
+        if let Some(p) = &r.last {
+            lines.push(format!("上次实收  {}    {} / 缺口 {}", meeting_date(p.minute / MINUTES_PER_DAY),
+                display.amount(p.debits.iter().sum()), display.amount(p.gap)));
+            for (i, class) in ["工人", "农户", "职员", "业主"].iter().enumerate() {
+                if p.debits[i] > 0 {
+                    lines.push(format!("{class}  估计 {} 人    实缴 {}", p.members[i], display.amount(p.debits[i])));
+                }
+            }
+        } else {
+            lines.push("尚无居民会员实缴记录".into());
+        }
+        lines
+    }
+}
+

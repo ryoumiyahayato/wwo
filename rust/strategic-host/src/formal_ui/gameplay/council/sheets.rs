@@ -58,6 +58,17 @@ impl Sheet {
             Page::Motion(n) => self.motion(w, id, n),
             Page::Issue(m) => self.issue(w, id, row, m),
             Page::Talk(offer) => self.offer(w, id, row, offer),
+            Page::Agreements => {
+                self.section("本人在本组织达成的协议");
+                for (heading, terms, link) in w.my_council_agreements(id) {
+                    self.section(heading);
+                    for line in terms.split("    ·    ") { self.text(line); }
+                    if let Some(n) = link {
+                        self.button(format!("查阅第 {n} 号议案"), Choice::Detail(Page::Motion(n)));
+                    }
+                }
+                self.note("保留履行中的协议和近期记录。代表资格以当前授权为准。");
+            }
             Page::Confirm(action) => self.confirmation(w, id, action),
             Page::CharterList => self.amend(w, id),
             Page::OfficeList => self.offices(w, id),
@@ -98,11 +109,20 @@ impl Sheet {
         let c = row.charter();
         self.section("组织登记");
         let signature = book.office_holder(id).map_or_else(|| "空缺".into(), |p| w.principal_name(id, &p));
-        let title = if book.office_is_acting(id) { "现任代理" } else { "负责人" };
+        let government = w.government_mandate(raw);
+        let title = if book.office_is_acting(id) { "现任代理" }
+            else if government.is_some() { "签署席位" } else { "负责人" };
         if let Some(face) = book.office_person(id).filter(|_| w.council_access(id) >= 50)
             .and_then(|p| crate::formal_ui::mirror_avatar::Likeness::recorded(w, p)) {
             self.rows.push(Line::Officeholder(face, title.into(), signature));
         } else { self.fact(title, signature); }
+        if let Some(mandate) = government.filter(|_| w.council_access(id) >= 50) {
+            let name = |p: &str| w.principal_name(id, &Principal::Person(p.to_owned()));
+            if let Some(head) = mandate.head_of_state { self.fact("国家元首", name(head)); }
+            for chief in &mandate.cabinet_chiefs { self.fact("内阁首席", name(chief)); }
+            let power = mandate.signatory.map_or_else(|| "无有效个人签署权".into(), name);
+            self.fact(if mandate.acting { "代理签署" } else { "实际签署" }, power);
+        }
         self.fact("常规议事", format!("按{}权  ·  {}制  ·  {}", c.power.label(),
             c.succession.label(), c.distribution.label()));
         self.fact("行政隶属", row.parent().map_or_else(|| "无直属上级".into(), |p| w.council_name(p)));
@@ -246,6 +266,9 @@ impl Sheet {
         let insider = w.council_member(id, actor);
         let weights = w.support_weights(id);
         let total = weights.iter().sum();
+        if !w.my_council_agreements(id).is_empty() {
+            self.button("查阅本人协议和支付记录", Choice::Detail(Page::Agreements));
+        }
         if !insider {
             self.note("只读。取得组织成员资格后方可登记支持。");
             if w.can_join_local_association(id.as_str()) { self.button("登记加入本会", Choice::Enroll); }

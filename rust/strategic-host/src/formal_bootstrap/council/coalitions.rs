@@ -47,6 +47,10 @@ impl InitialWorld {
         let rival = match &draft.measure {
             Measure::Programme(axis) => Measure::Programme(self.platform_alternative(id, slot, *axis)?),
             Measure::Position(axis, value) => self.competing_position(id, slot, *axis, *value)?,
+            Measure::Subscriptions(100) if self.check_subscription_rule(id, 50).is_ok() =>
+                Measure::Subscriptions(50),
+            Measure::Subscriptions(50) if row.charter().openness.get() < 25
+                && self.check_subscription_rule(id, 25).is_ok() => Measure::Subscriptions(25),
             Measure::Disclosure(n) if *n <= 50 && row.charter().openness.get() == 100
                 && self.civic_legality(id.as_str()) != Some(super::super::organization_registration::CivicLegality::Underground)
                 => Measure::Disclosure(75),

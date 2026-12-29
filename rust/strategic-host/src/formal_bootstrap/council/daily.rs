@@ -142,13 +142,17 @@ impl InitialWorld {
         // A duly passed repeal takes precedence over a still pending commission.
         run.sort_unstable();
         for (_, n) in run { self.follow_decision(id, n, day)?; }
-        let motions = &mut self.chamber_mut(id).motions;
+        let chamber = self.chamber_mut(id);
+        let receipt = chamber.subscriptions.as_ref().map(|r| r.adopted);
+        let motions = &mut chamber.motions;
         let mut remove = motions.iter().filter(|m| m.stage.finished()).count().saturating_sub(HISTORY);
         if remove > 0 {
             let referenced = motions.iter().filter(|m| !m.stage.finished())
                 .filter_map(|m| match m.measure { Measure::Revoke(n) => Some(n), _ => None }).collect::<Vec<_>>();
             motions.retain(|m| {
-                if remove > 0 && m.stage.finished() && !referenced.contains(&m.number) {
+                let authority = matches!(m.measure, Measure::Subscriptions(_))
+                    && m.stage == Stage::Completed && m.closed == receipt;
+                if remove > 0 && m.stage.finished() && !authority && !referenced.contains(&m.number) {
                     remove -= 1;
                     false
                 } else { true }
@@ -171,6 +175,9 @@ impl InitialWorld {
                 .is_some_and(|c| c.initial_members_estimate > 0 && c.legality ==
                     super::super::organization_registration::CivicLegality::Legal)) {
             return Some((lead, Measure::OpenFund));
+        }
+        if self.needs_subscription_rule(row) {
+            return Some((lead, Measure::Subscriptions(50)));
         }
         let (slot, pressure) = row.factions().iter().enumerate()
             .map(|(i, f)| (i, f.discontent.get().max(row.demand(i).map_or(0, |d| d.progress.get()))))
@@ -238,6 +245,7 @@ impl InitialWorld {
         let bad = || invalid("组织议案、任期或执行记录不一致");
         if book.day.is_none_or(|d| d < 0 || d > today) { return Err(bad()); }
         let mut unique = BTreeSet::new();
+        let mut contracts = BTreeSet::new();
         let (mut reviewing, mut executing) = (0u64, 0u64);
         for (id, chamber) in &book.sessions {
             let row = self.org_registry.get(id)?;
@@ -247,6 +255,8 @@ impl InitialWorld {
                 return Err(bad());
             }
             if let Some(policy) = &chamber.programme { policy.validate(today)?; }
+            if let Some(rule) = &chamber.subscriptions { self.validate_subscription_rule(id,rule,today)?; }
+            self.validate_council_agreements(id, chamber, seats, &mut contracts)?;
             let mut chairs = BTreeSet::new();
             for (actor, p) in &chamber.participation {
                 if !actor.starts_with("person:") || p.support.is_some_and(|s| s >= seats)
@@ -273,6 +283,7 @@ impl InitialWorld {
                     || matches!(m.measure, Measure::Revoke(n) if n == 0 || n >= m.number)
                     || matches!(m.measure, Measure::Disclosure(n) if n > 100 || n % 25 != 0)
                     || matches!(m.measure, Measure::Position(_, n) if n > 10_000 || m.basis != Power::Members)
+                    || matches!(m.measure, Measure::Subscriptions(n) if !subscriptions::RATES.contains(&n) || m.basis != Power::Members)
                     || matches!(m.measure, Measure::Appoint(Principal::Faction(i)) if i >= seats)
                     || matches!(m.measure, Measure::Allocate(ref change) if change.item().is_empty())
                     || m.stances.iter().any(|s| s.agreement == s.author.is_some()

@@ -183,6 +183,8 @@ impl InitialWorld {
     pub fn measure_name(&self, id: &OrgId, measure: &Measure) -> String {
         match measure {
             Measure::OpenFund => "开立会费账户".into(),
+            Measure::Subscriptions(0) => "暂停从居民会员收取会费".into(),
+            Measure::Subscriptions(bp) => format!("四周会费上限调整为会员结余的 {}.{:02}%", bp / 100, bp % 100),
             Measure::Programme(axis) => format!("纲领调整  ·  {}增加至多 2.5 个百分点", axis.council_label()),
             Measure::Position(axis, bp) => format!("{}主张调整为 {}.{:02}%", axis.label(), bp / 100, bp % 100),
             Measure::Disclosure(v) => format!("信息公开度调至 {v}%"),
@@ -232,6 +234,7 @@ impl InitialWorld {
             lines.push("未设独立结算账户".into());
         }
         if access < 75 { return lines; }
+        lines.extend(self.subscription_detail(id));
         if let Some(eq) = self.enterprise_equity(raw) {
             for (key, share) in &eq.shares {
                 let holder = if key.starts_with("person:") { Principal::Person(key.clone()) }
