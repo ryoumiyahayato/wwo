@@ -621,8 +621,13 @@ impl Panel {
                 let span=if visible.is_empty() {format!("— / {count}")} else {format!("{}–{} / {count}",visible.start+1,visible.end)};
                 let stock_title=ui.word(("条形表示库存","Bars show stock"));
                 let quote_title=ui.word(("本币行情价","Quote · local currency"));
-                let guidance=format!("{}  {span}  ·  {}",ui.word(("市场","Markets")),
+                // Keep the existing column budget independent of the scope note.
+                let column_budget=format!("{}  {span}  ·  {}",ui.word(("市场","Markets")),
                     ui.word(("滚动查看 · 点行看行情 · 左右箭头切换商品","Scroll · Select for quotes · Arrows change product")));
+                let scope=if local {ui.word(("地区市场库存","Stock by local market"))}
+                    else {ui.word(("政体市场库存汇总","Market stock by polity"))};
+                let book=ui.word(("报价簿为地点发布库存","Quote book · site stock reports"));
+                let guide=format!("{scope} {span} · {book} · {}",ui.word(("滚动 · 点行看行情","Scroll · Select for quotes")));
                 let mut columns=(w>=820. && !unit.is_empty()).then(||StockColumns {
                     prices:Vec::with_capacity(visible.len()),
                     stock_width:skin.width(stock_title,0)+6.,
@@ -657,16 +662,16 @@ impl Panel {
                 // Reserve the original name column and at least a quarter of the
                 // panel for a common stock scale. Never squeeze individual prices.
                 let columns=columns.filter(|c|c.stock_width+c.price_width+34.<=w*0.40
-                    && skin.width(&guidance,0)+c.stock_width+c.price_width+40.<=w);
+                    && skin.width(&column_budget,0)+c.stock_width+c.price_width+40.<=w);
                 if let Some(c)=&columns {
                     let price_x=x+w-4.-c.price_width;
                     let stock_x=price_x-18.-c.stock_width;
+                    let guidance=format!("{guide} · {}",ui.word(("左右箭头切换商品","Arrows change product")));
                     ui.market_note(&guidance,[x,y+85.,stock_x-x-10.,20.],palette().muted);
                     ui.fitted_right(stock_title,[stock_x,y+85.,c.stock_width,20.],TEAL);
                     ui.fitted_right(quote_title,[price_x,y+85.,c.price_width,20.],palette().gold);
                 } else {
-                    ui.market_note(&format!("{}  {span}  ·  {}",ui.word(("市场","Markets")),
-                        ui.word(("滚动查看库存 · 点行看行情","Scroll for stock · Select a row for quotes"))),[x,y+85.,w*0.69,20.],palette().muted);
+                    ui.market_note(&guide,[x,y+85.,w*0.69,20.],palette().muted);
                     ui.fitted_right(ui.word(("左右箭头切换商品","Arrows change product")),[x+w*0.7,y+85.,w*0.3-5.,20.],palette().gold);
                 }
                 // Use the same visible rows and denominator as the painted bars.
