@@ -1855,6 +1855,21 @@ impl Host {
                     admitted
                 })
         } else { Vec::new() };
+        // An independent, pickable model can supply its own callout even
+        // without a sprite. Its plate and model retain separate hit areas.
+        if on_map && local_names && self.camera.mpp<=65. && !planning_transport
+            && self.hud.page==formal_ui::Page::Map && !self.hud.market_map && !self.hud.desk.modal.get()
+            && self.thematic.layer(self.mode).is_none() && self.thematic.atlas.selected.is_none() {
+            for model in &projected_sites {
+                let Some(i)=model.place else {continue;};
+                if self.world.places[i].id!=landmarks::GIZA
+                    || !self.renderer.as_ref().is_some_and(|r|r.has_model(model)) {continue;}
+                if let Some(tips)=model.pyramid_tips(self.size) {
+                    landmark_bounds.push(ui::LandmarkBounds::ModelCaption(i,model.screen_bounds,tips));
+                }
+                break;
+            }
+        }
         // A palace's catalogue footprint may cover unrelated streets.
         // Remove only the one replaced by this frame's resident projection.
         let palace_roofs=landmark_bounds.iter().filter_map(|&bounds| match bounds {

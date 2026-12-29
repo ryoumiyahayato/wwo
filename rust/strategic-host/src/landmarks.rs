@@ -312,7 +312,17 @@ enum ModelAsset { Landmark(usize), City(usize), CityKit(usize,usize), CityPage(u
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ModelKey { asset: ModelAsset, lod: Lod }
 
+pub(crate) const GIZA: &str = "landmark:giza_pyramids_1900";
+// One immutable, single-LOD GLB. Store only its triangle centres at the
+// normal mesh decode, never a camera projection or a second copy of the mesh.
+static GIZA_FACES: std::sync::OnceLock<Box<[Vec3]>> = std::sync::OnceLock::new();
+
 impl ModelKey {
+    fn giza(self) -> bool {
+        matches!(self.asset, ModelAsset::Landmark(i)
+            if self.lod==Lod::Single && ASSETS[i].path=="res://assets/landmarks/giza_pyramids_1900.glb")
+    }
+
     pub fn transport(model: TransportModel, lod: ModelLod) -> Self {
         Self { asset: ModelAsset::Transport(model, lod), lod: match lod {
             ModelLod::Near => Lod::Near,
@@ -370,6 +380,23 @@ pub struct VisibleModel {
     pub lod_range: [f32; 2],
     pub alternate: Option<(ModelKey, f32)>,
     pub city_page: Option<crate::city_models::CityDraw>,
+}
+
+impl VisibleModel {
+    pub(crate) fn pyramid_tips(&self, size: [u32;2]) -> Option<crate::ui::LandmarkTips> {
+        if !self.key.giza() { return None; }
+        let [w,h]=size.map(|n|n as f32);
+        let [x,y,a,b]=self.screen_bounds;
+        if x<0. || y<0. || x+a>w || y+b>h { return None; }
+        let matrix=Mat4::from_cols_array_2d(&self.clip_from_model);
+        let points=GIZA_FACES.get()?.iter().map(|&point| {
+            let p=matrix.transform_point3(point);
+            [(1.+p.x)*w*0.5,(1.-p.y)*h*0.5]
+        });
+        // These points are already inside individual faces. Moving them
+        // toward the centre of all three pyramids could land on empty sand.
+        crate::ui::LandmarkTips::projected(points,self.screen_bounds,0.)
+    }
 }
 
 impl Landmarks {
@@ -848,6 +875,12 @@ pub(crate) fn decode(
     }
     if model.indices.is_empty() {
         return Err(io::Error::other(format!("{} has no static triangles", key.model())));
+    }
+    if key.giza() {
+        GIZA_FACES.get_or_init(|| model.indices.chunks_exact(3).map(|tri| {
+            let vertex=|i:usize|Vec3::from_array(model.vertices[tri[i] as usize].position);
+            (vertex(0)+vertex(1)+vertex(2))/3.
+        }).collect());
     }
     if let Some(memory) = memory {
         let mesh_bytes = crate::city_models::model_mesh_bytes(&model);

@@ -74,6 +74,7 @@ impl LandmarkTips {
 
 enum Attachment {
     Landmark(Option<LandmarkTips>),
+    Side(LandmarkTips),
     Site(Option<[f32;2]>),
     Sheaves([[f32;2];2]),
 }
@@ -90,6 +91,14 @@ pub(super) fn draw(
     text: &mut Mesh,
 ) -> Option<([f32; 4], [f32; 4])> {
     callout(skin,name,size,anchor,Attachment::Landmark(tips),selected,occupied,None,plates,text).map(|(area,line,_)| (area,line))
+}
+
+pub(super) fn side(
+    skin: &Skin, name: &str, size: [f32;2], anchor: [f32;4], tips: LandmarkTips,
+    selected: bool, occupied: &[[f32;4]], plates: &mut Mesh, text: &mut Mesh,
+) -> Option<([f32;4],[f32;4])> {
+    callout(skin,name,size,anchor,Attachment::Side(tips),selected,occupied,None,plates,text)
+        .map(|(area,line,_)| (area,line))
 }
 
 pub(super) fn sites(
@@ -269,7 +278,13 @@ fn callout(
         _ => (true,true),
     };
     for (right, above) in [(r,t), (!r,t), (r,!t), (!r,!t)] {
-        let (corner, elbow) = approach([x,y,w,h], right, above);
+        let (corner, mut elbow) = approach([x,y,w,h], right, above);
+        // After all ordinary captions, a nearly horizontal approach
+        // can clear a neighbouring roof. Retain the same outward reach,
+        // two-pixel clearance and projected support on the masonry.
+        if matches!(attachment, Attachment::Side(_)) {
+            elbow[1]=corner[1]+if above {-3.} else {3.};
+        }
         let at = [
             elbow[0] + if right { 5. } else { -wide-5. },
             (elbow[1]-high*0.5).round(),
@@ -290,6 +305,7 @@ fn callout(
                 (above || right==(point[0]>=x+w*0.5)).then_some(point)
             }
             Attachment::Landmark(tips) => tips.map(|points| points.toward(right,above)),
+            Attachment::Side(tips) => Some(tips.toward(right,above)),
         };
         // Keep the original clearance rectangle and neck position. Only
         // the narrow end of the ink reaches the projected fitting.

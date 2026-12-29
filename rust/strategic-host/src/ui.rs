@@ -75,6 +75,7 @@ pub struct LandmarkTips([[f32;2];4]);
 pub enum LandmarkBounds {
     Resident([f64;2], [f32;4], Option<&'static str>, Option<LandmarkTips>),
     Independent(usize, [f32;4]),
+    ModelCaption(usize, [f32;4], LandmarkTips),
 }
 
 pub struct Ui<'a> {
@@ -371,7 +372,7 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     // Independent models keep the original sprite reservation and hit.
     occupied.extend(ui.landmark_bounds.iter().filter_map(|&bounds| match bounds {
         LandmarkBounds::Resident(_,area,..)=>Some(area),
-        LandmarkBounds::Independent(..)=>None,
+        LandmarkBounds::Independent(..) | LandmarkBounds::ModelCaption(..)=>None,
     }));
     let mut candidates=Vec::new();
     let mut monuments=Vec::new();
@@ -791,19 +792,52 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
             hits.push(Hit { area, action: Action::Select(Object::Place(i)) });
         }
     }
+    // previous was cleared before marker placement. Only an icon already
+    // placed this frame can suppress its independent model caption here.
+    for &bounds in ui.landmark_bounds {
+        let LandmarkBounds::ModelCaption(i,area,tips)=bounds else {continue;};
+        let place=&world.places[i];
+        let chosen=ui.selected==Some(Object::Place(i));
+        if ui.labels && !previous.contains(&i) && place.display_symbol
+            && (chosen || ui.camera.mpp<=place.max_mpp)
+            && active(ui.date,&place.from_date,&place.to_date)
+            && map_facilities::visible(ui.mode,place,map_facilities::symbol(&place.symbol),Facility::at(place,ui.date)) {
+            monuments.push((chosen,i,(area,Some(tips))));
+        }
+    }
     // City lettering has first choice. Keep landmark leaders clear of
     // the same roofs as the plates without enlarging any model's hit.
-    for (chosen,i,(anchor,tips)) in monuments {
+    let mut caption_hit=|i:usize,area| {
+        previous.insert(i);
+        if world.places[i].selectable {
+            hits.push(Hit {area,action:Action::Select(Object::Place(i))});
+        }
+    };
+    monuments.retain(|&(chosen,i,(anchor,tips))| {
         let object=Object::Place(i);
         let name=object_name(world,skin,object);
         let count=occupied.len();
         occupied.extend_from_slice(ui.city_roofs);
         let label=landmark_callout::draw(skin,name,[w,h],anchor,tips,chosen,occupied,plates,text);
         occupied.truncate(count);
+        let Some((area,line))=label else {return tips.is_some();};
+        occupied.extend([area,line]);
+        caption_hit(i,area);
+        false
+    });
+    // Keep the normal four slots and every existing pick first. A
+    // fallback leader can only identify an already projected monument.
+    for (chosen,i,(anchor,tips)) in monuments {
+        if ui.formal.hud.desk.modal.get() {break;}
+        let Some(tips)=tips else {continue;};
+        let name=object_name(world,skin,Object::Place(i));
+        let count=occupied.len();
+        occupied.extend_from_slice(ui.city_roofs);
+        let label=landmark_callout::side(skin,name,[w,h],anchor,tips,chosen,occupied,plates,text);
+        occupied.truncate(count);
         if let Some((area,line))=label {
             occupied.extend([area,line]);
-            previous.insert(i);
-            if world.places[i].selectable {hits.push(Hit {area,action:Action::Select(object)});}
+            caption_hit(i,area);
         }
     }
     // A blocked name or leader keeps both sprite quads at the original
