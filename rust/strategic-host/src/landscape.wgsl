@@ -1465,6 +1465,20 @@ struct Habitat {
     climate_moisture:f32, climate_rain:f32,
 };
 
+// Retain gaps in the stand field. Only the surveyed forest interior can
+// carry a lower tier between packed groups. A damp bank alone cannot
+// supply the climatic moisture needed to admit that tier.
+fn forest_reserve(pattern:vec2f,mpp:f32)->f32 {
+    return .08*(1.-smoothstep(80.,125.,mpp))*smoothstep(.22,.43,pattern.x);
+}
+
+fn humid_interior(land:LandCover,site:Habitat,grade:f32,h:f32)->f32 {
+    if land.crop+land.urban+land.bare+land.snow+land.damp>0. {return 0.;}
+    return smoothstep(.78,.96,land.forest)*smoothstep(.71,.83,site.climate_moisture)
+        *smoothstep(.52,.94,site.heat)*(1.-smoothstep(.035,.17,grade))
+        *(1.-smoothstep(800.,1700.,h));
+}
+
 // Both the coarse elevation fallback and detailed chart use these two
 // altitudes. Rainfall is expressed as a bounded moisture index.
 fn snow_limits(latitude:f32,moist:f32)->vec2f {
@@ -1961,6 +1975,12 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         open_floor=lowland*open_wood*(1.-retention);
         let dense=moist_canopy(site.heat,site.moisture,land.forest,packing);
         crown_mass=mix(crown_mass,1.,.52*lowland*dense)*(1.-open_floor);
+        // The grouped meshes cover only part of the lower tier. Retain
+        // the local leaf and understory pigments between accepted sites.
+        if farm<=0. && mpp<125. && land.forest>.78 {
+            let lower=forest_reserve(pattern,mpp)*humid_interior(land,site,grade,h);
+            crown_mass=max(crown_mass,lower*(2.4+1.8*stand_edge));
+        }
     }
     let resolved_stand=(1.-smoothstep(102.,163.,mpp))*smoothstep(.035,.30,land.forest);
     let stand_gap=resolved_stand*(1.-crown_mass);

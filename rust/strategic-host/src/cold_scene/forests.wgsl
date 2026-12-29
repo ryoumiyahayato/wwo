@@ -80,8 +80,11 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     if any(px<vec2f(-32.)) || any(px>screen+32.) {return;}
     let pattern=forest_patch(world);
     let packing=forest_packing(pattern);
-    let cutoff=limit*packing*mix(.62,1.,packing);
-    if rank>=cutoff {return;}
+    var cutoff=limit*packing*mix(.62,1.,packing);
+    // Reuse the original rank. Only the lowest eight percent of the
+    // existing budget may reach cover lookup through a sparse patch.
+    let reserve=limit*forest_reserve(pattern,mpp);
+    if rank>=max(cutoff,reserve) {return;}
     // At 20 km the atlas can select Z6 for the entire view. Its cover
     // and elevation must use the same physical texel size for slope tests.
     if view.map_style.z<6. {return;}
@@ -95,6 +98,12 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     if grade>.75 {return;}
     let cover=rural_cover(landscape_material(page,1.,1.,false),grade,height,0.);
     let site=habitat_at(ll,height,grade,cover);
+    let lower=rank>=cutoff;
+    var interior_cutoff=cutoff;
+    if reserve>cutoff {
+        interior_cutoff=max(cutoff,reserve*humid_interior(cover,site,grade,height));
+        if rank>=interior_cutoff {return;}
+    }
     // Cold continental annual means can put the estimated tree line at
     // sea level. Trust mapped boreal forest on low ground below permanent ice.
     let boreal=smoothstep(52.,58.,abs(ll.y))*smoothstep(.40,.80,cover.forest);
@@ -104,6 +113,7 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let metres=vec2f(max(.01,cos(radians(ll.y))),1.)*(PI*EARTH/180.);
     let plain=grade<.105 && height<1700.;
     let bank=plain && mpp<145. && inland_bank(ll,metres);
+    if lower && bank {return;}
     // CRU moisture is regional. A green shore pixel need not itself
     // be classified as sand to carry a palm grove.
     let palm=bank && site.moisture-.25*cover.damp<.23 && abs(ll.y)<36.;
@@ -113,6 +123,10 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let sparse=site.savanna*smoothstep(.09,.57,cover.grass+cover.shrub);
     let woodland=smoothstep(.14,.82,cover.forest)*mix(.34,1.,smoothstep(.19,.72,closure));
     let farm=historical_farm(ll,cover,grade,height,mpp);
+    if lower && farm>0. {return;}
+    // Fade through one continuous rank interval, including the original
+    // sites where a thin group becomes part of a larger stand.
+    if !bank && farm<=0. {cutoff=interior_cutoff;}
     let cultivated=farm>.5;
     // Break open woodland into stands on two scales. Opposing DEM taps
     // from landscape_slope distinguish gullies from inclined hillsides.
