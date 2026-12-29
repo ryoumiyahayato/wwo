@@ -426,6 +426,17 @@ fn vs(@builtin(vertex_index) vertex:u32,
                 let rise_light=smoothstep(.02,1.14,height);
                 shaded=mix(vec3f(.12,.19,.28),vec3f(.93,.89,.78),face)*(.30+.70*rise_light);
             }
+        } else if raw_z.w==2. && height>=0. && height<=1.38 {
+            // Only the two coal mounds. Let their upper facets reflect the
+            // sky and the plot key, leaving the dark toe and workload intact.
+            let kit=p.xz-(vec2f(3.955,2.55)-vec2f(x.w,z.w));
+            if pile_radius_squared(kit)<=1.001 {
+                let rise_light=smoothstep(.24,1.06,height);
+                let sky=smoothstep(.04,.87,normal.y);
+                let face=smoothstep(-.43,.51,sun-.73*normal.y);
+                let detail=1.-smoothstep(48.,88.,relief.chart.z);
+                shaded+=vec3f(.093,.125,.157)*rise_light*detail*(.23+.77*sky)*(.15+.85*face);
+            }
         } else if raw_z.w>=11. && raw_z.w<=14. {
             // The village is one multi-house mesh. Carry the same broad
             // light across it while keeping the pitch of each small roof.
