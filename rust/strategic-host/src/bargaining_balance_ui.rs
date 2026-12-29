@@ -1,6 +1,6 @@
 //! Native WWO HUD adapter for the reusable negotiation scale.
 //! The bargaining owner supplies validated weights and owns the component lifecycle.
-use crate::{formal_ui::Skin, overlay::Mesh};
+use crate::{formal_ui::{mirror_avatar::Likeness, Skin}, overlay::Mesh};
 use std::f32::consts::TAU;
 use wwo_map_lab::negotiation_balance::{
     drawing::{self, Canvas, Color},
@@ -63,6 +63,7 @@ struct HudCanvas<'a> {
     skin: &'a Skin,
     meeting: &'a Meeting,
     diplomatic: bool,
+    seat_portraits: Option<&'a [Option<Likeness>; 2]>,
     layout: MeetingLayout,
     portrait_start: usize,
     portraits: usize,
@@ -274,11 +275,22 @@ impl HudCanvas<'_> {
         let portrait_width = (88. * scale).min(caption);
         let magnification = portrait_width / (right - left);
         let portrait_top = self.layout.portrait_top;
-        for vertex in vertices {
-            let [x, y] = vertex.position;
-            vertex.position = [center + (x - (left + right) * 0.5) * magnification,
-                portrait_top + (y - top) * magnification];
-            vertex.color[3] = vertex.color[3].saturating_add(vertex.color[3] / 3);
+        if let Some(face) = self.seat_portraits.and_then(|p| p[side.index()].as_ref()) {
+            // Each engraving follows its own panel and is the only geometry
+            // appended since portrait_start. Remove its indices before reuse.
+            let start = self.portrait_start;
+            let first = self.solid.indices.partition_point(|&i| (i as usize) < start);
+            self.solid.indices.truncate(first);
+            self.solid.vertices.truncate(start);
+            face.draw_in(self.solid, [center - portrait_width * 0.5, portrait_top,
+                portrait_width, (bottom - top) * magnification]);
+        } else {
+            for vertex in vertices {
+                let [x, y] = vertex.position;
+                vertex.position = [center + (x - (left + right) * 0.5) * magnification,
+                    portrait_top + (y - top) * magnification];
+                vertex.color[3] = vertex.color[3].saturating_add(vertex.color[3] / 3);
+            }
         }
 
         let person = &self.meeting.people[side.index()];
@@ -498,6 +510,7 @@ pub fn meeting_layers(
     message: &str,
     english: bool,
     diplomatic: bool,
+    portraits: &[Option<Likeness>; 2],
 ) -> crate::ui::Layers {
     use crate::ui::Ink;
     let mut layers = std::array::from_fn(|_| (Mesh::default(), Ink::Solid));
@@ -513,6 +526,7 @@ pub fn meeting_layers(
         skin,
         meeting,
         diplomatic,
+        seat_portraits: diplomatic.then_some(portraits),
         layout: MeetingLayout::new(size, meeting.frame().angle),
         portrait_start: 0,
         portraits: 0,

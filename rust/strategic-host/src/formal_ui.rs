@@ -2,7 +2,7 @@ use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,
     world::{Admin,Polity,World}};
 pub(crate) mod compass;
 mod character_card;
-mod mirror_avatar;
+pub(crate) mod mirror_avatar;
 pub(crate) mod country_affairs;
 pub(crate) use character_card::CharacterCard;
 pub(crate) mod gameplay;

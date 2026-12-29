@@ -143,6 +143,7 @@ impl Host {
             message,
             self.hud.english,
             diplomatic,
+            &desk.meeting_portraits,
         );
         let capture = audit_png
             .or_else(|| self.screenshot.as_deref())

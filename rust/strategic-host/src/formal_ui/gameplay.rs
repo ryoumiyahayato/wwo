@@ -153,6 +153,7 @@ pub struct Desk {
     pub partner: Option<usize>,
     pub select_cession: bool,
     pub proposal: Option<(DiplomaticOrder, ProposalAssessment)>,
+    pub(crate) meeting_portraits: [Option<super::mirror_avatar::Likeness>; 2],
     pub deferred: BTreeSet<usize>,
     pub message: String,
 }

@@ -1032,18 +1032,53 @@ pub(super) fn draw_unrecorded(mesh: &mut Mesh, bounds: [f32; 4]) {
     draw_cached(mesh, bounds, "", 0, None, cameo);
 }
 
-pub(super) fn draw(
-    mesh: &mut Mesh, bounds: [f32; 4], preset: Preset, person: &PersonView,
-) {
+fn portrait_id(person: &PersonView) -> Option<&str> {
     let id = match person.id.trim() {
-        "" | "person:" => return draw_unrecorded(mesh, bounds),
+        "" | "person:" => return None,
         "person:player" => person.name.trim(),
         id => id,
     };
-    if id.is_empty() {
-        return draw_unrecorded(mesh, bounds);
-    }
-    draw_cached(mesh, bounds, id, person.age_years, Some(preset), || {
-        Portrait::new().bake(&Sitter::new(preset, id, person.age_years))
+    (!id.is_empty()).then_some(id)
+}
+
+fn draw_person(mesh: &mut Mesh, bounds: [f32; 4], preset: Preset, id: &str, years: u32) {
+    draw_cached(mesh, bounds, id, years, Some(preset), || {
+        Portrait::new().bake(&Sitter::new(preset, id, years))
     });
+}
+
+pub(super) fn draw(
+    mesh: &mut Mesh, bounds: [f32; 4], preset: Preset, person: &PersonView,
+) {
+    match portrait_id(person) {
+        Some(id) => draw_person(mesh, bounds, preset, id, person.age_years),
+        None => draw_unrecorded(mesh, bounds),
+    }
+}
+
+/// Only the mirror inputs travel with a seat. The world owns the profile.
+pub(crate) struct Likeness {
+    id: String,
+    years: u32,
+    preset: Preset,
+}
+
+impl Likeness {
+    pub(super) fn read(person: &PersonView, sex: wwo_map_lab::formal_population::CohortSex) -> Option<Self> {
+        use wwo_map_lab::formal_population::CohortSex;
+        let preset = match sex {
+            CohortSex::Male => Preset::Man,
+            CohortSex::Female => Preset::Woman,
+        };
+        Some(Self { id: portrait_id(person)?.to_owned(), years: person.age_years, preset })
+    }
+
+    /// Fit the glass inside the existing engraving without stretching the face.
+    pub(crate) fn draw_in(&self, mesh: &mut Mesh, [x, y, w, h]: [f32; 4]) {
+        let [cx, cy, rx, ry] = GLASS;
+        let scale = (w / (2. * rx * W as f32)).min(h / (2. * ry * H as f32));
+        let (width, height) = (W as f32 * scale, H as f32 * scale);
+        let frame = [x + w * 0.5 - width * cx, y + h * 0.5 - height * cy, width, height];
+        draw_person(mesh, frame, self.preset, &self.id, self.years);
+    }
 }
