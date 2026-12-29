@@ -1217,6 +1217,11 @@ fn shore_class(pixel:vec2i, size:vec2i, center:u32) -> u32 {
 }
 
 fn pixel_shore(at:vec2i,size:vec2i,center:u32) -> Shore {
+    var corner=false;
+    return pixel_bank(at,size,center,&corner);
+}
+
+fn pixel_bank(at:vec2i,size:vec2i,center:u32,corner:ptr<function,bool>) -> Shore {
     let adjacent=vec4u(shore_class(at-vec2i(1,0),size,center),shore_class(at+vec2i(1,0),size,center),
                        shore_class(at-vec2i(0,1),size,center),shore_class(at+vec2i(0,1),size,center));
     let axis=dot(vec4f((adjacent & vec4u(2u)) >> vec4u(1u)),vec4f(.25));
@@ -1226,6 +1231,18 @@ fn pixel_shore(at:vec2i,size:vec2i,center:u32) -> Shore {
                           shore_class(at-vec2i(1,-1),size,center),shore_class(at+vec2i(1,-1),size,center));
         let diagonal=dot(vec4f((corners & vec4u(2u)) >> vec4u(1u)),vec4f(.25));
         wet+=.135*(diagonal-axis);
+        // Require a full 2x2 quadrant of the centre class and the same
+        // opposite class everywhere else. Reject spits, opposing banks,
+        // diagonal channels and junctions of marine and inland water.
+        if axis==.5 && adjacent.x!=adjacent.y && adjacent.z!=adjacent.w {
+            let water_class=max(adjacent.x,adjacent.y);
+            let dry_center=(center&3u)==1u;
+            // Match corners in screen order: NW, SE, SW, NE.
+            let quadrant=select(min(adjacent.xyxy,adjacent.zwwz),
+                                max(adjacent.xyxy,adjacent.zwwz),dry_center);
+            *corner=water_class==max(adjacent.z,adjacent.w) && (dry_center || (center&3u)==water_class)
+                && all(corners==quadrant) && all(at>vec2i(0)) && all(at<size-1);
+        }
     }
     let basin=select(max(max(adjacent.x,adjacent.y),max(adjacent.z,adjacent.w)),center&3u,water_bit(center)>0.);
     return Shore(center,basin,wet);
@@ -1286,14 +1303,16 @@ fn shore_paint_enabled(mpp:f32) -> bool {
 // Refine only the colour of a mixed, resident pixel. Each rotated-grid
 // point goes through the same inverse chart projection and QWG polygon
 // test as the centre. Missing or fading data leave the old coverage intact.
-fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32) -> Shore {
+fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,corner:bool) -> Shore {
     if raw.wet<=0. || raw.wet>=1. || water_weight(raw.sample)<1. {return raw;}
     var offsets=array<vec2f,4>(vec2f(-.125,-.375),vec2f(.375,-.125),
                                vec2f(.125,.375),vec2f(-.375,.125));
     var wet=0.;
+    var uniform_corner=corner;
     for (var i=0u;i<4u;i++) {
         let sample=projected_water(pixel+offsets[i]);
         if water_weight(sample)<1. {return raw;}
+        uniform_corner=uniform_corner && (sample&3u)==(raw.sample&3u);
         wet+=water_bit(sample);
     }
     // The original centre owns the majority even on an isolated spit or
@@ -1301,18 +1320,23 @@ fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32) -> Shore {
     let center=water_bit(raw.sample);
     let area=clamp(.25*wet,.51*center,.49+.51*center);
     let fade=1.-smoothstep(96.,125.,mpp);
-    return Shore(raw.sample,raw.basin,mix(raw.wet,area,.84*fade));
+    // Keep more of the diagonal filter only when all four subpixels
+    // missed the turn. Both inputs still give the centre the majority.
+    let detail=select(.84,.50,uniform_corner);
+    return Shore(raw.sample,raw.basin,mix(raw.wet,area,detail*fade));
 }
 
 fn screen_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
-    return canal_shore(bank_shore(pixel,ll,earth,false),ll);
+    var corner=false;
+    return canal_shore(bank_shore(pixel,ll,earth,false,&corner),ll);
 }
 
 fn surface_shore(pixel:vec2f,ll:vec2f,earth:vec3f,paint:bool) -> Shore {
     let mpp=view.viewport.z*EARTH;
     let refine=paint && shore_paint_enabled(mpp);
-    var raw=bank_shore(pixel,ll,earth,refine);
-    if refine {raw=footprint_shore(pixel,raw,mpp);}
+    var corner=false;
+    var raw=bank_shore(pixel,ll,earth,refine,&corner);
+    if refine {raw=footprint_shore(pixel,raw,mpp,corner);}
     return canal_shore(raw,ll);
 }
 
@@ -1336,7 +1360,7 @@ fn canal_shore(raw:Shore,ll:vec2f) -> Shore {
     return shore;
 }
 
-fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool) -> Shore {
+fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool,corner:ptr<function,bool>) -> Shore {
     let center=screen_water(pixel);
     if center==0u {return Shore(0u,0u,0.);}
     let size=vec2i(view.viewport.xy);
@@ -1349,7 +1373,7 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool) -> Shore {
     let parallel=length(earth.xz);
     let cell=vec2f(parallel,1.)*(PI*EARTH/(180.*4096.));
     let near=1.-smoothstep(.92,1.94,footprint/max(.01,cell.y));
-    if near<=0. {return pixel_shore(at,size,center);}
+    if near<=0. {return pixel_bank(at,size,center,corner);}
     // Uniform QWG cells are kilometres across. Away from their rim the
     // entire stencil agrees, including the one-pixel filter.
     let tile_grid=natural_uv(ll)*vec2f(256.,128.);
@@ -1364,7 +1388,7 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool) -> Shore {
     }
     // The colour pass will resolve the actual footprint at a mixed edge.
     // It does not also need the coarse geographic reconstruction.
-    if refine {return pixel_shore(at,size,center);}
+    if refine {return pixel_bank(at,size,center,corner);}
     // All fragments in a patch project the same geographic knots to exactly
     // the same raster addresses, even when a knot lies on a pixel boundary.
     let origin_ll=round(ll*128.)/128.;
@@ -5954,7 +5978,8 @@ fn stroke_piece(ll:vec2f,first:u32,piece:u32,display:u32) -> u32 {
     let world=near_world(p.xy);
     let mpp=view.viewport.z*EARTH;
     let sample=screen_water(p.xy);
-    let shore=pixel_shore(vec2i(p.xy),vec2i(view.viewport.xy),sample);
+    var corner=false;
+    let shore=pixel_bank(vec2i(p.xy),vec2i(view.viewport.xy),sample,&corner);
     let old=p.xy*tile.edge_ready.xy+tile.edge_ready.zw;
     let cached=textureSampleLevel(city_data,linear,old/view.viewport.xy,0.);
     let inside=all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5);
@@ -5974,7 +5999,7 @@ fn stroke_piece(ll:vec2f,first:u32,piece:u32,display:u32) -> u32 {
             // already mixed pixel. Keep the political centre class and
             // basin, including the fast paths for solid land and water.
             if shore_paint_enabled(mpp) {
-                edge.wet=canal_shore(footprint_shore(p.xy,shore,mpp),ll).wet;
+                edge.wet=canal_shore(footprint_shore(p.xy,shore,mpp,corner),ll).wet;
             } else {
                 edge.wet=screen_shore(p.xy,ll,world).wet;
             }
