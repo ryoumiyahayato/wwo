@@ -655,7 +655,7 @@ fn oil_unit(v: vec3f) -> vec3f {
 // Snow strokes carry plain, escarpment and dry ice sheet weights on land.
 // Cliff is the close, two-footprint support for a shared slope brush.
 // Wall opens the long side of that brush on exposed alpine faces.
-fn oil_lattice(world: vec3f, slope: vec2f, spine:vec4f, period: f32, brush:vec3f, ground:vec4f,
+fn oil_lattice(world: vec3f, slope: vec2f, spine:vec4f, steady:f32, period: f32, brush:vec3f, ground:vec4f,
                mineral:vec2f, flow:vec4f, snow_brush:vec4f, flank:f32, flat_wash:f32, cliff:f32, wall:f32) -> OilMark {
     let latitude_support = length(world.xz);
     let east = oil_unit(vec3f(world.z,0.,-world.x));
@@ -806,7 +806,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, spine:vec4f, period: f32, brush:vec3f
     let thickness=1.+.18*fringe-.32*wet-.43*sand-.44*sheet+.19*knife;
     let reach=(length_scale+sea*.166-low*(.105-.081*brush.x)-.048*grass-.21*scrub
         +.33*sand-.09*rock+.16*lay+.17*wet-.13*fringe+.16*flat_wash-.15*ice_lay+.23*sheet_drag)
-        *(1.-.31*spine.w+.14*spine.z);
+        *(1.-.31*spine.w+.14*spine.z)*(1.-.24*steady);
     let breadth=width-sea*.019+low*(.128-.115*brush.x)+.026*grass+.076*scrub
         -.127*sand-.061*rock*low+.13*flat_wash+.041*ice_lay+.12*sheet_drag;
     let scatter=(mix(.51,.97,brush.x)+low*.19-sea*.26+.41*scrub-.09*grass-.31*sand)
@@ -994,18 +994,18 @@ fn oil_lattice(world: vec3f, slope: vec2f, spine:vec4f, period: f32, brush:vec3f
     return OilMark(heel,ridge/max(1.,length(ridge)),seam);
 }
 
-fn oil_stroke_field(world: vec3f, slope: vec2f, spine:vec4f, m: f32, brush:vec3f, ground:vec4f,
+fn oil_stroke_field(world: vec3f, slope: vec2f, spine:vec4f, steady:f32, m: f32, brush:vec3f, ground:vec4f,
                     mineral:vec2f, flow:vec4f, snow_brush:vec4f, flank:f32, flat_wash:f32, cliff:f32, wall:f32) -> OilMark {
     // The chart supplies the sphere normal. Only adjacent, fixed grids blend.
     var footprints = array<f32,8>(25.5,62.5,200.,625.,2000.,6250.,18000.,48000.);
     var periods = array<f32,8>(515.,1280.,3960.,12100.,37400.,114000.,288000.,768000.);
     var i=0u;
     while i<7u && m>=footprints[i+1u] {i++;}
-    let fine=oil_lattice(world,slope,spine,periods[i],brush,ground,mineral,flow,snow_brush,flank,flat_wash,cliff,wall);
+    let fine=oil_lattice(world,slope,spine,steady,periods[i],brush,ground,mineral,flow,snow_brush,flank,flat_wash,cliff,wall);
     if i==7u {return fine;}
     let lod_weight=oil_s(footprints[i],footprints[i+1u],m);
     if lod_weight<=0. {return fine;}
-    let coarse=oil_lattice(world,slope,spine,periods[i+1u],brush,ground,mineral,flow,snow_brush,flank,flat_wash,cliff,wall);
+    let coarse=oil_lattice(world,slope,spine,steady,periods[i+1u],brush,ground,mineral,flow,snow_brush,flank,flat_wash,cliff,wall);
     // Let a loaded stroke survive the handoff instead of averaging its
     // heel with empty canvas. The two endpoints stay exactly on their LOD.
     let pull=clamp(abs(coarse.stroke)-abs(fine.stroke),-.8,.8);
@@ -1017,7 +1017,7 @@ fn oil_stroke_field(world: vec3f, slope: vec2f, spine:vec4f, m: f32, brush:vec3f
 
 fn oil_surface_mark(world: vec3f, slope: vec2f, m: f32, brush:vec3f, ground:vec4f,
                     mineral:vec2f, flow:vec4f) -> OilMark {
-    return oil_stroke_field(world,slope,vec4f(0.),m,brush,ground,mineral,flow,vec4f(0.),0.,0.,0.,0.);
+    return oil_stroke_field(world,slope,vec4f(0.),0.,m,brush,ground,mineral,flow,vec4f(0.),0.,0.,0.,0.);
 }
 
 fn oil_mark(world:vec3f, slope:vec2f, m:f32, brush:vec3f) -> OilMark {
@@ -1839,11 +1839,18 @@ struct SheetLight {
     unresolved:f32,
 };
 
+struct MountainLight {
+    wide: f32,
+    change: f32,
+    support: f32,
+    steady: f32,
+}
+
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
                   slope:vec2f,h:f32,ridge:f32,valley:f32,mpp:f32,farm:f32,oil:bool,
                   paint_slope:vec2f,residency:f32,scan_light:f32,
                   bank_paint:vec3f,light_slope:vec2f,near_bend:f32,snow_light_frame:SheetLight,
-                  slope_match:f32,face_support:f32,bend_support:f32)->StrataPaint {
+                  slope_match:f32,face_support:f32,bend_support:f32,planes:MountainLight)->StrataPaint {
     let grade=length(slope);
     let site=habitat_at(ll,h,grade,land);
     let w=natural_weights(site,land,h);
@@ -2417,7 +2424,11 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         normal_gain+=.66*support*(.66+.34*bend_support)*turn/(.052+turn);
     }
     let normal=normalize(vec3f(-lit_slope*normal_gain,1.));
-    let light=dot(normal,LANDSCAPE_SUN)-LANDSCAPE_SUN.z;
+    let local_light=dot(normal,LANDSCAPE_SUN)-LANDSCAPE_SUN.z;
+    // Set the large face from the wide DEM. Keep the cubic normal's
+    // signed change through the diffuse rolloff, even on a shaded wall.
+    let face_mix=planes.support*select(.58,.85,oil);
+    let light=mix(local_light,planes.wide+.46*planes.change,face_mix);
     // The close scan already carries diffuse light on the same DEM.
     // Roll the back slope into skylight before the floor clips adjacent
     // normals to one tone. Keep the sunlit face and the texture relief.
@@ -2442,8 +2453,19 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // steep face. Level snow keeps its original diffuse response.
     let wall=max(high_face,.83*rock_turn)*(1.-.57*snow);
     let wall_light=1.+(direct-1.)/(1.+abs(direct-1.)*select(1.57,2.14,direct>1.));
-    let shading=clamp(mix(diffuse,wall_light,wall)+texture_relief*grain_gain*(1.-.56*high_face),
-        .54,1.31-.206*snow);
+    let residual=.38*planes.change/(1.+1.8*abs(planes.change));
+    let diffuse_face=mix(diffuse,wall_light,wall)+texture_relief*grain_gain*(1.-.56*high_face)
+        +face_mix*residual;
+    let ceiling=1.31-.206*snow;
+    var shading=clamp(diffuse_face,.54,ceiling);
+    if planes.support>0. {
+        // Approach the original limits continuously. Neighbouring
+        // bright facets retain different values below the snow cap.
+        let high=max(0.,diffuse_face-ceiling+.16);
+        let low=max(0.,.70-diffuse_face);
+        let soft=diffuse_face-high*high/(.16+high)+low*low/(.16+low);
+        shading=mix(shading,soft,planes.support);
+    }
     let half_sun=normalize(LANDSCAPE_SUN+vec3f(0.,0.,1.));
     let spec=pow(max(0.,dot(normal,half_sun)),38.)*(.68+.54*fine);
     let frost=alpine*snow*(1.-sheet);
@@ -2749,6 +2771,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var plant_paint=vec4f(0.);
     let paint_grade=mix(slope/weight,form.xy,near)*ground_gain;
     var tilt=cap_light*paint_grade;
+    var planes=MountainLight(0.,0.,0.,0.);
     if view.road_layer.x!=4u && mpp<1250. {
         let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
         let mountain=near*max(mountain_form,smoothstep(.05,.19,grade));
@@ -2794,9 +2817,21 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // cubic bend before blending them. A flat bench or opposite
         // signs at the two footprints cannot establish a rock turn.
         let bend_support=near*smoothstep(.005,.079,ridge*form.z);
+        // Require two resolved slopes on the same side of the crest.
+        // Compare unit normals at equal gain so changing steepness also
+        // breaks a long brush passage on an otherwise constant bearing.
+        let plane_support=near*mountain_form*local*smoothstep(.05,.17,min(grade,local_grade))
+            *smoothstep(.08,.64,agreement)*(1.-smoothstep(.01,.23,cover.forest+cover.crop));
+        if plane_support>0. {
+            let wide=normalize(vec3f(-1.35*(cap_light*(slope/weight)),1.));
+            let fine=normalize(vec3f(-1.35*(cap_light*form.xy),1.));
+            let delta=fine-wide;
+            planes=MountainLight(dot(wide,LANDSCAPE_SUN)-LANDSCAPE_SUN.z,
+                dot(delta,LANDSCAPE_SUN),plane_support,plane_support*(1.-smoothstep(.0025,.058,dot(delta,delta))));
+        }
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,paint_valley,mpp,
             farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support,
-            bend_support);
+            bend_support,planes);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
         if polar_cap {tilt=mix(tilt,sheet.tilt,strata.weak_sheet*strata_gain);}
         ground=mix(motif,strata.color,strata_gain);
@@ -2900,7 +2935,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         let agreement=smoothstep(.001,.017,dot(paint_grade,slope/weight));
         let bevel_fade=sweep_weight*max(.84*crest_axis.z,.76-.52*agreement);
         let spine=vec4f(crest_axis*(.84*sweep_weight),bevel_fade);
-        let mark=oil_stroke_field(world,lay_slope,spine,mpp,brush,vec4f(low_cover,1.,max(terrain,mountain_lay)),
+        let steady=planes.steady*mountain_lay;
+        let mark=oil_stroke_field(world,lay_slope,spine,steady,mpp,brush,vec4f(low_cover,1.,max(terrain,mountain_lay)),
             bare_paint,brush_flow,snow_brush,max(flank,mountain_lay),flat_wash,shared_pull,wall);
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
         // Lay the impasto in grouped passes, leaving broad planes between
@@ -3090,18 +3126,16 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             color=mix(color,facets,flank);
         }
         if mountain_lay>0. {
-            // Keep three broad values across a shoulder. Only the two
-            // DEM normals, the bend and the shared wash place the turn.
-            // Individual strokes cannot move the whole face into shade.
-            // The clipped grazing light loses variation across steep
-            // walls. Use the signed aspect there and let the measured
-            // turn separate a shoulder from the wall below it.
+            // Keep the grouped values at a crest. Across a sustained
+            // slope carry the continuous change in normal into the wash.
             let facing=-dot(lay_slope,LANDSCAPE_SUN.xy);
             let aspect=clamp(facing*1.67,-.49,.49);
             let shoulder_key=.58*facing/(.31+abs(facing))+.23*brush_flow.x;
             let turn=mix(.69*aspect+.29*rake+.105*brush_flow.x,shoulder_key,shared_pull)
                 +(.21*plane+.17*slip)*(1.-.66*sweep_weight);
-            let panel=smoothstep(-.33,-.075,turn)+smoothstep(.052,.30,turn)-1.;
+            let grouped=smoothstep(-.33,-.075,turn)+smoothstep(.052,.30,turn)-1.;
+            let measured=planes.wide+.73*planes.change;
+            let panel=mix(grouped,measured/(.24+abs(measured)),.84*planes.support);
             let tint=mix(vec3f(.053,.049,.042),vec3f(.057,.052,.043),farm_site.y);
             let wash_side=tint*((.54+.37*shared_pull)*panel+.36*stroke);
             // A dark wall keeps one broad value between groups. Push
@@ -3126,7 +3160,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let opening=mix(cluster*(.28+.72*smoothstep(-.14,.29,turn+.19*brush_flow.x)),
                 break_lay*(.31+.69*cluster),shared_pull);
             let lip_load=room*tip*mix(opening,.19+.49*break_lay+.28*cluster,wall)*(1.-.78*distant)
-                *(1.-.57*bevel_fade);
+                *(1.-.57*bevel_fade)*(1.-.62*steady);
             let body=mix(vec3f(.052,.051,.047),vec3f(.053,.063,.077),farm_site.y);
             // The shaded side picks up sky light over the width of the
             // loaded plane. The warm knife turns with the measured slope.
@@ -3136,7 +3170,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let coat=mix(body,blade,.84*wall)*(.88*side+.36*press+bounce)
                 +(.31-.16*shared_pull)*(paint-lit);
             let deposit=wash_side*mix(shade,room,smoothstep(-.17,.16,turn))
-                +charge*coat+mix(vec3f(.101,.103,.108),blade,wall)*lip_load*(1.+.42*shared_pull);
+                +charge*coat*(1.-.39*steady)+mix(vec3f(.101,.103,.108),blade,wall)*lip_load*(1.+.42*shared_pull);
             color=mix(color,lit+load*deposit,mountain_lay);
         }
         // A loaded tip can press through a dark wash. Limit only the
