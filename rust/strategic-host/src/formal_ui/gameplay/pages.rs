@@ -442,17 +442,19 @@ impl Display<'_> {
 
     pub(super) fn economy(&self, list: &mut List, w: &InitialWorld) {
         let gov = owner(w);
-        list.heading(names::entity_or("political_units", w.opening_source(),
-            &w.sources().polities()[w.opening_source()].name_zh, self.skin.english()));
+        let en = self.skin.english();
+        list.entries.push(Entry::LedgerTitle(names::entity_or("political_units", w.opening_source(),
+            &w.sources().polities()[w.opening_source()].name_zh, en)));
+        let summary = |label: &str, value| Entry::LedgerRow(label.to_owned(), value, false);
         if let Some(a) = w.ledger().default_account(&gov) {
-            list.text(format!("国库可用余额   {}", w.organization_currency(&gov).amount(a.available)));
+            list.entries.push(summary(self.skin.choose("国库可用余额", "Available treasury balance"),
+                w.organization_currency(&gov).localized(a.available, en)));
         }
         if let Some(r) = w.tax_rates(&gov) {
-            list.text(format!(
-                "国内税率   {:.2}%   ·   进口税率   {:.2}%",
-                f64::from(r.domestic_bp) / 100.,
-                f64::from(r.import_bp) / 100.
-            ));
+            list.entries.push(summary(self.skin.choose("国内税率", "Domestic tax rate"),
+                format!("{:.2}%", f64::from(r.domestic_bp) / 100.)));
+            list.entries.push(summary(self.skin.choose("进口税率", "Import duty rate"),
+                format!("{:.2}%", f64::from(r.import_bp) / 100.)));
         }
         let unit = if w.appointed_government().is_some() {
             w.domestic_market()
@@ -460,17 +462,22 @@ impl Display<'_> {
             w.player_current_place().and_then(|p| w.market_unit_at(p))
         };
         let Some((market_unit, m)) = unit.and_then(|id| w.macro_economy().markets().get_key_value(id)) else {
-            list.note("没有国内市场账户");
+            list.note(self.skin.choose("没有国内市场账户", "No domestic market account"));
             return;
         };
         let money = wwo_map_lab::display_currency::currency(market_unit);
-        list.text(format!("贸易差额   {}", money.signed(m.trade_balance_centimes)));
-        list.text(format!("关税收入   {}", money.amount(m.tariff_revenue_centimes)));
-        list.heading("国内市场报价");
+        let sign = if m.trade_balance_centimes >= 0 { "+" } else { "" };
+        list.entries.push(summary(self.skin.choose("贸易差额", "Trade balance"),
+            format!("{sign}{}", money.localized(m.trade_balance_centimes, en))));
+        list.entries.push(summary(self.skin.choose("关税收入", "Tariff revenue"),
+            money.localized(m.tariff_revenue_centimes, en)));
+        list.entries.push(Entry::LedgerTitle(self.skin.choose("国内市场报价", "Domestic market quotes").into()));
         for id in m.commodities.keys() {
             let Some(q) = w.player_market_quote(market_unit, id) else { continue; };
             if let Some((name, _, unit)) = w.macro_economy().commodity_info(id) {
-                list.text(format!("{}   {}/{unit}", names::entity_or("commodities", id, name, self.skin.english()), money.amount(q.unit_centimes)));
+                let unit = crate::market_ui::market_unit(unit, en);
+                list.entries.push(Entry::LedgerRow(names::entity_or("commodities", id, name, en),
+                    format!("{}/{unit}", money.localized(q.unit_centimes, en)), true));
             }
         }
     }

@@ -282,6 +282,8 @@ fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]
 enum Entry {
     RouteControls(Vec<(String, Action)>),
     DiplomaticRow(String, String, Option<Action>),
+    LedgerTitle(String),
+    LedgerRow(String, String, bool), // caption, localized value, market quote
     FinanceTabs(usize),
     Text(String, [u8; 4]),
     Headline(String, Action),
@@ -687,10 +689,12 @@ impl Display<'_> {
             }
             list_top += nav_height;
         }
-        // The government list alone starts with a non-interactive column key.
+        // Keep the government columns or the treasury owner on every page.
         // Keep it out of the wheel count, page offsets and scrollbar extent.
         let (column_key,unwrapped)=match unwrapped.split_first() {
             Some((key @ Entry::DiplomaticRow(_,_,None),rows)) if desk.drawer==Drawer::Diplomacy =>
+                (Some(key),rows),
+            Some((key @ Entry::LedgerTitle(_),rows)) if desk.drawer==Drawer::Economy =>
                 (Some(key),rows),
             _ => (None,unwrapped),
         };
@@ -722,7 +726,10 @@ impl Display<'_> {
         let force_tabs = has_force_tabs(&entries);
         let row_height=|entry: &Entry| -> f32 {
             match entry {
-                Entry::Text(_,_) | Entry::Headline(_,_) | Entry::DiplomaticRow(_,_,None)=>24.,
+                Entry::Text(_,_) | Entry::Headline(_,_) | Entry::DiplomaticRow(_,_,None)
+                    | Entry::LedgerTitle(_)=>24.,
+                Entry::LedgerRow(label,value,_) =>
+                    if self.skin.width(label,0)+self.skin.width(value,0)+30.>width {46.} else {24.},
                 Entry::Person(name,_)=>if self.skin.width(name,0)<=width-1. {24.} else {44.},
                 Entry::Button(_,_) if register=>REGISTER_ROW_HEIGHT,
                 _ if receipt && !list.route_summary.is_empty() && h < 410. => 32.,
@@ -813,6 +820,31 @@ impl Display<'_> {
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
             match entry {
+                Entry::LedgerTitle(name) => {
+                    let continuation=yy<list_top && matches!(entries.get(offset),Some(Entry::LedgerRow(_,_,true)));
+                    let caption=if continuation {
+                        format!("{name} · {}",self.skin.choose("国内市场报价","Domestic market quotes"))
+                    } else {name.clone()};
+                    m.rect(left,yy,width,23.,skin1900::alpha(p.shade,180));
+                    m.rect(left,yy+22.,width,1.,p.edge);
+                    let span=width-14.;
+                    let scale=(span/(self.skin.width(&caption,0)+1.)).min(1.);
+                    self.skin.text_scaled(t,&caption,0,[left+7.,yy+11.-10.*scale,span],p.gold,scale,false);
+                }
+                Entry::LedgerRow(label,value,quote) => {
+                    let split=height>24.;
+                    let span=width-14.;
+                    let fill=if !*quote {skin1900::alpha(p.raised,105)}
+                        else if end%2==0 {skin1900::alpha(p.shade,110)}
+                        else {skin1900::alpha(p.raised,45)};
+                    m.rect(left,yy,width,height-1.,fill);
+                    for (text,right,ink) in [(label,false,p.ivory),(value,true,if *quote {p.ivory} else {p.gold})] {
+                        let scale=(span/(self.skin.width(text,0)+1.)).min(1.);
+                        let anchor=if right {left+width-7.} else {left+7.};
+                        let cy=yy+if split && right {34.} else {12.};
+                        self.skin.text_scaled(t,text,0,[anchor,cy-10.*scale,span],ink,scale,right);
+                    }
+                }
                 Entry::DiplomaticRow(name, score, action) => {
                     // Use only the published signed score. Conflict text belongs to the name column.
                     let value = if action.is_some() { score.parse::<i16>().ok() } else { None };
@@ -922,10 +954,11 @@ impl Display<'_> {
                     m.rect(left,yy+23.,width*frac.clamp(0.,1.),4.,p.gold);
                 }
             }
-            yy+=height;
-            if column_key.is_none() || !matches!(entry,Entry::DiplomaticRow(_,_,None)) {
+            if column_key.is_none() || !(matches!(entry,Entry::DiplomaticRow(_,_,None))
+                || (yy<list_top && matches!(entry,Entry::LedgerTitle(_)))) {
                 end+=1;
             }
+            yy+=height;
         }
         if diplomatic || receipt {
             // Keep the recorded outcome beside the controls even on a tall drawer.
