@@ -1380,6 +1380,7 @@ fn climate_cell(p:vec2i)->vec4f {
 struct Habitat {
     moisture:f32, heat:f32, rain:f32, savanna:f32,
     desert:f32, sand:f32, plateau:f32, treeline:f32, snowline:f32, permanent:f32,
+    climate_moisture:f32,
 };
 
 // Both the coarse elevation fallback and detailed chart use these two
@@ -1425,7 +1426,7 @@ fn habitat_at(ll:vec2f,h:f32,grade:f32,cover:LandCover)->Habitat {
     let snowline=limits.y;
     let treeline=min(permanent-400.,max(0.,(annual+.0065*h-3.+9.*(1.-seasonal))/.0065));
     return Habitat(moist,heat,clamp(moist+rainfall*.67,0.,1.),savanna,
-        desert,sand,plateau,treeline,snowline,permanent);
+        desert,sand,plateau,treeline,snowline,permanent,climate.x);
 }
 
 // Switch to the second tangent only where the first is foreshortened.
@@ -2095,6 +2096,23 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Wet cover colours the exposed soil. Resolved stands shade the
     // snow here. The DEM lights both snow layers together below.
     var material=mix(substrate,glint,snow);
+    var wash_snow=snow;
+    if land.damp>0. && snow>0. && ice<=0. && flatland*low_belt*residency>0. {
+        // Compare the same slope and season with the unmodified climate
+        // sample. Local wetness can lower the winter line by more than
+        // the entire snow ramp. Only that excess can reveal wet grass.
+        let climate_line=snow_limits(ll.y,site.climate_moisture).y;
+        let regional_snow=smoothstep(climate_line-230.,climate_line+205.,line)*retain;
+        let excess_snow=max(0.,snow-regional_snow)*(1.-smoothstep(.08,.64,regional_snow));
+        let rimed=.10+.14*smoothstep(-.29,.52,.53*sweep+.61*country+.38*drift+.23*land.damp);
+        let exposed_grass=excess_snow*flatland*low_belt*residency*(1.-polar)*(1.-rimed)
+            *(1.-smoothstep(.01,.32,land.urban+land.forest));
+        let wet_floor=mix(substrate,mix(loam,olive,.31+.22*low_green),.73*riparian);
+        material+=exposed_grass*(wet_floor-glint);
+        // Carry the same pigment into the final valley wash. The snow
+        // mask still controls reflectance, scans, trees and field cover.
+        wash_snow-=exposed_grass;
+    }
     var sheltered_snow=0.;
     if crown_mass>0. {
         let stand=crown_mass*resolved_stand*smoothstep(.14,.82,land.forest)
@@ -2225,9 +2243,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // A thin winter cover should carry the valley's broad light through
     // isolated forest and built pixels. Keep the mapped undergrowth and
     // the alpine snowline; only reduce the colour jump on low ground.
-    let low_snow=plain*low_belt*smoothstep(.08,.78,snow)*(1.-sheet);
+    let low_snow=plain*low_belt*smoothstep(.08,.78,wash_snow)*(1.-sheet);
     let blanket=mix(vec3f(.739,.804,.821),valley_snow,.52+.28*sweep);
-    let covered=mix(floor_tone,valley_snow,snow);
+    let covered=mix(floor_tone,valley_snow,wash_snow);
     material=mix(material,covered,.91*floor_blend*(1.-.69*low_snow));
     // The final valley wash must not fill back in the shaded stand.
     material=mix(material,blanket,.54*low_snow*(1.-.92*sheltered_snow));
