@@ -1180,6 +1180,47 @@ fn height_stencil(page: LandscapePage) -> mat4x4f {
     return rows;
 }
 
+// The ordinary cross fits inside the cubic stencil while its radius
+// stays below one texel. Preserve the bilinear centre and both flanks.
+fn height_pair(row:vec4f,xy:vec2f)->vec2f {
+    let low=mix(select(row.x,row.y,xy.x>=0.),select(row.y,row.z,xy.x>=0.),fract(xy.x));
+    let high=mix(select(row.y,row.z,xy.y>=1.),select(row.z,row.w,xy.y>=1.),fract(xy.y));
+    return vec2f(low,high);
+}
+
+// Inner rows run south. Return east/north gradient, opposing high
+// bank and four-side mean, in the same units as landscape_slope.
+fn close_cross(rows:mat4x4f,texel:vec2f,column:vec4f,radius:f32,parallel:f32)->vec4f {
+    let origin=floor(texel-.5);
+    let lo=texel-radius-.5-origin;
+    let hi=texel+radius-.5-origin;
+    let ew=mix(height_pair(rows[1],vec2f(lo.x,hi.x)),height_pair(rows[2],vec2f(lo.x,hi.x)),
+        fract(texel.y-.5));
+    let ns=height_pair(column,vec2f(lo.y,hi.y));
+    let span=(2.*radius*(PI*EARTH/f32(256u<<7u)))*vec2f(parallel,1.);
+    let sums=vec2f(ew.y+ew.x,ns.x+ns.y);
+    return vec4f(vec2f(ew.y-ew.x,ns.x-ns.y)/span,.5*max(sums.x,sums.y),.25*(sums.x+ns.x+ns.y));
+}
+
+// Four farther sights share a metric radius, limited by the QPK gutter
+// on narrow parallels. Only the light-facing sight can block direct sun.
+// A single inclined plane, even in deep shade, encloses no sky here.
+fn mountain_shelter(page:LandscapePage,h:f32,parallel:f32)->vec2f {
+    let sun=normalize(LANDSCAPE_SUN.xy);
+    let cell=(PI*EARTH/f32(256u<<7u))*vec2f(parallel,1.);
+    let range_m=min(1200.,3.45*cell.x/max(abs(sun.x),abs(sun.y)));
+    let reach=vec2f(range_m,-range_m)/cell;
+    let along=reach*sun;
+    let across=reach*vec2f(-sun.y,sun.x);
+    let rises=(vec4f(landscape_elevation(page,along),landscape_elevation(page,-along),
+                     landscape_elevation(page,across),landscape_elevation(page,-across))-h)/range_m;
+    let walls=min(rises.xz,rises.yw);
+    let enclosed=smoothstep(vec2f(.012),vec2f(.29),walls);
+    let sky=max(enclosed.x,enclosed.y)+.32*min(enclosed.x,enclosed.y);
+    let horizon=LANDSCAPE_SUN.z/length(LANDSCAPE_SUN.xy);
+    return vec2f(min(1.,sky),smoothstep(horizon,horizon+.21,rises.x));
+}
+
 struct CloseupForm {
     slope: vec2f,
     light_gain: f32,
@@ -1190,9 +1231,7 @@ struct CloseupForm {
     spine: vec3f,
 }
 
-fn closeup_form(page: LandscapePage, latitude: f32, resolve_faces:bool) -> CloseupForm {
-    let rows = height_stencil(page);
-    let t = fract(page.texel - .5);
+fn closeup_form(rows:mat4x4f, t:vec2f, latitude: f32, resolve_faces:bool) -> CloseupForm {
     let east = rows * cover_spline(t.y);
     let south = cover_spline(t.x) * rows;
     let span = (PI*EARTH)/f32(256u<<7u) * vec2f(max(.12,cos(radians(latitude))),1.);
@@ -1920,6 +1959,7 @@ struct MountainLight {
     steady: f32,
     recovery: f32,
     crest_delta: vec2f,
+    shelter: vec2f,
 }
 
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
@@ -2613,8 +2653,10 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         *(1.-smoothstep(.01,.24,land.forest+land.damp+land.crop)));
     let plane_gain=detail_gain*open_slope*max(slope_match,face_support)
         *(1.-smoothstep(.19,.49,abs(light)));
+    let sheltered=planes.shelter*(1.-weak_sheet);
+    let incident=max(0.,light+LANDSCAPE_SUN.z);
     let direct=1.+light*(.86-.34*regional_turn+.31*plane_gain)
-        +face_bend*(.162-.085*snow_plane*snow);
+        +face_bend*(.162-.085*snow_plane*snow)-.33*sheltered.y*incident;
     let deficit=max(0.,.93-direct);
     let diffuse=direct+back_slope*deficit*deficit/(.47+deficit);
     // Fine and grit already modulate the stone colour. Reduce their
@@ -2644,6 +2686,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let spec=pow(max(0.,dot(normal,half_sun)),38.)*(.68+.54*fine);
     let frost=alpine*snow*(1.-sheet);
     let sky_fill=smoothstep(.03,.39,-light)*(.59+.41*snow)*(1.-.27*snow_plane*snow);
+    // A screened floor receives less sky than an open back slope.
+    // Limit the loss in deep shade and leave exposed ridges untouched.
+    let skylight=sheltered.x*(.049+.102*sky_fill)*smoothstep(.42,.84,shading);
     // The scan already lit the original soil. Restore only the fraction
     // displaced by biome paint, retaining the measured aspect and crest.
     let relief=clamp(.13*ridge+.16*aspect,-.11,.11);
@@ -2685,9 +2730,9 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let shared_loss=max(0.,-secondary-.024);
     let coupled=max(0.,-sunward);
     let recovered=terrain*shared_loss*coupled/(.21+coupled);
-    let lit=material*(shading+secondary+recovered)
-        *mix(vec3f(1.),vec3f(.86,.979,1.17),sky_fill);
-    let detail=vec3f(.13,.142,.154)*spec-vec3f(.068,.053,.038);
+    let lit=material*(shading+secondary+recovered-skylight)
+        *mix(vec3f(1.),vec3f(.86,.979,1.17),sky_fill*(1.-.29*sheltered.x));
+    let detail=vec3f(.13,.142,.154)*spec*(1.-sheltered.y)-vec3f(.068,.053,.038);
     // Keep snow highlights below clipping before the shared daylight pass.
     // Scale all channels together to preserve the hue of a shaded face.
     // A dry QPK glacier already carries baked relief. Retain the live
@@ -2866,12 +2911,37 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     let polar_cap=latitude_support<.095;
     var reach=vec2f(0.);
     var opposite=vec2f(0.);
-    for (var i=0u; i<3u; i+=1u) {
+    let near=closeup_weight(mpp)*layers.fine.weight;
+    let radius7=mix(.74,1.68,smoothstep(55.,290.,mpp));
+    let reuse_cross=near>.001 && latitude_support>=.37 && radius7<1.;
+    var fine_form:CloseupForm;
+    var fine_height=0.;
+    if near>.001 {
+        // Consume the matrix here so the sixteen samples need not live
+        // through the regional page loop or the rest of the paint pass.
+        let page=layers.fine.page;
+        let rows=height_stencil(page);
+        let t=fract(page.texel-.5);
+        let column=mix(vec4f(rows[0].y,rows[1].y,rows[2].y,rows[3].y),
+            vec4f(rows[0].z,rows[1].z,rows[2].z,rows[3].z),t.x);
+        fine_height=mix(column.y,column.z,t.y);
+        if reuse_cross {
+            let measured=close_cross(rows,page.texel,column,radius7,cos(radians(ll.y)))*layers.fine.weight;
+            slope=measured.xy;
+            banks=measured.z;
+            surrounding=measured.w;
+            height=fine_height*layers.fine.weight;
+        }
+        let dry_face_site=water<=.001 && shelf<=0. && missing_bank<=0.
+            && (fine_height>350. || layers.fine.weight<1.);
+        fine_form=closeup_form(rows,t,ll.y,dry_face_site);
+    }
+    for (var i=select(0u,1u,reuse_cross); i<3u; i+=1u) {
         var layer = layers.fine;
         if i == 1u { layer = layers.regional; }
         if i == 2u { layer = layers.parent; }
         if layer.weight <= .001 { continue; }
-        let radius = max(.60,mix(.74,1.68,smoothstep(55.,290.,mpp))/f32(1u<<i));
+        let radius = max(.60,radius7/f32(1u<<i));
         let level=select(7u-i,layers.parent_level,i==2u);
         slope += landscape_slope(layer.page,ll.y,radius,level)*layer.weight;
         // In this cap landscape_slope always reaches the 3.5-texel gutter.
@@ -2932,7 +3002,6 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         *(1.-max(farm,alpine)*ground_gain);
     // Reuse the mesh's cubic basis in the alpine pass too. Differencing
     // bilinear heights for curvature otherwise lights entire DEM rows.
-    let near=closeup_weight(mpp)*layers.fine.weight;
     var form=vec3f(slope/weight,0.);
     var mountain_form=0.;
     var slope_gain=0.;
@@ -2945,7 +3014,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // the turn, including a crest where the wide gradient cancels.
         let upland=smoothstep(350.,1270.,height/weight)*smoothstep(.12,.37,latitude_support)
             *(1.-smoothstep(.01,.22,cover.damp+farm+cover.urban));
-        let fine=closeup_form(layers.fine.page,ll.y,upland>0. && water<=.001 && shelf<=0. && missing_bank<=0.);
+        let fine=fine_form;
         let relief=max(max(length(fine.slope),grade),.42*abs(fine.bend));
         mountain_form=select(0.,upland*smoothstep(.04,.16,relief),
             water<=.001 && shelf<=0. && missing_bank<=0.);
@@ -2981,7 +3050,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var wet_lay=0.;
     let paint_grade=mix(slope/weight,form.xy,near)*ground_gain;
     var tilt=cap_light*paint_grade;
-    var planes=MountainLight(0.,0.,0.,0.,0.,vec2f(0.));
+    var planes:MountainLight;
     if view.road_layer.x!=4u && mpp<1250. {
         let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
         let mountain=near*max(mountain_form,smoothstep(.05,.19,grade));
@@ -3046,7 +3115,15 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let shift=dot(sharpened-fine,LANDSCAPE_SUN);
             let recovery=confidence*shift*inverseSqrt(1.+shift*shift/.0049);
             planes=MountainLight(dot(wide,LANDSCAPE_SUN)-LANDSCAPE_SUN.z,
-                dot(delta,LANDSCAPE_SUN),plane_support,plane_support*(1.-smoothstep(.0025,.058,dot(delta,delta))),recovery,vec2f(0.));
+                dot(delta,LANDSCAPE_SUN),plane_support,plane_support*(1.-smoothstep(.0025,.058,dot(delta,delta))),
+                recovery,vec2f(0.),vec2f(0.));
+        }
+        // Keep the broader footprint independent of gradient agreement:
+        // the two local slopes cancel at the bottom of a narrow valley.
+        let relief_support=near*mountain_form*local*smoothstep(.37,.52,latitude_support)
+            *(1.-smoothstep(.01,.23,cover.forest+cover.crop));
+        if reuse_cross && relief_support>.001 {
+            planes.shelter=relief_support*mountain_shelter(layers.fine.page,fine_height,latitude_support);
         }
         planes.crest_delta=(cap_light*crest_delta)*local*(1.-smoothstep(.01,.23,cover.forest+cover.crop));
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,paint_valley,mpp,
@@ -3198,8 +3275,18 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let shift=dot(delta,LANDSCAPE_SUN);
             relief_light=.063*shift/(.105+abs(shift));
         }
-        let mark=oil_stroke_field(world,lay_slope,spine,steady,trim,mpp,brush,vec4f(low_cover,1.,max(terrain,mountain_lay)),
+        var mark=oil_stroke_field(world,lay_slope,spine,steady,trim,mpp,brush,vec4f(low_cover,1.,max(terrain,mountain_lay)),
             bare_paint,brush_flow,snow_brush,max(flank,mountain_lay),flat_wash,shared_pull,wall,canopy_lay);
+        // Limit the raised edge before the ordinary snow underpaint and
+        // the mountain knife split. Keep the pigment and stroke body.
+        // An open crest can carry a tip even where opposite slopes cancel.
+        if alpine_lay*farm_site.y>0. {
+            let enclosed=max(planes.shelter.x,planes.shelter.y);
+            let unsteady=(1.-.86*crest_axis.z)*(1.-agreement);
+            let rest=alpine_lay*farm_site.y*max(enclosed,.82*unsteady);
+            mark.ridge*=1.-.72*rest;
+            mark.plant_lip*=1.-.79*rest;
+        }
         let paint=oil_paint(lit,tilt,mark,oil_zoom_weights(mpp),brush,oil_overlay_gain(mpp),theme);
         // Lay the impasto in grouped passes, leaving broad planes between
         // them. Keep the cut of a steep face strong all the way to its crest.
