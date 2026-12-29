@@ -31,7 +31,11 @@ pub fn get() -> &'static Identity {
 
 pub fn display() -> &'static str { &get().display }
 
-pub fn window_title() -> String { format!("WWO | {}", display()) }
+pub fn window_title() -> String {
+    if option_env!("WWO_ISOLATED_LOCAL_ROOT").is_some() {
+        format!("WWO 组织 | {}", display())
+    } else { format!("WWO | {}", display()) }
+}
 
 #[cfg(windows)]
 pub fn check() -> std::io::Result<()> {

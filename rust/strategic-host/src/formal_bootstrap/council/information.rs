@@ -114,6 +114,41 @@ impl InitialWorld {
         }
     }
 
+    /// Search only an already visible directory. Hidden membership, private
+    /// accounts and undisclosed counterparties cannot leak through hit counts.
+    pub fn find_organizations(&self, filter: Directory, query: &str) -> Vec<OrgId> {
+        use crate::display_names::{entity_or, entity_ref};
+        let mut list = self.council_directory(filter);
+        let text = query.to_lowercase();
+        let words: Vec<_> = text.split_whitespace().collect();
+        if words.is_empty() { return list; }
+        list.retain(|id| {
+            let raw = id.as_str();
+            let mut terms = format!("{} {} {}", self.council_name(id), self.organization_display_name(raw, true), raw);
+            if let Some(o) = self.organization(raw) {
+                let place = o.place.as_str();
+                let region = self.sources.places().get(place).map_or("", |p| p.name.as_str());
+                terms.push_str(&format!(" {} {} {} {} {}", o.name, o.unit, place, region,
+                    entity_or("places", place, region, false)));
+                for en in [true, false] {
+                    for (kind, key) in [("political_units", o.unit.as_str()), ("admin1", place), ("admin2", place)] {
+                        if let Some(name) = entity_ref(kind, key, en) {
+                            terms.push(' ');
+                            terms.push_str(name);
+                        }
+                    }
+                }
+            }
+            if let Some(row) = self.org_registry.reporting_row(raw) {
+                terms.push(' ');
+                terms.push_str(row.kind().label());
+            }
+            let index = terms.to_lowercase();
+            words.iter().all(|&name| index.contains(name))
+        });
+        list
+    }
+
     pub fn faction_name(&self, id: &OrgId, slot: usize) -> &'static str {
         let Ok(org) = self.org_registry.get(id) else { return "原派系" };
         match (org.kind(), slot) {

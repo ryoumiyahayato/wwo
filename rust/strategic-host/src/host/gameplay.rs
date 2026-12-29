@@ -219,6 +219,10 @@ impl Host {
         // a settlement owns the simulation or a negotiation is being closed.
         self.dirty = true;
         self.published_desk = None;
+        if std::mem::take(&mut self.hud.desk.council.searching) {
+            if let Some(window) = &self.window { window.set_ime_allowed(false); }
+            return;
+        }
         let desk = &mut self.hud.desk;
         let nested = desk.operations.dismiss() || desk.proposal.take().is_some()
             || desk.briefings.dismiss() || desk.operations.dismiss_detail(desk.drawer)
@@ -236,6 +240,17 @@ impl Host {
         if self.gameplay_modal() {self.stop_map_drag();return true;}
         let [x,y,w,h]=self.hud.drawer_bounds(self.size).map(f64::from);
         if self.hud.desk.drawer==Drawer::Closed || point[0]<x || point[0]>x+w || point[1]<y || point[1]>y+h {return false;}
+        if self.hud.desk.drawer == Drawer::Council {
+            let pad = if w < 760. { 12. } else { 20. };
+            let aside = ((w - 2. * pad) * 0.274).clamp(137., 245.);
+            if point[0] < x + pad + aside && point[1] >= y + 102. {
+                self.hud.desk.council.browse(steps < 0.);
+                self.hud.desk.offset = 0;
+                self.stop_map_drag();
+                self.dirty = true;
+                return true;
+            }
+        }
         self.hud.desk.offset=self.hud.desk.offset.saturating_add_signed(-(steps.signum() as isize)*3)
             .min(self.hud.desk.row_count.get().saturating_sub(1));
         self.stop_map_drag();self.dirty=true;
@@ -252,6 +267,7 @@ impl Host {
     }
 
     pub(super) fn gameplay_action(&mut self, control: Control) {
+        let was_searching = self.hud.desk.council.searching;
         self.stop_map_drag();
         if matches!(control, Control::Open(_) | Control::FocusCrisis) {
             self.select_transport(None);
@@ -265,6 +281,10 @@ impl Host {
         #[cfg(windows)]
         if let Err(e) = self.apply_gameplay(control) {
             self.hud.desk.message = e.to_string();
+        }
+        let editing = self.hud.desk.council.searching;
+        if editing != was_searching {
+            if let Some(window) = &self.window { window.set_ime_allowed(editing); }
         }
         #[cfg(not(windows))]
         let _ = control;

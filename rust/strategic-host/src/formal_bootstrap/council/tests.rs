@@ -61,9 +61,12 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     assert_eq!(w.motion(&id, n)?.stage, Stage::Review);
     w.advance_migrated_domains(4 * MINUTES_PER_DAY, &BTreeMap::new())?;
     assert_eq!(w.motion(&id, n)?.stage, Stage::Approved);
+    assert_eq!(w.motion(&id, n)?.faction_votes[..2], [Some(Ballot::Support); 2]);
+    assert_eq!(w.faction_trust(&id, 0, 1), 0);
     assert!(w.organization_fund(raw).is_none());
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
     assert_eq!(w.motion(&id, n)?.stage, Stage::Completed);
+    assert_eq!((w.faction_trust(&id, 0, 1), w.faction_trust(&id, 1, 0)), (2, 1));
     assert_eq!(w.organization_fund(raw).unwrap().cash, 0);
     let before = w.balance().unwrap().cash;
     offer.request = Request::Representation;
@@ -89,6 +92,11 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     let totals = w.council_totals();
     w.advance_councils()?;
     assert_eq!(w.council_totals(), totals);
+    assert_eq!(w.faction_trust(&id, 0, 1), 2);
+    let saved = serde_json::from_value(w.snapshot())?;
+    drop(w);
+    let w = data.restore_native(saved)?;
+    assert_eq!(w.faction_trust(&id, 0, 1), 2);
     assert!(w.named_people().count() <= count);
     let (actual, authorized) = w.ledger.cash_conservation();
     assert_eq!(actual, authorized);

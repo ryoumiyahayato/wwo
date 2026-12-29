@@ -43,7 +43,7 @@ impl InitialWorld {
         self.chamber_mut(id).motions.push(Motion {
             number, sponsor: slot, measure, basis, opened: day, decide,
             deadline: decide + COMMISSION_DAYS, stage: Stage::Draft, closed: None,
-            tally: Tally::default(), stances: Vec::new(), project: None,
+            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None,
             note: "派系起草中，允许其他派系提交替案".into(),
         });
         number
@@ -68,7 +68,7 @@ impl InitialWorld {
         match proposal.basis {
             Power::Command => self.org_registry.office_holder(id).as_ref() == Some(principal),
             Power::Capital => proposal.measure.protected()
-                && *n * 3 > voters.iter().map(|(_, n)| *n).sum::<u64>(),
+                && u128::from(*n) * 3 > voters.iter().map(|(_, n)| u128::from(*n)).sum::<u128>(),
             Power::Members => false,
         }
     }
@@ -116,12 +116,20 @@ impl InitialWorld {
         Ok(())
     }
 
-    // Rank competing outcomes for a single voter. Preferences never change
-    // the number or source of votes. A sponsoring bloc backs its own text.
+    // Trust influences persuasion, never the source or number of votes.
     pub(super) fn preference(&self, row: &Org, principal: &Principal, sponsor: usize, measure: &Measure) -> i32 {
         if principal == &Principal::Faction(sponsor) { return 100; }
+        let trust = match principal {
+            Principal::Faction(i) => self.faction_trust(row.id(), *i, sponsor),
+            _ => 0,
+        };
+        let issue = self.issue_preference(row, principal, measure);
+        if issue <= -25 { issue } else { issue + i32::from(trust) / 2 }
+    }
+
+    pub(super) fn issue_preference(&self, row: &Org, principal: &Principal, measure: &Measure) -> i32 {
         let grassroots = matches!(principal, Principal::Faction(i) if
-            if row.kind().is_government() { *i == 0 } else { *i != row.ruling_faction() });
+            if row.kind().is_government() { *i == 0 } else { *i != 0 });
         let unhappy = row.factions().iter().any(|f| f.discontent.get() >= 35);
         let opaque = row.charter().openness.get();
         let debt = row.account_balance(&self.ledger).is_ok_and(|a| a.available <= 0);
@@ -148,6 +156,7 @@ impl InitialWorld {
             Measure::Allocate(AllocationChange::Start(_)) => if debt { -20 } else { 28 },
             Measure::Allocate(AllocationChange::Stop(_)) => if debt { 38 } else { -10 },
             Measure::Allocate(AllocationChange::Target(_, Some(Satisfaction::Low))) => if debt { 24 } else { -20 },
+            Measure::Allocate(AllocationChange::Target(_, Some(Satisfaction::Full))) if debt => -15,
             Measure::Allocate(AllocationChange::Priority(_, Priority::First)) => 25,
             Measure::Allocate(AllocationChange::Priority(_, Priority::Secondary)) => if debt { 12 } else { -8 },
             Measure::Allocate(_) => 12,
@@ -197,11 +206,15 @@ impl InitialWorld {
         let choices = numbers.iter().map(|n| self.motion(id, *n)).collect::<io::Result<Vec<_>>>()?;
         let Some(first) = choices.first() else { return Ok(()) };
         let mut tallies = vec![Tally::default(); choices.len()];
+        let mut voices = vec![[None; 4]; choices.len()];
         if let Ok(row) = self.meeting_body(id) {
             let voters = self.constituency(id, first.basis);
             for (voter, weight) in voters {
-                for (t, vote) in tallies.iter_mut().zip(self.vote_for_batch(row, &voter, &choices)) {
-                    t.count(vote, weight);
+                for (i, vote) in self.vote_for_batch(row, &voter, &choices).into_iter().enumerate() {
+                    tallies[i].count(vote, weight);
+                    if let Principal::Faction(slot) = voter {
+                        voices[i][slot] = Some(vote);
+                    }
                 }
             }
         }
@@ -222,6 +235,7 @@ impl InitialWorld {
             let won = valid[i] && !ties && Some(tally.support) == best && tally.carried(required[i]);
             let m = self.chamber_mut(id).motions.iter_mut().find(|m| m.number == n).unwrap();
             m.tally = tally;
+            m.faction_votes = voices[i];
             if won {
                 m.stage = Stage::Approved;
                 m.note = "已定案，按程序自动落实".into();
@@ -232,8 +246,8 @@ impl InitialWorld {
                 m.note = if !valid[i] { "事项或法定权源已变化" }
                     else if tally.veto > 0 { "有权主体主动否决" }
                     else if ties { "替案同票，维持原状" }
-                    else if tally.total() == 0 || tally.neutral * 2 > tally.total() { "未达法定出席数" }
-                    else if required[i] && tally.support * 3 < tally.total() * 2 { "未达全体三分之二" }
+                    else if tally.total() == 0 || !tally.quorum() { "未达法定出席数" }
+                    else if required[i] && !tally.supermajority() { "未达全体三分之二" }
                     else if tally.support <= tally.oppose { "支持未超过反对" }
                     else { "其他方案获更多支持" }.into();
                 self.org_registry.councils.totals.rejected += 1;

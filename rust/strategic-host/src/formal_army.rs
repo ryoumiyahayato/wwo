@@ -588,6 +588,10 @@ impl InitialWorld {
                 destination: None,
             },
         );
+        let key = OrgId::military_unit(id);
+        if let Some(input) = self.org_behavior_modifiers(&key) {
+            self.org_registry.load_faction_traits(&key, input)?;
+        }
         if let Some(issue) = issue { self.issue_muster_stock(owner, district, id, issue); }
         self.administrative_market_book = None;
         Ok(())

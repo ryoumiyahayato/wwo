@@ -145,9 +145,13 @@ impl InitialWorld {
     pub fn support_weights(&self, id: &OrgId) -> Vec<u32> {
         let Ok(org) = self.org_registry.live(id) else { return Vec::new() };
         let chamber = self.org_registry.councils.sessions.get(id);
+        let shift = if matches!(org.kind(), Kind::Guild | Kind::Party) {
+            self.local_support_shift(id)
+        } else { 0 };
         let mut seats: Vec<u32> = org.factions().iter().enumerate().map(|(i, f)| {
             let standing = chamber.map_or(0, |c| i32::from(c.reputation[i]));
-            (100 + standing + i32::from(f.traits.zeal.get()) / 2
+            let alignment = match i { 0 => -shift, 1 => shift, _ => 0 };
+            (100 + standing + alignment + i32::from(f.traits.zeal.get()) / 2
                 + i32::from(f.traits.gratitude.get()) / 3
                 - i32::from(f.traits.greed.get()) / 2
                 - i32::from(f.discontent.get())).max(1) as u32

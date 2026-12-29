@@ -40,7 +40,25 @@ impl Book<'_,'_> {
     fn directory(&mut self, sheet: &Sheet, [x,y,w,h]: [f32;4]) {
         let p = palette();
         self.m.rect(x,y,w,h,skin1900::alpha(p.shade,170));
-        self.label(&format!("组织名录    {}",sheet.total),[x+11.,y+3.,w-22.,30.],p.gold,0.94,false);
+        let state = &self.screen.hud.desk.council;
+        let edit = state.searching;
+        let active = !state.query.is_empty();
+        if edit || active {
+            let field = [x+5.,y+3.,w-44.,29.];
+            self.m.rect(field[0],field[1],field[2],field[3],p.raised);
+            self.m.rect(field[0],field[1]+28.,field[2],1.,if edit { p.gold } else { p.line });
+            let query = if edit {
+                self.screen.skin.search_input(&state.query, field[2]-10.)
+            } else { format!("{}  ·  {}", state.query, sheet.total) };
+            self.hits.push(Hit { area: field, action: choice(Input::Search) });
+            if edit {
+                self.screen.skin.text_raw(self.ink, &query, 1, [field[0]+5.,y+9.],field[2]-9.,p.ivory);
+            } else { self.label(&query,[x+10.,y+3.,w-54.,29.],p.ivory,0.91,false); }
+            self.button([x+w-34.,y+3.,29.,29.],"×", Some(choice(Input::Clear)),false);
+        } else {
+            self.label(&format!("名录    {}",sheet.total),[x+11.,y+3.,w-74.,30.],p.gold,0.94,false);
+            self.button([x+w-59.,y+3.,54.,29.],"检索",Some(choice(Input::Search)),false);
+        }
         let mut top = y+37.;
         for (label,desc,active,index) in &sheet.visible {
             let area = [x+5.,top,w-10.,51.];

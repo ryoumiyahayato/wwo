@@ -33,6 +33,81 @@ impl Ideology {
 }
 
 impl InitialWorld {
+    fn founding_issue(&self, raw: &str) -> Option<Ideology> {
+        match self.civic_organization(raw)?.ideology_tag.as_str() {
+            "liberal" | "agrarian" | "republican" | "reformist" => Some(Ideology::Liberal),
+            "anarchist" | "socialist" | "syndicalist" => Some(Ideology::Socialist),
+            "nationalist" => Some(Ideology::Nationalist),
+            "militarist" => Some(Ideology::Militarist),
+            "conservative" => Some(Ideology::Conservative),
+            _ => None,
+        }
+    }
+
+    // A new association paper advocates its last adopted question. Existing
+    // papers, their editors and their already paid issues keep their terms.
+    pub fn association_issue(&self, raw: &str) -> Option<Ideology> {
+        let id = OrgId::new(raw).ok()?;
+        self.org_registry.councils.sessions.get(&id)
+            .and_then(|b| b.programme.as_ref()).map(|a| a.axis)
+            .or_else(|| self.founding_issue(raw))
+    }
+
+    pub fn local_opinion(&self, raw: &str) -> Option<[u16; 5]> {
+        let district = self.civic_organization(raw)?.district_id?;
+        self.district_ideology_bps(district).ok()
+    }
+
+    // Only the seats which represent a registered civic membership respond
+    // to local opinion. This never adjusts ownership or chain of command.
+    pub(super) fn local_support_shift(&self, id: &OrgId) -> i32 {
+        let Some(policy) = self.org_registry.councils.sessions.get(id)
+            .and_then(|b| b.programme.as_ref()) else { return 0 };
+        let Some(local) = self.local_opinion(id.as_str()) else { return 0 };
+        let distance = |position: [u16; 5]| -> i32 {
+            position.into_iter().zip(local).map(|(a, b)| i32::from(a.abs_diff(b))).sum::<i32>() / 2
+        };
+        // The member bloc gains relative support for closing the gap with
+        // the district. Divergence instead favours the established platform.
+        ((distance(policy.previous) - distance(policy.enacted)) / 100).clamp(-2, 2)
+    }
+
+    pub(super) fn local_platform_request(&self, row: &Org) -> Option<(usize, Measure)> {
+        if !matches!(row.kind(), Kind::Party | Kind::Guild) { return None; }
+        let raw = row.id().as_str();
+        let civic = self.civic_organization(raw)?;
+        if civic.initial_members_estimate == 0 && self.volunteer_count(raw) == 0 { return None; }
+        let local = self.local_opinion(raw)?;
+        let present = self.organization_policy_bps(raw)?;
+        let (i, gap) = local.iter().zip(present).enumerate()
+            .map(|(i, (a, b))| (i, i32::from(*a) - i32::from(b)))
+            .max_by_key(|(i, gap)| (*gap, std::cmp::Reverse(*i)))?;
+        // Two or more 250 bp steps of unrepresented demand justify a hearing.
+        if gap >= 500 { return Some((1, Measure::Programme(IDEOLOGIES[i]))); }
+        let founding = self.founding_issue(raw)?;
+        let tag = IDEOLOGIES.iter().position(|&axis| axis == founding)?;
+        // The established bloc needs actual local backing. Its own routine
+        // initiatives cannot move more than five points ahead of the district.
+        (present[tag] < 2_500 && local[tag] >= 500 && present[tag] + 250 <= local[tag] + 500)
+            .then_some((0, Measure::Programme(founding)))
+    }
+
+    pub(super) fn platform_alternative(&self, id: &OrgId, slot: usize, axis: Ideology) -> Option<Ideology> {
+        let local = self.local_opinion(id.as_str())?;
+        let requested = IDEOLOGIES.iter().position(|&i| i == axis)?;
+        let alternative = if slot == 0 {
+            self.founding_issue(id.as_str())?
+        } else {
+            let (i, _) = local.iter().enumerate().max_by_key(|(i, n)| (**n, std::cmp::Reverse(*i)))?;
+            IDEOLOGIES[i]
+        };
+        let other = IDEOLOGIES.iter().position(|&i| i == alternative)?;
+        if other == requested { return None; }
+        let oppose = self.programme_preference(id, axis, slot != 0) < -5;
+        let local_divide = slot == 1 && local[other] >= local[requested] + 1_500;
+        (oppose || local_divide).then_some(alternative)
+    }
+
     pub(in crate::formal_bootstrap) fn enacted_programme(&self, raw: &str) -> Option<[u16;5]> {
         let id = OrgId::new(raw).ok()?;
         self.org_registry.councils.sessions.get(&id)?.programme.as_ref().map(|p| p.enacted)
@@ -63,7 +138,10 @@ impl InitialWorld {
             Ideology::Nationalist => 6,
             Ideology::Militarist => if grassroots { -22 } else { 5 },
         };
-        continuity + alignment
+        let local = self.local_opinion(id.as_str()).map_or(0, |opinion|
+            ((i32::from(opinion[index]) - i32::from(bps[index])) / 100).clamp(-20, 20));
+        let founding = if self.founding_issue(id.as_str()) == Some(axis) { 12 } else { 0 };
+        continuity + alignment + if grassroots { local } else { founding }
     }
 
     pub(in crate::formal_bootstrap) fn secure_civic_hearing(
@@ -78,7 +156,7 @@ impl InitialWorld {
         let seats = row.factions().len();
         let mut eligible = Vec::new();
         for i in 0..seats {
-            let value = self.preference(row,&Principal::Faction(i),(i+1)%seats,&measure);
+            let value = self.issue_preference(row, &Principal::Faction(i), &measure);
             let score = if self.represents_faction(&id,i,actor) { 100 }
                 else { value + influence - i32::from(row.factions()[i].discontent.get()) / 4 };
             if value > -25 && score >= 10 {

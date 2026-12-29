@@ -98,8 +98,7 @@ impl InitialWorld {
             }
             Request::Sponsorship(measure) => {
                 self.draft_date(id, slot, measure)?;
-                let other = (slot + 1) % row.factions().len();
-                let faction_interest = self.preference(row, &Principal::Faction(slot), other, measure);
+                let faction_interest = self.issue_preference(row, &Principal::Faction(slot), measure);
                 if faction_interest <= -25 { return Err(invalid("与该派核心利益冲突，拒绝代提")); }
                 (if measure.protected() { 40. } else { 29. }, "派系提出议案", faction_interest)
             }

@@ -20,6 +20,7 @@ mod negotiation;
 mod daily;
 mod information;
 mod platform;
+mod coalitions;
 #[cfg(test)]
 mod tests;
 pub use information::*;
@@ -56,7 +57,20 @@ pub struct Tally {
 
 impl Tally {
     pub fn total(self) -> u64 {
-        self.support + self.oppose + self.abstain + self.neutral + self.veto
+        self.checked_total().unwrap_or(u64::MAX)
+    }
+
+    fn checked_total(self) -> Option<u64> {
+        self.support.checked_add(self.oppose)?.checked_add(self.abstain)?
+            .checked_add(self.neutral)?.checked_add(self.veto)
+    }
+
+    fn quorum(self) -> bool {
+        self.neutral <= self.total() / 2
+    }
+
+    fn supermajority(self) -> bool {
+        u128::from(self.support) * 3 >= u128::from(self.total()) * 2
     }
 
     fn count(&mut self, vote: Ballot, weight: u64) {
@@ -69,9 +83,8 @@ impl Tally {
     }
 
     fn carried(self, amendment: bool) -> bool {
-        let present = self.support + self.oppose + self.abstain + self.veto;
-        self.veto == 0 && self.support > self.oppose && present * 2 >= self.total()
-            && (!amendment || self.support * 3 >= self.total() * 2)
+        self.veto == 0 && self.support > self.oppose && self.quorum()
+            && (!amendment || self.supermajority())
     }
 }
 
@@ -179,6 +192,9 @@ pub struct Motion {
     pub closed: Option<i64>,
     pub project: Option<u64>,
     pub tally: Tally,
+    /// The actual decision-day voice. No entry for a bloc without this right.
+    #[serde(default, skip_serializing_if = "coalitions::no_votes")]
+    pub faction_votes: [Option<Ballot>; 4],
     pub stances: Vec<Stance>,
     pub note: String,
 }
@@ -206,6 +222,8 @@ struct Chamber {
     participation: BTreeMap<String, Participation>,
     #[serde(default)]
     reputation: [i8; 4],
+    #[serde(default, skip_serializing_if = "coalitions::no_history")]
+    trust: [[i8; 4]; 4],
     #[serde(default)]
     successes: [u32; 4],
     #[serde(default)]
@@ -228,7 +246,7 @@ pub struct CouncilTotals {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CouncilBook {
-    day: Option<i64>,
+    pub(super) day: Option<i64>,
     totals: CouncilTotals,
     sessions: BTreeMap<OrgId, Chamber>,
 }

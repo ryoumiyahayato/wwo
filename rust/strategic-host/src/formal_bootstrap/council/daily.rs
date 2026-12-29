@@ -18,11 +18,13 @@ impl InitialWorld {
         let body = self.chamber_mut(id);
         let m = body.motions.iter_mut().find(|m| m.number == n).unwrap();
         let slot = m.sponsor;
+        let votes = m.faction_votes;
         m.closed = Some(day);
         m.stage = stage;
         m.note = reason.to_owned();
         if stage != Stage::Revoked {
             let success = stage == Stage::Completed;
+            body.remember_outcome(slot, &votes, success);
             let reputation = &mut body.reputation[slot];
             *reputation = reputation.saturating_add(if success { 3 } else { -5 }).clamp(-40, 40);
             if success {
@@ -108,6 +110,7 @@ impl InitialWorld {
         let withdrawn = self.org_registry.councils.sessions[id].participation.keys()
             .filter(|p| !self.council_member(id, p)).cloned().collect::<Vec<_>>();
         for person in withdrawn { self.leave_organization_factions(id.as_str(), &person); }
+        self.consider_alternatives(id, day);
         for m in &mut self.chamber_mut(id).motions {
             if m.stage == Stage::Draft && m.opened + DRAFT_DAYS <= day {
                 m.stage = Stage::Review;
@@ -164,18 +167,20 @@ impl InitialWorld {
         let (slot, pressure) = row.factions().iter().enumerate()
             .map(|(i, f)| (i, f.discontent.get().max(row.demand(i).map_or(0, |d| d.progress.get()))))
             .max_by_key(|(_, v)| *v)?;
-        if pressure >= 40 && row.charter().openness.get() < 100 {
+        if pressure >= 40 && row.charter().openness.get() < 100
+            && self.civic_legality(raw) != Some(super::super::organization_registration::CivicLegality::Underground) {
             return Some((slot, Measure::Disclosure(100)));
         }
         if pressure >= 65 && row.kind() == Kind::Enterprise && !self.public_proprietor(row)
             && row.charter().distribution == Distribution::Dividends {
             return Some((slot, Measure::Distribution(Distribution::ProfitSharing)));
         }
-        None
+        self.local_platform_request(row)
     }
 
     fn propose_if_timely(&mut self, id: &OrgId, slot: usize, measure: Measure) {
         let day = self.clock.current_day();
+        if self.represents_faction(id, slot, &self.player) { return; }
         if self.organization_motions(id).iter().any(|m| m.measure.subject() == measure.subject()
             && (!m.stage.finished() || m.closed.is_some_and(|d| d + 56 > day))) {
             return;
@@ -230,6 +235,7 @@ impl InitialWorld {
         for (id, chamber) in &book.sessions {
             let row = self.org_registry.get(id)?;
             let seats = row.factions().len();
+            if !chamber.valid_trust(seats) { return Err(bad()); }
             if seats > chamber.reputation.len() || chamber.reputation.iter().any(|v| !(-40..=40).contains(v)) {
                 return Err(bad());
             }
@@ -253,6 +259,9 @@ impl InitialWorld {
                     || m.closed.is_some() != m.stage.finished()
                     || m.closed.is_some_and(|d| !(m.decide..=today).contains(&d))
                     || m.stage.open() && (m.decide <= today || m.tally != Tally::default())
+                    || m.tally.checked_total().is_none()
+                    || m.faction_votes.iter().enumerate().any(|(slot, vote)| vote.is_some()
+                        && (slot >= seats || m.stage.open()))
                     || !m.stage.open() && m.decide > today
                     || matches!(m.measure, Measure::Revoke(n) if n == 0 || n >= m.number)
                     || matches!(m.measure, Measure::Disclosure(n) if n > 100 || n % 25 != 0)

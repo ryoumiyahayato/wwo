@@ -109,6 +109,13 @@ impl Sheet {
             let t = m.tally;
             self.text(format!("支持 {}    反对 {}    弃权 {}    中立 {}    否决 {}",
                 t.support,t.oppose,t.abstain,t.neutral,t.veto));
+            if w.council_access(id) >= 75 {
+                for (slot, vote) in m.faction_votes.iter().enumerate() {
+                    if let Some(v) = vote {
+                        self.fact(w.faction_name(id, slot), v.label());
+                    }
+                }
+            }
             if m.stage.binding() {
                 if let Some(serial) = m.project {
                     self.fact("执行流水", format!("第 {serial} 号"));

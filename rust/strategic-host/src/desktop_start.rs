@@ -239,7 +239,12 @@ fn focus_existing_wwo_window() -> bool {
         let mut title_buf = [0u16; 256];
         let tlen = unsafe { GetWindowTextW(hwnd, title_buf.as_mut_ptr(), title_buf.len() as i32) };
         let title = if tlen > 0 { String::from_utf16_lossy(&title_buf[..tlen as usize]) } else { String::new() };
-        if class_name == "WWOStartupSplash" || title.starts_with("WWO |") || title == "WWO 运行诊断" {
+        let own_window = if option_env!("WWO_ISOLATED_LOCAL_ROOT").is_some() {
+            title.starts_with("WWO 组织 |")
+        } else {
+            class_name == "WWOStartupSplash" || title.starts_with("WWO |") || title == "WWO 运行诊断"
+        };
+        if own_window {
             let found = unsafe { &mut *(lparam as *mut isize) };
             // A repeated launch must not show the hidden renderer or activate
             // a splash. Only a visible application window is a focus target.

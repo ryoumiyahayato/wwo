@@ -227,7 +227,10 @@ impl InitialWorld {
         self.parcel_revision = super::next_parcel_revision();
         if let Some(child) = factory {
             match next {
-                ConstructionPhase::Completed => self.commission_branch_mandate(&child)?,
+                ConstructionPhase::Completed => {
+                    self.commission_branch_mandate(&child)?;
+                    self.initialize_organization_office(&child);
+                }
                 ConstructionPhase::Removed => self.retire_removed_branch(&child),
                 _ => {}
             }

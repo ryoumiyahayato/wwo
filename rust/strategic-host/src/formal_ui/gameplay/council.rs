@@ -73,11 +73,14 @@ enum Choice {
 #[derive(Clone, Copy)]
 pub enum Input {
     Directory(Directory), DirectoryPage(usize), Switch(usize), Back, Row(u64, usize), Refresh,
+    Search, Clear,
 }
 
 #[derive(Default)]
 pub(crate) struct State {
     filter: Directory,
+    query: String,
+    pub(crate) searching: bool,
     index: usize,
     selected: Option<OrgId>,
     tab: Tab,
@@ -148,6 +151,30 @@ impl Sheet {
 }
 
 impl State {
+    fn restart_list(&mut self) {
+        self.index = 0;
+        self.selected = None;
+        self.section(Tab::Summary);
+        self.invalidate();
+    }
+    pub(crate) fn type_query(&mut self, text: &str) {
+        let room = 48usize.saturating_sub(self.query.chars().count());
+        self.query.extend(text.chars().filter(|c| !c.is_control()).take(room));
+        self.restart_list();
+    }
+    pub(crate) fn erase_query(&mut self, all: bool) {
+        if all { self.query.clear(); } else { self.query.pop(); }
+        self.restart_list();
+    }
+    pub(crate) fn browse(&mut self, down: bool) {
+        let Some((start, page, total)) = self.sheet.get_mut().as_ref()
+            .map(|s| (s.start, s.per_page, s.total)) else { return };
+        let to = if down { start + page } else { start.saturating_sub(page) };
+        if to == start || to >= total { return; }
+        self.index = to;
+        self.selected = None;
+        self.section(Tab::Summary);
+    }
     pub(crate) fn visit(&mut self, id: OrgId) {
         self.selected = Some(id);
         self.section(Tab::Summary);
@@ -174,7 +201,7 @@ impl State {
         let mut catalog = self.directory.borrow_mut();
         if catalog.as_ref().is_none_or(|d| d.day != today || d.place.as_deref() != place) {
             *catalog = Some(Catalog { day: today, place: place.map(str::to_owned),
-                list: w.council_directory(self.filter) });
+                list: w.find_organizations(self.filter, &self.query) });
             self.sheet.take();
         }
         if self.sheet.borrow().as_ref().is_some_and(|s| s.hour == hour && s.per_page == per_page) {
@@ -211,8 +238,13 @@ impl State {
                 }
             }
         } else {
-            sheet.title = "此分类暂无可查组织".into();
-            sheet.note("可从当地名录查询驻地组织，或切换至其他分类。");
+            if self.query.trim().is_empty() {
+                sheet.title = "此分类暂无可查组织".into();
+                sheet.note("可从当地名录查询驻地组织，或切换至其他分类。");
+            } else {
+                sheet.title = "当前分类没有匹配项".into();
+                sheet.note("可按组织、驻地或国家检索。切换分类会保留检索词。");
+            }
         }
         *self.sheet.borrow_mut() = Some(sheet);
     }
@@ -225,17 +257,17 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
     let old_offset = std::mem::take(&mut desk.offset);
     desk.message.clear();
     let mut changed = false;
+    if !matches!(input, Input::Search) { state.searching = false; }
     match input {
+        Input::Search => { state.searching = !state.searching; desk.offset = old_offset; }
+        Input::Clear => state.erase_query(true),
         Input::Refresh => { state.invalidate(); desk.offset = old_offset; }
         Input::Switch(i) => {
             if let Some((tab, _)) = Tab::ALL.get(i) { state.section(*tab); }
         }
         Input::Directory(filter) => {
             state.filter = filter;
-            state.index = 0;
-            state.selected = None;
-            state.section(Tab::Summary);
-            state.invalidate();
+            state.restart_list();
         }
         Input::DirectoryPage(start) => {
             state.index = start;

@@ -984,7 +984,7 @@ impl InitialWorld {
     /// A locally present NPC coordinator may personally finance a society paper.
     /// Use the ordinary timed founding order and its normal failure/fee/authority rules.
     pub(in crate::formal_bootstrap) fn review_association_press(&mut self, id: &str, day: i64) -> std::io::Result<()> {
-        use crate::formal_bootstrap::{character_actions::CharacterAction, ideology::Ideology, organization_registration::CivicLegality};
+        use crate::formal_bootstrap::{character_actions::CharacterAction, organization_registration::CivicLegality};
         let Some(civic) = self.civic_organization(id) else { return Ok(()) };
         let Some(d) = civic.district_id else { return Ok(()) };
         let Some(editor) = self.civic_leader(id) else { return Ok(()) };
@@ -997,14 +997,7 @@ impl InitialWorld {
         let local_crisis = self.active_dynamic_crises().any(|r| matches!(r.signal.scope, Scope::District(at) if at == d)
             && matches!(r.signal.kind, CrisisKind::GeneralStrike | CrisisKind::Famine));
         if !refused && !local_crisis {return Ok(());}
-        let ideology = match civic.ideology_tag.as_str() {
-            "liberal" | "agrarian" | "republican" | "reformist" => Ideology::Liberal,
-            "anarchist" | "socialist" | "syndicalist" => Ideology::Socialist,
-            "nationalist" => Ideology::Nationalist,
-            "militarist" => Ideology::Militarist,
-            "conservative" => Ideology::Conservative,
-            _ => return Ok(()),
-        };
+        let Some(ideology) = self.association_issue(id) else { return Ok(()) };
         let underground = civic.legality != CivicLegality::Legal;
         let Some(place) = self.current_place(editor) else {return Ok(())};
         let Some(unit) = self.market_unit_at(place) else {return Ok(())};

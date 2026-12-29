@@ -114,8 +114,15 @@ impl Sheet {
         if w.council_access(id) < 50 { return; }
         if let Some(axes) = w.organization_policy_bps(id.as_str()) {
             self.section("政治纲领");
-            for (axis, n) in wwo_map_lab::formal_bootstrap::ideology::IDEOLOGIES.into_iter().zip(axes) {
-                self.bar(axis.council_label(), u32::from(n), 10_000);
+            if let Some(issue) = w.association_issue(id.as_str()) {
+                self.fact("当前倡议", format!("{}    ·    新创会报沿用该方向", issue.council_label()));
+            }
+            let local = w.local_opinion(id.as_str());
+            for (i, (axis, n)) in wwo_map_lab::formal_bootstrap::ideology::IDEOLOGIES.into_iter().zip(axes).enumerate() {
+                let label = if let Some(people) = local {
+                    format!("{}  地区 {:.1}%", axis.council_label(), f64::from(people[i]) / 100.)
+                } else { axis.council_label().to_owned() };
+                self.bar(&label, u32::from(n), 10_000);
             }
         }
         if let Some(post) = book.office(id) {
@@ -218,6 +225,14 @@ impl Sheet {
             if w.council_access(id) >= 75 {
                 let (done, failed, change) = w.faction_results(id, slot);
                 self.fact("议案实绩", format!("落实 {done}    失败 {failed}    声望 {change:+}    不满 {}%", f.discontent.get()));
+                for other in 0..row.factions().len() {
+                    if other == slot { continue; }
+                    let trust = w.faction_trust(id, slot, other);
+                    let back = w.faction_trust(id, other, slot);
+                    if (trust, back) != (0, 0) {
+                        self.fact("派际信任", format!("对{} {trust:+}    对方对本派 {back:+}", w.faction_name(id, other)));
+                    }
+                }
                 self.fact("特质", format!("热忱 {}    逐利 {}    感念 {}", f.traits.zeal.get(),
                     f.traits.greed.get(), f.traits.gratitude.get()));
                 if let Some(chair) = chair {
