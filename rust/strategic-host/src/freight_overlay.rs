@@ -742,6 +742,7 @@ fn project(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, came
 
 fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, camera: &Camera, size: [u32;2],
     scene: Option<&crate::transport_scene::TransportScene>) -> (Mesh, Frame) {
+    use crate::cold_scene::consignments::HANDOFF;
     let lod = if scene.is_some() { Lod::logistics(camera) } else { Lod::for_camera(camera) };
     let mut frame = Frame { minute: snapshot.minute, lod,
         stats: Stats { moving_cargo: snapshot.moving_count, unsupported_or_unmapped: snapshot.unsupported,
@@ -795,10 +796,14 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
     }
     let visible=candidates.len().min(lod.marker_limit());
     frame.markers.reserve(visible);
-    if scene.is_some() && camera.mpp <= crate::cold_scene::consignments::HANDOFF
+    if scene.is_some() && camera.mpp <= HANDOFF
         && crate::transport_ribbons::logistics_opacity(camera.mpp) > 0.01 {
         passing_trains(&mut candidates[..visible], size);
     }
+    // Blend only the economic glyph. Never pass a near-glyph chord on
+    // to the resident fleet or use it to admit a hull over unknown water.
+    let handoff = (scene.is_some() && camera.mpp > HANDOFF && camera.mpp < 60.)
+        .then(|| (camera.point_projection(size), camera::smooth(HANDOFF, 60., camera.mpp) as f32));
     // Only compare markers already in the distant view's draw budget.
     // Keep the projected positions, load ranking and original pick radius.
     for (index,candidate) in candidates.iter().enumerate() {
@@ -806,16 +811,15 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             frame.stats.budget_omitted_cargo += candidate.aggregate_count;
             continue;
         }
-        let water_turn = if camera.mpp <= crate::cold_scene::consignments::HANDOFF
-            && matches!(candidate.kind, VehicleKind::Ship | VehicleKind::RiverBoat)
-            && candidate.model_heading.is_some()
-        {
+        let ship = matches!(candidate.kind, VehicleKind::Ship | VehicleKind::RiverBoat)
+            && candidate.model_heading.is_some();
+        let water_turn = if ship && (camera.mpp <= HANDOFF || handoff.is_some()) {
             geometry.get(&candidate.cargo.segment_id)
-                .and_then(|g| g.path.water_turn(candidate, camera.mpp))
+                .and_then(|g| g.path.water_turn(candidate, camera.mpp.min(HANDOFF)))
         } else { None };
         let marker = Marker {
             position: candidate.position, tangent: candidate.tangent, lon_lat: candidate.lon_lat,
-            model_heading: candidate.model_heading, water_turn,
+            model_heading: candidate.model_heading, water_turn: water_turn.filter(|_| camera.mpp <= HANDOFF),
             admitted: false, wash_reach: 0., selectable: candidate.cargo.selectable,
             kind: candidate.kind, segment_id: candidate.cargo.segment_id.clone(),
             geometry_evidence: candidate.evidence, progress: candidate.progress,
@@ -823,7 +827,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             representative: candidate.cargo.info.clone(), warning: candidate.warning,
             size: volume_size(candidate.load_units, lod),
         };
-        if scene.is_none() || camera.mpp > crate::cold_scene::consignments::HANDOFF || marker.model_heading.is_none() {
+        if scene.is_none() || camera.mpp > HANDOFF || marker.model_heading.is_none() {
             let compact=matches!(lod,Lod::Far) && !marker.warning
                 && matches!(marker.kind,VehicleKind::Train|VehicleKind::Convoy)
                 && candidates[..visible].iter().enumerate().any(|(other,near)| {
@@ -831,7 +835,9 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
                     let dy=marker.position[1]-near.position[1];
                     other!=index && dx*dx+dy*dy < 31.*31.
                 });
-            draw_marker(&mut mesh, &marker, compact);
+            let glyph = handoff.as_ref().filter(|_| ship).and_then(|(view, blend)|
+                ship_glyph(&marker, water_turn, view, *blend));
+            draw_marker(&mut mesh, &marker, compact, glyph);
         } else if marker.kind == VehicleKind::Train {
             draw_train_heading(&mut mesh, &marker, candidate.passing, camera);
         }
@@ -915,11 +921,42 @@ fn draw_train_heading(mesh: &mut Mesh, marker: &Marker, passing: f32, camera: &C
     }
 }
 
-fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool) {
+struct ShipGlyph {
+    tangent: [f32; 2],
+    along: f32,
+    beam: f32,
+    near: f32,
+}
+
+fn ship_glyph(marker: &Marker, turn: Option<WaterTurn>, view: &camera::PointProjection, blend: f32) -> Option<ShipGlyph> {
+    use crate::cold_scene::consignments::{waterline, HANDOFF};
+    use glam::Vec2;
+    let heading = turn.map_or(marker.model_heading?, |t| t.chord);
+    let axis = Vec2::new(camera::dot(view.axes[0], heading) as f32,
+        (-camera::dot(view.axes[1], heading) * view.pitch_cos) as f32);
+    let tangent = axis.try_normalize()?.lerp(Vec2::from_array(marker.tangent), blend).try_normalize()?;
+    // The hull spans [-1.3, 1.6] along and +/-0.72 across. Start from
+    // its nominal projected waterline, keeping room for the deck and load
+    // grades over the ribbon. Shore-specific model shrinkage is 3D only.
+    let length = (waterline(marker.kind, HANDOFF) / HANDOFF) as f32 * axis.length();
+    let along = (length / 2.9).clamp(4.2, marker.size);
+    let beam = 5. + 0.2 * (marker.size - volume_size(0, Lod::Near));
+    let near = 1. - blend;
+    Some(ShipGlyph { tangent: tangent.to_array(), near,
+        along: along * near + marker.size * blend, beam: beam * near + marker.size * blend })
+}
+
+fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool, glyph: Option<ShipGlyph>) {
     let [x,y] = marker.position;
-    let [u,v] = marker.tangent;
     let r = marker.size;
-    let point = |a: f32,b: f32| [x + (a*u-b*v)*r, y+(a*v+b*u)*r];
+    let [u,v] = glyph.as_ref().map_or(marker.tangent, |g| g.tangent);
+    let point = |a: f32,b: f32| match &glyph {
+        Some(g) => {
+            let (a,b) = ((a - 0.15 * g.near) * g.along, b * g.beam);
+            [x + (a*u-b*v), y+(a*v+b*u)]
+        }
+        None => [x + (a*u-b*v)*r, y+(a*v+b*u)*r],
+    };
     let color = match marker.kind { VehicleKind::Train => TRAIN_RGBA, VehicleKind::Convoy => ROAD_RGBA, _ => SHIP_RGBA };
     if compact {
         mesh.shape(&[point(1.4,0.),point(-0.92,0.79),point(-0.92,-0.79)], EDGE);
@@ -936,10 +973,23 @@ fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool) {
         mesh.shape(&[point(1.1,0.),point(0.,0.68),point(-1.1,0.),point(0.,-0.68)], color);
         mesh.line(point(-0.3,-0.3),point(-0.3,0.3),1.2,[238,208,166,240]);
     }
-    mesh.line(point(1.4,0.),point(2.15,0.),1.3,color);
-    mesh.shape(&[point(2.55,0.),point(1.95,-0.34),point(1.95,0.34)],color);
-    if marker.aggregate_count > 1 { mesh.line(point(-1.1,1.05),point(0.65,1.05),1.8,color); }
-    if marker.warning { mesh.shape(&[point(-1.1,-1.),point(-0.3,-1.),point(-0.7,-1.65)],WARNING_RGBA); }
+    // Keep the small arrowhead and alert at least as large as on the
+    // lightest near load. Their anchors still follow the fitted hull.
+    let mut ink = color;
+    let (dx, dy) = if let Some(g) = &glyph {
+        let min = volume_size(0, Lod::Near);
+        // Use some of the deck colour to separate the narrower marks
+        // from the blue water. The mesh fade still applies exactly once.
+        for (c, deck) in ink[..3].iter_mut().zip([176.,214.,218.]) {
+            *c = (f32::from(*c) + (deck - f32::from(*c)) * 0.65 * g.near).round() as u8;
+        }
+        ((min / g.along - 1.).max(0.), (min / g.beam - 1.).max(0.))
+    } else { (0., 0.) };
+    let arrow = |a: f32,b: f32| point(a + (a - 1.4) * dx, b + b * dy);
+    mesh.line(point(1.4,0.),arrow(2.15,0.),1.3,ink);
+    mesh.shape(&[arrow(2.55,0.),arrow(1.95,-0.34),arrow(1.95,0.34)],ink);
+    if marker.aggregate_count > 1 { mesh.line(point(-1.1,1.05),point(0.65,1.05),1.8,ink); }
+    if marker.warning { mesh.shape(&[point(-1.1-0.4*dx,-1.),point(-0.3+0.4*dx,-1.),point(-0.7,-1.65-0.65*dy)],WARNING_RGBA); }
 }
 
 fn clip_segment(a: [f64;2], b: [f64;2], size: [u32;2]) -> Option<[[f32;2];2]> {
