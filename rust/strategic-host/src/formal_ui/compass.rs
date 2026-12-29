@@ -150,8 +150,23 @@ impl Display<'_> {
         let edge = globe_radius(w) + 18.;
         let t = 1. - (1. - drawer.travel).powi(3);
         let r = RADIUS * (0.78 + 0.22*t);
-        for (mode, angle) in SEALS {
-            let (zh,en)=crate::thematic_map::atlas::catalog::root_label(mode);
+        // The atlas keeps the full mode names. Size the English inscriptions
+        // together so all four seals share one type size throughout the slide.
+        let seals = SEALS.map(|(mode, angle)| {
+            let short = match mode {
+                Mode::Geographic => "Geo.",
+                Mode::Political => "Pol.",
+                Mode::Economic => "Econ.",
+                Mode::Military => "Mil.",
+            };
+            let (zh, _) = crate::thematic_map::atlas::catalog::root_label(mode);
+            let label = self.skin.choose(zh, short);
+            (mode, angle, label, self.skin.width(label, 0).max(1.))
+        });
+        let common = if self.skin.english() {
+            seals.iter().map(|seal| seal.3).fold(1_f32, f32::max)
+        } else { 1. };
+        for (mode, angle, label, width) in seals {
             let center @ [x,y] = center([w,h], angle, t);
             let hit = Hit { area: [x-r,y-r,r*2.,r*2.], action: Action::Hud(Command::MapSeal(mode)) };
             let hover = drawer.open && contains(&hit,self.cursor);
@@ -169,9 +184,7 @@ impl Display<'_> {
                         arc(mesh,[x,y],r-9.,sign*1.57-0.32,sign*1.57+0.32,1.2,color),
                 }
             }
-            let label = self.skin.choose(zh,en);
-            let width = self.skin.width(label,0).max(1.);
-            let scale = ((r*2. - 13.)/width).min(1.);
+            let scale = ((r*2. - 13.)/width.max(common)).min(1.);
             let text_start = text.vertices.len();
             self.skin.text_scaled(text,label,0,[x-width*scale*0.5,y-11.*scale,width*scale+1.],
                 ink(active,hover),scale,false);

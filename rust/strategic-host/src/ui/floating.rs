@@ -86,10 +86,37 @@ impl Layout {
     }
     pub fn hidden(&self, kind:Kind) -> bool {self.hidden.contains(&kind)}
     pub fn restore(&mut self, kind:Kind) {self.hidden.retain(|&k|k!=kind);}
+    // Keep the grabbed title at its original width until release. A saved
+    // position then takes precedence over automatic edge placement.
+    pub(crate) fn placement_width(&self, kind:Kind, automatic:f32, manual:f32) -> f32 {
+        if let Some(c)=self.capture.filter(|c|c.kind==kind) {return c.dimensions[0];}
+        if self.origins.iter().any(|row|row.0==kind) {manual} else {automatic}
+    }
     pub fn bounds(&self, kind: Kind, size: [u32; 2], [x,y,w,h]: [f32; 4]) -> [f32; 4] {
+        use crate::formal_ui::gameplay::Drawer;
+        let [sw,sh]=size.map(|n|n as f32);
+        let left=(sw*0.5-w-40.).floor();
+        // Keep clear of the command strip and the portrait. Only shorten a
+        // diplomacy drawer if the title, column heading, eight ordinary rows
+        // and footer still fit. Keep that height stable throughout a drag.
+        let available=sh-96.-190.;
+        let above_portrait=kind==Kind::Desk(Drawer::Diplomacy)
+            && (12. ..154.).contains(&left) && 96.+h>=sh*0.5-40.
+            && available>=66.+24.+8.*34.+51.;
+        let h=if above_portrait {h.min(available)} else {h};
         // Leave the station card at the left and the search bar above the market map.
         // A user placement always wins, including after a window resize.
         let origin=self.origins.iter().find(|row|row.0==kind).map_or_else(||match kind {
+            Kind::Desk(Drawer::Forces | Drawer::Diplomacy) => {
+                let usual=((sw-w)*0.48).clamp(22.,332.);
+                // Use the full drawer envelope so switching between the roster
+                // and fleet details never shifts its title or tabs sideways.
+                let bottom=96.+crate::formal_ui::gameplay::drawer_rect(size)[3];
+                // Reserve the map centre only if the portrait and its
+                // three actions still fit to the left of the drawer.
+                let fits=left>=154. && bottom>=sh*0.5-40. && 96.<=sh*0.5+40.;
+                [if fits || above_portrait {usual.min(left)} else {usual},96.]
+            }
             Kind::Drawer | Kind::Desk(_) => [((size[0] as f32-w)*0.48).clamp(22.,332.),96.],
             Kind::PlaceDetails => [(size[0] as f32-w)*0.62,154.],
             Kind::MarketMap => [x,124.],

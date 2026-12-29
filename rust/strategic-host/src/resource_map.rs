@@ -44,6 +44,8 @@ pub struct State {
     overlay: RefCell<Option<CachedOverlay>>,
     overview: RefCell<Option<(Camera, [u32; 2], i32, Mode, Option<i64>, Mesh)>>,
     category_offset: usize,
+    // Current draw only: marker count and whether a group represents the selection.
+    projected_groups: std::cell::Cell<Option<(usize, bool)>>,
     category: Option<Category>,
     kind: Option<ResourceType>,
     agriculture: Option<Field>,
@@ -163,6 +165,7 @@ impl State {
     }
 
     pub fn command(&mut self, command: Command, polity: Option<usize>) {
+        self.projected_groups.set(None);
         self.overlay.get_mut().take();
         match command {
             Command::Toggle => self.open = !self.open,
@@ -259,8 +262,22 @@ pub fn bounds([width, height]: [u32; 2]) -> [f32; 4] {
     [15., 110., width, (height as f32 - 202.).clamp(260., 420.)]
 }
 
+fn scroll_height(size: [u32; 2]) -> f32 {
+    // Between the flag (80) and the portrait, including its 8 px margin.
+    bounds(size)[3].min((size[1] as f32 - 181. - 80.).max(154.))
+}
+
 pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32; 2]) -> [f32; 4] {
+    panel_layout(state,hud,size).0
+}
+
+fn panel_layout(state:&State,hud:&crate::formal_ui::Hud,size:[u32;2])->([f32;4],f32,bool) {
     let mut area=bounds(size);
+    let mut foot=0_f32;
+    let mut compact=false;
+    if state.strategic.is_some() || state.category.is_none() {
+        area[3]=scroll_height(size);
+    }
     if state.strategic.is_none() && state.agriculture.is_none() && state.kind.is_none() {
         let height=if let Some(category)=state.category {
             let n=ResourceType::ALL.iter().filter(|kind|kind.category()==category).count();
@@ -271,20 +288,80 @@ pub(crate) fn panel_bounds(state:&State,hud: &crate::formal_ui::Hud, size: [u32;
     // The default floating origin adds 27 px. Keep an 8 px gap above
     // the map character card (h - 173). Saved positions still win.
     area[1]=area[1].min(size[1] as f32-173.-8.-area[3]-27.);
-    hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area)
+    // A pick without a site adds a message inside the existing catalogue.
+    let catalogue_only = matches!(state.selected, None | Some(Selection::Unknown));
+    if state.strategic.is_none() && state.agriculture.is_none() && catalogue_only {
+        if let (Some(category), Some(_)) = (state.category, state.kind) {
+            let count = ResourceType::ALL.iter().filter(|kind| kind.category() == category).count();
+            let notes = 79. + 29. * count.div_ceil(2) as f32;
+            // Reserve the largest opening legend, independent of survey coverage.
+            area[3] = area[3].min(notes + 3. * 22. + 12.);
+            area[1] = area[1].max(53_f32.min(size[1] as f32-181.-area[3]-27.));
+        }
+    }
+    if state.strategic.is_none() && state.agriculture.is_none() {
+        if let Some(category) = state.category.filter(|c|state.kind.is_some() || *c!=Category::Renewable) {
+            let [sw,sh]=size.map(|v|v as f32);
+            let count=ResourceType::ALL.iter().filter(|kind| kind.category()==category).count();
+            let notes=79.+29.*count.div_ceil(2) as f32;
+            let site=match &state.selected {
+                Some(Selection::Site(record,_)) => Some(record),
+                _ => None,
+            };
+            // Reserve the full mineral detail, including its optional variant,
+            // jurisdiction and three key lines. Renewable records vary in length.
+            if let Some(record)=site.filter(|_|category!=Category::Renewable) {
+                let rows=if record.variant.is_some() {10.} else {9.};
+                area[3]=area[3].min(notes+rows*22.+10.);
+            }
+            // On short screens use the strip beside the portrait, below research
+            // and left of the centre marker. The resource origin adds (54,27).
+            let width=(sw*0.5-148.-24.).min(area[2]);
+            let height=sh-64.-((sw*0.056).clamp(52.,78.)+74.);
+            if sh-181.-bounds(size)[3]<80. && width>=224. && height>=bounds(size)[3]
+                && (catalogue_only || site.is_some()) {
+                area[0]=148.-54.;
+                area[1]=64.-27.;
+                area[2]=width;
+                if site.is_some() {
+                    area[3]=height.min(area[3]+10.);
+                }
+                if category!=Category::Renewable {
+                    // Use the same header and button origins before and after picking a mineral.
+                    compact=true;
+                    if state.kind.is_none() {area[3]-=32.;}
+                    area[1]-=10.;
+                    if site.is_some() {foot=10.;}
+                }
+            }
+        }
+    }
+    // Resolve any saved drag position before adding the lower frame margin.
+    let mut rect=hud.floating.bounds(crate::ui::floating::Kind::Resources,size,area);
+    let content_height=rect[3];
+    rect[3]+=foot.min((size[1] as f32-rect[1]-content_height).max(0.));
+    if foot > 0. && rect[0] >= 148. && rect[0]+rect[2] <= size[0] as f32*0.5-24. {
+        // Grow down only in the clear strip. Keep the expanded compass
+        // buttons clear even when the user has moved the panel.
+        let bottom = size[1] as f32 - (size[0] as f32*0.056).clamp(52.,78.) - 70.;
+        rect[3] += (bottom - rect[1] - rect[3]).clamp(0.,4.);
+    }
+    (rect,content_height,compact)
 }
 
 const STRATEGIC_ROWS: usize = ResourceKind::ALL.len().div_ceil(2);
 
 fn strategic_drawer(size: [u32; 2]) -> ([f32; 4], usize) {
-    let [x, y, w, h] = bounds(size);
+    let [x, y, w, _] = bounds(size);
+    let h = scroll_height(size);
     // Two rows below the filters show the hovered deposit and its reserve.
     let rows = (((h - 73. - 52.) / 29.).floor() as usize).min(STRATEGIC_ROWS);
     ([x + 12., y + 73., w - 24., rows as f32 * 29. - 4.], rows)
 }
 
 fn category_drawer(size: [u32; 2]) -> ([f32; 4], usize) {
-    let [x, y, w, h] = bounds(size);
+    let [x, y, w, _] = bounds(size);
+    let h = scroll_height(size);
     // Keep the 42 px heading and 42 px footer separate from the scrollable rows.
     let rows = (((h-84.)/29.).floor() as usize).min(Category::ALL.len());
     ([x+12.,y+42.,w-24.,rows as f32*29.-4.],rows)
@@ -437,7 +514,11 @@ fn draw_grid(map: &mut Mesh, camera: &Camera, size: [u32; 2], grid: &LandGrid, k
 }
 
 fn symbol(record: &Resource) -> [u8; 4] {
-    match record.development_status {
+    development_ink(&record.development_status)
+}
+
+fn development_ink(status: &Development) -> [u8; 4] {
+    match status {
         Development::Working => [247, 201, 109, 255],
         Development::Discovered | Development::Former => [225, 169, 135, 255],
         Development::Geological | Development::Unknown => [142, 185, 202, 255],
@@ -496,11 +577,37 @@ fn draw_area(map: &mut Mesh, camera: &Camera, size: [u32; 2], record: &Resource,
     }
 }
 
+fn pointed_deposit<'a>(snapshot: &'a resource_overlay::Snapshot, formal: &Display<'_>, panel: [f32;4])
+    -> Option<&'a resource_overlay::ResourceHit> {
+    if crate::lobby::contains(panel,formal.cursor) {return None;}
+    snapshot.hit_test(formal.cursor.map(|v|v as f32))
+        .filter(|hit|hit.reserve_milli.is_some() || hit.live_status.is_some())
+}
+
+// Keep the corners inside the same exclusion box used for resource captions.
+fn deposit_corners(map: &mut Mesh, [x,y,w,h]: [f32;4], occupied: &[[f32;4]]) {
+    let p=crate::skin1900::palette();
+    let arm=(w.min(h)*0.27).min(5.);
+    for (left,dx) in [(x+1.5,1.),(x+w-1.5,-1.)] {
+        for (top,dy) in [(y+1.5,1.),(y+h-1.5,-1.)] {
+            let end_x=left+arm*dx;
+            let end_y=top+arm*dy;
+            if occupied.iter().any(|&[a,b,c,d]|a<left.max(end_x)+1.5 && a+c>left.min(end_x)-1.5
+                && b<top.max(end_y)+1.5 && b+d>top.min(end_y)-1.5) {continue;}
+            for (stroke,ink) in [(3.,p.shade),(1.5,p.gold)] {
+                map.line([left,top],[end_x,top],stroke,ink);
+                map.line([left,top],[left,end_y],stroke,ink);
+            }
+        }
+    }
+}
+
 // Only the filled land cells participate in shoreline masking. Keep catalogue
 // polygons, selection outlines, labels and port symbols in their original order.
 pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh, text: &mut Mesh,
                   hits: &mut Vec<Hit>, occupied: &mut Vec<[f32;4]>) -> std::ops::Range<u32> {
     let (camera, size) = (formal.camera, formal.size);
+    state.projected_groups.set(None);
     let snapshot = match formal.written_world {
         Some(world) => state.strategic_snapshot_world(camera, size, year, world),
         None => state.strategic_snapshot(camera, size, year, None),
@@ -509,6 +616,9 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
         let start = map.indices.len() as u32;
         resource_overlay::draw(&snapshot, map);
         draw_labels(&snapshot, formal, map, text, occupied);
+        if let Some(hit)=pointed_deposit(&snapshot,formal,panel_bounds(state,formal.hud,size)) {
+            deposit_corners(map,hit.bounds,occupied);
+        }
         return start..start + snapshot.land_indices;
     }
     if let Some(category) = state.category {
@@ -550,6 +660,9 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
         let key = ((x / span) as i32, (y / span) as i32);
         occupied.entry(key).or_default().push(([x, y], record));
     }
+    // One projected marker per group, including those behind floating panels.
+    let marker_count = occupied.len();
+    let mut selected_marker = false;
     let mut symbols: Vec<_> = occupied.into_iter().collect();
     symbols.sort_unstable_by_key(|(key, _)| *key);
     for (_, mut group) in symbols {
@@ -557,6 +670,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
         let selected = group.iter().position(|(_, record)| {
             matches!(state.selected, Some(Selection::Site(site, _)) if site.resource_id == record.resource_id)
         });
+        selected_marker |= selected.is_some();
         let count = group.len();
         let ([x, y], record) = group[selected.unwrap_or(0)];
         let next = selected.map_or(0, |i| (i + 1) % count);
@@ -570,6 +684,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
             radius
         } else {
             let radius = map_markers::DIAMOND_RADIUS + 1.;
+            map.shape(&diamond([x,y], radius + 2.5), DARK);
             if selected.is_some() { map_markers::diamond(map, [x, y], radius + 3., INK, false); }
             map_markers::diamond(map, [x, y], radius, ink, working);
             map_markers::glyph(map, "pick", [x, y], radius * 1.55, if working { DARK } else { ink });
@@ -580,6 +695,7 @@ pub fn draw_layer(state: &State, formal: &Display<'_>, year: i32, map: &mut Mesh
             action: Action::Resources(Command::Site(&group[next].1.resource_id)),
         });
     }
+    state.projected_groups.set(Some((marker_count, selected_marker)));
     0..0
 }
 
@@ -654,19 +770,24 @@ fn format_reserve(precious: bool, milli: u64, english: bool) -> String {
         (_, true) => "t",
         (_, false) => "吨",
     };
-    format!("{}.{:03} {unit}", milli / 1000, milli % 1000)
+    let mut whole = (milli / 1000).to_string();
+    for index in (1..whole.len()).rev().skip(2).step_by(3) {
+        whole.insert(index, ',');
+    }
+    format!("{whole}.{:03} {unit}", milli % 1000)
 }
 
 pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32; 2],
     year: i32, panel: &mut Mesh, text: &mut Mesh, hits: &mut Vec<Hit>) {
-    let area @ [x, y, w, h] = panel_bounds(state,formal.hud,size);
+    // Extra frame space must not split the compact status into another row.
+    let (area @ [x, y, w, frame_height],h,compact) = panel_layout(state,formal.hud,size);
     hits.push(Hit{area,action:Action::Floating(crate::ui::floating::Kind::Resources)});
     let moved = |([left,top,width,height],rows):([f32;4],usize)| {
         let [ox,oy,_,_]=bounds(size);
         ([left+x-ox,top+y-oy,width,height],rows)
     };
     let theme = crate::skin1900::palette();
-    crate::skin1900::panel(panel, [x, y, w, h]);
+    crate::skin1900::panel(panel, [x, y, w, frame_height]);
     let skin = formal.skin;
     let title = |labels: [&str; 2]| skin.choose(labels[0], labels[1]).to_owned();
     let label = |text: &mut Mesh, value: &str, dy: f32, ink| skin.text(text, value, 0, [x + 12., y + dy], w - 24., ink);
@@ -675,7 +796,23 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
     let back = |panel: &mut Mesh, hits: &mut Vec<Hit>, top, action| {
         crate::formal_ui::back_button(panel, hits, [x + 12., top, 38., 25.], Action::Resources(action));
     };
-    label(text, skin.choose("资源分布", "Resources"), 8., theme.gold);
+    let heading = if state.strategic.is_some() {
+        skin.choose("资源分布 · 战略资源", "Resources · Strategic")
+    } else {
+        skin.choose("资源分布 · 详细目录", "Resources · Catalogue")
+    };
+    if let Some(category)=state.category.filter(|_|compact) {
+        back(panel,hits,y+7.,Command::Categories);
+        let crumb=format!("{} · {}",skin.choose("资源目录","Resources"),title(category.name()));
+        let span=w-98.;
+        let scale=(span/(skin.width(&crumb,0)+1.)).min(1.);
+        skin.text_scaled(text,&crumb,0,[x+54.,y+10.+9.*(1.-scale),span],theme.gold,scale,false);
+    } else if w < bounds(size)[2] {
+        let scale=((w-62.)/(skin.width(heading,0)+1.)).min(1.);
+        skin.text_scaled(text,heading,0,[x+12.,y+8.,w-62.],theme.gold,scale,false);
+    } else {
+        skin.text(text, heading, 0, [x + 12., y + 8.], w - 62., theme.gold);
+    }
     crate::formal_ui::close_button(panel, hits, [x + w - 12., y + 7.], Action::Resources(Command::Toggle));
     crate::skin1900::rule(panel, x + 12., y + 36., w - 24.);
     if let Some(filter) = state.strategic {
@@ -691,51 +828,75 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         for (i, kind) in ResourceKind::ALL.into_iter().skip(offset * 2).take(rows * 2).enumerate() {
             let left = drawer[0] + (column + 5.) * (i % 2) as f32;
             let top = drawer[1] + (i / 2) as f32 * 29.;
-            command([left, top, column, 25.], &title(kind.name()),
+            command([left, top, column, 25.], "",
                 Command::Strategic(Some(kind)), filter == Some(kind), panel, text, hits);
-            panel.rect(left + column - 8., top + 7., 3., 11., kind.color());
+            let name = title(kind.name());
+            let span = column - 34.;
+            let scale = (span / (skin.width(&name, 0) + 1.)).min(1.);
+            let ink = if filter == Some(kind) {theme.gold} else {theme.ivory};
+            skin.text_scaled(text, &name, 0, [left + 9., top + 2. + 9.*(1.-scale), span], ink, scale, false);
+            panel.rect(left + column - 21., top + 5., 14., 15., theme.shade);
+            panel.rect(left + column - 20., top + 6., 12., 13., kind.color());
         }
         if let Some((track, thumb)) = scrollbar {
             panel.rect(track[0], track[1], track[2], track[3], theme.shade);
             panel.rect(thumb[0] + 3., thumb[1], thumb[2] - 6., thumb[3], theme.gold);
         }
         let footer = drawer[1] + drawer[3] - y + 8.;
+        panel.rect(x + 12., y + footer - 4., w - 24., 1., theme.line);
         let cached = state.overlay.borrow();
-        let hovered = cached.as_ref()
-            .filter(|_| !crate::lobby::contains([x, y, w, h], formal.cursor))
-            .and_then(|c| c.snapshot.hit_test(formal.cursor.map(|v| v as f32)))
-            .filter(|hit| hit.reserve_milli.is_some() || hit.live_status.is_some());
+        let hovered = cached.as_ref().and_then(|c|pointed_deposit(&c.snapshot,formal,area));
+        let room = h - footer;
+        let extras = usize::from(room >= 66.) + usize::from(room >= 88.);
+        let separate = hovered.is_some() && room >= 19. * (3 + extras) as f32 + 5.;
+        let info_rows = if separate { 3 } else { 2 };
+        let inset = if extras==2 {12.} else {5.};
+        let pitch = ((room - inset) / (info_rows + extras) as f32).min(22.);
+        let line = |text: &mut Mesh, index: usize, value: &str, ink| {
+            let scale = ((w - 24.) / (skin.width(value, 0) + 1.)).min(1.);
+            skin.text_scaled(text, value, 0, [x + 12., y + footer + index as f32 * pitch, w - 24.], ink, scale, false);
+        };
         if let Some(hit) = hovered {
-            let scope = if hit.cluster_count > 1 { skin.choose("代表矿藏 · ", "Representative · ") } else { "" };
-            let status_suffix = hit.live_status
-                .map(|s| format!(" · {}", mineral_status_label(s, skin.english())))
-                .unwrap_or_default();
-            let heading = format!("{scope}{} · {}{status_suffix}", title(hit.kind.name()), hit.place_name);
-            let h_scale = ((w - 24.) / skin.width(&heading, 0).max(1.)).min(1.);
-            skin.text_scaled(text, &heading, 0, [x + 12., y + footer, w - 24.], theme.ivory, h_scale, false);
-            let amount = if let Some(reserve) = hit.reserve_milli {
-                let depth = hit.working_depth
-                    .map(|d| format!(" · {}", mineral_depth_label(d, skin.english())))
-                    .unwrap_or_default();
-                format!("{}  {}{depth}", skin.choose("剩余已探明储量", "Proven reserves left"),
-                    reserve_text(hit.kind, reserve, skin.english()))
+            let scope = if hit.cluster_count > 1 {
+                if skin.english() {
+                    format!("Rep. of {} records", hit.cluster_count)
+                } else if separate {
+                    format!("{} 条记录 · 代表矿藏", hit.cluster_count)
+                } else {
+                    format!("{}条记录·代表", hit.cluster_count)
+                }
             } else {
-                skin.choose("暂无储量资料", "No reserve data").to_owned()
+                skin.choose("单条记录", "Single record").to_owned()
             };
-            let scale = ((w - 24.) / skin.width(&amount, 0).max(1.)).min(1.);
-            skin.text_scaled(text, &amount, 0, [x + 12., y + footer + 22., w - 24.], theme.ivory, scale, false);
+            let status = hit.live_status.map(|s| mineral_status_label(s, skin.english()))
+                .unwrap_or(skin.choose("开采状态未知", "Status unknown"));
+            let depth = hit.working_depth.map(|d| mineral_depth_label(d, skin.english()))
+                .unwrap_or(skin.choose("层位未知", "Seam unknown"));
+            let name = format!("{} · {}", title(hit.kind.name()), hit.place_name);
+            let amount = hit.reserve_milli.map_or_else(
+                || skin.choose("暂无储量资料", "No reserve data").to_owned(),
+                |reserve| format!("{}  {}", skin.choose("本条剩余已探明储量", "Record's proven reserves left"),
+                    reserve_text(hit.kind, reserve, skin.english())));
+            if separate {
+                line(text, 0, &name, theme.ivory);
+                line(text, 1, &format!("{scope} · {status} · {depth}"), theme.ivory);
+                line(text, 2, &amount, theme.gold);
+            } else {
+                line(text, 0, &format!("{name} · {scope} · {status}"), theme.ivory);
+                line(text, 1, &format!("{amount} · {depth}"), theme.gold);
+            }
         } else {
-            label(text, skin.choose("色块为土地覆盖，空心为开局未开发", "Land cover · Hollow if idle in 1900"), footer, theme.muted);
-            label(text, skin.choose("悬停矿藏查看剩余已探明储量", "Hover a deposit for proven reserves"), footer + 22., theme.muted);
+            line(text, 0, skin.choose("色块为土地覆盖，空心为开局未开发", "Land cover · Hollow if idle in 1900"), theme.ivory);
+            line(text, 1, skin.choose("悬停矿藏查看剩余已探明储量", "Hover a deposit for proven reserves"), theme.ivory);
         }
-        if let Some(cached) = cached.as_ref().filter(|_| footer + 66. <= h) {
+        if let Some(cached) = cached.as_ref().filter(|_| extras >= 1) {
             let stats = &cached.snapshot.stats;
-            label(text, &format!("{} {} / {} · {} {}", skin.choose("标记", "Markers"),
+            line(text, info_rows, &format!("{} {} / {} · {} {}", skin.choose("标记", "Markers"),
                 stats.drawn_markers, stats.marker_budget, skin.choose("标签", "Labels"),
-                cached.snapshot.labels.len()), footer + 44., theme.muted);
+                cached.snapshot.labels.len()), theme.muted);
         }
-        if footer + 88. <= h {
-            label(text, skin.choose("渔港显示邻近海岸资源", "Ports show nearby coastal potential"), footer + 66., theme.muted);
+        if extras == 2 {
+            line(text, info_rows + 1, skin.choose("渔港显示邻近海岸资源", "Ports show nearby coastal potential"), theme.muted);
         }
         return;
     }
@@ -753,7 +914,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
             panel.rect(thumb[0]+3.,thumb[1],thumb[2]-6.,thumb[3],theme.gold);
         }
         back(panel, hits, y + h - 31., Command::Strategic(None));
-        skin.text(text, skin.choose("详细资源目录", "Detailed catalogue"), 0, [x + 58., y + h - 29.], w - 70., theme.muted);
+        skin.text(text, skin.choose("返回战略资源总览", "Back to overview"), 0, [x + 58., y + h - 29.], w - 70., theme.muted);
         return;
     };
     if let Some(field) = state.agriculture {
@@ -846,40 +1007,89 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
         }
         return;
     }
-    back(panel, hits, y + 41., Command::Categories);
-    skin.text(text, &title(category.name()), 0, [x + 58., y + 43.], w - 70., theme.ivory);
+    let first_row=if compact {41.} else {
+        back(panel, hits, y + 41., Command::Categories);
+        skin.text(text, &title(category.name()), 0, [x + 58., y + 43.], w - 70., theme.ivory);
+        73.
+    };
     let column = (w - 29.) * 0.5;
     let mut count: usize = 0;
     for (i, kind) in ResourceType::ALL.iter().copied().filter(|kind| kind.category() == category).enumerate() {
-        command([x + 12. + (column + 5.) * (i % 2) as f32, y + 73. + (i / 2) as f32 * 29., column, 25.],
-            &title(kind.name()), Command::Kind(kind), state.kind == Some(kind), panel, text, hits);
+        let left = x + 12. + (column + 5.) * (i % 2) as f32;
+        let top = y + first_row + (i / 2) as f32 * 29.;
+        command([left, top, column, 25.], "",
+            Command::Kind(kind), state.kind == Some(kind), panel, text, hits);
+        let name = title(kind.name());
+        let span = column - 18.;
+        let scale = (span / (skin.width(&name, 0) + 1.)).min(1.);
+        skin.text_scaled(text, &name, 0, [left + 9., top + 2. + 9.*(1.-scale), span],
+            theme.ivory, scale, false);
         count += 1;
     }
     let Some(kind) = state.kind else { return; };
-    let mut dy = 79. + count.div_ceil(2) as f32 * 29.;
+    let mut dy = first_row + 6. + count.div_ceil(2) as f32 * 29.;
     let grid = LandGrid::opening(kind);
     let mut lines = Vec::new();
+    let mut legend = Vec::new();
+    let mut hint = false;
+    let mut mineral_key = false;
+    let mut reserve_row = None;
+    let mut quantities = None;
     if grid.is_some() {
         lines.push(skin.choose("LUH2 1900 历史重建 · 0.25°", "LUH2 1900 reconstruction · 0.25°").into());
         lines.push(skin.choose("深灰：0% · 透明：无资料", "Gray: 0% · Clear: no data").into());
     } else if Directory::opening().in_view(kind, Bounds::WORLD, year).next().is_some() {
+        let projection = state.projected_groups.get().map(|(count, _)| {
+            if count == 0 {
+                skin.choose("开局目录 · 当前视野无目录标记", "Opening catalogue · No markers in view").to_owned()
+            } else if !matches!(state.selected, Some(Selection::Site(..))) {
+                hint = true;
+                if skin.english() {
+                    format!("Opening · {count} projected · Click a marker")
+                } else {
+                    format!("开局目录 · 屏内投影标记 {count} · 点标记看详情")
+                }
+            } else {
+                format!("{} {count}", skin.choose("开局目录 · 屏内投影标记共", "Opening · Projected markers in view"))
+            }
+        });
         if kind.category() == Category::Renewable {
-            lines.push(skin.choose("空心：区域或汇集点", "Hollow: district or cluster").into());
+            lines.push(projection.unwrap_or_else(|| skin.choose("开局目录", "Opening catalogue").into()));
             lines.push(skin.choose("金色：已开发 · 蓝色：待核实", "Gold: developed · Blue: unverified").into());
-            lines.push(skin.choose("空白：未核实", "Blank: unverified").into());
+            lines.push(skin.choose("空心：区域或汇集点 · 空白：未核实", "Hollow: area or group · Blank: unverified").into());
         } else {
-            lines.push(skin.choose("空心标记表示矿区、矿床或汇集点", "Hollow symbols mark deposits or groups").into());
-            lines.push(skin.choose("开局金色为开采，棕色为已知矿藏", "Opening · Gold active, brown known").into());
-            lines.push(skin.choose("开局蓝色为地质点或状态未知", "Opening · Blue occurrence or unknown").into());
+            mineral_key = true;
+            lines.push(projection.unwrap_or_else(|| skin.choose("开局目录", "Opening catalogue").into()));
+            lines.push(skin.choose("空心标记表示矿区、矿床或汇集点", "Hollow: area, deposit or group").into());
+            if skin.english() {
+                // The second colour is drawn alongside this label below.
+                lines.push("Gold: active".into());
+                lines.push("Blue: occurrence or status unknown".into());
+            } else {
+                lines.push("金开采 · 棕已知 · 蓝地质点或状态未知".into());
+            }
         }
     } else {
         lines.push(skin.choose("此时期暂无已纳入的记录", "No mapped records for this period").into());
     }
     let mut owner = None;
+    let mut site_marker = None;
+    let mut variant_row = None;
     match &state.selected {
         Some(Selection::Site(site, polity)) if site.valid_from <= year && year < site.valid_to => {
             owner = *polity;
-            lines.push(skin.choose(site.name_zh.as_deref().unwrap_or(&site.name), &site.name).into());
+            legend = std::mem::take(&mut lines);
+            let name = skin.choose(site.name_zh.as_deref().unwrap_or(&site.name), &site.name);
+            lines.push(name.to_owned());
+            // This flag belongs to the selected record, not the projected group count.
+            site_marker = state.projected_groups.get().map(|(_, marked)| {
+                if compact {
+                    return if marked { skin.choose("所选点本屏已标记", "Marked in view") }
+                        else { skin.choose("所选点本屏未标记", "Unmarked in view") };
+                }
+                if marked { skin.choose("所选点已标记", "Selection marked") }
+                else { skin.choose("所选点本屏未标记", "Selection unmarked in view") }
+            });
             let status = match site.development_status {
                 Development::Working if kind.category() == Category::Renewable => ["已开发", "Developed"],
                 Development::Working => ["开采中", "Active"],
@@ -913,7 +1123,7 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 if let Some(variant) = &site.variant { lines.push(variant.clone()); }
                 if let Some(attributes) = &site.attributes { lines.push(attributes.clone()); }
             } else {
-                lines.push(format!("{} · {}", skin.choose("开局状态", "Opening status"), title(status)));
+                let opening = format!("{} · {}", skin.choose("开局状态", "Opening"), title(status));
                 if let Some(world) = formal.written_world {
                     let scope = world.resource_viewer_for_player();
                     if let Some(live) = world.mineral_site_live_states(&scope).into_iter()
@@ -921,17 +1131,29 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                     {
                         let precious = matches!(live.commodity_id.as_str(), "gold" | "silver");
                         let status_text = mineral_status_label(live.status, skin.english());
-                        let depth_text = mineral_depth_label(live.working_depth, skin.english());
-                        let amount = format_reserve(precious, live.reserve_milli, skin.english());
-                        lines.push(format!("{status_text} · {depth_text} · {amount}"));
-                        if live.seam_allowance_milli > 0 {
+                        if live.discovered || live.reserve_milli > 0 {
+                            let depth_text = mineral_depth_label(live.working_depth, skin.english());
+                            lines.push(format!("{} · {status_text} · {depth_text}", skin.choose("当前", "Now")));
+                            let amount = format_reserve(precious, live.reserve_milli, skin.english());
+                            reserve_row = Some(lines.len());
+                            lines.push(skin.choose("剩余已探明储量",
+                                if compact {"Proven res. left"} else {"Proven reserves left"}).into());
                             let seam = format_reserve(precious, live.seam_allowance_milli, skin.english());
-                            lines.push(format!("{} {seam}", skin.choose("当日可采上限", "Daily seam cap")));
+                            lines.push(skin.choose("本层当日可采上限",
+                                if compact {"Seam cap today"} else {"Daily seam cap"}).into());
+                            quantities = Some([amount, seam]);
+                        } else {
+                            lines.push(format!("{} · {status_text} · {}", skin.choose("当前", "Now"),
+                                skin.choose("待勘探", "Unsurveyed")));
+                            lines.push(skin.choose("储量及可采上限未知", "Reserves and cap unknown").into());
                         }
                     } else {
-                        lines.push(skin.choose("未探明 · 暂无勘探资料", "Undiscovered · No survey data").into());
+                        lines.push(skin.choose("暂无可见的勘探资料", "No visible survey data").into());
+                        lines.push(skin.choose("储量及可采上限未知", "Reserves and cap unknown").into());
                     }
+                    lines.push(opening);
                 } else {
+                    lines.push(opening);
                     let book = mineral_lifecycle::opening();
                     if let Some((_, good, mine)) = book.iter().find(|(_, _, m)| m.id() == site.resource_id) {
                         let state = if !mine.discovered() {
@@ -941,11 +1163,25 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                         } else if mine.reserve_milli() == 0 {
                             skin.choose("待深勘", "Deep survey needed")
                         } else { skin.choose("剩余已探明储量", "Proven reserves left") };
-                        let amount = format_reserve(matches!(good, "gold" | "silver"), mine.reserve_milli(), skin.english());
-                        lines.push(format!("{state} · {amount}"));
+                        if mine.discovered() || mine.reserve_milli() > 0 {
+                            let amount = format_reserve(matches!(good, "gold" | "silver"), mine.reserve_milli(), skin.english());
+                            reserve_row = Some(lines.len());
+                            lines.push(format!("{state} · {amount}"));
+                        } else {
+                            lines.push(state.into());
+                        }
+                        lines.push(skin.choose("当日可采上限未知", "Daily seam cap unknown").into());
+                    } else {
+                        lines.push(skin.choose("储量及可采上限未知", "Reserves and cap unknown").into());
                     }
                 }
-                if let Some(variant) = &site.variant { lines.push(variant.clone()); }
+                if let Some(variant) = &site.variant {
+                    let label=if compact && kind==ResourceType::Coal && variant=="无烟煤 / Anthracite" {
+                        skin.choose("无烟煤","Anthracite")
+                    } else {variant.as_str()};
+                    variant_row=Some(lines.len());
+                    lines.push(label.to_owned());
+                }
             }
         }
         Some(Selection::Grid(cell, polity)) => {
@@ -957,17 +1193,124 @@ pub fn draw_panel(state: &State, world: &World, formal: &Display<'_>, size: [u32
                 |bp| format!("{} {:.2}%", skin.choose("网格覆盖", "Cell cover"), f64::from(bp) / 100.),
             ));
         }
-        Some(Selection::Unknown) => lines.push(skin.choose("此处无地点", "No site here").into()),
+        Some(Selection::Unknown) => {
+            let message=if grid.is_some() || kind.category()==Category::Renewable {
+                skin.choose("此处无地点", "No site here")
+            } else if mineral_key {
+                skin.choose("未点中目录标记", "No marker selected")
+            } else {
+                skin.choose("该品种暂无可选标记", "No markers for this resource")
+            };
+            lines.push(message.into());
+        }
         _ => {}
     }
-    if let Some(polity) = owner.and_then(|index| world.polities.get(index)) {
+    if !legend.is_empty() && !lines.is_empty() {
+        // A short variant can share the marker note instead of a long jurisdiction.
+        let jurisdiction = owner.and_then(|index| world.polities.get(index))
+            .map(|polity| skin.country_name(polity).to_owned())
+            .unwrap_or_else(|| skin.choose("地图归属未知", "Unknown jurisdiction").to_owned());
+        lines.insert(1, jurisdiction);
+        variant_row = variant_row.map(|row| row + 1);
+        reserve_row = reserve_row.map(|row| row + 1);
+    } else if let Some(polity) = owner.and_then(|index| world.polities.get(index)) {
         lines.push(skin.country_name(polity).into());
     } else if matches!(state.selected, Some(Selection::Site(..))) {
         lines.push(skin.choose("地图归属未知", "Unknown jurisdiction").into());
     }
-    for line in lines {
-        if dy + 20. > h { break; }
-        label(text, &line, dy, theme.muted);
-        dy += 22.;
+    let details = if legend.is_empty() { 0 } else { lines.len() };
+    let marker_row=variant_row.filter(|&i| compact && site_marker.is_some() && details>i
+        && skin.width(&lines[i],0)<skin.width(&lines[1],0)).unwrap_or(1);
+    let mineral = details > 0 && category != Category::Renewable;
+    let (detail_stride, key_stride, gap) = if mineral {
+        // Fit both status rows and the complete key inside the existing frame.
+        let gap = 6.;
+        // Shift the text block away from the lower corners without shrinking values.
+        dy -= 3.;
+        let space = (frame_height - dy - 10. - gap).max(0.);
+        let even = space / (details + legend.len()) as f32;
+        let key = (even - 1.5).clamp(15., 22.).min(even);
+        let body = ((space - key * legend.len() as f32) / details as f32).min(22.);
+        (body, key, gap)
+    } else if details > 0 {
+        let stride = ((h-dy-7.)/(details+legend.len()) as f32).clamp(16.,22.);
+        (stride, stride, 0.)
+    } else if mineral_key || matches!(state.selected, Some(Selection::Unknown)) {
+        // Leave room for the pick result below the complete key.
+        let stride = ((frame_height - dy - 10.) / lines.len() as f32).clamp(0., 22.);
+        (stride, stride, 0.)
+    } else { (22., 22., 0.) };
+    let value_column = quantities.as_ref().map(|values| {
+        let width = values.iter().map(|v| skin.width(v, 0) + 2.).fold(0_f32, f32::max);
+        let scale = (detail_stride / 20.).min(1.).min((w - 30.) * 0.57 / width);
+        (width * scale, scale)
+    });
+    for (index, line) in lines.into_iter().chain(legend).enumerate() {
+        let stride = if index < details { detail_stride } else { key_stride };
+        if index == details { dy += gap; }
+        if dy + stride.min(20.) > frame_height { break; }
+        let name = index == 0 && details > 0;
+        if name {
+            panel.rect(x + 12., y + dy + 2., 3., (stride-4.).min(16.), theme.gold);
+        } else if details > 0 && index == details {
+            panel.rect(x + 12., y + dy - 2. - gap * 0.5, w - 24., 1., theme.line);
+        }
+        let ink = if name || reserve_row == Some(index) || (hint && index == 0) {
+            theme.gold
+        } else if index < details {
+            theme.ivory
+        } else {
+            theme.muted
+        };
+        let inset = if name { 8. } else { 0. };
+        let span = w - 24. - inset;
+        if mineral_key && skin.english() && index==details+2 {
+            let active=line.as_str();
+            let known="Brown: known";
+            let first=skin.width(active,0)+2.;
+            let second=skin.width(known,0)+2.;
+            let scale=((span-10.)/(first+second)).min(stride/21.).min(1.);
+            skin.text_scaled(text,active,0,[x+12.,y+dy,first*scale],
+                development_ink(&Development::Working),scale,false);
+            skin.text_scaled(text,known,0,[x+22.+first*scale,y+dy,second*scale],
+                development_ink(&Development::Discovered),scale,false);
+            dy+=stride;
+            continue;
+        }
+        let ink=if mineral_key && skin.english() && index==details+3 {
+            development_ink(&Development::Geological)
+        } else {ink};
+        if let (Some(first), Some(values), Some((width, scale))) = (reserve_row, &quantities, value_column) {
+            if (first..first + values.len()).contains(&index) {
+                let left = span - width - 6.;
+                let label_scale = (left / (skin.width(&line, 0) + 1.)).min(stride / 21.).min(1.);
+                skin.text_scaled(text, &line, 0, [x + 12., y + dy + 9. * (scale - label_scale), left],
+                    theme.ivory, label_scale, false);
+                skin.text_scaled(text, &values[index - first], 0, [x + w - 12., y + dy, width],
+                    ink, scale, true);
+                dy += stride;
+                continue;
+            }
+        }
+        if let Some(marker) = site_marker.filter(|_| index == marker_row && details > 1) {
+            let gap = 6.;
+            let limit = (stride / 21.).min(1.);
+            let marker_width = skin.width(marker, 0) + 2.;
+            let owner_width = skin.width(&line, 0) + 2.;
+            let available = span - gap;
+            let marker_span = marker_width * (available / (marker_width + owner_width)).min(limit);
+            let owner_span = available - marker_span;
+            let owner_scale = (owner_span / owner_width).min(limit);
+            let marker_scale = (marker_span / marker_width).min(limit);
+            skin.text_scaled(text, &line, 0, [x + 12., y + dy + 9. * (limit - owner_scale), owner_span],
+                theme.ivory, owner_scale, false);
+            skin.text_scaled(text, marker, 0, [x + w - 12., y + dy + 9. * (limit - marker_scale), marker_span],
+                theme.gold, marker_scale, true);
+            dy += stride;
+            continue;
+        }
+        let scale = (span / (skin.width(&line, 0) + 1.)).min(stride/21.).min(1.);
+        skin.text_scaled(text, &line, 0, [x + 12. + inset, y + dy, span], ink, scale, false);
+        dy += stride;
     }
 }

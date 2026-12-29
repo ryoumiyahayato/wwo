@@ -21,7 +21,10 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
     // These small silhouettes have only a few visible pixels in plan
     // view. Separate adjacent facets with the authored slope, height
     // and albedo rather than stamping tiny lines on top of the mesh.
-    let pitch=clamp(.81*normal.x-.59*normal.z,-1.,1.);
+    // Installed mills and mines turn with their plots. Use the lateral
+    // part of the same key as the walls on both faces of each pitch.
+    let pitch=clamp(select(.81*normal.x-.59*normal.z,
+        1.46*(sun-.73*normal.y),code==1. || code==2.),-1.,1.);
     let rake=smoothstep(-.46,.55,pitch+.26*pass_light);
     let skylight=upper*(.31+.69*rake);
     let eave=raised*(1.-roof)*(.25+.75*key);
@@ -35,22 +38,50 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         // Hot masonry at the foot of a working steel shop. The grade
         // comes from settled shifts, never from district registration.
         let shop=raised*(1.-smoothstep(1.,2.6,height))*(1.-roof);
-        let stack=smoothstep(2.6,5.2,height)*(1.-roof);
-        light=vec3f(1.25,.245,.032)*load*(shop+.13*edge)+vec3f(.164,.166,.168)*roof*edge;
-        coat=mix(vec3f(1.64,.87,.61),iron*vec3f(.82,.97,1.10),upper);
-        coat=mix(coat,vec3f(1.78,.64,.39),stack);
-        reflected=vec3f(.123,.157,.183)*skylight+vec3f(.106,.043,.023)*stack*key;
+        let shaft=smoothstep(3.6,4.9,height);
+        // The monitor pitches have normal.y near .57. Include the full
+        // slope, but keep the brick gable ends and the doors below it.
+        let monitor=smoothstep(.19,.55,normal.y)*smoothstep(1.42,1.63,height)*(1.-shaft);
+        let ridge=monitor*smoothstep(.83,.98,normal.y);
+        let brick=smoothstep(.046,.078,paint.r-paint.b);
+        let collar=smoothstep(5.1,5.36,height)*(1.-brick);
+        let stack=shaft*(1.-roof)*brick;
+        light=vec3f(1.25,.245,.032)*load*(shop+.13*edge);
+        coat=mix(vec3f(1.34,.91,.77),iron*vec3f(.72,.94,1.15),monitor);
+        coat=mix(coat,vec3f(1.38,.84,.62)*(.71+.39*key),stack);
+        // Cooler iron collars frame the original coal-black mouths.
+        coat=mix(coat,vec3f(.34,.43,.53),collar);
+        let gleam=monitor*(.07+.68*rake)+.43*ridge;
+        reflected=vec3f(.266,.355,.439)*gleam
+            +vec3f(.152,.084,.044)*stack*key
+            +vec3f(.068,.029,.016)*eave*brick*(1.-shaft);
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
         let ore=select(vec3f(.71,.85,.98),vec3f(1.35,.78,.50),code==3.);
-        let frame=select(wood,iron,code==3.);
+        let frame=select(iron,wood,code==3.);
         coat=mix(mix(ore,cool_face,upper*.54),frame,tower);
         light=vec3f(.155,.128,.085)*(edge+.32*load)*tower;
-        // Leave low coal and dark plinths alone. Bring out the headgear
-        // above the shed in warm timber, and the derrick in cold iron.
-        let return_light=select(vec3f(.164,.109,.055),vec3f(.118,.149,.171),code==3.);
-        reflected=vec3f(.092,.123,.160)*skylight*(1.-tower)
-            +return_light*tower*(.32+.68*key)+vec3f(.063,.038,.022)*eave;
+        // The ochre wheel rims and cross-braces catch light against
+        // dark supports. Keep the cool reflection off low coal piles.
+        let ochre=clamp(4.*(paint.r-paint.b),0.,1.);
+        let return_light=mix(vec3f(.014,.022,.030),vec3f(.577,.320,.072),ochre);
+        reflected=vec3f(.123,.187,.261)*skylight*(1.-tower)*smoothstep(1.,1.6,height)
+            +return_light*tower*(.42+.58*key)+vec3f(.078,.044,.019)*eave;
+        if code==2. {
+            // Preserve the negative space through the sheaves and let
+            // the winding house stand out from the low coal heaps.
+            let drum=smoothstep(4.,4.7,height)*smoothstep(.14,.35,paint.b);
+            // The slate pitches start above the piles and end below
+            // the paired winding wheels. Keep the iron struts dark.
+            let shed=smoothstep(1.38,1.91,height)*(1.-smoothstep(2.82,3.08,height));
+            let slate=shed*roof*smoothstep(.025,.056,paint.b);
+            let masonry=smoothstep(.04,.085,paint.r-paint.b)*(1.-tower);
+            coat=mix(coat,vec3f(1.43,.91,.72),masonry);
+            coat*=.66+.34*smoothstep(.03,.14,paint.r);
+            reflected+=vec3f(.19,.24,.28)*drum*(.27+.73*key)
+                +vec3f(.171,.222,.258)*slate*(.23+.77*rake)
+                +vec3f(.094,.037,.015)*masonry*eave;
+        }
     } else if code==4. {
         let ledge=smoothstep(-.13,.48,normal.y)*(.64+.36*pass_light);
         coat=mix(vec3f(.76,.65,.64),vec3f(1.41,1.10,.86),ledge);
@@ -64,12 +95,17 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         coat=mix(coat,deck,upper);
         light=select(vec3f(.145,.154,.169),vec3f(.12,.086,.049),river)*edge
             +vec3f(.064,.051,.034)*(1.-raised)*roof;
-        let rim=select(vec3f(.067,.107,.146),vec3f(.128,.088,.041),river);
-        reflected=rim*skylight+vec3f(.102,.066,.043)*eave;
+        let rim=select(vec3f(.094,.155,.218),vec3f(.146,.093,.039),river);
+        // Lift the ochre boom but leave its iron stays dark against the quay.
+        let crane=smoothstep(1.6,3.1,height);
+        let boom=crane*smoothstep(.10,.37,paint.r-paint.b);
+        let stay=crane*(1.-smoothstep(.04,.12,paint.r));
+        light*=1.-.85*stay;
+        reflected=rim*skylight*(1.-stay)+vec3f(.581,.321,.064)*boom*(.58+.42*key);
     } else if code==6. {
         let bin=mix(wood,vec3f(1.24,1.22,1.06),smoothstep(.14,2.4,height));
         coat=mix(bin,cool_face,upper);
-        reflected=vec3f(.155,.141,.093)*eave+vec3f(.105,.123,.134)*skylight;
+        reflected=vec3f(.273,.212,.101)*eave+vec3f(.141,.179,.219)*skylight;
     } else if code==9. {
         coat=mix(vec3f(1.14,1.16,1.08),vec3f(1.48,.83,.57),upper);
         reflected=vec3f(.132,.108,.083)*eave+vec3f(.140,.063,.029)*skylight;

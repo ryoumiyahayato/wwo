@@ -334,6 +334,7 @@ impl ModelKey {
     pub fn is_city(self) -> bool {
         matches!(self.asset, ModelAsset::City(_) | ModelAsset::CityKit(..) | ModelAsset::CityPage(..))
     }
+    pub(crate) fn is_landmark(self) -> bool { matches!(self.asset, ModelAsset::Landmark(_)) }
     pub fn city_page(revision:u64,index:usize)->Self {
         Self {asset:ModelAsset::CityPage(revision,index),lod:Lod::Far}
     }
@@ -460,14 +461,24 @@ impl Landmarks {
         self.cities.contains_key(&place) || self.landmarks.iter().any(|(i, _, _)| *i == place)
     }
 
-    pub fn visible(&self, date: &str, camera: &Camera, size: [u32; 2],
-        geographic_detail: bool, show_landmarks: bool, covered: impl Fn([f64;2])->bool) -> Vec<VisibleModel> {
+    // Project once before symbol layout. Draw-only landmarks keep their
+    // catalogue place for the caption, never for a second model hit box.
+    pub(crate) fn visible_sites(&self, date: &str, camera: &Camera, size: [u32; 2],
+        covered: impl Fn([f64;2])->bool,
+        mut isolated: impl FnMut(usize, &VisibleModel, [f64;2])->bool) -> Vec<VisibleModel> {
         let pitch = camera.pitch();
-        let sites = if show_landmarks { self.landmarks.as_slice() } else { &[] };
-        let mut visible: Vec<_> = sites.iter().filter_map(|(place, asset, row)| {
-            row.project(*place, *asset, date, camera, pitch, size)
-        }).collect();
-        if !geographic_detail { return visible; }
+        self.landmarks.iter().filter_map(|(place, asset, row)| {
+            let model = row.project(*place, *asset, date, camera, pitch, size)?;
+            // Only query the small resident landmark index after frustum and
+            // footprint culling of a draw-only site.
+            if model.place.is_none() && (covered(row.anchor()) || !isolated(*place, &model, row.anchor())) { return None; }
+            Some(model)
+        }).collect()
+    }
+
+    pub(crate) fn extend_cities(&self, visible: &mut Vec<VisibleModel>, date: &str,
+        camera: &Camera, size: [u32; 2], covered: impl Fn([f64;2])->bool) {
+        let pitch = camera.pitch();
         for (&place, city) in &self.cities {
             let opacity=city.opacity(date,camera.mpp);
             if opacity <= 0. { continue; }
@@ -493,7 +504,6 @@ impl Landmarks {
             }
         }
         visible.extend(crate::city_parks::visible(camera, size));
-        visible
     }
 
     pub(crate) fn footprint_fit(&self, module: usize) -> ([[f32;4];4],[f32;3]) {
@@ -606,24 +616,40 @@ impl Landmark {
 
     fn project(&self, place: usize, asset: usize, date: &str, camera: &Camera, pitch: f64, size: [u32; 2]) -> Option<VisibleModel> {
         // Some 1900 landmark thresholds predate the current camera floor.
-        let max_mpp = if self.opening_detail() { self.model_max_mpp.max(camera::MIN_MPP * 1.5) }
-            else { self.model_max_mpp };
-        if camera.mpp > max_mpp
+        if (camera.mpp > self.model_max_mpp && camera.mpp > camera::MIN_MPP * 1.5)
             || !crate::ui::active(date, &self.valid_from, &self.valid_to) {
             return None;
         }
+        let isolated_site = camera.mpp > self.model_max_mpp && !self.opening_detail();
         let [width, depth] = self.model_footprint_m.unwrap_or([self.model_base_width_m; 2]);
+        if isolated_site {
+            // Limit the exception to authored, dated Site models with an
+            // unreachable old threshold. A thin sliver is still just a marker.
+            let site = ASSETS[asset].site.as_ref()?;
+            if self.model_max_mpp >= camera::MIN_MPP || self.id != site.id || self.anchor() != site.anchor
+                || width.min(depth) < 1.5 * camera.mpp || width.max(depth) < 3. * camera.mpp {
+                return None;
+            }
+        }
         let lod = match self.model_lod_switch_mpp {
             Some(limit) if camera.mpp <= limit => Lod::Near,
             Some(_) => Lod::Far,
             None => Lod::Single,
         };
-        ModelPose {
+        let mut projected = ModelPose {
             key: ModelKey { asset: ModelAsset::Landmark(asset), lod },
             anchor: self.anchor(), heading: self.model_heading_degrees, datum: self.model_ground_datum_m,
             dimensions: [1.; 3],
             bounds: ([-width * 0.5, 0., -depth * 0.5], [width * 0.5, self.model_height_m, depth * 0.5]),
-        }.project(Some(place), camera, pitch, size)
+        }.project(Some(place), camera, pitch, size)?;
+        if isolated_site {
+            // Remove ModelPose's three-pixel pick padding on both sides.
+            let [_, _, w, h] = projected.screen_bounds;
+            if (w-6.).min(h-6.) < 2. || (w-6.).max(h-6.) < 3. { return None; }
+            // Preserve the old marker's hit target. No new model hit box.
+            projected.place = None;
+        }
+        Some(projected)
     }
 }
 

@@ -14,13 +14,14 @@ use wwo_map_lab::formal_bootstrap::freight::logistics::{
 
 const CLEAR: [u8;4] = [44, 184, 154, 255];
 const BUSY: [u8;4] = [236, 176, 79, 236];
-const FULL: [u8;4] = [224, 105, 51, 248];
-const IDLE: [u8;4] = [35, 79, 96, 235];
+const FULL: [u8;4] = [62, 201, 255, 255];
+const CLOSED: [u8;4] = [232, 67, 61, 255];
+const IDLE: [u8;4] = [145, 199, 227, 255];
 const PAPER: [u8;4] = [248, 231, 189, 255];
 const UNREPORTED: [u8;4] = [152, 177, 185, 255];
 const SURPLUS: [u8;4] = [76, 207, 167, 255];
 const DEFICIT: [u8;4] = [239, 115, 84, 255];
-const BALANCED: [u8;4] = [237, 218, 159, 255];
+const ZERO_NET: [u8;4] = [237, 218, 159, 255];
 
 #[derive(Clone, PartialEq)]
 struct Source {
@@ -64,7 +65,7 @@ pub(crate) struct Logistics {
 }
 
 fn edge_color(edge: &LogisticsEdge, moving: u64) -> [u8;4] {
-    if !edge.open || edge.capacity_slots == 0 { BLOCKED }
+    if !edge.open || edge.capacity_slots == 0 { CLOSED }
     else if edge.load_bp == Some(10_000) { FULL }
     else if edge.load_bp.is_some_and(|bp|bp>=7_500) { BUSY }
     else if moving > 0 { CLEAR }
@@ -380,7 +381,7 @@ impl Logistics {
                 match n.balance.as_ref().map(|b| b.net_units_per_day) {
                     Some(v) if v>0. => SURPLUS,
                     Some(v) if v<0. => DEFICIT,
-                    Some(_) => BALANCED,
+                    Some(_) => ZERO_NET,
                     None => UNREPORTED,
                 }
             } else { match n.status {
@@ -515,14 +516,24 @@ impl Logistics {
         prices:&[(String,[u8;4])]) -> Option<[f32;4]> {
         if self.data.is_none() || logistics_opacity(formal.camera.mpp) <= 0.01 { return None; }
         let kind=crate::ui::floating::Kind::LogisticsLegend;
-        let extra=if prices.is_empty() {0.} else {49.+prices.len() as f32*20.};
-        Some(formal.hud.floating.bounds(kind,formal.size,[15.,116.,270.,143.+extra]))
+        let english=formal.skin.english();
+        let regular=if english {310.} else {270.};
+        let width=if formal.size[1]<580 {
+            formal.hud.floating.placement_width(kind,if english {264.} else {234.},regular)
+        } else {regular};
+        let base=if english || width<270. {185.} else {165.};
+        // Leave the no-quote key on its own line below the paired price bands.
+        let rows=if formal.size[1]<580 && prices.len()>2 {
+            (prices.len()-1).div_ceil(2)+1
+        } else {prices.len()};
+        let extra=if rows==0 {0.} else {49.+rows as f32*20.};
+        Some(formal.hud.floating.bounds(kind,formal.size,[15.,116.,width,base+extra]))
     }
 
     pub(crate) fn legend(&self, formal:&crate::formal_ui::Display<'_>, price_title:&str,
         prices:&[(String,[u8;4])], panels:&mut Mesh, text:&mut Mesh,
         hits:&mut Vec<crate::ui::Hit>) {
-        let Some(area @ [x,y,w,_])=self.legend_bounds(formal,prices) else { return; };
+        let Some(area @ [x,y,w,h])=self.legend_bounds(formal,prices) else { return; };
         let kind=crate::ui::floating::Kind::LogisticsLegend;
         hits.push(crate::ui::Hit{area,action:crate::ui::Action::Floating(kind)});
         let single = self.source.as_ref().is_some_and(|s|s.good.is_some());
@@ -533,45 +544,77 @@ impl Logistics {
             let scale=(width/(skin.width(value,0)+1.)).min(1.);
             skin.text_scaled(text,value,0,[x+left,y+dy+8.*(1.-scale),width],color,scale,false);
         };
-        let title=if single {skin.choose("图例 · 节点日供给减需求","Key · Daily supply less demand")}
+        let narrow=w<(if skin.english() {310.} else {270.});
+        let title=if single && narrow {skin.choose("图例 · 日净值 = 产量减需求","Daily net = output - demand")}
+            else if single {skin.choose("图例 · 日净值 = 产量减需求","Key · Daily net = output minus demand")}
             else {skin.choose("图例 · 节点大小为在途吞吐量","Key · Node size by throughput")};
         label(title,11.,7.,w-22.,style.ivory);
-        let nodes = if single { [(SURPLUS,"盈余","Surplus"),(BALANCED,"平衡","Even"),(DEFICIT,"短缺","Deficit")] }
-            else { [(CLEAR,"正常","Normal"),(DEFICIT,"缺货","Shortage"),(BUSY,"压港","Queue")] };
-        for (i,(ink,zh,en)) in nodes.into_iter().chain([(UNREPORTED,"无站报","No data")]).enumerate() {
-            let dx=14.+i as f32*62.;
-            dot(panels,Vec2::new(x+dx,y+40.),4.,ink);
-            label(skin.choose(zh,en),dx+8.,31.,48.,style.ivory);
+        // Net output and reported unmet demand are independent readings.
+        let nodes = if single {
+            [(SURPLUS,"产>需","Net > 0"),(ZERO_NET,"产=需","Net = 0"),
+             (DEFICIT,"产<需","Net < 0"),(UNREPORTED,"无资料","No data")]
+        } else {
+            [(CLEAR,"未报短缺","No shortage reported"),(DEFICIT,"缺货","Shortage"),
+             (BUSY,"压港","Queue"),(UNREPORTED,"无站报","No report")]
+        };
+        let columns=if skin.english() || narrow {2} else {4};
+        let first=if single || !skin.english() && narrow {(w-22.)/columns as f32}
+            else if narrow {151.} else if skin.english() {174.} else {78.};
+        let rest=(w-22.-first)/(columns-1) as f32;
+        let shift=if columns==2 {20.} else {0.};
+        for (i,(ink,zh,en)) in nodes.into_iter().enumerate() {
+            let col=i%columns;
+            let (dx,cell)=if col==0 {(15.,first)} else {(15.+first+(col-1) as f32*rest,rest)};
+            let dy=31.+(i/columns) as f32*20.;
+            dot(panels,Vec2::new(x+dx,y+dy+9.),4.,ink);
+            let padding=if single && skin.english() {24.} else {13.};
+            label(skin.choose(zh,en),dx+8.,dy,cell-padding,style.ivory);
         }
         let load = if self.source.as_ref().is_some_and(|s|s.debug) {skin.choose("线路 · 在途负荷","Routes · In transit")}
             else {skin.choose("线路 · 可见负荷","Routes · Visible load")};
-        label(load,11.,53.,w-22.,style.muted);
+        label(load,11.,53.+shift,w-22.,style.muted);
         let lanes=[(IDLE,"未见在途","No flow seen"),(CLEAR,"在途 <75%","Moving <75%"),
             (BUSY,"75% – <100%","75% – <100%"),(FULL,"满载","Full"),
-            (BLOCKED,"中断","Closed"),(SELECTED,"选中或预览","Selected / preview")];
+            (CLOSED,"中断","Closed"),(SELECTED,"选中或预览","Selected / preview")];
         for (i,(ink,zh,en)) in lanes.into_iter().enumerate() {
-            let dx=11.+(i%2) as f32*125.;
-            let dy=74.+(i/2) as f32*20.;
+            let split=if narrow {if skin.english() {111.} else {107.}}
+                else if skin.english() {132.} else {125.};
+            let dx=11.+(i%2) as f32*split;
+            let dy=74.+shift+(i/2) as f32*20.;
             if ink == IDLE {
-                panels.rect(x+dx-1.,y+dy+7.,15.,5.,style.muted);
+                panels.rect(x+dx-1.,y+dy+7.,15.,5.,DARK);
             }
             panels.rect(x+dx,y+dy+8.,13.,3.,ink);
-            label(skin.choose(zh,en),dx+18.,dy,103.,style.ivory);
+            let span=if i%2==0 {split-21.} else {w-split-40.};
+            label(skin.choose(zh,en),dx+18.,dy,span,style.ivory);
         }
+        for i in 0..3 {
+            panels.rect(x+11.+i as f32*9.,y+145.+shift,6.,2.,style.muted);
+        }
+        label(skin.choose("示意、受限或停运","Schematic, restricted or closed"),
+            41.,136.+shift,w-52.,style.muted);
         if prices.is_empty() {return;}
-        crate::skin1900::rule(panels,x+10.,y+139.,w-20.);
-        label(price_title,11.,145.,w-22.,style.gold);
+        let base=165.+shift;
+        crate::skin1900::rule(panels,x+10.,y+base-4.,w-20.);
+        label(price_title,11.,base+2.,w-22.,style.gold);
+        let paired=formal.size[1]<580 && prices.len()>2;
         for (i,(amount,color)) in prices.iter().enumerate() {
-            let dy=168.+i as f32*20.;
+            let (row,col,span)=if paired && i+1<prices.len() {
+                (i/2,i%2,(w-22.)*0.5)
+            } else if paired {
+                (i.div_ceil(2),0,w-22.)
+            } else {(i,0,w-22.)};
+            let dx=12.+col as f32*span;
+            let dy=base+25.+row as f32*20.;
             if color[3]>0 {
-                panels.rect(x+12.,y+dy+4.,16.,11.,*color);
+                panels.rect(x+dx,y+dy+4.,16.,11.,*color);
             } else {
-                panels.line([x+12.,y+dy+15.],[x+28.,y+dy+4.],1.5,style.muted);
+                panels.line([x+dx,y+dy+15.],[x+dx+16.,y+dy+4.],1.5,style.muted);
             }
-            label(amount,36.,dy,w-47.,style.ivory);
+            label(amount,dx+22.,dy,span-25.,style.ivory);
         }
         label(skin.choose("色块为原色 · 叠加地形后随缩放淡出","Base colors · Terrain and zoom affect tint"),
-            11.,168.+prices.len() as f32*20.,w-22.,style.muted);
+            11.,h-24.,w-22.,style.muted);
     }
 }
 
@@ -603,6 +646,17 @@ fn draw_summary_access(mesh: &mut Mesh, camera: &Camera, size: [u32;2], path: &P
         }
         previous = next;
     }
+}
+
+// Same rings as a non-local station, at the base radius for its group.
+pub(crate) fn hub_key(mesh:&mut Mesh, center:[f32;2], group:usize, ink:[u8;4]) {
+    let point=Vec2::from_array(center);
+    let r=if group==0 {3.} else {5.};
+    dot(mesh,point,r+2.,DARK);
+    dot(mesh,point,r+1.,PAPER);
+    dot(mesh,point,r,ink);
+    if group==0 || group>=2 {dot(mesh,point,r*0.54,DARK);}
+    if group==3 {dot(mesh,point,r*0.32,ink);}
 }
 
 fn dot(mesh:&mut Mesh, p:Vec2, r:f32, color:[u8;4]) {

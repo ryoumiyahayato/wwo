@@ -102,6 +102,7 @@ impl Display<'_> {
             list.note("暂无历史事件。");
         }
         for (i, r) in w.historical_event_log().iter().enumerate().rev() {
+            list.event_starts.push(list.entries.len());
             let Some(d) = w.historical_event_definition(&r.event) else {
                 list.note(format!("{} · 事件名称暂无记录", instant(r.opened)));
                 continue;
@@ -272,6 +273,10 @@ impl Desk {
             formal_bootstrap::organization_registration::OrganizationRole,
             negotiation_balance::meeting::{Meeting, Participant},
         };
+        let likeness = |id: &str, profile: &wwo_character_core::PersonView| {
+            if profile.id != id { return None; }
+            super::super::mirror_avatar::Likeness::read(profile, w.population().sex_for_person(id)?)
+        };
         let seat = |party: &str, player: bool| {
             let member = if player {
                 w.organization_members(party)
@@ -282,20 +287,24 @@ impl Desk {
             };
             let government = w.political_organization(party);
             let role = member.as_ref().map_or("代表", |m| m.title);
-            let name = if player {
-                w.character_for_player().name
+            let (name, portrait) = if player {
+                let profile = w.character_for_player();
+                let portrait = likeness(&w.player().id, &profile);
+                (profile.name, portrait)
+            } else if let Some(m) = member {
+                let profile = w.person_profile(m.person).ok();
+                let name = names::entity_or("people", m.person,
+                    profile.as_ref().map_or("", |p| p.name.as_str()), skin.english());
+                (name, profile.as_ref().and_then(|p| likeness(m.person, p)))
             } else {
-                member
-                    .map(|m| names::entity_or("people", m.person,
-                        &w.person_profile(m.person).map_or_else(|_| String::new(), |p| p.name), skin.english()))
-                    .unwrap_or_else(|| "代表未具名".into())
+                ("代表未具名".into(), None)
             };
-            Participant {
+            (Participant {
                 name,
                 office: role.into(),
                 polity: names::entity_or("civic_organizations", party,
                     government.map_or("", |g| g.identity.name.as_str()), skin.english()),
-            }
+            }, portrait)
         };
         let subject = match &order.decision {
             DiplomaticAction::Conclude { treaty, .. } => treaty_name(*treaty).to_string(),
@@ -327,14 +336,16 @@ impl Desk {
                 chips[wwo_map_lab::negotiation_balance::ChipKind::Material.index()].label = format!("割让{names}");
             }
         }
-        let people = [seat(&order.issuer, true), seat(&order.counterparty, false)];
+        let (left, left_portrait) = seat(&order.issuer, true);
+        let (right, right_portrait) = seat(&order.counterparty, false);
         assessment.meeting = Some(Box::new(Meeting::new(
             chips,
             assessment.threshold,
-            people,
+            [left, right],
             subject,
             reduced,
         )));
+        self.meeting_portraits = [left_portrait, right_portrait];
         self.proposal = Some((order, assessment));
         self.message.clear();
         Ok(())

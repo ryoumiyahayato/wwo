@@ -295,6 +295,7 @@
       },
       "congo_free_state": {
         "name_zh": "刚果自由邦",
+        "name_en": "Congo Free State",
         "short_name_zh": "刚果自由邦"
       },
       "cshapes_gw_500": {
@@ -2991,6 +2992,9 @@
       "country_fra::Nantes": {
         "name_zh": "南特"
       },
+      "country_fra::Nancy": {
+        "name_zh": "南锡"
+      },
       "austria_hungary::Trieste": {
         "name_zh": "的里雅斯特"
       },
@@ -5659,63 +5663,79 @@
         "name_zh": "面包"
       },
       "meat": {
+        "name_en": "Fresh meat",
         "name_zh": "鲜肉"
       },
       "fish": {
+        "name_en": "Fish",
         "name_zh": "鱼类"
       },
       "milk": {
+        "name_en": "Fresh milk",
         "name_zh": "鲜奶"
       },
       "butter": {
         "name_zh": "黄油及食用脂"
       },
       "preserved_food": {
+        "name_en": "Canned and cured foods",
         "name_zh": "罐藏与腌制食品"
       },
       "sugar": {
+        "name_en": "Sugar",
         "name_zh": "糖"
       },
       "salt": {
+        "name_en": "Table salt",
         "name_zh": "食盐"
       },
       "coffee": {
+        "name_en": "Coffee",
         "name_zh": "咖啡"
       },
       "tea": {
+        "name_en": "Tea leaves",
         "name_zh": "茶叶"
       },
       "cocoa": {
+        "name_en": "Cocoa",
         "name_zh": "可可"
       },
       "tobacco": {
+        "name_en": "Tobacco",
         "name_zh": "烟草"
       },
       "oilseeds": {
         "name_zh": "油料作物"
       },
       "vegetable_oil": {
+        "name_en": "Vegetable oil",
         "name_zh": "植物油"
       },
       "livestock": {
+        "name_en": "Livestock",
         "name_zh": "牲畜"
       },
       "raw_cotton": {
         "name_zh": "原棉"
       },
       "wool": {
+        "name_en": "Wool",
         "name_zh": "羊毛"
       },
       "raw_silk": {
+        "name_en": "Raw silk",
         "name_zh": "生丝"
       },
       "jute": {
+        "name_en": "Jute",
         "name_zh": "黄麻"
       },
       "hides": {
         "name_zh": "生皮"
       },
       "natural_rubber": {
+        "name_en": "Natural rubber",
         "name_zh": "天然橡胶"
       },
       "coal": {
@@ -5734,45 +5754,57 @@
         "name_zh": "钢材"
       },
       "copper_ore": {
+        "name_en": "Copper ore",
         "name_zh": "铜矿石"
       },
       "copper": {
+        "name_en": "Refined copper",
         "name_zh": "精炼铜"
       },
       "crude_petroleum": {
+        "name_en": "Crude oil",
         "name_zh": "原油"
       },
       "kerosene": {
+        "name_en": "Kerosene and lamp oil",
         "name_zh": "煤油及照明油"
       },
       "timber": {
+        "name_en": "Logs",
         "name_zh": "原木"
       },
       "lumber": {
         "name_zh": "锯材"
       },
       "phosphate_guano": {
+        "name_en": "Phosphate rock and guano",
         "name_zh": "磷矿与鸟粪肥"
       },
       "nitrates": {
+        "name_en": "Saltpetre and nitrates",
         "name_zh": "硝石与硝酸盐"
       },
       "sulfur": {
+        "name_en": "Sulphur",
         "name_zh": "硫磺"
       },
       "limestone": {
         "name_zh": "石灰石"
       },
       "industrial_chemicals": {
+        "name_en": "Basic chemicals",
         "name_zh": "基础化学品"
       },
       "paper_pulp": {
+        "name_en": "Paper pulp",
         "name_zh": "纸浆"
       },
       "electricity_service": {
+        "name_en": "Electricity supply",
         "name_zh": "电力服务"
       },
       "freight_service": {
+        "name_en": "Freight capacity",
         "name_zh": "货运能力"
       },
       "cotton_cloth": {
@@ -5785,6 +5817,7 @@
         "name_zh": "普通成衣"
       },
       "leather_goods": {
+        "name_en": "Leather and basic footwear",
         "name_zh": "皮革与普通鞋具"
       },
       "soap": {
@@ -5794,42 +5827,53 @@
         "name_zh": "蜡烛与火柴"
       },
       "paper": {
+        "name_en": "Paper and paperboard",
         "name_zh": "纸张与纸板"
       },
       "glass": {
+        "name_en": "Flat glass and basic glassware",
         "name_zh": "平板玻璃与普通玻璃器"
       },
       "cement": {
         "name_zh": "水泥"
       },
       "machinery": {
+        "name_en": "General-purpose machinery",
         "name_zh": "通用机械"
       },
       "railway_equipment": {
+        "name_en": "Railway equipment",
         "name_zh": "铁路设备"
       },
       "small_arms": {
+        "name_en": "Small arms",
         "name_zh": "轻武器"
       },
       "ammunition": {
         "name_zh": "弹药"
       },
       "fine_clothing": {
+        "name_en": "Fine clothing",
         "name_zh": "高档衣物"
       },
       "silk_goods": {
+        "name_en": "Silk textiles",
         "name_zh": "丝织品"
       },
       "perfume_cosmetics": {
+        "name_en": "Perfume and fine cosmetics",
         "name_zh": "香水与高档化妆品"
       },
       "jewelry_watches": {
+        "name_en": "Jewellery, clocks and watches",
         "name_zh": "珠宝与钟表"
       },
       "porcelain_fine_glass": {
+        "name_en": "Porcelain and fine glassware",
         "name_zh": "瓷器与高档玻璃器"
       },
       "fine_wine_spirits": {
+        "name_en": "Fine wines and spirits",
         "name_zh": "高档葡萄酒与烈酒"
       },
       "cigars": {

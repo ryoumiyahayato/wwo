@@ -25,6 +25,31 @@ struct BorderFrame {
     national: Vec<Vec<V3>>,
 }
 
+// Use the same padded footprint when publishing a job and when binding
+// cached runs in a thematic view that does not request new line work.
+fn border_view(camera: &Camera, size: [u32; 2]) -> [f64; 4] {
+    let [lon, lat] = camera.coordinates();
+    let reach = camera.extent(size, 8.);
+    let dy = reach.to_degrees();
+    let dx = if lat.abs() + dy >= 90. {
+        180.
+    } else {
+        (reach.sin() / lat.to_radians().cos())
+            .clamp(0., 1.)
+            .asin()
+            .to_degrees()
+    };
+    [lon, lat, dx, dy]
+}
+
+impl BorderFrame {
+    fn covers_view(&self, [lon, lat, dx, dy]: [f64; 4]) -> bool {
+        let [w, s, e, n] = self.bounds;
+        !self.visible.is_empty()
+            && lon - dx >= w && lon + dx <= e && lat - dy >= s && lat + dy <= n
+    }
+}
+
 struct Block {
     pages: Vec<usize>,
     districts: Vec<Vec<V3>>,
@@ -187,7 +212,9 @@ impl PoliticalRuns {
             self.layers.push(id);
             self.texels[at] = mask.bounds.map(|v| (v as f32).to_bits());
             self.texels[at + 1] = mask.core.map(|v| (v as f32).to_bits());
-            self.texels.push([curves, 0, 0, 0]);
+            // The grid retains the full mask height for projection. Only
+            // [y0, y1) has row headers in this packed window.
+            self.texels.push([curves, y1 as u32, 0, 0]);
             let start = self.texels.len();
             self.texels[at + 2] = [mask.size[0], mask.size[1], start as u32, y0 as u32];
             self.texels.resize(start + y1 - y0, [0; 4]);
@@ -245,6 +272,11 @@ pub(crate) struct FlagSpans {
 impl TerritoryFrames {
     pub fn political_runs(&self) -> &PoliticalRuns {
         &self.borders.frame.runs
+    }
+
+    pub fn political_runs_cover(&self, camera: &Camera, size: [u32; 2]) -> bool {
+        let frame = &self.borders.frame;
+        !frame.runs.layers.is_empty() && frame.covers_view(border_view(camera, size))
     }
 
     pub fn borders_pending(&self) -> bool {
@@ -355,17 +387,8 @@ impl TerritoryFrames {
             cache.pending = None;
             return;
         }
-        let [lon, lat] = camera.coordinates();
-        let reach = camera.extent(size, 8.);
-        let dy = reach.to_degrees();
-        let dx = if lat.abs() + dy >= 90. {
-            180.
-        } else {
-            (reach.sin() / lat.to_radians().cos())
-                .clamp(0., 1.)
-                .asin()
-                .to_degrees()
-        };
+        let view = border_view(camera, size);
+        let [lon, lat, dx, dy] = view;
         // Align to the map lattice, not the camera pixel origin. Bound the
         // number of scanlines and columns even for a view over a pole.
         let finest = visible.iter().map(|id| cache.pages[id].spacing()[1]).fold(1., f64::min);
@@ -376,10 +399,8 @@ impl TerritoryFrames {
         // during a pan and must not change the tracing grid each frame.
         let sx = sy * (dx / (2200. * sy)).max(1.).log2().ceil().exp2();
         let covers = |frame: &BorderFrame| {
-            let [w, s, e, n] = frame.bounds;
-            !frame.visible.is_empty() && frame.step == [sx, sy]
-                && flags == !frame.runs.layers.is_empty()
-                && lon - dx >= w && lon + dx <= e && lat - dy >= s && lat + dy <= n
+            frame.step == [sx, sy] && flags == !frame.runs.layers.is_empty()
+                && frame.covers_view(view)
         };
         if let Some(job) = &cache.pending {
             match job.try_recv() {

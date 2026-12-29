@@ -303,11 +303,11 @@ pub(super) fn caption_anchor([x, y, w, h]: Rect, terminals: &[Rect], mpp: f64) -
 }
 
 fn locate(anchor: Rect, size: [f32; 2], screen: [f32; 2], occupied: &[Rect]) -> Option<Rect> {
-    locate_inside(anchor, size, screen, occupied, None)
+    locate_inside(anchor, size, screen, occupied, None, None)
 }
 
 fn locate_inside([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2], occupied: &[Rect],
-    globe: Option<super::GlobeEdge>) -> Option<Rect> {
+    globe: Option<super::GlobeEdge>, avoid: Option<Rect>) -> Option<Rect> {
     const GAP: f32 = 5.;
     let [cx, cy] = [x + (w - width) * 0.5, y + (h - height) * 0.5];
     let [right, bottom] = [screen[0] - width - 3., screen[1] - height - 3.];
@@ -348,6 +348,7 @@ fn locate_inside([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2]
             && u <= right
             && v <= bottom
             && globe.is_none_or(|edge| edge.contains(padded))
+            && avoid.is_none_or(|cell| !intersects(padded,cell))
             && !occupied.iter().any(|&old| intersects(padded, old)))
         .then_some([u, v, width, height])
     })
@@ -366,15 +367,26 @@ fn corners([x, y, w, h]: Rect, cut: f32) -> [[f32; 2]; 8] {
     ]
 }
 
-pub(super) fn capital_star(map: &mut Mesh, center: [f32; 2], edge: [u8; 4]) {
+pub(super) fn capital_star(map: &mut Mesh, center: [f32; 2], gold: [u8; 4], rim: Option<[u8; 4]>) {
     // Fan triangles keep the five points concave without a font dependency.
-    let spoke = |i: usize| {
-        let (s, c) = (std::f32::consts::PI * (i % 10) as f32 * 0.2).sin_cos();
+    let points: [[f32; 2]; 10] = std::array::from_fn(|i| {
+        let (s, c) = (std::f32::consts::PI * i as f32 * 0.2).sin_cos();
         let r = if i % 2 == 0 { 7. } else { 3.2 };
         [center[0] + s * r, center[1] - c * r]
-    };
+    });
+    // Only the map anchor needs contrast against flag cloth. Keep the
+    // outline inside the reserved seven-pixel radius, separate from the fill
+    // so they fade together without double blending during the sprite swap.
+    let inner = |[x,y]: [f32;2]| [center[0]+(x-center[0])*0.74,center[1]+(y-center[1])*0.74];
     for i in 0..10 {
-        map.shape(&[center, spoke(i), spoke(i + 1)], edge);
+        let (a,b) = (points[i],points[(i+1)%10]);
+        if let Some(color) = rim {
+            let (u,v) = (inner(a),inner(b));
+            map.shape(&[a,b,v,u],color);
+            map.shape(&[center,u,v],gold);
+        } else {
+            map.shape(&[center,a,b],gold);
+        }
     }
 }
 
@@ -397,9 +409,38 @@ fn frame(map: &mut Mesh, area: Rect, tier: Tier, selected: bool, opacity: f32) {
         map.shape(&[outside[i], outside[j], inside[j], inside[i]], edge);
     }
     if tier == Tier::Capital {
-        capital_star(map, [x + 12., y + h * 0.5], edge);
+        capital_star(map, [x + 12., y + h * 0.5], edge, None);
         map.rect(x + 22., y + 5., 1., h - 10., fade(crate::skin1900::alpha(p.gold,166), opacity));
     }
+}
+
+// Walk from the plate towards the city. Keep only the contiguous part
+// before the first projected roof, after all layout decisions are final.
+fn leader_tip(edge: [f32;2], tip: [f32;2], roofs: &[Rect]) -> Option<[f32;2]> {
+    let delta=[tip[0]-edge[0],tip[1]-edge[1]];
+    let mut limit=1.0_f32;
+    'roof: for r in roofs {
+        let mut enter=0.0_f32;
+        let mut exit=limit;
+        for i in 0..2 {
+            let lo=r[i]-edge[i];
+            let hi=lo+r[i+2];
+            if delta[i]==0. {
+                if lo>0. || hi<0. {continue 'roof;}
+                continue;
+            }
+            let a=lo/delta[i];
+            let b=hi/delta[i];
+            enter=enter.max(a.min(b));
+            exit=exit.min(a.max(b));
+            if enter>exit {continue 'roof;}
+        }
+        limit=enter;
+    }
+    if limit>=1. {return Some(tip);}
+    // The projected bounds already include two pixels of clearance.
+    if limit*delta[0].hypot(delta[1])<5. {return None;}
+    Some([edge[0]+limit*delta[0],edge[1]+limit*delta[1]])
 }
 
 pub(super) struct Plate {
@@ -413,7 +454,7 @@ impl Plate {
     // Leave the centre legible when houses are resolved. Only the label
     // moves. Both the icon and its original pick remain at the map anchor.
     fn clear_centre(&self, size: [f32; 2], screen: [f32; 2], occupied: &[Rect],
-                    map: &mut Mesh, local_scale: f32) -> Option<Rect> {
+                    map: &mut Mesh, local_scale: f32, avoid: Option<Rect>, roofs: &[Rect]) -> Option<Rect> {
         let [x,y,w,h]=self.anchor;
         let [cx,cy]=[x+w*0.5,y+h*0.5];
         let radius=match self.tier {
@@ -431,6 +472,7 @@ impl Plate {
             let left=(cx+u*(distance+width*0.5)-width*0.5).round();
             let top=(cy+v*(distance+height*0.5)-height*0.5).round();
             let pad=[left-3.,top-3.,width+6.,height+6.];
+            if avoid.is_some_and(|cell| intersects(pad,cell)) {continue;}
             if left<4. || top<4. || left+width>screen[0]-4. || top+height>screen[1]-4.
                 || occupied.iter().any(|&r|intersects(pad,r)) {continue;}
             // A label-only settlement has no icon to stop the leader.
@@ -441,9 +483,16 @@ impl Plate {
             let leader=[from[0].min(to[0])-1.,from[1].min(to[1])-1.,
                 (from[0]-to[0]).abs()+2.,(from[1]-to[1]).abs()+2.];
             if occupied.iter().any(|&r|intersects(leader,r)) {continue;}
-            let palette=crate::skin1900::palette();
-            map.line(from,to,2.4,fade(palette.shade,self.opacity*0.77));
-            map.line(from,to,1.,fade(palette.gold,self.opacity));
+            // Keep the original collision corridor and plate. Trim only the
+            // painted segment over the centre, leaving at least 10 px when available.
+            let length=(to[0]-from[0]).hypot(to[1]-from[1]);
+            let trim=(reach*0.60-stop).clamp(0.,(length-10.).max(0.));
+            let from=[from[0]+u*trim,from[1]+v*trim];
+            if let Some(from)=leader_tip(to,from,roofs) {
+                let palette=crate::skin1900::palette();
+                map.line(from,to,2.4,fade(palette.shade,self.opacity*0.77));
+                map.line(from,to,1.,fade(palette.gold,self.opacity));
+            }
             return Some([left,top,width,height]);
         }
         None
@@ -453,7 +502,7 @@ impl Plate {
         &self, skin: &Skin, name: &str, screen: [f32; 2], occupied: &[Rect],
         map: &mut Mesh, text: &mut Mesh,
     ) -> Option<Rect> {
-        self.draw_local(skin,name,screen,occupied,map,text,0.,None)
+        self.draw_local(skin,name,screen,occupied,map,text,0.,None,None,0.,&[],false)
     }
 
     pub(super) fn draw_local(
@@ -466,6 +515,10 @@ impl Plate {
         text: &mut Mesh,
         local_scale: f32,
         globe: Option<super::GlobeEdge>,
+        avoid: Option<Rect>,
+        orbit: f32,
+        roofs: &[Rect],
+        snap_text: bool,
     ) -> Option<Rect> {
         if self.opacity <= 0. {
             return None;
@@ -490,10 +543,13 @@ impl Plate {
             (width * scale).ceil() + badge + 2.*side,
             (height * scale).ceil().max(if compact { 12. } else { 16. }) + 3.,
         ];
-        let area = self.clear_centre(size,screen,occupied,map,local_scale)
+        // Only test the plate, not its leader or the original selectable symbol.
+        // Keep the original placement if all in-range alternatives are blocked.
+        let area = avoid.map(Some).into_iter().chain(std::iter::once(None)).find_map(|avoid| {
+            self.clear_centre(size,screen,occupied,map,local_scale,avoid,roofs)
             .or_else(||match globe {
-                Some(_) => locate_inside(self.anchor, size, screen, occupied, globe),
-                None => locate(self.anchor, size, screen, occupied),
+                _ if avoid.is_some() || globe.is_some() => locate_inside(self.anchor, size, screen, occupied, globe,avoid),
+                _ => locate(self.anchor, size, screen, occupied),
             }).or_else(|| {
             if self.tier!=Tier::Capital && !(globe.is_some() && self.chosen) {return None;}
             let [x,y,w,h]=self.anchor;
@@ -501,7 +557,9 @@ impl Plate {
             // The cap on distance is measured from the actual star. A
             // crowded coast often needs half a line of lateral clearance
             // before a short leader can pass between nearby terminals.
-            let gaps: &[f32] = if compact { &[8.,14.,20.] } else { &[8.,20.,36.,55.] };
+            let short = compact && !self.chosen && orbit > 0.;
+            let gaps: &[f32] = if short { &[6.,10.,14.] }
+                else if compact { &[8.,14.,20.] } else { &[8.,20.,36.,55.] };
             for &gap in gaps {
                 if globe.is_some() && gap>20. {break;}
                 let dx=size[0]*0.5+w*0.5+gap;
@@ -510,18 +568,26 @@ impl Plate {
                 let sy=size[1]*0.47;
                 let offsets=[[0.,dy],[0.,-dy],[dx,0.],[-dx,0.],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy],
                     [dx,-sy],[-dx,-sy],[dx,sy],[-dx,sy],[sx,dy],[-sx,dy],[sx,-dy],[-sx,-dy]];
-                for &[u,v] in &offsets[..if compact {16} else {8}] {
+                // Side-shifted plates can keep a straight leader. Try them
+                // before diagonals, whose nearest corner is farther away.
+                let order: &[usize] = if short { &[0,1,2,3,8,9,10,11,12,13,14,15,4,5,6,7] }
+                    else if compact { &[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15] }
+                    else { &[0,1,2,3,4,5,6,7] };
+                for &index in order {
+                    let [u,v]=offsets[index];
                     let left=(cx+u-size[0]*0.5).round();
                     let top=(cy+v-size[1]*0.5).round();
                     let pad=[left-3.,top-3.,size[0]+6.,size[1]+6.];
                     if globe.is_some_and(|edge| !edge.contains(pad)) {continue;}
+                    if avoid.is_some_and(|cell| intersects(pad,cell)) {continue;}
                     if left<4. || top<4. || left+size[0]>screen[0]-4. || top+size[1]>screen[1]-4.
                         || occupied.iter().any(|&r|intersects(pad,r)) {continue;}
                     // Stop the leader at the nearest occupied edge. Do not
                     // paint on top of buildings or another label's lettering.
                     let end=[cx.clamp(left,left+size[0]),cy.clamp(top,top+size[1])];
                     let len=(end[0]-cx).hypot(end[1]-cy).max(1.);
-                    if compact && !self.chosen && len>w.max(h)*0.5+21. {continue;}
+                    let clearance=if short {15.} else {21.};
+                    if compact && !self.chosen && len>w.max(h)*0.5+clearance {continue;}
                     let mut start=end;
                     for i in 1..len.floor() as usize {
                         let t=i as f32/len;
@@ -529,8 +595,9 @@ impl Plate {
                         if occupied.iter().any(|&r|intersects([point[0]-1.,point[1]-1.,2.,2.],r)) {break;}
                         start=point;
                     }
-                    if globe.is_some() && (start[0]-cx).hypot(start[1]-cy)>w.max(h)*0.75+4. {continue;}
-                    if start!=end {
+                    let stop=if short {w.max(h)*0.5+3.} else {w.max(h)*0.75+4.};
+                    if globe.is_some() && (start[0]-cx).hypot(start[1]-cy)>stop {continue;}
+                    if let Some(start)=leader_tip(end,start,roofs).filter(|&p|p!=end) {
                         let p=crate::skin1900::palette();
                         map.line(start,end,2.5,fade(p.shade,self.opacity));
                         map.line(start,end,1.,fade(p.gold,self.opacity));
@@ -539,19 +606,26 @@ impl Plate {
                 }
             }
             None
+        })
         })?;
         if compact {
             let [x,y,w,h]=area;
             let p=crate::skin1900::palette();
-            map.shape(&corners(area,2.),fade(crate::skin1900::alpha(p.shade,204),self.opacity));
-            if self.chosen || self.tier==Tier::Capital {
-                map.rect(x+2.,y+h-1.,w-4.,1.,fade(p.gold,self.opacity));
+            let cover=204+(35.*orbit) as u8;
+            map.shape(&corners(area,2.),fade(crate::skin1900::alpha(p.shade,cover),self.opacity));
+            if self.chosen && orbit>0. {
+                map.rect(x+2.,y+h-2.,w-4.,2.,fade(p.gold,self.opacity));
+            } else if self.chosen || self.tier==Tier::Capital {
+                let margin=2.+(w-4.)*0.26*orbit;
+                map.rect(x+margin,y+h-1.,w-2.*margin,1.,fade(p.gold,self.opacity));
             }
         } else {
             frame(map, area, self.tier, self.chosen, self.opacity);
         }
         let dx = area[0] + side + badge;
         let dy = area[1] + (size[1] - height * scale) * 0.5;
+        // Snap the native-size run together, preserving advances and the plate.
+        let (dx,dy) = if snap_text && scale==1. { (dx.round(),dy.round()) } else { (dx,dy) };
         let ink = fade(crate::skin1900::palette().ivory, self.opacity);
         for Letter {
             rect: [x, y, w, h],
@@ -854,7 +928,9 @@ mod tests {
                         logistics: &crate::thematic_map::Logistics::default(),
                         logistics_ui: &crate::logistics_ui::State::default(),
                         logistics_station_bounds: &[],
+                        caption_cell: None,
                         landmark_bounds: &[],
+                        city_roofs: &[],
                         terminal_bounds: &[],
                         thematic: &crate::thematic_map::State::default(),
                         year: 1900,

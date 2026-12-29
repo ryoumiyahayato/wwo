@@ -1822,11 +1822,11 @@ impl ModelLayer {
                     let [low,high]=lod_range;
                     let waterline=f32::from(u8::from(key.clips_at_waterline()));
                     let [x,y,z]=model.model_scale;
-                    // Only the landmark and legacy city paths project a place ID.
-                    // Reserve negative style.w for the former in landmark.wgsl.
+                    // Draw-only sites use the same authored material as pickable
+                    // landmarks. The asset kind is independent of the hit target.
                     // This is a shading tag, never a texture or city batch index.
                     const AUTHORED_LANDMARK: f32 = -1.;
-                    let material = if model.place.is_some() && !key.is_city() && !key.is_transport() {
+                    let material = if key.is_landmark() {
                         AUTHORED_LANDMARK
                     } else {city_material};
                     resident.overview_indices = overview;
@@ -2503,9 +2503,14 @@ impl Renderer {
     pub fn cold_meshes(&self) -> &crate::glb_cold_loader::ColdMeshes { &self.cold_meshes }
     pub(crate) fn has_cold_scene(&self) -> bool { self.cold_scene.is_some() }
 
+    pub(crate) fn isolated_opening_site(&self, model: &VisibleModel, point: [f64; 2]) -> bool {
+        self.models.opening_details.contains(&model.key) && self.has_model(model)
+            && self.cold_scene.as_ref().is_some_and(|scene| scene.outside_landmark_districts(point))
+    }
+
     pub(crate) fn landmark_bounds(&self, camera: &Camera, size: [u32; 2],
-        covered: impl Fn([f64; 2]) -> bool) -> Vec<([f64;2], [f32;4])> {
-        self.cold_scene.as_ref().map(|scene| scene.landmark_bounds(camera, size, covered))
+        covered: impl Fn([f64; 2]) -> bool, roofs: Option<&mut Vec<[f32;4]>>) -> Vec<([f64;2], [f32;4])> {
+        self.cold_scene.as_ref().map(|scene| scene.landmark_bounds(camera, size, covered, roofs))
             .unwrap_or_default()
     }
 
@@ -3541,10 +3546,11 @@ impl Renderer {
                            index:&crate::world::Index,frames:&crate::flag_territory::TerritoryFrames,ink_target:Option<&Camera>) {
         let mpp=camera.mpp;
         let runs=frames.political_runs();
-        let resolve=crate::flag_territory::vector_flags(mpp) && !runs.layers.is_empty()
+        let resolve=crate::flag_territory::vector_flags(mpp)
             && view.settings[1]==1. && view.settings[2]>0.5 && view.administration[0]!=0
             && view.viewport[3]==1. && view.map_style[1]>0.5 && view.projection_origin[3]==0.
-            && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;
+            && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0
+            && frames.political_runs_cover(camera,size);
         if !resolve || self.near.political.as_ref().is_some_and(|t|t.size!=size) {
             // Keep the shared colour attachment across a direct transition
             // to near terrain. Its key includes the political mode.
@@ -4290,7 +4296,7 @@ impl Renderer {
                 None
             };
             self.relief.prepare(&self.device,&self.queue,[w,h],format,camera.mpp as f32,
-                if show_map && map_frame {view.projection_origin[2]} else {1.});
+                if show_map && map_frame {view.projection_origin[2]} else {1.},view.settings[3]);
             let ground_image=self.relief.target(&image);
             let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label:Some("WWO map"),color_attachments:&[Some(wgpu::RenderPassColorAttachment{

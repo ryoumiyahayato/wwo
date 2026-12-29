@@ -1023,6 +1023,9 @@ type Segment = [[f32; 3]; 2];
 struct ReachCell {
     normal: V3,
     segments: Vec<Segment>,
+    // One bit per segment. Check adjacency before cell grouping and f32
+    // projection can make unrelated records appear to share an endpoint.
+    continues: Vec<u64>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -1048,7 +1051,8 @@ impl Rivers {
             .strip_prefix(b"WWORIV01")
             .filter(|bytes| bytes.len() % 20 == 0)
             .ok_or_else(|| io::Error::other("河流中心线格式不匹配"))?;
-        let mut cells = vec![Vec::new(); COLUMNS * ROWS];
+        let mut cells = vec![(Vec::new(), Vec::<u64>::new()); COLUMNS * ROWS];
+        let mut previous = None;
         for (index, bytes) in geometry.chunks_exact(20).enumerate() {
             let coordinate = |offset| {
                 f64::from(f32::from_le_bytes(
@@ -1074,19 +1078,30 @@ impl Rivers {
             let lat = (from[1] + to[1]) * 0.5;
             let x = ((lon + 180.).rem_euclid(360.) / CELL) as usize;
             let y = (((lat + 90.) / CELL) as usize).min(ROWS - 1);
-            cells[y * COLUMNS + x]
-                .push([from, to].map(|ll| frame(ll)[2].map(|component| component as f32)));
+            let slot = y * COLUMNS + x;
+            let reach = u32::from_le_bytes(bytes[..4].try_into().unwrap());
+            let (segments, continues) = &mut cells[slot];
+            let i = segments.len();
+            if i % 64 == 0 {
+                continues.push(0);
+            }
+            if reach != 0 && previous == Some((slot, reach, from)) {
+                continues[i / 64] |= 1u64 << (i % 64);
+            }
+            previous = Some((slot, reach, to));
+            segments.push([from, to].map(|ll| frame(ll)[2].map(|component| component as f32)));
         }
         let cells = cells
             .into_iter()
             .enumerate()
-            .filter(|(_, segments)| !segments.is_empty())
-            .map(|(index, segments)| {
+            .filter(|(_, (segments, _))| !segments.is_empty())
+            .map(|(index, (segments, continues))| {
                 let lon = (index % COLUMNS) as f64 * CELL - 180. + CELL * 0.5;
                 let lat = (index / COLUMNS) as f64 * CELL - 90. + CELL * 0.5;
                 ReachCell {
                     normal: frame([lon, lat])[2],
                     segments,
+                    continues,
                 }
             })
             .collect();
@@ -1150,11 +1165,32 @@ impl Rivers {
             };
             Some([center[0] + x * k * scale, center[1] - y * k * scale * pitch])
         };
+        // A bin can veto an ambiguous join, never create one. Quantise the
+        // two tangential axes in world metres so a pan does not move a
+        // shared point between bins. Collisions retain the original caps.
+        // The regional ink tapers out at 280 m/px. The water search keeps
+        // its own close-view cutoff in river_ink.
+        let mark_bends = camera.mpp < 280.;
+        let cap = if mark_bends { 2. } else { 0. };
+        let mut endpoints = [0u8; 128 * 128];
+        let bin = |[a, b, c]: [f32; 3]| {
+            let (u, v) = if a.abs() >= b.abs().max(c.abs()) {
+                (b, c)
+            } else if b.abs() > c.abs() {
+                (a, c)
+            } else {
+                (a, b)
+            };
+            let x = (u * (EARTH / 165.) as f32) as i32 as usize & 127;
+            let y = (v * (EARTH / 165.) as f32) as i32 as usize & 127;
+            y * 128 + x
+        };
         for cell in &self.cells {
             if dot(cell.normal, axes[2]) < cosine {
                 continue;
             }
-            for &[a, b] in &cell.segments {
+            let mut previous: Option<(usize, f64, f64, f64)> = None;
+            for (index, &[a, b]) in cell.segments.iter().enumerate() {
                 let (a, b) = (a.map(f64::from), b.map(f64::from));
                 let (ax, bx) = (dot(a, axes[0]), dot(b, axes[0]));
                 if (ax < left && bx < left) || (ax > right && bx > right) {
@@ -1179,19 +1215,93 @@ impl Rivers {
                 // Overlap the butt caps inside the ink radius to close pinholes
                 // at bends. The underlying route and water mask stay unchanged.
                 let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-                let overlap = 0.32 / dx.hypot(dy).max(0.64);
+                let length = dx.hypot(dy);
+                let overlap = 0.32 / length.max(0.64);
                 self.mesh.line(
                     [a[0] - dx * overlap, a[1] - dy * overlap].map(|v| v as f32),
                     [b[0] + dx * overlap, b[1] + dy * overlap].map(|v| v as f32),
                     width,
                     color,
                 );
-                for (vertex, side) in self.mesh.vertices[start..]
+                for (vertex, uv) in self.mesh.vertices[start..]
                     .iter_mut()
-                    .zip([1., 1., -1., -1.])
+                    .zip([[1., -cap], [1., cap], [-1., cap], [-1., -cap]])
                 {
-                    vertex.uv = [side, 0.];
+                    vertex.uv = uv;
                 }
+                if !mark_bends || self.mesh.vertices.len() == start {
+                    continue;
+                }
+                let joint = bin(cell.segments[index][0]);
+                let end = bin(cell.segments[index][1]);
+                endpoints[joint] = endpoints[joint].saturating_add(1);
+                endpoints[end] = endpoints[end].saturating_add(1);
+                // Only consecutive records with the identical source anchor
+                // qualify. Do not round a reversal or a subpixel segment.
+                if let Some((last, px, py, len)) = previous {
+                    if index == last + 1 && cell.segments[last][1] == cell.segments[index][0]
+                        && length > 3. && len > 3.
+                    {
+                        let cosine = (px * dx + py * dy) / (len * length);
+                        // Pitch can make a right angle between diagonal reaches
+                        // look obtuse. Undo the vertical compression for this
+                        // check only. Leave extreme screen folds unrounded.
+                        let ground_corner = cosine <= -0.025 && cosine > -0.60
+                            && px * dx * pitch * pitch + py * dy
+                                > -0.025 * (px * pitch).hypot(py) * (dx * pitch).hypot(dy);
+                        if (cosine > -0.025 || ground_corner) && cosine < 0.997 {
+                            let cross = px * dy - py * dx;
+                            let tangent = cross / (len * length * (1. + cosine));
+                            // Preserve the search bisector below .86. Pack
+                            // ink-only tangents (magnitude < 2) above .90
+                            // without reaching the vertex cap marker at 1.
+                            let turn = if cosine > 0.15 {
+                                tangent
+                            } else {
+                                (0.91 + 0.04 * tangent.abs()).copysign(cross)
+                            };
+                            // Temporary slots in this quad survive until all
+                            // visible branches have contributed their ends.
+                            self.mesh.vertices[start].uv[1] = (joint + 1) as f32;
+                            self.mesh.vertices[start + 3].uv[1] = turn as f32;
+                            if cell.continues[index / 64] & (1u64 << (index % 64)) != 0 {
+                                // Both legs must agree on the same tangent run.
+                                // Limit its inner offset to .44 half-widths.
+                                let limit = 0.22 * f64::from(width) * (2. + tangent * tangent);
+                                let run = (0.47 * len.min(length)).min(4.8).min(limit / tangent.abs());
+                                self.mesh.vertices[start].uv[0] = 1. + run as f32;
+                            }
+                        }
+                    }
+                }
+                previous = Some((index, dx, dy, length));
+            }
+        }
+        if mark_bends {
+            // Only candidates replaced the negative start cap with a bin.
+            // Leave all ordinary quads untouched in this pass.
+            let vertices = &mut self.mesh.vertices;
+            for start in (0..vertices.len()).step_by(4) {
+                let code = vertices[start].uv[1];
+                if code <= 0. {
+                    continue;
+                }
+                let mut turn = 0.;
+                if endpoints[code as usize - 1] == 2 {
+                    turn = vertices[start + 3].uv[1];
+                    vertices[start - 3].uv[1] = 2. + turn;
+                    vertices[start - 2].uv[1] = 2. + turn;
+                    // The sign is the original side, the excess magnitude
+                    // carries the common run. No extra geometry or cap.
+                    let side = vertices[start].uv[0];
+                    vertices[start - 3].uv[0] = side;
+                    vertices[start - 2].uv[0] = -side;
+                    vertices[start + 3].uv[0] = -side;
+                } else {
+                    vertices[start].uv[0] = 1.;
+                }
+                vertices[start].uv[1] = -2. + turn;
+                vertices[start + 3].uv[1] = -2. + turn;
             }
         }
         Some(&self.mesh)

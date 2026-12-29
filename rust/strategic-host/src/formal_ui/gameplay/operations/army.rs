@@ -155,43 +155,52 @@ impl Action {
     }
 }
 
-pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
+pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld, grid: bool, en: bool) {
     let selected = state.selected[Panel::Forces.index()].as_deref();
     let Some(id) = selected.filter(|id| visible(w, id) && w.armies().contains_key(*id)) else {
-        list.heading("本人军团与当地驻军");
+        list.heading(if en { "My armies · Garrison in my 5 km cell" } else { "本人军团 · 驻军限人物所在的 5 公里格" });
         let units = w.armies().iter().filter(|(id, _)| visible(w, id));
         let mut count = 0;
         for (id, unit) in units {
             count += 1;
             let label = if w.player_commands_army(id) {
-                "指挥"
+                if en { "Command" } else { "指挥" }
             } else if serving(w, id) {
-                "服役"
+                if en { "Service" } else { "服役" }
             } else {
-                "驻军"
+                if en { "Garrison" } else { "驻军" }
             };
             let title = if w
                 .military_organization(&unit.organization)
                 .is_some_and(|o| o.parent().is_none())
             {
-                "独立军团".into()
+                (if en { "Independent army" } else { "独立军团" }).into()
             } else {
-                org_name(w, &unit.government)
+                w.organization_display_name(&unit.government, en)
             };
             offer(
                 list,
                 state,
-                format!("{label} {count} · {title} · {} 人", unit.strength),
+                if en { format!("{label} {count} · {} troops · {title}", unit.strength) }
+                else { format!("{label} {count} · {} 人 · {title}", unit.strength) },
                 "",
                 Request::Select(Panel::Forces, id.clone()),
                 false,
             );
         }
         if count == 0 {
-            list.note("当前没有可指挥或服役的军团。");
-            list.note("可在同一五公里格的公开驻军处申请入伍。");
+            list.text(if en { "No army command or service on record." } else { "暂无本人指挥或服役的军团记录。" });
+            list.text(if en { "No visible garrison here." } else { "所在地暂无可见驻军。" });
+            list.note(if en { "Map selection does not change this area." } else { "驻军查询范围不随地图选格改变。" });
+            list.note(if en { "Apply to join a public garrison in this cell." } else { "可向同格的公开驻军申请入伍。" });
         }
-        list.link("显示军事格网", super::super::super::Command::MilitaryGrid);
+        let grid_label = match (en, grid) {
+            (true, true) => "Hide military grid",
+            (true, false) => "Show military grid",
+            (false, true) => "关闭军事格网",
+            (false, false) => "显示军事格网",
+        };
+        list.link(grid_label, super::super::super::Command::MilitaryGrid);
         return;
     };
     let unit = &w.armies()[id];

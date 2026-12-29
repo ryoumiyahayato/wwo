@@ -1,5 +1,6 @@
 mod config;
 mod district_hover;
+pub(crate) use district_hover::district_display_name;
 mod events;
 mod map;
 mod menus;
@@ -137,6 +138,7 @@ struct Host {
     natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<HostEvent>)>,
     events:winit::event_loop::EventLoopProxy<HostEvent>,
     landmarks:Option<landmarks::Landmarks>,
+    city_roofs:Vec<[f32;4]>,
     city_models:Option<crate::city_models::Catalogue>,
     city_reloading:bool,
     city_elevation:Option<terrain::SharedElevation>,
@@ -411,6 +413,7 @@ impl Host {
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
         let mut host = Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,logistics:Default::default(),logistics_ui:Default::default(),thematic:crate::thematic_map::State::default(),config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+            city_roofs:Vec::new(),
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
@@ -511,6 +514,7 @@ impl Host {
             return;
         }
         if verb=="close"{
+            self.hud.quote_origin=None;
             self.hud.page=HudPage::Map;self.hud.market_chooser=None;self.hud.quantity=None;
             self.hud.market_map=false;self.hud.market_search=None;
             self.focus=None;self.velocity=[0.;2];
@@ -521,6 +525,7 @@ impl Host {
         let mut id=String::new();let mut site=String::new();let mut quantity=0;let mut token=0;
         let actual=match verb {
             "book_page"=>{
+                self.hud.quote_origin=None;
                 self.hud.market_offset=index;
                 return;
             }
@@ -564,6 +569,7 @@ impl Host {
             }
             "international"|"domestic"|"regional"=>{id=verb.into();"scope"}
             "freight"=>{
+                self.hud.quote_origin=None;
                 self.emit(Request::Transport{verb:"cargo",id:""});
                 self.hud.page=HudPage::Travel;
                 self.hud.market_search=None;
@@ -591,6 +597,16 @@ impl Host {
                 let rows=if verb=="catalog_good"{&v.catalog}else{&v.book};
                 let Some(row)=rows.get(index) else{return;};
                 id=row.id.clone();
+                if verb=="good" && v.content=="quotes" {
+                    let body=formal_ui::page_rect(&self.hud,self.size,Some(session)).map_or(0.,|r|r[3]-194.);
+                    let first=v.quote_first(&self.hud,market_ui::book_page_size(body,false));
+                    self.hud.quote_origin=Some(formal_ui::QuoteOrigin {
+                        scope:v.scope.clone(),polity:v.polity.clone(),market:v.market_id.clone(),
+                        region:v.region.clone(),good:row.id.clone(),first,
+                    });
+                } else {
+                    self.hud.quote_origin=None;
+                }
                 "good"
             }
             "offer"|"seller"=>{
@@ -617,6 +633,10 @@ impl Host {
             }
             _=>return,
         };
+        if matches!(verb,"international"|"domestic"|"regional"|"country"|"region"|"goods"|"goods_group"|"transport"|"activity")
+            || (verb=="quotes" && !matches!(v.content.as_str(),"good"|"trend")) {
+            self.hud.quote_origin=None;
+        }
         self.hud.quantity=None;self.hud.market_offset=0;self.hud.market_chooser=None;self.hud.market_search=None;
         self.emit(Request::Market{verb:actual,id:&id,site:&site,quantity,token,viewport:self.size});
     }
@@ -637,6 +657,7 @@ impl Host {
             return;
         }
         self.hud_action(HudCommand::Page(HudPage::Market));
+        self.hud.quote_origin=None;
         self.hud.market_chooser=None;
         self.emit(Request::Market{verb:"open",id,site:"",quantity:0,token:0,viewport:self.size});
     }
@@ -1391,10 +1412,13 @@ impl Host {
         let military_grid_km=self.military_grid_active().then(||self.military_grid_size());
         self.last_grid_km=military_grid_km;
         self.published_military_grid_topology = self.military_grid_topology();
+        let mut caption_cell=None;
         if let Some(size)=military_grid_km {
             let hover=coord.filter(|_|self.military_pointer_on_map()).and_then(|point|self.military_cell_at(point,size));
             self.published_cell=self.visible_military_selection();
             let selected=self.published_cell.map(|selection|selection.cell);
+            // A selection stays fixed while the pointer moves to another cell.
+            caption_cell=selected.or(hover).map(|cell|(cell,selected.is_none()));
             match self.published_military_grid_topology {
                 GridTopology::Legacy => view.set_military_grid(size,selected,hover,None),
                 GridTopology::EdgeV2 => view.set_military_grid_edge_v2(size,selected,hover),
@@ -1589,6 +1613,44 @@ impl Host {
         let feedback = military_feedback.as_deref().unwrap_or(self.feedback.as_str());
         let saved_battle_feedback = self.saved_battle_feedback();
         let mut shown_markers=std::mem::take(&mut self.shown_markers);
+        let show_city_plan=!loading&&self.map_detail_active();
+        let resident_map=self.renderer.as_ref().is_some_and(Renderer::has_cold_scene);
+        let ui_start=crate::map_timing::timer();
+        let mut windows=ui::floating::Stack::default();
+        self.city_roofs.clear();
+        let mut landmark_bounds=Vec::new();
+        if show_city_plan && self.mode.landmarks() && self.camera.mpp<=65. {
+            let roofs=(self.labels && self.population_debug.is_none()).then_some(&mut self.city_roofs);
+            if let Some(r)=self.renderer.as_ref() {
+                let bounds=r.landmark_bounds(&self.camera,self.size,|point|
+                    self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),roofs);
+                landmark_bounds.extend(bounds.into_iter().map(|(point,area)|ui::LandmarkBounds::Resident(point,area)));
+            }
+        }
+        let site_bounds=if on_map && self.labels && self.mode.landmarks() && self.camera.mpp<=65.
+            && show_city_plan && !planning_transport && !self.resources.open
+            && self.thematic.layer(self.mode).is_none() && !self.hud.market_map
+            && self.hud.page==formal_ui::Page::Map && self.population_debug.is_none() {
+            self.renderer.as_ref().map(|r|r.site_bounds(&self.camera,self.size,|point|
+                self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))))
+                .unwrap_or_default()
+        } else { Vec::new() };
+        // As in the model pass, release streamed pages before checking
+        // coverage on the resident map. Reuse these projections below.
+        if resident_map {
+            if let Some(catalogue)=&mut self.city_models { catalogue.idle_pages(); }
+        }
+        let projected_sites=if let Some(landmarks)=self.landmarks.as_ref().filter(|_|show_city_plan && self.mode.landmarks()) {
+            landmarks.visible_sites(&date,&self.camera,self.size,
+                |point|self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),
+                |place,model,point| {
+                    let admitted=self.renderer.as_ref().is_some_and(|r|r.isolated_opening_site(model,point));
+                    if admitted && self.labels {
+                        landmark_bounds.push(ui::LandmarkBounds::Independent(place,model.screen_bounds));
+                    }
+                    admitted
+                })
+        } else { Vec::new() };
         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,native_session:self.native_session_active(),session:self.state.session.as_ref(),date:season,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
@@ -1600,21 +1662,6 @@ impl Host {
             city_sources:self.city_models.as_ref().map_or(&[],|catalogue|catalogue.sources.as_slice()),
             debug:self.debug.then_some(&self.perf),population_debug:self.population_debug.is_some(),search_open:self.search.is_some()};
         let seconds=self.started.elapsed().as_secs_f32();
-        let ui_start=crate::map_timing::timer();
-        let mut windows=ui::floating::Stack::default();
-        let landmark_bounds=if !loading && self.map_detail_active() && self.mode.landmarks() && self.camera.mpp<=65. {
-            self.renderer.as_ref().map(|r|r.landmark_bounds(&self.camera,self.size,|point|
-                self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))))
-                .unwrap_or_default()
-        } else { Vec::new() };
-        let site_bounds=if on_map && self.labels && self.mode.landmarks() && self.camera.mpp<=65.
-            && self.map_detail_active() && !planning_transport && !self.resources.open
-            && self.thematic.layer(self.mode).is_none() && !self.hud.market_map
-            && self.hud.page==formal_ui::Page::Map && self.population_debug.is_none() {
-            self.renderer.as_ref().map(|r|r.site_bounds(&self.camera,self.size,|point|
-                self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))))
-                .unwrap_or_default()
-        } else { Vec::new() };
         let (mut meshes,mut hits,reference)=if let Some(stage) = &self.selection_warmup {
             (Vec::from(formal.loading_screen(self.menu_themes.aspect, seconds, stage.progress(&self.skin))), Vec::new(), None)
         }else if flying {
@@ -1633,14 +1680,21 @@ impl Host {
             resources:&self.resources,resource_controls:self.resources_available(),year:self.state.date.year,
             logistics:&self.logistics,logistics_ui:&self.logistics_ui,
             logistics_station_bounds:if show_logistics {self.logistics.station_bounds()} else {&[]},
+            caption_cell,
             landmark_bounds:&landmark_bounds,
+            city_roofs:&self.city_roofs,
             terminal_bounds:if show_routes && self.published_map.is_some() {
                 self.transport_scene.as_ref().map_or(&[][..], |scene|scene.terminal_bounds.as_slice())
             } else {&[]},
             thematic:&self.thematic,
             labels:self.labels,formal,
             transport_detail:self.transport_detail.as_ref().filter(|_|show_transport_detail).map(|(_, detail)|detail),
-        },&mut shown_markers,&mut windows,&site_bounds)};
+        },&mut shown_markers,&mut windows,&site_bounds,|point| {
+            // Only invoked for a sparse atlas view with no admitted district label.
+            if !active || !self.fixed_administrative_view() {return None;}
+            let index=self.object_at(point).1?;
+            (self.renderer.as_ref()?.political_water_at(point)==Some(false)).then_some(index)
+        })};
         // Label placement uses the same occupied areas before the final z-order is known.
         let base_hit_count=hits.len();
         hits.extend(windows.hits());
@@ -1857,26 +1911,28 @@ impl Host {
             (opacity>0.).then_some((&p.page,tile,scissor,opacity))
         }).collect();
         let geographic_detail=self.mode==Mode::Geographic || (self.map_detail_active() && self.camera.mpp<360.);
-        let show_city_plan=!loading&&self.map_detail_active();
-        let resident_map=self.renderer.as_ref().is_some_and(Renderer::has_cold_scene);
         if let Some(catalogue)=&mut self.city_models {
             catalogue.begin_view_query();
             if !show_city_plan { catalogue.idle_plans(); }
-            if resident_map || !show_city_plan || !geographic_detail || self.landmarks.is_none() { catalogue.idle_pages(); }
+            if !resident_map && (!show_city_plan || !geographic_detail || self.landmarks.is_none()) { catalogue.idle_pages(); }
         }
-        let mut models=if loading||!self.map_detail_active() {Vec::new()} else if let Some(landmarks)=&self.landmarks {
-            let mut models=Vec::new();
+        let mut models=if !show_city_plan {Vec::new()} else if let Some(landmarks)=&self.landmarks {
+            let mut models=projected_sites;
             if let Some(catalogue)=self.city_models.as_mut().filter(|_|geographic_detail && !resident_map) {
-                models=catalogue.visible(&self.camera,self.size,landmarks,&self.events,|[lon,lat]| {
+                let mut pages_first=catalogue.visible(&self.camera,self.size,landmarks,&self.events,|[lon,lat]| {
                     pages.iter().filter(|(_,tile,_,_)| {
                         let [west,south,east,north]=tile.core;
                         tile.city_ink_only && !tile.city_area && !tile.city_streets
                             && lon>=west && lon<east && lat>=south && lat<north
                     }).map(|(_,_,_,alpha)|*alpha).next().unwrap_or(0.)
                 });
+                pages_first.append(&mut models);
+                models=pages_first;
             }
-            models.extend(landmarks.visible(&date,&self.camera,self.size,geographic_detail,self.mode.landmarks(),|point|
-                self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))));
+            if geographic_detail {
+                landmarks.extend_cities(&mut models,&date,&self.camera,self.size,
+                    |point|self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
+            }
             models
         } else {
             Vec::new()

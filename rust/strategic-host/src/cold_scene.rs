@@ -626,6 +626,7 @@ impl Scene {
         plan.resources(&routes)?;
         report(68)?;
         let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
+        plan.rock_salt()?;
         report(70)?;
         let mut kit = BTreeMap::new();
         let mut totals = BTreeMap::new();
@@ -718,6 +719,11 @@ impl Scene {
         let mut site_indices = Vec::new();
         let finishes = fixed.iter().enumerate().map(|(i,pose)| {
             let finish = materials.get(&pose.asset.id).copied().unwrap_or(0.);
+            // This shaft shares a mesh only. Leave the public resource
+            // layer in charge of its label, never emit a static coal icon.
+            if finish == 2. && matches!(plan.worksites.plots.get(&i), Some(worksites::Site::Halite(_))) {
+                return worksites::HALITE;
+            }
             if SiteKind::from_finish(finish).is_some() { site_indices.push(i); }
             finish
         }).collect();
@@ -820,17 +826,31 @@ impl Scene {
         })
     }
 
+    pub(crate) fn outside_landmark_districts(&self, point: Geo) -> bool {
+        // The supplied composites can include a building away from their named
+        // centre. Use the widest street catchment in Plan::streets around
+        // every placed anchor, including census composites and bridge groups.
+        let up = radial(point);
+        let reach = (3650. * 1.85 / EARTH).powi(2);
+        self.landmarks.values().all(|&index| self.fixed[index].up.distance_squared(up) > reach)
+    }
+
     // Match the opening scene's projection and page suppression. Records
     // without a resident model retain the regular marker.
     pub(crate) fn landmark_bounds(
         &self, camera: &Camera, size: [u32; 2], covered: impl Fn(Geo) -> bool,
+        mut roofs: Option<&mut Vec<[f32; 4]>>,
     ) -> Vec<(Geo, [f32; 4])> {
         let view = View::new(camera, size);
         let mut result = Vec::new();
         for &index in &self.heritage {
             let pose = self.fixed[index];
-            if pose.pigment != SITE_PIGMENT { continue; }
-            if let Some(row) = view.caption_bounds(pose, &covered) { result.push(row); }
+            if pose.pigment == SITE_PIGMENT {
+                if let Some(row) = view.caption_bounds(pose, &covered) { result.push(row); }
+            } else if let Some(roofs) = roofs.as_mut() {
+                // Census monuments have no site binding. Only clip leader ink.
+                if let Some((_, area)) = view.caption_bounds(pose, &covered) { roofs.push(area); }
+            }
         }
         result
     }
@@ -889,8 +909,11 @@ impl Scene {
                 }
                 let finish = fixed_id.map_or(0., |i| self.finishes[i]);
                 let load = match (fixed_id, activity) {
-                    (Some(i), Some((world, observer))) if (1. ..=4.).contains(&finish) =>
-                        self.worksites.activity(i, world, observer),
+                    (Some(i), Some((world, observer))) if (1. ..=4.).contains(&finish) || finish == worksites::HALITE => {
+                        let Some(load) = self.worksites.activity(i, world, observer) else { return };
+                        load
+                    }
+                    _ if finish == worksites::HALITE => return,
                     _ => 0.,
                 };
                 if camera.mpp < 2500. / camera::SCALE_TARGET_PIXELS && (!stationary || load > 0.) {
@@ -901,12 +924,18 @@ impl Scene {
                     }
                 }
                 let batch = buckets.get_mut(&pose.asset.id).unwrap();
-                let project = |mut row: Matrix| {
+                let project = |mut row: Matrix, parcel: f32| {
                     if let Some(index) = fixed_id {
                         // The negative range -1..-4 belongs to forest variants.
                         row.0[0][3] = -16. - index as f32;
                         row.0[2][3] = finish;
-                        row.0[3][3] = load;
+                        // Ordinary street rows have no worksite finish or
+                        // activity. Their swatch stays in the fixed profile.
+                        row.0[3][3] = if finish == 0. { parcel } else { load };
+                    } else if pose.pigment == LOCOMOTIVE {
+                        // Cargo markers and single-kit services share unit_steam_train.
+                        // Keep its transform flag until projection has finished.
+                        row.0[3][3] = 3.;
                     }
                     batch.push(row);
                 };

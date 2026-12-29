@@ -40,7 +40,7 @@ pub(super) fn draw(ui:&Ui<'_>,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>) {
             let dx=x+(i%2) as f32*w*0.5;
             let dy=y+(i/2) as f32*23.;
             if lens==Lens::Hubs && y==top+103. {
-                m.rect(dx+6.,dy+6.,10.,10.,color);
+                crate::transport_scene::logistics::hub_key(m,[dx+11.,dy+11.],i,color);
             } else {
                 m.rect(dx+2.,dy+8.,20.,5.,p.shade);
                 m.rect(dx+2.,dy+9.,20.,3.,color);
@@ -69,15 +69,23 @@ pub(super) fn draw(ui:&Ui<'_>,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>) {
     }
 }
 
-pub(super) fn names(ui:&Ui<'_>,m:&mut Mesh,t:&mut Mesh,occupied:&mut Vec<Rect>) {
-    if ui.logistics.lens()!=Lens::Hubs || !ui.labels { return; }
-    let Some(world)=ui.formal.written_world else { return; };
+pub(super) struct Hub<'a> {
+    id:&'a str, name:&'a str, point:[f32;2], radius:f32, links:usize,
+    label:String, rect:Rect, major:bool,
+}
+
+pub(super) type City<'a> = (&'a str,&'a str,Rect,Rect);
+
+// Reserve the same boxes before city layout, but wait for a successfully
+// lettered plate before deciding whether the station needs a second name.
+pub(super) fn names<'a>(ui:&'a Ui<'_>,occupied:&mut Vec<Rect>)->Vec<Hub<'a>> {
+    let mut hubs=Vec::new();
+    if ui.logistics.lens()!=Lens::Hubs || !ui.labels { return hubs; }
+    let Some(world)=ui.formal.written_world else { return hubs; };
     let skin=ui.formal.skin;
-    let p=skin1900::palette();
     let [w,h]=ui.size.map(|n|n as f32);
     let mut dots=ui.logistics.hub_labels().filter(|(_,_,_,links,local)| *local || *links>=3).collect::<Vec<_>>();
     dots.sort_by_key(|&(_,_,_,links,local)|(!local,std::cmp::Reverse(links)));
-    let mut count=0;
     for (id,[x,y],r,links,local) in dots {
         let name=world.place_display_name(id,skin.english());
         if name.is_empty() || name==id {continue;}
@@ -94,24 +102,61 @@ pub(super) fn names(ui:&Ui<'_>,m:&mut Mesh,t:&mut Mesh,occupied:&mut Vec<Rect>) 
             (gap+d*0.5,-24.-d),(-gap-width-d*0.5,-24.-d),
             (-width*0.5,gap+d),(-width*0.5,-gap-24.-d)
         ]);
-        for (dx,dy) in nearby.into_iter().chain(offsets.take(if major {32} else {0})) {
+        // Leave the horizontal band for the city plate and the centre for the junction.
+        let diagonals=[(gap+6.,-54.),(-gap-width-6.,-54.),(gap+6.,32.),(-gap-width-6.,32.)];
+        for (dx,dy) in diagonals.into_iter().chain(nearby).chain(offsets.take(if major {32} else {0})) {
             let rect=[x+dx,y+dy,width,24.];
             if rect[0]<3. || rect[0]+width>w-3. || rect[1]<3. || rect[1]+24.>h-3.
                 || occupied.iter().any(|&area|super::intersects(area,rect)) {continue;}
-            let end=[x.clamp(rect[0],rect[0]+width),y.clamp(rect[1],rect[1]+24.)];
+            hubs.push(Hub{id,name,point:[x,y],radius:r,links,label,rect,major});
+            occupied.push(rect);
+            break;
+        }
+        if hubs.len()==10 {break;}
+    }
+    hubs
+}
+
+pub(super) fn draw_names(ui:&Ui<'_>,hubs:Vec<Hub<'_>>,cities:&[City<'_>],occupied:&mut Vec<Rect>,m:&mut Mesh,t:&mut Mesh) {
+    let skin=ui.formal.skin;
+    let p=skin1900::palette();
+    for Hub{id,name,point:[x,y],radius:r,links,label,rect,major} in hubs {
+        let city=cities.iter().find(|&&(key,title,[u,v,w,h],_)| {
+            (x-u-w*0.5).abs()<0.5 && (y-v-h*0.5).abs()<0.5
+                && (key==id || (title==name && !wwo_map_lab::display_names::is_placeholder(name)))
+        });
+        let (mut box_area,mut caption)=(rect,label);
+        if let Some(&(_,_,_,[left,top,w,h]))=city {
+            let short=if skin.english() {format!("{links} links")} else {format!("{links}条")};
+            let span=skin.width(&short,0).ceil()+14.;
+            // Tuck the count against the city. Never displace another caption
+            // or turn a nearby junction into a second target for the city.
+            let cx=(left+(w-span)*0.5).round();
+            let above=[cx,top-26.,span,24.];
+            let below=[cx,top+h+2.,span,24.];
+            let options=if rect[1]<top {[above,below]} else {[below,above]};
+            if let Some(area)=options.into_iter().find(|&area| {
+                area[0]>=3. && area[1]>=3. && area[0]+span<=ui.size[0] as f32-3.
+                    && area[1]+24.<=ui.size[1] as f32-3.
+                    && !occupied.iter().any(|&old|old!=rect && super::intersects(area,old))
+            }) {
+                box_area=area;
+                caption=short;
+                occupied.push(area);
+            }
+        }
+        let [u,v,width,_]=box_area;
+        if box_area==rect {
+            let end=[x.clamp(u,u+width),y.clamp(v,v+24.)];
             let len=(end[0]-x).hypot(end[1]-y);
-            if len>gap+1. {
+            if len>r+6. {
                 let start=[x+(end[0]-x)*r/len,y+(end[1]-y)*r/len];
                 m.line(start,end,3.,p.shade);
                 m.line(start,end,1.,p.gold);
             }
-            m.rect(rect[0],rect[1],width,24.,skin1900::alpha(p.shade,232));
-            m.rect(rect[0],rect[1]+23.,width,if major {2.} else {1.},if major {p.gold} else {p.edge});
-            skin.tab_label(t,&label,rect,if major {p.gold} else {p.ivory});
-            occupied.push(rect);
-            count+=1;
-            break;
         }
-        if count==10 {break;}
+        m.rect(u,v,width,24.,skin1900::alpha(p.shade,232));
+        m.rect(u,v+23.,width,if major {2.} else {1.},if major {p.gold} else {p.edge});
+        skin.tab_label(t,&caption,box_area,if major {p.gold} else {p.ivory});
     }
 }

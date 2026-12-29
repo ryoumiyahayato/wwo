@@ -6,12 +6,23 @@ use std::{collections::BTreeMap, ops::Range};
 use wgpu::util::DeviceExt;
 use wwo_map_lab::{
     formal_bootstrap::InitialWorld,
+    resource_geography::{Resource, ResourceType},
     resource_layers::contract::{MineralSiteStatus, ViewerScope},
 };
+
+pub(super) const HALITE: f32 = 16.;
+
+pub(super) fn working_year(r: &Resource, year: i32) -> bool {
+    (r.valid_from..r.valid_to).contains(&year)
+        && r.discovered_on.is_none_or(|y| y <= year)
+        && r.first_production_year.is_none_or(|y| y <= year)
+        && r.last_production_year.is_none_or(|y| y >= year)
+}
 
 pub(super) enum Site {
     Mill(&'static str),
     Mine { id: String, anchor: Geo },
+    Halite(&'static Resource),
 }
 
 // The original world-kit stays resident. Reinforce its subpixel members
@@ -83,7 +94,9 @@ impl Details {
 type Paint = [u8; 4];
 const IRON: Paint = [7, 10, 13, 255];
 const STEEL: Paint = [34, 44, 51, 255];
+const ZINC: Paint = [91, 111, 122, 255];
 const OCHRE: Paint = [88, 47, 14, 255];
+const LIGHT_OCHRE: Paint = [144, 84, 24, 255];
 const WOOD: Paint = [41, 21, 10, 255];
 const BRICK: Paint = [57, 19, 12, 255];
 const COAL: Paint = [2, 3, 4, 255];
@@ -119,10 +132,10 @@ impl Fittings<'_> {
 
     // Two exposed rings of a faceted pile, mantle or collar. Let the
     // original foot and cap close the profile where it meets the mesh.
-    fn mantle(&mut self, at: Vec3, base: (f32, f32), top: (f32, f32), color: Paint) {
-        let point = |j: usize, (y, r): (f32, f32)| {
+    fn mantle(&mut self, at: Vec3, base: (f32, f32, f32), top: (f32, f32, f32), color: Paint) {
+        let point = |j: usize, (y, rx, rz): (f32, f32, f32)| {
             let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
-            at + vec3(r * c, y, r * s)
+            at + vec3(rx * c, y, rz * s)
         };
         for j in 0..6 {
             self.face(point(j, base), point(j, top), point(j + 1, top), point(j + 1, base), color);
@@ -134,7 +147,7 @@ impl Fittings<'_> {
         // and axle stay visible through the open centre.
         for x in [-0.37, 1.27] {
             for s in [-1., 1.] {
-                self.beam(vec3(x, 1.06, -1. + 0.88 * s), vec3(x, 4.49, -1. + 0.23 * s), 0.38, IRON);
+                self.beam(vec3(x, 1.06, -1. + 0.88 * s), vec3(x, 4.49, -1. + 0.23 * s), 0.54, IRON);
             }
         }
         for x in [-0.35, 1.25] {
@@ -144,20 +157,23 @@ impl Fittings<'_> {
             };
             for j in 0..8 {
                 let edge = |dx, r| [rim(j, dx, r), rim(j + 1, dx, r)];
-                let [a, b] = edge(-0.22, 0.85);
-                let [c, d] = edge(0.22, 0.85);
-                let [e, f] = edge(-0.22, 0.50);
-                let [g, h] = edge(0.22, 0.50);
-                self.face(a, b, d, c, OCHRE);
-                self.face(a, e, f, b, STEEL);
-                self.face(c, d, h, g, STEEL);
+                let [a, b] = edge(-0.34, 0.85);
+                let [c, d] = edge(0.34, 0.85);
+                let [e, f] = edge(-0.34, 0.50);
+                let [g, h] = edge(0.34, 0.50);
+                // In three-quarter view the outer disc reads as a ring.
+                // Keep the edge of the groove steel and the throat dark.
+                self.face(a, b, d, c, ZINC);
+                self.face(a, e, f, b, LIGHT_OCHRE);
+                self.face(c, d, h, g, LIGHT_OCHRE);
                 self.face(e, g, h, f, IRON);
             }
         }
         for (x, z, r, h) in [(-0.76, 2.46, 1.33, 1.37), (1.94, 1.48, 1.21, 1.11)] {
             let at = vec3(x, 0., z);
-            self.mantle(at, (0.2 * h, 0.84 * r), (0.73 * h, 0.69 * r), COAL);
-            self.mantle(at, (0.73 * h, 0.69 * r), (0.97 * h, 0.03 * r), IRON);
+            let ring = |y: f32, k: f32| (y * h, k * r, k * r);
+            self.mantle(at, ring(0.2, 0.84), ring(0.73, 0.69), COAL);
+            self.mantle(at, ring(0.73, 0.69), ring(0.97, 0.03), IRON);
         }
     }
 
@@ -178,17 +194,29 @@ impl Fittings<'_> {
     }
 
     fn mill(&mut self) {
-        // Raised roof monitors over the three existing parallel bays.
-        for (x, paint) in [(-2.49, STEEL), (-0.60, IRON), (1.29, STEEL)] {
-            self.beam(vec3(x, 3.03, -1.18), vec3(x, 3.03, 2.55), 0.72, paint);
+        // Two pitches and a narrow ridge on each existing roof monitor.
+        // The underside is buried in the shed.
+        let run = vec3(0., 0., 3.73);
+        for x in [-2.49, -0.60, 1.29] {
+            let a = vec3(x - 0.78, 2.80, -1.18);
+            let b = vec3(x - 0.23, 3.59, -1.18);
+            let c = vec3(x + 0.23, 3.59, -1.18);
+            let d = vec3(x + 0.78, 2.80, -1.18);
+            self.face(a, a + run, b + run, b, STEEL);
+            self.face(b, b + run, c + run, c, ZINC);
+            self.face(c, c + run, d + run, d, IRON);
+            self.face(a, b, c, d, BRICK);
+            self.face(d + run, c + run, b + run, a + run, BRICK);
         }
-        // Widen the courses at both stack shoulders, below the actual
-        // chimney caps. Keep the original openings and unequal heights.
+        // Leave daylight between the two collars. Retain each cap's
+        // centre, the original rear course and the full brick shaft.
         for (x, h) in [(-1.85, 5.86), (0.1, 6.67)] {
             let at = vec3(x, 0., -2.73);
-            self.mantle(at, (1.4, 0.44), (h - 0.95, 0.59), BRICK);
-            self.mantle(at, (h - 0.95, 0.59), (h - 0.48, 0.61), OCHRE);
-            self.mantle(at, (h - 0.48, 0.61), (h - 0.12, 0.37), STEEL);
+            let shoulder = (h - 1.05, 0.59, 0.59);
+            let collar = (h - 0.48, 0.65, 0.61);
+            self.mantle(at, (1.4, 0.57, 0.44), shoulder, BRICK);
+            self.mantle(at, shoulder, collar, OCHRE);
+            self.mantle(at, collar, (h - 0.12, 0.37, 0.37), IRON);
         }
     }
 
@@ -199,21 +227,21 @@ impl Fittings<'_> {
             0.83 - 0.97030 * x + 0.24192 * z);
         for s in [-1., 1.] {
             let tip = boom(s * 0.13, 2.58, 3.19);
-            self.beam(boom(s * 0.54, 0.44, 0.29), tip, 0.38, OCHRE);
-            self.beam(boom(s * 0.54, 1.45, -0.92), tip, 0.17, IRON);
+            self.beam(boom(s * 0.54, 0.44, 0.29), tip, 0.49, LIGHT_OCHRE);
+            self.beam(boom(s * 0.54, 1.45, -0.92), tip, 0.29, IRON);
             for t in [-1., 1.] {
                 self.beam(vec3(1.05 + s * 0.94, 1., 0.83 + t * 0.86),
-                    vec3(1.05 + s * 0.59, 2.56, 0.83 + t * 0.6), 0.4, STEEL);
+                    vec3(1.05 + s * 0.59, 2.56, 0.83 + t * 0.6), 0.50, STEEL);
             }
         }
     }
 
     fn wharf(&mut self) {
         let tip = vec3(3.42, 3.40, 0.39);
-        self.beam(vec3(1.08, 0.71, -0.41), vec3(1.08, 3.59, -0.41), 0.42, WOOD);
-        self.beam(vec3(1.08, 2.55, -0.4), tip, 0.39, OCHRE);
-        self.beam(vec3(1.08, 3.51, -0.4), tip, 0.17, IRON);
-        self.beam(vec3(3.42, 1.44, 0.39), tip, 0.16, IRON);
+        self.beam(vec3(1.08, 0.71, -0.41), vec3(1.08, 3.59, -0.41), 0.56, WOOD);
+        self.beam(vec3(1.08, 2.55, -0.4), tip, 0.46, LIGHT_OCHRE);
+        self.beam(vec3(1.08, 3.51, -0.4), tip, 0.20, IRON);
+        self.beam(vec3(3.42, 1.44, 0.39), tip, 0.24, IRON);
     }
 }
 
@@ -239,6 +267,10 @@ pub(super) fn materials(catalog: &Catalog) -> BTreeMap<GpuMeshId, f32> {
             "village_med_ottoman" => 12.,
             "village_west_europe" => 13.,
             "village_industrial_farm" => 14.,
+            // Non-metropolitan landmarks carry no district swatch.
+            // This static finish has no worksite activity or site label.
+            "kyoto" => 15.,
+            _ if super::placement::LANDMARKS.iter().any(|&(_, key)| key == name) => 15.,
             _ => return None,
         };
         Some((asset.id, finish))
@@ -252,39 +284,50 @@ pub(super) struct Worksites {
     // may change without advancing the clock and are checked on every draw.
     minute: Option<(usize, i64)>,
     working: BTreeMap<String, Vec<(Geo, f32)>>,
+    active_salt: Vec<(String, Geo)>,
 }
 
 impl Worksites {
-    pub(super) fn activity(&mut self, index: usize, world: &InitialWorld, observer: bool) -> f32 {
-        let Some(site) = self.plots.get(&index) else { return 0.; };
+    // None suppresses a conditional model. Some(0) draws it without heat
+    // or a plume, including a publicly active shaft on the opening day.
+    pub(super) fn activity(&mut self, index: usize, world: &InitialWorld, observer: bool) -> Option<f32> {
+        let Some(site) = self.plots.get(&index) else { return Some(0.); };
         let clock = world.clock();
         let day = clock.current_day();
-        if day <= 0 || world.macro_economy().last_settlement_hour() != day * 24 {
-            return 0.;
+        if let Site::Halite(r) = site {
+            let year = i32::try_from(clock.current_date().year).ok()?;
+            if !working_year(r, year) { return None; }
+        } else if day <= 0 || world.macro_economy().last_settlement_hour() != day * 24 {
+            return Some(0.);
         }
-        match site {
-            Site::Mill(firm) => world.visible_mill_workload(firm, observer).unwrap_or(0.),
-            Site::Mine { id, anchor } => {
-                let key = (std::ptr::from_ref(world) as usize, clock.snapshot().total_minutes);
-                if self.minute != Some(key) {
-                    self.working.clear();
-                    for row in world.mineral_site_live_states(&ViewerScope::Public) {
-                        if row.discovered && matches!(row.status, MineralSiteStatus::Active)
-                            && row.last_extraction_day == Some(day)
-                            && row.extraction_today_milli.is_some_and(|amount| amount > 0)
-                        {
-                            self.working.entry(row.resource_id).or_default().push((
-                                row.anchor, (row.extraction_rate_bp as f32 / 10_000.).min(1.),
-                            ));
-                        }
+        let key = (std::ptr::from_ref(world) as usize, clock.snapshot().total_minutes);
+        if !matches!(site, Site::Mill(_)) && self.minute != Some(key) {
+            self.working.clear();
+            self.active_salt.clear();
+            for row in world.mineral_site_live_states(&ViewerScope::Public) {
+                if !row.discovered || !matches!(row.status, MineralSiteStatus::Active) { continue; }
+                if Some(row.commodity_id.as_str()) == ResourceType::Salt.commodity_id() {
+                    if row.working_capacity_milli > 0 && row.daily_limit_milli > 0 {
+                        self.active_salt.push((row.resource_id, row.anchor));
                     }
-                    self.minute = Some(key);
+                } else if row.last_extraction_day == Some(day)
+                    && row.extraction_today_milli.is_some_and(|amount| amount > 0)
+                {
+                    self.working.entry(row.resource_id).or_default().push((
+                        row.anchor, (row.extraction_rate_bp as f32 / 10_000.).min(1.),
+                    ));
                 }
-                // Calibrated district centres sometimes retain the directory
-                // id but have a different anchor. They cannot light this plot.
-                self.working.get(id).and_then(|sites| sites.iter()
-                    .find(|(p, _)| p == anchor).map(|(_, load)| *load)).unwrap_or(0.)
             }
+            self.minute = Some(key);
+        }
+        // Calibrated district centres sometimes retain the directory
+        // id but have a different anchor. They cannot light this plot.
+        match site {
+            Site::Halite(r) => self.active_salt.iter()
+                .any(|(id, p)| id == &r.resource_id && *p == r.geometry.anchor()).then_some(0.),
+            Site::Mine { id, anchor } => Some(self.working.get(id).and_then(|sites| sites.iter()
+                .find(|(p, _)| p == anchor).map(|(_, load)| *load)).unwrap_or(0.)),
+            Site::Mill(firm) => Some(world.visible_mill_workload(firm, observer).unwrap_or(0.)),
         }
     }
 }

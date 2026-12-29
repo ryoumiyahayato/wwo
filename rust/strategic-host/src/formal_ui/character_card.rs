@@ -59,8 +59,12 @@ impl Display<'_> {
         let tint = if crate::lobby::contains(bounds, self.cursor) { [255; 4] } else { [241,235,225,255] };
         self.skin.tinted_sprite(art, "portrait", bounds, tint);
         match sex {
-            Some(CohortSex::Male) => mirror_avatar::draw(solid, bounds, mirror_avatar::Preset::Man),
-            Some(CohortSex::Female) => mirror_avatar::draw(solid, bounds, mirror_avatar::Preset::Woman),
+            Some(CohortSex::Male) => {
+                mirror_avatar::draw(solid, bounds, mirror_avatar::Preset::Man, &character.profile)
+            }
+            Some(CohortSex::Female) => {
+                mirror_avatar::draw(solid, bounds, mirror_avatar::Preset::Woman, &character.profile)
+            }
             // Quick starts and old snapshots can lack a sex record. Show
             // anonymous mirror art without writing or guessing that record.
             None => mirror_avatar::draw_unrecorded(solid, bounds),

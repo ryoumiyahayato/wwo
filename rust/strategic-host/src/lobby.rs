@@ -677,6 +677,7 @@ impl Display<'_> {
             Page::Load=>{
                 let width=500.;let x=(w-width)*0.5;let y=(h-400.)*0.5;
                 formal_ui::panel(&mut panels,[x,y,width,400.],palette().face);
+                skin1900::heading(&mut panels,[x,y,width,400.],49.);
                 let back=[x+15.,y+13.,34.,30.];
                 skin1900::back(&mut panels,back,!busy);
                 if !busy {hits.push(Hit{area:back,action:action(Command::Page(Page::Home))});}
@@ -704,6 +705,7 @@ impl Display<'_> {
                 let p=palette();
                 let say=|zh,en|self.skin.choose(zh,en);
                 skin1900::panel(&mut panels,[x,y,540.,438.]);
+                skin1900::heading(&mut panels,[x,y,540.,438.],58.);
                 let back=[x+26.,y+20.,34.,30.];
                 skin1900::back(&mut panels,back,true);
                 hits.push(Hit{area:back,action:action(Command::Page(Page::Home))});
@@ -812,6 +814,7 @@ impl Display<'_> {
             }
         }
         formal_ui::panel(panels, layout.card, palette().face);
+        skin1900::heading(panels,layout.card,layout.summary[1]-y-3.);
         if let Some(slot) = self.flags {
             let flag_area = [x + 16., y + 14.5, 60., 30.];
             let fade = nav.previous_country.map_or(1., |(_, at)| (at.elapsed().as_secs_f32() / 0.3).clamp(0., 1.));
@@ -830,6 +833,7 @@ impl Display<'_> {
         let title = polity_label(polity, opening, self.skin.english());
         self.skin.person_name(text, title, 1, layout.title, palette().ivory, 0.92);
         let [left, top, width, height] = layout.summary;
+        panels.rect(left-2.,top-2.,width+4.,height+2.,skin1900::alpha(palette().shade,96));
         let lines = self.skin.wrapped_lines(opening_brief(polity), 0, width, 0.92);
         let visible = (height / 21.).floor() as usize;
         let offset = nav.profile_scroll.min(lines.len().saturating_sub(visible));

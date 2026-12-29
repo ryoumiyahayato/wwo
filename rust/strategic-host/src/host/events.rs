@@ -38,6 +38,34 @@ fn clock_failure(error: &io::Error) -> String {
 }
 
 impl Host {
+    pub(super) fn dispatch_wheel(&mut self,point:[f64;2],steps:f64) {
+        if self.hud.floating.moving() {return;}
+        if self.meeting_active() {return;}
+        if self.opening_transition_active() || self.loading() {return;}
+        self.country_click=None;
+        if let Some(view) = &mut self.battle_view {
+            if battle_view::battlefield_at(point, self.size) { view.zoom(steps); }
+            self.dirty = true; return;
+        }
+        if self.scroll_countries(point,steps) {return;}
+        if let Some((kind,_,_))=self.floating_at(point) {
+            use ui::floating::Kind;
+            match kind {
+                Kind::Dashboard=>{self.scroll_population_debug(point,steps);}
+                Kind::Desk(_) | Kind::Drawer | Kind::Event=>{self.scroll_gameplay(point,steps);}
+                Kind::Resources=>{self.scroll_resources(point,steps);}
+                Kind::Messages=>self.action(Action::Hud(HudCommand::MessageScroll(-(steps.signum() as i32)))),
+                Kind::International | Kind::Regional | Kind::Page(HudPage::Market | HudPage::Property | HudPage::Relations)=>
+                    self.action(Action::Hud(HudCommand::MarketScroll(-(steps.signum() as i32)*3))),
+                Kind::Page(HudPage::Travel) if self.hud.transport_lots_open=>
+                    self.action(Action::Hud(HudCommand::MarketScroll(-(steps.signum() as i32)*3))),
+                _=>(),
+            }
+        } else if !self.is_panel(point) {
+            self.last_camera_input=Some(Instant::now());self.zoom(point,steps);
+        }
+    }
+
     fn surface_suspended(&self) -> bool {
         self.surface_hidden || self.window.as_ref().is_some_and(|window|
             window.is_minimized() == Some(true) || window.is_visible() == Some(false))
@@ -1381,32 +1409,8 @@ impl ApplicationHandler<HostEvent> for Host {
                 } else if button==MouseButton::Left && !self.hud_clock_hit() {self.click(self.cursor);}
             }
             WindowEvent::MouseWheel{delta,..}=>{
-                if self.hud.floating.moving() {return;}
-                if self.meeting_active() {return;}
-                if self.opening_transition_active() || self.loading() {return;}
-                self.country_click=None;
                 let steps=match delta {MouseScrollDelta::LineDelta(_,y)=>f64::from(y),MouseScrollDelta::PixelDelta(p)=>p.y/96.};
-                if let Some(view) = &mut self.battle_view {
-                    if battle_view::battlefield_at(self.cursor, self.size) { view.zoom(steps); }
-                    self.dirty = true; return;
-                }
-                if self.scroll_countries(self.cursor,steps) {return;}
-                if let Some((kind,_,_))=self.floating_at(self.cursor) {
-                    use ui::floating::Kind;
-                    match kind {
-                        Kind::Dashboard=>{self.scroll_population_debug(self.cursor,steps);}
-                        Kind::Desk(_) | Kind::Drawer | Kind::Event=>{self.scroll_gameplay(self.cursor,steps);}
-                        Kind::Resources=>{self.scroll_resources(self.cursor,steps);}
-                        Kind::Messages=>self.action(Action::Hud(HudCommand::MessageScroll(-(steps.signum() as i32)))),
-                        Kind::International | Kind::Regional | Kind::Page(HudPage::Market | HudPage::Property | HudPage::Relations)=>
-                            self.action(Action::Hud(HudCommand::MarketScroll(-(steps.signum() as i32)*3))),
-                        Kind::Page(HudPage::Travel) if self.hud.transport_lots_open=>
-                            self.action(Action::Hud(HudCommand::MarketScroll(-(steps.signum() as i32)*3))),
-                        _=>(),
-                    }
-                } else if !self.is_panel(self.cursor) {
-                    self.last_camera_input=Some(Instant::now());self.zoom(self.cursor,steps);
-                }
+                self.dispatch_wheel(self.cursor,steps);
             }
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.search.is_some()
                 && self.keyboard_window()==Some(ui::floating::Kind::Search)=>self.type_map_search(&text),

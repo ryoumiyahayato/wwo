@@ -29,6 +29,9 @@ pub enum Drawer {
     Research,
     Diplomacy,
     Register,
+    // Navigation targets resolved by Desk::open, never active drawers.
+    RegisterItem(usize),
+    RegisterBack(usize),
     Events,
     Actions,
     Government,
@@ -36,6 +39,54 @@ pub enum Drawer {
     Finance,
     Telegraph,
     Crises,
+}
+
+pub(super) const REGISTER_ROW_HEIGHT: f32 = 36.;
+fn register_rows(height: f32) -> usize {
+    ((height-66.-51.)/REGISTER_ROW_HEIGHT).max(1.) as usize
+}
+
+enum RegisterEntry {
+    Child(Drawer),
+    Link(super::Page),
+}
+const REGISTER: &[(&str, RegisterEntry)] = &[
+    ("科技研发", RegisterEntry::Child(Drawer::Research)),
+    ("外交与条约", RegisterEntry::Child(Drawer::Diplomacy)),
+    ("人物档案", RegisterEntry::Link(super::Page::Character)),
+    ("组织与任职", RegisterEntry::Link(super::Page::Relations)),
+    ("赴任与通勤", RegisterEntry::Link(super::Page::Travel)),
+    ("历史事件日志", RegisterEntry::Child(Drawer::Events)),
+    ("财政与市场", RegisterEntry::Child(Drawer::Economy)),
+    ("个人行动", RegisterEntry::Child(Drawer::Actions)),
+    ("政务与继承", RegisterEntry::Child(Drawer::Government)),
+    ("陆海军指挥", RegisterEntry::Child(Drawer::Forces)),
+    ("银行与企业", RegisterEntry::Child(Drawer::Finance)),
+    ("世界电讯报", RegisterEntry::Child(Drawer::Telegraph)),
+    ("动态危机", RegisterEntry::Child(Drawer::Crises)),
+];
+
+// Only register captions and drawer headings pass through this lookup.
+fn register_caption(skin: &super::Skin, zh: &'static str) -> &'static str {
+    skin.choose(zh, match zh {
+        "政务簿" => "Government register",
+        "科技研发" => "Research",
+        "外交与条约" => "Diplomacy and treaties",
+        "人物档案" => "Character profile",
+        "组织与任职" => "Organizations and posts",
+        "赴任与通勤" => "Travel and commuting",
+        "历史事件日志" => "Historical event log",
+        "事件日志" => "Event log",
+        "财政与市场" => "Budget and markets",
+        "个人行动" => "Personal actions",
+        "政务与继承" => "Government and succession",
+        "陆海军指挥" => "Army and navy command",
+        "银行与企业" => "Banks and businesses",
+        "世界电讯报" => "World Telegraph",
+        "动态危机" => "Dynamic crises",
+        "动荡与危机" => "Unrest and crises",
+        _ => zh,
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -88,9 +139,12 @@ pub struct Desk {
     pub operations: operations::State,
     pub briefings: briefings::State,
     pub row_count: std::cell::Cell<usize>,
+    pub(super) forces_height: std::cell::Cell<Option<([u32; 2], f32)>>,
     pub leverage: Option<u64>,
     pub drawer: Drawer,
     pub offset: usize,
+    register_return: Option<(usize, usize)>, // visible start and selected item
+    register_capacity: std::cell::Cell<usize>,
     pub category: usize,
     pub research_orders: std::cell::RefCell<Vec<wwo_map_lab::formal_bootstrap::tech::ResearchOrder>>,
     pub region_orgs: std::cell::RefCell<Vec<String>>,
@@ -99,12 +153,42 @@ pub struct Desk {
     pub partner: Option<usize>,
     pub select_cession: bool,
     pub proposal: Option<(DiplomaticOrder, ProposalAssessment)>,
+    pub(crate) meeting_portraits: [Option<super::mirror_avatar::Likeness>; 2],
     pub deferred: BTreeSet<usize>,
     pub message: String,
 }
 
 impl Desk {
     pub fn open(&mut self, drawer: Drawer) {
+        // Only a register row arms the direct return arrow. The flag and
+        // shortcuts open the same drawers independently of this context.
+        let mut offset=0;
+        let drawer=match drawer {
+            Drawer::RegisterItem(i) => {
+                if self.drawer!=Drawer::Register {return;}
+                let Some((_, RegisterEntry::Child(target)))=REGISTER.get(i) else {return;};
+                self.register_return=Some((self.offset,i));
+                *target
+            }
+            Drawer::RegisterBack(rows) => {
+                if let Some((start,item))=self.register_return.take() {
+                    let rows=rows.max(1);
+                    // Keep a partial wheel scroll exactly. After a resize,
+                    // return to the page containing the original choice.
+                    offset=if self.register_capacity.get()==rows && start<=item && item-start<rows {
+                        start
+                    } else {
+                        item/rows*rows
+                    };
+                }
+                Drawer::Register
+            }
+            other => {
+                self.register_return=None;
+                other
+            }
+        };
+        self.forces_height.set(None);
         if self.drawer != drawer {
             self.commerce = commerce::State::default();
             while self.operations.dismiss() {}
@@ -115,7 +199,7 @@ impl Desk {
         self.region_mineral_ops.get_mut().clear();
         self.drawer = drawer;
         self.proposal = None;
-        self.offset = 0;
+        self.offset = offset;
         self.select_cession = false;
         self.message.clear();
     }
@@ -199,6 +283,8 @@ fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]
 enum Entry {
     RouteControls(Vec<(String, Action)>),
     DiplomaticRow(String, String, Option<Action>),
+    LedgerTitle(String),
+    LedgerRow(String, String, bool), // caption, localized value, market quote
     FinanceTabs(usize),
     Text(String, [u8; 4]),
     Headline(String, Action),
@@ -214,6 +300,8 @@ struct List {
     // Current zero-based page and count for the open destination directory only.
     destination_pages: Option<(usize, usize)>,
     entries: Vec<Entry>,
+    // Source row of each log record, including unresolved definitions.
+    event_starts: Vec<usize>,
     back: Option<Control>,
     // Display-only identifier for the selected, authorised fleet. Reused
     // when its home port has scrolled out of this list's current page.
@@ -314,7 +402,7 @@ impl Display<'_> {
         if desk.drawer == Drawer::Closed { return; }
         let mut list = List::default();
         let title = match desk.drawer {
-            Drawer::Closed => return,
+            Drawer::Closed | Drawer::RegisterItem(_) | Drawer::RegisterBack(_) => return,
             Drawer::Commerce => {
                 commerce::draw(&mut list, &desk.commerce, world);
                 self.skin.choose("商簿", "Trade ledger")
@@ -338,19 +426,13 @@ impl Display<'_> {
                 "外交与条约"
             }
             Drawer::Register => {
-                list.button("科技研发", Control::Open(Drawer::Research));
-                list.button("外交与条约", Control::Open(Drawer::Diplomacy));
-                list.link("人物档案", Command::Page(super::Page::Character));
-                list.link("组织与任职", Command::Page(super::Page::Relations));
-                list.link("赴任与通勤", Command::Page(super::Page::Travel));
-                list.button("历史事件日志", Control::Open(Drawer::Events));
-                list.button("财政与市场", Control::Open(Drawer::Economy));
-                list.button("个人行动", Control::Open(Drawer::Actions));
-                list.button("政务与继承", Control::Open(Drawer::Government));
-                list.button("陆海军指挥", Control::Open(Drawer::Forces));
-                list.button("银行与企业", Control::Open(Drawer::Finance));
-                list.button("世界电讯报", Control::Open(Drawer::Telegraph));
-                list.button("动态危机", Control::Open(Drawer::Crises));
+                for (i,(label,entry)) in REGISTER.iter().enumerate() {
+                    let label=register_caption(self.skin,label);
+                    match entry {
+                        RegisterEntry::Child(_) => list.button(label,Control::Open(Drawer::RegisterItem(i))),
+                        RegisterEntry::Link(page) => list.link(label,Command::Page(*page)),
+                    }
+                }
                 "政务簿"
             }
             Drawer::Events => {
@@ -375,6 +457,7 @@ impl Display<'_> {
                 "动荡与危机"
             }
         };
+        let title=register_caption(self.skin,title);
         self.desk_list(title, Some(&list), m, t, hits);
         *desk.published_list.borrow_mut() = Some((desk.drawer, title.to_owned(), list));
     }
@@ -457,8 +540,8 @@ impl Display<'_> {
                 m.line([x+w-19.,cy+s*4.], [x+w-15.,cy], 1.3, p.gold);
             }
         } else {
-            m.rect(x, y, w, h, p.accent);
-            m.rect(x, y, 3., h, p.gold);
+            // Use the theme's active finish without hover or a new hit target.
+            skin1900::button(m, area, true, true);
             super::diamond(m, [x+w-17.,cy], 3.8, p.gold);
         }
         let ink = if action.is_some() { p.gold } else { p.ivory };
@@ -496,28 +579,64 @@ impl Display<'_> {
     }
 
     fn desk_list(&self, title: &str, list: Option<&List>, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
-        let area @ [x, y, w, h] = self.hud.drawer_bounds(self.size);
         let desk=&self.hud.desk;
+        // Size ordinary force lists from the whole list, never the scrolled tail.
+        // Use the same wrapped rows for layout and painting.
+        // Confirmation sheets replace the tabs. Only recognise actual tab actions.
+        let has_force_tabs = |rows: &[Entry]| desk.drawer == Drawer::Forces
+            && rows.iter().take(3).any(|e| matches!(e,
+                Entry::Button(_, Action::Hud(Command::Gameplay(Control::Operations(
+                    operations::Control::Tab(operations::Panel::Forces, _)))))));
+        let mut force_rows = Vec::new();
+        desk.forces_height.set(None);
+        let ordinary=drawer_rect(self.size)[3];
+        let fleet_limit=if desk.drawer==Drawer::Forces && desk.message.is_empty()
+            && list.is_some_and(|list|list.fleet_heading.is_some()) {
+            // Only a complete fleet detail can borrow the space above the controls.
+            (self.size[1] as f32-2.*96.).max(ordinary)
+        } else {ordinary};
+        if let Some(list) = list.filter(|list| has_force_tabs(&list.entries)
+            && list.route_summary.is_empty() && list.destination_pages.is_none()
+            && (list.entries.len() as f32 * 24. + 117. < ordinary
+                || (fleet_limit>ordinary && list.entries.len() as f32 * 24. + 117. <= fleet_limit))
+            && list.entries.iter().all(|row| matches!(row, Entry::Text(..) | Entry::Button(..))
+                || (list.fleet_heading.is_some() && matches!(row, Entry::Progress(..))))) {
+            let width = drawer_rect(self.size)[2] - 44.;
+            let mut needed = 66. + if desk.message.is_empty() { 51. } else { 94. };
+            for row in &list.entries {
+                match row {
+                    Entry::Text(s, color) => {
+                        for line in self.skin.wrapped_lines(s, 0, width, 1.) {
+                            force_rows.push(Entry::Text(line, *color));
+                            needed += 24.;
+                        }
+                    }
+                    _ => {
+                        // Fleet progress bars use the same 34 px stride as buttons.
+                        force_rows.push(row.clone());
+                        needed += 34.;
+                    }
+                }
+            }
+            if !force_rows.is_empty() {
+                let height=if needed<=fleet_limit {needed} else {ordinary};
+                desk.forces_height.set(Some((self.size, height)));
+            }
+        }
+        let area @ [x, y, w, h] = self.hud.drawer_bounds(self.size);
         let p=palette();
         let register=desk.drawer==Drawer::Register;
+        let events=desk.drawer==Drawer::Events;
+        if register {desk.register_capacity.set(register_rows(h));}
         let margin=if register {w*0.09} else {22.};
         let left=x+margin;
         let width=w-2.*margin;
         hits.push(Hit { area, action: Action::Floating(self.hud.drawer_kind()) });
         skin1900::panel(m,area);
-        if let Some((number,port)) = list.filter(|_|desk.drawer==Drawer::Forces)
-            .and_then(|rows|rows.fleet_heading.as_ref()) {
-            let caption = if desk.offset > 3 {
-                format!("舰队 {number} · 母港{port}")
-            } else {
-                format!("{title} · 舰队 {number}")
-            };
-            let span=(w-106.).max(1.);
-            let width=self.skin.width(&caption,1);
-            let scale=(span/(width+1.)).min(1.);
-            self.skin.text_scaled(t,&caption,1,
-                [x+(w-width*scale)*0.5,y+21.+11.*(1.-scale),span],p.ivory,scale,false);
-        } else {
+        skin1900::heading(m,area,56.);
+        let fleet = list.filter(|_|desk.drawer==Drawer::Forces)
+            .and_then(|rows|rows.fleet_heading.as_ref());
+        if fleet.is_none() && (!events || list.is_none()) {
             self.center(t,title,1,[x+w*0.5,y+21.],w-114.,p.ivory);
         }
         // Keep the control inside the strip excluded from dragging by ui::floating.
@@ -540,7 +659,8 @@ impl Display<'_> {
         } else {40.};
         let bottom=y+h-if msg.is_empty(){51.}else{54.+message_height};
         // Keep the current route in view while the player pages through controls.
-        let mut entries=Vec::new();
+        let unwrapped = if force_rows.is_empty() { list.entries.as_slice() } else { &[] };
+        let mut entries=force_rows;
         let mut list_top = y + 66.;
         let nav_height = if list.destination_pages.is_some() { 34. } else { 0. };
         let line_height = ((bottom - list_top - nav_height - 38.) / list.route_summary.len().max(1) as f32).min(23.);
@@ -570,7 +690,24 @@ impl Display<'_> {
             }
             list_top += nav_height;
         }
-        for row in list.entries.iter().cloned() {
+        // Keep the government columns or the treasury owner on every page.
+        // Keep it out of the wheel count, page offsets and scrollbar extent.
+        let (column_key,unwrapped)=match unwrapped.split_first() {
+            Some((key @ Entry::DiplomaticRow(_,_,None),rows)) if desk.drawer==Drawer::Diplomacy =>
+                (Some(key),rows),
+            Some((key @ Entry::LedgerTitle(_),rows)) if desk.drawer==Drawer::Economy =>
+                (Some(key),rows),
+            _ => (None,unwrapped),
+        };
+        let key_height=if column_key.is_some() {24.} else {0.};
+        list_top+=key_height;
+        let mut event_rows=Vec::new();
+        let mut starts=list.event_starts.iter().copied().peekable();
+        for (source,row) in unwrapped.iter().cloned().enumerate() {
+            if events && starts.peek()==Some(&source) {
+                event_rows.push(entries.len());
+                starts.next();
+            }
             match row {
                 Entry::Text(s,color) => {
                     for line in self.skin.wrapped_lines(&s,0,width,1.) {
@@ -587,37 +724,164 @@ impl Display<'_> {
             }
         }
         desk.row_count.set(entries.len());
-        // A confirmation sheet replaces the tabs. Recognise the actual
-        // controls, so no order or message can be styled as a page switch.
-        let force_tabs = desk.drawer == Drawer::Forces && entries.iter().take(3).any(|e|
-            matches!(e, Entry::Button(_, Action::Hud(Command::Gameplay(Control::Operations(
-                operations::Control::Tab(operations::Panel::Forces, _)))))));
-        let offset=desk.offset.min(entries.len().saturating_sub(1));
-        let mut yy=list_top;
-        let mut end=offset;
-        for entry in &entries[offset..] {
-            let height=match entry {
-                Entry::Text(_,_) | Entry::Headline(_,_) | Entry::DiplomaticRow(_,_,None)=>24.,
+        let force_tabs = has_force_tabs(&entries);
+        let row_height=|entry: &Entry| -> f32 {
+            match entry {
+                Entry::Text(_,_) | Entry::Headline(_,_) | Entry::DiplomaticRow(_,_,None)
+                    | Entry::LedgerTitle(_)=>24.,
+                Entry::LedgerRow(label,value,_) =>
+                    if self.skin.width(label,0)+self.skin.width(value,0)+30.>width {46.} else {24.},
                 Entry::Person(name,_)=>if self.skin.width(name,0)<=width-1. {24.} else {44.},
-                Entry::Button(_,_) if register=>36.,
+                Entry::Button(_,_) if register=>REGISTER_ROW_HEIGHT,
                 _ if receipt && !list.route_summary.is_empty() && h < 410. => 32.,
                 _=>34.,
+            }
+        };
+        // Pack whole wrapped rows backwards, using the same height as painting.
+        let page_before=|end: usize| {
+            let mut room=bottom-list_top;
+            let mut start=end;
+            while start>0 {
+                let height=row_height(&entries[start-1]);
+                if height>room {break;}
+                room-=height;
+                start-=1;
+            }
+            start
+        };
+        let fleet_detail=fleet.is_some() && force_tabs && list.route_summary.is_empty()
+            && list.destination_pages.is_none();
+        let last_start=if fleet_detail {page_before(entries.len())} else {entries.len()};
+        let offset=desk.offset.min(entries.len().saturating_sub(1)).min(last_start);
+        let mut event_previous=0;
+        let mut event_context=None;
+        let mut limit=entries.len();
+        if events {
+            // One forward pass defines both button directions. A wheel offset
+            // can begin inside any record, so measure its suffix independently.
+            if event_rows.is_empty() {event_rows.push(0);}
+            event_rows.push(entries.len());
+            let room=bottom-list_top;
+            let mut used=0.;
+            let mut start=0;
+            'records: for (record,pair) in event_rows.windows(2).enumerate() {
+                let (first,last)=(pair[0],pair[1]);
+                // A wheel scroll or a long entry can start inside a record.
+                // Repeat only its actual, unwrapped heading in the title strip.
+                if first<offset && offset<last {
+                    if let Some(Entry::Text(heading,ink))=list.event_starts.get(record)
+                        .and_then(|&source|list.entries.get(source)) {
+                        if *ink==p.gold {event_context=Some(heading);}
+                    }
+                }
+                let height=entries[first..last].iter().map(&row_height).sum::<f32>();
+                for i in first..last {
+                    if i==offset && start!=offset {
+                        event_previous=start;
+                        start=offset;
+                        used=0.;
+                    }
+                    let stride=row_height(&entries[i]);
+                    // Even an oversized record should start on a fresh page.
+                    let need=if i==first {height.min(room)} else {stride};
+                    if i>start && used+need>room {
+                        if i>offset {
+                            limit=i;
+                            break 'records;
+                        }
+                        event_previous=start;
+                        start=i;
+                        used=0.;
+                    }
+                    used+=stride;
+                }
+            }
+            let top=if event_context.is_some() {6.} else {21.};
+            self.center(t,title,1,[x+w*0.5,y+top],w-114.,p.ivory);
+            if let Some(heading)=event_context {
+                self.skin.tab_label(t,heading,[x+57.,y+31.,w-114.,21.],p.gold);
+            }
+        }
+        if let Some((number,port)) = fleet {
+            let fleet_label=self.skin.choose("舰队","Fleet");
+            let caption = if offset > 3 {
+                let home=self.skin.choose("母港","Home port");
+                format!("{fleet_label} {number} · {home} {port}")
+            } else {
+                format!("{title} · {fleet_label} {number}")
             };
+            let span=(w-106.).max(1.);
+            let run=self.skin.width(&caption,1);
+            let scale=(span/(run+1.)).min(1.);
+            self.skin.text_scaled(t,&caption,1,
+                [x+(w-run*scale)*0.5,y+21.+11.*(1.-scale),span],p.ivory,scale,false);
+        }
+        let mut yy=list_top-key_height;
+        let mut end=offset;
+        for entry in column_key.into_iter().chain(&entries[offset..limit]) {
+            let height=row_height(entry);
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
             match entry {
+                Entry::LedgerTitle(name) => {
+                    let continuation=yy<list_top && matches!(entries.get(offset),Some(Entry::LedgerRow(_,_,true)));
+                    let caption=if continuation {
+                        format!("{name} · {}",self.skin.choose("国内市场报价","Domestic market quotes"))
+                    } else {name.clone()};
+                    m.rect(left,yy,width,23.,skin1900::alpha(p.shade,180));
+                    m.rect(left,yy+22.,width,1.,p.edge);
+                    let span=width-14.;
+                    let scale=(span/(self.skin.width(&caption,0)+1.)).min(1.);
+                    self.skin.text_scaled(t,&caption,0,[left+7.,yy+11.-10.*scale,span],p.gold,scale,false);
+                }
+                Entry::LedgerRow(label,value,quote) => {
+                    let split=height>24.;
+                    let span=width-14.;
+                    let fill=if !*quote {skin1900::alpha(p.raised,105)}
+                        else if end%2==0 {skin1900::alpha(p.shade,110)}
+                        else {skin1900::alpha(p.raised,45)};
+                    m.rect(left,yy,width,height-1.,fill);
+                    for (text,right,ink) in [(label,false,p.ivory),(value,true,if *quote {p.ivory} else {p.gold})] {
+                        let scale=(span/(self.skin.width(text,0)+1.)).min(1.);
+                        let anchor=if right {left+width-7.} else {left+7.};
+                        let cy=yy+if split && right {34.} else {12.};
+                        self.skin.text_scaled(t,text,0,[anchor,cy-10.*scale,span],ink,scale,right);
+                    }
+                }
                 Entry::DiplomaticRow(name, score, action) => {
+                    // Use only the published signed score. Conflict text belongs to the name column.
+                    let value = if action.is_some() { score.parse::<i16>().ok() } else { None };
+                    let score_ink = match value {
+                        Some(n) if n > 0 => p.success,
+                        Some(n) if n < 0 => p.danger,
+                        Some(_) => skin1900::alpha(p.muted, 224),
+                        None => p.gold,
+                    };
                     if let Some(action) = action {
-                        self.button_face(m, a, false, true);
+                        let hover = crate::lobby::contains(a,self.cursor);
+                        let fill = if hover { p.raised } else if end % 2 == 0 {
+                            skin1900::alpha(p.raised,90)
+                        } else { skin1900::alpha(p.shade,148) };
+                        m.rect(left,yy,width,29.,fill);
+                        m.rect(left,yy+28.,width,1.,skin1900::alpha(p.line,142));
+                        if value.is_some_and(|n| n != 0) {
+                            m.rect(left+width-80.,yy+7.,2.,15.,score_ink);
+                        } else {
+                            m.rect(left+width-80.,yy+4.,1.,21.,skin1900::alpha(p.line,175));
+                        }
+                        if hover {m.rect(left,yy,3.,29.,p.gold);}
                         hits.push(Hit { area: a, action: *action });
+                    } else {
+                        m.rect(left,yy,width,22.,skin1900::alpha(p.shade,175));
+                        m.rect(left,yy+21.,width,1.,p.edge);
                     }
                     let ink = if action.is_some() { p.ivory } else { p.gold };
                     let cy = yy + if action.is_some() { 14.5 } else { 10. };
                     let score_width = 66.;
-                    let span = width - score_width - 22.;
+                    let span = width - score_width - 29.;
                     let scale = (span / (self.skin.width(name, 0) + 1.)).min(1.);
                     self.skin.text_scaled(t, name, 0, [left+9., cy-10.*scale, span], ink, scale, false);
-                    self.skin.text_scaled(t, score, 0, [left+width-9., cy-10., score_width], p.gold, 1., true);
+                    self.skin.text_scaled(t, score, 0, [left+width-9., cy-10., score_width], score_ink, 1., true);
                 }
                 Entry::RouteControls(buttons) => {
                     let stride = (width + 6.) / buttons.len() as f32;
@@ -651,7 +915,17 @@ impl Display<'_> {
                     }
                     self.skin.text(t,s,0,[left,yy],width+1.,*c);
                 }
-                Entry::Text(s,c) if matches!(desk.drawer,Drawer::Events | Drawer::Telegraph)=>
+                Entry::Text(s,c) if events => {
+                    if *c==p.gold {
+                        // Headings retain their full text width and original stride.
+                        if end>offset && event_rows.binary_search(&end).is_ok() {
+                            m.rect(left,yy-2.,width,1.,p.line);
+                        }
+                        m.rect(left-7.,yy+3.,2.,15.,p.gold);
+                    }
+                    self.skin.text_raw(t,s,0,[left,yy],width+1.,*c);
+                }
+                Entry::Text(s,c) if desk.drawer==Drawer::Telegraph=>
                     self.skin.text_raw(t,s,0,[left,yy],width+1.,*c),
                 Entry::Text(s,c)=>self.skin.text(t,s,0,[left,yy],width+1.,*c),
                 Entry::Headline(line,action)=>{
@@ -683,8 +957,11 @@ impl Display<'_> {
                     m.rect(left,yy+23.,width*frac.clamp(0.,1.),4.,p.gold);
                 }
             }
+            if column_key.is_none() || !(matches!(entry,Entry::DiplomaticRow(_,_,None))
+                || (yy<list_top && matches!(entry,Entry::LedgerTitle(_)))) {
+                end+=1;
+            }
             yy+=height;
-            end+=1;
         }
         if diplomatic || receipt {
             // Keep the recorded outcome beside the controls even on a tall drawer.
@@ -698,23 +975,82 @@ impl Display<'_> {
         }
         let footer=y+h-44.;
         if !matches!(desk.drawer,Drawer::Register|Drawer::Region(_)) {
-            let parent=list.back.unwrap_or(Control::Open(Drawer::Register));
+            let parent=list.back.unwrap_or_else(|| {
+                if desk.register_return.is_some() {
+                    let height=self.hud.register_bounds(self.size)[3];
+                    Control::Open(Drawer::RegisterBack(register_rows(height)))
+                } else {
+                    Control::Open(Drawer::Register)
+                }
+            });
             back_button(m,hits,[left,footer,36.,27.],act(parent));
         }
-        if offset>0 || end<entries.len() {
-            let part=((width-51.)*0.5).min(86.);
+        if events && end>offset {
+            // Use the margins of the existing title strip, clear of its close button.
+            let side=(w-self.skin.width(title,1).min(w-114.))*0.5-8.;
+            let cue_y=if event_context.is_some() {9.} else {24.};
+            for (index,caption,anchor,span,right) in [
+                (offset,self.skin.choose("接上页","Cont."),x+16.,side-16.,false),
+                (end,self.skin.choose("下页续","More"),x+w-58.,side-58.,true),
+            ] {
+                if span>0. && event_rows.binary_search(&index).is_err() {
+                    let scale=(span/(self.skin.width(caption,0)+1.)).min(1.);
+                    self.skin.text_scaled(t,caption,0,[anchor,y+cue_y+10.*(1.-scale),span],p.muted,scale,right);
+                }
+            }
+        }
+        let paged=offset>0 || end<entries.len();
+        let part=((width-51.)*0.5).min(86.);
+        if (register || events) && end>offset {
+            let start=left+if register {0.} else {42.};
+            let span=left+width-start-if paged {2.*part+12.} else {0.};
+            if span>0. {
+                // Count painted rows, including wrapped lines and pending choices.
+                let range=if offset+1==end {end.to_string()} else {format!("{}–{end}",offset+1)};
+                let label=|rows:&str|if self.skin.english() {format!("Rows {rows}")} else {format!("{rows} 行")};
+                let mut caption=label(&format!("{range} / {}",entries.len()));
+                if self.skin.width(&caption,0)*0.78>span {caption=label(&range);}
+                let scale=(span/(self.skin.width(&caption,0)+1.)).min(1.);
+                self.skin.text_scaled(t,&caption,0,[start,footer+4.+10.*(1.-scale),span],p.muted,scale,false);
+            }
+        }
+        if paged {
             // Scrolling a screen of destinations leaves the directory page unchanged.
             let directory = desk.drawer == Drawer::Commerce && entries.iter().any(|e|
                 matches!(e, Entry::Button(_, Action::Hud(Command::Gameplay(
                     Control::Commerce(commerce::Order::Destination(_)))))));
-            let prev = if directory { self.skin.choose("上一屏","Scroll up") } else { self.skin.choose("上一页","Previous") };
-            let next_screen = if directory { self.skin.choose("下一屏","Scroll down") } else { self.skin.choose("下一页","Next") };
+            let prev = if directory || fleet_detail { self.skin.choose("上一屏","Scroll up") } else { self.skin.choose("上一页","Previous") };
+            let next_screen = if directory || fleet_detail { self.skin.choose("下一屏","Scroll down") } else { self.skin.choose("下一页","Next") };
+            if fleet_detail && end>offset {
+                let span=width-2.*part-58.;
+                let range=format!("{}–{} / {}",offset+1,end,entries.len());
+                let label=if self.skin.english() {format!("Rows {range}")} else {format!("{range} 行")};
+                let caption=if self.skin.width(&label,0)+2.<=span {&label} else {&range};
+                let run=self.skin.width(caption,0);
+                if run+2.<=span {
+                    self.skin.text(t,caption,0,[(left+44.+(span-run)*0.5).round(),footer+4.],run+2.,p.muted);
+                }
+            }
+            let previous=if events {event_previous}
+            else if register || fleet_detail || column_key.is_some() {page_before(offset)}
+            else {offset.saturating_sub((end-offset).max(1))};
             for (i,(label,next,enabled)) in [
-                (prev,offset.saturating_sub((end-offset).max(1)),offset>0),
-                (next_screen,end,end<entries.len()),
+                (prev,previous,offset>0),
+                (next_screen,end.min(last_start),end<entries.len()),
             ].into_iter().enumerate() {
                 let xpos=left+width-part-(1-i) as f32*(part+6.);
-                self.row(m,t,hits,[xpos,footer,part,27.],label,enabled.then_some(act(Control::Scroll(next))),false);
+                let fleet_scroll=fleet_detail && self.skin.english();
+                self.row(m,t,hits,[xpos,footer,part,27.],if fleet_scroll {""} else {label},
+                    enabled.then_some(act(Control::Scroll(next))),false);
+                if fleet_scroll {
+                    // Keep both directions legible inside the original scrolling controls.
+                    let span=part-10.;
+                    let run=self.skin.width(label,0);
+                    let scale=(span/(run+1.)).min(1.);
+                    self.skin.text_scaled(t,label,0,
+                        [xpos+(part-run*scale)*0.5,footer+(27.-21.*scale)*0.5,span],
+                        if enabled {p.ivory} else {p.muted},scale,false);
+                }
             }
             if let Some((track,thumb))=super::drawer_scrollbar([x,list_top+1.,w,bottom-list_top-1.],end-offset,entries.len(),offset) {
                 m.rect(track[0],track[1],1.,track[3],p.line);

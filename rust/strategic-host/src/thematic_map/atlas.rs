@@ -12,7 +12,7 @@ use wwo_map_lab::{
     thematic_overlays::ThematicSnapshot,
 };
 
-pub(crate) const UNKNOWN: [u8; 4] = [102, 107, 111, 210];
+pub(crate) const UNKNOWN: [u8; 4] = [100, 107, 116, 231];
 pub(crate) const FILTERED: [u8; 4] = [50, 57, 80, 244];
 pub(crate) const MISSING_FILTERED: [u8; 4] = [157, 158, 156, 240];
 const LOW_HIGH: [[u8; 3]; 5] = [
@@ -40,6 +40,7 @@ pub(crate) struct Reading {
     pub value: String,
     pub note: String,
     pub band: usize,
+    shade: Option<[u8; 4]>,
 }
 
 pub(crate) struct Sheet {
@@ -51,6 +52,7 @@ pub(crate) struct Sheet {
     pub mapped: usize,
     pub rows: Vec<Option<Reading>>,
     pub range: Option<String>,
+    pub within_band: bool,
     pub missing: usize,
     pub unavailable: &'static str,
 }
@@ -99,12 +101,39 @@ impl Observation {
 
 fn ink([r, g, b]: [u8; 3]) -> [u8; 4] { [r, g, b, 249] }
 
+// Both the legend and district fills interpolate between the same tint and
+// shade of the original band. Alpha and the band used for filtering stay fixed.
+pub(crate) fn band_shade([r,g,b,a]: [u8; 4], fraction: f64) -> [u8; 4] {
+    let t = fraction.clamp(0., 1.);
+    let channel = |v: u8| {
+        let v = f64::from(v);
+        let light = v + (255. - v) * 0.36;
+        let dark = v * 0.68;
+        (light + (dark - light) * t).round() as u8
+    };
+    [channel(r), channel(g), channel(b), a]
+}
+
 fn sequence(topic: Topic) -> [[u8; 3]; 5] {
     use Topic::*;
     match topic {
         Relations => DIPLOMACY,
-        Soil | Forest | Fields | Pasture | Grass => [
-            [230, 202, 155], [209, 191, 115], [166, 179, 99], [93, 147, 92], [49, 100, 74]],
+        Rain => [
+            [242, 214, 155], [192, 199, 142], [108, 185, 164], [44, 149, 171], [32, 99, 160]],
+        Frozen => [
+            [226, 210, 185], [158, 202, 226], [98, 161, 211], [83, 110, 189], [77, 57, 145]],
+        Residents | Urban | UrbanShare => [
+            [250, 222, 187], [241, 179, 119], [226, 127, 78], [190, 76, 53], [127, 42, 38]],
+        Soil => [
+            [239, 204, 181], [211, 164, 134], [176, 125, 97], [139, 88, 68], [99, 58, 48]],
+        Forest => [
+            [175, 222, 210], [121, 195, 177], [73, 163, 143], [40, 131, 115], [24, 98, 83]],
+        Fields => [
+            [248, 221, 150], [234, 187, 100], [213, 149, 65], [180, 110, 45], [137, 76, 34]],
+        Pasture => [
+            [193, 224, 161], [151, 199, 116], [105, 168, 81], [69, 136, 64], [42, 100, 54]],
+        Grass => [
+            [232, 228, 143], [204, 197, 94], [168, 164, 64], [132, 132, 45], [95, 102, 36]],
         Elevation => [[143, 178, 131], [191, 187, 121], [201, 150, 91], [155, 101, 77], [235, 218, 206]],
         Shortage | Fatigue | Draft | Antiwar | Desert | Slope => PRESSURE,
         _ => LOW_HIGH,
@@ -137,6 +166,14 @@ fn category_color(topic: Topic, label: &str, index: usize) -> [u8; 4] {
         (Climate, "温带" | "Temperate") => [176, 191, 120],
         (Climate, "大陆性" | "Continental") => [87, 137, 183],
         (Climate, "极地" | "Polar") => [212, 228, 226],
+        (Phase, "播种" | "Sowing") => [155, 100, 66],
+        (Phase, "生长" | "Growing") => [74, 154, 80],
+        (Phase, "收获" | "Harvest") => [236, 192, 76],
+        (Phase, "休耕" | "Dormant") => [201, 183, 149],
+        (Shock, "干旱" | "Drought") => [215, 126, 52],
+        (Shock, "洪灾" | "Flood") => [57, 104, 182],
+        (Shock, "霜冻" | "Frost") => [168, 225, 243],
+        (Shock, "季风偏弱" | "Weak monsoon") => [167, 123, 173],
         (Shock, "无灾害" | "None") | (Health, "无公告" | "No notice")
         | (Occupied, "未占领" | "Unoccupied") | (WarStatus, "未交战" | "At peace") => PRESSURE[0],
         (Treaties | WarStatus, "交战" | "War") | (Health, "卫生公告生效" | "Under notice")
@@ -146,6 +183,12 @@ fn category_color(topic: Topic, label: &str, index: usize) -> [u8; 4] {
         _ => {
             // Vary value after each turn of the hue set. The picker also isolates
             // a named class so the player need not distinguish every polity by hue.
+            // The two fixed language swatches must never be assigned again by
+            // the generic cycle. Keep the assignment independent of legend order.
+            let index = if topic == Language {
+                let slot = index % (CLASSES.len() * 4 - 2);
+                if slot == 0 { 0 } else { slot + 2 }
+            } else { index };
             let base = CLASSES[index % CLASSES.len()];
             let factor = [1., 0.76, 1.16, 0.9][(index / CLASSES.len()) % 4];
             base.map(|c| (f32::from(c) * factor).round() as u8)
@@ -210,6 +253,7 @@ impl Sheet {
             Operating | Turnover | Nutrition | Needs | Health if world.clock().current_day()==0 =>
                 ("尚未日结 · 暂无当日记录","No daily record before first close"),
             Operating => ("没有当日班次记录","No current shift report"),
+            Occupied => ("占领状态未知","Occupation status unknown"),
             Fatigue | Draft | Antiwar => ("暂无政区战争影响记录","No district war effects recorded"),
             Health => ("缺少当日市政卫生记录","No current municipal record"),
             Nutrition | Needs => ("缺少有效的住户日结记录","No current household close"),
@@ -226,7 +270,7 @@ impl Sheet {
         },english);
         Self {
             topic, date, reference: None, bands, rows: (0..size).map(|_| None).collect(),
-            range: None, missing: 0, mapped: 0, charted: Vec::new(), unavailable,
+            range: None, within_band: false, missing: 0, mapped: 0, charted: Vec::new(), unavailable,
         }
     }
 
@@ -244,6 +288,7 @@ impl Sheet {
         let mut groups = BTreeMap::new();
         let mut min = f64::INFINITY;
         let mut max = f64::NEG_INFINITY;
+        let mut numbers = Vec::new();
         let mut charted = std::collections::BTreeSet::new();
         for area in &map.admin {
             let Some(id) = area.admin_id else { continue; };
@@ -256,7 +301,11 @@ impl Sheet {
             };
             let (band, value) = match (obs.measure, topic.scale()) {
                 (Measure::Number(n), Scale::Number(breaks, unit)) => {
-                    if mapped { min = min.min(n); max = max.max(n); }
+                    if mapped {
+                        min = min.min(n);
+                        max = max.max(n);
+                        numbers.push((id.index(), n));
+                    }
                     let unit = tr(unit, english);
                     (breaks.partition_point(|&b| n >= b), format!("{}{unit}", reading_number(n, unit)))
                 }
@@ -275,13 +324,30 @@ impl Sheet {
                 }
             };
             if mapped { charted.insert(band); }
-            *slot = Some(Reading { band, value, note: obs.note });
+            *slot = Some(Reading { band, value, note: obs.note, shade: None });
         }
         if let Scale::Number(_, unit) = topic.scale() {
             if min.is_finite() {
                 let unit = tr(unit, english);
-                sheet.range = Some(if min==max {format!("{}{unit}",reading_number(min,unit))}
-                    else {format!("{} – {}{unit}", reading_number(min,unit), reading_number(max,unit))});
+                let low = reading_number(min, unit);
+                let high = reading_number(max, unit);
+                sheet.range = Some(if min==max {format!("{low}{unit}")}
+                    else {format!("{low} – {high}{unit}")});
+                // Integer and decimal formatting can express the same endpoint
+                // differently (e.g. 1 versus 1.00). Keep those sheets flat.
+                let visible_value = |s: &str| s.replace(',', "").parse::<f64>().ok();
+                let distinct = low != high && match (visible_value(&low), visible_value(&high)) {
+                    (Some(lo), Some(hi)) => lo < hi,
+                    _ => true,
+                };
+                if charted.len()==1 && min < max && distinct {
+                    sheet.within_band = true;
+                    for (index, n) in numbers {
+                        if let Some(row) = &mut sheet.rows[index] {
+                            row.shade = Some(band_shade(sheet.bands[row.band].color, (n-min)/(max-min)));
+                        }
+                    }
+                }
             }
             if min==max && charted.len()==1 {
                 if let Some(&i)=charted.first() {
@@ -297,13 +363,17 @@ impl Sheet {
         self.rows.get(id.index())?.as_ref()
     }
 
+    pub(crate) fn reading_color(&self, reading: &Reading) -> [u8; 4] {
+        reading.shade.unwrap_or(self.bands[reading.band].color)
+    }
+
     pub(super) fn paint(&self, bytes: &mut [u8], isolate: Option<usize>) {
         use super::{paint_row, ADMIN_PALETTE_ROW_BYTES, LEGACY_PALETTE_BYTES};
         let table = bytes[LEGACY_PALETTE_BYTES..].chunks_exact_mut(ADMIN_PALETTE_ROW_BYTES);
         for (row, observation) in table.zip(&self.rows).skip(1) {
             let color = match observation {
                 Some(r) if isolate.is_some_and(|i| r.band != i) => FILTERED,
-                Some(r) => self.bands[r.band].color,
+                Some(r) => self.reading_color(r),
                 None if isolate.is_some() => MISSING_FILTERED,
                 None => UNKNOWN,
             };

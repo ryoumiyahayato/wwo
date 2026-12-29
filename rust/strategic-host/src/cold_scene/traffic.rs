@@ -6,6 +6,10 @@ use wwo_map_lab::transport::TransportMode;
 
 pub(crate) const MAX_MPP: f64 = placement::MAX_MPP;
 const SEA_SCALE: f64 = 3.5;
+// Live hull tint in instances.wgsl. Consignment models bypass visit_span.
+const SERVICE_HULL: u32 = 2;
+const SERVICE_LINER: u32 = 4;
+const LINER_WAKE: u32 = 5;
 const TRAIN_SCALE: f64 = 8.;
 
 #[derive(Deserialize)]
@@ -466,7 +470,7 @@ impl Consist {
                     scale: SEA_SCALE,
                     lift: 0.,
                     roof: 1.,
-                    pigment: 0,
+                    pigment: SERVICE_HULL,
                     limit_mpp: MAX_MPP,
                 };
                 emit(ship);
@@ -475,6 +479,7 @@ impl Consist {
                     up: (pivot + forward * (stern * SEA_SCALE / EARTH)).normalize(),
                     scale: wake_scale * SEA_SCALE,
                     lift,
+                    pigment: 0,
                     ..ship
                 });
             }
@@ -515,7 +520,7 @@ struct Actor {
     active: usize,
     carrying_freight: bool,
 }
-pub(super) struct Traffic(Vec<Actor>, f64, Consist);
+pub(super) struct Traffic(Vec<Actor>, f64, Consist, GpuMeshId);
 
 impl Traffic {
     pub(super) fn build(
@@ -613,7 +618,7 @@ impl Traffic {
                 }
             }
         }
-        Ok(Self(actors, 0., Consist::new(catalog, true, 0)?))
+        Ok(Self(actors, 0., Consist::new(catalog, true, 0)?, catalog.get("ocean_liner_1900")?.id))
     }
     #[cfg(test)]
     pub(super) fn catalogue(&self, mut count: impl FnMut(Pose)) {
@@ -680,9 +685,7 @@ impl Traffic {
     pub(super) fn visit_published(&mut self, clock: f64, mut emit: impl FnMut(Pose)) {
         self.1 = clock;
         for actor in &self.0 {
-            for slot in 0..actor.active {
-                actor.vehicle(&self.2).visit_span(&actor.path, actor.elapsed, actor.phase, slot, actor.active, &mut emit);
-            }
+            actor.visit_active(&self.2, self.3, &mut emit);
         }
     }
 
@@ -711,21 +714,35 @@ impl Traffic {
             }
             actor.active = flow.count.min(actor.capacity());
             actor.elapsed += dt * flow.speed;
-            for slot in 0..actor.active {
-                actor.vehicle(&self.2).visit_span(
-                    &actor.path,
-                    actor.elapsed,
-                    actor.phase,
-                    slot,
-                    actor.active,
-                    &mut emit,
-                );
-            }
+            actor.visit_active(&self.2, self.3, &mut emit);
         }
     }
 }
 
 impl Actor {
+    fn visit_active(&self, freight: &Consist, liner: GpuMeshId, emit: &mut impl FnMut(Pose)) {
+        if self.active == 0 { return; }
+        let vehicle = self.vehicle(freight);
+        // Resolve the selected hull before tagging its own attachment.
+        // Several ships use the same wake mesh, including the freighter.
+        let liner_wake = match vehicle {
+            Consist::Ship { hull, wake, .. } if hull.id == liner => Some(wake.id),
+            _ => None,
+        };
+        for slot in 0..self.active {
+            vehicle.visit_span(&self.path, self.elapsed, self.phase, slot, self.active, |mut pose| {
+                if let Some(wake) = liner_wake {
+                    if pose.asset.id == liner {
+                        pose.pigment = SERVICE_LINER;
+                    } else if pose.asset.id == wake {
+                        pose.pigment = LINER_WAKE;
+                    }
+                }
+                emit(pose);
+            });
+        }
+    }
+
     // Both full-size hulls have their own hull-specific wake and two
     // instance slots. Keep river barges and compact kit services intact.
     fn vehicle<'a>(&'a self, freight: &'a Consist) -> &'a Consist {

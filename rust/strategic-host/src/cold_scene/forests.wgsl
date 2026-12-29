@@ -209,7 +209,9 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     // tint also seeds each tree's transform. Keep it independent of the
     // DEM. Store 16 canopy bands and 65 exposure bands in the integral
     // part of the streamed row. Retain the fractional snow amount.
-    let aspect=clamp(-dot(slope,LANDSCAPE_SUN.xy)*4.6,-1.,1.);
+    // The existing opposing DEM taps also identify sheltered valley
+    // floors where a nearly level tangent alone would give full light.
+    let aspect=clamp(-dot(slope,LANDSCAPE_SUN.xy)*4.6-.46*hollow,-1.,1.);
     let coat=2.*(65.*round(15.*canopy)+round(32.*aspect))+snow;
     grove_out.rows[kind*16384u+index]=array<f32,15>(x.x,x.y,x.z,foliage,y.y,y.z,alpha,
         z.x,z.y,z.z,coat,origin.x,origin.y,origin.z,-tint);

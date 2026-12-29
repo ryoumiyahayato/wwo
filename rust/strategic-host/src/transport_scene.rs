@@ -887,9 +887,10 @@ impl TransportScene {
 
         // Only reduce ordinary ink on the distant political globe. Leave
         // transport selection and the full hit radii unchanged.
-        let terminal_scale = if mode == Mode::Political && !picking && camera.level == camera::Level::World {
-            1. - 0.59 * camera::smooth(6500., 20500., camera.mpp) as f32
-        } else { 1. };
+        let distance_fade = if mode == Mode::Political && !picking && camera.level == camera::Level::World {
+            camera::smooth(6500., 20500., camera.mpp) as f32
+        } else { 0. };
+        let mut proximity = TerminalProximity::default();
         let chord = 2. * (reach.min(std::f64::consts::PI * EARTH) / (2. * EARTH)).sin();
         let low = (center - DVec3::splat(chord)).to_array().map(cell_axis);
         let high = (center + DVec3::splat(chord)).to_array().map(cell_axis);
@@ -948,9 +949,18 @@ impl TransportScene {
                         let supply_port = military && port;
                         let radius = map_markers::DIAMOND_RADIUS + if supply_port { 2. } else { 0. };
                         if context || highlighted_terminal {
-                            let ink_radius = if !highlighted_terminal && status.is_none() {
-                                radius * terminal_scale
-                            } else { radius };
+                            let crowd = if distance_fade > 0. {
+                                let nearby = if highlighted_terminal { 0. } else { proximity.near(position.to_array()) };
+                                proximity.add(position.to_array());
+                                nearby * distance_fade
+                            } else { 0. };
+                            let fade = if !highlighted_terminal && status.is_none() { distance_fade } else { 0. };
+                            // Status terminals stay larger and fully opaque, even at orbit.
+                            let compact_status = if !highlighted_terminal && status.is_some() {
+                                distance_fade
+                            } else {0.};
+                            let scale = 1. - 0.69 * fade - 0.35 * compact_status;
+                            let ink_radius = radius * scale;
                             // Reserve brackets at full size on an active terminal.
                             // A compact caption already adds at least two pixels
                             // around its own frame. Keep the entire pick disc clear.
@@ -961,14 +971,44 @@ impl TransportScene {
                                 map_markers::diamond(&mut self.overlay, position.to_array(), 3., [255; 4], true);
                             } else {
                                 let first=self.overlay.vertices.len();
-                                terminal_marker(&mut self.overlay, position, ink_radius, port, has_direct_link);
+                                terminal_marker(&mut self.overlay, position, radius, port, has_direct_link);
+                                // Scale the whole glyph about the station. Otherwise the fixed
+                                // rim and drop shadow become wider than the blue or gold centre.
+                                if fade > 0. || compact_status > 0. {
+                                    for v in &mut self.overlay.vertices[first..] {
+                                        let mut delta = Vec2::from_array(v.position) - position;
+                                        // The opaque diamond carries the port/land colour. Only
+                                        // narrow the translucent rim and shadow around that ink.
+                                        if crowd > 0. && v.color[3] < 255 {
+                                            let shadow = v.color[3] < 160;
+                                            let local = delta - if shadow { Vec2::Y * 0.85 } else { Vec2::ZERO };
+                                            let extent = local.abs().max_element().max(1.);
+                                            let shift = if extent > radius {-0.79} else {0.62};
+                                            delta += local * (shift * crowd / extent);
+                                            if shadow {
+                                                delta.y -= 0.4 * crowd;
+                                                v.color[3] = (f32::from(v.color[3]) * (1. - 0.55 * crowd)).round() as u8;
+                                            }
+                                        }
+                                        v.position = (position + delta * scale).to_array();
+                                        v.color[3] = (f32::from(v.color[3]) * (1. - 0.58 * fade)).round() as u8;
+                                    }
+                                }
                                 // Keep the original hit envelope and all availability marks.
                                 if picking && selected_route.is_some() && !highlighted_terminal {
                                     for v in &mut self.overlay.vertices[first..] {v.color[3]=v.color[3].min(116);}
                                 }
                             }
                             if let Some(ink) = status {
-                                self.overlay.rect(position.x + radius - 1., position.y - radius - 1., 2.7, 2.7, ink);
+                                let d = ink_radius - 0.75 * compact_status - 0.8 * crowd;
+                                let x = position.x + d - 1.;
+                                let y = position.y - d - 1.;
+                                let side = 2.7 + 0.65 * compact_status;
+                                if compact_status > 0. {
+                                    let rim = 1. - 0.4 * crowd;
+                                    self.overlay.rect(x-rim,y-rim,side+2.*rim,side+2.*rim,[15,23,27,(236.*compact_status) as u8]);
+                                }
+                                self.overlay.rect(x,y,side,side,ink);
                             }
                             if highlighted_terminal {
                                 selection_corners(&mut self.overlay, position, radius + 3.);
@@ -1594,6 +1634,32 @@ fn selection_corners(mesh: &mut Mesh, at: Vec2, r: f32) {
         let corner = [at.x + dx * r, at.y + dy * r];
         mesh.line(corner, [corner[0] - dx * 4., corner[1]], 1.4, SELECTED);
         mesh.line(corner, [corner[0], corner[1] - dy * 4.], 1.4, SELECTED);
+    }
+}
+
+// Screen-space samples for ink weight only. Never used for picking or layout.
+#[derive(Default)]
+pub(crate) struct TerminalProximity(BTreeMap<(i32,i32), Vec2>);
+
+impl TerminalProximity {
+    fn key([x,y]: [f32;2]) -> (i32,i32) {
+        ((x/16.).floor() as i32, (y/16.).floor() as i32)
+    }
+    pub(crate) fn add(&mut self, point: [f32;2]) {
+        self.0.insert(Self::key(point), Vec2::from_array(point));
+    }
+    pub(crate) fn near(&self, point: [f32;2]) -> f32 {
+        let (x,y) = Self::key(point);
+        let p = Vec2::from_array(point);
+        let mut nearest = 16_f32;
+        for i in x-1..=x+1 {
+            for j in y-1..=y+1 {
+                if let Some(other) = self.0.get(&(i,j)) {
+                    nearest = nearest.min(p.distance(*other));
+                }
+            }
+        }
+        ((16. - nearest) / 10.).clamp(0.,1.)
     }
 }
 

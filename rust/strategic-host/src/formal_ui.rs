@@ -2,7 +2,7 @@ use crate::{skin1900::{self, palette}, overlay::Mesh, ui::{Action,CountryAction,
     world::{Admin,Polity,World}};
 pub(crate) mod compass;
 mod character_card;
-mod mirror_avatar;
+pub(crate) mod mirror_avatar;
 pub(crate) mod country_affairs;
 pub(crate) use character_card::CharacterCard;
 pub(crate) mod gameplay;
@@ -525,6 +525,20 @@ impl Skin {
         self.localized(s).chars().take_while(|&ch| ch != '\n').map(|ch| self.glyph(font, ch).advance).sum()
     }
 
+    pub(crate) fn search_input(&self, query: &str, width: f32) -> String {
+        // Measure literal input in the same font as text_raw. Keep the caret
+        // and whole UTF-8 characters when the start scrolls out of view.
+        let room=width-1.-self.glyph(1,'_').advance;
+        let mut used=query.chars().map(|ch|self.glyph(1,ch).advance).sum::<f32>();
+        if used<=room {return format!("{query}_");}
+        used+=self.glyph(1,'…').advance;
+        for (i,ch) in query.char_indices() {
+            used-=self.glyph(1,ch).advance;
+            if used<=room {return format!("…{}_",&query[i+ch.len_utf8()..]);}
+        }
+        "_".to_owned()
+    }
+
     pub(crate) fn country_label_text<'a>(&'a self, name: &'a str) -> std::borrow::Cow<'a, str> {
         self.localized(name)
     }
@@ -667,8 +681,15 @@ impl Menu {
 }
 #[derive(Clone,Copy,Debug,Default,PartialEq,Eq)]
 pub enum Tech {#[default] Capacity,Chronicle,Public}
+// A quotation-book visit is local to this HUD, not to the saved market.
+pub(crate) struct QuoteOrigin {
+    pub scope:String, pub polity:String, pub market:String, pub region:String,
+    pub good:String, pub first:usize,
+}
+
 #[derive(Default)]
 pub struct Hud {
+    pub(crate) quote_origin:Option<QuoteOrigin>,
     pub(crate) affairs: country_affairs::Cache,
     pub(crate) floating: crate::ui::floating::Layout,
     pub desk: gameplay::Desk,
@@ -713,8 +734,41 @@ impl Hud {
             menu=>menu,
         })
     }
+    fn register_bounds(&self, size: [u32;2]) -> [f32;4] {
+        let kind=crate::ui::floating::Kind::Desk(gameplay::Drawer::Register);
+        let mut rect=self.floating.bounds(kind,size,gameplay::drawer_rect(size));
+        // Keep the title under the original grab point. Only borrow space
+        // below it on short windows, clear of the portrait and bottom strip.
+        let reserve=if rect[0]<154. {190.} else {96.};
+        let room=size[1] as f32-rect[1].max(96.)-reserve;
+        let target=66.+5.*gameplay::REGISTER_ROW_HEIGHT+51.;
+        rect[3]=rect[3].max(room.min(target));
+        rect
+    }
     pub(crate) fn drawer_bounds(&self, size: [u32;2]) -> [f32;4] {
+        if self.desk.drawer == gameplay::Drawer::Register {
+            return self.register_bounds(size);
+        }
         let mut rect = gameplay::drawer_rect(size);
+        if self.desk.drawer == gameplay::Drawer::Events {
+            // Fit seven 24 px log lines on short windows, leaving the
+            // default 96 px top offset and the lower map controls clear.
+            let room=size[1] as f32-2.*96.;
+            rect[3]=rect[3].max(room.min(66.+7.*24.+54.));
+        }
+        if self.desk.drawer == gameplay::Drawer::Forces {
+            if let Some((_, needed)) = self.desk.forces_height.get().filter(|(screen, _)| *screen == size) {
+                if needed<=rect[3] {
+                    rect[3]=needed;
+                } else {
+                    // Check the old origin before growing. Do not move a
+                    // dragged fleet sheet to make it fit over the map controls.
+                    let [x,y,_,_]=self.floating.bounds(self.drawer_kind(),size,rect);
+                    let reserve=if x<154. {190.} else {96.};
+                    if y+needed<=size[1] as f32-reserve {rect[3]=needed;}
+                }
+            }
+        }
         if self.desk.drawer == gameplay::Drawer::Commerce && rect[3] < 372. {
             // Leave the bottom navigation strip free on short windows.
             let available = [size[0], size[1].saturating_sub(96)];
@@ -803,6 +857,19 @@ pub(crate) fn volume_track([x,y,w,h]:[f32;4])->[f32;4] {
 fn diamond(m:&mut Mesh,[x,y]:[f32;2],r:f32,color:[u8;4]) {
     m.shape(&[[x-r,y],[x,y-r],[x+r,y],[x,y+r]],color);
 }
+// Thin glaze over the common atlas art. Keep the engraved highlights and
+// silhouettes, using the current finish on the face and a solid inset rim.
+fn instrument_finish(hover: bool) -> ([u8;4], [u8;4], [u8;4]) {
+    use crate::skin1900::{alpha,Style};
+    let p=palette();
+    let (face, rim)=match p.style {
+        Style::Staff => (alpha(p.accent,82),p.gold),
+        Style::Walnut => (alpha(p.raised,120),p.edge),
+        Style::Enamel => (alpha(p.accent,83),p.muted),
+    };
+    if hover { (alpha(p.accent,102),p.accent,p.ivory) }
+    else { (face,p.accent,rim) }
+}
 fn knob(m:&mut Mesh,[x,y]:[f32;2],r:f32,color:[u8;4]) {
     let points: [[f32;2];24]=std::array::from_fn(|i|{
         let (s,c)=(std::f32::consts::TAU*i as f32/24.).sin_cos();
@@ -890,6 +957,14 @@ impl Display<'_> {
         let highlight=p.gold;
         let ivory=p.ivory;
         self.skin.tinted_sprite(art,"clock",[w-radius,0.,radius,radius],p.ivory);
+        let active=self.hud.clock_drag.is_some() || (self.hud.menu==Menu::None
+            && clock_hit(self.cursor,self.size[0],self.session,self.hud.mechanical.angle));
+        let (wash,band,rim)=instrument_finish(active);
+        // The pivot is at the viewport corner. Leave the engraved ticks clear.
+        knob(clock,pivot,radius*0.80,wash);
+        let quarter=std::f32::consts::FRAC_PI_2;
+        arc(clock,pivot,radius-3.,quarter,quarter*2.,if active {4.} else {3.},band);
+        arc(clock,pivot,radius-1.,quarter,quarter*2.,1.2,rim);
         let radial=|angle:f32,r:f32,t:f32|{
             let (dy,dx)=angle.to_radians().sin_cos();
             [w+dx*r-dy*t,dy*r+dx*t]
@@ -957,7 +1032,7 @@ impl Display<'_> {
         };
         Self::hit(hits,area,command);
     }
-    pub fn draw(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, clock:&mut Mesh, flags:&mut Mesh, instrument:&mut Mesh, hits:&mut Vec<Hit>) -> Option<[f32; 4]> {
+    pub fn draw(&self, panels:&mut Mesh, art:&mut Mesh, text:&mut Mesh, clock:&mut Mesh, flags:&mut Mesh, instrument:&mut Mesh, hits:&mut Vec<Hit>, hidden_topic:Option<&str>) -> Option<[f32; 4]> {
         let [w,h]=self.size.map(|v|v as f32);
         let radius=globe_radius(w);
         let cx=w*0.5;
@@ -1010,10 +1085,15 @@ impl Display<'_> {
           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
             let hover=portrait_action_hit(i,h,self.cursor);
-            knob(panels,[cx,cy],20.,if hover {palette().gold} else {palette().edge});
-            knob(panels,[cx,cy],18.5,palette().raised);
+            let (wash,band,rim)=instrument_finish(hover);
+            knob(panels,[cx,cy],21.,rim);
+            knob(panels,[cx,cy],20.,band);
             let tint=if hover {[255;4]} else {palette().ivory};
             visual.tinted_sprite(art,key,portrait_action_sprite(i,h),tint);
+            knob(clock,[cx,cy],15.,wash);
+            if hover {
+                arc(clock,[cx,cy],19.,0.,std::f32::consts::TAU,1.7,rim);
+            }
             Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i));
             if hover {
                 let label = match label {
@@ -1040,9 +1120,15 @@ impl Display<'_> {
         let center=((116.+20.+h-120.)*0.5).max(190.);
         if !observer && !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
             let handle=[w-36.,center-61.,36.,122.];
+            let hover=self.hud.menu==Menu::None && crate::lobby::contains(handle,self.cursor);
+            let (wash,band,rim)=instrument_finish(hover);
             panels.shape(&[[w,center-61.],[w,center+61.],[w-32.,center+41.],[w-36.,center],
-                [w-32.,center-41.]],palette().raised);
-            visual.tinted_sprite(art,"messages",handle,palette().ivory);
+                [w-32.,center-41.]],band);
+            visual.tinted_sprite(art,"messages",handle,if hover {[255;4]} else {palette().ivory});
+            clock.shape(&[[w-7.,center-44.],[w-7.,center+44.],[w-28.,center+32.],
+                [w-28.,center-32.]],wash);
+            clock.rect(w-5.,center-47.,3.,94.,band);
+            clock.rect(w-2.,center-47.,if hover {2.} else {1.},94.,rim);
             Self::hit(hits,handle,Command::Messages);
         }
         let target=self.camera.mpp*crate::camera::SCALE_TARGET_PIXELS;
@@ -1068,7 +1154,10 @@ impl Display<'_> {
         let row=length+visual.width(&scale,0)+28.;
         let width=row.max(visual.width(&coordinates,0)+20.).max(visual.width(version,0)+20.)
             .max(visual.width(label,0)+20.).min((w-20.).max(1.));
-        let height=if label.is_empty(){65.}else{85.};
+        // Esc hides the legend but leaves district colouring active.
+        let topic_line=hidden_topic.map(|title|format!("{} · {title}",visual.choose("专题","Layer")));
+        let width=topic_line.as_deref().map_or(width,|line|width.max((visual.width(line,0)+20.).min(248.).min(w-20.)));
+        let height=(if label.is_empty(){65.}else{85.}) + if topic_line.is_some(){20.}else{0.};
         let right=w-10.;
         let mut search=[cx+radius+23.,h-50.,42.,42.];
         if search[0]+search[2]+6.>right-width {
@@ -1076,16 +1165,63 @@ impl Display<'_> {
             search[1]=h-height-54.;
         }
         self.map_search(panels,text,hits,search);
-        let reference = [right-width-5.,h-height-10.,width+10.,height+6.];
+        let start=right-visual.width(&scale,0)-length-17.;
+        let mut reference = [right-width-5.,h-height-10.,width+10.,height+6.];
+        let mut strip=None;
+        if self.population_debug {
+            let [dx,dy,dw,dh]=crate::pop_debug_ui::placement(self.hud,self.size).rect;
+            // Use the strip below the actual dashboard, clear of the search roundel.
+            if dx+dw>reference[0] && dy+dh>reference[1] && dy+dh<=h-57. {
+                let mut header=version.to_owned();
+                for part in [Some(label),topic_line.as_deref()].into_iter().flatten() {
+                    if !part.is_empty() {header.push_str(" · ");header.push_str(part);}
+                }
+                let run=visual.width(&header,0)+2.;
+                let coords=visual.width(&coordinates,0)+2.;
+                let left=(right-10.-run).min(start-12.-coords).floor()
+                    .max(search[0]+search[2]+6.+12.);
+                if right-10.-left>=run*0.68 && start-12.-left>=coords*0.68 {
+                    reference=[left-12.,h-54.,right+17.-left,50.];
+                    strip=Some(header);
+                }
+            }
+        } else if self.hud.page==Page::Market {
+            if let Some([px,py,pw,ph])=self.page_rect() {
+                let left=px+pw+5.;
+                if py+ph>reference[1] && left>reference[0] && left+12.<=start
+                    && right-9.-left-12.>=(width-20.)*0.75 {
+                    reference[0]=left;
+                    reference[2]=right+5.-left;
+                }
+            }
+        }
         skin1900::panel(panels,reference);
         if self.population_debug {
             hits.push(Hit {area: reference, action: Action::DeskSurface});
         }
-        let right_line=|label:&str|right-visual.width(label,0).min(width-16.)-9.;
-        visual.text(text,version,0,[right_line(version),h-66.],width-16.,palette().ivory);
-        visual.text(text,label,0,[right_line(label),h-86.],width-16.,palette().muted);
-        visual.text(text,&coordinates,0,[right_line(&coordinates),h-46.],width-16.,palette().muted);
-        let start=right-visual.width(&scale,0)-length-17.;
+        if strip.is_some() || reference[2]<width+10. {
+            let mut fit=|value:&str,end:f32,top:f32,ink| {
+                let span=end-reference[0]-12.;
+                let factor=(span/(visual.width(value,0)+2.)).min(1.);
+                visual.text_scaled(text,value,0,[end,top+9.*(1.-factor),span],ink,factor,true);
+            };
+            if let Some(header)=strip {
+                fit(&header,right-10.,h-50.,palette().ivory);
+                fit(&coordinates,start-12.,h-28.,palette().muted);
+            } else {
+                fit(version,right-9.,h-66.,palette().ivory);
+                fit(&coordinates,right-9.,h-46.,palette().muted);
+                if let Some(line)=topic_line { fit(&line,right-9.,h-height-3.,palette().gold); }
+            }
+        } else {
+            let right_line=|label:&str|right-visual.width(label,0).min(width-16.)-9.;
+            visual.text(text,version,0,[right_line(version),h-66.],width-16.,palette().ivory);
+            visual.text(text,label,0,[right_line(label),h-86.],width-16.,palette().muted);
+            if let Some(line)=topic_line {
+                visual.tab_label(text,&line,[right-width+2.,h-height-3.,width-12.,20.],palette().gold);
+            }
+            visual.text(text,&coordinates,0,[right_line(&coordinates),h-46.],width-16.,palette().muted);
+        }
         panels.line([start,h-17.],[start+length,h-17.],1.,palette().gold);
         for x in [start,start+length]{panels.line([x,h-21.],[x,h-14.],1.,palette().gold);}
         visual.text(text,&scale,0,[start+length+8.,h-28.],75.,palette().ivory);
@@ -1101,7 +1237,7 @@ impl Display<'_> {
                 visual.text_raw(text, line, 0, [x + 12., 96. + 22. * row as f32], width - 24., palette().ivory);
             }
         }
-        let feedback = [(!self.feedback.is_empty() && !settlement_error).then_some(self.feedback), self.saved_battle_feedback];
+        let feedback = [(!self.feedback.is_empty() && !settlement_error && !self.search_miss()).then_some(self.feedback), self.saved_battle_feedback];
         let count = feedback.iter().flatten().count();
         if count>0 && self.hud.menu==Menu::None && !self.military_notice_active() {
             let x=left.max((w-680.)*0.5);
@@ -1144,6 +1280,24 @@ impl Display<'_> {
         Some(reference)
     }
 
+    pub(crate) fn search_miss(&self) -> bool {
+        self.search_open && matches!(self.feedback,
+            "没有匹配的地点、国家或专题" | "No matching place, country or layer")
+    }
+
+    pub(crate) fn search_default_top(&self) -> f32 {
+        if !self.search_open {return 83.;}
+        if self.feedback.starts_with("日结失败 · ") || self.feedback.starts_with("读取失败 · ") {
+            let width=(self.size[0] as f32-32.).min(960.);
+            return 110.+22.*self.skin.wrapped_lines_raw(self.feedback,0,width-24.,1.).len() as f32;
+        }
+        // Military notices already place themselves around floating windows.
+        if self.military_notice_active() {return 83.;}
+        let rows=usize::from(!self.feedback.is_empty() && !self.search_miss())
+            +usize::from(self.saved_battle_feedback.is_some());
+        (77.+20.*rows as f32).max(83.)
+    }
+
     fn military_notice_active(&self) -> bool {
         self.mode==Mode::Military && self.hud.page==Page::Map && self.hud.menu==Menu::None
             && !self.population_debug && self.military_grid_km.is_some()
@@ -1157,48 +1311,68 @@ impl Display<'_> {
         let p=palette();
         let mut lines=Vec::new();
         let feedback=self.feedback;
-        if !feedback.is_empty() && !feedback.starts_with("日结失败 · ") && !feedback.starts_with("读取失败 · ") {
+        if !feedback.is_empty() && !self.search_miss() && !feedback.starts_with("日结失败 · ") && !feedback.starts_with("读取失败 · ") {
             lines.extend(feedback.lines().map(|line|(line,if line.starts_with("J  "){p.gold}else{p.ivory})));
         }
         if let Some(saved)=self.saved_battle_feedback {lines.push((saved,p.ivory));}
         if lines.is_empty() {return;}
         let [w,h]=self.size.map(|n|n as f32);
-        let left=self.history_rect()[0].max((w-680.)*0.5);
+        let [margin,history_top,history_width,_]=self.history_rect();
+        let research=self.session.is_some_and(|s|!s.observer) && !self.hud.market_map;
+        // The visible research badge starts five pixels above the history
+        // strip and is 29px tall. Its larger click target remains unchanged.
+        let under_badge=history_top-5.+29.+2.;
         let right=if self.hud.day_closing {self.close_badge()[0]-6.}else{w-clock_radius(w)-24.};
-        let width=(right-left).min(680.);
+        // Size the plaque to the longer of the selection and command rows.
+        // Keep the remaining strip available when a floating panel crowds it.
+        let natural=lines.iter().map(|(s,_)|visual.width(s,0)).fold(0_f32,f32::max)+30.;
+        let available=(right-margin).min(680.);
+        let width=natural.max(160.).min(available);
         if width<=24. {return;}
+        let left=((w-width)*0.5).max(margin).min(right-width);
         let occupied:Vec<_>=windows.hits().filter_map(|hit|matches!(hit.action,Action::Floating(_)).then_some(hit.area)).collect();
         let free=|[x,y,b,a]:[f32;4]| occupied.iter().all(|&[i,j,u,v]| x+b+4.<=i || i+u+4.<=x || y+a+4.<=j || j+v+4.<=y);
-        let mut area=[left,59.,width,12.+21.*lines.len() as f32];
+        let mut area=[left,59.,width,(12.+21.*lines.len() as f32).min(h-59.-6.)];
         let mut inline=false;
+        let mut step=21.;
+        let mut inset=5.;
         if !free(area) {
-            let compact=[left,59.,width,32.];
+            let compact_width=if lines.len()==2 {
+                (visual.width(lines[0].0,0)+visual.width(lines[1].0,0)+46.).min(available)
+            } else {width};
+            let compact=[((w-compact_width)*0.5).max(margin).min(right-compact_width),59.,compact_width,32.];
+            let tight_width=width.min(history_width);
+            let tight=[left.min(margin+history_width-tight_width),under_badge,tight_width,42.];
             if lines.len()==2 && lines[1].0.starts_with("J  ") && free(compact)
-                && (visual.width(lines[0].0,0)+visual.width(lines[1].0,0))*0.82+44.<=width {
+                && (visual.width(lines[0].0,0)+visual.width(lines[1].0,0))*0.82+44.<=compact_width {
                 inline=true;
                 area=compact;
+            } else if research && lines.len()==2 && lines[1].0.starts_with(visual.military_keys())
+                && free(tight) {
+                area=tight;
+                step=19.;
+                inset=1.;
             } else {
                 let mut choices=Vec::new();
                 for &[x,y,b,a] in &occupied {
-                    let start=(x+b+6.).max(left);
-                    choices.extend([[start,59.,right-start,area[3]],[left,59.,(x-left-6.).min(width),area[3]],
+                    let start=(x+b+6.).max(margin);
+                    choices.extend([[start,59.,(right-start).min(width),area[3]],[margin,59.,(x-margin-6.).min(width),area[3]],
                         [left,y+a+6.,width,area[3]],[left,y-area[3]-6.,width,area[3]]]);
                 }
-                if let Some(best)=choices.into_iter().filter(|r|r[2]>=240. && r[1]>=2. && r[1]+r[3]<=h-90. && free(*r))
+                let min_top=if research {under_badge} else {2.};
+                if let Some(best)=choices.into_iter().filter(|r|r[2]>=width.min(240.) && r[1]>=min_top && r[1]+r[3]<=h-90. && free(*r))
                     .min_by_key(|r|((r[1]-59.).abs()*3.+(width-r[2]).max(0.)
                         +if r[1]<59.{3000.}else{0.}) as i32) {area=best;}
             }
         }
-        let mut step=21.;
-        let mut inset=5.;
-        if !inline && lines.len()==2 && visual.width(lines[1].0,0)*0.82>area[2]-24. {
+        if !inline && lines.len()==2 && visual.width(lines[1].0,0)*0.94>area[2]-24. {
             let keys=visual.military_keys();
             if let Some(army)=lines[1].0.strip_prefix(keys).map(str::trim).filter(|s|!s.is_empty()) {
-                let taller=[area[0],area[1],area[2],58.];
-                if free(taller) {
+                let taller=[area[0],area[1],area[2],70.];
+                if taller[1]+taller[3]<=h-56. && free(taller) {
                     area=taller;
-                    step=18.;
-                    inset=1.;
+                    step=20.;
+                    inset=4.;
                     lines[1]=(keys,p.gold);
                     lines.push((army,p.ivory));
                 }
@@ -1214,9 +1388,10 @@ impl Display<'_> {
             visual.text_scaled(&mut text,lines[0].0,0,[x+12.,y+5.,b-24.],p.ivory,scale,false);
             visual.text_scaled(&mut text,lines[1].0,0,[x+b-12.,y+5.,b-24.],p.gold,scale,true);
         } else {
+            let fit=((area[3]-2.*inset)/(step*lines.len() as f32)).min(1.);
             for (i,(label,ink)) in lines.iter().enumerate() {
-                let scale=((b-24.)/(visual.width(label,0)+1.)).min(1.);
-                visual.text_scaled(&mut text,label,0,[x+12.,y+inset+step*i as f32,b-24.],*ink,scale,false);
+                let scale=((b-24.)/(visual.width(label,0)+1.)).min(fit);
+                visual.text_scaled(&mut text,label,0,[x+12.,y+inset+step*fit*i as f32,b-24.],*ink,scale,false);
             }
         }
         layers.extend([(bg,Ink::Solid),(text,Ink::HudText)]);
@@ -1480,6 +1655,18 @@ impl Display<'_> {
         let [x,y,w,h] = area;
         let p = palette();
         let preview = slot.preview.as_ref().filter(|_| slot.can_read && !slot.empty);
+        // Translate only the exact system label for this slot, never a custom
+        // name or the composed diagnostic caption.
+        let label=if self.skin.english() && label==slot.name && slot.diagnostic.is_none() {
+            match (slot.slot,label) {
+                (0,"自动存档")=>"Autosave",
+                (1,"手动存档 1")=>"Manual save 1",
+                (2,"手动存档 2")=>"Manual save 2",
+                (3,"手动存档 3")=>"Manual save 3",
+                (4,"手动存档 4")=>"Manual save 4",
+                _=>label,
+            }
+        } else {label};
         if let Some(preview) = preview {
             // Native saves always resume as a player. The header keeps the opening
             // country even when succession has changed the controlled character.
@@ -1496,7 +1683,10 @@ impl Display<'_> {
         }
         let top = y+h+2.;
         if slot.empty || !slot.can_read {
-            self.skin.text(t,&slot.description,0,[x+8.,top],w-16.,p.muted);
+            let description=if slot.empty && slot.description=="空" && slot.diagnostic.is_none() {
+                self.skin.choose("空","Empty")
+            } else {slot.description.as_str()};
+            self.skin.text(t,description,0,[x+8.,top],w-16.,p.muted);
             return;
         }
         let build = preview.and_then(|info|info.build).filter(|&n|n>0)
@@ -1517,6 +1707,7 @@ impl Display<'_> {
 
     pub(crate) fn settings(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],back:Command,slider:bool){
         use crate::interface::MapStyleTheme::{OilAtlas,RealisticNatural};
+        use skin1900::Style;
         let [x,y,width,height]=a;
         let p=palette();
         let say=|zh,en|self.skin.choose(zh,en);
@@ -1529,9 +1720,9 @@ impl Display<'_> {
         self.center(t,say("设置","Settings"),2,[x+width*0.5,top(57.)-15.],span-108.,p.ivory);
         back_button(m,hits,[left,top(57.)-15.,46.,30.],Action::Hud(back));
         skin1900::rule(m,left,top(88.),span);
-        self.skin.text(t,say("主音量","Master volume"),0,[left,top(113.)-10.],span-90.,p.ivory);
+        self.skin.text(t,say("主音量","Master volume"),0,[left,top(113.)-10.],span-90.,p.gold);
         let amount=format!("{}%",self.hud.volume);
-        self.skin.text_scaled(t,&amount,0,[left+span,top(113.)-10.,86.],p.gold,1.,true);
+        self.skin.text_scaled(t,&amount,0,[left+span,top(113.)-10.,86.],p.ivory,1.,true);
         let choice=|m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,col:f32,offset:f32,label:&str,cmd:Command,selected:bool| {
             let l=left+col*(half+12.);
             let a=[l,top(offset),half,line_h];
@@ -1540,15 +1731,19 @@ impl Display<'_> {
             // Display mode uses a toggle command. Only the other mode may flip it.
             if !selected || !matches!(cmd,Command::Fullscreen) {Self::hit(hits,a,cmd);}
         };
+        let handle=|m:&mut Mesh,c:[f32;2],r:f32,active:bool| {
+            knob(m,c,r,p.shade);
+            knob(m,c,r-1.,if active {p.gold} else {p.muted});
+            m.rect(c[0]-r*0.45,c[1]-r*0.55,r*0.9,1.,p.ivory);
+        };
         if slider {
             let [l,track_y,w,h]=volume_track(a);
             let cy=track_y+h*0.5;
             let amount=w*f32::from(self.hud.volume)/100.;
-            m.rect(l,cy-1.5,w,3.,p.line);
-            m.rect(l,cy-1.5,amount,3.,p.gold);
-            knob(m,[l+amount,cy],9.,p.gold);
-            knob(m,[l+amount,cy],7.3,p.shade);
-            diamond(m,[l+amount,cy],3.5,p.gold);
+            m.rect(l,cy-3.,w,6.,p.shade);
+            m.rect(l,cy-2.,w,4.,p.line);
+            m.rect(l,cy-2.,amount,4.,p.gold);
+            handle(m,[l+amount,cy],9.,true);
         } else {
             choice(m,t,hits,0.,130.,"− 10%",Command::Volume(self.hud.volume.saturating_sub(10)),false);
             choice(m,t,hits,1.,130.,"＋ 10%",Command::Volume(self.hud.volume.saturating_add(10).min(100)),false);
@@ -1563,11 +1758,25 @@ impl Display<'_> {
             let cy=top(offset);
             let l=left+span-62.;
             let a=[left,cy-16.*scale,span,32.*scale];
-            self.skin.text(t,label,0,[left,cy-10.],span-72.,p.ivory);
-            skin1900::button(m,[l,a[1],62.,a[3]],on,true);
-            let c=[l+if on {46.} else {16.},cy];
-            knob(m,c,8.*scale,p.gold);
-            if on {diamond(m,c,3.3*scale,p.shade);}
+            let state=if on {say("已开","On")} else {say("已关","Off")};
+            let state_w=self.skin.width(state,0)+4.;
+            let label_w=(l-left-state_w-20.).max(1.);
+            let text_scale=(a[3]/20.).min(1.);
+            let label_scale=(label_w/self.skin.width(label,0).max(1.)).min(text_scale);
+            self.skin.text_scaled(t,label,0,[left,cy-10.*label_scale,label_w],p.ivory,label_scale,false);
+            self.skin.text_scaled(t,state,0,[l-10.,cy-10.*text_scale,state_w],
+                if on {p.gold} else {p.muted},text_scale,true);
+            // The entire row remains clickable. A selected button face would
+            // add a second indicator to the opposite end of the track.
+            let h=(a[3]-2.).min(22.);
+            let track=[l,cy-h*0.5,62.,h];
+            let cut=h*match p.style {Style::Staff=>0.10,Style::Walnut=>0.24,Style::Enamel=>0.34};
+            let rim=if crate::lobby::contains(a,self.cursor) {p.ivory} else if on {p.edge} else {p.line};
+            m.shape(&cornered(track,cut),rim);
+            m.shape(&cornered(inset(track,1.),cut-0.5),p.shade);
+            m.shape(&cornered(inset(track,3.),(cut-1.5).max(0.)),if on {p.accent} else {p.face});
+            let cx=if on {l+62.-h*0.5-2.} else {l+h*0.5+2.};
+            handle(m,[cx,cy],h*0.5-1.,on);
             Self::hit(hits,a,cmd);
         };
         toggle(m,t,hits,275.,say("地图名称","Map labels"),Command::Labels,self.labels);
@@ -1583,21 +1792,35 @@ impl Display<'_> {
         section(t,style,say("地图画风","Map style"));
         choice(m,t,hits,0.,style,say("油画地形图","Oil Atlas"),Command::MapTheme(OilAtlas),self.hud.map_style_theme==OilAtlas);
         choice(m,t,hits,1.,style,say("写实自然","Realistic Natural"),Command::MapTheme(RealisticNatural),self.hud.map_style_theme==RealisticNatural);
-        skin1900::rule(m,left+span*0.15,top((style+636.)*0.5),span*0.7);
+        let finish=match p.style {
+            Style::Staff=>say("A · 总参谋部","A · General Staff"),
+            Style::Walnut=>say("B · 条约火漆","B · Treaty Seal"),
+            Style::Enamel=>say("C · 皇家珐琅","C · Royal Enamel"),
+        };
+        let note=format!("{}  {finish}",say("当前界面主题","Current interface theme"));
+        let bottom=top(style+40.);
+        let room=y+height-bottom;
+        skin1900::rule(m,left+span*0.15,bottom+room*0.33,span*0.7);
+        self.center(t,&note,0,[x+width*0.5,bottom+room*0.62-10.],span,p.muted);
     }
     pub(crate) fn folio(&self,m:&mut Mesh,art:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],title:&str){
         self.decorated_folio(m,art,t,hits,a,title,"crest");
     }
     pub(crate) fn decorated_folio(&self,m:&mut Mesh,art:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],title:&str,crest:&str){
+        self.folio_frame(m,art,hits,a,crest);
+        let [x,y,w,_]=a;
+        self.center(t,title,1,[x+w*0.5,y+12.],w-118.,palette().ivory);
+    }
+    fn folio_frame(&self,m:&mut Mesh,art:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],crest:&str){
         let [x,y,w,_]=a;
         skin1900::panel(m,a);
+        skin1900::heading(m,a,52.);
         let [px,py,pw,ph]=status_plaque(self.size);
         let crest_x=x+w*0.5-97.;
         if y>=49. && (self.session.is_none_or(|s|s.observer) || crest_x>=px+pw || y-49.>=py+ph) {
             self.skin.sprite(art,crest,[crest_x,y-49.,194.,55.]);
         }
         skin1900::rule(m,x+20.,y+52.,w-40.);
-        self.center(t,title,1,[x+w*0.5,y+12.],w-118.,palette().ivory);
         close_button(m, hits, [x + w - 25., y + 14.], Action::Hud(Command::Page(Page::Map)));
     }
     pub fn page_rect(&self)->Option<[f32;4]>{page_rect(self.hud,self.size,self.session)}
@@ -1607,6 +1830,7 @@ impl Display<'_> {
         let view=self.session.and_then(|session|session.relations.as_ref());
         let selected=view.and_then(|view|view.rows.iter().find(|row|row.id==view.selected));
         skin1900::panel(m,[x,y,w,height]);
+        skin1900::heading(m,[x,y,w,height],44.);
         skin1900::rule(m,x+20.,y+44.,w-40.);
         let selected_name=selected.map(|row| names::entity_or("civic_organizations", &row.id, &row.label, self.skin.english()));
         self.skin.text(t,selected_name.as_deref().unwrap_or(say("组织与工作","Organisations and work")),1,[x+20.,y+14.],w-110.,palette().ivory);
@@ -1706,18 +1930,30 @@ impl Display<'_> {
         let Some([x,y,w,h]) = self.page_rect() else { return; };
         let skin=self.skin;
         let say=|zh,en|skin.choose(zh,en);
-        self.folio(m,art,t,hits,[x,y,w,h],say("人物资料","Character record"));
-        if self.session.is_some_and(|session| session.transport.is_some()) {
-            self.row(m,t,hits,[x+w-202.,y+14.,141.,26.],say("旅行与通勤","Travel & commute"),
+        let character=self.session.and_then(|s|s.character.as_ref());
+        let contacts=character.is_some_and(|c|!c.oral_contacts.is_empty() || c.oral_referral.is_some());
+        let travel=self.session.is_some_and(|s|s.transport.is_some());
+        let contacts_x=x+w-335.;
+        let travel_x=x+w-202.;
+        self.folio_frame(m,art,hits,[x,y,w,h],"crest");
+        // Keep the title under the crest until its right edge reaches the
+        // first visible action. The buttons and title drag area stay fixed.
+        let title=say("人物资料","Character record");
+        let end=if contacts {contacts_x} else if travel {travel_x} else {x+w-53.};
+        let run=skin.width(title,1);
+        let start=(x+(w-run)*0.5).min(end-18.-run).max(x+22.);
+        skin.text(t,title,1,[start,y+12.],end-16.-start,palette().ivory);
+        if travel {
+            self.row(m,t,hits,[travel_x,y+14.,141.,26.],say("旅行与通勤","Travel & commute"),
                 Some(Action::Hud(Command::Page(Page::Travel))),false);
         }
-        let Some(character) = self.session.and_then(|s| s.character.as_ref()) else { return; };
+        let Some(character)=character else {return;};
         let has_contacts=!character.oral_contacts.is_empty();
-        if has_contacts || character.oral_referral.is_some() {
+        if contacts {
             let caption=if self.hud.contacts_open {say("人物资料","Profile")} else {say("工作介绍","Referrals")};
-            self.row(m,t,hits,[x+w-335.,y+14.,125.,26.],caption,Some(Action::Hud(Command::Contacts)),false);
+            self.row(m,t,hits,[contacts_x,y+14.,125.,26.],caption,Some(Action::Hud(Command::Contacts)),false);
         }
-        if self.hud.contacts_open && (has_contacts || character.oral_referral.is_some()) {
+        if self.hud.contacts_open && contacts {
             if has_contacts {
                 let offset=self.hud.market_offset.min(character.oral_contacts.len()-1);
                 self.skin.paragraph(t,&character.oral_contacts[offset],0,[x+22.,y+87.,w-44.,53.],palette().ivory,1.);
@@ -1751,42 +1987,94 @@ impl Display<'_> {
         let location = if character.in_transit { Some(say("旅途中","In transit")) }
             else { character.location.as_deref().filter(|value| !names::is_placeholder(value)) };
         let day = character.settled_day + 1;
-        let place_and_day = match (location, skin.english()) {
-            (Some(location), true) => format!("Location · {location} · Day {day}"),
-            (Some(location), false) => format!("所在地 · {location} · 第 {day} 日"),
-            (None, true) => format!("Day {day}"),
-            (None, false) => format!("第 {day} 日"),
-        };
-        let caption_height = skin.person_name(t, &caption, 0, [x+22.,y+61.,w-44.,42.], palette().ivory, 1.);
-        let extra = (caption_height - 22.).max(0.);
-        let entries = [
-            place_and_day,
-            format!("{} · {}",say("工作","Work"),social.occupation.as_deref().unwrap_or(absent)),
-            social.economic_situation.as_deref().unwrap_or(say("现金资料不可用","Cash record unavailable")).into(),
-            format!("{} · {}",say("组织","Organisations"),social.relationships.as_deref().filter(|r|!r.is_empty()).map_or_else(||absent.into(),|r|r.join("、"))),
-            format!("{} · {}",social.family_background.as_deref().unwrap_or(absent),social.education.as_deref().unwrap_or(absent)),
+        let p = palette();
+        let left = x+22.;
+        let span = w-44.;
+        let compact = h < 395.;
+        let caption_height = skin.person_name(t,&caption,0,[left+9.,y+59.,span-9.,if compact {22.} else {42.}],p.gold,1.);
+        m.rect(left,y+62.,3.,(caption_height-6.).max(14.),p.edge);
+        let top = y+83.+(caption_height-22.).max(0.);
+        // The first activity line may start at h-139, including an oral work offer.
+        let room = (y+h-143.-top).max(1.);
+        let column = self.draw_opening_details(t,character,[left,top,span,room.min(105.)]);
+        if column < span {m.rect(left+column+4.,top,1.,room.min(105.),p.line);}
+        let place = location.unwrap_or(absent);
+        let place_day = if skin.english() { format!("{place} · Day {day}") }
+            else {format!("{place} · 第 {day} 日")};
+        let work = social.occupation.as_deref().filter(|s|!s.is_empty());
+        let links = social.relationships.as_deref().unwrap_or_default();
+        let shared = work.is_some_and(|job|links.iter().any(|org|org==job));
+        let other = links.iter().map(String::as_str).filter(|org|Some(*org)!=work).collect::<Vec<_>>().join("、");
+        let money = social.economic_situation.as_deref().unwrap_or(absent);
+        let education = social.education.as_deref().unwrap_or(absent);
+        let mut fields = vec![
+            (say("所在地","Location"),place_day.as_str()),
+            (if shared {say("工作与组织","Work & org.")} else {say("工作","Work")},work.unwrap_or(absent)),
         ];
-        // The former always-open HUD card now lives in the character folio.
-        // Only reserve its column when there are actual published details.
-        let label_width = self.draw_opening_details(t, character, [x+22., y+83.+extra, w-44., 105.]);
-        for (index, entry) in entries.iter().enumerate() {
-            skin.text(t, entry, 0, [x+22.,y+83.+extra+index as f32*22.], label_width, palette().ivory);
+        if !shared || !other.is_empty() {
+            fields.push((if shared {say("其他组织","Other orgs")} else {say("组织","Organisation")},
+                if other.is_empty() {absent} else {other.as_str()}));
         }
+        fields.push((say("现金","Cash"),money.strip_prefix("现金 ").unwrap_or(money)));
+        fields.push((say("家庭","Family"),social.family_background.as_deref().unwrap_or(absent)));
+        fields.push(match education.strip_prefix("识字 · ") {
+            Some(languages) => (say("识字语言","Reads"), languages),
+            None => (say("教育","Education"),education),
+        });
+        let row = (room/(fields.len()+1) as f32).min(29.);
+        let key = if skin.english() {108.} else {94.};
         let history = if profile.history.is_empty() { absent.to_owned() } else { profile.history.join("、") };
-        let oral_work = self.session.and_then(|session| session.activities.as_ref())
-            .is_some_and(|activities| activities.oral_work.is_some());
-        let history_height = (h-333.).clamp(24.,85.);
-        let history_height = if oral_work { history_height.min(h-336.) } else { history_height };
-        let history_height = history_height - extra;
-        if history_height >= 18. {
-            skin.paragraph(t, &format!("{} · {history}", say("经历","History")),
-                0, [x+22.,y+193.+extra,w-44.,history_height], palette().ivory, 1.);
-        }
+        let mut summary = format!("{} · {history}",say("经历","History"));
         let conditions = profile.traits.iter().filter(|value| !profile.history.contains(value)).map(String::as_str).collect::<Vec<_>>();
-        let traits_y = y + (h - 140.).clamp(221., 282.);
-        if !conditions.is_empty() && (!oral_work || traits_y + 21. <= y+h-139.) {
-            skin.text(t,&conditions.join("、"),0,[x+22.,traits_y],w-44.,palette().ivory);
+        if !conditions.is_empty() {
+            summary.push_str(&format!("    {} · {}",say("特质","Traits"),conditions.join("、")));
         }
+        // Share one row only when the full single-column body can return to native size.
+        let paired_row = ((top+room-top.ceil())/fields.len() as f32).floor();
+        let half = ((column-16.)*0.5).floor();
+        let pair = if compact && column==span && row<21. && paired_row>=21.
+            && !summary.contains('\n') && skin.width(&summary,0)+11.<=column
+            && fields.iter().all(|&(label,value)| !value.contains('\n')
+                && skin.width(label,0)+10.<=key && skin.width(value,0)+key+5.<=column) {
+            fields.windows(2).enumerate().filter_map(|(i,items)| {
+                let a=skin.width(items[0].1,0);
+                let b=skin.width(items[1].1,0);
+                (a.max(b)+key+5.<=half).then_some((i,a+b))
+            }).min_by(|a,b|a.1.total_cmp(&b.1)).map(|(i,_)|i)
+        } else {None};
+        let (body_top,row) = if pair.is_some() {(top.ceil(),paired_row)} else {(top,row)};
+        let scale = (row/21.).min(1.);
+        for (i,(label,value)) in fields.iter().enumerate() {
+            let index=i-usize::from(pair.is_some_and(|first|i>first));
+            let second=index!=i && pair==Some(index);
+            let line = body_top + index as f32*row;
+            let baseline = |s:f32| {
+                let pos=line+(row-20.*s)*0.5;
+                if pair.is_some() {pos.round()} else {pos}
+            };
+            if !second {
+                m.rect(left,line,column,row-1.,skin1900::alpha(if index%2==0 {p.raised} else {p.shade},79));
+            } else {
+                m.rect((left+half+8.).round(),line+4.,1.,row-9.,p.line);
+            }
+            let start=if pair.is_some() {left.round()+if second {half+16.} else {0.}} else {left};
+            skin.text_scaled(t,label,0,[start+5.,baseline(scale),key-9.],p.muted,scale,false);
+            let available = (if pair==Some(index) {half} else {column})-key-4.;
+            let fit = scale.min(available/(skin.width(value,0)+1.));
+            skin.text_scaled(t,value,0,[start+key,baseline(fit),available],
+                if *value==absent {p.muted} else {p.ivory},fit,false);
+        }
+        let history_top = body_top + row*(fields.len()-usize::from(pair.is_some())) as f32;
+        let history_width = if history_top < top+105. {column} else {span};
+        let remaining = top+room-history_top;
+        if remaining>=43. {
+            skin.paragraph(t,&summary,0,[left+5.,history_top+2.,history_width-9.,remaining-2.],p.ivory,1.);
+        } else {
+            let fit = scale.min((history_width-10.)/(skin.width(&summary,0)+1.));
+            let start=if pair.is_some() {left.round()} else {left};
+            skin.text_scaled(t,&summary,0,[start+5.,history_top,history_width-9.],p.ivory,fit,false);
+        }
+        let traits_y = y+h-155.;
         if self.session.is_some_and(|session| session.activities.is_some()) {
             self.personal_activities(m,t,hits,[x,y+h-151.,w,151.]);
         } else if let Some(assessment) = &character.assessment {
@@ -1975,6 +2263,7 @@ impl Display<'_> {
         let left=x+23.;
         let span=width-46.;
         skin1900::panel(m,a);
+        skin1900::heading(m,a,51.);
         self.center(t,self.skin.choose("消息记录","Messages"),1,[x+width*0.5,y+17.],width-108.,p.ivory);
         close_button(m,hits,[x+width-21.,y+17.],Action::Hud(Command::Messages));
         skin1900::rule(m,left,y+51.,span);
@@ -2050,7 +2339,7 @@ impl Display<'_> {
         hits.push(Hit{area,action:Action::Floating(self.hud.menu_kind())});
         skin1900::panel(m,area);
         let title=match menu{
-            Menu::System=>"系统菜单",Menu::Save=>"保存",Menu::Load=>"加载",
+            Menu::System=>self.skin.choose("系统菜单","System menu"),Menu::Save=>"保存",Menu::Load=>"加载",
             Menu::Overwrite(_)=>"覆盖已有存档？",Menu::Departure=>"保存当前游戏？",
             Menu::Settings=>{
                 self.settings(m,t,hits,area,Command::Menu(Menu::System),false);
@@ -2058,6 +2347,7 @@ impl Display<'_> {
             }
             Menu::None=>unreachable!(),
         };
+        skin1900::heading(m,area,49.);
         self.center(t,title,1,[x+width*0.5,y+17.],width-116.,palette().ivory);
         skin1900::rule(m,x+28.,y+49.,width-56.);
         let action=|command|Some(Action::Hud(command));
@@ -2066,15 +2356,53 @@ impl Display<'_> {
                 let connected=self.session.is_some();
                 let slots=self.session.is_some_and(|s|!s.observer);
                 close_button(m,hits,[x+width-23.,y+17.],Action::Hud(Command::Menu(Menu::None)));
-                let rows=[("保存",slots.then_some(Command::Menu(Menu::Save))),("加载",slots.then_some(Command::Menu(Menu::Load))),
-                    ("设置",Some(Command::Menu(Menu::Settings))),
+                let p=palette();
+                let rows=[(self.skin.choose("保存","Save"),slots.then_some(Command::Menu(Menu::Save))),
+                    (self.skin.choose("加载","Load"),slots.then_some(Command::Menu(Menu::Load))),
+                    (self.skin.choose("设置","Settings"),Some(Command::Menu(Menu::Settings))),
                     (self.skin.choose("返回主菜单","Return to main menu"),self.managed.then_some(Command::Departure("system:main_menu"))),
-                    ("退出",(!connected||self.managed).then_some(Command::Quit))];
+                    (self.skin.choose("退出","Quit"),(!connected||self.managed).then_some(Command::Quit))];
                 for (i,(label,cmd)) in rows.into_iter().enumerate() {
                     let a=[x+32.,y+63.+i as f32*45.,width-64.,36.];
-                    let color=if cmd.is_some(){palette().ivory}else{palette().muted};
+                    let color=if cmd.is_some(){p.ivory}else{p.muted};
                     self.button_face(m,a,false,cmd.is_some());
-                    self.center(t,label,0,[x+width*0.5,a[1]+7.],a[2]-16.,color);
+                    if i==3 {m.rect(a[0]+18.,a[1]-5.,a[2]-36.,1.,p.line);}
+                    {
+                        let (cx,cy)=(a[0]+23.,a[1]+18.);
+                        let ink=if cmd.is_none(){p.line}else if i==4 {p.danger}else{p.gold};
+                        if i<2 {
+                            // Tray with an inward or outward arrow.
+                            m.rect(cx-8.,cy+6.,16.,2.,ink);
+                            for side in [-1.,1.] {
+                                m.rect(cx+side*7.-1.,cy+2.,2.,5.,ink);
+                            }
+                            let dir=if i==0 {1.} else {-1.};
+                            let tip=cy-2.5+dir*5.5;
+                            m.rect(cx-1.,cy-8.,2.,11.,ink);
+                            for side in [-1.,1.] {
+                                m.line([cx,tip],[cx+side*4.5,tip-dir*4.5],2.,ink);
+                            }
+                        } else if i==2 {
+                            arc(m,[cx,cy],5.5,0.,std::f32::consts::TAU,2.,ink);
+                            for tooth in 0..8 {
+                                let (s,c)=(tooth as f32*std::f32::consts::FRAC_PI_4).sin_cos();
+                                m.line([cx+6.*c,cy+6.*s],[cx+9.*c,cy+9.*s],2.5,ink);
+                            }
+                            m.rect(cx-1.,cy-1.,2.,2.,ink);
+                        } else if i==3 {
+                            m.line([cx+7.,cy+6.],[cx+7.,cy-2.],2.,ink);
+                            m.line([cx+8.,cy-2.],[cx-7.,cy-2.],2.,ink);
+                            for dy in [-5.,5.] {m.line([cx-7.,cy-2.],[cx-2.,cy-2.+dy],2.,ink);}
+                        } else {
+                            arc(m,[cx,cy],7.,-0.94,4.08,2.,ink);
+                            m.line([cx,cy-9.],[cx,cy+1.],2.,ink);
+                        }
+                    }
+                    let space=a[2]-72.;
+                    let text_width=self.skin.width(label,0);
+                    let scale=(space/(text_width+1.)).min(1.);
+                    self.skin.text_scaled(t,label,0,[x+(width-text_width*scale)*0.5,
+                        a[1]+7.+10.*(1.-scale),space],color,scale,false);
                     if let Some(cmd)=cmd {Self::hit(hits,a,cmd);}
                 }
             },
@@ -2210,9 +2538,11 @@ pub fn page_rect(hud:&Hud,size:[u32;2],session:Option<&Session>)->Option<[f32;4]
             let compact=hud.market_chooser.is_none() && hud.market_search.is_none()
                 && session.and_then(|s|s.market.as_ref()).is_some_and(|v|v.quote.is_none()
                     && ((v.content=="activity" && v.orders.is_empty()) || (v.content=="transport" && v.logistics_len()==0)));
-            let height=(h-118.).min(if compact {324.} else {560.});
+            // Keep both rows of tabs stationary when an empty ledger shrinks.
+            let full_height=(h-118.).min(560.);
+            let height=if compact {full_height.min(324.)} else {full_height};
             let width=(w-36.).min((w*0.54).clamp(570.,720.));
-            Some([18.,((h-height)*0.5).max(64.),width,height])
+            Some([18.,((h-full_height)*0.5).max(64.),width,height])
         }
     }?;
     Some(hud.floating.bounds(hud.page_kind(session),size,rect))
