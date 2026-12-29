@@ -783,7 +783,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
                 });
             draw_marker(&mut mesh, &marker, compact);
         } else if marker.kind == VehicleKind::Train {
-            draw_train_heading(&mut mesh, &marker, candidate.passing);
+            draw_train_heading(&mut mesh, &marker, candidate.passing, camera);
         }
         frame.stats.represented_cargo += marker.aggregate_count;
         frame.stats.aggregated_cargo += marker.aggregate_count - 1;
@@ -815,7 +815,7 @@ fn passing_trains(rows: &mut [ProjectedCargo<'_>], size: [u32; 2]) {
         for b in before {
             if a.cargo.reversed == b.cargo.reversed || !visible(b) { continue; }
             let delta = Vec2::from_array(b.position) - Vec2::from_array(a.position);
-            if delta.length_squared() > 64.*64. || a.cargo.segment_id != b.cargo.segment_id { continue; }
+            if delta.length_squared() > 144.*144. || a.cargo.segment_id != b.cargo.segment_id { continue; }
             let u = Vec2::from_array(a.tangent);
             let v = Vec2::from_array(b.tangent);
             let opposing = -u.dot(v);
@@ -825,9 +825,11 @@ fn passing_trains(rows: &mut [ProjectedCargo<'_>], size: [u32; 2]) {
             let axis = (u-v).normalize();
             let gap = f64::from(delta.dot(axis));
             let across = f64::from(delta.perp_dot(axis).abs());
+            // Allow several train lengths on either side of the meet.
+            // Evaluate from this frame alone, including paused camera moves.
             let weight = camera::smooth(0.55,0.95,f64::from(opposing))
                 * (1.-camera::smooth(6.,16.,across))
-                * (1.-camera::smooth(42.,60.,gap)) * camera::smooth(-24.,-4.,gap);
+                * (1.-camera::smooth(40.,136.,gap)) * camera::smooth(-108.,-4.,gap);
             a.passing = a.passing.max(weight as f32);
             b.passing = b.passing.max(weight as f32);
         }
@@ -836,7 +838,7 @@ fn passing_trains(rows: &mut [ProjectedCargo<'_>], size: [u32; 2]) {
 
 // The rail model owns the centre after handoff. Move only the open tip
 // to the same local side on each train, hence opposite sides of the bed.
-fn draw_train_heading(mesh: &mut Mesh, marker: &Marker, passing: f32) {
+fn draw_train_heading(mesh: &mut Mesh, marker: &Marker, passing: f32, camera: &Camera) {
     let [x, y] = marker.position;
     let [u, v] = marker.tangent;
     let point = |a: f32, b: f32| [x + a*u - b*v, y + a*v + b*u];
@@ -844,13 +846,18 @@ fn draw_train_heading(mesh: &mut Mesh, marker: &Marker, passing: f32) {
     // A short open chevron leaves the engine, coal tender and coaches
     // visible. Retain the directional tip, aggregate bar and warning.
     for side in [-1., 1.] {
-        let wing = |a: f32, b: f32| point(a*(1.-0.38*passing), b*side*(1.-0.5*passing)-13.*passing);
+        let wing = |a: f32, b: f32| point(a*(1.-0.38*passing), b*side*(1.-0.5*passing)-11.*passing);
         mesh.shape(&[wing(tip, 0.), wing(13.4, 6.6), wing(11.7, 5.), wing(tip-3.5, 0.)], EDGE);
         mesh.shape(&[wing(tip-1., 0.), wing(13.4, 5.7), wing(12.8, 5.), wing(tip-2.4, 0.)], TRAIN_RGBA);
     }
     if marker.aggregate_count > 1 {
-        mesh.line(point(-11., 7.), point(0., 7.), 3.5, EDGE);
-        mesh.line(point(-10.5, 7.), point(-0.5, 7.), 1.9, TRAIN_RGBA);
+        // A short tab beside the coach denotes multiple consignments.
+        // In a tilted view its 1.91-high roof can project onto this side.
+        let rise = (1080. / camera.mpp).min(30.) * (1.91 / 15.402)
+            * (1.23 + 1.37 * camera::smooth(28.,62.5,camera.mpp)) * camera.pitch().sin();
+        let tab = |a, b: f32| point(a, b + (-u).max(0.) * rise as f32);
+        mesh.shape(&[tab(-7.6,3.3),tab(-0.4,3.3),tab(-1.4,5.8),tab(-6.6,5.8)], EDGE);
+        mesh.shape(&[tab(-6.8,3.9),tab(-1.2,3.9),tab(-1.8,5.2),tab(-6.2,5.2)], TRAIN_RGBA);
     }
     if marker.warning {
         mesh.shape(&[point(-11., -5.), point(-2., -5.), point(-6.5, -12.5)], EDGE);
