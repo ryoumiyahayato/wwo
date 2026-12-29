@@ -687,6 +687,15 @@ impl Display<'_> {
             }
             list_top += nav_height;
         }
+        // The government list alone starts with a non-interactive column key.
+        // Keep it out of the wheel count, page offsets and scrollbar extent.
+        let (column_key,unwrapped)=match unwrapped.split_first() {
+            Some((key @ Entry::DiplomaticRow(_,_,None),rows)) if desk.drawer==Drawer::Diplomacy =>
+                (Some(key),rows),
+            _ => (None,unwrapped),
+        };
+        let key_height=if column_key.is_some() {24.} else {0.};
+        list_top+=key_height;
         let mut event_rows=Vec::new();
         let mut starts=list.event_starts.iter().copied().peekable();
         for (source,row) in unwrapped.iter().cloned().enumerate() {
@@ -797,9 +806,9 @@ impl Display<'_> {
             self.skin.text_scaled(t,&caption,1,
                 [x+(w-run*scale)*0.5,y+21.+11.*(1.-scale),span],p.ivory,scale,false);
         }
-        let mut yy=list_top;
+        let mut yy=list_top-key_height;
         let mut end=offset;
-        for entry in &entries[offset..limit] {
+        for entry in column_key.into_iter().chain(&entries[offset..limit]) {
             let height=row_height(entry);
             if yy+height>bottom {break;}
             let a=[left,yy,width,29.];
@@ -914,7 +923,9 @@ impl Display<'_> {
                 }
             }
             yy+=height;
-            end+=1;
+            if column_key.is_none() || !matches!(entry,Entry::DiplomaticRow(_,_,None)) {
+                end+=1;
+            }
         }
         if diplomatic || receipt {
             // Keep the recorded outcome beside the controls even on a tall drawer.
@@ -985,7 +996,7 @@ impl Display<'_> {
                 }
             }
             let previous=if events {event_previous}
-            else if register || fleet_detail {page_before(offset)}
+            else if register || fleet_detail || column_key.is_some() {page_before(offset)}
             else {offset.saturating_sub((end-offset).max(1))};
             for (i,(label,next,enabled)) in [
                 (prev,previous,offset>0),
