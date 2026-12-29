@@ -542,15 +542,20 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let paint=pigment*mix(vec3f(1.),mix(cladding,gable,upper),small_plot);
         shaded=pow(paint,vec3f(2.2));
         if profile.housing && (relief.pad.y>>22u)!=0u {
-            // The street wing faces local -Z. Keep the light attached to
-            // its raised walls and the low, outward edge of each pitch.
-            // The latter remains visible when the walls turn edge-on.
+            // A street kit can contain sixteen houses in five pixels.
+            // The block centre is not the centre of each pitched roof.
+            // Carry one run of windows around a street corner, anchored
+            // to the fixed plot and the actual raised faces of its kit.
             let night=f32(relief.pad.y>>22u)/1023.;
-            let facade=.68+.32*smoothstep(-.58,.64,.36*normal.x-normal.z);
-            let upright_face=1.-smoothstep(.16,.55,abs(normal.y));
-            let eave=smoothstep(.04,.38,dot(wing,normal.xz))
-                *smoothstep(.18,.50,normal.y)*(1.-smoothstep(.92,.998,normal.y));
-            let aperture=facade*smoothstep(.10,.56,height)*max(upright_face,.89*eave);
+            let end=select(-1.,1.,(u32(-raw_x.w-16.)&1u)!=0u);
+            let along=end*wing.x;
+            let run=smoothstep(-.26,.44,.55*along-wing.y)*smoothstep(-.96,.08,along);
+            let facing=.72+.28*smoothstep(-.48,.42,.55*end*normal.x-normal.z);
+            // Project the upper wall's warm return onto the sloping eave
+            // when viewed from above. Leave level tops and paving unlit.
+            let upright_face=1.-smoothstep(.22,.62,abs(normal.y));
+            let eave=smoothstep(.18,.47,normal.y)*(1.-smoothstep(.955,.999,normal.y));
+            let aperture=run*facing*smoothstep(.08,.48,height)*max(upright_face,.86*eave);
             return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),HOUSE_NIGHT+night,aperture);
         }
     } else if monument {
@@ -620,10 +625,10 @@ fn encode(input: InstanceOut) -> vec4f {
     var linear = input.rgba.rgb;
     var tint=abs(input.tint);
     if input.tint>HOUSE_NIGHT {
-        // Threshold after interpolation so the wash stops below the ridge.
-        // The existing atmospheric pass still applies the night extinction.
-        let warm=(input.tint-HOUSE_NIGHT)*smoothstep(.35,.95,input.height);
-        linear=mix(linear,max(linear,vec3f(.93,.46,.12)),.56*warm);
+        // Keep fractional coverage of subpixel wall and eave triangles.
+        // The same blue night atmosphere still covers these amber faces.
+        let warm=(input.tint-HOUSE_NIGHT)*smoothstep(.045,.58,input.height);
+        linear=mix(linear,vec3f(1.,.53,.018),.96*warm);
         tint=1.;
     }
     let rgb = select(1.055*pow(linear,vec3f(1./2.4))-.055,12.92*linear,linear<=vec3f(.0031308));
