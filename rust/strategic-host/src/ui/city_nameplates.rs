@@ -502,7 +502,7 @@ impl Plate {
         &self, skin: &Skin, name: &str, screen: [f32; 2], occupied: &[Rect],
         map: &mut Mesh, text: &mut Mesh,
     ) -> Option<Rect> {
-        self.draw_local(skin,name,screen,occupied,map,text,0.,None,None,0.,&[])
+        self.draw_local(skin,name,screen,occupied,map,text,0.,None,None,0.,&[],false)
     }
 
     pub(super) fn draw_local(
@@ -518,6 +518,7 @@ impl Plate {
         avoid: Option<Rect>,
         orbit: f32,
         roofs: &[Rect],
+        snap_text: bool,
     ) -> Option<Rect> {
         if self.opacity <= 0. {
             return None;
@@ -623,6 +624,8 @@ impl Plate {
         }
         let dx = area[0] + side + badge;
         let dy = area[1] + (size[1] - height * scale) * 0.5;
+        // Snap the native-size run together, preserving advances and the plate.
+        let (dx,dy) = if snap_text && scale==1. { (dx.round(),dy.round()) } else { (dx,dy) };
         let ink = fade(crate::skin1900::palette().ivory, self.opacity);
         for Letter {
             rect: [x, y, w, h],

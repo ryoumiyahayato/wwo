@@ -607,13 +607,17 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     // Keep the same admitted places and the country and terminal reservations.
     let regional_names=regional && overview && ui.labels && ui.search.is_none()
         && ui.transport_detail.is_none() && !ui.formal.hud.market_map;
-    let ordinary_plates=regional_names && ui.thematic.atlas.selected.is_none()
-        || regional && ui.mode==Mode::Economic && !ui.formal.population_debug
+    let economic_sheet=regional && ui.mode==Mode::Economic
         && ui.search.is_none() && ui.transport_detail.is_none() && !ui.formal.hud.market_map
         && ui.thematic.atlas.sheet.as_ref().is_some_and(|sheet| {
             use crate::thematic_map::atlas::Topic;
             ui.thematic.atlas.selected==Some(sheet.topic) && !matches!(sheet.topic,Topic::Markets|Topic::Capacity)
         });
+    let ordinary_plates=regional_names && ui.thematic.atlas.selected.is_none()
+        || economic_sheet && !ui.formal.population_debug;
+    let geographic_plates=regional && ui.mode==Mode::Geographic && ui.labels
+        && ui.thematic.atlas.selected.is_none() && ui.search.is_none()
+        && ui.transport_detail.is_none() && !ui.formal.hud.market_map;
     let regional_gap=if regional_names {
         6.*crate::camera::smooth(1025.,2400.,ui.camera.mpp) as f32
     } else {0.};
@@ -674,10 +678,16 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
         let object=Object::Place(i);
         let name=object_name(world,skin,object);
         if let Some(tier)=tier {
+            let plain_city=geographic_plates && !chosen && place.facility.is_none()
+                && city_nameplates::urban(map_facilities::symbol(&place.symbol));
             // Once a name is admitted to the transport overlay, keep its
             // lettering readable against the lines until its normal cutoff.
             let opacity=if ui.mode==Mode::Economic && !ui.logistics_station_bounds.is_empty() {
                 opacity.max(0.89)
+            } else if opacity<1. && (plain_city || economic_sheet && tier==Tier::Capital && !chosen) {
+                // Only the admitted caption changes. Keep both ends of the fade
+                // fixed, including the original zero-alpha rejection above.
+                opacity/(opacity+(1.-opacity)/48.)
             } else if ordinary_plates && !chosen && tier!=Tier::Capital && opacity<1.
                 && place.facility.is_none() && city_nameplates::urban(map_facilities::symbol(&place.symbol)) {
                 // The original fade already admitted this caption. Compress
@@ -707,7 +717,9 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
             });
             let area=if local || globe.is_some() || avoid.is_some() {
                 let roofs=if local {ui.city_roofs} else {&[]};
-                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit,roofs)
+                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit,roofs,plain_city)
+            } else if plain_city {
+                plate.draw_local(skin,name,[w,h],occupied,plates,text,0.,None,None,0.,&[],true)
             } else {
                 plate.draw(skin,name,[w,h],occupied,plates,text)
             };
