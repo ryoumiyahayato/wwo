@@ -1017,10 +1017,27 @@ fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool, glyph: Option<Sh
         if marker.aggregate_count > 1 { mesh.line(point(-1.18,-0.52),point(-1.18,0.52),1.5,color); }
         return;
     }
+    let mut ink = color;
     if matches!(marker.kind, VehicleKind::Ship | VehicleKind::RiverBoat) {
-        mesh.shape(&[point(1.6,0.),point(0.55,0.72),point(-1.3,0.65),point(-1.3,-0.65),point(0.55,-0.72)], EDGE);
-        mesh.shape(&[point(1.35,0.),point(0.45,0.48),point(-1.05,0.43),point(-1.05,-0.43),point(0.45,-0.48)], color);
-        mesh.shape(&[point(-0.7,-0.24),point(0.05,-0.24),point(0.05,0.24),point(-0.7,0.24)], [176,214,218,245]);
+        // The blue route is visible under the small hull at handoff.
+        // Carry the model's wood and canvas into the existing symbol,
+        // retaining each part's alpha and the single network fade.
+        let tint = |mut far: [u8;4], near: [u8;3]| {
+            if let Some(g) = &glyph {
+                for i in 0..3 {
+                    let c = f32::from(far[i]);
+                    far[i] = (c + (f32::from(near[i]) - c) * g.near).round() as u8;
+                }
+            }
+            far
+        };
+        let edge = tint(EDGE, [5,20,31]);
+        let hull = tint(color, [221,143,76]);
+        let deck = tint([176,214,218,245], [255,244,215]);
+        ink = tint(color, [255,239,188]);
+        mesh.shape(&[point(1.6,0.),point(0.55,0.72),point(-1.3,0.65),point(-1.3,-0.65),point(0.55,-0.72)], edge);
+        mesh.shape(&[point(1.35,0.),point(0.45,0.48),point(-1.05,0.43),point(-1.05,-0.43),point(0.45,-0.48)], hull);
+        mesh.shape(&[point(-0.7,-0.24),point(0.05,-0.24),point(0.05,0.24),point(-0.7,0.24)], deck);
     } else {
         mesh.shape(&[point(1.35,0.),point(0.,0.95),point(-1.35,0.),point(0.,-0.95)], EDGE);
         mesh.shape(&[point(1.1,0.),point(0.,0.68),point(-1.1,0.),point(0.,-0.68)], color);
@@ -1028,14 +1045,8 @@ fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool, glyph: Option<Sh
     }
     // Keep the small arrowhead and alert at least as large as on the
     // lightest near load. Their anchors still follow the fitted hull.
-    let mut ink = color;
     let (dx, dy) = if let Some(g) = &glyph {
         let min = volume_size(0, Lod::Near);
-        // Use some of the deck colour to separate the narrower marks
-        // from the blue water. The mesh fade still applies exactly once.
-        for (c, deck) in ink[..3].iter_mut().zip([176.,214.,218.]) {
-            *c = (f32::from(*c) + (deck - f32::from(*c)) * 0.65 * g.near).round() as u8;
-        }
         ((min / g.along - 1.).max(0.), (min / g.beam - 1.).max(0.))
     } else { (0., 0.) };
     let arrow = |a: f32,b: f32| point(a + (a - 1.4) * dx, b + b * dy);
