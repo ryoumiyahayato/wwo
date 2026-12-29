@@ -58,7 +58,15 @@ impl Display<'_> {
             m.rect(box_x+10.+skin.width(visible,0),field+6.,1.5,21.,p.gold);
         }
         let unit=market_unit(&q.unit,skin.english());
-        self.ledger_text(t,unit,[left+width*0.47,field+7.,width*0.17],p.ivory,false);
+        let unit_x=left+width*0.47;
+        let unit_w=width*0.17;
+        let long_unit=q.onsite && skin.width(unit,0)>unit_w;
+        if let Some((first,last))=unit.split_once(' ').filter(|_|long_unit) {
+            self.ledger_text(t,first,[unit_x,field-2.,unit_w],p.ivory,false);
+            self.ledger_text(t,last,[unit_x,field+14.,unit_w],p.ivory,false);
+        } else {
+            self.ledger_text(t,unit,[unit_x,field+7.,unit_w],p.ivory,false);
+        }
         self.market_tab(m,t,hits,[left+split,field,width-split,33.],skin.choose("更新报价","Refresh quote"),
             (valid && !submitted).then(||command("requote",0)).flatten(),valid);
         let status=if submitted {skin.choose("已提交，等待交易结果","Submitted · awaiting result")}
@@ -69,14 +77,23 @@ impl Display<'_> {
         let card=field+75.;
         let card_h=if h>=440. {106.} else {86.};
         let buttons=card+card_h+16.;
-        let compact=ready && q.onsite && q.amount.is_some() && buttons+93.>=y+h-43.;
-        if compact {
+        let retail=ready && q.onsite && q.amount.is_some();
+        let compact=retail && buttons+93.>=y+h-43.;
+        // The quote supplies the display price and the payable amount
+        // independently. The finer price used for billing is not in this view.
+        let calculation=skin.choose("按精确单价 × 数量计货款","Exact unit price × quantity");
+        let rounding=|| {
             let step=money.localized(1,skin.english());
-            let detail=if skin.english() {format!("Total rounded up to 1 centime ({step})")}
-                else {format!("货款向上取整到 1 记账生丁（{step}）")};
+            if skin.english() {format!("Total rounds up in accounting centimes ({step} each)")}
+            else {format!("货款以 1 记账生丁（{step}）为单位向上取整")}
+        };
+        if compact {
             let span=(skin.width(status,0)+4.).min(width*0.41);
+            let right=left+span+10.;
+            let room=width-span-10.;
             self.ledger_text(t,status,[left,field+42.,span],p.success,false);
-            self.ledger_text(t,&detail,[left+span+8.,field+42.,width-span-8.],p.muted,true);
+            self.ledger_text(t,calculation,[right,field+33.,room],p.ivory,true);
+            self.ledger_text(t,&rounding(),[right,field+51.,room],p.muted,true);
         } else {
             self.ledger_text(t,status,[left,field+42.,width],if ready {p.success} else {p.warning},false);
         }
@@ -93,7 +110,7 @@ impl Display<'_> {
             let currency=if skin.english() && q.currency_name==money.name {money.symbol} else {q.currency_name.as_str()};
             let price=q.price.map_or_else(||"—".into(),|price|format!("{} {currency}/{unit}",money.number(price)));
             let mut value=format!("{} {currency}",money.number(amount));
-            let mut due=if q.onsite && shipping {skin.choose("应付货款","Goods total")} else {skin.choose("应付总额","Total due")}.to_owned();
+            let mut due=if q.onsite {skin.choose("应付货款","Amount due")} else {skin.choose("应付总额","Total due")}.to_owned();
             if skin.english() && q.currency_name==money.name {
                 let denomination=currency_label(money.name,money.symbol);
                 let title=format!("{due} · {denomination}");
@@ -103,9 +120,11 @@ impl Display<'_> {
                     value=format!("{} {denomination}",money.number(amount));
                 }
             }
-            let edges=[0.,0.35,0.62,1.];
+            let price_label=if q.onsite {skin.choose("显示单价（精度有限）","Approx. unit price")}
+                else {skin.choose("核定单价","Unit price")};
+            let edges=if long_unit {[0.,0.36,0.66,1.]} else {[0.,0.35,0.62,1.]};
             for (i,(label,value)) in [
-                (skin.choose("核定单价","Unit price"),price),
+                (price_label,price),
                 (skin.choose("交付数量","Quantity"),format!("{shown} {unit}")),
                 (due.as_str(),value)
             ].into_iter().enumerate() {
@@ -147,11 +166,16 @@ impl Display<'_> {
                 self.ledger_text(t,tip,[left,buttons+44.,width],p.ivory,false);
             }
         }
-        if ready && q.onsite && q.amount.is_some() && buttons+93.<y+h-43. {
-            let step=money.localized(1,skin.english());
-            let detail=if skin.english() {format!("Goods amount rounds up to the next accounting centime ({step}).")}
-                else {format!("按精确单价计费，货款向上取整到 1 记账生丁（{step}）。")};
-            self.ledger_text(t,&detail,[left,buttons+70.,width],if q.amount==Some(1) {p.gold} else {p.muted},false);
+        if retail && !compact {
+            let ink=if q.amount==Some(1) {p.gold} else {p.muted};
+            let detail=rounding();
+            if buttons+118.<y+h-43. {
+                let note=skin.choose("显示单价精度有限","The displayed unit price has limited precision");
+                self.ledger_text(t,&format!("{note} · {calculation}"),[left,buttons+70.,width],p.ivory,false);
+                self.ledger_text(t,&detail,[left,buttons+93.,width],ink,false);
+            } else {
+                self.ledger_text(t,&format!("{calculation} · {detail}"),[left,buttons+70.,width],ink,false);
+            }
         }
         if !v.result.is_empty() {
             rule(m,left,y+h-43.,width);
