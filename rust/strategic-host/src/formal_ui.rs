@@ -1083,18 +1083,15 @@ impl Display<'_> {
             if self.population_debug { hits.push(Hit {area: [x,14.,width,54.], action: Action::DeskSurface}); }
             visual.text(text,title,0,[x+13.,20.],width-24.,palette().ivory);
             visual.text(text,subtitle,0,[x+13.,42.],width-24.,palette().muted);
-        } else {
-            let area = [left-8.,top-17.,width+16.,51.];
-            Self::hit(hits,area,Command::Page(Page::Technology));
-            if s.is_some() && self.hud.menu == Menu::None && self.hud.page == Page::Map
-                && !self.population_debug && !self.hud.market_map {
-                let hover = crate::lobby::contains(area, self.cursor);
-                let label = visual.choose("科技研发", "Research");
-                let span = (visual.width(label, 0) + 24.).min(width);
-                let badge = [left + (width-span)*0.5, top-5., span, 29.];
-                skin1900::button_state(panels, badge, false, true, hover);
-                visual.tab_label(text, label, badge, if hover { palette().ivory } else { palette().gold });
-            }
+        } else if s.is_some() && self.hud.menu == Menu::None && self.hud.page == Page::Map
+            && !self.population_debug && !self.hud.market_map {
+            let label = visual.choose("科技研发", "Research");
+            let span = (visual.width(label, 0) + 24.).min(width);
+            let badge = [left + (width-span)*0.5, top-5., span, 29.];
+            let hover = crate::lobby::contains(badge, self.cursor);
+            Self::hit(hits,badge,Command::Page(Page::Technology));
+            skin1900::button_state(panels, badge, false, true, hover);
+            visual.tab_label(text, label, badge, if hover { palette().ivory } else { palette().gold });
         }
         self.draw_player_mirror(art,clock,hits);
         if !observer && self.page_rect().is_none_or(|[_,y,_,height]| y+height<h-168. || self.hud.page!=Page::Market) {
@@ -1338,8 +1335,7 @@ impl Display<'_> {
         let [w,h]=self.size.map(|n|n as f32);
         let [margin,history_top,history_width,_]=self.history_rect();
         let research=self.session.is_some_and(|s|!s.observer) && !self.hud.market_map;
-        // The visible research badge starts five pixels above the history
-        // strip and is 29px tall. Its larger click target remains unchanged.
+        // Leave two pixels below the research badge.
         let under_badge=history_top-5.+29.+2.;
         let right=if self.hud.day_closing {self.close_badge()[0]-6.}else{w-clock_radius(w)-24.};
         // Size the plaque to the longer of the selection and command rows.
