@@ -4922,11 +4922,16 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
     }
     // Let wisps run across the large folds. Scaling the entire bend by
     // both octave frequencies draws nested hooks around every turn.
-    let offset=mix(vec3f(curl*1.25),vec3f(wide,folded,curl)-1.76*sweep.yzx,distant);
+    // The geographic cloud layer is already prominent before the globe
+    // transition. Ease only the fine warps toward their orbital shapes
+    // early, keeping the moving front and all three lattice origins fixed.
+    let lead=select(0.,.78*smoothstep(1250.,4050.,mpp),view.settings.y<.5);
+    let wisp=mix(distant,1.,lead);
+    let offset=mix(vec3f(curl*1.25),vec3f(wide,folded,curl)-1.76*sweep.yzx,wisp);
     let detail=shifted_field(front.yzx*3.41+offset,blocks.yzx*341);
     // Taper the two finest scales first where the globe turns away.
     let billows=detail*(1.-.25*rolloff);
-    let fringe=front.zxy-vec3f(.83,.74,.52)*sweep.zxy*distant;
+    let fringe=front.zxy-vec3f(.83,.74,.52)*sweep.zxy*wisp;
     let edge=shifted_field(fringe*8.27+detail*.66,blocks.zxy*827)*(1.-smoothstep(22000.,51000.,mpp))*(1.-.84*rolloff);
     var grain=1.;
     var spread=0.;
