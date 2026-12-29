@@ -804,11 +804,10 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wwo_map_lab::formal_bootstrap::WorldBootstrap;
 
     #[test]
     fn logistics_frontend_two_picks_show_denial_and_clear_cached_selection() {
-        let mut w=WorldBootstrap::load().unwrap().create("british_isles_1900").unwrap();
+        let mut w=crate::load_binary_test_bootstrap().unwrap().create("british_isles_1900").unwrap();
         let viewer=ViewerScope::Player{actor_id:&w.player().id};
         let map=w.logistics_map_snapshot(viewer,LogisticsQuery::default()).unwrap();
         let from=map.nodes.iter().find(|n|matches!(
@@ -843,7 +842,7 @@ mod tests {
 
     #[test]
     fn logistics_frontend_reroute_survives_viewer_change_and_filters_drop_stale_lots() {
-        let mut w=WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+        let mut w=crate::load_binary_test_bootstrap().unwrap().create("country_fra").unwrap();
         let price=w.quote_stock("potatoes",1000).unwrap().unit_centimes;
         let id=w.buy_freight("potatoes",1000,price).unwrap();
         let origin=w.freight_lots().find(|lot|lot.id==id).unwrap().origin.clone();

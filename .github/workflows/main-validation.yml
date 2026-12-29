@@ -308,6 +308,8 @@ jobs:
         env:
           WWO_WAVE7_EXPORT: ${{ runner.temp }}/wave7
         run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib stopped_plant_attribution_distinguishes_overlapping_constraints -- --nocapture
+          if ($LASTEXITCODE) { throw 'The stopped-plant order regression failed.' }
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib wave7_native_year -- --ignored --nocapture
           if ($LASTEXITCODE) { throw 'Annual AI audit failed.' }
       - name: Plot the annual AI decisions
@@ -353,7 +355,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the formal game and state tool
-        id: formal-build
         working-directory: rust/strategic-host
         shell: pwsh
         env:
@@ -378,8 +379,6 @@ jobs:
       - name: Verify repository data with one Windows binary test
         if: github.event_name == 'pull_request'
         shell: pwsh
-        env:
-          WWO_DATA_DIR: ${{ github.workspace }}/data
         run: |
           $log = cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab logistics_ui::tests::logistics_frontend_two_picks_show_denial_and_clear_cached_selection -- --exact --nocapture
           $testExit = $LASTEXITCODE
@@ -388,7 +387,6 @@ jobs:
             throw 'The targeted Windows runtime-data test did not pass.'
           }
       - name: Test the Windows game binaries
-        if: ${{ !cancelled() && steps.formal-build.outcome == 'success' }}
         shell: pwsh
         run: |
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bins -- --nocapture

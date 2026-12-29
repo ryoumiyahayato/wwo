@@ -14,6 +14,7 @@ const ARMY: &str = "army:pay_guards";
 fn setup() -> (WorldBootstrap, InitialWorld, OrgId) {
     let b = opening();
     let mut w = b.create("empire_of_japan").unwrap();
+    w.seed_test_muster_arms(GOV, PLACE, 100);
     w.recruit_army(ARMY, GOV, PLACE, 100, 25).unwrap();
     w.refresh_administrative_markets();
     let unit = w.armies()[ARMY].organization.clone();
@@ -237,6 +238,7 @@ fn posted_losses_and_overdue_wages_reduce_efficiency_and_stop_orders() {
 fn power_showdown_splits_actual_stores_and_preserves_detached_ownership() {
     let (_b, mut w, loyal) = setup();
     for name in ["army:mutinous", "army:neutral"] {
+        w.seed_test_muster_arms(GOV, PLACE, 30);
         w.recruit_army(name, GOV, PLACE, 30, 25).unwrap();
     }
     let rebel = w.armies()["army:mutinous"].organization.clone();

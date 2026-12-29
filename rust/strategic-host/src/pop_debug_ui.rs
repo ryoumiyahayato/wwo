@@ -2404,7 +2404,7 @@ mod market_debug_tests {
 
     #[test]
     fn daily_monitor_is_read_only_and_resets_on_exit() {
-        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        let mut world = crate::load_binary_test_bootstrap().unwrap().create("united_states_1900").unwrap();
         let mut panel = Panel::default();
         assert!(!panel.market_due(&world));
         panel.switch_page(Page::Market);
