@@ -911,8 +911,7 @@ impl Scene {
         mode: crate::ui::Mode,
         resident: bool,
         active: Option<&TransportNetwork>,
-        logistics: Option<&crate::thematic_map::Logistics>,
-        selected: Option<u64>,
+        cargo: &mut [crate::freight_overlay::Marker],
         water: impl Fn(Geo) -> Option<bool>,
         phase: f64,
         paused: bool,
@@ -935,26 +934,26 @@ impl Scene {
             return;
         }
         let buckets = &mut self.buckets;
-        let mut stage = |pose: Pose, fixed_id: Option<usize>| {
+        let mut stage = |pose: Pose, fixed_id: Option<usize>| -> bool {
             let stationary = fixed_id.is_some();
             if let Some(mut matrix) = view.matrix(pose) {
                 if !stationary && !traffic::liner_matrix(pose, &mut matrix, view.mpp, &water) {
-                    return;
+                    return false;
                 }
                 if !stationary { motion.visible = true; }
                 if stationary
                     && pose.pigment != BRIDGE
                     && covered(camera::geographic(pose.up.to_array()))
                 {
-                    return;
+                    return false;
                 }
                 let finish = fixed_id.map_or(0., |i| self.finishes[i]);
                 let load = match (fixed_id, activity) {
                     (Some(i), Some((world, observer))) if (1. ..=4.).contains(&finish) || finish == worksites::HALITE => {
-                        let Some(load) = self.worksites.activity(i, world, observer) else { return };
+                        let Some(load) = self.worksites.activity(i, world, observer) else { return false };
                         load
                     }
-                    _ if finish == worksites::HALITE => return,
+                    _ if finish == worksites::HALITE => return false,
                     _ => 0.,
                 };
                 if camera.mpp < 2500. / camera::SCALE_TARGET_PIXELS && (!stationary || load > 0.) {
@@ -981,7 +980,9 @@ impl Scene {
                     batch.push(row);
                 };
                 frontages::draw(pose, matrix, project);
+                return true;
             }
+            false
         };
         let mut start = 0;
         if !mode.landmarks() {
@@ -996,18 +997,18 @@ impl Scene {
             crate::ui::Mode::Political => camera.mpp < consignments::POLITICAL_MAX,
             _ => false,
         };
-        if let Some(snapshot) = logistics.filter(|_|near_cargo) {
-            self.fleet.project(snapshot.cargo_markers(),camera.mpp,selected,&water,|pose|stage(pose,None));
+        if near_cargo {
+            self.fleet.project(cargo,camera.mpp,&water,|pose|stage(pose,None));
         }
         if let Some(network) = active.filter(|_| mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP) {
             self.traffic.visit_services(
                 service_seconds,
                 &live_traffic::LiveTraffic::scheduled(network),
                 true,
-                |pose| stage(pose, None),
+                |pose| { stage(pose, None); },
             );
         } else if mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP {
-            self.traffic.visit_published(service_seconds, |pose| stage(pose, None));
+            self.traffic.visit_published(service_seconds, |pose| { stage(pose, None); });
         } else {
             self.traffic.clear(service_seconds);
         }

@@ -86,6 +86,10 @@ impl Logistics {
         self.cargo.as_ref().map_or(&[], |state| state.frame().markers.as_slice())
     }
 
+    pub(crate) fn cargo_markers_mut(&mut self) -> &mut [freight_overlay::Marker] {
+        match &mut self.cargo {Some(state) => state.markers_mut(), None => &mut []}
+    }
+
     pub(crate) fn selected_progress(&self, reservation: u64, edge: &str, reversed: bool) -> Option<f64> {
         self.cargo.as_ref()?.selected_progress(reservation, edge, reversed)
     }
@@ -98,15 +102,34 @@ impl Logistics {
         true
     }
 
+    pub(crate) fn published_for(&self, session: &crate::formal_ui::Session, good: Option<&str>,
+        administration: u64) -> bool {
+        let (Some(source),Some(data),Some(layer)) = (&self.source,&self.data,&self.cargo) else {return false;};
+        !self.stale && source.debug == session.observer && (session.observer || source.actor == session.player)
+            && source.good.as_deref() == good && source.administration == administration
+            && source.network_geometry_revision == data.network_geometry_revision
+            && layer.published_at(data,session.total_minutes)
+    }
+
+    pub(crate) fn cargo_projected_for(&self, camera:&Camera, size:[u32;2]) -> bool {
+        self.cargo.as_ref().is_some_and(|layer|layer.projected_for(camera,size))
+    }
+
     pub(crate) fn reproject_published(&mut self, session: &crate::formal_ui::Session, good: Option<&str>,
         administration: u64, camera: &Camera, size: [u32;2], scene: &TransportScene,
         display_minute: Option<f64>) -> bool {
-        if self.stale || !self.source.as_ref().is_some_and(|source|
-            source.debug == session.observer && (session.observer || source.actor == session.player)
-                && source.good.as_deref() == good && source.administration == administration)
-        { return false; }
-        let (Some(data), Some(layer)) = (&self.data, &mut self.cargo) else { return false; };
-        layer.reproject_published(data, session.total_minutes, camera, size, scene, display_minute)
+        if !self.published_for(session,good,administration) {return false;}
+        let Some(layer)=&mut self.cargo else {return false;};
+        layer.reproject_published(camera,size,scene,display_minute);
+        true
+    }
+
+    pub(crate) fn discard_projection(&mut self) {
+        self.projection=None;
+        self.dots.clear();
+        self.paths.clear();
+        self.station_bounds.clear();
+        self.dynamic_key=None;
     }
 
     pub(crate) fn edge_visible(&self, id:&str) -> bool {
@@ -280,7 +303,7 @@ impl Logistics {
         let mut rails = BTreeSet::new();
         if camera.mpp <= crate::cold_scene::consignments::HANDOFF && logistics_opacity(camera.mpp) > 0.01 {
             for marker in self.cargo_markers() {
-                if marker.kind != freight_overlay::VehicleKind::Train || marker.model_heading.is_none()
+                if marker.kind != freight_overlay::VehicleKind::Train || !marker.admitted
                     || !visible(Vec2::from_array(marker.position),size,0.) || preview.contains(&marker.segment_id)
                 { continue; }
                 let Some(data) = self.data.as_ref() else { break; };

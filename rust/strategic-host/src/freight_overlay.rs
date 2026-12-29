@@ -152,6 +152,12 @@ pub struct Marker {
     /// Endpoint-only relations can still have a 2D mark, never a model.
     #[serde(skip)]
     pub(crate) model_heading: Option<[f64; 3]>,
+    /// Resident projection and water checks must succeed in this frame.
+    #[serde(skip)]
+    pub(crate) admitted: bool,
+    /// A logistics observer can see rows that have no public vehicle detail.
+    #[serde(skip)]
+    pub(crate) selectable: bool,
     pub lon_lat: [f64; 2],
     pub size: f32,
     pub kind: VehicleKind,
@@ -216,6 +222,7 @@ impl Default for Frame {
 #[derive(Clone)]
 struct MovingCargo {
     segment_id: String,
+    selectable: bool,
     reversed: bool,
     starts: i64,
     ends: i64,
@@ -324,15 +331,21 @@ impl State {
         }
     }
 
-    pub(crate) fn reproject_published(&mut self, data: &LogisticsMapSnapshot, minute: u64,
-        camera: &Camera, size: [u32; 2], scene: &crate::transport_scene::TransportScene,
-        display_minute: Option<f64>) -> bool {
-        if self.revision != Some(data.revision) || u64::try_from(self.snapshot.minute) != Ok(minute)
-            || self.snapshot.minute >= data.refresh_minute
-            || !self.view.as_ref().is_some_and(|(c,s)| c == camera && *s == size)
-        { return false; }
+    pub(crate) fn published_at(&self, data: &LogisticsMapSnapshot, minute: u64) -> bool {
+        self.revision == Some(data.revision) && u64::try_from(self.snapshot.minute) == Ok(minute)
+            && self.snapshot.minute < data.refresh_minute
+            && self.geometry_day == self.snapshot.minute / wwo_map_lab::formal_clock::MINUTES_PER_DAY
+    }
+
+    pub(crate) fn projected_for(&self, camera: &Camera, size: [u32; 2]) -> bool {
+        !self.projection_dirty && self.view.as_ref().is_some_and(|(c,s)| c == camera && *s == size)
+    }
+
+    pub(crate) fn reproject_published(&mut self, camera: &Camera, size: [u32; 2],
+        scene: &crate::transport_scene::TransportScene, display_minute: Option<f64>) {
+        // The authorised rows contain world-space legs. Pixel bins, marker
+        // representatives, headings and hit bounds belong to this camera.
         self.project_at(camera, size, Some(scene), display_minute);
-        true
     }
 
     // Geometry, authorisation and leg windows remain at their published
@@ -340,8 +353,7 @@ impl State {
     fn project_at(&mut self, camera: &Camera, size: [u32; 2],
         scene: Option<&crate::transport_scene::TransportScene>, display_minute: Option<f64>) {
         let display_minute = display_minute.filter(|_| !self.snapshot.cargo.is_empty());
-        if !self.projection_dirty && self.snapshot.display_minute == display_minute
-            && self.view.as_ref().is_some_and(|(c,s)| c == camera && *s == size) {return;}
+        if self.snapshot.display_minute == display_minute && self.projected_for(camera, size) {return;}
         self.projection_dirty = false;
         self.mesh_revision = self.mesh_revision.wrapping_add(1);
         self.snapshot.display_minute = display_minute;
@@ -362,6 +374,7 @@ impl State {
     pub fn mesh(&self) -> &Mesh { &self.mesh }
     pub(crate) fn mesh_revision(&self) -> u64 { self.mesh_revision }
     pub fn frame(&self) -> &Frame { &self.frame }
+    pub(crate) fn markers_mut(&mut self) -> &mut [Marker] { &mut self.frame.markers }
     pub(crate) fn selected_progress(&self, reservation: u64, edge: &str, reversed: bool) -> Option<f64> {
         // A group representative can change. Always look up the selected
         // reservation in the authorised list, never another member's pose.
@@ -389,7 +402,9 @@ impl State {
     pub fn geometry(&self) -> impl Iterator<Item = &RouteGeometry> { self.geometry.values() }
     pub fn hit_test(&self, cursor: [f64; 2]) -> Option<&Marker> {
         if cursor.iter().any(|x| !x.is_finite()) { return None; }
+        let resident = self.view.as_ref().is_some_and(|(c,_)| c.mpp <= crate::cold_scene::consignments::HANDOFF);
         self.frame.markers.iter().filter_map(|marker| {
+            if resident && marker.model_heading.is_some() && !marker.admitted { return None; }
             let d = (cursor[0] - f64::from(marker.position[0])).hypot(cursor[1] - f64::from(marker.position[1]));
             (d <= f64::from(marker.size) * 2.6 + 3.).then_some((d, marker))
         }).min_by(|(a, _), (b, _)| a.total_cmp(b)).map(|(_, marker)| marker)
@@ -489,7 +504,14 @@ fn capture(world: &InitialWorld, data: &LogisticsMapSnapshot,
             let reason = if row.detours.is_empty() { WarningReason::RebookedAfterInterruption } else { WarningReason::DetourAroundBlockade };
             snapshot.warnings.entry((row.edge.clone(),reason)).or_default();
         }
-        snapshot.cargo.push(MovingCargo { segment_id:row.edge.clone(), reversed:row.reversed, starts:row.starts, ends:row.ends,
+        let selectable = world.transport_vehicle(row.reservation).is_some_and(|v| {
+            v.freight && v.alongside_seaport.is_none() && v.segment_id == row.edge.as_str()
+                && v.progress.is_finite() && world.transport().segment(v.segment_id).is_some_and(|edge| {
+                    edge.mode == v.mode && if row.reversed { edge.from == v.to && edge.to == v.from }
+                        else { edge.from == v.from && edge.to == v.to }
+                })
+        });
+        snapshot.cargo.push(MovingCargo { segment_id:row.edge.clone(), selectable, reversed:row.reversed, starts:row.starts, ends:row.ends,
             return_progress:None, load_units:row.load, info });
     }
     snapshot
@@ -688,6 +710,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
         .map(|(id, _)| id.as_str()).collect();
     let mut clustered: BTreeMap<(i32,i32,VehicleKind,u8), ProjectedCargo<'_>> = BTreeMap::new();
     for cargo in &snapshot.cargo {
+        if !(cargo.starts..cargo.ends).contains(&snapshot.minute) {continue;}
         let Some(path) = geometry.get(&cargo.segment_id) else { continue; };
         let Some(progress) = snapshot.progress(cargo)
             .filter(|progress| progress.is_finite()) else { frame.stats.unsupported_or_unmapped += 1; continue; };
@@ -701,8 +724,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
                 GeometryEvidence::HistoricalCorridor | GeometryEvidence::EstimatedCorridor | GeometryEvidence::EstimatedSeaTrack),
             VehicleKind::Convoy => false,
         };
-        let moving = (cargo.starts..cargo.ends).contains(&snapshot.minute);
-        let model_heading = (tracked && moving).then_some(sample.tangent);
+        let model_heading = tracked.then_some(sample.tangent);
         frame.stats.projected_cargo += 1;
         let bin = ((f64::from(tangent[1]).atan2(f64::from(tangent[0])) + std::f64::consts::TAU) / (std::f64::consts::TAU / 8.)).floor() as u8 % 8;
         let key = ((f64::from(position[0])/lod.cell_pixels()).floor() as i32, (f64::from(position[1])/lod.cell_pixels()).floor() as i32, kind, bin);
@@ -739,6 +761,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
         let marker = Marker {
             position: candidate.position, tangent: candidate.tangent, lon_lat: candidate.lon_lat,
             model_heading: candidate.model_heading,
+            admitted: false, selectable: candidate.cargo.selectable,
             kind: candidate.kind, segment_id: candidate.cargo.segment_id.clone(),
             geometry_evidence: candidate.evidence, progress: candidate.progress,
             aggregate_count: candidate.aggregate_count, load_units: candidate.load_units,
@@ -868,7 +891,7 @@ mod tests {
     use wwo_map_lab::formal_clock::MINUTES_PER_DAY;
 
     fn cargo(id:u64,segment:&str,starts:i64,ends:i64)->MovingCargo {
-        MovingCargo {segment_id:segment.into(),reversed:false,starts,ends,return_progress:None,load_units:2,
+        MovingCargo {segment_id:segment.into(),selectable:false,reversed:false,starts,ends,return_progress:None,load_units:2,
             info:CargoInfo {reservation_id:id,lot_id:Some(format!("test:{id}")),commodity_id:Some("coal".into()),goods_name_zh:"煤炭".into(),
                 origin_name_zh:"甲城".into(),destination_name_zh:"乙城".into(),quantity:Some(1.),quantity_unit_zh:Some("吨".into()),arrival_minute:Some(ends),arrival_date:arrival_date(ends),returning:false,rerouted:false,blocked_alternative_segments:Vec::new(),endpoints_are_leg_only:false}}
     }

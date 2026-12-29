@@ -2665,14 +2665,15 @@ impl Renderer {
 
     pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2], mode: crate::ui::Mode,
         resident: bool, active: Option<&wwo_map_lab::transport::TransportNetwork>,
-        logistics: Option<&crate::thematic_map::Logistics>, selected: Option<u64>, phase: f64, paused: bool,
+        cargo: &mut [crate::freight_overlay::Marker], phase: f64, paused: bool,
         motion: &mut crate::cold_scene::traffic::Motion,
         activity: Option<(&wwo_map_lab::formal_bootstrap::InitialWorld, bool)>,
         covered: impl Fn([f64; 2]) -> bool) {
+        for marker in cargo.iter_mut() { marker.admitted = false; }
         if let Some(scene) = &mut self.cold_scene {
             let water = self.water_pages.as_ref();
-            scene.prepare(&self.queue, camera, size, mode, resident, active, logistics,
-                selected, |ll| water.and_then(|pages|pages.point_is_water(ll)), phase, paused, motion, activity, covered);
+            scene.prepare(&self.queue, camera, size, mode, resident, active, cargo,
+                |ll| water.and_then(|pages|pages.point_is_water(ll)), phase, paused, motion, activity, covered);
         } else {
             motion.visible = false;
         }

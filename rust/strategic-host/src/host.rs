@@ -128,11 +128,12 @@ struct PublishedMap {
     size: [u32; 2],
     mode: Mode,
     planning: bool,
+    routes_projected: bool,
     vehicles: overlay::Mesh,
     vehicle_models: Vec<landmarks::VisibleModel>,
     vehicle_selection: Option<transport_ui::ObjectId>,
     cargo: bool,
-    cargo_date: Date,
+    cargo_date: Option<Date>,
     viewer: Option<(String, bool)>,
     staff: Option<(overlay::Mesh, Vec<(overlay::Mesh, ui::Ink)>)>,
 }
@@ -696,11 +697,24 @@ impl Host {
         self.dirty=true;
     }
 
-    fn published_projection_matches(&self, planning: bool) -> bool {
-        self.published_map.as_ref().is_some_and(|map| map.camera==self.camera
+    fn published_scope_matches(&self, planning: bool) -> bool {
+        self.published_map.as_ref().is_some_and(|map| map.mode==self.mode && map.planning==planning
             && map.viewer.as_ref().map(|(id, observer)| (id.as_str(), *observer))
                 == self.state.session.as_ref().map(|s| (s.player.as_str(), s.observer))
-            && map.size==self.size && map.mode==self.mode && map.planning==planning)
+        )
+    }
+
+    fn published_projection_matches(&self, planning: bool) -> bool {
+        self.published_scope_matches(planning) && self.published_map.as_ref()
+            .is_some_and(|map|map.camera==self.camera && map.size==self.size)
+    }
+
+    fn cargo_projection_matches(&self) -> bool {
+        let good=if self.mode==Mode::Economic {self.logistics_ui.good.as_deref()} else {None};
+        self.published_projection_matches(false)
+            && self.published_map.as_ref().is_some_and(|m|m.cargo && m.cargo_date==Some(self.state.date))
+            && self.state.session.as_ref().is_some_and(|s|self.logistics.published_for(s,good,self.state.administration_revision))
+            && self.logistics.cargo_projected_for(&self.camera,self.size)
     }
 
     fn pick_transport(&mut self, point: [f64; 2]) -> bool {
@@ -708,7 +722,16 @@ impl Host {
         if !self.published_projection_matches(false) { return false; }
         if !self.mode.transport_overlay() || self.hud.page!=HudPage::Map || self.hud.menu!=HudMenu::None
             || self.search.is_some() || self.details || self.in_lobby() || self.hud.market_map {return false;}
-        let selection=self.transport_scene.as_ref().and_then(|scene|scene.pick(point));
+        let selection=self.transport_scene.as_ref().and_then(|scene| {
+            let map=self.published_map.as_ref()?;
+            if self.mode==Mode::Political && self.camera.mpp<crate::cold_scene::consignments::POLITICAL_MAX
+                && self.cargo_projection_matches() {
+                if let Some(hit)=transport_scene::TransportScene::pick_freight(self.logistics.cargo_markers(),self.size,point) {
+                    return Some(hit);
+                }
+            }
+            if map.routes_projected {scene.pick(point)} else {None}
+        });
         if selection.is_none() {return false;}
         self.select_transport(selection);
         true
@@ -1538,12 +1561,26 @@ impl Host {
         let show_routes = self.mode.route_overlay() || planning_transport;
         let routes = transport_world.filter(|_| show_routes);
         let on_map = !loading && !self.in_lobby() && !self.hud.menu.modal() && self.native_session_active();
-        if !on_map || !self.published_projection_matches(planning_transport) {
+        let camera_changed=!self.published_projection_matches(planning_transport);
+        if !on_map || !self.published_scope_matches(planning_transport)
+            || (camera_changed && !self.published_map.as_ref().is_some_and(|map|map.cargo_date.is_some())) {
             self.published_map=None;
+        } else if camera_changed {
+            // Keep only the publication and the identity of an authorised
+            // selection. No screen geometry or hit area survives the move.
+            if let Some(map)=&mut self.published_map {
+                map.camera=self.camera.clone();
+                map.size=self.size;
+                map.routes_projected=false;
+                map.vehicle_models.clear();
+                map.vehicles=Default::default();
+                map.staff=None;
+                map.cargo=false;
+            }
         }
         if transport_world.is_some() && self.published_map.is_none() {
             self.published_map=Some(PublishedMap { camera:self.camera.clone(), size:self.size, mode:self.mode,
-                vehicle_models:Vec::new(), vehicle_selection:None, cargo:false, cargo_date:self.state.date,
+                vehicle_models:Vec::new(), vehicle_selection:None, cargo:false, cargo_date:None, routes_projected:false,
                 viewer:self.state.session.as_ref().map(|s| (s.player.clone(), s.observer)),
                 planning:planning_transport, vehicles:Default::default(), staff:None });
         }
@@ -1582,6 +1619,7 @@ impl Host {
             let route_mode = if planning_transport { Mode::Political } else { self.mode };
             self.transport_scene.as_mut().unwrap().update_map(&self.camera,self.size,&date,route_mode,world,
                 self.transport_selection.as_ref(), transport_route, planning_transport, self.renderer.as_ref().is_some_and(Renderer::has_cold_scene) && self.trial.road_layer==0)?;
+            if let Some(map)=&mut self.published_map {map.routes_projected=true;}
         }
         // The performance HUD is available in ordinary play. Only an
         // observer session may request the global logistics projection.
@@ -1613,36 +1651,63 @@ impl Host {
             }
             if let Some(scene) = self.transport_scene.as_ref() {
                 self.logistics.prepare_cargo_at(world,scene,&self.camera,self.size,display_minute)?;
-                self.logistics.prepare(scene,&self.camera,self.size,&date,&self.logistics_ui.preview_edges);
+            }
+        }
+        let show_cargo = show_logistics || close_freight;
+        if let Some(map) = &mut self.published_map {
+            if transport_world.is_some() {
+                let good = if show_logistics { self.logistics_ui.good.as_deref() } else { None };
+                map.cargo = show_cargo && self.state.session.as_ref().is_some_and(|s|
+                    self.logistics.published_for(s,good,self.state.administration_revision));
+                map.cargo_date = map.cargo.then_some(self.state.date);
+            } else {
+                // The authorised rows are not clipped to the old viewport.
+                // Project the current publication before preparing any ink.
+                map.cargo = show_cargo && map.cargo_date == Some(self.state.date)
+                    && self.state.session.as_ref().zip(self.transport_scene.as_ref()).is_some_and(|(s, scene)| {
+                        let good = if show_logistics { self.logistics_ui.good.as_deref() } else { None };
+                        self.logistics.reproject_published(s,good,self.state.administration_revision,
+                            &self.camera,self.size,scene,display_minute)
+                    });
+                if show_cargo && !map.cargo {map.cargo_date=None;}
+            }
+        }
+        let projection_ready=self.published_map.as_ref().is_some_and(|map|map.cargo);
+        if show_logistics && !projection_ready {
+            self.logistics.discard_projection();
+            self.logistics_ui.discard_map_hover(true);
+        }
+        let show_logistics=show_logistics && projection_ready;
+        let show_city_plan=!loading&&self.map_detail_active();
+        let resident_map=self.renderer.as_ref().is_some_and(Renderer::has_cold_scene);
+        // Release streamed pages before any resident coverage queries.
+        if resident_map {
+            if let Some(catalogue)=&mut self.city_models { catalogue.idle_pages(); }
+        }
+        let city_models=&self.city_models;
+        let markers=if projection_ready {self.logistics.cargo_markers_mut()} else {&mut []};
+        self.renderer.as_mut().unwrap().prepare_cold_instances(&self.camera,self.size,self.mode,show_city_plan && resident_map,
+            written_world.filter(|_|show_city_plan && resident_map).map(|w| w.transport()),
+            markers,self.water_phase,!sim_running,&mut motion,
+            written_world.map(|w| (w,scope_debug)),
+            |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
+        if show_logistics {
+            if let (Some(scene),Some(session))=(self.transport_scene.as_ref(),self.state.session.as_ref()) {
+                let preview=if transport_world.is_some() {self.logistics_ui.preview_edges.as_slice()}
+                    else {self.logistics_ui.published_preview(session)};
+                self.logistics.prepare(scene,&self.camera,self.size,&date,preview);
             }
             let hover = (self.drag.is_none() && self.resources_available() && !self.is_panel(self.cursor))
                 .then(||self.logistics.pick(self.cursor)).flatten();
             if matches!(self.logistics_ui.selected.as_ref(),Some(transport_ui::ObjectId::Segment(id)) if !self.logistics.edge_visible(id)) {
                 self.logistics_ui.selected=None;
             }
-            self.logistics_ui.set_hover(hover,world);
-            self.logistics.highlight(self.logistics_ui.hover.as_ref().or(self.logistics_ui.selected.as_ref()));
-        }
-        let show_cargo = show_logistics || close_freight;
-        if let Some(map) = &mut self.published_map {
-            if transport_world.is_some() {
-                map.cargo = show_cargo;
-                map.cargo_date = self.state.date;
-            } else if map.cargo {
-                // The worker has the world. Only advance the very same
-                // authorised publication, without refreshing business data.
-                let good = if show_logistics { self.logistics_ui.good.as_deref() } else { None };
-                map.cargo = show_cargo && map.cargo_date == self.state.date
-                    && self.state.session.as_ref().zip(self.transport_scene.as_ref()).is_some_and(|(s, scene)| {
-                        if !self.logistics.reproject_published(s,good,self.state.administration_revision,
-                            &self.camera,self.size,scene,display_minute) { return false; }
-                        if show_logistics {
-                            self.logistics.prepare(scene,&self.camera,self.size,&date,&self.logistics_ui.preview_edges);
-                            self.logistics.highlight(self.logistics_ui.hover.as_ref().or(self.logistics_ui.selected.as_ref()));
-                        }
-                        true
-                    });
+            if let Some(world)=transport_world {
+                self.logistics_ui.set_hover(hover.clone(),world);
+            } else if camera_changed || self.logistics_ui.hover!=hover {
+                self.logistics_ui.discard_map_hover(false);
             }
+            self.logistics.highlight(hover.as_ref().or(self.logistics_ui.selected.as_ref()));
         }
         if economic && !(show_logistics && self.logistics_ui.heat && self.logistics_ui.good.is_some()
             && self.logistics.snapshot().is_some()) {
@@ -1671,8 +1736,6 @@ impl Host {
         let feedback = military_feedback.as_deref().unwrap_or(self.feedback.as_str());
         let saved_battle_feedback = self.saved_battle_feedback();
         let mut shown_markers=std::mem::take(&mut self.shown_markers);
-        let show_city_plan=!loading&&self.map_detail_active();
-        let resident_map=self.renderer.as_ref().is_some_and(Renderer::has_cold_scene);
         let ui_start=crate::map_timing::timer();
         let mut windows=ui::floating::Stack::default();
         self.city_roofs.clear();
@@ -1696,11 +1759,6 @@ impl Host {
             self.city_roofs.extend(bounds.iter().map(|site|site.area));
             if self.camera.mpp<=65. {bounds} else {Vec::new()}
         } else { Vec::new() };
-        // As in the model pass, release streamed pages before checking
-        // coverage on the resident map. Reuse these projections below.
-        if resident_map {
-            if let Some(catalogue)=&mut self.city_models { catalogue.idle_pages(); }
-        }
         let projected_sites=if let Some(landmarks)=self.landmarks.as_ref().filter(|_|show_city_plan && self.mode.landmarks()) {
             landmarks.visible_sites(&date,&self.camera,self.size,
                 |point|self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),
@@ -1730,7 +1788,8 @@ impl Host {
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
             written_world, modern_terrain:view.map_style[1]>0.,
             surveyed_terrain:view.close_sample[0]>0. && view.close_sample[2]>0.5,
-            sea_relation_visible: on_map && show_routes && self.transport_scene.as_ref()
+            sea_relation_visible: on_map && show_routes && self.published_map.as_ref().is_some_and(|map|map.routes_projected)
+                && self.transport_scene.as_ref()
                 .is_some_and(transport_scene::TransportScene::sea_relation_visible),
             resource_root:&self.config.root,resource_warnings:&self.resource_warnings,
             city_sources:self.city_models.as_ref().map_or(&[],|catalogue|catalogue.sources.as_slice()),
@@ -1757,7 +1816,7 @@ impl Host {
             caption_cell,military_hover_km,military_edges,
             landmark_bounds:&landmark_bounds,
             city_roofs:&self.city_roofs,
-            terminal_bounds:if show_routes && self.published_map.is_some() {
+            terminal_bounds:if show_routes && self.published_map.as_ref().is_some_and(|map|map.routes_projected) {
                 self.transport_scene.as_ref().map_or(&[][..], |scene|scene.terminal_bounds.as_slice())
             } else {&[]},
             thematic:&self.thematic,
@@ -2039,17 +2098,7 @@ impl Host {
             models.retain(|model| !model.place.is_some_and(|i|
                 crate::cold_scene::paired_city(&self.world.places[i].id).is_some()));
         }
-        let city_models=&self.city_models;
         let cargo = self.published_map.as_ref().filter(|map| map.cargo).map(|_| &self.logistics);
-        let selected_vehicle=match self.transport_selection.as_ref() {
-            Some(transport_ui::ObjectId::Vehicle { reservation, .. }) if close_freight => Some(*reservation),
-            _=>None,
-        };
-        renderer.prepare_cold_instances(&self.camera,self.size,self.mode,show_city_plan && resident_map,
-            written_world.filter(|_|show_city_plan && resident_map).map(|w| w.transport()),
-            cargo, selected_vehicle,self.water_phase,!sim_running,&mut motion,
-            written_world.map(|w| (w,scope_debug)),
-            |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
         let civilian_routes = routes.filter(|_| self.mode!=Mode::Military || planning_transport);
         if let (Some(scene),Some(map))=(self.transport_scene.as_mut(),self.published_map.as_mut()) {
             if let Some(world) = civilian_routes.filter(|_| self.debug && !show_transport_detail
@@ -2057,12 +2106,21 @@ impl Host {
                 && !self.hud.market_map && self.country.is_none() && self.search.is_none()) {
                 scene.caption(&self.skin,self.cursor,self.size,world,&mut meshes);
             }
-            if civilian_routes.is_some() || (close_freight && scene.has_published_freight()
-                && map.vehicle_selection == self.transport_selection) {
+            let resident_freight=close_freight && show_city_plan && resident_map;
+            if civilian_routes.is_some() || resident_freight {
                 map.vehicle_models.clear();
                 map.vehicle_selection.clone_from(&self.transport_selection);
-                map.vehicles=scene.draw_vehicles(&self.camera,self.size,&date,civilian_routes,true,cargo,
-                    &mut map.vehicle_models,|model|renderer.has_model(model));
+                map.vehicles=if civilian_routes.is_some() {
+                    scene.draw_vehicles(&self.camera,self.size,&date,civilian_routes,!resident_freight,cargo,
+                        &mut map.vehicle_models,|model|renderer.has_model(model))
+                } else {
+                    scene.clear_vehicle_hits();
+                    Default::default()
+                };
+                if let Some(layer)=cargo.filter(|_|resident_freight) {
+                    transport_scene::TransportScene::freight_corners(layer.cargo_markers(),self.transport_selection.as_ref(),self.size,
+                        &mut map.vehicles);
+                }
             }
         }
         if let Some(map) = self.published_map.as_ref().filter(|map|
@@ -2070,7 +2128,6 @@ impl Host {
             // Vehicle models have no city page. Retain the unmodified LOD
             // range here so the host fade is applied exactly once per draw.
             models.extend(map.vehicle_models.iter().map(|m| landmarks::VisibleModel { city_page:None, ..*m }));
-            motion.visible |= selected_vehicle.is_some() && (!map.vehicle_models.is_empty() || !map.vehicles.indices.is_empty());
         }
         motion.visible |= show_logistics && display_minute.is_some()
             && self.camera.mpp > crate::cold_scene::consignments::HANDOFF
@@ -2079,7 +2136,7 @@ impl Host {
             cargo.map(|layer|layer.overlay())
         } else {self.published_map.as_ref().zip(self.transport_scene.as_ref())
             .filter(|_| show_routes)
-            .map(|(map,scene)|render::TransportOverlay{network:scene.map_overlay(),economy:None,
+            .map(|(map,scene)|render::TransportOverlay{network:if map.routes_projected {scene.map_overlay()} else {None},economy:None,
                 // Political and travel views still build live vehicles on every draw.
                 vehicles:(map.vehicle_selection == self.transport_selection && !map.vehicles.indices.is_empty())
                     .then(||(transport_scene::next_revision(),&map.vehicles)),

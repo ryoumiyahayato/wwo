@@ -659,13 +659,14 @@ impl Host {
         let in_report = self.staff_map.panel_at(p);
         if self.logistics_active() && !in_clock {
             #[cfg(windows)]
-            if !self.is_panel(p) && self.published_projection_matches(false) {
+            if !self.is_panel(p) && self.cargo_projection_matches() {
                 if let Some(hit)=self.logistics.pick(p) {
                     self.hud.floating.restore(ui::floating::Kind::Logistics);
                     let observer=self.observing();
                     self.select(None);
-                    if observer {
+                    if observer || matches!(hit,crate::transport_ui::ObjectId::Segment(_)) {
                         self.logistics_ui.selected=Some(hit);
+                        self.logistics_ui.discard_map_hover(false);
                         self.dirty=true;
                     } else if let Some(w)=self.config.native.as_mut().and_then(crate::native_start::NativeSession::active_world_mut) {
                         self.logistics_ui.pick(w,hit,observer);
@@ -1014,7 +1015,7 @@ impl Host {
                 // The pin tip sits on the player's station. Keep the rest of the pin
                 // interactive, even when a freight line passes under its head.
                 if matches!(hit.action,Action::Hud(HudCommand::PlayerMarker)) && contains(hit.area)
-                    && self.logistics_active() && self.logistics.node_at(p).is_some() {return false;}
+                    && self.logistics_active() && self.cargo_projection_matches() && self.logistics.node_at(p).is_some() {return false;}
                 let gear=matches!(hit.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&hit.area[1]==0.;
                 !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))&&contains(hit.area)&&formal_ui::compass::contains(hit,p)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
             })||

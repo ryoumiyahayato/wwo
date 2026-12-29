@@ -86,6 +86,20 @@ impl State {
         self.detail_key=None;
     }
 
+    pub(crate) fn discard_map_hover(&mut self, invalid_scope:bool) {
+        if self.hover.take().is_some() || invalid_scope {
+            self.detail=None;
+            self.detail_key=None;
+            self.published_area.set(None);
+        }
+    }
+
+    pub(crate) fn published_preview(&self, session:&crate::formal_ui::Session) -> &[String] {
+        if self.quoted_at.and_then(|m|u64::try_from(m).ok())==Some(session.total_minutes) {
+            &self.preview_edges
+        } else {&[]}
+    }
+
     pub fn sync_viewer(&mut self,w:&InitialWorld) {
         let actor=&w.player().id;
         let place=w.player_current_place();

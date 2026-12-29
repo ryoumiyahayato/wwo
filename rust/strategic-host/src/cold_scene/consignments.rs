@@ -26,14 +26,12 @@ impl Fleet {
 
     pub(super) fn project(
         &self,
-        markers: &[Marker],
+        markers: &mut [Marker],
         mpp: f64,
-        selected: Option<u64>,
         water: impl Fn(Geo) -> Option<bool>,
-        mut draw: impl FnMut(Pose),
+        mut draw: impl FnMut(Pose) -> bool,
     ) {
-        for row in markers.iter().take(MAX_ROWS / 2) {
-            if selected == Some(row.representative.reservation_id) { continue; }
+        for row in markers.iter_mut().take(MAX_ROWS / 2) {
             let Some(heading) = row.model_heading else { continue; };
             let up = radial(row.lon_lat);
             let direction = DVec3::from_array(heading);
@@ -53,7 +51,7 @@ impl Fleet {
                     // bed. Keep the train on the same arc, including bridges.
                     let mut train = pose(self.locomotive, 30., 1080.);
                     train.pigment = LOCOMOTIVE;
-                    draw(train);
+                    row.admitted = draw(train);
                 }
                 VehicleKind::Ship | VehicleKind::RiverBoat => {
                     if matches!(row.geometry_evidence,
@@ -72,8 +70,8 @@ impl Fleet {
                         vessel.scale *= 0.66;
                     }
                     if !fits { continue; }
-                    draw(vessel);
-                    if !river {
+                    row.admitted = draw(vessel);
+                    if row.admitted && !river {
                         let wash = Pose {
                             asset: wake,
                             up: (up + forward * (stern * vessel.scale / EARTH)).normalize(),

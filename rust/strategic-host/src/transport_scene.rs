@@ -177,7 +177,6 @@ pub struct TransportScene {
     previous_selection: Option<ObjectId>,
     vehicle_segments: Vec<String>,
     vehicle_hits: Vec<VehicleHit>,
-    published_freight: Option<SelectedLeg>,
     overlay: Mesh,
     revision: u64,
     visible: Vec<VisibleNode>,
@@ -216,13 +215,6 @@ impl VisiblePath {
 struct VehicleHit {
     area: [f32; 4],
     id: ObjectId,
-}
-
-struct SelectedLeg {
-    segment: String,
-    reservation: u64,
-    mode: TransportMode,
-    direction: f64,
 }
 
 struct VehiclePose<'a> {
@@ -661,7 +653,6 @@ impl TransportScene {
             previous_selection: None,
             vehicle_segments: Vec::new(),
             vehicle_hits: Vec::new(),
-            published_freight: None,
             overlay: Mesh::default(),
             revision: 0,
             visible: Vec::new(),
@@ -1109,12 +1100,10 @@ impl TransportScene {
 
     pub fn pick(&self, cursor: [f64; 2]) -> Option<ObjectId> {
         let [x, y] = cursor.map(|coordinate| coordinate as f32);
-        if let Some(hit) = self.vehicle_hits.iter().rev().find(|hit| {
+        if let Some(hit)=self.vehicle_hits.iter().rev().find(|hit| {
             let [left, top, w, h] = hit.area;
             x >= left && x <= left + w && y >= top && y <= top + h
-        }) {
-            return Some(hit.id.clone());
-        }
+        }) {return Some(hit.id.clone());}
         let pointer = Vec2::new(x, y);
         if let Some(node) = self.nearest_node(pointer) {
             return Some(ObjectId::Node(node.id.clone()));
@@ -1266,23 +1255,34 @@ impl TransportScene {
         (!self.overlay.indices.is_empty()).then_some((self.revision, &self.overlay))
     }
 
-    pub(crate) fn has_published_freight(&self) -> bool {
-        self.published_freight.is_some()
+    pub(crate) fn clear_vehicle_hits(&mut self) {
+        self.vehicle_hits.clear();
     }
 
-    #[cfg(windows)]
-    pub(crate) fn refresh_selected_freight(&mut self, world: &InitialWorld, cargo: Option<&logistics::Logistics>) {
-        self.vehicle_hits.clear();
-        self.published_freight = self.published_freight.take().and_then(|mut leg| {
-            let vehicle = VehiclePose::live(world, world.transport_vehicle(leg.reservation)?)?;
-            if !vehicle.freight || vehicle.alongside_seaport.is_some() { return None; }
-            cargo?.selected_progress(leg.reservation, vehicle.segment_id, vehicle.direction < 0.)?;
-            leg.segment.clear();
-            leg.segment.push_str(vehicle.segment_id);
-            leg.mode = vehicle.mode;
-            leg.direction = vehicle.direction;
-            Some(leg)
-        });
+    // The resident model already went through track/water and visibility
+    // checks. Never draw a second model or hit an invisible cluster member.
+    fn freight_center(marker: &crate::freight_overlay::Marker, size:[u32;2]) -> Option<Vec2> {
+        let position=Vec2::from_array(marker.position);
+        (marker.admitted && marker.selectable && visible(position,size,0.)).then_some(position)
+    }
+
+    pub(crate) fn pick_freight(markers:&[crate::freight_overlay::Marker],size:[u32;2],cursor:[f64;2]) -> Option<ObjectId> {
+        let [x,y]=cursor.map(|n| n as f32);
+        markers.iter().rev().find_map(|marker| {
+            let [left,top,w,h]=marker_bounds(Self::freight_center(marker,size)?);
+            (x>=left && x<=left+w && y>=top && y<=top+h).then(||ObjectId::Vehicle {
+                segment:marker.segment_id.clone(),reservation:marker.representative.reservation_id,
+            })
+        })
+    }
+
+    pub(crate) fn freight_corners(markers:&[crate::freight_overlay::Marker], selected:Option<&ObjectId>,
+        size:[u32;2], corners:&mut Mesh) {
+        let Some(ObjectId::Vehicle{segment,reservation})=selected else {return;};
+        if let Some(position)=markers.iter().find(|marker|marker.representative.reservation_id==*reservation
+            && marker.segment_id==*segment).and_then(|marker|Self::freight_center(marker,size)) {
+            selection_corners(corners,position,12.);
+        }
     }
 
     pub fn draw_vehicles(
@@ -1297,7 +1297,6 @@ impl TransportScene {
         ready: impl Fn(&VisibleModel) -> bool,
     ) -> Mesh {
         self.vehicle_hits.clear();
-        if world.is_some() { self.published_freight = None; }
         let mut hits = Vec::new();
         let mut markers = Mesh::default();
         let mut models_left = MODEL_BUDGET;
@@ -1320,20 +1319,17 @@ impl TransportScene {
                 VehiclePose::live(w, v)
             })
         });
-        // Only the live world can publish a leg. With the world on loan,
-        // require its reservation, segment and direction to still match.
-        let replay = self.published_freight.as_ref().and_then(|leg| {
-            if selected_reservation != Some(leg.reservation) { return None; }
-            let progress = cargo?.selected_progress(leg.reservation, &leg.segment, leg.direction < 0.)?;
-            Some(VehiclePose { segment_id: &leg.segment, reservation_id: leg.reservation,
-                alongside_seaport: None, mode: leg.mode, direction: leg.direction, freight: true, progress })
-        });
-        let mut published = None;
-        for vehicle in vehicles.chain(replay) {
+        for vehicle in vehicles {
             if models_left == 0 && markers_left == 0 {
                 break;
             }
             let selected = selected_reservation == Some(vehicle.reservation_id);
+            // The resident fleet owns moving trains and hulls only. A
+            // passenger, port transfer or road convoy still uses this path.
+            if !draw_freight_markers && view.mode == Mode::Political && vehicle.freight
+                && vehicle.alongside_seaport.is_none()
+                && matches!(vehicle.mode, TransportMode::Rail | TransportMode::Shipping | TransportMode::InlandWaterway)
+            {continue;}
             // Wave 9 owns moving freight glyphs in economic mode. Keep
             // close-up models, alongside handling and the selected vehicle.
             let legacy_marker=draw_freight_markers || !vehicle.freight || selected;
@@ -1388,10 +1384,6 @@ impl TransportScene {
             if view.mode == Mode::Political && world.is_some() && cargo.is_some()
                 && selected && vehicle.freight && tracked.is_none() { continue; }
             let progress = tracked.unwrap_or(vehicle.progress);
-            if tracked.is_some() && view.mode == Mode::Political {
-                published = Some(SelectedLeg { segment: vehicle.segment_id.to_owned(),
-                    reservation: vehicle.reservation_id, mode: vehicle.mode, direction });
-            }
             let distance = if direction > 0.0 {
                 progress
             } else {
@@ -1433,7 +1425,6 @@ impl TransportScene {
                 selection_corners(&mut markers, position, 12.);
             }
         }
-        if world.is_some() { self.published_freight = published; }
         self.vehicle_hits = hits;
         markers
     }

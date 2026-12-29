@@ -583,12 +583,12 @@ impl Host {
         // Motion is still committed only when its draw reaches the screen.
         self.traffic_publication=Some(stamp);
         if self.battle_view.is_some() || self.meeting_active() || self.in_lobby() || self.loading()
-            || self.hud.menu.modal() || self.planning_transport() || !self.published_projection_matches(false)
+            || self.hud.menu.modal() || self.planning_transport() || !self.published_scope_matches(false)
             || self.logistics_ui.debug!=session.observer {return;}
         let economic=self.mode==Mode::Economic && !self.hud.market_map && self.thematic.atlas.selected.is_none();
         let political=self.mode==Mode::Political && self.camera.mpp<crate::cold_scene::consignments::POLITICAL_MAX;
         if !economic && !political {return;}
-        let Some(map)=self.published_map.as_mut().filter(|map|map.cargo) else {return;};
+        let Some(map)=self.published_map.as_mut().filter(|map|map.cargo_date.is_some()) else {return;};
         if economic {self.logistics_ui.sync_viewer(world);}
         let good=if economic {self.logistics_ui.good.as_deref()} else {None};
         if self.logistics.update(world,session.observer,good,self.state.administration_revision) && economic {
@@ -596,12 +596,11 @@ impl Host {
             self.last_palette=None;
         }
         map.cargo=self.logistics.publish_cargo(world);
-        map.cargo_date=self.state.date;
-        if let Some(scene)=self.transport_scene.as_mut().filter(|s|political && s.has_published_freight()) {
+        map.cargo_date=map.cargo.then_some(self.state.date);
+        if let Some(scene)=self.transport_scene.as_mut().filter(|_|political) {
             map.vehicle_models.clear();
             map.vehicles=Default::default();
-            let cargo=map.cargo && map.vehicle_selection==self.transport_selection;
-            scene.refresh_selected_freight(world,cargo.then_some(&self.logistics));
+            scene.clear_vehicle_hits();
         }
     }
 
