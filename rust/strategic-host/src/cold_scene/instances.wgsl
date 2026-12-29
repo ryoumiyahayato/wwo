@@ -119,6 +119,19 @@ fn vs(@builtin(vertex_index) vertex:u32,
         normal=normalize(vec3f(facing.x,vertical/stretch,facing.y));
         warmth=clamp((-origin.w-1.)*4.+v.z,-1.,1.);
     }
+    if service && origin.w == 5. && relief.chart.z < 75. {
+        // ship_wake_plane has two strips. Their authored inner/outer X
+        // pairs run from (.11,.39) to (5.4,7.6) metres. Separate the
+        // edges geometrically, since both fade to zero at the trailing tip.
+        let trail=clamp(-p.z/max(.01,z.w),0.,1.);
+        let outer=abs(p.x)>mix(.25,6.5,trail);
+        let inner_edge=mix(.11,.38*x.w,trail);
+        let outer_edge=mix(.63*x.w,x.w,trail);
+        // Widen inside the tested half-beam before the single floor lookup.
+        // Keep the stern, course, open centre and authored foam coordinates.
+        let wing=sign(p.x)*select(inner_edge,outer_edge,outer);
+        plan.x=mix(wing,p.x,smoothstep(45.,75.,relief.chart.z));
+    }
     let foot = origin.xyz + x.xyz * plan.x + z.xyz * plan.y;
     let position = foot + y.xyz * rise + floor_offset(foot.xy);
     // Project a single key light onto the rotated axes of every district.
