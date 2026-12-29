@@ -69,8 +69,11 @@ struct Label<'a> {
     regional: bool,
 }
 #[derive(Clone, Copy)]
+pub struct LandmarkTips([[f32;2];4]);
+
+#[derive(Clone, Copy)]
 pub enum LandmarkBounds {
-    Resident([f64;2], [f32;4], Option<&'static str>),
+    Resident([f64;2], [f32;4], Option<&'static str>, Option<LandmarkTips>),
     Independent(usize, [f32;4]),
 }
 
@@ -316,16 +319,16 @@ fn fade_new(mesh:&mut Mesh,first:usize,alpha:f32) {
     }
 }
 
-fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<[f32;4]> {
+fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<([f32;4],Option<LandmarkTips>)> {
     if ui.landmark_bounds.is_empty() || !place.id.starts_with("landmark:") {return None;}
     let [lon,lat]=place.coordinates;
     // The atlas and the GLB directory round anchors independently.
     let cosine=lat.to_radians().cos();
     ui.landmark_bounds.iter().find_map(|&bounds| {
-        let LandmarkBounds::Resident([x,y],area,registration)=bounds else {return None;};
-        if let Some(id)=registration {return (place.id==id).then_some(area);}
+        let LandmarkBounds::Resident([x,y],area,registration,tips)=bounds else {return None;};
+        if let Some(id)=registration {return (place.id==id).then_some((area,tips));}
         let d=((lon-x)*cosine).hypot(lat-y)*111195.;
-        (d<=55.).then_some(area)
+        (d<=55.).then_some((area,tips))
     })
 }
 
@@ -366,7 +369,7 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     }
     // Independent models keep the original sprite reservation and hit.
     occupied.extend(ui.landmark_bounds.iter().filter_map(|&bounds| match bounds {
-        LandmarkBounds::Resident(_,area,_)=>Some(area),
+        LandmarkBounds::Resident(_,area,..)=>Some(area),
         LandmarkBounds::Independent(..)=>None,
     }));
     let mut candidates=Vec::new();
@@ -383,14 +386,14 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
             && map_facilities::visible(ui.mode,place,filter_kind,facility);
         let ordinary_marker=ui.labels && eligible;
         if eligible && active(ui.date,&place.from_date,&place.to_date) {
-            if let Some(area)=landmark_anchor(place,ui) {
+            if let Some((area,tips))=landmark_anchor(place,ui) {
                 let object=Object::Place(index);
                 let chosen=ui.selected==Some(object);
                 if place.selectable {hits.push(Hit { area, action:Action::Select(object) });}
                 // The GLB already supplies the visible symbol. A caption does
                 // not require a corresponding entry in the icon sprite atlas.
                 if ui.labels && (chosen || ui.camera.mpp<=place.max_mpp) {
-                    monuments.push((chosen,index,area));
+                    monuments.push((chosen,index,(area,tips)));
                 }
                 continue;
             }
@@ -788,12 +791,12 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     }
     // City lettering has first choice. Keep landmark leaders clear of
     // the same roofs as the plates without enlarging any model's hit.
-    for (chosen,i,anchor) in monuments {
+    for (chosen,i,(anchor,tips)) in monuments {
         let object=Object::Place(i);
         let name=object_name(world,skin,object);
         let count=occupied.len();
         occupied.extend_from_slice(ui.city_roofs);
-        let label=landmark_callout::draw(skin,name,[w,h],anchor,chosen,occupied,plates,text);
+        let label=landmark_callout::draw(skin,name,[w,h],anchor,tips,chosen,occupied,plates,text);
         occupied.truncate(count);
         if let Some((area,line))=label {
             occupied.extend([area,line]);

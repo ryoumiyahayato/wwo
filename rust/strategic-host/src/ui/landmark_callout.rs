@@ -1,19 +1,51 @@
 //! Label the visible monument at its projected bounds, outside the masonry.
-use super::{Mesh, intersects};
+use super::{LandmarkTips, Mesh, intersects};
 use crate::cold_scene::SiteKind;
 use crate::formal_ui::Skin;
+
+const ELBOW: [f32;2] = [10.,11.];
+
+impl LandmarkTips {
+    // Each slot has a different outward normal. Project each candidate
+    // once and keep the supporting vertex in each approach direction.
+    pub(crate) fn projected(points: impl Iterator<Item=[f32;2]>) -> Option<Self> {
+        let mut tips = [[0.;2];4];
+        let mut scores = [f32::NEG_INFINITY;4];
+        for p @ [u,v] in points {
+            let x = u*ELBOW[0];
+            let y = v*ELBOW[1];
+            for (i,d) in [-x+y,x+y,-x-y,x-y].into_iter().enumerate() {
+                if d > scores[i] {
+                    scores[i] = d;
+                    tips[i] = p;
+                }
+            }
+        }
+        scores.iter().all(|s| s.is_finite()).then_some(Self(tips))
+    }
+
+    fn toward(self, right: bool, above: bool) -> [f32;2] {
+        self.0[right as usize + 2 * above as usize]
+    }
+}
+
+enum Attachment {
+    Landmark(Option<LandmarkTips>),
+    Site(Option<[f32;2]>),
+}
 
 pub(super) fn draw(
     skin: &Skin,
     name: &str,
     size: [f32; 2],
     anchor: [f32; 4],
+    tips: Option<LandmarkTips>,
     selected: bool,
     occupied: &[[f32; 4]],
     plates: &mut Mesh,
     text: &mut Mesh,
 ) -> Option<([f32; 4], [f32; 4])> {
-    callout(skin,name,size,anchor,None,selected,occupied,None,plates,text).map(|(area,line,_)| (area,line))
+    callout(skin,name,size,anchor,Attachment::Landmark(tips),selected,occupied,None,plates,text).map(|(area,line,_)| (area,line))
 }
 
 pub(super) fn sites(
@@ -55,7 +87,7 @@ pub(super) fn sites(
             Estate => skin.choose("庄园示意","Estate (typical)"),
             Sawmill => skin.choose("锯木厂示意","Sawmill (typical)"),
         };
-        if let Some((area,line,space)) = callout(skin,name,size,site.area,site.tip,false,occupied,Some(badges),plates,text) {
+        if let Some((area,line,space)) = callout(skin,name,size,site.area,Attachment::Site(site.tip),false,occupied,Some(badges),plates,text) {
             occupied.extend([area,line]);
             marks[count] = space.map(|extra| (kind,extra,extra[0] > area[0]));
             count += 1;
@@ -171,7 +203,7 @@ fn callout(
     name: &str,
     [width, height]: [f32; 2],
     [x, y, w, h]: [f32; 4],
-    tip: Option<[f32; 2]>,
+    attachment: Attachment,
     selected: bool,
     occupied: &[[f32; 4]],
     badges: Option<&[crate::compact::Vertex]>,
@@ -187,12 +219,15 @@ fn callout(
     backing[3] = if selected { 248 } else { 232 };
     // Keep the same four label slots outside the whole roof. Approach a
     // known fitting from its own side first so the line clears the building.
-    let (r,t) = tip.map_or((true,true),|[u,v]| (u>=x+w*0.5,v<=y+h*0.5));
+    let (r,t) = match attachment {
+        Attachment::Site(Some([u,v])) => (u>=x+w*0.5,v<=y+h*0.5),
+        _ => (true,true),
+    };
     for (right, above) in [(r,t), (!r,t), (r,!t), (!r,!t)] {
         let corner = [if right { x+w } else { x }, if above { y } else { y+h }];
         let elbow = [
-            corner[0] + if right { 10. } else { -10. },
-            corner[1] + if above { -11. } else { 11. },
+            corner[0] + if right { ELBOW[0] } else { -ELBOW[0] },
+            corner[1] + if above { -ELBOW[1] } else { ELBOW[1] },
         ];
         let at = [
             elbow[0] + if right { 5. } else { -wide-5. },
@@ -205,7 +240,10 @@ fn callout(
         let to = [if right { at[0] } else { at[0]+wide }, elbow[1]];
         // Keep the last two pixels clear of the cap or hook itself. If
         // both axes would cross the roof, retain the outside corner.
-        let fitting = tip.filter(|_| right==r || above==t);
+        let fitting = match attachment {
+            Attachment::Site(tip) => tip.filter(|_| right==r || above==t),
+            Attachment::Landmark(tips) => tips.map(|points| points.toward(right,above)),
+        };
         let from = fitting.map_or(corner,|[u,v]| {
             let (dx,dy) = (elbow[0]-u,elbow[1]-v);
             let margin = 2./dx.hypot(dy);
@@ -236,7 +274,7 @@ fn callout(
             let scale=1./vx.hypot(vy);
             (vx*scale,vy*scale,[from[0]+6.*vx*scale,from[1]+6.*vy*scale])
         } else {
-            (vx/10.,vy/11.,[from[0]+0.4*vx,from[1]+0.4*vy])
+            (vx/ELBOW[0],vy/ELBOW[1],[from[0]+0.4*vx,from[1]+0.4*vy])
         };
         for (stroke, color) in [(3., backing), (1.25, palette.gold)] {
             let d=stroke*0.45;

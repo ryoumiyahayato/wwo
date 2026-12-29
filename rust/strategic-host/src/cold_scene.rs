@@ -572,6 +572,7 @@ pub(crate) struct Scene {
     finishes: Vec<f32>,
     site_indices: Vec<usize>,
     landmarks: BTreeMap<String, usize>,
+    landmark_outlines: BTreeMap<GpuMeshId, std::sync::Arc<[[f32;3]]>>,
     heritage: Vec<usize>,
     supercities: BTreeMap<GpuMeshId, String>,
     clock: Clock,
@@ -788,6 +789,7 @@ impl Scene {
             heritage,
             traffic,
             fleet: consignments::Fleet::read(&catalog)?,
+            landmark_outlines: meshes.landmark_outlines.clone(),
             landmarks: plan
                 .landmarks
                 .into_iter()
@@ -861,11 +863,15 @@ impl Scene {
         for (name, &index) in &self.landmarks {
             let pose = self.fixed[index];
             if pose.pigment == SITE_PIGMENT && !placement::bridge(name) && camera.mpp<=65. {
-                if let Some((point,area,_)) = view.caption_bounds(pose, &covered) {
+                if let Some((point,area,matrix)) = view.caption_bounds(pose, &covered) {
                     // The palace complex and the clock have distinct surveyed
                     // origins. Bind only this mesh, retaining both coordinates.
                     let id = (name=="london_westminster").then_some(WESTMINSTER_CLOCK);
-                    result.push(crate::ui::LandmarkBounds::Resident(point,area,id));
+                    let tips = self.landmark_outlines.get(&pose.asset.id).and_then(|points| {
+                        let viewport = size.map(|n| n as f32);
+                        crate::ui::LandmarkTips::projected(points.iter().map(|&p| matrix.screen(p,viewport)))
+                    });
+                    result.push(crate::ui::LandmarkBounds::Resident(point,area,id,tips));
                 }
             } else if let Some(roofs) = roofs.as_mut() {
                 // Visible bridge groups, census monuments and distant roofs

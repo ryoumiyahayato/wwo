@@ -161,6 +161,33 @@ struct CpuMesh {
     alpha_blend: bool,
 }
 
+// Local support points of the whole group. A composite has no reliable
+// sub-mesh identity. Use drawn corners above the buried foundation only.
+fn landmark_outline(mesh: &CpuMesh) -> std::sync::Arc<[[f32;3]]> {
+    let mut points = Vec::with_capacity(17);
+    let mut support = |axis: glam::Vec3| {
+        let mut score = f32::NEG_INFINITY;
+        let mut best = None;
+        for &index in &mesh.indices {
+            let p = mesh.vertices[index as usize].position;
+            let d = axis.dot(glam::Vec3::from_array(p));
+            if p[1] >= 0. && d > score {
+                score = d;
+                best = Some(p);
+            }
+        }
+        if let Some(p) = best {
+            if !points.contains(&p) { points.push(p); }
+        }
+    };
+    support(glam::Vec3::Y);
+    for i in 0..8 {
+        let (s,c) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+        for y in [-0.65,0.65] { support(glam::Vec3::new(c,y,s)); }
+    }
+    points.into()
+}
+
 pub struct ResidentMesh {
     pub vertices: wgpu::Buffer,
     pub indices: wgpu::Buffer,
@@ -176,6 +203,7 @@ pub struct ResidentMesh {
 
 pub struct ColdMeshes {
     meshes: BTreeMap<GpuMeshId, ResidentMesh>,
+    pub(crate) landmark_outlines: BTreeMap<GpuMeshId, std::sync::Arc<[[f32;3]]>>,
     manifests: BTreeMap<&'static str, Value>,
     pub(crate) landmark_upload_ms: f64,
 }
@@ -191,6 +219,7 @@ impl ColdMeshes {
     // indices are preserved by binding a separate vertex slice per draw.
     pub(crate) fn upload_with_prefix(device:&wgpu::Device,mut bytes:Vec<u8>)->io::Result<(wgpu::Buffer,Self)> {
         let mut pending = Vec::new();
+        let mut landmark_outlines = BTreeMap::new();
         let mut landmark_upload_ms = 0.;
         let manifests = visit_catalog_timed(PACKS, &mut landmark_upload_ms, |id, label, meta, mut mesh| {
             // Forest transforms use the original vertex index as a tree ID.
@@ -208,6 +237,9 @@ impl ColdMeshes {
                 }
                 for index in &mut mesh.indices { *index=remap[*index as usize]; }
                 mesh.vertices=unique;
+            }
+            if label.starts_with("supercities-") {
+                landmark_outlines.insert(id, landmark_outline(&mesh));
             }
             let mut append=|raw:&[u8]| {
                 let start=bytes.len();
@@ -240,7 +272,7 @@ impl ColdMeshes {
             (id,ResidentMesh{vertices:buffer.clone(),indices:buffer.clone(),vertex_range,index_range,
                 index_count,bounds,alpha_blend,stack,pack,metadata})
         }).collect();
-        Ok((buffer,Self { meshes, manifests, landmark_upload_ms }))
+        Ok((buffer,Self { meshes, manifests, landmark_upload_ms, landmark_outlines }))
     }
 
     pub fn id(&self, pack: &str, asset: &str) -> Option<GpuMeshId> {
