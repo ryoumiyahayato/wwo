@@ -876,7 +876,7 @@ fn oil_lattice(world: vec3f, slope: vec2f, period: f32, brush:vec3f, ground:vec4
             // Keep a signed seam inside the stroke. A short crown turns
             // over the fold, a dry swath drags out to a broken tip.
             // Both sides vanish at the same footprint as the pigment.
-            if plant_cover>0. {
+            if plant_cover>0. && flat_wash<1. {
                 let shoulder=1.-abs(2.*face-1.);
                 let seam=fold*shoulder*(1.63-.91*tip);
                 let bristles=(cut-.38*tip)*(.57+.71*face);
@@ -1380,7 +1380,7 @@ fn climate_cell(p:vec2i)->vec4f {
 struct Habitat {
     moisture:f32, heat:f32, rain:f32, savanna:f32,
     desert:f32, sand:f32, plateau:f32, treeline:f32, snowline:f32, permanent:f32,
-    climate_moisture:f32,
+    climate_moisture:f32, climate_rain:f32,
 };
 
 // Both the coarse elevation fallback and detailed chart use these two
@@ -1426,7 +1426,7 @@ fn habitat_at(ll:vec2f,h:f32,grade:f32,cover:LandCover)->Habitat {
     let snowline=limits.y;
     let treeline=min(permanent-400.,max(0.,(annual+.0065*h-3.+9.*(1.-seasonal))/.0065));
     return Habitat(moist,heat,clamp(moist+rainfall*.67,0.,1.),savanna,
-        desert,sand,plateau,treeline,snowline,permanent,climate.x);
+        desert,sand,plateau,treeline,snowline,permanent,climate.x,clamp(climate.x+rainfall*.67,0.,1.));
 }
 
 // Switch to the second tangent only where the first is foreshortened.
@@ -1481,6 +1481,7 @@ struct BiomeWeights {
     upland:vec2f, // plateau, woodland
     soil:f32,
     bare:vec2f, // measured bare portions of plateau and soil, already counted above
+    marsh:f32, // wet share when joining the other pigments, independent of scan selection
 };
 
 // A shared, oblique division inside each pair makes adjacent plots
@@ -1729,7 +1730,8 @@ fn natural_weights(site:Habitat,land:LandCover,h:f32)->BiomeWeights {
     let soil=.10+.86*land.urban+.65*land.crop+bare_soil;
     let sum=dot(open,vec4f(1.))+dot(upland,vec2f(1.))+soil;
     let bare_plateau=max(0.,upland.x-plateau*clamp(mapped-land.bare,0.,1.));
-    return BiomeWeights(open/sum,upland/sum,soil/sum,vec2f(bare_plateau,bare_soil)/sum);
+    return BiomeWeights(open/sum,upland/sum,soil/sum,vec2f(bare_plateau,bare_soil)/sum,
+        land.damp/(sum+land.damp));
 }
 
 fn mountain_stone(tone:f32)->vec3f {
@@ -1747,7 +1749,7 @@ struct StrataPaint {
     high_face:f32,
     terrain:f32,
     flow:vec4f,
-    plants:vec3f,
+    plants:vec4f,
     weak_sheet:f32,
     sheet_lay:vec3f,
 };
@@ -2042,17 +2044,34 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let share=select(.41,.48,oil)+.20*contact+bank*(.29-.17*shade_mix);
         substrate=mix(substrate,surface,earth_share*share);
     }
-    // Damp cover has no separate term in the normalized biome sum.
-    // Carry the seasonal meadow through the wet margin and the surplus
-    // wood pigment in gaps. Keep the dry basin's existing underpaint.
+    // Keep the legacy wash for snow and the dry basin. In open lowlands
+    // include damp cover in the pigment sum before estimating excess
+    // wood. A small grove on wet ground cannot occupy the whole cell.
     let excess_wood=max(0.,w.upland.y-land.forest)+land.forest*stand_gap;
     let verge_share=fringe_floor*(1.-farm)*(1.-earth_share)
         *min(1.,land.damp+.82*excess_wood)*(1.-resolved_stand*crown_mass);
-    if verge_share>0. {
+    let mapped_wood=w.upland.y*(1.-w.marsh);
+    let gap_bed=stand_gap*min(land.forest,mapped_wood)+max(0.,mapped_wood-land.forest);
+    let verge=terrain*low_belt*flatland*(1.-earth_share)
+        *(1.-smoothstep(.01,.30,land.bare+land.crop+land.urban));
+    let sward=verge*(w.marsh+gap_bed);
+    if verge_share>0. || sward>0. {
         let damp_light=.55*grove+.45*(1.-shoulder);
         let ground_mix=mix(pasture*blade,understory,.30+.38*damp_light);
         let bank_tone=mix(ground_mix,olive,land.damp*(.10+.21*damp_light));
-        substrate=mix(substrate,bank_tone,verge_share*(.77-.24*damp_light));
+        let fringe_tone=mix(substrate,bank_tone,verge_share*(.77-.24*damp_light));
+        // Carry the meadow's seasonal underpaint through the opening.
+        // Local moisture cools hollows separately from seasonal rainfall.
+        // Both sides retain the same lay and signed exposure at Z6/Z7.
+        let seasonal=smoothstep(.25,.79,site.climate_rain+.22*drift+.056*fine+.16*country);
+        let straw=mix(vec3f(.728,.568,.301),vec3f(.411,.477,.224),seasonal);
+        let bank_light=.41*country+.58*sweep+.49*drift+.46*aspect;
+        let sedge=smoothstep(-.28,.46,.26*wet+.24*riparian+.17*stand_gap-bank_light);
+        let sward_tone=mix(mix(grass,straw,site.heat)*blade,olive,.14+.44*sedge)
+            +vec3f(.083,.059,.034)*bank_light;
+        let earth=mix(sward_tone,loam,.16+.18*low_green);
+        let opening=mix(substrate,earth,.92*w.marsh+.79*gap_bed);
+        substrate=mix(fringe_tone,opening,verge);
     }
     let highland=upland*residency*(1.-polar)*(1.-farm)*(1.-smoothstep(.01,.36,land.forest+land.urban));
     let high_face=highland*smoothstep(.09,.37,grade);
@@ -2125,12 +2144,13 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     }
     // Reserve space in the near scan for a stand or a swath of grass.
     // Keep the surveyed ground visible through crop and mineral mixtures.
-    var plants=vec3f(0.);
+    var plants=vec4f(0.);
     var stand_share=0.;
     if oil {
         plants.z=terrain*stand_gap;
         stand_share=smoothstep(.17,.78,land.forest)*(1.-.74*plants.z);
-        let low=flatland*(land.grass+land.shrub);
+        plants.w=sward;
+        let low=flatland*(land.grass+land.shrub)+sward;
         plants.x=terrain*clamp(stand_share+low,0.,1.)
             *(1.-smoothstep(.02,.46,land.bare+land.crop));
     }
@@ -2202,7 +2222,11 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let low=1.-smoothstep(.008,.055,local_grade);
         low_light=low*clamp(1.62*sunward*visible+.68*near_bend,-.081,.081);
         let seedbed=(.13*fine+.051*grit)*(.27+.73*abs(2.*light_patch-1.))*(1.-.58*dry_face);
-        let undergrowth=grassland*seedbed+scan_light*(.31*woods+.43*grassland);
+        // Wet cover fades the colour scans. Reuse the existing PBR
+        // normal light and the two filtered ground octaves in the gap.
+        let blades=smoothstep(-.26,.25,.86*fine+.49*grit+.32*drift)-.5;
+        let litter=sward*(1.-grassland)*(.14*blades+.085*grit+.57*scan_light);
+        let undergrowth=grassland*seedbed+scan_light*(.31*woods+.43*grassland)+litter;
         // The measured normal shades this slope again below. Retain
         // shallow variations, then taper just the extra negative light.
         // At the turn the main normal still receives directional light.
@@ -2571,7 +2595,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var cliff=0.;
     var terrain=0.;
     var brush_flow=vec4f(0.);
-    var plant_paint=vec3f(0.);
+    var plant_paint=vec4f(0.);
     let paint_grade=mix(slope/weight,form.xy,near)*ground_gain;
     var tilt=cap_light*paint_grade;
     if view.road_layer.x!=4u && mpp<1250. {
@@ -2649,7 +2673,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         }
         terrain=strata.terrain*strata_gain;
         brush_flow=strata.flow;
-        plant_paint=vec3f(strata.plants.x*strata_gain,strata.plants.y,strata.plants.z*strata_gain);
+        plant_paint=strata.plants*vec4f(strata_gain,1.,strata_gain,strata_gain);
     }
     if mpp<145. {
         let suitable=(1.-smoothstep(.04,.135+valley*.04,grade))
@@ -2665,7 +2689,11 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // Open the broad face of the same fixed brush on an ice plain.
         // Keep the narrow chisel on a steep mineral face.
         let brush=vec3f(canopy,min(1.,mineral)*(1.-.79*ice_plane),0.);
-        let low_cover=clamp(vec2f(cover.grass,cover.shrub),vec2f(0.),vec2f(1.))
+        // Give the existing low brush access to the exposed floor only.
+        // Leave packed crowns, surveyed fields and the cover data intact.
+        let sward=plant_paint.w;
+        let bank_lay=sward*max(0.,1.-cover.grass-cover.shrub);
+        let low_cover=clamp(vec2f(cover.grass+bank_lay,cover.shrub),vec2f(0.),vec2f(1.))
             *(1.-farm)*(1.-mineral);
         let meadow=clamp(low_cover.x+low_cover.y,0.,1.)*(1.-smoothstep(.03,.13,grade));
         let steeper=smoothstep(.026,.156,length(paint_grade));
@@ -2692,7 +2720,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // Keep the historical field mask separate so the parcel cuts,
         // planting and fallow colours remain visible.
         let flat_wash=terrain*level_ground*(1.-.44*bare_paint.x)*(1.-.13*cover.crop)
-            *(1.-smoothstep(.025,.37,cover.forest+farm+bare_paint.y+cover.snow+farm_site.y));
+            *(1.-smoothstep(.025,.37,cover.forest*(1.-sward*plant_paint.z)+farm+bare_paint.y+cover.snow+farm_site.y));
         // Group neighbouring strokes before drawing the individual tips.
         // A bank of snow and exposed rock on the same face share a lay.
         // Keep the lowland wash and the level ice brush separate.
@@ -2780,7 +2808,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             // Two shoulders on one continuous wash. A loaded tip can
             // break across the join without outlining the whole stand.
             let moisture=brush_flow.z;
-            let wet=brush_flow.w;
+            let wet=brush_flow.w*(1.-.51*sward);
             let rest=distant*(1.-canopy)*(1.-wet)*(1.-face);
             let dab=mark.stroke*(1.-.42*rest);
             // Group crown strokes on the stand's broad side. Let short
@@ -2853,7 +2881,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             // Carry warm and cool colour over several brush lengths.
             // Use the broad plant wash rather than the relief or the
             // individual stroke to place the transition between them.
-            let open_ground=clamp(meadow+cover.bare+.68*cover.crop,0.,1.)*(1.-damp);
+            let open_ground=clamp(meadow+cover.bare+.68*cover.crop,0.,1.)*(1.-damp*(1.-.58*sward));
             let key=.92*plane+.29*slip+.24*plant_paint.y*meadow;
             let hue=mix(vec3f(.047,.011,-.018),vec3f(.029,.003,-.027),moisture);
             let stain=tint*(.84*stroke+.21*plant_paint.y*meadow)
@@ -2864,7 +2892,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let body=smoothstep(-.39,-.06,mark.stroke)+smoothstep(.055,.36,mark.stroke)-1.;
             let layer=(.72*body+.42*mark.stroke)*density*(1.-.28*distant);
             let loaded=cluster*(.43+.57*smoothstep(.04,.33,abs(mark.stroke)));
-            let drag=mark.plant_lip*(.24+loaded*(.76+.64*open_ground))*(1.-.59*distant);
+            let drag=mark.plant_lip*(.24+loaded*(.76+.64*open_ground+.49*sward))*(1.-.59*distant);
             let coat=stain*ground_gain+tint*layer+mix(tint,field,.42)*1.92*drag;
             let shade=mix(.39,1.,smoothstep(.04,.24,dot(lit,OIL_LUMA)));
             color=mix(color,lit+load*shade*coat,flat_wash);
