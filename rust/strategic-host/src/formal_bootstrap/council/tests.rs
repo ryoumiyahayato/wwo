@@ -21,6 +21,66 @@ fn ballot_attendance_and_veto_are_distinct() {
 }
 
 #[test]
+fn london_delegates_exchange_two_distinct_pledges_on_the_live_register() -> io::Result<()> {
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("british_isles_1900")?;
+    let id = OrgId::new("organization:opening_london_association")?;
+    w.join_local_association(id.as_str())?;
+    w.support_faction(&id, Some(1))?;
+    w.join_faction(&id, Some(1))?;
+    let ours = Principal::Faction(1);
+    let theirs = Principal::Faction(0);
+    let mut offer = Negotiation { faction: 1, counterpart: ours.clone(), return_vote: None,
+        request: Request::Sponsorship(Measure::OpenFund), days: 90, dues: 0 };
+    w.settle_council_offer(&id, offer.clone())?;
+    w.advance_migrated_domains(7 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    offer.request = Request::Representation;
+    offer.dues = 5;
+    w.settle_council_offer(&id, offer)?;
+    let row = w.meeting_body(&id)?;
+    // Ask for backing on the distinct succession article most acceptable
+    // to the other bloc under this chamber's current conditions.
+    let article = w.council_agenda(&id).into_iter()
+        .filter(|m| matches!(m, Measure::Succession(_)) && w.proposal_schedule(&id, 1, m).is_ok())
+        .max_by_key(|m| w.issue_preference(row, &theirs, m)).unwrap();
+    let first = w.propose_organization_measure(&id, 1, article)?;
+    let next = w.file_motion(&id, 0, Measure::Disclosure(75))?;
+    let rival = w.propose_organization_measure(&id, 1, Measure::Disclosure(50))?;
+    w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    let mut deal = Negotiation { faction: 0, counterpart: theirs.clone(), days: 0, dues: 60,
+        request: Request::Endorsement(first), return_vote: Some((next, ours.clone())) };
+    let before = w.balance().unwrap().cash;
+    let agreements = w.council_totals().agreements;
+    assert!(w.reciprocal_choices(&id, &deal).contains(&(next, ours.clone())));
+    for bad in [(next, theirs.clone()), (first, ours.clone())] {
+        deal.return_vote = Some(bad);
+        assert!(w.settle_council_offer(&id, deal.clone()).is_err());
+        assert_eq!(w.balance().unwrap().cash, before);
+        assert_eq!(w.council_totals().agreements, agreements);
+    }
+    deal.return_vote = Some((next, ours.clone()));
+    let assessment = w.assess_council_offer(&id, &deal)?;
+    assert!(assessment.accepted, "{:?}", assessment.reasons);
+    w.settle_council_offer(&id, deal.clone())?;
+    assert!(w.settle_council_offer(&id, deal).is_err());
+    assert_eq!(w.balance().unwrap().cash, before - 60);
+    assert_eq!(w.council_totals().agreements, agreements + 1);
+    let saved = serde_json::from_value(w.snapshot())?;
+    drop(w);
+    let mut w = b.restore_native(saved)?;
+    assert_eq!(w.own_instruction(&id, next, &ours), Some((Ballot::Support, true)));
+    assert!(!w.may_cast_ballot(&id, next, &ours, Ballot::Oppose));
+    assert!(!w.may_cast_ballot(&id, rival, &ours, Ballot::Support));
+    assert!(w.current_instructions(&id, first).iter().any(|s| s.principal == theirs && s.agreement));
+    assert!(w.my_council_agreements(&id)[0].1.contains(&format!("第 {next} 号")));
+    w.advance_migrated_domains(4 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.motion(&id, first)?.faction_votes[0], Some(Ballot::Support));
+    assert_eq!(w.motion(&id, next)?.faction_votes[1], Some(Ballot::Support));
+    assert_ne!(w.motion(&id, rival)?.faction_votes[1], Some(Ballot::Support));
+    w.validate_councils()
+}
+
+#[test]
 fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     let data = WorldBootstrap::load()?;
     let mut w = data.create("british_isles_1900")?;
@@ -40,7 +100,7 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     w.join_faction(&id, Some(1))?;
     assert!(!w.represents_faction(&id, 1, &player));
     assert!(w.propose_organization_measure(&id, 1, Measure::OpenFund).is_err());
-    let mut offer = Negotiation { counterpart: Principal::Faction(1), faction: 1,
+    let mut offer = Negotiation { counterpart: Principal::Faction(1), faction: 1, return_vote: None,
         days: 90, dues: 0, request: Request::Sponsorship(Measure::OpenFund) };
     let mut low = offer.clone();
     low.days = 14;
@@ -66,6 +126,12 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     assert_eq!(w.motion(&id, n)?.stage, Stage::Review);
     w.advance_migrated_domains(4 * MINUTES_PER_DAY, &BTreeMap::new())?;
     assert_eq!(w.motion(&id, n)?.stage, Stage::Approved);
+    let agreements = w.council_totals().agreements;
+    let until = w.participation(&id, &player).pledged_until;
+    let expired = Negotiation { request: Request::Sponsorship(Measure::Revoke(n)), ..offer.clone() };
+    assert!(w.settle_council_offer(&id, expired).is_err());
+    assert_eq!(w.participation(&id, &player).pledged_until, until);
+    assert_eq!(w.council_totals().agreements, agreements);
     assert_eq!(w.motion(&id, n)?.faction_votes[..2], [Some(Ballot::Support); 2]);
     assert_eq!(w.faction_trust(&id, 0, 1), 0);
     assert!(w.organization_fund(raw).is_none());
@@ -253,6 +319,9 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let mut alternatives = 0;
     let mut observed = 0;
     let mut waiting_since = BTreeMap::new();
+    let mut previous_offices = w.org_registry.iter().filter(|r| w.convened(r))
+        .map(|r| (r.id().clone(), w.org_registry.office_holder(r.id()))).collect::<BTreeMap<_,_>>();
+    let mut changed_offices = 0;
     let duration = std::env::var("WWO_ORG_DAYS").ok()
         .and_then(|d| d.parse::<i64>().ok()).unwrap_or(56).max(56);
     for day in 1..=duration {
@@ -274,6 +343,9 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let mut activity = BTreeMap::new();
             let mut delays = BTreeMap::new();
             let mut current_wait = BTreeMap::new();
+            let mut offices = BTreeMap::new();
+            let mut outcomes = BTreeMap::new();
+            let mut delayed = BTreeMap::new();
             let (mut links, mut nominal, mut interventions) = (0usize, 0usize, 0usize);
             let (mut charged, mut waiting, mut over_capacity, mut oldest, mut pending) = (0usize,0usize,0usize,0i64,0usize);
             for row in w.org_registry.iter() {
@@ -289,11 +361,37 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                 alternatives += motions.iter().filter(|m| m.opened > observed && motions.iter()
                     .any(|other| other.number < m.number && other.decide == m.decide
                         && other.measure.subject() == m.measure.subject())).count();
+                for m in motions.iter().filter(|m| m.closed.is_some_and(|d| d > observed)) {
+                    let family = match m.measure {
+                        Measure::Issue { .. } => "issue", Measure::Invest { .. } => "invest",
+                        Measure::OpenFund => "fund", Measure::Subscriptions(_) => "dues",
+                        Measure::Allocate(_) => "budget", Measure::Affiliation { .. } => "affiliation",
+                        Measure::Appoint(_) => "office", Measure::Levy { .. } => "levy",
+                        Measure::Programme(_) | Measure::Position(..) => "platform",
+                        Measure::Revoke(_) => "repeal", _ => "article",
+                    };
+                    *outcomes.entry(format!("{family}/{:?}", m.stage)).or_insert(0usize) += 1;
+                    if m.stage == Stage::Failed {
+                        println!("day {day}   failed mandate {} {} {} {}", row.id().as_str(),
+                            m.number, family, m.note);
+                    }
+                }
                 for m in motions.iter().filter(|m| m.stage.binding()) {
                     pending += 1;
                     oldest = oldest.max(day - m.decide);
                 }
                 if w.convened(row) {
+                    let holder = w.org_registry.office_holder(row.id());
+                    let post = if w.org_registry.office_is_acting(row.id()) { "acting" }
+                        else { match holder.as_ref() {
+                            Some(Principal::Person(_)) => "person", Some(Principal::Faction(_)) => "faction",
+                            Some(Principal::Organization(_)) => "organization", None => "vacant",
+                        }};
+                    *offices.entry(post).or_insert(0usize) += 1;
+                    if previous_offices.get(row.id()).is_some_and(|prior| *prior != holder) {
+                        changed_offices += 1;
+                    }
+                    previous_offices.insert(row.id().clone(), holder);
                     let view = w.allocation_view(row.id().as_str())?;
                     charged += view.active;
                     waiting += view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting).count();
@@ -301,6 +399,11 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                         *delays.entry(item.id.split(':').next().unwrap().to_owned()).or_insert(0usize) += 1;
                         let key = (row.id().as_str().to_owned(), item.id.clone(), item.serial);
                         let first = waiting_since.get(&key).copied().unwrap_or(day);
+                        if day - first >= 56 && (day == duration || day % 28 == 0) {
+                            delayed.entry(item.id.split(':').next().unwrap().to_owned())
+                                .or_insert_with(|| format!("{} {} #{} {}", row.id().as_str(),
+                                    item.name, item.serial, item.detail));
+                        }
                         current_wait.insert(key, first);
                     }
                     over_capacity += usize::from(view.active > view.capacity);
@@ -308,6 +411,8 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             }
             observed = day;
             waiting_since = current_wait;
+            println!("day {day}   offices {offices:?} observed changes {changed_offices}   closed {outcomes:?}");
+            for (kind, detail) in delayed { println!("day {day}   56d wait {kind}   {detail}"); }
             let prolonged = waiting_since.values().filter(|&&since| day - since >= 56).count();
             let longest = waiting_since.iter().min_by_key(|(_, d)| **d).map(|(key, d)| (key, day - d));
             println!("day {day}   affiliations {links} no control {nominal} intervened {interventions}   waiting samples 56d+ {prolonged} longest {longest:?}");

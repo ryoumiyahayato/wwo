@@ -11,7 +11,6 @@ use crate::{
         WorldBootstrap,
     },
     formal_clock::MINUTES_PER_DAY,
-    military_grid::MilitaryCell,
 };
 use serde_json::json;
 
@@ -228,7 +227,7 @@ fn suppression_and_martial_law_require_present_available_supplied_garrison() {
         let point = world.place_coordinates("place:new_york").unwrap();
         let mut overseas = serde_json::to_value(&healthy).unwrap();
         overseas["point"] = json!(point);
-        overseas["cell"] = json!(MilitaryCell::at(point, 50).unwrap());
+        overseas["cell"] = json!(world.world_military_cell_at(point, 50).unwrap());
         world.armies.units.insert("army:crisis_guard".into(), serde_json::from_value(overseas).unwrap());
         assert_eq!(world.armies()["army:crisis_guard"].district, district, "recruiting origin is unchanged");
         assert_repression_rejected(&mut world, decision.clone());

@@ -31,8 +31,8 @@ impl InitialWorld {
         let id = row.id().as_str();
         match row.charter().power {
             Power::Capital => {
-                if let Some(equity) = self.enterprise_equity(id) {
-                    return equity.shares.get(&self.player).copied().unwrap_or_default() > 5_000;
+                if self.enterprise_equity(id).is_some() || self.par_register(id).is_some() {
+                    return self.capital_majority(row.id(), &Principal::Person(self.player.clone()));
                 }
                 match row.owner() {
                     Owner::Person(owner) => return self.estate_owner(owner) == self.player,
@@ -53,7 +53,7 @@ impl InitialWorld {
     pub fn office_options(&self, id: &OrgId) -> Vec<OfficeCommand> {
         let Ok(row) = self.org_registry.live(id) else { return vec![] };
         let Some(office) = self.org_registry.office(id) else { return vec![] };
-        if !self.player_alive() || !self.office_active(row) || row.kind() == Kind::MilitaryUnit
+        if !self.personal_signature_available(&self.player) || !self.office_active(row) || row.kind() == Kind::MilitaryUnit
             || row.status() != Status::Active
             || self.regime_government(id.as_str()).is_some_and(|gov| gov.motion.is_some()) {
             return vec![];
@@ -137,7 +137,8 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn record_capital_appointment(&mut self, id: &str, person: &str) {
         let Ok(key) = OrgId::new(id) else { return };
         if self.appointment_pending(&key) || !self.person_age_years(person).is_ok_and(|age| age >= 18)
-            || self.enterprise_equity(id).is_some_and(|e| e.shares.get(person).copied().unwrap_or(0) <= 5_000) {
+            || (self.enterprise_equity(id).is_some() || self.par_register(id).is_some())
+                && !self.capital_majority(&key, &Principal::Person(person.to_owned())) {
             return;
         }
         if self.org_registry.live(&key).is_ok_and(|r| r.charter().power == Power::Capital
@@ -149,8 +150,9 @@ impl InitialWorld {
         }
     }
 
-    pub(in crate::formal_bootstrap) fn commit_office(&mut self, id: &OrgId, office: Office) -> io::Result<()> {
-        let named = match office.effective() {
+    pub(in crate::formal_bootstrap) fn commit_office(&mut self, id: &OrgId, mut office: Office) -> io::Result<()> {
+        office.custody = self.office_custody(self.org_registry.live(id)?, &office);
+        let named = match office.mandate() {
             Some(Principal::Person(p)) => Some(p.clone()),
             _ => None,
         };

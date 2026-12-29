@@ -261,6 +261,7 @@ impl InitialWorld {
                 self.org_registry.allocation.observe(&owner,g,day,physical_gap,n,"千分单位");
             }
         }
+        self.review_unquoted_field_sets(day);
         Ok(())
     }
 

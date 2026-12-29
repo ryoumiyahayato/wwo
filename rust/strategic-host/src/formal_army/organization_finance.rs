@@ -278,7 +278,7 @@ impl InitialWorld {
     /// Only pay on the debtor's civil calendar date. Each unpaid counterparty
     /// has one balance, including a named volunteer; no row is keyed by date.
     pub(in crate::formal_bootstrap) fn record_volunteer_watch(
-        &mut self, day: i64, voluntary: impl Fn(&StrategicArmy) -> bool, player_eligible: bool,
+        &mut self, day: i64, voluntary: impl Fn(&StrategicArmy) -> bool,
     ) -> io::Result<()> {
         let minute = day.checked_mul(MINUTES_PER_DAY).filter(|&m| (1..=MAX_AMOUNT).contains(&m))
             .ok_or_else(||invalid("invalid military payroll day"))?;
@@ -292,20 +292,25 @@ impl InitialWorld {
                 }
             }
         }
-        let named = if player_eligible && self.player_alive() {
-            self.service.named_target(&self.player)
-        } else { None };
+        // One named volunteer per formation. Losing a cabinet post does
+        // not discharge a soldier or transfer their wages to the new player.
+        let mut named = BTreeMap::new();
+        for person in self.service.duties.keys() {
+            if !self.personal_signature_available(person) { continue; }
+            let Some(ServiceTarget::Strategic(id)) = self.service.named_target(person) else { continue };
+            if named.insert(id, person).is_some() { return Err(invalid("duplicate named army assignment")); }
+        }
         let mut earned = Vec::new();
         let mut homes = BTreeMap::<&str,String>::new();
         for (id,u) in &self.armies.units {
             if u.condition.last_payroll_day.is_some_and(|last| last >= day) { continue; }
             let active = u.strength.checked_add(u.condition.wounded).ok_or_else(||invalid("volunteer count overflow"))?;
             if active == 0 { continue; }
-            let personal = matches!(named,Some(ServiceTarget::Strategic(t)) if t == id);
+            let personal = named.get(id).copied();
             let members = if voluntary(u) {
-                strength.get(id.as_str()).copied().unwrap_or(0).min(active - u64::from(personal))
+                strength.get(id.as_str()).copied().unwrap_or(0).min(active - u64::from(personal.is_some()))
             } else { 0 };
-            if members == 0 && !personal { continue; }
+            if members == 0 && personal.is_none() { continue; }
             let org = self.military_organization(&u.organization).ok_or_else(||invalid("missing military employer"))?;
             // A loss of field command does not cancel a lawful pay obligation.
             // Prior watches stay with their original debtor in condition.payees.
@@ -322,9 +327,9 @@ impl InitialWorld {
                 }
                 earned.push((id.clone(),employer.to_owned(),homes[u.recruiting_place.as_str()].clone(),Job::watch_centimes(members)?));
             }
-            if personal {
-                if self.work.booking(&self.player).is_some() { return Err(invalid("soldier has civilian shift")); }
-                earned.push((id.clone(),employer.to_owned(),self.player.clone(),Job::watch_centimes(1)?));
+            if let Some(person) = personal {
+                if self.work.booking(person).is_some() { return Err(invalid("soldier has civilian shift")); }
+                earned.push((id.clone(),employer.to_owned(),person.clone(),Job::watch_centimes(1)?));
             }
         }
         for (id,payer,worker,amount) in earned {
@@ -535,6 +540,43 @@ impl InitialWorld {
         Ok(())
     }
 
+    /// A military split can activate a previously registered political branch.
+    /// Its founding date orders the lineage, not the unit's change of command.
+    pub(in crate::formal_bootstrap) fn military_lineage_matches(&self, id: &str, recipient: &str) -> bool {
+        use crate::formal_bootstrap::organization_registration::TerritorialChange;
+        let Some(army) = self.armies().get(id) else { return false; };
+        if army.government == recipient { return true; }
+        let Some(org) = self.military_organization(&army.organization) else { return false; };
+        let Some(parent) = org.parent().or_else(|| org.former_military_parent()) else { return false; };
+        if parent.as_str() != army.government { return false; }
+        let mut branch = parent.as_str();
+        for event in self.territorial_events().iter().rev() {
+            let TerritorialChange::Secede { from, founded, .. } = &event.order.change else { continue; };
+            if event.rejected || founded.id != branch { continue; }
+            if !self.political_organization(branch).is_some_and(|row|
+                row.predecessor.as_deref() == Some(from.as_str()) && row.founded_minute == event.minute)
+            {
+                return false;
+            }
+            if from == recipient { return true; }
+            branch = from;
+        }
+        false
+    }
+
+    /// A foreign concession names both the unit and its sponsor. An involuntary
+    /// change of allegiance ends that grant, leaving the host's reserve intact.
+    pub(in crate::formal_bootstrap) fn release_departed_garrison_leases(&mut self, former: &str) {
+        if self.military_reserve_uses().next().is_none() { return; }
+        let expired: Vec<_> = self.administration().concessions()
+            .filter(|(_, lease)| lease.foreign == former && self.military_organization(&lease.branch)
+                .and_then(|unit| unit.parent()).is_none_or(|parent| parent.as_str() != former))
+            .map(|(_, lease)| lease.reserve.clone()).collect();
+        for reserve in expired {
+            crate::administrative::AdminStateTable::release_concession(&mut self.administrative_state, &reserve);
+        }
+    }
+
     /// Settle the actual government depot. No aggregate stock is duplicated
     /// on the children; their carried stores and service identities move intact.
     pub(in crate::formal_bootstrap) fn resolve_military_showdown(
@@ -650,6 +692,7 @@ impl InitialWorld {
                 self.armies.units.get_mut(id).unwrap().destination = None;
             }
         }
+        self.release_departed_garrison_leases(government);
         self.armies.pending.retain(|id| {
             !result
                 .allegiance

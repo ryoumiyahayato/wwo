@@ -61,6 +61,14 @@ fn p494_war_bond_draw_stop_and_repayment() -> io::Result<()> {
     let q = w.banknote_quote(id).unwrap();
     let amount = q.reserves.gold + q.reserves.silver;
     assert!(amount > 0 && q.suspension.is_none());
+    // The cabinet evaluates debt against available treasury cash. Finance
+    // the initial appropriation from existing balances before seeking consent.
+    let treasury = w.ledger.treasury_account(id)?;
+    let unit = w.currency_units()[id].clone();
+    let required = amount * 10 - w.ledger.default_account(id).unwrap().available;
+    if required > 0 {
+        w.macro_economy.fund_scenario_treasury(&unit, &mut w.ledger, &treasury, 0, required)?;
+    }
     // The historical reserve is larger than a workshop's cash balance.
     // Place the foreign issue with a funded treasury at the quoted coupon.
     let investor = "organization:gov_country_fra";
@@ -78,9 +86,8 @@ fn p494_war_bond_draw_stop_and_repayment() -> io::Result<()> {
     let interest = fraction(amount, i64::from(first.coupon_bp), BP);
     let opening = w.ledger.bond_investor(investor).unwrap().available;
     assert!(opening >= amount && interest > 0);
-    w.issue_government_bond(first)?;
+    w.issue_government_bond(first).expect("a funded war loan must pass the budget vote");
     assert_eq!(w.ledger.bond_investor(investor).unwrap().available, opening - amount);
-    let treasury = w.ledger.treasury_account(id)?;
     let recipient = w.balance().unwrap().account_id.to_owned();
     let free = w.ledger.default_account(id).unwrap().available;
     // Keep the coupon and a small working balance for the first day's
@@ -112,7 +119,18 @@ fn p494_war_bond_draw_stop_and_repayment() -> io::Result<()> {
     balanced(&w)?;
     w.check_492_reload(&b)?;
     let opening = w.ledger.bond_investor(investor).unwrap().available;
-    w.issue_government_bond(bond(&w, "bridge494", 30))?;
+    let refusal = w.issue_government_bond(bond(&w, "bridge494", 30)).unwrap_err();
+    assert!(refusal.get_ref().is_some_and(|e| e.is::<crate::org_core::parliament::Veto>()));
+    assert_eq!(w.ledger.bond_investor(investor).unwrap().available, opening);
+    assert!(w.bond_payments("bridge494").is_none());
+    // A cancelled portion of the advance can be returned by its actual
+    // recipient. There is no second loan until a fresh vote approves it.
+    let returned = 9 * amount;
+    assert!(returned < spend - amount && w.balance().unwrap().available >= returned);
+    let minute = w.clock.snapshot().total_minutes;
+    w.ledger.transfer("fixture:war-refund", &recipient, &treasury, returned,
+        minute, "purchase", "war-supply")?;
+    w.issue_government_bond(bond(&w, "covered494", 30)).expect("backed refinancing must clear the vote");
     assert_eq!(w.ledger.bond_investor(investor).unwrap().available, opening - amount);
     w.advance_migrated_domains(1440, &BTreeMap::new())?;
     let resumed = w.banknote_quote(id).unwrap();

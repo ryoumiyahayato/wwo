@@ -26,6 +26,7 @@ mod subscriptions;
 mod pacts;
 mod revenue;
 mod statement;
+mod placement;
 #[cfg(test)]
 mod tests;
 pub use information::*;
@@ -108,6 +109,8 @@ impl Tally {
 pub enum Measure {
     OpenFund,
     Subscriptions(u16),
+    Invest { issuer: String, units: i64 },
+    Issue { subscriber: String, authorization: u64, units: i64 },
     Programme(Ideology),
     Position(PolicyAxis, u16),
     Levy { axis: Levy, before: u16, after: u16 },
@@ -124,6 +127,7 @@ pub enum Measure {
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
     Fund, Subscriptions, Programme, Position(PolicyAxis), Levy(Levy),
+    Investment(&'a str), NewCapital,
     Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
 }
@@ -132,6 +136,8 @@ impl Measure {
     fn subject(&self) -> Subject<'_> {
         match self {
             Self::OpenFund => Subject::Fund,
+            Self::Invest { issuer, .. } => Subject::Investment(issuer),
+            Self::Issue { .. } => Subject::NewCapital,
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
             Self::Position(axis, _) => Subject::Position(*axis),

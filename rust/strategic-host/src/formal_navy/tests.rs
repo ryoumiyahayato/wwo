@@ -280,7 +280,7 @@ pub(in crate::formal_bootstrap) fn expedition(w: &mut InitialWorld, id: &str, me
 
 pub(in crate::formal_bootstrap) fn expedition_at_scale(w: &mut InitialWorld, id: &str, members: u64, scale: u8) {
     w.recruit_army(id, UK, "place:london", members, scale).unwrap();
-    let destination = crate::military_grid::MilitaryCell::at(
+    let destination = w.world_military_cell_at(
         catalogue().unwrap().ports["port_london"].lon_lat.unwrap(),
         scale,
     )
@@ -936,7 +936,7 @@ fn guarded_landing_at_marseille() -> (WorldBootstrap, InitialWorld) {
     expedition(&mut w, "army:guarded_landing", 1000);
     w.recruit_army("army:coast_guard", FR, "place:marseille", 300, 50)
         .unwrap();
-    let coast = crate::military_grid::MilitaryCell::at(
+    let coast = w.world_military_cell_at(
         catalogue().unwrap().ports["port_marseille"]
             .lon_lat
             .unwrap(),
@@ -1068,7 +1068,7 @@ fn repelled_assault_reserves_its_escort_and_returns_survivors_to_the_actual_orig
     assert!(w.naval_fleets()[fleet].fuel_milli < fuel);
     let origin = catalogue().unwrap().ports["port_london"].lon_lat.unwrap();
     assert_eq!(w.armies()[army].cell,
-        crate::military_grid::MilitaryCell::at(origin, w.armies()[army].cell.size_km).unwrap());
+        w.world_military_cell_at(origin, w.armies()[army].cell.size_km).unwrap());
     assert_eq!(w.port_owner("port_marseille").as_deref(), Some(FR));
     b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
 }

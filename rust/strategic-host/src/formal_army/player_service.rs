@@ -137,7 +137,7 @@ impl InitialWorld {
         let Some(org) = self.military_organization(&army.organization) else {
             return false;
         };
-        self.player_alive()
+        self.personal_signature_available(&self.player)
             && army.strength > 0
             && (matches!(org.executive(), Some(Leader::Player))
                 && self.org_registry.office_held_by(&army.organization, &self.player)
@@ -262,7 +262,9 @@ impl InitialWorld {
         let org = self.military_organization(&a.organization)?;
         let person = match org.executive() {
             Some(Leader::Historical { person, .. }) => {
-                if !self.org_registry.office_held_by(&a.organization, person)
+                if !self.personal_signature_available(person)
+                    || self.service.field_duty(person).is_some_and(|d| d.condition != DutyCondition::Active)
+                    || !self.org_registry.office_held_by(&a.organization, person)
                     || self.org_registry.office_control(&a.organization) == 0 { return None; }
                 person.as_str()
             }
@@ -834,13 +836,17 @@ impl InitialWorld {
             FieldOutcome::Wounded => DutyCondition::Wounded,
             _ => DutyCondition::Active,
         };
+        if duty.condition == DutyCondition::Captured { self.refresh_custody_offices(); }
         Ok(false)
     }
 
     // Encirclement moves convalescents separately from the active loss draw.
     pub(in crate::formal_bootstrap) fn capture_named_wounded(&mut self, id: &str) {
+        let wounded = self.service.serving_in(id).and_then(|p| self.service.field_duty(p))
+            .is_some_and(|d| d.condition == DutyCondition::Wounded);
         self.service
             .transfer_named_wounded(id, DutyCondition::Captured);
+        if wounded { self.refresh_custody_offices(); }
     }
 
     /// Natural/noncombat deaths have no preallocated army loss budget.

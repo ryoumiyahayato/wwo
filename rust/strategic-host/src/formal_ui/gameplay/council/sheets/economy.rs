@@ -113,6 +113,16 @@ impl Sheet {
         if key.starts_with("reship:") {
             self.section("原货批续运");
             self.note("已付货款与在途名额沿用原单。新报价高于本次核准上限时须重新审议。");
+            if let Some((motion, deadline)) = w.equipment_fare_authority(id, &key, item.serial) {
+                self.fact("追加款支付期限", format!("{} 当日结算结束前", date(deadline)));
+                if let Some(n) = motion {
+                    self.button(format!("查看第 {n} 号原决定"), Choice::Detail(Page::Motion(n)));
+                    if member {
+                        self.button("另案申请撤回追加款", Choice::Detail(Page::Issue(Measure::Revoke(n))));
+                    }
+                    return;
+                }
+            }
             let change = if item.active { AllocationChange::Stop(key) } else { AllocationChange::Start(key) };
             match w.allocation_terms(id,&change) {
                 Ok(()) => if let Some(choice) = amend(change) {

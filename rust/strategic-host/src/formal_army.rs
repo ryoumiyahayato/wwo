@@ -396,6 +396,25 @@ impl InitialWorld {
         Some((district, pool))
     }
 
+    // A dated administrative boundary can bind an opening government
+    // without settling legal title. Use that registration for a shared
+    // muster only while the original command still holds the district.
+    fn joint_muster_polity(&self, owner: &str, district: AdminId) -> Option<&str> {
+        let state = self.administration().get(district)?;
+        if state.controlling_government_org_id.as_deref() != Some(owner) { return None; }
+        if let Some(polity) = state.legal_polity_id.as_deref() { return Some(polity); }
+        let opening = &self.administrative_opening;
+        let original = opening.initial.get(district)?;
+        if original.legal_polity_id.is_some() || original.controlling_government_org_id.as_deref() != Some(owner) {
+            return None;
+        }
+        let polity = opening.market_regions.get(&district)?.polity()?;
+        let governments = &self.organization_directory.governments;
+        let controller = governments.for_polity(polity)
+            .or_else(|| governments.for_polity(&format!("state:{polity}")))?;
+        (controller == owner).then_some(polity)
+    }
+
     /// Separate stations can draw from one census register only while the
     /// whole area owes service to the same command. They share a single
     /// civilian balance and the lowest local response, never additive quotas.
@@ -406,12 +425,10 @@ impl InitialWorld {
         let shared = opening.places.iter().any(|(p, &d)| d != district && self.population.partition_at(p)
             .or_else(|| self.transport.network().population_at(p)) == Some(pool));
         if !shared { return Some(response); }
-        let polity = self.administration().get(district)?.legal_polity_id.as_deref()?;
+        let polity = self.joint_muster_polity(owner, district)?;
         for name in members {
             let &d = self.district_resources.by_region.get(name)?;
-            let state = self.administration().get(d)?;
-            if opening.region_id(d) != Some(name.as_str()) || state.legal_polity_id.as_deref() != Some(polity)
-                || state.controlling_government_org_id.as_deref() != Some(owner)
+            if opening.region_id(d) != Some(name.as_str()) || self.joint_muster_polity(owner, d)? != polity
                 || !self.registration_allows_recruitment(d) || !self.district_owes_military_service(d,owner) {
                 return None;
             }
@@ -1174,8 +1191,19 @@ impl InitialWorld {
                 if duty.joined_minute > self.clock.snapshot().total_minutes
                     || duty.through_day > self.clock.current_day()
                     || self.work.booking(person).is_some()
-                    || duty.commanding && !self.military_organization(&army.organization)
-                        .is_some_and(|o| matches!(o.executive(), Some(crate::org_core::Leader::Player)))
+                    // A living former player keeps the field appointment
+                    // under their own name. Check the titular commission
+                    // even while captivity suspends its exercise.
+                    || duty.commanding && !self.military_organization(&army.organization).is_some_and(|o| {
+                        use crate::org_core::{Leader, Principal};
+                        let matches_person = match o.executive() {
+                            Some(Leader::Player) => person == self.player.as_str(),
+                            Some(Leader::Historical { person: p, .. }) => p == person,
+                            _ => false,
+                        };
+                        matches_person && self.org_registry.office(&army.organization).is_none_or(|seat|
+                            matches!(&seat.incumbent, Some(Principal::Person(p)) if p == person))
+                    })
                     || player_service::available(army, duty.condition) == 0
                     || counts.insert(id, 1u64).is_some() { return Err(bad()); }
             }

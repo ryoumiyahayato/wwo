@@ -153,7 +153,7 @@ impl InitialWorld {
         }
     }
 
-    fn interim_officer(&self, row: &Org) -> Principal {
+    pub(super) fn interim_officer(&self, row: &Org) -> Principal {
         // Neither a minister nor the first name on a chapter roll obtains
         // a personal signature just because the organization needs a proxy.
         let ruling = row.ruling_faction();
@@ -184,7 +184,8 @@ impl InitialWorld {
             && office.incumbent.is_some() && matches!(office.acting, Some(Principal::Faction(_)));
         let nominee_lost = office.designated.as_ref().is_some_and(|p|
             law != Succession::Designation || lost(&office.designated)
-                || self.civic_chapter(id.as_str()).is_some() && !self.valid_office_candidate(id, p));
+                || self.civic_chapter(id.as_str()).is_some() && !self.valid_office_candidate(id, p)
+                    && !matches!(p, Principal::Person(person) if self.in_custody(person)));
         let pending = row.kind().is_government() && self.regime_government(id.as_str()).is_some_and(|g| g.motion.is_some());
         if pending {
             if office.effective().is_some() { return None; }
@@ -195,7 +196,7 @@ impl InitialWorld {
 
         let delegate = law == Succession::Designation && !row.kind().is_government()
             && row.status() == Status::Active && office.incumbent.is_some() && !no_tenure
-            && office.acting.is_none() && (office.designated.is_none() || nominee_lost)
+            && !office.is_acting() && (office.designated.is_none() || nominee_lost)
             && self.org_registry.office_control(id) > 0 && !self.appointment_pending(id)
             && !matches!(&office.incumbent, Some(Principal::Person(p)) if p == &self.player)
             && !matches!(&office.incumbent, Some(Principal::Faction(slot))

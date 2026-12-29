@@ -228,7 +228,7 @@ impl InitialWorld {
     /// Cabinet membership carries its own legislative franchise. Binding
     /// orders require the actual signature, including any registered deputy.
     pub(in crate::formal_bootstrap) fn government_signatory(&self, id: &str, person: &str) -> bool {
-        self.diplomatic_actor(id) && self.serves_government(id, person)
+        self.diplomatic_actor(id) && !self.in_custody(person) && self.serves_government(id, person)
             && self.government_cabinet(id).is_some_and(|cabinet| cabinet.leader.as_deref() == Some(person))
             && self.cabinet_age_qualified(id, person)
             && self.org_registry.reporting_row(id).is_some_and(|row|

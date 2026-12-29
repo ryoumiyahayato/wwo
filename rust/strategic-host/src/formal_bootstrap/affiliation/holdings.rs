@@ -25,6 +25,7 @@ impl InitialWorld {
                 self.org_registry.office_held_by(o.id(), &self.player) || self.council_member(o.id(), &self.player))
         };
         let raw = org.id().as_str();
+        if self.par_register(raw).is_some_and(|(_, owners)| owners.keys().any(|owner| holder(owner))) { return true; }
         if let Some(eq) = self.enterprise_equity(raw) {
             return eq.shares.iter().any(|(key, share)| *share > 0 && holder(key));
         }
@@ -37,7 +38,7 @@ impl InitialWorld {
         }
     }
 
-    pub(super) fn holding_party(&self, key: &str) -> String {
+    pub(in crate::formal_bootstrap) fn holding_party(&self, key: &str) -> String {
         if let Some(org) = self.holding_organization(key) { return self.council_name(org.id()); }
         if let Some((s, _)) = self.fiscal_subject(key) { return s.name.clone(); }
         if self.political_organization(key).is_some() { return self.organization_display_name(key, false); }
@@ -57,8 +58,15 @@ impl InitialWorld {
         if !matches!(row.kind(), Kind::Enterprise | Kind::Bank | Kind::Exchange) { return Vec::new(); }
         let raw = row.id().as_str();
         let mut lines = Vec::new();
-        let owner = |key| self.council_shareholder_name(row.id(), key);
-        if let Some(eq) = self.enterprise_equity(raw) {
+        let owner = |key: &str| self.council_shareholder_name(row.id(), key);
+        if let Some(weights) = self.mixed_capital(raw) {
+            let total = weights.values().sum::<u64>();
+            for (holder, n) in weights {
+                let name = if holder.is_empty() { "开局集体出资".to_owned() } else { owner(&holder) };
+                let label = if n > total / 2 { "控股" } else { "出资" };
+                lines.push(format!("{label}  {name}  {:.2}% · 票权 {n}/{total}", 100.0 * n as f64 / total as f64));
+            }
+        } else if let Some(eq) = self.enterprise_equity(raw) {
             if let Some((holder, share)) = eq.shares.iter().max_by_key(|(_, share)| **share) {
                 let label = if *share > 5000 { "控股股东" } else { "最大持股" };
                 lines.push(format!("股东 {} 名 · {label} {}  {:.2}%", eq.shares.len(), owner(holder),
@@ -109,7 +117,16 @@ impl InitialWorld {
         let raw = id.as_str();
         let mut lines = Vec::new();
         if self.council_access(id) < 75 {
-            if let Some(eq) = self.enterprise_equity(raw) {
+            if let Some(weights) = self.mixed_capital(raw) {
+                let total = weights.values().sum::<u64>();
+                for (key, n) in weights {
+                    if key == self.player || self.holding_organization(&key).is_some_and(|org|
+                        self.org_registry.office_held_by(org.id(), &self.player)) {
+                        lines.push(format!("{}出资 {:.2}%", self.council_shareholder_name(id, &key),
+                            100.0 * n as f64 / total as f64));
+                    }
+                }
+            } else if let Some(eq) = self.enterprise_equity(raw) {
                 for (key, share) in &eq.shares {
                     let owner = self.estate_owner(key);
                     if owner == self.player || self.holding_organization(owner).is_some_and(|org|
@@ -132,6 +149,18 @@ impl InitialWorld {
                     };
                     lines.push(format!("{status} {name} · 职务掌控 {}%", self.org_registry.office_control(id)));
                 }
+            }
+        }
+        if row.kind() == Kind::Guild {
+            for issuer in self.subscription_issuers() {
+                let n = self.organization_capital(raw, issuer);
+                if n <= 0 { continue; }
+                let name = self.holding_party(issuer);
+                let registered = self.mixed_capital(issuer).and_then(|weights| {
+                    let total = weights.values().sum::<u64>();
+                    weights.get(raw).map(|share| format!("资本票权 {:.2}%", 100.0 * *share as f64 / total as f64))
+                }).unwrap_or_else(|| "当前无有效资本票权".into());
+                lines.push(format!("认购 {name} · {n} 份 · {registered}"));
             }
         }
         if row.kind().is_government() || matches!(row.kind(), Kind::Enterprise | Kind::Bank | Kind::Exchange | Kind::Department) {

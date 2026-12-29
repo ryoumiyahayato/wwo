@@ -827,12 +827,15 @@ fn p494_b_joint_advance_repayment_and_rollback() -> io::Result<()> {
     for _ in 0..30 {
         w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
     }
-    for loan in w.private_credit().retrofit_loans() {
-        let (p, i) = loans
-            .iter()
-            .find(|old| old.kit == loan.kit)
-            .unwrap()
-            .due(30);
+    // Other factories can draw credit during this month. Check each of
+    // the two original, identified shares instead of matching the entire
+    // world's loan book against the two signatures on one invoice.
+    assert_eq!(w.private_credit().retrofit_loans().filter(|l| l.order() == loans[0].order()).count(), 2);
+    for old in &loans {
+        let loan = w.private_credit().retrofit_loans().find(|l| l.kit == old.kit).unwrap();
+        assert_eq!(loan.lender, old.lender);
+        assert_eq!(loan.firm, FARM);
+        let (p, i) = old.due(30);
         assert_eq!((loan.paid_principal, loan.paid_interest), (p, i));
         assert!(p > 0 && i > 0);
     }

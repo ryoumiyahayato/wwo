@@ -206,6 +206,10 @@ impl WorkOpening {
         self.jobs.iter().find(|job| job.id == id)
     }
 
+    pub(crate) fn opening_subscription(&self, employer: &str) -> Option<i64> {
+        self.firms.iter().find(|f| f.id == employer && f.cash > 0).map(|f| f.cash)
+    }
+
     pub(crate) fn organization(&self, employer: &str) -> Option<&str> {
         self.firms.iter().find(|firm| firm.id == employer).map(|firm| firm.host_organization_id.as_str())
             .or_else(|| self.market_employers.get(employer).map(String::as_str))

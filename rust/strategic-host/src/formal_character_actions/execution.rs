@@ -385,19 +385,13 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn post_company_dividend(&mut self, organization: &str, amount: i64) -> io::Result<()> {
         let (from, available) = self.distribution_room(organization, self.clock.snapshot().total_minutes)
             .ok_or_else(|| invalid("现行章程、到期债务或实有盈余不允许本次分红"))?;
-        let equity = self.enterprises.equity.get(organization).ok_or_else(|| invalid("enterprise has no share register"))?;
-        if amount <= 0 || amount > available || equity.shares.values().map(|&s| u64::from(s)).sum::<u64>() != 10_000 {
+        if amount <= 0 || amount > available {
             return Err(invalid("dividend exceeds realized retained profit or available cash"));
         }
-        let mut allocations: Vec<_> = equity.shares.iter().map(|(person, &share)| {
-            (person.clone(), (i128::from(amount) * i128::from(share) / 10000) as i64,
-                (i128::from(amount) * i128::from(share) % 10000) as u16)
-        }).collect();
-        let remainder = amount - allocations.iter().map(|(_, n, _)| n).sum::<i64>();
-        allocations.sort_by(|a,b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
-        for (_, n, _) in allocations.iter_mut().take(remainder as usize) { *n += 1; }
+        let allocations = self.dividend_allocations(organization, amount)
+            .ok_or_else(|| invalid("缺少可付款的股权登记或可分配金额过小"))?;
         let id = self.character_actions.sequence.checked_add(1).filter(|&n| n <= MAX_AMOUNT as u64).ok_or_else(|| invalid("sequence exhausted"))?;
-        let accounts = allocations.iter().filter(|(_, n, _)| *n > 0).map(|(person, n, _)| {
+        let accounts = allocations.iter().map(|(person, n)| {
             let recipient = self.ledger.equity_account(person).ok_or_else(|| invalid("缺少登记受领账户"))?;
             Ok((format!("character-dividend:{id}:{person}"), recipient.account_id.to_owned(), *n))
         }).collect::<io::Result<Vec<_>>>()?;

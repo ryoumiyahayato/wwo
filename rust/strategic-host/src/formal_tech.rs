@@ -735,6 +735,12 @@ mod tests {
         assert!(current.cargo_limit < booked);
         assert_eq!(current.cargo_used, booked);
         assert!(loaded.transport.moving(id));
+        let original = world.freight_for_reservation(id).unwrap();
+        let cargo = loaded.freight_for_reservation(id).unwrap();
+        assert_eq!((cargo.id, cargo.good.as_str(), cargo.quantity_milli), (lot, good, quantity));
+        assert_eq!((cargo.owner(), cargo.purchase_centimes, cargo.freight_centimes),
+            (original.owner(), original.purchase_centimes, original.freight_centimes));
+        assert_eq!(world.ledger.cash_conservation(), loaded.ledger.cash_conservation());
         assert_eq!(loaded.transport.plan(id).unwrap().arrival_minute(), world.transport.plan(id).unwrap().arrival_minute());
     }
 

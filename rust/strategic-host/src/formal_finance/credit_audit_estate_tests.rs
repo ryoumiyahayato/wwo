@@ -104,6 +104,29 @@ fn round_trip(credit: &PrivateCredit, ledger: &Ledger) -> (PrivateCredit, Ledger
 }
 
 #[test]
+fn mixed_estate_returns_only_the_anonymous_fraction_to_escrow() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    let fund = OrgId::new("organization:estate_guild").unwrap();
+    let (mut credit, mut ledger) = resolved_estate(BTreeMap::new());
+    let supply = ledger.cash_conservation();
+    ledger.open_org_fund(&fund).unwrap();
+    credit.cases.get_mut(BORROWER).unwrap().par_subscriptions =
+        Some((400, BTreeMap::from([(fund.as_str().to_owned(), 100)])));
+    credit.distribute_estate(&mut ledger, BORROWER, RESOLUTION_DAY, true).unwrap();
+    credit.sweep_resolved_estates(&mut ledger, RESOLUTION_DAY).unwrap();
+    let (mut credit, mut ledger) = round_trip(&credit, &ledger);
+    credit.sweep_resolved_estates(&mut ledger, RESOLUTION_DAY + 1).unwrap();
+    // 700 in cash, less principal and interest 110. The association
+    // subscribed 100 of 500, leaving four fifths for the historical pool.
+    assert_eq!(credit.cases[BORROWER].unclaimed_equity, 472);
+    assert_eq!(credit.cases[BORROWER].equity_returned, 118);
+    assert_eq!(ledger.org_fund(&fund).unwrap().cash, 118);
+    assert_eq!(cash(&ledger, &format!("firm:estate_equity:{BORROWER}")), 472);
+    assert_eq!(cash(&ledger, UNRELATED_PERSON), 0);
+    assert_eq!(ledger.cash_conservation(), supply);
+}
+
+#[test]
 fn resolved_estate_pays_contractual_debt_then_exact_shareholder_residue_once() {
     let (mut credit, mut ledger) = resolved_estate(named_shares());
     let supply = ledger.cash_conservation();

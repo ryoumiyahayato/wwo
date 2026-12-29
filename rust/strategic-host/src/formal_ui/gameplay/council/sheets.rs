@@ -310,7 +310,7 @@ impl Sheet {
         for (person, weight) in all {
             let mark = if voices.iter().any(|(p, _)| *p == person) { "  ·  本人可行使" } else { "" };
             let bp = (u128::from(weight) * 10_000 / u128::from(total.max(1))) as u32;
-            self.bar(format!("{}{mark}", w.principal_name(id, &person)), bp, 10_000);
+            self.bar(format!("{}{mark}", w.voter_name(id, basis, &person)), bp, 10_000);
         }
     }
 

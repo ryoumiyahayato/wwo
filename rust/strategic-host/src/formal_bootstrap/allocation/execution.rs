@@ -3,7 +3,66 @@ use super::demand::Need;
 use super::super::{ai::REVIEW_DAYS, freight::FreightState,
     organization_registration::{OrganizationGoodsUse, lifecycle::CivicState}};
 
+// Called after the carrier's final opportunity to charge this day's fare.
+// A lapsed offer is not a refusal and does not stop the next application.
+fn unpaid_fare(day: i64, deadline: i64, request_exists: bool) -> (AllocationPhase, Option<String>) {
+    if day >= deadline {
+        (AllocationPhase::Failed, Some("授权届满，未支付追加款。设备与原运单保留".into()))
+    } else if !request_exists {
+        (AllocationPhase::Failed, Some("原续运请求已失效，未支付追加款".into()))
+    } else {
+        (AllocationPhase::Waiting, None)
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn equipment_fare_expires_without_stopping_requotes_or_reopening_paid_orders() -> io::Result<()> {
+    let mut book = AllocationBook::default();
+    let (org, key) = ("organization:mill", "reship:3:1:4");
+    book.start(org, key.into(), 34);
+    let mut book: AllocationBook = serde_json::from_str(&serde_json::to_string(&book)?)?;
+    assert_eq!(book.active_fare_since(org, key, 1), Some(34));
+    assert_eq!(unpaid_fare(35, 36, true), (AllocationPhase::Waiting, None));
+    assert_eq!(unpaid_fare(35, 36, false).0, AllocationPhase::Failed);
+    for day in [36, 80] {
+        assert_eq!(unpaid_fare(day, 36, true).0, AllocationPhase::Failed);
+    }
+    let row = book.results.get_mut(&1).unwrap();
+    (row.phase, row.note) = unpaid_fare(36, 36, true);
+    assert!(!book.pending(org, key));
+    assert!(!book.stopped(org, key));
+    book.start(org, key.into(), 37);
+    assert_eq!(book.active_fare_since(org, key, 1), None);
+    assert_eq!(book.active_fare_since(org, key, 2), Some(37));
+    book.finish_fare(org, key, 67, 4);
+    assert_eq!(book.active_fare_since(org, key, 2), None);
+    assert_eq!(book.results[&1].phase, AllocationPhase::Failed);
+    assert_eq!(book.results[&2].phase, AllocationPhase::Completed);
+    assert_eq!(book.policy(org, key).unwrap().last.as_ref().unwrap().spent, 4);
+    Ok(())
+}
+
 impl AllocationBook {
+    pub(in crate::formal_bootstrap) fn active_fare_since(&self, org: &str, item: &str, serial: u64) -> Option<i64> {
+        if !item.starts_with("reship:") || self.policy(org, item)?.serial != serial { return None; }
+        let row = self.results.get(&serial)?;
+        (row.org == org && row.item == item && row.phase.active() && row.lot.is_none()).then_some(row.day)
+    }
+
+    // A daily freight review may find no departing service for this shop.
+    // A paid lot instead follows its waybill, sales and outstanding bills.
+    pub(in crate::formal_bootstrap) fn review_pending_trade(&mut self, day: i64) {
+        let shops = self.live_serials().iter().filter_map(|serial| {
+            let r = &self.results[serial];
+            (r.phase.active() && r.lot.is_none() && r.item.starts_with("trade:"))
+                .then(|| r.org.clone())
+        }).collect::<std::collections::BTreeSet<_>>();
+        for shop in shops {
+            self.reviewed_shop(&shop, day);
+        }
+    }
+
     // Weekly and player-authored renewals settle in separate passes. The
     // second pass adds only its own quotes and invoices to today's account.
     pub(in crate::formal_bootstrap) fn observe_routes(&mut self, org:&str, key:&str, day:i64, bill:i64) {
@@ -173,6 +232,26 @@ impl InitialWorld {
         (row.org == org && row.item == item).then_some(row.phase)
     }
 
+    // Unlike rifles and rounds, field sets have no periodic treasury market.
+    // A completed shift review can find no eligible factory at all.
+    pub(in crate::formal_bootstrap) fn review_unquoted_field_sets(&mut self,day:i64) {
+        let book=&self.org_registry.allocation;
+        let owners=book.live_serials().iter().filter_map(|serial| {
+            let r=&book.results[serial];
+            if r.item!="machinery" || !r.phase.active() || r.lot.is_some()
+                || r.unanswered.is_some_and(|(_,last)|last==day)
+                || book.stopped(&r.org,&r.item) || self.arms_inbound(&r.org,&r.item)>0 {
+                return None;
+            }
+            let row=self.org_registry.reporting_row(&r.org)?;
+            (row.kind().is_government() && self.execution_need(row,&r.item)==Need::Open)
+                .then(||r.org.clone())
+        }).collect::<Vec<_>>();
+        for owner in owners {
+            self.org_registry.allocation.reviewed(&owner,"machinery",day);
+        }
+    }
+
     pub(in crate::formal_bootstrap) fn advance_allocations(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         self.resume_equipment_shipments()?;
@@ -199,6 +278,7 @@ impl InitialWorld {
             .map(|(id,_)|id.clone()).collect::<Vec<_>>();
         for id in unfunded {self.post_printed_issues(&id,day);}
         let mut updates = Vec::new();
+        let mut expired_fares = Vec::new();
         let book=&self.org_registry.allocation;
         for &serial in book.live_serials() {
             let r=&book.results[&serial];
@@ -223,8 +303,16 @@ impl InitialWorld {
                         AllocationPhase::Failed
                     }
                 }
-            } else if r.item.starts_with("reship:") && self.equipment_request_exists(&r.org,&r.item) {
-                AllocationPhase::Waiting
+            } else if r.item.starts_with("reship:") {
+                let id = OrgId::new(&r.org)?;
+                let (motion, deadline) = self.equipment_fare_authority(&id, &r.item, serial)
+                    .ok_or_else(|| invalid("设备追加运费与授权流水不符"))?;
+                if day >= deadline {
+                    if let Some(n) = motion { expired_fares.push((id, n)); }
+                }
+                let (phase, reason) = unpaid_fare(day, deadline, self.equipment_request_exists(&r.org, &r.item));
+                note = reason;
+                phase
             } else if self.active_supply_commitment(&r.org,&r.item) {
                 AllocationPhase::Waiting
             } else if self.org_registry.live(&OrgId::new(&r.org)?).is_err()
@@ -255,6 +343,7 @@ impl InitialWorld {
             row.note=note;
         }
         self.org_registry.allocation.forget_closed_serials();
+        for (id, n) in expired_fares { self.expire_fare_motion(&id, n)?; }
         if day.rem_euclid(REVIEW_DAYS)==0 {self.trim_allocation_history()?;}
         Ok(())
     }

@@ -164,6 +164,12 @@ impl InitialWorld {
             return Err(invalid("策反须由有权接收部队的政府首长或代理人发起"));
         }
         let army = self.armies().get(id).ok_or_else(|| invalid("目标军团不存在"))?;
+        // An army may retain its former government for service history after
+        // it leaves. A nominally affiliated mutinous garrison is still eligible.
+        if !self.military_organization(&army.organization).and_then(|unit| unit.parent())
+            .is_some_and(|parent| parent.as_str() == army.government) {
+            return Err(invalid("目标军团已脱离原政府建制"));
+        }
         let district = self.character_location(actor).and_then(|location| location.admin_id)
             .ok_or_else(|| invalid("策反须身处目标驻军政区"))?;
         if army.strength == 0 || self.deployed_district(army) != Some(district)
@@ -232,6 +238,7 @@ impl InitialWorld {
                 // army ID. No residents, soldiers, supplies or treasury cash are minted.
                 self.change_military_parent(&prepared.organization, &military_parent)?;
                 self.armies.units.insert(army.clone(), prepared);
+                self.release_departed_garrison_leases(from);
                 self.armies.pending.retain(|id| id != army);
                 self.administrative_market_book = None;
                 if let Some(IntrigueContext::Garrison { completed_office_history, .. }) =
@@ -385,7 +392,7 @@ impl InitialWorld {
             }
         }
         if dossiers.len() != self.character_actions.leverage.len() || loyalties.iter().any(|(id, (owner, _))|
-            self.armies().get(*id).is_none_or(|army| army.government != *owner)) {
+            !self.military_lineage_matches(id, owner)) {
             return Err(invalid("个人资料或军团效忠与已结算行动不符"));
         }
         Ok(())

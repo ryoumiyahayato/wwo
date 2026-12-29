@@ -1,6 +1,50 @@
 use super::*;
 
+// The supplementary fare has its own authority. The underlying machine
+// purchase, original waybill and equipment slot do not expire with it.
+fn fare_term(motions: &[Motion], item: &str, serial: u64, started: i64) -> Option<(Option<u64>, i64)> {
+    match motions.iter().find(|m| m.project == Some(serial)) {
+        Some(m) if m.stage.binding() && matches!(&m.measure,
+            Measure::Allocate(AllocationChange::Start(key)) if key == item) => Some((Some(m.number), m.deadline)),
+        Some(_) => None,
+        // An administrative order starts immediately. Use the same period
+        // from issuance, never from a later quote, pause or reload.
+        None => Some((None, started.saturating_add(COMMISSION_DAYS))),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn equipment_fare_keeps_voted_deadline_and_repeal_target_after_reload() -> io::Result<()> {
+    let item = "reship:3:1:4";
+    let motion = Motion {
+        number: 12, sponsor: 0, basis: Power::Capital,
+        measure: Measure::Allocate(AllocationChange::Start(item.into())),
+        opened: 0, decide: 6, deadline: 6 + COMMISSION_DAYS, stage: Stage::Executing, closed: None,
+        project: Some(8), tally: Tally { support: 100, ..Tally::default() },
+        faction_votes: [None; 4], stances: Vec::new(), note: String::new(),
+    };
+    let mut restored: Vec<Motion> = serde_json::from_str(&serde_json::to_string(&[motion])?)?;
+    // A late start leaves only the original commission's remaining days.
+    assert_eq!(fare_term(&restored, item, 8, 34), Some((Some(12), 36)));
+    assert_eq!(fare_term(&restored, "reship:3:1:5", 8, 34), None);
+    restored[0].stage = Stage::Revoked;
+    assert_eq!(fare_term(&restored, item, 8, 34), None);
+    // An administrative authorization for the same quote has its own serial.
+    assert_eq!(fare_term(&restored, item, 9, 37), Some((None, 37 + COMMISSION_DAYS)));
+    Ok(())
+}
+
 impl InitialWorld {
+    pub fn equipment_fare_authority(&self, id: &OrgId, item: &str, serial: u64) -> Option<(Option<u64>, i64)> {
+        let started = self.org_registry.allocation.active_fare_since(id.as_str(), item, serial)?;
+        fare_term(self.organization_motions(id), item, serial, started)
+    }
+
+    pub(in crate::formal_bootstrap) fn expire_fare_motion(&mut self, id: &OrgId, number: u64) -> io::Result<()> {
+        self.close_motion(id, number, Stage::Failed, "追加运费授权届满，未支付追加款。设备与原运单保留")
+    }
+
     pub(in crate::formal_bootstrap) fn initialize_councils(&mut self) -> io::Result<()> {
         if self.org_registry.councils.day.is_some() { return Ok(()); }
         let initial: Vec<_> = self.org_registry.iter().filter(|r| self.convened(r))
@@ -52,6 +96,8 @@ impl InitialWorld {
         let m = self.motion(id, n)?;
         if !m.stage.binding() || m.decide > day { return Ok(()); }
         let raw = id.as_str();
+        // Paired payments run after every chamber has dealt with revocations.
+        if matches!(m.measure, Measure::Invest { .. } | Measure::Issue { .. }) { return Ok(()); }
         if let (Some(serial), Measure::Allocate(AllocationChange::Start(item))) = (m.project, &m.measure) {
             // A live order can outlast the mandate to *start*. Never free its
             // slot, re-purchase the goods, or refund a shipment on a timer.
@@ -83,7 +129,11 @@ impl InitialWorld {
                 let m = self.chamber_mut(id).motions.iter_mut().find(|a| a.number == n).unwrap();
                 m.project = Some(serial);
                 m.stage = Stage::Executing;
-                m.note = format!("项目 {serial} 占用名额，等待实际履行");
+                m.note = if matches!(&m.measure, Measure::Allocate(AllocationChange::Start(key)) if key.starts_with("reship:")) {
+                    format!("续运授权 {serial} 沿用原设备名额，追加款须在 {} 当日结算结束前支付", meeting_date(m.deadline))
+                } else {
+                    format!("项目 {serial} 占用名额，等待实际履行")
+                };
                 Ok(())
             }
             Ok(None) => {
@@ -179,6 +229,9 @@ impl InitialWorld {
         if self.needs_subscription_rule(row) {
             return Some((lead, Measure::Subscriptions(50)));
         }
+        if let Some(m) = self.investment_choices(row, true).into_iter().next() {
+            return Some((lead, m));
+        }
         let (slot, pressure) = row.factions().iter().enumerate()
             .map(|(i, f)| (i, f.discontent.get().max(row.demand(i).map_or(0, |d| d.progress.get()))))
             .max_by_key(|(_, v)| *v)?;
@@ -213,6 +266,7 @@ impl InitialWorld {
             .filter(|(_, body)| !body.participation.is_empty() || body.motions.iter().any(|m| !m.stage.finished()))
             .map(|(id, _)| id.clone()).collect();
         for id in active { self.process_chamber(&id, day)?; }
+        self.settle_placements(day)?;
         self.review_chapter_hearings(day)?;
 
         // Stagger ordinary review across the same four-week commercial period.
@@ -287,6 +341,11 @@ impl InitialWorld {
                     || matches!(m.measure, Measure::Levy { before, after, .. } if !row.kind().is_government()
                         || before > 10_000 || after > 10_000 || before == after || m.basis != Power::Members)
                     || matches!(m.measure, Measure::Subscriptions(n) if !subscriptions::RATES.contains(&n) || m.basis != Power::Members)
+                    || matches!(&m.measure, Measure::Invest { issuer, units } if *units <= 0 || issuer == id.as_str()
+                        || OrgId::new(issuer).is_err() || m.basis != Power::Members || row.kind() != Kind::Guild)
+                    || matches!(&m.measure, Measure::Issue { subscriber, authorization, units }
+                        if *units <= 0 || *authorization == 0 || *authorization >= m.number
+                        || OrgId::new(subscriber).is_err() || m.basis != Power::Capital || row.kind() != Kind::Enterprise)
                     || matches!(m.measure, Measure::Appoint(Principal::Faction(i)) if i >= seats)
                     || matches!(m.measure, Measure::Allocate(ref change) if change.item().is_empty())
                     || m.stances.iter().any(|s| s.agreement == s.author.is_some()

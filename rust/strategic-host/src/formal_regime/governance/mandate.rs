@@ -174,7 +174,7 @@ impl InitialWorld {
             head_of_state: roles.head.filter(|p| serves(p)),
             cabinet_chiefs: roles.chiefs,
             signatory: gov.cabinet().leader.as_deref().filter(|p| self.government_signatory(key, p)),
-            acting: office.acting.is_some(),
+            acting: office.is_acting(),
             control: if row.status() == Status::Active { self.org_registry.office_control(row.id()) } else { 0 },
         })
     }

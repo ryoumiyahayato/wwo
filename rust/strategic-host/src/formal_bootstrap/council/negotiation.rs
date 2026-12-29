@@ -14,6 +14,8 @@ pub struct Negotiation {
     pub counterpart: Principal,
     pub faction: usize,
     pub request: Request,
+    /// A currently authorized vote on another matter in the same chamber.
+    pub return_vote: Option<(u64, Principal)>,
     /// Additional, non-overlapping days of commitment to this faction.
     pub days: u16,
     /// Paid to the association's own ledger, never to a fictional delegate.
@@ -40,11 +42,12 @@ impl InitialWorld {
                 if self.org_registry.office_control(id) > 0 && !self.org_registry.office_held_by(id, &self.player) {
                     partners.push(Principal::Organization(id.clone()));
                 }
-                if let Some(chair) = self.faction_chair(id, slot).filter(|p| *p != self.player) {
+                if let Some(chair) = self.faction_chair(id, slot)
+                    .filter(|p| *p != self.player && self.personal_signature_available(p)) {
                     partners.push(Principal::Person(chair.to_owned()));
                 }
                 if let Some(head) = self.org_registry.office_person(id).filter(|p|
-                    *p != self.player && self.org_registry.office_control(id) > 0) {
+                    *p != self.player && self.personal_signature_available(p) && self.org_registry.office_control(id) > 0) {
                     let head = Principal::Person(head.to_owned());
                     if !partners.contains(&head) { partners.push(head); }
                 }
@@ -54,14 +57,82 @@ impl InitialWorld {
                 let Ok(m) = self.motion(id, *n) else { return vec![] };
                 self.constituency(id, m.basis).into_iter().map(|(p, _)| p)
                     .filter(|p| !self.authorized_voice(id, m.basis, p, &self.player))
-                    .filter(|p| !matches!(p, Principal::Faction(i) if *i != slot))
+                    // The unnamed capital pool cannot enter a private pact
+                    // through a political representative sharing its index.
+                    .filter(|p| !matches!(p, Principal::Faction(i) if *i != slot || m.basis == Power::Capital))
+                    .filter(|p| !self.standing_instruction(id, m, p).is_some_and(|s| s.ballot == Ballot::Support))
                     .filter(|p| self.check_stance(id, *n, p, Ballot::Support).is_ok())
                     .collect()
             }
         }
     }
 
+    /// Support and service have value to the particular faction that
+    /// receives them. An unrelated shareholder cannot redeem that promise.
+    pub fn accepts_faction_terms(&self, id: &OrgId, terms: &Negotiation) -> bool {
+        if !matches!(terms.request, Request::Endorsement(_)) { return true; }
+        match &terms.counterpart {
+            Principal::Faction(i) => *i == terms.faction,
+            Principal::Person(actor) => self.faction_chair(id, terms.faction) == Some(actor.as_str())
+                || self.participation(id, actor).joined == Some(terms.faction),
+            Principal::Organization(org) => self.org_registry.office_person(org).is_some_and(|p|
+                self.represents_faction(id, terms.faction, p)),
+        }
+    }
+
+    pub fn accepts_council_dues(&self, id: &OrgId, terms: &Negotiation) -> bool {
+        self.organization_fund(id.as_str()).is_some()
+            && (self.accepts_faction_terms(id, terms)
+                || match &terms.counterpart {
+                    Principal::Person(actor) => self.org_registry.office_held_by(id, actor),
+                    Principal::Organization(org) => org == id,
+                    _ => false,
+                })
+    }
+
+    /// This is used only on request. No pairwise search is run at day end.
+    pub fn reciprocal_choices(&self, id: &OrgId, terms: &Negotiation) -> Vec<(u64, Principal)> {
+        let Request::Endorsement(number) = terms.request else { return vec![]; };
+        let Ok(wanted) = self.motion(id, number) else { return vec![]; };
+        let mut choices = Vec::new();
+        for other in self.organization_motions(id).iter().filter(|m| m.stage == Stage::Review
+            && m.measure.subject() != wanted.measure.subject() && self.may_read_ballots(id, m.basis)) {
+            for (voice, _) in self.player_voices(id, other.basis) {
+                if self.return_vote_value(id, terms, other.number, &voice).is_ok() {
+                    choices.push((other.number, voice));
+                }
+            }
+        }
+        choices
+    }
+
+    fn return_vote_value(&self, id: &OrgId, terms: &Negotiation, n: u64, voice: &Principal) -> io::Result<f64> {
+        let Request::Endorsement(number) = terms.request else { return Err(invalid("只可在审议中交换支持票")); };
+        let wanted = self.motion(id, number)?;
+        let other = self.motion(id, n)?;
+        if wanted.stage != Stage::Review || wanted.measure.subject() == other.measure.subject()
+            || voice == &terms.counterpart || !self.may_read_ballots(id, other.basis)
+            || !self.may_cast_ballot(id, n, voice, Ballot::Support)
+            || self.standing_instruction(id, other, voice).is_some_and(|s| s.ballot == Ballot::Support) {
+            return Err(invalid("只能承诺另一事项上本人有权行使、尚未支持的票"));
+        }
+        let row = self.meeting_body(id)?;
+        let register = self.constituency(id, other.basis);
+        let weight = register.iter().find(|(p, _)| p == voice).map_or(0, |(_, n)| *n);
+        if weight == 0 { return Err(invalid("承诺票已无有效份额")); }
+        let total = register.iter().map(|(_, n)| u128::from(*n)).sum::<u128>();
+        let interest = self.issue_preference(row, &terms.counterpart, &other.measure);
+        if interest < 5 && !(other.basis == Power::Members && terms.counterpart == Principal::Faction(other.sponsor)) {
+            return Err(invalid("对方没有争取这项表决的意愿"));
+        }
+        // The recipient values the offered share on its own docket only.
+        // Never add the two matters' capital, command or membership weights.
+        let share = weight as f64 / total as f64;
+        Ok(share.sqrt() * (44. + f64::from(interest.clamp(0, 40)) / 2.))
+    }
+
     pub fn assess_council_offer(&self, id: &OrgId, terms: &Negotiation) -> io::Result<Assessment> {
+        if !self.personal_signature_available(&self.player) { return Err(invalid("本人当前无法出席谈判")); }
         let row = self.meeting_body(id)?;
         let now = self.clock.current_day();
         let slot = terms.faction;
@@ -73,7 +144,13 @@ impl InitialWorld {
         if !matches!(terms.days, 0 | 14 | 28 | 56 | 90) || !matches!(terms.dues, 0 | 5 | 15 | 30 | 60) {
             return Err(invalid("谈判条款超出范围"));
         }
-        if terms.days == 0 && terms.dues == 0 { return Err(invalid("尚未提出交换条件")); }
+        if terms.days == 0 && terms.dues == 0 && terms.return_vote.is_none() {
+            return Err(invalid("尚未提出交换条件"));
+        }
+        let linked = self.accepts_faction_terms(id, terms);
+        if terms.days > 0 && !linked { return Err(invalid("对方无权代表该派接受支持承诺")); }
+        let pledge = terms.return_vote.as_ref()
+            .map(|(n, p)| self.return_vote_value(id, terms, *n, p)).transpose()?;
         // A move or loss of office ends the old mandate. It does not make
         // already exchanged days available as new consideration.
         let start = p.pledged_until.max(now);
@@ -84,11 +161,11 @@ impl InitialWorld {
         if terms.days != 0 && (p.support != Some(slot) || expires > now + 365) {
             return Err(invalid("须支持该派，且累计承诺不能超过一年"));
         }
-        if terms.dues > 0 && (self.organization_fund(id.as_str()).is_none()
+        if terms.dues > 0 && (!self.accepts_council_dues(id, terms)
             || self.balance().is_none_or(|a| a.available < terms.dues)) {
-            return Err(invalid("组织未设会费账户或本人可用资金不足"));
+            return Err(invalid("会费账户不可用、对方无受益关系或本人可用资金不足"));
         }
-        let service = p.joined_day.filter(|_| p.joined == Some(slot)).map_or(0, |d| now - d);
+        let service = p.joined_day.filter(|_| linked && p.joined == Some(slot)).map_or(0, |d| now - d);
         let influence = self.organization_control_bps(id.as_str(), &self.player);
         let (cost, demand, preference) = match &terms.request {
             Request::Representation => {
@@ -125,7 +202,7 @@ impl InitialWorld {
             }
             Request::Endorsement(n) => {
                 let proposal = self.motion(id, *n)?;
-                let attitude = self.preference(row, &terms.counterpart, proposal.sponsor, &proposal.measure);
+                let attitude = self.preference(row, &terms.counterpart, proposal);
                 if attitude <= -25 { return Err(invalid("交涉对象拒绝放弃其立场")); }
                 (if self.requires_supermajority(id, &proposal.measure) { 50. } else { 34. }, "承诺本案支持票", attitude)
             }
@@ -153,6 +230,10 @@ impl InitialWorld {
         };
         put(Pan::Left, ChipKind::PowerPromissory, f64::from(terms.days) * 0.8,
             format!("追加支持 {} 日", terms.days))?;
+        if let (Some((n, voice)), Some(value)) = (&terms.return_vote, pledge) {
+            put(Pan::Left, ChipKind::PowerPromissory, value,
+                format!("{}支持第 {n} 案", self.principal_name(id, voice)))?;
+        }
         put(Pan::Left, ChipKind::Material, (terms.dues as f64).sqrt() * 4.,
             format!("会费 {}", self.organization_currency(id.as_str()).amount(terms.dues)))?;
         put(Pan::Left, ChipKind::IdeologyResonance,
@@ -160,8 +241,9 @@ impl InitialWorld {
             "任期与实绩".into())?;
         put(Pan::Left, ChipKind::IdeologyResonance, f64::from(preference.max(0).min(40)) / 3.,
             "利益一致".into())?;
+        let unrest = if linked { f64::from(subject.discontent.get()) / 5. } else { 0. };
         put(Pan::Right, ChipKind::IdeologyResonance, cost + f64::from((-preference).max(0))
-            + f64::from(subject.discontent.get()) / 5., demand.into())?;
+            + unrest, demand.into())?;
         let mut values = [0., 0.];
         for (_, pan, chip) in scale.chips() {
             values[pan.index()] += chip.weight;
@@ -185,7 +267,7 @@ impl InitialWorld {
                 break;
             }
         }
-        if self.organization_fund(id.as_str()).is_some() {
+        if self.accepts_council_dues(id, terms) {
             for dues in [5, 15, 30, 60] {
                 if dues <= terms.dues { continue; }
                 let next = Negotiation { dues, ..terms.clone() };
@@ -225,9 +307,15 @@ impl InitialWorld {
                 format!("派系已提交第 {number} 号议案")
             }
             Request::Endorsement(n) => {
+                if let Some((other, voice)) = &terms.return_vote {
+                    self.record_stance(id, *other, Stance { principal: voice.clone(),
+                        ballot: Ballot::Support, author: None, agreement: true });
+                }
                 self.record_stance(id, n, Stance { principal: terms.counterpart.clone(),
                     ballot: Ballot::Support, author: None, agreement: true });
-                format!("对方已承诺支持第 {n} 号议案")
+                if let Some((other, _)) = &terms.return_vote {
+                    format!("对方支持第 {n} 案，我方支持第 {other} 案，双方已登记")
+                } else { format!("对方已承诺支持第 {n} 号议案") }
             }
         };
         if terms.days != 0 {

@@ -86,7 +86,8 @@ impl InitialWorld {
     }
 
     pub(super) fn may_manage_government_motion(&self, id: &str, gov: &Government, actor: &str, proposal: &GovernmentProposal) -> bool {
-        if self.political_successor(id).is_some() || !self.cabinet_age_qualified(id, actor) { return false; }
+        if self.political_successor(id).is_some() || !self.personal_signature_available(actor)
+            || !self.cabinet_age_qualified(id, actor) { return false; }
         if self.regime_office_for(actor) == Some(id) { return true; }
         // Only an eligible incoming head may initiate or execute a constitutional
         // transfer after every incumbent is gone. This never authorizes amendments.
@@ -99,6 +100,7 @@ impl InitialWorld {
 
     pub(super) fn may_complete_vacancy_transfer(&self, id: &str, gov: &Government, actor: &str, motion: &GovernmentMotion) -> bool {
         self.political_successor(id).is_none()
+            && self.personal_signature_available(actor)
             && !gov.cabinet().leader.as_ref().is_some_and(|person| self.population.unit_for_person(person).is_some())
             && self.population.known_dead(&motion.proposer)
             && motion.approvals.len() > motion.electorate.len() / 2
@@ -114,20 +116,30 @@ impl InitialWorld {
             .then(|| seat.since_day.saturating_mul(MINUTES_PER_DAY))
     }
 
+    // A deputy may retain the cabinet signature after the elected office
+    // falls vacant. Only a titular mandate protects an unexpired term.
+    pub(super) fn executive_vacant(&self, id: &str, gov: &Government) -> bool {
+        gov.regency.is_none() && self.org_registry.reporting_row(id)
+            .and_then(|row| self.org_registry.office(row.id()))
+            .map_or_else(|| gov.cabinet().leader.as_deref().is_none_or(|p|
+                self.population.unit_for_person(p).is_none()), |seat| seat.incumbent.is_none())
+    }
+
     pub(super) fn check_government_proposal(&self, id: &str, gov: &Government, proposal: &GovernmentProposal) -> io::Result<()> {
         match proposal {
             GovernmentProposal::Amend(amendment) if gov.clauses() == gov.clauses().amended(*amendment) =>
                 Err(invalid("amendment must change one article")),
             GovernmentProposal::Transfer { path, incoming } => {
-                if !gov.clauses().permits_transfer(*path) || incoming.leader.is_none() || !incoming.valid()
+                if !gov.clauses().permits_transfer(*path)
+                    || incoming.leader.as_deref().is_none_or(|p| !self.personal_signature_available(p)) || !incoming.valid()
                     || incoming == gov.cabinet() && *path != PowerTransfer::Election
                     || incoming.members().any(|person| !self.eligible_resident(id, gov.cabinet(), person)
                         && !(gov.cabinet().contains(person) && incoming.ministers.contains(person)
                             && self.population.unit_for_person(person).is_some())) {
                     return Err(invalid("transfer or nominees do not qualify under the articles in force"));
                 }
-                let since = self.collective_since(id).or_else(|| gov.elected_since().filter(|_|
-                    gov.cabinet().leader.as_ref().is_some_and(|person| self.population.unit_for_person(person).is_some())));
+                let since = self.collective_since(id).or_else(|| gov.elected_since()
+                    .filter(|_| !self.executive_vacant(id, gov)));
                 if *path == PowerTransfer::Election
                     && since.is_some_and(|since| self.clock.snapshot().total_minutes - since < ELECTED_TERM) {
                     return Err(invalid("the incumbent's elected term has not expired"));
@@ -181,7 +193,7 @@ impl InitialWorld {
         let head = gov.motion.as_ref().ok_or_else(|| invalid("no pending government proposal"))?;
         let key = crate::formal_bootstrap::market_party::OrgId::new(id)?;
         let motion = head.alternatives().nth(index).ok_or_else(|| invalid("没有待决提案"))?;
-        if !head.drafting(self.clock.snapshot().total_minutes)
+        if !self.personal_signature_available(actor) || !head.drafting(self.clock.snapshot().total_minutes)
             || !motion.sponsor.is_some_and(|s| self.represents_faction(&key, s, actor)) {
             return Err(invalid("须由发起派系代表在起草期撤案"));
         }

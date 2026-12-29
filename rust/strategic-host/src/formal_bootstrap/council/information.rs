@@ -192,6 +192,12 @@ impl InitialWorld {
         }
     }
 
+    pub fn voter_name(&self, id: &OrgId, basis: Power, principal: &Principal) -> String {
+        if basis == Power::Capital && matches!(principal, Principal::Faction(_)) {
+            "未具名股东合议".into()
+        } else { self.principal_name(id, principal) }
+    }
+
     pub fn principal_name(&self, id: &OrgId, principal: &Principal) -> String {
         match principal {
             Principal::Faction(i) => self.faction_name(id, *i).into(),
@@ -205,6 +211,10 @@ impl InitialWorld {
     pub fn measure_name(&self, id: &OrgId, measure: &Measure) -> String {
         match measure {
             Measure::OpenFund => "开立会费账户".into(),
+            Measure::Invest { issuer, units } => format!("认购 {} · {units} 份 · {}", self.holding_party(issuer),
+                self.organization_currency(id.as_str()).ledger_amount(i128::from(*units))),
+            Measure::Issue { subscriber, units, authorization } => format!("向 {} 增发 {units} 份 · {} · 对应第 {authorization} 号",
+                self.holding_party(subscriber), self.organization_currency(id.as_str()).ledger_amount(i128::from(*units))),
             Measure::Subscriptions(0) => "暂停从居民会员收取会费".into(),
             Measure::Subscriptions(bp) => format!("四周会费上限调整为会员结余的 {}.{:02}%", bp / 100, bp % 100),
             Measure::Programme(axis) => format!("纲领调整  ·  {}增加至多 2.5 个百分点", axis.council_label()),
@@ -264,7 +274,13 @@ impl InitialWorld {
         }
         if access < 75 { return lines; }
         lines.extend(self.subscription_detail(id));
-        if let Some(eq) = self.enterprise_equity(raw) {
+        if let Some(owners) = self.mixed_capital(raw) {
+            let total = owners.values().sum::<u64>();
+            for (key, n) in owners {
+                let name = if key.is_empty() { "开局集体出资".to_owned() } else { self.council_shareholder_name(id, &key) };
+                lines.push(format!("股权  {name}   {:.2}%", 100.0 * n as f64 / total as f64));
+            }
+        } else if let Some(eq) = self.enterprise_equity(raw) {
             for (key, share) in &eq.shares {
                 lines.push(format!("股权  {}   {:.2}%", self.council_shareholder_name(id, key), f64::from(*share) / 100.));
             }

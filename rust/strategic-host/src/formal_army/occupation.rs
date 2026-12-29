@@ -105,6 +105,7 @@ impl InitialWorld {
     /// Transfer only people whose actual captor was recorded. Anonymous legacy
     /// capture totals cannot be attributed to an arbitrary peace agreement.
     pub(in crate::formal_bootstrap) fn repatriate_camps(&mut self, parties: &[String; 2], final_peace: bool) -> io::Result<()> {
+        let mut released_named = false;
         for (home, holder) in [(&parties[0], &parties[1]), (&parties[1], &parties[0])] {
             let stand_down = final_peace && self.country_can_stand_down(home);
             let key = pair_key(home, holder);
@@ -117,6 +118,7 @@ impl InitialWorld {
                 let wounded: u64 = camps.values().map(|c|c.wounded).sum();
                 let named_origin = camps.values().find_map(|c|c.named_origin);
                 let named = named_origin.and_then(|o| self.service.serving_in(&id).map(|p|(p.to_owned(),o)));
+                released_named |= named.is_some();
                 let return_to_unit = !stand_down && !a.ordnance.peacetime
                     && &a.government == home && self.political_successor(home).is_none()
                     && self.military_organization(&a.organization).and_then(|o|o.commanded_by()).is_some_and(|p|p.as_str() == home)
@@ -164,6 +166,7 @@ impl InitialWorld {
                 }
             }
         }
+        if released_named { self.refresh_custody_offices(); }
         Ok(())
     }
 

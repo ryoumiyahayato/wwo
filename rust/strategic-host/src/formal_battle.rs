@@ -326,16 +326,24 @@ impl InitialWorld {
         self.army_board(region, objective).map(Some)
     }
 
-    /// The existing tactical controller selects units on the friendly side only.
-    pub fn player_commands_land_battle(&self) -> bool {
-        self.land_battle_in_progress() && (
-            self.battle_army(LandTeam::Friendly).is_some_and(|army| self.player_directs(&army.government))
-            || self.land_battle_record().and_then(WorldLandBattle::active_parties).is_some_and(
-                |(attacker, defender, attacking_team, _, _)| self.player_directs(
-                    if attacking_team == LandTeam::Friendly { attacker } else { defender },
-                ),
-            )
+    /// A strategic contact deploys one army per side. Its government fields
+    /// identify belligerents even after command has passed to somebody else.
+    pub(super) fn player_directs_land_team(&self, team: LandTeam) -> bool {
+        if let Some(id) = self.battle_army_id(LandTeam::Friendly) {
+            // The tactical controller only accepts orders for the friendly side.
+            // Keep the opposing side autonomous, including a vacant objective.
+            return team == LandTeam::Friendly && self.player_commands_army(id);
+        }
+        // Older engagements without army rosters use the registered participants.
+        self.land_battle_record().and_then(WorldLandBattle::active_parties).is_some_and(
+            |(attacker, defender, attacking_team, _, _)| self.player_directs(
+                if attacking_team == team { attacker } else { defender },
+            ),
         )
+    }
+
+    pub fn player_commands_land_battle(&self) -> bool {
+        self.land_battle_in_progress() && self.player_directs_land_team(LandTeam::Friendly)
     }
 
     pub fn needs_land_deployment(&self, cell: MilitaryCell) -> bool {
@@ -484,6 +492,12 @@ impl InitialWorld {
                         side.armor = formation.armor; side.rail = formation.rail;
                         side.mobility_readiness = formation.mobility_readiness;
                     }
+                }
+                // A batch can cross a day boundary or lose its field officer
+                // before the host has another chance to clear held controls.
+                if controls.manual && self.battle_army_id(LandTeam::Friendly)
+                    .is_some_and(|id| !self.player_commands_army(id)) {
+                    controls = LandBattleControls::default();
                 }
                 controls = self.apply_land_step(terrain, controls, modifiers, &keys);
                 self.apply_army_losses()?;

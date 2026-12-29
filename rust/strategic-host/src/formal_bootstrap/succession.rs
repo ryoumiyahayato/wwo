@@ -4,7 +4,7 @@ use super::{market_party::OrgId, organization_registration::OrganizationRole, In
 use crate::{
     formal_save::invalid,
     org_core::{
-        election_winner, Kind, Leader, Office, OfficeCommand, Org, Owner, Power, Principal,
+        election_winner, Custody, Kind, Leader, Office, OfficeCommand, Org, Owner, Power, Principal,
         Status, Succession, SuperiorRight,
     },
 };
@@ -16,6 +16,43 @@ mod commands;
 mod tests;
 
 impl InitialWorld {
+    pub(super) fn in_custody(&self, person: &str) -> bool {
+        self.service.field_duty(person).is_some_and(|d|
+            d.condition == crate::formal_service::DutyCondition::Captured)
+    }
+
+    pub(crate) fn personal_signature_available(&self, person: &str) -> bool {
+        self.population.unit_for_person(person).is_some() && !self.in_custody(person)
+    }
+
+    // Keep the registered delegation and title intact. A serving deputy
+    // takes precedence, even if the titular officer has been captured.
+    fn office_custody(&self, row: &Org, office: &Office) -> Option<Box<Custody>> {
+        let mut persons = office.incumbent.iter().chain(&office.acting).filter_map(|p| match p {
+            Principal::Person(name) if self.in_custody(name) => Some(name.clone()),
+            _ => None,
+        }).peekable();
+        persons.peek()?;
+        Some(Box::new(Custody { persons: persons.collect(), caretaker: self.interim_officer(row) }))
+    }
+
+    pub(super) fn refresh_custody_offices(&mut self) {
+        let changes: Vec<_> = self.org_registry.offices.0.iter().filter_map(|(id, office)| {
+            let row = self.org_registry.live(id).ok()?;
+            let custody = self.office_custody(row, office);
+            (office.custody != custody).then(|| (id.clone(), custody))
+        }).collect();
+        for (id, custody) in changes {
+            let office = self.org_registry.offices.0.get_mut(&id).unwrap();
+            let formerly = office.effective().cloned();
+            office.custody = custody;
+            if formerly.as_ref() != office.effective() {
+                self.character_engine.pool.active.remove(id.as_str());
+                self.sync_referral_authority(id.as_str());
+            }
+        }
+    }
+
     fn office_active(&self, row: &Org) -> bool {
         self.convened(row) && (row.kind() != Kind::Enterprise ||
             self.organization_operating(row.id().as_str()))
@@ -36,6 +73,7 @@ impl InitialWorld {
         }
         if let Some(eq) = self.enterprise_equity(id) {
             return (eq.shares.get(&eq.manager).copied().unwrap_or(0) > 5_000
+                && self.capital_majority(row.id(), &Principal::Person(eq.manager.clone()))
                 && row.charter().power == Power::Capital
                 && row.charter().succession == Succession::Appointment
                 && !row.can_direct(SuperiorRight::Personnel)).then_some(eq.manager.as_str());
@@ -78,6 +116,7 @@ impl InitialWorld {
         if seat.incumbent.is_none() {
             seat.acting = Some(Principal::Faction(row.ruling_faction()));
         }
+        seat.custody = self.office_custody(row, &seat);
         seat
     }
 
@@ -144,6 +183,9 @@ impl InitialWorld {
             seat.overridden = true;
             self.sync_referral_authority(id.as_str());
         }
+        if self.service.duties.values().any(|d| d.condition == crate::formal_service::DutyCondition::Captured) {
+            self.refresh_custody_offices();
+        }
         Ok(())
     }
 
@@ -158,6 +200,7 @@ impl InitialWorld {
         let office = self.org_registry.offices.0.entry(id).or_insert_with(|| Office::initial(None, day));
         office.install(Principal::Person(person.to_owned()), day);
         office.overridden = false;
+        if self.in_custody(person) { self.refresh_custody_offices(); }
         self.sync_referral_authority(organization);
     }
 
@@ -235,13 +278,13 @@ impl InitialWorld {
             || !matches!(row.charter().succession, Succession::Election | Succession::Appointment)
             || row.parent().is_some() || row.ended_affiliation().is_some()
             || row.id() == owner
-            || !self.constituency(row.id(), Power::Capital).into_iter().any(|(p, n)|
-                n > 5_000 && matches!(p, Principal::Organization(o) if o == *owner)) {
+            || !self.capital_majority(row.id(), &Principal::Organization(owner.clone())) {
             return false;
         }
         // A treasury link on its own records fiscal administration. Require
         // an actual share register, title, or succession to a paid concern.
         if self.enterprise_equity(raw).is_none()
+            && self.organization_capital(owner.as_str(), raw) == 0
             && !matches!(row.owner(), Owner::Organization(o) if o == owner)
             && !matches!(row.owner(), Owner::Person(p) if self.estate_owner(p) == owner.as_str())
             && !self.ledger.payment_party(&format!("partnership:{raw}"), true)
@@ -311,6 +354,7 @@ impl InitialWorld {
         if !self.office_active(row) || !self.office_eligible(row, nominee) { return false; }
         match nominee {
             Principal::Person(p) => row.kind() != Kind::MilitaryUnit
+                && !self.in_custody(p)
                 && self.person_age_years(p).is_ok_and(|age| age >= 18),
             // A temporary loss of signature suspends exercise of a
             // continuing corporate mandate. It bars a fresh appointment.
@@ -332,7 +376,8 @@ impl InitialWorld {
         }
         let mut choices = BTreeSet::new();
         if row.kind() != Kind::MilitaryUnit {
-            choices.extend(self.local_delegates(row));
+            choices.extend(self.local_delegates(row).into_iter().filter(|candidate|
+                !matches!(candidate, Principal::Person(p) if self.in_custody(p))));
             for member in self.organization_members(id.as_str()) {
                 let nominee = Principal::Person(member.person.into());
                 if self.valid_office_candidate(id, &nominee) { choices.insert(nominee); }
@@ -398,7 +443,10 @@ impl InitialWorld {
                 return Err(invalid(format!("职务或任职资格无效 {}", id.as_str())));
             }
             if row.kind().is_government() && self.government_cabinet(id.as_str()).is_some_and(|cabinet|
-                cabinet.leader.as_deref() != self.org_registry.office_person(id)) {
+                cabinet.leader.as_deref() != match office.mandate() {
+                    Some(Principal::Person(p)) => Some(p.as_str()),
+                    _ => None,
+                }) {
                 return Err(invalid("cabinet and organization head disagree"));
             }
         }

@@ -1,7 +1,9 @@
 //! Treasury-funded district maintenance uses the ordinary four-week review.
 use super::*;
 use crate::{
+    formal_bootstrap::allocation::Claim,
     formal_clock::MINUTES_PER_DAY,
+    formal_household::demand::precise_expense,
     formal_macro::civic_upkeep::{HEALTH_GOODS, HOUSING_GOODS, SERVICE_GOODS},
     transport::NodeKind,
 };
@@ -13,6 +15,23 @@ mod municipal_works;
 mod housing_works;
 
 type Residents = (u64, u64); // rural, urban
+
+#[derive(Default)]
+struct CivicQuote {
+    gap: i64,
+    offered: i64,
+}
+
+impl CivicQuote {
+    fn add(&mut self, other: Self) {
+        self.gap = self.gap.saturating_add(other.gap);
+        self.offered = self.offered.saturating_add(other.offered);
+    }
+
+    fn claim(&self, item: &'static str) -> Claim<'static> {
+        Claim::new(item, self.gap).offered(self.offered)
+    }
+}
 
 fn district_households(
     population: &crate::formal_bootstrap::administration::MarketPopulation,
@@ -44,7 +63,6 @@ fn owned_residents(
 
 impl InitialWorld {
     fn public_works_limits(&self,owner:&str)->[i64;2] {
-        use crate::formal_bootstrap::allocation::Claim;
         let appropriation=self.civic_appropriation(owner);
         let book=&self.org_registry.allocation;
         let asks=[Claim::new("housing",book.target(owner,"housing").limit(appropriation/8)),
@@ -73,6 +91,29 @@ impl InitialWorld {
                     else {p.district_residents.iter().any(|(&d,&n)| n>0 && entitled(d))}
                 }))
         })
+    }
+
+    // Value the requested materials at the same capped local ask as the
+    // invoice. Stock and the spot lot limit only constrain today's delivery.
+    fn civic_quote(&self, center: &str, goods: &[&str], quantities: &[i64]) -> CivicQuote {
+        let mut result = CivicQuote::default();
+        let Some(node) = self.macro_economy.local.get(center) else { return result; };
+        let Some(market) = self.macro_economy.markets().get(&node.unit) else { return result; };
+        for (&good, &need) in goods.iter().zip(quantities) {
+            if need <= 0 { continue; }
+            let Some(local) = node.goods.get(good) else { continue; };
+            let Some(national) = market.commodities.get(good) else { continue; };
+            let ticks = local.ask_ticks_at(local.price_centimes);
+            if ticks <= 0 || local.price_centimes <= 0 { continue; }
+            let gap = precise_expense(need as u64, ticks as u64)
+                .min(crate::formal_ledger::MAX_AMOUNT as u64) as i64;
+            let units = need.min((local.inventory.min(national.inventory)*1000.).floor() as i64).min(1_000_000_000);
+            let offered = if units > 0 {
+                self.macro_economy.construction_input_quote(&node.unit,center,good,units).unwrap_or(0)
+            } else { 0 };
+            result.add(CivicQuote { gap, offered });
+        }
+        result
     }
 
     pub(super) fn review_civic_upkeep(&mut self, area: &Assessment, owners: &[String],
@@ -112,39 +153,28 @@ impl InitialWorld {
             let character = self.government_decision_profile(&owner).unwrap_or_default();
             let anchor = areas.iter().max_by_key(|(id, (r, u))| (r + u, std::cmp::Reverse(*id)))
                 .map(|(id, _)| id.clone()).expect("owned catchments");
-            // Price the actual uncovered physical requirements once across
-            // all controlled catchments. Neither estimate reserves inventory.
-            let quote = |center:&str, goods:&[&str], quantities:&[i64]| -> i64 {
-                let Some(node) = self.macro_economy.local.get(center) else { return 0; };
-                goods.iter().zip(quantities).filter_map(|(&g,&n)| {
-                    let local = node.goods.get(g)?;
-                    let national = self.macro_economy.markets().get(&node.unit)?.commodities.get(g)?;
-                    let units = n.min((local.inventory.min(national.inventory)*1000.).floor() as i64).min(1_000_000_000);
-                    if units <= 0 { return None; }
-                    self.macro_economy.construction_input_quote(&node.unit,center,g,units).ok()
-                }).fold(0i64, i64::saturating_add)
-            };
             let mut loads = Vec::new();
-            let mut housing_weight = 0u128;
+            let mut housing = CivicQuote::default();
             for (center,(rural,urban)) in areas {
                 let demand = self.civic_housing_demand(rural,urban).map(|q|limit("housing",q));
                 let health = self.macro_economy.local.get(&center).map_or([0;4], |m| m.civic_health.requests(urban))
                     .map(|q|limit("housing",q));
-                let weight = quote(&center,&HOUSING_GOODS,&demand) as u128 + quote(&center,&HEALTH_GOODS,&health) as u128;
-                housing_weight += weight;
+                let mut local = self.civic_quote(&center, &HOUSING_GOODS, &demand);
+                local.add(self.civic_quote(&center, &HEALTH_GOODS, &health));
+                let weight = local.offered as u128;
+                housing.add(local);
                 loads.push((center,demand,health,weight));
             }
-            let housing_gap = housing_weight.min(i64::MAX as u128) as i64;
-            let service_gap = quote(&anchor,&SERVICE_GOODS,&service);
-            use crate::formal_bootstrap::allocation::Claim;
+            let services = self.civic_quote(&anchor, &SERVICE_GOODS, &service);
+            let civic = [housing.claim("housing"), services.claim("services")];
             let grants=if let Some((districts,limit))=stores.remove(&owner) {
-                self.settle_treasury_batch(&owner,&area.unit,districts,limit,shared,budget,[housing_gap,service_gap])?
+                self.settle_treasury_batch(&owner,&area.unit,districts,limit,shared,budget,&civic)?
             } else {
-                let g=book.split(&owner,budget,&[Claim::new("housing",housing_gap),Claim::new("services",service_gap)]);
+                let g=book.split(&owner,budget,&civic);
                 [g[0],g[1]]
             };
             let (housing_cap,for_service) = (grants[0],grants[1]);
-            let mut free_weight = housing_weight;
+            let mut free_weight = loads.iter().map(|load| load.3).sum::<u128>();
             let mut remaining = housing_cap;
             let mut paid = [0i64;2];
             for (center,demand,health,weight) in loads {
@@ -191,13 +221,17 @@ impl InitialWorld {
                     }
                 }
             }
-            for (key,gap,n) in [("housing",housing_gap,paid[0]),("services",service_gap,paid[1])] {
-                if gap > 0 {
-                    self.org_registry.allocation.observe(&owner,key,self.clock.current_day(),gap,n,"分");
-                }
-            }
+            self.record_civic_receipts(&owner, &civic, paid);
         }
         Ok(())
+    }
+
+    fn record_civic_receipts(&mut self, owner: &str, civic: &[Claim<'_>; 2], paid: [i64; 2]) {
+        for (claim, n) in civic.iter().zip(paid) {
+            if claim.gap > 0 {
+                self.org_registry.allocation.observe(owner,claim.item,self.clock.current_day(),claim.gap,n,"分");
+            }
+        }
     }
 
     fn civic_housing_demand(&self, rural: u64, urban: u64) -> [i64; HOUSING_GOODS.len()] {
@@ -304,6 +338,48 @@ mod tests {
         let payers = BTreeMap::from([(a, "a".into()), (b, "b".into())]);
         assert_eq!(district_households(&population, &payers),
             BTreeMap::from([("a".into(), (600, 100)), ("b".into(), (0, 20))]));
+    }
+
+    #[test]
+    fn civic_short_supply_limits_payment_without_shrinking_the_claim() -> io::Result<()> {
+        use crate::formal_bootstrap::allocation::{AllocationChange, AllocationPhase};
+        let mut world = three_continent_bootstrap().create("country_fra")?;
+        world.refresh_administrative_markets();
+        let unit = "empire_of_japan";
+        let owner = world.ai_calendar.jurisdictions[unit].opening[0].clone();
+        let center = world.stock_center(unit, "place:tokyo");
+        let district = world.administrative_opening.places["place:tokyo"];
+        let payer = world.ledger.treasury_account(&owner)?;
+        world.macro_economy.fund_scenario_treasury(unit, &mut world.ledger, &payer, 0, 10_000)?;
+        let before = world.ledger.default_account(&owner).unwrap().cash;
+        let slots = world.allocation_view(&owner)?.active;
+        world.apply_player_allocation(&owner, AllocationChange::Start("housing".into()))?;
+        let serial = world.allocation_serial(&owner,"housing").unwrap();
+        let mut housing = [0; 5];
+        housing[0] = 1000;
+        let mut services = [0; 9];
+        services[2] = 1000;
+        for (good, supply) in [(HOUSING_GOODS[0], 0.25), (SERVICE_GOODS[2], 1.)] {
+            world.macro_economy.set_test_local_inventory(&center, good, supply);
+            world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(80.);
+        }
+        let civic = [world.civic_quote(&center, &HOUSING_GOODS, &housing).claim("housing"),
+            world.civic_quote(&center, &SERVICE_GOODS, &services).claim("services")];
+        assert_eq!(civic.map(|c|c.gap), [80,80]);
+        assert_eq!(world.org_registry.allocation.split(&owner,30,&civic), [15,15]);
+        assert_eq!(world.settle_treasury_batch(&owner,unit,&[district],0,30,30,&civic)?, [15,15]);
+        let grants = world.settle_treasury_batch(&owner,unit,&[district],0,100,100,&civic)?;
+        assert_eq!(grants, [20,80]);
+        let paid = world.macro_economy.settle_civic_upkeep(&mut world.ledger,
+            &center, &owner, 0, grants, housing, services)?;
+        assert_eq!(paid, grants);
+        world.record_civic_receipts(&owner, &civic, paid);
+        assert_eq!(world.ledger.default_account(&owner).unwrap().cash, before - 100);
+        let receipt = world.macro_economy.civic_upkeep_at(&center,&owner).unwrap();
+        assert_eq!(receipt.unfilled_milli("timber",true), Some((750,0)));
+        assert_eq!(world.allocation_phase(&owner,"housing",serial), Some(AllocationPhase::Waiting));
+        assert_eq!(world.allocation_view(&owner)?.active, slots+1);
+        Ok(())
     }
 
     #[test]

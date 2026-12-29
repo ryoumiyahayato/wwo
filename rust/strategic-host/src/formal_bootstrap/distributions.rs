@@ -5,6 +5,29 @@ use crate::{formal_ledger::PaymentLeg, org_core::Distribution};
 use std::{collections::BTreeMap, io};
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn dividend_allocations(&self, id: &str, amount: i64) -> Option<Vec<(String, i64)>> {
+        if amount <= 0 { return None; }
+        let weights = if let Some(mixed) = self.mixed_capital(id) { mixed } else {
+            let ordinary = &self.enterprise_equity(id)?.shares;
+            if ordinary.values().map(|&n| u64::from(n)).sum::<u64>() != 10_000 { return None; }
+            ordinary.iter().map(|(k, &n)| (k.clone(), u64::from(n))).collect()
+        };
+        let total = weights.values().map(|&v| i128::from(v)).sum::<i128>();
+        if total == 0 { return None; }
+        let mut rows = weights.into_iter().map(|(owner, weight)| {
+            let product = i128::from(amount) * i128::from(weight);
+            (owner, (product / total) as i64, product % total)
+        }).collect::<Vec<_>>();
+        let spare = amount - rows.iter().map(|(_, n, _)| n).sum::<i64>();
+        rows.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+        for (_, n, _) in rows.iter_mut().take(spare as usize) { *n += 1; }
+        // The collective opening pool has no external account. Its fraction
+        // remains in the firm's books and never accrues to the manager.
+        let payable = rows.into_iter().filter(|(k, n, _)| !k.is_empty() && *n > 0)
+            .map(|(k, n, _)| (k, n)).collect::<Vec<_>>();
+        (!payable.is_empty()).then_some(payable)
+    }
+
     pub(super) fn settle_company_distributions(&mut self, day: u32) -> io::Result<()> {
         if day == 0 || day % 7 != 0 { return Ok(()); }
         let minute = self.clock.snapshot().total_minutes;
@@ -13,18 +36,19 @@ impl InitialWorld {
             .map(|loan| loan.borrower_account.clone()).collect::<std::collections::BTreeSet<_>>();
         // The earnings carry and the ledger's last distribution minute exclude
         // paid-in capital, frozen funds and a second charge after restoring.
-        let declared: Vec<_> = self.enterprises.equity.iter().filter_map(|(id, equity)| {
+        let mut issuers = self.subscription_issuers();
+        issuers.extend(self.enterprises.equity.keys().map(String::as_str));
+        let declared: Vec<_> = issuers.into_iter().filter_map(|id| {
             let (from, available) = self.distribution_room(id, minute)?;
-            if debtors.contains(&from) || equity.shares.is_empty() { return None; }
+            if debtors.contains(&from) { return None; }
             let earned = self.ledger.operating_result(&from, start);
             let amount = i128::from(available).min(earned.max(0) / 2) as i64;
-            if amount == 0 || equity.shares.iter().any(|(owner, &share)| {
+            if self.dividend_allocations(id, amount)?.iter().any(|(owner, due)| {
                 let Some(to) = self.ledger.equity_account(owner) else { return true };
-                let due = (i128::from(amount) * i128::from(share) + 9_999) / 10_000;
                 from == to.account_id || self.ledger.room_for_receipt(to.account_id)
-                    .is_none_or(|room| i128::from(room) < due)
+                    .is_none_or(|room| room < *due)
             }) { return None; }
-            Some((id.clone(), amount))
+            Some((id.to_owned(), amount))
         }).collect();
         for (id, amount) in declared { self.post_company_dividend(&id, amount)?; }
 

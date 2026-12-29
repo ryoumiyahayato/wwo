@@ -124,6 +124,41 @@ fn abdication_with_a_continuing_deputy_survives_the_next_cabinet() {
 }
 
 #[test]
+fn elected_vacancy_with_a_serving_deputy_can_open_an_early_election() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::org_core::{OfficeCommand, Principal};
+    let b = WorldBootstrap::load().unwrap();
+    let mut w = b.create_sovereign("united_states_1900").unwrap();
+    let id = OrgId::new("organization:gov_united_states_1900").unwrap();
+    let raw = id.as_str();
+    let deputy = w.government_cabinet(raw).unwrap().ministers.first().unwrap().clone();
+    w.issue_office_command(&id, OfficeCommand::Delegate(Principal::Person(deputy.clone()))).unwrap();
+    let proposal = GovernmentProposal::Transfer {
+        path: PowerTransfer::Election, incoming: w.government_cabinet(raw).unwrap().clone(),
+    };
+    assert!(w.check_government_proposal(raw, w.regime_government(raw).unwrap(), &proposal).is_err());
+    w.issue_office_command(&id, OfficeCommand::Resign).unwrap();
+    let mut w = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    assert!(w.government_signatory(raw, &deputy));
+    assert!(w.org_registry.office(&id).unwrap().incumbent.is_none());
+    w.check_government_proposal(raw, w.regime_government(raw).unwrap(), &proposal).unwrap();
+    advance_days(&mut w, 1);
+    let motion = w.regime_government(raw).unwrap().motion.as_ref().unwrap();
+    assert!(matches!(motion.proposal, GovernmentProposal::Transfer { path: PowerTransfer::Election, .. }));
+    let voters = motion.electorate.clone();
+    advance_days(&mut w, 2);
+    for voter in voters { w.vote_government_change(raw, &voter, true).unwrap(); }
+    advance_days(&mut w, 5);
+    let gov = w.regime_government(raw).unwrap();
+    assert!(gov.motion.is_none());
+    assert!(!w.org_registry.office_is_acting(&id));
+    assert_eq!(gov.elected_since(), Some(8 * MINUTES_PER_DAY));
+    assert!(w.check_government_proposal(raw, gov, &proposal).is_err());
+    w.validate_governance().unwrap();
+    w.validate_offices().unwrap();
+}
+
+#[test]
 fn royal_ballot_requires_a_live_signature_through_the_decision() {
     use crate::formal_bootstrap::market_party::OrgId;
     use crate::org_core::{OfficeCommand, Percent, Principal};

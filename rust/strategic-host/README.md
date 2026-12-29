@@ -2,6 +2,10 @@
 
 `wwo-map-lab.exe` 是原生 Windows 游戏入口。双击进入首页。正式 Windows 构建由 GitHub CI 执行。本机验证使用固定工作树的 `tools/wwo-cargo.ps1`。程序读取 `%LOCALAPPDATA%\WWO-Rust-Candidate\runtime.json` 的绝对路径 `program_directory` 和 `data_directory`。没有配置时，解包后的程序可读取旁边的 `data/`。开发时用 `--data` 显式指定资源目录，原有 `--observe` 和 `--background` 继续可用。恢复步骤见 [构建与恢复](../../docs/BUILD_AND_RECOVERY.md#构建与恢复)。旧地图的独立对照使用 `--map-comparison --data <旧地图目录>`。界面字形更新使用归档项目和 Pillow，运行 `python tools/build_hud.py <R68 项目> <游戏数据目录>`。
 
+## 组织议事
+
+从国旗的「政务簿」或人物的「组织与工作」进入。身份、协商、议程、资产、合同与上下级权限见[组织制度与操作](组织制度与操作.md)。
+
 ## 地理与经济地图资源专题
 
 在「地理地图」或「经济地图」打开「资源分布」，可快速选择煤、铁、石油、橡胶、棉花、高产耕地、森林、渔港或总览，也可沿用详细类别选择资源，再点地图地点或网格。颜色区分开采、已知和待核实状态。空白区没有已核实的矿点资料。土地网格的灰色表示来源估计为 0%，透明表示没有网格资料。

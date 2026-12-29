@@ -966,7 +966,7 @@ impl InitialWorld {
     pub(crate) fn org_can_act(&self, id: &str, person: &str, action: crate::org_core::OrgAction) -> bool {
         if self.removed_factory(id) { return false; }
         use crate::org_core::{Actor, OperatingMandate, OrgAction, PermissionDecision, Principal};
-        if self.population.unit_for_person(person).is_none()
+        if !self.personal_signature_available(person)
             || self.finance.private_credit.sites().any(|s| s.organization == id
                 && s.status != super::finance::private_credit::EnterpriseStatus::Operating)
         { return false; }

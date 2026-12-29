@@ -122,7 +122,7 @@ impl InitialWorld {
         let head = gov.motion.as_ref().ok_or_else(|| invalid("没有待决提案"))?;
         let m = head.alternatives().nth(index).ok_or_else(|| invalid("替案已撤回"))?;
         if !head.reviewing(self.clock.snapshot().total_minutes)
-            || self.political_successor(raw).is_some() || self.population.unit_for_person(voter).is_none()
+            || self.political_successor(raw).is_some() || !self.personal_signature_available(voter)
             || !self.cabinet_age_qualified(raw, voter)
             || self.exclusive_signature(gov) && !self.government_signatory(raw, voter)
             || !m.electorate.contains(voter) || vote == Ballot::Veto && !self.can_veto_constitution(id, m, voter) {

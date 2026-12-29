@@ -1,6 +1,7 @@
 //! Four-week treasury purchases. Food stays in the existing local relief stores.
 //! Other lots belong to the paying government, independently of the field armies.
 use super::*;
+use crate::formal_bootstrap::allocation::Claim;
 use crate::formal_household::demand::precise_expense;
 
 const STORES: [&str; 3] = ["small_arms", "ammunition", "paper"];
@@ -139,14 +140,14 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap::ai) fn procure_government_stores(
         &mut self, owner: &str, unit: &str, districts: &[AdminId], budget: i64,
     ) -> io::Result<()> {
-        self.settle_treasury_batch(owner,unit,districts,budget,budget,0,[0,0]).map(|_|())
+        let civic = [Claim::new("housing",0), Claim::new("services",0)];
+        self.settle_treasury_batch(owner,unit,districts,budget,budget,0,&civic).map(|_|())
     }
 
     pub(in crate::formal_bootstrap::ai) fn settle_treasury_batch(
         &mut self, owner:&str, unit:&str, districts:&[AdminId], store_limit:i64,
-        shared:i64, civic_limit:i64, gaps:[i64;2],
+        shared:i64, civic_limit:i64, civic:&[Claim<'_>;2],
     )->io::Result<[i64;2]> {
-        use crate::formal_bootstrap::allocation::Claim;
         for good in STORES {
             self.org_registry.allocation.reviewed(owner,good,self.clock.current_day());
         }
@@ -190,8 +191,7 @@ impl InitialWorld {
             let unmet=precise_expense(x.6 as u64,x.1 as u64).min(MAX_AMOUNT as u64) as i64;
             Claim::new(x.0,unmet).offered(x.5)
         }).collect::<Vec<_>>();
-        let civic=[Claim::new("housing",gaps[0]),Claim::new("services",gaps[1])];
-        let grants=self.org_registry.allocation.split_appropriations(owner,budget,(&civic,civic_limit),(&claims,store_limit));
+        let grants=self.org_registry.allocation.split_appropriations(owner,budget,(civic,civic_limit),(&claims,store_limit));
         for ((good,ticks,limit,center,id,_,gap),grant) in offers.into_iter().zip(grants.iter().copied().skip(2)) {
             let milli = affordable_lot(grant.min(MAX_AMOUNT-self.macro_economy.local[center].receipts_due),ticks,limit);
             if milli == 0 {

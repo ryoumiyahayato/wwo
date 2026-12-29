@@ -13,6 +13,9 @@ use std::{collections::BTreeMap, io};
 #[path = "funds_tests.rs"]
 mod tests;
 
+#[path = "capital.rs"]
+mod capital;
+
 pub enum FundPayment<'a> {
     Dues,
     Reserve,
@@ -21,8 +24,8 @@ pub enum FundPayment<'a> {
     Transfer { recipient: &'a str },
 }
 
-/// A unit records one minor unit of paid-in capital. It is not cash, a
-/// management appointment or a share of the character-owned voting register.
+/// One minor unit paid at par. It participates alongside the founding
+/// issue without changing its internal share split or appointing a manager.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct OrganizationCapitalTrade {
@@ -133,7 +136,8 @@ impl InitialWorld {
     pub(super) fn require_coordinator(&self, organization: &str, actor: &str) -> io::Result<()> {
         self.association(organization)?;
         let id = OrgId::new(organization)?;
-        if self.org_registry.office_registered(&id) && self.org_registry.office_control(&id) == 0
+        if !self.personal_signature_available(actor)
+            || self.org_registry.office_registered(&id) && self.org_registry.office_control(&id) == 0
             || self.effective_organization_role(organization, actor) != Some(OrganizationRole::Coordinator) {
             return Err(invalid("fund requires a serving coordinator"));
         }
@@ -186,6 +190,7 @@ impl InitialWorld {
         value: i64, payment: FundPayment<'_>) -> io::Result<()>
     {
         let value = amount(value)?;
+        if !self.personal_signature_available(actor) { return Err(invalid("当前无法亲自签署收支单")); }
         let id = self.fund_order(order)?;
         let fund = self.fund_id(organization)?;
         let mut releases = BTreeMap::new();
@@ -205,6 +210,9 @@ impl InitialWorld {
                 return self.ledger.reserve(&reserve_id(organization, order)?, &fund, value);
             }
             FundPayment::Relief { reservation: hold, member } => {
+                // A serving officer cannot authorize their own payout, even
+                // from funds set aside by a different officeholder.
+                if member == actor { return Err(invalid("经手签发人不能向本人支付救济")); }
                 reservation = reserve_id(organization, hold)?;
                 releases.insert(reservation.as_str(), value);
                 (fund, self.member_account(organization, member)?, "crisis_relief", "relief")
@@ -329,6 +337,7 @@ impl InitialWorld {
     }
 
     pub fn organization_capital(&self, organization: &str, enterprise: &str) -> i64 {
+        if self.capital_extinguished(enterprise) { return 0; }
         self.organization_members.capital_positions.get(enterprise)
             .and_then(|owners| owners.get(organization)).copied().unwrap_or_default()
             + self.organization_members.capital_transfers.iter()
@@ -346,6 +355,9 @@ impl InitialWorld {
         trade: OrganizationCapitalTrade) -> io::Result<()>
     {
         self.require_coordinator(&trade.buyer, buyer_agent)?;
+        if buyer_agent == seller_agent {
+            return Err(invalid("同一人不能代交易双方签约"));
+        }
         if self.civic_chapter(&trade.buyer).is_some_and(|c| c.state != super::lifecycle::CivicState::Active) {
             return Err(invalid("inactive chapter cannot buy capital"));
         }
@@ -355,11 +367,19 @@ impl InitialWorld {
                 return Err(invalid("organization does not own the offered capital"));
             }
         } else if !self.org_can_operate(&trade.enterprise, seller_agent)
+            || !self.may_issue_capital(&trade.enterprise, seller_agent)
             || self.organization(&trade.enterprise).is_none_or(|org| org.is_merchant())
         {
             // Local partnerships already have their own consent and contribution path.
             return Err(invalid("missing enterprise consent or conflicting partnership"));
         }
+        self.book_organization_capital(order, trade)
+    }
+
+    pub(in crate::formal_bootstrap) fn book_organization_capital(&mut self, order: &str,
+        trade: OrganizationCapitalTrade) -> io::Result<()>
+    {
+        self.check_capital_transfer(&trade)?;
         if self.organization_capital(&trade.buyer, &trade.enterprise) > MAX_AMOUNT - amount(trade.units)? {
             return Err(invalid("organization capital holding exceeds limit"));
         }
@@ -427,7 +447,8 @@ impl InitialWorld {
             if *owned > MAX_AMOUNT - trade.units { return Err(invalid("invalid organization capital balance")); }
             *owned += trade.units;
         }
-        if units.iter().any(|((_, owner), n)| *n != 0 && self.civic_retired(owner)) {
+        if units.iter().any(|((issuer, owner), n)| *n != 0 && self.civic_retired(owner)
+            && !self.capital_extinguished(issuer)) {
             return Err(invalid("retired organization still holds capital"));
         }
         for id in self.ledger.organization_fund_ids() {

@@ -50,6 +50,11 @@ impl Sheet {
             return;
         }
         self.section("派系提案");
+        if let Measure::Revoke(n) = &measure {
+            if let Some(m) = w.organization_motions(id).iter().find(|m| m.number == *n) {
+                self.note(format!("原案最早 {} 落实。撤销仅约束届时未结事项，已付款和已发运部分按原合同处理。", date(m.implementation_day())));
+            }
+        }
         let mut any = false;
         let mut reason = String::new();
         for slot in 0..row.factions().len() {
@@ -91,7 +96,7 @@ impl Sheet {
             }
             self.button("查看表决主体及份额", Choice::Detail(Page::Weights(m.basis)));
             for stance in w.current_instructions(id, n) {
-                self.fact(w.principal_name(id, &stance.principal), stance.ballot.label());
+                self.fact(w.voter_name(id, m.basis, &stance.principal), stance.ballot.label());
             }
             if m.stage == Stage::Review {
                 let voices = w.player_voices(id, m.basis);
@@ -132,10 +137,10 @@ impl Sheet {
                         .find_map(|slot| w.council_partners(id,slot,&request).into_iter().next()
                             .map(|partner| (slot, partner)));
                     if let Some((slot, partner)) = first {
-                        self.button("协商支持票",Choice::Detail(Page::Talk(Negotiation {
-                            counterpart: partner, faction: slot, request,
-                            days: if current == Some(slot) { 28 } else { 0 }, dues: 0
-                        })));
+                        let mut proposal = Negotiation { counterpart: partner, faction: slot, request,
+                            return_vote: None, days: 0, dues: 0 };
+                        if current == Some(slot) && w.accepts_faction_terms(id, &proposal) { proposal.days = 28; }
+                        self.button("协商支持票",Choice::Detail(Page::Talk(proposal)));
                     }
                 }
             }
@@ -147,7 +152,7 @@ impl Sheet {
             if w.council_access(id) >= 75 {
                 for (slot, vote) in m.faction_votes.iter().enumerate() {
                     if let Some(v) = vote {
-                        self.fact(w.faction_name(id, slot), v.label());
+                        self.fact(w.voter_name(id, m.basis, &Principal::Faction(slot)), v.label());
                     }
                 }
             }
@@ -166,7 +171,12 @@ impl Sheet {
                     self.fact("执行期", format!("最早 {} 启动    期限 {}",date(m.implementation_day()),date(m.deadline)));
                 }
                 if w.council_member(id,&w.player().id) && !matches!(m.measure,Measure::Revoke(_)) {
-                    self.button("另案申请撤销", Choice::Detail(Page::Issue(Measure::Revoke(n))));
+                    let repeal = Measure::Revoke(n);
+                    if w.may_order(id, &repeal) || w.proposal_schedule(id, 0, &repeal).is_ok() {
+                        self.button("另案申请撤销", Choice::Detail(Page::Issue(repeal)));
+                    } else if let Err(e) = w.proposal_schedule(id, 0, &repeal) {
+                        self.note(e.to_string());
+                    }
                 }
             }
         }
@@ -174,7 +184,7 @@ impl Sheet {
 
     pub(super) fn talk_button(&mut self, label: &str, slot: usize, request: Request) {
         self.button(label, Choice::Detail(Page::Talk(Negotiation {
-            counterpart: Principal::Faction(slot), faction: slot, request, days: 28, dues: 0,
+            counterpart: Principal::Faction(slot), faction: slot, request, return_vote: None, days: 28, dues: 0,
         })));
     }
 
@@ -194,7 +204,13 @@ impl Sheet {
                 let mut next = offer.clone();
                 next.faction = i;
                 let partner = w.council_partners(id,i,&offer.request).into_iter().next();
-                let choice = partner.map(|p| { next.counterpart = p; Choice::Terms(next) });
+                let choice = partner.map(|p| {
+                    next.counterpart = p;
+                    next.return_vote = None;
+                    if !w.accepts_faction_terms(id, &next) { next.days = 0; }
+                    if !w.accepts_council_dues(id, &next) { next.dues = 0; }
+                    Choice::Terms(next)
+                });
                 (w.faction_name(id,i).into(),choice,i == offer.faction)
             }));
         }
@@ -202,21 +218,43 @@ impl Sheet {
         for group in partners.chunks(3) {
             self.options(group.iter().map(|p| {
                 let mut next = offer.clone(); next.counterpart = p.clone();
+                if *p != offer.counterpart { next.return_vote = None; }
+                if !w.accepts_faction_terms(id, &next) { next.days = 0; }
+                if !w.accepts_council_dues(id, &next) { next.dues = 0; }
                 let level = match p { Principal::Person(_) => "人物", Principal::Faction(_) => "派系",
                     Principal::Organization(_) => "组织" };
                 (format!("{level} · {}",w.principal_name(id,p)),Some(Choice::Terms(next)),*p == offer.counterpart)
             }));
         }
         let quote = w.assess_council_offer(id,&offer);
-        if let Ok(assessment) = &quote {
-            self.fact("支持承诺", if offer.days == 0 { "本次不追加支持期限".into() }
-                else { format!("追加 {} 日    ·    {} 到期",offer.days, date(assessment.expires)) });
-        } else { self.note("追加支持期限"); }
-        self.options([0,14,28,56,90].map(|days| {
-            let next = Negotiation { days, ..offer.clone() };
-            (format!("{days} 日"),Some(Choice::Terms(next)),days == offer.days)
-        }));
-        if w.organization_fund(id.as_str()).is_some() {
+        if w.accepts_faction_terms(id, &offer) {
+            if let Ok(assessment) = &quote {
+                self.fact("支持承诺", if offer.days == 0 { "本次不追加支持期限".into() }
+                    else { format!("追加 {} 日    ·    {} 到期",offer.days, date(assessment.expires)) });
+            } else { self.note("追加支持期限"); }
+            self.options([0,14,28,56,90].map(|days| {
+                let next = Negotiation { days, ..offer.clone() };
+                (format!("{days} 日"),Some(Choice::Terms(next)),days == offer.days)
+            }));
+        } else { self.note("对方与该派无代表或入派关系，不能用支持期限交换。"); }
+        if matches!(offer.request, Request::Endorsement(_)) {
+            let choices = w.reciprocal_choices(id, &offer);
+            if !choices.is_empty() || offer.return_vote.is_some() {
+                self.section("以另一案的支持票交换");
+                for (n, p) in choices {
+                    let Some(m) = w.organization_motions(id).iter().find(|m| m.number == n) else { continue };
+                    let label = format!("{}支持第 {n} 案   ·   {}",w.voter_name(id, m.basis, &p),w.measure_name(id,&m.measure));
+                    let chosen = offer.return_vote.as_ref().is_some_and(|(i, v)| *i == n && *v == p);
+                    let mut next = offer.clone();
+                    next.return_vote = (!chosen).then_some((n, p));
+                    self.options([(label, Some(Choice::Terms(next)), chosen)]);
+                }
+                if offer.return_vote.is_some() {
+                    self.button("取消本次交换条件", Choice::Terms(Negotiation {return_vote: None, ..offer.clone()}));
+                }
+            }
+        }
+        if w.accepts_council_dues(id, &offer) {
             self.fact("本人缴入会费账户",w.organization_currency(id.as_str()).amount(offer.dues));
             self.options([0,5,15,30,60].map(|dues| {
                 let next = Negotiation { dues, ..offer.clone() };
@@ -279,6 +317,13 @@ impl Sheet {
             Decision::Agree(terms) => {
                 self.fact("协商对象", w.principal_name(id,&terms.counterpart));
                 self.text(Self::request_text(w,id,terms));
+                if let Some((n, p)) = &terms.return_vote {
+                    self.fact("我方承诺", format!("{}支持第 {n} 案", w.principal_name(id, p)));
+                    if let Some(m) = w.organization_motions(id).iter().find(|m| m.number == *n) {
+                        self.text(w.measure_name(id, &m.measure));
+                    }
+                    self.note("双方立即登记，不可单方改票。各案仍按表决日有效权利计票。");
+                }
                 if terms.days > 0 { self.fact("追加支持",format!("{} 日", terms.days)); }
                 if terms.dues > 0 {
                     self.fact("向组织缴付",w.organization_currency(id.as_str()).amount(terms.dues));

@@ -44,6 +44,16 @@ pub struct Office {
     pub predecessor: Option<Principal>,
     pub since_day: i64,
     pub(crate) overridden: bool,
+    // Derived exclusively from the service roster. A returning prisoner
+    // cannot displace a subsequently elected head or a registered deputy.
+    #[serde(skip)]
+    pub(crate) custody: Option<Box<Custody>>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Custody {
+    pub(crate) persons: Vec<String>,
+    pub(crate) caretaker: Principal,
 }
 
 impl Office {
@@ -55,11 +65,24 @@ impl Office {
             predecessor: None,
             since_day: day,
             overridden: false,
+            custody: None,
         }
     }
 
-    pub fn effective(&self) -> Option<&Principal> {
+    pub(crate) fn mandate(&self) -> Option<&Principal> {
         self.acting.as_ref().or(self.incumbent.as_ref())
+    }
+
+    pub fn effective(&self) -> Option<&Principal> {
+        let holder = self.mandate()?;
+        if let (Principal::Person(p), Some(custody)) = (holder, &self.custody) {
+            if custody.persons.contains(p) { return Some(&custody.caretaker); }
+        }
+        Some(holder)
+    }
+
+    pub fn is_acting(&self) -> bool {
+        self.acting.is_some() || self.custody.is_some() && self.effective() != self.incumbent.as_ref()
     }
 
     pub(crate) fn vacate(&mut self, day: i64) {
@@ -76,6 +99,7 @@ impl Office {
         self.since_day = day;
         self.acting = None;
         self.designated = None;
+        self.custody = None;
         self.overridden = true;
     }
 
@@ -102,7 +126,7 @@ impl Organizations {
     }
 
     pub fn office_override(&self, id: &OrgId) -> bool {
-        self.office(id).is_some_and(|o| o.overridden || o.acting.is_some())
+        self.office(id).is_some_and(|o| o.overridden || o.is_acting())
     }
 
     pub fn office_holder(&self, id: &OrgId) -> Option<Principal> {
@@ -110,7 +134,7 @@ impl Organizations {
     }
 
     pub fn office_is_acting(&self, id: &OrgId) -> bool {
-        self.office(id).is_some_and(|o| o.acting.is_some())
+        self.office(id).is_some_and(Office::is_acting)
     }
 
     pub fn office_person(&self, id: &OrgId) -> Option<&str> {
@@ -134,10 +158,10 @@ impl Organizations {
             let Ok(row) = self.live(current) else { return 0 };
             let Some(office) = self.offices.0.get(current) else { return 0 };
             let Some(holder) = office.effective() else { return 0 };
-            if !seen.is_empty() && (row.status() != Status::Active || office.acting.is_some()) {
+            if !seen.is_empty() && (row.status() != Status::Active || office.is_acting()) {
                 return 0;
             }
-            cap = cap.min(Self::local_office_control(row, office.acting.is_some(), holder));
+            cap = cap.min(Self::local_office_control(row, office.is_acting(), holder));
             // Only an independent business actually entrusted to its
             // shareholder follows this chain. An empty signature suspends
             // its authority without cancelling the company's share title.

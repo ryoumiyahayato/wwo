@@ -5,6 +5,26 @@ impl InitialWorld {
         self.draft_date(id, slot, measure).map(|(day, _)| day)
     }
 
+    /// A completed action cannot be undone by retroactively filing a
+    /// repeal. A live purchase or a delayed mandate can still be stopped
+    /// under the terms of its own contract.
+    fn check_repeal_date(&self, id: &OrgId, number: u64, decide: i64) -> io::Result<()> {
+        let prior = self.motion(id, number)?;
+        if prior.project.is_none() && decide > prior.deadline {
+            return Err(invalid("撤销案表决时原决定已过执行期限"));
+        }
+        if decide <= prior.implementation_day() || prior.project.is_some()
+            || matches!(prior.measure, Measure::Allocate(AllocationChange::Start(_))
+                | Measure::Invest { .. } | Measure::Issue { .. }) {
+            return Ok(());
+        }
+        // A failed implementation may be retried later. A currently
+        // executable one-off action will already be final by this hearing.
+        if self.clock.current_day() >= prior.implementation_day()
+            && self.check_local_decision(id, &prior.measure).is_err() { return Ok(()); }
+        Err(invalid("原决定将在撤销表决前落实，不能再申请追溯撤销"))
+    }
+
     pub(super) fn draft_date(&self, id: &OrgId, slot: usize, measure: &Measure) -> io::Result<(i64, Power)> {
         let row = self.meeting_body(id)?;
         if slot >= row.factions().len() { return Err(invalid("无此提案派系")); }
@@ -26,6 +46,7 @@ impl InitialWorld {
             }
             decide = m.decide;
         }
+        if let Measure::Revoke(number) = measure { self.check_repeal_date(id, *number, decide)?; }
         if pending >= row.factions().len() * 3 { return Err(invalid("本期议程已满")); }
         if self.council_totals().filed == u64::MAX { return Err(invalid("议案编号已用尽")); }
         Ok((decide, basis))
@@ -51,7 +72,7 @@ impl InitialWorld {
 
     pub fn propose_organization_measure(&mut self, id: &OrgId, slot: usize, measure: Measure) -> io::Result<u64> {
         self.ensure_no_incomplete_day()?;
-        if !self.represents_faction(id, slot, &self.player) {
+        if !self.personal_signature_available(&self.player) || !self.represents_faction(id, slot, &self.player) {
             return Err(invalid("只能代表已授权的派系提案。个人主张可先向派系争取支持"));
         }
         self.file_motion(id, slot, measure)
@@ -65,7 +86,7 @@ impl InitialWorld {
     // A previously registered officeholder's instruction is no longer a
     // ballot once the mandate lapses. A negotiated pledge belongs to its
     // signatory body and is independent of who currently speaks for it.
-    fn standing_instruction<'a>(&self, id: &OrgId, m: &'a Motion, voice: &Principal) -> Option<&'a Stance> {
+    pub(super) fn standing_instruction<'a>(&self, id: &OrgId, m: &'a Motion, voice: &Principal) -> Option<&'a Stance> {
         m.stances.iter().find(|s| &s.principal == voice &&
             s.author.as_ref().is_none_or(|p| self.authorized_voice(id, m.basis, voice, p))
             && (s.ballot != Ballot::Veto || self.has_veto(id, m, voice)))
@@ -174,7 +195,27 @@ impl InitialWorld {
     }
 
     // Trust influences persuasion, never the source or number of votes.
-    pub(super) fn preference(&self, row: &Org, principal: &Principal, sponsor: usize, measure: &Measure) -> i32 {
+    pub(super) fn preference(&self, row: &Org, principal: &Principal, motion: &Motion) -> i32 {
+        let sponsor = motion.sponsor;
+        let measure = &motion.measure;
+        // Filing a proposal is a political act. The same index on the
+        // subscriber register or at a command post is a separate mandate.
+        if motion.basis != Power::Members {
+            let interest = self.issue_preference(row, principal, measure);
+            if motion.basis == Power::Capital {
+                if let Measure::Appoint(Principal::Person(person)) = measure {
+                    // Collective owners do not install a new employee over a
+                    // serving officer solely because the employee filed.
+                    if matches!(principal, Principal::Faction(_))
+                        && self.org_registry.office_holder(row.id()).is_some()
+                        && !self.org_registry.office_is_acting(row.id())
+                        && self.organization_control_bps(row.id().as_str(), person) < 2_000 {
+                        return -20;
+                    }
+                }
+            }
+            return interest;
+        }
         if principal == &Principal::Faction(sponsor) { return 100; }
         let trust = match principal {
             Principal::Faction(i) => self.faction_trust(row.id(), *i, sponsor),
@@ -192,6 +233,9 @@ impl InitialWorld {
         let debt = row.account_balance(&self.ledger).is_ok_and(|a| a.available <= 0);
         match measure {
             Measure::OpenFund => 42,
+            Measure::Invest { issuer, units } => self.investment_preference(row, issuer, *units),
+            Measure::Issue { units, .. } => if debt { 35 } else if self.original_par(row.id().as_str())
+                .is_some_and(|n| u128::from(n) >= (*units as u128) * 10) { 23 } else { -9 },
             Measure::Subscriptions(bp) => self.subscription_preference(row, *bp, grassroots),
             Measure::Programme(axis) => self.programme_preference(row.id(), *axis, grassroots),
             Measure::Position(axis, value) => self.position_preference(row.id(), *axis, *value, grassroots),
@@ -247,7 +291,7 @@ impl InitialWorld {
                 votes.push(Ballot::Neutral);
                 continue;
             }
-            let value = self.preference(row, voter, m.sponsor, &m.measure);
+            let value = self.preference(row, voter, m);
             let vote = if value < -25 && self.has_veto(row.id(), m, voter) {
                 Ballot::Veto
             } else if value < -5 { Ballot::Oppose }
@@ -291,8 +335,8 @@ impl InitialWorld {
             for (voter, weight) in voters {
                 for (i, vote) in self.vote_for_batch(row, &voter, &choices).into_iter().enumerate() {
                     tallies[i].count(vote, weight);
-                    if let Principal::Faction(slot) = voter {
-                        voices[i][slot] = Some(vote);
+                    if first.basis != Power::Capital {
+                        if let Principal::Faction(slot) = voter { voices[i][slot] = Some(vote); }
                     }
                 }
             }

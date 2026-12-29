@@ -9,6 +9,8 @@ impl InitialWorld {
         let ordinary = row.charter().power;
         let basis = match measure {
             Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::Invest { .. } => Power::Members,
+            Measure::Issue { .. } => Power::Capital,
             Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
             Measure::Revoke(number) => self.motion(id, *number)?.basis,
             Measure::Affiliation { action: AffiliationAction::Secede, .. } => Power::Members,
@@ -78,6 +80,7 @@ impl InitialWorld {
             Measure::Position(axis, value) => self.check_position(raw, *axis, *value),
             Measure::Levy { axis, before, after } => self.verify_levy(id, *axis, *before, *after),
             Measure::Subscriptions(bp) => self.check_subscription_rule(id, *bp),
+            Measure::Invest { .. } | Measure::Issue { .. } => self.check_placement(id, measure),
             Measure::OpenFund => {
                 if !self.organization(raw).is_some_and(|org| org.kind.accepts_members())
                     || self.organization_fund(raw).is_some() {
@@ -129,6 +132,7 @@ impl InitialWorld {
         let raw = id.as_str();
         match measure {
             Measure::OpenFund => self.create_organization_fund(raw)?,
+            Measure::Invest { .. } | Measure::Issue { .. } => return Err(invalid("须核对认购与增发两项决定")),
             Measure::Subscriptions(bp) => self.adopt_subscription_rule(id, *bp),
             Measure::Levy { axis, before, after } => self.enact_rate(raw, *axis, *before, *after)?,
             Measure::Programme(axis) => self.adopt_programme(id, *axis)?,
@@ -163,12 +167,13 @@ impl InitialWorld {
     }
 
     pub(super) fn executive_mandate(&self, id: &OrgId) -> bool {
-        self.org_registry.office_held_by(id, &self.player) && self.org_registry.office_control(id) > 0
+        self.personal_signature_available(&self.player)
+            && self.org_registry.office_held_by(id, &self.player) && self.org_registry.office_control(id) > 0
             && self.meeting_body(id).is_ok()
     }
 
     pub fn may_order(&self, id: &OrgId, measure: &Measure) -> bool {
-        if !self.player_alive() || self.organization_motions(id).iter().any(|m|
+        if !self.personal_signature_available(&self.player) || self.organization_motions(id).iter().any(|m|
             m.stage.binding() && m.measure.subject() == measure.subject()) { return false; }
         let Ok(row) = self.meeting_body(id) else { return false };
         let direct = self.executive_mandate(id);
@@ -221,6 +226,7 @@ impl InitialWorld {
         let Ok(row) = self.meeting_body(id) else { return Vec::new() };
         let mut choices: Vec<_> = [100, 75, 50, 25, 0].into_iter().map(Measure::Disclosure).collect();
         if self.check_business(id, &Measure::OpenFund).is_ok() { choices.insert(0, Measure::OpenFund); }
+        choices.extend(self.investment_choices(row, false));
         if row.kind().is_government() { choices.extend(self.levy_agenda(id)); }
         for rate in subscriptions::RATES {
             if self.check_subscription_rule(id, rate).is_ok() {
@@ -250,7 +256,10 @@ impl InitialWorld {
         }
         choices.extend(self.organization_motions(id).iter().filter(|m| m.stage.binding())
             .map(|m| Measure::Revoke(m.number)));
-        choices.retain(|m| self.check_local_decision(id, m).is_ok() || self.may_order(id, m));
+        choices.retain(|m| match m {
+            Measure::Revoke(_) => self.proposal_schedule(id, 0, m).is_ok() || self.may_order(id, m),
+            _ => self.check_local_decision(id, m).is_ok() || self.may_order(id, m)
+        });
         choices
     }
 }

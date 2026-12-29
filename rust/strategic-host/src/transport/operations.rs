@@ -1392,7 +1392,19 @@ impl Operations {
     fn insert(&mut self, plan: Plan, traffic: Traffic, status: Status) -> u64 {
         let id = self.state.next_id;
         self.state.next_id += 1;
+        let mut booked_legacy_bp = BTreeMap::new();
         for (index, leg) in plan.route.legs.iter().enumerate() {
+            // A checkpoint may outlive the departure authority. Capture its
+            // released allowance only on the leg actually contracted under
+            // it. Current quotes have an empty technology table.
+            if !self.freight_technology.is_empty() && plan.service_limits && !traffic.seats() {
+                if let Some(bp) = self.network.node_ids.get(&leg.from)
+                    .and_then(|&node| self.freight_technology.get(node))
+                    .and_then(|&value| u16::try_from(value).ok())
+                    .filter(|bp| (1..=MAX_BOOKED_LEGACY_BP).contains(bp)) {
+                    booked_legacy_bp.insert(index, bp);
+                }
+            }
             if plan.with_quay_at(index) {
                 if let Some((pier,work))=self.liner_pier(leg) {
                     Self::mark_liner_pier(&mut self.calendars,&mut self.berth_pools,self.berth_edges.get(&pier),pier,plan.windows[index].starts,work,plan.load,1);
@@ -1410,7 +1422,7 @@ impl Operations {
         }
         if traffic.visible() { self.visible.insert(id); }
         let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false,
-            intercepted_at: None, merchant_casualty: false, booked_legacy_bp: BTreeMap::new(), public_bunker_paid: None, public_fare_earned: false };
+            intercepted_at: None, merchant_casualty: false, booked_legacy_bp, public_bunker_paid: None, public_fare_earned: false };
         if reservation.freight {
             self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
         }

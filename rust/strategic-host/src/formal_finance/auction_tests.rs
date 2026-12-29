@@ -73,10 +73,14 @@ fn opening_peer(w:&InitialWorld, buyer:&IndustrialPlant) -> io::Result<Industria
     assert_eq!(buyer.recipe,"steelworks");
     assert_eq!(w.residence_unit_at("place:new_york"),Some(buyer.labor_pool.as_str()));
     let method = crate::tech_pm::catalog().method(&buyer.recipe)?;
-    assert!(method.unlocked(w.clock(), |tech| w.technology_known_by(US,tech,0)));
+    // The plant carries a market polity key. Research belongs to the
+    // registered government. Check the actual installations separately.
+    let government = &w.government_scaffold_for_polity(&buyer.polity).unwrap().organization;
+    assert!(method.unlocked(w.clock(), |tech| w.technology_known_by(government,tech,0)));
     for plant in [buyer,peer] {
         assert_eq!(plant.polity,US);
         assert_eq!(plant.recipe,buyer.recipe);
+        assert_eq!(w.production_method(&plant.firm()).unwrap().current_id(), method.id.as_str());
         let center = w.credit_center(plant)?;
         assert!(w.macro_economy.local[&center].residents_served >= plant.workers_per_batch as f64);
         let pool = w.population.structure_for_inspection(Some(&plant.labor_pool),w.clock(),false).unwrap();
@@ -494,6 +498,20 @@ fn idle_plant_depreciates_until_government_is_authorized() -> io::Result<()> {
         "market_levy",
         US,
     )?;
+    // Opening working capital now funds this mill. Pay its prior operating
+    // expense to the supplier before the separately unpaid invoice falls due.
+    // A household recipient could bid for the plant with that same money.
+    let opening = w.ledger.default_account(FIRM).unwrap();
+    let (from, spent) = (opening.account_id.to_owned(), opening.available);
+    let supplier = w.ledger.default_account(SUPPLIER).unwrap();
+    let (to, previous) = (supplier.account_id.to_owned(), supplier.cash);
+    let conserved = w.ledger.cash_conservation();
+    if spent > 0 {
+        w.ledger.transfer("logging_service", &from, &to, spent, 0, "service_fee", FIRM)?;
+    }
+    assert_eq!(w.ledger.default_account(FIRM).unwrap().cash, 0);
+    assert_eq!(w.ledger.default_account(SUPPLIER).unwrap().cash, previous + spent);
+    assert_eq!(w.ledger.cash_conservation(), conserved);
     w.submit_default_bill(ORG, "insolvent", ClaimKind::Supplier, SUPPLIER, 100)?;
     w.set_insolvency_law(
         "country_fra",
@@ -503,9 +521,15 @@ fn idle_plant_depreciates_until_government_is_authorized() -> io::Result<()> {
         },
     )?;
     let total = w.ledger.cash_conservation();
-    for _ in 1..=60 {
+    for day in 1..=60 {
         w.clock.advance_minutes(MINUTES_PER_DAY)?;
         w.service_private_credit()?;
+        if day < 30 {
+            assert_eq!(w.private_credit().sites[ORG].illiquid_days, day);
+        } else {
+            assert!(w.auctions().active.contains_key(ORG), "day {day}, sale {:?}",
+                w.auctions().last_sale(FIRM).and_then(|lot| lot.sale.as_ref()));
+        }
     }
     let l = &w.auctions().active[ORG];
     assert_eq!(l.priority, Priority::Historical1900);

@@ -98,6 +98,14 @@ impl InitialWorld {
                 (extra>0 || old.is_some()).then_some((cap,extra,day));
             if extra>0 && (!pending || extra>cap) {continue;}
             let serial=self.allocation_serial(&org,&key).filter(|_|pending);
+            if let Some(serial) = serial {
+                // Older saves can resume with an already overdue authority.
+                // Leave it for closeout below the dispatch pass. Never charge
+                // an expired supplement, even if the fare falls back in range.
+                let (_, deadline) = self.equipment_fare_authority(&OrgId::new(&org)?, &key, serial)
+                    .ok_or_else(|| invalid("设备续运缺少有效的追加款流水"))?;
+                if day > deadline { continue; }
+            }
             let priority=self.org_registry.allocation.priority(&org,&key);
             bids.push((priority,id,org,key,serial,cap,room,plan,place,units));
         }

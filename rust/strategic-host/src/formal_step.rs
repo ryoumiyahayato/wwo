@@ -606,9 +606,8 @@ impl InitialWorld {
         let injury = (self.opening_language().is_some() && work.contains_key(&self.player)
             && day.wrapping_mul(17).wrapping_add(9) % period == 0)
             .then_some((self.activities.work_injury_damage, self.activities.work_injury_permanent_loss));
-        let player_active = !self.service.field_duty(&self.player).is_some_and(|d| d.condition == crate::formal_service::DutyCondition::Captured);
         timed_detail!("prep_wages.volunteer_watch", {
-            phase!("record_volunteer_watch", self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted, player_active))?;
+            phase!("record_volunteer_watch", self.record_volunteer_watch(i64::from(day), |army| !army.condition.conscripted))?;
         });
         let listed: BTreeSet<_> = self.finance.auctions.active.values()
             .map(|lot| lot.firm.as_str()).collect();

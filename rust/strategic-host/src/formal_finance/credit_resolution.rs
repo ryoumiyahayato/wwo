@@ -4,6 +4,29 @@ use super::super::character_actions::{ActionOutcome, CharacterAction};
 use crate::formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
+/// The anonymous founding pool competes for its own part of the surplus.
+/// It has neither an officer's account nor a vote held by that officer.
+fn residual_weights(shares: &BTreeMap<String, u16>, case: &BankruptcyCase) -> io::Result<BTreeMap<String, u64>> {
+    let pool;
+    let original = if shares.is_empty() {
+        pool = BTreeMap::from([(String::new(), 10_000u16)]);
+        &pool
+    } else {
+        if shares.contains_key("") || shares.values().any(|n| *n == 0)
+            || shares.values().map(|n| u64::from(*n)).sum::<u64>() != 10_000 {
+            return Err(invalid("estate equity does not sum to full ownership"));
+        }
+        shares
+    };
+    match &case.par_subscriptions {
+        Some((base, units)) if !units.is_empty() && !units.contains_key("") =>
+            InitialWorld::merge_share_classes(original, *base, units)
+                .ok_or_else(|| invalid("invalid liquidation subscription balances")),
+        Some(_) => Err(invalid("missing liquidation subscriber")),
+        None => Ok(original.iter().map(|(k, n)| (k.clone(), u64::from(*n))).collect()),
+    }
+}
+
 impl InitialWorld {
     fn historical_estate_equity(&self, borrower: &str) -> io::Result<BTreeMap<String, u16>> {
         if let Some(equity) = self.enterprises.equity.get(borrower) {
@@ -70,7 +93,10 @@ impl InitialWorld {
             .filter(|(_, c)| c.equity_snapshot.is_none()).map(|(id, _)| id.clone()).collect();
         for id in pending {
             let shares = self.historical_estate_equity(&id)?;
-            self.finance.private_credit.cases.get_mut(&id).unwrap().equity_snapshot = Some(shares);
+            let par = self.recorded_par_register(&id);
+            let case = self.finance.private_credit.cases.get_mut(&id).unwrap();
+            case.equity_snapshot = Some(shares);
+            case.par_subscriptions = par;
         }
         Ok(())
     }
@@ -268,7 +294,10 @@ impl InitialWorld {
             // their economic rights forward through subsequent successions.
             let mut current = shares.clone();
             self.estates.vest_holders(&mut current, self.clock.snapshot().total_minutes)?;
-            if current != self.historical_estate_equity(id)?
+            if current != self.historical_estate_equity(id)? || case.par_subscriptions != self.recorded_par_register(id)
+                || case.par_subscriptions.as_ref().is_some_and(|(base, units)|
+                    *base == 0 || residual_weights(shares, case).is_err()
+                    || units.keys().any(|owner| self.ledger.equity_account(owner).is_none()))
                 || !shares.is_empty() && (shares.values().map(|n| u32::from(*n)).sum::<u32>() != 10_000
                     || shares.values().any(|n| *n == 0) || shares.keys().any(|p| self.ledger.equity_account(p).is_none()))
                 || [case.equity_returned, case.unclaimed_equity].iter().any(|n| !(0..=MAX_AMOUNT).contains(n))
@@ -281,7 +310,9 @@ impl InitialWorld {
             let from = self.ledger.default_account(&credit.sites[id].firm).unwrap().account_id;
             let escrow_owner = format!("firm:estate_equity:{id}");
             let escrow = format!("account:estate_equity:{id}");
-            let recipients: BTreeSet<_> = shares.keys().map(|p| self.ledger.equity_account(p).unwrap().account_id).collect();
+            let recipients: BTreeSet<_> = shares.keys()
+                .chain(case.par_subscriptions.iter().flat_map(|(_, entries)| entries.keys()))
+                .map(|p| self.ledger.equity_account(p).unwrap().account_id).collect();
             let mut named = 0i128;
             let mut unclaimed = 0i128;
             for flow in credit.flows.values().filter(|f| f.kind == "estate_equity_return" && f.reference == *id && f.minute / MINUTES_PER_DAY >= case.opened_day) {
@@ -321,32 +352,30 @@ impl PrivateCredit {
         let sequence = case.equity_returned.checked_add(case.unclaimed_equity)
             .ok_or_else(|| invalid("estate equity distribution exceeds bounds"))?;
         if amount > MAX_AMOUNT - sequence { return Err(invalid("estate equity distribution exceeds bounds")); }
-        let unnamed = shares.is_empty();
-        let mut payments = Vec::new();
-        if unnamed {
-            // Unidentified historical owners retain a specific, funded claim.
-            // Neither an officer nor the player acquires their property by default.
-            let owner = format!("firm:estate_equity:{borrower}");
-            let account = format!("account:estate_equity:{borrower}");
-            if ledger.default_account(&owner).is_none() { ledger.open_firm(&owner, &account, 0)?; }
-            payments.push((account, amount));
-        } else {
-            if shares.values().map(|n| u32::from(*n)).sum::<u32>() != 10_000 || shares.values().any(|n| *n == 0) {
-                return Err(invalid("estate equity does not sum to full ownership"));
-            }
-            let mut allocations = Vec::new();
-            let mut assigned = 0;
-            for (owner, bp) in shares {
-                let account = ledger.equity_account(owner).ok_or_else(|| invalid("estate shareholder has no account"))?.account_id.to_owned();
-                let value = i128::from(amount) * i128::from(*bp);
-                let base = (value / 10_000) as i64;
-                assigned += base;
-                allocations.push((owner.clone(), account, base, value % 10_000));
-            }
-            allocations.sort_by(|a, b| b.3.cmp(&a.3).then_with(|| a.0.cmp(&b.0)));
-            for row in allocations.iter_mut().take((amount - assigned) as usize) { row.2 += 1; }
-            payments.extend(allocations.into_iter().filter(|r| r.2 > 0).map(|r| (r.1, r.2)));
+        let weights = residual_weights(shares, case)?;
+        let total = weights.values().map(|n| i128::from(*n)).sum::<i128>();
+        let mut allocations = Vec::with_capacity(weights.len());
+        let mut assigned = 0;
+        let escrow = format!("account:estate_equity:{borrower}");
+        for (owner, weight) in &weights {
+            let account = if owner.is_empty() {
+                escrow.clone()
+            } else {
+                ledger.equity_account(owner).ok_or_else(|| invalid("estate shareholder has no account"))?.account_id.to_owned()
+            };
+            let value = i128::from(amount) * i128::from(*weight);
+            let base = (value / total) as i64;
+            assigned += base;
+            allocations.push((owner, account, base, value % total));
         }
+        allocations.sort_by(|a, b| b.3.cmp(&a.3).then_with(|| a.0.cmp(b.0)));
+        for row in allocations.iter_mut().take((amount - assigned) as usize) { row.2 += 1; }
+        let unclaimed = allocations.iter().find(|r| r.0.is_empty()).map_or(0, |r| r.2);
+        if unclaimed > 0 {
+            let owner = format!("firm:estate_equity:{borrower}");
+            if ledger.default_account(&owner).is_none() { ledger.open_firm(&owner, &escrow, 0)?; }
+        }
+        let payments = allocations.into_iter().filter(|r| r.2 > 0).map(|r| (r.1, r.2));
         let minute = ledger.last_minute().max(day * MINUTES_PER_DAY);
         let opened=case.opened_day;
         let flows: Vec<_> = payments.into_iter().map(|(to, amount)| Cashflow {
@@ -359,7 +388,8 @@ impl PrivateCredit {
         ledger.batch_payment(&format!("estate_equity:{borrower}:{opened}:{sequence}"), &legs, minute, &BTreeMap::new())?;
         for flow in flows { self.flows.insert(flow.id.clone(), flow); }
         let case = self.cases.get_mut(borrower).unwrap();
-        if unnamed { case.unclaimed_equity += amount; } else { case.equity_returned += amount; }
+        case.unclaimed_equity += unclaimed;
+        case.equity_returned += amount - unclaimed;
         Ok(())
     }
 }

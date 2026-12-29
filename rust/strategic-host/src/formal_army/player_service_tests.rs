@@ -375,6 +375,96 @@ fn assigned_wound_and_capture_use_character_health_then_freeze_service() {
 }
 
 #[test]
+fn captured_partner_retains_capital_without_personal_authority_until_repatriation() {
+    use crate::org_core::{OfficeCommand, Power, Principal};
+    let (b, mut w) = service_world();
+    let shop = OrgId::new("organization:opening_london_merchant").unwrap();
+    let partner = w.player.clone();
+    w.accept_organization_partnership(shop.as_str()).unwrap();
+    w.enlist_player_army(UNIT).unwrap();
+    let votes = w.constituency(&shop, Power::Capital);
+    assert!(w.org_can_operate(shop.as_str(), &partner));
+    assert!(w.office_options(&shop).contains(&OfficeCommand::Resign));
+    let term = w.org_registry.office(&shop).unwrap().since_day;
+    let count = w.named_people().count();
+    let n = w.armies()[UNIT].strength;
+    assert!(!w.apply_named_loss(UNIT, 0, 0, n).unwrap());
+    let holder = "organization:gov_country_fra";
+    // Mirror the battle loss budget and keep the actual home, district
+    // and named origin required by the bilateral repatriation ledger.
+    let a = w.armies.units.get_mut(UNIT).unwrap();
+    a.strength -= n;
+    a.resize_composition();
+    a.condition.captured += n;
+    let camp = occupation::camp_entry(&mut a.condition, GOV, holder, a.district);
+    camp.active = n;
+    camp.named_origin = Some(DutyCondition::Active);
+    assert!(!w.org_can_operate(shop.as_str(), &partner));
+    let mut w = resume(&b, &w);
+    assert_eq!(w.constituency(&shop, Power::Capital), votes);
+    assert_eq!(w.org_registry.office(&shop).unwrap().incumbent, Some(Principal::Person(partner.clone())));
+    assert!(w.org_registry.office_is_acting(&shop));
+    assert!(matches!(w.org_registry.office_holder(&shop), Some(Principal::Faction(_))));
+    assert!(!w.org_can_borrow_or_transfer_asset(shop.as_str(), &partner));
+    assert!(w.issue_office_command(&shop, OfficeCommand::Resign).is_err());
+    assert!(w.office_options(&shop).is_empty());
+    w.repatriate_camps(&[GOV.into(), holder.into()], false).unwrap();
+    assert_eq!(w.armies()[UNIT].strength, n);
+    assert!(w.org_can_operate(shop.as_str(), &partner));
+    assert_eq!(w.org_registry.office(&shop).unwrap().since_day, term);
+    assert!(!w.org_registry.office_is_acting(&shop));
+    assert_eq!(w.named_people().count(), count);
+    w.validate_armies().unwrap();
+    w.validate_offices().unwrap();
+}
+
+#[test]
+fn deposed_officer_keeps_named_command_and_pay_without_transferring_them() {
+    use crate::formal_bootstrap::regime::{GovernmentProposal, PowerTransfer};
+    let (b, mut w) = service_world();
+    let officer = w.player.clone();
+    w.enlist_player_army(UNIT).unwrap();
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    assert_eq!(w.negotiate_army_command(UNIT, bargain(251, ArmyMandate::Appoint, 50)).unwrap().decision,
+        Decision::Accepted);
+    let original = w.government_cabinet(GOV).unwrap().clone();
+    let mut ministry = original.clone();
+    ministry.ministers.insert(officer.clone());
+    for incoming in [ministry, original] {
+        let actor = w.government_cabinet(GOV).unwrap().leader.clone().unwrap();
+        w.propose_government_change(GOV, &actor, GovernmentProposal::Transfer {
+            path: PowerTransfer::NoConfidence, incoming,
+        }).unwrap();
+        w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let voters = w.regime_government(GOV).unwrap().motion.as_ref().unwrap().electorate.clone();
+        for voter in voters { w.vote_government_change(GOV, &voter, true).unwrap(); }
+        w.advance_migrated_domains(5 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    }
+    assert_ne!(w.player, officer);
+    let mut w = resume(&b, &w);
+    assert_eq!(w.army_signatory(UNIT), Some(officer.as_str()));
+    assert_eq!(w.service.serving_in(UNIT), Some(officer.as_str()));
+    // The successor might have an independent national command, never
+    // the predecessor's personal enlistment.
+    assert!(w.player_field_duty().is_none());
+    assert!(!w.org_registry.office_held_by(&w.armies()[UNIT].organization, &w.player));
+    let earned = |w: &InitialWorld| w.armies()[UNIT].condition.payees.get(GOV)
+        .and_then(|shares| shares.get(&officer)).map_or(0, |s| s.earned);
+    for _ in 0..2 {
+        let before = earned(&w);
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        // At most one payday can reset the balance in two consecutive days.
+        if earned(&w) == 0 { continue; }
+        assert_eq!(earned(&w), before + i128::from(crate::formal_work::Job::watch_centimes(1).unwrap()));
+        let mut restored = resume(&b, &w);
+        restored.record_volunteer_watch(restored.clock.current_day(), |_| true).unwrap();
+        assert_eq!(earned(&restored), earned(&w));
+        return;
+    }
+    panic!("missing individual military wages after a political handover");
+}
+
+#[test]
 fn named_death_returns_one_debit_and_releases_only_named_assignment() {
     let (_, mut w) = service_world();
     let person = w.player.clone();

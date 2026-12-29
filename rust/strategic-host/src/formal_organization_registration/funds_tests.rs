@@ -48,6 +48,8 @@ fn dues_restricted_relief_and_services_use_only_posted_cash() {
     assert!(world.post_organization_payment("dues", LONDON, &person, 30, Dues).is_err());
     assert!(world.post_organization_payment("wrong", LONDON, &person, 1, Reserve).is_err());
     assert!(world.post_organization_payment("bill", LONDON, &officer, 20, Service { enterprise: SHOP }).is_err());
+    assert!(world.post_organization_payment("self", LONDON, &officer, 1,
+        Relief { reservation: "strike", member: &officer }).is_err());
     assert!(world.post_organization_payment("relief", LONDON, &officer, 12,
         Relief { reservation: "strike", member: &person }).is_err());
     assert!(world.ledger.snapshot() == prior);
@@ -168,10 +170,20 @@ fn capital_subscription_and_resale_move_real_cash_and_only_existing_units() {
         enterprise: SHOP.into(), buyer: LONDON.into(), seller: None, units: 12, unit_price: 1,
     };
     assert!(world.trade_organization_capital("subscription", &london, &person, issue.clone()).is_err());
-    world.trade_organization_capital("subscription", &london, &manager, issue.clone()).unwrap();
+    assert!(world.trade_organization_capital("subscription", &london, &manager, issue.clone()).is_err());
+    // Test the cash posting routine in isolation. The matching two-chamber
+    // authorizations and revocation order are exercised in council::placement.
+    world.book_organization_capital("subscription", issue.clone()).unwrap();
     assert_eq!(world.ledger.default_account(&firm).unwrap().cash, initial + 12);
     assert_eq!(world.organization_fund(LONDON).unwrap().cash, 18);
     assert_eq!(world.organization_capital(LONDON, SHOP), 12);
+    let issuer = OrgId::new(SHOP).unwrap();
+    let subscriber = crate::org_core::Principal::Organization(OrgId::new(LONDON).unwrap());
+    let power = crate::org_core::Power::Capital;
+    assert!(world.constituency(&issuer, power).contains(&(subscriber.clone(), 12)));
+    assert_eq!(world.constituency(&issuer, power).iter().map(|(_, n)| *n).sum::<u64>(), 1_212);
+    assert!(!world.capital_majority(&issuer, &subscriber));
+    assert_eq!(world.dividend_allocations(SHOP, 101).unwrap(), vec![(LONDON.to_owned(), 1)]);
     assert!(!world.org_can_operate(SHOP, &london));
     conserved(&world, before);
 
@@ -180,6 +192,9 @@ fn capital_subscription_and_resale_move_real_cash_and_only_existing_units() {
     };
     let prior = world.ledger.snapshot();
     assert!(world.trade_organization_capital("subscription", &london, &manager, issue).is_err());
+    assert!(world.book_organization_capital("subscription", OrganizationCapitalTrade {
+        enterprise: SHOP.into(), buyer: LONDON.into(), seller: None, units: 12, unit_price: 1,
+    }).is_err());
     assert!(world.trade_organization_capital("sale", &berlin, &person, sale.clone()).is_err());
     for (units, unit_price) in [(13, 1), (8, 3), (0, 1), (1, -1), (12, MAX_AMOUNT)] {
         let invalid = OrganizationCapitalTrade { units, unit_price, ..sale.clone() };
@@ -206,6 +221,10 @@ fn capital_subscription_and_resale_move_real_cash_and_only_existing_units() {
     let after = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
     assert_eq!(after.snapshot(), world.snapshot());
     assert_eq!((after.organization_capital(LONDON, SHOP), after.organization_capital(BERLIN, SHOP)), (8, 4));
+    assert!(after.constituency(&issuer, power).contains(&(subscriber, 8)));
+    assert!(after.constituency(&issuer, power).contains(&(
+        crate::org_core::Principal::Organization(OrgId::new(BERLIN).unwrap()), 4)));
+    assert_eq!(after.constituency(&issuer, power).iter().map(|(_, n)| *n).sum::<u64>(), 1_212);
     assert!(world.post_organization_payment("dues", LONDON, &person, 1, Dues).is_err());
     let sale = &mut saved["organization_members"]["capital_transfers"][1]["trade"];
     sale["units"] = 6.into();

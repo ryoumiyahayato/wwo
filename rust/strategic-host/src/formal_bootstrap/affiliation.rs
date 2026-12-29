@@ -206,7 +206,7 @@ impl InitialWorld {
             .is_some_and(|s| matches!(s.status, EnterpriseStatus::Acquired | EnterpriseStatus::Closed)) {
             return None;
         }
-        if self.enterprises.equity.contains_key(id) {
+        if self.enterprises.equity.contains_key(id) || self.par_register(id).is_some() {
             return self.direct_estate_owner(id);
         }
         if let Owner::Organization(id) = child.owner() { return Some(id.as_str().to_owned()); }
@@ -319,7 +319,8 @@ impl InitialWorld {
                 && (actor == owner || self.org_can_borrow_or_transfer_asset(&owner, actor));
         }
         // A manager alone cannot demolish a purchased or jointly held asset.
-        self.enterprise_equity(id).is_some_and(|eq| eq.shares.get(actor).is_some_and(|&bp| bp > 5000))
+        self.enterprise_equity(id).is_some()
+            && self.capital_majority(row.id(), &crate::org_core::Principal::Person(actor.to_owned()))
             && self.org_can_borrow_or_transfer_asset(id, actor)
     }
 

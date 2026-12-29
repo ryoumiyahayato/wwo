@@ -52,7 +52,7 @@ fn canada_resident_mandate_ends_on_resettlement_not_travel() -> io::Result<()> {
     assert!(!w.office_candidates(&id).contains(&principal));
 
     w.advance_migrated_domains(7 * MINUTES_PER_DAY, &BTreeMap::new())?;
-    let offer = Negotiation { counterpart: bloc.clone(), faction: 1,
+    let offer = Negotiation { counterpart: bloc.clone(), faction: 1, return_vote: None,
         days: 90, dues: 0, request: Request::Representation };
     w.settle_council_offer(&id, offer.clone())?;
     assert!(w.office_candidates(&id).contains(&principal));

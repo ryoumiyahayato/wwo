@@ -587,6 +587,12 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn direct_estate_owner(&self, org: &str) -> Option<String> {
+        if let Some(owners) = self.mixed_capital(org) {
+            let total = owners.values().sum::<u64>();
+            let owner = owners.iter().find_map(|(key, &weight)| (weight > total / 2 && !key.is_empty()).then_some(key))?;
+            return self.auction_factory(owner).map(|p| p.organization())
+                .or_else(|| self.org_registry.reporting_row(owner).map(|r| r.id().as_str().to_owned()));
+        }
         let equity = self.enterprises.equity.get(org)?;
         let owner = equity.shares.iter().find_map(|(owner, &bp)| (bp > 5000).then_some(owner))?;
         self.auction_factory(owner).map(|p| p.organization())
@@ -665,7 +671,8 @@ impl InitialWorld {
                 Some((id.to_owned(), cash.available, cross))
             });
         peers.chain(groups).filter_map(|(buyer, free, cross_market)| {
-            if estate.equity_snapshot.as_ref().is_some_and(|s| s.contains_key(&buyer)) { return None; }
+            if estate.equity_snapshot.as_ref().is_some_and(|s| s.contains_key(&buyer))
+                || estate.par_subscriptions.as_ref().is_some_and(|(_, s)| s.contains_key(&buyer)) { return None; }
             // Pay the winning price AND fund the old plant's restart account.
             // The balance left with the buyer still backs its own operations.
             let price = (free / 4).min(ceiling);

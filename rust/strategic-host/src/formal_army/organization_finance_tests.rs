@@ -139,7 +139,7 @@ fn signed_watch_drains_real_cash_to_home_and_restores_unpaid_balance() {
     let before = w.ledger.cash_conservation();
     let payday = i64::from(InitialWorld::payday(GOV));
     for day in 1..payday {
-        w.record_volunteer_watch(day, |_| true, true).unwrap();
+        w.record_volunteer_watch(day, |_| true).unwrap();
         assert_eq!(wallet(&w, GOV), 37);
         assert_eq!(wallet(&w, &worker), opening);
         assert_eq!(w.armies()[ARMY].condition.arrears_centimes, 0);
@@ -147,7 +147,7 @@ fn signed_watch_drains_real_cash_to_home_and_restores_unpaid_balance() {
     assert_eq!(w.armies()[ARMY].condition.payees[GOV][&worker].earned,
         i128::from((payday - 1) * 2_800));
     w.clock.advance_minutes((payday - 1) * MINUTES_PER_DAY).unwrap();
-    w.record_volunteer_watch(payday, |_| true, true).unwrap();
+    w.record_volunteer_watch(payday, |_| true).unwrap();
     assert_eq!(wallet(&w, GOV), 0);
     assert_eq!(wallet(&w, &worker) - opening, 37);
     let condition = &w.armies()[ARMY].condition;
@@ -165,7 +165,7 @@ fn signed_watch_drains_real_cash_to_home_and_restores_unpaid_balance() {
     forged["arrears_centimes"] = serde_json::json!(i64::try_from(unpaid).unwrap() + 1);
     let forged: ArmyCondition = serde_json::from_value(forged).unwrap();
     assert!(!forged.valid());
-    w.record_volunteer_watch(payday, |_| true, true).unwrap();
+    w.record_volunteer_watch(payday, |_| true).unwrap();
     assert_eq!(wallet(&w, &worker) - opening, 37);
     assert_eq!(w.armies()[ARMY].condition.arrears_centimes, unpaid);
     assert_eq!(w.ledger.cash_conservation(), before);
@@ -175,7 +175,7 @@ fn signed_watch_drains_real_cash_to_home_and_restores_unpaid_balance() {
 fn normal_daily_close_restores_earned_army_wages_and_skips_conscript_watch() {
     let (b, mut w, unit) = setup();
     assert!(InitialWorld::payday(GOV) > 1);
-    w.record_volunteer_watch(1, |_| false, true).unwrap();
+    w.record_volunteer_watch(1, |_| false).unwrap();
     assert!(w.armies()[ARMY].condition.payees.is_empty());
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     let worker = labor_wallet(&w);
@@ -221,7 +221,7 @@ fn posted_losses_and_overdue_wages_reduce_efficiency_and_stop_orders() {
     share.overdue = 2_800;
     share.overdue_since = Some(payday);
     for day in payday..payday + 12 {
-        w.record_volunteer_watch(day, |_| true, true).unwrap();
+        w.record_volunteer_watch(day, |_| true).unwrap();
         w.post_military_mood(day).unwrap();
     }
     let row = w.military_organization(&unit).unwrap();
@@ -284,6 +284,10 @@ fn power_showdown_splits_actual_stores_and_preserves_detached_ownership() {
     assert!((450..=550).contains(&transferred));
     assert_eq!(w.armies.depots[GOV]["steel"] + transferred, 1000);
     assert_eq!(w.armies()["army:mutinous"].government, REBEL);
+    assert!(w.military_lineage_matches("army:mutinous", GOV));
+    assert!(!w.military_lineage_matches("army:mutinous", "organization:gov_empire_of_japan"));
+    assert!(!w.military_lineage_matches(ARMY, REBEL));
+    assert_eq!(w.military_organization(&neutral).unwrap().former_military_parent(), Some(&gov));
     assert_eq!(
         w.military_organization(&neutral).unwrap().owner(),
         &Owner::Independent
@@ -299,4 +303,8 @@ fn power_showdown_splits_actual_stores_and_preserves_detached_ownership() {
         .is_err());
     assert_eq!(w.ledger.cash_conservation(), before);
     w.validate_military_finance().unwrap();
+    w.apply_affiliation_decision(REBEL, "army:mutinous", crate::org_core::AffiliationAction::Release).unwrap();
+    assert!(w.military_organization(&rebel).unwrap().parent().is_none());
+    assert!(w.military_lineage_matches("army:mutinous", GOV));
+    assert!(!w.military_lineage_matches("army:mutinous", "organization:gov_empire_of_japan"));
 }

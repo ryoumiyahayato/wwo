@@ -277,6 +277,15 @@ impl Org {
         }
     }
 
+    /// Historical evidence only. A former sponsor has no authority over the unit.
+    pub(crate) fn former_military_parent(&self) -> Option<&OrgId> {
+        match self.ended_affiliation.as_deref()? {
+            EndedAffiliation::Recorded { previous, .. } if self.kind == Kind::MilitaryUnit
+                && previous.basis == AffiliationBasis::Military => Some(&previous.parent),
+            _ => None,
+        }
+    }
+
     pub fn supplied_by_parent(&self) -> bool {
         self.affiliation().is_some_and(|a| a.obligations.supplies && a.control.get() > 0)
     }

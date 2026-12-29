@@ -336,7 +336,8 @@ impl InitialWorld {
         match self.org_registry.office_holder(row.id()) {
             Some(Principal::Person(signer)) => self.government_signatory(sponsor, &signer),
             Some(Principal::Faction(slot)) => slot < row.factions().len()
-                && self.government_cabinet(sponsor).is_some_and(|cabinet| cabinet.leader.is_none()),
+                && self.government_cabinet(sponsor).is_some_and(|cabinet|
+                    cabinet.leader.as_deref().is_none_or(|p| self.in_custody(p))),
             _ => false,
         }
     }

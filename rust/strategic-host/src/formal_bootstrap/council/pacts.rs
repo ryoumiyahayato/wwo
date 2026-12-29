@@ -16,6 +16,8 @@ pub(super) struct Entry {
     counterpart: Principal,
     faction: usize,
     purpose: Purpose,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    return_vote: Option<(u64, Principal)>,
     days: u16,
     until: i64,
     dues: i64,
@@ -34,6 +36,7 @@ impl Entry {
         self.days > 0 && self.until > day
             || matches!(self.purpose, Purpose::Delegate) && self.day() + REPRESENTATION_DAYS > day
             || self.motion().is_some_and(|n| motions.iter().any(|m| m.number == n && !m.stage.finished()))
+            || self.return_vote.as_ref().is_some_and(|(n, _)| motions.iter().any(|m| m.number == *n && !m.stage.finished()))
     }
 }
 
@@ -55,6 +58,7 @@ impl InitialWorld {
         let session = self.chamber_mut(id);
         session.agreements.push(Entry {
             serial, minute, actor, purpose, counterpart: terms.counterpart, faction: terms.faction,
+            return_vote: terms.return_vote,
             days: terms.days, until: if terms.days == 0 { minute / MINUTES_PER_DAY } else { until }, dues: terms.dues,
         });
         let day = minute / MINUTES_PER_DAY;
@@ -85,10 +89,27 @@ impl InitialWorld {
                 || matches!(&entry.counterpart, Principal::Person(p) if p == &entry.actor || !p.starts_with("person:"))
                 || matches!(entry.counterpart, Principal::Faction(i) if i != entry.faction)
                 || !matches!(entry.days, 0 | 14 | 28 | 56 | 90) || !matches!(entry.dues, 0 | 5 | 15 | 30 | 60)
-                || entry.days == 0 && (entry.dues == 0 || entry.until != day)
+                || entry.days == 0 && (entry.dues == 0 && entry.return_vote.is_none() || entry.until != day)
                 || entry.days > 0 && !(day + i64::from(entry.days)..=day + 365).contains(&entry.until)
                 || matches!(entry.purpose, Purpose::Delegate) && !matches!(entry.counterpart, Principal::Faction(_))
                 || entry.motion().is_some_and(|n| !(1..=counts.filed).contains(&n)) { return Err(bad()); }
+            if let Some((other, voice)) = &entry.return_vote {
+                let Purpose::Support(first) = entry.purpose else { return Err(bad()); };
+                if *other == first || *other == 0 || *other > counts.filed || *voice == entry.counterpart
+                    || matches!(voice, Principal::Person(p) if p != &entry.actor)
+                    || matches!(voice, Principal::Faction(i) if *i >= seats) { return Err(bad()); }
+                let a = body.motions.iter().find(|m| m.number == first);
+                let b = body.motions.iter().find(|m| m.number == *other);
+                if a.zip(b).is_some_and(|(a, b)| a.measure.subject() == b.measure.subject()) { return Err(bad()); }
+                // Completed dockets may leave the retention window separately.
+                // Any retained side must still carry the original promise.
+                for (m, party) in [(a, &entry.counterpart), (b, voice)] {
+                    if m.is_some_and(|m| day < m.review_day() || day >= m.decide
+                        || !m.stances.iter().any(|s| s.agreement && s.ballot == Ballot::Support && &s.principal == party)) {
+                        return Err(bad());
+                    }
+                }
+            }
             if entry.days > 0 {
                 if promises.insert(&entry.actor, entry.until)
                     .is_some_and(|last| entry.until - i64::from(entry.days) < last) { return Err(bad()); }
@@ -136,6 +157,9 @@ impl InitialWorld {
                 Purpose::Support(n) => format!("承诺支持第 {n} 号议案"),
             };
             let mut terms = vec![purpose];
+            if let Some((n, voice)) = &a.return_vote {
+                terms.push(format!("{}承诺支持第 {n} 号议案", self.principal_name(id, voice)));
+            }
             if a.days > 0 {
                 let end = if a.until <= today { "已到期".into() }
                     else if active.support != Some(a.faction) || active.pledged_until < a.until { "资格已结束".into() }

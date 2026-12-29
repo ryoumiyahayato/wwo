@@ -564,7 +564,8 @@ impl InitialWorld {
         };
         let own = state.battle.report(team);
         let other = state.battle.report(defending_team);
-        let advance = own.operational >= other.operational && own.operational > 0 && !self.player_directs(attacker);
+        let advance = own.operational >= other.operational && own.operational > 0
+            && !self.player_directs_land_team(team);
         let neighbors = objective.same_band_edge_neighbors();
         let threatened = row.contested
             || state.battle.units.iter().filter(|u| u.team == team && u.health > 0).any(|u| {
@@ -572,7 +573,7 @@ impl InitialWorld {
                 MilitaryCell::at_with_topology(point, 1, self.military_grid_topology())
                     .is_some_and(|cell| cell == objective || neighbors.iter().flatten().any(|&next| next == cell))
             });
-        let defend = threatened && other.operational > 0 && !self.player_directs(defender);
+        let defend = threatened && other.operational > 0 && !self.player_directs_land_team(defending_team);
         let Some(at) = state.region.local_at(objective.center_lon_lat()) else { return };
         let battle = self.land_battle_mut().expect("live formal engagement");
         if advance {

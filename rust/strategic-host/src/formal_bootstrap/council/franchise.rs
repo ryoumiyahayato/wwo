@@ -108,6 +108,7 @@ impl InitialWorld {
     }
 
     pub fn represents_faction(&self, id: &OrgId, slot: usize, person: &str) -> bool {
+        if !self.personal_signature_available(person) { return false; }
         if self.faction_chair(id, slot) == Some(person) { return true; }
         let member = self.participation(id, person);
         member.joined == Some(slot) && member.representative_until > self.clock.current_day()
@@ -115,6 +116,7 @@ impl InitialWorld {
 
     fn admit_participant(&self, id: &OrgId, slot: Option<usize>) -> io::Result<()> {
         self.ensure_no_incomplete_day()?;
+        if !self.personal_signature_available(&self.player) { return Err(invalid("本人当前无法参加派内事务")); }
         let row = self.meeting_body(id)?;
         if !self.council_member(id, &self.player)
             || slot.is_some_and(|s| s >= row.factions().len()) {
@@ -195,7 +197,9 @@ impl InitialWorld {
         for body in self.org_registry.councils.sessions.values_mut() {
             body.participation.remove(person);
             for m in body.motions.iter_mut().filter(|m| m.stage.open()) {
-                m.stances.retain(|s| s.author.as_deref() != Some(person)
+                // Keep an exchanged promise as a receipt. A former voter
+                // has no weight on the live register and transfers no pledge.
+                m.stances.retain(|s| s.agreement || s.author.as_deref() != Some(person)
                     && !matches!(&s.principal, Principal::Person(p) if p == person));
             }
         }
@@ -273,6 +277,16 @@ impl InitialWorld {
     fn capital_franchise(&self, row: &Org) -> Vec<(Principal, u64)> {
         let raw = row.id().as_str();
         if self.removed_factory(raw) { return Vec::new(); }
+        if let Some(mixed) = self.mixed_capital(raw) {
+            let mut combined = BTreeMap::<Principal, u64>::new();
+            for (holder, weight) in mixed {
+                let owner = if holder.is_empty() { Principal::Faction(0) }
+                    else if let Some(p) = self.title_principal(&holder) { p }
+                    else { return Vec::new() };
+                *combined.entry(owner).or_default() += weight;
+            }
+            return combined.into_iter().collect();
+        }
         if let Some(eq) = self.enterprise_equity(raw) {
             let mut register = BTreeMap::new();
             for (holder, &share) in &eq.shares {
@@ -339,12 +353,15 @@ impl InitialWorld {
     // The shareholder retains its registered weight in the denominator.
     // No former manager or automatic delegate can exercise a suspended title.
     pub(super) fn vote_suspended(&self, principal: &Principal) -> bool {
-        matches!(principal, Principal::Organization(org)
-            if self.meeting_body(org).is_err() || self.org_registry.office_control(org) == 0)
+        match principal {
+            Principal::Person(person) => !self.personal_signature_available(person),
+            Principal::Organization(org) => self.meeting_body(org).is_err() || self.org_registry.office_control(org) == 0,
+            Principal::Faction(_) => false,
+        }
     }
 
     pub(super) fn authorized_voice(&self, id: &OrgId, basis: Power, principal: &Principal, actor: &str) -> bool {
-        if self.population.unit_for_person(actor).is_none() { return false; }
+        if !self.personal_signature_available(actor) { return false; }
         match principal {
             Principal::Person(p) => p == actor,
             // A representative speaks for the membership. Only the elected

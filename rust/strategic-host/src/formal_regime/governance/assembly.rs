@@ -129,6 +129,11 @@ impl InitialWorld {
             if m.carried() && now >= m.automatic_minute() {
                 lines.push("待执行 · 任职资格、法定交接条件或受任主体暂不具备".into());
             }
+        } else if gov.cabinet().leader.as_deref().is_some_and(|p| self.in_custody(p)) {
+            lines.push("签署人被俘，组织临时代办。原任期及既有委托仍按登记处理".into());
+        } else if law.head == HeadOfState::PeriodicallyElected && self.executive_vacant(id.as_str(), gov)
+            && gov.cabinet().leader.is_some() {
+            lines.push("正任空缺，代理继续签署。补选无需等待原任期届满".into());
         } else if gov.cabinet().leader.is_none() && gov.regency.is_none() {
             match self.org_registry.office(id).and_then(|o| o.incumbent.as_ref()) {
                 Some(Principal::Faction(slot)) => lines.push(format!("第{}派经多数推举，集体行使首长职权", slot + 1)),
@@ -142,7 +147,7 @@ impl InitialWorld {
     pub fn constitution_options(&self, id: &OrgId) -> Vec<ConstitutionCommand> {
         let raw = id.as_str();
         let Some(gov) = self.regime.governance.0.get(raw) else { return Vec::new() };
-        if !self.player_alive() || self.political_successor(raw).is_some() { return Vec::new(); }
+        if !self.personal_signature_available(&self.player) || self.political_successor(raw).is_some() { return Vec::new(); }
         let player = &self.player;
         let cabinet = gov.cabinet();
         let now = self.clock.snapshot().total_minutes;
@@ -319,7 +324,9 @@ impl InitialWorld {
                     }
                     continue;
                 }
-                if *voter == self.player { continue; }
+                // Captivity cannot cast a new ballot or erase a lawful
+                // vote already lodged before capture.
+                if *voter == self.player || !self.personal_signature_available(voter) { continue; }
                 let mut backed = ballot.iter().any(|m| m.approvals.contains(voter));
                 for m in &mut ballot {
                     if m.voted(voter) { continue; }
@@ -425,7 +432,8 @@ impl InitialWorld {
                 }
                 GovernmentProposal::Transfer { path, incoming: Cabinet::default() }
             } else {
-                let nominee = candidates.iter().copied().filter(|p| self.eligible_resident(raw, cabinet, p))
+                let nominee = candidates.iter().copied().filter(|p| self.personal_signature_available(p)
+                    && self.eligible_resident(raw, cabinet, p))
                     .max_by_key(|&p| (self.faction_chair(id,slot) == Some(p), self.participation(id,p).support == Some(slot),
                         self.character_resources(p).map_or(0, |r| r.reputation.saturating_sub(r.exposure)),
                         cabinet.leader.as_deref() == Some(p)));
@@ -458,9 +466,7 @@ impl InitialWorld {
             let collective = self.collective_since(raw);
             // A named deputy can still sign after the incumbent dies. This
             // does not turn the deputy's appointment into a permanent term.
-            let vacant = gov.regency.is_none() && collective.is_none()
-                && self.org_registry.reporting_row(raw).and_then(|row| self.org_registry.office(row.id()))
-                    .map_or_else(|| gov.cabinet().leader.is_none(), |seat| seat.incumbent.is_none());
+            let vacant = self.executive_vacant(raw, gov);
             let since = collective.or_else(|| gov.elected_since()).unwrap_or(gov.founded_minute);
             let due = gov.clauses().head == HeadOfState::PeriodicallyElected
                 && now.saturating_sub(since) >= motions::ELECTED_TERM;

@@ -213,7 +213,11 @@ impl Organizations {
         for a in alignments {
             match (a.side(), &outcome) {
                 (Side::Detached, _) => {
-                    self.detach_affiliation(a.child);
+                    if self.row(a.child).kind == Kind::MilitaryUnit {
+                        self.end_affiliation(a.child, AffiliationAction::Secede);
+                    } else {
+                        self.detach_affiliation(a.child);
+                    }
                 }
                 (Side::Challenger, Outcome::CivilWar { breakaway }) => {
                     let child = self.row(a.child);
