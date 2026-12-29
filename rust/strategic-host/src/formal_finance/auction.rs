@@ -344,6 +344,7 @@ impl InitialWorld {
         for (org, amount) in self.private_credit().debts_due(day) {
             *due.entry(org).or_default() += amount;
         }
+        self.fund_affiliation_guarantees(day, &due)?;
         // A cured external default pays its invoices exactly once.
         for org in self.auctions().pending.keys().cloned().collect::<Vec<_>>() {
             let from = self
@@ -403,6 +404,7 @@ impl InitialWorld {
         }
         self.capture_estate_equity()?;
         self.cascade_insolvent_assets()?;
+        self.suspend_estate_mandates(&opened, day)?;
         for org in opened {
             let plant = self.credit_plant(&org)?.clone();
             let firm = plant.firm();
@@ -505,22 +507,32 @@ impl InitialWorld {
         self.ultimate_auction_owner(target, None).filter(|org| org != target)
     }
 
+    pub(in crate::formal_bootstrap) fn direct_estate_owner(&self, org: &str) -> Option<String> {
+        let equity = self.enterprises.equity.get(org)?;
+        let owner = equity.shares.iter().find_map(|(owner, &bp)| (bp > 5000).then_some(owner))?;
+        self.enterprise_opening.industry.get(owner).map(|p| p.organization())
+            .or_else(|| self.org_registry.reporting_row(owner).map(|r| r.id().as_str().to_owned()))
+    }
+
+    fn auction_management_parent(&self, org: &str) -> Option<String> {
+        let equity = self.enterprises.equity.get(org)?;
+        let firm = self.organization(org)?.firm.as_deref()?;
+        let sale = self.auctions().last_sale(firm)?.sale.as_ref()?;
+        if sale.public || sale.buyer != equity.manager || !equity.shares.contains_key(&sale.buyer) {
+            return None;
+        }
+        self.enterprise_opening.industry.get(&sale.buyer).map(|p| p.organization())
+            .or_else(|| self.organization_directory.rows.get(&sale.buyer)
+                .filter(|o| o.kind == OrganizationKind::Conglomerate).map(|o| o.id.clone()))
+    }
+
     fn ultimate_auction_owner(&self, target: &str, barred: Option<&str>) -> Option<String> {
         let mut org = target.to_owned();
         let mut seen = BTreeSet::new();
         while seen.insert(org.clone()) {
             if barred == Some(org.as_str()) || self.private_credit().sites.get(&org)
                 .is_some_and(|s| s.status != EnterpriseStatus::Operating) { return None; }
-            let parent = self.enterprises.equity.get(&org).and_then(|equity| {
-                let firm = self.organization(&org)?.firm.as_deref()?;
-                let sale = self.auctions().last_sale(firm)?.sale.as_ref()?;
-                if sale.public || sale.buyer != equity.manager || !equity.shares.contains_key(&sale.buyer) {
-                    return None;
-                }
-                self.enterprise_opening.industry.get(&sale.buyer).map(|p| p.organization())
-                    .or_else(|| self.organization_directory.rows.get(&sale.buyer)
-                        .filter(|o| o.kind == OrganizationKind::Conglomerate).map(|o| o.id.clone()))
-            });
+            let parent = self.auction_management_parent(&org);
             match parent {
                 Some(parent) => org = parent,
                 None => return Some(org),
@@ -725,7 +737,7 @@ impl InitialWorld {
         self.enterprises.equity.insert(org.into(), sale.equity());
         let mut case = credit.cases.remove(org).unwrap();
         case.resolved_day = Some(day);
-        case.acquirer = Some(sale.buyer);
+        case.acquirer = Some(sale.buyer.clone());
         let book = &mut self.finance.auctions;
         for id in &case.controlled_sites {
             let asset = credit
@@ -742,6 +754,10 @@ impl InitialWorld {
         }
         book.owners.insert(firm, book.sold.len());
         book.sold.push((book.active.remove(org).unwrap(), case));
+        self.retire_estate_mandate(org, day);
+        if sale.buyer.starts_with("person:") {
+            self.record_capital_appointment(org, &sale.buyer);
+        }
         self.trim_auction_reports()
     }
 }

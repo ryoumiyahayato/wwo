@@ -54,8 +54,12 @@ impl InitialWorld {
     pub(super) fn supply_controller(&self, district: AdminId) -> Option<&str> {
         let state = self.administration().get(district)?;
         if state.contested { return None; }
-        self.imperial_district(district).map(|(_, parent)| parent.organization.as_str())
-            .or(state.controlling_government_org_id.as_deref())
+        if let Some((subject, parent)) = self.imperial_district(district) {
+            return self.fiscal_affiliation(subject, parent)
+                .filter(|a| a.obligations.supplies && a.control.get() > 0)
+                .map(|_| parent.organization.as_str());
+        }
+        state.controlling_government_org_id.as_deref()
     }
 }
 
@@ -764,6 +768,26 @@ impl InitialWorld {
 
     pub fn submit_proposal(&mut self, order: DiplomaticOrder) -> io::Result<bool> {
         self.submit_placed_proposal(order, [Some(Pan::Left); 4])
+    }
+
+    /// A personal command cannot substitute for the counterparty's assent.
+    pub fn apply_player_diplomatic_order(&mut self, order: DiplomaticOrder) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        if !self.player_commands_government(&order.issuer)
+            || !matches!(&order.decision, DiplomaticAction::DeclareWar
+                | DiplomaticAction::Conclude { treaty: TreatyKind::Embargo, until_day: None }
+                | DiplomaticAction::Terminate { treaty: TreatyKind::Embargo }) {
+            return Err(invalid("当前没有单方发布该外交决定的权限"));
+        }
+        self.apply_diplomatic_order(order)
+    }
+
+    pub fn submit_player_proposal(&mut self, order: DiplomaticOrder, choices: Choices) -> io::Result<bool> {
+        self.ensure_no_incomplete_day()?;
+        if !self.player_commands_government(&order.issuer) {
+            return Err(invalid("交涉期间政府签署权已变更"));
+        }
+        self.submit_placed_proposal(order, choices)
     }
 
     /// The client submits positions only. Prices, acceptance and land control are checked

@@ -452,19 +452,13 @@ impl InitialWorld {
         let candidates = credit.banks().filter_map(|bank| {
             let id = &bank.organization;
             if bank.status != BankStatus::Operating
-                || self.player_directs(id)
                 || self.crisis_bank_restricted(id)
             {
                 return None;
             }
             bank.check_reserve(&self.ledger).ok()?;
             let balance = bank.balance(&self.ledger)?;
-            let used: i64 = credit
-                .loans()
-                .filter(|l| !l.closed && l.order.lender == *id && l.order.borrower == org)
-                .map(|l| l.remaining_principal)
-                .sum();
-            let limit = (bank.single_borrower_limit() - used)
+            let limit = self.bank_approval_room(id,&org,LoanPurpose::Expansion)
                 .min(bank.cash_for_new_risk(balance.available))
                 .min(balance.cash - bank.reserve_commitment());
             let unit = self.organization(id)?.unit.clone();

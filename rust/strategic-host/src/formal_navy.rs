@@ -335,7 +335,7 @@ impl InitialWorld {
         catalogue().ok().and_then(|c| c.zones.get(zone)).is_some_and(|zone| zone.open_on.as_str() <= "1900-01-01")
     }
     pub fn player_commands_government(&self, owner: &str) -> bool {
-        self.player_alive() && self.player_directs(owner)
+        self.player_alive() && self.government_signatory(owner, &self.player)
     }
     pub fn player_naval_blockade_targets<'a>(&'a self, fleet: &str) -> impl Iterator<Item = &'a str> {
         let owner = self.naval_fleets().get(fleet).filter(|f| self.player_commands_government(&f.government))

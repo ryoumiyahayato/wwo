@@ -253,11 +253,12 @@ impl Display<'_> {
             for (idx, org_id) in org_ids.iter().enumerate() {
                 let label = world.organization_display_name(org_id, self.skin.english());
                 let active = self.hud.desk.selected_region_org.as_deref() == Some(org_id.as_str());
-                let prefix = if active { "当前头目 · " } else { "接触头目 · " };
+                let prefix = if active { "当前组织 · " } else { "查看组织 · " };
                 list.button(format!("{prefix}{label}"), Control::ContactOrg(idx));
             }
         }
         if let Some(selected_org) = self.hud.desk.selected_region_org.as_deref() {
+            list.button("组织议事与资源", Control::VisitOrganization);
             if let Some(fulcrum) = world.evaluate_organization_fulcrum(selected_org) {
                 let engine = world.character_engine();
                 list.heading(format!(
@@ -576,7 +577,7 @@ impl Display<'_> {
 
     pub(super) fn diplomacy(&self, list: &mut List, map: &World, w: &InitialWorld) {
         let desk = &self.hud.desk;
-        let issuer = owner(w);
+        let issuer = diplomatic_issuer(w);
         let relation = |score: i16| if score == 0 { "0".to_owned() } else { format!("{score:+}") };
         let Some(i) = desk.partner else {
             list.entries.push(Entry::DiplomaticRow(
@@ -638,7 +639,11 @@ impl Display<'_> {
         if pair.treaties.is_empty() {
             list.note(self.skin.choose("双方暂无另行生效的持续条约", "No separate ongoing treaties"));
         }
-        if w.appointed_government()!=Some(issuer.as_str()) { list.note("外交决定须由本国任职人物办理"); return; }
+        if !w.player_commands_government(&issuer) {
+            list.note(self.skin.choose("外交决定须由有实控的政府首长或代理人签署",
+                "Diplomatic orders require a serving head of government or authorized deputy with effective control."));
+            return;
+        }
         if desk.select_cession {
             list.heading("选择本国实控的割让政区");
             for r in &map.admin {

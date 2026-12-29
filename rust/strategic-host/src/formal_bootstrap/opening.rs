@@ -361,11 +361,15 @@ impl WorldBootstrap {
 
     pub(super) fn finish_opening(mut world: InitialWorld) -> io::Result<InitialWorld> {
         world.initialize_organization_members()?;
+        world.register_regional_organizations()?;
         world.initialize_historical_offices()?;
         if world.bind_historical_officer()? {
             world.character.refresh_player(&world.player).map_err(io::Error::other)?;
         }
         world.initialize_governance()?;
+        world.seed_affiliations()?;
+        world.initialize_councils()?;
+        world.initialize_offices()?;
         // Place new-world allocations after the fixed WWOB delta baseline;
         // load reconstructs the original opening and applies saved balances.
         world.initialize_official_support()?;
@@ -643,10 +647,12 @@ impl WorldBootstrap {
             retired_land_battles: Default::default(),
             parcel_revision: super::next_parcel_revision(),
         };
-        world.seed_opening_org_registry()?;
         world.refresh_transport_technology();
         world.refresh_administrative_markets();
         self.open_market_industry(&mut world, saved_ledger)?;
+        // Market subscriptions replace the directory. Seed governance from
+        // the same set of firms used by the ledger and the AI calendar.
+        world.seed_opening_org_registry()?;
         world.seed_enterprise_technology();
         world.restore_production_methods(None)?;
         if saved_ledger.is_none() {

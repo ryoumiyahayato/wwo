@@ -84,7 +84,7 @@ impl InitialWorld {
 
     /// Reorganize existing personnel. Equipment must still be bought with treasury cash.
     pub fn set_army_composition(&mut self, owner: &str, id: &str, composition: ArmyComposition) -> io::Result<()> {
-        let army = self.armies.units.get(id).filter(|a| a.government == owner)
+        let army = self.armies.units.get(id).filter(|a| a.government == owner && self.home_commands_army(a))
             .ok_or_else(|| invalid("organization does not command this army"))?;
         if self.political_successor(owner).is_some() || self.armies.engaged(id) || self.army_unavailable_for_land(id)
             || composition.total() != Some(army.strength) || composition.armor > 0 && !self.armor_available(owner) {
@@ -138,7 +138,7 @@ impl InitialWorld {
             !state.contested && state.controlling_government_org_id.as_deref() == Some(owner)
                 && state.occupation == crate::administrative::Occupation::Unoccupied);
         if !self.can_order_army_march(owner,id) || a.destination.is_some() || members == 0
-            || !controlled(a.district) || !controlled(deployed)
+            || !controlled(a.district) || !controlled(deployed) || !self.district_owes_military_service(a.district, owner)
             || self.armies.troop_transits.values().any(|row| row.army == id) {
             return Err(invalid("reinforcement needs controlled recruiting and receiving districts"));
         }
@@ -249,6 +249,8 @@ impl InitialWorld {
             let joins = arrived && self.armies.units.get(&row.army).is_some_and(|a| a.strength > 0
                 && self.formation_stock_ready(&row.army,u64::from(row.members))
                 && a.government == row.owner && a.pool == row.pool && a.destination.is_none()
+                && self.military_organization(&a.organization).and_then(|o| o.commanded_by())
+                    .is_some_and(|p| p.as_str() == row.owner)
                 && !self.armies.engaged(&row.army) && !self.army_unavailable_for_land(&row.army)
                 && a.strength.checked_add(u64::from(row.members)).is_some()
                 && self.deployed_district(a) == Some(row.district)

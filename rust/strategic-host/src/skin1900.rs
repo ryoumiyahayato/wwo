@@ -118,19 +118,22 @@ pub fn colors(style: Style) -> Palette {
     }
 }
 
-// Pack both embedded RGBA originals at native resolution on the same GPU page.
+// Pack the two original illustrations and the painted miniatures on one page.
 const KNIGHT: [u32; 2] = [1261, 1247];
 // Keep the page on 4x4 boundaries for the normal BC7 upload path.
-const SHEET: [u32; 2] = [1264, 1824];
+const PORTRAIT_TOP: u32 = 1824;
+const SHEET: [u32; 2] = [1264, PORTRAIT_TOP + 1152];
 pub(crate) fn sheet() -> std::io::Result<crate::compact::Raster> {
     let base = crate::decode_rgba(&include_bytes!("art1900/interface.png")[..])?;
     let knight = crate::decode_rgba(&include_bytes!("art1900/06-Knight.png")[..])?;
-    if base.size != [1024, 576] || knight.size != KNIGHT {
+    let portraits = crate::decode_rgba(&include_bytes!(concat!(env!("OUT_DIR"), "/portrait-sheet.png"))[..])?;
+    if base.size != [1024, 576] || knight.size != KNIGHT || portraits.size != [1152; 2] {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "界面图集或战略骑士尺寸不符"));
     }
     let stride = SHEET[0] as usize * 4;
     let mut pixels = Vec::with_capacity(stride * SHEET[1] as usize);
-    for source in [&base, &knight] {
+    for (offset, source) in [(0, &base), (576, &knight), (PORTRAIT_TOP, &portraits)] {
+        pixels.resize(stride * offset as usize, 0);
         for row in source.pixels.chunks_exact(source.size[0] as usize * 4) {
             pixels.extend_from_slice(row);
             pixels.resize(pixels.len() + stride - row.len(), 0);
@@ -138,6 +141,12 @@ pub(crate) fn sheet() -> std::io::Result<crate::compact::Raster> {
     }
     pixels.resize(stride * SHEET[1] as usize, 0);
     Ok(crate::compact::Raster { size: SHEET, pixels })
+}
+
+pub(crate) fn portrait_uv(column: u8, row: u8, u: f32, v: f32) -> [f32; 2] {
+    let x = f32::from(column) * 144. + 2.5 + 139. * u;
+    let y = PORTRAIT_TOP as f32 + f32::from(row) * 192. + 2.5 + 187. * v;
+    [4. + x / SHEET[0] as f32, 4. + y / SHEET[1] as f32]
 }
 
 // hud.wgsl reserves [4,5]² for the chrome sheet in solid UI batches.

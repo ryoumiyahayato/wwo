@@ -1,0 +1,244 @@
+use super::*;
+
+impl InitialWorld {
+    pub fn proposal_schedule(&self, id: &OrgId, slot: usize, measure: &Measure) -> io::Result<i64> {
+        self.draft_date(id, slot, measure).map(|(day, _)| day)
+    }
+
+    pub(super) fn draft_date(&self, id: &OrgId, slot: usize, measure: &Measure) -> io::Result<(i64, Power)> {
+        let row = self.meeting_body(id)?;
+        if slot >= row.factions().len() { return Err(invalid("无此提案派系")); }
+        self.check_local_decision(id, measure)?;
+        let basis = self.measure_basis(id, measure)?;
+        if self.constituency(id, basis).is_empty() { return Err(invalid("当前无此事项的有效权利主体")); }
+        let day = self.clock.current_day();
+        let mut decide = day + DRAFT_DAYS + REVIEW_DAYS;
+        let mut pending = 0;
+        for m in self.organization_motions(id).iter().filter(|m| !m.stage.finished()) {
+            if m.stage.open() { pending += 1; }
+            if m.measure.subject() != measure.subject() { continue; }
+            if m.stage.binding() { return Err(invalid("同一事项已有生效决定，请先按制度申请撤销")); }
+            if m.sponsor == slot || m.measure == *measure {
+                return Err(invalid("同派已提此事或已有相同议案，可在审议期表态"));
+            }
+            if m.basis != basis || m.decide < day + DRAFT_DAYS + 1 {
+                return Err(invalid("本轮已封案，或两案的法定权源不同"));
+            }
+            decide = m.decide;
+        }
+        if pending >= row.factions().len() * 3 { return Err(invalid("本期议程已满")); }
+        if self.council_totals().filed == u64::MAX { return Err(invalid("议案编号已用尽")); }
+        Ok((decide, basis))
+    }
+
+    pub(super) fn file_motion(&mut self, id: &OrgId, slot: usize, measure: Measure) -> io::Result<u64> {
+        let date = self.draft_date(id, slot, &measure)?;
+        Ok(self.commit_motion(id, slot, measure, date))
+    }
+
+    pub(super) fn commit_motion(&mut self, id: &OrgId, slot: usize, measure: Measure, (decide, basis): (i64, Power)) -> u64 {
+        let day = self.clock.current_day();
+        self.org_registry.councils.totals.filed += 1;
+        let number = self.council_totals().filed;
+        self.chamber_mut(id).motions.push(Motion {
+            number, sponsor: slot, measure, basis, opened: day, decide,
+            deadline: decide + COMMISSION_DAYS, stage: Stage::Draft, closed: None,
+            tally: Tally::default(), stances: Vec::new(), project: None,
+            note: "派系起草中，允许其他派系提交替案".into(),
+        });
+        number
+    }
+
+    pub fn propose_organization_measure(&mut self, id: &OrgId, slot: usize, measure: Measure) -> io::Result<u64> {
+        self.ensure_no_incomplete_day()?;
+        if !self.represents_faction(id, slot, &self.player) {
+            return Err(invalid("只能代表已授权的派系提案。个人主张可先向派系争取支持"));
+        }
+        self.file_motion(id, slot, measure)
+    }
+
+    pub fn player_voices(&self, id: &OrgId, basis: Power) -> Vec<(Principal, u64)> {
+        self.constituency(id, basis).into_iter().filter(|(p, _)|
+            self.authorized_voice(id, basis, p, &self.player)).collect()
+    }
+
+    pub fn has_veto(&self, id: &OrgId, proposal: &Motion, principal: &Principal) -> bool {
+        let voters = self.constituency(id, proposal.basis);
+        let Some((_, n)) = voters.iter().find(|(p, _)| p == principal) else { return false };
+        match proposal.basis {
+            Power::Command => self.org_registry.office_holder(id).as_ref() == Some(principal),
+            Power::Capital => proposal.measure.protected()
+                && *n * 3 > voters.iter().map(|(_, n)| *n).sum::<u64>(),
+            Power::Members => false,
+        }
+    }
+
+    pub(super) fn check_stance(&self, id: &OrgId, number: u64, principal: &Principal, vote: Ballot) -> io::Result<()> {
+        self.meeting_body(id)?;
+        let m = self.motion(id, number)?;
+        if m.stage != Stage::Review || self.clock.current_day() >= m.decide {
+            return Err(invalid("目前不在审议期"));
+        }
+        if !self.constituency(id, m.basis).iter().any(|(p, _)| p == principal) {
+            return Err(invalid("本事项无对应表决权"));
+        }
+        if vote == Ballot::Veto && !self.has_veto(id, m, principal) {
+            return Err(invalid("没有本事项的主动否决权"));
+        }
+        if m.stances.iter().any(|s| &s.principal == principal && s.agreement) {
+            return Err(invalid("该权利主体已有有效承诺"));
+        }
+        if vote == Ballot::Support && self.organization_motions(id).iter().any(|other|
+            other.number != number && other.stage.open() && other.measure.subject() == m.measure.subject()
+                && other.stances.iter().any(|s| &s.principal == principal && s.ballot == Ballot::Support
+                    && s.author.as_ref().is_none_or(|p| self.authorized_voice(id, other.basis, &s.principal, p)))) {
+            return Err(invalid("同一权利主体不能同时支持多份替案"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn record_stance(&mut self, id: &OrgId, number: u64, stance: Stance) {
+        let m = self.chamber_mut(id).motions.iter_mut().find(|m| m.number == number)
+            .expect("checked pending motion");
+        m.stances.retain(|e| e.principal != stance.principal);
+        m.stances.push(stance);
+    }
+
+    pub fn cast_organization_vote(&mut self, id: &OrgId, number: u64, principal: Principal, ballot: Ballot) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        if !self.authorized_voice(id, self.motion(id, number)?.basis, &principal, &self.player) {
+            return Err(invalid("本人没有该事项的表决授权"));
+        }
+        self.check_stance(id, number, &principal, ballot)?;
+        self.record_stance(id, number, Stance {
+            principal, ballot, author: Some(self.player.clone()), agreement: false,
+        });
+        Ok(())
+    }
+
+    // Rank competing outcomes for a single voter. Preferences never change
+    // the number or source of votes. A sponsoring bloc backs its own text.
+    pub(super) fn preference(&self, row: &Org, principal: &Principal, sponsor: usize, measure: &Measure) -> i32 {
+        if principal == &Principal::Faction(sponsor) { return 100; }
+        let grassroots = matches!(principal, Principal::Faction(i) if
+            if row.kind().is_government() { *i == 0 } else { *i != row.ruling_faction() });
+        let unhappy = row.factions().iter().any(|f| f.discontent.get() >= 35);
+        let opaque = row.charter().openness.get();
+        let debt = row.account_balance(&self.ledger).is_ok_and(|a| a.available <= 0);
+        match measure {
+            Measure::OpenFund => 42,
+            Measure::Programme(axis) => self.programme_preference(row.id(), *axis, grassroots),
+            Measure::Disclosure(n) if *n > opaque => if grassroots || unhappy { 38 } else { 15 },
+            Measure::Disclosure(n) if *n >= 75 && !unhappy => if grassroots { 5 } else { 14 },
+            Measure::Disclosure(_) => if grassroots || unhappy { -35 } else { -8 },
+            Measure::Franchise(Power::Members) => if grassroots || unhappy { 50 } else { -20 },
+            Measure::Franchise(Power::Capital) => if grassroots { -35 } else { 28 },
+            Measure::Franchise(Power::Command) => if grassroots { -30 } else if debt { 22 } else { 0 },
+            Measure::Succession(Succession::Election | Succession::Rotation) =>
+                if grassroots || unhappy { 28 } else { -8 },
+            Measure::Succession(_) => if !grassroots && !unhappy { 20 } else { -20 },
+            Measure::Distribution(Distribution::ProfitSharing) => if grassroots || unhappy { 50 } else { -15 },
+            Measure::Distribution(Distribution::Dividends) => if grassroots { -30 } else { 36 },
+            Measure::Distribution(Distribution::Budget { .. }) => if debt { 28 } else { 0 },
+            Measure::Appoint(candidate) if candidate == principal => 64,
+            Measure::Appoint(Principal::Person(person))
+                if self.organization_control_bps(row.id().as_str(), person) >= 5000 => 48,
+            Measure::Appoint(_) => if self.org_registry.office_is_acting(row.id())
+                || self.org_registry.office_holder(row.id()).is_none() || unhappy { 38 } else { -10 },
+            Measure::Allocate(AllocationChange::Start(_)) => if debt { -20 } else { 28 },
+            Measure::Allocate(AllocationChange::Stop(_)) => if debt { 38 } else { -10 },
+            Measure::Allocate(AllocationChange::Target(_, Some(Satisfaction::Low))) => if debt { 24 } else { -20 },
+            Measure::Allocate(AllocationChange::Priority(_, Priority::First)) => 25,
+            Measure::Allocate(AllocationChange::Priority(_, Priority::Secondary)) => if debt { 12 } else { -8 },
+            Measure::Allocate(_) => 12,
+            Measure::Affiliation { action: AffiliationAction::Secede | AffiliationAction::Withdraw, .. } =>
+                if row.affiliation_pressure() >= 60 { 48 } else { -25 },
+            Measure::Affiliation { action: AffiliationAction::Release, .. } => if debt { 30 } else { -12 },
+            Measure::Affiliation { .. } => 35,
+            Measure::Revoke(number) => if self.motion(row.id(), *number).is_ok_and(|m|
+                self.clock.current_day() > m.decide + 10 || debt) { 36 } else { -20 },
+        }
+    }
+
+    fn vote_for_batch(&self, row: &Org, voter: &Principal, choices: &[&Motion]) -> Vec<Ballot> {
+        let mut votes = Vec::with_capacity(choices.len());
+        let mut preferred: Option<(usize, i32)> = None;
+        let mut committed = false;
+        for (i, &m) in choices.iter().enumerate() {
+            if let Some(s) = m.stances.iter().find(|s| &s.principal == voter &&
+                s.author.as_ref().is_none_or(|p| self.authorized_voice(row.id(), m.basis, voter, p))
+                && (s.ballot != Ballot::Veto || self.has_veto(row.id(), m, voter))) {
+                votes.push(s.ballot);
+                committed |= s.ballot == Ballot::Support;
+                continue;
+            }
+            if self.authorized_voice(row.id(), m.basis, voter, &self.player) {
+                votes.push(Ballot::Neutral);
+                continue;
+            }
+            let value = self.preference(row, voter, m.sponsor, &m.measure);
+            let vote = if value < -25 && self.has_veto(row.id(), m, voter) {
+                Ballot::Veto
+            } else if value < -5 { Ballot::Oppose }
+            else if value < 5 { Ballot::Neutral }
+            else {
+                if preferred.is_none_or(|(_, best)| value > best) { preferred = Some((i, value)); }
+                Ballot::Abstain
+            };
+            votes.push(vote);
+        }
+        if !committed {
+            if let Some((i, _)) = preferred { votes[i] = Ballot::Support; }
+        }
+        votes
+    }
+
+    pub(super) fn resolve_batch(&mut self, id: &OrgId, numbers: &[u64]) -> io::Result<()> {
+        let choices = numbers.iter().map(|n| self.motion(id, *n)).collect::<io::Result<Vec<_>>>()?;
+        let Some(first) = choices.first() else { return Ok(()) };
+        let mut tallies = vec![Tally::default(); choices.len()];
+        if let Ok(row) = self.meeting_body(id) {
+            let voters = self.constituency(id, first.basis);
+            for (voter, weight) in voters {
+                for (t, vote) in tallies.iter_mut().zip(self.vote_for_batch(row, &voter, &choices)) {
+                    t.count(vote, weight);
+                }
+            }
+        }
+        let valid: Vec<_> = choices.iter().map(|m| {
+            self.measure_basis(id, &m.measure).ok() == Some(m.basis)
+                && self.check_local_decision(id, &m.measure).is_ok()
+        }).collect();
+        let required: Vec<_> = choices.iter().map(|m| m.measure.protected()
+            || matches!(m.measure, Measure::Revoke(n) if self.motion(id, n).is_ok_and(|a| a.measure.protected())))
+            .collect();
+        let best = tallies.iter().enumerate().filter(|(i, t)| valid[*i] && t.carried(required[*i]))
+            .map(|(_, t)| t.support).max();
+        let ties = best.is_some_and(|w| tallies.iter().enumerate()
+            .filter(|(i, t)| t.support == w && valid[*i] && t.carried(required[*i])).count() > 1);
+        let today = self.clock.current_day();
+        for (i, &n) in numbers.iter().enumerate() {
+            let tally = tallies[i];
+            let won = valid[i] && !ties && Some(tally.support) == best && tally.carried(required[i]);
+            let m = self.chamber_mut(id).motions.iter_mut().find(|m| m.number == n).unwrap();
+            m.tally = tally;
+            if won {
+                m.stage = Stage::Approved;
+                m.note = "已定案，按程序自动落实".into();
+                self.org_registry.councils.totals.approved += 1;
+            } else {
+                m.stage = Stage::Rejected;
+                m.closed = Some(today);
+                m.note = if !valid[i] { "事项或法定权源已变化" }
+                    else if tally.veto > 0 { "有权主体主动否决" }
+                    else if ties { "替案同票，维持原状" }
+                    else if tally.total() == 0 || tally.neutral * 2 > tally.total() { "未达法定出席数" }
+                    else if required[i] && tally.support * 3 < tally.total() * 2 { "未达全体三分之二" }
+                    else if tally.support <= tally.oppose { "支持未超过反对" }
+                    else { "其他方案获更多支持" }.into();
+                self.org_registry.councils.totals.rejected += 1;
+            }
+        }
+        Ok(())
+    }
+}

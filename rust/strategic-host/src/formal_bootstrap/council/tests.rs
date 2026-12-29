@@ -1,0 +1,185 @@
+use super::*;
+use crate::formal_bootstrap::WorldBootstrap;
+use crate::formal_clock::MINUTES_PER_DAY;
+use std::time::Instant;
+
+#[test]
+fn ballot_attendance_and_veto_are_distinct() {
+    let mut tally = Tally::default();
+    tally.count(Ballot::Support, 32);
+    tally.count(Ballot::Oppose, 10);
+    tally.count(Ballot::Neutral, 58);
+    assert!(!tally.carried(false));
+    tally.neutral -= 8;
+    tally.count(Ballot::Abstain, 8);
+    assert!(tally.carried(false));
+    assert!(!tally.carried(true));
+    tally.count(Ballot::Support, 104);
+    assert!(tally.carried(true));
+    tally.count(Ballot::Veto, 1);
+    assert!(!tally.carried(false));
+}
+
+#[test]
+fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
+    let data = WorldBootstrap::load()?;
+    let mut w = data.create("british_isles_1900")?;
+    let id = OrgId::new("organization:opening_london_association")?;
+    let raw = id.as_str();
+    let player = w.player.clone();
+    let count = w.named_people().count();
+    assert!(w.organization("organization:opening_rouen_merchant").is_some());
+    assert!(!w.named_people().any(|p| p == "person:opening_rouen_merchant_manager"));
+    assert!(!w.council_member(&id, &player));
+    w.join_local_association(raw)?;
+    assert!(w.council_member(&id, &player));
+    assert!(!w.org_can_operate(raw, &player));
+    assert!(w.issue_organization_order(&id, Measure::OpenFund).is_err());
+    assert!(w.join_faction(&id, Some(1)).is_err());
+    w.support_faction(&id, Some(1))?;
+    w.join_faction(&id, Some(1))?;
+    assert!(!w.represents_faction(&id, 1, &player));
+    assert!(w.propose_organization_measure(&id, 1, Measure::OpenFund).is_err());
+    let mut offer = Negotiation { counterpart: Principal::Faction(1), faction: 1,
+        days: 90, dues: 0, request: Request::Sponsorship(Measure::OpenFund) };
+    let mut low = offer.clone();
+    low.days = 14;
+    if !w.assess_council_offer(&id, &low)?.accepted {
+        assert!(w.settle_council_offer(&id, low).is_err());
+        assert_eq!(w.participation(&id, &player).pledged_until, 0);
+    }
+    w.settle_council_offer(&id, offer.clone())?;
+    let n = w.organization_motions(&id)[0].number;
+    assert!(w.settle_council_offer(&id, offer.clone()).is_err());
+    assert!(w.leave_local_association(raw).is_err());
+    w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.motion(&id, n)?.stage, Stage::Review);
+    assert!(w.cast_organization_vote(&id, n, Principal::Faction(1), Ballot::Support).is_err());
+    let saved = serde_json::from_value(w.snapshot())?;
+    drop(w);
+    let mut w = data.restore_native(saved)?;
+    assert_eq!(w.motion(&id, n)?.stage, Stage::Review);
+    w.advance_migrated_domains(4 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.motion(&id, n)?.stage, Stage::Approved);
+    assert!(w.organization_fund(raw).is_none());
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.motion(&id, n)?.stage, Stage::Completed);
+    assert_eq!(w.organization_fund(raw).unwrap().cash, 0);
+    let before = w.balance().unwrap().cash;
+    offer.request = Request::Representation;
+    offer.dues = 5;
+    w.settle_council_offer(&id, offer.clone())?;
+    assert!(w.settle_council_offer(&id, offer).is_err());
+    assert_eq!(w.balance().unwrap().cash, before - 5);
+    assert_eq!(w.organization_fund(raw).unwrap().cash, 5);
+    assert!(w.represents_faction(&id, 1, &player));
+    assert!(w.faction_chair(&id, 1) != Some(player.as_str()));
+    assert!(!w.org_can_operate(raw, &player));
+    let mut articles = w.council_agenda(&id).into_iter().filter(|m| matches!(m, Measure::Disclosure(_)));
+    let chosen = w.propose_organization_measure(&id, 1, articles.next().unwrap())?;
+    let alternative = w.file_motion(&id, 0, articles.next().unwrap())?;
+    assert_eq!(w.motion(&id, chosen)?.decide, w.motion(&id, alternative)?.decide);
+    w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    let voter = Principal::Faction(1);
+    assert!(w.cast_organization_vote(&id, chosen, voter.clone(), Ballot::Veto).is_err());
+    w.cast_organization_vote(&id, chosen, voter.clone(), Ballot::Support)?;
+    assert!(w.cast_organization_vote(&id, alternative, voter, Ballot::Support).is_err());
+    w.advance_migrated_domains(4 * MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert!([chosen, alternative].into_iter().filter(|n| w.motion(&id, *n).unwrap().stage.binding()).count() <= 1);
+    let totals = w.council_totals();
+    w.advance_councils()?;
+    assert_eq!(w.council_totals(), totals);
+    assert!(w.named_people().count() <= count);
+    let (actual, authorized) = w.ledger.cash_conservation();
+    assert_eq!(actual, authorized);
+    println!("London day {}   player agreements {}   fund {}   decision {:?} / {:?}   cash delta {}",
+        w.clock.current_day(), totals.agreements, w.organization_fund(raw).unwrap().cash,
+        w.motion(&id, chosen)?.tally, w.motion(&id, alternative)?.tally, actual - authorized);
+    Ok(())
+}
+
+#[test]
+fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io::Result<()> {
+    use crate::formal_bootstrap::step::day_measurement;
+    use crate::formal_bootstrap::allocation::AllocationPhase;
+    let data = WorldBootstrap::load()?;
+    let start = Instant::now();
+    let mut w = data.create("empire_of_japan")?;
+    let original = w.named_people().count();
+    let check_sites = |world: &InitialWorld| -> io::Result<usize> {
+        let mut firms = BTreeSet::new();
+        for (plant, _) in world.industrial_plants() {
+            let id = OrgId::new(plant.organization())?;
+            let row = world.org_registry.get(&id)?;
+            assert_eq!(row.kind(), Kind::Enterprise);
+            assert!(world.convened(row), "{}", id.as_str());
+            assert!(world.org_registry.office_registered(&id), "{}", id.as_str());
+            assert!(firms.insert(plant.firm()));
+            assert_eq!(row.account_balance(&world.ledger)?.account_id, plant.account());
+        }
+        Ok(firms.len())
+    };
+    let sites = check_sites(&w)?;
+    let mut groups = BTreeMap::new();
+    for row in w.org_registry.iter().filter(|r| w.convened(r)) {
+        *groups.entry(format!("{:?}", row.kind())).or_insert(0usize) += 1;
+    }
+    println!("opening {:?}  live {:?}  people {}  industrial firms {sites}", start.elapsed(), groups, original);
+    let mut timings = Vec::new();
+    let mut phases = Vec::new();
+    let duration = std::env::var("WWO_ORG_DAYS").ok()
+        .and_then(|d| d.parse::<i64>().ok()).unwrap_or(56).max(56);
+    for day in 1..=duration {
+        day_measurement::enable();
+        let step = Instant::now();
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+        timings.push(step.elapsed().as_millis());
+        phases.push(day_measurement::take_organization());
+        let _ = day_measurement::take();
+        assert_eq!(w.clock.current_day(), day);
+        let (actual, authorized) = w.ledger.cash_conservation();
+        assert_eq!(actual, authorized, "day {day}");
+        if day % 7 == 0 || day == 1 {
+            let mut activity = BTreeMap::new();
+            let (mut charged, mut waiting, mut over_capacity, mut oldest, mut pending) = (0usize,0usize,0usize,0i64,0usize);
+            for row in w.org_registry.iter() {
+                let motions = w.organization_motions(row.id());
+                if !motions.is_empty() {
+                    *activity.entry(format!("{:?}", row.kind())).or_insert(0usize) += 1;
+                }
+                for m in motions.iter().filter(|m| m.stage.binding()) {
+                    pending += 1;
+                    oldest = oldest.max(day - m.decide);
+                }
+                if w.convened(row) {
+                    let view = w.allocation_view(row.id().as_str())?;
+                    charged += view.active;
+                    waiting += view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting).count();
+                    over_capacity += usize::from(view.active > view.capacity);
+                }
+            }
+            println!("day {day}   {:?}   active or historical {:?}   named {}   delta {}   step ms {:?}",
+                w.council_totals(), activity, w.named_people().count(), actual - authorized, timings);
+            println!("day {day}   pending {pending} oldest {oldest}   occupied {charged} waiting {waiting} over capacity {over_capacity}   office/affiliation/council/allocation us {phases:?}");
+            timings.clear();
+            phases.clear();
+        }
+        if day == 28 || day % 90 == 0 {
+            let totals = w.council_totals();
+            let sites = check_sites(&w)?;
+            let saved = serde_json::from_value(w.snapshot())?;
+            drop(w);
+            w = data.restore_native(saved)?;
+            assert_eq!(sites, check_sites(&w)?);
+            assert_eq!(totals, w.council_totals());
+            w.advance_councils()?;
+            assert_eq!(totals, w.council_totals());
+        }
+    }
+    assert!(w.council_totals().completed > 0);
+    assert_eq!(w.council_totals().agreements, 0);
+    assert!(w.named_people().count() <= original);
+    w.validate_councils()?;
+    w.validate_allocations()?;
+    Ok(())
+}

@@ -55,6 +55,28 @@ fn shift(world: &mut InitialWorld, local: &mut BTreeMap<String, LocalInputs>) {
 const FIRM: &str = "firm:amoskeag";
 
 #[test]
+fn allocation_maintenance_retries_only_the_unpaid_target() {
+    use crate::formal_bootstrap::allocation::AllocationChange;
+    let mut world=fixture(&[FIRM]);
+    let org=world.enterprise_opening.industry[FIRM].organization();
+    let mut local=world.local_economic_inputs(&BTreeMap::new());
+    world.apply_player_allocation(&org,AllocationChange::Target("upkeep".into(),Some(Satisfaction::Low))).unwrap();
+    for _ in 0..SERVICE_DAYS {shift(&mut world,&mut local);}
+    let wear=world.enterprises.industry_wear[FIRM];
+    assert_eq!((wear.overdue_lines,wear.repaired_in_cycle),(15,5));
+    let restored:AssetWear=serde_json::from_value(serde_json::to_value(wear).unwrap()).unwrap();
+    assert_eq!(restored.outstanding(Satisfaction::Low),0);
+    assert_eq!(restored.outstanding(Satisfaction::High),10);
+    shift(&mut world,&mut local);
+    assert!(!world.ledger.has_payment_batch(&format!("upkeep:{FIRM}:29")));
+    assert_eq!(world.enterprises.industry_wear[FIRM].overdue_lines,15);
+    world.apply_player_allocation(&org,AllocationChange::Target("upkeep".into(),None)).unwrap();
+    shift(&mut world,&mut local);
+    assert!(world.ledger.has_payment_batch(&format!("upkeep:{FIRM}:30")));
+    assert_eq!(world.enterprises.industry_wear[FIRM].overdue_lines,0);
+}
+
+#[test]
 fn three_continents_buy_complete_kits_after_28_working_days_without_profit_review() {
     let firms = [FIRM, "firm:horrockses", "firm:mitsubishi_goshi"];
     let mut world = fixture(&firms);

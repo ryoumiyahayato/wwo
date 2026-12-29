@@ -286,6 +286,7 @@ impl InitialWorld {
         self.register_civil_org(&org)?;
         self.runtime_organizations.insert(id.clone(), org);
         self.organization_members.labor_unions.insert(id.clone(), union);
+        self.initialize_organization_office(&id);
         Ok(id)
     }
 
@@ -416,6 +417,10 @@ impl InitialWorld {
         union.daily_wage = wage;
         union.last_shift = Some(shift);
         union.roster_carry = carry;
+        if union.dissolved() {
+            let key = crate::formal_bootstrap::market_party::OrgId::new(id)?;
+            self.org_registry.offices.0.remove(&key);
+        }
         Ok(shift)
     }
 

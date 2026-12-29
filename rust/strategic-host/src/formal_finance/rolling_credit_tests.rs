@@ -43,7 +43,7 @@ fn fixture(lines: &[(&str, &str)], minimum_cash: i64) -> InitialWorld {
 
 fn through(world: &mut InitialWorld, end: i64) {
     for day in world.clock.current_day() + 1..=end {
-        world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        world.clock.advance_minutes(crate::formal_clock::MINUTES_PER_DAY).unwrap();
         let mut inputs = world.local_economic_inputs(&BTreeMap::new());
         world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
         let before = world.ledger.cash_conservation();

@@ -212,10 +212,9 @@ impl InitialWorld {
             let record = &self.enterprises.construction.0[&id];
             let economy = record.economy.as_ref().unwrap();
             if self.administration().get(economy.plant.district_id).is_some_and(|s| s.contested) { continue; }
-            let sponsor = self.organization(&record.project.organization).expect("construction sponsor");
-            let Some(actor) = sponsor.principal().filter(|actor| self.org_can_operate(&sponsor.id, actor))
-                .map(str::to_owned) else { continue };
-            self.change_enterprise_construction(&actor, &id, ConstructionPhase::Building, ConstructionPhase::Completed)?;
+            let sponsor = record.project.organization.clone();
+            if !self.organization_operating(&sponsor) { continue; }
+            self.change_organization_construction(&sponsor, &id, ConstructionPhase::Building, ConstructionPhase::Completed)?;
         }
         Ok(())
     }

@@ -368,6 +368,8 @@ impl InitialWorld {
         };
         self.org_can_operate(enterprise, actor) || (actor == enterprise && org.principal().is_none()
             && org.firm.as_ref().is_some_and(|firm| self.enterprise_opening.industry.contains_key(firm))
+            && super::market_party::OrgId::new(enterprise).is_ok_and(|key|
+                self.org_registry.office_control(&key) > 0 && self.org_registry.office_person(&key).is_none())
             && !self.enterprises.equity.contains_key(enterprise)
             && !self.finance.private_credit.sites().any(|s| s.organization == enterprise))
     }
@@ -388,9 +390,16 @@ impl InitialWorld {
         self.organization_members.appointments.iter().filter_map(|id| {
             let org = self.organization(id)?;
             if org.kind == OrganizationKind::Government && self.regime_government(id).is_some() { return None; }
-            let person = org.principal()?;
+            let key = super::market_party::OrgId::new(id).ok()?;
+            let person = if self.org_registry.office_registered(&key) {
+                self.org_registry.office_person(&key)?
+            } else { org.principal()? };
             self.population.unit_for_person(person).map(|_| person)
-        }).chain(self.named_people().filter(|person| self.regime_office_for(person).is_some()))
+        }).chain(self.org_registry.offices.0.iter().filter_map(|(id, office)| {
+            if self.organization_members.appointments.contains(id.as_str()) { return None; }
+            let crate::org_core::Principal::Person(p) = office.effective()? else { return None };
+            self.population.unit_for_person(p).map(|_| p.as_str())
+        })).chain(self.named_people().filter(|person| self.regime_office_for(person).is_some()))
     }
 
     pub(crate) fn referral_members(&self) -> impl Iterator<Item = &str> {
@@ -406,7 +415,11 @@ impl InitialWorld {
 
     pub(crate) fn active_coordinator(&self, id: &str) -> Option<&str> {
         let org = self.organization(id)?;
-        let person = self.appointed_coordinator(id)?;
+        let key = super::market_party::OrgId::new(id).ok()?;
+        let person = if self.org_registry.office_registered(&key) {
+            if self.org_registry.office_control(&key) == 0 || !org.kind.accepts_members() { return None; }
+            self.org_registry.office_person(&key)?
+        } else { self.appointed_coordinator(id)? };
         (self.current_place(person) == Some(&org.place) && self.eligible_for_civil_work(person)
             && self.work.booking(person).is_none()).then_some(person)
     }
@@ -541,44 +554,30 @@ impl InitialWorld {
         Ok(())
     }
 
+    // A place in this set has a real payroll registry and a zero-balance
+    // shop account. Preserve the earlier save key for already visited cities.
+    pub(super) fn register_regional_organizations(&mut self) -> io::Result<()> {
+        let directory = Arc::clone(&self.organization_directory);
+        for place in directory.regional_places() {
+            self.register_arrival_organizations(place)?;
+        }
+        Ok(())
+    }
+
     pub(super) fn register_arrival_organizations(&mut self, place: &str) -> io::Result<()> {
         if self.organization_members.visited_cities.contains(place) { return Ok(()); }
-        let directory = Arc::clone(&self.organization_directory);
+        let directory = &self.organization_directory;
         let Some(shop) = directory.at(place).find(|org| org.is_merchant()) else { return Ok(()) };
-        if self.market_unit_at(place) != Some(&shop.unit) { return Ok(()); }
-        let residents: Vec<_> = directory.at(place).flat_map(|org| org.officer.iter()
-            .chain(org.opening_member.as_ref()).map(move |officer| (org, officer))).collect();
-        let Some(unit) = self.residence_unit_at(place) else { return Ok(()); };
-        if residents.iter().any(|(_, officer)| self.person(&officer.person).is_some()
-                || self.ledger.default_account(&officer.person).is_some()) { return Ok(()); }
-
-        // Stage the claims, character roster and job. Publishing the accounts is the last fallible operation.
-        let birth_year = u16::try_from(self.clock.current_date().year - 30).map_err(io::Error::other)?;
-        let mut population = self.population.clone();
-        let mut identities = self.identities.clone();
-        let mut people = Vec::new();
-        let mut character: Option<super::CharacterOutput> = None;
-        for (_, resident) in &residents {
-            let id = &resident.person;
-            let Some(cohort) = self.materialization_cohort(&population, unit, birth_year, None) else { return Ok(()); };
-            let row = super::RuntimePerson::at(id, resident.name.clone(), place, unit, birth_year, None);
-            identities.insert(id.clone(), row.identity()?);
-            let prior = character.as_ref().unwrap_or(&self.character);
-            character = Some(super::formal_character::register_native_person(&self.player, &identities, id, prior.day, prior)
-                .map_err(io::Error::other)?);
-            population.materialize_person(id, unit, cohort.as_ref(), self.clock.snapshot().total_minutes)?;
-            people.push((id.clone(), row));
+        if self.market_unit_at(place) != Some(&shop.unit) || self.residence_unit_at(place).is_none() {
+            return Ok(());
         }
-        let mut work = Arc::clone(&self.work_opening);
-        Arc::make_mut(&mut work).register_regional(directory.at(place))?;
-        self.ledger.open_merchant_accounts(shop.firm.as_deref().unwrap(), shop.account.as_deref().unwrap(),
-            residents.iter().map(|(_, officer)| officer.person.as_str()))?;
-        self.population = population;
-        self.identities = identities;
-        self.character = character.expect("merchant has a founder");
-        self.runtime_people.extend(people);
-        self.work_opening = work;
-        for (org, resident) in residents { self.organization_members.appoint(org, resident); }
+        let firm = shop.firm.as_deref().ok_or_else(|| invalid("商号缺少经营登记"))?;
+        let account = shop.account.as_deref().ok_or_else(|| invalid("商号缺少结算账户"))?;
+        if self.ledger.default_account(firm).is_some() {
+            return Err(invalid("重复登记地区商号"));
+        }
+        Arc::make_mut(&mut self.work_opening).register_regional(directory.at(place))?;
+        self.ledger.open_merchant_accounts(firm, account, std::iter::empty())?;
         self.organization_members.visited_cities.insert(place.to_owned());
         Ok(())
     }
@@ -614,8 +613,9 @@ impl InitialWorld {
     pub(crate) fn validate_organization_members(&self) -> io::Result<()> {
         self.validate_organization_capital()?;
         for place in &self.organization_members.visited_cities {
-            if self.organization_directory.at(place).any(|org| !self.organization_members.appointments.contains(&org.id)) {
-                return Err(invalid("visited city lacks its founding appointments"));
+            if self.organization_directory.at(place).any(|org| self.organization_members.appointments.contains(&org.id))
+                && self.organization_directory.at(place).any(|org| !self.organization_members.appointments.contains(&org.id)) {
+                return Err(invalid("incomplete legacy appointments in registered city"));
             }
         }
         for id in &self.organization_members.appointments {
@@ -696,7 +696,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn has_partnership(&self, org: &Organization) -> bool {
+    pub(in crate::formal_bootstrap) fn has_partnership(&self, org: &Organization) -> bool {
         self.has_partnership_as(org, &self.player)
     }
 
@@ -726,27 +726,52 @@ impl InitialWorld {
     }
 
     pub(super) fn merchant_operator<'a>(&'a self, org: &'a Organization) -> Option<&'a str> {
-        let present = |person: &&str| self.current_place(person) == Some(org.place.as_str())
+        if !self.counter_open(&org.id) || !self.organization_operating(&org.id) { return None; }
+        let present = |person: &&str| self.population.unit_for_person(person).is_some()
+            && self.current_place(person) == Some(org.place.as_str())
             && self.org_can_operate(&org.id, person);
-        org.principal().filter(present)
+        let key = super::market_party::OrgId::new(&org.id).ok()?;
+        self.org_registry.office_person(&key).filter(present)
             .or_else(|| self.work.merchant_manager(org.firm.as_deref()?).filter(present))
-            .or_else(|| self.named_people().find(present))
+            .or_else(|| org.principal().filter(present))
+            .or_else(|| self.ledger.payment_party(&format!("partnership:{}", org.id), true)
+                .map(|payer| self.estate_owner(payer)).filter(present))
+            // An autonomous order uses the shop's own account. This ID is
+            // never accepted by a command which authenticates a person.
+            .or(Some(org.id.as_str()))
     }
 
     pub(super) fn appoint_merchant_managers(&mut self) -> io::Result<()> {
-        let shops: Vec<_> = self.organizations().filter(|o| o.is_merchant())
+        let shops: Vec<_> = self.organizations().filter(|o| o.is_merchant()
+            && (self.organization_members.appointments.contains(&o.id)
+                || o.firm.as_deref().is_some_and(|f| self.work.merchant_manager(f).is_some())))
             .map(|o| (o.id.clone(), o.firm.clone().unwrap())).collect();
         for (id, firm) in shops {
+            let key = super::market_party::OrgId::new(&id)?;
             let org = self.organization(&id).unwrap();
-            let operator = self.merchant_operator(org).map(str::to_owned);
+            if !self.counter_open(&id) || !self.organization_operating(&id) { continue; }
+            let operator = self.merchant_operator(org).filter(|p| *p != id.as_str()).map(str::to_owned);
             if let Some(current) = self.work.merchant_manager(&firm).map(str::to_owned) {
                 if operator.as_deref() == Some(&current) || self.work.booking(&current).is_some() { continue; }
+                // A change of director alone does not cancel a labour contract.
+                if self.current_place(&current) == Some(&org.place) {
+                    continue;
+                }
+                let contract_only = org.principal() != Some(current.as_str()) && !self.has_partnership_as(org, &current);
                 self.work.release(&current)?;
+                if contract_only {
+                    self.release_organization_officer(&id, &current);
+                }
             }
-            if !self.counter_open(&id) { continue; }
+            let may_hire = !self.appointment_pending(&key) && self.org_registry.live(&key).is_ok_and(|row|
+                row.charter().succession == crate::org_core::Succession::Appointment)
+                && self.org_registry.office(&key).is_none_or(|office|
+                    !self.org_registry.office_override(&key) || office.effective().is_none()
+                        && matches!(&office.predecessor, Some(crate::org_core::Principal::Person(p))
+                            if self.population.known_dead(p)));
             let org = self.organization(&id).unwrap();
             let hire = operator.or_else(|| {
-                if !self.independent_merchant(org) { return None; }
+                if !may_hire || !self.independent_merchant(org) { return None; }
                 let officers: BTreeSet<_> = self.appointed_officers().collect();
                 self.named_people().filter(|&p| p != self.player && !self.work.has_contract(p)
                     && self.current_place(p) == Some(&org.place) && self.eligible_for_civil_work(p)
@@ -756,8 +781,13 @@ impl InitialWorld {
             if let Some(person) = hire.filter(|p| p != &self.player && !self.work.has_contract(p)
                 && self.eligible_for_civil_work(p) && self.ledger.default_account(p).is_some()) {
                 self.work.appoint_manager(&self.work_opening, &firm, &person)?;
+                if may_hire && self.org_registry.office(&key).is_none_or(|office|
+                    office.effective().is_none() || self.org_registry.office_person(&key).is_none()) {
+                    self.record_existing_officer(&id, &person);
+                }
                 if !self.org_can_operate(&id, &person) {
                     self.work.release(&person)?;
+                    self.release_organization_officer(&id, &person);
                 }
             }
         }
@@ -772,7 +802,10 @@ impl InitialWorld {
                 let person = self.work.merchant_manager(org.firm.as_deref()?)?;
                 let job = self.work.contract(&self.work_opening, person)?;
                 let payer = self.ledger.default_account(&job.employer)?;
-                (self.merchant_operator(org) == Some(person) && self.eligible_for_civil_work(person)
+                // The payroll contract survives a transfer of signing rights.
+                // Booking a shift does not grant the employee an operating mandate.
+                (self.organization_operating(&org.id) && self.current_place(person) == Some(&org.place)
+                    && self.eligible_for_civil_work(person)
                     && !self.character_action_busy(person)
                     && u64::try_from(payer.available - job.hours * job.wage_per_hour)
                         .is_ok_and(|remaining| remaining >= wage_arrears.get(payer.account_id).copied().unwrap_or_default())
@@ -791,7 +824,7 @@ impl InitialWorld {
             && self.ledger.payment_minute(&subscription).is_none() && self.ledger.partnership(&subscription).is_none()
     }
 
-    fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
+    pub(super) fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
         if let Some(chapter) = self.civic_chapter(&org.id) {
             return chapter.role(person);
@@ -802,7 +835,7 @@ impl InitialWorld {
         if let Some(chamber) = self.chamber(&org.id) {
             return chamber.representative_role(self, person);
         }
-        if self.civic_leader(&org.id) == Some(person) {
+        if self.registered_civic_leader(&org.id) == Some(person) {
             return Some(OrganizationRole::Coordinator);
         }
         if org.kind == OrganizationKind::Government && self.regime_government(&org.id).is_some() {
@@ -814,12 +847,9 @@ impl InitialWorld {
                 // Pass on operating authority, not the parent's fund balance,
                 // personal share ownership or a right to liquidate its assets.
                 let Ok(key) = super::market_party::OrgId::new(parent.as_str()) else { return false };
-                let Some(company) = self.organization(&parent) else { return false };
-                let appointed = self.enterprises.equity.get(&parent).map_or_else(
-                    || self.civic_leader(&parent) == Some(person) || company.principal().is_some_and(|p| self.estate_owner(p) == person),
-                    |e| e.manager == person);
-                appointed && self.org_registry.can_act_for(
-                    crate::org_core::Actor::Mandate(crate::org_core::OperatingMandate { person, organization: &key }),
+                if !self.branch_commanded_by(&org.id, &parent) { return false; }
+                self.org_registry.office_held_by(&key, person) && self.org_registry.can_act_for(
+                    crate::org_core::Actor::Person(person),
                     &key, crate::org_core::OrgAction::Operate,
                 ).is_ok_and(|decision| decision == crate::org_core::PermissionDecision::Allowed)
             }) { return Some(OrganizationRole::Manager); }
@@ -828,7 +858,7 @@ impl InitialWorld {
         // A commissioned branch is owned by its sponsoring enterprise. Its
         // manager need not move residence or acquire a fictitious local office.
         if !self.enterprises.equity.contains_key(&org.id) && self.enterprises.construction.sponsor(&org.id)
-            .is_some_and(|sponsor| self.org_can_operate(sponsor, person)) {
+            .is_some_and(|sponsor| self.branch_commanded_by(&org.id, sponsor) && self.org_can_operate(sponsor, person)) {
             return Some(OrganizationRole::Manager);
         }
         if let Some(officer) = org.officer.as_ref().filter(|o| (o.person == person
@@ -866,7 +896,7 @@ impl InitialWorld {
         }
         self.organization(id).into_iter().flat_map(|org| {
             self.named_people().filter_map(move |person| {
-                let role = self.organization_role(org, person)?;
+                let role = self.effective_organization_role(&org.id, person)?;
                 Some(OrganizationMember { person, role, title: org.title(person, role) })
             })
         }).collect()
@@ -876,7 +906,45 @@ impl InitialWorld {
         if self.regime_government(id).is_some() {
             return self.serves_government(id, &self.player).then_some(OrganizationRole::Officeholder);
         }
-        self.organization_role(self.organization(id)?, &self.player)
+        self.effective_organization_role(id, &self.player)
+    }
+
+    fn branch_commanded_by(&self, id: &str, parent: &str) -> bool {
+        use crate::org_core::SuperiorRight;
+        self.organization_operating(parent)
+            && super::market_party::OrgId::new(id).ok().and_then(|key| self.org_registry.live(&key).ok())
+            .is_some_and(|row| row.parent().is_some_and(|p| p.as_str() == parent)
+                && row.can_direct(SuperiorRight::Command))
+    }
+
+    pub(super) fn effective_organization_role(&self, id: &str, person: &str) -> Option<OrganizationRole> {
+        self.population.unit_for_person(person)?;
+        let key = super::market_party::OrgId::new(id).ok()?;
+        let org = self.organization(id);
+        let role = org.and_then(|org| self.organization_role(org, person));
+        if let Some(chamber) = self.chamber(id) {
+            if let Some(crate::org_core::Principal::Organization(firm)) = self.org_registry.office(&key)
+                .and_then(crate::org_core::Office::effective) {
+                if chamber.members().any(|m| m == firm.as_str())
+                    && self.org_registry.office_held_by(firm, person)
+                    && self.org_can_operate(firm.as_str(), person) {
+                    return Some(OrganizationRole::Coordinator);
+                }
+                return role.map(|_| OrganizationRole::Member);
+            }
+        }
+        if !self.org_registry.office_override(&key) { return role; }
+        if self.org_registry.office_held_by(&key, person) {
+            return Some(match org.map(|o| o.kind) {
+                Some(OrganizationKind::Enterprise) => OrganizationRole::Manager,
+                Some(kind) if kind.accepts_members() => OrganizationRole::Coordinator,
+                _ => OrganizationRole::Officeholder,
+            });
+        }
+        match role {
+            Some(OrganizationRole::Manager | OrganizationRole::Coordinator) => Some(OrganizationRole::Member),
+            other => other,
+        }
     }
 
     pub fn org_can_operate(&self, id: &str, person: &str) -> bool {
@@ -892,15 +960,44 @@ impl InitialWorld {
     }
 
     pub(crate) fn org_can_act(&self, id: &str, person: &str, action: crate::org_core::OrgAction) -> bool {
-        use crate::org_core::{Actor, OperatingMandate, PermissionDecision};
+        if self.removed_factory(id) { return false; }
+        use crate::org_core::{Actor, OperatingMandate, OrgAction, PermissionDecision, Principal};
         if self.population.unit_for_person(person).is_none()
             || self.finance.private_credit.sites().any(|s| s.organization == id
                 && s.status != super::finance::private_credit::EnterpriseStatus::Operating)
         { return false; }
         let Some(org) = self.organization(id) else { return false };
         let Ok(key) = super::market_party::OrgId::new(id) else { return false };
-        let delegated = self.organization_role(org, person).is_some_and(|role| matches!(role,
-            OrganizationRole::Owner | OrganizationRole::Manager | OrganizationRole::Officeholder));
+        if id.starts_with("organization:historical_") { return false; }
+        let registered = self.org_registry.office_registered(&key);
+        let actual = self.org_registry.office_held_by(&key, person);
+        if registered && self.org_registry.office_control(&key) == 0 { return false; }
+        let routine = matches!(action, OrgAction::Operate | OrgAction::ManageStandingRoute);
+        if !routine && self.org_registry.office_is_acting(&key) { return false; }
+        // A verified shop contract authorizes counter and shipping work only.
+        // The employee cannot borrow, dispose of assets or appoint a successor.
+        let delegated = !actual && if let Some(Principal::Organization(parent)) =
+            self.org_registry.office(&key).and_then(|office| office.effective()) {
+            routine && self.branch_commanded_by(id, parent.as_str())
+                && self.org_registry.office_held_by(parent, person)
+                && self.org_registry.office_control(parent) > 0
+        } else if self.org_registry.office_override(&key) {
+            false
+        } else if !registered {
+            self.organization_role(org, person).is_some_and(|role| matches!(role,
+                OrganizationRole::Owner | OrganizationRole::Manager) || role == OrganizationRole::Officeholder
+                && self.government_cabinet(id).is_some_and(|c| c.leader.as_deref() == Some(person)))
+        } else {
+            routine && (
+                self.independent_merchant(org)
+                    && self.ledger.payment_minute(&format!("partnership:{id}")).is_none()
+                    && org.firm.as_deref().and_then(|f| self.work.merchant_manager(f)) == Some(person)
+                || self.org_registry.live(&key).ok().and_then(|row| row.parent()).is_some_and(|parent|
+                    self.branch_commanded_by(id, parent.as_str()) && self.org_registry.office_held_by(parent, person)
+                        && self.org_registry.office_control(parent) > 0
+                        && self.organization_role(org, person) == Some(OrganizationRole::Manager))
+            )
+        };
         let actor = if delegated {
             Actor::Mandate(OperatingMandate { person, organization: &key })
         } else if person == self.player {
@@ -914,7 +1011,7 @@ impl InitialWorld {
     pub(super) fn apply_organization_profile(&self, profile: &mut wwo_character_core::PersonView) {
         for org in self.organizations() {
             if org.kind == OrganizationKind::Government && self.regime_government(&org.id).is_some() { continue; }
-            let Some(role) = self.organization_role(org, &profile.id) else { continue };
+            let Some(role) = self.effective_organization_role(&org.id, &profile.id) else { continue };
             // Compatibility IDs and the registered government describe one historical office.
             if role == OrganizationRole::Officeholder && opening_office_for(&profile.id).is_some_and(|office| office.organization != org.id) { continue; }
             let label = format!("{} · {}", org.name, org.title(&profile.id, role));
@@ -953,23 +1050,37 @@ impl InitialWorld {
         self.labor_union(id).is_none() && self.chamber(id).is_none() && self.civic_chapter(id).is_none()
             && org.kind.accepts_members() && self.organization_role(org, &self.player).is_none()
             && self.organization_is_local(org)
-            && (org.kind.is_civic() || self.active_coordinator(id).is_some())
+            && (org.kind.is_civic() || self.active_coordinator(id).is_some()
+                || self.organization_members.visited_cities.contains(&org.place))
             && self.civic_organization(id).is_none_or(|c| c.legality != CivicLegality::Underground)
             && self.player_alive() && self.person_age_years(&self.player).is_ok_and(|age| age >= 18)
     }
 
     pub fn join_local_association(&mut self, id: &str) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
         if !self.can_join_local_association(id) { return Err(invalid("须由成年居民在组织所在地登记，且尚未加入该组织。")); }
         self.organization_members.volunteers.entry(id.into()).or_default().insert(self.player.clone());
         Ok(())
     }
 
     pub fn leave_local_association(&mut self, id: &str) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        let key = super::market_party::OrgId::new(id)?;
+        if self.participation(&key, &self.player).pledged_until > self.clock.current_day() {
+            return Err(invalid("支持承诺尚未到期"));
+        }
         if !self.player_alive() { return Err(invalid("人物已故。")); }
-        if self.civic_chapter(id).is_some() { return self.leave_civic_chapter(id, &self.player.clone()); }
+        if self.civic_chapter(id).is_some() {
+            self.leave_civic_chapter(id, &self.player.clone())?;
+            self.leave_organization_factions(id, &self.player.clone());
+            self.release_organization_officer(id, &self.player.clone());
+            return Ok(());
+        }
         let volunteers = self.organization_members.volunteers.get_mut(id).ok_or_else(|| invalid("未登记为该会会员。"))?;
         if !volunteers.remove(&self.player) { return Err(invalid("未登记为该会会员。")); }
         if volunteers.is_empty() { self.organization_members.volunteers.remove(id); }
+        self.leave_organization_factions(id, &self.player.clone());
+        self.release_organization_officer(id, &self.player.clone());
         Ok(())
     }
 
@@ -978,26 +1089,46 @@ impl InitialWorld {
     pub fn organization_partnership_offer(&self, id: &str) -> Option<i64> {
         let org = self.organization(id)?;
         let terms = org.terms?;
+        let row = self.org_registry.reporting_row(id)?;
+        let key = row.id();
+        // The first subscription carries an operating appointment. Neither a
+        // caretaker nor a stale founder can sign over a contested office.
+        if !org.is_merchant() || self.proprietor(row).is_some() || self.enterprise_equity(id).is_some()
+            || row.status() != crate::org_core::Status::Active
+            || row.charter().power != crate::org_core::Power::Capital
+            || row.charter().succession != crate::org_core::Succession::Appointment
+            || self.appointment_pending(key) || self.org_registry.office_is_acting(key)
+            || self.org_registry.office_control(key) == 0
+            || row.can_direct(crate::org_core::SuperiorRight::Personnel) {
+            return None;
+        }
         let investment = terms.hours * terms.wage_per_hour;
         let firm = org.firm.as_deref()?;
         (self.player_current_place() == Some(&org.place) && self.eligible_for_civil_work(&self.player)
             && self.person_age_years(&self.player).is_ok_and(|age| age >= 18) && !self.has_committed_player_day()
             && !self.work.has_contract(&self.player)
             && !self.organizations().any(|other| self.has_partnership(other))
-            && self.organization_members.appointments.contains(id)
-            && self.current_place(org.principal()?) == Some(&org.place)
-            && self.eligible_for_civil_work(org.principal()?)
+            && (self.organization_members.appointments.contains(id)
+                && self.org_registry.office_held_by(key, org.principal()?)
+                && self.current_place(org.principal()?) == Some(&org.place)
+                && self.eligible_for_civil_work(org.principal()?)
+                || self.organization_members.visited_cities.contains(&org.place)
+                    && !self.organization_members.appointments.contains(id)
+                    && self.org_registry.office_holder(key)
+                        .is_some_and(|p| matches!(p, crate::org_core::Principal::Faction(_))))
             && self.ledger.default_account(&self.player)?.available >= investment
             && self.ledger.default_account(firm)?.cash == 0
             && !self.ledger.ever_received(firm)).then_some(investment)
     }
 
     pub fn accept_organization_partnership(&mut self, id: &str) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
         let amount = self.organization_partnership_offer(id).ok_or_else(|| invalid("当前不能签署当地商号的出资合伙约定。"))?;
         let from = self.ledger.default_account(&self.player).unwrap().account_id.to_owned();
         let to = self.organization(id).unwrap().account.clone().unwrap();
         self.ledger.transfer(&format!("partnership:{id}"), &from, &to, amount,
                              self.clock.snapshot().total_minutes, "equity_issue", id)?;
+        self.record_capital_appointment(id, &self.player.clone());
         if let Some(firm) = self.organization(id).and_then(|org| org.firm.clone()) { self.enterprises.stopped.remove(&firm); }
         Ok(())
     }
@@ -1227,7 +1358,7 @@ mod tests {
     }
 
     #[test]
-    fn merchant_registration_follows_an_actual_arrival_and_survives_a_slot() {
+    fn merchant_registration_precedes_arrival_without_creating_staff_and_survives_a_slot() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("country_fra").unwrap();
         let route = "rail_paris_rouen";
@@ -1241,23 +1372,29 @@ mod tests {
         let named = world.named_people().count();
         let duration = i64::from(world.transport().segment(route).unwrap().profile.travel_minutes);
         world.travel_player(route, place).unwrap();
-        assert!(world.organization(shop).is_none());
-        assert!(world.work_opening.job(job).is_none());
-        assert!(world.ledger.default_account(firm).is_none());
+        assert!(world.organization(shop).is_some());
+        assert!(world.work_opening.job(job).is_some());
+        assert_eq!(world.ledger.default_account(firm).unwrap().cash, 0);
         let underway = world.snapshot();
         let mut world = bootstrap.restore_native(serde_json::from_value(underway).unwrap()).unwrap();
         world.advance_migrated_domains(duration, &BTreeMap::new()).unwrap();
         assert_eq!(world.player_current_place(), Some(place));
         assert_eq!(world.organization(shop).unwrap().unit, "country_fra");
         assert_eq!(world.work_opening.job(job).unwrap().place, place);
-        assert_eq!(world.organization_members("organization:opening_rouen_association").len(), 2);
+        assert!(world.organization_members("organization:opening_rouen_association").is_empty());
         assert_eq!(world.ledger.default_account(firm).unwrap().cash, 0);
         assert_eq!(world.population.totals()["country_fra"], national);
-        assert_eq!(world.population.background(&pool), Some(background - 3));
-        assert_eq!(world.named_people().count(), named + 3);
-        assert!(world.organization("organization:opening_lyon_merchant").is_none());
-        let capital = world.organization_partnership_offer(shop).unwrap();
+        assert_eq!(world.population.background(&pool), Some(background));
+        assert_eq!(world.named_people().count(), named);
+        assert!(world.organization("organization:opening_lyon_merchant").is_some());
+        let capital = world.organization_partnership_offer(shop).expect("group may admit the first capital subscriber");
+        let before = world.balance().unwrap().cash;
         world.accept_organization_partnership(shop).unwrap();
+        assert_eq!(world.balance().unwrap().cash, before-capital);
+        assert!(world.accept_organization_partnership(shop).is_err());
+        let key = super::super::market_party::OrgId::new(shop).unwrap();
+        assert_eq!(world.constituency(&key,crate::org_core::Power::Capital),
+            vec![(crate::org_core::Principal::Person(world.player.clone()),10_000)]);
         let saved = world.snapshot();
         let mut restored = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
         assert!(restored.snapshot() == saved);
@@ -1266,8 +1403,8 @@ mod tests {
         restored.advance_migrated_domains(duration, &BTreeMap::new()).unwrap();
         restored.travel_player(route, place).unwrap();
         restored.advance_migrated_domains(duration, &BTreeMap::new()).unwrap();
-        assert_eq!(restored.named_people().count(), named + 3);
-        assert_eq!(restored.population.background(&pool), Some(background - 3));
+        assert_eq!(restored.named_people().count(), named);
+        assert_eq!(restored.population.background(&pool), Some(background));
 
         let mut other = bootstrap.create("german_empire").unwrap();
         let traveler = "person:formal_generated_country_fra_0001";
@@ -1401,6 +1538,13 @@ impl Organization {
 impl InitialWorld {
     pub(super) fn organization_has_member(&self, id: &str, actor: &str) -> bool {
         self.organization(id).is_some_and(|org| self.organization_role(org, actor).is_some())
+    }
+    pub(super) fn volunteer_count(&self, id: &str) -> u64 {
+        self.organization_members.volunteers.get(id).map_or(0, |s| s.len() as u64)
+    }
+    pub fn can_leave_association(&self, id: &str) -> bool {
+        self.organization_members.volunteers.get(id).is_some_and(|s| s.contains(&self.player))
+            || self.civic_chapter(id).is_some_and(|c| c.members.contains(&self.player))
     }
     pub(super) fn admit_character_member(&mut self, id: &str, actor: &str) {
         self.organization_members.volunteers.entry(id.into()).or_default().insert(actor.into());

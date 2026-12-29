@@ -123,6 +123,51 @@ impl RationLot {
 }
 
 impl InitialWorld {
+    fn staple_offers(&self,id:&str,sources:&[(String,String,bool)])
+        -> Vec<(i64,usize,&'static str,i64,i64)> {
+        let mut offers = Vec::new();
+        for (rank,(unit,center,_)) in sources.iter().enumerate() {
+            for good in STAPLES {
+                let Some(stock) = self.macro_economy.local_good(center,good) else {continue};
+                if !stock.inventory.is_finite() || stock.inventory < 0.001 {continue;}
+                let Some(price) = self.army_supply_price(id,unit,center,good) else {continue};
+                let available = (stock.inventory * 1000.).floor().min(MAX_AMOUNT as f64) as i64;
+                offers.push((stock.price_ticks_at(price),rank,good,available,price));
+            }
+        }
+        offers.sort_unstable();
+        offers
+    }
+
+    pub(super) fn planned_land_rations(&mut self,id:&str) -> io::Result<(u64,i64,i64,i64)> {
+        let army = &self.armies.units[id];
+        let personnel = army.strength.checked_add(army.condition.wounded)
+            .ok_or_else(||invalid("army ration headcount overflow"))?;
+        let full = i64::try_from(i128::from(personnel)*i128::from(self.staple_weight_target()))
+            .ok().filter(|n|(1..=MAX_AMOUNT).contains(n)).ok_or_else(||invalid("口粮需求超限。"))?;
+        let key = "preserved_food";
+        let target = if self.org_registry.allocation.stopped(id,key) {0}
+            else {self.org_registry.allocation.target(id,key).limit(full)};
+        let landed = self.take_army_allocation(id,key,target);
+        let delayed = self.in_transit_army_milli(id,key).min(target-landed);
+        let (local,dispatched) = self.supply_from_military_depot(id,key,target-landed-delayed)?;
+        Ok((personnel,landed+local,target-delayed-dispatched,target))
+    }
+
+    pub(super) fn price_land_rations(&self,id:&str,sources:&[(String,String,bool)],mut short:i64) -> (i64,i64) {
+        let mut cost = 0i64;
+        let mut marginal=0;
+        for (ticks,_,_,available,_) in self.staple_offers(id,sources) {
+            if short<=0 { break; }
+            let n = short.min(available);
+            marginal=ticks;
+            cost = cost.saturating_add(precise_expense(n as u64,ticks as u64).min(MAX_AMOUNT as u64) as i64);
+            short -= n;
+        }
+        let unmet=precise_expense(short.max(0) as u64,marginal as u64).min(MAX_AMOUNT as u64) as i64;
+        (cost.min(MAX_AMOUNT),cost.saturating_add(unmet).min(MAX_AMOUNT))
+    }
+
     /// Same reachable stock centres as the existing land supply chain. The
     /// scenario's staple weight per person is in milli-tonnes (kilograms).
     /// Wounded still draw food; captured and released personnel do not.
@@ -132,27 +177,25 @@ impl InitialWorld {
         sources: &[(String, String, bool)],
         payer: &str,
     ) -> io::Result<RationIssue> {
-        let army = &self.armies.units[id];
-        let personnel = army
-            .strength
-            .checked_add(army.condition.wounded)
-            .ok_or_else(|| invalid("army ration headcount overflow"))?;
-        let owner = army.government.clone();
-        let requirement=i64::try_from(i128::from(personnel)*i128::from(self.staple_weight_target()))
-            .ok().filter(|n|(1..=MAX_AMOUNT).contains(n)).ok_or_else(||invalid("口粮需求超限。"))?;
-        let landed=self.take_army_allocation(id,"preserved_food",requirement);
-        // A forward store can issue immediately; a distant store only issues
-        // after its addressed, paid, capacity-reserved freight actually arrives.
-        let (local,_) = self.supply_from_military_depot(id,"preserved_food",requirement-landed)?;
-        self.purchase_staple_balance(id,sources,payer,owner,personnel,landed+local)
+        let plan = self.planned_land_rations(id)?;
+        self.settle_land_rations(id,sources,payer,plan,None)
+    }
+
+    pub(super) fn settle_land_rations(&mut self,id:&str,sources:&[(String,String,bool)],payer:&str,
+        (personnel,received,limit,target):(u64,i64,i64,i64),grant:Option<i64>) -> io::Result<RationIssue> {
+        let owner = self.armies.units[id].government.clone();
+        let issue = self.purchase_staple_balance(id,sources,payer,owner,personnel,received,limit,grant)?;
+        if target>0 { self.org_registry.allocation.observe(id,"preserved_food",self.clock.current_day(),
+            target,issue.issued_milli(),"千分单位"); }
+        Ok(issue)
     }
 
     pub(super) fn purchase_staple_issue(&mut self, id: &str, sources: &[(String, String, bool)],
         payer: &str, owner: String, personnel: u64) -> io::Result<RationIssue> {
-        self.purchase_staple_balance(id,sources,payer,owner,personnel,0)
+        self.purchase_staple_balance(id,sources,payer,owner,personnel,0,MAX_AMOUNT,None)
     }
     fn purchase_staple_balance(&mut self,id:&str,sources:&[(String,String,bool)],payer:&str,
-        owner:String,personnel:u64,depot_food_milli:i64)->io::Result<RationIssue>{
+        owner:String,personnel:u64,depot_food_milli:i64,limit:i64,grant:Option<i64>)->io::Result<RationIssue>{
         let required_milli =
             i64::try_from(i128::from(personnel) * i128::from(self.staple_weight_target()))
                 .ok()
@@ -170,34 +213,21 @@ impl InitialWorld {
         }
         let minute = self.clock.snapshot().total_minutes;
         let day = self.clock.current_day();
-        let mut remaining = required_milli-depot_food_milli;
+        let mut remaining = required_milli.min(limit)-depot_food_milli;
         // A poor treasury can buy a partial issue. Compare only reachable,
         // stocked staples at their actual local prices, with route order as tie-breaker.
-        let mut offers = Vec::new();
-        for (rank, (unit, center, _)) in sources.iter().enumerate() {
-            for good in STAPLES {
-                let Some(stock) = self.macro_economy.local_good(center, good) else {
-                    continue;
-                };
-                if !stock.inventory.is_finite() || stock.inventory < 0.001 {
-                    continue;
-                }
-                let Some(price) = self.army_supply_price(id, unit, center, good) else { continue };
-                let ticks = stock.price_ticks_at(price);
-                let available = (stock.inventory * 1000.).floor().min(MAX_AMOUNT as f64) as i64;
-                offers.push((ticks, rank, good, available, price));
-            }
-        }
-        offers.sort_unstable();
-        for (ticks, rank, good, available, price) in offers {
+        for (ticks, rank, good, available, price) in self.staple_offers(id,sources) {
             if remaining == 0 {
                 break;
             }
             let (unit, center, _) = &sources[rank];
             let bill = (remaining.min(available) as u128 * ticks as u128)
                 .div_ceil(1000 * PRICE_SCALE as u128).min(MAX_AMOUNT as u128) as i64;
-            let cash = self.field_purchase_cash(&issue.payer, unit, bill,
-                &format!("rations:{id}:{day}:{rank}:{good}"))?;
+            let cash = match grant {
+                Some(cap) => (cap-issue.spending()).max(0),
+                None => self.field_purchase_cash(&issue.payer, unit, bill,
+                    &format!("rations:{id}:{day}:{rank}:{good}"))?,
+            };
             if cash < bill && self.active_opponent(&issue.payer).is_some() {
                 self.armies.war.countries.entry(issue.payer.clone()).or_default().fiscal_pressure = true;
             }

@@ -70,6 +70,13 @@ pub(in crate::formal_bootstrap) struct ArsenalOffer {
 pub(super) struct Muster { modern:i64, old:i64, national:i64 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn available_local_arsenal(&self,owner:&str,good:&str)->i64 {
+        let kind=match good {"small_arms"=>Lot::Rifle,"ammunition"=>Lot::Rounds,"machinery"=>Lot::Field,_=>return 0};
+        self.armies.local_arsenals.get(owner).into_iter().flatten()
+            .filter(|(d,_)| self.supply_controller(**d)==Some(owner))
+            .fold(0i64,|sum,(_,stock)|sum.saturating_add(stock.total(kind)))
+    }
+
     // Landed foreign stores keep their actual district rather than teleporting to the capital.
     pub(super) fn room_for_foreign_arms(&self, owner:&str, d:AdminId, good:&str, n:i64)->bool {
         let kind=match good { "small_arms"=>Lot::Older, "ammunition"=>Lot::Rounds, _=>return false };
@@ -137,42 +144,92 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn receive_arsenal_batches(&mut self, day:i64, minute:i64, offers:Vec<ArsenalOffer>) -> io::Result<()> {
-        for ArsenalOffer{owner,unit,district,firm,center,kind,produced,opening} in offers {
+        use crate::formal_bootstrap::allocation::Claim;
+        let mut requests=BTreeMap::<String,BTreeMap<&str,(i64,i64,i64)>>::new();
+        let mut invoices=Vec::new();
+        for order in offers {
+            let ArsenalOffer{owner,unit,district,firm,center,kind,produced,opening}=&order;
+            let (district,kind,produced,opening)=(*district,*kind,*produced,*opening);
             let g = kind.good();
             let reference = format!("arsenal:{day}:{firm}:{g}");
-            if self.ledger.payment(&reference).is_some() {continue}
-            let lots = self.armies.local_arsenals.get(&owner).and_then(|r|r.get(&district)).copied().unwrap_or_default();
+            if self.ledger.payment(&reference).is_some() || self.supply_controller(district)!=Some(owner.as_str())
+                || self.org_registry.allocation.stopped(owner,g) {continue}
+            let (gap,quoted,cost)=requests.entry(owner.clone()).or_default().entry(g).or_insert_with(||{
+                let room=self.public_store_target(owner,"",g).saturating_sub(self.public_stores(owner,g))
+                    .saturating_sub(self.arms_inbound(owner,g)).max(0);
+                (room,0,0)
+            });
+            let lots = self.armies.local_arsenals.get(owner).and_then(|r|r.get(&district)).copied().unwrap_or_default();
             // At most a week's current local production held as working reserve.
-            let goal = produced.saturating_mul(7).min(MAX_AMOUNT);
+            let goal = self.org_registry.allocation.target(owner,g).limit(produced.saturating_mul(7).min(MAX_AMOUNT));
             let in_kind=match kind {Lot::Older=>lots.old,Lot::Rifle=>lots.rifles,Lot::Field=>lots.field_sets,Lot::Rounds=>lots.rounds};
-            let need=(goal-in_kind).max(0).min(produced).min(MAX_AMOUNT-lots.total(kind));
+            let need=(goal-in_kind).max(0).min(produced).min(MAX_AMOUNT-lots.total(kind)).min(*gap-*quoted);
             if need == 0 {continue}
-            let Some(stock) = self.macro_economy.local_good(&center,g) else {continue};
-            let Some(cash) = self.ledger.default_account(&owner).map(|r|r.available) else {continue};
-            let Some(price)=self.army_supply_price(&firm,&unit,&center,g) else {continue};
-            if price<=0 || cash<=0 {continue}
+            let Some(stock) = self.macro_economy.local_good(center,g) else {continue};
+            let Some(price)=self.army_supply_price(firm,unit,center,g) else {continue};
+            if price<=0 {continue}
             let ticks = stock.ask_ticks_at(price);
             if ticks<=0 {continue}
-            let affordable = (i128::from(cash)*1000*i128::from(PRICE_SCALE)/i128::from(ticks))
-                .min(i128::from(MAX_AMOUNT)) as i64;
             // Only the part that cannot be opening stock or another producer's
             // new output is eligible. Otherwise retain the ordinary untyped stock.
             let other=(stock.produced-produced as f64/1000.).max(0.);
             let proven=((stock.inventory-opening-other)*1000.).floor() as i64;
-            let aggregate=self.macro_economy.markets()[&unit].commodities.get(g)
+            let aggregate=self.macro_economy.markets()[unit].commodities.get(g)
                 .map_or(0,|s|(s.inventory*1000.).floor() as i64);
-            let q = need.min(affordable).min(proven).min(aggregate).min((stock.inventory*1000.).floor() as i64);
+            let q = need.min(proven).min(aggregate).min((stock.inventory*1000.).floor() as i64);
             if q<=0 {continue}
-            let quote=self.macro_economy.retail_quote(&unit,&center,g,q,price)?;
-            if quote.amount_centimes<=0 || quote.amount_centimes>cash {continue}
+            let Ok(quote)=self.macro_economy.retail_quote(unit,center,g,q,price) else {continue};
+            *cost=cost.saturating_add(quote.amount_centimes);
+            *quoted+=q;
+            invoices.push((order,reference,q,ticks,price));
+        }
+        // A single claim for each commodity, even if several factories
+        // completed the same pattern. Only confirmed deliveries reduce it.
+        let mut grants=BTreeMap::new();
+        for (owner,items) in &requests {
+            let cash=self.ledger.default_account(owner).map_or(0,|a|a.available);
+            let claims=items.iter().map(|(&g,&(gap,n,cost))|{
+                let need=(i128::from(cost)*i128::from(gap)/i128::from(n.max(1))).min(i128::from(MAX_AMOUNT));
+                Claim::new(g,need as i64).offered(cost)
+            }).collect::<Vec<_>>();
+            let amounts=self.org_registry.allocation.split(owner,cash,&claims);
+            grants.insert(owner.as_str(),items.keys().copied().zip(amounts).collect::<BTreeMap<_,_>>());
+        }
+        let mut received=BTreeMap::<(String,&str),i64>::new();
+        for (order,reference,q,ticks,price) in invoices {
+            let ArsenalOffer{owner,unit,district,firm,center,kind,produced,opening}=order;
+            let g=kind.good();
+            let cash=grants.get_mut(owner.as_str()).unwrap().get_mut(g).unwrap();
+            let affordable=(i128::from(*cash)*1000*i128::from(PRICE_SCALE)/i128::from(ticks))
+                .min(i128::from(MAX_AMOUNT)) as i64;
+            let Some(stock)=self.macro_economy.local_good(&center,g) else {continue};
+            let other=(stock.produced-produced as f64/1000.).max(0.);
+            let proven=((stock.inventory-opening-other)*1000.).floor() as i64;
+            let lots=self.armies.local_arsenals.get(&owner).and_then(|r|r.get(&district)).copied().unwrap_or_default();
+            let goal=self.org_registry.allocation.target(&owner,g).limit(produced.saturating_mul(7).min(MAX_AMOUNT));
+            let in_kind=match kind {Lot::Older=>lots.old,Lot::Rifle=>lots.rifles,Lot::Field=>lots.field_sets,Lot::Rounds=>lots.rounds};
+            let q=q.min(affordable).min(proven).min(goal-in_kind).min(MAX_AMOUNT-lots.total(kind));
+            if q<=0 {continue}
+            let Ok(quote)=self.macro_economy.retail_quote(&unit,&center,g,q,price) else {continue};
+            if quote.amount_centimes<=0 || quote.amount_centimes>*cash {continue}
             let payer=self.ledger.treasury_account(&owner)?;
             let market=self.macro_economy.markets()[&unit].id.clone();
             self.ledger.ensure_market_seller(&market)?;
             let seller=format!("account:market_receipts:{market}");
             let ledger=&mut self.ledger;
-            self.macro_economy.sell_existing_stock(&unit,&market,quote,price,|amount|
+            let (paid,())=self.macro_economy.sell_existing_stock(&unit,&market,quote,price,|amount|
                 ledger.transfer(&reference,&payer,&seller,amount,minute,"purchase",&firm))?;
+            *cash-=paid;
+            *received.entry((owner.clone(),g)).or_default()+=q;
             *self.armies.local_arsenals.entry(owner).or_default().entry(district).or_default().channel(kind)+=q;
+        }
+        for (owner,items) in requests {
+            for (g,(gap,_,_)) in items {
+                if gap<=0 {continue;}
+                let n=received.remove(&(owner.clone(),g)).unwrap_or(0);
+                let physical_gap=gap.saturating_add(self.arms_inbound(&owner,g));
+                self.org_registry.allocation.observe(&owner,g,day,physical_gap,n,"千分单位");
+            }
         }
         Ok(())
     }
@@ -182,19 +239,25 @@ impl InitialWorld {
     pub(super) fn rearm_present_unit(&mut self,id:&str) {
         let a=&self.armies.units[id];
         let Some(d)=self.deployed_district(a) else {return};
-        if a.destination.is_some() || self.administration().get(d).is_none_or(|r| r.contested
+        if !self.army_supplied_by_home(a) || self.supply_controller(d) != Some(a.government.as_str())
+            || a.destination.is_some() || self.administration().get(d).is_none_or(|r| r.contested
             || r.controlling_government_org_id.as_deref()!=Some(a.government.as_str())) {return}
         let owner=a.government.clone();
         let targets=a.equipment_targets();
         let c=a.effective_composition();
+        let outstanding=|good:&str|self.in_transit_army_milli(id,good)
+            .saturating_add(self.unissued_army_freight_milli(id,good));
+        let reserved=[outstanding("small_arms"),outstanding("machinery")];
         let Some(s)=self.armies.local_arsenals.get_mut(&owner).and_then(|rows|rows.get_mut(&d)) else {return};
         let a=self.armies.units.get_mut(id).unwrap();
         // Exchange older pieces at this very warehouse. Tagged quantities
         // are subsets of carried physical stores, not second inventories.
-        for (good,target,modern,old,tag) in [
+        for ((good,target,modern,old,tag),reserved) in [
             ("small_arms",targets.get("small_arms").copied().unwrap_or(0),&mut s.rifles,&mut s.old,&mut a.ordnance.pattern_issue.rifles),
             ("machinery",i64::try_from(c.artillery).unwrap_or(i64::MAX).saturating_mul(2),&mut s.field_sets,&mut s.old_machinery,&mut a.ordnance.pattern_issue.field_sets),
-        ] {
+        ].into_iter().zip(reserved) {
+            if self.org_registry.allocation.stopped(id,good) {continue}
+            let target=self.org_registry.allocation.target(id,good).limit(target).saturating_sub(reserved);
             if target<=*tag || *modern==0 {continue}
             let have=a.ordnance.equipment_milli.entry(good.into()).or_default();
             let issue=(target-*tag).min(*modern);
@@ -208,7 +271,8 @@ impl InitialWorld {
     pub(super) fn local_issue(&mut self,id:&str,g:&str,need:i64)->i64 {
         let a=&self.armies.units[id];
         let Some(d)=self.deployed_district(a) else {return 0};
-        if need<=0 || a.destination.is_some() || self.administration().get(d).is_none_or(|r|r.contested
+        if need<=0 || !self.army_supplied_by_home(a) || self.supply_controller(d) != Some(a.government.as_str())
+            || a.destination.is_some() || self.administration().get(d).is_none_or(|r|r.contested
             || r.controlling_government_org_id.as_deref()!=Some(a.government.as_str())) {return 0}
         let Some(s)=self.armies.local_arsenals.get_mut(&a.government).and_then(|r|r.get_mut(&d)) else{return 0};
         let balance=match g {"ammunition"=>&mut s.rounds,"small_arms"=>&mut s.old,"machinery"=>&mut s.old_machinery,_=>return 0};
@@ -235,7 +299,8 @@ impl InitialWorld {
 
     pub(super) fn muster_issue(&self,owner:&str,district:AdminId,members:u64) -> io::Result<Option<Muster>> {
         if members==0 || self.active_opponent(owner).is_none() {return Ok(None)}
-        if self.administration().get(district).is_none_or(|r|r.contested ||
+        if self.supply_controller(district) != Some(owner)
+            || self.administration().get(district).is_none_or(|r|r.contested ||
             r.controlling_government_org_id.as_deref()!=Some(owner)) {return Err(invalid("军械库不在本方控制下"))}
         let n=i64::try_from(members).ok().filter(|n|*n<=MAX_AMOUNT).ok_or_else(||invalid("扩编人数超过库容"))?;
         let store=self.armies.local_arsenals.get(owner).and_then(|s|s.get(&district)).copied().unwrap_or_default();

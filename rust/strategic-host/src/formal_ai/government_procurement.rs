@@ -77,51 +77,119 @@ impl InitialWorld {
             .saturating_add(self.escheated_stock(owner, good))
     }
 
-    pub(super) fn procure_government_stores(
-        &mut self, owner: &str, unit: &str, districts: &[AdminId], mut budget: i64,
+    pub(in crate::formal_bootstrap::ai) fn directed_store_budget(&self, owner:&str) -> i64 {
+        (self.discretionary_cash(owner) - self.supply_subsidy_reserve(owner)).max(0)/2
+    }
+
+    // Scenario limits: replacement stores cover standing troops or an
+    // emergency muster of 1 in 1,000 residents, whichever is greater.
+    // Each reservist uses one rifle and five rounds per day for 28 days.
+    // The civil ceiling is one 5 g form per resident.
+    // The reserve never counts consignments a second time.
+    pub(in crate::formal_bootstrap) fn public_store_target(&self, owner:&str, unit:&str, good:&str) -> i64 {
+        let unit = if unit.is_empty() {
+            self.political_organization(owner).and_then(|g|g.opening_polity_id.as_deref())
+                .and_then(|p|self.sources.polity_population_bindings().get(p.trim_start_matches("state:")))
+                .map(String::as_str).or_else(||self.organization(owner).map(|o|o.unit.as_str())).unwrap_or("")
+        } else { unit };
+        let residents = self.population.population_total(unit).unwrap_or(0);
+        let upper = if good == "paper" {
+            let mass = self.macro_economy.household_catalogue_rate(good).map_or(0, |g| g.mass_kg);
+            if mass == 0 { return 0; }
+            (u128::from(residents)*5/u128::from(mass)).min(MAX_AMOUNT as u128) as i64
+        } else {
+            let muster = (residents/1_000).min(MAX_AMOUNT as u64) as i64;
+            let emergency = match good {
+                "small_arms"=>muster, "ammunition"=>muster.saturating_mul(5*REVIEW_DAYS)/1000, _=>0,
+            };
+            self.armies().values().filter(|a| a.government == owner && a.strength>0 && self.army_supplied_by_home(a))
+                .map(|a| if matches!(good,"small_arms"|"machinery") { a.equipment_targets().get(good).copied().unwrap_or(0) }
+                    else { a.daily_military_demand(false).get(good).copied().unwrap_or(0).saturating_mul(REVIEW_DAYS) })
+                .fold(0i64,i64::saturating_add).max(emergency).min(MAX_AMOUNT)
+        };
+        self.org_registry.allocation.target(owner,good).limit(upper)
+    }
+
+    pub(in crate::formal_bootstrap) fn public_stores(&self,owner:&str,good:&str)->i64 {
+        self.government_stock_milli(owner,good).saturating_add(
+            self.military_depot(owner).and_then(|d|d.get(good)).copied().unwrap_or(0))
+            .saturating_add(self.available_local_arsenal(owner,good))
+    }
+
+    pub(in crate::formal_bootstrap::ai) fn procure_government_stores(
+        &mut self, owner: &str, unit: &str, districts: &[AdminId], budget: i64,
     ) -> io::Result<()> {
+        self.settle_treasury_batch(owner,unit,districts,budget,budget,0,[0,0]).map(|_|())
+    }
+
+    pub(in crate::formal_bootstrap::ai) fn settle_treasury_batch(
+        &mut self, owner:&str, unit:&str, districts:&[AdminId], store_limit:i64,
+        shared:i64, civic_limit:i64, gaps:[i64;2],
+    )->io::Result<[i64;2]> {
+        use crate::formal_bootstrap::allocation::Claim;
+        for good in STORES {
+            self.org_registry.allocation.reviewed(owner,good,self.clock.current_day());
+        }
         let centers = self.procurement_centers(owner, unit, districts);
-        if centers.is_empty() { return Ok(()); }
         let market = self.macro_economy.markets()[unit].id.clone();
-        let payer = self.ledger.treasury_account(owner)?;
+        let payer = format!("account:treasury:{owner}");
+        let mut budget = shared.min(self.ledger.default_account(owner)
+            .filter(|a|a.account_id==payer).map_or(0,|a|a.available)).max(0);
         let seller = format!("account:market_receipts:{market}");
         let now = self.clock.snapshot().total_minutes;
-        for (i, good) in STORES.iter().copied().enumerate() {
-            if budget <= 0 { break; }
+        let mut offers = Vec::new();
+        let day = self.clock.current_day();
+        for good in STORES {
+            if self.org_registry.allocation.stopped(owner,good) { continue; }
             let id = format!("public_stock:{owner}:{}:{good}", self.clock.current_day());
             // Ledger replays are idempotent. A second delivery would not be.
             if self.ledger.payment(&id).is_some() { continue; }
-            let room = MAX_AMOUNT - self.government_stock_milli(owner, good);
+            let room = self.public_store_target(owner,unit,good)
+                .saturating_sub(self.public_stores(owner,good))
+                .saturating_sub(self.arms_inbound(owner,good));
             let aggregate = self.macro_economy.markets()[unit].commodities[good].inventory;
             if room <= 0 || !aggregate.is_finite() || aggregate <= 0. { continue; }
-            // One funded lot per line. Share the balance across remaining lines,
-            // carrying unspent money forward when a seller has insufficient stock.
-            let share = budget / (STORES.len() - i) as i64;
             let offer = centers.iter().filter_map(|(_, center)| {
                 let node = &self.macro_economy.local[center];
                 let row = node.goods.get(good)?;
                 if !row.inventory.is_finite() || row.price_centimes <= 0 { return None; }
                 let stock = (aggregate.min(row.inventory) * 1000.).floor() as i64;
-                let ticks = row.price_ticks();
-                let limit = (MAX_AMOUNT - node.receipts_due).min(budget);
-                let cap = if affordable_lot(share, ticks, 1) > 0 { share.min(limit) } else { limit };
+                let ticks = row.ask_ticks_at(row.price_centimes);
+                let cap = MAX_AMOUNT - node.receipts_due;
                 let milli = affordable_lot(cap, ticks, stock.min(room));
                 if milli <= 0 || milli as f64 / 1000. > row.inventory { return None; }
                 Some((ticks, std::cmp::Reverse(milli), center))
             }).min();
             let Some((ticks, std::cmp::Reverse(milli), center)) = offer else { continue };
+            let cost = precise_expense(milli as u64,ticks as u64) as i64;
+            offers.push((good, ticks, milli, center, id, cost, room));
+        }
+        let claims = offers.iter().map(|x| {
+            let unmet=precise_expense(x.6 as u64,x.1 as u64).min(MAX_AMOUNT as u64) as i64;
+            Claim::new(x.0,unmet).offered(x.5)
+        }).collect::<Vec<_>>();
+        let civic=[Claim::new("housing",gaps[0]),Claim::new("services",gaps[1])];
+        let grants=self.org_registry.allocation.split_appropriations(owner,budget,(&civic,civic_limit),(&claims,store_limit));
+        for ((good,ticks,limit,center,id,_,gap),grant) in offers.into_iter().zip(grants.iter().copied().skip(2)) {
+            let milli = affordable_lot(grant.min(MAX_AMOUNT-self.macro_economy.local[center].receipts_due),ticks,limit);
+            if milli == 0 {
+                self.org_registry.allocation.observe(owner,good,day,gap,0,"千分单位");
+                continue;
+            }
             self.ledger.ensure_market_seller(&market)?;
             let ledger = &mut self.ledger;
             let reference = format!("{unit}:{milli}:{ticks}:{center}");
             let (_, paid) = self.macro_economy.credit_purchase(unit, center, good, milli, |amount| {
-                if amount > budget { return Err(invalid("public purchase exceeds appropriation")); }
+                if amount > grant || amount > budget { return Err(invalid("public purchase exceeds appropriation")); }
                 ledger.transfer(&id, &payer, &seller, amount, now, "purchase", &reference)
             })?;
             *self.finance.government_stores_milli.entry(owner.into()).or_default()
                 .entry(good.into()).or_default() += milli;
             budget -= paid;
+            let physical_gap=gap.saturating_add(self.arms_inbound(owner,good));
+            self.org_registry.allocation.observe(owner,good,day,physical_gap,milli,"千分单位");
         }
-        Ok(())
+        Ok([grants[0],grants[1]])
     }
 
     // Carried quantities plus still-itemized purchases at the original quote.

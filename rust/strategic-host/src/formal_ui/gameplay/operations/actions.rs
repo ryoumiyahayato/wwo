@@ -104,6 +104,7 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) 
     let id = selected.unwrap();
     list.heading(org_name(w, id));
     button(list, "切换组织", Control::Picker(Picker::Organizations));
+    list.button("组织议事与资源", super::super::Control::VisitOrganization);
     if let Some(fulcrum) = w.evaluate_organization_fulcrum(id) {
         let engine = w.character_engine();
         list.heading(format!("活跃头目 · {}（{}）", fulcrum.leader_name, fulcrum.leader_title));
@@ -185,9 +186,9 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) 
     character_offer(list, state, w, "公开加入", CharacterAction::Join { organization: id.into(), covert: false });
     character_offer(list, state, w, "秘密渗透", CharacterAction::Join { organization: id.into(), covert: true });
     character_offer(list, state, w, "组织动员", CharacterAction::Organize { organization: id.into() });
-    character_offer(list, state, w, "竞选组织领导", CharacterAction::Campaign { organization: id.into() });
+    character_offer(list, state, w, "竞选领导 · 争取派系提名", CharacterAction::Campaign { organization: id.into() });
     button(list, format!("宣传主张：{} · 点击切换", IDEOLOGY_LABELS[state.ideology]), Control::Ideology((state.ideology + 1) % 5));
-    character_offer(list, state, w, "游说修订主张", CharacterAction::Lobby { organization: id.into(), ideology: ideology(state.ideology) });
+    character_offer(list, state, w, "游说派系提出纲领议案", CharacterAction::Lobby { organization: id.into(), ideology: ideology(state.ideology) });
     if let Some(district) = local_district(w) {
         list.note(format!("办报地区：{}", district_name(map, district)));
         character_offer(list, state, w, "秘密办报", CharacterAction::FoundPress { organization: id.into(), district, ideology: ideology(state.ideology), underground: true, paper_milli: 100 });

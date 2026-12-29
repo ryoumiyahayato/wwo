@@ -1,0 +1,280 @@
+use super::*;
+
+impl Power {
+    pub fn label(self) -> &'static str {
+        match self { Self::Capital => "资本", Self::Members => "支持", Self::Command => "指挥" }
+    }
+}
+
+impl InitialWorld {
+    pub fn council_member(&self, id: &OrgId, person: &str) -> bool {
+        let raw = id.as_str();
+        self.population.unit_for_person(person).is_some() && (
+            self.org_registry.office_held_by(id, person)
+            || self.effective_organization_role(raw, person).is_some()
+            || self.serves_government(raw, person)
+            || self.service.serving_in(raw) == Some(person)
+            || self.character_is_member(raw, person)
+            || self.private_credit().banks.contains_key(raw)
+                && self.bank_capital_votes(raw).is_some_and(|v| v.iter().any(|(p, _)|
+                    matches!(p, Principal::Person(s) if s == person)))
+        )
+    }
+
+    pub fn participation(&self, id: &OrgId, person: &str) -> Participation {
+        self.org_registry.councils.sessions.get(id)
+            .and_then(|s| s.participation.get(person)).copied()
+            .filter(|_| self.council_member(id, person))
+            .unwrap_or_default()
+    }
+
+    /// A serving officer is not by definition a faction leader. Old political
+    /// seats, where still valid, and elected chairs are the only exceptions.
+    pub fn faction_chair(&self, id: &OrgId, slot: usize) -> Option<&str> {
+        let row = self.org_registry.live(id).ok()?;
+        row.factions().get(slot)?;
+        let legacy = match row.leader(slot) {
+            Some(Leader::Historical { person, .. }) => Some(person.as_str()),
+            Some(Leader::Player) => Some(self.player.as_str()),
+            _ => None,
+        };
+        legacy.filter(|p| self.council_member(id, p)).or_else(|| {
+            self.org_registry.councils.sessions.get(id)?.participation.iter().find_map(|(person, p)| {
+                (p.joined == Some(slot) && p.chair_until > self.clock.current_day()
+                    && self.council_member(id, person)).then_some(person.as_str())
+            })
+        })
+    }
+
+    pub fn represents_faction(&self, id: &OrgId, slot: usize, person: &str) -> bool {
+        if self.faction_chair(id, slot) == Some(person) { return true; }
+        let member = self.participation(id, person);
+        member.joined == Some(slot) && member.representative_until > self.clock.current_day()
+    }
+
+    fn admit_participant(&self, id: &OrgId, slot: Option<usize>) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        let row = self.meeting_body(id)?;
+        if !self.council_member(id, &self.player)
+            || slot.is_some_and(|s| s >= row.factions().len()) {
+            return Err(invalid("须是本组织在籍成员，且派系仍然存在"));
+        }
+        Ok(())
+    }
+
+    pub fn support_faction(&mut self, id: &OrgId, slot: Option<usize>) -> io::Result<()> {
+        self.admit_participant(id, slot)?;
+        let mut p = self.participation(id, &self.player);
+        if p.support == slot { return Err(invalid("立场未变")); }
+        if p.pledged_until > self.clock.current_day() {
+            return Err(invalid("支持承诺到期后才可改换立场"));
+        }
+        if p.joined.is_some() && p.joined != slot {
+            return Err(invalid("须先退派才能改换立场"));
+        }
+        p.support = slot;
+        let person = self.player.clone();
+        self.chamber_mut(id).participation.insert(person, p);
+        Ok(())
+    }
+
+    pub fn join_faction(&mut self, id: &OrgId, slot: Option<usize>) -> io::Result<()> {
+        self.admit_participant(id, slot)?;
+        let mut p = self.participation(id, &self.player);
+        if p.joined == slot { return Err(invalid("派籍未变")); }
+        if slot.is_some() && (p.joined.is_some() || slot != p.support) {
+            return Err(invalid("须先支持该派，并退出其他派系"));
+        }
+        if slot.is_some() && (0..self.org_registry.live(id)?.factions().len()).any(|i|
+            Some(i) != slot && self.faction_chair(id, i) == Some(self.player.as_str())) {
+            return Err(invalid("已有其他派系的领导职务"));
+        }
+        p.joined = slot;
+        p.joined_day = slot.map(|_| self.clock.current_day());
+        p.representative_until = 0;
+        p.chair_until = 0;
+        p.delivered = 0;
+        let person = self.player.clone();
+        self.chamber_mut(id).participation.insert(person, p);
+        Ok(())
+    }
+
+    pub fn seek_faction_chair(&mut self, id: &OrgId, slot: usize) -> io::Result<()> {
+        self.admit_participant(id, Some(slot))?;
+        let day = self.clock.current_day();
+        let mut p = self.participation(id, &self.player);
+        if p.joined != Some(slot) || p.representative_until <= day
+            || !p.joined_day.is_some_and(|d| d + 30 <= day) {
+            return Err(invalid("须入派满三十日并持有效代表授权"));
+        }
+        if self.faction_chair(id, slot).is_some() { return Err(invalid("已有在任派系领袖")); }
+        let support = self.support_weights(id);
+        let total: u64 = support.iter().map(|&n| u64::from(n)).sum();
+        if u64::from(support[slot]) * 2 < total || (p.delivered == 0
+            && self.organization_control_bps(id.as_str(), &self.player) < 3000) {
+            return Err(invalid("须取得至少半数支持，并有履约实绩或三成组织影响力"));
+        }
+        p.chair_until = day + 365;
+        let actor = self.player.clone();
+        self.chamber_mut(id).participation.insert(actor, p);
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn leave_organization_factions(&mut self, org: &str, person: &str) {
+        let Ok(id) = OrgId::new(org) else { return };
+        if let Some(chamber) = self.org_registry.councils.sessions.get_mut(&id) {
+            chamber.participation.remove(person);
+            for m in chamber.motions.iter_mut().filter(|m| m.stage.open()) {
+                m.stances.retain(|s| s.author.as_deref() != Some(person));
+            }
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn release_faction_memberships(&mut self, person: &str) {
+        for body in self.org_registry.councils.sessions.values_mut() {
+            body.participation.remove(person);
+            for m in body.motions.iter_mut().filter(|m| m.stage.open()) {
+                m.stances.retain(|s| s.author.as_deref() != Some(person)
+                    && !matches!(&s.principal, Principal::Person(p) if p == person));
+            }
+        }
+    }
+
+    /// Social support is independent of the command structure and the share
+    /// register. Household sentiment and fulfilled commitments change it.
+    pub fn support_weights(&self, id: &OrgId) -> Vec<u32> {
+        let Ok(org) = self.org_registry.live(id) else { return Vec::new() };
+        let chamber = self.org_registry.councils.sessions.get(id);
+        let mut seats: Vec<u32> = org.factions().iter().enumerate().map(|(i, f)| {
+            let standing = chamber.map_or(0, |c| i32::from(c.reputation[i]));
+            (100 + standing + i32::from(f.traits.zeal.get()) / 2
+                + i32::from(f.traits.gratitude.get()) / 3
+                - i32::from(f.traits.greed.get()) / 2
+                - i32::from(f.discontent.get())).max(1) as u32
+        }).collect();
+        if let Some(body) = chamber {
+            for (person, p) in &body.participation {
+                if let Some(n) = p.support.and_then(|slot| seats.get_mut(slot)) {
+                    if self.council_member(id, person) { *n = n.saturating_add(1); }
+                }
+            }
+        }
+        seats
+    }
+
+    fn title_principal(&self, title: &str) -> Option<Principal> {
+        if title.starts_with("firm:") {
+            let id = &self.organizations().find(|r| r.firm.as_deref() == Some(title))?.id;
+            let key = OrgId::new(id).ok()?;
+            self.org_registry.live(&key).ok()?;
+            return Some(Principal::Organization(key));
+        }
+        if title.starts_with("person:") {
+            let owner = self.estate_owner(title);
+            if self.population.unit_for_person(owner).is_some() {
+                return Some(Principal::Person(owner.to_owned()));
+            }
+            if owner == title { return None; }
+            let key = OrgId::new(owner).ok()?;
+            self.org_registry.live(&key).ok()?;
+            return Some(Principal::Organization(key));
+        }
+        let key = OrgId::new(title).ok()?;
+        self.org_registry.live(&key).ok()?;
+        Some(Principal::Organization(key))
+    }
+
+    fn bank_capital_votes(&self, raw: &str) -> Option<Vec<(Principal, u64)>> {
+        let bank = self.private_credit().banks.get(raw)?;
+        if bank.capital_paid <= 0 || bank.equity_returned > 0 { return Some(Vec::new()); }
+        let mut registered = BTreeMap::<Principal, i128>::new();
+        for flow in self.private_credit().flows.values()
+            .filter(|r| r.to == bank.account && r.kind == "bank_capital") {
+            let title = self.ledger.payment_party(&flow.id, true).and_then(|p| self.title_principal(p))
+                .unwrap_or(Principal::Faction(0));
+            *registered.entry(title).or_default() += i128::from(flow.amount);
+        }
+        let total = i128::from(bank.capital_paid);
+        // Opening capital without individual receipts remains a collective
+        // title. Deposits, rescue loans and retained interest grant no vote.
+        let remainder = total - registered.values().sum::<i128>();
+        if remainder < 0 { return Some(Vec::new()); }
+        if remainder > 0 { *registered.entry(Principal::Faction(0)).or_default() += remainder; }
+        // Use paid minor units. Rounding equal subscriptions to a percentage
+        // before the vote could manufacture an election winner.
+        Some(registered.into_iter().map(|(p,n)| (p,n as u64)).collect())
+    }
+
+    fn capital_franchise(&self, row: &Org) -> Vec<(Principal, u64)> {
+        let raw = row.id().as_str();
+        if self.removed_factory(raw) { return Vec::new(); }
+        if let Some(eq) = self.enterprise_equity(raw) {
+            let mut register = BTreeMap::new();
+            for (holder, &share) in &eq.shares {
+                if let Some(p) = self.title_principal(holder).filter(|_| share > 0) {
+                    *register.entry(p).or_insert(0u64) += u64::from(share);
+                }
+            }
+            return register.into_iter().collect();
+        }
+        if let Some(votes) = self.bank_capital_votes(raw) { return votes; }
+        // The partnership receipt records a paid subscription. An acting
+        // manager may use the business account but cannot cast this vote.
+        if let Some(payer) = self.ledger.payment_party(&format!("partnership:{raw}"), true) {
+            return self.title_principal(payer).into_iter().map(|p| (p,10_000)).collect();
+        }
+        let title = self.proprietor(row);
+        let sole = match row.owner() {
+            Owner::Person(p) => Some(p.as_str()),
+            Owner::Organization(org) => Some(org.as_str()),
+            _ => title.as_deref().or_else(|| {
+                let org = self.organization(raw)?;
+                let person = org.principal()?;
+                self.registered_site_owner(org, person).then_some(person)
+            }),
+        };
+        if let Some(owner) = sole.and_then(|p| self.title_principal(p)) {
+            return vec![(owner, 10_000)];
+        }
+        // An opening joint-stock firm with unnamed subscribers has one
+        // collective capital constituency. This conveys neither new money nor
+        // transferable shares, nor the executive's personal right to vote it.
+        if matches!(row.kind(), Kind::Bank | Kind::Enterprise)
+            && !self.public_proprietor(row) && matches!(row.owner(), Owner::Independent) {
+            return vec![(Principal::Faction(0), 10_000)];
+        }
+        Vec::new()
+    }
+
+    pub fn constituency(&self, id: &OrgId, basis: Power) -> Vec<(Principal, u64)> {
+        let Ok(row) = self.org_registry.live(id) else { return Vec::new() };
+        match basis {
+            Power::Capital => self.capital_franchise(row),
+            Power::Members => self.support_weights(id).into_iter().enumerate()
+                .map(|(i, w)| (Principal::Faction(i), u64::from(w))).collect(),
+            Power::Command => self.org_registry.office_holder(id).into_iter()
+                .filter(|_| self.org_registry.office_control(id) > 0)
+                .map(|p| (p, 1)).collect(),
+        }
+    }
+
+    pub(super) fn authorized_voice(&self, id: &OrgId, basis: Power, principal: &Principal, actor: &str) -> bool {
+        if self.population.unit_for_person(actor).is_none() { return false; }
+        match principal {
+            Principal::Person(p) => p == actor,
+            // A representative speaks for the membership. Only the elected
+            // chair can exercise an office actually held by that bloc. An
+            // unnamed pool of subscribers never becomes personal capital.
+            Principal::Faction(slot) => match basis {
+                Power::Members => self.represents_faction(id, *slot, actor),
+                Power::Capital => false,
+                Power::Command => self.faction_chair(id, *slot) == Some(actor)
+                    && self.org_registry.office_control(id) > 0
+                    && self.org_registry.office_holder(id).as_ref() == Some(principal),
+            },
+            Principal::Organization(org) => self.org_registry.office_held_by(org, actor)
+                && self.org_registry.office_control(org) > 0
+                && self.meeting_body(org).is_ok(),
+        }
+    }
+}

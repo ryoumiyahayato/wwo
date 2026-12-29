@@ -93,6 +93,12 @@ impl ConstructionBook {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn removed_factory(&self, id: &str) -> bool {
+        id.strip_prefix("organization:construction_")
+            .and_then(|key| self.enterprises.construction.0.get(&format!("construction:{key}")))
+            .is_some_and(|r| r.phase() == ConstructionPhase::Removed)
+    }
+
     pub fn construction_records(&self) -> impl Iterator<Item = &ConstructionRecord> {
         self.enterprises.construction.0.values()
     }
@@ -108,7 +114,21 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn start_funded_construction(
         &mut self, actor: &str, project: ConstructionStart, government: Option<&str>,
     ) -> io::Result<&ConstructionRecord> {
-        let (enterprise, site) = self.construction_mandate(actor, &project.organization)?;
+        self.construction_mandate(actor, &project.organization)?;
+        self.commit_build(actor, project, government)
+    }
+
+    pub(in crate::formal_bootstrap) fn start_organization_construction(
+        &mut self, project: ConstructionStart, government: Option<&str>,
+    ) -> io::Result<()> {
+        let org = project.organization.clone();
+        self.commit_build(&org,project,government).map(|_| ())
+    }
+
+    fn commit_build(&mut self, actor: &str, project: ConstructionStart, government: Option<&str>)
+        -> io::Result<&ConstructionRecord> {
+        let (enterprise, site) = self.construction_enterprise(&project.organization)
+            .ok_or_else(|| invalid("construction requires a registered enterprise and site"))?;
         let projects = &self.enterprises.construction.0;
         if let Some(record) = projects.get(&project.id) {
             if record.project != project || record.transitions[0].actor != actor {
@@ -116,6 +136,7 @@ impl InitialWorld {
             }
             return Ok(&self.enterprises.construction.0[&project.id]);
         }
+        if self.allocation_room(&project.organization) == 0 { return Err(invalid("建设执行名额已满")); }
         if !valid_project_id(&project.id) || project.footprint_m2 == 0
             || projects.values().any(|record| record.phase().holds_parcel() && record.project.parcel == project.parcel)
         {
@@ -167,9 +188,32 @@ impl InitialWorld {
         &mut self, actor: &str, id: &str, expected: ConstructionPhase, next: ConstructionPhase,
     ) -> io::Result<&ConstructionRecord> {
         let record = self.enterprises.construction.0.get(id).ok_or_else(|| invalid("unknown construction project"))?;
-        self.construction_mandate(actor, &record.project.organization)?;
+        if next != ConstructionPhase::Removed || record.economy.is_none() {
+            self.construction_mandate(actor, &record.project.organization)?;
+        } else if self.population.unit_for_person(actor).is_none() {
+            return Err(invalid("拆除须由现任有权人员办理"));
+        }
+        self.transition_build(actor,id,expected,next)
+    }
+
+    pub(in crate::formal_bootstrap) fn change_organization_construction(&mut self, org: &str, id: &str,
+        expected:ConstructionPhase, next:ConstructionPhase) -> io::Result<()> {
+        if self.enterprises.construction.0.get(id).is_none_or(|r| r.project.organization != org) {
+            return Err(invalid("construction sponsor mismatch"));
+        }
+        self.transition_build(org,id,expected,next).map(|_| ())
+    }
+
+    fn transition_build(&mut self,actor:&str,id:&str,expected:ConstructionPhase,next:ConstructionPhase)
+        -> io::Result<&ConstructionRecord> {
+        let record = &self.enterprises.construction.0[id];
         if record.phase() != expected || !expected.allows(next) {
             return Err(invalid("construction phase changed or does not allow this transition"));
+        }
+        let factory = record.economy.as_ref().map(|e| e.plant.organization());
+        if next == ConstructionPhase::Removed
+            && factory.as_deref().is_some_and(|child| !self.can_remove_factory(child, actor)) {
+            return Err(invalid("厂房已转让、接管或无有效处置授权"));
         }
         let minute = self.clock().snapshot().total_minutes;
         if next == ConstructionPhase::Completed {
@@ -181,7 +225,15 @@ impl InitialWorld {
         let record = self.enterprises.construction.0.get_mut(id).expect("validated project");
         record.transitions.push(ConstructionTransition { phase: next, minute, actor: actor.to_owned() });
         self.parcel_revision = super::next_parcel_revision();
+        if let Some(child) = factory {
+            match next {
+                ConstructionPhase::Completed => self.commission_branch_mandate(&child)?,
+                ConstructionPhase::Removed => self.retire_removed_branch(&child),
+                _ => {}
+            }
+        }
         // A completed industrial parcel of at least 1,000 m² merits a short notice.
+        let record = &self.enterprises.construction.0[id];
         if next == ConstructionPhase::Completed && record.project.footprint_m2 >= 1_000 {
             let project = record.project.clone();
             self.report_construction(&project);
@@ -227,14 +279,14 @@ impl InitialWorld {
                 || start.phase != ConstructionPhase::Building || start.minute < 0 || start.minute > minute
                 || record.prior_parcel_events.is_some_and(|count| count >
                     self.city_parcel_battle_event_count(&project.parcel, Some(start.minute)))
-                || self.person(&start.actor).is_none()
+                || start.actor != project.organization && self.person(&start.actor).is_none()
             {
                 return Err(invalid("invalid saved construction start or enterprise binding"));
             }
             let mut previous = start;
             for change in rest {
                 if !previous.phase.allows(change.phase) || !(previous.minute..=minute).contains(&change.minute)
-                    || self.person(&change.actor).is_none()
+                    || change.actor != project.organization && self.person(&change.actor).is_none()
                 {
                     return Err(invalid("invalid saved construction transition"));
                 }
@@ -540,9 +592,41 @@ pub(super) mod tests {
         assert!(restored.change_enterprise_construction(MANAGER, &project.id, Building, Completed).is_err());
         restored.advance_migrated_domains(crate::formal_clock::MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         assert_eq!(restored.construction_records().find(|r| r.project == project).unwrap().phase(), Completed);
+        let branch = restored.construction_records().find(|r| r.project == project).unwrap()
+            .economy.as_ref().unwrap().plant.organization();
+        use crate::org_core::AffiliationAction::{Establish, Release};
+        assert!(restored.change_enterprise_construction(SHOP, &project.id, Completed, Removed).is_err());
+        // Administration takes the mandate away, never the construction title.
+        restored.suspend_estate_mandates(&[SHOP.to_owned()], restored.clock.current_day()).unwrap();
+        let held = restored.org_registry.reporting_row(&branch).unwrap();
+        assert_eq!(restored.proprietor(held).as_deref(), Some(SHOP));
+        assert_eq!(held.parent().unwrap().as_str(), SHOP);
+        assert!(!held.can_direct(crate::org_core::SuperiorRight::Personnel));
+        assert!(!restored.org_can_operate(&branch, MANAGER));
+        assert!(restored.change_enterprise_construction(MANAGER, &project.id, Completed, Removed).is_err());
+        restored.apply_affiliation_decision(SHOP, &branch, Release).unwrap();
+        assert!(restored.change_enterprise_construction(MANAGER, &project.id, Completed, Removed).is_err());
+        restored.apply_affiliation_decision(SHOP, &branch, Establish).unwrap();
         restored.change_enterprise_construction(MANAGER, &project.id, Completed, Removed).unwrap();
+        assert!(restored.removed_factory(&branch));
+        assert!(restored.check_affiliation_decision(SHOP, &branch, Establish).is_err());
+        assert!(restored.org_registry.reporting_row(&branch).unwrap().parent().is_none());
+        restored.validate_affiliations().unwrap();
         supply(&mut restored);
+        // Other operators can commission sites on day one. Check the
+        // applicant's register and the exact increment in the world book.
+        let count = restored.construction_records().count();
+        println!("Before second commission {:?}", restored.construction_records()
+            .map(|r| (&r.project.organization, &r.project.id)).collect::<Vec<_>>());
+        let local = |w: &InitialWorld| w.construction_records()
+            .filter(|r| r.project.organization == SHOP)
+            .map(|r| r.project.id.clone()).collect::<Vec<_>>();
+        assert_eq!(local(&restored), [project.id.clone()]);
+        let new_id = factory.id.clone();
         assert_eq!(restored.start_enterprise_construction(MANAGER, factory).unwrap().phase(), Building);
-        assert_eq!(restored.construction_records().count(), 2);
+        assert_eq!(restored.construction_records().count(), count + 1);
+        let records = local(&restored);
+        assert_eq!(records.len(), 2);
+        assert!(records.contains(&new_id) && records.contains(&project.id));
     }
 }

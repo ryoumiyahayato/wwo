@@ -79,6 +79,9 @@ impl InitialWorld {
                 || r.end_minute > MAX_AMOUNT || r.end_minute - r.start_minute != r.quote.duration_minutes
                 || r.roll_bps != draw(&r.actor, id, r.start_minute) || r.reason.is_empty() || r.reason.len() > 1024
                 || self.market_unit_at(&r.place).is_none()
+                || r.council_motion.is_some_and(|n| n == 0 || n > self.council_totals().filed
+                    || r.outcome != ActionOutcome::Succeeded
+                    || !matches!(r.order, CharacterAction::Campaign { .. } | CharacterAction::Lobby { .. }))
                 || r.order.organization().is_some_and(|o| self.civic_organization(o).is_none()) {
                 return Err(invalid("invalid character action identity, order or clock"));
             }
@@ -274,14 +277,18 @@ impl InitialWorld {
                         let p = people.get_mut(&r.actor).unwrap(); p.contacts = p.contacts.saturating_add(150).min(BP);
                     }
                     CharacterAction::Campaign { organization } => {
-                        covert.entry(organization.clone()).or_default().remove(&r.actor);
+                        if r.council_motion.is_none() {
+                            covert.entry(organization.clone()).or_default().remove(&r.actor);
+                            leaders.insert(organization.clone(), CivicLeadership { leader: r.actor.clone(), action_id: id });
+                        }
                         influence(&mut people, &r.actor, organization, 600);
-                        leaders.insert(organization.clone(), CivicLeadership { leader: r.actor.clone(), action_id: id });
                     }
                     CharacterAction::Lobby { organization, ideology } => {
-                        let c = self.civic_organization(organization).unwrap();
-                        let prior = policies.get(organization).copied().unwrap_or(catalog()?.query(&c.polity, &c.district).unwrap().distribution.basis_points());
-                        policies.insert(organization.clone(), shift_ideology(prior, *ideology, 250)?);
+                        if r.council_motion.is_none() {
+                            let c = self.civic_organization(organization).unwrap();
+                            let prior = policies.get(organization).copied().unwrap_or(catalog()?.query(&c.polity, &c.district).unwrap().distribution.basis_points());
+                            policies.insert(organization.clone(), shift_ideology(prior, *ideology, 250)?);
+                        }
                         influence(&mut people, &r.actor, organization, 200);
                     }
                     CharacterAction::FoundPress { organization, .. } => {
@@ -316,9 +323,13 @@ impl InitialWorld {
                             manager: o.seller.clone(), shares: BTreeMap::from([(o.seller.clone(), BP)]) });
                         // A sale can precede a death in the same minute.
                         self.estates.vest_shares(e, minute - 1)?;
-                        if e.manager != o.seller { self.estates.vest_shares(e, minute)?; }
-                        if e.manager != o.seller || e.shares.get(&o.seller).copied().unwrap_or(0) < o.shares_bps {
-                            return Err(invalid("equity exceeded consenting manager shares"));
+                        // A charter appointment can change the signatory
+                        // without rewriting the original register's manager.
+                        if e.shares.get(&o.seller).copied().unwrap_or(0) < o.shares_bps {
+                            self.estates.vest_shares(e, minute)?;
+                        }
+                        if e.shares.get(&o.seller).copied().unwrap_or(0) < o.shares_bps {
+                            return Err(invalid("equity exceeded the consenting holder's shares"));
                         }
                         *e.shares.get_mut(&o.seller).unwrap() -= o.shares_bps;
                         *e.shares.entry(o.investor.clone()).or_default() += o.shares_bps;

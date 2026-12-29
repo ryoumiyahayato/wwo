@@ -169,13 +169,17 @@ impl InitialWorld {
             self.ledger.has_purchase(payer, record) && self.estates.entitled_at(payer, person, at))
     }
 
-    fn first_child(&self, parent: &str, eligible: impl Fn(&str) -> bool) -> Option<&str> {
+    pub(super) fn first_child(&self, parent: &str, eligible: impl Fn(&str) -> bool) -> Option<&str> {
         self.estates.children.get(parent)?.iter()
             .filter(|(id, _)| eligible(id))
             .min_by_key(|(id, sex)| (**sex != CohortSex::Male,
                 self.person(id).map(|p| p.birth_year),
                 self.runtime_people.get(*id).and_then(|p| p.born_day), id.as_str()))
             .map(|(id, _)| id.as_str())
+    }
+
+    pub(super) fn registered_child(&self, parent: &str, child: &str) -> bool {
+        self.estates.children.get(parent).is_some_and(|children| children.contains_key(child))
     }
 
     fn estate_government(&self, person: &str) -> io::Result<String> {
@@ -256,6 +260,7 @@ impl InitialWorld {
         for equity in self.enterprises.equity.values_mut() {
             self.estates.vest_shares(equity, minute)?;
         }
+        self.vest_operating_appointments(person);
         if person==self.player {
             self.report_career_change(person,minute as u64,"estate","遗产交割","本地遗产依有效权属移交，账房已结清可付现款。");
         }
@@ -583,7 +588,7 @@ mod tests {
     fn estate_equity_combines_same_beneficiary_without_creating_extra_shares() {
         let mut book = EstateBook::default();
         book.titles.insert("former".into(), Title { minute: 8, recipient: "beneficiary".into(),
-            public: false, nominated: true, sequence: 0, debt_limit: 0 });
+            public: false, nominated: true, sequence: 0, debt_limit: 0, duty: None });
         let mut e = EnterpriseEquity { manager: "former".into(),
             shares: BTreeMap::from([("former".into(), 6000), ("beneficiary".into(), 4000)]) };
         book.vest_shares(&mut e, 7).unwrap();

@@ -160,8 +160,8 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_subversion(&self, actor: &str, id: &str, government: &str, funds: i64) -> io::Result<()> {
-        if !self.diplomatic_actor(government) || !self.serves_government(government, actor) {
-            return Err(invalid("策反须由有权接收部队的在任政府人员发起"));
+        if !self.government_signatory(government, actor) {
+            return Err(invalid("策反须由有权接收部队的政府首长或代理人发起"));
         }
         let army = self.armies().get(id).ok_or_else(|| invalid("目标军团不存在"))?;
         let district = self.character_location(actor).and_then(|location| location.admin_id)
@@ -249,7 +249,7 @@ impl InitialWorld {
         if dossier.government != order.counterparty || !self.character_leverage_available(actor, id) {
             return Err(invalid("资料归属、交涉对象或有效期不符，或相关危机已经消退"));
         }
-        if !self.serves_government(&order.issuer, actor) { return Err(invalid("当前人物没有提案政府的外交权限")); }
+        if !self.government_signatory(&order.issuer, actor) { return Err(invalid("当前人物没有提案政府的外交权限")); }
         let mut assessment = self.assess_proposal(order)?;
         let chip = assessment.chips.iter_mut().find(|chip| chip.kind == ChipKind::LeverageThreat)
             .ok_or_else(|| invalid("当前提案没有施压筹码"))?;

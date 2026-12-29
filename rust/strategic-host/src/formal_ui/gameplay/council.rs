@@ -1,0 +1,344 @@
+//! The open book is a view of a single world. Navigation never calls a
+//! mutating world method and no appointments are created by opening a page.
+use super::{act, back_button, close_button, palette, register_rows, skin1900, Control, Desk,
+    Display, Drawer, Hit, Mesh};
+use crate::ui::Action;
+use std::{cell::{Cell, RefCell}, io};
+use wwo_map_lab::{
+    formal_bootstrap::{
+        allocation::{AllocationChange, Priority, Satisfaction},
+        council::{Ballot, Directory, Measure, Negotiation, Request, Stage},
+        market_party::OrgId,
+        regime::ConstitutionCommand, InitialWorld,
+    },
+    negotiation_balance::Balance,
+    org_core::{OfficeCommand, Org, Power, Principal},
+};
+
+mod sheets;
+mod painting;
+pub(super) use painting::draw;
+
+#[derive(Clone, Copy, Default, Eq, PartialEq)]
+enum Tab {
+    #[default] Summary, Charter, Factions, Assets, Motions, Hierarchy,
+}
+
+impl Tab {
+    const ALL: [(Self, &'static str); 6] = [
+        (Self::Summary, "概况"), (Self::Charter, "章程人事"), (Self::Factions, "派系"),
+        (Self::Assets, "资产分配"), (Self::Motions, "议案"), (Self::Hierarchy, "隶属"),
+    ];
+}
+
+#[derive(Clone)]
+enum Page {
+    Main(Tab),
+    Item(String),
+    Issue(Measure),
+    Motion(u64),
+    Talk(Negotiation),
+    CharterList,
+    OfficeList,
+    Constitution,
+    Weights(Power),
+    Confirm(Decision),
+}
+
+#[derive(Clone)]
+enum Decision {
+    Leave,
+    Partnership(i64),
+    Chair(usize),
+    Office(OfficeCommand),
+    Constitution(ConstitutionCommand),
+    Issue(Measure),
+    Sponsor(usize, Measure),
+    Agree(Negotiation),
+    Vote(u64, Principal, Ballot),
+}
+
+#[derive(Clone)]
+enum Choice {
+    Section(Tab),
+    Detail(Page),
+    Terms(Negotiation),
+    Visit(OrgId),
+    Enroll,
+    Support(Option<usize>),
+    Affiliate(Option<usize>),
+    Commit(Decision),
+}
+
+#[derive(Clone, Copy)]
+pub enum Input {
+    Directory(Directory), DirectoryPage(usize), Switch(usize), Back, Row(u64, usize), Refresh,
+}
+
+#[derive(Default)]
+pub(crate) struct State {
+    filter: Directory,
+    index: usize,
+    selected: Option<OrgId>,
+    tab: Tab,
+    trail: Vec<(Page, usize)>,
+    directory: RefCell<Option<Catalog>>,
+    sheet: RefCell<Option<Sheet>>,
+    generation: Cell<u64>,
+}
+
+struct Catalog {
+    day: i64,
+    place: Option<String>,
+    list: Vec<OrgId>,
+}
+
+struct Sheet {
+    hour: i64,
+    generation: u64,
+    id: Option<OrgId>,
+    title: String,
+    identity: String,
+    rows: Vec<Line>,
+    choices: Vec<Choice>,
+    visible: Vec<(String, String, bool, usize)>,
+    start: usize,
+    total: usize,
+    per_page: usize,
+}
+
+enum Line {
+    Section(String),
+    Note(String),
+    Fact(String, String),
+    Officeholder(crate::formal_ui::mirror_avatar::Likeness, String, String),
+    Text(String),
+    Bar(String, u32, u32),
+    Options(Vec<(String, Option<usize>, bool)>),
+    Scale(Balance, f64, f64, bool),
+}
+
+impl Sheet {
+    fn section(&mut self, title: impl Into<String>) { self.rows.push(Line::Section(title.into())); }
+    fn note(&mut self, text: impl Into<String>) { self.rows.push(Line::Note(text.into())); }
+    fn text(&mut self, text: impl Into<String>) { self.rows.push(Line::Text(text.into())); }
+    fn fact(&mut self, key: impl Into<String>, value: impl Into<String>) {
+        self.rows.push(Line::Fact(key.into(), value.into()));
+    }
+    fn bar(&mut self, key: impl Into<String>, value: u32, total: u32) {
+        self.rows.push(Line::Bar(key.into(), value, total));
+    }
+    fn store(&mut self, choice: Choice) -> usize {
+        let n = self.choices.len();
+        self.choices.push(choice);
+        n
+    }
+    fn button(&mut self, label: impl Into<String>, choice: Choice) {
+        self.options([(label.into(), Some(choice), false)]);
+    }
+    fn confirm(&mut self, label: impl Into<String>, decision: Decision) {
+        self.button(label, Choice::Detail(Page::Confirm(decision)));
+    }
+    fn options(&mut self, items: impl IntoIterator<Item=(String, Option<Choice>, bool)>) {
+        let entries: Vec<_> = items.into_iter().map(|(label, choice, on)| {
+            (label, choice.map(|c| self.store(c)), on)
+        }).collect();
+        if !entries.is_empty() { self.rows.push(Line::Options(entries)); }
+    }
+}
+
+impl State {
+    pub(crate) fn visit(&mut self, id: OrgId) {
+        self.selected = Some(id);
+        self.section(Tab::Summary);
+    }
+    fn section(&mut self, tab: Tab) {
+        self.tab = tab;
+        self.trail.clear();
+        self.sheet.take();
+    }
+    pub(crate) fn back(&mut self) -> bool {
+        self.sheet.take();
+        if self.trail.pop().is_some() { return true; }
+        if self.tab != Tab::Summary { self.section(Tab::Summary); return true; }
+        false
+    }
+    fn invalidate(&mut self) {
+        self.directory.take();
+        self.sheet.take();
+    }
+    fn refresh(&self, w: &InitialWorld, per_page: usize) {
+        let today = w.clock().current_day();
+        let hour = w.clock().current_hour();
+        let place = w.player_current_place();
+        let mut catalog = self.directory.borrow_mut();
+        if catalog.as_ref().is_none_or(|d| d.day != today || d.place.as_deref() != place) {
+            *catalog = Some(Catalog { day: today, place: place.map(str::to_owned),
+                list: w.council_directory(self.filter) });
+            self.sheet.take();
+        }
+        if self.sheet.borrow().as_ref().is_some_and(|s| s.hour == hour && s.per_page == per_page) {
+            return;
+        }
+        let list = &catalog.as_ref().unwrap().list;
+        let start = self.index.min(list.len().saturating_sub(1)) / per_page * per_page;
+        let id = self.selected.clone().or_else(|| list.get(start).cloned());
+        let generation = self.generation.get().wrapping_add(1);
+        self.generation.set(generation);
+        let mut sheet = Sheet { hour, generation, id: id.clone(), title: String::new(),
+            identity: String::new(), rows: Vec::new(), choices: Vec::new(),
+            visible: Vec::new(), start, total: list.len(), per_page };
+        for other in list.iter().skip(start).take(per_page) {
+            let Ok(org) = w.organization_registry().get(other) else { continue };
+            let n = sheet.store(Choice::Visit(other.clone()));
+            let role = w.council_role(other);
+            let marker = if w.can_join_local_association(other.as_str()) { "可加入" } else { role };
+            let desc = format!("{}  ·  {}", org.kind().label(), marker);
+            sheet.visible.push((w.council_name(other), desc, id.as_ref() == Some(other), n));
+        }
+        if let Some(id) = id {
+            match w.organization_registry().get(&id) {
+                Ok(org) if w.convened(org) && w.council_access(&id) > 0 => {
+                    sheet.title = w.council_name(&id);
+                    sheet.identity = format!("{}  ·  {}  ·  第 {} 日",
+                        org.kind().label(), w.council_role(&id), today);
+                    let page = self.trail.last().map(|v| v.0.clone()).unwrap_or(Page::Main(self.tab));
+                    sheet.populate(w, &id, org, page);
+                }
+                _ => {
+                    sheet.title = "组织资料已变更".into();
+                    sheet.note("该组织已退出或资料不再公开，请从名录重新选择。");
+                }
+            }
+        } else {
+            sheet.title = "此分类暂无可查组织".into();
+            sheet.note("可从当地名录查询驻地组织，或切换至其他分类。");
+        }
+        *self.sheet.borrow_mut() = Some(sheet);
+    }
+}
+
+#[cfg(windows)]
+pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::Result<bool> {
+    if desk.drawer != Drawer::Council { return Ok(false); }
+    let state = &mut desk.council;
+    let old_offset = std::mem::take(&mut desk.offset);
+    desk.message.clear();
+    let mut changed = false;
+    match input {
+        Input::Refresh => { state.invalidate(); desk.offset = old_offset; }
+        Input::Switch(i) => {
+            if let Some((tab, _)) = Tab::ALL.get(i) { state.section(*tab); }
+        }
+        Input::Directory(filter) => {
+            state.filter = filter;
+            state.index = 0;
+            state.selected = None;
+            state.section(Tab::Summary);
+            state.invalidate();
+        }
+        Input::DirectoryPage(start) => {
+            state.index = start;
+            state.selected = None;
+            state.section(Tab::Summary);
+        }
+        Input::Back => {
+            desk.offset = state.trail.last().map_or(0, |(_, offset)| *offset);
+            state.back();
+        }
+        Input::Row(generation, index) => {
+            let stale = || io::Error::other("当前资料已变化，请重新选择");
+            let (id, choice) = {
+                let sheet = state.sheet.borrow();
+                let view = sheet.as_ref().filter(|v| v.generation == generation).ok_or_else(stale)?;
+                (view.id.clone().ok_or_else(stale)?, view.choices.get(index).cloned().ok_or_else(stale)?)
+            };
+            state.selected = Some(id.clone());
+            state.sheet.take();
+            if !matches!(choice, Choice::Visit(_)) && w.council_access(&id) == 0 { return Err(stale()); }
+            match choice {
+                Choice::Visit(id) => state.visit(id),
+                Choice::Section(tab) => state.section(tab),
+                Choice::Detail(page) => state.trail.push((page, old_offset)),
+                Choice::Terms(offer) => {
+                    let Some((Page::Talk(terms), _)) = state.trail.last_mut() else { return Err(stale()); };
+                    *terms = offer;
+                    desk.offset = old_offset;
+                }
+                Choice::Enroll => {
+                    w.join_local_association(id.as_str())?;
+                    desk.message = "已登记为会员。可以支持派系，经营和表决仍需授权。".into();
+                    state.section(Tab::Factions);
+                    changed = true;
+                }
+                Choice::Support(slot) => {
+                    w.support_faction(&id, slot)?;
+                    desk.message = if slot.is_some() { "已登记支持立场。派系尚未承诺代提议案。" }
+                        else { "已撤回支持。" }.into();
+                    desk.offset = old_offset;
+                    changed = true;
+                }
+                Choice::Affiliate(slot) => {
+                    w.join_faction(&id, slot)?;
+                    desk.message = if slot.is_some() { "已入派。代表权另行协商。" } else { "已退派并交回授权。" }.into();
+                    desk.offset = old_offset;
+                    changed = true;
+                }
+                Choice::Commit(decision) => {
+                    let (tab, msg) = commit(w, &id, decision)?;
+                    state.section(tab);
+                    desk.message = msg;
+                    changed = true;
+                }
+            }
+        }
+    }
+    if changed { state.invalidate(); }
+    Ok(changed)
+}
+
+fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(Tab, String)> {
+    Ok(match decision {
+        Decision::Leave => {
+            w.leave_local_association(id.as_str())?;
+            (Tab::Summary, "已退出组织，相关派系授权已注销。".into())
+        }
+        Decision::Partnership(price) => {
+            if w.organization_partnership_offer(id.as_str()) != Some(price) {
+                return Err(io::Error::other("出资条件已改变，请重新查看"));
+            }
+            w.accept_organization_partnership(id.as_str())?;
+            (Tab::Assets, "出资已在本人账户和企业账本登记。".into())
+        }
+        Decision::Chair(i) => {
+            w.seek_faction_chair(id, i)?;
+            (Tab::Factions, format!("已取得{}领导职务。", w.faction_name(id, i)))
+        }
+        Decision::Office(cmd) => {
+            w.issue_office_command(id, cmd)?;
+            (Tab::Charter, "职务记录已更新，相关权力随任职关系转移。".into())
+        }
+        Decision::Constitution(cmd) => {
+            w.issue_constitution_command(id, cmd)?;
+            (Tab::Charter, "已依现行宪制登记。".into())
+        }
+        Decision::Issue(measure) => {
+            let tab = if matches!(measure, Measure::Allocate(_)) { Tab::Assets }
+                else if matches!(measure, Measure::Affiliation { .. }) { Tab::Hierarchy } else { Tab::Charter };
+            w.issue_organization_order(id, measure)?;
+            (tab, "行政命令已生效。".into())
+        }
+        Decision::Sponsor(slot, measure) => {
+            let n = w.propose_organization_measure(id, slot, measure)?;
+            (Tab::Motions, format!("{}已提出第 {n} 号议案。", w.faction_name(id, slot)))
+        }
+        Decision::Agree(terms) => {
+            let tab = if terms.request == Request::Representation { Tab::Factions } else { Tab::Motions };
+            (tab, w.settle_council_offer(id, terms)?)
+        }
+        Decision::Vote(n, voice, vote) => {
+            w.cast_organization_vote(id, n, voice, vote)?;
+            (Tab::Motions, format!("第 {n} 号议案已登记{}。表决日前可调整未承诺的立场。", vote.label()))
+        }
+    })
+}

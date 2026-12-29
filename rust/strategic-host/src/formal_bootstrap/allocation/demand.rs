@@ -1,0 +1,87 @@
+use super::*;
+
+/// Live evidence for admitting a discretionary execution. A funded contract
+/// or a consignment already on the road takes precedence over a later review.
+#[derive(Clone,Copy,PartialEq,Eq)]
+pub(super) enum Need { Open, Covered, Absent }
+
+impl InitialWorld {
+    /// Check material, contractual and cash evidence before closing a
+    /// request. In particular a frozen machine order is not a failed bid.
+    pub(super) fn active_supply_commitment(&self,id:&str,key:&str)->bool {
+        if self.armies().get(id).is_some() {
+            return self.in_transit_army_milli(id,key)>0;
+        }
+        if matches!(key,"small_arms"|"ammunition") {return self.arms_inbound(id,key)>0;}
+        if !matches!(key,"production"|"upkeep"|"consumables") {return false;}
+        let Some(org)=self.organization(id) else {return false};
+        let Some(firm)=org.firm.as_deref() else {return false};
+        self.has_owned_equipment(id)
+            || self.production_method(firm).is_some_and(|m|m.retrofit().is_some())
+            || self.ledger.machine_holds().any(|(_,a,_)|Some(a)==org.account.as_deref())
+            || self.construction_records().any(|r|r.project.organization==id
+                && matches!(r.phase(),ConstructionPhase::Building|ConstructionPhase::Suspended))
+    }
+
+    pub(super) fn execution_need(&self,row:&Org,key:&str) -> Need {
+        use Need::*;
+        let id=row.id().as_str();
+        let day=self.clock.current_day();
+        let book=&self.org_registry.allocation;
+        if key.starts_with("reship:") {
+            return if self.organization_operating(id) && self.fresh_equipment_request(id,key) {Open} else {Absent};
+        }
+        let compare=|target,stock| if target<=0 {Absent} else if target<=stock {Covered} else {Open};
+        if self.civic_payer(row) {
+            if row.kind().is_government() && matches!(key,"paper"|"small_arms"|"ammunition"|"machinery") {
+                if key=="machinery" && self.active_opponent(id).is_none() {return Absent;}
+                if self.arms_inbound(id,key)>0 {return Open;}
+                return compare(self.public_store_target(id,"",key),self.public_stores(id,key));
+            }
+            return if matches!(key,"housing"|"services") && self.ledger.default_account(id).is_some()
+                && self.has_civic_work(id,key) {Open} else {Absent};
+        }
+        if row.kind()==Kind::MilitaryUnit {
+            let Some(a)=self.armies().get(id) else { return Absent };
+            if self.in_transit_army_milli(id,key)>0 { return Open; }
+            if !self.army_supplied_by_home(a) { return Absent; }
+            let daily = if key=="preserved_food" {
+                (a.strength.saturating_add(a.condition.wounded) as i64).saturating_mul(self.staple_weight_target())
+            } else { a.daily_military_demand(false).get(key).copied().unwrap_or_default() };
+            let target = book.target(id,key);
+            let equipment=a.equipment_targets().get(key).copied().unwrap_or(0);
+            let stock=a.ordnance.equipment_milli.get(key).copied().unwrap_or(0);
+            return compare(target.limit(daily)+target.limit(equipment),
+                stock.min(target.limit(equipment)).saturating_add(self.unissued_army_freight_milli(id,key)));
+        }
+        if key=="office" || key=="activity" {
+            if self.civic_retired(id) || self.organization_fund(id).is_none() { return Absent; }
+            let (target,issued,_)=self.association_paper_need(id,key,day);
+            return compare(target,issued);
+        }
+        if matches!(key,"working_credit"|"investment_credit") {
+            let request=book.policy(id,key).and_then(|p|p.last.as_ref());
+            return if request.is_some_and(|q| q.gap>q.spent && day-q.day<=7) {Open} else {Absent};
+        }
+        if let Some(good)=key.strip_prefix("trade:") {
+            return if self.has_consignment_demand(id,good) {Open} else {Absent};
+        }
+        let mut overdue=false;
+        for (firm,installed) in self.operated_plants(id) {
+            let Some(plant)=self.funded_site_base(firm) else {continue;};
+            if let Some(w)=self.enterprises.industry_wear.get(firm).filter(|_|key=="upkeep") {
+                if w.service_due(installed,book.target(id,key))>0 {return Open;}
+                overdue|=w.service_due(installed,Satisfaction::Full)>0;
+            }
+            if key=="consumables" && self.enterprises.industry_daily_batches.get(firm)
+                .is_some_and(|&n|n.saturating_mul(plant.workers_per_batch)>=40) {return Open;}
+            if key=="production" {
+                if self.production_method(firm).is_some_and(|m|m.retrofit().is_some()) {return Open;}
+                let crisis=self.dynamic_crises.industry_effects(day);
+                if self.industrial_opportunity(plant,&crisis).is_some_and(|q|q.gap>0.
+                    || self.supply_mandate(plant,id,&q.center).is_some()) {return Open;}
+            }
+        }
+        if overdue {Covered} else {Absent}
+    }
+}

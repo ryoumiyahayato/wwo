@@ -1,0 +1,235 @@
+use super::*;
+
+impl Sheet {
+    pub(super) fn motions(&mut self, w: &InitialWorld, id: &OrgId) {
+        let motions = w.organization_motions(id);
+        if w.council_member(id, &w.player().id) {
+            self.section("发起议事");
+            self.options([("章程与人事".into(), detail(Page::CharterList), false),
+                ("资源与项目".into(), tab(Tab::Assets), false),
+                ("隶属事项".into(), tab(Tab::Hierarchy), false)]);
+        }
+        for (caption,closed) in [("当前议程",false),("最近结案",true)] {
+            self.section(caption);
+            let mut any = false;
+            for m in motions.iter().rev().filter(|m| m.stage.finished() == closed) {
+                any = true;
+                self.button(format!("第 {} 号    {}    ·    {}", m.number, m.stage.label(),
+                    w.measure_name(id, &m.measure)), Choice::Detail(Page::Motion(m.number)));
+                let date = if m.stage.open() { format!("第 {} 日表决", m.decide) }
+                    else if let Some(day) = m.closed { format!("第 {day} 日结案") }
+                    else if let Some(serial) = m.project { format!("项目 {serial} 履约中") }
+                    else { format!("第 {} 日前启动", m.deadline) };
+                self.note(format!("{}提出    ·    依{}权    ·    {date}", w.faction_name(id,m.sponsor), m.basis.label()));
+            }
+            if !any { self.note(if closed { "尚无结案记录。" } else { "当前无待处理议案，日常业务照常进行。" }); }
+        }
+    }
+
+    pub(super) fn issue(&mut self, w: &InitialWorld, id: &OrgId, row: &Org, measure: Measure) {
+        self.section("拟办事项");
+        self.text(w.measure_name(id,&measure));
+        let actor = &w.player().id;
+        let basis = match w.measure_basis(id,&measure) {
+            Ok(basis) => basis,
+            Err(e) => { self.note(e.to_string()); return; }
+        };
+        self.button(format!("核对{}权主体", basis.label()), Choice::Detail(Page::Weights(basis)));
+        if w.may_order(id,&measure) {
+            self.section("行政权限");
+            self.confirm("以现任职权下令", Decision::Issue(measure.clone()));
+        }
+        if !w.council_member(id, actor) {
+            if !w.may_order(id,&measure) { self.note("本人无权在此下令或代表派系提案。"); }
+            return;
+        }
+        self.section("派系提案");
+        let mut any = false;
+        let mut reason = String::new();
+        for slot in 0..row.factions().len() {
+            let day = match w.proposal_schedule(id, slot, &measure) {
+                Err(e) => { reason = e.to_string(); continue; }
+                Ok(day) => day,
+            };
+            let name = w.faction_name(id,slot);
+            if w.represents_faction(id,slot,actor) {
+                self.confirm(format!("代表{name}提出    ·    第 {day} 日表决"), Decision::Sponsor(slot,measure.clone()));
+            } else {
+                self.talk_button(&format!("争取{name}代提    ·    第 {day} 日表决"),slot,Request::Sponsorship(measure.clone()));
+            }
+            any = true;
+        }
+        if !any { self.note(reason); }
+        else {
+            self.note("派系接受后进入正式议程。竞争方案同日表决，通过后自动落实。");
+        }
+    }
+
+    pub(super) fn motion(&mut self, w: &InitialWorld, id: &OrgId, n: u64) {
+        let Some(m) = w.organization_motions(id).iter().find(|m| m.number == n) else {
+            self.note("该案已归入历史。"); return;
+        };
+        self.section(format!("第 {n} 号    ·    {}", m.stage.label()));
+        self.text(w.measure_name(id,&m.measure));
+        self.fact("提案派系", format!("{}   ·   按{}权表决", w.faction_name(id,m.sponsor), m.basis.label()));
+        self.fact("日程", format!("起草 {} 日   审议 {} 日   决定 {} 日", m.opened, m.opened + 2, m.decide));
+        self.note(m.note.clone());
+        if m.stage.open() {
+            self.button("查看表决主体及份额", Choice::Detail(Page::Weights(m.basis)));
+            for stance in &m.stances {
+                self.fact(w.principal_name(id, &stance.principal), stance.ballot.label());
+            }
+            if m.stage == Stage::Review {
+                let voices = w.player_voices(id, m.basis);
+                if voices.is_empty() { self.note("本人没有本案表决授权。"); }
+                for (person, weight) in voices {
+                    self.section(format!("{}  ·  权重 {weight}", w.principal_name(id, &person)));
+                    let options = Ballot::ALL.into_iter().map(|v| {
+                        let selected = m.stances.iter().any(|s| s.principal == person && s.ballot == v);
+                        let allowed = v != Ballot::Veto || w.has_veto(id,m,&person);
+                        let choice = if allowed && !selected {
+                            detail(Page::Confirm(Decision::Vote(n,person.clone(),v)))
+                        } else { None };
+                        (v.label().to_owned(), choice, selected)
+                    });
+                    self.options(options);
+                }
+                if w.council_member(id,&w.player().id) {
+                    let slot = w.participation(id,&w.player().id).support.unwrap_or(m.sponsor);
+                    let request = Request::Endorsement(n);
+                    if let Some(partner) = w.council_partners(id,slot,&request).into_iter().next() {
+                        self.button("协商支持票",Choice::Detail(Page::Talk(Negotiation {
+                            counterpart: partner, faction: slot, request, days: 28, dues: 0
+                        })));
+                    }
+                }
+            }
+        } else {
+            self.section("决定时的有效票权");
+            let t = m.tally;
+            self.text(format!("支持 {}    反对 {}    弃权 {}    中立 {}    否决 {}",
+                t.support,t.oppose,t.abstain,t.neutral,t.veto));
+            if m.stage.binding() {
+                if let Some(serial) = m.project {
+                    self.fact("执行流水", format!("第 {serial} 号"));
+                    if let Measure::Allocate(c) = &m.measure {
+                        self.button("核对执行项目", Choice::Detail(Page::Item(c.item().into())));
+                    }
+                } else {
+                    self.fact("启动期限", format!("第 {} 日",m.deadline));
+                }
+                if w.council_member(id,&w.player().id) && !matches!(m.measure,Measure::Revoke(_)) {
+                    self.button("另案申请撤销", Choice::Detail(Page::Issue(Measure::Revoke(n))));
+                }
+            }
+        }
+        self.note("弃权计入出席，中立不计。有权主体主动否决即不通过。");
+    }
+
+    pub(super) fn talk_button(&mut self, label: &str, slot: usize, request: Request) {
+        self.button(label, Choice::Detail(Page::Talk(Negotiation {
+            counterpart: Principal::Faction(slot), faction: slot, request, days: 28, dues: 0,
+        })));
+    }
+
+    fn request_text(w: &InitialWorld, id: &OrgId, offer: &Negotiation) -> String {
+        let faction = w.faction_name(id,offer.faction);
+        match &offer.request {
+            Request::Representation => format!("代表{faction}九十日"),
+            Request::Sponsorship(m) => format!("由{faction}代提   ·   {}",w.measure_name(id,m)),
+            Request::Endorsement(n) => format!("支持第 {n} 号议案"),
+        }
+    }
+
+    pub(super) fn offer(&mut self, w: &InitialWorld, id: &OrgId, row: &Org, offer: Negotiation) {
+        self.section(Self::request_text(w,id,&offer));
+        if matches!(offer.request, Request::Endorsement(_)) {
+            self.options((0..row.factions().len()).map(|i| {
+                let mut next = offer.clone();
+                next.faction = i;
+                let partner = w.council_partners(id,i,&offer.request).into_iter().next();
+                let choice = partner.map(|p| { next.counterpart = p; Choice::Terms(next) });
+                (w.faction_name(id,i).into(),choice,i == offer.faction)
+            }));
+        }
+        let partners = w.council_partners(id,offer.faction,&offer.request);
+        for group in partners.chunks(3) {
+            self.options(group.iter().map(|p| {
+                let mut next = offer.clone(); next.counterpart = p.clone();
+                let level = match p { Principal::Person(_) => "人物", Principal::Faction(_) => "派系",
+                    Principal::Organization(_) => "组织" };
+                (format!("{level} · {}",w.principal_name(id,p)),Some(Choice::Terms(next)),*p == offer.counterpart)
+            }));
+        }
+        let quote = w.assess_council_offer(id,&offer);
+        if let Ok(assessment) = &quote {
+            self.fact("支持承诺", format!("追加 {} 日    ·    至第 {} 日",offer.days, assessment.expires));
+        } else { self.note("追加支持期限"); }
+        self.options([0,14,28,56,90].map(|days| {
+            let next = Negotiation { days, ..offer.clone() };
+            (format!("{days} 日"),Some(Choice::Terms(next)),days == offer.days)
+        }));
+        if w.organization_fund(id.as_str()).is_some() {
+            self.fact("本人缴入会费账户",w.organization_currency(id.as_str()).amount(offer.dues));
+            self.options([0,5,15,30,60].map(|dues| {
+                let next = Negotiation { dues, ..offer.clone() };
+                (w.organization_currency(id.as_str()).amount(dues),Some(Choice::Terms(next)),dues == offer.dues)
+            }));
+        }
+        match quote {
+            Err(e) => {
+                self.text(e.to_string());
+                if w.participation(id,&w.player().id).support != Some(offer.faction) {
+                    self.button("查看本人支持立场", Choice::Section(Tab::Factions));
+                }
+            }
+            Ok(q) => {
+                self.rows.push(Line::Scale(q.scale,q.offered,q.asked,q.accepted));
+                if q.accepted { self.confirm("按当前条件达成协议", Decision::Agree(offer)); }
+                else { self.note("对方暂不接受。调整条件后重新估价。"); }
+                self.note(q.reasons.join("    ·    "));
+            }
+        }
+    }
+
+    pub(super) fn confirmation(&mut self, w: &InitialWorld, id: &OrgId, action: Decision) {
+        self.section("核对授权和事项");
+        self.fact("办理人物", w.principal_name(id, &Principal::Person(w.player().id.clone())));
+        self.fact("所在组织", w.council_name(id));
+        match &action {
+            Decision::Leave => self.text("退出本会并解除相应派系授权。"),
+            Decision::Partnership(amount) => self.text(format!("个人向企业实缴 {}，按当前合伙条件登记。",
+                w.organization_currency(id.as_str()).amount(*amount))),
+            Decision::Chair(i) => self.text(format!("按当前成员支持和任内实绩申请领导{}。",w.faction_name(id,*i))),
+            Decision::Office(cmd) => {
+                self.fact("职务命令",cmd.label());
+                if let Some(p) = cmd.target() { self.fact("任职主体",w.principal_name(id,p)); }
+                self.note("职务所附权力随任职转移，已有章程和产权另按原登记。");
+            }
+            Decision::Constitution(cmd) => self.text(cmd.label()),
+            Decision::Issue(m) => {
+                self.fact("行政命令",w.measure_name(id,m));
+                self.note("立即依现任权限办理。已结清的支付和交付予以保留。");
+            }
+            Decision::Sponsor(i,m) => {
+                self.fact("提案派系", w.faction_name(id,*i));
+                self.text(w.measure_name(id,m));
+                self.note("交付起草，按表决当日有效资格决定。");
+            }
+            Decision::Agree(terms) => {
+                self.fact("协商对象", w.principal_name(id,&terms.counterpart));
+                self.text(Self::request_text(w,id,terms));
+                self.text(format!("追加支持 {} 日，向组织缴付 {}。",terms.days,
+                    w.organization_currency(id.as_str()).amount(terms.dues)));
+                if let Ok(q) = w.assess_council_offer(id,terms) {
+                    self.note(format!("对方估价 {:.1}，要求 {:.1}。成交后登记承诺并即时入账。",q.offered,q.asked));
+                }
+            }
+            Decision::Vote(n,p,v) => {
+                self.fact("表决主体",w.principal_name(id,p));
+                self.text(format!("对第 {n} 号议案登记{}。",v.label()));
+            }
+        }
+        self.button("确认办理",Choice::Commit(action));
+    }
+}

@@ -676,6 +676,7 @@ impl InitialWorld {
         // A dominion keeps its own budget. Directly administered territories can remit
         // only this review's collected levy after retaining local services and one tax cycle.
         if child.status == super::organization_registration::GovernmentStatus::Dominion { return Ok(()); }
+        let Some(link) = self.fiscal_affiliation(child, parent) else { return Ok(()) };
         let parent = parent.organization.clone();
         let market = &self.macro_economy.markets()[unit].id;
         let payer = format!("account:treasury:{subject}");
@@ -683,7 +684,8 @@ impl InitialWorld {
         let levy = self.ledger.posted_amount(&levy_id, &Ledger::market_account_id(market), &payer, "market_levy", unit)
             .unwrap_or(0);
         let parent_room = MAX_AMOUNT - self.ledger.default_account(&parent).map_or(0, |a| a.cash);
-        let remit = self.discretionary_cash(subject).saturating_sub(levy).max(0).min(levy).min(parent_room);
+        let remit = link.remittable(self.discretionary_cash(subject).saturating_sub(levy).max(0).min(levy))
+            .min(parent_room);
         if remit > 0 {
             let receiver = self.ledger.treasury_account(&parent)?;
             self.ledger.transfer(&format!("imperial-levy:{unit}:{subject}:{day}"), &payer, &receiver, remit,

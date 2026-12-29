@@ -253,6 +253,10 @@ impl OrganizationDirectory {
         self.candidates.get(place).into_iter().flatten().map(|id| &self.rows[id])
     }
 
+    pub(super) fn regional_places(&self) -> impl Iterator<Item = &str> {
+        self.candidates.keys().map(String::as_str)
+    }
+
     pub(super) fn is_opening(&self, id: &str) -> bool {
         self.opening_ids.contains(id)
     }

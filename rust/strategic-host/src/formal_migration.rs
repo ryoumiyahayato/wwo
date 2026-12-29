@@ -800,10 +800,10 @@ impl InitialWorld {
         &mut self, government: &str, officer: &str, dimension: &str, label: &str, bp: u16,
     ) -> io::Result<()> {
         let label = label.trim().to_lowercase();
-        if !self.diplomatic_actor(government) || !self.serves_government(government, officer)
+        if !self.government_signatory(government, officer)
             || !valid_community_pressure(dimension, &label, bp)
         {
-            return Err(invalid("迁徙政策需要在任政府人员及有效群体与压力值。"));
+            return Err(invalid("迁徙政策须由有实控的政府首长或代理人签署，群体与压力值须有效。"));
         }
         let book = &mut self.migration.community_pressure;
         if bp == 0 {

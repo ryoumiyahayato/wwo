@@ -137,8 +137,8 @@ impl InitialWorld {
         &self, owner: &str, district: crate::administrative::AdminId, point: [f64; 2],
     ) -> Option<&str> {
         use crate::transport::{NodeCoverage, NodeKind};
-        let state = self.administration().get(district)?;
-        if state.contested || state.controlling_government_org_id.as_deref() != Some(owner) { return None; }
+        if self.administration().get(district)?.controlling_government_org_id.as_deref() != Some(owner)
+            || self.supply_controller(district) != Some(owner) { return None; }
         let network = self.transport.network();
         network.nodes().filter(|node|
             matches!(node.kind, NodeKind::City | NodeKind::Port)
@@ -156,7 +156,7 @@ impl InitialWorld {
 
     pub(super) fn supply_from_military_depot(&mut self, id: &str, good: &str, limit: i64) -> io::Result<(i64, i64)> {
         let army = &self.armies.units[id];
-        if !self.military_counter_public(army) || army.destination.is_some() {
+        if !self.army_supplied_by_home(army) || !self.military_counter_public(army) || army.destination.is_some() {
             return Ok((0, 0));
         }
         let Some(district) = self.deployed_district(army) else { return Ok((0, 0)); };
@@ -190,10 +190,12 @@ impl InitialWorld {
         let Some(station) = self.depot_service_station(&a.government) else { return Ok(()); };
         if self.administrative_opening.station_district(self.transport.network(), station)
                 .is_none_or(|origin| origin == district)
-            || self.army_unavailable_for_land(id) || !self.military_counter_public(a)
+            || self.army_unavailable_for_land(id) || !self.military_counter_public(a) || !self.army_supplied_by_home(a)
             || a.destination.is_some() || self.armies.engaged(id)
         { return Ok(()); }
         let missing: Vec<_> = a.equipment_targets().into_iter().filter_map(|(good, required)| {
+            if self.org_registry.allocation.stopped(id,&good) { return None; }
+            let required = self.org_registry.allocation.target(id,&good).limit(required);
             let held = a.ordnance.equipment_milli.get(&good).copied().unwrap_or(0)
                 .saturating_add(self.in_transit_army_milli(id, &good))
                 .saturating_add(self.unissued_army_freight_milli(id, &good));
@@ -211,6 +213,9 @@ impl InitialWorld {
     /// use the same paid passenger transit as the explicit command.
     pub(in crate::formal_bootstrap) fn paid_replacement_need(&self, id: &str) -> Option<u64> {
         let a = self.armies.units.get(id)?;
+        if !self.home_commands_army(a) || !self.district_owes_military_service(a.district, &a.government) {
+            return None;
+        }
         let receiving = self.deployed_district(a)?;
         let origin = self.transport.network().routing_node(&a.recruiting_place)?;
         let terminal = self.controlled_logistics_station(&a.government, receiving, a.point)?;
@@ -304,6 +309,10 @@ impl InitialWorld {
         let war = self.active_opponent(&owner).is_some() && !self.armies.units[id].ordnance.peacetime;
         let mut demand = self.armies.units[id].daily_military_demand(war && self.armies.engaged(id));
         let consumables = demand.clone();
+        demand.retain(|good,n| {
+            *n = self.org_registry.allocation.target(id,good).limit(*n);
+            *n > 0 && !self.org_registry.allocation.stopped(id,good)
+        });
         let targets = self.armies.units[id].equipment_targets();
         let sources = self.local_army_supply_sources(id, sites);
         let rail = sources.iter().any(|(_,_,r)| *r);
@@ -311,7 +320,8 @@ impl InitialWorld {
         // an addressed freight consignment actually arrives.
         for (good, required) in &targets {
             let current = self.armies.units[id].ordnance.equipment_milli.get(good).copied().unwrap_or(0);
-            let missing = (*required - current).max(0);
+            if self.org_registry.allocation.stopped(id,good) { continue; }
+            let missing = (self.org_registry.allocation.target(id,good).limit(*required) - current).max(0);
             if missing > 0 {
                 let n = demand.entry(good.clone()).or_default();
                 *n = n.saturating_add(missing).min(MAX_AMOUNT);
@@ -348,10 +358,13 @@ impl InitialWorld {
         let mut bought = BTreeMap::<String,i64>::new();
         let mut spending = 0i64;
         let mut treasury_shortfall = false;
+        let food = self.planned_land_rations(id)?;
+        let mut asks = BTreeMap::<String,i64>::new();
+        let mut priced = BTreeMap::<String,i64>::new();
+        let mut offers = Vec::new();
         for (source, center, _) in sources.iter().cloned() {
-            let market = self.macro_economy.markets()[&source].id.clone();
             for (good, requested) in &demand {
-                let left = *requested - bought.get(good).copied().unwrap_or(0)
+                let left = *requested - priced.get(good).copied().unwrap_or(0)
                     - allocated.get(good).copied().unwrap_or(0)
                     - delayed.get(good).copied().unwrap_or(0);
                 if left <= 0 { continue; }
@@ -364,11 +377,36 @@ impl InitialWorld {
                 let ticks = stock.price_ticks_at(price);
                 let bill = (left.min(available) as u128 * ticks as u128)
                     .div_ceil(1000 * PRICE_SCALE as u128);
-                let cash = self.field_purchase_cash(&owner, &source, quantity(bill),
-                    &format!("ordnance:{id}:{day}:{center}:{good}"))?;
+                *priced.entry(good.clone()).or_default() += left.min(available);
+                let total = asks.entry(good.clone()).or_default();
+                *total = total.saturating_add(quantity(bill)).min(MAX_AMOUNT);
+                offers.push((source.clone(),center.clone(),good,left.min(available),price,ticks));
+            }
+        }
+        let (food_invoice,food_gap)=self.price_land_rations(id,&sources,food.2-food.1);
+        asks.insert("preserved_food".into(),food_invoice);
+        let invoice = quantity(asks.values().map(|n|*n as u128).sum());
+        let budget = if let Some((unit,_,_)) = sources.first().filter(|_|invoice>0) {
+            self.field_purchase_cash(&owner,unit,invoice,&format!("ordnance:{id}:{day}"))?
+        } else { 0 };
+        let claims:Vec<_> = asks.iter().map(|(good,&bill)| {
+            let gap=if good=="preserved_food" {food_gap}
+            else {
+                let left=(demand[good]-allocated.get(good).copied().unwrap_or(0)
+                    -delayed.get(good).copied().unwrap_or(0)-priced.get(good).copied().unwrap_or(0)).max(0);
+                let marginal=offers.iter().rev().find(|o|o.2==good).map_or(0,|o|o.5);
+                bill.saturating_add(quantity((left as u128*marginal as u128).div_ceil(1000*PRICE_SCALE as u128))).min(MAX_AMOUNT)
+            };
+            crate::formal_bootstrap::allocation::Claim::new(good,gap).offered(bill)
+        }).collect();
+        let amounts = self.org_registry.allocation.split(id,budget,&claims);
+        let mut grants = asks.into_keys().zip(amounts).collect::<BTreeMap<_,_>>();
+        for (source,center,good,limit,price,ticks) in offers {
+                let market = self.macro_economy.markets()[&source].id.clone();
+                let cash = grants[good];
                 let affordable = quantity(cash.max(0) as u128 * 1000 * PRICE_SCALE as u128 / ticks as u128);
-                let n = left.min(available).min(affordable);
-                treasury_shortfall |= n < left.min(available);
+                let n = limit.min(affordable);
+                treasury_shortfall |= n < limit;
                 if n <= 0 { continue; }
                 let quote = self.macro_economy.retail_quote(&source, &center, good, n, price)?;
                 let reference = format!("ordnance:{id}:{day}:{center}:{good}");
@@ -379,17 +417,18 @@ impl InitialWorld {
                 let (paid, ()) = self.macro_economy.sell_existing_stock(&source, &market, quote, price, |amount|
                     ledger.transfer(&reference, &payer, &to, amount, minute, "purchase", id))?;
                 spending += paid;
+                *grants.get_mut(good).unwrap() -= paid;
                 *bought.entry(good.clone()).or_default() += n;
-            }
         }
-        // Apply the same appropriation to rations after the existing delivery
-        // and equipment settlement order; rations still come from local sellers.
-        let rations = self.issue_land_rations(id, &sources, &payer)?;
+        let rations = self.settle_land_rations(id,&sources,&payer,food,Some(grants["preserved_food"]))?;
         spending += rations.spending();
         let army = self.armies.units.get_mut(id).unwrap();
         army.ordnance.rations = Some(rations);
         let issued = |good:&str| bought.get(good).copied().unwrap_or(0)
             + allocated.get(good).copied().unwrap_or(0);
+        for (good,required) in &demand {
+            self.org_registry.allocation.observe(id,good,day,*required,issued(good),"千分单位");
+        }
         let mut ammo = 10_000u16;
         let mut maintenance = 10_000u16;
         army.ordnance.field_stores_milli.clear();

@@ -350,7 +350,8 @@ impl InitialWorld {
             };
             let plant = &plant;
             let Some((operator, payer, account)) = self.industrial_principal(plant) else { continue };
-            if held.is_some() && operator != *id || self.player_directs(&operator) { continue; }
+            if held.is_some() && operator != *id || held.is_none() && self.player_directs(&operator)
+                || self.org_registry.allocation.stopped(&operator,"production") { continue; }
             let Some(signal) = self.industrial_opportunity(plant, &crisis) else {
                 continue;
             };
@@ -417,6 +418,7 @@ impl InitialWorld {
                 self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
             }
             if !eligible || !signal.feasible || signal.gap <= 0. { continue; }
+            if held.is_none() && self.allocation_room(id) == 0 { continue; }
             let Some(balance) = self.ledger.default_account(&payer).filter(|b| b.account_id == account) else { continue };
             let cash = balance.available + held.map_or(0, |r| r.cap);
             let projected = if reinvest { signal.margin * 0.5 }
@@ -496,7 +498,7 @@ impl InitialWorld {
         for bank in self
             .private_credit()
             .banks()
-            .filter(|b| b.status == BankStatus::Operating && !self.player_directs(&b.organization))
+            .filter(|b| b.status == BankStatus::Operating)
         {
             if let Some(org) = self.organization(&bank.organization) {
                 banks.entry(org.unit.clone()).or_default().push(org.id.clone());

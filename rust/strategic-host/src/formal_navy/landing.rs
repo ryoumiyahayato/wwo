@@ -144,7 +144,8 @@ impl InitialWorld {
             .armies
             .units
             .get(army_id)
-            .filter(|a| a.government == owner && a.strength > 0 && !self.armies.engaged(army_id))
+            .filter(|a| a.government == owner && a.strength > 0 && !self.armies.engaged(army_id)
+                && self.home_commands_army(a))
             .ok_or_else(|| invalid("army unavailable"))?;
         let members = a.strength + a.condition.wounded;
         let origin_point = from

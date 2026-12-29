@@ -21,7 +21,15 @@ impl InitialWorld {
 
     // A dividend can only be paid by the company itself, never by a director's
     // personal account, out of retained operating profit after senior claims.
-    fn career_distribution_room(&self, org: &str, minute: i64) -> Option<(String, i64)> {
+    pub(in crate::formal_bootstrap) fn distribution_room(&self, org: &str, minute: i64) -> Option<(String, i64)> {
+        if self.org_registry.reporting_row(org)?.charter().distribution != crate::org_core::Distribution::Dividends {
+            return None;
+        }
+        self.earned_surplus(org, minute)
+    }
+
+    pub(in crate::formal_bootstrap) fn earned_surplus(&self, org: &str, minute: i64) -> Option<(String, i64)> {
+        if !self.organization_operating(org) { return None; }
         let registration = self.organization(org)?;
         let firm = registration.firm.as_deref()?;
         if self.employer_in_wind_down(firm) || self.enterprises.stopped.contains(firm)
@@ -39,30 +47,14 @@ impl InitialWorld {
 
     fn close_player_distributions(&mut self, day: u32, minute: i64) -> io::Result<()> {
         if day == 0 || day % 7 != 0 || day <= self.character_engine.last_dividend_day { return Ok(()); }
-        // A named shareholder participates according to the live cap table.
-        // No treasury interest or percentage bonus is issued to the player.
         let player = self.player.clone();
-        let declared: Vec<_> = self.enterprises.equity.iter().filter_map(|(id, e)| {
-            if e.shares.get(&player).copied().unwrap_or_default() == 0
-                || !self.org_can_operate(id, &e.manager)
-                || e.shares.keys().any(|person| self.ledger.default_account(person).is_none()) { return None; }
-            let (_, available) = self.career_distribution_room(id, minute)?;
-            let firm = self.organization(id)?.firm.as_deref()?;
-            let earned = self.ledger.operating_result(self.ledger.default_account(firm)?.account_id,
-                i64::from(day).saturating_sub(6));
-            let amount = i128::from(available).min(earned.max(0)/2);
-            (amount > 0).then(|| (id.clone(), e.manager.clone(), amount as i64))
-        }).collect();
-        for (id, manager, amount) in declared {
-            self.distribute_character_dividend(&manager, &id, amount)?;
-        }
 
         // The original opening certificate is used only until an authoritative
         // share register exists. A sale or receivership extinguishes this claim.
         if let Some(org) = self.character_engine.starter_equity_org.clone().filter(|id|
             self.character_engine.starter == Some(StarterItem::Equity)
             && !self.enterprises.equity.contains_key(id)) {
-            if let Some((from, available)) = self.career_distribution_room(&org, minute) {
+            if let Some((from, available)) = self.distribution_room(&org, minute) {
                 let firm = self.organization(&org).and_then(|row| row.firm.as_deref());
                 if firm.is_some_and(|f| self.auctions().last_sale(f).is_none()) {
                     let earned = self.ledger.operating_result(&from, i64::from(day).saturating_sub(6)).max(0);
@@ -102,6 +94,7 @@ impl InitialWorld {
         // relocation away from the job ends future shifts, never earned wages.
         if employer.is_some() && (closed || (moved && away_from_job)) {
             self.work.release(&player)?;
+            self.release_ended_employment_offices(&player);
             self.travel.disable_commute();
             employer = None;
         }
@@ -287,7 +280,7 @@ impl InitialWorld {
         if self.enterprises.equity.contains_key(org) || firm.is_none_or(|f|self.auctions().last_sale(f).is_some()){
             self.estates.certificate=None; self.estates.certificate_day=None; return Ok(());
         }
-        if let Some((from,available))=self.career_distribution_room(org,minute){
+        if let Some((from,available))=self.distribution_room(org,minute){
             // Do not count the period before the preceding distribution/handover.
             let since=i64::from(self.estates.certificate_day.unwrap_or(day.saturating_sub(7))).saturating_add(1);
             let earnings=self.ledger.operating_result(&from,since).max(0);

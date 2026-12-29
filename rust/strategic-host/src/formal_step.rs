@@ -448,6 +448,21 @@ impl InitialWorld {
                 mark("settle_customs");
                 phase!("advance_enterprise_construction_day", self.advance_enterprise_construction_day())?;
                 mark("customs_build");
+                // The new day's instructions apply prospectively. A previous shift,
+                // completed delivery or construction receipt is never reopened.
+                #[cfg(test)]
+                let mut institutions = day_measurement::start();
+                phase!("advance_offices", self.advance_offices())?;
+                #[cfg(test)]
+                day_measurement::mark_organization(&mut institutions, 0);
+                phase!("advance_affiliations", self.advance_affiliations())?;
+                #[cfg(test)]
+                day_measurement::mark_organization(&mut institutions, 1);
+                phase!("advance_councils", self.advance_councils())?;
+                self.refresh_organization_contacts();
+                #[cfg(test)]
+                day_measurement::mark_organization(&mut institutions, 2);
+                mark("organization_councils");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 1);
                 phase!("review_ai_economy_day", self.review_ai_economy_day())?;
@@ -487,6 +502,12 @@ impl InitialWorld {
                 mark("review_diplomacy");
                 phase!("advance_army_day", self.advance_army_day())?;
                 mark("advance_army_day");
+                #[cfg(test)]
+                let mut allocations = day_measurement::start();
+                phase!("advance_allocations", self.advance_allocations())?;
+                #[cfg(test)]
+                day_measurement::mark_organization(&mut allocations, 3);
+                mark("organization_allocations");
                 phase!("inspect_dynamic_crises", self.inspect_dynamic_crises())?;
                 // Newly opened crises carry the signal owner. Reconcile current
                 // jurisdiction at the same boundary as native restoration.
@@ -747,6 +768,7 @@ impl InitialWorld {
         timed_detail!("research_succession.character_to_inheritance", {
             phase!("recover_character_exposure", self.recover_character_exposure());
             phase!("settle_character_engine_day", self.settle_character_engine_day());
+            phase!("settle_company_distributions", self.settle_company_distributions(day))?;
             phase!("settle_player_career_day", self.settle_player_career_day(day, player_worked))?;
             phase!("settle_will_succession", self.settle_will_succession())?;
         });
@@ -781,6 +803,8 @@ impl InitialWorld {
         self.households.leave(person);
         phase!("remove_deceased_from_ranks", self.remove_deceased_from_ranks(person))?;
         self.service.release_named(person);
+        self.org_registry.vacate_person_offices(person, &self.player, self.clock.current_day());
+        self.release_faction_memberships(person);
         self.on_person_death_update_leaders(person);
         self.settle_estate(person, title)
     }
@@ -818,12 +842,16 @@ pub(super) mod day_measurement {
 
     thread_local! {
         static TOTALS: Cell<Option<[u128; 5]>> = const { Cell::new(None) };
+        #[cfg(test)]
+        static ORGANIZATION: Cell<[u128; 4]> = const { Cell::new([0; 4]) };
         #[cfg(feature = "baseline-profile")]
         static EXTRA_TOTALS: Cell<[u128; 7]> = const { Cell::new([0; 7]) };
     }
 
     pub(in crate::formal_bootstrap) fn enable() {
         TOTALS.set(Some([0; 5]));
+        #[cfg(test)]
+        ORGANIZATION.set([0; 4]);
         #[cfg(feature = "baseline-profile")]
         EXTRA_TOTALS.set([0; 7]);
     }
@@ -843,6 +871,20 @@ pub(super) mod day_measurement {
     }
 
     pub(in crate::formal_bootstrap) fn take() -> [u128; 5] { TOTALS.take().expect("measurement is active") }
+
+    #[cfg(test)]
+    pub(super) fn mark_organization(previous: &mut Option<Instant>, stage: usize) {
+        if let Some(previous) = previous {
+            let now = Instant::now();
+            let mut elapsed = ORGANIZATION.get();
+            elapsed[stage] += now.duration_since(*previous).as_micros();
+            ORGANIZATION.set(elapsed);
+            *previous = now;
+        }
+    }
+
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn take_organization() -> [u128; 4] { ORGANIZATION.take() }
 
     #[cfg(feature = "baseline-profile")]
     pub(super) fn start_extra() -> Option<Instant> { start() }

@@ -282,7 +282,8 @@ impl InitialWorld {
             .ok_or_else(|| invalid("inactive or unknown government"))?;
         let allowed = match terms.power {
             Power::Vote => gov.motion.as_ref().is_some_and(|m| {
-                m.electorate.contains(actor) && !m.approvals.contains(actor)
+                m.reviewing(self.clock.snapshot().total_minutes)
+                    && m.electorate.contains(actor) && !m.approvals.contains(actor)
                     && terms.subject == motion_subject(org, m)
             }),
             Power::Nominate | Power::Appoint => {
@@ -290,7 +291,7 @@ impl InitialWorld {
                     && matches!(terms.subject.as_str(), "leader" | "minister")
                     && !holds_seat(gov.cabinet(), &terms.subject, &record.beneficiary)
                     && (terms.power == Power::Nominate
-                        || gov.cabinet().leader.as_ref() == Some(actor)
+                        || self.government_signatory(org, actor)
                             && gov.clauses().permits_transfer(PowerTransfer::RoyalAppointment))
             }
         };

@@ -75,29 +75,49 @@ impl Org {
 fn is_false(value: &bool) -> bool { !*value }
 
 impl Organizations {
+    pub(crate) fn enact_article(&mut self, id: &OrgId, change: Amendment, day: i64) -> io::Result<bool> {
+        let org = self.live(id)?;
+        let next = org.charter.amended(org.kind, change)?;
+        Ok(self.record_charter_change(id, next, day).is_some())
+    }
+
+    pub(crate) fn load_faction_traits(&mut self, id: &OrgId, input: EthosBridgeInput) -> io::Result<()> {
+        self.live(id)?;
+        let org = self.row(id);
+        let management = if org.kind.is_government() { 1 } else { org.ruling };
+        for (i, f) in org.factions.iter_mut().enumerate() {
+            if f.traits == Traits::default() {
+                let role = if i == management { FactionRole::Management } else { FactionRole::Grassroots };
+                f.traits = derive_faction_base_traits(role, input);
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn record_faction_result(&mut self, id: &OrgId, slot: usize, success: bool) {
+        let Some(row) = self.rows.get_mut(id.as_str()) else { return };
+        if row.status == Status::Closed || slot >= row.factions.len() { return; }
+        let Some(other) = row.factions.iter().enumerate().filter(|(i, _)| *i != slot)
+            .max_by_key(|(_, f)| f.control.get()).map(|(i, _)| i) else { return };
+        let (loser, winner) = if success { (other, slot) } else { (slot, other) };
+        if row.factions[loser].control.0 > 1 {
+            row.factions[loser].control.0 -= 1;
+            row.factions[winner].control.0 += 1;
+        }
+        let f = &mut row.factions[slot];
+        if success {
+            f.discontent.0 = f.discontent.0.saturating_sub(3);
+            f.traits.gratitude.0 = f.traits.gratitude.0.saturating_add(1).min(100);
+            // Delivering a transparent budget can erode entrenched self-dealing.
+            if row.charter.openness.0 >= 75 { f.traits.greed.0 = f.traits.greed.0.saturating_sub(1); }
+        } else {
+            f.discontent.0 = f.discontent.0.saturating_add(4).min(100);
+            f.traits.gratitude.0 = f.traits.gratitude.0.saturating_sub(2);
+        }
+    }
+
     pub fn reform_movement(&self, id: &OrgId) -> Option<CharterMovement> {
         self.charter_movements.get(id.as_str()).copied()
-    }
-
-    pub(crate) fn check_reform_proposal(&self, id: &OrgId, slot: usize, goal: ReformGoal, day: i64) -> io::Result<()> {
-        let org = self.live(id)?;
-        if day < 0 || org.status != Status::Active || org.paralyzed.is_some()
-            || slot >= org.factions.len() || slot == org.ruling
-            || org.demand(slot).is_some_and(|claim| claim.kind != DemandKind::Power)
-            || self.charter_movements.contains_key(id.as_str())
-        {
-            return Err(invalid("organization cannot register this faction reform"));
-        }
-        goal.target(org)?;
-        Ok(())
-    }
-
-    pub(crate) fn propose_reform(&mut self, id: &OrgId, slot: usize, goal: ReformGoal, day: i64) -> io::Result<()> {
-        self.check_reform_proposal(id, slot, goal, day)?;
-        self.charter_movements.insert(id.as_str().into(), CharterMovement {
-            slot: slot as u8, goal, opened_day: day, endorsements: 1 << slot, won: false,
-        });
-        Ok(())
     }
 
     pub(crate) fn check_reform_pledge(&self, id: &OrgId, slot: usize, supports: bool) -> io::Result<()> {
@@ -116,36 +136,6 @@ impl Organizations {
         let motion = self.charter_movements.get_mut(id.as_str()).expect("validated motion");
         if supports { motion.endorsements |= 1 << slot; } else { motion.endorsements &= !(1 << slot); }
         Ok(())
-    }
-
-    pub(crate) fn represented_reform_faction(
-        &self, id: &OrgId, actor: Actor<'_>, slot: usize,
-    ) -> io::Result<bool> {
-        use Leader::*;
-        let org = self.live(id)?;
-        Ok(match (actor, org.leader(slot)) {
-            (Actor::Player(_), Some(Player)) => true,
-            (Actor::Player(person) | Actor::Person(person), Some(Historical { person: leader, .. })) =>
-                !person.is_empty() && person == leader,
-            _ => false,
-        })
-    }
-
-    /// Bind an otherwise vacant organizing seat only to a real, qualified member.
-    /// Host callers check institutional membership and the governing mandate.
-    pub(crate) fn seat_reform_member(&mut self, id: &OrgId, person: &str, slot: usize) -> io::Result<bool> {
-        let org = self.live(id)?;
-        if org.status != Status::Active || slot >= org.factions.len() || org.leader(slot).is_some()
-            || !person.starts_with("person:") || self.rows.values().any(|row| {
-                row.factions.iter().enumerate().any(|(i, _)| matches!(row.leader(i),
-                    Some(Leader::Historical { person: incumbent, .. }) if incumbent == person))
-            })
-        {
-            return Ok(false);
-        }
-        self.row(id).seats.get_or_insert_with(Default::default).0[slot] =
-            Some(Leader::Historical { person: person.into(), traits: Traits::default() });
-        Ok(true)
     }
 
     /// Only the explicit faction endorsements count; pressure is not a vote.
@@ -268,7 +258,10 @@ impl Organizations {
         for row in self.rows.values() {
             if let Some(receipt) = &row.last_charter_reform {
                 if receipt.org != *row.id() || receipt.day < 0 || receipt.before == receipt.after
-                    || receipt.before.openness != receipt.after.openness
+                    || (receipt.before.openness != receipt.after.openness &&
+                        (receipt.before.power != receipt.after.power
+                            || receipt.before.succession != receipt.after.succession
+                            || receipt.before.distribution != receipt.after.distribution))
                 {
                     return Err(invalid("invalid charter reform receipt"));
                 }

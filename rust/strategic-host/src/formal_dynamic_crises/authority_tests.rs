@@ -84,9 +84,13 @@ fn three_member_reform_government(world: &mut InitialWorld) -> String {
     let incoming = Cabinet { leader: Some(leader.clone()), ministers: cabinet.ministers.into_iter().take(2).collect() };
     assert_eq!(incoming.members().count(), 3);
     world.propose_government_change(DE, &leader, GovernmentProposal::Transfer { path: PowerTransfer::RoyalAppointment, incoming }).unwrap();
-    world.enact_government_change(DE, &leader).unwrap();
+    world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    world.vote_government_change(DE, &leader, true).unwrap();
+    world.advance_migrated_domains(5 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     world.propose_government_change(DE, &leader, GovernmentProposal::Amend(Amendment::Central(CentralDecision::VanguardParty))).unwrap();
-    world.enact_government_change(DE, &leader).unwrap();
+    world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    world.vote_government_change(DE, &leader, true).unwrap();
+    world.advance_migrated_domains(11 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     leader
 }
 
@@ -94,7 +98,6 @@ fn pending_reform() -> (WorldBootstrap, InitialWorld, String, AdminId) {
     let bootstrap = three_continent_bootstrap();
     let mut world = bootstrap.create("german_empire").unwrap();
     let leader = three_member_reform_government(&mut world);
-    world.advance_migrated_domains(7 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     let district = world.administrative_opening.places["place:berlin"];
     open_crisis(&mut world, CrisisKind::RevolutionaryUpheaval, Scope::Government(DE.into()), DE, None);
     world.choose_dynamic_crisis(1, DE, Decision::ParliamentaryReform).unwrap();
@@ -104,6 +107,10 @@ fn pending_reform() -> (WorldBootstrap, InitialWorld, String, AdminId) {
 #[test]
 fn three_voters_one_approval_cannot_claim_reform_unrest_reduction() {
     let (bootstrap, mut world, leader, district) = pending_reform();
+    let introduced = world.clock.current_day();
+    assert!(world.vote_government_change(DE, &leader, true).is_err());
+    world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    world.vote_government_change(DE, &leader, true).unwrap();
     let motion = world.regime_government(DE).unwrap().motion.as_ref().unwrap();
     assert_eq!(motion.electorate.len(), 3);
     assert_eq!(motion.approvals.len(), 1);
@@ -117,11 +124,13 @@ fn three_voters_one_approval_cannot_claim_reform_unrest_reduction() {
         .find(|v| **v != leader).unwrap().clone();
     world.vote_government_change(DE, &voter, true).unwrap();
     assert_eq!(world.crisis_unrest_bp(district), 1200, "votes alone do not enact an amendment");
-    world.enact_government_change(DE, &leader).unwrap();
-    assert_eq!(world.crisis_unrest_bp(district), -1800);
-    assert_eq!(world.dynamic_crisis_log()[0].choice.as_ref().unwrap().reform_enacted_day, Some(7));
+    assert!(world.enact_government_change(DE, &leader).is_err());
+    world.advance_migrated_domains(11 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let crisis = &world.dynamic_crisis_log()[0];
+    assert_eq!(crisis.unrest_delta(world.clock.current_day()), if crisis.active() { -1800 } else { -3000 });
+    assert_eq!(crisis.choice.as_ref().unwrap().reform_enacted_day, Some(introduced + 13));
     let restored = reload(&bootstrap, &world);
-    assert_eq!(restored.crisis_unrest_bp(district), -1800);
+    assert_eq!(restored.crisis_unrest_bp(district), world.crisis_unrest_bp(district));
     let mut wrong_motion = world.snapshot();
     wrong_motion["dynamic_crises"]["log"][0]["choice"]["reform_motion"] = json!("dynamic_crisis:2");
     assert!(bootstrap.restore_native(serde_json::from_value(wrong_motion).unwrap()).is_err());
@@ -130,16 +139,25 @@ fn three_voters_one_approval_cannot_claim_reform_unrest_reduction() {
 #[test]
 fn rejected_and_withdrawn_reforms_release_pending_crisis_response() {
     let (bootstrap, mut world, leader, district) = pending_reform();
-    world.withdraw_government_change(DE, &leader).unwrap();
-    assert!(world.dynamic_crisis_log()[0].choice.is_none());
-    assert_eq!(world.crisis_unrest_bp(district), 1200);
-    world.choose_dynamic_crisis(1, DE, Decision::ParliamentaryReform).unwrap();
+    let id = crate::formal_bootstrap::market_party::OrgId::new(DE).unwrap();
+    let slot = world.regime_government(DE).unwrap().motion.as_ref().unwrap().sponsor.unwrap();
+    if world.represents_faction(&id,slot,&leader) {
+        world.withdraw_government_change(DE, &leader).unwrap();
+        assert!(world.dynamic_crisis_log()[0].choice.is_none());
+        assert_eq!(world.crisis_unrest_bp(district), 1200);
+        world.choose_dynamic_crisis(1, DE, Decision::ParliamentaryReform).unwrap();
+    } else {
+        assert!(world.withdraw_government_change(DE, &leader).is_err());
+    }
+    world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     let voters: Vec<_> = world.regime_government(DE).unwrap().motion.as_ref().unwrap().electorate.iter()
         .filter(|v| **v != leader).cloned().collect();
     world.vote_government_change(DE, &voters[0], false).unwrap();
     assert!(world.dynamic_crisis_log()[0].choice.is_some());
     world = reload(&bootstrap, &world);
     world.vote_government_change(DE, &voters[1], false).unwrap();
+    assert!(world.regime_government(DE).unwrap().motion.is_some());
+    world.advance_migrated_domains(4 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(world.regime_government(DE).unwrap().motion.is_none());
     assert!(world.dynamic_crisis_log()[0].choice.is_none());
     assert_eq!(world.crisis_unrest_bp(district), 1200);

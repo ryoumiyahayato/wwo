@@ -1,14 +1,126 @@
 use super::*;
 use crate::formal_bootstrap::WorldBootstrap;
+use crate::formal_clock::MINUTES_PER_DAY;
+
+fn advance_days(world: &mut InitialWorld, n: i64) {
+    world.advance_migrated_domains(n * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+}
+
+#[test]
+fn legacy_constitution_preserves_adopted_article_and_responsors_pending_business() {
+    const DE: &str = "organization:gov_german_empire";
+    let b = WorldBootstrap::load().unwrap();
+    let mut w = b.create("german_empire").unwrap();
+    let ruler = w.government_cabinet(DE).unwrap().leader.clone().unwrap();
+    w.propose_government_change(DE, &ruler, GovernmentProposal::Amend(
+        Amendment::Central(CentralDecision::ParliamentaryMajority))).unwrap();
+    let mut old = w.snapshot();
+    let fields = old["regime"]["governance"][DE]["motion"].as_object_mut().unwrap();
+    for field in ["session","sponsor","suggested_by"] { fields.remove(field); }
+    let restored = b.restore_native(serde_json::from_value(old.clone()).unwrap()).unwrap();
+    let pending = restored.regime_government(DE).unwrap().motion.as_ref().unwrap();
+    assert!(pending.sponsor.is_some() && !pending.carried());
+    old["regime"]["governance"][DE]["motion"]["approvals"] = serde_json::json!([ruler]);
+    let mut restored = b.restore_native(serde_json::from_value(old).unwrap()).unwrap();
+    let adopted = restored.regime_government(DE).unwrap().motion.as_ref().unwrap();
+    assert!(adopted.carried() && adopted.sponsor.is_none());
+    assert!(restored.enact_government_change(DE,&ruler).is_err());
+    restored.clock.advance_minutes(13 * MINUTES_PER_DAY).unwrap();
+    restored.advance_constitutions().unwrap();
+    assert_eq!(restored.regime_government(DE).unwrap().clauses().central, CentralDecision::ParliamentaryMajority);
+    restored.validate_governance().unwrap();
+}
+
+#[test]
+fn constitutional_alternatives_share_one_vote_and_distinguish_royal_veto() {
+    use crate::formal_bootstrap::{market_party::OrgId, council::Ballot};
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("german_empire").unwrap();
+    let id = OrgId::new("organization:gov_german_empire").unwrap();
+    let raw = id.as_str();
+    let cabinet = world.government_cabinet(raw).unwrap().clone();
+    let ruler = cabinet.leader.unwrap();
+    let minister = cabinet.ministers.first().unwrap();
+    let first = GovernmentProposal::Amend(Amendment::Central(CentralDecision::VanguardParty));
+    let other = GovernmentProposal::Amend(Amendment::Central(CentralDecision::ParliamentaryMajority));
+    world.propose_government_change(raw, &ruler, first).unwrap();
+    world.propose_government_change(raw, minister, other.clone()).unwrap();
+    let head = world.regime_government(raw).unwrap().motion.as_ref().unwrap();
+    assert!(head.alternatives().all(|m| m.sponsor.is_some() && !m.voted(&ruler)));
+    assert_eq!(head.alternatives().count(), 2);
+    assert!(world.vote_government_change(raw, &ruler, true).is_err());
+    let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    world.clock.advance_minutes(2 * MINUTES_PER_DAY).unwrap();
+    assert!(world.cast_constitution(&id,0,minister,Ballot::Veto).is_err());
+    for (vote, index) in [(Ballot::Support,0), (Ballot::Oppose,1), (Ballot::Abstain,2),
+        (Ballot::Neutral,3), (Ballot::Veto,4)] {
+        world.cast_constitution(&id,0,&ruler,vote).unwrap();
+        let tally = world.regime_government(raw).unwrap().motion.as_ref().unwrap().tally();
+        assert_eq!(tally[index],1);
+        assert_eq!(tally[..5].iter().sum::<u64>(), 1);
+        if vote == Ballot::Support { assert!(world.cast_constitution(&id,1,&ruler,vote).is_err()); }
+    }
+    world.cast_constitution(&id,1,&ruler,Ballot::Support).unwrap();
+    world.validate_governance().unwrap();
+    world.clock.advance_minutes(4 * MINUTES_PER_DAY).unwrap();
+    world.advance_constitutions().unwrap();
+    let gov = world.regime_government(raw).unwrap();
+    assert_eq!(gov.motion.as_ref().unwrap().proposal,other);
+    assert!(gov.last_decision.iter().any(|line| line.contains("遭否决")));
+    assert!(world.enact_government_change(raw,&ruler).is_err());
+    assert!(world.vote_government_change(raw,&ruler,false).is_err());
+    world.clock.advance_minutes(7 * MINUTES_PER_DAY).unwrap();
+    world.advance_constitutions().unwrap();
+    let gov = world.regime_government(raw).unwrap();
+    assert_eq!(gov.records.len(),1);
+    assert_eq!(gov.clauses().central, CentralDecision::ParliamentaryMajority);
+    world.validate_governance().unwrap();
+}
+
+#[test]
+fn unstaffed_elective_government_convenes_without_fabricating_people() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::org_core::Principal;
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("german_empire").unwrap();
+    let count = world.named_people().count();
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_constitutions().unwrap();
+    let (raw, motion) = world.regime.governance.0.iter().find_map(|(id, gov)| {
+        let motion = gov.motion.as_ref()?;
+        (motion.collective() && gov.clauses().head == HeadOfState::PeriodicallyElected)
+            .then_some((id.clone(),motion))
+    }).expect("opening contains unstaffed governments with no personal roll");
+    assert!(motion.electorate.is_empty());
+    assert_eq!(motion.proposer,raw);
+    assert!(!motion.carried());
+    let key = OrgId::new(&raw).unwrap();
+    world.clock.advance_minutes(6 * MINUTES_PER_DAY).unwrap();
+    world.advance_constitutions().unwrap();
+    assert!(world.regime_government(&raw).unwrap().motion.as_ref().unwrap().carried());
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_constitutions().unwrap();
+    assert!(matches!(world.org_registry.office_holder(&key),Some(Principal::Faction(_))));
+    assert!(!world.org_registry.office_is_acting(&key));
+    assert_eq!(world.named_people().count(),count);
+    assert!(world.government_cabinet(&raw).unwrap().members().next().is_none());
+    world.validate_governance().unwrap();
+    world.validate_offices().unwrap();
+}
 
 fn approve(world: &mut InitialWorld, government: &str, actor: &str, proposal: GovernmentProposal) {
+    let delay = if matches!(proposal, GovernmentProposal::Amend(_)) { 13 } else { 7 };
+    let before = world.regime_government(government).unwrap().records.len();
     world.propose_government_change(government, actor, proposal).unwrap();
+    advance_days(world, 2);
     let voters = world.regime_government(government).unwrap().motion.as_ref().unwrap().electorate.clone();
     let threshold = voters.len() / 2 + 1;
     for voter in voters.into_iter().take(threshold) {
         world.vote_government_change(government, &voter, true).unwrap();
     }
-    world.enact_government_change(government, actor).unwrap();
+    assert!(world.enact_government_change(government, actor).is_err());
+    advance_days(world, delay - 2);
+    assert_eq!(world.regime_government(government).unwrap().records.len(), before + 1);
 }
 
 #[test]
@@ -95,6 +207,8 @@ fn ordinary_motion_dissent_round_trips_and_votes_can_change_before_rejection() {
     approve(&mut world, DE, &leader, GovernmentProposal::Amend(Amendment::Central(CentralDecision::VanguardParty)));
     world.propose_government_change(DE, &leader, GovernmentProposal::Amend(Amendment::Local(LocalGovernance::WorkersPeasantsSoldiers))).unwrap();
     let voter = world.government_cabinet(DE).unwrap().ministers.first().unwrap().clone();
+    advance_days(&mut world, 2);
+    world.vote_government_change(DE, &leader, true).unwrap();
     world.vote_government_change(DE, &voter, false).unwrap();
     let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
     let motion = world.regime_government(DE).unwrap().motion.as_ref().unwrap();
@@ -103,7 +217,88 @@ fn ordinary_motion_dissent_round_trips_and_votes_can_change_before_rejection() {
     assert!(motion.crisis_reference.is_none());
     world.vote_government_change(DE, &voter, true).unwrap();
     assert!(world.regime_government(DE).unwrap().motion.as_ref().unwrap().rejections.is_empty());
-    world.enact_government_change(DE, &leader).unwrap();
+    assert!(world.enact_government_change(DE, &leader).is_err());
+    advance_days(&mut world, 11);
     let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
     assert_eq!(restored.regime_government(DE).unwrap().clauses().local, LocalGovernance::WorkersPeasantsSoldiers);
+}
+
+#[test]
+fn authorized_cabinet_change_binds_and_automatically_exchanges_only_the_signature() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::formal_clock::MINUTES_PER_DAY;
+    const DE: &str = "organization:gov_german_empire";
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("german_empire").unwrap();
+    let id = OrgId::new(DE).unwrap();
+    let law = world.regime_government(DE).unwrap().clauses();
+    let mut incoming = world.government_cabinet(DE).unwrap().clone();
+    let prior = incoming.leader.take().unwrap();
+    let successor = incoming.ministers.pop_first().unwrap();
+    incoming.ministers.insert(prior.clone());
+    incoming.leader = Some(successor.clone());
+    world.propose_government_change(DE, &prior, GovernmentProposal::Transfer {
+        path: PowerTransfer::RoyalAppointment, incoming: incoming.clone(),
+    }).unwrap();
+    assert!(world.vote_government_change(DE, &prior, false).is_err());
+    assert!(world.constitution_summary(&id).iter().any(|s| s.contains("起草中")));
+    let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    world.clock.advance_minutes(2 * MINUTES_PER_DAY).unwrap();
+    world.vote_government_change(DE, &prior, true).unwrap();
+    world.clock.advance_minutes(4 * MINUTES_PER_DAY).unwrap();
+    world.advance_constitutions().unwrap();
+    assert!(world.constitution_summary(&id).iter().any(|s| s.contains("已通过")));
+    assert!(world.withdraw_government_change(DE, &prior).is_err());
+    assert!(world.vote_government_change(DE, &prior, false).is_err());
+    assert!(world.enact_government_change(DE, &prior).is_err());
+    assert!(world.org_registry.office_held_by(&id, &prior));
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_constitutions().unwrap();
+    assert_eq!(world.government_cabinet(DE), Some(&incoming));
+    assert_eq!(world.regime_government(DE).unwrap().clauses(), law);
+    assert!(world.regime_government(DE).unwrap().motion.is_none());
+    assert!(world.org_registry.office_held_by(&id, &successor));
+    assert!(!world.org_registry.office_held_by(&id, &prior));
+    world.validate_governance().unwrap();
+    world.validate_offices().unwrap();
+}
+
+#[test]
+fn adopted_amendment_survives_the_last_minister_and_is_published_by_the_caretaker() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::formal_clock::MINUTES_PER_DAY;
+    const DE: &str = "organization:gov_german_empire";
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("empire_of_japan").unwrap();
+    let id = OrgId::new(DE).unwrap();
+    let leader = world.government_cabinet(DE).unwrap().leader.clone().unwrap();
+    approve(&mut world, DE, &leader, GovernmentProposal::Transfer {
+        path: PowerTransfer::RoyalAppointment,
+        incoming: Cabinet { leader: Some(leader.clone()), ministers: BTreeSet::new() },
+    });
+    let article = Amendment::Central(CentralDecision::ParliamentaryMajority);
+    world.propose_government_change(DE, &leader, GovernmentProposal::Amend(article)).unwrap();
+    advance_days(&mut world, 2);
+    world.vote_government_change(DE, &leader, true).unwrap();
+    advance_days(&mut world, 4);
+    assert!(world.regime_government(DE).unwrap().motion.as_ref().unwrap().carried());
+    let character = crate::formal_character::political_death(&world.player, &world.identities,
+        world.character.day, &world.character, &leader, "regression: minister vacancy").unwrap();
+    world.settle_person_death(&leader, world.clock.snapshot().total_minutes).unwrap();
+    world.character = character;
+    assert!(world.government_cabinet(DE).unwrap().members().next().is_none());
+    world.clock.advance_minutes(6 * MINUTES_PER_DAY).unwrap();
+    world.advance_offices().unwrap();
+    assert!(world.org_registry.office_is_acting(&id));
+    assert!(world.regime_government(DE).unwrap().motion.is_some());
+    assert!(world.enact_government_change(DE, DE).is_err());
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_offices().unwrap();
+    let gov = world.regime_government(DE).unwrap();
+    assert!(gov.motion.is_none());
+    assert_eq!(gov.clauses().central, CentralDecision::ParliamentaryMajority);
+    assert!(matches!(&gov.records.last().unwrap().action, GovernmentAction::Ratified {
+        enacted_by, .. } if enacted_by == DE));
+    world.validate_governance().unwrap();
+    world.validate_offices().unwrap();
 }

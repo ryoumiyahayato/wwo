@@ -221,6 +221,10 @@ fn march(army: &mut StrategicArmy) {
 }
 
 impl InitialWorld {
+    pub(super) fn prioritize_affiliated_army(&mut self, id: &str) {
+        self.armies.directives.entry(id.to_owned()).or_default().priority = SupplyPriority::High;
+    }
+
     pub(crate) fn world_military_cell_at(&self, point: [f64; 2], size_km: u8) -> Option<MilitaryCell> {
         MilitaryCell::at_with_topology(point, size_km, self.military_grid_topology())
     }
@@ -305,7 +309,8 @@ impl InitialWorld {
                     .as_deref()?;
                 let site = self.place_coordinates(place)?;
                 if self.world_military_cell_at(site, cell.size_km) != Some(cell)
-                    || !self.player_directs(owner)
+                    || !self.player_commands_government(owner)
+                    || !self.district_owes_military_service(district, owner)
                     || self.army_recruitment_site(place).is_none()
                 {
                     return None;
@@ -354,7 +359,7 @@ impl InitialWorld {
             .ok_or_else(|| invalid("no direct command: negotiate a march with the commander"))?
             .clone();
         let army = &self.armies.units[id];
-        let authority = if self.military_organization(&army.organization).is_some_and(|o| o.parent().is_none()) {
+        let authority = if self.military_organization(&army.organization).is_some_and(|o| o.commanded_by().is_none()) {
             id
         } else { &owner };
         self.order_army_march(authority, id, destination)
@@ -414,7 +419,7 @@ impl InitialWorld {
         const FIRST_RESERVE_MIN: u64 = 100;
         const FIRST_RESERVE_CAP: u64 = 1_000;
         if self.player_directs(owner) || self.declared_opponent(owner).is_none()
-            || self.armies.units.values().any(|unit| unit.government == owner
+            || self.armies.units.values().any(|unit| unit.government == owner && self.home_commands_army(unit)
                 && (unit.strength > 0 || unit.condition.wounded > 0 || unit.condition.captured > 0))
         {
             return Ok(());
@@ -446,6 +451,7 @@ impl InitialWorld {
             if self.administration().get(district).is_none_or(|state| state.contested
                 || state.controlling_government_org_id.as_deref() != Some(owner))
                 || !self.registration_allows_recruitment(district)
+                || !self.district_owes_military_service(district, owner)
             { continue; }
             let Some((_, pool)) = self.army_recruitment_site(place) else { continue };
             if !self.place_coordinates(place).and_then(|point| self.world_military_cell_at(point, 5)).is_some_and(strategic) {
@@ -521,7 +527,7 @@ impl InitialWorld {
         let (district, pool) = self
             .army_recruitment_site(place)
             .ok_or_else(|| invalid("place lacks a district population pool"))?;
-        if !self.registration_allows_recruitment(district) {
+        if !self.registration_allows_recruitment(district) || !self.district_owes_military_service(district, owner) {
             return Err(invalid("cannot recruit in contested or occupied districts"));
         }
         if self
@@ -587,19 +593,41 @@ impl InitialWorld {
         Ok(())
     }
 
+    /// A district's fiscal identity does not license compulsory recruitment.
+    /// Outside dependencies the ordinary territorial checks still apply.
+    fn district_owes_military_service(&self, district: AdminId, owner: &str) -> bool {
+        self.imperial_district(district).is_none_or(|(subject, parent)|
+            owner == parent.organization && self.fiscal_affiliation(subject, parent)
+                .is_some_and(|a| a.obligations.military_service && a.can_direct(crate::org_core::SuperiorRight::Command)))
+    }
+
+    /// The army's country remains the reference for existing payroll, service,
+    /// casualty and battle records. New orders require a live chain of command.
+    pub(in crate::formal_bootstrap) fn home_commands_army(&self, army: &StrategicArmy) -> bool {
+        self.military_organization(&army.organization).and_then(|o| o.commanded_by())
+            .is_some_and(|p| p.as_str() == army.government)
+    }
+
+    pub(in crate::formal_bootstrap) fn army_supplied_by_home(&self, army: &StrategicArmy) -> bool {
+        self.military_organization(&army.organization).is_some_and(|o|
+            o.supplied_by_parent() && o.parent().is_some_and(|p| p.as_str() == army.government))
+    }
+
     /// Command eligibility shared by autonomous planning and the domain order.
     pub(in crate::formal_bootstrap) fn can_order_army_march(&self, owner: &str, id: &str) -> bool {
         self.political_successor(owner).is_none()
             && !self.armies.engaged(id)
             && !self.army_unavailable_for_land(id)
-            && !self.military_refuses_orders(id)
+            && (!self.military_refuses_orders(id) || owner == id && self.player_commands_army(id)
+                && self.military_organization(&self.armies.units[id].organization)
+                    .is_some_and(|o| o.commanded_by().is_none() && o.efficiency_bp() >= 10_000))
             && self.army_directive(id).posture != ArmyPosture::Defend
             && self.armies.units.get(id).is_some_and(|a| a.strength > 0
                 && (!id.starts_with("army:ai_first_") || a.condition.organization_bp == 10_000
                     && a.supply == ArmySupply::Connected
                     && a.ordnance.ammunition_bp > 0
                     && a.ordnance.rations.as_ref().is_some_and(|issue| issue.shortfall_milli() == 0))
-                && self.military_organization(&a.organization).is_some_and(|o| match o.parent() {
+                && self.military_organization(&a.organization).is_some_and(|o| match o.commanded_by() {
                     Some(parent) => parent.as_str() == owner && a.government == owner,
                     None => owner == id && self.player_commands_army(id),
                 }))
@@ -722,12 +750,14 @@ impl InitialWorld {
 
     fn army_enemy(&self, id: &str) -> Option<String> {
         let army = self.armies.units.get(id)?;
+        if !self.home_commands_army(army) { return None; }
         self.armies
             .units
             .iter()
             .find(|(other_id, other)| {
                 !self.army_unavailable_for_land(other_id) && !self.armies.engaged(other_id) && other.strength > 0
                     && same_space(army.cell, other.cell)
+                    && self.home_commands_army(other)
                     && self.at_war(&army.government, &other.government)
             })
             .map(|(id, _)| id.clone())
@@ -740,7 +770,7 @@ impl InitialWorld {
         cell: MilitaryCell,
         defender: Option<&str>,
     ) -> Option<(MilitaryCell, AdminId)> {
-        if !self.administrative_state.has_controller(&army.government) {
+        if !self.home_commands_army(army) || !self.administrative_state.has_controller(&army.government) {
             return None;
         }
         sites.objective_at(cell, |point, id| {
@@ -776,8 +806,7 @@ impl InitialWorld {
         by_priority.sort_by_key(|id| std::cmp::Reverse(self.army_directive(id).priority));
         for id in &by_priority {
             let army = &self.armies.units[id];
-            if !self.army_unavailable_for_land(id)
-                && self.military_organization(&army.organization).is_some_and(|o|o.parent().is_some()) {
+            if !self.army_unavailable_for_land(id) && self.army_supplied_by_home(army) {
                 self.procure_army_day_with_freight(id, &sites, Some(|world, army, good, limit| {
                     let delivered = world.take_army_allocation(army, good, limit);
                     let delayed = world.in_transit_army_milli(army, good)
@@ -865,7 +894,7 @@ impl InitialWorld {
             if self.army_detained(&id) || army.strength == 0 && army.condition.wounded == 0 {
                 continue;
             }
-            let supplied = self.military_organization(&army.organization).is_some_and(|o|o.parent().is_some()) &&
+            let supplied = self.army_supplied_by_home(army) &&
                 (self.navy_army_supplied(&id) || (!self.army_unavailable_for_land(&id) && sites.army_supplied(self, army)));
             self.settle_army_condition(&id, supplied && !self.army_delivery_delayed(&id))?;
             let army = &self.armies.units[&id];

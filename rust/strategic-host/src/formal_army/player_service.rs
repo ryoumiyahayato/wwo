@@ -7,7 +7,7 @@ use crate::{
     formal_ledger::MAX_AMOUNT,
     formal_negotiation::{BreachLeverage, NegotiationVerdict},
     formal_service::{DutyCondition, FieldDuty},
-    org_core::{Alignment, Amendment, DemandKind, Engagement, Leader, Outcome, Percent, Side},
+    org_core::{Alignment, Amendment, DemandKind, Leader, Outcome, Percent, Side},
     org_core::{Holdings, Kind, Org},
 };
 
@@ -140,10 +140,12 @@ impl InitialWorld {
         self.player_alive()
             && army.strength > 0
             && (matches!(org.executive(), Some(Leader::Player))
+                && self.org_registry.office_held_by(&army.organization, &self.player)
+                && self.org_registry.office_control(&army.organization) > 0
                 && self.player_in_ranks(id)
                 && self.player_field_duty().is_some_and(|d| d.commanding)
-                || org.parent().is_some_and(|p| {
-                    p.as_str() == army.government && self.player_directs(&army.government)
+                || org.commanded_by().is_some_and(|p| {
+                    p.as_str() == army.government && self.player_commands_government(&army.government)
                 }))
     }
 
@@ -241,6 +243,7 @@ impl InitialWorld {
             true,
         )?;
         self.work.remove_actor(&self.player);
+        self.release_ended_employment_offices(&self.player.clone());
         self.service.duties.insert(
             self.player.clone(),
             FieldDuty::new(self.clock.snapshot().total_minutes),
@@ -258,16 +261,22 @@ impl InitialWorld {
         let a = self.armies.units.get(id)?;
         let org = self.military_organization(&a.organization)?;
         let person = match org.executive() {
-            Some(Leader::Historical { person, .. }) => person.as_str(),
+            Some(Leader::Historical { person, .. }) => {
+                if !self.org_registry.office_held_by(&a.organization, person)
+                    || self.org_registry.office_control(&a.organization) == 0 { return None; }
+                person.as_str()
+            }
             Some(Leader::Player) => {
                 return self
                     .player_commands_army(id)
                     .then_some(self.player.as_str())
             }
-            _ => self
-                .government_cabinet(org.parent()?.as_str())?
-                .leader
-                .as_deref()?,
+            _ => {
+                let parent = org.commanded_by()?;
+                let signer = self.government_cabinet(parent.as_str())?.leader.as_deref()?;
+                if !self.government_signatory(parent.as_str(), signer) { return None; }
+                signer
+            }
         };
         self.population.unit_for_person(person)?;
         Some(person)
@@ -313,16 +322,7 @@ impl InitialWorld {
 
     fn assign_player_executive(&mut self, id: &str, slot: usize) -> io::Result<()> {
         let unit = &self.armies.units[id].organization;
-        self.org_registry.engage(
-            unit,
-            slot,
-            Engagement::Enter,
-            Percent::default(),
-            &[],
-            Default::default,
-        )?;
-        self.org_registry
-            .replace_with_player(unit, slot)?;
+        self.org_registry.grant_military_command(unit, slot, &self.player, self.clock.current_day())?;
         self.service
             .duties
             .get_mut(&self.player)
@@ -497,14 +497,7 @@ impl InitialWorld {
             ideology: 0,
             economic_leverage,
         }];
-        let result = self.org_registry.showdown(
-            &home,
-            slot,
-            &alignment,
-            &mut BTreeMap::new(),
-            None,
-            Percent::default,
-        )?;
+        let result = self.resolve_military_showdown(home.as_str(), slot, &alignment, None)?;
         if result.outcome
             == (Outcome::Suppression {
                 winner: Side::Challenger,
@@ -623,6 +616,7 @@ impl InitialWorld {
         self.org_registry.insert(shell, None)?;
         self.org_registry
             .amend(&org, Amendment::Openness(Percent::new(5)?))?;
+        self.org_registry.discharge_commander(&self.armies.units[&id].organization, &actor, self.clock.current_day());
         self.service.release_named(&actor);
         self.service.enlist_named(
             &self.population,

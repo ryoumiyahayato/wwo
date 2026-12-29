@@ -225,6 +225,7 @@ impl Host {
             || std::mem::take(&mut desk.select_cession)
             || desk.drawer == Drawer::Diplomacy && desk.partner.take().is_some()
             || matches!(desk.drawer, Drawer::Region(_)) && desk.selected_region_org.take().is_some()
+            || desk.drawer == Drawer::Council && desk.council.back()
             || desk.drawer == Drawer::Commerce && desk.dismiss_commerce_detail();
         if !nested { desk.open(Drawer::Closed); }
         desk.offset = 0;
@@ -294,7 +295,7 @@ impl Host {
             return Err(std::io::Error::new(std::io::ErrorKind::WouldBlock, self.feedback.clone()));
         }
         let Some(w) = native.active_world_mut() else { return Ok(()); };
-        let gov = gameplay::owner(w);
+        let gov = gameplay::diplomatic_issuer(w);
         let invalid = |s| std::io::Error::other(s);
         // Personal orders never pass through diplomatic credentials or treaty
         // settlement. The domain rechecks the actual player, unit and signer.
@@ -302,8 +303,8 @@ impl Host {
             && desk.drawer == Drawer::Forces && desk.proposal.is_none()
             && desk.operations.military.is_some();
         if matches!(control,Control::War|Control::Embargo|Control::Propose(_)|Control::Cede(_)|Control::Submit)
-            && !military_submit && w.player_organization_role(&gov) != Some(wwo_map_lab::formal_bootstrap::organization_registration::OrganizationRole::Officeholder) {
-            return Err(invalid("此举须以本国政府任职人物办理"));
+            && !military_submit && !w.player_commands_government(&gov) {
+            return Err(invalid("此举须由有实控的政府首长或代理人签署"));
         }
         let mut locate=None;
         match control {
@@ -322,6 +323,16 @@ impl Host {
                 }
             }
             Control::Briefings(c) => locate=gameplay::briefings::apply(c,desk,w,&self.world)?,
+            Control::Council(input) => {
+                if !gameplay::council::apply(input, desk, w)? { return Ok(()); }
+            }
+            Control::VisitOrganization => {
+                let raw = desk.selected_region_org.as_deref().or_else(|| desk.operations.selected_org())
+                    .ok_or_else(|| invalid("请先选择一个组织"))?;
+                let id = wwo_map_lab::formal_bootstrap::market_party::OrgId::new(raw)?;
+                desk.open(Drawer::Council);
+                desk.council.visit(id);
+            }
             Control::Open(_) => unreachable!(),
             Control::FocusCrisis => {
                 self.country = None;
@@ -353,7 +364,6 @@ impl Host {
                 let Some(org_id) = desk.region_orgs.borrow().get(i).cloned() else {
                     return Err(invalid("组织入口已失效"));
                 };
-                w.contact_organization_leader(&org_id)?;
                 desk.selected_region_org = Some(org_id.clone());
                 desk.operations.select_org(org_id);
             }
@@ -454,7 +464,7 @@ impl Host {
                 let order = gameplay::order(w, &self.world, i, decision)
                     .ok_or_else(|| invalid("无法向该政府提交决定"))?;
                 if matches!(control, Control::War | Control::Embargo) {
-                    w.apply_diplomatic_order(order.clone())?;
+                    w.apply_player_diplomatic_order(order.clone())?;
                     desk.message = diplomatic_receipt(w,&order,true,self.skin.english())
                         .unwrap_or_else(||"外交决定已生效".into());
                 } else {
@@ -484,11 +494,12 @@ impl Host {
             }
             Control::Submit => {
                 let (order, assessment) = desk.proposal.as_ref().ok_or_else(|| invalid("提案已关闭"))?;
+                if order.issuer != gov { return Err(invalid("交涉政府已变更，请重新提出议案")); }
                 let meeting=assessment.meeting.as_deref().ok_or_else(||invalid("谈判尚未开始"))?;
                 let accepted=if let Some(id)=desk.leverage {
                     let actor=w.character().id.clone();
                     w.submit_placed_proposal_with_leverage(&actor,order.clone(),meeting.choices(),id)?
-                } else {w.submit_placed_proposal(order.clone(),meeting.choices())?};
+                } else {w.submit_player_proposal(order.clone(),meeting.choices())?};
                 let receipt=diplomatic_receipt(w,order,accepted,self.skin.english());
                 desk.leverage=None;
                 desk.proposal=None;
@@ -529,6 +540,7 @@ impl Host {
                 | Control::Embargo
                 | Control::Research(_)
                 | Control::Operations(_)
+                | Control::Council(_)
                 | Control::Briefings(_)
                 | Control::RegionLeverAmplify
                 | Control::RegionLeverReduce

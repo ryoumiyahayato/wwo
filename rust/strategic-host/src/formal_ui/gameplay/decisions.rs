@@ -275,7 +275,8 @@ impl Desk {
         };
         let likeness = |id: &str, profile: &wwo_character_core::PersonView| {
             if profile.id != id { return None; }
-            super::super::mirror_avatar::Likeness::read(profile, w.population().sex_for_person(id)?)
+            super::super::mirror_avatar::Likeness::read(profile, w.population().sex_for_person(id)?,
+                super::super::mirror_avatar::costume(w, id))
         };
         let seat = |party: &str, player: bool| {
             let member = if player {

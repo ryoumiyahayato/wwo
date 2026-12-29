@@ -1,0 +1,194 @@
+use super::*;
+use super::super::organization_registration::FundPayment;
+use crate::negotiation_balance::{Balance, Chip, ChipKind, ChipSensitivity, Pan};
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Request {
+    Representation,
+    Sponsorship(Measure),
+    Endorsement(u64),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Negotiation {
+    pub counterpart: Principal,
+    pub faction: usize,
+    pub request: Request,
+    /// Additional, non-overlapping days of commitment to this faction.
+    pub days: u16,
+    /// Paid to the association's own ledger, never to a fictional delegate.
+    pub dues: i64,
+}
+
+pub struct Assessment {
+    pub scale: Balance,
+    pub accepted: bool,
+    pub offered: f64,
+    pub asked: f64,
+    pub expires: i64,
+    pub reasons: Vec<String>,
+}
+
+impl InitialWorld {
+    pub fn council_partners(&self, id: &OrgId, slot: usize, request: &Request) -> Vec<Principal> {
+        let Ok(row) = self.meeting_body(id) else { return vec![] };
+        if row.factions().get(slot).is_none() || !self.council_member(id, &self.player) { return vec![]; }
+        match request {
+            Request::Representation => vec![Principal::Faction(slot)],
+            Request::Sponsorship(_) => {
+                let mut partners = vec![Principal::Faction(slot)];
+                if self.org_registry.office_control(id) > 0 {
+                    partners.push(Principal::Organization(id.clone()));
+                }
+                if let Some(chair) = self.faction_chair(id, slot).filter(|p| *p != self.player) {
+                    partners.push(Principal::Person(chair.to_owned()));
+                }
+                if let Some(head) = self.org_registry.office_person(id).filter(|p| *p != self.player) {
+                    let head = Principal::Person(head.to_owned());
+                    if !partners.contains(&head) { partners.push(head); }
+                }
+                partners
+            }
+            Request::Endorsement(n) => {
+                let Ok(m) = self.motion(id, *n) else { return vec![] };
+                self.constituency(id, m.basis).into_iter().map(|(p, _)| p)
+                    .filter(|p| !self.authorized_voice(id, m.basis, p, &self.player))
+                    .filter(|p| !matches!(p, Principal::Faction(i) if *i != slot))
+                    .filter(|p| self.check_stance(id, *n, p, Ballot::Support).is_ok())
+                    .collect()
+            }
+        }
+    }
+
+    pub fn assess_council_offer(&self, id: &OrgId, terms: &Negotiation) -> io::Result<Assessment> {
+        let row = self.meeting_body(id)?;
+        let now = self.clock.current_day();
+        let slot = terms.faction;
+        let subject = row.factions().get(slot).ok_or_else(|| invalid("派系已不存在"))?;
+        if !self.council_partners(id, slot, &terms.request).contains(&terms.counterpart) {
+            return Err(invalid("交涉对象没有对应资格，或本人不在籍"));
+        }
+        let p = self.participation(id, &self.player);
+        if !matches!(terms.days, 0 | 14 | 28 | 56 | 90) || !matches!(terms.dues, 0 | 5 | 15 | 30 | 60) {
+            return Err(invalid("谈判条款超出范围"));
+        }
+        if terms.days == 0 && terms.dues == 0 { return Err(invalid("尚未提出交换条件")); }
+        let start = p.pledged_until.max(now);
+        let expires = start + i64::from(terms.days);
+        if terms.days != 0 && (p.support != Some(slot) || expires > now + 365) {
+            return Err(invalid("须支持该派，且累计承诺不能超过一年"));
+        }
+        if terms.dues > 0 && (self.organization_fund(id.as_str()).is_none()
+            || self.balance().is_none_or(|a| a.available < terms.dues)) {
+            return Err(invalid("组织未设会费账户或本人可用资金不足"));
+        }
+        let service = p.joined_day.filter(|_| p.joined == Some(slot)).map_or(0, |d| now - d);
+        let influence = self.organization_control_bps(id.as_str(), &self.player);
+        let (cost, demand, preference) = match &terms.request {
+            Request::Representation => {
+                if p.joined != Some(slot) || self.represents_faction(id, slot, &self.player) {
+                    return Err(invalid("须先入派，且不能重复取得代表席"));
+                }
+                if service < 7 && influence < 2000 { return Err(invalid("入派未满七日且组织影响力不足两成")); }
+                if self.org_registry.councils.sessions.get(id).is_some_and(|c| c.participation.iter().any(|(actor, other)|
+                    other.joined == Some(slot) && other.representative_until > now && self.council_member(id, actor))) {
+                    return Err(invalid("该派代表席已有有效授权"));
+                }
+                (42., "授予九十日代表权", 0)
+            }
+            Request::Sponsorship(measure) => {
+                self.draft_date(id, slot, measure)?;
+                let other = (slot + 1) % row.factions().len();
+                let faction_interest = self.preference(row, &Principal::Faction(slot), other, measure);
+                if faction_interest <= -25 { return Err(invalid("与该派核心利益冲突，拒绝代提")); }
+                (if measure.protected() { 40. } else { 29. }, "派系提出议案", faction_interest)
+            }
+            Request::Endorsement(n) => {
+                let proposal = self.motion(id, *n)?;
+                let attitude = self.preference(row, &terms.counterpart, proposal.sponsor, &proposal.measure);
+                if attitude <= -25 { return Err(invalid("交涉对象拒绝放弃其立场")); }
+                (if proposal.measure.protected() { 50. } else { 34. }, "承诺本案支持票", attitude)
+            }
+        };
+        let mut scale = Balance::new();
+        let mut reasons = Vec::new();
+        let sensitivity = match &terms.counterpart {
+            Principal::Person(_) => ChipSensitivity { material: 65, power_promissory: 90,
+                ideology_resonance: 135, leverage_threat: 0 },
+            Principal::Organization(_) => ChipSensitivity { material: 135, power_promissory: 80,
+                ideology_resonance: 100, leverage_threat: 0 },
+            Principal::Faction(_) => ChipSensitivity { material: 80 + u16::from(subject.traits.greed.get()),
+                power_promissory: 100 + u16::from(subject.traits.zeal.get()),
+                ideology_resonance: 100 + u16::from(subject.traits.gratitude.get()), leverage_threat: 0 },
+        };
+        let mut put = |pan, kind, weight: f64, label: String| -> io::Result<()> {
+            if weight <= 0. { return Ok(()); }
+            let effective = weight * sensitivity.multiplier(kind);
+            reasons.push(format!("{}  {:.0}", label, effective));
+            // The displayed balance must tilt with the values used by the recipient.
+            if effective > 0. {
+                scale.add(pan, Chip { kind, weight: effective, label }).map_err(io::Error::other)?;
+            }
+            Ok(())
+        };
+        put(Pan::Left, ChipKind::PowerPromissory, f64::from(terms.days) * 0.8,
+            format!("追加支持 {} 日", terms.days))?;
+        put(Pan::Left, ChipKind::Material, (terms.dues as f64).sqrt() * 4.,
+            format!("会费 {}", self.organization_currency(id.as_str()).amount(terms.dues)))?;
+        put(Pan::Left, ChipKind::IdeologyResonance,
+            ((service.min(60) / 5) as f64 + f64::from(influence) / 500. + f64::from(p.delivered.min(4) * 2)).min(25.),
+            "任期与实绩".into())?;
+        put(Pan::Left, ChipKind::IdeologyResonance, f64::from(preference.max(0).min(40)) / 3.,
+            "利益一致".into())?;
+        put(Pan::Right, ChipKind::IdeologyResonance, cost + f64::from((-preference).max(0))
+            + f64::from(subject.discontent.get()) / 5., demand.into())?;
+        let mut values = [0., 0.];
+        for (_, pan, chip) in scale.chips() {
+            values[pan.index()] += chip.weight;
+        }
+        let accepted = scale.accepts_offer(Pan::Left, ChipSensitivity {
+            material: 100, power_promissory: 100, ideology_resonance: 100, leverage_threat: 100
+        }, 1.);
+        scale.set_reduced_motion(true);
+        Ok(Assessment { scale, accepted, offered: values[0], asked: values[1], expires, reasons })
+    }
+
+    pub fn settle_council_offer(&mut self, id: &OrgId, terms: Negotiation) -> io::Result<String> {
+        self.ensure_no_incomplete_day()?;
+        let quote = self.assess_council_offer(id, &terms)?;
+        if !quote.accepted { return Err(invalid("对方未接受，未扣付资金或登记承诺")); }
+        let next = self.council_totals().agreements.checked_add(1).ok_or_else(|| invalid("协商记录已满"))?;
+        let actor = self.player.clone();
+        let now = self.clock.current_day();
+        let docket = if let Request::Sponsorship(measure) = &terms.request {
+            Some(self.draft_date(id, terms.faction, measure)?)
+        } else { None };
+        // All standing, ballot and agenda checks preceded this point. No
+        // funding is credited to the recipient outside the native ledger.
+        if terms.dues > 0 {
+            self.post_organization_payment(&format!("council_{next}"), id.as_str(), &actor,
+                terms.dues, FundPayment::Dues)?;
+        }
+        let outcome = match terms.request {
+            Request::Representation => {
+                self.chamber_mut(id).participation.entry(actor.clone()).or_default().representative_until =
+                    now + REPRESENTATION_DAYS;
+                format!("获得代表权，至第 {} 日", now + REPRESENTATION_DAYS)
+            }
+            Request::Sponsorship(measure) => {
+                let number = self.commit_motion(id, terms.faction, measure, docket.expect("validated sponsorship"));
+                format!("派系已提交第 {number} 号议案")
+            }
+            Request::Endorsement(n) => {
+                self.record_stance(id, n, Stance { principal: terms.counterpart,
+                    ballot: Ballot::Support, author: None, agreement: true });
+                format!("对方已承诺支持第 {n} 号议案")
+            }
+        };
+        if terms.days != 0 {
+            self.chamber_mut(id).participation.entry(actor).or_default().pledged_until = quote.expires;
+        }
+        self.org_registry.councils.totals.agreements = next;
+        Ok(outcome)
+    }
+}

@@ -193,13 +193,10 @@ impl InitialWorld {
 
     /// Reconcile account roles without serializing every payment and batch.
     fn market_debug_cash(&self) -> io::Result<MarketDebugCash> {
-        use super::organization_registration::OrganizationKind;
         // A subsidy or a factory's location alone does not establish state ownership.
-        let public_accounts: BTreeSet<_> = self.organizations().filter(|org| {
-            org.kind == OrganizationKind::Government || self.enterprises.construction
-                .sponsor(&org.id).and_then(|id| self.organization(id))
-                .is_some_and(|sponsor| sponsor.kind == OrganizationKind::Government)
-        }).filter_map(|org| org.account.as_deref()).collect();
+        let public_accounts: BTreeSet<_> = self.organizations()
+            .filter(|org| org.account.is_some() && self.public_business(org))
+            .filter_map(|org| org.account.as_deref()).collect();
         let mut pools = MarketCashPools::default();
         let mut derived_deposits = 0;
         for (id, role, balance) in self.ledger.cash_accounts() {
@@ -691,7 +688,7 @@ fn carries_freight(traffic: Traffic) -> bool {
 #[cfg(test)]
 #[test]
 fn market_debug_snapshot_30_days() {
-    use super::{organization_registration::OrganizationKind, WorldBootstrap};
+    use super::WorldBootstrap;
     use crate::formal_clock::MINUTES_PER_DAY;
     use crate::formal_ledger::MonetaryVoucherKind;
 
@@ -712,9 +709,7 @@ fn market_debug_snapshot_30_days() {
             *roles.entry(role).or_default() += balance;
             deposits += i128::from(world.ledger.derived_deposits(id));
             if matches!(role, "r1_firm" | "organization_fund") && world.organizations().any(|org| {
-                org.account.as_deref() == Some(id) && (org.kind == OrganizationKind::Government
-                    || world.enterprises.construction.sponsor(&org.id).and_then(|s| world.organization(s))
-                        .is_some_and(|s| s.kind == OrganizationKind::Government))
+                org.account.as_deref() == Some(id) && world.public_business(org)
             }) {
                 public_firms += balance;
             }

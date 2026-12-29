@@ -1,0 +1,166 @@
+use super::*;
+
+// Elected government terms match the constitutional clock. One-year rotation
+// and a one-day interim between incumbents are simulation rules.
+const ELECTED_DAYS: i64 = 1461;
+const ROTATION_DAYS: i64 = 365;
+
+impl InitialWorld {
+    fn succession_law(&self, row: &Org) -> Succession {
+        self.regime_government(row.id().as_str()).map_or(row.charter().succession, |g|
+            crate::org_core::government_charter(g.clauses(), row.charter().openness).succession)
+    }
+
+    fn choose_successor(&self, row: &Org, office: &Office) -> Option<Principal> {
+        let id = row.id();
+        let prior = office.incumbent.as_ref().or(office.predecessor.as_ref());
+        let law = self.succession_law(row);
+        let democratic = law == Succession::Election;
+        // Cabinets have their own electorate, eligibility and ratification
+        // procedure. A generic faction vote cannot interrupt that procedure.
+        if row.kind().is_government() && law != Succession::Inheritance { return None; }
+        match law {
+            Succession::Inheritance => {
+                // Existing filiation only. A private will, treasury fallback
+                // or a player's political deputy cannot establish descent.
+                let Principal::Person(parent) = prior? else { return None };
+                let child = self.first_child(parent, |p| self.population.unit_for_person(p).is_some())?;
+                if !self.person_age_years(child).is_ok_and(|age| age >= 18) { return None; }
+                if row.kind().is_government() {
+                    if self.regime_office_for(child).is_some_and(|g| g != id.as_str()) { return None; }
+                }
+                Some(Principal::Person(child.to_owned()))
+            }
+            Succession::Designation => office.designated.clone().filter(|p| self.office_eligible(row, p)),
+            Succession::Rotation => {
+                if self.civic_chapter(id.as_str()).is_some() {
+                    let candidates = self.office_candidates(id);
+                    let position = prior.and_then(|p| candidates.iter().position(|c| c == p));
+                    return position.and_then(|n| candidates.get(n + 1)).or(candidates.first()).cloned();
+                }
+                let previous = match prior {
+                    Some(Principal::Faction(slot)) => *slot,
+                    Some(Principal::Person(p)) => (0..row.factions().len())
+                        .find(|&slot| self.faction_chair(id, slot) == Some(p.as_str()))
+                        .unwrap_or_else(|| row.ruling_faction()),
+                    _ => row.ruling_faction(),
+                };
+                let slot = (1..=row.factions().len())
+                    .map(|n| (previous + n) % row.factions().len())
+                    .find(|&n| row.factions()[n].control.get() > 0)?;
+                Some(Principal::Faction(slot))
+            }
+            Succession::Appointment if !row.kind().is_government() && row.charter().power == Power::Command => {
+                if let Some(parent) = row.parent().filter(|_| self.chamber(id.as_str()).is_none()
+                    && row.can_direct(SuperiorRight::Personnel)) {
+                    return Some(Principal::Organization(parent.clone()));
+                }
+                Some(Principal::Faction(row.ruling_faction()))
+            }
+            Succession::Election | Succession::Appointment => {
+                // Each enfranchised bloc nominates its own chair or acts
+                // collectively. Only the applicable franchise contributes.
+                let basis = self.measure_basis(id, &super::super::council::Measure::Appoint(
+                    Principal::Faction(row.ruling_faction()))).ok()?;
+                let votes = self.constituency(id, basis);
+                let chapter = self.civic_chapter(id.as_str());
+                let eligible = |p: &Principal| self.office_eligible(row, p)
+                    && match p {
+                        Principal::Person(person) => self.person_age_years(person).is_ok_and(|age| age >= 18),
+                        _ => !row.kind().is_government() && chapter.is_none(),
+                    };
+                let shares = votes.into_iter().filter_map(|(principal, weight)| {
+                    let nominee = if let Principal::Faction(slot) = principal {
+                        self.faction_chair(id, slot)
+                            .map(|p| Principal::Person(p.into()))
+                            .filter(eligible)
+                            .unwrap_or(Principal::Faction(slot))
+                    } else { principal };
+                    (eligible(&nominee) && (democratic || prior != Some(&nominee)))
+                        .then_some((nominee, weight))
+                });
+                election_winner(shares, office.incumbent.as_ref())
+            }
+        }
+    }
+
+    fn interim_officer(&self, row: &Org, office: &Office) -> Principal {
+        let id = row.id().as_str();
+        // A surviving cabinet administers collectively while the head is
+        // vacant. Naming a minister here would give them royal voting rights.
+        if let Some(chapter) = self.civic_chapter(id) {
+            if let Some(member) = chapter.members.iter().find(|p| self.population.unit_for_person(p).is_some()
+                && !matches!(&office.predecessor, Some(Principal::Person(previous)) if previous == *p)) {
+                return Principal::Person(member.clone());
+            }
+        }
+        Principal::Faction(row.ruling_faction())
+    }
+
+    pub(super) fn due_office_change(&self, row: &Org, office: &Office) -> Option<Office> {
+        let day = self.clock.current_day();
+        let id = row.id();
+        let law = self.succession_law(row);
+        let elapsed = day.saturating_sub(office.since_day);
+        let term_due = !row.kind().is_government() && match law {
+            Succession::Election => elapsed >= ELECTED_DAYS,
+            Succession::Rotation => elapsed >= ROTATION_DAYS,
+            _ => false,
+        };
+        let lost = |p: &Option<Principal>| p.as_ref().is_some_and(|p| !self.office_eligible(row, p));
+        let no_tenure = lost(&office.incumbent);
+        let proxy_lost = lost(&office.acting) || row.kind().is_government()
+            && office.incumbent.is_some() && matches!(office.acting, Some(Principal::Faction(_)));
+        let nominee_lost = office.designated.is_some() && (law != Succession::Designation || lost(&office.designated));
+        let pending = row.kind().is_government() && self.regime_government(id.as_str()).is_some_and(|g| g.motion.is_some());
+        if pending {
+            if office.effective().is_some() { return None; }
+            let mut interim = office.clone();
+            interim.acting = Some(self.interim_officer(row, office));
+            return Some(interim);
+        }
+
+        let delegate = law == Succession::Designation && office.incumbent.is_some()
+            && !matches!(office.incumbent, Some(Principal::Person(_))) && office.designated.is_none();
+        if !term_due && !delegate && !no_tenure && !proxy_lost && !nominee_lost && office.incumbent.is_some() {
+            return None;
+        }
+        let mut next = office.clone();
+        if no_tenure { next.vacate(day); }
+        if proxy_lost { next.acting = None; }
+        if nominee_lost { next.designated = None; }
+        if delegate {
+            next.designated = row.factions().iter().enumerate()
+                .filter(|(slot, f)| f.control.get() > 0 && next.incumbent != Some(Principal::Faction(*slot)))
+                .max_by_key(|(_, f)| f.control.get()).map(|(slot, _)| Principal::Faction(slot));
+        }
+        if (term_due || next.incumbent.is_none() && day > next.since_day)
+            && row.status() == Status::Active && !self.appointment_pending(id) {
+            if let Some(winner) = self.choose_successor(row, &next) {
+                next.install(winner, day);
+            } else if term_due {
+                next.vacate(day);
+            }
+        }
+        if next.incumbent.is_none() && next.acting.is_none() {
+            next.acting = Some(self.interim_officer(row, &next));
+        }
+        (next != *office).then_some(next)
+    }
+
+    pub(in crate::formal_bootstrap) fn advance_offices(&mut self) -> io::Result<()> {
+        // No all-person scan per organization. Only a contested or vacant
+        // seat needs an electorate. Decisions use the same opening-day state.
+        self.initialize_offices()?;
+        let changes: Vec<_> = self.org_registry.iter().filter(|row| self.office_active(row))
+            .filter_map(|row| {
+                let office = self.org_registry.office(row.id())?;
+                let next = self.due_office_change(row, office)?;
+                Some((row.id().clone(), next))
+            }).collect();
+        for (id, office) in changes {
+            self.commit_office(&id, office)?;
+        }
+        self.advance_constitutions()
+    }
+}

@@ -13,6 +13,55 @@ fn conserved(world: &InitialWorld) {
 }
 
 #[test]
+fn allocation_treasury_priority_manual_target_and_live_receipt() -> io::Result<()> {
+    use crate::formal_bootstrap::allocation::{AllocationChange as Change,AllocationPhase,Priority,Satisfaction};
+    let b=three_continent_bootstrap();
+    let mut w=b.create("country_fra")?;
+    w.refresh_administrative_markets();
+    let unit="empire_of_japan";
+    let owner=w.ai_calendar.jurisdictions[unit].opening[0].clone();
+    let place="place:tokyo";
+    let district=w.administrative_opening.places[place];
+    let center=w.stock_center(unit,place);
+    let payer=fund(&mut w,unit,&owner)?;
+    for good in STORES {
+        w.macro_economy.set_test_local_inventory(&center,good,10.);
+        w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(100.);
+    }
+    let full=w.public_store_target(&owner,unit,"paper");
+    w.apply_player_allocation(&owner,Change::Target("paper".into(),Some(Satisfaction::Low)))?;
+    w.apply_allocation(&owner,Change::Target("paper".into(),Some(Satisfaction::High)))?;
+    assert_eq!(w.public_store_target(&owner,unit,"paper"),full/4);
+    w.apply_player_allocation(&owner,Change::Priority("paper".into(),Priority::First))?;
+    let before=w.allocation_view(&owner)?.active;
+    w.apply_player_allocation(&owner,Change::Start("paper".into()))?;
+    let serial=w.allocation_serial(&owner,"paper").unwrap();
+    assert_eq!(w.allocation_view(&owner)?.active,before+1);
+    let free=w.ledger.default_account(&owner).unwrap().available;
+    w.ledger.reserve("allocation_treasury_hold",&payer,free-5)?;
+    w.procure_government_stores(&owner,unit,&[district],10_000)?;
+    assert_eq!(w.government_stock_milli(&owner,"paper"),50);
+    assert_eq!(w.government_stock_milli(&owner,"ammunition"),0);
+    assert_eq!(w.government_stock_milli(&owner,"small_arms"),0);
+    assert_eq!(w.ledger.default_account(&owner).unwrap().available,0);
+    assert_eq!(w.allocation_phase(&owner,"paper",serial),Some(AllocationPhase::Waiting));
+    w.ledger.release("allocation_treasury_hold",free-5)?;
+    w.procure_government_stores(&owner,unit,&[district],10_000)?;
+    assert_eq!(w.government_stock_milli(&owner,"paper"),50);
+    assert_eq!(w.public_store_target(&owner,unit,"paper"),full/4);
+    conserved(&w);
+    let mut restored=b.restore_native(serde_json::from_value(w.snapshot())?)?;
+    assert_eq!(restored.allocation_phase(&owner,"paper",serial),Some(AllocationPhase::Waiting));
+    assert_eq!(restored.allocation_view(&owner)?.active,before+1);
+    assert_eq!(restored.public_store_target(&owner,unit,"paper"),full/4);
+    restored.apply_player_allocation(&owner,Change::Stop("paper".into()))?;
+    assert_eq!(restored.allocation_phase(&owner,"paper",serial),Some(AllocationPhase::Terminated));
+    assert_eq!(restored.allocation_view(&owner)?.active,before);
+    conserved(&restored);
+    Ok(())
+}
+
+#[test]
 fn three_continents_pay_for_local_stores_and_rations_once_and_restore() -> io::Result<()> {
     let bootstrap = three_continent_bootstrap();
     let mut world = bootstrap.create("country_fra")?;

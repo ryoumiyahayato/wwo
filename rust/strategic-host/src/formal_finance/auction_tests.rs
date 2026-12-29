@@ -276,6 +276,35 @@ fn idle_plant_depreciates_until_government_is_authorized() -> io::Result<()> {
     assert_eq!(w.auctions().supplier_loss(SUPPLIER), 0);
     assert_eq!(w.auctions().sold[0].1.unclaimed_equity, price - 100);
     assert_eq!(w.ledger.cash_conservation(), total);
+    w.validate_private_credit()?;
+
+    // Acquisition conveys title. Only a subsequent mandate makes the buyer
+    // liable for the operating firm's shortfall, never for its whole invoice.
+    use crate::org_core::AffiliationAction::{Establish, Release};
+    let company = w.org_registry.reporting_row(ORG).unwrap();
+    assert!(w.public_proprietor(company));
+    assert!(company.parent().is_none());
+    w.apply_affiliation_decision(&gov, ORG, Establish)?;
+    let cash = w.ledger.default_account(FIRM).unwrap().available;
+    let account = w.ledger.default_account(FIRM).unwrap().account_id.to_owned();
+    w.submit_default_bill(ORG, "after_purchase", ClaimKind::Supplier, SUPPLIER, cash + 50)?;
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.service_private_credit()?;
+    let receipt = format!("affiliation:guarantee:62:{ORG}");
+    assert_eq!(w.ledger.posted_amount(&receipt, &treasury, &account, "production_subsidy", ORG), Some(50));
+    assert!(w.ledger.payment_minute("mature_bill:after_purchase").is_some());
+    assert_eq!(w.private_credit().sites[ORG].illiquid_days, 0);
+    let after = w.ledger.default_account(&gov).unwrap().cash;
+    w.service_private_credit()?;
+    assert_eq!(w.ledger.default_account(&gov).unwrap().cash, after);
+    w.apply_affiliation_decision(&gov, ORG, Release)?;
+    assert!(w.public_proprietor(w.org_registry.reporting_row(ORG).unwrap()));
+    w.submit_default_bill(ORG, "after_release", ClaimKind::Supplier, SUPPLIER, 50)?;
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.service_private_credit()?;
+    assert!(w.ledger.payment_minute("mature_bill:after_release").is_none());
+    assert_eq!(w.private_credit().sites[ORG].illiquid_days, 1);
+    assert_eq!(w.ledger.cash_conservation(), total);
     w.validate_private_credit()
 }
 

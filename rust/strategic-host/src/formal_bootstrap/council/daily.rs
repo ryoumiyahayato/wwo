@@ -1,0 +1,283 @@
+use super::*;
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn initialize_councils(&mut self) -> io::Result<()> {
+        if self.org_registry.councils.day.is_some() { return Ok(()); }
+        let initial: Vec<_> = self.org_registry.iter().filter(|r| self.convened(r))
+            .filter_map(|r| Some((r.id().clone(), self.org_behavior_modifiers(r.id())?))).collect();
+        for (id, input) in initial {
+            self.org_registry.load_faction_traits(&id, input)?;
+        }
+        self.org_registry.councils.day = Some(self.clock.current_day());
+        Ok(())
+    }
+
+    pub(super) fn close_motion(&mut self, id: &OrgId, n: u64, stage: Stage, reason: &str) -> io::Result<()> {
+        if !self.motion(id, n)?.stage.binding() { return Err(invalid("决定已结案")); }
+        let day = self.clock.current_day();
+        let body = self.chamber_mut(id);
+        let m = body.motions.iter_mut().find(|m| m.number == n).unwrap();
+        let slot = m.sponsor;
+        m.closed = Some(day);
+        m.stage = stage;
+        m.note = reason.to_owned();
+        if stage != Stage::Revoked {
+            let success = stage == Stage::Completed;
+            let reputation = &mut body.reputation[slot];
+            *reputation = reputation.saturating_add(if success { 3 } else { -5 }).clamp(-40, 40);
+            if success {
+                body.successes[slot] = body.successes[slot].saturating_add(1);
+                for p in body.participation.values_mut().filter(|p|
+                    p.joined == Some(slot) && (p.representative_until > day || p.chair_until > day)) {
+                    p.delivered = p.delivered.saturating_add(1);
+                }
+            } else {
+                body.setbacks[slot] = body.setbacks[slot].saturating_add(1);
+            }
+            self.org_registry.record_faction_result(id, slot, success);
+        }
+        let counts = &mut self.org_registry.councils.totals;
+        match stage {
+            Stage::Failed => counts.failed += 1,
+            Stage::Revoked => counts.revoked += 1,
+            Stage::Completed => counts.completed += 1,
+            _ => unreachable!("terminal execution stage"),
+        }
+        Ok(())
+    }
+
+    fn follow_decision(&mut self, id: &OrgId, n: u64, day: i64) -> io::Result<()> {
+        let m = self.motion(id, n)?;
+        if !m.stage.binding() || m.decide >= day { return Ok(()); }
+        let raw = id.as_str();
+        if let (Some(serial), Measure::Allocate(AllocationChange::Start(item))) = (m.project, &m.measure) {
+            // A live order can outlast the mandate to *start*. Never free its
+            // slot, re-purchase the goods, or refund a shipment on a timer.
+            match self.allocation_phase(raw, item, serial) {
+                Some(AllocationPhase::Active | AllocationPhase::Waiting) => return Ok(()),
+                Some(AllocationPhase::Completed) => return self.close_motion(id, n, Stage::Completed,
+                    "项目已按原流水履行"),
+                Some(AllocationPhase::Terminated) => return self.close_motion(id, n, Stage::Revoked,
+                    "原项目已按合同终止"),
+                Some(AllocationPhase::Failed) => return self.close_motion(id, n, Stage::Failed,
+                    "项目失败，已发生支出计入原账"),
+                _ => return Err(invalid("决定对应项目流水缺失")),
+            }
+        }
+        if self.org_registry.live(id).is_err() || self.political_successor(raw).is_some() || self.civic_retired(raw) {
+            return self.close_motion(id, n, Stage::Failed, "实施主体已撤销或合并");
+        }
+        let wait = if m.measure.protected() { 7 } else { 1 };
+        let due = m.decide + wait;
+        let deadline = m.deadline;
+        let measure = m.measure.clone();
+        if day < due {
+            let m = self.chamber_mut(id).motions.iter_mut().find(|a| a.number == n).unwrap();
+            m.stage = Stage::Executing;
+            m.note = format!("条款公布中，第 {due} 日生效");
+            return Ok(());
+        }
+        match self.implement_measure(id, &measure) {
+            Ok(Some(serial)) => {
+                let m = self.chamber_mut(id).motions.iter_mut().find(|a| a.number == n).unwrap();
+                m.project = Some(serial);
+                m.stage = Stage::Executing;
+                m.note = format!("项目 {serial} 占用名额，等待实际履行");
+                Ok(())
+            }
+            Ok(None) => {
+                self.close_motion(id, n, Stage::Completed, "决定已落实")?;
+                if let Measure::Appoint(Principal::Person(person)) = &measure {
+                    self.publish_election_result(id, n, person);
+                }
+                Ok(())
+            }
+            Err(e) if day >= deadline => self.close_motion(id, n, Stage::Failed, &format!("超过启动期限 · {e}")),
+            Err(e) => {
+                let m = self.chamber_mut(id).motions.iter_mut().find(|a| a.number == n).unwrap();
+                m.stage = Stage::Executing;
+                m.note = e.to_string();
+                Ok(())
+            }
+        }
+    }
+
+    fn process_chamber(&mut self, id: &OrgId, day: i64) -> io::Result<()> {
+        let mut due = Vec::new();
+        let mut run = Vec::new();
+        let withdrawn = self.org_registry.councils.sessions[id].participation.keys()
+            .filter(|p| !self.council_member(id, p)).cloned().collect::<Vec<_>>();
+        for person in withdrawn { self.leave_organization_factions(id.as_str(), &person); }
+        for m in &mut self.chamber_mut(id).motions {
+            if m.stage == Stage::Draft && m.opened + DRAFT_DAYS <= day {
+                m.stage = Stage::Review;
+                m.note = "审议开放，表决日按届时有效资格计票".into();
+            }
+            if m.stage == Stage::Review && m.decide <= day { due.push(m.number); }
+            if m.stage.binding() { run.push((!matches!(m.measure, Measure::Revoke(_)), m.number)); }
+        }
+        while let Some(number) = due.pop() {
+            let first = self.motion(id, number)?;
+            let mut batch = vec![number];
+            due.retain(|&n| {
+                if self.motion(id, n).is_ok_and(|m| m.measure.subject() == first.measure.subject()) {
+                    batch.push(n);
+                    false
+                } else { true }
+            });
+            batch.sort_unstable();
+            self.resolve_batch(id, &batch)?;
+        }
+        // A duly passed repeal takes precedence over a still pending commission.
+        run.sort_unstable();
+        for (_, n) in run { self.follow_decision(id, n, day)?; }
+        let motions = &mut self.chamber_mut(id).motions;
+        let mut remove = motions.iter().filter(|m| m.stage.finished()).count().saturating_sub(HISTORY);
+        if remove > 0 {
+            let referenced = motions.iter().filter(|m| !m.stage.finished())
+                .filter_map(|m| match m.measure { Measure::Revoke(n) => Some(n), _ => None }).collect::<Vec<_>>();
+            motions.retain(|m| {
+                if remove > 0 && m.stage.finished() && !referenced.contains(&m.number) {
+                    remove -= 1;
+                    false
+                } else { true }
+            });
+        }
+        Ok(())
+    }
+
+    fn business_need(&self, row: &Org) -> Option<(usize, Measure)> {
+        let raw = row.id().as_str();
+        let lead = row.ruling_faction();
+        if let Some(change) = self.allocation_agenda(row) {
+            let sponsor = if matches!(change.item(), "housing" | "activity" | "upkeep") {
+                if row.kind().is_government() { 0 } else { (lead + 1) % row.factions().len() }
+            } else { lead };
+            return Some((sponsor, Measure::Allocate(change)));
+        }
+        if matches!(row.kind(), Kind::Guild | Kind::Party) && self.organization_fund(raw).is_none()
+            && (self.volunteer_count(raw) > 0 || self.civic_organization(raw)
+                .is_some_and(|c| c.initial_members_estimate > 0 && c.legality ==
+                    super::super::organization_registration::CivicLegality::Legal)) {
+            return Some((lead, Measure::OpenFund));
+        }
+        let (slot, pressure) = row.factions().iter().enumerate()
+            .map(|(i, f)| (i, f.discontent.get().max(row.demand(i).map_or(0, |d| d.progress.get()))))
+            .max_by_key(|(_, v)| *v)?;
+        if pressure >= 40 && row.charter().openness.get() < 100 {
+            return Some((slot, Measure::Disclosure(100)));
+        }
+        if pressure >= 65 && row.kind() == Kind::Enterprise && !self.public_proprietor(row)
+            && row.charter().distribution == Distribution::Dividends {
+            return Some((slot, Measure::Distribution(Distribution::ProfitSharing)));
+        }
+        None
+    }
+
+    fn propose_if_timely(&mut self, id: &OrgId, slot: usize, measure: Measure) {
+        let day = self.clock.current_day();
+        if self.organization_motions(id).iter().any(|m| m.measure.subject() == measure.subject()
+            && (!m.stage.finished() || m.closed.is_some_and(|d| d + 56 > day))) {
+            return;
+        }
+        // A lack of competence, a current dispute, or an exhausted agenda
+        // leaves the proposal for the next review. There is no daily refile.
+        if let Ok(date) = self.draft_date(id, slot, &measure) {
+            self.commit_motion(id, slot, measure, date);
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn advance_councils(&mut self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        if self.org_registry.councils.day.is_some_and(|last| last >= day) { return Ok(()); }
+        let active: Vec<_> = self.org_registry.councils.sessions.iter()
+            .filter(|(_, body)| !body.participation.is_empty() || body.motions.iter().any(|m| !m.stage.finished()))
+            .map(|(id, _)| id.clone()).collect();
+        for id in active { self.process_chamber(&id, day)?; }
+
+        // Stagger ordinary review across the same four-week commercial period.
+        // The daily pass only borrows row keys. No person lists are materialized.
+        let mut proposals = self.org_registry.iter().enumerate()
+            .filter(|(i, row)| *i % 28 == (day - 1).rem_euclid(28) as usize
+                && row.status() == Status::Active && self.convened(row))
+            .filter_map(|(_, row)| {
+                let (slot, measure) = self.business_need(row)?;
+                Some((row.id().clone(), slot, measure))
+            }).collect::<Vec<_>>();
+        if day.rem_euclid(7) == 1 {
+            for (issuer, other, action) in self.affiliation_agenda() {
+                let id = OrgId::new(issuer)?;
+                let row = self.org_registry.live(&id)?;
+                let lead = row.ruling_faction();
+                let slot = if matches!(action, AffiliationAction::Withdraw | AffiliationAction::Secede) {
+                    (lead + 1) % row.factions().len()
+                } else { lead };
+                proposals.push((id, slot, Measure::Affiliation { other, action }));
+            }
+        }
+        for (id, slot, measure) in proposals { self.propose_if_timely(&id, slot, measure); }
+        self.org_registry.councils.day = Some(day);
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn validate_councils(&self) -> io::Result<()> {
+        let today = self.clock.current_day();
+        let book = &self.org_registry.councils;
+        let bad = || invalid("组织议案、任期或执行记录不一致");
+        if book.day.is_none_or(|d| d < 0 || d > today) { return Err(bad()); }
+        let mut unique = BTreeSet::new();
+        let (mut reviewing, mut executing) = (0u64, 0u64);
+        for (id, chamber) in &book.sessions {
+            let row = self.org_registry.get(id)?;
+            let seats = row.factions().len();
+            if seats > chamber.reputation.len() || chamber.reputation.iter().any(|v| !(-40..=40).contains(v)) {
+                return Err(bad());
+            }
+            if let Some(policy) = &chamber.programme { policy.validate(today)?; }
+            let mut chairs = BTreeSet::new();
+            for (actor, p) in &chamber.participation {
+                if !actor.starts_with("person:") || p.support.is_some_and(|s| s >= seats)
+                    || p.joined.is_some() && p.joined != p.support
+                    || p.joined.is_some() != p.joined_day.is_some()
+                    || p.joined_day.is_some_and(|d| !(0..=today).contains(&d))
+                    || p.pledged_until < 0 || p.representative_until < 0 || p.chair_until < 0
+                    || p.pledged_until > today && p.support.is_none()
+                    || (p.representative_until > today || p.chair_until > today) && p.joined.is_none()
+                    || p.chair_until > today && !chairs.insert(p.joined) { return Err(bad()); }
+            }
+            for m in &chamber.motions {
+                if m.number == 0 || m.number > book.totals.filed || !unique.insert(m.number)
+                    || m.sponsor >= seats || m.opened < 0 || m.opened > today
+                    || !m.decide.checked_sub(m.opened).is_some_and(|n| (DRAFT_DAYS + 1..=DRAFT_DAYS + REVIEW_DAYS).contains(&n))
+                    || m.decide.checked_add(COMMISSION_DAYS) != Some(m.deadline)
+                    || m.closed.is_some() != m.stage.finished()
+                    || m.closed.is_some_and(|d| !(m.decide..=today).contains(&d))
+                    || m.stage.open() && (m.decide <= today || m.tally != Tally::default())
+                    || !m.stage.open() && m.decide > today
+                    || matches!(m.measure, Measure::Revoke(n) if n == 0 || n >= m.number)
+                    || matches!(m.measure, Measure::Disclosure(n) if n > 100 || n % 25 != 0)
+                    || matches!(m.measure, Measure::Appoint(Principal::Faction(i)) if i >= seats)
+                    || matches!(m.measure, Measure::Allocate(ref change) if change.item().is_empty())
+                    || m.stances.iter().any(|s| s.agreement == s.author.is_some()
+                        || s.agreement && s.ballot != Ballot::Support
+                        || s.author.as_ref().is_some_and(|p| !p.starts_with("person:"))
+                        || matches!(s.principal, Principal::Faction(i) if i >= seats))
+                    || m.stances.iter().map(|s| &s.principal).collect::<BTreeSet<_>>().len() != m.stances.len()
+                { return Err(bad()); }
+                if let Some(serial) = m.project {
+                    let Measure::Allocate(AllocationChange::Start(item)) = &m.measure else { return Err(bad()) };
+                    if self.allocation_phase(id.as_str(), item, serial).is_none() { return Err(bad()); }
+                }
+                reviewing += u64::from(m.stage.open());
+                executing += u64::from(m.stage.binding());
+            }
+        }
+        let t = book.totals;
+        if t.approved.checked_add(t.rejected).and_then(|n| n.checked_add(reviewing)) != Some(t.filed)
+            || t.completed.checked_add(t.failed).and_then(|n| n.checked_add(t.revoked))
+                .and_then(|n| n.checked_add(executing)) != Some(t.approved) {
+            return Err(bad());
+        }
+        Ok(())
+    }
+}

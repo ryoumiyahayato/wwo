@@ -9,6 +9,11 @@ mod clauses;
 pub use clauses::*;
 #[path = "governance/motions.rs"]
 mod motions;
+#[path = "governance/assembly.rs"]
+mod assembly;
+pub use assembly::ConstitutionCommand;
+#[path = "governance/procedure.rs"]
+mod procedure;
 #[path = "governance/restore.rs"]
 mod restore;
 #[cfg(test)]
@@ -46,11 +51,23 @@ pub enum GovernmentProposal {
 #[serde(deny_unknown_fields)]
 pub struct GovernmentMotion {
     pub proposer: String,
+    /// Missing only in saves made before staged constitutional proceedings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<Box<ConstitutionSession>>,
+    /// Sponsorship conveys agenda access, never an additional ballot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sponsor: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_by: Option<String>,
     pub proposal: GovernmentProposal,
     pub electorate: BTreeSet<String>,
     pub approvals: BTreeSet<String>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub rejections: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub abstentions: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub neutral: BTreeSet<String>,
     pub introduced_minute: i64,
     /// The office/constitutional state which authorized the proposal, retained
     /// when an approved transfer outlives its proposer or approving officers.
@@ -61,12 +78,26 @@ pub struct GovernmentMotion {
     pub crisis_reference: Option<String>,
 }
 
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConstitutionSession {
+    pub locked: bool,
+    pub vetoes: BTreeSet<String>,
+    // Only when the relevant constitutional roll has no named electors.
+    pub seats: BTreeMap<usize, u32>,
+    pub votes: BTreeMap<usize, crate::formal_bootstrap::council::Ballot>,
+    pub alternatives: Vec<GovernmentMotion>,
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub enum GovernmentAction {
     Ratified { motion: GovernmentMotion, enacted_by: String, resulting_clauses: GovernanceClauses,
         name_before: RegimeName, name_after: RegimeName },
     Defection { to: String, remaining: Cabinet },
     Vacated { deceased: String, remaining: Cabinet },
+    /// A change of head alone. Ministers keep their offices, the outgoing
+    /// head joins them and the articles in force are not ratified again.
+    HeadSuccession { remaining: Cabinet },
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -83,11 +114,13 @@ pub struct Government {
     pub founded_minute: i64,
     pub records: Vec<GovernmentRecord>,
     pub motion: Option<GovernmentMotion>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub last_decision: Vec<String>,
 }
 
 impl Government {
     fn founded(clauses: GovernanceClauses, cabinet: Cabinet, minute: i64) -> Self {
-        Self { founding_clauses: clauses, founding_cabinet: cabinet, founded_minute: minute, records: Vec::new(), motion: None }
+        Self { founding_clauses: clauses, founding_cabinet: cabinet, founded_minute: minute, records: Vec::new(), motion: None, last_decision: Vec::new() }
     }
     fn clauses_after(&self, count: usize) -> GovernanceClauses {
         self.records[..count].iter().rev().find_map(|record| match &record.action {
@@ -99,7 +132,8 @@ impl Government {
     fn cabinet_after(&self, count: usize) -> &Cabinet {
         self.records[..count].iter().rev().find_map(|record| match &record.action {
             GovernmentAction::Ratified { motion: GovernmentMotion { proposal: GovernmentProposal::Transfer { incoming, .. }, .. }, .. } => Some(incoming),
-            GovernmentAction::Defection { remaining, .. } | GovernmentAction::Vacated { remaining, .. } => Some(remaining),
+            GovernmentAction::Defection { remaining, .. } | GovernmentAction::Vacated { remaining, .. }
+            | GovernmentAction::HeadSuccession { remaining, .. } => Some(remaining),
             _ => None,
         }).unwrap_or(&self.founding_cabinet)
     }
@@ -124,6 +158,27 @@ impl Government {
 pub struct Governance(BTreeMap<String, Government>);
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn record_head_succession(
+        &mut self, id: &str, leader: Option<String>,
+    ) -> io::Result<()> {
+        let gov = self.regime.governance.0.get_mut(id).ok_or_else(|| invalid("unknown government"))?;
+        let mut remaining = gov.cabinet().clone();
+        if remaining.leader == leader { return Ok(()); }
+        if gov.motion.is_some() {
+            return Err(invalid("政府有待决议程，不能替换授权内阁"));
+        }
+        if let Some(former) = remaining.leader.take() { remaining.ministers.insert(former); }
+        if let Some(incoming) = &leader { remaining.ministers.remove(incoming); }
+        remaining.leader = leader;
+        gov.records.push(GovernmentRecord {
+            minute: self.clock.snapshot().total_minutes,
+            action: GovernmentAction::HeadSuccession { remaining },
+        });
+        self.remember_player_office();
+        self.refresh_crisis_reform_choices();
+        Ok(())
+    }
+
     // Compatibility office IDs refer to the same national government.
     fn government_key<'a>(&'a self, id: &'a str) -> Option<&'a str> {
         if self.regime.governance.0.contains_key(id) { return Some(id); }
@@ -144,6 +199,17 @@ impl InitialWorld {
         self.government_key(id).is_some_and(|key| self.political_successor(key).is_none())
             && self.population.unit_for_person(person).is_some()
             && self.government_cabinet(id).is_some_and(|cabinet| cabinet.contains(person))
+    }
+
+    /// Cabinet membership carries its own legislative franchise. Binding
+    /// orders require the actual signature, including any registered deputy.
+    pub(in crate::formal_bootstrap) fn government_signatory(&self, id: &str, person: &str) -> bool {
+        self.diplomatic_actor(id) && self.serves_government(id, person)
+            && self.government_cabinet(id).is_some_and(|cabinet| cabinet.leader.as_deref() == Some(person))
+            && self.org_registry.reporting_row(id).is_some_and(|row|
+                row.status() == crate::org_core::Status::Active
+                    && self.org_registry.office_held_by(row.id(), person)
+                    && self.org_registry.office_control(row.id()) > 0)
     }
 
     pub(in crate::formal_bootstrap) fn government_title(&self, id: &str, person: &str) -> &'static str {
@@ -214,29 +280,46 @@ impl InitialWorld {
     }
 
     /// Keep founding and ratified cabinets as history; only the current office
-    /// projection loses the deceased. Preserve already-approved transfers; other
-    /// affected agendas must be proposed anew by a valid surviving electorate.
+    /// projection loses the deceased. A binding vote survives its voters.
+    /// A transfer cannot install an incoming officer who has since died.
     pub(in crate::formal_bootstrap) fn vacate_government_offices(&mut self, person: &str, minute: i64) {
-        for gov in self.regime.governance.0.values_mut() {
-            let preserve_transfer = gov.motion.as_ref().is_some_and(|motion|
-                motion.approvals.len() > motion.electorate.len() / 2
-                    && matches!(&motion.proposal, GovernmentProposal::Transfer { incoming, .. }
-                        if !incoming.contains(person)));
+        use crate::formal_bootstrap::market_party::OrgId;
+        use crate::org_core::Principal;
+        for (id, gov) in &mut self.regime.governance.0 {
+            let binding = gov.motion.as_ref().is_some_and(GovernmentMotion::carried);
             if gov.cabinet().contains(person) {
-                if preserve_transfer {
+                if binding {
                     gov.motion.as_mut().unwrap().introduced_record_count.get_or_insert(gov.records.len());
                 }
                 let mut remaining = gov.cabinet().clone();
-                if remaining.leader.as_deref() == Some(person) { remaining.leader = None; }
+                let head_died = remaining.leader.as_deref() == Some(person);
+                if head_died { remaining.leader = None; }
                 remaining.ministers.remove(person);
                 gov.records.push(GovernmentRecord { minute, action: GovernmentAction::Vacated {
                     deceased: person.to_owned(), remaining,
                 } });
-                if !preserve_transfer { gov.motion = None; }
-            } else if gov.motion.as_ref().is_some_and(|motion| motion.proposer == person
-                || motion.electorate.contains(person)
-                || matches!(&motion.proposal, GovernmentProposal::Transfer { incoming, .. } if incoming.contains(person))) {
-                if !preserve_transfer { gov.motion = None; }
+                if !binding { gov.end_session("内阁发生空缺，未决定议案须重新取得授权"); }
+                // If only the delegate died, return the signature to the
+                // titular minister. An adopted transfer keeps its electorate
+                // until enactment and is administered collectively meanwhile.
+                if head_died {
+                    let Ok(key) = OrgId::new(id) else { continue };
+                    let Some(slot) = self.org_registry.live(&key).ok().map(|r| r.ruling_faction()) else { continue };
+                    let Some(office) = self.org_registry.offices.0.get_mut(&key) else { continue };
+                    if !matches!(&office.acting, Some(Principal::Person(p)) if p == person) { continue; }
+                    let Some(Principal::Person(titular)) = &office.incumbent else { continue };
+                    if !gov.cabinet().ministers.contains(titular) { continue; }
+                    if binding {
+                        office.acting = Some(Principal::Faction(slot));
+                    } else {
+                        let mut remaining = gov.cabinet().clone();
+                        remaining.ministers.remove(titular);
+                        remaining.leader = Some(titular.clone());
+                        gov.records.push(GovernmentRecord { minute,
+                            action: GovernmentAction::HeadSuccession { remaining } });
+                        office.acting = None;
+                    }
+                }
             }
         }
         self.refresh_crisis_reform_choices();
@@ -249,6 +332,17 @@ impl InitialWorld {
             .filter(|person| self.population.known_dead(person)).cloned().collect();
         let minute = self.clock.snapshot().total_minutes;
         for person in deceased { self.vacate_government_offices(&person, minute); }
+        // Preserve mandates that already had a binding majority under the
+        // previous procedure. Unresolved referrals need a real caucus now.
+        let endorsements: Vec<_> = self.regime.governance.0.iter().filter_map(|(id, gov)| {
+            let m = gov.motion.as_ref()?;
+            if m.session.is_some() || m.carried() || m.sponsor.is_some() { return None; }
+            let key = crate::formal_bootstrap::market_party::OrgId::new(id).ok()?;
+            self.sponsoring_caucus(&key, &m.proposer, &m.proposal).map(|slot| (id.clone(),slot))
+        }).collect();
+        for (id, slot) in endorsements {
+            self.regime.governance.0.get_mut(&id).unwrap().motion.as_mut().unwrap().sponsor = Some(slot);
+        }
     }
 
     pub(in crate::formal_bootstrap) fn install_competing_cabinet(&mut self, parent: &str, founded: &str, leader: &str, ministers: BTreeSet<String>) {
@@ -259,8 +353,12 @@ impl InitialWorld {
         let mut remaining = source.cabinet().clone();
         remaining.ministers.retain(|person| !incoming.contains(person));
         if remaining.leader.as_deref().is_some_and(|person| incoming.contains(person)) { remaining.leader = None; }
-        source.motion = None;
+        if source.motion.as_ref().is_some_and(|m| !m.carried()) {
+            source.end_session("内阁分裂，未决定议案须重新取得授权");
+        }
         source.records.push(GovernmentRecord { minute, action: GovernmentAction::Defection { to: founded.into(), remaining } });
         self.regime.governance.0.insert(founded.into(), Government::founded(clauses, incoming, minute));
+        self.sync_cabinet_office(parent);
+        self.sync_cabinet_office(founded);
     }
 }

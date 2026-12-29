@@ -6,6 +6,12 @@ use std::{collections::BTreeMap, io};
 // Scenario book value per installed daily batch, shared by quotes and enrollment.
 pub(super) const EQUIPMENT_PER_BATCH: i64 = 10_000;
 
+impl LoanPurpose {
+    pub(super) fn portfolio(self) -> &'static str {
+        match self { Self::Expansion=>"investment_credit", Self::WorkingCapital=>"working_credit" }
+    }
+}
+
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn equipment_book_value(&self) -> i64 { EQUIPMENT_PER_BATCH }
 
@@ -192,7 +198,28 @@ impl InitialWorld {
         newly_enrolled
     }
 
+    pub(in crate::formal_bootstrap) fn bank_approval_room(&self,lender:&str,borrower:&str,purpose:LoanPurpose) -> i64 {
+        let book = &self.org_registry.allocation;
+        let key = purpose.portfolio();
+        if book.stopped(lender,key) || !book.pending(lender,key) && self.allocation_room(lender)==0 {
+            return 0;
+        }
+        let credit = self.private_credit();
+        let Some(bank) = credit.banks.get(lender) else { return 0; };
+        let exposure = credit.loans().filter(|l| !l.closed && l.order.lender==lender && l.order.borrower==borrower)
+            .fold(credit.retrofit_exposure(lender,borrower), |n,l|n.saturating_add(l.remaining_principal));
+        (book.target(lender,key).limit(bank.single_borrower_limit()) - exposure).max(0)
+    }
+
     pub fn request_enterprise_loan(&mut self, order: LoanOrder) -> io::Result<()> {
+        self.settle_enterprise_loan(order,false)
+    }
+
+    pub(super) fn settle_enterprise_loan(&mut self, order:LoanOrder, weekly_batch:bool) -> io::Result<()> {
+        let fresh = !self.finance.private_credit.loans.contains_key(&order.id);
+        if fresh && order.principal > self.bank_approval_room(&order.lender,&order.borrower,order.purpose) {
+            return Err(invalid("银行单户授信额度不足或已暂停此类新业务"));
+        }
         if !self.finance.private_credit.loans.contains_key(&order.id) && self.crisis_bank_restricted(&order.lender) {
             return Err(invalid("active banking panic freezes new risk exposure"));
         }
@@ -200,7 +227,13 @@ impl InitialWorld {
         self.credit_center(&plant)?;
         let newly_enrolled = self.enroll_plant(&order.borrower, &plant)?;
         let borrower = order.borrower.clone();
+        let lender = order.lender.clone();
+        let key = order.purpose.portfolio();
+        let principal = order.principal;
         let result = self.finance.private_credit.issue(&mut self.ledger, order, self.clock.snapshot().total_minutes);
+        if result.is_ok() && fresh && !weekly_batch {
+            self.org_registry.allocation.observe(&lender,key,self.clock.current_day(),principal,principal,"分");
+        }
         self.publish_liquidity_notices();
         if result.is_err() && newly_enrolled {
             self.finance.private_credit.sites.remove(&borrower);
@@ -296,6 +329,10 @@ impl InitialWorld {
         }
         let org = org.to_owned();
         let plant = self.credit_plant(&org)?.clone();
+        if expansion && hold.is_none() && (self.allocation_room(&org) == 0 || self.has_owned_equipment(&org)
+            || self.ledger.machine_holds().any(|(_,account,_)| account == plant.account())) {
+            return Err(invalid("已有设备订单或执行名额已满"));
+        }
         if self.production_method(&plant.firm()).is_some_and(|m| m.retrofit().is_some()) {
             return Err(invalid("production line is being converted"));
         }
@@ -452,6 +489,7 @@ impl InitialWorld {
         credit.sites.get_mut(borrower).unwrap().staffed_positions = case.workers_retained;
         self.enterprises.stopped.remove(&plant.firm());
         credit.rebuild_operator_assets();
+        self.retire_estate_mandate(borrower, day);
         self.publish_liquidity_notices();
         self.report_firm(format!("acquire:{borrower}"), borrower, Some(acquirer), "易主",
             format!("接管手续已毕，现由{}承购厂产并接办生产。", self.org_label(acquirer)));
@@ -726,6 +764,7 @@ impl InitialWorld {
                 site.original_equity_extinguished = true;
                 self.enterprises.equity.remove(&borrower);
                 credit.cases.get_mut(&borrower).unwrap().resolved_day = Some(day);
+                self.retire_estate_mandate(&borrower, day);
             }
         }
         // Repayments and resolutions must post before any fresh exposure.

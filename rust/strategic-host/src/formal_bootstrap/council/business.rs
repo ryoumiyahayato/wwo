@@ -1,0 +1,217 @@
+use super::*;
+
+impl InitialWorld {
+    /// Determine the relevant right before collecting weights. For instance a
+    /// public employer's budget is not a portfolio of the head of government's
+    /// private property, and a strike does not create equity.
+    pub fn measure_basis(&self, id: &OrgId, measure: &Measure) -> io::Result<Power> {
+        let row = self.meeting_body(id)?;
+        let ordinary = row.charter().power;
+        let basis = match measure {
+            Measure::Programme(_) => Power::Members,
+            Measure::Revoke(number) => self.motion(id, *number)?.basis,
+            Measure::Affiliation { action: AffiliationAction::Secede, .. } => Power::Members,
+            Measure::Affiliation { action, .. } if action.is_intervention() => Power::Command,
+            Measure::Affiliation { action: AffiliationAction::Establish | AffiliationAction::Release, .. }
+                if matches!(row.kind(), Kind::Enterprise | Kind::Bank)
+                    && !self.constituency(id, Power::Capital).is_empty() => Power::Capital,
+            Measure::Allocate(AllocationChange::Priority(..) | AllocationChange::Start(..)
+                | AllocationChange::Stop(..)) if row.kind() == Kind::MilitaryUnit => Power::Command,
+            Measure::Appoint(_) if matches!(row.charter().succession, Succession::Election) => {
+                if ordinary == Power::Capital && !self.constituency(id, Power::Capital).is_empty() {
+                    Power::Capital
+                } else { Power::Members }
+            }
+            Measure::Disclosure(_) if matches!(row.kind(), Kind::Party | Kind::Guild) => Power::Members,
+            _ => ordinary,
+        };
+        Ok(basis)
+    }
+
+    fn admissible_article(&self, row: &Org, measure: &Measure) -> io::Result<()> {
+        let charter = row.charter();
+        if self.org_registry.reform_movement(row.id()).is_some() {
+            return Err(invalid("现有章程争议尚未处理完毕"));
+        }
+        let private = matches!(row.kind(), Kind::Enterprise | Kind::Bank) && !self.public_proprietor(row);
+        match measure {
+            Measure::Disclosure(value) if matches!(*value, 0 | 25 | 50 | 75 | 100)
+                && *value != charter.openness.get() => Ok(()),
+            _ if row.kind().is_government() =>
+                Err(invalid("宪制条款须依本政府现行修宪程序办理")),
+            _ if row.kind() == Kind::MilitaryUnit =>
+                Err(invalid("部队编制须依军政制度办理")),
+            Measure::Franchise(power) if *power != charter.power
+                && (*power != Power::Capital || private && !self.constituency(row.id(), Power::Capital).is_empty()) => Ok(()),
+            Measure::Succession(rule) if *rule != charter.succession
+                && (*rule != Succession::Inheritance || private) => Ok(()),
+            Measure::Distribution(rule) if *rule != charter.distribution
+                && match rule {
+                    Distribution::Budget { law: None } => true,
+                    Distribution::Budget { law: Some(_) } => false,
+                    Distribution::Dividends => private,
+                    Distribution::ProfitSharing => private || matches!(row.kind(), Kind::Guild | Kind::Party),
+                } => Ok(()),
+            _ => Err(invalid("拟议条款与现行相同或不适用于本组织")),
+        }
+    }
+
+    // A loss of effective supervision does not repeal a written reservation
+    // of power. Test it at filing and decision, not again on publication.
+    pub(super) fn check_local_decision(&self, id: &OrgId, measure: &Measure) -> io::Result<()> {
+        if measure.protected() && self.meeting_body(id)?.affiliation()
+            .is_some_and(|link| link.terms.grants(SuperiorRight::Charter)) {
+            return Err(invalid("本项章程权保留于直接上级"));
+        }
+        self.check_business(id, measure)
+    }
+
+    pub(super) fn check_business(&self, id: &OrgId, measure: &Measure) -> io::Result<()> {
+        let row = self.meeting_body(id)?;
+        let raw = id.as_str();
+        match measure {
+            Measure::Programme(axis) => self.next_programme(id, *axis).map(|_| ()),
+            Measure::OpenFund => {
+                if !self.organization(raw).is_some_and(|org| org.kind.accepts_members())
+                    || self.organization_fund(raw).is_some() {
+                    return Err(invalid("本组织不适用会费账户或已开户"));
+                }
+                Ok(())
+            }
+            Measure::Appoint(nominee) => {
+                if !self.can_propose_appointment(id)
+                    || row.can_direct(SuperiorRight::Personnel)
+                    || self.org_registry.office(id).is_some_and(|o| o.incumbent.as_ref() == Some(nominee))
+                    || !self.valid_office_candidate(id, nominee) {
+                    return Err(invalid("任命权、任职制度或候选资格不符"));
+                }
+                Ok(())
+            }
+            Measure::Allocate(change) => {
+                self.check_allocation_request(raw, change)?;
+                if let AllocationChange::Target(..) = change {
+                    if self.allocation_view(raw)?.items.iter().any(|p| p.id == change.item() && p.manual) {
+                        return Err(invalid("本项有人工作出的投入限制，须由玩家明确解除"));
+                    }
+                }
+                Ok(())
+            }
+            Measure::Affiliation { other, action } => self.check_affiliation_decision(raw, other, *action),
+            Measure::Revoke(n) => {
+                let prior = self.motion(id, *n)?;
+                if !prior.stage.binding() || matches!(prior.measure, Measure::Revoke(_)) {
+                    return Err(invalid("该决定已结案或不能再撤销"));
+                }
+                if let (Some(serial), Measure::Allocate(AllocationChange::Start(item))) = (prior.project, &prior.measure) {
+                    if self.allocation_serial(raw, item) != Some(serial) ||
+                        !matches!(self.allocation_phase(raw, item, serial), Some(AllocationPhase::Active | AllocationPhase::Waiting)) {
+                        return Err(invalid("原项目已结束，不能影响后续批次"));
+                    }
+                    self.check_allocation(raw, &AllocationChange::Stop(item.clone()))?;
+                }
+                Ok(())
+            }
+            _ => self.admissible_article(row, measure),
+        }
+    }
+
+    /// No second success roll. This resolves only facts that must still be
+    /// true for the transaction itself. A change of sponsor never voids it.
+    pub(super) fn implement_measure(&mut self, id: &OrgId, measure: &Measure) -> io::Result<Option<u64>> {
+        self.check_business(id, measure)?;
+        let raw = id.as_str();
+        match measure {
+            Measure::OpenFund => self.create_organization_fund(raw)?,
+            Measure::Programme(axis) => self.adopt_programme(id, *axis)?,
+            Measure::Appoint(person) => self.execute_appointment(id, person.clone())?,
+            Measure::Allocate(change) => {
+                self.apply_allocation(raw, change.clone())?;
+                if let AllocationChange::Start(item) = change {
+                    return self.allocation_serial(raw, item).map(Some)
+                        .ok_or_else(|| invalid("启动后缺少项目流水"));
+                }
+            }
+            Measure::Affiliation { other, action } => self.apply_affiliation_decision(raw, other, *action)?,
+            Measure::Revoke(number) => {
+                let prior = self.motion(id, *number)?;
+                if let (Some(_), Measure::Allocate(AllocationChange::Start(item))) = (prior.project, &prior.measure) {
+                    self.apply_allocation(raw, AllocationChange::Stop(item.clone()))?;
+                }
+                self.close_motion(id, *number, Stage::Revoked, "另案通过撤销，既有支付与交货保留")?;
+            }
+            _ => {
+                let day = self.clock.current_day();
+                if self.org_registry.enact_article(id, measure.article()?, day)? {
+                    self.report_charter_reform(raw, &format!("charter_reform:{raw}:{day}"));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    fn executive_mandate(&self, id: &OrgId) -> bool {
+        self.org_registry.office_held_by(id, &self.player) && self.org_registry.office_control(id) > 0
+            && self.meeting_body(id).is_ok()
+    }
+
+    pub fn may_order(&self, id: &OrgId, measure: &Measure) -> bool {
+        if !self.player_alive() || self.organization_motions(id).iter().any(|m|
+            m.stage.binding() && m.measure.subject() == measure.subject()) { return false; }
+        let Ok(row) = self.meeting_body(id) else { return false };
+        let direct = self.executive_mandate(id);
+        let parent = row.parent().is_some_and(|p| self.executive_mandate(p));
+        match measure {
+            article if article.protected() => parent && row.can_direct(SuperiorRight::Charter)
+                && self.check_business(id, article).is_ok(),
+            Measure::Allocate(_) => {
+                (direct || parent && row.can_direct(SuperiorRight::Finance)
+                    && row.can_direct(SuperiorRight::Intervention))
+                    && self.organization_operating(id.as_str())
+            }
+            Measure::Affiliation { action, .. } => direct && (action.is_intervention()
+                || row.charter().power == Power::Command && !matches!(action, AffiliationAction::Secede)),
+            _ => false,
+        }
+    }
+
+    pub fn issue_organization_order(&mut self, id: &OrgId, measure: Measure) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        if !self.may_order(id, &measure) {
+            return Err(invalid("没有有效指挥权，或此事项须经集体决定"));
+        }
+        match measure {
+            Measure::Allocate(change) => self.apply_player_allocation(id.as_str(), change)?,
+            _ => { self.implement_measure(id, &measure)?; }
+        }
+        self.org_registry.councils.totals.orders += 1;
+        Ok(())
+    }
+
+    pub fn allocation_terms(&self, id: &OrgId, change: &AllocationChange) -> io::Result<()> {
+        self.meeting_body(id)?;
+        self.check_allocation_request(id.as_str(), change)
+    }
+
+    pub fn council_agenda(&self, id: &OrgId) -> Vec<Measure> {
+        let Ok(row) = self.meeting_body(id) else { return Vec::new() };
+        let mut choices: Vec<_> = [100, 75, 50, 25, 0].into_iter().map(Measure::Disclosure).collect();
+        if self.check_business(id, &Measure::OpenFund).is_ok() { choices.insert(0, Measure::OpenFund); }
+        if self.civic_organization(id.as_str()).is_some() {
+            choices.extend(IDEOLOGIES.map(Measure::Programme));
+        }
+        if !row.kind().is_government() {
+            choices.extend([Power::Capital, Power::Members, Power::Command].map(Measure::Franchise));
+            choices.extend([Succession::Inheritance, Succession::Designation, Succession::Election,
+                Succession::Appointment, Succession::Rotation].map(Measure::Succession));
+            choices.extend([Distribution::Dividends, Distribution::ProfitSharing, Distribution::Budget { law: None }]
+                .map(Measure::Distribution));
+            if self.can_propose_appointment(id) {
+                choices.extend(self.office_candidates(id).into_iter().map(Measure::Appoint));
+            }
+        }
+        choices.extend(self.organization_motions(id).iter().filter(|m| m.stage.binding())
+            .map(|m| Measure::Revoke(m.number)));
+        choices.retain(|m| self.check_local_decision(id, m).is_ok() || self.may_order(id, m));
+        choices
+    }
+}

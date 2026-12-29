@@ -750,6 +750,14 @@ impl Hud {
             return self.register_bounds(size);
         }
         let mut rect = gameplay::drawer_rect(size);
+        if self.desk.drawer == gameplay::Drawer::Council {
+            let [width, height] = size.map(|n| n as f32);
+            let w = (width - 44.).clamp(300., 956.);
+            let h = (height - 162.).clamp(280., 744.);
+            let origin_x = ((width - w) * 0.5).max(8.);
+            let origin_y = ((height - h) * 0.5).max(8.);
+            return self.floating.bounds(self.drawer_kind(), size, [origin_x, origin_y, w, h]);
+        }
         if self.desk.drawer == gameplay::Drawer::Events {
             // Fit seven 24 px log lines on short windows, leaving the
             // default 96 px top offset and the lower map controls clear.

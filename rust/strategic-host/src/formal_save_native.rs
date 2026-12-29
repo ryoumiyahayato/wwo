@@ -515,6 +515,8 @@ impl WorldBootstrap {
         world.org_registry.restore_holdings(&world.ledger)?;
         world.org_registry.validate_registered_rows()?;
         world.restore_civil_org_registry()?;
+        let legacy_affiliations = world.org_registry.affiliation_day.is_none();
+        world.seed_affiliations()?;
         if saved.mineral_labor_spent.iter().any(|(&district, &hours)|
             world.administration().get(district).is_none() || !hours.is_finite() ||
             hours <= 0. || hours.fract() != 0. || hours > super::MAX_AMOUNT as f64) {
@@ -753,6 +755,15 @@ impl WorldBootstrap {
         }
         world.finance.private_credit.migrate_clearing_history()?;
         world.trim_auction_reports()?;
+        world.register_regional_organizations()?;
+        if legacy_affiliations { world.import_commissioned_branches()?; }
+        world.initialize_councils()?;
+        world.initialize_offices()?;
+        world.validate_affiliations()?;
+        world.validate_offices()?;
+        world.validate_allocations()?;
+        world.validate_councils()?;
+        world.refresh_organization_contacts();
         Ok(world)
     }
 }

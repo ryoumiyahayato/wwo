@@ -1,0 +1,325 @@
+use super::*;
+use super::super::{army::MILITARY_GOODS, organization_registration::lifecycle::CivicState};
+
+pub(super) struct Project {
+    pub key: String,
+    pub name: String,
+    pub basis: String,
+    pub external: Option<AllocationPhase>,
+}
+
+fn commodity(good: &str) -> &str {
+    match good {
+        "small_arms" => "轻武器", "ammunition" => "弹药", "paper" => "纸张",
+        "coal" => "煤", "coke" => "焦炭", "pig_iron" => "生铁", "steel" => "钢材",
+        "crude_petroleum" => "原油", "machinery" => "机械", "maize" => "玉米",
+        "lumber" => "木材", "wheat" => "小麦", "rice" => "稻米", "timber" => "原木",
+        "cotton_cloth" => "棉布", "iron_ore" => "铁矿", "cement" => "水泥",
+        "preserved_food" => "罐头", _ => good,
+    }
+}
+
+impl InitialWorld {
+    // A dependency may own its local treasury without a sovereign cabinet,
+    // foreign arms mandate or vote. The original payer keeps its contracts.
+    pub(super) fn civic_payer(&self,row:&Org)->bool {
+        row.kind().is_government()
+            || row.kind()==Kind::Department && self.fiscal_subject(row.id().as_str()).is_some()
+    }
+
+    // The payer after an auction can operate several plants. Their old
+    // legal owners keep historical invoices but cannot set the new shifts.
+    pub(super) fn operated_plants(&self,id:&str)->Vec<(&str,i64)> {
+        let credit=self.private_credit();
+        if credit.active_operator(id)!=Some(id) {return Vec::new();}
+        let mut firms=Vec::new();
+        if let Some(site)=credit.sites.get(id) {
+            if !self.enterprises.construction.removed(&site.firm) {
+                firms.push((site.firm.as_str(),site.daily_capacity));
+            }
+        } else {
+            if let Some(firm)=self.organization(id).and_then(|o|o.firm.as_deref())
+                .filter(|f|!self.enterprises.construction.removed(f)) {
+                if let Some(plant)=self.funded_site_base(firm) {firms.push((firm,plant.daily_capacity));}
+            }
+        }
+        if credit.operator_assets.get(id).is_some_and(|assets|assets.iter().any(|x|x!=id)) {
+            for s in credit.sites().filter(|s|s.organization!=id && credit.active_operator(&s.operator)==Some(id)
+                && !self.enterprises.construction.removed(&s.firm)) {
+                firms.push((s.firm.as_str(),s.daily_capacity));
+            }
+        }
+        firms
+    }
+
+    pub(in crate::formal_bootstrap) fn organization_operating(&self, id:&str) -> bool {
+        OrgId::new(id).ok().and_then(|id| self.org_registry.live(&id).ok())
+            .is_some_and(|o| o.status() == Status::Active)
+            && !self.removed_factory(id)
+            && self.private_credit().sites.get(id).is_none_or(|s| s.status ==
+                super::super::finance::private_credit::EnterpriseStatus::Operating)
+    }
+
+    pub(super) fn association_size(&self, id: &str) -> u64 {
+        self.civic_chapter(id).map(|c| c.members.len() as u64)
+            .or_else(|| self.labor_union(id).map(|u| u.member_count()))
+            .or_else(|| self.chamber(id).map(|c| c.members().count() as u64))
+            .or_else(|| self.civic_organization(id).map(|c| c.initial_members_estimate))
+            .unwrap_or_else(|| self.volunteer_count(id))
+    }
+
+    // Simulation coefficients. Organization and faction effects are recomputed
+    // from live data. Openness mitigates diversion, control and administration
+    // offset the coordination cost of scale. No office is created for a score.
+    fn execution_capacity(&self, row: &Org) -> (usize, String) {
+        let id = row.id().as_str();
+        let org = self.organization(id);
+        let army = (row.kind() == Kind::MilitaryUnit).then(|| self.armies().get(id)).flatten();
+        let government = row.kind().is_government().then_some(id)
+            .or_else(|| army.map(|a| a.government.as_str()))
+            .or_else(|| org.and_then(|o| self.administrative_opening.places.get(&o.place))
+                .and_then(|d| self.administration().get(*d))
+                .and_then(|s| s.controlling_government_org_id.as_deref()))
+            .or_else(|| row.treasury().map(OrgId::as_str));
+        let tech = ["railway_post","metric_standards","census_tabulation","vital_registers",
+            "telephone_repeaters","statistical_process_control"].into_iter().filter(|t|
+                self.technology_known_by(id,t,self.clock.current_day()) || government.is_some_and(|g|
+                    self.technology_known_by(g,t,self.clock.current_day()))).count() as i32;
+        let count = government.and_then(|g| self.government_cabinet(g)).map_or(0, |c| c.members().count());
+        let control = i32::from(self.org_registry.office_control(row.id()));
+        let ability = i32::from(self.office_ability(row.id()));
+        let openness = i32::from(row.charter().openness.get());
+        let social = self.org_behavior_modifiers(row.id()).unwrap_or_default().modifiers;
+        let cooperation = (i32::from(social.civic_organization.get())
+            - i32::from(crate::formal_population::ethos::Bp::NEUTRAL.get())) / 250;
+        let organization = cooperation + (openness - 50) / 5;
+        let factions: i32 = row.factions().iter().map(|f| {
+            let greed = i32::from(f.traits.greed.get()) * (100 - openness / 2) / 100;
+            let mobilized = i32::from(f.traits.zeal.get()) + i32::from(f.traits.gratitude.get());
+            (mobilized - greed - i32::from(f.discontent.get())) * i32::from(f.control.get())
+        }).sum::<i32>() / 400;
+        let local_admin = org.map_or(0, |o| o.jobs.len().min(6) as i32);
+        let management = count.min(8) as i32 * 2 + local_admin
+            + if self.org_registry.office_is_acting(row.id()) { -6 } else { 0 };
+        let scale = if self.civic_payer(row) {
+            let unit=org.map(|o|o.unit.as_str()).or_else(||self.fiscal_subject(id)
+                .and_then(|(s,_)|self.sources.polity_population_bindings().get(s.polity.trim_start_matches("state:")))
+                .map(String::as_str));
+            unit.and_then(|unit| self.population.population_total(unit)).unwrap_or_default() / 1000
+        } else if let Some(a) = army { a.strength }
+        else if matches!(row.kind(), Kind::Guild | Kind::Party) { self.association_size(id) }
+        else { org.map_or(0, |o| o.terms.map_or_else(||
+            o.firm.as_ref().and_then(|f| self.enterprises.industry_staffed_positions.get(f))
+                .copied().unwrap_or(o.jobs.len() as i64).max(0) as u64,
+            |t| t.positions as u64)) };
+        let size = i32::from(scale.max(1).ilog2().min(18) as u8);
+        let scale_effect = size * (control + management + tech * 4 - 55) / 32;
+        let management_effect = (ability * control / 100 - 25) / 2;
+        let points = 55 + tech * 7 + management + organization + factions + management_effect + scale_effect;
+        let capacity = if row.status() == Status::Active { (points / 20).clamp(1, 12) as usize } else { 0 };
+        let detail = format!("科技 {} · 行政 {management:+} · 组织 {organization:+} · 派系 {factions:+} · 能力 {ability} · 掌控 {control}% · 规模 {scale_effect:+}", tech * 7);
+        (capacity, detail)
+    }
+
+    /// Only live contracts count. A funded machine order turns into its paid
+    /// shipment, then into installed capacity. A split retrofit is one project.
+    fn native_execution_load(&self, row: &Org, open_lots: Option<usize>) -> usize {
+        let id = row.id().as_str();
+        let org = self.organization(id);
+        let mut n = self.construction_records().filter(|r| r.project.organization == id
+            && matches!(r.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)).count();
+        n += usize::from(self.research_progress(id).is_some());
+        n += self.active_carrier_works(id).count();
+        if self.civic_payer(row) {n+=self.open_municipal_works(id,None);}
+        if row.kind().is_government() {n+=self.open_arms_contracts(id);}
+        if let Some(firm) = org.and_then(|o| o.firm.as_deref()) {
+            if org.is_some_and(|o|o.is_merchant()) {
+                n += open_lots.unwrap_or_else(|| self.allocation_lots().filter(|l| l.owner() == firm
+                    && (l.is_open_merchandise() || self.unpaid_cargo_bill(l.id))).count());
+            }
+            n += usize::from(self.funded_site_base(firm).is_some() && (self.has_owned_equipment(id)
+                || self.production_method(firm).is_some_and(|m| m.retrofit().is_some())
+                || self.ledger.machine_holds().any(|(_,account,_)| org.and_then(|o| o.account.as_deref()) == Some(account))));
+        }
+        if row.kind() == Kind::MilitaryUnit {
+            n += MILITARY_GOODS.iter().filter(|g| self.in_transit_army_milli(id,g) > 0).count();
+        }
+        n
+    }
+
+    fn execution_load(&self, row: &Org, open_lots: Option<usize>) -> usize {
+        let book = &self.org_registry.allocation;
+        let id = row.id().as_str();
+        let explicit = book.policies.get(id).into_iter().flatten()
+            .filter(|(k,_)| book.pending(id,k) && !k.starts_with("reship:")
+                && !(row.kind() == Kind::MilitaryUnit && self.in_transit_army_milli(id,k) > 0)
+                && !(row.kind().is_government() && self.arms_inbound(id,k)>0)).count();
+        self.native_execution_load(row, open_lots) + explicit
+    }
+
+    pub(in crate::formal_bootstrap) fn allocation_room(&self, org: &str) -> usize {
+        self.allocation_room_for(org, None)
+    }
+
+    pub(in crate::formal_bootstrap) fn allocation_room_for(&self, org: &str, open_lots: Option<usize>) -> usize {
+        let Some(row) = OrgId::new(org).ok().and_then(|id| self.org_registry.live(&id).ok())
+            else { return 0 };
+        self.execution_capacity(row).0.saturating_sub(self.execution_load(row,open_lots))
+    }
+
+    pub(super) fn projects(&self, row: &Org) -> Vec<Project> {
+        let id = row.id().as_str();
+        let mut v = Vec::new();
+        let mut add = |key: &str, name: &str, basis: &str, external| {
+            v.push(Project { key: key.into(), name: name.into(), basis: basis.into(), external });
+        };
+        if self.civic_payer(row) && self.ledger.default_account(id).is_some() {
+            add("housing","住房、卫生与学务","按辖区城乡人口和卫生负荷核定四周限额，学务在限额内按实开班",None);
+            add("services","公共服务",&format!("按城镇、铁路、港口与驻军负荷采购{}",self.service_history(id)),None);
+        }
+        if row.kind().is_government() && self.ledger.default_account(id).is_some() {
+            for good in ["small_arms","ammunition","paper","machinery"] {
+                let stock = self.public_stores(id,good);
+                let inbound = self.arms_inbound(id,good);
+                let target = self.public_store_target(id,"",good);
+                if good=="machinery" && stock==0 && (target==0 || self.active_opponent(id).is_none()) {continue;}
+                let basis = match good {
+                    "paper"=>"每人一份 5 克表格",
+                    "machinery"=>"战时按所供部队的机械编制，从辖区当日完工批次采购，库限七日",
+                    _=>"现役与千分之一人口应急编制取较大值，枪每人一支，弹每日五发备四周",
+                };
+                add(good,&format!("储备{}",commodity(good)),&format!("{basis}，目标 {target}，已有 {stock}，在途 {inbound} 千分单位"),
+                    (inbound>0).then_some(AllocationPhase::Waiting));
+            }
+        }
+        if row.kind() == Kind::MilitaryUnit {
+            if let Some(army) = self.armies().get(id) {
+                let mut goods = army.daily_military_demand(true);
+                let personnel = army.strength.saturating_add(army.condition.wounded);
+                if personnel>0 {
+                    goods.insert("preserved_food".into(), (personnel as i64).saturating_mul(self.staple_weight_target() as i64));
+                }
+                for (k,q) in army.equipment_targets() { *goods.entry(k).or_default() += q; }
+                for (good, q) in goods {
+                    let cargo = self.in_transit_army_milli(id,&good);
+                    let stock = army.ordnance.equipment_milli.get(&good).copied().unwrap_or_default()
+                        + self.unissued_army_freight_milli(id,&good);
+                    let label = if good=="preserved_food" { "军粮（含伤员）" } else { commodity(&good) };
+                    add(&good,label,&format!("战时编制上限 {q}，已配及待发 {stock}，在途 {cargo} 千分单位"),
+                        (cargo > 0).then_some(AllocationPhase::Waiting));
+                }
+            }
+        }
+        if matches!(row.kind(),Kind::Party | Kind::Guild)
+            && self.civic_state(id).is_none_or(|s| s == CivicState::Active)
+            && self.association_size(id) > 0 {
+            let members=self.association_size(id);
+            for (key,label,grams) in [("office","日常办公",5),("activity","组织活动",10)] {
+                let (target,issued,_)=self.association_paper_need(id,key,self.clock.current_day());
+                let stock=self.org_registry.allocation.policy(id,key).and_then(|p|p.printed).unwrap_or_default().detail();
+                add(key,label,&format!("{members} 人每四周每人 {grams} 克纸，采购目标 {target} 批，已领 {issued} 批，每批 {} 克。{stock}", self.paper_pack()/100),None);
+            }
+        }
+        if let Some(bank) = self.private_credit().banks().find(|b| b.organization==id) {
+            let basis = format!("按真实贷款申请分批，受银行准备金、抵押品和单户限额约束。法定准备 {} 分",bank.required_reserve());
+            add("working_credit","周转授信",&basis,None);
+            add("investment_credit","扩产授信",&basis,None);
+        }
+        let plants=self.operated_plants(id);
+        if !plants.is_empty() {
+            let installed=plants.iter().fold(0i64,|n,(_,count)|n.saturating_add(*count));
+            add("production","生产班次",&format!("实营 {} 厂，装机 {installed} 条，按工时、原料、实单和可用资金结算",plants.len()),None);
+            add("consumables","日常耗材","按实际完成工班核定钢件和机器零件，与到期检修共用本厂资金",None);
+            add("upkeep","设备维护","以到期未检修生产线为限",None);
+        }
+        if let Some(org) = self.organization(id) {
+            if let Some(firm) = &org.firm {
+                if self.funded_site_base(firm).is_some() {
+                    let order = self.ledger.machine_holds().find(|(_,a,_)| org.account.as_deref() == Some(*a));
+                    let in_transit = self.has_owned_equipment(id);
+                    let installing = self.production_method(firm).is_some_and(|m| m.retrofit().is_some());
+                    if order.is_some() || in_transit || installing {
+                        let detail = if let Some((_,_,cap)) = order { format!("设备采购冻结 {cap} 分") }
+                            else if in_transit { "设备已购，等待运达与安装".into() } else { "已付设备改装施工中".into() };
+                        add("equipment","设备投资",&detail,Some(if installing { AllocationPhase::Active } else { AllocationPhase::Waiting }));
+                        if in_transit {
+                            for lot in self.allocation_lots() {
+                                let Some((key,cap,extra,day))=lot.equipment_offer(id) else {continue;};
+                                let detail=format!("设备货批 {}，第 {day} 日报价需追加 {extra} 分，本次授权上限 {cap} 分。只按实付余程，沿用原名额，撤销追加不改变货权",lot.id);
+                                add(&key,"设备续运追加运费",&detail,None);
+                            }
+                        }
+                    }
+                }
+                if org.is_merchant() {
+                    for good in &org.goods {
+                        let lots = self.allocation_lots().filter(|l| l.owner() == firm && l.good == *good
+                            && (l.is_open_merchandise() || self.unpaid_cargo_bill(l.id)));
+                        let (n, volume) = lots.fold((0usize,0i64),|(n,qty),l|
+                            (n+1,qty.saturating_add(if l.is_open_merchandise() {l.quantity_milli} else {0})));
+                        add(&format!("trade:{good}"),&format!("经销{}",self.macro_economy.commodity_info(good).map_or(commodity(good),|v|v.0)),
+                            &format!("受目的地净买单、运力及到岸成本约束，含应收账未结 {n} 批，余货 {volume} 千分单位"),
+                            (n > 0).then_some(AllocationPhase::Waiting));
+                    }
+                }
+            }
+        }
+        if let Some(project) = self.research_progress(id) {
+            add("research","研究",&format!("{}，已用 {} / {} 日", project.technology, project.elapsed_days, project.required_days),
+                Some(AllocationPhase::Active));
+        }
+        for r in self.construction_records().filter(|r| r.project.organization == id
+            && matches!(r.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)) {
+            add(&r.project.id,"厂房建设",&format!("{} m²，地块与建设合同已占用", r.project.footprint_m2),
+                Some(if r.phase() == ConstructionPhase::Building { AllocationPhase::Active } else { AllocationPhase::Waiting }));
+        }
+        if self.civic_payer(row) {self.open_municipal_works(id,Some(&mut v));}
+        for (edge,done,total,held) in self.active_carrier_works(id) {
+            v.push(Project{key:format!("corridor:{edge}"),name:"交通走廊建设".into(),
+                basis:format!("线路 {edge}，已付工时 {done}/{total}，工资冻结 {held} 分"),
+                external:Some(AllocationPhase::Active)});
+        }
+        v
+    }
+
+    pub fn allocation_view(&self, org: &str) -> io::Result<AllocationView> {
+        let row = self.org_registry.get(&OrgId::new(org)?)?;
+        let (capacity, mut factors) = self.execution_capacity(row);
+        let account = row.account_balance(&self.ledger).ok();
+        if let Some(balance) = &account {
+            if balance.reserved > 0 { factors.push_str(&format!(" · 另冻结 {} 分", balance.reserved)); }
+        } else { factors.push_str(" · 无独立可用账户"); }
+        if row.kind()==Kind::MilitaryUnit && self.armies().get(org).is_some_and(|a|self.army_supplied_by_home(a)) {
+            factors.push_str(" · 采购从供给国库实付");
+        }
+        let available = account.map_or(0,|a| a.available);
+        let book = &self.org_registry.allocation;
+        let items = self.projects(row).into_iter().map(|p| {
+            let policy = book.policy(org,&p.key);
+            let stopped = policy.is_some_and(|p| p.stopped);
+            let manual = policy.is_some_and(|p| p.player_target.is_some());
+            let target = book.target(org,&p.key);
+            let mut detail = p.basis;
+            let last = policy.and_then(|p| p.last.as_ref());
+            if let Some(last) = last {
+                detail.push_str(&format!(" · 第 {} 日实付/缺口 {}/{} {}",last.day,last.spent,last.gap,last.unit));
+            }
+            if manual && target != Satisfaction::Full { detail.push_str(" · 玩家限定"); }
+            if let Some(record)=book.current(org,&p.key) {
+                if let Some(note)=record.note.as_ref() {detail.push_str(&format!(" · {note}"));}
+                if let Some(n)=record.remaining.filter(|_|record.phase.active()) {
+                    detail.push_str(&format!(" · 本批尚需 {n} {}",last.map_or("",|r|r.unit.as_str())));
+                }
+            }
+            let phase = p.external.or_else(|| stopped.then_some(AllocationPhase::Terminated))
+                .or_else(|| book.current(org,&p.key).map(|r| r.phase))
+                .unwrap_or_else(|| if stopped { AllocationPhase::Terminated }
+                    else if last.is_some_and(|r| r.gap > 0 && r.spent >= r.gap) { AllocationPhase::Completed }
+                    else { AllocationPhase::Idle });
+            AllocationItem { id:p.key, name:p.name, detail, phase, active:phase.active(), stopped, manual, target,
+                serial:policy.map_or(0,|p| p.serial), priority:policy.and_then(|p| p.priority).unwrap_or_default(),
+                share:policy.and_then(|p| p.share) }
+        }).collect();
+        Ok(AllocationView {capacity,active:self.execution_load(row,None),factors,available,items})
+    }
+}

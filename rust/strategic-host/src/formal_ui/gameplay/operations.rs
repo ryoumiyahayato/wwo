@@ -9,7 +9,7 @@ use wwo_map_lab::{
         character_actions::{CharacterAction, CharacterTrait},
         finance::{private_credit::LoanOrder, PrivateFinanceOrder},
         ideology::Ideology,
-        regime::{Amendment, PoliticalChallenge},
+        regime::{ConstitutionCommand, PoliticalChallenge}, market_party::OrgId,
     },
 };
 
@@ -66,6 +66,10 @@ impl State {
         self.pending = None;
     }
 
+    pub(crate) fn selected_org(&self) -> Option<&str> {
+        self.selected[Panel::Actions.index()].as_deref()
+    }
+
     pub(crate) fn dismiss_detail(&mut self, drawer: super::Drawer) -> bool {
         let panel = match drawer {
             super::Drawer::Actions => Panel::Actions,
@@ -105,7 +109,7 @@ enum Request {
     LeverInspect(String), LeverAmplify(String), LeverReduce(String),
     LeverCash(String), LeverReferral(String), LeverLeverage(String), LeverBroker(String),
     Character(CharacterAction), CancelCharacter(u64),
-    Amend(String, Amendment), Vote(String, bool), Enact(String), Withdraw(String), Heir(Option<String>),
+    Constitution(OrgId, ConstitutionCommand), Heir(Option<String>),
     Challenge(PoliticalChallenge), Endorse(String), ResolveChallenge(String),
     Army(army::Action),
     Blockade(String, Option<String>), Patrol(String, String, String), ReturnFleet(String),
@@ -239,9 +243,6 @@ pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, red
     match request {
         Request::Select(panel, id) => {
             state.army_cash = 0;
-            if panel == Panel::Actions && state.tabs[panel.index()] == 1 {
-                let _ = w.contact_organization_leader(&id);
-            }
             state.selected[panel.index()] = Some(id);
             state.picker = Picker::None;
             return Ok(());
@@ -274,10 +275,10 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
         Request::LeverReferral(org_id) => w.apply_player_starter_referral(&org_id),
         Request::LeverLeverage(org_id) => w.apply_player_starter_leverage(&org_id),
         Request::LeverBroker(org_id) => w.apply_player_cross_org_broker(&org_id),
-        Request::Amend(gov, amendment) => { w.propose_government_change(&gov, &player, wwo_map_lab::formal_bootstrap::regime::GovernmentProposal::Amend(amendment))?; Ok("修正案已提交，等待法定表决".into()) }
-        Request::Vote(gov, approve) => { w.vote_government_change(&gov, &player, approve)?; Ok("表决意见已登记".into()) }
-        Request::Enact(gov) => { w.enact_government_change(&gov, &player)?; Ok("提案已依法生效".into()) }
-        Request::Withdraw(gov) => { w.withdraw_government_change(&gov, &player)?; Ok("提案已撤回".into()) }
+        Request::Constitution(key, command) => {
+            w.issue_constitution_command(&key, command)?;
+            Ok("已登记宪制议程操作".into())
+        }
         Request::Heir(id) => { w.designate_will_heir(id.as_deref())?; Ok("意志继承安排已更新".into()) }
         Request::Challenge(order) => {
             if order.leader != player { return Err(io::Error::other("只能以当前人物发起行动")); }

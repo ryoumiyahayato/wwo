@@ -583,6 +583,16 @@ impl InitialWorld {
         self.organization_members.territory.successors.get(id).map(String::as_str)
     }
 
+    fn retire_merged_office(&mut self, index: usize) {
+        let TerritorialChange::Merge { from, .. } =
+            &self.organization_members.territory.events[index].order.change else { return };
+        if let Ok(id) = super::super::market_party::OrgId::new(from) {
+            self.org_registry.offices.0.remove(&id);
+            self.character_engine.pool.active.remove(from);
+            self.retire_merged_mandate(&id);
+        }
+    }
+
     /// Append-only, in commit order, including multiple outcomes in the same minute.
     pub fn territorial_events(&self) -> &[TerritorialEvent] {
         &self.organization_members.territory.events
@@ -601,7 +611,10 @@ impl InitialWorld {
         )?;
         self.refresh_crisis_response_governments();
         self.refresh_transport_technology();
-        if index == previous { self.report_territory(index); }
+        if index == previous {
+            self.retire_merged_office(index);
+            self.report_territory(index);
+        }
         Ok(&self.organization_members.territory.events[index])
     }
 
@@ -638,7 +651,10 @@ impl InitialWorld {
             }
             let end = members.territory.events.len();
             self.refresh_crisis_response_governments();
-            for i in first..end { self.report_territory(i); }
+            for i in first..end {
+                self.retire_merged_office(i);
+                self.report_territory(i);
+            }
             self.refresh_transport_technology();
         }
     }

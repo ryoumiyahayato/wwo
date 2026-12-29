@@ -5,6 +5,7 @@ use crate::{
         InitialWorld, WorldBootstrap,
     },
     formal_save::{read_native_slot, write_native_slot},
+    formal_clock::MINUTES_PER_DAY,
 };
 use std::io;
 
@@ -56,6 +57,7 @@ fn secured_vote(world: &mut InitialWorld) -> NegotiationContext {
     let proposer = cabinet.ministers.first().unwrap().clone();
     world.propose_government_change(GOV, &proposer,
         GovernmentProposal::Amend(Amendment::Local(LocalGovernance::WorkersPeasantsSoldiers))).unwrap();
+    world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     // Fund the officer through a distinct earlier transaction.
     let funding = terms(world, &leader, 100);
     sign(world, 1, funding).unwrap();
@@ -64,7 +66,7 @@ fn secured_vote(world: &mut InitialWorld) -> NegotiationContext {
         cash(5),
         NegotiationChip::PowerPromise(PowerPromise {
             id: 7, power: Power::Vote, subject: world.negotiation_motion_subject(GOV).unwrap(),
-            condition: negotiation_reference(2), due_minute: 10, witnesses: [JAPAN.to_owned()].into(),
+            condition: negotiation_reference(2), due_minute: world.clock().snapshot().total_minutes + 10, witnesses: [JAPAN.to_owned()].into(),
         }),
         NegotiationChip::Guarantee { promise_id: 7, amount: 30 },
     ];
@@ -156,24 +158,28 @@ fn an_untriggered_historical_condition_releases_security_without_default() {
 fn ratified_vote_releases_the_hold_and_round_trips_with_its_proof() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("british_isles_1900").unwrap();
-    let deal = secured_vote(&mut world);
+    let mut deal = secured_vote(&mut world);
     let officer = deal.respondent.person.clone();
     let before = balance(&world, &officer);
+    let NegotiationChip::PowerPromise(terms) = &mut deal.requested[1] else { unreachable!() };
+    terms.due_minute = world.clock().snapshot().total_minutes + 12 * MINUTES_PER_DAY;
     sign(&mut world, 2, deal).unwrap();
     assert_eq!(balance(&world, &officer), (before.0 + 35, before.1 + 30));
     world.advance_migrated_domains(10, &BTreeMap::new()).unwrap();
     world.vote_government_change(GOV, &officer, true).unwrap();
     assert_eq!(world.settle_negotiation_promise(7).unwrap(), PromiseStatus::Pending);
-    world.enact_government_change(GOV, &officer).unwrap();
+    assert!(world.enact_government_change(GOV, &officer).is_err());
+    world.advance_migrated_domains(11 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert_eq!(world.settle_negotiation_promise(7).unwrap(), PromiseStatus::Fulfilled);
-    assert_eq!(balance(&world, &officer), (before.0 + 35, before.1));
+    assert_eq!(balance(&world, &officer).1, before.1);
+    let after = balance(&world, &officer);
     let mut restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
     restored.advance_migrated_domains(1, &BTreeMap::new()).unwrap();
     let p = restored.negotiation_promise(7).unwrap();
     assert_eq!(p.record.status, PromiseStatus::Fulfilled);
     assert_eq!(p.ratification, Some(0));
     assert_eq!(restored.negotiation_credit(&officer), 100);
-    assert_eq!(balance(&restored, &officer), (before.0 + 35, before.1));
+    assert_eq!(balance(&restored, &officer), after);
 }
 
 #[test]
@@ -191,7 +197,7 @@ fn promised_nomination_and_appointment_require_the_actual_transfer_of_office() {
         deal.respondent.permissions.insert(Permission::Pledge(power));
         deal.requested.push(NegotiationChip::PowerPromise(PowerPromise {
             id, power, subject: "leader".into(), condition: negotiation_reference(2),
-            due_minute: 5, witnesses: BTreeSet::new(),
+            due_minute: 8 * MINUTES_PER_DAY, witnesses: BTreeSet::new(),
         }));
     }
     let offer = world.propose_negotiation(&nominee, 2, deal).unwrap();
@@ -201,8 +207,10 @@ fn promised_nomination_and_appointment_require_the_actual_transfer_of_office() {
         path: PowerTransfer::RoyalAppointment,
         incoming: Cabinet { leader: Some(nominee.clone()), ministers: BTreeSet::new() },
     }).unwrap();
-    world.enact_government_change(GOV, &leader).unwrap();
-    world.advance_migrated_domains(6, &BTreeMap::new()).unwrap();
+    assert!(world.enact_government_change(GOV, &leader).is_err());
+    world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    world.vote_government_change(GOV, &leader, true).unwrap();
+    world.advance_migrated_domains(5 * MINUTES_PER_DAY + 6, &BTreeMap::new()).unwrap();
     let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
     assert_eq!(restored.government_cabinet(GOV).unwrap().leader.as_ref(), Some(&nominee));
     for id in [8, 9] {
@@ -239,7 +247,7 @@ fn deadline_pays_guarantee_once_and_native_slot_keeps_default_credit_and_witness
     assert_eq!(restored.negotiation_credit(&officer), 90);
     assert_eq!(balance(&restored, &officer), (b.0 - 30, b.1 - 30));
     assert_eq!(restored.ledger().personal_receipts(&officer)
-        .filter(|tx| tx.id == "negotiation:default:7").map(|tx| (tx.minute, tx.amount)).collect::<Vec<_>>(), [(11, 30)]);
+        .filter(|tx| tx.id == "negotiation:default:7").map(|tx| (tx.minute, tx.amount)).collect::<Vec<_>>(), [(2 * MINUTES_PER_DAY + 11, 30)]);
     assert_eq!(restored.negotiation_breaches(&player).count(), 1);
     assert_eq!(restored.negotiation_breaches(JAPAN).count(), 1);
     assert_eq!(restored.negotiation_breaches(&officer).count(), 0);

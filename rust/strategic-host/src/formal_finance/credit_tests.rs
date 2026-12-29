@@ -278,11 +278,16 @@ fn private_credit_late_estate_recovery_compensates_haircut_depositors() {
 #[test]
 fn private_credit_native_withdraws_owned_deposits_before_default() {
     let (bootstrap, mut world) = funded_world();
+    let bank = crate::formal_bootstrap::market_party::OrgId::new(BANK).unwrap();
+    let ownership = world.constituency(&bank, crate::org_core::Power::Capital);
+    assert_eq!(ownership.len(), 7);
+    assert!(ownership.iter().all(|(party, paid)| *paid == 2_000 && matches!(party, crate::org_core::Principal::Person(_))));
     let mut order = terms("deposited_loan", BORROWER, 1_000);
     order.period_days = 1;
     order.periods = 2;
     world.request_enterprise_loan(order).unwrap();
     world.deposit_in_bank("parked_working_cash", BANK, "firm:carnegie_steel", 1_000).unwrap();
+    assert_eq!(world.constituency(&bank, crate::org_core::Power::Capital), ownership);
     world.enterprises.stopped.insert("firm:carnegie_steel".into());
     for _ in 0..2 { world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap(); }
     assert_eq!(world.private_credit().loans["deposited_loan"].paid_principal, 1_000);

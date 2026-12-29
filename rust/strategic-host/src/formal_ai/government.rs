@@ -2,7 +2,7 @@ use super::super::{
     army::ArmySupply,
     dynamic_crises::{Decision, Scope},
     finance::{private_credit::BankStatus, BondOrder, BondPurpose, TaxRates},
-    regime::{Amendment, CentralDecision, DistrictAction, DistrictOrder, GovernmentProposal, LocalGovernance},
+    regime::{Amendment, CentralDecision, DistrictAction, DistrictOrder, LocalGovernance},
 };
 use super::*;
 use super::enterprise_lifecycle::SupplyMandate;
@@ -14,7 +14,7 @@ mod government_procurement;
 
 // Invert the spot invoice before rounding. The market rounds the total up,
 // so a rounded per-unit price can otherwise overrun a small appropriation.
-fn affordable_lot(cash: i64, price_ticks: i64, stock_milli: i64) -> i64 {
+pub(super) fn affordable_lot(cash: i64, price_ticks: i64, stock_milli: i64) -> i64 {
     let limit = i128::from(cash.max(0)) * 1000 * i128::from(PRICE_SCALE) / i128::from(price_ticks.max(1));
     limit.min(i128::from(stock_milli.clamp(0, 1_000_000_000))) as i64
 }
@@ -25,9 +25,9 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn supply_mandate(
         &self, plant: &IndustrialPlant, operator: &str, center: &str,
     ) -> Option<SupplyMandate> {
-        let sponsor = self.enterprises.construction.sponsor(operator);
-        let public = sponsor.and_then(|id| self.organization(id))
-            .is_some_and(|org| org.kind == OrganizationKind::Government);
+        if self.removed_factory(operator) { return None; }
+        let entity = self.org_registry.reporting_row(operator);
+        let public = entity.is_some_and(|r| self.public_proprietor(r));
         if !public && (!plant.is_market_opening() || self.enterprise_equity(operator).is_some()) {
             return None;
         }
@@ -50,7 +50,12 @@ impl InitialWorld {
                 .or_else(|| self.ledger.carried_opening(&plant.account(), center, None))?;
         }
         let government = self.supply_authority(plant)?;
-        if public && sponsor != Some(government) || self.political_organization(government).is_none()
+        // A territorial authority may not dictate a price solely because the
+        // operator is publicly owned, including by another government.
+        if public && !entity.is_some_and(|r| r.parent().is_some_and(|p| p.as_str() == government)
+                && r.can_direct(crate::org_core::SuperiorRight::Intervention)
+                && r.can_direct(crate::org_core::SuperiorRight::Finance))
+            || self.political_organization(government).is_none()
             || self.player_directs(government) {
             return None;
         }
@@ -173,7 +178,13 @@ impl InitialWorld {
         Ok(available(self).saturating_sub(protected).max(0))
     }
 
+    #[cfg(test)]
     pub(super) fn review_government(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<()> {
+        let budget=self.review_government_budget(owner,area,districts)?;
+        self.procure_government_stores(owner,&area.unit,districts,budget)
+    }
+
+    pub(super) fn review_government_budget(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<i64> {
         let day = self.clock.current_day();
         let now = self.clock.snapshot().total_minutes;
         let market = &self.macro_economy.markets()[&area.unit];
@@ -337,12 +348,9 @@ impl InitialWorld {
         if war {
             self.protect_transport(owner, districts);
         } else if surplus {
-            let remaining = self.circulate_surplus(owner, &area.unit, districts, expense)?;
-            if remaining > 0 {
-                self.procure_government_stores(owner, &area.unit, districts, remaining)?;
-            }
+            return self.circulate_surplus(owner, &area.unit, districts, expense);
         }
-        Ok(())
+        Ok(0)
     }
 
     // One budget per government, even if it taxes several markets on different days.
@@ -451,14 +459,6 @@ impl InitialWorld {
         let Some(gov) = self.regime_government(owner) else {
             return Ok(());
         };
-        let Some(actor) = gov
-            .cabinet()
-            .leader
-            .clone()
-            .filter(|p| self.serves_government(owner, p))
-        else {
-            return Ok(());
-        };
         let desired = if labor {
             LocalGovernance::WorkersPeasantsSoldiers
         } else {
@@ -473,13 +473,7 @@ impl InitialWorld {
         } else {
             return Ok(());
         };
-        self.propose_government_change(owner, &actor, GovernmentProposal::Amend(amendment))?;
-        let motion = self.regime_government(owner).unwrap().motion.as_ref().unwrap();
-        // An autocrat may ratify directly; never manufacture electors' votes.
-        if motion.approvals.len() > motion.electorate.len() / 2 {
-            self.enact_government_change(owner, &actor)?;
-        }
-        Ok(())
+        self.autonomous_reform(owner, amendment)
     }
 
     fn protect_transport(&mut self, owner: &str, districts: &[AdminId]) {

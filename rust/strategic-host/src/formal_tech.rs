@@ -367,9 +367,13 @@ impl InitialWorld {
             .is_some_and(|firm| self.enterprises.construction.removed(firm)) {
             return Err(invalid("research organization has closed"));
         }
-        if !self.player_alive() || !(self.serves_government(owner, &self.player)
-            || self.org_can_operate(owner, &self.player)) {
-            return Err(invalid("research orders require a serving officer or the organization's manager"));
+        let authorized = if self.political_organization(owner).is_some() {
+            self.player_commands_government(owner)
+        } else {
+            self.org_can_operate(owner, &self.player)
+        };
+        if !self.player_alive() || !authorized {
+            return Err(invalid("research orders require the current government signatory or operating manager"));
         }
         Ok(owner)
     }
@@ -420,6 +424,9 @@ impl InitialWorld {
         if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
         let empty = OwnerResearch::default();
         let state = self.technology.research.get(owner).unwrap_or(&empty);
+        if state.active.is_none() && self.allocation_room(owner) == 0 {
+            return Err(invalid("组织执行名额已满，无法启动研究"));
+        }
         if (!replace && state.active.is_some()) || !self.technology.catalog.eligible(
             owner, state, id, self.clock.current_day(), self.clock.current_date().year,
         ) {

@@ -510,6 +510,8 @@ impl InitialWorld {
                             destination_stock: center.into(),
                             hold: key.clone(),
                             duties,
+                            supplement:None,
+                            added_fares:BTreeMap::new(),
                             installed_minute: None,
                         }),
                     };
@@ -542,6 +544,10 @@ impl InitialWorld {
             return Err(invalid("retrofit order already paid"));
         }
         if let Some(contracts) = &loan {
+            if contracts.iter().any(|c|c.principal>self.bank_approval_room(&c.lender,&c.borrower,
+                crate::formal_bootstrap::finance::private_credit::LoanPurpose::Expansion)) {
+                return Ok(());
+            }
             let lot = &kit.cargo[0].0;
             let mut lenders = BTreeSet::new();
             let terms: Vec<_> = contracts.iter().collect();
@@ -669,6 +675,8 @@ impl InitialWorld {
         let issues: Vec<_> = loans.iter().map(|l| l.funding(credit, payer)).collect();
         let result = fund(ledger, &issues, now, &checkout).map(|()| {
             for (loan, issue) in loans.into_iter().zip(issues) {
+                self.org_registry.allocation.observe(&loan.lender,"investment_credit",loan.issued_day,
+                    loan.principal,loan.principal,"分");
                 credit.flows.insert(issue.id.clone(), issue);
                 credit.retrofits.insert(loan.kit.clone(), loan);
             }
@@ -814,9 +822,7 @@ impl InitialWorld {
         let e = lot.equipment.as_ref().ok_or_else(bad)?;
         let (minute, firm, _, _) = parse_key(&e.hold).ok_or_else(bad)?;
         let plant = &self.enterprises.lines.get(firm).ok_or_else(bad)?.plant;
-        let [dispatch] = lot.dispatches.as_slice() else {
-            return Err(bad());
-        };
+        let dispatch=lot.dispatches.first().filter(|_|lot.valid_equipment_route()).ok_or_else(bad)?;
         if e.organization != plant.organization()
             || lot.arbitrage.is_some()
             || self.ledger.payment_minute(&format!("purchase:{reference}")) != Some(minute)
@@ -857,9 +863,7 @@ impl InitialWorld {
             let from = terminal(self, &e.source_stock).ok_or_else(bad)?;
             let to = terminal(self, &e.destination_stock).ok_or_else(bad)?;
             let market = &self.macro_economy.markets()[&plant.polity].id;
-            let [dispatch] = lot.dispatches.as_slice() else {
-                return Err(bad());
-            };
+            let dispatch=lot.dispatches.first().filter(|_|lot.valid_equipment_route()).ok_or_else(bad)?;
             if self.credit_center(plant).as_ref().unwrap_or(market) != &e.destination_stock
                 || self.market_unit_at(&lot.origin)
                     != Some(self.macro_economy.local[&e.source_stock].unit.as_str())

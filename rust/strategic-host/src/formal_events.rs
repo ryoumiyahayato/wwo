@@ -465,7 +465,7 @@ impl InitialWorld {
                 // of its current jurisdictions. Unknown ownership grants no mandate.
                 let owners = self.customs_shares(unit, None);
                 !owners.is_empty() && owners.keys().all(|owner| {
-                    owner.as_deref().is_some_and(|government| self.serves_government(government, actor))
+                    owner.as_deref().is_some_and(|government| self.government_signatory(government, actor))
                 }) && self.macro_economy.markets().get(unit).is_some_and(|market| {
                     self.ledger.default_account(&market.id).is_some_and(|account| {
                         account.account_id == format!("account:market_receipts:{}", market.id)
@@ -474,15 +474,15 @@ impl InitialWorld {
             }
             Effect::Territory { change, .. } => match change {
                 TerritorialChange::Initialize { controller: InitialController::Existing(id), .. } => {
-                    self.serves_government(id, actor)
+                    self.government_signatory(id, actor)
                 }
                 // Founding an unrepresented government is a world adjudication, not a citizen command.
                 TerritorialChange::Initialize { controller: InitialController::Founded(_), .. } => false,
                 TerritorialChange::Transfer { from, to, .. }
                 | TerritorialChange::Merge { from, into: to } => {
-                    self.serves_government(from, actor) && self.serves_government(to, actor)
+                    self.government_signatory(from, actor) && self.government_signatory(to, actor)
                 }
-                TerritorialChange::Secede { from, .. } => self.serves_government(from, actor),
+                TerritorialChange::Secede { from, .. } => self.government_signatory(from, actor),
             },
         }
     }

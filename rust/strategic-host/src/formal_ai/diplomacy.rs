@@ -182,7 +182,7 @@ impl InitialWorld {
                 }
             }
         }
-        for army in self.armies().values() {
+        for army in self.armies().values().filter(|army| self.home_commands_army(army)) {
             let deployed = &mut forces.entry(army.government.clone()).or_default().deployed;
             *deployed.get_or_insert(0) += army.strength;
         }

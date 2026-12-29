@@ -17,6 +17,10 @@ use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, io};
 pub(crate) struct OrganizationActivity {
     pending: Vec<MaterialOrder>,
     events: Vec<OrganizationEvent>,
+    /// Only changes of signatory at an active referral service are needed.
+    /// Historical referrals keep their then-valid signer after a handover.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    coordinators: BTreeMap<String, Vec<(i64, Option<String>)>>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -172,6 +176,9 @@ impl InitialWorld {
             .filter_map(|e| {
                 let office = self.organization(&e.organization)?;
                 if !seen.insert(&e.initiator) { return None; }
+                if e.initiator == office.id {
+                    return Some(format!("{}曾为我介绍工作。", self.organization_display_name(&office.id, false)));
+                }
                 let person = self.runtime_people.get(&e.initiator)?;
                 Some(format!("{}的{}曾当面为我介绍工作。", self.organization_display_name(&office.id, false),
                     crate::display_names::entity_or("people", &e.initiator, &person.name, false)))
@@ -339,11 +346,44 @@ impl InitialWorld {
         !self.work_opening.refuses_arrears(person, unpaid, day)
     }
 
+    fn referral_authority(&self, organization: &str) -> Option<&str> {
+        let id = super::market_party::OrgId::new(organization).ok()?;
+        if !self.org_registry.office_registered(&id) { return self.appointed_coordinator(organization); }
+        match self.org_registry.office(&id)?.effective()? {
+            crate::org_core::Principal::Person(p) => Some(p.as_str()),
+            _ => Some(self.organization(organization)?.id.as_str()),
+        }
+    }
+
+    pub(super) fn sync_referral_authority(&mut self, organization: &str) {
+        if !self.organization(organization).is_some_and(|o| o.kind == OrganizationKind::MutualAid) { return; }
+        let holder = self.referral_authority(organization).map(str::to_owned);
+        let terms = self.activity.coordinators.entry(organization.into()).or_default();
+        if terms.last().is_none_or(|(_, last)| last != &holder) {
+            terms.push((self.clock.snapshot().total_minutes, holder));
+        }
+    }
+
+    fn authorized_referral(&self, event: &OrganizationEvent) -> bool {
+        if let Some(terms) = self.activity.coordinators.get(&event.organization) {
+            // Several transfers or counter transactions may share a minute.
+            let through = terms.partition_point(|(minute, _)| *minute <= event.start_minute);
+            let before = terms.partition_point(|(minute, _)| *minute < event.start_minute);
+            if terms[before.saturating_sub(1)..through].iter()
+                .any(|(_, who)| who.as_ref() == Some(&event.initiator)) { return true; }
+            if before > 0 { return false; }
+        }
+        self.appointed_coordinator(&event.organization).unwrap_or(&event.organization) == event.initiator
+    }
+
     fn referral_for(&self, organization: &str, person: &str) -> Option<(String, String)> {
         let association = self.organization(organization)?;
         if !matches!(association.kind, OrganizationKind::MutualAid) || self.current_place(person)? != association.place
             || self.work.has_contract(person) || !self.eligible_for_civil_work(person) { return None; }
-        let coordinator = self.active_coordinator(organization).filter(|id| *id != person)?;
+        let key = super::market_party::OrgId::new(organization).ok()?;
+        let coordinator = self.active_coordinator(organization).or_else(||
+            (self.org_registry.office_control(&key) > 0 && self.referral_authority(organization) == Some(organization))
+                .then_some(organization)).filter(|id| *id != person)?;
         let job = self.work_opening.entry_jobs_at(&association.place).filter(|job| {
             self.work.vacancies(job) > 0 && !self.work.has_referral(person, &job.id)
                 && self.can_take_organization_job(person, job)
@@ -357,6 +397,7 @@ impl InitialWorld {
 
     fn record_referral(&mut self, organization: &str, person: &str, coordinator: String, job: String) -> String {
         let minute = self.clock.snapshot().total_minutes;
+        self.sync_referral_authority(organization);
         self.work.learn_referral(person, &job, self.clock.current_day());
         self.activity.record(OrganizationEvent {
             organization: organization.into(), initiator: coordinator, target: person.into(), action: OrganizationAction::JobReferral,
@@ -391,7 +432,10 @@ impl InitialWorld {
             let Some(place) = self.current_place(person).map(str::to_owned) else { continue };
             if self.clock.current_day() == 0 && self.player_current_place() == Some(place.as_str()) { continue; }
             if let Some(job) = self.work.contract(&self.work_opening, person) {
-                if !self.employer_current(person, job) { self.work.release(person)?; }
+                if !self.employer_current(person, job) {
+                    self.work.release(person)?;
+                    self.release_ended_employment_offices(person);
+                }
             }
             if !self.work.has_contract(person) { local_seekers.entry(place).or_default().push(person.clone()); }
         }
@@ -446,6 +490,14 @@ impl InitialWorld {
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
         let expected = self.enterprises.material_requests(&self.enterprise_opening, &self.wages, day);
+        for (id, changes) in &self.activity.coordinators {
+            if !self.organization(id).is_some_and(|o| o.kind == OrganizationKind::MutualAid)
+                || changes.is_empty() || changes.windows(2).any(|pair| pair[0].0 > pair[1].0)
+                || changes.iter().any(|(at, who)| !(0..=minute).contains(at)
+                    || who.as_ref().is_some_and(|p| p != id && !self.identities.contains_key(p))) {
+                return Err(invalid("无效的互助会转介经办记录"));
+            }
+        }
         let mut pending_buyers = BTreeSet::new();
         if !self.enterprises.validate_sales(&self.enterprise_opening, &self.ledger, minute)
             || !self.enterprises.validate_orders(&self.enterprise_opening, &self.ledger, &self.wages, day)
@@ -471,7 +523,7 @@ impl InitialWorld {
             OrganizationAction::CharacterInitiative => event.resources.strip_prefix("character-action:")
                 .and_then(|id| id.parse::<u64>().ok()).and_then(|id| self.character_organization_event(id))
                 .is_some_and(|expected| expected == *event),
-            OrganizationAction::JobReferral => org.is_some_and(|org| self.appointed_coordinator(&org.id) == Some(&event.initiator)
+            OrganizationAction::JobReferral => org.is_some_and(|org| org.kind == OrganizationKind::MutualAid && self.authorized_referral(event)
                 && self.person(&event.target).is_some() && event.target != event.initiator
                 && self.work_opening.entry_job(&event.resources).is_some_and(|job| job.place == org.place)
                 && (self.population.unit_for_person(&event.target).is_none() || self.work.has_referral(&event.target, &event.resources))),

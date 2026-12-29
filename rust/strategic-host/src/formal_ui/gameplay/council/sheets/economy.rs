@@ -1,0 +1,125 @@
+use super::*;
+
+impl Sheet {
+    pub(super) fn assets(&mut self, w: &InitialWorld, id: &OrgId) {
+        self.section("账本与产权");
+        for line in w.council_assets(id) { self.text(line); }
+        if w.council_access(id) < 75 { return; }
+        let view = match w.allocation_view(id.as_str()) {
+            Ok(v) => v,
+            Err(e) => { self.note(e.to_string()); return; }
+        };
+        self.section(format!("执行中  {}  /  {}  席", view.active, view.capacity));
+        self.note(view.factors);
+        if view.active > view.capacity {
+            self.note("现有项目继续履约。空出名额前暂停新立项。");
+        }
+        if view.items.is_empty() {
+            self.note("本组织目前没有可单独分配的项目。");
+            return;
+        }
+        for item in view.items {
+            let share = item.share.map_or_else(|| "按缺口".into(), |s| format!("权重 {s}"));
+            let locked = if item.manual { "锁定 " } else { "" };
+            self.button(format!("{}   ·   {}   ·   {}   ·   {locked}{}%   ·   {share}", item.name, item.phase.label(),
+                item.priority.label(), item.target.percent()), Choice::Detail(Page::Item(item.id)));
+            self.note(item.detail);
+        }
+    }
+
+    pub(super) fn item(&mut self, w: &InitialWorld, id: &OrgId, key: String) {
+        let Some(item) = w.allocation_view(id.as_str()).ok()
+            .and_then(|v| v.items.into_iter().find(|i| i.id == key)) else {
+            self.note("项目已结案或当前职能发生变化。");
+            return;
+        };
+        self.section(format!("{}   ·   {}",item.name,item.phase.label()));
+        self.text(item.detail);
+        if item.serial > 0 { self.fact("最近项目", format!("第 {} 号", item.serial)); }
+        let member = w.council_member(id, &w.player().id);
+        let amend = |change: AllocationChange| {
+            let measure = Measure::Allocate(change);
+            if member || w.may_order(id,&measure) { issue(measure) } else { None }
+        };
+        let priority = [Priority::First, Priority::Normal, Priority::Secondary];
+        self.section("同批次投入顺序");
+        self.options(priority.map(|p| {
+            let selected = p == item.priority;
+            let c = (!selected).then(|| amend(AllocationChange::Priority(key.clone(),p))).flatten();
+            (p.label().into(), c, selected)
+        }));
+        if key.starts_with("reship:") {
+            self.section("原货批续运");
+            self.note("已付货款与在途名额沿用原单。新报价高于本次核准上限时须重新审议。");
+            let change = if item.active { AllocationChange::Stop(key) } else { AllocationChange::Start(key) };
+            match w.allocation_terms(id,&change) {
+                Ok(()) => if let Some(choice) = amend(change) {
+                    self.button(if item.active { "申请撤回追加款" } else { "审议追加运费" }, choice);
+                } else { self.note("当前身份只能查阅。"); },
+                Err(e) => self.note(e.to_string()),
+            }
+            return;
+        }
+        self.section("投入目标");
+        self.options([Satisfaction::Full,Satisfaction::High,Satisfaction::Medium,Satisfaction::Low].map(|t| {
+            let c = amend(AllocationChange::Target(key.clone(),Some(t)));
+            (t.label().into(), c, item.target == t)
+        }));
+        if item.manual {
+            self.note("玩家限定仍有效，资金恢复不会解除限制。");
+            if let Some(choice) = amend(AllocationChange::Target(key.clone(), None)) {
+                self.button("解除个人限制并恢复自动投入", choice);
+            }
+        } else {
+            self.note("实际投入受可用资金、库存和合同约束。短缺解除后自动恢复到目标。");
+        }
+        self.section("章程分配比例");
+        self.options([None,Some(1),Some(2),Some(3),Some(4)].map(|share| {
+            let selected = item.share == share;
+            let label = share.map_or_else(|| "按缺口".into(), |s| format!("权重 {s}"));
+            let choice = (!selected).then(|| amend(AllocationChange::Share(key.clone(),share))).flatten();
+            (label, choice, selected)
+        }));
+        self.note("同档先按章程比例。未规定时按剩余缺口分配，达到实需上限后不再占用本批额度。");
+        self.section("项目处理");
+        let change = if item.active { AllocationChange::Stop(key) } else { AllocationChange::Start(key) };
+        match w.allocation_terms(id,&change) {
+            Ok(()) => if let Some(choice) = amend(change) {
+                self.button(if item.active { "申请终止" } else { "申请启动" }, choice);
+            } else { self.note("当前身份只能查阅。"); },
+            Err(e) => self.note(e.to_string()),
+        }
+        if item.active { self.note("已签合同、冻结款和在途货物按真实履约记录处理。"); }
+    }
+
+    pub(super) fn hierarchy(&mut self, w: &InitialWorld, id: &OrgId, row: &Org) {
+        self.section("隶属与实际控制");
+        let access = w.council_access(id);
+        if access < 75 {
+            self.fact("行政上级", row.parent().map_or_else(|| "无".into(), |p| w.council_name(p)));
+            self.note("具体干预条件和义务仅供获准阅卷者查阅。");
+            return;
+        }
+        for line in w.affiliation_summary(id.as_str()) { self.text(line); }
+        if let Some(parent) = row.parent().filter(|p| w.council_access(p) > 0) {
+            self.button(format!("查看直属上级  ·  {}", w.council_name(parent)), Choice::Visit(parent.clone()));
+        }
+        if w.council_member(id,&w.player().id) {
+            let options = w.affiliation_options(id.as_str());
+            self.section("隶属变更与干预");
+            if options.is_empty() { self.note("未满足建立、解除、脱离或上级干预的条件。"); }
+            for (other,action) in options {
+                let m = Measure::Affiliation { other,action };
+                self.button(w.measure_name(id,&m),Choice::Detail(Page::Issue(m)));
+            }
+        }
+        let mut found = false;
+        for child in w.organization_registry().iter().filter(|org| org.parent() == Some(id) &&
+            w.convened(org) && w.council_access(org.id()) > 0) {
+            if !found { self.section("直属下级"); found = true; }
+            let pct = child.affiliation().map_or(0, |a| a.control.get());
+            self.button(format!("{}    ·    实控 {pct}%",w.council_name(child.id())),
+                Choice::Visit(child.id().clone()));
+        }
+    }
+}

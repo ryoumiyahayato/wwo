@@ -2,7 +2,7 @@
 use super::*;
 use crate::{
     formal_clock::MINUTES_PER_DAY,
-    formal_macro::civic_upkeep::{HOUSING_GOODS, SERVICE_GOODS},
+    formal_macro::civic_upkeep::{HEALTH_GOODS, HOUSING_GOODS, SERVICE_GOODS},
     transport::NodeKind,
 };
 use wwo_sim::p1_recovered_modules::{Housing, ServiceLoad, procurement_budget};
@@ -43,7 +43,40 @@ fn owned_residents(
 }
 
 impl InitialWorld {
-    pub(super) fn review_civic_upkeep(&mut self, area: &Assessment, owners: &[String]) -> io::Result<()> {
+    fn public_works_limits(&self,owner:&str)->[i64;2] {
+        use crate::formal_bootstrap::allocation::Claim;
+        let appropriation=self.civic_appropriation(owner);
+        let book=&self.org_registry.allocation;
+        let asks=[Claim::new("housing",book.target(owner,"housing").limit(appropriation/8)),
+            Claim::new("services",book.target(owner,"services").limit(appropriation/4))];
+        let grants=book.split(owner,self.discretionary_cash(owner),&asks);
+        [grants[0],grants[1]]
+    }
+
+    pub(in crate::formal_bootstrap) fn has_civic_work(&self,owner:&str,key:&str)->bool {
+        self.ai_calendar.jurisdictions.values().any(|area| {
+            let entitled = |d| self.administration().get(d).is_some_and(|s|
+                !s.contested && self.fiscal_district_owner(d)==Some(owner));
+            if area.districts.is_empty() {
+                if self.customs_shares(&area.unit,None).get(&Some(owner.into())).copied().unwrap_or(0)<=0 {
+                    return false;
+                }
+            } else if !area.districts.iter().copied().any(entitled) {return false;}
+            if key=="services" {
+                return self.civic_service_demand(owner,area).into_iter().any(|n| n>0);
+            }
+            self.administrative_market_book().map_or_else(
+                ||self.population.population_total(&area.unit).is_some_and(|n|n>0),
+                |book|book.nodes.values().filter(|n|n.unit==area.unit).any(|node| {
+                    let p=&node.population;
+                    if area.districts.is_empty() {p.residents>0}
+                    else {p.district_residents.iter().any(|(&d,&n)| n>0 && entitled(d))}
+                }))
+        })
+    }
+
+    pub(super) fn review_civic_upkeep(&mut self, area: &Assessment, owners: &[String],
+        stores:&mut BTreeMap<String,(&[AdminId],i64)>) -> io::Result<()> {
         let Some(book) = self.administrative_market_book() else { return Ok(()); };
         let allowed = owners.iter().collect::<BTreeSet<_>>();
         let payers = area.districts.iter().filter_map(|&district| {
@@ -70,37 +103,69 @@ impl InitialWorld {
         }
         let now = self.clock.snapshot().total_minutes;
         for (owner, areas) in places {
-            let service = self.civic_service_demand(&owner, area);
-            let budget = self.civic_appropriation(&owner);
+            self.org_registry.allocation.reviewed(&owner,"housing",self.clock.current_day());
+            self.org_registry.allocation.reviewed(&owner,"services",self.clock.current_day());
+            let book = &self.org_registry.allocation;
+            let limit = |key:&str, q:i64| if book.stopped(&owner,key) { 0 } else { book.target(&owner,key).limit(q) };
+            let service = self.civic_service_demand(&owner, area).map(|q| limit("services",q));
+            let (budget,shared) = self.civic_authority(&owner);
             let character = self.government_decision_profile(&owner).unwrap_or_default();
             let anchor = areas.iter().max_by_key(|(id, (r, u))| (r + u, std::cmp::Reverse(*id)))
                 .map(|(id, _)| id.clone()).expect("owned catchments");
-            let housing_weight = areas.values().map(|(r,u)| u128::from(*r) + u128::from(*u)).sum::<u128>();
-            // Hold a share for physical public loads when housing and public services both have claims.
-            let for_service = if housing_weight == 0 { budget }
-                else if service.iter().any(|&n| n > 0) { budget / 2 } else { 0 };
-            let housing_cap = budget - for_service;
+            // Price the actual uncovered physical requirements once across
+            // all controlled catchments. Neither estimate reserves inventory.
+            let quote = |center:&str, goods:&[&str], quantities:&[i64]| -> i64 {
+                let Some(node) = self.macro_economy.local.get(center) else { return 0; };
+                goods.iter().zip(quantities).filter_map(|(&g,&n)| {
+                    let local = node.goods.get(g)?;
+                    let national = self.macro_economy.markets().get(&node.unit)?.commodities.get(g)?;
+                    let units = n.min((local.inventory.min(national.inventory)*1000.).floor() as i64).min(1_000_000_000);
+                    if units <= 0 { return None; }
+                    self.macro_economy.construction_input_quote(&node.unit,center,g,units).ok()
+                }).fold(0i64, i64::saturating_add)
+            };
+            let mut loads = Vec::new();
+            let mut housing_weight = 0u128;
+            for (center,(rural,urban)) in areas {
+                let demand = self.civic_housing_demand(rural,urban).map(|q|limit("housing",q));
+                let health = self.macro_economy.local.get(&center).map_or([0;4], |m| m.civic_health.requests(urban))
+                    .map(|q|limit("housing",q));
+                let weight = quote(&center,&HOUSING_GOODS,&demand) as u128 + quote(&center,&HEALTH_GOODS,&health) as u128;
+                housing_weight += weight;
+                loads.push((center,demand,health,weight));
+            }
+            let housing_gap = housing_weight.min(i64::MAX as u128) as i64;
+            let service_gap = quote(&anchor,&SERVICE_GOODS,&service);
+            use crate::formal_bootstrap::allocation::Claim;
+            let grants=if let Some((districts,limit))=stores.remove(&owner) {
+                self.settle_treasury_batch(&owner,&area.unit,districts,limit,shared,budget,[housing_gap,service_gap])?
+            } else {
+                let g=book.split(&owner,budget,&[Claim::new("housing",housing_gap),Claim::new("services",service_gap)]);
+                [g[0],g[1]]
+            };
+            let (housing_cap,for_service) = (grants[0],grants[1]);
             let mut free_weight = housing_weight;
             let mut remaining = housing_cap;
-            for (center, (rural, urban)) in areas {
-                let weight = u128::from(rural) + u128::from(urban);
+            let mut paid = [0i64;2];
+            for (center,demand,health,weight) in loads {
                 let share = (remaining as u128 * weight / free_weight.max(1)) as i64;
                 free_weight -= weight;
                 // Instruction is a competing claim within, not an addition to,
                 // the settled fiscal appropriation. Missing evidence spends zero.
                 let instruction = self.purchase_public_instruction(&center, &owner, character.instruction_budget(share))?;
-                let demand = self.civic_housing_demand(rural, urban);
                 let (service_here, services_share) = if center == anchor {
                     (service, for_service)
                 } else { ([0; 9], 0) };
                 remaining -= instruction;
-                let health = self.macro_economy.local.get(&center).map_or([0;4], |m| m.civic_health.requests(urban));
+                paid[0] += instruction;
                 if demand.iter().chain(&service_here).chain(&health).all(|&n| n == 0) { continue; }
-                let [housing_paid, _] = self.macro_economy.settle_civic_health_and_upkeep(
+                let [housing_paid, services_paid] = self.macro_economy.settle_civic_health_and_upkeep(
                     &mut self.ledger, &center, &owner, now, [share - instruction, services_share], demand, service_here, health,
                 )?;
                 // Unspent service appropriation cannot be reused by another housing market.
                 remaining -= housing_paid;
+                paid[0] += housing_paid;
+                paid[1] += services_paid;
                 // The sponsor pays the local building-material supplier directly against the
                 // outstanding physical requirement; no grant cheque or replacement stock is created.
                 let sponsor = self.administrative_market_book().and_then(|book| book.nodes.get(&center))
@@ -108,12 +173,15 @@ impl InitialWorld {
                         let mut districts = n.population.district_residents.keys();
                         let first = *districts.next()?;
                         let (child, parent) = self.imperial_district(first)?;
-                        (child.organization == owner && districts.all(|&d| self.imperial_district(d)
+                        (child.organization == owner && self.fiscal_affiliation(child, parent)
+                            .is_some_and(|a| a.obligations.appropriation && a.control.get() > 0)
+                            && districts.all(|&d| self.imperial_district(d)
                             .is_some_and(|(other,_)| other.anchor == child.anchor))).then(|| parent.organization.clone())
                     });
-                if let Some(parent) = sponsor.filter(|p| !self.player_directs(p)) {
-                    let gap = HOUSING_GOODS.map(|g| self.macro_economy.civic_upkeep_at(&center, &owner)
-                        .and_then(|r| r.unfilled_milli(g, true)).map_or(0, |(_, unfunded)| unfunded));
+                if let Some(parent) = sponsor.filter(|p| !self.player_directs(p) && !self.org_registry.allocation.stopped(p,"housing")) {
+                    let target=self.org_registry.allocation.target(&parent,"housing");
+                    let gap = HOUSING_GOODS.map(|g| target.limit(self.macro_economy.civic_upkeep_at(&center, &owner)
+                        .and_then(|r| r.unfilled_milli(g, true)).map_or(0, |(_, unfunded)| unfunded)));
                     if gap.iter().any(|&n| n > 0) {
                         let cap = self.civic_appropriation(&parent);
                         if cap > 0 {
@@ -121,6 +189,11 @@ impl InitialWorld {
                                 [cap, 0], gap, [0; 9])?;
                         }
                     }
+                }
+            }
+            for (key,gap,n) in [("housing",housing_gap,paid[0]),("services",service_gap,paid[1])] {
+                if gap > 0 {
+                    self.org_registry.allocation.observe(&owner,key,self.clock.current_day(),gap,n,"分");
                 }
             }
         }
@@ -160,7 +233,8 @@ impl InitialWorld {
         // Mobile forces' administrative supply workloads follow their own
         // paying organization, never every jurisdiction it happens to tax.
         let home_account = self.organization(owner).is_some_and(|o| o.unit == area.unit);
-        let personnel = self.armies().values().filter(|a| home_account && a.government == owner)
+        let personnel = self.armies().values().filter(|a| home_account && a.government == owner
+            && self.army_supplied_by_home(a))
             .map(|a| a.strength).fold(0_u64, u64::saturating_add);
         let fleet_tonnes = self.naval_fleets().values()
             .filter(|f| home_account && f.government == owner && f.integrity_bp > 0)
@@ -175,6 +249,10 @@ impl InitialWorld {
     }
 
     fn civic_appropriation(&self, owner: &str) -> i64 {
+        self.civic_authority(owner).0
+    }
+
+    fn civic_authority(&self,owner:&str)->(i64,i64) {
         let now = self.clock.snapshot().total_minutes;
         let since = now - REVIEW_DAYS * MINUTES_PER_DAY;
         let prior = self.ledger.carried_fiscal(owner, since);
@@ -199,8 +277,11 @@ impl InitialWorld {
             sum.saturating_add((bond.principal - paid).max(0))
         });
         let liquid = self.ledger.default_account(owner).map_or(0, |a| a.available);
-        procurement_budget(self.discretionary_cash(owner) as u64, liquid as u64, outstanding as u64,
-            subsidies as u64, self.supply_subsidy_reserve(owner) as u64, tax as u64, spent as u64) as i64
+        let free=self.discretionary_cash(owner);
+        let reserve=self.supply_subsidy_reserve(owner);
+        let cap=procurement_budget(free as u64, liquid as u64, outstanding as u64,
+            subsidies as u64, reserve as u64, tax as u64, spent as u64) as i64;
+        (cap,free.min(liquid.saturating_sub(outstanding)).saturating_sub(subsidies.max(reserve)).max(0))
     }
 }
 

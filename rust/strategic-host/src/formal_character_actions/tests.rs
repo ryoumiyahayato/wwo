@@ -165,6 +165,55 @@ fn character_actions_global_membership_and_training_three_continents() {
 }
 
 #[test]
+fn american_member_needs_a_faction_vote_for_a_platform_and_a_candidacy() {
+    use crate::formal_bootstrap::{council::{Measure, Stage}, market_party::OrgId};
+    use crate::org_core::Principal;
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("united_states_1900").unwrap();
+    let actor = world.player.clone();
+    let civic = world.organizations().filter_map(|o| world.civic_organization(&o.id)).find(|c|
+        c.polity == "united_states_1900" && c.legality == super::super::organization_registration::CivicLegality::Legal
+        && world.can_join_local_association(&c.id) && world.organization_policy_bps(&c.id).is_some()).unwrap().id.clone();
+    let id = OrgId::new(&civic).unwrap();
+    let original = world.organization_policy_bps(&civic).unwrap();
+    let prior = world.org_registry.office_holder(&id);
+    let people = world.named_people().count();
+    complete_eventually(&mut world, &actor, CharacterAction::Join { organization: civic.clone(), covert: false });
+    let lobby = CharacterAction::Lobby { organization: civic.clone(), ideology: Ideology::Liberal };
+    assert!(world.start_character_action(&actor, lobby.clone()).is_err());
+    assert!(!world.org_can_operate(&civic, &actor));
+    for _ in 0..3 {
+        complete_eventually(&mut world, &actor, CharacterAction::Organize { organization: civic.clone() });
+    }
+    let action = complete_eventually(&mut world, &actor, lobby);
+    let number = world.character_action(action).unwrap().council_motion.unwrap();
+    let fetch = |w: &InitialWorld, n: u64| w.organization_motions(&id).iter()
+        .find(|m| m.number == n).map(|m| (m.stage, m.sponsor, m.measure.clone(), m.tally)).unwrap();
+    assert_eq!(fetch(&world, number).0, Stage::Draft);
+    assert_eq!(fetch(&world, number).2, Measure::Programme(Ideology::Liberal));
+    world = assert_restore(&bootstrap, &world);
+    advance(&mut world, 6 * 1440);
+    assert_eq!(world.organization_policy_bps(&civic), Some(original));
+    println!("USA {civic} platform {:?}", fetch(&world, number));
+    assert_eq!(fetch(&world, number).0, Stage::Approved);
+    advance(&mut world, 1440);
+    assert_eq!(world.organization_policy_bps(&civic), Some(shift_ideology(original, Ideology::Liberal, 250).unwrap()));
+    let action = complete_eventually(&mut world, &actor, CharacterAction::Campaign { organization: civic.clone() });
+    let number = world.character_action(action).unwrap().council_motion.unwrap();
+    assert_eq!(fetch(&world, number).2, Measure::Appoint(Principal::Person(actor.clone())));
+    assert_eq!(world.org_registry.office_holder(&id), prior);
+    advance(&mut world, 6 * 1440);
+    assert_eq!(world.org_registry.office_holder(&id), prior);
+    println!("USA {civic} candidacy {:?}", fetch(&world, number));
+    advance(&mut world, 1440);
+    assert_eq!(fetch(&world, number).0, Stage::Completed);
+    assert_eq!(world.org_registry.office_holder(&id), Some(Principal::Person(actor.clone())));
+    assert_eq!(world.civic_leader(&civic), Some(actor.as_str()));
+    assert!(world.named_people().count() <= people);
+    assert_restore(&bootstrap, &world);
+}
+
+#[test]
 fn character_actions_180_day_lifecycle_exports_real_metrics() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create_with_prologue("country_fra", wwo_character_core::Prologue {

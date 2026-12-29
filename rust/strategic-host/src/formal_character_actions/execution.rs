@@ -53,10 +53,9 @@ impl InitialWorld {
             }
             CharacterAction::Invest { offer } => {
                 let offer = self.character_actions.offers.get(offer).ok_or_else(|| invalid("unknown equity offer"))?;
-                let equity = self.enterprises.equity.get(&offer.organization);
                 if offer.investor != actor || offer.accepted_action.is_some() || !self.local_to_enterprise(actor, &offer.organization)
                     || !self.org_can_operate(&offer.organization, &offer.seller)
-                    || equity.is_some_and(|e| e.shares.get(&offer.seller).copied().unwrap_or(0) < offer.shares_bps) {
+                    || self.saleable_equity(&offer.organization, &offer.seller) < offer.shares_bps {
                     return Err(invalid("equity offer lacks live owner consent or sufficient shares"));
                 }
                 Ok(())
@@ -117,7 +116,7 @@ impl InitialWorld {
         let record = CharacterActionRecord { id, actor: actor.into(), order, place: self.current_place(actor).unwrap().into(),
             start_minute: start, end_minute: end, completed_minute: None, quote,
             resources_before: self.character_resources(actor).unwrap(), roll_bps: draw(actor, id, start),
-            outcome: ActionOutcome::Pending, reason: "行动进行中".into(), settled: None, intrigue };
+            outcome: ActionOutcome::Pending, reason: "行动进行中".into(), settled: None, intrigue, council_motion: None };
         if self.ledger.default_account(SERVICE).is_none() { self.ledger.open_firm(SERVICE, SERVICE_ACCOUNT, 0)?; }
         let from = self.ledger.default_account(actor).unwrap().account_id.to_owned();
         if quote.capital > 0 { self.ledger.reserve(&record.hold(), &from, quote.capital)?; }
@@ -191,10 +190,8 @@ impl InitialWorld {
             Ok(()) => { record.outcome = ActionOutcome::Succeeded; record.reason = "行动成功，结果已写回正式世界".into(); }
             Err(e) => { record.outcome = ActionOutcome::Failed; record.reason = e.to_string(); }
         }
-        if record.outcome == ActionOutcome::Succeeded {
-            if let CharacterAction::Campaign { organization } = &r.order {
-                self.report_campaign(id,&r.actor,organization,&r.place,true);
-            }
+        if let Some(n) = record.council_motion {
+            record.reason = format!("已取得派系提名，进入第 {n} 号议案，结果以正式决定为准");
         }
         self.record_character_organization_event(id);
         Ok(())
@@ -214,22 +211,16 @@ impl InitialWorld {
                 p.contacts = p.contacts.saturating_add(150).min(BP);
             }
             CharacterAction::Campaign { organization } => {
-                // The previous historical leader remains an ordinary member after an election.
-                if let Some(chapter) = self.civic_chapter_mut(organization) {
-                    chapter.coordinator = r.actor.clone();
-                } else {
-                    if let Some(previous) = self.civic_leader(organization).map(str::to_owned) {
-                        self.admit_character_member(organization, &previous);
-                    }
-                    self.admit_character_member(organization, &r.actor);
-                }
-                self.character_actions.covert_members.entry(organization.clone()).or_default().remove(&r.actor);
-                self.character_actions.leaders.insert(organization.clone(), CivicLeadership { leader: r.actor.clone(), action_id: r.id });
+                let measure = crate::formal_bootstrap::council::Measure::Appoint(
+                    crate::org_core::Principal::Person(r.actor.clone()));
+                let n = self.secure_civic_hearing(organization, &r.actor, measure)?;
+                self.character_actions.records.get_mut(&r.id).unwrap().council_motion = Some(n);
                 self.gain_influence(&r.actor, organization, 600);
             }
             CharacterAction::Lobby { organization, ideology } => {
-                let before = self.organization_policy_bps(organization).unwrap();
-                self.character_actions.policies.insert(organization.clone(), shift_ideology(before, *ideology, 250)?);
+                let measure = crate::formal_bootstrap::council::Measure::Programme(*ideology);
+                let n = self.secure_civic_hearing(organization, &r.actor, measure)?;
+                self.character_actions.records.get_mut(&r.id).unwrap().council_motion = Some(n);
                 self.gain_influence(&r.actor, organization, 200);
             }
             CharacterAction::FoundPress { organization, district, ideology, underground, paper_milli } => {
@@ -251,6 +242,7 @@ impl InitialWorld {
                 let identity = Organization::runtime_workshop(&w);
                 self.register_civil_org(&identity)?;
                 self.runtime_organizations.insert(w.plant.organization(), identity);
+                self.record_existing_officer(&w.plant.organization(), &r.actor);
                 crate::formal_enterprise::Line::register(&mut self.enterprises.lines, &w.plant)?;
                 self.enterprises.workshops.insert(w.plant.firm(), w);
             }
@@ -265,7 +257,10 @@ impl InitialWorld {
                 *e.shares.get_mut(&offer.seller).unwrap() -= offer.shares_bps;
                 *e.shares.entry(r.actor.clone()).or_default() += offer.shares_bps;
                 e.shares.retain(|_, n| *n > 0);
-                if e.shares[&r.actor] > 5000 { e.manager = r.actor.clone(); }
+                if e.shares[&r.actor] > 5000 {
+                    e.manager = r.actor.clone();
+                    self.record_capital_appointment(&offer.organization, &r.actor);
+                }
                 self.character_actions.offers.get_mut(&offer.id).unwrap().accepted_action = Some(r.id);
             }
         }
@@ -348,14 +343,28 @@ impl InitialWorld {
         Ok(())
     }
     /// A manager consents to a specified transfer of their own shares for new paid-in capital.
+    // Rechecked when the investment settles. A manager cannot create a
+    // personal block of shares out of a public enterprise or a branch.
+    fn saleable_equity(&self, id: &str, seller: &str) -> u16 {
+        if let Some(equity) = self.enterprises.equity.get(id) {
+            return equity.shares.get(seller).copied().unwrap_or(0);
+        }
+        let Some(row) = self.org_registry.reporting_row(id) else { return 0 };
+        if self.proprietor(row).is_some() { return 0; }
+        if let crate::org_core::Owner::Person(owner) = row.owner() {
+            return if self.estate_owner(owner) == seller { BP } else { 0 };
+        }
+        let Some(org) = self.organization(id) else { return 0 };
+        if org.principal().is_some_and(|p| self.registered_site_owner(org, p)
+            && self.estate_owner(p) == seller) { BP } else { 0 }
+    }
+
     pub fn offer_character_equity(&mut self, seller: &str, investor: &str, organization: &str,
         amount: i64, shares_bps: u16) -> io::Result<u64> {
         let org = self.organization(organization).ok_or_else(|| invalid("unknown enterprise"))?;
-        let owned = self.enterprises.equity.get(organization).map_or(BP, |e| e.shares.get(seller).copied().unwrap_or(0));
+        let owned = self.saleable_equity(organization, seller);
         if org.kind != OrganizationKind::Enterprise || !self.org_can_operate(organization, seller)
             || !self.local_to_enterprise(seller, organization) || !self.local_to_enterprise(investor, organization)
-            || self.enterprises.equity.get(organization).is_none() && (org.principal().map(|p| self.estate_owner(p)) != Some(seller)
-                || self.ledger.payment_minute(&format!("partnership:{organization}")).is_some())
             || seller == investor || self.population.unit_for_person(investor).is_none()
             || !(1..=MAX_AMOUNT / 2).contains(&amount) || shares_bps == 0 || shares_bps > owned
             || org.account.is_none() {
@@ -370,15 +379,16 @@ impl InitialWorld {
     pub fn enterprise_equity(&self, organization: &str) -> Option<&EnterpriseEquity> { self.enterprises.equity.get(organization) }
     pub fn distribute_character_dividend(&mut self, actor: &str, organization: &str, amount: i64) -> io::Result<()> {
         if !self.org_can_operate(organization, actor) { return Err(invalid("dividend requires enterprise management")); }
-        let org = self.organization(organization).unwrap();
-        let firm = org.firm.as_deref().unwrap();
+        self.post_company_dividend(organization, amount)
+    }
+
+    pub(in crate::formal_bootstrap) fn post_company_dividend(&mut self, organization: &str, amount: i64) -> io::Result<()> {
+        let (from, available) = self.distribution_room(organization, self.clock.snapshot().total_minutes)
+            .ok_or_else(|| invalid("现行章程、到期债务或实有盈余不允许本次分红"))?;
         let equity = self.enterprises.equity.get(organization).ok_or_else(|| invalid("enterprise has no share register"))?;
-        // All operating history, not the AI's rolling profit window. Capital is never a profit.
-        let distributable = self.ledger.realized_profit(firm);
-        if amount <= 0 || i128::from(amount) > distributable || self.ledger.default_account(firm).unwrap().available < amount {
+        if amount <= 0 || amount > available || equity.shares.values().map(|&s| u64::from(s)).sum::<u64>() != 10_000 {
             return Err(invalid("dividend exceeds realized retained profit or available cash"));
         }
-        let from = org.account.clone().unwrap();
         let mut allocations: Vec<_> = equity.shares.iter().map(|(person, &share)| {
             (person.clone(), (i128::from(amount) * i128::from(share) / 10000) as i64,
                 (i128::from(amount) * i128::from(share) % 10000) as u16)
@@ -387,8 +397,10 @@ impl InitialWorld {
         allocations.sort_by(|a,b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
         for (_, n, _) in allocations.iter_mut().take(remainder as usize) { *n += 1; }
         let id = self.character_actions.sequence.checked_add(1).filter(|&n| n <= MAX_AMOUNT as u64).ok_or_else(|| invalid("sequence exhausted"))?;
-        let accounts: Vec<_> = allocations.iter().filter(|(_, n, _)| *n > 0).map(|(person, n, _)|
-            (format!("character-dividend:{id}:{person}"), self.ledger.equity_account(person).unwrap().account_id.to_owned(), *n)).collect();
+        let accounts = allocations.iter().filter(|(_, n, _)| *n > 0).map(|(person, n, _)| {
+            let recipient = self.ledger.equity_account(person).ok_or_else(|| invalid("缺少登记受领账户"))?;
+            Ok((format!("character-dividend:{id}:{person}"), recipient.account_id.to_owned(), *n))
+        }).collect::<io::Result<Vec<_>>>()?;
         let legs: Vec<_> = accounts.iter().map(|(ref_id, to, n)| PaymentLeg { id: ref_id, from: &from, to, amount: *n, kind: "dividend", reference: organization }).collect();
         self.ledger.batch_payment(&format!("character-dividend:{id}"), &legs, self.clock.snapshot().total_minutes, &BTreeMap::new())?;
         self.character_actions.sequence = id;

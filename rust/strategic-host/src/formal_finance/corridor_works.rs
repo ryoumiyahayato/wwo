@@ -41,6 +41,14 @@ impl CorridorWork {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn active_carrier_works<'a>(&'a self,owner:&'a str)
+        ->impl Iterator<Item=(&'a str,u32,u32,i64)>+'a {
+        self.finance.works.iter().filter_map(move |(edge,w)|
+            (!w.completed() && (w.operator==owner || w.government==owner
+                || w.concession.as_ref().is_some_and(|c|c.sovereign==owner)))
+            .then(|| (edge.as_str(),w.hours,w.required_hours(),w.budget())))
+    }
+
     pub(super) fn works_district(&self, place:&str) -> Option<AdminId> {
         self.administrative_opening.places.get(place).copied().or_else(||
             self.administrative_opening.district_at(self.transport.network().node_coordinates(place)?))
@@ -62,8 +70,10 @@ impl InitialWorld {
     }
 
     fn authorize_works(&mut self,edge_id:&str,operator:&str,actor:&str,slots:u32,treasury_agent:Option<&str>,grant:Option<RailOrder>)->io::Result<()> {
+        let mandate=if treasury_agent.is_none() {self.carrier_mandate(operator,actor)}
+            else {self.org_can_borrow_or_transfer_asset(operator,actor)};
         if self.finance.works.contains_key(edge_id) || !(1..=MAX_SLOTS).contains(&slots)
-            || !self.org_can_borrow_or_transfer_asset(operator,actor) {
+            || !mandate || self.allocation_room(operator)==0 {
             return Err(invalid("工程已经立项或缺少承办授权。"));
         }
         let net=self.transport.network();
@@ -93,6 +103,7 @@ impl InitialWorld {
         let other=self.works_district(to).and_then(|d|self.fiscal_district_owner(d)).ok_or_else(||invalid("线路终点辖权未定。"))?;
         let government=self.fiscal_district_owner(district).filter(|g|self.diplomatic_actor(g) && treasury_agent.map_or_else(||!self.player_directs(g),|a|self.org_can_borrow_or_transfer_asset(g,a)))
             .ok_or_else(||invalid("须有当地国库的公共工程授权。"))?.to_owned();
+        if self.allocation_room(&government)==0 {return Err(invalid("财政签约方执行名额已满。"));}
         if other!=government && !self.corridor_commercial_access(&government,other) {
             return Err(invalid("跨境工段尚无通商准入。"));
         }
@@ -104,6 +115,9 @@ impl InitialWorld {
             .or_else(||org.jobs.iter().filter_map(|j|self.work_opening.job(j).map(|j|j.wage_per_hour).filter(|n|(1..=1_000_000).contains(n))).min())
             .ok_or_else(||invalid("工区无可核定工价。"))?;
         let concession=grant.map(|order|self.sign_rail_grant(order,operator,&government,other,canal)).transpose()?;
+        if concession.as_ref().is_some_and(|g|self.allocation_room(&g.sovereign)==0) {
+            return Err(invalid("特许合同签约方执行名额已满。"));
+        }
         let mut row=CorridorWork{concession,serial:self.finance.works.len() as u64+1, government,operator:operator.into(),unit,center,
             district:Some(district),slots,installed_before:before,canal,hourly_wage,last_day:self.clock.current_day(),..Default::default()};
         let lots=row.lots(false);

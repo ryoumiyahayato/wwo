@@ -28,12 +28,21 @@ impl WeeklyShortages {
     }
 }
 
-#[derive(Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone,Eq, Ord, PartialEq, PartialOrd)]
 struct Proposal {
     expand: bool,
     income: i128,
     firm: String,
     shift: i64,
+}
+
+#[derive(Default)]
+struct BranchBudget {
+    // Independent books by actual lender. One full, indivisible order
+    // cannot borrow another portfolio's unspent grant.
+    requests: BTreeMap<String,[i64;2]>,
+    granted: BTreeMap<String,[i64;2]>,
+    issued: BTreeMap<String,[i64;2]>,
 }
 
 impl InitialWorld {
@@ -44,7 +53,7 @@ impl InitialWorld {
         let credit = self.private_credit();
         let mut lenders = BTreeMap::<String, Vec<String>>::new();
         for bank in credit.banks() {
-            if bank.status != BankStatus::Operating || self.player_directs(&bank.organization)
+            if bank.status != BankStatus::Operating
                 || self.crisis_bank_restricted(&bank.organization) { continue; }
             if let Some(org) = self.organization(&bank.organization) {
                 lenders.entry(org.unit.clone()).or_default().push(org.id.clone());
@@ -99,8 +108,28 @@ impl InitialWorld {
         proposals.sort_unstable_by(|a, b| b.cmp(a));
         let subscribers: BTreeSet<_> = credit.flows.values().filter(|f| f.kind == "bank_capital")
             .map(|f| (f.to.clone(), f.from.clone())).collect();
+        let mut branch = BranchBudget::default();
+        let mut applicants = busy.clone();
+        for proposal in &proposals {
+            self.fund_weekly_purchase(day, proposal.clone(), &lenders, &subscribers, &mut applicants,&mut branch,true)?;
+        }
+        let keys = [LoanPurpose::Expansion.portfolio(), LoanPurpose::WorkingCapital.portfolio()];
+        for (id,asks) in &branch.requests {
+            use crate::formal_bootstrap::allocation::Claim;
+            let bank = &self.private_credit().banks[id];
+            let room = bank.balance(&self.ledger).map_or(0,|b|bank.cash_for_new_risk(b.available));
+            let grants = self.org_registry.allocation.split(id,room,&[
+                Claim::new(keys[0],asks[0]),Claim::new(keys[1],asks[1])]);
+            branch.granted.insert(id.clone(),[grants[0],grants[1]]);
+        }
         for proposal in proposals {
-            self.fund_weekly_purchase(day, proposal, &lenders, &subscribers, &mut busy)?;
+            self.fund_weekly_purchase(day, proposal, &lenders, &subscribers, &mut busy,&mut branch,false)?;
+        }
+        for (id,asks) in branch.requests {
+            let paid = branch.issued.get(&id).copied().unwrap_or_default();
+            for i in 0..2 {
+                if asks[i]>0 { self.org_registry.allocation.observe(&id,keys[i],day,asks[i],paid[i],"分"); }
+            }
         }
         self.finance.weekly_shortages = Some(current);
         Ok(())
@@ -109,6 +138,7 @@ impl InitialWorld {
     fn fund_weekly_purchase(
         &mut self, day: i64, proposal: Proposal, lenders: &BTreeMap<String, Vec<String>>,
         subscribers: &BTreeSet<(String, String)>, busy: &mut BTreeSet<String>,
+        branch:&mut BranchBudget, quoting:bool,
     ) -> io::Result<()> {
         let Proposal { expand, income, firm, shift } = proposal;
         let Some(plant) = self.funded_site_base(&firm) else { return Ok(()) };
@@ -127,13 +157,14 @@ impl InitialWorld {
         let cash = balance.available;
         let id = format!("rolling_{}_{day}", target.trim_start_matches("organization:"));
         let machine = format!("machine:{id}");
-        let machine_price = if expand && signal.feasible && signal.high_margin && site.is_none_or(|s| s.peak_capacity < 1000) {
+        let machine_price = if expand && signal.feasible && signal.high_margin && site.is_none_or(|s| s.peak_capacity < 1000)
+            && !self.has_owned_equipment(&target) && self.allocation_room(&target)>0 {
             self.macro_economy.credit_spot_quote(&plant.polity, &signal.center, "machinery", 1000)
                 .ok().map(|(_, price)| price).filter(|price| equipment <= MAX_AMOUNT - price)
         } else { None };
         if let Some(price) = machine_price {
             if price <= cash / 2 && cash - price >= signal.working_reserve {
-                self.expand_at_operated_site(&machine, &borrower, &target)?;
+                if !quoting { self.expand_at_operated_site(&machine, &borrower, &target)?; }
                 busy.insert(borrower);
                 return Ok(());
             }
@@ -153,7 +184,8 @@ impl InitialWorld {
             let bank = &self.private_credit().banks[lender];
             if subscribers.contains(&(bank.account.clone(), account.clone())) { continue; }
             let available = bank.balance(&self.ledger).ok_or_else(|| invalid("bank account missing"))?.available;
-            let offer = limit.min(available).min(bank.single_borrower_limit());
+            let purpose = if plant.inputs.is_empty() { LoanPurpose::Expansion } else { LoanPurpose::WorkingCapital };
+            let offer = limit.min(available).min(self.bank_approval_room(lender,&borrower,purpose));
             if offer > 0 && best.is_none_or(|(prior, _)| offer > prior) { best = Some((offer, lender)); }
         }
         let Some((limit, lender)) = best else { return Ok(()) };
@@ -202,7 +234,19 @@ impl InitialWorld {
                 || s.liquidation_estate.is_some() || !s.equipment_disposals.is_empty())
             || self.private_credit().retrofit_loans().any(|l| l.borrower == order.borrower && l.estate_day.is_none() && l.remaining_principal() > 0)
             || self.private_credit().cases.contains_key(&order.borrower) { return Ok(()); }
-        self.request_enterprise_loan(order)?;
+        let i = usize::from(purpose == LoanPurpose::WorkingCapital);
+        if principal>self.bank_approval_room(lender,&borrower,purpose) { return Ok(()); }
+        if quoting {
+            let amount = &mut branch.requests.entry(lender.clone()).or_default()[i];
+            *amount = amount.saturating_add(principal);
+            busy.insert(borrower);
+            return Ok(());
+        }
+        let granted = branch.granted.get(lender).map_or(0,|g|g[i]);
+        let paid = &mut branch.issued.entry(lender.clone()).or_default()[i];
+        if principal > granted - *paid { return Ok(()); }
+        self.settle_enterprise_loan(order,true)?;
+        *paid += principal;
         self.invest_at_operated_site(&purchase, &id, &target, &good, milli)?;
         busy.insert(borrower);
         Ok(())

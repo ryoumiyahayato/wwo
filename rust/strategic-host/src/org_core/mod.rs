@@ -8,6 +8,8 @@ use crate::{
 use std::{collections::BTreeMap, io};
 
 pub mod labor_law;
+mod affiliation;
+mod succession;
 mod charter;
 mod demands;
 pub mod ethos_bridge;
@@ -20,6 +22,8 @@ mod presets;
 mod reform;
 mod standing_route;
 pub use charter::*;
+pub use affiliation::*;
+pub use succession::*;
 pub use demands::*;
 pub use ethos_bridge::*;
 pub use finance::*;
@@ -30,6 +34,15 @@ pub use reform::*;
 pub use standing_route::*;
 
 pub const MAX_HIERARCHY_DEPTH: u8 = 3;
+
+/// A faction slot is meaningful only in the organization hearing the matter.
+/// Offices confer powers on a current principal, never on a generated proxy.
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, serde::Serialize, serde::Deserialize)]
+pub enum Principal {
+    Person(String),
+    Faction(usize),
+    Organization(OrgId),
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Percent(u8);
@@ -124,6 +137,8 @@ impl Holdings {
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Owner {
     Independent,
+    Organization(OrgId),
+    /// Pre-affiliation save representation. Converted before validation.
     Parent { org: OrgId, control: Percent },
     Person(String),
 }
@@ -140,6 +155,10 @@ pub struct Org {
     holdings: Holdings,
     kind: Kind,
     owner: Owner,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    affiliation: Option<Box<ReportingLink>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ended_affiliation: Option<AffiliationAction>,
     // Retain the public owner even if the reporting link breaks.
     treasury: Option<OrgId>,
     status: Status,
@@ -180,6 +199,8 @@ impl Org {
             holdings,
             kind,
             owner: Owner::Independent,
+            affiliation: None,
+            ended_affiliation: None,
             status: Status::Active,
             charter,
             factions,
@@ -229,10 +250,7 @@ impl Org {
         self.ruling
     }
     pub fn parent(&self) -> Option<&OrgId> {
-        match &self.owner {
-            Owner::Parent { org, .. } => Some(org),
-            _ => None,
-        }
+        self.affiliation.as_ref().map(|link| &link.parent)
     }
     /// Slot zero of a government always represents its local residents,
     /// independently of which faction controls the executive.
@@ -261,10 +279,7 @@ impl Org {
         Ok(())
     }
     fn set_parent_control(&mut self, value: Percent) -> io::Result<()> {
-        let Owner::Parent { control, .. } = &mut self.owner else {
-            return Err(invalid("no parent"));
-        };
-        *control = value;
+        self.affiliation.as_mut().ok_or_else(|| invalid("no parent"))?.control = value;
         Ok(())
     }
 }
@@ -273,6 +288,14 @@ impl Org {
 pub struct Organizations {
     serial: u64,
     rows: BTreeMap<String, Org>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) affiliation_day: Option<i64>,
+    #[serde(default)]
+    pub(crate) offices: OfficeBook,
+    #[serde(default)]
+    pub(crate) allocation: crate::formal_bootstrap::allocation::AllocationBook,
+    #[serde(default)]
+    pub(crate) councils: crate::formal_bootstrap::council::CouncilBook,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     charter_movements: BTreeMap<String, CharterMovement>,
     #[serde(default)]
@@ -280,7 +303,10 @@ pub struct Organizations {
 }
 
 impl Organizations {
+    pub fn iter(&self) -> impl Iterator<Item = &Org> { self.rows.values() }
+
     pub(crate) fn restore_holdings(&mut self, ledger: &Ledger) -> io::Result<()> {
+        self.restore_legacy_affiliations()?;
         for row in self.rows.values_mut() {
             let Holdings::LegacyAlias { org, prefix } = &row.holdings else { continue; };
             let account = match prefix {
@@ -318,13 +344,7 @@ impl Organizations {
     }
 
     pub fn depth(&self, id: &OrgId) -> io::Result<u8> {
-        let mut depth = 1;
-        let mut row = self.live(id)?;
-        while let Some(parent) = row.parent() {
-            row = self.live(parent)?;
-            depth += 1;
-        }
-        Ok(depth)
+        self.validate_hierarchy(id)
     }
 
     fn children<'a>(&'a self, id: &'a OrgId) -> impl Iterator<Item = &'a Org> {
@@ -402,10 +422,7 @@ impl Organizations {
             if self.depth(id)? >= MAX_HIERARCHY_DEPTH {
                 return Err(invalid("organization depth exceeds three"));
             }
-            org.owner = Owner::Parent {
-                org: id.clone(),
-                control,
-            };
+            org.set_founding_link(self.live(id)?, control);
             if !org.kind.government() {
                 org.treasury = self.live(id)?.treasury.clone();
             }
@@ -440,10 +457,13 @@ impl Organizations {
             return Err(invalid("invalid military command link"));
         }
         self.check_link(unit, government)?;
-        let treasury = self.live(government)?.treasury.clone();
+        let parent = self.live(government)?;
+        let treasury = parent.treasury.clone();
+        let control = self.live(unit)?.affiliation().map_or(Percent(100), |a| a.control);
+        let link = ReportingLink::new(parent, AffiliationBasis::Military, control);
         let row = self.row(unit);
-        let control = match row.owner { Owner::Parent { control, .. } => control, _ => Percent(100) };
-        row.owner = Owner::Parent { org: government.clone(), control };
+        row.affiliation = Some(link);
+        row.ended_affiliation = None;
         row.treasury = treasury;
         Ok(())
     }

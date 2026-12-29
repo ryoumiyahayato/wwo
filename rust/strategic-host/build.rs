@@ -82,11 +82,54 @@ fn render_svg_to_png(svg_path: &Path, png_path: &Path, opts: &resvg::usvg::Optio
         .unwrap_or_else(|e| panic!("failed to rename {}: {e}", png_path.display()));
 }
 
+/// Pack fixed portrait tiles at the scale used by the HUD. Source paintings
+/// stay in the repository. The executable only needs one small GPU sheet.
+fn compile_portraits(output: &Path) {
+    const SIDE: usize = 576;
+    let mut atlas = vec![0u8; SIDE * SIDE * 4 * 4];
+    for (index, name) in ["europe", "east", "south", "atlantic"].iter().enumerate() {
+        let path = format!("src/art1900/portraits/{name}.png");
+        println!("cargo:rerun-if-changed={path}");
+        let mut png = png::Decoder::new(File::open(&path).unwrap());
+        png.set_transformations(png::Transformations::normalize_to_color8());
+        let mut reader = png.read_info().unwrap();
+        let mut pixels = vec![0; reader.output_buffer_size()];
+        let info = reader.next_frame(&mut pixels).unwrap();
+        let channels = info.color_type.samples();
+        assert!(matches!(channels, 3 | 4) && info.width == info.height, "{path}");
+        let size = info.width as usize;
+        let origin = (index / 2 * SIDE * 2 * SIDE + index % 2 * SIDE) * 4;
+        for y in 0..SIDE {
+            for x in 0..SIDE {
+                let mut color = [0u32; 3];
+                // Four sub-pixels keep eyes and small clothing details legible.
+                for dy in [1, 3] {
+                    for dx in [1, 3] {
+                        let row = (4 * y + dy) * size / (4 * SIDE);
+                        let col = (4 * x + dx) * size / (4 * SIDE);
+                        let src = (row * size + col) * channels;
+                        for i in 0..3 { color[i] += u32::from(pixels[src + i]); }
+                    }
+                }
+                let dst = origin + (y * SIDE * 2 + x) * 4;
+                for i in 0..3 { atlas[dst + i] = ((color[i] + 2) / 4) as u8; }
+                atlas[dst + 3] = 255;
+            }
+        }
+    }
+    let file = BufWriter::new(File::create(output.join("portrait-sheet.png")).unwrap());
+    let mut encoder = png::Encoder::new(file, (2 * SIDE) as u32, (2 * SIDE) as u32);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.write_header().unwrap().write_image_data(&atlas).unwrap();
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-env-changed=WWO_BUILD_SOURCE");
     println!("cargo:rerun-if-env-changed=WWO_BUILD_ALLOCATION");
     let output = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    compile_portraits(&output);
     let compiled_dir = output.join("compiled_flags");
     fs::create_dir_all(&compiled_dir).unwrap();
 

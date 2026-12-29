@@ -492,6 +492,7 @@ impl InitialWorld {
         let unit = &self.armies.units[id];
         self.armies.units.iter().any(|(other_id, other)| {
             other.strength > 0 && !self.army_unavailable_for_land(other_id)
+                && self.home_commands_army(other)
                 && self.at_war(&unit.government, &other.government)
                 && self.world_military_cell_at(other.point, cell.size_km) == Some(cell)
         })

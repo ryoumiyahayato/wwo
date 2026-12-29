@@ -47,6 +47,18 @@ pub(super) fn remove_named_captive(condition: &mut ArmyCondition) {
 }
 
 impl InitialWorld {
+    /// Only unmet field obligations affect institutional confidence. Reuse
+    /// the settled district roster rather than estimating a second garrison.
+    pub(in crate::formal_bootstrap) fn troubled_affiliations(&self) -> BTreeSet<&str> {
+        self.armies.occupation_duties.iter().filter_map(|(&district, duty)| {
+            if duty.colonial_unrest.is_none() || duty.supplied >= duty.required { return None; }
+            let (s, p) = self.imperial_district(district)?;
+            (p.organization == duty.controller).then_some(s.organization.as_str())
+        }).chain(self.administration().occupied_districts().filter_map(|(district, _)|
+            self.district_government_scaffold(district).map(|s| s.organization.as_str())))
+            .collect()
+    }
+
     /// Bilateral peace discharges district assignments, not neutral garrisons.
     /// Pending field contacts have no independent personnel or allocation.
     pub(in crate::formal_bootstrap) fn withdraw_bilateral_duties(&mut self, parties: &[String; 2], withdrawals: &[BTreeSet<AdminId>; 2]) {
@@ -63,7 +75,7 @@ impl InitialWorld {
         let leaving: Vec<_> = self.armies.units.iter().filter_map(|(id, a)| {
             let side = parties.iter().position(|p| p == &a.government)?;
             let district = self.deployed_district(a)?;
-            (withdrawals[side].contains(&district) && !self.armies.engaged(id)
+            (withdrawals[side].contains(&district) && self.home_commands_army(a) && !self.armies.engaged(id)
                 && !self.army_unavailable_for_land(id)).then(||
                 (id.clone(), a.government.clone(), self.place_coordinates(&a.recruiting_place)
                     .and_then(|p| self.world_military_cell_at(p, a.cell.size_km))))
@@ -107,7 +119,7 @@ impl InitialWorld {
                 let named = named_origin.and_then(|o| self.service.serving_in(&id).map(|p|(p.to_owned(),o)));
                 let return_to_unit = !stand_down && !a.ordnance.peacetime
                     && &a.government == home && self.political_successor(home).is_none()
-                    && self.military_organization(&a.organization).and_then(|o|o.parent()).is_some_and(|p|p.as_str() == home)
+                    && self.military_organization(&a.organization).and_then(|o|o.commanded_by()).is_some_and(|p|p.as_str() == home)
                     && !self.army_unavailable_for_land(&id) && !self.armies.engaged(&id);
                 if !return_to_unit {
                     // The old formation changed allegiance, dissolved or is unavailable.
@@ -125,7 +137,10 @@ impl InitialWorld {
                         if release != 0 { self.service.release_cohort(&a.pool,&cohort,&target,release)?; ordinary -= release; }
                         if ordinary == 0 { break }
                     }
-                    if let Some((person,_)) = &named { self.service.release_named(person); }
+                    if let Some((person,_)) = &named {
+                        self.org_registry.discharge_commander(&a.organization, person, self.clock.current_day());
+                        self.service.release_named(person);
+                    }
                     self.administrative_market_book = None;
                 } else if let Some((person,condition)) = named {
                     self.service.duties.get_mut(&person).unwrap().condition = condition;
@@ -195,6 +210,7 @@ impl InitialWorld {
         let mut by_district = BTreeMap::<AdminId, Vec<(&str, &StrategicArmy, u64)>>::new();
         for (id, unit) in &self.armies.units {
             if unit.strength == 0 || unit.destination.is_some() || self.army_unavailable_for_land(id)
+                || self.military_refuses_orders(id)
                 || self.armies.engaged(id) || self.armies.pending.contains(id) || unit.ordnance.last_day != Some(day) { continue }
             let Some(district) = self.deployed_district(unit) else { continue };
             let Some(ration) = &unit.ordnance.rations else { continue };
@@ -246,6 +262,7 @@ impl InitialWorld {
             }).collect();
             for (&id,(center,_)) in &book.districts {
                 let Some((subject,parent)) = self.imperial_district(id) else {continue};
+                if !self.fiscal_affiliation(subject, parent).is_some_and(|a| a.obligations.protection) { continue; }
                 if subject.status == super::super::organization_registration::GovernmentStatus::Dominion {continue}
                 let Some(node) = book.nodes.get(center) else {continue};
                 let fiscal = self.excessive_colonial_remittance(&node.unit, &subject.organization, day);
@@ -291,7 +308,8 @@ impl InitialWorld {
     pub(super) fn occupation_service_shortfall(&self, district: AdminId) -> u16 {
         let Some(duty) = self.armies.occupation_duties.get(&district) else { return 0 };
         if let Some(pressure) = duty.colonial_unrest {
-            if self.imperial_district(district).is_some_and(|(_,p)| p.organization == duty.controller) {
+            if self.imperial_district(district).is_some_and(|(s,p)| p.organization == duty.controller
+                && self.fiscal_affiliation(s, p).is_some_and(|a| a.obligations.protection)) {
                 return pressure.saturating_add(u16::try_from(duty.required-duty.supplied).unwrap_or(u16::MAX)).min(10_000);
             }
             return 0;

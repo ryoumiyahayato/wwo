@@ -408,6 +408,9 @@ impl InitialWorld {
         } else {
             None
         };
+        if pending.is_none() && self.org_registry.allocation.stopped(operator,"production") {
+            return Ok(());
+        }
         if pending
             .as_ref()
             .is_some_and(|o| !o.ready || i64::from(o.lines) != lines)
@@ -698,6 +701,12 @@ impl InitialWorld {
                 trace.phase(|s| &mut s.budget_select_time);
             }
             if let Some((kit, loan)) = best {
+                // Accepted kits can finish at reduced management capacity.
+                // A reserved expansion is already an equipment investment.
+                if self.ledger.machine_holds().any(|(_,a,_)| a == payer)
+                    || self.has_owned_equipment(&org) || self.allocation_room(&org) == 0 {
+                    return Ok(());
+                }
                 trace.end();
                 let mut fresh_key = None;
                 trace.count(|s| {

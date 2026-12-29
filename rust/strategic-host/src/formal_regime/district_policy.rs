@@ -110,7 +110,7 @@ impl InitialWorld {
             && !self.army_unavailable_for_land(army)
             && !self.armies.pending.iter().any(|id| id == army)
             && self.armies().get(army).is_some_and(|a| {
-                a.government == owner
+                a.government == owner && self.home_commands_army(a)
                     && a.strength >= 50
                     && a.supply == ArmySupply::Connected
                     && a.destination.is_none()

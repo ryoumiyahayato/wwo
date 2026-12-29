@@ -124,8 +124,7 @@ impl InitialWorld {
         &mut self,
         boundary: GameClock,
         local: &mut BTreeMap<String, crate::formal_macro::LocalInputs>,
-    ) -> std::io::Result<()> {
-        use super::organization_registration::OrganizationKind;
+    ) -> std::io::Result<BTreeMap<String,i64>> {
         let bids = self.macro_economy.capital_bids(&self.ledger);
         if !bids.is_empty() {
             let inbound = self.inbound_book();
@@ -133,11 +132,9 @@ impl InitialWorld {
         }
         // Use the same ownership boundary as the six cash pools, including
         // government-sponsored sites and the operator after a takeover.
-        let public: std::collections::BTreeSet<_> = self.organizations().filter(|org| {
-            org.kind == OrganizationKind::Government || self.enterprises.construction.sponsor(&org.id)
-                .and_then(|sponsor| self.organization(sponsor))
-                .is_some_and(|org| org.kind == OrganizationKind::Government)
-        }).filter_map(|org| org.account.clone()).collect();
+        let public: std::collections::BTreeSet<_> = self.organizations()
+            .filter(|org| org.account.is_some() && self.public_business(org))
+            .filter_map(|org| org.account.clone()).collect();
         let mut invoices = BTreeMap::new();
         // This book stays fixed through the shift. A claim on yesterday's
         // net receipts may back a private invoice only after accrued payroll.
@@ -152,6 +149,7 @@ impl InitialWorld {
         }
         let mut distributions = Vec::new();
         let mut service = Vec::new();
+        let mut shift_receipts=BTreeMap::<String,(i64,i64)>::new();
         let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
         self.enterprises.industry_daily_batches.clear();
         let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
@@ -244,6 +242,7 @@ impl InitialWorld {
                 };
                 operator.to_owned()
             } else { plant.organization() };
+            if !measuring {self.org_registry.allocation.reviewed(&operator,"production",day);}
             let settlement_account = self.organization_directory.rows.get(&operator)
                 .and_then(|o| o.account.clone());
             // After a takeover, operating decisions belong to the current
@@ -257,7 +256,7 @@ impl InitialWorld {
             let stopped = self.enterprises.stopped.contains(&firm)
                 || player_directs && self.enterprises.stopped.contains(operating_firm);
             let removed = self.enterprises.construction.removed(&firm);
-            if stopped && player_directs || removed {
+            if stopped && player_directs || removed || self.org_registry.allocation.stopped(&operator,"production") {
                 if !measuring { self.enterprises.industry_restart_limits.remove(&firm); }
                 let reason = if removed { StopReason::Removed } else { StopReason::OperatorStopped };
                 if !measuring { self.enterprises.industry_daily_stops.insert(firm, excluded(reason)); }
@@ -325,7 +324,8 @@ impl InitialWorld {
             let inputs = local.get_mut(&center).expect("industrial market");
             let alternative = self.macro_economy.shift_recipe(plant, &center, Some(&inputs.resources));
             let plant = alternative.as_ref().unwrap_or(plant);
-            let mut capacity = plant.shift_capacity();
+            let mut capacity = self.org_registry.allocation.target(&operator,"production")
+                .scheduled(plant.shift_capacity(), day);
             let mut crew = plant.workers_per_batch;
             let primary = resource.map(|(id, units)| (self.macro_economy.commodity_index(id).unwrap(), units));
             if resource.is_none() {
@@ -379,10 +379,21 @@ impl InitialWorld {
             // Review private retained earnings before the scheduling decision.
             // A missed shift is not a cancellation of prior sales. Exclude
             // player/equity decisions, troubled credit, takeovers and debt.
-            if !measuring && review && private && autonomous && !borrowers.contains(&plant.account()) && inputs.classes[3] > 0. {
-                distributions.push(private_distribution::Distribution::for_shift(
-                    &self.macro_economy, plant, &center, crew, wage_bp, plant.shift_capacity(),
-                ));
+            if !measuring && review && private && !borrowers.contains(&plant.account()) {
+                use crate::org_core::Distribution as Rule;
+                let rule = self.org_registry.reporting_row(&operator).map(|r| r.charter().distribution);
+                let recipient = match rule {
+                    Some(Rule::Dividends) if autonomous && inputs.classes[3] > 0. => Some(Rule::Dividends),
+                    Some(Rule::ProfitSharing) if operator == plant.organization() && inputs.classes[0] > 0.
+                        && !self.enterprises.industry_restart_limits.contains_key(&firm) => Some(Rule::ProfitSharing),
+                    _ => None,
+                };
+                if let Some(rule) = recipient {
+                    let plan = private_distribution::Distribution::for_shift(
+                        &self.macro_economy, plant, &center, crew, wage_bp, plant.shift_capacity(),
+                    );
+                    distributions.push((plan, rule));
+                }
             }
             let mut shift = ShiftCapacity {
                 batches: capacity, crew, labor_batches,
@@ -466,6 +477,11 @@ impl InitialWorld {
                     0
                 }
             };
+            if capacity > 0 && self.org_registry.allocation.pending(&operator,"production") {
+                let receipts=shift_receipts.entry(operator.clone()).or_default();
+                receipts.0=receipts.0.saturating_add(capacity);
+                receipts.1=receipts.1.saturating_add(completed);
+            }
             if stopped {
                 if completed == 0 { continue; }
                 self.enterprises.stopped.remove(&firm);
@@ -520,7 +536,13 @@ impl InitialWorld {
                 // worker-shifts wear 3.5 kg (one milli-unit) of machine parts.
                 // Quantize down, never charge for an unworked shift.
                 if assigned >= 40 {
-                    service.push((center.clone(), operating_firm.to_owned(), firm.clone(), assigned));
+                    let book = &self.org_registry.allocation;
+                    if !book.stopped(&operator,"consumables") {
+                        let target = book.target(&operator,"consumables");
+                        let lots = [("steel", target.scheduled(assigned/40,day)),
+                            ("machinery",target.scheduled(assigned/350,day))];
+                        service.push((center.clone(), operating_firm.to_owned(),firm.clone(),assigned,operator.clone(),lots));
+                    }
                 }
                 let injured = self.enterprises.insurance.sites.entry(firm.clone()).or_default()
                     .record(day, assigned, shift_hours, act);
@@ -546,36 +568,57 @@ impl InitialWorld {
         self.macro_economy.settle_producer_payouts(
             &mut self.ledger, boundary.snapshot().total_minutes, invoices, local,
         )?;
+        for (org,(capacity,completed)) in shift_receipts {
+            self.org_registry.allocation.observe(&org,"production",day,capacity,completed,"批");
+        }
         crate::formal_bootstrap::step::mark("settle_producer_payouts");
         let minute = boundary.snapshot().total_minutes;
         let mut quotes = BTreeMap::new();
-        for (center, _, firm, worked) in &service {
-            let bill = self.macro_economy.factory_service_budget_quote(
-                center, &[("steel", worked / 40), ("machinery", worked / 350)]);
+        for (center, _, firm, _, _, lots) in &service {
+            let bill = self.macro_economy.factory_service_budget_quote(center,lots);
             if let Some(cost) = bill { quotes.insert(firm.clone(), cost); }
         }
         let overhauls = if opening.is_empty() { BTreeMap::new() } else { self.factory_overhauls() };
         self.ledger.plan_factory_week(opening, &quotes, &overhauls)?;
         #[cfg(test)]
         let trace = std::env::var_os("WWO_FACTORY_TRACE").is_some();
-        for (center, operator, firm, worked) in service {
+        let mut maintenance_grants = BTreeMap::new();
+        let mut supply_receipts=BTreeMap::<String,(i64,i64)>::new();
+        for (center, operator, firm, _worked, org, mut lots) in service {
             #[cfg(test)]
             let before = trace.then(|| self.ledger.factory_trace(&operator, &firm, minute));
-            let _paid = self.macro_economy.factory_consumables(&mut self.ledger, &center, &operator,
-                &firm, &format!("facility-service:{firm}:{day}"), minute,
-                &[("steel", worked / 40), ("machinery", worked / 350)])?;
+            let bill = quotes.get(&firm).copied().unwrap_or(0);
+            let due = self.due_maintenance_bill(&firm,&org,&center);
+            let cash = self.ledger.default_account(&operator)
+                .map_or(0,|a| self.ledger.factory_limit(a.account_id,&firm,minute));
+            use crate::formal_bootstrap::allocation::Claim;
+            let mut grants = self.org_registry.allocation.split(&org,cash,
+                &[Claim::new("consumables",bill),Claim::new("upkeep",due)]);
+            self.apportion_shop_steel(&org,&firm,&center,&mut lots[0].1,&mut grants);
+            if due>0 { maintenance_grants.insert(firm.clone(),grants[1]); }
+            let paid = self.macro_economy.allocated_factory_consumables(&mut self.ledger, &center, &operator,
+                &firm, &format!("facility-service:{firm}:{day}"), minute, &lots,grants[0])?;
+            if bill>0 && (due>0 || self.org_registry.allocation.pending(&org,"consumables")) {
+                let receipts=supply_receipts.entry(org).or_default();
+                receipts.0=receipts.0.saturating_add(bill);
+                receipts.1=receipts.1.saturating_add(paid);
+            }
             #[cfg(test)]
             if let Some([balance,reserved,wages,grant,own,limit]) = before {
                 let bill = quotes.get(&firm).copied().unwrap_or(-1);
-                eprintln!("FACTORY {day} {firm} {worked} {bill} {balance} {reserved} {wages} {grant} {own} {limit} {_paid}");
+                eprintln!("FACTORY {day} {firm} {_worked} {bill} {balance} {reserved} {wages} {grant} {own} {limit} {paid}");
             }
         }
-        for payment in distributions {
-            payment.settle(&mut self.ledger, boundary.snapshot().total_minutes)?;
+        for (org,(bill,paid)) in supply_receipts {
+            self.org_registry.allocation.observe(&org,"consumables",day,bill,paid,"分");
+        }
+        for (payment, rule) in distributions {
+            let arrears = i64::try_from(self.wages.unpaid_for(&payment.account)).unwrap_or(i64::MAX);
+            payment.settle_under(&mut self.ledger, boundary.snapshot().total_minutes, rule, arrears)?;
         }
         self.macro_economy.price_workshop_shortages();
         crate::formal_bootstrap::step::mark("price_workshop_shortages");
-        Ok(())
+        Ok(maintenance_grants)
     }
 }
 

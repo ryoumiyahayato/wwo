@@ -7,6 +7,8 @@ use wwo_map_lab::formal_character::{traits::trait_def, GoldenFinger, StarterItem
 pub(crate) struct CharacterCard {
     #[serde(default)]
     sex: Option<CohortSex>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    costume: Option<u8>,
     tags: Vec<String>,
     starter: Option<StarterItem>,
     golden: Option<GoldenFinger>,
@@ -18,6 +20,7 @@ impl CharacterCard {
         let engine = world.character_engine();
         Self {
             sex: world.population().sex_for_person(&world.player().id),
+            costume: mirror_avatar::costume(world, &world.player().id),
             tags: engine.player_tags.clone(),
             starter: engine.starter,
             golden: engine.golden_finger,
@@ -58,15 +61,11 @@ impl Display<'_> {
         });
         let tint = if crate::lobby::contains(bounds, self.cursor) { [255; 4] } else { [241,235,225,255] };
         self.skin.tinted_sprite(art, "portrait", bounds, tint);
-        match sex {
-            Some(CohortSex::Male) => {
-                mirror_avatar::draw(solid, bounds, mirror_avatar::Preset::Man, &character.profile)
-            }
-            Some(CohortSex::Female) => {
-                mirror_avatar::draw(solid, bounds, mirror_avatar::Preset::Woman, &character.profile)
-            }
-            // Quick starts and old snapshots can lack a sex record. Show
-            // anonymous mirror art without writing or guessing that record.
+        let costume = character.card.costume.or_else(|| {
+            mirror_avatar::costume(self.written_world?, &session.player)
+        });
+        match sex.and_then(|s| mirror_avatar::Likeness::read(&character.profile, s, costume)) {
+            Some(face) => face.mirror(solid, bounds),
             None => mirror_avatar::draw_unrecorded(solid, bounds),
         }
         Self::hit(hits, bounds, Command::Player);

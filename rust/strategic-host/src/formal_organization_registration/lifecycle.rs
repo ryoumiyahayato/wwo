@@ -277,10 +277,19 @@ impl Settlement {
         }
         for id in self.retired.keys() {
             world.runtime_organizations.remove(id);
+            if let Ok(key) = crate::formal_bootstrap::market_party::OrgId::new(id) {
+                world.org_registry.offices.0.remove(&key);
+            }
         }
+        let changes: Vec<_> = net.live.iter().filter(|(id, chapter)|
+            world.civic_chapter(id).is_none_or(|old| old.coordinator != chapter.coordinator))
+            .map(|(id, chapter)| (id.clone(), chapter.coordinator.clone())).collect();
         let registry = &mut world.organization_members.civic_registry;
         registry.retired.extend(self.retired);
         registry.networks.insert(key.into(), net);
+        for (id, coordinator) in changes {
+            world.record_existing_officer(&id, &coordinator);
+        }
         Ok(())
     }
 }
@@ -437,7 +446,9 @@ impl InitialWorld {
                 net.pending = None;
             }
         }
-        plan.commit(self, key, net)
+        plan.commit(self, key, net)?;
+        self.release_organization_officer(id, actor);
+        Ok(())
     }
 }
 

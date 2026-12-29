@@ -1,0 +1,239 @@
+use super::*;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Directory {
+    #[default] Here, Mine, Public, Commerce, Civic, Military, Proceedings,
+}
+
+impl Directory {
+    pub const ALL: [Self; 7] = [
+        Self::Here, Self::Mine, Self::Public, Self::Commerce, Self::Civic, Self::Military, Self::Proceedings,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Here => "当地", Self::Mine => "我的", Self::Public => "政务", Self::Commerce => "工商",
+            Self::Civic => "社团", Self::Military => "军队", Self::Proceedings => "议程",
+        }
+    }
+}
+
+impl Kind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::CentralGovernment => "中央政府", Self::ProvincialGovernment => "地方政府",
+            Self::Department => "行政机构", Self::Enterprise => "企业", Self::Guild => "行业与互助",
+            Self::Party => "政治团体", Self::MilitaryUnit => "军队", Self::Bank => "银行",
+            Self::TaxOffice => "税务机构", Self::Exchange => "交易所",
+        }
+    }
+}
+
+impl Distribution {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Dividends => "股息分配", Self::ProfitSharing => "盈余分享",
+            Self::Budget { law: Some(_) } => "法定预算", Self::Budget { law: None } => "预算拨付",
+        }
+    }
+}
+
+impl InitialWorld {
+    pub fn council_role(&self, id: &OrgId) -> &'static str {
+        if self.org_registry.office_held_by(id, &self.player) {
+            return if self.org_registry.office_is_acting(id) { "代理负责人" } else { "负责人" };
+        }
+        if let Some(role) = self.player_organization_role(id.as_str()) { return role.label(); }
+        if self.council_member(id, &self.player) { return "成员"; }
+        if self.org_registry.live(id).is_ok_and(|o| o.parent().is_some_and(|p|
+            self.org_registry.office_held_by(p, &self.player))) { return "上级负责人"; }
+        "访客"
+    }
+
+    pub fn council_access(&self, id: &OrgId) -> u8 {
+        let Ok(row) = self.org_registry.live(id) else { return 0 };
+        if self.council_member(id, &self.player) || row.parent().is_some_and(|p|
+            self.org_registry.office_held_by(p, &self.player) && self.org_registry.office_control(p) > 0
+                && (row.can_direct(SuperiorRight::Intervention) || row.can_direct(SuperiorRight::Finance)
+                    || row.can_direct(SuperiorRight::Charter) || row.can_direct(SuperiorRight::Personnel))) {
+            return 100;
+        }
+        row.charter().openness.get()
+    }
+
+    pub fn council_directory(&self, filter: Directory) -> Vec<OrgId> {
+        let mut list = Vec::new();
+        let local = self.player_current_place();
+        let jurisdiction = local.and_then(|p| self.administrative_opening.places.get(p))
+            .and_then(|k| self.administration().get(*k)).and_then(|s| s.controlling_government_org_id.as_deref());
+        for r in self.org_registry.iter() {
+            let id = r.id();
+            let raw = id.as_str();
+            let take = match filter {
+                Directory::Mine => self.council_member(id, &self.player),
+                Directory::Here => self.organization(raw).is_some_and(|o| self.organization_is_local(o))
+                    || jurisdiction == Some(raw)
+                    || (r.kind() == Kind::MilitaryUnit && self.army_at_player_station(raw)),
+                Directory::Public => r.kind().is_government() || matches!(r.kind(), Kind::Department | Kind::TaxOffice),
+                Directory::Commerce => matches!(r.kind(), Kind::Bank | Kind::Enterprise | Kind::Exchange),
+                Directory::Civic => matches!(r.kind(), Kind::Guild | Kind::Party),
+                Directory::Military => r.kind() == Kind::MilitaryUnit,
+                Directory::Proceedings => self.organization_motions(id).iter().any(|m| !m.stage.finished())
+                    && self.council_access(id) >= 75,
+            };
+            if !take || !self.convened(r) { continue; }
+            if r.charter().openness.get() == 0 && self.council_access(id) == 0 { continue; }
+            list.push(id.clone());
+        }
+        if filter == Directory::Here || filter == Directory::Mine {
+            list.sort_by_key(|id| {
+                let raw = id.as_str();
+                let member = self.council_member(id, &self.player);
+                (!member, !self.can_join_local_association(raw),
+                    !self.organization(raw).is_some_and(|o| Some(o.place.as_str()) == local))
+            });
+        } else if filter == Directory::Commerce {
+            list.sort_by_key(|id| self.org_registry.get(id).is_ok_and(|r| r.kind() != Kind::Bank));
+        }
+        list
+    }
+
+    pub fn council_name(&self, id: &OrgId) -> String {
+        let raw = id.as_str();
+        if let Some(army) = self.armies().get(raw) {
+            let place = self.sources.places().get(&army.recruiting_place)
+                .map_or(army.recruiting_place.as_str(), |p| p.name.as_str());
+            return format!("{place}驻军 · {}", raw.rsplit(':').next().unwrap_or(raw));
+        }
+        if let Some((subject, _)) = self.fiscal_subject(raw) { return subject.name.clone(); }
+        match raw {
+            "organization:bank_of_england" => "英格兰银行".into(),
+            "organization:banque_de_france" => "法兰西银行".into(),
+            "organization:deutsche_bank" => "德意志银行".into(),
+            "organization:hongkong_shanghai_bank" => "香港上海汇丰银行".into(),
+            _ => self.organization_display_name(raw, false),
+        }
+    }
+
+    pub fn faction_name(&self, id: &OrgId, slot: usize) -> &'static str {
+        let Ok(org) = self.org_registry.get(id) else { return "原派系" };
+        match (org.kind(), slot) {
+            (Kind::CentralGovernment | Kind::ProvincialGovernment, 0) => "辖区居民",
+            (Kind::CentralGovernment | Kind::ProvincialGovernment, 1) => "行政集团",
+            (Kind::Enterprise | Kind::Bank, 0) if org.charter().power == Power::Capital => "出资人派",
+            (Kind::Enterprise | Kind::Bank, 0) => "经营派",
+            (Kind::Enterprise | Kind::Bank, 1) => "职工派",
+            (Kind::MilitaryUnit, 0) => "指挥层",
+            (Kind::MilitaryUnit, 1) => "官兵派",
+            (Kind::Party, 0) => "组织派",
+            (Kind::Party, 1) => "地方派",
+            (Kind::Guild, 0) => "理事派",
+            (Kind::Guild, 1) => "会员派",
+            (_, 0) => "管理派", (_, 1) => "基层派", (_, 2) => "第三派", _ => "第四派",
+        }
+    }
+
+    pub fn principal_name(&self, id: &OrgId, principal: &Principal) -> String {
+        match principal {
+            Principal::Faction(i) => self.faction_name(id, *i).into(),
+            Principal::Organization(org) => self.council_name(org),
+            Principal::Person(p) => self.runtime_people.get(p).map(|r| r.name.clone())
+                .or_else(|| self.character.person_profile(p, wwo_character_core::SocialFacts::default()).ok().map(|r| r.name))
+                .unwrap_or_else(|| p.clone()),
+        }
+    }
+
+    pub fn measure_name(&self, id: &OrgId, measure: &Measure) -> String {
+        match measure {
+            Measure::OpenFund => "开立会费账户".into(),
+            Measure::Programme(axis) => format!("纲领调整  ·  {}增加至多 2.5 个百分点", axis.council_label()),
+            Measure::Disclosure(v) => format!("信息公开度调至 {v}%"),
+            Measure::Franchise(v) => format!("常规议事改依{}权", v.label()),
+            Measure::Succession(v) => format!("负责人改行{}制", v.label()),
+            Measure::Distribution(v) => format!("内部分配改为{}", v.label()),
+            Measure::Appoint(p) => format!("任命{}履职", self.principal_name(id, p)),
+            Measure::Revoke(number) => format!("撤销第 {number} 号决定"),
+            Measure::Affiliation { other, action } => format!("{} · {}", action.label(),
+                OrgId::new(other.as_str()).map_or_else(|_| other.clone(), |other| self.council_name(&other))),
+            Measure::Allocate(change) => {
+                let name = self.allocation_view(id.as_str()).ok()
+                    .and_then(|view| view.items.into_iter().find(|p| p.id == change.item()))
+                    .map_or_else(|| change.item().to_owned(), |p| p.name);
+                let action = match change {
+                    AllocationChange::Target(_, goal) => goal.map_or("恢复自动投入".into(), |t| t.label().to_owned()),
+                    AllocationChange::Priority(_, rank) => rank.label().to_owned(),
+                    AllocationChange::Share(_, share) => share.map_or("按剩余缺口".into(), |n| format!("章程权重 {n}")),
+                    AllocationChange::Start(_) => "启动".into(),
+                    AllocationChange::Stop(_) => "终止".into(),
+                };
+                format!("{name} · {action}")
+            }
+        }
+    }
+
+    pub fn faction_results(&self, id: &OrgId, slot: usize) -> (u32, u32, i8) {
+        self.org_registry.councils.sessions.get(id).filter(|_| slot < 4)
+            .map_or((0,0,0), |c| (c.successes[slot], c.setbacks[slot], c.reputation[slot]))
+    }
+
+    pub fn council_assets(&self, id: &OrgId) -> Vec<String> {
+        let Ok(row) = self.org_registry.live(id) else { return vec![] };
+        let raw = id.as_str();
+        let access = self.council_access(id);
+        if access < 50 { return vec!["账目只向有权阅览的成员开放".into()]; }
+        let mut lines = Vec::new();
+        if let Ok(account) = row.account_balance(&self.ledger) {
+            let currency = self.organization_currency(raw);
+            lines.push(format!("账面 {}    冻结 {}    可用 {}", currency.amount(account.cash),
+                currency.amount(account.reserved), currency.amount(account.available)));
+        } else {
+            lines.push("未设独立结算账户".into());
+        }
+        if access < 75 { return lines; }
+        if let Some(eq) = self.enterprise_equity(raw) {
+            for (key, share) in &eq.shares {
+                let holder = if key.starts_with("person:") { Principal::Person(key.clone()) }
+                    else if let Ok(k) = OrgId::new(key.as_str()) { Principal::Organization(k) } else { continue };
+                lines.push(format!("股权  {}   {:.2}%", self.principal_name(id, &holder), f64::from(*share) / 100.));
+            }
+        }
+        if let Some(org) = self.organization(raw) {
+            if let Some(site) = &org.site { lines.push(format!("登记场所  {site}")); }
+            if let Some(firm) = org.firm.as_deref() {
+                if row.kind() == Kind::Enterprise && row.status() == Status::Active {
+                    let currency = self.organization_currency(raw);
+                    let retained = self.ledger.realized_profit(firm);
+                    let statement = match row.charter().distribution {
+                        Distribution::Dividends => "按股权分配",
+                        Distribution::ProfitSharing if org.is_merchant() => "按实付工资分配",
+                        Distribution::ProfitSharing => "归工人群体",
+                        Distribution::Budget { .. } => "留作预算",
+                    };
+                    lines.push(format!("累计经营留存  {}    {}", currency.ledger_amount(retained), statement));
+                    if let Some(r) = self.ledger.personal_receipts(firm).find(|r| r.kind == "dividend" && !r.incoming) {
+                        let when = r.minute;
+                        let total: i128 = self.ledger.personal_receipts(firm)
+                            .take_while(|r| r.minute >= when)
+                            .filter(|r| r.minute == when && !r.incoming && r.kind == "dividend")
+                            .map(|r| i128::from(r.amount)).sum();
+                        lines.push(format!("最近分配  第 {} 日    {}", when / crate::formal_clock::MINUTES_PER_DAY,
+                            currency.ledger_amount(total)));
+                    }
+                }
+                if let Some((grain, bread)) = self.enterprises.site_goods(&self.enterprise_opening, firm) {
+                    lines.push(format!("实物库存  谷物 {grain}   面包 {bread}"));
+                }
+                let arrears: i128 = self.wages.arrears(self.clock.current_day())
+                    .filter(|(_, employer, _, _)| *employer == firm).map(|(_, _, _, v)| i128::from(v)).sum();
+                if arrears > 0 { lines.push(format!("未结工资  {}", self.organization_currency(raw).ledger_amount(arrears))); }
+            }
+            if let Some(civic) = self.civic_organization(raw) {
+                lines.push(format!("开局估计成员 {}   在册志愿者 {}", civic.initial_members_estimate, self.volunteer_count(raw)));
+            }
+        }
+        if let Some(army) = self.armies().get(raw) {
+            lines.push(format!("实际兵力 {}   士气 {}%   待行军 {}", army.strength, army.morale,
+                if army.destination.is_some() { "有" } else { "无" }));
+        }
+        lines
+    }
+}

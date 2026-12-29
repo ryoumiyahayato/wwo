@@ -31,7 +31,8 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn settle_municipal_works(&mut self, day: i64, minute: i64,
         inputs: &mut BTreeMap<String,LocalInputs>) -> io::Result<()> {
         if day < 1 { return Ok(()); }
-        self.settle_district_housing(day, minute, inputs)?;
+        let mut limits=BTreeMap::new();
+        self.settle_district_housing(day, minute, inputs,&mut limits)?;
         let Some(book) = self.administrative_market_book.as_ref() else { return Ok(()) };
         let calendar = Arc::clone(&self.ai_calendar);
         let slot = (day - 1).rem_euclid(REVIEW_DAYS) as usize;
@@ -43,15 +44,20 @@ impl InitialWorld {
                     .copied().unwrap_or(0);
                 if urban < 500 || self.administration().get(d).is_none_or(|s| s.contested) { continue; }
                 let Some(owner) = self.fiscal_district_owner(d) else { continue };
-                if self.player_directs(owner) { continue; }
+                if self.org_registry.allocation.stopped(owner,"services") { continue; }
                 due.entry(owner.to_owned()).or_default().push((d,center.clone(),urban));
             }
         }
         let mut wages = BTreeMap::new();
-        for (owner, places) in due {
+        for (owner, mut places) in due {
             // Keep most of the existing public appropriation available for schools, ordinary
             // upkeep and medical care; never substitute forecast receipts for spendable cash.
-            let mut budget = (self.civic_appropriation(&owner)/4).min(self.discretionary_cash(&owner));
+            let mut budget=limits.entry(owner.clone()).or_insert_with(||self.public_works_limits(&owner))[1];
+            if budget<=0 {continue;}
+            let mut slots=self.allocation_room(&owner);
+            places.sort_by_key(|(d,center,_)|
+                !self.macro_economy.local.get(center).and_then(|m|m.town_works.get(d))
+                    .is_some_and(|works|(0..4).any(|i|works.stage[i]>0 && works.stage[i]<TownWorks::STAGES[i])));
             let mut weight = places.iter().map(|(_,_,u)|u128::from(*u)).sum::<u128>();
             for (district,center,urban) in places {
                 let share = (i128::from(budget.max(0)) * i128::from(urban) / weight as i128) as i64;
@@ -62,7 +68,7 @@ impl InitialWorld {
                     node.paid_sector_work(minute).into_iter().filter_map(|(rate,_)|rate).max().unwrap_or(0));
                 if rate > 0 && share > 0 {
                     budget -= self.buy_municipal_term(&owner, district, &center, day, minute, urban,
-                        share, rate, input)?;
+                        share, rate, input,&mut slots)?;
                 }
             }
         }
@@ -70,11 +76,11 @@ impl InitialWorld {
     }
 
     fn buy_municipal_term(&mut self, owner: &str, d: AdminId, center: &str, day: i64, minute: i64,
-        urban: u64, budget: i64, rate: i64, input: &mut LocalInputs) -> io::Result<i64> {
+        urban: u64, budget: i64, rate: i64, input: &mut LocalInputs,new_slots:&mut usize) -> io::Result<i64> {
         let node = &self.macro_economy.local[center];
         let unit = node.unit.clone();
         let market = self.macro_economy.markets()[&unit].id.clone();
-        let mut works = node.town_works.get(&d).copied().unwrap_or_default();
+        let mut works = node.town_works.get(&d).cloned().unwrap_or_default();
         if works.last_review.is_some_and(|prior| day-prior < REVIEW_DAYS) { return Ok(0); }
         let Some(treasury) = self.ledger.default_account(owner) else { return Ok(0); };
         let budget = budget.min(treasury.available);
@@ -99,6 +105,10 @@ impl InitialWorld {
                 if operating != (before[i] == TownWorks::STAGES[i]) { continue; }
                 if i==0 && rain==0. {continue;}
                 let existing=works.blocks[i];
+                if existing==0 && *new_slots==0 {continue;}
+                if existing>0 && !operating && self.municipal_sponsor(&works,d,i).is_some_and(|s|s!=owner) {
+                    continue;
+                }
                 let max_blocks=if existing==0 {urban.div_ceil(500).min(16) as u8} else {existing};
                 // Running fewer installed blocks is possible; a partly built unit must keep
                 // the original scale and needs its whole next bill of materials.
@@ -144,6 +154,9 @@ impl InitialWorld {
                         };
                         works.service_day=Some(day);
                     } else {
+                        if existing==0 {*new_slots-=1;}
+                        works.sponsor[i]=Some(owner.to_owned());
+                        works.construction_paid[i]=works.construction_paid[i].saturating_add(goods+pay);
                         works.stage[i]+=1;works.blocks[i]=blocks;
                         if i==3 {works.electric_lamps=electric_lamps;}
                     }

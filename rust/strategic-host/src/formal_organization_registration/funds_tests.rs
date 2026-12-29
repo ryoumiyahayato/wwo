@@ -67,6 +67,11 @@ fn dues_restricted_relief_and_services_use_only_posted_cash() {
 fn government_grants_require_office_and_settle_all_recipients_or_none() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("empire_of_japan").unwrap();
+    let firms = |w: &InitialWorld| w.industrial_plants().map(|(p, _)| (p.organization(), p.firm()))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let opening = firms(&world);
+    assert_eq!(opening.len(), world.industrial_plants().count());
+    assert!(world.industrial_plants().any(|(p, _)| p.is_market_opening()));
     let before = world.ledger.cash_conservation();
     open(&mut world, LONDON);
     open(&mut world, BERLIN);
@@ -103,8 +108,9 @@ fn government_grants_require_office_and_settle_all_recipients_or_none() {
     }
     assert_eq!(world.organization_fund(LONDON).unwrap().cash, 6);
     assert_eq!(world.organization_fund(BERLIN).unwrap().cash, 9);
-    assert_eq!(world.industrial_plants().count(), super::super::OPENING_PLANT_COUNT);
+    assert_eq!(firms(&world), opening);
     let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    assert_eq!(firms(&restored), opening);
     assert_eq!(restored.organization_fund(BERLIN).unwrap().cash, 9);
     conserved(&restored, before);
 }

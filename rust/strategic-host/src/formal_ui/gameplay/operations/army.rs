@@ -56,7 +56,7 @@ fn government_command(w: &InitialWorld, id: &str) -> bool {
     w.armies().get(id).is_some_and(|unit| {
         w.player_commands_government(&unit.government)
             && w.military_organization(&unit.organization)
-                .and_then(|o| o.parent())
+                .and_then(|o| o.commanded_by())
                 .is_some_and(|p| p.as_str() == unit.government)
     })
 }
