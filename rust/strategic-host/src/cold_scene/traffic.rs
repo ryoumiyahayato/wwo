@@ -50,7 +50,7 @@ pub(crate) struct Motion {
     target: Option<f64>,
     from: f64,
     started: Option<Instant>,
-    regular_step: bool,
+    step_deadline: Option<Instant>,
     held_since: Option<Instant>,
     pub(crate) minute: f64,
     pub(crate) visible: bool,
@@ -63,7 +63,7 @@ impl Motion {
 
     pub(crate) fn advance_published(&mut self, now: Instant, paused: bool) {
         if let Some(target) = self.target {
-            self.sample_traffic(now, target, paused, false, true);
+            self.sample_traffic(now, target, paused, false, true, || false);
         }
     }
 
@@ -75,25 +75,29 @@ impl Motion {
     }
 
     pub(crate) fn sample_traffic(&mut self, now: Instant, minute: f64, paused: bool,
-        normal: bool, borrowed: bool) {
+        normal: bool, borrowed: bool, same_load: impl FnOnce() -> bool) {
         let previous = self.target;
         self.sample(now, minute, paused);
         if !normal || paused || !self.visible {
-            self.regular_step = false;
+            self.step_deadline = None;
             self.held_since = None;
         } else if previous != Some(minute) {
             let held = self.held_since.take();
-            self.regular_step = previous.is_some_and(|last| minute - last == 15.);
-            if self.regular_step && !borrowed {
-                if let Some(end) = held {
-                    // Spend at most one 30 Hz traffic frame inside this newly
-                    // published step. Keep its original start time and deadline.
-                    let elapsed = now.saturating_duration_since(end).as_secs_f64().min(1. / 30.);
-                    self.from += (minute - self.from) * (elapsed / Self::interval()).min(1.);
-                    self.minute = self.from;
-                }
+            let deadline = self.step_deadline.take();
+            if previous.is_none_or(|last| minute - last != 15.) { return; }
+            self.step_deadline = Some(now + std::time::Duration::from_secs_f64(Self::interval()));
+            // The last paint can miss the endpoint by a fraction of a frame.
+            // Count only actual overrun of a presented step, and only after
+            // the next publication confirms the same visible load. Otherwise
+            // retain the original non-borrowed, painted-endpoint rule.
+            let end = deadline.filter(|&at| now > at && same_load())
+                .or(if borrowed { None } else { held });
+            if let Some(end) = end {
+                let elapsed = now.saturating_duration_since(end).as_secs_f64().min(1. / 30.);
+                self.from += (minute - self.from) * (elapsed / Self::interval()).min(1.);
+                self.minute = self.from;
             }
-        } else if self.regular_step && self.started.is_none() {
+        } else if self.step_deadline.is_some() && self.started.is_none() {
             // Only the first frame actually sampled at the endpoint counts.
             // Like the pose itself this time survives only a successful draw.
             self.held_since.get_or_insert(now);

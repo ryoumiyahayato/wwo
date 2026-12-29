@@ -735,6 +735,29 @@ impl Host {
             && self.logistics.cargo_projected_for(&self.camera,self.size)
     }
 
+    // Before reprojection a retained marker belongs to the previous paint.
+    // publish_snapshot clears these representatives when the visible book
+    // changes. A missing or offscreen first row simply forgoes catch-up.
+    fn continuing_freight(&self, minute:i64)->bool {
+        let Some(session)=self.state.session.as_ref() else {return false;};
+        let good=if self.mode==Mode::Economic {self.logistics_ui.good.as_deref()} else {None};
+        if u64::try_from(minute)!=Ok(session.total_minutes)
+            || minute % wwo_map_lab::formal_clock::MINUTES_PER_DAY < 15
+            || !self.published_map.as_ref().is_some_and(|m|m.cargo && m.cargo_date==Some(self.state.date))
+            || !self.logistics.published_for(session,good,self.state.administration_revision) {return false;}
+        let Some(marker)=self.logistics.cargo_markers().first() else {return false;};
+        let [x,y]=marker.position;
+        if !marker.admitted || !(0.0..self.size[0] as f32).contains(&x)
+            || !(0.0..self.size[1] as f32).contains(&y) {return false;}
+        let Some(data)=self.logistics.snapshot() else {return false;};
+        let id=&marker.representative;
+        let Ok(i)=data.cargo.binary_search_by_key(&id.reservation_id,|row|row.reservation) else {return false;};
+        let row=&data.cargo[i];
+        row.edge==marker.segment_id && id.lot_id.as_deref()==Some(row.lot.as_str())
+            && id.commodity_id.as_deref()==Some(row.good.as_str())
+            && row.starts<=minute-15 && minute<row.ends
+    }
+
     fn pick_transport(&mut self, point: [f64; 2]) -> bool {
         if self.mode == Mode::Economic { return false; }
         if !self.published_projection_matches(false) { return false; }
@@ -1637,7 +1660,9 @@ impl Host {
                 && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None && !self.hud.market_map
                 && !self.hud.desk.modal.get() && self.window.as_ref().is_some_and(|w|w.has_focus())
                 && self.state.session.as_ref().is_some_and(|s|s.speed==1);
-            motion.sample_traffic(now, minute, !sim_running, normal, written_world.is_none());
+            motion.sample_traffic(now, minute, !sim_running, normal, written_world.is_none(), ||
+                stamp.subminute_millis==0 && !planning_transport && (economic || self.mode==Mode::Political)
+                    && self.continuing_freight(stamp.total_minutes));
         } else if on_map {
             motion.advance_published(now, !sim_running);
         }
