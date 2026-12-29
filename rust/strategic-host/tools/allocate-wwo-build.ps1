@@ -1,4 +1,21 @@
 $ErrorActionPreference = 'Stop'
+if ($env:WWO_BUILD_ALLOCATION -eq 'local') {
+    $directory = Split-Path -Parent $env:WWO_BUILD_RECEIPT
+    if (!$directory -or $directory -ne $env:CARGO_TARGET_DIR -or
+        (Split-Path -Leaf $directory) -eq '.wwo-historical-population-v31-target') {
+        throw 'Missing isolated Cargo directory.'
+    }
+    # wwo-cargo holds the WWO build mutex throughout this allocation.
+    $sequence = Join-Path $directory 'wwo-local-build-number'
+    $number = 1L
+    if (Test-Path -LiteralPath $sequence -PathType Leaf) {
+        $number = 1L + [long]([IO.File]::ReadAllText($sequence))
+    }
+    if ($number -lt 1) { throw 'Invalid local build number.' }
+    [IO.File]::WriteAllText($sequence, "$number")
+    Write-Output $number
+    exit 0
+}
 $repo = 'repos/ryoumiyahayato/wwo/git'
 $branch = 'heads/wwo-build-sequence'
 $ref = "refs/$branch"
