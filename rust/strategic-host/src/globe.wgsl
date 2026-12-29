@@ -2238,9 +2238,14 @@ fn bank_distance(pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f32) -> f32 {
 
 // xy = optical shelf and surf coverage. Retain the same swell and
 // normalised bank distance in zw to shade both faces of the shallows.
-fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f32) -> vec4f {
+struct CoastalProfile {
+    band:vec4f,
+    breaker:f32,
+}
+
+fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f32) -> CoastalProfile {
     if (shore.sample&3u)!=2u || mpp>=820. || (wm.dry4==0u && wm.dry14==0u && shore.wet>=.999) {
-        return vec4f(0.);
+        return CoastalProfile(vec4f(0.),0.);
     }
     let distance_m=bank_distance(pixel,shore,wm,mpp);
     let sea=water_weight(shore.sample)*smoothstep(.20,.94,shore.wet);
@@ -2256,7 +2261,7 @@ fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f
     // regional scales. No camera-relative UVs or wall-clock animation.
     let footprint=mpp/max(.3,view.chart_origin.z);
     let surf=sea*(1.-smoothstep(39.,150.,footprint))*(1.-smoothstep(12.,147.,distance_m));
-    if surf<=0. {return vec4f(shelf,0.,swell,across);}
+    if surf<=0. {return CoastalProfile(vec4f(shelf,0.,swell,across),0.);}
     let point=world*EARTH;
     let curl=ground_field(point/254.);
     let fleck=ground_field(point/116.)*(1.-smoothstep(38.,82.,footprint));
@@ -2264,7 +2269,11 @@ fn coastal_profile(world:vec3f, pixel:vec2f, shore:Shore, wm:WaterMetrics, mpp:f
     let roll=cos(2.*PI*(fract(view.east.w*.080)+distance_m/180.+.21*curl));
     let broken=smoothstep(-.44,.52,.18+curl*.62+fleck*.82);
     let foam=surf*(.14+.86*smoothstep(-.76,.88,roll))*(.27+.73*broken)*mix(.16,.95,exposure);
-    return vec4f(shelf,foam,swell,across);
+    // Keep the signed face off the first land-water texel. Drop it
+    // before the 180 m roll falls below two pixels along the view.
+    let resolved=smoothstep(.55,1.25,distance_m/mpp)*(1.-smoothstep(45.,90.,footprint));
+    let breaker=roll*surf*resolved*smoothstep(.24,.84,broken)*exposure;
+    return CoastalProfile(vec4f(shelf,foam,swell,across),breaker);
 }
 
 fn coastal_pigment(color:vec3f, profile:vec2f, surface:f32, realistic:f32, fetch:f32, local:f32) -> vec3f {
@@ -2292,7 +2301,7 @@ fn chart_coastal_water(ll:vec2f, world:vec3f, normal:vec3f, pixel:vec2f, shore:S
     let mpp=view.viewport.z*EARTH;
     if (shore.sample&3u)!=2u || mpp>=820. {return color;}
     let wm=sample_water_metrics(pixel,shore);
-    let profile=coastal_profile(world,pixel,shore,wm,mpp).xy;
+    let profile=coastal_profile(world,pixel,shore,wm,mpp).band.xy;
     return coastal_pigment(color,profile,1.-smoothstep(.91355,.99452,abs(world.y)),map_theme().realistic,wm.fetch,0.);
 }
 
@@ -2775,7 +2784,8 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         water_col+=reach*(gleam+vec3f(.074,.089,.038)*edge);
     }
 
-    let profile=coastal_profile(world,pixel,shore,wm,mpp);
+    let coastal=coastal_profile(world,pixel,shore,wm,mpp);
+    let profile=coastal.band;
     // Where the resolved marine shelf already reflects the bank, ease
     // out the broad reflection. Keep the moving front and inland ink.
     var reflection_gain=1.;
@@ -2839,6 +2849,14 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         let reflected=mix(vec3f(.141,.204,.143),vec3f(.097,.152,.154),theme.realistic);
         let weight=sea_face*coast.x*surface;
         water_col+=weight*(reflected*flash-vec3f(.028,.072,.066)*shade);
+        // Let the moving front catch light between the fixed paint
+        // strokes. Its trough darkens the same water without adding foam.
+        if coastal.breaker!=0. && shore.wet>=.999 && water_weight(shore.sample)>=1. {
+            let face=coastal.breaker*(.72+1.15*slope_light);
+            let glint=reflected*max(face,0.)*(1.-.76*flash);
+            let trough=water_col*(.24*min(face,0.));
+            water_col+=weight*(glint+trough);
+        }
         coast.x*=mix(1.,.34+.66*lit,sea_face);
         coast.y*=mix(1.,.08+.92*smoothstep(-.04,.31,load+.61*shoulder),sea_face);
     }
