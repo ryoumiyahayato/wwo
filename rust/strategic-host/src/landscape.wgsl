@@ -1544,64 +1544,81 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:
     let plot_load=landscape_random(plot+111u);
     let holding=landscape_random(owner+31u);
     let strip_load=landscape_random(row+439u);
-    let ripeness=.28*plot_load+.15*landscape_random(district+99u)
-        +.27*holding+.30*strip_load+.11*bend;
+    // Keep the broad wash coherent across the ends of several lots.
+    // Retire individual plot contrasts before the whole holding recedes.
+    let resolved=smoothstep(1.65,5.4,min(step,span)/mpp);
+    let detail=resolved*(1.-smoothstep(62.5,122.,mpp));
+    let wash=.15*landscape_random(district+99u)+.35*holding+.25
+        +.11*bend+.16*lane+.09*drift;
+    let ripeness=wash+(.23+.77*detail)*(.21*(strip_load-.5)
+        +select(.22,.14,oil)*(plot_load-.5));
     var tint=mix(vec3f(.201,.388,.171),vec3f(.548,.656,.282),smoothstep(.12,.62,ripeness));
     tint=mix(tint,vec3f(.919,.706,.291),smoothstep(.54,.81,ripeness));
     let fallow=smoothstep(.78,.96,landscape_random(plot+57u)+.09*drift);
-    tint=mix(tint,vec3f(.743,.568,.384),fallow);
+    tint=mix(tint,vec3f(.743,.568,.384),mix(.13,fallow,.21+.79*detail));
     // Keep a shared soil colour between adjacent plots. Let the broader
     // strips carry the wash after individual furrows become subpixel.
     let spacing=clamp(step*(.31+.29*strip_load),107.,248.);
     let furrow=ground_field(vec3f(local.x/(span+253.),cross_distance/spacing,bend*1.4));
-    let resolved=smoothstep(1.65,5.4,min(step,span)/mpp);
-    let brush=smoothstep(1.75,4.5,spacing/mpp)*interior*resolved*(1.-.75*fallow);
+    let brush=smoothstep(1.65,4.1,spacing/mpp)*interior*detail;
     let cross_row=vec2f(-axis.y,axis.x)-axis*turn;
     let rim=clamp(-dot(slope,cross_row)*dot(cross_row,LANDSCAPE_SUN.xy)*9.,-.35,.35);
     let broken=smoothstep(-.33,.39,lane+.53*bend+.26*drift);
     let bed=mix(season,vec3f(.346,.453,.219),.12+.10*lane)+vec3f(.068,.059,.033)*bend;
     let strip_light=(strip_load-.5)*(.61+.39*holding)+rim;
     let coat=mix(bed,tint,(.19+.32*broken)*mix(.31,1.,resolved));
-    var crop=coat+vec3f(.063,.059,.039)*strip_light*resolved
-        +vec3f(.061,.049,.029)*brush*furrow*(1.+rim);
-    if view.settings.w<.5 {
-        // Drag pigment from one side of a selected lot. A monotone face
-        // avoids drawing both contours of every bright band in the scan.
-        let side=select(-1.,1.,turn>.0);
-        let face=smoothstep(-.42,.47,side*lateral+.22*furrow)-.5;
-        let pull=smoothstep(.24,.81,.53*plot_load+.47*strip_load+.25*lane);
-        crop+=vec3f(.108,.082,.046)*brush*pull*(face+.43*furrow+rim);
+    var crop=coat+vec3f(.059,.056,.036)*strip_light*detail;
+    if oil {
+        // Draw on the actual divided or merged strip. A group shares
+        // the loaded side, but each pull releases at a different point.
+        let hand=select(-1.,1.,turn>0.);
+        let advance=lot.z*hand+.26*furrow;
+        let tip=smoothstep(-.64,.58+.35*plot_load,advance);
+        let across_blade=strip.z*hand+.26*furrow+.19*advance-.47*(strip_load-.5);
+        let breadth=(.57+.46*plot_load)*(1.-.56*tip);
+        let heel=1.-smoothstep(.14*breadth,breadth,abs(across_blade));
+        let loaded=smoothstep(.18,.81,.41*holding+.59*strip_load+.38*lane);
+        let pull=detail*interior*(.35+.65*loaded)*(1.-.55*fallow);
+        let plane=(heel-.32)*(.94-.57*tip)+.38*furrow+rim;
+        let paint=mix(vec3f(.074,.104,.062),vec3f(.159,.108,.041),smoothstep(.28,.72,wash));
+        // Catch ochre on one side of a few long heels. Lose the edge
+        // before the tip and at the ends of a holding.
+        let lip=1.-smoothstep(.04,.37,abs(across_blade-.42*breadth));
+        let pickup=smoothstep(.52,.88,.54*plot_load+.46*loaded+.28*furrow);
+        crop+=paint*pull*plane+vec3f(.197,.128,.042)*brush*lip*pickup*(1.-tip);
+    } else {
+        // The same elongated furrow sample carries broken strips of
+        // exposed earth through the seasonal colour. Retain tilled soil
+        // on fallow plots without drawing a second set of parallel rows.
+        let rake=smoothstep(-.24,.22,furrow+.09*strip.z-.06*lot.z)-.5;
+        let soil=vec3f(.46,.341,.224)+.24*(season-vec3f(.5));
+        let exposure=brush*(.21+.29*fallow)*(.5-rake);
+        crop=mix(crop,soil,exposure)+vec3f(.089,.078,.055)*brush*rake*(1.+rim);
     }
-    let pigment=mix(bed,crop,(.76+.24*interior)*(.22+.78*seam))*(1.+.058*drift);
+    let pigment=mix(bed,crop,(.90+.10*interior)*(.22+.78*seam))*(1.+.058*drift);
     // A signed light term travels separately from the crop colour. On
     // seasonal snow only the turn of the surface should remain visible.
     var relief=0.;
-    if relief_gain*seam*resolved>0. {
-        let reach_m=min(.19*step,spacing*(.28+.17*holding));
-        let resolved_bank=smoothstep(.94,2.8,reach_m/mpp);
+    if relief_gain*seam*detail>0. {
+        let reach_m=min(.23*step,spacing*(.31+.20*holding));
+        let resolved_bank=smoothstep(.63,2.12,reach_m/mpp);
         let distance_m=vec2f(strip.y,lot.y);
-        let band=1.-smoothstep(vec2f(.16*reach_m),vec2f(reach_m),distance_m);
+        let band=1.-smoothstep(vec2f(.12*reach_m),vec2f(reach_m),distance_m);
+        // Filter the signed bank across its own centre. Only the other
+        // boundary tapers the whole band, so its crest survives at 48 m.
+        let ends=smoothstep(vec2f(0.),vec2f(1.42*mpp),distance_m.yx);
+        let shoulder=band*ends*smoothstep(vec2f(0.),vec2f(.52*mpp),distance_m);
         let side=clamp(-1.75*vec2f(strip.z,lot.z),vec2f(-1.),vec2f(1.));
         let exposure=vec2f(dot(cross_row,LANDSCAPE_SUN.xy),
             dot(axis+turn*cross_row,LANDSCAPE_SUN.xy));
         // Break up the runs with the existing field stroke. Ease off at
         // corners and where the district changes bearing. Short ends and
         // long banks do not both receive a continuous outline.
-        let run=smoothstep(-.34,.31,furrow+.38*lane+.47*(strip_load-.5));
-        let banks=dot(band*side*exposure,vec2f(.24+.76*run,.59-.48*run));
-        let edge=resolved_bank*banks*(1.+rim)*(.65+.35*broken);
-        var pass_light=.43*furrow+.33*rim+.21*(strip_load-.5);
-        if oil {
-            // A short loaded side tapers along the lot, not along a
-            // screen axis. Keep broad colour between selected pulls.
-            let draw=select(-1.,1.,turn>0.);
-            let advance=lot.z*draw+.31*furrow;
-            let tip=smoothstep(-.66,.45,advance);
-            let width_key=abs(strip.z*draw-.26+.34*furrow+.11*advance);
-            let wedge=1.-smoothstep(.035,.55-.39*tip,width_key);
-            pass_light+=.64*(wedge-.23)*smoothstep(-.92,-.33,advance)*(.27+.73*run);
-        }
-        relief=relief_gain*seam*(resolved*interior*edge+brush*pass_light);
+        let run=smoothstep(-.23,.29,furrow+.38*lane+.47*(strip_load-.5));
+        let banks=dot(shoulder*side*exposure,vec2f(run,.64*(1.-run)));
+        let edge=resolved_bank*banks*(1.+rim)*(.64+.36*broken)*select(1.27,.84,oil);
+        let pass_light=select(.59,.36,oil)*furrow+.33*rim+.15*(strip_load-.5);
+        relief=relief_gain*seam*(detail*edge+brush*pass_light*(1.-.53*fallow));
     }
     return vec4f(pigment,relief);
 }
