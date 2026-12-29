@@ -4404,11 +4404,13 @@ impl Renderer {
                 && self.has_near_ground() && view.map_style[1]>0.5 && view.map_style[2]>=7.
                 && view.selection[0]==0. && view.selection[1]==0. && view.selection[2]==0.
                 && view.road_layer[0]==0 && view.road_layer[1]==0 && view.projection_origin[3]==0.;
-            let cache_dry=(military_base_only || economic_base_only) && capture.is_none() && view.projection_origin[3]==0.
+            let dry_pages=if (military_base_only || economic_base_only) && capture.is_none() && view.projection_origin[3]==0.
                 && size==[w,h] && view.viewport[..2]==[w as f32,h as f32]
-                && self.terrain.as_ref().is_some_and(|t|t.selected_ready() && !t.fading())
                 && !self.detail.as_ref().is_some_and(terrain_detail::Stream::fading)
-                && self.water_pages.as_ref().is_some_and(|water|!water.jump_pending());
+                && self.water_pages.as_ref().is_some_and(|water|!water.jump_pending()) {
+                self.terrain.as_ref().and_then(|terrain|terrain.dry_ground_revision(camera,size))
+            } else {None};
+            let cache_dry=dry_pages.is_some();
             let resolve=show_map && !mask_ground && self.near.political.is_some();
             let mut cached_page=None;
             // The paused compositor already computes full-quality terrain
@@ -4482,7 +4484,7 @@ impl Renderer {
                     axes:view.projection_axes,origin:view.projection_origin,viewport:view.viewport,
                     month:view.axes[1][3],
                     theme:view.settings[3],level:view.map_style[2],lod:view.natural_lod,close:view.close_sample,
-                    road_layer:view.road_layer[0],pages:terrain.ground_revision(),water:water.revision(),
+                    road_layer:view.road_layer[0],pages:dry_pages.unwrap_or_else(||terrain.ground_revision()),water:water.revision(),
                     paused_phase:(view.projection_axes[1][3]>0.).then_some(view.axes[0][3]),political:false,
                     dry:cache_dry.then(|| {
                         let (axes,origin)=camera.projection(size);

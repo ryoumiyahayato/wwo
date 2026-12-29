@@ -1179,6 +1179,7 @@ pub struct Terrain {
     water_colors:bool,
     landscape_revision:u32,
     ground_revision:u64,
+    parent_fade_steps:u64,
     keys:CandidateIndex,
     sender:mpsc::SyncSender<DecodeRequest>,
     inflight:DecodeWindow,
@@ -1270,7 +1271,8 @@ impl Terrain {
             capacity.min(REGIONAL_SLOTS).min(index.len().min(REGIONAL_SLOTS as usize) as u32));
         Ok(Self{base,atlas,table,landscape:None,regional:None,regional_slots:(0..regional_capacity).rev().collect(),
             regional_path,regional_index,regional_wanted:HashSet::new(),regional_failed:HashSet::new(),regional_updated:None,
-            height_enabled,landscape_cover_path,water_colors,landscape_revision:0,ground_revision:0,keys,sender,inflight:DecodeWindow::new(lanes),decode_visible:HashSet::new(),requests_this_frame:0,pages:HashMap::new(),
+            height_enabled,landscape_cover_path,water_colors,landscape_revision:0,ground_revision:0,parent_fade_steps:0,
+            keys,sender,inflight:DecodeWindow::new(lanes),decode_visible:HashSet::new(),requests_this_frame:0,pages:HashMap::new(),
             slots:(0..capacity).rev().collect(),selected:Vec::new(),warm_keys:Vec::new(),warmed:HashMap::new(),recent_pages:VecDeque::new(),
             view:None,max_level,view_max:0,
             target_level:None,projected_lod:0.,version,selection,layer_candidate,required_pages:0,viewport_pages:0,
@@ -1349,6 +1351,37 @@ impl Terrain {
     pub(crate) fn selected_ready(&self) -> bool {
         self.selected.iter().all(|key|key.0>self.view_max || self.pages.get(key).is_some_and(|p|self.selection.exact()||p.fade==255))
             && self.transitions.iter().all(|transition|transition.mix==transition.goal)
+    }
+
+    // A parent page only fades in. A bake therefore either sees its final
+    // value or excludes its entire footprint. Slot changes still invalidate
+    // the bake, and a pan samples only pixels inside that original image.
+    pub(crate) fn dry_ground_revision(&self,camera:&Camera,size:[u32;2])->Option<u64> {
+        let revision=self.ground_revision.wrapping_sub(self.parent_fade_steps);
+        if self.selected_ready() && !self.fading() {return Some(revision);}
+        let (axes,origin,mpp,blend,pitch,viewport,center)=self.view?;
+        if self.exact() || !self.packed() || self.view_max!=MAX_LEVEL || blend!=1.
+            || viewport!=size || camera.mpp!=mpp || camera.pitch()!=pitch || camera.blend()!=blend
+            || camera.projection(size)!=(axes,origin)
+            || self.transitions.iter().any(|t|t.mix!=t.goal)
+            || self.selected.iter().any(|k|!self.pages.contains_key(k)) {return None;}
+        // Cover both the bounds of the tilted chart and the 4% neighbour
+        // blend in page_coverage. Keep the same extra margin as ground_bands.
+        let [x,y,z]=camera.vector(size.map(|n|f64::from(n)*0.5),size)?;
+        if [x,y,z]!=center {return None;}
+        let longitude=x.atan2(z).to_degrees();
+        let latitude=[y,x.hypot(z)];
+        let min_dot=camera.extent(size,192.).cos();
+        for (&key,page) in &self.pages {
+            if page.regional_slot.is_some() {
+                let target=if self.regional_wanted.contains(&key) {255} else {0};
+                if page.regional_fade!=target {return None;}
+            }
+            if page.fade==255 && !page.landscape_fade.is_some_and(|fade|fade<255) {continue;}
+            if !(1..=5).contains(&key.0) || page.ready.is_none() || self.decode_visible.contains(&key)
+                || key.intersects_viewport_cap(longitude,latitude,min_dot) {return None;}
+        }
+        Some(revision)
     }
 
     pub fn status(&self) -> serde_json::Value {
@@ -1519,14 +1552,21 @@ impl Terrain {
                 page.fade=page.fade.max(fade);
                 if let Some(previous)=&mut page.landscape_fade {*previous=(*previous).max(fade);}
             }
-            if before!=page.index() {
+            let after=page.index();
+            if before!=after {
                 // Forest selection reads the visible Z6 or Z7 fade. Refresh even when
                 // the camera has stopped before the first nonzero fade.
                 if key.0>=6 && page.landscape_fade.is_some() {
                     self.landscape_revision=self.landscape_revision.wrapping_add(1);
                 }
                 self.ground_revision=self.ground_revision.wrapping_add(1);
-                Self::write_index(&self.table,queue,key,page.index());
+                // Only the colour and landscape fade bytes of a Z1–Z5
+                // parent can be ignored by the scoped dry-ground check.
+                let fades=0xffff_u64<<16;
+                if (1..=5).contains(&key.0) && (before^after)&!fades==0 {
+                    self.parent_fade_steps=self.parent_fade_steps.wrapping_add(1);
+                }
+                Self::write_index(&self.table,queue,key,after);
             }
         }
         let exact=self.exact();
