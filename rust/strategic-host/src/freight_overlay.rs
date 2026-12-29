@@ -234,6 +234,7 @@ struct MovingCargo {
 struct ProjectedCargo<'a> {
     cargo: &'a MovingCargo,
     model_heading: Option<[f64; 3]>,
+    passing: f32,
     position: [f32; 2],
     tangent: [f32; 2],
     lon_lat: [f64; 2],
@@ -735,7 +736,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             marker.load_units = marker.load_units.saturating_add(u64::from(cargo.load_units));
             marker.warning |= warning;
         } else {
-            clustered.insert(key, ProjectedCargo { cargo, position, tangent, model_heading, lon_lat: sample.lon_lat, kind,
+            clustered.insert(key, ProjectedCargo { cargo, position, tangent, model_heading, passing: 0., lon_lat: sample.lon_lat, kind,
                 evidence: path.evidence, progress, aggregate_count: 1, load_units: u64::from(cargo.load_units), warning });
         }
     }
@@ -751,6 +752,10 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
     }
     let visible=candidates.len().min(lod.marker_limit());
     frame.markers.reserve(visible);
+    if scene.is_some() && camera.mpp <= crate::cold_scene::consignments::HANDOFF
+        && crate::transport_ribbons::logistics_opacity(camera.mpp) > 0.01 {
+        passing_trains(&mut candidates[..visible], size);
+    }
     // Only compare markers already in the distant view's draw budget.
     // Keep the projected positions, load ranking and original pick radius.
     for (index,candidate) in candidates.iter().enumerate() {
@@ -778,7 +783,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
                 });
             draw_marker(&mut mesh, &marker, compact);
         } else if marker.kind == VehicleKind::Train {
-            draw_train_heading(&mut mesh, &marker);
+            draw_train_heading(&mut mesh, &marker, candidate.passing);
         }
         frame.stats.represented_cargo += marker.aggregate_count;
         frame.stats.aggregated_cargo += marker.aggregate_count - 1;
@@ -796,9 +801,42 @@ fn volume_size(load: u64, lod: Lod) -> f32 {
     (match lod { Lod::Far => 4.5, Lod::Middle => 5.5, Lod::Near => 6.5 }) + grade
 }
 
-// The rail model owns the centre after handoff. Keep the tip beyond
-// its nose and leave the shaft open for the 24–30 px consist.
-fn draw_train_heading(mesh: &mut Mesh, marker: &Marker) {
+// Only the authorised representatives of installed rail poses can
+// affect each other's chevrons. The padding outside the view is for
+// clipping, not evidence of a visible meet.
+fn passing_trains(rows: &mut [ProjectedCargo<'_>], size: [u32; 2]) {
+    use glam::Vec2;
+    let visible = |p: &ProjectedCargo<'_>| p.kind == VehicleKind::Train
+        && p.model_heading.is_some() && in_view(p.position.map(f64::from), size, 0.);
+    for i in 0..rows.len() {
+        let (before, rest) = rows.split_at_mut(i);
+        let a = &mut rest[0];
+        if !visible(a) { continue; }
+        for b in before {
+            if a.cargo.reversed == b.cargo.reversed || !visible(b) { continue; }
+            let delta = Vec2::from_array(b.position) - Vec2::from_array(a.position);
+            if delta.length_squared() > 64.*64. || a.cargo.segment_id != b.cargo.segment_id { continue; }
+            let u = Vec2::from_array(a.tangent);
+            let v = Vec2::from_array(b.tangent);
+            let opposing = -u.dot(v);
+            if opposing <= 0.55 { continue; }
+            // A shared axis keeps the signed gap symmetric through a
+            // bend or a change of ranking. Reject nearby folded runs.
+            let axis = (u-v).normalize();
+            let gap = f64::from(delta.dot(axis));
+            let across = f64::from(delta.perp_dot(axis).abs());
+            let weight = camera::smooth(0.55,0.95,f64::from(opposing))
+                * (1.-camera::smooth(6.,16.,across))
+                * (1.-camera::smooth(42.,60.,gap)) * camera::smooth(-24.,-4.,gap);
+            a.passing = a.passing.max(weight as f32);
+            b.passing = b.passing.max(weight as f32);
+        }
+    }
+}
+
+// The rail model owns the centre after handoff. Move only the open tip
+// to the same local side on each train, hence opposite sides of the bed.
+fn draw_train_heading(mesh: &mut Mesh, marker: &Marker, passing: f32) {
     let [x, y] = marker.position;
     let [u, v] = marker.tangent;
     let point = |a: f32, b: f32| [x + a*u - b*v, y + a*v + b*u];
@@ -806,7 +844,7 @@ fn draw_train_heading(mesh: &mut Mesh, marker: &Marker) {
     // A short open chevron leaves the engine, coal tender and coaches
     // visible. Retain the directional tip, aggregate bar and warning.
     for side in [-1., 1.] {
-        let wing = |a, b: f32| point(a, b * side);
+        let wing = |a: f32, b: f32| point(a*(1.-0.38*passing), b*side*(1.-0.5*passing)-13.*passing);
         mesh.shape(&[wing(tip, 0.), wing(13.4, 6.6), wing(11.7, 5.), wing(tip-3.5, 0.)], EDGE);
         mesh.shape(&[wing(tip-1., 0.), wing(13.4, 5.7), wing(12.8, 5.), wing(tip-2.4, 0.)], TRAIN_RGBA);
     }
