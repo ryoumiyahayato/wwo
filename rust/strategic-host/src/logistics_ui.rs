@@ -411,7 +411,6 @@ impl State {
             let scale=(span/(skin.width(value,0)+1.)).min(1.);
             skin.text_scaled(t,value,0,[x,top+dy+8.*(1.-scale),span],ink,scale,false);
         };
-        let browse_line=|i:usize|102.+i as f32*20.5;
         crate::skin1900::panel(mesh,bounds);
         if (self.preview.is_some() || self.plan.is_some()) && logistics.has_summary_access() {
             let title=skin.choose("商路与货运 · 点线为汇总接入","Trade routes · Dots mark aggregate access");
@@ -435,7 +434,17 @@ impl State {
         }
         let all=if narrow {42.} else if compact {52.} else {76.};
         let arrow=if narrow {26.} else {32.};
-        d.row(mesh,text,hits,row(0.,38.,all),skin.choose("综合","All"),Some(Action::Logistics(Overview)),self.good.is_none());
+        // Keep the button face, enabled state and hit area. The standard 9 px
+        // side insets leave less than two characters on the compact overview.
+        let tab=|m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,area:[f32;4],title:&str,action:Option<Action>,active| {
+            let ink=if action.is_some() {palette.ivory} else {palette.muted};
+            d.row(m,t,hits,area,if narrow {""} else {title},action,active);
+            if narrow {
+                let [ax,ay,aw,ah]=area;
+                skin.tab_label(t,title,[ax+3.,ay,aw-6.,ah],ink);
+            }
+        };
+        tab(mesh,text,hits,row(0.,38.,all),skin.choose("综合","All"),Some(Action::Logistics(Overview)),self.good.is_none());
         let info=self.good.as_ref().and_then(|id|w.macro_economy().commodity_info(id));
         let name=self.good.as_ref().map(|id|wwo_map_lab::display_names::entity_or("commodities",id,
             info.map_or("",|v|v.0),skin.english())).unwrap_or_else(||skin.choose("选择单品","Commodity").into());
@@ -451,9 +460,9 @@ impl State {
         } else {
             skin.text(text,&name,0,[x+92.,top+40.],span-96.,palette.ivory);
         }
-        d.row(mesh,text,hits,row(0.,68.,span*0.5-2.),skin.choose("政区温差","District heat"),
+        tab(mesh,text,hits,row(0.,68.,span*0.5-2.),skin.choose("政区温差","District heat"),
             self.good.as_ref().map(|_|Action::Logistics(Heat)),self.heat);
-        d.row(mesh,text,hits,row(span*0.5+2.,68.,span*0.5-2.),skin.choose("资源分布","Resources"),
+        tab(mesh,text,hits,row(span*0.5+2.,68.,span*0.5-2.),skin.choose("资源分布","Resources"),
             Some(Action::Resources(crate::resource_map::Command::Toggle)),resources);
         if let Some(from)=&self.origin {
             let to=self.destination.as_deref().map(place).unwrap_or_else(||skin.choose("选择终点","Pick destination").into());
@@ -548,6 +557,10 @@ impl State {
                     };
                     let location=place(id);
                     let station=format!("{} · {location}",skin.choose("站报","Station"));
+                    let held=self.debug && self.good.is_some() && node.held_trade_count>0;
+                    let line_step=if narrow && (held || node.quote_price_centimes.is_some()) {17.5}
+                        else if narrow {19.5} else {20.5};
+                    let browse_line=|i:usize|102.+i as f32*line_step;
                     if compact {
                         let title=if self.good.is_some() {
                             let full=format!("{station} · {name}");
@@ -569,13 +582,28 @@ impl State {
                     }
                     let links=logistics.visible_links(id);
                     let slots=node.throughput_slots;
-                    let line=if en {
-                        format!("{links} visible {} · Throughput {slots} {}",if links==1 {"link"} else {"links"},if slots==1 {"slot"} else {"slots"})
-                    } else {format!("可见 {links} 条 · 吞吐 {slots} 舱位")};
-                    report(text,if compact {browse_line(2)} else {127.},&line,palette.muted);
-                    let balance_y=if compact {browse_line(3)} else {150.};
-                    let mut quote_y=if compact {browse_line(4)} else {174.};
-                    let held=self.debug && self.good.is_some() && node.held_trade_count>0;
+                    if narrow {
+                        let count=if en {links.to_string()} else {format!("{links} 条")};
+                        let capacity=if en {format!("{slots} {}",if slots==1 {"slot"} else {"slots"})}
+                            else {format!("{slots} 舱位")};
+                        let split=span*0.51;
+                        for (dx,key,value) in [(0.,skin.choose("可见通道","Visible links"),count),
+                            (split,skin.choose("吞吐","Throughput"),capacity)] {
+                            for (i,s,ink) in [(2,key,palette.muted),(3,value.as_str(),palette.ivory)] {
+                                let room=split.min(span-split)-3.;
+                                let scale=(room/(skin.width(s,0)+1.)).min(1.);
+                                skin.text_scaled(text,s,0,[x+dx,top+browse_line(i)+8.*(1.-scale),room],ink,scale,false);
+                            }
+                        }
+                    } else {
+                        let line=if en {
+                            format!("{links} visible {} · Throughput {slots} {}",if links==1 {"link"} else {"links"},if slots==1 {"slot"} else {"slots"})
+                        } else {format!("可见 {links} 条 · 吞吐 {slots} 舱位")};
+                        report(text,if compact {browse_line(2)} else {127.},&line,palette.muted);
+                    }
+                    let balance_row=if narrow {4} else {3};
+                    let balance_y=if compact {browse_line(balance_row)} else {150.};
+                    let mut quote_y=if compact {browse_line(balance_row+1)} else {174.};
                     if let Some(balance)=&node.balance {
                         let basis=if unit.is_empty() {skin.choose("每日","Daily").to_owned()}
                             else if en {format!("{unit}/day")} else {format!("{unit}/日")};
@@ -598,8 +626,8 @@ impl State {
                         let split=compact && (!held || narrow) && scale<0.90;
                         if split {
                             scale=((span-10.)/(widths[0]+widths[1])).min(1.);
-                            report(text,browse_line(4),&values[2],palette.muted);
-                            quote_y=browse_line(5);
+                            report(text,browse_line(balance_row+1),&values[2],palette.muted);
+                            quote_y=browse_line(balance_row+2);
                         }
                         let mut left=x;
                         for (i,value) in values.iter().take(if split {2} else {3}).enumerate() {
@@ -619,7 +647,7 @@ impl State {
                         let full=format!("{reading}{suffix}");
                         if narrow && !held && !suffix.is_empty() && skin.width(&full,0)*0.88>span {
                             report(text,quote_y,&reading,palette.muted);
-                            report(text,quote_y+20.5,suffix.trim_start_matches(" · "),palette.muted);
+                            report(text,quote_y+line_step,suffix.trim_start_matches(" · "),palette.muted);
                         } else {report(text,quote_y,&full,palette.muted);}
                     } else if self.good.is_some() {
                         report(text,quote_y,skin.choose("暂无成交报价","No traded quote"),palette.muted);
@@ -627,7 +655,7 @@ impl State {
                     if held {
                         let count=node.held_trade_count;
                         let held=if en {format!("Held trade lots · {count}")} else {format!("滞留商运 {count} 批")};
-                        report(text,if compact {quote_y+20.5} else {197.},&held,palette.gold);
+                        report(text,if compact {quote_y+line_step} else {197.},&held,palette.gold);
                     }
                 } else {
                     report(text,104.,&format!("{} · {}",skin.choose("站点","Station"),place(id)),palette.gold);
@@ -734,7 +762,11 @@ impl State {
             let rate=|v:Option<i64>|v.map_or_else(||"—".into(),|bp|format!("{:.2}%",bp as f64/100.));
             let outbound=rate(detail.bilateral_tariff_bp);
             let returning=rate(detail.reverse_tariff_bp);
-            if compact {
+            if narrow && detail.interruptions.is_empty()
+                && logistics.lens()==crate::transport_scene::logistics::network::Lens::Freight {
+                report(text,y+4.*step,&format!("{} {outbound}",skin.choose("去程关税","Outbound tariff")),palette.muted);
+                report(text,y+5.*step,&format!("{} {returning}",skin.choose("返程关税","Return tariff")),palette.muted);
+            } else if compact {
                 let tariff=if narrow && en {format!("Tariff out {outbound} / back {returning}")}
                     else if en {format!("Tariff · Out {outbound} · Return {returning}")}
                     else {format!("去程关税 {outbound} · 返程关税 {returning}")};
