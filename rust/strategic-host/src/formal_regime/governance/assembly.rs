@@ -98,6 +98,13 @@ impl InitialWorld {
                 article_name(Amendment::Central(law.central)), article_name(Amendment::Head(law.head))),
             format!("{} · {}", article_name(Amendment::Local(law.local)), article_name(Amendment::Property(law.property))),
         ];
+        if let Some(term) = &gov.regency {
+            let (year, month, day) = term.majority;
+            let name = self.person_profile(&term.holder).map_or_else(|_| term.holder.clone(), |p| p.name);
+            let signer = gov.cabinet().leader.as_deref().and_then(|p| self.person_profile(p).ok())
+                .map_or_else(|| "大臣会议临时代理".to_owned(), |p| p.name);
+            lines.push(format!("在位君主 {name} · 摄政 {signer} · 法定成年日 {year}年{month}月{day}日"));
+        }
         if let Some(m) = &gov.motion {
             let franchise = if m.collective() { "无具名选民，按派系支持份额" } else {
                 match m.proposal.vacancy_electorate(law, gov.cabinet().leader.is_some(), gov.cabinet().members().next().is_some()) {
@@ -118,7 +125,7 @@ impl InitialWorld {
             if m.carried() && now >= m.automatic_minute() {
                 lines.push("待执行 · 任职资格、法定交接条件或受任主体暂不具备".into());
             }
-        } else if gov.cabinet().leader.is_none() {
+        } else if gov.cabinet().leader.is_none() && gov.regency.is_none() {
             match self.org_registry.office(id).and_then(|o| o.incumbent.as_ref()) {
                 Some(Principal::Faction(slot)) => lines.push(format!("第{}派经多数推举，集体行使首长职权", slot + 1)),
                 _ => lines.push("首长空缺期间由组织维持行政，个人任职仍须满足现行条款".into()),

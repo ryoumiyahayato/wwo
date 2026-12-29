@@ -60,6 +60,7 @@ impl InitialWorld {
         }
         let player = Principal::Person(self.player.clone());
         let titular = office.incumbent.as_ref() == Some(&player);
+        if self.under_regency(id.as_str(), &self.player) { return vec![]; }
         let appoints = self.player_appoints(row, office);
         if !titular && !appoints && office.acting.as_ref() != Some(&player) { return vec![]; }
         let mut options = Vec::new();
@@ -94,7 +95,7 @@ impl InitialWorld {
         let day = self.clock.current_day();
         match command {
             OfficeCommand::Resign if matches!(&office.acting, Some(Principal::Person(p)) if p == &self.player) => {
-                office.acting = None;
+                office.acting = self.caretaker_for_regency(id);
             }
             OfficeCommand::Resign | OfficeCommand::Dismiss => {
                 office.vacate(day);
@@ -133,7 +134,7 @@ impl InitialWorld {
         }
     }
 
-    pub(super) fn commit_office(&mut self, id: &OrgId, office: Office) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn commit_office(&mut self, id: &OrgId, office: Office) -> io::Result<()> {
         let named = match office.effective() {
             Some(Principal::Person(p)) => Some(p.clone()),
             _ => None,

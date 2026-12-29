@@ -16,6 +16,8 @@ pub use assembly::ConstitutionCommand;
 mod procedure;
 #[path = "governance/restore.rs"]
 mod restore;
+#[path = "governance/regency.rs"]
+mod regency;
 #[cfg(test)]
 #[path = "governance/tests.rs"]
 mod tests;
@@ -114,13 +116,15 @@ pub struct Government {
     pub founded_minute: i64,
     pub records: Vec<GovernmentRecord>,
     pub motion: Option<GovernmentMotion>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    regency: Option<regency::Regency>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub last_decision: Vec<String>,
 }
 
 impl Government {
     fn founded(clauses: GovernanceClauses, cabinet: Cabinet, minute: i64) -> Self {
-        Self { founding_clauses: clauses, founding_cabinet: cabinet, founded_minute: minute, records: Vec::new(), motion: None, last_decision: Vec::new() }
+        Self { founding_clauses: clauses, founding_cabinet: cabinet, founded_minute: minute, records: Vec::new(), motion: None, regency: None, last_decision: Vec::new() }
     }
     fn clauses_after(&self, count: usize) -> GovernanceClauses {
         self.records[..count].iter().rev().find_map(|record| match &record.action {
@@ -165,7 +169,16 @@ impl InitialWorld {
         let mut remaining = gov.cabinet().clone();
         if remaining.leader == leader { return Ok(()); }
         if gov.motion.is_some() {
-            return Err(invalid("政府有待决议程，不能替换授权内阁"));
+            if !gov.regency.as_ref().is_some_and(|r| leader.as_deref() == Some(r.holder.as_str())) {
+                return Err(invalid("政府有待决议程，不能替换授权内阁"));
+            }
+            // A binding decision belongs to the institution. Its authorization
+            // remains tied to the roll at the time of the vote.
+            if let Some(m) = gov.motion.as_mut().filter(|m| m.carried()) {
+                m.introduced_record_count.get_or_insert(gov.records.len());
+            } else {
+                gov.end_session("摄政期满，未表决议案须由现任选民重新审议");
+            }
         }
         if let Some(former) = remaining.leader.take() { remaining.ministers.insert(former); }
         if let Some(incoming) = &leader { remaining.ministers.remove(incoming); }
@@ -220,6 +233,8 @@ impl InitialWorld {
                 if self.government_key(id) == self.government_key(office.organization) { return office.title; }
             }
         }
+        if gov.regency.as_ref().is_some_and(|r| r.holder == person) { return "在位君主（未成年）"; }
+        if gov.regency.is_some() && gov.cabinet().leader.as_deref() == Some(person) { return "摄政"; }
         if gov.cabinet().leader.as_deref() == Some(person) { "政府首长" } else { "执政班子成员" }
     }
 
@@ -299,6 +314,27 @@ impl InitialWorld {
                     deceased: person.to_owned(), remaining,
                 } });
                 if !binding { gov.end_session("内阁发生空缺，未决定议案须重新取得授权"); }
+                if gov.regency.as_ref().is_some_and(|r| r.holder == person || r.parent == person) {
+                    let Ok(key) = OrgId::new(id) else { continue };
+                    let Some(slot) = self.org_registry.live(&key).ok().map(|r| r.ruling_faction()) else { continue };
+                    let Some(office) = self.org_registry.offices.0.get_mut(&key) else { continue };
+                    if gov.regency.as_ref().is_some_and(|r| r.holder == person) {
+                        // The parent has lost the legal basis to act for the
+                        // child. Do not vest the crown in the former regent.
+                        gov.regency = None;
+                        office.vacate(self.clock.current_day());
+                        let mut remaining = gov.cabinet().clone();
+                        if let Some(regent) = remaining.leader.take() {
+                            remaining.ministers.insert(regent);
+                            gov.records.push(GovernmentRecord { minute,
+                                action: GovernmentAction::HeadSuccession { remaining } });
+                        }
+                    }
+                    // A deceased regent cannot put a minor in charge. The
+                    // existing government administers pending majority.
+                    office.acting = Some(Principal::Faction(slot));
+                    continue;
+                }
                 // If only the delegate died, return the signature to the
                 // titular minister. An adopted transfer keeps its electorate
                 // until enactment and is administered collectively meanwhile.
@@ -357,8 +393,21 @@ impl InitialWorld {
             source.end_session("内阁分裂，未决定议案须重新取得授权");
         }
         source.records.push(GovernmentRecord { minute, action: GovernmentAction::Defection { to: founded.into(), remaining } });
+        if source.regency.as_ref().is_some_and(|term| incoming.contains(&term.holder)) {
+            source.regency = None;
+        }
+        let preserve_regency = source.regency.is_some();
         self.regime.governance.0.insert(founded.into(), Government::founded(clauses, incoming, minute));
-        self.sync_cabinet_office(parent);
+        if !preserve_regency {
+            self.sync_cabinet_office(parent);
+        } else if self.government_cabinet(parent).is_some_and(|cabinet| cabinet.leader.is_none()) {
+            if let Ok(key) = crate::formal_bootstrap::market_party::OrgId::new(parent) {
+                let caretaker = self.caretaker_for_regency(&key);
+                if let Some(office) = self.org_registry.offices.0.get_mut(&key) {
+                    office.acting = caretaker;
+                }
+            }
+        }
         self.sync_cabinet_office(founded);
     }
 }

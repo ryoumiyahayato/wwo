@@ -272,6 +272,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_offices(&self) -> io::Result<()> {
+        self.validate_regencies()?;
         for (id, office) in &self.org_registry.offices.0 {
             let row = self.org_registry.get(id)?;
             if id.as_str().starts_with("organization:historical_") {

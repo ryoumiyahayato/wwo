@@ -156,7 +156,8 @@ impl InitialWorld {
         let cursor = motion.introduced_record_count.unwrap_or(before);
         if cursor > before || cursor < before && (!motion.carried()
             || motion.introduced_minute > gov.records[cursor].minute
-            || gov.records[cursor..before].iter().any(|record| !matches!(record.action, GovernmentAction::Vacated { .. } | GovernmentAction::Defection { .. }))) {
+            || gov.records[cursor..before].iter().any(|record| !matches!(record.action,
+                GovernmentAction::Vacated { .. } | GovernmentAction::Defection { .. } | GovernmentAction::HeadSuccession { .. }))) {
             return Err(invalid("government motion refers to an invalid authorization history"));
         }
         let start = if cursor == 0 { gov.founded_minute } else { gov.records[cursor - 1].minute };

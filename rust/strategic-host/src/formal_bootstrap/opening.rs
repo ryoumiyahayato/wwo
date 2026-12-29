@@ -370,6 +370,7 @@ impl WorldBootstrap {
         world.seed_affiliations()?;
         world.initialize_councils()?;
         world.initialize_offices()?;
+        world.initialize_opening_regencies()?;
         // Place new-world allocations after the fixed WWOB delta baseline;
         // load reconstructs the original opening and applies saved balances.
         world.initialize_official_support()?;

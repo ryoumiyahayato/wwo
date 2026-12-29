@@ -74,7 +74,9 @@ impl InitialWorld {
         if franchise == Electorate::Ruler {
             return cabinet.leader.iter().filter(|p| self.population.unit_for_person(p).is_some()).cloned().collect();
         }
-        let mut electorate: BTreeSet<_> = cabinet.members().filter(|p| self.population.unit_for_person(p).is_some()).map(str::to_owned).collect();
+        let mut electorate: BTreeSet<_> = cabinet.members()
+            .filter(|p| self.population.unit_for_person(p).is_some() && !self.under_regency(id, p))
+            .map(str::to_owned).collect();
         if franchise == Electorate::Cabinet { return electorate; }
         electorate.extend(self.named_people().filter(|person| self.eligible_resident(id, cabinet, person))
             .filter(|person| franchise == Electorate::Residents ||
@@ -84,7 +86,7 @@ impl InitialWorld {
     }
 
     pub(super) fn may_manage_government_motion(&self, id: &str, gov: &Government, actor: &str, proposal: &GovernmentProposal) -> bool {
-        if self.political_successor(id).is_some() { return false; }
+        if self.political_successor(id).is_some() || self.under_regency(id, actor) { return false; }
         if self.regime_office_for(actor) == Some(id) { return true; }
         // Only an eligible incoming head may initiate or execute a constitutional
         // transfer after every incumbent is gone. This never authorizes amendments.
@@ -119,7 +121,8 @@ impl InitialWorld {
             GovernmentProposal::Transfer { path, incoming } => {
                 if !gov.clauses().permits_transfer(*path) || incoming.leader.is_none() || !incoming.valid()
                     || incoming == gov.cabinet() && *path != PowerTransfer::Election
-                    || incoming.members().any(|person| !self.eligible_resident(id, gov.cabinet(), person)) {
+                    || incoming.members().any(|person| !self.eligible_resident(id, gov.cabinet(), person)
+                        && !(self.under_regency(id, person) && incoming.ministers.contains(person))) {
                     return Err(invalid("transfer or nominees do not qualify under the articles in force"));
                 }
                 let since = self.collective_since(id).or_else(|| gov.elected_since().filter(|_|
@@ -238,13 +241,15 @@ impl InitialWorld {
         if resulting_clauses.central != clauses.central || resulting_clauses.head != clauses.head {
             self.sync_ratified_organization_charter(id, resulting_clauses)?;
         }
+        let ends_regency = (transfers || resulting_clauses.head != HeadOfState::Hereditary)
+            && self.regime.governance.0.get_mut(id).unwrap().regency.take().is_some();
         if let Some(slot) = election {
             let key = crate::formal_bootstrap::market_party::OrgId::new(id)?;
             self.initialize_organization_office(id);
             if let Some(office) = self.org_registry.offices.0.get_mut(&key) {
                 office.install(crate::org_core::Principal::Faction(slot), self.clock.current_day());
             }
-        } else if transfers { self.sync_cabinet_office(id); }
+        } else if transfers || ends_regency { self.sync_cabinet_office(id); }
         self.remember_player_office();
         self.refresh_crisis_reform_choices();
         Ok(())

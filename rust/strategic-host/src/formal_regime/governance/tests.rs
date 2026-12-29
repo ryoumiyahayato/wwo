@@ -6,6 +6,124 @@ fn advance_days(world: &mut InitialWorld, n: i64) {
     world.advance_migrated_domains(n * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
 }
 
+const SPAIN: &str = "organization:gov_kingdom_of_spain";
+const KING: &str = "person:historical_alfonso_xiii";
+const REGENT: &str = "person:historical_maria_cristina";
+const MAJORITY_MINUTE: i64 = 866 * MINUTES_PER_DAY; // 1902-05-17
+
+#[test]
+fn spanish_regency_preserves_the_title_and_ends_on_the_statutory_birthday() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::org_core::{Office, Principal};
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let world = bootstrap.create_sovereign("kingdom_of_spain").unwrap();
+    let id = OrgId::new(SPAIN).unwrap();
+    let king = Principal::Person(KING.into());
+    let count = world.named_people().count();
+    let clauses = world.regime_government(SPAIN).unwrap().clauses();
+    assert_eq!(world.player, REGENT);
+    assert!(world.registered_child(REGENT, KING));
+    assert!(world.player_commands_government(SPAIN));
+    assert_eq!(world.org_registry.office(&id).unwrap().incumbent.as_ref(), Some(&king));
+    assert_eq!(world.org_registry.office_person(&id), Some(REGENT));
+    assert!(!world.government_signatory(SPAIN, KING));
+    assert!(!world.government_electorate(SPAIN, world.government_cabinet(SPAIN).unwrap(), clauses,
+        &GovernmentProposal::Amend(Amendment::Head(HeadOfState::PeriodicallyElected))).contains(KING));
+    let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    assert!(world.under_regency(SPAIN, KING));
+    assert_eq!(world.org_registry.office_person(&id), Some(REGENT));
+    world.clock.advance_minutes(MAJORITY_MINUTE - 1).unwrap();
+    world.advance_regencies().unwrap();
+    assert!(world.player_commands_government(SPAIN));
+    world.clock.advance_minutes(1).unwrap();
+    let now = world.clock.current_date();
+    assert_eq!((now.year, now.month, now.day), (1902, 5, 17));
+    world.advance_offices().unwrap();
+    assert!(!world.player_commands_government(SPAIN));
+    assert!(world.government_signatory(SPAIN, KING));
+    assert_eq!(world.named_people().count(), count);
+    assert_eq!(world.regime_government(SPAIN).unwrap().clauses(), clauses);
+    let cabinet = world.government_cabinet(SPAIN).unwrap();
+    assert_eq!(cabinet.leader.as_deref(), Some(KING));
+    assert!(cabinet.ministers.contains(REGENT));
+    assert!(cabinet.ministers.contains("person:historical_francisco_silvela"));
+    let office = world.org_registry.office(&id).unwrap();
+    let saved: Office = serde_json::from_value(serde_json::to_value(office).unwrap()).unwrap();
+    assert_eq!(saved.incumbent, Some(king));
+    assert!(saved.acting.is_none());
+    let government = world.regime_government(SPAIN).unwrap();
+    let saved: Government = serde_json::from_value(serde_json::to_value(government).unwrap()).unwrap();
+    assert_eq!(&saved, government);
+    assert!(saved.regency.is_none());
+    world.advance_regencies().unwrap();
+    assert_eq!(world.regime_government(SPAIN).unwrap().records.len(), 1);
+    world.validate_governance().unwrap();
+    world.validate_offices().unwrap();
+}
+
+#[test]
+fn spanish_regent_resignation_cannot_expose_a_minor_signature() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::org_core::{OfficeCommand, Principal};
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create_sovereign("kingdom_of_spain").unwrap();
+    let id = OrgId::new(SPAIN).unwrap();
+    world.issue_office_command(&id, OfficeCommand::Resign).unwrap();
+    let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_offices().unwrap();
+    assert!(world.under_regency(SPAIN, KING));
+    assert!(matches!(world.org_registry.office_holder(&id), Some(Principal::Faction(_))));
+    assert!(world.government_cabinet(SPAIN).unwrap().leader.is_none());
+    assert!(!world.government_signatory(SPAIN, KING));
+    assert!(!world.player_commands_government(SPAIN));
+    world.validate_governance().unwrap();
+    world.validate_offices().unwrap();
+}
+
+#[test]
+fn spanish_regency_expires_on_ratified_reform_without_reinstating_the_king() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create_sovereign("kingdom_of_spain").unwrap();
+    let reform = HeadOfState::PeriodicallyElected;
+    world.propose_government_change(SPAIN, REGENT, GovernmentProposal::Amend(Amendment::Head(reform))).unwrap();
+    let voters = world.regime_government(SPAIN).unwrap().motion.as_ref().unwrap().electorate.clone();
+    assert!(!voters.contains(KING));
+    world.clock.advance_minutes(2 * MINUTES_PER_DAY).unwrap();
+    for voter in voters {
+        world.vote_government_change(SPAIN, &voter, true).unwrap();
+    }
+    world.clock.advance_minutes(4 * MINUTES_PER_DAY).unwrap();
+    world.advance_constitutions().unwrap();
+    world.clock.advance_minutes(7 * MINUTES_PER_DAY).unwrap();
+    world.advance_constitutions().unwrap();
+    assert_eq!(world.regime_government(SPAIN).unwrap().clauses().head, reform);
+    assert!(!world.under_regency(SPAIN, KING));
+    world.clock.advance_minutes(MAJORITY_MINUTE - 13 * MINUTES_PER_DAY).unwrap();
+    world.advance_offices().unwrap();
+    assert!(!world.government_signatory(SPAIN, KING));
+    assert_eq!(world.regime_government(SPAIN).unwrap().clauses().head, reform);
+    world.validate_governance().unwrap();
+    world.validate_offices().unwrap();
+}
+
+#[test]
+fn spanish_regency_cannot_restore_a_deceased_holder_or_grant_the_parent_the_crown() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("german_empire").unwrap();
+    let character = crate::formal_character::political_death(&world.player, &world.identities,
+        world.character.day, &world.character, KING, "regression: crown vacancy").unwrap();
+    world.settle_person_death(KING, world.clock.snapshot().total_minutes).unwrap();
+    world.character = character;
+    world.clock.advance_minutes(MAJORITY_MINUTE).unwrap();
+    world.advance_offices().unwrap();
+    assert!(!world.under_regency(SPAIN, KING));
+    assert!(!world.government_signatory(SPAIN, REGENT));
+    assert!(!world.government_cabinet(SPAIN).unwrap().contains(KING));
+    world.validate_governance().unwrap();
+    world.validate_offices().unwrap();
+}
+
 #[test]
 fn legacy_constitution_preserves_adopted_article_and_responsors_pending_business() {
     const DE: &str = "organization:gov_german_empire";

@@ -103,6 +103,7 @@ impl InitialWorld {
     pub(super) fn due_office_change(&self, row: &Org, office: &Office) -> Option<Office> {
         let day = self.clock.current_day();
         let id = row.id();
+        if row.kind().is_government() && self.caretaker_for_regency(id).is_some() { return None; }
         let law = self.succession_law(row);
         let elapsed = day.saturating_sub(office.since_day);
         let term_due = !row.kind().is_government() && match law {
@@ -155,6 +156,7 @@ impl InitialWorld {
         // No all-person scan per organization. Only a contested or vacant
         // seat needs an electorate. Decisions use the same opening-day state.
         self.initialize_offices()?;
+        self.advance_regencies()?;
         let changes: Vec<_> = self.org_registry.iter().filter(|row| self.office_active(row))
             .filter_map(|row| {
                 let office = self.org_registry.office(row.id())?;
