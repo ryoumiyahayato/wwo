@@ -803,10 +803,12 @@ impl Display<'_> {
             }
         }
         if let Some((number,port)) = fleet {
+            let fleet_label=self.skin.choose("舰队","Fleet");
             let caption = if offset > 3 {
-                format!("舰队 {number} · 母港 {port}")
+                let home=self.skin.choose("母港","Home port");
+                format!("{fleet_label} {number} · {home} {port}")
             } else {
-                format!("{title} · 舰队 {number}")
+                format!("{title} · {fleet_label} {number}")
             };
             let span=(w-106.).max(1.);
             let run=self.skin.width(&caption,1);
@@ -1037,7 +1039,18 @@ impl Display<'_> {
                 (next_screen,end.min(last_start),end<entries.len()),
             ].into_iter().enumerate() {
                 let xpos=left+width-part-(1-i) as f32*(part+6.);
-                self.row(m,t,hits,[xpos,footer,part,27.],label,enabled.then_some(act(Control::Scroll(next))),false);
+                let fleet_scroll=fleet_detail && self.skin.english();
+                self.row(m,t,hits,[xpos,footer,part,27.],if fleet_scroll {""} else {label},
+                    enabled.then_some(act(Control::Scroll(next))),false);
+                if fleet_scroll {
+                    // Keep both directions legible inside the original scrolling controls.
+                    let span=part-10.;
+                    let run=self.skin.width(label,0);
+                    let scale=(span/(run+1.)).min(1.);
+                    self.skin.text_scaled(t,label,0,
+                        [xpos+(part-run*scale)*0.5,footer+(27.-21.*scale)*0.5,span],
+                        if enabled {p.ivory} else {p.muted},scale,false);
+                }
             }
             if let Some((track,thumb))=super::drawer_scrollbar([x,list_top+1.,w,bottom-list_top-1.],end-offset,entries.len(),offset) {
                 m.rect(track[0],track[1],1.,track[3],p.line);

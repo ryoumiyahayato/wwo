@@ -106,19 +106,20 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
     back(list, Control::Tab(Panel::Forces, 1));
     if ready {
         let mut choices = vec![
-            ("选择航路出航".into(), super::super::Control::Operations(Control::Picker(Picker::Patrol)), false),
-            ("返回母港".into(), offer_control(state, "返回母港", "", Request::ReturnFleet(id.into()), false), false),
+            ((if en {"Choose a patrol route"} else {"选择航路出航"}).into(), super::super::Control::Operations(Control::Picker(Picker::Patrol)), false),
+            ((if en {"Return to home port"} else {"返回母港"}).into(), offer_control(state, "返回母港", "", Request::ReturnFleet(id.into()), false), false),
         ];
         if matches!(fleet.station, NavalStation::Port(_)) && fleet.ships.transports > 0 {
-            choices.push(("跨海登陆".into(), super::super::Control::Operations(Control::Picker(Picker::LandingArmy)), false));
+            choices.push(((if en {"Amphibious landing"} else {"跨海登陆"}).into(), super::super::Control::Operations(Control::Picker(Picker::LandingArmy)), false));
         }
         list.tabs(choices);
     } else {
-        list.disabled("出航与登陆", "舰队正在航行、维修或搭载部队");
+        list.disabled(if en {"Sailing and landing"} else {"出航与登陆"},
+            if en {"Fleet under way, under repair or carrying troops"} else {"舰队正在航行、维修或搭载部队"});
     }
     if let Some(target) = &fleet.blockade_target {
         offer(list, state, format!("解除对{}的封锁", org_name(w, target)), "", Request::Blockade(id.into(), None), false);
-    } else { button(list, "设定海区／海峡封锁", Control::Picker(Picker::Blockade)); }
+    } else { button(list, if en {"Blockade a sea zone or strait"} else {"设定海区／海峡封锁"}, Control::Picker(Picker::Blockade)); }
     let coal = fleet.fuel_milli as f64 / 1000.;
     let capacity = fleet.ships.transport_capacity();
     list.text(if en { format!("Coal {coal:.3} units · Capacity {capacity} people") }
@@ -128,7 +129,8 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         list.note(if en { format!("Under way · ETA {eta}") } else { format!("航行中 · 预计 {eta} 抵达") });
     }
     if ready && (!matches!(fleet.station, NavalStation::Port(_)) || fleet.ships.transports == 0) {
-        list.disabled("跨海登陆", "须驻港且拥有运输舰");
+        list.disabled(if en {"Amphibious landing"} else {"跨海登陆"},
+            if en {"Requires a fleet in port with transports"} else {"须驻港且拥有运输舰"});
     }
 }
 
