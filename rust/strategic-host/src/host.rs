@@ -1649,21 +1649,24 @@ impl Host {
         let mut windows=ui::floating::Stack::default();
         self.city_roofs.clear();
         let mut landmark_bounds=Vec::new();
-        if show_city_plan && self.mode.landmarks() && self.camera.mpp<=65. {
-            let roofs=(self.labels && self.population_debug.is_none()).then_some(&mut self.city_roofs);
+        let local_names=self.labels && self.population_debug.is_none() && self.camera.mpp<165.;
+        if show_city_plan && self.mode.landmarks() && (self.camera.mpp<=65. || local_names) {
+            let roofs=local_names.then_some(&mut self.city_roofs);
             if let Some(r)=self.renderer.as_ref() {
-                let bounds=r.landmark_bounds(&self.camera,self.size,|point|
+                landmark_bounds=r.landmark_bounds(&self.camera,self.size,|point|
                     self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),roofs);
-                landmark_bounds.extend(bounds.into_iter().map(|(point,area)|ui::LandmarkBounds::Resident(point,area)));
             }
         }
-        let site_bounds=if on_map && self.labels && self.mode.landmarks() && self.camera.mpp<=65.
+        let site_bounds=if on_map && local_names && self.mode.landmarks() && self.camera.mpp<125.
             && show_city_plan && !planning_transport && !self.resources.open
             && self.thematic.layer(self.mode).is_none() && !self.hud.market_map
-            && self.hud.page==formal_ui::Page::Map && self.population_debug.is_none() {
-            self.renderer.as_ref().map(|r|r.site_bounds(&self.camera,self.size,|point|
+            && self.hud.page==formal_ui::Page::Map {
+            let bounds=self.renderer.as_ref().map(|r|r.site_bounds(&self.camera,self.size,|point|
                 self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))))
-                .unwrap_or_default()
+                .unwrap_or_default();
+            // Keep the public model clear even after its caption fades out.
+            self.city_roofs.extend(bounds.iter().map(|&(_,area)|area));
+            if self.camera.mpp<=65. {bounds} else {Vec::new()}
         } else { Vec::new() };
         // As in the model pass, release streamed pages before checking
         // coverage on the resident map. Reuse these projections below.
@@ -1681,6 +1684,16 @@ impl Host {
                     admitted
                 })
         } else { Vec::new() };
+        if local_names {
+            if let Some(r)=self.renderer.as_ref() {
+                // Paired legacy models retain their pick but the resident
+                // composite replaces their geometry in the draw list below.
+                self.city_roofs.extend(projected_sites.iter().filter(|model|r.has_model(model)
+                    && !(resident_map && model.place.is_some_and(|i|
+                        crate::cold_scene::paired_city(&self.world.places[i].id).is_some())))
+                    .map(|model|model.screen_bounds));
+            }
+        }
         let military_edges = (military_grid_km.is_some() && self.military_requested_size() == 5
             && self.military_edges.project(&self.camera, self.size, written_world))
             .then_some(&self.military_edges.mesh);

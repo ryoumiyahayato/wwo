@@ -36,12 +36,13 @@ const GARDEN: u32 = u32::MAX - 1;
 const ROW: u32 = 1 << 24;
 const CORNER: u32 = 2 << 24;
 const PAINT: u32 = (1 << 24) - 1;
+const WESTMINSTER_CLOCK: &str = "landmark:westminster_clock_tower_1900";
 
 // These legacy details used to replace a T1 kit at close range.
 pub(crate) fn paired_city(landmark: &str) -> Option<&'static str> {
     match landmark {
         "landmark:statue_of_liberty_1900" => Some("reba:chandler:996"),
-        "landmark:westminster_clock_tower_1900" => Some("reba:chandler:817"),
+        WESTMINSTER_CLOCK => Some("reba:chandler:817"),
         "landmark:eiffel_tower_1900" => Some("reba:chandler:1081"),
         "landmark:forbidden_city_1900" => Some("reba:chandler:143"),
         "landmark:winter_palace_south_front_1900" => Some("reba:chandler:1219"),
@@ -842,15 +843,21 @@ impl Scene {
     pub(crate) fn landmark_bounds(
         &self, camera: &Camera, size: [u32; 2], covered: impl Fn(Geo) -> bool,
         mut roofs: Option<&mut Vec<[f32; 4]>>,
-    ) -> Vec<(Geo, [f32; 4])> {
+    ) -> Vec<crate::ui::LandmarkBounds> {
         let view = View::new(camera, size);
         let mut result = Vec::new();
-        for &index in &self.heritage {
+        for (name, &index) in &self.landmarks {
             let pose = self.fixed[index];
-            if pose.pigment == SITE_PIGMENT {
-                if let Some(row) = view.caption_bounds(pose, &covered) { result.push(row); }
+            if pose.pigment == SITE_PIGMENT && !placement::bridge(name) && camera.mpp<=65. {
+                if let Some((point,area)) = view.caption_bounds(pose, &covered) {
+                    // The palace complex and the clock have distinct surveyed
+                    // origins. Bind only this mesh, retaining both coordinates.
+                    let id = (name=="london_westminster").then_some(WESTMINSTER_CLOCK);
+                    result.push(crate::ui::LandmarkBounds::Resident(point,area,id));
+                }
             } else if let Some(roofs) = roofs.as_mut() {
-                // Census monuments have no site binding. Only clip leader ink.
+                // Visible bridge groups, census monuments and distant roofs
+                // clear lettering without adding a caption or a hit target.
                 if let Some((_, area)) = view.caption_bounds(pose, &covered) { roofs.push(area); }
             }
         }

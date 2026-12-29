@@ -70,7 +70,7 @@ struct Label<'a> {
 }
 #[derive(Clone, Copy)]
 pub enum LandmarkBounds {
-    Resident([f64;2], [f32;4]),
+    Resident([f64;2], [f32;4], Option<&'static str>),
     Independent(usize, [f32;4]),
 }
 
@@ -322,7 +322,8 @@ fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<[f32;4]> {
     // The atlas and the GLB directory round anchors independently.
     let cosine=lat.to_radians().cos();
     ui.landmark_bounds.iter().find_map(|&bounds| {
-        let LandmarkBounds::Resident([x,y],area)=bounds else {return None;};
+        let LandmarkBounds::Resident([x,y],area,registration)=bounds else {return None;};
+        if let Some(id)=registration {return (place.id==id).then_some(area);}
         let d=((lon-x)*cosine).hypot(lat-y)*111195.;
         (d<=55.).then_some(area)
     })
@@ -365,7 +366,7 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     }
     // Independent models keep the original sprite reservation and hit.
     occupied.extend(ui.landmark_bounds.iter().filter_map(|&bounds| match bounds {
-        LandmarkBounds::Resident(_,area)=>Some(area),
+        LandmarkBounds::Resident(_,area,_)=>Some(area),
         LandmarkBounds::Independent(..)=>None,
     }));
     let mut candidates=Vec::new();
@@ -448,20 +449,6 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     let mut placed=Vec::new();
     previous.clear();
     monuments.sort_by_key(|&(chosen,i,_)|(!chosen,i));
-    // The floating legend obstructs lettering, not the projected model
-    // or marker. Keep its real rectangle out of sprite and pick selection.
-    let legend_slot=occupied.len();
-    occupied.extend(legend);
-    for (chosen,i,anchor) in monuments {
-        let object=Object::Place(i);
-        let name=object_name(world,skin,object);
-        if let Some(area)=landmark_callout::draw(skin,name,[w,h],anchor,chosen,occupied,plates,text) {
-            occupied.push(area);
-            previous.insert(i);
-            if world.places[i].selectable {hits.push(Hit {area,action:Action::Select(object)});}
-        }
-    }
-    if legend.is_some() {occupied.remove(legend_slot);}
     // Let roofs emerge below the marker at street and district scales.
     // Keep the original centre, collision reservation and full hit box.
     let local_detail=if regional && ui.mode.landmarks() && !ui.formal.population_debug {
@@ -506,7 +493,7 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
             continue;
         }
         if (!chosen || ui.search.is_some()) && occupied.iter().any(|&old|intersects([x-2.,y-2.,px+4.,px+4.],old)) {
-            // At city scale a monument caption may occupy the capital's centre.
+            // At city scale a monument may occupy the capital's centre.
             // Keep that model and its pick intact. Try a separate nameplate.
             if regional && tier==Some(Tier::Capital) && matches!(ui.mode,Mode::Geographic | Mode::Political)
                 && ui.camera.mpp<=125. && ui.search.is_none() {
@@ -721,7 +708,15 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
             });
             let area=if local || globe.is_some() || avoid.is_some() {
                 let roofs=if local {ui.city_roofs} else {&[]};
-                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit,roofs,plain_city)
+                // Try all clear positions before allowing the original city
+                // placement. Roofs never change marker admission or picks.
+                let count=occupied.len();
+                occupied.extend_from_slice(roofs);
+                let area=plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit,roofs,plain_city);
+                occupied.truncate(count);
+                if area.is_none() && !roofs.is_empty() {
+                    plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit,roofs,plain_city)
+                } else {area}
             } else if plain_city {
                 plate.draw_local(skin,name,[w,h],occupied,plates,text,0.,None,None,0.,&[],true)
             } else {
@@ -789,6 +784,21 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
         }
         if place.selectable {
             hits.push(Hit { area, action: Action::Select(Object::Place(i)) });
+        }
+    }
+    // City lettering has first choice. Keep landmark leaders clear of
+    // the same roofs as the plates without enlarging any model's hit.
+    for (chosen,i,anchor) in monuments {
+        let object=Object::Place(i);
+        let name=object_name(world,skin,object);
+        let count=occupied.len();
+        occupied.extend_from_slice(ui.city_roofs);
+        let label=landmark_callout::draw(skin,name,[w,h],anchor,chosen,occupied,plates,text);
+        occupied.truncate(count);
+        if let Some((area,line))=label {
+            occupied.extend([area,line]);
+            previous.insert(i);
+            if world.places[i].selectable {hits.push(Hit {area,action:Action::Select(object)});}
         }
     }
     // A blocked name or leader keeps both sprite quads at the original
@@ -1180,6 +1190,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         // change its hit area, or feed these reservations back into city LOD.
         let count=occupied.len();
         occupied.extend(hits.iter().map(|hit|hit.area));
+        occupied.extend_from_slice(ui.city_roofs);
         landmark_callout::sites(ui.formal.skin,[w,h],sites,&mut occupied,
             &map.vertices[..overview_end],&mut plates,&mut marker_type);
         occupied.truncate(count);

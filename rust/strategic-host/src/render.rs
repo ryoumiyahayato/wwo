@@ -2509,7 +2509,7 @@ impl Renderer {
     }
 
     pub(crate) fn landmark_bounds(&self, camera: &Camera, size: [u32; 2],
-        covered: impl Fn([f64; 2]) -> bool, roofs: Option<&mut Vec<[f32;4]>>) -> Vec<([f64;2], [f32;4])> {
+        covered: impl Fn([f64; 2]) -> bool, roofs: Option<&mut Vec<[f32;4]>>) -> Vec<crate::ui::LandmarkBounds> {
         self.cold_scene.as_ref().map(|scene| scene.landmark_bounds(camera, size, covered, roofs))
             .unwrap_or_default()
     }

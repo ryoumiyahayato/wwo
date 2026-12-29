@@ -12,8 +12,8 @@ pub(super) fn draw(
     occupied: &[[f32; 4]],
     plates: &mut Mesh,
     text: &mut Mesh,
-) -> Option<[f32; 4]> {
-    callout(skin,name,size,anchor,selected,occupied,None,plates,text).map(|(area,_,_)| area)
+) -> Option<([f32; 4], [f32; 4])> {
+    callout(skin,name,size,anchor,selected,occupied,None,plates,text).map(|(area,line,_)| (area,line))
 }
 
 pub(super) fn sites(
@@ -26,15 +26,14 @@ pub(super) fn sites(
     text: &mut Mesh,
 ) {
     use SiteKind::*;
-    // All projected sites, including the ones without room for a caption,
-    // obstruct later lettering. Keep these reservations local to this pass.
+    // Public site rectangles already form part of the projected roofs.
+    // Keep them clear even if the site itself has no room for a caption.
     let base = occupied.len();
-    occupied.extend(sites.iter().map(|&(_,area)| area));
     let mut candidates = Vec::new();
     for &(kind,area @ [x,y,w,h]) in sites {
         let cx = x+w*0.5;
         let cy = y+h*0.5;
-        if occupied[..base].iter().any(|&old| intersects([cx-1.,cy-1.,2.,2.],old)) { continue; }
+        if occupied[..base].iter().any(|&old| old!=area && intersects([cx-1.,cy-1.,2.,2.],old)) { continue; }
         let distance = ((cx-size[0]*0.5)/size[0]).powi(2) + ((cy-size[1]*0.5)/size[1]).powi(2);
         let score = (w-4.).max(h-4.).min(24.) / (1. + 5.*distance);
         candidates.push((score,kind,area));
@@ -202,9 +201,9 @@ fn callout(
         let to = [if right { at[0] } else { at[0]+wide }, elbow[1]];
         let line = [from[0].min(to[0])-2.,from[1].min(to[1])-2.,
             (from[0]-to[0]).abs()+4.,(from[1]-to[1]).abs()+4.];
+        if occupied.iter().any(|&old| old != [x,y,w,h] && intersects(line,old)) { continue; }
         let mut space = None;
         if let Some(points) = badges {
-            if occupied.iter().any(|&old| old != [x,y,w,h] && intersects(line,old)) { continue; }
             let left = if right { area[0]+area[2] } else { area[0]-21. };
             let extension = [left,area[1],21.,area[3]];
             let mut fits = left >= 0. && left+21. <= width;
