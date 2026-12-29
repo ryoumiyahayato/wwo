@@ -188,6 +188,7 @@ fn four_chip_kinds_change_deals_for_actual_governments() {
 #[test]
 fn registered_armies_reverse_the_same_threat_offer_after_recruitment() {
     use crate::administrative::AdministrativeOpening;
+    use crate::formal_bootstrap::organization_registration::historical_offices;
     use serde_json::json;
 
     let britain = "organization:gov_british_isles_1900";
@@ -195,16 +196,19 @@ fn registered_armies_reverse_the_same_threat_offer_after_recruitment() {
     let mut bootstrap = WorldBootstrap::load().unwrap();
     // The source checkout omits the released regional map. Bind the two recruitment
     // sites to their opening owners using the same administrative decoder as the game.
+    let london = historical_offices().unwrap().iter().find(|o| o.seat == "place:london").unwrap();
+    let district = bootstrap.organization_directory.office_seats[london.seat].0;
+    let new_york = "administrative_region:newberry_us_ny_state";
     let regions = json!({
         "admin": [
-            {"id":"london", "admin_id":257, "level":2},
-            {"id":"new_york", "admin_id":810, "level":2}
+            {"id":london.district, "admin_id":district, "level":2},
+            {"id":new_york, "admin_id":9671, "level":2}
         ],
         "admin_state": [
-            {"region_id":"london", "admin_id":257, "state":{"controlling_government_org_id":britain, "occupation":"unoccupied"}},
-            {"region_id":"new_york", "admin_id":810, "state":{"controlling_government_org_id":usa, "occupation":"unoccupied"}}
+            {"region_id":london.district, "admin_id":district, "state":{"controlling_government_org_id":britain, "occupation":"unoccupied"}},
+            {"region_id":new_york, "admin_id":9671, "state":{"controlling_government_org_id":usa, "occupation":"unoccupied"}}
         ],
-        "administrative_places": {"place:london":257, "place:new_york":810}
+        "administrative_places": {"place:london":district, "place:new_york":9671}
     });
     bootstrap.administrative_opening =
         AdministrativeOpening::decode(&serde_json::to_vec(&regions).unwrap()).unwrap().into();

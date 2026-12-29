@@ -682,19 +682,20 @@ mod tests {
     #[test]
     fn active_freight_survives_controller_losing_the_booked_allowance() {
         use crate::{
-            administrative::{AdminId, AdministrativeOpening, Occupation},
-            formal_bootstrap::organization_registration::{TerritorialChange, TerritorialOrder},
+            administrative::{AdministrativeOpening, Occupation},
+            formal_bootstrap::organization_registration::{historical_offices, TerritorialChange, TerritorialOrder},
             transport::{ModeSet, TransportMode},
         };
         let mut bootstrap = WorldBootstrap::load().unwrap();
         let country = "british_isles_1900";
         let owner = "organization:gov_british_isles_1900";
-        let district = AdminId::from_pixel(257).unwrap();
-        let region = "test_london";
+        let london = historical_offices().unwrap().iter().find(|o| o.seat == "place:london").unwrap();
+        let district = bootstrap.organization_directory.office_seats[london.seat].0;
+        let region = london.district;
         bootstrap.administrative_opening = Arc::new(AdministrativeOpening::decode(&serde_json::to_vec(&serde_json::json!({
-            "admin": [{"id":region,"admin_id":257,"level":2}],
-            "admin_state": [{"region_id":region,"admin_id":257,"state":{"controlling_government_org_id":owner,"occupation":"unoccupied"}}],
-            "administrative_places":{"place:london":257}
+            "admin": [{"id":region,"admin_id":district,"level":2}],
+            "admin_state": [{"region_id":region,"admin_id":district,"state":{"controlling_government_org_id":owner,"occupation":"unoccupied"}}],
+            "administrative_places":{"place:london":district}
         })).unwrap()).unwrap());
         let player = bootstrap.opening_people[country].id.clone();
         bootstrap.residents.insert(player, 1_000_000_000);

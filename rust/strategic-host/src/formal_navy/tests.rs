@@ -200,15 +200,21 @@ pub(in crate::formal_bootstrap) fn campaign_opening() -> WorldBootstrap {
 
 fn campaign_opening_with_cotton(import_cotton: bool) -> WorldBootstrap {
     use crate::administrative::AdministrativeOpening;
+    use crate::formal_bootstrap::organization_registration::historical_offices;
     let mut b = WorldBootstrap::load().unwrap();
+    // The campaign's reduced administration must retain the registered
+    // seat of government, including its district and its port transfers.
+    let london = historical_offices().unwrap().iter()
+        .find(|o| o.seat == "place:london" && o.polity == "british_isles_1900").unwrap();
+    let district = b.organization_directory.office_seats[london.seat].0;
     // Real source-register IDs and real port/handling-station bindings, also in
     // source-only CI checkouts where the released political raster is absent.
     let mut rows = vec![
         (
-            503,
-            "administrative_region:gb_historic_middlesex",
-            "british_isles_1900",
-            "place:london",
+            district.index() as u16,
+            london.district,
+            london.polity,
+            london.seat,
             "port_london",
         ),
         (

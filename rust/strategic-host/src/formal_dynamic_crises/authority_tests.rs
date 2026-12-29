@@ -193,8 +193,9 @@ fn suppression_and_martial_law_require_present_available_supplied_garrison() {
     let mut bootstrap = campaign_opening();
     // Give the port's actual deployment point an explicit district, instead of
     // relying on the source-only fallback to the recruiting place's 5 km cell.
+    let london = bootstrap.administrative_opening.places["place:london"];
     std::sync::Arc::get_mut(&mut bootstrap.administrative_opening).unwrap()
-        .set_district_sample([-1., 50., 2., 52.5], 1, &[503]);
+        .set_district_sample([-1., 50., 2., 52.5], 1, &[london.index() as u16]);
     let mut world = bootstrap.create("british_isles_1900").unwrap();
     fund(&mut world, UK, 10_000_000);
     stock(&mut world, "port_london", 1_000_000.);
