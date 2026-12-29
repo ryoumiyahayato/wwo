@@ -704,6 +704,7 @@ impl Scene {
         report(68)?;
         let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
         plan.rock_salt()?;
+        plan.finish_town_infill();
         report(70)?;
         let mut kit = BTreeMap::new();
         let mut totals = BTreeMap::new();

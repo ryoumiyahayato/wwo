@@ -1489,13 +1489,12 @@ impl<'a> Plan<'a> {
                 axes, &factories,
             )?;
         }
-        self.finish_town_infill();
         Ok(())
     }
 
-    // Packing must see the original plots through the last named place.
+    // Preserve the original plots through traffic and resource placement.
     // Protect the house used to size each landmark and any closer late infill.
-    fn finish_town_infill(&mut self) {
+    pub(super) fn finish_town_infill(&mut self) {
         let mut sites = std::mem::take(&mut self.site_neighbours);
         sites.sort_unstable_by(|a, b| a.0.x.total_cmp(&b.0.x));
         let reach = sites.iter().map(|&(_, r)| r).fold(0., f64::max);
