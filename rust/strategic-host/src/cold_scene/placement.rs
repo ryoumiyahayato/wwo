@@ -311,6 +311,8 @@ pub(super) struct Plan<'a> {
     pub(super) walls: Vec<city_walls::Line>,
     pub(super) masks: &'a [CityMask],
     occupied: HashMap<[i32; 3], Vec<(DVec3, f64, Option<usize>)>>,
+    town_infill: Vec<(usize, f64)>,
+    site_neighbours: Vec<(DVec3, f64)>,
     pub(super) instances: Vec<Pose>,
     pub(super) worksites: worksites::Worksites,
     pub(super) landmarks: BTreeMap<&'a str, usize>,
@@ -338,6 +340,8 @@ impl<'a> Plan<'a> {
             walls: Vec::new(),
             masks: &[],
             occupied: HashMap::new(),
+            town_infill: Vec::new(),
+            site_neighbours: Vec::new(),
             instances: Vec::new(),
             worksites: Default::default(),
             elevation: None,
@@ -1485,7 +1489,27 @@ impl<'a> Plan<'a> {
                 axes, &factories,
             )?;
         }
+        self.finish_town_infill();
         Ok(())
+    }
+
+    // Packing must see the original plots through the last named place.
+    // Protect the house used to size each landmark and any closer late infill.
+    fn finish_town_infill(&mut self) {
+        let mut sites = std::mem::take(&mut self.site_neighbours);
+        sites.sort_unstable_by(|a, b| a.0.x.total_cmp(&b.0.x));
+        let reach = sites.iter().map(|&(_, r)| r).fold(0., f64::max);
+        for (i, factor) in std::mem::take(&mut self.town_infill) {
+            let pose = &mut self.instances[i];
+            let p = pose.up;
+            let first = sites.partition_point(|&(q, _)| p.x - q.x > reach);
+            if sites[first..].iter().take_while(|&&(q, _)| q.x - p.x <= reach)
+                .any(|&(q, r)| p.distance(q) <= r)
+            {
+                continue;
+            }
+            pose.scale *= factor;
+        }
     }
 
     fn dry_town_anchor(&self, anchor: Geo) -> io::Result<Option<Geo>> {
@@ -1738,6 +1762,13 @@ impl<'a> Plan<'a> {
                     if !outer && !rail && gap < 460. {
                         frontages::face_road(pose, axis, project(offset) * EARTH, 36.);
                     }
+                    // The common roof reference cancels the original width
+                    // factor vertically. Scale all three axes together after
+                    // siting (a 131 m outer plot becomes about 97 m).
+                    let inset = 0.40 * (0.82 - width_factor) + 0.12 * camera::smooth(0.48, 0.96, t);
+                    if inset > 0. {
+                        self.town_infill.push((self.instances.len() - 1, 1. - inset));
+                    }
                     placed.push(d);
                     succeeded = true;
                     break;
@@ -1773,8 +1804,10 @@ impl<'a> Plan<'a> {
         for &slot in self.landmarks.values() {
             let site = self.instances[slot];
             if site.pigment == SITE_PIGMENT {
-                let neighbour = site.nearest_house(&self.instances)?.longest();
-                self.instances[slot].scale *= (1.69 * neighbour / site.longest()).min(1.);
+                let neighbour = site.nearest_house(&self.instances)?;
+                self.site_neighbours.push((site.up, site.up.distance(neighbour.up)));
+                let ratio = 1.69 * neighbour.longest() / site.longest();
+                self.instances[slot].scale *= ratio.min(1.);
             }
         }
         Ok(())
