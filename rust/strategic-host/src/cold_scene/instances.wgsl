@@ -8,12 +8,17 @@ struct InstanceOut {
 // The two 12-bit swatches fit in the exact integer range of a matrix f32.
 @group(1) @binding(0) var<storage,read> city_profiles: array<f32>;
 
-fn instance_profile(x:f32, z:f32, tint:f32) -> vec3f {
+fn instance_profile(x:f32, z:f32, tint:f32) -> vec4f {
     // -1 through -4 identify tree species. Static city rows reference
     // the opening upload by ordinal. Traffic, forest and smoke are live.
-    if x > -16. { return vec3f(x,z,tint); }
+    if x > -16. { return vec4f(x,z,tint,0.); }
     let i = u32(-x - 16.) * 3u;
-    return vec3f(city_profiles[i],city_profiles[i+1u],city_profiles[i+2u]);
+    // Only static roof profiles use this sign. Restore the entire original
+    // finish for geometry, contact shadows and the garden's -0.76 tag.
+    let finish=city_profiles[i+2u];
+    let regional=finish<= -1.;
+    return vec4f(city_profiles[i],city_profiles[i+1u],
+        select(finish,-finish,regional),select(0.,1.,regional));
 }
 
 fn swatch(code:u32) -> vec3f {
@@ -399,6 +404,10 @@ fn vs(@builtin(vertex_index) vertex:u32,
         } else if raw_z.w>=11. && raw_z.w<=14. {
             // The village is one multi-house mesh. Carry the same broad
             // light across it while keeping the pitch of each small roof.
+            if profile.w>0. {
+                let tiles=village_roof(raw_z.w,shaded,color.rgb,normal.y,height);
+                shaded=mix(tiles,shaded,smoothstep(48.,78.,relief.chart.z));
+            }
             let local=plan/max(vec2f(.01),vec2f(x.w,z.w));
             let key=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
             let exposure=smoothstep(-.83,.83,dot(local,key));
@@ -415,7 +424,14 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // Keep the plinth on the same stone swatch as the ground below it.
         let code = u32(origin.w);
         let paving = swatch(code);
-        let roof = swatch(code>>12u);
+        var roof = swatch(code>>12u);
+        if profile.w>0. && normal.y>.18 && color.g<=color.r {
+            // The dry kit keeps the street's three original clay grades.
+            // Leave verdigris, vertical walls and the plinth untouched.
+            let grade=clamp((255.*roof.r-136.)/32.,0.,1.);
+            let stone_roof=mix(vec3f(.54,.385,.27),vec3f(.74,.65,.50),grade);
+            roof=mix(stone_roof,roof,smoothstep(52.,120.,relief.chart.z));
+        }
         let upper = smoothstep(.18,.65,normal.y)*smoothstep(.025,.21,height);
         let value = dot(color.rgb,vec3f(.2126,.7152,.0722));
         // Retain the original timber, plaster and brick colour on the

@@ -785,7 +785,7 @@ impl Scene {
         fixed.extend(plan.crossings.models);
         let materials = worksites::materials(&catalog);
         let mut site_indices = Vec::new();
-        let finishes = fixed.iter().enumerate().map(|(i,pose)| {
+        let finishes: Vec<_> = fixed.iter().enumerate().map(|(i,pose)| {
             let finish = materials.get(&pose.asset.id).copied().unwrap_or(0.);
             // This shaft shares a mesh only. Leave the public resource
             // layer in charge of its label, never emit a static coal icon.
@@ -808,12 +808,36 @@ impl Scene {
                 "t2_western_europe_core_commercial" | "t2_eastern_europe_core_commercial"
             ).then_some(asset.id)
         }).collect();
-        let entries = fixed.iter().map(|p| {
+        // Only tint domestic roofs. District colours also encode wing
+        // placement, so leave the original poses and their bits intact.
+        let sandstone_kits: Vec<_> = catalog.0.iter().filter_map(|(&name, (asset, _))| {
+            (name == "block_mena" || (name.contains("_islamic_mena_")
+                && !name.ends_with("_factory") && !name.ends_with("_workshop")
+                && !name.ends_with("_railway_station"))).then_some(asset.id)
+        }).collect();
+        let arid = |point| {
+            use wwo_map_lab::resource_geography::{ClimateZone, district_natural_traits};
+            if ids.bytes.is_empty() { return false; }
+            let AdministrativePixel::FixedLevel2(id) = ids.point_at(tile, point).1 else { return false; };
+            district_natural_traits(id).and_then(|row| row.climate_zone) == Some(ClimateZone::Arid)
+        };
+        let entries = fixed.iter().zip(&finishes).map(|(p,&finish)| {
             let r = p.asset.extent();
             let tint = if street_kits.contains(&p.asset.id) {
                 p.street_tint(2. * r.x.max(r.z) * p.scale)
             } else { p.tint() };
-            [r.x as f32, r.z as f32, tint]
+            // Use the sign of the uploaded finish only. Positive magnitudes
+            // >= 1 are exact, distinct from the garden's -0.76 and live rows.
+            let regional = if finish == 11. {
+                placement::kit(camera::geographic(p.up.to_array())) == "south_southeast_asia"
+            } else if finish == 12. {
+                let point = camera::geographic(p.up.to_array());
+                placement::kit(point) == "islamic_mena" && arid(point)
+            } else {
+                finish == 0. && tint > 1. && sandstone_kits.contains(&p.asset.id)
+                    && arid(camera::geographic(p.up.to_array()))
+            };
+            [r.x as f32, r.z as f32, if regional { -tint } else { tint }]
         }).collect::<Vec<_>>();
         let profile_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("Opening city instance footprints and finishes"),

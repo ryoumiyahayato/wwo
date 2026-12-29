@@ -1,3 +1,19 @@
+// Only the raised roof swatches of the two shared village kits. Carry
+// the lit channel across the new finish so both pitches keep their light.
+fn village_roof(code:f32, lit:vec3f, paint:vec3f, up:f32, height:f32) -> vec3f {
+    if up<=.19 || height<1.2 { return lit; }
+    if code==12. && paint.r-paint.b>.06 {
+        // Terra, rust and brick. The copper dome and slate spire are cool.
+        return vec3f(.051,.038,.023)+lit.r*vec3f(.95,.69,.43);
+    }
+    if code==11. && paint.b-paint.r>.011 {
+        // The South Asian courtyard shares its swept eaves with the
+        // cooler eastern kit. Retain the darker tile under the ridge.
+        return vec3f(.045,.026,.011)+lit.b*vec3f(1.46,.81,.38);
+    }
+    return lit;
+}
+
 // Local y is in the asset's original metres. Preserve authored differences
 // between masonry, timber, iron, cargo and the wet stone of the quay.
 fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:f32, miniature:f32) -> vec3f {
