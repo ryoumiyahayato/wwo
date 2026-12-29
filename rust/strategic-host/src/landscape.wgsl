@@ -1209,7 +1209,7 @@ fn close_cross(rows:mat4x4f,texel:vec2f,column:vec4f,radius:f32,parallel:f32)->v
 // Four farther sights share a metric radius, limited by the QPK gutter
 // on narrow parallels. Only the light-facing sight can block direct sun.
 // A single inclined plane, even in deep shade, encloses no sky here.
-fn mountain_shelter(page:LandscapePage,h:f32,parallel:f32)->vec2f {
+fn mountain_shelter(page:LandscapePage,h:f32,parallel:f32,slope:vec2f)->vec3f {
     let sun=normalize(LANDSCAPE_SUN.xy);
     let cell=(PI*EARTH/f32(256u<<7u))*vec2f(parallel,1.);
     let range_m=min(1200.,3.45*cell.x/max(abs(sun.x),abs(sun.y)));
@@ -1220,9 +1220,21 @@ fn mountain_shelter(page:LandscapePage,h:f32,parallel:f32)->vec2f {
                      landscape_elevation(page,across),landscape_elevation(page,-across))-h)/range_m;
     let walls=min(rises.xz,rises.yw);
     let enclosed=smoothstep(vec2f(.012),vec2f(.29),walls);
-    let sky=max(enclosed.x,enclosed.y)+.32*min(enclosed.x,enclosed.y);
+    let sky=min(1.,max(enclosed.x,enclosed.y)+.32*min(enclosed.x,enclosed.y));
     let horizon=LANDSCAPE_SUN.z/length(LANDSCAPE_SUN.xy);
-    return vec2f(min(1.,sky),smoothstep(horizon,horizon+.21,rises.x));
+    // A planar slope is its own horizon. Count only terrain above both
+    // that tangent and the horizontal, in the original east/north frame.
+    // The downhill half of the sky faces more of the inclined surface.
+    let along_grade=dot(slope,sun);
+    let across_grade=dot(slope,vec2f(-sun.y,sun.x));
+    let tangent=vec4f(along_grade,-along_grade,across_grade,-across_grade);
+    let excess=rises-max(tangent,vec4f(0.));
+    let blocked=smoothstep(vec4f(.025),vec4f(.31),excess);
+    let facing=vec4f(.34)-.22*clamp(tangent*2.,vec4f(-1.),vec4f(1.));
+    let side=dot(blocked,facing);
+    let incline=smoothstep(.0016,.0225,dot(slope,slope));
+    let gap=(1.-sky)*incline*side/(.68+side);
+    return vec3f(sky,smoothstep(horizon,horizon+.21,rises.x),gap);
 }
 
 struct CloseupForm {
@@ -1975,7 +1987,7 @@ struct MountainLight {
     steady: f32,
     recovery: f32,
     crest_delta: vec2f,
-    shelter: vec2f,
+    shelter: vec3f, // opposed walls, direct horizon, one-sided sky loss
 }
 
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
@@ -2720,7 +2732,10 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let sky_fill=smoothstep(.03,.39,-light)*(.59+.41*snow)*(1.-.27*snow_plane*snow);
     // A screened floor receives less sky than an open back slope.
     // Limit the loss in deep shade and leave exposed ridges untouched.
-    let skylight=sheltered.x*(.049+.102*sky_fill)*smoothstep(.42,.84,shading);
+    // Only the indirect wash receives the one-sided term. Fade it out
+    // before deep shade instead of drawing a dark seam along a wall.
+    let sky_screen=sheltered.x+sheltered.z*smoothstep(.035,.29,-light);
+    let skylight=sky_screen*(.049+.102*sky_fill)*smoothstep(.42,.84,shading);
     // The scan already lit the original soil. Restore only the fraction
     // displaced by biome paint, retaining the measured aspect and crest.
     let relief=clamp(.13*ridge+.16*aspect,-.11,.11);
@@ -2763,7 +2778,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let coupled=max(0.,-sunward);
     let recovered=terrain*shared_loss*coupled/(.21+coupled);
     let lit=material*(shading+secondary+recovered-skylight)
-        *mix(vec3f(1.),vec3f(.86,.979,1.17),sky_fill*(1.-.29*sheltered.x));
+        *mix(vec3f(1.),vec3f(.86,.979,1.17),sky_fill*(1.-.29*sky_screen));
     let detail=vec3f(.13,.142,.154)*spec*(1.-sheltered.y)-vec3f(.068,.053,.038);
     // Keep snow highlights below clipping before the shared daylight pass.
     // Scale all channels together to preserve the hue of a shaded face.
@@ -3173,14 +3188,14 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let recovery=confidence*shift*inverseSqrt(1.+shift*shift/.0049);
             planes=MountainLight(dot(wide,LANDSCAPE_SUN)-LANDSCAPE_SUN.z,
                 dot(delta,LANDSCAPE_SUN),plane_support,plane_support*(1.-smoothstep(.0025,.058,dot(delta,delta))),
-                recovery,vec2f(0.),vec2f(0.));
+                recovery,vec2f(0.),vec3f(0.));
         }
         // Keep the broader footprint independent of gradient agreement:
         // the two local slopes cancel at the bottom of a narrow valley.
         let relief_support=near*mountain_form*local*smoothstep(.37,.52,latitude_support)
             *(1.-smoothstep(.01,.23,cover.forest+cover.crop));
         if reuse_cross && relief_support>.001 {
-            planes.shelter=relief_support*mountain_shelter(layers.fine.page,fine_height,latitude_support);
+            planes.shelter=relief_support*mountain_shelter(layers.fine.page,fine_height,latitude_support,fine_form.slope);
         }
         planes.crest_delta=(cap_light*crest_delta)*local*(1.-smoothstep(.01,.23,cover.forest+cover.crop));
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,paint_valley,mpp,
