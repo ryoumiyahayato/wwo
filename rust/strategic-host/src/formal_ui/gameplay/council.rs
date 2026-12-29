@@ -7,8 +7,9 @@ use std::{cell::{Cell, RefCell}, io};
 use wwo_map_lab::{
     formal_bootstrap::{
         allocation::{AllocationChange, Priority, Satisfaction},
-        council::{Ballot, Directory, Measure, Negotiation, Request, Stage},
+        council::{meeting_date as date, Ballot, Directory, Measure, Negotiation, PolicyAxis, Request, Stage},
         market_party::OrgId,
+        organization_registration::{AssociationApplication, AssociationForm},
         regime::ConstitutionCommand, InitialWorld,
     },
     negotiation_balance::Balance,
@@ -60,6 +61,8 @@ enum Decision {
 
 #[derive(Clone)]
 enum Choice {
+    Draft(AssociationForm, i64),
+    Sign(AssociationApplication),
     Section(Tab),
     Detail(Page),
     Terms(Negotiation),
@@ -73,7 +76,7 @@ enum Choice {
 #[derive(Clone, Copy)]
 pub enum Input {
     Directory(Directory), DirectoryPage(usize), Switch(usize), Back, Row(u64, usize), Refresh,
-    Search, Clear,
+    Search, Clear, Found,
 }
 
 #[derive(Default)]
@@ -83,6 +86,7 @@ pub(crate) struct State {
     pub(crate) searching: bool,
     index: usize,
     selected: Option<OrgId>,
+    forming: Option<(AssociationForm, i64)>,
     tab: Tab,
     trail: Vec<(Page, usize)>,
     directory: RefCell<Option<Catalog>>,
@@ -180,12 +184,14 @@ impl State {
         self.section(Tab::Summary);
     }
     fn section(&mut self, tab: Tab) {
+        self.forming = None;
         self.tab = tab;
         self.trail.clear();
         self.sheet.take();
     }
     pub(crate) fn back(&mut self) -> bool {
         self.sheet.take();
+        if self.forming.take().is_some() { return true; }
         if self.trail.pop().is_some() { return true; }
         if self.tab != Tab::Summary { self.section(Tab::Summary); return true; }
         false
@@ -223,12 +229,14 @@ impl State {
             let desc = format!("{}  ·  {}", org.kind().label(), marker);
             sheet.visible.push((w.council_name(other), desc, id.as_ref() == Some(other), n));
         }
-        if let Some(id) = id {
+        if let Some((form, fee)) = self.forming {
+            sheet.application(w, form, fee);
+        } else if let Some(id) = id {
             match w.organization_registry().get(&id) {
                 Ok(org) if w.convened(org) && w.council_access(&id) > 0 => {
                     sheet.title = w.council_name(&id);
-                    sheet.identity = format!("{}  ·  {}  ·  第 {} 日",
-                        org.kind().label(), w.council_role(&id), today);
+                    sheet.identity = format!("{}  ·  {}  ·  {}",
+                        org.kind().label(), w.council_role(&id), date(today));
                     let page = self.trail.last().map(|v| v.0.clone()).unwrap_or(Page::Main(self.tab));
                     sheet.populate(w, &id, org, page);
                 }
@@ -259,6 +267,13 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
     let mut changed = false;
     if !matches!(input, Input::Search) { state.searching = false; }
     match input {
+        Input::Found => {
+            if state.forming.is_some() { state.back(); }
+            else {
+                state.forming = Some((AssociationForm::default(), AssociationForm::FEES[0]));
+                state.sheet.take();
+            }
+        }
         Input::Search => { state.searching = !state.searching; desk.offset = old_offset; }
         Input::Clear => state.erase_query(true),
         Input::Refresh => { state.invalidate(); desk.offset = old_offset; }
@@ -283,13 +298,29 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
             let (id, choice) = {
                 let sheet = state.sheet.borrow();
                 let view = sheet.as_ref().filter(|v| v.generation == generation).ok_or_else(stale)?;
-                (view.id.clone().ok_or_else(stale)?, view.choices.get(index).cloned().ok_or_else(stale)?)
+                (view.id.clone(), view.choices.get(index).cloned().ok_or_else(stale)?)
+            };
+            state.sheet.take();
+            let id = match &choice {
+                Choice::Draft(form, fee) if state.forming.is_some() => {
+                    state.forming = Some((*form, *fee));
+                    return Ok(false);
+                }
+                Choice::Sign(application) if state.forming.is_some() => {
+                    let id = w.sign_association_application(application)?;
+                    desk.message = "发起人已签署。会费已从本人账户转入本会基金。".into();
+                    state.filter = Directory::Mine;
+                    state.erase_query(true);
+                    state.visit(id);
+                    return Ok(true);
+                }
+                Choice::Visit(id) => { state.visit(id.clone()); return Ok(false); }
+                _ => id.ok_or_else(stale)?,
             };
             state.selected = Some(id.clone());
-            state.sheet.take();
-            if !matches!(choice, Choice::Visit(_)) && w.council_access(&id) == 0 { return Err(stale()); }
+            if w.council_access(&id) == 0 { return Err(stale()); }
             match choice {
-                Choice::Visit(id) => state.visit(id),
+                Choice::Draft(..) | Choice::Sign(_) | Choice::Visit(_) => return Err(stale()),
                 Choice::Section(tab) => state.section(tab),
                 Choice::Detail(page) => state.trail.push((page, old_offset)),
                 Choice::Terms(offer) => {

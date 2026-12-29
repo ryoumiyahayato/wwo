@@ -35,7 +35,7 @@ impl InitialWorld {
                     return equity.shares.get(&self.player).copied().unwrap_or_default() > 5_000;
                 }
                 match row.owner() {
-                    Owner::Person(owner) => return owner == &self.player,
+                    Owner::Person(owner) => return self.estate_owner(owner) == self.player,
                     Owner::Organization(_) | Owner::Parent { .. } => return false,
                     Owner::Independent => (),
                 }
@@ -61,6 +61,18 @@ impl InitialWorld {
         let player = Principal::Person(self.player.clone());
         let titular = office.incumbent.as_ref() == Some(&player);
         if self.under_regency(id.as_str(), &self.player) { return vec![]; }
+        // A chair speaks for a bloc holding this specific seat. This is
+        // not personal tenure or a mandate to delegate or resign for it.
+        if row.charter().succession == Succession::Designation && !row.kind().is_government()
+            && office.acting.is_none() && self.org_registry.office_control(id) > 0
+            && !self.appointment_pending(id)
+            && matches!(&office.incumbent, Some(Principal::Faction(slot))
+                if row.factions().get(*slot).is_some_and(|f| f.control.get() > 0)
+                    && self.faction_chair(id, *slot) == Some(self.player.as_str())) {
+            return self.office_candidates(id).into_iter().filter(|person|
+                office.incumbent.as_ref() != Some(person) && office.designated.as_ref() != Some(person))
+                .map(OfficeCommand::Designate).collect();
+        }
         let appoints = self.player_appoints(row, office);
         if !titular && !appoints && office.acting.as_ref() != Some(&player) { return vec![]; }
         let mut options = Vec::new();
@@ -124,9 +136,12 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn record_capital_appointment(&mut self, id: &str, person: &str) {
         let Ok(key) = OrgId::new(id) else { return };
-        if self.appointment_pending(&key) { return; }
+        if self.appointment_pending(&key) || !self.person_age_years(person).is_ok_and(|age| age >= 18)
+            || self.enterprise_equity(id).is_some_and(|e| e.shares.get(person).copied().unwrap_or(0) <= 5_000) {
+            return;
+        }
         if self.org_registry.live(&key).is_ok_and(|r| r.charter().power == Power::Capital
-            && r.charter().succession == Succession::Appointment) {
+            && r.charter().succession == Succession::Appointment && !r.can_direct(SuperiorRight::Personnel)) {
             self.record_existing_officer(id, person);
         } else if let Some(office) = self.org_registry.offices.0.get_mut(&key) {
             // A purchase transfers the shares, never an elected office.

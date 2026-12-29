@@ -8,6 +8,29 @@ fn tab(t: Tab) -> Option<Choice> { Some(Choice::Section(t)) }
 fn issue(m: Measure) -> Option<Choice> { detail(Page::Issue(m)) }
 
 impl Sheet {
+    pub(super) fn application(&mut self, w: &InitialWorld, form: AssociationForm, fee: i64) {
+        self.title = "本地组织发起书".into();
+        self.identity = format!("本人签名  ·  {}", date(w.clock().current_day()));
+        let currency = w.local_currency();
+        self.options(AssociationForm::ALL.map(|f|
+            (f.label().into(), Some(Choice::Draft(f, fee)), f == form)));
+        self.fact("本人可用现金", currency.amount(w.balance().map_or(0, |b| b.available)));
+        self.options(AssociationForm::FEES.map(|n|
+            (currency.amount(n), Some(Choice::Draft(form, n)), fee == n)));
+        match w.association_application(form, fee) {
+            Ok(app) => {
+                self.fact("组织名称", app.name());
+                self.fact(app.jurisdiction(), if app.public_registration() { "公开活动" } else { "限内部活动及刊发公报" });
+                let [duty, tax, labour, spending] = app.program().map(|v| format!("{:.2}%", f64::from(v)/100.0));
+                self.fact("创会政纲", format!("关税 {duty}   国内税 {tax}"));
+                self.fact("政策目标", format!("劳工保护 {labour}   公共支出 {spending}"));
+                self.note("本人发起并首任协调人。会费归本会基金。政纲由派系提案修订，政府税率另行表决。");
+                self.button(format!("签署并缴纳入会费  ·  {}", currency.amount(app.fee())), Choice::Sign(app));
+            }
+            Err(err) => self.note(err.to_string()),
+        }
+    }
+
     pub(super) fn populate(&mut self, w: &InitialWorld, id: &OrgId, row: &Org, page: Page) {
         let access = w.council_access(id);
         let minimum = match &page {
@@ -115,6 +138,21 @@ impl Sheet {
         self.fact("分配制度", c.distribution.label());
         self.bar("公开程度", u32::from(c.openness.get()), 100);
         if w.council_access(id) < 50 { return; }
+        if let Some(chapter) = w.civic_chapter(id.as_str()) {
+            self.section("登记政纲");
+            self.fact("签名会员", format!("{} 人", chapter.members.len()));
+            self.fact("议会资格", if w.chapter_has_mandate(id.as_str()) { "已获授权" } else { "未获授权" });
+            for axis in PolicyAxis::ALL {
+                let n = chapter.platform.program[axis as usize];
+                self.bar(axis.label(), u32::from(n), 10_000);
+            }
+            if let Some(report) = w.chapter_registration(id.as_str()).and_then(|r| w.last_policy_session(r.anchor)) {
+                if let Some(n) = report.support.get(id.as_str()) {
+                    self.fact("上次议会民意", format!("本会 {n} 人  ·  样本 {} 人", report.population));
+                }
+            }
+            self.note("本会逐项表决对外主张。税收和公共支出仍按政府法定程序决定。");
+        }
         if let Some(axes) = w.organization_policy_bps(id.as_str()) {
             self.section("政治纲领");
             if let Some(issue) = w.association_issue(id.as_str()) {
@@ -134,7 +172,7 @@ impl Sheet {
             for (caption, person) in [("代理", &post.acting), ("指定继任", &post.designated), ("前任", &post.predecessor)] {
                 if let Some(p) = person { self.fact(caption, w.principal_name(id, p)); }
             }
-            self.fact("现状起始", format!("第 {} 日   ·   实际掌控 {}%", post.since_day, book.office_control(id)));
+            self.fact("现状起始", format!("{}   ·   实际掌控 {}%", date(post.since_day), book.office_control(id)));
         }
         if w.council_access(id) < 75 { return; }
         self.section("权利主体");
@@ -212,7 +250,7 @@ impl Sheet {
             self.note("只读。取得组织成员资格后方可登记支持。");
             if w.can_join_local_association(id.as_str()) { self.button("登记加入本会", Choice::Enroll); }
         } else if p.pledged_until > day {
-            self.fact("支持承诺", format!("至第 {} 日，尚余 {} 日", p.pledged_until, p.pledged_until - day));
+            self.fact("支持承诺", format!("{} 到期，尚余 {} 日", date(p.pledged_until), p.pledged_until - day));
         }
         for (slot, f) in row.factions().iter().enumerate() {
             let chair = w.faction_chair(id,slot);
@@ -248,7 +286,7 @@ impl Sheet {
                 self.fact("本人的派籍", format!("入派 {elapsed} 日    任内落实 {} 项", p.delivered));
                 if represents {
                     let end = p.chair_until.max(p.representative_until);
-                    if end > day { self.note(format!("授权至第 {end} 日。")); }
+                    if end > day { self.note(format!("授权到期日为 {}。",date(end))); }
                     if elapsed >= 30 && chair.is_none() {
                         self.confirm("争取派系领导权", Decision::Chair(slot));
                     }

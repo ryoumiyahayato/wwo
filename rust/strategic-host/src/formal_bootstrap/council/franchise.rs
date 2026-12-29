@@ -1,4 +1,9 @@
 use super::*;
+use super::super::organization_registration::GovernmentStatus;
+use crate::administrative::AdminId;
+
+#[cfg(test)]
+mod tests;
 
 impl Power {
     pub fn label(self) -> &'static str {
@@ -7,16 +12,39 @@ impl Power {
 }
 
 impl InitialWorld {
+    // Resolve the registered address, including a formal seat or a dated
+    // station not present in the static place table. Never use travel.place.
+    fn home_district(&self, person: &str) -> Option<AdminId> {
+        let home = self.person_home(person)?;
+        self.character_location_at(home).admin_id.or_else(||
+            self.administrative_opening.station_district(self.transport(), home))
+    }
+
+    // Keep track of the outgoing roll even if the district is temporarily
+    // occupied and the resident can no longer exercise the franchise.
+    pub(in crate::formal_bootstrap) fn home_dominion(&self, person: &str) -> Option<&OrgId> {
+        let row = self.district_government_scaffold(self.home_district(person)?)?;
+        if row.status != GovernmentStatus::Dominion { return None; }
+        Some(self.org_registry.reporting_row(&row.organization)?.id())
+    }
+
     /// In self-governing territories the electorate is derived from the
     /// population register. A traveller, a taxpayer elsewhere in the empire
     /// or a resident of an occupied district cannot acquire a local mandate.
     pub fn domiciled_elector(&self, id: &OrgId, person: &str) -> bool {
-        use super::super::organization_registration::GovernmentStatus;
         let Some((subject, _)) = self.fiscal_subject(id.as_str()) else { return false };
-        if subject.status != GovernmentStatus::Dominion { return false; }
-        let Some(home) = self.person_home(person) else { return false };
-        let Some(district) = self.administrative_opening.places.get(home) else { return false };
-        self.fiscal_district_owner(*district) == Some(id.as_str())
+        if subject.status != GovernmentStatus::Dominion || subject.organization != id.as_str() { return false; }
+        // A sampled border station cannot override a residence registered
+        // to another population account. Opening officeholders may have a
+        // dedicated pool in their own polity instead of a census partition.
+        let Some(unit) = self.population.unit_for_person(person) else { return false };
+        let Some(parent) = self.population.parent_unit(unit) else { return false };
+        if self.sources.polity_population_bindings().get(&subject.polity).map(String::as_str) != Some(parent)
+            && parent.strip_prefix("opening_avatar:") != Some(subject.polity.as_str()) {
+            return false;
+        }
+        let Some(district) = self.home_district(person) else { return false };
+        self.imperial_district(district).is_some_and(|(local, _)| local.anchor == subject.anchor)
             && self.person_age_years(person).is_ok_and(|n| n >= 18)
     }
 
@@ -37,9 +65,13 @@ impl InitialWorld {
 
     pub fn council_member(&self, id: &OrgId, person: &str) -> bool {
         let raw = id.as_str();
+        // A local mandate cannot become its own source of eligibility once
+        // the officeholder no longer belongs to this electorate.
+        if self.fiscal_subject(raw).is_some_and(|(s, _)| s.status == GovernmentStatus::Dominion) {
+            return self.domiciled_elector(id, person);
+        }
         self.population.unit_for_person(person).is_some() && (
             self.org_registry.office_held_by(id, person)
-            || self.domiciled_elector(id, person)
             || self.effective_organization_role(raw, person).is_some()
             || self.serves_government(raw, person)
             || self.service.serving_in(raw) == Some(person)

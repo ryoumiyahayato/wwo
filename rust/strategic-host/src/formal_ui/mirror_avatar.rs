@@ -61,19 +61,22 @@ pub(crate) struct Likeness {
 }
 
 impl Likeness {
-    pub(super) fn read(person: &PersonView, sex: CohortSex, costume: Option<u8>) -> Option<Self> {
+    pub(super) fn read(person: &PersonView, sex: Option<CohortSex>, costume: Option<u8>) -> Option<Self> {
         if matches!(person.id.trim(), "" | "person:") || person.age_years < 18 { return None; }
         let set = costume.filter(|n| *n < 8).unwrap_or_default();
         let age = match person.age_years { 18..=32 => 0, 33..=56 => 1, _ => 2 };
         Some(Self {
-            column: set % 4 * 2 + u8::from(matches!(sex, CohortSex::Female)),
+            // Some adult opening claims come from an undifferentiated pool.
+            // In that case use the first costume illustration. This visual
+            // choice supplies no demographic or inheritance information.
+            column: set % 4 * 2 + u8::from(matches!(sex, Some(CohortSex::Female))),
             row: set / 4 * 3 + age,
         })
     }
 
     pub(crate) fn recorded(world: &InitialWorld, id: &str) -> Option<Self> {
         let person = world.person_profile(id).ok()?;
-        Self::read(&person, world.population().sex_for_person(id)?, costume(world, id))
+        Self::read(&person, world.population().sex_for_person(id), costume(world, id))
     }
 
     fn paint(&self, mesh: &mut Mesh, [cx, cy, rx, ry]: [f32; 4]) {

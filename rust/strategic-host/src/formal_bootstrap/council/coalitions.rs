@@ -43,9 +43,10 @@ impl InitialWorld {
 
     fn counteroffer(&self, row: &Org, slot: usize, draft: &Motion) -> Option<Measure> {
         let id = row.id();
-        if slot == draft.sponsor || self.represents_faction(id, slot, &self.player) { return None; }
+        if slot == draft.sponsor { return None; }
         let rival = match &draft.measure {
             Measure::Programme(axis) => Measure::Programme(self.platform_alternative(id, slot, *axis)?),
+            Measure::Position(axis, value) => self.competing_position(id, slot, *axis, *value)?,
             Measure::Disclosure(n) if *n <= 50 && row.charter().openness.get() == 100
                 && self.civic_legality(id.as_str()) != Some(super::super::organization_registration::CivicLegality::Underground)
                 => Measure::Disclosure(75),
@@ -71,7 +72,7 @@ impl InitialWorld {
     }
 
     /// One response window during drafting, never a new agenda on every tick.
-    /// An existing rival or an actual player's mandate precludes an AI override.
+    /// A filed alternative, including one filed by a delegate, has priority.
     pub(super) fn consider_alternatives(&mut self, id: &OrgId, day: i64) {
         let motions = self.organization_motions(id);
         if !motions.iter().any(|m| m.stage == Stage::Draft && m.opened + 1 == day) { return; }

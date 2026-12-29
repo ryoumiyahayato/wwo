@@ -697,6 +697,7 @@ impl WorldBootstrap {
         world.validate_career_visits()?;
         world.validate_equipment_books()?;
         world.validate_private_credit()?;
+        if legacy_affiliations { world.retire_legacy_runtime_permits()?; }
         let factory_sites = world.factory_roster().into_iter()
             .map(|(firm, operator, owner)| (firm, (operator, owner))).collect();
         world.ledger.validate_factory_sites(world.clock.current_day(), &factory_sites)?;

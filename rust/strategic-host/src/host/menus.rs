@@ -159,6 +159,14 @@ impl Host {
                     self.emit(Request::Consume { id: &id, quantity });
                 }
             }
+            HudCommand::RelationCouncil => {
+                use formal_ui::gameplay::{Control, Drawer};
+                let focus = self.state.session.as_ref().and_then(|s| s.relations.as_ref())
+                    .and_then(|r| r.rows.iter().find(|row| row.id == r.selected))
+                    .and_then(|r| wwo_map_lab::formal_bootstrap::market_party::OrgId::new(r.id.as_str()).ok());
+                self.gameplay_action(Control::Open(Drawer::Council));
+                if let Some(id) = focus { self.hud.desk.council.visit(id); }
+            }
             HudCommand::Relation(index)=>{
                 self.hud.market_offset=0;
                 let id=index.and_then(|i|self.state.session.as_ref()?.relations.as_ref()?.rows.get(i))

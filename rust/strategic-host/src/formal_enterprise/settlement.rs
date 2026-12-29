@@ -108,13 +108,11 @@ impl InitialWorld {
             .chain(self.enterprises.construction.registered_plants()) {
             let firm = plant.firm();
             if self.enterprises.construction.removed(&firm) { continue; }
-            let mut operator = plant.organization();
-            if let Some(site) = self.finance.private_credit.sites.get(&operator) {
-                let Some(active) = self.finance.private_credit.active_operator(&site.operator) else { continue };
-                operator = active.to_owned();
-            }
-            let owner = self.organization_directory.rows.get(&operator)
-                .and_then(|o| o.firm.clone()).unwrap_or_else(|| firm.clone());
+            let id = plant.organization();
+            let (operator, owner) = if self.finance.private_credit.sites.contains_key(&id) {
+                let Some((operator, owner, _)) = self.industrial_principal(plant) else { continue };
+                (operator, owner)
+            } else { (id, firm.clone()) };
             sites.push((firm, operator, owner));
         }
         sites
@@ -200,9 +198,7 @@ impl InitialWorld {
                 && !self.finance.auctions.state_owned(&firm)
                 && match self.finance.private_credit.sites.get(&plant.organization()) {
                     None => !public.contains(&plant.account()),
-                    Some(site) => self.finance.private_credit.active_operator(&site.operator)
-                        .is_some_and(|id| !public.contains(self.organization_directory.rows.get(id)
-                            .and_then(|o| o.account.as_ref()).unwrap_or(&site.settlement_account))),
+                    Some(site) => !public.contains(&site.settlement_account),
                 };
             shifts.push((plant, recruiting));
         }
@@ -226,8 +222,8 @@ impl InitialWorld {
             let plant = line.map_or(plant, |l| &l.plant);
             let original = plant;
             let prior = self.enterprises.industry_batches.as_ref().unwrap().get(&firm).copied().unwrap_or(0);
-            let operator = if let Some(state) = self.finance.private_credit.sites.get(&plant.organization()) {
-                let Some(operator) = self.finance.private_credit.active_operator(&state.operator) else {
+            let (operator, payer) = if let Some(state) = self.finance.private_credit.sites.get(&plant.organization()) {
+                let Some((operator, payer, _)) = self.industrial_principal(plant) else {
                     if !measuring {
                         self.enterprises.industry_restart_limits.remove(&firm);
                         // A self-operated plant under administration is held by its
@@ -240,15 +236,12 @@ impl InitialWorld {
                     }
                     continue;
                 };
-                operator.to_owned()
-            } else { plant.organization() };
+                (operator, Some(payer))
+            } else { (plant.organization(), None) };
             if !measuring {self.org_registry.allocation.reviewed(&operator,"production",day);}
-            let settlement_account = self.organization_directory.rows.get(&operator)
-                .and_then(|o| o.account.clone());
             // After a takeover, operating decisions belong to the current
             // operator, including decisions to restart its acquired plants.
-            let operating_firm = self.organization_directory.rows.get(&operator)
-                .and_then(|o| o.firm.as_deref()).unwrap_or(&firm);
+            let operating_firm = payer.as_deref().unwrap_or(&firm);
             let player_directs = self.player_directs(&operator);
             // An AI operator's own factory can be idle while a separately
             // acquired site can work. A player-directed operator's stop is
@@ -294,10 +287,9 @@ impl InitialWorld {
                     continue;
                 }
             }
-            let mut line = plant.shift_stock(self.enterprises.material_stock(&firm), credit.as_deref());
-            if let (Some(_), Some(account)) = (&credit, settlement_account) {
-                line.set_settlement_account(account);
-            }
+            // shift_stock uses the site's account, checked against the
+            // current operator's wallet above before any wages or sales.
+            let line = plant.shift_stock(self.enterprises.material_stock(&firm), credit.as_deref());
             let plant = &line;
             if self.administrative_state
                     .get(plant.district_id)
@@ -538,10 +530,7 @@ impl InitialWorld {
                 if assigned >= 40 {
                     let book = &self.org_registry.allocation;
                     if !book.stopped(&operator,"consumables") {
-                        let target = book.target(&operator,"consumables");
-                        let lots = [("steel", target.scheduled(assigned/40,day)),
-                            ("machinery",target.scheduled(assigned/350,day))];
-                        service.push((center.clone(), operating_firm.to_owned(),firm.clone(),assigned,operator.clone(),lots));
+                        service.push((center.clone(), operating_firm.to_owned(),firm.clone(),assigned,operator.clone()));
                     }
                 }
                 let injured = self.enterprises.insurance.sites.entry(firm.clone()).or_default()
@@ -574,6 +563,10 @@ impl InitialWorld {
         crate::formal_bootstrap::step::mark("settle_producer_payouts");
         let minute = boundary.snapshot().total_minutes;
         let mut quotes = BTreeMap::new();
+        let service: Vec<_> = service.into_iter().map(|(center, operator, firm, worked, org)| {
+            let [steel, parts] = self.org_registry.allocation.shop_lots(&org, worked);
+            (center, operator, firm, worked, org, [("steel", steel), ("machinery", parts)])
+        }).collect();
         for (center, _, firm, _, _, lots) in &service {
             let bill = self.macro_economy.factory_service_budget_quote(center,lots);
             if let Some(cost) = bill { quotes.insert(firm.clone(), cost); }

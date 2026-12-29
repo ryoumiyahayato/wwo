@@ -800,7 +800,7 @@ pub enum Command {
     TransportDetail(usize),ToggleTransportDetail,CloseTransportDetail,
     TransportDirectory,TransportCategory(usize),TransportSteps,TransportLots,
     Training(&'static str),
-    PortraitAction(usize),Relation(Option<usize>),RelationDrawer(&'static str),
+    PortraitAction(usize),Relation(Option<usize>),RelationDrawer(&'static str),RelationCouncil,
     WorkAction(usize,usize,u64),OralWorkAction(u64),Contacts,OralReferral,WorkConfirm(bool),
     Consume(usize),
     PersonalActivity(PersonalActivity),
@@ -1841,7 +1841,13 @@ impl Display<'_> {
         skin1900::heading(m,[x,y,w,height],44.);
         skin1900::rule(m,x+20.,y+44.,w-40.);
         let selected_name=selected.map(|row| names::entity_or("civic_organizations", &row.id, &row.label, self.skin.english()));
-        self.skin.text(t,selected_name.as_deref().unwrap_or(say("组织与工作","Organisations and work")),1,[x+20.,y+14.],w-110.,palette().ivory);
+        let council = self.written_world.is_some() && w>=430.;
+        let heading = if council { w-236. } else { w-110. };
+        self.skin.text(t,selected_name.as_deref().unwrap_or(say("组织与工作","Organisations and work")),1,[x+20.,y+14.],heading,palette().ivory);
+        if council {
+            self.row(m,t,hits,[x+w-212.,y+10.,128.,28.],say("组织议事","Councils"),
+                Some(Action::Hud(Command::RelationCouncil)),false);
+        }
         back_button(m,hits,[x+w-72.,y+12.,50.,28.],Action::Hud(
             if selected.is_some(){Command::Relation(None)}else{Command::Page(Page::Map)}));
         let Some(view)=view else {
@@ -2004,8 +2010,16 @@ impl Display<'_> {
         let top = y+83.+(caption_height-22.).max(0.);
         // The first activity line may start at h-139, including an oral work offer.
         let room = (y+h-143.-top).max(1.);
-        let column = self.draw_opening_details(t,character,[left,top,span,room.min(105.)]);
-        if column < span {m.rect(left+column+4.,top,1.,room.min(105.),p.line);}
+        let portrait = self.player_likeness().filter(|_| span >= 650. && room >= 185.);
+        let portrait_width = if let Some(face) = portrait {
+            let ph = (room - 52.).clamp(124., 170.);
+            let pw = ph * 0.75;
+            face.draw_in(m, [left+span-pw-4., top, pw, ph]);
+            pw+18.
+        } else { 0. };
+        let available = span-portrait_width;
+        let column = self.draw_opening_details(t,character,[left,top,available,room.min(132.)]);
+        if column < available {m.rect(left+column+4.,top,1.,room.min(132.),p.line);}
         let place = location.unwrap_or(absent);
         let place_day = if skin.english() { format!("{place} · Day {day}") }
             else {format!("{place} · 第 {day} 日")};
@@ -2073,7 +2087,8 @@ impl Display<'_> {
                 if *value==absent {p.muted} else {p.ivory},fit,false);
         }
         let history_top = body_top + row*(fields.len()-usize::from(pair.is_some())) as f32;
-        let history_width = if history_top < top+105. {column} else {span};
+        let history_width = if history_top < top+132. {column}
+            else if history_top < top+170. {available} else {span};
         let remaining = top+room-history_top;
         if remaining>=43. {
             skin.paragraph(t,&summary,0,[left+5.,history_top+2.,history_width-9.,remaining-2.],p.ivory,1.);

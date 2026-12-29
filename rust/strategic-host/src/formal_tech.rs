@@ -424,7 +424,7 @@ impl InitialWorld {
         if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
         let empty = OwnerResearch::default();
         let state = self.technology.research.get(owner).unwrap_or(&empty);
-        if state.active.is_none() && self.allocation_room(owner) == 0 {
+        if !self.research_slot_available(owner, replace) {
             return Err(invalid("组织执行名额已满，无法启动研究"));
         }
         if (!replace && state.active.is_some()) || !self.technology.catalog.eligible(

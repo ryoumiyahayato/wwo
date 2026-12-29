@@ -42,7 +42,7 @@ impl AssetWear {
         authorized.min(installed)
     }
 
-    fn outstanding(&self,target:Satisfaction)->i64 {
+    pub(in crate::formal_bootstrap) fn outstanding(&self,target:Satisfaction)->i64 {
         (target.limit(self.overdue_lines.saturating_add(self.repaired_in_cycle))
             - self.repaired_in_cycle).max(0)
     }
@@ -206,6 +206,17 @@ impl InitialWorld {
         }
     }
 
+    pub(in crate::formal_bootstrap) fn maintenance_principal(&self,plant:&IndustrialPlant)
+        -> Option<(String,String)> {
+        let (org,payer,_)=self.industrial_principal(plant)?;
+        if !self.organization_operating(&org)
+            || self.administrative_state.get(plant.district_id).is_some_and(|s|s.contested)
+            || self.production_method(&plant.firm()).is_some_and(|m|m.retrofit().is_some()) {
+            return None;
+        }
+        Some((org,payer))
+    }
+
     // Only completed wear and installed lines justify a provision. Quote
     // a due kit once, not seven times, and never reset wear on this forecast.
     pub(in crate::formal_bootstrap) fn factory_overhauls(&self) -> BTreeMap<String, i64> {
@@ -218,12 +229,16 @@ impl InitialWorld {
             let id = plant.organization();
             let site = self.finance.private_credit.sites.get(&id);
             let installed = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
-            let org = site.and_then(|s|self.finance.private_credit.active_operator(&s.operator)).unwrap_or(&id);
-            if self.org_registry.allocation.stopped(org,"upkeep") { continue; }
-            let target=self.org_registry.allocation.target(org,"upkeep");
+            let Some((org,_))=self.maintenance_principal(plant) else {continue};
+            let book=&self.org_registry.allocation;
+            if book.stopped(&org,"upkeep") { continue; }
+            let target=book.target(&org,"upkeep");
+            let idle=book.stopped(&org,"production") || self.enterprises.stopped.contains(firm);
             let until=SERVICE_DAYS-wear.operating_days;
             let current=wear.outstanding(target).min((until-1).min(7)*installed);
-            let lines=if until<=7 {
+            let lines=if idle {
+                wear.outstanding(target).min(7*installed)
+            } else if until<=7 {
                 current+target.limit(wear.overdue_lines-current+installed).min((8-until)*installed)
             } else {current};
             let Ok(center) = self.credit_center(plant) else { continue };
@@ -246,8 +261,8 @@ impl InitialWorld {
                 assets.insert(firm.clone(), AssetWear { operating_days: 1, ..Default::default() });
             }
         }
-        let credit = &self.finance.private_credit;
         let mut receipts=BTreeMap::<String,(i64,i64)>::new();
+        let mut service=Vec::new();
         for (firm, wear) in assets {
             if wear.operating_days < SERVICE_DAYS && wear.overdue_lines == 0 {
                 if wear.loss_bp > 0 {
@@ -255,7 +270,6 @@ impl InitialWorld {
                 }
                 continue;
             }
-            let ran = self.enterprises.industry_daily_batches.contains_key(firm);
             // Retry outstanding work even during an input shortage or a lost
             // shift, but never draw on a suspended operator or a closed estate.
             if self.enterprises.industry_daily_stops.get(firm).is_some_and(|stop| {
@@ -264,13 +278,15 @@ impl InitialWorld {
                     StopReason::InactiveOperator
                         | StopReason::Retrofit
                         | StopReason::Removed
-                        | StopReason::OperatorStopped
                         | StopReason::CreditSuspension
                         | StopReason::Contested
                 )
             }) {
                 continue;
             }
+            service.push(firm.clone());
+        }
+        for firm in &service {
             let plant = self
                 .enterprise_opening
                 .industry
@@ -278,18 +294,18 @@ impl InitialWorld {
                 .or_else(|| self.enterprises.workshops.get(firm).map(|w| &w.plant))
                 .or_else(|| self.enterprises.construction.plant(firm))
                 .ok_or_else(|| invalid("unregistered plant due for service"))?;
-            let site = credit.sites.get(&plant.organization());
+            let principal=self.maintenance_principal(plant);
+            let ran=self.enterprises.industry_daily_batches.contains_key(firm);
+            let wear=self.enterprises.industry_wear.get_mut(firm).unwrap();
+            let site = self.finance.private_credit.sites.get(&plant.organization());
             let installed = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
             if wear.operating_days == SERVICE_DAYS {
                 wear.operating_days = 0;
                 wear.repaired_in_cycle=0;
                 wear.overdue_lines += installed;
             }
-            let payer = site
-                .and_then(|s| credit.active_operator(&s.operator))
-                .and_then(|id| self.organization_directory.rows.get(id))
-                .and_then(|org| org.firm.as_deref())
-                .unwrap_or(firm);
+            let Some((org,payer))=principal else {wear.finish_day(ran,0); continue};
+            let org=org.as_str();
             let domestic = &self.macro_economy.markets()[&plant.polity].id;
             let center = self
                 .administrative_market_book
@@ -300,8 +316,6 @@ impl InitialWorld {
                 .to_owned();
             // At most one installed fleet per day. Multiple missed periods
             // require multiple paid deliveries before capacity fully recovers.
-            let id = plant.organization();
-            let org = site.and_then(|s|credit.active_operator(&s.operator)).unwrap_or(&id);
             let book = &mut self.org_registry.allocation;
             if book.stopped(org,"upkeep") { wear.finish_day(ran,0); continue; }
             let due = wear.outstanding(book.target(org,"upkeep")).min(installed);
@@ -311,7 +325,7 @@ impl InitialWorld {
                 &mut self.ledger,
                 &mut self.macro_economy,
                 plant,
-                payer,
+                &payer,
                 &center,
                 lines,
                 boundary.snapshot().total_minutes,

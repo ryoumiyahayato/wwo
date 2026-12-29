@@ -77,6 +77,80 @@ fn allocation_maintenance_retries_only_the_unpaid_target() {
 }
 
 #[test]
+fn acquired_site_repairs_debit_the_runtime_operator_only() {
+    use crate::formal_bootstrap::{
+        finance::private_credit::EnterpriseStatus, organization_registration::Organization,
+    };
+    let mut world=fixture(&[FIRM]);
+    let plant=world.enterprise_opening.industry[FIRM].clone();
+    let id=plant.organization();
+    let buyer=IndustrialPlant::workshop_plant(1,"Buyer","united_states_1900",
+        world.administrative_opening.region_id(plant.district_id).unwrap(),plant.district_id,
+        &plant.labor_pool,"oil_refinery").unwrap();
+    let row=Organization::runtime_factory(&buyer,"place:new_york",world.organization(&id).unwrap());
+    world.ledger.open_firm(&buyer.firm(),&buyer.account(),0).unwrap();
+    world.ledger.transfer("fixture:repair",&plant.account(),&buyer.account(),1_000,0,
+        "capital_equipment",&buyer.firm()).unwrap();
+    world.register_civil_org(&row).unwrap();
+    world.runtime_organizations.insert(row.id.clone(),row);
+    // Isolate the post-sale state. The site and its wear stay in place.
+    world.register_financed_plant(&id,&plant);
+    let site=world.finance.private_credit.sites.get_mut(&id).unwrap();
+    site.operator=buyer.organization();
+    site.status=EnterpriseStatus::Acquired;
+    site.settlement_account=buyer.account();
+    world.finance.private_credit.rebuild_operator_assets();
+    world.clock.advance_minutes(29*MINUTES_PER_DAY).unwrap();
+    world.enterprises.industry_wear.insert(FIRM.into(), AssetWear {
+        overdue_lines:20,loss_bp:OVERDUE_WEAR_BP,..Default::default()
+    });
+    let roster=world.factory_roster();
+    assert_eq!(roster,vec![(FIRM.to_owned(),buyer.organization(),buyer.firm())]);
+    let opening=world.ledger.open_factory_day(29,roster,|_|0).unwrap();
+    let quotes=world.factory_overhauls();
+    let price=quotes[FIRM];
+    assert!(price>0);
+    world.ledger.plan_factory_week(opening,&BTreeMap::new(),&quotes).unwrap();
+    let original=world.ledger.default_account(FIRM).unwrap().cash;
+    world.service_factory_assets(world.clock()).unwrap();
+    assert!(world.ledger.has_payment_batch(&format!("upkeep:{FIRM}:29")));
+    assert_eq!(world.ledger.default_account(FIRM).unwrap().cash,original);
+    assert_eq!(world.ledger.default_account(&buyer.firm()).unwrap().cash,1_000-price);
+    assert_eq!(world.enterprises.industry_wear[FIRM],AssetWear::default());
+    conserved(&world);
+}
+
+#[test]
+fn stopped_production_can_service_paid_overdue_lines_without_reopening() {
+    use crate::formal_bootstrap::allocation::AllocationChange::{Start, Stop};
+    let mut world=fixture(&[FIRM]);
+    let plant=world.enterprise_opening.industry[FIRM].clone();
+    let org=plant.organization();
+    let center=world.credit_center(&plant).unwrap();
+    let mut local=world.local_economic_inputs(&BTreeMap::new());
+    world.apply_player_allocation(&org,Stop("upkeep".into())).unwrap();
+    for _ in 1..SERVICE_DAYS { shift(&mut world,&mut local); }
+    assert!(world.apply_player_allocation(&org,Start("upkeep".into())).is_err());
+    shift(&mut world,&mut local);
+    assert_eq!(world.enterprises.industry_wear[FIRM].overdue_lines,20);
+    world.apply_player_allocation(&org,Stop("production".into())).unwrap();
+    world.apply_player_allocation(&org,Start("upkeep".into())).unwrap();
+    world.macro_economy.set_test_local_inventory(&center,"steel",0.);
+    shift(&mut world,&mut local);
+    assert!(world.org_registry.allocation.pending(&org,"upkeep"));
+    assert!(!world.ledger.has_payment_batch(&format!("upkeep:{FIRM}:29")));
+    assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory,5_000.);
+    world.macro_economy.set_test_local_inventory(&center,"steel",1.);
+    shift(&mut world,&mut local);
+    assert!(!world.org_registry.allocation.pending(&org,"upkeep"));
+    assert!(world.org_registry.allocation.stopped(&org,"production"));
+    assert!(!world.enterprises.industry_daily_batches.contains_key(FIRM));
+    assert!(world.ledger.has_payment_batch(&format!("upkeep:{FIRM}:30")));
+    assert_eq!(world.enterprises.industry_wear[FIRM],AssetWear::default());
+    assert_eq!(world.macro_economy.local[&center].goods["coal"].inventory,4_999.);
+}
+
+#[test]
 fn three_continents_buy_complete_kits_after_28_working_days_without_profit_review() {
     let firms = [FIRM, "firm:horrockses", "firm:mitsubishi_goshi"];
     let mut world = fixture(&firms);

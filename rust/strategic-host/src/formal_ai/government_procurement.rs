@@ -11,11 +11,13 @@ impl InitialWorld {
     // next review interval. Do not reduce the mandates' own spending authority.
     pub(in crate::formal_bootstrap::ai) fn supply_subsidy_reserve(&self, owner: &str) -> i64 {
         let crisis = self.dynamic_crises.industry_effects(self.clock.current_day());
-        let mut daily = 0_i64;
+        let mut reserve = 0_i64;
         for (plant, _) in self.industrial_plants() {
             if self.supply_authority(plant) != Some(owner)
                 || self.production_method(&plant.firm()).is_some_and(|m| m.retrofit().is_some()) { continue; }
             let operator = plant.organization();
+            let allocation = &self.org_registry.allocation;
+            if allocation.stopped(&operator, "production") { continue; }
             let credit = self.private_credit();
             let site = credit.sites.get(&operator);
             if site.is_some_and(|s| credit.active_operator(&s.operator) != Some(&operator)) { continue; }
@@ -23,7 +25,8 @@ impl InitialWorld {
             let center = self.administrative_market_book()
                 .and_then(|book| book.plant_market(plant, domestic)).unwrap_or(domestic);
             let Some(policy) = self.supply_mandate(plant, &operator, center) else { continue };
-            let shifts = policy.batches.min(site.map_or(plant.daily_capacity, |s| s.daily_capacity) * plant.shifts_per_line());
+            let capacity = site.map_or(plant.daily_capacity, |s| s.daily_capacity) * plant.shifts_per_line();
+            let target = allocation.target(&operator, "production");
             let inputs = plant.inputs.iter().map(|(good, qty)| {
                 self.macro_economy.industrial_input_price(center, good) * *qty as f64 / 1000.
             }).sum::<f64>();
@@ -35,11 +38,17 @@ impl InitialWorld {
                 price * *qty as f64 / 1000.
             }).sum::<f64>();
             // The producer rounds the three legs separately for each shift.
-            let total = |value: f64| (value * shifts as f64).round() as i64;
-            let loss = total(inputs).saturating_add(total(wages)).saturating_sub(total(sales));
-            daily = daily.saturating_add(loss.max(0));
+            // The four target levels repeat every four days. Reserve the
+            // authorized shifts in a cycle, including one-line factories.
+            for offset in 1..=4 {
+                let days = (REVIEW_DAYS + 4 - offset) / 4;
+                let shifts = policy.batches.min(target.scheduled(capacity, self.clock.current_day() + offset));
+                let total = |value: f64| (value * shifts as f64).round() as i64;
+                let loss = total(inputs).saturating_add(total(wages)).saturating_sub(total(sales));
+                reserve = reserve.saturating_add(loss.max(0).saturating_mul(days));
+            }
         }
-        daily.saturating_mul(REVIEW_DAYS)
+        reserve
     }
 
     pub(super) fn procurement_centers(
@@ -102,16 +111,27 @@ impl InitialWorld {
             let emergency = match good {
                 "small_arms"=>muster, "ammunition"=>muster.saturating_mul(5*REVIEW_DAYS)/1000, _=>0,
             };
-            self.armies().values().filter(|a| a.government == owner && a.strength>0 && self.army_supplied_by_home(a))
-                .map(|a| if matches!(good,"small_arms"|"machinery") { a.equipment_targets().get(good).copied().unwrap_or(0) }
-                    else { a.daily_military_demand(false).get(good).copied().unwrap_or(0).saturating_mul(REVIEW_DAYS) })
+            // Match procure_army_day_with_freight. Only active formations in
+            // contact consume at battle intensity. The emergency muster is
+            // a floor for the same reserve, never a second appropriation.
+            let at_war = good == "ammunition" && self.active_opponent(owner).is_some();
+            self.armies().iter().filter(|(_,a)| a.government == owner && a.strength>0 && self.army_supplied_by_home(a))
+                .map(|(id,a)| if matches!(good,"small_arms"|"machinery") { a.equipment_targets().get(good).copied().unwrap_or(0) }
+                    else {
+                        let engaged = at_war && !a.ordnance.peacetime && self.armies.engaged(id);
+                        a.daily_military_demand(engaged).get(good).copied().unwrap_or(0).saturating_mul(REVIEW_DAYS)
+                    })
                 .fold(0i64,i64::saturating_add).max(emergency).min(MAX_AMOUNT)
         };
         self.org_registry.allocation.target(owner,good).limit(upper)
     }
 
     pub(in crate::formal_bootstrap) fn public_stores(&self,owner:&str,good:&str)->i64 {
-        self.government_stock_milli(owner,good).saturating_add(
+        let treasury = match good {
+            "small_arms" | "ammunition" => self.treasury_arms(owner,good).map(|(_,_,n)| n).sum::<i64>(),
+            _ => self.government_stock_milli(owner,good),
+        };
+        treasury.saturating_add(
             self.military_depot(owner).and_then(|d|d.get(good)).copied().unwrap_or(0))
             .saturating_add(self.available_local_arsenal(owner,good))
     }
@@ -146,10 +166,12 @@ impl InitialWorld {
             if self.ledger.payment(&id).is_some() { continue; }
             let room = self.public_store_target(owner,unit,good)
                 .saturating_sub(self.public_stores(owner,good))
-                .saturating_sub(self.arms_inbound(owner,good));
+                .saturating_sub(self.arms_inbound(owner,good))
+                .min(MAX_AMOUNT.saturating_sub(self.government_stock_milli(owner,good)));
             let aggregate = self.macro_economy.markets()[unit].commodities[good].inventory;
             if room <= 0 || !aggregate.is_finite() || aggregate <= 0. { continue; }
             let offer = centers.iter().filter_map(|(_, center)| {
+                if good != "paper" { self.treasury_armory_site(owner, center)?; }
                 let node = &self.macro_economy.local[center];
                 let row = node.goods.get(good)?;
                 if !row.inventory.is_finite() || row.price_centimes <= 0 { return None; }
@@ -185,6 +207,11 @@ impl InitialWorld {
             })?;
             *self.finance.government_stores_milli.entry(owner.into()).or_default()
                 .entry(good.into()).or_default() += milli;
+            if good != "paper" {
+                let sites = self.finance.treasury_armories.get_or_insert_with(BTreeMap::new);
+                sites.entry(owner.into()).or_default().entry(good.into()).or_default()
+                    .entry(center.clone()).or_default().on_hand += milli;
+            }
             budget -= paid;
             let physical_gap=gap.saturating_add(self.arms_inbound(owner,good));
             self.org_registry.allocation.observe(owner,good,day,physical_gap,milli,"千分单位");
@@ -194,9 +221,13 @@ impl InitialWorld {
 
     // Carried quantities plus still-itemized purchases at the original quote.
     pub(in crate::formal_bootstrap) fn restore_government_stores(
-        &self,
-    ) -> io::Result<BTreeMap<String, BTreeMap<String, i64>>> {
+        &self, book: &mut crate::formal_bootstrap::finance::Finance,
+    ) -> io::Result<()> {
         let mut stores = self.ledger.carried_stores();
+        let mut paid = self.ledger.carried_armories();
+        if !paid.is_empty() && book.treasury_armories.is_none() {
+            return Err(invalid("missing treasury armory balances"));
+        }
         if stores.iter().any(|(owner, goods)| !self.ledger.treasuries().any(|id| id == owner)
             || goods.iter().any(|(g,n)| !STORES.contains(&g.as_str()) || !(1..=MAX_AMOUNT).contains(n))) {
             return Err(invalid("invalid carried government stores"));
@@ -222,12 +253,24 @@ impl InitialWorld {
                 {
                     return Err(bad());
                 }
-                let balance = stores.entry(owner.into()).or_default().entry(good.into()).or_default();
+                let balance = if good != "paper" && center.starts_with("market:center:") {
+                    if self.macro_economy.local.get(center).is_none_or(|node| node.unit != unit) {
+                        return Err(bad());
+                    }
+                    paid.entry(owner.into()).or_default().entry(good.into()).or_default()
+                        .entry(center.into()).or_default()
+                } else {
+                    if market.id != center && self.macro_economy.local.get(center).is_none_or(|node| node.unit != unit) {
+                        return Err(bad());
+                    }
+                    stores.entry(owner.into()).or_default().entry(good.into()).or_default()
+                };
                 if *balance > MAX_AMOUNT - milli { return Err(bad()); }
                 *balance += milli;
             }
         }
-        Ok(stores)
+        book.government_stores_milli = stores;
+        self.reconcile_armories(book, paid)
     }
 }
 

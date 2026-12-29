@@ -386,7 +386,7 @@ impl InitialWorld {
         let raw = id.as_str();
         let gov = &self.regime.governance.0[raw];
         let law = gov.clauses();
-        if law.head == HeadOfState::Hereditary { return Ok(()); }
+        if law.hereditary_executive() || gov.regency.is_some() { return Ok(()); }
         let Some(path) = PATHS.into_iter().find(|&p| law.permits_transfer(p)) else { return Ok(()) };
         let cabinet = gov.cabinet();
         let mut candidates: BTreeSet<_> = cabinet.members().collect();
@@ -446,7 +446,11 @@ impl InitialWorld {
             if self.political_successor(raw).is_some() { return None; }
             let pending = gov.motion.is_some();
             let collective = self.collective_since(raw);
-            let vacant = gov.cabinet().leader.is_none() && collective.is_none();
+            // A named deputy can still sign after the incumbent dies. This
+            // does not turn the deputy's appointment into a permanent term.
+            let vacant = gov.regency.is_none() && collective.is_none()
+                && self.org_registry.reporting_row(raw).and_then(|row| self.org_registry.office(row.id()))
+                    .map_or_else(|| gov.cabinet().leader.is_none(), |seat| seat.incumbent.is_none());
             let since = collective.or_else(|| gov.elected_since()).unwrap_or(gov.founded_minute);
             let due = gov.clauses().head == HeadOfState::PeriodicallyElected
                 && now.saturating_sub(since) >= motions::ELECTED_TERM;

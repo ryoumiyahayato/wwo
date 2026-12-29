@@ -183,7 +183,7 @@ impl InitialWorld {
                 previous: Some(p.technology.into()),
                 days: 0,
             })
-        } else if current.is_none() {
+        } else if current.is_none() && self.research_slot_available(owner, false) {
             self.research_funding(owner).ok().and_then(|(_, _, cash)| {
                 self.eligible_research(owner)
                     .filter(|(_, t, _)| t.category == category && i64::from(t.research_days) <= cash)

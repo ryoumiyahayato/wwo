@@ -51,6 +51,15 @@ impl InitialWorld {
         self.political_organization(owner).is_some() || self.fiscal_subject(owner).is_some()
     }
 
+    /// Civil jurisdiction follows the current district record. Losing a
+    /// supply mandate does not cede land or grant a diplomatic vote.
+    pub(super) fn jurisdiction_controller(&self, district: AdminId) -> Option<&str> {
+        let state = self.administration().get(district)?;
+        if state.contested { return None; }
+        state.controlling_government_org_id.as_deref().or_else(||
+            self.imperial_district(district).map(|(subject, _)| subject.organization.as_str()))
+    }
+
     pub(super) fn supply_controller(&self, district: AdminId) -> Option<&str> {
         let state = self.administration().get(district)?;
         if state.contested { return None; }
@@ -841,9 +850,7 @@ impl InitialWorld {
 
     /// Uses current control at both endpoints, including cessions and occupations.
     pub fn regional_trade_restrictions(&self, issuer: AdminId, target: AdminId) -> Option<TradeRestrictions> {
-        let table = self.administration();
-        self.trade_restrictions(table.get(issuer)?.controlling_government_org_id.as_deref()?,
-            table.get(target)?.controlling_government_org_id.as_deref()?)
+        self.trade_restrictions(self.jurisdiction_controller(issuer)?, self.jurisdiction_controller(target)?)
     }
 
     pub(in crate::formal_bootstrap) fn active_trade_restrictions(&self) -> impl Iterator<Item = (&str, &str, TradeRestrictions)> {
@@ -860,7 +867,7 @@ impl InitialWorld {
         let net = self.transport.network();
         let Some(id) = self.administrative_opening.station_district(net, port) else { return false; };
         self.administration().get(id).is_some_and(|r| !r.contested && r.occupation == Occupation::Unoccupied)
-            && self.supply_controller(id) == Some(host) && net.node(port).is_some()
+            && self.jurisdiction_controller(id) == Some(host) && net.node(port).is_some()
             && net.segments().any(|s| s.mode == crate::transport::TransportMode::Shipping
                 && (s.from == port || s.to == port))
     }

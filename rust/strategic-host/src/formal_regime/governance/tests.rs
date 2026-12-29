@@ -196,6 +196,47 @@ fn constitutional_alternatives_share_one_vote_and_distinguish_royal_veto() {
 }
 
 #[test]
+fn parliamentary_vacancy_uses_confidence_without_inheriting_the_premiership() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::org_core::Succession;
+    let b = WorldBootstrap::load().unwrap();
+    let mut world = b.create("german_empire").unwrap();
+    let uk = OrgId::new("organization:gov_british_isles_1900").unwrap();
+    let raw = uk.as_str();
+    let law = world.regime_government(raw).unwrap().clauses();
+    assert_eq!(law.head, HeadOfState::Hereditary);
+    assert_eq!(world.org_registry.live(&uk).unwrap().charter().succession, Succession::Election);
+    let pm = "person:historical_salisbury";
+    assert_eq!(world.government_cabinet(raw).unwrap().leader.as_deref(), Some(pm));
+    let character = crate::formal_character::political_death(&world.player, &world.identities,
+        world.character.day, &world.character, pm, "regression: parliamentary vacancy").unwrap();
+    world.settle_person_death(pm, world.clock.snapshot().total_minutes).unwrap();
+    world.character = character;
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_offices().unwrap();
+    assert!(world.org_registry.office_is_acting(&uk));
+    let m = world.regime_government(raw).unwrap().motion.as_ref().unwrap();
+    let GovernmentProposal::Transfer { path, incoming } = &m.proposal else { panic!() };
+    assert_eq!(*path, PowerTransfer::NoConfidence);
+    assert!(m.sponsor.is_some() && !m.carried());
+    assert!(!m.electorate.contains(pm));
+    let next = incoming.leader.clone().unwrap();
+    let electorate = m.electorate.clone();
+    world.clock.advance_minutes(2 * MINUTES_PER_DAY).unwrap();
+    for voter in electorate { world.vote_government_change(raw, &voter, true).unwrap(); }
+    world.clock.advance_minutes(4 * MINUTES_PER_DAY).unwrap();
+    world.advance_constitutions().unwrap();
+    assert!(world.org_registry.office_is_acting(&uk));
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_offices().unwrap();
+    assert_eq!(world.regime_government(raw).unwrap().clauses(), law);
+    assert!(world.government_signatory(raw, &next));
+    assert!(!world.org_registry.office_is_acting(&uk));
+    world.validate_governance().unwrap();
+    world.validate_offices().unwrap();
+}
+
+#[test]
 fn unstaffed_elective_government_convenes_without_fabricating_people() {
     use crate::formal_bootstrap::market_party::OrgId;
     use crate::org_core::Principal;

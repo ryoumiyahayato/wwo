@@ -179,6 +179,10 @@ pub(super) struct Carry {
     producers: producer_clearing::Positions,
     fiscal: BTreeMap<String, BTreeMap<i64, Fiscal>>,
     stores: BTreeMap<String, BTreeMap<String, i64>>,
+    // Paid ordnance by treasury, good and original market. Older national
+    // totals in stores have no recoverable warehouse and stay separate.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    armories: BTreeMap<String, BTreeMap<String, BTreeMap<String, i64>>>,
     // One founding stake per merchant, plus later paid-in contributions.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     partnerships: BTreeMap<String, (String, String, i64, i64)>,
@@ -407,6 +411,10 @@ impl Ledger {
 
     pub(crate) fn carried_stores(&self) -> BTreeMap<String, BTreeMap<String, i64>> {
         self.carry.as_ref().map(|c| c.stores.clone()).unwrap_or_default()
+    }
+
+    pub(crate) fn carried_armories(&self) -> BTreeMap<String, BTreeMap<String, BTreeMap<String, i64>>> {
+        self.carry.as_ref().map(|c| c.armories.clone()).unwrap_or_default()
     }
 
     pub(crate) fn carried_fiscal(&self, owner: &str, since: i64) -> Fiscal {
@@ -675,7 +683,7 @@ impl Ledger {
                 }
             }
             carry.reserve_cash.record(&r, &self.accounts)?;
-            carry.record_fiscal(&r, &self.accounts);
+            carry.record_fiscal(&r, &self.accounts)?;
             self.transaction_indexes.remove(&*r.id);
         }
         carry.cutoff = cutoff;
@@ -701,7 +709,7 @@ impl Ledger {
 }
 
 impl Carry {
-    fn record_fiscal(&mut self, r: &PostedReceipt, accounts: &BTreeMap<String, Account>) {
+    fn record_fiscal(&mut self, r: &PostedReceipt, accounts: &BTreeMap<String, Account>) -> io::Result<()> {
         for (id, incoming) in [(&*r.from, false), (&*r.to, true)] {
             let a = &accounts[id];
             if a.role != "public_treasury" {
@@ -725,12 +733,19 @@ impl Carry {
                     || &*r.kind == "bank_rescue";
                 if r.id.starts_with("public_stock:") {
                     let good = r.id.rsplit(':').next().unwrap();
-                    let Some(milli) = r.reference.split(':').nth(1).and_then(|v| v.parse::<i64>().ok()) else {
-                        continue;
+                    let mut fields = r.reference.splitn(4, ':');
+                    let milli = fields.nth(1).and_then(|v| v.parse::<i64>().ok())
+                        .filter(|n| (1..=MAX_AMOUNT).contains(n)).ok_or_else(|| invalid("invalid public stock purchase"))?;
+                    let center = fields.nth(1).filter(|v| v.starts_with("market:center:"));
+                    let balance = match (good, center) {
+                        ("small_arms" | "ammunition", Some(place)) => self.armories.entry(a.owner.clone())
+                            .or_default().entry(good.into()).or_default().entry(place.into()).or_default(),
+                        _ => self.stores.entry(a.owner.clone()).or_default().entry(good.into()).or_default(),
                     };
-                    *self.stores.entry(a.owner.clone()).or_default().entry(good.into()).or_default() += milli;
+                    *balance = balance.checked_add(milli).ok_or_else(|| invalid("public stock receipts overflow"))?;
                 }
             }
         }
+        Ok(())
     }
 }

@@ -698,11 +698,16 @@ impl InitialWorld {
         let place = self.current_place(person).filter(|&place| self.person_home(person) != Some(place) && self.can_reside_at(place))
             .ok_or_else(|| invalid("当前位置无法登记迁居。"))?.to_owned();
         let unit = self.residence_unit_at(&place).ok_or_else(|| invalid("地点没有正式人口归属。"))?.to_owned();
+        let previous = self.home_dominion(person).cloned();
         if self.population.unit_for_person(person) != Some(unit.as_str()) {
             self.population.move_person(person, &unit, self.clock.snapshot().total_minutes)?;
         }
         self.households.leave(person);
         self.homes.insert(person.to_owned(), place);
+        if let Some(id) = previous.filter(|id| !self.domiciled_elector(id, person)) {
+            self.release_departed_officers(id.as_str());
+            self.leave_organization_factions(id.as_str(), person);
+        }
         if person == self.player { self.travel.disable_commute(); }
         Ok(())
     }

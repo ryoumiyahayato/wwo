@@ -95,6 +95,51 @@ impl AllocationBook {
 mod tests {
     use super::*;
     #[test]
+    fn allocation_fraction_follows_worked_shifts_and_survives_reload() {
+        let mut b = AllocationBook::default();
+        b.entry("p", "consumables").player_target = Some(Satisfaction::Low);
+        let mut steel = 0;
+        for day in 1..=16 {
+            let people = Satisfaction::Low.scheduled(1, day) * 45;
+            let [s, m] = b.shop_lots("p", people);
+            steel += s;
+            assert_eq!((steel, m), (day / 16, 0));
+            if day == 9 { b = serde_json::from_value(serde_json::to_value(&b).unwrap()).unwrap(); }
+        }
+        // Parts and steel have separate fractions. A stopped line accrues none.
+        assert_eq!(b.shop_lots("p", 360), [2, 0]);
+        b.entry("p", "consumables").stopped = true;
+        assert_eq!(b.shop_lots("p", 960), [0, 0]);
+        b.entry("p", "consumables").stopped = false;
+        assert_eq!(b.shop_lots("p", 360), [2, 0]);
+        assert_eq!(b.shop_lots("p", 360), [2, 0]);
+        assert_eq!(b.shop_lots("p", 360), [3, 1]);
+    }
+
+    #[test]
+    fn allocation_resume_accepts_future_orders_without_a_synthetic_loan() -> io::Result<()> {
+        let data = crate::formal_bootstrap::WorldBootstrap::load()?;
+        let mut w = data.create("british_isles_1900")?;
+        let bank = w.private_credit().banks().next().unwrap().organization.clone();
+        let raw = bank.as_str();
+        let cash = w.ledger.cash_conservation();
+        let active = w.allocation_view(raw)?.active;
+        let key = "working_credit".to_owned();
+        w.apply_player_allocation(raw, AllocationChange::Target(key.clone(), Some(Satisfaction::Medium)))?;
+        w.apply_player_allocation(raw, AllocationChange::Stop(key.clone()))?;
+        let mut w = data.restore_native(serde_json::from_value(w.snapshot())?)?;
+        assert!(w.org_registry.allocation.stopped(raw,&key));
+        assert!(w.apply_player_allocation(raw, AllocationChange::Start(key.clone())).is_err());
+        w.apply_player_allocation(raw, AllocationChange::Resume(key.clone()))?;
+        assert!(!w.org_registry.allocation.stopped(raw,&key));
+        assert!(w.apply_player_allocation(raw, AllocationChange::Resume(key.clone())).is_err());
+        assert_eq!(w.org_registry.allocation.target(raw,&key), Satisfaction::Medium);
+        assert_eq!(w.allocation_view(raw)?.active, active);
+        assert_eq!(w.allocation_serial(raw,&key), None);
+        assert_eq!(w.ledger.cash_conservation(), cash);
+        Ok(())
+    }
+    #[test]
     fn allocation_shared_treasury_competes_after_statutory_limits() {
         let mut b=AllocationBook::default();
         let civic=[Claim::new("housing",90),Claim::new("services",30)];

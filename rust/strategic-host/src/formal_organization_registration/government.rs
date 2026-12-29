@@ -163,6 +163,14 @@ mod tests {
         let mut statuses = BTreeSet::new();
         let mut controllers = 0;
         let mut active = 0;
+        let traded_units: BTreeSet<_> = world.macro_economy.local.values().map(|n| n.unit.as_str()).collect();
+        let mut recipients = BTreeSet::new();
+        for unit in traded_units {
+            let shares = world.jurisdiction_shares(unit, None, true);
+            if shares.values().copied().sum::<i64>() > 0 {
+                recipients.extend(shares.into_keys().flatten().filter(|owner| world.tax_rates(owner).is_some()));
+            }
+        }
         for row in rows {
             assert!(anchors.insert(row.anchor));
             statuses.insert(row.status);
@@ -179,9 +187,18 @@ mod tests {
             let recognized = world.sources.polities().get(&row.polity)
                 .is_some_and(|p| matches!(p.relationship.as_str(), "independent_state" | "belligerent_state"));
             assert_eq!(world.political_organization(&row.organization).is_some(), recognized);
-            if !recognized { assert!(world.ledger.default_account(&row.organization).is_none()); }
+            if !recognized {
+                let account = world.ledger.default_account(&row.organization);
+                assert_eq!(account.is_some(), recipients.contains(&row.organization), "{}", row.organization);
+                assert!(!world.diplomatic_actor(&row.organization));
+                if let Some(treasury) = account {
+                    assert!(world.fiscal_subject(&row.organization).is_some());
+                    assert_eq!(treasury.account_id, format!("account:treasury:{}", row.organization));
+                }
+            }
         }
-        assert_eq!((active, controllers, statuses.len()), (148, 95, 8));
+        let indicated = source.units.iter().filter(|u| !u.controller_id.is_empty()).count();
+        assert_eq!((active, controllers, statuses.len()), (148, indicated, 8));
         let districts: BTreeSet<_> = world.district_resources.districts.values().map(|district| {
             let row = world.district_government_scaffold(district.id).unwrap();
             assert_eq!(row.polity, district.polity);
@@ -190,7 +207,7 @@ mod tests {
         assert_eq!(districts, anchors);
         assert_eq!(world.controlling_polities().len(), 53);
         assert_eq!(world.government_roster().count(), 55);
-        assert_eq!(world.industrial_plants().count(), super::super::OPENING_PLANT_COUNT);
+        super::super::opening_plant_accounts(&world);
     }
 
     #[test]

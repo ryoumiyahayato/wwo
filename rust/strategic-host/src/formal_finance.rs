@@ -26,6 +26,8 @@ pub mod retrofit_loan;
 pub mod personal_market;
 #[path = "formal_finance/auction.rs"]
 pub mod auction;
+#[path = "formal_finance/armories.rs"]
+pub(super) mod armories;
 #[path = "formal_finance/bankruptcy.rs"]
 mod bankruptcy;
 #[path = "formal_finance/institution_clearing.rs"]
@@ -171,9 +173,14 @@ struct ClosedPeace {
 pub(super) struct Finance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     currency: Option<banknotes::Book>,
-    // Physical balances rebuilt from paid government lots, like the debt index below.
+    // Net fiscal assets include older unlocated balances. Only verified
+    // warehouse stock may satisfy a military request.
     #[serde(skip)]
     pub(super) government_stores_milli: BTreeMap<String, BTreeMap<String, i64>>,
+    // None is a save predating issue records. Only its itemized bills can
+    // establish locations. An empty current book is still serialized.
+    #[serde(default)]
+    pub(super) treasury_armories: Option<armories::Armories>,
     #[serde(default)]
     pub(crate) private_credit: private_credit::PrivateCredit,
     #[serde(default)]
@@ -265,6 +272,7 @@ impl Default for Finance {
         Self {
             currency: None,
             government_stores_milli: BTreeMap::new(),
+            treasury_armories: Some(BTreeMap::new()),
             private_credit: Default::default(),
             auctions: Default::default(),
             weekly_shortages: None,
@@ -607,7 +615,7 @@ fn remember_closed_peace(closed: &mut BTreeMap<u64, ClosedPeace>, reference: Str
 
 impl Finance {
     pub(super) fn legacy_default() -> Self {
-        Self { peace_terms: None, domestic_tax: None, ..Self::default() }
+        Self { peace_terms: None, domestic_tax: None, treasury_armories: None, ..Self::default() }
     }
 
     pub(super) fn finalize_reserve_history(&mut self, ledger: &Ledger) -> io::Result<()> {
@@ -982,7 +990,7 @@ impl InitialWorld {
         self.validate_factory_insurance()?;
         self.validate_corridor_works(&book.works)?;
         self.validate_resource_development(&book.resource_works)?;
-        book.government_stores_milli = self.restore_government_stores()?;
+        self.restore_government_stores(&mut book)?;
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
             return Err(invalid("invalid weekly industrial credit observation"));
         }

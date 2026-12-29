@@ -28,6 +28,9 @@ pub mod chambers;
 pub mod parties;
 #[path = "formal_organization_registration/lifecycle.rs"]
 pub mod lifecycle;
+#[path = "formal_organization_registration/founding.rs"]
+mod founding;
+pub use founding::{AssociationApplication, AssociationForm};
 // A collective settlement must fit in one ordinary Ledger::batch_payment.
 const MAX_COLLECTIVE_PAYEES: usize = 512;
 #[path = "formal_organization_registration/territory.rs"]
@@ -210,14 +213,40 @@ impl InitialWorld {
         self.organization_members.military_reserves.iter().map(|(id, row)| (id.as_str(), row))
     }
 
-    fn reserve_office(&self, organization: &str, actor: &str) -> io::Result<&OpeningOffice> {
-        let org = self.organization(organization).ok_or_else(|| invalid("unknown reserve authority"))?;
-        org.historical_office.filter(|_| self.organization_role(org, actor) == Some(OrganizationRole::Officeholder))
-            .ok_or_else(|| invalid("military reserve requires a serving government officer"))
+    pub(super) fn reserve_authority(&self, organization: &str, actor: &str, parcel: &super::CityParcel) -> io::Result<&str> {
+        // The historical ID identifies the issuing government, not a permanent
+        // personal mandate. Delegation changes the signature, occupation does
+        // not transfer the allocation to the occupying government.
+        let office = self.organization(organization).and_then(|org| org.historical_office)
+            .ok_or_else(|| invalid("unknown reserve authority"))?;
+        let polity = self.sources.polities().get(office.polity).ok_or_else(|| invalid("unknown office polity"))?;
+        let issuer = self.organization_directory.governments.for_polity(&polity.runtime_id())
+            .ok_or_else(|| invalid("office has no registered government"))?;
+        if !self.government_signatory(issuer, actor) {
+            return Err(invalid("军用地须由登记政府的现任签署人办理"));
+        }
+        let district = self.military_reserve_district(&parcel.city_id)?;
+        let row = self.administration().get(district).filter(|row|
+            row.controlling_government_org_id.as_deref() == Some(issuer)
+                && !row.contested && row.occupation != crate::administrative::Occupation::Occupied)
+            .ok_or_else(|| invalid("登记政府未实控军用地或属地仍有争议"))?;
+        // One captured site need not change control of the whole district.
+        if !row.occupied_sites.is_empty() {
+            let points = super::enterprise_construction::allocated_reserve_points(
+                &self.enterprise_opening.city_models, &BTreeSet::from([parcel.city_id.as_str()]))?;
+            let cell = points.into_iter().find(|(key, _)| key == parcel)
+                .and_then(|(_, p)| crate::military_grid::MilitaryCell::at_with_topology(p, 5, self.military_grid_topology()))
+                .ok_or_else(|| invalid("无法核对军用地所在据点的控制权"))?;
+            if row.occupied_sites.iter().any(|(site, _)| *site == cell) {
+                return Err(invalid("军用地所在据点已被占领"));
+            }
+        }
+        Ok(issuer)
     }
 
     pub fn occupy_military_reserve(&mut self, id: &str, organization: &str, actor: &str, parcel: super::CityParcel) -> io::Result<()> {
-        let office = self.reserve_office(organization, actor)?;
+        self.ensure_no_incomplete_day()?;
+        self.reserve_authority(organization, actor, &parcel)?;
         let uses = &self.organization_members.military_reserves;
         if let Some(row) = uses.get(id) {
             return if row.parcel == parcel && row.organization == organization && row.actor == actor {
@@ -226,14 +255,6 @@ impl InitialWorld {
         }
         if !local_id(id) || id.len() > 240 || uses.values().any(|row| row.parcel == parcel && row.released.is_none()) {
             return Err(invalid("invalid allocation ID or military parcel already occupied"));
-        }
-        // Only the current controller of an identified opening city can allocate its reserve.
-        let polity = self.sources.polities().get(office.polity).ok_or_else(|| invalid("unknown office polity"))?;
-        let controller = self.organization_directory.governments.for_polity(&polity.runtime_id())
-            .ok_or_else(|| invalid("office has no registered government"))?;
-        let district = self.military_reserve_district(&parcel.city_id)?;
-        if self.administration().get(district).and_then(|row| row.controlling_government_org_id.as_deref()) != Some(controller) {
-            return Err(invalid("reserve city is outside the government's control"));
         }
         super::enterprise_construction::reserve_capacity(&self.enterprise_opening.city_models, &parcel, "reserved_military")?;
         let occupied_minute = self.clock().snapshot().total_minutes;
@@ -248,8 +269,9 @@ impl InitialWorld {
     }
 
     pub fn release_military_reserve(&mut self, id: &str, actor: &str) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
         let row = self.organization_members.military_reserves.get(id).ok_or_else(|| invalid("unknown military allocation"))?;
-        self.reserve_office(&row.organization, actor)?;
+        self.reserve_authority(&row.organization, actor, &row.parcel)?;
         if let Some((previous, _)) = &row.released {
             return if previous == actor { Ok(()) } else { Err(invalid("reserve was already released")) };
         }
@@ -842,7 +864,10 @@ impl InitialWorld {
             return self.serves_government(&org.id, person).then_some(OrganizationRole::Officeholder);
         }
         if let Some(equity) = self.enterprises.equity.get(&org.id) {
-            if equity.manager == person { return Some(OrganizationRole::Manager); }
+            if equity.manager == person && self.org_registry.reporting_row(&org.id)
+                .is_some_and(|row| self.org_registry.office_held_by(row.id(), person)) {
+                return Some(OrganizationRole::Manager);
+            }
             if self.corporate_estate_controller(&org.id).is_some_and(|parent| {
                 // Pass on operating authority, not the parent's fund balance,
                 // personal share ownership or a right to liquidate its assets.
@@ -1153,7 +1178,17 @@ impl InitialWorld {
 
 // Historical plants plus market plants seeded from the opening resource districts.
 #[cfg(test)]
-const OPENING_PLANT_COUNT: usize = 72 + 350;
+fn opening_plant_accounts(world: &InitialWorld) -> BTreeSet<String> {
+    let registered: BTreeSet<_> = world.ledger.cash_accounts()
+        .filter_map(|(id, _, _)| id.starts_with("account:market_opening_").then(|| id.to_owned()))
+        .collect();
+    let actual: BTreeSet<_> = world.industrial_plants().filter(|(plant, _)| plant.is_market_opening())
+        .map(|(plant, _)| plant.account()).collect();
+    assert!(!registered.is_empty());
+    assert!(actual == registered, "seeded plant sites and their settlement accounts differ");
+    assert_eq!(world.industrial_plants().count(), 66 + 6 + registered.len());
+    actual
+}
 
 #[cfg(test)]
 mod tests {
@@ -1257,7 +1292,7 @@ mod tests {
         assert_eq!(countries.values().sum::<usize>(), 159);
         assert!(countries.values().all(|n| *n >= 1));
         assert_eq!(world.industrial_plants().filter(|(plant, _)| !plant.is_market_opening()).count(), 66 + 6);
-        assert_eq!(world.industrial_plants().count(), OPENING_PLANT_COUNT);
+        let subscribed = opening_plant_accounts(&world);
         for (plant, batches) in world.industrial_plants() {
             assert_eq!(batches, 0);
             let org = world.organization(&plant.organization()).unwrap();
@@ -1309,7 +1344,7 @@ mod tests {
         let snapshot = world.snapshot();
         let restored = bootstrap.restore_native(serde_json::from_value(snapshot.clone()).unwrap()).unwrap();
         assert_eq!(restored.industrial_plants().filter(|(plant, _)| !plant.is_market_opening()).count(), 66 + 6);
-        assert_eq!(restored.industrial_plants().count(), OPENING_PLANT_COUNT);
+        assert!(opening_plant_accounts(&restored) == subscribed);
         assert!(snapshot == restored.snapshot());
     }
 

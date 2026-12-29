@@ -355,7 +355,7 @@ impl InitialWorld {
         }
         if policy.is_empty() { return policy; }
         for (place, &district) in &self.administrative_opening.places {
-            if let Some(owner) = self.supply_controller(district) {
+            if let Some(owner) = self.jurisdiction_controller(district) {
                 policy.owners.insert(place.clone(), vec![owner.into()]);
                 // A quoted route uses the operational node, including city aliases.
                 // Keep its actual controller instead of falling back to the whole country.

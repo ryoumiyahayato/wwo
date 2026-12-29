@@ -29,7 +29,46 @@ fn complete_eventually(world: &mut InitialWorld, actor: &str, order: CharacterAc
 fn assert_restore(bootstrap: &WorldBootstrap, world: &InitialWorld) -> InitialWorld {
     let saved = world.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
-    assert!(restored.snapshot() == saved, "native roundtrip changed world state");
+    let observed = restored.snapshot();
+    if observed != saved {
+        // Report the first changed field instead of dumping the entire world.
+        use serde_json::Value;
+        if let Some((a, b)) = saved["admin_state"].as_array().into_iter().flatten()
+            .zip(observed["admin_state"].as_array().into_iter().flatten())
+            .find(|(a,b)| a["state"]["unrest_bp"] != b["state"]["unrest_bp"]) {
+            let describe = |w: &InitialWorld, entry: &Value| {
+                let district = serde_json::from_value(entry["admin_id"].clone()).unwrap();
+                let center = entry["state"]["market_id"].as_str().unwrap_or_default();
+                let market = w.macro_economy.local.get(center).map(|m| m.unrest_bp()).unwrap_or_default();
+                let crisis = w.crisis_unrest_bp(district);
+                let expected = w.district_unrest_with_crises(district, market, crisis);
+                eprintln!("{} {center} saved {} market {market} crisis {crisis} derived {expected}",
+                    entry["region_id"], entry["state"]["unrest_bp"]);
+            };
+            describe(world, a);
+            describe(&restored, b);
+        }
+        let (mut a, mut b) = (&saved, &observed);
+        let mut path = String::new();
+        loop {
+            match (a, b) {
+                (Value::Object(x), Value::Object(y)) => {
+                    let key = x.keys().chain(y.keys()).find(|k| x.get(*k) != y.get(*k)).unwrap();
+                    path.push_str(&format!("/{key}"));
+                    if x.contains_key(key) != y.contains_key(key) { break; }
+                    (a, b) = (&x[key], &y[key]);
+                }
+                (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+                    let i = x.iter().zip(y).position(|(v, w)| v != w).unwrap();
+                    path.push_str(&format!("/{i}"));
+                    (a, b) = (&x[i], &y[i]);
+                }
+                (Value::Array(x), Value::Array(y)) => panic!("native reload {path} lengths {} / {}", x.len(), y.len()),
+                _ => panic!("native reload {path} changed {a} to {b}"),
+            }
+        }
+        panic!("native reload changed the presence of {path}");
+    }
     restored
 }
 

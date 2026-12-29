@@ -40,8 +40,9 @@ impl InitialWorld {
             || ceiling<=0 || self.armies.arms_contracts.len()>=LIMIT {return Ok(None)}
         if self.org_registry.allocation.stopped(buyer,good) || self.arms_inbound(buyer,good)>0
             || (!self.org_registry.allocation.pending(buyer,good) && self.allocation_room(buyer)==0) {return Ok(None)}
-        if self.org_registry.allocation.target(buyer,good).percent()<100
-            && quantity>self.public_store_target(buyer,"",good).saturating_sub(self.public_stores(buyer,good)) {
+        // The same four-week reserve and emergency establishment apply to
+        // signed imports and domestic orders. Never resize an existing contract.
+        if quantity>self.public_store_target(buyer,"",good).saturating_sub(self.public_stores(buyer,good)) {
             return Ok(None);
         }
         let Some(plant)=self.industrial_plants().map(|(p,_)|p).find(|p|p.firm()==firm

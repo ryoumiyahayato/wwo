@@ -66,8 +66,10 @@ impl Lot {
 pub(in crate::formal_bootstrap) struct ArsenalOffer {
     owner:String, unit:String, district:AdminId, firm:String, center:String, kind:Lot, produced:i64, opening:f64,
 }
-#[derive(Clone, Copy)]
-pub(super) struct Muster { modern:i64, old:i64, national:i64 }
+pub(super) struct Muster {
+    modern: i64, old: i64, national: i64,
+    treasury: Vec<(String, i64)>,
+}
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn available_local_arsenal(&self,owner:&str,good:&str)->i64 {
@@ -287,6 +289,30 @@ impl InitialWorld {
         i128::from(target)+i128::from(members)<=i128::from(have)
     }
 
+    pub(super) fn treasury_issue_authorized(&self, id: &str, good: &str) -> bool {
+        let a = &self.armies.units[id];
+        matches!(good, "small_arms" | "ammunition") && a.strength > 0 && a.destination.is_none()
+            && self.home_commands_army(a) && self.army_supplied_by_home(a) && self.military_counter_public(a)
+            && !self.military_refuses_orders(id) && !self.army_unavailable_for_land(id)
+            && !self.org_registry.allocation.stopped(id, good)
+    }
+
+    // Only plan here. Recruitment, the budget vote or a transport booking
+    // can still fail before the unit is entitled to take the goods.
+    pub(super) fn treasury_draw_plan(&self, owner: &str, district: AdminId, good: &str, mut need: i64)
+        -> Vec<(String, i64)>
+    {
+        let mut draws = Vec::new();
+        for (center, site, available) in self.treasury_arms(owner, good) {
+            if need <= 0 { break; }
+            if site != district { continue; }
+            let n = need.min(available);
+            draws.push((center.into(), n));
+            need -= n;
+        }
+        draws
+    }
+
     pub(super) fn reinforce_issue(&self,id:&str,d:AdminId,members:u64)->io::Result<Option<Muster>> {
         let a=&self.armies.units[id];
         if self.active_opponent(&a.government).is_none() {return Ok(None)}
@@ -294,7 +320,11 @@ impl InitialWorld {
         let have=a.ordnance.equipment_milli.get("small_arms").copied().unwrap_or(0);
         let need=(i128::from(target)+i128::from(members)-i128::from(have)).max(0);
         if i128::from(have)+need>i128::from(MAX_AMOUNT) {return Err(invalid("扩编超出军械库容量"))}
-        self.muster_issue(&a.government,d,need as u64)
+        let issue = self.muster_issue(&a.government,d,need as u64)?;
+        if issue.as_ref().is_some_and(|i| !i.treasury.is_empty()) && !self.treasury_issue_authorized(id, "small_arms") {
+            return Err(invalid("部队无权领取财政军械库的枪支"));
+        }
+        Ok(issue)
     }
 
     pub(super) fn muster_issue(&self,owner:&str,district:AdminId,members:u64) -> io::Result<Option<Muster>> {
@@ -306,11 +336,12 @@ impl InitialWorld {
         let store=self.armies.local_arsenals.get(owner).and_then(|s|s.get(&district)).copied().unwrap_or_default();
         let modern=store.rifles.min(n);
         let old=store.old.min(n-modern);
-        let national=n-modern-old;
+        let treasury = self.treasury_draw_plan(owner, district, "small_arms", n-modern-old);
+        let national=n-modern-old-treasury.iter().map(|(_,n)| *n).sum::<i64>();
         if national>0 && !(self.armies.depots.get(owner).and_then(|s|s.get("small_arms")).copied().unwrap_or(0)>=national
             && self.depot_service_station(owner).and_then(|s|self.administrative_opening.station_district(self.transport.network(),s))==Some(district))
         {return Err(invalid("当地军械库库存不足，暂缓扩编"))}
-        Ok(Some(Muster{modern,old,national}))
+        Ok(Some(Muster{modern,old,national,treasury}))
     }
     pub(super) fn issue_muster_stock(&mut self,owner:&str,district:AdminId,id:&str,issue:Muster) {
         if issue.modern+issue.old>0 {
@@ -321,8 +352,14 @@ impl InitialWorld {
         if issue.national>0 {
             *self.armies.depots.get_mut(owner).unwrap().get_mut("small_arms").unwrap()-=issue.national;
         }
+        let mut total = issue.modern + issue.old + issue.national;
+        for (center, n) in issue.treasury {
+            self.draw_treasury_arms(owner, "small_arms", &center, id, n,
+                crate::formal_bootstrap::finance::armories::Draw::Muster);
+            total += n;
+        }
         let army=self.armies.units.get_mut(id).unwrap();
-        *army.ordnance.equipment_milli.entry("small_arms".into()).or_default()+=issue.modern+issue.old+issue.national;
+        *army.ordnance.equipment_milli.entry("small_arms".into()).or_default()+=total;
         army.ordnance.pattern_issue.rifles+=issue.modern;
         army.ordnance.equipment_bp=army.equipment_coverage();
     }

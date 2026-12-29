@@ -8,7 +8,7 @@ impl InitialWorld {
         let row = self.meeting_body(id)?;
         let ordinary = row.charter().power;
         let basis = match measure {
-            Measure::Programme(_) => Power::Members,
+            Measure::Programme(_) | Measure::Position(..) => Power::Members,
             Measure::Revoke(number) => self.motion(id, *number)?.basis,
             Measure::Affiliation { action: AffiliationAction::Secede, .. } => Power::Members,
             Measure::Affiliation { action, .. } if action.is_intervention() => Power::Command,
@@ -16,7 +16,7 @@ impl InitialWorld {
                 if matches!(row.kind(), Kind::Enterprise | Kind::Bank)
                     && !self.constituency(id, Power::Capital).is_empty() => Power::Capital,
             Measure::Allocate(AllocationChange::Priority(..) | AllocationChange::Start(..)
-                | AllocationChange::Stop(..)) if row.kind() == Kind::MilitaryUnit => Power::Command,
+                | AllocationChange::Stop(..) | AllocationChange::Resume(..)) if row.kind() == Kind::MilitaryUnit => Power::Command,
             Measure::Appoint(_) if matches!(row.charter().succession, Succession::Election) => {
                 if ordinary == Power::Capital && !self.constituency(id, Power::Capital).is_empty() {
                     Power::Capital
@@ -71,6 +71,7 @@ impl InitialWorld {
         let raw = id.as_str();
         match measure {
             Measure::Programme(axis) => self.next_programme(id, *axis).map(|_| ()),
+            Measure::Position(axis, value) => self.check_position(raw, *axis, *value),
             Measure::OpenFund => {
                 if !self.organization(raw).is_some_and(|org| org.kind.accepts_members())
                     || self.organization_fund(raw).is_some() {
@@ -123,6 +124,10 @@ impl InitialWorld {
         match measure {
             Measure::OpenFund => self.create_organization_fund(raw)?,
             Measure::Programme(axis) => self.adopt_programme(id, *axis)?,
+            Measure::Position(axis, value) => {
+                self.civic_chapter_mut(raw).ok_or_else(|| invalid("分会登记已结束"))?
+                    .platform.program[*axis as usize] = *value;
+            }
             Measure::Appoint(person) => self.execute_appointment(id, person.clone())?,
             Measure::Allocate(change) => {
                 self.apply_allocation(raw, change.clone())?;
@@ -204,6 +209,14 @@ impl InitialWorld {
         if self.check_business(id, &Measure::OpenFund).is_ok() { choices.insert(0, Measure::OpenFund); }
         if self.civic_organization(id.as_str()).is_some() {
             choices.extend(IDEOLOGIES.map(Measure::Programme));
+        }
+        if let Some(chapter) = self.civic_chapter(id.as_str()) {
+            for axis in PolicyAxis::ALL {
+                let old = chapter.platform.program[axis as usize];
+                for new in [old.saturating_sub(250), old.saturating_add(250).min(10_000)] {
+                    if old != new { choices.push(Measure::Position(axis, new)); }
+                }
+            }
         }
         if !row.kind().is_government() {
             choices.extend([Power::Capital, Power::Members, Power::Command].map(Measure::Franchise));

@@ -205,6 +205,80 @@ fn generated_reserve_board_restores_and_invalidates_on_release() {
 }
 
 #[test]
+fn military_reserve_requires_the_issuing_governments_current_signature() {
+    use super::super::{enterprise_construction, CityParcel};
+    use crate::{administrative::AdminStateTable, org_core::{OfficeCommand, Percent, Principal}};
+    let mut b = opening();
+    let _plan = enterprise_construction::tests::london_plan(&mut b, "army-reserve-signatures");
+    let mut w = b.create_sovereign("british_isles_1900").unwrap();
+    let alias = "organization:historical_uk_government";
+    let actor = "person:historical_salisbury";
+    assert_eq!(w.player, actor);
+    let id = OrgId::new(CASES[0].1).unwrap();
+    let deputy = w.office_options(&id).into_iter().find_map(|option| match option {
+        OfficeCommand::Delegate(Principal::Person(p)) if w.serves_government(id.as_str(), &p) => Some(p),
+        _ => None,
+    }).unwrap();
+    let parcel = CityParcel { city_id: "reba:chandler:817".into(), parcel_id: [-108, -10] };
+    let district = w.military_reserve_district(&parcel.city_id).unwrap();
+    let reserve = "reserve_signature";
+    assert!(w.occupy_military_reserve(reserve, alias, &deputy, parcel.clone()).is_err());
+    w.occupy_military_reserve(reserve, alias, actor, parcel.clone()).unwrap();
+    w.recruit_army("army:foreign_parcel", CASES[1].1, CASES[1].0, 40, CASES[1].3).unwrap();
+    let branch = w.armies()["army:foreign_parcel"].organization.clone();
+
+    AdminStateTable::set_contested(&mut w.administrative_state, district, true);
+    assert!(w.release_military_reserve(reserve, actor).is_err());
+    AdminStateTable::set_contested(&mut w.administrative_state, district, false);
+    let point = enterprise_construction::allocated_reserve_points(
+        &w.enterprise_opening.city_models, &BTreeSet::from([parcel.city_id.as_str()]),
+    ).unwrap().into_iter().find(|(key, _)| key == &parcel).unwrap().1;
+    let cell = MilitaryCell::at_with_topology(point, 5, w.military_grid_topology()).unwrap();
+    let change = crate::administrative::BattleControlChange {
+        admin_id: district, objective: cell, at: w.clock().snapshot(),
+        previous_government_org_id: CASES[0].1.into(),
+        controlling_government_org_id: CASES[2].1.into(),
+    };
+    let neighbor = cell.same_band_neighbors().into_iter().flatten().next().unwrap();
+    assert_eq!(AdminStateTable::capture_site(&mut w.administrative_state, &change,
+        &BTreeSet::from([cell, neighbor])), Some(false));
+    assert!(w.grant_military_concession(reserve, &branch).is_err());
+    assert!(w.release_military_reserve(reserve, actor).is_err());
+    let outsider = w.government_cabinet(CASES[2].1).unwrap().leader.clone().unwrap();
+    w.player = outsider.clone();
+    assert!(w.player_commands_government(CASES[2].1));
+    for occupation in [Occupation::Occupied, Occupation::Unoccupied] {
+        std::sync::Arc::make_mut(&mut w.administrative_state).set_control(district, CASES[2].1, occupation);
+        assert!(w.release_military_reserve(reserve, actor).is_err());
+        assert!(w.release_military_reserve(reserve, &outsider).is_err());
+        assert!(w.grant_military_concession(reserve, &branch).is_err());
+    }
+    std::sync::Arc::make_mut(&mut w.administrative_state).set_control(district, CASES[0].1, Occupation::Unoccupied);
+    w.player = actor.into();
+    w.grant_military_concession(reserve, &branch).unwrap();
+    w.issue_office_command(&id, OfficeCommand::Delegate(Principal::Person(deputy.clone()))).unwrap();
+    assert!(w.serves_government(id.as_str(), actor));
+    assert!(w.release_military_reserve(reserve, actor).is_err());
+
+    let mut restored = resume(&b, &w, 2102);
+    assert!(restored.administration().concessions().any(|(_, lease)|
+        lease.reserve == reserve && lease.host == id.as_str() && lease.branch == branch));
+    for slot in 0..w.org_registry.live(&id).unwrap().factions().len() {
+        w.org_registry.set_discontent(&id, slot, Percent::new(100).unwrap()).unwrap();
+    }
+    assert_eq!(w.org_registry.office_control(&id), 0);
+    assert!(w.release_military_reserve(reserve, &deputy).is_err());
+
+    restored.release_military_reserve(reserve, &deputy).unwrap();
+    assert!(!restored.administration().concessions().any(|(_, lease)| lease.reserve == reserve));
+    restored.occupy_military_reserve("second_reserve", alias, &deputy, parcel).unwrap();
+    restored.issue_office_command(&id, OfficeCommand::Resume).unwrap();
+    assert!(restored.release_military_reserve("second_reserve", &deputy).is_err());
+    restored.release_military_reserve("second_reserve", actor).unwrap();
+    restored.validate_military_reserves().unwrap();
+}
+
+#[test]
 fn march_crosses_clipped_bands_and_date_line_one_cell_per_day() {
     for (start, end) in [([179.93, 2.], [-179.93, 2.]), ([5.93, 2.], [6.07, 2.])] {
         let goal = MilitaryCell::at(end, 5).unwrap();
@@ -237,6 +311,71 @@ fn march_crosses_clipped_bands_and_date_line_one_cell_per_day() {
         assert_eq!(army.destination, None);
         assert_eq!(army.cell, goal);
     }
+}
+
+#[test]
+fn canada_relief_requires_public_invasion_war_and_supplied_command() -> io::Result<()> {
+    use crate::org_core::{Amendment, Percent};
+    let mut w = WorldBootstrap::load()?.create("empire_of_japan")?;
+    let (london, uk, _, _) = CASES[0];
+    let (new_york, us, _, _) = CASES[2];
+    let guard = "army:canadian_relief";
+    let enemy = "army:canadian_incursion";
+    for owner in [uk, us] { wave5::settle_opening_fronts(&mut w, owner); }
+    w.recruit_army(guard, uk, london, 100, 5)?;
+    w.recruit_army(enemy, us, new_york, 100, 5)?;
+    w.refresh_administrative_markets();
+    let sites = w.army_sites()?;
+    // This local order test starts with both recruited formations already
+    // ashore. Use a real Canadian supply station and an adjacent dry cell.
+    let (origin, target) = w.administrative_opening.places.iter().find_map(|(place, &district)| {
+        if w.district_government_scaffold(district)?.organization != "organization:gov_dominion_of_canada"
+            || w.dominion_protector(district) != Some(uk) { return None; }
+        let cell = w.world_military_cell_at(w.place_coordinates(place)?, 5)?;
+        let start = w.land_march_point(cell).ok()??;
+        if w.administrative_opening.district_at(start)? != district { return None; }
+        let mut staged = w.armies()[guard].clone();
+        staged.cell = cell;
+        staged.point = start;
+        if !sites.army_supplied(&w, &staged) || sites.procurement_sources(&w, &staged).is_empty() {
+            return None;
+        }
+        let neighbor = cell.same_band_neighbors().into_iter().flatten().find(|&other| {
+            w.land_march_point(other).ok().flatten().is_some_and(|p|
+                w.administrative_opening.district_at(p) == Some(district)
+                    && w.land_march_connected(start, p).unwrap())
+        })?;
+        Some((cell, neighbor))
+    }).expect("accessible Canadian station and adjacent land");
+    w.stage_army_on_land(guard, origin);
+    w.stage_army_on_land(enemy, target);
+    let day = w.clock.current_day();
+    w.defend_dominions(day);
+    assert_eq!(w.armies()[guard].destination, None);
+    diplomacy(&mut w, "invasion", us, uk, DiplomaticAction::DeclareWar);
+    w.defend_dominions(day);
+    assert_eq!(w.armies()[guard].destination, None, "unissued rations");
+    wave5::fund(&mut w, uk, 10_000_000, "relief");
+    for (_, center, _) in sites.procurement_sources(&w, &w.armies()[guard]) {
+        for good in MILITARY_GOODS { w.macro_economy.set_test_local_inventory(&center, good, 1000.); }
+    }
+    w.procure_army_day(guard, &sites)?;
+    let cost = w.armies()[guard].ordnance.last_spending;
+    let attacking_org = w.armies()[enemy].organization.clone();
+    w.org_registry.amend(&attacking_org, Amendment::Openness(Percent::new(0)?))?;
+    w.defend_dominions(day);
+    assert_eq!(w.armies()[guard].destination, None, "no hidden counter");
+    w.org_registry.amend(&attacking_org, Amendment::Openness(Percent::new(100)?))?;
+    let guarding_org = w.armies()[guard].organization.clone();
+    w.org_registry.set_parent_control(&guarding_org, Percent::new(0)?)?;
+    w.defend_dominions(day);
+    assert_eq!(w.armies()[guard].destination, None, "no effective command");
+    w.org_registry.set_parent_control(&guarding_org, Percent::new(100)?)?;
+    w.settle_occupation_duties();
+    assert_eq!(w.armies()[guard].destination, Some(target));
+    assert_eq!(w.armies()[guard].cell, origin);
+    assert_eq!(w.armies()[guard].ordnance.last_spending, cost);
+    Ok(())
 }
 
 #[test]
@@ -752,6 +891,35 @@ mod ration_tests;
 
 #[path = "wave5_tests.rs"]
 mod wave5;
+
+#[test]
+fn allocation_engaged_army_uses_one_four_week_ammunition_reserve() {
+    let mut w = opening().create("empire_of_japan").unwrap();
+    let (place, owner, _, scale) = CASES[0];
+    let (other_place, enemy, _, other_scale) = CASES[1];
+    let id = "army:reserve";
+    wave5::settle_opening_fronts(&mut w, owner);
+    w.recruit_army(id, owner, place, 1000, scale).unwrap();
+    w.set_army_composition(owner, id,
+        ArmyComposition { infantry: 800, artillery: 200, ..Default::default() }).unwrap();
+    w.recruit_army("army:opponent", enemy, other_place, 100, other_scale).unwrap();
+    wave5::fund(&mut w, owner, 1_000_000, "reserve");
+    w.refresh_administrative_markets();
+    let center = w.stock_center(w.market_unit_at(place).unwrap(), place);
+    for good in MILITARY_GOODS { w.macro_economy.set_test_local_inventory(&center, good, 100.); }
+    let sites = w.army_sites().unwrap();
+    w.procure_army_day(id, &sites).unwrap();
+    diplomacy(&mut w, "reserve_war", owner, enemy, DiplomaticAction::DeclareWar);
+    w.mobilize_army(owner, id).unwrap();
+    let reserve = |w: &InitialWorld| w.public_store_target(owner, "", "ammunition");
+    let before = reserve(&w);
+    let cell = w.armies()[id].cell;
+    w.deploy_armies(id, Some("army:opponent"), cell, None).unwrap();
+    assert!(w.armies.engaged(id));
+    let four_weeks = w.armies()[id].daily_military_demand(true)["ammunition"] * 28;
+    assert!(before < four_weeks);
+    assert_eq!(reserve(&w), four_weeks);
+}
 
 #[test]
 fn military_market_procurement_and_demobilization_over_60_days() {

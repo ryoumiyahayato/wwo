@@ -332,7 +332,8 @@ impl InitialWorld {
         let key = network_key(id).ok_or_else(|| invalid("invalid organization"))?;
         let r = self.civic_registration(key).ok_or_else(|| invalid("invalid network"))?;
         let government = &self.government_scaffold(r.anchor).unwrap().organization;
-        if !eligible(r) || !self.serves_government(government, officer) {
+        self.ensure_no_incomplete_day()?;
+        if !eligible(r) || !self.government_signatory(government, officer) {
             return Err(invalid("missing authority or ineligible bloc"));
         }
         let mandate = grant.then(|| Mandate {
@@ -345,13 +346,9 @@ impl InitialWorld {
     }
 
     pub fn propose_civic_policy(&mut self, id: &str, actor: &str, program: Policy) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
         self.require_coordinator(id, actor)?;
-        let chapter = self.civic_chapter_mut(id).ok_or_else(|| invalid("unregistered civic platform"))?;
-        if chapter.state != CivicState::Active || program.iter().any(|&p| p > 10_000) {
-            return Err(invalid("inactive chapter or invalid proposal"));
-        }
-        chapter.platform.program = program;
-        Ok(())
+        self.refer_civic_position(id, actor, program)
     }
 
     pub fn hold_policy_session(
@@ -379,7 +376,7 @@ impl InitialWorld {
             self.organization_members.civic_registry.networks.values().filter(|n| n.registration.anchor == anchor)
         {
             for (id, chapter) in &net.live {
-                if chapter.state != CivicState::Active || self.civic_leader(id).is_none() {
+                if chapter.state != CivicState::Active || chapter.members.is_empty() {
                     continue;
                 }
                 blocs.insert(

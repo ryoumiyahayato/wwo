@@ -155,6 +155,55 @@ impl InitialWorld {
     }
 
     pub(super) fn supply_from_military_depot(&mut self, id: &str, good: &str, limit: i64) -> io::Result<(i64, i64)> {
+        self.issue_from_depots(id, good, limit, true)
+    }
+
+    fn issue_from_depots(&mut self, id: &str, good: &str, limit: i64, allow_local: bool) -> io::Result<(i64, i64)> {
+        use crate::formal_bootstrap::finance::armories::Draw;
+        if limit <= 0 { return Ok((0, 0)); }
+        let army = &self.armies.units[id];
+        let Some(district) = self.deployed_district(army) else { return Ok((0, 0)); };
+        let owner = army.government.clone();
+        let point = army.point;
+        let eligible = self.treasury_issue_authorized(id, good)
+            && self.supply_controller(district) == Some(owner.as_str())
+            && self.administration().get(district).is_some_and(|r|
+                r.controlling_government_org_id.as_deref() == Some(owner.as_str())
+                && r.occupation == crate::administrative::Occupation::Unoccupied);
+        let draws = if eligible { self.treasury_draw_plan(&owner, district, good, limit) } else { Vec::new() };
+        let local = draws.iter().map(|(_, n)| *n).sum::<i64>();
+        let left = limit - local;
+        let (national, mut dispatched) = self.issue_from_national_depot(id, good, left, allow_local)?;
+        if eligible && left > 0 && national == 0 && dispatched == 0 {
+            let remote = self.treasury_arms(&owner, good).filter(|(_, site, _)| *site != district)
+                .filter_map(|(center, site, n)| {
+                    let source = center.strip_prefix("market:center:")?;
+                    let network = self.transport.network();
+                    let from = network.routing_node(source)?;
+                    if self.administrative_opening.station_district(network, from) != Some(site) { return None; }
+                    Some((center.to_owned(), from.to_owned(), n.min(left)))
+                }).collect::<Vec<_>>();
+            if !remote.is_empty() {
+                if let Some(to) = self.controlled_logistics_station(&owner, district, point).map(str::to_owned) {
+                    for (center, from, n) in remote {
+                        dispatched = self.dispatch_depot_freight(&owner, id, &from, &to, good, n)?;
+                        if dispatched > 0 {
+                            self.draw_treasury_arms(&owner, good, &center, id, dispatched, Draw::Dispatch);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        // Prepositioning accounts for nearby stock but must not withdraw it.
+        if !allow_local { return Ok((0, dispatched)); }
+        for (center, n) in draws {
+            self.draw_treasury_arms(&owner, good, &center, id, n, Draw::Supply);
+        }
+        Ok((local + national, dispatched))
+    }
+
+    fn issue_from_national_depot(&mut self, id: &str, good: &str, limit: i64, allow_local: bool) -> io::Result<(i64, i64)> {
         let army = &self.armies.units[id];
         if !self.army_supplied_by_home(army) || !self.military_counter_public(army) || army.destination.is_some() {
             return Ok((0, 0));
@@ -168,6 +217,7 @@ impl InitialWorld {
         let Some(to) = self.controlled_logistics_station(&owner, district, army.point).map(str::to_owned)
             else { return Ok((0, 0)); };
         let local = self.administrative_opening.station_district(self.transport.network(), &from) == Some(district);
+        if local && !allow_local { return Ok((n, 0)); }
         let dispatched = if local { 0 } else {
             self.dispatch_depot_freight(&owner, id, &from, &to, good, n)?
         };
@@ -186,10 +236,7 @@ impl InitialWorld {
     /// Local depot stock is still issued by the ordinary daily procurement step.
     pub(in crate::formal_bootstrap) fn preposition_depot_equipment(&mut self, id: &str) -> io::Result<()> {
         let Some(a) = self.armies.units.get(id) else { return Ok(()); };
-        let Some(district) = self.deployed_district(a) else { return Ok(()); };
-        let Some(station) = self.depot_service_station(&a.government) else { return Ok(()); };
-        if self.administrative_opening.station_district(self.transport.network(), station)
-                .is_none_or(|origin| origin == district)
+        if self.deployed_district(a).is_none()
             || self.army_unavailable_for_land(id) || !self.military_counter_public(a) || !self.army_supplied_by_home(a)
             || a.destination.is_some() || self.armies.engaged(id)
         { return Ok(()); }
@@ -202,7 +249,7 @@ impl InitialWorld {
             (required > held).then(|| (good, required - held))
         }).collect();
         for (good, n) in missing {
-            let (_, dispatched) = self.supply_from_military_depot(id, &good, n)?;
+            let (_, dispatched) = self.issue_from_depots(id, &good, n, false)?;
             // Leave the rest of the daily treasury budget to ordinary procurement.
             if dispatched > 0 { break; }
         }
@@ -337,6 +384,9 @@ impl InitialWorld {
             if !(0..=n).contains(&delivered) || outstanding<0 {
                 return Err(invalid("invalid army freight delivery"));
             }
+            if outstanding > 0 && delivered < n {
+                self.resume_depot_freight(id, good, n - delivered)?;
+            }
             if delivered > 0 { allocated.insert(good.clone(), delivered); }
             // Do not instantly replace an allocated shipment on a long or
             // interrupted route by purchasing the very same order again.
@@ -374,7 +424,7 @@ impl InitialWorld {
                 let Some(price) = self.army_supply_price(id, &source, &center, good) else { continue };
                 // Invert the same ceiling invoice used by the seller. The displayed
                 // price alone can overdraw a tight treasury by a centime.
-                let ticks = stock.price_ticks_at(price);
+                let ticks = stock.ask_ticks_at(price);
                 let bill = (left.min(available) as u128 * ticks as u128)
                     .div_ceil(1000 * PRICE_SCALE as u128);
                 *priced.entry(good.clone()).or_default() += left.min(available);

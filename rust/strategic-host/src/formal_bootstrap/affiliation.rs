@@ -67,6 +67,28 @@ impl InitialWorld {
             AffiliationBasis::HomeRule | AffiliationBasis::Dependency))
     }
 
+    /// A hostile occupation can interrupt local supply without ceding the
+    /// district. Relief still requires a live protector and direct mandate.
+    pub(super) fn dominion_protector(&self, district: crate::administrative::AdminId) -> Option<&str> {
+        let subject = self.district_government_scaffold(district)?;
+        if subject.status != GovernmentStatus::Dominion { return None; }
+        let (_, parent) = self.fiscal_subject(&subject.organization)?;
+        let mandate = self.fiscal_affiliation(subject, parent)?;
+        let owner = parent.organization.as_str();
+        let authority = self.org_registry.reporting_row(owner)?.id();
+        if mandate.terms.basis != AffiliationBasis::HomeRule || !mandate.obligations.protection
+            || mandate.control.get() == 0 || !self.diplomatic_actor(owner)
+            || !self.organization_operating(owner) || !self.organization_operating(&subject.organization)
+            || self.org_registry.office_registered(authority) && self.org_registry.office_control(authority) == 0
+        { return None; }
+        let state = self.administration().get(district)?;
+        if state.legal_polity_id != self.administrative_opening.initial.get(district)?.legal_polity_id
+            || state.controlling_government_org_id.as_deref().is_some_and(|g|
+                g != owner && g != subject.organization && !self.naval_war(owner, g))
+        { return None; }
+        Some(owner)
+    }
+
     pub(super) fn validate_affiliations(&self) -> io::Result<()> {
         self.org_registry.validate_affiliation_rows(self.clock.current_day())?;
         for subject in self.government_scaffolds() {
@@ -128,14 +150,16 @@ impl InitialWorld {
             self.org_registry.set_parent_control(&id, Percent::default())?;
             self.org_registry.withdraw_superior_office(&id, day);
         }
-        // A member firm can hold a chamber office independently of any
-        // reporting line. Revoke its mandate in the same filing settlement,
+        // Chamber members and controlling shareholders can hold office
+        // without a reporting line. Revoke it in the same filing settlement,
         // before a save or a further instruction can use the suspended firm.
         let chambers: Vec<_> = self.org_registry.offices.0.iter().filter_map(|(id, office)| {
             let affected = office.incumbent.iter().chain(&office.acting).chain(&office.designated)
                 .any(|holder| matches!(holder, crate::org_core::Principal::Organization(firm)
                     if estates.contains(firm.as_str())));
-            (affected && self.chamber(id.as_str()).is_some()).then(|| id.clone())
+            (affected && (self.chamber(id.as_str()).is_some()
+                || self.org_registry.live(id).is_ok_and(|row| row.kind() == Kind::Enterprise
+                    && row.charter().power == Power::Capital))).then(|| id.clone())
         }).collect();
         for id in chambers {
             self.release_departed_officers(id.as_str());
@@ -493,7 +517,7 @@ impl InitialWorld {
                 .into_iter().filter_map(|(yes, text)| yes.then_some(text)).collect::<Vec<_>>().join("、");
             lines.push(format!("义务 {} · {}", show(duties),
                 if a.terms.voluntary_exit { "允许自主退出" } else { "须解除或强行脱离" }));
-            if let Some(day) = a.intervention_day { lines.push(format!("上次干预 第 {day} 日")); }
+            if let Some(day) = a.intervention_day { lines.push(format!("上次干预  {}", super::council::meeting_date(day))); }
         } else if let Some(why) = row.ended_affiliation() {
             lines.push(format!("无直属上级 · 已{}", why.label()));
         } else { lines.push("无直属上级".to_owned()); }

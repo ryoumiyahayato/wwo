@@ -303,6 +303,60 @@ impl InitialWorld {
         for (owner,unit,headcount) in requests {
             let _ = self.reinforce_army(&owner, &unit, headcount);
         }
+        self.defend_dominions(day);
+    }
+
+    // Home rule carries no peacetime garrison quota. A public enemy formation
+    // actually on the ground can prompt a march, never a survey of hidden
+    // orders, a declaration of war or an automatic overseas transfer.
+    pub(super) fn defend_dominions(&mut self, day: i64) {
+        let mut belligerents = BTreeMap::new();
+        let mut threats = BTreeMap::new();
+        for (id, enemy) in &self.armies.units {
+            if enemy.strength == 0 || !*belligerents.entry(enemy.government.as_str())
+                .or_insert_with(|| self.declared_opponent(&enemy.government).is_some())
+                || self.army_unavailable_for_land(id) || !self.military_counter_public(enemy)
+                || !self.home_commands_army(enemy) { continue; }
+            let Some(d) = self.deployed_district(enemy) else { continue };
+            let Some(owner) = self.dominion_protector(d) else { continue };
+            if self.at_war(owner, &enemy.government) && !self.player_directs(owner) {
+                threats.entry(d).or_insert_with(|| (owner.to_owned(), enemy.cell, enemy.point));
+            }
+        }
+        let mut committed = BTreeSet::new();
+        for (district, (owner, target, point)) in threats {
+            if committed.contains(&owner) { continue; }
+            let mut available = Vec::new();
+            let mut covered = false;
+            for (id, army) in &self.armies.units {
+                if army.government != owner || army.strength == 0 || self.army_unavailable_for_land(id)
+                    || !self.home_commands_army(army) { continue; }
+                if same_space(army.cell, target) || army.destination.is_some_and(|goal|
+                    same_space(goal, target) || goal.interior_point()
+                        .and_then(|p| self.administrative_opening.district_at(p)) == Some(district))
+                {
+                    covered = true;
+                    break;
+                }
+                if army.destination.is_some() || self.armies.pending.contains(id)
+                    || army.supply != ArmySupply::Connected || !self.army_supplied_by_home(army)
+                    || army.ordnance.last_day != Some(day) || army.ordnance.ammunition_bp == 0
+                    || !army.ordnance.rations.as_ref().is_some_and(|r| r.shortfall_milli() == 0)
+                    || !self.can_order_army_march(&owner, id) || self.player_commands_army(id)
+                { continue; }
+                available.push((ground_distance_metres(army.point, point) as u64, id.clone()));
+            }
+            if covered { continue; }
+            available.sort_unstable();
+            for (_, id) in available {
+                // The domain checks land continuity and concession access
+                // before setting a destination. No daily issue is repeated.
+                if self.order_army_march(&owner, &id, target).is_ok() {
+                    committed.insert(owner);
+                    break;
+                }
+            }
+        }
     }
 
     pub(super) fn occupation_service_shortfall(&self, district: AdminId) -> u16 {

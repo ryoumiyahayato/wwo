@@ -322,13 +322,14 @@ impl InitialWorld {
                         action: DistrictAction::GrainRelief { good, quantity_milli },
                     })?;
                 } else if unsettled && !flexible && matches!(dominant, Some(0 | 4)) {
+                    let available = self.ledger.default_account(owner).map_or(0, |a| a.available);
                     let army = self
                         .armies()
                         .iter()
                         .find(|(k, a)| {
                             a.government == owner
+                                && available >= 14 * a.strength.min(500) as i64
                                 && self.can_police(owner, id, k)
-                                && cash >= 14 * a.strength.min(500) as i64
                         })
                         .map(|(k, _)| k.clone());
                     if let Some(army) = army {

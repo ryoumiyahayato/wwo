@@ -327,6 +327,24 @@ impl Ledger {
         Ok(())
     }
 
+    pub(crate) fn retire_legacy_site_permit(
+        &mut self, firm:&str, operator:&str, old:&str, sold:i64, today:i64,
+    ) -> io::Result<()> {
+        let Some(wallet)=self.factory.0.get(old) else {return Ok(())};
+        let Some(row)=wallet.sites.get(firm) else {return Ok(())};
+        if row.operator!=operator || self.accounts[old].owner!=firm
+            || wallet.day>today || row.since<=sold {
+            return Err(invalid("legacy factory permit does not match the acquisition"));
+        }
+        // Reservations were matched exactly in restore_factory_book. Return
+        // any unspent grant in place, never credit the new operator for it.
+        if row.grant>0 {self.release_checked(&key(wallet.day,old,firm),row.grant)?;}
+        let wallet=self.factory.0.get_mut(old).unwrap();
+        wallet.sites.remove(firm);
+        if wallet.sites.is_empty() {self.factory.0.remove(old);}
+        Ok(())
+    }
+
     pub(crate) fn validate_factory_sites(
         &self, day: i64, sites: &BTreeMap<String, (String, String)>,
     ) -> io::Result<()> {
@@ -427,6 +445,25 @@ mod tests {
         let other = Ledger::restore(&snapshot, true).unwrap();
         assert_eq!(other.snapshot(), snapshot);
         other
+    }
+
+    #[test]
+    fn legacy_runtime_permit_releases_only_the_original_wallet() {
+        let mut l=fixture(100);
+        let operator="organization:runtime";
+        let day=l.open_factory_day(1,vec![(COMPANY.into(),operator.into(),COMPANY.into())],|_|0).unwrap();
+        l.plan_factory_week(day,&BTreeMap::new(),&BTreeMap::from([(COMPANY.to_owned(),75)])).unwrap();
+        let mut l=reload(&l);
+        let roster=BTreeMap::from([(COMPANY.to_owned(),(operator.to_owned(),"firm:other".to_owned()))]);
+        assert!(l.validate_factory_sites(1,&roster).is_err());
+        assert!(l.retire_legacy_site_permit(COMPANY,operator,PAYER,1,1).is_err());
+        assert!(l.retire_legacy_site_permit(COMPANY,"wrong",PAYER,0,1).is_err());
+        assert_eq!(l.default_account(COMPANY).unwrap().reserved,75);
+        l.retire_legacy_site_permit(COMPANY,operator,PAYER,0,1).unwrap();
+        l.validate_factory_sites(1,&roster).unwrap();
+        let l=reload(&l);
+        assert_eq!(l.default_account(COMPANY).unwrap().available,100);
+        assert_eq!(l.default_account("firm:other").unwrap().cash,100);
     }
 
     #[test]

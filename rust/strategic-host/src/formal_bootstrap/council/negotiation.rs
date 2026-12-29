@@ -172,7 +172,7 @@ impl InitialWorld {
             Request::Representation => {
                 self.chamber_mut(id).participation.entry(actor.clone()).or_default().representative_until =
                     now + REPRESENTATION_DAYS;
-                format!("获得代表权，至第 {} 日", now + REPRESENTATION_DAYS)
+                format!("获得代表权，至 {} 届满", super::meeting_date(now + REPRESENTATION_DAYS))
             }
             Request::Sponsorship(measure) => {
                 let number = self.commit_motion(id, terms.faction, measure, docket.expect("validated sponsorship"));

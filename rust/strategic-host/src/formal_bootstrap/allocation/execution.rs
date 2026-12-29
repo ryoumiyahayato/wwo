@@ -67,12 +67,17 @@ impl InitialWorld {
             return Err(invalid("追加运费只能按原货批报价核定，不能拆付"));
         }
         if project.external.is_some() {
+            if project.key.starts_with("security:") {return Err(invalid("治安派遣已预付，七日勤务期内保留原合同。"));}
             if project.key.starts_with("corridor:") {return Err(invalid("已签工程须依原合同履约，预付工料和冻结工资不变"));}
             if project.key.starts_with("municipality:") {
                 return if matches!(change,AllocationChange::Stop(_)) {Ok(())}
                     else {Err(invalid("本期工程已签约。后续经费由公共服务目标和章程控制"))};
             }
             if matches!(change, AllocationChange::Stop(_)) && project.key.starts_with("construction:") {
+                return Ok(());
+            }
+            if row.kind() == Kind::MilitaryUnit && matches!(change, AllocationChange::Stop(_))
+                && self.can_release_depot_assignment(org, &project.key) {
                 return Ok(());
             }
             if !matches!(change, AllocationChange::Priority(..) | AllocationChange::Share(..) | AllocationChange::Target(..))
@@ -93,6 +98,8 @@ impl InitialWorld {
                 Ok(())
             }
             AllocationChange::Stop(item) if book.stopped(org,item) => Err(invalid("项目已终止")),
+            AllocationChange::Resume(item) if !book.stopped(org,item)
+                || item.starts_with("reship:") => Err(invalid("没有可恢复的日常业务")),
             AllocationChange::Stop(item) if book.current(org,item).is_some_and(|r|r.phase.active() && r.lot.is_some())
                 =>Err(invalid("已付货批须按原运单完成清算")),
             _ => Ok(())
@@ -111,6 +118,7 @@ impl InitialWorld {
         self.check_allocation(org,&change)?;
         if let AllocationChange::Stop(id) = &change {
             if id.starts_with("municipality:") {return self.terminate_municipal_works(org,id);}
+            if self.armies().contains_key(org) { self.release_depot_assignment(org, id); }
             if id.starts_with("construction:") {
                 let phase = self.construction_records().find(|r| &r.project.id == id)
                     .ok_or_else(|| invalid("建设合同已结束"))?.phase();
@@ -129,6 +137,9 @@ impl InitialWorld {
             AllocationChange::Start(item) => {
                 book.start(org,item,self.clock.current_day());
             }
+            // Reopening a channel must not book a slot, reuse a terminated
+            // project's number, reset the player's cap or fabricate a demand.
+            AllocationChange::Resume(item) => book.entry(org,&item).stopped = false,
             AllocationChange::Stop(item) => {
                 let policy = book.entry(org,&item);
                 policy.stopped = true;
@@ -309,6 +320,8 @@ impl InitialWorld {
                     || super::super::army::MILITARY_GOODS.contains(&key.as_str())
                     || key.strip_prefix("trade:").is_some_and(|g|self.macro_economy.commodity_info(g).is_some());
                 if !recognized || p.share == Some(0)
+                    || p.shift_fraction.is_some_and(|fractions| key != "consumables"
+                        || fractions.iter().any(|f| *f >= 100 || *f % 25 != 0))
                     || p.printed.is_some_and(|s| !matches!(key.as_str(),"office"|"activity")
                         || !s.valid(day,self.paper_pack(),printed.remove(&(id.as_str(),key.as_str())).unwrap_or(0)))
                     || p.served_on.is_some_and(|d| !(0..=day).contains(&d) || p.last.as_ref().is_none_or(|o| o.day<d))

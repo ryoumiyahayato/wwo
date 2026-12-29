@@ -127,10 +127,30 @@ impl Organizations {
     /// Effective cooperation from the constituency, in percent. This is a
     /// capacity limit, not an additional vote or a second ratification.
     pub fn office_control(&self, id: &OrgId) -> u8 {
-        let Ok(row) = self.live(id) else { return 0 };
+        let mut current = id;
+        let mut cap = 100;
+        let mut seen = std::collections::BTreeSet::new();
+        loop {
+            let Ok(row) = self.live(current) else { return 0 };
+            let Some(office) = self.offices.0.get(current) else { return 0 };
+            let Some(holder) = office.effective() else { return 0 };
+            if !seen.is_empty() && (row.status() != Status::Active || office.acting.is_some()) {
+                return 0;
+            }
+            cap = cap.min(Self::local_office_control(row, office, holder));
+            // Only an independent business actually entrusted to its
+            // shareholder follows this chain. An empty signature suspends
+            // its authority without cancelling the company's share title.
+            if cap == 0 || row.kind() != Kind::Enterprise || row.parent().is_some()
+                || row.charter().power != Power::Capital { return cap; }
+            let Principal::Organization(owner) = holder else { return cap };
+            if !seen.insert(current) { return 0; }
+            current = owner;
+        }
+    }
+
+    fn local_office_control(row: &Org, office: &Office, holder: &Principal) -> u8 {
         if row.paralyzed.is_some() { return 0; }
-        let Some(office) = self.office(id) else { return 0 };
-        let Some(holder) = office.effective() else { return 0 };
         let backing = match holder {
             Principal::Faction(slot) => Some(*slot),
             Principal::Person(person) => row.factions.iter().enumerate().find_map(|(slot, _)|
@@ -239,6 +259,27 @@ mod tests {
         assert_eq!(election_winner(ballots, Some(&b)), Some(b.clone()));
         assert_eq!(election_winner([(a.clone(), 40), (b.clone(), 41)], Some(&a)), Some(b));
         assert_eq!(election_winner([(a, 0)], None), None);
+    }
+
+    #[test]
+    fn independent_corporate_signature_caps_control_and_rejects_a_mandate_cycle() {
+        let mut orgs = Organizations::default();
+        let a = OrgId::new("organization:issuer").unwrap();
+        let b = OrgId::new("organization:subscriber").unwrap();
+        for key in [&a, &b] {
+            orgs.insert(Org::new(Holdings::Organization(key.clone()), Kind::Enterprise,
+                Charter { power: Power::Capital, succession: Succession::Appointment,
+                    distribution: Distribution::Dividends, openness: Percent(100) },
+                opening_factions()).unwrap(), None).unwrap();
+        }
+        orgs.offices.0.insert(a.clone(), Office::initial(Some(Principal::Organization(b.clone())), 0));
+        assert_eq!(orgs.office_control(&a), 0);
+        orgs.offices.0.insert(b.clone(), Office::initial(Some(Principal::Faction(0)), 0));
+        orgs.set_discontent(&b, 1, Percent(100)).unwrap();
+        assert_eq!(orgs.office_control(&a), 50);
+        orgs.offices.0.get_mut(&b).unwrap().install(Principal::Organization(a.clone()), 1);
+        assert_eq!(orgs.office_control(&a), 0);
+        assert_eq!(orgs.office_control(&b), 0);
     }
 
     #[test]

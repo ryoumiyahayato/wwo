@@ -97,7 +97,7 @@ impl InitialWorld {
                         if let Some(incoming) = &remaining.leader {
                             let known = self.identities.contains_key(incoming)
                                 && self.population.death_minute(incoming).is_none_or(|death| death >= record.minute);
-                            let descendant = clauses.head == HeadOfState::Hereditary && gov.records[..index]
+                            let descendant = clauses.hereditary_executive() && gov.records[..index]
                                 .iter().rev().filter_map(|record| match &record.action {
                                     GovernmentAction::Vacated { deceased, .. } => Some(deceased),
                                     _ => None,
@@ -223,7 +223,7 @@ impl InitialWorld {
         match &motion.proposal {
             GovernmentProposal::Amend(article) if clauses.amended(*article) != clauses => Ok(()),
             GovernmentProposal::Transfer { path, incoming } if motion.collective() && clauses.permits_transfer(*path)
-                && clauses.head != HeadOfState::Hereditary && incoming == &Cabinet::default() => Ok(()),
+                && !clauses.hereditary_executive() && incoming == &Cabinet::default() => Ok(()),
             GovernmentProposal::Transfer { path, incoming } if !motion.collective() && clauses.permits_transfer(*path) && incoming.valid()
                 && incoming.leader.is_some() && (incoming != cabinet || *path == PowerTransfer::Election)
                 && incoming.members().all(existed) => Ok(()),

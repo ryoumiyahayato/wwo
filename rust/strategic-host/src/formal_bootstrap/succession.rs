@@ -35,7 +35,10 @@ impl InitialWorld {
             };
         }
         if let Some(eq) = self.enterprise_equity(id) {
-            return Some(&eq.manager);
+            return (eq.shares.get(&eq.manager).copied().unwrap_or(0) > 5_000
+                && row.charter().power == Power::Capital
+                && row.charter().succession == Succession::Appointment
+                && !row.can_direct(SuperiorRight::Personnel)).then_some(eq.manager.as_str());
         }
         if let Some(person) = self.registered_civic_leader(id) { return Some(person); }
         let org = self.organization(id)?;
@@ -63,7 +66,8 @@ impl InitialWorld {
             }
         }
         let person = self.recorded_officer(row)
-            .filter(|p| self.population.unit_for_person(p).is_some());
+            .filter(|p| self.population.unit_for_person(p).is_some())
+            .filter(|p| row.kind() != Kind::Enterprise || self.person_age_years(p).is_ok_and(|age| age >= 18));
         let principal = person.map(|p| Principal::Person(p.into())).or_else(|| {
             // An empty constitutional cabinet has no fictitious head. The
             // surviving administration can act while a transfer is pending.
@@ -113,18 +117,42 @@ impl InitialWorld {
                 .then(|| (key.clone(), gov.clauses()))
         }).collect::<Vec<_>>();
         for (key, clauses) in founded { self.sync_ratified_organization_charter(&key, clauses)?; }
+        // Older books could turn an estate payment directly into an
+        // appointment. Preserve the shares and the original vacancy.
+        let mut invalid_titles = Vec::new();
         let additions: Vec<_> = self.org_registry.iter()
-            .filter(|row| !self.org_registry.office_registered(row.id()) && self.office_active(row))
+            .filter(|row| {
+                if let Some(seat) = self.org_registry.offices.0.get(row.id()) {
+                    if row.kind() == Kind::Enterprise && !seat.overridden
+                        && matches!((&seat.predecessor, &seat.incumbent),
+                            (Some(Principal::Person(old)), Some(Principal::Person(heir)))
+                            if self.population.known_dead(old) && self.estate_owner(old) == heir.as_str()
+                                && self.person_age_years(heir).is_ok_and(|age| age < 18)) {
+                        invalid_titles.push(row.id().clone());
+                    }
+                    return false;
+                }
+                self.office_active(row)
+            })
             .map(|row| (row.id().clone(), self.origin_office(row)))
             .collect();
         self.org_registry.offices.0.extend(additions);
+        for id in invalid_titles {
+            let seat = self.org_registry.offices.0.get_mut(&id).unwrap();
+            seat.incumbent = None;
+            seat.overridden = true;
+            self.sync_referral_authority(id.as_str());
+        }
         Ok(())
     }
 
     pub(super) fn record_existing_officer(&mut self, organization: &str, person: &str) {
         let Ok(id) = OrgId::new(organization) else { return };
         let Ok(row) = self.org_registry.live(&id) else { return };
-        if !self.office_active(row) || self.population.unit_for_person(person).is_none() { return; }
+        if !self.office_active(row) || self.population.unit_for_person(person).is_none()
+            || row.kind() == Kind::Enterprise && !self.person_age_years(person).is_ok_and(|age| age >= 18) {
+            return;
+        }
         let day = self.clock.current_day();
         let office = self.org_registry.offices.0.entry(id).or_insert_with(|| Office::initial(None, day));
         office.install(Principal::Person(person.to_owned()), day);
@@ -162,14 +190,24 @@ impl InitialWorld {
     /// elective and designated offices never follow a private estate.
     pub(super) fn vest_operating_appointments(&mut self, previous: &str) {
         let recipient = self.estate_owner(previous);
-        if self.population.unit_for_person(recipient).is_none() { return; }
+        if self.population.unit_for_person(recipient).is_none()
+            || !self.person_age_years(recipient).is_ok_and(|age| age >= 18) { return; }
         let affected: Vec<_> = self.org_registry.offices.0.iter().filter_map(|(id, office)| {
             if office.incumbent.is_some() || office.acting.is_some()
                 || !matches!(&office.predecessor, Some(Principal::Person(p)) if p == previous) { return None; }
             let row = self.org_registry.live(id).ok()?;
+            // Only the paid shop partnership conveys an express operating
+            // contract. An equity register or private will conveys title;
+            // the capital constituency still has to fill a vacant seat.
             (row.kind() == Kind::Enterprise && row.charter().power == Power::Capital
                 && row.charter().succession == Succession::Appointment
-                && self.recorded_officer(row) == Some(recipient)).then(|| id.clone())
+                && !row.can_direct(SuperiorRight::Personnel) && !self.appointment_pending(id)
+                && self.enterprise_equity(id.as_str()).is_none()
+                && self.ledger.payment_party(&format!("partnership:{}", id.as_str()), true)
+                    .is_some_and(|payer| self.estate_owner(payer) == recipient)
+                && self.organization(id.as_str()).is_some_and(|org|
+                    self.organization_role(org, recipient) == Some(OrganizationRole::Manager)))
+                .then(|| id.clone())
         }).collect();
         let person = recipient.to_owned();
         for id in affected { self.record_existing_officer(id.as_str(), &person); }
@@ -186,11 +224,59 @@ impl InitialWorld {
         }
     }
 
+    // An independent enterprise may elect or appoint an institutional
+    // controlling shareholder. No reporting line or personal signature
+    // follows from the shares. Trace both title and mandates to exclude
+    // an indirect appointment by the very company being governed.
+    fn corporate_title(&self, row: &Org, owner: &OrgId) -> bool {
+        let raw = row.id().as_str();
+        if row.kind() != Kind::Enterprise || row.charter().power != Power::Capital
+            || !matches!(row.charter().succession, Succession::Election | Succession::Appointment)
+            || row.parent().is_some() || row.ended_affiliation().is_some()
+            || row.id() == owner
+            || !self.constituency(row.id(), Power::Capital).into_iter().any(|(p, n)|
+                n > 5_000 && matches!(p, Principal::Organization(o) if o == *owner)) {
+            return false;
+        }
+        // A treasury link on its own records fiscal administration. Require
+        // an actual share register, title, or succession to a paid concern.
+        if self.enterprise_equity(raw).is_none()
+            && !matches!(row.owner(), Owner::Organization(o) if o == owner)
+            && !matches!(row.owner(), Owner::Person(p) if self.estate_owner(p) == owner.as_str())
+            && !self.ledger.payment_party(&format!("partnership:{raw}"), true)
+                .is_some_and(|p| self.estate_owner(p) == owner.as_str())
+            && !self.organization(raw).is_some_and(|org| org.principal().is_some_and(|p|
+                self.registered_site_owner(org, p) && self.estate_owner(p) == owner.as_str())) {
+            return false;
+        }
+        let mut seen = BTreeSet::new();
+        let mut pending = vec![owner.clone()];
+        while let Some(key) = pending.pop() {
+            if key == *row.id() { return false; }
+            if !seen.insert(key.clone()) { continue; }
+            let Ok(firm) = self.org_registry.live(&key) else { return false };
+            if !self.convened(firm) || !self.organization_operating(key.as_str()) { return false; }
+            pending.extend(firm.parent().cloned());
+            if let Some(seat) = self.org_registry.office(&key) {
+                pending.extend(seat.incumbent.iter().chain(&seat.acting).chain(&seat.designated)
+                    .filter_map(|p| match p { Principal::Organization(org) => Some(org.clone()), _ => None }));
+            }
+            if matches!(firm.kind(), Kind::Enterprise | Kind::Bank | Kind::Exchange) {
+                pending.extend(self.constituency(&key, Power::Capital).into_iter().filter_map(|(p, n)|
+                    match p { Principal::Organization(org) if n > 0 => Some(org), _ => None }));
+            }
+        }
+        true
+    }
+
     fn office_eligible(&self, row: &Org, principal: &Principal) -> bool {
         let id = row.id().as_str();
         match principal {
             Principal::Person(p) => {
                 if self.population.unit_for_person(p).is_none() { return false; }
+                if row.kind() == Kind::Enterprise && !self.person_age_years(p).is_ok_and(|age| age >= 18) {
+                    return false;
+                }
                 if row.kind().is_government() { return self.serves_government(id, p); }
                 if let Some(chapter) = self.civic_chapter(id) { return chapter.members.contains(p); }
                 if row.kind() == Kind::MilitaryUnit {
@@ -198,7 +284,7 @@ impl InitialWorld {
                         && self.service.field_duty(p).is_some_and(|d| d.commanding)
                         || matches!(row.executive(), Some(Leader::Historical{ person, .. }) if person == p);
                 }
-                if self.org_registry.office(row.id()).is_some_and(|office|
+                if row.charter().succession == Succession::Inheritance && self.org_registry.office(row.id()).is_some_and(|office|
                     office.incumbent.as_ref() == Some(principal)
                         && matches!(&office.predecessor, Some(Principal::Person(previous))
                             if self.registered_child(previous, p))) {
@@ -213,7 +299,8 @@ impl InitialWorld {
             Principal::Organization(owner) => self.organization_operating(owner.as_str())
                 && match self.chamber(id) {
                     Some(c) => c.members().any(|firm| firm == owner.as_str()),
-                    None => row.parent() == Some(owner) && row.can_direct(SuperiorRight::Personnel),
+                    None => row.parent() == Some(owner) && row.can_direct(SuperiorRight::Personnel)
+                        || self.corporate_title(row, owner),
                 },
         }
     }
@@ -224,6 +311,13 @@ impl InitialWorld {
         match nominee {
             Principal::Person(p) => row.kind() != Kind::MilitaryUnit
                 && self.person_age_years(p).is_ok_and(|age| age >= 18),
+            // A temporary loss of signature suspends exercise of a
+            // continuing corporate mandate. It bars a fresh appointment.
+            Principal::Organization(owner) if row.kind() == Kind::Enterprise && row.parent().is_none() =>
+                self.org_registry.office_control(owner) > 0 && !self.org_registry.office_is_acting(owner),
+            Principal::Faction(slot) if row.charter().succession == Succession::Designation =>
+                row.factions()[*slot].control.get() > 0 && !row.kind().is_government()
+                    && self.civic_chapter(id.as_str()).is_none(),
             _ => !row.kind().is_government() && self.civic_chapter(id.as_str()).is_none(),
         }
     }
@@ -242,13 +336,20 @@ impl InitialWorld {
         // A named cabinet or chapter already has a defined roll. Its formal
         // head must come from that roll. A caretaker may still be collective.
         if !row.kind().is_government() && self.civic_chapter(id.as_str()).is_none() {
-            choices.extend((0..row.factions().len()).map(Principal::Faction));
+            choices.extend((0..row.factions().len()).map(Principal::Faction)
+                .filter(|p| self.valid_office_candidate(id, p)));
             if let Some(c) = self.chamber(id.as_str()) {
                 choices.extend(c.members().filter_map(|firm| OrgId::new(firm).ok())
                     .filter(|key| self.organization_operating(key.as_str())).map(Principal::Organization));
             } else if let Some(parent) = row.parent().filter(|p| row.can_direct(SuperiorRight::Personnel)
                 && self.organization_operating(p.as_str())) {
                 choices.insert(Principal::Organization(parent.clone()));
+            } else if row.kind() == Kind::Enterprise && row.charter().power == Power::Capital {
+                for (candidate, _) in self.constituency(id, Power::Capital) {
+                    if matches!(&candidate, Principal::Organization(_)) && self.valid_office_candidate(id, &candidate) {
+                        choices.insert(candidate);
+                    }
+                }
             }
         }
         choices.into_iter().collect()

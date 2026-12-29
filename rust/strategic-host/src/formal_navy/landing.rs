@@ -131,9 +131,7 @@ impl InitialWorld {
             .port_owner(target.port())
             .ok_or_else(|| invalid("landing target lacks controller"))?;
         if !self.naval_war(owner, &target_owner)
-            || !self
-                .port_owner(origin)
-                .is_some_and(|o| self.naval_friend(owner, &o))
+            || !self.troop_transport_access(owner, origin)
         {
             return Err(invalid(
                 "landing requires friendly embarkation and declared enemy coast",
@@ -261,12 +259,7 @@ impl InitialWorld {
         cell: MilitaryCell,
     ) -> io::Result<crate::administrative::AdminId> {
         let p = &catalogue()?.ports[port];
-        self.administrative_opening
-            .station_district(self.transport.network(), &p.transport_node_id)
-            .or_else(|| {
-                p.lon_lat
-                    .and_then(|point| self.administrative_opening.district_at(point))
-            })
+        self.naval_port_district(p)
             .filter(|d| self.administration().get(*d).is_some() && cell.is_valid())
             .ok_or_else(|| invalid("landing coast has no formal administrative district"))
     }
@@ -298,19 +291,18 @@ impl InitialWorld {
                 continue;
             }
             if l.returning {
-                if self.navy.fleets[&l.fleet].voyage.is_none()
-                    && self.navy.fleets[&l.fleet].station
-                        == NavalStation::Port(l.origin_port_id.clone())
-                    && self.port_owner(&l.origin_port_id)
-                        .is_some_and(|owner| self.naval_friend(&l.government, &owner))
-                {
-                    let point = c.ports[&l.origin_port_id].lon_lat
-                        .ok_or_else(|| invalid("return port has no registered position"))?;
+                let fleet = &self.navy.fleets[&l.fleet];
+                if fleet.voyage.is_some() { continue; }
+                let berth = match &fleet.station {
+                    NavalStation::Port(p) if self.landing_return_access(&l, p) => c.ports[p].lon_lat,
+                    _ => None,
+                };
+                if let Some(point) = berth {
                     self.return_army_to_port(&l.army, point)?;
                     self.navy.fleets.get_mut(&l.fleet).unwrap().embarked_army = None;
                     self.navy.landings.get_mut(&id).unwrap().returning = false;
                     self.demobilize_after_peace(&[l.government.clone(), l.government.clone()])?;
-                } else if self.navy.fleets[&l.fleet].voyage.is_none() {
+                } else {
                     let _ = self.start_landing_return(&id);
                 }
                 continue;
@@ -318,9 +310,11 @@ impl InitialWorld {
             if l.status != LandingStatus::Sailing {
                 continue;
             }
-            if !self
-                .port_owner(l.target.port())
-                .is_some_and(|o| self.naval_war(&l.government, &o))
+            // Command can lapse during the crossing even while the army
+            // remains on its home payroll. Keep it aboard for the return.
+            let army = &self.armies.units[&l.army];
+            if army.government != l.government || !self.home_commands_army(army)
+                || !self.port_owner(l.target.port()).is_some_and(|o| self.naval_war(&l.government, &o))
             {
                 self.navy.landings.get_mut(&id).unwrap().status = LandingStatus::Repelled;
                 self.return_landing(&id)?;
@@ -419,12 +413,16 @@ impl InitialWorld {
             })
             .unwrap_or_else(|| l.route_ids.last().unwrap())
             .clone();
+        let offshore = self.landing_offshore_station(l)?;
         let f = self.navy.fleets.get_mut(&fleet).unwrap();
         if f.voyage.is_some() {
             f.station = NavalStation::Sea {
                 zone: catalogue()?.routes[&edge].sea_zones[0].clone(),
                 route_id: edge,
             };
+        } else if matches!(f.station, NavalStation::Port(_)) {
+            f.station = offshore;
+            f.repairing = false;
         }
         f.voyage = None;
         // The unit is absent from the land board throughout the return passage.
@@ -434,15 +432,28 @@ impl InitialWorld {
         let _ = self.start_landing_return(id);
         Ok(())
     }
+    pub(super) fn landing_return_access(&self, l: &AmphibiousLanding, port: &str) -> bool {
+        (port == l.origin_port_id || self.port_owner(port).as_deref() == Some(l.government.as_str()))
+            && self.troop_transport_access(&l.government, port)
+    }
+
     fn start_landing_return(&mut self, id: &str) -> io::Result<()> {
         let l = &self.navy.landings[id];
-        if !self.port_owner(&l.origin_port_id)
-            .is_some_and(|owner| self.naval_friend(&l.government, &owner))
-        {
-            return Err(invalid("landing return harbour is no longer friendly"));
-        }
+        let c = catalogue()?;
         let fleet = l.fleet.clone();
-        let voyage = self.fleet_voyage(&fleet, NavalStation::Port(l.origin_port_id.clone()))?;
+        // Retain the original embarkation record. If its access was lost,
+        // use an actual home berth reachable on the remaining bunker.
+        let passage = |port: &str| {
+            if c.ports.get(port)?.lon_lat.is_none() || !self.landing_return_access(l, port) { return None; }
+            let v = self.fleet_voyage(&fleet, NavalStation::Port(port.to_owned())).ok()?;
+            (v.route_ids.iter().all(|r| c.routes.contains_key(r))
+                && self.check_fleet_voyage_fuel(&fleet, &v).is_ok()).then_some(v)
+        };
+        let voyage = if self.landing_return_access(l, &l.origin_port_id) {
+            passage(&l.origin_port_id)
+        } else {
+            c.ports.keys().filter_map(|port| passage(port)).min_by_key(|v| v.arrival_day)
+        }.ok_or_else(|| invalid("no accessible landing return passage"))?;
         self.commit_fleet_voyage(&fleet, voyage)
     }
     fn detain_failed_landing(&mut self, id: &str) -> io::Result<()> {

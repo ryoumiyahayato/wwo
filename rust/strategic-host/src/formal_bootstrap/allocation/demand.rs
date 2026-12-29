@@ -70,8 +70,9 @@ impl InitialWorld {
         for (firm,installed) in self.operated_plants(id) {
             let Some(plant)=self.funded_site_base(firm) else {continue;};
             if let Some(w)=self.enterprises.industry_wear.get(firm).filter(|_|key=="upkeep") {
-                if w.service_due(installed,book.target(id,key))>0 {return Open;}
-                overdue|=w.service_due(installed,Satisfaction::Full)>0;
+                if installed<=0 || self.maintenance_principal(plant).is_none_or(|(org,_)|org!=id) {continue;}
+                if w.outstanding(book.target(id,key))>0 {return Open;}
+                overdue|=w.outstanding(Satisfaction::Full)>0;
             }
             if key=="consumables" && self.enterprises.industry_daily_batches.get(firm)
                 .is_some_and(|&n|n.saturating_mul(plant.workers_per_batch)>=40) {return Open;}

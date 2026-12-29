@@ -182,7 +182,7 @@ impl InitialWorld {
         let now = self.clock.snapshot().total_minutes;
         let empty = gov.cabinet().members().next().is_none();
         let collective_transfer = matches!(&proposal, GovernmentProposal::Transfer { path, incoming }
-            if empty && gov.clauses().head != HeadOfState::Hereditary && gov.clauses().permits_transfer(*path)
+            if empty && !gov.clauses().hereditary_executive() && gov.clauses().permits_transfer(*path)
                 && incoming == &Cabinet::default());
         if !collective_transfer { self.check_government_proposal(raw, gov, &proposal)?; }
         let electorate = self.government_electorate(raw, gov.cabinet(), gov.clauses(), &proposal);

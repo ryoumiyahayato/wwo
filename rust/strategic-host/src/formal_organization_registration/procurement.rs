@@ -240,9 +240,16 @@ impl InitialWorld {
         } {
             let book=&self.org_registry.allocation;
             if book.stopped(org,key) {return Err(invalid("此项支出已停办。"));}
-            if quote.commodity=="paper" && book.target(org,key).percent()<100 {
-                let (limit,issued,_)=self.association_paper_need(org,key,self.clock.current_day());
-                if quote.quantity_milli>limit-issued {return Err(invalid("超过本期剩余印刷额度。"));}
+            if quote.commodity=="paper" {
+                let day = self.clock.current_day();
+                let (limit,issued,_)=self.association_paper_need(org,key,day);
+                if quote.quantity_milli>limit.saturating_sub(issued) {return Err(invalid("超过本期剩余印刷额度。"));}
+                // A signed stationery order uses the same packs as an
+                // automatic issue. Carry the unused paper to the next issue.
+                let id = org.to_owned();
+                self.issue_organization_goods(order, quote, usage, true)?;
+                self.post_printed_issue(&id, key, day);
+                return Ok(&self.organization_members.procurements[order]);
             }
         }
         self.issue_organization_goods(order, quote, usage,false)

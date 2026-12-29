@@ -16,10 +16,10 @@ impl Sheet {
                 any = true;
                 self.button(format!("第 {} 号    {}    ·    {}", m.number, m.stage.label(),
                     w.measure_name(id, &m.measure)), Choice::Detail(Page::Motion(m.number)));
-                let date = if m.stage.open() { format!("第 {} 日表决", m.decide) }
-                    else if let Some(day) = m.closed { format!("第 {day} 日结案") }
+                let date = if m.stage.open() { format!("{} 表决", date(m.decide)) }
+                    else if let Some(day) = m.closed { format!("{} 结案", date(day)) }
                     else if let Some(serial) = m.project { format!("项目 {serial} 履约中") }
-                    else { format!("第 {} 日前启动", m.deadline) };
+                    else { format!("{} 前启动", date(m.deadline)) };
                 self.note(format!("{}提出    ·    依{}权    ·    {date}", w.faction_name(id,m.sponsor), m.basis.label()));
             }
             if !any { self.note(if closed { "尚无结案记录。" } else { "当前无待处理议案，日常业务照常进行。" }); }
@@ -53,9 +53,9 @@ impl Sheet {
             };
             let name = w.faction_name(id,slot);
             if w.represents_faction(id,slot,actor) {
-                self.confirm(format!("代表{name}提出    ·    第 {day} 日表决"), Decision::Sponsor(slot,measure.clone()));
+                self.confirm(format!("代表{name}提出    ·    {} 表决", date(day)), Decision::Sponsor(slot,measure.clone()));
             } else {
-                self.talk_button(&format!("争取{name}代提    ·    第 {day} 日表决"),slot,Request::Sponsorship(measure.clone()));
+                self.talk_button(&format!("争取{name}代提    ·    {} 表决", date(day)),slot,Request::Sponsorship(measure.clone()));
             }
             any = true;
         }
@@ -72,13 +72,13 @@ impl Sheet {
         self.section(format!("第 {n} 号    ·    {}", m.stage.label()));
         self.text(w.measure_name(id,&m.measure));
         self.fact("提案派系", format!("{}   ·   按{}权表决", w.faction_name(id,m.sponsor), m.basis.label()));
-        self.fact("日程", format!("起草 {} 日   审议 {} 日   决定 {} 日", m.opened, m.opened + 2, m.decide));
+        self.fact("日程", format!("起草 {}   审议 {}   决定 {}", date(m.opened), date(m.review_day()), date(m.decide)));
         self.note(m.note.clone());
         if m.stage.open() {
             let majority = if w.requires_supermajority(id, &m.measure) {
                 "支持须达全部票权的三分之二"
             } else { "至少半数出席，支持须超过反对" };
-            self.text(format!("{majority}。弃权计入出席，中立不出席。有权主体主动否决可阻止通过。"));
+            self.text(format!("{majority}。弃权计入出席，中立不计。有权者主动否决即不通过。"));
             if let Measure::Revoke(prior) = &m.measure {
                 self.note("撤销案通过即生效。其间原案照常执行，已支付和在途的合同仍须结算。");
                 self.button("查看原决定", Choice::Detail(Page::Motion(*prior)));
@@ -92,6 +92,16 @@ impl Sheet {
                 if voices.is_empty() { self.note("本人没有本案表决授权。"); }
                 for (person, weight) in voices {
                     self.section(format!("{}  ·  权重 {weight}", w.principal_name(id, &person)));
+                    if let Some(vote) = w.own_ballot_preview(id, n, &person) {
+                        if !m.stances.iter().any(|s| s.principal == person) {
+                            let hint = if matches!(&person, Principal::Person(_)) {
+                                "本人未表态视为中立，不计出席。".to_owned()
+                            } else {
+                                format!("未代为表态时由该主体决定。当前预计{}。", vote.label())
+                            };
+                            self.note(hint);
+                        }
+                    }
                     let options = Ballot::ALL.into_iter().map(|v| {
                         let selected = m.stances.iter().any(|s| s.principal == person && s.ballot == v);
                         let promised = m.stances.iter().any(|s| s.principal == person && s.agreement);
@@ -133,6 +143,9 @@ impl Sheet {
                     }
                 }
             }
+            if let Some(day) = m.closed {
+                self.fact("结案", date(day));
+            }
             if m.stage.binding() {
                 if let Some(serial) = m.project {
                     self.fact("执行流水", format!("第 {serial} 号"));
@@ -140,14 +153,13 @@ impl Sheet {
                         self.button("核对执行项目", Choice::Detail(Page::Item(c.item().into())));
                     }
                 } else {
-                    self.fact("启动期限", format!("第 {} 日",m.deadline));
+                    self.fact("执行期", format!("最早 {} 启动    期限 {}",date(m.implementation_day()),date(m.deadline)));
                 }
                 if w.council_member(id,&w.player().id) && !matches!(m.measure,Measure::Revoke(_)) {
                     self.button("另案申请撤销", Choice::Detail(Page::Issue(Measure::Revoke(n))));
                 }
             }
         }
-        self.note("弃权计入出席，中立不计。有权主体主动否决即不通过。");
     }
 
     pub(super) fn talk_button(&mut self, label: &str, slot: usize, request: Request) {
@@ -187,7 +199,7 @@ impl Sheet {
         }
         let quote = w.assess_council_offer(id,&offer);
         if let Ok(assessment) = &quote {
-            self.fact("支持承诺", format!("追加 {} 日    ·    至第 {} 日",offer.days, assessment.expires));
+            self.fact("支持承诺", format!("追加 {} 日    ·    {} 到期",offer.days, date(assessment.expires)));
         } else { self.note("追加支持期限"); }
         self.options([0,14,28,56,90].map(|days| {
             let next = Negotiation { days, ..offer.clone() };
@@ -243,10 +255,13 @@ impl Sheet {
             Decision::Agree(terms) => {
                 self.fact("协商对象", w.principal_name(id,&terms.counterpart));
                 self.text(Self::request_text(w,id,terms));
-                self.text(format!("追加支持 {} 日，向组织缴付 {}。",terms.days,
-                    w.organization_currency(id.as_str()).amount(terms.dues)));
+                if terms.days > 0 { self.fact("追加支持",format!("{} 日", terms.days)); }
+                if terms.dues > 0 {
+                    self.fact("向组织缴付",w.organization_currency(id.as_str()).amount(terms.dues));
+                }
                 if let Ok(q) = w.assess_council_offer(id,terms) {
-                    self.note(format!("对方估价 {:.1}，要求 {:.1}。成交后登记承诺并即时入账。",q.offered,q.asked));
+                    let action = if terms.dues > 0 { "登记承诺并即时入账" } else { "登记承诺，无现金支付" };
+                    self.note(format!("对方估价 {:.1}，要求 {:.1}。成交后{action}。",q.offered,q.asked));
                 }
             }
             Decision::Vote(n,p,v) => {

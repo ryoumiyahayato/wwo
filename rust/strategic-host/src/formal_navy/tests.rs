@@ -764,6 +764,123 @@ fn peace_aborts_a_convoy_without_teleporting_survivors_or_capturing_the_coast() 
     assert_eq!(w.port_owner("port_marseille").as_deref(), Some(FR));
     assert!(!w.transport.network().has_sea_blockade(FR));
 }
+
+#[test]
+fn dependent_port_keeps_civil_jurisdiction_after_supply_mandate_ends() -> io::Result<()> {
+    use crate::org_core::{AffiliationAction, Percent};
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("british_isles_1900")?;
+    // Use a registered dependency whose opening naval base would otherwise
+    // provide a second way to draw supplies after command has lapsed.
+    let (port, district, subject, parent, action) = catalogue()?.ports.values().find_map(|p| {
+        let d = w.naval_port_district(p)?;
+        let (s, g) = w.imperial_district(d)?;
+        let a = w.fiscal_affiliation(s, g)?;
+        if p.naval_government != g.organization || !a.obligations.supplies
+            || w.diplomatic_actor(&s.organization) || !w.naval_harbour_access(&g.organization, &p.id) {
+            return None;
+        }
+        let action = if a.terms.voluntary_exit { AffiliationAction::Withdraw } else { AffiliationAction::Release };
+        Some((p.id.clone(), d, s.organization.clone(), g.organization.clone(), action))
+    }).expect("registered dependent port with an opening naval base");
+    let controller = w.jurisdiction_controller(district).unwrap().to_owned();
+    let subject_id = w.org_registry.reporting_row(&subject).unwrap().id().clone();
+    assert_eq!(w.supply_controller(district), Some(parent.as_str()));
+    assert!(w.troop_transport_access(&parent, &port));
+    w.org_registry.set_parent_control(&subject_id, Percent::new(0)?)?;
+    assert!(!w.naval_harbour_access(&parent, &port));
+    assert!(!w.troop_transport_access(&parent, &port));
+    assert_eq!(w.jurisdiction_controller(district), Some(controller.as_str()));
+    if action == AffiliationAction::Withdraw {
+        w.apply_affiliation_decision(&subject, &parent, action)?;
+    } else {
+        w.apply_affiliation_decision(&parent, &subject, action)?;
+    }
+    assert!(w.org_registry.live(&subject_id)?.parent().is_none());
+    assert_eq!(w.port_owner(&port).as_deref(), Some(controller.as_str()));
+    assert_eq!(w.fiscal_district_owner(district), Some(subject.as_str()));
+    assert!(!w.diplomatic_actor(&subject));
+    assert_eq!(w.supply_controller(district), None);
+    assert!(!w.naval_harbour_access(&parent, &port));
+    assert!(!w.troop_transport_access(&parent, &port));
+    assert!(!w.naval_purchase(&parent, &port, "detached_harbour", &[("coal", 1)])?);
+    Ok(())
+}
+
+#[test]
+fn convoy_returns_when_field_command_lapses_during_war() {
+    use crate::org_core::Percent;
+
+    let b = campaign_opening();
+    let mut w = b.create("british_isles_1900").unwrap();
+    let army = "army:recalled_convoy";
+    let fleet = "fleet:royal_home";
+    let order = "recalled_convoy";
+    let receipt = "navy:embark:recalled_convoy:wheat";
+    fund(&mut w, UK, 10_000_000_000);
+    stock(&mut w, "port_london", 1_000_000.);
+    expedition(&mut w, army, 600);
+    war(&mut w, UK, FR);
+    w.order_amphibious_landing(UK, order, army, fleet, "port_london",
+        LandingTarget::Port("port_marseille".into()), false).unwrap();
+    let paid = w.ledger.payment(receipt).unwrap().amount;
+    tick(&mut w, 2);
+    let unit = w.armies()[army].organization.clone();
+    let provisions = w.amphibious_landings()[order].provisions;
+    assert_eq!(w.amphibious_landings()[order].status, LandingStatus::Sailing);
+    w.org_registry.set_parent_control(&unit, Percent::new(49).unwrap()).unwrap();
+    assert!(!w.home_commands_army(&w.armies()[army]));
+    assert!(w.army_supplied_by_home(&w.armies()[army]));
+    tick(&mut w, 1);
+    let convoy = &w.amphibious_landings()[order];
+    assert!(w.naval_war(UK, FR));
+    assert_eq!(convoy.status, LandingStatus::Repelled);
+    assert!(convoy.returning && convoy.battle_id.is_none() && w.army_embarked(army));
+    assert!(convoy.provisions < provisions);
+    let remaining = convoy.provisions;
+    let voyage = w.naval_fleets()[fleet].voyage.as_ref().unwrap();
+    assert_eq!(voyage.destination, NavalStation::Port("port_london".into()));
+    let days = voyage.arrival_day - w.clock.current_day();
+    assert!(days > 0);
+
+    let mut w = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    w.advance_navy_day().unwrap();
+    assert!(w.army_embarked(army));
+    assert_eq!(w.amphibious_landings()[order].provisions, remaining);
+    assert_eq!(w.ledger.payment(receipt).unwrap().amount, paid);
+    tick(&mut w, days - 1);
+    assert!(w.army_embarked(army));
+    let approach = w.snapshot();
+    tick(&mut w, 1);
+    assert!(!w.army_embarked(army));
+    assert!(w.naval_fleets()[fleet].embarked_army.is_none());
+    assert!(w.amphibious_landings()[order].battle_id.is_none());
+    assert_eq!(w.port_owner("port_marseille").as_deref(), Some(FR));
+    drop(w);
+
+    // The same ship cannot unload at London if it changes hands before arrival.
+    use crate::formal_bootstrap::organization_registration::{TerritorialChange, TerritorialOrder};
+    let mut w = b.restore_native(serde_json::from_value(approach).unwrap()).unwrap();
+    let district = w.administrative_opening.places["place:london"];
+    w.apply_territorial_order(TerritorialOrder {
+        id: "occupied_while_returning".into(),
+        change: TerritorialChange::Transfer { regions: [district].into(), from: UK.into(), to: FR.into() },
+        occupation: crate::administrative::Occupation::Occupied,
+    }).unwrap();
+    assert!(!w.troop_transport_access(UK, "port_london"));
+    tick(&mut w, 1);
+    assert!(w.army_embarked(army));
+    assert!(matches!(w.naval_fleets()[fleet].station, NavalStation::Sea { .. }));
+    assert_eq!(w.amphibious_landings()[order].origin_port_id, "port_london");
+    if let Some(v) = &w.naval_fleets()[fleet].voyage {
+        let NavalStation::Port(port) = &v.destination else { panic!("return destination must be a port") };
+        assert_ne!(port, "port_london");
+        assert!(w.troop_transport_access(UK, port));
+        assert!(v.arrival_day > w.clock.current_day());
+    }
+    w.validate_navy().unwrap();
+}
+
 #[test]
 fn corrupt_naval_references_and_overcapacity_landings_are_rejected() {
     let b = campaign_opening();

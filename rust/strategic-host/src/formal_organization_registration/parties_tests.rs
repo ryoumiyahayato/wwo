@@ -71,8 +71,17 @@ fn mandates_paid_actions_and_proposals_use_native_cash_and_restore() {
         assert!(world.set_civic_mandate(id, &officer, true).is_err());
     }
     assert!(world.propose_civic_policy(&party, &officer, [0; 4]).is_err());
-    assert!(world.propose_civic_policy(&party, &p, [10_001; 4]).is_err());
-    world.propose_civic_policy(&party, &p, [0; 4]).unwrap();
+    let mut proposal = BASE;
+    proposal[0] = 10_001;
+    assert!(world.propose_civic_policy(&party, &p, proposal).is_err());
+    assert!(world.propose_civic_policy(&party, &p, [0; 4]).is_err());
+    assert!(world.propose_civic_policy(&party, &p, BASE).is_err());
+    proposal[0] = 1750;
+    world.propose_civic_policy(&party, &p, proposal).unwrap();
+    let id = crate::formal_bootstrap::market_party::OrgId::new(party.as_str()).unwrap();
+    let motion = world.organization_motions(&id).last().unwrap().number;
+    assert_eq!(world.civic_chapter(&party).unwrap().platform.program, BASE);
+    assert!(world.propose_civic_policy(&party, &p, proposal).is_err());
     world.post_organization_payment("dues", &party, &p, 9, FundPayment::Dues).unwrap();
     assert!(world.post_organization_payment("outside", &party, &officer, 1, FundPayment::Dues).is_err());
     let orders = [
@@ -88,7 +97,7 @@ fn mandates_paid_actions_and_proposals_use_native_cash_and_restore() {
     assert_eq!(report.voting, report.represented);
     assert_eq!(report.voting + report.support[&guild] + report.support[&network], GROUP.people);
     assert!(report.support[&party] > report.support[&faction]);
-    assert_eq!(report.policy, [1945, 1400, 4425, 2920]);
+    assert_eq!(report.policy, BASE, "a draft cannot change the represented position");
     assert_eq!(world.organization_fund(&party).unwrap().cash, 10);
     assert_eq!(world.ledger.default_account(&firm).unwrap().cash, sales + 80);
     assert_eq!(world.ledger.cash_conservation(), before);
@@ -99,6 +108,15 @@ fn mandates_paid_actions_and_proposals_use_native_cash_and_restore() {
     assert!(restored.hold_policy_session(anchor, report.policy, RULES, &[GROUP], MARKET, None, &[]).is_err());
     saved["organization_members"]["assemblies"][anchor.0.to_string()]["report"]["voting"] = 1.into();
     assert!(bootstrap.restore_native(serde_json::from_value(saved).unwrap()).is_err());
+    restored.advance_migrated_domains(6 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    assert_eq!(restored.organization_motions(&id).iter().find(|m|m.number == motion).unwrap().stage,
+        crate::formal_bootstrap::council::Stage::Approved);
+    assert_eq!(restored.civic_chapter(&party).unwrap().platform.program, BASE);
+    restored.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    assert_eq!(restored.civic_chapter(&party).unwrap().platform.program, proposal);
+    let next = restored.hold_policy_session(anchor, BASE, RULES, &[GROUP], MARKET, None, &[]).unwrap();
+    assert_eq!(next.policy,[1945, BASE[1], BASE[2], BASE[3]]);
+    assert_eq!(restored.ledger.cash_conservation().0, restored.ledger.cash_conservation().1);
 }
 
 #[test]
@@ -212,10 +230,23 @@ fn three_continents_can_vote_and_retire_without_creating_cash() {
         let before = world.ledger.cash_conservation();
         let party = register(&mut world, "equal", OrganizationKind::PoliticalParty, CivicLegality::Legal, 10);
         world.set_civic_mandate(&party, &actor, true).unwrap();
-        world.propose_civic_policy(&party, &world.player.clone(), [10_000; 4]).unwrap();
+        let player = world.player.clone();
+        assert!(world.propose_civic_policy(&party, &player, [10_000; 4]).is_err());
+        let platform = [1750, 1250, 4750, 3250];
+        for axis in 0..4 {
+            let mut change = BASE;
+            change[axis] = platform[axis];
+            world.propose_civic_policy(&party, &player, change).unwrap();
+        }
+        assert_eq!(world.civic_chapter(&party).unwrap().platform.program, BASE);
+        assert_eq!(world.ledger.cash_conservation(), before);
+        world.advance_migrated_domains(7 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert_eq!(world.civic_chapter(&party).unwrap().platform.program, platform);
+        let before = world.ledger.cash_conservation();
+        assert_eq!(before.0, before.1);
         let r = world.hold_policy_session(anchor, BASE, RULES, &[GROUP], MARKET, None, &[]).unwrap();
         assert_eq!(r.voting, GROUP.people);
-        assert_eq!(r.policy, [2055, 1600, 4575, 3080]);
+        assert_eq!(r.policy, [1945, 1400, 4575, 3080]);
         world.leave_local_association(&party).unwrap();
         assert_eq!(world.organization_fund(&party).unwrap().cash, 0);
         assert_eq!(world.ledger.cash_conservation(), before);

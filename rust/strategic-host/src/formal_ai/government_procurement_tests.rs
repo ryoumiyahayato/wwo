@@ -12,6 +12,117 @@ fn conserved(world: &InitialWorld) {
     assert_eq!(cash - authorized, 0);
 }
 
+fn buy_arms(w: &mut InitialWorld, owner: &str, unit: &str, place: &str) -> io::Result<String> {
+    w.refresh_administrative_markets();
+    let district = w.administrative_opening.places[place];
+    let center = w.stock_center(unit, place);
+    assert_eq!(w.treasury_armory_site(owner, &center), Some(district), "{center}");
+    for (good, q) in [("small_arms", 0.25), ("ammunition", 0.5), ("paper", 0.)] {
+        w.macro_economy.set_test_local_inventory(&center, good, q);
+        w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(100.);
+    }
+    w.procure_government_stores(owner, unit, &[district], 10_000)?;
+    assert_eq!(w.government_stock_milli(owner, "small_arms"), 250);
+    assert_eq!(w.government_stock_milli(owner, "ammunition"), 500);
+    assert_eq!(w.unlocated_treasury_arms_milli(owner, "small_arms"), 0);
+    Ok(center)
+}
+
+#[test]
+fn treasury_armory_muster_and_daily_draw_survive_receipt_closing() -> io::Result<()> {
+    use crate::formal_bootstrap::organization_diplomacy::{DiplomaticAction, DiplomaticOrder};
+    let bootstrap = three_continent_bootstrap();
+    let mut w = bootstrap.create("country_fra")?;
+    let unit = "empire_of_japan";
+    let owner = "organization:gov_empire_of_japan";
+    let place = "place:tokyo";
+    let army = "army:treasury_draw";
+    fund(&mut w, unit, owner)?;
+    let center = buy_arms(&mut w, owner, unit, place)?;
+    // An old save retains the original market on each still-itemized bill.
+    let mut legacy = serde_json::to_value(&w.finance)?;
+    legacy.as_object_mut().unwrap().remove("treasury_armories");
+    let mut from_bills = serde_json::from_value(legacy)?;
+    w.restore_government_stores(&mut from_bills)?;
+    assert_eq!(from_bills.treasury_armories.unwrap()[owner]["small_arms"][&center].on_hand, 250);
+    w.apply_diplomatic_order(DiplomaticOrder {
+        id: w.next_diplomatic_order_id(), issuer: owner.into(),
+        counterparty: "organization:gov_united_states_1900".into(), decision: DiplomaticAction::DeclareWar,
+    })?;
+    assert!(w.recruit_army(army, owner, place, 251, 25).is_err());
+    assert_eq!(w.government_stock_milli(owner, "small_arms"), 250);
+    w.recruit_army(army, owner, place, 200, 25)?;
+    assert_eq!(w.armies()[army].ordnance.equipment_milli["small_arms"], 200);
+    assert_eq!(w.government_stock_milli(owner, "small_arms"), 50);
+    assert_eq!(w.army_pattern_equipment(army), Some((0, 0)));
+    w.refresh_administrative_markets();
+    w.advance_army_day()?;
+    let issue = &w.armies()[army].ordnance;
+    assert_eq!(issue.last_allocated_milli["ammunition"], 1);
+    assert!(!issue.last_bought_milli.contains_key("ammunition"));
+    assert_eq!(w.government_stock_milli(owner, "ammunition"), 499);
+    let mut restored = bootstrap.restore_native(serde_json::from_value(w.snapshot())?)?;
+    assert_eq!(restored.government_stock_milli(owner, "small_arms"), 50);
+    assert_eq!(restored.government_stock_milli(owner, "ammunition"), 499);
+    let mut wrong = serde_json::from_value::<crate::formal_bootstrap::finance::Finance>(
+        serde_json::to_value(&restored.finance)?)?;
+    wrong.treasury_armories.as_mut().unwrap().get_mut(owner).unwrap().get_mut("small_arms").unwrap()
+        .get_mut(&center).unwrap().on_hand += 1;
+    assert!(restored.restore_government_stores(&mut wrong).is_err());
+    restored.ledger.close_history(8 * MINUTES_PER_DAY, Default::default())?;
+    assert_eq!(restored.ledger.carried_armories()[owner]["small_arms"][&center], 250);
+    let mut compact = serde_json::from_value(serde_json::to_value(&restored.finance)?)?;
+    restored.restore_government_stores(&mut compact)?;
+    assert_eq!(compact.government_stores_milli[owner]["small_arms"], 50);
+    assert_eq!(compact.government_stores_milli[owner]["ammunition"], 499);
+    conserved(&restored);
+    Ok(())
+}
+
+#[test]
+fn treasury_armory_remote_draw_requires_control_and_paid_freight() -> io::Result<()> {
+    use crate::administrative::{AdminStateTable, Occupation};
+    let mut w = three_continent_bootstrap().create("united_states_1900")?;
+    let owner = "organization:gov_united_states_1900";
+    let army = "army:remote_draw";
+    let good = "small_arms";
+    w.recruit_army(army, owner, "place:new_york", 300, 25)?;
+    let treasury = fund(&mut w, "united_states_1900", owner)?;
+    let origin = w.administrative_opening.places["place:berlin"];
+    Arc::make_mut(&mut w.administrative_state).set_control(origin, owner, Occupation::Unoccupied);
+    buy_arms(&mut w, owner, "german_empire", "place:berlin")?;
+    AdminStateTable::set_contested(&mut w.administrative_state, origin, true);
+    w.preposition_depot_equipment(army)?;
+    assert_eq!(w.public_stores(owner, good), 0);
+    assert_eq!(w.government_stock_milli(owner, good), 250);
+    AdminStateTable::set_contested(&mut w.administrative_state, origin, false);
+    let available = w.ledger.default_account(owner).unwrap().available;
+    w.ledger.reserve("treasury_freight_hold", &treasury, available)?;
+    w.preposition_depot_equipment(army)?;
+    assert_eq!(w.military_depot_freight().count(), 0);
+    assert_eq!(w.government_stock_milli(owner, good), 250);
+    w.ledger.release("treasury_freight_hold", available)?;
+    w.preposition_depot_equipment(army)?;
+    w.preposition_depot_equipment(army)?;
+    let lot = w.military_depot_freight().next().unwrap();
+    assert_eq!(lot.owner(), owner);
+    assert_eq!(lot.quantity_milli, 250);
+    assert_eq!(lot.purchase_centimes, 0);
+    assert!(lot.freight_centimes > 0);
+    let arrival = w.transport.plan(lot.id).unwrap().arrival_minute();
+    assert_eq!(w.government_stock_milli(owner, good), 0);
+    assert_eq!(w.in_transit_army_milli(army, good), 250);
+    assert_eq!(w.take_army_allocation(army, good, 250), 0);
+    w.validate_military_freight()?;
+    w.clock.advance_minutes(arrival - w.clock.snapshot().total_minutes)?;
+    w.transport.advance(arrival);
+    w.settle_freight()?;
+    assert_eq!(w.take_army_allocation(army, good, 300), 250);
+    assert_eq!(w.take_army_allocation(army, good, 300), 0);
+    conserved(&w);
+    Ok(())
+}
+
 #[test]
 fn allocation_treasury_priority_manual_target_and_live_receipt() -> io::Result<()> {
     use crate::formal_bootstrap::allocation::{AllocationChange as Change,AllocationPhase,Priority,Satisfaction};
@@ -220,6 +331,14 @@ fn active_supply_mandate_protects_the_first_unpaid_shift() -> io::Result<()> {
     assert_eq!(world.circulate_surplus(owner, unit, &[], 0)?, 0);
     assert_eq!(world.ledger.default_account(owner).unwrap().cash, before);
     assert_eq!(world.supply_mandate(&plant, &plant.organization(), &center).unwrap().budget, reserve);
+    use crate::formal_bootstrap::allocation::{AllocationChange, Satisfaction};
+    let operator = plant.organization();
+    world.apply_player_allocation(&operator, AllocationChange::Target("production".into(), Some(Satisfaction::Low)))?;
+    let shifts = plant.shifts_per_line();
+    let permitted_days = (1..=REVIEW_DAYS).filter(|day| Satisfaction::Low.scheduled(shifts,*day)>0).count() as i64;
+    assert_eq!(world.supply_subsidy_reserve(owner), reserve/REVIEW_DAYS*permitted_days);
+    world.apply_player_allocation(&operator, AllocationChange::Stop("production".into()))?;
+    assert_eq!(world.supply_subsidy_reserve(owner), 0);
     conserved(&world);
     Ok(())
 }

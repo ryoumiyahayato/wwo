@@ -41,6 +41,21 @@ impl Sheet {
             let measure = Measure::Allocate(change);
             if member || w.may_order(id,&measure) { issue(measure) } else { None }
         };
+        // A signed or prepaid item has no new allocation terms. Show only
+        // the remedies admitted by its own contract (if any).
+        if let Err(reason) = w.allocation_terms(id, &AllocationChange::Priority(key.clone(),item.priority)) {
+            self.section("合同约束");
+            self.note(reason.to_string());
+            let stop = AllocationChange::Stop(key);
+            if w.allocation_terms(id, &stop).is_ok() {
+                if let Some(choice) = amend(stop) {
+                    self.button("申请终止", choice);
+                } else {
+                    self.note("当前身份只能查阅。");
+                }
+            }
+            return;
+        }
         let priority = [Priority::First, Priority::Normal, Priority::Secondary];
         self.section("同批次投入顺序");
         self.options(priority.map(|p| {
@@ -82,10 +97,21 @@ impl Sheet {
         }));
         self.note("同档先按章程比例。未规定时按剩余缺口分配，达到实需上限后不再占用本批额度。");
         self.section("项目处理");
-        let change = if item.active { AllocationChange::Stop(key) } else { AllocationChange::Start(key) };
+        if !item.stopped && !item.active && matches!(key.as_str(),
+            "working_credit" | "investment_credit" | "office" | "activity" | "consumables" | "upkeep" | "production") {
+            let pause = AllocationChange::Stop(key.clone());
+            if w.allocation_terms(id, &pause).is_ok() {
+                if let Some(choice) = amend(pause) { self.button("申请暂停新业务", choice); }
+            }
+        }
+        let (change, title) = if item.stopped {
+            self.note("恢复受理后，出现实际需求且有空余名额时才能开工。原项目和投入目标不变。");
+            (AllocationChange::Resume(key), "申请恢复受理")
+        } else if item.active { (AllocationChange::Stop(key), "申请终止") }
+        else { (AllocationChange::Start(key), "申请启动") };
         match w.allocation_terms(id,&change) {
             Ok(()) => if let Some(choice) = amend(change) {
-                self.button(if item.active { "申请终止" } else { "申请启动" }, choice);
+                self.button(title, choice);
             } else { self.note("当前身份只能查阅。"); },
             Err(e) => self.note(e.to_string()),
         }

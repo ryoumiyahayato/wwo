@@ -156,6 +156,28 @@ impl InitialWorld {
         Some((owner.to_owned(), firm.clone(), account.clone()))
     }
 
+    // Before affiliation records, a runtime buyer was absent from the
+    // static firm directory. A factory permit could name that buyer while
+    // still using the original site's wallet. Only retire this exact pairing
+    // after the acquisition receipts and active owner have been validated.
+    pub(in crate::formal_bootstrap) fn retire_legacy_runtime_permits(&mut self) -> io::Result<()> {
+        for (id,site) in &self.finance.private_credit.sites {
+            if site.status != EnterpriseStatus::Acquired
+                || !self.runtime_organizations.contains_key(&site.operator)
+                || self.organization_directory.rows.contains_key(&site.operator) {continue;}
+            let Some(plant)=self.funded_site_base(&site.firm) else {continue};
+            let Some((operator,payer,account))=self.industrial_principal(plant) else {continue};
+            let Some(case)=self.finance.private_credit.cases.get(id) else {continue};
+            let Some(sold)=case.resolved_day else {continue};
+            if case.acquirer.as_deref()!=Some(operator.as_str()) || payer==site.firm
+                || account==plant.account() || self.ledger.default_account(&site.firm)
+                    .is_none_or(|b|b.account_id!=plant.account()) {continue;}
+            let old=plant.account();
+            self.ledger.retire_legacy_site_permit(&site.firm,&operator,&old,sold,self.clock.current_day())?;
+        }
+        Ok(())
+    }
+
     pub(in crate::formal_bootstrap) fn credit_plant(&self, organization: &str) -> io::Result<&crate::formal_enterprise::IndustrialPlant> {
         let org = self.organization(organization).ok_or_else(|| invalid("unknown industrial organization"))?;
         org.firm.as_ref().and_then(|firm| self.funded_site_base(firm)

@@ -7,6 +7,7 @@ enum HarbourDuty {
     Patrol,
     RestrictCommerce,
     EscortCommerce,
+    DefendDominion,
 }
 
 impl InitialWorld {
@@ -475,7 +476,9 @@ impl InitialWorld {
             let owner = f.government.clone();
             let slot = owner.bytes().fold(0u64, |hash, byte|
                 hash.wrapping_mul(131).wrapping_add(u64::from(byte))) % 7;
-            if day.rem_euclid(7) as u64 != slot || committed.contains(&owner) || self.player_directs(&owner)
+            let routine = day.rem_euclid(7) as u64 == slot;
+            let blockaded = self.naval_blockade_pressure(&owner);
+            if !routine && !blockaded || committed.contains(&owner) || self.player_directs(&owner)
                 || f.voyage.is_some() || f.repairing || f.embarked_army.is_some() || f.blockade_target.is_some()
                 || f.integrity_bp < 3500 || f.readiness_bp < 2000 || f.ships.combat_power() == 0
             { continue; }
@@ -486,11 +489,37 @@ impl InitialWorld {
             let Some(port) = c.ports.get(port_id) else { continue };
             let net = self.transport.network();
             let controller = |place: &str| self.administrative_opening.station_district(net, place)
-                .and_then(|district| self.supply_controller(district));
+                .and_then(|district| self.jurisdiction_controller(district));
             let mut options = Vec::new();
-            // Only adjacent registered in-game services are considered, from
-            // their live booked traffic and current port controller.
-            for route in c.routes.values().filter(|r| r.from_port_id == *port_id || r.to_port_id == *port_id) {
+            // Only an already enforced restriction on our own traffic can
+            // trigger relief. No enemy sailing plans or cargo are consulted.
+            // The naval graph, unlike merchant routing, permits contesting a
+            // blockade. The fleet must still fund the complete round trip.
+            if blockaded {
+                for route in c.routes.values().filter(|r| !self.naval_segment_open(&owner, &r.id)) {
+                    if ![&route.from_port_id, &route.to_port_id].into_iter().any(|p|
+                        c.ports.get(p).and_then(|port| self.naval_port_district(port))
+                            .and_then(|d| self.dominion_protector(d)) == Some(owner.as_str()))
+                    { continue; }
+                    for zone in &route.sea_zones {
+                        if !self.naval_zone_open(zone) || self.sea_control(&owner, zone) != SeaControl::EnemyControl
+                            || self.navy.fleets.values().any(|other| other.government == owner
+                                && other.embarked_army.is_none() && other.ships.combat_power() > 0
+                                && matches!(other.voyage.as_ref().map_or(&other.station, |v| &v.destination),
+                                    NavalStation::Sea { zone: z, .. } if z == zone))
+                        { continue; }
+                        let Some(blockader) = self.navy.fleets.values().find(|hostile|
+                            hostile.blockade_target.as_deref() == Some(owner.as_str())
+                            && matches!(&hostile.station, NavalStation::Sea { zone: z, .. } if z == zone)
+                            && hostile.effective_power() > 0 && self.naval_war(&owner, &hostile.government))
+                        else { continue };
+                        options.push((std::cmp::Reverse(HarbourDuty::DefendDominion), route.id.as_str(),
+                            zone.as_str(), blockader.government.clone()));
+                    }
+                }
+            }
+            // Routine weekly patrols use adjacent services and live traffic.
+            for route in c.routes.values().filter(|r| routine && (r.from_port_id == *port_id || r.to_port_id == *port_id)) {
                 if !self.naval_segment_open(&owner, &route.id) || !net.availability(&route.id)
                     .is_some_and(|access| access.open && access.capacity_units > 0) { continue; }
                 let mut own_trade = false;
@@ -508,11 +537,11 @@ impl InitialWorld {
                     else if opposing_trade && !own_trade { HarbourDuty::RestrictCommerce }
                     else { HarbourDuty::Patrol };
                 if let Some(zone) = route.sea_zones.iter().find(|zone| self.naval_zone_open(zone)) {
-                    options.push((std::cmp::Reverse(duty), route.id.as_str(), zone.as_str()));
+                    options.push((std::cmp::Reverse(duty), route.id.as_str(), zone.as_str(), opponent.clone()));
                 }
             }
             options.sort_unstable();
-            let chosen = options.into_iter().find_map(|(std::cmp::Reverse(duty), route, zone)| {
+            let chosen = options.into_iter().find_map(|(std::cmp::Reverse(duty), route, zone, opponent)| {
                 let station = NavalStation::Sea { route_id: route.into(), zone: zone.into() };
                 let outbound = self.fleet_voyage(id, station.clone()).ok()?;
                 let home = self.fleet_voyage_from(id, &station, NavalStation::Port(port.id.clone())).ok()?;
@@ -522,9 +551,9 @@ impl InitialWorld {
                 let need = Self::voyage_coal(f, &outbound).ok()?.checked_add(Self::voyage_coal(f, &home).ok()?)?
                     .checked_add(f.daily_coal_milli())?;
                 let return_day = outbound.arrival_day.checked_add(1)?;
-                Some((duty, route, zone, need, return_day))
+                Some((duty, route, zone, opponent, need, return_day))
             });
-            let Some((duty, route, zone, need, return_day)) = chosen else { continue };
+            let Some((duty, route, zone, opponent, need, return_day)) = chosen else { continue };
             if !self.funded_patrol_coaling(&owner, id, port, need)? { continue; }
             self.begin_naval_deployment(&owner, id, route, zone)?;
             if duty == HarbourDuty::RestrictCommerce {
@@ -587,7 +616,30 @@ impl InitialWorld {
                 }
             }
             if f.voyage.as_ref().is_some_and(|v| v.arrival_day <= day) {
-                f.station = f.voyage.take().unwrap().destination;
+                // Only the assault procedure can put an army ashore on an
+                // enemy coast. Docking and evacuation require current access.
+                let f = &self.navy.fleets[id];
+                let voyage = f.voyage.as_ref().unwrap();
+                let mut station = voyage.destination.clone();
+                if let NavalStation::Port(port) = &station {
+                    let authorized = if let Some(army) = &f.embarked_army {
+                        self.navy.landings.values().any(|l| l.fleet == *id && l.army == *army
+                            && (l.status == LandingStatus::Sailing
+                                || l.returning && self.landing_return_access(l, port)))
+                    } else { self.naval_harbour_access(&f.government, port) };
+                    if !authorized {
+                        let c = catalogue()?;
+                        let leg = voyage.route_ids.last().and_then(|r| c.routes.get(r))
+                            .ok_or_else(|| invalid("return voyage lacks a final sea leg"))?;
+                        station = NavalStation::Sea {
+                            route_id: leg.id.clone(),
+                            zone: leg.sea_zones.last().ok_or_else(|| invalid("missing arrival sea zone"))?.clone(),
+                        };
+                    }
+                }
+                let f = self.navy.fleets.get_mut(id).unwrap();
+                f.voyage = None;
+                f.station = station;
                 if matches!(f.station, NavalStation::Port(_)) && f.integrity_bp < 7000 {
                     f.repairing = true;
                 }

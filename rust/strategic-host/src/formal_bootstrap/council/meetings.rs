@@ -145,6 +145,7 @@ impl InitialWorld {
         match measure {
             Measure::OpenFund => 42,
             Measure::Programme(axis) => self.programme_preference(row.id(), *axis, grassroots),
+            Measure::Position(axis, value) => self.position_preference(row.id(), *axis, *value, grassroots),
             Measure::Disclosure(n) if *n > opaque => if grassroots || unhappy { 38 } else { 15 },
             Measure::Disclosure(n) if *n >= 75 && !unhappy => if grassroots { 5 } else { 14 },
             Measure::Disclosure(_) => if grassroots || unhappy { -35 } else { -8 },
@@ -162,7 +163,7 @@ impl InitialWorld {
                 if self.organization_control_bps(row.id().as_str(), person) >= 5000 => 48,
             Measure::Appoint(_) => if self.org_registry.office_is_acting(row.id())
                 || self.org_registry.office_holder(row.id()).is_none() || unhappy { 38 } else { -10 },
-            Measure::Allocate(AllocationChange::Start(_)) => if debt { -20 } else { 28 },
+            Measure::Allocate(AllocationChange::Start(_) | AllocationChange::Resume(_)) => if debt { -20 } else { 28 },
             Measure::Allocate(AllocationChange::Stop(_)) => if debt { 38 } else { -10 },
             Measure::Allocate(AllocationChange::Target(_, Some(Satisfaction::Low))) => if debt { 24 } else { -20 },
             Measure::Allocate(AllocationChange::Target(_, Some(Satisfaction::Full))) if debt => -15,
@@ -191,7 +192,10 @@ impl InitialWorld {
                 committed |= s.ballot == Ballot::Support;
                 continue;
             }
-            if self.authorized_voice(row.id(), m.basis, voter, &self.player) {
+            // A mandate lets a member speak for a body. It does not suspend
+            // that body's own vote when the member gives no instruction.
+            // The player's personal title alone defaults to nonattendance.
+            if matches!(voter, Principal::Person(p) if p == &self.player) {
                 votes.push(Ballot::Neutral);
                 continue;
             }
@@ -210,6 +214,23 @@ impl InitialWorld {
             if let Some((i, _)) = preferred { votes[i] = Ballot::Support; }
         }
         votes
+    }
+
+    /// Preview only an authorized voice. Use the whole competing docket so
+    /// a faction never appears to endorse two exclusive alternatives.
+    pub fn own_ballot_preview(&self, id: &OrgId, number: u64, voice: &Principal) -> Option<Ballot> {
+        let row = self.meeting_body(id).ok()?;
+        let motion = self.motion(id, number).ok()?;
+        if !motion.stage.open() || !self.authorized_voice(id, motion.basis, voice, &self.player)
+            || !self.constituency(id, motion.basis).iter().any(|(v, n)| v == voice && *n > 0) {
+            return None;
+        }
+        let subject = motion.measure.subject();
+        let mut choices: Vec<_> = self.organization_motions(id).iter().filter(|m|
+            m.stage.open() && m.decide == motion.decide && m.measure.subject() == subject).collect();
+        choices.sort_by_key(|m| m.number);
+        let index = choices.iter().position(|m| m.number == number)?;
+        self.vote_for_batch(row, voice, &choices).get(index).copied()
     }
 
     pub(super) fn resolve_batch(&mut self, id: &OrgId, numbers: &[u64]) -> io::Result<()> {

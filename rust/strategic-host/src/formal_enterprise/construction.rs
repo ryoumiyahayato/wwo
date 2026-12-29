@@ -151,7 +151,7 @@ impl InitialWorld {
         if let Some(org) = self.organization(&project.organization) {
             if org.place != economy.place {
                 let authority = |place: &str| self.character_location_at(place).admin_id
-                    .and_then(|d| self.supply_controller(d));
+                    .and_then(|d| self.jurisdiction_controller(d));
                 let home = authority(&org.place).ok_or_else(|| invalid("无法确认投资方属地"))?;
                 let host = authority(&economy.place).ok_or_else(|| invalid("无法确认厂址属地"))?;
                 if home != host && !self.commercial_ports().any(|(p,h,o,_,factories)| factories && h == host

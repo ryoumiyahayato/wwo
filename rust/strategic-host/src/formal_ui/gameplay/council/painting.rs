@@ -23,7 +23,9 @@ impl Book<'_,'_> {
     fn label(&mut self, text: &str, [x,y,w,h]: [f32;4], color: Color, size: f32, right: bool) {
         let skin = self.screen.skin;
         let scale = size.min(w / skin.width(text,0).max(1.)).max(0.);
-        skin.text_scaled(self.ink,text,0,[x,y+(h-20.*scale)*0.5,w+0.3],color,scale,right);
+        // text_scaled takes the right edge as its anchor for right-aligned text.
+        let anchor = if right { x + w } else { x };
+        skin.text_scaled(self.ink,text,0,[anchor,y+(h-20.*scale)*0.5,w+0.3],color,scale,right);
     }
 
     fn button(&mut self, r @ [x,y,w,h]: [f32;4], label: &str, action: Option<Action>, active: bool) {
@@ -106,7 +108,8 @@ impl Book<'_,'_> {
         let desk = &d.hud.desk;
         let tab_width = (w-15.)/6.;
         for (i,(tab, label)) in Tab::ALL.into_iter().enumerate() {
-            self.button([x+i as f32*(tab_width+3.),y,tab_width,33.],label,Some(choice(Input::Switch(i))),desk.council.tab==tab);
+            self.button([x+i as f32*(tab_width+3.),y,tab_width,33.],label,Some(choice(Input::Switch(i))),
+                desk.council.forming.is_none() && desk.council.tab == tab);
         }
         let mut top = y+41.;
         let message = &desk.message;
@@ -207,7 +210,7 @@ impl Book<'_,'_> {
         }
         let footer = y+h-34.;
         self.m.rect(x,footer-6.,w,1.,p.line);
-        let back = if !desk.council.trail.is_empty() || desk.council.tab != Tab::Summary {
+        let back = if desk.council.forming.is_some() || !desk.council.trail.is_empty() || desk.council.tab != Tab::Summary {
             choice(Input::Back)
         } else if desk.register_return.is_some() {
             act(Control::Open(Drawer::RegisterBack(register_rows(d.hud.register_bounds(d.size)[3]))))
@@ -255,7 +258,9 @@ pub(in crate::formal_ui::gameplay) fn draw(d: &Display<'_>, world: Option<&Initi
     skin1900::rule(m,left,y+54.,width);
     close_button(m,hits,[x+w-23.,y+21.],act(Control::Open(Drawer::Closed)));
     let mut book = Book { screen:d, m, ink, hits };
-    book.label("组织议事",[left+4.,y+4.,aside,44.],p.gold,1.14,false);
+    let founding = (aside * 0.41).min(89.);
+    book.label("组织议事",[left+4.,y+4.,aside-founding-10.,44.],p.gold,1.14,false);
+    book.button([left+aside-founding,y+12.,founding,29.],"发起登记",Some(choice(Input::Found)),state.forming.is_some());
     let Some(sheet) = current.as_ref() else {
         book.label("正在更新记录",[page,y+3.,span-40.,44.],p.muted,0.9,false);
         return;

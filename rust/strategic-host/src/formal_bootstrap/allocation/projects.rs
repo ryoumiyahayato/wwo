@@ -130,6 +130,9 @@ impl InitialWorld {
             && matches!(r.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)).count();
         n += usize::from(self.research_progress(id).is_some());
         n += self.active_carrier_works(id).count();
+        if row.kind().is_government() || row.kind() == Kind::MilitaryUnit {
+            n += self.active_policing(id).count();
+        }
         if self.civic_payer(row) {n+=self.open_municipal_works(id,None);}
         if row.kind().is_government() {n+=self.open_arms_contracts(id);}
         if let Some(firm) = org.and_then(|o| o.firm.as_deref()) {
@@ -159,6 +162,15 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn allocation_room(&self, org: &str) -> usize {
         self.allocation_room_for(org, None)
+    }
+
+    // A replacement is a new paid research project. Only the displaced
+    // project can surrender a slot, not any other grandfathered commitment.
+    pub(in crate::formal_bootstrap) fn research_slot_available(&self, org: &str, replace: bool) -> bool {
+        let Some(row) = OrgId::new(org).ok().and_then(|id| self.org_registry.live(&id).ok())
+            else { return false };
+        let returned = usize::from(replace && self.research_progress(org).is_some());
+        self.execution_load(row, None).saturating_sub(returned) < self.execution_capacity(row).0
     }
 
     pub(in crate::formal_bootstrap) fn allocation_room_for(&self, org: &str, open_lots: Option<usize>) -> usize {
@@ -200,13 +212,25 @@ impl InitialWorld {
                     goods.insert("preserved_food".into(), (personnel as i64).saturating_mul(self.staple_weight_target() as i64));
                 }
                 for (k,q) in army.equipment_targets() { *goods.entry(k).or_default() += q; }
+                for good in MILITARY_GOODS {
+                    if !goods.contains_key(good) && (self.in_transit_army_milli(id, good) > 0
+                        || self.org_registry.allocation.stopped(id, good) || self.allocation_serial(id, good).is_some()) {
+                        goods.insert(good.to_owned(), 0);
+                    }
+                }
                 for (good, q) in goods {
                     let cargo = self.in_transit_army_milli(id,&good);
                     let stock = army.ordnance.equipment_milli.get(&good).copied().unwrap_or_default()
                         + self.unissued_army_freight_milli(id,&good);
                     let label = if good=="preserved_food" { "军粮（含伤员）" } else { commodity(&good) };
-                    add(&good,label,&format!("战时编制上限 {q}，已配及待发 {stock}，在途 {cargo} 千分单位"),
-                        (cargo > 0).then_some(AllocationPhase::Waiting));
+                    let held = self.interrupted_depot_milli(id, &good);
+                    let moving = cargo - held;
+                    let mut basis = format!("战时编制上限 {q}，已配及待发 {stock}，在途 {moving} 千分单位");
+                    if held > 0 {
+                        basis.push_str(&format!("，停站待续运 {held} 千分单位"));
+                        if held == cargo { basis.push_str("。终止后原货主保留实停地库存，恢复受理不续原单"); }
+                    }
+                    add(&good,label,&basis,(cargo > 0).then_some(AllocationPhase::Waiting));
                 }
             }
         }
@@ -267,6 +291,17 @@ impl InitialWorld {
         if let Some(project) = self.research_progress(id) {
             add("research","研究",&format!("{}，已用 {} / {} 日", project.technology, project.elapsed_days, project.required_days),
                 Some(AllocationPhase::Active));
+        }
+        if row.kind().is_government() || row.kind() == Kind::MilitaryUnit {
+            for (decision, army, left) in self.active_policing(id) {
+                let order = &decision.order;
+                let present = self.can_garrison(&order.government, order.district, army);
+                let status = if present { "驻防中" } else { "驻防中断，保留原预付和名额" };
+                add(&format!("security:{}", order.id), "治安派遣",
+                    &format!("区 {}，{} 派遣 {}，已预付 {} 分，剩余 {left} 日，{status}。签发后本区冷却 42 日",
+                        order.district.index(), order.government, army, decision.paid),
+                    Some(if present { AllocationPhase::Active } else { AllocationPhase::Waiting }));
+            }
         }
         for r in self.construction_records().filter(|r| r.project.organization == id
             && matches!(r.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)) {
@@ -329,4 +364,45 @@ impl InitialWorld {
         }).collect();
         Ok(AllocationView {capacity,active:self.execution_load(row,None),factors,available,items})
     }
+}
+
+#[cfg(test)]
+#[test]
+fn research_replacement_requires_room_after_downgrade() -> io::Result<()> {
+    use crate::org_core::{Amendment, Percent};
+    let data = crate::formal_bootstrap::WorldBootstrap::load()?;
+    let mut w = data.create("german_empire")?;
+    let shop = "organization:opening_berlin_merchant";
+    w.accept_organization_partnership(shop)?;
+    w.fund_research_fixture(shop, 1_000);
+    let id = OrgId::new(shop)?;
+    w.org_registry.amend(&id, Amendment::Openness(Percent::new(100)?))?;
+    let choices: Vec<_> = w.eligible_research(shop).filter(|(_, t, _)| t.research_days <= 400)
+        .take(2).map(|(key, _, _)| key.to_owned()).collect();
+    assert_eq!(choices.len(), 2);
+    w.switch_research(shop, &choices[0])?;
+    // Fill the other slots with pending merchandise orders. A switch is
+    // allowed while exactly full because it replaces only its own project.
+    let room = w.allocation_room(shop);
+    for good in MILITARY_GOODS.into_iter().chain(["wheat", "rice"]).take(room) {
+        w.org_registry.allocation.start(shop, format!("trade:{good}"), w.clock.current_day());
+    }
+    assert_eq!(w.allocation_room(shop), 0);
+    w.switch_research(shop, &choices[1])?;
+    w.org_registry.amend(&id, Amendment::Openness(Percent::new(0)?))?;
+    for i in 0..w.org_registry.get(&id)?.factions().len() {
+        w.org_registry.set_discontent(&id, i, Percent::new(100)?)?;
+    }
+    let view = w.allocation_view(shop)?;
+    assert!(view.active > view.capacity);
+    let firm = w.organization(shop).unwrap().firm.clone().unwrap();
+    let cash = w.ledger.default_account(&firm).unwrap().available;
+    w.switch_research(shop, &choices[1])?;
+    assert!(w.switch_research(shop, &choices[0]).is_err());
+    assert_eq!(w.ledger.default_account(&firm).unwrap().available, cash);
+    assert_eq!(w.research_progress(shop).unwrap().technology, choices[1]);
+    w.cancel_research(shop)?;
+    assert!(w.start_research(shop, &choices[0]).is_err());
+    assert_eq!(w.ledger.default_account(&firm).unwrap().available, cash);
+    Ok(())
 }

@@ -90,12 +90,16 @@ impl InitialWorld {
 
     pub(super) fn post_printed_issues(&mut self,id:&str,day:i64) {
         for key in ["office","activity"] {
-            if self.org_registry.allocation.stopped(id,key) {continue;}
-            let (state,_,_,_)=self.paper_plan(id,key,day);
-            let book=&mut self.org_registry.allocation;
-            if state.ordered>0 || state.ready>0 || state.carry>0 || book.policy(id,key).is_some() {
-                book.entry(id,key).printed=Some(state);
-            }
+            self.post_printed_issue(id, key, day);
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn post_printed_issue(&mut self,id:&str,key:&str,day:i64) {
+        if self.org_registry.allocation.stopped(id,key) {return;}
+        let (state,_,_,_)=self.paper_plan(id,key,day);
+        let book=&mut self.org_registry.allocation;
+        if state.ordered>0 || state.ready>0 || state.carry>0 || book.policy(id,key).is_some() {
+            book.entry(id,key).printed=Some(state);
         }
     }
 }
@@ -134,6 +138,10 @@ mod tests {
         assert_eq!(restored.organization_procurements(id).count(),1);
         assert_eq!(p(&restored,"activity").ready,left);
         assert_eq!(p(&restored,"office").carry,25);
+        restored.apply_player_allocation(id,AllocationChange::Stop("office".into()))?;
+        restored.apply_player_allocation(id,AllocationChange::Resume("office".into()))?;
+        assert_eq!(p(&restored,"office").carry,25);
+        assert_eq!(restored.org_registry.allocation.target(id,"office"), Satisfaction::Low);
         assert_eq!(before,restored.ledger.cash_conservation());
         Ok(())
     }

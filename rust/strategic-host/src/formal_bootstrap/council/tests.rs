@@ -84,6 +84,11 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     assert_eq!(w.motion(&id, chosen)?.decide, w.motion(&id, alternative)?.decide);
     w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new())?;
     let voter = Principal::Faction(1);
+    assert_eq!(w.own_ballot_preview(&id, chosen, &voter), Some(Ballot::Support));
+    assert_ne!(w.own_ballot_preview(&id, alternative, &voter), Some(Ballot::Support));
+    assert_eq!(w.own_ballot_preview(&id, chosen, &Principal::Faction(0)), None);
+    w.cast_organization_vote(&id, chosen, voter.clone(), Ballot::Neutral)?;
+    assert_eq!(w.own_ballot_preview(&id, chosen, &voter), Some(Ballot::Neutral));
     assert!(w.cast_organization_vote(&id, chosen, voter.clone(), Ballot::Veto).is_err());
     w.cast_organization_vote(&id, chosen, voter.clone(), Ballot::Support)?;
     assert!(w.cast_organization_vote(&id, alternative, voter, Ballot::Support).is_err());
@@ -138,7 +143,12 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     use crate::formal_bootstrap::allocation::AllocationPhase;
     let data = WorldBootstrap::load()?;
     let start = Instant::now();
-    let mut w = data.create("empire_of_japan")?;
+    let opening = std::env::var("WWO_ORG_OPENING").ok();
+    let polity = opening.as_deref().unwrap_or("empire_of_japan");
+    let mut w = if opening.is_some() { data.create_sovereign(polity)? } else { data.create(polity)? };
+    let madrid = OrgId::new("organization:gov_kingdom_of_spain")?;
+    println!("opening government {polity}  Madrid signer {:?}", w.org_registry.office_person(&madrid));
+    let mut last_signer = w.org_registry.office_person(&madrid).map(str::to_owned);
     let original = w.named_people().count();
     let check_sites = |world: &InitialWorld| -> io::Result<usize> {
         let mut firms = BTreeSet::new();
@@ -168,6 +178,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let mut phases = Vec::new();
     let mut alternatives = 0;
     let mut observed = 0;
+    let mut waiting_since = BTreeMap::new();
     let duration = std::env::var("WWO_ORG_DAYS").ok()
         .and_then(|d| d.parse::<i64>().ok()).unwrap_or(56).max(56);
     for day in 1..=duration {
@@ -178,13 +189,25 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         phases.push(day_measurement::take_organization());
         let _ = day_measurement::take();
         assert_eq!(w.clock.current_day(), day);
+        let signer = w.org_registry.office_person(&madrid);
+        if signer != last_signer.as_deref() || day == 865 || day == 866 {
+            println!("day {day}   Madrid signer {signer:?}   office {:?}", w.org_registry.office(&madrid));
+            last_signer = signer.map(str::to_owned);
+        }
         let (actual, authorized) = w.ledger.cash_conservation();
         assert_eq!(actual, authorized, "day {day}");
         if day % 7 == 0 || day == 1 || day == duration {
             let mut activity = BTreeMap::new();
             let mut delays = BTreeMap::new();
+            let mut current_wait = BTreeMap::new();
+            let (mut links, mut nominal, mut interventions) = (0usize, 0usize, 0usize);
             let (mut charged, mut waiting, mut over_capacity, mut oldest, mut pending) = (0usize,0usize,0usize,0i64,0usize);
             for row in w.org_registry.iter() {
+                if let Some(link) = row.affiliation() {
+                    links += 1;
+                    nominal += usize::from(link.control.get() == 0);
+                    interventions += usize::from(link.intervention_day.is_some_and(|d| d > observed));
+                }
                 let motions = w.organization_motions(row.id());
                 if !motions.is_empty() {
                     *activity.entry(format!("{:?}", row.kind())).or_insert(0usize) += 1;
@@ -202,11 +225,18 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     waiting += view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting).count();
                     for item in view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting) {
                         *delays.entry(item.id.split(':').next().unwrap().to_owned()).or_insert(0usize) += 1;
+                        let key = (row.id().as_str().to_owned(), item.id.clone(), item.serial);
+                        let first = waiting_since.get(&key).copied().unwrap_or(day);
+                        current_wait.insert(key, first);
                     }
                     over_capacity += usize::from(view.active > view.capacity);
                 }
             }
             observed = day;
+            waiting_since = current_wait;
+            let prolonged = waiting_since.values().filter(|&&since| day - since >= 56).count();
+            let longest = waiting_since.iter().min_by_key(|(_, d)| **d).map(|(key, d)| (key, day - d));
+            println!("day {day}   affiliations {links} no control {nominal} intervened {interventions}   waiting samples 56d+ {prolonged} longest {longest:?}");
             let counts = w.council_totals();
             assert_eq!(counts.approved, counts.completed + counts.failed + counts.revoked + pending as u64);
             println!("day {day}   rival filings {alternatives}   waiting by need {delays:?}");

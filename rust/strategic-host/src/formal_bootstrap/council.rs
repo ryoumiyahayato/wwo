@@ -20,11 +20,19 @@ mod negotiation;
 mod daily;
 mod information;
 mod platform;
+mod positions;
 mod coalitions;
 #[cfg(test)]
 mod tests;
 pub use information::*;
 pub use negotiation::*;
+pub use positions::PolicyAxis;
+
+pub fn meeting_date(day: i64) -> String {
+    if day < 0 { return "未登记".into(); }
+    let (year, month, day) = crate::calendar::date_at_day(day);
+    format!("{year}.{month:02}.{day:02}")
+}
 
 const HISTORY: usize = 8;
 const DRAFT_DAYS: i64 = 2;
@@ -94,6 +102,7 @@ impl Tally {
 pub enum Measure {
     OpenFund,
     Programme(Ideology),
+    Position(PolicyAxis, u16),
     Disclosure(u8),
     Franchise(Power),
     Succession(Succession),
@@ -106,7 +115,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Programme,
+    Fund, Programme, Position(PolicyAxis),
     Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
 }
@@ -116,6 +125,7 @@ impl Measure {
         match self {
             Self::OpenFund => Subject::Fund,
             Self::Programme(_) => Subject::Programme,
+            Self::Position(axis, _) => Subject::Position(*axis),
             Self::Disclosure(_) => Subject::Disclosure,
             Self::Franchise(_) => Subject::Franchise,
             Self::Succession(_) => Subject::Succession,
@@ -127,7 +137,7 @@ impl Measure {
                 AllocationChange::Priority(key, _) => Subject::Priority(key),
                 AllocationChange::Share(key, _) => Subject::Share(key),
                 AllocationChange::Target(key, _) => Subject::Target(key),
-                AllocationChange::Start(key) | AllocationChange::Stop(key) => Subject::Project(key),
+                AllocationChange::Start(key) | AllocationChange::Stop(key) | AllocationChange::Resume(key) => Subject::Project(key),
             },
         }
     }
@@ -197,6 +207,15 @@ pub struct Motion {
     pub faction_votes: [Option<Ballot>; 4],
     pub stances: Vec<Stance>,
     pub note: String,
+}
+
+impl Motion {
+    pub fn review_day(&self) -> i64 { self.opened + DRAFT_DAYS }
+
+    pub fn implementation_day(&self) -> i64 {
+        self.decide + if matches!(self.measure, Measure::Revoke(_)) { 0 }
+            else if self.measure.protected() { 7 } else { 1 }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]

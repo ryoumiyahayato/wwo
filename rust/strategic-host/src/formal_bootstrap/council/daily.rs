@@ -69,15 +69,13 @@ impl InitialWorld {
         if self.org_registry.live(id).is_err() || self.political_successor(raw).is_some() || self.civic_retired(raw) {
             return self.close_motion(id, n, Stage::Failed, "实施主体已撤销或合并");
         }
-        let wait = if matches!(m.measure, Measure::Revoke(_)) { 0 }
-            else if m.measure.protected() { 7 } else { 1 };
-        let due = m.decide + wait;
+        let due = m.implementation_day();
         let deadline = m.deadline;
         let measure = m.measure.clone();
         if day < due {
             let m = self.chamber_mut(id).motions.iter_mut().find(|a| a.number == n).unwrap();
             m.stage = Stage::Executing;
-            m.note = format!("条款公布中，第 {due} 日生效");
+            m.note = format!("条款公布中，{} 生效", super::meeting_date(due));
             return Ok(());
         }
         match self.implement_measure(id, &measure) {
@@ -113,7 +111,7 @@ impl InitialWorld {
         for person in withdrawn { self.leave_organization_factions(id.as_str(), &person); }
         self.consider_alternatives(id, day);
         for m in &mut self.chamber_mut(id).motions {
-            if m.stage == Stage::Draft && m.opened + DRAFT_DAYS <= day {
+            if m.stage == Stage::Draft && m.review_day() <= day {
                 m.stage = Stage::Review;
                 m.note = "审议开放，表决日按届时有效资格计票".into();
             }
@@ -185,12 +183,11 @@ impl InitialWorld {
             && row.charter().distribution == Distribution::Dividends {
             return Some((slot, Measure::Distribution(Distribution::ProfitSharing)));
         }
-        self.local_platform_request(row)
+        self.chapter_request(row).or_else(|| self.local_platform_request(row))
     }
 
     fn propose_if_timely(&mut self, id: &OrgId, slot: usize, measure: Measure) {
         let day = self.clock.current_day();
-        if self.represents_faction(id, slot, &self.player) { return; }
         if self.organization_motions(id).iter().any(|m| m.measure.subject() == measure.subject()
             && (!m.stage.finished() || m.closed.is_some_and(|d| d + 56 > day))) {
             return;
@@ -275,6 +272,7 @@ impl InitialWorld {
                     || !m.stage.open() && m.decide > today
                     || matches!(m.measure, Measure::Revoke(n) if n == 0 || n >= m.number)
                     || matches!(m.measure, Measure::Disclosure(n) if n > 100 || n % 25 != 0)
+                    || matches!(m.measure, Measure::Position(_, n) if n > 10_000 || m.basis != Power::Members)
                     || matches!(m.measure, Measure::Appoint(Principal::Faction(i)) if i >= seats)
                     || matches!(m.measure, Measure::Allocate(ref change) if change.item().is_empty())
                     || m.stances.iter().any(|s| s.agreement == s.author.is_some()

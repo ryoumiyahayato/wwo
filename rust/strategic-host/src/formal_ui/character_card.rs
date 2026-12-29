@@ -52,19 +52,23 @@ impl Display<'_> {
         occupied.extend(self.player_mirror_bounds());
     }
 
-    pub(super) fn draw_player_mirror(&self, art: &mut Mesh, solid: &mut Mesh, hits: &mut Vec<Hit>) {
-        let Some(bounds) = self.player_mirror_bounds() else { return; };
-        let Some(session) = self.session else { return; };
-        let Some(character) = &session.character else { return; };
+    pub(super) fn player_likeness(&self) -> Option<mirror_avatar::Likeness> {
+        let session = self.session.filter(|s| !s.observer)?;
+        let character = session.character.as_ref()?;
         let sex = character.card.sex.or_else(|| {
             self.written_world?.population().sex_for_person(&session.player)
         });
-        let tint = if crate::lobby::contains(bounds, self.cursor) { [255; 4] } else { [241,235,225,255] };
-        self.skin.tinted_sprite(art, "portrait", bounds, tint);
         let costume = character.card.costume.or_else(|| {
             mirror_avatar::costume(self.written_world?, &session.player)
         });
-        match sex.and_then(|s| mirror_avatar::Likeness::read(&character.profile, s, costume)) {
+        mirror_avatar::Likeness::read(&character.profile, sex, costume)
+    }
+
+    pub(super) fn draw_player_mirror(&self, art: &mut Mesh, solid: &mut Mesh, hits: &mut Vec<Hit>) {
+        let Some(bounds) = self.player_mirror_bounds() else { return; };
+        let tint = if crate::lobby::contains(bounds, self.cursor) { [255; 4] } else { [241,235,225,255] };
+        self.skin.tinted_sprite(art, "portrait", bounds, tint);
+        match self.player_likeness() {
             Some(face) => face.mirror(solid, bounds),
             None => mirror_avatar::draw_unrecorded(solid, bounds),
         }

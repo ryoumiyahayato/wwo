@@ -59,6 +59,45 @@ fn existing_cabinets_and_contracted_partner_transfer_only_the_mandate() {
 }
 
 #[test]
+fn designated_bloc_chair_can_nominate_but_only_loss_of_control_transfers_the_seat() {
+    use crate::org_core::{Engagement, HistoricalCandidate, Percent, Traits};
+    let mut w = WorldBootstrap::load().unwrap().create("german_empire").unwrap();
+    let id = OrgId::new("organization:opening_berlin_merchant").unwrap();
+    let bloc = Principal::Faction(1);
+    let member = Principal::Person(w.player.clone());
+    w.accept_organization_partnership(id.as_str()).unwrap();
+    w.org_registry.amend(&id, Amendment::Succession(Succession::Designation)).unwrap();
+    w.issue_office_command(&id, OfficeCommand::Designate(bloc.clone())).unwrap();
+    w.issue_office_command(&id, OfficeCommand::Resign).unwrap();
+    w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    w.advance_offices().unwrap();
+    assert_eq!(w.org_registry.office_holder(&id), Some(bloc.clone()));
+    let nominate = OfficeCommand::Designate(member.clone());
+    assert!(w.issue_office_command(&id, nominate.clone()).is_err());
+    let chair = HistoricalCandidate { person: &w.player, ideology: Percent::default(), traits: Traits::default() };
+    w.org_registry.engage(&id, 1, Engagement::Enter, Percent::default(), &[chair],
+        || panic!("the named candidate must occupy the seat")).unwrap();
+    assert_eq!(w.faction_chair(&id, 1), Some(w.player.as_str()));
+    w.issue_office_command(&id, nominate).unwrap();
+    assert!(w.issue_office_command(&id, OfficeCommand::Resign).is_err());
+    assert!(w.issue_office_command(&id, OfficeCommand::Delegate(member.clone())).is_err());
+    assert!(!w.org_can_operate(id.as_str(), &w.player));
+    w.clock.advance_minutes(365 * MINUTES_PER_DAY).unwrap();
+    let row = w.org_registry.live(&id).unwrap();
+    assert!(w.due_office_change(row, w.org_registry.office(&id).unwrap()).is_none());
+    w.org_registry.set_control(&id, &[Percent::new(100).unwrap(), Percent::default()]).unwrap();
+    assert!(w.office_options(&id).is_empty());
+    w.advance_offices().unwrap();
+    assert!(w.org_registry.office_is_acting(&id));
+    w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    w.advance_offices().unwrap();
+    assert_eq!(w.org_registry.office_holder(&id), Some(member));
+    assert_eq!(w.org_registry.office(&id).unwrap().predecessor, Some(bloc));
+    assert!(!w.org_registry.office_is_acting(&id));
+    w.validate_offices().unwrap();
+}
+
+#[test]
 fn rotation_waits_a_full_term_and_a_minor_heir_requires_an_interim() {
     use crate::formal_population::CohortSex;
     let bootstrap = WorldBootstrap::load().unwrap();

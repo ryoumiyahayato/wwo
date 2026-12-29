@@ -132,7 +132,7 @@ impl InitialWorld {
                 if !stock.inventory.is_finite() || stock.inventory < 0.001 {continue;}
                 let Some(price) = self.army_supply_price(id,unit,center,good) else {continue};
                 let available = (stock.inventory * 1000.).floor().min(MAX_AMOUNT as f64) as i64;
-                offers.push((stock.price_ticks_at(price),rank,good,available,price));
+                offers.push((stock.ask_ticks_at(price),rank,good,available,price));
             }
         }
         offers.sort_unstable();
@@ -150,6 +150,7 @@ impl InitialWorld {
             else {self.org_registry.allocation.target(id,key).limit(full)};
         let landed = self.take_army_allocation(id,key,target);
         let delayed = self.in_transit_army_milli(id,key).min(target-landed);
+        if delayed > 0 { self.resume_depot_freight(id, key, target - landed)?; }
         let (local,dispatched) = self.supply_from_military_depot(id,key,target-landed-delayed)?;
         Ok((personnel,landed+local,target-delayed-dispatched,target))
     }

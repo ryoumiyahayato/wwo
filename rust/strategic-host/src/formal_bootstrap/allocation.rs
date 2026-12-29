@@ -54,13 +54,14 @@ pub enum AllocationChange {
     Target(String, Option<Satisfaction>),
     Start(String),
     Stop(String),
+    Resume(String),
 }
 
 impl AllocationChange {
     pub fn item(&self) -> &str {
         match self {
             Self::Priority(id, _) | Self::Share(id, _) | Self::Target(id, _)
-            | Self::Start(id) | Self::Stop(id) => id,
+            | Self::Start(id) | Self::Stop(id) | Self::Resume(id) => id,
         }
     }
 }
@@ -158,6 +159,10 @@ struct Policy {
     served_on: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     printed: Option<paper::Printed>,
+    /// Unbilled fractional limits for steel and machine parts, in hundredths
+    /// of an indivisible lot. These are neither stock nor a cash claim.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shift_fraction: Option<[u8; 2]>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -200,6 +205,24 @@ impl AllocationBook {
 
     pub(in crate::formal_bootstrap) fn target(&self, org: &str, item: &str) -> Satisfaction {
         self.policy(org, item).and_then(|p| p.player_target.or(p.charter_target)).unwrap_or_default()
+    }
+
+    /// Scale only work actually performed. A one-line plant running on
+    /// every fourth day must not always hit the fourth day of a second cycle.
+    pub(in crate::formal_bootstrap) fn shop_lots(&mut self, org: &str, assigned: i64) -> [i64; 2] {
+        let mut lots = [assigned.max(0) / 40, assigned.max(0) / 350];
+        if self.stopped(org, "consumables") { return [0, 0]; }
+        let rate = self.target(org, "consumables").percent();
+        if rate == 100 || lots == [0, 0] { return lots; }
+        let p = self.entry(org, "consumables");
+        let mut carry = p.shift_fraction.unwrap_or_default();
+        for (amount, part) in lots.iter_mut().zip(&mut carry) {
+            let billed = i128::from(*amount) * i128::from(rate) + i128::from(*part);
+            *amount = (billed / 100) as i64;
+            *part = (billed % 100) as u8;
+        }
+        p.shift_fraction = (carry != [0, 0]).then_some(carry);
+        lots
     }
 
     pub(in crate::formal_bootstrap) fn priority(&self, org: &str, item: &str) -> Priority {

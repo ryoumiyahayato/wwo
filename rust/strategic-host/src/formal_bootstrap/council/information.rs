@@ -184,6 +184,7 @@ impl InitialWorld {
         match measure {
             Measure::OpenFund => "开立会费账户".into(),
             Measure::Programme(axis) => format!("纲领调整  ·  {}增加至多 2.5 个百分点", axis.council_label()),
+            Measure::Position(axis, bp) => format!("{}主张调整为 {}.{:02}%", axis.label(), bp / 100, bp % 100),
             Measure::Disclosure(v) => format!("信息公开度调至 {v}%"),
             Measure::Franchise(v) => format!("常规议事改依{}权", v.label()),
             Measure::Succession(v) => format!("负责人改行{}制", v.label()),
@@ -202,6 +203,7 @@ impl InitialWorld {
                     AllocationChange::Share(_, share) => share.map_or("按剩余缺口".into(), |n| format!("章程权重 {n}")),
                     AllocationChange::Start(_) => "启动".into(),
                     AllocationChange::Stop(_) => "终止".into(),
+                    AllocationChange::Resume(_) => "恢复受理".into(),
                 };
                 format!("{name} · {action}")
             }
@@ -256,7 +258,7 @@ impl InitialWorld {
                             .take_while(|r| r.minute >= when)
                             .filter(|r| r.minute == when && !r.incoming && r.kind == "dividend")
                             .map(|r| i128::from(r.amount)).sum();
-                        lines.push(format!("最近分配  第 {} 日    {}", when / crate::formal_clock::MINUTES_PER_DAY,
+                        lines.push(format!("最近分配  {}    {}", super::meeting_date(when / crate::formal_clock::MINUTES_PER_DAY),
                             currency.ledger_amount(total)));
                     }
                 }
