@@ -802,9 +802,9 @@ impl<'a> Plan<'a> {
                     if self.place_scaled(asset, q, bearing, corridors::VILLAGE_MPP, scale)?
                         || self.place_scaled(asset, q, axis, corridors::VILLAGE_MPP, scale)?
                     {
-                        // Reduce within the tested parcel; the clearance
-                        // reservation and the source coordinates stay fixed.
-                        self.instances.last_mut().unwrap().scale *= 0.76 + 0.24*variable;
+                        // Keep the roof group legible at 48 m/px. Use 78–100%
+                        // of the cleared parcel, including on narrow banks.
+                        self.instances.last_mut().unwrap().scale *= 0.89 + 0.11*variable;
                         placed += 1;
                         found = true;
                         break;
