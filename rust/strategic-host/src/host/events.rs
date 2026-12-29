@@ -445,6 +445,7 @@ impl Host {
             self.logistics=Default::default();
             self.traffic_motion=Default::default();
             self.glyph_interval=None;
+            self.glyph_pacing=Default::default();
             self.traffic_publication=None;
             self.sky_motion=Default::default();
             self.published_map=None;
@@ -1596,6 +1597,7 @@ impl ApplicationHandler<HostEvent> for Host {
             let sky=map && focus && running && !self.config.background
                 && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None && !self.hud.market_map
                 && !self.hud.desk.modal.get() && !self.loading() && self.sky_motion.pending();
+            let mut glyph_due=false;
             let periodic=if active {Some(self.last_frame_start+ACTIVE_FRAME)}
                 else if traffic || sky {
                     let cost=self.last_present.saturating_duration_since(self.last_frame_start);
@@ -1605,6 +1607,7 @@ impl ApplicationHandler<HostEvent> for Host {
                     let traffic_delay=self.glyph_interval.map_or(IDLE_FRAME,|d|
                         d.max(IDLE_FRAME).max(cost+cost/4).min(Duration::from_millis(125)));
                     let sky_delay=self.sky_interval.max(cost*2).min(Duration::from_millis(200));
+                    glyph_due=traffic && self.glyph_interval.is_some() && (!sky || traffic_delay<sky_delay);
                     let delay=if !traffic {sky_delay} else if sky {traffic_delay.min(sky_delay)} else {traffic_delay};
                     Some(self.last_frame_start+delay)
                 }
@@ -1630,7 +1633,8 @@ impl ApplicationHandler<HostEvent> for Host {
                         } else {
                             match renderer.request_frame() {
                                 // FrameReady wakes the loop. No timer is needed for the acquire.
-                                Ok(false)=>(),
+                                Ok(false)=>self.glyph_pacing.requested=glyph_due && !self.dirty
+                                    && !timing && !capture && self.trial.movement.is_none(),
                                 Ok(true)=>{
                                     window.request_redraw();
                                     // Some platforms deliver the paint after AboutToWait.

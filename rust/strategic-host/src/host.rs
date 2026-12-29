@@ -153,6 +153,32 @@ struct PublishedMap {
     viewer: Option<(String, bool)>,
     staff: Option<(overlay::Mesh, Vec<(overlay::Mesh, ui::Ink)>)>,
 }
+// Feedback only for frames requested by the regional freight timer. A
+// world publication or a long first acquire isn't a measure of GPU load.
+#[derive(Default)]
+struct GlyphPacing {
+    requested: bool,
+    samples: u8,
+    busy: u8,
+    reduced: bool,
+    clear_window: bool,
+}
+
+impl GlyphPacing {
+    fn observe(&mut self, idle: bool) {
+        self.samples += 1;
+        self.busy += u8::from(!idle);
+        // One window spans the maximum number of draws per step. Ignore
+        // isolated misses and require two clear windows before speeding up.
+        if self.samples < 8 { return; }
+        if self.busy >= 3 { self.reduced = true; }
+        else if self.busy == 0 && self.clear_window { self.reduced = false; }
+        self.clear_window = self.busy == 0;
+        self.samples = 0;
+        self.busy = 0;
+    }
+}
+
 struct Host {
     published_map: Option<PublishedMap>,
     military_edges: ui::SiteEdges,
@@ -168,6 +194,7 @@ struct Host {
     transport_scene:Option<transport_scene::TransportScene>,
     traffic_motion: crate::cold_scene::traffic::Motion,
     glyph_interval: Option<Duration>,
+    glyph_pacing: GlyphPacing,
     traffic_publication: Option<wwo_map_lab::formal_clock::ClockSnapshot>,
     sky_motion: crate::cold_scene::traffic::Motion,
     sky_interval: Duration,
@@ -448,7 +475,7 @@ impl Host {
             size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),presented_palaces:Vec::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
-            traffic_motion:Default::default(),glyph_interval:None,traffic_publication:None,
+            traffic_motion:Default::default(),glyph_interval:None,glyph_pacing:Default::default(),traffic_publication:None,
             sky_motion:Default::default(),sky_interval:Duration::ZERO,
             version:None,last_palette:None,water_phase:0.,last_water_tick:started,trial,hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,map_style_theme:preferences.map_style_theme,..Hud::default()},skin,exit_requested:false,
             prologue: None,menu_themes,selection_warmup:None,
@@ -2262,6 +2289,9 @@ impl Host {
             // range here so the host fade is applied exactly once per draw.
             models.extend(map.vehicle_models.iter().map(|m| landmarks::VisibleModel { city_page:None, ..*m }));
         }
+        let moving=self.drag.is_some() || self.focus.is_some() || self.wheel_zoom.is_some() || self.trial.movement.is_some()
+            || self.velocity[0].hypot(self.velocity[1])>9. || self.last_camera_input.is_some_and(|t|now.saturating_duration_since(t)<Duration::from_millis(180));
+        let steady_glyphs = sky_active && !camera_changed && !moving;
         let mut glyph_interval = None;
         if let Some(layer) = cargo.filter(|_| show_logistics && self.camera.mpp > crate::cold_scene::consignments::HANDOFF) {
             if near_cargo {
@@ -2270,7 +2300,7 @@ impl Host {
                 // Only the budgeted representatives on this projection
                 // drive redraw. Invisible or subpixel steps sync on publish.
                 let rate = layer.cargo_markers().iter().map(|m| m.pixels_per_minute).fold(0., f64::max);
-                glyph_interval = motion.glyph_interval(rate, session.speed);
+                glyph_interval = motion.glyph_interval(rate, session.speed, steady_glyphs && self.glyph_pacing.reduced);
                 motion.visible |= glyph_interval.is_some();
             }
         }
@@ -2349,8 +2379,6 @@ impl Host {
             }
             view.road_layer[2] = renderer.previous_ink_scale().to_bits();
         }
-        let moving=self.drag.is_some() || self.focus.is_some() || self.wheel_zoom.is_some() || self.trial.movement.is_some()
-            || self.velocity[0].hypot(self.velocity[1])>9. || self.last_camera_input.is_some_and(|t|now.saturating_duration_since(t)<Duration::from_millis(180));
         let render_time = wwo_map_lab::runtime_perf::span("wgpu_render");
         let rendered = renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,moving,now),None,timing_frame);
@@ -2382,6 +2410,11 @@ impl Host {
             }
             self.traffic_motion = motion;
             self.glyph_interval = glyph_interval;
+            if !steady_glyphs || glyph_interval.is_none() {
+                self.glyph_pacing = GlyphPacing::default();
+            } else if std::mem::take(&mut self.glyph_pacing.requested) && !self.dirty {
+                if let Some(idle) = renderer.queue_idle_at_acquire() { self.glyph_pacing.observe(idle); }
+            }
             self.sky_motion = sky;
             self.sky_interval = view.sky_interval();
             self.last_present=presented;

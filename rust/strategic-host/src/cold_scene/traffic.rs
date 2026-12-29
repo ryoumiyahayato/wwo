@@ -76,11 +76,12 @@ impl Motion {
 
     // Cadence only. A speed change must not strand the tail of a larger
     // published step. No part of this estimate advances the sampled time.
-    pub(crate) fn glyph_interval(&self, pixels_per_minute: f64, speed: u32) -> Option<std::time::Duration> {
+    pub(crate) fn glyph_interval(&self, pixels_per_minute: f64, speed: u32, reduced: bool) -> Option<std::time::Duration> {
         let active = if self.started.is_some() { self.target? - self.from } else { 0. };
         let pixels = pixels_per_minute * active.max(15. * f64::from(speed));
         if !pixels.is_finite() || pixels < 1. { return None; }
-        let draws = (pixels / 1.5).ceil().clamp(2., 8.);
+        let budget = (pixels / 1.5).ceil().min(8.);
+        let draws = (budget - if reduced { 1. } else { 0. }).max(2.);
         Some(std::time::Duration::from_secs_f64(Self::interval() / draws))
     }
 
