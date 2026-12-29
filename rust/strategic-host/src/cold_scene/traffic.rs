@@ -59,18 +59,28 @@ impl Motion {
         self.visible && self.started.is_some()
     }
 
+    pub(crate) fn advance_published(&mut self, now: Instant, paused: bool) {
+        if let Some(target) = self.target {
+            self.sample(now, target, paused);
+        }
+    }
+
     pub(crate) fn sample(&mut self, now: Instant, minute: f64, paused: bool) {
         let previous = self.target.replace(minute);
-        if previous.is_none_or(|last| minute < last || minute - last > 60.)
+        // A pause can reach the UI before the in-flight tick returns.
+        // Resolve both publications exactly, including a second paused tick.
+        if paused || previous.is_none_or(|last| minute < last || minute - last > 60.)
             || (!self.visible && previous != Some(minute))
         {
             self.minute = minute;
             self.started = None;
             return;
         }
-        if paused {
-            // Keep the last presented pose, including during a pending step.
-            self.started = None;
+        if previous != Some(minute) {
+            // Never accumulate lag across short or delayed worker handoffs.
+            self.minute = previous.unwrap();
+            self.from = self.minute;
+            self.started = Some(now);
             return;
         }
         if let Some(start) = self.started {
@@ -79,12 +89,8 @@ impl Motion {
             #[cfg(not(windows))]
             let interval = 0.25;
             let t = (now.saturating_duration_since(start).as_secs_f64() / interval).min(1.);
-            self.minute = self.from + (previous.unwrap() - self.from) * t;
+            self.minute = self.from + (minute - self.from) * t;
             if t >= 1. { self.started = None; }
-        }
-        if previous != Some(minute) || (self.started.is_none() && self.minute < minute) {
-            self.from = self.minute;
-            self.started = Some(now);
         }
     }
 }
@@ -763,7 +769,8 @@ impl Traffic {
     // published services at the current camera without inventing new flow.
     pub(super) fn visit_published(&mut self, clock: f64, mut emit: impl FnMut(Pose)) {
         self.1 = clock;
-        for actor in &self.0 {
+        for actor in &mut self.0 {
+            if !actor.carrying_freight { actor.elapsed = clock; }
             actor.visit_active(&self.2, self.3, &mut emit);
         }
     }

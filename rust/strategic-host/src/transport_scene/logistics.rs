@@ -90,10 +90,15 @@ impl Logistics {
         self.cargo.as_ref()?.selected_progress(reservation, edge, reversed)
     }
 
-    pub(crate) fn published_for(&self, session: &crate::formal_ui::Session, good: Option<&str>) -> bool {
-        !self.stale && self.source.as_ref().is_some_and(|source|
+    pub(crate) fn reproject_published(&mut self, session: &crate::formal_ui::Session, good: Option<&str>,
+        administration: u64, camera: &Camera, size: [u32;2], scene: &TransportScene,
+        display_minute: Option<f64>) -> bool {
+        if self.stale || !self.source.as_ref().is_some_and(|source|
             source.debug == session.observer && (session.observer || source.actor == session.player)
-                && source.good.as_deref() == good)
+                && source.good.as_deref() == good && source.administration == administration)
+        { return false; }
+        let (Some(data), Some(layer)) = (&self.data, &mut self.cargo) else { return false; };
+        layer.reproject_published(data, session.total_minutes, camera, size, scene, display_minute)
     }
 
     pub(crate) fn edge_visible(&self, id:&str) -> bool {

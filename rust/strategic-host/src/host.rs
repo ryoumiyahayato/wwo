@@ -132,6 +132,7 @@ struct PublishedMap {
     vehicle_models: Vec<landmarks::VisibleModel>,
     vehicle_selection: Option<transport_ui::ObjectId>,
     cargo: bool,
+    cargo_date: Date,
     viewer: Option<(String, bool)>,
     staff: Option<(overlay::Mesh, Vec<(overlay::Mesh, ui::Ink)>)>,
 }
@@ -1541,7 +1542,7 @@ impl Host {
         }
         if transport_world.is_some() && self.published_map.is_none() {
             self.published_map=Some(PublishedMap { camera:self.camera.clone(), size:self.size, mode:self.mode,
-                vehicle_models:Vec::new(), vehicle_selection:None, cargo:false,
+                vehicle_models:Vec::new(), vehicle_selection:None, cargo:false, cargo_date:self.state.date,
                 viewer:self.state.session.as_ref().map(|s| (s.player.clone(), s.observer)),
                 planning:planning_transport, vehicles:Default::default(), staff:None });
         }
@@ -1550,6 +1551,8 @@ impl Host {
             let stamp = world.clock().snapshot();
             let minute = stamp.total_minutes as f64 + f64::from(stamp.subminute_millis) / 60_000.;
             motion.sample(now, minute, !sim_running);
+        } else if on_map {
+            motion.advance_published(now, !sim_running);
         }
         #[cfg(windows)]
         let transport_route = self.config.native.as_ref().and_then(native_start::NativeSession::selected_transport_route);
@@ -1615,6 +1618,27 @@ impl Host {
             }
             self.logistics_ui.set_hover(hover,world);
             self.logistics.highlight(self.logistics_ui.hover.as_ref().or(self.logistics_ui.selected.as_ref()));
+        }
+        let show_cargo = show_logistics || close_freight;
+        if let Some(map) = &mut self.published_map {
+            if transport_world.is_some() {
+                map.cargo = show_cargo;
+                map.cargo_date = self.state.date;
+            } else if map.cargo {
+                // The worker has the world. Only advance the very same
+                // authorised publication, without refreshing business data.
+                let good = if show_logistics { self.logistics_ui.good.as_deref() } else { None };
+                map.cargo = show_cargo && map.cargo_date == self.state.date
+                    && self.state.session.as_ref().zip(self.transport_scene.as_ref()).is_some_and(|(s, scene)| {
+                        if !self.logistics.reproject_published(s,good,self.state.administration_revision,
+                            &self.camera,self.size,scene,display_minute) { return false; }
+                        if show_logistics {
+                            self.logistics.prepare(scene,&self.camera,self.size,&date,&self.logistics_ui.preview_edges);
+                            self.logistics.highlight(self.logistics_ui.hover.as_ref().or(self.logistics_ui.selected.as_ref()));
+                        }
+                        true
+                    });
+            }
         }
         if economic && !(show_logistics && self.logistics_ui.heat && self.logistics_ui.good.is_some()
             && self.logistics.snapshot().is_some()) {
@@ -2009,19 +2033,6 @@ impl Host {
                 crate::cold_scene::paired_city(&self.world.places[i].id).is_some()));
         }
         let city_models=&self.city_models;
-        // A worker borrows the world on ordinary steps as well as at
-        // midnight. Keep the exact published model and overlay together,
-        // only within the same session, filter and camera projection.
-        let good = if show_logistics { self.logistics_ui.good.as_deref() } else { None };
-        let show_cargo = show_logistics || close_freight;
-        if let Some(map) = &mut self.published_map {
-            if transport_world.is_some() {
-                map.cargo = show_cargo;
-            } else if !show_cargo || !self.state.session.as_ref().is_some_and(|s|
-                self.logistics.published_for(s, good)) {
-                map.cargo = false;
-            }
-        }
         let cargo = self.published_map.as_ref().filter(|map| map.cargo).map(|_| &self.logistics);
         let selected_vehicle=match self.transport_selection.as_ref() {
             Some(transport_ui::ObjectId::Vehicle { reservation, .. }) if close_freight => Some(*reservation),
@@ -2033,15 +2044,19 @@ impl Host {
             written_world.map(|w| (w,scope_debug)),
             |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
         let civilian_routes = routes.filter(|_| self.mode!=Mode::Military || planning_transport);
-        if let (Some(world),Some(scene),Some(map))=(civilian_routes,self.transport_scene.as_mut(),self.published_map.as_mut()) {
-            if self.debug && !show_transport_detail && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None
-                && !self.hud.market_map && self.country.is_none() && self.search.is_none() {
+        if let (Some(scene),Some(map))=(self.transport_scene.as_mut(),self.published_map.as_mut()) {
+            if let Some(world) = civilian_routes.filter(|_| self.debug && !show_transport_detail
+                && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None
+                && !self.hud.market_map && self.country.is_none() && self.search.is_none()) {
                 scene.caption(&self.skin,self.cursor,self.size,world,&mut meshes);
             }
-            map.vehicle_models.clear();
-            map.vehicle_selection.clone_from(&self.transport_selection);
-            map.vehicles=scene.draw_vehicles(&self.camera,self.size,world,true,cargo,
-                &mut map.vehicle_models,|model|renderer.has_model(model));
+            if civilian_routes.is_some() || (close_freight && scene.has_published_freight()
+                && map.vehicle_selection == self.transport_selection) {
+                map.vehicle_models.clear();
+                map.vehicle_selection.clone_from(&self.transport_selection);
+                map.vehicles=scene.draw_vehicles(&self.camera,self.size,civilian_routes,true,cargo,
+                    &mut map.vehicle_models,|model|renderer.has_model(model));
+            }
         }
         if let Some(map) = self.published_map.as_ref().filter(|map|
             show_routes && map.vehicle_selection == self.transport_selection) {

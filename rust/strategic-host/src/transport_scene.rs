@@ -177,6 +177,7 @@ pub struct TransportScene {
     previous_selection: Option<ObjectId>,
     vehicle_segments: Vec<String>,
     vehicle_hits: Vec<VehicleHit>,
+    published_freight: Option<SelectedLeg>,
     overlay: Mesh,
     revision: u64,
     visible: Vec<VisibleNode>,
@@ -215,6 +216,23 @@ impl VisiblePath {
 struct VehicleHit {
     area: [f32; 4],
     id: ObjectId,
+}
+
+struct SelectedLeg {
+    segment: String,
+    reservation: u64,
+    mode: TransportMode,
+    direction: f64,
+}
+
+struct VehiclePose<'a> {
+    segment_id: &'a str,
+    reservation_id: u64,
+    alongside_seaport: Option<&'a str>,
+    mode: TransportMode,
+    direction: f64,
+    freight: bool,
+    progress: f64,
 }
 
 struct Region {
@@ -628,6 +646,7 @@ impl TransportScene {
             previous_selection: None,
             vehicle_segments: Vec::new(),
             vehicle_hits: Vec::new(),
+            published_freight: None,
             overlay: Mesh::default(),
             revision: 0,
             visible: Vec::new(),
@@ -1232,19 +1251,23 @@ impl TransportScene {
         (!self.overlay.indices.is_empty()).then_some((self.revision, &self.overlay))
     }
 
+    pub(crate) fn has_published_freight(&self) -> bool {
+        self.published_freight.is_some()
+    }
+
     pub fn draw_vehicles(
         &mut self,
         camera: &Camera,
         size: [u32; 2],
-        world: &InitialWorld,
+        world: Option<&InitialWorld>,
         draw_freight_markers: bool,
         cargo: Option<&logistics::Logistics>,
         models: &mut Vec<VisibleModel>,
         ready: impl Fn(&VisibleModel) -> bool,
     ) -> Mesh {
         self.vehicle_hits.clear();
+        if world.is_some() { self.published_freight = None; }
         let mut hits = Vec::new();
-        let network = world.transport();
         let mut markers = Mesh::default();
         let mut models_left = MODEL_BUDGET;
         let mut markers_left = MARKER_BUDGET;
@@ -1254,18 +1277,41 @@ impl TransportScene {
         let Some(view) = &self.previous_view else {
             return markers;
         };
-        let vehicles = self.vehicle_segments.iter().flat_map(|id| world.transport_vehicles_on(id));
-        for vehicle in vehicles {
+        let segments = &self.vehicle_segments;
+        let selected_reservation = match &self.previous_selection {
+            Some(ObjectId::Vehicle { reservation, .. }) => Some(*reservation),
+            _ => None,
+        };
+        let vehicles = world.into_iter().flat_map(move |w| {
+            segments.iter().flat_map(move |id| w.transport_vehicles_on(id)).filter_map(move |v| {
+                if selected_reservation != Some(v.reservation_id) && (view.mode == Mode::Political
+                    || (view.mode == Mode::Economic && !v.freight)) { return None; }
+                let edge = w.transport().segment(v.segment_id)?;
+                if edge.mode != v.mode || !v.progress.is_finite() { return None; }
+                let direction = if edge.from == v.from && edge.to == v.to {
+                    1.
+                } else if edge.from == v.to && edge.to == v.from {
+                    -1.
+                } else { return None; };
+                Some(VehiclePose { segment_id: v.segment_id, reservation_id: v.reservation_id,
+                    alongside_seaport: v.alongside_seaport, mode: v.mode, direction,
+                    freight: v.freight, progress: f64::from(v.progress.clamp(0., 1.)) })
+            })
+        });
+        // Only the live draw can publish a leg. With the world on loan,
+        // require its reservation, segment and direction to still match.
+        let replay = self.published_freight.as_ref().and_then(|leg| {
+            if selected_reservation != Some(leg.reservation) { return None; }
+            let progress = cargo?.selected_progress(leg.reservation, &leg.segment, leg.direction < 0.)?;
+            Some(VehiclePose { segment_id: &leg.segment, reservation_id: leg.reservation,
+                alongside_seaport: None, mode: leg.mode, direction: leg.direction, freight: true, progress })
+        });
+        let mut published = None;
+        for vehicle in vehicles.chain(replay) {
             if models_left == 0 && markers_left == 0 {
                 break;
             }
-            let selected = matches!(&self.previous_selection,
-                Some(ObjectId::Vehicle { reservation, .. }) if *reservation == vehicle.reservation_id);
-            if (view.mode == Mode::Political && !selected)
-                || (view.mode == Mode::Economic && !vehicle.freight && !selected)
-            {
-                continue;
-            }
+            let selected = selected_reservation == Some(vehicle.reservation_id);
             // Wave 9 owns moving freight glyphs in economic mode. Keep
             // close-up models, alongside handling and the selected vehicle.
             let legacy_marker=draw_freight_markers || !vehicle.freight || selected;
@@ -1276,19 +1322,7 @@ impl TransportScene {
                 segment: vehicle.segment_id.to_owned(),
                 reservation: vehicle.reservation_id,
             };
-            let Some(edge) = network.segment(vehicle.segment_id) else {
-                continue;
-            };
-            let direction = if edge.from == vehicle.from && edge.to == vehicle.to {
-                1.0
-            } else if edge.from == vehicle.to && edge.to == vehicle.from {
-                -1.0
-            } else {
-                continue;
-            };
-            if edge.mode != vehicle.mode || !vehicle.progress.is_finite() {
-                continue;
-            }
+            let direction = vehicle.direction;
             if let Some(port) = vehicle.alongside_seaport {
                 if camera.mpp <= 40. && models_left > 0 && view.date.as_str() >= "1900-01-01" && view.date.as_str() < "1901-01-01" {
                     if let Some((_, centre)) = DOCK_BASINS.iter().find(|(id, _)| *id == port) {
@@ -1317,19 +1351,23 @@ impl TransportScene {
                 }
                 continue;
             }
-            let path = if edge.mode == TransportMode::Shipping {
-                self.sea.get(&edge.id).and_then(SeaGeometry::navigation_path)
+            let path = if vehicle.mode == TransportMode::Shipping {
+                self.sea.get(vehicle.segment_id).and_then(SeaGeometry::navigation_path)
             } else {
-                self.reference_path(&edge.id, &view.date)
+                self.reference_path(vehicle.segment_id, &view.date)
             };
             let Some(path) = path else {
                 continue;
             };
             // Selected models, corners and hit boxes must sample the same
             // authorised leg as the resident freight layer.
-            let progress = cargo.filter(|_| selected && vehicle.freight)
-                .and_then(|layer| layer.selected_progress(vehicle.reservation_id, vehicle.segment_id, direction < 0.))
-                .unwrap_or_else(|| f64::from(vehicle.progress.clamp(0.0, 1.0)));
+            let tracked = cargo.filter(|_| world.is_some() && selected && vehicle.freight)
+                .and_then(|layer| layer.selected_progress(vehicle.reservation_id, vehicle.segment_id, direction < 0.));
+            let progress = tracked.unwrap_or(vehicle.progress);
+            if tracked.is_some() && view.mode == Mode::Political {
+                published = Some(SelectedLeg { segment: vehicle.segment_id.to_owned(),
+                    reservation: vehicle.reservation_id, mode: vehicle.mode, direction });
+            }
             let distance = if direction > 0.0 {
                 progress
             } else {
@@ -1371,6 +1409,7 @@ impl TransportScene {
                 selection_corners(&mut markers, position, 12.);
             }
         }
+        if world.is_some() { self.published_freight = published; }
         self.vehicle_hits = hits;
         markers
     }

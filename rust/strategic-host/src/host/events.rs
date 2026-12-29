@@ -1552,7 +1552,8 @@ impl ApplicationHandler<HostEvent> for Host {
             let active=transition || clock_moving || meeting_motion || counter_motion
                 || (!world_busy && (fading || uploading || (battle && running)));
             let ambient=!self.native_session_active() && clock && running && focus && !self.config.background;
-            let traffic=map && focus && running && !world_busy && !self.config.background
+            // Finish only the already published step while the worker runs.
+            let traffic=map && focus && running && !self.config.background
                 && !self.hud.menu.modal() && !self.loading() && self.traffic_motion.pending();
             let periodic=if active {Some(self.last_frame_start+ACTIVE_FRAME)}
                 else if traffic {Some(self.last_frame_start+IDLE_FRAME)}

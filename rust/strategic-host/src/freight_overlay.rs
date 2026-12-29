@@ -306,11 +306,32 @@ impl State {
             self.revision = Some(data.revision);
             self.view = None;
         }
+        if self.snapshot.minute != minute {
+            self.snapshot.minute = minute;
+            self.view = None;
+        }
+        self.project_at(camera, size, scene, display_minute);
+    }
+
+    pub(crate) fn reproject_published(&mut self, data: &LogisticsMapSnapshot, minute: u64,
+        camera: &Camera, size: [u32; 2], scene: &crate::transport_scene::TransportScene,
+        display_minute: Option<f64>) -> bool {
+        if self.revision != Some(data.revision) || u64::try_from(self.snapshot.minute) != Ok(minute)
+            || self.snapshot.minute >= data.refresh_minute
+            || !self.view.as_ref().is_some_and(|(c,s)| c == camera && *s == size)
+        { return false; }
+        self.project_at(camera, size, Some(scene), display_minute);
+        true
+    }
+
+    // Geometry, authorisation and leg windows remain at their published
+    // values. Only the position within that window may change between ticks.
+    fn project_at(&mut self, camera: &Camera, size: [u32; 2],
+        scene: Option<&crate::transport_scene::TransportScene>, display_minute: Option<f64>) {
         let display_minute = display_minute.filter(|_| !self.snapshot.cargo.is_empty());
-        if self.snapshot.minute == minute && self.snapshot.display_minute == display_minute
+        if self.snapshot.display_minute == display_minute
             && self.view.as_ref().is_some_and(|(c,s)| c == camera && *s == size) {return;}
         self.mesh_revision = self.mesh_revision.wrapping_add(1);
-        self.snapshot.minute = minute;
         self.snapshot.display_minute = display_minute;
         self.view = Some((camera.clone(), size));
         let alpha = crate::transport_ribbons::logistics_opacity(camera.mpp);
