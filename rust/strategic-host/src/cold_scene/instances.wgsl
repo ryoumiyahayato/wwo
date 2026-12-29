@@ -334,8 +334,21 @@ fn vs(@builtin(vertex_index) vertex:u32,
                 // Retain the dark contact edge even against snow.
                 let face=smoothstep(-.29,.68,sun);
                 let rise_light=smoothstep(.02,1.14,height);
-                shaded=mix(vec3f(.19,.26,.32),vec3f(.91,.86,.73),face)*(.45+.55*rise_light);
+                shaded=mix(vec3f(.12,.19,.28),vec3f(.93,.89,.78),face)*(.30+.70*rise_light);
             }
+        } else if raw_z.w>=11. && raw_z.w<=14. {
+            // The village is one multi-house mesh. Carry the same broad
+            // light across it while keeping the pitch of each small roof.
+            let local=plan/max(vec2f(.01),vec2f(x.w,z.w));
+            let key=vec2f(-.54*east.x-.42*east.y,-.54*east.y+.42*east.x);
+            let exposure=smoothstep(-.83,.83,dot(local,key));
+            let slope=smoothstep(-.38,.43,sun-.73*normal.y);
+            let foot=smoothstep(.01,.91,height);
+            let pitch=smoothstep(.19,.70,normal.y)*foot;
+            let shade=mix(.48,.94+.26*exposure,foot);
+            let tile=mix(vec3f(.66,.75,.87),vec3f(1.24,1.10,.92),slope);
+            shaded=shaded*shade*mix(vec3f(1.),tile,pitch)
+                +vec3f(.057,.052,.037)*pitch*exposure;
         }
     } else if district {
         // The packed finish belongs only to raised, upward-facing facets.
@@ -361,6 +374,7 @@ fn vs(@builtin(vertex_index) vertex:u32,
         let wing=plan/max(vec2f(.01),vec2f(x.w,z.w));
         var wash=wing;
         var frontage=0.;
+        var small_plot=0.;
         if raw_x.w<= -16. && raw_z.w==0. && raw_origin.w>1. {
             // Invert frontages::parcel_frame. A single light gradient now
             // crosses the street wing, side returns and rear of this yard.
@@ -371,11 +385,16 @@ fn vs(@builtin(vertex_index) vertex:u32,
             let parcel=center+wing*extent;
             frontage=1.-smoothstep(52.,120.,relief.chart.z);
             wash=mix(wing,parcel,frontage*(.65+.29*brush));
-        } else if brush>0. {
+        } else {
             let width=basis*x.w;
             let depth=wing_axis(z.xy)*z.w;
             let wx=dot(width,width);
             let wz=dot(depth,depth);
+            // Use the existing width in chart metres, independent of
+            // zoom. Street wings above already share one parcel wash.
+            // Outer homes occupy .59-.81 of the 272 m street module.
+            let metres=sqrt(max(wx,wz))*relief.chart.z/relief.chart.w;
+            small_plot=(1.-smoothstep(168.,242.,metres))*(1.-smoothstep(52.,120.,relief.chart.z));
             let along_x=smoothstep(.31,.69,wx/max(.000001,wx+wz));
             let sweep=mix(vec2f(1.46,.39),vec2f(.39,1.46),along_x);
             wash*=mix(vec2f(1.),sweep,brush);
@@ -400,7 +419,12 @@ fn vs(@builtin(vertex_index) vertex:u32,
         // roof pigment. Only the mesh's lowest faces take the contact tone.
         let slope_tone=.38*(facet-.5)+.21*(exposure-.5);
         let wall_tone=.16*(key-.5)-.34*(1.-ao);
-        let paint=mix(lower,tiles,upper)*(1.+frontage*mix(wall_tone,slope_tone,upper));
+        // Pick out the exposed gables on small plots and carry a cooler
+        // self-shadow under their eaves. Preserve the district swatches.
+        let gable=mix(vec3f(.79,.84,.91),vec3f(1.16,1.09,.99),facet);
+        let cladding=mix(vec3f(.75,.79,.83),vec3f(1.08,1.03,.94),key*ao);
+        let pigment=mix(lower,tiles,upper)*(1.+frontage*mix(wall_tone,slope_tone,upper));
+        let paint=pigment*mix(vec3f(1.),mix(cladding,gable,upper),small_plot);
         shaded=pow(paint,vec3f(2.2));
     } else if monument {
         // Census miniatures carry their own stone, roof, bridge and water
@@ -541,6 +565,10 @@ fn wake(input: InstanceOut) -> @location(0) vec4f {
 }
 
 // Shadow-pass tags outside the grove and smoke tint ranges.
+const HAMLET_CONTACT: f32 = -13.;
+const STATION_CONTACT: f32 = -14.;
+const PORT_CONTACT: f32 = -15.;
+const WHARF_CONTACT: f32 = -16.;
 const MILL_CONTACT: f32 = -17.;
 const MINE_CONTACT: f32 = -18.;
 const MONUMENT_CONTACT: f32 = -19.;
@@ -561,8 +589,24 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
     let span=select(vec2f(x.w,z.w),vec2f(select(1.52,.72,x.w== -4.)),origin.w<0. && origin.w!= -2.);
     let shaft=raw_z.w==2. || raw_z.w==HALITE_FINISH;
     let works=raw_x.w<= -16. && (raw_z.w==1. || shaft || raw_z.w==5. || raw_z.w==8.);
-    var offset = (uv.x*x.xyz*span.x + uv.y*z.xyz*span.y)*select(1.38,1.,works);
+    let station=raw_x.w<= -16. && raw_z.w==7.;
+    let village=raw_x.w<= -16. && raw_z.w>=11. && raw_z.w<=14.;
+    let fitted=works || station || village;
+    var offset = (uv.x*x.xyz*span.x + uv.y*z.xyz*span.y)*select(1.38,1.,fitted);
     var opacity = y.w;
+    if fitted {
+        // Stay inside the rotated, water-tested footprint. The station
+        // wings have unequal scales, so recover east from one world axis.
+        let east=normalize(wing_axis(x.xy));
+        let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
+        var tag=select(PORT_CONTACT,WHARF_CONTACT,raw_z.w==8.);
+        if shaft { tag=MINE_CONTACT; }
+        if raw_z.w==1. { tag=MILL_CONTACT; }
+        if station { tag=STATION_CONTACT; }
+        if village { tag=HAMLET_CONTACT; }
+        let position=vec4f(origin.xyz+offset+floor_offset(origin.xy+offset.xy),1.);
+        return InstanceOut(position,vec4f(uv,down),tag,opacity);
+    }
     if origin.w<0. && origin.w!= -2. {
         // Offset the grove shadow down-sun in the ground plane, independent
         // of the randomly rotated cluster axes.
@@ -580,16 +624,14 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
             let row=vec4f(uv,dot(uv,shift),opacity*(.91+.22*closure));
             return InstanceOut(position,row,FOREST_CONTACT-snow,dot(shift,shift));
         }
-    } else if works || (raw_x.w<= -16. && origin.w>1.) {
+    } else if raw_x.w<= -16. && origin.w>1. {
         // Weight the existing corners away from the roof's key light.
         // Street wings keep their short contact falloff below, without
         // moving the quad into the yard or across a neighbouring parcel.
-        var basis=vec2f(x.x,z.x);
-        if !works { basis=wing_axis(x.xy); }
-        let east=normalize(basis);
+        let east=normalize(wing_axis(x.xy));
         let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
         let shade=dot(uv,down);
-        opacity*=select(1.18+.77*shade,1.34+.60*shade,works);
+        opacity*=1.18+.77*shade;
         if raw_z.w==0. && raw_origin.w>1. {
             // Weight the original shadow towards the foot of the unlit
             // wall. Leave the quad, courtyard opening and edge fade intact.
@@ -603,14 +645,6 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
         let east=normalize(vec2f(x.x,z.x));
         let down=vec2f(.54*east.x+.42*east.y,.54*east.y-.42*east.x);
         return InstanceOut(position,vec4f(uv,dot(uv,down),opacity),MONUMENT_CONTACT,0.);
-    }
-    if works && (raw_z.w==1. || shaft) {
-        // Invert the centred kit registration from worksites::Details.
-        // Keep UV for clipping and pass local XZ in the two spare scalars.
-        let mill=raw_z.w==1.;
-        let shift=select(vec2f(3.955,2.55)-span,vec2f(3.432-span.x,span.y-3.025),mill);
-        let kit=uv*span-shift;
-        return InstanceOut(position,vec4f(uv,kit.x,opacity),select(MINE_CONTACT,MILL_CONTACT,mill),kit.y);
     }
     let contact=raw_x.w<= -16. && origin.w>1.;
     var brush=0.;
@@ -627,13 +661,26 @@ fn work_walls(p:vec2f, a:vec4f, b:vec4f) -> f32 {
     return 1.-smoothstep(-.04,.87,gap);
 }
 
-fn works_contact(p:vec2f,mill:bool) -> f32 {
-    if mill {
+fn works_contact(p:vec2f,kind:f32) -> f32 {
+    if kind==MILL_CONTACT {
         // Three contiguous bays and the low block under the side canopy.
         let wall=work_walls(p,vec4f(-.60,.68,2.775,2.22),vec4f(3.34,-.16,.535,1.455));
         let stack=vec2f(abs(p.x+.875)-.975,p.y+2.73);
         let foot=1.-smoothstep(.40,1.38,dot(stack,stack));
         return max(wall,foot);
+    }
+    if kind==PORT_CONTACT {
+        // Two shoreline stores share a plinth. Leave a channel between
+        // that block and the seaward crane pier.
+        return work_walls(p,vec4f(-2.02,-1.23,1.57,2.95),vec4f(1.05,.94,1.32,2.98));
+    }
+    if kind==WHARF_CONTACT {
+        // Short pile shoes, not a solid slab under the timber fingers.
+        let a=abs(p-vec2f(1.08,.22))-vec2f(.74,2.87);
+        let b=abs(p-vec2f(3.04,-.56))-vec2f(.74,2.09);
+        let wall=abs(p-vec2f(-1.42,-1.11))-vec2f(1.445,2.86);
+        let piles=1.-smoothstep(.012,.43,min(dot(a,a),dot(b,b)));
+        return max(piles,1.-smoothstep(-.04,.71,max(wall.x,wall.y)));
     }
     // The four legs land on a common brick base beside the winding house.
     let wall=work_walls(p,vec4f(.45,-1.,1.12,1.065),vec4f(-2.7,-.64,1.14,1.795));
@@ -652,16 +699,33 @@ fn shadow(input: InstanceOut) -> @location(0) vec4f {
         let foot=1.-smoothstep(.67,.88+.12*side,radius);
         return vec4f(.051,.042,.035,(.12+.47*side)*foot*input.rgba.w);
     }
-    if input.tint==MILL_CONTACT || input.tint==MINE_CONTACT {
-        let mill=input.tint==MILL_CONTACT;
-        let foot=works_contact(vec2f(input.rgba.z,input.height),mill);
-        // Keep the rounded plot limit. Concentrate shade at the walls
-        // and allow snow and soil to show through between separate feet.
-        let radius=mix(max(d.x,d.y),length(d),select(.45,.18,mill));
-        let rim=1.-smoothstep(select(.86,.93,mill),1.,radius);
-        let depth=(.076*(1.-radius)+select(.39,.43,mill)*foot)*rim;
-        let ink=mix(vec3f(.098,.083,.071),vec3f(.038,.036,.035),foot);
-        return vec4f(ink,depth*input.rgba.w);
+    if input.tint>=MINE_CONTACT && input.tint<=HAMLET_CONTACT {
+        let uv=input.rgba.xy;
+        let down=input.rgba.zw;
+        let side=smoothstep(-.52,.56,dot(uv,down));
+        let rim=1.-smoothstep(.80,1.,max(d.x,d.y));
+        if input.tint==STATION_CONTACT || input.tint==HAMLET_CONTACT {
+            let station=input.tint==STATION_CONTACT;
+            let local=abs(uv-down*select(.21,.12,station));
+            let r=mix(max(local.x,local.y),length(local),select(.71,.12,station));
+            let core=1.-smoothstep(.48,1.08,r);
+            return vec4f(.084,.071,.055,(.31+.34*side)*core*rim*input.height);
+        }
+        // Reconstruct the original kit coordinates from its centred
+        // world_kit_v1 bounds. Each offset also registers the fittings.
+        var p=uv*vec2f(3.5925,3.11555)-vec2f(.3625,-.56555);
+        if input.tint==MILL_CONTACT {
+            p=uv*vec2f(3.8935,3.14597)-vec2f(-.4615,.12097);
+        } else if input.tint==PORT_CONTACT {
+            p=uv*vec2f(4.07429,4.0825)-vec2f(-.40929,.1725);
+        } else if input.tint==WHARF_CONTACT {
+            p=uv*vec2f(3.475,3.6625)-vec2f(-.565,.3825);
+        }
+        let foot=works_contact(p,input.tint);
+        let projected=works_contact(p-down*1.47,input.tint);
+        let depth=.51*foot+.34*projected*(1.-.62*foot);
+        let ink=mix(vec3f(.128,.114,.098),vec3f(.038,.036,.035),foot);
+        return vec4f(ink,depth*(.78+.44*side)*rim*input.height);
     }
     if input.tint == -2. {
         return vec4f(.76,.74,.69,input.rgba.w*(1.-smoothstep(.04,1.,length(d))));
