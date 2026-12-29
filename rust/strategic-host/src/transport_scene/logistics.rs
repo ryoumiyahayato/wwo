@@ -317,8 +317,8 @@ impl Logistics {
         match &mut self.cargo {Some(state) => state.markers_mut(), None => &mut []}
     }
 
-    pub(crate) fn selected_progress(&self, reservation: u64, edge: &str, reversed: bool) -> Option<f64> {
-        self.cargo.as_ref()?.selected_progress(reservation, edge, reversed)
+    pub(crate) fn selected_progress(&self, reservation: u64, edge: &str, reversed: bool, ground_rail: bool) -> Option<f64> {
+        self.cargo.as_ref()?.selected_progress(reservation, edge, reversed, ground_rail)
     }
 
     #[cfg(windows)]

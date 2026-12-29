@@ -571,14 +571,14 @@ impl TransportScene {
         }
     }
 
-    pub(crate) fn rail_sample(&self, id:&str, progress:f64, reversed:bool) -> Option<crate::freight_overlay::PathSample> {
+    pub(crate) fn rail_sample(&self, id:&str, progress:f64, reversed:bool) -> Option<(crate::freight_overlay::PathSample, f64)> {
         let path=self.backbone.get(id).filter(|path|path.ground_rail)?;
         let along=if reversed {1.-progress} else {progress};
         let (unit,tangent)=path.at(along*path.length)?;
-        Some(crate::freight_overlay::PathSample {
+        Some((crate::freight_overlay::PathSample {
             lon_lat:camera::geographic(unit.to_array()), unit:unit.to_array(),
             tangent:if reversed { -tangent } else { tangent }.to_array(),
-        })
+        }, path.length))
     }
 
     pub(crate) fn ground_rails(&self) -> GroundRails {
@@ -1449,7 +1449,7 @@ impl TransportScene {
             // Selected models, corners and hit boxes must sample the same
             // authorised leg as the resident freight layer.
             let tracked = cargo.filter(|_| world.is_some() && selected && vehicle.freight)
-                .and_then(|layer| layer.selected_progress(vehicle.reservation_id, vehicle.segment_id, direction < 0.));
+                .and_then(|layer| layer.selected_progress(vehicle.reservation_id, vehicle.segment_id, direction < 0., path.ground_rail));
             if view.mode == Mode::Political && world.is_some() && cargo.is_some()
                 && selected && vehicle.freight && tracked.is_none() { continue; }
             let progress = tracked.unwrap_or(vehicle.progress);

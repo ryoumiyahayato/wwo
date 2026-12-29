@@ -112,6 +112,15 @@ struct HistoricalChoice {
     evidence: GeometryEvidence,
 }
 impl RouteGeometry {
+    fn tracked(&self, ground_rail: bool) -> bool {
+        match self.mode {
+            TransportMode::Rail => ground_rail,
+            TransportMode::Shipping | TransportMode::InlandWaterway => matches!(self.evidence,
+                GeometryEvidence::HistoricalCorridor | GeometryEvidence::EstimatedCorridor | GeometryEvidence::EstimatedSeaTrack),
+            _ => false,
+        }
+    }
+
     fn select_date(&mut self, date: &str) {
         let Some(choice) = &mut self.historical else { return; };
         let active = choice.valid_from.as_str() <= date && date < choice.valid_to.as_str();
@@ -158,6 +167,9 @@ pub struct Marker {
     /// Endpoint-only relations can still have a 2D mark, never a model.
     #[serde(skip)]
     pub(crate) model_heading: Option<[f64; 3]>,
+    /// Projected speed of this visible representative, for redraw timing only.
+    #[serde(skip)]
+    pub(crate) pixels_per_minute: f64,
     /// Keep both directions across redraws. Water pages may change without
     /// reprojecting a paused marker, so the original must stay available.
     #[serde(skip)]
@@ -247,6 +259,7 @@ struct MovingCargo {
 struct ProjectedCargo<'a> {
     cargo: &'a MovingCargo,
     model_heading: Option<[f64; 3]>,
+    pixels_per_minute: f64,
     passing: f32,
     position: [f32; 2],
     tangent: [f32; 2],
@@ -272,10 +285,10 @@ struct Snapshot {
 }
 
 impl Snapshot {
-    fn progress(&self, cargo: &MovingCargo) -> Option<f64> {
+    fn progress(&self, cargo: &MovingCargo, interpolate: bool) -> Option<f64> {
         if let Some(value) = cargo.return_progress { return Some(value); }
         let value = normalized_progress(self.minute, cargo.starts, cargo.ends)?;
-        let Some(display) = self.display_minute else { return Some(value); };
+        let Some(display) = self.display_minute.filter(|_| interpolate) else { return Some(value); };
         let duration = (i128::from(cargo.ends) - i128::from(cargo.starts)) as f64;
         // A new booking may have started inside this step. Never extend
         // its motion back through another leg or beyond its arrival.
@@ -389,7 +402,7 @@ impl State {
     pub(crate) fn mesh_revision(&self) -> u64 { self.mesh_revision }
     pub fn frame(&self) -> &Frame { &self.frame }
     pub(crate) fn markers_mut(&mut self) -> &mut [Marker] { &mut self.frame.markers }
-    pub(crate) fn selected_progress(&self, reservation: u64, edge: &str, reversed: bool) -> Option<f64> {
+    pub(crate) fn selected_progress(&self, reservation: u64, edge: &str, reversed: bool, ground_rail: bool) -> Option<f64> {
         // A group representative can change. Always look up the selected
         // reservation in the authorised list, never another member's pose.
         let rows = &self.snapshot.cargo;
@@ -397,7 +410,8 @@ impl State {
         let row = &rows[i];
         if row.segment_id != edge || row.reversed != reversed
             || !(row.starts..row.ends).contains(&self.snapshot.minute) { return None; }
-        self.snapshot.progress(row)
+        let near = self.view.as_ref().is_some_and(|(c,_)| c.mpp < crate::cold_scene::consignments::POLITICAL_MAX);
+        self.snapshot.progress(row, near || self.geometry.get(edge)?.tracked(ground_rail))
     }
     /// The static fallback belongs to one registered segment, even when a
     /// dated corridor currently supersedes its endpoint record.
@@ -718,7 +732,7 @@ fn in_view([x,y]: [f64;2], size: [u32;2], padding: f64) -> bool {
     x.is_finite() && y.is_finite() && x >= -padding && y >= -padding && x <= f64::from(size[0]) + padding && y <= f64::from(size[1]) + padding
 }
 
-fn projected_pose(sample: PathSample, camera: &Camera, size: [u32;2]) -> Option<([f32;2],[f32;2])> {
+fn projected_pose(sample: PathSample, camera: &Camera, size: [u32;2]) -> Option<([f32;2],[f32;2],f64)> {
     let position = camera.project_vec(sample.unit, size)?;
     if !in_view(position, size, 22.) { return None; }
     let unit = DVec3::from_array(sample.unit);
@@ -732,7 +746,9 @@ fn projected_pose(sample: PathSample, camera: &Camera, size: [u32;2]) -> Option<
     let difference = [(tip[0] - position[0]) * sign, (tip[1] - position[1]) * sign];
     let length = difference[0].hypot(difference[1]);
     if !length.is_finite() || length < 1e-9 { return None; }
-    Some((position.map(|v| v as f32), difference.map(|v| (v/length) as f32)))
+    // The heading sample also measures local pixels per metre, including
+    // pitch and the globe's compression towards the horizon.
+    Some((position.map(|v| v as f32), difference.map(|v| (v/length) as f32), length / (delta * EARTH)))
 }
 
 #[cfg(test)]
@@ -742,7 +758,8 @@ fn project(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, came
 
 fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, camera: &Camera, size: [u32;2],
     scene: Option<&crate::transport_scene::TransportScene>) -> (Mesh, Frame) {
-    use crate::cold_scene::consignments::HANDOFF;
+    use crate::cold_scene::consignments::{HANDOFF, POLITICAL_MAX};
+    let near = camera.mpp < POLITICAL_MAX;
     let lod = if scene.is_some() { Lod::logistics(camera) } else { Lod::for_camera(camera) };
     let mut frame = Frame { minute: snapshot.minute, lod,
         stats: Stats { moving_cargo: snapshot.moving_count, unsupported_or_unmapped: snapshot.unsupported,
@@ -757,18 +774,19 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
     for cargo in &snapshot.cargo {
         if !(cargo.starts..cargo.ends).contains(&snapshot.minute) {continue;}
         let Some(path) = geometry.get(&cargo.segment_id) else { continue; };
-        let Some(progress) = snapshot.progress(cargo)
+        let Some(mut progress) = snapshot.progress(cargo, true)
             .filter(|progress| progress.is_finite()) else { frame.stats.unsupported_or_unmapped += 1; continue; };
         let rail = scene.and_then(|scene| scene.rail_sample(&cargo.segment_id, progress, cargo.reversed));
-        let Some(sample) = rail.or_else(||path.path.sample(progress,cargo.reversed)) else { continue; };
-        let Some((position,tangent)) = projected_pose(sample, camera, size) else { frame.stats.culled_cargo += 1; continue; };
+        let tracked = path.tracked(rail.is_some());
+        // At regional scales retain the published position for road and
+        // endpoint-only relations, even when another load is animating.
+        if !near && !tracked {
+            let Some(published) = snapshot.progress(cargo, false) else { continue; };
+            progress = published;
+        }
+        let Some(sample) = rail.map(|(p,_)|p).or_else(||path.path.sample(progress,cargo.reversed)) else { continue; };
+        let Some((position,tangent,scale)) = projected_pose(sample, camera, size) else { frame.stats.culled_cargo += 1; continue; };
         let Some(kind) = VehicleKind::for_mode(path.mode) else { continue; };
-        let tracked = match kind {
-            VehicleKind::Train => rail.is_some(),
-            VehicleKind::Ship | VehicleKind::RiverBoat => matches!(path.evidence,
-                GeometryEvidence::HistoricalCorridor | GeometryEvidence::EstimatedCorridor | GeometryEvidence::EstimatedSeaTrack),
-            VehicleKind::Convoy => false,
-        };
         let model_heading = tracked.then_some(sample.tangent);
         frame.stats.projected_cargo += 1;
         let bin = ((f64::from(tangent[1]).atan2(f64::from(tangent[0])) + std::f64::consts::TAU) / (std::f64::consts::TAU / 8.)).floor() as u8 % 8;
@@ -780,7 +798,12 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             marker.load_units = marker.load_units.saturating_add(u64::from(cargo.load_units));
             marker.warning |= warning;
         } else {
-            clustered.insert(key, ProjectedCargo { cargo, position, tangent, model_heading, passing: 0., lon_lat: sample.lon_lat, kind,
+            let pixels_per_minute = if !near && tracked && cargo.return_progress.is_none() && in_view(position.map(f64::from),size,0.) {
+                let metres = rail.map_or(path.path.length * EARTH, |(_,length)| length);
+                let minutes = (i128::from(cargo.ends) - i128::from(cargo.starts)) as f64;
+                metres * scale / minutes
+            } else { 0. };
+            clustered.insert(key, ProjectedCargo { cargo, position, tangent, model_heading, pixels_per_minute, passing: 0., lon_lat: sample.lon_lat, kind,
                 evidence: path.evidence, progress, aggregate_count: 1, load_units: u64::from(cargo.load_units), warning });
         }
     }
@@ -818,6 +841,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
                 .and_then(|g| g.path.water_turn(candidate, camera.mpp.min(HANDOFF)))
         } else { None };
         let marker = Marker {
+            pixels_per_minute: candidate.pixels_per_minute,
             position: candidate.position, tangent: candidate.tangent, lon_lat: candidate.lon_lat,
             model_heading: candidate.model_heading, water_turn: water_turn.filter(|_| camera.mpp <= HANDOFF),
             admitted: false, wash_reach: 0., selectable: candidate.cargo.selectable,
@@ -1338,7 +1362,7 @@ mod tests {
                 let marker = &frame.markers[0];
                 assert!(marker.warning);
                 assert!(marker.lon_lat.iter().zip(expected.lon_lat).all(|(a,b)| (a-b).abs() < 0.0001));
-                let (_, outward) = projected_pose(expected, &camera, [1280, 720]).unwrap();
+                let (_, outward, _) = projected_pose(expected, &camera, [1280, 720]).unwrap();
                 assert!(marker.tangent[0] * outward[0] + marker.tangent[1] * outward[1] < -0.999);
                 overlay.update(&restored, &camera, [1280, 720]);
                 write_native_slot(&slot, &restored).unwrap();

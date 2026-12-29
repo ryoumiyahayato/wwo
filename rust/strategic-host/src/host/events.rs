@@ -444,6 +444,7 @@ impl Host {
             self.published_desk=None;
             self.logistics=Default::default();
             self.traffic_motion=Default::default();
+            self.glyph_interval=None;
             self.traffic_publication=None;
             self.sky_motion=Default::default();
             self.published_map=None;
@@ -1596,12 +1597,16 @@ impl ApplicationHandler<HostEvent> for Host {
                 && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None && !self.hud.market_map
                 && !self.hud.desk.modal.get() && !self.loading() && self.sky_motion.pending();
             let periodic=if active {Some(self.last_frame_start+ACTIVE_FRAME)}
-                else if traffic {Some(self.last_frame_start+IDLE_FRAME)}
-                else if sky {
-                    // Piggyback on any faster animation. On slower devices
-                    // leave at least one frame's work between sky-only draws.
+                else if traffic || sky {
                     let cost=self.last_present.saturating_duration_since(self.last_frame_start);
-                    Some(self.last_frame_start+self.sky_interval.max(cost*2).min(Duration::from_millis(200)))
+                    // Never delay a faster sky draw for a slow cargo glyph.
+                    // Keep the original resident cadence and avoid queuing
+                    // back-to-back wide projections on slower devices.
+                    let traffic_delay=self.glyph_interval.map_or(IDLE_FRAME,|d|
+                        d.max(IDLE_FRAME).max(cost+cost/4).min(Duration::from_millis(125)));
+                    let sky_delay=self.sky_interval.max(cost*2).min(Duration::from_millis(200));
+                    let delay=if !traffic {sky_delay} else if sky {traffic_delay.min(sky_delay)} else {traffic_delay};
+                    Some(self.last_frame_start+delay)
                 }
                 else if ambient {Some(self.last_frame_start+AMBIENT_FRAME)} else {None};
             let changed=self.dirty || capture || self.trial.movement.is_some()

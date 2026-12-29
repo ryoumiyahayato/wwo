@@ -167,6 +167,7 @@ struct Host {
     city_elevation:Option<terrain::SharedElevation>,
     transport_scene:Option<transport_scene::TransportScene>,
     traffic_motion: crate::cold_scene::traffic::Motion,
+    glyph_interval: Option<Duration>,
     traffic_publication: Option<wwo_map_lab::formal_clock::ClockSnapshot>,
     sky_motion: crate::cold_scene::traffic::Motion,
     sky_interval: Duration,
@@ -447,7 +448,7 @@ impl Host {
             size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
             hits:Vec::new(),shown_markers:HashSet::new(),presented_palaces:Vec::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
-            traffic_motion:Default::default(),traffic_publication:None,
+            traffic_motion:Default::default(),glyph_interval:None,traffic_publication:None,
             sky_motion:Default::default(),sky_interval:Duration::ZERO,
             version:None,last_palette:None,water_phase:0.,last_water_tick:started,trial,hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,map_style_theme:preferences.map_style_theme,..Hud::default()},skin,exit_requested:false,
             prologue: None,menu_themes,selection_warmup:None,
@@ -747,7 +748,9 @@ impl Host {
             || !self.logistics.published_for(session,good,self.state.administration_revision) {return false;}
         let Some(marker)=self.logistics.cargo_markers().first() else {return false;};
         let [x,y]=marker.position;
-        if !marker.admitted || !(0.0..self.size[0] as f32).contains(&x)
+        let glyph = self.mode==Mode::Economic && self.camera.mpp>=crate::cold_scene::consignments::POLITICAL_MAX
+            && marker.pixels_per_minute>0.;
+        if !(marker.admitted || glyph) || !(0.0..self.size[0] as f32).contains(&x)
             || !(0.0..self.size[1] as f32).contains(&y) {return false;}
         let Some(data)=self.logistics.snapshot() else {return false;};
         let id=&marker.representative;
@@ -1718,8 +1721,8 @@ impl Host {
         let show_logistics = economic && !self.hud.market_map && on_map;
         let close_freight = on_map && self.mode==Mode::Political && !planning_transport
             && self.camera.mpp < crate::cold_scene::consignments::POLITICAL_MAX;
-        let display_minute = (self.camera.mpp < crate::cold_scene::consignments::POLITICAL_MAX)
-            .then_some(motion.minute);
+        let near_cargo = self.camera.mpp < crate::cold_scene::consignments::POLITICAL_MAX;
+        let display_minute = (near_cargo || show_logistics).then_some(motion.minute);
         if let Some(world) = transport_world.filter(|_|close_freight) {
             // Use the same actor projection as the economic map. Do not draw
             // network labels or change the economic map's commodity filter.
@@ -2259,9 +2262,18 @@ impl Host {
             // range here so the host fade is applied exactly once per draw.
             models.extend(map.vehicle_models.iter().map(|m| landmarks::VisibleModel { city_page:None, ..*m }));
         }
-        motion.visible |= show_logistics && display_minute.is_some()
-            && self.camera.mpp > crate::cold_scene::consignments::HANDOFF
-            && cargo.is_some_and(|layer| layer.cargo_markers().iter().any(|m| m.model_heading.is_some()));
+        let mut glyph_interval = None;
+        if let Some(layer) = cargo.filter(|_| show_logistics && self.camera.mpp > crate::cold_scene::consignments::HANDOFF) {
+            if near_cargo {
+                motion.visible |= layer.cargo_markers().iter().any(|m| m.model_heading.is_some());
+            } else if let Some(session) = self.state.session.as_ref() {
+                // Only the budgeted representatives on this projection
+                // drive redraw. Invisible or subpixel steps sync on publish.
+                let rate = layer.cargo_markers().iter().map(|m| m.pixels_per_minute).fold(0., f64::max);
+                glyph_interval = motion.glyph_interval(rate, session.speed);
+                motion.visible |= glyph_interval.is_some();
+            }
+        }
         let transport=if economic {
             cargo.map(|layer|layer.overlay())
         } else {self.published_map.as_ref().zip(self.transport_scene.as_ref())
@@ -2369,6 +2381,7 @@ impl Host {
                 }
             }
             self.traffic_motion = motion;
+            self.glyph_interval = glyph_interval;
             self.sky_motion = sky;
             self.sky_interval = view.sky_interval();
             self.last_present=presented;
