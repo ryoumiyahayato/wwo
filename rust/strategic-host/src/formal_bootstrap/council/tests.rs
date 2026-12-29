@@ -58,6 +58,7 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     assert!(w.leave_local_association(raw).is_err());
     w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new())?;
     assert_eq!(w.motion(&id, n)?.stage, Stage::Review);
+    assert_ne!(w.next_council_business(&id).unwrap().0, 0);
     assert!(w.cast_organization_vote(&id, n, Principal::Faction(1), Ballot::Support).is_err());
     let saved = serde_json::from_value(w.snapshot())?;
     drop(w);
@@ -101,13 +102,18 @@ fn london_member_must_negotiate_and_the_fund_settles_once() -> io::Result<()> {
     assert_eq!(w.motion(&id, chosen)?.decide, w.motion(&id, alternative)?.decide);
     w.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new())?;
     let voter = Principal::Faction(1);
+    assert_eq!(w.next_council_business(&id), Some((0, w.motion(&id, chosen)?.decide, "可表决")));
+    assert_eq!(w.own_instruction(&id, chosen, &voter), None);
     assert_eq!(w.own_ballot_preview(&id, chosen, &voter), Some(Ballot::Support));
     assert_ne!(w.own_ballot_preview(&id, alternative, &voter), Some(Ballot::Support));
     assert_eq!(w.own_ballot_preview(&id, chosen, &Principal::Faction(0)), None);
     w.cast_organization_vote(&id, chosen, voter.clone(), Ballot::Neutral)?;
+    assert_eq!(w.own_instruction(&id, chosen, &voter), Some((Ballot::Neutral, false)));
     assert_eq!(w.own_ballot_preview(&id, chosen, &voter), Some(Ballot::Neutral));
     assert!(w.cast_organization_vote(&id, chosen, voter.clone(), Ballot::Veto).is_err());
     w.cast_organization_vote(&id, chosen, voter.clone(), Ballot::Support)?;
+    assert!(!w.may_cast_ballot(&id, alternative, &voter, Ballot::Support));
+    assert!(w.may_cast_ballot(&id, alternative, &voter, Ballot::Abstain));
     assert!(w.cast_organization_vote(&id, alternative, voter, Ballot::Support).is_err());
     w.advance_migrated_domains(4 * MINUTES_PER_DAY, &BTreeMap::new())?;
     assert!([chosen, alternative].into_iter().filter(|n| w.motion(&id, *n).unwrap().stage.binding()).count() <= 1);

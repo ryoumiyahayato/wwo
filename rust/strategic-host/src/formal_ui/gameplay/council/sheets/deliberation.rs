@@ -92,20 +92,22 @@ impl Sheet {
                 if voices.is_empty() { self.note("本人没有本案表决授权。"); }
                 for (person, weight) in voices {
                     self.section(format!("{}  ·  权重 {weight}", w.principal_name(id, &person)));
+                    let recorded = w.own_instruction(id, n, &person);
                     if let Some(vote) = w.own_ballot_preview(id, n, &person) {
-                        if !m.stances.iter().any(|s| s.principal == person) {
+                        if recorded.is_none() {
                             let hint = if matches!(&person, Principal::Person(_)) {
                                 "本人未表态视为中立，不计出席。".to_owned()
                             } else {
                                 format!("未代为表态时由该主体决定。当前预计{}。", vote.label())
                             };
                             self.note(hint);
+                        } else if recorded.is_some_and(|(_, pledged)| pledged) {
+                            self.note("该主体已按协议承诺支持，不能重复许诺或改票。");
                         }
                     }
                     let options = Ballot::ALL.into_iter().map(|v| {
-                        let selected = m.stances.iter().any(|s| s.principal == person && s.ballot == v);
-                        let promised = m.stances.iter().any(|s| s.principal == person && s.agreement);
-                        let allowed = !promised && (v != Ballot::Veto || w.has_veto(id,m,&person));
+                        let selected = recorded.is_some_and(|(vote, _)| vote == v);
+                        let allowed = w.may_cast_ballot(id, n, &person, v);
                         let choice = if allowed && !selected {
                             detail(Page::Confirm(Decision::Vote(n,person.clone(),v)))
                         } else { None };

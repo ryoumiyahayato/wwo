@@ -59,7 +59,46 @@ impl InitialWorld {
 
     pub fn player_voices(&self, id: &OrgId, basis: Power) -> Vec<(Principal, u64)> {
         self.constituency(id, basis).into_iter().filter(|(p, _)|
-            self.authorized_voice(id, basis, p, &self.player)).collect()
+            self.authorized_voice(id, basis, p, &self.player) && !self.vote_suspended(p)).collect()
+    }
+
+    // A previously registered officeholder's instruction is no longer a
+    // ballot once the mandate lapses. A negotiated pledge belongs to its
+    // signatory body and is independent of who currently speaks for it.
+    fn standing_instruction<'a>(&self, id: &OrgId, m: &'a Motion, voice: &Principal) -> Option<&'a Stance> {
+        m.stances.iter().find(|s| &s.principal == voice &&
+            s.author.as_ref().is_none_or(|p| self.authorized_voice(id, m.basis, voice, p))
+            && (s.ballot != Ballot::Veto || self.has_veto(id, m, voice)))
+    }
+
+    pub fn own_instruction(&self, id: &OrgId, n: u64, voice: &Principal) -> Option<(Ballot, bool)> {
+        let m = self.motion(id, n).ok()?;
+        if m.stage != Stage::Review || !self.player_voices(id, m.basis).iter().any(|(p, _)| p == voice) {
+            return None;
+        }
+        self.standing_instruction(id, m, voice).map(|s| (s.ballot, s.agreement))
+    }
+
+    pub fn may_cast_ballot(&self, id: &OrgId, n: u64, voice: &Principal, vote: Ballot) -> bool {
+        self.motion(id, n).is_ok_and(|m| self.authorized_voice(id, m.basis, voice, &self.player))
+            && self.check_stance(id, n, voice, vote).is_ok()
+    }
+
+    /// Computed only when browsing a docket. Do not add a global scan to
+    /// the daily simulation or assume that membership conveys a ballot.
+    pub fn next_council_business(&self, id: &OrgId) -> Option<(u8, i64, &'static str)> {
+        if self.council_access(id) < 75 { return None; }
+        let member = self.council_member(id, &self.player);
+        self.organization_motions(id).iter().filter(|m| !m.stage.finished()).map(|m| {
+            if m.stage == Stage::Review && self.player_voices(id, m.basis).iter()
+                .any(|(p, _)| self.standing_instruction(id, m, p).is_none()) {
+                (0, m.decide, "可表决")
+            } else if m.stage.open() {
+                (if member { 1 } else { 3 }, m.decide, m.stage.label())
+            } else {
+                (if member { 2 } else { 4 }, m.deadline, m.stage.label())
+            }
+        }).min()
     }
 
     /// A repeal inherits the franchise, quorum and veto of the decision under
@@ -187,9 +226,7 @@ impl InitialWorld {
         let mut preferred: Option<(usize, i32)> = None;
         let mut committed = false;
         for (i, &m) in choices.iter().enumerate() {
-            if let Some(s) = m.stances.iter().find(|s| &s.principal == voter &&
-                s.author.as_ref().is_none_or(|p| self.authorized_voice(row.id(), m.basis, voter, p))
-                && (s.ballot != Ballot::Veto || self.has_veto(row.id(), m, voter))) {
+            if let Some(s) = self.standing_instruction(row.id(), m, voter) {
                 votes.push(s.ballot);
                 committed |= s.ballot == Ballot::Support;
                 continue;

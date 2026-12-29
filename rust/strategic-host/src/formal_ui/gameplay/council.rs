@@ -70,6 +70,7 @@ enum Choice {
     Detail(Page),
     Terms(Negotiation),
     Visit(OrgId),
+    Docket(OrgId),
     Enroll,
     Support(Option<usize>),
     Affiliate(Option<usize>),
@@ -158,10 +159,13 @@ impl Sheet {
 }
 
 impl State {
+    fn default_section(&mut self) {
+        self.section(if self.filter == Directory::Proceedings { Tab::Motions } else { Tab::Summary });
+    }
     fn restart_list(&mut self) {
         self.index = 0;
         self.selected = None;
-        self.section(Tab::Summary);
+        self.default_section();
         self.invalidate();
     }
     pub(crate) fn type_query(&mut self, text: &str) {
@@ -180,7 +184,7 @@ impl State {
         if to == start || to >= total { return; }
         self.index = to;
         self.selected = None;
-        self.section(Tab::Summary);
+        self.default_section();
     }
     pub(crate) fn visit(&mut self, id: OrgId) {
         self.selected = Some(id);
@@ -209,8 +213,12 @@ impl State {
         let place = w.player_current_place();
         let mut catalog = self.directory.borrow_mut();
         if catalog.as_ref().is_none_or(|d| d.day != today || d.place.as_deref() != place) {
-            *catalog = Some(Catalog { day: today, place: place.map(str::to_owned),
-                list: w.find_organizations(self.filter, &self.query) });
+            let mut list = w.find_organizations(self.filter, &self.query);
+            if self.filter == Directory::Proceedings {
+                list.sort_by_cached_key(|id| w.next_council_business(id)
+                    .map_or((u8::MAX, i64::MAX), |(rank, day, _)| (rank, day)));
+            }
+            *catalog = Some(Catalog { day: today, place: place.map(str::to_owned), list });
             self.sheet.take();
         }
         if self.sheet.borrow().as_ref().is_some_and(|s| s.hour == hour && s.per_page == per_page) {
@@ -226,10 +234,19 @@ impl State {
             visible: Vec::new(), start, total: list.len(), per_page };
         for other in list.iter().skip(start).take(per_page) {
             let Ok(org) = w.organization_registry().get(other) else { continue };
-            let n = sheet.store(Choice::Visit(other.clone()));
-            let role = w.council_role(other);
-            let marker = if w.can_join_local_association(other.as_str()) { "可加入" } else { role };
-            let desc = format!("{}  ·  {}", org.kind().label(), marker);
+            let docket = self.filter == Directory::Proceedings;
+            let n = sheet.store(if docket { Choice::Docket(other.clone()) } else { Choice::Visit(other.clone()) });
+            let agenda = (docket || self.filter == Directory::Mine)
+                .then(|| w.next_council_business(other)).flatten();
+            let desc = match agenda {
+                Some((0, day, _)) => format!("可表决  ·  距决定 {} 日", (day-today).max(0)),
+                Some((1 | 3, day, stage)) if docket => format!("{stage}  ·  {}", date(day)),
+                Some((_, _, stage)) if docket => format!("{}  ·  {stage}", org.kind().label()),
+                _ => {
+                    let marker = if w.can_join_local_association(other.as_str()) { "可加入" } else { w.council_role(other) };
+                    format!("{}  ·  {}", org.kind().label(), marker)
+                }
+            };
             sheet.visible.push((w.council_name(other), desc, id.as_ref() == Some(other), n));
         }
         if let Some((form, fee)) = self.forming {
@@ -290,7 +307,7 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
         Input::DirectoryPage(start) => {
             state.index = start;
             state.selected = None;
-            state.section(Tab::Summary);
+            state.default_section();
         }
         Input::Back => {
             desk.offset = state.trail.last().map_or(0, |(_, offset)| *offset);
@@ -318,12 +335,17 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
                     return Ok(true);
                 }
                 Choice::Visit(id) => { state.visit(id.clone()); return Ok(false); }
+                Choice::Docket(id) => {
+                    state.selected = Some(id.clone());
+                    state.section(Tab::Motions);
+                    return Ok(false);
+                }
                 _ => id.ok_or_else(stale)?,
             };
             state.selected = Some(id.clone());
             if w.council_access(&id) == 0 { return Err(stale()); }
             match choice {
-                Choice::Draft(..) | Choice::Sign(_) | Choice::Visit(_) => return Err(stale()),
+                Choice::Draft(..) | Choice::Sign(_) | Choice::Visit(_) | Choice::Docket(_) => return Err(stale()),
                 Choice::Section(tab) => state.section(tab),
                 Choice::Detail(page) => state.trail.push((page, old_offset)),
                 Choice::Terms(offer) => {
