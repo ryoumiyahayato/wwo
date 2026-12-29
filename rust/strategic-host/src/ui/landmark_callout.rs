@@ -22,7 +22,13 @@ impl LandmarkTips {
     ) -> Option<Self> {
         let mut tips = [[0.;2];4];
         let mut scores = [f32::NEG_INFINITY;4];
+        let mut lo = [f32::INFINITY;2];
+        let mut hi = [f32::NEG_INFINITY;2];
         for p @ [u,v] in points {
+            for k in 0..2 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
             let x = u*ELBOW[0];
             let y = v*ELBOW[1];
             for (i,d) in [-x+y,x+y,-x-y,x-y].into_iter().enumerate() {
@@ -33,16 +39,29 @@ impl LandmarkTips {
             }
         }
         if !scores.iter().all(|s| s.is_finite()) { return None; }
-        // A foreshortened edge can fall between pixel centres. Extend the
-        // taper along its own line by at most one pixel, zero at nadir.
+        // A thin summit can fall between samples. Follow the projection
+        // back into its own outline: the diagonal to the label can leave
+        // the tower entirely. At nadir retain the exact support vertex.
         let overlap = (pitch_sin * 1.3).clamp(0.,1.);
         if overlap > 0. {
             for (i, tip) in tips.iter_mut().enumerate() {
+                let inward = [(lo[0]+hi[0])*0.5-tip[0], (lo[1]+hi[1])*0.5-tip[1]];
+                let axis = usize::from(inward[1].abs() > inward[0].abs());
+                let reach = inward[axis].abs();
+                if reach < 1. { continue; }
+                // Skip the apex's partial pixel. Find the first sample
+                // centre a full pixel inward on the dominant screen axis.
+                let phase = tip[axis]*inward[axis].signum();
+                let depth = (1. + (0.5-phase).rem_euclid(1.)).min(reach);
+                let sample = [0usize,1].map(|k| (tip[k]+inward[k]*depth/reach).floor()+0.5);
                 let (_, elbow) = approach(area, i & 1 != 0, i & 2 != 0);
-                let (dx,dy) = (elbow[0]-tip[0], elbow[1]-tip[1]);
-                let scale = overlap / dx.hypot(dy).max(1.);
-                tip[0] -= dx * scale;
-                tip[1] -= dy * scale;
+                // End the butt cap on the far edge of that sample's cell,
+                // so the gold stroke covers its centre even on a diagonal.
+                let ray = [sample[0]-elbow[0],sample[1]-elbow[1]];
+                let cap = 0.5 / ray[0].abs().max(ray[1].abs()).max(1.);
+                for k in 0..2 {
+                    tip[k] += (sample[k]+ray[k]*cap-tip[k])*overlap;
+                }
             }
         }
         Some(Self(tips))
