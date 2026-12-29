@@ -208,14 +208,12 @@ fn vs(@builtin(vertex_index) vertex:u32,
         }
     }
     if service && origin.w == 5. {
-        // Only the liner's existing V mesh. Its origin is at the stern
-        // and its two strips run down -Z. Preserve the authored zeroes
-        // and apply camera fade after lifting the thin foam near the root.
-        let trail=smoothstep(.04,.96,-p.z/max(.01,z.w));
-        let clear=1.-color.a;
-        let foam=1.-clear*clear*clear;
-        opacity=y.w*mix(foam,.71*color.a,trail);
-        shaded=mix(lit,vec3f(.69,.83,.89),.67-.39*trail);
+        // Both strips start at the stern and run down -Z. Interpolate
+        // the original coverage before remapping it at the pixel centre.
+        // Keep the camera fade independent of the subpixel foam.
+        let trail=-p.z/max(.01,z.w);
+        let across=p.x/max(.01,x.w);
+        return InstanceOut(vec4f(position,1.),vec4f(color.a,y.w,across,lit.g),origin.w,trail);
     } else if service && origin.w == 4. {
         // ocean_liner_1900: local +Z is the pointed bow. Shade the long
         // foredeck and the short afterdeck differently even in plan view.
@@ -493,6 +491,19 @@ fn solid(input: InstanceOut) -> @location(0) vec4f {
 
 @fragment
 fn wake(input: InstanceOut) -> @location(0) vec4f {
+    if input.tint==5. {
+        // Liner only. Lift weak coverage on the narrow strips without
+        // filling the gap between them or their transparent outer edges.
+        let a=input.rgba.x;
+        let crest=a/(.077+.923*a);
+        let trail=input.height;
+        let outer_foam=smoothstep(.02,.32,abs(input.rgba.z)-.46*trail);
+        let root=1.-smoothstep(.08,.48,trail);
+        let veil=1.-smoothstep(.54,1.,trail);
+        let white=clamp(.22*input.rgba.w+.52*crest+.24*outer_foam+.14*root,0.,1.);
+        let froth=mix(vec3f(.57,.81,.86),vec3f(.97,.99,.98),white);
+        return vec4f(froth,input.rgba.y*crest*veil*(.60+.15*outer_foam+.13*root));
+    }
     let foam=encode(input);
     return vec4f(mix(foam.rgb,vec3f(.84,.934,.962),.27),min(1.,1.16*foam.a));
 }
