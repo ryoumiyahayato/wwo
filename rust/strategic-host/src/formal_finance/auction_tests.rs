@@ -11,11 +11,13 @@ const SPONSOR: &str = "organization:opening_new_york_merchant";
 const BRANCH: &str = "organization:construction_auction_branch";
 const BRANCH_FIRM: &str = "firm:construction_auction_branch";
 
-fn commissioned_factory() -> io::Result<InitialWorld> {
+fn commissioned_fixture(fund_buyer:bool) -> io::Result<(WorldBootstrap,InitialWorld,
+    crate::formal_bootstrap::enterprise_construction::tests::TestPlans)> {
     use crate::formal_bootstrap::{bulk_trade::tests::three_continent_markets,
         enterprise_construction::tests::industrial_plans, CityParcel, ConstructionKind, ConstructionStart};
     let mut bootstrap = three_continent_markets(&[]);
-    let _plans = industrial_plans(&mut bootstrap, &[("new_york", "reba:chandler:996", 36)]);
+    if fund_buyer { *bootstrap.residents.get_mut(BUYER).unwrap() = 60_000_000; }
+    let plans = industrial_plans(&mut bootstrap, &[("new_york", "reba:chandler:996", 36)]);
     let mut w = bootstrap.create("empire_of_japan")?;
     w.register_arrival_organizations("place:new_york")?;
     let account = w.organization(SPONSOR).unwrap().account.clone().unwrap();
@@ -36,7 +38,98 @@ fn commissioned_factory() -> io::Result<InitialWorld> {
     advance(&mut w)?;
     assert_eq!(w.factory_wage_debtor(BRANCH_FIRM).as_deref(), Some(BRANCH));
     assert!(w.enterprises.workshops.keys().all(|firm| w.auction_factory(firm).is_none()));
-    bootstrap.restore_native(serde_json::from_value(w.snapshot())?)
+    let restored=bootstrap.restore_native(serde_json::from_value(w.snapshot())?)?;
+    Ok((bootstrap,restored,plans))
+}
+
+fn commissioned_factory() -> io::Result<InitialWorld> {
+    Ok(commissioned_fixture(false)?.1)
+}
+
+fn opening_peer(w:&InitialWorld, buyer:&IndustrialPlant) -> IndustrialPlant {
+    w.enterprise_opening.industry.values().filter(|p|p.recipe==buyer.recipe
+        && p.firm()!=SUPPLIER && w.credit_center(p).is_ok() && w.industrial_principal(p).is_some())
+        .min_by_key(|p|p.daily_capacity).expect("commissioned processor has an opening peer").clone()
+}
+
+#[test]
+fn legacy_site_purchase_binds_commissioned_operator_across_restore() -> io::Result<()> {
+    let (bootstrap,mut w,_plans)=commissioned_fixture(true)?;
+    let buyer=w.credit_plant(BRANCH)?.clone();
+    let peer=opening_peer(&w,&buyer);
+    let org=peer.organization();
+    let from=w.ledger.default_account(BUYER).unwrap().account_id.to_owned();
+    w.ledger.transfer("legacy_peer_capital",&from,&buyer.account(),50_000_000,
+        MINUTES_PER_DAY,"capital_equipment",BRANCH)?;
+    w.register_financed_plant(&org,&peer);
+    // Only the old, pre-auction filing is a compatibility fixture. Complete
+    // the sale itself with real capital through the original purchase order.
+    super::super::credit_tests::legacy_administration(&mut w,&org);
+    w.enterprises.stopped.remove(BRANCH_FIRM);
+    w.acquire_insolvent_enterprise(&org,BRANCH)?;
+    let paid=w.ledger.default_account(BRANCH_FIRM).unwrap().cash;
+    assert!(w.ledger.payment(&format!("private_credit:acquire:{org}")).is_some());
+    w.acquire_insolvent_enterprise(&org,BRANCH)?;
+    assert_eq!(w.ledger.default_account(BRANCH_FIRM).unwrap().cash,paid);
+    let mut loaded=bootstrap.restore_native(serde_json::from_value(w.snapshot())?)?;
+    advance(&mut loaded)?;
+    let loaded=bootstrap.restore_native(serde_json::from_value(loaded.snapshot())?)?;
+    assert_eq!(loaded.private_credit().sites[&org].status,EnterpriseStatus::Acquired);
+    assert_eq!(loaded.industrial_principal(&peer),Some((BRANCH.to_owned(),BRANCH_FIRM.to_owned(),buyer.account())));
+    assert!(loaded.factory_roster().contains(&(peer.firm(),BRANCH.to_owned(),BRANCH_FIRM.to_owned())));
+    assert!(!loaded.organization_operating(&org));
+    Ok(())
+}
+
+#[test]
+fn commissioned_peer_buys_at_auction_and_restores_factory_accounts() -> io::Result<()> {
+    let (bootstrap,mut w,_plans)=commissioned_fixture(true)?;
+    let buyer=w.credit_plant(BRANCH)?.clone();
+    let peer=opening_peer(&w,&buyer);
+    let org=peer.organization();
+    let firm=peer.firm();
+    w.submit_default_bill(&org,"peer_supplier",ClaimKind::Supplier,SUPPLIER,100_000_000)?;
+    for _ in 0..30 {advance(&mut w)?;}
+    let lot=&w.auctions().active[&org];
+    let listed=lot.listed;
+    let price=lot.replacement;
+    let installed=w.private_credit().sites[&org].peak_capacity;
+    let asset_value=w.private_credit().sites[&org].equipment_value;
+    let from=w.ledger.default_account(BUYER).unwrap().account_id.to_owned();
+    w.ledger.transfer("peer_purchase_capital",&from,&buyer.account(),price*5,
+        listed*MINUTES_PER_DAY,"capital_equipment",BRANCH)?;
+    // Keep rival factories out of this round. The active estate remains
+    // subject to the original tender and unpaid supplier's claim.
+    w.enterprises.stopped.extend(w.enterprise_opening.industry.values()
+        .filter(|p|p.recipe==buyer.recipe).map(|p|p.firm()));
+    w.enterprises.stopped.remove(BRANCH_FIRM);
+    let before=w.ledger.default_account(BRANCH_FIRM).unwrap().cash;
+    let err=w.acquire_insolvent_enterprise(&org,BRANCH).unwrap_err();
+    assert!(err.to_string().contains("在册拍卖"));
+    assert_eq!(w.ledger.default_account(BRANCH_FIRM).unwrap().cash,before);
+    assert_eq!(w.best_bid(&org,listed+1).unwrap().buyer,BRANCH_FIRM);
+    advance(&mut w)?;
+    let sale=w.auctions().last_sale(&firm).unwrap();
+    assert_eq!(sale.sale.as_ref().unwrap().buyer,BRANCH_FIRM);
+    assert!(sale.claims["peer_supplier"].paid>0);
+    for (prefix,amount,kind) in [("auction",price,"asset_trade"),("restart",price/10,"equity_issue")] {
+        assert!(w.ledger.has_payment(&format!("private_credit:{prefix}:{org}:{listed}"),
+            &buyer.account(),&peer.account(),amount,kind,&org));
+    }
+    let mut restored=bootstrap.restore_native(serde_json::from_value(w.snapshot())?)?;
+    for state in [&w,&restored] {
+        assert_eq!(state.direct_estate_owner(&org).as_deref(),Some(BRANCH));
+        assert_eq!(state.corporate_estate_controller(&org).as_deref(),Some(BRANCH));
+        assert_eq!(state.enterprise_equity(&org).unwrap().manager,BRANCH_FIRM);
+        let site=&state.private_credit().sites[&org];
+        assert_eq!((site.daily_capacity,site.equipment_value),(installed,asset_value));
+        assert_eq!(state.industrial_principal(&peer),Some((org.clone(),firm.clone(),peer.account())));
+    }
+    assert_eq!(restored.ledger.default_account(BRANCH_FIRM).unwrap().cash,
+        w.ledger.default_account(BRANCH_FIRM).unwrap().cash);
+    advance(&mut restored)?;
+    bootstrap.restore_native(serde_json::from_value(restored.snapshot())?)?;
+    Ok(())
 }
 
 #[test]

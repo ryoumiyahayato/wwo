@@ -158,7 +158,8 @@ impl InitialWorld {
         let id = format!("rolling_{}_{day}", target.trim_start_matches("organization:"));
         let machine = format!("machine:{id}");
         let machine_price = if expand && signal.feasible && signal.high_margin && site.is_none_or(|s| s.peak_capacity < 1000)
-            && !self.has_owned_equipment(&target) && self.allocation_room(&target)>0 {
+            && !self.has_owned_equipment(&target) && self.allocation_room(&borrower)>0
+            && !self.ledger.machine_holds().any(|(_,a,_)|a==plant.account()) {
             self.macro_economy.credit_spot_quote(&plant.polity, &signal.center, "machinery", 1000)
                 .ok().map(|(_, price)| price).filter(|price| equipment <= MAX_AMOUNT - price)
         } else { None };

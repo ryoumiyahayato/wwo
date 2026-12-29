@@ -418,7 +418,7 @@ impl InitialWorld {
                 self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
             }
             if !eligible || !signal.feasible || signal.gap <= 0. { continue; }
-            if held.is_none() && self.allocation_room(id) == 0 { continue; }
+            if held.is_none() && self.allocation_room(&operator) == 0 { continue; }
             let Some(balance) = self.ledger.default_account(&payer).filter(|b| b.account_id == account) else { continue };
             let cash = balance.available + held.map_or(0, |r| r.cap);
             let projected = if reinvest { signal.margin * 0.5 }
@@ -517,6 +517,7 @@ impl InitialWorld {
             // Ranked proposals are snapshots. A sibling plant may already
             // have spent this operator's funds or drawn its credit line.
             if unavailable.contains(&borrower)
+                || held_cash==0 && self.allocation_room(&borrower)==0
                 || i128::from(invoice) + i128::from(working_reserve) > i128::from(available) + i128::from(held_cash) + i128::from(principal)
             { continue; }
             let site = self.private_credit().sites.get(&target);

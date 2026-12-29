@@ -1095,5 +1095,18 @@ mod tests {
             candidate.validate_private_credit().unwrap();
             bootstrap.restore_native(serde_json::from_value(candidate.snapshot()).unwrap()).unwrap();
         }
+        // Retained crew and installed machines differ after the funded sale.
+        // The old owner cannot order a new line on the operator's account.
+        restored.macro_economy.set_test_local_inventory(&center,"machinery",2.);
+        restored.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("machinery").unwrap().set_price(100.);
+        let before=restored.ledger.default_account("firm:carnegie_steel").unwrap().cash;
+        assert!(restored.expand_with_retained_earnings("old_owner",BORROWER).is_err());
+        restored.expand_at_operated_site("new_owner",BUYER,BORROWER).unwrap();
+        let amount=restored.private_credit().investments["new_owner"].amount;
+        assert_eq!(restored.ledger.default_account("firm:carnegie_steel").unwrap().cash,before-amount);
+        let loaded=bootstrap.restore_native(serde_json::from_value(restored.snapshot()).unwrap()).unwrap();
+        let site=&loaded.private_credit().sites[BORROWER];
+        assert_eq!((site.daily_capacity,site.peak_capacity),(8,11));
+        assert_eq!(site.equipment_value,100_000+amount);
     }
 }

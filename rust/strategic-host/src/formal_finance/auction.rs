@@ -518,7 +518,7 @@ impl InitialWorld {
     // A plant bids from its operating account. An investment group must use
     // its own funded association purse, never a bank's deposit reserves.
     fn eligible_trade_buyer(&self, lot: &Lot, owner: &str) -> bool {
-        if let Some(peer) = self.enterprise_opening.industry.get(owner) {
+        if let Some(peer) = self.auction_factory(owner) {
             return owner != lot.firm && self.auction_factory(&lot.firm)
                 .is_some_and(|plant| plant.recipe == peer.recipe);
         }
@@ -539,7 +539,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn direct_estate_owner(&self, org: &str) -> Option<String> {
         let equity = self.enterprises.equity.get(org)?;
         let owner = equity.shares.iter().find_map(|(owner, &bp)| (bp > 5000).then_some(owner))?;
-        self.enterprise_opening.industry.get(owner).map(|p| p.organization())
+        self.auction_factory(owner).map(|p| p.organization())
             .or_else(|| self.org_registry.reporting_row(owner).map(|r| r.id().as_str().to_owned()))
     }
 
@@ -550,7 +550,7 @@ impl InitialWorld {
         if sale.public || sale.buyer != equity.manager || !equity.shares.contains_key(&sale.buyer) {
             return None;
         }
-        self.enterprise_opening.industry.get(&sale.buyer).map(|p| p.organization())
+        self.auction_factory(&sale.buyer).map(|p| p.organization())
             .or_else(|| self.organization_directory.rows.get(&sale.buyer)
                 .filter(|o| o.kind == OrganizationKind::Conglomerate).map(|o| o.id.clone()))
     }
@@ -559,7 +559,7 @@ impl InitialWorld {
         let mut org = target.to_owned();
         let mut seen = BTreeSet::new();
         while seen.insert(org.clone()) {
-            if barred == Some(org.as_str()) || self.private_credit().sites.get(&org)
+            if barred == Some(org.as_str()) || self.removed_factory(&org) || self.private_credit().sites.get(&org)
                 .is_some_and(|s| s.status != EnterpriseStatus::Operating) { return None; }
             let parent = self.auction_management_parent(&org);
             match parent {
@@ -579,21 +579,26 @@ impl InitialWorld {
         for (org, due) in credit.debts_due(day) {
             *bills.entry(org).or_default() += due;
         }
-        let peers = self.enterprise_opening.industry.iter().filter_map(|(firm, plant)| {
-            if !self.eligible_trade_buyer(lot, firm) || self.enterprises.stopped.contains(firm) {
+        let recipe=&self.auction_factory(&lot.firm)?.recipe;
+        let peers = self.enterprise_opening.industry.values()
+            .chain(self.enterprises.construction.registered_plants()).filter_map(|plant| {
+            if &plant.recipe!=recipe { return None; }
+            let firm = plant.firm();
+            if firm==lot.firm || self.enterprises.stopped.contains(&firm)
+                || self.enterprises.construction.removed(&firm) {
                 return None;
             }
             let org = plant.organization();
-            if self.player_directs(&org)
+            if !self.organization_operating(&org) || self.player_directs(&org)
                 || self.ultimate_auction_owner(&org, Some(borrower)).is_none()
                 || credit.sites.get(&org).is_some_and(|s| s.status != EnterpriseStatus::Operating
                     || s.illiquid_days > 0)
                 || estate.controlled_sites.contains(&org) { return None; }
-            let cash = self.ledger.default_account(firm)?;
+            let cash = self.ledger.default_account(&firm)?;
             if cash.account_id != plant.account() { return None; }
             let free = i64::try_from((i128::from(cash.available)
                 - bills.get(&org).copied().unwrap_or_default()).max(0)).ok()?;
-            Some((firm.as_str(), free, self.credit_center(plant).ok()? != lot.market))
+            Some((firm, free, self.credit_center(plant).ok()? != lot.market))
         });
         let groups = self.organization_directory.rows.values()
             .filter(|org| org.kind == OrganizationKind::Conglomerate)
@@ -607,14 +612,14 @@ impl InitialWorld {
                 }
                 let cash = self.organization_fund(id)?;
                 let cross = org.unit != lot.polity || self.stock_center(&org.unit, &org.place) != lot.market;
-                Some((id, cash.available, cross))
+                Some((id.to_owned(), cash.available, cross))
             });
         peers.chain(groups).filter_map(|(buyer, free, cross_market)| {
-            if estate.equity_snapshot.as_ref().is_some_and(|s| s.contains_key(buyer)) { return None; }
+            if estate.equity_snapshot.as_ref().is_some_and(|s| s.contains_key(&buyer)) { return None; }
             // Pay the winning price AND fund the old plant's restart account.
             // The balance left with the buyer still backs its own operations.
             let price = (free / 4).min(ceiling);
-            (price >= ask).then(|| Sale { buyer: buyer.into(), price, day, public: false, cross_market })
+            (price >= ask).then(|| Sale { buyer, price, day, public: false, cross_market })
         }).max_by(|a, b| a.price.cmp(&b.price).then_with(|| b.buyer.cmp(&a.buyer)))
     }
 
@@ -874,6 +879,8 @@ impl InitialWorld {
                         .government_scaffold_for_polity(&l.polity)
                         .is_some_and(|g| g.organization == s.buyer)
                 || !s.public && !self.identities.contains_key(&s.buyer) && !self.eligible_trade_buyer(l, &s.buyer)
+                || commissioned.get(&s.buyer).is_some_and(|(opened,removed)|
+                    *opened>s.day || removed.is_some_and(|d|d<s.day))
                 || l.prepaid
                     .iter()
                     .any(|(g, n)| *n < 0 || *n > l.inventory.get(g).copied().unwrap_or(0))

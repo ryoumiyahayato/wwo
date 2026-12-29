@@ -390,15 +390,19 @@ fn research_replacement_requires_room_after_downgrade() -> io::Result<()> {
     assert_eq!(w.allocation_room(shop), 0);
     w.switch_research(shop, &choices[1])?;
     w.org_registry.amend(&id, Amendment::Openness(Percent::new(0)?))?;
+    // Total noncompliance removes signing authority as well as capacity.
+    // Keep the same authorized manager on both sides of this comparison.
     for i in 0..w.org_registry.get(&id)?.factions().len() {
-        w.org_registry.set_discontent(&id, i, Percent::new(100)?)?;
+        w.org_registry.set_discontent(&id, i, Percent::new(50)?)?;
     }
+    assert!(w.org_can_operate(shop, &w.player));
     let view = w.allocation_view(shop)?;
     assert!(view.active > view.capacity);
     let firm = w.organization(shop).unwrap().firm.clone().unwrap();
     let cash = w.ledger.default_account(&firm).unwrap().available;
     w.switch_research(shop, &choices[1])?;
-    assert!(w.switch_research(shop, &choices[0]).is_err());
+    let rejected = w.switch_research(shop, &choices[0]).unwrap_err();
+    assert!(rejected.to_string().contains("组织执行名额已满"));
     assert_eq!(w.ledger.default_account(&firm).unwrap().available, cash);
     assert_eq!(w.research_progress(shop).unwrap().technology, choices[1]);
     w.cancel_research(shop)?;

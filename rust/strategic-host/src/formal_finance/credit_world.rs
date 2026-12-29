@@ -351,7 +351,11 @@ impl InitialWorld {
         }
         let org = org.to_owned();
         let plant = self.credit_plant(&org)?.clone();
-        if expansion && hold.is_none() && (self.allocation_room(&org) == 0 || self.has_owned_equipment(&org)
+        let (operator,_,_)=self.industrial_principal(&plant)
+            .ok_or_else(||invalid("investment has no current operating authority"))?;
+        // The operator commits its staff to a new project. The physical
+        // destination, not other sites it runs, determines duplicate orders.
+        if expansion && hold.is_none() && (self.allocation_room(&operator) == 0 || self.has_owned_equipment(&org)
             || self.ledger.machine_holds().any(|(_,account,_)| account == plant.account())) {
             return Err(invalid("已有设备订单或执行名额已满"));
         }
@@ -359,7 +363,7 @@ impl InitialWorld {
             return Err(invalid("production line is being converted"));
         }
         let site = &self.finance.private_credit.sites[&org];
-        if self.industrial_principal(&plant).is_none() || self.enterprises.stopped.contains(&plant.firm())
+        if self.enterprises.stopped.contains(&plant.firm())
             || expansion && (commodity != "machinery" || quantity_milli % 1000 != 0 || quantity_milli < 1000)
             || !expansion && !plant.inputs.contains_key(commodity)
             || quantity_milli <= 0 || quantity_milli > 1_000_000_000
@@ -408,7 +412,9 @@ impl InitialWorld {
                 credit.site_carry.entry(org.clone()).or_default().takeover_peak.get_or_insert(previous_peak);
             }
             site.daily_capacity += quantity_milli / 1000;
-            site.peak_capacity = site.daily_capacity;
+            // A takeover limits usable lines, not the number of installed
+            // machines. Keep the pre-sale equipment and add only this lot.
+            site.peak_capacity += quantity_milli / 1000;
             site.equipment_value += amount;
         } else {
             *site.purchased_materials_milli.entry(commodity.into()).or_default() += quantity_milli;
@@ -424,6 +430,11 @@ impl InitialWorld {
     /// Paid asset transfer after administration. A peer must share a production recipe;
     /// a creditor consortium may acquire through its own operating cash, never deposits.
     pub fn acquire_insolvent_enterprise(&mut self, borrower: &str, acquirer: &str) -> io::Result<()> {
+        // A listed estate has its own claims, ranking and restart capital.
+        // The older site-only settlement cannot discharge those obligations.
+        if self.finance.auctions.active.contains_key(borrower) {
+            return Err(invalid("在册拍卖须按挂牌顺序清偿债权并缴付复产金"));
+        }
         let plant = self.credit_plant(borrower)?.clone();
         self.capture_estate_equity()?;
         let case = self.finance.private_credit.cases.get(borrower).ok_or_else(|| invalid("enterprise is not in administration"))?;
@@ -433,6 +444,7 @@ impl InitialWorld {
         let peer = self.credit_plant(acquirer).is_ok_and(|p| p.recipe == plant.recipe);
         let creditor = self.finance.private_credit.creditor_of(acquirer, borrower);
         if borrower == acquirer || site.status != EnterpriseStatus::Administration || !peer && !creditor
+            || self.removed_factory(acquirer)
             || case.controlled_sites.iter().any(|id| self.finance.private_credit.sites[id].status != EnterpriseStatus::Closed)
             || self.finance.private_credit.sites.get(acquirer).is_some_and(|s| s.status != EnterpriseStatus::Operating)
             || self.finance.private_credit.loans.values().any(|l| l.order.borrower == acquirer && l.overdue(self.clock.current_day()))
@@ -752,7 +764,10 @@ impl InitialWorld {
                 let lenders: BTreeMap<_,_> = credit.loans.iter().filter(|(_,l)| l.order.borrower == borrower)
                     .map(|(id,l)| (id, &l.order.lender)).chain(credit.loan_carry.iter().filter_map(|(bank,c)|
                         c.borrowers.get(&borrower).map(|order| (order,bank)))).collect();
-                let candidates: Vec<_> = self.enterprise_opening.industry.values().filter(|p| p.recipe == plant.recipe)
+                let candidates: Vec<_> = self.enterprise_opening.industry.values()
+                    .chain(self.enterprises.construction.registered_plants())
+                    .chain(self.enterprises.workshops.values().filter(|_|pending_payer.is_some()).map(|w| &w.plant))
+                    .filter(|p| p.recipe == plant.recipe)
                     .map(|p| p.organization()).chain(lenders.into_values().cloned())
                     .filter(|candidate| pending_payer.as_ref().is_none_or(|payer|
                         self.organization(candidate).and_then(|org| org.account.as_ref()) == Some(payer)))
