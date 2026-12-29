@@ -101,31 +101,45 @@ pub(super) fn district_names(ui:&Ui<'_>,world:&crate::world::World,sheet:&Sheet,
         if name.is_empty() || name.contains('\n') || name==area.id {return;}
         let label=format!("{} · {name}",skin.choose("画面中心政区","District at centre"));
         let width=skin.width(&label,0).ceil()+14.;
-        let left=((w-width)*0.5).round();
-        if width>320. || left<32. {return;}
-        for offset in [-50.,50.,0.] {
-            let v=(h*0.5+offset).round();
-            // If the right legend crowds both centred captions, put the
-            // caption beside the query. The leader still ends at screen centre.
-            let left=if offset==0. {(w*0.5-width-18.).floor()} else {left};
-            if left<32. {continue;}
-            let pad=[left-28.,v-31.,width+56.,62.];
-            let leader=if offset==0. {
-                [left+width-4.,h*0.5-4.,w*0.5-left-width+8.,8.]
-            } else {
-                [w*0.5-4.,v.min(h*0.5)-4.,8.,(v-h*0.5).abs()+8.]
-            };
-            if v>=105. && v<=h-115. && !occupied.iter().any(|&r|super::intersects(pad,r)||super::intersects(leader,r)) {
-                shown.push((area,name,pad,label,[w*0.5,h*0.5]));
-                break;
+        let (cx,cy)=(w*0.5,h*0.5);
+        let middle=(cx-width*0.5).round();
+        if width>320. || middle<32. {return;}
+        let west=(cx-width-18.).floor();
+        let east=(cx+18.).ceil();
+        // Keep the same three rows and a single pass over reservations per
+        // row. Both diagonal captions still straddle cx within their padding.
+        'row: for offset in [50.,-50.,0.] {
+            let v=(cy+offset).round();
+            if v<105. || v>h-115. {continue;}
+            let (mut lo,mut hi)=(32_f32,w-width-32.);
+            for &[x,y,rw,rh] in occupied {
+                if y<v+31. && y+rh>v-31. {
+                    if x+rw<=cx {lo=lo.max(x+rw+28.);}
+                    else if x>=cx {hi=hi.min(x-width-28.);}
+                    else {continue 'row;}
+                }
+                // The nearest point on the caption must also leave the
+                // entire leader clear, with the original four-pixel margin.
+                if y<v.max(cy)+4. && y+rh>v.min(cy)-4. {
+                    if x+rw<=cx-4. {lo=lo.max(x+rw+4.-width);}
+                    else if x>=cx+4. {hi=hi.min(x-4.);}
+                    else {continue 'row;}
+                }
             }
+            let left=if (lo..=hi).contains(&west) {west}
+                else if offset!=0. && (lo..=hi).contains(&east) {east}
+                else if offset!=0. && (lo..=hi).contains(&middle) {middle}
+                else {continue;};
+            shown.push((area,name,[left-28.,v-31.,width+56.,62.],label,[cx,cy]));
+            break;
         }
     }
     for (_,_,[x,y,w,_],label,point @ [u,v]) in shown {
         // Both the sample and its caption fit inside the original 62px clearance.
         // The centre lookup keeps its separate, more distant caption.
         let top=if centre_fallback {y+20.} else {y+2.};
-        let edge=if u>x+w-28. {[x+w-28.,v]} else {[u,if v<top {top} else {top+22.}]};
+        let edge=if centre_fallback {[u.clamp(x+28.,x+w-28.),v.clamp(top,top+22.)]}
+            else {[u,top+22.]};
         plates.line(edge,point,3.,skin1900::alpha(p.shade,208));
         plates.line(edge,point,1.,p.ivory);
         plates.rect(u-2.5,v-2.5,5.,5.,p.shade);
@@ -208,6 +222,32 @@ struct Controls<'a,'b> {
 }
 
 impl Controls<'_, '_> {
+    // A read-only 26px row. Keep the quantity and its unit together; split
+    // the explanation at its natural boundary before shrinking the quantity.
+    fn note(&mut self, [x,y,w,_]: Rect, value:&str, scope:&str, detail:&str, ink:[u8;4]) {
+        let skin=self.ui.formal.skin;
+        let p=skin1900::palette();
+        let vw=skin.width(value,0);
+        let note=format!("{scope} · {detail}");
+        let run=skin.width(&note,0);
+        let stacked=vw+run+20.>w;
+        let nw=if stacked {skin.width(scope,7).max(skin.width(detail,7))} else {run};
+        let scale=((w-20.)/(vw+nw).max(1.)).min(1.);
+        let split=(x+(w+(vw-nw)*scale)*0.5).round();
+        self.m.rect(split,y+4.,1.,18.,p.line);
+        skin.tab_label(self.text,value,[x,y,split-x-4.,26.],p.ivory);
+        if stacked {
+            let room=x+w-split-9.;
+            let factor=(room/(nw+1.)).min(1.);
+            for (i,line) in [scope,detail].into_iter().enumerate() {
+                let left=split+6.+(room-skin.width(line,7)*factor)*0.5;
+                skin.text_scaled(self.text,line,7,[left,y-2.+12.*i as f32+7.*(1.-factor),room],ink,factor,false);
+            }
+        } else {
+            skin.tab_label(self.text,&note,[split+4.,y,x+w-split-4.,26.],ink);
+        }
+    }
+
     fn tab(&mut self, area: Rect, label: &str, action: Action, active: bool) {
         let p = skin1900::palette();
         skin1900::button_state(self.m,area,active,true,crate::lobby::contains(area,self.ui.formal.cursor));
@@ -406,15 +446,8 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         if sheet.range.is_some() && !sheet.charted.contains(&i) {
             // Use the absent swatch's space for the interval. Neither column is clickable.
             let interval=band.label.replace(" – <","–<").replace(" – ","–");
-            let status=format!("{scope}{}",skin.choose("无记录·不可选"," · no records · disabled"));
-            let iw=skin.width(&interval,0);
-            let sw=skin.width(&status,0);
-            let scale=((w-20.)/(iw+sw)).min(1.);
-            let baseline=(top+13.-9.*scale).round();
-            let split=(x+(w+(iw-sw)*scale)*0.5).round();
-            c.m.rect(split,top+6.,1.,14.,p.line);
-            skin.text_scaled(c.text,&interval,0,[x+4.,baseline,split-x-5.],p.ivory,scale,false);
-            skin.text_scaled(c.text,&status,0,[x+w-4.,baseline,x+w-split-5.],p.muted,scale,true);
+            let status=format!("{scope}{}",skin.choose("无记录"," · no records"));
+            c.note(area,&interval,&status,skin.choose("不可选","Disabled"),p.muted);
             top+=29.;
             continue;
         }
@@ -471,19 +504,23 @@ pub(super) fn legend(ui: &Ui<'_>, world:&crate::world::World, sheet: &Sheet, m: 
         c.m.line([x+8.,top+19.],[x+23.,top+7.],3.,p.shade);
         c.m.line([x+8.,top+19.],[x+23.,top+7.],1.5,p.ivory);
     }
-    let missing=if sheet.mapped==0 {
-        format!("{scope} · {} —",skin.choose("缺测区","Missing"))
-    } else if sheet.charted.is_empty() {
-        format!("{scope} · {} {}{}",skin.choose("无记录","No records in"),sheet.mapped,skin.choose(" 区"," districts"))
-    } else if sheet.topic==Topic::Occupied && sheet.missing>0 {
-        format!("{scope}{} {} / {}{}",skin.choose("缺测 · 占领状态未知"," unknown occupation"),sheet.missing,sheet.mapped,skin.choose(" 区"," districts"))
-    } else if zero_in_view {
-        format!("{scope}{} {}/{} · {}",skin.choose("缺测"," missing"),sheet.missing,sheet.mapped,
-            skin.choose("0 表示屏内无代表点","0 = no anchors in view"))
+    let occupation=sheet.topic==Topic::Occupied && sheet.missing>0;
+    if sheet.mapped>0 && !sheet.charted.is_empty() && (occupation || zero_in_view) {
+        let value=format!("{}/{}{}",sheet.missing,sheet.mapped,skin.choose(" 区"," districts"));
+        let status=format!("{scope}{}",skin.choose("缺测"," missing"));
+        let detail=if occupation {skin.choose("占领状态未知","Occupation unknown")}
+            else {skin.choose("0 表示屏内无代表点","0 = no anchors in view")};
+        c.note([x+31.,top,w-32.,26.],&value,&status,detail,info_ink);
     } else {
-        format!("{scope}{} {} / {}{}",skin.choose("缺测"," missing"),sheet.missing,sheet.mapped,skin.choose(" 区"," districts"))
-    };
-    skin.tab_label(c.text,&missing,[x+31.,top,w-32.,25.],info_ink);
+        let missing=if sheet.mapped==0 {
+            format!("{scope} · {} —",skin.choose("缺测区","Missing"))
+        } else if sheet.charted.is_empty() {
+            format!("{scope} · {} {}{}",skin.choose("无记录","No records in"),sheet.mapped,skin.choose(" 区"," districts"))
+        } else {
+            format!("{scope}{} {} / {}{}",skin.choose("缺测"," missing"),sheet.missing,sheet.mapped,skin.choose(" 区"," districts"))
+        };
+        skin.tab_label(c.text,&missing,[x+31.,top,w-32.,25.],info_ink);
+    }
     skin1900::rule(c.m,x,top+26.,w);
     let page_tip;
     let tip=if sheet.mapped==0 {
