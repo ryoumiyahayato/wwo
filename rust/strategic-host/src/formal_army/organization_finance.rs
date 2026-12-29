@@ -228,6 +228,15 @@ impl InitialWorld {
                 s.overdue_since.is_some_and(|day| day <= closed_day))))
     }
 
+    /// Salary earned before a transfer or separation remains on the original
+    /// debtor's books. Neither the current command nor the payees are disclosed.
+    pub(in crate::formal_bootstrap) fn military_pay_totals(&self, payer: &str) -> (i128, i128) {
+        self.armies.units.values().filter_map(|u| u.condition.payees.get(payer))
+            .flat_map(|shares| shares.values())
+            .fold((0i128, 0i128), |(earned, overdue), s|
+                (earned.saturating_add(s.earned), overdue.saturating_add(s.overdue)))
+    }
+
     // Stable between processes and architectures; the 29th–31st never carry payroll.
     fn payday(payer: &str) -> u32 {
         (payer.bytes().fold(2_166_136_261u32, |h,b| (h ^ u32::from(b)).wrapping_mul(16_777_619)) % 28) + 1

@@ -319,7 +319,8 @@ fn march_crosses_clipped_bands_and_date_line_one_cell_per_day() {
 
 #[test]
 fn canada_relief_requires_public_invasion_war_and_supplied_command() -> io::Result<()> {
-    use crate::org_core::{Amendment, Percent};
+    use crate::formal_bootstrap::council::{Directory, Measure};
+    use crate::org_core::{AffiliationAction, Amendment, Percent};
     let mut w = WorldBootstrap::load()?.create("empire_of_japan")?;
     let uk = CASES[0].1;
     let us = CASES[2].1;
@@ -377,9 +378,21 @@ fn canada_relief_requires_public_invasion_war_and_supplied_command() -> io::Resu
     w.procure_army_day(guard, &sites)?;
     let cost = w.armies()[guard].ordnance.last_spending;
     let attacking_org = w.armies()[enemy].organization.clone();
-    w.org_registry.amend(&attacking_org, Amendment::Openness(Percent::new(0)?))?;
-    w.defend_dominions(day);
-    assert_eq!(w.armies()[guard].destination, None, "no hidden counter");
+    let parent = w.org_registry.live(&attacking_org)?.parent().unwrap().clone();
+    let order = Measure::Affiliation { other: enemy.into(), action: AffiliationAction::PrioritizeSupply };
+    for value in [0, 5, 49] {
+        w.org_registry.amend(&attacking_org, Amendment::Openness(Percent::new(value)?))?;
+        w.defend_dominions(day);
+        assert_eq!(w.armies()[guard].destination, None, "no hidden counter");
+        assert_eq!(w.council_access(&attacking_org), 0);
+        assert_eq!(w.council_name(&attacking_org), "未公开组织");
+        assert!(!w.find_organizations(Directory::Military, enemy).contains(&attacking_org));
+        assert!(!w.affiliation_options(us).iter().any(|(other, _)| other == enemy));
+        assert_eq!(w.measure_name(&parent, &order), "上级干预 · 未公开组织");
+    }
+    w.org_registry.amend(&attacking_org, Amendment::Openness(Percent::new(50)?))?;
+    assert!(w.find_organizations(Directory::Military, enemy).contains(&attacking_org));
+    assert!(w.affiliation_summary(enemy).is_empty());
     w.org_registry.amend(&attacking_org, Amendment::Openness(Percent::new(100)?))?;
     let guarding_org = w.armies()[guard].organization.clone();
     w.org_registry.set_parent_control(&guarding_org, Percent::new(0)?)?;

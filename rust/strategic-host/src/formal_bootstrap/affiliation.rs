@@ -500,21 +500,26 @@ impl InitialWorld {
     pub fn affiliation_options(&self, issuer: &str) -> Vec<(String, AffiliationAction)> {
         use AffiliationAction::*;
         let Some(org) = self.org_registry.reporting_row(issuer) else { return Vec::new() };
+        if self.council_access(org.id()) < 75 { return Vec::new(); }
         let mut actions = Vec::new();
         let mut add = |target: &str, action| {
             if self.check_affiliation_decision(issuer, target, action).is_ok() {
                 actions.push((target.to_owned(), action));
             }
         };
+        // Withdrawal concerns the issuer's own status. The council can act
+        // even when the superior's public name must be withheld.
         if let Some(parent) = org.parent() {
             add(parent.as_str(), Withdraw);
             add(parent.as_str(), Secede);
         }
         for child in self.org_registry.iter() {
             if child.parent() == Some(org.id()) {
+                if !self.knows_organization_name(child) { continue; }
                 add(child.id().as_str(), Release);
+                if self.council_access(child.id()) < 75 { continue; }
                 for action in AffiliationAction::INTERVENTIONS { add(child.id().as_str(), action); }
-            } else if self.establishment_basis(org, child).is_some() {
+            } else if self.establishment_basis(org, child).is_some() && self.knows_organization_name(child) {
                 add(child.id().as_str(), Establish);
             }
         }
@@ -546,6 +551,16 @@ impl InitialWorld {
         } else if let Some(why) = row.ended_affiliation() {
             lines.push(format!("无直属上级 · 已{}", why.label()));
         } else { lines.push("无直属上级".to_owned()); }
+        if (row.kind().is_government() || row.kind() == Kind::MilitaryUnit)
+            && (self.council_member(row.id(), &self.player)
+                || row.kind().is_government() && self.player_commands_government(organization)) {
+            let (earned, overdue) = self.military_pay_totals(organization);
+            if earned > 0 || overdue > 0 {
+                let currency = self.organization_currency(organization);
+                lines.push(format!("本组织应付军饷 · 未到期 {} · 已逾期 {}",
+                    currency.ledger_amount(earned), currency.ledger_amount(overdue)));
+            }
+        }
         if self.removed_factory(organization) {
             lines.push("厂房已拆除 · 生产记录留存".into());
         } else if let Some(site) = self.private_credit().sites.get(organization)
@@ -567,7 +582,7 @@ impl InitialWorld {
         // employer, a trade agreement or an occupation cannot create a link.
         if let Some(unit) = self.armies().get(organization) {
             lines.push(format!("原属军籍 {} · {}",
-                self.organization_display_name(&unit.government, false),
+                self.holding_party(&unit.government),
                 if self.home_commands_army(unit) { "接受军令" } else { "独立指挥" }));
         } else if let Some(org) = self.organization(organization) {
             if let Some(district) = self.character_location_at(&org.place).admin_id
@@ -581,7 +596,7 @@ impl InitialWorld {
         }
         if let Some(union) = self.labor_union(organization).filter(|u| !u.dissolved()) {
             lines.push(format!("工会会员 {} 人 · 工作单位 {}", union.member_count(),
-                self.organization_display_name(&union.enterprise, false)));
+                self.holding_party(&union.enterprise)));
         }
         let mut children = self.org_registry.iter().filter(|o| o.parent() == Some(row.id())
             && self.convened(o) && self.council_access(o.id()) > 0);
@@ -916,6 +931,14 @@ mod tests {
             (row.affiliation()?.terms.basis == AffiliationBasis::HomeRule)
                 .then(|| (row.id().clone(), row.parent().unwrap().clone()))
         }).expect("opening dominion");
+        world.org_registry.amend(&parent, Amendment::Openness(Percent::default()))?;
+        assert_eq!(world.council_access(&parent), 0);
+        assert!(world.affiliation_options(subject.as_str()).contains(&(parent.as_str().to_owned(), Withdraw)));
+        let withdrawal = crate::formal_bootstrap::council::Measure::Affiliation {
+            other: parent.as_str().into(), action: Withdraw,
+        };
+        assert!(world.measure_name(&subject, &withdrawal).contains("未公开组织"));
+        assert!(world.affiliation_summary(subject.as_str()).iter().any(|s| s.contains("直属上级 未公开组织")));
         world.apply_affiliation_decision(subject.as_str(), parent.as_str(), Withdraw)?;
         world.seed_affiliations()?;
         assert!(world.org_registry.live(&subject)?.parent().is_none());

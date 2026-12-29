@@ -169,8 +169,7 @@ impl Sheet {
         self.section("隶属与实际控制");
         let access = w.council_access(id);
         if access < 75 {
-            self.fact("直属上级", row.parent().map_or_else(|| "无".into(), |p|
-                if w.council_access(p) > 0 { w.council_name(p) } else { "未公开".into() }));
+            self.fact("直属上级", row.parent().map_or_else(|| "无".into(), |p| w.council_name(p)));
             self.note("具体干预条件和义务仅供获准阅卷者查阅。");
             return;
         }

@@ -52,13 +52,22 @@ impl InitialWorld {
 
     pub fn council_access(&self, id: &OrgId) -> u8 {
         let Ok(row) = self.org_registry.live(id) else { return 0 };
-        if self.council_member(id, &self.player) || row.parent().is_some_and(|p|
+        if self.council_member(id, &self.player) { return 100; }
+        // Hidden formations disclose their recruiting station and identity
+        // only to members and to the current chain of command. The treasury
+        // can still inspect its own payroll without seeing operational data.
+        let openness = row.charter().openness.get();
+        if row.kind() == Kind::MilitaryUnit && openness < 50 {
+            return if self.player_commands_army(id.as_str())
+                || row.commanded_by().is_some_and(|p| self.executive_mandate(p)) { 100 } else { 0 };
+        }
+        if row.parent().is_some_and(|p|
             self.executive_mandate(p)
                 && (row.can_direct(SuperiorRight::Intervention) || row.can_direct(SuperiorRight::Finance)
                     || row.can_direct(SuperiorRight::Charter) || row.can_direct(SuperiorRight::Personnel))) {
             return 100;
         }
-        row.charter().openness.get()
+        openness
     }
 
     pub fn council_directory(&self, filter: Directory) -> Vec<OrgId> {
@@ -84,7 +93,7 @@ impl InitialWorld {
                     && self.council_access(id) >= 75,
             };
             if !take || !self.convened(r) { continue; }
-            if r.charter().openness.get() == 0 && self.council_access(id) == 0 { continue; }
+            if r.charter().openness.get() < 50 && self.council_access(id) == 0 { continue; }
             list.push(id.clone());
         }
         if filter == Directory::Here || filter == Directory::Mine {
@@ -100,7 +109,18 @@ impl InitialWorld {
         list
     }
 
+    /// A recorded holding or an existing mandate identifies the counterparty.
+    /// It does not authorize viewing its accounts or intervening in its affairs.
+    pub(in crate::formal_bootstrap) fn knows_organization_name(&self, org: &Org) -> bool {
+        org.charter().openness.get() >= 50 || self.council_access(org.id()) > 0
+            || self.org_registry.office_held_by(org.id(), &self.player)
+            || self.knows_holding(org)
+    }
+
     pub fn council_name(&self, id: &OrgId) -> String {
+        if self.org_registry.get(id).is_ok_and(|org| !self.knows_organization_name(org)) {
+            return "未公开组织".into();
+        }
         let raw = id.as_str();
         if let Some(army) = self.armies().get(raw) {
             let place = self.sources.places().get(&army.recruiting_place)
@@ -195,8 +215,13 @@ impl InitialWorld {
             Measure::Distribution(v) => format!("内部分配改为{}", v.label()),
             Measure::Appoint(p) => format!("任命{}履职", self.principal_name(id, p)),
             Measure::Revoke(number) => format!("撤销第 {number} 号决定"),
-            Measure::Affiliation { other, action } => format!("{} · {}", action.label(),
-                OrgId::new(other.as_str()).map_or_else(|_| other.clone(), |other| self.council_name(&other))),
+            Measure::Affiliation { other, action } => {
+                let Some(row) = self.org_registry.reporting_row(other) else { return "隶属事项 · 原组织已撤销".into() };
+                let label = if action.is_intervention() && self.council_access(row.id()) < 75 {
+                    "上级干预"
+                } else { action.label() };
+                format!("{label} · {}", self.council_name(row.id()))
+            }
             Measure::Allocate(change) => {
                 let name = self.allocation_view(id.as_str()).ok()
                     .and_then(|view| view.items.into_iter().find(|p| p.id == change.item()))

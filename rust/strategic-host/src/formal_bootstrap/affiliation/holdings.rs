@@ -17,13 +17,28 @@ impl InitialWorld {
         self.org_registry.reporting_row(self.work_opening.organization(key)?)
     }
 
-    pub(super) fn holding_party(&self, key: &str) -> String {
-        if let Some(org) = self.holding_organization(key) {
-            if self.council_access(org.id()) > 0 || self.org_registry.office_held_by(org.id(), &self.player) {
-                return self.council_name(org.id());
-            }
-            return "未公开组织".into();
+    pub(in crate::formal_bootstrap) fn knows_holding(&self, org: &Org) -> bool {
+        if !matches!(org.kind(), Kind::Enterprise | Kind::Bank | Kind::Exchange) { return false; }
+        let holder = |key: &str| {
+            let owner = self.estate_owner(key);
+            owner == self.player || self.holding_organization(owner).is_some_and(|o|
+                self.org_registry.office_held_by(o.id(), &self.player) || self.council_member(o.id(), &self.player))
+        };
+        let raw = org.id().as_str();
+        if let Some(eq) = self.enterprise_equity(raw) {
+            return eq.shares.iter().any(|(key, share)| *share > 0 && holder(key));
         }
+        if let Some(payer) = self.ledger.payment_party(&format!("partnership:{raw}"), true) {
+            return holder(payer);
+        }
+        match org.owner() {
+            Owner::Person(person) => holder(person),
+            _ => self.proprietor(org).as_deref().is_some_and(holder),
+        }
+    }
+
+    pub(super) fn holding_party(&self, key: &str) -> String {
+        if let Some(org) = self.holding_organization(key) { return self.council_name(org.id()); }
         if let Some((s, _)) = self.fiscal_subject(key) { return s.name.clone(); }
         if self.political_organization(key).is_some() { return self.organization_display_name(key, false); }
         "登记名称待核".into()
@@ -127,10 +142,7 @@ impl InitialWorld {
                 if share == 0 { continue; }
                 // A holder's own portfolio is part of its books, even if the
                 // issuer does not publish its other shareholders.
-                let name = self.org_registry.reporting_row(company)
-                    .filter(|_| self.council_member(id, &self.player))
-                    .map(|r| self.council_name(r.id()))
-                    .unwrap_or_else(|| self.holding_party(company));
+                let name = self.holding_party(company);
                 let status = if self.removed_factory(company) { " · 厂房已拆除" }
                     else if !self.organization_operating(company) { " · 经营权暂停" } else { "" };
                 lines.push(format!("对外持股  {name}  {:.2}%{status}", f64::from(share) / 100.));

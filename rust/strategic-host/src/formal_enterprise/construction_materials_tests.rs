@@ -246,6 +246,34 @@ fn personal_tech_commissioned_branch_follows_current_sponsor_management() {
     assert!(w.player_controls_research(&parent));
     assert!(w.player_technology(Category::Industry).iter().any(|r| r.owner == branch));
     assert!(!w.player_controls_research("organization:opening_berlin_merchant"));
+
+    // The Tokyo merchant still has a separate capital constituency after
+    // delegating ordinary business to its executive. Its branch is real and
+    // already in operation, so both decisions are otherwise admissible.
+    use crate::formal_bootstrap::council::Measure;
+    use crate::org_core::{AffiliationAction, Amendment, Power};
+    let issuer = w.org_registry.reporting_row(&parent).unwrap().id().clone();
+    let child = w.org_registry.reporting_row(&branch).unwrap().id().clone();
+    assert_eq!(w.org_registry.live(&child).unwrap().parent(), Some(&issuer));
+    assert_eq!(w.proprietor(w.org_registry.live(&child).unwrap()).as_deref(), Some(parent.as_str()));
+    w.org_registry.amend(&issuer, Amendment::Power(Power::Command)).unwrap();
+    assert!(w.org_registry.office_held_by(&issuer, &w.player));
+    assert!(w.org_registry.office_control(&issuer) > 0);
+    assert!(!w.constituency(&issuer, Power::Capital).is_empty());
+    for action in [AffiliationAction::Release, AffiliationAction::Establish] {
+        let measure = Measure::Affiliation { other: branch.clone(), action };
+        w.check_affiliation_decision(&parent, &branch, action).unwrap();
+        assert_eq!(w.measure_basis(&issuer, &measure).unwrap(), Power::Capital);
+        assert!(!w.may_order(&issuer, &measure));
+        assert!(w.issue_organization_order(&issuer, measure).is_err());
+        if action == AffiliationAction::Release {
+            assert_eq!(w.org_registry.live(&child).unwrap().parent(), Some(&issuer));
+            // Exercise the post-decision path to check the reverse action.
+            w.apply_affiliation_decision(&parent, &branch, action).unwrap();
+        }
+    }
+    assert!(w.org_registry.live(&child).unwrap().parent().is_none());
+    assert_eq!(w.proprietor(w.org_registry.live(&child).unwrap()).as_deref(), Some(parent.as_str()));
 }
 
 #[test]

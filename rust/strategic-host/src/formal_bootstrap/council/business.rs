@@ -191,8 +191,8 @@ impl InitialWorld {
                 (direct || delegated) && self.organization_operating(id.as_str())
                     && self.check_allocation(id.as_str(), change).is_ok()
             }
-            Measure::Affiliation { action, .. } => direct && (action.is_intervention()
-                || row.charter().power == Power::Command && !matches!(action, AffiliationAction::Secede))
+            Measure::Affiliation { .. } => direct
+                && self.measure_basis(id, measure).is_ok_and(|basis| basis == Power::Command)
                 && self.check_business(id, measure).is_ok(),
             _ => false,
         }
