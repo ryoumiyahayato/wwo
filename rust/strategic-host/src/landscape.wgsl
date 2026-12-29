@@ -1150,15 +1150,41 @@ fn height_stencil(page: LandscapePage) -> mat4x4f {
     return rows;
 }
 
-fn closeup_form(page: LandscapePage, latitude: f32) -> vec3f {
+struct CloseupForm {
+    slope: vec2f,
+    bend: f32,
+    mountain_bend: f32,
+    hollow: f32,
+}
+
+fn closeup_form(page: LandscapePage, latitude: f32) -> CloseupForm {
     let rows = height_stencil(page);
     let t = fract(page.texel - .5);
     let east = rows * cover_spline(t.y);
     let south = cover_spline(t.x) * rows;
     let span = (PI*EARTH)/f32(256u<<7u) * vec2f(max(.12,cos(radians(latitude))),1.);
-    let slope = vec2f(dot(east,height_derivative(t.x)),-dot(south,height_derivative(t.y))) / span;
+    let dx = height_derivative(t.x);
+    let dy = height_derivative(t.y);
+    let slope = vec2f(dot(east,dx),-dot(south,dy)) / span;
     let bend = vec2f(dot(east,height_convexity(t.x)),dot(south,height_convexity(t.y))) / span;
-    return vec3f(slope,bend.x + bend.y);
+    // Negative Hessian in east/north metres. Increasing row numbers run
+    // south, so the mixed derivative changes sign a second time.
+    let diagonal = bend / span;
+    let cross_bend = dot(dx,rows*dy)/(span.x*span.y);
+    let trace = diagonal.x+diagonal.y;
+    // Use the turn of the surface normal on steep slopes. A constant
+    // change in gradient turns a steep wall less than a level crest.
+    let inv = inverseSqrt(1.+dot(slope,slope));
+    let along = dot(diagonal,slope*slope)+2.*cross_bend*slope.x*slope.y;
+    let turn = (trace-along*inv*inv)*inv*sqrt(span.x*span.y);
+    // The most concave section can be oblique to both DEM axes.
+    // Estimate the rise in metres at the near slope radius.
+    let spread = length(vec2f(diagonal.x-diagonal.y,2.*cross_bend));
+    let reach = .74*span.x;
+    let hollow = .25*(spread-trace)*reach*reach;
+    // Ease a sharp crest into the existing unit bend limit before it
+    // feeds the snow highlight and the stone pigment.
+    return CloseupForm(slope,bend.x+bend.y,turn*inverseSqrt(1.+turn*turn),hollow);
 }
 
 fn closeup_surface(color: vec3f, world: vec3f, land: LandCover, form: vec3f,
@@ -2578,9 +2604,21 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     // bilinear heights for curvature otherwise lights entire DEM rows.
     let near=closeup_weight(mpp)*layers.fine.weight;
     var form=vec3f(slope/weight,0.);
+    var mountain_form=0.;
+    var paint_valley=valley;
     if near>.001 {
-        let fine=closeup_form(layers.fine.page,ll.y)*relief_share;
-        form=vec3f(mix(fine.xy,slope/weight,.19),fine.z);
+        let fine=closeup_form(layers.fine.page,ll.y);
+        // Leave the lowlands, shores and polar footprint on the wider
+        // estimate. On upland slopes follow the cubic mesh throughout
+        // the turn, including a crest where the wide gradient cancels.
+        let upland=smoothstep(350.,1270.,height/weight)*smoothstep(.12,.37,latitude_support)
+            *(1.-smoothstep(.01,.22,cover.damp+farm+cover.urban));
+        let relief=max(max(length(fine.slope),grade),.42*abs(fine.bend));
+        mountain_form=select(0.,upland*smoothstep(.04,.16,relief),
+            water<=.001 && shelf<=0. && missing_bank<=0.);
+        let normal=mix(fine.slope*relief_share,slope/weight,.19*(1.-mountain_form));
+        form=vec3f(normal,mix(fine.bend,fine.mountain_bend,mountain_form)*relief_share);
+        paint_valley=mix(valley,max(cover.damp,smoothstep(1.5,14.,fine.hollow)),near*mountain_form);
     }
     var motif=base;
     var scan_light=0.;
@@ -2606,7 +2644,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var tilt=cap_light*paint_grade;
     if view.road_layer.x!=4u && mpp<1250. {
         let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
-        let mountain=near*smoothstep(.05,.19,grade);
+        let mountain=near*max(mountain_form,smoothstep(.05,.19,grade));
         let normal_slope=mix(slope/weight,form.xy,mountain);
         let crest=mix(ridge,clamp(form.z,-1.,1.),mountain);
         let local=select(0.,detailed/weight*(1.-smoothstep(250.,580.,mpp)),
@@ -2649,7 +2687,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         // cubic bend before blending them. A flat bench or opposite
         // signs at the two footprints cannot establish a rock turn.
         let bend_support=near*smoothstep(.005,.079,ridge*form.z);
-        let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,valley,mpp,
+        let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,paint_valley,mpp,
             farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support,
             bend_support);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
