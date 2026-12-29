@@ -146,6 +146,18 @@ fn panel(m:&mut Mesh,x:f32,y:f32,w:f32,h:f32) {
 }
 fn intersects([x,y,w,h]:[f32;4],[a,b,c,d]:[f32;4])->bool{x<a+c && x+w>a && y<b+d && y+h>b}
 
+// Match sky() in globe.wgsl. The moon follows the chart origin, not
+// geographic coordinates or the pitch-adjusted terrestrial horizon.
+fn below_moon(ui:&Ui<'_>,[left,top,width,height]:[f32;4])->f32 {
+    let radius=1./((ui.camera.mpp/crate::camera::EARTH) as f32);
+    if radius>=0.516*ui.size[1] as f32 {return top;}
+    let [cx,cy]=ui.camera.projection(ui.size).1.map(|v|v as f32);
+    let (mx,my,r)=(cx+1.26*radius,cy-0.58*radius,0.158*radius);
+    let dx=mx-mx.clamp(left,left+width);
+    let dy=my-my.clamp(top,top+height);
+    if dx*dx+dy*dy<r*r {(my+r+8.).ceil()} else {top}
+}
+
 // Use the same projected horizon as Camera::vector. The farthest corner
 // includes the shadow, even when the star itself is just inside the limb.
 #[derive(Clone,Copy)]
@@ -1124,18 +1136,8 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         let left=w-width-17.;
         let mut top=121_f32;
         if geographic {
-            // Match sky() in globe.wgsl, including the end of the lunar fade.
-            let radius=1./((ui.camera.mpp/crate::camera::EARTH) as f32);
-            if radius<0.516*h {
-                let [cx,cy]=projection.center.map(|v|v as f32);
-                let (mx,my,r)=(cx+1.26*radius,cy-0.58*radius,0.158*radius);
-                let dx=mx-mx.clamp(left,left+width);
-                let dy=my-my.clamp(top,top+height);
-                let below=(my+r+8.).ceil();
-                if dx*dx+dy*dy<r*r && below+height<=h-98. {
-                    top=below;
-                }
-            }
+            let below=below_moon(&ui,[left,top,width,height]);
+            if below+height<=h-98. {top=below;}
         }
         let area=layout.bounds(Kind::Legend(ui.mode),ui.size,[left,top,width,height]);
         Some((title,legend,area))

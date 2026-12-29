@@ -135,8 +135,10 @@ impl Key {
             (width, 0., 45. + 21. * rows.len() as f32)
         };
         let [sw,sh]=ui.size.map(|v|v as f32);
-        let mut left=sw-width-45.;
-        let top=121.;
+        let right_slot=sw-width-45.;
+        let mut left=right_slot;
+        let mut top=121.;
+        let mut below=top;
         let hud=ui.formal.hud;
         use crate::formal_ui::gameplay::Drawer;
         if ui.mode==Mode::Military && ui.gameplay_visible
@@ -145,8 +147,9 @@ impl Key {
             let shifted=x+w+6.;
             let handle_y=((116.+20.+sh-120.)*0.5).max(190.);
             let clearance=if top+height<=handle_y-65. || top>=handle_y+65. {8.} else {45.};
-            if y<top+height && y+h>top && left<x+w && left+width>x && shifted+width<=sw-clearance {
-                left=shifted;
+            if y<top+height && y+h>top && left<x+w && left+width>x {
+                if shifted+width<=sw-clearance {left=shifted;}
+                else {below=(y+h+8.).ceil();}
             }
         } else if ui.mode==Mode::Military && hud.desk.drawer==Drawer::Closed {
             // Never chase the pointer. Use only the selected cell, and leave
@@ -163,6 +166,30 @@ impl Key {
                     && !occupied.iter().any(|&rect|super::intersects(area,rect)) {
                     left=alternate;
                 }
+            }
+        }
+        // Preserve the horizontal drawer / cell placement. Only the default
+        // right column leaves room for the edge tab at every height.
+        if left==right_slot {
+            let selected=protected.and_then(|(cell,hover)|(!hover).then_some(cell));
+            let fixed=[selected,pin.map(|p|p.area)];
+            let padded=|y:f32| [left-6.,y-6.,width+12.,height+12.];
+            let clear=|y:f32| y+height<=sh-98.
+                && !fixed.iter().flatten().chain(occupied.iter()).any(|&r|super::intersects(padded(y),r));
+            if below>top {
+                // A narrow command drawer can end just above the selected
+                // cell. Leave the selection and pin intact, never track hover.
+                for &rect in fixed.iter().flatten() {
+                    if super::intersects(padded(below),rect) {
+                        below=(rect[1]+rect[3]+8.).ceil();
+                    }
+                }
+                if clear(below) {top=below;}
+            }
+            if below==top && ui.thematic.layer(ui.mode).is_none() && ui.thematic.atlas.selected.is_none()
+                && !ui.thematic.atlas.open && !ui.formal.population_debug {
+                let lunar=super::below_moon(ui,[left,top,width,height]);
+                if lunar>top && clear(lunar) {top=lunar;}
             }
         }
         // A saved drag origin always takes precedence over this default.
