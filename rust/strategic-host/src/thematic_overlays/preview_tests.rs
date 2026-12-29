@@ -87,6 +87,20 @@ fn wave9_b_native_180_day_preview() {
     std::fs::write(output.join("wave9_b_1900.json"),
         serde_json::to_vec(&opening_json).unwrap()).unwrap();
 
+    // Establish both standing formations through ordinary peacetime recruitment
+    // (as in the Wave 7 fixture), before the counterfactual declaration. Wartime
+    // mustering requires stock held locally; Hamburg need not start with an arsenal.
+    assert_eq!(world.bilateral_relation(DE, US).unwrap().conflict, Conflict::Peace);
+    for (id, owner, place) in [
+        ("army:wave9_hamburg", DE, "place:hamburg"),
+        ("army:wave9_new_york", US, "place:new_york"),
+    ] {
+        world.recruit_army(id, owner, place, 120, 50).unwrap();
+        let army = &world.armies()[id];
+        assert_eq!((army.government.as_str(), army.recruiting_place.as_str(), army.strength),
+            (owner, place, 120));
+    }
+
     // A declared counterfactual war exercises the real fatigue/military budgets
     // without placing opposing armies in a synthetic battle or adding money.
     let war_order = world.next_diplomatic_order_id();
@@ -99,10 +113,6 @@ fn wave9_b_native_180_day_preview() {
         event.order.id == war_order
             && event.order.decision == DiplomaticAction::DeclareWar
     }), "the scenario must record an actual accepted declaration of war");
-    // Berlin and Cologne share the Prussian census pool across districts.
-    // Hamburg has its own registered resident pool and retains native eligibility checks.
-    world.recruit_army("army:wave9_hamburg", DE, "place:hamburg", 120, 50).unwrap();
-    world.recruit_army("army:wave9_new_york", US, "place:new_york", 120, 50).unwrap();
     world.refresh_administrative_markets();
     let affected_centers: Vec<_> = ["place:berlin", "place:tokyo", "place:new_york"]
         .into_iter().map(|place| {
@@ -186,7 +196,7 @@ fn wave9_b_native_180_day_preview() {
     std::fs::write(output.join("wave9_b_day180.json"),
         serde_json::to_vec(&export(final_snapshot)).unwrap()).unwrap();
     std::fs::write(output.join("wave9_b_scenario.json"), serde_json::to_vec_pretty(&json!({
-        "description_zh":"1900开局后德国与美国宣战，德国汉堡、美国纽约各从真实人口池征募120名步兵；允许自治决策自然停战与和谈。第125天起柏林、东京、纽约供应政区进入争夺。原生每日结算推进至第180天，无直接写入专题数值或危机记录。",
+        "description_zh":"1900开局后德国汉堡、美国纽约各在和平时期从真实人口池征募120名步兵；随后德国向美国宣战，允许自治决策自然停战与和谈。第125天起柏林、东京、纽约供应政区进入争夺。原生每日结算推进至第180天，无直接写入专题数值或危机记录。",
         "dates_zh":["1900年1月1日","1900年6月30日"],
         "geometry_basis_zh":"正式打包器按已登记源矢量建立的全球政区目录；预览边界保留源资料精度，不替代正式水陆几何。",
         "affected_districts":affected, "crisis_counts":crisis_counts,
