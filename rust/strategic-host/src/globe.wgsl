@@ -2770,6 +2770,13 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         water_col+=reach*(gleam+vec3f(.074,.089,.038)*edge);
     }
 
+    let profile=coastal_profile(world,pixel,shore,wm,mpp);
+    // Where the resolved marine shelf already reflects the bank, ease
+    // out the broad reflection. Keep the moving front and inland ink.
+    var reflection_gain=1.;
+    if sea_face>0. && profile.x>0. && water_weight(shore.sample)>=1. {
+        reflection_gain-=.76*profile.x*sea_face*(1.-smoothstep(80.,125.,mpp));
+    }
     if shore.sample != 0u {
         let coast_detail = 1. - smoothstep(1950.,4800.,mpp);
         let shoal = clamp(wm.land_near * .62 + wm.land_mid * .38,0.,1.)
@@ -2779,7 +2786,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             // the printed shore keyline.
             let tropical = 1. - smoothstep(24.,62.,abs_lat);
             let shallows = mix(vec3f(.13,.39,.45),vec3f(.16,.56,.54),tropical);
-            water_col = mix(water_col,shallows,shoal * .46);
+            water_col = mix(water_col,shallows,shoal * .46 * reflection_gain);
             // Retain the old low-contrast ripple on inland water only.
             if marine_share<1. {
                 let foam_band = wm.land_near * smoothstep(.52,.98,shore.wet) * (1. - shore.wet * .48)
@@ -2808,11 +2815,10 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             let reach=smoothstep(.15,.55,wm.fetch)*smoothstep(.02,.48,bank_share);
             let fringe=surface*reach*(1.-smoothstep(112.,405.,mpp));
             let reflectance=mix(vec3f(.315,.445,.403),vec3f(.226,.401,.417),wm.sea_blend);
-            water_col=mix(water_col,reflectance,fringe*(.39+.18*granule));
+            water_col=mix(water_col,reflectance,fringe*(.39+.18*granule)*reflection_gain);
         }
     }
 
-    let profile=coastal_profile(world,pixel,shore,wm,mpp);
     var coast=profile.xy*marine_share;
     if sea_face>0. && coast.x>0. {
         // The band follows the measured bank. Vary its breadth and
