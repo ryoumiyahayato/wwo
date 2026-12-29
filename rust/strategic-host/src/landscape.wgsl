@@ -1179,6 +1179,7 @@ fn height_stencil(page: LandscapePage) -> mat4x4f {
 struct CloseupForm {
     slope: vec2f,
     light_gain: f32,
+    crest_delta: vec2f,
     bend: f32,
     mountain_bend: f32,
     hollow: f32,
@@ -1194,7 +1195,9 @@ fn closeup_form(page: LandscapePage, latitude: f32) -> CloseupForm {
     let dx = height_derivative(t.x);
     let dy = height_derivative(t.y);
     let slope = vec2f(dot(east,dx),-dot(south,dy)) / span;
-    let bend = vec2f(dot(east,height_convexity(t.x)),dot(south,height_convexity(t.y))) / span;
+    let cx = height_convexity(t.x);
+    let cy = height_convexity(t.y);
+    let bend = vec2f(dot(east,cx),dot(south,cy)) / span;
     // Negative Hessian in east/north metres. Increasing row numbers run
     // south, so the mixed derivative changes sign a second time.
     let diagonal = bend / span;
@@ -1227,9 +1230,32 @@ fn closeup_form(page: LandscapePage, latitude: f32) -> CloseupForm {
     let correction = t*(1.-t)*vec2f(dot(east,third),-dot(south,third))/span;
     let gain = .48*dot(slope,correction)/(.012+dot(slope,slope));
     let light_gain = gain*inverseSqrt(1.+gain*gain/.09)*smoothstep(.28,.88,abs(ratio));
+    var crest_delta = vec2f(0.);
+    if strength>0. {
+        // Compare adjacent secants on either side of the sample. Blend
+        // across cell boundaries so a change of stencil leaves no seam.
+        let first=vec2f(east.y-east.x,south.y-south.x)/span;
+        let middle=vec2f(east.z-east.y,south.z-south.y)/span;
+        let last=vec2f(east.w-east.z,south.w-south.z)/span;
+        let before=mix(first,middle,t);
+        let after=mix(middle,last,t);
+        let reversal=min(before,-after);
+        let shoulder=strength*smoothstep(0.,.085,max(reversal.x,reversal.y));
+        if shoulder>0. {
+            // Catmull-Rom differs from the cubic basis by convexity/6.
+            // Include the transverse term so oblique shoulders can turn
+            // the lighting normal even where the wide slope cancels.
+            let ix=dx+third*(t.x*(1.-t.x));
+            let iy=dy+third*(t.y*(1.-t.y));
+            let across=vec2f(dot(ix,rows*cy),-dot(cx,rows*iy))/(6.*span);
+            let bound=max(abs(slope),max(abs(before),abs(after)));
+            let limited=clamp(slope+correction+across,-bound,bound);
+            crest_delta=.72*shoulder*(limited-slope);
+        }
+    }
     // Ease a sharp crest into the existing unit bend limit before it
     // feeds the snow highlight and the stone pigment.
-    return CloseupForm(slope,light_gain,bend.x+bend.y,turn*inverseSqrt(1.+turn*turn),hollow,spine);
+    return CloseupForm(slope,light_gain,crest_delta,bend.x+bend.y,turn*inverseSqrt(1.+turn*turn),hollow,spine);
 }
 
 fn closeup_surface(color: vec3f, world: vec3f, land: LandCover, form: vec3f,
@@ -1855,6 +1881,7 @@ struct MountainLight {
     support: f32,
     steady: f32,
     recovery: f32,
+    crest_delta: vec2f,
 }
 
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
@@ -2456,7 +2483,14 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     // Set the large face from the wide DEM. Keep the cubic normal's
     // signed change through the diffuse rolloff, even on a shaded wall.
     let face_mix=planes.support*select(.58,.85,oil);
-    let light=mix(local_light,planes.wide+.46*planes.change+planes.recovery,face_mix);
+    var light=mix(local_light,planes.wide+.46*planes.change+planes.recovery,face_mix);
+    if any(planes.crest_delta!=vec2f(0.)) {
+        // Correct diffuse incidence after grouping the two slope scales.
+        // Snow retention, specular light and the mesh use the old normal.
+        let shoulder=normalize(vec3f(-(lit_slope+planes.crest_delta)*normal_gain,1.));
+        let shift=dot(shoulder-normal,LANDSCAPE_SUN);
+        light+=(1.-weak_sheet)*shift*inverseSqrt(1.+shift*shift/.0225);
+    }
     // The close scan already carries diffuse light on the same DEM.
     // Roll the back slope into skylight before the floor clips adjacent
     // normals to one tone. Keep the sunlit face and the texture relief.
@@ -2761,6 +2795,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var form=vec3f(slope/weight,0.);
     var mountain_form=0.;
     var slope_gain=0.;
+    var crest_delta=vec2f(0.);
     var crest_axis=vec3f(0.);
     var paint_valley=valley;
     if near>.001 {
@@ -2774,6 +2809,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         mountain_form=select(0.,upland*smoothstep(.04,.16,relief),
             water<=.001 && shelf<=0. && missing_bank<=0.);
         slope_gain=fine.light_gain;
+        crest_delta=fine.crest_delta*mountain_form*near;
         crest_axis=fine.spine;
         let normal=mix(fine.slope*relief_share,slope/weight,.19*(1.-mountain_form));
         form=vec3f(normal,mix(fine.bend,fine.mountain_bend,mountain_form)*relief_share);
@@ -2801,7 +2837,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     var plant_paint=vec4f(0.);
     let paint_grade=mix(slope/weight,form.xy,near)*ground_gain;
     var tilt=cap_light*paint_grade;
-    var planes=MountainLight(0.,0.,0.,0.,0.);
+    var planes=MountainLight(0.,0.,0.,0.,0.,vec2f(0.));
     if view.road_layer.x!=4u && mpp<1250. {
         let ridge=clamp((height-surrounding)/(weight*95.),-1.,1.);
         let mountain=near*max(mountain_form,smoothstep(.05,.19,grade));
@@ -2866,8 +2902,9 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let shift=dot(sharpened-fine,LANDSCAPE_SUN);
             let recovery=confidence*shift*inverseSqrt(1.+shift*shift/.0049);
             planes=MountainLight(dot(wide,LANDSCAPE_SUN)-LANDSCAPE_SUN.z,
-                dot(delta,LANDSCAPE_SUN),plane_support,plane_support*(1.-smoothstep(.0025,.058,dot(delta,delta))),recovery);
+                dot(delta,LANDSCAPE_SUN),plane_support,plane_support*(1.-smoothstep(.0025,.058,dot(delta,delta))),recovery,vec2f(0.));
         }
+        planes.crest_delta=(cap_light*crest_delta)*local*(1.-smoothstep(.01,.23,cover.forest+cover.crop));
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,paint_valley,mpp,
             farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support,
             bend_support,planes);
