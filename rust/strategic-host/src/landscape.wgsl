@@ -1889,6 +1889,7 @@ fn mountain_stone(tone:f32)->vec3f {
 // Use the same snowline and exposed surface for both pigment and brush.
 struct StrataPaint {
     color:vec3f,
+    climate_moisture:f32,
     sheet:f32,
     mineral:vec2f,
     dry_face:f32,
@@ -2719,7 +2720,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         // groups its highlights by stand instead of tracing them twice.
         plants.y=mix(mix(swale,crown,stand_share),.62*crown+.09*drift,canopy_lay);
     }
-    return StrataPaint(clamp(face_color*rolloff,vec3f(0.),vec3f(.984)),sheet,mineral_paint,dry_face,high_face,
+    return StrataPaint(clamp(face_color*rolloff,vec3f(0.),vec3f(.984)),site.climate_moisture,sheet,mineral_paint,dry_face,high_face,
         terrain,flow,plants,canopy_lay,wet_lay,weak_sheet,vec3f(plane_light,country+.34*sweep,polar));
 }
 
@@ -2773,8 +2774,35 @@ fn bank_surroundings(layers:LandscapeLayers,latitude_support:f32)->f32 {
     return abs(difference)*smoothstep(0.,2.1,east+west+north+south);
 }
 
+// Only carry the seasonal extension below the permanent line. The close
+// slope and damp-cover correction recede with their measured footprint.
+fn winter_extension(limits:vec2f,h:f32,resolved:f32,local:f32)->f32 {
+    let broad=smoothstep(limits.y-230.,limits.y+205.,h);
+    let permanent=smoothstep(limits.x-140.,limits.x+260.,h);
+    return mix(broad,resolved,local)*(1.-permanent)*smoothstep(0.,350.,limits.x-limits.y);
+}
+
+// Beyond the strata pass read just the centre elevation of the visible
+// DEM. Follow colour opacity into the next resident page during a fade.
+// Lower global levels have no measured height to place the snowline.
+fn winter_height(ll:vec2f,first:u32,initial:vec2f)->vec2f {
+    var mass=initial.y;
+    var height=initial.x;
+    for (var z=first;z>=3u;z--) {
+        let opacity=natural_lod_weight(z);
+        if opacity<=.001 {continue;}
+        let page=landscape_page(ll,z,true);
+        let contribution=(1.-mass)*opacity*page.fade;
+        if page.slot<0 || contribution<=.001 {continue;}
+        height+=landscape_elevation(page,vec2f(0.))*contribution;
+        mass+=contribution;
+        if mass>=.999 {break;}
+    }
+    return vec2f(height,mass);
+}
+
 fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
-                  unrecorded: f32, shelf: f32, missing_bank: f32) -> vec3f {
+                  unrecorded: f32, shelf: f32, missing_bank: f32, winter:ptr<function,f32>) -> vec3f {
     let theme = map_theme();
     let oil = theme.realistic < .5 && view.road_layer.x != 4u;
     if water > .65 || all(base==vec3f(1.,0.,1.)) { return base; }
@@ -3025,6 +3053,21 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             farm,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support,
             bend_support,planes);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
+        if mpp>390. && abs(ll.y)>20. && water<=.001 {
+            // The strata colour goes through two blends. Supply only
+            // the missing share, reusing the filtered height and climate.
+            let limits=snow_limits(ll.y,strata.climate_moisture);
+            let resolved=1.-smoothstep(660.,1250.,mpp);
+            var sample_height=vec2f(height,weight);
+            if weight<.999 && layers.parent_level>3u && layers.parent.weight>.001 {
+                // The full slope pass stops at its first parent. During a
+                // crossfade retain the visible part of the next height too.
+                sample_height=winter_height(ll,layers.parent_level-1u,sample_height);
+            }
+            let snow=winter_extension(limits,sample_height.x/sample_height.y,farm_site.y,resolved);
+            let open_ground=(1.-.53*cover.forest*resolved)*(1.-max(0.,cover.snow-bank_paint.z));
+            *winter=snow*open_ground*modern*sample_height.y*(1.-ground_gain*strata_gain);
+        }
         if polar_cap {tilt=mix(tilt,sheet.tilt,strata.weak_sheet*strata_gain);}
         ground=mix(motif,strata.color,strata_gain);
         ice_plane=strata.sheet*strata_gain;
@@ -3563,7 +3606,30 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
     var reflected=vec3f(0.);
     let fringe=select(0.,1.-paris_core_weight(ll),surveyed && page.paris);
     if natural>.001 {
-        let surface=natural_relief(base,ll,world,water,mpp,fringe,shelf,missing_bank);
+        var winter=0.;
+        var surface=natural_relief(base,ll,world,water,mpp,fringe,shelf,missing_bank,&winter);
+        if mpp>390. && mpp<5200. && abs(ll.y)>20. && view.map_style.z>=3.
+            && water<=.001 && shelf<=.001 && missing_bank<=.001 && view.settings.y<.5
+            && view.road_layer.x==0u && view.chart_origin.w<=.5 && !all(base==vec3f(1.,0.,1.)) {
+            if mpp>=1250. {
+                let limits=snow_limits(ll.y,climate_at(ll).x);
+                if limits.x-limits.y>.001 {
+                    let sample_height=winter_height(ll,min(7u,u32(view.map_style.z)),vec2f(0.));
+                    if sample_height.y>.001 {
+                        winter=sample_height.y*winter_extension(limits,sample_height.x/sample_height.y,0.,0.);
+                    }
+                }
+            }
+            if winter>.001 {
+                // Retain the QPK hillshade and dark canopy values even
+                // when the parent no longer has a forest survey.
+                let light=dot(base,OIL_LUMA);
+                let snow=vec3f(.81,.85,.87)*clamp(.52+.84*light,.55,1.06);
+                let dry=(1.-dry_glacier_pigment(base))*(1.-smoothstep(.63,.83,light));
+                let reach=smoothstep(390.,810.,mpp)*(1.-smoothstep(2100.,5200.,mpp));
+                surface=mix(surface,snow,.64*winter*dry*reach);
+            }
+        }
         color=surface*natural;
         if surveyed && water<=.001 && view.settings.y<.5 && view.road_layer.x==0u && view.chart_origin.w<=.5 {
             // Only a source sample with room for natural ground can
