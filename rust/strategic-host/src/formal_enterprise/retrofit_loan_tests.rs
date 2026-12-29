@@ -848,13 +848,31 @@ fn p494_b_joint_advance_repayment_and_rollback() -> io::Result<()> {
     w.ledger.reserve("cash-committed", &to, free - partial)?;
     w.clock.advance_minutes(30 * MINUTES_PER_DAY)?;
     let prior = [lender_cash(&w, BANK), lender_cash(&w, SECOND)];
+    // At day 60 a lender may collect other plants' instalments in the
+    // same run. Reconcile the entire bank and this invoice separately.
+    let totals = |w: &InitialWorld, bank: &str| w.private_credit().retrofit_loans()
+        .filter(|l| l.lender == bank).map(|l| l.paid_principal + l.paid_interest).sum::<i64>();
+    let collected = [totals(&w, BANK), totals(&w, SECOND)];
+    let payer_before = w.ledger.default_account(FARM).unwrap().cash;
+    let supply = w.ledger.cash_conservation();
     w.service_retrofits()?;
+    let settled = [lender_cash(&w, BANK), lender_cash(&w, SECOND)];
     w.service_retrofits()?;
+    assert_eq!(settled, [lender_cash(&w, BANK), lender_cash(&w, SECOND)]);
+    assert_eq!(supply, w.ledger.cash_conservation());
+    assert_eq!(payer_before - w.ledger.default_account(FARM).unwrap().cash, partial);
     let mut sum = 0;
-    for (loan, old) in loans.iter().zip(prior) {
-        let delta = lender_cash(&w, &loan.lender) - old;
+    for ((loan, old), paid) in loans.iter().zip(prior).zip(collected) {
+        assert_eq!(lender_cash(&w, &loan.lender) - old, totals(&w, &loan.lender) - paid);
+        let bank = &w.private_credit().banks[&loan.lender];
+        let account = w.ledger.default_account(&bank.owner()).unwrap().account_id;
+        let receipt = format!("private_credit:private_loan_interest:{}:60", loan.kit);
+        let delta = w.ledger.posted_amount(&receipt, &to, account, "private_loan_interest", &loan.kit)
+            .expect("posted payment of this specific coupon to the subscribing bank");
+        assert!(w.ledger.payment(&format!("private_credit:loan_repayment:{}:60", loan.kit)).is_none());
         sum += delta;
-        assert!((delta * principal - loan.principal * partial).abs() < principal);
+        assert!((i128::from(delta) * i128::from(principal) - i128::from(loan.principal) * i128::from(partial)).abs()
+            < i128::from(principal), "bank {} received {delta} of {partial}", loan.lender);
     }
     assert_eq!(sum, partial);
     w.validate_retrofits()?;

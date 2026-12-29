@@ -1306,6 +1306,9 @@ impl MacroEconomy {
             if call.unit != unit || call.center != center || cached.is_some_and(|n| amount != Some(n)) || if boarded {
                 amount.is_none_or(|n| !(1..=call.estimate).contains(&n)) || ledger.payment_minute(&receipt) != Some(at)
             } else { ledger.payment(&receipt).is_some() } {
+                #[cfg(test)]
+                eprintln!("bunker receipt {reservation}/{index} {}/{} vs {unit}/{center}, boarded={boarded} at {at}, paid {amount:?} on {:?}, estimate {} cached {cached:?}",
+                    call.unit, call.center, ledger.payment_minute(&receipt), call.estimate);
                 return Err(invalid("班轮装料与实付款凭证不符。"));
             }
         }

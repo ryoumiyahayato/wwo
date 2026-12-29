@@ -1792,6 +1792,34 @@ mod tests {
             w.macro_economy.local.get_mut(&key).unwrap().input_orders.insert(GOOD.into(), 10.);
         }
         publish_and_wait(&mut w, TO);
+        // These cases exercise a funded posting and its cancellation. The
+        // opening auction may already have taken the last bunker at a quay.
+        // Stock the actual departure shelves for the quoted Channel service.
+        let from = w.transport.network().routing_node(FROM).unwrap();
+        let modes = w.bilateral_trade_rules().modes_for_good(from, TO, None, GOOD).unwrap();
+        let load = w.macro_economy.freight_terms(GOOD).unwrap().0.slots_milli(1000).unwrap();
+        let plan = w.transport.quote_service_from_origin(FROM, TO, FROM, modes, load,
+            w.clock.snapshot().total_minutes, Traffic::PlayerFreight).unwrap();
+        for leg in plan.route().legs.iter().filter(|leg| leg.mode == TransportMode::Shipping) {
+            let shore = w.transport.bunker_shore(&leg.from).unwrap();
+            let port = center(&w, shore);
+            let coal = w.macro_economy.local[&port].goods["coal"].inventory;
+            if coal < 50. {
+                eprintln!("Channel fixture: {shore} {port}, available coal {coal}");
+                w.macro_economy.set_test_local_inventory(&port, "coal", 50.);
+            }
+        }
+        let source = center(&w, FROM);
+        let unit = w.market_unit_at(FROM).unwrap();
+        let buy = w.local_market_quote(unit, &source, GOOD).unwrap();
+        let (_, days, liquidity) = w.macro_economy.freight_terms(GOOD).unwrap();
+        let reserve = w.macro_economy.local[&source].funded_daily_orders(GOOD) * crate::formal_macro::SPOT_DAYS;
+        if buy.allocated_stock_units < reserve + 100. {
+            eprintln!("Channel fixture: {source}, oil {} reserved {reserve}", buy.allocated_stock_units);
+            w.macro_economy.set_test_local_inventory(&source, GOOD, reserve + 100.);
+        }
+        let buy = w.local_market_quote(w.market_unit_at(FROM).unwrap(), &source, GOOD).unwrap();
+        assert!(w.consignment_supply(&source, GOOD, &buy, days, liquidity).unwrap().2 >= 1.);
         w
     }
 
