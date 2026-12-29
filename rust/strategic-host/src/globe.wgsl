@@ -4817,19 +4817,24 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     if block.x<.08 {return vec2f(0.);}
     let density=smoothstep(.21,.97,.57*block.x+.43*block.y);
     let groups=ground_field(world.zxy*(EARTH/510.));
-    let glints=ground_field(world.yzx*(EARTH/112.));
-    let pools=(.025+.074*density)*smoothstep(-.16,.34,groups);
-    var fleck=smoothstep(.45,.65,glints+.38*groups+.15*density);
-    if view.settings.y<.5 && view.map_style.y>.5 && view.chart_origin.w==0.
-        && view.road_layer.x==0u && mpp<94. {
-        // A dense district can saturate the whole fleck. Let the 112 m
-        // field pick its bright centre, retaining a dim amber skirt within
-        // the same footprint. Merge them before the windows fade to pools.
-        let core=smoothstep(.40,.78,glints+.16*groups+.085*density);
-        let resolved=1.-smoothstep(30.,94.,mpp);
-        fleck*=1.-.81*resolved*(1.-core);
+    let pool_mask=smoothstep(-.16,.34,groups);
+    let pools=(.025+.074*density)*pool_mask;
+    // Unresolved windows feed the existing 510 m pools. Keep their
+    // brightest knots inside the lit part of each occupied block.
+    let knot=smoothstep(.20,.61,groups+.09*density);
+    var fleck=pool_mask*(.23+.42*knot)*(.30+.70*density);
+    if mpp<136. {
+        let glints=ground_field(world.yzx*(EARTH/112.));
+        var point=smoothstep(.45,.65,glints+.38*groups+.15*density);
+        if view.settings.y<.5 && view.map_style.y>.5 && view.chart_origin.w==0.
+            && view.road_layer.x==0u && mpp<94. {
+            let core=smoothstep(.40,.78,glints+.16*groups+.085*density);
+            let resolved=1.-smoothstep(30.,94.,mpp);
+            point*=1.-.64*resolved*(1.-core);
+        }
+        fleck=mix(point,fleck,smoothstep(46.,136.,mpp));
     }
-    let windows=(.25+.31*density)*fleck*(1.-smoothstep(46.,136.,mpp));
+    let windows=(.25+.31*density)*fleck;
     let amount=smoothstep(.08,.84,block.x)*(pools+windows)*(1.-smoothstep(138.,245.,mpp));
     return vec2f(amount,clamp(.48*density+.38*fleck+.31*groups,0.,1.));
 }
