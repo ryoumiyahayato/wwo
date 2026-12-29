@@ -1110,6 +1110,22 @@ fn round_river_joins(
         }) {
             continue;
         }
+        // For an equal-t quadratic chord the maximum normal error is
+        // |incoming x outgoing| / (4 * steps^2 * |T(mid)|), where 2T
+        // is the projected derivative. Bound all chords using the minimum
+        // speed on this arc, including the camera's vertical compression.
+        let [vx, vy] = incoming;
+        let [cx, cy] = [outgoing[0] - vx, outgoing[1] - vy];
+        let closest = (-(vx * cx + vy * cy) / (cx * cx + cy * cy)).clamp(0., 1.);
+        let speed = (vx + closest * cx).hypot(vy + closest * cy);
+        let turn = (vx * cy - vy * cx).abs() / speed;
+        // Shared normals avoid double ink at each extra chord. Keep the
+        // previous capped quads on tight bends where their inner edges
+        // could fold (minimum radius = 2 * speed^2 / turn).
+        let ribbon = 2. * speed * speed > 1.25 * margin * turn;
+        let steps = if ribbon {
+            (turn / (4. * 0.125)).sqrt().ceil().clamp(2., 5.) as usize
+        } else if short > 4. { 3 } else { 2 };
         // Trim just the two touching caps. Their opposite ends can still
         // share the existing shader tangent with the next unmodified leg.
         for k in [start - 3, start - 2, start, start + 3] {
@@ -1122,16 +1138,30 @@ fn round_river_joins(
         }
         // The original node controls a short quadratic. Preserve the
         // regular river UVs so water and survey masking still run per pixel.
-        let steps = if short > 4. { 3 } else { 2 };
+        let arc_start = mesh.vertices.len();
         let mut from = [x - incoming[0], y - incoming[1]];
         for step in 1..=steps {
-            let t = f64::from(step) / f64::from(steps);
+            let t = step as f64 / steps as f64;
             let u = 1. - t;
             let to = [
                 x - u * u * incoming[0] + t * t * outgoing[0],
                 y - u * u * incoming[1] + t * t * outgoing[1],
             ];
+            let next = mesh.vertices.len();
             river_quad(mesh, from, to, width, color, 2.);
+            if ribbon && step > 1 && mesh.vertices.len() == arc_start + 4 * step {
+                // Match the previous end and this start exactly. Leave
+                // both outer caps against the source legs unchanged.
+                let s = (step - 1) as f64 / steps as f64;
+                let (tx, ty) = (vx + s * cx, vy + s * cy);
+                let scale = margin / tx.hypot(ty);
+                let left = [(from[0] - ty * scale) as f32, (from[1] + tx * scale) as f32];
+                let right = [(from[0] + ty * scale) as f32, (from[1] - tx * scale) as f32];
+                mesh.vertices[next - 3].position = left;
+                mesh.vertices[next].position = left;
+                mesh.vertices[next - 2].position = right;
+                mesh.vertices[next + 3].position = right;
+            }
             from = to;
         }
     }
