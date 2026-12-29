@@ -4412,7 +4412,7 @@ impl Renderer {
                 // Survey streets and garden plans can be baked into dry
                 // colour. Keep exact sampling throughout their padded bounds.
                 let motion=moving && (!cache_military || !self.surface.survey_bounds.iter()
-                    .any(|&bounds|road_scissor(camera,size,bounds).is_some()));
+                    .any(|&bounds|self::road_scissor(camera,size,bounds).is_some()));
                 let (page,pipeline)=self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
                     [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),motion);
                 // Keep the full grid, water, park and selection pass live.
