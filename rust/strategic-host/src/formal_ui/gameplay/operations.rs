@@ -173,7 +173,7 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, w: &Init
         Panel::Actions => actions::draw(list, state, map, w),
         Panel::Government => government::draw(list, state, map, w, &display.hud.affairs),
         Panel::Forces => forces::draw(list, state, map, w, display.hud.military_grid, display.skin.english()),
-        Panel::Finance => finance::draw(list, state, w),
+        Panel::Finance => finance::draw(list, state, w, display.skin.english()),
     }
 }
 
