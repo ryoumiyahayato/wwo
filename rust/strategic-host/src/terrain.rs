@@ -1627,9 +1627,10 @@ impl Terrain {
             if needed[index] {inspected=inspected.max(level);}
             transition.visible.clear();
         }
-        // Near the poles a page is much narrower than its bounding cap.
-        // Count the padded geographic bounds before applying the atlas budget.
-        let polar_view = (!exact && inspected >= 5 && center[1].abs() >= 80_f64.to_radians().sin()).then(|| {
+        // Equal angular steps have a local width/height ratio of cos(latitude).
+        // From 60 degrees the width is at most half the height. Count the
+        // padded footprint, not the much wider cap, against the atlas budget.
+        let polar_view = (!exact && inspected >= 5 && center[1].abs() >= 60_f64.to_radians().sin()).then(|| {
             let longitude = center[0].atan2(center[2]).to_degrees();
             let latitude = [center[1], center[0].hypot(center[2])];
             (longitude, latitude, viewport.cos())
