@@ -120,6 +120,7 @@ struct StockColumns {
     prices:Vec<String>,
     stock_width:f32,
     price_width:f32,
+    gap:f32,
 }
 
 fn stock_reading(value:f64,unit:&str)->String {
@@ -180,7 +181,7 @@ fn paint_bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f
         ui.fill.rect(left,y,3.,row_h-1.,row.color);
         let start=left+width*0.35+shift;
         let extent=columns.map_or(width*0.38,|c|
-            (width*0.65-c.stock_width-c.price_width-34.).min(width*0.38));
+            (width*0.65-c.stock_width-c.price_width-c.gap-14.).min(width*0.38));
         let origin=if signed {start+extent*0.5} else {start};
         let amount=if max>0. {(row.metric.abs()/max) as f32*extent*if signed {0.5}else{1.}} else {0.};
         let mid=y+row_h*0.4+2.;
@@ -209,9 +210,9 @@ fn paint_bars(ui:&mut Surface<'_>,[x,y,w,h]:[f32;4],rows:&[Bar],cursor:Option<[f
             let price=c.prices[i].as_str();
             let right=left+width-4.;
             let price_x=right-c.price_width;
-            ui.fitted_right(stock,[price_x-18.-c.stock_width,y,c.stock_width,19.],
+            ui.fitted_right(stock,[price_x-c.gap-c.stock_width,y,c.stock_width,19.],
                 if stock=="—" {palette().muted} else {row.color});
-            ui.fill.rect(price_x-9.,y+2.,1.,15.,palette().line);
+            ui.fill.rect(price_x-c.gap*0.5,y+2.,1.,15.,palette().line);
             ui.fitted_right(price,[price_x,y,c.price_width,19.],
                 if price=="—" {palette().muted} else {palette().ivory});
         } else {
@@ -615,23 +616,24 @@ impl Panel {
                 let [prev,next]=product_arrows(x,y,w);
                 ui.button(("<","<"),prev,false);
                 ui.button((">",">"),next,false);
-                let product=format!("{} {} / {}  ·  {}  ·  {unit}",ui.word(("商品","Product")),
-                    self.market.product+1,self.market.products.len(),market_name(good,label,en));
+                let item=format!("{}/{} · {} · {unit}",self.market.product+1,self.market.products.len(),market_name(good,label,en));
                 let visible=range(count);
-                let span=if visible.is_empty() {format!("— / {count}")} else {format!("{}–{} / {count}",visible.start+1,visible.end)};
-                let stock_title=ui.word(("条形表示库存","Bars show stock"));
-                let quote_title=ui.word(("本币行情价","Quote · local currency"));
-                // Keep the existing column budget independent of the scope note.
-                let column_budget=format!("{}  {span}  ·  {}",ui.word(("市场","Markets")),
-                    ui.word(("滚动查看 · 点行看行情 · 左右箭头切换商品","Scroll · Select for quotes · Arrows change product")));
-                let scope=if local {ui.word(("地区市场库存","Stock by local market"))}
-                    else {ui.word(("政体市场库存汇总","Market stock by polity"))};
-                let book=ui.word(("报价簿为地点发布库存","Quote book · site stock reports"));
-                let guide=format!("{scope} {span} · {book} · {}",ui.word(("滚动 · 点行看行情","Scroll · Select for quotes")));
-                let mut columns=(w>=820. && !unit.is_empty()).then(||StockColumns {
+                let span=if visible.is_empty() {format!("—/{count}")} else {format!("{}–{}/{count}",visible.start+1,visible.end)};
+                let short=w<820.;
+                let stock_title=if short {ui.word(("库存条","Stock bars"))} else {ui.word(("条形表示库存","Bars show stock"))};
+                let quote_title=if short {ui.word(("本币行情价","Price · local currency"))}
+                    else {ui.word(("本币行情价","Quote · local currency"))};
+                let scope=if local {ui.word(("地区市场","Local markets"))}
+                    else {ui.word(("政体汇总","Polity totals"))};
+                let guide=format!("{scope} {span} · {}",ui.word(("报价簿按地点发布库存 · 滚动 · 点行看行情",
+                    "Quote book uses site stock reports · Scroll · Click for quotes")));
+                let brief=format!("{scope} {span} · {}",ui.word(("报价簿为地点发布库存 · 滚动 · 点行看行情",
+                    "Quote book · site stock reports · Scroll · Click for quotes")));
+                let mut columns=(!unit.is_empty()).then(||StockColumns {
                     prices:Vec::with_capacity(visible.len()),
-                    stock_width:skin.width(stock_title,0)+6.,
-                    price_width:skin.width(quote_title,0)+6.,
+                    gap:if short {12.} else {18.},
+                    stock_width:(skin.width(stock_title,0)+3.).max(if short {82.} else {0.}),
+                    price_width:(skin.width(quote_title,0)+3.).max(if short {124.} else {0.}),
                 });
                 let mut has_stock=false;
                 let rows:Vec<_>=markets.skip(visible.start).take(visible.len()).map(|(id,polity,goods)| {
@@ -650,8 +652,8 @@ impl Panel {
                         detail.push(format!("{} {}  ·  {} {} {unit}",ui.word(("产量","Output")),quantity(q.produced),ui.word(("需求","Demand")),quantity(q.demanded)));
                         if let Some(c)=&mut columns {
                             let price=format!("{quote}/{unit}");
-                            c.stock_width=c.stock_width.max(skin.width(&label,0)+6.);
-                            c.price_width=c.price_width.max(skin.width(&price,0)+6.);
+                            c.stock_width=c.stock_width.max(skin.width(&label,0)+3.);
+                            c.price_width=c.price_width.max(skin.width(&price,0)+3.);
                             c.prices.push(price);
                         }
                     } else if let Some(c)=&mut columns {
@@ -661,18 +663,25 @@ impl Panel {
                 }).collect();
                 // Reserve the original name column and at least a quarter of the
                 // panel for a common stock scale. Never squeeze individual prices.
-                let columns=columns.filter(|c|c.stock_width+c.price_width+34.<=w*0.40
-                    && skin.width(&column_budget,0)+c.stock_width+c.price_width+40.<=w);
+                let columns=columns.filter(|c|c.stock_width+c.price_width+c.gap+14.<=w*0.40
+                    && (!short || !local || rows.iter().all(|r|skin.width(&r.name,0)*0.85+13.<=w*0.35)));
+                let arrows=ui.word(("左右箭头切换商品","Arrows change product"));
+                let product=if columns.is_some() {format!("{arrows} · {item}")}
+                    else {format!("{} {item}",ui.word(("商品","Product")))};
                 if let Some(c)=&columns {
                     let price_x=x+w-4.-c.price_width;
-                    let stock_x=price_x-18.-c.stock_width;
-                    let guidance=format!("{guide} · {}",ui.word(("左右箭头切换商品","Arrows change product")));
-                    ui.market_note(&guidance,[x,y+85.,stock_x-x-10.,20.],palette().muted);
+                    let stock_x=price_x-c.gap-c.stock_width;
+                    let room=stock_x-x-10.;
+                    let guidance=if skin.width(&guide,0)+3.<=room {&guide} else {&brief};
+                    ui.market_note(guidance,[x,y+85.,room,20.],palette().muted);
                     ui.fitted_right(stock_title,[stock_x,y+85.,c.stock_width,20.],TEAL);
                     ui.fitted_right(quote_title,[price_x,y+85.,c.price_width,20.],palette().gold);
                 } else {
-                    ui.market_note(&guide,[x,y+85.,w*0.69,20.],palette().muted);
-                    ui.fitted_right(ui.word(("左右箭头切换商品","Arrows change product")),[x+w*0.7,y+85.,w*0.3-5.,20.],palette().gold);
+                    let arrow_width=skin.width(arrows,0)+4.;
+                    let room=w-arrow_width-15.;
+                    let guidance=if skin.width(&guide,0)+3.<=room {&guide} else {&brief};
+                    ui.market_note(guidance,[x,y+85.,room,20.],palette().muted);
+                    ui.fitted_right(arrows,[x+w-arrow_width-4.,y+85.,arrow_width,20.],palette().gold);
                 }
                 // Use the same visible rows and denominator as the painted bars.
                 let max=paint_bars(ui,list,&rows,cursor,self.market.section,columns.as_ref());
