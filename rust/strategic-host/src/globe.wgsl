@@ -4798,11 +4798,41 @@ fn cloud_climate(ll:vec2f, distant:f32)->vec3f {
         +cloud_climate_row(p+vec2i(0,1),x)*hi.y;
 }
 
+// Same eight corners and interpolation as shifted_field. Differentiate
+// the gradient planes and the quintic weights in the moving cloud frame.
+fn cloud_fold(point:vec3f,origin:vec3i,along:vec3f)->vec2f {
+    let cell=bitcast<vec3u>(vec3i(floor(point))+origin);
+    let f=fract(point);
+    let t=f*f*f*(f*(6.*f-15.)+10.);
+    let h=f*(1.-f);
+    let dt=30.*h*h*along;
+    let key=cell.x*116831u+cell.y*24571u+cell.z*141937u;
+    var edges:vec4f;
+    var slopes:vec4f;
+    for (var i=0u;i<4u;i++) {
+        let y=i&1u;
+        let z=i>>1u;
+        let start=key+y*24571u+z*141937u;
+        let delta=f-vec3f(0.,f32(y),f32(z));
+        let left=landscape_word(start);
+        let right=landscape_word(start+116831u);
+        let a=ground_gradient_word(left,delta);
+        let b=ground_gradient_word(right,delta-vec3f(1.,0.,0.));
+        edges[i]=mix(a,b,t.x);
+        slopes[i]=mix(ground_gradient_word(left,along),ground_gradient_word(right,along),t.x)
+            +(b-a)*dt.x;
+    }
+    let bands=mix(edges.xz,edges.yw,t.y);
+    let turns=mix(slopes.xz,slopes.yw,t.y)+(edges.yw-edges.xz)*dt.y;
+    return vec2f(mix(bands.x,bands.y,t.z),mix(turns.x,turns.y,t.z)+(bands.y-bands.x)*dt.z);
+}
+
 // Visual weather only. CRU supplies a land climatology and a seasonal
 // precipitation harmonic, not observations for individual hours. Shape the
 // cloud field in Earth space to cross the date line without a texture seam.
 fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
-                 sun:vec3f, sunward:ptr<function,f32>, paint:ptr<function,vec3f>)->vec4f {
+                 sun:vec3f, sunward:ptr<function,f32>, paint:ptr<function,vec3f>,
+                 local_day:f32, deck:ptr<function,f32>)->vec4f {
     let equator=world.y-.39*sun.y;
     let tropics=1.-smoothstep(.015,.255,abs(equator));
     let belt=smoothstep(.40,.68,abs(world.y))*(1.-smoothstep(.84,.99,abs(world.y)));
@@ -4830,33 +4860,9 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
         let ray=sun-world*dot(world,sun);
         let axis=rot*ray.xz;
         let along=vec3f(axis.x,1.75*ray.y,axis.y);
-        // Same eight words and interpolation as ground_field(front).
-        // Differentiate both the corner planes and the quintic weights.
-        let cell=bitcast<vec3u>(vec3i(floor(front))+origin);
-        let f=fract(front);
-        let t=f*f*f*(f*(6.*f-15.)+10.);
-        let h=f*(1.-f);
-        let dt=30.*h*h*along;
-        let key=cell.x*116831u+cell.y*24571u+cell.z*141937u;
-        var edges:vec4f;
-        var slopes:vec4f;
-        for (var i=0u;i<4u;i++) {
-            let y=i&1u;
-            let z=i>>1u;
-            let start=key+y*24571u+z*141937u;
-            let delta=f-vec3f(0.,f32(y),f32(z));
-            let left=landscape_word(start);
-            let right=landscape_word(start+116831u);
-            let a=ground_gradient_word(left,delta);
-            let b=ground_gradient_word(right,delta-vec3f(1.,0.,0.));
-            edges[i]=mix(a,b,t.x);
-            slopes[i]=mix(ground_gradient_word(left,along),ground_gradient_word(right,along),t.x)
-                +(b-a)*dt.x;
-        }
-        let bands=mix(edges.xz,edges.yw,t.y);
-        let turns=mix(slopes.xz,slopes.yw,t.y)+(edges.yw-edges.xz)*dt.y;
-        folded=mix(bands.x,bands.y,t.z);
-        let rise=mix(turns.x,turns.y,t.z)+(bands.y-bands.x)*dt.z;
+        let fold=cloud_fold(front,origin,along);
+        folded=fold.x;
+        let rise=fold.y;
         // Height falls towards the sun on a lit face.
         *sunward=-rise*inverseSqrt(.62+rise*rise)*(1.-.34*rolloff);
     } else {
@@ -4910,7 +4916,19 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
         // Carry the broad front through the thin veil. A steep cutoff
         // on the same local roll in both opacity and light stamps a
         // bright spot on every crest, even inside a uniform cloud bank.
-        let roll=shifted_field(advected.zxy*1450.+vec3f(curl,wide,billows)*1.7+drift.yzx,origin.yzx);
+        let point=advected.zxy*1450.+vec3f(curl,wide,billows)*1.7+drift.yzx;
+        var roll:f32;
+        if local_day>0. {
+            let ray=sun-world*dot(world,sun);
+            let axis=rot*ray.xz;
+            let fold=cloud_fold(point,origin.yzx,vec3f(axis.y,axis.x,ray.y));
+            roll=fold.x;
+            *sunward=-fold.y*inverseSqrt(.75+fold.y*fold.y);
+            // Preserve the broad bank before the local opacity rolloff.
+            *deck=cumulus;
+        } else {
+            roll=shifted_field(point,origin.yzx);
+        }
         let depth=clamp(.44*edge+.24*billows+.23*roll,-.48,.48);
         veil*=mix(1.,.61+.24*depth,nearby);
         cumulus*=mix(1.,.53+.69*depth,nearby);
@@ -5058,21 +5076,43 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
         let rolloff=distant*smoothstep(11000.,36000.,mpp*(1.+horizon_light));
         var sunward=0.;
         var paint=vec3f(0.);
-        let weather=weather_bands(world,wet,mpp,distant,rolloff,sun,&sunward,&paint);
+        let local_day=select(0.,day*local_sky,geographic);
+        var near_deck=0.;
+        let weather=weather_bands(world,wet,mpp,distant,rolloff,sun,&sunward,&paint,local_day,&near_deck);
         let broad=oil_s(330.,9000.,mpp);
         let shower=smoothstep(.54,.98,weather.y)*smoothstep(.33,.84,wet);
-        // Transmitted light under this column only. Clear gaps receive
-        // no shadow and a thin veil admits more daylight than a bank.
-        let shade=weather.x*(.088+.06*broad+.075*local_sky)*day
+        var shade=weather.x*(.088+.06*broad+.075*local_sky)*day
             *(1.+distant*(.97*weather.y-.39));
-        rgb=rgb*(1.-shade)+vec3f(.055,.121,.196)*shade;
-        opacity=opacity+(1.-opacity)*shade;
         let tops=.36*weather.x+.55*weather.y;
-        let cloud=tops*mix(.041+.18*local_sky,.806,broad)+shower*.082*(1.-broad);
+        var cloud=tops*mix(.041+.18*local_sky,.806,broad)+shower*.082*(1.-broad);
         let scatter=mix(vec3f(.475,.578,.68),vec3f(1.07,1.055,1.),weather.z);
         let low_sun=mix(vec3f(.48,.19,.04),vec3f(.34,.173,.106),rising*near_light);
         var lit=scatter*mix(vec3f(.185,.268,.415),vec3f(1.),day)
             +dusk*low_sun*(1.-near_light*.58*(1.-weather.z));
+        if local_day>0. && tops>0. {
+            let thick=smoothstep(.08,.91,near_deck);
+            let humid=thick*smoothstep(.40,.83,wet);
+            let high=smoothstep(.015,.61,incidence);
+            // Estimate the change in cover a short distance towards the
+            // sun. The lee side darkens at grazing incidence, but the
+            // bounded turn cannot cast a shadow into a clear gap.
+            let turn=sunward*(.46+.54*thick);
+            let attenuation=.52+.41*thick+.10*humid-(.48-.23*high)*turn;
+            shade*=mix(1.,attenuation,local_day);
+            // A moist, loaded bank scatters cool light underneath. Keep
+            // the stronger warm return on exposed folds. Avoid lifting
+            // opacity and reflected light together over a dense column.
+            let face=smoothstep(-.42,.55,turn+.35*(weather.z-.55)+.16*high);
+            let under=mix(vec3f(.48,.57,.67),vec3f(.24,.33,.44),.62*thick+.38*humid);
+            let crown=mix(vec3f(.88,.81,.68),vec3f(.95,.96,.96),high);
+            let reflected=mix(under,crown,face*(1.-.31*humid))
+                +dusk*low_sun*(.18+.58*face);
+            lit=mix(lit,reflected,local_day);
+            let veil=tops*(.16+.047*face-.038*thick)+.018*humid*weather.x;
+            cloud=mix(cloud,veil,local_day);
+        }
+        rgb=rgb*(1.-shade)+vec3f(.055,.121,.196)*shade;
+        opacity=opacity+(1.-opacity)*shade;
         if distant>0. && cloud>0. {
             // Keep a cool underside beneath sunlit folds. Stripe direction
             // follows the same sheared front as the moving weather field.
