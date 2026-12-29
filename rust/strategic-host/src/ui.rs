@@ -782,7 +782,9 @@ pub(crate) fn map_card_bounds(world:&World,i:usize,mode:Mode,date:&str,hud:&crat
 }
 
 pub(crate) fn place_detail_bounds(hud:&crate::formal_ui::Hud,size:[u32;2],stations:usize)->[f32;4] {
-    let height=if stations==0 {244.} else {335. + 56.*stations.saturating_sub(1) as f32};
+    let height=if stations==0 {244.} else {
+        (276. + 56.*(stations-1) as f32).min((size[1] as f32-116.).max(276.))
+    };
     let width=(size[0] as f32-24.).clamp(280.,504.);
     hud.floating.bounds(floating::Kind::PlaceDetails,size,[(size[0] as f32-width)*0.5,105.,width,height])
 }
@@ -1157,15 +1159,28 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
             };
             ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+15.,y+139.,267.,26.],label,Some(Action::Mode(mode)),false);
         }
-        let focus_width=if transport.is_some(){83.}else{123.};
-        ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+15.,y+103.,focus_width,28.],skin.choose("定位地点","Focus"),Some(Action::Locate),false);
+        let focus=skin.choose("定位地点","Focus");
         if let Some(i) = transport {
-            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+104.,y+103.,85.,28.],
-                skin.choose("完整资料","Details"),Some(Action::Details),false);
-            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+195.,y+103.,87.,28.],
-                skin.choose("运往此处","Ship here"),
-                Some(Action::Hud(crate::formal_ui::Command::Transport("city",i))),false);
+            let actions=[
+                (focus,Action::Locate),
+                (skin.choose("完整资料","Details"),Action::Details),
+                (skin.choose("运往此处","Ship here"),Action::Hud(crate::formal_ui::Command::Transport("city",i))),
+            ];
+            // Keep both gaps and the outer margins. Share spare width after
+            // reserving the nine-pixel text inset at each end of a button.
+            let widths=actions.map(|(label,_)|skin.width(label,0).ceil()+18.);
+            let span=width-15.-18.-2.*6.;
+            let total=widths.iter().sum::<f32>();
+            let mut left=x+15.;
+            for ((label,action),need) in actions.into_iter().zip(widths) {
+                let w=if total<=span {need+(span-total)/3.} else {need*span/total};
+                let area=[left,y+103.,w,28.];
+                ui.formal.row(&mut panels,&mut hud_type,&mut hits,area,if w>=need {label} else {""},Some(action),false);
+                if w<need {skin.tab_label(&mut hud_type,label,area,theme.ivory);}
+                left+=w+6.;
+            }
         } else {
+            ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+15.,y+103.,123.,28.],focus,Some(Action::Locate),false);
             ui.formal.row(&mut panels,&mut hud_type,&mut hits,[x+147.,y+103.,135.,28.],skin.choose("完整资料","Full record"),Some(Action::Details),false);
         }
     }
@@ -1212,18 +1227,34 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
                         skin.choose("运往此处","Ship here"),Some(Action::Hud(crate::formal_ui::Command::Transport("city",i))),false);
                 }
             }
-            if !opening_stations.is_empty() {
-                lines.push(skin.choose("团本部驻地 · 1900-01-01", "Regimental central station · 1900-01-01").into());
-                for station in opening_stations {
-                    lines.push(skin.choose(&station.name_zh, &station.name).into());
-                    lines.push(station.source.clone());
-                }
-            }
+            let pitch=if opening_stations.is_empty() {28.} else {26.};
             for (i,line) in lines.iter().enumerate(){
-                {
-                    let scale=((width-44.)/skin.width(line,0).max(1.)).min(1.);
-                    skin.text_scaled(&mut hud_type,line,0,[x+22.,y+63.+i as f32*28.,width-44.],
-                        if i==0 {theme.gold} else {theme.ivory},scale,false);
+                let scale=((width-44.)/skin.width(line,0).max(1.)).min(1.);
+                skin.text_scaled(&mut hud_type,line,0,[x+22.,y+63.+i as f32*pitch,width-44.],
+                    if i==0 {theme.gold} else {theme.ivory},scale,false);
+            }
+            if !opening_stations.is_empty() {
+                // Read-only opening records, separate from the map coverage dates.
+                let span=width-44.;
+                let divider=y+67.+lines.len() as f32*pitch;
+                panels.rect(x+22.,divider,span,1.,theme.line);
+                let header=skin.choose("团本部驻地 · 开局记录","Regimental central station · Opening record");
+                let date="1900-01-01";
+                let date_w=skin.width(date,0)+2.;
+                let title_w=span-date_w-12.;
+                let scale=((title_w-1.)/skin.width(header,0).max(1.)).min(1.);
+                skin.text_scaled(&mut hud_type,header,0,[x+22.,divider+8.,title_w],theme.gold,scale,false);
+                skin.text(&mut hud_type,date,0,[x+width-22.-date_w,divider+8.],date_w,theme.ivory);
+                let top=divider+35.;
+                let step=((y+height-14.-top)/opening_stations.len() as f32).min(56.);
+                for (j,station) in opening_stations.iter().enumerate() {
+                    let row=top+j as f32*step;
+                    let name=skin.choose(&station.name_zh,&station.name);
+                    let source=format!("{}  {}",skin.choose("来源","Source"),station.source);
+                    let name_scale=((span-1.)/skin.width(name,1).max(1.)).min(step/54.).min(1.);
+                    let source_scale=((span-1.)/skin.width(&source,0).max(1.)).min(step/48.).min(1.);
+                    skin.text_scaled(&mut hud_type,name,1,[x+22.,row,span],theme.ivory,name_scale,false);
+                    skin.text_scaled(&mut hud_type,&source,0,[x+22.,row+step*0.49,span],theme.muted,source_scale,false);
                 }
             }
         }
