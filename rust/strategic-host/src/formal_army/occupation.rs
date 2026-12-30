@@ -23,6 +23,44 @@ pub(super) struct DistrictDuty {
     supplied: u64,
 }
 
+const UNREST_STEP_BP: u16 = 500;
+// Excessive remittance, requisition (double), costly food and agitation.
+const MAX_UNREST_BP: u16 = 5 * UNREST_STEP_BP;
+
+#[derive(Default)]
+pub(in crate::formal_bootstrap) struct DistrictPressure {
+    districts: u32,
+    pub(in crate::formal_bootstrap) occupied: u32,
+    pub(in crate::formal_bootstrap) shortfall: u32,
+}
+
+impl DistrictPressure {
+    fn add_shortfall(&mut self, unrest: u16, required: u64, supplied: u64) {
+        if supplied >= required { return; }
+        let uncovered = u128::from(required - supplied) * u128::from(unrest.min(MAX_UNREST_BP));
+        self.shortfall += (100 * uncovered / (u128::from(required) * u128::from(MAX_UNREST_BP))) as u32;
+    }
+
+    pub(in crate::formal_bootstrap) fn pressure(&self) -> u8 {
+        ((75 * self.occupied + self.shortfall) / self.districts.max(1)) as u8
+    }
+}
+
+#[test]
+fn local_garrison_shortfall_is_not_whole_territory_occupation() {
+    let mut area = DistrictPressure { districts: 1, ..Default::default() };
+    area.add_shortfall(UNREST_STEP_BP, 10, 0);
+    assert_eq!(area.pressure(), 20);
+    let mut area = DistrictPressure { districts: 1, occupied: 1, shortfall: 0 };
+    assert_eq!(area.pressure(), 75);
+    area.districts = 4;
+    assert!(area.pressure() < 30);
+    area.add_shortfall(MAX_UNREST_BP, 10, 5);
+    assert_eq!(area.pressure(), 31);
+    for _ in 0..2 { area.add_shortfall(MAX_UNREST_BP, 10, 0); }
+    assert!(area.pressure() >= 60);
+}
+
 fn pair_key(home: &str, holder: &str) -> String { format!("{}:{home}:{holder}",home.len()) }
 
 pub(super) fn camp_entry<'a>(condition: &'a mut ArmyCondition, home: &str, holder: &str, district: AdminId) -> &'a mut Camp {
@@ -49,14 +87,38 @@ pub(super) fn remove_named_captive(condition: &mut ArmyCondition) {
 impl InitialWorld {
     /// Only unmet field obligations affect institutional confidence. Reuse
     /// the settled district roster rather than estimating a second garrison.
-    pub(in crate::formal_bootstrap) fn troubled_affiliations(&self) -> BTreeSet<&str> {
-        self.armies.occupation_duties.iter().filter_map(|(&district, duty)| {
-            if duty.colonial_unrest.is_none() || duty.supplied >= duty.required { return None; }
-            let (s, p) = self.imperial_district(district)?;
-            (p.organization == duty.controller).then_some(s.organization.as_str())
-        }).chain(self.administration().occupied_districts().filter_map(|(district, _)|
-            self.district_government_scaffold(district).map(|s| s.organization.as_str())))
-            .collect()
+    pub(in crate::formal_bootstrap) fn troubled_affiliations(&self) -> BTreeMap<&str, DistrictPressure> {
+        let mut result = BTreeMap::<&str, DistrictPressure>::new();
+        let book = self.administrative_market_book();
+        // The scaffold is historical. A formally ceded district no longer
+        // measures the original administration's reach, even if occupied again.
+        let retained = |district| self.administration().get(district).is_some_and(|state|
+            self.administrative_opening.initial.get(district).is_some_and(|old|
+                state.legal_polity_id == old.legal_polity_id));
+        for (district, _) in self.administration().occupied_districts() {
+            if !retained(district) { continue; }
+            let Some(subject) = self.district_government_scaffold(district) else { continue };
+            let entry = result.entry(&subject.organization).or_default();
+            entry.occupied += 1;
+            if !book.is_some_and(|b| b.districts.contains_key(&district)) { entry.districts += 1; }
+        }
+        for (&district, duty) in &self.armies.occupation_duties {
+            let Some(unrest) = duty.colonial_unrest else { continue };
+            if duty.supplied >= duty.required || !book.is_some_and(|b| b.districts.contains_key(&district)) { continue; }
+            let Some((s, p)) = self.imperial_district(district) else { continue };
+            if p.organization != duty.controller || !self.fiscal_affiliation(s, p).is_some_and(|a| a.obligations.protection) { continue; }
+            result.entry(&s.organization).or_default().add_shortfall(unrest, duty.required, duty.supplied);
+        }
+        // Include unaffected districts once, including those without garrisons.
+        if !result.is_empty() {
+            for &district in book.into_iter().flat_map(|b| b.districts.keys()) {
+                let Some(subject) = self.district_government_scaffold(district) else { continue };
+                if let Some(entry) = result.get_mut(subject.organization.as_str()) {
+                    if retained(district) { entry.districts += 1; }
+                }
+            }
+        }
+        result
     }
 
     /// Bilateral peace discharges district assignments, not neutral garrisons.
@@ -274,7 +336,7 @@ impl InitialWorld {
                     self.macro_economy.crisis_food_metrics(center).1 >= 15_000);
                 if !fiscal && !taking && !costly {continue}
                 let mood = agitated_in(id);
-                let pressure = 500 * (u16::from(fiscal) + 2*u16::from(taking) + u16::from(costly) + u16::from(mood));
+                let pressure = UNREST_STEP_BP * (u16::from(fiscal) + 2*u16::from(taking) + u16::from(costly) + u16::from(mood));
                 let residents = residents_of(id);
                 if residents == 0 {continue}
                 let required = u64::try_from((u128::from(residents) * u128::from(pressure)).div_ceil(10_000_000)).unwrap_or(u64::MAX);

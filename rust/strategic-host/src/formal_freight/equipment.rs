@@ -305,6 +305,12 @@ impl InitialWorld {
 }
 
 impl FreightLot {
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn pending_equipment_order(&self) -> Option<&str> {
+        self.pending_equipment_site()?;
+        Some(self.equipment.as_ref()?.hold.as_str())
+    }
+
     pub(in crate::formal_bootstrap) fn pending_equipment_site(&self) -> Option<&str> {
         let e = self.equipment.as_ref()?;
         e.installed_minute.is_none().then_some(&e.organization)

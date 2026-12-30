@@ -302,10 +302,18 @@ impl Org {
 
     pub(crate) fn affiliation_pressure(&self) -> u8 {
         if self.paralyzed.is_some() || self.status != Status::Active { return 100; }
-        self.factions.iter().enumerate().map(|(i, f)| {
+        // Each faction speaks for its actual share. A majority mobilized at
+        // either review threshold still reaches it even if the rest is quiet.
+        let (mut weighted, mut high, mut extreme) = (0u16, 0u8, 0u8);
+        for (i, f) in self.factions.iter().enumerate() {
             let movement = self.demand(i).map_or(0, |d| d.progress.get());
-            movement.max(f.discontent.get())
-        }).max().unwrap_or(0)
+            let pressure = movement.max(f.discontent.get());
+            weighted += u16::from(f.control.get()) * u16::from(pressure);
+            if pressure >= 60 { high += f.control.get(); }
+            if pressure >= 90 { extreme += f.control.get(); }
+        }
+        let majority = if extreme > 50 { 90 } else if high > 50 { 60 } else { 0 };
+        ((weighted / 100) as u8).max(majority)
     }
 }
 
@@ -486,6 +494,15 @@ mod tests {
         let govt = insert(&mut book, "organization:state", Kind::CentralGovernment, None);
         let unit = insert(&mut book, "army:guards", Kind::MilitaryUnit, Some(&govt));
         let firm = insert(&mut book, "organization:mill", Kind::Enterprise, Some(&govt));
+        book.set_control(&unit, &[Percent(80), Percent(20)]).unwrap();
+        book.advance(&unit, 1, DemandKind::Treatment, Percent(100)).unwrap();
+        assert_eq!(book.live(&unit).unwrap().affiliation_pressure(), 20);
+        book.review_affiliation(&unit, 0).unwrap();
+        assert_eq!(book.live(&unit).unwrap().affiliation().unwrap().control.get(), 100);
+        book.set_control(&unit, &[Percent(49), Percent(51)]).unwrap();
+        assert_eq!(book.live(&unit).unwrap().affiliation_pressure(), 90);
+        book.resolve(&unit, 1).unwrap();
+        book.set_control(&unit, &[Percent(50), Percent(50)]).unwrap();
         assert!(book.check_affiliation_link(&unit, &firm).is_err());
         assert!(book.check_affiliation_link(&govt, &firm).is_err());
         assert_eq!(book.live(&unit).unwrap().operating_budget_superior(), Some(&govt));

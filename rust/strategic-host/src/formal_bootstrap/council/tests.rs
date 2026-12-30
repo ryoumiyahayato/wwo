@@ -516,12 +516,41 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let mut outcomes = BTreeMap::new();
             let mut delayed = BTreeMap::new();
             let (mut links, mut nominal, mut interventions) = (0usize, 0usize, 0usize);
+            let territory = w.troubled_affiliations();
+            let mut pressures = BTreeMap::new();
             let (mut charged, mut waiting, mut over_capacity, mut oldest, mut pending) = (0usize,0usize,0usize,0i64,0usize);
             for row in w.org_registry.iter() {
                 if let Some(link) = row.affiliation() {
                     links += 1;
                     nominal += usize::from(link.control.get() == 0);
                     interventions += usize::from(link.intervention_day.is_some_and(|d| d > observed));
+                    let id = row.id().as_str();
+                    let parent = w.org_registry.live(row.parent().unwrap())?;
+                    let mut observe = |cause: &'static str| {
+                        let group = pressures.entry(cause).or_insert((0usize, 0usize, id));
+                        group.0 += 1;
+                        group.1 += usize::from(link.control.get() == 0);
+                    };
+                    if parent.efficiency_bp() == 0 || parent.status() != crate::org_core::Status::Active {
+                        observe("parent inactive");
+                    }
+                    if row.efficiency_bp() == 0 { observe("child incapacitated"); }
+                    if let Some(area) = territory.get(id) {
+                        if area.occupied > 0 { observe("occupied"); }
+                        if area.shortfall > 0 { observe("garrison shortfall"); }
+                        if area.pressure() >= 60 { observe("territorial pressure >=60"); }
+                    }
+                    if let Some(army) = w.armies().get(id) {
+                        if army.condition.arrears_days > 0 { observe("pay arrears"); }
+                        if army.strength > 0 && army.supply == crate::formal_bootstrap::army::ArmySupply::CutOff {
+                            observe("army cut off");
+                        }
+                    }
+                    if row.factions().iter().any(|f| f.discontent.get() >= 60) { observe("faction discontent"); }
+                    if (0..row.factions().len()).any(|i| row.demand(i).is_some_and(|d| d.progress.get() >= 60)) {
+                        observe("faction demand");
+                    }
+                    if row.affiliation_pressure() >= 60 { observe("internal pressure >=60"); }
                 }
                 let motions = w.organization_motions(row.id());
                 if !motions.is_empty() {
@@ -566,14 +595,16 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     waiting += view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting).count();
                     for item in view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting) {
                         *delays.entry(item.id.split(':').next().unwrap().to_owned()).or_insert(0usize) += 1;
-                        let key = (row.id().as_str().to_owned(), item.id.clone(), item.serial);
-                        let first = waiting_since.get(&key).copied().unwrap_or(day);
-                        if day - first >= 56 && (day == duration || day % 28 == 0) {
-                            delayed.entry(item.id.split(':').next().unwrap().to_owned())
-                                .or_insert_with(|| format!("{} {} #{} {}", row.id().as_str(),
-                                    item.name, item.serial, item.detail));
+                        for (contract, detail) in w.waiting_contracts(row.id().as_str(), item) {
+                            let key = (row.id().as_str().to_owned(), item.id.clone(), contract);
+                            let first = waiting_since.get(&key).map_or(day, |&(since, _)| since);
+                            if day - first >= 56 && (day == duration || day % 28 == 0) {
+                                delayed.entry(item.id.split(':').next().unwrap().to_owned())
+                                    .or_insert_with(|| format!("{} {} {} {detail}", row.id().as_str(),
+                                        item.name, key.2));
+                            }
+                            current_wait.insert(key, (first, detail));
                         }
-                        current_wait.insert(key, first);
                     }
                     over_capacity += usize::from(view.active > view.capacity);
                 }
@@ -581,9 +612,11 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             observed = day;
             waiting_since = current_wait;
             println!("day {day}   offices {offices:?} observed changes {changed_offices}   closed {outcomes:?}");
+            println!("day {day}   affiliation signals (current, zero control, example; overlapping) {pressures:?}");
             for (kind, detail) in delayed { println!("day {day}   56d wait {kind}   {detail}"); }
-            let prolonged = waiting_since.values().filter(|&&since| day - since >= 56).count();
-            let longest = waiting_since.iter().min_by_key(|(_, d)| **d).map(|(key, d)| (key, day - d));
+            let prolonged = waiting_since.values().filter(|(since, _)| day - since >= 56).count();
+            let longest = waiting_since.iter().min_by_key(|(_, (since, _))| *since)
+                .map(|(key, (since, detail))| (key, day - since, detail));
             println!("day {day}   affiliations {links} no control {nominal} intervened {interventions}   waiting samples 56d+ {prolonged} longest {longest:?}");
             let counts = w.council_totals();
             assert_eq!(counts.approved, counts.completed + counts.failed + counts.revoked + pending as u64);

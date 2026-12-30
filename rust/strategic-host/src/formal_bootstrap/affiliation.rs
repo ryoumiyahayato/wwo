@@ -878,7 +878,7 @@ impl InitialWorld {
             let suspended = [id, parent.as_str()].iter().any(|key| self.private_credit().sites
                 .get(*key).is_some_and(|s| s.status != EnterpriseStatus::Operating));
             let mut pressure: u8 = if suspended || self.political_successor(parent.as_str()).is_some() { 100 }
-                else if troubled.contains(id) { 75 } else { 0 };
+                else { troubled.get(id).map_or(0, |area| area.pressure()) };
             if let Some(army) = self.armies().get(id) {
                 if army.condition.arrears_days > 0 {
                     pressure = pressure.max((60 + army.condition.arrears_days.min(40)) as u8);

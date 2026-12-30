@@ -162,6 +162,47 @@ impl InitialWorld {
         sites
     }
 
+    // A project row may summarize several live lots or outlast its last vote.
+    // Sample the underlying contracts without changing policy serials.
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn waiting_contracts(
+        &self, id: &str, item: &AllocationItem,
+    ) -> BTreeMap<String, String> {
+        let mut waits = BTreeMap::<String, String>::new();
+        let good = item.id.strip_prefix("trade:");
+        let site = item.id.strip_prefix("equipment:")
+            .or_else(|| (item.id == "equipment").then_some(id));
+        if let Some(org) = self.organization(id).filter(|_| site.is_some() || good.is_some()) {
+            if site == Some(id) {
+                for (hold, account, cap) in self.ledger.machine_holds() {
+                    if org.account.as_deref() == Some(account) {
+                        waits.insert(hold.to_owned(), format!("reserved {cap}"));
+                    }
+                }
+            }
+            for lot in self.allocation_lots().filter(|l| Some(l.owner()) == org.firm.as_deref()) {
+                if let Some(good) = good {
+                    if lot.good != good { continue; }
+                    let unpaid = self.unpaid_cargo_bill(lot.id);
+                    if lot.is_open_merchandise() || unpaid {
+                        waits.insert(format!("lot:{}", lot.id),
+                            format!("{:?} remaining {} unpaid {unpaid}", lot.state, lot.quantity_milli));
+                    }
+                } else if lot.pending_equipment_site() == site && self.equipment_operator(lot) == Some(id) {
+                    if let Some(order) = lot.pending_equipment_order() {
+                        waits.entry(order.to_owned()).or_default()
+                            .push_str(&format!(" lot:{} {:?}", lot.id, lot.state));
+                    }
+                }
+            }
+        }
+        if waits.is_empty() || self.org_registry.allocation.current(id, &item.id)
+            .is_some_and(|r| r.phase == AllocationPhase::Waiting && r.lot.is_none()) {
+            waits.insert(format!("#{}", item.serial), item.detail.clone());
+        }
+        waits
+    }
+
     /// Only live contracts count. A funded machine order turns into its paid
     /// shipment, then into installed capacity. A split retrofit is one project.
     fn native_execution_load(&self, row: &Org, open_lots: Option<usize>) -> usize {
