@@ -270,6 +270,8 @@ fn personal_tech_commissioned_branch_follows_current_sponsor_management() {
     assert!(w.player_organization_technology(&branch, Category::Industry).is_none());
     w.player = actor;
     assert!(w.player_controls_research(&parent));
+    assert!(w.org_can_operate(&branch, &w.player));
+    assert!(w.player_organization_technology(&branch, Category::Industry).is_some());
     assert!(w.player_technology(Category::Industry).iter().any(|r| r.owner == branch));
     assert!(!w.player_controls_research("organization:opening_berlin_merchant"));
 
@@ -300,6 +302,9 @@ fn personal_tech_commissioned_branch_follows_current_sponsor_management() {
     }
     assert!(w.org_registry.live(&child).unwrap().parent().is_none());
     assert_eq!(w.proprietor(w.org_registry.live(&child).unwrap()).as_deref(), Some(parent.as_str()));
+    assert!(!w.org_can_operate(&branch, &w.player));
+    assert!(!w.player_controls_research(&branch));
+    assert!(!w.player_technology(Category::Industry).iter().any(|r| r.owner == branch));
     // A continuing capital mandate survives release of administrative
     // authority. It cannot open the private ledger of the former branch.
     w.org_registry.amend(&child, Amendment::Openness(crate::org_core::Percent::default())).unwrap();

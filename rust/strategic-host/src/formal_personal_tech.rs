@@ -1,7 +1,6 @@
 //! Player-facing projection. Every row has one registered owner. The viewer
 //! comes from the live world, never from an opening country or a selected map cell.
 use super::*;
-use crate::formal_bootstrap::organization_registration::OrganizationRole;
 use crate::tech_pm::{catalog, ProductionMethod};
 
 pub struct OrganizationTechnology<'a> {
@@ -95,24 +94,10 @@ impl InitialWorld {
         if let Some(owner) = self.appointed_government() {
             owners.insert(owner);
         }
-        // org_can_operate follows commissioned branches back to their
-        // sponsor and observes changes in equity, management and insolvency.
-        for org in self.organizations().filter(|o| o.firm.is_some()) {
-            let Some(operator) = self.finance.private_credit.active_operator(&org.id) else {
-                continue;
-            };
-            if matches!(
-                self.player_organization_role(operator),
-                Some(OrganizationRole::Manager | OrganizationRole::Owner)
-            ) {
-                owners.insert(org.id.as_str());
-            }
-        }
-        for id in self.technology.research.keys() {
-            if self.player_controls_research(id) {
-                owners.insert(id.as_str());
-            }
-        }
+        // A commissioned branch can be signed for by an organization.
+        // Use the detail view's live operator check even before its first project.
+        owners.extend(self.organizations().filter(|o| o.firm.is_some()).map(|o| o.id.as_str()));
+        owners.extend(self.technology.research.keys().map(String::as_str));
         owners
             .into_iter()
             .filter_map(|id| self.player_organization_technology(id, category))
