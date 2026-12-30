@@ -556,6 +556,16 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         last_site: String,
     }
     let mut industrial_people=BTreeMap::<String,FactoryPeriod>::new();
+    #[derive(Default)]
+    struct SitePeriod {
+        days: u32,
+        produced: u32,
+        stops: BTreeMap<String, u32>,
+        unattended: u32,
+        last_gap: Option<String>,
+    }
+    let mut prior_applicants = BTreeMap::<String, BTreeSet<String>>::new();
+    let mut site_periods = BTreeMap::<String, SitePeriod>::new();
     // Only actual factory workers. Stop personal cash at death even if
     // a later settlement of an old claim passes through the estate.
     let mut factory_lifetime=BTreeMap::<String,(u64,i128,i128)>::new();
@@ -568,10 +578,99 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         // an active line nor yesterday's hiring decision proves attendance.
         let applications = w.work.industrial.iter().map(|(who,b)| (who.clone(), b.site.clone()))
             .collect::<Vec<_>>();
+        for (who, site) in &applications {
+            prior_applicants.entry(site.clone()).or_default().insert(who.clone());
+        }
+        // Save only pre-close evidence for previously requested sites without a
+        // booking. Today's close replaces the order, staffing and stop records.
+        let mut gaps = BTreeMap::new();
+        let mut crisis = None;
+        for (site, people) in &prior_applicants {
+            if applications.iter().any(|(_, s)| s == site) { continue; }
+            let Some(key) = site.strip_prefix("site:") else { continue };
+            let firm = format!("firm:{key}");
+            let plant = w.enterprises.lines.get(&firm).map(|line| &line.plant)
+                .or_else(|| w.enterprise_opening.industry.get(&firm))
+                .or_else(|| w.enterprises.workshops.get(&firm).map(|shop| &shop.plant))
+                .or_else(|| w.enterprises.construction.plant(&firm));
+            let Some(plant) = plant else { continue };
+            let watch = w.industrial_watch(plant);
+            let signal = w.industrial_shift_principal(plant).and_then(|(operator, _)|
+                w.industrial_recruitment(plant, &operator, day,
+                    crisis.get_or_insert_with(|| w.dynamic_crises.industry_effects(day))));
+            let mut reasons = BTreeMap::new();
+            for person in people {
+                let reason = if w.population.unit_for_person(person).is_none() { "absent/dead" }
+                    else if !w.eligible_for_civil_work(person) { "ineligible" }
+                    else if w.work.contract_booking(person).is_some() { "contract shift" }
+                    else if w.work.booking(person).is_some() { "other booking" }
+                    else if w.work.contract(&w.work_opening, person).is_some_and(|job| w.merchant_needs_worker(&job.employer)) { "pending retail" }
+                    else if w.work.has_contract(person) { "other contract" }
+                    else { "no contract" };
+                *reasons.entry(reason).or_insert(0usize) += 1;
+            }
+            gaps.insert(site.as_str(), (plant.shift_hours(), plant.ordinary_posts(), watch, signal, reasons));
+        }
+        // Snapshot at the annual rotation and four-year election boundaries,
+        // including 1460 (rotation) and 1461 (election) as distinct dates.
+        let mut terms = Vec::new();
+        if matches!(day % 365, 0 | 1 | 364) || matches!(day % 1461, 0 | 1 | 1460) {
+            for row in w.org_registry.iter().filter(|r| !r.kind().is_government() && w.convened(r)) {
+                let (law, length) = match row.charter().succession {
+                    Succession::Election => ("election", 1461),
+                    Succession::Rotation => ("rotation", 365),
+                    _ => continue,
+                };
+                let Some(seat) = w.org_registry.office(row.id()) else { continue };
+                if (day - seat.since_day - length).abs() <= 1 {
+                    terms.push((row.id().clone(), law, seat.since_day + length, seat.since_day,
+                        seat.incumbent.clone(), w.org_registry.office_holder(row.id()), seat.is_acting()));
+                }
+            }
+        }
         day_measurement::enable();
         let step = Instant::now();
         w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
         let elapsed = step.elapsed();
+        for site in prior_applicants.keys() {
+            let Some(key) = site.strip_prefix("site:") else { continue };
+            let firm = format!("firm:{key}");
+            let period = site_periods.entry(site.clone()).or_default();
+            period.days += 1;
+            if w.enterprises.industry_daily_batches.get(&firm).is_some_and(|&n| n > 0) {
+                period.produced += 1;
+                if !applications.iter().any(|(_, s)| s == site) {
+                    period.unattended += 1;
+                    period.last_gap = Some(format!("day {day} {:?}", gaps.get(site.as_str())));
+                }
+            } else {
+                let reason = w.stopped_plant_attributions().get(&firm).filter(|s| s.day == day)
+                    .map_or_else(|| "no record".to_owned(), |s| format!("{:?}", s.reason));
+                *period.stops.entry(reason).or_default() += 1;
+            }
+        }
+        let mut turnover = BTreeMap::new();
+        let mut examples = BTreeMap::new();
+        for (id, law, due, since, incumbent, holder, acting) in terms {
+            let seat = w.org_registry.office(&id);
+            let now = w.org_registry.office_holder(&id);
+            let start = seat.map(|s| s.since_day);
+            let result = match seat {
+                None => "unavailable",
+                Some(s) if s.is_acting() => "acting",
+                Some(s) if s.incumbent.is_none() => "vacant",
+                Some(s) if s.incumbent != incumbent => "new incumbent",
+                Some(s) if s.since_day != since && day >= due => "renewed",
+                Some(s) if s.since_day != since => "early reset",
+                _ => "unchanged",
+            };
+            *turnover.entry((law, due, result, start.map(|d| d != since), now != holder)).or_insert(0usize) += 1;
+            examples.entry((law, result)).or_insert_with(||
+                format!("{} since {since}->{start:?} holder {holder:?}->{now:?} was acting {acting}", id.as_str()));
+        }
+        if !turnover.is_empty() {
+            println!("day {day} office (law,due,result,since changed,holder changed) {turnover:?} examples {examples:?}");
+        }
         timings.push(elapsed.as_millis());
         elapsed_us += elapsed.as_micros();
         let organization = day_measurement::take_organization();
@@ -656,6 +755,10 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     p.watches,p.hours,p.accrued,p.received,p.older,p.applications,p.last_application,p.idle,p.last_stop,p.unplaced);
             }
             industrial_people.clear();
+            for (site, p) in std::mem::take(&mut site_periods) {
+                println!("day {day} watched {site} days {} produced {} stops {:?} produced without booking {} last (hours,posts,watch,signal,prior applicants) {:?}",
+                    p.days, p.produced, p.stops, p.unattended, p.last_gap);
+            }
             industrial_sites.clear();
             (watches,worked,no_pay,missing)=(0,0,0,0);
             (same_day,later,accrued)=(0,0,0);
