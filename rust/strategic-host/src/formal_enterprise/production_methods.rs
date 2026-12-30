@@ -1285,9 +1285,41 @@ mod tests {
             .set_test_local_inventory(&center, "electricity_service", 9.199);
         w.settle_production_methods()?;
         assert!(w.production_method(MINE).unwrap().retrofit().is_none());
+        // The opening meter can exceed the undrawn stock. Below both
+        // thresholds the mine can still buy steam drainage and its fuel.
+        let generation = w.macro_economy.local[&center].goods["electricity_service"].produced;
+        let order = w.pending_kit(&org).expect("opening debit must have a signed kit");
+        let lots = w.allocation_lots().filter(|l| l.pending_equipment_site() == Some(org.as_str()))
+            .collect::<Vec<_>>();
+        let key = lots[0].pending_equipment_order().unwrap();
+        assert!(lots.iter().all(|l| l.pending_equipment_order() == Some(key)));
+        let debit = before - w.ledger.default_account(MINE).unwrap().available;
+        assert!(debit > 0);
+        assert_eq!(w.retrofit_invoice(key, MINE, 0), Some(debit));
+        println!("mine generation={generation} target={} debit={debit} goods/quantity/purchase/fare={:?}",
+            order.target, lots.iter().map(|l| (&l.good, l.quantity_milli, l.purchase_centimes, l.freight_centimes)).collect::<Vec<_>>());
+        if generation < 9.2 {
+            assert_eq!(order.target, "coal_mine.steam_drainage");
+            assert_eq!(order.machinery, 6800);
+            assert_eq!(lots.iter().filter(|l| l.good == "coal").map(|l| l.quantity_milli).sum::<i64>(), 1000);
+        } else {
+            assert_eq!(order.target, "coal_mine.electric");
+            assert_eq!(order.machinery, 7600);
+        }
+        w.validate_freight()?;
+        w.validate_kits()?;
+        drop(w);
+
+        // Compare a fresh funded mine. An existing contract cannot be
+        // switched to another kit by raising the available power.
+        let (_, mut w) = funded()?;
+        squeeze(&mut w, MINE)?;
+        squeeze(&mut w, FARM)?;
         assert_eq!(w.ledger.default_account(MINE).unwrap().available, before);
         w.macro_economy
             .set_test_local_inventory(&center, "electricity_service", 9.2);
+        w.macro_economy.local.get_mut(&center).unwrap().goods
+            .get_mut("electricity_service").unwrap().produced = 9.2;
         let rivals = BTreeMap::from([(
             (center.clone(), "coal".to_owned()),
             BTreeSet::from(["firm:rival".into()]),
@@ -1299,6 +1331,10 @@ mod tests {
         assert!(paid > 0);
         let order = w.pending_kit(&org).expect("loss-making mine should order");
         assert!(!order.ready);
+        assert_eq!(order.target, "coal_mine.electric");
+        let key = w.allocation_lots().find(|l| l.pending_equipment_site() == Some(org.as_str()))
+            .unwrap().pending_equipment_order().unwrap().to_owned();
+        assert_eq!(w.retrofit_invoice(&key, MINE, 0), Some(paid));
         assert_eq!(order.machinery, 7600);
         assert_eq!(
             w.production_method(MINE).unwrap().operating_id(),
@@ -1316,10 +1352,27 @@ mod tests {
         w.validate_freight()?;
         w.validate_kits()?;
         let mut idle_days = 0;
+        let mut checked_delivery = false;
         for _ in 0..60 {
             let idle = w.production_method(FARM).unwrap().retrofit().is_some();
             w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
-            deliver_power_to_mine(&mut w)?;
+            if w.pending_kit(&org).is_some_and(|o| o.ready) {
+                let balance = w.ledger.default_account(MINE).unwrap().available;
+                w.macro_economy.set_test_local_inventory(&center, "electricity_service", 9.199);
+                let goods = &mut w.macro_economy.local.get_mut(&center).unwrap().goods;
+                goods.get_mut("electricity_service").unwrap().produced = 9.199;
+                goods.get_mut("electricity_service").unwrap().set_price(1.);
+                goods.get_mut("coal").unwrap().set_price(1000.);
+                let mut mine = w.enterprises.lines.remove(MINE).unwrap();
+                w.review_method(MINE, &mut mine, &BTreeMap::new())?;
+                w.enterprises.lines.insert(MINE.into(), mine);
+                assert!(w.production_method(MINE).unwrap().retrofit().is_none());
+                assert_eq!(w.ledger.default_account(MINE).unwrap().available, balance);
+                assert!(w.pending_kit(&org).is_some_and(|o| o.ready));
+                deliver_power_to_mine(&mut w)?;
+                assert_eq!(w.ledger.default_account(MINE).unwrap().available, balance - 50_000);
+                checked_delivery = true;
+            }
             if idle {
                 assert_eq!(
                     w.stopped_plant_attributions()[FARM].reason,
@@ -1338,6 +1391,7 @@ mod tests {
                 break;
             }
         }
+        assert!(checked_delivery, "must check the delivered kit against both power levels");
         assert_eq!(idle_days, 11);
         let job = w
             .production_method(MINE)
