@@ -1225,6 +1225,8 @@ struct BankHints {
     corner:bool,
     dry_rays:u32,
     share:f32,
+    dry_across:bool,
+    stream:f32,
 }
 fn pixel_shore(at:vec2i,size:vec2i,center:u32) -> Shore {
     var hints:BankHints;
@@ -1235,6 +1237,7 @@ fn pixel_bank(at:vec2i,size:vec2i,center:u32,hints:ptr<function,BankHints>) -> S
     let sides=vec4u(bank_class(at-vec2i(1,0),size,center),bank_class(at+vec2i(1,0),size,center),
                     bank_class(at-vec2i(0,1),size,center),bank_class(at+vec2i(0,1),size,center));
     let c=vec4u(center&3u);
+    (*hints).dry_across=all(sides.zw==vec2u(1u)) && all(sides!=vec4u(4u));
     let adjacent=select(sides,c,sides==vec4u(4u));
     let axis=dot(vec4f((adjacent & vec4u(2u)) >> vec4u(1u)),vec4f(.25));
     var wet=.5*(water_bit(center)+axis);
@@ -1360,6 +1363,11 @@ fn narrow_reach_candidate(at:vec2u) -> bool {
     return columns>0u && columns<6u;
 }
 
+fn compressed_stream(mpp:f32) -> bool {
+    return view.settings.y<.5 && view.road_layer.x==0u && view.chart_origin.w==0.
+        && view.chart_origin.z<.94 && mpp<62. && mpp<94.*view.chart_origin.z;
+}
+
 // Refine only the colour of a mixed, resident pixel. Each rotated-grid
 // point goes through the same inverse chart projection and QWG polygon
 // test as the centre. Missing or fading data leave the old coverage intact.
@@ -1373,16 +1381,27 @@ fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,hints:ptr<function,BankHints>,n
                                vec2f(.125,.375),vec2f(-.375,.125));
     var wet=0.;
     var same_class=true;
+    var inland=true;
     for (var i=0u;i<4u;i++) {
         let sample=projected_water(pixel+offsets[i]);
         if water_weight(sample)<1. {return raw;}
         if missed && (sample&3u)==2u {return raw;}
+        inland=inland && ((sample&3u)==1u || (sample&3u)==3u);
         same_class=same_class && (sample&3u)==(raw.sample&3u);
         wet+=water_bit(sample);
     }
+    let tilt=1.-smoothstep(.72,.94,view.chart_origin.z);
+    // A compressed channel can fall between dry pixel centres. Only
+    // resident polygon hits inside this pixel contribute colour. No
+    // neighbour may supply water across a gap or extend the QHL line.
+    if narrow && compressed_stream(mpp) && inland && wet>0. && (*hints).dry_across
+        && (raw.sample&3u)==1u && (missed || raw.basin==3u) {
+        let gain=tilt*(1.-smoothstep(49.,62.,mpp))
+            *(1.-smoothstep(75.,94.,mpp/max(.3,view.chart_origin.z)));
+        (*hints).stream=gain*min(.49,.25*wet);
+    }
     if missed {
-        if wet<=0. {return raw;}
-        let tilt=1.-smoothstep(.72,.94,view.chart_origin.z);
+        if wet<=0. || mpp>=36. || mpp>=52.*view.chart_origin.z {return raw;}
         let fade=(1.-smoothstep(28.,36.,mpp))*(1.-smoothstep(43.,52.,mpp/max(.3,view.chart_origin.z)));
         return Shore(raw.sample,3u,min(.49,.25*wet)*tilt*fade);
     }
@@ -1414,14 +1433,17 @@ fn surface_shore(pixel:vec2f,ll:vec2f,earth:vec3f,paint:bool,ground:bool,hints:p
     var mixed=false;
     var raw=bank_shore(pixel,ll,earth,refine,hints,&mixed);
     if refine {
-        let narrow=ground && mixed && view.settings.y<.5 && mpp<36. && view.chart_origin.z<.94
-            && mpp<52.*view.chart_origin.z;
+        let narrow=ground && mixed && view.settings.y<.5 && view.chart_origin.z<.94
+            && ((mpp<36. && mpp<52.*view.chart_origin.z) || compressed_stream(mpp));
         let edge=footprint_shore(pixel,raw,mpp,hints,narrow);
         if raw.wet<=0. {return edge;}
         raw=edge;
     }
     let fitted=canal_shore(raw,ll);
-    if fitted.wet!=raw.wet {(*hints).share=0.;}
+    if fitted.wet!=raw.wet {
+        (*hints).share=0.;
+        (*hints).stream=0.;
+    }
     return fitted;
 }
 
@@ -1459,7 +1481,11 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool,hints:ptr<function,Ba
     let parallel=length(earth.xz);
     let cell=vec2f(parallel,1.)*(PI*EARTH/(180.*4096.));
     let near=1.-smoothstep(.92,1.94,footprint/max(.01,cell.y));
-    if near<=0. {return pixel_bank(at,size,center,hints);}
+    // Keep the mixed-cell test for pitched stream footprints beyond
+    // the geographic stencil's range. Uniform cells still exit below.
+    if near<=0. && !(refine && compressed_stream(mpp) && (center&3u)==1u) {
+        return pixel_bank(at,size,center,hints);
+    }
     // Uniform QWG cells are kilometres across. Away from their rim the
     // entire stencil agrees, including the one-pixel filter.
     let tile_grid=natural_uv(ll)*vec2f(256.,128.);
@@ -1768,9 +1794,14 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
     if zoom<=0. {return base;}
     let area=shore.basin;
     let w=water_weight(shore.sample);
-    if shore.wet==0. && base.a==0. {return base;}
-    let sea=mix(vec3f(.18,.37,.43),vec3f(.095,.25,.34),smoothstep(9.,240.,depth));
     let river=vec3f(.20,.38,.45);
+    // At the wider pitch only the final ground pigment receives the
+    // measured subpixel share. Keep dry relief, picking and route masks.
+    if shore.wet==0. && base.a==0. {
+        if hints.stream>0. { *pigment=vec4f(river,hints.stream); }
+        return base;
+    }
+    let sea=mix(vec3f(.18,.37,.43),vec3f(.095,.25,.34),smoothstep(9.,240.,depth));
     let preserve=smoothstep(640.,2450.,view.viewport.z*EARTH)*smoothstep(.78,.94,base.a);
     let ice=smoothstep(52.,68.,abs(ll.y))
         *smoothstep(.46,.68,min(base.r,base.g))*smoothstep(.80,.98,base.a);
@@ -1972,6 +2003,14 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
             *dry_bank=vec4f(bank,1.);
         }
         resolved=vec4f(mix(bank,ink,shore.wet),shore.wet);
+        if hints.stream>0. && preserve_all==0. && wm.complete && wm.sea_blend==0.
+            && (wm.dry4&12u)==12u {
+            // The lit bank already contains part of this narrow wash.
+            // Restore the missing fraction and retain a little river hue
+            // through the final terrain pass on the partially wet side.
+            let remaining=max(0.,hints.stream-shore.wet);
+            *pigment=vec4f(ink,(remaining+.42*min(hints.stream,shore.wet))/(1.-shore.wet));
+        }
         if hints.share>0. && w>=1. && preserve_all==0. && wm.complete && wm.sea_blend==1. {
             // Require the same open half-plane four pixels away. Exclude
             // short spits and nearby opposing banks along the normal.
