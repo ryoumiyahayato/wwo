@@ -529,10 +529,12 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let duration = std::env::var("WWO_ORG_DAYS").ok()
         .and_then(|d| d.parse::<i64>().ok()).unwrap_or(56).max(56);
     w.start_ration_observation();
+    drop(w.macro_economy.take_relief_exits());
     // Original government purchase, not a replacement carriage ticket. Keep
-    // only the lot, food and kg after the ledger's receipt window expires.
-    let mut relief_loads = BTreeMap::<String, (String, i64)>::new();
-    let mut relief_closures = BTreeMap::<String, &'static str>::new();
+    // the lot, food, kg and original stores after the receipt window expires.
+    let mut relief_loads = BTreeMap::<String, (String, i64, String)>::new();
+    let mut relief_closures = BTreeMap::<String, (&'static str, i64)>::new();
+    let mut physical_exits = BTreeMap::new();
     let mut relief_receipts = BTreeSet::new();
     let mut landed = 0.;
     let mut arrival_gross = 0.;
@@ -645,18 +647,24 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                         "goods" if r.id.starts_with("salvage:") => "salvaged",
                         _ => continue,
                     };
-                    relief_closures.insert(r.reference.to_owned(), reason);
+                    relief_closures.insert(r.reference.to_owned(), (reason, r.amount));
                 } else if r.kind == "goods" && !relief_loads.contains_key(r.reference) {
                     // ReliefContract::receipt stores [milli,ticks,cap,commodity,...].
                     let Some((_, terms)) = r.id.split_once(":relief:")
                         .and_then(|(_, tail)| tail.split_once(':')) else { continue };
                     let terms = serde_json::from_str::<serde_json::Value>(terms).unwrap_or_default();
                     if let (Some(kg), Some(good)) = (terms[0].as_i64(), terms[3].as_str()) {
-                        relief_loads.insert(r.reference.to_owned(), (good.to_owned(), kg));
+                        relief_loads.insert(r.reference.to_owned(), (good.to_owned(), kg, terms[4].to_string()));
                     } else {
                         println!("day {day} public relief unreadable invoice {}", r.reference);
                     }
                 }
+            }
+        }
+        for (id, reason, net) in w.macro_economy.take_relief_exits() {
+            println!("day {day} public relief closed {id} {reason} treasury receipt {:?}", relief_closures.get(&id));
+            if physical_exits.insert(id.clone(), (reason, net)).is_some() {
+                println!("day {day} public relief duplicate physical exit {id}");
             }
         }
         let mut record_relief = |s: &crate::formal_macro::Shipment, retained: bool| {
@@ -841,21 +849,26 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                 let pending:usize=w.macro_economy.local.values().filter_map(|n|n.public_meals.as_ref())
                     .map(|b|b.pending.len()).sum();
                 println!("day {day} public relief open {signed} held {detained} loaded {gross:.3} t cumulative landed {landed:.3} t named pending {pending} kg cumulative issued {issued} kg");
-                // A return refund proves disposition of the lot, not the net
-                // kg recovered. Classify those exits by original gross only.
-                let (mut sent, mut returned, mut marine, mut salvaged) = (0i64, 0i64, 0i64, 0i64);
+                let (mut sent, mut returned, mut marine, mut expired, mut salvaged) = (0i64, 0i64, 0i64, 0i64, 0i64);
+                let mut returned_net = 0.;
                 let mut unresolved = BTreeMap::<&str, i64>::new();
-                for (lot, (good, kg)) in &relief_loads {
+                for (lot, (good, kg, stores)) in &relief_loads {
                     sent += *kg;
                     if open.contains(lot.as_str()) || relief_receipts.contains(lot) { continue; }
-                    match relief_closures.get(lot).copied() {
-                        Some("returned") => returned += *kg,
-                        Some("marine") => marine += *kg,
-                        Some("salvaged") => salvaged += *kg,
-                        _ => *unresolved.entry(good.as_str()).or_default() += *kg,
+                    let cash = relief_closures.get(lot).copied();
+                    match physical_exits.get(lot).copied() {
+                        Some(("returned", net)) => { returned += *kg; returned_net += net * 1000.; }
+                        Some(("marine", _)) => marine += *kg,
+                        Some(("expired", _)) => expired += *kg,
+                        None if matches!(cash, Some(("salvaged", _))) => salvaged += *kg,
+                        _ => {
+                            println!("day {day} unresolved public relief {lot} {stores} {good} {kg} kg treasury receipt {cash:?}");
+                            *unresolved.entry(good.as_str()).or_default() += *kg;
+                        }
                     }
                 }
-                let gap = (sent-returned-marine-salvaged) as f64 - (arrival_gross+gross)*1000.;
+                let gap = (sent-returned-marine-expired-salvaged) as f64 - (arrival_gross+gross)*1000.;
+                println!("day {day} public relief returned net kg {returned_net:.6} expired gross kg {expired}");
                 println!("day {day} public relief cumulative kg invoiced {sent} arrival gross {:.6} net {:.6} transit loss {:.6} by food {transit_loss:?} return gross {returned} marine write-off {marine} salvage gross {salvaged} open {:.3} including returning {:.3} unresolved {gap:.6} no closing receipt {unresolved:?}",
                     arrival_gross*1000., landed*1000., transit_loss.values().sum::<f64>(), gross*1000., returning*1000.);
                 w.report_ration_totals();

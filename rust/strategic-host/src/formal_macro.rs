@@ -1717,6 +1717,8 @@ impl MacroEconomy {
                     c.cancel_duty_hold(&row.id, destination, ledger)?;
                     transport.apply_merchant_casualty(edge, slots);
                     self.write_off(&row, 0, true);
+                    #[cfg(test)]
+                    Self::observe_relief_exit(&row, "marine", 0.);
                     self.close_detention(position, transport);
                     continue;
                 }
@@ -1777,6 +1779,8 @@ impl MacroEconomy {
                 c.cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)?;
                 let row = row.clone();
                 self.write_off(&row, 0, true);
+                #[cfg(test)]
+                Self::observe_relief_exit(&row, "expired", 0.);
                 self.close_detention(position, transport);
                 continue;
             }

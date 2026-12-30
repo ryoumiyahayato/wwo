@@ -2,6 +2,33 @@
 //! buyer until returned or liquidated. Unused freight is refunded at detention.
 use super::*;
 
+// Physical exits can settle without a cash receipt. Observe them only while
+// the existing multi-day world test is collecting the treasury ledger.
+#[cfg(test)]
+thread_local! {
+    static RELIEF_EXITS: std::cell::RefCell<Option<Vec<(String, &'static str, f64)>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+impl MacroEconomy {
+    pub(crate) fn take_relief_exits(&self) -> Vec<(String, &'static str, f64)> {
+        RELIEF_EXITS.with(|slot| slot.replace(Some(Vec::new())).unwrap_or_default())
+    }
+
+    pub(super) fn observe_relief_exit(row: &Shipment, reason: &'static str, net: f64) {
+        if !matches!(row.settlement(), SettlementMode::Relief(_)) { return; }
+        RELIEF_EXITS.with(|slot| {
+            if let Some(rows) = slot.borrow_mut().as_mut() {
+                rows.push((row.id.clone(), reason, net));
+                println!("public relief exit {} {} {:?} {reason} gross/net kg {:.3}/{:.6}",
+                    row.id, row.commodity, row.carriage.as_ref().and_then(|c| c.stock_markets.as_ref()),
+                    row.units*1000., net*1000.);
+            }
+        });
+    }
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CargoLoss {
@@ -123,6 +150,8 @@ impl MacroEconomy {
         let arrival = row.carriage.as_ref().filter(|c| !c.held).map_or(now, |c| c.arrival_minute);
         self.release_detained(row, &source, &row.origin, arrival);
         self.write_off(row, recovered, false);
+        #[cfg(test)]
+        Self::observe_relief_exit(row, "returned", row.net_at(arrival));
         Ok(())
     }
 
