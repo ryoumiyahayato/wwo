@@ -518,6 +518,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             }).collect::<BTreeSet<_>>();
             let mut deaths = BTreeMap::new();
             let mut shortages = BTreeMap::new();
+            let mut empty_shelves = BTreeMap::new();
             let mut sample = None;
             let mut madrid_status = BTreeMap::new();
             for record in w.character.system.records() {
@@ -537,11 +538,28 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     }
                 } else if let (Some(food), Some(reason)) = (last, reason) {
                     *shortages.entry((role, reason)).or_insert(0usize) += 1;
+                    if matches!(food.food_shortfall, Some(crate::formal_livelihood::FoodShortfall::InsufficientStock)) {
+                        if let (Some(unit), Some(place)) = (w.market_unit_for_person(person), w.current_place(person)) {
+                            let center = w.stock_center(unit, place);
+                            if let Some(node) = w.macro_economy.local.get(&center) {
+                                let staples = crate::formal_livelihood::STAPLES;
+                                let group = if staples.iter().any(|g| w.retail_quote_at(unit, &center, g, 1).is_ok()) {
+                                    "retail after close"
+                                } else if staples.iter().any(|g| node.goods[*g].inventory >= 0.001) {
+                                    "stock without quote"
+                                } else if staples.iter().any(|g| node.public_flows(g).1 >= 0.001 || node.goods[*g].imports >= 0.001) {
+                                    "net output/imports, empty close"
+                                } else { "no net output/imports" };
+                                *empty_shelves.entry((role, group)).or_insert(0usize) += 1;
+                            }
+                        }
+                    }
                     let rank = (w.regime_office_for(person).is_some(), food.consecutive_shortfall_days, person);
                     sample = Some(sample.map_or(rank, |old| rank.max(old)));
                 }
             }
             println!("day {day} deaths by cause/prior role/last shortage {deaths:?} living shortages {shortages:?}");
+            if !empty_shelves.is_empty() { println!("stock shortfalls by closing supply {empty_shelves:?}"); }
             println!("Madrid signer {signer:?} regency {} title/health/death day/shortage {madrid_status:?}",
                 w.under_regency(madrid.as_str(), "person:historical_alfonso_xiii"));
             if let Some((_, streak, person)) = sample {
@@ -556,6 +574,27 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     food.food_shortfall, food.food_received_milli, food.food_required_milli,
                     food.automatic_food_expense, available(person), gov.and_then(available), w.official_food_allowance(person));
                 if let Some(offer) = offer { println!("first unmet food offer {offer:?}"); }
+                if let (Some(unit), Some(place)) = (w.market_unit_for_person(person), w.current_place(person)) {
+                    let center = w.stock_center(unit, place);
+                    let economy = &w.macro_economy;
+                    if let Some(node) = economy.local.get(&center) {
+                        let mut supply = BTreeMap::new();
+                        for good in crate::formal_livelihood::STAPLES {
+                            let row = node.goods[good];
+                            let [sold, pending] = node.funded_household_orders(good);
+                            let milli = |v: f64| (v * 1000.).floor() as i64;
+                            let levels = [row.produced, node.public_flows(good).1, row.imports, sold, pending, row.inventory].map(milli);
+                            if levels != [0; 6] { supply.insert(good, levels); }
+                        }
+                        let other = economy.local.iter().filter(|(id, n)| **id != center && n.unit == unit
+                            && crate::formal_livelihood::STAPLES.iter().any(|g| n.goods[*g].inventory >= 0.001)).count();
+                        let incoming = economy.fulfillable_shipments().filter(|s| s.destination == unit
+                            && matches!(s.settlement(), crate::formal_macro::SettlementMode::OpenMarket)
+                            && crate::formal_livelihood::STAPLES.contains(&s.commodity.as_str())
+                            && economy.receiving_market(s) == center).count();
+                        println!("{place} {center} staple milli [gross,net,imports,sold,pending,close] {supply:?} other domestic shelves {other} inbound open shipments {incoming}");
+                    }
+                }
             }
             previous_cabinet = cabinet(&w);
             let mut activity = BTreeMap::new();
