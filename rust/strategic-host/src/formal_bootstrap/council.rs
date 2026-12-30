@@ -163,7 +163,8 @@ impl Measure {
                 AllocationChange::Priority(key, _) => Subject::Priority(key),
                 AllocationChange::Share(key, _) => Subject::Share(key),
                 AllocationChange::Target(key, _) => Subject::Target(key),
-                AllocationChange::Start(key) | AllocationChange::Stop(key) | AllocationChange::Resume(key) => Subject::Project(key),
+                AllocationChange::Start(key) | AllocationChange::Stop(key) | AllocationChange::Resume(key)
+                | AllocationChange::Kit(key, ..) => Subject::Project(key),
             },
         }
     }

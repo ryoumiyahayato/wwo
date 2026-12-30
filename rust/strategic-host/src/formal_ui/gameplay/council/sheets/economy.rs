@@ -70,6 +70,10 @@ impl Sheet {
         for line in book.cargo { self.text(line); }
         if book.bills > 0 { self.text(format!("关联未结海运票据  {} 笔", book.bills)); }
         self.note("货批按剩余数量列示。军购合约、在途设备和未结票据均不计作可用库存。");
+        if !book.custody.is_empty() {
+            self.section("设备保管记录");
+            for line in book.custody { self.text(line); }
+        }
         self.button("返回资产与分配", Choice::Section(Tab::Assets));
     }
 
@@ -91,6 +95,17 @@ impl Sheet {
             }
             member.then_some(Choice::Detail(Page::Issue(measure)))
         };
+        if key == "equipment" || key.starts_with("equipment:") {
+            self.section("设备保管");
+            self.note("只处理原订单整套到厂的设备。封存释放名额，保留货权、担保和实付。复用重新占用名额，安装另付费。");
+            match w.equipment_custody_change(id.as_str(), &key) {
+                Ok(change) => if let Some(choice) = amend(change) {
+                    self.button(if item.active { "申请整套原地封存" } else { "申请复用原套件" }, choice);
+                } else { self.note("当前身份只能查阅。"); },
+                Err(e) => self.note(e.to_string()),
+            }
+            return;
+        }
         // A signed or prepaid item has no new allocation terms. Show only
         // the remedies admitted by its own contract (if any).
         if let Err(reason) = w.allocation_terms(id, &AllocationChange::Priority(key.clone(),item.priority)) {

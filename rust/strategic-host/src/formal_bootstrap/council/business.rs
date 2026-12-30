@@ -204,6 +204,9 @@ impl InitialWorld {
                 let delegated = parent && row.operating_budget_superior().is_some()
                     && (!matches!(change, AllocationChange::Stop(key) if key.starts_with("construction:"))
                         || row.can_direct(SuperiorRight::Property));
+                if matches!(change, AllocationChange::Kit(..)) && !(direct && self.player_directs(id.as_str())) {
+                    return false;
+                }
                 (direct || delegated) && self.organization_operating(id.as_str())
                     && self.check_allocation(id.as_str(), change).is_ok()
             }

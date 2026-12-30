@@ -57,7 +57,7 @@ pub(in crate::formal_bootstrap) struct Order {
     pub ready: bool,
     pub machinery: i64,
     quantities: BTreeMap<String, i64>,
-    key: String,
+    pub(in crate::formal_bootstrap) key: String,
 }
 
 impl Order {
@@ -555,6 +555,9 @@ impl InitialWorld {
         {
             return Err(invalid("改装厂运营方、货主与付款账户不符"));
         }
+        if self.has_owned_equipment(site) {
+            return Err(invalid("原设备尚在运输、待安装或封存中，不能重复购置"));
+        }
         // A payment for the old-format key also owns this order slot.
         if kit.key().strip_suffix("|works").is_some_and(|old| self.ledger.has_payment_batch(old)) {
             return Err(invalid("retrofit order already paid"));
@@ -750,7 +753,9 @@ impl InitialWorld {
         for lot in lots {
             order.ready &= lot.equipment.as_ref().is_some_and(|e| e.hold == order.key)
                 && matches!(lot.state, FreightState::Delivered { .. })
-                && self.equipment_operator(lot).is_some();
+                && self.equipment_operator(lot).is_some()
+                && lot.equipment.as_ref().is_some_and(|e| e.supplement.is_none())
+                && !self.unpaid_cargo_bill(lot.id);
             let qty = order.quantities.entry(lot.good.clone()).or_default();
             if let Some(total) = qty.checked_add(lot.quantity_milli) {
                 *qty = total;
@@ -762,6 +767,34 @@ impl InitialWorld {
             }
         }
         Some(order)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_matches_site(&self, site: &str, order: &Order) -> bool {
+        let Some((_, firm, _, _)) = parse_key(&order.key) else { return false };
+        let Some(line) = self.enterprises.lines.get(firm) else { return false };
+        let plant = &line.plant;
+        let lines = self.private_credit().sites.get(site).map_or(plant.daily_capacity, |s| s.daily_capacity);
+        if plant.organization() != site || lines != i64::from(order.lines) || line.state.retrofit().is_some()
+            || self.enterprises.construction.removed(firm)
+            || self.administrative_state.get(plant.district_id).is_some_and(|s| s.contested) { return false; }
+        let options = catalog().site_options(&plant.recipe, order.lines, plant.batch_scale());
+        let (Ok(active), Ok(target)) = (options.method(line.state.current_id()), options.method(&order.target))
+            else { return false };
+        order.matches_bill(active, target)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_site(&self, hold: &str) -> Option<String> {
+        let (_, firm, _, _) = parse_key(hold)?;
+        Some(self.funded_site_base(firm)?.organization())
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_custody_dates(&self, hold: &str) -> Option<(i64, Option<i64>)> {
+        let (purchase, ..) = parse_key(hold)?;
+        let mut lots = self.freight.lots.values().filter(|l| l.equipment.as_ref().is_some_and(|e| e.hold == hold)).peekable();
+        let installed = lots.peek()?.equipment.as_ref()?.installed_minute;
+        lots.all(|l| matches!(l.state, FreightState::Delivered { .. }) && !self.unpaid_cargo_bill(l.id)
+            && l.equipment.as_ref().is_some_and(|e| e.supplement.is_none() && e.installed_minute == installed))
+            .then_some((purchase / MINUTES_PER_DAY, installed.map(|m| m / MINUTES_PER_DAY)))
     }
 
     pub(in crate::formal_bootstrap) fn install_kit(&mut self, order: Order, now: i64) {

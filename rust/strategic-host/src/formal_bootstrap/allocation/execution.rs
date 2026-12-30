@@ -86,7 +86,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn allocation_agenda(&self, row:&Org) -> Vec<AllocationChange> {
         let book = &self.org_registry.allocation;
         let org = row.id().as_str();
-        let mut items = Vec::new();
+        let mut items = self.kit_agenda(row);
         let Some(policies) = book.policies.get(org) else { return items };
         if row.kind()==Kind::Enterprise && policies.keys().any(|k|k.starts_with("reship:"))
             && !self.player_directs(org) && self.organization_operating(org) {
@@ -144,6 +144,9 @@ impl InitialWorld {
         let project = self.projects(row).into_iter().find(|p| p.key == change.item())
             .ok_or_else(|| invalid("本组织无此职能或项目已结束"))?;
         let book = &self.org_registry.allocation;
+        if let AllocationChange::Kit(_, hold, revision, automatic) = change {
+            return self.check_kit_change(org, change.item(), hold, *revision, *automatic);
+        }
         if project.key.starts_with("reship:") && matches!(change,AllocationChange::Target(..)|AllocationChange::Share(..)) {
             return Err(invalid("追加运费只能按原货批报价核定，不能拆付"));
         }
@@ -210,6 +213,9 @@ impl InitialWorld {
         }
         let book = &mut self.org_registry.allocation;
         match change {
+            AllocationChange::Kit(_, hold, _, automatic) => {
+                book.record_custody(hold, self.clock.current_day(), automatic);
+            }
             AllocationChange::Priority(item,tier) => book.entry(org,&item).priority = Some(tier),
             AllocationChange::Share(item,weight) => book.entry(org,&item).share = weight,
             AllocationChange::Target(item,target) => {
@@ -433,6 +439,7 @@ impl InitialWorld {
             || book.results.keys().next_back().copied().unwrap_or(0) != book.serial { return Err(bad()); }
         self.validate_closed_works()?;
         self.validate_equipment_supplements()?;
+        self.validate_kit_custody()?;
         for node in self.macro_economy.local.values() {
             for works in node.town_works.values() {
                 for payer in works.sponsor.iter().flatten() {

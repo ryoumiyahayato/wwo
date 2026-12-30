@@ -148,7 +148,8 @@ impl InitialWorld {
         for lot in self.allocation_lots().filter(|lot| lot.owner() == firm) {
             if let Some(site) = lot.pending_equipment_site() {
                 if self.equipment_operator(lot) == Some(id) {
-                    sites.insert(site.to_owned(), AllocationPhase::Waiting);
+                    let stored = lot.pending_equipment_order().is_some_and(|h| self.org_registry.allocation.kit_stored(h));
+                    sites.insert(site.to_owned(), if stored { AllocationPhase::Terminated } else { AllocationPhase::Waiting });
                 }
             }
         }
@@ -223,7 +224,7 @@ impl InitialWorld {
                 n += open_lots.unwrap_or_else(|| self.allocation_lots().filter(|l| l.owner() == firm
                     && (l.is_open_merchandise() || self.unpaid_cargo_bill(l.id))).count());
             }
-            n += self.equipment_projects(id,firm).len();
+            n += self.equipment_projects(id,firm).values().filter(|p| p.active()).count();
             n += usize::from(self.funded_site_base(firm).is_some()
                 && self.ledger.machine_holds().any(|(_,account,_)| org.and_then(|o| o.account.as_deref()) == Some(account)));
         }
@@ -362,6 +363,14 @@ impl InitialWorld {
                     for (site,phase) in &sites {
                         let key = if site == id { "equipment".into() } else { format!("equipment:{site}") };
                         let state = if *phase == AllocationPhase::Active { "已付设备改装施工中".to_owned() }
+                            else if *phase == AllocationPhase::Terminated {
+                                let mut detail = "整套原地封存，不占名额，复用须重新取得名额并支付安装费".to_owned();
+                                if explain_equipment {
+                                    detail.push_str("。复用后按当前条件评估，");
+                                    detail.push_str(&self.equipment_progress(id, site));
+                                }
+                                detail
+                            }
                             else if explain_equipment { self.equipment_progress(id, site) }
                             else { "设备已购，等待运达与安装".to_owned() };
                         let name = OrgId::new(site).map_or_else(|_| site.clone(), |id| self.council_name(&id));

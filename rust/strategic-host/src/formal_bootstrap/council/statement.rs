@@ -20,6 +20,7 @@ pub struct OrganizationStatement {
     pub groups: BTreeMap<&'static str, JournalFlow>,
     pub holds: BTreeMap<String, (usize, i128)>,
     pub cargo: Vec<String>,
+    pub custody: Vec<String>,
     pub bills: usize,
 }
 
@@ -102,7 +103,17 @@ impl InitialWorld {
         // Record it just once, even when all three keys belong to this office.
         let firm = self.organization(raw).and_then(|o| o.firm.as_deref());
         let mut loads = BTreeMap::<(&str, &str, &str), (usize, i128)>::new();
+        let mut orders = std::collections::BTreeSet::new();
         for lot in self.allocation_lots() {
+            if let Some(hold) = lot.equipment_order().filter(|_| firm == Some(lot.owner())) {
+                if orders.insert(hold) {
+                    for (i, &(day, auto)) in self.org_registry.allocation.kit_history(hold).iter().enumerate() {
+                        let action = if i % 2 == 0 { "封存" } else { "复用" };
+                        let source = if auto { "定期复议" } else { "人工决定" };
+                        out.custody.push(format!("{} · {action} · {source} · {hold}", meeting_date(day)));
+                    }
+                }
+            }
             let equipment = self.equipment_operator(lot) == Some(raw);
             let supply = lot.consignee_army.as_deref() == Some(raw);
             let owner = self.estate_owner(lot.owner());
@@ -115,6 +126,8 @@ impl InitialWorld {
                 FreightState::Purchased => "待发运",
                 FreightState::InTransit { .. } => "运输中",
                 FreightState::Interrupted { .. } => "运输中断",
+                FreightState::Delivered { .. } if equipment && lot.pending_equipment_order()
+                    .is_some_and(|h| self.org_registry.allocation.kit_stored(h)) => "原地封存",
                 FreightState::Delivered { .. } if equipment => "待安装",
                 FreightState::Delivered { .. } => "已到货",
                 FreightState::Sold { .. } => continue,

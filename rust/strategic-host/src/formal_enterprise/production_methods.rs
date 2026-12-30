@@ -82,6 +82,7 @@ struct ReviewInputs {
     // Negative filter only. A successful purchase must become visible to later
     // sites in this round; positives always read the current freight book.
     kit_organizations: Option<BTreeSet<String>>,
+    uneconomic: BTreeSet<String>,
     // Production lines are detached during this round. Keep their occupied
     // slots visible when another plant of the same operator requests a kit.
     installing: BTreeMap<String, usize>,
@@ -299,6 +300,9 @@ impl InitialWorld {
                 result
             });
         self.enterprises.lines = lines;
+        if result.is_ok() {
+            self.org_registry.allocation.review_kit_returns(self.clock.current_day(), inputs.uneconomic);
+        }
         result
     }
 
@@ -385,6 +389,19 @@ impl InitialWorld {
     pub(super) fn delivered_equipment_status(
         &self, org: &str, operator: &str, expansion: Option<(&str, i64)>,
     ) -> String {
+        self.assess_equipment(org, operator, expansion, &mut None)
+    }
+
+    // None means a physical, financial or legal prerequisite is missing.
+    pub(super) fn kit_return(&self, org: &str, operator: &str) -> Option<bool> {
+        let mut profitable = None;
+        self.assess_equipment(org, operator, None, &mut profitable);
+        profitable
+    }
+
+    fn assess_equipment(
+        &self, org: &str, operator: &str, expansion: Option<(&str, i64)>, profitable: &mut Option<bool>,
+    ) -> String {
         let Ok(plant) = self.credit_plant(org) else { return "场址未登记".into() };
         let firm = plant.firm();
         let site = self.private_credit().sites.get(org);
@@ -456,8 +473,15 @@ impl InitialWorld {
         };
         let Ok(decision) = self.conversion_decision(line, org, &options, &terms, known, node, cash, Some(&order.target))
             else { return "待核对现有产线成本与报价".into() };
+        if crate::tech_pm::industrial::installed_hull(active).is_some()
+            && self.occupied_merchant_hulls(&plant.account()) != 0 {
+            return "待已承运船舶全部返航".into();
+        }
         if let Some(est) = decision.estimates.iter().find(|e| e.method_id == order.target) {
             if est.horizon_gain_milli <= 0 {
+                if decision.estimates.iter().any(|e| e.method_id == line.state.current_id()) {
+                    *profitable = Some(false);
+                }
                 return format!("按当前价格，{HORIZON} 天增益不能覆盖安装费及停产损失，待行情变化");
             }
         } else {
@@ -469,10 +493,7 @@ impl InitialWorld {
                 None => "现有工艺不能直接改为合同工艺".into(),
             };
         }
-        if crate::tech_pm::industrial::installed_hull(active).is_some()
-            && self.occupied_merchant_hulls(&plant.account()) != 0 {
-            return "待已承运船舶全部返航".into();
-        }
+        *profitable = Some(decision.recommended_id() == order.target);
         "当前符合安装条件，待日结复核".into()
     }
 
@@ -592,7 +613,8 @@ impl InitialWorld {
         }
         if pending
             .as_ref()
-            .is_some_and(|o| !o.ready || i64::from(o.lines) != lines)
+            .is_some_and(|o| !o.ready || i64::from(o.lines) != lines
+                || self.org_registry.allocation.kit_stored(&o.key))
         {
             return Ok(());
         }
@@ -642,6 +664,17 @@ impl InitialWorld {
             pending.as_ref().map(|order| order.target.as_str()))?;
         let target = decision.recommended_id();
         if target == line.state.current_id() {
+            if let Some(order) = pending.as_ref() {
+                let active = options.method(target)?;
+                if decision.estimates.iter().any(|e| e.method_id == order.target && e.horizon_gain_milli <= 0)
+                    && decision.estimates.iter().any(|e| e.method_id == target)
+                    && order.matches_bill(active, options.method(&order.target)?)
+                    && (crate::tech_pm::industrial::installed_hull(active).is_none()
+                        || self.occupied_merchant_hulls(&plant.account()) == 0)
+                    && self.ordinary_kit_review(operator, &org, &order.key) {
+                    inputs.uneconomic.insert(order.key.clone());
+                }
+            }
             return Ok(());
         }
         trace.count(|s| s.recommended += 1);
@@ -1312,7 +1345,7 @@ mod tests {
 
         // Compare a fresh funded mine. An existing contract cannot be
         // switched to another kit by raising the available power.
-        let (_, mut w) = funded()?;
+        let (bootstrap, mut w) = funded()?;
         squeeze(&mut w, MINE)?;
         squeeze(&mut w, FARM)?;
         assert_eq!(w.ledger.default_account(MINE).unwrap().available, before);
@@ -1332,6 +1365,7 @@ mod tests {
         let order = w.pending_kit(&org).expect("loss-making mine should order");
         assert!(!order.ready);
         assert_eq!(order.target, "coal_mine.electric");
+        assert!(w.equipment_custody_change(&org, "equipment").is_err());
         let key = w.allocation_lots().find(|l| l.pending_equipment_site() == Some(org.as_str()))
             .unwrap().pending_equipment_order().unwrap().to_owned();
         assert_eq!(w.retrofit_invoice(&key, MINE, 0), Some(paid));
@@ -1358,6 +1392,32 @@ mod tests {
             w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
             if w.pending_kit(&org).is_some_and(|o| o.ready) {
                 let balance = w.ledger.default_account(MINE).unwrap().available;
+                let slots = w.allocation_view(&org)?.active;
+                let store = w.equipment_custody_change(&org, "equipment")?;
+                w.apply_player_allocation(&org, store.clone())?;
+                assert!(w.apply_player_allocation(&org, store.clone()).is_err());
+                assert_eq!(w.allocation_view(&org)?.active + 1, slots);
+                assert!(w.has_owned_equipment(&org));
+                w = bootstrap.restore_native(serde_json::from_value(w.snapshot())?)?;
+                assert_eq!(w.allocation_view(&org)?.active + 1, slots);
+                assert_eq!(w.retrofit_invoice(&key, MINE, 0), Some(paid));
+                assert!(w.org_registry.allocation.kit_stored(&key));
+                w.macro_economy.set_test_local_inventory(&center, "electricity_service", 9.2);
+                let goods = &mut w.macro_economy.local.get_mut(&center).unwrap().goods;
+                goods.get_mut("electricity_service").unwrap().set_price(1.);
+                goods.get_mut("coal").unwrap().set_price(1000.);
+                assert_eq!(w.kit_return(&org, &org), Some(true));
+                let mut mine = w.enterprises.lines.remove(MINE).unwrap();
+                w.review_method(MINE, &mut mine, &BTreeMap::new())?;
+                w.enterprises.lines.insert(MINE.into(), mine);
+                assert!(w.production_method(MINE).unwrap().retrofit().is_none());
+                let reuse = w.equipment_custody_change(&org, "equipment")?;
+                w.apply_player_allocation(&org, reuse.clone())?;
+                assert!(w.apply_player_allocation(&org, reuse).is_err());
+                assert!(w.apply_player_allocation(&org, store).is_err());
+                assert_eq!(w.allocation_view(&org)?.active, slots);
+                assert_eq!(w.ledger.default_account(MINE).unwrap().available, balance);
+                assert_eq!(w.pending_kit(&org).unwrap().machinery, 7600);
                 w.macro_economy.set_test_local_inventory(&center, "electricity_service", 9.199);
                 let goods = &mut w.macro_economy.local.get_mut(&center).unwrap().goods;
                 goods.get_mut("electricity_service").unwrap().produced = 9.199;
@@ -1369,6 +1429,7 @@ mod tests {
                 assert!(w.production_method(MINE).unwrap().retrofit().is_none());
                 assert_eq!(w.ledger.default_account(MINE).unwrap().available, balance);
                 assert!(w.pending_kit(&org).is_some_and(|o| o.ready));
+                assert_eq!(w.kit_return(&org, &org), None);
                 deliver_power_to_mine(&mut w)?;
                 assert_eq!(w.ledger.default_account(MINE).unwrap().available, balance - 50_000);
                 checked_delivery = true;
@@ -1402,6 +1463,9 @@ mod tests {
         assert_eq!(job.target_id, "coal_mine.electric");
         assert_eq!(job.paid_centimes, 50_000);
         assert_eq!(job.machinery_milli, 7600);
+        assert_eq!(w.org_registry.allocation.kit_history(&key).len(), 2);
+        assert!(w.equipment_custody_change(&org, "equipment").is_err());
+        w.validate_allocations()?;
         assert!(start_day(&w, MINE) > 0);
         w.validate_freight()?;
         w.validate_kits()?;

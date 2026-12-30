@@ -303,6 +303,8 @@ impl InitialWorld {
                     AllocationChange::Start(_) => "启动".into(),
                     AllocationChange::Stop(_) => "终止".into(),
                     AllocationChange::Resume(_) => "恢复受理".into(),
+                    AllocationChange::Kit(_, hold, revision, _) =>
+                        format!("{} · {hold}", if revision % 2 == 0 { "整套原地封存" } else { "复用原套件" }),
                 };
                 format!("{name} · {action}")
             }
