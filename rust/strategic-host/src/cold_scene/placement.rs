@@ -326,6 +326,7 @@ pub(super) struct Plan<'a> {
     pub(super) masks: &'a [CityMask],
     occupied: HashMap<[i32; 3], Vec<(DVec3, f64, Option<usize>)>>,
     facility_slots: std::ops::Range<usize>,
+    industrial_plots: Vec<(usize, Geo)>,
     town_infill: Vec<(usize, f64)>,
     infill_ways: HashMap<i32, Vec<usize>>,
     infill_parks: Vec<(DVec3, DVec3)>,
@@ -359,6 +360,7 @@ impl<'a> Plan<'a> {
             masks: &[],
             occupied: HashMap::new(),
             facility_slots: 0..0,
+            industrial_plots: Vec::new(),
             town_infill: Vec::new(),
             infill_ways: HashMap::new(),
             infill_parks: Vec::new(),
@@ -1777,7 +1779,59 @@ impl<'a> Plan<'a> {
                 self.landings(slot, axes, &mut landings)?;
             }
         }
+        self.fit_industrial_plots()?;
         Ok(landings)
+    }
+
+    // Keep the original yards reserved through street and traffic placement.
+    // Size the installed kit once, against the finished blocks on this bank.
+    fn fit_industrial_plots(&mut self) -> io::Result<()> {
+        for (slot, anchor) in std::mem::take(&mut self.industrial_plots) {
+            let site = self.instances[slot];
+            let center = camera::geographic(site.up.to_array());
+            let extent = site.asset.extent();
+            let radius = extent.x.hypot(extent.z) * site.scale;
+            let reach = radius + 2. * INNER_WIDTH;
+            let mut nearby = Vec::new();
+            for house in &self.instances {
+                if house.pigment == 0 || house.pigment >= GARDEN { continue; }
+                let distance = site.up.distance_squared(house.up);
+                if distance <= (reach / EARTH).powi(2) {
+                    nearby.push((distance, house));
+                }
+            }
+            nearby.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut widths = Vec::new();
+            for (_, house) in nearby {
+                if self.water.clear(center, camera::geographic(house.up.to_array()), false)? {
+                    let e = house.asset.extent();
+                    widths.push(2. * e.x.max(e.z) * house.scale);
+                    if widths.len() == 3 { break; }
+                }
+            }
+            // Use the median so a lone corner plot cannot set the scale.
+            // Without a street use the standard town frontage before inset.
+            widths.sort_by(f64::total_cmp);
+            let frontage = match widths.as_slice() {
+                [_, b, _] => *b,
+                [a, b] => (*a + *b) * 0.5,
+                [a] => *a,
+                _ => INNER_WIDTH * 0.82,
+            };
+            // Use the low end of the landmark range for the full diagonal,
+            // so even a three-quarter view stays close to one frontage.
+            // Never shrink a surveyed point out of its original building.
+            let side = site.up.cross(site.forward);
+            let back = (radial(anchor) - site.up) * EARTH;
+            let required = (back.dot(side).abs() / extent.x)
+                .max(back.dot(site.forward).abs() / extent.z);
+            let scale = (1.4 * frontage.min(INNER_WIDTH) / (2. * extent.x.hypot(extent.z)))
+                .max(29.).max(required);
+            if scale < site.scale {
+                self.instances[slot].scale = scale;
+            }
+        }
+        Ok(())
     }
 
     fn dry_town_anchor(&self, anchor: Geo) -> io::Result<Option<Geo>> {
@@ -2360,6 +2414,11 @@ impl<'a> Plan<'a> {
             }
             if placed {
                 cells.insert((cell, asset.id));
+                if matches!(key, "site_heavy_mill" | "site_coal_mine")
+                    && self.instances.last().unwrap().scale > 29.
+                {
+                    self.industrial_plots.push((self.instances.len() - 1, p));
+                }
                 // A confined lot can fall back to the two smallest scales.
                 // Keep the ground axes, pivot and installation unchanged.
                 // The shared vertical axis also carries fittings, a working
