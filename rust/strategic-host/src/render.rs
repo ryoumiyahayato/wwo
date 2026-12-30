@@ -4399,11 +4399,27 @@ impl Renderer {
             // Without price ink, regional ID pages repeat the world pass's
             // QPK ground, QWG shoreline and economic paper tint. Keep the
             // full world shader, city ink and the ID pages used for picking.
-            let economic_base_only=show_map && logistics && view.settings[1]==2. && view.settings[2]==0.
-                && view.administration[0]!=0 && camera.mpp<180. && view.viewport[3]==1.
-                && self.has_near_ground() && view.map_style[1]>0.5 && view.map_style[2]>=7.
+            let economic_ground=show_map && logistics && view.settings[1]==2. && view.settings[2]==0.
+                && view.administration[0]!=0 && view.viewport[3]==1.
+                && self.has_near_ground() && view.map_style[1]>0.5
                 && view.selection[0]==0. && view.selection[1]==0. && view.selection[2]==0.
                 && view.road_layer[0]==0 && view.road_layer[1]==0 && view.projection_origin[3]==0.;
+            let economic_base_only=economic_ground && camera.mpp<180. && view.map_style[2]>=7.;
+            // Regional views still draw fresh ground. Only the world pass
+            // blends sky at the horizon, so exclude its entire feather band
+            // using map_color's projected radius at the farthest corner.
+            let regional_economic_ground=economic_ground && camera.level==crate::camera::Level::Region
+                && camera.mpp<crate::hydrology::WATER_MPP && view.map_style[3]==0. && view.road_layer[3]==0
+                && size==[w,h] && view.viewport[..2]==[w as f32,h as f32]
+                && {
+                    let [x,y,cos_pitch,_]=view.projection_origin;
+                    let dx=x.abs().max((w as f32-x).abs());
+                    let dy=y.abs().max((h as f32-y).abs());
+                    cos_pitch>0. && (dx.hypot(dy/cos_pitch)+1.2)*view.viewport[2]<std::f32::consts::FRAC_PI_2
+                }
+                // A city drawn in the ground pass can change the colour under
+                // later pages. Separate city ink is composited afterwards.
+                && pages.iter().all(|(_,tile,_,_)|tile.city_ink_only || (tile.ids && tile.level>0 && !tile.city));
             let dry_pages=if (military_base_only || economic_base_only) && capture.is_none() && view.projection_origin[3]==0.
                 && size==[w,h] && view.viewport[..2]==[w as f32,h as f32]
                 && !self.detail.as_ref().is_some_and(terrain_detail::Stream::fading)
@@ -4559,7 +4575,8 @@ impl Renderer {
                     }
                     for (page,_,[x,y,w,h],_) in pages.iter()
                         .filter(|(_,tile,_,_)|!resolve && !tile.city_ink_only
-                            && (tile.city || (near.is_none() && !military_base_only && !economic_base_only))) {
+                            && (tile.city || (near.is_none() && !military_base_only && !economic_base_only
+                                && !regional_economic_ground))) {
                         pass.set_scissor_rect(*x,*y,*w,*h);
                         pass.set_bind_group(1,&page.group,&[]);
                         pass.draw(0..3,instance..instance+1);
