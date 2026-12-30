@@ -677,10 +677,16 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
         if let Some(tier)=tier {
             let plain_city=geographic_plates && !chosen && place.facility.is_none()
                 && city_nameplates::urban(map_facilities::symbol(&place.symbol));
+            let plain_capital=plain_city && tier==Tier::Capital;
             // Once a name is admitted to the transport overlay, keep its
             // lettering readable against the lines until its normal cutoff.
             let opacity=if ui.mode==Mode::Economic && !ui.logistics_station_bounds.is_empty() {
                 opacity.max(0.89)
+            } else if plain_capital && opacity<1. {
+                // The original byte-alpha gate above drops the caption just
+                // before the tier cutoff. Ease to zero at that same boundary.
+                let tail=crate::camera::smooth(0.5/255.,0.01,f64::from(opacity)) as f32;
+                tail*opacity/(opacity+(1.-opacity)/1024.)
             } else if opacity<1. && (plain_city || economic_sheet && tier==Tier::Capital && !chosen) {
                 // Only the admitted caption changes. Keep both ends of the fade
                 // fixed, including the original zero-alpha rejection above.
@@ -735,7 +741,10 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
                 if hubs && !name.is_empty() {
                     cities.push((place.id.as_str(),name,station_anchor,padded));
                 }
-                if place.selectable {hits.push(Hit{area,action:Action::Select(object)});}
+                // The capital star has its own hit area in the symbol pass.
+                if place.selectable && (!plain_capital || opacity>=0.18) {
+                    hits.push(Hit{area,action:Action::Select(object)});
+                }
             }
             continue;
         }
