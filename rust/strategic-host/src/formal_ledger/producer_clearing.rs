@@ -483,6 +483,7 @@ impl Ledger {
 
     /// Yesterday's class incomes are claims, not additional spendable cash.
     /// The retail window posts purchases separately, even without plant invoices.
+    #[cfg(test)]
     pub(crate) fn settle_producer_income(
         &mut self, center: &str, market: &str, minute: i64, budget: i64,
         claims: [i64; 5], invoices: &[PlantInvoice],
@@ -533,6 +534,7 @@ impl Ledger {
 
     /// Close the retail window after delivery. Only its posted remittance,
     /// net of any seller overdraft, can service earned but unpaid income.
+    #[cfg(test)]
     pub(crate) fn settle_retail_income(&mut self, center: &str, market: &str, minute: i64,
         claims: [i64; 5]) -> io::Result<[i64; 5]> {
         self.settle_retail_workers(center,market,minute,claims,|_|Ok(WorkerSplit::default()))

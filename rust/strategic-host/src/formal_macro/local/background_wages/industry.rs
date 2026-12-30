@@ -2,7 +2,9 @@
 //! the only debt. Both cash windows follow its original FIFO slot.
 use super::*;
 use crate::formal_ledger::{producer_clearing::WorkerSplit, MAX_AMOUNT};
-use crate::formal_macro::{LocalMarket, MacroEconomy};
+use crate::formal_macro::LocalMarket;
+#[cfg(test)]
+use crate::formal_macro::MacroEconomy;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -269,6 +271,7 @@ impl LocalMarket {
     }
 }
 
+#[cfg(test)]
 impl MacroEconomy {
     pub(crate) fn factory_worker_pay(&self,person:&str,site:&str,work_minute:i64)->Option<FactoryWorkerPay> {
         self.local.values().find_map(|m|m.factory_worker_pay(person,site,work_minute))
