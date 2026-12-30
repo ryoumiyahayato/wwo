@@ -261,6 +261,7 @@ struct ProjectedCargo<'a> {
     model_heading: Option<[f64; 3]>,
     pixels_per_minute: f64,
     passing: f32,
+    meet: Option<(usize, f32)>,
     position: [f32; 2],
     tangent: [f32; 2],
     lon_lat: [f64; 2],
@@ -803,7 +804,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
                 let minutes = (i128::from(cargo.ends) - i128::from(cargo.starts)) as f64;
                 metres * scale / minutes
             } else { 0. };
-            clustered.insert(key, ProjectedCargo { cargo, position, tangent, model_heading, pixels_per_minute, passing: 0., lon_lat: sample.lon_lat, kind,
+            clustered.insert(key, ProjectedCargo { cargo, position, tangent, model_heading, pixels_per_minute, passing: 0., meet: None, lon_lat: sample.lon_lat, kind,
                 evidence: path.evidence, progress, aggregate_count: 1, load_units: u64::from(cargo.load_units), warning });
         }
     }
@@ -877,6 +878,17 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
         frame.markers.push(marker);
     }
     if !fronts.indices.is_empty() { mesh.append(&fronts); }
+    // Use only spare vertices after admission, so meeting detail never
+    // displaces a selectable shipment. The budget admits a sorted prefix.
+    if scene.is_some() && (38.0..60.).contains(&camera.mpp) {
+        let view = camera.point_projection(size);
+        for (i, a) in frame.markers.iter().enumerate() {
+            let Some((j, _)) = candidates[i].meet else { continue; };
+            if j >= i || candidates[j].meet.map(|p| p.0) != Some(i) { continue; }
+            if mesh.vertices.len() + 48 > MAX_VERTICES { break; }
+            draw_rail_overlap(&mut mesh, a, &frame.markers[j], &view, camera.mpp);
+        }
+    }
     frame.stats.markers = frame.markers.len();
     frame.stats.visible_warning_segments = frame.warnings.len();
     frame.stats.vertices = mesh.vertices.len();
@@ -900,7 +912,7 @@ fn passing_trains(rows: &mut [ProjectedCargo<'_>], size: [u32; 2]) {
         let (before, rest) = rows.split_at_mut(i);
         let a = &mut rest[0];
         if !visible(a) { continue; }
-        for b in before {
+        for (j, b) in before.iter_mut().enumerate() {
             if a.cargo.reversed == b.cargo.reversed || !visible(b) { continue; }
             let delta = Vec2::from_array(b.position) - Vec2::from_array(a.position);
             if delta.length_squared() > 144.*144. || a.cargo.segment_id != b.cargo.segment_id { continue; }
@@ -920,7 +932,55 @@ fn passing_trains(rows: &mut [ProjectedCargo<'_>], size: [u32; 2]) {
                 * (1.-camera::smooth(40.,136.,gap)) * camera::smooth(-108.,-4.,gap);
             a.passing = a.passing.max(weight as f32);
             b.passing = b.passing.max(weight as f32);
+            // Arrow clearance is deliberately broad. Roofs need a common
+            // centreline and a reliable opposite course, even on a bend.
+            if opposing > 0.98 && across < 1.5 && gap.abs() < 32. {
+                let d = delta.length_squared();
+                if a.meet.is_none_or(|p| d < p.1) { a.meet = Some((j, d)); }
+                if b.meet.is_none_or(|p| d < p.1) { b.meet = Some((i, d)); }
+            }
         }
+    }
+}
+
+// Repaint only the shared roof interval. Each train keeps its own local
+// left half, so reversing the course exchanges sides without moving a pose.
+fn draw_rail_overlap(mesh: &mut Mesh, a: &Marker, b: &Marker, view: &camera::PointProjection, mpp: f64) {
+    use crate::cold_scene::consignments::HANDOFF;
+    use glam::Vec2;
+    let (Some(ha), Some(hb)) = (a.model_heading, b.model_heading) else { return; };
+    let near = 1. - camera::smooth(HANDOFF, 60., mpp);
+    let half = |heading, r: f32| {
+        let axis = camera::dot(view.axes[0], heading).hypot(camera::dot(view.axes[1], heading)*view.pitch_cos);
+        let scale = camera::smooth(28., 62.5, mpp.min(HANDOFF));
+        let length = (1080. / mpp.min(HANDOFF)).min(30.);
+        (near * 0.5 * length * (1. + 0.28*scale) * axis + (1.-near)*1.35*f64::from(r)) as f32
+    };
+    let (la, lb) = (half(ha, a.size), half(hb, b.size));
+    let delta = Vec2::from_array(b.position) - Vec2::from_array(a.position);
+    let axis = (Vec2::from_array(a.tangent) - Vec2::from_array(b.tangent)).normalize();
+    let gap = delta.dot(axis);
+    let overlap = la + lb - gap.abs();
+    if overlap <= 0. || la.min(lb) < 5. { return; }
+    let fade = camera::smooth(38., HANDOFF, mpp) * near
+        * camera::smooth(0., 4., f64::from(overlap))
+        * (1. - camera::smooth(0.5, 1.5, f64::from(delta.perp_dot(axis).abs())));
+    for (row, len, other) in [(a, la, lb), (b, lb, la)] {
+        let [x,y] = row.position;
+        let [u,v] = row.tangent;
+        let point = |s: f32, w: f32| [x + s*u + w*v, y + s*v - w*u];
+        let mut band = |lo: f32, hi: f32, inner, outer, mut color: [u8;4]| {
+            let l = (lo*len).max(gap-other);
+            let h = (hi*len).min(gap+other);
+            if l >= h { return; }
+            color[3] = (f64::from(color[3])*fade).round() as u8;
+            mesh.shape(&[point(l,inner),point(h,inner),point(h,outer),point(l,outer)], color);
+        };
+        band(-0.81, 0.81, 0., 2.9, EDGE);
+        band(-0.78, 0.28, 0.55, 2.55, [107,128,145,255]);
+        band(-0.54, -0.45, 0.55, 2.55, [238,208,166,255]);
+        band(0.28, 0.53, 0.55, 2.85, [226,127,56,255]);
+        band(0.53, 0.84, 0.55, 2.2, [14,21,25,255]);
     }
 }
 
