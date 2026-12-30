@@ -53,6 +53,10 @@ fn window_open(raw:&str, day:i64, adopted:i64, last:Option<i64>) -> bool {
     latest_review(raw,day) >= adopted.max(1) && last.is_none_or(|paid| day-paid >= PERIOD)
 }
 
+fn first_review(raw:&str, adopted:i64)->i64 {
+    latest_review(raw,adopted.max(1)-1)+PERIOD
+}
+
 impl Rule {
     fn collectible(&self, raw: &str, day: i64) -> bool {
         self.rate > 0 && window_open(raw,day,self.adopted,self.last.as_ref().map(|p|p.minute/MINUTES_PER_DAY))
@@ -65,6 +69,9 @@ fn subscription_waits_for_first_review_and_spaces_late_debits() {
     let first=i64::from(regional_review_slot(id))+1;
     let adopted=first+1;
     let due=first+PERIOD;
+    assert_eq!(first_review(id,0),first);
+    assert_eq!(first_review(id,first),first);
+    assert_eq!(first_review(id,adopted),due);
     assert!(!window_open(id,due-1,adopted,None));
     assert!(window_open(id,due,adopted,None));
     let delivery=due+PERIOD-1;
@@ -379,21 +386,96 @@ impl InitialWorld {
         (registered, paid, debits, paper, remaining)
     }
 
+    // Read the same roll, shared household reserves and executable invoices
+    // as collection. This is a present quote, not a record of a past refusal.
+    fn subscription_status(&self,raw:&str,day:i64)->String {
+        let Some(fund)=self.organization_fund(raw) else {return "尚未开立会费账户".into()};
+        if !self.organization_operating(raw) {return "本会暂停运作".into();}
+        let Some(district)=self.civic_organization(raw).and_then(|c|c.district_id)
+            else {return "无登记辖区".into()};
+        if self.administration().get(district).is_none_or(|a|a.contested) {
+            return "辖区待定，无法核定会员名册".into();
+        }
+        let Some(roll)=self.subscription_rolls(day,false).remove(raw)
+            else {return "登记辖区与本会市场未能对应".into()};
+        if roll.members==[0;4] {return "分摊后无符合条件的居民会员".into();}
+        let Some(node)=self.macro_economy.local.get(&roll.center) else {return "登记地无可用市场".into()};
+        let book=&self.org_registry.allocation;
+        let items=["office","activity"];
+        if items.iter().all(|key|book.stopped(raw,key)) {return "办公和活动用纸均已停办".into();}
+        if !items.iter().any(|key|{
+            let (target,issued,today)=self.association_paper_need(raw,key,day);
+            !book.stopped(raw,key) && target>issued && !today
+        }) {return "本期无可追加的整批用纸缺口".into();}
+        if node.goods.get("paper").is_none_or(|s|s.inventory<0.001) {
+            return "驻地纸张不足最低采购量，等到货后复核".into();
+        }
+        let Ok(quote)=self.quote_organization_goods(raw,"paper",1) else {
+            return "驻地有纸，但市场尚不能开出最低采购单".into();
+        };
+        let (gap,claims)=self.association_invoice_claims(raw,day);
+        let affordable=|budget|book.split(raw,budget,&claims).iter().any(|&n|n>=quote.amount_centimes);
+        if gap==0 {
+            return if claims.is_empty() {"当前无合资格的办公或活动采购".into()}
+                else if !affordable(fund.cash) {"现货按项目分配后未满最低采购量".into()}
+                else if !affordable(fund.available) {"基金含冻结款，可用款不足，不能重复收取".into()}
+                else {"基金已能覆盖可购用纸，无需收取".into()};
+        }
+        let Ok(spare)=self.subscription_surplus(&roll.center) else {return "居民账户暂不能核对".into()};
+        if !(0..4).any(|i|roll.members[i]>0 && spare[i]>0) {
+            return "会员分户留足28日生活费和迁移款后，无可核定结余".into();
+        }
+        let limit=Self::subscription_limits(&roll,spare).iter().sum::<u64>();
+        let gross=limit.min(gap.min(MAX_AMOUNT-fund.cash).max(0) as u64) as i64;
+        if gross==0 {return "会员分摊后未达最小收款额或会库已满".into();}
+        if !affordable(fund.available+gross) {
+            return if fund.reserved>0 && affordable(fund.cash+gross) {"冻结款使分配后可用款不足最低纸款".into()}
+                else {"加上可收会费，分配后仍不足最低纸款".into()};
+        }
+        format!("现可收至多 {}，结算时复核",self.organization_currency(raw).amount(gross))
+    }
+
     pub(super) fn subscription_detail(&self, id: &OrgId) -> Vec<String> {
-        let Some(r) = self.subscription(id) else { return Vec::new(); };
-        let display = self.organization_currency(id.as_str());
-        let mut lines = vec![if r.rate == 0 {
-            format!("居民会员会费自 {} 起暂停", meeting_date(r.adopted))
+        let raw=id.as_str();
+        if self.historical_roll(raw).is_none() {return Vec::new();}
+        let day=self.clock.current_day();
+        let display = self.organization_currency(raw);
+        let rate=|bp:u16|format!("{}.{:02}%",bp/100,bp%100);
+        let mut lines=Vec::new();
+        let motions=self.organization_motions(id);
+        for m in motions.iter().filter(|m|m.stage.binding()) {
+            if let Measure::Subscriptions(bp)=&m.measure {
+                lines.push(format!("第 {} 号已通过，{} 起可实施 {}，尚未落实",m.number,meeting_date(m.implementation_day()),rate(*bp)));
+            }
+        }
+        let Some(r)=self.subscription(id) else {
+            lines.push(if self.organization_fund(raw).is_none() {"居民会员尚未立规，须先开立会费账户".into()}
+                else {"居民会员尚未立规，未按比例收取".into()});
+            return lines;
+        };
+        if r.rate==0 {
+            lines.push(format!("居民会员会费自 {} 起暂停",meeting_date(r.adopted)));
         } else {
-            format!("每四周会费上限  会员结余的 {}.{:02}%    {} 生效", r.rate / 100, r.rate % 100, meeting_date(r.adopted))
-        }];
-        lines.push("先留足四周生活费和迁移款。评议后等纸到货，按可采购缺口收取，连续 28 日最多一次。".into());
+            lines.push(format!("现行会费上限为居民会员结余的 {}，{} 生效，每28日最多收一次",rate(r.rate),meeting_date(r.adopted)));
+            let first=first_review(raw,r.adopted);
+            let next=r.last.as_ref().map_or(first,|p|first.max(p.minute/MINUTES_PER_DAY+PERIOD));
+            if day<first {lines.push(format!("本规程首次评议 {}，尚未到期",meeting_date(first)));}
+            if day<next && next>first {lines.push(format!("距上次实收未满28日，最早 {} 再收",meeting_date(next)));}
+            if day>=next {lines.push(format!("首次评议 {} · 现况  {}",meeting_date(first),self.subscription_status(raw,day)));}
+        }
+        if let Some((date,bp))=motions.iter().filter_map(|m|match &m.measure {
+            Measure::Subscriptions(bp) if m.stage==Stage::Completed =>
+                m.closed.filter(|d|*d<r.adopted).map(|d|(d,*bp)),
+            _=>None,
+        }).max_by_key(|(date,_)|*date) {
+            lines.push(format!("前次规程 {} 生效，费率 {}",meeting_date(date),rate(bp)));
+        }
         if let Some(p) = &r.last {
-            lines.push(format!("上次实收  {}    {} / 缺口 {}", meeting_date(p.minute / MINUTES_PER_DAY),
-                display.amount(p.debits.iter().sum()), display.amount(p.gap)));
+            lines.push(format!("上次会库实收 {}  按 {} 收 {} / 缺口 {}", meeting_date(p.minute / MINUTES_PER_DAY),
+                rate(p.rate),display.amount(p.debits.iter().sum()), display.amount(p.gap)));
             for (i, class) in ["工人", "农户", "职员", "业主"].iter().enumerate() {
                 if p.debits[i] > 0 {
-                    lines.push(format!("{class}  估计 {} 人    实缴 {}", p.members[i], display.amount(p.debits[i])));
+                    lines.push(format!("{class}  估计 {} 人    分户实扣 {}", p.members[i], display.amount(p.debits[i])));
                 }
             }
         } else {

@@ -90,6 +90,10 @@ impl Sheet {
                 self.text(format!("{label}  ·  {} 笔     {value}", flow.count));
             }
             self.note("只统计本账户近 28 日留存的收付凭证。冻结不计支出。");
+            if !book.fund_detail.is_empty() {
+                self.section("会库明细与领用");
+                for detail in book.fund_detail { self.text(detail); }
+            }
             self.section("现有冻结款");
             if book.holds.is_empty() { self.note("无冻结款。"); }
             for (label, (count, sum)) in book.holds {

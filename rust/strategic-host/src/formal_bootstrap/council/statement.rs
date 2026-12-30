@@ -18,6 +18,7 @@ pub struct OrganizationStatement {
     pub balance: Option<(i64, i64, i64)>,
     pub total: JournalFlow,
     pub groups: BTreeMap<&'static str, JournalFlow>,
+    pub fund_detail: Vec<String>,
     pub holds: BTreeMap<String, (usize, i128)>,
     pub cargo: Vec<String>,
     pub custody: Vec<String>,
@@ -34,6 +35,15 @@ impl JournalFlow {
 
 fn purpose(raw: &str, line: &PersonalReceipt<'_>) -> &'static str {
     if line.id.starts_with("organization_fund:council_") { return "议事协议"; }
+    if line.incoming && line.kind=="service_fee" {
+        if line.id.starts_with("member-dues:") && line.reference==raw {return "居民会员会费";}
+        if line.reference.strip_prefix("organization_dues:")==Some(raw) {return "个人会费";}
+    }
+    if !line.incoming && line.kind=="purchase" && line.reference.starts_with("organization_goods:") {
+        if line.reference.contains(":relief:") {return "实物救济采购";}
+        if line.reference.ends_with(":office") {return "办公采购";}
+        if line.reference.ends_with(":activity") {return "组织活动采购";}
+    }
     match line.kind {
         "opening_cash" => "开账",
         "service_fee" if line.reference == raw && line.incoming => "团体筹款",
@@ -58,7 +68,8 @@ fn hold_label(key: &str) -> String {
         .and_then(|d| d.parse::<i64>().ok()) {
         return format!("设备限价待成交  ·  {}", meeting_date(day));
     }
-    (if key.starts_with("private_credit:reserve:") { "信贷准备" }
+    (if key.starts_with("organization_fund:") && key.contains(":reserve:") { "会库预留" }
+        else if key.starts_with("private_credit:reserve:") { "信贷准备" }
         else if key.starts_with("counter:") { "柜台预留" }
         else if key.starts_with("import-hold:") { "进口预留" }
         else if key.starts_with("covered-draft:") { "汇票保证" }
@@ -81,10 +92,40 @@ impl InitialWorld {
             out.balance = Some((account.cash, account.reserved, account.available));
             let first = out.from_day * MINUTES_PER_DAY;
             let now = self.clock.snapshot().total_minutes;
+            let is_fund=self.organization_fund(raw).is_some_and(|a|a.account_id==account.account_id);
+            let mut personal=0i128;
             for line in self.ledger.account_receipts(&account) {
                 if line.minute < first || line.minute > now { continue; }
+                if is_fund && line.incoming && line.id.starts_with("organization_fund:council_")
+                    && line.reference.strip_prefix("organization_dues:")==Some(raw)
+                    && self.ledger.payment_party(line.id,true)==Some(self.player.as_str()) {
+                    personal+=i128::from(line.amount);
+                }
                 out.groups.entry(purpose(raw, &line)).or_default().include(&line);
                 out.total.include(&line);
+            }
+            if is_fund {
+                if personal>0 {
+                    out.fund_detail.push(format!("议事协议收入中，本人另缴 {}",
+                        self.organization_currency(raw).ledger_amount(personal)));
+                }
+                out.fund_detail.extend(self.printed_issue_lines(raw,today));
+                let mut issued=BTreeMap::<(&str,&str),i128>::new();
+                use super::super::organization_registration::OrganizationGoodsUse;
+                for (_,r) in self.organization_procurements(raw) {
+                    if r.minute<first || r.minute>now || r.printed {continue;}
+                    let usage=match &r.usage {
+                        OrganizationGoodsUse::Office=>"办公",
+                        OrganizationGoodsUse::Activity=>"组织活动",
+                        OrganizationGoodsUse::Relief{..}=>"实物救济",
+                        OrganizationGoodsUse::Mobilization=>continue,
+                    };
+                    *issued.entry((usage,&r.quote.commodity)).or_default()+=i128::from(r.quote.quantity_milli);
+                }
+                for ((usage,good),qty) in issued {
+                    let name=self.macro_economy.commodity_info(good).map_or(good,|v|v.0);
+                    out.fund_detail.push(format!("{usage}  凭单直接领用 {name} {}",self.allocation_quantity(good,qty)));
+                }
             }
             let mut rest = i128::from(account.reserved);
             if rest > 0 {

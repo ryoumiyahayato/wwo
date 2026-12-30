@@ -34,6 +34,26 @@ impl Printed {
 }
 
 impl InitialWorld {
+    // Only posted issues count. Re-running the plan here would consume
+    // ready stock before a stopped project has actually resumed.
+    pub(in crate::formal_bootstrap) fn printed_issue_lines(&self,id:&str,day:i64)->Vec<String> {
+        let mut lines=Vec::new();
+        let slot=i64::from(regional_review_slot(id));
+        let cycle=(day-1-slot).div_euclid(REVIEW_DAYS).max(0);
+        for (key,label) in [("office","办公"),("activity","组织活动")] {
+            let Some(state)=self.org_registry.allocation.policy(id,key).and_then(|p|p.printed) else {continue};
+            let mut detail=Vec::new();
+            if state.cycle==cycle && state.issued>0 {
+                detail.push(format!("本期已领 {}.{:02} 克",state.issued/100,state.issued%100));
+            }
+            if state.ready>0 {
+                detail.push(format!("待领 {}.{:02} 克",state.ready/100,state.ready%100));
+            }
+            if !detail.is_empty() {lines.push(format!("{label}预印纸  {}",detail.join("，")));}
+        }
+        lines
+    }
+
     pub(super) fn paper_pack(&self)->i64 {
         self.macro_economy.household_catalogue_rate("paper")
             .map_or(0,|r|(r.mass_kg as i64).saturating_mul(100))
