@@ -518,7 +518,33 @@ mod tests {
             let wages = w.factory_pay_history();
             assert!(wages.first().is_some_and(|line| line.contains("实做") && line.contains(
                 if pay.ordinary_due > pay.ordinary_paid { "欠薪" } else { "已结清" })));
+            use crate::formal_bootstrap::council::{Negotiation, Request};
+            use crate::org_core::Principal;
+            let id = crate::formal_bootstrap::market_party::OrgId::new(org.as_str())?;
+            w.support_faction(&id, Some(0))?;
+            let offer = w.council_agenda(&id).into_iter().map(|measure| Negotiation {
+                counterpart: Principal::Faction(0), faction: 0, request: Request::Sponsorship(measure),
+                days: 56, dues: 0, return_vote: None,
+            }).find(|terms| w.assess_council_offer(&id, terms).is_ok())
+                .ok_or_else(|| invalid("实做后未找到可询价的代提案"))?;
+            for counterpart in w.council_partners(&id, 0, &offer.request) {
+                let terms = Negotiation { counterpart, ..offer.clone() };
+                let quote = match w.assess_council_offer(&id, &terms) {
+                    Ok(q) => q,
+                    Err(e) if terms.counterpart == Principal::Faction(0) => return Err(e),
+                    Err(_) => continue,
+                };
+                assert_eq!(quote.support_limit, Some(day + 3));
+                assert_eq!(quote.credited_days, 3);
+                assert_eq!(quote.expires, day + 56);
+                assert_eq!(terms.support_credit(day + 2, quote.support_limit), 1);
+                assert_eq!(terms.support_credit(quote.expires, quote.support_limit), 0);
+                assert_eq!(quote.offered, w.assess_council_offer(&id, &Negotiation { days: 14, ..terms })?.offered);
+            }
+            assert!(!w.assess_council_offer(&id, &offer)?.accepted);
+            assert!(w.settle_council_offer(&id, offer.clone()).is_err());
             w.resign_factory(org)?;
+            assert!(w.assess_council_offer(&id, &offer).is_err());
             assert_eq!(w.factory_pay_history(), wages);
             assert_eq!(w.player_organization_role(org), None);
             assert_eq!(w.macro_economy.factory_worker_pay(&person, site, end), Some(pay));

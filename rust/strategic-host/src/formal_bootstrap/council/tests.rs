@@ -197,10 +197,14 @@ fn london_delegates_exchange_two_distinct_pledges_on_the_live_register() -> io::
     let theirs = Principal::Faction(0);
     let mut offer = Negotiation { faction: 1, counterpart: ours.clone(), return_vote: None,
         request: Request::Sponsorship(Measure::OpenFund), days: 90, dues: 0 };
+    let initial = w.assess_council_offer(&id, &offer)?;
+    assert_eq!((initial.support_limit, initial.credited_days), (None, 90));
     w.settle_council_offer(&id, offer.clone())?;
     w.advance_migrated_domains(7 * MINUTES_PER_DAY, &BTreeMap::new())?;
     offer.request = Request::Representation;
     offer.dues = 5;
+    let extension = w.assess_council_offer(&id, &offer)?;
+    assert_eq!((extension.credited_days, extension.expires), (90, initial.expires + 90));
     w.settle_council_offer(&id, offer)?;
     let row = w.meeting_body(&id)?;
     // Ask for backing on the distinct succession article most acceptable

@@ -6,6 +6,16 @@ const ELECTED_DAYS: i64 = 1461;
 const ROTATION_DAYS: i64 = 365;
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn regular_office_deadline(&self, row: &Org, office: &Office) -> Option<i64> {
+        if row.kind().is_government() { return None; }
+        let days = match self.succession_law(row) {
+            Succession::Election => ELECTED_DAYS,
+            Succession::Rotation => ROTATION_DAYS,
+            _ => return None,
+        };
+        Some(office.since_day.saturating_add(days))
+    }
+
     // A fresh appointment vote cannot consume the regular election date.
     // Only a decision already in force may defer the handover.
     pub(in crate::formal_bootstrap) fn appointment_before_election(&self, row: &Org, day: i64) -> bool {
@@ -186,12 +196,7 @@ impl InitialWorld {
         let id = row.id();
         if row.kind().is_government() && self.caretaker_for_regency(id).is_some() { return None; }
         let law = self.succession_law(row);
-        let elapsed = day.saturating_sub(office.since_day);
-        let term_due = !row.kind().is_government() && match law {
-            Succession::Election => elapsed >= ELECTED_DAYS,
-            Succession::Rotation => elapsed >= ROTATION_DAYS,
-            _ => false,
-        };
+        let term_due = self.regular_office_deadline(row, office).is_some_and(|deadline| day >= deadline);
         let lost = |p: &Option<Principal>| p.as_ref().is_some_and(|p| !self.office_eligible(row, p)
             || law == Succession::Designation
                 && matches!(p, Principal::Faction(slot) if row.factions()[*slot].control.get() == 0));

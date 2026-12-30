@@ -37,7 +37,9 @@ impl Sheet {
                     else if limited && m.project.is_some() && matches!(&m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })) {
                         "决议落实中".into()
                     } else if let Some(serial) = m.project { format!("项目 {serial} 履约中") }
-                    else { format!("{} 前启动", date(m.deadline)) };
+                    else if w.clock().current_day() < m.implementation_day() {
+                        format!("条款公布中，{} 生效", date(m.implementation_day()))
+                    } else { format!("等待启动条件，最迟 {} 当日启动", date(m.deadline)) };
                 self.note(format!("{}提出    ·    依{}权    ·    {date}", w.faction_name(id,m.sponsor), m.basis.label()));
             }
             if !any { self.note(if closed { "尚无结案记录。" } else { "当前无待处理议案，日常业务照常进行。" }); }
@@ -253,6 +255,10 @@ impl Sheet {
             if let Ok(assessment) = &quote {
                 self.fact("支持承诺", if offer.days == 0 { "本次不追加支持期限".into() }
                     else { format!("追加 {} 日    ·    {} 到期",offer.days, date(assessment.expires)) });
+                if let Some(limit) = assessment.support_limit.filter(|_| offer.days > 0) {
+                    self.note(format!("现资格至 {}，新增支持仅计价 {} 日。承诺不续籍，离籍停计，复籍仍受原约约束。",
+                        date(limit), assessment.credited_days));
+                }
             } else { self.note("追加支持期限"); }
             self.options([0,14,28,56,90].map(|days| {
                 let next = Negotiation { days, ..offer.clone() };
@@ -395,6 +401,10 @@ impl Sheet {
                     self.fact("向组织缴付",w.organization_currency(id.as_str()).amount(terms.dues));
                 }
                 if let Ok(q) = w.assess_council_offer(id,terms) {
+                    if let Some(limit) = q.support_limit.filter(|_| terms.days > 0) {
+                        self.note(format!("现资格至 {}，计价 {} 日。承诺至 {}，复籍仍须履约。",
+                            date(limit), q.credited_days, date(q.expires)));
+                    }
                     let action = if terms.dues > 0 { "登记承诺并即时入账" } else { "登记承诺，无现金支付" };
                     self.note(format!("对方估价 {:.1}，要求 {:.1}。成交后{action}。",q.offered,q.asked));
                 }

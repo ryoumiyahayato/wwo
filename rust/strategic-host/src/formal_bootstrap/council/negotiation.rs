@@ -25,6 +25,12 @@ pub struct Negotiation {
     pub dues: i64,
 }
 
+impl Negotiation {
+    pub(in crate::formal_bootstrap) fn support_credit(&self, start: i64, limit: Option<i64>) -> u16 {
+        limit.map_or(self.days, |end| end.saturating_sub(start).clamp(0, i64::from(self.days)) as u16)
+    }
+}
+
 pub struct Assessment {
     pub scale: Balance,
     pub accepted: bool,
@@ -32,10 +38,34 @@ pub struct Assessment {
     /// Includes the reservation weight used by the displayed balance.
     pub asked: f64,
     pub expires: i64,
+    pub support_limit: Option<i64>,
+    pub credited_days: u16,
     pub reasons: Vec<String>,
 }
 
 impl InitialWorld {
+    // A second, independent mandate survives the first expiry. Never assume
+    // re-election, future paid attendance or renewal of a temporary post.
+    fn support_limit(&self, row: &Org) -> Option<i64> {
+        let id = row.id();
+        let raw = id.as_str();
+        let person = self.player.as_str();
+        let shift = self.my_factory_employer().filter(|(org, _)| *org == raw)
+            .map(|(_, end)| end / crate::formal_clock::MINUTES_PER_DAY);
+        let office = if self.org_registry.office_held_by(id, person) {
+            Some(self.regular_office_deadline(row, self.org_registry.office(id)?)?)
+        } else { None };
+        let limit = shift.max(office)?;
+        if self.organization(raw).and_then(|org| self.registered_role_basis(org, person, false)).is_some()
+            || self.domiciled_elector(id, person) || self.serves_government(raw, person)
+            || self.service.serving_in(raw) == Some(person) || self.is_clandestine_member(raw, person)
+            || self.private_credit().banks.contains_key(raw) && self.bank_capital_votes(raw)
+                .is_some_and(|votes| votes.iter().any(|(p, _)| matches!(p, Principal::Person(s) if s == person))) {
+            return None;
+        }
+        Some(limit)
+    }
+
     pub fn council_partners(&self, id: &OrgId, slot: usize, request: &Request) -> Vec<Principal> {
         let Ok(row) = self.meeting_body(id) else { return vec![] };
         if row.factions().get(slot).is_none() || !self.council_member(id, &self.player) { return vec![]; }
@@ -163,6 +193,8 @@ impl InitialWorld {
             return Err(invalid("支持承诺未满，只能向原派系追加期限"));
         }
         let expires = start + i64::from(terms.days);
+        let support_limit = self.support_limit(row);
+        let credited_days = terms.support_credit(start, support_limit);
         if terms.days != 0 && (p.support != Some(slot) || expires > now + 365) {
             return Err(invalid("须支持该派，且累计承诺不能超过一年"));
         }
@@ -233,8 +265,8 @@ impl InitialWorld {
             }
             Ok(())
         };
-        put(Pan::Left, ChipKind::PowerPromissory, f64::from(terms.days) * 0.8,
-            format!("追加支持 {} 日", terms.days))?;
+        put(Pan::Left, ChipKind::PowerPromissory, f64::from(credited_days) * 0.8,
+            format!("新增可履约支持 {credited_days} 日"))?;
         if let (Some((n, voice)), Some(value)) = (&terms.return_vote, pledge) {
             put(Pan::Left, ChipKind::PowerPromissory, value,
                 format!("{}支持第 {n} 案", self.principal_name(id, voice)))?;
@@ -253,12 +285,14 @@ impl InitialWorld {
         for (_, pan, chip) in scale.chips() {
             values[pan.index()] += chip.weight;
         }
-        let accepted = scale.accepts_offer(Pan::Left, ChipSensitivity {
-            material: 100, power_promissory: 100, ideology_resonance: 100, leverage_threat: 100
-        }, AGREEMENT_MARGIN);
+        let accepted = (credited_days > 0 || terms.dues > 0 || pledge.is_some())
+            && scale.accepts_offer(Pan::Left, ChipSensitivity {
+                material: 100, power_promissory: 100, ideology_resonance: 100, leverage_threat: 100
+            }, AGREEMENT_MARGIN);
         scale.set_reduced_motion(true);
         reasons.push(format!("成交余量  {AGREEMENT_MARGIN:.1}"));
-        Ok(Assessment { scale, accepted, offered: values[0], asked: values[1] + AGREEMENT_MARGIN, expires, reasons })
+        Ok(Assessment { scale, accepted, offered: values[0], asked: values[1] + AGREEMENT_MARGIN,
+            expires, support_limit, credited_days, reasons })
     }
 
     /// One changed term at a time. Quoting a feasible counteroffer never

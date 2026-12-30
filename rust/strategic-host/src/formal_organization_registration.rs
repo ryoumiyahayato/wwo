@@ -911,6 +911,11 @@ impl InitialWorld {
     }
 
     pub(super) fn organization_role(&self, org: &Organization, person: &str) -> Option<OrganizationRole> {
+        self.registered_role_basis(org, person, true)
+    }
+
+    // A quote can count a standing membership behind an expiring mandate.
+    pub(super) fn registered_role_basis(&self, org: &Organization, person: &str, include_office_and_shift: bool) -> Option<OrganizationRole> {
         self.population.unit_for_person(person)?;
         if let Some(chapter) = self.civic_chapter(&org.id) {
             return chapter.role(person);
@@ -928,7 +933,7 @@ impl InitialWorld {
             return self.serves_government(&org.id, person).then_some(OrganizationRole::Officeholder);
         }
         if let Some(equity) = self.enterprises.equity.get(&org.id) {
-            if equity.manager == person && self.org_registry.reporting_row(&org.id)
+            if include_office_and_shift && equity.manager == person && self.org_registry.reporting_row(&org.id)
                 .is_some_and(|row| self.org_registry.office_held_by(row.id(), person)) {
                 return Some(OrganizationRole::Manager);
             }
@@ -974,7 +979,7 @@ impl InitialWorld {
             }
             return Some(OrganizationRole::Employee);
         }
-        if self.factory_employee(&org.id, person) { return Some(OrganizationRole::Employee); }
+        if include_office_and_shift && self.factory_employee(&org.id, person) { return Some(OrganizationRole::Employee); }
         self.organization_members.volunteers.get(&org.id)?.contains(person).then_some(OrganizationRole::Member)
     }
 
