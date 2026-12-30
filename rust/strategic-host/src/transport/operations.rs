@@ -1609,6 +1609,19 @@ impl Operations {
                 && (i < r.leg || i == r.leg && (r.status.aboard() || r.intercepted_at.is_some()))))
     }
 
+    pub(crate) fn active_bunker_tickets(&self) -> impl Iterator<Item=(u64, &Plan, Traffic)> {
+        self.state.reservations.iter().filter_map(move |(&id,r)| {
+            if r.plan.bunker_calls.is_empty() || r.stop_at_next || r.intercepted_at.is_some()
+                || !matches!(r.status, Status::Scheduled | Status::Moving) { return None; }
+            let next = r.leg + usize::from(r.status.aboard());
+            if r.plan.bunker_calls.range(next..).next().is_none() { return None; }
+            let blocked = self.network.blocked_for_trip(r.plan.naval_origin(), &r.plan.route.to);
+            r.plan.route.legs[next..].iter().all(|leg| !blocked.contains(&leg.segment_id)
+                && self.network.availability(&leg.segment_id).is_some_and(|a| a.open))
+                .then_some((id,&r.plan,r.traffic))
+        })
+    }
+
     pub(crate) fn booked_bunker_calls(&self, id: u64)
         -> impl Iterator<Item=(usize, &RouteLeg, &BunkerCall, i64, bool)> {
         self.state.reservations.get(&id).into_iter().flat_map(|r| r.plan.bunker_calls.iter().map(move |(&index,call)| {

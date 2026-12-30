@@ -216,11 +216,33 @@ fn p70_embargo_timeout_returns_once_and_releases_every_leg() {
         let cargo = crate::formal_macro::Cargo { origin: &origin, receiver: &receiver, commodity: SUGAR, units: 10.,
             centers: Some([from, to.into()]), stock_markets: Some([source.clone(), target.clone()]) };
         let (mode, invoice) = if direct { (SettlementMode::DirectAllocation, 0) } else { (SettlementMode::OpenMarket, 3000) };
+        assert!(w.funded_bunker_calls().is_empty(), "a quote cannot fund a bunker order");
         w.macro_economy.dispatch_cargo(cargo, plan, mode, invoice, &mut w.transport, &mut w.ledger, 0).unwrap();
         assert_eq!(balance(&w, &source).local, before[0].local - 10.);
+        let ledger = w.ledger.snapshot();
+        let ticket = w.macro_economy.shipments()[0].carriage.as_ref().unwrap().reservation;
+        let booked: Vec<_> = w.transport.booked_bunker_calls(ticket)
+            .map(|(_,_,call,at,loaded)| { assert!(!loaded); (at,call.center.as_str(),call.kg) }).collect();
+        assert_eq!(booked.is_empty(),direct);
+        assert_eq!(w.funded_bunker_calls().into_iter()
+            .map(|(at,call)|(at,call.center.as_str(),call.kg)).collect::<Vec<_>>(),booked);
+        let orders = BunkerOrders::funded(&w);
+        for &(_,center,_) in &booked {
+            let kg: i64 = booked.iter().filter(|row|row.1==center).map(|row|row.2).sum();
+            assert!((orders.target(center,"coal") * 1000. - kg as f64).abs() < 1e-6);
+            let mut covered = 0.;
+            for &(at,_,kg) in booked.iter().filter(|row|row.1==center) {
+                assert_eq!(orders.deadline(center,"coal",covered),Some(at-1));
+                covered += kg as f64 / 1000.;
+            }
+            assert_eq!(orders.deadline(center,"coal",covered),None);
+        }
+        assert!(w.ledger.snapshot() == ledger);
         restrict(&mut w, if direct { ZURICH } else { NEW_YORK }, to, TreatyKind::Embargo, false);
         assert!(w.macro_economy.shipments()[0].carriage.as_ref().unwrap().held);
+        assert!(w.funded_bunker_calls().is_empty());
         let mut w = resume(&b, &w);
+        assert!(w.funded_bunker_calls().is_empty());
         let c = w.macro_economy.shipments()[0].carriage.clone().unwrap();
         let id = c.reservation;
         assert_eq!(c.fare_centimes == 0, direct);

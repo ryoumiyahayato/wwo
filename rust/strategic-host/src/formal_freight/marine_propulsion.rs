@@ -33,7 +33,76 @@ pub(in crate::formal_bootstrap) fn pooled_quay_open(
     !quay.or(store).and_then(|id| administration.get(id)).is_some_and(|s| s.contested)
 }
 
+fn prepaid_passage(ledger: &Ledger, ticket: u64, plan: &Plan, at: i64,
+    traffic: crate::transport::operations::Traffic) -> bool {
+    let financed = |fare:String| ledger.payment(&fare)
+        .is_some_and(|p| p.amount == plan.fare_centimes() && p.minute <= at)
+        && ledger.payment_party(&fare, false).and_then(|owner| ledger.default_account(owner))
+            .is_some_and(|account| account.account_id == TRANSPORT_ACCOUNT);
+    if traffic == crate::transport::operations::Traffic::Trade {
+        financed(format!("carriage:{ticket}")) || financed(format!("bullion-fare:{ticket}"))
+    } else { financed(format!("transport:fare:{ticket}")) }
+}
+
 impl InitialWorld {
+    // Called after embargo holds and refunds. A warehouse may anticipate a
+    // funded call, but only the actual boarding can post a sale or consume fuel.
+    pub(in crate::formal_bootstrap) fn funded_bunker_calls(&self) -> Vec<(i64, &BunkerCall)> {
+        let now = self.clock.snapshot().total_minutes;
+        let mut calls = Vec::new();
+        for (ticket,plan,traffic) in self.transport.active_bunker_tickets() {
+            if !prepaid_passage(&self.ledger,ticket,plan,now,traffic)
+                || ["held-refund","transport:refund","bullion-refund"].iter()
+                    .any(|key| self.ledger.payment(&format!("{key}:{ticket}")).is_some()) { continue; }
+            let (carrier, fuel) = if plan.pooled_steam() { (TRANSPORT_ACCOUNT, "coal") } else {
+                let Some(account) = plan.route().carrier_account_id.as_deref() else { continue };
+                if !self.ledger.is_carrier_account(account) { continue; }
+                let Some(hull) = tech_pm::industrial::registered_shipyards()
+                    .filter_map(|k| self.enterprises.lines.get(&format!("firm:{k}")))
+                    .find(|line| line.plant.account() == account && line.plant.recipe == "freight_network"
+                        && tech_pm::industrial::site_allows(line.plant.registered_key(),"freight_network.marine_compound")
+                        && line.state.retrofit().is_none() && !self.enterprises.stopped.contains(&line.plant.firm()))
+                    .and_then(|line| tech_pm::catalog().method(line.state.current_id()).ok())
+                    .and_then(tech_pm::industrial::installed_hull) else { continue };
+                (account,hull.fuel())
+            };
+            for (index,leg,call,at,boarded) in self.transport.booked_bunker_calls(ticket) {
+                if boarded { continue; }
+                if at <= now || call.good != fuel || !(1..=1_000_000_000).contains(&call.kg)
+                    || self.ledger.payment(&format!("marine_bunker_call:{ticket}:{index}")).is_some() { break; }
+                if plan.pooled_steam() {
+                    if !pooled_quay_open(&self.transport,&self.administrative_opening,&self.administrative_state,&leg.from,call)
+                        || self.transport.bunker_shore(&leg.from)
+                            .and_then(|s| self.macro_economy.pooled_bunker_market(&self.transport,s))
+                            .is_none_or(|(u,c)| u != call.unit || c != call.center) { break; }
+                } else {
+                    let shore = self.liner_shore(&leg.from);
+                    if self.market_unit_at(shore) != Some(call.unit.as_str())
+                        || self.stock_center(&call.unit,shore) != call.center { break; }
+                }
+                let Some(node) = self.macro_economy.local.get(&call.center) else { break };
+                let Some(stock) = node.goods.get(fuel) else { break };
+                let ticks = stock.ask_ticks_at(stock.price_centimes);
+                let cost = crate::formal_household::demand::precise_expense(call.kg as u64,ticks as u64);
+                let cap = if plan.pooled_steam() { call.estimate } else { MAX_AMOUNT };
+                if cost == 0 || cost > cap.min(MAX_AMOUNT - node.receipts_due).max(0) as u64 { break; }
+                calls.push((at,ticket,index,carrier,cost as i64,call));
+            }
+        }
+        calls.sort_unstable_by_key(|&(at,ticket,index,..)| (at,ticket,index));
+        let mut budgets = BTreeMap::new();
+        let mut short = std::collections::BTreeSet::new();
+        calls.into_iter().filter_map(|(at,ticket,_,carrier,cost,call)| {
+            if short.contains(&ticket) { return None; }
+            let balance = budgets.entry(carrier).or_insert_with(|| self.ledger.registered_account_owner(carrier)
+                .and_then(|owner| self.ledger.default_account(owner))
+                .filter(|b| b.account_id == carrier).map_or(0,|b| b.available));
+            if *balance < cost { short.insert(ticket); return None; }
+            *balance -= cost;
+            Some((at,call))
+        }).collect()
+    }
+
     pub(in crate::formal_bootstrap) fn can_supply_bulk_quay(&self, port: &str, kg: i64) -> bool {
         let Some(shore) = self.transport.bunker_shore(port) else { return false };
         self.macro_economy.quote_pooled_call(&self.transport, shore, kg).is_ok_and(|call|
@@ -177,19 +246,11 @@ impl InitialWorld {
             // Only after berth/route checks. The pooled operator can draw only
             // this prepaid leg's fuel allowance; it cannot spend another bill's
             // principal, refund, canal due, or warehouse appropriation.
-            use crate::transport::operations::Traffic;
             let (carrier, cap) = if plan.pooled_steam() {
                 if !pooled_quay_open(transport, opening, administration, &plan.route().legs[index].from, call) {
                     return None;
                 }
-                let financed = |fare:String| ledger.payment(&fare)
-                    .is_some_and(|p| p.amount == plan.fare_centimes() && p.minute <= at)
-                    && ledger.payment_party(&fare, false).and_then(|owner| ledger.default_account(owner))
-                        .is_some_and(|account| account.account_id == TRANSPORT_ACCOUNT);
-                let financed = if traffic == Traffic::Trade {
-                    financed(format!("carriage:{ticket}")) || financed(format!("bullion-fare:{ticket}"))
-                } else { financed(format!("transport:fare:{ticket}")) };
-                if !financed { return None; }
+                if !prepaid_passage(ledger,ticket,plan,at,traffic) { return None; }
                 (TRANSPORT_ACCOUNT, call.estimate)
             } else { (plan.route().carrier_account_id.as_deref()?, MAX_AMOUNT) };
             let market = economy.markets().get(&call.unit)?.id.clone();
