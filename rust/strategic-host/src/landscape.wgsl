@@ -2652,11 +2652,12 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         // Settled soil is already in bedrock. On open mixed pixels the
         // second pass used to reach most of its strength at 9% urban
         // cover, even over a full field. Respect the remaining dry area
-        // and leave the surveyed fractions and parcel light untouched.
+        // and leave the surveyed fractions untouched.
         let contact=open_mix*smoothstep(0.,.19,open_cover+land.bare);
         let remainder=plain*land.urban*(1.-farm);
         floor_blend-=contact*max(0.,floor_blend-remainder);
         let damp_soil=smoothstep(.06,.78,.45*wet+.29*low_green+.41*hollow-.31*aspect);
+        let turn=clamp(1.32*sunward+.61*near_bend+.33*sweep_light,-.56,.56);
         let till_light=.65*drift+.44*sweep+.26*country+.61*sunward;
         let granules=select(.066*fine+.037*grit+.31*scan_light+low_light*(1.-farm),.037*fine,oil);
         floor_tone+=dry_floor*(vec3f(.089,.063,.033)*till_light
@@ -2681,7 +2682,6 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
             let soil_limit=remainder*(.68+.09*smoothstep(.32,.92,land.urban));
             floor_blend=mix(floor_blend,min(floor_blend,soil_limit),low_soil);
             let floor_share=low_soil*(1.-farm);
-            let turn=clamp(1.32*sunward+.61*near_bend+.33*sweep_light,-.56,.56);
             let seep=smoothstep(.12,.80,.42*wet+.46*damp_soil+.34*valley
                 +.21*low_green-.36*turn);
             let exposed=mix(ochre,pasture*blade,.44);
@@ -2692,6 +2692,19 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
             let shift=lay-floor_tone;
             let value=dot(shift,OIL_LUMA);
             floor_tone+=floor_share*(.69*shift-vec3f(.47*value));
+        }
+        // Only a dry mixed footprint where the historical field is still
+        // present can share a colour. Carry the slope light across the last
+        // furrow without carrying its pattern onto the built side.
+        let margin=open_mix*plain*(1.-smoothstep(62.5,122.,mpp))
+            *smoothstep(.001,.20,land.urban)*smoothstep(0.,.24,land.crop)
+            *smoothstep(0.,.34,farm)*(1.-smoothstep(0.,.09,land.bare));
+        if margin>0. {
+            let soil=mix(loam,olive,.22+.43*damp_soil)
+                +vec3f(.137,.119,.081)*turn+loam*granules;
+            material=mix(material,soil,.64*margin);
+            floor_tone=mix(floor_tone,soil,.78*margin);
+            field_light*=1.-.72*margin;
         }
     }
     let valley_snow=frost_tone+vec3f(.088,.073,.047)*sweep_light;
