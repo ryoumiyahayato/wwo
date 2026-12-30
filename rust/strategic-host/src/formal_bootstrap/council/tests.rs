@@ -574,7 +574,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     // Only troop bookings still present at a daily close can be identified
     // as reinforcements. A closed ticket alone cannot prove enlistment.
     let mut troop_tickets = BTreeMap::<u64, u64>::new();
-    let (mut booked, mut fares, mut refunded, mut refund_seats, mut other_closed) =
+    let (mut troop_paid_seats, mut troop_fares, mut troop_refunds, mut troop_refund_seats, mut troop_other_closed) =
         (0u64, 0i128, 0i128, 0u64, 0u64);
     let (mut watches,mut worked,mut no_pay,mut missing)=(0u64,0u64,0u64,0u64);
     let (mut same_day,mut later,mut accrued)=(0_i128,0_i128,0_i128);
@@ -835,18 +835,18 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let seats = u64::from(plan.load_units());
             if troop_tickets.remove(&ticket).is_none() {
                 if let Some(payment) = w.ledger.payment(&format!("transport:fare:{ticket}")) {
-                    booked += seats;
-                    fares += i128::from(payment.amount);
+                    troop_paid_seats += seats;
+                    troop_fares += i128::from(payment.amount);
                 }
             }
             current_tickets.insert(ticket, seats);
         }
         for (ticket, seats) in troop_tickets {
             if let Some(payment) = w.ledger.payment(&format!("transport:refund:{ticket}")) {
-                refunded += i128::from(payment.amount);
-                refund_seats += seats;
+                troop_refunds += i128::from(payment.amount);
+                troop_refund_seats += seats;
             } else {
-                other_closed += seats;
+                troop_other_closed += seats;
             }
         }
         troop_tickets = current_tickets;
@@ -1016,7 +1016,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                 let moving = troop_tickets.iter().filter_map(|(&ticket, &seats)|
                     w.transport.moving(ticket).then_some(seats)).sum::<u64>();
                 println!("day {day} army snapshot formations {formations} people {strength} marching {marching} under home command {commanded} stationary non-player with march authority {autonomous}");
-                println!("day {day} all-army troop tickets snapshot open seats {open_seats} moving {moving} cumulative observed paid seats {booked} fares {fares} seats on refunded tickets {refund_seats} refunds {refunded} closed without refund (join unknown) {other_closed}");
+                println!("day {day} all-army troop tickets snapshot open seats {open_seats} moving {moving} cumulative observed paid seats {troop_paid_seats} fares {troop_fares} seats on refunded tickets {troop_refund_seats} refunds {troop_refunds} closed without refund (join unknown) {troop_other_closed}");
                 let mut signed=0;
                 let mut detained=0;
                 let mut gross=0.;
