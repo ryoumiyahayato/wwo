@@ -992,12 +992,11 @@ impl Host {
             && !self.is_panel(self.cursor) && self.population_debug.is_none() && self.drag.is_none()
     }
 
-    // The new layout can move the research badge over a stationary pointer.
     // Labels and notices still allow the map to pan and zoom beneath them.
     fn military_hover_covered(cursor: [f64; 2], size: [u32; 2], notice: Option<formal_ui::MilitaryNotice>,
                               hits: &[Hit]) -> bool {
         notice.is_some_and(|n| n.contains(cursor, size)) || hits.iter().rev().any(|hit|
-            matches!(hit.action, Action::Select(Object::Place(_)) | Action::Hud(HudCommand::Page(HudPage::Technology)))
+            matches!(hit.action, Action::Select(Object::Place(_)))
                 && lobby::contains(hit.area, cursor))
     }
 

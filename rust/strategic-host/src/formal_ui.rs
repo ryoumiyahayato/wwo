@@ -857,19 +857,6 @@ pub(crate) fn volume_track([x,y,w,h]:[f32;4])->[f32;4] {
 fn diamond(m:&mut Mesh,[x,y]:[f32;2],r:f32,color:[u8;4]) {
     m.shape(&[[x-r,y],[x,y-r],[x+r,y],[x,y+r]],color);
 }
-// Thin glaze over the common atlas art. Keep the engraved highlights and
-// silhouettes, using the current finish on the face and a solid inset rim.
-fn instrument_finish(hover: bool) -> ([u8;4], [u8;4], [u8;4]) {
-    use crate::skin1900::{alpha,Style};
-    let p=palette();
-    let (face, rim)=match p.style {
-        Style::Staff => (alpha(p.accent,82),p.gold),
-        Style::Walnut => (alpha(p.raised,120),p.edge),
-        Style::Enamel => (alpha(p.accent,83),p.muted),
-    };
-    if hover { (alpha(p.accent,102),p.accent,p.ivory) }
-    else { (face,p.accent,rim) }
-}
 fn knob(m:&mut Mesh,[x,y]:[f32;2],r:f32,color:[u8;4]) {
     let points: [[f32;2];24]=std::array::from_fn(|i|{
         let (s,c)=(std::f32::consts::TAU*i as f32/24.).sin_cos();
@@ -972,15 +959,7 @@ impl Display<'_> {
         let metal=p.edge;
         let highlight=p.gold;
         let ivory=p.ivory;
-        self.skin.tinted_sprite(art,"clock",[w-radius,0.,radius,radius],p.ivory);
-        let active=self.hud.clock_drag.is_some() || (self.hud.menu==Menu::None
-            && clock_hit(self.cursor,self.size[0],self.session,self.hud.mechanical.angle));
-        let (wash,band,rim)=instrument_finish(active);
-        // The pivot is at the viewport corner. Leave the engraved ticks clear.
-        knob(clock,pivot,radius*0.80,wash);
-        let quarter=std::f32::consts::FRAC_PI_2;
-        arc(clock,pivot,radius-3.,quarter,quarter*2.,if active {4.} else {3.},band);
-        arc(clock,pivot,radius-1.,quarter,quarter*2.,1.2,rim);
+        self.skin.sprite(art,"clock",[w-radius,0.,radius,radius]);
         let radial=|angle:f32,r:f32,t:f32|{
             let (dy,dx)=angle.to_radians().sin_cos();
             [w+dx*r-dy*t,dy*r+dx*t]
@@ -1073,7 +1052,6 @@ impl Display<'_> {
             skin1900::panel(panels,[x,y,width,34.]);
             visual.text(text,hint,0,[x+14.,y+6.],width-28.,palette().ivory);
         }
-        let [left,top,width,_]=self.history_rect();
         if observer {
             let title = visual.choose("观察者 · 只读", "Observer · Read only");
             let subtitle = visual.choose("世界运行总控台  ·  F6 / F7", "World dashboard  ·  F6 / F7");
@@ -1083,30 +1061,14 @@ impl Display<'_> {
             if self.population_debug { hits.push(Hit {area: [x,14.,width,54.], action: Action::DeskSurface}); }
             visual.text(text,title,0,[x+13.,20.],width-24.,palette().ivory);
             visual.text(text,subtitle,0,[x+13.,42.],width-24.,palette().muted);
-        } else if s.is_some() && self.hud.menu == Menu::None && self.hud.page == Page::Map
-            && !self.population_debug && !self.hud.market_map {
-            let label = visual.choose("科技研发", "Research");
-            let span = (visual.width(label, 0) + 24.).min(width);
-            let badge = [left + (width-span)*0.5, top-5., span, 29.];
-            let hover = crate::lobby::contains(badge, self.cursor);
-            Self::hit(hits,badge,Command::Page(Page::Technology));
-            skin1900::button_state(panels, badge, false, true, hover);
-            visual.tab_label(text, label, badge, if hover { palette().ivory } else { palette().gold });
         }
         self.draw_player_mirror(art,clock,hits);
         if !observer && self.page_rect().is_none_or(|[_,y,_,height]| y+height<h-168. || self.hud.page!=Page::Market) {
           for (i,(key,label,_)) in portrait_actions(self.native_session).into_iter().enumerate() {
             let [cx,cy]=portrait_action_center(i,h);
             let hover=portrait_action_hit(i,h,self.cursor);
-            let (wash,band,rim)=instrument_finish(hover);
-            knob(panels,[cx,cy],21.,rim);
-            knob(panels,[cx,cy],20.,band);
-            let tint=if hover {[255;4]} else {palette().ivory};
+            let tint=if hover {[225,225,225,255]} else {[255;4]};
             visual.tinted_sprite(art,key,portrait_action_sprite(i,h),tint);
-            knob(clock,[cx,cy],15.,wash);
-            if hover {
-                arc(clock,[cx,cy],19.,0.,std::f32::consts::TAU,1.7,rim);
-            }
             Self::hit(hits,[cx-19.,cy-20.,38.,40.],Command::PortraitAction(i));
             if hover {
                 let label = match label {
@@ -1134,14 +1096,8 @@ impl Display<'_> {
         if !observer && !matches!(self.hud.menu,Menu::System|Menu::Settings|Menu::Save|Menu::Load|Menu::Overwrite(_)|Menu::Departure){
             let handle=[w-36.,center-61.,36.,122.];
             let hover=self.hud.menu==Menu::None && crate::lobby::contains(handle,self.cursor);
-            let (wash,band,rim)=instrument_finish(hover);
-            panels.shape(&[[w,center-61.],[w,center+61.],[w-32.,center+41.],[w-36.,center],
-                [w-32.,center-41.]],band);
-            visual.tinted_sprite(art,"messages",handle,if hover {[255;4]} else {palette().ivory});
-            clock.shape(&[[w-7.,center-44.],[w-7.,center+44.],[w-28.,center+32.],
-                [w-28.,center-32.]],wash);
-            clock.rect(w-5.,center-47.,3.,94.,band);
-            clock.rect(w-2.,center-47.,if hover {2.} else {1.},94.,rim);
+            let tint=if hover {[225,225,225,255]} else {[255;4]};
+            visual.tinted_sprite(art,"messages",handle,tint);
             Self::hit(hits,handle,Command::Messages);
         }
         let target=self.camera.mpp*crate::camera::SCALE_TARGET_PIXELS;
@@ -1333,10 +1289,7 @@ impl Display<'_> {
         if let Some(saved)=self.saved_battle_feedback {lines.push((saved,p.ivory));}
         if lines.is_empty() {return None;}
         let [w,h]=self.size.map(|n|n as f32);
-        let [margin,history_top,history_width,_]=self.history_rect();
-        let research=self.session.is_some_and(|s|!s.observer) && !self.hud.market_map;
-        // Leave two pixels below the research badge.
-        let under_badge=history_top-5.+29.+2.;
+        let margin=self.history_rect()[0];
         let right=if self.hud.day_closing {self.close_badge()[0]-6.}else{w-clock_radius(w)-24.};
         // Size the plaque to the longer of the selection and command rows.
         // Keep the remaining strip available when a floating panel crowds it.
@@ -1356,17 +1309,10 @@ impl Display<'_> {
                 (visual.width(lines[0].0,0)+visual.width(lines[1].0,0)+46.).min(available)
             } else {width};
             let compact=[((w-compact_width)*0.5).max(margin).min(right-compact_width),59.,compact_width,32.];
-            let tight_width=width.min(history_width);
-            let tight=[left.min(margin+history_width-tight_width),under_badge,tight_width,42.];
             if lines.len()==2 && lines[1].0.starts_with("J  ") && free(compact)
                 && (visual.width(lines[0].0,0)+visual.width(lines[1].0,0))*0.82+44.<=compact_width {
                 inline=true;
                 area=compact;
-            } else if research && lines.len()==2 && lines[1].0.starts_with(visual.military_keys())
-                && free(tight) {
-                area=tight;
-                step=19.;
-                inset=1.;
             } else {
                 let mut choices=Vec::new();
                 for &[x,y,b,a] in &occupied {
@@ -1374,8 +1320,7 @@ impl Display<'_> {
                     choices.extend([[start,59.,(right-start).min(width),area[3]],[margin,59.,(x-margin-6.).min(width),area[3]],
                         [left,y+a+6.,width,area[3]],[left,y-area[3]-6.,width,area[3]]]);
                 }
-                let min_top=if research {under_badge} else {2.};
-                if let Some(best)=choices.into_iter().filter(|r|r[2]>=width.min(240.) && r[1]>=min_top && r[1]+r[3]<=h-90. && free(*r))
+                if let Some(best)=choices.into_iter().filter(|r|r[2]>=width.min(240.) && r[1]>=2. && r[1]+r[3]<=h-90. && free(*r))
                     .min_by_key(|r|((r[1]-59.).abs()*3.+(width-r[2]).max(0.)
                         +if r[1]<59.{3000.}else{0.}) as i32) {area=best;}
             }
