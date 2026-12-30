@@ -72,6 +72,19 @@ enum Decision {
     Vote(u64, Principal, Ballot),
 }
 
+impl Decision {
+    fn personal_work_title(&self) -> Option<&'static str> {
+        match self {
+            Self::ApplyDock(..) => Some("报名卸货班"),
+            Self::CancelDock(_) => Some("撤回卸货报名"),
+            Self::ApplyFactory(..) => Some("报名工厂班"),
+            Self::CancelFactory(..) => Some("撤回工厂报名"),
+            Self::LeaveFactory(_) => Some("工厂离职"),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone)]
 enum Choice {
     Draft(AssociationForm, i64),
@@ -264,10 +277,21 @@ impl State {
         } else if let Some(id) = id {
             match w.organization_registry().get(&id) {
                 Ok(org) if w.convened(org) && (w.council_access(&id) > 0 || w.has_capital_mandate(&id)) => {
-                    sheet.title = w.council_name(&id);
-                    sheet.identity = format!("{}  ·  {}  ·  {}",
-                        org.kind().label(), w.council_role(&id), date(today));
                     let page = self.trail.last().map(|v| v.0.clone()).unwrap_or(Page::Main(self.tab));
+                    let work = match &page {
+                        Page::FactoryWork => Some("工厂上工与薪资"),
+                        Page::Confirm(action) => action.personal_work_title(),
+                        _ => None,
+                    };
+                    if let Some(title) = work {
+                        sheet.title = title.into();
+                        sheet.identity = format!("个人事务  ·  {}", date(today));
+                        for row in &mut sheet.visible { row.2 = false; }
+                    } else {
+                        sheet.title = w.council_name(&id);
+                        sheet.identity = format!("{}  ·  {}  ·  {}",
+                            org.kind().label(), w.council_role(&id), date(today));
+                    }
                     sheet.populate(w, &id, org, page);
                 }
                 _ => {

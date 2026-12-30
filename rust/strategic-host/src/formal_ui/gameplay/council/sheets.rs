@@ -432,7 +432,7 @@ impl Sheet {
                 } else if elapsed >= 7 || w.organization_control_bps(id.as_str(), actor) >= 2000 {
                     self.talk_button("协商代表权", slot, Request::Representation);
                 } else {
-                    self.note(format!("再入派 {} 日或组织影响力达 20% 后可协商代表权。", 7 - elapsed));
+                    self.note(format!("还需 {} 日派龄，或组织影响力达 20%，即可协商代表权。", 7 - elapsed));
                 }
                 self.options([("提议事项".into(), detail(Page::CharterList), false),
                     ("退出派系".into(), Some(Choice::Affiliate(None)), false)]);

@@ -308,9 +308,13 @@ impl Sheet {
     }
 
     pub(super) fn confirmation(&mut self, w: &InitialWorld, id: &OrgId, action: Decision) {
-        self.section("核对授权和事项");
+        let personal = action.personal_work_title().is_some();
+        self.section(if personal { "核对本人工作安排" } else { "核对授权和事项" });
         self.fact("办理人物", w.principal_name(id, &Principal::Person(w.player().id.clone())));
-        self.fact("所在组织", w.council_name(id));
+        if !personal { self.fact("办理组织", w.council_name(id)); }
+        if matches!(&action, Decision::ApplyDock(..) | Decision::CancelDock(_)) {
+            self.fact("卸货雇主", w.council_name(id));
+        }
         match &action {
             Decision::Leave => self.text("退出本会并解除相应派系授权。"),
             Decision::Partnership(amount) => self.text(format!("个人向企业实缴 {}，按当前合伙条件登记。",
@@ -335,10 +339,21 @@ impl Sheet {
                     date(*start/1440), *start%1440/60));
                 self.note(w.factory_pay_reference(site, operator));
             }
-            Decision::CancelFactory(_, start) => {
+            Decision::CancelFactory(site, start) => {
+                let Some((_, name, operator, _)) = w.my_factory_booking()
+                    .filter(|(s, _, _, t)| *s == site.as_str() && t == start) else {
+                    self.note("报名记录已变，请返回重选。");
+                    return;
+                };
+                if name != site.as_str() { self.fact("工厂", name); }
+                if let Ok(key) = OrgId::new(operator) { self.fact("雇主", w.council_name(&key)); }
                 self.text(format!("撤回 {} {} 时的工厂报名，本班不再计薪。", date(*start/1440), *start%1440/60));
             }
             Decision::LeaveFactory(operator) => {
+                if !w.my_factory_employer().is_some_and(|(current, _)| current == operator.as_str()) {
+                    self.note("在职记录已变，请返回重选。");
+                    return;
+                }
                 if let Ok(key) = OrgId::new(operator) { self.fact("离开雇主", w.council_name(&key)); }
                 self.text("立即终止工厂职工资格。若无其他成员身份，原派系支持、成员资格及相关授权一并失效。已挣工资与未清债权保留。");
             }

@@ -142,6 +142,15 @@ impl InitialWorld {
     }
 
     // Returned only on explicit opening of the local hiring page.
+    // Directory locality follows physical access and the current operator,
+    // independent of today's shift, vacancies and the visitor's employment.
+    pub(in crate::formal_bootstrap) fn local_factory_employers(&self) -> BTreeSet<String> {
+        let Some(district) = self.shift_district(&self.player) else { return BTreeSet::new() };
+        self.industrial_plants().filter(|(plant, _)| self.shift_reachable(district, plant))
+            .filter_map(|(plant, _)| self.industrial_shift_principal(plant).map(|(operator, _)| operator))
+            .collect()
+    }
+
     pub fn local_factory_shifts(&self) -> Vec<(String, String, String, i64, usize, Option<String>)> {
         let mut rows = Vec::new();
         let Some(district) = self.shift_district(&self.player) else { return rows };
@@ -442,9 +451,17 @@ mod tests {
             let kassel = w.shift_plant("site:henschel").unwrap();
             assert!(w.in_factory_pool(&w.player, kassel));
             assert!(!w.shift_reachable(berlin, kassel), "同一普鲁士人口池不能跨区到卡塞尔上工");
+            use crate::formal_bootstrap::council::Directory;
+            let here = w.council_directory(Directory::Here);
+            let employers = w.local_factory_employers();
+            assert!(!employers.contains(&w.industrial_shift_principal(kassel).unwrap().0));
             for site in ["site:siemens_halske", "site:borsig"] {
                 let plant = w.shift_plant(site).unwrap();
                 assert!(w.shift_reachable(berlin, plant), "{site} 厂区须与柏林开局区相符");
+                let operator = w.industrial_shift_principal(plant).unwrap().0;
+                assert!(employers.contains(&operator));
+                assert_eq!(here.iter().filter(|id| id.as_str() == operator.as_str()).count(), 1);
+                assert!(w.player_organization_role(&operator).is_none());
             }
         }
         let person = w.player.clone();
@@ -476,6 +493,8 @@ mod tests {
             }
             attempted.insert(site.clone());
             assert_eq!(w.my_factory_booking(), Some((site.as_str(), name.as_str(), org.as_str(), *start)));
+            assert!(w.council_directory(crate::formal_bootstrap::council::Directory::Here)
+                .iter().any(|id| id.as_str() == org.as_str()));
             assert_eq!(w.player_organization_role(org), None);
             assert!(!w.org_can_operate(org, &person));
             let end = day * MINUTES_PER_DAY;

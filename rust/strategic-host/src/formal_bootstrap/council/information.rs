@@ -116,6 +116,7 @@ impl InitialWorld {
     pub fn council_directory(&self, filter: Directory) -> Vec<OrgId> {
         let mut list = Vec::new();
         let local = self.player_current_place();
+        let employers = (filter == Directory::Here).then(|| self.local_factory_employers());
         let jurisdiction = local.and_then(|p| self.administrative_opening.places.get(p))
             .and_then(|k| self.administration().get(*k)).and_then(|s| s.controlling_government_org_id.as_deref());
         let fiscal = local.and_then(|p| self.administrative_opening.places.get(p))
@@ -126,6 +127,7 @@ impl InitialWorld {
             let take = match filter {
                 Directory::Mine => self.council_member(id, &self.player) || self.has_capital_mandate(id),
                 Directory::Here => self.organization(raw).is_some_and(|o| self.organization_is_local(o))
+                    || employers.as_ref().is_some_and(|ids| ids.contains(raw))
                     || jurisdiction == Some(raw) || fiscal == Some(raw)
                     || (r.kind() == Kind::MilitaryUnit && self.army_at_player_station(raw)),
                 Directory::Public => r.kind().is_government() || matches!(r.kind(), Kind::Department | Kind::TaxOffice),
@@ -401,7 +403,24 @@ impl InitialWorld {
         }
         if let Some(org) = self.organization(raw) {
             if org.site.is_some() {
-                lines.push(format!("登记地点  {}", self.place_name(&org.place)));
+                // An opening factory records a district, not a street address.
+                // The operating site's name is a separate asset record.
+                if let Some(plant) = org.firm.as_deref().and_then(|firm| self.funded_site_base(firm))
+                    .filter(|plant| plant.district == org.place) {
+                    let district = ["admin1", "admin2"].into_iter()
+                        .find_map(|kind| crate::display_names::entity_ref(kind, &org.place, false))
+                        .filter(|s| !crate::display_names::is_placeholder(s));
+                    let authority = self.administration().get(plant.district_id)
+                        .and_then(|s| s.controlling_government_org_id.as_deref())
+                        .and_then(|raw| OrgId::new(raw).ok()).map(|gov| self.council_name(&gov));
+                    let mut registration = district.map_or_else(|| "仅登记政区".to_owned(), |d| format!("登记政区  {d}"));
+                    if let Some(gov) = authority { registration.push_str(&format!("  ·  现辖 {gov}")); }
+                    lines.push(format!("{registration}  ·  未载具体地址"));
+                } else {
+                    let place = self.place_name(&org.place);
+                    lines.push(if crate::display_names::is_placeholder(place) { "登记地点未载明".into() }
+                        else { format!("登记地点  {place}") });
+                }
             }
             if let Some(firm) = org.firm.as_deref() {
                 if row.kind() == Kind::Enterprise && operating {
