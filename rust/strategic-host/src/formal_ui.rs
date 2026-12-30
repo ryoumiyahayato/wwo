@@ -1865,6 +1865,9 @@ impl Display<'_> {
         }
         if !view.work_feedback.is_empty() {
             self.skin.text(t,&view.work_feedback,0,[x+20.,y+48.],w-40.,palette().ivory);
+        } else if council && view.confirmation.is_none() && view.drawer=="work" {
+            self.skin.text(t,say("当地卸货班可在「组织议事 → 概况」查询和报名。",
+                "Local unloading shifts: Councils → Overview."),0,[x+20.,y+48.],w-40.,palette().muted);
         }
         let work_title=if view.work_title.is_empty(){say("工作与经营","Work and business")}
             else{say(view.work_title.as_str(),"Livelihood, work and travel")};

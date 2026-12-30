@@ -371,7 +371,7 @@ impl InitialWorld {
         }).collect()
     }
 
-    fn consignment_party(&self, org: &Organization) -> Option<MarketFirm> {
+    pub(in crate::formal_bootstrap) fn consignment_party(&self, org: &Organization) -> Option<MarketFirm> {
         if !org.is_merchant() { return None; }
         self.merchant_operator(org)?;
         let party = self.market_firm(&self.market_org_id(&org.id).ok()?).ok()?;

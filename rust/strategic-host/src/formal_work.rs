@@ -64,6 +64,10 @@ struct LaborResponse { actor: String, arrears_days: i64 }
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct WorkState {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) dock: BTreeMap<String, DockBooking>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) last_dock: Option<(String, DockBooking, bool)>,
     contracts: BTreeMap<String, String>,
     bookings: BTreeMap<String, i64>,
     #[serde(default)]
@@ -72,7 +76,25 @@ pub(crate) struct WorkState {
     referrals: BTreeMap<String, BTreeMap<String, i64>>,
 }
 
+#[derive(Clone, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DockBooking {
+    // Zero is a revocable application. Positive ranks are assigned at 23:00.
+    pub(crate) rank: u32,
+    pub(crate) day: i64,
+    pub(crate) shop: String,
+    pub(crate) center: String,
+}
+
 impl WorkOpening {
+    pub(crate) fn dock_job(&self, id: &str) -> Option<Job> {
+        let mut job = self.entry_job(id.strip_prefix("dock:")?)?.clone();
+        if !self.managers.contains_key(&format!("manager:{}", job.employer)) || job.wage_delay != 1 { return None; }
+        job.id = id.to_owned();
+        job.hours = 1;
+        job.label = Some("短驳卸货".into());
+        Some(job)
+    }
     pub(crate) fn load(resolve: impl Fn(&str, &str) -> Option<String>) -> io::Result<Self> {
         let regions: &[(&str, &str, &[u8])] = &[
             ("country_fra", "place:paris", include_bytes!("../../../data/formal/paris_employment_opening_r1.json")),
@@ -299,8 +321,11 @@ impl WorkState {
     }
 
     pub(crate) fn booking(&self, actor: &str) -> Option<i64> {
-        self.bookings.get(actor).copied()
+        self.contract_booking(actor).or_else(|| self.dock.get(actor)
+            .map(|b| b.day.saturating_mul(MINUTES_PER_DAY).saturating_sub(MINUTES_PER_HOUR)))
     }
+
+    pub(crate) fn contract_booking(&self, actor: &str) -> Option<i64> { self.bookings.get(actor).copied() }
 
     pub(crate) fn vacancies(&self, job: &Job) -> usize {
         job.positions.saturating_sub(self.contracts.values().filter(|id| **id == job.id).count())
@@ -391,6 +416,7 @@ impl WorkState {
     }
 
     pub(crate) fn remove_actor(&mut self, actor: &str) {
+        self.dock.remove(actor);
         self.bookings.remove(actor);
         self.contracts.remove(actor);
     }
@@ -403,7 +429,7 @@ impl WorkState {
         self.referrals.remove(actor);
     }
 
-    pub(crate) fn complete(&mut self) { self.bookings.clear(); }
+    pub(crate) fn complete(&mut self) { self.bookings.clear(); self.dock.clear(); }
 
     pub(crate) fn diagnostics<'a>(&self, opening: &WorkOpening, clock: GameClock,
         present_place: impl Fn(&str) -> Option<&'a str>, alive: impl Fn(&str) -> bool) -> Vec<Diagnostic> {

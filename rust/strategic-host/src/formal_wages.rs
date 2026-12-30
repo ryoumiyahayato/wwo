@@ -67,12 +67,35 @@ impl WageClaims {
     pub(crate) fn record_shift(
         &mut self, worker: &str, job: &crate::formal_work::Job, day: i64, ledger: &Ledger,
     ) -> io::Result<()> {
+        if day <= self.through.current_day() || job.id.starts_with("dock:") {
+            return Err(invalid("completed work was already recorded"));
+        }
+        self.post_shift(worker, job, day, ledger)
+    }
+
+    // Dock completion is measured after the day's regular wage run. Its
+    // contract falls due on a later day, never reopen a closed payroll.
+    pub(crate) fn record_dock_shift(&mut self, worker: &str, job: &crate::formal_work::Job,
+        day: i64, ledger: &Ledger) -> io::Result<()> {
+        let prefix = format!("work:{day}:{worker}:");
+        if day != self.through.current_day() || !job.id.starts_with("dock:") || job.wage_delay < 1
+            || [&self.claims, &self.evidence].iter().any(|rows| rows.range(prefix.clone()..)
+                .take_while(|(id, _)| id.starts_with(&prefix)).any(|(_, c)| c.worker == worker)) {
+            return Err(invalid("invalid or duplicate unloading shift"));
+        }
+        self.post_shift(worker, job, day, ledger)
+    }
+
+    pub(crate) fn dock_pay(&self, worker: &str, job: &str, day: i64) -> Option<(i64, i64, i64)> {
+        let id = format!("work:{day}:{worker}:{job}");
+        self.claims.get(&id).or_else(|| self.evidence.get(&id))
+            .map(|c| (c.due_day, c.paid, c.remaining()))
+    }
+
+    fn post_shift(&mut self, worker: &str, job: &crate::formal_work::Job, day: i64, ledger: &Ledger) -> io::Result<()> {
         let id = format!("work:{day}:{worker}:{}", job.id);
         let from = ledger.default_account(&job.employer).ok_or_else(|| invalid("missing wage payer"))?;
         let to = ledger.default_account(worker).ok_or_else(|| invalid("missing wage recipient"))?;
-        if day <= self.through.current_day() {
-            return Err(invalid("completed work was already recorded"));
-        }
         if self.evidence.contains_key(&id) { return Ok(()); }
         let claims = if job.hours * job.wage_per_hour == 0 { &mut self.evidence } else { &mut self.claims };
         claims.entry(id).or_insert_with(|| Claim {
@@ -226,7 +249,8 @@ impl WageClaims {
         let closed = self.evidence.range(prefix.clone()..).take_while(|(id, _)| id.starts_with(&prefix));
         let mut work: Vec<_> = active.chain(closed)
             // Management hours cannot fulfill a customer counter order.
-            .filter(|(_, claim)| claim.employer == firm && claim.work_day == day && !claim.job.starts_with("manager:"))
+            .filter(|(_, claim)| claim.employer == firm && claim.work_day == day
+                && !claim.job.starts_with("manager:") && !claim.job.starts_with("dock:"))
             .map(|(id, claim)| CompletedFirmWork {
                 work_id: id,
                 worker: &claim.worker,
@@ -277,7 +301,8 @@ impl WageClaims {
                 if terms.id != claim.job { return Err(invalid("noncanonical military work")); }
                 military_job = Some(terms);
             }
-            let job = military_job.as_ref().or_else(|| opening.find(&claim.worker, &claim.job))
+            let dock = opening.dock_job(&claim.job).filter(|_| named_actor(&claim.worker));
+            let job = military_job.as_ref().or(dock.as_ref()).or_else(|| opening.find(&claim.worker, &claim.job))
                 .or_else(|| opening.entry_job(&claim.job).or_else(|| opening.manager_job(&claim.job))
                     .filter(|_| named_actor(&claim.worker)))
                 .ok_or_else(|| invalid("unknown work terms"))?;

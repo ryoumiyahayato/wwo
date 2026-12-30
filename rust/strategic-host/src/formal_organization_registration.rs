@@ -420,6 +420,11 @@ impl InitialWorld {
     }
 
     pub(crate) fn appointed_officers(&self) -> impl Iterator<Item = &str> {
+        self.appointed_organization_officers().map(|(_, p)| p)
+            .chain(self.named_people().filter(|person| self.regime_office_for(person).is_some()))
+    }
+
+    pub(in crate::formal_bootstrap) fn appointed_organization_officers(&self) -> impl Iterator<Item = (&str, &str)> {
         self.organization_members.appointments.iter().filter_map(|id| {
             let org = self.organization(id)?;
             if org.kind == OrganizationKind::Government && self.regime_government(id).is_some() { return None; }
@@ -427,12 +432,12 @@ impl InitialWorld {
             let person = if self.org_registry.office_registered(&key) {
                 self.org_registry.office_person(&key)?
             } else { org.principal()? };
-            self.population.unit_for_person(person).map(|_| person)
+            self.population.unit_for_person(person).map(|_| (id.as_str(), person))
         }).chain(self.org_registry.offices.0.iter().filter_map(|(id, office)| {
             if self.organization_members.appointments.contains(id.as_str()) { return None; }
             let crate::org_core::Principal::Person(p) = office.effective()? else { return None };
-            self.population.unit_for_person(p).map(|_| p.as_str())
-        })).chain(self.named_people().filter(|person| self.regime_office_for(person).is_some()))
+            self.population.unit_for_person(p).map(|_| (id.as_str(), p.as_str()))
+        }))
     }
 
     pub(crate) fn referral_members(&self) -> impl Iterator<Item = &str> {
@@ -454,7 +459,8 @@ impl InitialWorld {
             self.org_registry.office_person(&key)?
         } else { self.appointed_coordinator(id)? };
         (self.current_place(person) == Some(&org.place) && self.eligible_for_civil_work(person)
-            && self.work.booking(person).is_none()).then_some(person)
+            && self.work.contract_booking(person).is_none()
+            && self.work.dock.get(person).is_none_or(|b| b.rank == 0)).then_some(person)
     }
 
     pub(crate) fn initialize_organization_members(&mut self) -> io::Result<()> {

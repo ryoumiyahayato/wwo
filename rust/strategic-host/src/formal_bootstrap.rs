@@ -797,7 +797,7 @@ impl InitialWorld {
 
     pub fn employment(&self) -> Option<(&Job, bool, &str)> {
         let job = self.work.contract(&self.work_opening, &self.player)?;
-        Some((job, self.work.booking(&self.player).is_some(), self.work_opening.organization(&job.employer)?))
+        Some((job, self.work.contract_booking(&self.player).is_some(), self.work_opening.organization(&job.employer)?))
     }
 
     pub fn player_service(&self) -> Option<&ServiceTarget> { self.service.named_target(&self.player) }

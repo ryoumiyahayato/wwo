@@ -10,6 +10,7 @@ pub(crate) struct OrganizationDirectory {
     pub(in crate::formal_bootstrap) core_goods: BTreeMap<String, usize>,
     opening_ids: BTreeSet<String>,
     candidates: BTreeMap<String, Vec<String>>,
+    pub(in crate::formal_bootstrap) merchants_by_station: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -65,6 +66,7 @@ impl OrganizationDirectory {
         let mut directory = Self {
             core_goods: BTreeMap::new(), rows: BTreeMap::new(), governments: territory::OpeningGovernments::load(world)?,
             office_seats: BTreeMap::new(), civic: BTreeMap::new(), opening_ids: BTreeSet::new(), candidates: BTreeMap::new(),
+            merchants_by_station: BTreeMap::new(),
         };
         let mut existing = BTreeSet::new();
         for firm in &paris.firms {
@@ -236,6 +238,16 @@ impl OrganizationDirectory {
             })?;
             directory.opening_ids.insert(civic.id.clone());
             directory.civic.insert(civic.id.clone(), civic);
+        }
+        // Keep the carrier precedence of organizations(): opening rows,
+        // then visited places in key order. Registration and business status
+        // remain live checks; no operational entitlement is cached here.
+        for id in directory.opening_ids.iter().chain(directory.candidates.values().flatten()) {
+            let org = &directory.rows[id];
+            if !org.is_merchant() { continue; }
+            if let Some(station) = network.routing_node(&org.place) {
+                directory.merchants_by_station.entry(station.to_owned()).or_default().push(id.clone());
+            }
         }
         Ok(directory)
     }

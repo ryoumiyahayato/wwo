@@ -37,7 +37,7 @@ impl Sheet {
             Page::Main(Tab::Summary | Tab::Charter) => 1,
             Page::Main(Tab::Factions | Tab::Hierarchy | Tab::Assets) => 50,
             Page::Main(Tab::Motions) | Page::Motion(_) | Page::Weights(_) | Page::Item(_) => 75,
-            Page::Confirm(Decision::Partnership(_)) => 1,
+            Page::Confirm(Decision::Partnership(_) | Decision::ApplyDock(..) | Decision::CancelDock(_)) => 1,
             _ => 75,
         };
         let capital = access < 75 && w.has_capital_mandate(id);
@@ -112,6 +112,25 @@ impl Sheet {
                 ("查看议程".into(), tab(Tab::Motions), false)]);
         } else {
             self.note("当前为公开阅览。任职、入会和出资条件由组织分别确定。");
+        }
+        if let Some(offer) = w.dock_work_offer(raw) {
+            self.section("到站卸货班");
+            self.fact("上工", format!("{} 23:00 至午夜", date(offer.day - 1)));
+            self.fact("可招工时", format!("共 {} 小时，每人 1 小时", offer.hours));
+            self.fact("时薪", w.organization_currency(raw).amount(offer.wage));
+            self.fact("工资到期", date(offer.day + 1));
+            if !offer.status.is_empty() { self.text(offer.status); }
+            if offer.can_cancel {
+                self.confirm("撤回卸货报名", Decision::CancelDock(offer.day));
+            } else if let Some(reason) = offer.reason {
+                self.note(reason);
+            } else {
+                self.confirm("报名卸货班", Decision::ApplyDock(offer.day, offer.wage));
+            }
+        }
+        if let Some(shop) = w.local_dock_work().filter(|shop| shop != raw)
+            .and_then(|shop| OrgId::new(shop.as_str()).ok()).filter(|shop| w.council_access(shop) > 0) {
+            self.button(format!("当地卸货班  ·  {}", w.council_name(&shop)), Choice::Visit(shop));
         }
         let c = row.charter();
         self.section("组织登记");

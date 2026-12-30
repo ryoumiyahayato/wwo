@@ -709,6 +709,7 @@ impl WorldBootstrap {
         world.restore_personal_pledges()?;
         world.restore_district_policy()?;
         world.validate_organization_activity()?;
+        world.validate_dock_work()?;
         world.validate_enterprise_construction()?;
         world.validate_military_reserves()?;
         // Validate legacy cohorts, domain effects and original event counts

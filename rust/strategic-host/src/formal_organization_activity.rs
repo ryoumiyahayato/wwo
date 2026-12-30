@@ -10,6 +10,8 @@ use crate::{
     formal_work::Job,
 };
 use serde::{Deserialize, Serialize};
+#[path = "formal_organization_activity/dock.rs"]
+mod dock;
 use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, io};
 
 #[derive(Default, Deserialize, Serialize)]
@@ -288,7 +290,7 @@ impl InitialWorld {
             if self.enterprises.stopped.contains(&order.buyer) { continue; }
             let buyer = self.market_firm_by_alias(&order.buyer)?.org;
             let seller = self.market_firm_by_alias(&order.seller)?.org;
-            let start = self.work.booking(&order.worker).unwrap_or(boundary.snapshot().total_minutes);
+            let start = self.work.contract_booking(&order.worker).unwrap_or(boundary.snapshot().total_minutes);
             let end = self.work.contract(&self.work_opening, &order.worker).map_or(start, |job| start + job.hours * 60);
             let established = self.enterprises.established_supplier(&self.enterprise_opening, &order.buyer, &order.seller, day);
             self.activity.record(OrganizationEvent {
@@ -629,7 +631,56 @@ mod tests {
         let mut world = bootstrap.create("british_isles_1900").unwrap();
         let baker = "firm:opening_paris_bakery";
         let supplier = "firm:opening_paris_workshop";
-        world.advance_migrated_domains(23 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        // Use the first real London cart delivery with a funded shift.
+        // The ordinary queue decides selection and any payment still uses
+        // the employer's own account on the following payroll.
+        let mut sampled = false;
+        while world.clock.current_day() < 23 {
+            let next = (world.clock.current_day() + 1) * MINUTES_PER_DAY;
+            let offer = (!sampled && world.clock.current_day() < 22).then(|| {
+                let shop = world.local_dock_work()?;
+                let post = world.dock_work_offer(&shop)?;
+                post.reason.is_none().then_some((shop, post))
+            }).flatten();
+            if let Some((shop, post)) = offer {
+                assert!(post.hours > 0 && post.wage > 0);
+                let id = format!("dock:{}", world.organization(&shop).unwrap().jobs[0]);
+                world.apply_dock_work(&shop, post.day, post.wage).unwrap();
+                assert!(world.apply_dock_work(&shop, post.day, post.wage).is_err());
+                world.cancel_dock_work(&shop, post.day).unwrap();
+                assert!(world.work.booking(&world.player).is_none());
+                world.apply_dock_work(&shop, post.day, post.wage).unwrap();
+                world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+                world.advance_migrated_domains(next - 60 - world.clock.snapshot().total_minutes, &BTreeMap::new()).unwrap();
+                assert!(world.cancel_dock_work(&shop, post.day).is_err());
+                let selected = world.work.dock.contains_key(&world.player);
+                world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+                world.advance_migrated_domains(60, &BTreeMap::new()).unwrap();
+                assert!(!world.work.dock.contains_key(&world.player));
+                let claim = world.wages.dock_pay(&world.player, &id, post.day);
+                assert_eq!(claim.is_some(), world.work.last_dock.as_ref().unwrap().2);
+                if claim.is_some() {
+                    assert!(selected);
+                    assert_eq!(claim, Some((post.day + 1, 0, post.wage)));
+                }
+                world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+                world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+                let settled = world.wages.dock_pay(&world.player, &id, post.day);
+                assert_eq!(claim.is_some(), settled.is_some());
+                if let Some((due, paid, left)) = settled {
+                    assert_eq!((due, paid + left), (post.day + 1, post.wage));
+                    let key = format!("work:{}:{}:{id}", post.day, world.player);
+                    let from = world.organization(&shop).unwrap().account.as_deref().unwrap();
+                    let to = world.ledger.default_account(&world.player).unwrap().account_id;
+                    assert_eq!(world.ledger.posted_amount(&format!("r1:wage:{key}:0"), from, to, "wage", &key).unwrap_or(0), paid);
+                }
+                eprintln!("dock London shop={shop} day={} hourly={} selected={selected} restored(due,paid,left)={settled:?}", post.day, post.wage);
+                sampled = true;
+            } else {
+                world.advance_migrated_domains(next - world.clock.snapshot().total_minutes, &BTreeMap::new()).unwrap();
+            }
+        }
+        if !sampled { eprintln!("dock London: no eligible opening shift before day 23"); }
         assert_eq!(world.player_current_place(), Some("place:london"));
         assert_eq!(world.activity.pending.len(), 1);
         let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();

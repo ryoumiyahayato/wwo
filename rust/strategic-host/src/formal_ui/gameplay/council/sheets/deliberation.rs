@@ -299,6 +299,14 @@ impl Sheet {
             Decision::Leave => self.text("退出本会并解除相应派系授权。"),
             Decision::Partnership(amount) => self.text(format!("个人向企业实缴 {}，按当前合伙条件登记。",
                 w.organization_currency(id.as_str()).amount(*amount))),
+            Decision::ApplyDock(day, wage) => {
+                self.text(format!("报名 {} 23:00 至午夜的卸货班。每人 1 小时，时薪 {}，工资于 {} 到期。",
+                    date(*day - 1), w.organization_currency(id.as_str()).amount(*wage), date(*day + 1)));
+                self.note("报名不收款。23 时前可撤回。录用后须留在当地，按实际卸货工时计薪。");
+            }
+            Decision::CancelDock(day) => {
+                self.text(format!("撤回 {} 23:00 的卸货班报名。", date(*day - 1)));
+            }
             Decision::Chair(i) => self.text(format!("按当前成员支持和任内实绩申请领导{}。",w.faction_name(id,*i))),
             Decision::Office(cmd) => {
                 self.fact("职务命令",cmd.label());

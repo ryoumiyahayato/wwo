@@ -4,6 +4,8 @@ use crate::{administrative::AdminId, resource_geography::district_natural_traits
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
+const UNLOAD_HOURS_PER_TONNE: f64 = 0.25;
+
 #[derive(Clone,Copy)]
 pub(crate) struct Leg { pub effort_km: f64 }
 impl Leg {
@@ -100,27 +102,42 @@ impl Book {
     }
     // One depot shift shares the same dock-hours for both new loads and unloads.
     // Each origin draws its drivers from the actual district or its shared uncensused pool.
-    pub(super) fn step(&mut self,day:i64,mut dock:f64, mut cash:i64,input:&mut LocalInputs,catalog:&MarketInputs)
+    #[cfg(test)]
+    pub(super) fn step(&mut self,day:i64,dock:f64,cash:i64,input:&mut LocalInputs,catalog:&MarketInputs)
         ->io::Result<(i64,BTreeMap<String,f64>)> {
+        self.step_with_workers(day,dock,cash,input,catalog,0).map(|(fee,goods,_)|(fee,goods))
+    }
+
+    fn step_with_workers(&mut self,day:i64,mut dock:f64,mut cash:i64,input:&mut LocalInputs,
+        catalog:&MarketInputs, offered:u32)->io::Result<(i64,BTreeMap<String,f64>,u32)> {
         if self.last_day.is_some_and(|d|d>day) {return Err(invalid("short haul day reversed"))}
-        if self.last_day==Some(day) {return Ok((0,BTreeMap::new()))}
+        if self.last_day==Some(day) {return Ok((0,BTreeMap::new(),0))}
         self.last_day=Some(day);
-        self.unload_tonnes_per_shift = dock.min(input.hours / 0.25).max(0.);
+        let available = input.hours;
+        self.unload_tonnes_per_shift = dock.min(available / UNLOAD_HOURS_PER_TONNE).max(0.);
+        let mut unloaded = 0.;
         let opening=cash;
         let mut received=BTreeMap::<String,f64>::new();
         for (_,goods) in self.arrivals.range_mut(..=day) {
             for (id,q) in goods.iter_mut() {
                 let mass=f64::from(catalog.commodities[catalog.indexes[id]].unit_mass_kg)/1000.;
-                let qty=q.min(dock/mass).min(input.hours/(0.25*mass));
+                let qty=q.min(dock/mass).min(input.hours/(UNLOAD_HOURS_PER_TONNE*mass));
                 if qty>0. {
                     *q-=qty; dock=(dock-qty*mass).max(0.);
-                    input.hours=(input.hours-qty*mass*0.25).max(0.);
+                    unloaded += qty*mass;
+                    input.hours=(input.hours-qty*mass*UNLOAD_HOURS_PER_TONNE).max(0.);
                     *received.entry(id.clone()).or_default()+=qty;
                 }
             }
             goods.retain(|_,q|*q>0.);
         }
         self.arrivals.retain(|_,items|!items.is_empty());
+        // Replace only whole hours on the realised unloading shift. No extra
+        // dock turns, district drivers, or service charges come with a hire.
+        let worked = offered.min((unloaded.min(self.unload_tonnes_per_shift) * UNLOAD_HOURS_PER_TONNE) as u32);
+        if worked > 0 {
+            input.hours = (input.hours + f64::from(worked)).min(available);
+        }
         // Keep FIFO across days. Within one vintage dispatch the short-lived
         // goods first, then short hauls: a graph/commodity ID isn't a priority.
         // Split a vintage's dock shift between eligible lots. Unused capacity
@@ -164,11 +181,29 @@ impl Book {
         self.origin.retain(|_,stock|{stock.retain(|_,s|s.units>0.);!stock.is_empty()});
         let fee=opening-cash;
         self.paid_centimes=self.paid_centimes.checked_add(fee).ok_or_else(||invalid("short haul fee overflow"))?;
-        Ok((fee,received))
+        Ok((fee,received,worked))
     }
 }
 
 impl MacroEconomy {
+    /// Already booked physical carts only. At settlement the actual crew,
+    /// surviving cargo and the carrier's current station can reduce this offer.
+    pub(crate) fn unloading_hours(&self, center:&str, day:i64)->u32 {
+        let Some(node) = self.local.get(center) else { return 0 };
+        let book = &node.short_legs;
+        if book.last_day.is_none_or(|last| last >= day) { return 0; }
+        let dock = node.warehouse.as_ref().map_or(0., |w| w.transfer_tonnes());
+        let mut tonnes = 0.;
+        for goods in book.arrivals.range(..=day).map(|(_, goods)| goods) {
+            for (good, units) in goods {
+                let mass = f64::from(self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg)/1000.;
+                tonnes += units * mass;
+                if tonnes >= dock { return (dock * UNLOAD_HOURS_PER_TONNE) as u32; }
+            }
+        }
+        (tonnes * UNLOAD_HOURS_PER_TONNE) as u32
+    }
+
     /// Only paid cart loads likely to be unloaded within the spot window are
     /// incoming cover. FIFO and shared dock/crew capacity match Book::step;
     /// an origin pile with a route but no booked cart is not an arrival.
@@ -203,7 +238,14 @@ impl MacroEconomy {
 
     pub(crate) fn collect_short_legs(&mut self,minute:i64,inputs:&mut BTreeMap<String,LocalInputs>,
         ledger:&mut Ledger, carriers:&BTreeMap<String,String>)->io::Result<()> {
+        self.collect_short_legs_with_workers(minute,inputs,ledger,carriers,&BTreeMap::new()).map(|_|())
+    }
+
+    pub(crate) fn collect_short_legs_with_workers(&mut self,minute:i64,inputs:&mut BTreeMap<String,LocalInputs>,
+        ledger:&mut Ledger, carriers:&BTreeMap<String,String>, named:&BTreeMap<String,u32>)
+        ->io::Result<BTreeMap<String,u32>> {
         let day=minute/crate::formal_clock::MINUTES_PER_DAY;
+        let mut completed = BTreeMap::new();
         for (center,input) in inputs {
             if !input.resources.short_legs_active(){continue}
             let node=self.local.get_mut(center).ok_or_else(||invalid("unknown collection hub"))?;
@@ -215,12 +257,18 @@ impl MacroEconomy {
             // consume crews or spend a second day of dock capacity.
             let mut plan=node.short_legs.clone();
             let mut crews=input.clone();
-            let (fee,received)=plan.step(day,dock,cash,&mut crews,&self.inputs)?;
+            let carrier = || input.resources.short_leg_station().and_then(|s|carriers.get(s))
+                .map(String::as_str).unwrap_or(TRANSPORT_ACCOUNT);
+            let offered = named.get(center).copied().filter(|_| {
+                let account = carrier();
+                account != TRANSPORT_ACCOUNT && ledger.is_carrier_account(account)
+            }).unwrap_or(0);
+            let (fee,received,worked)=plan.step_with_workers(day,dock,cash,&mut crews,&self.inputs,offered)?;
             if received.keys().any(|good|!node.goods.contains_key(good)||!market.commodities.contains_key(good)) {
                 return Err(invalid("missing local delivery inventory"));
             }
             if fee>0 {
-                let carrier=input.resources.short_leg_station().and_then(|s|carriers.get(s)).map(String::as_str).unwrap_or(TRANSPORT_ACCOUNT);
+                let carrier=carrier();
                 if carrier==TRANSPORT_ACCOUNT {ledger.ensure_transport_account()?}
                 ledger.transfer(&format!("local_carriage:{minute}:{center}"),
                     &Ledger::market_account_id(&market.id),carrier,fee,minute,"service_fee",center)?;
@@ -228,6 +276,7 @@ impl MacroEconomy {
             node.short_legs=plan;
             input.resources=crews.resources;
             input.hours=crews.hours;
+            if worked > 0 { completed.insert(center.clone(), worked); }
             for (good,qty) in received {
                 #[cfg(test)]
                 super::l1_split_ledger::mutation(Some(center),&good,super::l1_split_ledger::Kind::TransferIn,qty,node.goods[&good].inventory);
@@ -235,7 +284,7 @@ impl MacroEconomy {
                 market.commodities.get_mut(&good).expect("verified domestic stock").receive_local_haul(qty);
             }
         }
-        Ok(())
+        Ok(completed)
     }
 }
 

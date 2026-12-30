@@ -362,6 +362,8 @@ pub(crate) struct Catchment {
 pub(crate) type CatchmentSlots = Arc<Catchment>;
 
 impl Catchment {
+    pub(crate) fn short_leg_station(&self)->Option<&str>{self.station.as_deref()}
+
     pub(crate) fn locate_hub(&mut self, point:Option<[f64;2]>, station:Option<&str>, can_collect:impl Fn([f64;2],[f64;2])->bool) {
         self.collection=Some(self.districts.iter().filter_map(|s|point.filter(|hub|can_collect(s.point,*hub)).map(|hub|
             (s.id,super::short_legs::Leg::from_site(s.id,s.point,hub)))).collect());
@@ -631,7 +633,7 @@ impl ResourceDay {
     pub(super) fn short_leg(&self,id:AdminId)->Option<super::short_legs::Leg> {
         self.slots.collection.as_ref()?.get(&id).copied()
     }
-    pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.station.as_deref()}
+    pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.short_leg_station()}
     /// Paid mature stands increase only the daily physical ceiling on suitable
     /// land. The regular harvest still competes for labor, buyers and carriage.
     pub(crate) fn open_rubber_tract(&mut self, id: AdminId, good: usize, added_milli: u64) {
@@ -1155,6 +1157,46 @@ mod tests {
         assert_eq!(go(&mut b,4,1.,0,100),(0,1./mass));
         assert_eq!(go(&mut b,5,3.,0,100),(0,3./mass));
         assert_eq!(b.paid_centimes,ledger_total);
+    }
+
+    #[test]
+    fn short_legs_named_unloading_replaces_only_complete_hours_once() {
+        use super::super::short_legs::Leg;
+        let (mut economy,mut rows)=wheat_market(100.,0.);
+        let id=AdminId::from_pixel(1).unwrap();
+        let mut sites=Catchment::from(vec![district(1,1.,&[(0,100.)])]);
+        sites.collection=Some(BTreeMap::from([(id,Leg{effort_km:3.})]));
+        sites.station=Some("station".into());
+        let sites=Arc::new(sites);
+        let mut ledger=Ledger::initialize_people([("person:buyer",1000)]).unwrap();
+        let account="account:short_leg_fixture_carrier";
+        ledger.open_firm("firm:short_leg_fixture_carrier",account,0).unwrap();
+        let payer=economy.markets["german_empire"].id.clone();
+        ledger.buy_from_market("person:buyer",&payer,"opening-stock",1000,0).unwrap();
+        let mass=f64::from(economy.inputs.commodities[economy.inputs.indexes["coal"]].unit_mass_kg)/1000.;
+        economy.local.get_mut("local").unwrap().short_legs.add(id,"coal",10./mass);
+        let carriers=BTreeMap::from([("station".to_owned(),account.to_owned())]);
+        let offered=BTreeMap::from([("local".to_owned(),8)]);
+        let input=rows.get_mut("local").unwrap();
+        input.resources=ResourceDay::new(1,&sites,1000,1.,&BTreeMap::new(),|_|true);
+        assert_eq!(economy.unloading_hours("local",1),0);
+        assert!(economy.collect_short_legs_with_workers(1440,&mut rows,&mut ledger,&carriers,&offered).unwrap().is_empty());
+        let fee=economy.local["local"].short_legs.paid_centimes;
+        assert!(fee>0);
+        assert_eq!(economy.unloading_hours("local",2),2);
+        rows.get_mut("local").unwrap().hours=1.5;
+        let done=economy.collect_short_legs_with_workers(2880,&mut rows,&mut ledger,&carriers,&offered).unwrap();
+        assert_eq!(done["local"],1);
+        assert_eq!(rows["local"].hours,1.);
+        assert!((economy.local["local"].goods["coal"].inventory*mass-6.).abs()<1e-9);
+        assert_eq!(economy.unloading_hours("local",2),0);
+        assert!(economy.collect_short_legs_with_workers(2880,&mut rows,&mut ledger,&carriers,&offered).unwrap().is_empty());
+        assert_eq!(rows["local"].hours,1.);
+        assert!(economy.collect_short_legs_with_workers(4320,&mut rows,&mut ledger,&BTreeMap::new(),&offered).unwrap().is_empty());
+        assert!(rows["local"].hours<1e-9);
+        assert!((economy.local["local"].goods["coal"].inventory*mass-10.).abs()<1e-9);
+        assert_eq!(ledger.market_cash(&payer),1000-fee);
+        assert_eq!(ledger.cash_conservation(),(1000,1000));
     }
 
     #[test]

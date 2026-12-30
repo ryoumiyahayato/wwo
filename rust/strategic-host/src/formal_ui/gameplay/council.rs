@@ -52,6 +52,8 @@ enum Page {
 enum Decision {
     Leave,
     Partnership(i64),
+    ApplyDock(i64, i64),
+    CancelDock(i64),
     Chair(usize),
     Office(OfficeCommand),
     Credential(OrgId, bool),
@@ -397,6 +399,14 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
             }
             w.accept_organization_partnership(id.as_str())?;
             (Tab::Assets, "出资已在本人账户和企业账本登记。".into())
+        }
+        Decision::ApplyDock(day, wage) => {
+            w.apply_dock_work(id.as_str(), day, wage)?;
+            (Tab::Summary, "卸货班已报名。请在概况查录用和结薪记录。".into())
+        }
+        Decision::CancelDock(day) => {
+            w.cancel_dock_work(id.as_str(), day)?;
+            (Tab::Summary, "已撤回本班报名。".into())
         }
         Decision::Chair(i) => {
             w.seek_faction_chair(id, i)?;

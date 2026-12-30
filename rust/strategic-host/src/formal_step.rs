@@ -375,7 +375,10 @@ impl InitialWorld {
         while self.clock.snapshot().total_minutes != through {
             checkpoint()?;
             let day_boundary = next_day_boundary(self.clock);
+            let dock_start = day_boundary.map(|end| end - super::MINUTES_PER_HOUR)
+                .filter(|start| *start > self.clock.snapshot().total_minutes);
             let minute = self.next_travel_event().into_iter().chain(day_boundary)
+                .chain(dock_start)
                 .chain(self.next_territorial_minute())
                 .chain(self.next_character_action_minute())
                 .chain(self.next_negotiation_minute())
@@ -427,6 +430,7 @@ impl InitialWorld {
             // treaty restrictions) must be visible to new freight quotes.
             phase!("settle_due_negotiations", self.settle_due_negotiations())?;
             mark("settle_due_negotiations");
+            if Some(minute) == dock_start { self.run_dock_selection(); }
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut boundary_measure, 6);
             if let Some((inputs, shift_offers)) = productive_inputs {
@@ -668,7 +672,8 @@ impl InitialWorld {
                 0
             } else {
                 let work_minutes = work.get(person).and_then(|_| self.work.contract(&self.work_opening, person))
-                    .map_or(0, |job| job.hours * super::MINUTES_PER_HOUR);
+                    .map_or_else(|| if self.work.dock.contains_key(person) { super::MINUTES_PER_HOUR } else { 0 },
+                        |job| job.hours * super::MINUTES_PER_HOUR);
                 let lesson_minutes = if person == &self.player && lesson.is_some() {
                     self.activities.lesson_hours * super::MINUTES_PER_HOUR
                 } else { 0 };
@@ -687,7 +692,7 @@ impl InitialWorld {
             medical_care_known_zero: true,
             settled_meal_purchases,
         };
-        let character = phase!("advance_opening_day", formal_character::advance_opening_day(
+        let mut character = phase!("advance_opening_day", formal_character::advance_opening_day(
             &self.player, &self.identities, day, &self.character, activity,
         )).map_err(io::Error::other)?;
         let deaths: BTreeSet<_> = character.deaths.iter().map(|notice| notice.person_id.as_str()).collect();
@@ -719,8 +724,7 @@ impl InitialWorld {
         self.reserve_school_hours(&mut local);
         phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
-        let carriers=self.bulk_carriers();
-        phase!("collect_short_legs", self.macro_economy.collect_short_legs(minute,&mut local,&mut self.ledger,&carriers))?;
+        phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
         mark("local_economic_inputs");
         self.observe_replacement_costs();
         mark("observe_replacement_costs");
