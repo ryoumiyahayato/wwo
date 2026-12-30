@@ -2049,8 +2049,8 @@ impl<'a> Plan<'a> {
         if !self.water.land(p)? {
             return Ok(false);
         }
-        'size: for scale in [79., 53., 29.] {
-            let mut checked_routes = false;
+        let mut checked_routes = false;
+        for scale in [79., 53.] {
             let size = asset.extent() * scale;
             let radius = size.x.hypot(size.z);
             let Some(bank) = self.shore_axis(p, size.z)? else { continue; };
@@ -2058,24 +2058,10 @@ impl<'a> Plan<'a> {
             // Half the angular spacing of the bank estimate after
             // averaging its two boundary rays.
             let turn = std::f64::consts::PI / 24.;
-            // On a confined bank, refine the heading and setback of the
-            // medium shop before falling back to the miniature. Keep the
-            // original point strictly inside the landward shift limit.
-            let angles: &[f64] = if scale == 29. {
-                &[0., -0.5, 0.5, -1., 1., -1.5, 1.5, -2., 2.]
-            } else {
-                &[0., -1., 1.]
-            };
-            let insets: &[f64] = if scale == 29. {
-                &[0.78, 0.85, 0.90, 0.95, 0.98, 0.995]
-            } else {
-                &[0.78, 0.95]
-            };
-            for &step in angles {
-                let angle = step * turn;
+            for angle in [0., -turn, turn] {
                 let normal = DVec2::from_angle(angle).rotate(inland);
                 let facing = if normal.y > 0. { -normal } else { normal };
-                for &inset in insets {
+                for inset in [0.78, 0.95] {
                     // The surveyed point stays inside the rotated rectangle.
                     let q = shifted(p, normal * (size.z * inset));
                     if MilitaryCell::at(q, 5) != cell || !self.vacant(radial(q), radius + 2.)
@@ -2084,7 +2070,7 @@ impl<'a> Plan<'a> {
                         continue;
                     }
                     if !checked_routes {
-                        // Screen this size's full search envelope once,
+                        // Screen the whole remaining search envelope once,
                         // including the widest city boulevard setback.
                         let reach = size.z + radius + 159.;
                         let margin = (reach / EARTH).to_degrees();
@@ -2101,7 +2087,7 @@ impl<'a> Plan<'a> {
                                 corridor(up, (start, radial(b) - start)) < reach
                             }))
                         {
-                            continue 'size;
+                            return Ok(false);
                         }
                         checked_routes = true;
                     }
