@@ -2324,8 +2324,12 @@ mod market_debug_tests {
         panel.switch_page(Page::Market);
         panel.market.products = vec!["a".into(), "b".into()];
         let [x, y, w, _] = panel.body(size);
-        for (i, &(section, _)) in MARKET_SECTIONS.iter().enumerate() {
-            panel.click_control(size, [(x + w * (i as f32 + 0.5) / 6.).into(), (y + 11.).into()]);
+        use MarketSection::*;
+        let play = [Cash, Industry, Goods, Credit, Physical, Freight];
+        let observer: Vec<_> = play.into_iter().chain([Domestic, Local]).collect();
+        assert!(panel.market_sections().iter().map(|&(s, _)| s).eq(observer.iter().copied()));
+        for (i, &section) in observer.iter().enumerate() {
+            panel.click_control(size, [(x + w * (i as f32 + 0.5) / observer.len() as f32).into(), (y + 11.).into()]);
             assert!(panel.market.section == section);
         }
         let [left, right] = product_arrows(x, y, w);
@@ -2333,7 +2337,7 @@ mod market_debug_tests {
             panel.click_control(size, [(x + 1.).into(), (y + 1.).into()]);
             assert_eq!(panel.market.product, expected);
         }
-        assert_eq!(Panel::for_session(false).market_sections().len(), 4);
+        assert!(Panel::for_session(false).market_sections().iter().map(|&(s, _)| s).eq(play));
     }
 
     fn quote(change_bp: i64, traded: f64, open: f64) -> MarketDebugQuote {
@@ -2404,7 +2408,7 @@ mod market_debug_tests {
 
     #[test]
     fn daily_monitor_is_read_only_and_resets_on_exit() {
-        let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        let mut world = crate::load_binary_test_bootstrap().unwrap().create("united_states_1900").unwrap();
         let mut panel = Panel::default();
         assert!(!panel.market_due(&world));
         panel.switch_page(Page::Market);
@@ -2418,7 +2422,10 @@ mod market_debug_tests {
         let size = [1280, 720];
         let [x, y, w, _] = panel.body(size);
         panel.scroll = 3;
-        panel.click_control(size, [f64::from(x + w * 0.875), f64::from(y + 12.)]);
+        let sections = panel.market_sections();
+        let credit = sections.iter().position(|&(s, _)| s == MarketSection::Credit).unwrap();
+        let [tx, ty, tw, th] = section_rect(x, y, w, credit, sections.len());
+        panel.click_control(size, [f64::from(tx + tw * 0.5), f64::from(ty + th * 0.5)]);
         assert!(panel.market.section == MarketSection::Credit);
         assert_eq!(panel.scroll, 0);
         assert!(!panel.market_due(&world));

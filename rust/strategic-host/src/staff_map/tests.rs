@@ -115,7 +115,10 @@ fn counter_has_true_flag_aspect_and_three_distinct_slots() {
     counter(
         &mut mesh,
         &mut flags,
-        [40., 80., 59., 32.],
+        // At this width the capped 14px flank gives an 11 x 5.5px flag.
+        // All four translated corners are representable in f32, so the
+        // following exact ratio tests aspect rather than subtraction noise.
+        [40., 80., 64., 32.],
         Some(23),
         CounterSide::Own,
         kind,
@@ -129,6 +132,16 @@ fn counter_has_true_flag_aspect_and_three_distinct_slots() {
         f[1].position[0] - f[0].position[0],
         2. * (f[2].position[1] - f[0].position[1])
     );
+    // Also exercise the original uncapped 59px counter. Compare rounded
+    // screen corners directly instead of subtracting two rounded y values.
+    let mut fractional = Mesh::default();
+    counter(&mut Mesh::default(), &mut fractional, [40., 80., 59., 32.],
+        Some(23), CounterSide::Own, kind, true, [Some(1.), Some(0.75), Some(0.5)], true);
+    let width = 59_f32 * 0.23 - 3.;
+    let height = width / 2.;
+    let top = 91.5 - height / 2.;
+    let corners = [[43., top], [43. + width, top], [43. + width, top + height], [43., top + height]];
+    assert!(fractional.vertices.iter().map(|v| v.position).eq(corners));
     for color in [
         [213, 178, 111, 255],
         [124, 185, 212, 255],

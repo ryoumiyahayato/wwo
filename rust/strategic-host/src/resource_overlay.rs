@@ -1125,9 +1125,12 @@ mod tests {
         assert!(hit.quantity_scope_zh.contains("仅属代表记录"));
         assert_eq!(mixed.stats.represented_kind_counts[ResourceKind::Iron as usize], 1);
 
-        for source in &mut sources { source.kind = ResourceKind::Coal; }
-        let homogeneous = build(&sources, &camera, size, 1900, Some(ResourceKind::Coal), false);
-        assert_eq!(homogeneous.labels[0].text_zh, "煤炭 ×3");
+        // Hold the representative glyph constant: coal and iron legitimately
+        // use different vertex counts regardless of cluster membership.
+        for source in &mut sources { source.kind = ResourceKind::Iron; }
+        let homogeneous = build(&sources, &camera, size, 1900, Some(ResourceKind::Iron), false);
+        assert_eq!(homogeneous.labels[0].text_zh, "铁矿 ×3");
+        assert_eq!(homogeneous.hits[0].kind, hit.kind);
         assert_eq!(homogeneous.hits[0].cluster_members.len(), 1);
         assert_eq!(homogeneous.hits[0].cluster_members[0].records, 3);
         assert_eq!(homogeneous.hits[0].capacity_ceiling_milli_per_day, Some(500));

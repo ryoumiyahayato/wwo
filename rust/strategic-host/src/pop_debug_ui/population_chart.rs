@@ -559,6 +559,13 @@ mod tests {
     fn responsive_chart_keeps_mobility_click_in_sync() {
         let mut panel = Panel::default();
         panel.switch_page(Page::Changes);
+        let size = [800, 540];
+        let [x, y, w, _] = mobility_button(panel.body(size));
+        panel.click_control(size, [(x + w / 2.) as f64, (y + 1.) as f64]);
+        assert!(!panel.mobility_open, "controls wait for the Changes report");
+        let world = crate::load_binary_test_bootstrap().unwrap().create("united_states_1900").unwrap();
+        let report = world.inspect_population_brief("world").unwrap();
+        panel.set_report(&report, None, None, None, world.macro_economy(), vec![]);
         for size in [[800, 540], [1024, 640], [1280, 720], [1920, 1080]] {
             let body = panel.body(size);
             let [x, y, w, h] = mobility_button(body);

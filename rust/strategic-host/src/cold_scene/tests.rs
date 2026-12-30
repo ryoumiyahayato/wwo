@@ -43,8 +43,12 @@ fn vertex_layout_and_both_instance_shaders_validate() {
     )
     .validate(&module)
     .unwrap();
-    let entries: Vec<_> = module.entry_points.iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(entries, ["vs", "solid", "wake", "base", "shadow", "frontier_vertex", "frontier"]);
+    use wgpu::naga::ShaderStage::{Fragment, Vertex};
+    let entries: Vec<_> = module.entry_points.iter().map(|e| (e.name.as_str(), e.stage)).collect();
+    assert_eq!(entries, [
+        ("vs", Vertex), ("marked_forest", Fragment), ("solid", Fragment), ("wake", Fragment),
+        ("base", Vertex), ("shadow", Fragment), ("frontier_vertex", Vertex), ("frontier", Fragment),
+    ]);
 }
 
 #[test]
@@ -519,7 +523,19 @@ fn check_landmarks(plan: &Plan) {
             let ratio = pose.longest() / pose.nearest_house(&plan.instances).unwrap().longest();
             assert!((1.4..=1.7).contains(&ratio), "{name}: {ratio}");
         } else {
-            assert!((809.9..=1008.1).contains(&radius), "{name} {radius}");
+            // Half of the prescribed plan diagonal, by the 1900 gazetteer's
+            // four population bands. Kyoto is a separately surveyed tier-3 core.
+            let expected = match name {
+                "philadelphia" | "tianjin" | "brussels_landmark" => 900.,
+                "havana" | "melbourne" | "montreal" | "washington" | "delhi" | "nanjing"
+                | "wuhan" | "alexandria" | "prague" | "lisbon_landmark" | "marseille_landmark"
+                | "milan_landmark" | "kyoto" => 648.,
+                "lima" | "seoul" | "algiers" | "athens" | "baghdad" | "tehran"
+                | "venice_landmark" => 468.,
+                "cape_town" | "jerusalem" => 378.,
+                _ => panic!("unrecognised unanchored city landmark: {name}"),
+            };
+            assert!((radius - expected).abs() <= 0.1, "{name}: {radius} vs {expected}");
         }
         assert_eq!(pose.lift, 0.);
         for (i, other) in plan.instances.iter().enumerate() {

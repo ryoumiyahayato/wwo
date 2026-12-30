@@ -29,6 +29,14 @@ mod interface;
 mod overlay;
 mod thematic_map;
 mod logistics_ui;
+
+#[cfg(test)]
+fn load_binary_test_bootstrap() -> std::io::Result<wwo_map_lab::formal_bootstrap::WorldBootstrap> {
+    // Binary tests link the normal library: use the repository's population
+    // data explicitly without overriding the renderer's separate map fixture.
+    let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    wwo_map_lab::formal_bootstrap::WorldBootstrap::load_from(&data)
+}
 mod pop_debug_ui;
 mod politics;
 mod flag_territory;
