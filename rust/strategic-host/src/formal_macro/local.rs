@@ -3480,6 +3480,21 @@ mod migration_cash_tests {
 }
 
 impl MacroEconomy {
+    #[cfg(test)]
+    pub(crate) fn pending_factory_output(&self, center: &str, good: &str) -> (i64, i64) {
+        let total = self.industrial_output_milli.get(center)
+            .and_then(|rows| rows.get(good)).copied().unwrap_or_default();
+        let node = &self.local[center];
+        let origin = node.named_origin_milli.get(good).copied().unwrap_or_default();
+        (total, origin)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn factory_credit(&self, center: &str, site: &str) -> Option<(&str, i64, i64, i64)> {
+        self.local[center].factory_payables.get(site)
+            .map(|bill| (bill.account.as_str(), bill.minute, bill.prior, bill.remaining))
+    }
+
     pub(crate) fn record_factory_shift(&mut self, center: &str, site: &str,
         suppliers: BTreeMap<String, [f64; 2]>, hours: f64, payroll: f64,
     ) {

@@ -1512,6 +1512,11 @@ mod tests {
             blocked_by: None,
         };
         let before = w.ledger.cash_conservation();
+        let site = plant.site();
+        let account = plant.account();
+        let free = w.ledger.operating_cash(&account, FARM);
+        let prior = w.macro_economy.factory_credit(&center, &site).map_or(0, |bill| bill.3);
+        let initial_output = w.macro_economy.pending_factory_output(&center, "wheat");
         let invoice = match w.macro_economy.process_industrial_materials_with_wages(
             &plant,
             &center,
@@ -1533,11 +1538,22 @@ mod tests {
             _ => panic!("shelf stock already covers this order"),
         };
         let lot = plant.outputs["wheat"];
+        assert_eq!(w.ledger.cash_conservation(), before);
+        assert_eq!(w.ledger.operating_cash(&account, FARM), free);
+        assert_eq!(w.macro_economy.pending_factory_output(&center, "wheat"), initial_output);
+        let prices = &w.macro_economy.local[&center].goods;
+        let gross = (lot as f64 / 1000. * prices["wheat"].unit_price()).round() as i64;
+        let inputs = 0.9 * prices["wheat"].input_price() + 0.85 * prices["phosphate_guano"].input_price();
+        let payroll = w.macro_economy.industrial_wage_bill(&plant, &center, plant.workers_per_batch, 10_000).round() as i64;
+        assert_eq!(invoice, gross - inputs.round() as i64 - payroll);
+        let outlay = inputs.ceil() as i64 + payroll;
+        assert!(free >= outlay && outlay <= gross);
+        assert!(prior + gross <= gross * plant.shift_capacity().max(1) * 7);
         let node = w.macro_economy.local.get_mut(&center).unwrap();
         node.set_test_factory_order("wheat", 100. + lot as f64 / 1000.);
         assert_eq!(w.macro_economy.commission_batches(&center, "wheat", lot), 1);
-        // The working balance above is statistical. Fund the net invoice
-        // from the same investor's wallet, not from a currency issue.
+        // The investor makes the quoted net invoice affordable. The farm
+        // can front its own shift, so this deposit must remain in the market.
         let market = w.macro_economy.markets()[&plant.polity].id.clone();
         let cash = w.ledger.market_cash(&market);
         let wallet = w.ledger.default_account(INVESTOR).unwrap().available;
@@ -1548,6 +1564,8 @@ mod tests {
             wallet - invoice
         );
         assert_eq!(w.ledger.market_cash(&market), cash + invoice);
+        let budget = w.macro_economy.trade_budget(&plant.polity, &w.ledger);
+        assert!(budget >= invoice, "market budget {budget}, net invoice {invoice}");
         let produced = w.macro_economy.process_industrial_materials(
             &plant,
             &center,
@@ -1558,7 +1576,19 @@ mod tests {
             minute,
         )?;
         assert_eq!(produced, 1);
-        assert_eq!(w.ledger.market_cash(&market), cash);
+        assert_eq!(w.ledger.market_cash(&market), cash + invoice);
+        assert_eq!(w.macro_economy.trade_budget(&plant.polity, &w.ledger), budget);
+        assert_eq!(w.ledger.operating_cash(&account, FARM), free - outlay);
+        assert_eq!(w.ledger.posted_amount(&format!("factory-spot-inputs:{site}:{minute}"),
+            &account, crate::formal_ledger::SOURCE, "goods", &center), Some(inputs.ceil() as i64));
+        assert_eq!(w.ledger.posted_amount(&format!("private-wage:{site}:{minute}"),
+            &account, &format!("account:cohort:producers:{center}:0"), "wage", &site), Some(payroll));
+        assert_eq!(w.macro_economy.factory_credit(&center, &site),
+            Some((account.as_str(), minute, prior, prior + gross)));
+        let (output, origin) = w.macro_economy.pending_factory_output(&center, "wheat");
+        assert_eq!(output - initial_output.0, lot);
+        let at_source = w.macro_economy.local[&center].short_legs.started();
+        assert_eq!(origin - initial_output.1, if at_source { lot } else { 0 });
         assert_eq!(w.ledger.cash_conservation(), before);
         let stock = &w.macro_economy.local[&center].goods;
         assert!((stock["wheat"].inventory - (covered - 0.9)).abs() < 1e-9);
