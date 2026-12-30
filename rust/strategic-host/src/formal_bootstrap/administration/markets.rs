@@ -1451,9 +1451,9 @@ mod tests {
                 "german_empire",
             ),
             (
-                4957,
+                9544,
                 "place:tokyo",
-                "modern_admin1_fallback:JPN-1860:empire_of_japan",
+                "administrative_region:codh_jp_13",
                 1,
                 "empire_of_japan",
             ),

@@ -140,7 +140,7 @@ jobs:
           WWO_NAVY_AUDIT_DIR: ${{ github.workspace }}/local-artifacts/world-data-audit/wave5
           WWO_CRISIS_AUDIT_DIR: ${{ runner.temp }}/wwo-crisis-audit
         run: |
-          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib -- --nocapture
           if ($LASTEXITCODE) { throw 'Strategic host library tests failed.' }
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --doc
           if ($LASTEXITCODE) { throw 'Strategic host doc tests failed.' }
@@ -284,11 +284,32 @@ jobs:
           path: local-artifacts/world-data-audit/wave9/wave9_b_*
           if-no-files-found: error
           retention-days: 14
+
+  rust-wave7-annual:
+    name: Rust native Wave 7 annual AI audit
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      RUST_BACKTRACE: full
+      CARGO_PROFILE_TEST_DEBUG: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Restore the published shoreline for the annual audit
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install zstandard
+          python tools/restore_map_test_resources.py --water-only --data data
       - name: Run the Wave 7 annual decision audit
         shell: pwsh
         env:
           WWO_WAVE7_EXPORT: ${{ runner.temp }}/wave7
         run: |
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib stopped_plant_attribution_distinguishes_overlapping_constraints -- --nocapture
+          if ($LASTEXITCODE) { throw 'The stopped-plant order regression failed.' }
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --lib wave7_native_year -- --ignored --nocapture
           if ($LASTEXITCODE) { throw 'Annual AI audit failed.' }
       - name: Plot the annual AI decisions
@@ -355,10 +376,20 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install zstandard
           python tools/restore_map_test_resources.py --water-only --data data
+      - name: Verify repository data with one Windows binary test
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $log = cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bin wwo-map-lab logistics_ui::tests::logistics_frontend_two_picks_show_denial_and_clear_cached_selection -- --exact --nocapture
+          $testExit = $LASTEXITCODE
+          $log | Write-Output
+          if ($testExit -ne 0 -or -not ($log -match '^test logistics_ui::tests::logistics_frontend_two_picks_show_denial_and_clear_cached_selection \.\.\. ok$')) {
+            throw 'The targeted Windows runtime-data test did not pass.'
+          }
       - name: Test the Windows game binaries
         shell: pwsh
         run: |
-          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bins
+          cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bins -- --nocapture
           if ($LASTEXITCODE) { throw 'Windows game binary tests failed.' }
       - name: Stage the offline Windows build
         if: github.ref == 'refs/heads/main'

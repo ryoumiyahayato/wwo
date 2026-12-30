@@ -37,6 +37,15 @@ pub(super) fn record_site_review(w: &InitialWorld, org: &Organization) {
         "authorized":org.principal().is_some_and(|actor| w.org_can_operate(&org.id, actor)),
         "cash":org.firm.as_deref().and_then(|f| w.ledger.default_account(f)).map(|a| a.available),
         "candidates":candidates})));
+    if org.unit == "united_states_1900" {
+        let center = w.stock_center(&org.unit, "place:washington");
+        let materials: Vec<_> = ["cement", "steel", "lumber", "machinery", "limestone"].iter().filter_map(|&good| {
+            let row = w.macro_economy.local_good(&center, good)?;
+            Some(json!({"good":good,"inventory":row.inventory,"ask":row.price_centimes}))
+        }).collect();
+        record(Some(json!({"kind":"site_input_diagnostic","day":w.clock.current_day(),
+            "org":org.id,"center":center,"materials":materials})));
+    }
 }
 
 pub(super) fn construction_observation(
@@ -352,11 +361,32 @@ fn wave7_native_year() {
         }
     }
     events.extend(LOG.with_borrow_mut(|r| r.take().unwrap()));
+    let mut site_inputs = Vec::new();
+    events.retain(|e| {
+        if e["kind"] == "site_input_diagnostic" {
+            site_inputs.push(e.clone());
+            false
+        } else {
+            true
+        }
+    });
     events.sort_by_key(|v| v["day"].as_i64());
     assert_eq!(days.len(), 365 * cases.len());
     assert!(events.iter().any(|e| e["kind"] == "tax"));
-    assert!(events.iter().any(|e| e["construction_kind"] == "new_factory"
-        && e["home"] != e["place"] && e["hit"] == true), "missing cross-district construction");
+    let starts = events.iter().filter(|e| e["construction_kind"] == "new_factory").count();
+    let away = events.iter().filter(|e| e["construction_kind"] == "new_factory"
+        && e["home"] != e["place"]).count();
+    let qualified = events.iter().filter(|e| e["construction_kind"] == "new_factory"
+        && e["home"] != e["place"] && e["hit"] == true).count();
+    if qualified == 0 {
+        eprintln!("wave7 cross-district summary: new_factories={starts} away={away} qualified={qualified}");
+        for row in events.iter().filter(|e| e["unit"] == "united_states_1900"
+            && (e["kind"] == "site_review" || e["kind"] == "parcel")).take(12)
+            .chain(site_inputs.iter().take(6)) {
+            eprintln!("wave7 cross-district diagnostic: {row}");
+        }
+    }
+    assert!(qualified > 0, "missing cross-district construction");
     for financed in [false, true] {
         assert!(events.iter().any(|e| e["kind"] == "capacity" && e["bank"].is_string() == financed),
             "missing capacity investment, bank financed: {financed}");

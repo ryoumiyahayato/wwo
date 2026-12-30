@@ -233,6 +233,23 @@ impl InitialWorld {
         self.muster_issue(&a.government,d,need as u64)
     }
 
+    #[cfg(test)]
+    pub(super) fn seed_test_muster_arms(&mut self, owner: &str, place: &str, members: u64) {
+        let (district, _) = self.army_recruitment_site(place).expect("test recruiting site");
+        match self.muster_issue(owner, district, members) {
+            Ok(_) => return,
+            Err(error) => assert_eq!(error.to_string(), "当地军械库库存不足，暂缓扩编"),
+        }
+        let store = self.armies.local_arsenals.get(owner)
+            .and_then(|sites| sites.get(&district)).copied().unwrap_or_default();
+        let members = i64::try_from(members).expect("test muster size");
+        let after_rifles = members - store.rifles.min(members);
+        let missing = after_rifles - store.old.min(after_rifles);
+        assert!(missing > 0 && self.room_for_foreign_arms(owner, district, "small_arms", missing));
+        self.unload_foreign_arms(owner, district, "small_arms", missing);
+        assert!(self.muster_issue(owner, district, members as u64).unwrap().is_some());
+    }
+
     pub(super) fn muster_issue(&self,owner:&str,district:AdminId,members:u64) -> io::Result<Option<Muster>> {
         if members==0 || self.active_opponent(owner).is_none() {return Ok(None)}
         if self.administration().get(district).is_none_or(|r|r.contested ||

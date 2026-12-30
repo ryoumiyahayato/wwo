@@ -1058,17 +1058,21 @@ mod tests {
                 let committed = self.industrial_output_milli.get(&q.center).and_then(|rows| rows.get(good))
                     .copied().unwrap_or_default() as f64 / 1000.;
                 let shelf = if self.target_stock_days(good) == Some(0.) { 0. } else { node.goods[good].inventory.max(0.) };
-                let horizon = if industrial_buffer(good) { 7. } else { 1. };
-                let exports = node.goods[good].exports;
-                let net = ((paid - exports) * horizon + exports + open - shelf).min(paid + open);
-                let milli = (net - committed).max(0.) * 1000.;
+                let reserve = if industrial_buffer(good) {
+                    6. * (paid - node.goods[good].exports).max(0.)
+                } else { 0. };
+                let available = (shelf - reserve).max(0.);
+                let pending_assets = self.industrial_orders.get(&q.center)
+                    .and_then(|rows| rows.get(good)).map_or(0., |order| order.pending_assets);
+                let milli = (paid + open + pending_assets - available - committed).max(0.) * 1000.;
                 let full = (milli / qty as f64).floor();
                 let tail = milli - full * qty as f64;
                 orders = orders.max(full as i64 + i64::from(tail >= 1. && tail >= qty as f64 * 0.025));
                 let price = mandate.filter(|m| m.good == *good).map_or(node.goods[good].unit_price(), |m| m.price);
                 sale += price * qty as f64 / 1000.;
             }
-            assert_eq!(q.commissioned_batches, (self.last_settlement_hour > 0).then_some(orders));
+            assert_eq!(q.commissioned_batches, (self.last_settlement_hour > 0).then_some(orders),
+                "plant={} center={}", plant.firm(), q.center);
             let mut replacement = 0.;
             let mut purchase = 0.;
             let mut missing = q.missing_materials.iter();
@@ -1157,8 +1161,15 @@ mod tests {
             market.assert_stop_quote(plant, 10_000, 10_000, None, &q);
             assert!(q.missing_materials.iter().any(|row| row.good == "raw_cotton"));
             assert_eq!(ledger.cash_conservation(), before);
+            q.commissioned_batches
         };
-        check(&mut market, NoFundedDemand, 1);
+        assert_eq!(check(&mut market, NoFundedDemand, 1), Some(0));
+        // A one-off asset order alone commissions one batch, without daily demand.
+        let good = "cotton_cloth";
+        market.industrial_orders.entry(center.clone()).or_default()
+            .entry(good.into()).or_default().pending_assets = plant.outputs[good] as f64 / 1000.;
+        assert_eq!(check(&mut market, MissingMaterials, 1), Some(1));
+        market.industrial_orders.get_mut(&center).unwrap().get_mut(good).unwrap().pending_assets = 0.;
         market.local.get_mut(&center).unwrap().set_test_factory_order("cotton_cloth", 1.);
         check(&mut market, InsufficientLabor, 0);
         check(&mut market, MissingMaterials, 1);

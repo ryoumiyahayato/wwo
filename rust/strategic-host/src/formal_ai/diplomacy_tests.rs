@@ -197,14 +197,14 @@ fn registered_armies_reverse_the_same_threat_offer_after_recruitment() {
     // sites to their opening owners using the same administrative decoder as the game.
     let regions = json!({
         "admin": [
-            {"id":"london", "admin_id":257, "level":2},
+            {"id":"administrative_region:gb_historic_surrey", "admin_id":531, "level":2},
             {"id":"new_york", "admin_id":810, "level":2}
         ],
         "admin_state": [
-            {"region_id":"london", "admin_id":257, "state":{"controlling_government_org_id":britain, "occupation":"unoccupied"}},
+            {"region_id":"administrative_region:gb_historic_surrey", "admin_id":531, "state":{"controlling_government_org_id":britain, "occupation":"unoccupied"}},
             {"region_id":"new_york", "admin_id":810, "state":{"controlling_government_org_id":usa, "occupation":"unoccupied"}}
         ],
-        "administrative_places": {"place:london":257, "place:new_york":810}
+        "administrative_places": {"place:london":531, "place:new_york":810}
     });
     bootstrap.administrative_opening =
         AdministrativeOpening::decode(&serde_json::to_vec(&regions).unwrap()).unwrap().into();

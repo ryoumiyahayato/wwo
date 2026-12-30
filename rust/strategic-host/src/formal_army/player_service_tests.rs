@@ -38,6 +38,7 @@ fn service_world() -> (WorldBootstrap, InitialWorld) {
     );
     let mut w = b.create("british_isles_1900").unwrap();
     assert_eq!(w.player_current_place(), Some("place:london"));
+    w.seed_test_muster_arms(GOV, "place:london", 40);
     w.recruit_army(UNIT, GOV, "place:london", 40, 25).unwrap();
     assert!(!w.player_commands_army(UNIT));
     (b, w)

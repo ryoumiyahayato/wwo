@@ -1041,7 +1041,7 @@ mod tests {
     #[test]
     fn logistics_frontend_london_dover_summary_access_is_preview_only() {
         use wwo_map_lab::transport::{map_data::load_world_network, ModeSet, TransportRequest};
-        let bootstrap = wwo_map_lab::formal_bootstrap::WorldBootstrap::load().unwrap();
+        let bootstrap = crate::load_binary_test_bootstrap().unwrap();
         let mut network = load_world_network(bootstrap.sources(), 0).unwrap();
         let route = network.route(&TransportRequest {
             from:"place:london".into(), to:"place:dover".into(),
@@ -1088,7 +1088,7 @@ mod tests {
 
     #[test]
     fn logistics_frontend_london_transfer_and_frozen_vehicle_cache() {
-        let mut world = wwo_map_lab::formal_bootstrap::WorldBootstrap::load().unwrap()
+        let mut world = crate::load_binary_test_bootstrap().unwrap()
             .create("british_isles_1900").unwrap();
         let scene = TransportScene::new(world.transport()).unwrap();
         let mut layer = Logistics::default();
@@ -1141,7 +1141,7 @@ mod tests {
 
     #[test]
     fn logistics_frontend_chantilly_preview_uses_registered_legs_without_remote_picking() {
-        let world = wwo_map_lab::formal_bootstrap::WorldBootstrap::load().unwrap().create("german_empire").unwrap();
+        let world = crate::load_binary_test_bootstrap().unwrap().create("german_empire").unwrap();
         let scene = TransportScene::new(world.transport()).unwrap();
         let mut layer = Logistics::default();
         let size = [1920,1080];
@@ -1180,7 +1180,7 @@ mod tests {
 
     #[test]
     fn logistics_frontend_berlin_player_projects_idle_rails_and_station() {
-        let world = wwo_map_lab::formal_bootstrap::WorldBootstrap::load().unwrap().create("german_empire").unwrap();
+        let world = crate::load_binary_test_bootstrap().unwrap().create("german_empire").unwrap();
         let scene = TransportScene::new(world.transport()).unwrap();
         let mut layer = Logistics::default();
         let size = [1920,1080];
@@ -1203,7 +1203,7 @@ mod tests {
 
     #[test]
     fn logistics_frontend_cold_warm_scope_and_commodity_projection() {
-        let world = wwo_map_lab::formal_bootstrap::WorldBootstrap::load().unwrap().create("german_empire").unwrap();
+        let world = crate::load_binary_test_bootstrap().unwrap().create("german_empire").unwrap();
         let scene = TransportScene::new(world.transport()).unwrap();
         let mut layer = Logistics::default();
         let size = [1280, 720];
