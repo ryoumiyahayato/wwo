@@ -96,7 +96,9 @@ impl InitialWorld {
         let reg = self.chapter_registration(id)?;
         let last = self.last_policy_session(reg.anchor)?;
         if chapter.state != CivicState::Active || last.voting == 0 || !last.support.contains_key(id) { return None; }
-        let axis = PolicyAxis::ALL.into_iter().max_by_key(|&axis| {
+        let axis = PolicyAxis::ALL.into_iter()
+            .filter(|&axis| !self.under_review_or_recent(row.id(), &Measure::Position(axis, 0)))
+            .max_by_key(|&axis| {
             let i = axis as usize;
             chapter.platform.program[i].abs_diff(last.policy[i])
         })?;

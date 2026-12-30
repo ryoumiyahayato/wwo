@@ -108,7 +108,7 @@ enum Request {
     Select(Panel, String), Bank(String), LandingArmy(String),
     LeverInspect(String), LeverAmplify(String), LeverReduce(String),
     LeverCash(String), LeverReferral(String), LeverLeverage(String), LeverBroker(String),
-    Character(CharacterAction), CancelCharacter(u64),
+    Character(CharacterAction), CancelCharacter(u64), Enroll(String),
     Constitution(OrgId, ConstitutionCommand), Heir(Option<String>),
     Challenge(PoliticalChallenge), Endorse(String), ResolveChallenge(String),
     Army(army::Action),
@@ -266,6 +266,16 @@ pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, red
 fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
     let player = actor(w).to_owned();
     match request {
+        Request::Enroll(org) => {
+            if w.organization_directory_access(&org) == 0 {
+                return Err(io::Error::other("本组织现已停止公开登记"));
+            }
+            w.join_local_association(&org)?;
+            Ok("已登记为普通会员。代表派系或经营本会须另获授权。".into())
+        }
+        Request::Character(CharacterAction::Join { ref organization, covert: false })
+            if w.organization_directory_access(organization) == 0 =>
+                Err(io::Error::other("本组织现已停止公开登记")),
         Request::Character(order) => { w.start_character_action(&player, order)?; Ok("行动已开始，费用与占用时间已登记".into()) }
         Request::CancelCharacter(id) => { w.cancel_character_action(&player, id)?; Ok("行动已取消；按既有规则释放预留资本".into()) }
         Request::LeverInspect(org_id) => w.apply_player_lever_inspect(&org_id),

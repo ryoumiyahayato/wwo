@@ -221,11 +221,11 @@ impl InitialWorld {
     // formal day owner without advancing unrelated world domains.
     #[cfg(test)]
     pub(super) fn review_ai_day(&mut self) -> io::Result<()> {
-        self.review_ai_economy_day()?;
+        self.review_ai_economy_day(Default::default())?;
         self.review_diplomacy(self.clock.current_day())
     }
 
-    pub(super) fn review_ai_economy_day(&mut self) -> io::Result<()> {
+    pub(super) fn review_ai_economy_day(&mut self, mut shifts:super::army::ShiftOffers) -> io::Result<()> {
         let calendar = Arc::clone(&self.ai_calendar);
         let day = self.clock.current_day();
         // Existing spot reorders have closed. Protect only collected cash
@@ -262,9 +262,10 @@ impl InitialWorld {
             }
             // Emergency relief and debt protection precede the discretionary
             // batch. Local services and reserve stores compete before payment.
-            self.review_civic_upkeep(area, &owners,&mut stores)?;
+            self.review_civic_upkeep(area, &owners,&mut stores,&mut shifts)?;
             for (owner,(districts,cap)) in stores {
-                self.procure_government_stores(&owner,unit,districts,cap)?;
+                let offers=shifts.remove(&owner).unwrap_or_default();
+                self.procure_government_stores_with_shifts(&owner,unit,districts,cap,offers)?;
             }
             for (owner,districts) in policy_reviews {
                 self.review_foreign_arms(owner)?;
@@ -285,6 +286,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.receive_arsenal_batches(shifts)?;
         for civic in &batch.civic_publishers {
             self.review_association_press(civic, day)?;
         }
@@ -431,7 +433,7 @@ impl InitialWorld {
             let (&parcel, &area) = slots.iter().find(|(id, a)| **a >= 36
                 && parcels.occupied.get(city.as_str()).is_none_or(|used| !used.contains(*id)))?;
             let district = self.administrative_opening.places.get(place);
-            if district.and_then(|d| self.administration().get(*d)).is_some_and(|s| s.contested) {return None}
+            self.check_build_jurisdiction(&org.place, place).ok()?;
             let book = self.administrative_market_book()?;
             let home = place == &org.place;
             if home && !home_demand { return None; }

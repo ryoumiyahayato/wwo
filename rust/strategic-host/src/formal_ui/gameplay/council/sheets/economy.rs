@@ -43,8 +43,7 @@ impl Sheet {
         let currency = w.organization_currency(id.as_str());
         self.section(format!("收支凭证   {} 至 {}", date(book.from_day), date(book.to_day)));
         if let Some((cash, frozen, free)) = book.balance {
-            self.text(format!("余额 {}     冻结 {}     可用 {}", currency.amount(cash),
-                currency.amount(frozen), currency.amount(free)));
+            self.text(currency.account_line("余额", cash, frozen, free));
             let amount = |value| currency.ledger_amount(value);
             self.fact(format!("共 {} 笔", book.total.count), format!("收 {}   支 {}",
                 amount(book.total.received), amount(book.total.paid)));

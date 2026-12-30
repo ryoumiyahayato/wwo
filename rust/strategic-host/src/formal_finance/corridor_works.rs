@@ -13,6 +13,7 @@ mod rail_recovery;
 #[path = "rail_concessions.rs"]
 mod rail_concessions;
 use rail_concessions::{RailConcession,RailOrder};
+use crate::formal_bootstrap::organization_registration::TerritorialEvent;
 
 const MAX_SLOTS: u32 = 128;
 const MAX_MEMBERS: usize = 4;
@@ -27,7 +28,38 @@ pub(super) struct CorridorWork {
     hours: u32, last_day: i64, arrears: i64,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")] pub(super) earmarked:BTreeMap<String,i64>,
 }
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct DisplacedWork {
+    edge: String,
+    cession: String,
+    pub(super) work: CorridorWork,
+}
+
+impl super::Finance {
+    fn next_corridor_serial(&self) -> u64 {
+        (self.works.len() + self.displaced_works.len()) as u64 + 1
+    }
+
+    pub(super) fn retain_corridor_receipts(&self, ledger: &Ledger, live: &mut crate::formal_ledger::Retention) {
+        for work in self.works.values().chain(self.displaced_works.iter().map(|r| &r.work)) {
+            live.ids.insert(format!("corridor-materials:{}", work.serial));
+            live.ids.extend(ledger.corridor_shift_ids(work.serial).map(str::to_owned));
+            live.references.extend(work.subscribed.keys().map(|id| format!("bond:{id}")));
+        }
+    }
+}
+
 impl CorridorWork {
+    fn signed_by(&self, owner: &str) -> bool {
+        self.operator == owner || self.government == owner
+            || self.concession.as_ref().is_some_and(|c| c.sovereign == owner)
+    }
+
+    fn payer(&self) -> String {
+        self.concession.as_ref().map(|g| g.investor_account.clone())
+            .unwrap_or_else(|| format!("account:treasury:{}", self.government))
+    }
     fn required_hours(&self) -> u32 { self.slots * if self.canal { 160 } else { 80 } }
     fn completed(&self) -> bool { self.hours == self.required_hours() }
     fn lots(&self, maintenance: bool) -> [(&'static str,i64); 3] {
@@ -42,11 +74,65 @@ impl CorridorWork {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn active_carrier_works<'a>(&'a self,owner:&'a str)
-        ->impl Iterator<Item=(&'a str,u32,u32,i64)>+'a {
+        ->impl Iterator<Item=(&'a str,u32,u32,i64,bool)>+'a {
         self.finance.works.iter().filter_map(move |(edge,w)|
-            (!w.completed() && (w.operator==owner || w.government==owner
-                || w.concession.as_ref().is_some_and(|c|c.sovereign==owner)))
-            .then(|| (edge.as_str(),w.hours,w.required_hours(),w.budget())))
+            (!w.completed() && w.signed_by(owner))
+            .then(|| (edge.as_str(),w.hours,w.required_hours(),w.budget(),self.corridor_paused(w))))
+    }
+
+    fn corridor_paused(&self, w: &CorridorWork) -> bool {
+        w.district.is_none_or(|d| self.administration().get(d).is_none_or(|s| s.contested
+            || s.occupation == crate::administrative::Occupation::Occupied)
+            || self.fiscal_district_owner(d) != Some(&w.government))
+    }
+
+    pub(in crate::formal_bootstrap) fn displaced_carrier_works<'a>(&'a self, owner: &'a str)
+        -> impl Iterator<Item=(u64,&'a str,&'a str,u32,u32,i64,i64,i64)>+'a {
+        self.finance.displaced_works.iter().rev().filter(move |r| r.work.signed_by(owner)).map(|r| {
+            let w = &r.work;
+            (w.serial, r.edge.as_str(), r.cession.as_str(), w.hours, w.required_hours(),
+                w.materials_paid, i64::from(w.hours)*w.hourly_wage, w.budget())
+        })
+    }
+
+    fn displaced_by(&self, w: &CorridorWork, event: &TerritorialEvent) -> bool {
+        let parent = self.fiscal_subject(&w.government).map(|(_, p)| p.organization.as_str());
+        !w.completed() && w.last_day <= event.minute / crate::formal_clock::MINUTES_PER_DAY
+            && w.district.is_some_and(|d| event.cedes(d, &w.government, parent))
+    }
+
+    pub(in crate::formal_bootstrap) fn close_ceded_works(&mut self, event: &TerritorialEvent) -> io::Result<()> {
+        let orders = self.finance.works.iter().filter(|(_, w)| self.displaced_by(w, event))
+            .map(|(edge, _)| (edge.clone(), event.order.id.clone())).collect();
+        self.release_displaced_works(orders)
+    }
+
+    pub(super) fn close_legacy_displaced_works(&mut self) -> io::Result<()> {
+        let orders = self.finance.works.iter().filter_map(|(edge, w)| {
+            if w.completed() || self.fiscal_district_owner(w.district?) == Some(&w.government) { return None; }
+            let event = self.territorial_events().iter().rev().find(|e| !e.rejected
+                && e.order.occupation == crate::administrative::Occupation::Unoccupied
+                && e.changes.iter().any(|c| Some(c.admin_id) == w.district))?;
+            self.displaced_by(w, event).then(|| (edge.clone(), event.order.id.clone()))
+        }).collect();
+        self.release_displaced_works(orders)
+    }
+
+    fn release_displaced_works(&mut self, orders: Vec<(String,String)>) -> io::Result<()> {
+        // Validate every distinct hold before changing any of them or committing the peace.
+        for (edge, _) in &orders {
+            let w = &self.finance.works[edge];
+            if !self.ledger.corridor_payroll_reserved(&w.payroll_hold(), &w.payer(), w.budget()) {
+                return Err(invalid("割让工区的工资预留与合同不符。"));
+            }
+        }
+        for (edge, cession) in orders {
+            let w = &self.finance.works[&edge];
+            self.ledger.release(&w.payroll_hold(), w.budget())?;
+            let work = self.finance.works.remove(&edge).unwrap();
+            self.finance.displaced_works.push(DisplacedWork { edge, cession, work });
+        }
+        Ok(())
     }
 
     pub(super) fn works_district(&self, place:&str) -> Option<AdminId> {
@@ -118,7 +204,7 @@ impl InitialWorld {
         if concession.as_ref().is_some_and(|g|self.allocation_room(&g.sovereign)==0) {
             return Err(invalid("特许合同签约方执行名额已满。"));
         }
-        let mut row=CorridorWork{concession,serial:self.finance.works.len() as u64+1, government,operator:operator.into(),unit,center,
+        let mut row=CorridorWork{concession,serial:self.finance.next_corridor_serial(), government,operator:operator.into(),unit,center,
             district:Some(district),slots,installed_before:before,canal,hourly_wage,last_day:self.clock.current_day(),..Default::default()};
         let lots=row.lots(false);
         let quote=lots.iter().try_fold(0i64,|s,(g,q)|self.macro_economy.construction_input_quote(&row.unit,&row.center,g,*q)
@@ -242,8 +328,7 @@ impl InitialWorld {
             if row.last_day>=day {continue}
             let row=row.clone();
             let district=row.district.ok_or_else(||invalid("工程无辖区。"))?;
-            if self.administration().get(district).is_none_or(|s|s.contested)
-                || self.fiscal_district_owner(district)!=Some(&row.government) {
+            if self.corridor_paused(&row) {
                 // A disputed worksite cannot charge or consume absent labor.
                 continue
             }
@@ -359,15 +444,18 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(super) fn validate_corridor_works(&self,works:&BTreeMap<String,CorridorWork>)->io::Result<()> {
+    pub(super) fn validate_corridor_works(&self,book:&super::Finance)->io::Result<()> {
         let mut ids=BTreeSet::new();
-        for (edge,r) in works{
+        let active = book.works.iter().map(|(edge, w)| (edge, w, None));
+        let closed = book.displaced_works.iter().map(|r| (&r.edge, &r.work, Some(&r.cession)));
+        let mut endings = BTreeSet::new();
+        for (edge,r,cession) in active.chain(closed) {
             let Some(s)=self.transport.network().segment(edge) else{return Err(invalid("工程引用了不存在的线路。"))};
             if let Some(g)=&r.concession {
                 self.validate_rail_grant(r,g)?;
             }
             if s.prototype_only || !matches!(s.mode,TransportMode::Rail|TransportMode::InlandWaterway)
-                || r.canal!=(s.mode==TransportMode::InlandWaterway) || r.serial==0 || r.serial>works.len() as u64 || !ids.insert(r.serial)
+                || r.canal!=(s.mode==TransportMode::InlandWaterway) || r.serial==0 || r.serial>=book.next_corridor_serial() || !ids.insert(r.serial)
                 || !(1..=MAX_SLOTS).contains(&r.slots) || r.installed_before==0 || r.installed_before>s.profile.capacity_units
                 || !(1..=1_000_000).contains(&r.hourly_wage) || r.hours>r.required_hours()
                 || !(1..=MAX_AMOUNT).contains(&r.materials_paid) || !(0..=self.clock.current_day()).contains(&r.last_day)
@@ -380,10 +468,61 @@ impl InitialWorld {
                 || r.subscribed.len()>MAX_MEMBERS || r.subscribed.iter().enumerate().any(|(n,(id,_))|
                     id!=&format!("corridor_{}_{}",r.serial,n+1))
                 || r.completed() && s.profile.capacity_units<r.installed_before.saturating_add(r.slots)
-                || !self.ledger.corridor_payroll_reserved(&r.payroll_hold(),r.concession.as_ref().map(|g|g.investor_account.as_str()).unwrap_or(&format!("account:treasury:{}",r.government)),r.budget()){
+                || !self.ledger.corridor_payroll_reserved(&r.payroll_hold(), &r.payer(), if cession.is_some() {0} else {r.budget()}){
                 return Err(invalid("工程工时、财政预留或线路状态不相符。"));
+            }
+            if let Some(id) = cession {
+                if !endings.insert((edge,id)) || !r.earmarked.is_empty()
+                    || !self.territorial_events().iter().any(|e| &e.order.id == id && self.displaced_by(r, e)) {
+                    return Err(invalid("终止工程缺少相应的工区割让记录或重复清算。"));
+                }
             }
         }
         Ok(())
     }
+}
+
+#[cfg(test)]
+#[test]
+fn peace_cession_releases_only_unearned_corridor_payroll() -> io::Result<()> {
+    use crate::formal_bootstrap::{WorldBootstrap, organization_registration::{TerritorialChange, TerritorialOrder}};
+    use crate::administrative::Occupation;
+    let mut world = WorldBootstrap::load()?.create("empire_of_japan")?;
+    let japan = "organization:gov_empire_of_japan";
+    let usa = "organization:gov_united_states_1900";
+    let tokyo = AdminId::from_pixel(4957).unwrap();
+    let payer = world.ledger.treasury_account(japan)?;
+    let donor = world.named_people().filter_map(|id| world.ledger.default_account(id))
+        .find(|a| a.available >= 100).unwrap().account_id.to_owned();
+    world.ledger.transfer("case:corridor-budget", &donor, &payer, 100, 0, "employer_reserve", japan)?;
+    let (edge, installed_before) = world.transport.network().segments()
+        .find(|s| !s.prototype_only && s.mode == TransportMode::Rail && s.profile.capacity_units > 0)
+        .map(|s| (s.id.clone(), s.profile.capacity_units)).unwrap();
+    let operator = world.organizations().find(|org| org.is_merchant()).unwrap().id.clone();
+    let (center, unit) = world.macro_economy.local.iter().next().map(|(k,v)| (k.clone(),v.unit.clone())).unwrap();
+    let w = CorridorWork { serial: 1, government: japan.into(), operator: operator.clone(), district: Some(tokyo),
+        center, unit, installed_before, slots: 1, hours: 8, hourly_wage: 1, materials_paid: 20, ..Default::default() };
+    world.ledger.transfer("corridor-shift:1:0:wage", &payer, &donor, 8, 0, "wage", &edge)?;
+    world.ledger.reserve(&w.payroll_hold(), &payer, w.budget())?;
+    world.finance.works.insert(edge.clone(), w);
+    let before = world.ledger.default_account(japan).unwrap().available;
+    let order = TerritorialOrder { id: "diplomacy:cession:case".into(), occupation: Occupation::Unoccupied,
+        change: TerritorialChange::Transfer { from: japan.into(), to: usa.into(), regions: [tokyo].into() }};
+    world.settle_peace_territory(&[japan.into(), usa.into()], "case", Some(order))?;
+    world.close_legacy_displaced_works()?;
+    assert_eq!(world.ledger.default_account(japan).unwrap().available, before + 72);
+    assert!(!world.finance.works.contains_key(&edge));
+    assert_eq!(world.finance.next_corridor_serial(), 2);
+    for owner in [japan, &operator] {
+        assert_eq!(world.active_carrier_works(owner).count(), 0);
+        assert_eq!(world.displaced_carrier_works(owner).next().unwrap().6, 8);
+    }
+    let mut live = crate::formal_ledger::Retention::default();
+    world.finance.retain_corridor_receipts(&world.ledger, &mut live);
+    assert!(live.ids.contains("corridor-shift:1:0:wage"));
+    let mut book: super::Finance = serde_json::from_value(serde_json::to_value(&world.finance)?)?;
+    world.validate_corridor_works(&book)?;
+    book.displaced_works.push(book.displaced_works[0].clone());
+    assert!(world.validate_corridor_works(&book).is_err());
+    Ok(())
 }

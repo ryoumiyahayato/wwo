@@ -14,8 +14,8 @@ impl InitialWorld {
             return Err(invalid("action requires a living adult civilian at a known location"));
         }
         if let Some(id) = order.organization() {
-            if self.civic_chapter(id).is_some() && matches!(order, CharacterAction::Join { .. }) {
-                return Err(invalid("registered chapters require a funded application"));
+            if let CharacterAction::Join { covert, .. } = order {
+                if !self.accepts_direct_membership(id, *covert) { return Err(invalid("该组织当前不受理此类入会申请。")); }
             }
             let civic = self.civic_organization(id).ok_or_else(|| invalid("action requires a registered civic organization"))?;
             if !self.local_to_civic(actor, id) { return Err(invalid("actor is outside the organization's district")); }
@@ -116,7 +116,8 @@ impl InitialWorld {
         let record = CharacterActionRecord { id, actor: actor.into(), order, place: self.current_place(actor).unwrap().into(),
             start_minute: start, end_minute: end, completed_minute: None, quote,
             resources_before: self.character_resources(actor).unwrap(), roll_bps: draw(actor, id, start),
-            outcome: ActionOutcome::Pending, reason: "行动进行中".into(), settled: None, intrigue, council_motion: None };
+            outcome: ActionOutcome::Pending, reason: "行动进行中".into(), settled: None, intrigue,
+            council_motion: None, withdrawn_minute: None };
         if self.ledger.default_account(SERVICE).is_none() { self.ledger.open_firm(SERVICE, SERVICE_ACCOUNT, 0)?; }
         let from = self.ledger.default_account(actor).unwrap().account_id.to_owned();
         if quote.capital > 0 { self.ledger.reserve(&record.hold(), &from, quote.capital)?; }

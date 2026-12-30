@@ -16,6 +16,24 @@ impl InitialWorld {
         matches!(key,"small_arms"|"ammunition") && self.arms_inbound(id,key)>0
     }
 
+    // A daily issue is spent on the day it reaches the unit. A later issue
+    // cannot feed yesterday's troops. Wait for signed freight and durable
+    // replacements, but close an unmet field issue on its actual receipt.
+    pub(super) fn field_shortfall(&self, r: &ResultRow, day: i64) -> Option<String> {
+        if r.phase != AllocationPhase::Waiting { return None; }
+        let army = self.armies().get(&r.org)?;
+        let book = &self.org_registry.allocation;
+        let issue = book.policy(&r.org, &r.item)?.last.as_ref()?;
+        if issue.day != day || issue.spent >= issue.gap { return None; }
+        if let Some(&goal) = army.equipment_targets().get(&r.item) {
+            let owned = army.ordnance.equipment_milli.get(&r.item).copied().unwrap_or(0);
+            if owned < book.target(&r.org, &r.item).limit(goal) { return None; }
+        }
+        let amount = |value: i64| self.allocation_quantity(&r.item, i128::from(value));
+        Some(format!("当日实发 {}，短发 {}，缺额不转入次日", amount(issue.spent),
+            amount(issue.gap - issue.spent)))
+    }
+
     pub(super) fn execution_need(&self,row:&Org,key:&str) -> Need {
         use Need::*;
         let id=row.id().as_str();
@@ -48,7 +66,7 @@ impl InitialWorld {
                 stock.min(target.limit(equipment)).saturating_add(self.unissued_army_freight_milli(id,key)));
         }
         if key=="office" || key=="activity" {
-            if self.civic_retired(id) || self.organization_fund(id).is_none() { return Absent; }
+            if !self.paper_eligible(id) || self.organization_fund(id).is_none() { return Absent; }
             let (target,issued,_)=self.association_paper_need(id,key,day);
             return compare(target,issued);
         }

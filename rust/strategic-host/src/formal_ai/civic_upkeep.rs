@@ -117,7 +117,7 @@ impl InitialWorld {
     }
 
     pub(super) fn review_civic_upkeep(&mut self, area: &Assessment, owners: &[String],
-        stores:&mut BTreeMap<String,(&[AdminId],i64)>) -> io::Result<()> {
+        stores:&mut BTreeMap<String,(&[AdminId],i64)>, shifts:&mut crate::formal_bootstrap::army::ShiftOffers) -> io::Result<()> {
         let Some(book) = self.administrative_market_book() else { return Ok(()); };
         let allowed = owners.iter().collect::<BTreeSet<_>>();
         let payers = area.districts.iter().filter_map(|&district| {
@@ -168,7 +168,8 @@ impl InitialWorld {
             let services = self.civic_quote(&anchor, &SERVICE_GOODS, &service);
             let civic = [housing.claim("housing"), services.claim("services")];
             let grants=if let Some((districts,limit))=stores.remove(&owner) {
-                self.settle_treasury_batch(&owner,&area.unit,districts,limit,shared,budget,&civic)?
+                self.settle_treasury_batch(&owner,Some((&area.unit,districts,limit)),shared,budget,&civic,
+                    shifts.remove(&owner).unwrap_or_default())?
             } else {
                 let g=book.split(&owner,budget,&civic);
                 [g[0],g[1]]
@@ -286,7 +287,7 @@ impl InitialWorld {
         self.civic_authority(owner).0
     }
 
-    fn civic_authority(&self,owner:&str)->(i64,i64) {
+    pub(super) fn civic_authority(&self,owner:&str)->(i64,i64) {
         let now = self.clock.snapshot().total_minutes;
         let since = now - REVIEW_DAYS * MINUTES_PER_DAY;
         let prior = self.ledger.carried_fiscal(owner, since);
@@ -367,8 +368,8 @@ mod tests {
             world.civic_quote(&center, &SERVICE_GOODS, &services).claim("services")];
         assert_eq!(civic.map(|c|c.gap), [80,80]);
         assert_eq!(world.org_registry.allocation.split(&owner,30,&civic), [15,15]);
-        assert_eq!(world.settle_treasury_batch(&owner,unit,&[district],0,30,30,&civic)?, [15,15]);
-        let grants = world.settle_treasury_batch(&owner,unit,&[district],0,100,100,&civic)?;
+        assert_eq!(world.settle_treasury_batch(&owner,Some((unit,&[district],0)),30,30,&civic,vec![])?, [15,15]);
+        let grants = world.settle_treasury_batch(&owner,Some((unit,&[district],0)),100,100,&civic,vec![])?;
         assert_eq!(grants, [20,80]);
         let paid = world.macro_economy.settle_civic_upkeep(&mut world.ledger,
             &center, &owner, 0, grants, housing, services)?;

@@ -247,6 +247,100 @@ fn relocation_blocks_a_new_resident_vote_but_keeps_the_lawful_ballot() -> io::Re
 }
 
 #[test]
+fn refusing_caucus_leaves_the_only_election_nominee_for_a_willing_sponsor() -> io::Result<()> {
+    use crate::{formal_bootstrap::market_party::OrgId, org_core::Percent};
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("empire_of_japan")?;
+    let id = OrgId::new("organization:gov_german_empire")?;
+    let raw = id.as_str();
+    let leader = w.government_cabinet(raw).unwrap().leader.clone().unwrap();
+    approve(&mut w, raw, &leader, GovernmentProposal::Transfer {
+        path: PowerTransfer::RoyalAppointment,
+        incoming: Cabinet { leader: Some(leader.clone()), ministers: BTreeSet::new() },
+    });
+    w.propose_government_change(raw, &leader, GovernmentProposal::Amend(
+        Amendment::Head(HeadOfState::PeriodicallyElected)))?;
+    w.clock.advance_minutes(2 * MINUTES_PER_DAY)?;
+    w.vote_government_change(raw, &leader, true)?;
+    w.clock.advance_minutes(4 * MINUTES_PER_DAY)?;
+    w.advance_constitutions()?;
+    assert!(w.regime_government(raw).unwrap().motion.as_ref().unwrap().carried());
+    let lead = w.org_registry.live(&id)?.ruling_faction();
+    let other = 1 - lead;
+    w.org_registry.set_discontent(&id, lead, Percent::new(90)?)?;
+    w.org_registry.set_discontent(&id, other, Percent::new(0)?)?;
+    let weights = w.support_weights(&id);
+    assert!(weights[other] > weights[lead]);
+    w.clock.advance_minutes(7 * MINUTES_PER_DAY)?;
+    w.advance_constitutions()?;
+    let gov = w.regime_government(raw).unwrap();
+    let election = gov.motion.as_ref().expect("the willing sponsor must be offered the remaining nominee");
+    assert_eq!(election.sponsor, Some(lead));
+    assert_eq!(election.alternatives().count(), 1);
+    assert!(!w.caucus_accepts(&id, other, &election.proposal));
+    assert!(matches!(&election.proposal, GovernmentProposal::Transfer {
+        path: PowerTransfer::Election, incoming } if incoming == gov.cabinet()));
+    assert!(!election.carried() && !election.electorate.is_empty());
+    w.validate_governance()?;
+    w.validate_offices()
+}
+
+#[test]
+fn lone_committee_deputy_needs_a_vote_after_the_titular_officer_dies() -> io::Result<()> {
+    use crate::{formal_bootstrap::market_party::OrgId, org_core::Principal};
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("empire_of_japan")?;
+    let id = OrgId::new("organization:gov_german_empire")?;
+    let raw = id.as_str();
+    let cabinet = w.government_cabinet(raw).unwrap();
+    let titular = cabinet.leader.clone().unwrap();
+    let deputy = cabinet.ministers.first().unwrap().clone();
+    approve(&mut w, raw, &titular, GovernmentProposal::Transfer {
+        path: PowerTransfer::RoyalAppointment,
+        incoming: Cabinet { leader: Some(titular.clone()), ministers: BTreeSet::from([deputy.clone()]) },
+    });
+    approve(&mut w, raw, &titular, GovernmentProposal::Amend(Amendment::Head(HeadOfState::CommitteeNominee)));
+    let mut seat = w.org_registry.office(&id).unwrap().clone();
+    seat.acting = Some(Principal::Person(deputy.clone()));
+    w.commit_office(&id, seat)?;
+    let confirm = |gov: &Government| GovernmentProposal::Transfer {
+        path: PowerTransfer::CommitteeSelection, incoming: gov.cabinet().clone(),
+    };
+    let gov = w.regime_government(raw).unwrap();
+    assert!(w.check_government_proposal(raw, gov, &confirm(gov)).is_err());
+    let dead = crate::formal_character::political_death(&w.player, &w.identities,
+        w.character.day, &w.character, &titular, "regression: committee vacancy").unwrap();
+    w.settle_person_death(&titular, w.clock.snapshot().total_minutes)?;
+    w.character = dead;
+    let mut w = b.restore_native(serde_json::from_value(w.snapshot())?)?;
+    let count = w.named_people().count();
+    let days = 30 - w.clock.current_day().rem_euclid(30);
+    w.clock.advance_minutes(days * MINUTES_PER_DAY)?;
+    w.advance_offices()?;
+    let gov = w.regime_government(raw).unwrap();
+    let m = gov.motion.as_ref().unwrap();
+    assert_eq!(m.proposal, confirm(gov));
+    assert_eq!(m.electorate, BTreeSet::from([deputy.clone()]));
+    assert!(m.sponsor.is_some() && !m.carried());
+    w.validate_governance()?;
+    w.clock.advance_minutes(6 * MINUTES_PER_DAY)?;
+    w.advance_offices()?;
+    assert!(w.regime_government(raw).unwrap().motion.as_ref().unwrap().carried());
+    assert!(w.org_registry.office_is_acting(&id));
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.advance_offices()?;
+    let roles = w.government_mandate(raw).unwrap();
+    assert!(!roles.acting);
+    assert_eq!(roles.head_of_state, Some(deputy.as_str()));
+    assert_eq!(roles.signatory, Some(deputy.as_str()));
+    let gov = w.regime_government(raw).unwrap();
+    assert!(w.check_government_proposal(raw, gov, &confirm(gov)).is_err());
+    assert_eq!(w.named_people().count(), count);
+    w.validate_governance()?;
+    w.validate_offices()
+}
+
+#[test]
 fn elected_vacancy_with_a_serving_deputy_can_open_an_early_election() {
     use crate::formal_bootstrap::market_party::OrgId;
     use crate::org_core::{OfficeCommand, Principal};

@@ -76,7 +76,6 @@ impl InitialWorld {
             }
             choices.push(Measure::Invest { issuer: org.id.clone(), units });
             if !automatic && units > 1 { choices.push(Measure::Invest { issuer: org.id.clone(), units: units / 2 }); }
-            if automatic { break; }
         }
         choices
     }
@@ -182,7 +181,12 @@ mod tests {
         // no guaranteed majority. Neither chamber receives voting instructions.
         let sponsor = |world: &InitialWorld| world.support_weights(&buyer).into_iter()
             .enumerate().max_by_key(|(_, seats)| *seats).unwrap().0;
-        let n = w.file_motion(&buyer, sponsor(&w), offer)?;
+        // The two blocs can start level. The dues-paying member backs the
+        // sponsor, without joining it or issuing a voting instruction.
+        let proposer = sponsor(&w);
+        w.support_faction(&buyer, Some(proposer))?;
+        assert!(!w.represents_faction(&buyer, proposer, &person));
+        let n = w.file_motion(&buyer, proposer, offer)?;
         let vote_day = w.motion(&buyer, n)?.decide;
         let bogus = Measure::Issue { subscriber: fund.into(), authorization: n, units: 12 };
         assert!(w.file_motion(&issuer, 0, bogus.clone()).is_err());

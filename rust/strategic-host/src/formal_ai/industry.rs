@@ -220,7 +220,7 @@ impl InitialWorld {
             let Some((&parcel_id, _)) = slots.iter().find(|(id, area)|
                 **area >= 36 && parcels.occupied.get(city).is_none_or(|used| !used.contains(*id))) else { continue };
             let Some(&district) = self.administrative_opening.places.get(place) else { continue };
-            if self.administration().get(district).is_some_and(|s| s.contested) || crisis.strikes(district)
+            if self.check_build_jurisdiction(&org.place, place).is_err() || crisis.strikes(district)
                 || self.market_unit_at(place) != Some(org.unit.as_str()) { continue; }
             let center = self.stock_center(&org.unit, place);
             let Some(node) = self.macro_economy.local.get(&center) else { continue };

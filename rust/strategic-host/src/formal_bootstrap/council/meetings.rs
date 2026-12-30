@@ -49,6 +49,18 @@ impl InitialWorld {
             }
             decide = m.decide;
         }
+        if matches!(measure, Measure::Appoint(_)) {
+            if !self.appointment_before_election(row, decide) {
+                return Err(invalid("表决日已到本届换届期，请待换届后再提名"));
+            }
+            // Reserve the next full day for a majority appointment or
+            // automatic vacancy review. Alternatives share the first ballot.
+            if self.organization_motions(id).iter().any(|m| matches!(m.measure, Measure::Appoint(_))
+                && matches!(m.stage, Stage::Rejected | Stage::Failed | Stage::Revoked)
+                && m.closed.is_some_and(|closed| day <= closed + 1)) {
+                return Err(invalid("人事案未落实，须保留下一日供法定任免或补缺"));
+            }
+        }
         if let Measure::Revoke(number) = measure { self.check_repeal_date(id, *number, decide)?; }
         if pending >= row.factions().len() * 3 { return Err(invalid("本期议程已满")); }
         if self.council_totals().filed == u64::MAX { return Err(invalid("议案编号已用尽")); }
@@ -64,8 +76,11 @@ impl InitialWorld {
         let day = self.clock.current_day();
         self.org_registry.councils.totals.filed += 1;
         let number = self.council_totals().filed;
+        let affiliation_revision = measure.affiliation_subject(id)
+            .and_then(|subject| self.org_registry.reporting_row(subject))
+            .map(Org::affiliation_revision);
         self.chamber_mut(id).motions.push(Motion {
-            number, sponsor: slot, measure, basis, opened: day, decide,
+            number, sponsor: slot, measure, basis, opened: day, decide, affiliation_revision,
             deadline: decide + COMMISSION_DAYS, stage: Stage::Draft, closed: None,
             tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None,
             note: "派系起草中，允许其他派系提交替案".into(),
@@ -378,7 +393,13 @@ impl InitialWorld {
             }
         }
         let valid: Vec<_> = choices.iter().map(|m| {
-            self.measure_basis(id, &m.measure).ok() == Some(m.basis)
+            // An old save can still contain an open docket spanning a
+            // renewal. The old ballot cannot displace the newly seated term.
+            let current = !matches!(m.measure, Measure::Appoint(_))
+                || self.org_registry.live(id).is_ok_and(|row|
+                    self.appointment_before_election(row, self.clock.current_day())
+                    && self.org_registry.office(id).is_none_or(|o| o.since_day <= m.opened));
+            current && self.same_mandate(id, m) && self.measure_basis(id, &m.measure).ok() == Some(m.basis)
                 && self.check_local_decision(id, &m.measure).is_ok()
         }).collect();
         let required: Vec<_> = choices.iter()

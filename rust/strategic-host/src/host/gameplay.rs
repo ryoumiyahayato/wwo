@@ -347,8 +347,10 @@ impl Host {
                 if !gameplay::council::apply(input, desk, w)? { return Ok(()); }
             }
             Control::VisitOrganization => {
-                let raw = desk.selected_region_org.as_deref().or_else(|| desk.operations.selected_org())
-                    .ok_or_else(|| invalid("请先选择一个组织"))?;
+                let raw = if desk.drawer == Drawer::Actions { desk.operations.selected_org() }
+                    else { desk.selected_region_org.as_deref() }
+                    .filter(|id| w.organization_directory_access(id) > 0)
+                    .ok_or_else(|| invalid("请先选择一个可查阅的组织"))?;
                 let id = wwo_map_lab::formal_bootstrap::market_party::OrgId::new(raw)?;
                 desk.open(Drawer::Council);
                 desk.council.visit(id);
@@ -381,7 +383,8 @@ impl Host {
                 desk.open(Drawer::Diplomacy);
             }
             Control::ContactOrg(i) => {
-                let Some(org_id) = desk.region_orgs.borrow().get(i).cloned() else {
+                let Some(org_id) = desk.region_orgs.borrow().get(i)
+                    .filter(|id| w.organization_directory_access(id) > 0).cloned() else {
                     return Err(invalid("组织入口已失效"));
                 };
                 desk.selected_region_org = Some(org_id.clone());

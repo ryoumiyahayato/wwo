@@ -66,7 +66,8 @@ impl InitialWorld {
             let debt = self.finance.debts.get(&format!("bond:{}", order.id))
                 .ok_or_else(|| invalid("承销债券缺少还款账。"))?;
             if debt.creditor_account != bank.account { continue; }
-            if !self.finance.works.values().any(|w| w.subscribed.get(&order.id) == Some(id)
+            if !self.finance.works.values().chain(self.finance.displaced_works.iter().map(|r| &r.work))
+                .any(|w| w.subscribed.get(&order.id) == Some(id)
                 && w.government == order.government) {
                 return Err(invalid("线路承销没有对应的工程。"));
             }

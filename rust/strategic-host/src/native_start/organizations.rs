@@ -8,11 +8,12 @@ use wwo_map_lab::formal_bootstrap::{
 };
 
 pub(super) fn accessible(world: &InitialWorld, org: &Organization, drawer: &str) -> bool {
-    match drawer {
+    let listed = match drawer {
         "local" => world.player_current_place() == Some(org.place.as_str()),
         "relations" => world.player_organization_role(&org.id).is_some(),
         _ => false,
-    }
+    };
+    listed && world.organization_directory_access(&org.id) > 0
 }
 
 pub(super) fn directory(world: &InitialWorld, drawer: &str) -> Vec<Value> {
@@ -46,6 +47,8 @@ fn person_name(world: &InitialWorld, person: &str) -> String {
 }
 
 pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
+    let access = world.organization_directory_access(&org.id);
+    if access == 0 { return Vec::new(); }
     let money = world.organization_currency(&org.id);
     let role = world.player_organization_role(&org.id);
     let local = world.player_current_place() == Some(org.place.as_str());
@@ -166,7 +169,7 @@ pub(super) fn details(world: &InitialWorld, org: &Organization) -> Vec<Value> {
             ));
         }
     }
-    for member in world.organization_members(&org.id) {
+    for member in world.organization_members(&org.id).into_iter().filter(|_| access >= 50) {
         let contact = matches!(member.role, OrganizationRole::Coordinator);
         let public_office = member.role == OrganizationRole::Officeholder;
         if role.is_none() && !contact && !public_office {

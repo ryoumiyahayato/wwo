@@ -1156,6 +1156,12 @@ impl Ledger {
         self.regional.as_ref().and_then(|r|r.reservations.get(id)).map_or(amount==0,|h|h.account_id==account && h.amount==amount)
     }
 
+    pub(crate) fn corridor_shift_ids(&self, serial:u64) -> impl Iterator<Item=&str> {
+        let prefix = format!("corridor-shift:{serial}:");
+        self.transaction_indexes.range(prefix.clone()..)
+            .take_while(move |(id,_)| id.starts_with(&prefix)).map(|(id,_)| id.as_str())
+    }
+
     pub(crate) fn public_transport_operating_cash(&self, hold: &str) -> i64 {
         self.regional.as_ref().and_then(|r| r.reservations.get(hold))
             .filter(|h| h.account_id == TRANSPORT_ACCOUNT).map_or(0, |h| h.amount)

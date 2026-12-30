@@ -323,30 +323,39 @@ impl InitialWorld {
             let Some(d) = self.deployed_district(enemy) else { continue };
             let Some(owner) = self.dominion_protector(d) else { continue };
             if self.at_war(owner, &enemy.government) && !self.player_directs(owner) {
-                threats.entry(d).or_insert_with(|| (owner.to_owned(), enemy.cell, enemy.point));
+                threats.entry((d, enemy.cell)).or_insert_with(|| (owner.to_owned(), enemy.point));
             }
         }
         let mut committed = BTreeSet::new();
-        for (district, (owner, target, point)) in threats {
+        for ((_, target), (owner, point)) in threats {
             if committed.contains(&owner) { continue; }
             let mut available = Vec::new();
             let mut covered = false;
             for (id, army) in &self.armies.units {
                 if army.government != owner || army.strength == 0 || self.army_unavailable_for_land(id)
                     || !self.home_commands_army(army) { continue; }
-                if same_space(army.cell, target) || army.destination.is_some_and(|goal|
-                    same_space(goal, target) || goal.interior_point()
-                        .and_then(|p| self.administrative_opening.district_at(p)) == Some(district))
-                {
+                let present = same_space(army.cell, target);
+                if present && self.armies.engaged(id) {
                     covered = true;
                     break;
                 }
-                if army.destination.is_some() || self.armies.pending.contains(id)
-                    || army.supply != ArmySupply::Connected || !self.army_supplied_by_home(army)
+                if army.supply != ArmySupply::Connected || !self.army_supplied_by_home(army)
                     || army.ordnance.last_day != Some(day) || army.ordnance.ammunition_bp == 0
                     || !army.ordnance.rations.as_ref().is_some_and(|r| r.shortfall_milli() == 0)
-                    || !self.can_order_army_march(&owner, id) || self.player_commands_army(id)
                 { continue; }
+                if present && army.destination.is_none() {
+                    covered = true;
+                    break;
+                }
+                if !self.can_order_army_march(&owner, id) { continue; }
+                if let Some(goal) = army.destination {
+                    if same_space(goal, target) && self.validate_army_march(&owner, id, goal).is_ok() {
+                        covered = true;
+                        break;
+                    }
+                    continue;
+                }
+                if self.armies.pending.contains(id) || self.player_commands_army(id) { continue; }
                 available.push((ground_distance_metres(army.point, point) as u64, id.clone()));
             }
             if covered { continue; }

@@ -262,6 +262,44 @@ fn two_formations_share_the_stock_once_and_exclude_captives() {
 }
 
 #[test]
+fn short_daily_issue_closes_its_project_at_the_receipt_and_does_not_reopen() {
+    use crate::formal_bootstrap::allocation::{AllocationChange, AllocationPhase, Satisfaction};
+    let b = opening();
+    let (mut w, center, seller) = ready(&b, 1);
+    let key = "preserved_food";
+    let before = w.allocation_view(ID).unwrap().active;
+    w.apply_player_allocation(ID, AllocationChange::Target(key.into(), Some(Satisfaction::Medium))).unwrap();
+    w.apply_player_allocation(ID, AllocationChange::Start(key.into())).unwrap();
+    let number = w.allocation_serial(ID, key).unwrap();
+    assert_eq!(w.allocation_view(ID).unwrap().active, before + 1);
+    let full = w.staple_weight_target() * 1000;
+    let supply = full / 4;
+    w.macro_economy.set_test_local_inventory(&center, "bread", supply as f64 / 1000.);
+    let paid = w.ledger.market_cash(&seller);
+    w.advance_army_day().unwrap();
+    let receipt = w.armies()[ID].ordnance.rations.as_ref().unwrap();
+    assert_eq!(receipt.issued_milli(), supply);
+    assert!(receipt.spending() > 0);
+    assert_eq!(w.ledger.market_cash(&seller) - paid, receipt.spending());
+    let after = w.ledger.cash_conservation();
+    w.advance_allocations().unwrap();
+    assert_eq!(w.allocation_phase(ID, key, number), Some(AllocationPhase::Failed));
+    let view = w.allocation_view(ID).unwrap();
+    let item = view.items.iter().find(|item| item.id == key).unwrap();
+    assert!(item.detail.contains("短发"));
+    assert!(!item.stopped && item.manual);
+    assert_eq!(view.active, before);
+    w.macro_economy.set_test_local_inventory(&center, "bread", full as f64 / 1000.);
+    w.clock.advance_minutes(crate::formal_clock::MINUTES_PER_DAY).unwrap();
+    w.advance_army_day().unwrap();
+    w.advance_allocations().unwrap();
+    assert_eq!(w.armies()[ID].ordnance.rations.as_ref().unwrap().issued_milli(), Satisfaction::Medium.limit(full));
+    assert_eq!(w.allocation_phase(ID, key, number), Some(AllocationPhase::Failed));
+    assert_eq!(w.allocation_serial(ID, key), Some(number));
+    assert_eq!(w.ledger.cash_conservation(), after);
+}
+
+#[test]
 fn daily_supply_splits_one_shelf_by_gap_then_charter_and_priority() {
     use crate::formal_bootstrap::allocation::{AllocationChange,Priority};
     let b=opening();

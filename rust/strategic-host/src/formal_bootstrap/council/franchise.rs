@@ -83,10 +83,14 @@ impl InitialWorld {
     }
 
     pub fn participation(&self, id: &OrgId, person: &str) -> Participation {
-        self.org_registry.councils.sessions.get(id)
-            .and_then(|s| s.participation.get(person)).copied()
-            .filter(|_| self.council_member(id, person))
-            .unwrap_or_default()
+        let Some(body) = self.org_registry.councils.sessions.get(id) else { return Participation::default() };
+        let mut p = body.participation.get(person).copied().unwrap_or_default();
+        if let Some((slot, until)) = self.active_pledge(id, person) {
+            if p.support != Some(slot) { p = Participation::default(); }
+            p.support = Some(slot);
+            p.pledged_until = until;
+        }
+        if p != Participation::default() && self.council_member(id, person) { p } else { Participation::default() }
     }
 
     /// A serving officer is not by definition a faction leader. Old political
@@ -236,9 +240,9 @@ impl InitialWorld {
                 - i32::from(f.discontent.get())).max(1) as u32
         }).collect();
         if let Some(body) = chamber {
-            for (person, p) in &body.participation {
-                if let Some(n) = p.support.and_then(|slot| seats.get_mut(slot)) {
-                    if self.council_member(id, person) { *n = n.saturating_add(1); }
+            for person in body.participation.keys().map(String::as_str).chain(self.returning_supporters(body)) {
+                if let Some(n) = self.participation(id, person).support.and_then(|slot| seats.get_mut(slot)) {
+                    *n = n.saturating_add(1);
                 }
             }
         }
@@ -277,12 +281,8 @@ impl InitialWorld {
                 .unwrap_or(Principal::Faction(0));
             *registered.entry(title).or_default() += i128::from(flow.amount);
         }
-        let total = i128::from(bank.capital_paid);
-        // Opening capital without individual receipts remains a collective
-        // title. Deposits, rescue loans and retained interest grant no vote.
-        let remainder = total - registered.values().sum::<i128>();
-        if remainder < 0 { return Some(Vec::new()); }
-        if remainder > 0 { *registered.entry(Principal::Faction(0)).or_default() += remainder; }
+        // The bank also owes rescuers a liquidation claim. Only subscription
+        // receipts convey franchise, including any collective subscription.
         // Use paid minor units. Rounding equal subscriptions to a percentage
         // before the vote could manufacture an election winner.
         Some(registered.into_iter().map(|(p,n)| (p,n as u64)).collect())

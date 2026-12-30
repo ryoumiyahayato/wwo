@@ -322,7 +322,10 @@ impl Sheet {
             self.note("只读。取得组织成员资格后方可登记支持。");
             if w.can_join_local_association(id.as_str()) { self.button("登记加入本会", Choice::Enroll); }
         } else if p.pledged_until > day {
-            self.fact("支持承诺", format!("{} 到期，尚余 {} 日", date(p.pledged_until), p.pledged_until - day));
+            if let Some(slot) = p.support {
+                self.fact("支持承诺", format!("{} · {} 到期，尚余 {} 日，期内不能改派或撤回",
+                    w.faction_name(id,slot), date(p.pledged_until), p.pledged_until - day));
+            }
         }
         for (slot, f) in row.factions().iter().enumerate() {
             let chair = w.faction_chair(id,slot);

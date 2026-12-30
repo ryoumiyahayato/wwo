@@ -53,6 +53,13 @@ impl Currency {
         self.localized(centimes, false)
     }
 
+    /// Keep all three figures in the same unit, including a zero reserve.
+    pub fn account_line(self, label: &str, cash: i64, held: i64, free: i64) -> String {
+        let unit = self.denomination(i128::from(cash));
+        format!("{label} {} {}    冻结 {} {}    可用 {} {}", unit.number(cash), unit.name,
+            unit.number(held), unit.name, unit.number(free), unit.name)
+    }
+
     /// Military obligations can exceed the range of an individual cash posting.
     pub fn ledger_amount(self, centimes: i128) -> String {
         if self.symbol == "Fr" || self.symbol == currency("kingdom_of_nepal").symbol

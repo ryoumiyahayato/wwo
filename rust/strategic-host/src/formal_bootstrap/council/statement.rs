@@ -103,7 +103,7 @@ impl InitialWorld {
         let firm = self.organization(raw).and_then(|o| o.firm.as_deref());
         let mut loads = BTreeMap::<(&str, &str, &str), (usize, i128)>::new();
         for lot in self.allocation_lots() {
-            let equipment = lot.pending_equipment_for(raw);
+            let equipment = self.equipment_operator(lot) == Some(raw);
             let supply = lot.consignee_army.as_deref() == Some(raw);
             let owner = self.estate_owner(lot.owner());
             if !equipment && !supply && owner != raw && firm != Some(owner) { continue; }

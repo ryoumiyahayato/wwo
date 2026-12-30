@@ -35,16 +35,29 @@ fn same_day_rehire_does_not_revive_the_employees_faction_mandate() -> io::Result
         request: Request::Representation, days: 90, dues: 0, return_vote: None };
     w.settle_council_offer(&id, terms.clone())?;
     assert!(w.represents_faction(&id, 1, &w.player));
+    let until = w.participation(&id, &w.player).pledged_until;
+    let weights = w.support_weights(&id);
     w.leave_employment()?;
     assert!(!w.council_member(&id, &w.player));
+    assert_eq!(w.participation(&id, &w.player).support, None);
+    assert_eq!(w.support_weights(&id)[1] + 1, weights[1]);
+    assert!(w.support_faction(&id, Some(0)).is_err());
     w.apply_for_work(&job)?;
     assert!(w.council_member(&id, &w.player));
     assert!(!w.represents_faction(&id, 1, &w.player));
     assert_eq!(w.participation(&id, &w.player).joined_day, None);
     assert_eq!(w.my_council_agreements(&id).len(), 1);
-    w.support_faction(&id, Some(1))?;
+    let p = w.participation(&id, &w.player);
+    assert_eq!((p.support, p.pledged_until), (Some(1), until));
+    assert_eq!((p.joined, p.representative_until, p.chair_until), (None, 0, 0));
+    assert_eq!(w.support_weights(&id), weights);
+    assert!(w.support_faction(&id, Some(0)).is_err());
+    assert!(w.support_faction(&id, None).is_err());
     w.join_faction(&id, Some(1))?;
     assert!(w.settle_council_offer(&id, terms).is_err());
+    w.join_faction(&id, None)?;
+    w.clock.advance_minutes(90 * MINUTES_PER_DAY)?;
+    w.support_faction(&id, Some(0))?;
     w.validate_councils()
 }
 

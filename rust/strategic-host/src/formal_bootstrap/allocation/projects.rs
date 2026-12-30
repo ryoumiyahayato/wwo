@@ -71,6 +71,13 @@ impl InitialWorld {
                 super::super::finance::private_credit::EnterpriseStatus::Operating)
     }
 
+    pub(super) fn paper_eligible(&self, id: &str) -> bool {
+        OrgId::new(id).ok().and_then(|id| self.org_registry.live(&id).ok())
+            .is_some_and(|row| matches!(row.kind(), Kind::Party | Kind::Guild))
+            && self.civic_state(id).is_none_or(|s| s == CivicState::Active)
+            && self.association_size(id) > 0
+    }
+
     pub(super) fn association_size(&self, id: &str) -> u64 {
         self.civic_chapter(id).map(|c| c.members.len() as u64)
             .or_else(|| self.labor_union(id).map(|u| u.member_count()))
@@ -133,6 +140,28 @@ impl InitialWorld {
         (capacity, detail)
     }
 
+    // A split shipment has one installation site. Distinct plants under the
+    // same operator each consume a slot until their own work is finished.
+    fn equipment_projects(&self, id: &str, firm: &str) -> BTreeMap<String, AllocationPhase> {
+        let mut sites = BTreeMap::new();
+        if self.funded_site_base(firm).is_none() || !self.organization_operating(id) { return sites; }
+        for lot in self.allocation_lots().filter(|lot| lot.owner() == firm) {
+            if let Some(site) = lot.pending_equipment_site() {
+                if self.equipment_operator(lot) == Some(id) {
+                    sites.insert(site.to_owned(), AllocationPhase::Waiting);
+                }
+            }
+        }
+        for (plant, _) in self.operated_plants(id) {
+            if self.production_method(plant).is_some_and(|m| m.retrofit().is_some()) {
+                if let Some(base) = self.funded_site_base(plant) {
+                    sites.insert(base.organization(), AllocationPhase::Active);
+                }
+            }
+        }
+        sites
+    }
+
     /// Only live contracts count. A funded machine order turns into its paid
     /// shipment, then into installed capacity. A split retrofit is one project.
     fn native_execution_load(&self, row: &Org, open_lots: Option<usize>) -> usize {
@@ -152,9 +181,9 @@ impl InitialWorld {
                 n += open_lots.unwrap_or_else(|| self.allocation_lots().filter(|l| l.owner() == firm
                     && (l.is_open_merchandise() || self.unpaid_cargo_bill(l.id))).count());
             }
-            n += usize::from(self.funded_site_base(firm).is_some() && (self.has_owned_equipment(id)
-                || self.production_method(firm).is_some_and(|m| m.retrofit().is_some())
-                || self.ledger.machine_holds().any(|(_,account,_)| org.and_then(|o| o.account.as_deref()) == Some(account))));
+            n += self.equipment_projects(id,firm).len();
+            n += usize::from(self.funded_site_base(firm).is_some()
+                && self.ledger.machine_holds().any(|(_,account,_)| org.and_then(|o| o.account.as_deref()) == Some(account)));
         }
         if row.kind() == Kind::MilitaryUnit {
             n += MILITARY_GOODS.iter().filter(|g| self.in_transit_army_milli(id,g) > 0).count();
@@ -227,7 +256,8 @@ impl InitialWorld {
                 if personnel>0 {
                     goods.insert("preserved_food".into(), (personnel as i64).saturating_mul(self.staple_weight_target() as i64));
                 }
-                for (k,q) in army.equipment_targets() { *goods.entry(k).or_default() += q; }
+                let equipment = army.equipment_targets();
+                for (k,q) in &equipment { *goods.entry(k.clone()).or_default() += *q; }
                 for good in MILITARY_GOODS {
                     if !goods.contains_key(good) && (self.in_transit_army_milli(id, good) > 0
                         || self.org_registry.allocation.stopped(id, good) || self.allocation_serial(id, good).is_some()) {
@@ -244,6 +274,9 @@ impl InitialWorld {
                     let daily = if good=="preserved_food" {q} else {current.get(&good).copied().unwrap_or(0)};
                     let mut basis = format!("当日日耗 {}，战时编制上限 {}，已配及待发 {}，在途 {}",
                         quantity(&good, daily), quantity(&good, q), quantity(&good, stock), quantity(&good, moving));
+                    if daily > 0 && !equipment.contains_key(&good) {
+                        basis.push_str("。按当期实发结案，未发日耗不累加");
+                    }
                     if held > 0 {
                         basis.push_str(&format!("，停站待续运 {}", quantity(&good, held)));
                         if held == cargo { basis.push_str("。终止后原货主保留实停地库存，恢复受理不续原单"); }
@@ -252,9 +285,7 @@ impl InitialWorld {
                 }
             }
         }
-        if matches!(row.kind(),Kind::Party | Kind::Guild)
-            && self.civic_state(id).is_none_or(|s| s == CivicState::Active)
-            && self.association_size(id) > 0 {
+        if matches!(row.kind(),Kind::Party | Kind::Guild) && self.paper_eligible(id) {
             let members=self.association_size(id);
             for (key,label,grams) in [("office","日常办公",5),("activity","组织活动",10)] {
                 let (target,issued,_)=self.association_paper_need(id,key,self.clock.current_day());
@@ -278,19 +309,22 @@ impl InitialWorld {
             if let Some(firm) = &org.firm {
                 if self.funded_site_base(firm).is_some() {
                     let order = self.ledger.machine_holds().find(|(_,a,_)| org.account.as_deref() == Some(*a));
-                    let in_transit = self.has_owned_equipment(id);
-                    let installing = self.production_method(firm).is_some_and(|m| m.retrofit().is_some());
-                    if order.is_some() || in_transit || installing {
-                        let detail = if let Some((_,_,cap)) = order { format!("设备采购已冻结 {}，尚未成交",currency.amount(cap)) }
-                            else if in_transit { "设备已购，等待运达与安装".into() } else { "已付设备改装施工中".into() };
-                        add("equipment","设备投资",&detail,Some(if installing { AllocationPhase::Active } else { AllocationPhase::Waiting }));
-                        if in_transit {
-                            for lot in self.allocation_lots() {
-                                let Some((key,cap,extra,day))=lot.equipment_offer(id) else {continue;};
-                                let detail=format!("货批 {}，{} 报价需追加 {}，授权上限 {}。余程按实付，沿用原名额。撤销追加不改变货权。",
-                                    lot.id, meeting_date(day), currency.amount(extra), currency.amount(cap));
-                                add(&key,"设备续运追加运费",&detail,None);
-                            }
+                    let sites = self.equipment_projects(id,firm);
+                    if let Some((_,_,cap)) = order {
+                        add("equipment","设备投资",&format!("设备采购已冻结 {}，尚未成交",currency.amount(cap)),Some(AllocationPhase::Waiting));
+                    }
+                    for (site,phase) in &sites {
+                        let key = if site == id { "equipment".into() } else { format!("equipment:{site}") };
+                        let state = if *phase == AllocationPhase::Active { "已付设备改装施工中" } else { "设备已购，等待运达与安装" };
+                        let name = OrgId::new(site).map_or_else(|_| site.clone(), |id| self.council_name(&id));
+                        add(&key,"设备投资",&format!("{name}，{state}"),Some(*phase));
+                    }
+                    if !sites.is_empty() {
+                        for lot in self.allocation_lots() {
+                            let Some((key,cap,extra,day))=self.operated_offer(lot,id) else {continue;};
+                            let detail=format!("货批 {}，{} 报价需追加 {}，授权上限 {}。余程按实付，沿用原名额。撤销追加不改变货权。",
+                                lot.id, meeting_date(day), currency.amount(extra), currency.amount(cap));
+                            add(&key,"设备续运追加运费",&detail,None);
                         }
                     }
                 }
@@ -332,10 +366,17 @@ impl InitialWorld {
                 Some(if r.phase() == ConstructionPhase::Building { AllocationPhase::Active } else { AllocationPhase::Waiting }));
         }
         if self.civic_payer(row) {self.open_municipal_works(id,Some(&mut v));}
-        for (edge,done,total,held) in self.active_carrier_works(id) {
+        for (edge,done,total,held,paused) in self.active_carrier_works(id) {
             v.push(Project{key:format!("corridor:{edge}"),name:"交通走廊建设".into(),
-                basis:format!("线路 {edge}，已付工时 {done}/{total}，工资冻结 {}",currency.amount(held)),
-                external:Some(AllocationPhase::Active)});
+                basis:format!("线路 {edge}，已付工时 {done}/{total}，工资冻结 {}{}",currency.amount(held),
+                    if paused {"，工区控制权变动，停工保留合同"} else {""}),
+                external:Some(if paused {AllocationPhase::Waiting} else {AllocationPhase::Active})});
+        }
+        for (serial,edge,cession,done,total,materials,wages,released) in self.displaced_carrier_works(id) {
+            v.push(Project{key:format!("corridor-closed:{serial}"),name:"交通走廊建设".into(),
+                basis:format!("线路 {edge}，工区割让后终止（{cession}），已付工时 {done}/{total}，材料实付 {}，工资实付 {}，解除冻结 {}",
+                    currency.amount(materials),currency.amount(wages),currency.amount(released)),
+                external:Some(AllocationPhase::Terminated)});
         }
         v
     }

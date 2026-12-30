@@ -1151,7 +1151,7 @@ fn allocation_wartime_field_sets_require_two_unsuccessful_review_cycles() {
         w.clock.advance_minutes((day - w.clock.current_day()) * MINUTES_PER_DAY).unwrap();
         let offers = w.arsenal_shift_offers();
         assert!(offers.is_empty());
-        w.receive_arsenal_batches(day, w.clock.snapshot().total_minutes, offers).unwrap();
+        w.receive_arsenal_batches(w.closing_arsenal_offers(offers)).unwrap();
         w.advance_allocations().unwrap();
         let waiting = offset < 2 * REVIEW_DAYS;
         assert_eq!(w.allocation_phase(owner, "machinery", serial),

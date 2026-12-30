@@ -412,24 +412,27 @@ impl InitialWorld {
         let Some(path) = PATHS.into_iter().find(|&p| law.permits_transfer(p)
             && (p != PowerTransfer::Election || self.elected_term_elapsed(gov).is_some())) else { return Ok(()) };
         let cabinet = gov.cabinet();
-        let mut candidates: BTreeSet<_> = cabinet.members().collect();
+        let eligible = |p: &str| self.personal_signature_available(p) && self.eligible_resident(raw, cabinet, p);
+        let mut candidates: BTreeSet<_> = cabinet.members().filter(|p| eligible(p)).collect();
         if path == PowerTransfer::RoyalAppointment {
             if let Some(Principal::Person(previous)) = self.org_registry.office(id).and_then(|o| o.predecessor.as_ref()) {
                 candidates.remove(previous.as_str());
             }
             if candidates.is_empty() { return Ok(()); }
         }
-        let vacancy_roll = if candidates.is_empty() {
-            self.government_electorate(raw, cabinet, law,
-                &GovernmentProposal::Transfer { path, incoming: Cabinet::default() })
-        } else { BTreeSet::new() };
-        candidates.extend(vacancy_roll.iter().map(String::as_str).filter(|p| *p != self.player.as_str()));
-        if candidates.is_empty() && !vacancy_roll.is_empty() { return Ok(()); }
-        let collective = candidates.is_empty();
+        // All nominees on this path face the same franchise. An unavailable
+        // cabinet cannot exhaust a resident roll or convert it to bloc votes.
+        let roll = self.government_electorate(raw, cabinet, law,
+            &GovernmentProposal::Transfer { path, incoming: Cabinet::default() });
+        let collective = roll.is_empty() && cabinet.members().next().is_none();
+        if roll.is_empty() && !collective { return Ok(()); }
+        if candidates.is_empty() {
+            candidates.extend(roll.iter().map(String::as_str).filter(|p| *p != self.player.as_str() && eligible(p)));
+        }
         let support = self.support_weights(id);
         if !collective && path != PowerTransfer::RoyalAppointment {
             candidates.extend((0..support.len()).filter_map(|s| self.faction_chair(id, s))
-                .filter(|p| *p != self.player.as_str()));
+                .filter(|p| *p != self.player.as_str() && eligible(p)));
         }
         let mut slots: Vec<_> = (0..support.len()).collect();
         slots.sort_by_key(|&slot| std::cmp::Reverse(support[slot]));
@@ -444,21 +447,23 @@ impl InitialWorld {
                 }
                 GovernmentProposal::Transfer { path, incoming: Cabinet::default() }
             } else {
-                let nominee = candidates.iter().copied().filter(|p| self.personal_signature_available(p)
-                    && self.eligible_resident(raw, cabinet, p))
-                    .max_by_key(|&p| (self.faction_chair(id,slot) == Some(p), self.participation(id,p).support == Some(slot),
-                        self.character_resources(p).map_or(0, |r| r.reputation.saturating_sub(r.exposure)),
-                        cabinet.leader.as_deref() == Some(p)));
-                let Some(nominee) = nominee else { continue };
+                // A refusal by one caucus leaves that nominee available to
+                // the others. Only an endorsed alternative reserves a name.
+                let chair = self.faction_chair(id, slot);
+                let candidate = candidates.iter().copied().filter_map(|person| {
+                    let proposal = transfer(path, cabinet, person);
+                    if !self.caucus_accepts(id, slot, &proposal)
+                        || self.check_government_proposal(raw, gov, &proposal).is_err() { return None; }
+                    let rank = (chair == Some(person), self.participation(id,person).support == Some(slot),
+                        self.character_resources(person).map_or(0, |r| r.reputation.saturating_sub(r.exposure)),
+                        cabinet.leader.as_deref() == Some(person));
+                    Some((rank, person, proposal))
+                }).max_by_key(|(rank, _, _)| *rank);
+                let Some((_, nominee, proposal)) = candidate else { continue };
                 candidates.remove(nominee);
-                let p = transfer(path, cabinet, nominee);
-                if self.check_government_proposal(raw, gov, &p).is_err()
-                    || self.government_electorate(raw, cabinet, law, &p).is_empty() { continue; }
-                p
+                proposal
             };
-            if self.caucus_accepts(id,slot,&proposal) {
-                alternatives.push((slot, proposal));
-            }
+            alternatives.push((slot, proposal));
             // Leave room for independent endorsements and avoid a mandatory
             // all-bloc split on an empty personal roll.
             if alternatives.len() == 2 { break; }

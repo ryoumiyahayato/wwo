@@ -14,6 +14,11 @@ impl InitialWorld {
             !m.stage.finished() && matches!(m.measure, Measure::Appoint(_) | Measure::FillDesignation { .. }))
     }
 
+    pub(super) fn binding_appointment(&self, id: &OrgId) -> bool {
+        self.organization_motions(id).iter().any(|m|
+            m.stage.binding() && matches!(m.measure, Measure::Appoint(_) | Measure::FillDesignation { .. }))
+    }
+
     // A named deputy cannot relinquish the incumbent's right to return.
     // Even a suspended designation stays reserved until the regular lapse
     // rules have cleared it. Bind a replacement to this vacancy only.
@@ -156,9 +161,13 @@ impl InitialWorld {
     /// that the nominee and office still exist, never re-run the vote.
     pub(in crate::formal_bootstrap) fn execute_appointment(&mut self, id: &OrgId, nominee: Principal) -> io::Result<()> {
         let row = self.org_registry.live(id)?;
-        if !self.can_propose_appointment(id) || row.can_direct(SuperiorRight::Personnel)
-            || !self.valid_office_candidate(id, &nominee) {
+        // Only the voted mandate reaches this entry. An intervening change
+        // of influence cannot turn the personnel roll into a second vote.
+        if !self.can_propose_appointment(id) || !self.valid_office_candidate(id, &nominee) {
             return Err(invalid("该职务或候选人已不具备履职条件"));
+        }
+        if self.org_registry.office(id).is_some_and(|o| o.incumbent.as_ref() == Some(&nominee)) {
+            return Ok(());
         }
         let mut office = self.org_registry.office(id).cloned().unwrap_or_else(|| self.origin_office(row));
         office.install(nominee, self.clock.current_day());

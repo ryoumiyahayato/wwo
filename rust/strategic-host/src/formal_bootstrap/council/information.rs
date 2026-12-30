@@ -96,6 +96,23 @@ impl InitialWorld {
         openness
     }
 
+    /// The work, district and character panels also include old identities
+    /// with no council row. A closed row never falls back to that catalogue.
+    pub fn organization_directory_access(&self, raw: &str) -> u8 {
+        use crate::formal_bootstrap::organization_registration::OrganizationKind;
+        if let Ok(id) = OrgId::new(raw) {
+            if let Ok(row) = self.org_registry.get(&id) {
+                return if row.status() == Status::Closed { 0 } else { self.council_access(&id) };
+            }
+        }
+        let Some(org) = self.organization(raw) else {
+            return if self.political_organization(raw).is_some() { 100 } else { 0 };
+        };
+        if matches!(org.kind, OrganizationKind::SecretSociety | OrganizationKind::Underground)
+            && !self.character_is_member(raw, &self.player) { return 0; }
+        100
+    }
+
     pub fn council_directory(&self, filter: Directory) -> Vec<OrgId> {
         let mut list = Vec::new();
         let local = self.player_current_place();
@@ -323,8 +340,7 @@ impl InitialWorld {
         if let Ok(account) = row.account_balance(&self.ledger) {
             let currency = self.organization_currency(raw);
             let label = if former && access >= 75 { "原企业账户" } else { "账面" };
-            lines.push(format!("{label} {}    冻结 {}    可用 {}", currency.amount(account.cash),
-                currency.amount(account.reserved), currency.amount(account.available)));
+            lines.push(currency.account_line(label, account.cash, account.reserved, account.available));
         } else {
             lines.push("未设独立结算账户".into());
         }
@@ -334,11 +350,13 @@ impl InitialWorld {
             let currency = self.organization_currency(raw);
             if let Some(account) = self.ledger.org_account(id).filter(|a| a.account_id == bank.account &&
                 row.account_balance(&self.ledger).is_ok_and(|b| b.account_id != a.account_id)) {
-                lines.push(format!("另列银行账户 {}    冻结 {}    可用 {}", currency.amount(account.cash),
-                    currency.amount(account.reserved), currency.amount(account.available)));
+                lines.push(currency.account_line("另列银行账户", account.cash, account.reserved, account.available));
             }
-            lines.push(format!("银行累计实收股本 {}    清退实付 {}", currency.amount(bank.capital_paid),
-                currency.amount(bank.equity_returned)));
+            let rescue = self.private_credit().flows.values()
+                .filter(|f| f.to == bank.account && f.kind == "bank_rescue")
+                .map(|f| f.amount).sum::<i64>();
+            lines.push(format!("银行认购股本 {}    救助出资 {}（无票权）    清退实付 {}",
+                currency.amount(bank.capital_paid - rescue), currency.amount(rescue), currency.amount(bank.equity_returned)));
             if bank.equity_returned > 0 {
                 lines.push("清退按实缴股本和已登记的救助出资分配。".into());
             }

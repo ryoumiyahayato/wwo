@@ -232,12 +232,13 @@ impl Display<'_> {
         }
         list.heading(say("本区组织（查看头目与共振）", "Local groups · leaders and resonance"));
         let mut org_ids = Vec::new();
-        if let Some(g) = gov {
+        if let Some(g) = gov.filter(|g| world.organization_directory_access(g) > 0) {
             org_ids.push(g.to_owned());
         }
         for org in world.organizations() {
             if world.character_location_at(&org.place).admin_id == Some(id)
                 && !org_ids.iter().any(|existing| existing == &org.id)
+                && world.organization_directory_access(&org.id) > 0
             {
                 org_ids.push(org.id.clone());
             }
@@ -257,7 +258,8 @@ impl Display<'_> {
                 list.button(format!("{prefix}{label}"), Control::ContactOrg(idx));
             }
         }
-        if let Some(selected_org) = self.hud.desk.selected_region_org.as_deref() {
+        if let Some(selected_org) = self.hud.desk.selected_region_org.as_deref()
+            .filter(|id| org_ids.iter().any(|org| org.as_str() == *id)) {
             list.button("组织议事与资源", Control::VisitOrganization);
             if let Some(fulcrum) = world.evaluate_organization_fulcrum(selected_org) {
                 let engine = world.character_engine();
@@ -304,7 +306,9 @@ impl Display<'_> {
                     let partners = fulcrum
                         .brokered_with
                         .iter()
-                        .map(|o| world.organization_display_name(o, self.skin.english()))
+                        .map(|o| if world.organization_directory_access(o) > 0 {
+                            world.organization_display_name(o, self.skin.english())
+                        } else { say("未公开组织", "Undisclosed organisation").to_owned() })
                         .collect::<Vec<_>>()
                         .join("、");
                     list.note(format!("已撮合合作：{partners}"));

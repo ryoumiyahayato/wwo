@@ -429,7 +429,7 @@ impl InitialWorld {
             mark("settle_due_negotiations");
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut boundary_measure, 6);
-            if let Some(inputs) = productive_inputs {
+            if let Some((inputs, shift_offers)) = productive_inputs {
                 // A landing can start a battle before the army settlement.
                 // Stop at that exact boundary, including its subminute clock.
                 let already_fighting = self.land_battle_in_progress();
@@ -465,7 +465,7 @@ impl InitialWorld {
                 mark("organization_councils");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 1);
-                phase!("review_ai_economy_day", self.review_ai_economy_day())?;
+                phase!("review_ai_economy_day", self.review_ai_economy_day(shift_offers))?;
                 mark("ai_enterprises");
                 checkpoint()?;
                 #[cfg(feature = "baseline-profile")]
@@ -575,7 +575,7 @@ impl InitialWorld {
         &mut self,
         boundary: GameClock,
         managed_population: &BTreeMap<String, u64>,
-    ) -> io::Result<BTreeMap<String, crate::formal_macro::LocalInputs>> {
+    ) -> io::Result<(BTreeMap<String, crate::formal_macro::LocalInputs>,super::army::ShiftOffers)> {
         // Recruiting invalidates catchments; opening registrations can also
         // outdate an existing population snapshot. Refresh once before the first
         // day's counter/livelihood batch, instead of rebuilding per buyer.
@@ -733,7 +733,9 @@ impl InitialWorld {
         // The market posted retail and input-sale money under the current
         // authority. Scheduled territorial orders below cannot reassign it.
         phase!("accrue_domestic_sales_tax", self.accrue_domestic_sales_tax(minute))?;
-        phase!("receive_arsenal_batches", self.receive_arsenal_batches(boundary.current_day(),boundary.snapshot().total_minutes,arsenal_offers))?;
+        // This is an unsigned offer. Retain its original issuer and
+        // production ceiling through this boundary's fiscal review.
+        let shift_offers=self.closing_arsenal_offers(arsenal_offers);
         mark("residents");
         checkpoint()?;
         phase!("settle_population_day", self.settle_population_day(boundary, managed_population, &local))?;
@@ -779,7 +781,7 @@ impl InitialWorld {
         phase!("advance_commute", self.advance_commute(minute));
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut tail_measure, 0);
-        Ok(local)
+        Ok((local,shift_offers))
     }
 
     pub(in crate::formal_bootstrap) fn settle_person_death(&mut self, person: &str, minute: i64) -> io::Result<()> {

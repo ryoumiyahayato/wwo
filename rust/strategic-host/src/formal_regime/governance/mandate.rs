@@ -74,7 +74,8 @@ impl InitialWorld {
                             roles.head = nominee;
                             roles.departed = None;
                             roles.chiefs.retain(|p| Some(*p) != nominee);
-                        } else if incoming.leader != cabinet.leader {
+                        } else if incoming.leader != cabinet.leader
+                            || *path == PowerTransfer::CommitteeSelection && incoming == cabinet {
                             // A confidence vote may charge an existing
                             // officer with the ministry. The vote confers
                             // that office only, even if the titles overlap.

@@ -618,8 +618,9 @@ impl InitialWorld {
         }
         let fare = plan.fare_centimes();
         if let Some(e)=&lot.equipment {
+            let operator=self.equipment_operator(lot).ok_or_else(||invalid("设备货主、原付款人与现运营方不符。"))?;
             let extra=lot.equipment_offer(&e.organization)
-                .filter(|(key,_,_,_)|self.org_registry.allocation.pending(&e.organization,key))
+                .filter(|(key,_,_,_)|self.org_registry.allocation.pending(operator,key))
                 .map_or(0,|(_,cap,quoted,_)|cap.min(quoted));
             if !matches!(lot.state,FreightState::Interrupted{..})
                 || lot.dispatches.first().is_none_or(|d|d.to!=plan.route().to)

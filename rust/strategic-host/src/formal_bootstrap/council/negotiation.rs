@@ -2,6 +2,9 @@ use super::*;
 use super::super::organization_registration::FundPayment;
 use crate::negotiation_balance::{Balance, Chip, ChipKind, ChipSensitivity, Pan};
 
+/// The reservation weight is part of the acceptance price on both screens.
+pub const AGREEMENT_MARGIN: f64 = 1.;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Request {
     Representation,
@@ -26,6 +29,7 @@ pub struct Assessment {
     pub scale: Balance,
     pub accepted: bool,
     pub offered: f64,
+    /// Includes the reservation weight used by the displayed balance.
     pub asked: f64,
     pub expires: i64,
     pub reasons: Vec<String>,
@@ -154,8 +158,9 @@ impl InitialWorld {
         // A move or loss of office ends the old mandate. It does not make
         // already exchanged days available as new consideration.
         let start = p.pledged_until.max(now);
-        if terms.days > 0 && self.last_pledge(id, &self.player) > start {
-            return Err(invalid("前次协议期限尚未届满，暂不能再次抵押该段支持期"));
+        if terms.days > 0 && self.active_pledge(id, &self.player)
+            .is_some_and(|(faction, until)| faction != slot || until > start) {
+            return Err(invalid("支持承诺未满，只能向原派系追加期限"));
         }
         let expires = start + i64::from(terms.days);
         if terms.days != 0 && (p.support != Some(slot) || expires > now + 365) {
@@ -221,7 +226,7 @@ impl InitialWorld {
         let mut put = |pan, kind, weight: f64, label: String| -> io::Result<()> {
             if weight <= 0. { return Ok(()); }
             let effective = weight * sensitivity.multiplier(kind);
-            reasons.push(format!("{}  {:.0}", label, effective));
+            reasons.push(format!("{}  {:.1}", label, effective));
             // The displayed balance must tilt with the values used by the recipient.
             if effective > 0. {
                 scale.add(pan, Chip { kind, weight: effective, label }).map_err(io::Error::other)?;
@@ -250,9 +255,10 @@ impl InitialWorld {
         }
         let accepted = scale.accepts_offer(Pan::Left, ChipSensitivity {
             material: 100, power_promissory: 100, ideology_resonance: 100, leverage_threat: 100
-        }, 1.);
+        }, AGREEMENT_MARGIN);
         scale.set_reduced_motion(true);
-        Ok(Assessment { scale, accepted, offered: values[0], asked: values[1], expires, reasons })
+        reasons.push(format!("成交余量  {AGREEMENT_MARGIN:.1}"));
+        Ok(Assessment { scale, accepted, offered: values[0], asked: values[1] + AGREEMENT_MARGIN, expires, reasons })
     }
 
     /// One changed term at a time. Quoting a feasible counteroffer never
@@ -319,7 +325,9 @@ impl InitialWorld {
             }
         };
         if terms.days != 0 {
-            self.chamber_mut(id).participation.entry(actor).or_default().pledged_until = quote.expires;
+            let mut p = self.participation(id, &actor);
+            p.pledged_until = quote.expires;
+            self.chamber_mut(id).participation.insert(actor, p);
         }
         self.org_registry.councils.totals.agreements = next;
         self.record_council_agreement(id, next, terms, quote.expires);

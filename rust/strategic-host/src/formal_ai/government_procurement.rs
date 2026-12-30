@@ -2,6 +2,7 @@
 //! Other lots belong to the paying government, independently of the field armies.
 use super::*;
 use crate::formal_bootstrap::allocation::Claim;
+use crate::formal_bootstrap::army::{ArsenalOffer,ShiftOffers};
 use crate::formal_household::demand::precise_expense;
 
 const STORES: [&str; 3] = ["small_arms", "ammunition", "paper"];
@@ -137,30 +138,48 @@ impl InitialWorld {
             .saturating_add(self.available_local_arsenal(owner,good))
     }
 
+    #[cfg(test)]
     pub(in crate::formal_bootstrap::ai) fn procure_government_stores(
         &mut self, owner: &str, unit: &str, districts: &[AdminId], budget: i64,
     ) -> io::Result<()> {
+        self.procure_government_stores_with_shifts(owner,unit,districts,budget,Vec::new())
+    }
+
+    pub(in crate::formal_bootstrap::ai) fn procure_government_stores_with_shifts(&mut self, owner:&str, unit:&str,
+        districts:&[AdminId], budget:i64, shifts:Vec<ArsenalOffer>) -> io::Result<()> {
         let civic = [Claim::new("housing",0), Claim::new("services",0)];
-        self.settle_treasury_batch(owner,unit,districts,budget,budget,0,&civic).map(|_|())
+        let shared=if shifts.is_empty() {budget} else {self.civic_authority(owner).1};
+        self.settle_treasury_batch(owner,Some((unit,districts,budget)),shared,0,&civic,shifts).map(|_|())
+    }
+
+    // On a day without a general assessment there is no authorization for
+    // new public-store bids. The same fiscal protection covers shift offers.
+    pub(in crate::formal_bootstrap) fn receive_arsenal_batches(&mut self, shifts:ShiftOffers) -> io::Result<()> {
+        let civic=[Claim::new("housing",0),Claim::new("services",0)];
+        for (owner,offers) in shifts {
+            let shared=self.civic_authority(&owner).1;
+            self.settle_treasury_batch(&owner,None,shared,0,&civic,offers)?;
+        }
+        self.review_unquoted_field_sets(self.clock.current_day());
+        Ok(())
     }
 
     pub(in crate::formal_bootstrap::ai) fn settle_treasury_batch(
-        &mut self, owner:&str, unit:&str, districts:&[AdminId], store_limit:i64,
-        shared:i64, civic_limit:i64, civic:&[Claim<'_>;2],
+        &mut self, owner:&str, regular:Option<(&str,&[AdminId],i64)>,
+        shared:i64, civic_limit:i64, civic:&[Claim<'_>;2], shifts:Vec<ArsenalOffer>,
     )->io::Result<[i64;2]> {
-        for good in STORES {
-            self.org_registry.allocation.reviewed(owner,good,self.clock.current_day());
-        }
-        let centers = self.procurement_centers(owner, unit, districts);
-        let market = self.macro_economy.markets()[unit].id.clone();
         let payer = format!("account:treasury:{owner}");
         let mut budget = shared.min(self.ledger.default_account(owner)
             .filter(|a|a.account_id==payer).map_or(0,|a|a.available)).max(0);
-        let seller = format!("account:market_receipts:{market}");
         let now = self.clock.snapshot().total_minutes;
         let mut offers = Vec::new();
         let day = self.clock.current_day();
+        let arsenal=self.quote_arsenal_batch(owner,day,shifts);
+        let store_limit=regular.map_or(0,|r|r.2);
+        let centers=regular.map(|(u,d,_)|self.procurement_centers(owner,u,d)).unwrap_or_default();
         for good in STORES {
+            let Some((unit,_,_))=regular else {break};
+            self.org_registry.allocation.reviewed(owner,good,day);
             if self.org_registry.allocation.stopped(owner,good) { continue; }
             let id = format!("public_stock:{owner}:{}:{good}", self.clock.current_day());
             // Ledger replays are idempotent. A second delivery would not be.
@@ -169,17 +188,18 @@ impl InitialWorld {
                 .saturating_sub(self.public_stores(owner,good))
                 .saturating_sub(self.arms_inbound(owner,good))
                 .min(MAX_AMOUNT.saturating_sub(self.government_stock_milli(owner,good)));
+            let remaining=room.saturating_sub(arsenal.lines.get(good).map_or(0,|x|x.1));
             let aggregate = self.macro_economy.markets()[unit].commodities[good].inventory;
-            if room <= 0 || !aggregate.is_finite() || aggregate <= 0. { continue; }
+            if store_limit<=0 || remaining <= 0 || !aggregate.is_finite() || aggregate <= 0. { continue; }
             let offer = centers.iter().filter_map(|(_, center)| {
                 if good != "paper" { self.treasury_armory_site(owner, center)?; }
                 let node = &self.macro_economy.local[center];
                 let row = node.goods.get(good)?;
                 if !row.inventory.is_finite() || row.price_centimes <= 0 { return None; }
-                let stock = (aggregate.min(row.inventory) * 1000.).floor() as i64;
+                let stock = arsenal.unclaimed(unit,center,good,aggregate,row.inventory);
                 let ticks = row.ask_ticks_at(row.price_centimes);
                 let cap = MAX_AMOUNT - node.receipts_due;
-                let milli = affordable_lot(cap, ticks, stock.min(room));
+                let milli = affordable_lot(cap, ticks, stock.min(remaining));
                 if milli <= 0 || milli as f64 / 1000. > row.inventory { return None; }
                 Some((ticks, std::cmp::Reverse(milli), center))
             }).min();
@@ -187,17 +207,50 @@ impl InitialWorld {
             let cost = precise_expense(milli as u64,ticks as u64) as i64;
             offers.push((good, ticks, milli, center, id, cost, room));
         }
-        let claims = offers.iter().map(|x| {
+        let regular_claims = offers.iter().map(|x| {
             let unmet=precise_expense(x.6 as u64,x.1 as u64).min(MAX_AMOUNT as u64) as i64;
             Claim::new(x.0,unmet).offered(x.5)
         }).collect::<Vec<_>>();
-        let grants=self.org_registry.allocation.split_appropriations(owner,budget,(civic,civic_limit),(&claims,store_limit));
-        for ((good,ticks,limit,center,id,_,gap),grant) in offers.into_iter().zip(grants.iter().copied().skip(2)) {
-            let milli = affordable_lot(grant.min(MAX_AMOUNT-self.macro_economy.local[center].receipts_due),ticks,limit);
-            if milli == 0 {
-                self.org_registry.allocation.observe(owner,good,day,gap,0,"千分单位");
-                continue;
+        // An authorization limits regular orders only. A shift lot and a
+        // general bid share one physical gap, one weight and one cash grant.
+        let book=&self.org_registry.allocation;
+        let mut claims=regular_claims;
+        let mut gaps=offers.iter().map(|x|(x.0,x.6)).collect::<BTreeMap<_,_>>();
+        let mut retail_caps=BTreeMap::new();
+        let mut ceiling=store_limit;
+        if !arsenal.lines.is_empty() {
+            let caps=book.split_appropriations(owner,store_limit.saturating_add(civic_limit),
+                (civic,civic_limit),(&claims,store_limit));
+            for (claim,&cap) in claims.iter_mut().zip(&caps[2..]) {
+                retail_caps.insert(claim.item,cap);
+                *claim=claim.offered(cap);
             }
+            ceiling=budget;
+            for (&good,&(gap,n,cost)) in &arsenal.lines {
+                if gap<=0 {continue;}
+                gaps.insert(good,gap);
+                if cost<=0 || n<=0 {continue;}
+                let extra=if let Some(x)=offers.iter().find(|x|x.0==good) {
+                    precise_expense((gap-n) as u64,x.1 as u64).min(MAX_AMOUNT as u64) as i64
+                } else {(i128::from(cost)*i128::from(gap-n)/i128::from(n)).min(i128::from(MAX_AMOUNT)) as i64};
+                let total=cost.saturating_add(*retail_caps.get(good).unwrap_or(&0));
+                let claim=Claim::new(good,cost.saturating_add(extra)).offered(total);
+                if let Some(old)=claims.iter_mut().find(|x|x.item==good) {*old=claim;} else {claims.push(claim);}
+            }
+        }
+        let grants=book.split_appropriations(owner,budget,(civic,civic_limit),(&claims,ceiling));
+        let mut funds=claims.iter().map(|c|c.item).zip(grants[2..].iter().copied()).collect::<BTreeMap<_,_>>();
+        let mut received=self.settle_arsenal_bid(now,arsenal,&mut funds)?;
+        for (good,ticks,limit,center,id,_,_) in offers {
+            let (unit,_,_)=regular.unwrap();
+            let market = self.macro_economy.markets()[unit].id.clone();
+            let seller = format!("account:market_receipts:{market}");
+            let grant=funds[good].min(retail_caps.get(good).copied().unwrap_or(store_limit));
+            let node=&self.macro_economy.local[center];
+            let available=limit.min((node.goods[good].inventory*1000.).floor() as i64)
+                .min((self.macro_economy.markets()[unit].commodities[good].inventory*1000.).floor() as i64);
+            let milli = affordable_lot(grant.min(MAX_AMOUNT-node.receipts_due),ticks,available);
+            if milli == 0 { continue; }
             self.ledger.ensure_market_seller(&market)?;
             let ledger = &mut self.ledger;
             let reference = format!("{unit}:{milli}:{ticks}:{center}");
@@ -213,8 +266,12 @@ impl InitialWorld {
                     .entry(center.clone()).or_default().on_hand += milli;
             }
             budget -= paid;
+            *received.entry(good).or_default()+=milli;
+        }
+        for (good,gap) in gaps {
             let physical_gap=gap.saturating_add(self.arms_inbound(owner,good));
-            self.org_registry.allocation.observe(owner,good,day,physical_gap,milli,"千分单位");
+            let delivered=received.get(good).copied().unwrap_or(0);
+            self.org_registry.allocation.observe(owner,good,day,physical_gap,delivered,"千分单位");
         }
         Ok([grants[0],grants[1]])
     }

@@ -82,6 +82,9 @@ struct ReviewInputs {
     // Negative filter only. A successful purchase must become visible to later
     // sites in this round; positives always read the current freight book.
     kit_organizations: Option<BTreeSet<String>>,
+    // Production lines are detached during this round. Keep their occupied
+    // slots visible when another plant of the same operator requests a kit.
+    installing: BTreeMap<String, usize>,
 }
 
 // Supply gates affect the projected margin, not the cost of restarting.
@@ -253,11 +256,17 @@ impl InitialWorld {
         // Detach the component while receipts and local stocks change. Firm order
         // settles competing claims on the same last machine deterministically.
         let mut lines = std::mem::take(&mut self.enterprises.lines);
+        let mut inputs = ReviewInputs::default();
         trace.phase(|s| &mut s.supplier_index_time);
         let mut suppliers = BTreeMap::new();
         for (firm, line) in &lines {
-            if line.state.retrofit().is_some()
-                || self.enterprises.stopped.contains(firm)
+            if line.state.retrofit().is_some() {
+                if let Some(operator) = self.private_credit().active_operator(&line.plant.organization()) {
+                    *inputs.installing.entry(operator.to_owned()).or_default() += 1;
+                }
+                continue;
+            }
+            if self.enterprises.stopped.contains(firm)
                 || self.enterprises.construction.removed(firm)
             {
                 continue;
@@ -273,12 +282,18 @@ impl InitialWorld {
             }
         }
         trace.end();
-        let mut inputs = ReviewInputs::default();
         let result = lines
             .iter_mut()
             .try_for_each(|(firm, line)| {
                 trace.count(|s| s.factories_reviewed += 1);
+                let was_installing = line.state.retrofit().is_some();
                 let result = self.review_method_in_round(firm, line, &suppliers, &mut inputs, trace);
+                if was_installing != line.state.retrofit().is_some() {
+                    if let Some(operator) = self.private_credit().active_operator(&line.plant.organization()) {
+                        let n = inputs.installing.entry(operator.to_owned()).or_default();
+                        if was_installing { *n -= 1; } else { *n += 1; }
+                    }
+                }
                 // All normal early returns (and Err) close the current phase.
                 trace.end();
                 result
@@ -372,10 +387,10 @@ impl InitialWorld {
             return Ok(());
         };
         let payer = site.map_or_else(|| plant.account(), |s| s.settlement_account.clone());
-        let owner = self
+        let Some(owner) = self
             .organization(operator)
             .and_then(|o| o.firm.as_deref())
-            .unwrap_or(firm);
+        else { return Ok(()); };
         if self.player_directs(operator) && self.enterprises.stopped.contains(owner) {
             return Ok(());
         }
@@ -548,6 +563,7 @@ impl InitialWorld {
             if !general_motive && energy_savers.is_empty() { return Ok(()); }
             trace.phase(|s| &mut s.budget_select_time);
             let owner = owner.to_owned();
+            let operator = operator.to_owned();
             let cushion = operating_week(active, &terms, paid_stock.initial_materials(), |id| {
                 node.goods.get(id).map(|row| row.input_price())
             });
@@ -704,7 +720,8 @@ impl InitialWorld {
                 // Accepted kits can finish at reduced management capacity.
                 // A reserved expansion is already an equipment investment.
                 if self.ledger.machine_holds().any(|(_,a,_)| a == payer)
-                    || self.has_owned_equipment(&org) || self.allocation_room(&org) == 0 {
+                    || self.has_owned_equipment(&org) || !self.organization_operating(&operator)
+                    || self.allocation_room(&operator) <= inputs.installing.get(&operator).copied().unwrap_or(0) {
                     return Ok(());
                 }
                 trace.end();
@@ -979,6 +996,84 @@ mod tests {
         assert!(!w.pending_kit(&farm.organization()).unwrap().ready);
         w.validate_freight()?;
         w.validate_kits()
+    }
+
+    #[test]
+    fn acquired_split_kit_occupies_only_buyers_slot() -> io::Result<()> {
+        use crate::formal_bootstrap::finance::{credit_tests, private_credit::{LoanOrder, LoanPurpose}};
+        use crate::formal_bootstrap::freight::FreightState;
+        let (_, mut w) = funded()?;
+        w.refresh_administrative_markets();
+        let farm = w.enterprises.lines[FARM].plant.clone();
+        let buyer = w.enterprise_opening.industry[MINE].clone();
+        let site = farm.organization();
+        let operator = buyer.organization();
+        // The mine is not a wheat producer. Its claim must come from a funded loan.
+        w.register_commercial_bank(&operator, Default::default())?;
+        w.subscribe_bank_capital("kit-capital", &operator, INVESTOR, 20_000)?;
+        w.request_enterprise_loan(LoanOrder {
+            id: "kit-loan".into(), lender: operator.clone(), borrower: site.clone(),
+            principal: 100, annual_rate_bp: 1_000, period_days: 1, periods: 1,
+            purpose: LoanPurpose::Expansion,
+        })?;
+        credit_tests::legacy_administration(&mut w, &site);
+        w.acquire_insolvent_enterprise(&site, &operator)?;
+        let record = &w.private_credit().sites[&site];
+        assert_eq!(record.status, EnterpriseStatus::Acquired);
+        assert_eq!(record.operator, operator);
+        assert_eq!(record.settlement_account, buyer.account());
+        let center = w.credit_center(&farm)?;
+        let lines = record.daily_capacity as u32;
+        let options = catalog().site_options(&farm.recipe, lines, farm.batch_scale());
+        let target = options.method("farm_wheat.tractor")?;
+        let shelf = f64::from(target.equipment_milli["machinery"]) * 0.0006;
+        for source in w.macro_economy.local.keys().cloned().collect::<Vec<_>>() {
+            w.macro_economy.set_test_local_inventory(&source, "kerosene", 100.);
+            w.macro_economy.set_test_local_inventory(&source, "machinery", shelf);
+        }
+        let before = w.allocation_view(&operator)?.active;
+        let old = w.allocation_view(&site)?.active;
+        let cash = w.ledger.default_account(MINE).unwrap().available;
+        let kit = w.quote_kit(&farm, &center, target, lines, MINE, cash)?.unwrap();
+        let cost = kit.total;
+        w.order_kit(kit, &buyer.account())?;
+        assert_eq!(w.ledger.default_account(MINE).unwrap().available, cash - cost);
+        assert!(!w.organization_operating(&site));
+        assert_eq!(w.allocation_view(&site)?.active, old);
+        let view = w.allocation_view(&operator)?;
+        assert_eq!(view.active, before + 1);
+        assert!(view.items.iter().any(|i| i.id == format!("equipment:{site}") && i.active));
+        let lots = w.allocation_lots().filter(|l| l.pending_equipment_site() == Some(site.as_str()))
+            .map(|l| {
+                assert_eq!(w.equipment_operator(l), Some(operator.as_str()));
+                let FreightState::InTransit { reservation_id, .. } = &l.state else { panic!() };
+                (l.id, *reservation_id)
+            }).collect::<Vec<_>>();
+        assert!(lots.len() >= 2);
+        // Stop a scheduled consignment before boarding and return the
+        // unused fare, then resume the original purchased lot.
+        let &(id, reservation) = lots.iter().find(|(_, r)| !w.transport.moving(*r)).unwrap();
+        w.transport.stop(reservation)?;
+        w.transport.advance(w.clock.snapshot().total_minutes);
+        w.settle_freight()?;
+        assert!(matches!(w.allocation_lot(id).unwrap().state, FreightState::Interrupted { .. }));
+        w.finance.private_credit.sites.get_mut(&site).unwrap().settlement_account = farm.account();
+        w.resume_equipment_shipments()?;
+        assert!(matches!(w.allocation_lot(id).unwrap().state, FreightState::Interrupted { .. }));
+        w.finance.private_credit.sites.get_mut(&site).unwrap().settlement_account = buyer.account();
+        w.resume_equipment_shipments()?;
+        if let Some((key, ..)) = w.operated_offer(w.allocation_lot(id).unwrap(), &operator) {
+            use crate::formal_bootstrap::allocation::AllocationChange;
+            let change = AllocationChange::Start(key);
+            assert!(w.check_allocation(&site, &change).is_err());
+            w.apply_allocation(&operator, change)?;
+            w.resume_equipment_shipments()?;
+        }
+        assert!(matches!(w.allocation_lot(id).unwrap().state,
+            FreightState::InTransit { reservation_id, .. } if reservation_id != reservation));
+        assert_eq!(w.allocation_view(&operator)?.active, before + 1);
+        assert_eq!(w.allocation_lots().filter(|l| l.pending_equipment_site() == Some(site.as_str())).count(), lots.len());
+        Ok(())
     }
 
     #[test]

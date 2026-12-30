@@ -90,11 +90,20 @@ fn overview(list: &mut List, state: &State, w: &InitialWorld) {
 }
 
 fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
-    let selected = state.selected[Panel::Actions.index()].as_deref();
+    let selected = state.selected[Panel::Actions.index()].as_deref()
+        .filter(|id| w.organization_directory_access(id) > 0);
     if state.picker == Picker::Organizations || selected.and_then(|id| w.organization(id)).is_none() {
         list.heading("选择所在地的组织");
         let mut count = 0;
         for o in w.organizations().filter(|o| w.civic_organization(&o.id).is_some() && w.organization_is_local(o)) {
+            if w.organization_directory_access(&o.id) == 0 {
+                let order = CharacterAction::Join { organization: o.id.clone(), covert: true };
+                if w.quote_character_action(actor(w), &order).is_ok() {
+                    character_offer(list, state, w, "秘密渗透 · 未公开组织", order);
+                    count += 1;
+                }
+                continue;
+            }
             offer(list, state, org_name(w, &o.id), "", Request::Select(Panel::Actions, o.id.clone()), false);
             count += 1;
         }
@@ -179,11 +188,15 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) 
             offer(list, state, lbl, "以自身共享标签作为桥梁促成合作。", Request::LeverBroker(id.into()), false);
         }
     }
-    if w.civic_organization(id).is_none() {
-        return;
-    }
+    let Some(civic) = w.civic_organization(id) else { return };
     list.text(format!("组织控制力 {:.1}%", w.organization_control_bps(id, actor(w)) as f32 / 100.));
-    character_offer(list, state, w, "公开加入", CharacterAction::Join { organization: id.into(), covert: false });
+    if w.can_join_local_association(id) {
+        offer(list, state, "登记加入本会", "登记普通会员身份。此项登记不增加组织影响力。",
+            Request::Enroll(id.into()), true);
+    }
+    if civic.legality == wwo_map_lab::formal_bootstrap::organization_registration::CivicLegality::Legal {
+        character_offer(list, state, w, "公开入会活动 · 争取影响力", CharacterAction::Join { organization: id.into(), covert: false });
+    }
     character_offer(list, state, w, "秘密渗透", CharacterAction::Join { organization: id.into(), covert: true });
     character_offer(list, state, w, "组织动员", CharacterAction::Organize { organization: id.into() });
     character_offer(list, state, w, "竞选领导 · 争取派系提名", CharacterAction::Campaign { organization: id.into() });
@@ -286,7 +299,8 @@ fn character_offer(list: &mut List, state: &State, w: &InitialWorld, label: impl
     match w.quote_character_action(actor(w), &order) {
         Ok(quote) => {
             let title = format!("{label} · {} / {} 天", w.local_currency().amount(quote.fee + quote.capital), (quote.duration_minutes + 1439) / 1440);
-            let secret=matches!(order,CharacterAction::GatherLeverage{..}|CharacterAction::SubvertTroops{..});
+            let secret=matches!(order,CharacterAction::GatherLeverage{..}|CharacterAction::SubvertTroops{..}
+                |CharacterAction::Join{covert:true,..});
             let detail=if secret {format!("联络费 {}立即扣除；预留资金 {}，仅成功时支付。成功率 {:.1}%，报名时暴露度增加 {:.1} 个百分点。失败或取消释放预留资金。",w.local_currency().amount(quote.fee),w.local_currency().amount(quote.capital),quote.success_bps as f32/100.,quote.exposure as f32/100.)}else{String::new()};
             offer(list, state, title, detail, Request::Character(order), secret);
         }

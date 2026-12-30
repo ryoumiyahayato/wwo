@@ -130,8 +130,12 @@ impl InitialWorld {
     /// No second success roll. This resolves only facts that must still be
     /// true for the transaction itself. A change of sponsor never voids it.
     pub(super) fn implement_measure(&mut self, id: &OrgId, measure: &Measure) -> io::Result<Option<u64>> {
-        self.check_business(id, measure)?;
         let raw = id.as_str();
+        if matches!(measure, Measure::Affiliation { .. } | Measure::Appoint(_)) {
+            self.meeting_body(id)?;
+        } else {
+            self.check_business(id, measure)?;
+        }
         match measure {
             Measure::OpenFund => self.create_organization_fund(raw)?,
             Measure::Invest { .. } | Measure::Issue { .. } => return Err(invalid("须核对认购与增发两项决定")),
@@ -143,6 +147,7 @@ impl InitialWorld {
                     .platform.program[*axis as usize] = *value;
             }
             Measure::Appoint(person) => self.execute_appointment(id, person.clone())?,
+            Measure::Affiliation { other, action } => self.enact_approved_affiliation(raw, other, *action)?,
             Measure::FillDesignation { nominee, vacancy_day } =>
                 self.fill_designation(id, nominee.clone(), *vacancy_day)?,
             Measure::Allocate(change) => {
@@ -152,7 +157,6 @@ impl InitialWorld {
                         .ok_or_else(|| invalid("启动后缺少项目流水"));
                 }
             }
-            Measure::Affiliation { other, action } => self.apply_affiliation_decision(raw, other, *action)?,
             Measure::Revoke(number) => {
                 let prior = self.motion(id, *number)?;
                 if let (Some(_), Measure::Allocate(AllocationChange::Start(item))) = (prior.project, &prior.measure) {
@@ -218,6 +222,7 @@ impl InitialWorld {
         match measure {
             Measure::Allocate(change) => self.apply_player_allocation(id.as_str(), change)?,
             Measure::Levy { axis, before, after } => self.order_levy(id, axis, before, after)?,
+            Measure::Affiliation { other, action } => self.apply_affiliation_decision(id.as_str(), &other, action)?,
             _ => { self.implement_measure(id, &measure)?; }
         }
         self.org_registry.councils.totals.orders += 1;

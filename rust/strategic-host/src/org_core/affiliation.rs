@@ -3,6 +3,8 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 
+pub(super) fn original_mandate(revision: &u64) -> bool { *revision == 0 }
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum AffiliationAction {
     Establish,
@@ -201,6 +203,14 @@ impl Org {
         }
     }
 
+    pub(crate) fn affiliation_revision(&self) -> u64 { self.affiliation_revision }
+
+    pub(super) fn replace_mandate(&mut self, link: Option<Box<ReportingLink>>) {
+        self.affiliation_revision = self.affiliation_revision.wrapping_add(1);
+        self.affiliation = link;
+        self.ended_affiliation = None;
+    }
+
     pub(super) fn set_founding_link(&mut self, parent: &Org, control: Percent) {
         let basis = self.founding_basis(parent.kind);
         if basis == AffiliationBasis::Subsidiary {
@@ -348,15 +358,14 @@ impl Organizations {
                 link.intervention_day = previous.intervention_day;
             }
         }
-        row.affiliation = Some(link);
-        row.ended_affiliation = None;
+        row.replace_mandate(Some(link));
         if basis == AffiliationBasis::Military { row.treasury = Some(parent.clone()); }
         Ok(())
     }
 
     pub(crate) fn detach_affiliation(&mut self, child: &OrgId) {
         let row = self.row(child);
-        row.affiliation = None;
+        row.replace_mandate(None);
         // Military appropriations are an obligation of command. Civil title
         // stays with the original treasury or shareholder after a withdrawal.
         if row.kind == Kind::MilitaryUnit { row.treasury = None; }
@@ -375,8 +384,7 @@ impl Organizations {
     pub(crate) fn retire_proprietor(&mut self, id: &OrgId, day: i64) {
         let row = self.row(id);
         row.owner = Owner::Independent;
-        row.affiliation = None;
-        row.ended_affiliation = None;
+        row.replace_mandate(None);
         if row.treasury.is_some() { self.change_treasury(id, None); }
         self.vacate_acquired_office(id, day);
     }

@@ -1074,10 +1074,21 @@ impl InitialWorld {
         civic.district_id.is_some() && location.admin_id == civic.district_id
     }
 
+    pub(super) fn accepts_direct_membership(&self, id: &str, covert: bool) -> bool {
+        if self.civic_retired(id) || self.labor_union(id).is_some() || self.chamber(id).is_some()
+            || self.civic_chapter(id).is_some() { return false; }
+        if let Ok(key) = super::market_party::OrgId::new(id) {
+            if let Ok(row) = self.org_registry.get(&key) {
+                return row.status() == crate::org_core::Status::Active && (covert || row.charter().openness.get() > 0);
+            }
+        }
+        covert || self.organization_directory_access(id) > 0
+    }
+
     pub fn can_join_local_association(&self, id: &str) -> bool {
         let Some(org) = self.organization(id) else { return false };
-        self.labor_union(id).is_none() && self.chamber(id).is_none() && self.civic_chapter(id).is_none()
-            && org.kind.accepts_members() && self.organization_role(org, &self.player).is_none()
+        self.accepts_direct_membership(id, false)
+            && org.kind.accepts_members() && !self.character_is_member(id, &self.player)
             && self.organization_is_local(org)
             && (org.kind.is_civic() || self.active_coordinator(id).is_some()
                 || self.organization_members.visited_cities.contains(&org.place))
@@ -1105,9 +1116,12 @@ impl InitialWorld {
             self.release_organization_officer(id, &self.player.clone());
             return Ok(());
         }
-        let volunteers = self.organization_members.volunteers.get_mut(id).ok_or_else(|| invalid("未登记为该会会员。"))?;
-        if !volunteers.remove(&self.player) { return Err(invalid("未登记为该会会员。")); }
-        if volunteers.is_empty() { self.organization_members.volunteers.remove(id); }
+        let covert = self.withdraw_clandestine_membership(id, &self.player.clone())?;
+        let public = self.organization_members.volunteers.get_mut(id).is_some_and(|s| s.remove(&self.player));
+        if !covert && !public { return Err(invalid("未登记为该会会员。")); }
+        if self.organization_members.volunteers.get(id).is_some_and(|s| s.is_empty()) {
+            self.organization_members.volunteers.remove(id);
+        }
         self.leave_organization_factions(id, &self.player.clone());
         self.release_organization_officer(id, &self.player.clone());
         Ok(())
@@ -1600,6 +1614,7 @@ impl InitialWorld {
     }
     pub fn can_leave_association(&self, id: &str) -> bool {
         self.organization_members.volunteers.get(id).is_some_and(|s| s.contains(&self.player))
+            || self.is_clandestine_member(id, &self.player)
             || self.civic_chapter(id).is_some_and(|c| c.members.contains(&self.player))
     }
     pub(super) fn admit_character_member(&mut self, id: &str, actor: &str) {

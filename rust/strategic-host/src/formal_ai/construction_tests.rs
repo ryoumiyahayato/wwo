@@ -48,6 +48,27 @@ fn commission(world: &mut InitialWorld) -> ConstructionStart {
 }
 
 #[test]
+fn contested_investor_prevents_new_build_but_preserves_signed_contract() {
+    let (_bootstrap, mut world, _plans) = opening();
+    let home = world.character_location_at(HOME).admin_id.unwrap();
+    let proposal = |w: &InitialWorld| w.evaluate_enterprise_at_prices(w.organization(SHOP).unwrap(), Signal::default());
+    let Some(EnterpriseOrder::Build { project, government }) = proposal(&world) else { panic!("remote order") };
+    let before = world.ledger.snapshot();
+    crate::administrative::AdminStateTable::set_contested(&mut world.administrative_state, home, true);
+    assert!(proposal(&world).is_none());
+    assert!(world.start_organization_construction(project.clone(), government.as_deref()).is_err());
+    assert!(world.construction_records().next().is_none());
+    assert!(world.ledger.snapshot() == before);
+    crate::administrative::AdminStateTable::set_contested(&mut world.administrative_state, home, false);
+    let signed = commission(&mut world);
+    let paid = world.ledger.snapshot();
+    crate::administrative::AdminStateTable::set_contested(&mut world.administrative_state, home, true);
+    world.start_organization_construction(signed, government.as_deref()).unwrap();
+    assert_eq!(world.construction_records().count(), 1);
+    assert!(world.ledger.snapshot() == paid);
+}
+
+#[test]
 fn construction_materials_at_remote_site_must_cover_the_entire_ai_order() {
     let (_bootstrap, mut world, _plans) = opening();
     let center = world.stock_center(UNIT, DESTINATION);

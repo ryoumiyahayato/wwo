@@ -168,6 +168,9 @@ pub struct CharacterActionRecord {
     /// A missing link on an old record preserves its previously settled effect.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub council_motion: Option<u64>,
+    /// Keep the original admission and its costs when a clandestine member resigns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    withdrawn_minute: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     intrigue: Option<intrigue::IntrigueContext>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -410,6 +413,22 @@ impl InitialWorld {
     }
     pub(super) fn character_is_member(&self, organization: &str, actor: &str) -> bool {
         self.organization_has_member(organization, actor)
-            || self.character_actions.covert_members.get(organization).is_some_and(|m| m.contains(actor))
+            || self.is_clandestine_member(organization, actor)
+    }
+    pub(super) fn is_clandestine_member(&self, organization: &str, actor: &str) -> bool {
+        self.character_actions.covert_members.get(organization).is_some_and(|m| m.contains(actor))
+    }
+    pub(super) fn withdraw_clandestine_membership(&mut self, organization: &str, actor: &str) -> io::Result<bool> {
+        if !self.is_clandestine_member(organization, actor) { return Ok(false); }
+        let b = &mut self.character_actions;
+        let admission = b.records.values_mut().rev().find(|r| r.actor == actor && r.withdrawn_minute.is_none()
+            && r.outcome == ActionOutcome::Succeeded && matches!(&r.order,
+                CharacterAction::Join { organization: org, covert: true } if org == organization))
+            .ok_or_else(|| invalid("缺少秘密入会记录。"))?;
+        admission.withdrawn_minute = Some(self.clock.snapshot().total_minutes);
+        let members = b.covert_members.get_mut(organization).unwrap();
+        members.remove(actor);
+        if members.is_empty() { b.covert_members.remove(organization); }
+        Ok(true)
     }
 }

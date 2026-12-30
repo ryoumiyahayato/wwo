@@ -173,10 +173,12 @@ impl InitialWorld {
             return Err(invalid("government motion refers to an invalid authorization history"));
         }
         let start = if cursor == 0 { gov.founded_minute } else { gov.records[cursor - 1].minute };
-        self.validate_motion(id, motion, gov.cabinet_after(cursor), gov.clauses_after(cursor), start, end)
+        self.validate_motion(id, motion, gov, cursor, start, end)
     }
 
-    fn validate_motion(&self, id: &str, motion: &GovernmentMotion, cabinet: &Cabinet, clauses: GovernanceClauses, start: i64, end: i64) -> io::Result<()> {
+    fn validate_motion(&self, id: &str, motion: &GovernmentMotion, gov: &Government, cursor: usize, start: i64, end: i64) -> io::Result<()> {
+        let cabinet = gov.cabinet_after(cursor);
+        let clauses = gov.clauses_after(cursor);
         let minute = motion.introduced_minute;
         let existed = |person: &str| self.identities.contains_key(person)
             && self.population.death_minute(person).is_none_or(|death| death >= minute)
@@ -237,7 +239,9 @@ impl InitialWorld {
             GovernmentProposal::Transfer { path, incoming } if motion.collective() && clauses.permits_transfer(*path)
                 && !clauses.hereditary_executive() && incoming == &Cabinet::default() => Ok(()),
             GovernmentProposal::Transfer { path, incoming } if !motion.collective() && clauses.permits_transfer(*path) && incoming.valid()
-                && incoming.leader.is_some() && (incoming != cabinet || *path == PowerTransfer::Election)
+                && incoming.leader.is_some() && (incoming != cabinet || *path == PowerTransfer::Election
+                    || *path == PowerTransfer::CommitteeSelection && motion.session.is_some()
+                        && gov.deputy_vacancy_at(cursor))
                 && incoming.members().all(existed) => Ok(()),
             _ => Err(invalid("government proposal contradicts articles or incumbents")),
         }

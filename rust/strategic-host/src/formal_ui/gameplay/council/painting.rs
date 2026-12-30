@@ -92,14 +92,21 @@ impl Book<'_,'_> {
         let p = palette();
         self.m.rect(x,y,w,h-6.,p.shade);
         let side = (w*0.23).min(138.);
-        drawing::draw_instrument(b,&mut Instrument(self.m),[x+side,y+1.,w-2.*side,h-12.],1.);
+        drawing::draw_instrument(b,&mut Instrument(self.m),[x+side,y+1.,w-2.*side,h-12.],
+            wwo_map_lab::formal_bootstrap::council::AGREEMENT_MARGIN);
         for (a, text, val) in [(x,"我方给出",given),(x+w-side,"对方要求",asked)] {
             self.screen.skin.tab_label(self.ink,text,[a,y+14.,side,27.],p.muted);
             self.screen.center(self.ink,&format!("{val:.1}"),1,[a+side/2.,y+53.],side-4.,p.gold);
         }
         self.screen.skin.tab_label(self.ink,if ok {"接受"} else {"待议"},
             [x,y+h-45.,side,27.],if ok {p.success} else {p.warning});
-        self.screen.skin.tab_label(self.ink,"余量 ≥ 1",[x+w-side,y+h-45.,side,27.],p.muted);
+        let difference = (given - asked).abs();
+        let remaining = if ok && difference < 0.05 { "达到要求".into() }
+            else if ok { format!("超出 {:.1}", difference) }
+            else if difference < 0.1 { "还差 < 0.1".into() }
+            else { format!("还差 {:.1}", difference) };
+        self.screen.skin.tab_label(self.ink,&remaining,[x+w-side,y+h-45.,side,27.],
+            if ok {p.success} else {p.warning});
     }
 
     fn content(&mut self, sheet: &Sheet, [x,y,w,h]: [f32;4]) {

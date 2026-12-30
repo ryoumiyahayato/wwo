@@ -6,6 +6,14 @@ const ELECTED_DAYS: i64 = 1461;
 const ROTATION_DAYS: i64 = 365;
 
 impl InitialWorld {
+    // A fresh appointment vote cannot consume the regular election date.
+    // Only a decision already in force may defer the handover.
+    pub(in crate::formal_bootstrap) fn appointment_before_election(&self, row: &Org, day: i64) -> bool {
+        row.kind().is_government() || self.succession_law(row) != Succession::Election
+            || self.org_registry.office(row.id()).is_none_or(|o| o.incumbent.is_none()
+                || day.saturating_sub(o.since_day) < ELECTED_DAYS)
+    }
+
     fn succession_law(&self, row: &Org) -> Succession {
         self.regime_government(row.id().as_str()).map_or(row.charter().succession, |g|
             crate::org_core::government_charter(g.clauses(), row.charter().openness).succession)
@@ -220,7 +228,8 @@ impl InitialWorld {
             next.designated = self.automatic_designation(row, &next);
         }
         if (term_due || next.incumbent.is_none() && day > next.since_day)
-            && row.status() == Status::Active && !self.appointment_pending(id) {
+            && row.status() == Status::Active
+            && !(if term_due { self.binding_appointment(id) } else { self.appointment_pending(id) }) {
             if let Some(winner) = self.choose_successor(row, &next) {
                 next.install(winner, day);
             } else if term_due {

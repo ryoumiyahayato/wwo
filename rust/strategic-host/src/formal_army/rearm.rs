@@ -91,8 +91,31 @@ impl Lot {
         match self { Self::Older|Self::Rifle=>"small_arms", Self::Field=>"machinery", Self::Rounds=>"ammunition" }
     }
 }
+#[cfg_attr(test,derive(Clone))]
 pub(in crate::formal_bootstrap) struct ArsenalOffer {
     owner:String, unit:String, district:AdminId, firm:String, center:String, kind:Lot, produced:i64, opening:f64,
+    eligible:i64,
+}
+pub(in crate::formal_bootstrap) type ShiftOffers=BTreeMap<String,Vec<ArsenalOffer>>;
+
+#[derive(Default)]
+pub(in crate::formal_bootstrap) struct ArsenalBid {
+    // Net reserve gap, proven current-shift quantity, quoted cost.
+    pub(in crate::formal_bootstrap) lines:BTreeMap<&'static str,(i64,i64,i64)>,
+    invoices:Vec<(ArsenalOffer,String,i64,i64,i64)>,
+}
+impl ArsenalBid {
+    pub(in crate::formal_bootstrap) fn unclaimed(&self,unit:&str,center:&str,good:&str,
+        aggregate:f64,shelf:f64)->i64 {
+        let mut national=(aggregate*1000.).floor() as i64;
+        let mut local=(shelf*1000.).floor() as i64;
+        for (o,_,n,_,_) in &self.invoices {
+            if o.unit!=unit || o.kind.good()!=good {continue;}
+            national-=*n;
+            if o.center==center {local-=*n;}
+        }
+        national.min(local).max(0)
+    }
 }
 pub(super) struct Muster {
     modern: i64, old: i64, national: i64,
@@ -168,23 +191,39 @@ impl InitialWorld {
             {continue}
             let Some(shelf)=self.macro_economy.local_good(&center,kind.good()) else {continue};
             offers.push(ArsenalOffer{owner:owner.into(),unit:plant.polity.clone(),district:plant.district_id,
-                firm,center,kind,produced:q,opening:shelf.inventory});
+                firm,center,kind,produced:q,opening:shelf.inventory,eligible:q});
         }
         offers
     }
 
-    pub(in crate::formal_bootstrap) fn receive_arsenal_batches(&mut self, day:i64, minute:i64, offers:Vec<ArsenalOffer>) -> io::Result<()> {
-        use crate::formal_bootstrap::allocation::Claim;
-        let mut requests=BTreeMap::<String,BTreeMap<&str,(i64,i64,i64)>>::new();
-        let mut invoices=Vec::new();
+    // Only yesterday's actual output at the closing authority can be bid.
+    // Subsequent arrivals cannot create a new eligible lot.
+    pub(in crate::formal_bootstrap) fn closing_arsenal_offers(&self, offers:Vec<ArsenalOffer>) -> ShiftOffers {
+        let mut result=ShiftOffers::new();
+        for mut o in offers {
+            let g=o.kind.good();
+            if self.supply_controller(o.district)!=Some(o.owner.as_str())
+                || self.org_registry.allocation.stopped(&o.owner,g) {continue;}
+            let Some(stock)=self.macro_economy.local_good(&o.center,g) else {continue};
+            let other=(stock.produced-o.produced as f64/1000.).max(0.);
+            o.eligible=o.eligible.min(((stock.inventory-o.opening-other)*1000.).floor() as i64);
+            if o.eligible>0 {result.entry(o.owner.clone()).or_default().push(o);}
+        }
+        result
+    }
+
+    pub(in crate::formal_bootstrap) fn quote_arsenal_batch(&self, issuer:&str, day:i64,
+        offers:Vec<ArsenalOffer>) -> ArsenalBid {
+        let mut bid=ArsenalBid::default();
+        if offers.is_empty() || self.active_opponent(issuer).is_none() {return bid;}
         for order in offers {
-            let ArsenalOffer{owner,unit,district,firm,center,kind,produced,opening}=&order;
+            let ArsenalOffer{owner,unit,district,firm,center,kind,produced,opening,eligible}=&order;
             let (district,kind,produced,opening)=(*district,*kind,*produced,*opening);
             let g = kind.good();
             let reference = format!("arsenal:{day}:{firm}:{g}");
-            if self.ledger.payment(&reference).is_some() || self.supply_controller(district)!=Some(owner.as_str())
+            if owner!=issuer || self.ledger.payment(&reference).is_some() || self.supply_controller(district)!=Some(owner.as_str())
                 || self.org_registry.allocation.stopped(owner,g) {continue}
-            let (gap,quoted,cost)=requests.entry(owner.clone()).or_default().entry(g).or_insert_with(||{
+            let (gap,quoted,_)=bid.lines.entry(g).or_insert_with(||{
                 let room=self.public_store_target(owner,"",g).saturating_sub(self.public_stores(owner,g))
                     .saturating_sub(self.arms_inbound(owner,g)).max(0);
                 (room,0,0)
@@ -204,41 +243,40 @@ impl InitialWorld {
             // new output is eligible. Otherwise retain the ordinary untyped stock.
             let other=(stock.produced-produced as f64/1000.).max(0.);
             let proven=((stock.inventory-opening-other)*1000.).floor() as i64;
-            let aggregate=self.macro_economy.markets()[unit].commodities.get(g)
-                .map_or(0,|s|(s.inventory*1000.).floor() as i64);
-            let q = need.min(proven).min(aggregate).min((stock.inventory*1000.).floor() as i64);
+            let aggregate=self.macro_economy.markets()[unit].commodities.get(g).map_or(0.,|s|s.inventory);
+            let available=bid.unclaimed(unit,center,g,aggregate,stock.inventory);
+            let q = need.min(*eligible).min(proven).min(available);
             if q<=0 {continue}
             let Ok(quote)=self.macro_economy.retail_quote(unit,center,g,q,price) else {continue};
+            let (_,quoted,cost)=bid.lines.get_mut(g).unwrap();
             *cost=cost.saturating_add(quote.amount_centimes);
             *quoted+=q;
-            invoices.push((order,reference,q,ticks,price));
+            bid.invoices.push((order,reference,q,ticks,price));
         }
-        // A single claim for each commodity, even if several factories
-        // completed the same pattern. Only confirmed deliveries reduce it.
-        let mut grants=BTreeMap::new();
-        for (owner,items) in &requests {
-            let cash=self.ledger.default_account(owner).map_or(0,|a|a.available);
-            let claims=items.iter().map(|(&g,&(gap,n,cost))|{
-                let need=(i128::from(cost)*i128::from(gap)/i128::from(n.max(1))).min(i128::from(MAX_AMOUNT));
-                Claim::new(g,need as i64).offered(cost)
-            }).collect::<Vec<_>>();
-            let amounts=self.org_registry.allocation.split(owner,cash,&claims);
-            grants.insert(owner.as_str(),items.keys().copied().zip(amounts).collect::<BTreeMap<_,_>>());
-        }
-        let mut received=BTreeMap::<(String,&str),i64>::new();
-        for (order,reference,q,ticks,price) in invoices {
-            let ArsenalOffer{owner,unit,district,firm,center,kind,produced,opening}=order;
+        bid
+    }
+
+    pub(in crate::formal_bootstrap) fn settle_arsenal_bid(&mut self, minute:i64, bid:ArsenalBid,
+        grants:&mut BTreeMap<&'static str,i64>) -> io::Result<BTreeMap<&'static str,i64>> {
+        let mut received=BTreeMap::new();
+        for (order,reference,q,ticks,price) in bid.invoices {
+            let ArsenalOffer{owner,unit,district,firm,center,kind,produced,..}=order;
             let g=kind.good();
-            let cash=grants.get_mut(owner.as_str()).unwrap().get_mut(g).unwrap();
-            let affordable=(i128::from(*cash)*1000*i128::from(PRICE_SCALE)/i128::from(ticks))
+            if self.ledger.payment(&reference).is_some() {continue;}
+            let Some(cash)=grants.get_mut(g) else {continue};
+            let available=(*cash).min(MAX_AMOUNT-self.macro_economy.local[&center].receipts_due).max(0);
+            let affordable=(i128::from(available)*1000*i128::from(PRICE_SCALE)/i128::from(ticks))
                 .min(i128::from(MAX_AMOUNT)) as i64;
             let Some(stock)=self.macro_economy.local_good(&center,g) else {continue};
-            let other=(stock.produced-produced as f64/1000.).max(0.);
-            let proven=((stock.inventory-opening-other)*1000.).floor() as i64;
+            // The quoted quantities already exclude all other producers.
+            // A paid withdrawal earlier in this batch reduces the shelf,
+            // not the proven output of a second factory on that shelf.
+            let left=(stock.inventory*1000.).floor() as i64;
             let lots=self.armies.local_arsenals.get(&owner).and_then(|r|r.get(&district)).copied().unwrap_or_default();
             let goal=self.org_registry.allocation.target(&owner,g).limit(produced.saturating_mul(7).min(MAX_AMOUNT));
             let in_kind=match kind {Lot::Older=>lots.old,Lot::Rifle=>lots.rifles,Lot::Field=>lots.field_sets,Lot::Rounds=>lots.rounds};
-            let q=q.min(affordable).min(proven).min(goal-in_kind).min(MAX_AMOUNT-lots.total(kind));
+            let aggregate=(self.macro_economy.markets()[&unit].commodities[g].inventory*1000.).floor() as i64;
+            let q=q.min(affordable).min(left).min(aggregate).min(goal-in_kind).min(MAX_AMOUNT-lots.total(kind));
             if q<=0 {continue}
             let Ok(quote)=self.macro_economy.retail_quote(&unit,&center,g,q,price) else {continue};
             if quote.amount_centimes<=0 || quote.amount_centimes>*cash {continue}
@@ -250,19 +288,10 @@ impl InitialWorld {
             let (paid,())=self.macro_economy.sell_existing_stock(&unit,&market,quote,price,|amount|
                 ledger.transfer(&reference,&payer,&seller,amount,minute,"purchase",&firm))?;
             *cash-=paid;
-            *received.entry((owner.clone(),g)).or_default()+=q;
+            *received.entry(g).or_default()+=q;
             *self.armies.local_arsenals.entry(owner).or_default().entry(district).or_default().channel(kind)+=q;
         }
-        for (owner,items) in requests {
-            for (g,(gap,_,_)) in items {
-                if gap<=0 {continue;}
-                let n=received.remove(&(owner.clone(),g)).unwrap_or(0);
-                let physical_gap=gap.saturating_add(self.arms_inbound(&owner,g));
-                self.org_registry.allocation.observe(&owner,g,day,physical_gap,n,"千分单位");
-            }
-        }
-        self.review_unquoted_field_sets(day);
-        Ok(())
+        Ok(received)
     }
 
     // Only physically present stocks can be issued. Prepositioned field

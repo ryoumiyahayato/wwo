@@ -2907,19 +2907,73 @@ mod tests {
         let before = cash(&w, OWNER);
         let supply = w.ledger.cash_conservation();
         advance(&mut w, 1);
-        w.try_arbitrage_sale(id, &w.trade_policy()).unwrap();
+        // Arrival itself presents the original voucher. Later events in the
+        // same minute can post new cash before a manual resale of the balance.
         let lot = &w.freight.lots[&id];
         assert!(lot.auto_sale_pending());
         assert_eq!(lot.fills().len(), 1);
         let part = &lot.fills()[0];
+        let destination = lot.delivery().unwrap().to_owned();
+        let first = part.reference(id, &destination, 0);
+        let voucher = format!("freight-lot:{id}");
+        assert!(w.ledger.matches_settled_destination_order(&voucher, signed, &first));
+        assert!(w.ledger.has_payment(&format!("sale:{first}"), &buyer, &owner.party.account,
+            part.revenue, "freight_sale", &first));
+        assert_eq!(w.ledger.payment_minute(&format!("sale:{first}")), Some(arrival));
         assert_eq!(original, lot.quantity_milli + part.quantity);
         assert_eq!(w.macro_economy.local[&target].goods[GOOD].inventory, stock + part.quantity as f64 / 1000.);
         assert!((1..=signed).contains(&part.revenue));
         let extra = w.ledger.payment(&format!("spot-freight:{id}")).map_or(0, |p| p.amount);
         let tax = lot.merchant_tax(&w.ledger).unwrap();
-        let repaid = bill_repaid(&w, part.revenue);
+        let mut repaid = bill_repaid(&w, part.revenue);
         assert_eq!(cash(&w, OWNER) - before, part.revenue - extra - tax - repaid);
         assert_eq!(w.ledger.held_destination_order(&format!("freight-lot:{id}"), &buyer).unwrap(), 0);
+        let first_revenue = part.revenue;
+        let remaining = lot.quantity_milli;
+        let landed = w.macro_economy.local[&target].goods[GOOD].inventory;
+        let free = w.spot_cash(&unit);
+        let policy = w.trade_policy();
+        let quote = w.lot_sale_quote(lot, &policy);
+        let market_before = w.ledger.market_cash(&market);
+        let merchant_before = cash(&w, OWNER);
+        let prior = w.ledger.snapshot();
+        w.try_arbitrage_sale(id, &policy).unwrap();
+        let lot = &w.freight.lots[&id];
+        assert!(lot.auto_sale_pending());
+        if let Ok((_, amount, quantity)) = quote {
+            assert!((1..=free).contains(&amount));
+            assert!((1..remaining).contains(&quantity));
+            let second = lot.fills().last().unwrap();
+            assert_eq!((second.quantity, second.revenue), (quantity, amount));
+            let reference = second.reference(id, &destination, 1);
+            assert_ne!(first, reference);
+            assert!(w.ledger.has_payment(&format!("sale:{reference}"), &buyer, &owner.party.account,
+                amount, "freight_sale", &reference));
+            assert_eq!(w.ledger.payment_minute(&format!("sale:{reference}")), Some(arrival));
+            assert!(!w.ledger.matches_settled_destination_order(&voucher, signed, &reference));
+            assert_eq!(market_before - w.ledger.market_cash(&market), amount);
+            let repayment = bill_repaid(&w, first_revenue + amount);
+            assert_eq!(cash(&w, OWNER) - merchant_before, amount - repayment);
+            repaid += repayment;
+            assert_eq!(lot.quantity_milli, remaining - quantity);
+            assert_eq!(w.macro_economy.local[&target].goods[GOOD].inventory, landed + quantity as f64 / 1000.);
+        } else {
+            assert!(prior == w.ledger.snapshot());
+            assert_eq!(lot.quantity_milli, remaining);
+            assert_eq!(w.macro_economy.local[&target].goods[GOOD].inventory, landed);
+        }
+        assert_eq!(original, lot.quantity_milli + lot.fills().iter().map(|p| p.quantity).sum::<i64>());
+        assert_eq!(w.ledger.held_destination_order(&voucher, &buyer).unwrap(), 0);
+        assert_eq!(w.ledger.cash_conservation(), supply);
+        drop(prior);
+        // Without fresh funds another same-minute attempt must have no effect.
+        assert!(w.lot_sale_quote(lot, &policy).is_err());
+        let prior = w.ledger.snapshot();
+        let unsold = lot.quantity_milli;
+        w.try_arbitrage_sale(id, &policy).unwrap();
+        assert!(prior == w.ledger.snapshot());
+        assert_eq!(w.freight.lots[&id].quantity_milli, unsold);
+        drop(prior);
         if other > 0 { w.ledger.release("fixture:other", other).unwrap(); }
 
         // A later restock may use cleared local income, but an overdue

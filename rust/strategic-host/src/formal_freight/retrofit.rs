@@ -548,6 +548,13 @@ impl InitialWorld {
         loan: Option<Vec<RetrofitLoan>>,
     ) -> io::Result<()> {
         let now = self.clock.snapshot().total_minutes;
+        let lot = &kit.cargo.first().ok_or_else(|| invalid("empty retrofit order"))?.0;
+        let site = &lot.equipment.as_ref().ok_or_else(|| invalid("missing retrofit site"))?.organization;
+        if self.equipment_buyer(site, &lot.owner).is_none()
+            || self.ledger.default_account(&lot.owner).is_none_or(|a| a.account_id != payer)
+        {
+            return Err(invalid("改装厂运营方、货主与付款账户不符"));
+        }
         // A payment for the old-format key also owns this order slot.
         if kit.key().strip_suffix("|works").is_some_and(|old| self.ledger.has_payment_batch(old)) {
             return Err(invalid("retrofit order already paid"));
@@ -742,7 +749,8 @@ impl InitialWorld {
         };
         for lot in lots {
             order.ready &= lot.equipment.as_ref().is_some_and(|e| e.hold == order.key)
-                && matches!(lot.state, FreightState::Delivered { .. });
+                && matches!(lot.state, FreightState::Delivered { .. })
+                && self.equipment_operator(lot).is_some();
             let qty = order.quantities.entry(lot.good.clone()).or_default();
             if let Some(total) = qty.checked_add(lot.quantity_milli) {
                 *qty = total;

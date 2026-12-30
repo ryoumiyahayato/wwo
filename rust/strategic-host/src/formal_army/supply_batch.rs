@@ -409,6 +409,7 @@ impl InitialWorld {
         queue.sort_by_key(|&i|(book.priority(&units[rows[i].unit].id,&rows[i].good),!first.contains(&i)));
         let mut remaining=cash;
         let mut changed=false;
+        let mut unbooked=BTreeMap::new();
         for i in queue {
             let r=&mut rows[i];
             let u=&units[r.unit];
@@ -423,6 +424,39 @@ impl InitialWorld {
                 if only_dispatch {return Ok(());}
             }
             changed|=n!=f.quantity || paid!=f.fare;
+            if n==0 && grants[i]<f.fare {
+                // A fractional award can be below the price of one load
+                // slot. Only unused grants of this tier may fund a retry.
+                let tier=self.org_registry.allocation.priority(&u.id,&r.good);
+                let (free,waiting)=unbooked.entry(tier).or_insert((0i64,Vec::new()));
+                *free+=(grants[i]-r.invoice).max(0);
+                waiting.push((i,f));
+            }
+        }
+        for (_, (mut free,mut waiting)) in unbooked {
+            // Equal awards rotate after actual delivery. Keep the original
+            // staging order as the last tie-break. At most one new quote per
+            // rejected share. No paid leg is submitted again.
+            let book=&self.org_registry.allocation;
+            waiting.sort_by_key(|(i,_)| {
+                let r=&rows[*i];
+                (book.last_served(&units[r.unit].id,&r.good),Reverse(grants[*i]))
+            });
+            for (i,f) in waiting {
+                let r=&mut rows[i];
+                let cap=free.min(remaining);
+                if cap<=grants[i] {continue;}
+                let u=&units[r.unit];
+                let (n,paid)=self.book_depot_freight(owner,&u.id,&f.from,&f.to,&r.good,
+                    f.quantity,cap)?;
+                if n==0 {continue;}
+                self.debit_store(owner,&u.id,&r.good,f.center.as_deref(),n,Draw::Dispatch);
+                remaining-=paid;
+                free-=paid;
+                r.delayed+=n;
+                r.fare=paid;
+                if only_dispatch {return Ok(());}
+            }
         }
         if only_dispatch {return Ok(());}
         if changed {

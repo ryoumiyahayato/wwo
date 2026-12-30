@@ -7,6 +7,28 @@ pub(super) const ELECTED_TERM: i64 = 1461 * MINUTES_PER_DAY;
 #[derive(PartialEq, Eq)]
 pub(super) enum Electorate { Ruler, Cabinet, Residents, WorkerDelegates }
 
+impl Government {
+    // A standing delegation does not transfer the title. At the date of
+    // filing, identify the last delegation and the original holder's exit.
+    pub(super) fn deputy_vacancy_at(&self, cursor: usize) -> bool {
+        let cabinet = self.cabinet_after(cursor);
+        let Some(deputy) = cabinet.leader.as_deref() else { return false };
+        for (i, record) in self.records[..cursor].iter().enumerate().rev() {
+            match &record.action {
+                GovernmentAction::HeadSuccession { remaining, relinquished } => {
+                    return remaining.leader.as_deref() == Some(deputy)
+                        && (relinquished.is_some() || self.cabinet_after(i).leader.as_deref()
+                            .is_some_and(|former| former != deputy && !cabinet.contains(former)));
+                }
+                GovernmentAction::Ratified { motion, .. }
+                    if matches!(motion.proposal, GovernmentProposal::Transfer { .. }) => return false,
+                _ => (),
+            }
+        }
+        false
+    }
+}
+
 impl GovernmentProposal {
     pub(super) fn electorate_under(&self, clauses: GovernanceClauses) -> Electorate {
         use Electorate::*;
@@ -153,6 +175,8 @@ impl InitialWorld {
                         && !self.vacant_royal_ministry(id, gov)
                     || incoming.leader.as_deref().is_none_or(|p| !self.personal_signature_available(p)) || !incoming.valid()
                     || incoming == gov.cabinet() && *path != PowerTransfer::Election
+                        && !(*path == PowerTransfer::CommitteeSelection && self.executive_vacant(id, gov)
+                            && gov.deputy_vacancy_at(gov.records.len()))
                     || incoming.members().any(|person| !self.eligible_resident(id, gov.cabinet(), person)
                         && !(gov.cabinet().contains(person) && incoming.ministers.contains(person)
                             && self.population.unit_for_person(person).is_some())) {

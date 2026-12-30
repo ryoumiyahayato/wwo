@@ -132,6 +132,14 @@ pub(super) struct TerritorialHistory {
     successors: BTreeMap<String, String>,
 }
 
+impl TerritorialEvent {
+    pub(in crate::formal_bootstrap) fn cedes(&self, district: AdminId, issuer: &str, parent: Option<&str>) -> bool {
+        !self.rejected && self.order.peace_cession()
+            && matches!(&self.order.change, TerritorialChange::Transfer { regions, from, to }
+                if regions.contains(&district) && to != issuer && (from == issuer || Some(from.as_str()) == parent))
+    }
+}
+
 impl TerritorialHistory {
     // Legal title follows ratified transfers, not the most recent battle. In
     // particular an earlier treaty can supersede the opening map's sovereign.
@@ -556,7 +564,10 @@ impl InitialWorld {
                 next.apply(&self.organization_directory, initial, &mut state, order, self.clock.snapshot().total_minutes)?;
             }
             let end = next.events.len();
-            members.territory = next;
+            if next.events[start].order.peace_cession() {
+                self.close_ceded_works(&next.events[start])?;
+            }
+            self.organization_members.territory = next;
             self.administrative_state = state;
             self.refresh_crisis_response_governments();
             self.refresh_transport_technology();

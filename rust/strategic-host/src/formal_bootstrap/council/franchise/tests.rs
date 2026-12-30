@@ -33,6 +33,29 @@ fn cross_border(w: &mut InitialWorld, polity: &str) -> io::Result<()> {
 }
 
 #[test]
+fn bank_rescue_preserves_subscription_votes_after_reload() -> io::Result<()> {
+    let data = WorldBootstrap::load()?;
+    let mut w = data.create("united_states_1900")?;
+    let id = OrgId::new("organization:civic_us_morgan")?;
+    let treasury = "organization:gov_united_states_1900";
+    let subscriber = w.named_people().find(|p| w.ledger.default_account(p)
+        .is_some_and(|a| a.available >= 2_001)).unwrap().to_owned();
+    w.subscribe_bank_capital("franchise_subscription", id.as_str(), &subscriber, 2_000)?;
+    let before = w.constituency(&id, Power::Capital);
+    assert!(before.iter().any(|(p, n)| p == &Principal::Person(subscriber.clone()) && *n >= 2_000));
+    let paid = w.private_credit().banks[id.as_str()].capital_paid;
+    let account = w.ledger.default_account(&subscriber).unwrap().account_id.to_owned();
+    let to = w.ledger.treasury_account(treasury)?;
+    w.ledger.transfer("franchise_rescue_tax", &account, &to, 1, 0, "tax", treasury)?;
+    w.rescue_commercial_bank("franchise_rescue", id.as_str(), treasury, 1)?;
+    assert_eq!(w.private_credit().banks[id.as_str()].capital_paid, paid + 1);
+    assert_eq!(w.constituency(&id, Power::Capital), before);
+    let restored = data.restore_native(serde_json::from_value(w.snapshot())?)?;
+    assert_eq!(restored.constituency(&id, Power::Capital), before);
+    Ok(())
+}
+
+#[test]
 fn canada_resident_mandate_ends_on_resettlement_not_travel() -> io::Result<()> {
     let data = WorldBootstrap::load()?;
     let canada = "dominion_of_canada";
@@ -97,9 +120,19 @@ fn canada_resident_mandate_ends_on_resettlement_not_travel() -> io::Result<()> {
     w.move_player_home()?;
     assert!(w.domiciled_elector(&id, &actor));
     assert!(!w.org_registry.office_held_by(&id, &actor));
-    assert_eq!(w.participation(&id, &actor), Participation::default());
+    let returned = w.participation(&id, &actor);
+    assert_eq!(returned.joined_day, None);
+    assert_eq!(returned.representative_until, 0);
+    assert_eq!(returned.chair_until, 0);
     assert!(w.player_voices(&id, Power::Members).is_empty());
-    w.support_faction(&id, Some(1))?;
+    if mandate.pledged_until > w.clock.current_day() {
+        assert_eq!(returned.support, Some(1));
+        assert_eq!(returned.pledged_until, mandate.pledged_until);
+        assert!(w.support_faction(&id, None).is_err());
+    } else {
+        assert_eq!(returned, Participation::default());
+        w.support_faction(&id, Some(1))?;
+    }
     w.join_faction(&id, Some(1))?;
     assert!(w.settle_council_offer(&id, offer).is_err());
     assert!(w.propose_organization_measure(&id, 1, measure).is_err());

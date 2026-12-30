@@ -134,6 +134,15 @@ enum Subject<'a> {
 }
 
 impl Measure {
+    fn affiliation_subject<'a>(&'a self, issuer: &'a OrgId) -> Option<&'a str> {
+        match self {
+            Self::Affiliation { action: AffiliationAction::Withdraw | AffiliationAction::Secede, .. } =>
+                Some(issuer.as_str()),
+            Self::Affiliation { other, .. } => Some(other),
+            _ => None,
+        }
+    }
+
     fn subject(&self) -> Subject<'_> {
         match self {
             Self::OpenFund => Subject::Fund,
@@ -218,6 +227,10 @@ pub struct Motion {
     pub deadline: i64,
     pub closed: Option<i64>,
     pub project: Option<u64>,
+    /// A withdrawal or intervention cannot be reused after detaching and
+    /// reattaching the same two organizations. Legacy links start at zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    affiliation_revision: Option<u64>,
     pub tally: Tally,
     /// The actual decision-day voice. No entry for a bloc without this right.
     #[serde(default, skip_serializing_if = "coalitions::no_votes")]
@@ -322,6 +335,13 @@ impl InitialWorld {
             Kind::Department if self.fiscal_subject(raw).is_some() => true,
             _ => self.organization(raw).is_some(),
         }
+    }
+
+    fn same_mandate(&self, id: &OrgId, motion: &Motion) -> bool {
+        motion.measure.affiliation_subject(id).is_none_or(|subject| {
+            self.org_registry.reporting_row(subject).is_some_and(|row|
+                row.affiliation_revision() == motion.affiliation_revision.unwrap_or_default())
+        })
     }
 
     fn meeting_body(&self, id: &OrgId) -> io::Result<&Org> {

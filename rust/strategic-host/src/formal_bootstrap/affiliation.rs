@@ -380,20 +380,28 @@ impl InitialWorld {
             else { AffiliationBasis::Subsidiary })
     }
 
-    fn intervention(&self, row: &Org, action: AffiliationAction) -> Option<Intervention> {
+    fn intervention(&self, row: &Org, action: AffiliationAction, phase: MandatePhase) -> Option<Intervention> {
         let a = row.affiliation()?;
-        if !a.can_direct(SuperiorRight::Intervention)
+        // Approval fixes the decision to intervene. The reporting link and
+        // the objective conditions of performance still have to exist.
+        let authorized = |right| a.terms.grants(right)
+            && (phase == MandatePhase::Enact || a.can_direct(right));
+        if !authorized(SuperiorRight::Intervention)
             || a.intervention_day.is_some_and(|last| self.clock.current_day() - last < 7) {
             return None;
         }
         if action == AffiliationAction::PrioritizeSupply && row.kind() == Kind::MilitaryUnit {
             let id = row.id().as_str();
             let unit = self.armies().get(id)?;
-            if a.obligations.supplies && a.can_direct(SuperiorRight::Command) && unit.strength > 0
-                && (unit.supply == ArmySupply::CutOff || unit.ordnance.rations.as_ref()
-                    .is_some_and(|r| r.shortfall_milli() > 0))
-                && self.army_directive(id).priority != SupplyPriority::High {
-                return Some(Intervention::PrioritizeSupply);
+            if a.obligations.supplies && authorized(SuperiorRight::Command) && unit.strength > 0 {
+                if self.army_directive(id).priority == SupplyPriority::High {
+                    return (phase == MandatePhase::Enact).then_some(Intervention::Satisfied);
+                }
+                if !a.can_direct(SuperiorRight::Command) { return None; }
+                if phase == MandatePhase::Enact || unit.supply == ArmySupply::CutOff
+                    || unit.ordnance.rations.as_ref().is_some_and(|r| r.shortfall_milli() > 0) {
+                    return Some(Intervention::PrioritizeSupply);
+                }
             }
         }
         if action == AffiliationAction::FundPayroll && row.kind() == Kind::Enterprise && a.obligations.appropriation {
@@ -402,18 +410,32 @@ impl InitialWorld {
             let receipt = format!("affiliation:payroll:{}:{}", self.clock.current_day(), row.id().as_str());
             if self.ledger.payment_minute(&receipt).is_some() { return None; }
             let firm = self.organization(row.id().as_str())?.firm.as_deref()?;
+            if self.private_credit().cases.contains_key(row.id().as_str())
+                || self.auctions().active.values().any(|lot| lot.firm == firm) {
+                return None;
+            }
             let arrears: i128 = self.wages.arrears(self.clock.current_day())
                 .filter(|(_, employer, _, _)| *employer == firm)
                 .map(|(_, _, _, n)| i128::from(n)).sum();
+            if phase == MandatePhase::Enact && (arrears == 0 || row.account_balance(&self.ledger)
+                .is_ok_and(|balance| i128::from(balance.available) >= arrears)) {
+                return Some(Intervention::Satisfied);
+            }
             if let Some(payment) = self.assistance(row, arrears, 0) {
-                return Some(Intervention::FundPayroll(payment));
+                return Some(Intervention::FundPayroll(firm.to_owned(), payment));
             }
         }
-        if action == AffiliationAction::RequireDisclosure && a.can_direct(SuperiorRight::Charter)
-            && row.affiliation_pressure() >= 60 && row.kind() != Kind::MilitaryUnit
-            && row.charter().openness.get() < 100 && self.org_registry.reform_movement(row.id()).is_none()
-            && !self.organization_motions(row.id()).iter()
-                .any(|m| matches!(m.measure, super::council::Measure::Disclosure(_)) && m.stage.binding()) {
+        if action == AffiliationAction::RequireDisclosure && authorized(SuperiorRight::Charter)
+            && (phase == MandatePhase::Enact || row.affiliation_pressure() >= 60)
+            && row.kind() != Kind::MilitaryUnit {
+            if row.charter().openness.get() == 100 {
+                return (phase == MandatePhase::Enact).then_some(Intervention::Satisfied);
+            }
+            if !a.can_direct(SuperiorRight::Charter) || self.org_registry.reform_movement(row.id()).is_some()
+                || self.organization_motions(row.id()).iter()
+                    .any(|m| matches!(m.measure, super::council::Measure::Disclosure(_)) && m.stage.binding()) {
+                return None;
+            }
             return Some(Intervention::RequireDisclosure);
         }
         None
@@ -440,12 +462,18 @@ impl InitialWorld {
     /// command path separately authenticates its own faction or officeholder.
     pub(super) fn check_affiliation_decision(&self, issuer: &str, target: &str,
         action: AffiliationAction) -> io::Result<()> {
+        self.prepare_affiliation(issuer, target, action, MandatePhase::Authorize).map(|_| ())
+    }
+
+    fn prepare_affiliation(&self, issuer: &str, target: &str, action: AffiliationAction,
+        phase: MandatePhase) -> io::Result<ReportingChange> {
         use AffiliationAction::*;
         let (parent, child) = self.affiliation_pair(issuer, target, action)?;
         if action == Establish {
-            self.establishment_basis(parent, child)
+            let basis = self.establishment_basis(parent, child)
                 .ok_or_else(|| invalid("缺少直接产权、建厂委托或属地行政依据"))?;
-            return self.org_registry.check_affiliation_link(child.id(), parent.id());
+            self.org_registry.check_affiliation_link(child.id(), parent.id())?;
+            return Ok(ReportingChange::Attach(basis));
         }
         if child.parent() != Some(parent.id()) { return Err(invalid("双方没有直接隶属关系")); }
         let a = child.affiliation().unwrap();
@@ -457,32 +485,43 @@ impl InitialWorld {
             }
         }
         match action {
-            Withdraw if !a.terms.voluntary_exit => Err(invalid("现行制度不允许自主退出")),
-            Secede if a.terms.voluntary_exit || a.control.get() >= 50 && child.affiliation_pressure() < 90 =>
+            Withdraw if phase == MandatePhase::Authorize && !a.terms.voluntary_exit =>
+                Err(invalid("现行制度不允许自主退出")),
+            Secede if phase == MandatePhase::Authorize
+                && (a.terms.voluntary_exit || a.control.get() >= 50 && child.affiliation_pressure() < 90) =>
                 Err(invalid("尚无强行脱离条件")),
-            _ if action.is_intervention() && self.intervention(child, action).is_none() =>
-                Err(invalid("缺少原定干预权限、必要条件或可动用资源")),
-            _ => Ok(()),
+            _ if action.is_intervention() => self.intervention(child, action, phase)
+                .map(ReportingChange::Intervene)
+                .ok_or_else(|| invalid("缺少原定干预权限、必要条件或可动用资源")),
+            _ => Ok(ReportingChange::Detach),
         }
     }
 
     pub(super) fn apply_affiliation_decision(&mut self, issuer: &str, target: &str,
         action: AffiliationAction) -> io::Result<()> {
-        use AffiliationAction::*;
-        self.check_affiliation_decision(issuer, target, action)?;
+        self.change_reporting_line(issuer, target, action, MandatePhase::Authorize)
+    }
+
+    pub(super) fn enact_approved_affiliation(&mut self, issuer: &str, target: &str,
+        action: AffiliationAction) -> io::Result<()> {
+        self.change_reporting_line(issuer, target, action, MandatePhase::Enact)
+    }
+
+    fn change_reporting_line(&mut self, issuer: &str, target: &str, action: AffiliationAction,
+        phase: MandatePhase) -> io::Result<()> {
+        let change = self.prepare_affiliation(issuer, target, action, phase)?;
         let (parent, child) = self.affiliation_pair(issuer, target, action)?;
         let parent_id = parent.id().clone();
         let id = child.id().clone();
         let day = self.clock.current_day();
-        match action {
-            Establish => {
-                let basis = self.establishment_basis(parent, child).unwrap();
+        match change {
+            ReportingChange::Attach(basis) => {
                 let initial = 100 - child.affiliation_pressure();
                 self.org_registry.attach_affiliation(&id, &parent_id, basis, Percent::new(initial)?)?;
                 self.release_departed_officers(id.as_str());
             }
-            Release | Withdraw | Secede => {
-                if action == Secede {
+            ReportingChange::Detach => {
+                if action == AffiliationAction::Secede {
                     // A contested rupture leaves a political claim with the
                     // former superior. It does not transfer the latter's assets.
                     let slot = parent.ruling_faction();
@@ -493,10 +532,14 @@ impl InitialWorld {
                 self.org_registry.withdraw_superior_office(&id, day);
                 self.cancel_superior_orders(&id);
             }
-            PrioritizeSupply | FundPayroll | RequireDisclosure => {
-                match self.intervention(child, action).ok_or_else(|| invalid("干预条件已变化"))? {
-                    Intervention::FundPayroll(payment) => self.post_assistance(&id, day,
-                        self.clock.snapshot().total_minutes, payment, "payroll")?,
+            ReportingChange::Intervene(intervention) => {
+                match intervention {
+                    Intervention::Satisfied => return Ok(()),
+                    Intervention::FundPayroll(firm, payment) => {
+                        self.post_assistance(&id, day, self.clock.snapshot().total_minutes, payment, "payroll")?;
+                        // The ordinary close may already have paid part of these shifts.
+                        self.wages.settle_due(&mut self.ledger, self.clock, |employer| employer != firm)?;
+                    }
                     Intervention::PrioritizeSupply => self.prioritize_affiliated_army(id.as_str()),
                     Intervention::RequireDisclosure => {
                         self.org_registry.enact_article(&id, Amendment::Openness(Percent::new(100)?), day)?;
@@ -683,9 +726,19 @@ impl InitialWorld {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MandatePhase { Authorize, Enact }
+
+enum ReportingChange {
+    Attach(AffiliationBasis),
+    Detach,
+    Intervene(Intervention),
+}
+
 enum Intervention {
+    Satisfied,
     PrioritizeSupply,
-    FundPayroll(Assistance),
+    FundPayroll(String, Assistance),
     RequireDisclosure,
 }
 
@@ -871,6 +924,59 @@ impl InitialWorld {
 mod tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn approved_disclosure_requires_live_charter_control_only_for_change() -> io::Result<()> {
+        let mut w = WorldBootstrap::load()?.create("empire_of_japan")?;
+        let state = "organization:gov_chile_1900";
+        let line = OrgId::new("organization:chilean_state_railways")?;
+        let enact = |w: &mut InitialWorld| w.enact_approved_affiliation(state, line.as_str(),
+            AffiliationAction::RequireDisclosure);
+        w.org_registry.amend(&line, Amendment::Openness(Percent::new(40)?))?;
+        w.org_registry.set_parent_control(&line, Percent::new(69)?)?;
+        assert!(enact(&mut w).is_err());
+        assert_eq!(w.org_registry.live(&line)?.charter().openness.get(), 40);
+        w.org_registry.amend(&line, Amendment::Openness(Percent::new(100)?))?;
+        enact(&mut w)?;
+        assert_eq!(w.org_registry.live(&line)?.affiliation().unwrap().intervention_day, None);
+        w.org_registry.amend(&line, Amendment::Openness(Percent::new(40)?))?;
+        w.org_registry.set_parent_control(&line, Percent::new(70)?)?;
+        enact(&mut w)?;
+        assert_eq!(w.org_registry.live(&line)?.charter().openness.get(), 100);
+        Ok(())
+    }
+
+    #[test]
+    fn payroll_intervention_retries_partial_shift_before_credit_service() -> io::Result<()> {
+        let mut w = WorldBootstrap::load()?.create("empire_of_japan")?;
+        let state = "organization:gov_chile_1900";
+        let line = "organization:chilean_state_railways";
+        let firm = w.organization(line).unwrap().firm.clone().unwrap();
+        let treasury = w.ledger.treasury_account(state)?;
+        w.ledger.open_firm("firm:taxpayer", "account:taxpayer", 1_000_000)?;
+        w.ledger.transfer("case:levy", "account:taxpayer", &treasury, 1_000_000, 0, "market_levy", state)?;
+        let cash = w.ledger.default_account(&firm).unwrap().available;
+        let worker = w.player.clone();
+        let mut shift: crate::formal_work::Job = serde_json::from_value(serde_json::json!({
+            "id":"case:shift", "employer":firm, "place":"case:station", "positions":1,
+            "hours":1, "wage_per_hour":cash + 50, "wage_delay":0, "skill":0
+        }))?;
+        w.wages.record_shift(&worker, &shift, 1, &w.ledger)?;
+        shift.id = "case:later".into();
+        shift.wage_delay = 1;
+        w.wages.record_shift(&worker, &shift, 1, &w.ledger)?;
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.wages.settle_due(&mut w.ledger, w.clock, |id| id != firm)?;
+        let before = w.ledger.default_account(&worker).unwrap().cash;
+        assert_eq!(w.wages.arrears(1).filter(|r| r.1 == firm).map(|r| r.3).sum::<i64>(), 50);
+        w.enact_approved_affiliation(state, line, AffiliationAction::FundPayroll)?;
+        assert_eq!(w.ledger.default_account(&worker).unwrap().cash, before + 50);
+        assert_eq!(w.ledger.default_account(&firm).unwrap().available, 0);
+        assert!(!w.wages.arrears(1).any(|r| r.1 == firm));
+        assert_eq!(w.wages.arrears(2).filter(|r| r.1 == firm).map(|r| r.3).sum::<i64>(), cash + 50);
+        assert!(w.enact_approved_affiliation(state, line, AffiliationAction::FundPayroll).is_err());
+        Ok(())
+    }
 
     #[test]
     fn funded_dependency_levy_closes_once_and_respects_access_and_control() -> io::Result<()> {

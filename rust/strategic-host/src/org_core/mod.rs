@@ -159,6 +159,10 @@ pub struct Org {
     affiliation: Option<Box<ReportingLink>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ended_affiliation: Option<Box<EndedAffiliation>>,
+    // A new reporting mandate with the same principal is a different legal
+    // object. Day-to-day control, pressure and office changes keep this id.
+    #[serde(default, skip_serializing_if = "affiliation::original_mandate")]
+    affiliation_revision: u64,
     // Retain the public owner even if the reporting link breaks.
     treasury: Option<OrgId>,
     status: Status,
@@ -201,6 +205,7 @@ impl Org {
             owner: Owner::Independent,
             affiliation: None,
             ended_affiliation: None,
+            affiliation_revision: 0,
             status: Status::Active,
             charter,
             factions,
@@ -462,8 +467,7 @@ impl Organizations {
         let control = self.live(unit)?.affiliation().map_or(Percent(100), |a| a.control);
         let link = ReportingLink::new(parent, AffiliationBasis::Military, control);
         let row = self.row(unit);
-        row.affiliation = Some(link);
-        row.ended_affiliation = None;
+        row.replace_mandate(Some(link));
         row.treasury = treasury;
         Ok(())
     }

@@ -124,6 +124,131 @@ fn treasury_armory_remote_draw_requires_control_and_paid_freight() -> io::Result
 }
 
 #[test]
+fn two_units_share_one_indivisible_treasury_fare() -> io::Result<()> {
+    use crate::administrative::Occupation;
+    use crate::formal_bootstrap::allocation::{AllocationChange,Priority};
+    use crate::formal_livelihood::STAPLES;
+    let mut w=three_continent_bootstrap().create("united_states_1900")?;
+    let owner="organization:gov_united_states_1900";
+    let units=["army:ticket_a","army:ticket_b"];
+    let good="small_arms";
+    let (from,to)=("place:berlin","place:new_york");
+    for id in units {
+        w.recruit_army(id,owner,to,300,25)?;
+        w.apply_player_allocation(id,AllocationChange::Priority(good.into(),Priority::First))?;
+        w.apply_player_allocation(id,AllocationChange::Stop("ammunition".into()))?;
+    }
+    assert_eq!(w.army_directive(units[0]).priority,w.army_directive(units[1]).priority);
+    let treasury=fund(&mut w,"united_states_1900",owner)?;
+    let origin=w.administrative_opening.places[from];
+    Arc::make_mut(&mut w.administrative_state).set_control(origin,owner,Occupation::Unoccupied);
+    buy_arms(&mut w,owner,"german_empire",from)?;
+    let center=w.stock_center(w.market_unit_at(to).unwrap(),to);
+    for g in STAPLES.into_iter().chain(crate::formal_bootstrap::army::MILITARY_GOODS) {
+        w.macro_economy.set_test_local_inventory(&center,g,0.);
+    }
+    // Two equal claims on the 250 rifles. Reducing the load to a single
+    // milli-unit still requires payment for the whole transport slot.
+    let (_,plan)=w.quote_depot_freight(owner,units[0],from,to,good,125)?.unwrap();
+    let fare=plan.fare_centimes();
+    assert!(fare>1);
+    assert_eq!(fare,w.quote_depot_freight(owner,units[1],from,to,good,1)?.unwrap().1.fare_centimes());
+    let free=w.ledger.default_account(owner).unwrap().available;
+    w.ledger.reserve("one_ticket",&treasury,free-fare)?;
+    let before=w.ledger.default_account(owner).unwrap().cash;
+    w.advance_army_day()?;
+    assert_eq!(w.military_depot_freight().count(),1);
+    assert_eq!(w.government_stock_milli(owner,good),125);
+    assert_eq!(units.iter().map(|id|w.in_transit_army_milli(id,good)).sum::<i64>(),125);
+    assert_eq!(w.ledger.default_account(owner).unwrap().cash,before-fare);
+    w.ledger.release("one_ticket",free-fare)?;
+    w.advance_army_day()?;
+    assert_eq!(w.military_depot_freight().count(),1);
+    assert_eq!(w.government_stock_milli(owner,good),125);
+    assert_eq!(w.ledger.default_account(owner).unwrap().cash,before-fare);
+    w.validate_military_freight()?;
+    conserved(&w);
+    Ok(())
+}
+
+#[test]
+fn arsenal_shift_shares_the_civil_budget_and_does_not_resell_one_shelf() -> io::Result<()> {
+    use crate::formal_bootstrap::{allocation::{AllocationChange as Change,Priority},
+        organization_diplomacy::{DiplomaticAction,DiplomaticOrder}};
+    let mut w=WorldBootstrap::load()?.create("country_fra")?;
+    w.refresh_administrative_markets();
+    let good="small_arms";
+    // Use a registered arms producer and its actual fiscal district. Limit
+    // the fixture to one finished shift and a known stock movement.
+    let (owner,plant,center)=w.industrial_plants().find_map(|(p,_)| {
+        if p.recipe!="arms_factory" || p.outputs.get(good).copied()?<1000 {return None;}
+        let owner=w.supply_authority(p)?;
+        if !matches!(p.polity.as_str(),"german_empire"|"united_states_1900"|"british_isles_1900")
+            || !w.diplomatic_actor(owner) || w.supply_controller(p.district_id)!=Some(owner)
+            || w.public_store_target(owner,"",good)-w.public_stores(owner,good)<2000
+            || w.macro_economy.trade_budget(&p.polity,&w.ledger)<10_000 {return None;}
+        let center=w.credit_center(p).ok()?;
+        if w.treasury_armory_site(owner,&center)!=Some(p.district_id)
+            || !w.procurement_centers(owner,&p.polity,&[p.district_id]).iter().any(|(_,c)|c==&center) {
+            return None;
+        }
+        Some((owner.to_owned(),p.clone(),center))
+    }).expect("registered domestic arms plant at a treasury market");
+    let unit=plant.polity.as_str();
+    let payer=fund(&mut w,unit,&owner)?;
+    if w.active_opponent(&owner).is_none() {
+        w.apply_diplomatic_order(DiplomaticOrder{id:w.next_diplomatic_order_id(),issuer:owner.clone(),
+            counterparty:"organization:gov_empire_of_japan".into(),decision:DiplomaticAction::DeclareWar})?;
+    }
+    for g in STORES {
+        w.macro_economy.set_test_local_inventory(&center,g,if g==good {1.} else {0.});
+    }
+    w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(100.);
+    w.enterprises.industry_daily_batches.insert(plant.firm(),1);
+    let shift=w.arsenal_shift_offers();
+    w.macro_economy.set_test_local_inventory(&center,good,1.125);
+    let shift_bill=w.retail_quote_at(unit,&center,good,125)?.amount_centimes;
+    let total=shift_bill+100;
+    let mut batches=w.closing_arsenal_offers(shift);
+    assert_eq!(batches[&owner].len(),1);
+    let day=w.clock.current_day();
+    let original=w.ledger.default_account(&owner).unwrap().cash;
+    let free=w.ledger.default_account(&owner).unwrap().available;
+    let civic=[Claim::new("housing",100),Claim::new("services",0)];
+    let districts=[plant.district_id];
+    let authority=Some((unit,&districts[..],200));
+    w.apply_player_allocation(&owner,Change::Priority("housing".into(),Priority::First))?;
+    w.apply_player_allocation(&owner,Change::Priority(good.into(),Priority::Secondary))?;
+    w.ledger.reserve("shift:prior",&payer,free-100)?;
+    let offers=batches.remove(&owner).unwrap();
+    let grants=w.settle_treasury_batch(&owner,authority,100,100,&civic,offers.clone())?;
+    assert_eq!(grants,[100,0]);
+    assert_eq!(w.ledger.default_account(&owner).unwrap().cash,original);
+    assert_eq!(w.macro_economy.local[&center].goods[good].inventory,1.125);
+    w.ledger.release("shift:prior",free-100)?;
+    let opening=w.public_stores(&owner,good);
+    let local=w.available_local_arsenal(&owner,good);
+    let public=w.government_stock_milli(&owner,good);
+    assert!(free>=total+100);
+    let grants=w.settle_treasury_batch(&owner,authority,total+100,100,&civic,offers.clone())?;
+    assert_eq!(grants,[100,0]);
+    assert_eq!(w.available_local_arsenal(&owner,good),local+125);
+    assert_eq!(w.government_stock_milli(&owner,good),public+1000);
+    assert_eq!(w.public_stores(&owner,good),opening+1125);
+    assert_eq!(w.ledger.default_account(&owner).unwrap().cash,original-total);
+    assert!(w.ledger.payment(&format!("arsenal:{day}:{}:{good}",plant.firm())).is_some());
+    assert_eq!(w.macro_economy.local[&center].goods[good].inventory,0.);
+    // A later replenishment cannot be sold under the earlier receipts.
+    w.macro_economy.set_test_local_inventory(&center,good,2.);
+    w.settle_treasury_batch(&owner,authority,400,100,&civic,offers)?;
+    assert_eq!(w.macro_economy.local[&center].goods[good].inventory,2.);
+    assert_eq!(w.public_stores(&owner,good),opening+1125);
+    assert_eq!(w.ledger.default_account(&owner).unwrap().cash,original-total);
+    conserved(&w);
+    Ok(())
+}
+
+#[test]
 fn priority_rations_precede_new_treasury_freight_without_losing_stock() -> io::Result<()> {
     use crate::administrative::Occupation;
     use crate::formal_bootstrap::allocation::{AllocationChange,Priority};

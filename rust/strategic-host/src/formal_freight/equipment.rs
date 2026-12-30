@@ -23,16 +23,46 @@ pub(super) struct OwnedEquipment {
 }
 
 impl InitialWorld {
+    // The contract identifies the installation site. Only the operating
+    // company that bought this cargo can commit its settlement account.
+    pub(super) fn equipment_buyer<'a>(&'a self, site: &'a str, owner: &str) -> Option<&'a str> {
+        let credit = self.private_credit();
+        let operator = credit.active_operator(site)?;
+        let org = self.organization(operator)?;
+        if org.firm.as_deref() != Some(owner) || !self.organization_operating(operator) {
+            return None;
+        }
+        let account = self.ledger.default_account(owner)?;
+        let settlement = credit.sites.get(site).map(|s| s.settlement_account.as_str())
+            .or(org.account.as_deref())?;
+        (account.account_id == settlement).then_some(operator)
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_operator<'a>(&'a self, lot: &'a FreightLot) -> Option<&'a str> {
+        let e = lot.equipment.as_ref()?;
+        if e.installed_minute.is_some() { return None; }
+        let operator = self.equipment_buyer(&e.organization, &lot.owner)?;
+        let receipt = format!("purchase:{}", lot.purchase_reference());
+        (self.ledger.payment_party(&receipt, true)? == lot.owner).then_some(operator)
+    }
+
+    pub(in crate::formal_bootstrap) fn operated_offer(&self, lot: &FreightLot, org: &str) -> Option<(String,i64,i64,i64)> {
+        let e = lot.equipment.as_ref()?;
+        e.supplement?;
+        if self.equipment_operator(lot)? != org { return None; }
+        lot.equipment_offer(&e.organization)
+    }
+
     pub(in crate::formal_bootstrap) fn equipment_request_exists(&self,org:&str,key:&str)->bool {
         key.strip_prefix("reship:").and_then(|s|s.split_once(':'))
             .and_then(|(n,_)|n.parse::<u64>().ok()).and_then(|n|self.freight.lots.get(&n))
-            .and_then(|lot|lot.equipment_offer(org)).is_some_and(|(name,_,_,_)|name==key)
+            .and_then(|lot|self.operated_offer(lot,org)).is_some_and(|(name,_,_,_)|name==key)
     }
 
     pub(in crate::formal_bootstrap) fn fresh_equipment_request(&self,org:&str,key:&str)->bool {
         key.strip_prefix("reship:").and_then(|s|s.split_once(':'))
             .and_then(|(n,_)|n.parse::<u64>().ok()).and_then(|n|self.freight.lots.get(&n))
-            .and_then(|lot|lot.equipment_offer(org)).is_some_and(|(name,cap,n,day)|
+            .and_then(|lot|self.operated_offer(lot,org)).is_some_and(|(name,cap,n,day)|
                 name==key && n>0 && n<=cap && day+1>=self.clock.current_day())
     }
 
@@ -47,7 +77,9 @@ impl InitialWorld {
                 let previous=lot.dispatches.windows(2).find(|w|w[1].reservation_id==reservation)
                     .map(|w|w[0].reservation_id).ok_or_else(bad)?;
                 let key=format!("reship:{}:{previous}:{cap}",lot.id);
-                if self.allocation_phase(&e.organization,&key,serial)!=
+                // Later changes of operator cannot rewrite completed authority.
+                let buyer = self.funded_site_base(&lot.owner).ok_or_else(bad)?.organization();
+                if self.allocation_phase(&buyer,&key,serial)!=
                     Some(crate::formal_bootstrap::allocation::AllocationPhase::Completed) {return Err(bad());}
             }
         }
@@ -60,10 +92,9 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn resume_equipment_shipments(&mut self)->io::Result<()> {
         let stuck=self.freight.lots.iter().filter_map(|(&id,lot)|{
             let FreightState::Interrupted{place}=&lot.state else {return None;};
-            let e=lot.equipment.as_ref()?;
-            if e.installed_minute.is_some() || !self.organization_operating(&e.organization) {return None;}
+            let operator=self.equipment_operator(lot)?;
             let first=lot.dispatches.first()?;
-            Some((id,place.clone(),first.to.clone(),e.organization.clone()))
+            Some((id,place.clone(),first.to.clone(),operator.to_owned()))
         }).collect::<Vec<_>>();
         if stuck.is_empty() {return Ok(());}
         let policy=self.trade_policy();
@@ -85,7 +116,7 @@ impl InitialWorld {
             let room=lot.freight_room();
             let extra=(plan.fare_centimes()-room).max(0);
             let previous=lot.dispatches.last().unwrap().reservation_id;
-            let old=lot.equipment_offer(&org);
+            let old=self.operated_offer(lot,&org);
             let book=&self.org_registry.allocation;
             let pending=old.as_ref().is_some_and(|(key,_,_,_)|book.pending(&org,key));
             let mut cap=old.as_ref().map_or(extra,|(_,n,_,_)|*n);
@@ -274,8 +305,9 @@ impl InitialWorld {
 }
 
 impl FreightLot {
-    pub(in crate::formal_bootstrap) fn pending_equipment_for(&self, org: &str) -> bool {
-        self.equipment.as_ref().is_some_and(|e| e.organization == org && e.installed_minute.is_none())
+    pub(in crate::formal_bootstrap) fn pending_equipment_site(&self) -> Option<&str> {
+        let e = self.equipment.as_ref()?;
+        e.installed_minute.is_none().then_some(&e.organization)
     }
 
     pub(in crate::formal_bootstrap) fn equipment_offer(&self,org:&str)->Option<(String,i64,i64,i64)> {

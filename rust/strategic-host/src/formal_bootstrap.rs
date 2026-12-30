@@ -1186,6 +1186,9 @@ impl InitialWorld {
 
     pub fn contact_organization_leader(&mut self, org_id: &str) -> io::Result<formal_character::ActiveLeader> {
         self.ensure_no_incomplete_day()?;
+        if self.organization_directory_access(org_id) < 50 {
+            return Err(invalid("当前无权查阅本组织负责人"));
+        }
         let (polity, kind, ideology, bound) = self.org_leader_meta(org_id)
             .ok_or_else(|| invalid("组织尚未登记"))?;
         let person = bound.ok_or_else(|| invalid("该机构没有在任具名负责人，可直接与组织或派系交涉"))?;
@@ -1252,6 +1255,7 @@ impl InitialWorld {
 
     pub fn evaluate_organization_fulcrum(&self, org_id: &str) -> Option<formal_character::FulcrumReport> {
         let contact = self.character_engine.pool.active.get(org_id)?;
+        if self.organization_directory_access(org_id) < 50 { return None; }
         let officer = contact.bound_person_id.as_deref()?;
         if !contact.alive || officer == self.player
             || self.org_leader_meta(org_id)?.3.as_deref() != Some(officer) { return None; }
@@ -1525,7 +1529,7 @@ impl InitialWorld {
             self.character_engine.bridge_source_org = None;
             return Ok("已取消撮合起点".into());
         }
-        if !self.character_engine.pool.active.contains_key(&first) {
+        if self.evaluate_organization_fulcrum(&first).is_none() {
             self.character_engine.bridge_source_org = Some(org_id.to_owned());
             let name = self.character_engine.pool.active[org_id].name.clone();
             return Ok(format!("原起点已失效，已改选 {name} 为撮合起点"));

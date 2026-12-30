@@ -1,5 +1,32 @@
 use super::*;
 
+struct ScheduledMotion {
+    sponsor: usize,
+    measure: Measure,
+    date: (i64, Power),
+}
+
+#[cfg(test)]
+#[test]
+fn pending_dues_business_does_not_silence_an_independent_platform_question() -> io::Result<()> {
+    use crate::formal_bootstrap::WorldBootstrap;
+    let mut w = WorldBootstrap::load()?.create("german_empire")?;
+    let (id, first) = w.org_registry.iter().find_map(|row| {
+        if !matches!(row.kind(), Kind::Party | Kind::Guild) { return None; }
+        let first = w.business_need(row)?;
+        if first.measure != Measure::OpenFund { return None; }
+        let (slot, proposal) = w.local_platform_request(row)?;
+        w.schedule_initiative(row.id(), slot, proposal)?;
+        Some((row.id().clone(), first))
+    }).expect("a registered association seeking dues and a local platform hearing");
+    let n = w.commit_motion(&id, first.sponsor, first.measure, first.date);
+    let second = w.business_need(w.org_registry.live(&id)?).expect("eligible second subject");
+    assert!(matches!(second.measure, Measure::Programme(_)), "{:?}", second.measure);
+    assert_eq!(w.motion(&id, n)?.stage, Stage::Draft);
+    assert_eq!(w.organization_motions(&id).len(), 1);
+    Ok(())
+}
+
 // The supplementary fare has its own authority. The underlying machine
 // purchase, original waybill and equipment slot do not expire with it.
 fn fare_term(motions: &[Motion], item: &str, serial: u64, started: i64) -> Option<(Option<u64>, i64)> {
@@ -21,7 +48,7 @@ fn equipment_fare_keeps_voted_deadline_and_repeal_target_after_reload() -> io::R
         number: 12, sponsor: 0, basis: Power::Capital,
         measure: Measure::Allocate(AllocationChange::Start(item.into())),
         opened: 0, decide: 6, deadline: 6 + COMMISSION_DAYS, stage: Stage::Executing, closed: None,
-        project: Some(8), tally: Tally { support: 100, ..Tally::default() },
+        project: Some(8), affiliation_revision: None, tally: Tally { support: 100, ..Tally::default() },
         faction_votes: [None; 4], stances: Vec::new(), note: String::new(),
     };
     let mut restored: Vec<Motion> = serde_json::from_str(&serde_json::to_string(&[motion])?)?;
@@ -114,6 +141,9 @@ impl InitialWorld {
         }
         if self.org_registry.live(id).is_err() || self.political_successor(raw).is_some() || self.civic_retired(raw) {
             return self.close_motion(id, n, Stage::Failed, "实施主体已撤销或合并");
+        }
+        if !self.same_mandate(id, m) {
+            return self.close_motion(id, n, Stage::Failed, "原隶属关系已变更，决定不得用于后续关系");
         }
         let due = m.implementation_day();
         let deadline = m.deadline;
@@ -212,65 +242,65 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn business_need(&self, row: &Org) -> Option<(usize, Measure)> {
-        let raw = row.id().as_str();
+    pub(super) fn under_review_or_recent(&self, id: &OrgId, measure: &Measure) -> bool {
+        let day = self.clock.current_day();
+        self.organization_motions(id).iter().any(|m| m.measure.subject() == measure.subject()
+            && (!m.stage.finished() || m.closed.is_some_and(|d| d + 56 > day)))
+    }
+
+    fn schedule_initiative(&self, id: &OrgId, sponsor: usize, measure: Measure) -> Option<ScheduledMotion> {
+        if self.under_review_or_recent(id, &measure) { return None; }
+        let date = self.draft_date(id, sponsor, &measure).ok()?;
+        Some(ScheduledMotion { sponsor, measure, date })
+    }
+
+    // An ineligible or recently decided issue uses no place on this month's
+    // agenda. Look for a different subject, without retrying it every day.
+    fn business_need(&self, row: &Org) -> Option<ScheduledMotion> {
+        let id = row.id();
+        let raw = id.as_str();
         let lead = row.ruling_faction();
+        let schedule = |slot, measure| self.schedule_initiative(id, slot, measure);
         if let Some(vacancy_day) = self.designation_vacancy(row) {
-            // A vacancy gets the same staggered review and cooling-off as
-            // other business. A live docket must not block unrelated work.
-            let id = row.id();
-            if !self.organization_motions(id).iter().any(|m| m.measure.subject() == Subject::Office
-                && (!m.stage.finished() || m.closed.is_some_and(|d| d + 56 > self.clock.current_day()))) {
-                if let Some(nominee) = self.org_registry.office(id)
-                    .and_then(|seat| self.automatic_designation(row, seat)) {
-                    let measure = Measure::FillDesignation { nominee, vacancy_day };
-                    if self.draft_date(id, lead, &measure).is_ok() { return Some((lead, measure)); }
-                }
+            if let Some(nominee) = self.org_registry.office(id)
+                .and_then(|seat| self.automatic_designation(row, seat)) {
+                let measure = Measure::FillDesignation { nominee, vacancy_day };
+                if let Some(draft) = schedule(lead, measure) { return Some(draft); }
             }
         }
-        if let Some(change) = self.allocation_agenda(row) {
+        for change in self.allocation_agenda(row) {
             let sponsor = if matches!(change.item(), "housing" | "activity" | "upkeep") {
                 if row.kind().is_government() { 0 } else { (lead + 1) % row.factions().len() }
             } else { lead };
-            return Some((sponsor, Measure::Allocate(change)));
+            if let Some(draft) = schedule(sponsor, Measure::Allocate(change)) { return Some(draft); }
         }
         if matches!(row.kind(), Kind::Guild | Kind::Party) && self.organization_fund(raw).is_none()
             && (self.volunteer_count(raw) > 0 || self.civic_organization(raw)
                 .is_some_and(|c| c.initial_members_estimate > 0 && c.legality ==
                     super::super::organization_registration::CivicLegality::Legal)) {
-            return Some((lead, Measure::OpenFund));
+            if let Some(draft) = schedule(lead, Measure::OpenFund) { return Some(draft); }
         }
         if self.needs_subscription_rule(row) {
-            return Some((lead, Measure::Subscriptions(50)));
+            if let Some(draft) = schedule(lead, Measure::Subscriptions(50)) { return Some(draft); }
         }
-        if let Some(m) = self.investment_choices(row, true).into_iter().next() {
-            return Some((lead, m));
+        for measure in self.investment_choices(row, true) {
+            if let Some(draft) = schedule(lead, measure) { return Some(draft); }
         }
         let (slot, pressure) = row.factions().iter().enumerate()
             .map(|(i, f)| (i, f.discontent.get().max(row.demand(i).map_or(0, |d| d.progress.get()))))
             .max_by_key(|(_, v)| *v)?;
         if pressure >= 40 && row.charter().openness.get() < 100
             && self.civic_legality(raw) != Some(super::super::organization_registration::CivicLegality::Underground) {
-            return Some((slot, Measure::Disclosure(100)));
+            if let Some(draft) = schedule(slot, Measure::Disclosure(100)) { return Some(draft); }
         }
         if pressure >= 65 && row.kind() == Kind::Enterprise && !self.public_proprietor(row)
             && row.charter().distribution == Distribution::Dividends {
-            return Some((slot, Measure::Distribution(Distribution::ProfitSharing)));
+            if let Some(draft) = schedule(slot, Measure::Distribution(Distribution::ProfitSharing)) {
+                return Some(draft);
+            }
         }
-        self.chapter_request(row).or_else(|| self.local_platform_request(row))
-    }
-
-    fn propose_if_timely(&mut self, id: &OrgId, slot: usize, measure: Measure) {
-        let day = self.clock.current_day();
-        if self.organization_motions(id).iter().any(|m| m.measure.subject() == measure.subject()
-            && (!m.stage.finished() || m.closed.is_some_and(|d| d + 56 > day))) {
-            return;
-        }
-        // A lack of competence, a current dispute, or an exhausted agenda
-        // leaves the proposal for the next review. There is no daily refile.
-        if let Ok(date) = self.draft_date(id, slot, &measure) {
-            self.commit_motion(id, slot, measure, date);
-        }
+        self.chapter_request(row).and_then(|(slot, measure)| schedule(slot, measure))
+            .or_else(|| self.local_platform_request(row).and_then(|(slot, measure)| schedule(slot, measure)))
     }
 
     pub(in crate::formal_bootstrap) fn advance_councils(&mut self) -> io::Result<()> {
@@ -285,13 +315,14 @@ impl InitialWorld {
 
         // Stagger ordinary review across the same four-week commercial period.
         // The daily pass only borrows row keys. No person lists are materialized.
-        let mut proposals = self.org_registry.iter().enumerate()
+        let proposals = self.org_registry.iter().enumerate()
             .filter(|(i, row)| *i % 28 == (day - 1).rem_euclid(28) as usize
                 && row.status() == Status::Active && self.convened(row))
-            .filter_map(|(_, row)| {
-                let (slot, measure) = self.business_need(row)?;
-                Some((row.id().clone(), slot, measure))
-            }).collect::<Vec<_>>();
+            .filter_map(|(_, row)| Some((row.id().clone(), self.business_need(row)?)))
+            .collect::<Vec<_>>();
+        for (id, draft) in proposals {
+            self.commit_motion(&id, draft.sponsor, draft.measure, draft.date);
+        }
         if day.rem_euclid(7) == 1 {
             for (issuer, other, action) in self.affiliation_agenda() {
                 let id = OrgId::new(issuer)?;
@@ -300,10 +331,12 @@ impl InitialWorld {
                 let slot = if matches!(action, AffiliationAction::Withdraw | AffiliationAction::Secede) {
                     (lead + 1) % row.factions().len()
                 } else { lead };
-                proposals.push((id, slot, Measure::Affiliation { other, action }));
+                let proposal = Measure::Affiliation { other, action };
+                if let Some(draft) = self.schedule_initiative(&id, slot, proposal) {
+                    self.commit_motion(&id, draft.sponsor, draft.measure, draft.date);
+                }
             }
         }
-        for (id, slot, measure) in proposals { self.propose_if_timely(&id, slot, measure); }
         self.org_registry.councils.day = Some(day);
         Ok(())
     }
@@ -350,6 +383,9 @@ impl InitialWorld {
                         && (slot >= seats || m.stage.open()))
                     || !m.stage.open() && m.decide > today
                     || matches!(m.measure, Measure::Revoke(n) if n == 0 || n >= m.number)
+                    || m.affiliation_revision.is_some() && !matches!(m.measure, Measure::Affiliation { .. })
+                    || matches!(&m.measure, Measure::Affiliation { other, .. }
+                        if other == id.as_str() || OrgId::new(other).is_err())
                     || matches!(m.measure, Measure::Disclosure(n) if n > 100 || n % 25 != 0)
                     || matches!(m.measure, Measure::Position(_, n) if n > 10_000 || m.basis != Power::Members)
                     || matches!(m.measure, Measure::Levy { before, after, .. } if !row.kind().is_government()

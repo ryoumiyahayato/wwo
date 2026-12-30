@@ -243,8 +243,7 @@ impl Organizations {
         tx.pay(&from, &to, price, "asset_trade", id)?;
         let row = self.row(id);
         row.owner = owner;
-        row.affiliation = link;
-        row.ended_affiliation = None;
+        row.replace_mandate(link);
         row.status = Status::Active;
         self.change_treasury(id, treasury.as_ref());
         self.align_transferred_charter(id, previously_public, settlement_day);
@@ -267,7 +266,7 @@ impl Organizations {
                 child.owner = Owner::Independent;
             }
             if child.parent() == Some(id) {
-                child.affiliation = None;
+                child.replace_mandate(None);
                 detached.push(child.id().clone());
                 if child.kind == Kind::MilitaryUnit { child.treasury = None; }
             }
@@ -277,7 +276,7 @@ impl Organizations {
         let row = self.row(id);
         row.status = Status::Closed;
         row.owner = Owner::Independent;
-        row.affiliation = None;
+        row.replace_mandate(None);
         row.factions.clear();
         row.demands.fill(None);
         row.seats = None;

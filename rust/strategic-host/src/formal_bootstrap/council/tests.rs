@@ -21,6 +21,89 @@ fn ballot_attendance_and_veto_are_distinct() {
 }
 
 #[test]
+fn secession_vote_binds_the_original_line_despite_next_day_recovery() -> io::Result<()> {
+    use AffiliationAction::*;
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("empire_of_japan")?;
+    let child = OrgId::new("organization:chilean_state_railways")?;
+    let state = "organization:gov_chile_1900";
+    let line = child.as_str();
+    let seats = w.org_registry.live(&child)?.factions().len();
+    let title = w.org_registry.live(&child)?.treasury().cloned();
+    for slot in 0..seats {
+        w.org_registry.set_discontent(&child, slot, Percent::new(80)?)?;
+    }
+    w.org_registry.set_parent_control(&child, Percent::new(49)?)?;
+    let proposal = Measure::Affiliation { other: state.into(), action: Secede };
+    let number = w.file_motion(&child, 0, proposal.clone())?;
+    w.advance_migrated_domains((DRAFT_DAYS + REVIEW_DAYS) * MINUTES_PER_DAY, &BTreeMap::new())?;
+    let motion = w.motion(&child, number)?;
+    assert_eq!(motion.stage, Stage::Approved, "{motion:?}");
+    assert_eq!(motion.basis, Power::Members);
+    for slot in 0..seats { w.org_registry.set_discontent(&child, slot, Percent::new(0)?)?; }
+    w.org_registry.set_parent_control(&child, Percent::new(75)?)?;
+    assert!(w.check_affiliation_decision(line, state, Secede).is_err());
+    assert!(w.apply_affiliation_decision(line, state, Secede).is_err());
+    let saved = serde_json::from_value(w.snapshot())?;
+    // A legally released and re-established line is a different mandate.
+    w.apply_affiliation_decision(state, line, Release)?;
+    w.apply_affiliation_decision(state, line, Establish)?;
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.motion(&child, number)?.stage, Stage::Failed);
+    assert_eq!(w.org_registry.live(&child)?.parent().unwrap().as_str(), state);
+    drop(w);
+    let mut w = b.restore_native(saved)?;
+    // The very same approval still binds the original relationship even
+    // though a new application would fail at the present control level.
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(w.motion(&child, number)?.stage, Stage::Completed);
+    assert_eq!(w.org_registry.live(&child)?.ended_affiliation(), Some(Secede));
+    assert_eq!(w.org_registry.live(&child)?.treasury(), title.as_ref());
+    assert!(w.org_registry.live(&child)?.parent().is_none());
+    w.validate_affiliations()?;
+    w.validate_councils()
+}
+
+#[test]
+fn failed_competing_appointments_leave_a_majority_window_and_cannot_extend_a_term() -> io::Result<()> {
+    use crate::org_core::OfficeCommand;
+    let mut w = WorldBootstrap::load()?.create("german_empire")?;
+    let id = OrgId::new("organization:opening_berlin_merchant")?;
+    w.accept_organization_partnership(id.as_str())?;
+    w.org_registry.amend(&id, Amendment::Succession(Succession::Appointment))?;
+    let nominee = Principal::Faction(1);
+    let proposal = Measure::Appoint(nominee.clone());
+    let first = w.file_motion(&id, 0, proposal.clone())?;
+    let rival = w.file_motion(&id, 1, Measure::Appoint(Principal::Faction(0)))?;
+    assert_eq!(w.motion(&id, first)?.decide, w.motion(&id, rival)?.decide);
+    w.clock.advance_minutes((DRAFT_DAYS + REVIEW_DAYS) * MINUTES_PER_DAY)?;
+    w.advance_councils()?;
+    assert_eq!(w.motion(&id, first)?.stage, Stage::Rejected);
+    assert_eq!(w.motion(&id, rival)?.stage, Stage::Rejected);
+    assert!(w.file_motion(&id, 0, proposal.clone()).is_err());
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    assert!(w.file_motion(&id, 1, proposal.clone()).is_err());
+    assert!(w.office_options(&id).contains(&OfficeCommand::Appoint(nominee)));
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    assert!(w.proposal_schedule(&id, 0, &proposal).is_ok());
+    w.org_registry.amend(&id, Amendment::Succession(Succession::Election))?;
+    let due = w.org_registry.office(&id).unwrap().since_day + 1461;
+    w.clock.advance_minutes((due - DRAFT_DAYS - REVIEW_DAYS - w.clock.current_day()) * MINUTES_PER_DAY)?;
+    assert!(w.file_motion(&id, 0, proposal.clone()).is_err());
+    // A pre-existing open ballot in a restored world cannot block renewal.
+    let old = w.commit_motion(&id, 0, proposal, (due, Power::Capital));
+    w.clock.advance_minutes(DRAFT_DAYS * MINUTES_PER_DAY)?;
+    w.advance_councils()?;
+    w.cast_organization_vote(&id, old, Principal::Person(w.player.clone()), Ballot::Support)?;
+    w.clock.advance_minutes(REVIEW_DAYS * MINUTES_PER_DAY)?;
+    w.advance_offices()?;
+    assert_eq!(w.org_registry.office(&id).unwrap().since_day, due);
+    w.advance_councils()?;
+    assert_eq!(w.motion(&id, old)?.stage, Stage::Rejected);
+    w.validate_councils()
+}
+
+#[test]
 fn designation_vacancy_uses_one_capital_decision_and_survives_reload() -> io::Result<()> {
     use crate::org_core::OfficeCommand;
     let b = WorldBootstrap::load()?;

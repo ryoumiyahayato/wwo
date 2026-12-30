@@ -41,10 +41,18 @@ impl Entry {
 }
 
 impl InitialWorld {
-    pub(super) fn last_pledge(&self, id: &OrgId, actor: &str) -> i64 {
+    pub(super) fn active_pledge(&self, id: &OrgId, actor: &str) -> Option<(usize, i64)> {
         self.org_registry.councils.sessions.get(id).and_then(|body|
-            body.agreements.iter().rev().find(|a| a.actor == actor && a.days != 0))
-            .map_or(0, |a| a.until)
+            body.agreements.iter().rev().find(|a| a.actor == actor && a.days != 0
+                && a.until > self.clock.current_day()))
+            .map(|a| (a.faction, a.until))
+    }
+
+    // Departure removes participation. A later return can restore only the
+    // unexpired support, once per actor even after several extensions.
+    pub(super) fn returning_supporters<'a>(&self, body: &'a Chamber) -> BTreeSet<&'a str> {
+        body.agreements.iter().filter(|a| a.days > 0 && a.until > self.clock.current_day()
+            && !body.participation.contains_key(&a.actor)).map(|a| a.actor.as_str()).collect()
     }
 
     pub(super) fn record_council_agreement(&mut self, id: &OrgId, serial: u64, terms: Negotiation, until: i64) {
@@ -80,7 +88,7 @@ impl InitialWorld {
         let bad = || invalid("协商对象、协议期限或原付款凭据不一致");
         let counts = self.council_totals();
         let mut previous = 0;
-        let mut promises = BTreeMap::<&str, i64>::new();
+        let mut promises = BTreeMap::<&str, (usize, i64)>::new();
         for entry in &body.agreements {
             let day = entry.day();
             if entry.serial <= previous || entry.serial > counts.agreements || !seen.insert(entry.serial)
@@ -111,8 +119,9 @@ impl InitialWorld {
                 }
             }
             if entry.days > 0 {
-                if promises.insert(&entry.actor, entry.until)
-                    .is_some_and(|last| entry.until - i64::from(entry.days) < last) { return Err(bad()); }
+                if promises.insert(&entry.actor, (entry.faction, entry.until))
+                    .is_some_and(|(slot,last)| entry.until - i64::from(entry.days) < last
+                        || slot != entry.faction && day < last) { return Err(bad()); }
             }
             if let Some(m) = entry.motion().and_then(|n| body.motions.iter().find(|m| m.number == n)) {
                 match entry.purpose {
@@ -162,7 +171,9 @@ impl InitialWorld {
             }
             if a.days > 0 {
                 let end = if a.until <= today { "已到期".into() }
-                    else if active.support != Some(a.faction) || active.pledged_until < a.until { "资格已结束".into() }
+                    else if active.support != Some(a.faction) || active.pledged_until < a.until {
+                        format!("离籍期间不计支持，{} 前复籍仍受约束", meeting_date(a.until))
+                    }
                     else { format!("至 {}", meeting_date(a.until)) };
                 terms.push(format!("支持{faction} {} 日，{end}", a.days));
             }

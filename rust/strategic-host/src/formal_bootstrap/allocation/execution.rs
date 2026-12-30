@@ -83,17 +83,18 @@ impl InitialWorld {
         self.org_registry.allocation.policy(org,item).map(|p|p.serial).filter(|s| *s!=0)
     }
 
-    pub(in crate::formal_bootstrap) fn allocation_agenda(&self, row:&Org) -> Option<AllocationChange> {
+    pub(in crate::formal_bootstrap) fn allocation_agenda(&self, row:&Org) -> Vec<AllocationChange> {
         let book = &self.org_registry.allocation;
         let org = row.id().as_str();
-        let policies = book.policies.get(org)?;
+        let mut items = Vec::new();
+        let Some(policies) = book.policies.get(org) else { return items };
         if row.kind()==Kind::Enterprise && policies.keys().any(|k|k.starts_with("reship:"))
             && !self.player_directs(org) && self.organization_operating(org) {
             for lot in self.allocation_lots() {
-                let Some((key,cap,extra,day))=lot.equipment_offer(org) else {continue;};
+                let Some((key,cap,extra,day))=self.operated_offer(lot,org) else {continue;};
                 if !book.pending(org,&key) && !book.stopped(org,&key) && day+1>=self.clock.current_day()
                     && extra>0 && extra<=cap && self.ledger.default_account(lot.owner()).is_some_and(|a|a.available>=extra) {
-                    return Some(AllocationChange::Start(key));
+                    items.push(AllocationChange::Start(key));
                 }
             }
         }
@@ -113,7 +114,7 @@ impl InitialWorld {
             _ if k.starts_with("trade:") => 3,
             _ => 4,
         };
-        let (item,_) = policies.iter().filter(|(_,p)|eligible(p)).filter_map(|(key,p)| {
+        let mut shortfalls = policies.iter().filter(|(_,p)|eligible(p)).filter_map(|(key,p)| {
             let last = p.last.as_ref()?;
             let missing = last.gap - last.spent;
             if missing <= 0 || !policies.iter().any(|(other,x)| other != key && group(other)==group(key)
@@ -121,8 +122,13 @@ impl InitialWorld {
                 return None;
             }
             Some((key, i128::from(missing)*10_000/i128::from(last.gap)))
-        }).max_by_key(|(_,gap)| *gap)?;
-        Some(AllocationChange::Priority(item.clone(), Priority::First))
+        }).collect::<Vec<_>>();
+        // Preserve the old largest-gap and deterministic tie order. The
+        // council skips subjects already on its docket or in cooling-off.
+        shortfalls.sort_unstable_by(|(a, x), (b, y)| y.cmp(x).then_with(|| b.cmp(a)));
+        items.extend(shortfalls.into_iter()
+            .map(|(item, _)| AllocationChange::Priority(item.clone(), Priority::First)));
+        items
     }
 
     pub(in crate::formal_bootstrap) fn check_allocation(&self, org: &str, change: &AllocationChange) -> io::Result<()> {
@@ -156,7 +162,8 @@ impl InitialWorld {
                 return Ok(());
             }
             if !matches!(change, AllocationChange::Priority(..) | AllocationChange::Share(..) | AllocationChange::Target(..))
-                || matches!(project.key.as_str(), "equipment" | "research") || project.key.starts_with("construction:") {
+                || matches!(project.key.as_str(), "equipment" | "research") || project.key.starts_with("equipment:")
+                || project.key.starts_with("construction:") {
                 return Err(invalid("已有合同仍在执行，须先履行或依原合同有效终止"));
             }
         }
@@ -261,8 +268,7 @@ impl InitialWorld {
             let book = &self.org_registry.allocation;
             (i64::from(crate::formal_population::ethos::regional_review_slot(id)) == (day-1).rem_euclid(REVIEW_DAYS)
                 || book.pending(id,"office") || book.pending(id,"activity"))
-                && self.civic_state(id).is_none_or(|s| s == CivicState::Active)
-                && self.association_size(id)>0
+                && self.paper_eligible(id)
         }).map(str::to_owned).collect();
         for id in due {
             if let Some(roll) = subscribers.get(&id) {
@@ -274,7 +280,7 @@ impl InitialWorld {
         let unfunded=self.org_registry.allocation.policies.iter().filter(|(id,items)|
             (items.contains_key("office") || items.contains_key("activity"))
                 && i64::from(crate::formal_population::ethos::regional_review_slot(id))==(day-1).rem_euclid(REVIEW_DAYS)
-                && self.organization_fund(id).is_none() && self.association_size(id)>0)
+                && self.organization_fund(id).is_none() && self.paper_eligible(id))
             .map(|(id,_)|id.clone()).collect::<Vec<_>>();
         for id in unfunded {self.post_printed_issues(&id,day);}
         let mut updates = Vec::new();
@@ -315,6 +321,9 @@ impl InitialWorld {
                 phase
             } else if self.active_supply_commitment(&r.org,&r.item) {
                 AllocationPhase::Waiting
+            } else if let Some(reason) = self.field_shortfall(r, day) {
+                note = Some(reason);
+                AllocationPhase::Failed
             } else if self.org_registry.live(&OrgId::new(&r.org)?).is_err()
                 || self.civic_state(&r.org) == Some(CivicState::Dissolved)
                 || self.political_successor(&r.org).is_some() {
@@ -380,6 +389,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn association_invoice_gap(&self, id: &str, day: i64) -> i64 {
+        if !self.paper_eligible(id) {return 0;}
         let Some(fund) = self.organization_fund(id) else { return 0; };
         let (_, _, claims) = self.association_supply_batch(id, day);
         let cost = self.org_registry.allocation.split(id, MAX_AMOUNT, &claims)

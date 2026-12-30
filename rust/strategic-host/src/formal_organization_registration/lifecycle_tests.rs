@@ -198,6 +198,31 @@ fn persistent_minority_moves_real_people_and_only_unreserved_cash_then_reunites(
 }
 
 #[test]
+fn dormant_chapter_releases_unsigned_paper_order() -> io::Result<()> {
+    use crate::formal_bootstrap::allocation::{AllocationChange, AllocationPhase, Satisfaction};
+    let mut w = WorldBootstrap::load()?.create(UK)?;
+    let signers = local_signers(&mut w, 2);
+    let r = registration(&w, Charter { quorum: 2, daily_capacity: 2, ..CHARTER });
+    let key = w.register_civic_network("paper_exit", r, signers.clone())?;
+    let id = chapter_id(&key, 1);
+    let before = w.allocation_view(&id)?.active;
+    w.apply_player_allocation(&id, AllocationChange::Target("office".into(), Some(Satisfaction::Full)))?;
+    w.apply_allocation(&id, AllocationChange::Start("office".into()))?;
+    let serial = w.allocation_serial(&id, "office").unwrap();
+    assert_eq!(w.allocation_view(&id)?.active, before + 1);
+    w.leave_civic_chapter(&id, signers.last().unwrap())?;
+    assert_eq!(w.civic_state(&id), Some(CivicState::Dormant));
+    let cash = w.organization_fund(&id).unwrap().cash;
+    w.advance_allocations()?;
+    assert_eq!(w.allocation_phase(&id, "office", serial), Some(AllocationPhase::Failed));
+    assert_eq!(w.allocation_view(&id)?.active, before);
+    assert_eq!(w.organization_fund(&id).unwrap().cash, cash);
+    assert_eq!(w.organization_procurements(&id).count(), 0);
+    assert!(w.apply_allocation(&id, AllocationChange::Start("activity".into())).is_err());
+    Ok(())
+}
+
+#[test]
 fn dormancy_recovery_insolvency_refund_remainder_and_rebirth() {
     let mut world = WorldBootstrap::load().unwrap().create(UK).unwrap();
     let signers = local_signers(&mut world, 5);

@@ -201,17 +201,41 @@ fn character_actions_real_workshop_equity_and_dividend_rights() {
     assert_eq!(world.ledger.default_account(&firm).unwrap().cash, cash_firm - 5);
     assert_restore(&bootstrap, &world);
 
+    // A third local subscriber is not guaranteed after a month of work and
+    // migration. Complete any paid journey before the founder takes office.
+    let eligible = |w: &InitialWorld, p: &str| p != owner && p != investor
+        && w.person_age_years(p).is_ok_and(|n| n >= 18)
+        && w.service.named_target(p).is_none() && !w.character_action_busy(p)
+        && w.work.booking(p).is_none() && w.ledger.default_account(p).is_some_and(|a| a.available >= 250)
+        && !w.enterprise_equity(&org).unwrap().shares.contains_key(p);
+    let mut candidates = world.named_people().filter(|p| eligible(&world, p)).filter_map(|p| {
+        let place = world.current_place(p)?;
+        let rank = match place { "place:paris" => 0, "place:rouen" | "place:london" => 1,
+            "place:berlin" | "place:brussels" => 2, _ => 3 };
+        Some((rank, std::cmp::Reverse(world.ledger.default_account(p)?.available), place.to_owned(), p.to_owned()))
+    }).collect::<Vec<_>>();
+    candidates.sort_unstable();
+    let now = world.clock.snapshot().total_minutes;
+    let buyer = candidates.into_iter().find_map(|(_, std::cmp::Reverse(cash), from, person)| {
+        if from == "place:paris" { return Some(person); }
+        let modes = crate::transport::ModeSet::ALL;
+        let plan = world.transport.quote(&from, "place:paris", modes, 1, now).ok()?;
+        if cash - plan.fare_centimes() < 250 { return None; }
+        world.travel_person_to(&person, "place:paris", modes).ok()?;
+        advance(&mut world, plan.arrival_minute() - now);
+        Some(person)
+    }).expect("funded adult civilian with passage to Paris");
+    assert_eq!(world.current_place(&buyer), Some("place:paris"));
+    assert!(eligible(&world, &buyer));
+
     // Reappoint the minority founder. The historical equity manager remains
     // the investor. Only the founder's own remaining shares qualify this seat.
     use crate::{formal_bootstrap::market_party::OrgId, org_core::Principal};
     let key = OrgId::new(&org).unwrap();
     world.execute_appointment(&key, Principal::Person(owner.clone())).unwrap();
     advance(&mut world, 1); // Settle between daily office reviews.
-    let buyer = world.named_people().find(|&p| p != owner && p != investor
-        && world.current_place(p) == Some("place:paris") && world.person_age_years(p).is_ok_and(|n| n >= 18)
-        && world.service.named_target(p).is_none() && !world.character_action_busy(p)
-        && world.work.booking(p).is_none() && world.ledger.default_account(p).is_some_and(|a| a.available >= 250))
-        .expect("funded adult civilian in Paris").to_owned();
+    assert_eq!(world.current_place(&buyer), Some("place:paris"));
+    assert!(eligible(&world, &buyer));
     for (amount, shares) in [(10, 1_000), (30, 3_000)] {
         assert!(world.org_can_operate(&org, &owner));
         let offer = world.offer_character_equity(&owner, &buyer, &org, amount, shares).unwrap();
@@ -408,11 +432,47 @@ fn character_publication_pays_the_local_paper_price_and_consumes_stock_once() {
 }
 
 #[test]
+fn london_clandestine_admission_cannot_register_a_second_membership() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("british_isles_1900").unwrap();
+    let actor = world.player.clone();
+    let org = "organization:civic_uk_tuc";
+    let id = OrgId::new(org).unwrap();
+    assert!(world.can_join_local_association(org));
+    complete_eventually(&mut world, &actor, CharacterAction::Join { organization: org.into(), covert: true });
+    assert!(world.council_member(&id, &actor));
+    assert!(!world.organization_has_member(org, &actor));
+    assert!(!world.can_join_local_association(org));
+    assert!(world.join_local_association(org).is_err());
+    assert!(world.can_leave_association(org));
+    let mut restored = assert_restore(&bootstrap, &world);
+    assert!(restored.council_member(&id, &actor));
+    assert!(!restored.can_join_local_association(org));
+    assert!(!restored.org_can_operate(org, &actor));
+    let resources = restored.character_resources(&actor).unwrap();
+    restored.leave_local_association(org).unwrap();
+    assert!(restored.leave_local_association(org).is_err());
+    let mut exited = assert_restore(&bootstrap, &restored);
+    assert_eq!(exited.character_resources(&actor).unwrap(), resources);
+    assert!(!exited.council_member(&id, &actor));
+    assert!(!exited.can_leave_association(org));
+    assert!(exited.can_join_local_association(org));
+    exited.join_local_association(org).unwrap();
+    assert!(assert_restore(&bootstrap, &exited).organization_has_member(org, &actor));
+}
+
+#[test]
 fn character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries() {
+    use crate::formal_bootstrap::{council::{Directory, Request}, market_party::OrgId};
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("russian_empire").unwrap();
     let actor = world.player.clone();
     let org = "organization:civic_ru_struggle";
+    let id = OrgId::new(org).unwrap();
+    assert_eq!(world.organization_directory_access(org), 0);
+    assert!(!world.council_directory(Directory::Here).contains(&id));
+    assert!(world.council_partners(&id, 0, &Request::Representation).is_empty());
     assert!(!world.can_join_local_association(org));
     assert!(world.quote_character_action(&actor, &CharacterAction::Join { organization: org.into(), covert: false }).is_err());
     complete_eventually(&mut world, &actor, CharacterAction::Train { trait_id: CharacterTrait::UndergroundCourier });
@@ -422,6 +482,12 @@ fn character_actions_clandestine_press_stops_without_money_and_replays_minute_bo
     complete_eventually(&mut world, &actor, join);
     assert!(world.character_is_member(org, &actor));
     assert!(!world.organization_has_member(org, &actor), "infiltration must not expose public membership");
+    assert_eq!(world.organization_directory_access(org), 100);
+    assert!(world.council_member(&id, &actor));
+    assert!(!world.represents_faction(&id, 0, &actor));
+    assert!(!world.represents_faction(&id, 1, &actor));
+    assert!(!world.org_can_operate(org, &actor));
+    assert!(!world.can_join_local_association(org));
     let district = world.civic_organization(org).unwrap().district_id.unwrap();
     let mut press = CharacterAction::FoundPress { organization: org.into(), district, ideology: Ideology::Socialist, underground: false, paper_milli: 100 };
     assert!(world.quote_character_action(&actor, &press).is_err());
