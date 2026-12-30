@@ -3626,7 +3626,13 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                 // sheen and tip share one luminance allowance, with more
                 // room where the measured face changes direction.
                 let value=dot(strokes,OIL_LUMA);
-                let dab=value*(.29+.39*turning)*inverseSqrt(1.+value*value/.011);
+                // Retain more of the signed stroke where a steep face
+                // turns through partial snow. Keep the same peak rolloff.
+                let overlap=4.*farm_site.y*(1.-farm_site.y);
+                let contact=overlap*steeper*(1.-smoothstep(80.,125.,mpp));
+                let allowance=mix(shade,room,smoothstep(-.028,.028,value));
+                let gain=.29+.39*turning+contact*(.08+.14*turning)*allowance;
+                let dab=value*gain*inverseSqrt(1.+value*value/.011);
                 let headroom=mix(shade,room,smoothstep(-.028,.028,relief_light));
                 deposit+=vec3f(alpine_lay*(dab-value+headroom*relief_light));
             }
