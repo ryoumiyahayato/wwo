@@ -38,6 +38,7 @@ pub(super) struct Details {
 impl Details {
     pub(super) fn upload(
         device: &wgpu::Device, catalog: &Catalog, installed: &BTreeMap<&str, usize>,
+        landings: &[super::placement::Landing],
     ) -> Option<Self> {
         let mut vertices = Vec::new();
         let mut ranges = BTreeMap::new();
@@ -76,6 +77,26 @@ impl Details {
                 _ => continue,
             }
             ranges.insert(asset.id, start..vertices.len() as u32);
+        }
+        // Both ends of a bridge are emitted together, in its own mesh space.
+        for landing in landings {
+            let start = vertices.len() as u32;
+            let mut kit = Fittings { vertices: &mut vertices, shift: Vec3::ZERO };
+            let [x, end] = landing.x;
+            let [bottom, top] = landing.y;
+            let [mut left, mut right] = landing.z;
+            if end < x { std::mem::swap(&mut left, &mut right); }
+            let a = vec3(x,top,left);
+            let b = vec3(x,top,right);
+            let c = vec3(end,0.,right);
+            let d = vec3(end,0.,left);
+            let t = Vec3::Y * (top-bottom);
+            kit.face(a,b,c,d,landing.color);
+            kit.face(d-t,c-t,b-t,a-t,landing.color);
+            kit.face(a,d,d-t,a-t,landing.color);
+            kit.face(c,b,b-t,c-t,landing.color);
+            let stop = vertices.len() as u32;
+            ranges.entry(landing.id).or_insert(start..stop).end = stop;
         }
         if vertices.is_empty() { return None; }
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {

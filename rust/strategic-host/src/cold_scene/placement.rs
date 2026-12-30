@@ -305,6 +305,14 @@ pub(super) fn separated(a: Pose, b: Pose) -> bool {
     })
 }
 
+pub(super) struct Landing {
+    pub id: GpuMeshId,
+    pub x: [f32; 2],
+    pub z: [f32; 2],
+    pub y: [f32; 2],
+    pub color: [u8; 4],
+}
+
 pub(super) struct Plan<'a> {
     pub(super) catalog: &'a Catalog<'a>,
     pub(super) water: &'a dyn Surface,
@@ -1622,8 +1630,90 @@ impl<'a> Plan<'a> {
     }
 
     // Preserve the original plots through traffic and resource placement.
+    // The deck ends and lateral offsets are authored in local X/Z, not
+    // centred on the bounds of the towers, foundations or neighbouring quay.
+    fn landings(&self, slot: usize, axes: &traffic::Axes, out: &mut Vec<Landing>) -> io::Result<()> {
+        let (ends, z, y, color): ([f64;2], [f64;2], [f32;2], [u8;4]) =
+            if self.landmarks.get("eg_gezira_bridge") == Some(&slot) {
+                ([-7.11, 7.68], [-0.6725, 1.7575], [1.73, 2.], [31,14,8,255])
+            } else if self.landmarks.get("nyc_brooklyn_bridge") == Some(&slot) {
+                ([-11.6, 11.6], [-1.375, 1.375], [1.28, 1.62], [19,12,7,255])
+            } else { return Ok(()); };
+        let pose = self.instances[slot];
+        let s = pose.scale;
+        let side = pose.up.cross(pose.forward);
+        let point = |x: f64, offset: f64| camera::geographic(
+            (pose.up + (side*x + pose.forward*offset)/EARTH).normalize().to_array());
+        let width = (z[1]-z[0])*s;
+        let middle = (z[0]+z[1])*s*0.5;
+        let limit = (3.*width).min((ends[1]-ends[0])*s*0.5);
+        'end: for x in ends {
+            let sign = x.signum();
+            let at = |distance: f64, offset| point(x*s + sign*distance, offset);
+            let mut bank = [0_f64;5];
+            let lane = |i: usize| z[0]*s + width*i as f64/4.;
+            if self.water.land(at(0., middle))? { continue; }
+            for (i, dry) in bank.iter_mut().enumerate() {
+                let offset = lane(i);
+                let origin = point(0., offset);
+                if self.water.land(origin)? { continue 'end; }
+                // Follow the first continuous wet interval from under the
+                // existing deck. Never jump a spit to reach a second shore.
+                let mut wet = -x.abs()*s;
+                *dry = limit;
+                if !self.water.land(at(*dry, offset))? { continue 'end; }
+                while *dry - wet > 0.5 {
+                    let mid = (wet + *dry)*0.5;
+                    if self.water.clear(origin, at(mid, offset), true)? {
+                        wet = mid;
+                    } else {
+                        *dry = mid;
+                    }
+                }
+                if !self.water.land(at(*dry, offset))? || *dry < -width*0.5 { continue 'end; }
+            }
+            let last = bank.into_iter().fold(0., f64::max);
+            // End on a short dry seat. Reject a steep drop or a bank that
+            // recedes sharply across the width of this particular deck.
+            let run = (last + width*0.5).max(f64::from(y[1])*s);
+            if run - last > width || last - bank.into_iter().fold(last, f64::min) > width {
+                continue;
+            }
+            for (i, dry) in bank.into_iter().enumerate() {
+                let offset = lane(i);
+                if !self.water.clear(at(dry,offset), at(run + 24.,offset), false)? { continue 'end; }
+            }
+            for d in [last, run] {
+                if !self.water.clear(at(d,lane(0)), at(d,lane(4)), false)? { continue 'end; }
+            }
+            let center = at(run*0.5, middle);
+            let up = radial(center);
+            let radius = 0.5*run.hypot(width);
+            if !self.fits_except(up, radius, None, Some(slot))
+                || self.crossings.models.iter().any(|span| {
+                    let e = span.asset.extent();
+                    up.distance(span.up)*EARTH < radius + span.scale*e.x.hypot(e.z) + 2.
+                })
+                || axes.lines().any(|(line,_)| corridor(up,line) < radius + 2.)
+            { continue; }
+            let row = (center[1]*8.).floor() as i32;
+            if self.infill_ways.get(&row).into_iter().flatten().any(|&i| {
+                self.ground.1[i].lon_lat.windows(2).any(|edge| {
+                    let a = radial(edge[0]);
+                    edge[0] != edge[1] && corridor(up, (a,radial(edge[1])-a)) < radius + 2.
+                })
+            }) { continue; }
+            out.push(Landing {
+                id: pose.asset.id, x: [x as f32, (x + sign*run/s) as f32],
+                z: z.map(|v|v as f32), y, color,
+            });
+        }
+        Ok(())
+    }
+
     // Protect the house used to size each landmark and any closer late infill.
-    pub(super) fn finish_town_infill(&mut self) {
+    pub(super) fn finish_town_infill(&mut self, axes: &traffic::Axes) -> io::Result<Vec<Landing>> {
+        let mut landings = Vec::new();
         let mut sites = std::mem::take(&mut self.site_neighbours);
         sites.sort_unstable_by(|a, b| a.0.x.total_cmp(&b.0.x));
         let reach = sites.iter().map(|&(_, r)| r).fold(0., f64::max);
@@ -1643,8 +1733,10 @@ impl<'a> Plan<'a> {
             let pose = Pose { forward, ..self.instances[slot] };
             if self.bridge_fits(pose, Some(slot)) {
                 self.instances[slot] = pose;
+                self.landings(slot, axes, &mut landings)?;
             }
         }
+        Ok(landings)
     }
 
     fn dry_town_anchor(&self, anchor: Geo) -> io::Result<Option<Geo>> {

@@ -680,7 +680,7 @@ impl Scene {
     ) -> io::Result<Self> {
         let start = std::time::Instant::now();
         let catalog = Catalog::read(meshes)?;
-        let routes = traffic::Routes::opening(network)?;
+        let mut routes = traffic::Routes::opening(network)?;
         report(18)?;
         // As in Page::ids_at, fixed level-2 IDs survive the water overlay.
         let factories = |p| match (!ids.bytes.is_empty()).then(|| ids.point_at(tile, p).1) {
@@ -706,9 +706,12 @@ impl Scene {
         plan.crossings.models.append(&mut plan.crossings.avenues);
         plan.representative_sites()?;
         report(68)?;
+        // Traffic consumes the paths. Keep the placement axes for the final shore check.
+        let axes = std::mem::take(&mut routes.axes);
         let mut traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
         plan.rock_salt()?;
-        plan.finish_town_infill();
+        let landings = plan.finish_town_infill(&axes)?;
+        drop(axes);
         traffic.prepare_liner_turns(water, &plan)?;
         report(70)?;
         let mut kit = BTreeMap::new();
@@ -908,7 +911,7 @@ impl Scene {
             great_walls: great_walls::Walls::new(device, format, grid, water, elevation)?,
             fixed,
             worksites: plan.worksites,
-            site_details: worksites::Details::upload(device, &catalog, &totals),
+            site_details: worksites::Details::upload(device, &catalog, &totals, &landings),
             finishes,
             site_indices,
             heritage,
@@ -1282,16 +1285,16 @@ impl Scene {
                     pass.begin_occlusion_query(slot);
                 }
                 pass.draw_indexed(0..mesh.index_count, 0, range.clone());
-                // Reuse exactly the visible opaque instances, including their
-                // original depth, footprint, finish, workload and fade.
-                if !blended && !sites {
-                    if let Some(details) = &self.site_details {
-                        details.draw(pass, *id, range.clone());
-                    }
-                }
                 if query && sites {
                     pass.end_occlusion_query();
                     slot += 1;
+                }
+                // Fittings share the parent's culling, depth and fade but
+                // cannot make a hidden landmark pass its visibility query.
+                if !blended {
+                    if let Some(details) = &self.site_details {
+                        details.draw(pass, *id, range.clone());
+                    }
                 }
             }
         }
