@@ -185,7 +185,22 @@ mod tests {
         let kerosene_rate = world.macro_economy.resident_daily_milli(LONDON, "kerosene");
         assert!(kerosene_rate > 0.0 && kerosene_rate < 1.0);
         assert_eq!(world.person_holding_milli(londoner, "kerosene"), 0);
-        assert!(!world.counters.orders.values().any(|order| order.customer == londoner));
+        // Wheat is a meal at opening; the sub-unit kerosene need is not.
+        let mut orders = world.counters.orders.iter().filter(|(_,o)|o.customer==londoner);
+        let (&id, order) = orders.next().expect("one London meal");
+        assert!(orders.next().is_none());
+        assert_eq!((order.shop.as_str(),order.good.as_str(),order.quantity_milli,order.placed),
+            (SHOP,"wheat",1,0));
+        let quote = world.quote_person_stock(londoner,"wheat",1).unwrap();
+        assert_eq!(order.maximum_goods,quote.amount_centimes);
+        let held = order.maximum_goods + order.service_fee;
+        let account = world.ledger.default_account(londoner).unwrap();
+        assert!(world.ledger.counter_holds().any(|(key,payer,n)|
+            key==format!("counter:{id}") && payer==account.account_id && n==held));
+        assert!(world.ledger.payment(&format!("purchase:personal_life:{id}")).is_none());
+        assert!(world.ledger.payment(&format!("service:counter:{id}")).is_none());
+        assert_eq!(world.livelihood.retail_shortfall(londoner,"kerosene"),0);
+        assert!(world.counter_quote(SHOP,londoner,"wheat").is_none());
 
         let person = world.active_coordinator("organization:opening_london_association").unwrap().to_owned();
         assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);

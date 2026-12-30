@@ -813,7 +813,14 @@ mod tests {
             .buy_local_stock(&local_market, "potatoes", 1, price, "player-meal")
             .unwrap();
         let cash_after_manual_purchase = world.balance().unwrap().cash;
-        let npc_cash_before = world.ledger().default_account(LONDON_NPC).unwrap().cash;
+        let opening = world.ledger().default_account(LONDON_NPC).unwrap();
+        let npc_cash_before = opening.cash;
+        let mut held = world.ledger().counter_holds().filter(|(_,payer,_)|*payer==opening.account_id);
+        let (reference,_,maximum) = held.next().expect("London opening counter order");
+        assert!(held.next().is_none());
+        let hold = reference.to_owned();
+        let expected_record = format!("personal_life:{}",hold.strip_prefix("counter:").unwrap());
+        drop(held);
 
         {
             let mut relief = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
@@ -863,24 +870,33 @@ mod tests {
 
         let npc = world.person_livelihood(LONDON_NPC).unwrap();
         assert_eq!(npc.last_day.unwrap().food_received_milli, 1);
-        let paid = npc.last_day.unwrap().automatic_food_expense;
-        assert!(paid > 0);
-        let attempts = npc.last_day.unwrap().automatic_food_offers.as_ref().unwrap();
-        assert_eq!(attempts.iter().map(|offer| offer.purchased_kg).sum::<i64>(), 1);
-        assert_eq!(attempts.iter().map(|offer| offer.paid_centimes).sum::<i64>(), paid);
+        // The staffed counter hands over the paid kilogram before subsistence.
+        assert_eq!(npc.last_day.unwrap().automatic_food_expense,0);
+        assert!(npc.last_day.unwrap().automatic_food_offers.as_ref().unwrap().is_empty());
         let intake = npc.last_food_intake.unwrap();
+        assert_eq!(intake.portions.len(),1);
+        let portion = &intake.portions[0];
+        assert_eq!(portion.commodity,"wheat");
+        assert!(portion.public_issue.is_none() && portion.donor.is_none());
+        assert_eq!(portion.allocations.len(),1);
+        assert_eq!(world.person_holding_milli(LONDON_NPC,"wheat"),0);
         let allocation = &intake.portions[0].allocations[0];
         assert_eq!(allocation.quantity_milli, 1);
+        assert_eq!(allocation.purchase_record_id,expected_record);
         assert!(world
             .ledger()
             .has_purchase(LONDON_NPC, &allocation.purchase_record_id));
         // The day's personal banknote subscription buys backing gold separately.
         let ledger = world.ledger();
         let payer = ledger.default_account(LONDON_NPC).unwrap().account_id;
-        let seller = &attempts.iter().find(|offer| offer.purchased_kg == 1).unwrap().seller_or_market;
+        let seller = &world.macro_economy().markets()["british_isles_1900"].id;
         let record = &allocation.purchase_record_id;
-        assert_eq!(ledger.posted_amount(&format!("purchase:{record}"), payer,
-            ledger.default_account(seller).unwrap().account_id, "purchase", record), Some(paid));
+        let paid = ledger.posted_amount(&format!("purchase:{record}"), payer,
+            ledger.default_account(seller).unwrap().account_id, "purchase", record).unwrap();
+        let fee = ledger.posted_amount(&format!("service:{hold}"),payer,
+            ledger.default_account("firm:opening_london_merchant").unwrap().account_id,"service_fee",&hold).unwrap();
+        assert!(paid>0 && fee>0 && paid+fee<=maximum);
+        assert!(!ledger.counter_holds().any(|(key,_,_)|key==hold));
         let dealer = "market:specie_exchange";
         let mut trades = ledger.personal_receipts(LONDON_NPC).filter(|r| r.minute == MINUTES_PER_DAY
             && !r.incoming && r.kind == "asset_trade" && r.reference == dealer && r.id.starts_with("specie:"));
@@ -889,7 +905,7 @@ mod tests {
         assert!(gold.amount > 0);
         assert_eq!(ledger.posted_amount(gold.id, payer, ledger.default_account(dealer).unwrap().account_id,
             "asset_trade", dealer), Some(gold.amount));
-        assert_eq!(npc.budget.unwrap().cash, npc_cash_before - paid - gold.amount);
+        assert_eq!(npc.budget.unwrap().cash, npc_cash_before - paid - fee - gold.amount);
 
         let poor_npc = world.person_livelihood(WORKER).unwrap();
         assert_eq!(
@@ -922,6 +938,27 @@ mod tests {
         assert_eq!(worker_day.food_shortfall, None);
         assert_eq!(worker_day.consecutive_shortfall_days, 0);
         assert!(worker_day.automatic_food_expense > 0);
+        let attempts = worker_day.automatic_food_offers.as_ref().unwrap();
+        assert_eq!(attempts.iter().map(|offer| offer.purchased_kg).sum::<i64>(), 1);
+        assert_eq!(attempts.iter().map(|offer| offer.paid_centimes).sum::<i64>(), worker_day.automatic_food_expense);
+        // Firm quotes name the Paris retail site, while the receipt credits
+        // the firm. Statistical sellers already quote their market ID.
+        let seller = match attempts.iter().find(|o|o.purchased_kg==1).unwrap().seller_or_market.as_str() {
+            "site:opening_paris_bakery:paris" => "firm:opening_paris_bakery",
+            "site:opening_paris_workshop:paris" => "firm:opening_paris_workshop",
+            market => market,
+        };
+        let intake = worker.last_food_intake.unwrap();
+        assert_eq!(intake.day,worker_day.day);
+        assert_eq!(intake.portions.len(),1);
+        assert_eq!(intake.portions[0].allocations.len(),1);
+        assert_eq!(intake.portions[0].allocations[0].quantity_milli,1);
+        let record = &intake.portions[0].allocations[0].purchase_record_id;
+        assert!(restored.ledger().has_purchase(WORKER,record));
+        assert_eq!(restored.ledger().posted_amount(&format!("purchase:{record}"),
+            restored.ledger().default_account(WORKER).unwrap().account_id,
+            restored.ledger().default_account(seller).unwrap().account_id, "purchase",record),
+            Some(worker_day.automatic_food_expense));
         let wage = restored
             .ledger()
             .personal_receipts(WORKER)
