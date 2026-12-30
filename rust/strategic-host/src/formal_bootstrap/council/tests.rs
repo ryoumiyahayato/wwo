@@ -490,9 +490,29 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let mut waiting_since = BTreeMap::new();
     let mut previous_offices = w.org_registry.iter().filter(|r| w.convened(r))
         .map(|r| (r.id().clone(), w.org_registry.office_holder(r.id()))).collect::<BTreeMap<_,_>>();
-    let cabinet = |world: &InitialWorld| world.named_people()
-        .filter(|p| world.regime_office_for(p).is_some()).map(str::to_owned).collect::<BTreeSet<_>>();
-    let mut previous_cabinet = cabinet(&w);
+    // Retain just the preceding observation. The estate has already settled
+    // by the time a death appears in the next weekly report.
+    let livelihoods = |world: &InitialWorld| world.named_people().map(|p| {
+        let available = |id: &str| world.ledger.default_account(id).map(|a| a.available);
+        let cabinet = world.regime_office_for(p).map(|id| {
+            let retail = world.market_unit_for_person(p).zip(world.current_place(p)).and_then(|(unit, place)| {
+                let center = world.stock_center(unit, place);
+                crate::formal_livelihood::STAPLES.iter().filter_map(|&g| {
+                    let quote = world.retail_quote_at(unit, &center, g, world.staple_weight_target()).ok()?;
+                    Some((quote.amount_centimes, g, quote.unit_centimes))
+                }).min()
+            });
+            (id.to_owned(), world.government_title(id, p), available(id), world.official_food_allowance(p), retail)
+        });
+        let job = world.work.contract(&world.work_opening, p).map(|j| (j.id.clone(), j.employer.clone(),
+            available(&j.employer), world.work.booking(p), world.wages.oldest_unpaid_day(p, &j.employer)));
+        let wage = world.ledger.personal_receipts(p).find(|r| r.incoming && r.kind == "wage")
+            .map(|r| (r.minute / MINUTES_PER_DAY, r.id.to_owned(), r.amount));
+        let food = world.person_livelihood(p).and_then(|life| life.last_day)
+            .map(|l| (l.food_shortfall, l.consecutive_shortfall_days));
+        (p.to_owned(), (cabinet, job, available(p), wage, food))
+    }).collect::<BTreeMap<_,_>>();
+    let mut prior_livelihoods = livelihoods(&w);
     let mut changed_offices = 0;
     let duration = std::env::var("WWO_ORG_DAYS").ok()
         .and_then(|d| d.parse::<i64>().ok()).unwrap_or(56).max(56);
@@ -530,11 +550,22 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     madrid_status.insert(person, (w.government_title(madrid.as_str(), person),
                         health.current, health.death.as_ref().map(|d| d.day), reason));
                 }
-                let role = if previous_cabinet.contains(person) { "cabinet" }
+                let role = if prior_livelihoods.get(person).is_some_and(|r| r.0.is_some()) { "cabinet" }
                     else if previous_signers.contains(person) { "signer" } else { "other" };
                 if let Some(death) = &health.death {
                     if i64::from(death.day) > observed {
                         *deaths.entry((death.cause.as_str(), role, reason)).or_insert(0usize) += 1;
+                        let seats = previous_offices.iter().filter_map(|(id, holder)|
+                            matches!(holder, Some(Principal::Person(p)) if p == person).then_some(id.as_str()))
+                            .collect::<Vec<_>>();
+                        let prior = prior_livelihoods.get(person);
+                        let last_pay = w.ledger.personal_receipts(person)
+                            .find(|r| r.incoming && r.kind == "wage" && r.minute <= i64::from(death.day) * MINUTES_PER_DAY)
+                            .map(|r| (r.minute / MINUTES_PER_DAY, r.id, r.amount));
+                        let final_meal = last.map(|l| (l.day, l.food_shortfall, l.consecutive_shortfall_days,
+                            l.food_received_milli, l.automatic_food_expense));
+                        println!("death {person} day {} {} prior day {observed} seats {seats:?} [cabinet/title/treasury/allowance/retail,job/employer/cash/booking/due,wallet,last wage or support,shortage] {prior:?} latest pay {last_pay:?} final meal {final_meal:?}",
+                            death.day, death.cause);
                     }
                 } else if let (Some(food), Some(reason)) = (last, reason) {
                     *shortages.entry((role, reason)).or_insert(0usize) += 1;
@@ -596,13 +627,14 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     }
                 }
             }
-            previous_cabinet = cabinet(&w);
+            prior_livelihoods = livelihoods(&w);
             let mut activity = BTreeMap::new();
             let mut delays = BTreeMap::new();
             let mut current_wait = BTreeMap::new();
             let mut offices = BTreeMap::new();
             let mut outcomes = BTreeMap::new();
             let mut delayed = BTreeMap::new();
+            let equipment_quotes = w.equipment_wait_quotes();
             let (mut links, mut nominal, mut interventions) = (0usize, 0usize, 0usize);
             let territory = w.troubled_affiliations();
             let mut pressures = BTreeMap::new();
@@ -683,7 +715,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     waiting += view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting).count();
                     for item in view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting) {
                         *delays.entry(item.id.split(':').next().unwrap().to_owned()).or_insert(0usize) += 1;
-                        for (contract, detail) in w.waiting_contracts(row.id().as_str(), item) {
+                        for (contract, detail) in w.waiting_contracts(row.id().as_str(), item, &equipment_quotes) {
                             let key = (row.id().as_str().to_owned(), item.id.clone(), contract);
                             let first = waiting_since.get(&key).map_or(day, |&(since, _)| since);
                             if day - first >= 56 && (day == duration || day % 28 == 0) {

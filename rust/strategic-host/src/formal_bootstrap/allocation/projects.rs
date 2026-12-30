@@ -166,7 +166,7 @@ impl InitialWorld {
     // Sample the underlying contracts without changing policy serials.
     #[cfg(test)]
     pub(in crate::formal_bootstrap) fn waiting_contracts(
-        &self, id: &str, item: &AllocationItem,
+        &self, id: &str, item: &AllocationItem, quotes: &BTreeMap<u64, String>,
     ) -> BTreeMap<String, String> {
         let mut waits = BTreeMap::<String, String>::new();
         let good = item.id.strip_prefix("trade:");
@@ -191,7 +191,8 @@ impl InitialWorld {
                 } else if lot.pending_equipment_site() == site && self.equipment_operator(lot) == Some(id) {
                     if let Some(order) = lot.pending_equipment_order() {
                         waits.entry(order.to_owned()).or_insert_with(|| item.detail.clone())
-                            .push_str(&format!(" lot:{} {:?}", lot.id, lot.state));
+                            .push_str(&format!(" lot:{} {:?}{}", lot.id, lot.state,
+                                quotes.get(&lot.id).map_or("", String::as_str)));
                     }
                 }
             }

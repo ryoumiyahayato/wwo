@@ -86,6 +86,55 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(super) fn quote_remaining_freight(&mut self, id: u64, place: &str, to: &str,
+        policy: &TradePolicy, units: u32) -> io::Result<Plan> {
+        let lot = &self.freight.lots[&id];
+        let modes = self.freight_trade_modes(lot, place, to, policy)
+            .ok_or_else(|| invalid("贸易限制禁止续运"))?;
+        let plan = self.transport.quote_service_from_origin(place, to, &lot.origin, modes, units,
+            self.clock.snapshot().total_minutes, Traffic::PlayerFreight)?;
+        if self.marine_manifest(&plan, &lot.good, lot.quantity_milli)?.is_some() {
+            return Ok(plan);
+        }
+        self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX)
+    }
+
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn equipment_wait_quotes(&mut self) -> BTreeMap<u64, String> {
+        let mut details = BTreeMap::new();
+        let policy = self.trade_policy();
+        let ids: Vec<_> = self.freight.lots.iter().filter_map(|(&id, lot)|
+            (lot.pending_equipment_site().is_some() && matches!(lot.state,
+                FreightState::InTransit { .. } | FreightState::Interrupted { .. })).then_some(id)).collect();
+        for id in ids {
+            let lot = &self.freight.lots[&id];
+            let tickets = lot.dispatches.iter().map(|leg| (leg.reservation_id, leg.refund_centimes)).collect::<Vec<_>>();
+            let mut status = format!(" ticket/refund {tickets:?} paid {}", lot.freight_centimes);
+            if let FreightState::InTransit { reservation_id, .. } = lot.state {
+                let eta = self.transport.plan(reservation_id).map(|p| p.arrival_minute());
+                status.push_str(&format!(" ETA minute {eta:?}"));
+            } else if let FreightState::Interrupted { place } = &lot.state {
+                let cash = self.ledger.default_account(&lot.owner).map(|a| a.available);
+                let room = lot.freight_room();
+                let authority = self.equipment_operator(lot).and_then(|org| {
+                    let (key, cap, extra, day) = self.operated_offer(lot, org)?;
+                    let book = &self.org_registry.allocation;
+                    let serial = self.allocation_serial(org, &key).filter(|_| book.pending(org, &key));
+                    let expiry = serial.and_then(|s| self.equipment_fare_authority(&OrgId::new(org).ok()?, &key, s));
+                    Some((cap, extra, day, book.stopped(org, &key), serial, expiry))
+                });
+                let place = place.clone();
+                let to = lot.dispatches[0].to.clone();
+                let slots = self.macro_economy.freight_mass(&lot.good).and_then(|m| m.slots_milli(lot.quantity_milli));
+                let quote = slots.and_then(|n| self.quote_remaining_freight(id, &place, &to, &policy, n))
+                    .map(|p| (p.fare_centimes(), p.arrival_minute(), p.canal_dues_allowed(&self.ledger, true)));
+                status.push_str(&format!(" room {room} cash {cash:?} cap/extra/day/stopped/serial/expiry {authority:?} fare/ETA/dues {quote:?}"));
+            }
+            details.insert(id, status);
+        }
+        details
+    }
+
     /// Resume the same paid lot from its real stop to its original terminal.
     /// Additional freight needs a separate authorization for this interruption.
     /// No material purchase, import duty, loan or execution slot is repeated.
@@ -98,21 +147,13 @@ impl InitialWorld {
         }).collect::<Vec<_>>();
         if stuck.is_empty() {return Ok(());}
         let policy=self.trade_policy();
-        let now=self.clock.snapshot().total_minutes;
         let day=self.clock.current_day();
         let mut bids=Vec::new();
         for (id,place,to,org) in stuck {
             let lot=&self.freight.lots[&id];
-            let Some(modes)=self.freight_trade_modes(lot,&place,&to,&policy) else {continue;};
             let units=self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?;
-            let Ok(plan)=self.transport.quote_service_from_origin(&place,&to,&lot.origin,modes,units,now,Traffic::PlayerFreight)
-                else {continue;};
-            let Ok(manifest)=self.marine_manifest(&plan,&lot.good,lot.quantity_milli) else {continue;};
-            let plan=if manifest.is_none() {
-                let Ok(plan)=self.macro_economy.quote_pooled_sea(&self.transport,plan,Traffic::PlayerFreight,i64::MAX)
-                    else {continue;};
-                plan
-            } else {plan};
+            let Ok(plan)=self.quote_remaining_freight(id,&place,&to,&policy,units) else {continue;};
+            let lot=&self.freight.lots[&id];
             let room=lot.freight_room();
             let extra=(plan.fare_centimes()-room).max(0);
             let previous=lot.dispatches.last().unwrap().reservation_id;
