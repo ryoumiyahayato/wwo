@@ -27,10 +27,21 @@ pub(super) struct InboundBook {
     pub soon: Inbound,
     // One session or edition per buyer. Never included in daily consumption.
     paper: BTreeMap<String,f64>,
+    // One outstanding basket per buyer. Never multiply this by stock days.
+    meals: BTreeMap<String, Vec<(u64, u64)>>,
 }
 
 pub(super) fn uncovered(target: f64, urgent: f64, total: f64, near: f64) -> f64 {
     (target - total).max(urgent.min(target) - near).max(0.)
+}
+
+fn meal_request(wallets: &[(u64, u64)], ticks: i64, covered: f64, same_good: f64) -> f64 {
+    let milli = wallets.iter().map(|&(qty, cash)| qty.min(crate::formal_household::demand::mul_div(
+        cash, 1000 * PRICE_SCALE as u64, ticks as u64))).sum::<u64>();
+    let missing = (milli as f64 / 1000. - covered).max(0.);
+    // The shared auction subtracts this commodity's own inbound quantity.
+    // Reuse exactly that coverage, including cargo outside the spot window.
+    if missing + 1e-12 < 0.001 { 0. } else { missing + same_good.min(covered) }
 }
 
 // Compare netback per catalogue unit. Each queued price starts as an
@@ -152,6 +163,7 @@ impl InitialWorld {
         let mut center_units = BTreeSet::new();
         let mut ordered = self.inbound_book();
         ordered.paper = self.paper_orders()?;
+        ordered.meals = self.unfilled_meal_bids(self.clock.current_day() as u32);
         if let Some(book) = self.administrative_market_book() {
             for (key, _) in book.districts.values() {
                 let node = &book.nodes[key];
@@ -274,7 +286,7 @@ impl InitialWorld {
         let carriers = self.bulk_carriers();
         // A catchment and its fallback station share the same stock and incoming cargo.
         let cutoff = self.spot_cutoff();
-        let InboundBook { all: ordered, soon, paper } = book;
+        let InboundBook { all: ordered, soon, paper, .. } = book;
         let (stocks, pairs) = offers.iter().fold((0, 0), |(stocks, pairs), o|
             (stocks.max(o.source.max(o.target) + 1), pairs.max(o.pair + 1)));
         let mut used = vec![0.; stocks];
@@ -1184,6 +1196,21 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         let mut duty_rates = vec![None; centers.len()];
         let mut civil_sheets = vec![None; centers.len()];
         let mut nominal = [None, None];
+        let mut meals = existing_inbound.and_then(|orders| {
+            let wallets = orders.meals.get(*key)?;
+            let market = &world.macro_economy.local[*key];
+            let mut covered = 0.;
+            for good in crate::formal_livelihood::STAPLES {
+                let row = market.goods.get(good)?;
+                // A sellout belongs to the local checkout. Do not turn the
+                // same missed meal into a second order for each substitute.
+                if row.inventory >= 0.001 || market.public_flows(good).1 >= 0.001 || row.imports >= 0.001 {
+                    return None;
+                }
+                covered += orders.all.get(&((*key).to_owned(), good.into())).copied().unwrap_or_default();
+            }
+            Some((wallets, covered))
+        });
         for (good, q) in quotes {
             let Some(sources) = sellers.get(good) else { continue };
             let (mass, days, liquidity) = world.macro_economy.center_terms(good).expect("freight supplier");
@@ -1197,18 +1224,25 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 world.macro_economy.local[*key].paid_order_rate(good)
             } else {0.};
             let daily_deficit = (funded - turnover - q.production_units_per_day).max(0.);
-            let assets = if *good == "machinery" { machines.get(*key).copied().unwrap_or_default() } else { paper(key,good) };
+            let coverage = || inbound.as_ref().map_or((0., 0.), |rows| {
+                let k = ((*key).to_owned(), (*good).to_owned());
+                let all = rows.all.get(&k).copied().unwrap_or_default();
+                (all, if all == 0. { 0. } else { rows.soon.get(&k).copied().unwrap_or_default() })
+            });
+            let supplement = meals.filter(|_| crate::formal_livelihood::counts_as_food(good))
+                .map_or(0., |(wallets, covered)| {
+                    let ticks = world.macro_economy.local[*key].goods[*good].ask_ticks_at(q.unit_centimes);
+                    meal_request(wallets, ticks, covered, coverage().0)
+                });
+            let prior = orders.as_ref().map_or(0, Vec::len);
+            let assets = if *good == "machinery" { machines.get(*key).copied().unwrap_or_default() } else { paper(key,good) + supplement };
             let winter = world.macro_economy.local[*key].reserve_bid(good,funded);
             let target = (spot_days * funded + (days - spot_days) * daily_deficit + assets).max(winter);
             let need = (target - q.allocated_stock_units).min(liquidity);
             if need < 0.001 { continue; }
             // All spot, industrial and ordinary lots are bounded by need.
             // A fully covered order cannot buy another milli-unit.
-            let (incoming, near) = inbound.as_ref().map_or((0., 0.), |rows| {
-                let k = ((*key).to_owned(), (*good).to_owned());
-                let all = rows.all.get(&k).copied().unwrap_or_default();
-                (all, if all == 0. { 0. } else { rows.soon.get(&k).copied().unwrap_or_default() })
-            });
+            let (incoming, near) = coverage();
             let urgent = spot_days * funded - q.allocated_stock_units;
             if uncovered(need, urgent, incoming, near) < 0.001 { continue; }
             let local_price = quote(key, good, q.unit_centimes);
@@ -1238,6 +1272,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             if pricing && !seek_quote { continue; }
             let offset = world.macro_economy.commodity_index(good).unwrap() * indices.len();
             for &(index, from, route, ask, wholesale, supply, potential) in sources {
+                if supplement > 0. && route == *destination { continue; }
                 let cooled=crate::formal_macro::cold_chain::limits(good).is_some_and(|(a,b)| b>a)
                     && world.macro_economy.cold_hold_available(centers[index].0,world.clock.snapshot().total_minutes);
                 if let Some((radius, _, _)) = fresh_terms(good).filter(|_| !cooled) {
@@ -1374,6 +1409,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                         list.push(offer(price, bid, quantity));
                     }
                 }
+            }
+            if supplement > 0. && orders.as_ref().is_some_and(|v| v.len() > prior) {
+                meals = None;
             }
             if replacement.is_finite() && replacement > local_price {
                 replacements.push(((*key).to_owned(), (*good).to_owned(), replacement));

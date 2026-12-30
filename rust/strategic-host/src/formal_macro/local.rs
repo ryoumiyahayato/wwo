@@ -191,6 +191,9 @@ pub(crate) struct LocalMarket {
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
     #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
+    // Current unfilled counter demand, in kilograms and spendable centimes.
+    // Not a reservation, payment or carry-over entitlement.
+    #[serde(skip)] pub(crate) meal_bids: Vec<(u64, u64)>,
     /// This shift's producer-held output and direct site-to-factory deliveries.
     /// Gross production is still counted, but neither amount reached the hub shelf.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -891,7 +894,7 @@ impl MacroEconomy {
                 id.into(),
                 LocalMarket {
                     farm: Default::default(), staffed_jobs: None, disappointment: 0.,
-                    short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(),
+                    short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
                     internal_use: BTreeMap::new(),
@@ -2794,7 +2797,29 @@ impl LocalMarket {
             income: quantize(accounts[c].income),
             spending: 0,
         });
-        let (purchases, basic) = demand::settle_precise(&fixed_goods, &mut stock, &mut fixed_accounts,
+        let mut retail = Vec::new();
+        let day = match &checkout {
+            Some(Checkout::Planned { minute, .. }) => *minute / crate::formal_clock::MINUTES_PER_DAY,
+            _ => 0,
+        };
+        if !self.meal_bids.is_empty() {
+            retail.resize(goods.len(), 0u64);
+            let mut shelf: Vec<_> = goods.iter().enumerate().filter_map(|(i, g)|
+                (stock[i] > 0 && crate::formal_livelihood::counts_as_food(&g.commodity_id))
+                    .then_some((fixed_goods[i].price, &g.commodity_id, i))).collect();
+            shelf.sort_unstable();
+            for (mut needed, mut cash) in self.meal_bids.drain(..) {
+                for &(ticks, _, i) in &shelf {
+                    let affordable = demand::mul_div(cash, 1000 * PRICE_SCALE as u64, ticks);
+                    let q = needed.min(affordable).min(stock[i] - retail[i]);
+                    retail[i] += q;
+                    needed -= q;
+                    cash -= demand::precise_expense(q, ticks);
+                    if needed == 0 || cash == 0 { break; }
+                }
+            }
+        }
+        let (purchases, basic) = demand::settle_with_retail(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64,
             |i, c, factor| {
                 let q = carryover::order(&mut remainders[i][c], class_needs[c][i],
                     accounts[c].living.scale(fixed_goods[i].tier, factor));
@@ -3048,7 +3073,7 @@ mod migration_cash_tests {
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
             farm: Default::default(), staffed_jobs: None, disappointment: 0.,
-            short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(),
+            short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,
             internal_use: BTreeMap::new(),

@@ -618,12 +618,18 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                             if levels != [0; 6] { supply.insert(good, levels); }
                         }
                         let other = economy.local.iter().filter(|(id, n)| **id != center && n.unit == unit
-                            && crate::formal_livelihood::STAPLES.iter().any(|g| n.goods[*g].inventory >= 0.001)).count();
+                            && crate::formal_livelihood::STAPLES.iter().any(|g| n.goods[*g].inventory >= 0.001))
+                            .map(|(id, _)| id).collect::<Vec<_>>();
+                        let station = |id: &str| id.strip_prefix("market:center:")
+                            .or_else(|| w.transport.network().area_node(unit))
+                            .and_then(|p| w.transport.freight_station(p));
+                        let sample = other.first().map(|id| (id, station(id)));
+                        let funded = w.unfilled_meal_bids(day as u32).get(&center).map_or(0, Vec::len);
                         let incoming = economy.fulfillable_shipments().filter(|s| s.destination == unit
                             && matches!(s.settlement(), crate::formal_macro::SettlementMode::OpenMarket)
                             && crate::formal_livelihood::STAPLES.contains(&s.commodity.as_str())
                             && economy.receiving_market(s) == center).count();
-                        println!("{place} {center} staple milli [gross,net,imports,sold,pending,close] {supply:?} other domestic shelves {other} inbound open shipments {incoming}");
+                        println!("{place} {center} station {:?} staple milli [gross,net,imports,sold,pending,close] {supply:?} other domestic shelves {} sample {sample:?} inbound open shipments {incoming} current funded buyers {funded}", station(&center), other.len());
                     }
                 }
             }

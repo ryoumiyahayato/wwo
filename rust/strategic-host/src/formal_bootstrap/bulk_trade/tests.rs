@@ -1252,6 +1252,12 @@ fn autonomous_cycle_physical_delivery_and_legacy_stock() {
 
 #[test]
 fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
+    let wallets = [(1, 1), (1, 1), (1, 0)];
+    let ticks = 1000 * PRICE_SCALE;
+    assert_eq!(meal_request(&wallets, ticks + 1, 0., 0.), 0.);
+    assert_eq!(meal_request(&wallets, ticks, 0.002, 0.001), 0.);
+    assert_eq!(meal_request(&wallets, ticks, 0.001, 0.), 0.001);
+    assert_eq!(uncovered(meal_request(&wallets, ticks, 0.001, 0.001), 0., 0.001, 0.), 0.001);
     let mut w = three_continent_bootstrap().create("german_empire").unwrap();
     let good = "clothing";
     let [source, berlin, tokyo] =

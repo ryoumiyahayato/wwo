@@ -729,6 +729,9 @@ impl InitialWorld {
         mark("service_factory_assets");
         checkpoint()?;
         let arsenal_offers=self.arsenal_shift_offers();
+        for (center, orders) in self.unfilled_meal_bids(day) {
+            if let Some(node) = self.macro_economy.local.get_mut(&center) { node.meal_bids = orders; }
+        }
         phase!("finish_resident_settlement", self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger))?;
         // The market posted retail and input-sale money under the current
         // authority. Scheduled territorial orders below cannot reassign it.

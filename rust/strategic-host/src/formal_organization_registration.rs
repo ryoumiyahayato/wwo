@@ -484,26 +484,64 @@ impl InitialWorld {
     /// The allowance is the actual local cost of one daily staple ration.
     pub(super) fn official_food_allowance(&self, person: &str) -> Option<i64> {
         let target = self.activities.meal_milli_for_recovery;
-        if let Some(offer) = self.local_bread_offer_for(person, target) {
-            return offer.price.checked_mul(target);
+        if person != self.player {
+            if let Some(offer) = self.local_bread_offer_for(person, target) {
+                return offer.price.checked_mul(target);
+            }
         }
         let unit = self.market_unit_for_person(person)?;
         let center = self.stock_center(unit, self.current_place(person)?);
         let mut offers = crate::formal_livelihood::STAPLES.iter().filter_map(|&good| {
-            let stock = (self.macro_economy.local_good(&center, good)?.inventory * 1000.).floor() as i64;
+            let row = self.macro_economy.local_good(&center, good)?;
+            let stock = (row.inventory * 1000.).floor() as i64;
             let price = self.retail_quote_at(unit, &center, good, 1).ok()?.unit_centimes;
-            (stock > 0 && price > 0).then_some((price, stock))
+            (stock > 0 && price > 0).then_some((row.ask_ticks_at(price), price, good, stock))
         }).collect::<Vec<_>>();
         offers.sort_unstable();
         let mut remaining = target;
         let mut cost = 0_i64;
-        for (price, stock) in offers {
+        for (_, _, good, stock) in offers {
             let quantity = remaining.min(stock);
-            cost = cost.checked_add(quantity.checked_mul(price)?.checked_add(999)? / 1000)?;
+            cost = cost.checked_add(self.retail_quote_at(unit, &center, good, quantity).ok()?.amount_centimes)?;
             remaining -= quantity;
             if remaining == 0 { break; }
         }
         (cost > 0).then_some(cost)
+    }
+
+    // Today's unsatisfied meals only. A serving official may draw on the
+    // remaining treasury once across all buyers; the bid itself pays nobody.
+    pub(super) fn unfilled_meal_bids(&self, day: u32) -> BTreeMap<String, Vec<(u64, u64)>> {
+        use crate::formal_livelihood::{FoodShortfall, STAPLES};
+        let mut result = BTreeMap::<String, Vec<_>>::new();
+        let mut funds = BTreeMap::new();
+        for person in self.named_people() {
+            let Some(life) = self.person_livelihood(person) else { continue };
+            let Some(last) = life.last_day.filter(|v| v.day == day && matches!(v.food_shortfall,
+                Some(FoodShortfall::InsufficientStock | FoodShortfall::InsufficientCash))) else { continue };
+            let deficit = last.food_required_milli - last.food_received_milli - life.food_held_milli;
+            if deficit <= 0 { continue; }
+            let Some(account) = life.budget else { continue };
+            let Some(unit) = self.market_unit_for_person(person) else { continue };
+            let Some(place) = self.current_place(person) else { continue };
+            let center = self.stock_center(unit, place);
+            let Some(node) = self.macro_economy.local.get(&center) else { continue };
+            let mut cash = account.available.max(0) as u64;
+            if let Some(gov) = self.regime_office_for(person).filter(|g| self.serves_government(g, person)) {
+                let treasury = funds.entry(gov).or_insert_with(||
+                    self.ledger.default_account(gov).map_or(0, |a| a.available.max(0) as u64));
+                let cap = STAPLES.iter().filter_map(|&good| {
+                    let row = node.goods.get(good)?;
+                    let ticks = row.ask_ticks_at(row.price_centimes);
+                    Some(crate::formal_household::demand::precise_expense(deficit as u64, ticks as u64))
+                }).max().unwrap_or(0);
+                let top_up = cap.saturating_sub(cash).min(*treasury);
+                *treasury -= top_up;
+                cash += top_up;
+            }
+            if cash > 0 { result.entry(center).or_default().push((deficit as u64, cash)); }
+        }
+        result
     }
 
     pub(in crate::formal_bootstrap) fn official_support_reserve(&self, government: &str, days: i64) -> i64 {
