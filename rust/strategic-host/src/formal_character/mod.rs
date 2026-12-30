@@ -112,6 +112,15 @@ pub(crate) struct CharacterOutput {
 }
 
 impl CharacterOutput {
+    pub(crate) fn completed_factory_work(&mut self, player: &str, person: &str, site: &str) -> Result<()> {
+        if person == player && self.system.player_development(player).is_some() {
+            self.system.completed_player_work(person, &format!("shift:{site}:{}", self.day), false)?;
+            self.refresh_player(player)?;
+        } else {
+            learning(&mut self.system, person, "employment", "完成工厂班次", 35)?;
+        }
+        Ok(())
+    }
     pub(crate) fn completed_dock_work(&mut self, player: &str, person: &str, job: &str) -> Result<()> {
         if person == player && self.system.player_development(player).is_some() {
             self.system.completed_player_work(person, &format!("shift:{job}:{}", self.day), false)?;

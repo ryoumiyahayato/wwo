@@ -191,6 +191,18 @@ impl super::MarketInputs {
     }
 }
 
+// Only one closing watch per parallel post. Grade changes actual labor
+// hours, while each completed batch retains its original weighted payroll.
+fn closing_watch(posts:i64, parallel:i64, crew:i64, batches:i64, shift:i64,
+    actual_hours:f64, watch:i64) -> (usize, f64, f64) {
+    if posts <= 0 || posts > crew || batches <= 0 || watch <= 0 || watch > shift
+        || !actual_hours.is_finite() || actual_hours <= 0. { return (0,0.,0.); }
+    let ordinary = actual_hours * (posts as f64 / crew as f64);
+    let slots = (posts * batches.min(parallel)).min(((ordinary + 1e-8) / watch as f64).floor() as i64);
+    let weighted_hours = watch as f64 * (batches * crew * shift) as f64 / actual_hours;
+    (slots.max(0) as usize, ordinary, weighted_hours)
+}
+
 impl MacroEconomy {
     pub(crate) fn request_upkeep(&mut self, center: &str, missing: Vec<(&str, i64)>) {
         let orders = self.industrial_orders.entry(center.to_owned()).or_default();
@@ -590,7 +602,7 @@ impl MacroEconomy {
         clearing: Option<(&mut Vec<PlantInvoice>, u16, &mut i64)>,
     ) -> std::io::Result<IndustrialRun> {
         self.process_industrial_shift(plant, center, shift, wage_bp, operating, mandate,
-            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled)
+            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -607,12 +619,20 @@ impl MacroEconomy {
         minute: i64,
         clearing: Option<(&mut Vec<PlantInvoice>, u16, &mut i64)>,
         funding: ShiftFunding<'_>,
+        roster: Option<crate::formal_enterprise::IndustryRoster<'_>>,
     ) -> std::io::Result<IndustrialRun> {
         let crew = shift.crew;
         let wages = self.industrial_wage_bill(plant, center, crew, wage_bp);
         let joint_capacity = self.joint_capacity(plant, center, wages);
         let ordinary = clearing.as_ref().filter(|(_, base, _)| *base < wage_bp)
             .map_or(wages, |(_, base, _)| self.industrial_wage_bill(plant, center, crew, *base));
+        let staffing = roster.and_then(|r| {
+            let base = clearing.as_ref().map_or(wage_bp, |(_, bp, _)| (*bp).min(wage_bp));
+            let job = plant.method.as_ref()?.labor.iter().find(|j| j.skill_id.is_none()
+                && matches!(j.occupation_id.as_str(), "farmer" | "laborer"))?;
+            let rate = |bp| self.pm_wages(center, &plant.recipe, bp)(&job.occupation_id, None).map(f64::from);
+            Some((r, rate(base)?, rate(wage_bp)?))
+        });
         let commission = (self.last_settlement_hour > 0 && self.local.contains_key(center)).then(|| {
             plant.outputs.iter().map(|(good, qty)| {
                 self.commission_batches(center, good, *qty)
@@ -895,25 +915,59 @@ impl MacroEconomy {
             return Ok(stopped(StopReason::MissingMarket));
         }
         let own_funded = can_front(batches) && direct.is_empty();
-        if own_funded {
+        let plant_hours = mining_hours.unwrap_or((batches * crew * plant.shift_hours()) as f64);
+        let has_local = local.is_some();
+        let advance = if own_funded {
             let (materials, pay) = outlay(batches);
             let receivable = outstanding.checked_add(settlement(batches).0)
                 .filter(|v| (1..=invoice_ceiling).contains(v))
                 .ok_or_else(|| crate::formal_save::invalid("factory receivable ceiling exceeded"))?;
-            ledger.fund_factory_shift(&account, &plant.firm(), &site, center, minute, materials, pay)?;
+            Some((materials, pay, receivable))
+        } else { None };
+        if !own_funded && has_local && surplus < 0
+            && -surplus > mandate.expect("negative settlements require a supply mandate").budget {
+            return Ok(stopped(StopReason::SubsidySuspended));
+        }
+        let mut named_hours = 0.;
+        if let Some((roster, base_rate, current_rate)) = staffing.filter(|_| has_local) {
+            let (capacity,ordinary_hours,weighted_hours) = closing_watch(plant.ordinary_posts(),
+                plant.daily_capacity, crew, batches, plant.shift_hours(), plant_hours, roster.hours);
+            let mut workers = Vec::new();
+            for p in roster.candidates.iter().take(capacity) {
+                if p.end_minute != minute || p.start_minute != minute - roster.hours * 60 {
+                    return Err(crate::formal_save::invalid("工业工人未完成收盘轮班"));
+                }
+                let hours = (p.end_minute - p.start_minute) as f64 / 60.;
+                named_hours += hours;
+                workers.push(super::IndustryWorker {
+                    person:p.person.clone(), start_minute:p.start_minute, end_minute:p.end_minute,
+                    base_weight:base_rate * weighted_hours, current_weight:current_rate * weighted_hours,
+                });
+            }
+            if !workers.is_empty() {
+                let attendance = super::IndustryAttendance {
+                    site:site.clone(), operator:roster.candidates[0].operator.clone(), minute,
+                    plant_hours, ordinary_hours, base_weight:ordinary * batches as f64 * 1000.,
+                    current_weight:wages * batches as f64 * 1000., workers,
+                };
+                roster.receipts.extend(attendance.workers.iter().map(|w| crate::formal_enterprise::IndustryReceipt {
+                    person:w.person.clone(), center:center.into(), site:site.clone(),
+                    start_minute:w.start_minute, end_minute:w.end_minute, actual_minutes:w.end_minute-w.start_minute,
+                }));
+                self.local.get_mut(center).unwrap().register_factory_attendance(ledger, attendance)?;
+            }
+        }
+        if let Some((materials, pay, receivable)) = advance {
             let node = self.local.get_mut(center).expect("self-funded local plant");
-            node.note_owner_wages(ledger, center, minute, &account, &site, pay)?;
+            node.fund_owner_wages(ledger, center, minute, &account, &plant.firm(), &site, materials, pay)?;
             node.factory_payables.insert(site.clone(), super::local::FactoryPayable {
                 account, minute, remaining: receivable, prior: outstanding,
             });
-        } else if local.is_some() {
+        } else if has_local {
             let reference = plant.production_payment_reference(minute);
             if surplus < 0 {
                 let policy = mandate.expect("negative settlements require a supply mandate");
                 let loss = -surplus;
-                if loss > policy.budget {
-                    return Ok(stopped(StopReason::SubsidySuspended));
-                }
                 ledger.settle_production_subsidy(&policy.government, &plant.account(), center, &reference, loss, minute)?;
                 self.local.get_mut(center).unwrap().producer_cash += loss as f64;
             } else if surplus > 0 {
@@ -963,14 +1017,13 @@ impl MacroEconomy {
             }
             market.commodities.get_mut(good).unwrap().inventory -= amount;
         }
-        let plant_hours = mining_hours.unwrap_or((batches * crew * plant.shift_hours()) as f64);
         let unpaid_payroll = if own_funded { 0. } else { batches as f64 * ordinary };
         self.record_factory_shift(center, &plant.site(), supplier_work, plant_hours, unpaid_payroll);
         *self
             .industrial_payroll
             .entry(center.to_owned())
             .or_default() += unpaid_payroll + supplier_wages;
-        *self.industrial_hours.entry(center.to_owned()).or_default() += plant_hours + supplier_hours;
+        *self.industrial_hours.entry(center.to_owned()).or_default() += (plant_hours - named_hours).max(0.) + supplier_hours;
         let outputs = self
             .industrial_output_milli
             .entry(center.to_owned())
@@ -1009,6 +1062,19 @@ impl MacroEconomy {
 mod tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn closing_watch_replaces_only_actual_unskilled_hours() {
+        // Two ordinary posts and one skilled, two successive eight-hour lots.
+        let (slots,ordinary,weight) = closing_watch(2,1,3,2,8,48.,4);
+        assert_eq!((slots,ordinary,weight),(2,32.,4.));
+        assert_eq!(48 - slots * 4,40);
+        // Double extraction time leaves the batch payroll unchanged.
+        assert_eq!(closing_watch(2,1,3,2,8,96.,4),(2,64.,2.));
+        assert_eq!(closing_watch(2,1,3,1,8,9.,4),(1,6.,4.*24./9.));
+        assert_eq!(closing_watch(0,1,3,1,8,24.,4).0,0);
+        assert_eq!(closing_watch(2,1,3,0,8,0.,4).0,0);
+    }
 
     impl MacroEconomy {
         pub(crate) fn settled_good_milli(&self, good: &str) -> (i64, i64) {

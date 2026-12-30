@@ -538,7 +538,7 @@ impl InitialWorld {
             let shifts = hours.entry(order.shop.as_str().to_owned()).or_insert_with(|| {
                 let firm = self.organization(order.shop.as_str()).and_then(|org| org.firm.as_deref()).expect("registered merchant");
                 let mut shifts: Vec<_> = self.wages.completed_firm_work(firm, day).into_iter().filter_map(|work| {
-                    let start = self.work.booking(work.worker)?;
+                    let start = self.work.contract_booking(work.worker)?;
                     Some((start, start + work.hours * 60))
                 }).collect();
                 shifts.sort_by_key(|&(_, end)| end);

@@ -307,6 +307,25 @@ impl Sheet {
             Decision::CancelDock(day) => {
                 self.text(format!("撤回 {} 23:00 的卸货班报名。", date(*day - 1)));
             }
+            Decision::ApplyFactory(site, operator, start) => {
+                let Some((_, _, name, _, _, None)) = w.local_factory_shifts().into_iter()
+                    .find(|r| r.0 == *site && r.1 == *operator && r.3 == *start) else {
+                    self.note("招工条件已变，请返回重选。");
+                    return;
+                };
+                self.fact("工厂", name);
+                if let Ok(key) = OrgId::new(operator) { self.fact("雇主", w.council_name(&key)); }
+                self.text(format!("{} {} 时至午夜。报名占用当日工作安排，开班前可撤回。须留在本区，落选或停工无工资。",
+                    date(*start/1440), *start%1440/60));
+                self.note(w.factory_pay_reference(site, operator));
+            }
+            Decision::CancelFactory(_, start) => {
+                self.text(format!("撤回 {} {} 时的工厂报名，本班不再计薪。", date(*start/1440), *start%1440/60));
+            }
+            Decision::LeaveFactory(operator) => {
+                if let Ok(key) = OrgId::new(operator) { self.fact("离开雇主", w.council_name(&key)); }
+                self.text("立即终止工厂职工资格。若无其他成员身份，原派系支持、成员资格及相关授权一并失效。已挣工资与未清债权保留。");
+            }
             Decision::Chair(i) => self.text(format!("按当前成员支持和任内实绩申请领导{}。",w.faction_name(id,*i))),
             Decision::Office(cmd) => {
                 self.fact("职务命令",cmd.label());

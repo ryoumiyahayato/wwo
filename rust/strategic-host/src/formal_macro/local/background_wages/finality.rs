@@ -17,7 +17,7 @@ impl Opening {
     }
 }
 
-fn position(rows: &[Accrual], slot: usize) -> Option<usize> {
+pub(super) fn position(rows: &[Accrual], slot: usize) -> Option<usize> {
     if rows.get(slot).is_some_and(|r| r.slot.unwrap_or(slot) == slot) { return Some(slot); }
     // All sparse siblings have a slot. Dense legacy vectors use the fast path.
     rows.binary_search_by_key(&slot, |r| r.slot.unwrap_or(usize::MAX)).ok()
@@ -104,6 +104,7 @@ impl BackgroundWages {
             if rows.is_empty() { emptied.push(when); }
         }
         for when in emptied { self.accruals.remove(&when); }
+        self.compact_named(cutoff);
         self.private_payments.retain(|_,p| p.minute > cutoff);
         self.opening.through=Some(cutoff);
         Ok(())

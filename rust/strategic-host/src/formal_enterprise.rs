@@ -7,6 +7,32 @@ mod industry;
 mod ventures;
 pub use ventures::{Workshop, EnterpriseEquity};
 pub use industry::IndustrialPlant;
+#[derive(Clone, Debug)]
+pub(crate) struct IndustryApplicant {
+    pub person: String,
+    pub pool: String,
+    pub operator: String,
+    pub district: crate::administrative::AdminId,
+    pub start_minute: i64,
+    pub end_minute: i64,
+    pub rank: u32,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct IndustryReceipt {
+    pub center: String,
+    pub person: String,
+    pub site: String,
+    pub start_minute: i64,
+    pub end_minute: i64,
+    pub actual_minutes: i64,
+}
+
+pub(crate) struct IndustryRoster<'a> {
+    pub candidates: Vec<IndustryApplicant>,
+    pub receipts: &'a mut Vec<IndustryReceipt>,
+    pub hours: i64,
+}
 pub(crate) use industry::Line;
 pub(crate) use material::MaterialOrder;
 

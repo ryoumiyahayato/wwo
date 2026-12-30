@@ -34,10 +34,11 @@ impl Sheet {
     pub(super) fn populate(&mut self, w: &InitialWorld, id: &OrgId, row: &Org, page: Page) {
         let access = w.council_access(id);
         let minimum = match &page {
-            Page::Main(Tab::Summary | Tab::Charter) => 1,
+            Page::Main(Tab::Summary | Tab::Charter) | Page::FactoryWork => 1,
             Page::Main(Tab::Factions | Tab::Hierarchy | Tab::Assets) => 50,
             Page::Main(Tab::Motions) | Page::Motion(_) | Page::Weights(_) | Page::Item(_) | Page::Projects(_) => 75,
-            Page::Confirm(Decision::Partnership(_) | Decision::ApplyDock(..) | Decision::CancelDock(_)) => 1,
+            Page::Confirm(Decision::Partnership(_) | Decision::ApplyDock(..) | Decision::CancelDock(_)
+                | Decision::ApplyFactory(..) | Decision::CancelFactory(..) | Decision::LeaveFactory(_)) => 1,
             _ => 75,
         };
         let capital = access < 75 && w.has_capital_mandate(id);
@@ -69,6 +70,7 @@ impl Sheet {
             Page::Weights(p) => self.weights(w, id, p),
             Page::Item(key) => self.item(w, id, key),
             Page::Journal => self.journal(w, id),
+            Page::FactoryWork => self.factory_work(w),
             Page::Motion(n) => self.motion(w, id, n),
             Page::Issue(m) => self.issue(w, id, row, m),
             Page::Talk(offer) => self.offer(w, id, row, offer),
@@ -87,6 +89,45 @@ impl Sheet {
             Page::CharterList => self.amend(w, id),
             Page::OfficeList => self.offices(w, id),
             Page::Constitution => self.constitution(w, id),
+        }
+    }
+
+    fn factory_work(&mut self, w: &InitialWorld) {
+        let now = w.clock().snapshot().total_minutes;
+        if let Some((operator, until)) = w.my_factory_employer() {
+            if let Ok(id) = OrgId::new(operator) {
+                self.button(format!("在职 · {} · 查看雇主", w.council_name(&id)), Choice::Visit(id));
+            }
+            self.note(format!("在职至 {} 零时，续班按实做延长。", date(until/1440)));
+            if w.my_factory_booking().is_none() {
+                self.confirm("离职并保留未结工资", Decision::LeaveFactory(operator.into()));
+            }
+        }
+        if let Some((site, plant, operator, start)) = w.my_factory_booking() {
+            let name = OrgId::new(operator).ok().map(|id| w.council_name(&id)).unwrap_or_default();
+            self.section(format!("{plant} · {name} · {} 时至午夜", start%1440/60));
+            if start > now { self.confirm("撤回工厂报名", Decision::CancelFactory(site.into(),start)); }
+            else { self.note("已开班，午夜按实际生产结算。"); }
+        }
+        let history = w.factory_pay_history();
+        if !history.is_empty() {
+            self.section("本人出勤与工资");
+            for line in history { self.text(line); }
+        }
+        if w.my_factory_booking().is_some() { return; }
+        self.section("本区工厂普通班");
+        self.note("报名占用当日工作安排，须留在本区，开班前可撤回。落选、停工无工资。实做后在职三日，可支持派系。工资随原班结算，未付部分保留。");
+        let shifts = w.local_factory_shifts();
+        if shifts.is_empty() { self.note("本区暂无开放的普通工位。"); }
+        for (site, operator, name, start, posts, reason) in shifts {
+            let org = OrgId::new(&operator).ok().map(|id| w.council_name(&id)).unwrap_or_default();
+            self.text(format!("{name} · 雇主 {org} · 最多 {posts} 席"));
+            if let Some(reason) = reason { self.note(reason); }
+            else {
+                self.note(w.factory_pay_reference(&site, &operator));
+                self.confirm(format!("报名 · {} 时起 · {} 小时", start%1440/60, 24-start%1440/60),
+                    Decision::ApplyFactory(site, operator, start));
+            }
         }
     }
 
@@ -114,6 +155,7 @@ impl Sheet {
         } else {
             self.note("当前为公开阅览。任职、入会和出资条件由组织分别确定。");
         }
+        self.button("本区工厂上工与本人薪资", Choice::Detail(Page::FactoryWork));
         if let Some(offer) = w.dock_work_offer(raw) {
             self.section("到站卸货班");
             self.fact("上工", format!("{} 23:00 至午夜", date(offer.day - 1)));

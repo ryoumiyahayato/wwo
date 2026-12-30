@@ -14,9 +14,11 @@ mod living;
 mod farming;
 mod seasonal;
 mod background_wages;
+pub(crate) use background_wages::{FactoryWorkerPay,IndustryAttendance,IndustryWorker};
 use background_wages::{BackgroundWages, Shift as BackgroundShift, Source as WorkSource, Window as WageWindow, WorkKind};
 
 type BackgroundShifts = BTreeMap<WorkSource, BackgroundShift>;
+pub(crate) type FactoryPayroll=BTreeMap<String,([i128;5],BTreeMap<String,i128>)>;
 
 fn operating_income(name: &str) -> WorkSource {
     WorkSource { kind: WorkKind::OperatingIncome, operation: name.into() }
@@ -380,7 +382,7 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
-    pub(crate) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> BTreeMap<String,[i128;5]> {
+    pub(crate) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> FactoryPayroll {
         self.background_wages.factory_payroll_since(since, starts)
     }
     pub(crate) fn paid_class_work_since(&self, since: i64) -> [i128; 5] {
@@ -1071,8 +1073,10 @@ impl MacroEconomy {
             return Err(invalid("saved market catchments differ"));
         }
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
+        let mut factory_workers=BTreeSet::new();
         for (id, node) in &mut local {
             node.background_wages.restore(ledger, id, minute)?;
+            node.background_wages.index_workers(&mut factory_workers)?;
             let as_of = minute / MINUTES_PER_DAY;
             for (district, field) in &node.farm_fields {
                 if !crate::administrative::registered_district_ids()?.contains(district) || !field.valid(as_of) {
@@ -1266,7 +1270,8 @@ impl MacroEconomy {
                 if ledger.has_payment(&row.reference, &Ledger::market_account_id(market), &row.account,
                     row.surplus, "goods", &row.site) {
                     if row.premium > 0 {
-                        ledger.pay_private_income(&row.account, &center, &row.site, minute, row.premium, "wage")?;
+                        let split=node.background_wages.private_split(minute,&row.site,row.premium,false);
+                        ledger.pay_hiring_premium(&row.account,&center,&row.site,minute,row.premium,&split)?;
                         node.background_wages.accept_private_payment(ledger, &center, minute, &row.account, &row.site, row.premium)?;
                     }
                 } else {
@@ -1313,8 +1318,10 @@ impl MacroEconomy {
                     }
                 }
             }
-            let posted = ledger.settle_producer_income(
-                &center, &self.markets[&node.unit].id, minute, budget, classes, &bills)?;
+            let posted = ledger.settle_producer_workers(
+                &center, &self.markets[&node.unit].id, minute, budget, classes, &bills,
+                |p|node.background_wages.preview_split(p),
+                |row|node.background_wages.private_split(minute,&row.site,row.premium,false))?;
             for (site, n) in allocated {
                 if n == 0 { continue; }
                 let bill = node.factory_payables.get_mut(&site).expect("allocated supplier");
@@ -1323,7 +1330,14 @@ impl MacroEconomy {
                 if bill.remaining == 0 { node.factory_payables.remove(&site); }
             }
             node.background_wages.accrue(minute, operating_income("weekly_residual"), 0., reserve_draw)?;
-            node.background_wages.accept_posted(ledger, &center, minute, WageWindow::Producer, posted)?;
+            let named=node.background_wages.accept_posted(ledger, &center, minute, WageWindow::Producer, posted)?;
+            // Checkout later retires the cohort's own receipts. The part sent
+            // directly to workers has already cleared the same class debt.
+            if let Some(accounts)=&mut node.class_accounts {
+                for (a,n) in accounts.iter_mut().zip(named) {
+                    if n>0 {a.unpaid_income=Some((a.unpaid_income.unwrap_or(a.income)-n as f64).max(0.));}
+                }
+            }
             for row in bills.iter().filter(|row| row.premium > 0) {
                 node.background_wages.accept_private_payment(ledger, &center, minute, &row.account, &row.site, row.premium)?;
             }
@@ -2678,15 +2692,16 @@ impl LocalMarket {
         let accounts = self.class_accounts.as_mut().unwrap();
         if accounts.iter().all(|a| a.spending == 0.) { return Ok(()); }
         let due = accounts.map(|a| a.unpaid_income.unwrap_or_default().floor().min(MAX_AMOUNT as f64) as i64);
-        let paid = ledger.settle_retail_income(center, market, minute, due)?;
-        self.background_wages.accept_posted(ledger, center, minute, WageWindow::Retail, paid)?;
-        for (account, credit) in accounts.iter_mut().zip(paid) {
+        let paid = ledger.settle_retail_workers(center,market,minute,due,|p|self.background_wages.preview_split(p))?;
+        let named=self.background_wages.accept_posted(ledger, center, minute, WageWindow::Retail, paid)?;
+        for ((account, gross),person) in accounts.iter_mut().zip(paid).zip(named) {
+            if gross>0 {*account.unpaid_income.as_mut().unwrap()-=gross as f64;}
+            let credit=gross-person;
             if credit == 0 { continue; }
             account.cash += credit as f64;
             account.closing_income = Some(credit);
             account.income += credit as f64;
             self.income += credit as f64;
-            *account.unpaid_income.as_mut().unwrap() -= credit as f64;
         }
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
         Ok(())

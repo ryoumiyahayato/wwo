@@ -544,6 +544,7 @@ impl InitialWorld {
                 }
                 phase!("file_world_events", self.file_world_event_close(minute));
                 phase!("deliver_telegraph", self.deliver_telegraph(minute));
+                self.factory_roll_close(minute);
                 self.pending_day_start = None;
                 if let Some(start) = close {
                     crate::runtime_perf::stage(minute - 15, "settle_day", start.elapsed());
@@ -684,7 +685,8 @@ impl InitialWorld {
                 0
             } else {
                 let work_minutes = work.get(person).and_then(|_| self.work.contract(&self.work_opening, person))
-                    .map_or_else(|| if self.work.dock.contains_key(person) { super::MINUTES_PER_HOUR } else { 0 },
+                    .map_or_else(|| if self.work.dock.contains_key(person) { super::MINUTES_PER_HOUR }
+                        else { self.work.industrial.get(person).map_or(0, |b| b.end-b.start) },
                         |job| job.hours * super::MINUTES_PER_HOUR);
                 let lesson_minutes = if person == &self.player && lesson.is_some() {
                     self.activities.lesson_hours * super::MINUTES_PER_HOUR
@@ -742,7 +744,14 @@ impl InitialWorld {
         self.observe_replacement_costs();
         mark("observe_replacement_costs");
         checkpoint()?;
+        self.work.industrial.retain(|who,_| character.work_eligible.contains(who));
         phase!("settle_factory_shifts", self.settle_factory_shifts(boundary, &mut local))?;
+        let mut player_worked = player_worked;
+        for (person, b) in &self.work.factory_staff {
+            if b.end != minute { continue; }
+            character.completed_factory_work(&self.player, person, &b.site).map_err(io::Error::other)?;
+            player_worked |= person == &self.player;
+        }
         mark("service_factory_assets");
         checkpoint()?;
         let arsenal_offers=self.arsenal_shift_offers();

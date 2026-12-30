@@ -716,6 +716,7 @@ impl WorldBootstrap {
         world.restore_district_policy()?;
         world.validate_organization_activity()?;
         world.validate_dock_work()?;
+        world.validate_factory_work()?;
         world.validate_public_meals(day)?;
         world.validate_enterprise_construction()?;
         world.validate_military_reserves()?;

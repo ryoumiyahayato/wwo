@@ -885,6 +885,26 @@ impl ResourceDay {
         (output, hours)
     }
 
+    // A named worker replaces time on this exact draw. Neither the deposit
+    // nor the land, lift supplies or total measured work can be reclaimed.
+    pub(crate) fn extract_staffed_shift(&mut self, good: usize, requested: f64,
+        rate: f64, district: AdminId, budget: f64, pumped: bool, named_hours: f64,
+    ) -> (f64, f64) {
+        if named_hours <= 0. {
+            return self.extract_shift(good, requested, rate, Some(district), budget, pumped);
+        }
+        let slot = self.slots.districts.iter().position(|s| s.id == district);
+        let before = slot.map(|i| self.district_hours[i].unwrap_or(self.unlocated_hours));
+        let (taken, worked) = self.extract_shift(good, requested, rate, Some(district), budget, pumped);
+        if let (Some(i), Some(before)) = (slot, before) {
+            if taken > 0. && !self.last_draw.is_empty() && self.last_draw.iter().all(|(id, _)| *id == district) {
+                let remaining = self.district_hours[i].as_mut().unwrap_or(&mut self.unlocated_hours);
+                *remaining += named_hours.min(worked).min((before - *remaining).max(0.));
+            }
+        }
+        (taken, worked)
+    }
+
     pub(crate) fn extract_equipped(
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
         district: Option<AdminId>, budget: f64, supplies: [f64; 2],

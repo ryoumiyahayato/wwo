@@ -6,6 +6,43 @@ use std::{collections::BTreeMap, io};
 
 const LEVY_HOLD: &str = "domestic-tax-hold:";
 
+/// Parts of an already funded payment, never an additional withdrawal.
+#[derive(Default)]
+pub(crate) struct WorkerSplit {
+    pub(crate) deducted: [i64; 5],
+    pub(crate) recipients: BTreeMap<String, i64>,
+}
+
+impl WorkerSplit {
+    fn prepare(&self, ledger:&Ledger, id:&str, gross:[i64;5]) -> io::Result<([i64;5],Vec<String>)> {
+        let mut net=gross;
+        let mut balance=0_i128;
+        for (n,part) in net.iter_mut().zip(self.deducted) {
+            if !(0..=*n).contains(&part) {return Err(invalid("factory wage exceeds funded class payment"));}
+            *n-=part;
+            balance+=i128::from(part);
+        }
+        let mut ids=Vec::new();
+        for (account,&paid) in &self.recipients {
+            if paid<=0 || !ledger.accounts.get(account).is_some_and(|a|
+                a.role==super::PERSONAL_ROLE && a.denomination==CURRENCY) {
+                return Err(invalid("invalid factory wage beneficiary"));
+            }
+            balance-=i128::from(paid);
+            ids.push(format!("{id}:worker:{account}"));
+        }
+        if balance!=0 {return Err(invalid("factory wage split does not balance"));}
+        Ok((net,ids))
+    }
+
+    fn append<'a>(&'a self, ids:&'a [String], legs:&mut Vec<PaymentLeg<'a>>,
+        from:&'a str, kind:&'a str, reference:&'a str) {
+        for ((account,&amount),id) in self.recipients.iter().zip(ids) {
+            legs.push(PaymentLeg {id,from,to:account,amount,kind,reference});
+        }
+    }
+}
+
 fn tax_hold(center: &str) -> String { format!("{LEVY_HOLD}{center}") }
 
 // Native snapshots pass through serde_json::Value. Keep wide cumulative
@@ -158,17 +195,40 @@ impl Ledger {
     /// physical inputs' sale and the workers their wages. No output is paid for here.
     pub(crate) fn fund_factory_shift(&mut self, payer: &str, firm: &str, site: &str,
         center: &str, minute: i64, materials: i64, wages: i64) -> io::Result<()> {
+        self.fund_factory_workers(payer,firm,site,center,minute,materials,wages,&WorkerSplit::default())
+    }
+
+    pub(crate) fn fund_factory_workers(&mut self, payer: &str, firm: &str, site: &str,
+        center: &str, minute: i64, materials: i64, wages: i64, split:&WorkerSplit) -> io::Result<()> {
         let bill = materials.checked_add(wages).filter(|&v| v <= self.operating_cash(payer,firm))
             .ok_or_else(|| invalid("factory operating cash is unavailable"))?;
         if materials < 0 || wages <= 0 || bill <= 0 { return Err(invalid("invalid private shift invoice")); }
         let workers = format!("account:cohort:producers:{center}:0");
         let input_id = format!("factory-spot-inputs:{site}:{minute}");
         let wage_id = format!("private-wage:{site}:{minute}");
-        let legs = [PaymentLeg { id: &input_id, from: payer, to: SOURCE, amount: materials,
-                kind: "goods", reference: center },
-            PaymentLeg { id: &wage_id, from: payer, to: &workers, amount: wages, kind: "wage", reference: site }];
-        self.batch_payment(&format!("factory-own:{site}:{minute}"),
-            &legs[usize::from(materials == 0)..], minute, &BTreeMap::new())
+        let (net,ids)=split.prepare(self,&wage_id,[wages,0,0,0,0])?;
+        let mut legs=Vec::new();
+        if materials>0 {legs.push(PaymentLeg {id:&input_id,from:payer,to:SOURCE,amount:materials,kind:"goods",reference:center});}
+        if net[0]>0 {legs.push(PaymentLeg {id:&wage_id,from:payer,to:&workers,amount:net[0],kind:"wage",reference:site});}
+        split.append(&ids,&mut legs,payer,"wage",site);
+        self.batch_payment(&format!("factory-own:{site}:{minute}"),&legs,minute,&BTreeMap::new())
+    }
+
+    pub(crate) fn pay_hiring_premium(&mut self, payer:&str, center:&str, site:&str,
+        minute:i64, amount:i64, split:&WorkerSplit)->io::Result<()> {
+        if split.recipients.is_empty() && split.deducted==[0;5] {
+            return self.pay_private_income(payer,center,site,minute,amount,"wage");
+        }
+        if !self.accounts.get(payer).is_some_and(|a|a.firm_role() && a.denomination==CURRENCY) {
+            return Err(invalid("missing private operating account"));
+        }
+        let wage_id=format!("private-wage:{site}:{minute}");
+        let (net,ids)=split.prepare(self,&wage_id,[amount,0,0,0,0])?;
+        let workers=self.opening_class_account(center,0)?;
+        let mut legs=Vec::new();
+        if net[0]>0 {legs.push(PaymentLeg {id:&wage_id,from:payer,to:&workers,amount:net[0],kind:"wage",reference:site});}
+        split.append(&ids,&mut legs,payer,"wage",site);
+        self.batch_payment(&format!("factory-premium:{site}:{minute}"),&legs,minute,&BTreeMap::new())
     }
 
     /// Lifetime posted turnover for this physical center. The finance book
@@ -427,6 +487,15 @@ impl Ledger {
         &mut self, center: &str, market: &str, minute: i64, budget: i64,
         claims: [i64; 5], invoices: &[PlantInvoice],
     ) -> io::Result<[i64; 5]> {
+        self.settle_producer_workers(center,market,minute,budget,claims,invoices,
+            |_|Ok(WorkerSplit::default()),|_|WorkerSplit::default())
+    }
+
+    pub(crate) fn settle_producer_workers(
+        &mut self, center:&str, market:&str, minute:i64, budget:i64, claims:[i64;5],
+        invoices:&[PlantInvoice], split:impl FnOnce([i64;5])->io::Result<WorkerSplit>,
+        premium:impl Fn(&PlantInvoice)->WorkerSplit,
+    )->io::Result<[i64;5]> {
         let batch = format!("producer-payout:{center}:{minute}");
         if self.has_payment_batch(&batch) { return Err(invalid("producer income already settled")); }
         let mut business = 0;
@@ -451,12 +520,12 @@ impl Ledger {
         let mut shares = apportion(payout, claims.into_iter().chain([business]));
         let earnings = std::array::from_fn::<_, 5, _>(|_| shares.next().unwrap());
         let working_cash = shares.next().unwrap();
-        self.post_producer_payout(&batch, center, market, minute, earnings, working_cash)?;
+        self.post_producer_payout(&batch, center, market, minute, earnings, working_cash,&split(earnings)?)?;
         let funding = apportion(working_cash, invoices.iter().map(|row| row.surplus));
         for (invoice, funded) in invoices.iter().zip(funding) {
             invoice.pay(self, market, minute, funded)?;
             if invoice.premium > 0 {
-                self.pay_private_income(&invoice.account, center, &invoice.site, minute, invoice.premium, "wage")?;
+                self.pay_hiring_premium(&invoice.account,center,&invoice.site,minute,invoice.premium,&premium(invoice))?;
             }
         }
         Ok(earnings)
@@ -466,6 +535,11 @@ impl Ledger {
     /// net of any seller overdraft, can service earned but unpaid income.
     pub(crate) fn settle_retail_income(&mut self, center: &str, market: &str, minute: i64,
         claims: [i64; 5]) -> io::Result<[i64; 5]> {
+        self.settle_retail_workers(center,market,minute,claims,|_|Ok(WorkerSplit::default()))
+    }
+
+    pub(crate) fn settle_retail_workers(&mut self, center:&str, market:&str, minute:i64,
+        claims:[i64;5],split:impl FnOnce([i64;5])->io::Result<WorkerSplit>)->io::Result<[i64;5]> {
         let Some(sale) = self.payment(&format!("producer-receipts:retail:{center}:{minute}"))
             else { return Ok([0; 5]); };
         let batch = format!("retail-income:{center}:{minute}");
@@ -476,7 +550,7 @@ impl Ledger {
         let amount = net.clamp(0, i128::from(sale.amount.min(claims.iter().sum()))) as i64;
         let mut shares = apportion(amount, claims.into_iter());
         let earnings = std::array::from_fn(|_| shares.next().unwrap());
-        self.post_producer_payout(&batch, center, market, minute, earnings, 0)?;
+        self.post_producer_payout(&batch, center, market, minute, earnings, 0,&split(earnings)?)?;
         Ok(earnings)
     }
 
@@ -494,13 +568,14 @@ impl Ledger {
         let batch = format!("wholesale-funding:{center}:{minute}");
         if self.has_payment_batch(&batch) { return Err(invalid("wholesale already funded")); }
         if free > 0 {
-            self.post_producer_payout(&batch, center, market, minute, [0; 5], free)?;
+            self.post_producer_payout(&batch, center, market, minute, [0; 5], free,&WorkerSplit::default())?;
         }
         Ok(free)
     }
 
     fn post_producer_payout(&mut self, batch: &str, center: &str, market: &str, minute: i64,
-        earnings: [i64; 5], working_cash: i64) -> io::Result<()> {
+        earnings: [i64; 5], working_cash: i64, split:&WorkerSplit) -> io::Result<()> {
+        let (earnings,worker_ids)=split.prepare(self,batch,earnings)?;
         let indices = [0, 1, 2, 3, 4];
         let owners = indices.map(|c| households::owner(center, c));
         let accounts = owners.each_ref().map(|owner| format!("account:{owner}"));
@@ -525,6 +600,7 @@ impl Ledger {
                     kind: "producer_receipts", reference: center });
             }
         }
+        split.append(&worker_ids,&mut legs,SOURCE,"producer_receipts",center);
         if working_cash > 0 {
             legs.push(PaymentLeg { id: &industry_id, from: SOURCE, to: &market_account, amount: working_cash,
                 kind: "producer_receipts", reference: center });

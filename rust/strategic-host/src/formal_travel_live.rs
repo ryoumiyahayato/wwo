@@ -85,7 +85,7 @@ impl InitialWorld {
     fn passenger_origin(&self, person: &str) -> io::Result<&str> {
         if person == self.player { self.check_leisure()?; }
         if self.character_action_busy(person) || self.service.named_target(person).is_some()
-            || self.work.dock.contains_key(person)
+            || self.work.dock.contains_key(person) || self.work.industrial.contains_key(person)
             || self.work.booking(person).zip(self.work.contract(&self.work_opening, person))
                 .is_some_and(|(start, job)| self.clock.snapshot().total_minutes < start + job.hours * MINUTES_PER_HOUR)
         {
@@ -300,6 +300,7 @@ impl InitialWorld {
 
     pub fn set_commute(&mut self, enabled: bool) -> io::Result<()> {
         if !enabled { self.travel.commute = None; return Ok(()); }
+        if self.work.industrial.contains_key(&self.player) { return Err(invalid("已登记工厂班次，不能安排通勤。")); }
         if self.work.dock.contains_key(&self.player) { return Err(invalid("已报名本站卸货，不能安排通勤。")); }
         if !self.player_alive() || self.passenger_in_transit() {
             return Err(invalid("请在车站或城市停留后再设置通勤。"));
@@ -323,7 +324,7 @@ impl InitialWorld {
 
     pub(super) fn check_leisure(&self) -> io::Result<()> {
         let now = self.clock.snapshot().total_minutes;
-        let working = self.work.dock.contains_key(&self.player) || self.work.booking(&self.player).zip(self.employment())
+        let working = self.work.industrial.contains_key(&self.player) || self.work.dock.contains_key(&self.player) || self.work.booking(&self.player).zip(self.employment())
             .is_some_and(|(start, (job, _, _))| now < start + job.hours * MINUTES_PER_HOUR);
         if self.character_action_busy(&self.player) || !self.player_alive() || self.player_service().is_some() || self.passenger_in_transit() || working || self.player_day.booking.is_some() {
             return Err(invalid("人物在途中、工作中，或已有个人时间安排。"));

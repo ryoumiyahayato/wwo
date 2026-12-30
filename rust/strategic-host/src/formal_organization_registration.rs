@@ -955,6 +955,7 @@ impl InitialWorld {
             }
             return Some(OrganizationRole::Employee);
         }
+        if self.factory_employee(&org.id, person) { return Some(OrganizationRole::Employee); }
         self.organization_members.volunteers.get(&org.id)?.contains(person).then_some(OrganizationRole::Member)
     }
 

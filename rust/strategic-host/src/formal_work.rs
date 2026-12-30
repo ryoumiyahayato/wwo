@@ -61,9 +61,27 @@ struct Notice { actor: String, kind: String, candidate: String, delivery_day: i6
 #[derive(Clone, Deserialize)]
 struct LaborResponse { actor: String, arrears_days: i64 }
 
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FactoryBooking {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub center: Option<String>,
+    pub site: String,
+    pub operator: String,
+    pub start: i64,
+    pub end: i64,
+    pub rank: u32,
+}
+
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct WorkState {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) industrial: BTreeMap<String, FactoryBooking>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) factory_staff: BTreeMap<String, FactoryBooking>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) factory_history: BTreeMap<String, Vec<FactoryBooking>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) dock: BTreeMap<String, DockBooking>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -313,7 +331,7 @@ impl WorkState {
 
     pub(crate) fn appoint_manager(&mut self, opening: &WorkOpening, firm: &str, person: &str) -> io::Result<()> {
         let id = format!("manager:{firm}");
-        if opening.manager_job(&id).is_none() || self.has_contract(person) || self.merchant_manager(firm).is_some() {
+        if opening.manager_job(&id).is_none() || self.has_contract(person) || self.industrial.contains_key(person) || self.merchant_manager(firm).is_some() {
             return Err(invalid("经理岗位未登记或已有合同。"));
         }
         self.contracts.insert(person.into(), id);
@@ -321,7 +339,7 @@ impl WorkState {
     }
 
     pub(crate) fn booking(&self, actor: &str) -> Option<i64> {
-        self.contract_booking(actor).or_else(|| self.dock.get(actor)
+        self.contract_booking(actor).or_else(|| self.industrial.get(actor).map(|b| b.start)).or_else(|| self.dock.get(actor)
             .map(|b| b.day.saturating_mul(MINUTES_PER_DAY).saturating_sub(MINUTES_PER_HOUR)))
     }
 
@@ -334,7 +352,7 @@ impl WorkState {
     pub(crate) fn apply(&mut self, opening: &WorkOpening, actor: &str, job_id: &str, current_place: Option<&str>, day: i64) -> io::Result<()> {
         let job = self.local_jobs(opening, actor, current_place, day).find(|job| job.id == job_id)
             .ok_or_else(|| invalid("该地点没有可以申请的这份工作。"))?;
-        if self.contracts.contains_key(actor) || self.vacancies(job) == 0 {
+        if self.industrial.contains_key(actor) || self.contracts.contains_key(actor) || self.vacancies(job) == 0 {
             return Err(invalid("已有劳动合同，或该岗位已满。"));
         }
         self.contracts.insert(actor.into(), job.id.clone());
@@ -432,6 +450,8 @@ impl WorkState {
     }
 
     pub(crate) fn remove_actor(&mut self, actor: &str) {
+        self.industrial.remove(actor);
+        self.factory_staff.remove(actor);
         self.dock.remove(actor);
         self.bookings.remove(actor);
         self.contracts.remove(actor);
@@ -440,6 +460,7 @@ impl WorkState {
     pub(crate) fn has_contract(&self, actor: &str) -> bool { self.contracts.contains_key(actor) }
 
     pub(crate) fn forget_actor(&mut self, actor: &str) {
+        self.factory_history.remove(actor);
         self.remove_actor(actor);
         self.local_notices.remove(actor);
         self.referrals.remove(actor);
@@ -561,6 +582,31 @@ mod tests {
         assert_eq!(work.contract(&opening, person).unwrap().id, next);
         assert_eq!(work.booking(person), Some(3 * MINUTES_PER_DAY));
         assert!(work.validate(&opening, clock, |_| Some(place), |_| true));
+    }
+
+    #[test]
+    fn industrial_booking_excludes_contract_and_keeps_earned_history_on_departure() {
+        let opening = WorkOpening::load(|unit, place| (unit == "country_fra").then(|| place.to_owned())).unwrap();
+        let person = "person:formal_generated_country_fra_0001";
+        let place = Some("place:paris");
+        let old = serde_json::to_value(WorkState::default()).unwrap();
+        for key in ["industrial", "factory_staff", "factory_history"] { assert!(old.get(key).is_none()); }
+        let mut work: WorkState = serde_json::from_value(old).unwrap();
+        work.apply(&opening, person, "job:opening_paris_workshop", place, 0).unwrap();
+        let mut b = FactoryBooking { site: "site:paris".into(), operator: "organization:paris".into(),
+            center: None, rank: 1, start: 16 * MINUTES_PER_HOUR, end: MINUTES_PER_DAY };
+        work.industrial.insert(person.into(), b.clone());
+        assert_eq!(work.booking(person), Some(b.start));
+        assert_eq!(work.contract_booking(person), None);
+        assert!(work.book(&opening, person, place, GameClock::default()).is_err());
+        assert_eq!(work.booked_workers().count(), 0);
+        work.industrial.remove(person);
+        b.center = Some("paris".into());
+        work.factory_staff.insert(person.into(), b.clone());
+        work.factory_history.insert(person.into(), vec![b]);
+        work.remove_actor(person);
+        assert!(!work.factory_staff.contains_key(person));
+        assert_eq!(work.factory_history[person].len(), 1);
     }
 
     #[test]

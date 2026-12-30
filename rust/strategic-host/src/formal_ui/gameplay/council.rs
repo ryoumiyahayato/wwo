@@ -45,6 +45,7 @@ enum Page {
     Talk(Negotiation),
     Agreements,
     Journal,
+    FactoryWork,
     CharterList,
     OfficeList,
     Constitution,
@@ -58,6 +59,9 @@ enum Decision {
     Partnership(i64),
     ApplyDock(i64, i64),
     CancelDock(i64),
+    ApplyFactory(String, String, i64),
+    CancelFactory(String, i64),
+    LeaveFactory(String),
     Chair(usize),
     Office(OfficeCommand),
     Credential(OrgId, bool),
@@ -386,8 +390,10 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
                     changed = true;
                 }
                 Choice::Commit(decision) => {
+                    let factory = matches!(&decision, Decision::ApplyFactory(..) | Decision::CancelFactory(..) | Decision::LeaveFactory(_));
                     let (tab, msg) = commit(w, &id, decision)?;
                     state.section(tab);
+                    if factory { state.trail.push((Page::FactoryWork, 0)); }
                     desk.message = msg;
                     changed = true;
                 }
@@ -414,6 +420,18 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         Decision::ApplyDock(day, wage) => {
             w.apply_dock_work(id.as_str(), day, wage)?;
             (Tab::Summary, "卸货班已报名。请在概况查录用和结薪记录。".into())
+        }
+        Decision::ApplyFactory(site, operator, start) => {
+            w.apply_factory_shift(&site, &operator, start)?;
+            (Tab::Summary, "工厂班次已登记，按实做结薪。".into())
+        }
+        Decision::CancelFactory(site, start) => {
+            w.cancel_factory_shift(&site, start)?;
+            (Tab::Summary, "工厂报名已撤回。".into())
+        }
+        Decision::LeaveFactory(operator) => {
+            w.resign_factory(&operator)?;
+            (Tab::Summary, "已离职，旧工资债权保留。".into())
         }
         Decision::CancelDock(day) => {
             w.cancel_dock_work(id.as_str(), day)?;

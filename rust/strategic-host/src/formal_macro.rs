@@ -37,6 +37,7 @@ mod crises;
 pub(crate) mod resources;
 pub(crate) use catalog::CatalogMigration;
 pub(crate) use local::{LocalMarket, LocalInputs, Productivity};
+pub(crate) use local::{FactoryWorkerPay,IndustryAttendance,IndustryWorker};
 pub(crate) fn staple_good(good: &str) -> bool { local::staple(good) }
 use crate::{
     formal_bootstrap::{columns, local_id},

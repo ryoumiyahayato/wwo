@@ -538,6 +538,11 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let mut arrival_gross = 0.;
     let mut transit_loss = BTreeMap::<String, f64>::new();
     let mut issued = 0usize;
+    let mut industrial_people=BTreeSet::new();
+    let mut industrial_sites=BTreeSet::new();
+    let mut industrial_due=BTreeMap::<String,i128>::new();
+    let (mut watches,mut worked,mut no_pay,mut missing)=(0u64,0u64,0u64,0u64);
+    let (mut same_day,mut later,mut accrued)=(0_i128,0_i128,0_i128);
     for day in 1..=duration {
         day_measurement::enable();
         let step = Instant::now();
@@ -552,6 +557,49 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         #[cfg(feature = "baseline-profile")]
         for (sum, us) in extra_us.iter_mut().zip(day_measurement::take_extra()) { *sum += us; }
         arrivals += w.macro_economy.last_arrivals().len();
+        // A site can close before roll call. The last attendance receipt
+        // still identifies that day's work. A former worker can also receive
+        // an arrears payment after leaving the seven-day history.
+        let boundary=w.clock.snapshot().total_minutes;
+        let mut booked=BTreeMap::new();
+        let staff=w.work.factory_staff.iter().chain(w.work.factory_history.iter()
+            .filter_map(|(who,rows)|rows.last().map(|b|(who,b))));
+        for (who,b) in staff {
+            if b.end!=boundary || b.center.is_none() || booked.contains_key(who.as_str()) {continue;}
+            let Some(pay)=b.center.as_ref().and_then(|c|w.macro_economy.local.get(c))
+                .and_then(|m|m.factory_worker_pay(who,&b.site,b.end)) else {missing+=1;continue};
+            industrial_people.insert(who.clone());
+            industrial_sites.insert(b.site.clone());
+            watches+=1;
+            worked+=u64::from(pay.hours);
+            let due=i128::from(pay.private_paid)+i128::from(pay.ordinary_due);
+            no_pay+=u64::from(due==0);
+            accrued+=due;
+            *industrial_due.entry(who.clone()).or_default()+=due;
+            booked.insert(who.as_str(),i128::from(pay.private_paid)+i128::from(pay.ordinary_paid));
+        }
+        industrial_due.retain(|who,debt| {
+            let received=w.ledger.personal_receipts(who).take_while(|r|r.minute==boundary)
+                .filter(|r|r.incoming && r.id.contains(":worker:account:personal:")
+                    && (r.kind=="wage" && r.id.starts_with("private-wage:")
+                        || r.kind=="producer_receipts" && (r.id.starts_with("producer-payout:")
+                            || r.id.starts_with("retail-income:"))))
+                .map(|r|i128::from(r.amount)).sum::<i128>();
+            let current=booked.get(who.as_str()).copied().unwrap_or(0);
+            if received<current || received>*debt {missing+=1;}
+            same_day+=current.min(received);
+            later+=(received-current).max(0);
+            *debt-=received;
+            *debt!=0
+        });
+        if day%28==0 || day==duration {
+            println!("day {day} industrial workers {} sites {} shifts {watches} hours {worked} accrued {accrued} paid on shift {same_day} older receipts {later} outstanding {} zero entitlement {no_pay} unmatched {missing}",
+                industrial_people.len(),industrial_sites.len(),industrial_due.values().sum::<i128>());
+            industrial_people.clear();
+            industrial_sites.clear();
+            (watches,worked,no_pay,missing)=(0,0,0,0);
+            (same_day,later,accrued)=(0,0,0);
+        }
         // Newest first. Include both boundaries and deduplicate midnight
         // postings by shipment ID. A same-day write-off may leave no open row.
         for owner in w.ledger.treasuries() {

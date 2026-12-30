@@ -12,6 +12,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 #[path = "formal_organization_activity/dock.rs"]
 mod dock;
+#[path = "formal_organization_activity/industrial.rs"]
+mod industrial;
 use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, io};
 
 #[derive(Default, Deserialize, Serialize)]

@@ -46,6 +46,9 @@ fn payment_batch_limit(id: &str, account_count: usize) -> usize {
     // The market's close has one debit source and one leg per distinct
     // treasury or military fund; its maximum is derived from actual accounts.
     else if id.starts_with("domestic-levy-close:") { account_count.saturating_sub(1) }
+    // One aggregate leg per receiving wallet, including individual workers.
+    else if ["producer-payout:","retail-income:","factory-own:","factory-premium:"]
+        .iter().any(|prefix| id.starts_with(*prefix)) { account_count.max(512) }
     else { 512 }
 }
 

@@ -100,6 +100,7 @@ impl InitialWorld {
     }
 
     fn dock_restriction(&self, person: &str, post: &Dock) -> Option<&'static str> {
+        if self.work.industrial.contains_key(person) { return Some("已登记工厂班次"); }
         if self.population.unit_for_person(person).is_none() || !self.eligible_for_civil_work(person)
             || !self.person_age_years(person).is_ok_and(|age| age >= 18)
             || self.ledger.default_account(person).is_none() { return Some("须为可从事民工的当地成年人"); }

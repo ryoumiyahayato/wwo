@@ -17,6 +17,42 @@ fn weekly_factory_split(book: &crate::formal_bootstrap::allocation::AllocationBo
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn industrial_shift_principal(&self, plant: &IndustrialPlant) -> Option<(String, String)> {
+        let id = plant.organization();
+        if self.finance.private_credit.sites.contains_key(&id) {
+            return self.industrial_principal(plant).map(|(operator, firm, _)| (operator, firm));
+        }
+        let firm = plant.firm();
+        if self.enterprises.construction.removed(&firm)
+            || self.ledger.default_account(&firm)?.account_id != plant.account() { return None; }
+        Some((id, firm))
+    }
+
+    // Only the closing watch can be reserved. Earlier relief watches stay
+    // with the ordinary workforce. Divide uneven shifts without rounding up.
+    pub(in crate::formal_bootstrap) fn industrial_watch(&self, plant: &IndustrialPlant) -> Option<(i64, usize)> {
+        let firm = plant.firm();
+        let line = self.enterprises.lines.get(&firm);
+        if line.is_some_and(|l| l.state.retrofit().is_some()) { return None; }
+        let plant = line.map_or(plant, |l| &l.plant);
+        let posts = plant.ordinary_posts();
+        if posts == 0 || self.enterprises.construction.removed(&firm) { return None; }
+        let (operator, payer) = self.industrial_shift_principal(plant)?;
+        let state = self.administration().get(plant.district_id)?;
+        if state.contested || self.enterprises.stopped.contains(&firm)
+            || self.player_directs(&operator) && self.enterprises.stopped.contains(&payer)
+            || self.org_registry.allocation.stopped(&operator, "production")
+            || self.union_shift(&operator).is_some_and(|s| s.striking > 0)
+            || self.dynamic_crises.industry_effects(self.clock.current_day() + 1).strikes(plant.district_id)
+        { return None; }
+        let act = state.controlling_government_org_id.as_ref()
+            .and_then(|id| self.enterprises.insurance.acts.get(id)).map(|r| r.act).unwrap_or_default();
+        let hours = plant.shift_hours() / act.watches(plant.shift_hours());
+        let capacity = self.enterprises.industry_restart_limits.get(&firm).copied()
+            .unwrap_or(plant.daily_capacity).min(plant.daily_capacity);
+        (capacity > 0 && hours > 0).then_some((hours, (posts * capacity) as usize))
+    }
+
     // Build employment supply once per shift. A residence contributes to
     // itself, its owning unit and its immediate statistical subtotal. Keep
     // the census order and round only after summing each hiring pool.
@@ -180,6 +216,9 @@ impl InitialWorld {
         // deductions, production records, hiring or new claims in this pass.
         let mut bids = Vec::new();
         let mut grants = BTreeMap::new();
+        let minute = boundary.snapshot().total_minutes;
+        let mut candidates = self.industrial_candidates(minute);
+        let mut receipts = Vec::<crate::formal_enterprise::IndustryReceipt>::new();
         for measuring in [true, false] {
         let mut hours: BTreeMap<_, _> = local
             .iter()
@@ -436,6 +475,22 @@ impl InitialWorld {
             if stopped { shift.batches = shift.batches.min(1); }
             let mut costs = Vec::new();
             let mut ready = false;
+            let first_receipt = receipts.len();
+            let roster = if measuring || candidates.is_empty() || stopped || crisis.strikes(plant.district_id)
+                || union_shift.is_some_and(|s| s.striking > 0) { None } else {
+                candidates.remove(&plant.site()).and_then(|mut people| {
+                    let hours = shift_hours / watches;
+                    let pool = &plant.labor_pool;
+                    people.retain(|p| p.operator == operator && p.district == plant.district_id
+                        && p.end_minute == minute && p.start_minute == minute - hours * 60
+                        && self.population.unit_for_person(&p.person) == Some(p.pool.as_str())
+                        && self.population.pool_in_scope(&p.pool, pool));
+                    // The candidate source is keyed by person, ordered by rank.
+                    debug_assert!(people.windows(2).all(|p| p[0].rank <= p[1].rank));
+                    (!people.is_empty() && plant.ordinary_posts() > 0 && hours > 0)
+                        .then_some(crate::formal_enterprise::IndustryRoster { candidates: people, receipts: &mut receipts, hours })
+                })
+            };
             let funding = if measuring { ShiftFunding::Measure(&mut costs, &mut ready) }
                 else { ShiftFunding::Granted(grants.get(&firm).copied().unwrap_or_default()) };
             let run = self.macro_economy.process_industrial_shift(
@@ -450,6 +505,7 @@ impl InitialWorld {
                 boundary.snapshot().total_minutes,
                 private.then(|| (invoices.entry(center.clone()).or_default(), base_bp, room.entry(center.clone()).or_default())),
                 funding,
+                roster,
             )?;
             if measuring {
                 if !costs.is_empty() {
@@ -518,14 +574,21 @@ impl InitialWorld {
                 }
                 self.enterprises.industry_daily_batches.insert(firm.clone(), completed);
                 self.enterprises.industry_staffed_positions.insert(firm.clone(), completed * crew);
+                let named = &receipts[first_receipt..];
+                let watch_minutes = (shift_hours / watches) * 60;
+                if named.iter().any(|r| r.end_minute != minute || r.start_minute != minute - watch_minutes
+                    || r.actual_minutes != watch_minutes) {
+                    return Err(crate::formal_save::invalid("工业完班工时与实际轮班不符"));
+                }
+                let named_hours = named.iter().map(|r| r.actual_minutes).sum::<i64>() as f64 / 60.;
                 let mut worked = completed as f64 * nominal_hours;
                 if let Some((good, units)) = primary {
-                    let (taken, cost) = inputs.resources.extract_shift(
+                    let (taken, cost) = inputs.resources.extract_staffed_shift(
                         good,
                         completed as f64 * units,
                         nominal_hours / units,
-                        Some(plant.district_id),
-                        *remaining, pumped,
+                        plant.district_id,
+                        *remaining, pumped, named_hours,
                     );
                     if inputs.resources.is_mineral(good) { worked = cost; }
                     if inputs.resources.is_mineral(good) && taken + 1e-8 < completed as f64 * units {
@@ -549,10 +612,12 @@ impl InitialWorld {
                     let f=self.enterprises.insurance.funds.entry(center.clone()).or_default().entry(g.into()).or_default();
                     f.injured=f.injured.checked_add(injured).ok_or_else(|| crate::formal_save::invalid("工伤登记数超限。"))?;
                 }
-                let assigned = completed * roster_crew;
+                // Named residents are excluded from both shift_labor and
+                // local_economic_inputs. Charge only the remaining positions.
+                let assigned = completed * roster_crew - named.len() as i64;
                 let classified = assigned.min(*adults);
                 let registered = (assigned - classified).min(documented);
-                *remaining -= worked;
+                *remaining -= worked - named_hours;
                 *adults -= classified;
                 *unclassified -= registered;
                 let recruited=assigned - classified - registered;
@@ -634,6 +699,7 @@ impl InitialWorld {
             payment.settle_under(&mut self.ledger, boundary.snapshot().total_minutes, rule, arrears)?;
         }
         self.macro_economy.price_workshop_shortages();
+        self.finish_industrial_attendance(minute, &receipts)?;
         crate::formal_bootstrap::step::mark("price_workshop_shortages");
         Ok(maintenance_grants)
     }
@@ -1041,9 +1107,12 @@ mod tests {
         w.ledger.transfer("fixture:acquisition-capital", &from, &account, 500_000, 0,
             "capital_equipment", &org).unwrap();
         w.enterprises.stopped.remove(&buyer.firm());
+        assert_eq!(w.industrial_shift_principal(&peer), Some((peer.organization(),peer.firm())));
         w.register_financed_plant(&peer.organization(), &peer);
         crate::formal_bootstrap::finance::credit_tests::legacy_administration(&mut w, &peer.organization());
+        assert!(w.industrial_shift_principal(&peer).is_none());
         w.acquire_insolvent_enterprise(&peer.organization(), &org).unwrap();
+        assert_eq!(w.industrial_shift_principal(&peer), Some((org.clone(),buyer.firm())));
         let roster = w.factory_roster();
         assert!(roster.contains(&(peer.firm(), org.clone(), buyer.firm())));
         let available = w.ledger.default_account(&buyer.firm()).unwrap().available;
