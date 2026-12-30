@@ -467,6 +467,82 @@ impl InitialWorld {
         self.settle_arbitrage_with(self.inbound_book())
     }
 
+    // A diverted standing order has lost its buyer's escrow. Only a signed
+    // autonomous instruction, still managed by the same shop, may forward
+    // that cargo. Never infer authority from a player leaving the office.
+    fn autonomous_standing_cargo(&self, lot: &FreightLot) -> bool {
+        let Some(terms) = &lot.arbitrage else { return false };
+        let Some(owner) = &terms.standing_owner else { return false };
+        let Some(route) = terms.standing_route.and_then(|n| self.freight.standing.get(&n)) else { return false };
+        if terms.origin.is_none() || route.merchant_misses.is_none() || route.manually_paused
+            || &route.owner != owner || route.latest_lot != Some(lot.id)
+            || self.work_opening.organization(lot.owner()) != Some(owner.as_str())
+            || self.player_directs(owner.as_str()) || self.org_can_manage_standing_route(owner.as_str(), &self.player)
+        { return false; }
+        self.organization(owner.as_str()).is_some_and(|org|
+            org.firm.as_deref() == Some(lot.owner()) && self.merchant_operator(org).is_some_and(|p|
+                p != self.player && (p == org.id || self.org_can_manage_standing_route(&org.id, p))))
+    }
+
+    fn resume_standing_cargo(&mut self, id: u64, policy: &TradePolicy) -> io::Result<bool> {
+        let lot = &self.freight.lots[&id];
+        let FreightState::Interrupted { place } = &lot.state else { return Ok(false) };
+        let first = &lot.dispatches[0];
+        let place = place.clone();
+        let to = first.to.clone();
+        let room = lot.freight_room();
+        if room == 0 || !lot.fills().is_empty() || lot.dispatches.iter().any(|leg| leg.to != to) {
+            return Ok(false);
+        }
+        let units = self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?;
+        let Ok(plan) = self.quote_remaining_freight(id, &place, &to, policy, units) else { return Ok(false) };
+        let lot = &self.freight.lots[&id];
+        let fare = plan.fare_centimes();
+        if fare <= 0 || fare > room || self.ledger.default_account(lot.owner()).is_none_or(|a| a.available < fare)
+            || self.uncooled_named_yield(lot, plan.arrival_minute()) == 0.
+            || plan.bunker_stops().any(|(port, call)| !super::marine_propulsion::pooled_quay_open(
+                &self.transport, &self.administrative_opening, &self.administrative_state, port, call))
+        { return Ok(false); }
+        match self.dispatch_authorized_lot(id, plan, &place, units) {
+            Ok(_) => Ok(true),
+            Err(e) if matches!(e.kind(), io::ErrorKind::InvalidInput | io::ErrorKind::InvalidData) => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn settle_diverted_cargo(&mut self, policy: &TradePolicy) -> io::Result<bool> {
+        let stranded = self.freight.lots.iter().filter_map(|(&id, lot)| {
+            if lot.quantity_milli <= 0 || !(matches!(lot.state, FreightState::Interrupted { .. })
+                || lot.dispatches.len() > 1 && matches!(lot.state, FreightState::Delivered { .. })) { return None; }
+            if lot.arbitrage.as_ref()?.standing_route.is_some() {
+                return (self.autonomous_standing_cargo(lot)
+                    && lot.dispatches.iter().all(|leg| leg.to == lot.dispatches[0].to)).then_some((id, true));
+            }
+            let org = self.organization(self.work_opening.organization(lot.owner())?)?;
+            (lot.dispatches.len() == 1 && !self.player_directs(&org.id)
+                && self.merchant_operator(org).is_some()).then_some((id, false))
+        }).collect::<Vec<_>>();
+        let mut resumed = false;
+        for (id, standing) in stranded {
+            self.retire_expired_quayside(id)?;
+            if self.freight.lots[&id].quantity_milli == 0 { continue; }
+            if standing && self.resume_standing_cargo(id, policy)? {
+                resumed = true;
+                continue;
+            }
+            // Local resale uses the real stop, current duties and cash. No
+            // second advance, destination voucher or arrival fare supplement.
+            let lot = &self.freight.lots[&id];
+            if let Ok((price, amount, quantity)) = self.lot_sale_quote(lot, policy) {
+                if standing && self.market_unit_at(lot.sale_place()?).is_none_or(|unit| self.spot_cash(unit) < amount) {
+                    continue;
+                }
+                self.settle_lot_sale(id, price, amount, quantity, 0)?;
+            }
+        }
+        Ok(resumed)
+    }
+
     pub(in crate::formal_bootstrap) fn settle_arbitrage_with(&mut self,
         mut book: crate::formal_bootstrap::bulk_trade::InboundBook) -> io::Result<()> {
         let policy = self.bilateral_trade_rules();
@@ -475,24 +551,7 @@ impl InitialWorld {
         for id in self.freight.awaiting_bid.clone() {
             self.try_arbitrage_sale(id, &policy)?;
         }
-        // The original buyer's reservation is already released on a
-        // diversion. Offer an autonomous spot lot only at the actual stop,
-        // with a fresh funded bid and no supplement for the unfinished leg.
-        let stranded=self.freight.lots.iter().filter_map(|(&id,lot)|{
-            if !matches!(lot.state,FreightState::Interrupted{..}) || lot.quantity_milli<=0
-                || lot.dispatches.len()!=1 || lot.arbitrage.as_ref()?.standing_route.is_some() {return None;}
-            let org=self.organization(self.work_opening.organization(lot.owner())?)?;
-            if self.player_directs(&org.id) || self.merchant_operator(org).is_none() {return None;}
-            Some(id)
-        }).collect::<Vec<_>>();
-        for id in stranded {
-            self.retire_expired_quayside(id)?;
-            let lot=&self.freight.lots[&id];
-            if lot.quantity_milli==0 {continue;}
-            if let Ok((price,amount,quantity))=self.lot_sale_quote(lot,&policy) {
-                self.settle_lot_sale(id,price,amount,quantity,0)?;
-            }
-        }
+        let resumed = self.settle_diverted_cargo(&policy)?;
         let merchants = self.freight_merchants();
         self.org_registry.allocation.review_pending_trade(self.clock.current_day());
         if merchants.is_empty() { return Ok(()); }
@@ -519,7 +578,7 @@ impl InitialWorld {
             let market = BackgroundPool { unit: unit.into(), stock: self.stock_center(unit, &station) };
             Some(Terminal { station, agent, import_credit_bp, market })
         }).collect::<Vec<_>>();
-        if self.macro_economy.stock_revision() != before_retry { book = self.inbound_book(); }
+        if resumed || self.macro_economy.stock_revision() != before_retry { book = self.inbound_book(); }
         // Protect the cash and slots of due fixed instructions in the spot
         // auction too. Player renewals still settle after the spot auction.
         let mut shared = Some(book);
@@ -2299,6 +2358,7 @@ mod tests {
         assert_eq!(standing.status, StandingRouteStatus::Dispatched);
         let lot_id = standing.latest_lot.unwrap();
         let lot = &w.freight.lots[&lot_id];
+        assert!(!w.autonomous_standing_cargo(lot), "a player's mandate stays manual");
         assert_eq!(lot.quantity_milli, preview.quantity_milli);
         assert!(matches!(&lot.state, FreightState::InTransit { destination, .. } if destination == TO));
         assert_eq!(w.macro_economy.local[&start].goods[GOOD].inventory, stock - 1.);
@@ -2439,6 +2499,81 @@ mod tests {
         check_succession(&b, fixture(&b), true);
     }
 
+    fn check_diverted_instruction(b: &WorldBootstrap, mut w: InitialWorld) {
+        let request = standing_request();
+        let route = w.register_route_instruction(SHOP, request.clone(), true).unwrap();
+        let (owner, mut order, _) = w.quote_org_standing_order(&request, &mut None).unwrap();
+        // Use the same published purchase, but reserve a departure one
+        // minute later so the whole unused fare remains at the platform.
+        let now = w.clock.snapshot().total_minutes;
+        let policy = w.bilateral_trade_rules();
+        let modes = policy.modes_for_good(&owner.station, TO, None, GOOD).unwrap();
+        let plan = w.transport.quote_service_from_origin(FROM, TO, FROM, modes,
+            order.plan.load_units(), now + 1, Traffic::PlayerFreight).unwrap();
+        order.plan = w.macro_economy.quote_pooled_sea(&w.transport, plan, Traffic::PlayerFreight, i64::MAX).unwrap();
+        order.terms.standing_route = Some(route);
+        order.terms.standing_owner = Some(w.freight.standing[&route].owner.clone());
+        order.terms.origin = Some(SpotOrigin::AutonomousCash);
+        let cash = w.ledger.cash_conservation();
+        let id = w.book_consignment(&owner, order).unwrap().unwrap();
+        let instruction = w.freight.standing.get_mut(&route).unwrap();
+        instruction.latest_lot = Some(id);
+        instruction.status = StandingRouteStatus::Dispatched;
+        let ticket = w.freight.lots[&id].dispatches[0].reservation_id;
+        w.transport.stop(ticket).unwrap();
+        w.settle_freight().unwrap();
+        assert!(matches!(w.freight.lots[&id].state, FreightState::Interrupted { .. }));
+        assert!(w.freight.lots[&id].arbitrage_hold().is_none());
+        assert_eq!(w.freight.lots[&id].freight_centimes, 0);
+        let stock = center(&w, FROM);
+        let inventory = w.macro_economy.local[&stock].goods[GOOD].inventory;
+        let before = w.ledger.snapshot();
+        w.freight.standing.get_mut(&route).unwrap().manually_paused = true;
+        assert!(!w.settle_diverted_cargo(&policy).unwrap());
+        w.freight.standing.get_mut(&route).unwrap().manually_paused = false;
+        assert_eq!(w.ledger.snapshot(), before);
+        // The alternate replay has no spendable freight budget. It can only
+        // sell against a genuine local cash bid at the actual stopping point.
+        {
+            let mut local = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+            let free = local.ledger.default_account(OWNER).unwrap().available;
+            local.ledger.reserve("test:standing-fare", &owner.party.account, free).unwrap();
+            let lot = &local.freight.lots[&id];
+            let stop = lot.sale_place().unwrap().to_owned();
+            let unit = local.market_unit_at(&stop).unwrap();
+            let bid = local.lot_sale_quote(lot, &policy).ok()
+                .filter(|(_, value, _)| *value <= local.spot_cash(unit));
+            assert!(!local.settle_diverted_cargo(&policy).unwrap());
+            let lot = &local.freight.lots[&id];
+            assert_eq!(lot.dispatches.len(), 1);
+            if let Some((_, amount, _)) = bid {
+                assert!(matches!(&lot.state, FreightState::Sold { destination, revenue_centimes, .. }
+                    if destination == &stop && *revenue_centimes == amount));
+                assert!(!local.freight.standing.contains_key(&route));
+            } else {
+                assert_eq!(lot.sale_place().unwrap(), stop.as_str());
+                assert_eq!(lot.quantity_milli, request.quantity_milli);
+            }
+            local.ledger.release("test:standing-fare", free).unwrap();
+            assert_eq!(local.ledger.cash_conservation(), cash);
+            local.validate_freight().unwrap();
+        }
+        w.clock.advance_minutes(1).unwrap();
+        w.advance_paid_transport(now + 1);
+        assert!(w.settle_diverted_cargo(&policy).unwrap());
+        let lot = &w.freight.lots[&id];
+        assert_eq!(lot.dispatches.len(), 2);
+        assert_ne!(ticket, lot.dispatches[1].reservation_id);
+        assert!(lot.freight_centimes <= lot.dispatches[0].refund_centimes);
+        assert_eq!(lot.quantity_milli, request.quantity_milli);
+        assert_eq!(w.macro_economy.local[&stock].goods[GOOD].inventory, inventory);
+        let after = w.ledger.snapshot();
+        assert!(!w.settle_diverted_cargo(&policy).unwrap());
+        assert_eq!(w.ledger.snapshot(), after);
+        assert_eq!(w.ledger.cash_conservation(), cash);
+        w.validate_freight().unwrap();
+    }
+
     fn check_succession(b: &WorldBootstrap, mut w: InitialWorld, partner: bool) {
         let id = w.market_org_id(SHOP).unwrap();
         let founder = w.organization(SHOP).unwrap().principal().unwrap().to_owned();
@@ -2452,6 +2587,9 @@ mod tests {
         let office = w.org_registry.office(&id).unwrap().clone();
         assert_eq!(w.work.merchant_manager(OWNER), None);
         let first_new = w.freight.next_id().unwrap();
+        if !partner {
+            check_diverted_instruction(b, b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap());
+        }
         w.settle_trade_arbitrage().unwrap();
         assert_eq!(w.org_registry.office(&id), Some(&office));
         let next = w.merchant_operator(w.organization(SHOP).unwrap()).unwrap();
