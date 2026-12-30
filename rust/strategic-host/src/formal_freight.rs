@@ -2097,6 +2097,15 @@ impl InitialWorld {
         Ok(self.book_depot_freight(owner,army,from,to,good,milli,MAX_AMOUNT)?.0)
     }
 
+    // A named carrier buys its own bunker invoice at checkout. Otherwise the
+    // public line must include each real quay's fuel in the signed fare.
+    fn priced_depot_plan(&self, plan: Plan, good: &str, milli: i64) -> Option<Plan> {
+        if plan.pooled_steam() || self.marine_manifest(&plan, good, milli).ok()?.is_some() {
+            return Some(plan);
+        }
+        self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX).ok()
+    }
+
     // No booking or debit at quote time. Other units can consume the very
     // same departure before checkout, so an old quote is never a reservation.
     pub(in crate::formal_bootstrap) fn quote_depot_freight(&mut self, owner: &str, army: &str, from: &str, to: &str,
@@ -2123,6 +2132,7 @@ impl InitialWorld {
             if part<=0 || part==milli{return Ok(None)}
             let Ok(p)=quote(&mut self.transport,part) else{return Ok(None)}; (part,p)
         };
+        let Some(plan) = self.priced_depot_plan(plan, good, milli) else { return Ok(None) };
         if plan.fare_centimes()<=0 || !plan.canal_dues_allowed(&self.ledger,true) {return Ok(None);}
         Ok(Some((milli,plan)))
     }
@@ -2280,6 +2290,7 @@ impl InitialWorld {
         let slots = self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?;
         let Ok(plan) = self.transport.quote_service_from_origin(place, target, &lot.origin, modes, slots,
             self.clock.snapshot().total_minutes, Traffic::PlayerFreight) else { return Ok(None) };
+        let Some(plan) = self.priced_depot_plan(plan, &lot.good, lot.quantity_milli) else { return Ok(None) };
         if plan.fare_centimes() > lot.freight_room() || plan.route().from != *place || plan.route().to != *target {
             return Ok(None);
         }
@@ -2312,7 +2323,11 @@ impl InitialWorld {
                 }
                 let plan=self.transport.plan(reservation).expect("arrived depot freight");
                 plan.pay_canal_dues(&mut self.ledger,reservation,lot.carrier_account_id.as_deref().unwrap_or(TRANSPORT_ACCOUNT),self.clock.snapshot().total_minutes)?;
-            } else { self.refund_passage(&owner, refund, reservation)?; }
+            } else {
+                self.transport.pay_completed_canal_dues(&mut self.ledger, reservation, TRANSPORT_ACCOUNT,
+                    self.clock.snapshot().total_minutes)?;
+                self.refund_passage(&owner, refund, reservation)?;
+            }
             let lot = self.freight.depot_lots.get_mut(&id).expect("indexed depot freight");
             let leg = lot.dispatches.last_mut().expect("paid depot dispatch");
             leg.landed = Some(station.clone());
@@ -2660,17 +2675,22 @@ mod p75_army_freight {
     use super::*;
     use crate::org_core::{Amendment, Percent};
     use crate::{administrative::Occupation,
-        formal_bootstrap::bulk_trade::tests::three_continent_bootstrap};
+        formal_bootstrap::bulk_trade::tests::three_continent_markets};
     use std::sync::Arc;
 
     const FRONT: &str = "army:front";
     const HIDDEN: &str = "army:underground";
     const FROM: &str = "place:berlin";
+    const LAND: &str = "place:chicago";
+    const LONDON: &str = "place:london";
     const TO: &str = "place:new_york";
     const GOOD: &str = "steel";
 
     fn opening() -> InitialWorld {
-        let b = three_continent_bootstrap();
+        let b = three_continent_markets(&[
+            (9650, LAND, "administrative_region:newberry_us_il_state", "united_states_1900", 2),
+            (531, LONDON, "administrative_region:gb_historic_surrey", "british_isles_1900", 2),
+        ]);
         let mut w = b.create("united_states_1900").unwrap();
         let owner = "organization:gov_united_states_1900";
         for army in [FRONT, HIDDEN] {
@@ -2680,6 +2700,9 @@ mod p75_army_freight {
         Arc::make_mut(&mut w.administrative_state).set_control(origin,owner,Occupation::Unoccupied);
         let source = w.stock_center(w.market_unit_at(FROM).unwrap(),FROM);
         w.macro_economy.set_test_local_inventory(&source, GOOD, 100.);
+        let inland = w.stock_center(w.market_unit_at(LAND).unwrap(), LAND);
+        assert_ne!(inland, w.stock_center(w.market_unit_at(TO).unwrap(), TO));
+        w.macro_economy.set_test_local_inventory(&inland, GOOD, 100.);
         w
     }
 
@@ -2723,6 +2746,49 @@ mod p75_army_freight {
         assert_eq!(w.underground_recipient(deployed, FRONT),Some(HIDDEN));
     }
 
+    fn paid_atlantic_origin(w: &mut InitialWorld, owner: &str) -> &'static str {
+        // Keep the Berlin route when its actual quay can refuel. A sparse
+        // opening may have no market at that quay. Never supply it from Berlin.
+        for from in [FROM, LONDON] {
+            if let Some((qty, plan)) = w.quote_depot_freight(owner, FRONT, from, TO, GOOD, 1000).unwrap() {
+                assert_eq!(qty, 1000);
+                assert!(plan.pooled_steam());
+                return from;
+            }
+            let ledger = w.ledger.snapshot();
+            let schedule = serde_json::to_value(w.transport.state()).unwrap();
+            assert_eq!(w.dispatch_depot_freight(owner, FRONT, from, TO, GOOD, 1000).unwrap(), 0);
+            assert!(w.military_depot_freight().next().is_none());
+            assert!(ledger == w.ledger.snapshot());
+            assert_eq!(schedule, serde_json::to_value(w.transport.state()).unwrap());
+        }
+        panic!("no funded Atlantic depot departure with local bunker coal");
+    }
+
+    fn arrive_paid_depot(w: &mut InitialWorld, ticket: u64, arrival: i64) {
+        let calls = w.transport.booked_bunker_calls(ticket)
+            .map(|(index, _, call, _, boarded)| {
+                assert!(!boarded);
+                assert_eq!(call.good, "coal");
+                (index, call.center.clone(), call.kg)
+            }).collect::<Vec<_>>();
+        assert!(!calls.is_empty());
+        let coal = |w: &InitialWorld| calls.iter().map(|(_, center, _)| center)
+            .collect::<BTreeSet<_>>().into_iter()
+            .map(|center| w.macro_economy.local_good(center, "coal").unwrap().inventory).sum::<f64>();
+        let before = coal(w);
+        w.clock.advance_minutes(arrival - w.clock.snapshot().total_minutes).unwrap();
+        w.advance_paid_transport(arrival);
+        w.validate_bunker_calls(ticket).unwrap();
+        assert!(w.transport.completed(ticket).is_some());
+        let kg = calls.iter().map(|(_, _, kg)| kg).sum::<i64>();
+        assert!(((before - coal(w)) * 1000. - kg as f64).abs() < 0.01);
+        let ledger = w.ledger.snapshot();
+        w.advance_paid_transport(arrival);
+        assert!(ledger == w.ledger.snapshot());
+        assert!(((before - coal(w)) * 1000. - kg as f64).abs() < 0.01);
+    }
+
     fn stopped_depot_lot() -> (InitialWorld, String, u64, i64) {
         use crate::formal_bootstrap::allocation::AllocationChange;
         let mut w = opening();
@@ -2738,7 +2804,10 @@ mod p75_army_freight {
         let available = w.ledger.default_account(&owner).unwrap().available;
         // Book a real future departure and cancel while still on the platform.
         w.clock.advance_minutes(1).unwrap();
-        assert_eq!(w.dispatch_depot_freight(&owner, FRONT, FROM, TO, GOOD, 1000).unwrap(), 1000);
+        let from = paid_atlantic_origin(&mut w, &owner);
+        let district = w.administrative_opening.places[from];
+        Arc::make_mut(&mut w.administrative_state).set_control(district, &owner, Occupation::Unoccupied);
+        assert_eq!(w.dispatch_depot_freight(&owner, FRONT, from, TO, GOOD, 1000).unwrap(), 1000);
         let id = w.military_depot_freight().next().unwrap().id;
         let used = w.allocation_view(FRONT).unwrap().active;
         assert!(used > 0);
@@ -2751,7 +2820,7 @@ mod p75_army_freight {
         assert_eq!(w.interrupted_depot_milli(FRONT, GOOD), 1000);
         assert_eq!(w.ledger.default_account(&owner).unwrap().available, available);
         assert_eq!(w.take_army_allocation(FRONT, GOOD, 1000), 0);
-        assert_eq!(w.dispatch_depot_freight(&owner, FRONT, FROM, TO, GOOD, 1000).unwrap(), 0);
+        assert_eq!(w.dispatch_depot_freight(&owner, FRONT, from, TO, GOOD, 1000).unwrap(), 0);
         (w, owner, id, available)
     }
 
@@ -2778,8 +2847,7 @@ mod p75_army_freight {
         assert_eq!(w.ledger.default_account(&owner).unwrap().available, available - lot.freight_centimes);
         assert_eq!(w.in_transit_army_milli(FRONT, GOOD), 1000);
         let arrival = w.transport.plan(ticket).unwrap().arrival_minute();
-        w.clock.advance_minutes(arrival - w.clock.snapshot().total_minutes).unwrap();
-        w.advance_paid_transport(arrival);
+        arrive_paid_depot(&mut w, ticket, arrival);
         w.settle_freight().unwrap();
         assert_eq!(w.take_army_allocation(FRONT, GOOD, 1000), 1000);
         w.settle_freight().unwrap();
@@ -2809,11 +2877,12 @@ mod p75_army_freight {
         assert_eq!(w.ledger.default_account(&owner).unwrap().available, available);
         // Stage a local unit at the actual station. The source-only fixture
         // uses the named recruiting station instead of a district raster.
-        let cell = w.world_military_cell_at(w.place_coordinates(FROM).unwrap(), 5).unwrap();
+        let from = lot.origin.clone();
+        let cell = w.world_military_cell_at(w.place_coordinates(&from).unwrap(), 5).unwrap();
         w.stage_army_on_land(HIDDEN, cell);
         let unit = w.armies.units.get_mut(HIDDEN).unwrap();
-        unit.recruiting_place = FROM.into();
-        unit.district = w.administrative_opening.places[FROM];
+        unit.recruiting_place = from.clone();
+        unit.district = w.administrative_opening.places[&from];
         assert_eq!(w.take_army_allocation(HIDDEN, GOOD, 400), 400);
         assert_eq!(w.take_army_allocation(HIDDEN, GOOD, 1000), 600);
         assert_eq!(w.take_army_allocation(HIDDEN, GOOD, 1000), 0);
@@ -2832,7 +2901,8 @@ mod p75_army_freight {
         let cash = w.ledger.cash_conservation();
         // The dispatch accepts a quantity already allocated from the owner's
         // inventory. Here the shipment itself is the opening stock under test.
-        let shipped = w.dispatch_depot_freight(&owner, FRONT, FROM, TO, GOOD, 1000).unwrap();
+        let from = paid_atlantic_origin(&mut w, &owner);
+        let shipped = w.dispatch_depot_freight(&owner, FRONT, from, TO, GOOD, 1000).unwrap();
         assert_eq!(shipped, 1000);
         let id = w.military_depot_freight().next().unwrap().id;
         let arrival = w.transport.plan(id).unwrap().arrival_minute();
@@ -2840,8 +2910,7 @@ mod p75_army_freight {
         w.apply_affiliation_decision(&owner, FRONT, crate::org_core::AffiliationAction::Release).unwrap();
         assert_eq!(w.in_transit_army_milli(FRONT, GOOD), 0);
         assert_eq!(w.take_army_allocation(HIDDEN, GOOD, shipped), 0);
-        w.clock.advance_minutes(arrival - w.clock.snapshot().total_minutes).unwrap();
-        w.transport.advance(arrival);
+        arrive_paid_depot(&mut w, id, arrival);
         w.settle_freight().unwrap();
         w.validate_military_freight().unwrap();
         assert_eq!(w.take_army_allocation(FRONT, GOOD, shipped), 0);
@@ -2871,9 +2940,29 @@ mod p75_army_freight {
         let conceal = ArmyDirective { posture: ArmyPosture::Guerrilla, ..Default::default() };
         w.issue_player_directive(FRONT, conceal).unwrap();
         assert!(w.dispatch_player_army_allocation(FRONT, FROM, TO, GOOD, 1000).is_err());
+        assert!(w.dispatch_player_army_allocation(FRONT, LAND, TO, GOOD, 1000).is_err());
         w.issue_player_directive(FRONT, ArmyDirective::default()).unwrap();
-        w.dispatch_player_army_allocation(FRONT, FROM, TO, GOOD, 1000).unwrap();
-        let arrival = w.macro_economy.shipments().last().unwrap().carriage.as_ref().unwrap().arrival_minute;
+        // A direct transfer has no fare from which a steamship can buy fuel.
+        let source = w.stock_center(w.market_unit_at(FROM).unwrap(), FROM);
+        let stock = w.macro_economy.local_good(&source, GOOD).unwrap().inventory;
+        let ledger = w.ledger.snapshot();
+        let schedule = serde_json::to_value(w.transport.state()).unwrap();
+        let rejection = w.dispatch_player_army_allocation(FRONT, FROM, TO, GOOD, 1000).unwrap_err();
+        let reason = rejection.to_string();
+        assert!(reason.contains("装料") || reason.contains("燃料") || reason.contains("material: coal"),
+            "expected an unfunded Atlantic shipment to fail at fuel booking, got {reason}");
+        assert_eq!(w.macro_economy.local_good(&source, GOOD).unwrap().inventory, stock);
+        assert!(w.macro_economy.shipments().is_empty() && w.freight.army_orders.is_empty());
+        assert_eq!(w.in_transit_army_milli(FRONT, GOOD), 0);
+        assert!(w.player_commands_army(FRONT));
+        assert!(ledger == w.ledger.snapshot());
+        assert_eq!(schedule, serde_json::to_value(w.transport.state()).unwrap());
+        w.dispatch_player_army_allocation(FRONT, LAND, TO, GOOD, 1000).unwrap();
+        let carriage = w.macro_economy.shipments().last().unwrap().carriage.as_ref().unwrap();
+        assert_eq!(carriage.fare_centimes, 0);
+        assert!(w.transport.plan(carriage.reservation).unwrap().route().legs.iter()
+            .all(|leg| leg.mode != crate::transport::TransportMode::Shipping));
+        let arrival = carriage.arrival_minute;
         w.issue_player_directive(FRONT, conceal).unwrap();
         assert_eq!(w.military_organization(&unit).unwrap().charter().openness.get(), 100);
         assert!(!w.can_garrison(owner, district, FRONT));
@@ -2898,26 +2987,27 @@ mod p75_army_freight {
     #[test]
     fn p75_direct_allocation_transfers_once_with_real_goods_without_cash() {
         let mut w = opening();
+        let from = LAND;
         // A pure infantry formation cannot order steel simply because
         // its spending target is 100%. Forty artillery crew need 1,200
         // for equipment and up to 20 for a wartime day's maintenance.
-        assert!(w.dispatch_army_allocation(FRONT,FROM,TO,GOOD,1000).is_err());
+        assert!(w.dispatch_army_allocation(FRONT,from,TO,GOOD,1000).is_err());
         w.set_army_composition("organization:gov_united_states_1900", FRONT,
             crate::formal_bootstrap::army::ArmyComposition {
                 infantry:260, artillery:40, ..Default::default()
             }).unwrap();
-        assert!(w.dispatch_army_allocation(FRONT,FROM,TO,GOOD,1221).is_err());
-        let source = w.stock_center(w.market_unit_at(FROM).unwrap(),FROM);
+        assert!(w.dispatch_army_allocation(FRONT,from,TO,GOOD,1221).is_err());
+        let source = w.stock_center(w.market_unit_at(from).unwrap(),from);
         let target = w.stock_center(w.market_unit_at(TO).unwrap(),TO);
         let stock = |w:&InitialWorld, key: &str| w.macro_economy.local_good(key,GOOD).unwrap().inventory;
         let balance = w.ledger.cash_conservation();
         assert_eq!(balance.0, balance.1);
         let initial = stock(&w,&target);
-        assert!(w.dispatch_army_allocation(FRONT,FROM,TO,"sugar",1000).is_err());
-        assert!(w.dispatch_army_allocation(FRONT,TO,FROM,GOOD,1000).is_err());
+        assert!(w.dispatch_army_allocation(FRONT,from,TO,"sugar",1000).is_err());
+        assert!(w.dispatch_army_allocation(FRONT,TO,from,GOOD,1000).is_err());
         for (n, open, winner) in [(1,5,HIDDEN), (2,100,FRONT)] {
             openness(&mut w,open);
-            w.dispatch_army_allocation(FRONT,FROM,TO,GOOD,1000).unwrap();
+            w.dispatch_army_allocation(FRONT,from,TO,GOOD,1000).unwrap();
             assert_eq!(stock(&w,&source), 100.-f64::from(n));
             assert_eq!(w.in_transit_army_milli(FRONT,GOOD),1000);
             w.validate_military_freight().unwrap();
@@ -2945,7 +3035,7 @@ mod p75_army_freight {
         }
         // A direct transfer without a military recipient is never diverted.
         openness(&mut w,5);
-        w.dispatch_allocation(FROM,TO,GOOD,1000).unwrap();
+        w.dispatch_allocation(from,TO,GOOD,1000).unwrap();
         let arrival=w.macro_economy.shipments().last().unwrap().carriage.as_ref().unwrap().arrival_minute;
         w.clock.advance_minutes(arrival - w.clock.snapshot().total_minutes).unwrap();
         w.transport.advance(arrival);
