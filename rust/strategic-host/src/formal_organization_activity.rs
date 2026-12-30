@@ -771,27 +771,78 @@ mod tests {
     #[test]
     fn organization_activity_unpaid_counter_worker_can_leave_after_a_failed_handover() {
         let bootstrap = WorldBootstrap::load().unwrap();
-        let mut world = bootstrap.create("british_isles_1900").unwrap();
+        for open in [false, true] {
+            let mut world = bootstrap.create("british_isles_1900").unwrap();
+            check_failed_handover(&mut world, open);
+        }
+    }
+
+    fn check_failed_handover(world: &mut InitialWorld, open: bool) {
         let shop = "organization:opening_london_merchant";
+        let firm = "firm:opening_london_merchant";
         let office = "organization:opening_london_association";
         let good = world.organization(shop).unwrap().goods[0].clone();
         let offer = world.organization_counter_offer(shop, &good).unwrap();
+        let order = world.next_living_record;
         world.order_at_counter(shop, &good, offer.goods_centimes + offer.service_centimes).unwrap();
         let job = world.request_job_referral(office).unwrap();
         world.apply_for_work(&job).unwrap();
         world.book_work().unwrap();
-        let hours = world.employment().unwrap().0.hours;
+        assert!(world.leave_employment().is_err());
+        let terms = world.employment().unwrap().0;
+        assert_eq!(terms.employer, firm);
+        assert_eq!(terms.wage_delay, 1);
+        let hours = terms.hours;
+        let earned = hours * terms.wage_per_hour;
+        assert_eq!(world.ledger.default_account(firm).unwrap().cash, 0);
+        if !open {
+            // Stop accepting new business without cancelling the booked shift.
+            let owner = world.organization(shop).unwrap().principal().unwrap().to_owned();
+            assert!(world.population.unit_for_person(&owner).is_some());
+            assert!(world.org_can_operate(shop, &owner));
+            let employee = std::mem::replace(&mut world.player, owner);
+            world.set_counter_open(shop, false).unwrap();
+            world.player = employee;
+        }
+        assert_eq!(world.counter_open(shop), open);
+        let account = world.ledger.default_account(firm).unwrap().account_id;
+        assert_eq!(world.bulk_carriers().values().any(|id| id == account), open);
         world.advance_migrated_domains(hours * 60, &BTreeMap::new()).unwrap();
         let plan = world.quote_player_travel("place:paris", ModeSet::ALL).unwrap();
         world.depart_player(plan).unwrap();
-        world.advance_migrated_domains(2 * MINUTES_PER_DAY - hours * 60, &BTreeMap::new()).unwrap();
+        world.advance_migrated_domains(MINUTES_PER_DAY - hours * 60, &BTreeMap::new()).unwrap();
+        assert_eq!(world.wages.oldest_unpaid_day(&world.player, firm), Some(2));
+        assert_eq!(world.balance().unwrap().reserved, 0);
+        assert!(world.ledger.payment_minute(&format!("purchase:personal_life:{order}")).is_none());
+        assert!(world.ledger.payment_minute(&format!("service:counter:{order}")).is_none());
+        let available = world.ledger.default_account(firm).unwrap().available;
+        let receipts: Vec<_> = world.ledger.personal_receipts(firm).filter(|r| r.incoming)
+            .map(|r| (r.id, r.kind, r.amount)).collect();
+        if open {
+            assert!(available >= earned, "available={available}, receipts={receipts:?}");
+            let revenue: i64 = receipts.iter().filter(|(_, kind, _)| matches!(*kind, "service_fee" | "freight"))
+                .map(|(_, _, amount)| *amount).sum();
+            assert!(revenue >= earned, "receipts={receipts:?}");
+        } else {
+            assert_eq!(available, 0, "receipts={receipts:?}");
+        }
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let (terms, booked, _) = world.employment().unwrap();
         assert!(!booked);
         assert!(!world.counter_handover_workers(&terms.employer).contains(world.player.as_str()));
-        assert_eq!(world.wages.oldest_unpaid_day(&world.player, &terms.employer), Some(2));
-        assert!(!world.employer_current(&world.player, terms));
+        let shift = world.completed_firm_work(firm, 1).unwrap().into_iter()
+            .find(|s| s.worker == world.player).unwrap();
+        let paid = if open { earned } else { 0 };
+        assert_eq!((shift.hours, shift.accrued_wages, shift.paid_wages, shift.unpaid_wages),
+            (hours, earned, paid, earned - paid));
+        assert_eq!(world.ledger.posted_amount(&format!("r1:wage:{}:0", shift.work_id),
+            world.ledger.default_account(firm).unwrap().account_id, world.balance().unwrap().account_id,
+            "wage", shift.work_id), open.then_some(earned));
+        assert_eq!(world.wages.oldest_unpaid_day(&world.player, firm), (!open).then_some(2));
+        assert_eq!(world.employer_current(&world.player, terms), open);
         world.leave_employment().unwrap();
         assert!(world.employment().is_none());
+        assert_eq!(world.wages.oldest_unpaid_day(&world.player, firm), (!open).then_some(2));
     }
 }
 

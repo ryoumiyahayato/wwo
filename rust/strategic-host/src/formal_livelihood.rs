@@ -720,13 +720,28 @@ mod tests {
         let attempts = npc.last_day.unwrap().automatic_food_offers.as_ref().unwrap();
         assert_eq!(attempts.iter().map(|offer| offer.purchased_kg).sum::<i64>(), 1);
         assert_eq!(attempts.iter().map(|offer| offer.paid_centimes).sum::<i64>(), paid);
-        assert_eq!(npc.budget.unwrap().cash, npc_cash_before - paid);
         let intake = npc.last_food_intake.unwrap();
         let allocation = &intake.portions[0].allocations[0];
         assert_eq!(allocation.quantity_milli, 1);
         assert!(world
             .ledger()
             .has_purchase(LONDON_NPC, &allocation.purchase_record_id));
+        // The day's personal banknote subscription buys backing gold separately.
+        let ledger = world.ledger();
+        let payer = ledger.default_account(LONDON_NPC).unwrap().account_id;
+        let seller = &attempts.iter().find(|offer| offer.purchased_kg == 1).unwrap().seller_or_market;
+        let record = &allocation.purchase_record_id;
+        assert_eq!(ledger.posted_amount(&format!("purchase:{record}"), payer,
+            ledger.default_account(seller).unwrap().account_id, "purchase", record), Some(paid));
+        let dealer = "market:specie_exchange";
+        let mut trades = ledger.personal_receipts(LONDON_NPC).filter(|r| r.minute == MINUTES_PER_DAY
+            && !r.incoming && r.kind == "asset_trade" && r.reference == dealer && r.id.starts_with("specie:"));
+        let gold = trades.next().expect("London note subscription paid the specie exchange");
+        assert!(trades.next().is_none());
+        assert!(gold.amount > 0);
+        assert_eq!(ledger.posted_amount(gold.id, payer, ledger.default_account(dealer).unwrap().account_id,
+            "asset_trade", dealer), Some(gold.amount));
+        assert_eq!(npc.budget.unwrap().cash, npc_cash_before - paid - gold.amount);
 
         let poor_npc = world.person_livelihood(WORKER).unwrap();
         assert_eq!(
