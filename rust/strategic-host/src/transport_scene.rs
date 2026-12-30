@@ -423,6 +423,7 @@ impl Region {
 
 struct Path {
     spans: Vec<Span>,
+    part_ends: Vec<f64>,
     chunks: Vec<PathChunk>,
     ground_rail: bool,
     length: f64,
@@ -478,10 +479,12 @@ impl Path {
 
     fn from_parts<I: IntoIterator<Item = [f64; 2]>>(parts: impl IntoIterator<Item = I>) -> Self {
         let mut spans = Vec::new();
+        let mut part_ends = Vec::new();
         let mut length = 0.0;
         for part in parts {
             let mut points = part.into_iter().map(radial);
             let Some(mut start) = points.next() else { continue; };
+            if length > 0. { part_ends.push(length); }
             for end in points {
                 let normal = start.cross(end);
                 let angle = normal.length().atan2(start.dot(end));
@@ -509,7 +512,7 @@ impl Path {
             let center = spans[0].start;
             PathChunk { center, radius: extent(spans, center) }
         }).collect();
-        Self { spans, chunks, length, center, radius, ground_rail: false }
+        Self { spans, part_ends, chunks, length, center, radius, ground_rail: false }
     }
 
     fn at(&self, distance: f64) -> Option<(DVec3, DVec3)> {
@@ -579,6 +582,55 @@ impl TransportScene {
             lon_lat:camera::geographic(unit.to_array()), unit:unit.to_array(),
             tangent:if reversed { -tangent } else { tangent }.to_array(),
         }, path.length))
+    }
+
+    // Only rotate the visible freight body. The centre, mileage and signed
+    // tangent used by the timetable and screen clusters stay on the centreline.
+    pub(crate) fn freight_rail_heading(&self, id: &str, distance: f64, reversed: bool,
+        mpp: f64, sample: crate::freight_overlay::PathSample) -> Option<[f64;3]> {
+        let path = self.backbone.get(id).filter(|path| path.ground_rail)?;
+        // Match the resident locomotive's longitudinal expansion.
+        let half = (15.*mpp).min(540.) * (1. + 0.28*camera::smooth(28.,62.5,mpp));
+        let reach = half.min(distance).min(path.length-distance);
+        if reach < 0.01 { return None; }
+        let first = path.spans.partition_point(|s| s.end_m <= distance-reach);
+        let end = path.spans.partition_point(|s| s.start_m < distance+reach);
+        if end <= first+1 { return None; }
+        let split = path.part_ends.partition_point(|&s| s < distance);
+        let clearance = path.part_ends[split.saturating_sub(1)..(split+1).min(path.part_ends.len())]
+            .iter().map(|s| (s-distance).abs()).fold(f64::INFINITY, f64::min);
+        if clearance <= half { return None; }
+        let spans = &path.spans[first..end];
+        let mut weight = camera::smooth(half, 2.*half, clearance);
+        // Fade the correction before either end reaches a sharp join.
+        // Only the body interval contributes to the chord below.
+        let guard_start = path.spans.partition_point(|s| s.end_m <= distance-2.*half);
+        let guard_end = path.spans.partition_point(|s| s.start_m < distance+2.*half);
+        for pair in path.spans[guard_start..guard_end].windows(2) {
+            let away = camera::smooth(half, 2.*half, (pair[1].start_m-distance).abs());
+            let alignment = pair[0].at(pair[0].end_m).1.dot(pair[1].forward);
+            let bend = if pair[0].end.distance(pair[1].start)*EARTH >= 0.01 {
+                0.
+            } else { camera::smooth(0.94, 0.985, alignment) };
+            weight = weight.min(away.max(bend));
+            if weight <= 0. { return None; }
+        }
+        let back = spans.first()?.at(distance-reach).0;
+        let front = spans.last()?.at(distance+reach).0;
+        let chord = if reversed { back-front } else { front-back };
+        let tangent = DVec3::from_array(sample.tangent);
+        let side = DVec3::from_array(sample.unit).cross(tangent);
+        let along = chord.dot(tangent);
+        if along <= 0. { return None; }
+        // Limit the change at either end to one screen pixel even on a
+        // compound curve. A looping alignment is not a through bend.
+        let slope = chord.dot(side)/along;
+        let limit = mpp/half;
+        weight *= camera::smooth(0.94, 0.985, along/(2.*reach));
+        let max = crate::cold_scene::consignments::POLITICAL_MAX;
+        weight *= 1. - camera::smooth(0.82*max, max, mpp);
+        if slope.abs() < 1e-8 || weight <= 0. { return None; }
+        Some((tangent + side * (weight*slope.clamp(-limit,limit))).normalize().to_array())
     }
 
     pub(crate) fn ground_rails(&self) -> GroundRails {

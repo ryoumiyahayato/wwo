@@ -849,7 +849,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             geometry.get(&candidate.cargo.segment_id)
                 .and_then(|g| g.path.water_turn(candidate, camera.mpp.min(HANDOFF)))
         } else { None };
-        let marker = Marker {
+        let mut marker = Marker {
             pixels_per_minute: candidate.pixels_per_minute,
             position: candidate.position, tangent: candidate.tangent, lon_lat: candidate.lon_lat,
             model_heading: candidate.model_heading, water_turn: water_turn.filter(|_| camera.mpp <= HANDOFF),
@@ -862,6 +862,23 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             representative: candidate.cargo.info.clone(), warning: candidate.warning,
             size: volume_size(candidate.load_units, lod),
         };
+        // Only the displayed representative turns. Binning, meeting pairs,
+        // cadence and pick centres still use the authoritative point sample.
+        if near && marker.kind == VehicleKind::Train {
+            if let (Some(scene), Some(metres), Some(tangent)) =
+                (scene, candidate.rail_metres, marker.model_heading)
+            {
+                let sample = PathSample { lon_lat: marker.lon_lat, unit: radial(marker.lon_lat).to_array(), tangent };
+                if let Some(heading) = scene.freight_rail_heading(&marker.segment_id, metres,
+                    candidate.cargo.reversed, camera.mpp, sample)
+                {
+                    if let Some((_, projected, _)) = projected_pose(PathSample { tangent: heading, ..sample }, camera, size) {
+                        marker.model_heading = Some(heading);
+                        marker.tangent = projected;
+                    }
+                }
+            }
+        }
         if let (VehicleKind::Train, Some(heading), Some((view, blend))) =
             (marker.kind, marker.model_heading, handoff.as_ref())
         {
