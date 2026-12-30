@@ -287,6 +287,68 @@ mod tests {
     use super::*;
 
     #[test]
+    fn industrial_opening_worker_books_restores_earns_and_resigns() -> io::Result<()> {
+        let bootstrap = crate::formal_bootstrap::WorldBootstrap::load()?;
+        let opening = "german_empire";
+        let mut w = bootstrap.create(opening)?;
+        let person = w.player.clone();
+        let place = w.player_current_place().expect("开局人物须在场").to_owned();
+        let mut attempted = BTreeSet::new();
+        for day in 1..=3 {
+            let offers = w.local_factory_shifts();
+            eprintln!("开局 {opening} 地点 {place} 人物 {person} 第 {day} 日招工 {offers:?}");
+            let choice = offers.iter().filter(|(_, org, _, _, posts, reason)| {
+                *posts > 0 && reason.is_none() && w.player_organization_role(org).is_none()
+            }).max_by_key(|(site, _, _, _, posts, _)| {
+                let completed = w.shift_plant(site).and_then(|p|
+                    w.enterprises.industry_daily_batches.get(&p.firm())).copied().unwrap_or(0);
+                (completed > 0, !attempted.contains(site), *posts)
+            });
+            let Some((site, org, name, start, _, _)) = choice else {
+                return Err(invalid("当地没有可报名的独立职工岗位，请核对上述地点、雇主和限制"));
+            };
+            let firm = w.shift_plant(site).unwrap().firm();
+            eprintln!("第 {day} 日报名 {name} {site} 雇主 {org} 开班分钟 {start}");
+            w.apply_factory_shift(site, org, *start)?;
+            if attempted.is_empty() {
+                w.cancel_factory_shift(site, *start)?;
+                assert!(w.my_factory_booking().is_none());
+                w.apply_factory_shift(site, org, *start)?;
+                let saved = serde_json::from_value(w.snapshot())?;
+                drop(w);
+                w = bootstrap.restore_native(saved)?;
+            }
+            attempted.insert(site.clone());
+            assert_eq!(w.my_factory_booking(), Some((site.as_str(), name.as_str(), org.as_str(), *start)));
+            assert_eq!(w.player_organization_role(org), None);
+            assert!(!w.org_can_operate(org, &person));
+            let end = day * MINUTES_PER_DAY;
+            w.advance_migrated_domains(end - w.clock.snapshot().total_minutes, &BTreeMap::new())?;
+            let pay = w.macro_economy.factory_worker_pay(&person, site, end);
+            eprintln!("{site} 实产批次 {:?} 停工依据 {:?} 本人工资 {pay:?}",
+                w.enterprises.industry_daily_batches.get(&firm), w.stopped_plant_attributions().get(&firm));
+            let Some(pay) = pay else {
+                assert_eq!(w.player_organization_role(org), None);
+                continue;
+            };
+            assert_eq!(i64::from(pay.hours) * MINUTES_PER_HOUR, end - *start);
+            assert!(pay.private_paid + pay.ordinary_due > 0);
+            assert_eq!(w.player_organization_role(org), Some(OrganizationRole::Employee));
+            assert!(!w.org_can_operate(org, &person));
+            let saved = serde_json::from_value(w.snapshot())?;
+            drop(w);
+            w = bootstrap.restore_native(saved)?;
+            assert_eq!(w.player_organization_role(org), Some(OrganizationRole::Employee));
+            assert!(!w.org_can_operate(org, &person));
+            w.resign_factory(org)?;
+            assert_eq!(w.player_organization_role(org), None);
+            assert_eq!(w.macro_economy.factory_worker_pay(&person, site, end), Some(pay));
+            return Ok(());
+        }
+        Err(invalid("三日均无本人实做回执，请核对上述报名处、实产批次和停工依据"))
+    }
+
+    #[test]
     fn industrial_staff_requires_personal_payroll_for_the_recorded_operator() {
         let bootstrap = crate::formal_bootstrap::WorldBootstrap::load().unwrap();
         let mut w = bootstrap.create("british_isles_1900").unwrap();
