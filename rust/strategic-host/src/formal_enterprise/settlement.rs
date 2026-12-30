@@ -6,6 +6,14 @@ use std::collections::BTreeMap;
 #[path = "private_distribution.rs"]
 mod private_distribution;
 
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(in crate::formal_bootstrap) enum Recruitment {
+    HiringBid,
+    RepeatOrder,
+    NewOrder,
+    PreviousShift,
+}
+
 fn weekly_factory_split(book: &crate::formal_bootstrap::allocation::AllocationBook)
     -> impl Fn(&str, i64, [i64; 2]) -> [i64; 2] + '_ {
     use crate::formal_bootstrap::allocation::Claim;
@@ -51,6 +59,55 @@ impl InitialWorld {
         let capacity = self.enterprises.industry_restart_limits.get(&firm).copied()
             .unwrap_or(plant.daily_capacity).min(plant.daily_capacity);
         (capacity > 0 && hours > 0).then_some((hours, (posts * capacity) as usize))
+    }
+
+    // Evidence at application time, never a production grant. A prior
+    // completed shift is a fallback; an idle line needs a current order,
+    // inputs for one batch and a source of working cash.
+    pub(in crate::formal_bootstrap) fn industrial_recruitment(
+        &self, plant: &IndustrialPlant, operator: &str, day: i64,
+        crisis: &super::dynamic_crises::IndustryEffects,
+    ) -> Option<(Recruitment, i64)> {
+        let firm = plant.firm();
+        let (center, line) = self.industrial_offer_line(plant)?;
+        let scheduled = self.org_registry.allocation.target(operator, "production").scheduled(line.shift_capacity(), day);
+        let batches = self.finance.auctions.shift_limit(&firm, day, scheduled).min(line.daily_capacity);
+        if batches <= 0 { return None; }
+        let recent = self.enterprises.industry_daily_batches.get(&firm).copied().unwrap_or(0);
+        let signal = self.assess_industrial_line(&line, center, crisis)?;
+        let market = self.macro_economy.local.get(&signal.center)?;
+        let orders = signal.ordered_batches;
+        let ready = orders > 0 && signal.can_restart && {
+            let mandate = self.supply_mandate(plant, operator, &signal.center);
+            let gross = line.outputs.iter().map(|(good, qty)| {
+                let price = mandate.as_ref().filter(|m| m.good == *good)
+                    .map_or_else(|| market.goods[good].unit_price(), |m| m.price);
+                price * *qty as f64 / 1000.
+            }).sum::<f64>().round() as i64;
+            let materials = signal.batch_spot_cost;
+            let wage = signal.batch_wages.round() as i64;
+            let advance = (materials.ceil() as i64).saturating_add(wage);
+            let surplus = gross - materials.round() as i64 - wage;
+            // A local producer balance alone cannot back a wholesale sale.
+            // Check today's free trade funds or the site's own advance. The
+            // shared clearing allocation is still decided only at dispatch.
+            let draw = (gross as f64).max(signal.batch_wages + surplus as f64);
+            let backed = market.producer_cash >= draw
+                && self.macro_economy.trade_budget(&line.polity, &self.ledger) >= surplus;
+            gross > 0 && (signal.margin > 0. || mandate.is_some())
+                && (surplus >= 0 || mandate.as_ref().is_some_and(|m| m.budget >= -surplus))
+                && (backed || mandate.is_none() && wage > 0
+                    && advance <= gross && self.ledger.operating_cash(&line.account(), &firm) >= advance)
+        };
+        if !ready && recent <= 0 { return None; }
+        let recruiting = ready && private_distribution::hiring_bid(self.enterprises.industry_daily_stops.get(&firm), day)
+            && !self.finance.auctions.state_owned(&firm)
+            && !self.organization(operator).is_some_and(|o| self.public_business(o));
+        let priority = if recruiting { Recruitment::HiringBid }
+            else if !ready { Recruitment::PreviousShift }
+            else if recent > 0 { Recruitment::RepeatOrder }
+            else { Recruitment::NewOrder };
+        Some((priority, batches.min(if ready { orders } else { recent })))
     }
 
     // Build employment supply once per shift. A residence contributes to
@@ -834,6 +891,11 @@ mod tests {
         for firm in MILLS {
             assert!(vacancies.contains_key(firm), "{firm}: {:?}", world.stopped_plant_attributions().get(firm));
             assert!(private_distribution::hiring_bid(world.stopped_plant_attributions().get(firm), 2));
+            let plant = &world.enterprise_opening.industry[firm];
+            let crisis = world.dynamic_crises.industry_effects(2);
+            assert!(!world.enterprises.industry_daily_batches.contains_key(firm));
+            assert!(matches!(world.industrial_recruitment(plant, &plant.organization(), 2, &crisis),
+                Some((Recruitment::HiringBid, lots)) if lots > 0));
         }
         settle_hiring_day(&mut world, 2);
         let hired = paid_hires(&world, &vacancies);

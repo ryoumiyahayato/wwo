@@ -423,6 +423,9 @@ fn government_rations_share_the_treasury_and_hold_the_slot_until_landing() -> io
     assert_eq!(w.relief_freight(&owner,&center).count(),1);
     assert_eq!(w.ledger.default_account(&owner).unwrap().available,available-total);
     assert_eq!(w.allocation_phase(&owner,key,serial),Some(AllocationPhase::Waiting));
+    assert_eq!(w.relief_pending_units(&center,"wheat"),0.5);
+    let excess=w.quote_relief_freight(&owner,&source,&center,"wheat",1501,25_000).err().unwrap();
+    assert!(excess.to_string().contains("在途或中断救济货批"),"{excess}");
     w.advance_paid_transport(eta);
     w.macro_economy.settle_transport(&mut w.transport,&mut w.ledger,eta)?;
     w.assess_arrivals(0)?;
@@ -432,6 +435,9 @@ fn government_rations_share_the_treasury_and_hold_the_slot_until_landing() -> io
     assert!(arrived);
     assert_eq!(w.ledger.default_account(&owner).unwrap().available,available-net);
     assert_eq!(w.macro_economy.local[&center].relief_food["wheat"],0.5);
+    assert_eq!(w.relief_pending_units(&center,"wheat"),0.);
+    let delivered=w.macro_economy.local[&center].public_ration_supply("wheat",2.);
+    assert_eq!((delivered.free,delivered.locked,delivered.ceiling),(0.5,0.,1.5));
     assert_eq!(w.allocation_phase(&owner,key,serial),Some(AllocationPhase::Completed));
     assert_eq!(w.allocation_view(&owner)?.active,before);
     conserved(&w);

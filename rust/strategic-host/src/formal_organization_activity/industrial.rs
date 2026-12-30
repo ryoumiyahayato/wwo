@@ -313,29 +313,50 @@ impl InitialWorld {
                     .is_some_and(|p| p.ordinary_paid < p.ordinary_due));
             !rows.is_empty()
         });
-        // Residents without prior commitments can seek work at yesterday's productive
-        // sites. Only consult the daily batch index when someone is available.
+        // Counter shifts and outstanding orders have priority. Index the
+        // remaining local applicants once, before looking at any plant.
         let mut seekers = BTreeMap::<_,Vec<String>>::new();
         let officers = self.factory_excluded_officers();
         for who in self.named_people().filter(|who| *who != self.player
             && !officers.contains(*who) && self.work.booking(who).is_none()
             && self.eligible_for_civil_work(who) && self.ledger.default_account(who).is_some()
-            && !self.character_action_busy(who) && self.regime_office_for(who).is_none()) {
+            && !self.character_action_busy(who) && self.regime_office_for(who).is_none()
+            && !self.on_regime_strike(who) && self.factory_contract_conflict(who).is_none()) {
             if let Some(d) = self.shift_district(who) { seekers.entry(d).or_default().push(who.into()); }
         }
         drop(officers);
         if seekers.is_empty() { return; }
         let end = minute + MINUTES_PER_DAY;
-        let mut requests = BTreeMap::new();
-        for firm in self.enterprises.industry_daily_batches.keys() {
-            let Some(key) = firm.strip_prefix("firm:") else { continue };
-            let site = format!("site:{key}");
-            let Some(p) = self.shift_plant(&site) else { continue };
-            let districts = [Some(p.district_id), self.operating_district(p)];
-            if !districts.iter().flatten().any(|d| seekers.get(d).is_some_and(|v| !v.is_empty())) { continue; }
+        let day = end / MINUTES_PER_DAY;
+        let crisis = self.dynamic_crises.industry_effects(day);
+        let mut offers = Vec::new();
+        // A newly commissioned site has neither a batch nor a stop record.
+        // Use the production register, looking up lines only in hiring districts.
+        for base in self.enterprise_opening.industry.values()
+            .chain(self.enterprises.workshops.values().map(|w| &w.plant))
+            .chain(self.enterprises.construction.registered_plants()) {
+            let districts = [Some(base.district_id), self.operating_district(base)];
+            if !districts.iter().flatten().any(|d| seekers.contains_key(d)) { continue; }
+            let p = self.enterprises.lines.get(&base.firm()).map_or(base, |line| &line.plant);
             let Some(operator) = self.shift_employer(p) else { continue };
             let Some((hours, posts)) = self.industrial_watch(p) else { continue };
+            if !districts.iter().flatten().filter_map(|d| seekers.get(d)).flatten().any(|person|
+                self.work.factory_staff.get(person).is_none_or(|b| b.operator == operator)
+                    && self.in_factory_pool(person, p)) { continue; }
+            let Some((priority, lots)) = self.industrial_recruitment(p, &operator, day, &crisis) else { continue };
+            let slots = (lots * p.ordinary_posts()) as usize;
             let start = end-hours*MINUTES_PER_HOUR;
+            if start <= minute || slots == 0 { continue; }
+            offers.push((priority, p.site(), p, operator, districts, start, posts.min(slots)));
+        }
+        // Stable ties retain the register order. A returning employee has
+        // only one eligible employer until the original term expires.
+        offers.sort_by_key(|offer| offer.0);
+        for people in seekers.values_mut() {
+            people.sort_by_key(|who| !self.work.factory_staff.contains_key(who));
+        }
+        let mut requests = BTreeMap::new();
+        for (_, site, p, operator, districts, start, posts) in offers {
             let mut rank = 0;
             for district in districts.into_iter().flatten() {
                 let Some(people) = seekers.get_mut(&district) else { continue };

@@ -543,6 +543,11 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let mut issued = 0usize;
     #[derive(Default)]
     struct FactoryPeriod {
+        applications: u64,
+        idle: u64,
+        unplaced: u64,
+        last_stop: Option<String>,
+        last_application: String,
         watches: u64,
         hours: u64,
         accrued: i128,
@@ -559,6 +564,10 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let (mut watches,mut worked,mut no_pay,mut missing)=(0u64,0u64,0u64,0u64);
     let (mut same_day,mut later,mut accrued)=(0_i128,0_i128,0_i128);
     for day in 1..=duration {
+        // Capture actual reservations before closing consumes them. Neither
+        // an active line nor yesterday's hiring decision proves attendance.
+        let applications = w.work.industrial.iter().map(|(who,b)| (who.clone(), b.site.clone()))
+            .collect::<Vec<_>>();
         day_measurement::enable();
         let step = Instant::now();
         w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
@@ -600,6 +609,21 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             *industrial_due.entry(who.clone()).or_default()+=due;
             booked.insert(who.as_str(),i128::from(pay.private_paid)+i128::from(pay.ordinary_paid));
         }
+        for (who,site) in applications {
+            let period = industrial_people.entry(who.clone()).or_default();
+            period.applications += 1;
+            if !booked.contains_key(who.as_str()) {
+                let stop = site.strip_prefix("site:").and_then(|key|
+                    w.stopped_plant_attributions().get(&format!("firm:{key}"))).filter(|s| s.day == day);
+                if let Some(stop) = stop {
+                    period.idle += 1;
+                    period.last_stop = Some(format!("{site}/{:?}", stop.reason));
+                } else {
+                    period.unplaced += 1;
+                }
+            }
+            period.last_application = site;
+        }
         industrial_due.retain(|who,debt| {
             let received=w.ledger.personal_receipts(who).take_while(|r|r.minute==boundary)
                 .filter(|r|r.incoming && r.id.contains(":worker:account:personal:")
@@ -626,10 +650,10 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             println!("day {day} industrial workers {} sites {} shifts {watches} hours {worked} accrued {accrued} paid on shift {same_day} older receipts {later} outstanding {} zero entitlement {no_pay} unmatched {missing}",
                 industrial_people.values().filter(|p| p.watches>0).count(),industrial_sites.len(),industrial_due.values().sum::<i128>());
             for (who,p) in &industrial_people {
-                let site=if p.watches>0 {p.last_site.as_str()} else {"arrears only"};
+                let site=if p.watches>0 {p.last_site.as_str()} else {"none"};
                 let unpaid=industrial_due.get(who).copied().unwrap_or_default();
-                println!("day {day} industrial {who} last site {site} shifts {} hours {} accrued {} received {} incl older {} outstanding {unpaid}",
-                    p.watches,p.hours,p.accrued,p.received,p.older);
+                println!("day {day} industrial {who} last site {site} shifts {} hours {} accrued {} received {} incl older {} outstanding {unpaid} applications {} last {} stopped {} {:?} other unplaced {}",
+                    p.watches,p.hours,p.accrued,p.received,p.older,p.applications,p.last_application,p.idle,p.last_stop,p.unplaced);
             }
             industrial_people.clear();
             industrial_sites.clear();
@@ -733,6 +757,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let mut deaths = BTreeMap::new();
             let mut shortages = BTreeMap::new();
             let mut empty_shelves = BTreeMap::new();
+            let mut short_centers = BTreeSet::new();
             let mut sample = None;
             let mut madrid_status = BTreeMap::new();
             for record in w.character.system.records() {
@@ -778,6 +803,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                                     "net output/imports, empty close"
                                 } else { "no net output/imports" };
                                 *empty_shelves.entry((role, group)).or_insert(0usize) += 1;
+                                if day%28==0 {short_centers.insert(center);}
                             }
                         }
                     }
@@ -787,6 +813,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             }
             println!("day {day} deaths by cause/prior role/last shortage {deaths:?} living shortages {shortages:?}");
             if !empty_shelves.is_empty() { println!("stock shortfalls by closing supply {empty_shelves:?}"); }
+            if !short_centers.is_empty() {w.report_short_ration_centers(&short_centers);}
             println!("Madrid signer {signer:?} regency {} title/health/death day/shortage {madrid_status:?}",
                 w.under_regency(madrid.as_str(), "person:historical_alfonso_xiii"));
             if let Some((_, streak, person)) = sample {

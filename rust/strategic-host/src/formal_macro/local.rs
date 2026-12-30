@@ -3145,6 +3145,11 @@ mod migration_cash_tests {
         let (mut local, _) = household_fixture();
         local.seasonal.windows.insert("wheat".into(), (crop(243,45.),1.));
         local.seasonal.granary.insert("wheat".into(),8.);
+        local.relief_food.insert("wheat".into(),10.);
+        let wheat=local.public_ration_supply("wheat",4.);
+        assert_eq!((wheat.free,wheat.locked,wheat.awarded),(2.,8.,0.));
+        assert_eq!(wheat.ceiling,2_f64.max(wheat.reserve_gap));
+        local.relief_food.remove("wheat");
         assert_eq!(local.seasonal.release_public("wheat",4.,10.,false),2.);
         assert_eq!(local.seasonal.release_public("wheat",4.,8.,true),4.);
         assert_eq!(local.seasonal.granary["wheat"],4.);
@@ -3168,6 +3173,12 @@ mod migration_cash_tests {
         assert!(local.covers_public_meals("rye",1,true));
         queue.emergency = true;
         local.public_meals = Some(Box::new(queue));
+        let locked=local.public_ration_supply("rye",0.001);
+        assert_eq!((locked.free,locked.locked,locked.awarded),(0.,0.001,0.001));
+        local.nutrition=0.79;
+        let open=local.public_ration_supply("rye",0.001);
+        assert_eq!((open.free,open.locked,open.awarded),(0.001,0.,0.001));
+        local.nutrition=1.;
         assert!(local.take_public_meal("fixture","b",1).is_none());
         assert_eq!(local.take_public_meal("fixture","b",2).as_deref(), Some("rye"));
         assert!(local.take_public_meal("fixture","b",2).is_none());

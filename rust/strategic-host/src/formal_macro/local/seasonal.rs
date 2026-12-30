@@ -82,7 +82,34 @@ impl PublicMeals {
     }
 }
 
+/// Disjoint parts of relief_food. An emergency award from yesterday can
+/// still be outstanding even if today's nutrition locks the granary again.
+pub(crate) struct PublicRationSupply {
+    pub(crate) free:f64,
+    pub(crate) locked:f64,
+    #[cfg(test)]
+    pub(crate) awarded:f64,
+    pub(crate) reserve_gap:f64,
+    pub(crate) ceiling:f64,
+}
+
 impl LocalMarket {
+    pub(crate) fn public_ration_supply(&self, good:&str, daily:f64) -> PublicRationSupply {
+        let stock=self.relief_food.get(good).copied().unwrap_or_default().max(0.);
+        let awarded=self.public_meals.as_deref().map_or(0.,|book|book.held(good)).min(stock);
+        let release=self.seasonal.releasable(good,stock,self.nutrition<0.8);
+        let free=(release-awarded).max(0.);
+        let locked=(stock-awarded-free).max(0.);
+        // The seasonal target includes ordinary supplies but not portions
+        // already committed. Do not add two bids for the same incoming lot.
+        let reserve_gap=self.reserve_bid_against(good,daily,stock-awarded);
+        PublicRationSupply {
+            free,locked,reserve_gap,ceiling:(daily-free).max(reserve_gap),
+            #[cfg(test)]
+            awarded,
+        }
+    }
+
     pub(crate) fn covers_public_meals(&self, good: &str, kg: usize, emergency: bool) -> bool {
         let stock = self.relief_food.get(good).copied().unwrap_or_default();
         let free = self.seasonal.releasable(good, stock, emergency);
@@ -197,8 +224,14 @@ impl LocalMarket {
             (grain_days(g,*h) * d - self.seasonal.private(g) - self.relief_food.get(g).copied().unwrap_or_default()).max(0.))
     }
     pub(crate) fn reserve_bid(&self, g: &str, funded_daily: f64) -> f64 {
+        self.reserve_bid_against(g,funded_daily,self.relief_food.get(g).copied().unwrap_or_default())
+    }
+    fn reserve_bid_against(&self, g:&str, funded_daily:f64, stored:f64) -> f64 {
         self.seasonal.windows.get(g).filter(|(h,_)| h.stocking)
-            .map_or(0., |(h,_)| self.reserve_shelf(g).min(grain_days(g,*h)*funded_daily))
+            .map_or(0., |(h,d)| {
+                let days=grain_days(g,*h);
+                (days*d-self.seasonal.private(g)-stored).max(0.).min(days*funded_daily)
+            })
     }
 }
 

@@ -78,6 +78,37 @@ impl InitialWorld {
         });
     }
 
+    pub(in crate::formal_bootstrap) fn report_short_ration_centers(&self,centers:&BTreeSet<String>) {
+        let pending=self.pending_rations();
+        let net=self.transport.network();
+        let mut counts=[0usize;6];
+        let mut tonnes=[0.;5];
+        for center in centers {
+            let node=&self.macro_economy.local[center];
+            let place=center.strip_prefix("market:center:").or_else(||net.area_node(&node.unit));
+            let district=place.and_then(|p|self.administrative_opening.station_district(net,p))
+                .or_else(||self.administrative_market_book()?.center_districts.get(center)?.iter().next().copied());
+            let owner=district.and_then(|d|self.administration().get(d))
+                .and_then(|s|s.controlling_government_org_id.as_deref());
+            if !owner.is_some_and(|o|self.controls_relief_store(center,o)) {counts[5]+=1;}
+            let mut amounts=[0.;5];
+            for good in crate::formal_livelihood::MEAL_GOODS {
+                let Some(row)=node.goods.get(good) else {continue};
+                let supply=node.public_ration_supply(good,row.demanded);
+                amounts[0]+=node.public_flows(good).1.max(0.)+row.imports.max(0.);
+                amounts[1]+=supply.free;
+                amounts[2]+=supply.locked;
+                amounts[3]+=supply.awarded;
+                amounts[4]+=pending.get(&(center.as_str(),good)).copied().unwrap_or_default();
+            }
+            for (i,n) in amounts.into_iter().enumerate() {
+                counts[i]+=usize::from(n>=0.001);
+                tonnes[i]+=n;
+            }
+        }
+        println!("shortage centers {} counts/net+imports,free,locked,awarded,public inbound,no control {counts:?} volumes t {tonnes:.4?}",centers.len());
+    }
+
     pub(in crate::formal_bootstrap) fn report_ration_totals(&self) {
         observe(|o|println!("public purchases cumulative [local kg,local cost,loaded kg] {:?} review outcomes {:?}",o.totals,o.outcomes));
     }
@@ -217,20 +248,21 @@ impl InitialWorld {
             if !self.macro_economy.is_staple(good) {continue;}
             let stored=node.relief_food.get(good).copied().unwrap_or_default();
             let pending=pending_by_good.get(&(center,good.as_str())).copied().unwrap_or_default();
-            let winter=node.seasonal.granary.get(good).copied().unwrap_or_default();
-            let reserve=node.reserve_bid(good,row.demanded);
+            let supply=node.public_ration_supply(good,row.demanded);
+            let winter=supply.locked;
+            let reserve=supply.reserve_gap;
             let kg=|n:f64|(n.max(0.)*1000.).floor() as i64;
             daily+=row.demanded;
-            held+=stored+pending;
+            held+=supply.free+pending;
             if row.demanded>0. {
                 missing+=row.unmet.max(row.demanded-row.consumed).max(0.);
                 shelf+=row.inventory.min(row.demanded);
             }
-            let day_need=target.limit(kg(row.demanded))-kg(stored+pending);
+            let day_need=target.limit(kg(row.demanded))-kg(supply.free+pending);
             let seasonal=if reserve>0. {
                 target.limit(kg(reserve+winter))-kg(winter+pending)
             } else {0};
-            let room=kg((row.demanded-stored).max(reserve)-pending).min(MAX_AMOUNT-kg(stored+pending));
+            let room=kg(supply.ceiling-pending).min(MAX_AMOUNT-kg(stored+pending));
             if room>0 && day_need.max(seasonal)>0 {
                 menu.push((good,row,day_need,seasonal,room));
             }

@@ -219,7 +219,7 @@ impl InitialWorld {
         let local = &self.macro_economy.local[destination];
         let stored = local.relief_food.get(good).copied().unwrap_or_default();
         let demand = local.goods[good].demanded;
-        let target = (demand - stored).max(local.reserve_bid(good, demand));
+        let target = local.public_ration_supply(good, demand).ceiling;
         if target < quantity { return Err(invalid("救济仓已有存粮或本批超过当地需求")); }
         let pending = self.relief_pending_units(destination, good);
         if pending + quantity > target { return Err(invalid("在途或中断救济货批已占用本地需求")); }
