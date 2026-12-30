@@ -485,6 +485,14 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     println!("opening {:?}  live {:?}  people {}  industrial firms {sites}", start.elapsed(), groups, original);
     let mut timings = Vec::new();
     let mut phases = Vec::new();
+    let mut window_start = 1i64;
+    let mut elapsed_us = 0u128;
+    let mut segments = [0u128; 5];
+    let mut organization_us = [0u128; 4];
+    let mut arrivals = 0usize;
+    let mut market_trades = 0usize;
+    #[cfg(feature = "baseline-profile")]
+    let mut extra_us = [0u128; 7];
     let mut alternatives = 0;
     let mut observed = 0;
     let mut waiting_since = BTreeMap::new();
@@ -520,9 +528,16 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         day_measurement::enable();
         let step = Instant::now();
         w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
-        timings.push(step.elapsed().as_millis());
-        phases.push(day_measurement::take_organization());
-        let _ = day_measurement::take();
+        let elapsed = step.elapsed();
+        timings.push(elapsed.as_millis());
+        elapsed_us += elapsed.as_micros();
+        let organization = day_measurement::take_organization();
+        phases.push(organization);
+        for (sum, us) in organization_us.iter_mut().zip(organization) { *sum += us; }
+        for (sum, us) in segments.iter_mut().zip(day_measurement::take()) { *sum += us; }
+        #[cfg(feature = "baseline-profile")]
+        for (sum, us) in extra_us.iter_mut().zip(day_measurement::take_extra()) { *sum += us; }
+        arrivals += w.macro_economy.last_arrivals().len();
         assert_eq!(w.clock.current_day(), day);
         let signer = w.org_registry.office_person(&madrid);
         if signer != last_signer.as_deref() || day == 865 || day == 866 {
@@ -532,6 +547,15 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         let (actual, authorized) = w.ledger.cash_conservation();
         assert_eq!(actual, authorized, "day {day}");
         if day % 7 == 0 || day == 1 || day == duration {
+            // The recourse window covers seven days. Include only receipts
+            // since the previous observation, excluding retained old disputes.
+            for shipment in w.macro_economy.settled_cargo().iter().chain(w.macro_economy.last_arrivals()) {
+                if shipment.arrival_hour > observed * 24 && shipment.arrival_hour <= day * 24
+                    && matches!(shipment.settlement(), crate::formal_macro::SettlementMode::OpenMarket)
+                {
+                    market_trades += 1;
+                }
+            }
             let previous_signers = previous_offices.values().filter_map(|holder| match holder {
                 Some(Principal::Person(p)) => Some(p.as_str()),
                 _ => None,
@@ -637,6 +661,8 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let mut activity = BTreeMap::new();
             let mut delays = BTreeMap::new();
             let mut current_wait = BTreeMap::new();
+            let period_end = day % 28 == 0 || day == duration;
+            let mut active_projects = BTreeMap::new();
             let mut offices = BTreeMap::new();
             let mut outcomes = BTreeMap::new();
             let mut delayed = BTreeMap::new();
@@ -718,6 +744,11 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     previous_offices.insert(row.id().clone(), holder);
                     let view = w.allocation_view(row.id().as_str())?;
                     charged += view.active;
+                    if period_end {
+                        for item in view.items.iter().filter(|i| i.active) {
+                            *active_projects.entry(item.id.split(':').next().unwrap().to_owned()).or_insert(0usize) += 1;
+                        }
+                    }
                     waiting += view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting).count();
                     for item in view.items.iter().filter(|i| i.phase == AllocationPhase::Waiting) {
                         *delays.entry(item.id.split(':').next().unwrap().to_owned()).or_insert(0usize) += 1;
@@ -754,6 +785,33 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             println!("day {day}   {:?}   active or historical {:?}   named {}   delta {}   step ms {:?}",
                 w.council_totals(), activity, w.named_people().count(), actual - authorized, timings);
             println!("day {day}   pending {pending} oldest {oldest}   occupied {charged} waiting {waiting} over capacity {over_capacity}   office/affiliation/council/allocation us {phases:?}");
+            if period_end {
+                let days = (day - window_start + 1) as u128;
+                let outside = elapsed_us.saturating_sub(segments.iter().sum());
+                let seconds = elapsed_us.max(1) as f64 / 1_000_000.;
+                println!("days {window_start}..{day}   step us total {elapsed_us} mean {} days/s {:.3}   work/enterprise/livelihood/health/market us total {segments:?} mean {:?} outside mean {}   office/affiliation/council/allocation mean us {:?}",
+                    elapsed_us / days, days as f64 / seconds, segments.map(|v| v / days),
+                    outside / days, organization_us.map(|v| v / days));
+                #[cfg(feature = "baseline-profile")]
+                {
+                    println!("days {window_start}..{day}   tail/orders/AI/finance/army/admin/events mean us {:?}",
+                        extra_us.map(|v| v / days));
+                    extra_us.fill(0);
+                }
+                // Live receipts can be archived. Endpoint counts are not
+                // period flows. Read existing rows without cloning cargo.
+                let freight = w.ledger.freight_transaction_counts();
+                let macro_lots = w.macro_economy.shipment_rows().count();
+                let active = active_projects.values().sum::<usize>();
+                println!("days {window_start}..{day}   cargo arrivals {arrivals} per day {:.2} per step second {:.2} open market deliveries {market_trades} per day {:.2}   end market shipments {macro_lots} retained freight purchase/sale/carrier receipts {freight:?} ledger postings {}   occupied slots {charged} active projects {active} by kind {active_projects:?}",
+                    arrivals as f64 / days as f64, arrivals as f64 / seconds, market_trades as f64 / days as f64, w.ledger.posting_count());
+                window_start = day + 1;
+                elapsed_us = 0;
+                segments.fill(0);
+                organization_us.fill(0);
+                arrivals = 0;
+                market_trades = 0;
+            }
             timings.clear();
             phases.clear();
         }
