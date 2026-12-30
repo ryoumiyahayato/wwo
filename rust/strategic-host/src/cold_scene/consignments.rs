@@ -24,6 +24,22 @@ pub(super) struct Fleet {
     freighter: traffic::Consist,
 }
 
+// Contract towards local +X, which faces opposite sides for opposing trains.
+// At full overlap [min,max] maps to [0,min(max,-min)]. Every intermediate
+// footprint remains inside the unsplit model, including on bridge decks.
+fn share_rail(matrix: &mut Matrix, train: Pose, weight: f32) {
+    let bounds = &train.asset.bounds;
+    let (lo, hi) = (bounds.min[0], bounds.max[0]);
+    if !(lo < 0. && hi > 0.) { return; }
+    let half = hi.min(-lo) / (hi-lo);
+    let shift = -lo * half * weight;
+    for i in 0..3 {
+        let across = matrix.0[0][i];
+        matrix.0[3][i] += across * shift;
+        matrix.0[0][i] = across * (1. - weight * (1. - half));
+    }
+}
+
 impl Fleet {
     pub(super) fn read(catalog: &Catalog) -> io::Result<Self> {
         Ok(Self {
@@ -36,10 +52,12 @@ impl Fleet {
     pub(super) fn project(
         &self,
         markers: &mut [Marker],
-        mpp: f64,
+        view: &View,
         water: impl Fn(Geo) -> Option<bool>,
-        mut draw: impl FnMut(Pose) -> bool,
+        mut draw: impl FnMut(Pose, Option<Matrix>) -> bool,
     ) {
+        let mpp = view.mpp;
+        let mut pending: BTreeMap<usize, (&mut Marker, Pose, Matrix)> = BTreeMap::new();
         for row in markers.iter_mut().take(MAX_ROWS / 2) {
             row.wash_reach = 0.;
             if let Some(turn) = row.water_turn { row.model_heading = Some(turn.course); }
@@ -62,7 +80,30 @@ impl Fleet {
                     // bed. Keep the train on the same arc, including bridges.
                     let mut train = pose(self.locomotive, (mpp * 30.).min(1080.));
                     train.pigment = LOCOMOTIVE;
-                    row.admitted = draw(train);
+                    if let Some((key, gap)) = row.rail_meet {
+                        // Use the same longitudinal expansion as View::matrix.
+                        let span = (mpp * 30.).min(1080.) * (1. + 0.28 * camera::smooth(28.,62.5,mpp));
+                        if gap < span {
+                            row.admitted = false;
+                            let Some(mut matrix) = view.matrix(train) else { continue; };
+                            let Some((other, previous, mut first)) = pending.remove(&key) else {
+                                pending.insert(key, (row, train, matrix));
+                                continue;
+                            };
+                            // Reject foreshortened turns that only look parallel on screen.
+                            let opposed = -previous.forward.dot(train.forward);
+                            let weight = camera::smooth(0.98, 0.999, opposed)
+                                * (1. - camera::smooth(0., span, gap));
+                            if weight > 0. {
+                                share_rail(&mut first, previous, weight as f32);
+                                share_rail(&mut matrix, train, weight as f32);
+                            }
+                            other.admitted = draw(previous, Some(first));
+                            row.admitted = draw(train, Some(matrix));
+                            continue;
+                        }
+                    }
+                    row.admitted = draw(train, None);
                 }
                 VehicleKind::Ship | VehicleKind::RiverBoat => {
                     if matches!(row.geometry_evidence,
@@ -92,7 +133,7 @@ impl Fleet {
                         } else { BARGE };
                     }
                     if river && !close_barge {
-                        row.admitted = draw(vessel);
+                        row.admitted = draw(vessel, None);
                         continue;
                     }
                     // The barge's flat stern is at min Z. Both washes start
@@ -126,10 +167,10 @@ impl Fleet {
                             turned = true;
                         }
                     }
-                    row.admitted = draw(vessel);
+                    row.admitted = draw(vessel, None);
                     if !row.admitted { continue; }
                     let afloat_trail = turned || if river { clear(trail) } else { afloat(trail, &water) };
-                    if !afloat_trail || !draw(trail) { continue; }
+                    if !afloat_trail || !draw(trail, None) { continue; }
                     if river {
                         // Leave the last, fading third under the route ink.
                         row.wash_reach = (-aft - 0.68 * f64::from(wake.bounds.min[2]) * trail.scale) as f32;
@@ -139,6 +180,10 @@ impl Fleet {
                 // convoys retain their original logistics presentation.
                 VehicleKind::Convoy => {}
             }
+        }
+        // A mate may have been culled or omitted by the marker budget.
+        for (_, (row, train, matrix)) in pending {
+            row.admitted = draw(train, Some(matrix));
         }
     }
 }

@@ -177,6 +177,10 @@ pub struct Marker {
     /// Resident projection and water checks must succeed in this frame.
     #[serde(skip)]
     pub(crate) admitted: bool,
+    // Frame-local pair key and separation along the installed rail in metres.
+    // The key survives filtering out untracked markers before model admission.
+    #[serde(skip)]
+    pub(crate) rail_meet: Option<(usize, f64)>,
     /// Distance aft of the barge centre to the visible wash, in model metres.
     #[serde(skip)]
     pub(crate) wash_reach: f32,
@@ -261,7 +265,8 @@ struct ProjectedCargo<'a> {
     model_heading: Option<[f64; 3]>,
     pixels_per_minute: f64,
     passing: f32,
-    meet: Option<(usize, f32)>,
+    meet: Option<(usize, f64)>,
+    rail_metres: Option<f64>,
     position: [f32; 2],
     tangent: [f32; 2],
     lon_lat: [f64; 2],
@@ -805,6 +810,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
                 metres * scale / minutes
             } else { 0. };
             clustered.insert(key, ProjectedCargo { cargo, position, tangent, model_heading, pixels_per_minute, passing: 0., meet: None, lon_lat: sample.lon_lat, kind,
+                rail_metres: rail.map(|(_,length)| length * if cargo.reversed { 1.-progress } else { progress }),
                 evidence: path.evidence, progress, aggregate_count: 1, load_units: u64::from(cargo.load_units), warning });
         }
     }
@@ -824,8 +830,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
     // to the resident fleet or use it to admit a hull over unknown water.
     let handoff = (scene.is_some() && camera.mpp > HANDOFF && camera.mpp < 60.)
         .then(|| (camera.point_projection(size), camera::smooth(HANDOFF, 60., camera.mpp) as f32));
-    if handoff.is_some() || (scene.is_some() && camera.mpp <= HANDOFF
-        && crate::transport_ribbons::logistics_opacity(camera.mpp) > 0.01) {
+    if scene.is_some() && near {
         passing_trains(&mut candidates[..visible], size);
     }
     // Only at a meet, paint both engines after the opposing coaches.
@@ -849,6 +854,8 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             position: candidate.position, tangent: candidate.tangent, lon_lat: candidate.lon_lat,
             model_heading: candidate.model_heading, water_turn: water_turn.filter(|_| camera.mpp <= HANDOFF),
             admitted: false, wash_reach: 0., selectable: candidate.cargo.selectable,
+            rail_meet: candidate.meet.and_then(|(j, distance)|
+                (candidates[j].meet.map(|p| p.0) == Some(index)).then_some((index.min(j), distance))),
             kind: candidate.kind, segment_id: candidate.cargo.segment_id.clone(),
             geometry_evidence: candidate.evidence, progress: candidate.progress,
             aggregate_count: candidate.aggregate_count, load_units: candidate.load_units,
@@ -880,7 +887,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
     if !fronts.indices.is_empty() { mesh.append(&fronts); }
     // Use only spare vertices after admission, so meeting detail never
     // displaces a selectable shipment. The budget admits a sorted prefix.
-    if scene.is_some() && (38.0..60.).contains(&camera.mpp) {
+    if handoff.is_some() {
         let view = camera.point_projection(size);
         for (i, a) in frame.markers.iter().enumerate() {
             let Some((j, _)) = candidates[i].meet else { continue; };
@@ -908,14 +915,20 @@ fn passing_trains(rows: &mut [ProjectedCargo<'_>], size: [u32; 2]) {
     use glam::Vec2;
     let visible = |p: &ProjectedCargo<'_>| p.kind == VehicleKind::Train
         && p.model_heading.is_some() && in_view(p.position.map(f64::from), size, 0.);
-    for i in 0..rows.len() {
+    // Also used by the resident fleet below the logistics ink cutoff.
+    // Group first so unrelated corridors never enter the pair loop.
+    let mut rails: Vec<_> = (0..rows.len()).filter(|&i| visible(&rows[i])).collect();
+    rails.sort_unstable_by(|&i,&j| rows[i].cargo.segment_id.cmp(&rows[j].cargo.segment_id).then(i.cmp(&j)));
+    let mut start = 0;
+    for (at, &i) in rails.iter().enumerate() {
+        if rows[rails[start]].cargo.segment_id != rows[i].cargo.segment_id { start = at; }
         let (before, rest) = rows.split_at_mut(i);
         let a = &mut rest[0];
-        if !visible(a) { continue; }
-        for (j, b) in before.iter_mut().enumerate() {
-            if a.cargo.reversed == b.cargo.reversed || !visible(b) { continue; }
+        for &j in &rails[start..at] {
+            let b = &mut before[j];
+            if a.cargo.reversed == b.cargo.reversed { continue; }
             let delta = Vec2::from_array(b.position) - Vec2::from_array(a.position);
-            if delta.length_squared() > 144.*144. || a.cargo.segment_id != b.cargo.segment_id { continue; }
+            if delta.length_squared() > 144.*144. { continue; }
             let u = Vec2::from_array(a.tangent);
             let v = Vec2::from_array(b.tangent);
             let opposing = -u.dot(v);
@@ -935,7 +948,9 @@ fn passing_trains(rows: &mut [ProjectedCargo<'_>], size: [u32; 2]) {
             // Arrow clearance is deliberately broad. Roofs need a common
             // centreline and a reliable opposite course, even on a bend.
             if opposing > 0.98 && across < 1.5 && gap.abs() < 32. {
-                let d = delta.length_squared();
+                let (Some(sa), Some(sb)) = (a.rail_metres, b.rail_metres) else { continue; };
+                let d = (sa-sb).abs();
+                if d > 1800. { continue; }
                 if a.meet.is_none_or(|p| d < p.1) { a.meet = Some((j, d)); }
                 if b.meet.is_none_or(|p| d < p.1) { b.meet = Some((i, d)); }
             }
@@ -962,7 +977,7 @@ fn draw_rail_overlap(mesh: &mut Mesh, a: &Marker, b: &Marker, view: &camera::Poi
     let gap = delta.dot(axis);
     let overlap = la + lb - gap.abs();
     if overlap <= 0. || la.min(lb) < 5. { return; }
-    let fade = camera::smooth(38., HANDOFF, mpp) * near
+    let fade = near
         * camera::smooth(0., 4., f64::from(overlap))
         * (1. - camera::smooth(0.5, 1.5, f64::from(delta.perp_dot(axis).abs())));
     for (row, len, other) in [(a, la, lb), (b, lb, la)] {

@@ -1088,9 +1088,9 @@ impl Scene {
         }
         self.residential_active = true;
         let buckets = &mut self.buckets;
-        let mut stage = |pose: Pose, fixed_id: Option<usize>| -> bool {
+        let mut stage = |pose: Pose, fixed_id: Option<usize>, projected: Option<Matrix>| -> bool {
             let stationary = fixed_id.is_some();
-            if let Some(mut matrix) = view.matrix(pose) {
+            if let Some(mut matrix) = projected.or_else(|| view.matrix(pose)) {
                 if !stationary && !traffic::liner_matrix(pose, &mut matrix, view.mpp, &water) {
                     return false;
                 }
@@ -1141,28 +1141,28 @@ impl Scene {
         let mut start = 0;
         if !mode.landmarks() {
             for &index in &self.heritage {
-                for i in start..index { stage(self.fixed[i], Some(i)); }
+                for i in start..index { stage(self.fixed[i], Some(i), None); }
                 start = index + 1;
             }
         }
-        for i in start..self.fixed.len() { stage(self.fixed[i], Some(i)); }
+        for i in start..self.fixed.len() { stage(self.fixed[i], Some(i), None); }
         let near_cargo = match mode {
             crate::ui::Mode::Economic => camera.mpp <= consignments::HANDOFF,
             crate::ui::Mode::Political => camera.mpp < consignments::POLITICAL_MAX,
             _ => false,
         };
         if near_cargo {
-            self.fleet.project(cargo,camera.mpp,&water,|pose|stage(pose,None));
+            self.fleet.project(cargo,&view,&water,|pose,matrix|stage(pose,None,matrix));
         }
         if let Some(network) = active.filter(|_| mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP) {
             self.traffic.visit_services(
                 service_seconds,
                 &live_traffic::LiveTraffic::scheduled(network),
                 true,
-                |pose| { stage(pose, None); },
+                |pose| { stage(pose, None, None); },
             );
         } else if mode == crate::ui::Mode::Political && camera.mpp < traffic::MAX_MPP {
-            self.traffic.visit_published(service_seconds, |pose| { stage(pose, None); });
+            self.traffic.visit_published(service_seconds, |pose| { stage(pose, None, None); });
         } else {
             self.traffic.clear(service_seconds);
         }
