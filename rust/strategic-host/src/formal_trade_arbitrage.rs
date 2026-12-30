@@ -3836,29 +3836,58 @@ mod tests {
             w.macro_economy.set_test_local_inventory(&source, good, 0.);
         }
         assert!(w.freight.lots.values().all(|lot| lot.owner() != OWNER));
-        // As in the Channel fixture, stock only the actual loading shelves.
-        // An unserved quay stays unserved. Let the merchant find a different
-        // itinerary before testing the fuel limits of the actual service.
+        // Check today's actual service before staging the auction. A quay
+        // without a warehouse cannot be used even by the funded fixture.
         let now = w.clock.snapshot().total_minutes;
         let mut ports = std::collections::BTreeSet::new();
+        let before = (w.ledger.posting_count(), w.transport.freight_booking_revision(), w.freight.lots.len());
         for place in ["place:new_york", "place:tokyo"] {
             let carrier = merchants.iter().find(|m| m.place == place).unwrap();
             let modes = w.trade_policy().modes_for_good(&owner.station, &carrier.station, None, GOOD).unwrap();
             let sample = w.transport.merchant_sample(&owner.place, &carrier.station, modes, now).unwrap();
+            let mut missing = false;
             for leg in sample.route().legs.iter().filter(|leg| leg.mode == TransportMode::Shipping) {
-                let Some(shore) = w.transport.bunker_shore(&leg.from) else { continue };
-                if let Some((unit, key)) = w.macro_economy.pooled_bunker_market(&w.transport, shore) {
-                    println!("three-continent {place} loading {shore} -> {key} ({unit})");
-                    ports.insert(key);
-                } else {
-                    println!("three-continent {place} no linked loading shelf at {shore}");
+                let shore = w.transport.bunker_shore(&leg.from).unwrap();
+                if w.macro_economy.pooled_bunker_market(&w.transport, shore).is_none() {
+                    missing = true;
+                    println!("three-continent {place} rejects unserved quay {shore}");
                     assert!(w.macro_economy.quote_pooled_call(&w.transport, shore, 1).is_err());
                     assert!(!w.can_supply_bulk_quay(&leg.from, 1));
                     assert!(w.macro_economy.quote_pooled_sea(&w.transport, sample.clone(),
                         Traffic::PlayerFreight, i64::MAX).is_err());
                 }
             }
+            let supplied = w.transport.merchant_bunker_sample(&sample, modes, &mut BunkerRoutes::default(),
+                |port, kg| w.can_supply_bulk_quay(port, kg));
+            if missing && supplied.is_none() {
+                let cash = w.ledger.default_account(OWNER).unwrap().available;
+                assert!(w.arbitrage_offer(owner, carrier, GOOD, cash, &w.trade_policy(),
+                    &BTreeMap::new(), &BTreeMap::new()).is_none(), "{place}: unexpected funded route");
+                assert_eq!(w.ledger.default_account(OWNER).unwrap().available, cash);
+                println!("three-continent {place} no supplied alternate before fixture");
+            }
+            // Identify the shelves on one connected alternative. This is
+            // inventory setup only: discard this plan and its routing cache.
+            // All offers below must obtain independent, paid service quotes.
+            let setup = if let Some(plan) = supplied { plan } else if missing {
+                w.transport.merchant_bunker_sample(&sample, modes, &mut BunkerRoutes::default(),
+                    |port, _| w.transport.bunker_shore(port).is_some_and(|shore|
+                        w.macro_economy.pooled_bunker_market(&w.transport, shore).is_some()))
+                    .unwrap_or_else(|| panic!("no connected physical loading shelves to {place}"))
+            } else { sample };
+            let stock_check = w.macro_economy.quote_pooled_sea(&w.transport, setup.clone(),
+                Traffic::PlayerFreight, i64::MAX);
+            println!("three-continent {place} before inventory setup: {:?}",
+                stock_check.as_ref().map(|plan| (plan.fare_centimes(), plan.arrival_minute())));
+            for leg in setup.route().legs.iter().filter(|leg| leg.mode == TransportMode::Shipping) {
+                let shore = w.transport.bunker_shore(&leg.from).unwrap();
+                let (unit, key) = w.macro_economy.pooled_bunker_market(&w.transport, shore).unwrap();
+                println!("three-continent {place} alternate loading {shore} -> {key} ({unit}), available coal {} t",
+                    w.macro_economy.local[&key].goods["coal"].inventory);
+                ports.insert(key);
+            }
         }
+        assert_eq!(before, (w.ledger.posting_count(), w.transport.freight_booking_revision(), w.freight.lots.len()));
         for port in ports {
             let coal = w.macro_economy.local[&port].goods["coal"].inventory;
             if coal < 50. {
@@ -3919,6 +3948,8 @@ mod tests {
                 assert_eq!(key, call.center);
                 println!("Atlantic quoted loading {port} via {shore} warehouse {key} single-slot kg {}", call.kg);
                 let prior = w.macro_economy.local[&call.center].goods[&call.good].inventory;
+                println!("three-continent shortage check {key} coal t {prior} -> 0 -> {} -> {prior}",
+                    (call.kg as f64 + 0.5)/1000.);
                 w.macro_economy.set_test_local_inventory(&key, "coal", 0.);
                 assert!(w.macro_economy.quote_pooled_call(&w.transport, &shore, 1)
                     .is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock));
@@ -3944,6 +3975,10 @@ mod tests {
             if offer.plan.pooled_steam() {
                 assert!(route.carrier_account_id.is_none());
                 assert!(offer.plan.bunker_stops().next().is_some());
+                for (port, call) in offer.plan.bunker_stops() {
+                    assert!(w.can_supply_bulk_quay(port, call.kg));
+                    println!("bid {place} loading {port} from {} coal kg {} cost {}", call.center, call.kg, call.estimate);
+                }
             } else {
                 assert!(w.marine_manifest(&offer.plan, GOOD, offer.quantity).unwrap().is_some());
                 assert!(route.carrier_account_id.is_some());
