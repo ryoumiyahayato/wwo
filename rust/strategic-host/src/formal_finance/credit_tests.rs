@@ -487,11 +487,23 @@ fn bank_assets_follow_paid_capital_and_returned_equity() {
     let (_, mut world) = funded_world();
     let id = world.org_registry.reporting_row(BANK).unwrap().id().clone();
     let total = world.private_credit().banks[BANK].capital_paid;
+    let account = &world.private_credit().banks[BANK].account;
+    let subscribed = world.private_credit().flows.values()
+        .filter(|flow| &flow.to == account && flow.kind == "bank_capital")
+        .map(|flow| {
+            let receipt = world.ledger.payment(&flow.id).unwrap();
+            assert_eq!(receipt.amount, flow.amount);
+            receipt.amount
+        }).sum::<i64>();
+    assert_eq!(subscribed, total, "this bank received subscriptions only");
     let votes = world.constituency(&id, Power::Capital);
     assert_eq!(votes.iter().map(|(_, n)| *n).sum::<u64>(), total as u64);
+    assert!(world.council_access(&id) >= 75);
     let assets = world.council_assets(&id);
-    assert!(assets.iter().any(|s| s.contains("银行累计实收股本") &&
-        s.contains(&world.organization_currency(BANK).amount(total))));
+    let currency = world.organization_currency(BANK);
+    let capital_line = |returned| format!("银行认购股本 {}    救助出资 {}（无票权）    清退实付 {}",
+        currency.amount(subscribed), currency.amount(0), currency.amount(returned));
+    assert!(assets.contains(&capital_line(0)), "{assets:?}");
     assert_eq!(assets.iter().filter(|s| s.starts_with("资本事项票权")).count(), votes.len());
     let before = world.ledger.cash_conservation();
     world.wind_down_commercial_bank(BANK).unwrap();
@@ -500,8 +512,9 @@ fn bank_assets_follow_paid_capital_and_returned_equity() {
     assert_eq!(bank.status, BankStatus::Closed);
     assert!(bank.equity_returned > 0);
     assert_eq!(world.ledger.cash_conservation(), before);
+    assert!(world.council_access(&id) >= 75);
     let assets = world.council_assets(&id);
-    assert!(assets.iter().any(|s| s.contains(&format!("清退实付 {}", world.organization_currency(BANK).amount(bank.equity_returned)))));
+    assert!(assets.contains(&capital_line(bank.equity_returned)), "{assets:?}");
     assert!(assets.iter().any(|s| s.contains("当前无有效资本票权")));
     assert!(!assets.iter().any(|s| s.starts_with("资本事项票权")));
 }
