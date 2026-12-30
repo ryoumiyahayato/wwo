@@ -2003,7 +2003,7 @@ struct MountainLight {
 
 fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
                   slope:vec2f,h:f32,ridge:f32,valley:f32,mpp:f32,farm:f32,rice:f32,oil:bool,
-                  paint_slope:vec2f,residency:f32,scan_light:f32,
+                  paint_slope:vec2f,residency:f32,scan_light:f32,bank_rise:f32,
                   bank_paint:vec3f,light_slope:vec2f,near_bend:f32,snow_light_frame:SheetLight,
                   slope_match:f32,face_support:f32,bend_support:f32,planes:MountainLight)->StrataPaint {
     let grade=length(slope);
@@ -2388,8 +2388,19 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let roots=mix(olive,sedges,.43+.49*riparian)*vec3f(.70,.80,.90);
         let ends=smoothstep(-.39,.52,sun+.74*fine+.39*grit);
         let humid_floor=smoothstep(.28,.68,site.climate_moisture)*riparian;
-        let tips=mix(stems,sedges,.84*green+.27*humid_floor*(1.-green))*blade;
-        let blades=mix(roots,tips,.16+.73*ends)
+        // Valley already includes the damp fraction. Keep the measured
+        // cross-slope rise separate even inside a fully mapped meadow.
+        let shelter=smoothstep(.35,4.5,bank_rise);
+        let humid=humid_floor*(.43+.57*damp);
+        let seepage=humid*(.29+.71*shelter);
+        let root_soil=mix(loam,sedges,.38+.33*damp)*vec3f(.58,.68,.78);
+        let litter=mix(roots,root_soil,seepage*(.91-.44*ends));
+        let tips=mix(stems,sedges,.84*green+(.27*humid_floor+.39*seepage)*(1.-green))*blade;
+        // As the humid meadow recedes, lose contrast between the ends
+        // and their shaded base before the close vegetation fades out.
+        let reach=1.-.28*humid*smoothstep(32.,100.,mpp);
+        let exposed_ends=.49+reach*(.73*ends-.33-.22*seepage);
+        let blades=mix(litter,tips,max(.06,exposed_ends))
             +vec3f(.079,.068,.042)*(sun+.21*fine);
         var bed=blades;
         if land.bare>0. {
@@ -3128,7 +3139,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
     }
     let cover = rural_cover(land,length(slope)/weight,height/weight,0.0);
     let grade=length(slope)/weight;
-    let valley=max(cover.damp,smoothstep(1.5,14.,(banks-height)/weight));
+    let bank_rise=(banks-height)/weight;
+    let valley=max(cover.damp,smoothstep(1.5,14.,bank_rise));
     let ground_gain = strength*modern*weight;
     // At regional scale the top-three close materials are subpixel. Blend
     // out their texture reads before applying the shared biome and relief.
@@ -3269,7 +3281,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
         }
         planes.crest_delta=(cap_light*crest_delta)*local*(1.-smoothstep(.01,.23,cover.forest+cover.crop));
         let strata=natural_strata(motif,ll,world,cover,normal_slope,height/weight,crest,paint_valley,mpp,
-            farm,cultivation.y,oil,tilt,local,scan_light,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support,
+            farm,cultivation.y,oil,tilt,local,scan_light,bank_rise,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support,
             bend_support,planes);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
         if winter_land {
