@@ -140,6 +140,7 @@ mod tests {
         let before = world.macro_economy.markets()[LONDON].commodities["coal"].inventory;
         assert!(world.order_at_counter(SHOP, "coal", total + 1).is_err());
         assert!(!world.org_can_operate(SHOP, &world.player));
+        let order = world.next_living_record;
         world.order_at_counter(SHOP, "coal", total).unwrap();
         assert_eq!(world.balance().unwrap().reserved, total);
         assert_eq!(world.macro_economy.markets()[LONDON].commodities["coal"].inventory, before);
@@ -147,9 +148,24 @@ mod tests {
         assert!(world.set_counter_open(SHOP, false).is_err());
         book_counter_worker(&mut world, "london", SHOP);
         let mut world = resume(&bootstrap, &world);
-        world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let mut meals = 0;
+        for day in 1..=2 {
+            world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            let life = world.person_livelihood(&world.player).unwrap();
+            let last = life.last_day.unwrap();
+            assert_eq!(last.day, day);
+            meals += last.automatic_food_expense;
+        }
         assert_eq!(world.holding_milli("coal"), offer.quantity_milli, "counter={:?}", world.counter_status(SHOP));
-        assert_eq!(world.balance().unwrap().cash, cash - total);
+        let payer = world.balance().unwrap().account_id;
+        let market = &world.macro_economy.markets()[LONDON].id;
+        let reference = format!("personal_life:{order}");
+        assert_eq!(world.ledger.posted_amount(&format!("purchase:{reference}"), payer,
+            world.ledger.default_account(market).unwrap().account_id, "purchase", &reference), Some(offer.goods_centimes));
+        let hold = format!("counter:{order}");
+        assert_eq!(world.ledger.posted_amount(&format!("service:{hold}"), payer,
+            world.ledger.default_account(FIRM).unwrap().account_id, "service_fee", &hold), Some(offer.service_centimes));
+        assert_eq!(world.balance().unwrap().cash, cash - total - meals);
         assert_eq!(world.balance().unwrap().reserved, 0);
         assert!(world.ledger.personal_receipts(FIRM).any(|r| r.incoming && r.kind == "service_fee" && r.amount == offer.service_centimes));
         let work = world.completed_firm_work(FIRM, 1).unwrap();

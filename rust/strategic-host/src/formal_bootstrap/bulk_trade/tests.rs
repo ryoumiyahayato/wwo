@@ -167,7 +167,13 @@ fn price(w: &InitialWorld, place: &str) -> i64 {
     let book = w.administrative_market_book().unwrap();
     let quote = &book.nodes[&book.districts[&district].0].quotes[SUGAR];
     assert!(quote.valid_at(w.clock().snapshot().total_minutes));
-    assert!(w.administrative_market_quote(district, SUGAR).is_none());
+    let market = &book.districts[&district].0;
+    let delivered = w.player_quote_center().and_then(|observer|
+        w.district_quote_snapshot(book, &observer, market, SUGAR))
+        .filter(|_| w.can_read_polity_record(&book.nodes[market].unit));
+    assert_eq!(w.administrative_market_report(district, SUGAR)
+        .map(|(id, q)| (id, q.observed_minute, q.unit_centimes)),
+        delivered.map(|(id, q)| (id, q.observed_minute, q.unit_centimes)));
     quote.unit_centimes
 }
 
@@ -183,6 +189,26 @@ fn restrict(w: &mut InitialWorld, from: &str, to: &str, treaty: TreatyKind, end:
         issuer: owner(from), counterparty: owner(to), decision: if end { DiplomaticAction::Terminate { treaty } }
         else { DiplomaticAction::Conclude { treaty, until_day: None } },
     }).unwrap();
+}
+
+// Check the departure calendar and physical bunkers, not just the distance
+// tariff. A failed steam quote normally drops out of the commercial auction.
+fn freight_terms(w: &mut InitialWorld, offers: &[Offer]) {
+    let now = w.clock.snapshot().total_minutes;
+    let latest = now + MINUTES_PER_DAY - 1;
+    for o in offers {
+        let Some(path) = w.transport.station_route(o.origin.station, o.destination.station, o.modes, 1) else {
+            panic!("no freight route {} to {}", o.origin.place, o.destination.place);
+        };
+        let ready = now + w.rail_interchange_wait(&path.route);
+        let quote = w.transport.quote_bulk(&path, 1, ready, latest)
+            .and_then(|plan| w.macro_economy.quote_pooled_sea(&w.transport, plan, Traffic::Trade, latest))
+            .map(|plan| (plan.fare_centimes(), plan.arrival_minute(), plan.canal_dues_allowed(&w.ledger, true)));
+        eprintln!("{} -> {} {} one slot fare/arrival/canal {quote:?}, ask {} bid {} need {} capital {} budget {}",
+            o.origin.place, o.destination.place, o.good, o.ask, o.bid, o.need,
+            w.macro_economy.local[&o.destination.pool.stock].producer_cash,
+            w.macro_economy.trade_budget(&o.destination.pool.unit, &w.ledger));
+    }
 }
 
 // Isolate one commodity across three markets. Both buyers can pay,
@@ -374,9 +400,13 @@ fn inbound_cloth_counts_toward_cover_without_becoming_shelf_stock() {
     let mut w = three_continent_bootstrap().create("german_empire").unwrap();
     let good = "cotton_cloth";
     let offers = competing_buyers(&mut w, good, 1.);
+    freight_terms(&mut w, &offers);
     w.dispatch_center_offers(offers).unwrap();
     assert_eq!(w.macro_economy.shipments().len(), 1);
     // Tokyo's higher net bid is now covered for the spot window.
+    let tokyo = w.stock_center(w.market_unit_at(TOKYO).unwrap(), TOKYO);
+    assert_eq!(w.bulk_inbound().get(&(tokyo.clone(), good.into())), Some(&1.));
+    assert_eq!(w.macro_economy.local[&tokyo].goods[good].inventory, 1.);
     // Its long-term stock target must not displace Berlin's current order.
     let offers = competing_buyers(&mut w, good, 1.);
     let inbound = w.dispatch_center_offers(offers).unwrap();
@@ -1275,7 +1305,7 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
     w.macro_economy.set_test_local_inventory(&source, good, 100.);
     let clear = |w: &mut InitialWorld| {
         w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
-        w.transport.advance(w.clock.snapshot().total_minutes);
+        w.advance_paid_transport(w.clock.snapshot().total_minutes);
         let first = w.macro_economy.begin_settlement(w.clock, w.population.totals(),
             &BTreeMap::new(), &mut w.transport, &mut w.ledger).unwrap();
         w.macro_economy.finish_resident_settlement(w.clock, &inputs, &mut w.ledger).unwrap();
@@ -1305,8 +1335,9 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
     let mut bids = vec![];
     match_quotes(&w, &book, &w.trade_policy(), Some(&BTreeSet::from([good])), None, Some(&mut offers), None, Some(&mut bids), None);
     assert!(bids.is_empty(), "new output must cover the full posted price");
+    freight_terms(&mut w, &offers);
     let inbound = w.dispatch_center_offers(offers).unwrap();
-    assert_eq!(inbound.len(), 2);
+    assert_eq!(inbound.len(), 2, "{inbound:?}");
     let sent: f64 = inbound.values().sum();
     let source_loss = w.macro_economy.warehouse(&source).unwrap().last_day.lost_units[good];
     assert!((w.macro_economy.local[&source].goods[good].inventory - (100. - source_loss - sent)).abs() <= 1e-12);
@@ -1321,11 +1352,17 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
         assert!(!plan.route().legs.is_empty());
         assert_eq!(order.goods_payment.unwrap().amount, row.value_centimes);
         assert_eq!(order.freight_payment.unwrap().amount, plan.fare_centimes());
-        let carrier = plan.route().carrier_account_id.clone().expect("registered terminal carrier");
+        let carrier = plan.route().carrier_account_id.clone();
+        let calls = w.transport.booked_bunker_calls(c.reservation).map(|(index, _, call, at, _)| {
+            let seller = crate::formal_ledger::Ledger::market_account_id(&w.macro_economy.markets()[&call.unit].id);
+            (format!("marine_bunker_call:{}:{index}", c.reservation), seller, at, call.estimate)
+        }).collect::<Vec<_>>();
+        assert_eq!(carrier.is_none(), plan.pooled_steam());
+        assert_eq!(!calls.is_empty(), plan.pooled_steam());
         let earned = format!("carriage-earned:{}", c.reservation);
         assert!(w.ledger.payment(&earned).is_none());
         arrivals.entry(c.arrival_minute).or_default()
-            .push((target, row.units, carrier, earned, c.fare_centimes, row.id.clone()));
+            .push((target, row.units, carrier, earned, c.fare_centimes, row.id.clone(), calls));
     }
     w.macro_economy.validate_transport(&w.transport, &w.ledger).unwrap();
 
@@ -1339,13 +1376,26 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
         let end = w.clock.snapshot().total_minutes + MINUTES_PER_DAY;
         let mut received = BTreeMap::<String, f64>::new();
         while let Some((&at, _)) = arrivals.first_key_value().filter(|(&at, _)| at <= end) {
-            w.transport.advance(at);
+            w.advance_paid_transport(at);
             let first = w.macro_economy.last_arrivals().len();
             w.macro_economy.settle_transport(&mut w.transport, &mut w.ledger, at).unwrap();
             w.assess_arrivals(first).unwrap();
-            for (id, units, carrier, earned, fare, order) in arrivals.remove(&at).unwrap() {
-                assert!(w.ledger.has_payment(&earned, crate::formal_ledger::TRANSPORT_ACCOUNT,
-                    &carrier, fare, "freight", &order));
+            for (id, units, carrier, earned, fare, order, calls) in arrivals.remove(&at).unwrap() {
+                if let Some(carrier) = carrier {
+                    assert!(w.ledger.has_payment(&earned, crate::formal_ledger::TRANSPORT_ACCOUNT,
+                        &carrier, fare, "freight", &order));
+                } else {
+                    assert!(w.ledger.payment(&earned).is_none());
+                    let mut fuel = 0;
+                    for (ticket, seller, minute, ceiling) in calls {
+                        let paid = w.ledger.posted_amount(&ticket, crate::formal_ledger::TRANSPORT_ACCOUNT,
+                            &seller, "goods", "coal").expect("prepaid pooled steam must load at each quay");
+                        assert_eq!(w.ledger.payment_minute(&ticket), Some(minute));
+                        assert!((1..=ceiling).contains(&paid));
+                        fuel += paid;
+                    }
+                    assert!((1..=fare).contains(&fuel));
+                }
                 *received.entry(id).or_default() += units;
             }
         }

@@ -404,7 +404,14 @@ fn character_publication_pays_the_local_paper_price_and_consumes_stock_once() {
     let center = world.stock_center(&unit, &place);
     // A fixed paper shelf and settled price isolate the print invoice from daily shortages.
     world.macro_economy.set_test_local_inventory(&center, "paper", 1.0);
-    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("paper").unwrap().price_centimes = 2500;
+    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("paper").unwrap().set_price(2500.);
+    let quote = world.retail_quote_at(&unit, &center, "paper", 4).unwrap();
+    let paper = world.macro_economy.local[&center].goods["paper"];
+    assert_eq!(paper.unit_price(), 2500.);
+    let ticks = paper.ask_ticks_at(quote.unit_centimes);
+    let expense = crate::formal_household::demand::precise_expense(4, ticks as u64) as i64;
+    assert_eq!(quote.amount_centimes, expense);
+    assert!(expense > 0);
     let market = world.macro_economy.markets()[&unit].id.clone();
     let national = world.macro_economy.markets()[&unit].commodities["paper"];
     assert_ne!(national.price_centimes, 2500);
@@ -429,10 +436,14 @@ fn character_publication_pays_the_local_paper_price_and_consumes_stock_once() {
     let mut issue = PublicationIssue { minute, paper_milli: 0, paid: 0, exposure: 0, shift_bps: 0,
         reason: String::new(), before, after: before };
     world.print_character_issue(&publication, &mut issue).unwrap();
-    assert_eq!((issue.paper_milli, issue.paid), (4, 10));
-    assert_eq!(world.balance().unwrap().cash, cash - 10);
-    assert_eq!(world.ledger.default_account(&market).unwrap().cash, market_cash + 10);
-    assert_eq!(world.macro_economy.local[&center].receipts_due, receipts + 10);
+    assert_eq!((issue.paper_milli, issue.paid), (4, expense));
+    assert_eq!(world.balance().unwrap().cash, cash - expense);
+    assert_eq!(world.ledger.default_account(&market).unwrap().cash, market_cash + expense);
+    assert_eq!(world.macro_economy.local[&center].receipts_due, receipts + expense);
+    let reference = format!("character-press:{}:{minute}", publication.action_id);
+    assert_eq!(world.ledger.posted_amount(&format!("purchase:{reference}"),
+        world.balance().unwrap().account_id, world.ledger.default_account(&market).unwrap().account_id,
+        "purchase", &reference), Some(expense));
     assert!((world.macro_economy.local[&center].goods["paper"].inventory - 0.996).abs() < 1e-9);
     assert!((world.macro_economy.markets()[&unit].commodities["paper"].inventory - (national.inventory - 0.004)).abs() < 1e-9);
     assert_eq!(world.macro_economy.markets()[&unit].commodities["paper"].price_centimes, national.price_centimes);
