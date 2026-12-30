@@ -2935,8 +2935,16 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
                 * coast_detail * smoothstep(.08,.83,coverage);
             // Keep the pen on the wet part of the footprint. Without
             // this fade a trace of water turns on a full dark outline.
-            let keyline = smoothstep(.19,.68,wm.land_near)
+            var keyline = smoothstep(.19,.68,wm.land_near)
                 * (1. - smoothstep(.76,1.,shore.wet)) * coast_detail * surface;
+            // Let the existing swell and paper grain interrupt the nib
+            // only on the marine side of a resolved mixed footprint.
+            if profile.x>0. && shore.wet<1. && lake_mask==0. && ice==0. && mpp<125.
+                && view.settings.y<.5 && view.map_style.y>.5 && view.road_layer.x==0u
+                && view.chart_origin.w==0. && water_weight(shore.sample)>=1. {
+                let ink_break=smoothstep(-.42,.33,granule+.61*profile.z);
+                keyline*=1.-(.28+.59*ink_break)*profile.x*marine_share*(1.-smoothstep(62.,125.,mpp));
+            }
             let sheltered=1.-smoothstep(.16,.79,wm.fetch);
             water_col = mix(water_col,vec3f(.147,.317,.329),wash * (.29 + granule * .11)*(1.-.53*reach_light));
             water_col = mix(water_col,vec3f(.048,.136,.153),
