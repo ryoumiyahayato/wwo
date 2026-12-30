@@ -215,7 +215,19 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let s=sin(angle);
     let pitch=view.chart_origin.z;
     let tilt=sqrt(max(0.,1.-pitch*pitch));
-    let inv=scale/(screen*mpp);
+    // The humid forest floor already carries the shade of culled crowns.
+    // Keep the full clearance envelope above, but give the drawn stand
+    // only a small share of their extra area. Retain the same distance
+    // falloff beyond the point where stand reaches its full size.
+    var drawn_scale=scale;
+    if !solitary && !palm && !bank && !cultivated && belt==0. && represented>1. {
+        let interior=humid_interior(cover,site,grade,height)
+            *(1.-smoothstep(0.,.05,cover.crop+cover.urban+cover.bare+cover.snow+cover.damp+farm));
+        let joined=interior*smoothstep(.19,.41,pattern.x);
+        let visible_area=1.+(represented-1.)*mix(1.,.10,joined);
+        drawn_scale=mix(natural/unit,breadth*sqrt(visible_area/represented)/3.7,stand)*variation;
+    }
+    let inv=drawn_scale/(screen*mpp);
     let x=vec3f(2.*c*inv.x,2.*s*pitch*inv.y,s*tilt*inv.y*.25);
     let z=vec3f(2.*s*inv.x,-2.*c*pitch*inv.y,-c*tilt*inv.y*.25);
     let y=vec3f(0.,2.*tilt,-pitch*.25)*(rise/(screen.y*mpp));
