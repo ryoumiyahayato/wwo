@@ -1293,6 +1293,23 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
     let [source, berlin, tokyo] =
         [NEW_YORK, BERLIN, TOKYO].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
     let buyers = [&berlin, &tokyo];
+    // A single meal basket survives the forward-order cap. Count same-day
+    // clearance, longer crossings and substitute production exactly once.
+    let mut meals = InboundBook::default();
+    meals.meals.insert(berlin.clone(), wallets.to_vec());
+    let forward = |book: &InboundBook, commissioned| {
+        let incoming = book.all.get(&(berlin.clone(), "rice".into())).copied().unwrap_or_default();
+        let once = book.forward_meal(&berlin, ticks, incoming, commissioned);
+        restock_limit(0., 0., 0., incoming, once)
+    };
+    assert_eq!(forward(&meals, 0.), 0.002);
+    meals.all.insert((tokyo.clone(), "rice".into()), 0.002);
+    assert_eq!(forward(&meals, 0.), 0.002);
+    meals.all.insert((berlin.clone(), "rice".into()), 0.001);
+    assert_eq!(forward(&meals, 0.), 0.001);
+    assert_eq!(forward(&meals, 0.001), 0.);
+    meals.all.insert((berlin.clone(), "maize".into()), 0.001);
+    assert_eq!(forward(&meals, 0.), 0.);
     // Keep the opening households and tills. Isolate purchases from local
     // production so the only possible fill is a delivery from the third market.
     let mut inputs = w.local_economic_inputs(&BTreeMap::new());
