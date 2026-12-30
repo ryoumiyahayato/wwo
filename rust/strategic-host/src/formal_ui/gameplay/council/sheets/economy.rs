@@ -1,10 +1,44 @@
 use super::*;
+use wwo_map_lab::formal_bootstrap::allocation::AllocationPhase;
 
 impl Sheet {
-    pub(super) fn assets(&mut self, w: &InitialWorld, id: &OrgId) {
+    fn project_filters(&mut self, selected: Option<ProjectFilter>) {
+        use ProjectFilter::*;
+        self.options([(All, "全部项目"), (Active, "在办"), (Waiting, "等待"), (Manual, "手动锁定")]
+            .map(|(filter, label)| {
+                let on = selected == Some(filter);
+                (label.into(), (!on).then(|| Choice::Detail(Page::Projects(filter))), on)
+            }));
+    }
+
+    pub(super) fn projects(&mut self, w: &InitialWorld, id: &OrgId, filter: ProjectFilter) {
+        let mut view = match w.allocation_view(id.as_str()) {
+            Ok(v) => v,
+            Err(e) => { self.note(e.to_string()); return; }
+        };
+        self.project_filters(Some(filter));
+        view.items.retain(|item| match filter {
+            ProjectFilter::All => true,
+            ProjectFilter::Active => item.active,
+            ProjectFilter::Waiting => item.phase == AllocationPhase::Waiting,
+            ProjectFilter::Manual => item.manual,
+        });
+        self.section(format!("项目索引  ·  {} 项  ·  在办含等待", view.items.len()));
+        for item in view.items {
+            let lock = if item.manual { "锁定 " } else { "" };
+            self.button(format!("{}  ·  {}  ·  {lock}{}%", item.name, item.phase.label(),
+                item.target.percent()), Choice::Detail(Page::Item(item.id)));
+        }
+    }
+
+    pub(super) fn assets(&mut self, w: &InitialWorld, id: &OrgId, can_read: bool) {
         self.section("账本与产权");
-        if w.council_access(id) >= 75 {
+        let projects = can_read.then(|| w.allocation_view(id.as_str()));
+        if let Some(result) = &projects {
             self.button("查阅收支、冻结款和货批", Choice::Detail(Page::Journal));
+            if result.as_ref().is_ok_and(|v| !v.items.is_empty()) {
+                self.project_filters(None);
+            }
         }
         for line in w.council_assets(id) { self.text(line); }
         let holdings = w.council_holding_details(id);
@@ -12,8 +46,8 @@ impl Sheet {
             self.section("资产、用地与经营关系");
             for line in holdings { self.text(line); }
         }
-        if w.council_access(id) < 75 { return; }
-        let view = match w.allocation_view(id.as_str()) {
+        let Some(projects) = projects else { return };
+        let view = match projects {
             Ok(v) => v,
             Err(e) => { self.note(e.to_string()); return; }
         };

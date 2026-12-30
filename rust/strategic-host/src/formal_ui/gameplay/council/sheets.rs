@@ -36,7 +36,7 @@ impl Sheet {
         let minimum = match &page {
             Page::Main(Tab::Summary | Tab::Charter) => 1,
             Page::Main(Tab::Factions | Tab::Hierarchy | Tab::Assets) => 50,
-            Page::Main(Tab::Motions) | Page::Motion(_) | Page::Weights(_) | Page::Item(_) => 75,
+            Page::Main(Tab::Motions) | Page::Motion(_) | Page::Weights(_) | Page::Item(_) | Page::Projects(_) => 75,
             Page::Confirm(Decision::Partnership(_) | Decision::ApplyDock(..) | Decision::CancelDock(_)) => 1,
             _ => 75,
         };
@@ -62,7 +62,8 @@ impl Sheet {
             Page::Main(Tab::Summary) => self.summary(w, id, row),
             Page::Main(Tab::Charter) => self.charter(w, id, row),
             Page::Main(Tab::Factions) => self.factions(w, id, row),
-            Page::Main(Tab::Assets) => self.assets(w, id),
+            Page::Main(Tab::Assets) => self.assets(w, id, access >= 75),
+            Page::Projects(filter) => self.projects(w, id, filter),
             Page::Main(Tab::Motions) => self.motions(w, id),
             Page::Main(Tab::Hierarchy) => self.hierarchy(w, id, row),
             Page::Weights(p) => self.weights(w, id, p),

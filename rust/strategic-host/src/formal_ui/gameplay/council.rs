@@ -32,9 +32,13 @@ impl Tab {
     ];
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum ProjectFilter { All, Active, Waiting, Manual }
+
 #[derive(Clone)]
 enum Page {
     Main(Tab),
+    Projects(ProjectFilter),
     Item(String),
     Issue(Measure),
     Motion(u64),
@@ -349,6 +353,13 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
             match choice {
                 Choice::Draft(..) | Choice::Sign(_) | Choice::Visit(_) | Choice::Docket(_) => return Err(stale()),
                 Choice::Section(tab) => state.section(tab),
+                Choice::Detail(Page::Projects(filter)) => {
+                    if let Some((Page::Projects(current), _)) = state.trail.last_mut() {
+                        *current = filter;
+                    } else {
+                        state.trail.push((Page::Projects(filter), old_offset));
+                    }
+                }
                 Choice::Detail(page) => state.trail.push((page, old_offset)),
                 Choice::Terms(offer) => {
                     let Some((Page::Talk(terms), _)) = state.trail.last_mut() else { return Err(stale()); };
