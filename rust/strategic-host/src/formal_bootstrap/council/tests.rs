@@ -1152,6 +1152,37 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             if period_end {
                 let (open,spare,stocked,late)=w.subscription_windows(day)?;
                 println!("day {day}   due paper gaps {open} with member surplus {spare} also quoted {stocked}   paid after review day in 28d {late}");
+                let requests=w.paper_orders()?;
+                let inbound=w.inbound_book();
+                let mut totals=[0_f64;7];
+                let mut gaps=BTreeSet::new();
+                for (center,&quantity) in &requests {
+                    let node=&w.macro_economy.local[center];
+                    let row=&node.goods["paper"];
+                    let arriving=inbound.all.get(&(center.clone(),"paper".into())).copied().unwrap_or_default();
+                    let foreign=node.paper_forwarded.map_or(0.,|(_,n)|n);
+                    if quantity>row.inventory+arriving+foreign {gaps.insert(center.as_str());}
+                    for (sum,n) in totals.iter_mut().zip([quantity,row.inventory,arriving,foreign,row.produced,row.imports,row.exports]) {
+                        *sum+=n;
+                    }
+                }
+                let mut mills=BTreeSet::new();
+                let mut reasons=BTreeMap::<String,usize>::new();
+                let mut sample=None;
+                for (plant,_) in w.industrial_plants().filter(|(p,_)|p.outputs.contains_key("paper")) {
+                    let Ok(center)=w.credit_center(plant) else {continue};
+                    if !gaps.contains(center.as_str()) {continue;}
+                    mills.insert(center);
+                    if let Some(stop)=w.stopped_plant_attributions().get(&plant.firm()) {
+                        *reasons.entry(format!("{:?}",stop.reason)).or_default()+=1;
+                        if sample.is_none() {
+                            sample=stop.assessment.as_ref().map(|a|(plant.firm(),a.commissioned_batches,
+                                a.missing_materials.first(),a.replacement_margin,a.available_cash,a.required_cash));
+                        }
+                    }
+                }
+                println!("day {day} paper order sites {} milli [requested,shelf,inbound,commissioned elsewhere,output,imports,exports] {:?} uncovered {} with mills {} last shift stops {reasons:?} sample (firm,batches,missing,margin,cash,required) {sample:?}",
+                    requests.len(),totals.map(|n|(n*1000.).round() as i64),gaps.len(),mills.len());
             }
             println!("day {day}   {:?}   active or historical {:?}   named {}   delta {}   step ms {:?}",
                 w.council_totals(), activity, w.named_people().count(), actual - authorized, timings);

@@ -205,7 +205,11 @@ impl InitialWorld {
     // after the next clearing. Do not reserve the train or move money for a bid.
     fn place_restock_bids(&mut self, bids: Vec<Offer>, inbound: &InboundBook) -> io::Result<()> {
         let mut routes = BunkerRoutes::default();
-        for node in self.macro_economy.local.values_mut() { node.export_bids.clear(); }
+        let day=self.clock.current_day();
+        for node in self.macro_economy.local.values_mut() {
+            node.export_bids.clear();
+            node.paper_forwarded=None;
+        }
         let mut capital = BTreeMap::new();
         let mut budgets = BTreeMap::new();
         let mut imports = BTreeMap::new();
@@ -295,6 +299,10 @@ impl InitialWorld {
             let local = (shared - *fees).max(0).min(*remaining);
             *remaining -= local;
             *fees -= shared - local;
+            if bid.good.as_str()=="paper" {
+                let destination=self.macro_economy.local.get_mut(&key.0).unwrap();
+                destination.paper_forwarded.get_or_insert((day,0.)).1+=lot.units;
+            }
             *self.macro_economy.local.get_mut(&bid.origin.pool.stock).unwrap()
                 .export_bids.entry(Arc::unwrap_or_clone(bid.good)).or_default() += lot.units;
         }

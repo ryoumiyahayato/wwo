@@ -255,6 +255,9 @@ pub(crate) struct LocalMarket {
     pub input_orders: BTreeMap<String, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub export_bids: BTreeMap<String, f64>,
+    // Destination side of accepted paper export bids, before any dispatch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper_forwarded: Option<(i64,f64)>,
     /// Actual non-household spot sales outside the market's daily settlement.
     /// The two values are unobserved volume and its trailing daily rate.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -914,6 +917,7 @@ impl MacroEconomy {
                     goods,
                     input_orders: BTreeMap::new(),
                     export_bids: BTreeMap::new(),
+                    paper_forwarded: None,
                     paid_orders: BTreeMap::new(),
                     funded_household: BTreeMap::new(), class_checkout: None,
                     household_remainders: BTreeMap::new(),
@@ -1153,6 +1157,8 @@ impl MacroEconomy {
                     .chain(&node.material_turnover)
                     .chain(&node.off_market_output)
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
+                || node.paper_forwarded.is_some_and(|(day,q)|day!=self.last_settlement_hour()/24
+                    || !node.goods.contains_key("paper") || !q.is_finite() || q<=0.)
                 || node.paid_orders.iter().chain(&node.funded_household).chain(&node.internal_use).any(|(good, q)| {
                     !node.goods.contains_key(good) || q.iter().any(|n| !n.is_finite() || *n < 0.)
                 })
@@ -1240,6 +1246,13 @@ impl MacroEconomy {
             if let Some(power) = market.commodities.get_mut("electricity_service") { power.inventory = 0.; }
         }
         self.validate_civic_receipts(&local, ledger, minute)?;
+        if local.values().any(|m|m.paper_forwarded.is_some()) {
+            let sent=local.values().filter_map(|m|m.export_bids.get("paper")).sum::<f64>();
+            let assigned=local.values().filter_map(|m|m.paper_forwarded.map(|(_,q)|q)).sum::<f64>();
+            if !sent.is_finite() || !assigned.is_finite() || (sent-assigned).abs()>1e-9*sent.max(1.) {
+                return Err(invalid("paper commissions do not match accepted exports"));
+            }
+        }
         let mut sequence = 0;
         for node in local.values_mut() {
             sequence = sequence.max(node.history.restore(&self.inputs, self.last_settlement_hour / HOURS_PER_DAY)?);
@@ -3109,7 +3122,7 @@ mod migration_cash_tests {
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(), public_meals: None,
             seasonal: Default::default(), opening_float_share: None,
-            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paper_forwarded:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
             background_wages: Default::default(), background_shifts: Default::default(),

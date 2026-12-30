@@ -227,9 +227,11 @@ impl InitialWorld {
         local: &mut BTreeMap<String, crate::formal_macro::LocalInputs>,
     ) -> std::io::Result<BTreeMap<String,i64>> {
         let bids = self.macro_economy.capital_bids(&self.ledger);
-        if !bids.is_empty() {
+        let paper=self.paper_orders()?;
+        if !bids.is_empty() || !paper.is_empty() {
             let inbound = self.inbound_book();
             self.macro_economy.offer_machine_work(bids, &inbound.all);
+            self.macro_economy.offer_paper_work(self.clock.current_day(),paper,&inbound.all);
         }
         // Use the same ownership boundary as the six cash pools, including
         // government-sponsored sites and the operator after a takeover.

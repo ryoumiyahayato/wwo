@@ -1702,9 +1702,38 @@ fn p496b_funded_coke_forward_order_retries_without_double_counting() {
     assert_eq!(posted(&w, &rejected_origin), 0.);
     let mut covered = InboundBook::default();
     covered.all.insert((dest.clone(), good.into()), 1.);
-    covered.soon.insert((dest, good.into()), 1.);
-    w.place_restock_bids(vec![valid], &covered).unwrap();
+    covered.soon.insert((dest.clone(), good.into()), 1.);
+    w.place_restock_bids(vec![valid.clone()], &covered).unwrap();
     assert_eq!(posted(&w, &origin), 0.);
+    // A paper session goes to the destination book only on acceptance.
+    valid.good=Arc::new("paper".into());
+    valid.mass=w.macro_economy.center_terms("paper").unwrap().0;
+    for center in [&origin,&dest] {
+        w.macro_economy.set_test_local_inventory(center,"paper",0.);
+    }
+    let mut session=InboundBook::default();
+    session.paper.insert(dest.clone(),1.);
+    w.place_restock_bids(vec![valid],&session).unwrap();
+    let day=w.clock.current_day();
+    let accepted=w.macro_economy.local[&origin].export_bids["paper"];
+    assert!((0.001..=1.).contains(&accepted));
+    assert_eq!(w.macro_economy.local[&dest].paper_forwarded,Some((day,accepted)));
+    let mut saved=serde_json::to_value(&w.macro_economy.local[&dest]).unwrap();
+    let read=|value|serde_json::from_value::<crate::formal_macro::LocalMarket>(value).unwrap().paper_forwarded;
+    assert_eq!(read(saved.clone()),Some((day,accepted)));
+    saved.as_object_mut().unwrap().remove("paper_forwarded");
+    assert_eq!(read(saved),None);
+    w.macro_economy.local.get_mut(&dest).unwrap().paper_forwarded=None;
+    let base=w.macro_economy.commissioning_shortfall(&dest,"paper");
+    w.macro_economy.offer_paper_work(day,session.paper.clone(),&session.all);
+    assert_eq!(w.macro_economy.commissioning_shortfall(&dest,"paper"),base);
+    w.macro_economy.local.get_mut(&dest).unwrap().paper_forwarded=Some((day,accepted));
+    w.macro_economy.offer_paper_work(day,session.paper.clone(),&session.all);
+    let pending=w.macro_economy.commissioning_shortfall(&dest,"paper");
+    w.place_restock_bids(Vec::new(),&session).unwrap();
+    assert_eq!(w.macro_economy.local[&dest].paper_forwarded,None);
+    w.macro_economy.offer_paper_work(day,session.paper,&session.all);
+    assert!((w.macro_economy.commissioning_shortfall(&dest,"paper")-pending-accepted).abs()<1e-8);
     assert_eq!(w.ledger.snapshot(), before);
     assert!(w.macro_economy.shipments().is_empty());
 }

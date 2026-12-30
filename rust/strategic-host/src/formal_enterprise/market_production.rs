@@ -268,7 +268,8 @@ impl MacroEconomy {
             let mut line = plant.clone();
             line.outputs.retain(|id, q| {
                 let (paid, open) = self.commissioned_orders(center, id);
-                let target = (paid + open) * self.target_stock_days(id).unwrap_or_default().max(1.);
+                let target = (paid + open) * self.target_stock_days(id).unwrap_or_default().max(1.)
+                    + self.paper_session(center,id);
                 let lot = *q as f64 / 1000.;
                 node.goods[id].inventory + self.committed_output(center, id) + lot <= (2. * target).max(lot)
             });
@@ -507,6 +508,43 @@ impl MacroEconomy {
         (turnover, open)
     }
 
+    pub(crate) fn offer_paper_work(&mut self, day:i64, orders:BTreeMap<String,f64>,
+        inbound:&BTreeMap<(String,String),f64>) {
+        for row in self.industrial_orders.values_mut().filter_map(|goods|goods.get_mut("paper")) {
+            row.pending_assets=0.;
+        }
+        if orders.is_empty() {return;}
+        // Old saves record accepted export requests only on the supplier.
+        // Wait for one complete clearing if their recipients are unknown.
+        let mut exports=0.;
+        let mut forwarded=0.;
+        for node in self.local.values() {
+            exports+=node.export_bids.get("paper").copied().unwrap_or_default();
+            if let Some((date,q))=node.paper_forwarded {
+                if date!=day {return;}
+                forwarded+=q;
+            }
+        }
+        if (exports-forwarded).abs()>1e-9*exports.max(1.) {return;}
+        for (center,quantity) in orders {
+            let Some(node)=self.local.get(&center) else {continue};
+            let placed=node.paper_forwarded.map_or(0.,|(_,q)|q);
+            let arriving=inbound.get(&(center.clone(),"paper".into())).copied().unwrap_or_default();
+            // Today's shelf and undelivered batches are netted at the plant,
+            // jointly with ordinary sales. This order earns no turnover.
+            let pending=(quantity-placed-arriving).max(0.);
+            if pending>0. {
+                self.industrial_orders.entry(center).or_default().entry("paper".into())
+                    .or_default().pending_assets=pending;
+            }
+        }
+    }
+
+    fn paper_session(&self,center:&str,good:&str)->f64 {
+        if good!="paper" {return 0.;}
+        self.industrial_orders.get(center).and_then(|rows|rows.get(good)).map_or(0.,|q|q.pending_assets)
+    }
+
     fn committed_output(&self, center: &str, good: &str) -> f64 {
         self.industrial_output_milli.get(center).and_then(|goods| goods.get(good))
             .copied().unwrap_or_default() as f64 / 1000.
@@ -532,7 +570,7 @@ impl MacroEconomy {
         let available = (shelf - reserve).max(0.);
         let pending = self.industrial_orders.get(center).and_then(|orders| orders.get(good))
             .map_or(0., |order| order.pending_assets);
-        // An equipment order is a one-off lot. It must not enter the
+        // Equipment and individual paper orders are one-off lots. They must not enter the
         // seven-day sales multiplier or compete a second time with cargo.
         (turnover + open + pending - available - self.committed_output(center, good)).max(0.)
     }
@@ -554,7 +592,7 @@ impl MacroEconomy {
             let (paid, open) = self.commissioned_orders(center, id);
             let stock = node.goods[id];
             let days = self.inputs.indexes.get(id).map(|&i| self.inputs.commodities[i].target_stock_days);
-            let target = (paid + open) * days.unwrap_or_default().max(1.);
+            let target = (paid + open) * days.unwrap_or_default().max(1.) + self.paper_session(center,id);
             (*q as f64 / 1000., stock.unit_price(), stock.inventory + self.committed_output(center, id), target)
         }), wages + materials).floor() as i64
     }
@@ -1126,7 +1164,8 @@ mod tests {
                 let shelf = if self.target_stock_days(good) == Some(0.) { 0. } else { node.goods[good].inventory.max(0.) };
                 let horizon = if industrial_buffer(good) { 7. } else { 1. };
                 let exports = node.goods[good].exports;
-                let net = ((paid - exports) * horizon + exports + open - shelf).min(paid + open);
+                let net = ((paid - exports) * horizon + exports + open - shelf).min(paid + open)
+                    + self.paper_session(&q.center,good);
                 let milli = (net - committed).max(0.) * 1000.;
                 let full = (milli / qty as f64).floor();
                 let tail = milli - full * qty as f64;
@@ -1304,6 +1343,17 @@ mod tests {
         let center = economy.markets[unit].id.clone();
         economy.open_local(std::iter::once((center.as_str(), unit.as_str(), world.population().totals()[unit])));
         economy.last_settlement_hour = 24;
+        economy.set_test_local_inventory(&center,"paper",1.);
+        let paper=BTreeMap::from([(center.clone(),8.)]);
+        let incoming=BTreeMap::from([((center.clone(),"paper".into()),2.)]);
+        economy.offer_paper_work(1,paper,&incoming);
+        assert_eq!(economy.paper_session(&center,"paper"),6.);
+        assert_eq!(economy.commission_batches(&center,"paper",1000),5);
+        economy.industrial_output_milli.entry(center.clone()).or_default().insert("paper".into(),5000);
+        assert_eq!(economy.commission_batches(&center,"paper",1000),0);
+        assert_eq!(economy.local[&center].paid_order_rate("paper"),0.);
+        economy.industrial_output_milli.clear();
+        economy.industrial_orders.clear();
         economy.set_test_local_inventory(&center, "cotton_cloth", 1.);
         let failed = economy.credit_purchase(unit, &center, "cotton_cloth", 1000, |_| {
             Err(std::io::Error::other("declined invoice"))
