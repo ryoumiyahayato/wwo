@@ -347,11 +347,9 @@ fn government_rations_share_the_treasury_and_hold_the_slot_until_landing() -> io
     let source=w.stock_center("united_states_1900","place:new_york");
     w.macro_economy.set_test_local_inventory(&source,"wheat",1_000_000.);
     w.macro_economy.set_test_local_inventory(&center,"wheat",0.);
+    empty_ration_store(&mut w,&center);
     let buyer=w.macro_economy.local.get_mut(&center).unwrap();
-    for row in buyer.goods.values_mut() {row.demanded=0.;row.unmet=0.;}
-    let wheat=buyer.goods.get_mut("wheat").unwrap();
-    wheat.demanded=2.;
-    wheat.unmet=2.;
+    buyer.goods.get_mut("wheat").unwrap().unmet=2.;
     let capital=buyer.producer_cash;
     w.refresh_administrative_markets();
     let key="rations";
@@ -362,7 +360,12 @@ fn government_rations_share_the_treasury_and_hold_the_slot_until_landing() -> io
     let before=w.allocation_view(&owner)?.active;
     let available=w.ledger.default_account(&owner).unwrap().available;
     let centers=w.procurement_centers(&owner,unit,&[district]);
-    let batch=w.prepare_rations(&owner,&centers,25_000).unwrap();
+    assert!(centers.iter().any(|(_,id)| id==&center));
+    assert!(w.ration_demand(&owner), "{center}: no uncovered food demand");
+    let batch=w.prepare_rations(&owner,&centers,25_000).unwrap_or_else(|| panic!(
+        "{owner}: operating={} mandate={} player={} slots={} residents={}",
+        w.organization_operating(&owner),w.diplomatic_mandate(&owner),w.player_directs(&owner),
+        w.allocation_room(&owner),w.macro_economy.local[&center].residents_served));
     assert!(batch.claim().gap>0);
     assert_eq!(w.allocation_view(&owner)?.active,before);
     assert_eq!(w.ledger.default_account(&owner).unwrap().available,available);
@@ -467,10 +470,8 @@ fn three_continents_pay_for_local_stores_and_rations_once_and_restore() -> io::R
         let market = world.macro_economy.markets()[unit].id.clone();
         let seller = format!("account:market_receipts:{market}");
         let goods = [("small_arms", 250, 121.5), ("ammunition", 500, 81.25), ("paper", 1250, 33.9)];
-        let local = world.macro_economy.local.get_mut(&center).unwrap();
-        local.residents_served = 100.;
-        for row in local.goods.values_mut() { row.demanded = 0.; }
-        local.goods.get_mut("wheat").unwrap().demanded = 2.;
+        empty_ration_store(&mut world, &center);
+        world.macro_economy.local.get_mut(&center).unwrap().residents_served = 100.;
         world.macro_economy.set_test_local_inventory(&center, "wheat", 8.);
         let (_, food) = world.macro_economy.credit_spot_quote(unit, &center, "wheat", 2000)?;
         let mut paid = food;

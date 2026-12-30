@@ -478,6 +478,22 @@ impl InitialWorld {
     }
 }
 
+// The opening harvest can already cover this small order in another staple.
+// Model an exhausted public store before setting the shelf and treasury.
+#[cfg(test)]
+fn empty_ration_store(world: &mut InitialWorld, center: &str) {
+    let node = world.macro_economy.local.get_mut(center).unwrap();
+    assert!(node.public_meals.is_none(), "{center}: outstanding household shares");
+    node.seasonal.granary.clear();
+    node.relief_food.clear();
+    for row in node.goods.values_mut() {
+        row.demanded = 0.;
+        row.unmet = 0.;
+    }
+    node.goods.get_mut("wheat").unwrap().demanded = 2.;
+    assert_eq!(node.reserve_bid("wheat", 2.), 0., "{center}: separate winter order");
+}
+
 #[cfg(test)]
 mod treasury_circulation {
     use super::*;
@@ -504,10 +520,8 @@ mod treasury_circulation {
             let owner = format!("organization:gov_{unit}");
             let district = world.administrative_opening.places[place];
             let center = world.stock_center(unit, place);
-            let local = world.macro_economy.local.get_mut(&center).unwrap();
-            local.residents_served = 100.;
-            for row in local.goods.values_mut() { row.demanded = 0.; }
-            local.goods.get_mut("wheat").unwrap().demanded = 2.;
+            empty_ration_store(&mut world, &center);
+            world.macro_economy.local.get_mut(&center).unwrap().residents_served = 100.;
             for other in ["paper","small_arms","ammunition"] {
                 world.macro_economy.set_test_local_inventory(&center,other,0.);
             }
