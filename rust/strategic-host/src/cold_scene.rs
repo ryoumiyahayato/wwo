@@ -758,9 +758,9 @@ impl Scene {
                 }
                 let neighbour = pose.nearest_house(&plan.instances)?;
                 eprintln!(
-                    "supercity placed {name} lon={} lat={} mesh={} land={} nearest_m={:.1} longest_ratio={:.4} shift_m={:.3}",
+                    "supercity placed {name} lon={} lat={} mesh={} land={} nearest_m={:.1} longest_ratio={:.4} shift_m={:.3}{}",
                     p[0],p[1],pose.asset.id.0,land,pose.up.distance(neighbour.up)*EARTH,
-                    pose.longest()/neighbour.longest(),shift
+                    pose.longest()/neighbour.longest(),shift,landings.notes.get(&i).map_or("", String::as_str)
                 );
                 supercities.insert(pose.asset.id, name.to_owned());
             }
@@ -911,7 +911,7 @@ impl Scene {
             great_walls: great_walls::Walls::new(device, format, grid, water, elevation)?,
             fixed,
             worksites: plan.worksites,
-            site_details: worksites::Details::upload(device, &catalog, &totals, &landings),
+            site_details: worksites::Details::upload(device, &catalog, &totals, &landings.meshes),
             finishes,
             site_indices,
             heritage,
