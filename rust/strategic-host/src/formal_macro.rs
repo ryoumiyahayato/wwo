@@ -1145,6 +1145,8 @@ impl MacroEconomy {
                 || shipment.settlement().public() && shipment.dispatch_hour > economy.last_settlement_hour
                 || (shipment.carriage.is_none() && shipment.arrival_hour <= economy.last_settlement_hour) || shipment.arrival_hour <= shipment.dispatch_hour
                 || shipment.units <= 0.0 || !shipment.valid_invoice()
+                || matches!(shipment.settlement(), SettlementMode::Relief(t)
+                    if t.custody_since.is_some_and(|at| at > clock.snapshot().total_minutes))
                 || (shipment.origin == shipment.destination && !shipment.internal_transfer()) || !economy.markets.contains_key(&shipment.origin)
                 || shipment.carriage.is_none() && !valid_route
                 || !economy.markets.get(&shipment.destination).is_some_and(|m| m.commodities.contains_key(&shipment.commodity))
@@ -1653,13 +1655,23 @@ impl MacroEconomy {
             let buyer = c.settlement.payer(&self.markets[&shipment.destination].id);
             self.validate_pooled_bunkers(ledger, transport, c.reservation)?;
             let refund = transport.unused_fare(c.reservation).unwrap_or(0);
+            // A cancellation at the loading terminal keeps the unused outbound
+            // ticket. A completed return instead keeps its spent return ticket.
+            let cancelled_at_source = shipment.relief_in_custody() && c.held;
+            if shipment.relief_in_custody() {
+                let home = c.centers.as_ref().and_then(|p| transport.freight_terminal(&p[0]));
+                let station = if c.held { transport.held(c.reservation) } else { transport.completed(c.reservation) };
+                if station.is_none() || station != home || ledger.has_settled_import_duty(&shipment.id) {
+                    return Err(invalid("退运公粮与原仓保管票不符"));
+                }
+            }
             if transport.traffic(c.reservation) != Some(Traffic::Trade)
                 || plan.route().carrier_account_id.as_deref().is_some_and(|id| !ledger.is_carrier_account(id))
                 || carriage_corridor(plan) != shipment.route_id || plan.route().from != c.from
                 || c.held_since.is_some_and(|since| !c.held || since < 0)
                 || c.centers.as_ref().map_or_else(|| transport.network().area_node(
                     if c.returning { &shipment.origin } else { &shipment.destination }),
-                    |pair| transport.freight_terminal(&pair[usize::from(!c.returning)])) != Some(plan.route().to.as_str())
+                    |pair| transport.freight_terminal(&pair[usize::from(!c.returning || cancelled_at_source)])) != Some(plan.route().to.as_str())
                 || plan.load_units() != c.mass_slots.unwrap_or_else(|| shipment.units.ceil() as u32) || c.fare_centimes != c.settlement.fare(plan)
                 || plan.arrival_minute() != c.arrival_minute || c.held != transport.held(c.reservation).is_some()
                 || refund == 0 && matches!(c.settlement, SettlementMode::Relief(_))
@@ -1704,6 +1716,7 @@ impl MacroEconomy {
         // payment errors and keep undelivered reservations available to retry.
         for position in self.changed_shipments(transport) {
             let row = &self.shipments[&position];
+            if row.relief_in_custody() { continue; }
             let c = row.carriage.as_ref().unwrap();
             if c.held && row.settlement().insured() {
                 if let Some((edge, slots)) = transport.merchant_casualty_debit(c.reservation) {
@@ -1732,6 +1745,10 @@ impl MacroEconomy {
                 }
             }
             if c.returning {
+                if matches!(c.settlement, SettlementMode::Relief(_)) {
+                    self.retain_relief(position, ledger, now)?;
+                    continue;
+                }
                 let row = row.clone();
                 self.return_goods(&row, ledger, now)?;
                 self.close_detention(position, transport);
@@ -1758,8 +1775,27 @@ impl MacroEconomy {
         relief: &BTreeMap<u64, (bool, bool, i64)>, route_open: impl Fn(&Operations, &Plan) -> bool) -> io::Result<()> {
         let mut expired = Vec::new();
         let held: Vec<_> = self.shipments.iter().filter_map(|(&position,row)|
-            row.carriage.as_ref().is_some_and(|c| c.held).then_some(position)).collect();
+            row.carriage.as_ref().is_some_and(|c| c.held || row.relief_in_custody()).then_some(position)).collect();
         for position in held {
+            let row = &self.shipments[&position];
+            if row.relief_in_custody() {
+                let c = row.carriage.as_ref().unwrap();
+                if row.net_at(now) == 0. {
+                    let row = row.clone();
+                    self.write_off(&row, 0, true);
+                    #[cfg(test)]
+                    Self::observe_relief_exit(&row, "expired", 0.);
+                    self.close_detention(position, transport);
+                } else if relief.get(&c.reservation).is_some_and(|r| r.1)
+                    && self.relief_resale_price(row, ledger, now).is_ok() {
+                    let station = transport.location(c.reservation).ok_or_else(|| invalid("公粮缺保管站"))?;
+                    let row = row.clone();
+                    if self.salvage_goods(&row, station, transport, ledger, now)? {
+                        self.close_detention(position, transport);
+                    }
+                }
+                continue;
+            }
             let row = self.shipments.get_mut(&position).expect("held shipment");
             let c = row.carriage.as_mut().expect("held carriage");
             let from = transport.held(c.reservation).expect("held cargo station").to_owned();
@@ -1861,6 +1897,10 @@ impl MacroEconomy {
         }
         for (position, at_home, station) in expired {
             let row = self.shipments[&position].clone();
+            if at_home && matches!(row.settlement(), SettlementMode::Relief(_)) {
+                self.retain_relief(position, ledger, now)?;
+                continue;
+            }
             if at_home {
                 self.return_goods(&row, ledger, now)?;
             } else if !self.salvage_goods(&row, &station, transport, ledger, now)? {

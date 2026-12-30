@@ -283,7 +283,7 @@ impl InitialWorld {
         self.resume_equipment_shipments()?;
         self.observe_kit_interruptions();
         self.review_mutual_dues(day)?;
-        let subscribers = self.association_subscribers(day);
+        let mut subscribers = self.association_subscribers(day);
         let due: Vec<_> = self.ledger.organization_fund_ids().filter(|id| {
             let book = &self.org_registry.allocation;
             (i64::from(crate::formal_population::ethos::regional_review_slot(id)) == (day-1).rem_euclid(REVIEW_DAYS)
@@ -291,11 +291,21 @@ impl InitialWorld {
                 && self.paper_eligible(id)
         }).map(str::to_owned).collect();
         for id in due {
-            if let Some(roll) = subscribers.get(&id) {
-                self.collect_association_subscription(&id, day, roll)?;
+            if let Some(roll) = subscribers.remove(&id) {
+                self.collect_association_subscription(&id, day, &roll)?;
             }
             self.purchase_association_supplies(&id, day)?;
             self.post_printed_issues(&id,day);
+        }
+        // Keep scheduled reviews and already pending orders first. Only
+        // revisit other eligible societies at a stocked seat, once per day.
+        for (id,roll) in subscribers {
+            if !self.paper_eligible(&id) || self.quote_organization_goods(&id,"paper",1).is_err() {continue;}
+            self.collect_association_subscription(&id,day,&roll)?;
+            if self.organization_fund(&id).is_some_and(|f| f.available>0) {
+                self.purchase_association_supplies(&id,day)?;
+                self.post_printed_issues(&id,day);
+            }
         }
         let unfunded=self.org_registry.allocation.policies.iter().filter(|(id,items)|
             (items.contains_key("office") || items.contains_key("activity"))
@@ -411,14 +421,19 @@ impl InitialWorld {
         (offers, quantities, claims)
     }
 
+    #[cfg(test)]
     pub(in crate::formal_bootstrap) fn association_invoice_gap(&self, id: &str, day: i64) -> i64 {
-        if !self.paper_eligible(id) {return 0;}
-        let Some(fund) = self.organization_fund(id) else { return 0; };
+        self.association_invoice_claims(id,day).0
+    }
+
+    pub(in crate::formal_bootstrap) fn association_invoice_claims(&self, id:&str, day:i64) -> (i64,Vec<Claim<'static>>) {
+        if !self.paper_eligible(id) {return (0,Vec::new());}
+        let Some(fund) = self.organization_fund(id) else { return (0,Vec::new()); };
         let (_, _, claims) = self.association_supply_batch(id, day);
         let cost = self.org_registry.allocation.split(id, MAX_AMOUNT, &claims)
             .into_iter().fold(0i64, i64::saturating_add);
         // Earmarked cash still belongs to this fund and is not a second liability.
-        cost.saturating_sub(fund.cash).max(0)
+        (cost.saturating_sub(fund.cash).max(0),claims)
     }
 
     pub(super) fn purchase_association_supplies(&mut self,id:&str,day:i64) -> io::Result<()> {

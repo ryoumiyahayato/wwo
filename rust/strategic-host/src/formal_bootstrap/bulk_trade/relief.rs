@@ -52,7 +52,16 @@ impl InitialWorld {
         let mut relief = BTreeMap::new();
         for row in self.macro_economy.shipment_rows() {
             let SettlementMode::Relief(t) = row.settlement() else { continue };
-            let Some(c) = row.carriage.as_ref().filter(|c| c.held) else { continue };
+            let Some(c) = row.carriage.as_ref().filter(|c| c.held || row.relief_in_custody()) else { continue };
+            if row.relief_in_custody() {
+                let reason = self.relief_sale_block(row, policy, now);
+                #[cfg(test)]
+                if let Some(why) = reason {
+                    crate::formal_macro::MacroEconomy::observe_relief_wait(row, now, why);
+                }
+                relief.insert(c.reservation, (false, reason.is_none(), 0));
+                continue;
+            }
             if !self.relief_authority(&t.owner) { continue; }
             let Some([source, destination]) = &c.stock_markets else { continue };
             let protected = *reserves.entry(&t.owner).or_insert_with(||
@@ -66,7 +75,23 @@ impl InitialWorld {
                 crate::formal_bootstrap::freight::pooled_quay_open(transport, opening, administration, port, call)))
     }
 
-    /// Pending shipments include detained and returning lots. Only a completed
+    pub(in crate::formal_bootstrap) fn relief_sale_block(&self, row: &crate::formal_macro::Shipment, policy: &TradePolicy, now: i64)
+        -> Option<&'static str> {
+        let SettlementMode::Relief(t) = row.settlement() else { return Some("非公粮合同") };
+        let Some(c) = &row.carriage else { return Some("缺运输票") };
+        let (Some([source, _]), Some([from, _])) = (&c.stock_markets, &c.centers) else { return Some("缺原仓") };
+        if !self.relief_authority(&t.owner) { return Some("原国库无处置权限"); }
+        if self.relief_endpoint(source, None).is_err() || self.transport.location(c.reservation).is_none()
+            || self.transport.location(c.reservation) != self.transport.freight_terminal(from) {
+            return Some("原仓受争夺或保管站不符");
+        }
+        if !policy.relief_buyback_allowed(&t.owner, from, &row.commodity) {
+            return Some("贸易限制禁止回售");
+        }
+        self.macro_economy.relief_resale_price(row, &self.ledger, now).err()
+    }
+
+    /// The register includes detached custody and returning lots. Only a completed
     /// delivery credits relief_food. The amount includes outstanding holds.
     pub(in crate::formal_bootstrap) fn relief_freight<'a>(&'a self, owner: &'a str, center: &'a str)
         -> impl Iterator<Item = (&'a crate::formal_macro::Shipment, bool, i64)> + 'a {
@@ -246,7 +271,7 @@ impl InitialWorld {
         let cargo = Cargo { origin: &q.units[0], receiver: &q.units[1], commodity: &q.good,
             units: q.milli as f64 / 1000., centers: Some(q.places), stock_markets: Some(q.centers) };
         let terms = ReliefContract { payer: self.ledger.treasury_account(&q.owner)?, owner: q.owner,
-            milli: q.milli, ticks: q.ticks, cap: q.cap, duties: q.duties.clone(), previous: Vec::new() };
+            milli: q.milli, ticks: q.ticks, cap: q.cap, duties: q.duties.clone(), previous: Vec::new(), custody_since: None };
         self.macro_economy.dispatch_order(cargo, plan, SettlementMode::Relief(Box::new(terms)), q.goods,
             &mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, q.minute, Some(q.duties), None)?;
         Ok(self.macro_economy.last_allocation_id().into())

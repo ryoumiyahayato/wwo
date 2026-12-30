@@ -277,6 +277,18 @@ pub struct BilateralTradeRules {
 }
 
 impl BilateralTradeRules {
+    // The treasury remains the counterparty even after a change of control
+    // at the undelivered destination. A buyback cannot reverse a banned sale.
+    pub(super) fn relief_buyback_allowed(&self, owner: &str, source: &str, good: &str) -> bool {
+        self.is_empty() || self.owners.get(source).is_some_and(|buyers| !buyers.is_empty()
+            && buyers.iter().all(|buyer| {
+                let open = |a: &str, b: &str| !self.restrictions.get(a)
+                    .and_then(|row| row.get(b)).is_some_and(|r| r.embargo)
+                    && !self.commercial.banned(a, b, good);
+                open(owner, buyer) && open(buyer, owner)
+            }))
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.restrictions.is_empty() && self.commercial.goods_bans.is_empty()
     }

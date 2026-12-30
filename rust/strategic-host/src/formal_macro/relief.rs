@@ -45,6 +45,25 @@ pub struct ReliefContract {
     pub(crate) cap: i64,
     pub(crate) duties: Vec<(String, i64)>,
     pub(crate) previous: Vec<u64>,
+    // A failed delivery may still own stock at the original terminal. The
+    // transport ticket proves location; the original invoice proves title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) custody_since: Option<i64>,
+}
+
+impl Shipment {
+    #[cfg(test)]
+    pub(crate) fn reload_relief_invoice(&self) -> io::Result<Self> {
+        let row = Self::restore(map(&self.snapshot())?)?;
+        if !row.valid_invoice() { return Err(invalid("invalid saved relief invoice")); }
+        Ok(row)
+    }
+
+    pub(crate) fn relief_in_custody(&self) -> bool {
+        matches!(self.settlement(), SettlementMode::Relief(t) if t.custody_since.is_some())
+    }
+
+    pub(crate) fn custody_units(&self, now: i64) -> f64 { self.net_at(now) }
 }
 
 impl ReliefContract {
@@ -68,7 +87,10 @@ impl ReliefContract {
             && (1..=MAX_AMOUNT).contains(&self.cap) && duty <= row.value_centimes
             && c.stock_markets.as_ref().is_some_and(|[a,b]| a != b)
             && c.centers.is_some() && c.import_duties.as_ref() == (!c.returning).then_some(&self.duties)
-            && (!c.returning || !self.previous.is_empty())
+            && (!c.returning || !self.previous.is_empty() || c.held && self.custody_since.is_some())
+            && self.custody_since.is_none_or(|at| c.returning && at >= 0 &&
+                if c.held { c.held_since.is_some_and(|start| at.saturating_sub(start) >= 2 * MINUTES_PER_DAY) }
+                else { at == c.arrival_minute })
             && self.previous.iter().all(|&id| id > 0 && id < c.reservation)
             && self.previous.windows(2).all(|p| p[0] < p[1])
     }
@@ -96,6 +118,9 @@ impl ReliefContract {
     pub(super) fn check(&self, row: &Shipment, c: &TradeCarriage, ledger: &Ledger, origin: &str) -> bool {
         let receipt = self.receipt(row, c);
         ledger.registered_account_owner(&self.payer) == Some(self.owner.as_str())
+            && ledger.payment(&format!("salvage:{}", row.id)).is_none()
+            && ledger.payment(&format!("return:{}", row.id)).is_none()
+            && ledger.payment(&format!("marine-claim:{}", row.id)).is_none()
             && ledger.has_payment(&receipt, &self.payer, &Ledger::market_account_id(origin),
                 row.value_centimes, "goods", &row.id)
             && ledger.payment_minute(&receipt).is_some_and(|minute| minute / MINUTES_PER_HOUR == row.dispatch_hour)

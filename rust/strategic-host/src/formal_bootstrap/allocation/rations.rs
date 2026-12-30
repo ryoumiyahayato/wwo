@@ -74,7 +74,7 @@ impl InitialWorld {
         }).collect::<Vec<_>>();
         if owners.is_empty() {return;}
         let active=self.macro_economy.shipment_rows()
-            .filter(|s|matches!(s.settlement(),crate::formal_macro::SettlementMode::Relief(_)))
+            .filter(|s|!s.relief_in_custody() && matches!(s.settlement(),crate::formal_macro::SettlementMode::Relief(_)))
             .map(|s|s.id.clone()).collect::<std::collections::BTreeSet<_>>();
         for owner in owners {
             let mut r=self.org_registry.allocation.entry(&owner,KEY).ration.take().unwrap();
@@ -106,13 +106,13 @@ impl InitialWorld {
             || r.local_kg < 0 || (r.local_kg == 0) != (r.local_cost == 0) || p.served_on.is_none() { return false; }
         if !r.delivered.is_finite() || r.delivered<0. || !(0..=upper).contains(&r.settled_cost) {return false;}
         let active=self.macro_economy.shipment_rows().filter(|s|
-            matches!(s.settlement(),crate::formal_macro::SettlementMode::Relief(t) if t.owner==owner)).count();
+            !s.relief_in_custody() && matches!(s.settlement(),crate::formal_macro::SettlementMode::Relief(t) if t.owner==owner)).count();
         if active!=r.freight.len() {return false;}
         if r.freight.is_empty() {return r.local_kg>0 || r.delivered>0. || r.failed>0;}
         let mut ids=std::collections::BTreeSet::new();
         self.org_registry.allocation.ration_signed(owner) && r.freight.iter().all(|(center,id)|
             ids.insert(id) && self.relief_freight(owner,center).any(|(s,arrived,_)|
-                s.id==*id && !arrived && s.dispatch_hour/24<=p.served_on.unwrap()))
+                s.id==*id && !arrived && !s.relief_in_custody() && s.dispatch_hour/24<=p.served_on.unwrap()))
     }
 
     pub(super) fn ration_details(&self, owner:&str) -> String {
@@ -142,6 +142,22 @@ impl InitialWorld {
                     }
                 }
             }
+        }
+        let now = self.clock.snapshot().total_minutes;
+        let mut sale_rules = None;
+        for s in self.macro_economy.shipment_rows().filter(|s| s.relief_in_custody()) {
+            let crate::formal_macro::SettlementMode::Relief(t) = s.settlement() else { continue };
+            if t.owner != owner { continue; }
+            let source = s.carriage.as_ref().and_then(|c| c.stock_markets.as_ref()).unwrap();
+            let good = self.macro_economy.commodity_info(&s.commodity).map_or(s.commodity.as_str(), |g| g.0);
+            let policy = sale_rules.get_or_insert_with(|| self.trade_policy());
+            let why = self.relief_sale_block(s, policy, now).unwrap_or("待原仓付款回购");
+            text.push_str(&format!("。{} 未送达，国库在 {} 保管 {} {:.3} 千克，{}",
+                s.id, source[0], good, s.custody_units(now)*1000., why));
+        }
+        for r in self.ledger.personal_receipts(owner).filter(|r| r.incoming && r.kind=="goods"
+            && r.id.starts_with("salvage:formal_shipment:")) {
+            text.push_str(&format!("。{} 原仓回购，国库实收 {}",r.reference,currency.amount(r.amount)));
         }
         if !book.ration_signed(owner) && !book.stopped(owner,KEY) {
             let info=if !self.diplomatic_mandate(owner) {"暂无实控签发权"}

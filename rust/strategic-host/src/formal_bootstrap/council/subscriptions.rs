@@ -43,6 +43,39 @@ fn batch(id: &str, day: i64) -> String {
     format!("member-dues:{id}:{day}")
 }
 
+// The first review opens the window. A late delivery never resets the
+// regional calendar or shortens the interval from the preceding debit.
+fn latest_review(raw: &str, day: i64) -> i64 {
+    day - (day - 1 - i64::from(regional_review_slot(raw))).rem_euclid(PERIOD)
+}
+
+fn window_open(raw:&str, day:i64, adopted:i64, last:Option<i64>) -> bool {
+    latest_review(raw,day) >= adopted.max(1) && last.is_none_or(|paid| day-paid >= PERIOD)
+}
+
+impl Rule {
+    fn collectible(&self, raw: &str, day: i64) -> bool {
+        self.rate > 0 && window_open(raw,day,self.adopted,self.last.as_ref().map(|p|p.minute/MINUTES_PER_DAY))
+    }
+}
+
+#[test]
+fn subscription_waits_for_first_review_and_spaces_late_debits() {
+    let id="organization:civic_fr_anarchist_temps";
+    let first=i64::from(regional_review_slot(id))+1;
+    let adopted=first+1;
+    let due=first+PERIOD;
+    assert!(!window_open(id,due-1,adopted,None));
+    assert!(window_open(id,due,adopted,None));
+    let delivery=due+PERIOD-1;
+    assert!(window_open(id,delivery,adopted,None));
+    for day in delivery..delivery+PERIOD {
+        assert!(!window_open(id,day,adopted,Some(delivery)));
+        assert!(!window_open(id,day,delivery+1,Some(delivery)));
+    }
+    assert!(window_open(id,delivery+PERIOD,delivery+1,Some(delivery)));
+}
+
 fn share(value: u64, part: u64, total: u64) -> u64 {
     if total == 0 { 0 } else { (u128::from(value) * u128::from(part.min(total)) / u128::from(total)) as u64 }
 }
@@ -127,10 +160,8 @@ impl InitialWorld {
     fn subscription_rolls(&self, day: i64, due_only: bool) -> BTreeMap<String, Roll> {
         let mut due = BTreeMap::new();
         if day < 1 { return due; }
-        let slot = (day - 1).rem_euclid(PERIOD);
         let sessions = &self.org_registry.councils.sessions;
-        if !sessions.iter().any(|(id, s)| s.subscriptions.as_ref().is_some_and(|r| r.rate > 0)
-            && (!due_only || i64::from(regional_review_slot(id.as_str())) == slot)) { return due; }
+        if !sessions.iter().any(|(_, s)| s.subscriptions.as_ref().is_some_and(|r| r.rate > 0)) { return due; }
         let Some(book) = self.administrative_market_book() else { return due; };
         let mut demand = BTreeMap::<&str, [u64; 4]>::new();
         for (id, session) in sessions {
@@ -151,10 +182,18 @@ impl InitialWorld {
             let members = apportion(estimate.min(weights.iter().sum()), weights);
             let total = demand.entry(center).or_default();
             for i in 0..4 { total[i] = total[i].saturating_add(members[i]); }
-            if (!due_only || i64::from(regional_review_slot(raw)) == slot)
-                && rule.last.as_ref().is_none_or(|p| day - p.minute / MINUTES_PER_DAY >= PERIOD) {
-                due.insert(raw.to_owned(), Roll { center: center.clone(), population, members, rate: rule.rate });
+            // Keep the full denominator above, including societies already
+            // charged. Forecasts can request replenishment before a delivery.
+            if due_only {
+                if latest_review(raw,day)<rule.adopted.max(1) || !self.macro_economy.local.get(center)
+                    .and_then(|n|n.goods.get("paper")).is_some_and(|s|s.inventory>=0.001) {continue;}
+                // A partial delivery can leave spendable cash. It cannot
+                // authorize another debit before the rolling window reopens.
+                if !rule.collectible(raw,day) && self.organization_fund(raw).is_none_or(|f|f.available<=0) {continue;}
+            } else if rule.last.as_ref().is_some_and(|p| day - p.minute / MINUTES_PER_DAY < PERIOD) {
+                continue;
             }
+            due.insert(raw.to_owned(), Roll { center: center.clone(), population, members, rate: rule.rate });
         }
         for roll in due.values_mut() {
             let enrolled = demand[roll.center.as_str()];
@@ -207,17 +246,21 @@ impl InitialWorld {
         &mut self, raw: &str, day: i64, roll: &Roll,
     ) -> io::Result<()> {
         let id = OrgId::new(raw)?;
-        if day != self.clock.current_day() || i64::from(regional_review_slot(raw)) != (day-1).rem_euclid(PERIOD)
-            || self.subscription(&id).is_none_or(|r| r.adopted > day || r.rate != roll.rate || r.rate == 0
-                || r.last.as_ref().is_some_and(|p| day - p.minute / MINUTES_PER_DAY < PERIOD)) { return Ok(()); }
+        if day != self.clock.current_day()
+            || self.subscription(&id).is_none_or(|r| r.rate != roll.rate || !r.collectible(raw,day)) { return Ok(()); }
         let minute = self.clock.snapshot().total_minutes;
         let center = roll.center.as_str();
-        let gap = self.association_invoice_gap(raw, day);
+        let (gap, claims) = self.association_invoice_claims(raw, day);
         if gap <= 0 { return Ok(()); }
         let Some(fund) = self.organization_fund(raw) else { return Ok(()); };
         let limits = Self::subscription_limits(roll, self.subscription_surplus(center)?);
         let gross = (gap.min(MAX_AMOUNT - fund.cash).max(0) as u64).min(limits.iter().sum());
         if gross == 0 { return Ok(()); }
+        // A class contribution too small to buy even one unit under the
+        // existing split must not consume the society's only debit window.
+        let grants = self.org_registry.allocation.split(raw, fund.available + gross as i64, &claims);
+        if !self.quote_organization_goods(raw,"paper",1)
+            .is_ok_and(|q| grants.iter().any(|&grant|grant >= q.amount_centimes)) { return Ok(()); }
         let debits = apportion(gross, limits).map(|v| v as i64);
         let account = fund.account_id.to_owned();
         let key = batch(raw, day);
@@ -265,7 +308,8 @@ impl InitialWorld {
         let key = batch(raw, day);
         let total = p.debits.iter().map(|&v| i128::from(v)).sum::<i128>();
         if !(1..=self.clock.snapshot().total_minutes).contains(&p.minute) || day == 0
-            || i64::from(regional_review_slot(raw)) != (day-1).rem_euclid(PERIOD)
+            || latest_review(raw,day) < 1
+            || day > rule.adopted && latest_review(raw,day) < rule.adopted
             || !RATES.contains(&p.rate) || p.rate == 0 || day > rule.adopted && p.rate != rule.rate
             || p.members.iter().map(|&n| u128::from(n)).sum::<u128>() > u128::from(size)
             || !(1..=MAX_AMOUNT).contains(&p.gap) || !(1..=i128::from(p.gap)).contains(&total)
@@ -278,6 +322,27 @@ impl InitialWorld {
                     account.account_id, value, "service_fee", raw) { return Err(bad()); }
         }
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn subscription_windows(&self,day:i64)->io::Result<(usize,usize,usize,usize)> {
+        let limits=self.prospective_dues(day)?;
+        let (mut open,mut spare,mut quoted,mut late)=(0,0,0,0);
+        for (id,body) in &self.org_registry.councils.sessions {
+            let Some(rule)=body.subscriptions.as_ref() else {continue};
+            let raw=id.as_str();
+            if rule.last.as_ref().is_some_and(|p| {
+                let paid=p.minute/MINUTES_PER_DAY;
+                day-paid<PERIOD && latest_review(raw,paid)!=paid
+            }) {late+=1;}
+            let Some(&limit)=limits.get(raw) else {continue};
+            if !rule.collectible(raw,day) || self.paper_budget_gap(raw,day)<=0 {continue;}
+            open+=1;
+            if limit<=0 {continue;}
+            spare+=1;
+            if self.association_invoice_gap(raw,day)>0 {quoted+=1;}
+        }
+        Ok((open,spare,quoted,late))
     }
 
     #[cfg(test)]
@@ -322,7 +387,7 @@ impl InitialWorld {
         } else {
             format!("每四周会费上限  会员结余的 {}.{:02}%    {} 生效", r.rate / 100, r.rate % 100, meeting_date(r.adopted))
         }];
-        lines.push("先留足四周生活费和迁移款，仅补本期可采购的物资缺口。".into());
+        lines.push("先留足四周生活费和迁移款。评议后等纸到货，按可采购缺口收取，连续 28 日最多一次。".into());
         if let Some(p) = &r.last {
             lines.push(format!("上次实收  {}    {} / 缺口 {}", meeting_date(p.minute / MINUTES_PER_DAY),
                 display.amount(p.debits.iter().sum()), display.amount(p.gap)));

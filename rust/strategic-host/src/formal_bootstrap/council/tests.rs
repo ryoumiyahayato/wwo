@@ -535,6 +535,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let mut relief_loads = BTreeMap::<String, (String, i64, String)>::new();
     let mut relief_closures = BTreeMap::<String, (&'static str, i64)>::new();
     let mut physical_exits = BTreeMap::new();
+    let mut return_stock = BTreeMap::new();
     let mut relief_receipts = BTreeSet::new();
     let mut landed = 0.;
     let mut arrival_gross = 0.;
@@ -662,6 +663,12 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             }
         }
         for (id, reason, net) in w.macro_economy.take_relief_exits() {
+            if reason == "custody" {
+                if return_stock.insert(id.clone(), net).is_some() {
+                    println!("day {day} duplicate public relief custody {id}");
+                }
+                continue;
+            }
             println!("day {day} public relief closed {id} {reason} treasury receipt {:?}", relief_closures.get(&id));
             if physical_exits.insert(id.clone(), (reason, net)).is_some() {
                 println!("day {day} public relief duplicate physical exit {id}");
@@ -837,9 +844,15 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                 let mut gross=0.;
                 let mut open = BTreeSet::new();
                 let mut returning = 0.;
+                let (mut custody, mut custody_net) = (0., 0.);
                 for shipment in w.macro_economy().shipment_rows() {
                     if matches!(shipment.settlement(),crate::formal_macro::SettlementMode::Relief(_)) {
                         open.insert(shipment.id.as_str());
+                        if shipment.relief_in_custody() {
+                            custody += shipment.units;
+                            custody_net += shipment.custody_units(w.clock.snapshot().total_minutes);
+                            continue;
+                        }
                         if shipment.carriage.as_ref().is_some_and(|c| c.returning) { returning += shipment.units; }
                         signed+=1;
                         detained+=usize::from(shipment.carriage.as_ref().is_some_and(|c|c.held));
@@ -851,6 +864,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                 println!("day {day} public relief open {signed} held {detained} loaded {gross:.3} t cumulative landed {landed:.3} t named pending {pending} kg cumulative issued {issued} kg");
                 let (mut sent, mut returned, mut marine, mut expired, mut salvaged) = (0i64, 0i64, 0i64, 0i64, 0i64);
                 let mut returned_net = 0.;
+                let (mut resale_net, mut proceeds) = (0., 0_i128);
                 let mut unresolved = BTreeMap::<&str, i64>::new();
                 for (lot, (good, kg, stores)) in &relief_loads {
                     sent += *kg;
@@ -860,15 +874,22 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                         Some(("returned", net)) => { returned += *kg; returned_net += net * 1000.; }
                         Some(("marine", _)) => marine += *kg,
                         Some(("expired", _)) => expired += *kg,
-                        None if matches!(cash, Some(("salvaged", _))) => salvaged += *kg,
+                        Some(("salvaged", net)) if matches!(cash, Some(("salvaged", _))) => {
+                            salvaged += *kg;
+                            resale_net += net * 1000.;
+                            proceeds += i128::from(cash.unwrap().1);
+                        }
                         _ => {
                             println!("day {day} unresolved public relief {lot} {stores} {good} {kg} kg treasury receipt {cash:?}");
                             *unresolved.entry(good.as_str()).or_default() += *kg;
                         }
                     }
                 }
-                let gap = (sent-returned-marine-expired-salvaged) as f64 - (arrival_gross+gross)*1000.;
-                println!("day {day} public relief returned net kg {returned_net:.6} expired gross kg {expired}");
+                let gap = (sent-returned-marine-expired-salvaged) as f64 - (arrival_gross+gross+custody)*1000.;
+                println!("day {day} public relief treasury custody gross/net kg {:.6}/{:.6} resold net kg {resale_net:.6} proceeds {proceeds}",
+                    custody*1000., custody_net*1000.);
+                println!("day {day} public relief cumulative returned to custody net kg {:.6} refunded net kg {returned_net:.6} expired gross kg {expired}",
+                    return_stock.values().sum::<f64>()*1000.);
                 println!("day {day} public relief cumulative kg invoiced {sent} arrival gross {:.6} net {:.6} transit loss {:.6} by food {transit_loss:?} return gross {returned} marine write-off {marine} salvage gross {salvaged} open {:.3} including returning {:.3} unresolved {gap:.6} no closing receipt {unresolved:?}",
                     arrival_gross*1000., landed*1000., transit_loss.values().sum::<f64>(), gross*1000., returning*1000.);
                 w.report_ration_totals();
@@ -993,6 +1014,10 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let (eligible, accounts, short, quoted) = w.subscription_pipeline(day);
             println!("day {day}   eligible rolls {eligible} with accounts {accounts} paper budget gaps {short} collectible shelf gaps {quoted}");
             println!("day {day}   member rules {rules} paid in 28d {paid} centimes {debits} paper milli {paper} fund cash {balance}");
+            if period_end {
+                let (open,spare,stocked,late)=w.subscription_windows(day)?;
+                println!("day {day}   due paper gaps {open} with member surplus {spare} also quoted {stocked}   paid after review day in 28d {late}");
+            }
             println!("day {day}   {:?}   active or historical {:?}   named {}   delta {}   step ms {:?}",
                 w.council_totals(), activity, w.named_people().count(), actual - authorized, timings);
             println!("day {day}   pending {pending} oldest {oldest}   occupied {charged} waiting {waiting} over capacity {over_capacity}   office/affiliation/council/allocation us {phases:?}");
