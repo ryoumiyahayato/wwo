@@ -3952,6 +3952,7 @@ mod tests {
         assert_eq!(lot.quantity_milli, winner.quantity);
         println!("matched {destination} lot {} quantity {} bid {}", lot.id, lot.quantity_milli, lot.arbitrage.as_ref().unwrap().bid);
         let FreightState::InTransit { reservation_id, .. } = lot.state else { panic!() };
+        let dispatched = lots.len();
         assert!(w.ledger.payment(&format!("transport:carrier:{reservation_id}")).is_none());
         if winner.plan.pooled_steam() {
             let (index, call, at) = w.transport.booked_bunker_calls(reservation_id)
@@ -3967,8 +3968,7 @@ mod tests {
         }
         let (cash, base) = w.ledger.cash_conservation();
         println!(
-            "daily_dispatched={} in_transit=1 carrier_centimes=0 ledger_cash={cash} authorized={base} delta={}",
-            lots.len(),
+            "daily_dispatched={dispatched} in_transit=1 carrier_centimes=0 ledger_cash={cash} authorized={base} delta={}",
             cash - base
         );
     }
