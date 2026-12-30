@@ -587,10 +587,15 @@ fn vs(@builtin(vertex_index) vertex:u32,
             // a weaker return, falling towards the ridge even in plan view.
             let upright_face=1.-smoothstep(.16,.43,abs(normal.y));
             let eave=smoothstep(.18,.47,normal.y)*(1.-smoothstep(.955,.999,normal.y));
-            let wall=upright_face*mix(.48-.23*close,1.,facing);
             let ridge=smoothstep(.54,1.,height);
-            let reflected=eave*mix(.21,.43,facing)*(1.-close*(.08+.44*ridge));
-            let aperture=run*smoothstep(.08,.48,height)*max(wall,reflected);
+            // Keep the street end legible when the wall projects to less
+            // than a pixel. Follow the same run and taper across the pitch.
+            let street=close*smoothstep(.48,.95,facing)*smoothstep(.37,.88,run);
+            let wall=upright_face*mix(.48-.23*close,1.+.09*street,facing);
+            let distant=smoothstep(26.,48.,relief.chart.z);
+            let return_light=mix(.21,.43,facing)*(1.-close*(.08+.44*ridge));
+            let reflected=eave*mix(return_light,.64+.05*distant-.29*ridge,street);
+            let aperture=run*smoothstep(.08,.48-.16*street,height)*max(wall,reflected);
             return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),HOUSE_NIGHT+night,aperture);
         }
     } else if monument {
