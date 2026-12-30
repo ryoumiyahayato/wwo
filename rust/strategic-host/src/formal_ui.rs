@@ -1209,6 +1209,7 @@ impl Display<'_> {
         let feedback = [(!self.feedback.is_empty() && !settlement_error && !self.search_miss()).then_some(self.feedback), self.saved_battle_feedback];
         let count = feedback.iter().flatten().count();
         if count>0 && self.hud.menu==Menu::None && !self.military_notice_active() {
+            let left=self.history_rect()[0];
             let x=left.max((w-680.)*0.5);
             let right = if self.hud.day_closing { self.close_badge()[0] - 6. } else { w-clock_radius(w)-24. };
             let width=(right-x).min(680.);
