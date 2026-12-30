@@ -1005,13 +1005,17 @@ impl Host {
         if self.camera.mpp < 180. { 5 } else if self.camera.mpp < 800. { 25 } else { 50 }
     }
 
-    fn military_ground_at(&self, point: [f64; 2]) -> Option<MilitaryCell> {
-        military_land_cell(point, self.military_requested_size(), self.military_grid_topology(),
-            self.renderer.as_ref()?.military_water_at(&self.camera, self.size, point))
+    fn military_water_at(&self, point: [f64; 2]) -> Option<bool> {
+        self.renderer.as_ref()?.military_water_at(&self.camera, self.size, point)
     }
 
     fn military_cell_at(&self, point: [f64; 2]) -> Option<MilitaryCell> {
-        let cell = self.military_ground_at(point)?;
+        self.military_cell_from_surface(point, self.military_water_at(point), false)
+    }
+
+    fn military_cell_from_surface(&self, point: [f64; 2], water: Option<bool>, defer_site: bool) -> Option<MilitaryCell> {
+        let cell = military_land_cell(point, self.military_requested_size(), self.military_grid_topology(), water)?;
+        if defer_site { return Some(cell); }
         // Only registered sites resolve to 5 km. The world returns the 25 km
         // parent elsewhere. Resolve each point independently of the grid ink.
         if cell.size_km == 5 {
@@ -1204,17 +1208,21 @@ impl Host {
         Some(text)
     }
 
-    fn click_military_cell(&mut self, coordinates: [f64; 2], cursor: [f64; 2]) -> bool {
+    fn click_military_cell(&mut self, coordinates: [f64; 2], cursor: [f64; 2], has_polity: bool) -> bool {
         if !self.military_grid_active(){return false;}
         let coordinates = military_pointer_coordinates(coordinates);
         self.cursor = cursor;
         // A worker may own the world, but the current projection and QWG
         // are still available. Keep at most one confirmed ground position.
         let pending = self.military_requested_size() == 5 && self.written_world().is_none();
-        let cell = if pending { self.military_ground_at(coordinates) } else { self.military_cell_at(coordinates) };
-        if cell.is_some() {
-            self.pending_military_pick=pending.then_some(coordinates);
-            self.military_pick=(!pending).then_some(coordinates);
+        let water = self.military_water_at(coordinates);
+        let land = self.military_cell_from_surface(coordinates, water, pending).is_some();
+        // A polity polygon can span a river. Leave open sea to select(None).
+        let owned_water = has_polity && water == Some(true)
+            && MilitaryCell::at_with_topology(coordinates, self.military_requested_size(), self.military_grid_topology()).is_some();
+        if land || owned_water {
+            self.pending_military_pick=(pending && land).then_some(coordinates);
+            self.military_pick=(!pending && land).then_some(coordinates);
             self.published_cell=None;
             self.country_click=None;
             self.feedback.clear();
