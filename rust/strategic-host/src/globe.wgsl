@@ -5288,6 +5288,22 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             let grazing=1.-smoothstep(.02,.56,incidence);
             let turn=sunward*regional_day*(.32+.68*weather.y)*(.62+.38*grazing);
             let crown=vec3f(1.04,1.025,1.)+grazing*vec3f(.055,-.022,-.109);
+            if view.settings.w<.5 && mpp>900. && mpp<8500. {
+                // Carry the broad front through the thin skirt. Reserve
+                // the finer relief for the lit side of a loaded crown.
+                let regional=smoothstep(900.,2900.,mpp)*(1.-smoothstep(4400.,8500.,mpp));
+                let thick=smoothstep(.07,.91,weather.y);
+                let bank=.56+.29*clamp(weather.w,-1.,1.);
+                let face=clamp(sunward,-1.,1.);
+                let weight=regional*smoothstep(0.,.32,regional_day);
+                let diffuse=mix(vec3f(.185,.268,.415),vec3f(1.),day);
+                let skirt=(bank-weather.z)*(.61-.39*thick);
+                lit+=vec3f(.595,.477,.32)*diffuse*(weight*skirt);
+                let low_light=weight*thick*grazing*(.36+.64*dusk);
+                let warm=vec3f(.15,.073,.014)*max(face,0.);
+                let cool=lit*vec3f(.35,.21,.06)*min(face,0.);
+                lit+=low_light*(warm+cool);
+            }
             lit+=max(vec3f(0.),crown-lit)*(.50*max(turn,0.));
             lit*=vec3f(1.)+vec3f(.32,.24,.145)*min(turn,0.);
             shade*=1.-.25*turn*(1.-distant);
