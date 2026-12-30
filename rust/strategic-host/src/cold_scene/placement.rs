@@ -2049,8 +2049,8 @@ impl<'a> Plan<'a> {
         if !self.water.land(p)? {
             return Ok(false);
         }
-        let mut checked_routes = false;
-        for scale in [79., 53.] {
+        'size: for scale in [79., 53., 29.] {
+            let mut checked_routes = false;
             let size = asset.extent() * scale;
             let radius = size.x.hypot(size.z);
             let Some(bank) = self.shore_axis(p, size.z)? else { continue; };
@@ -2058,21 +2058,52 @@ impl<'a> Plan<'a> {
             // Half the angular spacing of the bank estimate after
             // averaging its two boundary rays.
             let turn = std::f64::consts::PI / 24.;
-            for angle in [0., -turn, turn] {
-                let normal = DVec2::from_angle(angle).rotate(inland);
+            let medium = scale == 29.;
+            // A bend can put water on both sides of a centred frontage.
+            // Try either end of the shop at the surveyed point. Include the
+            // two cardinal faces of a stepped bank, directed into dry land.
+            let mut normals = vec![inland];
+            if medium {
+                for axis in [DVec2::Y, DVec2::X] {
+                    let dot = axis.dot(inland);
+                    if dot.abs() > 0.1 && dot.abs() < 0.9999 {
+                        normals.push(axis * dot.signum());
+                    }
+                }
+            } else {
+                normals.extend([-turn, turn].map(|angle| DVec2::from_angle(angle).rotate(inland)));
+            }
+            let offsets: &[(f64, f64)] = if medium {
+                &[(0.75, 0.95), (-0.75, 0.95), (0.95, 0.95), (-0.95, 0.95),
+                  (0.999, 0.995), (-0.999, 0.995)]
+            } else {
+                &[(0., 0.78), (0., 0.95)]
+            };
+            for normal in normals {
                 let facing = if normal.y > 0. { -normal } else { normal };
-                for inset in [0.78, 0.95] {
-                    // The surveyed point stays inside the rotated rectangle.
-                    let q = shifted(p, normal * (size.z * inset));
+                for &(along, inset) in offsets {
+                    let delta = normal * (size.z * inset) + normal.perp() * (size.x * along);
+                    if delta.dot(inland) <= 0. { continue; }
+                    let q = shifted(p, delta);
+                    if medium {
+                        // Test the actual local axes at the shifted centre.
+                        let [east, north, up] = camera::frame(q).map(DVec3::from_array);
+                        let back = (radial(p) - up) * EARTH;
+                        let local = DVec2::new(back.dot(east), back.dot(north));
+                        if local.dot(facing).abs() >= size.z || local.dot(facing.perp()).abs() >= size.x {
+                            continue;
+                        }
+                    }
                     if MilitaryCell::at(q, 5) != cell || !self.vacant(radial(q), radius + 2.)
                         || !self.water.land(q)? || !self.water.clear(p, q, false)?
                     {
                         continue;
                     }
                     if !checked_routes {
-                        // Screen the whole remaining search envelope once,
-                        // including the widest city boulevard setback.
-                        let reach = size.z + radius + 159.;
+                        // A corner placement can shift the centre by a full
+                        // plot radius. Retain the widest boulevard setback.
+                        let shift = if medium { radius } else { size.z };
+                        let reach = shift + radius + 159.;
                         let margin = (reach / EARTH).to_degrees();
                         let up = radial(p);
                         if axes.lines().any(|(line, _)| corridor(up, line) < reach)
@@ -2087,7 +2118,7 @@ impl<'a> Plan<'a> {
                                 corridor(up, (start, radial(b) - start)) < reach
                             }))
                         {
-                            return Ok(false);
+                            continue 'size;
                         }
                         checked_routes = true;
                     }
