@@ -133,6 +133,47 @@ impl Organizations {
         Ok(self.get(id)?.leader(slot).unwrap())
     }
 
+    /// The service domain has already verified the appointment and active
+    /// soldier. The ruling seat records a commission for army signatures
+    /// and save validation. Faction mandates have their own register.
+    pub(crate) fn grant_military_command(
+        &mut self, id: &OrgId, slot: usize, person: &str, day: i64,
+    ) -> io::Result<()> {
+        let org = self.live(id)?;
+        if person.is_empty() || org.kind != Kind::MilitaryUnit || slot != org.ruling
+            || !matches!(org.executive(), None | Some(Leader::Temporary { .. })) {
+            return Err(invalid("invalid military appointment"));
+        }
+        let seats = self.row(id).seats.get_or_insert_with(Default::default);
+        for seat in &mut seats.0 {
+            if matches!(seat, Some(Leader::Player)) { *seat = None; }
+        }
+        seats.0[slot] = Some(Leader::Player);
+        let office = self.offices.0.entry(id.clone()).or_insert_with(|| Office::initial(None, day));
+        office.install(Principal::Person(person.to_owned()), day);
+        Ok(())
+    }
+
+    pub(crate) fn discharge_commander(&mut self, id: &OrgId, person: &str, day: i64) {
+        if self.office(id).is_some_and(|o| matches!(&o.incumbent, Some(Principal::Person(p)) if p == person)) {
+            if let Some(office) = self.offices.0.get_mut(id) {
+                office.remove_person(person, day);
+                office.acting = None;
+            }
+            if let Some(row) = self.rows.get_mut(id.as_str()) {
+                if let Some(seats) = &mut row.seats {
+                    for seat in &mut seats.0 {
+                        if matches!(seat, Some(Leader::Player))
+                            || matches!(seat, Some(Leader::Historical {person: p, ..}) if p == person) {
+                            *seat = None;
+                        }
+                    }
+                    if seats.0.iter().all(Option::is_none) { row.seats = None; }
+                }
+            }
+        }
+    }
+
     pub fn replace_with_player(&mut self, id: &OrgId, slot: usize) -> io::Result<()> {
         if !matches!(self.live(id)?.leader(slot), Some(Leader::Temporary { .. })) {
             return Err(invalid("expected a temporary leader"));

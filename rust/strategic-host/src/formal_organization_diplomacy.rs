@@ -51,11 +51,24 @@ impl InitialWorld {
         self.political_organization(owner).is_some() || self.fiscal_subject(owner).is_some()
     }
 
+    /// Civil jurisdiction follows the current district record. Losing a
+    /// supply mandate does not cede land or grant a diplomatic vote.
+    pub(super) fn jurisdiction_controller(&self, district: AdminId) -> Option<&str> {
+        let state = self.administration().get(district)?;
+        if state.contested { return None; }
+        state.controlling_government_org_id.as_deref().or_else(||
+            self.imperial_district(district).map(|(subject, _)| subject.organization.as_str()))
+    }
+
     pub(super) fn supply_controller(&self, district: AdminId) -> Option<&str> {
         let state = self.administration().get(district)?;
         if state.contested { return None; }
-        self.imperial_district(district).map(|(_, parent)| parent.organization.as_str())
-            .or(state.controlling_government_org_id.as_deref())
+        if let Some((subject, parent)) = self.imperial_district(district) {
+            return self.fiscal_affiliation(subject, parent)
+                .filter(|a| a.obligations.supplies && a.control.get() > 0)
+                .map(|_| parent.organization.as_str());
+        }
+        state.controlling_government_org_id.as_deref()
     }
 }
 
@@ -665,47 +678,25 @@ impl ProposalAssessment {
 }
 
 impl InitialWorld {
-    /// Some political IDs and their cabinet's personnel register are separate at opening.
+    /// A council can conduct foreign affairs without a named negotiator.
+    /// A portrait or personal preference requires the actual signatory.
     pub fn negotiating_officer(
         &self,
         government: &str,
     ) -> Option<super::organization_registration::OrganizationMember<'_>> {
-        use super::organization_registration::{
-            opening_office_for, OrganizationMember, OrganizationRole,
-        };
-        if let Some(cabinet) = self.government_cabinet(government) {
-            let person = cabinet.members().find(|person| self.serves_government(government, person))?;
-            return Some(OrganizationMember { person, role: OrganizationRole::Officeholder,
-                title: self.government_title(government, person) });
-        }
-        if let Some(member) = self
-            .organization_members(government)
-            .into_iter()
-            .find(|m| m.role == OrganizationRole::Officeholder)
-        {
-            return Some(member);
-        }
-        let polity = self
-            .political_organization(government)?
-            .opening_polity_id
-            .as_deref()?
-            .strip_prefix("state:")?;
-        self.appointed_officers()
-            .filter_map(|person| {
-                let office = opening_office_for(person)?;
-                (office.polity == polity).then_some(OrganizationMember {
-                    person,
-                    role: OrganizationRole::Officeholder,
-                    title: office.title,
-                })
-            })
-            .next()
+        use super::organization_registration::{OrganizationMember, OrganizationRole};
+        let row = self.org_registry.reporting_row(government)?;
+        let person = self.org_registry.office_person(row.id())?;
+        self.government_signatory(government, person).then(|| OrganizationMember {
+            person, role: OrganizationRole::Officeholder, title: self.government_title(government, person),
+        })
     }
 
     pub fn assess_proposal(&self, order: &DiplomaticOrder) -> io::Result<ProposalAssessment> {
         use crate::negotiation_balance::{Chip, ChipKind::*};
         let pair = self.bilateral_relation(&order.issuer, &order.counterparty)
             .ok_or_else(|| invalid("交涉双方须为有效政府"))?;
+        self.check_diplomatic_mandates(order)?;
         self.diplomacy.next(order, self.clock.snapshot().total_minutes)?;
         self.validate_customs_offer(order)?;
         let (material, promise, threshold, offer, pledge) = match &order.decision {
@@ -766,6 +757,26 @@ impl InitialWorld {
         self.submit_placed_proposal(order, [Some(Pan::Left); 4])
     }
 
+    /// A personal command cannot substitute for the counterparty's assent.
+    pub fn apply_player_diplomatic_order(&mut self, order: DiplomaticOrder) -> io::Result<()> {
+        self.ensure_no_incomplete_day()?;
+        if !self.player_commands_government(&order.issuer)
+            || !matches!(&order.decision, DiplomaticAction::DeclareWar
+                | DiplomaticAction::Conclude { treaty: TreatyKind::Embargo, until_day: None }
+                | DiplomaticAction::Terminate { treaty: TreatyKind::Embargo }) {
+            return Err(invalid("当前没有单方发布该外交决定的权限"));
+        }
+        self.apply_diplomatic_order(order)
+    }
+
+    pub fn submit_player_proposal(&mut self, order: DiplomaticOrder, choices: Choices) -> io::Result<bool> {
+        self.ensure_no_incomplete_day()?;
+        if !self.player_commands_government(&order.issuer) {
+            return Err(invalid("交涉期间政府签署权已变更"));
+        }
+        self.submit_placed_proposal(order, choices)
+    }
+
     /// The client submits positions only. Prices, acceptance and land control are checked
     /// again here before applying the original diplomatic order exactly once.
     pub fn submit_placed_proposal(
@@ -787,6 +798,33 @@ impl InitialWorld {
 
     pub(super) fn diplomatic_actor(&self, id: &str) -> bool {
         self.political_organization(id).is_some() && self.political_successor(id).is_none()
+    }
+
+    /// Registration keeps treaties, debts and hostile acts addressable
+    /// during a vacancy. Only new discretionary decisions need a signer.
+    pub(super) fn diplomatic_mandate(&self, id: &str) -> bool {
+        let Some(row) = self.org_registry.reporting_row(id) else { return false; };
+        if !self.diplomatic_actor(id) || row.status() != crate::org_core::Status::Active
+            || self.org_registry.office_control(row.id()) == 0 { return false; }
+        self.org_registry.office_person(row.id()).is_none_or(|p| self.government_signatory(id,p))
+    }
+
+    fn check_diplomatic_mandates(&self, order: &DiplomaticOrder) -> io::Result<()> {
+        use DiplomaticAction::*;
+        // A relation update and an already triggered treaty obligation do not
+        // purport to bear a new signature. Adverse actions need no target vote.
+        if matches!(order.decision, SetRelation {..} | DefendAlly {..}) { return Ok(()); }
+        if !self.diplomatic_mandate(&order.issuer) { return Err(invalid("发起政府当前没有可执行的外交签署权")); }
+        let bilateral = match &order.decision {
+            Conclude { treaty, .. } => !treaty.unilateral(),
+            GrantPortTerms {..} | PledgeCustoms {..} | Armistice {..} | MakePeace {..}
+                | MakePeaceWithReparations {..} | ConcludePeace {..} => true,
+            _ => false,
+        };
+        if bilateral && !self.diplomatic_mandate(&order.counterparty) {
+            return Err(invalid("对方政府当前无权签署新的双边决定"));
+        }
+        Ok(())
     }
 
     pub fn bilateral_relation(&self, a: &str, b: &str) -> Option<&BilateralRelation> {
@@ -817,9 +855,7 @@ impl InitialWorld {
 
     /// Uses current control at both endpoints, including cessions and occupations.
     pub fn regional_trade_restrictions(&self, issuer: AdminId, target: AdminId) -> Option<TradeRestrictions> {
-        let table = self.administration();
-        self.trade_restrictions(table.get(issuer)?.controlling_government_org_id.as_deref()?,
-            table.get(target)?.controlling_government_org_id.as_deref()?)
+        self.trade_restrictions(self.jurisdiction_controller(issuer)?, self.jurisdiction_controller(target)?)
     }
 
     pub(in crate::formal_bootstrap) fn active_trade_restrictions(&self) -> impl Iterator<Item = (&str, &str, TradeRestrictions)> {
@@ -836,7 +872,7 @@ impl InitialWorld {
         let net = self.transport.network();
         let Some(id) = self.administrative_opening.station_district(net, port) else { return false; };
         self.administration().get(id).is_some_and(|r| !r.contested && r.occupation == Occupation::Unoccupied)
-            && self.supply_controller(id) == Some(host) && net.node(port).is_some()
+            && self.jurisdiction_controller(id) == Some(host) && net.node(port).is_some()
             && net.segments().any(|s| s.mode == crate::transport::TransportMode::Shipping
                 && (s.from == port || s.to == port))
     }
@@ -962,6 +998,7 @@ impl InitialWorld {
         if !self.diplomatic_actor(&order.issuer) || !self.diplomatic_actor(&order.counterparty) {
             return Err(invalid("diplomatic parties must be active political organizations"));
         }
+        self.check_diplomatic_mandates(&order)?;
         // Replay still accepts the old journal format, but a new treaty cannot
         // acquire sea control without a deployed, supplied belligerent fleet.
         if matches!(order.decision, DiplomaticAction::Conclude { treaty: TreatyKind::Blockade, .. }) {

@@ -44,6 +44,51 @@ fn has(w: &InitialWorld, a: &str, b: &str, kind: TreatyKind) -> bool {
 }
 
 #[test]
+fn vacancy_blocks_discretionary_diplomacy_but_not_an_adverse_act() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    use crate::org_core::{OfficeCommand, Percent, Principal};
+    let mut w = WorldBootstrap::load().unwrap().create_sovereign("german_empire").unwrap();
+    let (government, other) = PAIRS[0];
+    let id = OrgId::new(government).unwrap();
+    assert!(w.public_works_authorized(government, Some(&w.player)));
+    assert!(!w.public_works_authorized(government, None));
+    let deputy = w.government_cabinet(government).unwrap().ministers.first().unwrap().clone();
+    w.issue_office_command(&id, OfficeCommand::Delegate(Principal::Person(deputy.clone()))).unwrap();
+    assert_eq!(w.negotiating_officer(government).unwrap().person, deputy);
+    assert!(!w.public_works_authorized(government, None));
+    assert!(!w.public_works_authorized(government, Some(&deputy)));
+    assert!(w.diplomatic_mandate(government));
+    let existing = DiplomaticOrder { id: w.next_diplomatic_order_id(), issuer: government.into(),
+        counterparty: other.into(), decision: Conclude { treaty: NonAggression, until_day: None } };
+    w.apply_diplomatic_order(existing.clone()).unwrap();
+    let offer = DiplomaticOrder { id: w.next_diplomatic_order_id(), issuer: other.into(),
+        counterparty: government.into(), decision: Conclude { treaty: Alliance, until_day: None } };
+    w.assess_proposal(&offer).unwrap();
+    let n = w.org_registry.live(&id).unwrap().factions().len();
+    for i in 0..n { w.org_registry.set_discontent(&id, i, Percent::new(100).unwrap()).unwrap(); }
+    assert!(!w.diplomatic_mandate(government));
+    assert!(w.negotiating_officer(government).is_none());
+    assert!(w.government_decision_profile(government).is_none());
+    assert!(w.assess_proposal(&offer).is_err());
+    assert!(w.apply_diplomatic_order(offer.clone()).is_err());
+    assert!(w.apply_diplomatic_order(DiplomaticOrder { id: w.next_diplomatic_order_id(), issuer: government.into(),
+        counterparty: other.into(), decision: Conclude { treaty: Embargo, until_day: None } }).is_err());
+    w.apply_diplomatic_order(existing).unwrap();
+    assert_eq!(w.next_diplomatic_order_id(), offer.id);
+    seed(&mut w, other, government, Conclude { treaty: Embargo, until_day: None });
+    assert!(has(&w, other, government, Embargo));
+    assert!(has(&w, government, other, NonAggression));
+    let day = due(&w, government);
+    w.clock.advance_minutes(day * MINUTES_PER_DAY).unwrap();
+    w.review_diplomacy(day).unwrap();
+    assert!(w.diplomatic_events().iter().filter(|e| e.minute == day * MINUTES_PER_DAY)
+        .all(|e| e.order.issuer != government));
+    for i in 0..n { w.org_registry.set_discontent(&id, i, Percent::new(0).unwrap()).unwrap(); }
+    assert!(w.diplomatic_mandate(government));
+    w.assess_proposal(&DiplomaticOrder { id: w.next_diplomatic_order_id(), ..offer }).unwrap();
+}
+
+#[test]
 fn three_continents_conclude_alliances_and_directional_embargoes() {
     let bootstrap = WorldBootstrap::load().unwrap();
     for (score, expected) in [(85, Alliance), (-60, Embargo)] {
@@ -188,6 +233,7 @@ fn four_chip_kinds_change_deals_for_actual_governments() {
 #[test]
 fn registered_armies_reverse_the_same_threat_offer_after_recruitment() {
     use crate::administrative::AdministrativeOpening;
+    use crate::formal_bootstrap::organization_registration::historical_offices;
     use serde_json::json;
 
     let britain = "organization:gov_british_isles_1900";
@@ -195,16 +241,19 @@ fn registered_armies_reverse_the_same_threat_offer_after_recruitment() {
     let mut bootstrap = WorldBootstrap::load().unwrap();
     // The source checkout omits the released regional map. Bind the two recruitment
     // sites to their opening owners using the same administrative decoder as the game.
+    let london = historical_offices().unwrap().iter().find(|o| o.seat == "place:london").unwrap();
+    let district = bootstrap.organization_directory.office_seats[london.seat].0;
+    let new_york = "administrative_region:newberry_us_ny_state";
     let regions = json!({
         "admin": [
-            {"id":"london", "admin_id":257, "level":2},
-            {"id":"new_york", "admin_id":810, "level":2}
+            {"id":london.district, "admin_id":district, "level":2},
+            {"id":new_york, "admin_id":9671, "level":2}
         ],
         "admin_state": [
-            {"region_id":"london", "admin_id":257, "state":{"controlling_government_org_id":britain, "occupation":"unoccupied"}},
-            {"region_id":"new_york", "admin_id":810, "state":{"controlling_government_org_id":usa, "occupation":"unoccupied"}}
+            {"region_id":london.district, "admin_id":district, "state":{"controlling_government_org_id":britain, "occupation":"unoccupied"}},
+            {"region_id":new_york, "admin_id":9671, "state":{"controlling_government_org_id":usa, "occupation":"unoccupied"}}
         ],
-        "administrative_places": {"place:london":257, "place:new_york":810}
+        "administrative_places": {"place:london":district, "place:new_york":9671}
     });
     bootstrap.administrative_opening =
         AdministrativeOpening::decode(&serde_json::to_vec(&regions).unwrap()).unwrap().into();
@@ -212,6 +261,9 @@ fn registered_armies_reverse_the_same_threat_offer_after_recruitment() {
     let accepts = |w: &InitialWorld, target, sender| {
         single_chip(w.negotiation_sensitivity(target, sender).unwrap(), ChipKind::LeverageThreat)
     };
+    for country in [britain, usa] {
+        crate::formal_bootstrap::army::settle_opening_fronts(&mut w, country);
+    }
     let opening = accepts(&w, britain, usa);
     w.recruit_army("army:london", britain, "place:london", 40, 50).unwrap();
     assert_eq!(accepts(&w, britain, usa), opening);

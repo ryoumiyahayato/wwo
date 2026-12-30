@@ -180,7 +180,7 @@ pub struct ShipmentRequest {
     pub destination: String,
     pub good: String,
     pub quantity_milli: i64,
-    /// Minimum absolute expected net return after tariff, fare and expected loss.
+    /// Minimum absolute expected return after tariff, fare, premium and expected loss.
     pub minimum_margin_centimes: i64,
 }
 
@@ -196,6 +196,11 @@ pub struct ShipmentPreview {
     pub quantity_milli: i64,
     pub purchase_centimes: i64,
     pub fare_centimes: i64,
+    pub premium_centimes: i64,
+    /// Goods, freight and marine cover debited at signing.
+    pub payment_centimes: i64,
+    /// Payment plus the import duty hold, excluding projected losses.
+    pub required_centimes: i64,
     pub duty_centimes: i64,
     pub telegraph_value_centimes: i64,
     pub gross_margin_centimes: i64,
@@ -205,6 +210,27 @@ pub struct ShipmentPreview {
     pub departure_minute: i64,
     pub arrival_minute: i64,
     pub quote_minute: i64,
+}
+
+pub struct FreightCharges {
+    pub premium_centimes: i64,
+    pub held_duty_centimes: i64,
+    pub paid_duty_centimes: i64,
+    /// Already deducted from FreightLot::freight_centimes.
+    pub refunded_centimes: i128,
+}
+
+impl InitialWorld {
+    pub fn freight_charges(&self, id: u64) -> io::Result<FreightCharges> {
+        let lot = self.owned_lot(id)?;
+        let payer = self.ledger.default_account(lot.owner()).ok_or_else(|| invalid("货主账户不存在。"))?;
+        Ok(FreightCharges {
+            premium_centimes: lot.marine_premium(&self.ledger),
+            held_duty_centimes: self.ledger.held_import_duty(&format!("freight-lot:{id}"), payer.account_id)?,
+            paid_duty_centimes: lot.merchant_tax(&self.ledger)?,
+            refunded_centimes: lot.dispatches.iter().map(|leg| i128::from(leg.refund_centimes)).sum(),
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -625,10 +651,27 @@ impl InitialWorld {
     /// material quantities. This is not an arbitrary availability override.
     pub fn commission_logistics_capacity(&mut self, project: &str, segment: &str, sponsor: &str,
         actor: &str, increase: u32, materials: &[(&str, i64)]) -> io::Result<()> {
+        if !self.org_can_act(sponsor,actor,crate::org_core::OrgAction::BorrowOrTransferAsset) {
+            return Err(invalid("扩建项目付款授权无效。"));
+        }
+        self.settle_logistics_capacity(project,segment,sponsor,increase,materials)
+    }
+
+    pub(in crate::formal_bootstrap) fn commission_autonomous_berth(&mut self, project:&str,segment:&str,
+        sponsor:&str,actor:&str,increase:u32,materials:&[(&str,i64)]) -> io::Result<()> {
+        if !self.carrier_mandate(sponsor,actor) || self.player_directs(sponsor)
+            || !self.transport.network().segment(segment).is_some_and(|e|e.mode==TransportMode::PortTransfer) {
+            return Err(invalid("码头扩建缺少承运商号授权。"));
+        }
+        self.settle_logistics_capacity(project,segment,sponsor,increase,materials)
+    }
+
+    fn settle_logistics_capacity(&mut self,project:&str,segment:&str,sponsor:&str,
+        increase:u32,materials:&[(&str,i64)]) -> io::Result<()> {
         use crate::formal_ledger::PaymentLeg;
         if project.is_empty() || project.len() > 100
             || !project.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-            || !self.org_can_act(sponsor, actor, crate::org_core::OrgAction::BorrowOrTransferAsset)
+            || self.allocation_room(sponsor)==0
         {
             return Err(invalid("扩建项目编号或付款授权无效。"));
         }
@@ -759,7 +802,8 @@ impl InitialWorld {
     pub(super) fn register_route_instruction(&mut self, actor_id: &str, request: ShipmentRequest,
         autonomous: bool) -> Result<u64, DenyReason> {
         let org = self.organization(&request.organization).ok_or(DenyReason::InvalidRoute)?;
-        if !self.org_can_manage_standing_route(&org.id, actor_id) ||
+        let by_office = autonomous && actor_id == org.id && self.organization_operating(&org.id);
+        if (!by_office && !self.org_can_manage_standing_route(&org.id, actor_id)) ||
             autonomous && (actor_id == self.player || self.merchant_operator(org) != Some(actor_id)
                 || self.org_can_manage_standing_route(&org.id, &self.player)) {
             return Err(DenyReason::Unauthorized);
@@ -809,7 +853,8 @@ impl InitialWorld {
                 |reason| row.status == StandingRouteStatus::from(reason));
             if row.merchant_misses.is_some_and(|n| n >= 4) || id == 0 || id != row.id || id > self.freight.standing_sequence ||
                 !keys.insert((row.owner.as_str(), &row.request.destination, &row.request.good)) ||
-                !policy_valid || !row.created_by.starts_with("person:") || row.created_by.len() <= "person:".len() ||
+                !policy_valid || (!(row.merchant_misses.is_some() && row.created_by == row.owner.as_str())
+                    && (!row.created_by.starts_with("person:") || row.created_by.len() <= "person:".len())) ||
                 row.last_attempt_day < 0 || row.owner.as_str() != row.request.organization ||
                 self.org_registry.get(row.owner.org_id()).is_err() ||
                 self.market_firm(row.owner.org_id()).is_err() ||

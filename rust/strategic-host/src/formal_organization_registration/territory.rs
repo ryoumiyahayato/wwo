@@ -132,6 +132,14 @@ pub(super) struct TerritorialHistory {
     successors: BTreeMap<String, String>,
 }
 
+impl TerritorialEvent {
+    pub(in crate::formal_bootstrap) fn cedes(&self, district: AdminId, issuer: &str, parent: Option<&str>) -> bool {
+        !self.rejected && self.order.peace_cession()
+            && matches!(&self.order.change, TerritorialChange::Transfer { regions, from, to }
+                if regions.contains(&district) && to != issuer && (from == issuer || Some(from.as_str()) == parent))
+    }
+}
+
 impl TerritorialHistory {
     // Legal title follows ratified transfers, not the most recent battle. In
     // particular an earlier treaty can supersede the opening map's sovereign.
@@ -556,7 +564,10 @@ impl InitialWorld {
                 next.apply(&self.organization_directory, initial, &mut state, order, self.clock.snapshot().total_minutes)?;
             }
             let end = next.events.len();
-            members.territory = next;
+            if next.events[start].order.peace_cession() {
+                self.close_ceded_works(&next.events[start])?;
+            }
+            self.organization_members.territory = next;
             self.administrative_state = state;
             self.refresh_crisis_response_governments();
             self.refresh_transport_technology();
@@ -583,6 +594,16 @@ impl InitialWorld {
         self.organization_members.territory.successors.get(id).map(String::as_str)
     }
 
+    fn retire_merged_office(&mut self, index: usize) {
+        let TerritorialChange::Merge { from, .. } =
+            &self.organization_members.territory.events[index].order.change else { return };
+        if let Ok(id) = super::super::market_party::OrgId::new(from) {
+            self.org_registry.offices.0.remove(&id);
+            self.character_engine.pool.active.remove(from);
+            self.retire_merged_mandate(&id);
+        }
+    }
+
     /// Append-only, in commit order, including multiple outcomes in the same minute.
     pub fn territorial_events(&self) -> &[TerritorialEvent] {
         &self.organization_members.territory.events
@@ -601,7 +622,10 @@ impl InitialWorld {
         )?;
         self.refresh_crisis_response_governments();
         self.refresh_transport_technology();
-        if index == previous { self.report_territory(index); }
+        if index == previous {
+            self.retire_merged_office(index);
+            self.report_territory(index);
+        }
         Ok(&self.organization_members.territory.events[index])
     }
 
@@ -638,7 +662,10 @@ impl InitialWorld {
             }
             let end = members.territory.events.len();
             self.refresh_crisis_response_governments();
-            for i in first..end { self.report_territory(i); }
+            for i in first..end {
+                self.retire_merged_office(i);
+                self.report_territory(i);
+            }
             self.refresh_transport_technology();
         }
     }

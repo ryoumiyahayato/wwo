@@ -88,7 +88,9 @@ impl Chapter {
         })
     }
 
-    fn elect(&mut self) {
+    // The membership register needs a contact for every nonempty chapter.
+    // A change of contact confers no title, signing right or new term.
+    fn refresh_contact(&mut self) {
         if !self.members.contains(&self.coordinator) {
             self.coordinator = self.members.first().cloned().unwrap_or_default();
         }
@@ -277,10 +279,46 @@ impl Settlement {
         }
         for id in self.retired.keys() {
             world.runtime_organizations.remove(id);
+            if let Ok(key) = crate::formal_bootstrap::market_party::OrgId::new(id) {
+                world.org_registry.offices.0.remove(&key);
+            }
+        }
+        let chapters: Vec<_> = net.live.keys().cloned().collect();
+        // Incorporation by the entire confirmed roll may replace an opening
+        // collective placeholder. It cannot displace a vote, deputy or vacancy.
+        let founder = self.opened.as_ref().and_then(|id| {
+            let seat = crate::formal_bootstrap::market_party::OrgId::new(id).ok()?;
+            let office = world.org_registry.office(&seat)?;
+            (world.civic_chapter(id).is_none() && !world.org_registry.office_override(&seat)
+                && !world.appointment_pending(&seat)
+                && matches!(office.incumbent, Some(crate::org_core::Principal::Faction(_))))
+                .then(|| (id.clone(), net.live[id].coordinator.clone()))
+        });
+        // Preserve the outgoing mandate on a legacy roll before replacing it.
+        for id in &chapters {
+            if world.civic_chapter(id).is_some() {
+                world.initialize_organization_office(id);
+            }
         }
         let registry = &mut world.organization_members.civic_registry;
         registry.retired.extend(self.retired);
         registry.networks.insert(key.into(), net);
+        if let Some((id, officer)) = founder {
+            world.record_existing_officer(&id, &officer);
+        }
+        for id in chapters {
+            // Founding imports the original signers once. Subsequent exits,
+            // splits and reunions only release people no longer on the roll.
+            world.initialize_organization_office(&id);
+            world.release_departed_officers(&id);
+            if let Ok(key) = crate::formal_bootstrap::market_party::OrgId::new(&id) {
+                if let Some(office) = world.org_registry.offices.0.get_mut(&key) {
+                    // Roles now follow the office, even while the contact is
+                    // merely keeping the register for a collective mandate.
+                    office.overridden = true;
+                }
+            }
+        }
         Ok(())
     }
 }
@@ -423,7 +461,7 @@ impl InitialWorld {
             plan.retire(self, id, BTreeSet::from([actor.into()]), None, fund.cash)?;
             net.live.remove(id);
         } else {
-            chapter.elect();
+            chapter.refresh_contact();
             if chapter.members.len() < net.registration.charter.quorum {
                 chapter.state = CivicState::Dormant;
             }
@@ -437,7 +475,8 @@ impl InitialWorld {
                 net.pending = None;
             }
         }
-        plan.commit(self, key, net)
+        plan.commit(self, key, net)?;
+        Ok(())
     }
 }
 
@@ -559,7 +598,7 @@ impl InitialWorld {
                 continue;
             }
             chapter.members.retain(|p| !leaving.contains(p));
-            chapter.elect();
+            chapter.refresh_contact();
             chapter.state = if !paid {
                 CivicState::Bankrupt
             } else if decline || chapter.members.len() < rules.quorum {
@@ -605,7 +644,7 @@ impl InitialWorld {
         if net.dissent_days >= rules.persistence && moved >= rules.quorum && count - moved >= rules.quorum {
             let parent = net.live.get_mut(&id).unwrap();
             parent.members.retain(|p| !dissenters.contains(p));
-            parent.elect();
+            parent.refresh_contact();
             let platform = parent.platform;
             let child = net.allocate(key, day, dissenters, platform)?;
             let prior = free[&id];

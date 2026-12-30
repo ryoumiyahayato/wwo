@@ -471,8 +471,10 @@ impl WorldBootstrap {
         world.livelihood = saved.livelihood;
         world.households = saved.households;
         let minute = clock.snapshot().total_minutes;
-        let migrate_organizations = saved.organization_members.is_none();
-        world.organization_members = saved.organization_members.unwrap_or_default();
+        world.organization_members = match saved.organization_members {
+            Some(members) => members,
+            None => world.legacy_organization_members()?,
+        };
         saved.retired_land_battles.validate(clock)?;
         let battle_changes = || saved.land_battle_history.iter()
             .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change);
@@ -515,6 +517,8 @@ impl WorldBootstrap {
         world.org_registry.restore_holdings(&world.ledger)?;
         world.org_registry.validate_registered_rows()?;
         world.restore_civil_org_registry()?;
+        let legacy_affiliations = world.org_registry.affiliation_day.is_none();
+        world.seed_affiliations()?;
         if saved.mineral_labor_spent.iter().any(|(&district, &hours)|
             world.administration().get(district).is_none() || !hours.is_finite() ||
             hours <= 0. || hours.fract() != 0. || hours > super::MAX_AMOUNT as f64) {
@@ -548,6 +552,12 @@ impl WorldBootstrap {
         world.freight = saved.freight;
         world.migration = saved.migration;
         world.homes = saved.homes;
+        // A steam call is booked at a particular local pier. Macro restore
+        // contains only national markets. Rebuild the actual catchment keys
+        // before matching either public or private bills to those piers.
+        // The saved quantities and employee balances replace the seeds below.
+        world.administrative_market_book = None;
+        world.refresh_administrative_markets();
         // Travel must see the validated reservation index. Equipment stock
         // and investment references need the saved books restored below.
         world.restore_freight_routes()?;
@@ -559,6 +569,12 @@ impl WorldBootstrap {
                 dues.iter().any(|(government, _)| !world.recognized_fiscal_owner(government)))
             {
                 return Err(invalid("unknown government in import duty terms"));
+            }
+            if let crate::formal_macro::SettlementMode::Relief(terms) = row.settlement() {
+                if !world.recognized_fiscal_owner(&terms.owner)
+                    || terms.duties.iter().any(|(owner, _)| !world.recognized_fiscal_owner(owner)) {
+                    return Err(invalid("unknown government in relief contract"));
+                }
             }
             if let crate::formal_macro::SettlementMode::InternalReference(terms) = row.settlement() {
                 for party in [&terms.seller, &terms.buyer] {
@@ -643,7 +659,6 @@ impl WorldBootstrap {
         { return Err(invalid("invalid saved personal activity")); }
         world.activity = saved.activity;
         world.counters = saved.counters;
-        if migrate_organizations { world.initialize_organization_members()?; }
         if migrate_regime { world.initialize_governance()?; }
         world.validate_governance()?;
         world.reconcile_government_vacancies();
@@ -673,10 +688,8 @@ impl WorldBootstrap {
         world.validate_military_finance()?;
         world.validate_armies()?;
         world.validate_military_freight()?;
-        // Weekly industrial credit observations reference local market centers.
-        // Rebuild and restore those markets before validating the finance book.
-        world.administrative_market_book = None;
-        world.refresh_administrative_markets();
+        // Procurement and weekly credit refer to the same catchments.
+        // Install the saved balances before validating the finance book.
         world.validate_organization_procurements(saved.local_markets.is_some())?;
         if saved.market_quotes.is_some() && saved.trade_catalogue.is_none() {
             return Err(invalid("market quote catalogue missing"));
@@ -695,6 +708,7 @@ impl WorldBootstrap {
         world.validate_career_visits()?;
         world.validate_equipment_books()?;
         world.validate_private_credit()?;
+        if legacy_affiliations { world.retire_legacy_runtime_permits()?; }
         let factory_sites = world.factory_roster().into_iter()
             .map(|(firm, operator, owner)| (firm, (operator, owner))).collect();
         world.ledger.validate_factory_sites(world.clock.current_day(), &factory_sites)?;
@@ -702,6 +716,9 @@ impl WorldBootstrap {
         world.restore_personal_pledges()?;
         world.restore_district_policy()?;
         world.validate_organization_activity()?;
+        world.validate_dock_work()?;
+        world.validate_factory_work()?;
+        world.validate_public_meals(day)?;
         world.validate_enterprise_construction()?;
         world.validate_military_reserves()?;
         // Validate legacy cohorts, domain effects and original event counts
@@ -716,7 +733,7 @@ impl WorldBootstrap {
             && legacy_written_access != Some(access)) {
             return Err(invalid("native slot header and saved character literacy differ"));
         }
-        if migrate_regime { world.settle_will_succession()?; }
+        if migrate_regime { world.migrate_will_succession()?; }
         world.validate_will_succession(&deaths)?;
         world.restore_migration_funds()?;
         for row in world.macro_economy.shipments().iter().chain(world.macro_economy.last_arrivals()) {
@@ -753,6 +770,15 @@ impl WorldBootstrap {
         }
         world.finance.private_credit.migrate_clearing_history()?;
         world.trim_auction_reports()?;
+        world.register_regional_organizations()?;
+        if legacy_affiliations { world.import_commissioned_branches()?; }
+        world.initialize_councils()?;
+        world.initialize_offices()?;
+        world.validate_affiliations()?;
+        world.validate_offices()?;
+        world.validate_allocations()?;
+        world.validate_councils()?;
+        world.refresh_organization_contacts();
         Ok(world)
     }
 }

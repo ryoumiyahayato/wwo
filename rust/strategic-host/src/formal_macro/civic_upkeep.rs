@@ -2,7 +2,7 @@
 use super::*;
 
 pub(crate) const HOUSING_GOODS: [&str; 5] = ["timber", "lumber", "cement", "glass", "steel"];
-const HEALTH_GOODS: [&str; 4] = ["soap", "cotton_cloth", "cement", "steel"];
+pub(crate) const HEALTH_GOODS: [&str; 4] = ["soap", "cotton_cloth", "cement", "steel"];
 pub(crate) const SERVICE_GOODS: [&str; 9] = [
     "preserved_food", "clothing", "coal", "steel", "lumber", "cement", "railway_equipment",
     "small_arms", "ammunition",
@@ -252,11 +252,15 @@ impl MacroEconomy {
 
 /// One installed district network per utility. No orders, payment history or daily series
 /// are retained here; the canonical ledger owns the actual transfers.
-#[derive(Clone, Copy, Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct TownWorks {
     pub(crate) stage: [u8; 4],
     pub(crate) blocks: [u8; 4],
+    // Open multi-stage orders stay with the original treasury. Historical
+    // saves before project tracking have no sponsor or cumulative cost.
+    pub(crate) sponsor: [Option<String>;4],
+    pub(crate) construction_paid: [i64;4],
     pub(crate) last_review: Option<i64>,
     pub(crate) service_day: Option<i64>,
     pub(crate) served: [u32; 4],
@@ -273,6 +277,8 @@ impl TownWorks {
             && (!self.electric_lamps || self.stage[3] > 0)
             && self.stage.iter().any(|&stage| stage > 0)
             && (0..4).all(|i| self.stage[i] <= Self::STAGES[i]
+                && self.construction_paid[i]>=0
+                && self.sponsor[i].as_ref().is_none_or(|s|!s.is_empty() && self.stage[i]>0 && self.construction_paid[i]>0)
                 && self.blocks[i] <= 16 && (self.blocks[i] == 0) == (self.stage[i] == 0)
                 && self.served[i] <= u32::from(self.blocks[i]) * 500
                 && (self.served[i] == 0 || self.service_day.is_some() && self.stage[i] == Self::STAGES[i]))

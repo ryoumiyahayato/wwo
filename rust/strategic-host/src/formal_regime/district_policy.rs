@@ -4,6 +4,9 @@ use crate::administrative::AdminId;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
+const DUTY_DAYS: i64 = 7;
+const COOLDOWN_DAYS: i64 = 42;
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DistrictAction {
@@ -35,6 +38,8 @@ pub(in crate::formal_bootstrap) struct DistrictPolicy {
     #[serde(default)]
     entries: BTreeMap<String, DistrictDecision>,
     #[serde(skip)]
+    // District -> (day, signed order ID). The order retains the paying
+    // government and the executing unit even after a change of allegiance.
     last_security: BTreeMap<AdminId, (i64, String)>,
 }
 
@@ -49,33 +54,50 @@ impl InitialWorld {
             let payment = format!("district_policy:{id}");
             if r.minute >= now - crate::formal_ledger::WINDOW || self.ledger.disputed(&payment)
                 || matches!(r.order.action, DistrictAction::PublicOrder { .. })
-                    && now / MINUTES_PER_DAY - r.minute / MINUTES_PER_DAY < 42 {
+                    && now / MINUTES_PER_DAY - r.minute / MINUTES_PER_DAY < COOLDOWN_DAYS {
                 live.ids.insert(payment);
                 true
             } else { false }
         });
-        book.last_security.retain(|_, (day, _)| now / MINUTES_PER_DAY - *day < 42);
+        book.last_security.retain(|_, (day, _)| now / MINUTES_PER_DAY - *day < COOLDOWN_DAYS);
     }
 
     pub fn district_decisions(&self) -> impl Iterator<Item = &DistrictDecision> {
         self.regime.district_policy.entries.values()
     }
 
+    pub(in crate::formal_bootstrap) fn active_policing<'a>(&'a self, org: &'a str)
+        -> impl Iterator<Item = (&'a DistrictDecision, &'a str, i64)> + 'a
+    {
+        let book = &self.regime.district_policy;
+        let today = self.clock.current_day();
+        book.last_security.values().filter_map(move |(day, id)| {
+            let age = today - day;
+            if !(0..DUTY_DAYS).contains(&age) { return None; }
+            let row = book.entries.get(id)?;
+            let DistrictAction::PublicOrder { army } = &row.order.action else { return None };
+            (row.order.government == org || army == org).then_some((row, army.as_str(), DUTY_DAYS - age))
+        })
+    }
+
+    fn signed_security(&self, district: AdminId) -> Option<(&DistrictDecision, i64)> {
+        let book = &self.regime.district_policy;
+        let (day, id) = book.last_security.get(&district)?;
+        let row = book.entries.get(id)?;
+        (self.administration().get(district)?.controlling_government_org_id.as_ref()
+            == Some(&row.order.government)).then(|| (row, self.clock.current_day() - day))
+    }
+
     pub(in crate::formal_bootstrap) fn security_age(&self, district: AdminId) -> Option<i64> {
-        let (day, owner) = self.regime.district_policy.last_security.get(&district)?;
-        (self
-            .administration()
-            .get(district)?
-            .controlling_government_org_id
-            .as_ref()
-            == Some(owner))
-        .then(|| self.clock.current_day() - day)
+        let (row, age) = self.signed_security(district)?;
+        let DistrictAction::PublicOrder { army } = &row.order.action else { return None };
+        (age >= DUTY_DAYS || self.can_garrison(&row.order.government, district, army)).then_some(age)
     }
     pub(in crate::formal_bootstrap) fn district_backlash(&self, district: AdminId) -> u16 {
         // Political reaction persists six weeks, beyond the seven-day initial intervention.
-        self.security_age(district)
-            .filter(|age| (0..42).contains(age))
-            .map_or(0, |age| ((42 - age) * 8) as u16)
+        self.signed_security(district)
+            .filter(|(_,age)| (0..COOLDOWN_DAYS).contains(age))
+            .map_or(0, |(_,age)| ((COOLDOWN_DAYS - age) * 8) as u16)
     }
     #[cfg(test)]
     fn effective_district_unrest(&self, district: AdminId, market: u16) -> u16 {
@@ -86,8 +108,9 @@ impl InitialWorld {
         let base = (i32::from(market) + i32::from(self.war_unrest_bp(district))
             + crisis).clamp(0, 10_000) as u16;
         match self.security_age(district) {
-            Some(age @ 0..=6) => base - (base / 4).min(((7 - age) * 120) as u16),
-            Some(7..=41) => base.saturating_add(self.district_backlash(district)).min(10_000),
+            Some(age) if (0..DUTY_DAYS).contains(&age) => base - (base / 4).min(((DUTY_DAYS - age) * 120) as u16),
+            Some(age) if (DUTY_DAYS..COOLDOWN_DAYS).contains(&age) =>
+                base.saturating_add(self.district_backlash(district)).min(10_000),
             _ => base,
         }
     }
@@ -97,8 +120,10 @@ impl InitialWorld {
             .district_policy
             .last_security
             .get(&district)
-            .is_none_or(|(day, _)| self.clock.current_day() - day >= 42)
+            .is_none_or(|(day, _)| self.clock.current_day() - day >= COOLDOWN_DAYS)
+            && self.administration().get(district).is_some_and(|s| !s.contested && s.unrest_bp >= 2000)
             && self.can_garrison(owner, district, army)
+            && self.allocation_room(owner) > 0 && self.allocation_room(army) > 0
     }
 
     /// Shared deployment and readiness predicate for public order and crises.
@@ -110,7 +135,7 @@ impl InitialWorld {
             && !self.army_unavailable_for_land(army)
             && !self.armies.pending.iter().any(|id| id == army)
             && self.armies().get(army).is_some_and(|a| {
-                a.government == owner
+                a.government == owner && self.home_commands_army(a) && self.military_counter_public(a)
                     && a.strength >= 50
                     && a.supply == ArmySupply::Connected
                     && a.destination.is_none()
@@ -161,11 +186,11 @@ impl InitialWorld {
                 (p, Some(self.macro_economy.local[&center].goods[good].price_ticks()), c, "purchase")
             }
             DistrictAction::PublicOrder { army } => {
-                if state.unrest_bp < 2000 || !self.can_police(&order.government, order.district, army) {
-                    return Err(invalid("insufficient local unrest, available garrison or cooldown"));
+                if !self.can_police(&order.government, order.district, army) {
+                    return Err(invalid("治安派遣须有足够的骚乱程度、可用驻军和双方执行名额，且本区冷却期已结束。"));
                 }
                 // Seven days of extra duty; charge for at most one 500-person detachment.
-                let cost = 7 * self.armies()[army].strength.min(500) as i64;
+                let cost = DUTY_DAYS * self.armies()[army].strength.min(500) as i64;
                 (1, None, cost, "service_fee")
             }
         };
@@ -193,7 +218,7 @@ impl InitialWorld {
                 self.regime
                     .district_policy
                     .last_security
-                    .insert(order.district, (minute / MINUTES_PER_DAY, order.government.clone()));
+                    .insert(order.district, (minute / MINUTES_PER_DAY, order.id.clone()));
             }
         }
         self.regime.district_policy.entries.insert(
@@ -231,12 +256,11 @@ impl InitialWorld {
                     "purchase"
                 }
                 DistrictAction::PublicOrder { army } => {
-                    if self
-                        .armies()
-                        .get(army)
-                        .is_none_or(|a| a.government != r.order.government)
-                        || !(350..=3500).contains(&r.paid)
-                        || r.paid % 7 != 0
+                    // The receipt below identifies the original treasury.
+                    // A later civil war may have changed the unit's government.
+                    if !self.armies().contains_key(army)
+                        || !(50 * DUTY_DAYS..=500 * DUTY_DAYS).contains(&r.paid)
+                        || r.paid % DUTY_DAYS != 0
                         || r.price != 1 || r.price_ticks.is_some()
                     {
                         return Err(invalid("invalid saved garrison order"));
@@ -247,7 +271,7 @@ impl InitialWorld {
                         .push(r.minute / MINUTES_PER_DAY);
                     let entry = security.entry(r.order.district).or_insert((-1, String::new()));
                     if r.minute / MINUTES_PER_DAY > entry.0 {
-                        *entry = (r.minute / MINUTES_PER_DAY, r.order.government.clone());
+                        *entry = (r.minute / MINUTES_PER_DAY, id.clone());
                     }
                     "service_fee"
                 }
@@ -274,10 +298,11 @@ impl InitialWorld {
         }
         for days in dates.values_mut() {
             days.sort();
-            if days.windows(2).any(|a| a[1] - a[0] < 42) {
+            if days.windows(2).any(|a| a[1] - a[0] < COOLDOWN_DAYS) {
                 return Err(invalid("overlapping public order operations"));
             }
         }
+        security.retain(|_, (day, _)| self.clock.current_day() - *day < COOLDOWN_DAYS);
         self.regime.district_policy.last_security = security;
         Ok(())
     }
@@ -368,6 +393,7 @@ mod tests {
     }
     #[test]
     fn policing_requires_paid_local_garrison_and_preserves_stock_cooldown_and_backlash() {
+        use crate::formal_bootstrap::allocation::{AllocationChange, AllocationPhase, Satisfaction};
         let (b, mut w, d, c) = setup();
         restore_legacy(&b, &w);
         let order = DistrictOrder {
@@ -383,15 +409,39 @@ mod tests {
         assert_eq!(w.ledger.cash_conservation(), unfunded);
         w.recruit_army("army:guard", OWNER, "place:tokyo", 75, 5).unwrap();
         w.refresh_administrative_markets();
-        assert!(w.apply_district_order(order.clone()).is_err());
+        assert!(w.can_police(OWNER, d, "army:guard"));
+        // Opening treasuries may already cover the entire duty. Only free cash can pay.
+        let treasury = w.ledger.treasury_account(OWNER).unwrap();
+        let available = w.ledger.default_account(OWNER).unwrap().available;
+        if available > 0 {
+            w.ledger.reserve("police_fixture_hold", &treasury, available).unwrap();
+        }
+        let held = w.ledger.cash_conservation();
+        let denied = w.apply_district_order(order.clone()).unwrap_err();
+        assert_eq!(denied.to_string(), "insufficient free treasury balance");
+        assert_eq!(w.ledger.cash_conservation(), held);
+        assert_eq!(w.district_decisions().count(), 0);
+        assert!(w.can_police(OWNER, d, "army:guard"));
+        if available > 0 {
+            w.ledger.release("police_fixture_hold", available).unwrap();
+        }
         fund(&mut w);
         let before = w.ledger.cash_conservation();
         let inventory = w.macro_economy.local[&c].goods.clone();
         let cash = w.ledger.default_account(OWNER).unwrap().available;
         let initial = w.effective_district_unrest(d, 5000);
         let views = w.district_ideology_bps(d).unwrap();
+        let committed = [OWNER, "army:guard"].map(|org| w.allocation_view(org).unwrap().active);
+        assert!(w.can_police(OWNER, d, "army:guard"));
         w.apply_district_order(order.clone()).unwrap();
         w.apply_district_order(order.clone()).unwrap();
+        for (org, n) in [OWNER, "army:guard"].into_iter().zip(committed) {
+            let view = w.allocation_view(org).unwrap();
+            assert_eq!(view.active, n + 1);
+            let duty = view.items.iter().find(|p| p.id == "security:police_test").unwrap();
+            assert_eq!(duty.phase, AllocationPhase::Active);
+            assert!(w.apply_player_allocation(org, AllocationChange::Target(duty.id.clone(), Some(Satisfaction::Low))).is_err());
+        }
         assert_eq!(w.ledger.default_account(OWNER).unwrap().available, cash - 7 * 75);
         assert_eq!(before, w.ledger.cash_conservation());
         for (g, r) in inventory {
@@ -400,6 +450,16 @@ mod tests {
         assert!(w.effective_district_unrest(d, 5000) < initial && w.effective_district_unrest(d, 5000) > 0);
         assert!(w.district_ideology_bps(d).unwrap()[3] > views[3]);
         let mut restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+        for (org, n) in [OWNER, "army:guard"].into_iter().zip(committed) {
+            assert_eq!(restored.allocation_view(org).unwrap().active, n + 1);
+        }
+        // Civil-war reassignment does not change the historical payer.
+        w.armies.units.get_mut("army:guard").unwrap().government = "organization:gov_united_states_1900".into();
+        w.restore_district_policy().unwrap();
+        assert_eq!(w.active_policing(OWNER).count(), 1);
+        assert_eq!(w.active_policing("organization:gov_united_states_1900").count(), 0);
+        assert_eq!(w.security_age(d), None);
+        assert_eq!(w.ledger.default_account(OWNER).unwrap().available, cash - 7 * 75);
         assert!(restored
             .apply_district_order(DistrictOrder {
                 id: "repeat".into(),
@@ -407,6 +467,10 @@ mod tests {
             })
             .is_err());
         restored.clock.advance_minutes(7 * MINUTES_PER_DAY).unwrap();
+        for (org, n) in [OWNER, "army:guard"].into_iter().zip(committed) {
+            assert_eq!(restored.allocation_view(org).unwrap().active, n);
+        }
+        assert!(!restored.can_police(OWNER, d, "army:guard"));
         assert!(restored.effective_district_unrest(d, 5000) > initial);
         restored.clock.advance_minutes(35 * MINUTES_PER_DAY).unwrap();
         assert_eq!(restored.effective_district_unrest(d, 5000), initial);

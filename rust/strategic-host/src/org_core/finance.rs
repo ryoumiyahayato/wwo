@@ -61,15 +61,14 @@ impl Organizations {
     pub fn remit(&self, child: &OrgId, due: i64, tx: Payment<'_>) -> io::Result<Remittance> {
         tx.validate(due)?;
         let payer = self.live(child)?;
-        let Owner::Parent { org, control } = &payer.owner else {
-            return Err(invalid("no superior"));
-        };
-        let recipient = self.live(org)?;
+        let link = payer.affiliation().filter(|a| a.obligations.levy)
+            .ok_or_else(|| invalid("no remittance obligation"))?;
+        let recipient = self.live(payer.parent().unwrap())?;
         let source = payer.holdings.resolve_account(payer.kind, tx.ledger)?;
         if source.available < due {
             return Err(invalid("unfunded remittance"));
         }
-        let paid = due * i64::from(control.0) / 100;
+        let paid = link.remittable(due);
         if paid > 0 {
             let from = source.account_id.to_owned();
             let to = recipient
@@ -104,7 +103,8 @@ impl Organizations {
         if org.kind.government() || org.status != Status::Active {
             return Err(invalid("cannot enter reorganization"));
         }
-        if let Some(gov) = &org.treasury {
+        if let Some(gov) = org.parent().filter(|_| org.affiliation().is_some_and(|a|
+            a.obligations.guarantee && a.control.get() > 0)) {
             let parent = self.live(gov)?;
             let from = parent
                 .holdings
@@ -118,6 +118,9 @@ impl Organizations {
                 .to_owned();
             tx.pay(&from, &to, shortfall, "production_subsidy", id)
         } else {
+            if org.treasury.is_some() {
+                return Err(invalid("public sale requires an authorized listing"));
+            }
             if !(1..=MAX_AMOUNT).contains(&price) {
                 return Err(invalid("invalid sale price"));
             }
@@ -139,6 +142,7 @@ impl Organizations {
         let target = self.live(id)?;
         if !self.live(government)?.kind.government()
             || target.treasury.as_ref() != Some(government)
+            || target.parent() != Some(government) || !target.can_direct(SuperiorRight::Property)
             || target.kind.government()
             || target.status != Status::Active
             || !(1..=MAX_AMOUNT).contains(&price)
@@ -154,15 +158,21 @@ impl Organizations {
     }
 
     pub(super) fn change_treasury(&mut self, id: &OrgId, gov: Option<&OrgId>) {
-        let row = self.row(id);
-        if row.treasury.as_ref() != gov {
-            // A new public owner must authorize its own sale. State takeover ends private distress.
-            row.status = Status::Active;
-            row.treasury = gov.cloned();
-        }
-        let children: Vec<_> = self.children(id).map(|o| o.id().clone()).collect();
-        for child in children {
-            self.change_treasury(&child, gov);
+        let mut pending = vec![id.clone()];
+        let mut visited = std::collections::BTreeSet::new();
+        while let Some(id) = pending.pop() {
+            if !visited.insert(id.clone()) { continue; }
+            let row = self.row(&id);
+            if row.treasury.as_ref() != gov {
+                // A new public owner must authorize its own sale.
+                row.status = Status::Active;
+                row.treasury = gov.cloned();
+            }
+            pending.extend(self.rows.values().filter(|o|
+                matches!(o.owner(), Owner::Organization(owner) if owner == &id)
+                || (o.parent() == Some(&id) && matches!(o.kind, Kind::Department | Kind::TaxOffice)
+                    && o.affiliation().is_some_and(|a| a.terms.basis == AffiliationBasis::Administration)))
+                .map(|o| o.id().clone()));
         }
     }
 
@@ -177,7 +187,9 @@ impl Organizations {
             {
                 (price, target)
             }
-            Status::Listed { since, price } if tx.minute >= since => {
+            Status::Listed { since, price } if tx.minute >= since
+                && target.parent() == target.treasury()
+                && target.affiliation().is_some_and(|a| a.can_direct(SuperiorRight::Property)) => {
                 let gov = target
                     .treasury
                     .as_ref()
@@ -202,14 +214,16 @@ impl Organizations {
             Buyer::Organization(parent) => {
                 self.check_link(id, parent)?;
                 let company = self.live(parent)?;
+                let mut cursor = company;
+                while let Owner::Organization(owner) = cursor.owner() {
+                    if owner == id { return Err(invalid("cyclic acquisition")); }
+                    cursor = self.live(owner)?;
+                }
                 if company.status != Status::Active {
                     return Err(invalid("inactive acquirer"));
                 }
                 (
-                    Owner::Parent {
-                        org: parent.clone(),
-                        control: Percent(100),
-                    },
+                    Owner::Organization(parent.clone()),
                     company.treasury.clone(),
                     company.holdings.resolve_account(company.kind, tx.ledger)?.account_id,
                 )
@@ -221,13 +235,19 @@ impl Organizations {
             .resolve_account(payee.kind, tx.ledger)?
             .account_id
             .to_owned();
+        let link = if let Owner::Organization(parent) = &owner {
+            let company = self.live(parent)?;
+            Some(ReportingLink::new(company, target.founding_basis(company.kind), Percent(100)))
+        } else { None };
         // Finish all fallible work before changing ownership or the sale window.
         tx.pay(&from, &to, price, "asset_trade", id)?;
         let row = self.row(id);
         row.owner = owner;
+        row.replace_mandate(link);
         row.status = Status::Active;
         self.change_treasury(id, treasury.as_ref());
         self.align_transferred_charter(id, previously_public, settlement_day);
+        self.vacate_acquired_office(id, settlement_day);
         Ok(())
     }
 
@@ -240,12 +260,23 @@ impl Organizations {
         if minute < since + REORGANIZATION {
             return Ok(false);
         }
-        for child in self.rows.values_mut().filter(|o| o.parent() == Some(id)) {
-            child.owner = Owner::Independent;
+        let mut detached = Vec::new();
+        for child in self.rows.values_mut() {
+            if matches!(child.owner(), Owner::Organization(owner) if owner == id) {
+                child.owner = Owner::Independent;
+            }
+            if child.parent() == Some(id) {
+                child.replace_mandate(None);
+                detached.push(child.id().clone());
+                if child.kind == Kind::MilitaryUnit { child.treasury = None; }
+            }
         }
+        for child in detached { self.withdraw_superior_office(&child, minute / MINUTES_PER_DAY); }
+        self.offices.0.remove(id);
         let row = self.row(id);
         row.status = Status::Closed;
         row.owner = Owner::Independent;
+        row.replace_mandate(None);
         row.factions.clear();
         row.demands.fill(None);
         row.seats = None;

@@ -147,6 +147,7 @@ fn public_construction_charges_the_treasury_for_work_and_all_materials() {
     let market = w.macro_economy.markets()[CITIES[0].2].id.clone();
     let seller = w.ledger.market_cash(&market);
     w.start_funded_construction(&actor, p.clone(), Some(owner)).unwrap();
+    assert_eq!(w.construction_funding(&w.enterprises.construction.0[&p.id]), Some((owner, true, None)));
     assert_eq!(w.ledger.default_account(&firm).unwrap().cash, before);
     assert_eq!(funds - w.ledger.default_account(owner).unwrap().cash, 78);
     assert_eq!(w.ledger.market_cash(&market) - seller, 78);
@@ -154,6 +155,31 @@ fn public_construction_charges_the_treasury_for_work_and_all_materials() {
         assert!(w.ledger.has_payment(&receipt(&p, good), &treasury, &format!("account:market_receipts:{market}"),
             price, "public_construction", &reference(&center, good, milli)));
     }
+    conserved(&w);
+}
+
+#[test]
+fn legacy_grant_and_contractor_payment_have_different_payers() {
+    let (_b, mut w, _plans) = opening();
+    let (mut p, actor, _) = order(&mut w, CITIES[0]);
+    p.id = "construction:ai_legacy_grant".into();
+    let owner = "organization:gov_german_empire";
+    let treasury = w.ledger.treasury_account(owner).unwrap();
+    w.macro_economy.fund_scenario_treasury(CITIES[0].2, &mut w.ledger, &treasury, 0, 1_000).unwrap();
+    let firm = w.organization(&p.organization).unwrap().firm.clone().unwrap();
+    let e = w.prepare_construction_economy(&p, None).unwrap();
+    w.ledger.transfer(&p.id, &treasury, &e.payer, e.cost, 0, "public_construction", &p.id).unwrap();
+    w.enterprises.construction.0.insert(p.id.clone(), ConstructionRecord {
+        prior_parcel_events: Some(0), project: p.clone(), enterprise_id: firm.clone(),
+        expansion_site: w.organization(&p.organization).unwrap().site.clone(),
+        transitions: vec![ConstructionTransition { phase: ConstructionPhase::Building, minute: 0, actor }],
+        economy: None,
+    });
+    assert_eq!(w.construction_funding(&w.enterprises.construction.0[&p.id]), None);
+    w.advance_enterprise_construction_day().unwrap();
+    assert_eq!(w.construction_funding(&w.enterprises.construction.0[&p.id]), Some((firm.as_str(), false, Some(owner))));
+    assert!(w.ledger.has_payment(&format!("construction-capital:{}", p.id), &e.payer, &e.contractor,
+        e.cost, "capital_equipment", &p.id));
     conserved(&w);
 }
 
@@ -244,8 +270,49 @@ fn personal_tech_commissioned_branch_follows_current_sponsor_management() {
     assert!(w.player_organization_technology(&branch, Category::Industry).is_none());
     w.player = actor;
     assert!(w.player_controls_research(&parent));
+    assert!(w.org_can_operate(&branch, &w.player));
+    assert!(w.player_organization_technology(&branch, Category::Industry).is_some());
     assert!(w.player_technology(Category::Industry).iter().any(|r| r.owner == branch));
     assert!(!w.player_controls_research("organization:opening_berlin_merchant"));
+
+    // The Tokyo merchant still has a separate capital constituency after
+    // delegating ordinary business to its executive. Its branch is real and
+    // already in operation, so both decisions are otherwise admissible.
+    use crate::formal_bootstrap::council::Measure;
+    use crate::org_core::{AffiliationAction, Amendment, Power};
+    let issuer = w.org_registry.reporting_row(&parent).unwrap().id().clone();
+    let child = w.org_registry.reporting_row(&branch).unwrap().id().clone();
+    assert_eq!(w.org_registry.live(&child).unwrap().parent(), Some(&issuer));
+    assert_eq!(w.proprietor(w.org_registry.live(&child).unwrap()).as_deref(), Some(parent.as_str()));
+    w.org_registry.amend(&issuer, Amendment::Power(Power::Command)).unwrap();
+    assert!(w.org_registry.office_held_by(&issuer, &w.player));
+    assert!(w.org_registry.office_control(&issuer) > 0);
+    assert!(!w.constituency(&issuer, Power::Capital).is_empty());
+    for action in [AffiliationAction::Release, AffiliationAction::Establish] {
+        let measure = Measure::Affiliation { other: branch.clone(), action };
+        w.check_affiliation_decision(&parent, &branch, action).unwrap();
+        assert_eq!(w.measure_basis(&issuer, &measure).unwrap(), Power::Capital);
+        assert!(!w.may_order(&issuer, &measure));
+        assert!(w.issue_organization_order(&issuer, measure).is_err());
+        if action == AffiliationAction::Release {
+            assert_eq!(w.org_registry.live(&child).unwrap().parent(), Some(&issuer));
+            // Exercise the post-decision path to check the reverse action.
+            w.apply_affiliation_decision(&parent, &branch, action).unwrap();
+        }
+    }
+    assert!(w.org_registry.live(&child).unwrap().parent().is_none());
+    assert_eq!(w.proprietor(w.org_registry.live(&child).unwrap()).as_deref(), Some(parent.as_str()));
+    assert!(!w.org_can_operate(&branch, &w.player));
+    assert!(!w.player_controls_research(&branch));
+    assert!(!w.player_technology(Category::Industry).iter().any(|r| r.owner == branch));
+    // A continuing capital mandate survives release of administrative
+    // authority. It cannot open the private ledger of the former branch.
+    w.org_registry.amend(&child, Amendment::Openness(crate::org_core::Percent::default())).unwrap();
+    assert!(w.has_capital_mandate(&child));
+    assert!(w.may_read_ballots(&child, Power::Capital));
+    assert!(!w.may_read_ballots(&child, Power::Members));
+    assert!(w.council_statement(&child).is_err());
+    assert!(w.council_directory(crate::formal_bootstrap::council::Directory::Mine).contains(&child));
 }
 
 #[test]

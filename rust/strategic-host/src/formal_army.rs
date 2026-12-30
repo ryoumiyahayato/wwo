@@ -39,8 +39,11 @@ mod composition;
 mod arms_trade;
 #[path = "formal_army/ordnance.rs"]
 mod ordnance;
+#[path = "formal_army/supply_batch.rs"]
+mod supply_batch;
 #[path = "formal_army/rearm.rs"]
 mod rearm;
+pub(super) use rearm::{ArsenalOffer, ShiftOffers};
 #[path = "formal_army/rations.rs"]
 mod rations;
 pub use rations::{RationIssue, RationLot};
@@ -53,6 +56,8 @@ pub use exhaustion::{WarExhaustion, DistrictWarEffects};
 #[cfg(test)]
 #[path = "formal_army/tests.rs"]
 mod tests;
+#[cfg(test)]
+pub(in crate::formal_bootstrap) use tests::wave5::settle_opening_fronts;
 
 #[cfg(test)]
 #[path = "formal_army/player_service_tests.rs"]
@@ -126,6 +131,8 @@ pub(super) struct ArmyBook {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     directives: BTreeMap<String, ArmyDirective>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    field_visibility: BTreeMap<String, FieldVisibility>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     troop_transits: BTreeMap<u64, composition::TroopTransit>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     desertions: Vec<Desertion>,
@@ -146,6 +153,14 @@ pub(super) struct ArmyBook {
     legacy_contact: Option<Contact>,
     #[serde(skip)]
     cache: board::BoardCache,
+}
+
+// An explicit field order survives a change to the organization's charter.
+// Units without one follow their ordinary public recruiting status.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+enum FieldVisibility {
+    Concealed,
+    Announced,
 }
 
 impl ArmyBook {
@@ -222,6 +237,10 @@ fn march(army: &mut StrategicArmy) {
 }
 
 impl InitialWorld {
+    pub(super) fn prioritize_affiliated_army(&mut self, id: &str) {
+        self.armies.directives.entry(id.to_owned()).or_default().priority = SupplyPriority::High;
+    }
+
     pub(crate) fn world_military_cell_at(&self, point: [f64; 2], size_km: u8) -> Option<MilitaryCell> {
         MilitaryCell::at_with_topology(point, size_km, self.military_grid_topology())
     }
@@ -306,7 +325,8 @@ impl InitialWorld {
                     .as_deref()?;
                 let site = self.place_coordinates(place)?;
                 if self.world_military_cell_at(site, cell.size_km) != Some(cell)
-                    || !self.player_directs(owner)
+                    || !self.player_commands_government(owner)
+                    || !self.district_owes_military_service(district, owner)
                     || self.army_recruitment_site(place).is_none()
                 {
                     return None;
@@ -355,7 +375,7 @@ impl InitialWorld {
             .ok_or_else(|| invalid("no direct command: negotiate a march with the commander"))?
             .clone();
         let army = &self.armies.units[id];
-        let authority = if self.military_organization(&army.organization).is_some_and(|o| o.parent().is_none()) {
+        let authority = if self.military_organization(&army.organization).is_some_and(|o| o.commanded_by().is_none()) {
             id
         } else { &owner };
         self.order_army_march(authority, id, destination)
@@ -373,15 +393,73 @@ impl InitialWorld {
         if population.resident_pool(pool).is_none()
             || population.parent_unit(pool) == Some(pool)
                 && self.administrative_opening.region_id(district) != Some(pool)
-            || self
-                .administrative_opening
-                .places
-                .iter()
-                .any(|(p, &id)| id != district && pool_for(p) == Some(pool))
         {
             return None;
         }
+        // Keep the birth register independent of today's control. A change of
+        // authority can suspend recruitment but must not invalidate veterans.
+        let register = population.joint_register(pool);
+        for (other, &id) in &self.administrative_opening.places {
+            if id == district || pool_for(other) != Some(pool) { continue; }
+            let covered = register?;
+            for site in [id, district] {
+                let name = self.administrative_opening.region_id(site)?;
+                if !covered.iter().any(|r| r == name) { return None; }
+            }
+        }
         Some((district, pool))
+    }
+
+    // A dated administrative boundary can bind an opening government
+    // without settling legal title. Use that registration for a shared
+    // muster only while the original command still holds the district.
+    fn joint_muster_polity(&self, owner: &str, district: AdminId) -> Option<&str> {
+        let state = self.administration().get(district)?;
+        if state.controlling_government_org_id.as_deref() != Some(owner) { return None; }
+        if let Some(polity) = state.legal_polity_id.as_deref() { return Some(polity); }
+        let opening = &self.administrative_opening;
+        let original = opening.initial.get(district)?;
+        if original.legal_polity_id.is_some() || original.controlling_government_org_id.as_deref() != Some(owner) {
+            return None;
+        }
+        let polity = opening.market_regions.get(&district)?.polity()?;
+        let governments = &self.organization_directory.governments;
+        let controller = governments.for_polity(polity)
+            .or_else(|| governments.for_polity(&format!("state:{polity}")))?;
+        (controller == owner).then_some(polity)
+    }
+
+    /// Separate stations can draw from one census register only while the
+    /// whole area owes service to the same command. They share a single
+    /// civilian balance and the lowest local response, never additive quotas.
+    fn muster_response(&self, owner: &str, district: AdminId, pool: &str) -> Option<u16> {
+        let mut response = self.recruitment_response_bp(owner, district);
+        self.visit_joint_muster(owner, district, pool, |d| {
+            response = response.min(self.recruitment_response_bp(owner, d));
+        })?;
+        Some(response)
+    }
+
+    // A paid intake must retain the register's legal authority en route.
+    // Its volunteers have already consented. Do not poll them a second time.
+    fn visit_joint_muster(&self, owner: &str, district: AdminId, pool: &str,
+        mut visit: impl FnMut(AdminId)) -> Option<()>
+    {
+        let Some(members) = self.population.joint_register(pool) else { return Some(()) };
+        let opening = &self.administrative_opening;
+        let shared = opening.places.iter().any(|(p, &d)| d != district && self.population.partition_at(p)
+            .or_else(|| self.transport.network().population_at(p)) == Some(pool));
+        if !shared { return Some(()); }
+        let polity = self.joint_muster_polity(owner, district)?;
+        for name in members {
+            let &d = self.district_resources.by_region.get(name)?;
+            if opening.region_id(d) != Some(name.as_str()) || self.joint_muster_polity(owner, d)? != polity
+                || !self.registration_allows_recruitment(d) || !self.district_owes_military_service(d,owner) {
+                return None;
+            }
+            visit(d);
+        }
+        Some(())
     }
 
     fn army_volunteers(&self, owner: &str, district: AdminId, pool: &str, limit: u64)
@@ -389,7 +467,8 @@ impl InitialWorld {
     {
         let mut remaining = limit;
         let mut assignments = Vec::new();
-        let response = u128::from(self.recruitment_response_bp(owner, district));
+        let Some(rate) = self.muster_response(owner, district, pool) else { return Ok((0, assignments)) };
+        let response = u128::from(rate);
         for (cohort, definition, count) in self.population.cohorts_in(pool) {
             if !definition.age_bounds(self.clock).is_some_and(|(min, max)| min >= 18 && max <= 64) {
                 continue;
@@ -415,7 +494,7 @@ impl InitialWorld {
         const FIRST_RESERVE_MIN: u64 = 100;
         const FIRST_RESERVE_CAP: u64 = 1_000;
         if self.player_directs(owner) || self.declared_opponent(owner).is_none()
-            || self.armies.units.values().any(|unit| unit.government == owner
+            || self.armies.units.values().any(|unit| unit.government == owner && self.home_commands_army(unit)
                 && (unit.strength > 0 || unit.condition.wounded > 0 || unit.condition.captured > 0))
         {
             return Ok(());
@@ -447,6 +526,7 @@ impl InitialWorld {
             if self.administration().get(district).is_none_or(|state| state.contested
                 || state.controlling_government_org_id.as_deref() != Some(owner))
                 || !self.registration_allows_recruitment(district)
+                || !self.district_owes_military_service(district, owner)
             { continue; }
             let Some((_, pool)) = self.army_recruitment_site(place) else { continue };
             if !self.place_coordinates(place).and_then(|point| self.world_military_cell_at(point, 5)).is_some_and(strategic) {
@@ -522,7 +602,7 @@ impl InitialWorld {
         let (district, pool) = self
             .army_recruitment_site(place)
             .ok_or_else(|| invalid("place lacks a district population pool"))?;
-        if !self.registration_allows_recruitment(district) {
+        if !self.registration_allows_recruitment(district) || !self.district_owes_military_service(district, owner) {
             return Err(invalid("cannot recruit in contested or occupied districts"));
         }
         if self
@@ -583,9 +663,33 @@ impl InitialWorld {
                 destination: None,
             },
         );
+        let key = OrgId::military_unit(id);
+        if let Some(input) = self.org_behavior_modifiers(&key) {
+            self.org_registry.load_faction_traits(&key, input)?;
+        }
         if let Some(issue) = issue { self.issue_muster_stock(owner, district, id, issue); }
         self.administrative_market_book = None;
         Ok(())
+    }
+
+    /// A district's fiscal identity does not license compulsory recruitment.
+    /// Outside dependencies the ordinary territorial checks still apply.
+    fn district_owes_military_service(&self, district: AdminId, owner: &str) -> bool {
+        self.imperial_district(district).is_none_or(|(subject, parent)|
+            owner == parent.organization && self.fiscal_affiliation(subject, parent)
+                .is_some_and(|a| a.obligations.military_service && a.can_direct(crate::org_core::SuperiorRight::Command)))
+    }
+
+    /// The army's country remains the reference for existing payroll, service,
+    /// casualty and battle records. New orders require a live chain of command.
+    pub(in crate::formal_bootstrap) fn home_commands_army(&self, army: &StrategicArmy) -> bool {
+        self.military_organization(&army.organization).and_then(|o| o.commanded_by())
+            .is_some_and(|p| p.as_str() == army.government)
+    }
+
+    pub(in crate::formal_bootstrap) fn army_supplied_by_home(&self, army: &StrategicArmy) -> bool {
+        self.military_organization(&army.organization).is_some_and(|o|
+            o.supplied_by_parent() && o.parent().is_some_and(|p| p.as_str() == army.government))
     }
 
     /// Command eligibility shared by autonomous planning and the domain order.
@@ -593,14 +697,16 @@ impl InitialWorld {
         self.political_successor(owner).is_none()
             && !self.armies.engaged(id)
             && !self.army_unavailable_for_land(id)
-            && !self.military_refuses_orders(id)
+            && (!self.military_refuses_orders(id) || owner == id && self.player_commands_army(id)
+                && self.military_organization(&self.armies.units[id].organization)
+                    .is_some_and(|o| o.commanded_by().is_none() && o.efficiency_bp() >= 10_000))
             && self.army_directive(id).posture != ArmyPosture::Defend
             && self.armies.units.get(id).is_some_and(|a| a.strength > 0
                 && (!id.starts_with("army:ai_first_") || a.condition.organization_bp == 10_000
                     && a.supply == ArmySupply::Connected
                     && a.ordnance.ammunition_bp > 0
                     && a.ordnance.rations.as_ref().is_some_and(|issue| issue.shortfall_milli() == 0))
-                && self.military_organization(&a.organization).is_some_and(|o| match o.parent() {
+                && self.military_organization(&a.organization).is_some_and(|o| match o.commanded_by() {
                     Some(parent) => parent.as_str() == owner && a.government == owner,
                     None => owner == id && self.player_commands_army(id),
                 }))
@@ -723,12 +829,14 @@ impl InitialWorld {
 
     fn army_enemy(&self, id: &str) -> Option<String> {
         let army = self.armies.units.get(id)?;
+        if !self.home_commands_army(army) { return None; }
         self.armies
             .units
             .iter()
             .find(|(other_id, other)| {
                 !self.army_unavailable_for_land(other_id) && !self.armies.engaged(other_id) && other.strength > 0
                     && same_space(army.cell, other.cell)
+                    && self.home_commands_army(other)
                     && self.at_war(&army.government, &other.government)
             })
             .map(|(id, _)| id.clone())
@@ -741,7 +849,7 @@ impl InitialWorld {
         cell: MilitaryCell,
         defender: Option<&str>,
     ) -> Option<(MilitaryCell, AdminId)> {
-        if !self.administrative_state.has_controller(&army.government) {
+        if !self.home_commands_army(army) || !self.administrative_state.has_controller(&army.government) {
             return None;
         }
         sites.objective_at(cell, |point, id| {
@@ -758,7 +866,7 @@ impl InitialWorld {
 
     pub(super) fn advance_army_day(&mut self) -> io::Result<()> {
         if self.armies.units.is_empty() {
-            self.settle_occupation_duties();
+            self.settle_occupation_duties()?;
             self.settle_war_exhaustion()?;
             self.settle_battlefield_salvage();
             return Ok(());
@@ -773,19 +881,21 @@ impl InitialWorld {
             .filter(|owner| self.declared_opponent(owner).is_some()).map(str::to_owned).collect();
         let ids: Vec<_> = self.armies.units.keys().cloned().collect();
         for duty in self.service.duties.values_mut() { duty.settle(self.clock.current_day()); }
-        let mut by_priority = ids.clone();
-        by_priority.sort_by_key(|id| std::cmp::Reverse(self.army_directive(id).priority));
-        for id in &by_priority {
+        let mut groups = BTreeMap::<_,Vec<String>>::new();
+        for id in &ids {
             let army = &self.armies.units[id];
-            if !self.army_unavailable_for_land(id)
-                && self.military_organization(&army.organization).is_some_and(|o|o.parent().is_some()) {
-                self.procure_army_day_with_freight(id, &sites, Some(|world, army, good, limit| {
-                    let delivered = world.take_army_allocation(army, good, limit);
-                    let delayed = world.in_transit_army_milli(army, good)
-                        .saturating_add(world.missed_army_milli(army, good));
-                    (delivered, delayed)
-                }))?;
+            if !self.army_unavailable_for_land(id) && self.army_supplied_by_home(army) {
+                let tier=std::cmp::Reverse(self.army_directive(id).priority);
+                groups.entry((tier,army.government.clone())).or_default().push(id.clone());
             }
+        }
+        for group in groups.values() {
+            self.procure_army_group(group,&sites,Some(|world,army,good,limit|{
+                let delivered = world.take_army_allocation(army, good, limit);
+                let delayed = world.in_transit_army_milli(army, good)
+                    .saturating_add(world.missed_army_milli(army, good));
+                (delivered, delayed)
+            }))?;
         }
         for id in &ids {
             let army = &self.armies.units[id];
@@ -866,7 +976,7 @@ impl InitialWorld {
             if self.army_detained(&id) || army.strength == 0 && army.condition.wounded == 0 {
                 continue;
             }
-            let supplied = self.military_organization(&army.organization).is_some_and(|o|o.parent().is_some()) &&
+            let supplied = self.army_supplied_by_home(army) &&
                 (self.navy_army_supplied(&id) || (!self.army_unavailable_for_land(&id) && sites.army_supplied(self, army)));
             self.settle_army_condition(&id, supplied && !self.army_delivery_delayed(&id))?;
             let army = &self.armies.units[&id];
@@ -899,7 +1009,7 @@ impl InitialWorld {
             }
         }
         self.settle_camp_meals()?;
-        self.settle_occupation_duties();
+        self.settle_occupation_duties()?;
         self.settle_war_exhaustion()?;
         self.settle_battlefield_salvage();
         Ok(())
@@ -1109,8 +1219,19 @@ impl InitialWorld {
                 if duty.joined_minute > self.clock.snapshot().total_minutes
                     || duty.through_day > self.clock.current_day()
                     || self.work.booking(person).is_some()
-                    || duty.commanding && !self.military_organization(&army.organization)
-                        .is_some_and(|o| matches!(o.executive(), Some(crate::org_core::Leader::Player)))
+                    // A living former player keeps the field appointment
+                    // under their own name. Check the titular commission
+                    // even while captivity suspends its exercise.
+                    || duty.commanding && !self.military_organization(&army.organization).is_some_and(|o| {
+                        use crate::org_core::{Leader, Principal};
+                        let matches_person = match o.executive() {
+                            Some(Leader::Player) => person == self.player.as_str(),
+                            Some(Leader::Historical { person: p, .. }) => p == person,
+                            _ => false,
+                        };
+                        matches_person && self.org_registry.office(&army.organization).is_none_or(|seat|
+                            matches!(&seat.incumbent, Some(Principal::Person(p)) if p == person))
+                    })
                     || player_service::available(army, duty.condition) == 0
                     || counts.insert(id, 1u64).is_some() { return Err(bad()); }
             }

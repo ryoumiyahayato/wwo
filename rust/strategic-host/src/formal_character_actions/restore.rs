@@ -36,7 +36,8 @@ impl InitialWorld {
         let cutoff = now - 31 * MINUTES_PER_DAY;
         let book = &self.character_actions;
         let old = book.base.as_ref().map_or(0, |b| b.cutoff);
-        if cutoff <= old || !(book.records.values().any(|r| r.completed_minute.is_some_and(|m| (old..cutoff).contains(&m)))
+        if cutoff <= old || !(book.records.values().any(|r| r.completed_minute.is_some_and(|m| (old..cutoff).contains(&m))
+            || r.withdrawn_minute.is_some_and(|m| (old..cutoff).contains(&m)))
             || book.publications.values().any(|p| p.issues.first().is_some_and(|i| i.minute < cutoff))) {
             return Ok(());
         }
@@ -79,8 +80,18 @@ impl InitialWorld {
                 || r.end_minute > MAX_AMOUNT || r.end_minute - r.start_minute != r.quote.duration_minutes
                 || r.roll_bps != draw(&r.actor, id, r.start_minute) || r.reason.is_empty() || r.reason.len() > 1024
                 || self.market_unit_at(&r.place).is_none()
+                || r.council_motion.is_some_and(|n| n == 0 || n > self.council_totals().filed
+                    || r.outcome != ActionOutcome::Succeeded
+                    || !matches!(r.order, CharacterAction::Campaign { .. } | CharacterAction::Lobby { .. }))
                 || r.order.organization().is_some_and(|o| self.civic_organization(o).is_none()) {
                 return Err(invalid("invalid character action identity, order or clock"));
+            }
+            if let Some(minute) = r.withdrawn_minute {
+                if r.outcome != ActionOutcome::Succeeded || !matches!(r.order, CharacterAction::Join { covert: true, .. })
+                    || r.completed_minute.is_none_or(|end| minute < end || minute > now) {
+                    return Err(invalid("withdrawal without a prior clandestine admission"));
+                }
+                events.push((minute, 4, id));
             }
             match &r.order {
                 CharacterAction::FoundPress { organization, district, underground, paper_milli, .. } => {
@@ -196,7 +207,8 @@ impl InitialWorld {
                 return Err(invalid("invalid publication schedule"));
             }
         }
-        events.sort_unstable_by_key(|&(minute, event, id)| (minute, if event == 1 { 2 } else { event - 2 }, id));
+        // A resignation at the instant admission settles precedes the next application.
+        events.sort_unstable_by_key(|&(minute, event, id)| (minute, if event == 1 { 3 } else { event - 2 }, id));
         let mut people = BTreeMap::<String, CharacterResources>::new();
         let mut leaders = BTreeMap::<String, CivicLeadership>::new();
         let mut policies = BTreeMap::new();
@@ -274,14 +286,18 @@ impl InitialWorld {
                         let p = people.get_mut(&r.actor).unwrap(); p.contacts = p.contacts.saturating_add(150).min(BP);
                     }
                     CharacterAction::Campaign { organization } => {
-                        covert.entry(organization.clone()).or_default().remove(&r.actor);
+                        if r.council_motion.is_none() {
+                            covert.entry(organization.clone()).or_default().remove(&r.actor);
+                            leaders.insert(organization.clone(), CivicLeadership { leader: r.actor.clone(), action_id: id });
+                        }
                         influence(&mut people, &r.actor, organization, 600);
-                        leaders.insert(organization.clone(), CivicLeadership { leader: r.actor.clone(), action_id: id });
                     }
                     CharacterAction::Lobby { organization, ideology } => {
-                        let c = self.civic_organization(organization).unwrap();
-                        let prior = policies.get(organization).copied().unwrap_or(catalog()?.query(&c.polity, &c.district).unwrap().distribution.basis_points());
-                        policies.insert(organization.clone(), shift_ideology(prior, *ideology, 250)?);
+                        if r.council_motion.is_none() {
+                            let c = self.civic_organization(organization).unwrap();
+                            let prior = policies.get(organization).copied().unwrap_or(catalog()?.query(&c.polity, &c.district).unwrap().distribution.basis_points());
+                            policies.insert(organization.clone(), shift_ideology(prior, *ideology, 250)?);
+                        }
                         influence(&mut people, &r.actor, organization, 200);
                     }
                     CharacterAction::FoundPress { organization, .. } => {
@@ -316,9 +332,13 @@ impl InitialWorld {
                             manager: o.seller.clone(), shares: BTreeMap::from([(o.seller.clone(), BP)]) });
                         // A sale can precede a death in the same minute.
                         self.estates.vest_shares(e, minute - 1)?;
-                        if e.manager != o.seller { self.estates.vest_shares(e, minute)?; }
-                        if e.manager != o.seller || e.shares.get(&o.seller).copied().unwrap_or(0) < o.shares_bps {
-                            return Err(invalid("equity exceeded consenting manager shares"));
+                        // A charter appointment can change the signatory
+                        // without rewriting the original register's manager.
+                        if e.shares.get(&o.seller).copied().unwrap_or(0) < o.shares_bps {
+                            self.estates.vest_shares(e, minute)?;
+                        }
+                        if e.shares.get(&o.seller).copied().unwrap_or(0) < o.shares_bps {
+                            return Err(invalid("equity exceeded the consenting holder's shares"));
                         }
                         *e.shares.get_mut(&o.seller).unwrap() -= o.shares_bps;
                         *e.shares.entry(o.investor.clone()).or_default() += o.shares_bps;
@@ -328,6 +348,11 @@ impl InitialWorld {
                 }
                 if minute < start { continue; }
                 let p = people.get_mut(&r.actor).unwrap(); p.reputation = p.reputation.saturating_add(120).min(BP);
+            } else if event == 4 {
+                let org = r.order.organization().unwrap();
+                let members = covert.get_mut(org).ok_or_else(|| invalid("withdrawal without membership"))?;
+                if !members.remove(&r.actor) { return Err(invalid("withdrawal of a nonmember")); }
+                if members.is_empty() { covert.remove(org); }
             } else if event == 3 {
                 let p = &b.publications[&id];
                 let issue = p.issues.iter().find(|i| i.minute == minute).unwrap();
@@ -375,7 +400,7 @@ impl InitialWorld {
         }
         for (org, members) in &b.covert_members {
             if self.civic_organization(org).is_none() || members.iter().any(|person|
-                !b.records.values().any(|r| r.actor == *person && r.outcome == ActionOutcome::Succeeded
+                !b.records.values().any(|r| r.actor == *person && r.outcome == ActionOutcome::Succeeded && r.withdrawn_minute.is_none()
                     && r.order == CharacterAction::Join { organization: org.clone(), covert: true })) {
                 return Err(invalid("covert membership lacks an admission"));
             }

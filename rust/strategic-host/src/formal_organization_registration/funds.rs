@@ -1,5 +1,5 @@
 //! Explicit organization orders. Cash and earmarks live only in the native Ledger.
-//! No accounts, balances or payments are seeded by directory loading or a daily tick.
+//! A mutual fund can open on an existing member's first paid subscription.
 use super::{local_id, GovernmentAnchor, InitialWorld, Organization, OrganizationKind, OrganizationRole};
 use crate::{
     formal_bootstrap::market_party::OrgId,
@@ -13,6 +13,9 @@ use std::{collections::BTreeMap, io};
 #[path = "funds_tests.rs"]
 mod tests;
 
+#[path = "capital.rs"]
+mod capital;
+
 pub enum FundPayment<'a> {
     Dues,
     Reserve,
@@ -21,8 +24,8 @@ pub enum FundPayment<'a> {
     Transfer { recipient: &'a str },
 }
 
-/// A unit records one minor unit of paid-in capital. It is not cash, a
-/// management appointment or a share of the character-owned voting register.
+/// One minor unit paid at par. It participates alongside the founding
+/// issue without changing its internal share split or appointing a manager.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct OrganizationCapitalTrade {
@@ -60,6 +63,61 @@ fn reserve_id(organization: &str, order: &str) -> io::Result<String> {
 }
 
 impl InitialWorld {
+    /// Existing voluntary members may subscribe once per review. Unnamed
+    /// population pools never stand in for an individual wallet. Retain a
+    /// four-week food reserve and contribute at most 1% of the surplus.
+    pub(in crate::formal_bootstrap) fn review_mutual_dues(&mut self,day:i64) -> io::Result<()> {
+        use crate::formal_bootstrap::ai::REVIEW_DAYS;
+        let minute=self.clock.snapshot().total_minutes;
+        let due=self.organization_members.volunteers.iter().filter(|(id,_)|
+            i64::from(crate::formal_population::ethos::regional_review_slot(id))==(day-1).rem_euclid(REVIEW_DAYS)
+            && self.organization(id).is_some_and(|o|o.kind==OrganizationKind::MutualAid)
+            && self.organization_operating(id) && !self.civic_retired(id))
+            .map(|(id,members)|(id.clone(),members.clone())).collect::<Vec<_>>();
+        let mut sequence=0usize;
+        for (org,members) in due {
+            let mut requirement=0i64;
+            for key in ["office","activity"] {
+                if self.org_registry.allocation.stopped(&org,key) {continue;}
+                let (target,issued,today)=self.association_paper_need(&org,key,day);
+                if !today && target>issued {
+                    requirement=requirement.saturating_add(self.paper_invoice(&org,target-issued).unwrap_or(0));
+                }
+            }
+            let mut need=requirement.saturating_sub(self.organization_fund(&org).map_or(0,|a|a.available));
+            for person in members {
+                if need<=0 {break;}
+                if person==self.player || self.member_account(&org,&person).is_err()
+                    || self.ledger.personal_receipts(&person).any(|r|!r.incoming
+                        && r.minute/crate::formal_clock::MINUTES_PER_DAY==day
+                        && r.reference.starts_with("organization_dues:")) {continue;}
+                let Some(food)=self.official_food_allowance(&person).filter(|v|*v>0) else {continue};
+                let Some(wallet)=self.ledger.default_account(&person) else {continue};
+                let amount=need.min((wallet.available-food.saturating_mul(REVIEW_DAYS)).max(0)/100);
+                if amount==0 {continue;}
+                let (order,id)=loop {
+                    sequence+=1;
+                    let key=format!("mutual_{day}_{sequence}");
+                    if let Ok(id)=self.fund_order(&key) {
+                        if !self.ledger.has_payment_batch(&id) && self.ledger.payment(&id).is_none() {break (key,id);}
+                    }
+                };
+                if let Some(fund)=self.organization_fund(&org) {
+                    if fund.cash>MAX_AMOUNT-amount {break;}
+                    self.post_organization_payment(&order,&org,&person,amount,FundPayment::Dues)?;
+                } else {
+                    let account=fund_account(&org);
+                    let reference=format!("organization_dues:{org}");
+                    let payer=wallet.account_id.to_owned();
+                    let leg=PaymentLeg{id:&id,from:&payer,to:&account,amount,kind:"service_fee",reference:&reference};
+                    self.ledger.open_org_fund_with_payment(&OrgId::new(&org)?,&id,&[leg],minute)?;
+                }
+                need-=amount;
+            }
+        }
+        Ok(())
+    }
+
     // Spot purchases use Ledger's purchase IDs. Keep their order keys exclusive
     // with the other explicit fund payments, including after a native restore.
     pub(super) fn fund_order(&self, order: &str) -> io::Result<String> {
@@ -76,7 +134,11 @@ impl InitialWorld {
     }
 
     pub(super) fn require_coordinator(&self, organization: &str, actor: &str) -> io::Result<()> {
-        if self.organization_role(self.association(organization)?, actor) != Some(OrganizationRole::Coordinator) {
+        self.association(organization)?;
+        let id = OrgId::new(organization)?;
+        if !self.personal_signature_available(actor)
+            || self.org_registry.office_registered(&id) && self.org_registry.office_control(&id) == 0
+            || self.effective_organization_role(organization, actor) != Some(OrganizationRole::Coordinator) {
             return Err(invalid("fund requires a serving coordinator"));
         }
         Ok(())
@@ -89,7 +151,7 @@ impl InitialWorld {
         self.create_organization_fund(organization)
     }
 
-    pub(super) fn create_organization_fund(&mut self, organization: &str) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn create_organization_fund(&mut self, organization: &str) -> io::Result<()> {
         self.ledger.open_org_fund(&OrgId::new(organization)?).map(|_| ())
     }
 
@@ -128,6 +190,7 @@ impl InitialWorld {
         value: i64, payment: FundPayment<'_>) -> io::Result<()>
     {
         let value = amount(value)?;
+        if !self.personal_signature_available(actor) { return Err(invalid("当前无法亲自签署收支单")); }
         let id = self.fund_order(order)?;
         let fund = self.fund_id(organization)?;
         let mut releases = BTreeMap::new();
@@ -147,6 +210,9 @@ impl InitialWorld {
                 return self.ledger.reserve(&reserve_id(organization, order)?, &fund, value);
             }
             FundPayment::Relief { reservation: hold, member } => {
+                // A serving officer cannot authorize their own payout, even
+                // from funds set aside by a different officeholder.
+                if member == actor { return Err(invalid("经手签发人不能向本人支付救济")); }
                 reservation = reserve_id(organization, hold)?;
                 releases.insert(reservation.as_str(), value);
                 (fund, self.member_account(organization, member)?, "crisis_relief", "relief")
@@ -164,9 +230,15 @@ impl InitialWorld {
     pub fn grant_organization_funds(&mut self, order: &str, donor: GovernmentAnchor, officer: &str,
         budget: i64, claims: &BTreeMap<String, i64>) -> io::Result<BTreeMap<String, i64>>
     {
+        use crate::org_core::{Actor, OrgAction, PermissionDecision};
         let id = self.fund_order(order)?;
         let government = &self.government_scaffold(donor).ok_or_else(|| invalid("unknown grant anchor"))?.organization;
-        if !self.serves_government(government, officer) || amount(budget)? > self.discretionary_cash(government) {
+        let authority = OrgId::new(government.as_str())?;
+        let actor = Actor::Person(officer);
+        if !self.government_signatory(government, officer)
+            || self.org_registry.can_act_for(actor, &authority, OrgAction::BorrowOrTransferAsset)?
+                != PermissionDecision::Allowed
+            || amount(budget)? > self.discretionary_cash(government) {
             return Err(invalid("grant exceeds fiscal authority or free treasury cash"));
         }
         let from = self.ledger.default_account(government)
@@ -176,6 +248,24 @@ impl InitialWorld {
         let mut payments = Vec::new();
         for (recipient, &share) in &shares {
             let target = self.fund_id(recipient)?;
+            // Independent associations may receive relief. A hierarchy does
+            // not let a treasury bypass a subordinate's financial autonomy.
+            let child = OrgId::new(recipient.as_str())?;
+            if self.org_registry.get(&child).is_ok() {
+                let row = self.org_registry.live(&child)?;
+                let mut superior = row.parent();
+                while let Some(parent) = superior {
+                    if parent == &authority {
+                        if row.parent() != Some(&authority)
+                            || self.org_registry.can_act_for(actor, &child, OrgAction::ManageChildBudget)?
+                            != PermissionDecision::Allowed {
+                            return Err(invalid("grant requires direct financial authority"));
+                        }
+                        break;
+                    }
+                    superior = self.org_registry.live(parent)?.parent();
+                }
+            }
             if share != 0 {
                 payments.push((format!("{id}:{recipient}"), target, format!("organization_grant:{recipient}"), share));
             }
@@ -247,6 +337,7 @@ impl InitialWorld {
     }
 
     pub fn organization_capital(&self, organization: &str, enterprise: &str) -> i64 {
+        if self.capital_extinguished(enterprise) { return 0; }
         self.organization_members.capital_positions.get(enterprise)
             .and_then(|owners| owners.get(organization)).copied().unwrap_or_default()
             + self.organization_members.capital_transfers.iter()
@@ -264,6 +355,9 @@ impl InitialWorld {
         trade: OrganizationCapitalTrade) -> io::Result<()>
     {
         self.require_coordinator(&trade.buyer, buyer_agent)?;
+        if buyer_agent == seller_agent {
+            return Err(invalid("同一人不能代交易双方签约"));
+        }
         if self.civic_chapter(&trade.buyer).is_some_and(|c| c.state != super::lifecycle::CivicState::Active) {
             return Err(invalid("inactive chapter cannot buy capital"));
         }
@@ -273,11 +367,19 @@ impl InitialWorld {
                 return Err(invalid("organization does not own the offered capital"));
             }
         } else if !self.org_can_operate(&trade.enterprise, seller_agent)
+            || !self.may_issue_capital(&trade.enterprise, seller_agent)
             || self.organization(&trade.enterprise).is_none_or(|org| org.is_merchant())
         {
             // Local partnerships already have their own consent and contribution path.
             return Err(invalid("missing enterprise consent or conflicting partnership"));
         }
+        self.book_organization_capital(order, trade)
+    }
+
+    pub(in crate::formal_bootstrap) fn book_organization_capital(&mut self, order: &str,
+        trade: OrganizationCapitalTrade) -> io::Result<()>
+    {
+        self.check_capital_transfer(&trade)?;
         if self.organization_capital(&trade.buyer, &trade.enterprise) > MAX_AMOUNT - amount(trade.units)? {
             return Err(invalid("organization capital holding exceeds limit"));
         }
@@ -287,7 +389,9 @@ impl InitialWorld {
         let leg = PaymentLeg { id: &row.id, from: &from, to: &to, amount, kind, reference: &reference };
         self.ledger.batch_payment(&row.id, &[leg], self.clock.snapshot().total_minutes, &BTreeMap::new())?;
         // Nothing fallible follows the single native cash commit.
+        let issuer = row.trade.enterprise.clone();
         self.organization_members.capital_transfers.push(row);
+        self.review_capital_mandate(&issuer);
         Ok(())
     }
 
@@ -345,7 +449,8 @@ impl InitialWorld {
             if *owned > MAX_AMOUNT - trade.units { return Err(invalid("invalid organization capital balance")); }
             *owned += trade.units;
         }
-        if units.iter().any(|((_, owner), n)| *n != 0 && self.civic_retired(owner)) {
+        if units.iter().any(|((issuer, owner), n)| *n != 0 && self.civic_retired(owner)
+            && !self.capital_extinguished(issuer)) {
             return Err(invalid("retired organization still holds capital"));
         }
         for id in self.ledger.organization_fund_ids() {

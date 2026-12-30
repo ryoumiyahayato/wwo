@@ -52,14 +52,25 @@ fn dated_birthplaces_register_residents_without_opening_reference_nodes() {
         let mut world = bootstrap.create_at_with_prologue(source, site, opening, None).unwrap();
         assert_eq!(world.transport.network().node(site).unwrap().kind, crate::transport::NodeKind::Identity);
         assert!(world.can_reside_at(site));
-        let deputy = world.will_deputy().unwrap();
-        assert_eq!(world.person_home(deputy), Some(site));
-        assert_eq!(world.population.unit_for_person(deputy), world.residence_unit_at(site));
+        assert_eq!(world.person_home(&world.player), Some(site));
+        assert_eq!(world.population.unit_for_person(&world.player), world.residence_unit_at(site));
+        let deputy = world.will_deputy().unwrap().to_owned();
+        let home = world.person_home(&deputy).unwrap().to_owned();
+        let pool = world.population.unit_for_person(&deputy).unwrap().to_owned();
+        assert!(world.can_reside_at(&home));
+        assert_eq!(world.residence_unit_at(&home), Some(pool.as_str()));
+        assert!(!world.named_people().any(|id| id.starts_with("person:will_deputy_")));
+        let count = world.named_people().count();
+        world.prepare_will_circle().unwrap();
+        assert_eq!(world.named_people().count(), count);
         for invalid in [format!("area:{source}"), "map_reference:barbizon".into(), "place:unknown_residence".into()] {
             assert!(!world.can_reside_at(&invalid));
             assert!(world.materialize_resident("person:invalid_residence", "Invalid".into(), &invalid, 1870, None).is_err());
         }
         let restored = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+        assert_eq!(restored.will_deputy(), Some(deputy.as_str()));
+        assert_eq!(restored.person_home(&deputy), Some(home.as_str()));
+        assert_eq!(restored.population.unit_for_person(&deputy), Some(pool.as_str()));
         assert!(world.snapshot() == restored.snapshot());
     }
 }

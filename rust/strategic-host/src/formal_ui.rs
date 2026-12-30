@@ -750,6 +750,14 @@ impl Hud {
             return self.register_bounds(size);
         }
         let mut rect = gameplay::drawer_rect(size);
+        if self.desk.drawer == gameplay::Drawer::Council {
+            let [width, height] = size.map(|n| n as f32);
+            let w = (width - 44.).clamp(300., 956.);
+            let h = (height - 162.).clamp(280., 744.);
+            let origin_x = ((width - w) * 0.5).max(8.);
+            let origin_y = ((height - h) * 0.5).max(8.);
+            return self.floating.bounds(self.drawer_kind(), size, [origin_x, origin_y, w, h]);
+        }
         if self.desk.drawer == gameplay::Drawer::Events {
             // Fit seven 24 px log lines on short windows, leaving the
             // default 96 px top offset and the lower map controls clear.
@@ -792,7 +800,7 @@ pub enum Command {
     TransportDetail(usize),ToggleTransportDetail,CloseTransportDetail,
     TransportDirectory,TransportCategory(usize),TransportSteps,TransportLots,
     Training(&'static str),
-    PortraitAction(usize),Relation(Option<usize>),RelationDrawer(&'static str),
+    PortraitAction(usize),Relation(Option<usize>),RelationDrawer(&'static str),RelationCouncil,
     WorkAction(usize,usize,u64),OralWorkAction(u64),Contacts,OralReferral,WorkConfirm(bool),
     Consume(usize),
     PersonalActivity(PersonalActivity),
@@ -1799,7 +1807,13 @@ impl Display<'_> {
         skin1900::heading(m,[x,y,w,height],44.);
         skin1900::rule(m,x+20.,y+44.,w-40.);
         let selected_name=selected.map(|row| names::entity_or("civic_organizations", &row.id, &row.label, self.skin.english()));
-        self.skin.text(t,selected_name.as_deref().unwrap_or(say("组织与工作","Organisations and work")),1,[x+20.,y+14.],w-110.,palette().ivory);
+        let council = self.written_world.is_some() && w>=430.;
+        let heading = if council { w-236. } else { w-110. };
+        self.skin.text(t,selected_name.as_deref().unwrap_or(say("组织与工作","Organisations and work")),1,[x+20.,y+14.],heading,palette().ivory);
+        if council {
+            self.row(m,t,hits,[x+w-212.,y+10.,128.,28.],say("组织议事","Councils"),
+                Some(Action::Hud(Command::RelationCouncil)),false);
+        }
         back_button(m,hits,[x+w-72.,y+12.,50.,28.],Action::Hud(
             if selected.is_some(){Command::Relation(None)}else{Command::Page(Page::Map)}));
         let Some(view)=view else {
@@ -1817,6 +1831,9 @@ impl Display<'_> {
         }
         if !view.work_feedback.is_empty() {
             self.skin.text(t,&view.work_feedback,0,[x+20.,y+48.],w-40.,palette().ivory);
+        } else if council && view.confirmation.is_none() && view.drawer=="work" {
+            self.skin.text(t,say("当地卸货班可在「组织议事 → 概况」查询和报名。",
+                "Local unloading shifts: Councils → Overview."),0,[x+20.,y+48.],w-40.,palette().muted);
         }
         let work_title=if view.work_title.is_empty(){say("工作与经营","Work and business")}
             else{say(view.work_title.as_str(),"Livelihood, work and travel")};
@@ -1962,8 +1979,16 @@ impl Display<'_> {
         let top = y+83.+(caption_height-22.).max(0.);
         // The first activity line may start at h-139, including an oral work offer.
         let room = (y+h-143.-top).max(1.);
-        let column = self.draw_opening_details(t,character,[left,top,span,room.min(105.)]);
-        if column < span {m.rect(left+column+4.,top,1.,room.min(105.),p.line);}
+        let portrait = self.player_likeness().filter(|_| span >= 650. && room >= 185.);
+        let portrait_width = if let Some(face) = portrait {
+            let ph = (room - 52.).clamp(124., 170.);
+            let pw = ph * 0.75;
+            face.draw_in(m, [left+span-pw-4., top, pw, ph]);
+            pw+18.
+        } else { 0. };
+        let available = span-portrait_width;
+        let column = self.draw_opening_details(t,character,[left,top,available,room.min(132.)]);
+        if column < available {m.rect(left+column+4.,top,1.,room.min(132.),p.line);}
         let place = location.unwrap_or(absent);
         let place_day = if skin.english() { format!("{place} · Day {day}") }
             else {format!("{place} · 第 {day} 日")};
@@ -2031,7 +2056,8 @@ impl Display<'_> {
                 if *value==absent {p.muted} else {p.ivory},fit,false);
         }
         let history_top = body_top + row*(fields.len()-usize::from(pair.is_some())) as f32;
-        let history_width = if history_top < top+105. {column} else {span};
+        let history_width = if history_top < top+132. {column}
+            else if history_top < top+170. {available} else {span};
         let remaining = top+room-history_top;
         if remaining>=43. {
             skin.paragraph(t,&summary,0,[left+5.,history_top+2.,history_width-9.,remaining-2.],p.ivory,1.);
@@ -2048,13 +2074,16 @@ impl Display<'_> {
                 skin.text(t,line,0,[x+22.,traits_y+25.+index as f32*22.],w-44.,palette().muted);
             }
         }
+        let councils = self.written_world.is_some() && self.session.is_some_and(|s| !s.observer);
+        let stride = ((w-44.+11.) / if councils {4.} else {3.}).min(166.);
         for (index, (label, action)) in [
             (say("定位人物","Find player"), Command::LocatePlayer),
             (say("关系与工作","Work & relations"), Command::Page(Page::Relations)),
             (say("持有物","Inventory"), Command::Page(Page::Property)),
-        ].into_iter().enumerate() {
+            (say("组织议事","Councils"), Command::Gameplay(gameplay::Control::Open(gameplay::Drawer::Council))),
+        ].into_iter().take(if councils {4} else {3}).enumerate() {
             let enabled=!matches!(action,Command::LocatePlayer) || self.session.is_some_and(|session|!session.coordinates.is_empty());
-            self.row(m,t,hits,[x+22.+index as f32*166.,y+h-45.,155.,26.],label,enabled.then_some(Action::Hud(action)),false);
+            self.row(m,t,hits,[x+22.+index as f32*stride,y+h-45.,stride-11.,26.],label,enabled.then_some(Action::Hud(action)),false);
         }
     }
     fn personal_activities(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,[x,y,w,h]:[f32;4]) {

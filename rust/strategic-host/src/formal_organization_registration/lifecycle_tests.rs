@@ -83,8 +83,50 @@ fn funded_founding_and_admission_use_only_signed_local_accounts() {
     assert!(world.leave_civic_chapter(&id, "person:unknown").is_err());
     world.leave_civic_chapter(&id, &first).unwrap();
     assert_eq!(world.organization_members(&id).len(), 1);
-    assert_ne!(world.civic_leader(&id), Some(first.as_str()));
+    assert_eq!(world.civic_leader(&id), None);
+    let remaining = world.civic_chapter(&id).unwrap().members.first().unwrap().clone();
+    assert_eq!(world.effective_organization_role(&id, &remaining), Some(OrganizationRole::Member));
+    assert!(world.post_organization_payment("contact", &id, &remaining, 1, FundPayment::Service { enterprise: SHOP }).is_err());
     assert!(world.post_organization_payment("former", &id, &first, 2, FundPayment::Dues).is_err());
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_offices().unwrap();
+    assert_eq!(world.civic_leader(&id), Some(remaining.as_str()));
+    let seat = world.market_org_id(&id).unwrap();
+    assert!(!world.org_registry.office_is_acting(&seat));
+    assert_eq!(world.civic_chapter(&id).unwrap().coordinator, remaining);
+    world.validate_offices().unwrap();
+}
+
+#[test]
+fn chapter_resignation_waits_for_another_signed_member_before_election() {
+    use crate::org_core::{OfficeCommand, Principal};
+    let mut world = WorldBootstrap::load().unwrap().create(UK).unwrap();
+    let applicants = local_signers(&mut world, 1);
+    let successor = applicants.first().unwrap().clone();
+    let player = world.player.clone();
+    let reg = registration(&world, CHARTER);
+    let key = world.register_civic_network("resign", reg, BTreeSet::from([player.clone()])).unwrap();
+    let id = chapter_id(&key, 1);
+    let seat = world.market_org_id(&id).unwrap();
+    let count = world.named_people().count();
+    world.issue_office_command(&seat, OfficeCommand::Resign).unwrap();
+    world.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    world.advance_offices().unwrap();
+    let vacant = world.org_registry.office(&seat).unwrap();
+    assert!(vacant.incumbent.is_none());
+    assert_eq!(vacant.predecessor, Some(Principal::Person(player.clone())));
+    assert!(matches!(vacant.acting, Some(Principal::Faction(_))));
+    assert_eq!(world.civic_leader(&id), None);
+    assert!(world.post_organization_payment("former", &id, &player, 1,
+        FundPayment::Service { enterprise: SHOP }).is_err());
+    close(&mut world, &key, CivicClose { applicants, ..quote(8) });
+    world.advance_offices().unwrap();
+    let elected = world.org_registry.office(&seat).unwrap();
+    assert_eq!(elected.incumbent, Some(Principal::Person(successor.clone())));
+    assert!(elected.acting.is_none());
+    assert_eq!(world.civic_leader(&id), Some(successor.as_str()));
+    assert_eq!(world.named_people().count(), count);
+    world.validate_offices().unwrap();
 }
 
 #[test]
@@ -153,6 +195,31 @@ fn persistent_minority_moves_real_people_and_only_unreserved_cash_then_reunites(
     assert_eq!(world.organization_fund(&parent).unwrap().cash, 44);
     assert_eq!(world.organization_fund(&child).unwrap().cash, 0);
     assert!(world.organization(&child).is_none());
+}
+
+#[test]
+fn dormant_chapter_releases_unsigned_paper_order() -> io::Result<()> {
+    use crate::formal_bootstrap::allocation::{AllocationChange, AllocationPhase, Satisfaction};
+    let mut w = WorldBootstrap::load()?.create(UK)?;
+    let signers = local_signers(&mut w, 2);
+    let r = registration(&w, Charter { quorum: 2, daily_capacity: 2, ..CHARTER });
+    let key = w.register_civic_network("paper_exit", r, signers.clone())?;
+    let id = chapter_id(&key, 1);
+    let before = w.allocation_view(&id)?.active;
+    w.apply_player_allocation(&id, AllocationChange::Target("office".into(), Some(Satisfaction::Full)))?;
+    w.apply_allocation(&id, AllocationChange::Start("office".into()))?;
+    let serial = w.allocation_serial(&id, "office").unwrap();
+    assert_eq!(w.allocation_view(&id)?.active, before + 1);
+    w.leave_civic_chapter(&id, signers.last().unwrap())?;
+    assert_eq!(w.civic_state(&id), Some(CivicState::Dormant));
+    let cash = w.organization_fund(&id).unwrap().cash;
+    w.advance_allocations()?;
+    assert_eq!(w.allocation_phase(&id, "office", serial), Some(AllocationPhase::Failed));
+    assert_eq!(w.allocation_view(&id)?.active, before);
+    assert_eq!(w.organization_fund(&id).unwrap().cash, cash);
+    assert_eq!(w.organization_procurements(&id).count(), 0);
+    assert!(w.apply_allocation(&id, AllocationChange::Start("activity".into())).is_err());
+    Ok(())
 }
 
 #[test]

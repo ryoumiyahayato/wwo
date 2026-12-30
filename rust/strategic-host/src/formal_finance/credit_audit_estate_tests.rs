@@ -65,6 +65,7 @@ fn resolved_estate(shares: BTreeMap<String, u16>) -> (PrivateCredit, Ledger) {
     credit.service(&mut ledger, 73).unwrap();
     for day in RESOLUTION_DAY - 29..RESOLUTION_DAY {
         credit.service(&mut ledger, day).unwrap();
+        assert!(credit.filings_if_short(day).is_empty());
         assert!(credit.open_insolvencies(&ledger, day).is_empty());
     }
     credit.service(&mut ledger, RESOLUTION_DAY).unwrap();
@@ -73,6 +74,8 @@ fn resolved_estate(shares: BTreeMap<String, u16>) -> (PrivateCredit, Ledger) {
     assert_eq!(credit.loans[LOAN].accrued_interest, 10);
     assert_eq!(credit.loans[LOAN].paid_interest, 0);
     assert_eq!(credit.loans[LOAN].remaining_principal, 100);
+    assert!(credit.filings_if_short(RESOLUTION_DAY).iter().any(|id| id.as_str() == BORROWER));
+    assert!(credit.filings_if_short(RESOLUTION_DAY + 1).is_empty());
     assert_eq!(credit.open_insolvencies(&ledger, RESOLUTION_DAY), vec![BORROWER.to_owned()]);
     customer_payment(&mut ledger, "estate_asset_sale", 700, RESOLUTION_DAY);
     let case = credit.cases.get_mut(BORROWER).unwrap();
@@ -98,6 +101,29 @@ fn round_trip(credit: &PrivateCredit, ledger: &Ledger) -> (PrivateCredit, Ledger
     assert_eq!(serde_json::to_value(&restored_credit).unwrap(), credit_state);
     assert_eq!(restored_ledger.snapshot(), ledger_state);
     (restored_credit, restored_ledger)
+}
+
+#[test]
+fn mixed_estate_returns_only_the_anonymous_fraction_to_escrow() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    let fund = OrgId::new("organization:estate_guild").unwrap();
+    let (mut credit, mut ledger) = resolved_estate(BTreeMap::new());
+    let supply = ledger.cash_conservation();
+    ledger.open_org_fund(&fund).unwrap();
+    credit.cases.get_mut(BORROWER).unwrap().par_subscriptions =
+        Some((400, BTreeMap::from([(fund.as_str().to_owned(), 100)])));
+    credit.distribute_estate(&mut ledger, BORROWER, RESOLUTION_DAY, true).unwrap();
+    credit.sweep_resolved_estates(&mut ledger, RESOLUTION_DAY).unwrap();
+    let (mut credit, mut ledger) = round_trip(&credit, &ledger);
+    credit.sweep_resolved_estates(&mut ledger, RESOLUTION_DAY + 1).unwrap();
+    // 700 in cash, less principal and interest 110. The association
+    // subscribed 100 of 500, leaving four fifths for the historical pool.
+    assert_eq!(credit.cases[BORROWER].unclaimed_equity, 472);
+    assert_eq!(credit.cases[BORROWER].equity_returned, 118);
+    assert_eq!(ledger.org_fund(&fund).unwrap().cash, 118);
+    assert_eq!(cash(&ledger, &format!("firm:estate_equity:{BORROWER}")), 472);
+    assert_eq!(cash(&ledger, UNRELATED_PERSON), 0);
+    assert_eq!(ledger.cash_conservation(), supply);
 }
 
 #[test]

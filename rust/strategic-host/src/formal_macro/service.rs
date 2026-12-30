@@ -87,11 +87,19 @@ impl MacroEconomy {
         })
     }
 
+    #[cfg(test)]
     pub(crate) fn factory_consumables(
         &mut self, ledger: &mut Ledger, center: &str, owner: &str, firm: &str,
         reference: &str, minute: i64, lots: &[(&str, i64)],
     ) -> io::Result<i64> {
         self.checkout_service(ledger, center, owner, MAX_AMOUNT, reference, minute, lots, Some(firm))
+    }
+
+    pub(crate) fn allocated_factory_consumables(
+        &mut self, ledger: &mut Ledger, center: &str, owner: &str, firm: &str,
+        reference: &str, minute: i64, lots: &[(&str, i64)], budget: i64,
+    ) -> io::Result<i64> {
+        self.checkout_service(ledger, center, owner, budget, reference, minute, lots, Some(firm))
     }
 
     fn checkout_service(

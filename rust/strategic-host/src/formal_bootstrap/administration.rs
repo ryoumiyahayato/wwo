@@ -130,7 +130,11 @@ impl InitialWorld {
             self.market_quotes.capture(self.clock, &book, &self.macro_economy, &self.ledger);
             super::step::mark("quote_snapshots");
         }
-        if changed || view != book.quote_view || (capture && selected.is_some())
+        // A close can change welfare, war pressure or a dated security
+        // measure after the last stock update. Market prices alone cannot
+        // invalidate those district rows. Publish the final daily state even
+        // when the map is closed and no commodity has been selected.
+        if capture || changed || view != book.quote_view
             || self.administrative_state.commodity_id() != selected
             || self.administrative_markets.is_none()
         {

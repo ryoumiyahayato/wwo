@@ -118,6 +118,15 @@ fn install_panic_hook() {
 }
 
 fn main() {
+    // Apply the isolated build's home before the splash and all worker
+    // threads. This also covers double-clicks without an observing launcher.
+    #[cfg(windows)]
+    if let Some(directory) = option_env!("WWO_ISOLATED_LOCAL_ROOT") {
+        std::env::set_var("LOCALAPPDATA", std::path::Path::new(directory).join("profiles"));
+        if std::env::var_os("WWO_RUST_PROFILE").is_none() {
+            std::env::set_var("WWO_RUST_PROFILE", "OrganizationLocal");
+        }
+    }
     install_panic_hook();
     diagnostics::set_stage("startup.entry");
     let second = std::env::args_os().nth(1);
@@ -144,7 +153,9 @@ fn main() {
             None
         };
         #[cfg(windows)]
-        if !std::env::args_os().any(|arg| matches!(arg.to_str(), Some("--offscreen" | "--smoke" | "--audit-output" | "--background"))) {
+        if !std::env::args_os().any(|arg| matches!(arg.to_str(), Some("--offscreen" | "--smoke" | "--audit-output" | "--background")))
+            || option_env!("WWO_ISOLATED_LOCAL_ROOT").is_some()
+                && std::env::var_os("WWO_LOCAL_PERF").is_some_and(|v| v == "1") {
             wwo_map_lab::runtime_perf::start_gui()?;
         }
         host::run()

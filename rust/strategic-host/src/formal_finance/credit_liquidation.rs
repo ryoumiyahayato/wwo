@@ -136,7 +136,7 @@ impl InitialWorld {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::formal_bootstrap::{finance::private_credit::{BankPolicy, LoanOrder, LoanPurpose}, WorldBootstrap};
+    use crate::formal_bootstrap::{finance::private_credit::{LoanOrder, LoanPurpose}, WorldBootstrap};
     use std::collections::BTreeMap;
 
     const BANK: &str = "organization:civic_us_morgan";
@@ -206,15 +206,8 @@ mod tests {
     }
 
     fn forest_in_administration() -> (WorldBootstrap, InitialWorld, String) {
-        let bootstrap = WorldBootstrap::load().unwrap();
-        let mut world = bootstrap.create("united_states_1900").unwrap();
-        world.register_commercial_bank(BANK, BankPolicy::default()).unwrap();
-        let people: Vec<_> = world.named_people().filter_map(|person| world.ledger.default_account(person)
-            .filter(|a| a.available >= 2_000).map(|_| person.to_owned())).take(7).collect();
-        assert_eq!(people.len(), 7);
-        for (i, person) in people.iter().enumerate() {
-            world.subscribe_bank_capital(&format!("forest_subscription:{i}"), BANK, person, 2_000).unwrap();
-        }
+        let (bootstrap, mut world) = super::super::credit_tests::funded_world();
+        super::super::credit_tests::spend_opening_cash(&mut world, FOREST_FIRM);
         let plant = world.enterprise_opening.industry[FOREST_FIRM].clone();
         assert!(plant.inputs.is_empty(), "the registered extraction site has no consumable input stock");
         let center = world.credit_center(&plant).unwrap();

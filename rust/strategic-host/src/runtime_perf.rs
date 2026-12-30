@@ -208,8 +208,11 @@ fn heartbeat(out: &mut impl Write, threads: usize, elapsed: Duration) -> io::Res
 }
 
 fn consume(rx: mpsc::Receiver<Message>, threads: usize) -> io::Result<()> {
-    let directory = Path::new(DIRECTORY);
-    fs::create_dir_all(directory)?;
+    let directory = if let Some(base) = option_env!("WWO_ISOLATED_LOCAL_ROOT") {
+        let started = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+        Path::new(base).join("performance").join(format!("{started}-{}", std::process::id()))
+    } else { Path::new(DIRECTORY).to_owned() };
+    fs::create_dir_all(&directory)?;
     let latest = directory.join("wwo-perf-latest.log");
     if latest.try_exists()? {
         fs::rename(&latest, directory.join("wwo-perf-previous.log"))?;

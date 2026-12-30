@@ -11,6 +11,15 @@ impl InitialWorld {
         Some(&self.civic_network(key).ok()?.registration)
     }
 
+    pub fn chapter_registration(&self, id: &str) -> Option<&CivicRegistration> {
+        let network = self.civic_network(network_key(id)?).ok()?;
+        network.live.contains_key(id).then_some(&network.registration)
+    }
+
+    pub fn chapter_has_mandate(&self, id: &str) -> bool {
+        self.civic_chapter(id).is_some_and(|c| c.state == CivicState::Active && c.mandate.is_some())
+    }
+
     pub fn civic_chapters(&self, key: &str) -> impl Iterator<Item = (&str, &Chapter)> {
         self.civic_network(key).into_iter().flat_map(|net| net.live.iter().map(|(id, c)| (id.as_str(), c)))
     }

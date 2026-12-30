@@ -84,7 +84,7 @@ impl InitialWorld {
 
     /// Reorganize existing personnel. Equipment must still be bought with treasury cash.
     pub fn set_army_composition(&mut self, owner: &str, id: &str, composition: ArmyComposition) -> io::Result<()> {
-        let army = self.armies.units.get(id).filter(|a| a.government == owner)
+        let army = self.armies.units.get(id).filter(|a| a.government == owner && self.home_commands_army(a))
             .ok_or_else(|| invalid("organization does not command this army"))?;
         if self.political_successor(owner).is_some() || self.armies.engaged(id) || self.army_unavailable_for_land(id)
             || composition.total() != Some(army.strength) || composition.armor > 0 && !self.armor_available(owner) {
@@ -112,9 +112,17 @@ pub(super) struct TroopTransit {
     to: String,
     district: AdminId,
     members: u32,
+    #[serde(default, skip_serializing_if = "TroopTransit::not_recalled")]
+    recalled: bool,
 }
 
 impl TroopTransit {
+    fn not_recalled(value: &bool) -> bool { !*value }
+
+    pub(super) fn assignment(&self) -> Option<(&str, &str, AdminId, u64)> {
+        (!self.recalled).then_some((&self.army, &self.owner, self.district, u64::from(self.members)))
+    }
+
     fn target(reservation: u64) -> ServiceTarget {
         ServiceTarget::Strategic(format!("troop-transit:{reservation}"))
     }
@@ -126,63 +134,105 @@ impl TroopTransit {
     }
 }
 
+pub(super) enum Reinforcement {
+    Accepted,
+    Declined(io::Error),
+}
+
 impl InitialWorld {
+    pub(super) fn admits_reinforcements(&self, owner: &str, district: AdminId) -> bool {
+        let Some(state) = self.administration().get(district) else { return false };
+        if state.contested || state.occupation != crate::administrative::Occupation::Unoccupied
+            || self.supply_controller(district) != Some(owner) { return false; }
+        if let Some((subject, _)) = self.imperial_district(district) {
+            if subject.status != super::super::organization_registration::GovernmentStatus::Dominion {
+                return self.colonial_post_authorized(owner, district);
+            }
+            if self.dominion_protector(district) != Some(owner) { return false; }
+        }
+        state.controlling_government_org_id.as_deref() == Some(owner)
+    }
+
+    fn reinforcement_authorized(&self, owner: &str, a: &StrategicArmy, deployed: AdminId) -> bool {
+        a.government == owner && self.home_commands_army(a) && self.army_supplied_by_home(a)
+            && !self.military_refuses_orders(a.organization.as_str())
+            && self.political_successor(owner).is_none()
+            && self.validate_concession_entry(owner, a.point).is_ok()
+            && self.administration().get(a.district).is_some_and(|s|
+                s.controlling_government_org_id.as_deref() == Some(owner))
+            && self.registration_allows_recruitment(a.district)
+            && self.district_owes_military_service(a.district, owner)
+            && self.admits_reinforcements(owner, a.district)
+            && (a.district == deployed || self.admits_reinforcements(owner, deployed))
+    }
+
     /// The existing citizen roster and migration reservations remain authoritative.
     /// New untrained replacements dilute current cohesion rather than granting
     /// the full formation's expertise to a fresh intake.
     pub fn reinforce_army(&mut self, owner:&str, id:&str, members:u64) -> io::Result<()> {
+        match self.try_reinforce_army(owner, id, members, i64::MAX)? {
+            Reinforcement::Accepted => Ok(()),
+            Reinforcement::Declined(error) => Err(error),
+        }
+    }
+
+    /// Only a refusal before enlistment or booking permits trying a different unit.
+    pub(super) fn try_reinforce_army(&mut self, owner:&str, id:&str, members:u64,
+        fare_limit: i64) -> io::Result<Reinforcement> {
         use crate::transport::{operations::Traffic, ModeSet};
+        use Reinforcement::{Accepted, Declined};
         let a = self.armies.units.get(id).ok_or_else(||invalid("unknown reinforcement target"))?;
-        let deployed = self.deployed_district(a).ok_or_else(|| invalid("unknown reinforcement destination"))?;
-        let controlled = |district| self.administration().get(district).is_some_and(|state|
-            !state.contested && state.controlling_government_org_id.as_deref() == Some(owner)
-                && state.occupation == crate::administrative::Occupation::Unoccupied);
+        let Some(deployed) = self.deployed_district(a) else {
+            return Ok(Declined(invalid("unknown reinforcement destination")));
+        };
         if !self.can_order_army_march(owner,id) || a.destination.is_some() || members == 0
-            || !controlled(a.district) || !controlled(deployed)
+            || !self.reinforcement_authorized(owner, a, deployed)
             || self.armies.troop_transits.values().any(|row| row.army == id) {
-            return Err(invalid("reinforcement needs controlled recruiting and receiving districts"));
+            return Ok(Declined(invalid("reinforcement needs controlled recruiting and receiving districts")));
         }
         a.strength.checked_add(members).ok_or_else(||invalid("reinforcement overflow"))?;
-        let issue=self.reinforce_issue(id,deployed,members)?;
+        let issue = match self.reinforce_issue(id, deployed, members) {
+            Ok(stock) => stock,
+            Err(e) if e.kind() == io::ErrorKind::InvalidData => return Ok(Declined(e)),
+            Err(e) => return Err(e),
+        };
         let pool = a.pool.clone();
-        let response = u128::from(self.recruitment_response_bp(owner, a.district));
-        let mut needed = members;
-        let mut assignments = vec![];
-        for (cohort,definition,n) in self.population.cohorts_in(&a.pool) {
-            if !definition.age_bounds(self.clock).is_some_and(|(min,max)| min >= 18 && max <= 64) { continue; }
-            let reserved = self.migration_reserved_cohort(&a.pool,Some(cohort));
-            let free = self.service.civilian_available(&self.population,&a.pool,cohort,n,reserved)?;
-            let response = (u128::from(n) * response / 10_000) as u64;
-            let take = needed.min(free).min(response.saturating_sub(n-free));
-            if take > 0 { assignments.push((cohort.clone(),take,reserved)); needed -= take; }
-            if needed == 0 { break; }
-        }
-        if needed != 0 { return Err(invalid("reinforcement exceeds available adult residents")); }
+        let (eligible, assignments) = self.army_volunteers(owner, a.district, &pool, members)?;
+        if eligible != members { return Ok(Declined(invalid("reinforcement exceeds available adult residents"))); }
         let origin = self.transport.network().routing_node(&a.recruiting_place);
         let at_recruiting_place = deployed == a.district
             && self.place_coordinates(&a.recruiting_place) == Some(a.point);
         let terminal = if at_recruiting_place { origin }
-            else { self.controlled_logistics_station(owner, deployed, a.point) };
+            else { self.reinforcement_station(owner, deployed, a.point) };
         if at_recruiting_place || deployed == a.district && origin.is_some() && origin == terminal {
             let target = ServiceTarget::Strategic(id.into());
             for (cohort,take,reserved) in assignments {
                 self.service.enlist_cohort(&self.population, &pool, &cohort, target.clone(),take,reserved,true)?;
             }
             if let Some(issue)=issue {self.issue_muster_stock(owner,deployed,id,issue);}
-            return self.join_reinforcements(id, members);
+            self.join_reinforcements(id, members)?;
+            return Ok(Accepted);
         }
 
         let seats = u32::try_from(members).map_err(|_| invalid("too many passengers in one reinforcement batch"))?;
-        let from = origin.ok_or_else(|| invalid("recruiting place has no passenger station"))?.to_owned();
-        let to = terminal.ok_or_else(|| invalid("receiving district has no passenger station"))?.to_owned();
+        let Some(from) = origin.map(str::to_owned) else {
+            return Ok(Declined(invalid("recruiting place has no passenger station")));
+        };
+        let Some(to) = terminal.map(str::to_owned) else {
+            return Ok(Declined(invalid("receiving district has no passenger station")));
+        };
         if from == to || self.administrative_opening.station_district(self.transport.network(), &from) != Some(a.district) {
-            return Err(invalid("cross-district reinforcement requires a physical journey"));
+            return Ok(Declined(invalid("cross-district reinforcement requires a physical journey")));
         }
-        let plan = self.transport.quote_service(&from, &to, ModeSet::ALL, seats,
-            self.clock.snapshot().total_minutes, Traffic::Passenger)?;
+        let plan = match self.transport.quote_service(&from, &to, ModeSet::ALL, seats,
+            self.clock.snapshot().total_minutes, Traffic::Passenger) {
+            Ok(plan) => plan,
+            Err(e) if e.kind() == io::ErrorKind::InvalidInput => return Ok(Declined(e)),
+            Err(e) => return Err(e),
+        };
         let fare = plan.fare_centimes();
-        if fare <= 0 || self.ledger.default_account(owner).is_none_or(|row| row.available < fare) {
-            return Err(invalid("insufficient treasury cash to buy reinforcement tickets"));
+        if fare <= 0 || fare > fare_limit || self.ledger.default_account(owner).is_none_or(|row| row.available < fare) {
+            return Ok(Declined(invalid("insufficient treasury cash to buy reinforcement tickets")));
         }
 
         let reservation = self.transport.reserve(plan)?;
@@ -208,10 +258,10 @@ impl InitialWorld {
         // cannot join it the kit stays there, still available to a later intake.
         if let Some(issue)=issue {self.issue_muster_stock(owner,deployed,id,issue);}
         self.armies.troop_transits.insert(reservation, TroopTransit {
-            army: id.into(), owner: owner.into(), pool, from, to, district: deployed, members: seats,
+            army: id.into(), owner: owner.into(), pool, from, to, district: deployed, members: seats, recalled: false,
         });
         self.administrative_market_book = None;
-        Ok(())
+        Ok(Accepted)
     }
 
     fn join_reinforcements(&mut self, id: &str, members: u64) -> io::Result<()> {
@@ -235,9 +285,21 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_troop_transits(&mut self) -> io::Result<()> {
+        // On a final leg a stop request still produces an arrival. Keep the
+        // recall until the manifest is closed, even if authority returns.
+        let revoked: Vec<_> = self.armies.troop_transits.iter().filter_map(|(&id, row)| {
+            (!row.recalled && !self.armies.units.get(&row.army).is_some_and(|a|
+                a.pool == row.pool && self.reinforcement_authorized(&row.owner, a, row.district)
+                    && self.visit_joint_muster(&row.owner, a.district, &row.pool, |_| {}).is_some()))
+                .then_some(id)
+        }).collect();
+        for id in revoked {
+            self.transport.stop(id)?;
+            self.armies.troop_transits.get_mut(&id).unwrap().recalled = true;
+        }
         let finished: Vec<_> = self.armies.troop_transits.iter().filter_map(|(&id, row)| {
             let arrived = self.transport.completed(id) == Some(row.to.as_str());
-            (arrived || self.transport.held(id).is_some()).then_some((id, row.clone(), arrived))
+            (arrived || self.transport.held(id).is_some()).then(|| (id, row.clone(), arrived && !row.recalled))
         }).collect();
         for (booking, row, arrived) in finished {
             let target = TroopTransit::target(booking);
@@ -248,13 +310,10 @@ impl InitialWorld {
             }
             let joins = arrived && self.armies.units.get(&row.army).is_some_and(|a| a.strength > 0
                 && self.formation_stock_ready(&row.army,u64::from(row.members))
-                && a.government == row.owner && a.pool == row.pool && a.destination.is_none()
+                && a.destination.is_none()
                 && !self.armies.engaged(&row.army) && !self.army_unavailable_for_land(&row.army)
                 && a.strength.checked_add(u64::from(row.members)).is_some()
-                && self.deployed_district(a) == Some(row.district)
-                && self.administration().get(row.district).is_some_and(|state| !state.contested
-                    && state.occupation == crate::administrative::Occupation::Unoccupied
-                    && state.controlling_government_org_id.as_deref() == Some(row.owner.as_str())));
+                && self.deployed_district(a) == Some(row.district));
             let refund = self.transport.unused_fare(booking).unwrap_or(0);
             self.refund_passage(&row.owner, refund, booking)?;
             let receiver = ServiceTarget::Strategic(row.army.clone());
@@ -304,6 +363,7 @@ impl InitialWorld {
                     || network.routing_node(&army.recruiting_place) != Some(row.from.as_str()))
                 || self.administrative_opening.station_district(network, &row.to) != Some(row.district)
                 || self.transport.traffic(booking) != Some(Traffic::Passenger)
+                || row.recalled && !self.transport.moving(booking)
                 || self.transport.held(booking).is_some() || self.transport.completed(booking).is_some()
                 || !route_valid
             { return Err(bad()); }

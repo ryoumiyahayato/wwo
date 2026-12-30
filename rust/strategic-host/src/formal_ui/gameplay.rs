@@ -18,6 +18,7 @@ pub(crate) mod commerce;
 pub(super) mod pages;
 pub(crate) mod operations;
 pub(crate) mod briefings;
+pub(crate) mod council;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Drawer {
@@ -29,6 +30,7 @@ pub enum Drawer {
     Research,
     Diplomacy,
     Register,
+    Council,
     // Navigation targets resolved by Desk::open, never active drawers.
     RegisterItem(usize),
     RegisterBack(usize),
@@ -54,6 +56,7 @@ const REGISTER: &[(&str, RegisterEntry)] = &[
     ("科技研发", RegisterEntry::Child(Drawer::Research)),
     ("外交与条约", RegisterEntry::Child(Drawer::Diplomacy)),
     ("人物档案", RegisterEntry::Link(super::Page::Character)),
+    ("组织议事", RegisterEntry::Child(Drawer::Council)),
     ("组织与任职", RegisterEntry::Link(super::Page::Relations)),
     ("赴任与通勤", RegisterEntry::Link(super::Page::Travel)),
     ("历史事件日志", RegisterEntry::Child(Drawer::Events)),
@@ -73,6 +76,7 @@ fn register_caption(skin: &super::Skin, zh: &'static str) -> &'static str {
         "科技研发" => "Research",
         "外交与条约" => "Diplomacy and treaties",
         "人物档案" => "Character profile",
+        "组织议事" => "Organization councils",
         "组织与任职" => "Organizations and posts",
         "赴任与通勤" => "Travel and commuting",
         "历史事件日志" => "Historical event log",
@@ -94,6 +98,8 @@ pub enum Control {
     Commerce(commerce::Order),
     Operations(operations::Control),
     Briefings(briefings::Control),
+    Council(council::Input),
+    VisitOrganization,
     Open(Drawer),
     FocusCrisis,
     Category(usize),
@@ -137,6 +143,7 @@ pub struct Desk {
     published_list: std::cell::RefCell<Option<(Drawer, String, List)>>,
     pub(crate) modal: std::cell::Cell<bool>,
     pub operations: operations::State,
+    pub(crate) council: council::State,
     pub briefings: briefings::State,
     pub row_count: std::cell::Cell<usize>,
     pub(super) forces_height: std::cell::Cell<Option<([u32; 2], f32)>>,
@@ -191,6 +198,7 @@ impl Desk {
         self.forces_height.set(None);
         if self.drawer != drawer {
             self.commerce = commerce::State::default();
+            self.council = council::State::default();
             while self.operations.dismiss() {}
             while self.briefings.dismiss() {}
             self.selected_region_org = None;
@@ -213,6 +221,10 @@ pub fn owner(world: &InitialWorld) -> String {
     format!("organization:gov_{}", world.opening_source())
 }
 
+pub fn diplomatic_issuer(world: &InitialWorld) -> String {
+    world.appointed_government().map(str::to_owned).unwrap_or_else(|| owner(world))
+}
+
 pub fn order(
     world: &InitialWorld,
     map: &World,
@@ -220,7 +232,8 @@ pub fn order(
     decision: DiplomaticAction,
 ) -> Option<DiplomaticOrder> {
     let target = format!("organization:gov_{}", map.polities.get(partner)?.id);
-    let issuer = owner(world);
+    let issuer = diplomatic_issuer(world);
+    if !world.player_commands_government(&issuer) { return None; }
     world.bilateral_relation(&issuer, &target)?;
     Some(DiplomaticOrder {
         id: world.next_diplomatic_order_id(),
@@ -370,6 +383,10 @@ impl Display<'_> {
     pub(crate) fn pending_drawer(&self, map: &World, m: &mut Mesh, t: &mut Mesh, hits: &mut Vec<Hit>) {
         let desk = &self.hud.desk;
         if desk.drawer == Drawer::Closed { return; }
+        if desk.drawer == Drawer::Council {
+            council::draw(self, None, m, t, hits);
+            return;
+        }
         let published = desk.published_list.borrow();
         if let Some((_, title, list)) = published.as_ref().filter(|(drawer, ..)| *drawer == desk.drawer) {
             self.desk_list(title, Some(list), m, t, hits);
@@ -403,6 +420,7 @@ impl Display<'_> {
         let mut list = List::default();
         let title = match desk.drawer {
             Drawer::Closed | Drawer::RegisterItem(_) | Drawer::RegisterBack(_) => return,
+            Drawer::Council => return council::draw(self, Some(world), m, t, hits),
             Drawer::Commerce => {
                 commerce::draw(&mut list, &desk.commerce, world);
                 self.skin.choose("商簿", "Trade ledger")

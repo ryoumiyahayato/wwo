@@ -107,16 +107,21 @@ pub(crate) fn allocate_stock(stock: u64, requested: [u64; 5]) -> [u64; 5] {
 /// proportionately, with whole milli-unit remainders assigned by largest remainder.
 pub fn settle(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accounts: &mut [Account; 5]) -> Purchases {
     assert!(baskets.iter().all(|b| b.len() == goods.len()));
-    clear(goods, stock, accounts, 1, |i, c, factor| mul_div(baskets[c][i], factor, BP)).0
+    clear(goods, stock, accounts, 1, &[], 0, |i, c, factor| mul_div(baskets[c][i], factor, BP)).0
 }
 pub(crate) fn settle_precise(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5],
     order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
-    let (purchases, basic) = clear(goods, stock, accounts, crate::formal_macro::PRICE_SCALE as u64, order);
+    settle_with_retail(goods, stock, accounts, &[], 0, order)
+}
+
+pub(crate) fn settle_with_retail(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5],
+    retail: &[u64], day: u64, order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
+    let (purchases, basic) = clear(goods, stock, accounts, crate::formal_macro::PRICE_SCALE as u64, retail, day, order);
     #[cfg(test)]
     tests::record_paid(goods, &purchases);
     (purchases, basic)
 }
-fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: u64,
+fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: u64, retail: &[u64], day: u64,
     mut order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
     let denominator = 1000 * scale;
     let expense = |q,p| invoice(q,p,denominator);
@@ -196,6 +201,16 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
                     let affordable = mul_div(paid.saturating_add(remaining[c].min(accounts[c].cash)), denominator, g.price);
                     wanted[c].min(affordable.saturating_sub(bought))
                 });
+                if let Some(&q) = retail.get(i).filter(|&&q| !refill && q > 0) {
+                    // One share of the same shelf. Rotate indivisible remainders
+                    // across days. Only the five wallets settle in this pass.
+                    let total = funded.iter().map(|&v| u128::from(v)).sum::<u128>() + u128::from(q);
+                    let part = u128::from(q) * u128::from(stock[i]);
+                    let fraction = part % total;
+                    let carry = (fraction * u128::from(day) % total) + fraction >= total;
+                    let share = (part / total + u128::from(carry)).min(u128::from(q)) as u64;
+                    stock[i] -= share;
+                }
                 let allocated = allocate_stock(stock[i], funded);
                 for (c, q) in allocated.into_iter().enumerate() {
                     let bought = result.by_class[i][c];
@@ -375,6 +390,21 @@ mod tests {
         assert_eq!(accounts.map(|a| a.cash), [0, 0, 0, 1, 1]);
         assert_eq!(accounts.map(|a| a.spending), [1, 1, 1, 0, 0]);
         assert_eq!(allocate_stock(u64::MAX, [u64::MAX; 5]), [3_689_348_814_741_910_323; 5]);
+        // One counter buyer and one household can each afford one kilogram.
+        // Only a household sale touches this purse. The counter share remains
+        // on the public shelf until a separate paid retail transaction.
+        let mut sold = 0;
+        for day in 1..=2 {
+            let mut accounts = [Account::default(); 5];
+            accounts[0].cash = 1;
+            let (orders, _) = clear(&[good], &mut [1], &mut accounts, 1, &[1], day,
+                |_, c, _| u64::from(c == 0));
+            sold += orders.bought[0];
+            assert_eq!(orders.bought[0], accounts[0].spending);
+            assert_eq!(orders.bought[0] + orders.unfilled_funded[0], 1);
+            assert_eq!(orders.demand[0], 1);
+        }
+        assert_eq!(sold, 1);
     }
     #[test]
     fn staple_priority_precedes_other_basics_and_discretionary_purchases() {
@@ -398,7 +428,7 @@ mod tests {
         let goods = [Good { tier: Tier::Ordinary, staple: false, price: 100, reference_price: 100 }; 2];
         let mut accounts = [Account::default(); 5];
         accounts[0] = Account { cash: 100, income: 100, spending: 0 };
-        let (p, _) = clear(&goods, &mut [250, 0], &mut accounts, 1,
+        let (p, _) = clear(&goods, &mut [250, 0], &mut accounts, 1, &[], 0,
             |_, c, _| if c == 0 { 1000 } else { 0 });
         assert_eq!(p.demand, [1000, 1000]);
         assert_eq!(p.bought, [250, 0]);

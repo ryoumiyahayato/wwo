@@ -91,6 +91,19 @@ impl Host {
         }
     }
 
+    fn council_typing(&self) -> bool {
+        self.hud.desk.council.searching && self.gameplay_visible() && !self.gameplay_modal()
+            && self.hud.desk.drawer == formal_ui::gameplay::Drawer::Council
+            && self.keyboard_window() == Some(self.hud.drawer_kind())
+    }
+
+    fn council_query_changed(&mut self) {
+        self.hud.desk.offset = 0;
+        self.hud.desk.message.clear();
+        self.published_desk = None;
+        self.dirty = true;
+    }
+
     pub(super) fn key(&mut self,key:Key) {
         self.country_click=None;
         if self.hud.floating.moving() {
@@ -135,6 +148,21 @@ impl Host {
             return;
         }
         if self.loading(){return;}
+        if self.council_typing() {
+            match key {
+                Key::Named(NamedKey::Escape | NamedKey::Enter) => {
+                    self.hud.desk.council.searching = false;
+                    if let Some(window) = &self.window { window.set_ime_allowed(false); }
+                }
+                Key::Named(NamedKey::Backspace) => self.hud.desk.council.erase_query(false),
+                Key::Named(NamedKey::Delete) => self.hud.desk.council.erase_query(true),
+                Key::Named(NamedKey::Space) => self.hud.desk.council.type_query(" "),
+                Key::Character(value) => self.hud.desk.council.type_query(&value),
+                _ => return,
+            }
+            self.council_query_changed();
+            return;
+        }
         if !self.in_lobby() && key==Key::Named(NamedKey::Escape) {
             self.escape_window();
             return;
@@ -1454,6 +1482,10 @@ impl ApplicationHandler<HostEvent> for Host {
             WindowEvent::MouseWheel{delta,..}=>{
                 let steps=match delta {MouseScrollDelta::LineDelta(_,y)=>f64::from(y),MouseScrollDelta::PixelDelta(p)=>p.y/96.};
                 self.dispatch_wheel(self.cursor,steps);
+            }
+            WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.council_typing() => {
+                self.hud.desk.council.type_query(&text);
+                self.council_query_changed();
             }
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.search.is_some()
                 && self.keyboard_window()==Some(ui::floating::Kind::Search)=>self.type_map_search(&text),

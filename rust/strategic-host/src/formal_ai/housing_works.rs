@@ -19,7 +19,8 @@ impl InitialWorld {
         let [homes,area]=h.stock(); Some((homes,area,h.leased,h.price))
     }
 
-    pub(super) fn settle_district_housing(&mut self,day:i64,minute:i64,inputs:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
+    pub(super) fn settle_district_housing(&mut self,day:i64,minute:i64,inputs:&mut BTreeMap<String,LocalInputs>,
+        limits:&mut BTreeMap<String,[i64;2]>)->io::Result<()> {
         let Some(book)=self.administrative_market_book.as_ref() else {return Ok(())};
         let slot=(day-1).rem_euclid(REVIEW_DAYS) as usize;
         let units=&self.ai_calendar.days[slot].taxes;
@@ -41,7 +42,6 @@ impl InitialWorld {
             }
             tasks.push((center.clone(),rows,rate,n.population.classes,n.population.residents));
         }
-        let mut treasury_caps=BTreeMap::new();
         for (center,rows,rate,classes,residents) in tasks {
             let Some(input)=inputs.get_mut(&center) else {continue};
             let mut owner_people=BTreeMap::<String,u64>::new();
@@ -60,12 +60,11 @@ impl InitialWorld {
                             .filter(|b|b.account_id==format!("account:treasury:{owner}"))
                             .map(|b|b.account_id.to_owned());
                         if let Some(payer)=title {
-                            if rate>0 && !self.player_directs(owner) && people>0 {
-                                let budget=*treasury_caps.entry(owner.to_owned()).or_insert_with(||
-                                    (self.civic_appropriation(owner)/8).min(self.discretionary_cash(owner)));
+                            if rate>0 && people>0 {
+                                let budget=limits.entry(owner.to_owned()).or_insert_with(||self.public_works_limits(owner))[0];
                                 let used=self.procure_housing(&center,d,owner,&payer,day,minute,people,
                                     owner_people[owner],budget,rate,&mut house,input)?;
-                                *treasury_caps.get_mut(owner).unwrap()-=used;
+                                limits.get_mut(owner).unwrap()[0]-=used;
                             }
                             if house.public_usable()>0 && house.rental_demand()>0 && rate>0 {
                                 self.let_housing(&center,d,&payer,day,minute,rate,classes,residents,

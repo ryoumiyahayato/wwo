@@ -5,11 +5,11 @@ use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
     formal_work::Job,
-    org_core::{ Alignment, DemandKind, Outcome, Owner, Showdown, Side},
+    org_core::{ Alignment, DemandKind, Outcome, Showdown, Side},
 };
 
 #[cfg(test)]
-use crate::org_core::Payment;
+use crate::org_core::{Owner, Payment};
 
 const SOLDIERS: usize = 1;
 
@@ -117,7 +117,7 @@ impl InitialWorld {
             if row
                 .parent()
                 .is_some_and(|parent| parent.as_str() == government)
-                && row.charter().openness.get() >= 50
+                && self.military_counter_public(army)
             {
                 garrisons
                     .entry(district)
@@ -151,9 +151,9 @@ impl InitialWorld {
                 // the government already owed this tax. An inactive superior
                 // cannot redirect the claimant's money to a different one.
                 let row = self.org_registry.live(unit)?;
-                let Owner::Parent { org, control } = row.owner() else { continue; };
-                if org.as_str() != government { continue; }
-                let retain = due - (i128::from(due) * i128::from(control.get()) / 100) as i64;
+                let Some(link) = row.affiliation() else { continue; };
+                if row.parent().is_none_or(|org| org.as_str() != government) { continue; }
+                let retain = due - link.remittable(due);
                 if retain == 0 { continue; }
                 let account = self.military_account(unit)?;
                 let planned = recipients.get(&account).copied().unwrap_or(0);
@@ -228,6 +228,15 @@ impl InitialWorld {
                 s.overdue_since.is_some_and(|day| day <= closed_day))))
     }
 
+    /// Salary earned before a transfer or separation remains on the original
+    /// debtor's books. Neither the current command nor the payees are disclosed.
+    pub(in crate::formal_bootstrap) fn military_pay_totals(&self, payer: &str) -> (i128, i128) {
+        self.armies.units.values().filter_map(|u| u.condition.payees.get(payer))
+            .flat_map(|shares| shares.values())
+            .fold((0i128, 0i128), |(earned, overdue), s|
+                (earned.saturating_add(s.earned), overdue.saturating_add(s.overdue)))
+    }
+
     // Stable between processes and architectures; the 29th–31st never carry payroll.
     fn payday(payer: &str) -> u32 {
         (payer.bytes().fold(2_166_136_261u32, |h,b| (h ^ u32::from(b)).wrapping_mul(16_777_619)) % 28) + 1
@@ -269,7 +278,7 @@ impl InitialWorld {
     /// Only pay on the debtor's civil calendar date. Each unpaid counterparty
     /// has one balance, including a named volunteer; no row is keyed by date.
     pub(in crate::formal_bootstrap) fn record_volunteer_watch(
-        &mut self, day: i64, voluntary: impl Fn(&StrategicArmy) -> bool, player_eligible: bool,
+        &mut self, day: i64, voluntary: impl Fn(&StrategicArmy) -> bool,
     ) -> io::Result<()> {
         let minute = day.checked_mul(MINUTES_PER_DAY).filter(|&m| (1..=MAX_AMOUNT).contains(&m))
             .ok_or_else(||invalid("invalid military payroll day"))?;
@@ -283,22 +292,31 @@ impl InitialWorld {
                 }
             }
         }
-        let named = if player_eligible && self.player_alive() {
-            self.service.named_target(&self.player)
-        } else { None };
+        // One named volunteer per formation. Losing a cabinet post does
+        // not discharge a soldier or transfer their wages to the new player.
+        let mut named = BTreeMap::new();
+        for person in self.service.duties.keys() {
+            if !self.personal_signature_available(person) { continue; }
+            let Some(ServiceTarget::Strategic(id)) = self.service.named_target(person) else { continue };
+            if named.insert(id, person).is_some() { return Err(invalid("duplicate named army assignment")); }
+        }
         let mut earned = Vec::new();
         let mut homes = BTreeMap::<&str,String>::new();
         for (id,u) in &self.armies.units {
             if u.condition.last_payroll_day.is_some_and(|last| last >= day) { continue; }
             let active = u.strength.checked_add(u.condition.wounded).ok_or_else(||invalid("volunteer count overflow"))?;
             if active == 0 { continue; }
-            let personal = matches!(named,Some(ServiceTarget::Strategic(t)) if t == id);
+            let personal = named.get(id).copied();
             let members = if voluntary(u) {
-                strength.get(id.as_str()).copied().unwrap_or(0).min(active - u64::from(personal))
+                strength.get(id.as_str()).copied().unwrap_or(0).min(active - u64::from(personal.is_some()))
             } else { 0 };
-            if members == 0 && !personal { continue; }
+            if members == 0 && personal.is_none() { continue; }
             let org = self.military_organization(&u.organization).ok_or_else(||invalid("missing military employer"))?;
-            let employer = org.parent().unwrap_or(&u.organization).as_str();
+            // A loss of field command does not cancel a lawful pay obligation.
+            // Prior watches stay with their original debtor in condition.payees.
+            let employer = org.parent().filter(|p| self.political_successor(p.as_str()).is_none()
+                && org.affiliation().is_some_and(|a|
+                a.obligations.appropriation)).unwrap_or(&u.organization).as_str();
             if let Some(parent) = org.parent() {
                 if parent.as_str() != u.government { return Err(invalid("military payer differs from command")); }
             }
@@ -309,9 +327,9 @@ impl InitialWorld {
                 }
                 earned.push((id.clone(),employer.to_owned(),homes[u.recruiting_place.as_str()].clone(),Job::watch_centimes(members)?));
             }
-            if personal {
-                if self.work.booking(&self.player).is_some() { return Err(invalid("soldier has civilian shift")); }
-                earned.push((id.clone(),employer.to_owned(),self.player.clone(),Job::watch_centimes(1)?));
+            if let Some(person) = personal {
+                if self.work.booking(person).is_some() { return Err(invalid("soldier has civilian shift")); }
+                earned.push((id.clone(),employer.to_owned(),person.clone(),Job::watch_centimes(1)?));
             }
         }
         for (id,payer,worker,amount) in earned {
@@ -434,7 +452,8 @@ impl InitialWorld {
         };
         self.military_organization(&army.organization)
             .is_none_or(|row| {
-                row.parent().is_none()
+                row.commanded_by().is_none()
+                    || !row.affiliation().is_some_and(|a| a.obligations.military_service)
                     || row.efficiency_bp() == 0
                     || (row.efficiency_bp() < 10_000
                         && row.demand(SOLDIERS).is_some_and(|d| {
@@ -444,9 +463,10 @@ impl InitialWorld {
     }
 
     fn review_military_showdown(&mut self, government: &str) -> io::Result<()> {
+        if self.political_successor(government).is_some() { return Ok(()); }
         let gov = self.military_parent_id(government)?;
         let row = self.org_registry.live(&gov)?;
-        if row.ruling_faction() == SOLDIERS
+        if row.efficiency_bp() == 0 || row.ruling_faction() == SOLDIERS
             || row
                 .demand(SOLDIERS)
                 .is_some_and(|d| d.kind != DemandKind::Power)
@@ -465,10 +485,8 @@ impl InitialWorld {
         for (id, army) in self.armies() {
             let row = self.org_registry
                 .live(&army.organization)?;
-            let Owner::Parent { org, control } = row.owner() else {
-                continue;
-            };
-            if org != &gov {
+            let Some(link) = row.affiliation() else { continue; };
+            if row.parent() != Some(&gov) {
                 continue;
             }
             if self.armies.engaged(id) || self.army_unavailable_for_land(id) {
@@ -477,7 +495,7 @@ impl InitialWorld {
             children.push((
                 army.organization.clone(),
                 row.factions()[SOLDIERS].discontent.get(),
-                control.get(),
+                link.control.get(),
             ));
         }
         let sides: Vec<_> = children
@@ -522,6 +540,43 @@ impl InitialWorld {
         Ok(())
     }
 
+    /// A military split can activate a previously registered political branch.
+    /// Its founding date orders the lineage, not the unit's change of command.
+    pub(in crate::formal_bootstrap) fn military_lineage_matches(&self, id: &str, recipient: &str) -> bool {
+        use crate::formal_bootstrap::organization_registration::TerritorialChange;
+        let Some(army) = self.armies().get(id) else { return false; };
+        if army.government == recipient { return true; }
+        let Some(org) = self.military_organization(&army.organization) else { return false; };
+        let Some(parent) = org.parent().or_else(|| org.former_military_parent()) else { return false; };
+        if parent.as_str() != army.government { return false; }
+        let mut branch = parent.as_str();
+        for event in self.territorial_events().iter().rev() {
+            let TerritorialChange::Secede { from, founded, .. } = &event.order.change else { continue; };
+            if event.rejected || founded.id != branch { continue; }
+            if !self.political_organization(branch).is_some_and(|row|
+                row.predecessor.as_deref() == Some(from.as_str()) && row.founded_minute == event.minute)
+            {
+                return false;
+            }
+            if from == recipient { return true; }
+            branch = from;
+        }
+        false
+    }
+
+    /// A foreign concession names both the unit and its sponsor. An involuntary
+    /// change of allegiance ends that grant, leaving the host's reserve intact.
+    pub(in crate::formal_bootstrap) fn release_departed_garrison_leases(&mut self, former: &str) {
+        if self.military_reserve_uses().next().is_none() { return; }
+        let expired: Vec<_> = self.administration().concessions()
+            .filter(|(_, lease)| lease.foreign == former && self.military_organization(&lease.branch)
+                .and_then(|unit| unit.parent()).is_none_or(|parent| parent.as_str() != former))
+            .map(|(_, lease)| lease.reserve.clone()).collect();
+        for reserve in expired {
+            crate::administrative::AdminStateTable::release_concession(&mut self.administrative_state, &reserve);
+        }
+    }
+
     /// Settle the actual government depot. No aggregate stock is duplicated
     /// on the children; their carried stores and service identities move intact.
     pub(in crate::formal_bootstrap) fn resolve_military_showdown(
@@ -531,6 +586,9 @@ impl InitialWorld {
         alignments: &[Alignment<'_>],
         breakaway: Option<&str>,
     ) -> io::Result<Showdown> {
+        if self.political_successor(government).is_some() {
+            return Err(invalid("retired military government"));
+        }
         let gov = self.military_parent_id(government)?;
         for side in alignments {
             let child = side.child.as_str();
@@ -581,10 +639,22 @@ impl InitialWorld {
         for b in government.bytes() {
             roll = roll.wrapping_mul(31).wrapping_add(u64::from(b));
         }
-        let result = self.org_registry.showdown(
+        // Military alignments decide the field command. A civil office or
+        // company has no military vote and retains its existing civil mandate.
+        let mut complete: Vec<_> = alignments.iter().map(|a| Alignment {
+            child: a.child, legitimacy: a.legitimacy, ideology: a.ideology,
+            economic_leverage: a.economic_leverage,
+        }).collect();
+        let civil: Vec<_> = self.org_registry.iter().filter(|o|
+            o.kind() != Kind::MilitaryUnit && o.parent() == Some(&gov))
+            .map(|o| o.id().clone()).collect();
+        complete.extend(civil.iter().map(|child| Alignment {
+            child, legitimacy: -1, ideology: 0, economic_leverage: 0,
+        }));
+        let mut result = self.org_registry.showdown(
             &gov,
             slot,
-            alignments,
+            &complete,
             &mut remaining,
             shell,
             || {
@@ -592,6 +662,10 @@ impl InitialWorld {
                 Percent::new(((roll >> 32) % 101) as u8).unwrap()
             },
         )?;
+        for id in civil { result.allegiance.remove(id.as_str()); }
+        for side in alignments {
+            self.org_registry.withdraw_superior_office(side.child, self.clock.current_day());
+        }
         if let Outcome::CivilWar { breakaway } = &result.outcome {
             if !remaining.is_empty() {
                 self.armies.depots.insert(government.to_owned(), remaining);
@@ -618,6 +692,7 @@ impl InitialWorld {
                 self.armies.units.get_mut(id).unwrap().destination = None;
             }
         }
+        self.release_departed_garrison_leases(government);
         self.armies.pending.retain(|id| {
             !result
                 .allegiance
@@ -631,3 +706,33 @@ impl InitialWorld {
 #[cfg(test)]
 #[path = "organization_finance_tests.rs"]
 mod tests;
+
+#[test]
+fn affiliation_secession_ends_orders_without_moving_soldiers_or_stores() {
+    use crate::org_core::AffiliationAction;
+    let bootstrap = crate::formal_bootstrap::army::tests::opening();
+    let mut world = bootstrap.create("empire_of_japan").unwrap();
+    let owner = "organization:gov_british_isles_1900";
+    let id = "army:seceding_guards";
+    world.recruit_army(id, owner, "place:london", 100, 25).unwrap();
+    world.refresh_administrative_markets();
+    let unit = world.armies()[id].organization.clone();
+    let cash = world.ledger.cash_conservation();
+    let equipment = world.armies()[id].ordnance.equipment_milli.clone();
+    assert!(world.check_affiliation_decision(id, owner, AffiliationAction::Secede).is_err());
+    world.org_registry.set_parent_control(&unit, Percent::new(25).unwrap()).unwrap();
+    assert_eq!(world.org_registry.live(&unit).unwrap().parent().unwrap().as_str(), owner);
+    assert!(world.army_supplied_by_home(&world.armies()[id]));
+    assert!(!world.can_order_army_march(owner, id));
+    assert!(world.mobilize_army(owner, id).is_err());
+    assert!(world.disband_army(owner, id).is_err());
+    world.apply_affiliation_decision(id, owner, AffiliationAction::Secede).unwrap();
+    assert!(!world.army_supplied_by_home(&world.armies()[id]));
+    assert!(world.check_affiliation_decision(owner, id, AffiliationAction::Establish).is_err());
+    let saved = serde_json::from_value(world.snapshot()).unwrap();
+    let restored = bootstrap.restore_native(saved).unwrap();
+    assert!(restored.org_registry.live(&unit).unwrap().parent().is_none());
+    assert_eq!(restored.armies()[id].strength, 100);
+    assert_eq!(restored.armies()[id].ordnance.equipment_milli, equipment);
+    assert_eq!(restored.ledger.cash_conservation(), cash);
+}

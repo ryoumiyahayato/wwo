@@ -6,6 +6,12 @@ use std::{collections::BTreeMap, io};
 // Scenario book value per installed daily batch, shared by quotes and enrollment.
 pub(super) const EQUIPMENT_PER_BATCH: i64 = 10_000;
 
+impl LoanPurpose {
+    pub(super) fn portfolio(self) -> &'static str {
+        match self { Self::Expansion=>"investment_credit", Self::WorkingCapital=>"working_credit" }
+    }
+}
+
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn equipment_book_value(&self) -> i64 { EQUIPMENT_PER_BATCH }
 
@@ -150,6 +156,28 @@ impl InitialWorld {
         Some((owner.to_owned(), firm.clone(), account.clone()))
     }
 
+    // Before affiliation records, a runtime buyer was absent from the
+    // static firm directory. A factory permit could name that buyer while
+    // still using the original site's wallet. Only retire this exact pairing
+    // after the acquisition receipts and active owner have been validated.
+    pub(in crate::formal_bootstrap) fn retire_legacy_runtime_permits(&mut self) -> io::Result<()> {
+        for (id,site) in &self.finance.private_credit.sites {
+            if site.status != EnterpriseStatus::Acquired
+                || !self.runtime_organizations.contains_key(&site.operator)
+                || self.organization_directory.rows.contains_key(&site.operator) {continue;}
+            let Some(plant)=self.funded_site_base(&site.firm) else {continue};
+            let Some((operator,payer,account))=self.industrial_principal(plant) else {continue};
+            let Some(case)=self.finance.private_credit.cases.get(id) else {continue};
+            let Some(sold)=case.resolved_day else {continue};
+            if case.acquirer.as_deref()!=Some(operator.as_str()) || payer==site.firm
+                || account==plant.account() || self.ledger.default_account(&site.firm)
+                    .is_none_or(|b|b.account_id!=plant.account()) {continue;}
+            let old=plant.account();
+            self.ledger.retire_legacy_site_permit(&site.firm,&operator,&old,sold,self.clock.current_day())?;
+        }
+        Ok(())
+    }
+
     pub(in crate::formal_bootstrap) fn credit_plant(&self, organization: &str) -> io::Result<&crate::formal_enterprise::IndustrialPlant> {
         let org = self.organization(organization).ok_or_else(|| invalid("unknown industrial organization"))?;
         org.firm.as_ref().and_then(|firm| self.funded_site_base(firm)
@@ -192,7 +220,24 @@ impl InitialWorld {
         newly_enrolled
     }
 
+    pub(in crate::formal_bootstrap) fn bank_approval_room(&self,lender:&str,borrower:&str,purpose:LoanPurpose) -> i64 {
+        let book = &self.org_registry.allocation;
+        let key = purpose.portfolio();
+        if book.stopped(lender,key) || !book.pending(lender,key) && self.allocation_room(lender)==0 {
+            return 0;
+        }
+        let credit = self.private_credit();
+        let Some(bank) = credit.banks.get(lender) else { return 0; };
+        let exposure = credit.loans().filter(|l| !l.closed && l.order.lender==lender && l.order.borrower==borrower)
+            .fold(credit.retrofit_exposure(lender,borrower), |n,l|n.saturating_add(l.remaining_principal));
+        (book.target(lender,key).limit(bank.single_borrower_limit()) - exposure).max(0)
+    }
+
     pub fn request_enterprise_loan(&mut self, order: LoanOrder) -> io::Result<()> {
+        let fresh = !self.finance.private_credit.loans.contains_key(&order.id);
+        if fresh && order.principal > self.bank_approval_room(&order.lender,&order.borrower,order.purpose) {
+            return Err(invalid("银行单户授信额度不足或已暂停此类新业务"));
+        }
         if !self.finance.private_credit.loans.contains_key(&order.id) && self.crisis_bank_restricted(&order.lender) {
             return Err(invalid("active banking panic freezes new risk exposure"));
         }
@@ -200,6 +245,8 @@ impl InitialWorld {
         self.credit_center(&plant)?;
         let newly_enrolled = self.enroll_plant(&order.borrower, &plant)?;
         let borrower = order.borrower.clone();
+        // Record each disbursement in the loan book. Only the weekly review
+        // can close its own outstanding applications against those receipts.
         let result = self.finance.private_credit.issue(&mut self.ledger, order, self.clock.snapshot().total_minutes);
         self.publish_liquidity_notices();
         if result.is_err() && newly_enrolled {
@@ -296,11 +343,19 @@ impl InitialWorld {
         }
         let org = org.to_owned();
         let plant = self.credit_plant(&org)?.clone();
+        let (operator,_,_)=self.industrial_principal(&plant)
+            .ok_or_else(||invalid("investment has no current operating authority"))?;
+        // The operator commits its staff to a new project. The physical
+        // destination, not other sites it runs, determines duplicate orders.
+        if expansion && hold.is_none() && (self.allocation_room(&operator) == 0 || self.has_owned_equipment(&org)
+            || self.ledger.machine_holds().any(|(_,account,_)| account == plant.account())) {
+            return Err(invalid("已有设备订单或执行名额已满"));
+        }
         if self.production_method(&plant.firm()).is_some_and(|m| m.retrofit().is_some()) {
             return Err(invalid("production line is being converted"));
         }
         let site = &self.finance.private_credit.sites[&org];
-        if self.industrial_principal(&plant).is_none() || self.enterprises.stopped.contains(&plant.firm())
+        if self.enterprises.stopped.contains(&plant.firm())
             || expansion && (commodity != "machinery" || quantity_milli % 1000 != 0 || quantity_milli < 1000)
             || !expansion && !plant.inputs.contains_key(commodity)
             || quantity_milli <= 0 || quantity_milli > 1_000_000_000
@@ -317,7 +372,10 @@ impl InitialWorld {
             self.macro_economy.construction_input_quote(&plant.polity, &center, commodity, quantity_milli)?;
         }
         let (quoted_price, invoice) = self.macro_economy.credit_spot_quote(&plant.polity, &center, commodity, quantity_milli)?;
-        let ticks = self.macro_economy.local[&center].goods[commodity].price_ticks();
+        // Keep the actual, possibly capped, invoice price. The displayed
+        // integer quote has already been capped and cannot supply its fraction.
+        let stock = self.macro_economy.local[&center].goods[commodity];
+        let ticks = stock.ask_ticks_at(stock.price_centimes);
         let unit_price_ticks = (ticks != quoted_price * crate::formal_macro::PRICE_SCALE).then_some(ticks);
         if expansion && site.equipment_value > crate::formal_ledger::MAX_AMOUNT - invoice
             || !expansion && site.purchased_materials_milli.get(commodity).copied().unwrap_or(0)
@@ -346,7 +404,9 @@ impl InitialWorld {
                 credit.site_carry.entry(org.clone()).or_default().takeover_peak.get_or_insert(previous_peak);
             }
             site.daily_capacity += quantity_milli / 1000;
-            site.peak_capacity = site.daily_capacity;
+            // A takeover limits usable lines, not the number of installed
+            // machines. Keep the pre-sale equipment and add only this lot.
+            site.peak_capacity += quantity_milli / 1000;
             site.equipment_value += amount;
         } else {
             *site.purchased_materials_milli.entry(commodity.into()).or_default() += quantity_milli;
@@ -362,6 +422,11 @@ impl InitialWorld {
     /// Paid asset transfer after administration. A peer must share a production recipe;
     /// a creditor consortium may acquire through its own operating cash, never deposits.
     pub fn acquire_insolvent_enterprise(&mut self, borrower: &str, acquirer: &str) -> io::Result<()> {
+        // A listed estate has its own claims, ranking and restart capital.
+        // The older site-only settlement cannot discharge those obligations.
+        if self.finance.auctions.active.contains_key(borrower) {
+            return Err(invalid("在册拍卖须按挂牌顺序清偿债权并缴付复产金"));
+        }
         let plant = self.credit_plant(borrower)?.clone();
         self.capture_estate_equity()?;
         let case = self.finance.private_credit.cases.get(borrower).ok_or_else(|| invalid("enterprise is not in administration"))?;
@@ -371,6 +436,7 @@ impl InitialWorld {
         let peer = self.credit_plant(acquirer).is_ok_and(|p| p.recipe == plant.recipe);
         let creditor = self.finance.private_credit.creditor_of(acquirer, borrower);
         if borrower == acquirer || site.status != EnterpriseStatus::Administration || !peer && !creditor
+            || self.removed_factory(acquirer)
             || case.controlled_sites.iter().any(|id| self.finance.private_credit.sites[id].status != EnterpriseStatus::Closed)
             || self.finance.private_credit.sites.get(acquirer).is_some_and(|s| s.status != EnterpriseStatus::Operating)
             || self.finance.private_credit.loans.values().any(|l| l.order.borrower == acquirer && l.overdue(self.clock.current_day()))
@@ -452,6 +518,7 @@ impl InitialWorld {
         credit.sites.get_mut(borrower).unwrap().staffed_positions = case.workers_retained;
         self.enterprises.stopped.remove(&plant.firm());
         credit.rebuild_operator_assets();
+        self.retire_estate_mandate(borrower, day);
         self.publish_liquidity_notices();
         self.report_firm(format!("acquire:{borrower}"), borrower, Some(acquirer), "易主",
             format!("接管手续已毕，现由{}承购厂产并接办生产。", self.org_label(acquirer)));
@@ -689,7 +756,10 @@ impl InitialWorld {
                 let lenders: BTreeMap<_,_> = credit.loans.iter().filter(|(_,l)| l.order.borrower == borrower)
                     .map(|(id,l)| (id, &l.order.lender)).chain(credit.loan_carry.iter().filter_map(|(bank,c)|
                         c.borrowers.get(&borrower).map(|order| (order,bank)))).collect();
-                let candidates: Vec<_> = self.enterprise_opening.industry.values().filter(|p| p.recipe == plant.recipe)
+                let candidates: Vec<_> = self.enterprise_opening.industry.values()
+                    .chain(self.enterprises.construction.registered_plants())
+                    .chain(self.enterprises.workshops.values().filter(|_|pending_payer.is_some()).map(|w| &w.plant))
+                    .filter(|p| p.recipe == plant.recipe)
                     .map(|p| p.organization()).chain(lenders.into_values().cloned())
                     .filter(|candidate| pending_payer.as_ref().is_none_or(|payer|
                         self.organization(candidate).and_then(|org| org.account.as_ref()) == Some(payer)))
@@ -726,6 +796,7 @@ impl InitialWorld {
                 site.original_equity_extinguished = true;
                 self.enterprises.equity.remove(&borrower);
                 credit.cases.get_mut(&borrower).unwrap().resolved_day = Some(day);
+                self.retire_estate_mandate(&borrower, day);
             }
         }
         // Repayments and resolutions must post before any fresh exposure.

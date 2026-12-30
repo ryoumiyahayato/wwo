@@ -6,12 +6,34 @@ use crate::{
     formal_ledger::{MAX_AMOUNT, PaymentLeg},
     formal_population::ethos::regional_review_slot,
     formal_save::invalid,
-    org_core::{labor_law::{FactoryAct, Enactment}, parliament::{Bill,is_veto}},
+    org_core::{labor_law::{FactoryAct, Enactment, Fund}, parliament::{Bill,is_veto}},
 };
 use std::{collections::{BTreeMap,BTreeSet}, io};
 
 fn hold(center:&str,g:&str)->String { format!("factory-mutual:{}:{center}:{g}",center.len()) }
 fn wallet(center:&str,c:usize)->String { format!("account:cohort:producers:{center}:{c}") }
+
+fn assess(fund:&mut Fund,act:FactoryAct,center:&str,employer:&str,
+    classes:[i128;5],people:BTreeMap<String,i128>)->io::Result<()> {
+    // The employer owes on the whole cleared payroll. Each recipient carries
+    // their own hundredths and any shortfall, even after leaving the site.
+    let gross=classes.iter().chain(people.values()).sum::<i128>();
+    let cohorts=classes.into_iter().enumerate().filter(|(_,n)|*n>0)
+        .map(|(c,n)|(wallet(center,c),n));
+    let employees=cohorts.chain(people).map(|(payer,n)|(payer,n,false));
+    for (payer,wage,business) in employees.chain(std::iter::once((employer.to_owned(),gross,true))) {
+        if wage<=0 {continue;}
+        let due=fund.liabilities.entry(payer).or_default();
+        for (i,on) in [act.accident_cover,act.old_age_cover].into_iter().enumerate() {
+            if !on {continue;}
+            let raw=wage*(if i==0 && business {2}else{1})+i128::from(due.hundredths[i]);
+            due.owed[i]=i64::try_from(i128::from(due.owed[i])+raw/100)
+                .map_err(|_|invalid("保险应缴额超限。"))?;
+            due.hundredths[i]=(raw%100) as u8;
+        }
+    }
+    Ok(())
+}
 
 impl InitialWorld {
     /// Backend policy command, subject to the same government vote as a tax act.
@@ -78,22 +100,10 @@ impl InitialWorld {
             if since>=minute{continue;}
             let starts=sites.iter().map(|(s,(_,_,act))|(s.clone(),act.minute)).collect();
             let paid=self.macro_economy.local[&center].factory_payroll_since(since,&starts);
-            for (site,sums) in paid {
+            for (site,(sums,people)) in paid {
                 let (gov,employer,p)=&sites[&site];
                 let fund=self.enterprises.insurance.funds.entry(center.clone()).or_default().entry(gov.clone()).or_default();
-                for (class,wage) in sums.into_iter().enumerate().filter(|(_,v)|*v>0) {
-                    for (account,employer_paid) in [(employer.clone(),true),(wallet(&center,class),false)] {
-                        let due=fund.liabilities.entry(account).or_default();
-                        for (i,on) in [p.act.accident_cover,p.act.old_age_cover].into_iter().enumerate().filter(|(_,on)|*on) {
-                            let _=on;
-                            // Accident: employer 2%, employee 1%; pension: 1% each.
-                            let raw=wage*(if i==0 && employer_paid {2}else{1})+i128::from(due.hundredths[i]);
-                            due.owed[i]=i64::try_from(i128::from(due.owed[i])+raw/100)
-                                .map_err(|_|invalid("保险应缴额超限。"))?;
-                            due.hundredths[i]=(raw%100) as u8;
-                        }
-                    }
-                }
+                assess(fund,p.act,&center,employer,sums,people)?;
             }
             let held=self.reserved_migration_cash(&center);
             let funds=self.enterprises.insurance.funds.get_mut(&center);
@@ -237,4 +247,20 @@ impl InitialWorld {
         }
         Ok(())
     }
+}
+
+#[test]
+fn personal_factory_cover_keeps_separate_remainders_and_one_employer_base() {
+    let mut f=Fund::default();
+    let worker="account:personal:worker";
+    let employer="account:mill";
+    let act=FactoryAct::supported();
+    assess(&mut f,act,"town",employer,[90,0,0,0,0],[(worker.into(),60)].into()).unwrap();
+    assert_eq!(f.liabilities[employer].owed,[3,1]);
+    assert_eq!(f.liabilities[worker].owed,[0,0]);
+    assert_eq!(f.liabilities[&wallet("town",0)].hundredths,[90,90]);
+    assess(&mut f,act,"town",employer,[0;5],[(worker.into(),40)].into()).unwrap();
+    assert_eq!(f.liabilities[worker].owed,[1,1]);
+    assert_eq!(f.liabilities[&wallet("town",0)].owed,[0,0]);
+    assert_eq!(f.liabilities[employer].hundredths,[80,90]);
 }

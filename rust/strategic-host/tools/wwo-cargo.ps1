@@ -7,6 +7,8 @@ param(
     [switch] $DebugSymbols,
     [switch] $ReleaseProfile,
     [switch] $Restart,
+    [switch] $IsolatedLocal,
+    [string] $LocalRecords,
 
     [Parameter(Position = 1, ValueFromRemainingArguments)]
     [string[]] $CargoArguments
@@ -32,7 +34,16 @@ if ($worktree -ne $formalWorktree) {
     }
 }
 
-$target = Get-Item -LiteralPath (Join-Path $workspace '.wwo-historical-population-v31-target')
+$cacheName = '.wwo-historical-population-v31-target'
+if ($IsolatedLocal) {
+    $leaf = Split-Path -Leaf $worktree
+    if ($Restart -or $worktree -eq $formalWorktree -or $leaf -notmatch '^wwo-[A-Za-z0-9_-]+$') {
+        throw 'An isolated build requires a linked development worktree and cannot replace a running installation.'
+    }
+    $cacheName = ".$leaf-target"
+    if ($cacheName -eq '.wwo-historical-population-v31-target') { throw 'Cannot isolate into the shared target.' }
+}
+$target = Get-Item -LiteralPath (Join-Path $workspace $cacheName)
 if (!$target.PSIsContainer -or $target.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
     throw "The shared Cargo target must be an existing directory: $($target.FullName)"
 }
@@ -104,7 +115,7 @@ $previousData = $env:WWO_DATA_DIR
 $previousRustFlags = $env:RUSTFLAGS
 $previousEncodedRustFlags = $env:CARGO_ENCODED_RUSTFLAGS
 $buildEnvironment = @{}
-foreach ($name in 'RUSTC_WORKSPACE_WRAPPER', 'WWO_BUILD_SOURCE', 'WWO_BUILD_ALLOCATION', 'WWO_BUILD_SHELL', 'WWO_BUILD_ALLOCATOR', 'WWO_BUILD_RECEIPT') {
+foreach ($name in 'RUSTC_WORKSPACE_WRAPPER', 'WWO_BUILD_SOURCE', 'WWO_BUILD_ALLOCATION', 'WWO_BUILD_SHELL', 'WWO_BUILD_ALLOCATOR', 'WWO_BUILD_RECEIPT', 'WWO_ISOLATED_LOCAL_ROOT') {
     $buildEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 . (Join-Path $PSScriptRoot 'wwo-build-context.ps1')
@@ -166,6 +177,15 @@ try {
     }
 
     Set-WwoBuildContext $hostRoot $target.FullName
+    $env:WWO_ISOLATED_LOCAL_ROOT = $null
+    if ($IsolatedLocal) {
+        # Number local builds within this worktree, without touching the shared sequence.
+        $env:WWO_BUILD_ALLOCATION = 'local'
+        $env:WWO_BUILD_SOURCE += '|local'
+        if (!$LocalRecords) { $LocalRecords = Join-Path $workspace "$leaf-records" }
+        $records = New-Item -ItemType Directory -Force -Path $LocalRecords
+        $env:WWO_ISOLATED_LOCAL_ROOT = $records.FullName
+    }
     $buildReceipt = $env:WWO_BUILD_RECEIPT
     $timer = [Diagnostics.Stopwatch]::StartNew()
     & cargo $Command --locked --manifest-path $manifest @profileArguments @CargoArguments

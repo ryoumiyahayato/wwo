@@ -20,7 +20,8 @@ impl RailConcession {
     pub(super) fn foreign_operation(&self)->bool {self.operation==Operation::Lease}
 }
 pub(super) struct RailOrder {
-    pub(super) host:String, host_agent:String, sovereign:String, foreign_agent:String, investor:String,
+    pub(super) host:String, sovereign:String, investor:String,
+    agents:Option<(String,String)>,
     host_share_bp:u16, term_days:i64, redemption:i64,
 }
 pub(super) fn review(edge:&str,day:i64)->bool {
@@ -34,10 +35,28 @@ impl InitialWorld {
     pub fn authorize_foreign_rail(&mut self,edge:&str,operator:&str,operator_agent:&str,slots:u32,
         host:&str,host_agent:&str,foreign:&str,foreign_agent:&str,carrier_funds:bool,
         host_share_bp:u16, term_days:i64, redemption_centimes:i64)->io::Result<()> {
-        let order=RailOrder{host:host.into(),host_agent:host_agent.into(),sovereign:foreign.into(),
-            foreign_agent:foreign_agent.into(),investor:if carrier_funds{operator}else{foreign}.into(),
+        let order=RailOrder{host:host.into(),sovereign:foreign.into(),
+            agents:Some((host_agent.into(),foreign_agent.into())),investor:if carrier_funds{operator}else{foreign}.into(),
             host_share_bp,term_days,redemption:redemption_centimes};
         self.authorize_works(edge,operator,operator_agent,slots,Some(host_agent),Some(order))
+    }
+
+    /// A private caller must present the named officer. The autonomous review
+    /// also accepts a duly seated council, never an interim caretaker or a
+    /// player-controlled government. Existing payments do not need to re-sign.
+    pub(in crate::formal_bootstrap) fn public_works_authorized(&self, id:&str, agent:Option<&str>) -> bool {
+        use crate::org_core::Principal;
+        let Some(row) = self.org_registry.reporting_row(id) else { return false };
+        if !self.diplomatic_mandate(id) || self.org_registry.office_is_acting(row.id()) { return false; }
+        if let Some(person) = agent {
+            return self.government_signatory(id, person) && self.org_can_borrow_or_transfer_asset(id, person);
+        }
+        if self.player_directs(id) { return false; }
+        match self.org_registry.office_holder(row.id()) {
+            Some(Principal::Person(p)) => self.org_can_borrow_or_transfer_asset(id,&p),
+            Some(Principal::Faction(slot)) => row.factions().get(slot).is_some_and(|f| f.control.get() > 0),
+            _ => false,
+        }
     }
 
     pub(super) fn autonomous_foreign_rail(&self,id:&str,operator:&str)->io::Result<Option<RailOrder>> {
@@ -51,18 +70,16 @@ impl InitialWorld {
         if self.player_directs(host)||self.player_directs(home)||self.player_directs(operator) {
             return Err(invalid("铁路特许须待当事方签约。"));
         }
-        let ha=self.negotiating_officer(host).ok_or_else(||invalid("东道方尚无签约代表。"))?;
-        let fa=self.negotiating_officer(home).ok_or_else(||invalid("投资方尚无签约代表。"))?;
-        Ok(Some(RailOrder{host:host.into(),host_agent:ha.person.into(),sovereign:home.into(),
-            foreign_agent:fa.person.into(),investor:operator.into(),host_share_bp:5000,term_days:3650,redemption:0}))
+        Ok(Some(RailOrder{host:host.into(),sovereign:home.into(),agents:None,
+            investor:operator.into(),host_share_bp:5000,term_days:3650,redemption:0}))
     }
 
     pub(super) fn sign_rail_grant(&self,r:RailOrder,operator:&str,host:&str,other:&str,canal:bool)->io::Result<RailConcession>{
         if canal||r.host!=host||r.sovereign==host||(other!=host && other!=r.sovereign)
             ||!(1..10000).contains(&r.host_share_bp)||!(28..=36500).contains(&r.term_days)
             ||!(0..=MAX_AMOUNT).contains(&r.redemption)
-            ||!self.org_can_borrow_or_transfer_asset(host,&r.host_agent)
-            ||!self.org_can_borrow_or_transfer_asset(&r.sovereign,&r.foreign_agent)
+            ||!self.public_works_authorized(host,r.agents.as_ref().map(|(a,_)|a.as_str()))
+            ||!self.public_works_authorized(&r.sovereign,r.agents.as_ref().map(|(_,a)|a.as_str()))
             ||!self.rail_concession_permitted(host,&r.sovereign) {return Err(invalid("两方尚未核准本段铁路特许条件。"))}
         let account=if r.investor==r.sovereign {
             self.ledger.default_account(&r.sovereign).filter(|a|a.account_id==format!("account:treasury:{}",r.sovereign))

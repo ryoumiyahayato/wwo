@@ -27,6 +27,35 @@ fn declined(error: &io::Error) -> bool {
 }
 
 impl InitialWorld {
+    // Only the internal carrier review may sign for its own legal entity.
+    // There is no proxy person, personal withdrawal or command delegation.
+    pub(in crate::formal_bootstrap) fn carrier_mandate(&self,id:&str,actor:&str)->bool {
+        if actor!=id {return actor!=self.player && self.org_can_borrow_or_transfer_asset(id,actor);}
+        let Some(org)=self.organization(id).filter(|o|o.is_merchant()) else {return false};
+        let Ok(key)=self.market_org_id(id) else {return false};
+        if self.player_directs(id) || self.merchant_operator(org)!=Some(id)
+            || self.org_registry.office_control(&key)==0 || self.org_registry.office_is_acting(&key)
+            || self.market_firm(&key).is_err() {return false;}
+        let Ok(row)=self.org_registry.live(&key) else {return false};
+        match self.org_registry.office_holder(&key) {
+            Some(crate::org_core::Principal::Faction(i))=>row.factions().get(i).is_some_and(|f|f.control.get()>0),
+            Some(crate::org_core::Principal::Organization(parent))=>
+                row.parent()==Some(&parent) && row.can_direct(crate::org_core::SuperiorRight::Finance)
+                && self.org_registry.office_control(&parent)>0 && !self.player_directs(parent.as_str()),
+            _=>false,
+        }
+    }
+
+    // This week's equipment request joins the same day's field invoices.
+    // It has no second stock entitlement, cash grant or execution slot.
+    pub(in crate::formal_bootstrap) fn preposition_due(&self, id:&str, day:i64)->bool {
+        appointment(id,day) && self.armies().get(id).is_some_and(|a|
+            a.strength>0 && !a.ordnance.peacetime && !self.player_directs(&a.government)
+            && self.can_order_army_march(&a.government,id) && self.active_opponent(&a.government).is_some()
+            && self.deployed_district(a).is_some() && self.military_counter_public(a)
+            && a.destination.is_none() && !self.armies.engaged(id))
+    }
+
     pub(super) fn review_autonomous_logistics(&mut self, day: i64) -> io::Result<()> {
         let mut war = BTreeSet::new();
         let army_ids: Vec<_> = self.armies().iter().filter_map(|(id, army)| {
@@ -43,9 +72,6 @@ impl InitialWorld {
         }).collect();
         let mut recruited = BTreeSet::new();
         for (id, owner) in army_ids {
-            if let Err(error) = self.preposition_depot_equipment(&id) {
-                if !declined(&error) { return Err(error); }
-            }
             if recruited.contains(&owner) || self.discretionary_cash(&owner) <= 0 { continue; }
             let Some(need) = self.paid_replacement_need(&id) else { continue; };
             match self.reinforce_army(&owner, &id, need) {
@@ -86,7 +112,7 @@ impl InitialWorld {
             if !org.is_merchant() || self.player_directs(&org.id) { return None; }
             let actor = self.merchant_operator(org)?;
             let account = self.ledger.default_account(org.firm.as_deref()?)?;
-            if account.available <= 0 || !self.org_can_borrow_or_transfer_asset(&org.id, actor) {
+            if account.available <= 0 || !self.carrier_mandate(&org.id, actor) {
                 return None;
             }
             Some((account.account_id, (org.id.as_str(), actor)))
@@ -141,7 +167,7 @@ impl InitialWorld {
             let inputs = [(required, amount), ("steel", amount / 2), ("lumber", amount / 4)];
             let result = if matches!(mode, TransportMode::Rail | TransportMode::InlandWaterway) {
                 self.propose_carrier_works(&edge, &owner, &actor, slots)
-            } else { self.commission_logistics_capacity(&project, &edge, &owner, &actor, slots, &inputs) };
+            } else { self.commission_autonomous_berth(&project, &edge, &owner, &actor, slots, &inputs) };
             match result {
                 Ok(()) => { committed.insert(owner); },
                 Err(error) if declined(&error) || error.kind()==io::ErrorKind::WouldBlock => {},
@@ -155,9 +181,7 @@ impl InitialWorld {
         if self.discretionary_cash(owner) <= 0 || self.fiscal_standing(owner).is_some_and(|s| s.under_pressure) {
             return Ok(());
         }
-        let Some(actor) = self.government_cabinet(owner).and_then(|cabinet|
-            cabinet.members().find(|person| self.serves_government(owner, person) && *person != self.player)
-        ).map(str::to_owned) else { return Ok(()); };
+        if !self.autonomous_mineral_authority(owner) { return Ok(()); }
         let mut candidates: Vec<_> = districts.iter().copied().flat_map(|district|
             self.minerals().district(district.index() as u16).filter_map(move |(good, mine)| {
                 let total = mine.shallow_total_milli();
@@ -185,9 +209,9 @@ impl InitialWorld {
         candidates.sort_unstable();
         for (_, district, good, target) in candidates.into_iter().take(4) {
             let stage = if let Some(capacity) = target {
-                self.invest_mineral_mine_as(owner, &actor, district, good, Some(capacity))
+                self.invest_mineral_mine_as(owner, owner, district, good, Some(capacity))
             } else {
-                self.dispatch_mineral_survey_as(owner, &actor, district, good, MineralSurveyKind::Deep)
+                self.dispatch_mineral_survey_as(owner, owner, district, good, MineralSurveyKind::Deep)
             };
             match stage {
                 Ok(_) => break,
@@ -204,7 +228,7 @@ impl InitialWorld {
         let Some(holder) = self.organization(id).filter(|org| org.is_merchant()) else { return Ok(()); };
         let Some(actor) = self.merchant_operator(holder) else { return Ok(()); };
         let Some(account) = holder.firm.as_deref().and_then(|f| self.ledger.default_account(f)) else { return Ok(()); };
-        if !self.org_can_borrow_or_transfer_asset(id, actor) { return Ok(()); }
+        if !self.carrier_mandate(id, actor) { return Ok(()); }
 
         let recent = self.ledger.operating_result(account.account_id, day - 6);
         let gap = recent.saturating_neg().saturating_sub(i128::from(account.available))
@@ -213,8 +237,8 @@ impl InitialWorld {
         let account_currency = account.denomination;
         let destination = holder.place.as_str();
         let registry_holder = self.market_org_id(id).ok().and_then(|key| self.org_registry.live(&key).ok());
-        let parent = registry_holder.and_then(|org| org.parent());
-        let sponsor = self.enterprises.construction.sponsor(id);
+        let parent = registry_holder.filter(|org| org.can_direct(crate::org_core::SuperiorRight::Finance))
+            .and_then(|org| org.parent());
         // Covered drafts require a genuine existing acceptance; the formal host
         // has no pending merchant-acceptance register to buy from. Never create
         // another company's debt just because a holder needs working cash.
@@ -227,14 +251,15 @@ impl InitialWorld {
             .filter_map(|org| {
                 let payer_actor = self.merchant_operator(org)?;
                 let registry_payer = self.market_org_id(&org.id).ok().and_then(|key| self.org_registry.live(&key).ok());
-                let sibling = parent.is_some_and(|parent| registry_payer.and_then(|row| row.parent()) == Some(parent));
+                let sibling = parent.is_some_and(|parent| registry_payer
+                    .filter(|row| row.can_direct(crate::org_core::SuperiorRight::Finance))
+                    .and_then(|row| row.parent()) == Some(parent));
                 let shared_owner = match (registry_holder.map(|row| row.owner()), registry_payer.map(|row| row.owner())) {
                     (Some(crate::org_core::Owner::Person(a)), Some(crate::org_core::Owner::Person(b))) => a == b,
                     _ => false,
                 };
-                let common_sponsor = sponsor.is_some_and(|s| self.enterprises.construction.sponsor(&org.id) == Some(s));
-                if !(sibling || shared_owner || common_sponsor || payer_actor == actor)
-                    || !self.org_can_borrow_or_transfer_asset(&org.id, payer_actor) { return None; }
+                if !(sibling || shared_owner || payer_actor == actor)
+                    || !self.carrier_mandate(&org.id, payer_actor) { return None; }
                 let cash = self.ledger.default_account(org.firm.as_deref()?)?;
                 if cash.denomination != account_currency { return None; }
                 let profit = self.ledger.operating_result(cash.account_id, day - 6).max(0);
@@ -249,10 +274,14 @@ impl InitialWorld {
             .filter_map(|bank| {
                 let org = self.organization(&bank.organization)?;
                 let bank_key = self.market_org_id(&org.id).ok()?;
-                let executive = self.org_registry.live(&bank_key).ok().and_then(|row| match row.executive()? {
-                    crate::org_core::Leader::Historical { person, .. } => Some(person.as_str()),
-                    _ => None,
-                });
+                let executive = if self.org_registry.office_registered(&bank_key) {
+                    self.org_registry.office_person(&bank_key)
+                } else {
+                    self.org_registry.live(&bank_key).ok().and_then(|row| match row.executive()? {
+                        crate::org_core::Leader::Historical { person, .. } => Some(person.as_str()),
+                        _ => None,
+                    })
+                };
                 let bank_actor = [executive, org.principal(), self.civic_leader(&org.id),
                     self.chamber(&org.id).map(|row| row.founder.as_str())].into_iter().flatten()
                     .find(|person| *person != self.player && self.org_can_borrow_or_transfer_asset(&org.id, person))?;
@@ -266,8 +295,12 @@ impl InitialWorld {
             id: order_id, bank: bank.to_owned(), payer: payer.to_owned(), payee: id.to_owned(),
             principal, fee_bp: 50,
         };
-        let (payer_actor, bank_actor) = (payer_actor.to_owned(), bank_actor.to_owned());
-        match self.submit_merchant_clearing(order, &payer_actor, &bank_actor, None) {
+        // The related-party, currency, earned surplus and bank signature
+        // checks above apply to this one typed transfer, never to player input.
+        if !self.carrier_mandate(payer,payer_actor) || !self.org_can_borrow_or_transfer_asset(bank,bank_actor) {
+            return Ok(());
+        }
+        match self.apply_private_finance_order(order) {
             Ok(()) => Ok(()),
             Err(error) if declined(&error) => Ok(()),
             Err(error) => Err(error),

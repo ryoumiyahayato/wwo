@@ -97,6 +97,9 @@ impl EstateBook {
 
     pub(super) fn vest_shares(&self, row: &mut EnterpriseEquity, at: i64) -> io::Result<()> {
         self.vest_holders(&mut row.shares, at)?;
+        // Legacy equity records replay the original managing subscriber's
+        // title chain. The actual signature is held in the office book.
+        // This field alone cannot install the beneficiary as an officer.
         for _ in 0..self.titles.len() {
             let Some(t) = self.titles.get(&row.manager).filter(|t| t.minute <= at) else { break };
             row.manager = t.recipient.clone();
@@ -169,13 +172,17 @@ impl InitialWorld {
             self.ledger.has_purchase(payer, record) && self.estates.entitled_at(payer, person, at))
     }
 
-    fn first_child(&self, parent: &str, eligible: impl Fn(&str) -> bool) -> Option<&str> {
+    pub(super) fn first_child(&self, parent: &str, eligible: impl Fn(&str) -> bool) -> Option<&str> {
         self.estates.children.get(parent)?.iter()
             .filter(|(id, _)| eligible(id))
             .min_by_key(|(id, sex)| (**sex != CohortSex::Male,
                 self.person(id).map(|p| p.birth_year),
                 self.runtime_people.get(*id).and_then(|p| p.born_day), id.as_str()))
             .map(|(id, _)| id.as_str())
+    }
+
+    pub(super) fn registered_child(&self, parent: &str, child: &str) -> bool {
+        self.estates.children.get(parent).is_some_and(|children| children.contains_key(child))
     }
 
     fn estate_government(&self, person: &str) -> io::Result<String> {
@@ -256,6 +263,7 @@ impl InitialWorld {
         for equity in self.enterprises.equity.values_mut() {
             self.estates.vest_shares(equity, minute)?;
         }
+        self.vest_operating_appointments(person);
         if person==self.player {
             self.report_career_change(person,minute as u64,"estate","遗产交割","本地遗产依有效权属移交，账房已结清可付现款。");
         }
@@ -363,9 +371,15 @@ impl InitialWorld {
         if self.estates.duties_bp.iter().any(|(id,bp)| self.political_organization(id).is_none() || !(1..=9999).contains(bp)){
             return Err(invalid("invalid estate duty statute"));
         }
+        // The quick opening grants one 5% dividend certificate. It can
+        // leave the starter account only at the first character handover.
+        // Later transfers of private property follow the owner's title chain.
         if self.estates.certificate.as_ref().is_some_and(|(original,org,shares)|{
-            self.person(original).is_none() || self.organization(org).is_none() || !(1..=10_000).contains(shares)
-                || self.character_engine.starter_equity_org.is_some()
+            self.will_succession_history().first().is_none_or(|entry| &entry.predecessor != original)
+                || self.organization(org).is_none_or(|o| o.kind != organization_registration::OrganizationKind::Enterprise)
+                || *shares != 500 || self.character_engine.starter_equity_org.is_some()
+                || self.character_engine.starter_equity_share_bps != 0
+                || self.character_engine.starter.is_some_and(|s| s != formal_character::StarterItem::Equity)
         }) || self.estates.certificate_day.is_some_and(|d|self.estates.certificate.is_none() || i64::from(d)>self.clock.current_day()){
             return Err(invalid("invalid inherited opening certificate"));
         }
@@ -448,6 +462,38 @@ mod tests {
     }
 
     #[test]
+    fn opening_dividend_follows_the_estate_without_creating_an_office_or_extra_votes() {
+        use crate::formal_bootstrap::market_party::OrgId;
+        use crate::org_core::Power;
+        let b = WorldBootstrap::load().unwrap();
+        let place = b.opening_sites("german_empire").iter().filter(|s| s.unavailable.is_none())
+            .min_by_key(|s| s.id != "place:berlin").unwrap().id.clone();
+        let mut w = b.create_at_with_quick_opening(&formal_character::QuickOpeningConfig {
+            polity: "german_empire".into(), place, origin_tags: vec![],
+            starter: formal_character::StarterItem::Equity, golden_finger: None, remember_last: false,
+        }).unwrap();
+        let issuer = w.character_engine.starter_equity_org.clone().unwrap();
+        let id = OrgId::new(&issuer).unwrap();
+        let original = w.player.clone();
+        let next = w.will_deputy().unwrap().to_owned();
+        let office = w.org_registry.office_holder(&id);
+        let votes = w.constituency(&id, Power::Capital);
+        w.designate_will_heir(Some(&next)).unwrap();
+        die(&mut w, &original);
+        assert_eq!(w.estate_owner(&original), next);
+        assert_eq!(w.estates.certificate, Some((original.clone(), issuer, 500)));
+        assert_eq!(w.org_registry.office_holder(&id), office);
+        assert_eq!(w.constituency(&id, Power::Capital), votes);
+        w.validate_estates().unwrap();
+        let mut w = resume(&b, &w, "opening-certificate");
+        w.estates.certificate.as_mut().unwrap().0 = next;
+        assert!(w.validate_estates().is_err());
+        w.estates.certificate.as_mut().unwrap().0 = original;
+        w.estates.certificate.as_mut().unwrap().2 = 10_000;
+        assert!(w.validate_estates().is_err());
+    }
+
+    #[test]
     fn estate_elder_son_before_nominee_or_younger_son_and_no_second_payment() {
         let b = WorldBootstrap::load().unwrap();
         let mut w = b.create("german_empire").unwrap();
@@ -484,6 +530,87 @@ mod tests {
         let mut invalid = before;
         invalid["estates"]["titles"][&original]["recipient"] = second.into();
         assert!(b.restore_native(serde_json::from_value(invalid).unwrap()).is_err());
+    }
+
+    #[test]
+    fn inherited_majority_shares_do_not_install_a_minor_or_empower_a_minority() {
+        use crate::formal_bootstrap::market_party::OrgId;
+        use crate::org_core::{Power, Principal};
+        let b = WorldBootstrap::load().unwrap();
+        let mut w = b.create("german_empire").unwrap();
+        let shop = "organization:opening_berlin_merchant";
+        let id = OrgId::new(shop).unwrap();
+        let former = w.player.clone();
+        let founder = w.organization(shop).unwrap().principal().unwrap().to_owned();
+        let offer = w.offer_character_equity(&founder, &former, shop, 100, 6_000).unwrap();
+        for _ in 0..8 {
+            let order = w.start_character_action(&former, CharacterAction::Invest { offer }).unwrap();
+            let minutes = w.character_action(order).unwrap().end_minute - w.clock.snapshot().total_minutes;
+            w.advance_migrated_domains(minutes, &BTreeMap::new()).unwrap();
+            if w.character_action(order).unwrap().outcome == ActionOutcome::Succeeded { break; }
+        }
+        assert!(w.org_can_operate(shop, &former));
+        let heir = "person:estate_minor_shareholder";
+        w.register_birth(heir, "未成年股东".into(), "place:berlin").unwrap();
+        w.register_estate_child(&former, heir, CohortSex::Male).unwrap();
+        die(&mut w, &former);
+        assert_eq!(w.enterprise_equity(shop).unwrap().shares[heir], 6_000);
+        assert!(w.constituency(&id, Power::Capital).contains(&(Principal::Person(heir.into()), 6_000)));
+        assert!(!w.org_can_operate(shop, heir));
+        assert!(!w.org_can_operate(shop, &founder));
+        let mut w = resume(&b, &w, "minor-shareholder");
+        w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        w.advance_offices().unwrap();
+        assert!(w.org_registry.office_is_acting(&id));
+        assert!(w.org_registry.office(&id).unwrap().incumbent.is_none());
+        assert!(!w.org_can_operate(shop, heir));
+        assert!(!w.org_can_operate(shop, &founder));
+        w.validate_offices().unwrap();
+    }
+
+    #[test]
+    fn escheated_business_can_appoint_the_treasury_without_personal_or_parental_rights() {
+        use crate::formal_bootstrap::market_party::OrgId;
+        use crate::org_core::{OfficeCommand, Power, Principal};
+        let b = WorldBootstrap::load().unwrap();
+        let mut w = b.create_sovereign("german_empire").unwrap();
+        let shop = "organization:opening_berlin_merchant";
+        let id = OrgId::new(shop).unwrap();
+        let founder = w.organization(shop).unwrap().principal().unwrap().to_owned();
+        let treasury = OrgId::new("organization:gov_german_empire").unwrap();
+        let institution = Principal::Organization(treasury.clone());
+        let signer = w.org_registry.office_person(&treasury).unwrap().to_owned();
+        assert_eq!(signer, w.player);
+        assert!(!w.office_candidates(&id).contains(&institution));
+        die(&mut w, &founder);
+        assert_eq!(w.estate_owner(&founder), treasury.as_str());
+        assert_eq!(w.constituency(&id, Power::Capital), vec![(institution.clone(), 10_000)]);
+        assert!(w.office_candidates(&id).contains(&institution));
+        let mut w = resume(&b, &w, "institutional-beneficiary");
+        let firm = w.organization(shop).unwrap().firm.clone().unwrap();
+        let vacant = w.org_registry.office(&id).unwrap().clone();
+        assert_eq!(vacant.predecessor, Some(Principal::Person(founder.clone())));
+        assert!(vacant.effective().is_none());
+        w.appoint_merchant_managers().unwrap();
+        assert_eq!(w.work.merchant_manager(&firm), None);
+        assert_eq!(w.org_registry.office(&id), Some(&vacant));
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        assert_eq!(w.org_registry.office_holder(&id), Some(institution.clone()));
+        assert_eq!(w.org_registry.office(&id).unwrap().predecessor, vacant.predecessor);
+        assert_eq!(w.work.merchant_manager(&firm), None);
+        assert!(w.org_registry.live(&id).unwrap().parent().is_none());
+        assert!(!w.org_registry.office_is_acting(&id));
+        assert!(w.org_registry.office_control(&id) > 0);
+        assert!(!w.org_can_operate(shop, &signer));
+        w.issue_office_command(&treasury, OfficeCommand::Resign).unwrap();
+        assert_eq!(w.org_registry.office_control(&id), 0);
+        let w = resume(&b, &w, "institutional-vacancy");
+        assert_eq!(w.constituency(&id, Power::Capital), vec![(institution.clone(), 10_000)]);
+        assert_eq!(w.org_registry.office_holder(&id), Some(institution.clone()));
+        assert!(!w.office_candidates(&id).contains(&institution));
+        assert_eq!(w.org_registry.office_control(&id), 0);
+        assert!(!w.org_can_operate(shop, &signer));
+        w.validate_offices().unwrap();
     }
 
     #[test]
@@ -583,7 +710,7 @@ mod tests {
     fn estate_equity_combines_same_beneficiary_without_creating_extra_shares() {
         let mut book = EstateBook::default();
         book.titles.insert("former".into(), Title { minute: 8, recipient: "beneficiary".into(),
-            public: false, nominated: true, sequence: 0, debt_limit: 0 });
+            public: false, nominated: true, sequence: 0, debt_limit: 0, duty: None });
         let mut e = EnterpriseEquity { manager: "former".into(),
             shares: BTreeMap::from([("former".into(), 6000), ("beneficiary".into(), 4000)]) };
         book.vest_shares(&mut e, 7).unwrap();

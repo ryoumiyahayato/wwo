@@ -2,6 +2,7 @@
 //! the operator's borrowing history remain in the existing registers.
 use super::{invalid, InitialWorld};
 use crate::{
+    formal_bootstrap::allocation::Satisfaction,
     formal_clock::{GameClock, MINUTES_PER_DAY},
     formal_enterprise::IndustrialPlant,
     formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT},
@@ -25,11 +26,26 @@ pub(crate) struct AssetWear {
     operating_days: i64,
     // Freeze the quantity at maturity. A subsequent expansion cannot enlarge old bills.
     overdue_lines: i64,
+    // The next service maturity starts a new review. Until then, retries
+    // may fill the unspent authorization but cannot apply the ratio again.
+    #[serde(default)]
+    repaired_in_cycle:i64,
     loss_bp: i64,
     lost_batch_remainder: i64,
 }
 
 impl AssetWear {
+    pub(in crate::formal_bootstrap) fn service_due(&self,installed:i64,target:Satisfaction)->i64 {
+        let authorized=if self.operating_days+1>=SERVICE_DAYS {
+            target.limit(self.overdue_lines.saturating_add(installed))
+        } else { self.outstanding(target) };
+        authorized.min(installed)
+    }
+
+    pub(in crate::formal_bootstrap) fn outstanding(&self,target:Satisfaction)->i64 {
+        (target.limit(self.overdue_lines.saturating_add(self.repaired_in_cycle))
+            - self.repaired_in_cycle).max(0)
+    }
     pub(crate) fn valid(&self, max_days: i64, peak: i64) -> bool {
         (0..SERVICE_DAYS).contains(&self.operating_days)
             && self.operating_days <= max_days
@@ -37,8 +53,10 @@ impl AssetWear {
             && (0..FULL_BP).contains(&self.lost_batch_remainder)
             && (self.loss_bp > 0 || (self.lost_batch_remainder == 0 && self.overdue_lines == 0))
             && self.loss_bp <= (max_days + 1 - SERVICE_DAYS).max(0) * OVERDUE_WEAR_BP
-            && (0..=((max_days - self.operating_days) / SERVICE_DAYS).saturating_mul(peak))
-                .contains(&self.overdue_lines)
+            && self.repaired_in_cycle>=0 && self.overdue_lines>=0
+            && (self.overdue_lines>0 || self.repaired_in_cycle==0)
+            && self.overdue_lines.checked_add(self.repaired_in_cycle).is_some_and(|n|
+                n<=((max_days - self.operating_days) / SERVICE_DAYS).saturating_mul(peak))
     }
 
     // Whole batches only. Carry fractional downtime so even a single-line
@@ -58,9 +76,10 @@ impl AssetWear {
 
     fn finish_day(&mut self, ran: bool, repaired: i64) {
         self.overdue_lines -= repaired;
+        self.repaired_in_cycle=if self.overdue_lines==0 {0} else {self.repaired_in_cycle+repaired};
         if self.overdue_lines == 0 {
             self.recover();
-        } else if ran && repaired == 0 {
+        } else if ran && (repaired == 0 || self.loss_bp == 0) {
             self.loss_bp = (self.loss_bp + OVERDUE_WEAR_BP).min(MAX_LOSS_BP);
         }
     }
@@ -134,8 +153,68 @@ impl InitialWorld {
                 limits.remove(&firm);
             }
         }
-        result?;
-        self.service_factory_assets(boundary)
+        self.service_allocated_assets(boundary,&result?)
+    }
+
+    pub(in crate::formal_bootstrap) fn due_maintenance_bill(
+        &self, firm:&str, org:&str, center:&str,
+    ) -> i64 {
+        let Some(wear) = self.enterprises.industry_wear.get(firm) else { return 0 };
+        if (wear.overdue_lines==0 && wear.operating_days + 1 < SERVICE_DAYS)
+            || self.org_registry.allocation.stopped(org,"upkeep") { return 0; }
+        let Some(plant) = self.funded_site_base(firm) else { return 0; };
+        let installed = self.finance.private_credit.sites.get(&plant.organization())
+            .map_or(plant.daily_capacity,|s|s.daily_capacity);
+        let lines = wear.service_due(installed,self.org_registry.allocation.target(org,"upkeep"));
+        maintenance_bill(&self.macro_economy,center,lines)
+    }
+
+    // The two invoices compete for the same steel shelf as well as cash.
+    // Do not let the first checkout consume a higher-priority repair kit.
+    pub(in crate::formal_bootstrap) fn apportion_shop_steel(&mut self,
+        org:&str,firm:&str,center:&str,steel:&mut i64,grants:&mut [i64]) {
+        use crate::formal_bootstrap::allocation::Claim;
+        if *steel<=0 || grants[0]<=0 || grants[1]<=0 {return;}
+        let Some(plant)=self.funded_site_base(firm) else {return;};
+        let installed=self.private_credit().sites.get(&plant.organization())
+            .map_or(plant.daily_capacity,|s|s.daily_capacity);
+        let book=&self.org_registry.allocation;
+        let Some(wear)=self.enterprises.industry_wear.get(firm) else {return;};
+        let due=wear.service_due(installed,book.target(org,"upkeep"));
+        let node=&self.macro_economy.local[center];
+        let market=&self.macro_economy.markets()[&node.unit];
+        let stock=|g:&str|(node.goods[g].inventory.min(market.commodities[g].inventory)*1000.).floor() as i64;
+        let per=UPKEEP.iter().find(|(g,_)|*g=="steel").unwrap().1;
+        let available=stock("steel").max(0);
+        if available>=*steel+due*per || available==0 {return;}
+        let mut lines=due;
+        for (good,n) in UPKEEP {
+            if good!="steel" {lines=lines.min(stock(good)/n);}
+        }
+        lines=affordable_repairs(&self.macro_economy,center,lines,grants[1]);
+        if lines==0 {return;}
+        let q=node.goods["steel"];
+        let can_buy=super::government::affordable_lot(grants[0],q.ask_ticks_at(q.price_centimes),*steel);
+        let split=book.split(org,available,&[
+            Claim::new("consumables",*steel).offered(can_buy),
+            Claim::new("upkeep",due*per).offered(lines*per)]);
+        let full_lines=split[1]/per;
+        *steel=(*steel).min(available-full_lines*per);
+        if full_lines<lines {
+            grants[1]=maintenance_bill(&self.macro_economy,center,full_lines);
+            self.macro_economy.request_upkeep(center,vec![("steel",(lines*per-(available-can_buy.min(*steel))).max(0))]);
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn maintenance_principal(&self,plant:&IndustrialPlant)
+        -> Option<(String,String)> {
+        let (org,payer,_)=self.industrial_principal(plant)?;
+        if !self.organization_operating(&org)
+            || self.administrative_state.get(plant.district_id).is_some_and(|s|s.contested)
+            || self.production_method(&plant.firm()).is_some_and(|m|m.retrofit().is_some()) {
+            return None;
+        }
+        Some((org,payer))
     }
 
     // Only completed wear and installed lines justify a provision. Quote
@@ -147,24 +226,33 @@ impl InitialWorld {
             let Some(plant) = self.enterprise_opening.industry.get(firm)
                 .or_else(|| self.enterprises.workshops.get(firm).map(|w| &w.plant))
                 .or_else(|| self.enterprises.construction.plant(firm)) else { continue };
-            let installed = self.finance.private_credit.sites.get(&plant.organization())
-                .map_or(plant.daily_capacity, |s| s.daily_capacity);
-            let lines = wear.overdue_lines.min(7 * installed)
-                + if wear.operating_days + 7 >= SERVICE_DAYS { installed } else { 0 };
+            let id = plant.organization();
+            let site = self.finance.private_credit.sites.get(&id);
+            let installed = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
+            let Some((org,_))=self.maintenance_principal(plant) else {continue};
+            let book=&self.org_registry.allocation;
+            if book.stopped(&org,"upkeep") { continue; }
+            let target=book.target(&org,"upkeep");
+            let idle=book.stopped(&org,"production") || self.enterprises.stopped.contains(firm);
+            let until=SERVICE_DAYS-wear.operating_days;
+            let current=wear.outstanding(target).min((until-1).min(7)*installed);
+            let lines=if idle {
+                wear.outstanding(target).min(7*installed)
+            } else if until<=7 {
+                current+target.limit(wear.overdue_lines-current+installed).min((8-until)*installed)
+            } else {current};
             let Ok(center) = self.credit_center(plant) else { continue };
-            let Some(node) = self.macro_economy.local.get(&center) else { continue };
-            let mut expected = 0;
-            for (good, per_line) in UPKEEP {
-                let cost = crate::formal_household::demand::precise_expense(
-                    (lines * per_line) as u64, node.goods[good].price_ticks() as u64);
-                expected = (expected + cost.min(MAX_AMOUNT as u64) as i64).min(MAX_AMOUNT);
-            }
-            costs.insert(firm.clone(), expected);
+            costs.insert(firm.clone(), maintenance_bill(&self.macro_economy,&center,lines));
         }
         costs
     }
 
+    #[cfg(test)]
     fn service_factory_assets(&mut self, boundary: GameClock) -> io::Result<()> {
+        self.service_allocated_assets(boundary,&BTreeMap::new())
+    }
+
+    fn service_allocated_assets(&mut self, boundary: GameClock, grants:&BTreeMap<String,i64>) -> io::Result<()> {
         let assets = &mut self.enterprises.industry_wear;
         for firm in self.enterprises.industry_daily_batches.keys() {
             if let Some(wear) = assets.get_mut(firm) {
@@ -173,7 +261,8 @@ impl InitialWorld {
                 assets.insert(firm.clone(), AssetWear { operating_days: 1, ..Default::default() });
             }
         }
-        let credit = &self.finance.private_credit;
+        let mut receipts=BTreeMap::<String,(i64,i64)>::new();
+        let mut service=Vec::new();
         for (firm, wear) in assets {
             if wear.operating_days < SERVICE_DAYS && wear.overdue_lines == 0 {
                 if wear.loss_bp > 0 {
@@ -181,7 +270,6 @@ impl InitialWorld {
                 }
                 continue;
             }
-            let ran = self.enterprises.industry_daily_batches.contains_key(firm);
             // Retry outstanding work even during an input shortage or a lost
             // shift, but never draw on a suspended operator or a closed estate.
             if self.enterprises.industry_daily_stops.get(firm).is_some_and(|stop| {
@@ -190,13 +278,15 @@ impl InitialWorld {
                     StopReason::InactiveOperator
                         | StopReason::Retrofit
                         | StopReason::Removed
-                        | StopReason::OperatorStopped
                         | StopReason::CreditSuspension
                         | StopReason::Contested
                 )
             }) {
                 continue;
             }
+            service.push(firm.clone());
+        }
+        for firm in &service {
             let plant = self
                 .enterprise_opening
                 .industry
@@ -204,17 +294,18 @@ impl InitialWorld {
                 .or_else(|| self.enterprises.workshops.get(firm).map(|w| &w.plant))
                 .or_else(|| self.enterprises.construction.plant(firm))
                 .ok_or_else(|| invalid("unregistered plant due for service"))?;
-            let site = credit.sites.get(&plant.organization());
+            let principal=self.maintenance_principal(plant);
+            let ran=self.enterprises.industry_daily_batches.contains_key(firm);
+            let wear=self.enterprises.industry_wear.get_mut(firm).unwrap();
+            let site = self.finance.private_credit.sites.get(&plant.organization());
             let installed = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
             if wear.operating_days == SERVICE_DAYS {
                 wear.operating_days = 0;
+                wear.repaired_in_cycle=0;
                 wear.overdue_lines += installed;
             }
-            let payer = site
-                .and_then(|s| credit.active_operator(&s.operator))
-                .and_then(|id| self.organization_directory.rows.get(id))
-                .and_then(|org| org.firm.as_deref())
-                .unwrap_or(firm);
+            let Some((org,payer))=principal else {wear.finish_day(ran,0); continue};
+            let org=org.as_str();
             let domestic = &self.macro_economy.markets()[&plant.polity].id;
             let center = self
                 .administrative_market_book
@@ -225,20 +316,53 @@ impl InitialWorld {
                 .to_owned();
             // At most one installed fleet per day. Multiple missed periods
             // require multiple paid deliveries before capacity fully recovers.
-            let lines = wear.overdue_lines.min(installed);
+            let book = &mut self.org_registry.allocation;
+            if book.stopped(org,"upkeep") { wear.finish_day(ran,0); continue; }
+            let due = wear.outstanding(book.target(org,"upkeep")).min(installed);
+            let lines=grants.get(firm).map_or(due,|&grant|
+                affordable_repairs(&self.macro_economy,&center,due,grant));
             let paid = purchase_upkeep(
                 &mut self.ledger,
                 &mut self.macro_economy,
                 plant,
-                payer,
+                &payer,
                 &center,
                 lines,
                 boundary.snapshot().total_minutes,
             )?;
-            wear.finish_day(ran, if paid { lines } else { 0 });
+            let done = if paid { lines } else { 0 };
+            wear.finish_day(ran,done);
+            if due>0 {
+                let receipt=receipts.entry(org.to_owned()).or_default();
+                receipt.0=receipt.0.saturating_add(due);
+                receipt.1=receipt.1.saturating_add(done);
+            }
+        }
+        for (org,(due,done)) in receipts {
+            self.org_registry.allocation.observe(&org,"upkeep",boundary.current_day(),due,done,"条生产线");
         }
         Ok(())
     }
+}
+
+fn affordable_repairs(market:&MacroEconomy,center:&str,mut lines:i64,grant:i64)->i64 {
+    let mut low=0;
+    while low<lines {
+        let mid=low+(lines-low+1)/2;
+        if maintenance_bill(market,center,mid)<=grant {low=mid;} else {lines=mid-1;}
+    }
+    low
+}
+
+fn maintenance_bill(market:&MacroEconomy,center:&str,lines:i64) -> i64 {
+    let Some(node) = market.local.get(center) else { return 0 };
+    let mut expected = 0;
+    for (good,per_line) in UPKEEP {
+        let cost = crate::formal_household::demand::precise_expense(
+            (lines*per_line) as u64,node.goods[good].ask_ticks_at(node.goods[good].price_centimes) as u64);
+        expected = (expected + cost.min(MAX_AMOUNT as u64) as i64).min(MAX_AMOUNT);
+    }
+    expected
 }
 
 fn purchase_upkeep(
@@ -270,7 +394,7 @@ fn purchase_upkeep(
     for (good, per_line) in UPKEEP {
         let milli = lines * per_line;
         let stock = node.goods[good];
-        let cost = crate::formal_household::demand::precise_expense(milli as u64, stock.price_ticks() as u64);
+        let cost = crate::formal_household::demand::precise_expense(milli as u64, stock.ask_ticks_at(stock.price_centimes) as u64);
         if cost > room { return Ok(false); }
         room -= cost;
         let short = milli - (stock.inventory * 1000.).floor() as i64;

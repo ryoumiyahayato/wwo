@@ -70,12 +70,16 @@ impl Ruling {
     }
 }
 
+pub(crate) fn uses_assembly(charter: Charter, elected_councils: bool) -> bool {
+    charter.power == Power::Members || charter.succession == Succession::Election
+        || (elected_councils && charter.power == Power::Command
+            && matches!(charter.distribution, Distribution::Budget { .. }))
+}
+
 pub(crate) fn decide(charter: Charter, elected_councils: bool, bill: Bill, people: u64, cash: i64,
     residents: Votes, institutions: Votes, government: &Org) -> Ruling
 {
-    let assembly = charter.power == Power::Members || charter.succession == Succession::Election
-        || (elected_councils && charter.power == Power::Command
-            && matches!(charter.distribution, Distribution::Budget { .. }));
+    let assembly = uses_assembly(charter, elected_councils);
     let mut votes = Votes::default();
     let openness = u128::from(charter.openness.get());
     if let Some(s) = residents.support() { votes.add(if assembly { 45 + openness / 5 } else { 5 + openness / 20 }, s); }

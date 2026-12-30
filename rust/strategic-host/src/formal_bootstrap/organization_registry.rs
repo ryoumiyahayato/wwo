@@ -44,11 +44,23 @@ impl InitialWorld {
 
     pub(super) fn register_civil_org(&mut self, org: &Organization) -> io::Result<()> {
         let row = self.civil_org_row(org)?;
-        if org.id == "organization:chilean_state_railways" && self.org_registry.get(row.id()).is_err() {
-            let parent = OrgId::new("organization:gov_chile_1900")?;
-            return self.org_registry.insert(row, Some((&parent, Percent::new(100)?)));
+        if self.org_registry.get(row.id()).is_ok() {
+            return self.org_registry.register_if_missing(row);
         }
-        self.org_registry.register_if_missing(row)
+        let id = row.id().clone();
+        if org.id == "organization:chilean_state_railways" {
+            let parent = OrgId::new("organization:gov_chile_1900")?;
+            self.org_registry.insert(row, Some((&parent, Percent::new(100)?)))?;
+        } else {
+            self.org_registry.register_if_missing(row)?;
+        }
+        // The new directory entry is not published yet. Use the actual
+        // workshop or chapter being registered, never a surrogate member.
+        if self.org_registry.councils.day.is_some() {
+            let input = self.organization_social_input(Some(org), None);
+            self.org_registry.load_faction_traits(&id, input)?;
+        }
+        Ok(())
     }
 
     fn civil_org_row(&self, org: &Organization) -> io::Result<Org> {
@@ -112,64 +124,67 @@ impl InitialWorld {
     /// The constituency's read-only social profile, never a production bonus.
     pub fn org_behavior_modifiers(&self, id: &OrgId) -> Option<EthosBridgeInput> {
         self.org_registry.live(id).ok()?;
-        let place = self.organization(id.as_str()).map(|org| org.place.as_str())
-            .or_else(|| self.armies.units.values().find(|army| &army.organization == id)
-                .map(|army| army.recruiting_place.as_str()));
-        let profile = place.and_then(|site| self.residence_unit_at(site))
-            .and_then(|pool| self.population.ethos().profile(pool));
-        Some(profile.map_or_else(EthosBridgeInput::default, |profile|
-            EthosBridgeInput::from_profile(profile, Percent::default())))
+        let pool = self.armies.units.get(id.as_str()).map(|a| a.pool.as_str());
+        Some(self.organization_social_input(self.organization(id.as_str()), pool))
+    }
+
+    fn organization_social_input(&self, org: Option<&Organization>, recruits: Option<&str>) -> EthosBridgeInput {
+        // A factory's registered district need not be a residential place.
+        // Use the actual labour catchment before considering its address.
+        let plant = org.and_then(|o| o.firm.as_deref()).and_then(|f| {
+            self.enterprises.lines.get(f).map(|l| &l.plant).or_else(|| self.enterprise_opening.industry.get(f))
+        });
+        let profile = recruits.or_else(|| plant.map(|p| p.labor_pool.as_str()))
+            .and_then(|pool| self.population.ethos().profile(pool))
+            .or_else(|| self.population.ethos().profile(self.residence_unit_at(&org?.place)?));
+        profile.map_or_else(EthosBridgeInput::default, |profile|
+            EthosBridgeInput::from_profile(profile, Percent::default()))
     }
 }
 
 impl InitialWorld {
-    /// Start a persistent organizational motion on behalf of the actor's own
-    /// registered faction. A political vote or an asset purchase is still a
-    /// separate formal transaction under its respective domain.
+    /// Compatibility for the old menu. It may introduce one explicit article
+    /// through a real faction. It cannot create a seat, rewrite two articles,
+    /// or bypass the sovereign's constitutional procedure.
     pub fn propose_charter_reform(
         &mut self, organization: &str, person: &str, slot: usize, goal: crate::org_core::ReformGoal,
     ) -> io::Result<()> {
-        self.ensure_no_incomplete_day()?;
+        use super::council::Measure;
+        use crate::org_core::ReformGoal::*;
         let id = OrgId::new(organization)?;
-        self.org_registry.check_reform_proposal(&id, slot, goal, self.clock.current_day())?;
-        if !self.authorize_charter_faction(&id, person, slot)? {
-            return Err(invalid("charter motion requires a living faction representative"));
+        if person != self.player || !self.represents_faction(&id, slot, person) {
+            return Err(invalid("章程议案需要本派授权"));
         }
-        self.org_registry.propose_reform(&id, slot, goal, self.clock.current_day())
+        let row = self.org_registry.live(&id)?;
+        let clause = row.charter();
+        let item = match goal {
+            ConstitutionalGovernment | ExecutiveConcentration =>
+                return Err(invalid("政府宪制须逐条提交修宪议案")),
+            ShareholderGovernance if clause.power == Power::Capital =>
+                Measure::Succession(Succession::Election),
+            ShareholderGovernance if clause.succession == Succession::Election =>
+                Measure::Franchise(Power::Capital),
+            PublicBudget if self.public_proprietor(row) && clause.power == Power::Command =>
+                Measure::Distribution(Distribution::Budget { law: None }),
+            PublicBudget if self.public_proprietor(row) && matches!(clause.distribution, Distribution::Budget { .. }) =>
+                Measure::Franchise(Power::Command),
+            PrivateCapital if !self.public_proprietor(row) && clause.power == Power::Capital =>
+                Measure::Distribution(Distribution::Dividends),
+            PrivateCapital if !self.public_proprietor(row) && clause.distribution == Distribution::Dividends =>
+                Measure::Franchise(Power::Capital),
+            _ => return Err(invalid("本项涉及多个条款或不符合产权条件，请逐条提案")),
+        };
+        self.propose_organization_measure(&id, slot, item).map(|_| ())
     }
 
+    /// Only pending disputes imported from earlier saves have legacy pledges.
     pub fn pledge_charter_reform(&mut self, organization: &str, person: &str, slot: usize, supports: bool) -> io::Result<()> {
         self.ensure_no_incomplete_day()?;
         let id = OrgId::new(organization)?;
-        self.org_registry.check_reform_pledge(&id, slot, supports)?;
-        if !self.authorize_charter_faction(&id, person, slot)? {
-            return Err(invalid("charter endorsement requires a living faction representative"));
+        if person != self.player || !self.represents_faction(&id, slot, person) {
+            return Err(invalid("现有章程争议需要有效派系授权"));
         }
         self.org_registry.pledge_reform(&id, slot, supports)
-    }
-
-    fn authorize_charter_faction(&mut self, id: &OrgId, person: &str, slot: usize) -> io::Result<bool> {
-        use crate::org_core::Actor;
-        use super::organization_registration::OrganizationRole;
-        if self.population.unit_for_person(person).is_none() || self.political_successor(id.as_str()).is_some() {
-            return Ok(false);
-        }
-        let actor = if self.player == person { Actor::Player(person) } else { Actor::Person(person) };
-        if self.org_registry.represented_reform_faction(id, actor, slot)? { return Ok(true); }
-        let row = self.org_registry.live(id)?;
-        if slot >= row.factions().len() || row.leader(slot).is_some() { return Ok(false); }
-        let ruling = row.ruling_faction() == slot;
-        let qualified = if row.kind().is_government() {
-            self.serves_government(id.as_str(), person)
-                && (!ruling || self.government_cabinet(id.as_str())
-                    .and_then(|cabinet| cabinet.leader.as_deref()) == Some(person))
-        } else {
-            self.organization_members(id.as_str()).into_iter().any(|member| member.person == person
-                && (!ruling || matches!(member.role, OrganizationRole::Owner | OrganizationRole::Manager
-                    | OrganizationRole::Coordinator | OrganizationRole::Officeholder)))
-        };
-        if !qualified { return Ok(false); }
-        self.org_registry.seat_reform_member(id, person, slot)
     }
 
     pub(in crate::formal_bootstrap) fn sync_ratified_organization_charter(

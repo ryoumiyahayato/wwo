@@ -248,6 +248,10 @@ pub struct BankruptcyCase {
     /// None is a legacy record awaiting reconstruction; an empty map means unnamed owners.
     #[serde(default)]
     pub equity_snapshot: Option<BTreeMap<String, u16>>,
+    /// Frozen at filing. Preserve minor-unit subscriptions exactly even when
+    /// an investor's fraction would round to less than one basis point.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub par_subscriptions: Option<(u64, BTreeMap<String, i64>)>,
     #[serde(default)]
     pub equity_returned: i64,
     #[serde(default)]

@@ -26,6 +26,8 @@ pub mod retrofit_loan;
 pub mod personal_market;
 #[path = "formal_finance/auction.rs"]
 pub mod auction;
+#[path = "formal_finance/armories.rs"]
+pub(super) mod armories;
 #[path = "formal_finance/bankruptcy.rs"]
 mod bankruptcy;
 #[path = "formal_finance/institution_clearing.rs"]
@@ -171,9 +173,14 @@ struct ClosedPeace {
 pub(super) struct Finance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     currency: Option<banknotes::Book>,
-    // Physical balances rebuilt from paid government lots, like the debt index below.
+    // Net fiscal assets include older unlocated balances. Only verified
+    // warehouse stock may satisfy a military request.
     #[serde(skip)]
     pub(super) government_stores_milli: BTreeMap<String, BTreeMap<String, i64>>,
+    // None is a save predating issue records. Only its itemized bills can
+    // establish locations. An empty current book is still serialized.
+    #[serde(default)]
+    pub(super) treasury_armories: Option<armories::Armories>,
     #[serde(default)]
     pub(crate) private_credit: private_credit::PrivateCredit,
     #[serde(default)]
@@ -185,6 +192,8 @@ pub(super) struct Finance {
     imperial_closes: BTreeMap<String, BTreeMap<String, ImperialClose>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works: BTreeMap<String, corridor_works::CorridorWork>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    displaced_works: Vec<corridor_works::DisplacedWork>,
     #[serde(default, skip_serializing_if = "super::minerals::development::Development::is_empty")]
     pub(super) resource_works: super::minerals::development::Development,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -265,11 +274,13 @@ impl Default for Finance {
         Self {
             currency: None,
             government_stores_milli: BTreeMap::new(),
+            treasury_armories: Some(BTreeMap::new()),
             private_credit: Default::default(),
             auctions: Default::default(),
             weekly_shortages: None,
             imperial_closes: BTreeMap::new(),
             works: BTreeMap::new(),
+            displaced_works: Vec::new(),
             resource_works: Default::default(),
             customs_pledges: BTreeMap::new(),
             rates: BTreeMap::new(),
@@ -607,7 +618,7 @@ fn remember_closed_peace(closed: &mut BTreeMap<u64, ClosedPeace>, reference: Str
 
 impl Finance {
     pub(super) fn legacy_default() -> Self {
-        Self { peace_terms: None, domestic_tax: None, ..Self::default() }
+        Self { peace_terms: None, domestic_tax: None, treasury_armories: None, ..Self::default() }
     }
 
     pub(super) fn finalize_reserve_history(&mut self, ledger: &Ledger) -> io::Result<()> {
@@ -616,6 +627,7 @@ impl Finance {
     }
 
     pub(super) fn close_debts(&mut self, ledger: &Ledger, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        self.retain_corridor_receipts(ledger, live);
         for (reference, _, id, _, _, minute, _) in ledger.debt_receipts() {
             if minute >= cutoff || ledger.disputed(id) || live.ids.contains(id) {
                 live.references.insert(reference.to_owned());
@@ -676,19 +688,36 @@ impl InitialWorld {
         // A dominion keeps its own budget. Directly administered territories can remit
         // only this review's collected levy after retaining local services and one tax cycle.
         if child.status == super::organization_registration::GovernmentStatus::Dominion { return Ok(()); }
+        let link = self.fiscal_affiliation(child, parent);
         let parent = parent.organization.clone();
         let market = &self.macro_economy.markets()[unit].id;
         let payer = format!("account:treasury:{subject}");
         let levy_id = format!("levy:{unit}:{payer}:{day}");
         let levy = self.ledger.posted_amount(&levy_id, &Ledger::market_account_id(market), &payer, "market_levy", unit)
             .unwrap_or(0);
-        let parent_room = MAX_AMOUNT - self.ledger.default_account(&parent).map_or(0, |a| a.cash);
-        let remit = self.discretionary_cash(subject).saturating_sub(levy).max(0).min(levy).min(parent_room);
-        if remit > 0 {
-            let receiver = self.ledger.treasury_account(&parent)?;
-            self.ledger.transfer(&format!("imperial-levy:{unit}:{subject}:{day}"), &payer, &receiver, remit,
-                self.clock.snapshot().total_minutes, "imperial_remittance", unit)?;
-        }
+        let receiver = format!("account:treasury:{parent}");
+        let payment = format!("imperial-levy:{unit}:{subject}:{day}");
+        // Close even a detached territory's funded assessment. Reattaching
+        // later that day cannot reach an already settled local tax cycle.
+        let remit = if let Some(paid) = self.ledger.posted_amount(&payment, &payer, &receiver,
+            "imperial_remittance", unit) {
+            if paid > levy { return Err(invalid("remittance exceeds the collected levy")); }
+            paid
+        } else {
+            let amount = link.map_or(0, |a| {
+                let available = self.ledger.default_account(subject)
+                    .filter(|account| account.account_id == payer).map_or(0, |account| account.available);
+                let free = self.discretionary_cash(subject).min(available).saturating_sub(levy);
+                a.remittable(free.max(0).min(levy))
+                    .min(self.ledger.room_for_receipt(&receiver).unwrap_or(MAX_AMOUNT))
+            });
+            if amount > 0 {
+                let receiver = self.ledger.treasury_account(&parent)?;
+                self.ledger.transfer(&payment, &payer, &receiver, amount,
+                    self.clock.snapshot().total_minutes, "imperial_remittance", unit)?;
+            }
+            amount
+        };
         self.finance.imperial_closes.entry(unit.to_owned()).or_default()
             .insert(subject.to_owned(), ImperialClose {day, remitted: remit, locally_retained: Some(levy - remit)});
         Ok(())
@@ -700,17 +729,33 @@ impl InitialWorld {
             && c.locally_retained.is_some_and(|retained| c.remitted > retained.saturating_mul(2)))
     }
 
-    pub fn tax_rates(&self, government: &str) -> Option<TaxRates> {
+    pub fn statutory_rates(&self, government: &str) -> Option<TaxRates> {
         (self.diplomatic_actor(government) || self.fiscal_subject(government).is_some())
-            .then(|| {
-                let mut rates=self.finance.rates.get(government).copied().unwrap_or_default();
-                if self.crisis_import_holiday(government) {rates.import_bp=0;}
-                rates
-            })
+            .then(|| self.finance.rates.get(government).copied().unwrap_or_default())
     }
 
-    /// Concluded government policy command, like apply_diplomatic_order.
-    pub fn set_tax_rates(&mut self, government: &str, rates: TaxRates) -> io::Result<()> {
+    pub fn tax_rates(&self, government: &str) -> Option<TaxRates> {
+        let mut rates = self.statutory_rates(government)?;
+        if self.crisis_import_holiday(government) { rates.import_bp = 0; }
+        Some(rates)
+    }
+
+    /// Change just the authorised source, preserving the other levy and any
+    /// temporary exemptions recorded on the separate emergency calendar.
+    pub(in crate::formal_bootstrap) fn enact_rate(&mut self, government: &str, axis: super::council::Levy,
+        before: u16, after: u16) -> io::Result<()> {
+        let mut rates = self.statutory_rates(government).ok_or_else(|| invalid("没有有效财政辖区"))?;
+        if !self.diplomatic_actor(government) || axis.rate(rates) != before || after > 10_000 || before == after {
+            return Err(invalid("税则已变更或税率无效"));
+        }
+        axis.write(&mut rates, after);
+        self.finance.rates.insert(government.into(), rates);
+        Ok(())
+    }
+
+    /// Existing finance fixtures set their starting assessment before play.
+    #[cfg(test)]
+    pub(crate) fn set_tax_rates(&mut self, government: &str, rates: TaxRates) -> io::Result<()> {
         if !self.diplomatic_actor(government) || !rates.valid() {
             return Err(invalid("invalid government or tax rates"));
         }
@@ -978,9 +1023,9 @@ impl InitialWorld {
         }
         self.restore_domestic_tax(&mut book)?;
         self.validate_factory_insurance()?;
-        self.validate_corridor_works(&book.works)?;
+        self.validate_corridor_works(&book)?;
         self.validate_resource_development(&book.resource_works)?;
-        book.government_stores_milli = self.restore_government_stores()?;
+        self.restore_government_stores(&mut book)?;
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
             return Err(invalid("invalid weekly industrial credit observation"));
         }
@@ -1154,6 +1199,7 @@ impl InitialWorld {
         self.validate_customs_pledges(&book)?;
         book.peace_terms = Some(peace);
         self.finance = book;
+        self.close_legacy_displaced_works()?;
         self.restore_clearing_index()?;
         self.restore_banknotes()?;
         self.restore_private_credit_resolution()
@@ -1580,16 +1626,18 @@ impl InitialWorld {
         }
         if held != duty { return Err(invalid("missing or inconsistent import duty hold")); }
         if duty == 0 { return Ok(0); }
+        let receipts = dues.iter().filter(|(g, _)| payer != format!("account:treasury:{g}"))
+            .map(|(_, amount)| *amount).sum::<i64>();
         self.macro_economy.markets().get(unit)
-            .and_then(|m| m.tariff_revenue_centimes.checked_add(duty))
+            .and_then(|m| m.tariff_revenue_centimes.checked_add(receipts))
             .ok_or_else(|| invalid("tariff total overflow or unknown fiscal market"))?;
         // The complete invoice was frozen, so no treasury is paid a partial
         // share and no centime can be charged to a sibling budget or reserve.
         let paid = self.finance.trade_ledger(&mut self.ledger)?.settle_import_duty(id, payer, unit, &dues, now)?;
-        assert_eq!(paid, dues);
+        assert!(paid.iter().eq(dues.iter().filter(|(g, _)| payer != format!("account:treasury:{g}"))));
         for (government, cents) in &paid { self.earmark_customs_income(government, *cents)?; }
-        self.macro_economy.credit_import_duty_revenue(unit, duty);
-        Ok(duty)
+        self.macro_economy.credit_import_duty_revenue(unit, receipts);
+        Ok(receipts)
     }
 
     pub(super) fn assess_arrivals(&mut self, first: usize) -> io::Result<()> {

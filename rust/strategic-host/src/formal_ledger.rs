@@ -46,6 +46,9 @@ fn payment_batch_limit(id: &str, account_count: usize) -> usize {
     // The market's close has one debit source and one leg per distinct
     // treasury or military fund; its maximum is derived from actual accounts.
     else if id.starts_with("domestic-levy-close:") { account_count.saturating_sub(1) }
+    // One aggregate leg per receiving wallet, including individual workers.
+    else if ["producer-payout:","retail-income:","factory-own:","factory-premium:"]
+        .iter().any(|prefix| id.starts_with(*prefix)) { account_count.max(512) }
     else { 512 }
 }
 
@@ -493,6 +496,17 @@ impl Ledger {
         self.receipts_for_account(self.default_account(owner).map(|balance| balance.account_id))
     }
 
+    pub(crate) fn account_receipts<'a>(&'a self, balance: &Balance<'a>) -> impl Iterator<Item = PersonalReceipt<'a>> {
+        self.receipts_for_account(Some(balance.account_id))
+    }
+
+    pub(crate) fn account_holds<'a>(&'a self, balance: &Balance<'a>) -> impl Iterator<Item = (&'a str, i64)> {
+        let id = balance.account_id;
+        self.regional.iter().flat_map(|r| r.reservations.iter())
+            .filter(move |(_, row)| row.account_id == id)
+            .map(|(key, row)| (key.as_str(), row.amount))
+    }
+
     fn receipts_for_account<'a>(&'a self, account: Option<&'a str>) -> impl Iterator<Item = PersonalReceipt<'a>> {
         let indices = account.map_or(&[][..], |id| self.accounts[id].receipts.as_slice());
         indices.iter().rev().map(move |&index| {
@@ -634,6 +648,10 @@ impl Ledger {
             .map(|r| (&*r.id, self.accounts[&*r.from].owner.as_str(), self.accounts[&*r.to].owner.as_str(), r.amount))
     }
 
+    pub(crate) fn registered_account_owner(&self, account: &str) -> Option<&str> {
+        Some(&self.accounts.get(account)?.owner)
+    }
+
     pub(crate) fn payment_party(&self, id: &str, sender: bool) -> Option<&str> {
         let account: &str = if let Some(index) = self.transaction_indexes.get(id) {
             let r = &self.transactions[*index];
@@ -642,7 +660,7 @@ impl Ledger {
             let (payer, firm, _, _) = self.partnership(id)?;
             if sender { payer } else { firm }
         };
-        Some(&self.accounts.get(account)?.owner)
+        self.registered_account_owner(account)
     }
 
     pub(crate) fn has_purchase(&self, owner: &str, record: &str) -> bool {
@@ -1139,6 +1157,12 @@ impl Ledger {
     }
     pub(crate) fn corridor_payroll_reserved(&self, id:&str, account:&str, amount:i64)->bool {
         self.regional.as_ref().and_then(|r|r.reservations.get(id)).map_or(amount==0,|h|h.account_id==account && h.amount==amount)
+    }
+
+    pub(crate) fn corridor_shift_ids(&self, serial:u64) -> impl Iterator<Item=&str> {
+        let prefix = format!("corridor-shift:{serial}:");
+        self.transaction_indexes.range(prefix.clone()..)
+            .take_while(move |(id,_)| id.starts_with(&prefix)).map(|(id,_)| id.as_str())
     }
 
     pub(crate) fn public_transport_operating_cash(&self, hold: &str) -> i64 {

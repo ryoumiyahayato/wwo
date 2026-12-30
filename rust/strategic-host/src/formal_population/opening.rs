@@ -241,6 +241,8 @@ pub(crate) struct HistoricalOpening {
 
 pub(super) struct Partition {
     pub(super) parent: String,
+    /// Only the actual census instrument can authorize a joint register.
+    pub(super) member_region_ids: Vec<String>,
     pub(super) name: String,
     pub(super) statistical_parent: Option<String>,
     exact_place: Option<String>,
@@ -328,6 +330,8 @@ struct Unit {
     context: EstimateContext,
     #[serde(default)]
     place_ids: Vec<String>,
+    #[serde(default)]
+    member_region_ids: Vec<String>,
     #[serde(default)]
     coextensive_place: bool,
     #[serde(default)]
@@ -444,6 +448,7 @@ impl HistoricalOpening {
                 }
                 opening.partitions.insert(id, Partition {
                     parent, name: leaf.name, statistical_parent: leaf.statistical_parent,
+                    member_region_ids: leaf.member_region_ids,
                     exact_place, urban_municipality: leaf.urban_municipality || leaf.coextensive_place,
                 });
             }

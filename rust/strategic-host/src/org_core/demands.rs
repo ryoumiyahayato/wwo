@@ -213,21 +213,16 @@ impl Organizations {
         for a in alignments {
             match (a.side(), &outcome) {
                 (Side::Detached, _) => {
-                    self.row(a.child).owner = Owner::Independent;
-                    // A military command outside the hierarchy can no longer
-                    // call the former sovereign's treasury for its own debt.
-                    if self.get(a.child)?.kind == Kind::MilitaryUnit {
-                        self.change_treasury(a.child, None);
+                    if self.row(a.child).kind == Kind::MilitaryUnit {
+                        self.end_affiliation(a.child, AffiliationAction::Secede);
+                    } else {
+                        self.detach_affiliation(a.child);
                     }
                 }
                 (Side::Challenger, Outcome::CivilWar { breakaway }) => {
-                    if let Owner::Parent { org, .. } = &mut self.row(a.child).owner {
-                        *org = breakaway.clone();
-                    }
-                    let gov = self.get(breakaway)?.treasury.clone();
-                    if !self.get(a.child)?.kind.government() {
-                        self.change_treasury(a.child, gov.as_ref());
-                    }
+                    let child = self.row(a.child);
+                    child.affiliation.as_mut().unwrap().parent = breakaway.clone();
+                    if child.kind == Kind::MilitaryUnit { child.treasury = Some(breakaway.clone()); }
                 }
                 _ => {}
             }
@@ -243,7 +238,15 @@ impl Organizations {
                     winner: Side::Challenger
                 }
             ) {
-                row.ruling = slot;
+                let old = std::mem::replace(&mut row.ruling, slot);
+                if let Some(office) = self.offices.0.get_mut(id) {
+                    let former = Some(Principal::Faction(old));
+                    if office.incumbent == former {
+                        office.install(Principal::Faction(slot), self.charter_reform_day.max(office.since_day));
+                    } else if office.acting == former {
+                        office.acting = Some(Principal::Faction(slot));
+                    }
+                }
             }
         }
         self.record_reform_showdown(id, slot, &outcome);
@@ -262,7 +265,7 @@ impl Organizations {
         self.validate_reform_snapshot()?;
         for (key, row) in &self.rows {
             if row.status == Status::Closed && row.id().as_str() == key && !key.is_empty()
-                && row.owner == Owner::Independent && row.factions.is_empty()
+                && row.owner == Owner::Independent && row.parent().is_none() && row.factions.is_empty()
                 && row.demands.iter().all(Option::is_none) && row.seats.is_none() {
                 continue;
             }
@@ -281,16 +284,18 @@ impl Organizations {
             }
             row.charter.validate(row.kind)?;
             match (&row.kind, &row.owner) {
-                (Kind::CentralGovernment, Owner::Independent) if row.treasury.as_ref() == Some(row.id()) => (),
-                (Kind::MilitaryUnit, Owner::Parent{org,control}) if control.0 <= 100
-                    && self.live(org)?.kind == Kind::CentralGovernment && row.treasury.as_ref() == Some(org) => (),
-                (Kind::MilitaryUnit, Owner::Independent) if row.treasury.is_none() => (),
+                (Kind::CentralGovernment, Owner::Independent)
+                    if row.parent().is_none() && row.treasury.as_ref() == Some(row.id()) => (),
+                (Kind::MilitaryUnit, Owner::Independent)
+                    if row.parent() == row.treasury.as_ref() && row.parent().is_none_or(|id|
+                        self.live(id).is_ok_and(|p| p.kind == Kind::CentralGovernment)) => (),
                 (Kind::CentralGovernment | Kind::MilitaryUnit, _) =>
                     return Err(invalid("invalid restored military parent")),
-                (Kind::ProvincialGovernment, Owner::Parent { org, control }) if control.0 <= 100
-                    && self.live(org)?.kind == Kind::CentralGovernment && row.treasury.as_ref() == Some(row.id()) => (),
+                (Kind::ProvincialGovernment, Owner::Independent) if row.parent().is_none_or(|id|
+                    self.live(id).is_ok_and(|p| p.kind == Kind::CentralGovernment))
+                    && row.treasury.as_ref() == Some(row.id()) => (),
                 (Kind::ProvincialGovernment, _) => return Err(invalid("invalid restored province parent")),
-                (_, Owner::Parent { control, .. }) if control.0 <= 100 => (),
+                (_, Owner::Organization(id)) if id != row.id() && self.live(id).is_ok() => (),
                 (_, Owner::Person(person)) if person.starts_with("person:") && person.len() > "person:".len() => (),
                 (_, Owner::Independent) => (),
                 _ => return Err(invalid("invalid restored organization owner")),

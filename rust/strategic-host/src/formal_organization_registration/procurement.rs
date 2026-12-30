@@ -1,5 +1,5 @@
-//! Local, immediate delivery to a funded activity. There is no pending order,
-//! second cash balance or reusable stock after the lot has been issued.
+//! A direct purchase is issued at settlement. Preprinted paper is delivered
+//! to its designated office or activity and drawn down from that stock only.
 use super::{
     funds::{fund_account, reference},
     lifecycle::{network_key, CivicState},
@@ -43,7 +43,7 @@ pub enum OrganizationGoodsUse {
     Relief { member: String },
 }
 
-/// One receipt and its full issue at the same minute. Relief records the named
+/// One receipt and its full delivery at the same minute. Relief records the named
 /// member receiving the goods, without issuing cash or a second personal lot.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -53,6 +53,8 @@ pub struct OrganizationProcurement {
     pub usage: OrganizationGoodsUse,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     settled_amount: Option<i64>,
+    #[serde(default)]
+    pub(in crate::formal_bootstrap) printed:bool,
 }
 
 impl OrganizationProcurement {
@@ -64,6 +66,7 @@ impl OrganizationProcurement {
             OrganizationGoodsUse::Activity => "activity".into(),
             OrganizationGoodsUse::Relief { member } => format!("relief:{member}"),
         };
+        let purpose=if self.printed {format!("preprint:{purpose}")} else {purpose};
         format!(
             "organization_goods:{order}:{}:{}:{}:{}:{}:{}:{purpose}",
             q.place, q.stock_center, q.commodity, q.quantity_milli, q.unit_centimes, q.unit_price_ticks
@@ -74,7 +77,7 @@ impl OrganizationProcurement {
 impl InitialWorld {
     /// Resolve the registered seat, never the ordering character's current market.
     /// A retired chapter keeps its registration for historical receipts.
-    fn procurement_location(&self, id: &str) -> io::Result<(&str, &str, String)> {
+    pub(in crate::formal_bootstrap) fn procurement_location(&self, id: &str) -> io::Result<(&str, &str, String)> {
         let (unit, place) = if let Some(org) = self.organization(id).filter(|o| o.kind.accepts_members()) {
             (org.unit.as_str(), org.place.as_str())
         } else if let Some(registration) =
@@ -121,6 +124,17 @@ impl InitialWorld {
         milli: i64,
     ) -> io::Result<(&str, OrganizationPurchaseQuote, RetailQuote)> {
         self.fund_id(id)?;
+        self.seat_offer(id,good,milli)
+    }
+
+    // A member can see the local invoice before subscribing to a new fund.
+    // Settlement itself still requires the fund and calls organization_offer.
+    pub(super) fn paper_invoice(&self,id:&str,n:i64)->Option<i64> {
+        self.seat_offer(id,"paper",n).ok().map(|(_,q,_)|q.amount_centimes)
+    }
+
+    fn seat_offer(&self,id:&str,good:&str,milli:i64)
+        ->io::Result<(&str, OrganizationPurchaseQuote, RetailQuote)> {
         if !(1..=MAX_AMOUNT).contains(&milli) || !self.macro_economy.purchasable(good) {
             return Err(invalid("invalid organization commodity or quantity"));
         }
@@ -185,12 +199,15 @@ impl InitialWorld {
             let [actor] = approvers else {
                 return Err(invalid("expected one fund coordinator"));
             };
-            // Ownerless industrial founders sign in their own name, just as
-            // they do on chamber entry. A withdrawn founder loses this right.
-            let industrial_founder = self.chamber(id).is_some_and(|c| {
-                c.founder == *actor && c.members().any(|m| m == *actor) && self.enterprise_consent(actor, actor)
-            });
-            if !industrial_founder {
+            // An institution signs in its own name only while it is both a
+            // chamber member and the current holder of that mandate.
+            let body = crate::formal_bootstrap::market_party::OrgId::new(id)?;
+            let industrial_delegate = self.chamber(id).is_some_and(|c|
+                c.members().any(|m| m == *actor) && self.enterprise_consent(actor, actor)
+                    && self.org_registry.office_control(&body) > 0
+                    && matches!(self.org_registry.office_holder(&body),
+                        Some(crate::org_core::Principal::Organization(firm)) if firm.as_str() == *actor));
+            if !industrial_delegate {
                 self.require_coordinator(id, actor)?;
             }
         }
@@ -214,12 +231,57 @@ impl InitialWorld {
         quote: OrganizationPurchaseQuote,
         usage: OrganizationGoodsUse,
     ) -> io::Result<&OrganizationProcurement> {
+        self.authorize_procurement(quote.organization.as_str(), approvers, &usage)?;
+        let org=quote.organization.as_str();
+        if let Some(key)=match usage {
+            OrganizationGoodsUse::Office=>Some("office"),
+            OrganizationGoodsUse::Activity=>Some("activity"),
+            _=>None,
+        } {
+            let book=&self.org_registry.allocation;
+            if book.stopped(org,key) {return Err(invalid("此项支出已停办。"));}
+            if quote.commodity=="paper" {
+                let day = self.clock.current_day();
+                let (limit,issued,_)=self.association_paper_need(org,key,day);
+                if quote.quantity_milli>limit.saturating_sub(issued) {return Err(invalid("超过本期剩余印刷额度。"));}
+                // A signed stationery order uses the same packs as an
+                // automatic issue. Carry the unused paper to the next issue.
+                let id = org.to_owned();
+                self.issue_organization_goods(order, quote, usage, true)?;
+                self.post_printed_issue(&id, key, day);
+                return Ok(&self.organization_members.procurements[order]);
+            }
+        }
+        self.issue_organization_goods(order, quote, usage,false)
+    }
+
+    /// The ordinary association allowance is restricted to paper issued
+    /// against its member roll. It cannot sign cash transfers or member relief.
+    pub(in crate::formal_bootstrap) fn settle_allocated_goods(&mut self, quote: OrganizationPurchaseQuote,
+        usage: OrganizationGoodsUse) -> io::Result<()> {
+        let id = quote.organization.as_str();
+        if self.civic_state(id).is_some_and(|s| s != CivicState::Active)
+            || quote.commodity != "paper"
+            || !matches!(usage, OrganizationGoodsUse::Office | OrganizationGoodsUse::Activity) {
+            return Err(invalid("invalid association operating expense"));
+        }
+        let mut n = self.organization_members.procurements.len();
+        let order = loop {
+            let key = format!("association_{}_{}", self.clock.current_day(), n);
+            if self.fund_order(&key).is_ok_and(|id| !self.ledger.has_payment_batch(&id)
+                && self.ledger.payment(&id).is_none()) { break key; }
+            n = n.checked_add(1).ok_or_else(|| invalid("association order sequence exhausted"))?;
+        };
+        self.issue_organization_goods(&order,quote,usage,true).map(|_| ())
+    }
+
+    fn issue_organization_goods(&mut self, order:&str, quote:OrganizationPurchaseQuote,
+        usage:OrganizationGoodsUse,printed:bool) -> io::Result<&OrganizationProcurement> {
         let key = self.fund_order(order)?;
         if self.ledger.has_payment_batch(&key) || self.ledger.payment(&key).is_some() {
             return Err(invalid("organization order already settled"));
         }
         let id = quote.organization.as_str();
-        self.authorize_procurement(id, approvers, &usage)?;
         let (unit, current, offer) = self.organization_offer(id, &quote.commodity, quote.quantity_milli)?;
         if quote != current {
             return Err(invalid("organization purchase quote changed"));
@@ -229,7 +291,7 @@ impl InitialWorld {
         }
         let unit = unit.to_owned();
         let minute = self.clock.snapshot().total_minutes;
-        let receipt = OrganizationProcurement { minute, quote, usage, settled_amount: None };
+        let receipt = OrganizationProcurement { minute, quote, usage, settled_amount: None, printed };
         let reference = receipt.payment_reference(order);
         // Ledger::transfer accepts an identical replay. A second stock withdrawal must never follow it.
         if self.ledger.payment(&format!("purchase:{reference}")).is_some() {
@@ -242,6 +304,10 @@ impl InitialWorld {
         Ok(self.organization_members.procurements.entry(order.into()).or_insert(receipt))
     }
 
+    pub(in crate::formal_bootstrap) fn paper_receipts(&self) -> impl Iterator<Item=&OrganizationProcurement> {
+        self.organization_members.procurements.values().filter(|r| r.quote.commodity == "paper")
+    }
+
     pub fn organization_procurements<'a>(
         &'a self,
         organization: &'a str,
@@ -249,6 +315,13 @@ impl InitialWorld {
         self.organization_members.procurements.iter().filter_map(move |(order, receipt)| {
             (receipt.quote.organization.as_str() == organization).then_some((order.as_str(), receipt))
         })
+    }
+
+    pub(in crate::formal_bootstrap) fn preprinted_issues(&self)
+        ->impl Iterator<Item=(&str,&'static str,i64)>+'_ {
+        self.organization_members.procurements.values().filter(|r|r.printed).map(|r|
+            (r.quote.organization.as_str(),if r.usage==OrganizationGoodsUse::Office {"office"} else {"activity"},
+                r.quote.quantity_milli))
     }
 
     pub(in crate::formal_bootstrap) fn close_procurements(&mut self, cutoff: i64) {
@@ -281,6 +354,8 @@ impl InitialWorld {
             let purpose = receipt.payment_reference(order);
             let payment = format!("purchase:{purpose}");
             if !has_local_markets
+                || receipt.printed && (q.commodity!="paper" || !matches!(receipt.usage,
+                    OrganizationGoodsUse::Office|OrganizationGoodsUse::Activity))
                 || self.ledger.has_payment_batch(&key)
                 || self.ledger.payment(&key).is_some()
                 || self.organization_fund(q.organization.as_str()).is_none()

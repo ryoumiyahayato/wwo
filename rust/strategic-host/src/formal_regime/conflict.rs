@@ -248,10 +248,17 @@ impl InitialWorld {
             if self.territorial_events().iter().any(|event| event.order.id == transfer.id) {
                 return Err(invalid("political challenge territory ID already used"));
             }
+            let founded = &order.rival.as_ref().unwrap().id;
+            let key = super::super::market_party::OrgId::new(founded)?;
+            if self.org_registry.get(&key).is_ok() {
+                return Err(invalid("competing government organization already exists"));
+            }
+            let clauses = self.regime_government(&order.incumbent).unwrap().clauses();
             // #313 validates every district and the retained territory before it commits.
             self.apply_territorial_order(transfer)?;
+            self.sync_ratified_organization_charter(founded, clauses)?;
             let ministers = result.participants.iter().filter(|id| **id != order.leader).cloned().collect();
-            self.install_competing_cabinet(&order.incumbent, &order.rival.as_ref().unwrap().id, &order.leader, ministers);
+            self.install_competing_cabinet(&order.incumbent, founded, &order.leader, ministers);
             self.remember_player_office();
         }
         let outcome = result.outcome;
@@ -285,6 +292,9 @@ impl InitialWorld {
             Some(GovernmentRivalry::CivilWar) => return Ok(()),
             Some(GovernmentRivalry::Standoff) => (),
             _ => return Err(invalid("rival governments are not in a standoff")),
+        }
+        if !self.government_signatory(issuer, actor) {
+            return Err(invalid("当前人物没有政府宣战签署权"));
         }
         self.apply_diplomatic_order(DiplomaticOrder {
             id: self.next_diplomatic_order_id(), issuer: issuer.clone(), counterparty: counterparty.clone(),

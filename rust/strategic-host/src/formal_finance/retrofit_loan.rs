@@ -452,19 +452,13 @@ impl InitialWorld {
         let candidates = credit.banks().filter_map(|bank| {
             let id = &bank.organization;
             if bank.status != BankStatus::Operating
-                || self.player_directs(id)
                 || self.crisis_bank_restricted(id)
             {
                 return None;
             }
             bank.check_reserve(&self.ledger).ok()?;
             let balance = bank.balance(&self.ledger)?;
-            let used: i64 = credit
-                .loans()
-                .filter(|l| !l.closed && l.order.lender == *id && l.order.borrower == org)
-                .map(|l| l.remaining_principal)
-                .sum();
-            let limit = (bank.single_borrower_limit() - used)
+            let limit = self.bank_approval_room(id,&org,LoanPurpose::Expansion)
                 .min(bank.cash_for_new_risk(balance.available))
                 .min(balance.cash - bank.reserve_commitment());
             let unit = self.organization(id)?.unit.clone();
@@ -532,6 +526,10 @@ impl InitialWorld {
         // dividend holds must be read again after each batch payment.
         let several_orders = groups.len() > 1;
         let mut senior_wages = None;
+        // The daily close services these orders before working credit.
+        // Preserve the guarantor's own scheduled claims, including any
+        // installment still awaiting its turn in this same collection.
+        let mut senior_dues = None;
         for (order, mut loans) in groups {
             let batch = format!("retrofit-service:{order}:{day}");
             if loans.iter().all(|l| l.remaining_principal() == 0)
@@ -551,11 +549,34 @@ impl InitialWorld {
             } else {
                 self.wages.unpaid_for(payer)
             };
-            let cash = if unpaid > 0 {
-                0
-            } else {
-                (balance.available - self.ledger.dividend_guard(payer, &loan.firm)).max(0)
-            };
+            let guard = self.ledger.dividend_guard(payer, &loan.firm);
+            let cash = if unpaid > 0 { 0 } else { (balance.available - guard).max(0) };
+            let due = loans.iter().map(|l| {
+                let (p, i) = l.due(day);
+                i128::from(p) + i128::from(i)
+            }).sum::<i128>();
+            let borrower = loan.borrower.clone();
+            let subsidy = if unpaid == 0 && due > i128::from(cash) {
+                self.guaranteed_enterprise(&borrower).and_then(|child| {
+                    let parent = child.parent()?.as_str();
+                    let reserve = senior_dues.get_or_insert_with(|| {
+                        let mut totals = self.factory_invoice_dues(day);
+                        for (id, amount) in self.private_credit().debts_due(day) {
+                            *totals.entry(id).or_default() += amount;
+                        }
+                        totals
+                    });
+                    let own = self.private_credit().retrofit_loans().filter(|l|
+                        l.borrower == parent && l.default_day.is_none() && l.estate_day.is_none())
+                        .map(|l| {
+                            let (p, i) = l.due(day);
+                            i128::from(p) + i128::from(i)
+                        }).sum::<i128>();
+                    self.retrofit_guarantee(child, payer, due, guard,
+                        reserve.get(parent).copied().unwrap_or(0) + own)
+                })
+            } else { None };
+            let cash = cash + subsidy.as_ref().map_or(0, |g| g.amount);
             let mut flows = Vec::new();
             let paid = settle(&mut loans, day, cash);
             for (loan, &(principal, interest)) in loans.iter().zip(&paid) {
@@ -585,12 +606,16 @@ impl InitialWorld {
                 );
             }
             let legs: Vec<_> = flows.iter().map(|f| f.leg()).collect();
-            self.finance.trade_ledger(&mut self.ledger)?.batch_payment(
-                &batch,
-                &legs,
-                minute,
-                &BTreeMap::new(),
-            )?;
+            let ledger = self.finance.trade_ledger(&mut self.ledger)?;
+            if let Some(grant) = subsidy {
+                let id = format!("affiliation:guarantee:retrofit:{day}:{order}");
+                ledger.guaranteed_retrofit_payment(PaymentLeg {
+                    id: &id, from: &grant.from, to: &grant.to, amount: grant.amount,
+                    kind: "production_subsidy", reference: &borrower,
+                }, &batch, &legs, minute)?;
+            } else {
+                ledger.batch_payment(&batch, &legs, minute, &BTreeMap::new())?;
+            }
             let credit = &mut self.finance.private_credit;
             for (loan, (_, interest)) in loans.into_iter().zip(paid) {
                 if loan.default_day.is_some() {
@@ -657,7 +682,7 @@ impl InitialWorld {
                 self.retrofit_machinery_invoice(order, &first.firm, first.issued_day)
             });
             if !self.retrofit_contract_principal_valid(&loans, machinery_purchase) {
-                return Err(bad());
+                return Err(invalid(format!("改造贷款 {order} 的本金、设备发票或抵押限额不符")));
             }
             for &loan in &loans {
                 let key = &loan.kit;
@@ -697,7 +722,7 @@ impl InitialWorld {
                     || issue.reference != *key
                     || issue.minute != loan.issued_day * MINUTES_PER_DAY
                 {
-                    return Err(bad());
+                    return Err(invalid(format!("改造贷款 {key} 的合同、货批或第 {} 日放款凭证不符", loan.issued_day)));
                 }
             }
             let mut replay: Vec<_> = loans
@@ -744,7 +769,7 @@ impl InitialWorld {
                             || f.reference != *key
                             || f.minute != day * MINUTES_PER_DAY
                         {
-                            return Err(bad());
+                            return Err(invalid(format!("改造贷款收款凭证 {id} 的日期、账户或合同引用不符")));
                         }
                         *count += 1;
                         Ok(f.amount)
@@ -757,8 +782,9 @@ impl InitialWorld {
                         .ok_or_else(bad)?;
                     actual.push((principal, interest));
                 }
-                if settle(&mut replay, day, total) != actual {
-                    return Err(bad());
+                let expected = settle(&mut replay, day, total);
+                if expected != actual {
+                    return Err(invalid(format!("改造贷款 {order} 第 {day} 日本息分摊应为 {expected:?}，实收 {actual:?}")));
                 }
             }
             for ((loan, mut replay), mut count) in loans.into_iter().zip(replay).zip(counts) {
@@ -812,16 +838,18 @@ impl InitialWorld {
                         count += 1;
                     }
                 }
-                if replay != *loan
-                    || count
-                        != credit
-                            .flows
-                            .values()
-                            .filter(|f| f.funded_loan_ref() == Some(key.as_str()))
-                            .count()
-                    || loan.default_day.is_some() && !self.ledger.has_default(&loan.issue_id())
-                {
-                    return Err(bad());
+                if replay != *loan {
+                    return Err(invalid(format!("改造贷款 {key} 截至第 {last} 日重放本息及逾期、违约日 {:?}，存档 {:?}",
+                        (replay.paid_principal, replay.paid_interest, replay.first_overdue_day, replay.default_day),
+                        (loan.paid_principal, loan.paid_interest, loan.first_overdue_day, loan.default_day))));
+                }
+                let recorded = credit.flows.values()
+                    .filter(|f| f.funded_loan_ref() == Some(key.as_str())).count();
+                if count != recorded {
+                    return Err(invalid(format!("改造贷款 {key} 重放 {count} 笔，登记 {recorded} 笔")));
+                }
+                if loan.default_day.is_some() && !self.ledger.has_default(&loan.issue_id()) {
+                    return Err(invalid(format!("改造贷款 {key} 缺少违约标记")));
                 }
             }
         }

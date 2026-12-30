@@ -105,12 +105,21 @@ impl Distribution {
         Self { firm: plant.firm(), account: plant.account(), center: center.into(), reserve }
     }
 
+    #[cfg(test)]
     pub(super) fn settle(&self, ledger: &mut Ledger, minute: i64) -> io::Result<()> {
+        self.settle_under(ledger, minute, crate::org_core::Distribution::Dividends, 0)
+    }
+
+    pub(super) fn settle_under(&self, ledger: &mut Ledger, minute: i64,
+        rule: crate::org_core::Distribution, arrears: i64) -> io::Result<()> {
+        use crate::org_core::Distribution as Rule;
         let day = minute / MINUTES_PER_DAY;
-        if !review_due(day) || minute % MINUTES_PER_DAY != 0 { return Ok(()); }
+        if !review_due(day) || minute % MINUTES_PER_DAY != 0
+            || matches!(rule, Rule::Budget { .. }) { return Ok(()); }
         let Some(cash) = ledger.default_account(&self.firm).filter(|b| b.account_id == self.account)
             else { return Ok(()) };
-        let free = cash.available - self.reserve - ledger.dividend_guard(&self.account, &self.firm);
+        let free = cash.available.saturating_sub(self.reserve).saturating_sub(arrears.max(0))
+            .saturating_sub(ledger.dividend_guard(&self.account, &self.firm).max(0));
         if free <= 0 { return Ok(()); }
         let week = ledger.operating_result(&self.account, day - WEEK + 1);
         let previous = ledger.operating_result(&self.account, day - 2 * WEEK + 1) - week;
@@ -129,7 +138,11 @@ impl Distribution {
         } else { 0 };
         let cap = liquid.min(regular + backlog);
         if cap > 0 {
-            ledger.pay_private_income(&self.account, &self.center, &self.firm, minute, cap as i64, "dividend")?;
+            if rule == Rule::ProfitSharing {
+                ledger.pay_worker_surplus(&self.account, &self.center, &self.firm, minute, cap as i64)?;
+            } else {
+                ledger.pay_private_income(&self.account, &self.center, &self.firm, minute, cap as i64, "dividend")?;
+            }
         }
         Ok(())
     }
@@ -150,6 +163,17 @@ mod tests {
         ledger.transfer("past", &from, &plan.account, 600, MINUTES_PER_DAY, "goods", "mill").unwrap();
         ledger.reserve("materials", &plan.account, 400).unwrap();
         let mark = 28 * MINUTES_PER_DAY;
+        let mut coop = Ledger::restore(&ledger.snapshot(), true).unwrap();
+        use crate::org_core::Distribution as Rule;
+        plan.settle_under(&mut coop, mark, Rule::Budget { law: None }, 0).unwrap();
+        assert_eq!(coop.default_account(&plan.firm).unwrap().available, 600);
+        plan.settle_under(&mut coop, mark, Rule::ProfitSharing, 60).unwrap();
+        assert_eq!(coop.default_account("cohort:producers:town:0").unwrap().cash, 140);
+        assert!(coop.default_account("cohort:producers:town:3").is_none());
+        let mut next = Ledger::restore(&coop.snapshot(), true).unwrap();
+        plan.settle_under(&mut next, mark, Rule::Dividends, 0).unwrap();
+        assert_eq!(next.snapshot(), coop.snapshot());
+        assert_eq!(next.cash_conservation(), (1200,1200));
         plan.settle(&mut ledger, mark).unwrap();
         assert_eq!(ledger.default_account("cohort:producers:town:3").unwrap().cash,200);
         assert_eq!(ledger.default_account(&plan.firm).unwrap().available,400);

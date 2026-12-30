@@ -367,6 +367,15 @@ fn paint<C: Canvas>(c: &mut C, [x, y, w, h]: Rect) -> Option<Paint<'_, C>> {
     ] })
 }
 
+/// The organization's ledger supplies its own labels and receipt. Keep the same
+/// pan geometry and effective counterweight as the full diplomatic instrument.
+pub fn draw_instrument<C: Canvas>(b: &Balance, c: &mut C, [x,y,w,h]: Rect, threshold: f64) {
+    let s = (w / 560.).min(h / 280.);
+    if !s.is_finite() || s <= 0. { return; }
+    let mut p = Paint { c, origin: [x + w * 0.5 - s * PIVOT[0], y + h * 0.5 - s * 265.], s };
+    instrument(&mut p, b, threshold, None);
+}
+
 pub fn draw<C: Canvas>(b: &Balance, c: &mut C, rect: Rect, labels: &Labels<'_>) {
     let Some(mut p) = paint(c, rect) else { return; };
     let quiet = [191, 180, 152, 255];

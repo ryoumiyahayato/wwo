@@ -93,9 +93,15 @@ impl GovernanceClauses {
         }
     }
 
+    // The organization seat records the executive. Under parliamentary
+    // confidence or a committee the sovereign's family has no claim on it.
+    pub(crate) fn hereditary_executive(self) -> bool {
+        self.head == HeadOfState::Hereditary && self.central == CentralDecision::Monarch
+    }
+
     pub fn permits_transfer(self, path: PowerTransfer) -> bool {
         match path {
-            PowerTransfer::RoyalAppointment => self.central == CentralDecision::Monarch && self.head == HeadOfState::Hereditary,
+            PowerTransfer::RoyalAppointment => self.hereditary_executive(),
             PowerTransfer::NoConfidence => self.central == CentralDecision::ParliamentaryMajority && self.head != HeadOfState::PeriodicallyElected,
             PowerTransfer::Election => self.head == HeadOfState::PeriodicallyElected,
             PowerTransfer::CommitteeSelection => self.head == HeadOfState::CommitteeNominee || self.central == CentralDecision::VanguardParty,

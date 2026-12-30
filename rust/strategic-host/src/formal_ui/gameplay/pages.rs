@@ -232,12 +232,13 @@ impl Display<'_> {
         }
         list.heading(say("本区组织（查看头目与共振）", "Local groups · leaders and resonance"));
         let mut org_ids = Vec::new();
-        if let Some(g) = gov {
+        if let Some(g) = gov.filter(|g| world.organization_directory_access(g) > 0) {
             org_ids.push(g.to_owned());
         }
         for org in world.organizations() {
             if world.character_location_at(&org.place).admin_id == Some(id)
                 && !org_ids.iter().any(|existing| existing == &org.id)
+                && world.organization_directory_access(&org.id) > 0
             {
                 org_ids.push(org.id.clone());
             }
@@ -253,11 +254,13 @@ impl Display<'_> {
             for (idx, org_id) in org_ids.iter().enumerate() {
                 let label = world.organization_display_name(org_id, self.skin.english());
                 let active = self.hud.desk.selected_region_org.as_deref() == Some(org_id.as_str());
-                let prefix = if active { "当前头目 · " } else { "接触头目 · " };
+                let prefix = if active { "当前组织 · " } else { "查看组织 · " };
                 list.button(format!("{prefix}{label}"), Control::ContactOrg(idx));
             }
         }
-        if let Some(selected_org) = self.hud.desk.selected_region_org.as_deref() {
+        if let Some(selected_org) = self.hud.desk.selected_region_org.as_deref()
+            .filter(|id| org_ids.iter().any(|org| org.as_str() == *id)) {
+            list.button("组织议事与资源", Control::VisitOrganization);
             if let Some(fulcrum) = world.evaluate_organization_fulcrum(selected_org) {
                 let engine = world.character_engine();
                 list.heading(format!(
@@ -303,7 +306,9 @@ impl Display<'_> {
                     let partners = fulcrum
                         .brokered_with
                         .iter()
-                        .map(|o| world.organization_display_name(o, self.skin.english()))
+                        .map(|o| if world.organization_directory_access(o) > 0 {
+                            world.organization_display_name(o, self.skin.english())
+                        } else { say("未公开组织", "Undisclosed organisation").to_owned() })
                         .collect::<Vec<_>>()
                         .join("、");
                     list.note(format!("已撮合合作：{partners}"));
@@ -430,23 +435,9 @@ impl Display<'_> {
         }
         list.heading("城市地块");
         let mut n = 0;
-        for (kind, p) in world
-            .construction_records()
-            .filter(|r| r.phase().holds_parcel())
-            .map(|r| ("工业", &r.project.parcel))
-            .chain(
-                world
-                    .military_reserve_uses()
-                    .filter(|(_, r)| r.released.is_none())
-                    .map(|(_, r)| ("军事", &r.parcel)),
-            )
-        {
-            if world.parcel_district(p) != Some(id) {
-                continue;
-            }
+        for (kind, p, place) in world.readable_district_parcels(id) {
             n += 1;
-            let place = format!("place:{}", p.city_id.trim_start_matches("place:"));
-            let name = world.place_name(&place);
+            let name = place.map_or("地点待核", |id| world.place_display_name(id, en));
             list.text(format!(
                 "{name} · {kind} ({}, {}) · {}",
                 p.parcel_id[0],
@@ -459,7 +450,7 @@ impl Display<'_> {
             ));
         }
         if n == 0 {
-            list.note("本区无已登记占用的工业或军事地块");
+            list.note("本区暂无可查阅的工业或军事地块登记");
         }
         let mut damaged = BTreeSet::new();
         for event in world
@@ -576,7 +567,7 @@ impl Display<'_> {
 
     pub(super) fn diplomacy(&self, list: &mut List, map: &World, w: &InitialWorld) {
         let desk = &self.hud.desk;
-        let issuer = owner(w);
+        let issuer = diplomatic_issuer(w);
         let relation = |score: i16| if score == 0 { "0".to_owned() } else { format!("{score:+}") };
         let Some(i) = desk.partner else {
             list.entries.push(Entry::DiplomaticRow(
@@ -638,7 +629,11 @@ impl Display<'_> {
         if pair.treaties.is_empty() {
             list.note(self.skin.choose("双方暂无另行生效的持续条约", "No separate ongoing treaties"));
         }
-        if w.appointed_government()!=Some(issuer.as_str()) { list.note("外交决定须由本国任职人物办理"); return; }
+        if !w.player_commands_government(&issuer) {
+            list.note(self.skin.choose("外交决定须由有实控的政府首长或代理人签署",
+                "Diplomatic orders require a serving head of government or authorized deputy with effective control."));
+            return;
+        }
         if desk.select_cession {
             list.heading("选择本国实控的割让政区");
             for r in &map.admin {

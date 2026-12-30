@@ -39,7 +39,8 @@ impl Ledger {
         }
         if self.has_settled_import_duty(id) || self.retired_order(&format!("{ARRIVAL}{id}"))
             || !self.accounts.get(payer).is_some_and(|a| a.denomination == CURRENCY
-                && (a.role == MARKET_ROLE || a.firm_role())) {
+                && (a.role == MARKET_ROLE || a.firm_role()
+                    || id.starts_with("formal_shipment:") && a.role == "public_treasury")) {
             return Err(invalid("invalid importer or settled duty"));
         }
         self.reserve_checked(&format!("{HOLD}{id}"), payer, amount)
@@ -79,7 +80,8 @@ impl Ledger {
         }
         if amount == 0 { return Ok(Vec::new()); }
         if !self.accounts.get(payer).is_some_and(|a| a.denomination == CURRENCY
-            && (a.role == MARKET_ROLE || a.firm_role())) {
+            && (a.role == MARKET_ROLE || a.firm_role()
+                || id.starts_with("formal_shipment:") && a.role == "public_treasury")) {
             return Err(invalid("invalid importer account"));
         }
         let mut created = Vec::new();
@@ -93,15 +95,22 @@ impl Ledger {
             }).collect::<io::Result<Vec<_>>>()?;
             let batch = format!("{ARRIVAL}{id}");
             let ids = (0..dues.len()).map(|i| format!("{batch}:{i}")).collect::<Vec<_>>();
-            let legs = ids.iter().zip(treasuries.iter()).zip(dues).map(|((id, to), (_, amount))|
-                PaymentLeg { id, from: payer, to, amount: *amount, kind: "import_duty", reference: unit }
+            let legs = ids.iter().zip(treasuries.iter()).zip(dues).filter_map(|((id, to), (_, amount))|
+                (to != payer).then_some(PaymentLeg { id, from: payer, to, amount: *amount, kind: "import_duty", reference: unit })
             ).collect::<Vec<_>>();
+            // A treasury's own assessment is released, never posted as income.
+            // The empty batch records finality even when there is no other payee.
+            if legs.is_empty() {
+                self.commit_batch(&batch, &[], minute, &BTreeMap::new())?;
+                self.release_checked(&format!("{HOLD}{id}"), amount).expect("verified matching import hold");
+                return Ok(());
+            }
             self.commit_batch(&batch, &legs, minute, &BTreeMap::from([(format!("{HOLD}{id}").as_str(), amount)]))
         })();
         if result.is_err() {
             for key in created { self.remove_account(&key); }
         }
-        result.map(|()| dues.to_vec())
+        result.map(|()| dues.iter().filter(|(g, _)| payer != format!("account:treasury:{g}")).cloned().collect())
     }
 }
 

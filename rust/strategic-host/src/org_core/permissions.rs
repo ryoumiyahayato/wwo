@@ -23,6 +23,11 @@ pub enum OrgAction {
     WithdrawToPersonal,
     AppointOrDismissExecutive,
     ManageChildBudgetOrSale,
+    ManageChildBudget,
+    DisposeChildProperty,
+    CommandChild,
+    InterveneInChild,
+    AmendChildCharter,
     FactionActivity,
 }
 
@@ -61,10 +66,6 @@ fn is_personal_owner(actor: Actor<'_>, owner: &Owner) -> bool {
     )
 }
 
-fn is_executive(actor: Actor<'_>, org: &Org) -> bool {
-    occupies_seat(actor, org.executive()) || is_personal_owner(actor, org.owner())
-}
-
 fn is_opposition_leader(actor: Actor<'_>, org: &Org) -> bool {
     org.factions()
         .iter()
@@ -77,8 +78,11 @@ fn is_opposition_leader(actor: Actor<'_>, org: &Org) -> bool {
 /// a personal wallet. Equity, parliamentary/budgeted, and public entities must
 /// keep corporate and personal cash strictly separated.
 pub fn allows_direct_personal_withdrawal(org: &Org) -> bool {
-    if matches!(org.owner(), Owner::Person(_)) {
+    if matches!(org.owner(), Owner::Person(_)) && org.parent().is_none() {
         return true;
+    }
+    if org.parent().is_some() || org.treasury().is_some() || !matches!(org.owner(), Owner::Independent) {
+        return false;
     }
     let charter = org.charter();
     match (charter.power, charter.succession, charter.distribution) {
@@ -93,17 +97,25 @@ pub fn allows_direct_personal_withdrawal(org: &Org) -> bool {
 }
 
 impl Organizations {
+    fn is_executive(&self, actor: Actor<'_>, org: &Org) -> bool {
+        if self.office_registered(org.id()) {
+            return matches!(actor, Actor::Player(person) | Actor::Person(person)
+                if self.office_held_by(org.id(), person) && self.office_control(org.id()) > 0);
+        }
+        occupies_seat(actor, org.executive())
+    }
+
     fn is_direct_parent_executive(&self, actor: Actor<'_>, org: &Org) -> bool {
         org.parent()
             .and_then(|parent| self.live(parent).ok())
-            .is_some_and(|parent| is_executive(actor, parent))
+            .is_some_and(|parent| parent.status() == Status::Active && self.is_executive(actor, parent))
     }
 
     fn is_higher_ancestor_executive(&self, actor: Actor<'_>, org: &Org) -> bool {
         let mut parent = org.parent().and_then(|id| self.live(id).ok());
         let mut steps = 0u8;
         while let Some(current) = parent {
-            if steps > 0 && is_executive(actor, current) {
+            if steps > 0 && self.is_executive(actor, current) {
                 return true;
             }
             steps = steps.saturating_add(1);
@@ -133,10 +145,11 @@ impl Organizations {
             Status::Reorganizing { .. } | Status::Listed { .. }
         ) || org.paralyzed.is_some();
         let delegated = matches!(actor, Actor::Mandate(m) if !m.person.is_empty()
-            && m.organization == org_id && matches!(action,
+            && m.organization == org_id && (!self.office_registered(org_id) || self.office_control(org_id) > 0)
+            && matches!(action,
                 OrgAction::Operate | OrgAction::ManageStandingRoute | OrgAction::BorrowOrTransferAsset));
         // The scoped mandate cannot confer a succession, withdrawal or parent right.
-        let exec = is_executive(actor, org) || delegated;
+        let exec = self.is_executive(actor, org) || delegated;
         let opposition = is_opposition_leader(actor, org);
         let direct_parent_exec = self.is_direct_parent_executive(actor, org);
         let higher_ancestor_exec = self.is_higher_ancestor_executive(actor, org);
@@ -149,62 +162,37 @@ impl Organizations {
                     Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
                 }
             }
-            OrgAction::AppointOrDismissExecutive => match org.owner() {
-                Owner::Person(_) => {
-                    if is_personal_owner(actor, org.owner()) {
-                        Ok(PermissionDecision::Allowed)
-                    } else {
-                        Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
-                    }
+            OrgAction::AppointOrDismissExecutive => {
+                if org.charter().succession != Succession::Appointment {
+                    Ok(PermissionDecision::Denied(PermissionDeny::SuccessionForbidsManualDismissal))
+                } else if is_personal_owner(actor, org.owner())
+                    || org.parent().is_none() && matches!(org.owner(), Owner::Independent)
+                        && org.charter().power == Power::Command && exec
+                    || direct_parent_exec && org.can_direct(SuperiorRight::Personnel) {
+                    Ok(PermissionDecision::Allowed)
+                } else if direct_parent_exec && org.affiliation().is_some_and(|a|
+                    a.terms.grants(SuperiorRight::Personnel) && a.control.get() > 0) {
+                    Ok(PermissionDecision::TriggersShowdown)
+                } else if higher_ancestor_exec {
+                    Ok(PermissionDecision::Denied(PermissionDeny::CrossLayerMicroManagementForbidden))
+                } else {
+                    Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
                 }
-                Owner::Parent { control, .. } => {
-                    let charter = org.charter();
-                    if charter.succession == Succession::Election
-                        || charter.power == Power::Capital
-                        || charter.succession != Succession::Appointment
-                    {
-                        return Ok(PermissionDecision::Denied(
-                            PermissionDeny::SuccessionForbidsManualDismissal,
-                        ));
-                    }
-                    if direct_parent_exec {
-                        if control.get() < 50 {
-                            Ok(PermissionDecision::TriggersShowdown)
-                        } else {
-                            Ok(PermissionDecision::Allowed)
-                        }
-                    } else if higher_ancestor_exec {
-                        Ok(PermissionDecision::Denied(
-                            PermissionDeny::CrossLayerMicroManagementForbidden,
-                        ))
-                    } else if opposition {
-                        Ok(PermissionDecision::Denied(
-                            PermissionDeny::OppositionCannotOperate,
-                        ))
-                    } else {
-                        Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
-                    }
-                }
-                Owner::Independent => {
-                    let charter = org.charter();
-                    if charter.succession == Succession::Election || charter.power == Power::Capital
-                    {
-                        Ok(PermissionDecision::Denied(
-                            PermissionDeny::SuccessionForbidsManualDismissal,
-                        ))
-                    } else if exec {
-                        Ok(PermissionDecision::Allowed)
-                    } else if opposition {
-                        Ok(PermissionDecision::Denied(
-                            PermissionDeny::OppositionCannotOperate,
-                        ))
-                    } else {
-                        Ok(PermissionDecision::Denied(PermissionDeny::NotAuthorized))
-                    }
-                }
-            },
-            OrgAction::ManageChildBudgetOrSale => {
-                if direct_parent_exec {
+            }
+            OrgAction::ManageChildBudgetOrSale | OrgAction::ManageChildBudget
+            | OrgAction::DisposeChildProperty | OrgAction::CommandChild
+            | OrgAction::InterveneInChild | OrgAction::AmendChildCharter => {
+                use SuperiorRight::*;
+                let permitted = match action {
+                    OrgAction::ManageChildBudgetOrSale => org.can_direct(Finance) && org.can_direct(Property),
+                    OrgAction::ManageChildBudget => org.can_direct(Finance),
+                    OrgAction::DisposeChildProperty => org.can_direct(Property),
+                    OrgAction::CommandChild => org.can_direct(Command),
+                    OrgAction::InterveneInChild => org.can_direct(Intervention) && org.affiliation_pressure() >= 60,
+                    OrgAction::AmendChildCharter => org.can_direct(Charter),
+                    _ => false,
+                };
+                if direct_parent_exec && permitted {
                     Ok(PermissionDecision::Allowed)
                 } else if higher_ancestor_exec {
                     Ok(PermissionDecision::Denied(

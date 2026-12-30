@@ -224,6 +224,19 @@ impl InitialWorld {
         self.technology.catalog.unlocked_on(key, state, id).is_some_and(|when| when <= day)
     }
 
+    /// Resolve the two research registers once per capacity calculation.
+    /// A technology common to both registers still contributes only once.
+    pub(super) fn shared_technology_count(&self, owner: &str, government: Option<&str>,
+        technologies: &[&str], day: i64) -> usize {
+        let empty = OwnerResearch::default();
+        let state = |id: &str| self.research_owner(id)
+            .map(|key| (key, self.technology.research.get(key).unwrap_or(&empty)));
+        let own = state(owner);
+        let public = government.filter(|&id| id != owner).and_then(state);
+        technologies.iter().filter(|id| [own, public].into_iter().flatten().any(|(key, book)|
+            self.technology.catalog.unlocked_on(key, book, id).is_some_and(|when| when <= day))).count()
+    }
+
     pub(crate) fn technology_unlocked(&self, owner: &str, id: &str) -> Option<bool> {
         let owner = self.research_owner(owner)?;
         self.technologies().get(id)?;
@@ -367,9 +380,13 @@ impl InitialWorld {
             .is_some_and(|firm| self.enterprises.construction.removed(firm)) {
             return Err(invalid("research organization has closed"));
         }
-        if !self.player_alive() || !(self.serves_government(owner, &self.player)
-            || self.org_can_operate(owner, &self.player)) {
-            return Err(invalid("research orders require a serving officer or the organization's manager"));
+        let authorized = if self.political_organization(owner).is_some() {
+            self.player_commands_government(owner)
+        } else {
+            self.org_can_operate(owner, &self.player)
+        };
+        if !self.player_alive() || !authorized {
+            return Err(invalid("research orders require the current government signatory or operating manager"));
         }
         Ok(owner)
     }
@@ -420,6 +437,9 @@ impl InitialWorld {
         if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
         let empty = OwnerResearch::default();
         let state = self.technology.research.get(owner).unwrap_or(&empty);
+        if !self.research_slot_available(owner, replace) {
+            return Err(invalid("组织执行名额已满，无法启动研究"));
+        }
         if (!replace && state.active.is_some()) || !self.technology.catalog.eligible(
             owner, state, id, self.clock.current_day(), self.clock.current_date().year,
         ) {
@@ -675,19 +695,20 @@ mod tests {
     #[test]
     fn active_freight_survives_controller_losing_the_booked_allowance() {
         use crate::{
-            administrative::{AdminId, AdministrativeOpening, Occupation},
-            formal_bootstrap::organization_registration::{TerritorialChange, TerritorialOrder},
+            administrative::{AdministrativeOpening, Occupation},
+            formal_bootstrap::organization_registration::{historical_offices, TerritorialChange, TerritorialOrder},
             transport::{ModeSet, TransportMode},
         };
         let mut bootstrap = WorldBootstrap::load().unwrap();
         let country = "british_isles_1900";
         let owner = "organization:gov_british_isles_1900";
-        let district = AdminId::from_pixel(257).unwrap();
-        let region = "test_london";
+        let london = historical_offices().unwrap().iter().find(|o| o.seat == "place:london").unwrap();
+        let district = bootstrap.organization_directory.office_seats[london.seat].0;
+        let region = london.district;
         bootstrap.administrative_opening = Arc::new(AdministrativeOpening::decode(&serde_json::to_vec(&serde_json::json!({
-            "admin": [{"id":region,"admin_id":257,"level":2}],
-            "admin_state": [{"region_id":region,"admin_id":257,"state":{"controlling_government_org_id":owner,"occupation":"unoccupied"}}],
-            "administrative_places":{"place:london":257}
+            "admin": [{"id":region,"admin_id":district,"level":2}],
+            "admin_state": [{"region_id":region,"admin_id":district,"state":{"controlling_government_org_id":owner,"occupation":"unoccupied"}}],
+            "administrative_places":{"place:london":district}
         })).unwrap()).unwrap());
         let player = bootstrap.opening_people[country].id.clone();
         bootstrap.residents.insert(player, 1_000_000_000);
@@ -701,10 +722,15 @@ mod tests {
         world.transport.set_freight_technology(legacy);
         let booked = world.transport_service_capacity(&leg.id, from).unwrap().cargo_limit;
         assert!(booked > physical_limit);
-        let good = "railway_equipment";
-        let mass = world.macro_economy.freight_mass(good).unwrap();
-        let quantity = (mass.units_fitting(booked - 1) * 1000.).floor() as i64 + 1;
-        let price = world.quote_stock(good, quantity).unwrap().unit_centimes;
+        // The test is for a fully booked transfer, not a particular product.
+        // Only use a lot actually offered at the departure market.
+        let (good, quantity, price) = ["railway_equipment", "coal", "iron_ore", "steel", "timber", "wheat"]
+            .into_iter().find_map(|good| {
+                let mass = world.macro_economy.freight_mass(good).ok()?;
+                let quantity = (mass.units_fitting(booked - 1) * 1000.).floor() as i64 + 1;
+                Some((good, quantity, world.quote_stock(good, quantity).ok()?.unit_centimes))
+            }).expect("a local lot large enough to occupy the whole departure");
+        println!("London terminal load {quantity} milli {good}, reserved {booked}, physical {physical_limit}");
         let lot = world.buy_freight(good, quantity, price).unwrap();
         let id = world.dispatch_freight(lot, to, modes).unwrap();
         assert_eq!(world.transport.plan(id).unwrap().load_units(), booked);
@@ -722,6 +748,12 @@ mod tests {
         assert!(current.cargo_limit < booked);
         assert_eq!(current.cargo_used, booked);
         assert!(loaded.transport.moving(id));
+        let original = world.freight_for_reservation(id).unwrap();
+        let cargo = loaded.freight_for_reservation(id).unwrap();
+        assert_eq!((cargo.id, cargo.good.as_str(), cargo.quantity_milli), (lot, good, quantity));
+        assert_eq!((cargo.owner(), cargo.purchase_centimes, cargo.freight_centimes),
+            (original.owner(), original.purchase_centimes, original.freight_centimes));
+        assert_eq!(world.ledger.cash_conservation(), loaded.ledger.cash_conservation());
         assert_eq!(loaded.transport.plan(id).unwrap().arrival_minute(), world.transport.plan(id).unwrap().arrival_minute());
     }
 
@@ -787,6 +819,13 @@ mod tests {
             let government = world.research_owner(&state).unwrap();
             assert_eq!(world.technology_unlocked(&state, known), Some(true), "{polity}");
             assert_eq!(world.technology_unlocked(government, pending), Some(false), "{polity}");
+            assert_eq!(world.shared_technology_count(&state, Some(government), &[known, pending], 0), 1);
+            let admin = ["railway_post","metric_standards","census_tabulation","vital_registers",
+                "telephone_repeaters","statistical_process_control"];
+            let firm = "organization:opening_paris_workshop";
+            let shared = admin.iter().filter(|id| world.technology_known_by(firm,id,0)
+                || world.technology_known_by(government,id,0)).count();
+            assert_eq!(world.shared_technology_count(firm,Some(government),&admin,0), shared, "{polity}");
         }
     }
 

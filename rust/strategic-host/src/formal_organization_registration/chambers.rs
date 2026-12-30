@@ -249,6 +249,7 @@ impl InitialWorld {
         self.register_civil_org(&org)?;
         self.runtime_organizations.insert(id.clone(), org);
         self.organization_members.chambers.insert(id.clone(), chamber);
+        self.initialize_organization_office(&id);
         Ok(id)
     }
 
@@ -272,6 +273,7 @@ impl InitialWorld {
         }
         let chamber = self.organization_members.chambers.get_mut(id).ok_or_else(|| invalid("unknown chamber"))?;
         chamber.members.remove(enterprise).ok_or_else(|| invalid("not a chamber member"))?;
+        self.release_departed_officers(id);
         Ok(())
     }
 
@@ -358,12 +360,14 @@ impl InitialWorld {
                 chamber.members.remove(firm);
             }
         }
-        Ok(chamber.last_settlement.insert(CartelSettlement {
+        chamber.last_settlement = Some(CartelSettlement {
             day,
             competitive_price: market.competitive_price,
             coordinated_floor: guidance.price_floor,
             results,
-        }))
+        });
+        self.release_departed_officers(id);
+        Ok(self.chamber(id).unwrap().last_settlement.as_ref().unwrap())
     }
 
     /// Only an actual coordinated markup that blocked an otherwise affordable

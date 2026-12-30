@@ -91,6 +91,11 @@ pub use battle::{tactical_2d, WorldLandBattle};
 #[path = "formal_organization_registration.rs"]
 pub mod organization_registration;
 mod organization_registry;
+mod distributions;
+pub mod affiliation;
+pub mod allocation;
+pub mod succession;
+pub mod council;
 #[path = "formal_regime.rs"]
 pub mod regime;
 #[path = "formal_organization_activity.rs"]
@@ -188,14 +193,7 @@ mod industrial_settlement;
 #[path = "formal_enterprise/production_methods.rs"]
 mod production_methods;
 
-fn new_turnover_salt(org_id: &str) -> u32 {
-    let mut h = 0x811c_9dc5_u32;
-    for b in org_id.bytes() {
-        h ^= u32::from(b);
-        h = h.wrapping_mul(0x0100_0193);
-    }
-    h
-}
+
 
 pub(crate) const START_DATE: &str = "1900-01-01";
 
@@ -700,11 +698,16 @@ impl InitialWorld {
         let place = self.current_place(person).filter(|&place| self.person_home(person) != Some(place) && self.can_reside_at(place))
             .ok_or_else(|| invalid("当前位置无法登记迁居。"))?.to_owned();
         let unit = self.residence_unit_at(&place).ok_or_else(|| invalid("地点没有正式人口归属。"))?.to_owned();
+        let previous = self.home_dominion(person).cloned();
         if self.population.unit_for_person(person) != Some(unit.as_str()) {
             self.population.move_person(person, &unit, self.clock.snapshot().total_minutes)?;
         }
         self.households.leave(person);
         self.homes.insert(person.to_owned(), place);
+        if let Some(id) = previous.filter(|id| !self.domiciled_elector(id, person)) {
+            self.release_departed_officers(id.as_str());
+            self.leave_organization_factions(id.as_str(), person);
+        }
         if person == self.player { self.travel.disable_commute(); }
         Ok(())
     }
@@ -794,7 +797,7 @@ impl InitialWorld {
 
     pub fn employment(&self) -> Option<(&Job, bool, &str)> {
         let job = self.work.contract(&self.work_opening, &self.player)?;
-        Some((job, self.work.booking(&self.player).is_some(), self.work_opening.organization(&job.employer)?))
+        Some((job, self.work.contract_booking(&self.player).is_some(), self.work_opening.organization(&job.employer)?))
     }
 
     pub fn player_service(&self) -> Option<&ServiceTarget> { self.service.named_target(&self.player) }
@@ -812,6 +815,7 @@ impl InitialWorld {
         }
         self.service.enlist_named(&self.population, person, target, volunteered, true)?;
         self.work.remove_actor(person);
+        self.release_ended_employment_offices(person);
         Ok(())
     }
 
@@ -905,6 +909,7 @@ impl InitialWorld {
 
     pub fn leave_employment(&mut self) -> io::Result<()> {
         self.work.release(&self.player)?;
+        self.release_ended_employment_offices(&self.player.clone());
         self.travel.disable_commute();
         Ok(())
     }
@@ -1106,36 +1111,22 @@ impl InitialWorld {
             .organization_policy_bps(org_id)
             .and_then(|bps| bps.into_iter().enumerate().max_by_key(|(_, v)| *v).map(|(i, _)| i))
             .unwrap_or(0);
-        let bound = self
-            .civic_leader(org_id)
-            .or_else(|| self.government_cabinet(org_id).and_then(|c| c.leader.as_deref()))
-            .or_else(|| org.principal())
-            .map(str::to_owned);
+        let key = market_party::OrgId::new(org_id).ok()?;
+        let bound = match self.org_registry.office_holder(&key) {
+            Some(crate::org_core::Principal::Person(person)) => Some(person),
+            Some(_) => None,
+            None if self.org_registry.office_override(&key) => None,
+            None => self.civic_leader(org_id)
+                .or_else(|| self.government_cabinet(org_id).and_then(|c| c.leader.as_deref()))
+                .or_else(|| org.principal()).map(str::to_owned),
+        }.filter(|p| self.population.unit_for_person(p).is_some());
         Some((polity, kind_key, ideology_idx, bound))
     }
 
     fn org_ledger_account(&self, org_id: &str) -> Option<(String, i64)> {
-        if let Some(org) = self.organization(org_id) {
-            if let Some(firm) = org.firm.as_deref() {
-                if let Some(bal) = self.ledger.default_account(firm) {
-                    return Some((bal.account_id.to_owned(), bal.available));
-                }
-            }
-            if let Some(bal) = self.ledger.default_account(&org.id) {
-                return Some((bal.account_id.to_owned(), bal.available));
-            }
-            if let Some(principal) = org.principal() {
-                if let Some(bal) = self.ledger.default_account(principal) {
-                    return Some((bal.account_id.to_owned(), bal.available));
-                }
-            }
-        }
-        if let Some(leader) = self.government_cabinet(org_id).and_then(|c| c.leader.as_deref()) {
-            if let Some(bal) = self.ledger.default_account(leader) {
-                return Some((bal.account_id.to_owned(), bal.available));
-            }
-        }
-        None
+        let key = market_party::OrgId::new(org_id).ok()?;
+        let account = self.org_registry.live(&key).ok()?.account_balance(&self.ledger).ok()?;
+        Some((account.account_id.to_owned(), account.available))
     }
 
     fn org_district_and_pool(&self, org_id: &str) -> (Option<AdminId>, Option<String>) {
@@ -1194,32 +1185,41 @@ impl InitialWorld {
     }
 
     pub fn contact_organization_leader(&mut self, org_id: &str) -> io::Result<formal_character::ActiveLeader> {
-        let (polity, kind_key, ideology_idx, bound) = self
-            .org_leader_meta(org_id)
-            .ok_or_else(|| invalid("组织尚未登记"))?;
-        let (_, pool) = self.org_district_and_pool(org_id);
-        let regional_ethos = pool.as_deref().and_then(|p| self.population.ethos().profile(p));
-        let seed = self.clock.current_day().max(0) as u64;
-        let (leader, is_new) = self.character_engine.pool.contact_organization(
-            org_id,
-            &polity,
-            kind_key,
-            ideology_idx,
-            seed,
-            bound,
-            regional_ethos,
-        );
-        let leader = leader.clone();
-        if is_new {
-            let day = self.clock.current_day().max(0) as u32;
-            formal_character::growth::record_fulcrum_inspection(
-                &mut self.character_engine.player_tags,
-                &mut self.character_engine.counters,
-                &mut self.character_engine.notices,
-                day,
-            );
+        self.ensure_no_incomplete_day()?;
+        if self.organization_directory_access(org_id) < 50 {
+            return Err(invalid("当前无权查阅本组织负责人"));
         }
-        Ok(leader)
+        let (polity, kind, ideology, bound) = self.org_leader_meta(org_id)
+            .ok_or_else(|| invalid("组织尚未登记"))?;
+        let person = bound.ok_or_else(|| invalid("该机构没有在任具名负责人，可直接与组织或派系交涉"))?;
+        if !self.player_alive() || person == self.player {
+            return Err(invalid("不能与本人或已故人物交涉"));
+        }
+        if let Some(existing) = self.character_engine.pool.active.get(org_id)
+            .filter(|leader| leader.alive && leader.bound_person_id.as_deref() == Some(&person))
+        {
+            return Ok(existing.clone());
+        }
+        let name = self.person_profile(&person).map_err(io::Error::other)?.name;
+        let profile = formal_character::OrgTagProfile::for_org(&polity, kind, ideology);
+        let id = market_party::OrgId::new(org_id)?;
+        let control = self.org_registry.office_control(&id);
+        let row = self.org_registry.live(&id)?;
+        let discontent = row.factions()[row.ruling_faction()].discontent.get();
+        let pool = &mut self.character_engine.pool;
+        let generation = pool.generations.entry(org_id.to_owned()).or_default();
+        *generation = generation.saturating_add(1);
+        // A contact is a view of a living officeholder. No independent term,
+        // hidden persona or alternate identity is drawn on inspection.
+        let contact = formal_character::ActiveLeader {
+            id: person.clone(), name, title: "在任负责人".into(), org_id: org_id.into(),
+            generation: *generation, tags: profile.merged(), hidden_tags: Vec::new(),
+            bound_person_id: Some(person), alive: true, friction_bp: u16::from(discontent) * 100,
+            mobilization_bp: u16::from(control) * 100, tenure_days: 0, max_tenure_days: u16::MAX,
+            last_lever_day: 0,
+        };
+        pool.active.insert(org_id.to_owned(), contact.clone());
+        Ok(contact)
     }
 
     pub fn apply_player_lever_inspect(&mut self, org_id: &str) -> io::Result<String> {
@@ -1233,7 +1233,7 @@ impl InitialWorld {
         );
         let report = self
             .character_engine
-            .evaluate_fulcrum(org_id, day)
+            .evaluate_fulcrum(&self.player, org_id, day)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         if report.exact_revealed {
             Ok(format!(
@@ -1254,24 +1254,29 @@ impl InitialWorld {
     }
 
     pub fn evaluate_organization_fulcrum(&self, org_id: &str) -> Option<formal_character::FulcrumReport> {
+        let contact = self.character_engine.pool.active.get(org_id)?;
+        if self.organization_directory_access(org_id) < 50 { return None; }
+        let officer = contact.bound_person_id.as_deref()?;
+        if !contact.alive || officer == self.player
+            || self.org_leader_meta(org_id)?.3.as_deref() != Some(officer) { return None; }
         let day = self.clock.current_day().max(0) as u32;
-        self.character_engine.evaluate_fulcrum(org_id, day)
+        self.character_engine.evaluate_fulcrum(&self.player, org_id, day)
+    }
+
+    fn begin_personal_lever(&mut self, org_id: &str) -> io::Result<u32> {
+        let contact = self.contact_organization_leader(org_id)?;
+        let officer = contact.bound_person_id.as_deref().ok_or_else(|| invalid("缺少真实交涉对象"))?;
+        let day = self.clock.current_day().max(0) as u32;
+        self.character_engine.begin_lever_cooldown(&self.player, org_id, officer, day)
+            .map_err(|left| invalid(format!("与该负责人交涉冷却中，剩余 {left} 天")))?;
+        Ok(day)
     }
 
     pub fn apply_player_lever_amplify(&mut self, org_id: &str) -> io::Result<String> {
-        if !self.character_engine.pool.active.contains_key(org_id) {
-            let _ = self.contact_organization_leader(org_id)?;
-        }
-        let day = self.clock.current_day().max(0) as u32;
-        if let Some(existing) = self.character_engine.pool.active.get(org_id) {
-            if existing.last_lever_day > 0 && day.saturating_sub(existing.last_lever_day) < 15 {
-                let left = 15 - day.saturating_sub(existing.last_lever_day);
-                return Err(invalid(format!("该组织杠杆冷却中，剩余 {left} 天")));
-            }
-        }
+        let day = self.begin_personal_lever(org_id)?;
         let plan = self
             .character_engine
-            .compute_amplifier(org_id, day)
+            .compute_amplifier(&self.player, org_id, day)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         let (district, pool) = self.org_district_and_pool(org_id);
         let leader = self
@@ -1288,7 +1293,6 @@ impl InitialWorld {
             .friction_bp
             .saturating_add(plan.friction_delta_bp)
             .min(10_000);
-        leader.last_lever_day = day.max(1);
         let leader_name = leader.name.clone();
         if let Some(pool) = pool.as_deref() {
             self.population.nudge_ethos_axis(
@@ -1336,16 +1340,7 @@ impl InitialWorld {
     }
 
     pub fn apply_player_lever_reduce(&mut self, org_id: &str) -> io::Result<String> {
-        if !self.character_engine.pool.active.contains_key(org_id) {
-            let _ = self.contact_organization_leader(org_id)?;
-        }
-        let day = self.clock.current_day().max(0) as u32;
-        if let Some(existing) = self.character_engine.pool.active.get(org_id) {
-            if existing.last_lever_day > 0 && day.saturating_sub(existing.last_lever_day) < 15 {
-                let left = 15 - day.saturating_sub(existing.last_lever_day);
-                return Err(invalid(format!("该组织杠杆冷却中，剩余 {left} 天")));
-            }
-        }
+        let day = self.begin_personal_lever(org_id)?;
         let plan = self
             .character_engine
             .compute_reducer(org_id, day)
@@ -1358,7 +1353,6 @@ impl InitialWorld {
             .get_mut(org_id)
             .ok_or_else(|| invalid("尚未接触该组织头目"))?;
         leader.friction_bp = leader.friction_bp.saturating_sub(plan.friction_reduction_bp);
-        leader.last_lever_day = day.max(1);
         let leader_name = leader.name.clone();
         if let Some(pool) = pool.as_deref() {
             self.population.relax_ethos_axis(
@@ -1396,9 +1390,7 @@ impl InitialWorld {
 
     pub fn apply_player_lever_cash_bribe(&mut self, org_id: &str) -> io::Result<String> {
         const BRIBE_AMOUNT: i64 = 40;
-        if !self.character_engine.pool.active.contains_key(org_id) {
-            let _ = self.contact_organization_leader(org_id)?;
-        }
+        self.contact_organization_leader(org_id)?;
         let (from, player_avail) = {
             let bal = self
                 .ledger
@@ -1453,9 +1445,9 @@ impl InitialWorld {
         if self.character_engine.starter_referral_uses == 0 {
             return Err(invalid("当前没有可用的介绍信"));
         }
-        if !self.character_engine.pool.active.contains_key(org_id) {
-            let _ = self.contact_organization_leader(org_id)?;
-        }
+        let contact = self.contact_organization_leader(org_id)?;
+        let officer = contact.bound_person_id.as_deref().ok_or_else(|| invalid("缺少真实交涉对象"))?;
+        self.character_engine.record_starter_encounter(&self.player, org_id, officer);
         let day = self.clock.current_day().max(0) as u32;
         self.character_engine.starter_referral_uses -= 1;
         self.character_engine.referral_orgs.insert(org_id.to_owned());
@@ -1482,9 +1474,9 @@ impl InitialWorld {
         {
             return Err(invalid("当前没有可用的起手把柄"));
         }
-        if !self.character_engine.pool.active.contains_key(org_id) {
-            let _ = self.contact_organization_leader(org_id)?;
-        }
+        let contact = self.contact_organization_leader(org_id)?;
+        let officer = contact.bound_person_id.as_deref().ok_or_else(|| invalid("缺少真实交涉对象"))?;
+        self.character_engine.record_starter_encounter(&self.player, org_id, officer);
         let day = self.clock.current_day().max(0) as u32;
         self.character_engine.starter_leverage_used = true;
         self.character_engine.leveraged_orgs.insert(org_id.to_owned());
@@ -1527,9 +1519,7 @@ impl InitialWorld {
             let left = self.character_engine.golden_cooldown_until_day - day;
             return Err(invalid(format!("跨组织撮合冷却中，剩余 {left} 天")));
         }
-        if !self.character_engine.pool.active.contains_key(org_id) {
-            let _ = self.contact_organization_leader(org_id)?;
-        }
+        self.contact_organization_leader(org_id)?;
         let Some(first) = self.character_engine.bridge_source_org.clone() else {
             self.character_engine.bridge_source_org = Some(org_id.to_owned());
             let name = self.character_engine.pool.active[org_id].name.clone();
@@ -1539,7 +1529,7 @@ impl InitialWorld {
             self.character_engine.bridge_source_org = None;
             return Ok("已取消撮合起点".into());
         }
-        if !self.character_engine.pool.active.contains_key(&first) {
+        if self.evaluate_organization_fulcrum(&first).is_none() {
             self.character_engine.bridge_source_org = Some(org_id.to_owned());
             let name = self.character_engine.pool.active[org_id].name.clone();
             return Ok(format!("原起点已失效，已改选 {name} 为撮合起点"));
@@ -1596,37 +1586,29 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn on_person_death_update_leaders(&mut self, person: &str) {
+        self.character_engine.pool.active.retain(|_, leader| leader.bound_person_id.as_deref() != Some(person));
+    }
+
+    pub(super) fn refresh_organization_contacts(&mut self) {
+        let original = self.will_succession_history().is_empty();
+        if !original { self.character_engine.relinquish_starter_contacts(); }
         let day = self.clock.current_day().max(0) as u32;
-        let affected: Vec<String> = self
-            .character_engine
-            .pool
-            .active
-            .iter()
-            .filter(|(_, leader)| leader.bound_person_id.as_deref() == Some(person))
-            .map(|(org_id, _)| org_id.clone())
-            .collect();
-        for org_id in affected {
-            let Some((polity, kind_key, ideology_idx, bound)) = self.org_leader_meta(&org_id) else {
-                continue;
-            };
-            let next_bound = bound.filter(|id| id != person);
-            let (_, pool) = self.org_district_and_pool(&org_id);
-            let regional_ethos = pool.as_deref().and_then(|p| self.population.ethos().profile(p));
-            let (new_leader, old_name) = self.character_engine.pool.replace_leader(
-                &org_id,
-                &polity,
-                kind_key,
-                ideology_idx,
-                u64::from(day).wrapping_add(13),
-                next_bound,
-                regional_ethos,
-            );
-            let prev = old_name.unwrap_or_else(|| "前任".into());
-            formal_character::growth::push_short_notice(
-                &mut self.character_engine.notices,
-                day,
-                format!("头目身故更迭：{prev} → {}", new_leader.name),
-            );
+        self.character_engine.prune_lever_cooldowns(&self.player, day);
+        let expired: Vec<_> = self.character_engine.pool.active.iter().filter_map(|(org, contact)| {
+            let serving = self.org_leader_meta(org).and_then(|(_, _, _, person)| person);
+            (!contact.alive || serving.is_none() || serving != contact.bound_person_id)
+                .then(|| org.clone())
+        }).collect();
+        for org in expired { self.character_engine.pool.active.remove(&org); }
+        // Legacy cooldowns were kept on the cached contact. Import only
+        // where its bound officer and the sole player are still identifiable.
+        let legacy: Vec<_> = self.character_engine.pool.active.iter_mut().filter_map(|(org, contact)| {
+            let used = std::mem::take(&mut contact.last_lever_day);
+            if !original || used == 0 || used.saturating_add(15) <= day { return None; }
+            Some((org.clone(), contact.bound_person_id.clone()?, used.min(day)))
+        }).collect();
+        for (org, person, used) in legacy {
+            let _ = self.character_engine.begin_lever_cooldown(&self.player, &org, &person, used);
         }
     }
 
@@ -1676,49 +1658,9 @@ impl InitialWorld {
             );
         }
 
-        // Leader turnover check (death, incumbent change, ousted friction, tenure expiry).
-        let org_ids: Vec<String> = self.character_engine.pool.active.keys().cloned().collect();
-        for org_id in org_ids {
-            let meta = self.org_leader_meta(&org_id);
-            let mut replace_reason = None;
-            let mut next_bound = None;
-            if let Some((_, _, _, bound)) = &meta {
-                next_bound = bound.clone();
-            }
-            if let Some(leader) = self.character_engine.pool.active.get_mut(&org_id) {
-                leader.tenure_days = leader.tenure_days.saturating_add(1);
-                if let Some(bound_id) = leader.bound_person_id.as_deref() {
-                    if self.population.known_dead(bound_id) {
-                        replace_reason = Some("身故");
-                    } else if next_bound.as_deref().is_some_and(|cur| cur != bound_id) {
-                        replace_reason = Some("撤职");
-                    }
-                }
-                if replace_reason.is_none() && leader.friction_bp >= 9000 {
-                    replace_reason = Some("倒台");
-                } else if replace_reason.is_none() && leader.tenure_days >= leader.max_tenure_days {
-                    replace_reason = Some("换届");
-                }
-            }
-            if let (Some(reason), Some((polity, kind_key, ideology_idx, bound))) = (replace_reason, meta) {
-                let (_, pool) = self.org_district_and_pool(&org_id);
-                let regional_ethos = pool.as_deref().and_then(|p| self.population.ethos().profile(p));
-                let (new_leader, old_name) = self.character_engine.pool.replace_leader(
-                    &org_id,
-                    &polity,
-                    kind_key,
-                    ideology_idx,
-                    u64::from(day).wrapping_add(u64::from(new_turnover_salt(&org_id))),
-                    bound,
-                    regional_ethos,
-                );
-                let prev = old_name.unwrap_or_else(|| "前任".into());
-                formal_character::growth::push_short_notice(
-                    &mut self.character_engine.notices,
-                    day,
-                    format!("头目{reason}：{prev} → {}", new_leader.name),
-                );
-            }
+        // Only a real change of office ends a contact. Succession belongs to the registry.
+        for contact in self.character_engine.pool.active.values_mut() {
+            contact.tenure_days = contact.tenure_days.saturating_add(1);
         }
 
         // Prune expired brokered pairs.
@@ -1737,6 +1679,22 @@ impl InitialWorld {
         let mut profile = self.character().clone();
         profile.social.nationality = self.sources.polities.get(&self.player().opening_source_id).map(|row| row.name_zh.clone());
         self.apply_organization_profile(&mut profile);
+        if let (Some(ServiceTarget::Strategic(unit)), Some(duty)) = (self.player_service(), self.player_field_duty()) {
+            use crate::formal_service::DutyCondition;
+            if let Some(row) = self.org_registry.reporting_row(unit) {
+                let role = match duty.condition {
+                    DutyCondition::Wounded => "负伤在籍",
+                    DutyCondition::Captured => "被俘在籍",
+                    DutyCondition::Active if self.player_commands_army(unit) => "主将",
+                    DutyCondition::Active => "服役",
+                };
+                let mut label = format!("{} · {role}", self.council_name(row.id()));
+                if let Some(rank) = self.my_faction_standing(row.id()) { label.push_str(&format!(" · {rank}")); }
+                profile.social.occupation = Some(label.clone());
+                profile.social.positions.get_or_insert_with(Vec::new).push(label.clone());
+                profile.social.relationships.get_or_insert_with(Vec::new).push(label);
+            }
+        }
         profile.history.splice(..0, self.player_referral_contacts());
         profile.social.economic_situation = self.balance().map(|account| format!("现金 {}", self.local_currency().amount(account.cash)));
         profile

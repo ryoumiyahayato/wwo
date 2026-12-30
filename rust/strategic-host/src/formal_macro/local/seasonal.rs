@@ -2,6 +2,150 @@
 use super::*;
 use crate::l0_seasons::reserve::{cereal, Horizon};
 
+// The named basket is in whole kilograms. A fractional share advances
+// the next draw, but is never spendable and never creates a physical lot.
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PublicMeals {
+    pub(crate) day: u32,
+    pub(crate) pending: BTreeMap<String, String>,
+    pub(crate) issued: BTreeMap<String, String>,
+    pub(crate) cursor: String,
+    pub(crate) fraction: f64,
+    pub(crate) emergency: bool,
+    pub(crate) reviewed: bool,
+}
+
+impl PublicMeals {
+    pub(super) fn held(&self, good: &str) -> f64 {
+        self.pending.values().filter(|g| g.as_str() == good).count() as f64 / 1000.
+    }
+}
+
+impl MacroEconomy {
+    pub(crate) fn share_public_meals(&mut self, center: &str, day: u32, inputs: &LocalInputs, people: Vec<String>) {
+        let Some(node) = self.local.get_mut(center) else { return };
+        if people.is_empty() || node.relief_food.is_empty() { return; }
+        let mut lots = Vec::new();
+        let mut background = 0.;
+        let mut shared = 0.;
+        let mut surplus = 0usize;
+        for good in crate::formal_livelihood::MEAL_GOODS {
+            if energy(good) == 0. { continue; }
+            let need = inputs.basket.get(good).copied().unwrap_or_default();
+            background += need;
+            let Some(&store) = node.relief_food.get(good) else { continue };
+            let winter = node.seasonal.granary.get(good).copied().unwrap_or_default();
+            let locked = winter > 0. && node.nutrition >= 0.8
+                && inputs.resources.reserve_window(self.inputs.indexes[good]).stocking;
+            let available = if locked { (store - winter).max(0.) } else { store };
+            shared += available.min(need);
+            surplus = surplus.saturating_add(((available - need).max(0.) * 1000.).floor() as usize);
+            let kg = (available * 1000.).floor() as usize;
+            if kg > 0 { lots.push((good, kg, available - need)); }
+        }
+        if shared <= 0. && surplus == 0 { return; }
+        let book = node.public_meals.get_or_insert_with(|| Box::new(PublicMeals { day, ..Default::default() }));
+        if book.day != day || book.reviewed { return; }
+        book.reviewed = true;
+        book.emergency = node.nutrition < 0.8;
+        book.queue(people, lots, background, shared, surplus);
+    }
+}
+
+impl PublicMeals {
+    pub(super) fn queue(&mut self, mut people: Vec<String>, mut lots: Vec<(&str, usize, f64)>,
+        background: f64, shared: f64, surplus: usize) {
+        // Whole kilograms beyond the ordinary menu displace no household.
+        // Split the rest in proportion to outstanding needs, once across
+        // compatible substitutes, never once per commodity.
+        let surplus = surplus.min(people.len());
+        let demand = (people.len() - surplus) as f64;
+        let quota = self.fraction + if demand > 0. { demand * shared / (background + demand / 1000.) } else { 0. };
+        self.fraction = quota.fract();
+        let seats = (surplus + quota.floor() as usize).min(people.len());
+        // Prefer surplus commodities. Use a stable rotating queue even if
+        // only one whole portion can be handed out every several days.
+        lots.sort_by(|a,b| b.2.total_cmp(&a.2).then_with(|| a.0.cmp(b.0)));
+        people.sort_unstable();
+        let offset = people.partition_point(|person| person <= &self.cursor);
+        people.rotate_left(offset);
+        let extra = lots.iter().flat_map(|&(good, _, diff)| std::iter::repeat_n(good, (diff.max(0.) * 1000.).floor() as usize));
+        let shared = lots.iter().flat_map(|&(good, kg, diff)| {
+            std::iter::repeat_n(good, kg.saturating_sub((diff.max(0.) * 1000.).floor() as usize))
+        });
+        let portions = extra.chain(shared);
+        for (person, good) in people.into_iter().take(seats).zip(portions) {
+            self.cursor.clone_from(&person);
+            self.pending.insert(person, good.to_owned());
+        }
+    }
+}
+
+/// Disjoint parts of relief_food. An emergency award from yesterday can
+/// still be outstanding even if today's nutrition locks the granary again.
+pub(crate) struct PublicRationSupply {
+    pub(crate) free:f64,
+    pub(crate) locked:f64,
+    #[cfg(test)]
+    pub(crate) awarded:f64,
+    pub(crate) reserve_gap:f64,
+    pub(crate) ceiling:f64,
+}
+
+impl LocalMarket {
+    // Each of the last n observations contributes at most 1/30 of a
+    // missing day. Discount the largest possible pre-window residue.
+    pub(crate) fn public_shortfall_days(&self, n:i64) -> i64 {
+        let Some(coverage)=self.core_meal_coverage else {return 0};
+        let deficit=1.-coverage-(29_f64/30.).powi(n as i32);
+        (30.*deficit).floor().max(0.) as i64
+    }
+
+    pub(crate) fn public_kcal_per_kg(&self,good:&str)->f64 { energy(good) }
+
+    pub(crate) fn public_ration_supply(&self, good:&str, daily:f64) -> PublicRationSupply {
+        let stock=self.relief_food.get(good).copied().unwrap_or_default().max(0.);
+        let awarded=self.public_meals.as_deref().map_or(0.,|book|book.held(good)).min(stock);
+        let release=self.seasonal.releasable(good,stock,self.nutrition<0.8);
+        let free=(release-awarded).max(0.);
+        let locked=(stock-awarded-free).max(0.);
+        // The seasonal target includes ordinary supplies but not portions
+        // already committed. Do not add two bids for the same incoming lot.
+        let reserve_gap=self.reserve_bid_against(good,daily,stock-awarded);
+        PublicRationSupply {
+            free,locked,reserve_gap,ceiling:(daily-free).max(reserve_gap),
+            #[cfg(test)]
+            awarded,
+        }
+    }
+
+    pub(crate) fn covers_public_meals(&self, good: &str, kg: usize, emergency: bool) -> bool {
+        let stock = self.relief_food.get(good).copied().unwrap_or_default();
+        let free = self.seasonal.releasable(good, stock, emergency);
+        free + f64::EPSILON * stock.max(1.) >= kg as f64 / 1000.
+    }
+
+    pub(crate) fn take_public_meal(&mut self, center: &str, person: &str, day: u32) -> Option<String> {
+        let book = self.public_meals.as_mut()?;
+        if book.day.checked_add(1) != Some(day) { return None; }
+        let good = book.pending.remove(person)?;
+        let stock = self.relief_food.get_mut(&good)?;
+        if *stock < 0.001 || self.seasonal.releasable(&good, *stock, book.emergency)
+            + f64::EPSILON * stock.max(1.) < 0.001 { return None; }
+        // The prior close authorized this kilogram, including any emergency
+        // winter release. Only actual collection reduces the public balances.
+        #[cfg(test)]
+        split::mutation(Some(center), &good, Kind::Household, 0.001, *stock);
+        #[cfg(not(test))]
+        let _ = center;
+        *stock = (*stock - 0.001).max(0.);
+        if let Some(saved) = self.seasonal.granary.get_mut(&good) { *saved = saved.min(*stock); }
+        book.issued.insert(person.to_owned(), good.clone());
+        Some(good)
+    }
+}
+
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ReserveBook {
@@ -69,6 +213,11 @@ impl ReserveBook {
         }
         kept
     }
+    pub(super) fn releasable(&self, good: &str, store: f64, emergency: bool) -> f64 {
+        if !emergency && self.windows.get(good).is_some_and(|(h,_)| h.stocking) {
+            (store - self.granary.get(good).copied().unwrap_or_default()).max(0.)
+        } else { store }
+    }
     pub(super) fn release_public(&mut self, good: &str, need: f64, store: f64, emergency: bool) -> f64 {
         let Some(saved) = self.granary.get_mut(good) else { return need.min(store); };
         let earmarked = (*saved).min(store);
@@ -85,8 +234,14 @@ impl LocalMarket {
             (grain_days(g,*h) * d - self.seasonal.private(g) - self.relief_food.get(g).copied().unwrap_or_default()).max(0.))
     }
     pub(crate) fn reserve_bid(&self, g: &str, funded_daily: f64) -> f64 {
+        self.reserve_bid_against(g,funded_daily,self.relief_food.get(g).copied().unwrap_or_default())
+    }
+    fn reserve_bid_against(&self, g:&str, funded_daily:f64, stored:f64) -> f64 {
         self.seasonal.windows.get(g).filter(|(h,_)| h.stocking)
-            .map_or(0., |(h,_)| self.reserve_shelf(g).min(grain_days(g,*h)*funded_daily))
+            .map_or(0., |(h,d)| {
+                let days=grain_days(g,*h);
+                (days*d-self.seasonal.private(g)-stored).max(0.).min(days*funded_daily)
+            })
     }
 }
 

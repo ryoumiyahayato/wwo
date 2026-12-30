@@ -2,6 +2,40 @@
 //! buyer until returned or liquidated. Unused freight is refunded at detention.
 use super::*;
 
+// Physical exits can settle without a cash receipt. Observe them only while
+// the existing multi-day world test is collecting the treasury ledger.
+#[cfg(test)]
+thread_local! {
+    static RELIEF_EXITS: std::cell::RefCell<Option<Vec<(String, &'static str, f64)>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+impl MacroEconomy {
+    pub(crate) fn take_relief_exits(&self) -> Vec<(String, &'static str, f64)> {
+        RELIEF_EXITS.with(|slot| slot.replace(Some(Vec::new())).unwrap_or_default())
+    }
+
+    pub(crate) fn observe_relief_wait(row: &Shipment, now: i64, why: &str) {
+        if now / MINUTES_PER_DAY % 28 == 0 && RELIEF_EXITS.with(|slot| slot.borrow().is_some()) {
+            println!("day {} public relief custody {} net kg {:.6} {why}",
+                now / MINUTES_PER_DAY, row.id, row.net_at(now)*1000.);
+        }
+    }
+
+    pub(super) fn observe_relief_exit(row: &Shipment, reason: &'static str, net: f64) {
+        if !matches!(row.settlement(), SettlementMode::Relief(_)) { return; }
+        RELIEF_EXITS.with(|slot| {
+            if let Some(rows) = slot.borrow_mut().as_mut() {
+                rows.push((row.id.clone(), reason, net));
+                println!("public relief exit {} {} {:?} {reason} gross/net kg {:.3}/{:.6}",
+                    row.id, row.commodity, row.carriage.as_ref().and_then(|c| c.stock_markets.as_ref()),
+                    row.units*1000., net*1000.);
+            }
+        });
+    }
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CargoLoss {
@@ -69,6 +103,38 @@ impl MacroEconomy {
         self.receive_stock(key, &row.commodity, unit, net);
     }
 
+    pub(super) fn retain_relief(&mut self, position: u64, ledger: &mut Ledger, now: i64) -> io::Result<()> {
+        let row = self.shipments.get_mut(&position).unwrap();
+        let c = row.carriage.as_mut().unwrap();
+        c.cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)?;
+        let SettlementMode::Relief(t) = &mut c.settlement else { unreachable!() };
+        c.import_duties = None;
+        c.returning = true;
+        t.custody_since = Some(if c.held { now } else { c.arrival_minute });
+        self.shipment_view.take();
+        self.stock_revision += 1;
+        #[cfg(test)]
+        Self::observe_relief_exit(row, "custody", row.net_at(now));
+        Ok(())
+    }
+
+    pub(crate) fn relief_resale_price(&self, row: &Shipment, ledger: &Ledger, now: i64)
+        -> Result<i64, &'static str> {
+        let SettlementMode::Relief(t) = row.settlement() else { return Err("非公粮合同") };
+        let source = row.carriage.as_ref().and_then(|c| c.stock_markets.as_ref()).ok_or("缺原仓")?;
+        let local = self.local.get(&source[0]).ok_or("缺原仓")?;
+        let price = distress_price(row, local.goods[&row.commodity].unit_price(), row.net_at(now));
+        if price <= 0 { return Err("折价不足一个记账单位"); }
+        if local.producer_cash < price as f64 || self.trade_budget(&row.origin, ledger) < price {
+            return Err("原仓可用买款不足");
+        }
+        if ledger.default_account(&t.owner).is_none_or(|a| a.account_id != t.payer)
+            || ledger.room_for_receipt(&t.payer).is_none_or(|room| room < price) {
+            return Err("原国库无法收款");
+        }
+        Ok(price)
+    }
+
     pub(super) fn return_goods(&mut self, row: &Shipment, ledger: &mut Ledger, now: i64) -> io::Result<()> {
         let source = row.carriage.as_ref().unwrap().stock_markets.as_ref()
             .map_or(&self.markets[&row.origin].id, |p| &p[0]).clone();
@@ -76,6 +142,7 @@ impl MacroEconomy {
         let value = row.value_centimes;
         let recovered = match row.settlement() {
             SettlementMode::DirectAllocation => 0,
+            SettlementMode::Relief(_) => return Err(invalid("公粮须由原国库保管或有偿处置")),
             SettlementMode::InternalReference(t) => {
                 let refund = ledger.default_account(&t.seller.firm)
                     .filter(|a| a.account_id == t.seller.account).map_or(0, |a| a.available.clamp(0, value));
@@ -174,13 +241,16 @@ impl MacroEconomy {
         if !self.local.get(&key).is_some_and(|m| m.unit == unit) {
             key = self.markets[unit].id.clone();
         }
+        if matches!(row.settlement(), SettlementMode::Relief(_)) {
+            if !row.relief_in_custody() || unit != row.origin { return Ok(false); }
+            key = row.carriage.as_ref().unwrap().stock_markets.as_ref().unwrap()[0].clone();
+        }
         let buyer = self.receiving_market(row);
         let mut recovered = 0;
         if let Some(payee) = row.settlement().payer(&self.markets[&row.destination].id) {
             // Distress sale at half of the lower of invoice and local value.
             let local = &self.local[&key];
-            let value = (local.goods[&row.commodity].unit_price() * remaining).floor() as i64;
-            let price = value.min(row.value_centimes) / 2;
+            let price = distress_price(row, local.goods[&row.commodity].unit_price(), remaining);
             let payer = Ledger::market_account_id(&self.markets[unit].id);
             let internal = payer == payee;
             if price <= 0 || local.producer_cash < price as f64 || (!internal && self.trade_budget(unit, ledger) < price) {
@@ -210,6 +280,12 @@ impl MacroEconomy {
         // public price print, customs claim or arrival at the original buyer.
         self.release_detained(row, &key, unit, now);
         self.write_off(row, recovered, false);
+        #[cfg(test)]
+        Self::observe_relief_exit(row, "salvaged", remaining);
         Ok(true)
     }
+}
+
+fn distress_price(row: &Shipment, unit_price: f64, remaining: f64) -> i64 {
+    ((unit_price * remaining).floor() as i64).min(row.value_centimes) / 2
 }

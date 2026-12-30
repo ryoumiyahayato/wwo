@@ -20,6 +20,15 @@ pub(in crate::formal_bootstrap) struct Kit {
 
 impl Kit {
     #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn test_shipments_for<'a>(
+        &'a self, good: &'a str,
+    ) -> impl Iterator<Item = (&'a str, i64, &'a Plan)> {
+        self.cargo.iter().zip(self.test_shipments()).filter_map(move |((lot, _, _), shipment)| {
+            (lot.good == good).then_some(shipment)
+        })
+    }
+
+    #[cfg(test)]
     pub(in crate::formal_bootstrap) fn test_shipments(
         &self,
     ) -> impl Iterator<Item = (&str, i64, &Plan)> {
@@ -48,12 +57,16 @@ pub(in crate::formal_bootstrap) struct Order {
     pub ready: bool,
     pub machinery: i64,
     quantities: BTreeMap<String, i64>,
-    key: String,
+    pub(in crate::formal_bootstrap) key: String,
 }
 
 impl Order {
     pub(in crate::formal_bootstrap) fn matches_bill(&self, active: &ProductionMethod, target: &ProductionMethod) -> bool {
-        self.ready && self.quantities == bill(active, target, self.key.ends_with("|works"))
+        self.ready && self.complete_manifest(active,target)
+    }
+
+    fn complete_manifest(&self, active:&ProductionMethod, target:&ProductionMethod) -> bool {
+        self.quantities == bill(active, target, self.key.ends_with("|works"))
     }
 }
 
@@ -95,6 +108,57 @@ struct Supply {
     plans: BTreeMap<u32, Plan>,
     // Lowest cost per unit as an exact fraction (cost, milli-units).
     floor: (i64, i64),
+}
+
+struct KitSource<'a> {
+    market: &'a String,
+    node: &'a crate::formal_macro::LocalMarket,
+    stock: &'a crate::formal_macro::CommodityState,
+    surplus: f64,
+    terminal: String,
+    modes: ModeSet,
+    invoices: Vec<(i64, i64)>,
+}
+
+// At most 2 MiB of invoice pairs across all suppliers in one kit quote.
+// Charge capacity, including spare slots, not just the number of entries.
+const KIT_INVOICE_SLOTS: usize = 2 * 1024 * 1024 / std::mem::size_of::<(i64, i64)>();
+
+// Quantities are quoted in order from one in each wave. No dispatch,
+// fare or remaining spending authority is part of this prefix.
+fn wave_invoice(
+    invoices: &mut Vec<(i64, i64)>, spare: &mut usize, split: bool, quantity: i64, ceiling: i64,
+    quote: impl FnOnce() -> io::Result<i64>, duty: impl FnOnce(i64) -> i64,
+) -> Option<(i64, i64)> {
+    let index = (quantity - 1) as usize;
+    if let Some(&entry) = invoices.get(index) {
+        return (entry.0 <= ceiling).then_some(entry);
+    }
+    let value = quote().ok()?;
+    if value <= 0 || value > ceiling { return None; }
+    let entry = (value, duty(value));
+    if split && index == invoices.len() {
+        let old = invoices.capacity();
+        if index == old {
+            let extra = old.max(4).min(*spare);
+            if extra == 0 || invoices.try_reserve_exact(extra).is_err() {
+                return Some(entry);
+            }
+            *spare = spare.saturating_sub(invoices.capacity() - old);
+        }
+        invoices.push(entry);
+    }
+    Some(entry)
+}
+
+fn wave_limit(qty: i64, surplus: f64, committed: i64) -> i64 {
+    // Keep the original order of floating-point operations at the shelf boundary.
+    let remaining = surplus - committed as f64 / 1000.;
+    let mut cap = qty.min((remaining * 1000.).floor() as i64);
+    if cap as f64 / 1000. > remaining {
+        cap -= 1;
+    }
+    cap
 }
 
 // One guard per coarse phase, never per seller, trial quantity or route.
@@ -255,6 +319,7 @@ impl InitialWorld {
         // Each wave owns real stock and a distinct dispatch. Keep the quote
         // read-only until every wave can be paid and booked together.
         let mut receipts = BTreeMap::<String, i64>::new();
+        let mut invoice_slots = KIT_INVOICE_SLOTS;
         // The receiving polity and terminal stay fixed within this quote. A
         // pooled offer uses the unlocated destination instead of the station.
         let mut destinations = [None, None];
@@ -266,14 +331,16 @@ impl InitialWorld {
             let mut committed = BTreeMap::<String, i64>::new();
             let mut withdrawn = BTreeMap::<String, i64>::new();
             let mut start = kit.arrival;
-            while qty > 0 {
+            if qty <= 0 { continue; }
+            if budget <= kit.total {
                 count_work::<OBSERVE>(work, 0, 1);
-                let limit = budget - kit.total;
-                if limit <= 0 {
-                    return Ok(None);
-                }
-                let supplier_phase = QuotePhase::begin::<OBSERVE>(phases, 0);
-                let mut sellers = Vec::new();
+                return Ok(None);
+            }
+            // This read-only inquiry cannot increase stock or change terminal
+            // permissions. Keep market iteration order, including tied offers.
+            let mut sources = Vec::new();
+            {
+                let _phase = QuotePhase::begin::<OBSERVE>(phases, 0);
                 for (source, node) in &self.macro_economy.local {
                     if source == center {
                         continue;
@@ -287,24 +354,35 @@ impl InitialWorld {
                     } else {
                         self.macro_economy.aggregate_surplus(&node.unit, &good)
                     };
-                    let surplus =
-                        surplus - committed.get(source).copied().unwrap_or(0) as f64 / 1000.;
-                    let mut cap = qty.min((surplus * 1000.).floor() as i64);
-                    if cap as f64 / 1000. > surplus {
-                        cap -= 1;
-                    }
-                    if cap <= 0 {
+                    if wave_limit(qty, surplus, 0) <= 0 {
                         continue;
                     }
                     let Some(from) = terminal(self, source) else {
                         continue;
                     };
-                    let Some(modes) =
-                        policy.modes(&node.unit, &plant.polity, Some(&[from.clone(), to.clone()]))
+                    let Some(modes) = self.equipment_trade_modes(&from,&to,&good,&policy)
                     else {
                         continue;
                     };
-                    let Some(mut route) = self.transport.bulk_route(&from, &to, modes) else {
+                    sources.push(KitSource {
+                        market: source, node, stock, surplus, terminal: from, modes, invoices: Vec::new(),
+                    });
+                }
+            }
+            while qty > 0 {
+                count_work::<OBSERVE>(work, 0, 1);
+                let limit = budget - kit.total;
+                if limit <= 0 {
+                    return Ok(None);
+                }
+                let supplier_phase = QuotePhase::begin::<OBSERVE>(phases, 0);
+                let mut sellers = Vec::new();
+                for offer in &mut sources {
+                    let (source, node) = (offer.market, offer.node);
+                    let (from, modes) = (offer.terminal.as_str(), offer.modes);
+                    let cap = wave_limit(qty, offer.surplus, committed.get(source).copied().unwrap_or(0));
+                    if cap <= 0 { continue; }
+                    let Some(mut route) = self.transport.bulk_route(from, &to, modes) else {
                         continue;
                     };
                     if self.market_unit_at(&route.route.from) != Some(node.unit.as_str()) {
@@ -316,7 +394,7 @@ impl InitialWorld {
                         self.customs_endpoint(&plant.polity, if located { &to } else { "" }));
                     let domestic = node.unit == plant.polity;
                     let (origin, uniform) = source_tariffs.entry(source.as_str()).or_insert_with(|| {
-                        let origin = self.customs_endpoint(&node.unit, if located { &from } else { "" });
+                        let origin = self.customs_endpoint(&node.unit, if located { from } else { "" });
                         let uniform = dest.uniform_rate(&origin, domestic);
                         (origin, uniform)
                     });
@@ -330,15 +408,16 @@ impl InitialWorld {
                     };
                     let mut fare = 0;
                     let mut load = 0;
+                    let mut last_milli = 0;
                     let mut input_quote = self.macro_economy
-                        .construction_input_quotes(&node.unit, source, &good, Some(stock));
+                        .construction_input_quotes(&node.unit, source, &good, Some(offer.stock));
                     for q in 1..=cap {
                         count_work::<OBSERVE>(work, 1, 1);
-                        let slots = mass.slots_milli(q)?;
+                        let slots = if q <= last_milli { load } else { mass.slots_milli(q)? };
                         if slots != load {
                             if slots > route.ceiling {
                                 let Some(wider) =
-                                    self.transport.bulk_route_for_load(&from, &to, modes, slots)
+                                    self.transport.bulk_route_for_load(from, &to, modes, slots)
                                 else {
                                     break;
                                 };
@@ -362,22 +441,20 @@ impl InitialWorld {
                                 break;
                             }
                             load = slots;
+                            last_milli = mass.milli_fitting(load);
                             fare = plan.fare_centimes();
                             if fare <= 0 {
                                 break;
                             }
                             seller.plans.insert(slots, plan);
                         }
-                        let Ok(value) = input_quote(q) else {
-                            break;
-                        };
-                        if value <= 0 || value > room || value > limit {
-                            break;
-                        }
-                        let duty = match *uniform {
-                            Some(rate) => CustomsEndpoint::duty(value, rate),
-                            None => dest.duty_from(origin, domestic, value),
-                        };
+                        let Some((value, duty)) = wave_invoice(
+                            &mut offer.invoices, &mut invoice_slots, good == "machinery", q, room.min(limit),
+                            || input_quote(q), |value| match *uniform {
+                                Some(rate) => CustomsEndpoint::duty(value, rate),
+                                None => dest.duty_from(origin, domestic, value),
+                            },
+                        ) else { break; };
                         let cost = value.saturating_add(fare).saturating_add(duty);
                         if i128::from(cost) * i128::from(seller.floor.1)
                             < i128::from(seller.floor.0) * i128::from(q)
@@ -445,9 +522,8 @@ impl InitialWorld {
                         .max();
                     if let Some(at) = clear {
                         let from = terminal(self, source).unwrap();
-                        let modes = policy
-                            .modes(unit, &plant.polity, Some(&[from.clone(), to.clone()]))
-                            .unwrap();
+                        let Some(modes)=self.equipment_trade_modes(&from,&to,&good,&policy)
+                            else {return Ok(None)};
                         let Some(route) = self.transport.bulk_route_for_load(
                             &from,
                             &to,
@@ -497,6 +573,7 @@ impl InitialWorld {
                         owner: owner.into(),
                         origin: plan.route().from.clone(),
                         purchase_unit_price: price,
+                        retail_ticks: None,
                         purchase_centimes: value,
                         freight_centimes: 0,
                         carrier_account_id: None,
@@ -510,6 +587,8 @@ impl InitialWorld {
                             destination_stock: center.into(),
                             hold: key.clone(),
                             duties,
+                            supplement:None,
+                            added_fares:BTreeMap::new(),
                             installed_minute: None,
                         }),
                     };
@@ -537,11 +616,25 @@ impl InitialWorld {
         loan: Option<Vec<RetrofitLoan>>,
     ) -> io::Result<()> {
         let now = self.clock.snapshot().total_minutes;
+        let lot = &kit.cargo.first().ok_or_else(|| invalid("empty retrofit order"))?.0;
+        let site = &lot.equipment.as_ref().ok_or_else(|| invalid("missing retrofit site"))?.organization;
+        if self.equipment_buyer(site, &lot.owner).is_none()
+            || self.ledger.default_account(&lot.owner).is_none_or(|a| a.account_id != payer)
+        {
+            return Err(invalid("改装厂运营方、货主与付款账户不符"));
+        }
+        if self.has_owned_equipment(site) {
+            return Err(invalid("原设备尚在运输、待安装或封存中，不能重复购置"));
+        }
         // A payment for the old-format key also owns this order slot.
         if kit.key().strip_suffix("|works").is_some_and(|old| self.ledger.has_payment_batch(old)) {
             return Err(invalid("retrofit order already paid"));
         }
         if let Some(contracts) = &loan {
+            if contracts.iter().any(|c|c.principal>self.bank_approval_room(&c.lender,&c.borrower,
+                crate::formal_bootstrap::finance::private_credit::LoanPurpose::Expansion)) {
+                return Ok(());
+            }
             let lot = &kit.cargo[0].0;
             let mut lenders = BTreeSet::new();
             let terms: Vec<_> = contracts.iter().collect();
@@ -578,6 +671,16 @@ impl InitialWorld {
         }
         // A stale sub-order must invalidate the whole kit before any booking
         // or signed debit. Simulate the same ordered subtractions as credit_purchase.
+        let policy=self.trade_policy();
+        for (lot,plan,_) in &kit.cargo {
+            let e=lot.equipment.as_ref().unwrap();
+            let Some(from)=terminal(self,&e.source_stock) else {return Ok(())};
+            let Some(to)=terminal(self,&e.destination_stock) else {return Ok(())};
+            if self.equipment_trade_modes(&from,&to,&lot.good,&policy).is_none()
+                || self.freight_trade_modes(lot,&plan.route().from,&plan.route().to,&policy).is_none() {
+                return Ok(());
+            }
+        }
         let mut available = BTreeMap::new();
         let mut aggregate = BTreeMap::new();
         let mut receipts = BTreeMap::new();
@@ -669,6 +772,8 @@ impl InitialWorld {
         let issues: Vec<_> = loans.iter().map(|l| l.funding(credit, payer)).collect();
         let result = fund(ledger, &issues, now, &checkout).map(|()| {
             for (loan, issue) in loans.into_iter().zip(issues) {
+                // Financing this delivered kit is separate from the bank's
+                // weekly register of industrial applicants.
                 credit.flows.insert(issue.id.clone(), issue);
                 credit.retrofits.insert(loan.kit.clone(), loan);
             }
@@ -725,7 +830,10 @@ impl InitialWorld {
         };
         for lot in lots {
             order.ready &= lot.equipment.as_ref().is_some_and(|e| e.hold == order.key)
-                && matches!(lot.state, FreightState::Delivered { .. });
+                && matches!(lot.state, FreightState::Delivered { .. })
+                && self.equipment_operator(lot).is_some()
+                && lot.equipment.as_ref().is_some_and(|e| e.supplement.is_none())
+                && !self.unpaid_cargo_bill(lot.id);
             let qty = order.quantities.entry(lot.good.clone()).or_default();
             if let Some(total) = qty.checked_add(lot.quantity_milli) {
                 *qty = total;
@@ -737,6 +845,42 @@ impl InitialWorld {
             }
         }
         Some(order)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_matches_site(&self, site: &str, order: &Order) -> bool {
+        order.ready && self.kit_manifest_matches_site(site,order)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_manifest_matches_site(&self, site:&str, order:&Order) -> bool {
+        let Some((_, firm, _, _)) = parse_key(&order.key) else { return false };
+        let Some(line) = self.enterprises.lines.get(firm) else { return false };
+        let plant = &line.plant;
+        let lines = self.private_credit().sites.get(site).map_or(plant.daily_capacity, |s| s.daily_capacity);
+        if plant.organization() != site || lines != i64::from(order.lines) || line.state.retrofit().is_some()
+            || self.enterprises.construction.removed(firm)
+            || self.administrative_state.get(plant.district_id).is_some_and(|s| s.contested) { return false; }
+        let options = catalog().site_options(&plant.recipe, order.lines, plant.batch_scale());
+        let (Ok(active), Ok(target)) = (options.method(line.state.current_id()), options.method(&order.target))
+            else { return false };
+        order.complete_manifest(active, target)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_site(&self, hold: &str) -> Option<String> {
+        let (_, firm, _, _) = parse_key(hold)?;
+        Some(self.funded_site_base(firm)?.organization())
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_purchase_day(&self, hold: &str) -> Option<i64> {
+        Some(parse_key(hold)?.0 / MINUTES_PER_DAY)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_custody_dates(&self, hold: &str) -> Option<(i64, Option<i64>)> {
+        let (purchase, ..) = parse_key(hold)?;
+        let mut lots = self.freight.lots.values().filter(|l| l.equipment.as_ref().is_some_and(|e| e.hold == hold)).peekable();
+        let installed = lots.peek()?.equipment.as_ref()?.installed_minute;
+        lots.all(|l| matches!(l.state, FreightState::Delivered { .. }) && !self.unpaid_cargo_bill(l.id)
+            && l.equipment.as_ref().is_some_and(|e| e.supplement.is_none() && e.installed_minute == installed))
+            .then_some((purchase / MINUTES_PER_DAY, installed.map(|m| m / MINUTES_PER_DAY)))
     }
 
     pub(in crate::formal_bootstrap) fn install_kit(&mut self, order: Order, now: i64) {
@@ -814,9 +958,7 @@ impl InitialWorld {
         let e = lot.equipment.as_ref().ok_or_else(bad)?;
         let (minute, firm, _, _) = parse_key(&e.hold).ok_or_else(bad)?;
         let plant = &self.enterprises.lines.get(firm).ok_or_else(bad)?.plant;
-        let [dispatch] = lot.dispatches.as_slice() else {
-            return Err(bad());
-        };
+        let dispatch=lot.dispatches.first().filter(|_|lot.valid_equipment_route()).ok_or_else(bad)?;
         if e.organization != plant.organization()
             || lot.arbitrage.is_some()
             || self.ledger.payment_minute(&format!("purchase:{reference}")) != Some(minute)
@@ -857,9 +999,7 @@ impl InitialWorld {
             let from = terminal(self, &e.source_stock).ok_or_else(bad)?;
             let to = terminal(self, &e.destination_stock).ok_or_else(bad)?;
             let market = &self.macro_economy.markets()[&plant.polity].id;
-            let [dispatch] = lot.dispatches.as_slice() else {
-                return Err(bad());
-            };
+            let dispatch=lot.dispatches.first().filter(|_|lot.valid_equipment_route()).ok_or_else(bad)?;
             if self.credit_center(plant).as_ref().unwrap_or(market) != &e.destination_stock
                 || self.market_unit_at(&lot.origin)
                     != Some(self.macro_economy.local[&e.source_stock].unit.as_str())
@@ -981,6 +1121,30 @@ impl InitialWorld {
         }
         count
     }
+}
+
+#[test]
+fn machinery_waves_keep_only_goods_and_duty() {
+    let mut invoices = Vec::new();
+    let mut spare = 2;
+    assert_eq!(wave_invoice(&mut invoices, &mut spare, true, 1, 100, || Ok(33), |v| v / 10), Some((33, 3)));
+    assert_eq!(wave_invoice(&mut invoices, &mut spare, true, 2, 100, || Ok(65), |v| v / 10), Some((65, 6)));
+    assert_eq!(spare, 0);
+    assert_eq!(wave_invoice(&mut invoices, &mut spare, true, 1, 33, || panic!(), |_| panic!()), Some((33, 3)));
+    assert_eq!(wave_invoice(&mut invoices, &mut spare, true, 2, 64, || panic!(), |_| panic!()), None);
+    assert_eq!(wave_invoice(&mut invoices, &mut spare, true, 3, 100, || Ok(98), |v| v / 10), Some((98, 9)));
+    assert_eq!(invoices.len(), 2);
+    let mut other = Vec::new();
+    assert_eq!(wave_invoice(&mut other, &mut spare, true, 1, 33, || Ok(32), |_| 1), Some((32, 1)));
+    assert_eq!(other.capacity(), 0);
+    // The original floating-point shelf check floors (0.125 - 0.100) * 1000.
+    assert_eq!(wave_limit(100, 0.125, 100), 24);
+    assert_eq!(wave_limit(100, 0.125, 125), 0);
+    let mut single = Vec::new();
+    let mut spare = KIT_INVOICE_SLOTS;
+    assert_eq!(wave_invoice(&mut single, &mut spare, false, 1, 33, || Ok(33), |_| 0), Some((33, 0)));
+    assert_eq!(spare, KIT_INVOICE_SLOTS);
+    assert!(single.is_empty());
 }
 
 #[test]

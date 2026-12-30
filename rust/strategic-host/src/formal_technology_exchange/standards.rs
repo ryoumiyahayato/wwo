@@ -75,8 +75,8 @@ impl InitialWorld {
         Ok([a.to_owned(),b.to_owned()])
     }
     fn accord_entry(&mut self,host:&str,guest:&str)->io::Result<(&mut Accord,usize)> {
-        let party=match self.appointed_government(){Some(id) if id==host=>0,Some(id) if id==guest=>1,
-            _=>return Err(invalid("无权代表缔约政府。"))};
+        let party = [host, guest].iter().position(|government| self.player_commands_government(government))
+            .ok_or_else(|| invalid("无权代表缔约政府。"))?;
         let units=self.diplomatic_units(host,guest)?;
         let id=key(&units[0],&units[1]); let pairs=&mut self.technology_v2.standards.pairs;
         if !pairs.contains_key(&id)&&pairs.len()>=MAX{return Err(invalid("在办工约已满。"));}
@@ -153,7 +153,7 @@ impl InitialWorld {
             // expense already authorized. Each cabinet must have a free budget and
             // an independent negotiating mandate. Never act for the player's cabinet.
             if self.technology_v2.standards.pairs.len()>=MAX || slot(&id)%7!=self.clock.current_day().rem_euclid(7)
-                || [host,guest].contains(&self.appointed_government().unwrap_or(""))
+                || [host,guest].iter().any(|g| self.player_commands_government(g))
                 || self.bilateral_relation(host,guest).is_none_or(|r|r.treaty_index(
                     crate::formal_bootstrap::organization_diplomacy::TreatyKind::TradeAgreement,host).is_none())
                 || ![host,guest].iter().all(|g|self.government_decision_profile(g).is_some_and(|p|p.bilateral_appetite(true)>=0)
@@ -184,7 +184,7 @@ impl InitialWorld {
         // A metrology proposal follows completed physical comparison. Ratification
         // of a counterpart's proposal is a later, separate cabinet decision.
         for (side,gov) in [&host,&guest].into_iter().enumerate(){
-            if self.appointed_government()==Some(gov.as_str()) ||
+            if self.player_commands_government(gov) ||
                 !self.government_decision_profile(gov).is_some_and(|d|d.bilateral_appetite(true)>=0){continue}
             next[side]|=previous[1-side];
             if side==0 && p.held_year.is_some(){next[side]|=MEASURES;}

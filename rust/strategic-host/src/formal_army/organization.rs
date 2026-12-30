@@ -29,11 +29,16 @@ impl ArmyBook {
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn change_military_parent(&mut self, unit: &OrgId, government: &OrgId) -> io::Result<()> {
         self.ensure_military_parent(government)?;
-        self.org_registry.reparent_military(unit, government)
+        self.org_registry.reparent_military(unit, government)?;
+        self.org_registry.withdraw_superior_office(unit, self.clock.current_day());
+        Ok(())
     }
     pub(super) fn ensure_military_parent(&mut self, parent: &OrgId) -> io::Result<()> {
         if self.org_registry.get(parent).is_err() {
             self.org_registry.insert(command_organization(parent.clone(), Kind::CentralGovernment)?, None)?;
+            if self.regime_government(parent.as_str()).is_some() {
+                self.initialize_organization_office(parent.as_str());
+            }
         }
         Ok(())
     }
@@ -43,6 +48,7 @@ impl InitialWorld {
         self.ensure_military_parent(&government)?;
         self.org_registry.insert(command_organization(unit.clone(), Kind::MilitaryUnit)?,
             Some((&government, Percent::new(100)?)))?;
+        self.initialize_organization_office(id);
         Ok(unit)
     }
 }
@@ -59,7 +65,28 @@ impl InitialWorld {
         for (id, government) in legacy {
             let owner = self.military_parent_id(&government)?;
             let unit = self.register_military_org(&id, owner)?;
+            if self.political_successor(&government).is_some() {
+                self.org_registry.set_parent_control(&unit, Percent::default())?;
+                self.armies.pending.retain(|key| key != &id);
+                self.armies.units.get_mut(&id).unwrap().destination = None;
+            }
             self.armies.units.get_mut(&id).expect("listed army").organization = unit;
+        }
+        // Old slots recorded both underground and announced guerrillas as
+        // Guerrilla. The saved charter is the only evidence of which was
+        // visible. Keep it intact and remember that projection separately.
+        if self.armies.field_visibility.is_empty() {
+            for (id, order) in &self.armies.directives {
+                if order.posture != ArmyPosture::Guerrilla { continue; }
+                let army = self.armies.units.get(id).ok_or_else(|| invalid("unknown directive unit"))?;
+                let row = self.org_registry.live(&army.organization)?;
+                let state = if row.charter().openness.get() < 50 {
+                    FieldVisibility::Concealed
+                } else {
+                    FieldVisibility::Announced
+                };
+                self.armies.field_visibility.insert(id.clone(), state);
+            }
         }
         Ok(())
     }

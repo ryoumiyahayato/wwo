@@ -16,13 +16,14 @@ pub fn get() -> &'static Identity {
         let number = fields.next().and_then(|field| field.parse().ok()).unwrap_or(0);
         let commit = fields.next().unwrap_or("unknown");
         let state = fields.next().unwrap_or("unknown");
+        let series = if fields.next() == Some("local") { "Local" } else { "Build" };
         let stage = env!("CARGO_PKG_VERSION");
         let short = commit.get(..9).unwrap_or(commit);
         let display = if number == 0 {
             format!("{stage} · {short} · unnumbered")
         } else {
             let dirty = if state == "dirty" { " dirty" } else { "" };
-            format!("{stage} · {short}{dirty} · Build {number}")
+            format!("{stage} · {short}{dirty} · {series} {number}")
         };
         Identity { display, commit, state, number }
     })
@@ -30,7 +31,11 @@ pub fn get() -> &'static Identity {
 
 pub fn display() -> &'static str { &get().display }
 
-pub fn window_title() -> String { format!("WWO | {}", display()) }
+pub fn window_title() -> String {
+    if option_env!("WWO_ISOLATED_LOCAL_ROOT").is_some() {
+        format!("WWO 组织 | {}", display())
+    } else { format!("WWO | {}", display()) }
+}
 
 #[cfg(windows)]
 pub fn check() -> std::io::Result<()> {

@@ -85,6 +85,9 @@ impl Plan {
     }
     pub(crate) fn merchant_cover(&self) -> bool { self.insured_merchant }
     pub(crate) fn pooled_steam(&self) -> bool { self.pooled_steam }
+    pub(crate) fn bunker_stops(&self) -> impl Iterator<Item = (&str, &BunkerCall)> {
+        self.bunker_calls.iter().map(|(&i, call)| (self.route.legs[i].from.as_str(), call))
+    }
     fn with_quay_at(&self, leg: usize) -> bool {
         self.liner_fuel_fare.is_some() || self.bunker_calls.contains_key(&leg)
     }
@@ -430,6 +433,14 @@ pub(crate) struct BulkRoute {
 // transit minutes second. Passenger journey planning is independent.
 struct BulkTree(Vec<BulkNode>);
 
+/// Scoped to one clearing. Fuel at a departure quay can change between
+/// clearings and must never enter the persistent physical route cache.
+#[derive(Default)]
+pub(crate) struct BunkerRoutes {
+    calls: BTreeMap<(usize, usize, u32), bool>,
+    trees: BTreeMap<(usize, u8, u32, BTreeSet<String>), BulkTree>,
+}
+
 // Keep the wider-path distance in the same space as the old optional
 // predecessor pair. No predecessor for the root or unreachable stations.
 #[derive(Clone, Copy)]
@@ -445,6 +456,11 @@ impl BulkTree {
     }
 
     fn for_traffic(net: &TransportNetwork, start: usize, technology: &[u64], load: u32, traffic: Traffic) -> Self {
+        Self::filtered(net, start, technology, load, traffic, |_, _| true)
+    }
+
+    fn filtered(net: &TransportNetwork, start: usize, technology: &[u64], load: u32, traffic: Traffic,
+        mut allowed: impl FnMut(usize,usize)->bool) -> Self {
         use std::{cmp::Reverse, collections::BinaryHeap};
         let minimize_fare = load == 1 && traffic == Traffic::Trade;
         let mut nodes = vec![BulkNode { parent: usize::MAX, edge: usize::MAX, minutes: u64::MAX }; net.nodes.len()];
@@ -463,7 +479,8 @@ impl BulkTree {
                 if next >= costs[arc.to] || !ModeSet::ALL.contains(edge.mode)
                     || !net.availability[arc.segment].supports(load)
                     || net.freight_limits(arc.segment, edge.profile.capacity_units,
-                        technology.get(node).copied().unwrap_or(0)).class_limit(traffic) < load { continue; }
+                        technology.get(node).copied().unwrap_or(0)).class_limit(traffic) < load
+                    || !allowed(node, arc.segment) { continue; }
                 nodes[arc.to] = BulkNode { parent: node, edge: arc.segment, minutes: next.1 };
                 costs[arc.to] = next;
                 queue.push(Reverse((next, arc.to)));
@@ -1069,6 +1086,40 @@ impl Operations {
             Traffic::PlayerFreight, i64::MAX, sample.naval_origin.as_deref(), None).ok()
     }
 
+    // Only a failed liner quotation may request this alternative. Reuse one
+    // directed one-slot tree per merchant and access policy, then let the
+    // merchant resize, price and book the actual load as for the primary.
+    pub(crate) fn merchant_bunker_sample(&self, failed: &Plan, modes: ModeSet,
+        cache: &mut BunkerRoutes, can_supply: impl Fn(&str, i64)->bool) -> Option<Plan> {
+        let net = &self.network;
+        let route = failed.route();
+        let start = *net.node_ids.get(&route.from)?;
+        let end = *net.node_ids.get(&route.to)?;
+        let BunkerRoutes { calls, trees } = cache;
+        let mut missing = false;
+        for leg in route.legs.iter().filter(|leg| leg.mode == TransportMode::Shipping) {
+            let line = *net.segment_ids.get(&leg.segment_id)?;
+            let from = *net.node_ids.get(&leg.from)?;
+            if !self.supplied_edge(from, line, failed.load, calls, &can_supply) {
+                missing = true;
+                break;
+            }
+        }
+        if !missing { return None; }
+        let blocked = net.blocked_for_trip(failed.naval_origin(), &route.to);
+        let tree = trees.entry((start, modes.0, 1, blocked.clone())).or_insert_with(|| {
+            BulkTree::filtered(net, start, &self.freight_technology, 1, Traffic::PlayerFreight, |from, line| {
+                let edge = &net.segments[line];
+                modes.contains(edge.mode) && !blocked.contains(&edge.id)
+                    && self.supplied_edge(from, line, 1, calls, &can_supply)
+            })
+        });
+        let path = tree.path(net, start, end)?;
+        let alternate = net.describe(&TransportRequest { from: route.from.clone(), to: route.to.clone(),
+            allowed_modes: modes, capacity_units: 1 }, &path);
+        self.schedule(alternate, 1, failed.departure, Traffic::PlayerFreight, i64::MAX, Some(failed.naval_origin())).ok()
+    }
+
     // A lot is sized to this path's physical bottleneck. Increasing its load up to the
     // ceiling cannot reveal a lower posted fare on a wider service.
     pub(crate) fn prepare_bulk_trees(&mut self, stations: &[(usize, u32)]) {
@@ -1092,6 +1143,108 @@ impl Operations {
     }
 
     pub(crate) fn line_count(&self) -> usize { self.calendars.len() }
+
+    fn supplied_edge(&self, from: usize, line: usize, load: u32,
+        calls: &mut BTreeMap<(usize, usize, u32), bool>, can_supply: &impl Fn(&str, i64)->bool) -> bool {
+        let edge = &self.network.segments[line];
+        edge.mode != TransportMode::Shipping || *calls.entry((from,line,load)).or_insert_with(|| {
+            self.pooled_steam_kg(load, edge.profile.travel_minutes)
+                .is_some_and(|kg| can_supply(&self.network.nodes[from].id, kg))
+        })
+    }
+
+    // One reverse traversal for up to 64 shelves. Each bit travels only over
+    // that bidder's permitted arcs. A reachable shelf still needs a live quote.
+    pub(crate) fn supplied_departures(&self, end: usize, origins: &[(usize, ModeSet)],
+        cache: &mut BunkerRoutes, can_supply: impl Fn(&str, i64)->bool) -> u64 {
+        let net = &self.network;
+        if origins.is_empty() || net.outgoing[end].is_empty() && net.catalogue.known(&net.nodes[end].id) {
+            return 0;
+        }
+        assert!(origins.len() <= u64::BITS as usize);
+        let mut allowed = [0_u64; u8::BITS as usize]; // Same bit positions as ModeSet::only.
+        let mut blocked = BTreeMap::<String,u64>::new();
+        let mut targets = vec![0_u64; net.nodes.len()];
+        let mut remaining = 0_u64;
+        for (i, &(start, modes)) in origins.iter().enumerate() {
+            if start == end || net.outgoing[start].is_empty() { continue; }
+            let bit = 1_u64 << i;
+            remaining |= bit;
+            targets[start] |= bit;
+            for (j, mask) in allowed.iter_mut().enumerate() {
+                if modes.0 & (1 << j) != 0 { *mask |= bit; }
+            }
+            for line in net.blocked_for_trip(&net.nodes[start].id, &net.nodes[end].id) {
+                *blocked.entry(line).or_default() |= bit;
+            }
+        }
+        if remaining == 0 { return 0; }
+        let mut seen = vec![0_u64; net.nodes.len()];
+        seen[end] = remaining;
+        let mut queue = std::collections::VecDeque::from([(end, remaining)]);
+        let mut found = 0;
+        while let Some((node, bits)) = queue.pop_front() {
+            let bits = bits & remaining;
+            if bits == 0 { continue; }
+            for &(from, line) in &self.incoming[node] {
+                let edge = &net.segments[line];
+                let next = bits & remaining & !seen[from] & allowed[edge.mode as usize]
+                    & !blocked.get(&edge.id).copied().unwrap_or_default();
+                if next == 0 || !net.availability[line].supports(1)
+                    || net.freight_limits(line, edge.profile.capacity_units,
+                        self.freight_technology.get(from).copied().unwrap_or(0)).class_limit(Traffic::Trade) == 0
+                    || !self.supplied_edge(from, line, 1, &mut cache.calls, &can_supply) { continue; }
+                seen[from] |= next;
+                found |= next & targets[from];
+                remaining &= !found;
+                if remaining == 0 { return found; }
+                queue.push_back((from, next));
+            }
+        }
+        found
+    }
+
+    pub(crate) fn bunker_route(&self, primary: Arc<BulkRoute>, modes: ModeSet, load: u32,
+        cache: &mut BunkerRoutes, can_supply: impl Fn(&str, i64)->bool) -> Option<Arc<BulkRoute>> {
+        let net = &self.network;
+        let BunkerRoutes { calls, trees } = cache;
+        let mut supplied = |from, line| self.supplied_edge(from, line, load, calls, &can_supply);
+        if primary.departures.iter().zip(&primary.lines).all(|(&from,&line)| supplied(from,line)) {
+            return Some(primary);
+        }
+        let start = *primary.departures.first()?;
+        let end = *net.node_ids.get(&primary.route.to)?;
+        let blocked = net.blocked_for_trip(&net.nodes[start].id, &net.nodes[end].id);
+        let tree = trees.entry((start,modes.0,load,blocked.clone())).or_insert_with(|| {
+            BulkTree::filtered(net,start,&self.freight_technology,load,Traffic::Trade, |node,line| {
+                let edge = &net.segments[line];
+                modes.contains(edge.mode) && !blocked.contains(&edge.id) && supplied(node,line)
+            })
+        });
+        let path = tree.path(net,start,end)?;
+        let mut route = net.describe(&TransportRequest { from: net.nodes[start].id.clone(),
+            to: net.nodes[end].id.clone(), allowed_modes: modes, capacity_units: load }, &path);
+        self.nominal_profiles(&mut route);
+        let lines: Vec<_> = path.iter().map(|&(_, i, _)| i).collect();
+        let departures: Vec<_> = path.iter().map(|&(node, _, _)| node).collect();
+        let ceiling = Self::bulk_ceiling(net,&self.freight_technology,&lines,&departures);
+        Some(Arc::new(BulkRoute { route: Arc::new(route), lines, departures, ceiling }))
+    }
+
+    /// One-off exact loads may reuse a wholesale tree but must not leave a
+    /// permanent origin × quantity cache behind after an inquiry.
+    pub(crate) fn one_off_station_route(&mut self, start: usize, end: usize, modes: ModeSet, load: u32)
+        -> Option<Arc<BulkRoute>> {
+        let path = self.station_route(start, end, modes, 1)?;
+        if path.ceiling >= load { return Some(path); }
+        let key = (start, end, modes.0, load);
+        if let Some(route) = self.bulk_routes.get(&key) { return route.clone(); }
+        let existing = self.bulk_trees.contains_key(&(start, load));
+        let result = self.station_route(start, end, modes, load);
+        self.bulk_routes.remove(&key);
+        if !existing { self.bulk_trees.remove(&(start, load)); }
+        result
+    }
 
     pub(crate) fn station_route(&mut self, start: usize, end: usize, modes: ModeSet, load: u32) -> Option<Arc<BulkRoute>> {
         let key = (start, end, modes.0, load);
@@ -1392,7 +1545,19 @@ impl Operations {
     fn insert(&mut self, plan: Plan, traffic: Traffic, status: Status) -> u64 {
         let id = self.state.next_id;
         self.state.next_id += 1;
+        let mut booked_legacy_bp = BTreeMap::new();
         for (index, leg) in plan.route.legs.iter().enumerate() {
+            // A checkpoint may outlive the departure authority. Capture its
+            // released allowance only on the leg actually contracted under
+            // it. Current quotes have an empty technology table.
+            if !self.freight_technology.is_empty() && plan.service_limits && !traffic.seats() {
+                if let Some(bp) = self.network.node_ids.get(&leg.from)
+                    .and_then(|&node| self.freight_technology.get(node))
+                    .and_then(|&value| u16::try_from(value).ok())
+                    .filter(|bp| (1..=MAX_BOOKED_LEGACY_BP).contains(bp)) {
+                    booked_legacy_bp.insert(index, bp);
+                }
+            }
             if plan.with_quay_at(index) {
                 if let Some((pier,work))=self.liner_pier(leg) {
                     Self::mark_liner_pier(&mut self.calendars,&mut self.berth_pools,self.berth_edges.get(&pier),pier,plan.windows[index].starts,work,plan.load,1);
@@ -1410,7 +1575,7 @@ impl Operations {
         }
         if traffic.visible() { self.visible.insert(id); }
         let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false,
-            intercepted_at: None, merchant_casualty: false, booked_legacy_bp: BTreeMap::new(), public_bunker_paid: None, public_fare_earned: false };
+            intercepted_at: None, merchant_casualty: false, booked_legacy_bp, public_bunker_paid: None, public_fare_earned: false };
         if reservation.freight {
             self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
         }
@@ -1442,6 +1607,19 @@ impl Operations {
         self.state.reservations.get(&id).is_some_and(|r|
             r.plan.route.legs.iter().enumerate().any(|(i,l)| l.mode == TransportMode::Shipping
                 && (i < r.leg || i == r.leg && (r.status.aboard() || r.intercepted_at.is_some()))))
+    }
+
+    pub(crate) fn active_bunker_tickets(&self) -> impl Iterator<Item=(u64, &Plan, Traffic)> {
+        self.state.reservations.iter().filter_map(move |(&id,r)| {
+            if r.plan.bunker_calls.is_empty() || r.stop_at_next || r.intercepted_at.is_some()
+                || !matches!(r.status, Status::Scheduled | Status::Moving) { return None; }
+            let next = r.leg + usize::from(r.status.aboard());
+            if r.plan.bunker_calls.range(next..).next().is_none() { return None; }
+            let blocked = self.network.blocked_for_trip(r.plan.naval_origin(), &r.plan.route.to);
+            r.plan.route.legs[next..].iter().all(|leg| !blocked.contains(&leg.segment_id)
+                && self.network.availability(&leg.segment_id).is_some_and(|a| a.open))
+                .then_some((id,&r.plan,r.traffic))
+        })
     }
 
     pub(crate) fn booked_bunker_calls(&self, id: u64)
@@ -1704,11 +1882,11 @@ impl Operations {
     }
 
     pub fn advance(&mut self, now: i64) {
-        self.advance_with_bunkering(now, |_, _, _, _, _, _| None);
+        self.advance_with_bunkering(now, |_, _, _, _, _, _, _| None);
     }
 
     pub(crate) fn advance_with_bunkering(&mut self, now: i64,
-        mut load_bunker: impl FnMut(u64, usize, &Plan, &BunkerCall, i64, Traffic) -> Option<i64>) {
+        mut load_bunker: impl FnMut(&Self, u64, usize, &Plan, &BunkerCall, i64, Traffic) -> Option<i64>) {
         while let Some(at) = self.next_event().filter(|&at| at <= now) {
             self.advance_access(at);
             let mut ready = Vec::new();
@@ -1767,7 +1945,7 @@ impl Operations {
                 let paid = self.can_start(id).then(|| {
                     let r = &self.state.reservations[&id];
                     match r.plan.bunker_calls.get(&r.leg) {
-                        Some(call) => load_bunker(id, r.leg, &r.plan, call, at, r.traffic),
+                        Some(call) => load_bunker(self, id, r.leg, &r.plan, call, at, r.traffic),
                         None => Some(0),
                     }
                 }).flatten();
@@ -2398,6 +2576,38 @@ mod tests {
     const FORMER_ACCESS: &str = "access:empire_of_japan:hub:empire_of_japan:yokohama";
     const FORMER_FROM: &str = "area:empire_of_japan";
     const FORMER_TO: &str = "hub:empire_of_japan:yokohama";
+
+    #[test]
+    fn supplied_departures_keep_rail_and_check_the_loading_end() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let ops = Operations::restore(bootstrap.sources(), 0, OperationsState::default()).unwrap();
+        let net = &ops.network;
+        let a = net.node_ids["place:paris"];
+        let b = net.node_ids["place:rouen"];
+        let rail = ModeSet::only(TransportMode::Rail);
+        let sea = ModeSet::only(TransportMode::Shipping);
+        let mut origins = [(a, rail); 64];
+        origins[0] = (b, rail);
+        origins[1] = (a, sea);
+        assert_eq!(ops.supplied_departures(b, &origins, &mut BunkerRoutes::default(),
+            |_, _| false), u64::MAX - 3);
+
+        let (from, to) = ops.incoming.iter().enumerate().find_map(|(to, arcs)| {
+            arcs.iter().find_map(|&(from, line)| {
+                let edge = &net.segments[line];
+                (edge.mode == TransportMode::Shipping && from != to && !net.outgoing[to].is_empty()
+                    && net.availability[line].supports(1)
+                    && net.freight_limits(line, edge.profile.capacity_units, 0).class_limit(Traffic::Trade) > 0
+                    && ops.pooled_steam_kg(1, edge.profile.travel_minutes).is_some()
+                    && !net.blocked_for_trip(&net.nodes[from].id, &net.nodes[to].id).contains(&edge.id))
+                    .then_some((from, to))
+            })
+        }).expect("operating sea leg");
+        for (port, expected) in [(to, 0), (from, 1)] {
+            assert_eq!(ops.supplied_departures(to, &[(from, sea)], &mut BunkerRoutes::default(),
+                |p, kg| p == net.nodes[port].id.as_str() && kg > 0), expected);
+        }
+    }
 
     #[test]
     fn bulk_technology_refresh_matches_cold_routes_in_both_directions() {

@@ -2,7 +2,7 @@ use super::super::{
     army::ArmySupply,
     dynamic_crises::{Decision, Scope},
     finance::{private_credit::BankStatus, BondOrder, BondPurpose, TaxRates},
-    regime::{Amendment, CentralDecision, DistrictAction, DistrictOrder, GovernmentProposal, LocalGovernance},
+    regime::{Amendment, CentralDecision, DistrictAction, DistrictOrder, LocalGovernance},
 };
 use super::*;
 use super::enterprise_lifecycle::SupplyMandate;
@@ -11,10 +11,13 @@ use crate::{formal_clock::MINUTES_PER_DAY, formal_ledger::MAX_AMOUNT, formal_mac
 
 #[path = "government_procurement.rs"]
 mod government_procurement;
+#[path = "government_rations.rs"]
+mod government_rations;
+pub(in crate::formal_bootstrap) use government_rations::RationSources;
 
 // Invert the spot invoice before rounding. The market rounds the total up,
 // so a rounded per-unit price can otherwise overrun a small appropriation.
-fn affordable_lot(cash: i64, price_ticks: i64, stock_milli: i64) -> i64 {
+pub(super) fn affordable_lot(cash: i64, price_ticks: i64, stock_milli: i64) -> i64 {
     let limit = i128::from(cash.max(0)) * 1000 * i128::from(PRICE_SCALE) / i128::from(price_ticks.max(1));
     limit.min(i128::from(stock_milli.clamp(0, 1_000_000_000))) as i64
 }
@@ -25,9 +28,9 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn supply_mandate(
         &self, plant: &IndustrialPlant, operator: &str, center: &str,
     ) -> Option<SupplyMandate> {
-        let sponsor = self.enterprises.construction.sponsor(operator);
-        let public = sponsor.and_then(|id| self.organization(id))
-            .is_some_and(|org| org.kind == OrganizationKind::Government);
+        if self.removed_factory(operator) { return None; }
+        let entity = self.org_registry.reporting_row(operator);
+        let public = entity.is_some_and(|r| self.public_proprietor(r));
         if !public && (!plant.is_market_opening() || self.enterprise_equity(operator).is_some()) {
             return None;
         }
@@ -50,7 +53,12 @@ impl InitialWorld {
                 .or_else(|| self.ledger.carried_opening(&plant.account(), center, None))?;
         }
         let government = self.supply_authority(plant)?;
-        if public && sponsor != Some(government) || self.political_organization(government).is_none()
+        // A territorial authority may not dictate a price solely because the
+        // operator is publicly owned, including by another government.
+        if public && !entity.is_some_and(|r| r.parent().is_some_and(|p| p.as_str() == government)
+                && r.can_direct(crate::org_core::SuperiorRight::Intervention)
+                && r.can_direct(crate::org_core::SuperiorRight::Finance))
+            || self.political_organization(government).is_none()
             || self.player_directs(government) {
             return None;
         }
@@ -173,7 +181,13 @@ impl InitialWorld {
         Ok(available(self).saturating_sub(protected).max(0))
     }
 
+    #[cfg(test)]
     pub(super) fn review_government(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<()> {
+        let budget=self.review_government_budget(owner,area,districts)?;
+        self.procure_government_stores_with_shifts(owner,&area.unit,districts,budget,vec![])
+    }
+
+    pub(super) fn review_government_budget(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<i64> {
         let day = self.clock.current_day();
         let now = self.clock.snapshot().total_minutes;
         let market = &self.macro_economy.markets()[&area.unit];
@@ -227,7 +241,7 @@ impl InitialWorld {
         let strain = under_pressure || due > cash || interest > income / 4 || expense > income && cash < expense;
         let war = self.active_opponent(owner).is_some();
         let tired = self.war_exhaustion(owner).is_some_and(|w| w.war_exhaustion >= 6000);
-        let rates = self.tax_rates(owner).unwrap();
+        let rates = self.statutory_rates(owner).unwrap();
         // The domestic levy is per four-week assessment. Keep the opening 10 bp as its neutral rate.
         let household_stress = district.and_then(|id| self.administration().get(id)).is_some_and(|row| {
             row.price_index_bp.is_some_and(|index| index >= 12_500)
@@ -240,6 +254,11 @@ impl InitialWorld {
             && !self.government_bonds(owner).any(|b| {
                 self.bond_payments(&b.id).is_some_and(|p| p.principal < b.principal)
             });
+        #[cfg(test)]
+        self.observe_fiscal_review(owner,if war {"war"} else if under_pressure {"pressure"}
+            else if due>cash {"debt"} else if interest>income/4 {"interest"} else if strain {"outgoings"}
+            else if cash.saturating_sub(expense)<2 {"cash"} else if self.discretionary_cash(owner)<2 {"protected"}
+            else if !surplus {"bonds"} else {"surplus"});
         let target: u16 = if surplus {
             3
         } else if consumer_stress {
@@ -270,9 +289,7 @@ impl InitialWorld {
             import_bp: step(rates.import_bp, import, 100),
         };
         if next != rates {
-            if let Err(error) = self.set_tax_rates(owner, next) {
-                if !crate::org_core::parliament::is_veto(&error) { return Err(error); }
-            }
+            self.refer_budget_rates(owner, next)?;
         }
         // War borrowing follows an actual outstanding field quote rather than
         // capitalizing yesterday's already settled expenditures.
@@ -311,13 +328,14 @@ impl InitialWorld {
                         action: DistrictAction::GrainRelief { good, quantity_milli },
                     })?;
                 } else if unsettled && !flexible && matches!(dominant, Some(0 | 4)) {
+                    let available = self.ledger.default_account(owner).map_or(0, |a| a.available);
                     let army = self
                         .armies()
                         .iter()
                         .find(|(k, a)| {
                             a.government == owner
+                                && available >= 14 * a.strength.min(500) as i64
                                 && self.can_police(owner, id, k)
-                                && cash >= 14 * a.strength.min(500) as i64
                         })
                         .map(|(k, _)| k.clone());
                     if let Some(army) = army {
@@ -337,25 +355,23 @@ impl InitialWorld {
         if war {
             self.protect_transport(owner, districts);
         } else if surplus {
-            let remaining = self.circulate_surplus(owner, &area.unit, districts, expense)?;
-            if remaining > 0 {
-                self.procure_government_stores(owner, &area.unit, districts, remaining)?;
-            }
+            return self.circulate_surplus(owner, &area.unit, districts, expense);
         }
-        Ok(())
+        Ok(0)
     }
 
     // One budget per government, even if it taxes several markets on different days.
     // Do not spend bond proceeds as a surplus. Retain half the uncommitted balance
     // for mid-cycle shocks and other projects (simulation policy).
-    fn circulate_surplus(&mut self, owner: &str, unit: &str, districts: &[AdminId], prior_expense: i64) -> io::Result<i64> {
+    fn circulate_surplus(&mut self, owner: &str, _unit: &str, _districts: &[AdminId], prior_expense: i64) -> io::Result<i64> {
         let cash = self.ledger.default_account(owner).map_or(0, |a| a.available);
         let free = self.discretionary_cash(owner);
         if free < 2 || cash <= prior_expense { return Ok(0); }
         let now = self.clock.snapshot().total_minutes;
         let since = now - REVIEW_DAYS * MINUTES_PER_DAY;
         let prior = self.ledger.carried_fiscal(owner, since);
-        if prior.committed { return Ok(0); }
+        if prior.committed || self.org_registry.allocation.last_served(owner,"rations")
+            .is_some_and(|day| day > self.clock.current_day() - REVIEW_DAYS) { return Ok(0); }
         let mut subsidies = prior.subsidies;
         for row in self.ledger.personal_receipts(owner).take_while(|r| r.minute > since).filter(|r| !r.incoming) {
             if row.id.starts_with("public_rations:") || row.id.starts_with("public_stock:") || row.kind == "bank_rescue" {
@@ -386,47 +402,7 @@ impl InitialWorld {
         }
         if budget == 0 { return Ok(0); }
 
-        // Simulation policy: a quarter for food, with unused funds returned
-        // to the same appropriation for the three non-food lines.
-        let mut rations = budget / 4;
-        if rations == 0 { return Ok(budget); }
-        let centers = self.procurement_centers(owner, unit, districts);
-        let market = self.macro_economy.markets()[unit].id.clone();
-        let payer = self.ledger.treasury_account(owner)?;
-        let seller = format!("account:market_receipts:{market}");
-        // Each controlled catchment gets at most one day of a staple. Leave a
-        // day's stock on sale and deduct any food already in public storage.
-        for (_, center) in centers {
-            if rations == 0 { break; }
-            let local = &self.macro_economy.local[&center];
-            if local.residents_served <= 0. { continue; }
-            let lot = local.goods.iter().filter_map(|(good, row)| {
-                if !self.macro_economy.is_staple(good) { return None; }
-                let stored = local.relief_food.get(good).copied().unwrap_or_default();
-                let need = (row.demanded - stored).max(local.reserve_bid(good, row.demanded)).min(row.inventory - row.demanded)
-                    .min(MAX_AMOUNT as f64 / 1000. - stored);
-                let milli = affordable_lot(rations, row.price_ticks(), (need * 1000.).floor() as i64);
-                if milli == 0 { return None; }
-                Some((milli, good.clone()))
-            }).max();
-            let Some((milli, good)) = lot else { continue };
-            self.ledger.ensure_market_seller(&market)?;
-            let id = format!("public_rations:{owner}:{center}:{good}:{}", self.clock.current_day());
-            let old_target = (local.goods[&good].demanded - local.relief_food.get(&good).copied().unwrap_or_default()).max(0.);
-            let winter_milli = if local.reserve_bid(&good, local.goods[&good].demanded) > 0. {
-                (milli - (old_target * 1000.).ceil() as i64).max(0)
-            } else { 0 };
-            let ledger = &mut self.ledger;
-            let paid = self.macro_economy.procure_crisis_relief(unit, &center, &good, milli, false, |amount| {
-                ledger.transfer(&id, &payer, &seller, amount, now, "purchase", &center)
-            })?;
-            let local = self.macro_economy.local.get_mut(&center).unwrap();
-            if winter_milli > 0 {
-                *local.seasonal.granary.entry(good).or_default() += winter_milli as f64 / 1000.;
-            }
-            rations -= paid;
-            budget -= paid;
-        }
+        // Quote food alongside civic and stores claims before spending.
         Ok(budget)
     }
 
@@ -451,14 +427,6 @@ impl InitialWorld {
         let Some(gov) = self.regime_government(owner) else {
             return Ok(());
         };
-        let Some(actor) = gov
-            .cabinet()
-            .leader
-            .clone()
-            .filter(|p| self.serves_government(owner, p))
-        else {
-            return Ok(());
-        };
         let desired = if labor {
             LocalGovernance::WorkersPeasantsSoldiers
         } else {
@@ -473,13 +441,7 @@ impl InitialWorld {
         } else {
             return Ok(());
         };
-        self.propose_government_change(owner, &actor, GovernmentProposal::Amend(amendment))?;
-        let motion = self.regime_government(owner).unwrap().motion.as_ref().unwrap();
-        // An autocrat may ratify directly; never manufacture electors' votes.
-        if motion.approvals.len() > motion.electorate.len() / 2 {
-            self.enact_government_change(owner, &actor)?;
-        }
-        Ok(())
+        self.autonomous_reform(owner, amendment)
     }
 
     fn protect_transport(&mut self, owner: &str, districts: &[AdminId]) {
@@ -521,6 +483,22 @@ impl InitialWorld {
     }
 }
 
+// The opening harvest can already cover this small order in another staple.
+// Model an exhausted public store before setting the shelf and treasury.
+#[cfg(test)]
+fn empty_ration_store(world: &mut InitialWorld, center: &str) {
+    let node = world.macro_economy.local.get_mut(center).unwrap();
+    assert!(node.public_meals.is_none(), "{center}: outstanding household shares");
+    node.seasonal.granary.clear();
+    node.relief_food.clear();
+    for row in node.goods.values_mut() {
+        row.demanded = 0.;
+        row.unmet = 0.;
+    }
+    node.goods.get_mut("wheat").unwrap().demanded = 2.;
+    assert_eq!(node.reserve_bid("wheat", 2.), 0., "{center}: separate winter order");
+}
+
 #[cfg(test)]
 mod treasury_circulation {
     use super::*;
@@ -547,17 +525,22 @@ mod treasury_circulation {
             let owner = format!("organization:gov_{unit}");
             let district = world.administrative_opening.places[place];
             let center = world.stock_center(unit, place);
-            let local = world.macro_economy.local.get_mut(&center).unwrap();
-            local.residents_served = 100.;
-            for row in local.goods.values_mut() { row.demanded = 0.; }
-            local.goods.get_mut("wheat").unwrap().demanded = 2.;
+            empty_ration_store(&mut world, &center);
+            world.macro_economy.local.get_mut(&center).unwrap().residents_served = 100.;
+            for other in ["paper","small_arms","ammunition"] {
+                world.macro_economy.set_test_local_inventory(&center,other,0.);
+            }
             world.macro_economy.set_test_local_inventory(&center, "wheat", 8.);
             let treasury = world.ledger.treasury_account(&owner)?;
             world.macro_economy.fund_scenario_treasury(unit, &mut world.ledger, &treasury, 0, 10_000)?;
             let cash = world.ledger.default_account(&owner).unwrap().available;
             let hold = format!("hold:{owner}");
             world.ledger.reserve(&hold, &treasury, cash)?;
-            world.circulate_surplus(&owner, unit, &[district], 0)?;
+            let review=|w:&mut InitialWorld, districts:&[AdminId]|->io::Result<()> {
+                let budget=w.circulate_surplus(&owner,unit,districts,0)?;
+                w.procure_government_stores_with_shifts(&owner,unit,districts,budget,vec![])
+            };
+            review(&mut world,&[district])?;
             assert_eq!(world.macro_economy.local[&center].goods["wheat"].inventory, 8.);
             world.ledger.release(&hold, cash)?;
             let before = world.ledger.cash_conservation();
@@ -565,11 +548,15 @@ mod treasury_circulation {
             let seller = world.ledger.market_cash(&market);
             let (_, cost) = world.macro_economy.credit_spot_quote(unit, &center, "wheat", 2000)?;
             let vouchers = world.ledger.monetary_vouchers().len();
-            world.circulate_surplus(&owner, unit, &[district, district], 0)?;
-            world.circulate_surplus(&owner, unit, &[district], 0)?;
+            review(&mut world,&[district,district])?;
+            review(&mut world,&[district])?;
             let local = &world.macro_economy.local[&center];
             assert_eq!(local.goods["wheat"].inventory, 6., "{unit}");
             assert_eq!(local.relief_food["wheat"], 2.);
+            let view=world.allocation_view(&owner)?;
+            let item=view.items.iter().find(|i|i.id=="rations").unwrap();
+            assert!(!item.active && item.serial>0);
+            assert!(item.detail.contains(&world.organization_currency(&owner).ledger_amount(i128::from(cost))));
             assert_eq!(world.ledger.default_account(&owner).unwrap().available, cash - cost);
             assert_eq!(world.ledger.market_cash(&market), seller + cost);
             assert_eq!(world.ledger.monetary_vouchers().len(), vouchers);

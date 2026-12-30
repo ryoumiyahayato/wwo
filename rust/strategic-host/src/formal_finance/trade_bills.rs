@@ -41,6 +41,10 @@ impl BillBook {
 #[derive(Clone, Copy)]
 enum Recovery { Sale(i64), Indemnity, Endorsement }
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn unpaid_cargo_bill(&self,lot:u64)->bool {
+        self.finance.private_credit.sea_bills.live.contains_key(&lot)
+    }
+
     pub(in crate::formal_bootstrap) fn pending_ocean_bills(&self) -> std::collections::BTreeSet<u64> {
         self.finance.private_credit.sea_bills.live.keys().copied().collect()
     }

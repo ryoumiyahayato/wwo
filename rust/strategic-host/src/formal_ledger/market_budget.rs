@@ -37,6 +37,17 @@ impl Ledger {
     pub(crate) fn checkout_covered_cargo(&mut self, id: &str, center: &str, good: &str, payer: &str,
         seller: &str, carriage: u64, value: i64, fare: i64, duty: i64, premium: i64,
         limit: i64, now: i64) -> io::Result<()> {
+        self.checkout_documented_cargo(id, center, good, payer, seller, carriage, value, fare,
+            duty, premium, limit, now, &format!("goods:{id}"))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn checkout_documented_cargo(&mut self, id: &str, center: &str, good: &str, payer: &str,
+        seller: &str, carriage: u64, value: i64, fare: i64, duty: i64, premium: i64,
+        limit: i64, now: i64, goods_id: &str) -> io::Result<()> {
+        if goods_id != format!("goods:{id}") && !goods_id.starts_with(&format!("goods:{id}:relief:")) {
+            return Err(invalid("invalid cargo receipt"));
+        }
         if !id.starts_with("formal_shipment:") || center.is_empty() || good.is_empty() || (value > 0 && payer == seller)
             || !(0..=MAX_AMOUNT).contains(&value) || !(1..=MAX_AMOUNT-value).contains(&fare)
             || !(0..=MAX_AMOUNT-value-fare).contains(&duty) || !(0..=MAX_AMOUNT-value-fare-duty).contains(&premium)
@@ -44,11 +55,10 @@ impl Ledger {
             || self.has_payment_batch(id) || self.held_import_duty(id, payer)? != 0 {
             return Err(invalid("invalid market purchase authorization"));
         }
-        let goods_id = format!("goods:{id}");
         let fare_id = format!("carriage:{carriage}");
         let premium_id = format!("marine-premium:{id}");
         let legs = [
-            PaymentLeg { id: &goods_id, from: payer, to: seller, amount: value, kind: "goods", reference: id },
+            PaymentLeg { id: goods_id, from: payer, to: seller, amount: value, kind: "goods", reference: id },
             PaymentLeg { id: &fare_id, from: payer, to: TRANSPORT_ACCOUNT, amount: fare, kind: "freight", reference: id },
             PaymentLeg { id: &premium_id, from: payer, to: MARINE_MUTUAL, amount: premium, kind: "marine_premium", reference: id },
         ];

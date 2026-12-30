@@ -3,7 +3,7 @@
 use super::{invalid, private_credit::*, InitialWorld, MINUTES_PER_DAY};
 use super::super::organization_registration::OrganizationKind;
 use crate::{
-    formal_enterprise::EnterpriseEquity,
+    formal_enterprise::{EnterpriseEquity, IndustrialPlant},
     formal_ledger::{PaymentLeg, MAX_AMOUNT},
 };
 use serde::{Deserialize, Serialize};
@@ -11,6 +11,14 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     io,
 };
+
+const IDLE_GRACE_DAYS: u8 = 84;
+
+fn unfunded_stop(reason: crate::formal_macro::StopReason) -> bool {
+    use crate::formal_macro::StopReason::*;
+    matches!(reason, NegativeMargin | ZeroMargin | NegativeRoundedSurplus | OperatorStopped
+        | InsufficientBacking | InsufficientWorkingCash | NoFundedDemand)
+}
 
 #[derive(Clone, Copy, Default, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub enum Priority {
@@ -262,46 +270,104 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(super) fn factory_invoice_dues(&self, day: i64) -> BTreeMap<String, i128> {
+    // The physical register survives a sale or demolition. Workshops can have
+    // financed assets, but are outside automatic industrial default reviews.
+    fn auction_factory(&self, firm: &str) -> Option<&IndustrialPlant> {
+        self.enterprise_opening.industry.get(firm)
+            .or_else(|| self.enterprises.construction.plant(firm))
+    }
+
+    fn operating_factory_debtor(&self, firm: &str, plant: &IndustrialPlant) -> Option<String> {
+        let (operator, employer, account) = self.industrial_principal(plant)?;
+        (operator == plant.organization() && employer == firm && account == plant.account()
+            && self.private_credit().sites.get(&operator).is_none_or(|s|
+                s.status == EnterpriseStatus::Operating && s.firm == firm)
+            && !self.private_credit().cases.contains_key(&operator)).then_some(operator)
+    }
+
+    fn factory_wage_debtor(&self, firm: &str) -> Option<String> {
+        let plant = self.auction_factory(firm)?;
+        // A shift can mature after the employer has entered liquidation.
+        // Its claim belongs to that estate, never to the sponsor or a delegate.
+        let org = plant.organization();
+        if self.auctions().active.get(&org).is_some_and(|lot| lot.firm == firm) {
+            return Some(org);
+        }
+        self.operating_factory_debtor(firm, plant)
+    }
+
+    pub(in crate::formal_bootstrap) fn factory_current_dues(&self, day: i64) -> BTreeMap<String, i128> {
         let mut due: BTreeMap<String, i128> = self
             .auctions()
             .pending
             .iter()
             .map(|(org, bills)| (org.clone(), bills.values().map(|b| i128::from(b.amount)).sum()))
             .collect();
-        for claim in self.private_credit().retrofit_default_claims() {
-            *due.entry(claim.loan.borrower.clone()).or_default() +=
-                i128::from(claim.principal) + i128::from(claim.unpaid_interest);
-        }
         for (_, firm, _, amount) in self.wages.arrears(day) {
-            if let Some(p) = self.enterprise_opening.industry.get(firm) {
-                *due.entry(p.organization()).or_default() += i128::from(amount);
+            if let Some(org) = self.factory_wage_debtor(firm) {
+                *due.entry(org).or_default() += i128::from(amount);
             }
         }
         due
     }
 
+    fn include_liquidation_claims(&self, due: &mut BTreeMap<String, i128>) {
+        for claim in self.private_credit().retrofit_default_claims() {
+            *due.entry(claim.loan.borrower.clone()).or_default() +=
+                i128::from(claim.principal) + i128::from(claim.unpaid_interest);
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn factory_invoice_dues(&self, day: i64) -> BTreeMap<String, i128> {
+        let mut due = self.factory_current_dues(day);
+        self.include_liquidation_claims(&mut due);
+        due
+    }
+
+    // The normal shift settlement has already run at this same boundary.
+    // Revisit only the supported employers, using the original claim IDs and
+    // paid amounts. An external wage invoice is not a recorded shift.
+    fn retry_guaranteed_wages(&mut self, day: i64, funded: &BTreeSet<String>,
+        bills: &mut BTreeMap<String, BTreeMap<String, Claim>>, due: &mut BTreeMap<String, i128>,
+    ) -> io::Result<()> {
+        let employers: BTreeSet<_> = funded.iter().filter(|id| bills.contains_key(*id))
+            .filter_map(|id| self.private_credit().sites.get(id).filter(|site|
+                site.status == EnterpriseStatus::Operating && !self.auctions().active.contains_key(id)
+                    && !self.private_credit().cases.contains_key(id)).map(|site| site.firm.clone()))
+            .collect();
+        if employers.is_empty() { return Ok(()); }
+        if self.clock.current_day() != day { return Err(invalid("guaranteed payroll outside current day")); }
+        self.wages.settle_due(&mut self.ledger, self.clock, |firm| !employers.contains(firm))?;
+        let remaining: BTreeMap<_, _> = self.wages.arrears(day).filter(|(_, firm, _, _)| employers.contains(*firm))
+            .map(|(id, _, _, amount)| (id, amount)).collect();
+        for org in funded {
+            let Some(rows) = bills.get_mut(org) else { continue };
+            if !self.private_credit().sites.get(org).is_some_and(|s| employers.contains(&s.firm)) { continue; }
+            rows.retain(|key, bill| {
+                let unpaid = remaining.get(key.as_str()).copied().unwrap_or(0);
+                if let Some(total) = due.get_mut(org) { *total -= i128::from(bill.amount - unpaid); }
+                bill.amount = unpaid;
+                unpaid > 0
+            });
+        }
+        Ok(())
+    }
+
     fn dormant_estates(&mut self, day: i64) -> Vec<String> {
-        use crate::formal_macro::StopReason::*;
-        const GRACE: u8 = 84;
         let credit = self.private_credit();
         let consecutive = day == credit.insolvency_review_day + 1;
         let mut next = BTreeMap::new();
         let mut filings = Vec::new();
         let crisis = self.dynamic_crises.industry_effects(day);
         for (firm, stop) in self.stopped_plant_attributions() {
-            if stop.day != day || !matches!(stop.reason, NegativeMargin | ZeroMargin | NegativeRoundedSurplus
-                | OperatorStopped | InsufficientBacking | InsufficientWorkingCash | NoFundedDemand)
+            if stop.day != day || !unfunded_stop(stop.reason)
                 || self.ledger.default_account(firm).is_none_or(|a| a.cash != 0)
                 || self.enterprises.industry_daily_batches.get(firm).is_some_and(|n| *n > 0)
             { continue; }
-            let Some(plant) = self.enterprise_opening.industry.get(firm) else { continue };
-            let org = plant.organization();
-            if credit.cases.contains_key(&org) || credit.sites.get(&org).is_some_and(|s|
-                s.status != EnterpriseStatus::Operating || s.operator != org)
-            { continue; }
+            let Some(plant) = self.auction_factory(firm) else { continue };
+            let Some(org) = self.operating_factory_debtor(firm, plant) else { continue };
             let days = if consecutive { self.auctions().idle_reviews.get(firm).copied().unwrap_or(0) } else { 0 } + 1;
-            if days < GRACE { next.insert(firm.clone(), days); continue }
+            if days < IDLE_GRACE_DAYS { next.insert(firm.clone(), days); continue }
             // Don't liquidate a player's voluntary closure, a sponsored plant, a
             // positive restart opportunity, a pending conversion or an owned deposit.
             // Debt defaults continue to use their own statutory clock/waterfall.
@@ -323,9 +389,9 @@ impl InitialWorld {
         if day <= self.finance.private_credit.insolvency_review_day { return Ok(()); }
         let mut bills = BTreeMap::<String, BTreeMap<String, Claim>>::new();
         for (id, firm, worker, amount) in self.wages.arrears(day) {
-            if let Some(p) = self.enterprise_opening.industry.get(firm) {
+            if let Some(org) = self.factory_wage_debtor(firm) {
                 bills
-                    .entry(p.organization())
+                    .entry(org)
                     .or_default()
                     .insert(id.into(), Claim::new(ClaimKind::Wage, worker, amount));
             }
@@ -340,10 +406,22 @@ impl InitialWorld {
             let plant = self.credit_plant(org)?.clone();
             self.register_financed_plant(org, &plant);
         }
-        let mut due = self.factory_invoice_dues(day);
-        for (org, amount) in self.private_credit().debts_due(day) {
-            *due.entry(org).or_default() += amount;
+        let mut due = self.factory_current_dues(day);
+        let loans = self.private_credit().debts_due(day);
+        for (org, amount) in &loans {
+            *due.entry(org.clone()).or_default() += *amount;
         }
+        let mut frozen = BTreeMap::new();
+        self.include_liquidation_claims(&mut frozen);
+        let mut partial_limit: BTreeMap<_, _> = self.auctions().pending.iter().map(|(id, invoices)|
+            (id.clone(), due[id] - invoices.values().map(|bill| i128::from(bill.amount)).sum::<i128>())).collect();
+        for id in self.private_credit().filings_if_short(day) {
+            partial_limit.insert(id.clone(), 0);
+        }
+        // A defaulted kit can only be recovered through the estate. Keep
+        // the original solvency test and the complete liquidation waterfall.
+        for (id, amount) in &frozen { *due.entry(id.clone()).or_default() += *amount; }
+        let funded = self.fund_affiliation_guarantees(day, &due, &frozen, &partial_limit)?;
         // A cured external default pays its invoices exactly once.
         for org in self.auctions().pending.keys().cloned().collect::<Vec<_>>() {
             let from = self
@@ -385,6 +463,7 @@ impl InitialWorld {
             self.finance.auctions.pending.remove(&org);
             due.remove(&org);
         }
+        self.retry_guaranteed_wages(day, &funded, &mut bills, &mut due)?;
         let dormant = self.dormant_estates(day);
         let mut opened = self.finance.private_credit.review_arrears(&self.ledger, day, &due);
         for org in dormant {
@@ -403,6 +482,7 @@ impl InitialWorld {
         }
         self.capture_estate_equity()?;
         self.cascade_insolvent_assets()?;
+        self.suspend_estate_mandates(&opened, day)?;
         for org in opened {
             let plant = self.credit_plant(&org)?.clone();
             let firm = plant.firm();
@@ -431,6 +511,7 @@ impl InitialWorld {
                 .collect();
             self.ledger.retire_factory_operator(&org)?;
             self.begin_enterprise_liquidation(&org)?;
+            self.finance.auctions.idle_reviews.remove(&firm);
             self.enterprises.industry_staffed_positions.remove(&firm);
             self.enterprises.industry_restart_limits.remove(&firm);
             let mut claims = self.finance.auctions.pending.remove(&org).unwrap_or_default();
@@ -487,8 +568,8 @@ impl InitialWorld {
     // A plant bids from its operating account. An investment group must use
     // its own funded association purse, never a bank's deposit reserves.
     fn eligible_trade_buyer(&self, lot: &Lot, owner: &str) -> bool {
-        if let Some(peer) = self.enterprise_opening.industry.get(owner) {
-            return owner != lot.firm && self.enterprise_opening.industry.get(&lot.firm)
+        if let Some(peer) = self.auction_factory(owner) {
+            return owner != lot.firm && self.auction_factory(&lot.firm)
                 .is_some_and(|plant| plant.recipe == peer.recipe);
         }
         self.organization_directory.rows.get(owner).is_some_and(|org|
@@ -505,22 +586,38 @@ impl InitialWorld {
         self.ultimate_auction_owner(target, None).filter(|org| org != target)
     }
 
+    pub(in crate::formal_bootstrap) fn direct_estate_owner(&self, org: &str) -> Option<String> {
+        if let Some(owners) = self.mixed_capital(org) {
+            let total = owners.values().sum::<u64>();
+            let owner = owners.iter().find_map(|(key, &weight)| (weight > total / 2 && !key.is_empty()).then_some(key))?;
+            return self.auction_factory(owner).map(|p| p.organization())
+                .or_else(|| self.org_registry.reporting_row(owner).map(|r| r.id().as_str().to_owned()));
+        }
+        let equity = self.enterprises.equity.get(org)?;
+        let owner = equity.shares.iter().find_map(|(owner, &bp)| (bp > 5000).then_some(owner))?;
+        self.auction_factory(owner).map(|p| p.organization())
+            .or_else(|| self.org_registry.reporting_row(owner).map(|r| r.id().as_str().to_owned()))
+    }
+
+    fn auction_management_parent(&self, org: &str) -> Option<String> {
+        let equity = self.enterprises.equity.get(org)?;
+        let firm = self.organization(org)?.firm.as_deref()?;
+        let sale = self.auctions().last_sale(firm)?.sale.as_ref()?;
+        if sale.public || sale.buyer != equity.manager || !equity.shares.contains_key(&sale.buyer) {
+            return None;
+        }
+        self.auction_factory(&sale.buyer).map(|p| p.organization())
+            .or_else(|| self.organization_directory.rows.get(&sale.buyer)
+                .filter(|o| o.kind == OrganizationKind::Conglomerate).map(|o| o.id.clone()))
+    }
+
     fn ultimate_auction_owner(&self, target: &str, barred: Option<&str>) -> Option<String> {
         let mut org = target.to_owned();
         let mut seen = BTreeSet::new();
         while seen.insert(org.clone()) {
-            if barred == Some(org.as_str()) || self.private_credit().sites.get(&org)
+            if barred == Some(org.as_str()) || self.removed_factory(&org) || self.private_credit().sites.get(&org)
                 .is_some_and(|s| s.status != EnterpriseStatus::Operating) { return None; }
-            let parent = self.enterprises.equity.get(&org).and_then(|equity| {
-                let firm = self.organization(&org)?.firm.as_deref()?;
-                let sale = self.auctions().last_sale(firm)?.sale.as_ref()?;
-                if sale.public || sale.buyer != equity.manager || !equity.shares.contains_key(&sale.buyer) {
-                    return None;
-                }
-                self.enterprise_opening.industry.get(&sale.buyer).map(|p| p.organization())
-                    .or_else(|| self.organization_directory.rows.get(&sale.buyer)
-                        .filter(|o| o.kind == OrganizationKind::Conglomerate).map(|o| o.id.clone()))
-            });
+            let parent = self.auction_management_parent(&org);
             match parent {
                 Some(parent) => org = parent,
                 None => return Some(org),
@@ -538,21 +635,26 @@ impl InitialWorld {
         for (org, due) in credit.debts_due(day) {
             *bills.entry(org).or_default() += due;
         }
-        let peers = self.enterprise_opening.industry.iter().filter_map(|(firm, plant)| {
-            if !self.eligible_trade_buyer(lot, firm) || self.enterprises.stopped.contains(firm) {
+        let recipe=&self.auction_factory(&lot.firm)?.recipe;
+        let peers = self.enterprise_opening.industry.values()
+            .chain(self.enterprises.construction.registered_plants()).filter_map(|plant| {
+            if &plant.recipe!=recipe { return None; }
+            let firm = plant.firm();
+            if firm==lot.firm || self.enterprises.stopped.contains(&firm)
+                || self.enterprises.construction.removed(&firm) {
                 return None;
             }
             let org = plant.organization();
-            if self.player_directs(&org)
+            if !self.organization_operating(&org) || self.player_directs(&org)
                 || self.ultimate_auction_owner(&org, Some(borrower)).is_none()
                 || credit.sites.get(&org).is_some_and(|s| s.status != EnterpriseStatus::Operating
                     || s.illiquid_days > 0)
                 || estate.controlled_sites.contains(&org) { return None; }
-            let cash = self.ledger.default_account(firm)?;
+            let cash = self.ledger.default_account(&firm)?;
             if cash.account_id != plant.account() { return None; }
             let free = i64::try_from((i128::from(cash.available)
                 - bills.get(&org).copied().unwrap_or_default()).max(0)).ok()?;
-            Some((firm.as_str(), free, self.credit_center(plant).ok()? != lot.market))
+            Some((firm, free, self.credit_center(plant).ok()? != lot.market))
         });
         let groups = self.organization_directory.rows.values()
             .filter(|org| org.kind == OrganizationKind::Conglomerate)
@@ -566,14 +668,15 @@ impl InitialWorld {
                 }
                 let cash = self.organization_fund(id)?;
                 let cross = org.unit != lot.polity || self.stock_center(&org.unit, &org.place) != lot.market;
-                Some((id, cash.available, cross))
+                Some((id.to_owned(), cash.available, cross))
             });
         peers.chain(groups).filter_map(|(buyer, free, cross_market)| {
-            if estate.equity_snapshot.as_ref().is_some_and(|s| s.contains_key(buyer)) { return None; }
+            if estate.equity_snapshot.as_ref().is_some_and(|s| s.contains_key(&buyer))
+                || estate.par_subscriptions.as_ref().is_some_and(|(_, s)| s.contains_key(&buyer)) { return None; }
             // Pay the winning price AND fund the old plant's restart account.
             // The balance left with the buyer still backs its own operations.
             let price = (free / 4).min(ceiling);
-            (price >= ask).then(|| Sale { buyer: buyer.into(), price, day, public: false, cross_market })
+            (price >= ask).then(|| Sale { buyer, price, day, public: false, cross_market })
         }).max_by(|a, b| a.price.cmp(&b.price).then_with(|| b.buyer.cmp(&a.buyer)))
     }
 
@@ -725,7 +828,7 @@ impl InitialWorld {
         self.enterprises.equity.insert(org.into(), sale.equity());
         let mut case = credit.cases.remove(org).unwrap();
         case.resolved_day = Some(day);
-        case.acquirer = Some(sale.buyer);
+        case.acquirer = Some(sale.buyer.clone());
         let book = &mut self.finance.auctions;
         for id in &case.controlled_sites {
             let asset = credit
@@ -742,6 +845,10 @@ impl InitialWorld {
         }
         book.owners.insert(firm, book.sold.len());
         book.sold.push((book.active.remove(org).unwrap(), case));
+        self.retire_estate_mandate(org, day);
+        if sale.buyer.starts_with("person:") {
+            self.record_capital_appointment(org, &sale.buyer);
+        }
         self.trim_auction_reports()
     }
 }
@@ -761,9 +868,25 @@ impl InitialWorld {
         let credit = self.private_credit();
         let day = self.clock.current_day();
         let fail = || invalid("invalid factory claims, auction or funded ownership");
-        if book.idle_reviews.iter().any(|(firm, days)| !(1..84).contains(days)
-            || !self.enterprise_opening.industry.contains_key(firm)) {
-            return Err(fail());
+        // Daily production precedes commissioning. A new plant's first possible
+        // stopped shift is the next day. A later demolition preserves its past.
+        use crate::formal_bootstrap::ConstructionPhase::{Completed, Removed};
+        let commissioned: BTreeMap<_, _> = self.construction_records().filter_map(|r| {
+            let firm = r.economy.as_ref()?.plant.firm();
+            let opened = r.transitions.iter().find(|t| t.phase == Completed)?.minute / MINUTES_PER_DAY;
+            let removed = r.transitions.last().filter(|t| t.phase == Removed).map(|t| t.minute / MINUTES_PER_DAY);
+            Some((firm, (opened, removed)))
+        }).collect();
+        for (firm, &days) in &book.idle_reviews {
+            if !(1..IDLE_GRACE_DAYS).contains(&days) { return Err(fail()); }
+            if self.enterprise_opening.industry.contains_key(firm) { continue; }
+            let &(opened, removed) = commissioned.get(firm).ok_or_else(fail)?;
+            let review = credit.insolvency_review_day;
+            if review - opened < i64::from(days) || removed.is_some_and(|d| d < review)
+                || self.stopped_plant_attributions().get(firm).is_none_or(|stop|
+                    stop.day != review || !unfunded_stop(stop.reason))
+                || self.enterprises.industry_daily_batches.get(firm).is_some_and(|n| *n > 0)
+            { return Err(fail()); }
         }
         let mut index = BTreeMap::new();
         let mut keys = BTreeSet::new();
@@ -813,6 +936,8 @@ impl InitialWorld {
                         .government_scaffold_for_polity(&l.polity)
                         .is_some_and(|g| g.organization == s.buyer)
                 || !s.public && !self.identities.contains_key(&s.buyer) && !self.eligible_trade_buyer(l, &s.buyer)
+                || commissioned.get(&s.buyer).is_some_and(|(opened,removed)|
+                    *opened>s.day || removed.is_some_and(|d|d<s.day))
                 || l.prepaid
                     .iter()
                     .any(|(g, n)| *n < 0 || *n > l.inventory.get(g).copied().unwrap_or(0))
@@ -878,6 +1003,16 @@ impl InitialWorld {
         {
             let org = &case.organization;
             let plant = self.credit_plant(org)?;
+            if case.dormant_filing {
+                let opened = if self.enterprise_opening.industry.contains_key(&lot.firm) {
+                    0
+                } else {
+                    let &(opened, removed) = commissioned.get(&lot.firm).ok_or_else(fail)?;
+                    if removed.is_some_and(|d| d < lot.listed) { return Err(fail()); }
+                    opened
+                };
+                if lot.listed.saturating_sub(opened) < i64::from(IDLE_GRACE_DAYS) { return Err(fail()); }
+            }
             if lot.firm != plant.firm()
                 || lot.polity != plant.polity
                 || lot.listed != case.opened_day

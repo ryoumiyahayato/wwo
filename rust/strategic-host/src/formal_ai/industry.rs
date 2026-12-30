@@ -13,6 +13,9 @@ pub(in crate::formal_bootstrap) struct Opportunity {
     pub can_restart: bool,
     pub glut: bool,
     pub working_reserve: i64,
+    pub ordered_batches: i64,
+    pub batch_wages: f64,
+    pub batch_spot_cost: f64,
 }
 
 // A proposal is persisted only as an earmark of the firm's own money.
@@ -73,23 +76,37 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn industrial_opportunity(
         &self, plant: &IndustrialPlant, crisis: &super::super::dynamic_crises::IndustryEffects,
     ) -> Option<Opportunity> {
+        let (center, line) = self.industrial_offer_line(plant)?;
+        self.assess_industrial_line(&line, center, crisis)
+    }
+
+    pub(in crate::formal_bootstrap) fn industrial_offer_line(&self, plant: &IndustrialPlant)
+        -> Option<(String, IndustrialPlant)> {
         let line = self.enterprises.lines.get(&plant.firm());
         if line.is_some_and(|l| l.state.retrofit().is_some()) { return None; }
         let plant = line.map_or(plant, |l| &l.plant);
         let center = self.credit_center(plant).ok()?;
-        let local = self.macro_economy.local.get(&center)?;
-        let domestic = &self.macro_economy.markets().get(&plant.polity)?.commodities;
+        self.macro_economy.local.get(&center)?;
         let line = plant.shift_stock(self.enterprises.material_stock(&plant.firm()),
             self.private_credit().sites.get(&plant.organization()));
-        let plant = &line;
-        let alternative = self.macro_economy.shift_recipe(plant, &center, None);
-        let plant = alternative.as_ref().unwrap_or(plant);
+        let recipe = self.macro_economy.shift_recipe(&line, &center, None).unwrap_or(line);
+        Some((center, recipe))
+    }
+
+    pub(in crate::formal_bootstrap) fn assess_industrial_line(
+        &self, plant: &IndustrialPlant, center: String, crisis: &super::super::dynamic_crises::IndustryEffects,
+    ) -> Option<Opportunity> {
+        let local = self.macro_economy.local.get(&center)?;
+        let domestic = &self.macro_economy.markets().get(&plant.polity)?.commodities;
+        let mut ordered_batches = 0_i64;
+        let mut batch_spot_cost = 0.;
         let mut gap = 0.0_f64;
         let mut premium = 0.0_f64;
         let mut revenue = 0.;
         let mut glut = true;
         let wage_bp = crisis.wage_bp(plant.district_id);
         let mut value = -self.macro_economy.industrial_wage_bill(plant, &center, plant.workers_per_batch, wage_bp);
+        let batch_wages = -value;
         let room = self.macro_economy.joint_capacity(plant, &center, -value);
         let expanded = plant.shift_capacity() + plant.shifts_per_line();
         let batches = plant.shift_capacity() as f64 * REVIEW_DAYS as f64;
@@ -104,7 +121,9 @@ impl InitialWorld {
             let row = local.goods.get(good)?;
             let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
             let orders = turnover + open;
-            let missing = if self.macro_economy.commission_batches(&center, good, *qty) > 0 {
+            let lots = self.macro_economy.commission_batches(&center, good, *qty);
+            ordered_batches = ordered_batches.max(lots);
+            let missing = if lots > 0 {
                 self.macro_economy.commissioning_shortfall(&center, good)
             } else { 0. };
             gap = gap.max((missing / orders.max(1.)).clamp(0., 1.));
@@ -127,11 +146,15 @@ impl InitialWorld {
             feasible &= stock >= *qty as f64 * expanded as f64;
             let prepaid = plant.remaining_material_milli(good) as f64;
             let price = self.macro_economy.industrial_input_price(&center, good);
+            batch_spot_cost += (*qty as f64 - prepaid).max(0.) / 1000. * price;
             working_cost += price * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
             value -= price * *qty as f64 / 1000.;
         }
         Some(Opportunity {
             center,
+            ordered_batches,
+            batch_wages,
+            batch_spot_cost,
             gap,
             premium,
             margin: value,
@@ -220,7 +243,7 @@ impl InitialWorld {
             let Some((&parcel_id, _)) = slots.iter().find(|(id, area)|
                 **area >= 36 && parcels.occupied.get(city).is_none_or(|used| !used.contains(*id))) else { continue };
             let Some(&district) = self.administrative_opening.places.get(place) else { continue };
-            if self.administration().get(district).is_some_and(|s| s.contested) || crisis.strikes(district)
+            if self.check_build_jurisdiction(&org.place, place).is_err() || crisis.strikes(district)
                 || self.market_unit_at(place) != Some(org.unit.as_str()) { continue; }
             let center = self.stock_center(&org.unit, place);
             let Some(node) = self.macro_economy.local.get(&center) else { continue };
@@ -350,7 +373,8 @@ impl InitialWorld {
             };
             let plant = &plant;
             let Some((operator, payer, account)) = self.industrial_principal(plant) else { continue };
-            if held.is_some() && operator != *id || self.player_directs(&operator) { continue; }
+            if held.is_some() && operator != *id || held.is_none() && self.player_directs(&operator)
+                || self.org_registry.allocation.stopped(&operator,"production") { continue; }
             let Some(signal) = self.industrial_opportunity(plant, &crisis) else {
                 continue;
             };
@@ -417,6 +441,7 @@ impl InitialWorld {
                 self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
             }
             if !eligible || !signal.feasible || signal.gap <= 0. { continue; }
+            if held.is_none() && self.allocation_room(&operator) == 0 { continue; }
             let Some(balance) = self.ledger.default_account(&payer).filter(|b| b.account_id == account) else { continue };
             let cash = balance.available + held.map_or(0, |r| r.cap);
             let projected = if reinvest { signal.margin * 0.5 }
@@ -496,7 +521,7 @@ impl InitialWorld {
         for bank in self
             .private_credit()
             .banks()
-            .filter(|b| b.status == BankStatus::Operating && !self.player_directs(&b.organization))
+            .filter(|b| b.status == BankStatus::Operating)
         {
             if let Some(org) = self.organization(&bank.organization) {
                 banks.entry(org.unit.clone()).or_default().push(org.id.clone());
@@ -515,6 +540,7 @@ impl InitialWorld {
             // Ranked proposals are snapshots. A sibling plant may already
             // have spent this operator's funds or drawn its credit line.
             if unavailable.contains(&borrower)
+                || held_cash==0 && self.allocation_room(&borrower)==0
                 || i128::from(invoice) + i128::from(working_reserve) > i128::from(available) + i128::from(held_cash) + i128::from(principal)
             { continue; }
             let site = self.private_credit().sites.get(&target);
@@ -807,6 +833,8 @@ mod tests {
         let id = machine_id(&org, request.placed);
         assert!(cap > 0 && cap <= cash / 2);
         assert_eq!(world.ledger.default_account(firm).unwrap().available, cash - cap);
+        let owner = world.ledger.default_account(firm).unwrap();
+        assert_eq!(world.ledger.account_holds(&owner).collect::<Vec<_>>(), [(key, cap)]);
         assert_eq!(world.ledger.market_cash(&seller), proceeds);
         assert!(world.private_credit().investments.is_empty());
         let installed = |world: &InitialWorld| world.private_credit().sites.get(&org)
@@ -877,6 +905,8 @@ mod tests {
         world.review_industrial_capital(&Batch::default()).unwrap();
         assert_eq!(world.ledger.machine_holds().count(), 0);
         assert_eq!(world.ledger.default_account(firm).unwrap().available, cash - ask);
+        let owner = world.ledger.default_account(firm).unwrap();
+        assert!(world.ledger.account_holds(&owner).next().is_none());
         assert_eq!(world.ledger.market_cash(&seller), proceeds + ask);
         assert_eq!(world.macro_economy.local[&center].goods["machinery"].inventory, 0.);
         assert_eq!(world.private_credit().sites[&org].daily_capacity, plant.daily_capacity + 1);

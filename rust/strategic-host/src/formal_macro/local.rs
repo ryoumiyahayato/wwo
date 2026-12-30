@@ -14,9 +14,11 @@ mod living;
 mod farming;
 mod seasonal;
 mod background_wages;
+pub(crate) use background_wages::{IndustryAttendance,IndustryWorker};
 use background_wages::{BackgroundWages, Shift as BackgroundShift, Source as WorkSource, Window as WageWindow, WorkKind};
 
 type BackgroundShifts = BTreeMap<WorkSource, BackgroundShift>;
+pub(crate) type FactoryPayroll=BTreeMap<String,([i128;5],BTreeMap<String,i128>)>;
 
 fn operating_income(name: &str) -> WorkSource {
     WorkSource { kind: WorkKind::OperatingIncome, operation: name.into() }
@@ -191,6 +193,9 @@ pub(crate) struct LocalMarket {
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
     #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
+    // Current unfilled counter demand, in kilograms and spendable centimes.
+    // Not a reservation, payment or carry-over entitlement.
+    #[serde(skip)] pub(crate) meal_bids: Vec<(u64, u64)>,
     /// This shift's producer-held output and direct site-to-factory deliveries.
     /// Gross production is still counted, but neither amount reached the hub shelf.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -213,6 +218,9 @@ pub(crate) struct LocalMarket {
     pub(super) history: history::TradeHistory,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub relief_food: BTreeMap<String,f64>,
+    // Pending kilograms are a designation within relief_food, never extra stock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) public_meals: Option<Box<seasonal::PublicMeals>>,
     #[serde(default, skip_serializing_if = "seasonal::ReserveBook::is_empty")]
     pub(crate) seasonal: seasonal::ReserveBook,
     /// Unretired participation bought by this catchment's proprietor wallet.
@@ -247,6 +255,9 @@ pub(crate) struct LocalMarket {
     pub input_orders: BTreeMap<String, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub export_bids: BTreeMap<String, f64>,
+    // Destination side of accepted paper export bids, before any dispatch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper_forwarded: Option<(i64,f64)>,
     /// Actual non-household spot sales outside the market's daily settlement.
     /// The two values are unobserved volume and its trailing daily rate.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -374,7 +385,7 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
-    pub(crate) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> BTreeMap<String,[i128;5]> {
+    pub(crate) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> FactoryPayroll {
         self.background_wages.factory_payroll_since(since, starts)
     }
     pub(crate) fn paid_class_work_since(&self, since: i64) -> [i128; 5] {
@@ -491,6 +502,12 @@ impl LocalMarket {
         let demand = (row.demanded - meals).max(0.) + (inputs - workshop).max(0.)
             + self.paid_order_rate(good);
         (demand, self.net_hub_output(good, row.produced))
+    }
+    #[cfg(test)]
+    pub(crate) fn settled_factory_material_milli(&self, good: &str) -> i64 {
+        let all = self.material_turnover.get(good).copied().unwrap_or_default();
+        let workshop = self.internal_use.get(good).map_or(0., |q| q[1]);
+        ((all - workshop) * 1000.).round() as i64
     }
     #[cfg(test)]
     pub(crate) fn set_test_factory_order(&mut self, good: &str, quantity: f64) {
@@ -885,7 +902,7 @@ impl MacroEconomy {
                 id.into(),
                 LocalMarket {
                     farm: Default::default(), staffed_jobs: None, disappointment: 0.,
-                    short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(),
+                    short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
                     internal_use: BTreeMap::new(),
@@ -894,12 +911,13 @@ impl MacroEconomy {
                     civic_upkeep: BTreeMap::new(),
             civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
                     history: history::TradeHistory::new(&self.inputs),
-                    relief_food: BTreeMap::new(),
+                    relief_food: BTreeMap::new(), public_meals: None,
                     seasonal: Default::default(), opening_float_share: None,
                     unit: unit.into(),
                     goods,
                     input_orders: BTreeMap::new(),
                     export_bids: BTreeMap::new(),
+                    paper_forwarded: None,
                     paid_orders: BTreeMap::new(),
                     funded_household: BTreeMap::new(), class_checkout: None,
                     household_remainders: BTreeMap::new(),
@@ -1059,8 +1077,10 @@ impl MacroEconomy {
             return Err(invalid("saved market catchments differ"));
         }
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
+        let mut factory_workers=BTreeSet::new();
         for (id, node) in &mut local {
             node.background_wages.restore(ledger, id, minute)?;
+            node.background_wages.index_workers(&mut factory_workers)?;
             let as_of = minute / MINUTES_PER_DAY;
             for (district, field) in &node.farm_fields {
                 if !crate::administrative::registered_district_ids()?.contains(district) || !field.valid(as_of) {
@@ -1109,6 +1129,7 @@ impl MacroEconomy {
                 || !review.valid(self.last_settlement_hour() / 24))
                 || node.staffed_jobs.is_some_and(|jobs| jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
                 || !node.short_legs.valid(&self.inputs)
+                || !node.short_legs.valid_receipts(&self.inputs,ledger,&self.markets[&expected.unit].id,id,minute)
                 || !node.farm.valid() || !(0.0..=1.).contains(&node.disappointment)
                 || node.opening_float_share.is_some_and(|p| !(1..=MAX_AMOUNT).contains(&p))
                 || !node.seasonal.valid(&node.relief_food)
@@ -1136,6 +1157,8 @@ impl MacroEconomy {
                     .chain(&node.material_turnover)
                     .chain(&node.off_market_output)
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
+                || node.paper_forwarded.is_some_and(|(day,q)|day!=self.last_settlement_hour()/24
+                    || !node.goods.contains_key("paper") || !q.is_finite() || q<=0.)
                 || node.paid_orders.iter().chain(&node.funded_household).chain(&node.internal_use).any(|(good, q)| {
                     !node.goods.contains_key(good) || q.iter().any(|n| !n.is_finite() || *n < 0.)
                 })
@@ -1223,6 +1246,13 @@ impl MacroEconomy {
             if let Some(power) = market.commodities.get_mut("electricity_service") { power.inventory = 0.; }
         }
         self.validate_civic_receipts(&local, ledger, minute)?;
+        if local.values().any(|m|m.paper_forwarded.is_some()) {
+            let sent=local.values().filter_map(|m|m.export_bids.get("paper")).sum::<f64>();
+            let assigned=local.values().filter_map(|m|m.paper_forwarded.map(|(_,q)|q)).sum::<f64>();
+            if !sent.is_finite() || !assigned.is_finite() || (sent-assigned).abs()>1e-9*sent.max(1.) {
+                return Err(invalid("paper commissions do not match accepted exports"));
+            }
+        }
         let mut sequence = 0;
         for node in local.values_mut() {
             sequence = sequence.max(node.history.restore(&self.inputs, self.last_settlement_hour / HOURS_PER_DAY)?);
@@ -1253,7 +1283,8 @@ impl MacroEconomy {
                 if ledger.has_payment(&row.reference, &Ledger::market_account_id(market), &row.account,
                     row.surplus, "goods", &row.site) {
                     if row.premium > 0 {
-                        ledger.pay_private_income(&row.account, &center, &row.site, minute, row.premium, "wage")?;
+                        let split=node.background_wages.private_split(minute,&row.site,row.premium,false);
+                        ledger.pay_hiring_premium(&row.account,&center,&row.site,minute,row.premium,&split)?;
                         node.background_wages.accept_private_payment(ledger, &center, minute, &row.account, &row.site, row.premium)?;
                     }
                 } else {
@@ -1300,8 +1331,10 @@ impl MacroEconomy {
                     }
                 }
             }
-            let posted = ledger.settle_producer_income(
-                &center, &self.markets[&node.unit].id, minute, budget, classes, &bills)?;
+            let posted = ledger.settle_producer_workers(
+                &center, &self.markets[&node.unit].id, minute, budget, classes, &bills,
+                |p|node.background_wages.preview_split(p),
+                |row|node.background_wages.private_split(minute,&row.site,row.premium,false))?;
             for (site, n) in allocated {
                 if n == 0 { continue; }
                 let bill = node.factory_payables.get_mut(&site).expect("allocated supplier");
@@ -1310,7 +1343,14 @@ impl MacroEconomy {
                 if bill.remaining == 0 { node.factory_payables.remove(&site); }
             }
             node.background_wages.accrue(minute, operating_income("weekly_residual"), 0., reserve_draw)?;
-            node.background_wages.accept_posted(ledger, &center, minute, WageWindow::Producer, posted)?;
+            let named=node.background_wages.accept_posted(ledger, &center, minute, WageWindow::Producer, posted)?;
+            // Checkout later retires the cohort's own receipts. The part sent
+            // directly to workers has already cleared the same class debt.
+            if let Some(accounts)=&mut node.class_accounts {
+                for (a,n) in accounts.iter_mut().zip(named) {
+                    if n>0 {a.unpaid_income=Some((a.unpaid_income.unwrap_or(a.income)-n as f64).max(0.));}
+                }
+            }
             for row in bills.iter().filter(|row| row.premium > 0) {
                 node.background_wages.accept_private_payment(ledger, &center, minute, &row.account, &row.site, row.premium)?;
             }
@@ -1773,7 +1813,13 @@ impl LocalMarket {
                 .copied()
                 .unwrap_or(0.);
             let store=self.relief_food.entry(g.commodity_id.clone()).or_default();
-            let ration=self.seasonal.release_public(&g.commodity_id, quantity, *store, self.nutrition < 0.8);
+            let held = self.public_meals.as_deref().map_or(0., |m| m.held(&g.commodity_id));
+            let emergency = self.nutrition < 0.8;
+            let ordinary = if held > 0. {
+                let available = self.seasonal.releasable(&g.commodity_id, *store, emergency);
+                quantity.min((available - held - 2. * f64::EPSILON * store.max(1.)).max(0.))
+            } else { quantity };
+            let ration=self.seasonal.release_public(&g.commodity_id, ordinary, *store, emergency);
             #[cfg(test)]
             split::mutation(None, &g.commodity_id, Kind::Household, ration, *store);
             *store-=ration;
@@ -2659,15 +2705,16 @@ impl LocalMarket {
         let accounts = self.class_accounts.as_mut().unwrap();
         if accounts.iter().all(|a| a.spending == 0.) { return Ok(()); }
         let due = accounts.map(|a| a.unpaid_income.unwrap_or_default().floor().min(MAX_AMOUNT as f64) as i64);
-        let paid = ledger.settle_retail_income(center, market, minute, due)?;
-        self.background_wages.accept_posted(ledger, center, minute, WageWindow::Retail, paid)?;
-        for (account, credit) in accounts.iter_mut().zip(paid) {
+        let paid = ledger.settle_retail_workers(center,market,minute,due,|p|self.background_wages.preview_split(p))?;
+        let named=self.background_wages.accept_posted(ledger, center, minute, WageWindow::Retail, paid)?;
+        for ((account, gross),person) in accounts.iter_mut().zip(paid).zip(named) {
+            if gross>0 {*account.unpaid_income.as_mut().unwrap()-=gross as f64;}
+            let credit=gross-person;
             if credit == 0 { continue; }
             account.cash += credit as f64;
             account.closing_income = Some(credit);
             account.income += credit as f64;
             self.income += credit as f64;
-            *account.unpaid_income.as_mut().unwrap() -= credit as f64;
         }
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
         Ok(())
@@ -2788,7 +2835,29 @@ impl LocalMarket {
             income: quantize(accounts[c].income),
             spending: 0,
         });
-        let (purchases, basic) = demand::settle_precise(&fixed_goods, &mut stock, &mut fixed_accounts,
+        let mut retail = Vec::new();
+        let day = match &checkout {
+            Some(Checkout::Planned { minute, .. }) => *minute / crate::formal_clock::MINUTES_PER_DAY,
+            _ => 0,
+        };
+        if !self.meal_bids.is_empty() {
+            retail.resize(goods.len(), 0u64);
+            let mut shelf: Vec<_> = goods.iter().enumerate().filter_map(|(i, g)|
+                (stock[i] > 0 && crate::formal_livelihood::counts_as_food(&g.commodity_id))
+                    .then_some((fixed_goods[i].price, &g.commodity_id, i))).collect();
+            shelf.sort_unstable();
+            for (mut needed, mut cash) in self.meal_bids.drain(..) {
+                for &(ticks, _, i) in &shelf {
+                    let affordable = demand::mul_div(cash, 1000 * PRICE_SCALE as u64, ticks);
+                    let q = needed.min(affordable).min(stock[i] - retail[i]);
+                    retail[i] += q;
+                    needed -= q;
+                    cash -= demand::precise_expense(q, ticks);
+                    if needed == 0 || cash == 0 { break; }
+                }
+            }
+        }
+        let (purchases, basic) = demand::settle_with_retail(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64,
             |i, c, factor| {
                 let q = carryover::order(&mut remainders[i][c], class_needs[c][i],
                     accounts[c].living.scale(fixed_goods[i].tier, factor));
@@ -3042,7 +3111,7 @@ mod migration_cash_tests {
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
             farm: Default::default(), staffed_jobs: None, disappointment: 0.,
-            short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(),
+            short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,
             internal_use: BTreeMap::new(),
@@ -3051,9 +3120,9 @@ mod migration_cash_tests {
             civic_upkeep: BTreeMap::new(),
             civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
             history: history::TradeHistory::default(),
-            relief_food: BTreeMap::new(),
+            relief_food: BTreeMap::new(), public_meals: None,
             seasonal: Default::default(), opening_float_share: None,
-            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paper_forwarded:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
             background_wages: Default::default(), background_shifts: Default::default(),
@@ -3087,11 +3156,53 @@ mod migration_cash_tests {
         assert_eq!(ice(320,12.).days,0);
         assert_eq!(horizon(0, |_| false,45).days,0);
         let (mut local, _) = household_fixture();
+        assert_eq!(local.public_shortfall_days(28),0);
+        local.core_meal_coverage=Some((29_f64/30.).powi(28));
+        assert_eq!(local.public_shortfall_days(28),6);
+        local.core_meal_coverage=Some(1.);
+        assert_eq!(local.public_shortfall_days(28),0);
+        local.core_meal_coverage=None;
         local.seasonal.windows.insert("wheat".into(), (crop(243,45.),1.));
         local.seasonal.granary.insert("wheat".into(),8.);
+        local.relief_food.insert("wheat".into(),10.);
+        let wheat=local.public_ration_supply("wheat",4.);
+        assert_eq!((wheat.free,wheat.locked,wheat.awarded),(2.,8.,0.));
+        assert_eq!(wheat.ceiling,2_f64.max(wheat.reserve_gap));
+        local.relief_food.remove("wheat");
         assert_eq!(local.seasonal.release_public("wheat",4.,10.,false),2.);
         assert_eq!(local.seasonal.release_public("wheat",4.,8.,true),4.);
         assert_eq!(local.seasonal.granary["wheat"],4.);
+        let mut queue = seasonal::PublicMeals { day: 1, reviewed: true, ..Default::default() };
+        // Two applicants share 2 kg with 6 kg of household need. Each
+        // draw accrues half a seat. A reload keeps the next turn.
+        let draw = |q: &mut seasonal::PublicMeals| q.queue(
+            vec!["b".into(), "a".into()], vec![("rye", 2, -0.004)], 0.006, 0.002, 0);
+        draw(&mut queue);
+        assert!(queue.pending.is_empty());
+        queue = serde_json::from_value(serde_json::to_value(queue).unwrap()).unwrap();
+        draw(&mut queue);
+        assert_eq!(queue.pending.remove("a").as_deref(), Some("rye"));
+        draw(&mut queue);
+        draw(&mut queue);
+        assert_eq!(queue.pending["b"], "rye");
+        local.seasonal.windows.insert("rye".into(), (crop(243,45.),1.));
+        local.seasonal.granary.insert("rye".into(),0.002);
+        local.relief_food.insert("rye".into(),0.002);
+        assert!(!local.covers_public_meals("rye",1,false));
+        assert!(local.covers_public_meals("rye",1,true));
+        queue.emergency = true;
+        local.public_meals = Some(Box::new(queue));
+        let locked=local.public_ration_supply("rye",0.001);
+        assert_eq!((locked.free,locked.locked,locked.awarded),(0.,0.001,0.001));
+        local.nutrition=0.79;
+        let open=local.public_ration_supply("rye",0.001);
+        assert_eq!((open.free,open.locked,open.awarded),(0.001,0.,0.001));
+        local.nutrition=1.;
+        assert!(local.take_public_meal("fixture","b",1).is_none());
+        assert_eq!(local.take_public_meal("fixture","b",2).as_deref(), Some("rye"));
+        assert!(local.take_public_meal("fixture","b",2).is_none());
+        assert_eq!(local.relief_food["rye"],0.001);
+        assert_eq!(local.seasonal.granary["rye"],0.001);
         // Own crop is physical, not subsidized: no harvest/insufficient surplus
         // yields none, and only the smallholder share enters private storage.
         assert_eq!(local.seasonal.keep_harvest("wheat",0.,20.,2.,0.5,1.),0.);
@@ -3449,6 +3560,21 @@ mod migration_cash_tests {
 }
 
 impl MacroEconomy {
+    #[cfg(test)]
+    pub(crate) fn pending_factory_output(&self, center: &str, good: &str) -> (i64, i64) {
+        let total = self.industrial_output_milli.get(center)
+            .and_then(|rows| rows.get(good)).copied().unwrap_or_default();
+        let node = &self.local[center];
+        let origin = node.named_origin_milli.get(good).copied().unwrap_or_default();
+        (total, origin)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn factory_credit(&self, center: &str, site: &str) -> Option<(&str, i64, i64, i64)> {
+        self.local[center].factory_payables.get(site)
+            .map(|bill| (bill.account.as_str(), bill.minute, bill.prior, bill.remaining))
+    }
+
     pub(crate) fn record_factory_shift(&mut self, center: &str, site: &str,
         suppliers: BTreeMap<String, [f64; 2]>, hours: f64, payroll: f64,
     ) {

@@ -123,36 +123,66 @@ impl RationLot {
 }
 
 impl InitialWorld {
-    /// Same reachable stock centres as the existing land supply chain. The
-    /// scenario's staple weight per person is in milli-tonnes (kilograms).
-    /// Wounded still draw food; captured and released personnel do not.
-    pub(super) fn issue_land_rations(
-        &mut self,
-        id: &str,
-        sources: &[(String, String, bool)],
-        payer: &str,
-    ) -> io::Result<RationIssue> {
-        let army = &self.armies.units[id];
-        let personnel = army
-            .strength
-            .checked_add(army.condition.wounded)
-            .ok_or_else(|| invalid("army ration headcount overflow"))?;
-        let owner = army.government.clone();
-        let requirement=i64::try_from(i128::from(personnel)*i128::from(self.staple_weight_target()))
-            .ok().filter(|n|(1..=MAX_AMOUNT).contains(n)).ok_or_else(||invalid("口粮需求超限。"))?;
-        let landed=self.take_army_allocation(id,"preserved_food",requirement);
-        // A forward store can issue immediately; a distant store only issues
-        // after its addressed, paid, capacity-reserved freight actually arrives.
-        let (local,_) = self.supply_from_military_depot(id,"preserved_food",requirement-landed)?;
-        self.purchase_staple_balance(id,sources,payer,owner,personnel,landed+local)
+    pub(super) fn staple_offers(&self,id:&str,sources:&[(String,String,bool)])
+        -> Vec<(i64,usize,&'static str,i64,i64)> {
+        let mut offers = Vec::new();
+        for (rank,(unit,center,_)) in sources.iter().enumerate() {
+            for good in STAPLES {
+                let Some(stock) = self.macro_economy.local_good(center,good) else {continue};
+                if !stock.inventory.is_finite() || stock.inventory < 0.001 {continue;}
+                let Some(price) = self.army_supply_price(id,unit,center,good) else {continue};
+                let available = (stock.inventory * 1000.).floor().min(MAX_AMOUNT as f64) as i64;
+                offers.push((stock.ask_ticks_at(price),rank,good,available,price));
+            }
+        }
+        offers.sort_unstable();
+        offers
+    }
+
+    pub(super) fn settle_staple_lot(&mut self,id:&str,payer:&str,issue:&mut RationIssue,
+        unit:&str,center:&str,good:&str,quantity:i64,price:i64,ticks:i64)->io::Result<i64>{
+        let minute = self.clock.snapshot().total_minutes;
+        let day = self.clock.current_day();
+        let quote = self
+            .macro_economy
+            .retail_quote(unit, center, good, quantity, price)?;
+        let market = &self.macro_economy.markets()[unit].id;
+        let lot = RationLot {
+            center: center.to_owned(),
+            market: market.clone(),
+            good: good.into(),
+            quantity_milli: quantity,
+            price_ticks: ticks,
+            paid: quote.amount_centimes,
+        };
+        let key = lot.key(id, day);
+        if self.ledger.payment(&key).is_some() {
+            return Err(invalid("duplicate army ration receipt"));
+        }
+        self.ledger.ensure_market_seller(&lot.market)?;
+        let ledger = &mut self.ledger;
+        let reference = issue.reference(id, &lot);
+        // The seller verifies stock and quote before posting; failed
+        // payment cannot reduce inventory or appear in the issue.
+        self.macro_economy
+            .sell_existing_stock(unit, &lot.market, quote, price, |amount| {
+                ledger.transfer(
+                    &key,
+                    payer,
+                    &lot.seller(),
+                    amount,
+                    minute,
+                    "purchase",
+                    &reference,
+                )
+            })?;
+        let paid = lot.paid;
+        issue.lots.push(lot);
+        Ok(paid)
     }
 
     pub(super) fn purchase_staple_issue(&mut self, id: &str, sources: &[(String, String, bool)],
         payer: &str, owner: String, personnel: u64) -> io::Result<RationIssue> {
-        self.purchase_staple_balance(id,sources,payer,owner,personnel,0)
-    }
-    fn purchase_staple_balance(&mut self,id:&str,sources:&[(String,String,bool)],payer:&str,
-        owner:String,personnel:u64,depot_food_milli:i64)->io::Result<RationIssue>{
         let required_milli =
             i64::try_from(i128::from(personnel) * i128::from(self.staple_weight_target()))
                 .ok()
@@ -161,35 +191,18 @@ impl InitialWorld {
         let mut issue = RationIssue {
             payer: owner,
             personnel,
-            required_milli, depot_food_milli,
+            required_milli, depot_food_milli:0,
             linked: !sources.is_empty(),
             lots: Vec::new(),
         };
         if !self.ledger.default_account(&issue.payer).is_some_and(|a| a.account_id == payer) {
             return Ok(issue);
         }
-        let minute = self.clock.snapshot().total_minutes;
         let day = self.clock.current_day();
-        let mut remaining = required_milli-depot_food_milli;
+        let mut remaining = required_milli;
         // A poor treasury can buy a partial issue. Compare only reachable,
         // stocked staples at their actual local prices, with route order as tie-breaker.
-        let mut offers = Vec::new();
-        for (rank, (unit, center, _)) in sources.iter().enumerate() {
-            for good in STAPLES {
-                let Some(stock) = self.macro_economy.local_good(center, good) else {
-                    continue;
-                };
-                if !stock.inventory.is_finite() || stock.inventory < 0.001 {
-                    continue;
-                }
-                let Some(price) = self.army_supply_price(id, unit, center, good) else { continue };
-                let ticks = stock.price_ticks_at(price);
-                let available = (stock.inventory * 1000.).floor().min(MAX_AMOUNT as f64) as i64;
-                offers.push((ticks, rank, good, available, price));
-            }
-        }
-        offers.sort_unstable();
-        for (ticks, rank, good, available, price) in offers {
+        for (ticks, rank, good, available, price) in self.staple_offers(id,sources) {
             if remaining == 0 {
                 break;
             }
@@ -212,40 +225,7 @@ impl InitialWorld {
             if quantity == 0 {
                 continue;
             }
-            let quote = self
-                .macro_economy
-                .retail_quote(unit, center, good, quantity, price)?;
-            let market = &self.macro_economy.markets()[unit].id;
-            let lot = RationLot {
-                center: center.clone(),
-                market: market.clone(),
-                good: good.into(),
-                quantity_milli: quantity,
-                price_ticks: ticks,
-                paid: quote.amount_centimes,
-            };
-            let key = lot.key(id, day);
-            if self.ledger.payment(&key).is_some() {
-                return Err(invalid("duplicate army ration receipt"));
-            }
-            self.ledger.ensure_market_seller(&lot.market)?;
-            let ledger = &mut self.ledger;
-            let reference = issue.reference(id, &lot);
-            // The seller verifies stock and quote before posting; failed
-            // payment cannot reduce inventory or appear in the issue.
-            self.macro_economy
-                .sell_existing_stock(unit, &lot.market, quote, price, |amount| {
-                    ledger.transfer(
-                        &key,
-                        payer,
-                        &lot.seller(),
-                        amount,
-                        minute,
-                        "purchase",
-                        &reference,
-                    )
-                })?;
-            issue.lots.push(lot);
+            self.settle_staple_lot(id,payer,&mut issue,unit,center,good,quantity,price,ticks)?;
             remaining -= quantity;
         }
         Ok(issue)

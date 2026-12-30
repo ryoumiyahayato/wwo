@@ -9,7 +9,10 @@ pub(crate) fn government_charter(clauses: GovernanceClauses, openness: Percent) 
             CentralDecision::Monarch | CentralDecision::VanguardParty => Power::Command,
         },
         succession: match clauses.head {
-            HeadOfState::Hereditary => Succession::Inheritance,
+            HeadOfState::Hereditary if clauses.hereditary_executive() => Succession::Inheritance,
+            HeadOfState::Hereditary if clauses.central == CentralDecision::ParliamentaryMajority =>
+                Succession::Election,
+            HeadOfState::Hereditary => Succession::Appointment,
             HeadOfState::PeriodicallyElected => Succession::Election,
             HeadOfState::CommitteeNominee if clauses.central == CentralDecision::ParliamentaryMajority =>
                 Succession::Election,

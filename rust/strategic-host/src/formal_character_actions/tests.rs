@@ -29,7 +29,46 @@ fn complete_eventually(world: &mut InitialWorld, actor: &str, order: CharacterAc
 fn assert_restore(bootstrap: &WorldBootstrap, world: &InitialWorld) -> InitialWorld {
     let saved = world.snapshot();
     let restored = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
-    assert!(restored.snapshot() == saved, "native roundtrip changed world state");
+    let observed = restored.snapshot();
+    if observed != saved {
+        // Report the first changed field instead of dumping the entire world.
+        use serde_json::Value;
+        if let Some((a, b)) = saved["admin_state"].as_array().into_iter().flatten()
+            .zip(observed["admin_state"].as_array().into_iter().flatten())
+            .find(|(a,b)| a["state"]["unrest_bp"] != b["state"]["unrest_bp"]) {
+            let describe = |w: &InitialWorld, entry: &Value| {
+                let district = serde_json::from_value(entry["admin_id"].clone()).unwrap();
+                let center = entry["state"]["market_id"].as_str().unwrap_or_default();
+                let market = w.macro_economy.local.get(center).map(|m| m.unrest_bp()).unwrap_or_default();
+                let crisis = w.crisis_unrest_bp(district);
+                let expected = w.district_unrest_with_crises(district, market, crisis);
+                eprintln!("{} {center} saved {} market {market} crisis {crisis} derived {expected}",
+                    entry["region_id"], entry["state"]["unrest_bp"]);
+            };
+            describe(world, a);
+            describe(&restored, b);
+        }
+        let (mut a, mut b) = (&saved, &observed);
+        let mut path = String::new();
+        loop {
+            match (a, b) {
+                (Value::Object(x), Value::Object(y)) => {
+                    let key = x.keys().chain(y.keys()).find(|k| x.get(*k) != y.get(*k)).unwrap();
+                    path.push_str(&format!("/{key}"));
+                    if x.contains_key(key) != y.contains_key(key) { break; }
+                    (a, b) = (&x[key], &y[key]);
+                }
+                (Value::Array(x), Value::Array(y)) if x.len() == y.len() => {
+                    let i = x.iter().zip(y).position(|(v, w)| v != w).unwrap();
+                    path.push_str(&format!("/{i}"));
+                    (a, b) = (&x[i], &y[i]);
+                }
+                (Value::Array(x), Value::Array(y)) => panic!("native reload {path} lengths {} / {}", x.len(), y.len()),
+                _ => panic!("native reload {path} changed {a} to {b}"),
+            }
+        }
+        panic!("native reload changed the presence of {path}");
+    }
     restored
 }
 
@@ -132,13 +171,82 @@ fn character_actions_real_workshop_equity_and_dividend_rights() {
         &format!("account:market_receipts:{}", world.macro_economy.markets()[&plant.polity].id),
         &plant.account(), "goods", &plant.site(),
     ).expect("the workshop must receive the settled batch surplus");
-    assert_eq!(cash_firm - before_batch, surplus);
-    assert!(surplus >= 5, "batch surplus was {surplus}");
+    let closed = world.clock.current_day() * MINUTES_PER_DAY;
+    let mut pay = 0;
+    let mut dividends = 0;
+    for receipt in world.ledger.personal_receipts(&firm).take_while(|r| r.minute >= closed) {
+        match (receipt.incoming, receipt.kind) {
+            (true, "goods") => assert_eq!(receipt.id, payment),
+            (false, "wage") => pay += receipt.amount,
+            (false, "dividend") => {
+                assert_eq!(receipt.reference, org);
+                dividends += receipt.amount;
+            }
+            _ => panic!("unexpected workshop payment {} ({})", receipt.id, receipt.kind),
+        }
+    }
+    // Production, the wage premium and an ordinary weekly declaration can
+    // share a close. Reconcile each actual leg before a manual declaration.
+    assert_eq!(cash_firm - before_batch, surplus - pay - dividends);
+    assert!(surplus - pay - dividends >= 5);
+    if dividends != 0 {
+        assert_eq!(dividends, (surplus - pay) / 2);
+        assert!(world.distribute_character_dividend(&investor, &org, 5).is_err());
+        advance(&mut world, 1);
+    }
     assert!(world.distribute_character_dividend(&owner, &org, 5).is_err());
     world.distribute_character_dividend(&investor, &org, 5).unwrap();
     assert_eq!(world.ledger.default_account(&owner).unwrap().cash, cash_owner + 2);
     assert_eq!(world.ledger.default_account(&investor).unwrap().cash, cash_investor + 3);
     assert_eq!(world.ledger.default_account(&firm).unwrap().cash, cash_firm - 5);
+    assert_restore(&bootstrap, &world);
+
+    // A third local subscriber is not guaranteed after a month of work and
+    // migration. Complete any paid journey before the founder takes office.
+    let eligible = |w: &InitialWorld, p: &str| p != owner && p != investor
+        && w.person_age_years(p).is_ok_and(|n| n >= 18)
+        && w.service.named_target(p).is_none() && !w.character_action_busy(p)
+        && w.work.booking(p).is_none() && w.ledger.default_account(p).is_some_and(|a| a.available >= 250)
+        && !w.enterprise_equity(&org).unwrap().shares.contains_key(p);
+    let mut candidates = world.named_people().filter(|p| eligible(&world, p)).filter_map(|p| {
+        let place = world.current_place(p)?;
+        let rank = match place { "place:paris" => 0, "place:rouen" | "place:london" => 1,
+            "place:berlin" | "place:brussels" => 2, _ => 3 };
+        Some((rank, std::cmp::Reverse(world.ledger.default_account(p)?.available), place.to_owned(), p.to_owned()))
+    }).collect::<Vec<_>>();
+    candidates.sort_unstable();
+    let now = world.clock.snapshot().total_minutes;
+    let buyer = candidates.into_iter().find_map(|(_, std::cmp::Reverse(cash), from, person)| {
+        if from == "place:paris" { return Some(person); }
+        let modes = crate::transport::ModeSet::ALL;
+        let plan = world.transport.quote(&from, "place:paris", modes, 1, now).ok()?;
+        if cash - plan.fare_centimes() < 250 { return None; }
+        world.travel_person_to(&person, "place:paris", modes).ok()?;
+        advance(&mut world, plan.arrival_minute() - now);
+        Some(person)
+    }).expect("funded adult civilian with passage to Paris");
+    assert_eq!(world.current_place(&buyer), Some("place:paris"));
+    assert!(eligible(&world, &buyer));
+
+    // Reappoint the minority founder. The historical equity manager remains
+    // the investor. Only the founder's own remaining shares qualify this seat.
+    use crate::{formal_bootstrap::market_party::OrgId, org_core::Principal};
+    let key = OrgId::new(&org).unwrap();
+    world.execute_appointment(&key, Principal::Person(owner.clone())).unwrap();
+    advance(&mut world, 1); // Settle between daily office reviews.
+    assert_eq!(world.current_place(&buyer), Some("place:paris"));
+    assert!(eligible(&world, &buyer));
+    for (amount, shares) in [(10, 1_000), (30, 3_000)] {
+        assert!(world.org_can_operate(&org, &owner));
+        let offer = world.offer_character_equity(&owner, &buyer, &org, amount, shares).unwrap();
+        complete_eventually(&mut world, &buyer, CharacterAction::Invest { offer });
+        assert_eq!(world.org_registry.office_held_by(&key, &owner), shares == 1_000);
+        assert!(!world.org_can_operate(&org, &buyer));
+    }
+    let equity = world.enterprise_equity(&org).unwrap();
+    assert_eq!(equity.manager, investor);
+    assert_eq!(equity.shares, BTreeMap::from([(investor, 6_000), (buyer, 4_000)]));
+    world.validate_offices().unwrap();
     assert_restore(&bootstrap, &world);
 }
 
@@ -162,6 +270,55 @@ fn character_actions_global_membership_and_training_three_continents() {
         assert!(world.character_resources(&actor).unwrap().influence[&civic] >= 1300);
         assert_restore(&bootstrap, &world);
     }
+}
+
+#[test]
+fn american_member_needs_a_faction_vote_for_a_platform_and_a_candidacy() {
+    use crate::formal_bootstrap::{council::{Measure, Stage}, market_party::OrgId};
+    use crate::org_core::Principal;
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("united_states_1900").unwrap();
+    let actor = world.player.clone();
+    let civic = world.organizations().filter_map(|o| world.civic_organization(&o.id)).find(|c|
+        c.polity == "united_states_1900" && c.legality == super::super::organization_registration::CivicLegality::Legal
+        && world.can_join_local_association(&c.id) && world.organization_policy_bps(&c.id).is_some()).unwrap().id.clone();
+    let id = OrgId::new(&civic).unwrap();
+    let original = world.organization_policy_bps(&civic).unwrap();
+    let prior = world.org_registry.office_holder(&id);
+    let people = world.named_people().count();
+    complete_eventually(&mut world, &actor, CharacterAction::Join { organization: civic.clone(), covert: false });
+    let lobby = CharacterAction::Lobby { organization: civic.clone(), ideology: Ideology::Liberal };
+    assert!(world.start_character_action(&actor, lobby.clone()).is_err());
+    assert!(!world.org_can_operate(&civic, &actor));
+    for _ in 0..3 {
+        complete_eventually(&mut world, &actor, CharacterAction::Organize { organization: civic.clone() });
+    }
+    let action = complete_eventually(&mut world, &actor, lobby);
+    let number = world.character_action(action).unwrap().council_motion.unwrap();
+    let fetch = |w: &InitialWorld, n: u64| w.organization_motions(&id).iter()
+        .find(|m| m.number == n).map(|m| (m.stage, m.sponsor, m.measure.clone(), m.tally)).unwrap();
+    assert_eq!(fetch(&world, number).0, Stage::Draft);
+    assert_eq!(fetch(&world, number).2, Measure::Programme(Ideology::Liberal));
+    world = assert_restore(&bootstrap, &world);
+    advance(&mut world, 6 * 1440);
+    assert_eq!(world.organization_policy_bps(&civic), Some(original));
+    println!("USA {civic} platform {:?}", fetch(&world, number));
+    assert_eq!(fetch(&world, number).0, Stage::Approved);
+    advance(&mut world, 1440);
+    assert_eq!(world.organization_policy_bps(&civic), Some(shift_ideology(original, Ideology::Liberal, 250).unwrap()));
+    let action = complete_eventually(&mut world, &actor, CharacterAction::Campaign { organization: civic.clone() });
+    let number = world.character_action(action).unwrap().council_motion.unwrap();
+    assert_eq!(fetch(&world, number).2, Measure::Appoint(Principal::Person(actor.clone())));
+    assert_eq!(world.org_registry.office_holder(&id), prior);
+    advance(&mut world, 6 * 1440);
+    assert_eq!(world.org_registry.office_holder(&id), prior);
+    println!("USA {civic} candidacy {:?}", fetch(&world, number));
+    advance(&mut world, 1440);
+    assert_eq!(fetch(&world, number).0, Stage::Completed);
+    assert_eq!(world.org_registry.office_holder(&id), Some(Principal::Person(actor.clone())));
+    assert_eq!(world.civic_leader(&civic), Some(actor.as_str()));
+    assert!(world.named_people().count() <= people);
+    assert_restore(&bootstrap, &world);
 }
 
 #[test]
@@ -247,7 +404,14 @@ fn character_publication_pays_the_local_paper_price_and_consumes_stock_once() {
     let center = world.stock_center(&unit, &place);
     // A fixed paper shelf and settled price isolate the print invoice from daily shortages.
     world.macro_economy.set_test_local_inventory(&center, "paper", 1.0);
-    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("paper").unwrap().price_centimes = 2500;
+    world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("paper").unwrap().set_price(2500.);
+    let quote = world.retail_quote_at(&unit, &center, "paper", 4).unwrap();
+    let paper = world.macro_economy.local[&center].goods["paper"];
+    assert_eq!(paper.unit_price(), 2500.);
+    let ticks = paper.ask_ticks_at(quote.unit_centimes);
+    let expense = crate::formal_household::demand::precise_expense(4, ticks as u64) as i64;
+    assert_eq!(quote.amount_centimes, expense);
+    assert!(expense > 0);
     let market = world.macro_economy.markets()[&unit].id.clone();
     let national = world.macro_economy.markets()[&unit].commodities["paper"];
     assert_ne!(national.price_centimes, 2500);
@@ -260,13 +424,26 @@ fn character_publication_pays_the_local_paper_price_and_consumes_stock_once() {
     let publication = Publication { archived: 0, printed: false, settled_through: 0, action_id: 1, editor: actor, organization: organization.into(), place,
         district, ideology: Ideology::Socialist, underground: false, paper_milli: 4,
         founded_minute: minute, next_issue_minute: minute + ISSUE_INTERVAL, closed: false, issues: Vec::new() };
+    let mut demand=BTreeMap::new();
+    world.character_actions.publications.insert(publication.action_id,publication.clone());
+    world.add_press_orders(&mut demand);
+    assert_eq!(demand.get(&center),Some(&4));
+    world.character_actions.publications.get_mut(&publication.action_id).unwrap().closed=true;
+    world.add_press_orders(&mut demand);
+    assert_eq!(demand.get(&center),Some(&4));
+    world.character_actions.publications.remove(&publication.action_id);
+    assert_eq!(world.balance().unwrap().cash,cash);
     let mut issue = PublicationIssue { minute, paper_milli: 0, paid: 0, exposure: 0, shift_bps: 0,
         reason: String::new(), before, after: before };
     world.print_character_issue(&publication, &mut issue).unwrap();
-    assert_eq!((issue.paper_milli, issue.paid), (4, 10));
-    assert_eq!(world.balance().unwrap().cash, cash - 10);
-    assert_eq!(world.ledger.default_account(&market).unwrap().cash, market_cash + 10);
-    assert_eq!(world.macro_economy.local[&center].receipts_due, receipts + 10);
+    assert_eq!((issue.paper_milli, issue.paid), (4, expense));
+    assert_eq!(world.balance().unwrap().cash, cash - expense);
+    assert_eq!(world.ledger.default_account(&market).unwrap().cash, market_cash + expense);
+    assert_eq!(world.macro_economy.local[&center].receipts_due, receipts + expense);
+    let reference = format!("character-press:{}:{minute}", publication.action_id);
+    assert_eq!(world.ledger.posted_amount(&format!("purchase:{reference}"),
+        world.balance().unwrap().account_id, world.ledger.default_account(&market).unwrap().account_id,
+        "purchase", &reference), Some(expense));
     assert!((world.macro_economy.local[&center].goods["paper"].inventory - 0.996).abs() < 1e-9);
     assert!((world.macro_economy.markets()[&unit].commodities["paper"].inventory - (national.inventory - 0.004)).abs() < 1e-9);
     assert_eq!(world.macro_economy.markets()[&unit].commodities["paper"].price_centimes, national.price_centimes);
@@ -275,11 +452,47 @@ fn character_publication_pays_the_local_paper_price_and_consumes_stock_once() {
 }
 
 #[test]
+fn london_clandestine_admission_cannot_register_a_second_membership() {
+    use crate::formal_bootstrap::market_party::OrgId;
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut world = bootstrap.create("british_isles_1900").unwrap();
+    let actor = world.player.clone();
+    let org = "organization:civic_uk_tuc";
+    let id = OrgId::new(org).unwrap();
+    assert!(world.can_join_local_association(org));
+    complete_eventually(&mut world, &actor, CharacterAction::Join { organization: org.into(), covert: true });
+    assert!(world.council_member(&id, &actor));
+    assert!(!world.organization_has_member(org, &actor));
+    assert!(!world.can_join_local_association(org));
+    assert!(world.join_local_association(org).is_err());
+    assert!(world.can_leave_association(org));
+    let mut restored = assert_restore(&bootstrap, &world);
+    assert!(restored.council_member(&id, &actor));
+    assert!(!restored.can_join_local_association(org));
+    assert!(!restored.org_can_operate(org, &actor));
+    let resources = restored.character_resources(&actor).unwrap();
+    restored.leave_local_association(org).unwrap();
+    assert!(restored.leave_local_association(org).is_err());
+    let mut exited = assert_restore(&bootstrap, &restored);
+    assert_eq!(exited.character_resources(&actor).unwrap(), resources);
+    assert!(!exited.council_member(&id, &actor));
+    assert!(!exited.can_leave_association(org));
+    assert!(exited.can_join_local_association(org));
+    exited.join_local_association(org).unwrap();
+    assert!(assert_restore(&bootstrap, &exited).organization_has_member(org, &actor));
+}
+
+#[test]
 fn character_actions_clandestine_press_stops_without_money_and_replays_minute_boundaries() {
+    use crate::formal_bootstrap::{council::{Directory, Request}, market_party::OrgId};
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("russian_empire").unwrap();
     let actor = world.player.clone();
     let org = "organization:civic_ru_struggle";
+    let id = OrgId::new(org).unwrap();
+    assert_eq!(world.organization_directory_access(org), 0);
+    assert!(!world.council_directory(Directory::Here).contains(&id));
+    assert!(world.council_partners(&id, 0, &Request::Representation).is_empty());
     assert!(!world.can_join_local_association(org));
     assert!(world.quote_character_action(&actor, &CharacterAction::Join { organization: org.into(), covert: false }).is_err());
     complete_eventually(&mut world, &actor, CharacterAction::Train { trait_id: CharacterTrait::UndergroundCourier });
@@ -289,6 +502,12 @@ fn character_actions_clandestine_press_stops_without_money_and_replays_minute_bo
     complete_eventually(&mut world, &actor, join);
     assert!(world.character_is_member(org, &actor));
     assert!(!world.organization_has_member(org, &actor), "infiltration must not expose public membership");
+    assert_eq!(world.organization_directory_access(org), 100);
+    assert!(world.council_member(&id, &actor));
+    assert!(!world.represents_faction(&id, 0, &actor));
+    assert!(!world.represents_faction(&id, 1, &actor));
+    assert!(!world.org_can_operate(org, &actor));
+    assert!(!world.can_join_local_association(org));
     let district = world.civic_organization(org).unwrap().district_id.unwrap();
     let mut press = CharacterAction::FoundPress { organization: org.into(), district, ideology: Ideology::Socialist, underground: false, paper_milli: 100 };
     assert!(world.quote_character_action(&actor, &press).is_err());
@@ -296,30 +515,89 @@ fn character_actions_clandestine_press_stops_without_money_and_replays_minute_bo
     let id = complete_eventually(&mut world, &actor, press);
     let before = world.district_ideology_bps(district).unwrap();
     advance(&mut world, ISSUE_INTERVAL - 60);
+    let place = &world.character_actions.publications[&id].place;
+    let unit = world.market_unit_at(place).unwrap().to_owned();
+    let center = world.stock_center(&unit, place);
     let cash = world.ledger.default_account(&actor).unwrap().available;
     let account = world.ledger.default_account(&actor).unwrap().account_id.to_owned();
     let minute = world.clock.snapshot().total_minutes;
     world.ledger.transfer("test-pay-existing-cash", &account, SERVICE_ACCOUNT, cash, minute, "service_fee", "test-expense").unwrap();
+    assert_eq!(world.ledger.default_account(&actor).unwrap().available, 0);
     let mut fine = assert_restore(&bootstrap, &world);
     advance(&mut world, 60);
     for _ in 0..60 { advance(&mut fine, 1); }
     assert!(world.snapshot() == fine.snapshot(), "minute and bulk advancement must settle the same issue once");
     let issue = &world.character_actions.publications[&id].issues[0];
     assert_eq!((issue.paper_milli, issue.paid, issue.exposure, issue.shift_bps), (0, 0, 0, 0));
+    assert!(world.ledger.payment(&format!("purchase:character-press:{id}:{}", issue.minute)).is_none());
     assert_eq!(world.district_ideology_bps(district).unwrap(), before);
     world = assert_restore(&bootstrap, &world);
     // Return an actual earlier payment; this creates no new money.
     world.ledger.transfer("test-refund-existing-cash", SERVICE_ACCOUNT, &account, cash,
         world.clock.snapshot().total_minutes, "service_fee", "test-refund").unwrap();
-    advance(&mut world, ISSUE_INTERVAL);
+    let refunded = world.ledger.default_account(&actor).unwrap().available;
+    advance(&mut world, ISSUE_INTERVAL - 1);
+    let stock = world.macro_economy.local[&center].goods["paper"].inventory;
+    let price = world.local_market_quote(&unit, &center, "paper").unwrap().unit_centimes;
+    let quote = world.retail_quote_at(&unit, &center, "paper", 100);
+    let available = world.ledger.default_account(&actor).unwrap().available;
+    let bill = if stock < 0.1 {
+        assert!(quote.is_err());
+        None
+    } else {
+        Some(quote.unwrap().amount_centimes)
+    };
+    let prior = world.district_ideology_bps(district).unwrap();
+    advance(&mut world, 1);
     let issue = &world.character_actions.publications[&id].issues[1];
+    eprintln!("俄国地下报第二期 {center} 纸库存 {stock}，需 0.1，单价 {price}，应付 {bill:?}，退款 {cash}，退后可用 {refunded}，印前可用 {available}，结果 {}", issue.reason);
+    let (printed, invoice) = if let Some(amount) = bill.filter(|&cost| cost <= available) {
+        (1, amount)
+    } else {
+        let reason = if bill.is_none() { "市场现货不足" } else { "insufficient funds" };
+        assert!(issue.reason.contains(reason), "{}", issue.reason);
+        assert_eq!((issue.paper_milli, issue.paid, issue.exposure, issue.shift_bps), (0, 0, 0, 0));
+        assert_eq!((issue.before, issue.after), (prior, prior));
+        assert_eq!(world.district_ideology_bps(district).unwrap(), prior);
+        assert!(world.ledger.payment(&format!("purchase:character-press:{id}:{}", issue.minute)).is_none());
+        assert!(!world.world_telegraph().query(Default::default()).any(|r| r.source_id == format!("underground-press:{id}")));
+        world = assert_restore(&bootstrap, &world);
+        advance(&mut world, ISSUE_INTERVAL - 1);
+        // Only the third issue can receive a test delivery. Keep the market's
+        // current price and use existing stock whenever it covers this run.
+        let stock = world.macro_economy.local[&center].goods["paper"].inventory;
+        if stock < 0.1 {
+            world.macro_economy.set_test_local_inventory(&center, "paper", 0.1);
+        }
+        let amount = world.retail_quote_at(&unit, &center, "paper", 100).unwrap().amount_centimes;
+        let shortfall = (amount - world.ledger.default_account(&actor).unwrap().available).max(0);
+        eprintln!("俄国地下报第三期 原库存 {stock}，补纸 {}，应付 {amount}，订户补款 {shortfall}", (0.1 - stock).max(0.));
+        if shortfall > 0 {
+            let sponsor = world.ledger.cash_accounts().find(|&(payer, role, balance)|
+                role == "personal_cash" && payer != account.as_str() && balance >= shortfall
+                    && world.ledger.registered_account_owner(payer).and_then(|p| world.ledger.default_account(p))
+                        .is_some_and(|a| a.account_id == payer && a.available >= shortfall))
+                .expect("no funded subscriber for the paper shortfall").0.to_owned();
+            world.ledger.transfer("test-press-subscription", &sponsor, &account, shortfall,
+                world.clock.snapshot().total_minutes, "service_fee", "test-press-subscription").unwrap();
+        }
+        assert!(world.ledger.default_account(&actor).unwrap().available >= amount);
+        advance(&mut world, 1);
+        (2, amount)
+    };
+    let issue = &world.character_actions.publications[&id].issues[printed];
     assert_eq!((issue.paper_milli, issue.shift_bps), (100, 60));
+    assert_eq!(issue.paid, invoice);
+    let reference = format!("character-press:{id}:{}", issue.minute);
+    let market = &world.macro_economy.markets()[&unit].id;
+    assert!(world.ledger.has_payment(&format!("purchase:{reference}"), &account,
+        &crate::formal_ledger::Ledger::market_account_id(market), invoice, "purchase", &reference));
     assert_eq!(world.world_telegraph().query(Default::default()).filter(|r|r.source_id==format!("underground-press:{id}")).count(),1);
     assert!(issue.paid > 0);
     assert_eq!(issue.after.iter().map(|&n| u32::from(n)).sum::<u32>(), 10000);
     assert_restore(&bootstrap, &world);
     let mut corrupt = world.snapshot();
-    corrupt["character_actions"]["publications"][id.to_string()]["issues"][1]["paid"] = json!(0);
+    corrupt["character_actions"]["publications"][id.to_string()]["issues"][printed]["paid"] = json!(0);
     assert!(bootstrap.restore_native(serde_json::from_value(corrupt).unwrap()).is_err());
     advance(&mut world, 35 * MINUTES_PER_DAY);
     let paper = &world.character_actions.publications[&id];

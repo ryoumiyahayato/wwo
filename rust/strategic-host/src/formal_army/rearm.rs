@@ -3,6 +3,34 @@ use super::*;
 use crate::formal_ledger::MAX_AMOUNT;
 use crate::formal_macro::PRICE_SCALE;
 
+/// Fill empty places first. A returned piece must be both carried and
+/// replaced. An incomplete delivery cannot issue the unfilled balance.
+fn exchange_equipment(target: i64, modern: &mut i64, old: &mut i64, have: &mut i64, tag: &mut i64) {
+    let issue = (target - *tag).max(0).min(*modern);
+    let fill = issue.min((target - *have).max(0));
+    let replace = (issue - fill).min((*have - *tag).max(0));
+    *modern -= fill + replace;
+    *old += replace;
+    *have += fill;
+    *tag += fill + replace;
+}
+
+#[cfg(test)]
+#[test]
+fn a_partial_rearmament_returns_only_equipment_actually_replaced() {
+    for (initial, shipment, delivered, returned) in [
+        (0,10,10,0), (0,100,100,0), (80,10,90,0), (80,50,100,30), (100,130,100,100),
+    ] {
+        let (mut depot, mut old, mut have, mut tag) = (shipment, 0, initial, 0);
+        exchange_equipment(100, &mut depot, &mut old, &mut have, &mut tag);
+        assert_eq!((have, old, tag), (delivered, returned, shipment.min(100)));
+        assert_eq!(depot + old + have, shipment + initial);
+        let first = (depot, old, have, tag);
+        exchange_equipment(100, &mut depot, &mut old, &mut have, &mut tag);
+        assert_eq!((depot, old, have, tag), first);
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct PatternIssue {
@@ -63,13 +91,45 @@ impl Lot {
         match self { Self::Older|Self::Rifle=>"small_arms", Self::Field=>"machinery", Self::Rounds=>"ammunition" }
     }
 }
+#[cfg_attr(test,derive(Clone))]
 pub(in crate::formal_bootstrap) struct ArsenalOffer {
     owner:String, unit:String, district:AdminId, firm:String, center:String, kind:Lot, produced:i64, opening:f64,
+    eligible:i64,
 }
-#[derive(Clone, Copy)]
-pub(super) struct Muster { modern:i64, old:i64, national:i64 }
+pub(in crate::formal_bootstrap) type ShiftOffers=BTreeMap<String,Vec<ArsenalOffer>>;
+
+#[derive(Default)]
+pub(in crate::formal_bootstrap) struct ArsenalBid {
+    // Net reserve gap, proven current-shift quantity, quoted cost.
+    pub(in crate::formal_bootstrap) lines:BTreeMap<&'static str,(i64,i64,i64)>,
+    invoices:Vec<(ArsenalOffer,String,i64,i64,i64)>,
+}
+impl ArsenalBid {
+    pub(in crate::formal_bootstrap) fn unclaimed(&self,unit:&str,center:&str,good:&str,
+        aggregate:f64,shelf:f64)->i64 {
+        let mut national=(aggregate*1000.).floor() as i64;
+        let mut local=(shelf*1000.).floor() as i64;
+        for (o,_,n,_,_) in &self.invoices {
+            if o.unit!=unit || o.kind.good()!=good {continue;}
+            national-=*n;
+            if o.center==center {local-=*n;}
+        }
+        national.min(local).max(0)
+    }
+}
+pub(super) struct Muster {
+    modern: i64, old: i64, national: i64,
+    treasury: Vec<(String, i64)>,
+}
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn available_local_arsenal(&self,owner:&str,good:&str)->i64 {
+        let kind=match good {"small_arms"=>Lot::Rifle,"ammunition"=>Lot::Rounds,"machinery"=>Lot::Field,_=>return 0};
+        self.armies.local_arsenals.get(owner).into_iter().flatten()
+            .filter(|(d,_)| self.supply_controller(**d)==Some(owner))
+            .fold(0i64,|sum,(_,stock)|sum.saturating_add(stock.total(kind)))
+    }
+
     // Landed foreign stores keep their actual district rather than teleporting to the capital.
     pub(super) fn room_for_foreign_arms(&self, owner:&str, d:AdminId, good:&str, n:i64)->bool {
         let kind=match good { "small_arms"=>Lot::Older, "ammunition"=>Lot::Rounds, _=>return false };
@@ -131,88 +191,169 @@ impl InitialWorld {
             {continue}
             let Some(shelf)=self.macro_economy.local_good(&center,kind.good()) else {continue};
             offers.push(ArsenalOffer{owner:owner.into(),unit:plant.polity.clone(),district:plant.district_id,
-                firm,center,kind,produced:q,opening:shelf.inventory});
+                firm,center,kind,produced:q,opening:shelf.inventory,eligible:q});
         }
         offers
     }
 
-    pub(in crate::formal_bootstrap) fn receive_arsenal_batches(&mut self, day:i64, minute:i64, offers:Vec<ArsenalOffer>) -> io::Result<()> {
-        for ArsenalOffer{owner,unit,district,firm,center,kind,produced,opening} in offers {
+    // Only yesterday's actual output at the closing authority can be bid.
+    // Subsequent arrivals cannot create a new eligible lot.
+    pub(in crate::formal_bootstrap) fn closing_arsenal_offers(&self, offers:Vec<ArsenalOffer>) -> ShiftOffers {
+        let mut result=ShiftOffers::new();
+        for mut o in offers {
+            let g=o.kind.good();
+            if self.supply_controller(o.district)!=Some(o.owner.as_str())
+                || self.org_registry.allocation.stopped(&o.owner,g) {continue;}
+            let Some(stock)=self.macro_economy.local_good(&o.center,g) else {continue};
+            let other=(stock.produced-o.produced as f64/1000.).max(0.);
+            o.eligible=o.eligible.min(((stock.inventory-o.opening-other)*1000.).floor() as i64);
+            if o.eligible>0 {result.entry(o.owner.clone()).or_default().push(o);}
+        }
+        result
+    }
+
+    pub(in crate::formal_bootstrap) fn quote_arsenal_batch(&self, issuer:&str, day:i64,
+        offers:Vec<ArsenalOffer>) -> ArsenalBid {
+        let mut bid=ArsenalBid::default();
+        if offers.is_empty() || self.active_opponent(issuer).is_none() {return bid;}
+        for order in offers {
+            let ArsenalOffer{owner,unit,district,firm,center,kind,produced,opening,eligible}=&order;
+            let (district,kind,produced,opening)=(*district,*kind,*produced,*opening);
             let g = kind.good();
             let reference = format!("arsenal:{day}:{firm}:{g}");
-            if self.ledger.payment(&reference).is_some() {continue}
-            let lots = self.armies.local_arsenals.get(&owner).and_then(|r|r.get(&district)).copied().unwrap_or_default();
+            if owner!=issuer || self.ledger.payment(&reference).is_some() || self.supply_controller(district)!=Some(owner.as_str())
+                || self.org_registry.allocation.stopped(owner,g) {continue}
+            let (gap,quoted,_)=bid.lines.entry(g).or_insert_with(||{
+                let room=self.public_store_target(owner,"",g).saturating_sub(self.public_stores(owner,g))
+                    .saturating_sub(self.arms_inbound(owner,g)).max(0);
+                (room,0,0)
+            });
+            let lots = self.armies.local_arsenals.get(owner).and_then(|r|r.get(&district)).copied().unwrap_or_default();
             // At most a week's current local production held as working reserve.
-            let goal = produced.saturating_mul(7).min(MAX_AMOUNT);
+            let goal = self.org_registry.allocation.target(owner,g).limit(produced.saturating_mul(7).min(MAX_AMOUNT));
             let in_kind=match kind {Lot::Older=>lots.old,Lot::Rifle=>lots.rifles,Lot::Field=>lots.field_sets,Lot::Rounds=>lots.rounds};
-            let need=(goal-in_kind).max(0).min(produced).min(MAX_AMOUNT-lots.total(kind));
+            let need=(goal-in_kind).max(0).min(produced).min(MAX_AMOUNT-lots.total(kind)).min(*gap-*quoted);
             if need == 0 {continue}
-            let Some(stock) = self.macro_economy.local_good(&center,g) else {continue};
-            let Some(cash) = self.ledger.default_account(&owner).map(|r|r.available) else {continue};
-            let Some(price)=self.army_supply_price(&firm,&unit,&center,g) else {continue};
-            if price<=0 || cash<=0 {continue}
+            let Some(stock) = self.macro_economy.local_good(center,g) else {continue};
+            let Some(price)=self.army_supply_price(firm,unit,center,g) else {continue};
+            if price<=0 {continue}
             let ticks = stock.ask_ticks_at(price);
             if ticks<=0 {continue}
-            let affordable = (i128::from(cash)*1000*i128::from(PRICE_SCALE)/i128::from(ticks))
-                .min(i128::from(MAX_AMOUNT)) as i64;
             // Only the part that cannot be opening stock or another producer's
             // new output is eligible. Otherwise retain the ordinary untyped stock.
             let other=(stock.produced-produced as f64/1000.).max(0.);
             let proven=((stock.inventory-opening-other)*1000.).floor() as i64;
-            let aggregate=self.macro_economy.markets()[&unit].commodities.get(g)
-                .map_or(0,|s|(s.inventory*1000.).floor() as i64);
-            let q = need.min(affordable).min(proven).min(aggregate).min((stock.inventory*1000.).floor() as i64);
+            let aggregate=self.macro_economy.markets()[unit].commodities.get(g).map_or(0.,|s|s.inventory);
+            let available=bid.unclaimed(unit,center,g,aggregate,stock.inventory);
+            let q = need.min(*eligible).min(proven).min(available);
             if q<=0 {continue}
-            let quote=self.macro_economy.retail_quote(&unit,&center,g,q,price)?;
-            if quote.amount_centimes<=0 || quote.amount_centimes>cash {continue}
+            let Ok(quote)=self.macro_economy.retail_quote(unit,center,g,q,price) else {continue};
+            let (_,quoted,cost)=bid.lines.get_mut(g).unwrap();
+            *cost=cost.saturating_add(quote.amount_centimes);
+            *quoted+=q;
+            bid.invoices.push((order,reference,q,ticks,price));
+        }
+        bid
+    }
+
+    pub(in crate::formal_bootstrap) fn settle_arsenal_bid(&mut self, minute:i64, bid:ArsenalBid,
+        grants:&mut BTreeMap<&'static str,i64>) -> io::Result<BTreeMap<&'static str,i64>> {
+        let mut received=BTreeMap::new();
+        for (order,reference,q,ticks,price) in bid.invoices {
+            let ArsenalOffer{owner,unit,district,firm,center,kind,produced,..}=order;
+            let g=kind.good();
+            if self.ledger.payment(&reference).is_some() {continue;}
+            let Some(cash)=grants.get_mut(g) else {continue};
+            let available=(*cash).min(MAX_AMOUNT-self.macro_economy.local[&center].receipts_due).max(0);
+            let affordable=(i128::from(available)*1000*i128::from(PRICE_SCALE)/i128::from(ticks))
+                .min(i128::from(MAX_AMOUNT)) as i64;
+            let Some(stock)=self.macro_economy.local_good(&center,g) else {continue};
+            // The quoted quantities already exclude all other producers.
+            // A paid withdrawal earlier in this batch reduces the shelf,
+            // not the proven output of a second factory on that shelf.
+            let left=(stock.inventory*1000.).floor() as i64;
+            let lots=self.armies.local_arsenals.get(&owner).and_then(|r|r.get(&district)).copied().unwrap_or_default();
+            let goal=self.org_registry.allocation.target(&owner,g).limit(produced.saturating_mul(7).min(MAX_AMOUNT));
+            let in_kind=match kind {Lot::Older=>lots.old,Lot::Rifle=>lots.rifles,Lot::Field=>lots.field_sets,Lot::Rounds=>lots.rounds};
+            let aggregate=(self.macro_economy.markets()[&unit].commodities[g].inventory*1000.).floor() as i64;
+            let q=q.min(affordable).min(left).min(aggregate).min(goal-in_kind).min(MAX_AMOUNT-lots.total(kind));
+            if q<=0 {continue}
+            let Ok(quote)=self.macro_economy.retail_quote(&unit,&center,g,q,price) else {continue};
+            if quote.amount_centimes<=0 || quote.amount_centimes>*cash {continue}
             let payer=self.ledger.treasury_account(&owner)?;
             let market=self.macro_economy.markets()[&unit].id.clone();
             self.ledger.ensure_market_seller(&market)?;
             let seller=format!("account:market_receipts:{market}");
             let ledger=&mut self.ledger;
-            self.macro_economy.sell_existing_stock(&unit,&market,quote,price,|amount|
+            let (paid,())=self.macro_economy.sell_existing_stock(&unit,&market,quote,price,|amount|
                 ledger.transfer(&reference,&payer,&seller,amount,minute,"purchase",&firm))?;
+            *cash-=paid;
+            *received.entry(g).or_default()+=q;
             *self.armies.local_arsenals.entry(owner).or_default().entry(district).or_default().channel(kind)+=q;
         }
-        Ok(())
+        Ok(received)
     }
 
     // Only physically present stocks can be issued. Prepositioned field
     // stores remain at the receiving district; no distant depot teleports.
     pub(super) fn rearm_present_unit(&mut self,id:&str) {
-        let a=&self.armies.units[id];
-        let Some(d)=self.deployed_district(a) else {return};
-        if a.destination.is_some() || self.administration().get(d).is_none_or(|r| r.contested
-            || r.controlling_government_org_id.as_deref()!=Some(a.government.as_str())) {return}
-        let owner=a.government.clone();
-        let targets=a.equipment_targets();
-        let c=a.effective_composition();
-        let Some(s)=self.armies.local_arsenals.get_mut(&owner).and_then(|rows|rows.get_mut(&d)) else {return};
-        let a=self.armies.units.get_mut(id).unwrap();
-        // Exchange older pieces at this very warehouse. Tagged quantities
-        // are subsets of carried physical stores, not second inventories.
-        for (good,target,modern,old,tag) in [
-            ("small_arms",targets.get("small_arms").copied().unwrap_or(0),&mut s.rifles,&mut s.old,&mut a.ordnance.pattern_issue.rifles),
-            ("machinery",i64::try_from(c.artillery).unwrap_or(i64::MAX).saturating_mul(2),&mut s.field_sets,&mut s.old_machinery,&mut a.ordnance.pattern_issue.field_sets),
-        ] {
-            if target<=*tag || *modern==0 {continue}
-            let have=a.ordnance.equipment_milli.entry(good.into()).or_default();
-            let issue=(target-*tag).min(*modern);
-            let replace=issue.saturating_sub((target-*have).max(0)).min((*have-*tag).max(0));
-            let net=issue-replace;
-            *modern-=issue; *old+=replace; *have+=net; *tag+=issue;
-        }
-        a.ordnance.equipment_bp=a.equipment_coverage();
+        self.rearm_present_group(&[id.to_owned()]);
     }
 
-    pub(super) fn local_issue(&mut self,id:&str,g:&str,need:i64)->i64 {
+    pub(super) fn rearm_present_group(&mut self,ids:&[String]) {
+        use crate::formal_bootstrap::allocation::Claim;
+        let mut bids=BTreeMap::<_,Vec<(&str,Claim<'_>)>>::new();
+        for id in ids {
+            let a=&self.armies.units[id];
+            if a.strength==0 || !self.armies.local_arsenals.contains_key(&a.government) {continue;}
+            let Some(d)=self.local_arsenal_district(id) else {continue};
+            let Some(s)=self.armies.local_arsenals.get(&a.government).and_then(|r|r.get(&d)) else {continue};
+            if s.rifles==0 && s.field_sets==0 {continue;}
+            let rifles=a.equipment_targets().get("small_arms").copied().unwrap_or(0);
+            let sets=i64::try_from(a.effective_composition().artillery).unwrap_or(i64::MAX).saturating_mul(2);
+            for (good,n,stock) in [("small_arms",rifles,s.rifles),("machinery",sets,s.field_sets)] {
+                if stock==0 {continue;}
+                let goal=self.org_registry.allocation.target(id,good).limit(n);
+                let gap=goal-a.ordnance.pattern_issue.for_good(good)
+                    -self.in_transit_army_milli(id,good)-self.unissued_army_freight_milli(id,good);
+                if gap>0 {
+                    bids.entry((a.government.clone(),d,good,stock)).or_default().push((id,Claim::new(good,gap)));
+                }
+            }
+        }
+        for ((owner,d,good,stock),rows) in bids {
+            let grants=self.org_registry.allocation.split_shared(stock,&rows);
+            let s=self.armies.local_arsenals.get_mut(&owner).unwrap().get_mut(&d).unwrap();
+            for ((id,request),n) in rows.into_iter().zip(grants) {
+                if n<=0 {continue;}
+                let a=self.armies.units.get_mut(id).unwrap();
+                let (modern,old,tag)=if good=="small_arms" {
+                    (&mut s.rifles,&mut s.old,&mut a.ordnance.pattern_issue.rifles)
+                } else {
+                    (&mut s.field_sets,&mut s.old_machinery,&mut a.ordnance.pattern_issue.field_sets)
+                };
+                let have=a.ordnance.equipment_milli.entry(good.into()).or_default();
+                let mut issued=n;
+                exchange_equipment(*tag+request.gap,&mut issued,old,have,tag);
+                *modern-=n-issued;
+                a.ordnance.equipment_bp=a.equipment_coverage();
+            }
+        }
+    }
+
+    pub(super) fn local_arsenal_district(&self,id:&str)->Option<AdminId> {
         let a=&self.armies.units[id];
-        let Some(d)=self.deployed_district(a) else {return 0};
-        if need<=0 || a.destination.is_some() || self.administration().get(d).is_none_or(|r|r.contested
-            || r.controlling_government_org_id.as_deref()!=Some(a.government.as_str())) {return 0}
-        let Some(s)=self.armies.local_arsenals.get_mut(&a.government).and_then(|r|r.get_mut(&d)) else{return 0};
-        let balance=match g {"ammunition"=>&mut s.rounds,"small_arms"=>&mut s.old,"machinery"=>&mut s.old_machinery,_=>return 0};
-        let n=need.min(*balance); *balance-=n; n
+        let d=self.deployed_district(a)?;
+        if !self.army_supplied_by_home(a) || self.supply_controller(d) != Some(a.government.as_str())
+            || a.destination.is_some() || self.administration().get(d).is_none_or(|r| r.contested
+            || r.controlling_government_org_id.as_deref()!=Some(a.government.as_str())) {return None}
+        Some(d)
+    }
+
+    pub(super) fn local_issue_stock(&mut self,owner:&str,d:AdminId,g:&str)->Option<&mut i64> {
+        let s=self.armies.local_arsenals.get_mut(owner)?.get_mut(&d)?;
+        match g {"ammunition"=>Some(&mut s.rounds),"small_arms"=>Some(&mut s.old),
+            "machinery"=>Some(&mut s.old_machinery),_=>None}
     }
 
     pub(super) fn formation_stock_ready(&self,id:&str,members:u64)->bool {
@@ -223,6 +364,30 @@ impl InitialWorld {
         i128::from(target)+i128::from(members)<=i128::from(have)
     }
 
+    pub(super) fn treasury_issue_authorized(&self, id: &str, good: &str) -> bool {
+        let a = &self.armies.units[id];
+        matches!(good, "small_arms" | "ammunition") && a.strength > 0 && a.destination.is_none()
+            && self.home_commands_army(a) && self.army_supplied_by_home(a) && self.military_counter_public(a)
+            && !self.military_refuses_orders(id) && !self.army_unavailable_for_land(id)
+            && !self.org_registry.allocation.stopped(id, good)
+    }
+
+    // Only plan here. Recruitment, the budget vote or a transport booking
+    // can still fail before the unit is entitled to take the goods.
+    pub(super) fn treasury_draw_plan(&self, owner: &str, district: AdminId, good: &str, mut need: i64)
+        -> Vec<(String, i64)>
+    {
+        let mut draws = Vec::new();
+        for (center, site, available) in self.treasury_arms(owner, good) {
+            if need <= 0 { break; }
+            if site != district { continue; }
+            let n = need.min(available);
+            draws.push((center.into(), n));
+            need -= n;
+        }
+        draws
+    }
+
     pub(super) fn reinforce_issue(&self,id:&str,d:AdminId,members:u64)->io::Result<Option<Muster>> {
         let a=&self.armies.units[id];
         if self.active_opponent(&a.government).is_none() {return Ok(None)}
@@ -230,22 +395,28 @@ impl InitialWorld {
         let have=a.ordnance.equipment_milli.get("small_arms").copied().unwrap_or(0);
         let need=(i128::from(target)+i128::from(members)-i128::from(have)).max(0);
         if i128::from(have)+need>i128::from(MAX_AMOUNT) {return Err(invalid("扩编超出军械库容量"))}
-        self.muster_issue(&a.government,d,need as u64)
+        let issue = self.muster_issue(&a.government,d,need as u64)?;
+        if issue.as_ref().is_some_and(|i| !i.treasury.is_empty()) && !self.treasury_issue_authorized(id, "small_arms") {
+            return Err(invalid("部队无权领取财政军械库的枪支"));
+        }
+        Ok(issue)
     }
 
     pub(super) fn muster_issue(&self,owner:&str,district:AdminId,members:u64) -> io::Result<Option<Muster>> {
         if members==0 || self.active_opponent(owner).is_none() {return Ok(None)}
-        if self.administration().get(district).is_none_or(|r|r.contested ||
+        if self.supply_controller(district) != Some(owner)
+            || self.administration().get(district).is_none_or(|r|r.contested ||
             r.controlling_government_org_id.as_deref()!=Some(owner)) {return Err(invalid("军械库不在本方控制下"))}
         let n=i64::try_from(members).ok().filter(|n|*n<=MAX_AMOUNT).ok_or_else(||invalid("扩编人数超过库容"))?;
         let store=self.armies.local_arsenals.get(owner).and_then(|s|s.get(&district)).copied().unwrap_or_default();
         let modern=store.rifles.min(n);
         let old=store.old.min(n-modern);
-        let national=n-modern-old;
+        let treasury = self.treasury_draw_plan(owner, district, "small_arms", n-modern-old);
+        let national=n-modern-old-treasury.iter().map(|(_,n)| *n).sum::<i64>();
         if national>0 && !(self.armies.depots.get(owner).and_then(|s|s.get("small_arms")).copied().unwrap_or(0)>=national
             && self.depot_service_station(owner).and_then(|s|self.administrative_opening.station_district(self.transport.network(),s))==Some(district))
         {return Err(invalid("当地军械库库存不足，暂缓扩编"))}
-        Ok(Some(Muster{modern,old,national}))
+        Ok(Some(Muster{modern,old,national,treasury}))
     }
     pub(super) fn issue_muster_stock(&mut self,owner:&str,district:AdminId,id:&str,issue:Muster) {
         if issue.modern+issue.old>0 {
@@ -256,8 +427,14 @@ impl InitialWorld {
         if issue.national>0 {
             *self.armies.depots.get_mut(owner).unwrap().get_mut("small_arms").unwrap()-=issue.national;
         }
+        let mut total = issue.modern + issue.old + issue.national;
+        for (center, n) in issue.treasury {
+            self.draw_treasury_arms(owner, "small_arms", &center, id, n,
+                crate::formal_bootstrap::finance::armories::Draw::Muster);
+            total += n;
+        }
         let army=self.armies.units.get_mut(id).unwrap();
-        *army.ordnance.equipment_milli.entry("small_arms".into()).or_default()+=issue.modern+issue.old+issue.national;
+        *army.ordnance.equipment_milli.entry("small_arms".into()).or_default()+=total;
         army.ordnance.pattern_issue.rifles+=issue.modern;
         army.ordnance.equipment_bp=army.equipment_coverage();
     }

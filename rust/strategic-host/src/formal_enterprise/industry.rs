@@ -187,6 +187,14 @@ impl IndustrialPlant {
         self.method.as_ref().map_or(8, |m| i64::from(m.hours_per_worker))
     }
 
+    // A legacy workforce count alone says nothing about occupational skills.
+    // Registered lines already carry the scaled, currently installed method.
+    pub(crate) fn ordinary_posts(&self) -> i64 {
+        self.method.as_ref().map_or(0, |m| m.labor.iter()
+            .filter(|j| j.skill_id.is_none() && matches!(j.occupation_id.as_str(), "farmer" | "laborer"))
+            .map(|j| i64::from(j.workers)).sum())
+    }
+
     // Resource slots are measured in legacy primary-output units. An electric
     // mine still consumes its deposit. Dairy and beef draw on the same pasture.
     pub(crate) fn resource_lot(&self) -> Option<(&'static str, f64)> {

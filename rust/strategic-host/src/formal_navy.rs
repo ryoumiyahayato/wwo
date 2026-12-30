@@ -335,7 +335,7 @@ impl InitialWorld {
         catalogue().ok().and_then(|c| c.zones.get(zone)).is_some_and(|zone| zone.open_on.as_str() <= "1900-01-01")
     }
     pub fn player_commands_government(&self, owner: &str) -> bool {
-        self.player_alive() && self.player_directs(owner)
+        self.player_alive() && self.government_signatory(owner, &self.player)
     }
     pub fn player_naval_blockade_targets<'a>(&'a self, fleet: &str) -> impl Iterator<Item = &'a str> {
         let owner = self.naval_fleets().get(fleet).filter(|f| self.player_commands_government(&f.government))
@@ -388,24 +388,50 @@ impl InitialWorld {
                 r.conflict == Conflict::Peace && r.treaty_index(TreatyKind::Alliance, a).is_some()
             })
     }
+    fn naval_port_district(&self, p: &PortRecord) -> Option<crate::administrative::AdminId> {
+        self.administrative_opening.station_district(self.transport.network(), &p.transport_node_id)
+            .or_else(|| self.administrative_opening.district_at(p.lon_lat?))
+    }
     fn port_owner(&self, id: &str) -> Option<String> {
         let p = catalogue().ok()?.ports.get(id)?;
-        if let Some(d) = self.administrative_opening.station_district(self.transport.network(), &p.transport_node_id) {
+        if let Some(d) = self.naval_port_district(p) {
             if self.administration().get(d).is_some_and(|row| row.contested) { return None; }
-            if let Some(controller) = self.supply_controller(d) { return Some(controller.to_owned()); }
+            if let Some(controller) = self.jurisdiction_controller(d) { return Some(controller.to_owned()); }
         }
         (!p.naval_government.is_empty()).then(|| p.naval_government.clone())
     }
+    /// A supply agreement can authorize a military berth without changing
+    /// the local government. Its loss cannot be bypassed by the opening base.
+    fn naval_port_access(&self, owner: &str, port: &str, allow_base: bool) -> bool {
+        let Some(p) = catalogue().ok().and_then(|c| c.ports.get(port)) else { return false };
+        let district = self.naval_port_district(p);
+        if let Some(d) = district {
+            if self.imperial_district(d).is_some() {
+                return self.supply_controller(d).is_some_and(|g| self.naval_friend(owner, g));
+            }
+        } else if let Some((subject, parent)) = self.government_scaffold_for_polity(&p.market_unit)
+            .and_then(|g| self.fiscal_subject(&g.organization))
+        {
+            // An unlocated terminal's opening record cannot restore a lost
+            // supply right. Its market alone never creates a new berth.
+            if p.naval_government == parent.organization && !self.fiscal_affiliation(subject, parent)
+                .is_some_and(|a| a.obligations.supplies && a.control.get() > 0) { return false; }
+        }
+        let Some(controller) = self.port_owner(port) else { return false };
+        if self.naval_friend(owner, &controller) { return true; }
+        allow_base && p.naval_government == owner && !self.naval_war(owner, &controller)
+            && district.is_none_or(|d| {
+                let opening = self.administrative_opening.initial.get(d);
+                let current = self.administration().get(d);
+                opening.zip(current).is_some_and(|(a, b)| a.legal_polity_id == b.legal_polity_id
+                    && a.controlling_government_org_id == b.controlling_government_org_id)
+            })
+    }
     fn naval_harbour_access(&self, owner: &str, port: &str) -> bool {
-        self.port_owner(port).is_some_and(|controller| {
-            self.naval_friend(owner, &controller)
-                || catalogue()
-                    .ok()
-                    .and_then(|c| c.ports.get(port))
-                    .is_some_and(|p| {
-                        p.naval_government == owner && !self.naval_war(owner, &controller)
-                    })
-        })
+        self.naval_port_access(owner, port, true)
+    }
+    fn troop_transport_access(&self, owner: &str, port: &str) -> bool {
+        self.naval_port_access(owner, port, false)
     }
     pub fn sea_control(&self, owner: &str, zone: &str) -> SeaControl {
         let mut friendly = 0u64;
@@ -505,12 +531,7 @@ impl InitialWorld {
                 let exact = self
                     .administrative_opening
                     .station_district(self.transport.network(), &node.id)
-                    .and_then(|d| {
-                        self.administration()
-                            .get(d)?
-                            .controlling_government_org_id
-                            .clone()
-                    });
+                    .and_then(|d| self.jurisdiction_controller(d).map(str::to_owned));
                 if let Some(o) = exact {
                     owners.insert(node.id.clone(), vec![o]);
                 } else if let Some(o) = self

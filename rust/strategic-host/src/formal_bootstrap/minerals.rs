@@ -324,15 +324,38 @@ impl InitialWorld {
         scope.filter_entries(entries)
     }
 
+    /// New public works are contracts of the government. An existing personal
+    /// commission, including one from an older save, still needs its signer.
+    pub(super) fn autonomous_mineral_authority(&self, sponsor: &str) -> bool {
+        use crate::org_core::{Principal, Status};
+        if !self.diplomatic_actor(sponsor) || self.player_directs(sponsor) { return false; }
+        let Some(row) = self.org_registry.reporting_row(sponsor) else { return false };
+        if row.status() != Status::Active || self.org_registry.office_control(row.id()) == 0 {
+            return false;
+        }
+        match self.org_registry.office_holder(row.id()) {
+            Some(Principal::Person(signer)) => self.government_signatory(sponsor, &signer),
+            Some(Principal::Faction(slot)) => slot < row.factions().len()
+                && self.government_cabinet(sponsor).is_some_and(|cabinet|
+                    cabinet.leader.as_deref().is_none_or(|p| self.in_custody(p))),
+            _ => false,
+        }
+    }
+
     fn resolve_mineral_sponsor_account(&self, sponsor: &str, actor: &str, district: AdminId,
         mine_founding: bool,
     ) -> io::Result<(String, i64, &'static str)> {
-        if actor != self.player {
+        if actor != self.player || self.political_organization(sponsor).is_some() {
             // Political governments are registered independently of the city
             // merchant/civic directory. Use the exact canonical treasury.
             use crate::formal_ledger::Ledger;
-            if self.political_organization(sponsor).is_none()
-                || !self.serves_government(sponsor, actor) || self.player_directs(sponsor)
+            let authorized = if actor == self.player {
+                self.player_alive() && self.government_signatory(sponsor, actor)
+            } else {
+                self.autonomous_mineral_authority(sponsor)
+                    && (actor == sponsor || self.government_signatory(sponsor, actor))
+            };
+            if !authorized
                 || self.administration().get(district).is_none_or(|row| row.contested
                     || row.controlling_government_org_id.as_deref() != Some(sponsor))
             { return Err(invalid("矿务委托没有现任地方主管授权。")); }
@@ -665,6 +688,11 @@ mod tests {
     fn live_mineral_states_expose_depth_seam_and_today_and_hide_undiscovered() {
         let bootstrap = WorldBootstrap::load().unwrap();
         let world = bootstrap.create("united_states_1900").unwrap();
+        assert!(world.government_roster().any(|government| {
+            let id = &government.identity.id;
+            world.government_cabinet(id).is_some_and(|cabinet| cabinet.members().next().is_none())
+                && world.autonomous_mineral_authority(id)
+        }));
         let debug_rows = world.mineral_site_live_states(&ViewerScope::DebugGlobal);
         let public_rows = world.mineral_site_live_states(&ViewerScope::Public);
         assert!(!debug_rows.is_empty());

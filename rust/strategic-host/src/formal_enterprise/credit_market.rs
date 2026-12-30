@@ -13,7 +13,7 @@ impl MacroEconomy {
     /// after that contribution can be financed.
     pub(crate) fn first_credit_purchase(
         &self, plant: &IndustrialPlant, center: &str, shift: i64,
-        wage_bp: u16, cash: i64, limit: i64,
+        wage_bp: u16, cash: i64, expansion_limit: i64, working_limit: i64,
     ) -> Option<(LoanPurpose, String, i64, i64)> {
         let local = self.local.get(center)?;
         let mut cost = self.industrial_wage_bill(plant, center, plant.workers_per_batch, wage_bp);
@@ -23,7 +23,7 @@ impl MacroEconomy {
             revenue += local.goods.get(good)?.unit_price() * *qty as f64 / 1000.;
             excess_demand |= self.commissioning_shortfall(center, good) * 1000. >= *qty as f64;
         }
-        let mut can_expand = shift == plant.shift_capacity() && plant.daily_capacity < 1000
+        let mut can_expand = expansion_limit > 0 && shift == plant.shift_capacity() && plant.daily_capacity < 1000
             && excess_demand && !plant.inputs.is_empty();
         for (good, qty) in &plant.inputs {
             cost += self.industrial_input_price(center, good) * *qty as f64 / 1000.;
@@ -38,17 +38,18 @@ impl MacroEconomy {
             if let Ok((_, price)) = self.credit_spot_quote(&plant.polity, center, "machinery", 1000) {
                 let principal = price - contribution;
                 // The extra batch must cover the first weekly installment with headroom.
-                if (1..=limit).contains(&principal) && (revenue - cost) * 7. >= principal as f64 * 0.4 {
+                if (1..=expansion_limit).contains(&principal) && (revenue - cost) * 7. >= principal as f64 * 0.4 {
                     return Some((LoanPurpose::Expansion, "machinery".into(), 1000, principal));
                 }
             }
         }
         // Replenish up to one week of actual throughput. Count opening stock
         // before bidding and buy only whole batch requirements available locally.
+        if working_limit <= 0 { return None; }
         plant.inputs.iter().filter_map(|(good, qty)| {
             let stock = plant.remaining_material_milli(good);
             let price = local.goods.get(good)?.price_ticks();
-            let affordable = i128::from(limit + contribution) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
+            let affordable = (i128::from(working_limit) + i128::from(contribution)) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
                 / i128::from(price);
             let available = (local.goods[good].inventory * 1000.).floor() as i64;
             let milli = (shift * 7 * qty - stock).min(available)
@@ -56,7 +57,7 @@ impl MacroEconomy {
             if milli <= 0 { return None; }
             let (_, invoice) = self.credit_spot_quote(&plant.polity, center, good, milli).ok()?;
             let principal = invoice - contribution;
-            (1..=limit).contains(&principal).then_some((principal, good.clone(), milli))
+            (1..=working_limit).contains(&principal).then_some((principal, good.clone(), milli))
         }).max().map(|(principal, good, milli)| (LoanPurpose::WorkingCapital, good, milli, principal))
     }
 
@@ -65,9 +66,13 @@ impl MacroEconomy {
         node.goods.get(good).ok_or_else(|| invalid("unregistered commodity"))
     }
 
+    fn credit_stock_limit(stock: &CommodityState) -> i64 {
+        if !stock.inventory.is_finite() || stock.price_centimes <= 0 { return 0; }
+        ((stock.inventory.max(0.) * 1000.).floor() as i64).min(1_000_000_000)
+    }
+
     fn credit_stock_quote(stock: &CommodityState, milli: i64) -> io::Result<(i64, i64)> {
-        if !(1..=1_000_000_000).contains(&milli) || !stock.inventory.is_finite()
-            || milli > (stock.inventory.max(0.) * 1000.).floor() as i64 || stock.price_centimes <= 0 {
+        if !(1..=Self::credit_stock_limit(stock)).contains(&milli) {
             return Err(invalid("insufficient local inventory for funded investment"));
         }
         let amount = stock.quote(milli)?;
@@ -114,11 +119,16 @@ impl MacroEconomy {
     /// Read aggregate inventory only after the first local invoice succeeds.
     pub(crate) fn construction_input_quotes<'a>(&'a self, unit: &'a str, center: &'a str, good: &'a str,
         local: Option<&'a CommodityState>) -> impl FnMut(i64) -> io::Result<i64> + 'a {
+        let limit = local.map_or(0, Self::credit_stock_limit);
+        let mut ticks = None;
         let mut aggregate = None;
         move |milli| {
             let missing = || io::Error::new(io::ErrorKind::WouldBlock,
                 format!("insufficient construction material: {good} at {center}"));
-            let (_, amount) = Self::credit_stock_quote(local.ok_or_else(missing)?, milli).map_err(|_| missing())?;
+            if !(1..=limit).contains(&milli) { return Err(missing()); }
+            let shelf = local.ok_or_else(missing)?;
+            let price = *ticks.get_or_insert_with(|| shelf.ask_ticks());
+            let amount = shelf.quote_at(milli, price).map_err(|_| missing())?;
             let stock = (*aggregate.get_or_insert_with(||
                 self.markets[unit].commodities.get(good).map(|s| s.inventory))).ok_or_else(missing)?;
             if !stock.is_finite() || stock + super::QUANTITY_EPSILON < milli as f64 / 1000. {

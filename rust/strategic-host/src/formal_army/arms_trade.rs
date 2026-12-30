@@ -15,6 +15,14 @@ pub(super) struct Consignment {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn arms_inbound(&self,owner:&str,good:&str)->i64 {
+        self.armies.arms_contracts.values().filter(|c| c.buyer == owner && c.good == good)
+            .fold(0i64, |total,c| total.saturating_add(c.quantity))
+    }
+
+    pub(in crate::formal_bootstrap) fn open_arms_contracts(&self,owner:&str)->usize {
+        self.armies.arms_contracts.values().filter(|c| c.buyer == owner).count()
+    }
     pub(in crate::formal_bootstrap) fn arms_reservation_ids(&self)->impl Iterator<Item=u64>+'_ {
         self.armies.arms_contracts.keys().copied()
     }
@@ -30,6 +38,13 @@ impl InitialWorld {
         ceiling:i64,accept_restricted:bool, rules:&std::cell::OnceCell<BilateralTradeRules>)->io::Result<Option<u64>> {
         if !matches!(good,"small_arms"|"ammunition") || !(1..=MAX_AMOUNT).contains(&quantity)
             || ceiling<=0 || self.armies.arms_contracts.len()>=LIMIT {return Ok(None)}
+        if self.org_registry.allocation.stopped(buyer,good) || self.arms_inbound(buyer,good)>0
+            || (!self.org_registry.allocation.pending(buyer,good) && self.allocation_room(buyer)==0) {return Ok(None)}
+        // The same four-week reserve and emergency establishment apply to
+        // signed imports and domestic orders. Never resize an existing contract.
+        if quantity>self.public_store_target(buyer,"",good).saturating_sub(self.public_stores(buyer,good)) {
+            return Ok(None);
+        }
         let Some(plant)=self.industrial_plants().map(|(p,_)|p).find(|p|p.firm()==firm
             && matches!(p.recipe.as_str(),"arms_factory"|"ammunition_factory")
             && p.outputs.get(good).is_some_and(|q| *q>0)) else{return Ok(None)};
@@ -99,13 +114,21 @@ impl InitialWorld {
         let budget=self.discretionary_cash(owner)/7;
         if budget<=0 {return Ok(())}
         let rules=std::cell::OnceCell::new();
-        for good in ["small_arms","ammunition"] {
+        let mut goods=["small_arms","ammunition"];
+        let book=&self.org_registry.allocation;
+        goods.sort_by_key(|g|(book.priority(owner,g),!book.pending(owner,g),book.last_served(owner,g)));
+        for good in goods {
+            if self.org_registry.allocation.stopped(owner,good) {continue}
             if self.armies.arms_contracts.values().any(|c|c.buyer==owner&&c.good==good) {continue}
-            let deficit=self.armies.units.values().filter(|a|a.government==owner && a.strength>0).fold(0i64,|sum,a|{
+            let deficit=self.armies.units.values().filter(|a|a.government==owner && a.strength>0
+                && self.army_supplied_by_home(a)).fold(0i64,|sum,a|{
                 let q=|v:&BTreeMap<String,i64>|v.get(good).copied().unwrap_or(0);
                 sum.saturating_add((q(&a.ordnance.last_demand_milli)-q(&a.ordnance.last_bought_milli)
                     -q(&a.ordnance.last_allocated_milli)-q(&a.ordnance.last_delayed_milli)).max(0))
-            }).saturating_sub(self.military_depot(owner).and_then(|g|g.get(good)).copied().unwrap_or(0));
+            });
+            let deficit=self.org_registry.allocation.target(owner,good).limit(deficit)
+                .min(self.public_store_target(owner,"",good))
+                .saturating_sub(self.public_stores(owner,good));
             if deficit<=0 {continue}
             let firms=self.industrial_plants().filter_map(|(p,_)| p.outputs.get(good)
                 .filter(|q|**q>0).map(|&q|(p.firm(),q.min(deficit)))).collect::<Vec<_>>();
@@ -168,6 +191,8 @@ impl InitialWorld {
                     "transport_refund",&format!("transport:{id}"))?;
             }
             if let Some((edge,n))=casualty {
+                let fare=self.ledger.payment(&format!("arms-carriage:{id}")).map_or(0,|p|p.amount);
+                self.org_registry.allocation.arms_lost(&buyer,&good,qty,c.principal.saturating_add(fare)-unused);
                 self.macro_economy.record_arsenal_cargo_loss(&c.warehouse,&good,qty,c.principal);
                 self.transport.apply_merchant_casualty(edge,n);
             } else if national {
@@ -176,7 +201,10 @@ impl InitialWorld {
             if arrived {self.transport.earn_line_fare(id,&self.armies.arms_contracts[&id].market);}
             self.transport.finish(id);
             self.armies.arms_contracts.remove(&id);
-
+            if casualty.is_none() {
+                let gap=self.public_store_target(&buyer,"",&good).saturating_sub(self.public_stores(&buyer,&good)).max(0);
+                self.org_registry.allocation.observe(&buyer,&good,day,gap.saturating_add(qty),qty,"千分单位");
+            }
         }
         Ok(())
     }

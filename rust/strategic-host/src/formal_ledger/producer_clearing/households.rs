@@ -240,6 +240,18 @@ impl Ledger {
             "wage" => WORKERS,
             _ => return Err(invalid("invalid household distribution")),
         };
+        self.pay_cohort_income(account, center, site, minute, amount, kind, class)
+    }
+
+    /// A cooperative returns surplus to the workers' real household wallet.
+    /// The receipt remains a distribution, not a shift or a second wage.
+    pub(crate) fn pay_worker_surplus(&mut self, account: &str, center: &str, site: &str,
+        minute: i64, amount: i64) -> io::Result<()> {
+        self.pay_cohort_income(account, center, site, minute, amount, "dividend", WORKERS)
+    }
+
+    fn pay_cohort_income(&mut self, account: &str, center: &str, site: &str,
+        minute: i64, amount: i64, kind: &str, class: usize) -> io::Result<()> {
         if !self.accounts.get(account).is_some_and(|a| a.firm_role() && a.denomination == CURRENCY) {
             return Err(invalid("missing private operating account"));
         }

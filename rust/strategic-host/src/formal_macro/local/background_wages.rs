@@ -9,6 +9,8 @@ pub(super) type Shares = [i64; GROUPS];
 
 mod snapshot_wire;
 mod finality;
+mod industry;
+pub(crate) use industry::{IndustryAttendance, IndustryWorker};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -90,6 +92,12 @@ struct Remittance {
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct BackgroundWages {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    named: BTreeMap<i64,BTreeMap<String,industry::Record>>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    portion_opening:industry::Remainders,
+    #[serde(skip)]
+    portions:industry::Remainders,
     accruals: BTreeMap<i64, Vec<Accrual>>,
     remittances: Vec<Remittance>,
     #[serde(default, with = "snapshot_wire::payments", skip_serializing_if = "BTreeMap::is_empty")]
@@ -111,29 +119,32 @@ impl BackgroundWages {
     /// books. Income draws, proposed job offers and unpaid claims are not wages.
     pub(super) fn paid_class_work_since(&self, since: i64) -> [i128; GROUPS] {
         let mut cents = [0; GROUPS];
+        let mut later=BTreeMap::new();
         for p in self.remittances.iter().rev().take_while(|p| p.minute > since) {
             for a in &p.allocations {
                 if self.claim(a.work_minute, a.row)
                     .is_some_and(|w| matches!(w.source.kind, WorkKind::Farm | WorkKind::Mine | WorkKind::Workshop | WorkKind::Factory)) {
-                    for (sum, n) in cents.iter_mut().zip(a.amount) { *sum += i128::from(n); }
+                    for (sum, n) in cents.iter_mut().zip(self.anonymous_allocation(a,&mut later,None)) { *sum += i128::from(n); }
                 }
             }
         }
         cents
     }
 
-    pub(super) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> BTreeMap<String, [i128; GROUPS]> {
-        let mut sites: BTreeMap<String, [i128; GROUPS]> = BTreeMap::new();
+    pub(super) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> super::FactoryPayroll {
+        let mut sites=super::FactoryPayroll::new();
+        let mut later=BTreeMap::new();
         for p in self.remittances.iter().rev().take_while(|p| p.minute > since) {
             for a in &p.allocations {
                 let Some(row) = self.claim(a.work_minute, a.row) else {continue};
                 if row.source.kind != WorkKind::Factory || starts.get(&row.source.operation).is_none_or(|t| a.work_minute <= *t) {continue;}
-                let sums=sites.entry(row.source.operation.clone()).or_default();
-                for (sum, paid) in sums.iter_mut().zip(a.amount) { *sum+=i128::from(paid); }
+                let (sums,people)=sites.entry(row.source.operation.clone()).or_default();
+                for (sum, paid) in sums.iter_mut().zip(self.anonymous_allocation(a,&mut later,Some(people))) { *sum+=i128::from(paid); }
             }
         }
         for p in self.private_payments.values().filter(|p|p.minute>since && starts.get(&p.site).is_some_and(|t|p.minute>*t)) {
-            sites.entry(p.site.clone()).or_default()[0]+=i128::from(p.paid);
+            let (sums,people)=sites.entry(p.site.clone()).or_default();
+            sums[0]+=i128::from(self.private_cohort(p,people));
         }
         sites
     }
@@ -160,6 +171,11 @@ impl BackgroundWages {
                     cents[i] += a.amount.iter().map(|&n| i128::from(n)).sum::<i128>();
                 }
             }
+        }
+        if !self.named.is_empty() {
+            let (worked,paid)=self.named_sector(since,minute);
+            hours[1]=(hours[1]-worked).max(0.);
+            cents[1]-=paid;
         }
         std::array::from_fn(|i| {
             let worked = hours[i].ceil() as u64;
@@ -209,7 +225,8 @@ impl BackgroundWages {
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.accruals.is_empty() && self.remittances.is_empty() && self.private_payments.is_empty()
+        self.portions.is_empty() && self.portion_opening.is_empty() && self.named.is_empty()
+            && self.accruals.is_empty() && self.remittances.is_empty() && self.private_payments.is_empty()
             && self.fractional.is_empty() && self.opening.is_empty()
     }
 
@@ -236,6 +253,9 @@ impl BackgroundWages {
             Err(_) => {}
         }
         if hours > 0. || payable.iter().any(|x| *x > 0) {
+            if !self.named.is_empty() {
+                self.bind_shift(minute,&source,self.accruals.get(&minute).map_or(0,Vec::len),hours,amounts,payable)?;
+            }
             let rows = self.accruals.entry(minute).or_default();
             let index = rows.len();
             let income = non_wage(source.kind);
@@ -289,6 +309,9 @@ impl BackgroundWages {
         for (source, (remainder, last)) in splits {
             if remainder == 0 { continue; }
             let key @ (_, work, index) = last.ok_or_else(|| invalid("missing partial wage claim"))?;
+            // A named shift's last cent cannot be turned back into a new
+            // shift's fractional carry. Only whole cents change classes.
+            if !self.named.is_empty() && self.claim(work,index).is_some_and(|r|self.record(work,index,r).is_some()) {continue;}
             let claim = self.claim_mut(work, index).expect("indexed outstanding wage");
             claim.payable[from] -= 1;
             claim.unpaid[from] -= 1;
@@ -354,18 +377,23 @@ impl BackgroundWages {
 
     pub(super) fn accept_posted(&mut self, ledger: &Ledger, center: &str, minute: i64,
         window: Window, posted: Shares,
-    ) -> io::Result<()> {
-        check_remittance(ledger, center, minute, window, posted)?;
-        self.settle(minute, window, posted)
+    ) -> io::Result<Shares> {
+        let split=self.preview_split(posted)?;
+        industry::check_split(ledger,center,minute,window,posted,&split)?;
+        self.settle(minute, window, posted)?;
+        if !split.recipients.is_empty() {self.note_last_payment(minute);}
+        Ok(split.deducted)
     }
 
     pub(super) fn accept_private_payment(&mut self, ledger: &Ledger, center: &str,
         minute: i64, firm_account: &str, site: &str, paid: i64,
     ) -> io::Result<()> {
         let id = format!("private-wage:{site}:{minute}");
-        if self.opening.through.is_some_and(|cut| minute <= cut) || paid <= 0 || !ledger.has_payment(&id, firm_account, &cohort(center, 0), paid, "wage", site)
+        if self.opening.through.is_some_and(|cut| minute <= cut) || paid <= 0
+            || !self.check_private(ledger,center,minute,firm_account,site,paid)
             || self.private_payments.contains_key(&id)
         { return Err(invalid("invalid or repeated private factory wage")); }
+        self.record_private(minute,site,paid)?;
         // These receipts only feed the rolling seven-day factory wage quote.
         self.private_payments.retain(|_, r| r.minute > minute - crate::formal_ledger::WINDOW);
         self.private_payments.insert(id, PrivatePayment {
@@ -377,15 +405,16 @@ impl BackgroundWages {
     pub(super) fn restore(&mut self, ledger: &Ledger, center: &str, now: i64) -> io::Result<()> {
         self.validate()?;
         let cutoff = now - crate::formal_ledger::WINDOW;
+        self.restore_named(ledger,center,now,cutoff)?;
         for payment in &self.remittances {
             if payment.minute > now { return Err(invalid("future background wage payment")); }
-            if payment.minute > cutoff {
+            if self.named.is_empty() && payment.minute > cutoff {
                 check_remittance(ledger, center, payment.minute, payment.window, payment.amount)?;
             }
         }
-        for (id, row) in &self.private_payments {
-            if row.minute > now || (row.minute > cutoff && !ledger.has_payment(
-                id, &row.firm_account, &cohort(center, 0), row.paid, "wage", &row.site))
+        for row in self.private_payments.values() {
+            if row.minute > now || (row.minute > cutoff && !self.check_private(
+                ledger,center,row.minute,&row.firm_account,&row.site,row.paid))
             { return Err(invalid("private factory wage lacks native ledger receipt")); }
         }
         if self.accruals.last_key_value().is_some_and(|(&minute, _)| minute > now) {

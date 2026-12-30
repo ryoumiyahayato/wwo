@@ -438,7 +438,9 @@ impl Sites {
     pub(super) fn procurement_sources(&self, world: &InitialWorld, army: &StrategicArmy) -> Vec<(String, String, bool)> {
         let Some(cell) = world.world_military_cell_at(army.point, 5) else { return Vec::new() };
         let search = SupplySearch { sites: self, world, owner: &army.government,
-            enemies: world.armies().iter().filter(|(id,a)| !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.government, &a.government)).map(|(_,a)| a.cell).collect() };
+            enemies: world.armies().iter().filter(|(id,a)| !world.army_unavailable_for_land(id)
+                && a.strength > 0 && world.at_war(&army.government, &a.government)
+                && world.home_commands_army(a)).map(|(_,a)| a.cell).collect() };
         let district = self.supply.station_cells.get(&cell).copied().flatten()
             .or_else(|| world.administrative_opening.district_at(army.point))
             .or_else(|| self.supply_cells.get(&cell).copied().flatten());
@@ -484,7 +486,9 @@ impl Sites {
             enemies: world
                 .armies()
                 .iter()
-                .filter(|(id,a)| exclude != Some(id.as_str()) && !world.army_unavailable_for_land(id) && a.strength > 0 && world.at_war(&army.government, &a.government))
+                .filter(|(id,a)| exclude != Some(id.as_str()) && !world.army_unavailable_for_land(id)
+                    && a.strength > 0 && world.at_war(&army.government, &a.government)
+                    && world.home_commands_army(a))
                 .map(|(_,a)| a.cell)
                 .collect(),
         };

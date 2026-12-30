@@ -1,5 +1,4 @@
 use super::*;
-use wwo_map_lab::formal_bootstrap::regime::{CentralDecision, GovernmentProposal, HeadOfState, LocalGovernance, PropertySystem};
 
 pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld,
                    affairs: &crate::formal_ui::country_affairs::Cache) {
@@ -16,7 +15,7 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
     }
     if let Some(leader) = &government.cabinet().leader { list.text(format!("政府首长：{}", person_name(w, leader))); }
     let authorized = w.player_commands_government(&id);
-    if !authorized { list.note("当前人物未任职本政府，可查看公开状态。"); }
+    if !authorized { list.note("当前人物无权代政府签署命令。表决资格另按宪制确认。"); }
     if state.tabs[Panel::Government.index()] == 0 {
         let polity = w.regime_legal_polity(&id).unwrap_or("").trim_start_matches("state:");
         for (label, value) in affairs.rows(w, polity, Some(&id), None).iter() {
@@ -40,47 +39,15 @@ pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld
         list.button("地区危机与决策", super::super::Control::Open(super::super::Drawer::Crises));
         return;
     }
-    let clauses = government.clauses();
-    if let Some(motion) = &government.motion {
-        list.heading("正在审议");
-        list.text(match &motion.proposal {
-            GovernmentProposal::Amend(a) => format!("修正条款：{}", amendment_label(*a)),
-            GovernmentProposal::Transfer { .. } => "政府权力交接提案".into(),
-        });
-        list.text(format!("赞成 {} · 反对 {} · 表决人数 {}", motion.approvals.len(), motion.rejections.len(), motion.electorate.len()));
-        if motion.electorate.contains(actor(w)) {
-            offer(list, state, if motion.approvals.contains(actor(w)) { "已投赞成 · 可重投" } else { "投赞成票" }, "", Request::Vote(id.clone(), true), false);
-            offer(list, state, if motion.rejections.contains(actor(w)) { "已投反对 · 可重投" } else { "投反对票" }, "", Request::Vote(id.clone(), false), false);
-        } else { list.disabled("参与表决", "当前人物不在本案法定选民中"); }
-        if authorized && motion.approvals.len() > motion.electorate.len() / 2 {
-            offer(list, state, "颁布已通过提案", "将依据当前条款与法定多数正式颁布。", Request::Enact(id.clone()), true);
-        } else { list.disabled("颁布提案", if authorized { "尚未获得法定多数赞成" } else { "须以本政府任职人物办理" }); }
-        if authorized && (motion.proposer == actor(w) || government.cabinet().leader.as_deref() == Some(actor(w))) {
-            offer(list, state, "撤回提案", "撤回当前议案，已有表决随之结束。", Request::Withdraw(id.clone()), true);
-        }
-        return;
+    let Ok(key) = OrgId::new(&id) else { return };
+    for line in w.constitution_summary(&key) { list.text(line); }
+    let commands = w.constitution_options(&key);
+    if commands.is_empty() {
+        list.note("当前没有可以办理的议程。可在组织页争取派系代表资格。");
     }
-    list.note("以下各方向均可提案；须依现行制度表决，不会直接切换政体。");
-    for (heading, choices) in [
-        ("地方治理", vec![Amendment::Local(LocalGovernance::Gentry), Amendment::Local(LocalGovernance::ElectedCouncils), Amendment::Local(LocalGovernance::WorkersPeasantsSoldiers)]),
-        ("财产制度", vec![Amendment::Property(PropertySystem::PrivateMarket), Amendment::Property(PropertySystem::StateControl), Amendment::Property(PropertySystem::PublicRationing)]),
-        ("中央决策", vec![Amendment::Central(CentralDecision::Monarch), Amendment::Central(CentralDecision::ParliamentaryMajority), Amendment::Central(CentralDecision::VanguardParty)]),
-        ("国家元首", vec![Amendment::Head(HeadOfState::Hereditary), Amendment::Head(HeadOfState::PeriodicallyElected), Amendment::Head(HeadOfState::CommitteeNominee)]),
-    ] {
-        list.heading(heading);
-        for amendment in choices {
-            let current = match amendment {
-                Amendment::Local(value) => clauses.local == value,
-                Amendment::Property(value) => clauses.property == value,
-                Amendment::Central(value) => clauses.central == value,
-                Amendment::Head(value) => clauses.head == value,
-            };
-            let label = amendment_label(amendment);
-            if current { list.text(format!("现行 · {label}")); }
-            else if authorized {
-                offer(list, state, format!("提案改为{label}"), format!("拟将{heading}条款修正为{label}。提交后进入正式审议，现行制度在颁布前保持有效。"), Request::Amend(id.clone(), amendment), true);
-            } else { list.disabled(format!("提案改为{label}"), "须以本政府任职人物办理"); }
-        }
+    for cmd in commands {
+        offer(list, state, cmd.label(), "提案由派系发起。两日后审议，第六日锁案，交接次日执行，修宪七日后公布。",
+            Request::Constitution(key.clone(), cmd), true);
     }
 }
 
@@ -100,22 +67,5 @@ fn succession(list: &mut List, state: &State, w: &InitialWorld) {
     for record in w.will_succession_history().iter().rev().take(3) {
         list.text(format!("{} → {}", person_name(w, &record.predecessor), person_name(w, &record.successor)));
         list.note(super::super::pages::instant(record.minute));
-    }
-}
-
-fn amendment_label(value: Amendment) -> &'static str {
-    match value {
-        Amendment::Local(LocalGovernance::Gentry) => "乡绅治理",
-        Amendment::Local(LocalGovernance::ElectedCouncils) => "民选议会",
-        Amendment::Local(LocalGovernance::WorkersPeasantsSoldiers) => "工农兵代表",
-        Amendment::Property(PropertySystem::PrivateMarket) => "私人市场",
-        Amendment::Property(PropertySystem::StateControl) => "国家统制",
-        Amendment::Property(PropertySystem::PublicRationing) => "公共配给",
-        Amendment::Central(CentralDecision::Monarch) => "君主决策",
-        Amendment::Central(CentralDecision::ParliamentaryMajority) => "议会多数",
-        Amendment::Central(CentralDecision::VanguardParty) => "先锋政党",
-        Amendment::Head(HeadOfState::Hereditary) => "世袭元首",
-        Amendment::Head(HeadOfState::PeriodicallyElected) => "定期民选元首",
-        Amendment::Head(HeadOfState::CommitteeNominee) => "委员会推举元首",
     }
 }

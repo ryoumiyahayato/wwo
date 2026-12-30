@@ -5,7 +5,7 @@ use super::{
     invalid,
     organization_diplomacy::Conflict,
     organization_registration::{
-        opening_office_for, Organization, OrganizationDirectory, OrganizationKind, OrganizationRole,
+        Organization, OrganizationDirectory, OrganizationKind, OrganizationRole,
     },
     tech::Category,
     CityParcel, ConstructionKind, ConstructionPhase, ConstructionStart, InitialWorld, WorldSources,
@@ -52,6 +52,7 @@ mod civic_upkeep;
 mod agriculture;
 #[path = "formal_ai/government.rs"]
 mod government;
+pub(super) use government::RationSources;
 #[path = "formal_ai/enterprise_lifecycle.rs"]
 pub(crate) mod enterprise_lifecycle;
 #[path = "formal_ai/diplomacy.rs"]
@@ -210,24 +211,22 @@ impl InitialWorld {
     }
 
     pub(super) fn player_directs(&self, id: &str) -> bool {
-        matches!(
-            self.player_organization_role(id),
-            Some(OrganizationRole::Officeholder | OrganizationRole::Owner | OrganizationRole::Manager)
-        ) || opening_office_for(&self.player).is_some_and(|office| {
-            self.organization_directory.governments.for_polity(&format!("state:{}", office.polity)) == Some(id)
-                && self.player_organization_role(office.organization) == Some(OrganizationRole::Officeholder)
-        })
+        if self.government_cabinet(id).is_some() {
+            return self.government_signatory(id, &self.player);
+        }
+        matches!(self.player_organization_role(id), Some(OrganizationRole::Owner | OrganizationRole::Manager))
+            && self.org_can_operate(id, &self.player)
     }
 
     // Direct fixtures use the same economy-then-diplomacy ordering as the
     // formal day owner without advancing unrelated world domains.
     #[cfg(test)]
     pub(super) fn review_ai_day(&mut self) -> io::Result<()> {
-        self.review_ai_economy_day()?;
+        self.review_ai_economy_day(Default::default())?;
         self.review_diplomacy(self.clock.current_day())
     }
 
-    pub(super) fn review_ai_economy_day(&mut self) -> io::Result<()> {
+    pub(super) fn review_ai_economy_day(&mut self, mut shifts:super::army::ShiftOffers) -> io::Result<()> {
         let calendar = Arc::clone(&self.ai_calendar);
         let day = self.clock.current_day();
         // Existing spot reorders have closed. Protect only collected cash
@@ -247,31 +246,48 @@ impl InitialWorld {
                     controlled.entry(owner.to_owned()).or_default().push(id);
                 }
             }
-            let mut owners = self.collect_domestic_tax(area, day)?;
+            let owners = self.collect_domestic_tax(area, day)?;
+            let mut stores=BTreeMap::new();
+            let mut policy_reviews=Vec::new();
             for owner in &owners {
-                if self.diplomatic_actor(owner) && !self.player_directs(owner) && reviewed.insert(owner.clone()) {
+                if self.diplomatic_actor(owner) && reviewed.insert(owner.clone()) {
                     let districts = controlled.get(owner).map(Vec::as_slice).unwrap_or_default();
-                    self.review_government(owner, area, districts)?;
-                    self.review_foreign_arms(owner)?;
-                    self.review_autonomous_minerals(owner, districts)?;
-                    if !self.fiscal_standing(owner).is_some_and(|s| s.under_pressure)
-                        && self.discretionary_cash(owner) > 0
-                    {
-                        if let Some(project) = self.evaluate_research(owner, unit) {
-                            self.start_research(owner, &project)?;
-                        }
+                    let authorized=if self.player_directs(owner) {
+                        self.directed_store_budget(owner)
+                    } else {
+                        policy_reviews.push((owner,districts));
+                        self.review_government_budget(owner,area,districts)?
+                    };
+                    stores.insert(owner.clone(),(districts,authorized));
+                }
+            }
+            // Emergency relief and debt protection precede the discretionary
+            // batch. Local services and reserve stores compete before payment.
+            self.review_civic_upkeep(area, &owners,&mut stores,&mut shifts)?;
+            for (owner,(districts,cap)) in stores {
+                let offers=shifts.remove(&owner).unwrap_or_default();
+                self.procure_government_stores_with_shifts(&owner,unit,districts,cap,offers)?;
+            }
+            for (owner,districts) in policy_reviews {
+                self.review_foreign_arms(owner)?;
+                self.review_autonomous_minerals(owner, districts)?;
+                if !self.fiscal_standing(owner).is_some_and(|s| s.under_pressure)
+                    && self.discretionary_cash(owner) > 0
+                {
+                    if let Some(project) = self.evaluate_research(owner, unit).filter(|_| self.allocation_room(owner) > 0) {
+                        self.start_research(owner, &project)?;
                     }
                 }
             }
-            // The established relief and treasury decisions have first claim.
-            owners.retain(|owner| !self.player_directs(owner));
-            self.review_civic_upkeep(area, &owners)?;
             for owner in owners {
+                // Settle only the levy that was actually collected. The
+                // local signatory does not cancel an existing remittance.
                 if self.fiscal_subject(&owner).is_some() {
                     self.close_imperial_revenue(&area.unit, &owner, day, &area.districts)?;
                 }
             }
         }
+        self.receive_arsenal_batches(shifts)?;
         for civic in &batch.civic_publishers {
             self.review_association_press(civic, day)?;
         }
@@ -296,7 +312,7 @@ impl InitialWorld {
             let Some(firm) = org.firm.as_deref() else { continue };
             let Some(account) = self.ledger.default_account(firm) else { continue };
             if self.player_directs(id) || self.enterprises.stopped.contains(firm)
-                || !org.principal().is_some_and(|actor| self.org_can_operate(id, actor))
+                || !self.organization_operating(id)
                 || self.ledger.operating_result(account.account_id, day - 6) < 0 { continue; }
             let book = reservations.get_or_insert_with(|| ReservedParcels::current(self));
             if let Some(order @ EnterpriseOrder::Build { .. }) = self.private_factory(org, account.available, book) {
@@ -309,12 +325,13 @@ impl InitialWorld {
             let Some(org) = self.organization(id) else { continue };
             #[cfg(test)]
             audit::record_site_review(self, org);
-            if self.player_directs(id) || !org.principal().is_some_and(|actor| self.org_can_operate(id, actor)) {
+            if self.player_directs(id) || !self.organization_operating(id) {
                 continue;
             }
             let book = reservations.get_or_insert_with(|| ReservedParcels::current(self));
             if let Some(order) = self.enterprise_intent(org, self.market_signal(org), book) {
                 if let EnterpriseOrder::Build { project, .. } = &order {
+                    if self.allocation_room(id) == 0 { continue; }
                     book.observe(project, true);
                 }
                 self.execute_enterprise(id, order)?;
@@ -417,7 +434,7 @@ impl InitialWorld {
             let (&parcel, &area) = slots.iter().find(|(id, a)| **a >= 36
                 && parcels.occupied.get(city.as_str()).is_none_or(|used| !used.contains(*id)))?;
             let district = self.administrative_opening.places.get(place);
-            if district.and_then(|d| self.administration().get(*d)).is_some_and(|s| s.contested) {return None}
+            self.check_build_jurisdiction(&org.place, place).ok()?;
             let book = self.administrative_market_book()?;
             let home = place == &org.place;
             if home && !home_demand { return None; }
@@ -476,8 +493,7 @@ impl InitialWorld {
 
     fn execute_enterprise(&mut self, id: &str, order: EnterpriseOrder) -> io::Result<()> {
         let Some(org) = self.organization(id) else { return Ok(()) };
-        let Some(actor) = org.principal().map(str::to_owned) else { return Ok(()) };
-        if self.player_directs(id) || !self.org_can_operate(id, &actor) {
+        if self.player_directs(id) || !self.organization_operating(id) {
             return Ok(());
         }
         let firm = org.firm.clone().expect("registered enterprise");
@@ -499,17 +515,17 @@ impl InitialWorld {
                     .map(|r| r.project.id.clone())
                     .collect();
                 for project in projects {
-                    self.change_enterprise_construction(&actor, &project, phases.0, phases.1)?;
+                    self.change_organization_construction(id, &project, phases.0, phases.1)?;
                 }
                 self.enterprises.set_operating(&firm, open);
             }
             EnterpriseOrder::Build { project, government } => {
                 #[cfg(test)]
                 let audit = audit::construction_observation(self, org, &project, government.is_some());
-                if self.construction_records().any(|r| r.project.id == project.id) {
+                if self.allocation_room(id) == 0 || self.construction_records().any(|r| r.project.id == project.id) {
                     return Ok(());
                 }
-                self.start_funded_construction(&actor, project, government.as_deref())?;
+                self.start_organization_construction(project, government.as_deref())?;
                 #[cfg(test)]
                 audit::record(audit);
             }
@@ -551,7 +567,8 @@ impl InitialWorld {
         };
         let own = state.battle.report(team);
         let other = state.battle.report(defending_team);
-        let advance = own.operational >= other.operational && own.operational > 0 && !self.player_directs(attacker);
+        let advance = own.operational >= other.operational && own.operational > 0
+            && !self.player_directs_land_team(team);
         let neighbors = objective.same_band_edge_neighbors();
         let threatened = row.contested
             || state.battle.units.iter().filter(|u| u.team == team && u.health > 0).any(|u| {
@@ -559,7 +576,7 @@ impl InitialWorld {
                 MilitaryCell::at_with_topology(point, 1, self.military_grid_topology())
                     .is_some_and(|cell| cell == objective || neighbors.iter().flatten().any(|&next| next == cell))
             });
-        let defend = threatened && other.operational > 0 && !self.player_directs(defender);
+        let defend = threatened && other.operational > 0 && !self.player_directs_land_team(defending_team);
         let Some(at) = state.region.local_at(objective.center_lon_lat()) else { return };
         let battle = self.land_battle_mut().expect("live formal engagement");
         if advance {

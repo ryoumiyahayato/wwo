@@ -182,7 +182,7 @@ impl InitialWorld {
                 }
             }
         }
-        for army in self.armies().values() {
+        for army in self.armies().values().filter(|army| self.home_commands_army(army)) {
             let deployed = &mut forces.entry(army.government.clone()).or_default().deployed;
             *deployed.get_or_insert(0) += army.strength;
         }
@@ -275,7 +275,8 @@ impl InitialWorld {
                 } else {
                     g.founded_minute / super::super::MINUTES_PER_DAY
                 };
-                (g.identity.id.clone(), index, review % REVIEW_DAYS == slot)
+                (g.identity.id.clone(), index, review % REVIEW_DAYS == slot
+                    && self.diplomatic_mandate(&g.identity.id))
             })
             .collect();
         if !roster.iter().any(|(id, _, due)| *due && !self.player_directs(id)) {
@@ -323,7 +324,8 @@ impl InitialWorld {
                     recipient: target.sensitivity(stronger),
                     day,
                 };
-                if let Some((priority, action)) = encounter.proposal(!self.player_directs(other)) {
+                if let Some((priority, action)) = encounter.proposal(!self.player_directs(other)
+                    && self.diplomatic_mandate(other)) {
                     if matches!(action, DiplomaticAction::DeclareWar | DiplomaticAction::OpenCrisis { .. })
                         && relation.score > own.character.escalation_relation_ceiling() {
                         continue;

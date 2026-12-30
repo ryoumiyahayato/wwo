@@ -101,7 +101,9 @@ fn insufficient_available_cash_preserves_holds_then_exact_funding_can_retry() {
     let mut world = WorldBootstrap::load().unwrap().create(UK).unwrap();
     let actor = world.player.clone();
     let id = party(&mut world);
-    let q = world.quote_organization_goods(&id, "paper", 30).unwrap();
+    let (n,issued,_) = world.association_paper_need(&id,"office",0);
+    assert_eq!((n,issued),(1,0), "one small chapter needs one pack");
+    let q = world.quote_organization_goods(&id, "paper", n).unwrap();
     let hold = world.organization_fund(&id).unwrap().cash - q.amount_centimes + 1;
     world.post_organization_payment("emergency", &id, &actor, hold, FundPayment::Reserve).unwrap();
     let before = world.snapshot();
@@ -112,6 +114,12 @@ fn insufficient_available_cash_preserves_holds_then_exact_funding_can_retry() {
     trade(&mut world, "print", &actor, q, Office);
     let b = world.organization_fund(&id).unwrap();
     assert_eq!((b.cash, b.available, b.reserved), (hold, 0, hold));
+    let retry = world.quote_organization_goods(&id,"paper",1).unwrap();
+    world.post_organization_payment("second_dues", &id, &actor, retry.amount_centimes, FundPayment::Dues).unwrap();
+    let before = world.snapshot();
+    let err = world.procure_organization_goods("print_again",&[&actor],retry,Office).unwrap_err();
+    assert!(err.to_string().contains("剩余印刷额度"));
+    assert!(world.snapshot()==before);
 }
 
 #[test]
@@ -119,9 +127,9 @@ fn local_shortage_after_quote_rejects_the_whole_order_even_with_domestic_stock()
     let mut world = WorldBootstrap::load().unwrap().create(UK).unwrap();
     let id = party(&mut world);
     let actor = world.player.clone();
-    let q = world.quote_organization_goods(&id, "paper", 10).unwrap();
+    let q = world.quote_organization_goods(&id, "paper", 1).unwrap();
     assert!(world.macro_economy.markets()[UK].commodities["paper"].inventory > 0.01);
-    world.macro_economy.local.get_mut(&q.stock_center).unwrap().goods.get_mut("paper").unwrap().inventory = 0.009;
+    world.macro_economy.local.get_mut(&q.stock_center).unwrap().goods.get_mut("paper").unwrap().inventory = 0.0009;
     let before = world.snapshot();
     let error = world.procure_organization_goods("meeting", &[&actor], q, Activity).unwrap_err();
     assert_eq!(error.to_string(), "insufficient organization market inventory");
@@ -133,7 +141,7 @@ fn invalid_goods_unauthorized_signatures_forged_quotes_and_ledger_rejection_do_n
     let mut world = WorldBootstrap::load().unwrap().create(UK).unwrap();
     let actor = world.player.clone();
     let id = party(&mut world);
-    let q = world.quote_organization_goods(&id, "paper", 10).unwrap();
+    let q = world.quote_organization_goods(&id, "paper", 1).unwrap();
     let other = world.appointed_coordinator(ASSOCIATION).unwrap().to_owned();
     let before = world.snapshot();
     for n in [i64::MIN, 0, i64::MAX] {
@@ -171,7 +179,7 @@ fn native_restore_keeps_delivery_after_retirement_and_rejects_unbacked_receipts(
     let mut world = bootstrap.create(UK).unwrap();
     let id = party(&mut world);
     let actor = world.player.clone();
-    let q = world.quote_organization_goods(&id, "paper", 5).unwrap();
+    let q = world.quote_organization_goods(&id, "paper", 1).unwrap();
     trade(&mut world, "minutes", &actor, q.clone(), Office);
     let saved = world.snapshot();
     let mut world = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
@@ -200,8 +208,14 @@ fn petition_union_signers_buy_in_kind_relief_for_a_member_only() {
     world.apply_for_work(&job).unwrap();
     let contract = world.work.contract(&world.work_opening, &actor).unwrap();
     let daily_wage = contract.hours * contract.wage_per_hour;
-    let petition =
-        UnionPetition { enterprise: SHOP.into(), workers: 1, daily_wage, signers: BTreeSet::from([actor.clone()]) };
+    // Local vacancies and incumbent rosters depend on the opening city.
+    let enterprise = world.organizations()
+        .find(|o| o.firm.as_deref() == Some(contract.employer.as_str()) && o.jobs.contains(&job))
+        .expect("signed contract points to a registered employer").id.clone();
+    let workers = world.named_people().filter(|p| world.work.contract(&world.work_opening, p)
+        .is_some_and(|other| other.employer == contract.employer)).count() as u64;
+    assert!(workers > 0);
+    let petition = UnionPetition { enterprise, workers, daily_wage, signers: BTreeSet::from([actor.clone()]) };
     let basket = LivingBasket { food: daily_wage, fuel: 1, clothing: 1 };
     let id = world.register_labor_union("clerks", petition, basket).unwrap();
     world.post_organization_payment("dues", &id, &actor, 400, FundPayment::Dues).unwrap();
@@ -236,7 +250,7 @@ fn chamber_pays_for_office_supplies_only_while_the_coordinator_serves() {
     let mine = ChamberSignature { enterprise: &producer, representative: &producer, ..merchant };
     let id = world.register_chamber("coal", "coal", 0, &[merchant, mine]).unwrap();
     world.post_organization_payment("fees", &id, &actor, 100, FundPayment::Dues).unwrap();
-    let q = world.quote_organization_goods(&id, "paper", 10).unwrap();
+    let q = world.quote_organization_goods(&id, "paper", 1).unwrap();
     trade(&mut world, "circular", &actor, q.clone(), Office);
     world.exit_chamber(&id, SHOP, &actor).unwrap();
     assert!(world.procure_organization_goods("second", &[&actor], q, Office).is_err());
@@ -265,7 +279,18 @@ fn historical_organizations_on_three_continents_use_their_own_district_markets()
     let before = world.ledger.cash_conservation();
     for (i, (id, leader, district)) in offices.iter().enumerate() {
         world.open_organization_fund(id, leader).unwrap();
-        let q = world.quote_organization_goods(id, "paper", 2).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let (target, issued, _) = world.association_paper_need(id, "activity", world.clock.current_day());
+        assert!(target > issued, "{id} has no remaining issue");
+        let excess = world.quote_organization_goods(id, "paper", target - issued + 1);
+        if let Ok(offer) = excess {
+            let cash = world.organization_fund(id).unwrap().cash;
+            let err = world.procure_organization_goods(&format!("excess_{i}"), &[leader], offer, Activity)
+                .err().expect("a direct issue may not exceed the allowance");
+            assert!(err.to_string().contains("印刷额度"), "{err}");
+            assert_eq!(world.organization_fund(id).unwrap().cash, cash);
+        }
+        let q = world.quote_organization_goods(id, "paper", (target - issued).min(2))
+            .unwrap_or_else(|e| panic!("{id}: {e}"));
         let book = world.administrative_market_book().unwrap();
         assert_eq!(q.stock_center, book.resource_centers[district]);
         assert_eq!(book.nodes[&q.stock_center].unit, world.civic_organization(id).unwrap().polity);

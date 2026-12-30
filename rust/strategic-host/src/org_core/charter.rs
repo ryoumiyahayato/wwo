@@ -12,6 +12,20 @@ pub enum Succession {
     Inheritance,
     Election,
     Appointment,
+    Designation,
+    Rotation,
+}
+
+impl Succession {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Inheritance => "世袭",
+            Self::Election => "选举",
+            Self::Appointment => "任命",
+            Self::Designation => "指定",
+            Self::Rotation => "轮替",
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SocialLaw {
@@ -98,6 +112,13 @@ impl Organizations {
         for endpoint in [from, to] {
             let mut row = self.live(endpoint)?;
             while row.id() != issuer {
+                let permitted = match charter.distribution {
+                    Distribution::Dividends => true,
+                    Distribution::Budget { .. } => row.can_direct(SuperiorRight::Property)
+                        || endpoint == to && row.supplied_by_parent(),
+                    Distribution::ProfitSharing => row.can_direct(SuperiorRight::Finance),
+                };
+                if !permitted { return Err(invalid("insufficient control for internal settlement")); }
                 row = self.live(
                     row.parent()
                         .ok_or_else(|| invalid("outside issuer hierarchy"))?,

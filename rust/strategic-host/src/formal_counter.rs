@@ -140,6 +140,7 @@ mod tests {
         let before = world.macro_economy.markets()[LONDON].commodities["coal"].inventory;
         assert!(world.order_at_counter(SHOP, "coal", total + 1).is_err());
         assert!(!world.org_can_operate(SHOP, &world.player));
+        let order = world.next_living_record;
         world.order_at_counter(SHOP, "coal", total).unwrap();
         assert_eq!(world.balance().unwrap().reserved, total);
         assert_eq!(world.macro_economy.markets()[LONDON].commodities["coal"].inventory, before);
@@ -147,9 +148,24 @@ mod tests {
         assert!(world.set_counter_open(SHOP, false).is_err());
         book_counter_worker(&mut world, "london", SHOP);
         let mut world = resume(&bootstrap, &world);
-        world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let mut meals = 0;
+        for day in 1..=2 {
+            world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            let life = world.person_livelihood(&world.player).unwrap();
+            let last = life.last_day.unwrap();
+            assert_eq!(last.day, day);
+            meals += last.automatic_food_expense;
+        }
         assert_eq!(world.holding_milli("coal"), offer.quantity_milli, "counter={:?}", world.counter_status(SHOP));
-        assert_eq!(world.balance().unwrap().cash, cash - total);
+        let payer = world.balance().unwrap().account_id;
+        let market = &world.macro_economy.markets()[LONDON].id;
+        let reference = format!("personal_life:{order}");
+        assert_eq!(world.ledger.posted_amount(&format!("purchase:{reference}"), payer,
+            world.ledger.default_account(market).unwrap().account_id, "purchase", &reference), Some(offer.goods_centimes));
+        let hold = format!("counter:{order}");
+        assert_eq!(world.ledger.posted_amount(&format!("service:{hold}"), payer,
+            world.ledger.default_account(FIRM).unwrap().account_id, "service_fee", &hold), Some(offer.service_centimes));
+        assert_eq!(world.balance().unwrap().cash, cash - total - meals);
         assert_eq!(world.balance().unwrap().reserved, 0);
         assert!(world.ledger.personal_receipts(FIRM).any(|r| r.incoming && r.kind == "service_fee" && r.amount == offer.service_centimes));
         let work = world.completed_firm_work(FIRM, 1).unwrap();
@@ -169,37 +185,98 @@ mod tests {
         let kerosene_rate = world.macro_economy.resident_daily_milli(LONDON, "kerosene");
         assert!(kerosene_rate > 0.0 && kerosene_rate < 1.0);
         assert_eq!(world.person_holding_milli(londoner, "kerosene"), 0);
-        assert!(!world.counters.orders.values().any(|order| order.customer == londoner));
+        // Wheat is a meal at opening; the sub-unit kerosene need is not.
+        let mut orders = world.counters.orders.iter().filter(|(_,o)|o.customer==londoner);
+        let (&id, order) = orders.next().expect("one London meal");
+        assert!(orders.next().is_none());
+        assert_eq!((order.shop.as_str(),order.good.as_str(),order.quantity_milli,order.placed),
+            (SHOP,"wheat",1,0));
+        let quote = world.quote_person_stock(londoner,"wheat",1).unwrap();
+        assert_eq!(order.maximum_goods,quote.amount_centimes);
+        let held = order.maximum_goods + order.service_fee;
+        let account = world.ledger.default_account(londoner).unwrap();
+        assert!(world.ledger.counter_holds().any(|(key,payer,n)|
+            key==format!("counter:{id}") && payer==account.account_id && n==held));
+        assert!(world.ledger.payment(&format!("purchase:personal_life:{id}")).is_none());
+        assert!(world.ledger.payment(&format!("service:counter:{id}")).is_none());
+        assert_eq!(world.livelihood.retail_shortfall(londoner,"kerosene"),0);
+        assert!(world.counter_quote(SHOP,londoner,"wheat").is_none());
 
-        let person = world.active_coordinator("organization:opening_st_petersburg_association").unwrap().to_owned();
-        assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);
-        let shop = world.organization("organization:opening_st_petersburg_merchant").unwrap();
-        let good = "flour";
+        let coordinator = world.active_coordinator("organization:opening_london_association").unwrap().to_owned();
+        assert_eq!(world.ledger.default_account(&coordinator).unwrap().cash, 0);
+        let shop = world.organization("organization:opening_london_merchant").unwrap();
+        let good = "sugar";
         assert!(shop.goods.iter().any(|item| item == good));
         let unit = shop.unit.clone();
         let rate = world.macro_economy.resident_daily_milli(&unit, good);
         assert!(rate > 0.0 && rate < 1.0);
-        // Daily demand now follows actual population/industry settlement. Check
-        // each day's catalogue increment instead of freezing the opening rate.
-        // The tiered basket can substitute cheaper staples: fourteen calendar
-        // days need not accrue one milli-unit of flour. Wait for the first due
-        // lot, with a bounded horizon, without changing or funding the demand.
-        let mut expected = 0;
-        let mut cumulative_bp = 0u64;
-        let mut daily_rates = Vec::new();
+        // A coordinator may earn money before the first whole lot is due.
+        // Follow the opening residents of actual sugar counters, retaining
+        // only continuously unfunded customers in the same catchment.
+        let mut shops=BTreeMap::new();
+        for org in world.organizations().filter(|o|o.is_merchant()) {
+            let retail=world.organization_directory.core_goods.get(&org.id).copied().unwrap_or(org.goods.len());
+            if org.goods[..retail].iter().any(|g|g==good) {
+                shops.insert(org.place.clone(),org.unit.clone());
+            }
+        }
+        let mut residents=world.named_people().filter(|&p|p!=world.player).filter_map(|p| {
+            let place=world.current_place(p)?;
+            let unit=shops.get(place)?;
+            let rate=world.macro_economy.resident_daily_milli(unit,good);
+            let a=world.ledger.default_account(p)?;
+            (a.cash==0 && a.reserved==0 && rate>0. && rate<1.
+                && world.person_holding_milli(p,good)==0 && world.livelihood.retail_shortfall(p,good)==0)
+                .then(||(p.to_owned(),place.to_owned(),unit.clone(),0u64))
+        }).collect::<Vec<_>>();
+        residents.sort_by_key(|(p,_,u,_)|(p!=&coordinator,u!=LONDON));
+        assert!(residents.iter().any(|(p,_,_,_)|p==&coordinator));
+        let mut receipts=world.ledger.personal_receipts(&coordinator)
+            .map(|r|r.id.to_owned()).collect::<BTreeSet<_>>();
+        let mut balance=0i64;
+        let mut first_income=false;
+        let mut due=None;
         for day in 1..=60 {
             world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-            let current_rate = world.macro_economy.resident_daily_milli(&unit, good);
-            daily_rates.push(current_rate);
-            cumulative_bp += (current_rate * 10000.).floor() as u64;
-            expected = (cumulative_bp / 10000) as i64;
-            assert_eq!(world.livelihood.retail_shortfall(&person, good), expected);
-            assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);
-            if day == 1 { assert_eq!(expected, 0); }
-            if expected > 0 { break; }
+            for r in world.ledger.personal_receipts(&coordinator) {
+                if !receipts.insert(r.id.to_owned()) { continue; }
+                balance+=if r.incoming {r.amount} else {-r.amount};
+                if r.incoming {
+                    let payer=world.ledger.payment_party(r.id,true).unwrap();
+                    assert_eq!(world.ledger.payment_party(r.id,false),Some(coordinator.as_str()));
+                    assert_ne!(payer,coordinator.as_str());
+                    assert!(r.amount>0 && world.ledger.has_payment(r.id,
+                        world.ledger.default_account(payer).unwrap().account_id,
+                        world.ledger.default_account(&coordinator).unwrap().account_id,
+                        r.amount,r.kind,r.reference));
+                    if !first_income {
+                        println!("London coordinator {coordinator} receipt {} minute {} payer {payer} kind {} reference {} amount {}",r.id,r.minute,r.kind,r.reference,r.amount);
+                    }
+                    first_income=true;
+                }
+            }
+            assert_eq!(world.ledger.default_account(&coordinator).unwrap().cash,balance);
+            residents.retain_mut(|(p,place,unit,bp)| {
+                if world.current_place(p)!=Some(place.as_str())
+                    || !world.ledger.default_account(p).is_some_and(|a|a.cash==0 && a.reserved==0) {return false;}
+                let rate=world.macro_economy.resident_daily_milli(unit,good);
+                let increment=(rate.max(0.)*10000.).floor() as u64;
+                *bp+=increment;
+                let expected=(*bp/10000) as i64;
+                assert_eq!(world.livelihood.retail_shortfall(p,good),expected,"{p} day {day}");
+                assert_eq!(world.person_holding_milli(p,good),0);
+                assert!(!world.counters.orders.values().any(|o|o.customer==*p));
+                if day==1 {assert_eq!(expected,0);}
+                if expected>0 && due.is_none() {due=Some((p.clone(),expected,day,increment));}
+                true
+            });
+            if due.is_some() {break;}
         }
-        assert!(expected > 0, "daily catalogue rates: {daily_rates:?}");
-        let world = resume(&bootstrap, &world);
+        let (person,expected,day,increment)=due.expect("unfunded resident at a sugar counter within 60 days");
+        assert!(expected>0);
+        let mut world = resume(&bootstrap, &world);
+        assert_eq!(world.livelihood.retail_shortfall(&person, good), expected);
+        assert_eq!(world.livelihood.accrue_retail_need(&person,good,day,increment).unwrap(),0);
         assert_eq!(world.livelihood.retail_shortfall(&person, good), expected);
         assert_eq!(world.person_holding_milli(&person, good), 0);
         let account = world.ledger.default_account(&person).unwrap();
@@ -507,7 +584,7 @@ impl InitialWorld {
             let shifts = hours.entry(order.shop.as_str().to_owned()).or_insert_with(|| {
                 let firm = self.organization(order.shop.as_str()).and_then(|org| org.firm.as_deref()).expect("registered merchant");
                 let mut shifts: Vec<_> = self.wages.completed_firm_work(firm, day).into_iter().filter_map(|work| {
-                    let start = self.work.booking(work.worker)?;
+                    let start = self.work.contract_booking(work.worker)?;
                     Some((start, start + work.hours * 60))
                 }).collect();
                 shifts.sort_by_key(|&(_, end)| end);
@@ -569,10 +646,11 @@ impl InitialWorld {
             let center = self.stock_center(unit,self.current_place(&person).unwrap());
             let needs = self.person_livelihood(&person).expect("named resident");
             let available = needs.budget.map_or(0, |account| account.available);
-            let meal = (self.activities.meal_milli_for_recovery - needs.food_held_milli - needs.food_received_today_milli).max(0);
+            let meal = (self.activities.meal_milli_for_recovery - needs.food_received_today_milli
+                - i64::from(self.pending_public_meal(&person).is_some())).saturating_sub(needs.food_held_milli).max(0);
             // A delivery can take two days. Preserve the budget for the next immediate meal.
             let meal_budget = if meal == 0 { Some(0) } else {
-                crate::formal_livelihood::STAPLES.iter().filter_map(|good| self.retail_quote_at(unit, &center, good, meal).ok().map(|quote| quote.amount_centimes)).min()
+                crate::formal_livelihood::MEAL_GOODS.iter().filter_map(|good| self.retail_quote_at(unit, &center, good, meal).ok().map(|quote| quote.amount_centimes)).min()
             };
             let mut choices = Vec::new();
             for (good, shops) in goods {

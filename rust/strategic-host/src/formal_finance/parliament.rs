@@ -1,12 +1,50 @@
 //! Read the current constituencies and organizations at the moment of a new appropriation.
 use crate::{
-    formal_bootstrap::{market_party::OrgId, regime::LocalGovernance, InitialWorld},
+    formal_bootstrap::{market_party::OrgId, regime::LocalGovernance, InitialWorld,
+        organization_registration::{CivicLegality, lifecycle::CivicState}},
     formal_population::ethos::SocialTraitAxis,
     org_core::parliament::{decide, organization_support, Bill, Veto, Votes},
 };
 use std::{cmp::Ordering, io};
 
 impl InitialWorld {
+    fn civic_budget_voice(&self, government: &str, id: &str, bill: Bill) -> Option<(u128, i32)> {
+        if self.civic_legality(id) != Some(CivicLegality::Legal) || self.civic_state(id) != Some(CivicState::Active) {
+            return None;
+        }
+        if self.civic_chapter(id).is_some() {
+            let (programme, voters) = self.hearing_delegation(id, government)?;
+            let rates = self.statutory_rates(government)?;
+            let preference = match bill {
+                Bill::Rates { domestic_delta, customs_delta } => {
+                    let closer = |current: u16, delta: i32, goal: u16| {
+                        let distance = i32::from(current) - i32::from(goal);
+                        (distance.abs() - (distance + delta).abs()).signum() * 1_500
+                    };
+                    closer(rates.domestic_bp, domestic_delta, programme[1])
+                        + closer(rates.import_bp, customs_delta, programme[0])
+                }
+                Bill::Labor(_) => (i32::from(programme[2]) - 2500) / 3,
+                Bill::WarDebt(_) | Bill::Army(_) | Bill::Navy(_) => (i32::from(programme[3]) - 2500) / 3,
+            };
+            return Some((u128::from(voters), preference));
+        }
+        // Historic constituencies contribute one institutional opinion.
+        // Their opening estimates are not mandates or extra residents.
+        let [traditional, liberal, national, labour, military] = self.organization_policy_bps(id)
+            .unwrap_or([2000; 5]).map(i32::from);
+        let position = match bill {
+            Bill::Rates { domestic_delta, customs_delta } =>
+                (national + traditional - liberal - labour) * customs_delta.signum()
+                - (liberal + labour - traditional - military) * domestic_delta.signum(),
+            Bill::Labor(_) => labour + liberal - traditional - military,
+            Bill::WarDebt(_) | Bill::Army(_) | Bill::Navy(_) => military + national - liberal - labour,
+        };
+        let active = self.org_registry.allocation.last_served(id, "activity")
+            .is_some_and(|last| self.clock.current_day() - last < 28);
+        Some((1, (position / if active { 4 } else { 12 }).clamp(-2000, 2000)))
+    }
+
     pub(in crate::formal_bootstrap) fn review_budget_bill(&mut self, government: &str, bill: Bill) -> io::Result<()> {
         let veto = || io::Error::new(io::ErrorKind::InvalidInput, Veto);
         let cabinet = self.organization_registry().live(&OrgId::new(government)?).map_err(|_| veto())?;
@@ -61,14 +99,21 @@ impl InitialWorld {
         }
         let mut institutions = Votes::default();
         for org in self.organizations() {
-            let district = self.administrative_opening.places.get(&org.place).and_then(|d| self.administrative_state.get(*d));
+            let district = self.civic_organization(&org.id).and_then(|c| c.district_id)
+                .or_else(|| self.administrative_opening.places.get(&org.place).copied())
+                .and_then(|d| self.administrative_state.get(d));
             let local = district.map_or_else(|| country.is_some_and(|u| self.population.pool_in_scope(&org.unit, u)),
                 |d| d.controlling_government_org_id.as_deref() == Some(government));
             if !local || org.id == government { continue; }
             let Some(row) = OrgId::new(&*org.id).ok().and_then(|id| self.organization_registry().live(&id).ok()) else { continue; };
-            // Registered bodies have a voice; actual operating positions weight their representation.
-            let weight = org.terms.as_ref().map_or(1, |t| t.positions.max(1));
-            institutions.add(weight as u128, organization_support(row, false));
+            let (weight, leaning) = if org.kind.is_civic() {
+                let Some(voice) = self.civic_budget_voice(government, &org.id, bill) else { continue };
+                voice
+            } else {
+                if !self.organization_operating(&org.id) { continue; }
+                (org.terms.as_ref().map_or(1, |t| t.positions.max(1)) as u128, 0)
+            };
+            institutions.add(weight, organization_support(row, false) + leaning);
         }
         let treasury = self.ledger.default_account(government).map_or(0, |a| a.available);
         let ruling = decide(cabinet.charter(), elected, bill, people, treasury, residents, institutions, cabinet);

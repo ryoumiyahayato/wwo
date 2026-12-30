@@ -1,6 +1,6 @@
 use super::{
     economy_read::FirmMaterialOrder,
-    organization_registration::OrganizationKind,
+    organization_registration::{OrganizationKind, OrganizationRole},
     InitialWorld,
 };
 use crate::{
@@ -10,6 +10,10 @@ use crate::{
     formal_work::Job,
 };
 use serde::{Deserialize, Serialize};
+#[path = "formal_organization_activity/dock.rs"]
+mod dock;
+#[path = "formal_organization_activity/industrial.rs"]
+mod industrial;
 use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, io};
 
 #[derive(Default, Deserialize, Serialize)]
@@ -17,6 +21,10 @@ use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, io};
 pub(crate) struct OrganizationActivity {
     pending: Vec<MaterialOrder>,
     events: Vec<OrganizationEvent>,
+    /// Only changes of signatory at an active referral service are needed.
+    /// Historical referrals keep their then-valid signer after a handover.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    coordinators: BTreeMap<String, Vec<(i64, Option<String>)>>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -172,6 +180,9 @@ impl InitialWorld {
             .filter_map(|e| {
                 let office = self.organization(&e.organization)?;
                 if !seen.insert(&e.initiator) { return None; }
+                if e.initiator == office.id {
+                    return Some(format!("{}曾为我介绍工作。", self.organization_display_name(&office.id, false)));
+                }
                 let person = self.runtime_people.get(&e.initiator)?;
                 Some(format!("{}的{}曾当面为我介绍工作。", self.organization_display_name(&office.id, false),
                     crate::display_names::entity_or("people", &e.initiator, &person.name, false)))
@@ -281,7 +292,7 @@ impl InitialWorld {
             if self.enterprises.stopped.contains(&order.buyer) { continue; }
             let buyer = self.market_firm_by_alias(&order.buyer)?.org;
             let seller = self.market_firm_by_alias(&order.seller)?.org;
-            let start = self.work.booking(&order.worker).unwrap_or(boundary.snapshot().total_minutes);
+            let start = self.work.contract_booking(&order.worker).unwrap_or(boundary.snapshot().total_minutes);
             let end = self.work.contract(&self.work_opening, &order.worker).map_or(start, |job| start + job.hours * 60);
             let established = self.enterprises.established_supplier(&self.enterprise_opening, &order.buyer, &order.seller, day);
             self.activity.record(OrganizationEvent {
@@ -339,11 +350,44 @@ impl InitialWorld {
         !self.work_opening.refuses_arrears(person, unpaid, day)
     }
 
+    fn referral_authority(&self, organization: &str) -> Option<&str> {
+        let id = super::market_party::OrgId::new(organization).ok()?;
+        if !self.org_registry.office_registered(&id) { return self.appointed_coordinator(organization); }
+        match self.org_registry.office(&id)?.effective()? {
+            crate::org_core::Principal::Person(p) => Some(p.as_str()),
+            _ => Some(self.organization(organization)?.id.as_str()),
+        }
+    }
+
+    pub(super) fn sync_referral_authority(&mut self, organization: &str) {
+        if !self.organization(organization).is_some_and(|o| o.kind == OrganizationKind::MutualAid) { return; }
+        let holder = self.referral_authority(organization).map(str::to_owned);
+        let terms = self.activity.coordinators.entry(organization.into()).or_default();
+        if terms.last().is_none_or(|(_, last)| last != &holder) {
+            terms.push((self.clock.snapshot().total_minutes, holder));
+        }
+    }
+
+    fn authorized_referral(&self, event: &OrganizationEvent) -> bool {
+        if let Some(terms) = self.activity.coordinators.get(&event.organization) {
+            // Several transfers or counter transactions may share a minute.
+            let through = terms.partition_point(|(minute, _)| *minute <= event.start_minute);
+            let before = terms.partition_point(|(minute, _)| *minute < event.start_minute);
+            if terms[before.saturating_sub(1)..through].iter()
+                .any(|(_, who)| who.as_ref() == Some(&event.initiator)) { return true; }
+            if before > 0 { return false; }
+        }
+        self.appointed_coordinator(&event.organization).unwrap_or(&event.organization) == event.initiator
+    }
+
     fn referral_for(&self, organization: &str, person: &str) -> Option<(String, String)> {
         let association = self.organization(organization)?;
         if !matches!(association.kind, OrganizationKind::MutualAid) || self.current_place(person)? != association.place
             || self.work.has_contract(person) || !self.eligible_for_civil_work(person) { return None; }
-        let coordinator = self.active_coordinator(organization).filter(|id| *id != person)?;
+        let key = super::market_party::OrgId::new(organization).ok()?;
+        let coordinator = self.active_coordinator(organization).or_else(||
+            (self.org_registry.office_control(&key) > 0 && self.referral_authority(organization) == Some(organization))
+                .then_some(organization)).filter(|id| *id != person)?;
         let job = self.work_opening.entry_jobs_at(&association.place).filter(|job| {
             self.work.vacancies(job) > 0 && !self.work.has_referral(person, &job.id)
                 && self.can_take_organization_job(person, job)
@@ -357,6 +401,7 @@ impl InitialWorld {
 
     fn record_referral(&mut self, organization: &str, person: &str, coordinator: String, job: String) -> String {
         let minute = self.clock.snapshot().total_minutes;
+        self.sync_referral_authority(organization);
         self.work.learn_referral(person, &job, self.clock.current_day());
         self.activity.record(OrganizationEvent {
             organization: organization.into(), initiator: coordinator, target: person.into(), action: OrganizationAction::JobReferral,
@@ -381,9 +426,33 @@ impl InitialWorld {
         self.book_merchant_managers()?;
         let offices: Vec<_> = self.organizations().filter(|org| matches!(org.kind, OrganizationKind::MutualAid))
             .map(|org| (org.id.clone(), org.place.clone())).collect();
-        let officers: BTreeSet<_> = self.appointed_officers().collect();
-        let jobseekers = self.referral_members().chain(self.work_opening.automatic()).collect::<BTreeSet<_>>();
-        let candidates: Vec<_> = jobseekers.into_iter().filter(|&person| person != self.player && !officers.contains(person)
+        let mut officers = BTreeMap::new();
+        for person in self.appointed_officers() {
+            *officers.entry(person).or_insert(0usize) += 1;
+        }
+        // Only a sole, unpaid local liaison may combine the office with a
+        // civilian shift. A manager's contract has its own booking rules.
+        let liaisons = offices.iter().filter_map(|(id, place)| {
+            let org = self.organization(id)?;
+            let person = self.active_coordinator(id)?;
+            if org.firm.is_some() || org.account.is_some() || org.terms.is_some()
+                || officers.get(person) != Some(&1) || person == self.player
+                || self.clock.current_day() == 0 && self.player_current_place() == Some(place.as_str())
+                || self.person_age_years(person).ok()? < 18 || self.character_action_busy(person)
+                || self.on_regime_strike(person) || self.regime_office_for(person).is_some()
+                || self.work.contract(&self.work_opening, person)
+                    .is_some_and(|job| self.work_opening.manager_job(&job.id).is_some())
+            { return None; }
+            Some((person.to_owned(), place.clone()))
+        }).collect::<Vec<_>>();
+        // Leaving a referral association ends introductions, not a signed
+        // employment contract. Manager shifts are handled separately above.
+        let members = self.referral_members().map(str::to_owned).collect::<BTreeSet<_>>();
+        let automatic = self.work_opening.automatic().map(str::to_owned).collect::<BTreeSet<_>>();
+        let mut candidates: Vec<_> = members.iter().chain(&automatic).map(String::as_str)
+            .chain(self.work.dispatched_employees(&self.work_opening))
+            .collect::<BTreeSet<_>>().into_iter().filter(|&person| person != self.player && !officers.contains_key(person)
+            && !self.on_regime_strike(person) && !self.character_action_busy(person)
             && self.eligible_for_civil_work(person) && self.work.booking(person).is_none() && self.population.unit_for_person(person).is_some())
             .map(str::to_owned).collect();
         let mut local_seekers = BTreeMap::<String, Vec<String>>::new();
@@ -391,13 +460,71 @@ impl InitialWorld {
             let Some(place) = self.current_place(person).map(str::to_owned) else { continue };
             if self.clock.current_day() == 0 && self.player_current_place() == Some(place.as_str()) { continue; }
             if let Some(job) = self.work.contract(&self.work_opening, person) {
-                if !self.employer_current(person, job) { self.work.release(person)?; }
+                if !self.employer_current(person, job) {
+                    self.work.release(person)?;
+                    self.release_ended_employment_offices(person);
+                }
             }
-            if !self.work.has_contract(person) { local_seekers.entry(place).or_default().push(person.clone()); }
+            if (members.contains(person) || automatic.contains(person)) && !self.work.has_contract(person) {
+                local_seekers.entry(place).or_default().push(person.clone());
+            }
         }
         for (place, seekers) in local_seekers {
             let office = offices.iter().find(|(_, town)| *town == place).map(|(id, _)| id.as_str());
-            self.fill_local_vacancies(&place, office, seekers)?;
+            self.fill_local_vacancies(&place, office, seekers, &members)?;
+        }
+        // Ordinary applications have gone first. Protect referrals still in
+        // transit and a local player's chance to apply before moving a contract.
+        let mut reserved = BTreeMap::<String, usize>::new();
+        for (person, id, _) in self.work.referrals() {
+            if !self.work.has_contract(person) && person != self.player
+                && self.work_opening.entry_job(id).is_some_and(|job|
+                    self.current_place(person) == Some(job.place.as_str())
+                    && !self.work.ready_to_apply(&self.work_opening, person, job, self.clock.current_day())) {
+                *reserved.entry(id.to_owned()).or_default() += 1;
+            }
+        }
+        for person in &candidates {
+            self.reassign_idle_counter_worker(person, &reserved);
+        }
+        let ordinary = candidates.len();
+        for (person, place) in liaisons {
+            if !self.work.has_contract(&person) && !self.work_opening.entry_jobs_at(&place)
+                .any(|job| self.work.vacancies(job) > 0 && self.can_take_organization_job(&person, job)) {
+                continue;
+            }
+            if self.organizations().any(|o| o.kind == OrganizationKind::Enterprise
+                && matches!(self.effective_organization_role(&o.id, &person),
+                    Some(OrganizationRole::Owner | OrganizationRole::Manager))) {
+                continue;
+            }
+            if let Some(job) = self.work.contract(&self.work_opening, &person) {
+                if !self.employer_current(&person, job) {
+                    self.work.release(&person)?;
+                    self.release_ended_employment_offices(&person);
+                }
+            }
+            if !self.work.has_contract(&person) {
+                // Consult public notices, never issue a personal referral.
+                // Keep places for ordinary applicants awaiting delivery.
+                let job = self.work_opening.entry_jobs_at(&place).filter(|job| {
+                    let seats = self.work.vacancies(job);
+                    seats > 0 && job.wage_per_hour > 0 && self.can_take_organization_job(&person, job)
+                        && seats > candidates[..ordinary].iter().chain(std::iter::once(&self.player))
+                            .filter(|p| !self.work.has_contract(p)
+                            && self.current_place(p) == Some(place.as_str())
+                            && self.work.has_referral(p, &job.id)
+                            && self.can_take_organization_job(p, job)).count()
+                }).max_by_key(|job| (job.wage_per_hour, Reverse(&job.id))).map(|job| job.id.clone());
+                if let Some(job) = job {
+                    self.consult_local_work(&person)?;
+                    if self.work_opening.job(&job).is_some_and(|j|
+                        self.work.ready_to_apply(&self.work_opening, &person, j, self.clock.current_day())) {
+                        self.apply_for_work_as(&person, &job)?;
+                    }
+                }
+            }
+            candidates.push(person);
         }
         for person in candidates {
             let Some(place) = self.current_place(&person) else { continue };
@@ -410,15 +537,66 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn fill_local_vacancies(&mut self, place: &str, office: Option<&str>, mut seekers: Vec<String>) -> io::Result<()> {
+    // Called only for the unbooked civilian applicant list, never officers,
+    // managers or the player. A quiet counter alone does not end employment.
+    fn reassign_idle_counter_worker(&mut self, person: &str, reserved: &BTreeMap<String, usize>) {
+        let Some(old) = self.work.contract(&self.work_opening, person) else { return };
+        if !self.work_opening.regional_employer(&old.employer)
+            || self.work_opening.manager_job(&old.id).is_some() || self.merchant_needs_worker(&old.employer)
+            || !self.person_age_years(person).is_ok_and(|age| age >= 18) { return; }
+        let Some(place) = self.current_place(person) else { return };
+        if self.clock.current_day() == 0 && self.player_current_place() == Some(place) { return; }
+        let day = self.clock.current_day();
+        let minute = self.clock.snapshot().total_minutes;
+        let next = self.work_opening.entry_jobs_at(place).filter(|job| {
+            if job.employer == old.employer || job.wage_per_hour <= 0
+                || !crate::formal_work::shift_fits(job, minute)
+                || self.work.has_referral(person, &job.id)
+                    && !self.work.ready_to_apply(&self.work_opening, person, job, day) { return false; }
+            let player = !self.work.has_contract(&self.player) && self.player_current_place() == Some(place)
+                && self.can_take_organization_job(&self.player, job);
+            self.work.vacancies(job) > reserved.get(&job.id).copied().unwrap_or_default() + usize::from(player)
+                && self.can_take_organization_job(person, job)
+        }).max_by_key(|job| (job.wage_per_hour, Reverse(&job.id)));
+        let Some(job) = next else { return };
+        if self.administrative_opening.district_for_place(place, self.place_coordinates(place))
+            .and_then(|id| self.administration().get(id)).is_some_and(|d| d.contested) { return; }
+        let place = place.to_owned();
+        let id = job.id.clone();
+        if !self.work.ready_to_apply(&self.work_opening, person, job, day) {
+            // Reading all notices must not bypass another introduction's delay.
+            if self.work_opening.entry_jobs_at(&place).any(|j| self.work.has_referral(person, &j.id)
+                && !self.work.ready_to_apply(&self.work_opening, person, j, day)) { return; }
+            self.work.consult_local_notices(&self.work_opening, person, &place);
+        }
+        if self.work.switch_and_book_entry(&self.work_opening, person, &place, &id, self.clock) {
+            self.release_ended_employment_offices(person);
+        }
+    }
+
+    fn fill_local_vacancies(&mut self, place: &str, office: Option<&str>, mut seekers: Vec<String>,
+        members: &BTreeSet<String>) -> io::Result<()> {
         let day = self.clock.current_day();
         while !seekers.is_empty() {
             let mut applications = BTreeMap::<String, Vec<String>>::new();
             for person in std::mem::take(&mut seekers) {
-                if let Some(office) = office {
-                    if let Some((coordinator, job)) = self.referral_for(office, &person) {
-                        self.record_referral(office, &person, coordinator, job);
-                    }
+                if let Some((office, (coordinator, job))) = office.and_then(|id|
+                    self.referral_for(id, &person).map(|offer| (id, offer))) {
+                    self.record_referral(office, &person, coordinator, job);
+                } else if members.contains(&person)
+                    && self.person_age_years(&person).is_ok_and(|age| age >= 18)
+                    && self.work_opening.entry_jobs_at(place).any(|job|
+                        self.work.vacancies(job) > 0 && job.wage_per_hour > 0
+                        && !self.work.has_referral(&person, &job.id)
+                        && !self.work.ready_to_apply(&self.work_opening, &person, job, day)
+                        && self.can_take_organization_job(&person, job))
+                    && !self.work_opening.entry_jobs_at(place).any(|job|
+                        self.work.has_referral(&person, &job.id)
+                        && !self.work.ready_to_apply(&self.work_opening, &person, job, day))
+                {
+                    // A closed or unstaffed office does not close public notices.
+                    // Never use a visit to bypass a referral's delivery delay.
+                    self.consult_local_work(&person)?;
                 }
                 let job = self.work.local_jobs(&self.work_opening, &person, Some(place), day)
                     .filter(|job| self.work.vacancies(job) > 0 && self.can_take_organization_job(&person, job)
@@ -446,6 +624,14 @@ impl InitialWorld {
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
         let expected = self.enterprises.material_requests(&self.enterprise_opening, &self.wages, day);
+        for (id, changes) in &self.activity.coordinators {
+            if !self.organization(id).is_some_and(|o| o.kind == OrganizationKind::MutualAid)
+                || changes.is_empty() || changes.windows(2).any(|pair| pair[0].0 > pair[1].0)
+                || changes.iter().any(|(at, who)| !(0..=minute).contains(at)
+                    || who.as_ref().is_some_and(|p| p != id && !self.identities.contains_key(p))) {
+                return Err(invalid("无效的互助会转介经办记录"));
+            }
+        }
         let mut pending_buyers = BTreeSet::new();
         if !self.enterprises.validate_sales(&self.enterprise_opening, &self.ledger, minute)
             || !self.enterprises.validate_orders(&self.enterprise_opening, &self.ledger, &self.wages, day)
@@ -471,7 +657,7 @@ impl InitialWorld {
             OrganizationAction::CharacterInitiative => event.resources.strip_prefix("character-action:")
                 .and_then(|id| id.parse::<u64>().ok()).and_then(|id| self.character_organization_event(id))
                 .is_some_and(|expected| expected == *event),
-            OrganizationAction::JobReferral => org.is_some_and(|org| self.appointed_coordinator(&org.id) == Some(&event.initiator)
+            OrganizationAction::JobReferral => org.is_some_and(|org| org.kind == OrganizationKind::MutualAid && self.authorized_referral(event)
                 && self.person(&event.target).is_some() && event.target != event.initiator
                 && self.work_opening.entry_job(&event.resources).is_some_and(|job| job.place == org.place)
                 && (self.population.unit_for_person(&event.target).is_none() || self.work.has_referral(&event.target, &event.resources))),
@@ -498,7 +684,56 @@ mod tests {
         let mut world = bootstrap.create("british_isles_1900").unwrap();
         let baker = "firm:opening_paris_bakery";
         let supplier = "firm:opening_paris_workshop";
-        world.advance_migrated_domains(23 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        // Use the first real London cart delivery with a funded shift.
+        // The ordinary queue decides selection and any payment still uses
+        // the employer's own account on the following payroll.
+        let mut sampled = false;
+        while world.clock.current_day() < 23 {
+            let next = (world.clock.current_day() + 1) * MINUTES_PER_DAY;
+            let offer = (!sampled && world.clock.current_day() < 22).then(|| {
+                let shop = world.local_dock_work()?;
+                let post = world.dock_work_offer(&shop)?;
+                post.reason.is_none().then_some((shop, post))
+            }).flatten();
+            if let Some((shop, post)) = offer {
+                assert!(post.hours > 0 && post.wage > 0);
+                let id = format!("dock:{}", world.organization(&shop).unwrap().jobs[0]);
+                world.apply_dock_work(&shop, post.day, post.wage).unwrap();
+                assert!(world.apply_dock_work(&shop, post.day, post.wage).is_err());
+                world.cancel_dock_work(&shop, post.day).unwrap();
+                assert!(world.work.booking(&world.player).is_none());
+                world.apply_dock_work(&shop, post.day, post.wage).unwrap();
+                world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+                world.advance_migrated_domains(next - 60 - world.clock.snapshot().total_minutes, &BTreeMap::new()).unwrap();
+                assert!(world.cancel_dock_work(&shop, post.day).is_err());
+                let selected = world.work.dock.contains_key(&world.player);
+                world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+                world.advance_migrated_domains(60, &BTreeMap::new()).unwrap();
+                assert!(!world.work.dock.contains_key(&world.player));
+                let claim = world.wages.dock_pay(&world.player, &id, post.day);
+                assert_eq!(claim.is_some(), world.work.last_dock.as_ref().unwrap().2);
+                if claim.is_some() {
+                    assert!(selected);
+                    assert_eq!(claim, Some((post.day + 1, 0, post.wage)));
+                }
+                world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+                world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+                let settled = world.wages.dock_pay(&world.player, &id, post.day);
+                assert_eq!(claim.is_some(), settled.is_some());
+                if let Some((due, paid, left)) = settled {
+                    assert_eq!((due, paid + left), (post.day + 1, post.wage));
+                    let key = format!("work:{}:{}:{id}", post.day, world.player);
+                    let from = world.organization(&shop).unwrap().account.as_deref().unwrap();
+                    let to = world.ledger.default_account(&world.player).unwrap().account_id;
+                    assert_eq!(world.ledger.posted_amount(&format!("r1:wage:{key}:0"), from, to, "wage", &key).unwrap_or(0), paid);
+                }
+                eprintln!("dock London shop={shop} day={} hourly={} selected={selected} restored(due,paid,left)={settled:?}", post.day, post.wage);
+                sampled = true;
+            } else {
+                world.advance_migrated_domains(next - world.clock.snapshot().total_minutes, &BTreeMap::new()).unwrap();
+            }
+        }
+        if !sampled { eprintln!("dock London: no eligible opening shift before day 23"); }
         assert_eq!(world.player_current_place(), Some("place:london"));
         assert_eq!(world.activity.pending.len(), 1);
         let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
@@ -572,48 +807,163 @@ mod tests {
         let novice = "person:counter_applicant";
         let offer = world.organization_counter_offer(shop, "coal").unwrap();
         world.order_at_counter(shop, "coal", offer.goods_centimes + offer.service_centimes).unwrap();
-        world.consult_local_work(worker).unwrap();
-        world.apply_for_work_as(worker, &job).unwrap();
+        let office = "organization:opening_london_association";
+        assert_eq!(world.organization_role(world.organization(office).unwrap(), worker), Some(OrganizationRole::Member));
+        let members = world.referral_members().map(str::to_owned).collect();
+        world.fill_local_vacancies(place, None, vec![worker.into()], &members).unwrap();
+        assert_eq!(world.work.contract(&world.work_opening, worker).unwrap().id, job);
+        assert!(!world.work.has_referral(worker, &job));
+        assert_eq!(world.factory_contract_conflict(worker), Some("原门市有待办订单"));
         world.book_work_as(worker).unwrap();
+        assert_eq!(world.factory_contract_conflict(worker), Some("原合同已有排班"));
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
         assert_eq!(world.counter_handover_workers(firm), BTreeSet::from([worker]));
+        assert!(!world.merchant_needs_worker(firm));
+        assert_eq!(world.factory_contract_conflict(worker), None);
+        // Both residents choose to await another counter order. Withdraw any
+        // provisional factory applications before releasing the shop contract.
+        let liaison = world.active_coordinator(office).unwrap().to_owned();
+        assert!(!world.factory_excluded_officers().contains(liaison.as_str()));
+        for person in [worker, liaison.as_str()] {
+            if let Some(b) = world.work.industrial.get(person).cloned() {
+                let previous = std::mem::replace(&mut world.player, person.to_owned());
+                world.cancel_factory_shift(&b.site, b.start).unwrap();
+                world.player = previous;
+            }
+        }
+        world.settle_organization_employment().unwrap();
+        assert_eq!(world.work.contract(&world.work_opening, worker).unwrap().id, job);
+        assert!(world.work.booking(worker).is_none());
         world.work.release(worker).unwrap();
+        world.settle_organization_employment().unwrap();
+        assert!(!world.work.has_contract(&liaison), "no counter order, no vacancy");
         world.materialize_resident(novice, "Applicant".into(), place, 1875, None).unwrap();
         world.consult_local_work(novice).unwrap();
         // Rehiring depends on actual handover history, not continued coal stock.
         let offer = world.organization(shop).unwrap().goods.iter()
             .find_map(|good| world.organization_counter_offer(shop, good)).expect("stocked counter good");
         world.order_at_counter(shop, &offer.good, offer.goods_centimes + offer.service_centimes).unwrap();
-        world.fill_local_vacancies(place, None, vec![novice.into(), worker.into()]).unwrap();
+        assert_eq!(world.organization_role(world.organization(office).unwrap(), worker), Some(OrganizationRole::Member));
+        let members = world.referral_members().map(str::to_owned).collect();
+        world.fill_local_vacancies(place, Some(office), vec![novice.into(), worker.into()], &members).unwrap();
         assert_eq!(world.work.contract(&world.work_opening, worker).unwrap().id, job);
+        assert!(world.work.has_referral(worker, &job));
         assert!(world.work.contract(&world.work_opening, novice).is_none());
+        assert!(world.referral_for(office, &liaison).is_none());
+        assert!(!world.work.has_contract(&liaison));
+
+        // Resigning membership alone leaves the contract and its wages intact.
+        let mut retained = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+        let player = std::mem::replace(&mut retained.player, worker.to_owned());
+        retained.leave_local_association(office).unwrap();
+        retained.player = player;
+        assert!(!retained.referral_members().any(|p| p == worker));
+        for _ in 0..2 { retained.settle_organization_employment().unwrap(); }
+        assert!(retained.work.booking(worker).is_some());
+        retained.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let shifts = retained.completed_firm_work(firm, 2).unwrap();
+        assert_eq!(shifts.len(), 1);
+        assert_eq!((shifts[0].worker, shifts[0].paid_wages), (worker, offer.service_centimes));
+
+        // The returning employee declines the post and leaves the referral
+        // pool. Only now is this counter shift open to the unpaid liaison.
+        let original = std::mem::replace(&mut world.player, worker.to_owned());
+        world.leave_employment().unwrap();
+        world.leave_local_association(office).unwrap();
+        world.player = original;
+        assert!(world.referral_for(office, &liaison).is_none());
+        for _ in 0..2 { world.settle_organization_employment().unwrap(); }
+        assert_eq!(world.work.contract(&world.work_opening, &liaison).unwrap().id, job);
+        assert!(!world.work.has_referral(&liaison, &job));
+        assert!(world.work.booking(&liaison).is_some());
+        assert!(!world.org_can_operate(shop, &liaison));
+        assert!(world.work.booking(&world.player).is_none());
+        world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let shifts = world.completed_firm_work(firm, 2).unwrap();
+        let mut worked = shifts.iter().filter(|s| s.worker == liaison);
+        assert_eq!(worked.next().unwrap().paid_wages, offer.service_centimes);
+        assert!(worked.next().is_none());
+        assert!(world.ledger.personal_receipts(&liaison)
+            .any(|r| r.incoming && r.kind == "wage" && r.amount == offer.service_centimes));
+        bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
     }
 
     #[test]
     fn organization_activity_unpaid_counter_worker_can_leave_after_a_failed_handover() {
         let bootstrap = WorldBootstrap::load().unwrap();
-        let mut world = bootstrap.create("british_isles_1900").unwrap();
+        for open in [false, true] {
+            let mut world = bootstrap.create("british_isles_1900").unwrap();
+            check_failed_handover(&mut world, open);
+        }
+    }
+
+    fn check_failed_handover(world: &mut InitialWorld, open: bool) {
         let shop = "organization:opening_london_merchant";
+        let firm = "firm:opening_london_merchant";
         let office = "organization:opening_london_association";
         let good = world.organization(shop).unwrap().goods[0].clone();
         let offer = world.organization_counter_offer(shop, &good).unwrap();
+        let order = world.next_living_record;
         world.order_at_counter(shop, &good, offer.goods_centimes + offer.service_centimes).unwrap();
         let job = world.request_job_referral(office).unwrap();
         world.apply_for_work(&job).unwrap();
         world.book_work().unwrap();
-        let hours = world.employment().unwrap().0.hours;
+        assert!(world.leave_employment().is_err());
+        let terms = world.employment().unwrap().0;
+        assert_eq!(terms.employer, firm);
+        assert_eq!(terms.wage_delay, 1);
+        let hours = terms.hours;
+        let earned = hours * terms.wage_per_hour;
+        assert_eq!(world.ledger.default_account(firm).unwrap().cash, 0);
+        if !open {
+            // Stop accepting new business without cancelling the booked shift.
+            let owner = world.organization(shop).unwrap().principal().unwrap().to_owned();
+            assert!(world.population.unit_for_person(&owner).is_some());
+            assert!(world.org_can_operate(shop, &owner));
+            let employee = std::mem::replace(&mut world.player, owner);
+            world.set_counter_open(shop, false).unwrap();
+            world.player = employee;
+        }
+        assert_eq!(world.counter_open(shop), open);
+        let account = world.ledger.default_account(firm).unwrap().account_id;
+        assert_eq!(world.bulk_carriers().values().any(|id| id == account), open);
         world.advance_migrated_domains(hours * 60, &BTreeMap::new()).unwrap();
         let plan = world.quote_player_travel("place:paris", ModeSet::ALL).unwrap();
         world.depart_player(plan).unwrap();
-        world.advance_migrated_domains(2 * MINUTES_PER_DAY - hours * 60, &BTreeMap::new()).unwrap();
+        world.advance_migrated_domains(MINUTES_PER_DAY - hours * 60, &BTreeMap::new()).unwrap();
+        assert_eq!(world.wages.oldest_unpaid_day(&world.player, firm), Some(2));
+        assert_eq!(world.balance().unwrap().reserved, 0);
+        assert!(world.ledger.payment_minute(&format!("purchase:personal_life:{order}")).is_none());
+        assert!(world.ledger.payment_minute(&format!("service:counter:{order}")).is_none());
+        let available = world.ledger.default_account(firm).unwrap().available;
+        let receipts: Vec<_> = world.ledger.personal_receipts(firm).filter(|r| r.incoming)
+            .map(|r| (r.id, r.kind, r.amount)).collect();
+        if open {
+            assert!(available >= earned, "available={available}, receipts={receipts:?}");
+            let revenue: i64 = receipts.iter().filter(|(_, kind, _)| matches!(*kind, "service_fee" | "freight"))
+                .map(|(_, _, amount)| *amount).sum();
+            assert!(revenue >= earned, "receipts={receipts:?}");
+        } else {
+            assert_eq!(available, 0, "receipts={receipts:?}");
+        }
+        world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let (terms, booked, _) = world.employment().unwrap();
         assert!(!booked);
         assert!(!world.counter_handover_workers(&terms.employer).contains(world.player.as_str()));
-        assert_eq!(world.wages.oldest_unpaid_day(&world.player, &terms.employer), Some(2));
-        assert!(!world.employer_current(&world.player, terms));
+        let shift = world.completed_firm_work(firm, 1).unwrap().into_iter()
+            .find(|s| s.worker == world.player).unwrap();
+        let paid = if open { earned } else { 0 };
+        assert_eq!((shift.hours, shift.accrued_wages, shift.paid_wages, shift.unpaid_wages),
+            (hours, earned, paid, earned - paid));
+        assert_eq!(world.ledger.posted_amount(&format!("r1:wage:{}:0", shift.work_id),
+            world.ledger.default_account(firm).unwrap().account_id, world.balance().unwrap().account_id,
+            "wage", shift.work_id), open.then_some(earned));
+        assert_eq!(world.wages.oldest_unpaid_day(&world.player, firm), (!open).then_some(2));
+        assert_eq!(world.employer_current(&world.player, terms), open);
         world.leave_employment().unwrap();
         assert!(world.employment().is_none());
+        assert_eq!(world.wages.oldest_unpaid_day(&world.player, firm), (!open).then_some(2));
     }
 }
 

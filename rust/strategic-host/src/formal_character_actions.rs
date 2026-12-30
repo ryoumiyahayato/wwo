@@ -164,6 +164,13 @@ pub struct CharacterActionRecord {
     pub roll_bps: u16,
     pub outcome: ActionOutcome,
     pub reason: String,
+    /// A successful organizing campaign can secure a hearing, not a seat.
+    /// A missing link on an old record preserves its previously settled effect.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub council_motion: Option<u64>,
+    /// Keep the original admission and its costs when a clandestine member resigns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    withdrawn_minute: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     intrigue: Option<intrigue::IntrigueContext>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -318,6 +325,16 @@ impl InitialWorld {
     }
     pub fn civic_leader(&self, organization: &str) -> Option<&str> {
         if self.civic_retired(organization) { return None; }
+        if self.civic_organization(organization).is_some() || self.civic_chapter(organization).is_some() {
+            let id = super::market_party::OrgId::new(organization).ok()?;
+            if self.org_registry.office_registered(&id) {
+                return self.org_registry.office_person(&id).filter(|p| self.population.unit_for_person(p).is_some());
+            }
+        }
+        self.registered_civic_leader(organization)
+    }
+    pub(super) fn registered_civic_leader(&self, organization: &str) -> Option<&str> {
+        if self.civic_retired(organization) { return None; }
         if let Some(chapter) = self.civic_chapter(organization) {
             return self.population.unit_for_person(&chapter.coordinator).map(|_| chapter.coordinator.as_str());
         }
@@ -340,7 +357,8 @@ impl InitialWorld {
     }
     pub fn organization_policy_bps(&self, organization: &str) -> Option<[u16; 5]> {
         let civic = self.civic_organization(organization)?;
-        self.character_actions.policies.get(organization).copied()
+        self.enacted_programme(organization)
+            .or_else(|| self.character_actions.policies.get(organization).copied())
             .or_else(|| catalog().ok()?.query(&civic.polity, &civic.district).map(|p| p.distribution.basis_points()))
     }
     // Ideology priors belong to the opening population; annexation cannot reset them.
@@ -393,8 +411,24 @@ impl InitialWorld {
         let (polity, region) = self.district_identity(district)?;
         catalog()?.query(&polity, &region).map(|p| p.distribution.basis_points()).ok_or_else(|| invalid("district lacks ideology baseline"))
     }
-    fn character_is_member(&self, organization: &str, actor: &str) -> bool {
+    pub(super) fn character_is_member(&self, organization: &str, actor: &str) -> bool {
         self.organization_has_member(organization, actor)
-            || self.character_actions.covert_members.get(organization).is_some_and(|m| m.contains(actor))
+            || self.is_clandestine_member(organization, actor)
+    }
+    pub(super) fn is_clandestine_member(&self, organization: &str, actor: &str) -> bool {
+        self.character_actions.covert_members.get(organization).is_some_and(|m| m.contains(actor))
+    }
+    pub(super) fn withdraw_clandestine_membership(&mut self, organization: &str, actor: &str) -> io::Result<bool> {
+        if !self.is_clandestine_member(organization, actor) { return Ok(false); }
+        let b = &mut self.character_actions;
+        let admission = b.records.values_mut().rev().find(|r| r.actor == actor && r.withdrawn_minute.is_none()
+            && r.outcome == ActionOutcome::Succeeded && matches!(&r.order,
+                CharacterAction::Join { organization: org, covert: true } if org == organization))
+            .ok_or_else(|| invalid("缺少秘密入会记录。"))?;
+        admission.withdrawn_minute = Some(self.clock.snapshot().total_minutes);
+        let members = b.covert_members.get_mut(organization).unwrap();
+        members.remove(actor);
+        if members.is_empty() { b.covert_members.remove(organization); }
+        Ok(true)
     }
 }

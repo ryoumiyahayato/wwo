@@ -56,7 +56,7 @@ fn government_command(w: &InitialWorld, id: &str) -> bool {
     w.armies().get(id).is_some_and(|unit| {
         w.player_commands_government(&unit.government)
             && w.military_organization(&unit.organization)
-                .and_then(|o| o.parent())
+                .and_then(|o| o.commanded_by())
                 .is_some_and(|p| p.as_str() == unit.government)
     })
 }
@@ -296,7 +296,7 @@ fn command(list: &mut List, state: &State, w: &InitialWorld, id: &str) {
             list,
             state,
             "公开起义",
-            "公开度提高到 100%，军团将显示在参谋图上。",
+            "军团将公开行动，并显示在参谋图上。章程公开度和查账权限保持不变。",
             request(Order::Announce),
             true,
         );

@@ -67,8 +67,7 @@ fn failed_operator_custody_stops_acquired_plants_and_keeps_their_sales_in_its_es
     assert_eq!(world.enterprises.industry_daily_batches[ASSET_FIRM], 2);
     assert_eq!(world.enterprises.industry_staffed_positions[ASSET_FIRM], 2_400);
 
-    world.register_commercial_bank(BANK, BankPolicy::default()).unwrap();
-    world.subscribe_bank_capital("operator_chain_capital", BANK, INVESTOR, 20_000).unwrap();
+    credit_tests::subscribe_opening_bank(&mut world, "operator_chain_capital", BANK, INVESTOR, 20_000);
     world.request_enterprise_loan(short_loan("asset_loan", ASSET)).unwrap();
     // Both loans are contracted before the later banking panic freezes new risk.
     // B repays three daily instalments of 10 before its acquisition and default.

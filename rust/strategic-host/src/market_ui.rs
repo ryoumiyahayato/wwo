@@ -253,10 +253,13 @@ impl Display<'_> {
         let first=self.hud.market_offset;
         let order_rows=((floor-top)/64.) as usize;
         // Freight starts six pixels below the tabs. Reserve the taller receipt
-        // footer when present and fit only complete three-line records.
+        // footer when present and fit only complete records.
         let shipment_top=y+134.;
         let shipment_height=y+h-shipment_top-if v.result.starts_with("现场交付") {46.} else {40.};
-        let shipment_rows=(shipment_height/60.) as usize;
+        let shipment_pitch=if v.content=="transport" && v.logistics.iter().any(|r|r.details.lines().nth(2).is_some()) {
+            96.
+        } else {60.};
+        let shipment_rows=(shipment_height/shipment_pitch) as usize;
         let footer=if !v.result.is_empty(){names::text(&v.result, self.skin.english())}
             else if self.hud.market_search.is_some(){self.skin.choose("仅列可见交易地点 · 卖为市场卖价，收为市场收购价","Visible sites only · ask and funded bid").into()}
             else if self.hud.market_chooser==Some("countries"){self.skin.choose("选国后切换至该国国内市场 · 仅显示已送达的报价","Select a country to open its domestic book of received quotes").into()}
@@ -431,13 +434,14 @@ impl Display<'_> {
                 let goods=goods.clamp(width*0.19,width*0.32);
                 let route_width=width-goods-8.;
                 let split=(route_width-24.)*(source/(source+target)).clamp(0.32,0.68);
-                let pitch=(shipment_height/shipment_rows.max(1) as f32).floor().clamp(60.,66.);
+                let pitch=(shipment_height/shipment_rows.max(1) as f32).floor().clamp(shipment_pitch,shipment_pitch+6.);
                 let shown=rows.len();
                 let mut previous=None;
                 for (i,row) in rows.enumerate(){
                     let start=shipment_top+i as f32*pitch;
-                    let yy=start+((pitch-60.)*0.5).floor();
                     let (name,details)=row.display(en);
+                    let height=if details.lines().nth(2).is_some() {96.} else {60.};
+                    let yy=start+((pitch-height)*0.5).floor();
                     let (route,good)=name.rsplit_once(" · ").unwrap_or((name,""));
                     let mut lines=details.lines();
                     let status=lines.next().unwrap_or_default();
@@ -486,6 +490,13 @@ impl Display<'_> {
                     self.ledger_text(t,&value,[x,yy+38.,width*0.38],theme.muted,false);
                     self.ledger_text(t,&slots,[x+width*0.39,yy+38.,width*0.15],theme.muted,false);
                     self.ledger_text(t,&fare,[x+width*0.55,yy+38.,width*0.45],theme.muted,true);
+                    for (line,extra) in lines.take(2).enumerate() {
+                        for (column,field) in extra.split(" · ").take(3).enumerate() {
+                            let cell=width/3.;
+                            self.ledger_text(t,field,[x+column as f32*cell,yy+56.+line as f32*18.,cell-4.],
+                                if line==0 && column==0 {theme.gold} else {theme.muted},column==2);
+                        }
+                    }
                 }
                 if shown>0 && total>shown {
                     let track=pitch*shipment_rows as f32-2.;

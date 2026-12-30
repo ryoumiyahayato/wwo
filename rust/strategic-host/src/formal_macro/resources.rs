@@ -362,6 +362,8 @@ pub(crate) struct Catchment {
 pub(crate) type CatchmentSlots = Arc<Catchment>;
 
 impl Catchment {
+    pub(crate) fn short_leg_station(&self)->Option<&str>{self.station.as_deref()}
+
     pub(crate) fn locate_hub(&mut self, point:Option<[f64;2]>, station:Option<&str>, can_collect:impl Fn([f64;2],[f64;2])->bool) {
         self.collection=Some(self.districts.iter().filter_map(|s|point.filter(|hub|can_collect(s.point,*hub)).map(|hub|
             (s.id,super::short_legs::Leg::from_site(s.id,s.point,hub)))).collect());
@@ -631,7 +633,7 @@ impl ResourceDay {
     pub(super) fn short_leg(&self,id:AdminId)->Option<super::short_legs::Leg> {
         self.slots.collection.as_ref()?.get(&id).copied()
     }
-    pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.station.as_deref()}
+    pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.short_leg_station()}
     /// Paid mature stands increase only the daily physical ceiling on suitable
     /// land. The regular harvest still competes for labor, buyers and carriage.
     pub(crate) fn open_rubber_tract(&mut self, id: AdminId, good: usize, added_milli: u64) {
@@ -881,6 +883,26 @@ impl ResourceDay {
         let (output, hours, _) = self.extract_mine_shift(
             good, requested, hours_per_unit, district, budget, pumped, invoiced);
         (output, hours)
+    }
+
+    // A named worker replaces time on this exact draw. Neither the deposit
+    // nor the land, lift supplies or total measured work can be reclaimed.
+    pub(crate) fn extract_staffed_shift(&mut self, good: usize, requested: f64,
+        rate: f64, district: AdminId, budget: f64, pumped: bool, named_hours: f64,
+    ) -> (f64, f64) {
+        if named_hours <= 0. {
+            return self.extract_shift(good, requested, rate, Some(district), budget, pumped);
+        }
+        let slot = self.slots.districts.iter().position(|s| s.id == district);
+        let before = slot.map(|i| self.district_hours[i].unwrap_or(self.unlocated_hours));
+        let (taken, worked) = self.extract_shift(good, requested, rate, Some(district), budget, pumped);
+        if let (Some(i), Some(before)) = (slot, before) {
+            if taken > 0. && !self.last_draw.is_empty() && self.last_draw.iter().all(|(id, _)| *id == district) {
+                let remaining = self.district_hours[i].as_mut().unwrap_or(&mut self.unlocated_hours);
+                *remaining += named_hours.min(worked).min((before - *remaining).max(0.));
+            }
+        }
+        (taken, worked)
     }
 
     pub(crate) fn extract_equipped(
@@ -1155,6 +1177,158 @@ mod tests {
         assert_eq!(go(&mut b,4,1.,0,100),(0,1./mass));
         assert_eq!(go(&mut b,5,3.,0,100),(0,3./mass));
         assert_eq!(b.paid_centimes,ledger_total);
+    }
+
+    #[test]
+    fn short_legs_named_unloading_replaces_only_complete_hours_once() {
+        use super::super::short_legs::Leg;
+        let (mut economy,mut rows)=wheat_market(100.,0.);
+        let id=AdminId::from_pixel(1).unwrap();
+        let mut sites=Catchment::from(vec![district(1,1.,&[(0,100.)])]);
+        sites.collection=Some(BTreeMap::from([(id,Leg{effort_km:3.})]));
+        sites.station=Some("station".into());
+        let sites=Arc::new(sites);
+        let mut ledger=Ledger::initialize_people([("person:buyer",1000)]).unwrap();
+        let account="account:short_leg_fixture_carrier";
+        ledger.open_firm("firm:short_leg_fixture_carrier",account,0).unwrap();
+        let payer=economy.markets["german_empire"].id.clone();
+        ledger.buy_from_market("person:buyer",&payer,"opening-stock",1000,0).unwrap();
+        let mass=f64::from(economy.inputs.commodities[economy.inputs.indexes["coal"]].unit_mass_kg)/1000.;
+        economy.local.get_mut("local").unwrap().short_legs.add(id,"coal",10./mass);
+        let carriers=BTreeMap::from([("station".to_owned(),account.to_owned())]);
+        let offered=BTreeMap::from([("local".to_owned(),(account.to_owned(),8,1))]);
+        let input=rows.get_mut("local").unwrap();
+        input.resources=ResourceDay::new(1,&sites,1000,1.,&BTreeMap::new(),|_|true);
+        assert_eq!(economy.unloading_hours("local",1),0);
+        assert!(economy.collect_short_legs_with_workers(1440,&mut rows,&mut ledger,&carriers,&offered).unwrap().is_empty());
+        let fee=economy.local["local"].short_legs.paid_centimes;
+        assert!(fee>0);
+        assert_eq!(economy.unloading_hours("local",2),2);
+        assert_eq!(economy.funded_unloading("local",2,account,&ledger),(2,fee));
+        let mut legacy=serde_json::to_value(&economy.local["local"].short_legs).unwrap();
+        legacy.as_object_mut().unwrap().remove("manifest");
+        legacy.as_object_mut().unwrap().remove("traced");
+        let original=std::mem::replace(&mut economy.local.get_mut("local").unwrap().short_legs,
+            serde_json::from_value(legacy).unwrap());
+        assert!(economy.legacy_unloading("local"));
+        assert_eq!(economy.unloading_hours("local",2),2);
+        assert_eq!(economy.funded_unloading("local",2,account,&ledger),(0,0));
+        economy.local.get_mut("local").unwrap().short_legs=original;
+        rows.get_mut("local").unwrap().hours=1.5;
+        let done=economy.collect_short_legs_with_workers(2880,&mut rows,&mut ledger,&carriers,&offered).unwrap();
+        assert_eq!(done["local"],1);
+        assert_eq!(rows["local"].hours,1.);
+        assert!((economy.local["local"].goods["coal"].inventory*mass-6.).abs()<1e-9);
+        assert_eq!(economy.unloading_hours("local",2),0);
+        assert_eq!(economy.funded_unloading("local",3,account,&ledger),(1,fee-fee*6/10));
+        assert!(economy.collect_short_legs_with_workers(2880,&mut rows,&mut ledger,&carriers,&offered).unwrap().is_empty());
+        assert_eq!(rows["local"].hours,1.);
+        assert!(economy.collect_short_legs_with_workers(4320,&mut rows,&mut ledger,&BTreeMap::new(),&offered).unwrap().is_empty());
+        assert!(rows["local"].hours<1e-9);
+        assert!((economy.local["local"].goods["coal"].inventory*mass-10.).abs()<1e-9);
+        assert_eq!(ledger.market_cash(&payer),1000-fee);
+        assert_eq!(ledger.cash_conservation(),(1000,1000));
+    }
+
+    #[test]
+    fn short_legs_spoilage_and_partial_shift_cannot_pledge_the_original_fee() {
+        use super::super::short_legs::Leg;
+        let (mut economy,mut rows)=wheat_market(100.,0.);
+        let id=AdminId::from_pixel(1).unwrap();
+        let mut sites=Catchment::from(vec![district(1,1.,&[(0,100.)])]);
+        sites.collection=Some(BTreeMap::from([(id,Leg{effort_km:3.})]));
+        sites.station=Some("station".into());
+        rows.get_mut("local").unwrap().resources=ResourceDay::new(1,&Arc::new(sites),1000,1.,&BTreeMap::new(),|_|true);
+        let mut ledger=Ledger::initialize_people([("person:buyer",1000)]).unwrap();
+        let account="account:short_leg_fixture_carrier";
+        ledger.open_firm("firm:short_leg_fixture_carrier",account,0).unwrap();
+        let market=economy.markets["german_empire"].id.clone();
+        ledger.buy_from_market("person:buyer",&market,"opening-stock",1000,0).unwrap();
+        let mass=f64::from(economy.inputs.commodities[economy.inputs.indexes["wheat"]].unit_mass_kg)/1000.;
+        economy.local.get_mut("local").unwrap().short_legs.add(id,"wheat",8./mass);
+        let carriers=BTreeMap::from([("station".to_owned(),account.to_owned())]);
+        economy.collect_short_legs(1440,&mut rows,&mut ledger,&carriers).unwrap();
+        assert_eq!(economy.funded_unloading("local",2,account,&ledger),(2,19));
+        let lost=economy.local.get_mut("local").unwrap().short_legs.apply_storage_loss();
+        assert!((lost["wheat"]*mass-0.004).abs()<1e-10);
+        assert_eq!(economy.funded_unloading("local",2,account,&ledger),(1,18));
+        // Only four tonnes fit the actual crew. Their nine cents cannot
+        // cover the ten-cent hour even though the original offer could.
+        rows.get_mut("local").unwrap().hours=1.;
+        let named=BTreeMap::from([("local".to_owned(),(account.to_owned(),1,10))]);
+        assert!(economy.collect_short_legs_with_workers(2880,&mut rows,&mut ledger,&carriers,&named).unwrap().is_empty());
+        assert_eq!(rows["local"].hours,0.);
+        assert_eq!(economy.funded_unloading("local",3,account,&ledger),(0,9));
+        assert_eq!(ledger.market_cash(&market),981);
+        assert_eq!(ledger.cash_conservation(),(1000,1000));
+    }
+
+    #[test]
+    fn short_legs_multiday_receipts_follow_actual_carriers_and_close_after_unloading() {
+        use super::super::short_legs::{Book,Leg};
+        use crate::formal_ledger::{Retention,WINDOW};
+        let (mut economy,mut rows)=wheat_market(100.,0.);
+        let id=AdminId::from_pixel(1).unwrap();
+        let mut ledger=Ledger::initialize_people([("person:buyer",1000)]).unwrap();
+        let first="account:long_haul";
+        let second="account:nearby_haul";
+        ledger.open_firm("firm:long_haul",first,0).unwrap();
+        ledger.open_firm("firm:nearby_haul",second,0).unwrap();
+        let market=economy.markets["german_empire"].id.clone();
+        ledger.buy_from_market("person:buyer",&market,"opening-stock",1000,0).unwrap();
+        let mass=f64::from(economy.inputs.commodities[economy.inputs.indexes["coal"]].unit_mass_kg)/1000.;
+        let carriers=|account:&str| BTreeMap::from([("station".to_owned(),account.to_owned())]);
+        // Both bills reach the same coal shelf on day ten. Yesterday's carrier
+        // brought only two tonnes, even though there are ten to unload.
+        for (day,km,tonnes,account) in [(1,193.,8.,first),(9,3.,2.,second)] {
+            let mut sites=Catchment::from(vec![district(1,1.,&[(0,100.)])]);
+            sites.collection=Some(BTreeMap::from([(id,Leg{effort_km:km})]));
+            sites.station=Some("station".into());
+            rows.get_mut("local").unwrap().resources=ResourceDay::new(day,&Arc::new(sites),10_000,1.,&BTreeMap::new(),|_|true);
+            economy.local.get_mut("local").unwrap().short_legs.add(id,"coal",tonnes/mass);
+            economy.collect_short_legs(day*1440,&mut rows,&mut ledger,&carriers(account)).unwrap();
+        }
+        let ticket="local_carriage:1440:local";
+        let fee=ledger.payment(ticket).unwrap().amount;
+        let other=ledger.payment("local_carriage:12960:local").unwrap().amount;
+        let mut live=Retention::default();
+        economy.retain_cart_receipts(9*1440-WINDOW,&mut live);
+        assert!(live.ids.contains(ticket));
+        ledger.close_history(9*1440,live).unwrap();
+        let saved=serde_json::to_value(&economy.local["local"].short_legs).unwrap();
+        let valid=|book:&Book|book.valid_receipts(&economy.inputs,&ledger,&market,"local",9*1440);
+        let book:Book=serde_json::from_value(saved.clone()).unwrap();
+        assert!(valid(&book));
+        let mut overstated=saved.clone();
+        overstated["manifest"]["shares"]["10"]["coal"][0]["fee"]=(fee+1).into();
+        assert!(!valid(&serde_json::from_value(overstated).unwrap()));
+        let mut damaged=saved;
+        damaged["manifest"]["bills"]["1440"]["account"]=second.into();
+        assert!(!valid(&serde_json::from_value(damaged).unwrap()));
+        economy.local.get_mut("local").unwrap().short_legs=book;
+        assert_eq!(economy.funded_unloading("local",9,first,&ledger),(0,0));
+        assert_eq!(economy.funded_unloading("local",10,first,&ledger),(2,fee));
+        assert_eq!(economy.funded_unloading("local",10,second,&ledger),(0,other));
+        let named=|account:&str|BTreeMap::from([("local".to_owned(),(account.to_owned(),2,1))]);
+        rows.get_mut("local").unwrap().hours=1.25;
+        let done=economy.collect_short_legs_with_workers(10*1440,&mut rows,&mut ledger,
+            &carriers(first),&named(first)).unwrap();
+        assert_eq!(done["local"],1);
+        assert_eq!(rows["local"].hours,1.);
+        assert_eq!(economy.funded_unloading("local",11,first,&ledger),(1,fee-fee/2));
+        assert_eq!(economy.funded_unloading("local",11,second,&ledger),(0,other-other/2));
+        rows.get_mut("local").unwrap().hours=1.25;
+        assert!(economy.collect_short_legs_with_workers(11*1440,&mut rows,&mut ledger,
+            &carriers(second),&named(second)).unwrap().is_empty());
+        assert_eq!(rows["local"].hours,0.);
+        assert!((economy.local["local"].goods["coal"].inventory*mass-10.).abs()<1e-9);
+        let mut live=Retention::default();
+        economy.retain_cart_receipts(19*1440-WINDOW,&mut live);
+        assert!(live.ids.is_empty());
+        ledger.close_history(19*1440,live).unwrap();
+        assert!(ledger.payment(ticket).is_none());
+        assert_eq!(ledger.market_cash(&market),1000-fee-other);
+        assert_eq!(ledger.cash_conservation(),(1000,1000));
     }
 
     #[test]

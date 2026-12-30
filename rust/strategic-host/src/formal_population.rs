@@ -303,6 +303,11 @@ impl Population {
         self.opening.as_ref()?.unit_at(place)
     }
 
+    pub(crate) fn joint_register(&self, pool: &str) -> Option<&[String]> {
+        let members = &self.opening.as_ref()?.partitions.get(pool)?.member_region_ids;
+        (members.len() > 1).then_some(members)
+    }
+
     pub(crate) fn administrative_parent(&self, district: &str) -> io::Result<Option<&str>> {
         let Some(opening) = &self.opening else { return Ok(None); };
         let mut next = district;

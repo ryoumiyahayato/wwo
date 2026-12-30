@@ -160,10 +160,17 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_subversion(&self, actor: &str, id: &str, government: &str, funds: i64) -> io::Result<()> {
-        if !self.diplomatic_actor(government) || !self.serves_government(government, actor) {
-            return Err(invalid("策反须由有权接收部队的在任政府人员发起"));
+        if !self.government_signatory(government, actor) {
+            return Err(invalid("策反须由有权接收部队的政府首长或代理人发起"));
         }
-        let army = self.armies().get(id).ok_or_else(|| invalid("目标军团不存在"))?;
+        let army = self.armies().get(id).filter(|a| self.military_counter_public(a))
+            .ok_or_else(|| invalid("目标军团不存在"))?;
+        // An army may retain its former government for service history after
+        // it leaves. A nominally affiliated mutinous garrison is still eligible.
+        if !self.military_organization(&army.organization).and_then(|unit| unit.parent())
+            .is_some_and(|parent| parent.as_str() == army.government) {
+            return Err(invalid("目标军团已脱离原政府建制"));
+        }
         let district = self.character_location(actor).and_then(|location| location.admin_id)
             .ok_or_else(|| invalid("策反须身处目标驻军政区"))?;
         if army.strength == 0 || self.deployed_district(army) != Some(district)
@@ -232,6 +239,7 @@ impl InitialWorld {
                 // army ID. No residents, soldiers, supplies or treasury cash are minted.
                 self.change_military_parent(&prepared.organization, &military_parent)?;
                 self.armies.units.insert(army.clone(), prepared);
+                self.release_departed_garrison_leases(from);
                 self.armies.pending.retain(|id| id != army);
                 self.administrative_market_book = None;
                 if let Some(IntrigueContext::Garrison { completed_office_history, .. }) =
@@ -249,7 +257,7 @@ impl InitialWorld {
         if dossier.government != order.counterparty || !self.character_leverage_available(actor, id) {
             return Err(invalid("资料归属、交涉对象或有效期不符，或相关危机已经消退"));
         }
-        if !self.serves_government(&order.issuer, actor) { return Err(invalid("当前人物没有提案政府的外交权限")); }
+        if !self.government_signatory(&order.issuer, actor) { return Err(invalid("当前人物没有提案政府的外交权限")); }
         let mut assessment = self.assess_proposal(order)?;
         let chip = assessment.chips.iter_mut().find(|chip| chip.kind == ChipKind::LeverageThreat)
             .ok_or_else(|| invalid("当前提案没有施压筹码"))?;
@@ -385,7 +393,7 @@ impl InitialWorld {
             }
         }
         if dossiers.len() != self.character_actions.leverage.len() || loyalties.iter().any(|(id, (owner, _))|
-            self.armies().get(*id).is_none_or(|army| army.government != *owner)) {
+            !self.military_lineage_matches(id, owner)) {
             return Err(invalid("个人资料或军团效忠与已结算行动不符"));
         }
         Ok(())

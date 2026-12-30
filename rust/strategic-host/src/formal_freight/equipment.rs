@@ -11,11 +11,292 @@ pub(super) struct OwnedEquipment {
     pub(super) destination_stock: String,
     pub(super) hold: String,
     pub(super) duties: Vec<(String, i64)>,
+    // Requested ceiling, current excess and quote day. A quote has no
+    // spending authority until the registered allocation serial is active.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) supplement:Option<(i64,i64,i64)>,
+    // Reservation -> (authority serial, voted ceiling, actual increment).
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub(super) added_fares:BTreeMap<u64,(u64,i64,i64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) installed_minute: Option<i64>,
 }
 
 impl InitialWorld {
+    // Only after a vote cleared every pending authority. A stale, unsigned
+    // estimate is not a debt or an actual fare paid against an earlier leg.
+    pub(in crate::formal_bootstrap) fn retire_expired_kit_quotes(&mut self, stops:&[(u64,u64)]) {
+        let day = self.clock.current_day();
+        for &(id,_) in stops {
+            if let Some(e)=self.freight.lots.get_mut(&id).and_then(|l|l.equipment.as_mut()) {
+                if e.supplement.is_some_and(|(_,_,d)|d<day-1) {e.supplement=None;}
+            }
+        }
+    }
+
+    // Missing network nodes and a failed capacity quote are not embargoes.
+    pub(in crate::formal_bootstrap) fn kit_embargo(&self, lot: &FreightLot, policy: &TradePolicy) -> Option<bool> {
+        let FreightState::Interrupted { place } = &lot.state else { return None };
+        let net = self.transport.network();
+        let origin = net.routing_node(&lot.origin)?;
+        let stop = net.routing_node(place)?;
+        let dest = net.routing_node(&lot.dispatches.first()?.to)?;
+        Some([origin, stop].into_iter().any(|from|
+            policy.modes_for_good(from, dest, None, &lot.good).is_none()))
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_routes_available(&mut self, stops: &[(u64,u64)]) -> bool {
+        let policy = self.trade_policy();
+        for &(id,ticket) in stops {
+            let Some(lot) = self.freight.lots.get(&id) else { return false };
+            if lot.kit_stop_ticket() != Some(ticket) { return false; }
+            let FreightState::Interrupted { place } = &lot.state else { return false };
+            let (place,to) = (place.clone(),lot.dispatches[0].to.clone());
+            let Ok(units) = self.macro_economy.freight_mass(&lot.good)
+                .and_then(|mass| mass.slots_milli(lot.quantity_milli)) else {return false};
+            if !self.quote_remaining_freight(id,&place,&to,&policy,units)
+                .is_ok_and(|plan| plan.canal_dues_allowed(&self.ledger,true)) { return false; }
+        }
+        !stops.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn kit_test_route_blocked_or_unfunded(&mut self,id:u64) -> bool {
+        let lot=&self.freight.lots[&id];
+        let FreightState::Interrupted{place}=&lot.state else {return false};
+        let (place,to)=(place.clone(),lot.dispatches[0].to.clone());
+        let available=self.ledger.default_account(lot.owner()).unwrap().available;
+        let units=self.macro_economy.freight_mass(&lot.good).unwrap().slots_milli(lot.quantity_milli).unwrap();
+        let policy=self.trade_policy();
+        match self.quote_remaining_freight(id,&place,&to,&policy,units) {
+            Ok(plan)=>plan.fare_centimes()>available || !plan.canal_dues_allowed(&self.ledger,true),
+            Err(_)=>true,
+        }
+    }
+    // Quoting a market catchment does not authorize its physical terminal.
+    // After dispatch the restriction check uses these actual waybill nodes.
+    pub(in crate::formal_bootstrap) fn equipment_trade_modes(&self, from:&str, to:&str,
+        good:&str, policy:&TradePolicy) -> Option<ModeSet> {
+        let market=policy.modes_for_good(from,to,None,good)?;
+        let network=self.transport.network();
+        let start=network.routing_node(self.transport.freight_terminal(from)?)?;
+        let end=network.routing_node(self.transport.freight_terminal(to)?)?;
+        Some(market.intersection(policy.modes_for_good(start,end,None,good)?))
+    }
+
+    fn equipment_stop_reason(&self, lot:&FreightLot, place:&str, to:&str, policy:&TradePolicy)->String {
+        let network=self.transport.network();
+        let Some(target)=network.routing_node(to) else {return "原收货站未接入运输网".into()};
+        for (label,source) in [("原货源",lot.origin.as_str()),("停靠站",place)] {
+            let Some(node)=network.routing_node(source) else {return format!("{label}未接入运输网")};
+            if policy.modes_for_good(node,target,None,&lot.good).is_some() {continue;}
+            let from=network.node_label(node).unwrap_or(node);
+            let to=network.node_label(target).unwrap_or(target);
+            if policy.access(node,target).embargo {
+                return format!("{label}{from}至{to}禁运，解禁后重询");
+            }
+            let good=self.macro_economy.commodity_info(&lot.good).map_or(lot.good.as_str(),|v|v.0);
+            return format!("{label}{from}至{to}禁止运送{good}，解禁后重询");
+        }
+        "待重询运价与运力".into()
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_restriction(&self, lot:&FreightLot,
+        policy:&TradePolicy)->Option<String> {
+        let FreightState::Interrupted{place}=&lot.state else {return None};
+        let to=&lot.dispatches.first()?.to;
+        self.freight_trade_modes(lot,place,to,policy).is_none()
+            .then(||self.equipment_stop_reason(lot,place,to,policy))
+    }
+
+    // The contract identifies the installation site. Only the operating
+    // company that bought this cargo can commit its settlement account.
+    pub(super) fn equipment_buyer<'a>(&'a self, site: &'a str, owner: &str) -> Option<&'a str> {
+        let credit = self.private_credit();
+        let operator = credit.active_operator(site)?;
+        let org = self.organization(operator)?;
+        if org.firm.as_deref() != Some(owner) || !self.organization_operating(operator) {
+            return None;
+        }
+        let account = self.ledger.default_account(owner)?;
+        let settlement = credit.sites.get(site).map(|s| s.settlement_account.as_str())
+            .or(org.account.as_deref())?;
+        (account.account_id == settlement).then_some(operator)
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_operator<'a>(&'a self, lot: &'a FreightLot) -> Option<&'a str> {
+        let e = lot.equipment.as_ref()?;
+        if e.installed_minute.is_some() { return None; }
+        let operator = self.equipment_buyer(&e.organization, &lot.owner)?;
+        let receipt = format!("purchase:{}", lot.purchase_reference());
+        (self.ledger.payment_party(&receipt, true)? == lot.owner).then_some(operator)
+    }
+
+    pub(in crate::formal_bootstrap) fn operated_offer(&self, lot: &FreightLot, org: &str) -> Option<(String,i64,i64,i64)> {
+        let e = lot.equipment.as_ref()?;
+        e.supplement?;
+        if self.equipment_operator(lot)? != org { return None; }
+        lot.equipment_offer(&e.organization)
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_request_exists(&self,org:&str,key:&str)->bool {
+        key.strip_prefix("reship:").and_then(|s|s.split_once(':'))
+            .and_then(|(n,_)|n.parse::<u64>().ok()).and_then(|n|self.freight.lots.get(&n))
+            .and_then(|lot|self.operated_offer(lot,org)).is_some_and(|(name,_,_,_)|name==key)
+    }
+
+    pub(in crate::formal_bootstrap) fn fresh_equipment_request(&self,org:&str,key:&str)->bool {
+        key.strip_prefix("reship:").and_then(|s|s.split_once(':'))
+            .and_then(|(n,_)|n.parse::<u64>().ok()).and_then(|n|self.freight.lots.get(&n))
+            .and_then(|lot|self.operated_offer(lot,org)).is_some_and(|(name,cap,n,day)|
+                name==key && n>0 && n<=cap && day+1>=self.clock.current_day())
+    }
+
+    pub(in crate::formal_bootstrap) fn validate_equipment_supplements(&self)->io::Result<()> {
+        let bad=||invalid("设备续运授权与货批运费不符");
+        for lot in self.freight.lots.values() {
+            let Some(e)=&lot.equipment else {continue;};
+            if e.supplement.is_some_and(|(cap,extra,day)| !(1..=MAX_AMOUNT).contains(&cap)
+                || !(0..=MAX_AMOUNT).contains(&extra) || !(0..=self.clock.current_day()).contains(&day)
+                || lot.equipment_offer(&e.organization).is_none()) {return Err(bad());}
+            for (&reservation,&(serial,cap,_)) in &e.added_fares {
+                let previous=lot.dispatches.windows(2).find(|w|w[1].reservation_id==reservation)
+                    .map(|w|w[0].reservation_id).ok_or_else(bad)?;
+                let key=format!("reship:{}:{previous}:{cap}",lot.id);
+                // Later changes of operator cannot rewrite completed authority.
+                let buyer = self.funded_site_base(&lot.owner).ok_or_else(bad)?.organization();
+                if self.allocation_phase(&buyer,&key,serial)!=
+                    Some(crate::formal_bootstrap::allocation::AllocationPhase::Completed) {return Err(bad());}
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn quote_remaining_freight(&mut self, id: u64, place: &str, to: &str,
+        policy: &TradePolicy, units: u32) -> io::Result<Plan> {
+        let lot = &self.freight.lots[&id];
+        let modes = self.freight_trade_modes(lot, place, to, policy)
+            .ok_or_else(|| invalid(self.equipment_stop_reason(lot,place,to,policy)))?;
+        let plan = self.transport.quote_service_from_origin(place, to, &lot.origin, modes, units,
+            self.clock.snapshot().total_minutes, Traffic::PlayerFreight)?;
+        if self.marine_manifest(&plan, &lot.good, lot.quantity_milli)?.is_some() {
+            return Ok(plan);
+        }
+        self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX)
+    }
+
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn equipment_wait_quotes(&mut self) -> BTreeMap<u64, String> {
+        let mut details = BTreeMap::new();
+        let policy = self.trade_policy();
+        let ids: Vec<_> = self.freight.lots.iter().filter_map(|(&id, lot)|
+            (lot.pending_equipment_site().is_some() && matches!(lot.state,
+                FreightState::InTransit { .. } | FreightState::Interrupted { .. })).then_some(id)).collect();
+        for id in ids {
+            let lot = &self.freight.lots[&id];
+            let tickets = lot.dispatches.iter().map(|leg| (leg.reservation_id, leg.refund_centimes)).collect::<Vec<_>>();
+            let mut status = format!(" ticket/refund {tickets:?} paid {}", lot.freight_centimes);
+            if let FreightState::InTransit { reservation_id, .. } = lot.state {
+                let eta = self.transport.plan(reservation_id).map(|p| p.arrival_minute());
+                status.push_str(&format!(" ETA minute {eta:?}"));
+            } else if let FreightState::Interrupted { place } = &lot.state {
+                let cash = self.ledger.default_account(&lot.owner).map(|a| a.available);
+                let room = lot.freight_room();
+                let authority = self.equipment_operator(lot).and_then(|org| {
+                    let (key, cap, extra, day) = self.operated_offer(lot, org)?;
+                    let book = &self.org_registry.allocation;
+                    let serial = self.allocation_serial(org, &key).filter(|_| book.pending(org, &key));
+                    let expiry = serial.and_then(|s| self.equipment_fare_authority(&OrgId::new(org).ok()?, &key, s));
+                    Some((cap, extra, day, book.stopped(org, &key), serial, expiry))
+                });
+                let place = place.clone();
+                let to = lot.dispatches[0].to.clone();
+                status.push_str(&format!(" owner {} operator {:?} origin {} stop {} destination {}",
+                    lot.owner,self.equipment_operator(lot),lot.origin,place,to));
+                let network=self.transport.network();
+                let owners=|key:&str| network.routing_node(key).and_then(|node|policy.owners.get(node));
+                status.push_str(&format!(" controllers origin/stop/destination {:?}/{:?}/{:?}",
+                    owners(&lot.origin),owners(&place),owners(&to)));
+                let slots = self.macro_economy.freight_mass(&lot.good).and_then(|m| m.slots_milli(lot.quantity_milli));
+                let quote = slots.and_then(|n| self.quote_remaining_freight(id, &place, &to, &policy, n))
+                    .map(|p| (p.fare_centimes(), p.arrival_minute(), p.canal_dues_allowed(&self.ledger, true)));
+                status.push_str(&format!(" room {room} cash {cash:?} cap/extra/day/stopped/serial/expiry {authority:?} fare/ETA/dues {quote:?}"));
+            }
+            details.insert(id, status);
+        }
+        details
+    }
+
+    /// Resume the same paid lot from its real stop to its original terminal.
+    /// Additional freight needs a separate authorization for this interruption.
+    /// No material purchase, import duty, loan or execution slot is repeated.
+    pub(in crate::formal_bootstrap) fn resume_equipment_shipments(&mut self)->io::Result<()> {
+        let stuck=self.freight.lots.iter().filter_map(|(&id,lot)|{
+            let FreightState::Interrupted{place}=&lot.state else {return None;};
+            if lot.pending_equipment_order().is_some_and(|h|self.org_registry.allocation.kit_terminated(h)) {return None;}
+            let operator=self.equipment_operator(lot)?;
+            let first=lot.dispatches.first()?;
+            Some((id,place.clone(),first.to.clone(),operator.to_owned()))
+        }).collect::<Vec<_>>();
+        if stuck.is_empty() {return Ok(());}
+        let policy=self.trade_policy();
+        let day=self.clock.current_day();
+        let mut bids=Vec::new();
+        for (id,place,to,org) in stuck {
+            let lot=&self.freight.lots[&id];
+            let units=self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?;
+            let Ok(plan)=self.quote_remaining_freight(id,&place,&to,&policy,units) else {continue;};
+            let lot=&self.freight.lots[&id];
+            let room=lot.freight_room();
+            let extra=(plan.fare_centimes()-room).max(0);
+            let previous=lot.dispatches.last().unwrap().reservation_id;
+            let old=self.operated_offer(lot,&org);
+            let book=&self.org_registry.allocation;
+            let pending=old.as_ref().is_some_and(|(key,_,_,_)|book.pending(&org,key));
+            let mut cap=old.as_ref().map_or(extra,|(_,n,_,_)|*n);
+            if !pending && extra>0 {cap=extra;}
+            let key=format!("reship:{id}:{previous}:{cap}");
+            if extra>0 && !pending {
+                self.org_registry.allocation.fare_quote(&org,&key,old.as_ref().map(|o|o.0.as_str()));
+            }
+            self.freight.lots.get_mut(&id).unwrap().equipment.as_mut().unwrap().supplement=
+                (extra>0 || old.is_some()).then_some((cap,extra,day));
+            if extra>0 && (!pending || extra>cap) {continue;}
+            let serial=self.allocation_serial(&org,&key).filter(|_|pending);
+            if let Some(serial) = serial {
+                // Older saves can resume with an already overdue authority.
+                // Leave it for closeout below the dispatch pass. Never charge
+                // an expired supplement, even if the fare falls back in range.
+                let (_, deadline) = self.equipment_fare_authority(&OrgId::new(&org)?, &key, serial)
+                    .ok_or_else(|| invalid("设备续运缺少有效的追加款流水"))?;
+                if day > deadline { continue; }
+            }
+            let priority=self.org_registry.allocation.priority(&org,&key);
+            bids.push((priority,id,org,key,serial,cap,room,plan,place,units));
+        }
+        // A carrier takes a complete fare. Recheck the unreserved balance
+        // after each signed departure, including earlier lots of this kit.
+        bids.sort_by_key(|(priority,id,..)|(*priority,*id));
+        for (_,id,org,key,serial,cap,room,plan,place,units) in bids {
+            let lot=&self.freight.lots[&id];
+            if self.ledger.default_account(&lot.owner).is_none_or(|a|a.available<plan.fare_centimes()) {continue;}
+            let reservation=match self.dispatch_authorized_lot(id,plan,&place,units) {
+                Ok(id)=>id,
+                Err(e) if matches!(e.kind(),io::ErrorKind::InvalidInput|io::ErrorKind::InvalidData)=>continue,
+                Err(e)=>return Err(e),
+            };
+            let lot=self.freight.lots.get_mut(&id).unwrap();
+            let actual=(lot.dispatches.last().unwrap().fare_centimes-room).max(0);
+            let equipment=lot.equipment.as_mut().unwrap();
+            equipment.supplement=None;
+            if let Some(serial)=serial {
+                equipment.added_fares.insert(reservation,(serial,cap,actual));
+                self.org_registry.allocation.finish_fare(&org,&key,day,actual);
+            }
+        }
+        Ok(())
+    }
+
     pub(in crate::formal_bootstrap) fn dispatch_owned_equipment(
         &mut self, organization: &str, hold: &str, quote: EquipmentFreightQuote,
     ) -> io::Result<u64> {
@@ -40,6 +321,9 @@ impl InitialWorld {
         if !self.equipment_route_matches(&source_unit, &source_place, destination_place, &quote.plan)? {
             return Err(invalid_invoice());
         }
+        if self.equipment_trade_modes(&source_place,destination_place,"machinery",&self.trade_policy()).is_none() {
+            return Err(invalid("设备签约前贸易限制已变更"));
+        }
         let (price, invoice) = self.macro_economy.credit_spot_quote(&source_unit,&quote.source,"machinery",1000)?;
         if invoice != quote.value || self.macro_economy.construction_input_quote(&source_unit,&quote.source,"machinery",1000)? != invoice {
             return Err(invalid_invoice());
@@ -56,10 +340,11 @@ impl InitialWorld {
         let id = self.freight.next_id()?;
         let lot = FreightLot {
             id, good: "machinery".into(), quantity_milli: 1000,
-            origin: quote.plan.route().from.clone(), owner: firm, purchase_unit_price: price, purchase_centimes: invoice,
+            origin: quote.plan.route().from.clone(), owner: firm, purchase_unit_price: price, retail_ticks: None, purchase_centimes: invoice,
             freight_centimes: 0, carrier_account_id: None, consignee_army: None, state: FreightState::Purchased, dispatches: Vec::new(),
             arbitrage: None, equipment: Some(OwnedEquipment { organization: organization.into(),
-                source_stock: quote.source.clone(), destination_stock: quote.destination.clone(), hold: hold.into(), duties, installed_minute: None }),
+                source_stock: quote.source.clone(), destination_stock: quote.destination.clone(), hold: hold.into(), duties,
+                supplement:None,added_fares:BTreeMap::new(),installed_minute: None }),
         };
         let reference = lot.purchase_reference();
         let now = self.clock.snapshot().total_minutes;
@@ -117,7 +402,7 @@ impl InitialWorld {
         if plant.organization() != e.organization || plant.account() != payer
             || lot.good != "machinery" || lot.quantity_milli != 1000 || lot.arbitrage.is_some()
             || !e.hold.starts_with("machine-order:") || !self.ledger.has_payment_batch(&e.hold)
-            || lot.dispatches.len() != 1
+            || !lot.valid_equipment_route()
             || e.installed_minute.is_some_and(|m| !matches!(lot.state, FreightState::Delivered{..})
                 || m > self.clock.snapshot().total_minutes
                 || self.ledger.payment_minute(&format!("purchase:{reference}")).is_none_or(|paid| m < paid))
@@ -154,6 +439,119 @@ impl InitialWorld {
         }
         Ok(())
     }
+}
+
+impl FreightLot {
+    pub(in crate::formal_bootstrap) fn kit_stop_ticket(&self) -> Option<u64> {
+        matches!(self.state, FreightState::Interrupted { .. }).then_some(self.dispatches.last()?.reservation_id)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_had_ticket(&self, ticket: u64) -> bool {
+        self.dispatches.iter().any(|leg| leg.reservation_id == ticket)
+    }
+
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn kit_forwarded_from_stop(&self,ticket:u64) -> bool {
+        self.dispatches.windows(2).any(|pair| pair[0].reservation_id==ticket
+            && pair[1].reservation_id!=ticket && pair[0].landed.as_ref()==Some(&pair[1].from)
+            && pair[0].to==pair[1].to)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_has_supplement(&self) -> bool {
+        self.equipment.as_ref().is_some_and(|e|e.supplement.is_some())
+    }
+    pub(in crate::formal_bootstrap) fn expansion_destination(&self) -> Option<&str> {
+        let e = self.equipment.as_ref()?;
+        (!e.is_conversion() && e.installed_minute.is_none()).then_some(e.destination_stock.as_str())
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_order(&self) -> Option<&str> {
+        Some(self.equipment.as_ref()?.hold.as_str())
+    }
+
+    pub(in crate::formal_bootstrap) fn pending_equipment_order(&self) -> Option<&str> {
+        self.pending_equipment_site()?;
+        self.equipment_order()
+    }
+
+    pub(in crate::formal_bootstrap) fn pending_equipment_site(&self) -> Option<&str> {
+        let e = self.equipment.as_ref()?;
+        e.installed_minute.is_none().then_some(&e.organization)
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_offer(&self,org:&str)->Option<(String,i64,i64,i64)> {
+        let e=self.equipment.as_ref()?;
+        if e.organization!=org || e.installed_minute.is_some() || !matches!(self.state,FreightState::Interrupted{..}) {
+            return None;
+        }
+        let (cap,extra,day)=e.supplement?;
+        let previous=self.dispatches.last()?.reservation_id;
+        Some((format!("reship:{}:{previous}:{cap}",self.id),cap,extra,day))
+    }
+
+    pub(super) fn freight_room(&self)->i64 {
+        let original=self.dispatches.first().map_or(0,|d|d.fare_centimes);
+        let added=self.equipment.iter().flat_map(|e|e.added_fares.values())
+            .fold(0i64,|n,(_,_,paid)|n.saturating_add(*paid));
+        original.saturating_add(added).saturating_sub(self.freight_centimes).max(0)
+    }
+
+    pub(super) fn valid_equipment_route(&self)->bool {
+        let Some(first)=self.dispatches.first() else {return false;};
+        let Some(e)=&self.equipment else {return false;};
+        let mut left=first.fare_centimes;
+        for (i,leg) in self.dispatches.iter().enumerate() {
+            if let Some(&(_,cap,paid))=e.added_fares.get(&leg.reservation_id) {
+                if i==0 || !(1..=MAX_AMOUNT).contains(&cap) || paid>cap || paid!=leg.fare_centimes.saturating_sub(left).max(0) {
+                    return false;
+                }
+                let Some(n)=left.checked_add(paid) else {return false;};
+                left=n;
+            }
+            if leg.to!=first.to || leg.fare_centimes>left
+                || i+1<self.dispatches.len() && leg.landed.as_ref().is_none_or(|stop|stop==&first.to) {return false;}
+            let Some(free)=left.checked_sub(leg.fare_centimes).and_then(|n|n.checked_add(leg.refund_centimes))
+                else {return false;};
+            left=free;
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn allocation_equipment_reuses_only_refunds_and_voted_fare() {
+    let leg=|reservation_id,from:&str,fare_centimes,refund_centimes,landed:Option<&str>|Dispatch{
+        reservation_id,from:from.into(),to:"mill".into(),fare_centimes,refund_centimes,
+        landed:landed.map(str::to_owned),mass_slots:Some(1),carrier_account_id:None,
+        lost_milli:0,ordinary_marine_loss:None,
+    };
+    let mut lot=FreightLot{
+        id:3,good:"machinery".into(),quantity_milli:1000,origin:"factory".into(),
+        owner:"firm".into(),purchase_unit_price:50,retail_ticks:None,purchase_centimes:50,freight_centimes:7,
+        carrier_account_id:None,consignee_army:None,state:FreightState::Interrupted{place:"station".into()},
+        dispatches:vec![leg(1,"factory",10,3,Some("station"))],arbitrage:None,
+        equipment:Some(OwnedEquipment{organization:"org".into(),source_stock:"factory".into(),
+            destination_stock:"mill".into(),hold:"machine-order:1".into(),duties:vec![],
+            installed_minute:None,supplement:Some((4,4,1)),added_fares:BTreeMap::new()}),
+    };
+    assert_eq!(lot.freight_room(),3);
+    assert_eq!(lot.equipment_offer("org").unwrap().0,"reship:3:1:4");
+    assert!(lot.equipment_offer("other").is_none());
+    lot.dispatches.push(leg(2,"station",7,2,Some("junction")));
+    lot.freight_centimes+=5;
+    assert!(!lot.valid_equipment_route());
+    lot.equipment.as_mut().unwrap().added_fares.insert(2,(8,4,4));
+    assert!(lot.valid_equipment_route());
+    assert_eq!(lot.freight_room(),2);
+    let mut restored:FreightLot=serde_json::from_value(serde_json::to_value(lot).unwrap()).unwrap();
+    assert!(restored.valid_equipment_route());
+    restored.dispatches.push(leg(3,"junction",3,0,None));
+    assert!(!restored.valid_equipment_route());
+    restored.dispatches[2].fare_centimes=2;
+    assert!(restored.valid_equipment_route());
+    restored.dispatches[2].to="other".into();
+    assert!(!restored.valid_equipment_route());
 }
 
 #[cfg(test)]
