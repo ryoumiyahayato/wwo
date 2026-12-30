@@ -1672,7 +1672,7 @@ fn field_division(at:f32, unit:f32, salt:u32, lateral:f32, merge:f32)->vec4f {
 // Warped seed cells span about 7–10 km at the equator. Only the seed
 // address wraps. The displacement remains continuous at the dateline.
 fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:vec2f,
-                 relief_gain:f32,oil:bool,damp_crop:f32)->vec4f {
+                 relief_gain:f32,oil:bool,damp_crop:f32,damp_bank:f32)->vec4f {
     let bend=ground_field(world.yzx*(EARTH/4530.));
     let q=ll*vec2f(4096./360.,2730./180.)+vec2f(bend*.092+.015*drift,.023*drift-.06*bend);
     let cell=vec2i(floor(q));
@@ -1734,7 +1734,7 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:
     let ripeness=wash+(.23+.77*detail)*((.21-.09*plot_detail)*(strip_load-.5)
         +(select(.22,.14,oil)+.14*plot_detail)*(plot_load-.5));
     var tint=mix(vec3f(.201,.388,.171),vec3f(.548,.656,.282),smoothstep(.12,.62,ripeness));
-    tint=mix(tint,vec3f(.919,.706,.291),smoothstep(.54,.81,ripeness));
+    tint=mix(tint,vec3f(.836,.716,.436),smoothstep(.54,.81,ripeness));
     let fallow=smoothstep(.78,.96,landscape_random(plot+57u)+.09*drift);
     let stubble=mix(.13,fallow,.21+.79*detail);
     tint=mix(tint,vec3f(.743,.568,.384),stubble);
@@ -1784,12 +1784,12 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:
         let loaded=smoothstep(.18,.81,.41*holding+.59*strip_load+.38*lane);
         let pull=detail*interior*(.35+.65*loaded)*(1.-.55*fallow);
         let plane=(heel-.32)*(.94-.57*tip)+.38*furrow+.62*furrow_light;
-        let paint=mix(vec3f(.074,.104,.062),vec3f(.159,.108,.041),smoothstep(.28,.72,wash));
+        let paint=mix(vec3f(.074,.104,.062),vec3f(.143,.110,.068),smoothstep(.28,.72,wash));
         // Catch ochre on one side of a few long heels. Lose the edge
         // before the tip and at the ends of a holding.
         let lip=1.-smoothstep(.04,.37,abs(across_blade-.42*breadth));
         let pickup=smoothstep(.52,.88,.54*plot_load+.46*loaded+.28*furrow);
-        crop+=paint*pull*plane+vec3f(.197,.128,.042)*brush*lip*pickup*(1.-tip)*(1.-.66*damp_crop);
+        crop+=paint*pull*plane+vec3f(.166,.133,.082)*brush*lip*pickup*(1.-tip)*(1.-.66*damp_crop);
     } else {
         // The same elongated furrow sample carries broken strips of
         // exposed earth through the seasonal colour. Retain tilled soil
@@ -1826,7 +1826,7 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:
         let banks=dot(shoulder*side*exposure,pressure);
         // Darken the sheltered shoulder only. This travels with the
         // existing broken bank and disappears under snow with the crop.
-        pigment-=vec3f(.133,.099,.048)*(damp_crop*detail*seam*resolved_bank*max(0.,-banks));
+        pigment-=vec3f(.133,.099,.048)*(damp_bank*detail*seam*resolved_bank*max(0.,-banks));
         let edge=resolved_bank*banks*(1.+rim)*(.64+.36*broken)*select(1.27,1.16,oil);
         let pass_light=select(.59,.36,oil)*furrow+.33*rim+.15*(strip_load-.5);
         relief=relief_gain*seam*(detail*edge+brush*pass_light*(1.-.53*fallow));
@@ -2432,15 +2432,19 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         // HYDE supplies the share of rice, not inundation or irrigation.
         // Dry months retain a muted field bed in humid lowlands only.
         let humid_field=smoothstep(.23,.57,site.climate_moisture);
-        let rain=smoothstep(.14,.72,site.climate_rain+.09*valley);
-        let damp_crop=rice*field_support*humid_field*(.48+.52*rain)*(.36+.64*site.heat);
-        let tilled=field_parcels(ll,world,drift,mpp,mix(pasture,loam,.51),slope,open_field,oil,damp_crop);
+        let bank_rain=smoothstep(.14,.72,site.climate_rain+.09*valley);
+        let damp_bank=rice*field_support*humid_field*(.48+.52*bank_rain)*(.36+.64*site.heat);
+        let rain=smoothstep(.14,.72,site.climate_rain);
+        let damp_crop=field_support*humid_field*(.32+.68*rain)*(.78+.22*rice);
+        let field_soil=mix(loam,olive,.56*damp_crop);
+        let tilled=field_parcels(ll,world,drift,mpp,mix(pasture,field_soil,.51),slope,
+            open_field,oil,damp_crop,damp_bank);
         let group=smoothstep(-.59,.21,.56*drift+sweep+.41*country);
         // Leave the holding visible in the quieter part of the wash.
         // Keep the same historical extent and let snow cover the dye.
         let plots=open_field*(1.-smoothstep(62.5,122.,mpp));
         let parcel_share=.22+.64*group+.33*plots*(1.-group);
-        substrate=mix(substrate,mix(loam,tilled.rgb,parcel_share),.90*farm);
+        substrate=mix(substrate,mix(field_soil,tilled.rgb,parcel_share),.90*farm);
         // Keep the signed bank light legible after the winter wash.
         // The field pigment stays below the snow, including on fallow plots.
         let winter_lay=snow*(1.-ice)*low_belt;
