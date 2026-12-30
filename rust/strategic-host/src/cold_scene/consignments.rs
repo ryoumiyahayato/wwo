@@ -173,20 +173,35 @@ impl Fleet {
                     if !row.admitted { continue; }
                     let afloat_trail = turned || if river { clear(trail) } else { afloat(trail, &water) };
                     if !afloat_trail { continue; }
-                    // Keep the cargo stern, original scale and tested envelope.
-                    // The two foam strips fill more of its interior, so require
+                    // The two foam strips fill more of the envelope, so require
                     // the same intermediate water lanes as a turning ship.
                     let sea_foam = !river && mpp <= HANDOFF && row.progress > 0. && row.progress < 1.
                         && (turned || clear(trail));
+                    let mut wash_scale = trail.scale;
                     let matrix = if sea_foam {
                         let Some(mut matrix) = view.matrix(trail) else { continue; };
                         matrix.0[3][3] = SEA_FOAM_TINT;
+                        // Check the full longer rectangle on the admitted course.
+                        // Only stretch -Z from the stern. Keep the tested beam
+                        // and the mesh-space length used for the foam fade.
+                        let near = 1. - camera::smooth(28., HANDOFF, mpp);
+                        let wash_length = -f64::from(wake.bounds.min[2]) * trail.scale;
+                        let target = wash_length + near * (0.50 * length - wash_length).max(0.);
+                        if target > wash_length && wash_length > 0. {
+                            let factor = target / wash_length;
+                            let extended = Pose { scale: trail.scale * factor, ..trail };
+                            let half_width = wake.extent().x * trail.scale;
+                            if afloat_width(extended, half_width, &water) {
+                                for v in &mut matrix.0[2][..3] { *v *= factor as f32; }
+                                wash_scale = extended.scale;
+                            }
+                        }
                         Some(matrix)
                     } else { None };
                     if !draw(trail, matrix) { continue; }
                     if river || sea_foam {
                         // Leave the last, fading third under the route ink.
-                        row.wash_reach = (-aft - 0.68 * f64::from(wake.bounds.min[2]) * trail.scale) as f32;
+                        row.wash_reach = (-aft - 0.68 * f64::from(wake.bounds.min[2]) * wash_scale) as f32;
                     }
                 }
                 // Handling and administrative links have no track. Road
