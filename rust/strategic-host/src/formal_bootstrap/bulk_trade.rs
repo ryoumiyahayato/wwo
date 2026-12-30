@@ -48,7 +48,7 @@ fn meal_request(wallets: &[(u64, u64)], ticks: i64, covered: f64, same_good: f64
 
 impl InboundBook {
     fn staple_coverage(&self, center: &str) -> f64 {
-        crate::formal_livelihood::STAPLES.iter().map(|&good|
+        crate::formal_livelihood::MEAL_GOODS.iter().map(|&good|
             self.all.get(&(center.to_owned(), good.to_owned())).copied().unwrap_or_default()
         ).sum()
     }
@@ -1064,7 +1064,7 @@ pub(super) fn observe_meal_quotes(world: &InitialWorld, center: &str) {
     inbound.meals = world.unfilled_meal_bids(world.clock.current_day() as u32);
     let mut offers = Vec::new();
     let mut bids = Vec::new();
-    match_quotes(world, book, &world.trade_policy(), Some(&BTreeSet::from(crate::formal_livelihood::STAPLES)),
+    match_quotes(world, book, &world.trade_policy(), Some(&BTreeSet::from(crate::formal_livelihood::MEAL_GOODS)),
         Some(center), Some(&mut offers), None, Some(&mut bids), Some(&inbound));
     let market = &world.macro_economy.local[center];
     println!("after close {center} staple cover {} stock candidates {} forward candidates {} warehouse cash {} trade budget {}",
@@ -1251,7 +1251,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
         let mut meals = existing_inbound.and_then(|orders| {
             let wallets = orders.meals.get(*key)?;
             let market = &world.macro_economy.local[*key];
-            for good in crate::formal_livelihood::STAPLES {
+            for good in crate::formal_livelihood::MEAL_GOODS {
                 let row = market.goods.get(good)?;
                 // A sellout belongs to the local checkout. Do not turn the
                 // same missed meal into a second order for each substitute.

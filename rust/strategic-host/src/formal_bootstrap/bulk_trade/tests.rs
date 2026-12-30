@@ -1343,6 +1343,13 @@ fn surplus_reaches_funded_buyers_and_closes_the_retail_shortfall() {
         restock_limit(0., 0., 0., incoming, once)
     };
     assert_eq!(forward(&meals, 0.), 0.002);
+    for alternative in ["wheat", "flour"] {
+        let key = (berlin.clone(), alternative.to_owned());
+        meals.all.insert(key.clone(), 0.001);
+        assert_eq!(forward(&meals, 0.), 0.001);
+        assert_eq!(forward(&meals, 0.001), 0.);
+        meals.all.remove(&key);
+    }
     meals.all.insert((tokyo.clone(), "rice".into()), 0.002);
     assert_eq!(forward(&meals, 0.), 0.002);
     meals.all.insert((berlin.clone(), "rice".into()), 0.001);

@@ -505,7 +505,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         let cabinet = world.regime_office_for(p).map(|id| {
             let retail = world.market_unit_for_person(p).zip(world.current_place(p)).and_then(|(unit, place)| {
                 let center = world.stock_center(unit, place);
-                crate::formal_livelihood::STAPLES.iter().filter_map(|&g| {
+                crate::formal_livelihood::MEAL_GOODS.iter().filter_map(|&g| {
                     let quote = world.retail_quote_at(unit, &center, g, world.staple_weight_target()).ok()?;
                     Some((quote.amount_centimes, g, quote.unit_centimes))
                 }).min()
@@ -625,7 +625,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                         if let (Some(unit), Some(place)) = (w.market_unit_for_person(person), w.current_place(person)) {
                             let center = w.stock_center(unit, place);
                             if let Some(node) = w.macro_economy.local.get(&center) {
-                                let staples = crate::formal_livelihood::STAPLES;
+                                let staples = crate::formal_livelihood::MEAL_GOODS;
                                 let group = if staples.iter().any(|g| w.retail_quote_at(unit, &center, g, 1).is_ok()) {
                                     "retail after close"
                                 } else if staples.iter().any(|g| node.goods[*g].inventory >= 0.001) {
@@ -662,7 +662,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                     let economy = &w.macro_economy;
                     if let Some(node) = economy.local.get(&center) {
                         let mut supply = BTreeMap::new();
-                        for good in crate::formal_livelihood::STAPLES {
+                        for good in crate::formal_livelihood::MEAL_GOODS {
                             let row = node.goods[good];
                             let [sold, pending] = node.funded_household_orders(good);
                             let milli = |v: f64| (v * 1000.).floor() as i64;
@@ -670,7 +670,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                             if levels != [0; 6] { supply.insert(good, levels); }
                         }
                         let other = economy.local.iter().filter(|(id, n)| **id != center && n.unit == unit
-                            && crate::formal_livelihood::STAPLES.iter().any(|g| n.goods[*g].inventory >= 0.001))
+                            && crate::formal_livelihood::MEAL_GOODS.iter().any(|g| n.goods[*g].inventory >= 0.001))
                             .map(|(id, _)| id).collect::<Vec<_>>();
                         let station = |id: &str| id.strip_prefix("market:center:")
                             .or_else(|| w.transport.network().area_node(unit))
@@ -679,7 +679,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                         let funded = w.unfilled_meal_bids(day as u32).get(&center).map_or(0, Vec::len);
                         let incoming = economy.fulfillable_shipments().filter(|s| s.destination == unit
                             && matches!(s.settlement(), crate::formal_macro::SettlementMode::OpenMarket)
-                            && crate::formal_livelihood::STAPLES.contains(&s.commodity.as_str())
+                            && crate::formal_livelihood::MEAL_GOODS.contains(&s.commodity.as_str())
                             && economy.receiving_market(s) == center).count();
                         println!("{place} {center} station {:?} staple milli [gross,net,imports,sold,pending,close] {supply:?} other domestic shelves {} sample {sample:?} inbound open shipments {incoming} current funded buyers {funded}", station(&center), other.len());
                         if day % 28 == 0 { w.report_ration_site(&center,place,person); }

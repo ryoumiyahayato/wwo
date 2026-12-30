@@ -490,6 +490,10 @@ impl InitialWorld {
     /// The allowance is the actual local cost of one daily staple ration.
     pub(super) fn official_food_allowance(&self, person: &str) -> Option<i64> {
         let target = self.activities.meal_milli_for_recovery - self.pending_public_meal(person).is_some() as i64;
+        self.official_ration_quote(person, target)
+    }
+
+    fn official_ration_quote(&self, person: &str, target: i64) -> Option<i64> {
         if target <= 0 { return None; }
         if person != self.player {
             if let Some(offer) = self.local_bread_offer_for(person, target) {
@@ -498,7 +502,7 @@ impl InitialWorld {
         }
         let unit = self.market_unit_for_person(person)?;
         let center = self.stock_center(unit, self.current_place(person)?);
-        let mut offers = crate::formal_livelihood::STAPLES.iter().filter_map(|&good| {
+        let mut offers = crate::formal_livelihood::MEAL_GOODS.iter().filter_map(|&good| {
             let row = self.macro_economy.local_good(&center, good)?;
             let stock = (row.inventory * 1000.).floor() as i64;
             let price = self.retail_quote_at(unit, &center, good, 1).ok()?.unit_centimes;
@@ -519,7 +523,7 @@ impl InitialWorld {
     // Today's unsatisfied meals only. A serving official may draw on the
     // remaining treasury once across all buyers; the bid itself pays nobody.
     pub(super) fn unfilled_meal_bids(&self, day: u32) -> BTreeMap<String, Vec<(u64, u64)>> {
-        use crate::formal_livelihood::{FoodShortfall, STAPLES};
+        use crate::formal_livelihood::{FoodShortfall, MEAL_GOODS};
         let mut result = BTreeMap::<String, Vec<_>>::new();
         let mut funds = BTreeMap::new();
         for person in self.named_people() {
@@ -538,7 +542,7 @@ impl InitialWorld {
             if let Some(gov) = self.regime_office_for(person).filter(|g| self.serves_government(g, person)) {
                 let treasury = funds.entry(gov).or_insert_with(||
                     self.ledger.default_account(gov).map_or(0, |a| a.available.max(0) as u64));
-                let cap = STAPLES.iter().filter_map(|&good| {
+                let cap = MEAL_GOODS.iter().filter_map(|&good| {
                     let row = node.goods.get(good)?;
                     let ticks = row.ask_ticks_at(row.price_centimes);
                     Some(crate::formal_household::demand::precise_expense(deficit as u64, ticks as u64))
@@ -617,7 +621,12 @@ impl InitialWorld {
         let claims: Vec<_> = self.named_people().filter_map(|person| {
             let government = self.regime_office_for(person)?;
             let budget = self.ledger.default_account(person)?;
-            let due = self.official_food_allowance(person)?.saturating_sub(budget.available).max(0);
+            // Deduct today's actual portion only from today's payment. A
+            // delivered counter order is stock, not a second claim for cash.
+            let life = self.person_livelihood(person)?;
+            let target = (self.staple_weight_target() - life.food_received_today_milli
+                - i64::from(self.pending_public_meal(person).is_some())).saturating_sub(life.food_held_milli);
+            let due = self.official_ration_quote(person, target)?.saturating_sub(budget.available).max(0);
             (due > 0).then(|| (government.to_owned(), person.to_owned(), budget.account_id.to_owned(), due))
         }).collect();
         for (government, person, account, due) in claims {

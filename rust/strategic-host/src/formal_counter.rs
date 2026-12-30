@@ -187,18 +187,18 @@ mod tests {
         assert_eq!(world.person_holding_milli(londoner, "kerosene"), 0);
         assert!(!world.counters.orders.values().any(|order| order.customer == londoner));
 
-        let person = world.active_coordinator("organization:opening_st_petersburg_association").unwrap().to_owned();
+        let person = world.active_coordinator("organization:opening_london_association").unwrap().to_owned();
         assert_eq!(world.ledger.default_account(&person).unwrap().cash, 0);
-        let shop = world.organization("organization:opening_st_petersburg_merchant").unwrap();
-        let good = "flour";
+        let shop = world.organization("organization:opening_london_merchant").unwrap();
+        // The St Petersburg core lines now all count towards the same meal.
+        let good = "sugar";
         assert!(shop.goods.iter().any(|item| item == good));
         let unit = shop.unit.clone();
         let rate = world.macro_economy.resident_daily_milli(&unit, good);
         assert!(rate > 0.0 && rate < 1.0);
         // Daily demand now follows actual population/industry settlement. Check
         // each day's catalogue increment instead of freezing the opening rate.
-        // The tiered basket can substitute cheaper staples: fourteen calendar
-        // days need not accrue one milli-unit of flour. Wait for the first due
+        // Changes in the basket can delay a whole unit. Wait for the first due
         // lot, with a bounded horizon, without changing or funding the demand.
         let mut expected = 0;
         let mut cumulative_bp = 0u64;
@@ -585,10 +585,11 @@ impl InitialWorld {
             let center = self.stock_center(unit,self.current_place(&person).unwrap());
             let needs = self.person_livelihood(&person).expect("named resident");
             let available = needs.budget.map_or(0, |account| account.available);
-            let meal = (self.activities.meal_milli_for_recovery - needs.food_held_milli - needs.food_received_today_milli).max(0);
+            let meal = (self.activities.meal_milli_for_recovery - needs.food_received_today_milli
+                - i64::from(self.pending_public_meal(&person).is_some())).saturating_sub(needs.food_held_milli).max(0);
             // A delivery can take two days. Preserve the budget for the next immediate meal.
             let meal_budget = if meal == 0 { Some(0) } else {
-                crate::formal_livelihood::STAPLES.iter().filter_map(|good| self.retail_quote_at(unit, &center, good, meal).ok().map(|quote| quote.amount_centimes)).min()
+                crate::formal_livelihood::MEAL_GOODS.iter().filter_map(|good| self.retail_quote_at(unit, &center, good, meal).ok().map(|quote| quote.amount_centimes)).min()
             };
             let mut choices = Vec::new();
             for (good, shops) in goods {

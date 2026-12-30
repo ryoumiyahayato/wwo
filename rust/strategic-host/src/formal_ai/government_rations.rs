@@ -1,5 +1,5 @@
 use super::*;
-use crate::formal_bootstrap::{allocation::{Claim,RationWait,Satisfaction},bulk_trade::ReliefQuote};
+use crate::formal_bootstrap::allocation::{Claim,RationWait,Satisfaction};
 use crate::formal_household::demand::precise_expense;
 
 const KEY:&str="rations";
@@ -57,7 +57,7 @@ impl InitialWorld {
             let eligible=self.public_meal_requests(self.clock.current_day() as u32).get(center)
                 .is_some_and(|people|people.iter().any(|p|p==person));
             let stock=node.relief_food.values().sum::<f64>();
-            let edible=crate::formal_livelihood::STAPLES.iter().filter_map(|g|node.relief_food.get(*g)).sum::<f64>();
+            let edible=crate::formal_livelihood::MEAL_GOODS.iter().filter_map(|g|node.relief_food.get(*g)).sum::<f64>();
             let need=node.goods.iter().filter(|(g,_)|self.macro_economy.is_staple(g)).map(|(_,r)|r.demanded).sum::<f64>();
             println!("relief {center} station {control:?} fiscal/review(day,cap,sites,result) {review:?} site(day,good,kg,sources,quote) {:?} residents {:.0} demand/store/named-compatible t {need:.4}/{stock:.4}/{edible:.4} eligible {eligible} pending {:?}",
                 o.sites.get(center),node.residents_served,self.pending_public_meal(person));
@@ -95,6 +95,16 @@ struct Lot {
     daily:i64,
     ticks:i64,
     urgent:bool,
+    alternatives:Vec<(String,i64)>,
+    route:Option<RouteBid>,
+}
+
+struct RouteBid {
+    source:String,
+    good:String,
+    kg:i64,
+    cost:i64,
+    reductions_left:usize,
 }
 
 pub(super) struct RationBatch {
@@ -191,6 +201,7 @@ impl InitialWorld {
         let urgent=shortage>0. || node.nutrition<0.8 && daily>held+shelf+incoming;
         let mut best=None;
         let mut rank=(false,0);
+        let mut alternatives=Vec::new();
         for (good,row,need,reserve,room) in menu {
             let ordinary=need.min(common).max(0);
             let upper=ordinary.max(reserve).min(room);
@@ -201,11 +212,17 @@ impl InitialWorld {
                 ordinary.max(reserve).min(room)
             };
             if kg<=0 {continue;}
+            if local==0 {alternatives.push((good.clone(),kg));}
             if (local>0,kg)>rank {
                 rank=(local>0,kg);
                 best=Some(Lot {center:center.into(),good:good.clone(),kg,daily:ordinary,
-                    ticks:if local>0 {row.ask_ticks_at(row.price_centimes)} else {0},urgent});
+                    ticks:if local>0 {row.ask_ticks_at(row.price_centimes)} else {0},urgent,
+                    alternatives:Vec::new(),route:None});
             }
+        }
+        if let Some(lot)=best.as_mut().filter(|l|l.ticks==0) {
+            alternatives.sort_by_key(|(_,kg)|std::cmp::Reverse(*kg));
+            lot.alternatives=alternatives;
         }
         best
     }
@@ -281,7 +298,7 @@ impl InitialWorld {
         let mut departures=0;
         let mut gap=0_i64;
         let mut cost=0_i64;
-        lots.retain(|l| {
+        lots.retain_mut(|l| {
             #[cfg(test)]
             observe(|o| {o.sites.insert(l.center.clone(),(day,l.good.clone(),l.kg,0,
                 if l.ticks>0 {"local".into()} else {"queued".into()}));});
@@ -290,9 +307,11 @@ impl InitialWorld {
             let amount=if l.ticks==0 {
                 if searches>=slots.saturating_mul(2) {return false;}
                 searches+=1;
-                let Some((q,_,_))=self.best_ration_route(owner,l,limit) else {return false};
+                let Some(bid)=self.best_ration_route(owner,l,limit) else {return false};
                 departures+=1;
-                q.total
+                let amount=bid.cost;
+                l.route=Some(bid);
+                amount
             } else {
                 precise_expense(l.kg as u64,l.ticks as u64).min(MAX_AMOUNT as u64) as i64
             };
@@ -302,14 +321,21 @@ impl InitialWorld {
         Some(RationBatch {lots,limit,slots,gap,cost})
     }
 
-    fn best_ration_route(&mut self, owner:&str, lot:&Lot, cap:i64)->Option<(ReliefQuote,String,i64)> {
+    fn best_ration_route(&mut self, owner:&str, lot:&Lot, cap:i64)->Option<RouteBid> {
         #[cfg(test)]
         observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {r.4="no coordinates".into();}});
         let p=self.ration_position(&lot.center)?;
         let (x,y)=cell(p);
         let index=self.org_registry.allocation.ration_sources.as_ref()?;
-        let mut candidates=Vec::new();
         let round=(index.day/REVIEW_DAYS) as usize;
+        // One spatial scan and one four-offer limit across all substitutes.
+        let mut menu=lot.alternatives.iter().filter(|(good,_)|index.exporters.contains_key(good))
+            .map(|(good,kg)|(good,*kg,Vec::new())).collect::<Vec<_>>();
+        if menu.len()>4 {
+            let n=menu.len()-1;
+            menu[1..].rotate_left(round%n);
+            menu.truncate(4);
+        }
         for ring in 0_i32..=3 {
             for dx in -ring..=ring {
                 for dy in -ring..=ring {
@@ -318,38 +344,49 @@ impl InitialWorld {
                     let Some(sites)=index.bins.get(&key) else {continue};
                     for source in sites.iter().cycle().skip(round*4%sites.len()).take(4.min(sites.len())) {
                         if source==&lot.center {continue;}
-                        let kg=self.relief_available_milli(source,&lot.good).min(lot.kg);
-                        if kg<=0 {continue;}
-                        let distance=crate::transport::map_data::distance_km(p,self.ration_position(source)?);
-                        let row=&self.macro_economy.local[source].goods[&lot.good];
-                        candidates.push((distance as u64,row.ask_ticks_at(row.price_centimes),source.clone(),kg));
+                        for (good,limit,rows) in &mut menu {
+                            let kg=self.relief_available_milli(source,good).min(*limit);
+                            if kg<=0 {continue;}
+                            let distance=crate::transport::map_data::distance_km(p,self.ration_position(source)?);
+                            let row=&self.macro_economy.local[source].goods[good.as_str()];
+                            rows.push((distance as u64,row.ask_ticks_at(row.price_centimes),source.clone(),kg));
+                        }
                     }
                 }
             }
-            if candidates.len()>=4 {break;}
+            if menu.iter().all(|(_,_,rows)|rows.len()>=4) {break;}
         }
-        candidates.sort_unstable();
-        // Three nearby offers plus a rotating outside exporter.
-        candidates.truncate(3);
-        if let Some(exporters)=index.exporters.get(&lot.good) {
+        for (good,limit,rows) in &mut menu {
+            rows.sort_unstable();
+            rows.truncate(3);
+            let exporters=&index.exporters[good.as_str()];
             for (ticks,source) in exporters.iter().cycle().skip(round%exporters.len()).take(exporters.len()) {
-                if candidates.len()==4 {break;}
-                if source==&lot.center || candidates.iter().any(|r|r.2==*source) {continue;}
-                let kg=self.relief_available_milli(source,&lot.good).min(lot.kg);
-                if kg>0 {candidates.push((u64::MAX,*ticks,source.clone(),kg));}
+                if rows.len()==4 {break;}
+                if source==&lot.center || rows.iter().any(|r|r.2==*source) {continue;}
+                let kg=self.relief_available_milli(source,good).min(*limit);
+                if kg>0 {rows.push((u64::MAX,*ticks,source.clone(),kg));}
             }
         }
-        let mut best:Option<(f64,ReliefQuote,String,i64)>=None;
+        let mut candidates=Vec::new();
+        'offers: for i in 0..4 {
+            for (good,_,rows) in &menu {
+                if let Some((_,ticks,source,kg))=rows.get(i) {
+                    candidates.push((*good,*ticks,source,*kg));
+                    if candidates.len()==4 {break 'offers;}
+                }
+            }
+        }
+        let mut best:Option<(f64,RouteBid)>=None;
         #[cfg(test)]
         observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {
             r.3=candidates.len();
             r.4=if candidates.is_empty() {"no source".into()} else {"minimum".into()};
         }});
-        for (_,ticks,source,stock) in candidates.into_iter().take(4) {
+        for (good,ticks,source,stock) in candidates {
             let mut kg=affordable_lot(cap,ticks,stock);
-            for _ in 0..4 {
+            for attempt in 0..4 {
                 if kg==0 {break;}
-                let quote=self.quote_relief_freight(owner,&source,&lot.center,&lot.good,kg,cap);
+                let quote=self.quote_relief_freight(owner,source,&lot.center,good,kg,cap);
                 #[cfg(test)]
                 if let Err(err)=&quote {
                     observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {r.4=err.to_string();}});
@@ -358,17 +395,22 @@ impl InitialWorld {
                     let delay=(q.arrival_minute-self.clock.snapshot().total_minutes).max(0) as f64;
                     let weight=if lot.urgent {1.} else {REVIEW_DAYS as f64};
                     let score=q.total as f64/q.expected_units*(1.+delay/(weight*MINUTES_PER_DAY as f64));
-                    if best.as_ref().is_none_or(|(old,..)|score<*old) {best=Some((score,q,source.clone(),kg));}
+                    if best.as_ref().is_none_or(|(old,..)|score<*old) {
+                        best=Some((score,RouteBid {source:source.clone(),good:good.clone(),kg,
+                            cost:q.total,reductions_left:3-attempt}));
+                    }
                     break;
                 }
                 kg/=2;
             }
         }
         #[cfg(test)]
-        if let Some((_,q,source,kg))=&best {
-            observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {r.4=format!("{source} {kg}kg cost {}",q.total);}});
+        if let Some((_,bid))=&best {
+            observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {
+                r.1=bid.good.clone(); r.2=bid.kg; r.4=format!("{} cost {}",bid.source,bid.cost);
+            }});
         }
-        best.map(|(_,q,source,kg)|(q,source,kg))
+        best.map(|(_,bid)|bid)
     }
 
     pub(super) fn settle_rations(&mut self,owner:&str,batch:RationBatch,grant:i64)->io::Result<()> {
@@ -383,10 +425,24 @@ impl InitialWorld {
         for l in batch.lots {
             if free==0 || tickets.len()>=batch.slots {break;}
             if l.ticks==0 {
-                let Some((q,source,quantity))=self.best_ration_route(owner,&l,free) else {continue};
+                let Some(bid)=l.route else {continue};
+                let mut quantity=bid.kg;
+                let cap=free.min(bid.cost);
+                let mut quoted=None;
+                for attempt in 0..=bid.reductions_left {
+                    if attempt>0 {quantity/=2;}
+                    if quantity==0 {break;}
+                    if let Ok(q)=self.quote_relief_freight(owner,&bid.source,&l.center,&bid.good,quantity,cap) {
+                        quoted=Some(q);
+                        break;
+                    }
+                }
+                let Some(q)=quoted else {continue};
                 // A later diversion must not spend the authorization already
                 // assigned to another station in this same treasury batch.
-                let q=self.quote_relief_freight(owner,&source,&l.center,&l.good,quantity,q.total)?;
+                let q=if q.total==cap {q} else {
+                    self.quote_relief_freight(owner,&bid.source,&l.center,&bid.good,quantity,q.total)?
+                };
                 let cost=q.total;
                 let id=self.dispatch_relief_freight(q)?;
                 dispatched+=quantity;

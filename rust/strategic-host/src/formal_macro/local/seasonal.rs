@@ -30,7 +30,7 @@ impl MacroEconomy {
         let mut background = 0.;
         let mut shared = 0.;
         let mut surplus = 0usize;
-        for good in crate::formal_livelihood::STAPLES {
+        for good in crate::formal_livelihood::MEAL_GOODS {
             if energy(good) == 0. { continue; }
             let need = inputs.basket.get(good).copied().unwrap_or_default();
             background += need;
