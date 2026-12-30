@@ -398,8 +398,7 @@ impl View {
     }
 }
 
-// Three camera-facing puffs per visible stack. These share the shadow
-// quad and matrix stream. Their age is pinned to the paused scene clock.
+// Three quads per visible stack, pinned to the paused scene clock.
 const MAX_PUFFS: usize = 192;
 fn plume(
     rows: &mut Vec<Matrix>,
@@ -418,27 +417,52 @@ fn plume(
     }
     origin[3] = -2.;
     let [w, h] = view.size.map(|n| (n * view.mpp) as f32);
-    let period = if train { 3.2 } else { 6. };
+    let fade = 1. - camera::smooth(camera::MIN_MPP, 2500. / camera::SCALE_TARGET_PIXELS, view.mpp) as f32;
+    if !train {
+        // Carry the chimney foot for the same terrain offset as the mesh.
+        // Rise projects onto depth alone in a plan view. The transverse
+        // axis is common to all three strips so their ends meet exactly.
+        let foot = [origin[0] - y[0]*cap[1], origin[1] - y[1]*cap[1]];
+        let phase = (clock / 6. + f64::from(cap[2])).rem_euclid(1.) as f32;
+        let drift = 240_f32;
+        let rise = 396. * view.sin as f32;
+        let depth = -396. * view.cos as f32 / (4. * h);
+        let transverse = 2. * 152. / drift.hypot(rise);
+        let across = [-rise*transverse/w, drift*transverse/h, 0., 2. + phase];
+        let mut a = origin;
+        for i in 0..3 {
+            let t = (i+1) as f32 / 3.;
+            let b = [
+                origin[0] + 2.*drift*t*(0.35 + 0.65*t)/w,
+                origin[1] + 2.*rise*t/h,
+                origin[2] + depth*t,
+                origin[3],
+            ];
+            let mut center = origin;
+            let mut along = [0., 0., 0., i as f32];
+            for k in 0..3 {
+                center[k] = (a[k]+b[k])*0.5;
+                along[k] = (b[k]-a[k])*0.5;
+            }
+            rows.push(Matrix([across, [0.,foot[0],foot[1],fade*y[3]], along, center]));
+            a = b;
+        }
+        return;
+    }
     for i in 0..3 {
-        let t = (clock / period + i as f64 / 3. + cap[2] as f64).rem_euclid(1.) as f32;
-        let radius = if train { 42. + 90. * t } else { 67. + 113. * t };
+        let t = (clock / 3.2 + i as f64 / 3. + cap[2] as f64).rem_euclid(1.) as f32;
+        let radius = 42. + 90. * t;
         let mut p = origin;
-        let rise = t * if train { 150. } else { 396. };
-        let trail = if train {
-            t * 200.
-                / (view.mpp as f32
-                    * (z[0] * view.size[0] as f32 * 0.5)
-                        .hypot(z[1] * view.size[1] as f32 * 0.5)
-                        .max(0.01))
-        } else {
-            0.
-        };
-        let drift = if train { 170. } else { 390. };
-        p[0] += t * t * drift / w - z[0] * trail;
+        let rise = t * 150.;
+        let trail = t * 200.
+            / (view.mpp as f32
+                * (z[0] * view.size[0] as f32 * 0.5)
+                    .hypot(z[1] * view.size[1] as f32 * 0.5)
+                    .max(0.01));
+        p[0] += t * t * 170. / w - z[0] * trail;
         p[1] += 2. * rise / h - z[1] * trail;
         p[2] -= rise / (4. * h) + z[2] * trail;
-        let opacity = if train { 0.27 } else { 0.48 };
-        let alpha = opacity * (1. - t) * (1. - camera::smooth(camera::MIN_MPP, 2500. / camera::SCALE_TARGET_PIXELS, view.mpp) as f32) * y[3];
+        let alpha = 0.27 * (1. - t) * fade * y[3];
         rows.push(Matrix([
             [2. * radius / w, 0., 0., 1.],
             [0., 0., 0., alpha],

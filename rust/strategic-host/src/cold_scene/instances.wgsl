@@ -785,6 +785,12 @@ fn base(@builtin(vertex_index) index: u32, @location(3) raw_x: vec4f, @location(
     let corners = array<vec2f,6>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),
         vec2f(1.,1.),vec2f(-1.,1.),vec2f(-1.,-1.));
     let uv = corners[index];
+    if raw_origin.w == -2. && raw_x.w >= 2. {
+        // Fixed stack. The three strips share one continuous age coordinate.
+        let age = (raw_z.w + .5*(1.+uv.y))/3.;
+        let p = raw_origin.xyz + floor_offset(upright.xy) + uv.x*raw_x.xyz + uv.y*raw_z.xyz;
+        return InstanceOut(vec4f(p,1.),vec4f(uv.x,age,raw_x.w-2.,upright.z),-2.,1.);
+    }
     let span=select(vec2f(x.w,z.w),vec2f(select(1.52,.72,x.w== -4.)),origin.w<0. && origin.w!= -2.);
     let shaft=raw_z.w==2. || raw_z.w==HALITE_FINISH;
     let works=raw_x.w<= -16. && (raw_z.w==1. || shaft || raw_z.w==5. || raw_z.w==8.);
@@ -927,6 +933,17 @@ fn shadow(input: InstanceOut) -> @location(0) vec4f {
         return vec4f(ink,depth*(.78+.44*side)*rim*input.height);
     }
     if input.tint == -2. {
+        if input.height > .5 {
+            let age=input.rgba.y;
+            let cycle=6.2831853*(age-input.rgba.z);
+            let roll=sin(2.*cycle);
+            let lateral=input.rgba.x-.15*age*sin(cycle);
+            let width=.22+age*(.62+.10*roll);
+            let core=1.-smoothstep(.05,1.,abs(lateral)/width);
+            let density=smoothstep(0.,.08,age)*(1.-smoothstep(.28,1.,age));
+            let ash=mix(vec3f(.20,.19,.18),vec3f(.56,.54,.50),age);
+            return vec4f(ash,input.rgba.w*core*density*(.81+.13*roll));
+        }
         return vec4f(.76,.74,.69,input.rgba.w*(1.-smoothstep(.04,1.,length(d))));
     }
     if input.tint<=FOREST_CONTACT {
