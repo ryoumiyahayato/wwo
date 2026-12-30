@@ -308,8 +308,7 @@ impl InitialWorld {
                     let Some(from) = terminal(self, source) else {
                         continue;
                     };
-                    let Some(modes) =
-                        policy.modes(&node.unit, &plant.polity, Some(&[from.clone(), to.clone()]))
+                    let Some(modes) = self.equipment_trade_modes(&from,&to,&good,&policy)
                     else {
                         continue;
                     };
@@ -454,9 +453,8 @@ impl InitialWorld {
                         .max();
                     if let Some(at) = clear {
                         let from = terminal(self, source).unwrap();
-                        let modes = policy
-                            .modes(unit, &plant.polity, Some(&[from.clone(), to.clone()]))
-                            .unwrap();
+                        let Some(modes)=self.equipment_trade_modes(&from,&to,&good,&policy)
+                            else {return Ok(None)};
                         let Some(route) = self.transport.bulk_route_for_load(
                             &from,
                             &to,
@@ -603,6 +601,16 @@ impl InitialWorld {
         }
         // A stale sub-order must invalidate the whole kit before any booking
         // or signed debit. Simulate the same ordered subtractions as credit_purchase.
+        let policy=self.trade_policy();
+        for (lot,plan,_) in &kit.cargo {
+            let e=lot.equipment.as_ref().unwrap();
+            let Some(from)=terminal(self,&e.source_stock) else {return Ok(())};
+            let Some(to)=terminal(self,&e.destination_stock) else {return Ok(())};
+            if self.equipment_trade_modes(&from,&to,&lot.good,&policy).is_none()
+                || self.freight_trade_modes(lot,&plan.route().from,&plan.route().to,&policy).is_none() {
+                return Ok(());
+            }
+        }
         let mut available = BTreeMap::new();
         let mut aggregate = BTreeMap::new();
         let mut receipts = BTreeMap::new();

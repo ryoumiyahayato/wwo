@@ -65,8 +65,7 @@ impl InitialWorld {
         }).collect();
         let mut best: Option<EquipmentFreightQuote> = None;
         for (source, origin, from, ask) in choices {
-            let places = [from.clone(), to.clone()];
-            let Some(modes) = policy.modes(&origin, &target_unit, Some(&places)) else { continue; };
+            let Some(modes) = self.equipment_trade_modes(&from,&to,GOOD,&policy) else { continue; };
             let Some(path) = self.transport.bulk_route_for_load(&from, &to, modes, slots) else { continue; };
             let duty = |value| self.equipment_duties(&origin, &target_unit, &source, destination, value)
                 .into_iter().map(|(_, amount)| amount).sum::<i64>();

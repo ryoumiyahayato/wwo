@@ -23,6 +23,42 @@ pub(super) struct OwnedEquipment {
 }
 
 impl InitialWorld {
+    // Quoting a market catchment does not authorize its physical terminal.
+    // After dispatch the restriction check uses these actual waybill nodes.
+    pub(in crate::formal_bootstrap) fn equipment_trade_modes(&self, from:&str, to:&str,
+        good:&str, policy:&TradePolicy) -> Option<ModeSet> {
+        let market=policy.modes_for_good(from,to,None,good)?;
+        let network=self.transport.network();
+        let start=network.routing_node(self.transport.freight_terminal(from)?)?;
+        let end=network.routing_node(self.transport.freight_terminal(to)?)?;
+        Some(market.intersection(policy.modes_for_good(start,end,None,good)?))
+    }
+
+    fn equipment_stop_reason(&self, lot:&FreightLot, place:&str, to:&str, policy:&TradePolicy)->String {
+        let network=self.transport.network();
+        let Some(target)=network.routing_node(to) else {return "原收货站未接入运输网".into()};
+        for (label,source) in [("原货源",lot.origin.as_str()),("停靠站",place)] {
+            let Some(node)=network.routing_node(source) else {return format!("{label}未接入运输网")};
+            if policy.modes_for_good(node,target,None,&lot.good).is_some() {continue;}
+            let from=network.node_label(node).unwrap_or(node);
+            let to=network.node_label(target).unwrap_or(target);
+            if policy.access(node,target).embargo {
+                return format!("{label}{from}至{to}禁运，解禁后重询");
+            }
+            let good=self.macro_economy.commodity_info(&lot.good).map_or(lot.good.as_str(),|v|v.0);
+            return format!("{label}{from}至{to}禁止运送{good}，解禁后重询");
+        }
+        "待重询运价与运力".into()
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_restriction(&self, lot:&FreightLot,
+        policy:&TradePolicy)->Option<String> {
+        let FreightState::Interrupted{place}=&lot.state else {return None};
+        let to=&lot.dispatches.first()?.to;
+        self.freight_trade_modes(lot,place,to,policy).is_none()
+            .then(||self.equipment_stop_reason(lot,place,to,policy))
+    }
+
     // The contract identifies the installation site. Only the operating
     // company that bought this cargo can commit its settlement account.
     pub(super) fn equipment_buyer<'a>(&'a self, site: &'a str, owner: &str) -> Option<&'a str> {
@@ -90,7 +126,7 @@ impl InitialWorld {
         policy: &TradePolicy, units: u32) -> io::Result<Plan> {
         let lot = &self.freight.lots[&id];
         let modes = self.freight_trade_modes(lot, place, to, policy)
-            .ok_or_else(|| invalid("贸易限制禁止续运"))?;
+            .ok_or_else(|| invalid(self.equipment_stop_reason(lot,place,to,policy)))?;
         let plan = self.transport.quote_service_from_origin(place, to, &lot.origin, modes, units,
             self.clock.snapshot().total_minutes, Traffic::PlayerFreight)?;
         if self.marine_manifest(&plan, &lot.good, lot.quantity_milli)?.is_some() {
@@ -125,6 +161,12 @@ impl InitialWorld {
                 });
                 let place = place.clone();
                 let to = lot.dispatches[0].to.clone();
+                status.push_str(&format!(" owner {} operator {:?} origin {} stop {} destination {}",
+                    lot.owner,self.equipment_operator(lot),lot.origin,place,to));
+                let network=self.transport.network();
+                let owners=|key:&str| network.routing_node(key).and_then(|node|policy.owners.get(node));
+                status.push_str(&format!(" controllers origin/stop/destination {:?}/{:?}/{:?}",
+                    owners(&lot.origin),owners(&place),owners(&to)));
                 let slots = self.macro_economy.freight_mass(&lot.good).and_then(|m| m.slots_milli(lot.quantity_milli));
                 let quote = slots.and_then(|n| self.quote_remaining_freight(id, &place, &to, &policy, n))
                     .map(|p| (p.fare_centimes(), p.arrival_minute(), p.canal_dues_allowed(&self.ledger, true)));
@@ -227,6 +269,9 @@ impl InitialWorld {
             .or_else(|| self.transport.network().area_node(&destination_unit)).ok_or_else(invalid_invoice)?;
         if !self.equipment_route_matches(&source_unit, &source_place, destination_place, &quote.plan)? {
             return Err(invalid_invoice());
+        }
+        if self.equipment_trade_modes(&source_place,destination_place,"machinery",&self.trade_policy()).is_none() {
+            return Err(invalid("设备签约前贸易限制已变更"));
         }
         let (price, invoice) = self.macro_economy.credit_spot_quote(&source_unit,&quote.source,"machinery",1000)?;
         if invoice != quote.value || self.macro_economy.construction_input_quote(&source_unit,&quote.source,"machinery",1000)? != invoice {

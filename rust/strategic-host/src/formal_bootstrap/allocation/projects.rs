@@ -441,6 +441,8 @@ impl InitialWorld {
     fn equipment_progress(&self, org: &str, site: &str) -> String {
         use crate::formal_bootstrap::freight::FreightState;
         let (mut arrived, mut moving, mut stopped, mut awaiting) = (0, 0, 0, 0);
+        let mut policy=None;
+        let mut restriction=None;
         let mut missing = None;
         let mut expansion = None;
         for lot in self.allocation_lots().filter(|l| l.pending_equipment_site() == Some(site)
@@ -451,7 +453,12 @@ impl InitialWorld {
             match lot.state {
                 FreightState::Delivered { .. } => { arrived += 1; continue; }
                 FreightState::InTransit { .. } => moving += 1,
-                FreightState::Interrupted { .. } => stopped += 1,
+                FreightState::Interrupted { .. } => {
+                    stopped += 1;
+                    if restriction.is_none() {
+                        restriction=self.equipment_restriction(lot,policy.get_or_insert_with(||self.trade_policy()));
+                    }
+                }
                 FreightState::Purchased => awaiting += 1,
                 FreightState::Sold { .. } => continue,
             }
@@ -466,6 +473,7 @@ impl InitialWorld {
             if awaiting > 0 { status.push_str(&format!("，待发 {awaiting} 批")); }
             let name = self.macro_economy.commodity_info(good).map_or(commodity(good), |v| v.0);
             status.push_str(&format!("，尚缺{name}"));
+            if let Some(reason)=restriction {status.push_str(&format!("，{reason}"));}
         } else {
             status.push('，');
             status.push_str(&self.delivered_equipment_status(site, org, expansion));

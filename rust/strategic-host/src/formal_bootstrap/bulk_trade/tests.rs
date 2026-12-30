@@ -896,8 +896,18 @@ fn daily_orders_pay_and_book_intercontinental_shipping_and_rail() {
 #[test]
 fn directional_embargo_reprices_and_stops_imports_without_a_treaty_blockade_shortcut() {
     let (b, mut w) = opening(false);
+    let from=w.transport.freight_terminal(NEW_YORK).unwrap().to_owned();
+    let to=w.transport.freight_terminal(BERLIN).unwrap().to_owned();
+    let permitted=|world:&InitialWorld| {
+        let policy=world.trade_policy();
+        let allowed=world.equipment_trade_modes(NEW_YORK,BERLIN,"machinery",&policy).is_some();
+        assert_eq!(world.equipment_trade_modes(&from,&to,"machinery",&policy).is_some(),allowed);
+        allowed
+    };
+    assert!(permitted(&w));
     let base = price(&w, BERLIN);
     restrict(&mut w, BERLIN, NEW_YORK, TreatyKind::Embargo, false);
+    assert!(permitted(&w));
     assert_eq!(price(&w, BERLIN), base);
     let before = w.snapshot();
     assert!(w.apply_diplomatic_order(DiplomaticOrder {
@@ -909,6 +919,7 @@ fn directional_embargo_reprices_and_stops_imports_without_a_treaty_blockade_shor
     assert_eq!(w.snapshot(), before);
     assert_eq!(price(&w, BERLIN), base);
     restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
+    assert!(!permitted(&w));
     let blocked = price(&w, BERLIN);
     assert!(blocked > base, "{blocked} <= {base}");
     // The same active-policy quote reaches the retail boundary. Supply a small
@@ -922,6 +933,7 @@ fn directional_embargo_reprices_and_stops_imports_without_a_treaty_blockade_shor
     w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(SUGAR).unwrap().inventory = stock;
     let restored = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
     assert_eq!(price(&restored, BERLIN), blocked);
+    assert!(!permitted(&restored));
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), BERLIN).is_none());
     let asia = sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), TOKYO).unwrap();
@@ -935,7 +947,9 @@ fn directional_embargo_reprices_and_stops_imports_without_a_treaty_blockade_shor
     let held = w.trade_shipments().find(|s| s.shipment.id == shipment).unwrap();
     assert!(held.shipment.carriage.as_ref().unwrap().held && held.refund.is_some());
     restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, true);
+    assert!(permitted(&w));
     restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
+    assert!(!permitted(&w));
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert!(sugar_to(&w, w.market_unit_at(NEW_YORK).unwrap(), BERLIN).is_none());
 }
