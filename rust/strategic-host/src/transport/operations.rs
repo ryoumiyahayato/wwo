@@ -234,8 +234,71 @@ impl ServiceCapacity {
 // (formal_tech::LEGACY_BOOKED_TRANSPORT_BP). Never a live quote allowance.
 const MAX_BOOKED_LEGACY_BP: u16 = 2160;
 
+// Departure is an observed transport event, never a proxy for food receipt.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum FirstBoard {
+    Awaiting,
+    At(i64),
+    // The old format can prove motion, but not its first timestamp.
+    EarlierUnknown,
+    // Neither "never departed" nor "departed" is defensible from this old slot.
+    LegacyUnknown,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct MigrationJourney {
+    pub anchor: u64, // first *observed* reservation for a legacy row
+    pub legacy: bool,
+    pub paid: bool, // set for an upgraded old row only by the manifest's real ticket
+    pub first: FirstBoard,
+}
+
+impl MigrationJourney {
+    fn board(&mut self, minute: i64) {
+        self.first = match self.first {
+            FirstBoard::Awaiting => FirstBoard::At(minute),
+            FirstBoard::LegacyUnknown => FirstBoard::EarlierUnknown,
+            previous => previous,
+        }
+    }
+
+    pub(crate) fn valid_at(&self, reservation: u64, minute: i64) -> bool {
+        self.anchor != 0 && self.anchor <= reservation && (self.legacy || self.paid) && match self.first {
+            FirstBoard::At(at) => !self.legacy && (0..=minute).contains(&at),
+            FirstBoard::Awaiting => !self.legacy,
+            FirstBoard::EarlierUnknown | FirstBoard::LegacyUnknown => self.legacy,
+        }
+    }
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct MigrationRailBook {
+    // Sealed before the first split. Rebooking and later concessions cannot
+    // append new debts. An empty successfully posted batch is still performed.
+    pub(crate) contracted: BTreeSet<usize>,
+    pub(crate) posted: BTreeMap<usize,[i64;2]>,
+}
+impl MigrationRailBook {
+    pub(crate) fn unpaid(&self)->impl Iterator<Item=usize>+'_ {
+        self.contracted.iter().copied().filter(|i|!self.posted.contains_key(i))
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Reservation {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    journey: Option<MigrationJourney>,
+    // Sparse, original-leg host/investor actuals; zero-valued atomic batches
+    // also matter to recovery. Travels with the physical contract, not the census.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    migration_rail_book: Option<MigrationRailBook>,
+    // Physical boarding observed, immediately interrupted before leaving this
+    // sea terminal. A merely Scheduled/denied attempt cannot provide this.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    migration_instant_hold:Option<i64>,
     plan: Plan,
     freight: bool,
     #[serde(default)]
@@ -320,6 +383,16 @@ impl Reservation {
 
 #[derive(Serialize, Deserialize)]
 pub struct OperationsState {
+    // A stamped slot may not silently lose individual migration manifests.
+    #[serde(default)]
+    migration_journey_version: u8,
+    // New bookings at or above this cut are never pre-upgrade receipts with
+    // an unknowable outcome. The only earlier ones we claim are the paid
+    // manifests actually open and validated at upgrade (bounded at admission).
+    #[serde(default)]
+    migration_audit_from:u64,
+    #[serde(default,skip_serializing_if="BTreeSet::is_empty")]
+    migration_legacy_paid:BTreeSet<u64>,
     #[serde(default)]
     canal_passages:[canal::Through;2],
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
@@ -347,7 +420,7 @@ pub struct OperationsState {
 
 impl Default for OperationsState {
     fn default() -> Self {
-        Self { regauged:Default::default(),canal_passages:Default::default(), rail_out_of_service: BTreeMap::new(), fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), installed_berths: BTreeMap::new(), reservations: BTreeMap::new() }
+        Self { migration_journey_version:2, migration_audit_from:1, migration_legacy_paid:BTreeSet::new(), regauged:Default::default(),canal_passages:Default::default(), rail_out_of_service: BTreeMap::new(), fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), installed_berths: BTreeMap::new(), reservations: BTreeMap::new() }
     }
 }
 
@@ -750,10 +823,53 @@ impl Operations {
             operations.network.apply_availability(id, effective).map_err(io::Error::other)?;
         }
         operations.network.update_waterways(now / MINUTES_PER_DAY);
-        for reservation in operations.state.reservations.values_mut() {
+        let legacy_journeys = match operations.state.migration_journey_version {
+            0 => true, 1 | 2 => false, _ => return Err(invalid("未知旅客发车记录版本。")),
+        };
+        if legacy_journeys {
+            if operations.state.migration_audit_from!=0 || !operations.state.migration_legacy_paid.is_empty() {
+                return Err(invalid("旧档混入新原票边界。"));
+            }
+            operations.state.migration_audit_from=operations.state.next_id;
+        } else if !(1..=operations.state.next_id).contains(&operations.state.migration_audit_from)
+            || operations.state.migration_legacy_paid.iter().any(|&n|n==0 || n>=operations.state.migration_audit_from) {
+            return Err(invalid("原票审计起点无效。"));
+        }
+        let has_rail_books = operations.state.migration_journey_version == 2;
+        for (&id,reservation) in &mut operations.state.reservations {
+            if reservation.migration_rail_book.is_some() != (has_rail_books && reservation.traffic==Traffic::Migration) {
+                return Err(invalid("迁移原票分账记录与运输档版本不符。"));
+            }
+            if let Some(at)=reservation.migration_instant_hold {
+                if legacy_journeys || reservation.traffic!=Traffic::Migration || reservation.status!=Status::Held
+                    || reservation.intercepted_at.is_some() || !(0..=now).contains(&at)
+                    || reservation.plan.windows.get(reservation.leg).is_none_or(|w|w.starts!=at)
+                    || reservation.plan.route.legs.get(reservation.leg).is_none_or(|leg|leg.mode!=TransportMode::Shipping) {
+                    return Err(invalid("迁民同刻停靠凭据与实际航段不符。"));
+                }
+            }
+            let witnessed = reservation.migration_instant_hold.is_some() || reservation.leg > 0 || reservation.status.aboard()
+                || reservation.intercepted_at.is_some() || reservation.status == Status::Arrived;
+            if legacy_journeys && reservation.journey.is_some() {
+                return Err(invalid("旧运输档混有新旅客记录。"));
+            }
+            if reservation.traffic == Traffic::Migration {
+                if legacy_journeys {
+                    reservation.journey = Some(MigrationJourney { anchor:id, legacy:true, paid:false, first:if witnessed {
+                        FirstBoard::EarlierUnknown
+                    } else { FirstBoard::LegacyUnknown } });
+                }
+                let trace = reservation.journey.ok_or_else(||invalid("缺失旅客发车事实。"))?;
+                if !trace.valid_at(id,now) || witnessed && matches!(trace.first,FirstBoard::Awaiting|FirstBoard::LegacyUnknown)
+                    || matches!(trace.first,FirstBoard::At(at) if reservation.plan.windows.first().is_none_or(|w| at>w.starts
+                        || trace.anchor == id && (at != w.starts || !witnessed))) {
+                    return Err(invalid("旅客首发事实与实际运输状态冲突。"));
+                }
+            } else if reservation.journey.is_some() { return Err(invalid("非移民运输含迁籍历史。")); }
             if reservation.freight && reservation.traffic == Traffic::Passenger { reservation.traffic = Traffic::PlayerFreight; }
             if reservation.freight == reservation.traffic.seats() { return Err(invalid("存档运输服务与载荷种类不符。")); }
         }
+        operations.state.migration_journey_version = 2;
         let mut grandfathered = Vec::new();
         for (&id, reservation) in &operations.state.reservations {
             if reservation.traffic.visible() { operations.visible.insert(id); }
@@ -1574,7 +1690,9 @@ impl Operations {
             }
         }
         if traffic.visible() { self.visible.insert(id); }
-        let reservation = Reservation { plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false,
+        let journey = (traffic == Traffic::Migration).then_some(MigrationJourney { anchor:id, legacy:false, paid:true,
+            first:if status.aboard() { FirstBoard::At(self.now) } else { FirstBoard::Awaiting } });
+        let reservation = Reservation { migration_rail_book:journey.map(|_|MigrationRailBook::default()), migration_instant_hold:None, journey, plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false,
             intercepted_at: None, merchant_casualty: false, booked_legacy_bp, public_bunker_paid: None, public_fare_earned: false };
         if reservation.freight {
             self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
@@ -1590,6 +1708,90 @@ impl Operations {
 
     pub(crate) fn remaining_modes(&self, id: u64) -> impl Iterator<Item = TransportMode> + '_ {
         self.state.reservations.get(&id).into_iter().flat_map(|r| r.plan.route.legs[r.leg..].iter().map(|leg| leg.mode))
+    }
+
+    pub(crate) fn migration_journey(&self, id: u64) -> Option<MigrationJourney> {
+        self.state.reservations.get(&id)?.journey
+    }
+
+    pub(crate) fn valid_migration_owner(&self, id: u64, paid: Option<u64>, traversed: bool) -> bool {
+        self.migration_journey(id).is_some_and(|trace|
+            trace.paid == paid.is_some() && paid.is_none_or(|booking| booking == trace.anchor)
+            && !(traversed && trace.first == FirstBoard::Awaiting))
+    }
+
+    pub(crate) fn bind_legacy_migration_journey(&mut self,id:u64,paid:Option<u64>,traversed:bool) -> io::Result<()> {
+        let trace=self.state.reservations.get_mut(&id).and_then(|r|r.journey.as_mut())
+            .filter(|t|t.legacy && !t.paid && t.anchor==id)
+            .ok_or_else(||invalid("不能把新版原票伪装为旧票。"))?;
+        if let Some(booking)=paid {
+            if booking==0 || booking>id {return Err(invalid("旧票不能引用未来的预约。"));}
+            if booking>=self.state.migration_audit_from || !self.state.migration_legacy_paid.insert(booking) {
+                return Err(invalid("旧档真实原票不唯一。"));
+            }
+            trace.anchor=booking;
+            trace.paid=true;
+        }
+        if traversed && trace.first==FirstBoard::LegacyUnknown {trace.first=FirstBoard::EarlierUnknown;}
+        Ok(())
+    }
+
+    // On extinction in motion the only legal terminals are the ends of the
+    // occupied leg. A later interception can send a moving ship back.
+    pub(crate) fn migration_safe_terminals(&self,id:u64)->Option<(String,Option<String>)> {
+        let r=self.state.reservations.get(&id).filter(|r|r.traffic==Traffic::Migration)?;
+        Some(match r.status {
+            Status::Moving=>{let leg=r.plan.route.legs.get(r.leg)?;(leg.to.clone(),Some(leg.from.clone()))},
+            Status::Returning=>{let leg=r.plan.route.legs.get(r.leg)?;(leg.from.clone(),None)},
+            _=>(r.station().to_owned(),None),
+        })
+    }
+
+    pub(crate) fn observed_migration_journey(&self,id:u64,traversed:bool) -> Option<MigrationJourney> {
+        let mut trace=self.migration_journey(id)?;
+        if traversed && trace.first==FirstBoard::LegacyUnknown {trace.first=FirstBoard::EarlierUnknown;}
+        Some(trace)
+    }
+    pub(crate) fn migration_clock(&self) -> i64 { self.now }
+    pub(crate) fn completed_migration_legs(&self,id:u64)->Option<usize> {
+        self.state.reservations.get(&id).filter(|r|r.traffic==Traffic::Migration).map(|r|r.leg)
+    }
+
+    pub(crate) fn audits_population_fare(&self,booking:u64)->bool {
+        booking>=self.state.migration_audit_from || self.state.migration_legacy_paid.contains(&booking)
+    }
+    pub(crate) fn imported_population_fares(&self)->impl Iterator<Item=u64>+'_ {
+        self.state.migration_legacy_paid.iter().copied()
+    }
+
+    pub(crate) fn issued_reservation(&self, id: u64) -> bool { id != 0 && id < self.state.next_id }
+
+    pub(crate) fn migration_aboard(&self,id:u64) -> Option<bool> {
+        let r = self.state.reservations.get(&id)?;
+        (r.traffic == Traffic::Migration).then(||r.status.aboard())
+    }
+
+    pub(crate) fn migration_waiting_safe_stop(&self,id:u64) -> Option<bool> {
+        let r = self.state.reservations.get(&id)?;
+        (r.traffic == Traffic::Migration).then(||
+            r.status == Status::Returning || r.status == Status::Moving && r.stop_at_next)
+    }
+
+    // Rebook the *same* journey. Future quotes are prepared while the old
+    // contract is still intact. No intermediate fallible charge or release.
+    pub(crate) fn rebook_held_migration(&mut self,old:u64,plan:Plan,traversed:bool) -> io::Result<u64> {
+        let previous=self.state.reservations.get(&old).filter(|r| r.status==Status::Held && r.traffic==Traffic::Migration)
+            .ok_or_else(||invalid("改签没有已停靠的移民原合同。"))?;
+        if previous.plan.load != plan.load { return Err(invalid("改签不可重售原合同空位。")); }
+        let mut trace=self.observed_migration_journey(old,traversed).ok_or_else(||invalid("改签缺少原旅程。"))?;
+        let rail_book=previous.migration_rail_book.clone().ok_or_else(||invalid("改签不能遗失原区段分账。"))?;
+        let id=self.reserve_migration(plan)?;
+        let r=self.state.reservations.get_mut(&id).expect("new reservation");
+        if r.status.aboard() { trace.board(self.now); }
+        r.journey=Some(trace);
+        r.migration_rail_book=Some(rail_book);
+        self.finish(old);
+        Ok(id)
     }
 
     pub fn plan(&self, id: u64) -> Option<&Plan> { Some(&self.state.reservations.get(&id)?.plan) }
@@ -1812,11 +2014,24 @@ impl Operations {
     /// Derived from declared-war fleet control, independently of physical closures.
     /// Unsailed loads wait at their terminal. A ship already at sea must return
     /// from its current position before the existing diversion/refund path runs.
+    #[cfg(test)]
     pub(crate) fn set_naval_access(&mut self, owners: BTreeMap<String, Vec<String>>, blocked: BTreeMap<String, BTreeSet<String>>) -> io::Result<()> {
         self.apply_naval_access(owners, blocked, &BTreeMap::new())
     }
 
     pub(crate) fn apply_naval_access(&mut self, owners: BTreeMap<String, Vec<String>>, blocked: BTreeMap<String, BTreeSet<String>>, exposure: &BTreeMap<String, BTreeSet<String>>) -> io::Result<()> {
+        self.apply_naval_access_mode(owners,blocked,exposure,false)
+    }
+
+    // Typed native restore replays topology; it may not silently transform a
+    // saved migration reservation into Held/Returning and thereby fake a dock.
+    pub(crate) fn restore_migration_sea_access(&mut self,owners:BTreeMap<String,Vec<String>>,
+        blocked:BTreeMap<String,BTreeSet<String>>) -> io::Result<()> {
+        self.apply_naval_access_mode(owners,blocked,&BTreeMap::new(),true)
+    }
+
+    fn apply_naval_access_mode(&mut self, owners:BTreeMap<String,Vec<String>>,
+        blocked:BTreeMap<String,BTreeSet<String>>, exposure:&BTreeMap<String,BTreeSet<String>>, restoring:bool) -> io::Result<()> {
         if self.network.sea_owners == owners && self.network.sea_blockades == blocked { return Ok(()); }
         if blocked.values().flatten().any(|id| self.network.segment(id).is_none_or(|s| s.mode != TransportMode::Shipping)) {
             return Err(invalid("海军封锁引用了无效海运航段。"));
@@ -1829,6 +2044,9 @@ impl Operations {
                 .flat_map(|place| owners.get(self.network.routing_node(place).unwrap_or(place)).into_iter().flatten())
                 .any(|owner| blocked.get(owner).is_some_and(|edges| edges.contains(&leg.segment_id)));
             if !closed { continue; }
+            if restoring && r.traffic==Traffic::Migration {
+                return Err(invalid("存档迁籍运输状态与重建线路限制相冲突。"));
+            }
             let returning = r.status == Status::Moving && self.now > r.plan.windows[r.leg].starts;
             if returning && self.now.checked_add(self.now - r.plan.windows[r.leg].starts).is_none() {
                 return Err(invalid("返航时间超出世界时钟范围。"));
@@ -1851,6 +2069,10 @@ impl Operations {
             if r.freight && r.status == Status::Moving { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
             if !returning && r.status.aboard() {
                 Self::adjust_aboard(&self.network, &mut self.aboard, r, false);
+            }
+            if !returning && r.status==Status::Moving && r.traffic==Traffic::Migration
+                && self.now==r.plan.windows[r.leg].starts {
+                r.migration_instant_hold=Some(self.now);
             }
             r.status = if returning { Status::Returning } else { Status::Held };
             r.intercepted_at = returning.then_some(self.now);
@@ -1953,6 +2175,7 @@ impl Operations {
                     let r = self.state.reservations.get_mut(&id).unwrap();
                     if r.plan.pooled_steam && amount > 0 { r.public_bunker_paid = Some((r.leg, amount)); }
                     r.status = Status::Moving;
+                    if let Some(trace) = &mut r.journey { trace.board(at); }
                     Self::board_gate(&mut self.state.canal_passages,r);
                     Self::adjust_aboard(&self.network, &mut self.aboard, r, true);
                     if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
@@ -2664,7 +2887,8 @@ mod tests {
             let plan = Plan { freight_gates:false, route: Arc::new(route), naval_origin: None, steam_vessel: None, liner_fuel_fare: None, bunker_calls: BTreeMap::new(), pooled_steam: false, tier_berths: false, insured_merchant: false, load, departure,
                 windows: vec![Window { starts: departure, ends: departure + i64::from(profile.travel_minutes) }],
                 congestion_tariff: true, service_limits: true };
-            state.reservations.insert(state.next_id, Reservation { plan, freight: !traffic.seats(), traffic, leg: 0,
+            state.reservations.insert(state.next_id, Reservation { migration_rail_book:(traffic==Traffic::Migration).then(MigrationRailBook::default), migration_instant_hold:None, journey: (traffic == Traffic::Migration).then_some(
+                MigrationJourney { anchor:state.next_id,legacy:false,paid:true,first:if departure == 0 { FirstBoard::At(0) } else { FirstBoard::Awaiting } }), plan, freight: !traffic.seats(), traffic, leg: 0,
                 status: if departure == 0 { Status::Moving } else { Status::Scheduled }, stop_at_next: false, intercepted_at: None, merchant_casualty: false,
                 booked_legacy_bp: BTreeMap::new(), public_bunker_paid: None, public_fare_earned: false });
             state.next_id += 1;

@@ -601,6 +601,7 @@ impl WorldBootstrap {
             #[cfg(test)]
             crop_day_offset: 0,
             pending_day_start: None,
+            p114_committed_day: 0,
             intraday: Default::default(),
             player,
             player_origin,

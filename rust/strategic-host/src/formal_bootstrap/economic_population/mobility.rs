@@ -116,7 +116,7 @@ impl InitialWorld {
         for (pool, center) in &book.pool_markets {
             // Do not move a split census pool on the strength of one of its
             // markets, or reclassify the funds of passengers still in transit.
-            if self.migration_reserved_at(pool) == 0 && book.portions(pool, center, 1).len() == 1 {
+            if self.migration_vital_batches(pool)?.is_empty() && book.portions(pool, center, 1).len() == 1 {
                 pools.entry(center).or_default().push(pool);
             }
         }

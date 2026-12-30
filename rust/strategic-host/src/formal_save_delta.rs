@@ -322,6 +322,13 @@ pub(crate) fn prepare(mut neutral: Value, layout: MarketLayout) -> io::Result<Va
     // A topology tag is a format discriminator, never an inherited default.
     // Even an unchanged EdgeV2 world must store it in the WWOB delta body.
     neutral.as_object_mut().ok_or_else(bad)?.remove("military_grid_topology");
+    // The baseline must not seed a new generation or daily checkpoint into an old slot.
+    neutral.as_object_mut().ok_or_else(bad)?.remove("p114_committed_day");
+    neutral.as_object_mut().ok_or_else(bad)?.remove("p114_savings_version");
+    let transport = neutral.get_mut("transport").and_then(Value::as_object_mut).ok_or_else(bad)?;
+    for key in ["migration_journey_version", "migration_audit_from", "migration_legacy_paid"] {
+        transport.remove(key);
+    }
     // A pre-armory delta must reach Finance with None so itemized payments
     // can establish stock. An explicit empty book still requires reconciliation.
     neutral.get_mut("finance").and_then(Value::as_object_mut).ok_or_else(bad)?
@@ -415,7 +422,7 @@ pub(super) fn pack(world: &InitialWorld) -> io::Result<Value> {
     if !changes(&mut snapshot, &world.native_opening) {
         snapshot = Value::Object(Default::default());
     }
-    Ok(Value::Array(vec![place, version, Value::Bool(office), snapshot]))
+    Ok(Value::Array(vec![place, version, Value::Bool(office), snapshot, Value::from(11403)]))
 }
 
 fn explicit_topology(patch: &serde_json::Map<String, Value>) -> io::Result<GridTopology> {
@@ -428,9 +435,11 @@ pub(super) fn load(
     header: &NativeSlotSummary,
     admission: NativeAdmission,
 ) -> io::Result<InitialWorld> {
-    if body.as_array().is_none_or(|v| v.len() != 4) {
-        return Err(bad());
-    }
+    let generation = match body.as_array().map(Vec::as_slice) {
+        Some([_, _, _, _]) => 0, // Genuine pre-P1-14 delta
+        Some([_, _, _, _, g]) if matches!(g.as_u64(), Some(114 | 11403)) => g.as_u64().unwrap(),
+        _ => return Err(bad()),
+    };
     let place: Option<String> = serde_json::from_value(body[0].take())?;
     let version: Option<u32> = serde_json::from_value(body[1].take())?;
     let office = body[2].as_bool().ok_or_else(bad)?;
@@ -440,6 +449,11 @@ pub(super) fn load(
         value.as_object().or_else(|| value.get(0)?.as_object())
     }
     let patch = object(&body[3]).ok_or_else(bad)?;
+    if patch.contains_key("p114_committed_day") != (generation != 0)
+        || patch.contains_key("p114_savings_version") != (generation == 11403)
+        || generation == 11403 && patch.get("p114_savings_version").and_then(Value::as_u64) != Some(3) {
+        return Err(invalid("存档格式代际与人口完成标记不符。"));
+    }
     // Read the explicit tag before reconstructing the neutral opening and
     // any geometry-dependent state. Null and unknown strings are invalid.
     let topology = explicit_topology(patch)?;
@@ -485,9 +499,15 @@ pub(super) fn load(
 fn treasury_armory_delta_preserves_absent_and_explicit_books() -> io::Result<()> {
     let neutral = json!({
         "character": "{}", "ledger": ["map", []], "local_markets": {},
-        "finance": {"treasury_armories": {}, "other": 1}
+        "finance": {"treasury_armories": {}, "other": 1},
+        "p114_committed_day": 0, "p114_savings_version": 3,
+        "transport": {"migration_journey_version": 2, "migration_audit_from": 1,
+            "migration_legacy_paid": [], "next_id": 1}
     });
     let base = prepare(neutral, MarketLayout::Legacy)?;
+    assert!(base.get("p114_committed_day").is_none());
+    assert!(base.get("p114_savings_version").is_none());
+    assert_eq!(base["transport"], json!({"next_id": 1}));
     let old = expand(json!({"finance": {"other": 2}}), &base)?;
     assert!(old["finance"].get("treasury_armories").is_none());
     for book in [json!({}), json!({"owner": {"small_arms": {"center": {

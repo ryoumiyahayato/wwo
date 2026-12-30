@@ -144,11 +144,45 @@ impl InitialWorld {
 }
 
 impl super::super::Finance {
+    // Corridor work is keyed permanently by physical edge; authorize_works
+    // refuses replacement. Do not silently assume an expired legacy batch paid zero.
+    pub(in crate::formal_bootstrap) fn know_old_population_rail(&self, at:i64,
+        segments:Option<&[String]>, paid:&BTreeMap<usize,[i64;2]>) -> bool {
+        let day=at/crate::formal_clock::MINUTES_PER_DAY;
+        let possible=|w:&CorridorWork| w.concession.as_ref().is_some_and(|g|g.started<=day);
+        match segments {
+            Some(legs)=>legs.iter().enumerate().all(|(i,s)| paid.contains_key(&i)
+                || !self.works.get(s).is_some_and(possible)),
+            None=>!self.works.values().any(possible),
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn confirm_rail_recipient(&self,segment:&str,side:usize,to:&str)->bool {
+        self.works.get(segment).and_then(|w|Some((w,w.concession.as_ref()?))).is_some_and(|(w,g)|
+            w.completed() && if side==0 {to.strip_prefix("account:treasury:")==Some(w.government.as_str())}
+                else {side==1 && to==g.investor_account})
+    }
+
+    /// Freeze original eligible ordinals, not tariff estimates or future works.
+    pub(in crate::formal_bootstrap) fn original_migration_rail_legs(&self,plan:&Plan)
+        -> std::collections::BTreeSet<usize> {
+        plan.route().legs.iter().enumerate().filter_map(|(i,leg)|
+            (plan.leg_fare(i)>0 && self.works.get(&leg.segment_id)
+                .is_some_and(|r|r.completed() && r.concession.is_some())).then_some(i)).collect()
+    }
+
     /// Called only on a successfully paid fare. Reimburse actual maintenance,
     /// divide the remainder and leave each recipient's centime rounding on its own side.
     pub(in crate::formal_bootstrap) fn divide_rail_fares(&mut self,plan:&Plan,ledger:&mut Ledger,id:u64,carrier:&str,minute:i64)->io::Result<()>{
+        self.divide_rail_fares_selected(plan,ledger,id,carrier,minute,None)
+    }
+
+    pub(in crate::formal_bootstrap) fn divide_rail_fares_selected(&mut self,plan:&Plan,
+        ledger:&mut Ledger,id:u64,carrier:&str,minute:i64,
+        original:Option<&std::collections::BTreeSet<usize>>)->io::Result<()> {
         if self.works.is_empty(){return Ok(())}
         for (i,leg) in plan.route().legs.iter().enumerate() {
+            if original.is_some_and(|signed|!signed.contains(&i)){continue;}
             let Some(row)=self.works.get_mut(&leg.segment_id).filter(|r|r.completed()) else{continue};
             let Some(g)=row.concession.as_mut() else{continue};
             let batch=format!("rail-rent:{id}:{i}");

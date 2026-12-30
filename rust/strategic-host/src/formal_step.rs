@@ -65,7 +65,7 @@ fn stage_error(error: io::Error, minute: i64, incomplete: bool) -> io::Error {
     let stage = PHASE.get();
     let mut report = crate::diagnostics::DiagnosticReport::from_error(stage, &error);
     let (code, impact) = if incomplete {
-        ("world.day.incomplete", "当日日结未完成，当前状态不可继续推进或保存；请重新载入上一次有效存档。")
+        ("world.day.incomplete", "本次结算未完成，当前状态不可继续推进或保存；请重新载入上一次有效存档。")
     } else {
         ("world.read.failed", "本次读取未完成；已结算的世界状态未回滚。")
     };
@@ -215,7 +215,7 @@ impl DaySettlement {
                 let cause = payload.downcast_ref::<String>().map(String::as_str)
                     .or_else(|| payload.downcast_ref::<&str>().copied())
                     .unwrap_or("日结线程出现非文本异常");
-                let when = world.pending_day_start.and_then(next_day_boundary)
+                let when = world.intraday.boundary_target_minute
                     .unwrap_or_else(|| world.clock.snapshot().total_minutes);
                 let error = stage_error(io::Error::other(cause.to_owned()), when, mutating);
                 if mutating {
@@ -255,6 +255,8 @@ impl Drop for DaySettlement {
 // population change. A mid-day restore can always rebuild a missing entry.
 #[derive(Default)]
 pub(super) struct Intraday {
+    // Exact attempted minute even for non-midnight arrivals. Never serialized.
+    pub(super) boundary_target_minute: Option<i64>,
     // One terminal failure; never serialize transient diagnostics.
     pub(super) failure: Option<crate::diagnostics::DiagnosticReport>,
     // Immutable terminal-to-edge incidence; availability and ownership are read live.
@@ -345,7 +347,7 @@ impl InitialWorld {
             if let Some(start) = self.pending_day_start {
                 // Other domains may already have posted receipts. Keep this
                 // state quarantined; restoring the clock alone is not rollback.
-                let minute = next_day_boundary(start).unwrap_or(start.snapshot().total_minutes);
+                let minute = self.intraday.boundary_target_minute.unwrap_or(start.snapshot().total_minutes);
                 let error = stage_error(error, minute, true);
                 self.intraday.failure = Some(crate::diagnostics::DiagnosticReport::from_error(PHASE.get(), &error));
                 self.clock = start;
@@ -365,6 +367,14 @@ impl InitialWorld {
         if target.fixed_steps_since(self.clock) < 0 {
             return Err(invalid("formal settlement cannot move the clock backwards"));
         }
+        // Outstanding rail splits already have a paid booking. Complete that exact
+        // obligation before clocks, arrivals or new bookings move; never buy a second ticket.
+        let now = self.clock.snapshot().total_minutes;
+        self.pending_day_start = Some(self.clock);
+        self.intraday.boundary_target_minute = Some(now);
+        self.resume_migration_rail_fares(now)?;
+        self.pending_day_start = None;
+        self.intraday.boundary_target_minute = None;
         let crossed_day = target.current_day() != self.clock.current_day();
         if crossed_day {
             phase!("check_responsibility", self.macro_economy.check_responsibility(self.population.totals(), &self.managed_residents(managed_population)?))?;
@@ -401,6 +411,7 @@ impl InitialWorld {
                 if self.macro_economy.last_settlement_hour()
                     .checked_add(MINUTES_PER_DAY / super::MINUTES_PER_HOUR)
                     != Some(boundary.current_hour())
+                    || self.p114_committed_day.checked_add(1) != Some(boundary.current_day())
                 {
                     return Err(invalid("formal settlement requires the next daily boundary"));
                 }
@@ -408,8 +419,13 @@ impl InitialWorld {
                     TIMING.set(Some((minute - 15, std::time::Instant::now())));
                 }
                 self.pending_day_start = Some(self.clock);
+                self.intraday.boundary_target_minute = Some(minute);
                 Some(phase!("settle_day", self.settle_day(boundary, managed_population))?)
             } else {
+                // From the first transport write until every arrival/action at this
+                // minute finishes, the only recovery point is a previous complete slot.
+                self.pending_day_start = Some(self.clock);
+                self.intraday.boundary_target_minute = Some(minute);
                 self.clock = boundary;
                 mark("boundary");
                 self.advance_paid_transport(minute);
@@ -482,7 +498,7 @@ impl InitialWorld {
                 phase!("settle_banknotes", self.settle_banknotes())?;
                 mark("credit");
                 phase!("settle_population_development_day", self.settle_population_development_day(boundary, &inputs));
-                phase!("review_background_migration", self.review_background_migration(managed_population, &inputs));
+                phase!("review_background_migration", self.review_background_migration(managed_population, &inputs))?;
                 mark("population_development");
                 phase!("plan_household_orders", self.plan_household_orders())?;
                 mark("plan_household_orders");
@@ -545,7 +561,6 @@ impl InitialWorld {
                 phase!("file_world_events", self.file_world_event_close(minute));
                 phase!("deliver_telegraph", self.deliver_telegraph(minute));
                 self.factory_roll_close(minute);
-                self.pending_day_start = None;
                 if let Some(start) = close {
                     crate::runtime_perf::stage(minute - 15, "settle_day", start.elapsed());
                 }
@@ -556,12 +571,20 @@ impl InitialWorld {
                 phase!("sync_market_quotes", self.sync_market_quotes());
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut refresh_measure, 5);
+                // Publish the day marker LAST: population, carry, manifests, wallets,
+                // receipts, and transport tails already succeeded. No disk journal,
+                // full-world clone, second census pass, or replay on this instance.
+                self.p114_committed_day = boundary.current_day();
+                self.pending_day_start = None;
+                self.intraday.boundary_target_minute = None;
                 if !already_fighting && self.land_battle_in_progress() {
                     // Return at contact. The next host tick uses the battle clock.
                     return Ok(());
                 }
             } else {
                 phase!("deliver_telegraph", self.deliver_telegraph(minute));
+                self.pending_day_start = None;
+                self.intraday.boundary_target_minute = None;
             }
         }
         self.clock = target;

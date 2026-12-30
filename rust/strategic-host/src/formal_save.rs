@@ -14,6 +14,8 @@ use serde_json::{json, Value};
 use std::{collections::{BTreeMap, BTreeSet}, fs, io::{self, BufRead, BufReader, Read, Write}, path::Path, time::{SystemTime, UNIX_EPOCH}};
 use wwo_character_core::SocialFacts;
 
+mod unique_json;
+
 // Absent optional records are valid legacy saves. Within a present record these
 // fields are assertions of fact: do not synthesize identities, principal or dates.
 pub(crate) mod record_field {
@@ -277,14 +279,9 @@ fn read_native_slot_with_admission(
         delta::load(read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?,
             bootstrap, &summary, admission)?
     } else {
-        let saved: WorldSnapshot = if matches!(admission, NativeAdmission::CurrentGame) {
-            // Read the explicit marker before WorldSnapshot restores ledger aliases.
-            let value: Value = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
-            admission.validate(saved_grid_topology(value.get("military_grid_topology"))?)?;
-            value.try_into()?
-        } else {
-            read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?
-        };
+        let unique_json::UniqueJson(value) = read_native_body(reader, encoding, header_bytes, NATIVE_LIMITS)?;
+        admission.validate(saved_grid_topology(value.get("military_grid_topology"))?)?;
+        let saved: WorldSnapshot = value.try_into()?;
         bootstrap.restore_using_opening(saved, Some(summary.written_access.unwrap_or(true)),
             None, summary.economic_opening)?
     };

@@ -550,7 +550,7 @@ impl InitialWorld {
                 }
             }
         }
-        if !live { return self.transport.set_naval_access(owners, restrictions); }
+        if !live { return self.transport.restore_migration_sea_access(owners, restrictions); }
         for (owner, edges) in protected {
             if let Some(eligible) = exposure.get_mut(&owner) { eligible.retain(|id| !edges.contains(id)); }
         }
@@ -559,6 +559,10 @@ impl InitialWorld {
 
     pub(super) fn refresh_naval_access(&mut self) -> io::Result<()> {
         self.apply_fleet_access(true)?;
+        // A newly boarded civilian migration may be back at its departure
+        // station at the same minute. Retire only already-extinct, safely
+        // stopped contracts; this does not settle a living arrival.
+        self.finish_extinct_transit(self.transport.migration_clock())?;
         // A command may be followed immediately by a native save. Keep held
         // manifests and refunds consistent without delivering pending arrivals.
         self.macro_economy.settle_held_transport(

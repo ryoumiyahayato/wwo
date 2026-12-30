@@ -21,6 +21,170 @@ pub(super) struct Exposure {
     mothers: f64,
     available: u64,
 }
+type Cohort = crate::formal_population::CohortId;
+// Stable manifest key, original demographic group, current live class counts.
+type VitalBatch = (String, Option<Cohort>, [u64; 5]);
+// The expected state makes the population -> manifest hand-off compare-and-set.
+type BatchLoss = (String, [u64; 5], [u64; 5]);
+
+fn invalid_vital(pool: &str, message: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, format!("migration vital settlement {pool}: {message}"))
+}
+
+// A regional responsibility is a count by census root, not a count for each
+// market or child pool. There is no per-person/cohort identity in the input.
+// Distribute that one count over the ordinary non-serving, non-ticket prefix
+// of each group (stable pool/cohort order). Differences use ONE root-wide
+// denominator, not separately rounded market, pool and class shares.
+#[derive(Clone, Copy)]
+struct VitalProtection { quota: u64, capacity: u64, start: u64, end: u64 }
+
+impl VitalProtection {
+    fn prefix(&self, position: u64) -> u64 {
+        // The staging pass verifies quota <= capacity and the bounds. An
+        // empty capacity is possible only for zero quota.
+        (u128::from(self.quota) * u128::from(position) / u128::from(self.capacity.max(1))) as u64
+    }
+
+    fn protect_groups(&self, pool: &str, groups: &mut [(Option<Cohort>, u64)],
+        batches: &[VitalBatch]) -> io::Result<u64>
+    {
+        if self.quota > self.capacity || self.start > self.end || self.end > self.capacity {
+            return Err(invalid_vital(pool, "invalid external responsibility interval"));
+        }
+        let mut held = BTreeMap::<Option<Cohort>, u64>::new();
+        for (_, id, live) in batches {
+            let slot = held.entry(id.clone()).or_default();
+            for &n in live {
+                *slot = slot.checked_add(n).ok_or_else(|| invalid_vital(pool, "booked group overflow"))?;
+            }
+        }
+        let mut cursor = self.start;
+        for (id, n) in groups {
+            let passengers = held.remove(&*id).unwrap_or(0);
+            let ordinary = n.checked_sub(passengers)
+                .ok_or_else(|| invalid_vital(pool, "booked group exceeds its own non-serving census"))?;
+            let next = cursor.checked_add(ordinary).filter(|&x| x <= self.end)
+                .ok_or_else(|| invalid_vital(pool, "invalid ordinary resident interval"))?;
+            *n -= self.prefix(next) - self.prefix(cursor);
+            cursor = next;
+        }
+        if cursor != self.end || !held.is_empty() {
+            return Err(invalid_vital(pool, "unmatched ordinary resident or manifest group"));
+        }
+        Ok(self.prefix(self.end) - self.prefix(self.start))
+    }
+}
+
+// A single census pool, a single ordered exposure axis, a single integer total.
+// Each existing cohort is one interval. Subdivide its suffix into stable manifest
+// intervals and their five existing classes. Use the same cumulative count T at
+// EVERY boundary, never a second mortality rate or fresh rounding of assigned
+// deaths. Differences telescope across stayers, manifests, classes and cohorts.
+fn partition_vital_deaths(
+    pool: &str,
+    groups: Vec<(Option<Cohort>, u64)>,
+    available: u64,
+    deaths: u64,
+    day: i64,
+    batches: Vec<VitalBatch>,
+) -> io::Result<(Vec<(Option<Cohort>, u64)>, Vec<BatchLoss>)> {
+    if deaths > available {
+        return Err(invalid_vital(pool, "deaths exceed exposure"));
+    }
+    // Adapter reads only this source's pending entries in strict stable-key order.
+    if batches.windows(2).any(|pair| pair[0].0 >= pair[1].0) {
+        return Err(invalid_vital(pool, "duplicate or unordered manifest key"));
+    }
+    let mut by_cohort = BTreeMap::<_, Vec<_>>::new();
+    for (key, cohort, live) in batches {
+        by_cohort.entry(cohort).or_default().push((key, live));
+    }
+    let offset = (u128::from((day as u64).reverse_bits()) * u128::from(available)) >> 64;
+    let cumulative = |x: u64| -> u64 {
+        ((u128::from(deaths) * u128::from(x) + offset) / u128::from(available.max(1))) as u64
+    };
+    let mut start = 0u64;
+    let mut previous = 0;
+    let mut census = Vec::new();
+    let mut passenger = Vec::new();
+    for (id, n) in groups {
+        let end = start.checked_add(n)
+            .filter(|&end| end <= available)
+            .ok_or_else(|| invalid_vital(pool, "invalid cohort exposure interval"))?;
+        let through_end = cumulative(end);
+        if let Some(rows) = by_cohort.remove(&id) {
+            let total = rows.iter().flat_map(|(_, live)| live.iter())
+                .try_fold(0u64, |s, &x| s.checked_add(x))
+                .filter(|&sum| sum <= n)
+                .ok_or_else(|| invalid_vital(pool, "combined manifests exceed their own non-serving cohort"))?;
+            let mut edge = end - total;
+            let mut count = cumulative(edge);
+            for (key, live) in rows {
+                let lost = std::array::from_fn(|c| {
+                    edge += live[c]; // All manifests/classes together fit this group.
+                    let next = cumulative(edge);
+                    let delta = next - count;
+                    count = next;
+                    delta
+                });
+                if lost != [0; 5] { passenger.push((key, live, lost)); }
+            }
+        }
+        let lost = through_end - previous;
+        if lost != 0 { census.push((id, lost)); }
+        previous = through_end;
+        start = end;
+    }
+    if start != available || previous != deaths || !by_cohort.is_empty() {
+        return Err(invalid_vital(pool, "inconsistent exposure or missing manifest cohort"));
+    }
+    Ok((census, passenger))
+}
+
+// Household classes are a separate marginal, not extra people. The baseline
+// reweights the complete class profile whenever a pool changes size. With paid
+// manifests present this can round away a known surviving class. Reweight only
+// the non-ticket remainder; newborns increase that remainder and never a ticket.
+fn origin_classes_after_vitals(
+    pool: &str,
+    residents: u64,
+    prior: [u64; 5],
+    held: [u64; 5],
+    lost: [u64; 5],
+    births: u64,
+    deaths: u64,
+) -> io::Result<Option<[u64; 5]>> {
+    if prior.iter().map(|&n| u128::from(n)).sum::<u128>() != u128::from(residents)
+        || (0..5).any(|c| held[c] > prior[c] || lost[c] > held[c])
+    {
+        return Err(invalid_vital(pool, "paid classes exceed the population's class marginal"));
+    }
+    let stay = std::array::from_fn::<_, 5, _>(|c| prior[c] - held[c]);
+    let live = std::array::from_fn::<_, 5, _>(|c| held[c] - lost[c]);
+    let origin_after = residents.checked_sub(deaths).and_then(|n| n.checked_add(births))
+        .ok_or_else(|| invalid_vital(pool, "invalid post-vitals census size"))?;
+    // A zero class history is not a usable weight vector. Empty pools keep the
+    // native baseline's prior history; no saved class floor is needed at zero.
+    if origin_after == 0 { return Ok(None); }
+    let remainder = origin_after.checked_sub(live.iter().sum())
+        .ok_or_else(|| invalid_vital(pool, "live paid classes exceed post-vitals census"))?;
+    let weights = if stay == [0; 5] { prior } else { stay };
+    // If every former resident booked, only newborns can start a non-ticket
+    // population. Use the pool's household profile, not individual parentage.
+    let total: u64 = weights.iter().sum();
+    if total == 0 { return Err(invalid_vital(pool, "missing household profile")); }
+    let mut prefix = 0u64;
+    let mut prev = 0;
+    Ok(Some(std::array::from_fn(|c| {
+        prefix += weights[c];
+        let next = (u128::from(prefix) * u128::from(remainder) / u128::from(total)) as u64;
+        let value = live[c] + next - prev;
+        prev = next;
+        value
+    })))
+}
+
 pub(super) type ExposurePlan = ((i64, usize, u64, u64), Vec<(String, Exposure)>);
 
 impl InitialWorld {
@@ -57,19 +221,15 @@ impl InitialWorld {
     }
 
     fn pool_exposure(&self, pool: &str, boundary: GameClock) -> Exposure {
-        let unclassified = self
-            .population
-            .unclassified(pool)
-            .unwrap_or(0)
-            .saturating_sub(self.migration_reserved_at(pool));
+        // Booking excludes labour and recruitment, not origin vital exposure.
+        // A booked resident is already in this census until actual arrival.
+        let unclassified = self.population.unclassified(pool).unwrap_or(0);
         let mut mothers = unclassified as f64 * 0.23;
         let mut groups: Vec<_> = self
             .population
             .cohorts_in(pool)
             .map(|(id, definition, n)| {
-                let n = n
-                    .saturating_sub(self.service.cohort_serving(pool, id))
-                    .saturating_sub(self.migration_reserved_cohort(pool, Some(id)));
+                let n = n.saturating_sub(self.service.cohort_serving(pool, id));
                 mothers +=
                     self.population.reproductive_share(id, definition, boundary) * n as f64;
                 (Some(id.clone()), n)
@@ -177,16 +337,52 @@ impl InitialWorld {
         // Births and deaths only change membership in their own pool. Compute
         // exposure and cohort rounding independently, then post in census order.
         let mut prepared = cache.map(|(_, rows)| rows.into_iter());
-        let pools: Vec<_> = book.pool_markets.iter().map(|(pool, center)| {
-            let cached = prepared.as_mut().and_then(|rows| rows.next())
+        // Reuse the existing stable pool collection. Only nonzero externally
+        // managed roots require a capacity prefix. No new world scan, no
+        // saved index, no passenger-by-passenger allocation, no reliance on
+        // the midpoint of an itinerary or on the traveller's current market.
+        let mut root_capacity = BTreeMap::<&str, u64>::new();
+        let pools = book.pool_markets.iter().map(|(pool, center)| -> io::Result<_> {
+            let mut cached = prepared.as_mut().and_then(|rows| rows.next())
                 .filter(|(id, _)| id == pool).map(|(_, e)| e);
-            (pool, center, cached)
-        }).collect();
-        let changes: Vec<_> = pools.into_par_iter().map(|(pool, center, cached)| {
-            let node = &self.macro_economy.local[center];
-            let external = protected.get(&node.unit).copied().unwrap_or(0);
-            let Exposure { groups, mothers, available } = cached.unwrap_or_else(|| self.pool_exposure(pool, boundary));
-            let exposure = available.saturating_sub(external);
+            let slice = if protected.is_empty() { None } else {
+                let unit = &self.macro_economy.local[center].unit;
+                match protected.get_key_value(unit) {
+                    Some((unit, &quota)) if quota != 0 => {
+                        let raw = cached.get_or_insert_with(|| self.pool_exposure(pool, boundary));
+                        let batches = self.migration_vital_batches(pool)?;
+                        let booked = batches.iter().flat_map(|(_, _, live)| live.iter())
+                            .try_fold(0u64, |sum, &n| sum.checked_add(n))
+                            .ok_or_else(|| invalid_vital(pool, "booked population overflow"))?;
+                        let ordinary = raw.available.checked_sub(booked)
+                            .ok_or_else(|| invalid_vital(pool, "booked residents exceed non-serving census"))?;
+                        let entry = root_capacity.entry(unit.as_str()).or_default();
+                        let start = *entry;
+                        *entry = start.checked_add(ordinary)
+                            .ok_or_else(|| invalid_vital(pool, "regional capacity overflow"))?;
+                        Some(Box::new((unit.as_str(), quota, start, *entry, batches)))
+                    }
+                    _ => None,
+                }
+            };
+            Ok((pool, center, cached, slice))
+        }).collect::<io::Result<Vec<_>>>()?;
+        for (unit, &quota) in protected {
+            if quota > root_capacity.get(unit.as_str()).copied().unwrap_or(0) {
+                return Err(invalid_vital(unit, "external responsibility exceeds available non-serving non-ticket residents"));
+            }
+        }
+        let changes: Vec<_> = pools.into_par_iter().map(|(pool, center, cached, slice)| {
+            let Exposure { mut groups, mothers, available } = cached.unwrap_or_else(|| self.pool_exposure(pool, boundary));
+            let (batches, exposure) = match slice {
+                Some(slice) => {
+                    let (unit, quota, start, end, batches) = *slice;
+                    let guard = VitalProtection { quota, capacity: root_capacity[unit], start, end };
+                    let excluded = guard.protect_groups(pool, &mut groups, &batches)?;
+                    (batches, available - excluded)
+                }
+                None => (self.migration_vital_batches(pool)?, available),
+            };
             // Monthly scenario rates. Persistent undernutrition suppresses births and elevates mortality.
             let rates = book.local_rates(pool, center, exposure, |center| {
                 let node = &self.macro_economy.local[center];
@@ -206,26 +402,39 @@ impl InitialWorld {
             let mut carry = self.macro_economy.local[account].demographic_remainders
                 .get(pool).copied().unwrap_or_default();
             let [births, natural, famine] = daily_vitals(exposure, rates, &mut carry);
-            let deaths = (natural + famine).min(exposure);
-            // Rotate the rounding point through [0, available) so that a small
-            // daily loss does not always fall on the last (often newborn) cohort.
-            let offset = (u128::from((day as u64).reverse_bits()) * u128::from(available)) >> 64;
-            let mut covered = 0u64;
-            let mut removed = 0u64;
-            let mut losses = Vec::new();
-            for (id, n) in groups {
-                covered += n;
-                let target = ((u128::from(deaths) * u128::from(covered) + offset)
-                    / u128::from(available.max(1))) as u64;
-                let loss = target - removed;
-                if loss > 0 {
-                    losses.push((id, loss));
-                    removed += loss;
+            let deaths = natural.saturating_add(famine).min(exposure);
+            let mut held = [0u64; 5];
+            for (key, _, live) in &batches {
+                if self.migration_vital_has_class_evidence(key) {
+                    for (sum, &n) in held.iter_mut().zip(live) {
+                        *sum = sum.checked_add(n).ok_or_else(|| invalid_vital(pool, "class census overflow"))?;
+                    }
                 }
             }
-            (pool, center, account, carry, losses, births, deaths.saturating_sub(natural))
-        }).collect();
-        for (pool, center, account, carry, losses, births, famine) in changes {
+            let (losses, passenger) = partition_vital_deaths(pool, groups, exposure, deaths, day, batches)?;
+            let origin_classes = if held != [0; 5] && (births != 0 || deaths != 0) {
+                let residents = self.population.resident_pool(pool)
+                    .ok_or_else(|| invalid_vital(pool, "missing original census"))?;
+                let mut lost = [0u64; 5];
+                for (key, _, counts) in &passenger {
+                    if self.migration_vital_has_class_evidence(key) {
+                        // Each per-class loss is bounded by its checked slot above.
+                        for (sum, &n) in lost.iter_mut().zip(counts) { *sum += n; }
+                    }
+                }
+                origin_classes_after_vitals(pool, residents, self.population.market_classes(pool, residents),
+                    held, lost, births, deaths)?
+            } else { None };
+            // Preflight all row changes, finance and any terminal reservation
+            // action here, before a single census event or carry is published.
+            let plans = passenger.into_iter().map(|(key, expected, lost)|
+                self.prepare_migration_vital_losses(&key, expected, lost)
+            ).collect::<io::Result<Vec<_>>>()?;
+            Ok((pool, center, account, carry, losses, births, deaths.saturating_sub(natural), plans, origin_classes))
+        }).collect::<io::Result<Vec<_>>>()?;
+        let mut reductions = Vec::new();
+        for (pool, center, account, carry, losses, births, famine, passenger, origin_classes) in changes {
+            reductions.extend(passenger);
             self.macro_economy.local.get_mut(account).unwrap().demographic_remainders.insert(pool.clone(), carry);
             for (id, loss) in losses {
                 match id {
@@ -237,8 +446,14 @@ impl InitialWorld {
                 self.population
                     .record_anonymous_births(pool, births, minute)?;
             }
+            if let Some(classes) = origin_classes {
+                self.population.set_market_classes(pool, classes);
+            }
             self.macro_economy.local.get_mut(center).unwrap().famine_deaths += famine;
         }
+        // No second census event or charge. Manifest and funds change together
+        // inside the enclosing day boundary, before the completed day may be saved.
+        for plan in reductions { self.commit_migration_vital_losses(plan); }
         Ok(())
     }
 
@@ -307,6 +522,83 @@ mod tests {
         formal_macro::resources::Catchment,
     };
     use std::sync::Arc;
+
+    // Static acceptance fixtures. These exercise the same pure partition used
+    // by settle_population_day; they do not invent an alternative simulation.
+    #[test]
+    fn p114_one_origin_one_death_and_no_stayer_backfill() {
+        let batch = || vec![("ticket".into(), None, [10, 0, 0, 0, 0])];
+        let (census, loss) = partition_vital_deaths("origin", vec![(None, 100)], 100, 1, 16, batch()).unwrap();
+        assert_eq!(census, vec![(None, 1)]);
+        assert_eq!(loss, vec![("ticket".into(), [10, 0, 0, 0, 0], [1, 0, 0, 0, 0])]);
+        // With the incumbent rotating offset on day 1, the same single death
+        // is at home instead. A booked traveller must not be lost in that case.
+        let (_, loss) = partition_vital_deaths("origin", vec![(None, 100)], 100, 1, 1, batch()).unwrap();
+        assert!(loss.is_empty());
+        let mut carry = [0.; 3];
+        let rates = [0., 0.023 * 30. / 365., 0.];
+        assert_eq!(daily_vitals(15_870, rates, &mut carry), [0, 1, 0]);
+        assert!((carry[1] - 0.01 / 365.).abs() < 1e-12);
+    }
+
+    #[test]
+    fn p114_external_quota_uses_only_ordinary_residents_and_is_shared_by_root() {
+        let batch = || vec![("ticket".into(), None, [10, 0, 0, 0, 0])];
+        let guard = |quota, capacity, start, end| VitalProtection { quota, capacity, start, end };
+        let mut group = vec![(None, 100)];
+        let excluded = guard(90, 90, 0, 90).protect_groups("single", &mut group, &batch()).unwrap();
+        assert_eq!((excluded, group[0].1), (90, 10));
+        let (census, passengers) = partition_vital_deaths("single", group, 10, 1, 1, batch()).unwrap();
+        assert_eq!(census, vec![(None, 1)]);
+        assert_eq!(passengers[0].2, [1, 0, 0, 0, 0]);
+        let mut a = vec![(None, 45)];
+        let mut b = vec![(None, 55)]; // 45 ordinary and 10 passengers
+        assert_eq!(guard(60, 90, 0, 45).protect_groups("a", &mut a, &[]).unwrap(), 30);
+        assert_eq!(guard(60, 90, 45, 90).protect_groups("b", &mut b, &batch()).unwrap(), 30);
+        // 15 ordinary + 10 passengers remain exposed in b; day 1's single
+        // loss lands in the ordinary prefix, not the ticket suffix.
+        let (census, passengers) = partition_vital_deaths("b", b, 25, 1, 1, batch()).unwrap();
+        assert_eq!(census, vec![(None, 1)]);
+        assert!(passengers.is_empty());
+        let mut all = vec![(None, 12)];
+        assert_eq!(guard(12, 12, 0, 12).protect_groups("all", &mut all, &[]).unwrap(), 12);
+        assert_eq!(all[0].1, 0);
+        assert!(guard(91, 90, 0, 90).protect_groups("overlap", &mut [], &[]).is_err());
+    }
+
+    #[test]
+    fn p114_multi_manifest_disjoint_class_and_cohort_intervals() {
+        let batches = vec![
+            ("a".into(), None, [3, 2, 0, 0, 0]),
+            ("b".into(), None, [2, 4, 0, 0, 0]),
+        ];
+        let (census, loss) = partition_vital_deaths("origin", vec![(None, 20)], 20, 4, 32, batches.clone()).unwrap();
+        assert_eq!(census, vec![(None, 4)]);
+        assert_eq!(loss, vec![
+            ("a".into(), [3, 2, 0, 0, 0], [1, 0, 0, 0, 0]),
+            ("b".into(), [2, 4, 0, 0, 0], [1, 1, 0, 0, 0]),
+        ]);
+        // One death at home, one in A, two in B. A different cohort cannot
+        // top up an overbooked unclassified interval, even when no one dies.
+        let other = Cohort::new("fixture", "other").unwrap();
+        assert!(partition_vital_deaths("origin", vec![(Some(other), 10), (None, 10)],
+            20, 0, 32, batches).is_err());
+        let (_, loss) = partition_vital_deaths("origin", vec![(None, 100)], 100, 1, 128,
+            vec![("ticket".into(), None, [2, 1, 0, 0, 0])]).unwrap();
+        assert_eq!(loss[0].2, [0, 1, 0, 0, 0]);
+    }
+
+    #[test]
+    fn p114_paid_class_floor_and_origin_newborns() {
+        // A naive reweight of 1/100 after a stayer dies would erase class 0.
+        let actual = origin_classes_after_vitals("origin", 100, [1, 99, 0, 0, 0],
+            [1, 0, 0, 0, 0], [0; 5], 0, 1).unwrap();
+        assert_eq!(actual, Some([1, 98, 0, 0, 0]));
+        // When all 10 booked, two births enter the source pool only. The
+        // row's live count (10) is not an output of the class reweight.
+        assert_eq!(origin_classes_after_vitals("origin", 10, [5, 5, 0, 0, 0],
+            [5, 5, 0, 0, 0], [0; 5], 2, 0).unwrap(), Some([6, 6, 0, 0, 0]));
+    }
 
     #[test]
     fn daily_vitals_preserve_scenario_rates_and_fractional_balances() {

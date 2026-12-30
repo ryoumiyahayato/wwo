@@ -152,32 +152,59 @@ impl Operations {
         }
     }
 
-    fn public_fare_commitment(&self, id: u64, trip: &Reservation, ledger: &Ledger) -> i128 {
+    pub(crate) fn migration_rail_book(&self,id:u64)->Option<&MigrationRailBook> {
+        self.state.reservations.get(&id)?.migration_rail_book.as_ref()
+    }
+
+    pub(crate) fn bind_migration_rail_book(&mut self,id:u64,book:MigrationRailBook) -> io::Result<()> {
+        let r=self.state.reservations.get_mut(&id).filter(|r|r.traffic==Traffic::Migration)
+            .ok_or_else(||invalid("铁路分账缺少活跃迁移运输。"))?;
+        r.migration_rail_book=Some(book);
+        Ok(())
+    }
+
+    pub(crate) fn retain_population_fare_books(&self,ids:impl Iterator<Item=u64>,
+        live:&mut crate::formal_ledger::Retention) {
+        for id in ids {
+            let Some(r)=self.state.reservations.get(&id) else {continue;};
+            let Some(j)=r.journey.filter(|j|j.paid) else {continue;};
+            live.ids.insert(format!("population-ticket:{}",j.anchor));
+            if let Some(book)=&r.migration_rail_book {
+                live.ids.extend(book.posted.keys().map(|i|format!("rail-rent:{}:{i}",j.anchor)));
+            }
+        }
+    }
+
+    fn public_fare_commitment(&self, id: u64, trip: &Reservation, ledger: &Ledger) -> io::Result<i128> {
+        if trip.traffic==Traffic::Migration {
+            let j=trip.journey.ok_or_else(||invalid("客票缺少原预约号。"))?;
+            if !j.paid {return Ok(0);} // genuine pre-fare slot
+            let (carrier,_,gross)=ledger.original_population_fare(j.anchor)
+                .ok_or_else(||invalid("公共车队不能动用未经核实的客票款。"))?;
+            if carrier!=TRANSPORT_ACCOUNT {return Ok(0);}
+            let book=trip.migration_rail_book.as_ref().ok_or_else(||invalid("客票分账未经核实。"))?;
+            let sent=book.posted.values().flatten().copied().map(i128::from).sum::<i128>();
+            let net=i128::from(gross)-sent;
+            return if net>=0 {Ok(net)}else{Err(invalid("铁路分账超过原票实收。"))};
+        }
         let paid = |key: String, debited: bool| {
             ledger.payment(&key).filter(|row| row.denomination == CURRENCY
                 && ledger.payment_party(&key, debited) == Some(PUBLIC_TRANSPORT_SERVICE))
                 .map_or(0, |row| i128::from(row.amount))
         };
         let gross = ["carriage", "transport:fare", "bullion-fare", "arms-carriage"]
-            .into_iter().map(|key| paid(format!("{key}:{id}"), false)).sum::<i128>()
-            + if trip.traffic == Traffic::Migration {
-                (0..5).map(|c| paid(format!("population-ticket:{id}:{c}"), false)).sum::<i128>()
-            } else { 0 };
-        if gross == 0 { return 0; }
+            .into_iter().map(|key| paid(format!("{key}:{id}"), false)).sum::<i128>();
+        if gross == 0 { return Ok(0); }
         let remitted = ["held-refund", "transport:refund", "bullion-refund", "arms-refund",
             "carriage-earned", "transport:carrier", "depot-freight:carrier"]
             .into_iter().map(|key| paid(format!("{key}:{id}"), true)).sum::<i128>();
         let via_gates = (0..trip.plan.route.legs.len()).map(|i| {
             let canal = if trip.plan.gate_due(i) != 0 { paid(format!("canal:{id}:{i}"), true) } else { 0 };
-            let concession = if trip.traffic == Traffic::Migration {
-                paid(format!("rail-rent:{id}:{i}:host"), true)
-                    + paid(format!("rail-rent:{id}:{i}:investor"), true)
-            } else { 0 };
-            canal + concession + i128::from(self.pooled_fuel_paid_on(id, i, ledger))
+            canal + i128::from(self.pooled_fuel_paid_on(id, i, ledger))
         }).sum::<i128>();
         // Arrived but unclosed bookings still count. A held booking keeps its
         // unverified remainder until finality; the exact refund is not held twice.
-        (gross - remitted - via_gates).max(0)
+        Ok((gross - remitted - via_gates).max(0))
     }
 
     pub(super) fn restore_fleet(&mut self, now: i64) -> io::Result<()> {
@@ -381,7 +408,7 @@ impl Operations {
             return Ok(());
         }
         let commitments = self.state.reservations.iter().map(|(&id, trip)|
-            self.public_fare_commitment(id, trip, ledger)).sum::<i128>();
+            self.public_fare_commitment(id, trip, ledger)).sum::<io::Result<i128>>()?;
         let cash = ledger.opening_cash_available(TRANSPORT_ACCOUNT).unwrap_or(0);
         // Ledger holds (for example, warehouse operations) have already
         // been subtracted from available. Do not spend still-unperformed fare.

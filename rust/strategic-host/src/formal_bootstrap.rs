@@ -460,8 +460,10 @@ pub struct InitialWorld {
     clock: GameClock,
     #[cfg(test)]
     crop_day_offset: i64,
-    // Runtime-only: a failed day cannot be advanced again or written as a save.
+    // Runtime-only: any partial transport or daily boundary poisons time advancement and saving.
     pending_day_start: Option<GameClock>,
+    // Last *fully published* daily boundary. Never inferred from tentative economic writes.
+    p114_committed_day: i64,
     intraday: step::Intraday,
     pub(crate) population: Population,
     macro_economy: MacroEconomy,
@@ -1042,13 +1044,28 @@ impl InitialWorld {
             if let Some(report) = &self.intraday.failure {
                 return Err(io::Error::other(report.clone()));
             }
-            return Err(invalid("当日日结未完成，当前状态不可继续推进或保存；请重新载入上一次有效存档。"));
+            return Err(invalid("本次结算未完成，当前状态不可继续推进或保存；请重新载入上一次有效存档。"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn verify_p114_day(&self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        if self.p114_committed_day != day
+            || day.checked_mul(MINUTES_PER_DAY / MINUTES_PER_HOUR) != Some(self.macro_economy.last_settlement_hour())
+        {
+            return Err(invalid("人口日结完成标记、市场结算日和游戏日期不一致；请载入上一次完整存档。"));
         }
         Ok(())
     }
 
     pub(crate) fn ensure_native_save_ready(&self) -> io::Result<()> {
         self.ensure_no_incomplete_day()?;
+        self.verify_p114_day()?;
+        // Explicit save only; never scan wallets/banks or the reservation union on every tick.
+        self.check_opening_institution_cash()?;
+        self.preflight_p114_migrations(true)?;
+        self.validate_travel()?;
         if self.military_grid_topology() == GridTopology::EdgeV2 {
             // Do not replace a working slot with mixed-topology military state.
             self.validate_military_grid_topology()?;

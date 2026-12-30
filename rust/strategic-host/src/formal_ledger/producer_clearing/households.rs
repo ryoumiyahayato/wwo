@@ -189,7 +189,9 @@ impl Ledger {
     pub(crate) fn move_household_savings(&mut self, origin: &str, destination: &str,
         reservation: u64, minute: i64, amounts: [i64; 5]) -> io::Result<()> {
         if amounts == [0; 5] { return Ok(()); }
-        let batch = format!("cohort-migration:{reservation}");
+        // Distinct settlement generation: an old market-pair aggregate has no
+        // per-booking allocation witness. Never assign its receipt to a new debt.
+        let batch = format!("cohort-migration-v3:{reservation}");
         let ids = CLASSES.map(|c| format!("{batch}:{c}"));
         let from = CLASSES.map(|c| format!("account:{}", owner(origin, c)));
         let to = CLASSES.map(|c| format!("account:{}", owner(destination, c)));

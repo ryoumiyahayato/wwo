@@ -349,6 +349,7 @@ impl InitialWorld {
             .flat_map(|holding| holding.live_records()).chain(self.livelihood.live_records()).chain(self.enterprises.contested_records()).map(str::to_owned));
         live.ids.extend(self.final_fares());
         live.ids.extend(self.transport.fleet_receipts());
+        self.transport.retain_population_fare_books(self.open_population_contract_ids(),&mut live);
         live.references.extend(self.active_population_ticket_references());
         live.ids.extend(self.workshop_license_receipts());
         live.references.extend(self.transport.reservation_ids().map(|id| format!("transport:{id}")));

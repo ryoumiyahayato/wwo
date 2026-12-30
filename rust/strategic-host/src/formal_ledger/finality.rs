@@ -154,9 +154,84 @@ impl ReserveCash {
     }
 }
 
+// One compact, audit-only record per expired original population fare. Debit
+// ids, payer accounts, currency, kind and reference are derivable exactly;
+// this map is never fed back into any debit/credit or account balance.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FinalPopulationFare {
+    market: String, carrier: String, minute: i64, paid: [i64;5],
+}
+impl FinalPopulationFare {
+    fn from_batch(booking:u64, rows:&[usize], tx:&[PostedReceipt]) -> io::Result<Self> {
+        let bad=||invalid("不能封存不完整的原迁籍票据。");
+        let first=rows.first().and_then(|&i|tx.get(i)).ok_or_else(bad)?;
+        let (market,_) = first.from.strip_prefix("account:cohort:producers:")
+            .and_then(|a|a.rsplit_once(':')).ok_or_else(bad)?;
+        if booking == 0 || market.is_empty() || rows.len() > 5 { return Err(bad()); }
+        let mut result=Self { market:market.to_owned(),carrier:first.to.to_string(),minute:first.minute,paid:[0;5] };
+        let reference=format!("transport:{booking}");
+        let prefix=format!("population-ticket:{booking}:");
+        for &i in rows {
+            let p=tx.get(i).ok_or_else(bad)?;
+            let c=p.id.strip_prefix(&prefix).and_then(|n|n.parse::<usize>().ok()).filter(|&n|n<5).ok_or_else(bad)?;
+            if p.id.as_ref() != format!("{prefix}{c}") || p.from.as_ref() != format!("account:cohort:producers:{market}:{c}")
+                || p.to.as_ref()!=result.carrier || p.currency.as_ref()!=CURRENCY || p.kind.as_ref()!="transport_fare"
+                || p.reference.as_ref()!=reference || p.minute!=result.minute || !(1..=MAX_AMOUNT).contains(&p.amount)
+                || result.paid[c] != 0 { return Err(bad()); }
+            result.paid[c]=p.amount;
+        }
+        Ok(result)
+    }
+}
+
+// Audit summary of actual household-to-household postings, strictly separate
+// from the carrier's fare receipt. It never credits cash or invents a debt.
+const SAVINGS_PREFIX: &str="cohort-migration-v3:";
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FinalHouseholdSavings {
+    source:String, destination:String, paid:[i64;5], minute:i64,
+}
+fn savings_key(id:&str)->Option<u64> {
+    let number=id.strip_prefix(SAVINGS_PREFIX)?;
+    let n=number.parse::<u64>().ok()?;
+    (n>0 && n.to_string()==number).then_some(n)
+}
+impl FinalHouseholdSavings {
+    fn from_batch(id:u64,rows:&[usize],tx:&[PostedReceipt])->io::Result<Self> {
+        let bad=||invalid("储蓄划款分录不是同一原预约的完整复式付款。");
+        let first=rows.first().and_then(|&i|tx.get(i)).ok_or_else(bad)?;
+        fn market(s:&str)->Option<&str> {s.strip_prefix("account:cohort:producers:")?.rsplit_once(':').map(|v|v.0)}
+        let source=market(&first.from).ok_or_else(bad)?;
+        let destination=market(&first.to).ok_or_else(bad)?;
+        if id==0 || source.is_empty() || destination.is_empty() || source==destination
+            || first.minute<0 || rows.len()>5 {return Err(bad());}
+        let mut paid=[0;5];
+        let prefix=format!("{SAVINGS_PREFIX}{id}:");
+        for &i in rows {
+            let r=tx.get(i).ok_or_else(bad)?;
+            let c=r.id.strip_prefix(&prefix).and_then(|n|n.parse::<usize>().ok()).filter(|&c|c<5).ok_or_else(bad)?;
+            if r.id.as_ref()!=format!("{prefix}{c}") || paid[c]!=0
+                || r.from.as_ref()!=format!("account:cohort:producers:{source}:{c}")
+                || r.to.as_ref()!=format!("account:cohort:producers:{destination}:{c}")
+                || r.currency.as_ref()!=CURRENCY || r.kind.as_ref()!="cohort_migration"
+                || r.reference.as_ref()!=source || r.minute!=first.minute || !(1..=MAX_AMOUNT).contains(&r.amount) {
+                return Err(bad());
+            }
+            paid[c]=r.amount;
+        }
+        Ok(Self{source:source.into(),destination:destination.into(),paid,minute:first.minute})
+    }
+}
+
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Carry {
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    population_fares:BTreeMap<u64,FinalPopulationFare>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    household_migration_savings:BTreeMap<u64,FinalHouseholdSavings>,
     pub(super) cutoff: i64,
     pub(super) last_minute: i64,
     // A signed net: an excluded, disputed inflow can already have been spent.
@@ -252,6 +327,136 @@ impl Ledger {
         Retention { opening: Some(Opening { previous, cutoff, end, firms, producers, roles }), ..Default::default() }
     }
 
+    // Bounded by five class legs, by original booking. Excludes any extra
+    // class leg, even if a corrupted manifest omits it from its purported fare.
+    pub(crate) fn population_fare_proof(&self,booking:u64,market:&str,carrier:&str,
+        paid:[i64;5]) -> Option<i64> {
+        let proof=self.read_population_fare(booking)?;
+        (proof.market==market && proof.carrier==carrier && proof.paid==paid).then_some(proof.minute)
+    }
+
+    fn read_population_fare(&self,booking:u64)->Option<FinalPopulationFare> {
+        let id=format!("population-ticket:{booking}");
+        if let Some(c)=self.carry.as_ref().and_then(|c|c.population_fares.get(&booking)) {
+            return (!self.has_payment_batch(&id)).then(||c.clone());
+        }
+        let batch=self.regional.as_ref()?.payment_batches.get(&id)?;
+        let fields=map(batch).ok()?;
+        let ids=tagged(field(fields,"transactions").ok()?,"array").ok()?;
+        let indexes=ids.iter().map(|s|self.transaction_indexes.get(s.as_str()?).copied()).collect::<Option<Vec<_>>>()?;
+        FinalPopulationFare::from_batch(booking,&indexes,&self.transactions).ok()
+    }
+
+    pub(crate) fn retained_legacy_savings(&self,id:u64)->bool {
+        let batch=format!("cohort-migration:{id}");
+        let prefix=format!("{batch}:");
+        self.has_payment_batch(&batch) || self.transaction_indexes.range(prefix.clone()..)
+            .next().is_some_and(|(k,_)|k.starts_with(&prefix))
+    }
+
+    /// At most five live class entries or one compact receipt, by original
+    /// obligation identity. Malformed/partial evidence is not "unpaid".
+    pub(crate) fn witnessed_savings(&self,booking:u64)->io::Result<Option<(String,String,[i64;5],i64)>> {
+        let bad=||invalid("原预约储蓄实付索引冲突或分录不完整。");
+        let id=format!("{SAVINGS_PREFIX}{booking}");
+        let prefix=format!("{id}:");
+        let live=self.transaction_indexes.range(prefix.clone()..).take_while(|(k,_)|k.starts_with(&prefix)).take(6).count();
+        let current=self.regional.as_ref().and_then(|r|r.payment_batches.get(&id));
+        let retired=self.carry.as_ref().and_then(|c|c.household_migration_savings.get(&booking));
+        let p=match (current,retired) {
+            (None,None) if live==0=>return Ok(None),
+            (None,Some(p)) if live==0=>p.clone(),
+            (Some(b),None)=>{
+                let f=map(b)?;
+                let ids=tagged(field(f,"transactions")?,"array")?;
+                if live!=ids.len() || live==0 || live>5 {return Err(bad());}
+                let rows=ids.iter().map(|s|self.transaction_indexes.get(s.as_str()?).copied()).collect::<Option<Vec<_>>>().ok_or_else(bad)?;
+                let proof=FinalHouseholdSavings::from_batch(booking,&rows,&self.transactions)?;
+                if integer(field(f,"minute")?)?!=proof.minute {return Err(bad());}
+                proof
+            }
+            _=>return Err(bad()),
+        };
+        Ok(Some((p.source,p.destination,p.paid,p.minute)))
+    }
+
+    // Save/restore only. Enumerate exactly this new receipt namespace, not
+    // pre-feature pair settlements, which cannot truthfully name each contributor.
+    pub(crate) fn witnessed_savings_bookings(&self)->io::Result<BTreeSet<u64>> {
+        let bad=||invalid("储蓄凭据索引重复、孤立或不规范。");
+        let mut ids=BTreeSet::new();
+        for (k,_) in self.regional.iter().flat_map(|r|r.payment_batches.range(SAVINGS_PREFIX.to_owned()..)
+            .take_while(|(k,_)|k.starts_with(SAVINGS_PREFIX))) {
+            if !ids.insert(savings_key(k).ok_or_else(bad)?) {return Err(bad());}
+        }
+        for (k,_) in self.transaction_indexes.range(SAVINGS_PREFIX.to_owned()..).take_while(|(k,_)|k.starts_with(SAVINGS_PREFIX)) {
+            let (batch,c)=k.rsplit_once(':').ok_or_else(bad)?;
+            if !matches!(c,"0"|"1"|"2"|"3"|"4") || !ids.contains(&savings_key(batch).ok_or_else(bad)?) {return Err(bad());}
+        }
+        for id in self.carry.iter().flat_map(|c|c.household_migration_savings.keys()) {
+            if !ids.insert(*id) {return Err(bad());}
+        }
+        Ok(ids)
+    }
+
+    pub(crate) fn original_population_fare(&self,booking:u64)->Option<(String,i64,i64)> {
+        let p=self.read_population_fare(booking)?;
+        let total=i64::try_from(p.paid.into_iter().map(i128::from).sum::<i128>()).ok()?;
+        (total>0 && total<=MAX_AMOUNT).then_some((p.carrier,p.minute,total))
+    }
+
+    /// Read only this original ticket's lexical prefix. Never infer paid legs
+    /// from today's timetable or concession rates. Keep an empty settled batch
+    /// as well: not owing an external party is distinct from needing to retry.
+    pub(crate) fn original_population_rail(&self,booking:u64,carrier:&str,paid_at:i64,
+        segments:Option<&[String]>,beneficiary:impl Fn(&str,usize,&str)->bool) -> io::Result<BTreeMap<usize,[i64;2]>> {
+        let bad=||invalid("原车票的铁路收据、区段或收款批次无效。");
+        let prefix=format!("rail-rent:{booking}:");
+        let regional=self.regional.as_ref().ok_or_else(bad)?;
+        let mut result=BTreeMap::new();
+        let mut counted=0usize;
+        for (id,v) in regional.payment_batches.range(prefix.clone()..).take_while(|(id,_)|id.starts_with(&prefix)) {
+            let i=id[prefix.len()..].parse::<usize>().map_err(|_|bad())?;
+            if *id!=format!("{prefix}{i}") || segments.is_some_and(|s|i>=s.len()) {return Err(bad());}
+            let b=map(v)?;
+            let at=integer(field(b,"minute")?)?;
+            if at<paid_at {return Err(bad());}
+            let mut money=[0;2];
+            let mut segment=None;
+            for child in tagged(field(b,"transactions")?,"array")? {
+                let key=child.as_str().ok_or_else(bad)?;
+                let role=if key==format!("{id}:host"){0}else if key==format!("{id}:investor"){1}else{return Err(bad());};
+                let row=self.transaction_indexes.get(key).and_then(|&k|self.transactions.get(k)).ok_or_else(bad)?;
+                if money[role]!=0 || row.minute!=at || row.from.as_ref()!=carrier || row.to.as_ref()==carrier
+                    || row.kind.as_ref()!="lease_rent" || row.currency.as_ref()!=CURRENCY || !(1..=MAX_AMOUNT).contains(&row.amount)
+                    || segments.is_some_and(|s|s[i].as_str()!=row.reference.as_ref())
+                    || !beneficiary(&row.reference,role,&row.to)
+                    || segment.is_some_and(|s:&str|s!=row.reference.as_ref()) {return Err(bad());}
+                segment=Some(row.reference.as_ref());
+                money[role]=row.amount;
+                counted+=1;
+            }
+            result.insert(i,money);
+        }
+        // A bare payment with no matching original-leg atomic batch is not evidence.
+        if self.transaction_indexes.range(prefix.clone()..).take_while(|(id,_)|id.starts_with(&prefix)).count()!=counted {return Err(bad());}
+        Ok(result)
+    }
+
+    // Restore only: prefix-range for open batches, compact keys for retired
+    // ones. No full journal/world scan added to a settlement or normal tick.
+    pub(crate) fn population_fare_bookings(&self)->impl Iterator<Item=Option<u64>>+'_ {
+        self.regional.iter().flat_map(|r|r.payment_batches.range("population-ticket:".to_owned()..)
+            .take_while(|(id,_)|id.starts_with("population-ticket:"))
+            .map(|(id,_)|id.strip_prefix("population-ticket:")?.parse::<u64>().ok()))
+            .chain(self.carry.iter().flat_map(|c|c.population_fares.keys().copied().map(Some)))
+    }
+
+    pub(crate) fn has_any_population_fare(&self,booking:u64) -> bool {
+        self.has_payment_batch(&format!("population-ticket:{booking}"))
+            || self.carry.as_ref().is_some_and(|c|c.population_fares.contains_key(&booking))
+    }
+
     pub(crate) fn before_window(&self, minute: i64) -> bool {
         self.carry.as_ref().is_some_and(|c| (0..c.cutoff).contains(&minute))
     }
@@ -269,7 +474,10 @@ impl Ledger {
     }
 
     pub(crate) fn retired_order(&self, id: &str) -> bool {
-        self.carry.as_ref().is_some_and(|c| c.fund_orders.contains(id))
+        self.carry.as_ref().is_some_and(|c| c.fund_orders.contains(id)
+            || savings_key(id).is_some_and(|booking|c.household_migration_savings.contains_key(&booking))
+            || id.strip_prefix("population-ticket:").and_then(|n|n.parse::<u64>().ok())
+                .is_some_and(|booking|c.population_fares.contains_key(&booking)))
     }
 
     pub(crate) fn partnership(&self, id: &str) -> Option<&(String, String, i64, i64)> {
@@ -504,6 +712,19 @@ impl Ledger {
         if c.family_fees.iter().any(|(id, n)| !self.is_corridor_bank(id) || !(1..=MAX_AMOUNT).contains(n)) {
             return Err(bad());
         }
+        if c.household_migration_savings.iter().any(|(&id,p)| id==0 || !(0..c.cutoff).contains(&p.minute)
+            || p.source.is_empty() || p.destination.is_empty() || p.source==p.destination || p.paid==[0;5]
+            || p.paid.iter().enumerate().any(|(c,&n)|!(0..=MAX_AMOUNT).contains(&n) || n>0 &&
+                [&p.source,&p.destination].into_iter().any(|m| {
+                    let owner=format!("cohort:producers:{m}:{c}");
+                    self.accounts.get(&format!("account:{owner}")).is_none_or(|a|a.owner!=owner || a.denomination!=CURRENCY)
+                }))) {return Err(bad());}
+        if c.population_fares.iter().any(|(&id,p)|id==0 || !(0..c.cutoff).contains(&p.minute)
+            || p.market.is_empty() || p.carrier!=TRANSPORT_ACCOUNT && !self.is_carrier_account(&p.carrier)
+            || p.paid.iter().copied().map(i128::from).sum::<i128>() > i128::from(MAX_AMOUNT)
+            || !p.paid.iter().any(|&v|v>0) || p.paid.iter().enumerate().any(|(i,&v)|v<0 ||
+                v>0 && self.accounts.get(&format!("account:cohort:producers:{}:{i}",p.market))
+                    .is_none_or(|a|a.denomination!=CURRENCY))) { return Err(bad()); }
         if (c.reserve_cash.receipts == 0 && !c.reserve_cash.net.is_empty()) ||
             c.reserve_cash.net.iter().any(|(owner, &net)| net == 0
                 || !((-(8 * i128::from(MAX_AMOUNT)))..=8 * i128::from(MAX_AMOUNT)).contains(&net)
@@ -592,12 +813,27 @@ impl Ledger {
                     let batch = regional.payment_batches.get_mut(&id).unwrap();
                     let ids = batch[1].as_array_mut().unwrap().iter_mut()
                         .find(|pair| pair[0] == "transactions").unwrap()[1][1].as_array_mut().unwrap();
-                    let mut rows = indices.into_iter();
+                    let mut rows = indices.iter().copied();
                     ids.retain(|_| keep[rows.next().unwrap()]);
                     if !ids.is_empty() { continue; }
                 } else if live.ids.contains(&id) || indices.iter().any(|&i| keep[i]) {
                     for i in indices { keep[i] = true; }
                     continue;
+                }
+                if let Some(number)=id.strip_prefix("population-ticket:") {
+                    let booking=number.parse::<u64>().map_err(|_|invalid("不合法的迁籍原票号。"))?;
+                    let proof=FinalPopulationFare::from_batch(booking,&indices,&self.transactions)?;
+                    if carry.population_fares.contains_key(&booking) {
+                        return Err(invalid("原迁籍票据不能重复封存。"));
+                    }
+                    carry.population_fares.insert(booking,proof);
+                }
+                if id.starts_with(SAVINGS_PREFIX) {
+                    let booking=savings_key(&id).ok_or_else(||invalid("储蓄划款原预约号无效。"))?;
+                    let proof=FinalHouseholdSavings::from_batch(booking,&indices,&self.transactions)?;
+                    if carry.household_migration_savings.insert(booking,proof).is_some() {
+                        return Err(invalid("同一储蓄实付不能重复归档。"));
+                    }
                 }
                 regional.payment_batches.remove(&id);
                 if id.starts_with("organization_fund:") { carry.fund_orders.insert(id); }

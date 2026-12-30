@@ -18,6 +18,87 @@ pub(crate) struct WorldSnapshot(WorldSnapshotData);
 impl TryFrom<Value> for WorldSnapshot {
     type Error = io::Error;
     fn try_from(mut value: Value) -> io::Result<Self> {
+        // Check native wire evidence before serde defaults can convert a
+        // deleted true flag to false or convert an explicit null into absence.
+        let generation = value.get("p114_savings_version");
+        if generation.is_some_and(|v| v.as_u64() != Some(3))
+            || generation.is_some() && value.get("p114_committed_day").is_none() {
+            return Err(invalid("储蓄存档版本与人口检查点不符。"));
+        }
+        let current = generation.is_some();
+        let migration = value.get("migration");
+        if let Some(rows) = migration.and_then(|m| m.get("pending")).and_then(Value::as_object) {
+            for row in rows.values() {
+                let funds = row.get("funds");
+                let basis = row.get("original").and_then(|o| o.get("savings_basis"));
+                if current && (funds.and_then(|f| f.get("ledger_backed")).and_then(Value::as_bool).is_none()
+                    || basis.is_none_or(|v| !v.is_object()))
+                    || !current && basis.is_some() {
+                    return Err(invalid("迁移储蓄缺少当前标志或原始记账见证，禁止降级。"));
+                }
+            }
+        }
+        for field in ["terminals", "extinct_transit"] {
+            if migration.and_then(|m| m.get(field)).and_then(Value::as_object)
+                .is_some_and(|rows| rows.values().any(|row| {
+                    let proof = row.get("savings");
+                    if current { proof.is_none_or(Value::is_null) } else { proof.is_some() }
+                })) {
+                return Err(invalid("迁移终局储蓄证据与存档代际不符。"));
+            }
+        }
+        if !current && (migration.and_then(|m| m.get("landed_savings")).and_then(Value::as_object)
+            .is_some_and(|groups| groups.values().filter_map(Value::as_object)
+                .any(|rows| rows.values().any(|r| r.get("bookings").is_some())))
+            || crate::formal_save::lookup(crate::formal_save::map(&value["ledger"])?, "carried_forward")
+                .is_some_and(|carry| carry.get("household_migration_savings").is_some())) {
+            return Err(invalid("旧版档案混入新版储蓄履约凭据。"));
+        }
+        let transport = value.get("transport");
+        let journey_version = transport.and_then(|t| t.get("migration_journey_version"));
+        if journey_version.and_then(Value::as_u64)==Some(1)
+            && transport.and_then(|t|t.get("reservations")).and_then(Value::as_object)
+                .is_some_and(|rows|rows.values().any(|r|r.get("migration_rail_book").is_some())) {
+            return Err(invalid("旧版发车记录混入新版铁路分账。"));
+        }
+        if let Some(marker) = value.get("p114_committed_day") {
+            if marker.as_i64().is_none_or(|day| day < 0)
+                || !matches!(journey_version.and_then(Value::as_u64), Some(1 | 2))
+                || transport.and_then(|t| t.get("migration_audit_from")).and_then(Value::as_u64)
+                    .is_none_or(|id| id == 0)
+                || value.get("migration").and_then(|state| state.get("pending"))
+                    .is_none_or(|rows| !rows.is_object())
+            {
+                return Err(invalid("缺失或无效的人口日结检查点。"));
+            }
+        } else if journey_version.is_some()
+            || transport.is_some_and(|t| t.get("migration_audit_from").is_some()
+                || t.get("migration_legacy_paid").is_some())
+            || transport.and_then(|t| t.get("reservations")).and_then(Value::as_object)
+                .is_some_and(|rows| rows.values().any(|row| row.get("journey").is_some()
+                    || row.get("migration_instant_hold").is_some() || row.get("migration_rail_book").is_some()))
+            || crate::formal_save::lookup(crate::formal_save::map(&value["ledger"])?, "carried_forward")
+                .is_some_and(|carry| carry.get("population_fares").is_some())
+        {
+            return Err(invalid("旧档含新版原票、发车或归档凭据；不得降级解释。"));
+        } else if let Some(migration) = value.get("migration") {
+            // Check the original wire shape before serde turns explicit null
+            // into None or fills in defaults. Legacy slots cannot downgrade
+            // new rows, paid evidence, extinct reservations or unpaid splits.
+            fn only(v: &Value, names: &[&str]) -> bool {
+                v.as_object().is_some_and(|o| o.keys().all(|k| names.contains(&k.as_str())))
+            }
+            if !only(migration, &["pending", "landed_savings", "family_links", "community_pressure"])
+                || migration.get("pending").and_then(Value::as_object).is_none_or(|rows|
+                    rows.values().any(|row|
+                        !only(row, &["destination", "members", "cohort", "reservation", "from",
+                            "traversed", "funds", "ticket"])
+                        || row.get("ticket").filter(|v| !v.is_null()).is_some_and(|t|
+                            !only(t, &["booking", "fare", "by_class", "carrier", "segments"]))))
+            {
+                return Err(invalid("旧档含新版迁移记录或不完整清单，拒绝推测旧账。"));
+            }
+        }
         crate::org_core::Holdings::restore_ledger_aliases(&mut value)?;
         serde_json::from_value(value).map(Self).map_err(io::Error::other)
     }
@@ -77,6 +158,10 @@ struct WorldSnapshotData {
     #[serde(default)]
     opening_place: Option<String>,
     clock: ClockSnapshot,
+    #[serde(default)]
+    p114_committed_day: Option<i64>,
+    #[serde(default)]
+    p114_savings_version: Option<u8>,
     population: NativePopulation,
     markets: Value,
     #[serde(default)]
@@ -249,6 +334,11 @@ impl InitialWorld {
             snapshot["retired_land_battles"] = serde_json::json!(&self.retired_land_battles);
         }
         snapshot["org_registry"] = serde_json::json!(&self.org_registry);
+        // Even internal/raw snapshot observers cannot turn a quarantined live
+        // instance into an accepted slot: TryFrom rejects negative checkpoints.
+        snapshot["p114_savings_version"] = Value::from(3);
+        snapshot["p114_committed_day"] = Value::from(if self.pending_day_start.is_some() { -1 }
+            else { self.p114_committed_day });
         snapshot["mineral_version"] = serde_json::json!(1);
         snapshot["minerals"] = serde_json::json!(self.minerals().snapshot());
         if !self.intraday.mineral_labor_spent.is_empty() {
@@ -551,6 +641,10 @@ impl WorldBootstrap {
         }
         world.freight = saved.freight;
         world.migration = saved.migration;
+        let strict_migration = saved.p114_committed_day.is_some();
+        if saved.p114_savings_version.is_none() { world.admit_pre_v3_savings(saved.local_markets.as_ref())?; }
+        world.preflight_p114_migrations(strict_migration)?;
+        world.bind_p114_transport_legacy(strict_migration)?;
         world.homes = saved.homes;
         // A steam call is booked at a particular local pier. Macro restore
         // contains only national markets. Rebuild the actual catchment keys
@@ -703,8 +797,8 @@ impl WorldBootstrap {
         }
         world.validate_kits()?;
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;
-        // Validate the reservation union after restoring any bullion in transit.
-        world.validate_travel()?;
+        // The reservation union is checked below, after migrating legacy funds
+        // and validating current-vs-original passenger/contract counts.
         world.validate_career_visits()?;
         world.validate_equipment_books()?;
         world.validate_private_credit()?;
@@ -736,6 +830,16 @@ impl WorldBootstrap {
         if migrate_regime { world.migrate_will_succession()?; }
         world.validate_will_succession(&deaths)?;
         world.restore_migration_funds()?;
+        world.prepare_p114_migration_restore(strict_migration)?;
+        if saved.p114_savings_version.is_none() { world.check_pre_v3_savings_receipts()?; }
+        // Includes every active reservation and every extinct but still moving
+        // contract exactly once, plus the original ticket/terminal invariants.
+        world.validate_travel()?;
+        // MacroEconomy::restore already verified the independent historical day
+        // against the clock. Genuine old slots are upgraded only on this private
+        // candidate, not by writing a made-up historic passenger/payment event.
+        world.p114_committed_day = saved.p114_committed_day.unwrap_or(clock.current_day());
+        world.verify_p114_day()?;
         for row in world.macro_economy.shipments().iter().chain(world.macro_economy.last_arrivals()) {
             if let Some(c) = &row.carriage {
                 if let Some(ids) = &c.stock_markets {
@@ -779,6 +883,9 @@ impl WorldBootstrap {
         world.validate_allocations()?;
         world.validate_councils()?;
         world.refresh_organization_contacts();
+        // Check the same independent cash/credit reconciliation used by the
+        // economy monitor, after all saved owners, finance and banks exist.
+        if strict_migration { world.check_opening_institution_cash()?; }
         Ok(world)
     }
 }
