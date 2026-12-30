@@ -45,11 +45,24 @@ impl InitialWorld {
                 .map(|s|(s.controlling_government_org_id.as_deref(),s.contested));
             let mut owners=BTreeSet::new();
             if let Some(book)=self.administrative_market_book() {
-                for (&d,(id,_)) in &book.districts {
-                    if id==center {
-                        if let Some(owner)=self.administration().get(d).filter(|s|!s.contested)
-                            .and_then(|s|s.controlling_government_org_id.as_deref()) {owners.insert(owner);}
+                let mut unresolved=Vec::new();
+                let mut examples=Vec::new();
+                for &d in book.center_districts.get(center).into_iter().flatten() {
+                    let state=self.administration().get(d);
+                    if let Some(owner)=state.filter(|s|!s.contested)
+                        .and_then(|s|s.controlling_government_org_id.as_deref()) {
+                        if owners.insert(owner) && station.is_none() && examples.len()<3 {
+                            examples.push((self.administrative_opening.region_id(d),owner));
+                        }
                     }
+                    else if station.is_none() && unresolved.len()<3 {
+                        unresolved.push((self.administrative_opening.region_id(d),match state {
+                            None=>"missing",Some(s) if s.contested=>"contested",_=>"uncontrolled",
+                        }));
+                    }
+                }
+                if station.is_none() && (owners.len()!=1 || !unresolved.is_empty()) {
+                    println!("relief catchment {center} owners {examples:?} unresolved {unresolved:?}");
                 }
             }
             if let Some((Some(id),false))=control {owners.insert(id);}
@@ -156,6 +169,7 @@ impl InitialWorld {
                 }
             }
         }
+        centers.retain(|center|self.controls_relief_store(center,owner));
         centers
     }
 
@@ -303,10 +317,21 @@ impl InitialWorld {
             outcome(owner,if slots==0 {"capacity"} else {"jurisdiction"});
             return None;
         }
+        let authorized=centers.iter().filter(|(_,center)| {
+            let allowed=self.controls_relief_store(center,owner);
+            #[cfg(test)]
+            if !allowed {observe(|o| {if let Some(r)=o.sites.get_mut(center) {r.4="救济仓实控不符".into();}});}
+            allowed
+        }).collect::<Vec<_>>();
+        if authorized.is_empty() {
+            #[cfg(test)]
+            outcome(owner,"jurisdiction");
+            return None;
+        }
         self.index_ration_sources();
         let index=self.org_registry.allocation.ration_sources.as_ref().unwrap();
         let pending=self.pending_rations();
-        let mut lots=centers.iter().filter_map(|(_,center)|
+        let mut lots=authorized.into_iter().filter_map(|(_,center)|
             self.ration_lot(center,target,index.incoming.get(center).copied().unwrap_or_default(),&pending)).collect::<Vec<_>>();
         drop(pending);
         if lots.is_empty() {
@@ -480,6 +505,7 @@ impl InitialWorld {
         let mut tickets=vec![];
         for l in batch.lots {
             if free==0 || tickets.len()>=batch.slots {break;}
+            if !self.controls_relief_store(&l.center,owner) {continue;}
             if l.ticks==0 {
                 let Some(bid)=l.route else {continue};
                 let mut quantity=bid.kg;

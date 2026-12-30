@@ -80,24 +80,35 @@ impl InitialWorld {
             })
     }
 
+    // Local purchases require the same public warehouse authority as deliveries,
+    // even when no freight service is available. Never cache political control.
+    pub(in crate::formal_bootstrap) fn controls_relief_store(&self, center: &str, owner: &str) -> bool {
+        let Some(local) = self.macro_economy.local.get(center) else { return false };
+        let network = self.transport.network();
+        let controlled = |id| self.administration().get(id)
+            .is_some_and(|s| !s.contested && s.controlling_government_org_id.as_deref() == Some(owner));
+        let place = center.strip_prefix("market:center:").or_else(|| network.area_node(&local.unit));
+        if let Some(id) = place.and_then(|p| self.administrative_opening.station_district(network, p)) {
+            return controlled(id);
+        }
+        self.administrative_market_book().and_then(|b| b.center_districts.get(center))
+            .is_some_and(|ids| !ids.is_empty() && ids.iter().copied().all(controlled))
+    }
+
     pub(in crate::formal_bootstrap) fn relief_endpoint(&self, center: &str, owner: Option<&str>) -> io::Result<(String, String, usize)> {
         let unit = &self.macro_economy.local.get(center).ok_or_else(|| invalid("救济市场不存在"))?.unit;
         let place = center.strip_prefix("market:center:").or_else(|| self.transport.network().area_node(unit))
             .ok_or_else(|| invalid("救济市场没有货运站"))?;
         let station = self.transport.freight_station(place).filter(|_| self.transport.freight_unit(place) == Some(unit))
             .ok_or_else(|| invalid("救济市场与货站不符"))?;
-        let district = self.administrative_opening.station_district(self.transport.network(), place);
-        if let Some(id) = district {
-            let state = self.administration().get(id).ok_or_else(|| invalid("救济站点属地不明"))?;
-            if state.contested || owner.is_some_and(|o| state.controlling_government_org_id.as_deref() != Some(o)) {
-                return Err(invalid("救济站点处于争夺中或不受该政府控制"));
-            }
-        } else if let Some(o) = owner {
-            let book = self.administrative_market_book().ok_or_else(|| invalid("救济仓属地不明"))?;
-            let mut districts = book.districts.iter().filter(|(_, (key, _))| key == center).peekable();
-            if districts.peek().is_none() || !districts.all(|(&id,_)| self.administration().get(id)
-                .is_some_and(|s| !s.contested && s.controlling_government_org_id.as_deref() == Some(o))) {
+        if let Some(o) = owner {
+            if !self.controls_relief_store(center, o) {
                 return Err(invalid("救济仓无明确实控政府"));
+            }
+        } else if let Some(id) = self.administrative_opening.station_district(self.transport.network(), place) {
+            let state = self.administration().get(id).ok_or_else(|| invalid("救济站点属地不明"))?;
+            if state.contested {
+                return Err(invalid("救济站点处于争夺中或不受该政府控制"));
             }
         }
         Ok((unit.clone(), place.into(), station))

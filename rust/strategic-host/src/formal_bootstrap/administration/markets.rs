@@ -207,6 +207,7 @@ impl Node {
 #[derive(Clone)]
 pub(in crate::formal_bootstrap) struct MarketBook {
     pub(in crate::formal_bootstrap) districts: BTreeMap<AdminId, (String, Arc<MarketScope>)>,
+    pub(in crate::formal_bootstrap) center_districts: BTreeMap<String, Vec<AdminId>>,
     pub(in crate::formal_bootstrap) nodes: BTreeMap<String, Node>,
     // Read-only sources for districts with no published local quote.
     // A commercial center is never substituted for a local stock owner.
@@ -663,8 +664,14 @@ impl MarketBook {
             let centers = main_centers.entry(node.unit.clone()).or_default();
             if seat { centers.insert(0, id.clone()); } else { centers.push(id.clone()); }
         }
+        // Index the final crosswalk after population alignment. Control is live.
+        let mut center_districts = BTreeMap::<String, Vec<AdminId>>::new();
+        for (&id, (center, _)) in &districts {
+            center_districts.entry(center.clone()).or_default().push(id);
+        }
         Self {
             districts,
+            center_districts,
             main_centers,
             resource_centers,
             nodes,

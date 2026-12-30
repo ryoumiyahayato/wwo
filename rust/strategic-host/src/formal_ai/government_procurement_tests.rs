@@ -333,6 +333,43 @@ fn treasury_foreign_district_uses_buyer_ceiling_and_local_quote() -> io::Result<
 }
 
 #[test]
+fn local_rations_recheck_store_control_before_payment() -> io::Result<()> {
+    use crate::administrative::AdminStateTable;
+    let mut w=three_continent_bootstrap().create("country_fra")?;
+    w.refresh_administrative_markets();
+    let unit="german_empire";
+    let center=w.stock_center(unit,"place:berlin");
+    let district=w.administrative_opening.places["place:berlin"];
+    let owner=w.administration().get(district).unwrap().controlling_government_org_id.clone().unwrap();
+    fund(&mut w,unit,&owner)?;
+    empty_ration_store(&mut w,&center);
+    w.macro_economy.local.get_mut(&center).unwrap().residents_served=100.;
+    w.macro_economy.set_test_local_inventory(&center,"wheat",8.);
+    let centers=w.procurement_centers(&owner,unit,&[district]);
+    let (_,place,_)=w.relief_endpoint(&center,Some(&owner))?;
+    let warehouse=w.administrative_opening.station_district(w.transport.network(),&place).unwrap_or(district);
+    assert!(w.ration_centers(&owner).contains(&center));
+    assert!(!w.controls_relief_store(&center,"organization:gov_united_states_1900"));
+    let batch=w.prepare_rations(&owner,&centers,2500).expect("local wheat in stock");
+    let grant=batch.claim().gap;
+    assert!(grant>0);
+    let cash=w.ledger.default_account(&owner).unwrap().cash;
+    let sales=w.ledger.market_cash(&w.macro_economy.markets()[unit].id);
+    AdminStateTable::set_contested(&mut w.administrative_state,warehouse,true);
+    assert!(!w.ration_centers(&owner).contains(&center));
+    assert!(w.relief_endpoint(&center,Some(&owner)).is_err());
+    w.settle_rations(&owner,batch,grant)?;
+    assert_eq!(w.ledger.default_account(&owner).unwrap().cash,cash);
+    assert_eq!(w.ledger.market_cash(&w.macro_economy.markets()[unit].id),sales);
+    assert_eq!(w.macro_economy.local[&center].goods["wheat"].inventory,8.);
+    assert!(w.macro_economy.local[&center].relief_food.is_empty());
+    AdminStateTable::set_contested(&mut w.administrative_state,warehouse,false);
+    assert!(w.ration_centers(&owner).contains(&center));
+    conserved(&w);
+    Ok(())
+}
+
+#[test]
 fn government_rations_share_the_treasury_and_hold_the_slot_until_landing() -> io::Result<()> {
     use crate::formal_bootstrap::allocation::{AllocationChange as Change,AllocationPhase,Priority,Satisfaction};
     let b=three_continent_bootstrap();
