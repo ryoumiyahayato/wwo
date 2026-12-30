@@ -88,6 +88,9 @@ pub struct FreightLot {
     pub state: FreightState,
     owner: String,
     purchase_unit_price: i64,
+    /// Retail shelf price when integer unit pricing cannot reproduce the invoice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    retail_ticks: Option<i64>,
     // Only automated consignments sign the precise market price in the receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     arbitrage: Option<trade_arbitrage::Consignment>,
@@ -268,7 +271,10 @@ impl FreightLot {
         );
         match &self.arbitrage {
             Some(order) => format!("{reference}:arbitrage:{}:{}", order.ticks, order.bid),
-            None => reference,
+            None => match self.retail_ticks {
+                Some(ticks) => format!("{reference}:retail:{ticks}"),
+                None => reference,
+            },
         }
     }
 }
@@ -492,6 +498,11 @@ impl InitialWorld {
             .id
             .clone();
         let id = self.freight.next_id()?;
+        let center = self.stock_center(&unit, &origin);
+        let quote = self.retail_quote_at(&unit, &center, good, quantity_milli)?;
+        let rounded = (i128::from(quantity_milli) * i128::from(quote.unit_centimes) + 999) / 1000;
+        let retail_ticks = (rounded != i128::from(quote.amount_centimes)).then(||
+            self.macro_economy.local[&center].goods[good].ask_ticks_at(quote.unit_centimes));
         let mut lot = FreightLot {
             id,
             origin,
@@ -499,6 +510,7 @@ impl InitialWorld {
             good: good.into(),
             quantity_milli,
             purchase_unit_price: quoted_unit_price,
+            retail_ticks,
             arbitrage: None,
             equipment: None,
             purchase_centimes: 0,
@@ -516,8 +528,6 @@ impl InitialWorld {
         let day =
             u32::try_from(self.clock.current_day()).map_err(|_| invalid("正式日期超出范围。"))?;
         let minute = self.clock.snapshot().total_minutes;
-        let center = self.stock_center(&unit, &lot.origin);
-        let quote = self.retail_quote_at(&unit, &center, good, quantity_milli)?;
         let (paid, character) = self.macro_economy.sell_existing_stock(
             &unit,
             &market,
@@ -1159,6 +1169,9 @@ impl InitialWorld {
                     .is_some_and(|at| self.estates.entitled_at(purchaser, &lot.owner, at))
             } else { self.estates.stock_custodian(purchaser) == lot.owner };
             if !titled { return Err(invalid("cargo ownership differs from purchase and estate title")); }
+            if lot.retail_ticks.is_some() && (lot.arbitrage.is_some() || lot.equipment.is_some()) {
+                return Err(invalid("非零售货批不得附带零售成交价。"));
+            }
             let expected_purchase = match &lot.arbitrage {
                 Some(order) => {
                     if order.standing_owner.is_some() && order.standing_route.is_none() {
@@ -1195,7 +1208,21 @@ impl InitialWorld {
                     order.invoice(lot, account, &self.ledger)?
                 }
                 None if lot.equipment.is_some() => self.equipment_invoice(lot, account, &reference)?,
-                None => (i128::from(lot.purchase_quantity()) * i128::from(lot.purchase_unit_price) + 999) / 1000,
+                None => {
+                    let quantity = lot.purchase_quantity();
+                    let rounded = (i128::from(quantity) * i128::from(lot.purchase_unit_price) + 999) / 1000;
+                    if let Some(ticks) = lot.retail_ticks {
+                        let scale = crate::formal_macro::PRICE_SCALE;
+                        let unit = (i128::from(ticks) + i128::from(scale / 2)) / i128::from(scale);
+                        // A statutory ceiling can lower the ask to an integer cap.
+                        if ticks < scale || unit > i128::from(lot.purchase_unit_price)
+                            || unit < i128::from(lot.purchase_unit_price) && ticks % scale != 0
+                            || rounded == i128::from(lot.purchase_centimes) {
+                            return Err(invalid("零售货批成交价与原报价不符。"));
+                        }
+                        i128::from(crate::formal_household::demand::precise_expense(quantity as u64, ticks as u64))
+                    } else { rounded }
+                }
             };
             if !(1..next).contains(&id)
                 || lot.id != id
@@ -2159,7 +2186,7 @@ impl InitialWorld {
         let id = leg.reservation_id;
         let lot = FreightLot {
             id, good: good.into(), quantity_milli: milli, origin: leg.from.clone(), owner: owner.into(),
-            consignee_army: Some(army.into()), purchase_unit_price: 0, purchase_centimes: 0,
+            consignee_army: Some(army.into()), purchase_unit_price: 0, retail_ticks: None, purchase_centimes: 0,
             freight_centimes: leg.fare_centimes, carrier_account_id: leg.carrier_account_id.clone(),
             arbitrage: None, equipment: None,
             state: FreightState::InTransit { reservation_id: id, destination: leg.to.clone() },
@@ -2421,7 +2448,7 @@ impl InitialWorld {
                     |a| !self.armies().contains_key(a))
                 || !MILITARY_GOODS.contains(&lot.good.as_str()) || !(1..=MAX_AMOUNT).contains(&lot.quantity_milli)
                 || lot.arbitrage.is_some() || lot.equipment.is_some()
-                || lot.purchase_centimes != 0 || lot.purchase_unit_price != 0
+                || lot.purchase_centimes != 0 || lot.purchase_unit_price != 0 || lot.retail_ticks.is_some()
                 || lot.freight_centimes != net || !valid_state
             { return Err(unrouted()); }
         }

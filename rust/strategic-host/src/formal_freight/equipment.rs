@@ -289,7 +289,7 @@ impl InitialWorld {
         let id = self.freight.next_id()?;
         let lot = FreightLot {
             id, good: "machinery".into(), quantity_milli: 1000,
-            origin: quote.plan.route().from.clone(), owner: firm, purchase_unit_price: price, purchase_centimes: invoice,
+            origin: quote.plan.route().from.clone(), owner: firm, purchase_unit_price: price, retail_ticks: None, purchase_centimes: invoice,
             freight_centimes: 0, carrier_account_id: None, consignee_army: None, state: FreightState::Purchased, dispatches: Vec::new(),
             arbitrage: None, equipment: Some(OwnedEquipment { organization: organization.into(),
                 source_stock: quote.source.clone(), destination_stock: quote.destination.clone(), hold: hold.into(), duties,
@@ -459,7 +459,7 @@ fn allocation_equipment_reuses_only_refunds_and_voted_fare() {
     };
     let mut lot=FreightLot{
         id:3,good:"machinery".into(),quantity_milli:1000,origin:"factory".into(),
-        owner:"firm".into(),purchase_unit_price:50,purchase_centimes:50,freight_centimes:7,
+        owner:"firm".into(),purchase_unit_price:50,retail_ticks:None,purchase_centimes:50,freight_centimes:7,
         carrier_account_id:None,consignee_army:None,state:FreightState::Interrupted{place:"station".into()},
         dispatches:vec![leg(1,"factory",10,3,Some("station"))],arbitrage:None,
         equipment:Some(OwnedEquipment{organization:"org".into(),source_stock:"factory".into(),

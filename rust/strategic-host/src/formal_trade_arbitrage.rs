@@ -1652,6 +1652,7 @@ impl InitialWorld {
             good,
             quantity_milli: quantity,
             purchase_unit_price: ask.unit_centimes,
+            retail_ticks: None,
             arbitrage: Some(terms),
             equipment: None,
             purchase_centimes: ask.amount_centimes,
@@ -1956,8 +1957,14 @@ mod tests {
         let to = center(&w, TO);
         let source = w.market_unit_at(FROM).unwrap().to_owned();
         let (_, days, _) = w.macro_economy.freight_terms(GOOD).unwrap();
-        let (qty, price, _) = w.organization_freight_offer(SHOP, GOOD, Some(1000)).unwrap();
+        let (qty, price, amount) = w.organization_freight_offer(SHOP, GOOD, Some(1000)).unwrap();
+        let before = cash(&w, OWNER);
         let id = w.buy_organization_freight(SHOP, GOOD, qty, price).unwrap();
+        assert_eq!(cash(&w, OWNER), before - amount);
+        assert_eq!(amount, price + 1);
+        let ticks = price * PRICE_SCALE + PRICE_SCALE / 4;
+        assert_eq!(w.freight.lots[&id].retail_ticks, Some(ticks));
+        assert!(w.ledger.has_purchase(OWNER, &w.freight.lots[&id].purchase_reference()));
         let book = w.inbound_book();
         let room = |stock: &ManualStock| w.remaining_consignment_milli(&source, &from, GOOD, days, 1.,
             stock, &book.all, &book.soon, i64::MAX);
@@ -1974,6 +1981,21 @@ mod tests {
         assert_eq!(stock.cover(&from), (0., 0.));
         // Manual stock has no public bid. Only this shop sees its cover.
         assert_eq!(book.all, w.inbound_book().all);
+
+        // A new fractional receipt and an unmodified integer receipt coexist.
+        w.macro_economy.local.get_mut(&from).unwrap().goods.get_mut(GOOD).unwrap().set_price(price as f64);
+        let integer = w.quote_stock(GOOD,1000).unwrap();
+        assert_eq!(integer.amount_centimes,integer.unit_centimes);
+        let personal = w.buy_freight(GOOD,1000,integer.unit_centimes).unwrap();
+        let old = format!("freight-lot:{personal}:{FROM}:{GOOD}:1000:{}",integer.unit_centimes);
+        assert!(w.ledger.has_purchase(&w.player,&old));
+        let saved = w.snapshot();
+        assert!(saved["freight"]["lots"][personal.to_string()].get("retail_ticks").is_none());
+        let mut loaded = b.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
+        assert_eq!(loaded.freight.lots[&personal].purchase_reference(),old);
+        assert_eq!(loaded.freight.lots[&id].retail_ticks,Some(ticks));
+        loaded.freight.lots.get_mut(&id).unwrap().retail_ticks = None;
+        assert!(loaded.validate_freight().is_err());
     }
 
     #[test]
@@ -2159,6 +2181,8 @@ mod tests {
         let preview = w.preview_shipment(&actor, &request).expect("funded physical quote");
         assert_eq!(preview.quantity_milli, request.quantity_milli);
         assert_eq!(before, w.snapshot(), "preview must not change serialized state");
+        let opening_lots = before["freight"]["lots"].clone();
+        drop(before);
 
         let recipient = center(&w, TO);
         let original = w.macro_economy.local[&recipient].goods[GOOD].inventory;
@@ -2166,6 +2190,7 @@ mod tests {
         let full = w.snapshot();
         assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::NoFundedDemand));
         assert_eq!(w.snapshot(), full);
+        drop(full);
         w.macro_economy.set_test_local_inventory(&recipient, GOOD, original);
         let mut covered = w.inbound_book();
         covered.all.insert((recipient.clone(), GOOD.into()), 100_000.);
@@ -2199,8 +2224,10 @@ mod tests {
             counterparty: "organization:gov_german_empire".into(),
             decision: DiplomaticAction::Conclude { treaty: TreatyKind::Embargo, until_day: None },
         }).unwrap();
+        let embargoed = w.snapshot();
         assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::Blocked));
-        assert!(w.freight.lots.is_empty());
+        assert_eq!(w.snapshot(), embargoed);
+        assert_eq!(embargoed["freight"]["lots"], opening_lots);
         let (cash, base) = w.ledger.cash_conservation();
         assert_eq!(cash, base);
     }
@@ -2989,12 +3016,66 @@ mod tests {
         w.clock.advance_minutes(arrival - w.clock.snapshot().total_minutes).unwrap();
         w.advance_paid_transport(arrival);
         let value = w.freight_bid_at(w.market_unit_at(TO).unwrap(), &target, GOOD, qty).unwrap().amount_centimes;
+        // Observe the ordinary first phase of settle_freight before the sale
+        // can extinguish its bill. The second offer must not issue it again.
+        let drawer = w.ledger.default_account(OWNER).unwrap().account_id.to_owned();
+        let reference = format!("ocean-bill:{id}");
+        let advance = format!("{reference}:advance");
+        assert!(w.ledger.payment(&advance).is_none());
+        let booked = cash(&w, OWNER);
+        w.fund_departed_consignment_bills().unwrap();
+        let bills = |world: &InitialWorld| {
+            let mut credit = serde_json::to_value(&world.finance.private_credit).unwrap();
+            credit["sea_bills"]["live"].take()
+        };
+        let opened = bills(&w);
+        let bill = &opened[id.to_string()];
+        assert_eq!(bill["drawer"], OWNER);
+        let bank = w.finance.private_credit.banks[bill["bank"].as_str().unwrap()].account.clone();
+        let principal = bill["principal"].as_i64().unwrap();
+        let charge = bill["charge"].as_i64().unwrap();
+        assert!(principal > 0 && charge > 0);
+        assert!(w.ledger.has_payment(&advance,&bank,&drawer,principal,"loan_issue",&reference));
+        assert_eq!(cash(&w, OWNER), booked + principal);
+        let receipts = w.ledger.ocean_bill_receipts(&bank);
         w.settle_freight().unwrap();
         let (revenue_centimes, net_centimes) = check_berlin_sale(&w, id, premium, tax);
         assert_eq!(revenue_centimes, value);
-        assert_eq!(cash(&w, OWNER) - before, net_centimes);
+        let extra = w.ledger.payment(&format!("spot-freight:{id}")).map_or(0,|p|p.amount);
+        let proceeds = (value - extra).max(0);
+        let paid = principal.min(proceeds);
+        let interest = charge.min(proceeds - paid);
+        for (part, amount, kind) in [("principal",paid,"loan_repayment"),("interest",interest,"bill_discount_interest")] {
+            let receipt = format!("{reference}:sale:{value}:{part}");
+            if amount == 0 {
+                assert!(w.ledger.payment(&receipt).is_none());
+            } else {
+                assert!(w.ledger.has_payment(&receipt,&drawer,&bank,amount,kind,&reference));
+            }
+        }
+        assert_eq!(w.ledger.ocean_bill_receipts(&bank),
+            [receipts[0], receipts[1] + i128::from(paid), receipts[2] + i128::from(interest)]);
+        let outstanding = bills(&w);
+        let balance = &outstanding[id.to_string()];
+        if gain {
+            assert_eq!((paid,interest),(principal,charge));
+            assert!(!w.unpaid_cargo_bill(id) && balance.is_null());
+        } else {
+            assert!(paid > 0 && paid < principal && interest == 0);
+            assert!(w.unpaid_cargo_bill(id));
+            assert_eq!(balance["bank"],bill["bank"]);
+            assert_eq!(balance["drawer"],OWNER);
+            assert_eq!(balance["principal"],principal-paid);
+            assert_eq!(balance["charge"],charge);
+            assert_eq!(balance["last_sale"],value);
+        }
+        assert_eq!(cash(&w, OWNER) - before, net_centimes + principal - paid - interest);
         assert!(if gain { net_centimes > 0 } else { net_centimes < 0 });
         assert_eq!(w.ledger.cash_conservation(), supply);
+        let settled = w.ledger.snapshot();
+        w.settle_freight().unwrap();
+        assert_eq!(bills(&w),outstanding);
+        assert!(w.ledger.snapshot() == settled);
         w.validate_freight().unwrap();
     }
 
@@ -3441,8 +3522,16 @@ mod tests {
 
         // The pooled service keeps its own fare. Exercise a named carrier on
         // a separate, locally staffed rail service before the sea lot arrives.
-        let price = w.quote_stock(GOOD,1000).unwrap().unit_centimes;
-        let rail_id = w.buy_freight(GOOD,1000,price).unwrap();
+        let price = w.quote_stock(GOOD,1000).unwrap();
+        let personal_before = w.balance().unwrap().cash;
+        let rail_id = w.buy_freight(GOOD,1000,price.unit_centimes).unwrap();
+        let rail_lot = &w.freight.lots[&rail_id];
+        let ticks = rail_lot.retail_ticks.expect("fractional London retail quote");
+        assert_eq!(ticks, price.unit_centimes * PRICE_SCALE + PRICE_SCALE / 4);
+        assert_eq!(price.amount_centimes, price.unit_centimes + 1);
+        assert_eq!(rail_lot.purchase_centimes, price.amount_centimes);
+        assert_eq!(w.balance().unwrap().cash, personal_before - price.amount_centimes);
+        assert!(w.ledger.has_purchase(&w.player,&rail_lot.purchase_reference()));
         assert_eq!(w.freight.lots[&rail_id].origin, FROM);
         let stops: std::collections::BTreeSet<_> = w.transport.network().segments()
             .filter(|s| s.mode == TransportMode::Rail)
@@ -3462,6 +3551,11 @@ mod tests {
         assert_eq!(w.freight.lots[&rail_id].carrier_account_id.as_deref(),Some(carrier.party.account.as_str()));
         assert_eq!(w.ledger.cash_conservation(), initial);
         let mut replay = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+        assert_eq!(replay.freight.lots[&rail_id].retail_ticks,Some(ticks));
+        replay.freight.lots.get_mut(&rail_id).unwrap().retail_ticks = Some(ticks + 1);
+        assert!(replay.validate_freight().is_err(), "same invoice, different signed retail price");
+        replay.freight.lots.get_mut(&rail_id).unwrap().retail_ticks = Some(ticks);
+        replay.validate_freight().unwrap();
         let credit = format!("transport:carrier:{reservation_id}");
         let rail_credit = format!("transport:carrier:{rail_ticket}");
         for world in [&mut w, &mut replay] {

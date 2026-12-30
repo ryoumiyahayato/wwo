@@ -504,6 +504,7 @@ impl InitialWorld {
                         owner: owner.into(),
                         origin: plan.route().from.clone(),
                         purchase_unit_price: price,
+                        retail_ticks: None,
                         purchase_centimes: value,
                         freight_centimes: 0,
                         carrier_account_id: None,
