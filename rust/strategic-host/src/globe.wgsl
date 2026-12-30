@@ -3945,8 +3945,10 @@ fn district_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> vec3f {
         lots=mix(town,mix(yard,flags,band),weight);
     }
     var color=mix(lots,mix(vec3f(.382,.337,.285),fill,core),edge*fade*.93);
+    alpine_normal*=1.-edge*fade;
     if rail<ballast+aa {
         let bed=1.-smoothstep(ballast-aa*.44,ballast+aa,rail);
+        alpine_normal*=1.-bed*fade;
         let sleeper=smoothstep(.15,.88,cos(station*.05236))*(1.-smoothstep(34.,64.,mpp));
         let line=abs(rail-select(.0,ballast*.51,twin));
         let track=1.-smoothstep(ballast*.10,ballast*.25+aa*.54,line);
@@ -4072,6 +4074,7 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> TownSurface {
     ground=mix(ground,stone*.91+grain*.035,verge*main*(.30-.20*snow));
     ground=mix(ground,avenue,stripe*(.49+.39*main)*(1.-smoothstep(6800.,8500.,edge)));
     ground=mix(ground,flagstone,plaza*(.83-.32*snow));
+    alpine_normal*=1.-clamp(max(max(cover.x,park),max(plaza,max(verge,stripe)))*fade,0.,1.);
     let frontage=select(0.,smoothstep(.24,.87,urban)*(1.-.74*snow),
         wet==0. && park==0. && park_distance>1. && plaza==0.);
     // A single full lot contributes at most 179/255. Preserve its gaps,
@@ -4114,6 +4117,31 @@ fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f,hints
     return NaturalGround(terrain,dry_bank,pigment,shelf,missing_bank,lake_mask);
 }
 
+// Fragment-local until the ground bake. No clock or camera-space axis
+// belongs in the cache. Non-alpine and uncovered pixels start at zero.
+var<private> alpine_normal:vec2f;
+
+fn alpine_view()->bool {
+    return view.settings.y==0. && view.settings.w<.5 && view.map_style.y>.5
+        && view.road_layer.x==0u && view.road_layer.y==0u && view.chart_origin.w==0.
+        && view.selection.y==0. && view.selection.z==0. && view.viewport.z*EARTH<125.;
+}
+
+fn alpine_light(color:vec3f,world:vec3f)->vec3f {
+    if all(abs(alpine_normal)<vec2f(.0001)) {return color;}
+    let sun=sun_world();
+    let day=smoothstep(-.045,.20,dot(world,sun));
+    let east=vec3f(world.z,0.,-world.x)/max(.001,length(world.xz));
+    let north=cross(world,east);
+    // Leave the projected sun unnormalized so the turn vanishes at zenith.
+    let turn=dot(alpine_normal,vec2f(dot(sun,east),dot(sun,north)));
+    let change=day*turn*inverseSqrt(1.+2.8*turn*turn);
+    let room=1.-smoothstep(.77,1.,max(color.r,max(color.g,color.b)));
+    let shade=smoothstep(.04,.32,dot(color,OIL_LUMA));
+    return clamp(color+vec3f(.196,.167,.123)*(max(0.,change)*room)
+        +vec3f(.188,.156,.112)*(min(0.,change)*shade),vec3f(0.),vec3f(1.));
+}
+
 fn bank_relief(ground:NaturalGround,ll:vec2f,world:vec3f,mpp:f32,survey_streets:bool,shore:Shore) -> vec3f {
     // The relief pass uses dry albedo for glaciers and the remaining
     // unassigned share for banks. Keep water out of the dry pigment.
@@ -4125,6 +4153,10 @@ fn bank_relief(ground:NaturalGround,ll:vec2f,world:vec3f,mpp:f32,survey_streets:
     // unmixed dry pigment. Keep all other relief on its original input.
     let surface=landscape_relief(source.rgb,ll,world,source.a,mpp,survey_streets,
         ground.shelf,ground.missing_bank,ground.dry_bank);
+    if terrain.a>0. || shore.wet>0. || shore.basin>1u || dry || ground.edge_pigment.a>0.
+        || ground.missing_bank>0. || survey_share>0. {
+        alpine_normal=vec2f(0.);
+    }
     let weight=(1.-terrain.a)*(1.-smoothstep(.48,.65,terrain.a));
     if !dry {return surface;}
     let pigment=terrain.rgb+(surface-source.rgb)*weight;
@@ -4392,6 +4424,7 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
     let lighting=1.-regional;
     if !dry_cached {
         color=lit_surface(color,normal_world,normal_view,surface_water,lighting,base_mpp);
+        color=alpine_light(color,normal_world);
         if view.settings.y==2. {color=economic_paper(color,surface_water,base_mpp);}
     }
     let lit_terrain=color;
@@ -4669,6 +4702,7 @@ fn park_ground(color:vec3f,ll:vec2f,earth:vec3f,mpp:f32,shore:Shore) -> vec3f {
     if cover.a<=.001 {return color;}
     let visible=cover*((1.-historic_surface_page(ll,mpp).weight)*(1.-shore.wet));
     if visible.a<=.001 {return color;}
+    alpine_normal*=1.-visible.a;
     return color*(1.-visible.a)+park_pigment(visible,earth,mpp);
 }
 
@@ -6261,7 +6295,25 @@ fn stroke_piece(ll:vec2f,first:u32,piece:u32,display:u32) -> u32 {
     return ground_pixel(p);
 }
 
+struct AlpineGround {
+    @location(0) color:vec4f,
+    @location(1) slope:vec2f,
+}
+
+@fragment fn near_alpine(@builtin(position) p:vec4f) -> AlpineGround {
+    let color=ground_pixel(p);
+    // Integer centre keeps empty areas exactly neutral under filtering.
+    return AlpineGround(color,(128.+127.*alpine_normal)/255.);
+}
+
+fn unpack_alpine(rg:vec2f)->vec2f {
+    return (rg*255.-128.)/127.;
+}
+
 @fragment fn near_map(@builtin(position) p:vec4f) -> @location(0) vec4f {
+    if alpine_view() {
+        alpine_normal=unpack_alpine(textureLoad(material_data,vec2i(p.xy),0).rg);
+    }
     return finish_ground(p,near_world(p.xy),textureLoad(city_data,vec2i(p.xy),0));
 }
 
@@ -6281,13 +6333,18 @@ fn stroke_piece(ll:vec2f,first:u32,piece:u32,display:u32) -> u32 {
         } else {
             reuse=tile.options.x<.5 || (sample.a==0. && (screen_water(p.xy)&3u)==1u);
         }
+        // The base page and exposed strips never use material_data for
+        // slope. Reproject both attachments from the same original bake.
+        if reuse && sample.a==0. && alpine_view() {
+            alpine_normal=unpack_alpine(textureSampleLevel(material_data,linear,old/view.viewport.xy,0.).rg);
+        }
     }
     if !reuse {sample=ground_pixel(p);}
     return finish_ground(p,world,sample);
 }
 
 fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
-    if view.chart_north.w>.5 {return vec4f(sample.rgb,1.);}
+    if view.chart_north.w>.5 {return vec4f(alpine_light(sample.rgb,world),1.);}
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
     let mpp=view.viewport.z*EARTH;
     // Animated reflections use the coverage already stored with the ground.
@@ -6300,7 +6357,7 @@ fn finish_ground(p:vec4f,world:vec3f,sample:vec4f) -> vec4f {
         shore=screen_shore(p.xy,ll,world);
     }
     let surface=natural_water_color(sample.rgb,ll,world,p.xy,0.,sample.a,mpp,shore);
-    let color=theme_grade_color(surface,world,sample.a);
+    let color=alpine_light(theme_grade_color(surface,world,sample.a),world);
     return vec4f(park_ground(color,ll,world,mpp,shore),1.);
 }
 

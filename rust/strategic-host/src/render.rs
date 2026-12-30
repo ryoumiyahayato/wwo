@@ -565,16 +565,20 @@ fn overlay_pipeline(device:&wgpu::Device,format:wgpu::TextureFormat,groups:&[&wg
     let started=Instant::now();
     // The near-ground target stores coverage in A. Blending here would
     // erase the RGB of dry land (coverage zero).
-    let blend=(!matches!(fragment,"near_ground"|"political_piece")).then_some(wgpu::BlendState::ALPHA_BLENDING);
-    let marked=fragment=="marked_map";
+    let blend=(!matches!(fragment,"near_ground"|"near_alpine"|"political_piece")).then_some(wgpu::BlendState::ALPHA_BLENDING);
+    let second=match fragment {
+        "marked_map"=>Some(wgpu::TextureFormat::R8Unorm),
+        "near_alpine"=>Some(NearGround::SLOPE),
+        _=>None,
+    };
     let targets=[Some(wgpu::ColorTargetState{format,blend,write_mask:writes}),
-        Some(wgpu::ColorTargetState{format:wgpu::TextureFormat::R8Unorm,blend,write_mask:writes})];
+        second.map(|format|wgpu::ColorTargetState{format,blend,write_mask:writes})];
     let pipeline=device.create_render_pipeline(&wgpu::RenderPipelineDescriptor{
         label:Some(fragment),layout:Some(&layout),primitive:Default::default(),depth_stencil,
         multisample:Default::default(),multiview:None,cache:None,
         vertex:wgpu::VertexState{module,entry_point:Some(vertex),compilation_options:Default::default(),buffers},
         fragment:Some(wgpu::FragmentState{module,entry_point:Some(fragment),compilation_options:Default::default(),
-            targets:&targets[..1+usize::from(marked)]}),
+            targets:&targets[..1+usize::from(second.is_some())]}),
     });
     if started.elapsed().as_millis()>=100 {
         eprintln!("Pipeline {fragment} {:.2} ms",started.elapsed().as_secs_f64()*1000.);
@@ -847,6 +851,7 @@ struct NearGround {
     composite: wgpu::RenderPipeline,
     political: Option<PoliticalTarget>,
     bake: wgpu::RenderPipeline,
+    alpine: wgpu::RenderPipeline,
     present: wgpu::RenderPipeline,
     motion: wgpu::RenderPipeline,
     target: Option<GroundTarget>,
@@ -887,6 +892,7 @@ impl PoliticalTarget {
 struct GroundTarget {
     size: [u32;2],
     color: wgpu::TextureView,
+    slope: Option<wgpu::TextureView>,
     page: wgpu::BindGroup,
     projection: wgpu::Buffer,
     key: Option<GroundKey>,
@@ -921,6 +927,7 @@ struct GroundKey {
     paused_phase: Option<f32>,
     political: bool,
     geographic: bool,
+    alpine: bool,
     dry: Option<DryProjection>,
 }
 
@@ -960,30 +967,40 @@ impl NearGround {
     // One attachment changes roles when the passes are mutually exclusive.
     // Cached political composition needs both views in the same draw.
     fn attachment(device:&wgpu::Device,size:[u32;2])->wgpu::TextureView {
+        Self::plane(device,size,Self::FORMAT,"Ground colour or packed political IDs")
+    }
+
+    fn plane(device:&wgpu::Device,size:[u32;2],format:wgpu::TextureFormat,label:&str)->wgpu::TextureView {
         device.create_texture(&wgpu::TextureDescriptor {
-            label:Some("Ground colour or packed political IDs"),size:extent([size[0],size[1],1]),
+            label:Some(label),size:extent([size[0],size[1],1]),
             mip_level_count:1,sample_count:1,dimension:wgpu::TextureDimension::D2,
-            format:Self::FORMAT,view_formats:&[],
+            format,view_formats:&[],
             usage:wgpu::TextureUsages::RENDER_ATTACHMENT|wgpu::TextureUsages::TEXTURE_BINDING,
         }).create_view(&Default::default())
     }
 
     fn ground(device:&wgpu::Device,size:[u32;2],layout:&wgpu::BindGroupLayout,
-              fallback:&[wgpu::TextureView;3],color:wgpu::TextureView)->GroundTarget {
+              fallback:&[wgpu::TextureView;3],color:wgpu::TextureView,alpine:bool)->GroundTarget {
         let projection=buffer(device,std::mem::size_of::<TileState>());
+        // Only the presentation page owns these views. A bake reads base.group.
+        let slope=alpine.then(||Self::plane(device,size,Self::SLOPE,"Weighted alpine normals"));
         let page=bind(device,layout,&[buf_resource(0,&projection),tex_resource(1,&fallback[0]),
-            tex_resource(2,&fallback[0]),tex_resource(3,&color),tex_resource(4,&fallback[2])]);
-        GroundTarget{size,color,page,projection,key:None,moving:None,transient:false,transform:[1.,1.,0.,0.]}
+            tex_resource(2,slope.as_ref().unwrap_or(&fallback[0])),tex_resource(3,&color),tex_resource(4,&fallback[2])]);
+        GroundTarget{size,color,slope,page,projection,key:None,moving:None,transient:false,transform:[1.,1.,0.,0.]}
     }
 
     // Near ground is already display-referred RGB plus [0,1] water coverage.
     const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+    const SLOPE: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;
 
     fn new(device:&wgpu::Device, format:wgpu::TextureFormat, groups:&[&wgpu::BindGroupLayout],
            shader:&wgpu::ShaderModule) -> Self {
         // Join all pipelines before presenting, including those only used on zoom.
-        let (composite,(bake,motion))=rayon::join(
-            ||render_pipeline(device,format,groups,shader,"triangle","political_surface",&[]),
+        let ((composite,alpine),(bake,motion))=rayon::join(
+            ||rayon::join(
+                ||render_pipeline(device,format,groups,shader,"triangle","political_surface",&[]),
+                ||render_pipeline(device,Self::FORMAT,groups,shader,"triangle","near_alpine",&[]),
+            ),
             ||rayon::join(
                 ||render_pipeline(device,Self::FORMAT,groups,shader,"triangle","near_ground",&[]),
                 ||render_pipeline(device,format,groups,shader,"triangle","near_motion",&[]),
@@ -991,7 +1008,7 @@ impl NearGround {
         );
         Self {
             resolve:render_pipeline(device,Self::FORMAT,groups,shader,"piece_layer","political_piece",&[]),
-            composite,bake,motion,
+            composite,bake,alpine,motion,
             political:None,
             present:render_pipeline(device,format,groups,shader,"triangle","near_map",&[]),
             target:None,
@@ -1002,7 +1019,11 @@ impl NearGround {
         size:[u32;2],layout:&wgpu::BindGroupLayout,base:&Page,fallback:&[wgpu::TextureView;3],
         groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool,capture:bool,moving:bool) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
         if self.target.as_ref().is_some_and(|t| t.size!=size) {self.target=None;}
-        let target=self.target.get_or_insert_with(||Self::ground(device,size,layout,fallback,Self::attachment(device,size)));
+        if self.target.as_ref().is_none_or(|t|t.slope.is_some()!=key.alpine) {
+            let color=self.target.take().map_or_else(||Self::attachment(device,size),|t|t.color);
+            self.target=Some(Self::ground(device,size,layout,fallback,color,key.alpine));
+        }
+        let target=self.target.as_mut().unwrap();
         if key.dry.is_some() {
             let allow_fractional=moving && key.close[0]==0. && target.moving.as_ref()!=Some(&key);
             let reuse=target.key.as_ref().filter(|_|settled && !target.transient && !capture)
@@ -1070,15 +1091,17 @@ impl NearGround {
         target.moving=None;
         target.transform=[1.,1.,0.,0.];
         if capture || !settled || target.transient || target.key.as_ref()!=Some(&key) {
+            let attachment=|view|wgpu::RenderPassColorAttachment {
+                view,resolve_target:None,
+                ops:wgpu::Operations{load:wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),store:wgpu::StoreOp::Store},
+            };
+            let planes=[Some(attachment(&target.color)),target.slope.as_ref().map(attachment)];
             let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label:Some("Near material resolve"),
-                color_attachments:&[Some(wgpu::RenderPassColorAttachment {
-                    view:&target.color,resolve_target:None,
-                    ops:wgpu::Operations{load:wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),store:wgpu::StoreOp::Store},
-                })],
+                color_attachments:&planes[..1+usize::from(key.alpine)],
                 depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None,
             });
-            pass.set_pipeline(&self.bake);
+            pass.set_pipeline(if key.alpine {&self.alpine} else {&self.bake});
             for (i,group) in [groups[0],&base.group,groups[1],groups[2]].into_iter().enumerate() {
                 pass.set_bind_group(i as u32,group,&[]);
             }
@@ -3496,7 +3519,8 @@ impl Renderer {
             status["flag_bytes"]=(self.map_flag_bytes+self.svg_pages.as_ref().map_or(0,|p|(p.ink.width()*p.ink.height()*4) as usize)).into();
             status["district_mask_bytes"]=self.district_bytes.into();
             status["city_ground_bytes"]=self.surface.city_water.size().into();
-            status["near_ground_bytes"]=self.near.target.as_ref().map_or(0,|t|t.size[0]*t.size[1]*4).into();
+            status["near_ground_bytes"]=self.near.target.as_ref()
+                .map_or(0,|t|t.size[0]*t.size[1]*(4+2*u32::from(t.slope.is_some()))).into();
             status["political_target_bytes"]=self.near.political.as_ref().map_or(0,|t|t.size[0]*t.size[1]*4).into();
             status["political_runs_bytes"]=self.near.political.as_ref().map_or(0,|t|t.source_bytes).into();
             if let RenderTarget::Window(_,config)=&self.target {
@@ -3727,7 +3751,7 @@ impl Renderer {
             if mpp>=crate::flag_territory::FLAG_START_MPP || view.viewport[3]!=1. {
                 self.near.target=None;
             } else if let Some(old)=previous.filter(|t|t.size==size && self.near.target.is_none()) {
-                self.near.target=Some(NearGround::ground(&self.device,size,&self.pages,&self.fallback,old.pieces));
+                self.near.target=Some(NearGround::ground(&self.device,size,&self.pages,&self.fallback,old.pieces,false));
             }
         }
         // Drop the outgoing bind groups before allocating the incoming
@@ -4453,7 +4477,7 @@ impl Renderer {
                     month:view.axes[1][3],theme:view.settings[3],level:view.map_style[2],
                     lod:view.natural_lod,close:view.close_sample,road_layer:view.road_layer[0],
                     pages:self.terrain.as_ref().unwrap().ground_revision(),water:water.revision(),
-                    paused_phase:Some(view.axes[0][3]),political:true,geographic:false,dry:None,
+                    paused_phase:Some(view.axes[0][3]),political:true,geographic:false,alpine:false,dry:None,
                 };
                 self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
                     [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving);
@@ -4516,6 +4540,8 @@ impl Renderer {
                     road_layer:view.road_layer[0],pages:dry_pages.unwrap_or_else(||terrain.ground_revision()),water:water.revision(),
                     paused_phase:(view.projection_axes[1][3]>0.).then_some(view.axes[0][3]),political:false,
                     geographic:view.settings[1]==0.,
+                    alpine:view.settings[1]==0. && view.settings[3]<0.5 && view.map_style[1]>0.5
+                        && view.road_layer[0]==0 && view.viewport[2]*(crate::camera::EARTH as f32)<125.,
                     dry:cache_dry.then(|| {
                         let (axes,origin)=camera.projection(size);
                         DryProjection{axes,origin,mpp:camera.mpp,pitch:camera.pitch(),economic:economic_base_only}

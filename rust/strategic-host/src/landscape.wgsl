@@ -3409,6 +3409,17 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let broad_normal=normalize(vec3f(-1.35*(cap_light*(slope/weight)),1.));
             let delta=local_normal-broad_normal;
             turning=max(smoothstep(.0006,.018,dot(delta,delta)),smoothstep(.055,.32,abs(form.z)));
+            if alpine_view() {
+                // Keep magnitude through the zero crossing of a crest. These
+                // are east/north axes throughout alpine_lay's latitude band.
+                let face_xy=broad_normal.xy+delta.xy*(.60+.27*turning);
+                let ice=max(land.snow,cover.snow)+ice_plane+shelf;
+                let exposed=(1.-smoothstep(0.,.10,ice))
+                    *(1.-smoothstep(.01,.21,cover.grass+cover.shrub+cover.damp));
+                let rock_snow=max(max(high_face,wall),max(bare_paint.x,farm_site.y));
+                alpine_normal=face_xy*(alpine_lay*mountain_lay*exposed
+                    *smoothstep(.01,.24,rock_snow)*smoothstep(450.,1450.,height/weight));
+            }
             let mixed=4.*farm_site.y*(1.-farm_site.y);
             trim=alpine_lay*mountain_lay*vec2f(.23*wall+.18*turning+.12*mixed,
                 .07*wall+.16*turning+.14*mixed);
