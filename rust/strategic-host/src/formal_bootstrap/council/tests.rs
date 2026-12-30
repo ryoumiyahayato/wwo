@@ -571,6 +571,11 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let mut factory_lifetime=BTreeMap::<String,(u64,i128,i128)>::new();
     let mut industrial_sites=BTreeSet::new();
     let mut industrial_due=BTreeMap::<String,i128>::new();
+    // Only troop bookings still present at a daily close can be identified
+    // as reinforcements. A closed ticket alone cannot prove enlistment.
+    let mut troop_tickets = BTreeMap::<u64, u64>::new();
+    let (mut booked, mut fares, mut refunded, mut refund_seats, mut other_closed) =
+        (0u64, 0i128, 0i128, 0u64, 0u64);
     let (mut watches,mut worked,mut no_pay,mut missing)=(0u64,0u64,0u64,0u64);
     let (mut same_day,mut later,mut accrued)=(0_i128,0_i128,0_i128);
     for day in 1..=duration {
@@ -824,6 +829,27 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         issued += w.macro_economy.local.values().filter_map(|n|n.public_meals.as_ref())
             .filter(|b|b.day==day as u32).map(|b|b.issued.len()).sum::<usize>();
         assert_eq!(w.clock.current_day(), day);
+        let mut current_tickets = BTreeMap::new();
+        for ticket in w.troop_reservation_ids() {
+            let Some(plan) = w.transport.plan(ticket) else { continue };
+            let seats = u64::from(plan.load_units());
+            if troop_tickets.remove(&ticket).is_none() {
+                if let Some(payment) = w.ledger.payment(&format!("transport:fare:{ticket}")) {
+                    booked += seats;
+                    fares += i128::from(payment.amount);
+                }
+            }
+            current_tickets.insert(ticket, seats);
+        }
+        for (ticket, seats) in troop_tickets {
+            if let Some(payment) = w.ledger.payment(&format!("transport:refund:{ticket}")) {
+                refunded += i128::from(payment.amount);
+                refund_seats += seats;
+            } else {
+                other_closed += seats;
+            }
+        }
+        troop_tickets = current_tickets;
         let signer = w.org_registry.office_person(&madrid);
         if signer != last_signer.as_deref() || day == 865 || day == 866 {
             println!("day {day}   Madrid signer {signer:?}   office {:?}", w.org_registry.office(&madrid));
@@ -974,6 +1000,23 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let mut current_wait = BTreeMap::new();
             let period_end = day % 28 == 0 || day == duration;
             if period_end {
+                let (mut formations, mut strength, mut marching) = (0usize, 0u64, 0usize);
+                let (mut autonomous, mut commanded) = (0usize, 0usize);
+                for (id, army) in w.armies().iter().filter(|(_, a)| a.strength > 0) {
+                    formations += 1;
+                    strength += army.strength;
+                    marching += usize::from(army.destination.is_some());
+                    if w.home_commands_army(army) {
+                        commanded += 1;
+                        if army.destination.is_none() && !w.player_commands_army(id)
+                            && w.can_order_army_march(&army.government, id) { autonomous += 1; }
+                    }
+                }
+                let open_seats = troop_tickets.values().sum::<u64>();
+                let moving = troop_tickets.iter().filter_map(|(&ticket, &seats)|
+                    w.transport.moving(ticket).then_some(seats)).sum::<u64>();
+                println!("day {day} army snapshot formations {formations} people {strength} marching {marching} under home command {commanded} stationary non-player with march authority {autonomous}");
+                println!("day {day} all-army troop tickets snapshot open seats {open_seats} moving {moving} cumulative observed paid seats {booked} fares {fares} seats on refunded tickets {refund_seats} refunds {refunded} closed without refund (join unknown) {other_closed}");
                 let mut signed=0;
                 let mut detained=0;
                 let mut gross=0.;
@@ -1036,6 +1079,15 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let equipment_quotes = w.equipment_wait_quotes();
             let (mut links, mut nominal, mut interventions) = (0usize, 0usize, 0usize);
             let territory = w.troubled_affiliations();
+            if period_end {
+                let mut affected = 0usize;
+                let mut points = 0u64;
+                for area in territory.values().filter(|a| a.shortfall > 0) {
+                    affected += 1;
+                    points += u64::from(area.shortfall);
+                }
+                println!("day {day} garrison snapshot affected affiliations {affected} weighted shortfall points {points}");
+            }
             let mut pressures = BTreeMap::new();
             let (mut charged, mut waiting, mut over_capacity, mut oldest, mut pending) = (0usize,0usize,0usize,0i64,0usize);
             for row in w.org_registry.iter() {
