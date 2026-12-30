@@ -742,6 +742,8 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             assert_eq!(counts.approved, counts.completed + counts.failed + counts.revoked + pending as u64);
             println!("day {day}   rival filings {alternatives}   waiting by need {delays:?}");
             let (rules, paid, debits, paper, balance) = w.recent_subscription_activity(day);
+            let (eligible, accounts, short, quoted) = w.subscription_pipeline(day);
+            println!("day {day}   eligible rolls {eligible} with accounts {accounts} paper budget gaps {short} collectible shelf gaps {quoted}");
             println!("day {day}   member rules {rules} paid in 28d {paid} centimes {debits} paper milli {paper} fund cash {balance}");
             println!("day {day}   {:?}   active or historical {:?}   named {}   delta {}   step ms {:?}",
                 w.council_totals(), activity, w.named_people().count(), actual - authorized, timings);

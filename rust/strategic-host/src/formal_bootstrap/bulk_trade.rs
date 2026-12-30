@@ -25,6 +25,8 @@ type Inbound = BTreeMap<(String, String), f64>;
 pub(super) struct InboundBook {
     pub all: Inbound,
     pub soon: Inbound,
+    // One session or edition per buyer. Never included in daily consumption.
+    paper: BTreeMap<String,f64>,
 }
 
 pub(super) fn uncovered(target: f64, urgent: f64, total: f64, near: f64) -> f64 {
@@ -149,6 +151,7 @@ impl InitialWorld {
         let mut bids = Vec::new();
         let mut center_units = BTreeSet::new();
         let mut ordered = self.inbound_book();
+        ordered.paper = self.paper_orders()?;
         if let Some(book) = self.administrative_market_book() {
             for (key, _) in book.districts.values() {
                 let node = &book.nodes[key];
@@ -158,7 +161,7 @@ impl InitialWorld {
         }
         // Both passes draw on the same warehouse orders and transport calendar.
         super::step::mark("match");
-        self.aggregate_offers(&policy, &center_units, &ordered.soon, &mut offers);
+        self.aggregate_offers(&policy, &center_units, &ordered, &mut offers);
         self.clear_offers(offers, &mut ordered)?;
         super::step::mark("dispatch");
         super::step::mark("shortages");
@@ -213,7 +216,11 @@ impl InitialWorld {
                 let gap = open - forwarded + assets - stock.inventory - incoming;
                 gap.min(bid.need - incoming).min(bid.route_units)
             } else {
-                let replenish = (daily - buyer.public_flows(&bid.good).1).max(urgent - near).max(0.);
+                let session = if bid.good.as_str()=="paper" {
+                    inbound.paper.get(&key.0).copied().unwrap_or_default()
+                } else {0.};
+                let replenish = (daily - buyer.public_flows(&bid.good).1).max(urgent - near)
+                    .max(urgent + session - incoming).max(0.);
                 uncovered(bid.need, urgent, incoming, near).min(bid.route_units).min(replenish) - spare
             };
             if amount < 0.001 { continue; }
@@ -267,7 +274,7 @@ impl InitialWorld {
         let carriers = self.bulk_carriers();
         // A catchment and its fallback station share the same stock and incoming cargo.
         let cutoff = self.spot_cutoff();
-        let InboundBook { all: ordered, soon } = book;
+        let InboundBook { all: ordered, soon, paper } = book;
         let (stocks, pairs) = offers.iter().fold((0, 0), |(stocks, pairs), o|
             (stocks.max(o.source.max(o.target) + 1), pairs.max(o.pair + 1)));
         let mut used = vec![0.; stocks];
@@ -298,7 +305,8 @@ impl InitialWorld {
             // reverse search minimizes fare across *all* open paths, so
             // neither a wider route nor a shorter lot can beat this floor.
             let timely = near[offer.target];
-            let immediate = if offer.aggregate { offer.need } else { (SPOT_DAYS * daily - stock).min(offer.need) };
+            let planned_paper = offer.good.as_str()=="paper" && paper.contains_key(&offer.destination.pool.stock);
+            let immediate = if offer.aggregate && !planned_paper { offer.need } else { (SPOT_DAYS * daily - stock).min(offer.need) };
             if !offer.can_cover_fare(offer.supply.min(uncovered(offer.need, immediate, due, timely))) { continue; }
             let net = offer.ask + offer.margin;
             let fast = offer.minutes <= (SPOT_DAYS * MINUTES_PER_DAY as f64) as u64;
@@ -562,13 +570,14 @@ impl InitialWorld {
     fn dispatch_shortages(&mut self, policy: &TradePolicy, center_units: &BTreeSet<String>,
         inbound: &mut Inbound) -> io::Result<()> {
         let mut offers = Vec::new();
-        self.aggregate_offers(policy, center_units, &self.inbound_book().soon, &mut offers);
+        self.aggregate_offers(policy, center_units, &self.inbound_book(), &mut offers);
         *inbound = self.dispatch_center_offers(offers)?;
         Ok(())
     }
 
     fn aggregate_offers(&self, policy: &TradePolicy, center_units: &BTreeSet<String>,
-        inbound: &Inbound, offers: &mut Vec<Offer>) {
+        book: &InboundBook, offers: &mut Vec<Offer>) {
+        let inbound=&book.soon;
         let indices = self.stock_indices();
         let stations: BTreeMap<_, _> = self.macro_economy.markets().iter().filter_map(|(unit, market)| {
             let place = self.transport.network().area_node(unit)?;
@@ -583,7 +592,8 @@ impl InitialWorld {
         for (&unit, (origin, station)) in &stations {
             let node = &self.macro_economy.local[&origin.pool.stock];
             for (id, stock) in &node.goods {
-                let supply = self.macro_economy.aggregate_surplus(unit, id);
+                let mut supply = self.macro_economy.aggregate_surplus(unit, id);
+                if id=="paper" { supply-=book.paper.get(&origin.pool.stock).copied().unwrap_or_default(); }
                 if supply < 0.001 { continue; }
                 let posted = stock.unit_price();
                 let ask = if self.macro_economy.last_settlement_hour() > 0 {
@@ -595,7 +605,6 @@ impl InitialWorld {
         let n = indices.len();
         let first = offers.iter().map(|o| o.pair + 1).max().unwrap_or_default();
         let machines = self.macro_economy.capital_bids(&self.ledger);
-        let covering = (!machines.is_empty()).then(|| self.inbound_book().all);
         for (&unit, (destination, station)) in &stations {
             let target = &destination.pool.stock;
             if (self.macro_economy.trade_budget(unit, &self.ledger) == 0
@@ -607,10 +616,11 @@ impl InitialWorld {
             let mut lots = machines.get(target).copied().unwrap_or_default();
             if lots > 0. {
                 let key = (target.clone(), "machinery".to_owned());
-                let total = covering.as_ref().and_then(|m| m.get(&key)).copied().unwrap_or_default();
+                let total = book.all.get(&key).copied().unwrap_or_default();
                 lots = (lots - (total - inbound.get(&key).copied().unwrap_or_default()).max(0.)).max(0.);
             }
-            for (good, remaining, mass) in self.macro_economy.aggregate_shortages(unit, inbound, lots) {
+            let paper=book.paper.get(target).copied().unwrap_or_default();
+            for (good, remaining, mass) in self.macro_economy.aggregate_shortages(unit, inbound, lots, paper) {
                 let Some(origins) = sellers.get(good.as_str()) else { continue };
                 let bid = self.macro_economy.local[target].goods[&good].unit_price();
                 let need = remaining + inbound.get(&(target.clone(), good.clone())).copied().unwrap_or_default();
@@ -1082,6 +1092,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             }
         }
     }
+    let paper = |center:&str, good:&str| if good=="paper" {
+        existing_inbound.and_then(|book|book.paper.get(center)).copied().unwrap_or_default()
+    } else {0.};
     let funded_only = world.macro_economy.last_settlement_hour() > 0 && (pricing || bids.is_some());
     let demand = |center: &str, good: &str, opening: f64| {
         if !funded_only { opening }
@@ -1106,7 +1119,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 let commissioned = world.macro_economy.local[*key].export_bids.get(*good)
                     .copied().unwrap_or_default().min(q.production_units_per_day);
                 let winter = world.macro_economy.local[*key].reserve_shelf(good);
-                let supply = (q.allocated_stock_units - reserve).max(commissioned)
+                let supply = (q.allocated_stock_units - reserve - paper(key,good)).max(commissioned)
                     .min((q.allocated_stock_units - winter).max(0.))
                     .min(q.allocated_stock_units).min(liquidity);
                 let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
@@ -1178,8 +1191,13 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             // replenished by local production needs imports over the catalogue horizon.
             let spot_days = days.min(SPOT_DAYS);
             let funded = demand(key, good, q.demand_units_per_day);
-            let daily_deficit = (funded - q.production_units_per_day).max(0.);
-            let assets = if *good == "machinery" { machines.get(*key).copied().unwrap_or_default() } else { 0. };
+            // The retail turnover of individual paper invoices supports the
+            // weekly window only, not eighty days of recurring factory input.
+            let turnover = if *good=="paper" && funded_only {
+                world.macro_economy.local[*key].paid_order_rate(good)
+            } else {0.};
+            let daily_deficit = (funded - turnover - q.production_units_per_day).max(0.);
+            let assets = if *good == "machinery" { machines.get(*key).copied().unwrap_or_default() } else { paper(key,good) };
             let winter = world.macro_economy.local[*key].reserve_bid(good,funded);
             let target = (spot_days * funded + (days - spot_days) * daily_deficit + assets).max(winter);
             let need = (target - q.allocated_stock_units).min(liquidity);

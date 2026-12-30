@@ -77,7 +77,7 @@ impl OrganizationProcurement {
 impl InitialWorld {
     /// Resolve the registered seat, never the ordering character's current market.
     /// A retired chapter keeps its registration for historical receipts.
-    fn procurement_location(&self, id: &str) -> io::Result<(&str, &str, String)> {
+    pub(in crate::formal_bootstrap) fn procurement_location(&self, id: &str) -> io::Result<(&str, &str, String)> {
         let (unit, place) = if let Some(org) = self.organization(id).filter(|o| o.kind.accepts_members()) {
             (org.unit.as_str(), org.place.as_str())
         } else if let Some(registration) =
@@ -302,6 +302,10 @@ impl InitialWorld {
             self.ledger.buy_for_org_fund(&q.organization, &q.market, &reference, amount, minute)
         })?;
         Ok(self.organization_members.procurements.entry(order.into()).or_insert(receipt))
+    }
+
+    pub(in crate::formal_bootstrap) fn paper_receipts(&self) -> impl Iterator<Item=&OrganizationProcurement> {
+        self.organization_members.procurements.values().filter(|r| r.quote.commodity == "paper")
     }
 
     pub fn organization_procurements<'a>(

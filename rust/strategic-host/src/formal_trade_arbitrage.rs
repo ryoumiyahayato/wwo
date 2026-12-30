@@ -578,16 +578,22 @@ impl InitialWorld {
             let market = BackgroundPool { unit: unit.into(), stock: self.stock_center(unit, &station) };
             Some(Terminal { station, agent, import_credit_bp, market })
         }).collect::<Vec<_>>();
-        if resumed || self.macro_economy.stock_revision() != before_retry { book = self.inbound_book(); }
+        if resumed || self.macro_economy.stock_revision() != before_retry {
+            // Refresh physical arrivals only. The session's warehouse orders
+            // have already been quoted against the opening budget.
+            let refreshed = self.inbound_book();
+            book.all = refreshed.all;
+            book.soon = refreshed.soon;
+        }
         // Protect the cash and slots of due fixed instructions in the spot
         // auction too. Player renewals still settle after the spot auction.
         let mut shared = Some(book);
         self.review_repeat_trade(self.clock.current_day(), &mut shared);
         let mut scheduled=self.standing_offers(&mut shared,true);
         let mut route_grants=BTreeMap::new();
-        let book = shared.expect("provided inbound book");
-        let incoming = book.all;
-        let soon = book.soon;
+        let book = shared.as_ref().expect("provided inbound book");
+        let incoming = &book.all;
+        let soon = &book.soon;
         // Plan all bids against one opening snapshot per shop.
         // No receipt that these orders generate is visible to the allocator.
         let metro = terminals.iter().map(|t| {
@@ -643,7 +649,7 @@ impl InitialWorld {
                     // A player's fixed route still allows a different market.
                     if weekly { continue; }
                 }
-                let Some(supply) = self.merchant_supply(owner, good, held(owner,good), &incoming, &soon) else { continue };
+                let Some(supply) = self.merchant_supply(owner, good, held(owner,good), incoming, soon) else { continue };
                 // Preferences rank already feasible paid offers. They never create a bid,
                 // export consumed household staples, or send an unprofitable cargo.
                 let colonial_material = principal.is_some() && self.macro_economy.commodity_info(good)
@@ -655,7 +661,7 @@ impl InitialWorld {
                 for (desk, carrier) in terminals.iter().enumerate() {
                     if owner.station == carrier.station || carrier.agent.as_ref() == Some(&owner.party.account) { continue; }
                     if reserved.contains(&carrier.market.stock) { continue; }
-                    if let Some(order) = self.arbitrage_offer_with_room(owner, carrier, good, &supply, cash, &policy, &incoming, &soon, None) {
+                    if let Some(order) = self.arbitrage_offer_with_room(owner, carrier, good, &supply, cash, &policy, incoming, soon, None) {
                         let priority = colonial_material && metro[desk].as_ref() == principal.as_ref()
                             && self.macro_economy.domestic_supply_shortfall(&carrier.market.stock, good) > 0.;
                         if destination.as_ref().is_none_or(|(_, b)| priority > selected_priority
@@ -687,7 +693,7 @@ impl InitialWorld {
                     if grant == 0 || grant >= *bill || resized[i].as_ref().is_some_and(|q|q.0==grant) {continue;}
                     let reduced = if grant <= 1 { None } else {
                         self.arbitrage_offer_with_room(owner,&terminals[desk],&order.good,
-                            &supplies[order.good.as_str()],grant,&policy,&incoming,&soon,None)
+                            &supplies[order.good.as_str()],grant,&policy,incoming,soon,None)
                     };
                     if let Some(smaller) = reduced {
                         if smaller.landed()? <= grant {
@@ -727,9 +733,10 @@ impl InitialWorld {
         // Both kinds of offer have received their share of the same opening
         // balance. Requote weekly lots first, then tighten spot bids against
         // their actual stock withdrawals, transport slots and destination holds.
-        let mut shared=Some(InboundBook{all:incoming,soon});
         self.execute_route_group(true,&route_grants,&mut shared)?;
-        let InboundBook{all:mut incoming,mut soon}=shared.expect("shared receiving book");
+        let book = shared.as_mut().expect("shared receiving book");
+        let incoming = &mut book.all;
+        let soon = &mut book.soon;
         let day = self.clock.current_day();
         let mut wallets = Needs::new();
         let mut clearing = Needs::new();
@@ -775,9 +782,9 @@ impl InitialWorld {
             if cash <= 1 || room.posted + room.restock == 0 { continue; }
             // Stock, deadlines, reservations and protected cash can only
             // tighten this grant; never replace it with a sibling's share.
-            let Some(supply) = self.merchant_supply(owner,&proposed.good,held(owner,&proposed.good),&incoming,&soon) else { continue };
+            let Some(supply) = self.merchant_supply(owner,&proposed.good,held(owner,&proposed.good),incoming,soon) else { continue };
             let Some(order) = self.arbitrage_offer_with_room(owner, &terminals[desk], &proposed.good, &supply, cash,
-                &policy, &incoming, &soon, Some(room)) else { continue };
+                &policy, incoming, soon, Some(room)) else { continue };
             let center = order.funding.customer.stock.clone();
             let arrives_soon = order.plan.arrival_minute() <= self.spot_cutoff();
             let name = order.good.clone();

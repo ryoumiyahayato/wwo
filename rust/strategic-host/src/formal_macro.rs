@@ -1798,7 +1798,7 @@ impl MacroEconomy {
 
     /// The aggregate fallback buys for two settlements out of its own warehouse.
     /// Count only orders backed by wallets once the first clearing is available.
-    pub(crate) fn aggregate_shortages(&self, receiver: &str, inbound: &BTreeMap<(String, String), f64>, machines: f64)
+    pub(crate) fn aggregate_shortages(&self, receiver: &str, inbound: &BTreeMap<(String, String), f64>, machines: f64, paper: f64)
         -> Vec<(String, f64, FreightMass)>
     {
         let market = &self.markets[receiver].id;
@@ -1813,7 +1813,7 @@ impl MacroEconomy {
             } else {
                 (node.funded_daily_orders(id), node.funded_household_orders(id)[1])
             };
-            let assets = if id == "machinery" { machines } else { 0. };
+            let assets = if id == "machinery" { machines } else if id == "paper" { paper } else { 0. };
             let target = pending + (SPOT_DAYS * (daily - node.public_flows(id).1).max(0.) + assets - stock.inventory).max(0.);
             if target <= QUANTITY_EPSILON { return None; }
             let due = inbound.get(&(market.clone(), id.clone())).copied().unwrap_or_default();

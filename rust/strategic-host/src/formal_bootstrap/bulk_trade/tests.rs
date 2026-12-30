@@ -386,6 +386,44 @@ fn inbound_cloth_counts_toward_cover_without_becoming_shelf_stock() {
         let center = w.stock_center(w.market_unit_at(place).unwrap(), place);
         assert_eq!(inbound.get(&(center, good.into())), Some(&1.), "{place}");
     }
+
+    // A single session needs 1.25 tonnes. A quarter tonne is already
+    // available. The ocean shipment covers the balance even outside spot.
+    let mut w = three_continent_bootstrap().create("german_empire").unwrap();
+    let mut book = w.administrative_market_book().unwrap().clone();
+    let centers = [NEW_YORK, BERLIN].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
+    book.nodes.retain(|key, _| centers.contains(key));
+    for (center,(stock,price)) in centers.iter().zip([(1.,10),(0.25,10_000)]) {
+        w.macro_economy.set_test_local_inventory(center,"paper",stock);
+        let node=w.macro_economy.local.get_mut(center).unwrap();
+        node.goods.get_mut("paper").unwrap().set_price(price as f64);
+        node.input_orders.remove("paper");
+        let quotes=&mut book.nodes.get_mut(center).unwrap().quotes;
+        quotes.retain(|id,_|id=="paper");
+        let q=Arc::make_mut(quotes.get_mut("paper").unwrap());
+        q.allocated_stock_units=stock;
+        q.demand_units_per_day=0.;
+        q.production_units_per_day=0.;
+        q.unit_centimes=price;
+    }
+    let mut orders=w.inbound_book();
+    orders.paper.insert(centers[1].clone(),1.25);
+    let mut offers=Vec::new();
+    match_quotes(&w,&book,&w.trade_policy(),None,None,Some(&mut offers),None,None,Some(&orders));
+    assert_eq!(offers.len(),1);
+    assert_eq!(offers[0].need,1.);
+    w.clear_offers(offers.clone(),&mut orders).unwrap();
+    let key=(centers[1].clone(),"paper".to_owned());
+    assert_eq!(orders.all.get(&key),Some(&1.));
+    assert!(!orders.soon.contains_key(&key));
+    assert_eq!(w.macro_economy.local[&centers[1]].goods["paper"].inventory,0.25);
+    let shipment=w.trade_shipments().next().unwrap();
+    assert!(shipment.goods_payment.unwrap().amount>0);
+    assert!(shipment.freight_payment.unwrap().amount>0);
+    let cash=w.ledger.cash_conservation();
+    w.clear_offers(offers,&mut orders).unwrap();
+    assert_eq!(w.macro_economy.shipments().len(),1);
+    assert_eq!(w.ledger.cash_conservation(),cash);
 }
 
 #[test]

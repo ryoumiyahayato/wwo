@@ -417,6 +417,15 @@ fn character_publication_pays_the_local_paper_price_and_consumes_stock_once() {
     let publication = Publication { archived: 0, printed: false, settled_through: 0, action_id: 1, editor: actor, organization: organization.into(), place,
         district, ideology: Ideology::Socialist, underground: false, paper_milli: 4,
         founded_minute: minute, next_issue_minute: minute + ISSUE_INTERVAL, closed: false, issues: Vec::new() };
+    let mut demand=BTreeMap::new();
+    world.character_actions.publications.insert(publication.action_id,publication.clone());
+    world.add_press_orders(&mut demand);
+    assert_eq!(demand.get(&center),Some(&4));
+    world.character_actions.publications.get_mut(&publication.action_id).unwrap().closed=true;
+    world.add_press_orders(&mut demand);
+    assert_eq!(demand.get(&center),Some(&4));
+    world.character_actions.publications.remove(&publication.action_id);
+    assert_eq!(world.balance().unwrap().cash,cash);
     let mut issue = PublicationIssue { minute, paper_milli: 0, paid: 0, exposure: 0, shift_bps: 0,
         reason: String::new(), before, after: before };
     world.print_character_issue(&publication, &mut issue).unwrap();

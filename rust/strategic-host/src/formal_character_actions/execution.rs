@@ -306,17 +306,42 @@ impl InitialWorld {
         }
         Ok(())
     }
-    pub(super) fn print_character_issue(&mut self, p: &Publication, issue: &mut PublicationIssue) -> io::Result<()> {
+    fn issue_market(&self, p: &Publication) -> io::Result<(u16,String,String)> {
         if self.current_place(&p.editor) != Some(p.place.as_str()) || !self.character_is_member(&p.organization, &p.editor) {
             return Err(invalid("editor is absent or lacks organization access"));
         }
-        let resources = self.character_resources(&p.editor).unwrap();
+        let resources = self.character_resources(&p.editor).ok_or_else(||invalid("unknown editor"))?;
         let order = CharacterAction::FoundPress { organization: p.organization.clone(), district: p.district,
             ideology: p.ideology, underground: p.underground, paper_milli: p.paper_milli };
         let exposure = ActionQuote::for_traits(&order, &resources).exposure / 2;
         if resources.exposure.saturating_add(exposure) > 9000 { return Err(invalid("exposure too high for another issue")); }
         let unit = self.market_unit_at(&p.place).ok_or_else(|| invalid("press has no local market"))?.to_owned();
         let center = self.stock_center(&unit, &p.place);
+        Ok((exposure,unit,center))
+    }
+
+    pub(in crate::formal_bootstrap) fn add_press_orders(&self, orders:&mut BTreeMap<String,i64>) {
+        let now=self.clock.snapshot().total_minutes;
+        let mut issues=self.publications().filter(|p| !p.closed && p.next_issue_minute>now
+            && p.next_issue_minute-now<=ISSUE_INTERVAL).collect::<Vec<_>>();
+        issues.sort_unstable_by_key(|p|(p.next_issue_minute,p.action_id));
+        let mut balances=BTreeMap::new();
+        for p in issues {
+            if self.population.unit_for_person(&p.editor).is_none() {continue;}
+            let Ok((_,unit,center))=self.issue_market(p) else {continue};
+            let Some(ticks)=self.paper_ask(&unit,&center) else {continue};
+            let cost=crate::formal_household::demand::precise_expense(p.paper_milli as u64,ticks);
+            let available=balances.entry(p.editor.as_str()).or_insert_with(||
+                self.ledger.default_account(&p.editor).map_or(0,|a|a.available.max(0) as u64));
+            if cost>*available {continue;}
+            *available-=cost;
+            let total=orders.entry(center).or_default();
+            *total=total.saturating_add(p.paper_milli);
+        }
+    }
+
+    pub(super) fn print_character_issue(&mut self, p: &Publication, issue: &mut PublicationIssue) -> io::Result<()> {
+        let (exposure,unit,center)=self.issue_market(p)?;
         let market = self.macro_economy.markets()[&unit].id.clone();
         let quote = self.retail_quote_at(&unit, &center, "paper", p.paper_milli)?;
         let price = quote.unit_centimes;

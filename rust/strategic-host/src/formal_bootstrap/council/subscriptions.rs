@@ -93,11 +93,11 @@ impl InitialWorld {
         matches!(row.kind(), Kind::Guild | Kind::Party)
             && self.subscription(id).is_none()
             && self.check_subscription_rule(id, 50).is_ok()
-            && self.association_invoice_gap(id.as_str(), self.clock.current_day()) > 0
+            && self.paper_budget_gap(id.as_str(), self.clock.current_day()) > 0
     }
 
     pub(super) fn subscription_preference(&self, row: &Org, bp: u16, grassroots: bool) -> i32 {
-        let short = self.association_invoice_gap(row.id().as_str(), self.clock.current_day()) > 0;
+        let short = self.paper_budget_gap(row.id().as_str(), self.clock.current_day()) > 0;
         match (bp, short, grassroots) {
             (0, true, _) => -24,
             (0, false, _) => 35,
@@ -121,16 +121,20 @@ impl InitialWorld {
     // claim more members than a class contains, reduce every claim pro rata.
     // No resident wallet can be assessed for the same population twice.
     pub(in crate::formal_bootstrap) fn association_subscribers(&self, day: i64) -> BTreeMap<String, Roll> {
+        self.subscription_rolls(day, true)
+    }
+
+    fn subscription_rolls(&self, day: i64, due_only: bool) -> BTreeMap<String, Roll> {
         let mut due = BTreeMap::new();
         if day < 1 { return due; }
         let slot = (day - 1).rem_euclid(PERIOD);
         let sessions = &self.org_registry.councils.sessions;
         if !sessions.iter().any(|(id, s)| s.subscriptions.as_ref().is_some_and(|r| r.rate > 0)
-            && i64::from(regional_review_slot(id.as_str())) == slot) { return due; }
+            && (!due_only || i64::from(regional_review_slot(id.as_str())) == slot)) { return due; }
         let Some(book) = self.administrative_market_book() else { return due; };
         let mut demand = BTreeMap::<&str, [u64; 4]>::new();
         for (id, session) in sessions {
-            let Some(rule) = session.subscriptions.as_ref().filter(|r| r.rate > 0) else { continue; };
+            let Some(rule) = session.subscriptions.as_ref().filter(|r| r.rate > 0 && r.adopted <= day) else { continue; };
             let raw = id.as_str();
             let Some((estimate, eligible)) = self.historical_roll(raw) else { continue; };
             let Some(district) = self.civic_organization(raw).and_then(|c| c.district_id) else { continue; };
@@ -147,7 +151,7 @@ impl InitialWorld {
             let members = apportion(estimate.min(weights.iter().sum()), weights);
             let total = demand.entry(center).or_default();
             for i in 0..4 { total[i] = total[i].saturating_add(members[i]); }
-            if i64::from(regional_review_slot(raw)) == slot
+            if (!due_only || i64::from(regional_review_slot(raw)) == slot)
                 && rule.last.as_ref().is_none_or(|p| day - p.minute / MINUTES_PER_DAY >= PERIOD) {
                 due.insert(raw.to_owned(), Roll { center: center.clone(), population, members, rate: rule.rate });
             }
@@ -161,30 +165,57 @@ impl InitialWorld {
         due
     }
 
+    fn subscription_surplus(&self, center: &str) -> io::Result<[u64; 4]> {
+        let Some(accounts) = self.macro_economy.local.get(center).and_then(|n| n.class_accounts) else {
+            return Ok([0; 4]);
+        };
+        let wallets = self.ledger.household_wallets(center, self.clock.snapshot().total_minutes)?;
+        let reserved = self.reserved_migration_cash(center);
+        Ok(std::array::from_fn(|i| {
+            let Some(basic) = accounts[i].basic_cost_centimes.filter(|cost| *cost > 0) else { return 0; };
+            let cash = wallets[i].available.min(accounts[i].cash as i64).max(0) as u64;
+            cash.saturating_sub(reserved[i].ceil() as u64)
+                .saturating_sub(basic.saturating_mul(PERIOD as u64))
+        }))
+    }
+
+    fn subscription_limits(roll: &Roll, spare: [u64; 4]) -> [u64; 4] {
+        std::array::from_fn(|i| {
+            share(share(spare[i], roll.members[i], roll.population[i]), u64::from(roll.rate), 10_000)
+        })
+    }
+
+    // A ceiling on the next purchase, never a credit to the warehouse or fund.
+    pub(in crate::formal_bootstrap) fn prospective_dues(&self, day: i64) -> io::Result<BTreeMap<String, i64>> {
+        let mut surplus = BTreeMap::new();
+        let mut limits = BTreeMap::new();
+        for (id, roll) in self.subscription_rolls(day, false) {
+            let spare = match surplus.get(&roll.center) {
+                Some(&s) => s,
+                None => {
+                    let s = self.subscription_surplus(&roll.center)?;
+                    surplus.insert(roll.center.clone(), s);
+                    s
+                }
+            };
+            limits.insert(id, Self::subscription_limits(&roll, spare).iter().sum::<u64>().min(MAX_AMOUNT as u64) as i64);
+        }
+        Ok(limits)
+    }
+
     pub(in crate::formal_bootstrap) fn collect_association_subscription(
         &mut self, raw: &str, day: i64, roll: &Roll,
     ) -> io::Result<()> {
         let id = OrgId::new(raw)?;
         if day != self.clock.current_day() || i64::from(regional_review_slot(raw)) != (day-1).rem_euclid(PERIOD)
-            || self.subscription(&id).is_none_or(|r| r.rate != roll.rate || r.rate == 0
+            || self.subscription(&id).is_none_or(|r| r.adopted > day || r.rate != roll.rate || r.rate == 0
                 || r.last.as_ref().is_some_and(|p| day - p.minute / MINUTES_PER_DAY < PERIOD)) { return Ok(()); }
         let minute = self.clock.snapshot().total_minutes;
         let center = roll.center.as_str();
         let gap = self.association_invoice_gap(raw, day);
         if gap <= 0 { return Ok(()); }
         let Some(fund) = self.organization_fund(raw) else { return Ok(()); };
-        let Some(accounts) = self.macro_economy.local.get(center).and_then(|n| n.class_accounts) else {
-            return Ok(());
-        };
-        let wallets = self.ledger.household_wallets(center, minute)?;
-        let reserved = self.reserved_migration_cash(center);
-        let limits = std::array::from_fn(|i| {
-            let Some(basic) = accounts[i].basic_cost_centimes.filter(|cost| *cost > 0) else { return 0; };
-            let cash = wallets[i].available.min(accounts[i].cash as i64).max(0) as u64;
-            let spare = cash.saturating_sub(reserved[i].ceil() as u64)
-                .saturating_sub(basic.saturating_mul(PERIOD as u64));
-            share(share(spare, roll.members[i], roll.population[i]), u64::from(roll.rate), 10_000)
-        });
+        let limits = Self::subscription_limits(roll, self.subscription_surplus(center)?);
         let gross = (gap.min(MAX_AMOUNT - fund.cash).max(0) as u64).min(limits.iter().sum());
         if gross == 0 { return Ok(()); }
         let debits = apportion(gross, limits).map(|v| v as i64);
@@ -247,6 +278,23 @@ impl InitialWorld {
                     account.account_id, value, "service_fee", raw) { return Err(bad()); }
         }
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn subscription_pipeline(&self,day:i64)->(usize,usize,usize,usize) {
+        let mut counts=(0,0,0,0);
+        for row in self.org_registry.iter().filter(|row|matches!(row.kind(),Kind::Guild|Kind::Party)) {
+            let id=row.id().as_str();
+            if self.historical_roll(id).is_none() || !self.organization_operating(id) {continue;}
+            counts.0+=1;
+            if self.organization_fund(id).is_none() {continue;}
+            counts.1+=1;
+            if self.paper_budget_gap(id,day)>0 {
+                counts.2+=1;
+                if self.association_invoice_gap(id,day)>0 {counts.3+=1;}
+            }
+        }
+        counts
     }
 
     #[cfg(test)]
