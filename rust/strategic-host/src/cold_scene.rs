@@ -706,9 +706,10 @@ impl Scene {
         plan.crossings.models.append(&mut plan.crossings.avenues);
         plan.representative_sites()?;
         report(68)?;
-        let traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
+        let mut traffic = traffic::Traffic::build(&catalog, water, routes, &plan)?;
         plan.rock_salt()?;
         plan.finish_town_infill();
+        traffic.prepare_liner_turns(water, &plan)?;
         report(70)?;
         let mut kit = BTreeMap::new();
         let mut totals = BTreeMap::new();

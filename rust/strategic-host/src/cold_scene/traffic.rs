@@ -34,8 +34,9 @@ pub(super) fn liner_matrix(
         // The extra wash stays inside the turnaround margin
         // (367.5 m to stern + 200 m). Check the entire enlarged strip.
         let extent = pose.asset.extent() * pose.scale;
-        let width = (42. + 0.65 * mpp).min(107.);
-        let wash = Pose { scale: pose.scale * (200. / extent.z), ..pose };
+        // The flat wash carries relative stern speed in its vertical scale.
+        let width = (42. + 0.65 * mpp).min(107.) * pose.roof.sqrt();
+        let wash = Pose { scale: pose.scale * (200. * pose.roof / extent.z), ..pose };
         if !consignments::afloat_width(wash, width, water) { return false; }
         for v in &mut across[..3] { *v *= (width / extent.x) as f32; }
         for v in &mut along[..3] { *v *= (wash.scale / pose.scale) as f32; }
@@ -594,7 +595,7 @@ impl Consist {
 
     #[cfg(test)]
     pub(super) fn visit(&self, track: &Track, clock: f64, phase: f64, emit: impl FnMut(Pose)) {
-        self.visit_span(track, clock, phase, (0, 1), true, emit);
+        self.visit_span(track, clock, phase, (0, 1), true, &[None; 2], emit);
     }
 
     fn visit_span(
@@ -604,6 +605,7 @@ impl Consist {
         phase: f64,
         (slot, count): (usize, usize),
         scheduled: bool,
+        turns: &[Option<LinerTurn>; 2],
         mut emit: impl FnMut(Pose),
     ) {
         let span = track.length / count as f64;
@@ -638,7 +640,18 @@ impl Consist {
                 wake_scale,
                 lift,
             } => {
-                let forward = tangent * sign;
+                let mut forward = tangent * sign;
+                let mut wash_forward = forward;
+                let mut wash_speed = 1.;
+                if scheduled {
+                    // Signed distance in the original repeating clock, including
+                    // the wrap at the near end. Never integrate a second clock.
+                    let far = (u - distance).abs() < distance * 0.5;
+                    let offset = if far { u - distance } else if u < distance { u } else { u - 2. * distance };
+                    if let Some(turn) = turns[usize::from(far)].filter(|t| offset.abs() < t.run) {
+                        (pivot, forward, wash_forward, wash_speed) = turn.sample(offset, stern * SEA_SCALE);
+                    }
+                }
                 let ship = Pose {
                     asset: hull,
                     up: pivot,
@@ -653,6 +666,8 @@ impl Consist {
                 emit(Pose {
                     asset: wake,
                     up: (pivot + forward * (stern * SEA_SCALE / EARTH)).normalize(),
+                    forward: wash_forward,
+                    roof: wash_speed,
                     scale: wake_scale * SEA_SCALE,
                     lift,
                     pigment: 0,
@@ -687,7 +702,41 @@ impl Consist {
     }
 }
 
+#[derive(Clone, Copy)]
+struct LinerTurn {
+    entry: DVec3,
+    along: DVec3,
+    run: f64,
+}
+
+impl LinerTurn {
+    fn sample(self, offset: f64, stern: f64) -> (DVec3, DVec3, DVec3, f64) {
+        // A symmetric loop in the entry tangent plane. At t = +/-1 both
+        // offsets and accelerations vanish, velocity is +/- cruise along
+        // the route. At t = 0 the lateral velocity keeps the bow turning.
+        let t = offset / self.run;
+        let q = 1. - t * t;
+        let side = self.entry.cross(self.along);
+        let x = q * (0.5 + 0.125 * q);
+        let y = 0.65 * t * q.powi(3);
+        let up = (self.entry + (self.along * x + side * y) * (self.run / EARTH)).normalize();
+        let vx = -t * (1. + 0.5 * q);
+        let vy = 0.65 * q * q * (7. * q - 6.);
+        let ax = -1.5 * q;
+        let ay = -3.9 * t * q * (7. * q - 4.);
+        let v = self.along * vx + side * vy;
+        let bow = (v - up * up.dot(v)).normalize();
+        // The stern swings opposite the bow. Use its velocity, not the
+        // incoming course, to orient and size the two foam strips.
+        let speed = vx.hypot(vy);
+        let yaw = (vx * ay - vy * ax) / (self.run * speed * speed);
+        let aft = bow * speed + up.cross(bow) * (stern * yaw);
+        (up, bow, aft.normalize(), aft.length().min(1.))
+    }
+}
+
 struct Actor {
+    turns: [Option<LinerTurn>; 2],
     route: String,
     path: Track,
     body: Consist,
@@ -699,6 +748,44 @@ struct Actor {
 pub(super) struct Traffic(Vec<Actor>, f64, Consist, GpuMeshId);
 
 impl Traffic {
+    // After final infill, certify each end independently. A short or bent
+    // approach retains the original service rather than cutting the route.
+    pub(super) fn prepare_liner_turns(&mut self, water: &WaterGeometry, plan: &placement::Plan) -> io::Result<()> {
+        for actor in &mut self.0 {
+            let Consist::Ship { hull, stern, .. } = actor.body else { continue };
+            if hull.id != self.3 { continue; }
+            let size = hull.extent() * SEA_SCALE;
+            // Eight hull lengths per approach leave room for the tightest
+            // part of the loop without shortening it on a confined route.
+            let run = 16. * size.z;
+            if actor.path.length - 1200. <= 2. * run { continue; }
+            let hull_radius = size.z.hypot(size.x.max(122.));
+            let wash_radius = stern.abs() * SEA_SCALE + 200_f64.hypot(107.);
+            // x in [0,5/8], |y| <= 0.65 / sqrt(7) * (6/7)^3.
+            // Bound the entire loop about x=5/16 plus the longest rotating
+            // attachment, including the maximum presentation enlargement.
+            let radius = 0.36 * run + hull_radius.max(wash_radius);
+            for (i, sign) in [1., -1.].into_iter().enumerate() {
+                let end = if i == 0 { 600. } else { actor.path.length - 600. };
+                let (entry, tangent) = actor.path.sample(end + sign * run);
+                let along = -sign * tangent;
+                let ahead = |fraction: f64| (entry + along * (fraction * run / EARTH)).normalize();
+                if ahead(1.).distance(actor.path.sample(end).0) * EARTH > size.x { continue; }
+                let center = ahead(0.3125);
+                if !plan.vacant(center, radius) || plan.crossings.models.iter().any(|span| {
+                    let e = span.asset.extent() * span.scale;
+                    center.distance(span.up) * EARTH <= radius + e.x.hypot(e.z)
+                }) {
+                    continue;
+                }
+                if water.open_sea_cap(camera::geographic(center.to_array()), radius / EARTH)? {
+                    actor.turns[i] = Some(LinerTurn { entry, along, run });
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn build(
         catalog: &Catalog,
         water: &dyn Surface,
@@ -737,6 +824,7 @@ impl Traffic {
                             Consist::new(catalog, false, i)?
                         };
                         actors.push(Actor {
+                            turns: [None; 2],
                             route: id,
                             path,
                             body,
@@ -761,6 +849,7 @@ impl Traffic {
                         path.window(center, half, sea, water, |p, r| plan.vacant(p, r))?
                     {
                         actors.push(Actor {
+                            turns: [None; 2],
                             route: id,
                             path: track,
                             body: match mode {
@@ -917,7 +1006,7 @@ impl Actor {
         let scheduled = !self.carrying_freight && self.active == 1;
         for slot in 0..self.active {
             let span = (slot, self.active);
-            vehicle.visit_span(&self.path, self.elapsed, self.phase, span, scheduled, |mut pose| {
+            vehicle.visit_span(&self.path, self.elapsed, self.phase, span, scheduled, &self.turns, |mut pose| {
                 if let Some(wake) = liner_wake {
                     if pose.asset.id == liner {
                         pose.pigment = SERVICE_LINER;
