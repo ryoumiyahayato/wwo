@@ -1,6 +1,22 @@
+// Only the raised roof swatches of the two shared village kits. Carry
+// the lit channel across the new finish so both pitches keep their light.
+fn village_roof(code:f32, lit:vec3f, paint:vec3f, up:f32, height:f32) -> vec3f {
+    if up<=.19 || height<1.2 { return lit; }
+    if code==12. && paint.r-paint.b>.06 {
+        // Terra, rust and brick. The copper dome and slate spire are cool.
+        return vec3f(.051,.038,.023)+lit.r*vec3f(.95,.69,.43);
+    }
+    if code==11. && paint.b-paint.r>.011 {
+        // The South Asian courtyard shares its swept eaves with the
+        // cooler eastern kit. Retain the darker tile under the ridge.
+        return vec3f(.045,.026,.011)+lit.b*vec3f(1.46,.81,.38);
+    }
+    return lit;
+}
+
 // Local y is in the asset's original metres. Preserve authored differences
 // between masonry, timber, iron, cargo and the wet stone of the quay.
-fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:f32) -> vec3f {
+fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:f32, miniature:f32) -> vec3f {
     let height=p.y;
     let roof=smoothstep(.26,.86,normal.y);
     let raised=smoothstep(-.06,.55,height);
@@ -8,9 +24,19 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
     let edge=smoothstep(.52,.97,sun)*raised;
     let pigment=mix(vec3f(.62,.73,.84),vec3f(1.31,1.19,.99),key);
     let glaze=paint*pigment*mix(.69,1.,raised);
+    // Remove the common overhead light before comparing the two pitches.
+    // The horizontal component turns with the plot, including quays on bends.
+    let lateral=clamp(1.46*(sun-.73*normal.y),-1.,1.);
+    let face=smoothstep(-.53,.53,lateral);
     if code==7. {
-        let station=mix(vec3f(1.37,.88,.66),vec3f(.70,1.05,1.31),roof);
-        return glaze*station+vec3f(.111,.114,.122)*edge;
+        // The railhead and its station hall share this finish. Keep the
+        // platform horizontal and let only inclined glass catch the sky.
+        let pitch=roof*(1.-smoothstep(.89,.995,normal.y));
+        let station=mix(vec3f(1.24,.89,.73),vec3f(.75,1.01,1.18),roof);
+        let foot=mix(.48,1.,raised);
+        let shade=mix(.72+.32*face,.89,roof)+pitch*(.77*face-.32);
+        let glint=vec3f(.084,.122,.146)*pitch*(.19+.81*face);
+        return glaze*station*shade*foot+glint+vec3f(.071,.058,.038)*edge;
     }
     // Broad strokes are interpolated from the original faces. Follow the
     // long axis on a roof, and carry the wash up the exposed side below.
@@ -23,8 +49,9 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
     // and albedo rather than stamping tiny lines on top of the mesh.
     // Installed mills and mines turn with their plots. Use the lateral
     // part of the same key as the walls on both faces of each pitch.
-    let pitch=clamp(select(.81*normal.x-.59*normal.z,
-        1.46*(sun-.73*normal.y),code==1. || code==2.),-1.,1.);
+    let quay_plot=code==5. || code==8.;
+    let pitch=select(clamp(.81*normal.x-.59*normal.z,-1.,1.),
+        lateral,code==1. || code==2. || quay_plot);
     let rake=smoothstep(-.46,.55,pitch+.26*pass_light);
     let skylight=upper*(.31+.69*rake);
     let eave=raised*(1.-roof)*(.25+.75*key);
@@ -34,6 +61,7 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
     var light=vec3f(0.);
     var reflected=vec3f(0.);
     var coat=vec3f(1.);
+    var shade=1.;
     if code==1. {
         // Hot masonry at the foot of a working steel shop. The grade
         // comes from settled shifts, never from district registration.
@@ -48,13 +76,32 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         let stack=shaft*(1.-roof)*brick;
         light=vec3f(1.25,.245,.032)*load*(shop+.13*edge);
         coat=mix(vec3f(1.34,.91,.77),iron*vec3f(.72,.94,1.15),monitor);
-        coat=mix(coat,vec3f(1.38,.84,.62)*(.71+.39*key),stack);
+        coat=mix(coat,vec3f(1.16,.88,.74)*(.68+.43*face),stack);
         // Cooler iron collars frame the original coal-black mouths.
         coat=mix(coat,vec3f(.34,.43,.53),collar);
-        let gleam=monitor*(.07+.68*rake)+.43*ridge;
+        // The three monitors start at 2.80. Keep the valleys dark and
+        // let each fitted zinc ridge pick up the same light as its slope.
+        let high=smoothstep(2.78,3.59,height);
+        let gleam=monitor*(.04+.58*rake)*(.48+.52*high)+.38*ridge;
+        let soot=1.-.32*smoothstep(4.82,5.86,height)*stack;
+        let wall=mix(.38,.83+.16*face,smoothstep(-.02,.86,height));
+        shade=mix(wall,.59+.40*high+.17*rake,monitor)*soot;
         reflected=vec3f(.266,.355,.439)*gleam
-            +vec3f(.152,.084,.044)*stack*key
+            +vec3f(.111,.067,.042)*stack*key
             +vec3f(.068,.029,.016)*eave*brick*(1.-shaft);
+        if miniature>0. {
+            // On a narrow lot the roof pitches are about one pixel apart.
+            // Separate zinc from brick without changing the active shop light.
+            shade*=1.-miniature*(.32*collar+.20*(1.-roof)*(1.-shaft));
+            reflected+=miniature*(vec3f(.18,.26,.32)*monitor*(.36+.64*rake)
+                +vec3f(.19,.078,.027)*stack*(.42+.58*face)*(1.-collar));
+            if relief.pad.y!=0u {
+                // Use the existing zinc cap and the recessed wall beneath.
+                // Keep the shaft, load-dependent light and plinth unchanged.
+                shade*=1.-.13*miniature*shop;
+                reflected+=vec3f(.072,.098,.116)*miniature*monitor*(.34*ridge+.66*high);
+            }
+        }
     } else if code==2. || code==3. {
         let tower=smoothstep(1.2,4.5,height);
         let ore=select(vec3f(.71,.85,.98),vec3f(1.35,.78,.50),code==3.);
@@ -78,8 +125,14 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
             let masonry=smoothstep(.04,.085,paint.r-paint.b)*(1.-tower);
             coat=mix(coat,vec3f(1.43,.91,.72),masonry);
             coat*=.66+.34*smoothstep(.03,.14,paint.r);
-            reflected+=vec3f(.19,.24,.28)*drum*(.27+.73*key)
-                +vec3f(.171,.222,.258)*slate*(.23+.77*rake)
+            // The trestle feet meet the brick plinth at 1.08. Darken
+            // that joint without colouring the space between the legs.
+            let joint=1.-smoothstep(.04,.53,abs(height-1.08));
+            let brace=(1.-roof)*(1.-smoothstep(.036,.095,paint.r));
+            let foot=mix(.40,1.,smoothstep(0.,.76,height));
+            shade=foot*(1.-.53*joint*brace)*(.86+.17*face+.09*slate);
+            reflected+=vec3f(.19,.24,.28)*drum*(.23+.77*face)
+                +vec3f(.159,.215,.258)*slate*(.15+.85*rake)
                 +vec3f(.094,.037,.015)*masonry*eave;
         }
     } else if code==4. {
@@ -87,7 +140,7 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         coat=mix(vec3f(.76,.65,.64),vec3f(1.41,1.10,.86),ledge);
         light=vec3f(.071,.041,.025)*load*edge;
         reflected=vec3f(.116,.073,.038)*ledge*(.21+.79*rake);
-    } else if code==5. || code==8. {
+    } else if quay_plot {
         let river=code==8.;
         let quay=select(vec3f(.57,.75,.87),vec3f(.87,.78,.61),river);
         let deck=select(iron,wood,river);
@@ -96,12 +149,29 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         light=select(vec3f(.145,.154,.169),vec3f(.12,.086,.049),river)*edge
             +vec3f(.064,.051,.034)*(1.-raised)*roof;
         let rim=select(vec3f(.094,.155,.218),vec3f(.146,.093,.039),river);
-        // Lift the ochre boom but leave its iron stays dark against the quay.
-        let crane=smoothstep(1.6,3.1,height);
+        // Outer timber fingers are at .72, the stone pier rises to .98.
+        // Separate the wet sides, the warehouse eaves and the crane foot.
+        let level=select(.98,.72,river);
+        let dry=smoothstep(.04,level,height);
+        let joint=1.-smoothstep(.05,.61,abs(height-level));
+        let foot=joint*(1.-roof);
+        let warehouse=smoothstep(2.49,2.79,height)*roof;
+        shade=(.44+.56*dry)*(1.-.42*foot)*(.86+.18*face);
+        coat=mix(coat,vec3f(.73,.88,1.12),warehouse);
+        // The booms stand on the positive X side of both kits. Keep
+        // the ochre reflection off the adjoining warehouse brickwork.
+        let crane=smoothstep(1.6,3.1,height)*smoothstep(-.54,.21,p.x);
         let boom=crane*smoothstep(.10,.37,paint.r-paint.b);
         let stay=crane*(1.-smoothstep(.04,.12,paint.r));
         light*=1.-.85*stay;
-        reflected=rim*skylight*(1.-stay)+vec3f(.581,.321,.064)*boom*(.58+.42*key);
+        reflected=rim*skylight*(1.-stay)+vec3f(.581,.321,.064)*boom*(.58+.42*key)
+            +vec3f(.105,.136,.158)*warehouse*rake;
+        if miniature>0. {
+            // Contrast only the existing boom and its iron stays. Keep
+            // the quay footprint, hook position and waterline unchanged.
+            shade*=1.-.46*miniature*stay;
+            reflected+=vec3f(.30,.20,.074)*miniature*boom*(1.-stay);
+        }
     } else if code==6. {
         let bin=mix(wood,vec3f(1.24,1.22,1.06),smoothstep(.14,2.4,height));
         coat=mix(bin,cool_face,upper);
@@ -131,7 +201,7 @@ fn facility_surface(code:f32, load:f32, paint:vec3f, normal:vec3f, p:vec3f, sun:
         coat=mix(vec3f(.83,.84,.75),mix(walls,tiles,roof),raised);
         reflected=.083*walls*eave+.074*tiles*skylight;
     }
-    let body=glaze*coat*wash*(1.+.32*pitch*upper)+reflected;
+    let body=(glaze*coat*wash*(1.+.32*pitch*upper)+reflected)*shade;
     // Compress sunlit pigment before adding the existing active-work
     // contribution. No passive finish receives a workload signal.
     let peak=max(body.r,max(body.g,body.b));

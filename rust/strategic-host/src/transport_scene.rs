@@ -159,6 +159,48 @@ impl SeaGeometry {
 // never the old world's availability, selection, movement or view state.
 pub(crate) struct GroundRails(Vec<(String, Arc<Path>)>);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SupplyRevision {
+    pub(crate) topology: wwo_map_lab::military_grid::GridTopology,
+    geometry: u64,
+    availability: u64,
+}
+
+impl SupplyRevision {
+    pub(crate) fn read(world: &InitialWorld) -> Self {
+        Self { topology: world.military_grid_topology(), geometry: world.network_geometry_revision(),
+            availability: world.transport().availability_revision() }
+    }
+}
+
+// Military supply uses a subset of the existing transport geometry. These
+// are the only segment attributes its strokes and terminal diamonds need.
+#[derive(Clone, Copy)]
+struct LinkInk {
+    mode: TransportMode,
+    direct: bool,
+    status: Option<[u8; 4]>,
+}
+
+impl LinkInk {
+    fn read(network: &TransportNetwork, id: &str, date: &str) -> Option<Self> {
+        let edge = network.segment(id)?;
+        let evidence = network.evidence(id).filter(|e| e.applies_on(date))?;
+        let access = network.availability(id)?;
+        let status = if !access.open || access.capacity_units == 0 { Some(BLOCKED) }
+            else if access.capacity_units < edge.profile.capacity_units { Some(RESTRICTED) }
+            else { None };
+        Some(Self { mode:edge.mode, direct:evidence.layer != NetworkLayer::Domestic, status })
+    }
+}
+
+struct SupplyInk {
+    revision: SupplyRevision,
+    date: String,
+    // An unavailable record is not evidence of an open corridor.
+    segments: BTreeMap<String, Option<LinkInk>>,
+}
+
 pub struct TransportScene {
     backbone: BTreeMap<String, Arc<Path>>,
     schematic: BTreeMap<String, Path>,
@@ -168,7 +210,7 @@ pub struct TransportScene {
     sea: BTreeMap<String, SeaGeometry>,
     regions: Vec<Region>,
     incident: BTreeMap<String, Vec<String>>,
-    supply_segments: Option<BTreeSet<String>>,
+    supply: Option<SupplyInk>,
     terminals: Vec<Terminal>,
     terminal_cells: Vec<Vec<usize>>,
     opening_dates: Vec<String>,
@@ -215,6 +257,31 @@ impl VisiblePath {
 struct VehicleHit {
     area: [f32; 4],
     id: ObjectId,
+}
+
+struct VehiclePose<'a> {
+    segment_id: &'a str,
+    reservation_id: u64,
+    alongside_seaport: Option<&'a str>,
+    mode: TransportMode,
+    direction: f64,
+    freight: bool,
+    progress: f64,
+}
+
+impl<'a> VehiclePose<'a> {
+    fn live(world: &InitialWorld, v: wwo_map_lab::transport::operations::ActiveVehicle<'a>) -> Option<Self> {
+        let edge = world.transport().segment(v.segment_id)?;
+        if edge.mode != v.mode || !v.progress.is_finite() { return None; }
+        let direction = if edge.from == v.from && edge.to == v.to {
+            1.
+        } else if edge.from == v.to && edge.to == v.from {
+            -1.
+        } else { return None; };
+        Some(Self { segment_id: v.segment_id, reservation_id: v.reservation_id,
+            alongside_seaport: v.alongside_seaport, mode: v.mode, direction,
+            freight: v.freight, progress: f64::from(v.progress.clamp(0., 1.)) })
+    }
 }
 
 struct Region {
@@ -356,6 +423,7 @@ impl Region {
 
 struct Path {
     spans: Vec<Span>,
+    part_ends: Vec<f64>,
     chunks: Vec<PathChunk>,
     ground_rail: bool,
     length: f64,
@@ -411,10 +479,12 @@ impl Path {
 
     fn from_parts<I: IntoIterator<Item = [f64; 2]>>(parts: impl IntoIterator<Item = I>) -> Self {
         let mut spans = Vec::new();
+        let mut part_ends = Vec::new();
         let mut length = 0.0;
         for part in parts {
             let mut points = part.into_iter().map(radial);
             let Some(mut start) = points.next() else { continue; };
+            if length > 0. { part_ends.push(length); }
             for end in points {
                 let normal = start.cross(end);
                 let angle = normal.length().atan2(start.dot(end));
@@ -442,7 +512,7 @@ impl Path {
             let center = spans[0].start;
             PathChunk { center, radius: extent(spans, center) }
         }).collect();
-        Self { spans, chunks, length, center, radius, ground_rail: false }
+        Self { spans, part_ends, chunks, length, center, radius, ground_rail: false }
     }
 
     fn at(&self, distance: f64) -> Option<(DVec3, DVec3)> {
@@ -504,14 +574,63 @@ impl TransportScene {
         }
     }
 
-    pub(crate) fn rail_sample(&self, id:&str, progress:f64, reversed:bool) -> Option<crate::freight_overlay::PathSample> {
+    pub(crate) fn rail_sample(&self, id:&str, progress:f64, reversed:bool) -> Option<(crate::freight_overlay::PathSample, f64)> {
         let path=self.backbone.get(id).filter(|path|path.ground_rail)?;
         let along=if reversed {1.-progress} else {progress};
         let (unit,tangent)=path.at(along*path.length)?;
-        Some(crate::freight_overlay::PathSample {
+        Some((crate::freight_overlay::PathSample {
             lon_lat:camera::geographic(unit.to_array()), unit:unit.to_array(),
             tangent:if reversed { -tangent } else { tangent }.to_array(),
-        })
+        }, path.length))
+    }
+
+    // Only rotate the visible freight body. The centre, mileage and signed
+    // tangent used by the timetable and screen clusters stay on the centreline.
+    pub(crate) fn freight_rail_heading(&self, id: &str, distance: f64, reversed: bool,
+        mpp: f64, sample: crate::freight_overlay::PathSample) -> Option<[f64;3]> {
+        let path = self.backbone.get(id).filter(|path| path.ground_rail)?;
+        // Match the resident locomotive's longitudinal expansion.
+        let half = (15.*mpp).min(540.) * (1. + 0.28*camera::smooth(28.,62.5,mpp));
+        let reach = half.min(distance).min(path.length-distance);
+        if reach < 0.01 { return None; }
+        let first = path.spans.partition_point(|s| s.end_m <= distance-reach);
+        let end = path.spans.partition_point(|s| s.start_m < distance+reach);
+        if end <= first+1 { return None; }
+        let split = path.part_ends.partition_point(|&s| s < distance);
+        let clearance = path.part_ends[split.saturating_sub(1)..(split+1).min(path.part_ends.len())]
+            .iter().map(|s| (s-distance).abs()).fold(f64::INFINITY, f64::min);
+        if clearance <= half { return None; }
+        let spans = &path.spans[first..end];
+        let mut weight = camera::smooth(half, 2.*half, clearance);
+        // Fade the correction before either end reaches a sharp join.
+        // Only the body interval contributes to the chord below.
+        let guard_start = path.spans.partition_point(|s| s.end_m <= distance-2.*half);
+        let guard_end = path.spans.partition_point(|s| s.start_m < distance+2.*half);
+        for pair in path.spans[guard_start..guard_end].windows(2) {
+            let away = camera::smooth(half, 2.*half, (pair[1].start_m-distance).abs());
+            let alignment = pair[0].at(pair[0].end_m).1.dot(pair[1].forward);
+            let bend = if pair[0].end.distance(pair[1].start)*EARTH >= 0.01 {
+                0.
+            } else { camera::smooth(0.94, 0.985, alignment) };
+            weight = weight.min(away.max(bend));
+            if weight <= 0. { return None; }
+        }
+        let back = spans.first()?.at(distance-reach).0;
+        let front = spans.last()?.at(distance+reach).0;
+        let chord = if reversed { back-front } else { front-back };
+        let tangent = DVec3::from_array(sample.tangent);
+        let side = DVec3::from_array(sample.unit).cross(tangent);
+        let along = chord.dot(tangent);
+        if along <= 0. { return None; }
+        // Limit the change at either end to one screen pixel even on a
+        // compound curve. A looping alignment is not a through bend.
+        let slope = chord.dot(side)/along;
+        let limit = mpp/half;
+        weight *= camera::smooth(0.94, 0.985, along/(2.*reach));
+        let max = crate::cold_scene::consignments::POLITICAL_MAX;
+        weight *= 1. - camera::smooth(0.82*max, max, mpp);
+        if slope.abs() < 1e-8 || weight <= 0. { return None; }
+        Some((tangent + side * (weight*slope.clamp(-limit,limit))).normalize().to_array())
     }
 
     pub(crate) fn ground_rails(&self) -> GroundRails {
@@ -610,7 +729,7 @@ impl TransportScene {
             terminals,
             terminal_cells,
             incident,
-            supply_segments: None,
+            supply: None,
             // Prepare the fixed embedded corridors once per network. Only the
             // derived paths survive construction, never the parsed catalogues.
             regions: SHARDS
@@ -637,6 +756,43 @@ impl TransportScene {
         })
     }
 
+    fn refresh_supply(&mut self, world: &InitialWorld, date: &str) {
+        let revision = SupplyRevision::read(world);
+        let network = world.transport();
+        if let Some(previous) = self.supply.as_mut().filter(|previous|
+            previous.revision.topology == revision.topology)
+        {
+            if previous.revision == revision && previous.date == date { return; }
+            let epoch = |day: &str| self.opening_dates.partition_point(|start| start.as_str() <= day);
+            if previous.revision != revision || epoch(&previous.date) != epoch(date) {
+                // Capacity projects can change the geometry revision without
+                // changing the fixed set of resolved supply endpoints.
+                for (id, ink) in &mut previous.segments {
+                    *ink = LinkInk::read(network,id,date);
+                }
+                self.previous_view = None;
+            }
+            previous.revision = revision;
+            previous.date = date.to_owned();
+        } else {
+            let segments = world.military_supply_segments().into_iter().map(|id| {
+                let ink = LinkInk::read(network,&id,date);
+                (id, ink)
+            }).collect();
+            self.supply = Some(SupplyInk { revision, date:date.to_owned(), segments });
+            self.previous_view = None;
+        }
+    }
+
+    pub(crate) fn reproject_supply(&mut self, camera:&Camera, size:[u32;2], date:&str,
+        revision:SupplyRevision, ground_routes:bool) -> io::Result<bool> {
+        if !self.supply.as_ref().is_some_and(|s|s.revision==revision && s.date==date) {
+            return Ok(false);
+        }
+        self.project_map(camera,size,date,Mode::Military,None,None,None,false,ground_routes)?;
+        Ok(true)
+    }
+
     pub fn update_map(
         &mut self,
         camera: &Camera,
@@ -649,8 +805,21 @@ impl TransportScene {
         picking: bool,
         ground_routes: bool,
     ) -> io::Result<()> {
-        let network = world.transport();
+        if mode == Mode::Military { self.refresh_supply(world,date); }
+        self.project_map(camera,size,date,mode,Some(world),selection,selected_route,picking,ground_routes)
+    }
+
+    fn project_map(&mut self, camera:&Camera, size:[u32;2], date:&str, mode:Mode,
+        world:Option<&InitialWorld>, selection:Option<&ObjectId>, selected_route:Option<&Route>,
+        picking:bool, ground_routes:bool) -> io::Result<()> {
         let military = mode == Mode::Military;
+        let network = world.map(|w| w.transport());
+        let supply = self.supply.as_ref().filter(|_|military);
+        let availability = match (supply,network) {
+            (Some(s),_) => s.revision.availability,
+            (_,Some(net)) => net.availability_revision(),
+            _ => return Err(io::Error::other("缺少已发布的补给线路")),
+        };
         let selected_route = selected_route.filter(|_| !military);
         let selection = selection.filter(|_| !military);
         let selected_leg_ids = || {
@@ -658,7 +827,7 @@ impl TransportScene {
                 .flat_map(|route| route.legs.iter().map(|leg| leg.segment_id.as_str()))
         };
         let vehicle = match selection {
-            Some(ObjectId::Vehicle { reservation, .. }) => world.transport_vehicle(*reservation),
+            Some(ObjectId::Vehicle { reservation, .. }) => world.and_then(|w| w.transport_vehicle(*reservation)),
             _ => None,
         };
         let view = MapView {
@@ -670,7 +839,7 @@ impl TransportScene {
             picking,
             ground_routes,
             date: date.to_owned(),
-            availability: network.availability_revision(),
+            availability,
             vehicle_segment: vehicle.as_ref().map(|vehicle| vehicle.segment_id.to_owned()),
         };
         // Keep the projected routes on ordinary midnights. Rebuild on a
@@ -681,10 +850,10 @@ impl TransportScene {
             if old != date && epoch(old) == epoch(date)
                 && self.regions.iter().filter_map(|region| region.geometry.as_ref().ok())
                     .all(|g| g.period.contains(old) == g.period.contains(date))
-                && world.sources().polities().values().all(|p| {
+                && world.is_some_and(|w|w.sources().polities().values().all(|p| {
                     let active = |day: &str| p.valid_from.as_str() <= day && day < p.valid_to.as_str();
                     active(old) == active(date)
-                }) {
+                })) {
                 previous.date.clone_from(&view.date);
             }
         }
@@ -695,13 +864,13 @@ impl TransportScene {
             return Ok(());
         }
 
-        // The topology is fixed for this scene. Availability and dates still
-        // follow the live network when the projection is refreshed.
-        if military && self.supply_segments.is_none() {
-            self.supply_segments = Some(world.military_supply_segments());
-        }
-        let supply = self.supply_segments.as_ref().filter(|_| military);
-        let included = |id: &str| supply.is_none_or(|ids| ids.contains(id));
+        let link = |id: &str| match supply {
+            Some(s) => s.segments.get(id).copied().flatten(),
+            None => LinkInk::read(network?,id,date),
+        };
+        let crosses_border = |id:&str| world.is_some_and(|w| w.transport().segment(id)
+            .is_some_and(|edge| endpoints_cross_jurisdiction(w,&edge.from,&edge.to,date)));
+        let cause = |id:&str| network.and_then(|net| net.availability(id)).and_then(|a| a.cause);
         let selected_segment = match selection {
             Some(ObjectId::Segment(id)) => Some(id.as_str()),
             Some(ObjectId::Vehicle { segment, .. }) =>
@@ -749,10 +918,10 @@ impl TransportScene {
             .map(|(id, path)| (id, path, false))
             .chain(self.schematic.iter().map(|(id, path)| (id, path, true)))
         {
-            if !view_reach.intersects(path.center, path.radius) || !included(id) {
+            if !view_reach.intersects(path.center, path.radius) {
                 continue;
             }
-            let Some(edge) = network.segment(id) else { continue; };
+            let Some(edge) = link(id) else { continue; };
             // Land links are baked into the terrain below the handoff. Keep
             // shipping, river services and terminal interaction independent.
             let ground_rail = ground_routes && path.ground_rail;
@@ -761,14 +930,9 @@ impl TransportScene {
                 && matches!(edge.mode, TransportMode::Rail | TransportMode::Road) {
                 continue;
             }
-            if edge.mode == TransportMode::Shipping
-                || !network.evidence(id).is_some_and(|e| e.applies_on(date)) || !drawn.insert(id)
-            {
+            if edge.mode == TransportMode::Shipping || !drawn.insert(id) {
                 continue;
             }
-            let availability = network.availability(id).expect("segment has availability");
-            let closed = !availability.open || availability.capacity_units == 0;
-            let restricted = availability.capacity_units < edge.profile.capacity_units;
             let highlight = highlighted(id);
             let mapped = self.backbone.contains_key(id);
             let mut opacity = if mapped && !highlight {
@@ -789,7 +953,7 @@ impl TransportScene {
             {
                 self.vehicle_segments.push(id.clone());
             }
-            let status = if closed { Some(BLOCKED) } else if restricted { Some(RESTRICTED) } else { None };
+            let status = edge.status;
             let color = if highlight { SELECTED } else { mode_ink(edge.mode) };
             let named_rail = schematic && edge.mode == TransportMode::Rail;
             if named_rail && camera.mpp > 1200. {
@@ -809,7 +973,7 @@ impl TransportScene {
                 ink = with_alpha(color, if mode == Mode::Political { 144 } else { 174 });
             }
             if mode == Mode::Political && !highlight && status.is_none()
-                && !endpoints_cross_jurisdiction(world, &edge.from, &edge.to, date)
+                && !crosses_border(id)
             {
                 if !mapped { continue; }
                 // Domestic links emerge only at local scale on the political overview.
@@ -838,7 +1002,7 @@ impl TransportScene {
             if military {
                 draw_supply_core(&mut self.overlay, &path_hits, ink);
             } else if mode == Mode::Economic {
-                draw_interruption(&mut self.overlay, &path_hits, availability.cause, ink);
+                draw_interruption(&mut self.overlay, &path_hits, cause(id), ink);
             }
             if !path_hits.strokes().is_empty() {
                 self.paths.push(path_hits);
@@ -847,24 +1011,19 @@ impl TransportScene {
 
         for (id, geometry) in self.sea.iter().filter(|_| mode == Mode::Economic || military || picking) {
             let path = &geometry.path;
-            if !included(id) { continue; }
             let highlight = highlighted(id);
             let opacity = if highlight { 1. } else { route_opacity(camera.mpp, geometry.max_mpp) };
-            if opacity == 0.
-                || !view_reach.intersects(path.center, path.radius)
-                || !network.evidence(id).is_some_and(|e| e.applies_on(date))
-            {
-                continue;
-            }
+            if opacity == 0. || !view_reach.intersects(path.center, path.radius) {continue;}
+            let Some(edge) = link(id) else {continue;};
             let mut path_hits = VisiblePath { id: id.clone(), fragments: Vec::new(), dash_strokes: Some(Vec::new()) };
             let (width, ink) = if military { (SUPPLY_WIDTH, SUPPLY_SEA) }
                 else if highlight { (1.65, SELECTED) }
                 else if geometry.kind == SeaGeometryKind::EstimatedTrack { (1.1, [90, 199, 190, 165]) }
                 else { (0.95, SEA_RELATION_INK) };
             let (width, ink) = if mode == Mode::Economic || military {
-                match network.segment(id).zip(network.availability(id)) {
-                    Some((_, a)) if !a.open || a.capacity_units == 0 => (1.8, BLOCKED),
-                    Some((edge, a)) if a.capacity_units < edge.profile.capacity_units => (1.6, RESTRICTED),
+                match edge.status {
+                    Some(BLOCKED) => (1.8, BLOCKED),
+                    Some(RESTRICTED) => (1.6, RESTRICTED),
                     _ => (width, ink),
                 }
             } else { (width, ink) };
@@ -878,7 +1037,7 @@ impl TransportScene {
             if military {
                 draw_supply_core(&mut self.overlay, &path_hits, ink);
             } else if mode == Mode::Economic {
-                draw_interruption(&mut self.overlay, &path_hits, network.availability(id).and_then(|a| a.cause), ink);
+                draw_interruption(&mut self.overlay, &path_hits, cause(id), ink);
             }
             if !path_hits.strokes().is_empty() {
                 self.paths.push(path_hits);
@@ -908,38 +1067,25 @@ impl TransportScene {
                         let mut connected = false;
                         let mut highlighted_terminal = selected_node == Some(terminal.id.as_str());
                         for id in self.incident[&terminal.id].iter() {
-                            if !included(id) { continue; }
-                            let edge = network.segment(id).expect("indexed segment");
-                            let evidence = network.evidence(id).filter(|e| e.applies_on(date));
-                            let Some(evidence) = evidence else { continue; };
-                            let access = network.availability(id).expect("segment has availability");
-                            let other = if edge.from == terminal.id { &edge.to } else { &edge.from };
+                            let Some(edge) = link(id) else { continue; };
                             connected = true;
                             highlighted_terminal |= highlighted(id);
-                            let physical_relation = evidence.layer != NetworkLayer::Domestic;
-                            has_direct_link |= physical_relation;
-                            if !physical_relation {
+                            has_direct_link |= edge.direct;
+                            if !edge.direct {
                                 continue;
                             }
                             water |= matches!(edge.mode, TransportMode::Shipping | TransportMode::InlandWaterway);
                             if mode == Mode::Political {
-                                international |= endpoints_cross_jurisdiction(world, &terminal.id, other, date);
+                                international |= crosses_border(id);
                             }
-                            let closed = !access.open || access.capacity_units == 0;
-                            if closed {
-                                status = Some(BLOCKED);
-                            } else {
-                                if status.is_none() && access.capacity_units < edge.profile.capacity_units {
-                                    status = Some(RESTRICTED);
-                                }
-                            }
+                            if status.is_none() || edge.status == Some(BLOCKED) {status = edge.status;}
                         }
                         if !connected && !highlighted_terminal {
                             continue;
                         }
                         let port = terminal.kind == NodeKind::Port;
                         let destination = picking && (port || terminal.kind == NodeKind::City && camera.mpp <= camera::ENTER)
-                            && world.can_book_transport_to(&terminal.id);
+                            && world.is_some_and(|w|w.can_book_transport_to(&terminal.id));
                         let context = destination || match mode {
                             Mode::Political => international || status.is_some() || port && camera.mpp <= 1200.,
                             Mode::Economic => water || camera.mpp <= camera::ENTER,
@@ -1029,7 +1175,7 @@ impl TransportScene {
             for &(port, basin) in DOCK_BASINS {
                 if center.angle_between(radial(basin)) * EARTH <= reach {
                     self.vehicle_segments.extend(self.incident.get(port).into_iter().flatten().filter(|id|
-                        network.segment(id).is_some_and(|s| s.mode == TransportMode::PortTransfer)).cloned());
+                        network.and_then(|net|net.segment(id)).is_some_and(|s| s.mode == TransportMode::PortTransfer)).cloned());
                 }
             }
         }
@@ -1075,12 +1221,10 @@ impl TransportScene {
 
     pub fn pick(&self, cursor: [f64; 2]) -> Option<ObjectId> {
         let [x, y] = cursor.map(|coordinate| coordinate as f32);
-        if let Some(hit) = self.vehicle_hits.iter().rev().find(|hit| {
+        if let Some(hit)=self.vehicle_hits.iter().rev().find(|hit| {
             let [left, top, w, h] = hit.area;
             x >= left && x <= left + w && y >= top && y <= top + h
-        }) {
-            return Some(hit.id.clone());
-        }
+        }) {return Some(hit.id.clone());}
         let pointer = Vec2::new(x, y);
         if let Some(node) = self.nearest_node(pointer) {
             return Some(ObjectId::Node(node.id.clone()));
@@ -1232,18 +1376,49 @@ impl TransportScene {
         (!self.overlay.indices.is_empty()).then_some((self.revision, &self.overlay))
     }
 
+    pub(crate) fn clear_vehicle_hits(&mut self) {
+        self.vehicle_hits.clear();
+    }
+
+    // The resident model already went through track/water and visibility
+    // checks. Never draw a second model or hit an invisible cluster member.
+    fn freight_center(marker: &crate::freight_overlay::Marker, size:[u32;2]) -> Option<Vec2> {
+        let position=Vec2::from_array(marker.position);
+        (marker.admitted && marker.selectable && visible(position,size,0.)).then_some(position)
+    }
+
+    pub(crate) fn pick_freight(markers:&[crate::freight_overlay::Marker],size:[u32;2],cursor:[f64;2]) -> Option<ObjectId> {
+        let [x,y]=cursor.map(|n| n as f32);
+        markers.iter().rev().find_map(|marker| {
+            let [left,top,w,h]=marker_bounds(Self::freight_center(marker,size)?);
+            (x>=left && x<=left+w && y>=top && y<=top+h).then(||ObjectId::Vehicle {
+                segment:marker.segment_id.clone(),reservation:marker.representative.reservation_id,
+            })
+        })
+    }
+
+    pub(crate) fn freight_corners(markers:&[crate::freight_overlay::Marker], selected:Option<&ObjectId>,
+        size:[u32;2], corners:&mut Mesh) {
+        let Some(ObjectId::Vehicle{segment,reservation})=selected else {return;};
+        if let Some(position)=markers.iter().find(|marker|marker.representative.reservation_id==*reservation
+            && marker.segment_id==*segment).and_then(|marker|Self::freight_center(marker,size)) {
+            selection_corners(corners,position,12.);
+        }
+    }
+
     pub fn draw_vehicles(
         &mut self,
         camera: &Camera,
         size: [u32; 2],
-        world: &InitialWorld,
+        date: &str,
+        world: Option<&InitialWorld>,
         draw_freight_markers: bool,
+        cargo: Option<&logistics::Logistics>,
         models: &mut Vec<VisibleModel>,
         ready: impl Fn(&VisibleModel) -> bool,
     ) -> Mesh {
         self.vehicle_hits.clear();
         let mut hits = Vec::new();
-        let network = world.transport();
         let mut markers = Mesh::default();
         let mut models_left = MODEL_BUDGET;
         let mut markers_left = MARKER_BUDGET;
@@ -1253,18 +1428,29 @@ impl TransportScene {
         let Some(view) = &self.previous_view else {
             return markers;
         };
-        let vehicles = self.vehicle_segments.iter().flat_map(|id| world.transport_vehicles_on(id));
+        let segments = &self.vehicle_segments;
+        let selected_reservation = match &self.previous_selection {
+            Some(ObjectId::Vehicle { reservation, .. }) => Some(*reservation),
+            _ => None,
+        };
+        let vehicles = world.into_iter().flat_map(move |w| {
+            segments.iter().flat_map(move |id| w.transport_vehicles_on(id)).filter_map(move |v| {
+                if selected_reservation != Some(v.reservation_id) && (view.mode == Mode::Political
+                    || (view.mode == Mode::Economic && !v.freight)) { return None; }
+                VehiclePose::live(w, v)
+            })
+        });
         for vehicle in vehicles {
             if models_left == 0 && markers_left == 0 {
                 break;
             }
-            let selected = matches!(&self.previous_selection,
-                Some(ObjectId::Vehicle { reservation, .. }) if *reservation == vehicle.reservation_id);
-            if (view.mode == Mode::Political && !selected)
-                || (view.mode == Mode::Economic && !vehicle.freight && !selected)
-            {
-                continue;
-            }
+            let selected = selected_reservation == Some(vehicle.reservation_id);
+            // The resident fleet owns moving trains and hulls only. A
+            // passenger, port transfer or road convoy still uses this path.
+            if !draw_freight_markers && view.mode == Mode::Political && vehicle.freight
+                && vehicle.alongside_seaport.is_none()
+                && matches!(vehicle.mode, TransportMode::Rail | TransportMode::Shipping | TransportMode::InlandWaterway)
+            {continue;}
             // Wave 9 owns moving freight glyphs in economic mode. Keep
             // close-up models, alongside handling and the selected vehicle.
             let legacy_marker=draw_freight_markers || !vehicle.freight || selected;
@@ -1275,19 +1461,7 @@ impl TransportScene {
                 segment: vehicle.segment_id.to_owned(),
                 reservation: vehicle.reservation_id,
             };
-            let Some(edge) = network.segment(vehicle.segment_id) else {
-                continue;
-            };
-            let direction = if edge.from == vehicle.from && edge.to == vehicle.to {
-                1.0
-            } else if edge.from == vehicle.to && edge.to == vehicle.from {
-                -1.0
-            } else {
-                continue;
-            };
-            if edge.mode != vehicle.mode || !vehicle.progress.is_finite() {
-                continue;
-            }
+            let direction = vehicle.direction;
             if let Some(port) = vehicle.alongside_seaport {
                 if camera.mpp <= 40. && models_left > 0 && view.date.as_str() >= "1900-01-01" && view.date.as_str() < "1901-01-01" {
                     if let Some((_, centre)) = DOCK_BASINS.iter().find(|(id, _)| *id == port) {
@@ -1316,15 +1490,21 @@ impl TransportScene {
                 }
                 continue;
             }
-            let path = if edge.mode == TransportMode::Shipping {
-                self.sea.get(&edge.id).and_then(SeaGeometry::navigation_path)
+            let path = if vehicle.mode == TransportMode::Shipping {
+                self.sea.get(vehicle.segment_id).and_then(SeaGeometry::navigation_path)
             } else {
-                self.reference_path(&edge.id, &view.date)
+                self.reference_path(vehicle.segment_id, date)
             };
             let Some(path) = path else {
                 continue;
             };
-            let progress = f64::from(vehicle.progress.clamp(0.0, 1.0));
+            // Selected models, corners and hit boxes must sample the same
+            // authorised leg as the resident freight layer.
+            let tracked = cargo.filter(|_| world.is_some() && selected && vehicle.freight)
+                .and_then(|layer| layer.selected_progress(vehicle.reservation_id, vehicle.segment_id, direction < 0., path.ground_rail));
+            if view.mode == Mode::Political && world.is_some() && cargo.is_some()
+                && selected && vehicle.freight && tracked.is_none() { continue; }
+            let progress = tracked.unwrap_or(vehicle.progress);
             let distance = if direction > 0.0 {
                 progress
             } else {

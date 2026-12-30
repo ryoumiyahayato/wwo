@@ -7,6 +7,7 @@ use std::sync::{Arc,RwLock};
 
 #[path = "../staff_map/read.rs"]
 mod staff_read;
+pub use staff_read::StaffSiteIndex;
 #[path = "../staff_map/facts.rs"]
 pub(super) mod facts;
 
@@ -28,6 +29,8 @@ pub(super) struct Sites {
     districts: BTreeMap<MilitaryCell, BTreeMap<MilitaryCell, Option<AdminId>>>,
     parcels: BTreeMap<MilitaryCell, Vec<(CityParcelId, [f64; 2], BuildingState)>>,
     keys: BTreeSet<MilitaryCell>,
+    // A parcel can grant an order address without making it a public map feature.
+    parcel_only: BTreeSet<MilitaryCell>,
     ports: BTreeSet<MilitaryCell>,
 }
 
@@ -37,6 +40,10 @@ fn inside(point: MilitaryCell, container: MilitaryCell) -> bool {
 
 impl Sites {
     fn register(&mut self, point: [f64; 2], district: AdminId, key: bool) {
+        self.register_site(point, district, key, false);
+    }
+
+    fn register_site(&mut self, point: [f64; 2], district: AdminId, key: bool, parcel: bool) {
         let Some(cell) = MilitaryCell::at_with_topology(point, 5, self.topology) else {
             return;
         };
@@ -53,7 +60,12 @@ impl Sites {
             *row = None;
         }
         if key {
-            self.keys.insert(cell);
+            let added = self.keys.insert(cell);
+            if !parcel {
+                self.parcel_only.remove(&cell);
+            } else if added {
+                self.parcel_only.insert(cell);
+            }
         }
     }
 
@@ -92,7 +104,7 @@ impl Sites {
                 continue;
             };
             if let Ok(district) = world.military_reserve_district(&parcel.city_id) {
-                sites.register(point, district, true);
+                sites.register_site(point, district, true, true);
             }
             let state = if world.city_parcel_is_damaged(&parcel) {
                 BuildingState::Damaged
@@ -242,19 +254,27 @@ impl InitialWorld {
         if requested != 5 {
             return matches!(requested,25|50).then(|| self.world_military_cell_at(point, requested)).flatten();
         }
+        self.map_sites()?.strategic_cell(point, requested)
+    }
+
+    fn cached_map_sites(&self) -> Option<Arc<Sites>> {
         let cache = &self.armies.cache;
-        if cache.revision == Some(self.parcel_revision) { return cache.sites.strategic_cell(point, requested); }
+        if cache.revision == Some(self.parcel_revision) { return Some(Arc::clone(&cache.sites)); }
         if let Ok(read) = cache.inspected.read() {
             if let Some((rev,sites)) = &*read {
-                if *rev == self.parcel_revision { return sites.strategic_cell(point,requested); }
+                if *rev == self.parcel_revision { return Some(Arc::clone(sites)); }
             }
         }
+        None
+    }
+
+    fn map_sites(&self) -> Option<Arc<Sites>> {
+        if let Some(sites) = self.cached_map_sites() { return Some(sites); }
         let sites = Arc::new(Sites::from_world(self).ok()?);
-        let cell = sites.strategic_cell(point,requested);
-        if let Ok(mut write) = cache.inspected.write() {
-            *write = Some((self.parcel_revision, sites));
+        if let Ok(mut write) = self.armies.cache.inspected.write() {
+            *write = Some((self.parcel_revision, Arc::clone(&sites)));
         }
-        cell
+        Some(sites)
     }
 
     pub(super) fn army_sites(&mut self) -> io::Result<Arc<Sites>> {

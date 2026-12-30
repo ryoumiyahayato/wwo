@@ -45,26 +45,19 @@ impl Key {
                     rows.push((Line(ink), skin.choose(zh, en).to_owned()));
                 }
                 if let Some(km) = ui.formal.military_grid_km {
-                    // Explain the near EdgeV2 site's 5/25 km transition
-                    // without deriving a new size from the selection.
-                    let local_grid = ui.camera.mpp < 180. && matches!(km, 5 | 25)
-                        && ui.formal.written_world.is_some_and(|world|
-                            world.military_grid_topology() == wwo_map_lab::military_grid::GridTopology::EdgeV2);
-                    // globe.wgsl uses the same pigment for the grid and hover.
-                    let hovering = matches!(ui.caption_cell, Some((_, true)));
-                    let grid = match (local_grid, hovering) {
-                        (true, true) => skin.choose("悬停 · 格距因地而异", "Hover · grid varies by area"),
-                        (true, false) => skin.choose("格距随位置变化", "Grid size varies by location"),
-                        (false, true) => skin.choose("当前格网 · 悬停中", "Grid · hovering"),
-                        (false, false) => skin.choose("当前格网及悬停", "Grid and hover"),
+                    // A hovered area can contain the selected site and vice versa.
+                    let grid = match ui.military_hover_km {
+                        Some(5) => skin.choose("5 km · 悬停关键格", "5 km · Hovered site").to_owned(),
+                        Some(size) => format!("{size} km · {}", skin.choose("悬停区域格", "Hovered area")),
+                        None if ui.camera.mpp < 180. => skin.choose("25 km 区域 · 5 km 关键格", "25 km areas · 5 km sites").to_owned(),
+                        None => format!("{km} km · {}", skin.choose("区域格网", "Area grid")),
                     };
                     let selected = match ui.caption_cell {
                         Some((cell, false)) => format!("{} · {} km",
                             skin.choose("已选格", "Selected cell"), cell.size_km),
                         _ => skin.choose("未选格", "No cell selected").to_owned(),
                     };
-                    rows.push((Grid(rgba8([0.72, 0.81, 0.63, 1.]), false),
-                        format!("{km} km · {grid}")));
+                    rows.push((Grid(rgba8([0.72, 0.81, 0.63, 1.]), false), grid));
                     rows.push((Grid(rgba8([0.93, 0.85, 1., 1.]), true),
                         selected));
                 }

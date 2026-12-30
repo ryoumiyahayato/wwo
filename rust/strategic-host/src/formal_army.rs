@@ -17,6 +17,7 @@ use std::{
 
 #[path = "formal_army/board.rs"]
 mod board;
+pub use board::StaffSiteIndex;
 pub use board::facts::StaffReadings;
 #[path = "formal_army/condition.rs"]
 mod condition;

@@ -362,6 +362,9 @@ impl Host {
                 }
             },
         }
+        if self.pending_military_pick.is_some() && !self.military_grid_active() {
+            self.pending_military_pick=None;
+        }
     }
     pub(super) fn in_lobby(&self)->bool {self.config.managed&&self.state.session.is_none()}
     pub(super) fn selection_globe(&self) -> bool {

@@ -1,19 +1,104 @@
 //! Label the visible monument at its projected bounds, outside the masonry.
-use super::{Mesh, intersects};
+use super::{LandmarkTips, Mesh, intersects};
 use crate::cold_scene::SiteKind;
 use crate::formal_ui::Skin;
+
+const ELBOW: [f32;2] = [10.,11.];
+
+fn approach([x,y,w,h]: [f32;4], right: bool, above: bool) -> ([f32;2], [f32;2]) {
+    let corner = [if right { x+w } else { x }, if above { y } else { y+h }];
+    let elbow = [
+        corner[0] + if right { ELBOW[0] } else { -ELBOW[0] },
+        corner[1] + if above { -ELBOW[1] } else { ELBOW[1] },
+    ];
+    (corner, elbow)
+}
+
+impl LandmarkTips {
+    // Each slot has a different outward normal. Project each candidate
+    // once and keep the supporting vertex in each approach direction.
+    pub(crate) fn projected(
+        points: impl Iterator<Item=[f32;2]>, area: [f32;4], pitch_sin: f32,
+    ) -> Option<Self> {
+        let mut tips = [[0.;2];4];
+        let mut scores = [f32::NEG_INFINITY;4];
+        let mut lo = [f32::INFINITY;2];
+        let mut hi = [f32::NEG_INFINITY;2];
+        for p @ [u,v] in points {
+            for k in 0..2 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+            let x = u*ELBOW[0];
+            let y = v*ELBOW[1];
+            for (i,d) in [-x+y,x+y,-x-y,x-y].into_iter().enumerate() {
+                if d > scores[i] {
+                    scores[i] = d;
+                    tips[i] = p;
+                }
+            }
+        }
+        if !scores.iter().all(|s| s.is_finite()) { return None; }
+        // A thin summit can fall between samples. Follow the projection
+        // back into its own outline: the diagonal to the label can leave
+        // the tower entirely. At nadir retain the exact support vertex.
+        let overlap = (pitch_sin * 1.3).clamp(0.,1.);
+        if overlap > 0. {
+            for (i, tip) in tips.iter_mut().enumerate() {
+                let inward = [(lo[0]+hi[0])*0.5-tip[0], (lo[1]+hi[1])*0.5-tip[1]];
+                let axis = usize::from(inward[1].abs() > inward[0].abs());
+                let reach = inward[axis].abs();
+                if reach < 1. { continue; }
+                // Skip the apex's partial pixel. Find the first sample
+                // centre a full pixel inward on the dominant screen axis.
+                let phase = tip[axis]*inward[axis].signum();
+                let depth = (1. + (0.5-phase).rem_euclid(1.)).min(reach);
+                let sample = [0usize,1].map(|k| (tip[k]+inward[k]*depth/reach).floor()+0.5);
+                let (_, elbow) = approach(area, i & 1 != 0, i & 2 != 0);
+                // End the butt cap on the far edge of that sample's cell,
+                // so the gold stroke covers its centre even on a diagonal.
+                let ray = [sample[0]-elbow[0],sample[1]-elbow[1]];
+                let cap = 0.5 / ray[0].abs().max(ray[1].abs()).max(1.);
+                for k in 0..2 {
+                    tip[k] += (sample[k]+ray[k]*cap-tip[k])*overlap;
+                }
+            }
+        }
+        Some(Self(tips))
+    }
+
+    fn toward(self, right: bool, above: bool) -> [f32;2] {
+        self.0[right as usize + 2 * above as usize]
+    }
+}
+
+enum Attachment {
+    Landmark(Option<LandmarkTips>),
+    Side(LandmarkTips),
+    Site(Option<[f32;2]>),
+    Sheaves([[f32;2];2]),
+}
 
 pub(super) fn draw(
     skin: &Skin,
     name: &str,
     size: [f32; 2],
     anchor: [f32; 4],
+    tips: Option<LandmarkTips>,
     selected: bool,
     occupied: &[[f32; 4]],
     plates: &mut Mesh,
     text: &mut Mesh,
-) -> Option<[f32; 4]> {
-    callout(skin,name,size,anchor,selected,occupied,None,plates,text).map(|(area,_,_)| area)
+) -> Option<([f32; 4], [f32; 4])> {
+    callout(skin,name,size,anchor,Attachment::Landmark(tips),selected,occupied,None,plates,text).map(|(area,line,_)| (area,line))
+}
+
+pub(super) fn side(
+    skin: &Skin, name: &str, size: [f32;2], anchor: [f32;4], tips: LandmarkTips,
+    selected: bool, occupied: &[[f32;4]], plates: &mut Mesh, text: &mut Mesh,
+) -> Option<([f32;4],[f32;4])> {
+    callout(skin,name,size,anchor,Attachment::Side(tips),selected,occupied,None,plates,text)
+        .map(|(area,line,_)| (area,line))
 }
 
 pub(super) fn sites(
@@ -26,23 +111,24 @@ pub(super) fn sites(
     text: &mut Mesh,
 ) {
     use SiteKind::*;
-    // All projected sites, including the ones without room for a caption,
-    // obstruct later lettering. Keep these reservations local to this pass.
+    // Public site rectangles already form part of the projected roofs.
+    // Keep them clear even if the site itself has no room for a caption.
     let base = occupied.len();
-    occupied.extend(sites.iter().map(|&(_,area)| area));
     let mut candidates = Vec::new();
-    for &(kind,area @ [x,y,w,h]) in sites {
+    for site in sites {
+        let area @ [x,y,w,h] = site.area;
         let cx = x+w*0.5;
         let cy = y+h*0.5;
-        if occupied[..base].iter().any(|&old| intersects([cx-1.,cy-1.,2.,2.],old)) { continue; }
+        if occupied[..base].iter().any(|&old| old!=area && intersects([cx-1.,cy-1.,2.,2.],old)) { continue; }
         let distance = ((cx-size[0]*0.5)/size[0]).powi(2) + ((cy-size[1]*0.5)/size[1]).powi(2);
         let score = (w-4.).max(h-4.).min(24.) / (1. + 5.*distance);
-        candidates.push((score,kind,area));
+        candidates.push((score,site));
     }
     candidates.sort_by(|a,b| b.0.total_cmp(&a.0));
     let mut marks = [None; 4];
     let mut count = 0;
-    for (_,kind,anchor) in candidates {
+    for (_,site) in candidates {
+        let kind = site.kind;
         let name = match kind {
             Steel => skin.choose("钢厂","Steel mill"),
             Coal => skin.choose("煤矿","Coal mine"),
@@ -54,7 +140,8 @@ pub(super) fn sites(
             Estate => skin.choose("庄园示意","Estate (typical)"),
             Sawmill => skin.choose("锯木厂示意","Sawmill (typical)"),
         };
-        if let Some((area,line,space)) = callout(skin,name,size,anchor,false,occupied,Some(badges),plates,text) {
+        let attachment = site.sheaves.map_or(Attachment::Site(site.tip), Attachment::Sheaves);
+        if let Some((area,line,space)) = callout(skin,name,size,site.area,attachment,false,occupied,Some(badges),plates,text) {
             occupied.extend([area,line]);
             marks[count] = space.map(|extra| (kind,extra,extra[0] > area[0]));
             count += 1;
@@ -170,6 +257,7 @@ fn callout(
     name: &str,
     [width, height]: [f32; 2],
     [x, y, w, h]: [f32; 4],
+    attachment: Attachment,
     selected: bool,
     occupied: &[[f32; 4]],
     badges: Option<&[crate::compact::Vertex]>,
@@ -183,14 +271,20 @@ fn callout(
     let high = 21.;
     let mut backing = palette.shade;
     backing[3] = if selected { 248 } else { 232 };
-    // Put the elbow on a corner of the projected model. Leave the whole
-    // roofline unobscured even in a steeply pitched view.
-    for (right, above) in [(true, true), (false, true), (true, false), (false, false)] {
-        let from = [if right { x+w } else { x }, if above { y } else { y+h }];
-        let elbow = [
-            from[0] + if right { 10. } else { -10. },
-            from[1] + if above { -11. } else { 11. },
-        ];
+    // Keep the same four label slots outside the whole roof. Approach a
+    // known fitting from its own side first so the line clears the building.
+    let (r,t) = match attachment {
+        Attachment::Site(Some([u,v])) => (u>=x+w*0.5,v<=y+h*0.5),
+        _ => (true,true),
+    };
+    for (right, above) in [(r,t), (!r,t), (r,!t), (!r,!t)] {
+        let (corner, mut elbow) = approach([x,y,w,h], right, above);
+        // After all ordinary captions, a nearly horizontal approach
+        // can clear a neighbouring roof. Retain the same outward reach,
+        // two-pixel clearance and projected support on the masonry.
+        if matches!(attachment, Attachment::Side(_)) {
+            elbow[1]=corner[1]+if above {-3.} else {3.};
+        }
         let at = [
             elbow[0] + if right { 5. } else { -wide-5. },
             (elbow[1]-high*0.5).round(),
@@ -200,11 +294,31 @@ fn callout(
             || occupied.iter().any(|&old| intersects(area, old))
         { continue; }
         let to = [if right { at[0] } else { at[0]+wide }, elbow[1]];
+        // If both axes would cross the roof, retain the outside corner.
+        let fitting = match attachment {
+            Attachment::Site(tip) => tip.filter(|_| right==r || above==t),
+            Attachment::Sheaves([a,b]) => {
+                let distance = |[u,v]: [f32;2]| (elbow[0]-u).powi(2)+(elbow[1]-v).powi(2);
+                let point = if distance(a)<=distance(b) { a } else { b };
+                // A lower slot approaching from the opposite side
+                // must not strike across the winding house.
+                (above || right==(point[0]>=x+w*0.5)).then_some(point)
+            }
+            Attachment::Landmark(tips) => tips.map(|points| points.toward(right,above)),
+            Attachment::Side(tips) => Some(tips.toward(right,above)),
+        };
+        // Keep the original clearance rectangle and neck position. Only
+        // the narrow end of the ink reaches the projected fitting.
+        let from = fitting.map_or(corner,|[u,v]| {
+            let (dx,dy) = (elbow[0]-u,elbow[1]-v);
+            let margin = 2./dx.hypot(dy);
+            [u+dx*margin,v+dy*margin]
+        });
         let line = [from[0].min(to[0])-2.,from[1].min(to[1])-2.,
             (from[0]-to[0]).abs()+4.,(from[1]-to[1]).abs()+4.];
+        if occupied.iter().any(|&old| old != [x,y,w,h] && intersects(line,old)) { continue; }
         let mut space = None;
         if let Some(points) = badges {
-            if occupied.iter().any(|&old| old != [x,y,w,h] && intersects(line,old)) { continue; }
             let left = if right { area[0]+area[2] } else { area[0]-21. };
             let extension = [left,area[1],21.,area[3]];
             let mut fits = left >= 0. && left+21. <= width;
@@ -219,15 +333,24 @@ fn callout(
             }) { continue; }
             space = fits.then_some(extension);
         }
-        // Taper towards the projected corner, never into the model. Both
-        // sides of the taper stay within the original leader reservation.
-        let dx=(elbow[0]-from[0])/10.;
-        let dy=(elbow[1]-from[1])/11.;
-        let neck=[from[0]+4.*dx,from[1]+4.4*dy];
-        for (stroke, color) in [(3., backing), (1.25, palette.gold)] {
+        // A longer diagonal still needs a short, narrow taper.
+        let (vx,vy) = (elbow[0]-from[0],elbow[1]-from[1]);
+        let (dx,dy,neck) = if fitting.is_some() {
+            let scale=1./vx.hypot(vy);
+            (vx*scale,vy*scale,[from[0]+6.*vx*scale,from[1]+6.*vy*scale])
+        } else {
+            (vx/ELBOW[0],vy/ELBOW[1],[from[0]+0.4*vx,from[1]+0.4*vy])
+        };
+        for (stroke, color, tip) in [(3., backing, 0.65), (1.25, palette.gold, 0.5)] {
             let d=stroke*0.45;
-            plates.shape(&[from,[neck[0]-dy*d,neck[1]+dx*d],
-                [neck[0]+dy*d,neck[1]-dx*d]],color);
+            let a=[neck[0]-dy*d,neck[1]+dx*d];
+            let b=[neck[0]+dy*d,neck[1]-dx*d];
+            if let Some([u,v]) = fitting {
+                // A zero-width point can miss several single-sample pixels.
+                plates.shape(&[[u-dy*tip,v+dx*tip],a,b,[u+dy*tip,v-dx*tip]],color);
+            } else {
+                plates.shape(&[from,a,b],color);
+            }
             plates.line(neck, elbow, stroke, color);
             plates.line(elbow, to, stroke, color);
         }

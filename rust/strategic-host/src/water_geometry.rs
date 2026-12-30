@@ -131,6 +131,51 @@ impl WaterGeometry {
             .map(|wet| !wet).ok_or_else(|| invalid("invalid QWG point query")))
     }
 
+    // Enclose a manoeuvre in a spherical cap. In every touched QWG cell,
+    // require open sea and no coastline in the latitude strip. The latter
+    // also excludes islands inside the cap and omitted horizontal edges.
+    pub fn open_sea_cap(&self, [lon, lat]: [f64; 2], radians: f64) -> io::Result<bool> {
+        let dy = radians.to_degrees();
+        if !(dy > 0. && lat.abs() + dy < 90.) { return Ok(false); }
+        let dx = dy / (lat.abs() + dy).to_radians().cos();
+        let cell = PAGE_DEGREES / 8.;
+        let south = (90. + lat - dy) / cell;
+        let north = (90. + lat + dy) / cell;
+        let west = (180. + lon - dx) / cell;
+        let east = (180. + lon + dx) / cell;
+        if !(east - west < 8. && south > 0. && north < (8 * WATER_ROWS) as f64) {
+            return Ok(false);
+        }
+        for y in south.floor() as usize..=north.floor() as usize {
+            let row = WATER_ROWS - 1 - y / 8;
+            for col in west.floor() as i32..=east.floor() as i32 {
+                let x = col.rem_euclid((8 * WATER_COLUMNS) as i32) as usize;
+                let index = row * WATER_COLUMNS + x / 8;
+                match self.classes[index] {
+                    2 => continue,
+                    0 => {}
+                    _ => return Ok(false),
+                }
+                let clear = self.with_page(index, |words| {
+                    let entry = words[(y % 8) * 8 + x % 8] as usize;
+                    if entry <= 3 { return Ok(entry == 2); }
+                    let at = entry - 4;
+                    let low = south.max(y as f64) / 8. - (y / 8) as f64;
+                    let high = north.min(y as f64 + 1.) / 8. - (y / 8) as f64;
+                    let middle = [(x % 8) as f64 / 8. + 1. / 16., (low + high) * 0.5];
+                    if page_point_class(words, middle) != Some(2) { return Ok(false); }
+                    Ok(words[at + 10..at + words[at + 9] as usize].chunks_exact(3).all(|edge| {
+                        let a = (edge[0] >> 16) as f64;
+                        let b = (edge[1] >> 16) as f64;
+                        a.max(b) < low * QUANTIZATION || a.min(b) > high * QUANTIZATION
+                    }))
+                })?;
+                if !clear { return Ok(false); }
+            }
+        }
+        Ok(true)
+    }
+
     /// Check the entire geographic segment, including every intersected QWG
     /// cell and shoreline edge. Endpoints or spaced samples alone miss straits.
     pub fn land_segment(&self, start: [f64; 2], end: [f64; 2]) -> io::Result<bool> {

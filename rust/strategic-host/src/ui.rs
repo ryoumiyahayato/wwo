@@ -3,6 +3,8 @@ mod landmark_callout;
 pub(crate) mod country_labels;
 pub(crate) mod floating;
 mod legend;
+mod military_sites;
+pub(crate) use military_sites::SiteEdges;
 mod atlas;
 mod network;
 mod market_hubs;
@@ -67,9 +69,13 @@ struct Label<'a> {
     regional: bool,
 }
 #[derive(Clone, Copy)]
+pub struct LandmarkTips([[f32;2];4]);
+
+#[derive(Clone, Copy)]
 pub enum LandmarkBounds {
-    Resident([f64;2], [f32;4]),
+    Resident([f64;2], [f32;4], Option<&'static str>, Option<LandmarkTips>),
     Independent(usize, [f32;4]),
+    ModelCaption(usize, [f32;4], LandmarkTips),
 }
 
 pub struct Ui<'a> {
@@ -90,6 +96,8 @@ pub struct Ui<'a> {
     pub logistics_ui: &'a crate::logistics_ui::State,
     pub logistics_station_bounds: &'a [[f32;4]],
     pub caption_cell: Option<(wwo_map_lab::military_grid::MilitaryCell,bool)>,
+    pub military_hover_km: Option<u8>,
+    pub military_edges: Option<&'a Mesh>,
     pub landmark_bounds: &'a [LandmarkBounds],
     pub city_roofs: &'a [[f32;4]],
     pub terminal_bounds: &'a [[f32;4]],
@@ -312,15 +320,17 @@ fn fade_new(mesh:&mut Mesh,first:usize,alpha:f32) {
     }
 }
 
-fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<[f32;4]> {
+fn landmark_anchor(place:&crate::world::Place,ui:&Ui<'_>)->Option<([f32;4],Option<LandmarkTips>)> {
     if ui.landmark_bounds.is_empty() || !place.id.starts_with("landmark:") {return None;}
     let [lon,lat]=place.coordinates;
     // The atlas and the GLB directory round anchors independently.
     let cosine=lat.to_radians().cos();
     ui.landmark_bounds.iter().find_map(|&bounds| {
-        let LandmarkBounds::Resident([x,y],area)=bounds else {return None;};
+        let LandmarkBounds::Resident([x,y],area,registration,tips)=bounds else {return None;};
+        if let Some(id)=registration {return (place.id==id).then_some((area,tips));}
+        if crate::cold_scene::registered_palace(&place.id) {return None;}
         let d=((lon-x)*cosine).hypot(lat-y)*111195.;
-        (d<=55.).then_some(area)
+        (d<=55.).then_some((area,tips))
     })
 }
 
@@ -361,8 +371,8 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     }
     // Independent models keep the original sprite reservation and hit.
     occupied.extend(ui.landmark_bounds.iter().filter_map(|&bounds| match bounds {
-        LandmarkBounds::Resident(_,area)=>Some(area),
-        LandmarkBounds::Independent(..)=>None,
+        LandmarkBounds::Resident(_,area,..)=>Some(area),
+        LandmarkBounds::Independent(..) | LandmarkBounds::ModelCaption(..)=>None,
     }));
     let mut candidates=Vec::new();
     let mut monuments=Vec::new();
@@ -377,15 +387,16 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
         let eligible=(place.display_symbol || name_only)
             && map_facilities::visible(ui.mode,place,filter_kind,facility);
         let ordinary_marker=ui.labels && eligible;
-        if eligible && active(ui.date,&place.from_date,&place.to_date) {
-            if let Some(area)=landmark_anchor(place,ui) {
+        if (eligible || map_facilities::geographic_palace(ui.mode,place,facility))
+            && active(ui.date,&place.from_date,&place.to_date) {
+            if let Some((area,tips))=landmark_anchor(place,ui) {
                 let object=Object::Place(index);
                 let chosen=ui.selected==Some(object);
                 if place.selectable {hits.push(Hit { area, action:Action::Select(object) });}
                 // The GLB already supplies the visible symbol. A caption does
                 // not require a corresponding entry in the icon sprite atlas.
                 if ui.labels && (chosen || ui.camera.mpp<=place.max_mpp) {
-                    monuments.push((chosen,index,area));
+                    monuments.push((chosen,index,(area,tips)));
                 }
                 continue;
             }
@@ -444,20 +455,6 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     let mut placed=Vec::new();
     previous.clear();
     monuments.sort_by_key(|&(chosen,i,_)|(!chosen,i));
-    // The floating legend obstructs lettering, not the projected model
-    // or marker. Keep its real rectangle out of sprite and pick selection.
-    let legend_slot=occupied.len();
-    occupied.extend(legend);
-    for (chosen,i,anchor) in monuments {
-        let object=Object::Place(i);
-        let name=object_name(world,skin,object);
-        if let Some(area)=landmark_callout::draw(skin,name,[w,h],anchor,chosen,occupied,plates,text) {
-            occupied.push(area);
-            previous.insert(i);
-            if world.places[i].selectable {hits.push(Hit {area,action:Action::Select(object)});}
-        }
-    }
-    if legend.is_some() {occupied.remove(legend_slot);}
     // Let roofs emerge below the marker at street and district scales.
     // Keep the original centre, collision reservation and full hit box.
     let local_detail=if regional && ui.mode.landmarks() && !ui.formal.population_debug {
@@ -502,7 +499,7 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
             continue;
         }
         if (!chosen || ui.search.is_some()) && occupied.iter().any(|&old|intersects([x-2.,y-2.,px+4.,px+4.],old)) {
-            // At city scale a monument caption may occupy the capital's centre.
+            // At city scale a monument may occupy the capital's centre.
             // Keep that model and its pick intact. Try a separate nameplate.
             if regional && tier==Some(Tier::Capital) && matches!(ui.mode,Mode::Geographic | Mode::Political)
                 && ui.camera.mpp<=125. && ui.search.is_none() {
@@ -638,6 +635,10 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     // Space only the lettering. Do not enlarge geographical symbol bounds.
     let caption_gap=(orbit*7.+orbit*(1.-orbit)*6.).max(regional_gap);
     let local_scale=local_detail*(25.5/ui.camera.mpp.max(25.5)).sqrt() as f32;
+    // The regional pass admits at most 160 symbols. Record only the
+    // existing mesh ranges, without a second layout or a new heap buffer.
+    let mut capitals=[None;160];
+    let mut capital_count=0;
     for (i,place,anchor,chosen,tier,opacity) in placed {
         if opacity<=0. {continue;}
         // The capital star replaces only the sprite. Its caption follows
@@ -680,10 +681,16 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
         if let Some(tier)=tier {
             let plain_city=geographic_plates && !chosen && place.facility.is_none()
                 && city_nameplates::urban(map_facilities::symbol(&place.symbol));
+            let plain_capital=plain_city && tier==Tier::Capital;
             // Once a name is admitted to the transport overlay, keep its
             // lettering readable against the lines until its normal cutoff.
             let opacity=if ui.mode==Mode::Economic && !ui.logistics_station_bounds.is_empty() {
                 opacity.max(0.89)
+            } else if plain_capital && opacity<1. {
+                // The original byte-alpha gate above drops the caption just
+                // before the tier cutoff. Ease to zero at that same boundary.
+                let tail=crate::camera::smooth(0.5/255.,0.01,f64::from(opacity)) as f32;
+                tail*opacity/(opacity+(1.-opacity)/1024.)
             } else if opacity<1. && (plain_city || economic_sheet && tier==Tier::Capital && !chosen) {
                 // Only the admitted caption changes. Keep both ends of the fade
                 // fixed, including the original zero-alpha rejection above.
@@ -715,9 +722,18 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
                 (!hover || crate::lobby::contains(rect,[f64::from(ax+aw*0.5),f64::from(ay+ah*0.5)]))
                     .then_some(rect)
             });
+            let first=[plates.vertices.len(),text.vertices.len()];
             let area=if local || globe.is_some() || avoid.is_some() {
                 let roofs=if local {ui.city_roofs} else {&[]};
-                plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit,roofs,plain_city)
+                // Try all clear positions before allowing the original city
+                // placement. Roofs never change marker admission or picks.
+                let count=occupied.len();
+                occupied.extend_from_slice(roofs);
+                let area=plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit,roofs,plain_city);
+                occupied.truncate(count);
+                if area.is_none() && !roofs.is_empty() {
+                    plate.draw_local(skin,name,[w,h],occupied,plates,text,local_scale,globe,avoid,orbit,roofs,plain_city)
+                } else {area}
             } else if plain_city {
                 plate.draw_local(skin,name,[w,h],occupied,plates,text,0.,None,None,0.,&[],true)
             } else {
@@ -730,7 +746,17 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
                 if hubs && !name.is_empty() {
                     cities.push((place.id.as_str(),name,station_anchor,padded));
                 }
-                if place.selectable {hits.push(Hit{area,action:Action::Select(object)});}
+                // The capital star has its own hit area in the symbol pass.
+                if place.selectable && (!plain_capital || opacity>=0.18) {
+                    if plain_capital && !ui.formal.population_debug && ui.camera.mpp<625.
+                        && avoid.is_none() && station_anchor[2]>0. && gap==0.
+                        && city_nameplates::side_after_close(anchor,area,local_scale) {
+                        capitals[capital_count]=Some((anchor,occupied.len()-1,hits.len(),first,
+                            [plates.vertices.len(),text.vertices.len()]));
+                        capital_count+=1;
+                    }
+                    hits.push(Hit{area,action:Action::Select(object)});
+                }
             }
             continue;
         }
@@ -786,6 +812,73 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
         if place.selectable {
             hits.push(Hit { area, action: Action::Select(Object::Place(i)) });
         }
+    }
+    // previous was cleared before marker placement. Only an icon already
+    // placed this frame can suppress its independent model caption here.
+    for &bounds in ui.landmark_bounds {
+        let LandmarkBounds::ModelCaption(i,area,tips)=bounds else {continue;};
+        let place=&world.places[i];
+        let chosen=ui.selected==Some(Object::Place(i));
+        if ui.labels && !previous.contains(&i) && place.display_symbol
+            && (chosen || ui.camera.mpp<=place.max_mpp)
+            && active(ui.date,&place.from_date,&place.to_date)
+            && map_facilities::visible(ui.mode,place,map_facilities::symbol(&place.symbol),Facility::at(place,ui.date)) {
+            monuments.push((chosen,i,(area,Some(tips))));
+        }
+    }
+    // City lettering has first choice. Keep landmark leaders clear of
+    // the same roofs as the plates without enlarging any model's hit.
+    let mut caption_hit=|i:usize,area| {
+        previous.insert(i);
+        if world.places[i].selectable {
+            hits.push(Hit {area,action:Action::Select(Object::Place(i))});
+        }
+    };
+    monuments.retain(|&(chosen,i,(anchor,tips))| {
+        let object=Object::Place(i);
+        let name=object_name(world,skin,object);
+        let count=occupied.len();
+        occupied.extend_from_slice(ui.city_roofs);
+        let label=landmark_callout::draw(skin,name,[w,h],anchor,tips,chosen,occupied,plates,text);
+        occupied.truncate(count);
+        let Some((area,line))=label else {return tips.is_some();};
+        occupied.extend([area,line]);
+        caption_hit(i,area);
+        false
+    });
+    // Keep the normal four slots and every existing pick first. A
+    // fallback leader can only identify an already projected monument.
+    for (chosen,i,(anchor,tips)) in monuments {
+        if ui.formal.hud.desk.modal.get() {break;}
+        let Some(tips)=tips else {continue;};
+        let name=object_name(world,skin,Object::Place(i));
+        let count=occupied.len();
+        occupied.extend_from_slice(ui.city_roofs);
+        let label=landmark_callout::side(skin,name,[w,h],anchor,tips,chosen,occupied,plates,text);
+        occupied.truncate(count);
+        if let Some((area,line))=label {
+            occupied.extend([area,line]);
+            caption_hit(i,area);
+        }
+    }
+    // Keep all admissions and callouts fixed. Move the plate, its lettering
+    // and its own pick together, before the player hit can be inserted.
+    for &(anchor,slot,hit,first,end) in capitals[..capital_count].iter().flatten() {
+        let area=occupied[slot];
+        let obstacles=occupied[..slot].iter().chain(&occupied[slot+1..]).chain(ui.city_roofs).copied()
+            .chain(ui.landmark_bounds.iter().map(|bounds|match *bounds {
+                    LandmarkBounds::Resident(_,r,..) | LandmarkBounds::Independent(_,r)
+                    | LandmarkBounds::ModelCaption(_,r,_)=>r,
+            }));
+        let Some(next)=city_nameplates::capital_above(anchor,area,[w,h],ui.camera.mpp,obstacles)
+            else {continue;};
+        for vertex in plates.vertices[first[0]..end[0]].iter_mut()
+            .chain(&mut text.vertices[first[1]..end[1]]) {
+            vertex.position[0]+=next[0]-area[0];
+            vertex.position[1]+=next[1]-area[1];
+        }
+        occupied[slot]=next;
+        hits[hit].area=next;
     }
     // A blocked name or leader keeps both sprite quads at the original
     // depth in the marker layer. Restore later positions first.
@@ -999,6 +1092,11 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         ui.resources.draw_overview(ui.camera,ui.size,ui.year,ui.mode,ui.formal.written_world,&mut map);
     }
     let overview_end=map.vertices.len();
+    if let Some(edges) = ui.military_edges.filter(|m| !m.indices.is_empty()) {
+        let start = map.indices.len() as u32;
+        map.append(edges);
+        map_ink = Ink::LandCells(start, map.indices.len() as u32);
+    }
     let mut hubs=Vec::new();
     if map_page {
         ui.thematic.draw_layer(&ui.formal,&mut occupied,&mut map,&mut marker_type);
@@ -1171,6 +1269,7 @@ pub(crate) fn compose_frame(world:&World,_:&Atlas,ui:Ui<'_>,markers:&mut HashSet
         // change its hit area, or feed these reservations back into city LOD.
         let count=occupied.len();
         occupied.extend(hits.iter().map(|hit|hit.area));
+        occupied.extend_from_slice(ui.city_roofs);
         landmark_callout::sites(ui.formal.skin,[w,h],sites,&mut occupied,
             &map.vertices[..overview_end],&mut plates,&mut marker_type);
         occupied.truncate(count);

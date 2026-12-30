@@ -308,6 +308,7 @@ impl Forest {
         meshes: &ColdMeshes,
         shadow: &wgpu::RenderPipeline,
         solid: &wgpu::RenderPipeline,
+        marked: Option<(&wgpu::RenderPipeline, &wgpu::BindGroup)>,
     ) {
         if !self.visible() {
             return;
@@ -322,7 +323,12 @@ impl Forest {
             );
             pass.draw_indirect(&self.draws, (3 + i) * DRAW);
         }
-        pass.set_pipeline(solid);
+        if let Some((pipeline, mask)) = marked {
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(2, mask, &[]);
+        } else {
+            pass.set_pipeline(solid);
+        }
         for (i, id) in self.assets.iter().enumerate() {
             let mesh = meshes.mesh(*id).unwrap();
             let start = ROW_OFFSET + i as u64 * bytes;
