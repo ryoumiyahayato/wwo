@@ -37,7 +37,7 @@ mod crises;
 pub(crate) mod resources;
 pub(crate) use catalog::CatalogMigration;
 pub(crate) use local::{LocalMarket, LocalInputs, Productivity};
-pub(crate) use local::{FactoryWorkerPay,IndustryAttendance,IndustryWorker};
+pub(crate) use local::{IndustryAttendance,IndustryWorker};
 pub(crate) fn staple_good(good: &str) -> bool { local::staple(good) }
 use crate::{
     formal_bootstrap::{columns, local_id},
@@ -142,7 +142,28 @@ impl FreightMass {
         u32::try_from((grams + 999_999) / 1_000_000).map_err(|_| invalid("freight mass exceeds capacity bounds"))
     }
 
+    // Exact upper end of the interval for a positive load from slots_milli.
+    pub(crate) fn milli_fitting(self, slots: u32) -> i64 {
+        if self.0 == 0 { return MAX_AMOUNT; }
+        (i64::from(slots) * 1_000_000 / i64::from(self.0)).min(MAX_AMOUNT)
+    }
+
     pub(crate) fn units_fitting(self, slots: u32) -> f64 { f64::from(slots) * 1000.0 / f64::from(self.0) }
+}
+
+#[test]
+fn equipment_slot_bound_matches_rounded_mass() {
+    for kg in [1, 333, 1000, 1_000_001, u32::MAX] {
+        let mass = FreightMass(kg);
+        for q in [1, 999, 1000, 1001, 100_003] {
+            let slots = mass.slots_milli(q).unwrap();
+            let last = mass.milli_fitting(slots);
+            assert!(last >= q);
+            assert_eq!(mass.slots_milli(last).unwrap(), slots);
+            assert!(mass.slots_milli(last + 1).unwrap() > slots);
+        }
+    }
+    assert!(FreightMass(u32::MAX).slots_milli(1_000_001).is_err());
 }
 
 struct TradeRoute {

@@ -66,9 +66,13 @@ impl MacroEconomy {
         node.goods.get(good).ok_or_else(|| invalid("unregistered commodity"))
     }
 
+    fn credit_stock_limit(stock: &CommodityState) -> i64 {
+        if !stock.inventory.is_finite() || stock.price_centimes <= 0 { return 0; }
+        ((stock.inventory.max(0.) * 1000.).floor() as i64).min(1_000_000_000)
+    }
+
     fn credit_stock_quote(stock: &CommodityState, milli: i64) -> io::Result<(i64, i64)> {
-        if !(1..=1_000_000_000).contains(&milli) || !stock.inventory.is_finite()
-            || milli > (stock.inventory.max(0.) * 1000.).floor() as i64 || stock.price_centimes <= 0 {
+        if !(1..=Self::credit_stock_limit(stock)).contains(&milli) {
             return Err(invalid("insufficient local inventory for funded investment"));
         }
         let amount = stock.quote(milli)?;
@@ -115,11 +119,16 @@ impl MacroEconomy {
     /// Read aggregate inventory only after the first local invoice succeeds.
     pub(crate) fn construction_input_quotes<'a>(&'a self, unit: &'a str, center: &'a str, good: &'a str,
         local: Option<&'a CommodityState>) -> impl FnMut(i64) -> io::Result<i64> + 'a {
+        let limit = local.map_or(0, Self::credit_stock_limit);
+        let mut ticks = None;
         let mut aggregate = None;
         move |milli| {
             let missing = || io::Error::new(io::ErrorKind::WouldBlock,
                 format!("insufficient construction material: {good} at {center}"));
-            let (_, amount) = Self::credit_stock_quote(local.ok_or_else(missing)?, milli).map_err(|_| missing())?;
+            if !(1..=limit).contains(&milli) { return Err(missing()); }
+            let shelf = local.ok_or_else(missing)?;
+            let price = *ticks.get_or_insert_with(|| shelf.ask_ticks());
+            let amount = shelf.quote_at(milli, price).map_err(|_| missing())?;
             let stock = (*aggregate.get_or_insert_with(||
                 self.markets[unit].commodities.get(good).map(|s| s.inventory))).ok_or_else(missing)?;
             if !stock.is_finite() || stock + super::QUANTITY_EPSILON < milli as f64 / 1000. {
