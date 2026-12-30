@@ -3837,7 +3837,8 @@ mod tests {
         }
         assert!(w.freight.lots.values().all(|lot| lot.owner() != OWNER));
         // As in the Channel fixture, stock only the actual loading shelves.
-        // First prove that an empty London quay cannot quote the Atlantic leg.
+        // An unserved quay stays unserved. Let the merchant find a different
+        // itinerary before testing the fuel limits of the actual service.
         let now = w.clock.snapshot().total_minutes;
         let mut ports = std::collections::BTreeSet::new();
         for place in ["place:new_york", "place:tokyo"] {
@@ -3851,20 +3852,11 @@ mod tests {
                     ports.insert(key);
                 } else {
                     println!("three-continent {place} no linked loading shelf at {shore}");
+                    assert!(w.macro_economy.quote_pooled_call(&w.transport, shore, 1).is_err());
+                    assert!(!w.can_supply_bulk_quay(&leg.from, 1));
+                    assert!(w.macro_economy.quote_pooled_sea(&w.transport, sample.clone(),
+                        Traffic::PlayerFreight, i64::MAX).is_err());
                 }
-            }
-            if place == "place:new_york" {
-                let port = sample.route().legs.iter().find(|leg| leg.mode == TransportMode::Shipping).unwrap();
-                let shore = w.transport.bunker_shore(&port.from).unwrap().to_owned();
-                let (_, key) = w.macro_economy.pooled_bunker_market(&w.transport, &shore)
-                    .unwrap_or_else(|| panic!("Atlantic departure has no local bunker shelf at {shore}"));
-                let prior = w.macro_economy.local[&key].goods["coal"].inventory;
-                w.macro_economy.set_test_local_inventory(&key, "coal", 0.);
-                assert!(w.macro_economy.quote_pooled_call(&w.transport, &shore, 1)
-                    .is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock));
-                assert!(w.macro_economy.quote_pooled_sea(&w.transport, sample, Traffic::PlayerFreight, i64::MAX)
-                    .is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock));
-                w.macro_economy.set_test_local_inventory(&key, "coal", prior);
             }
         }
         for port in ports {
@@ -3896,9 +3888,13 @@ mod tests {
                     let sample = modes.and_then(|m| w.transport.merchant_sample(&owner.place, &carrier.station, m, now));
                     let service = sample.map(|p| {
                         let fare = p.fare_centimes();
+                        let alternative = w.transport.merchant_bunker_sample(&p, modes.unwrap(),
+                            &mut BunkerRoutes::default(), |port, kg| w.can_supply_bulk_quay(port, kg))
+                            .map(|plan| w.macro_economy.quote_pooled_sea(&w.transport,plan,Traffic::PlayerFreight,i64::MAX)
+                                .map(|q| (q.fare_centimes(), q.arrival_minute())));
                         let public = w.macro_economy.quote_pooled_sea(&w.transport,p,Traffic::PlayerFreight,i64::MAX)
                             .map(|plan| plan.fare_centimes());
-                        (fare,public)
+                        (fare,public,alternative)
                     });
                     let stock = &w.macro_economy.local[&key];
                     let supply = w.merchant_supply(owner, GOOD, None, &BTreeMap::new(), &BTreeMap::new());
@@ -3909,14 +3905,25 @@ mod tests {
                 });
             assert!(offer.terms.bid <= offer.funding.posted + offer.funding.restock);
             assert!(offer.landed().unwrap() <= w.ledger.default_account(OWNER).unwrap().available);
-            if place == "place:new_york" && offer.plan.pooled_steam() && offer.plan.load_units() > 1 {
+            if place == "place:new_york" {
+                assert!(offer.plan.pooled_steam() && offer.plan.load_units() > 1,
+                    "Atlantic comparison needs a multi-slot public liner, load {}", offer.plan.load_units());
                 // Leave only the actual one-slot bunkers. The full service
                 // must fail on stock, yet a smaller profitable order can sail.
-                let modes = w.trade_policy().modes_for_good(&owner.station, &carrier.station, None, GOOD).unwrap();
-                let sample = w.transport.merchant_sample(&owner.place, &carrier.station, modes, now).unwrap();
+                let sample = w.transport.merchant_resize(&offer.plan, 1).unwrap();
                 let small = w.macro_economy.quote_pooled_sea(&w.transport, sample.clone(), Traffic::PlayerFreight, i64::MAX).unwrap();
-                let (_, call) = small.bunker_stops().next().unwrap();
+                let (port, call) = small.bunker_stops().next().unwrap();
+                let shore = w.transport.bunker_shore(port).unwrap().to_owned();
+                let (unit, key) = w.macro_economy.pooled_bunker_market(&w.transport, &shore).unwrap();
+                assert_eq!(unit, call.unit);
+                assert_eq!(key, call.center);
+                println!("Atlantic quoted loading {port} via {shore} warehouse {key} single-slot kg {}", call.kg);
                 let prior = w.macro_economy.local[&call.center].goods[&call.good].inventory;
+                w.macro_economy.set_test_local_inventory(&key, "coal", 0.);
+                assert!(w.macro_economy.quote_pooled_call(&w.transport, &shore, 1)
+                    .is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock));
+                assert!(w.macro_economy.quote_pooled_sea(&w.transport, sample.clone(), Traffic::PlayerFreight, i64::MAX)
+                    .is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock));
                 w.macro_economy.set_test_local_inventory(&call.center, &call.good, (call.kg as f64 + 0.5)/1000.);
                 let full = w.transport.merchant_resize(&sample, offer.plan.load_units()).unwrap();
                 assert!(w.macro_economy.quote_pooled_sea(&w.transport, full, Traffic::PlayerFreight, i64::MAX)
