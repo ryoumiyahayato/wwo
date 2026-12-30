@@ -1086,6 +1086,40 @@ impl Operations {
             Traffic::PlayerFreight, i64::MAX, sample.naval_origin.as_deref(), None).ok()
     }
 
+    // Only a failed liner quotation may request this alternative. Reuse one
+    // directed one-slot tree per merchant and access policy, then let the
+    // merchant resize, price and book the actual load as for the primary.
+    pub(crate) fn merchant_bunker_sample(&self, failed: &Plan, modes: ModeSet,
+        cache: &mut BunkerRoutes, can_supply: impl Fn(&str, i64)->bool) -> Option<Plan> {
+        let net = &self.network;
+        let route = failed.route();
+        let start = *net.node_ids.get(&route.from)?;
+        let end = *net.node_ids.get(&route.to)?;
+        let BunkerRoutes { calls, trees } = cache;
+        let mut missing = false;
+        for leg in route.legs.iter().filter(|leg| leg.mode == TransportMode::Shipping) {
+            let line = *net.segment_ids.get(&leg.segment_id)?;
+            let from = *net.node_ids.get(&leg.from)?;
+            if !self.supplied_edge(from, line, failed.load, calls, &can_supply) {
+                missing = true;
+                break;
+            }
+        }
+        if !missing { return None; }
+        let blocked = net.blocked_for_trip(failed.naval_origin(), &route.to);
+        let tree = trees.entry((start, modes.0, 1, blocked.clone())).or_insert_with(|| {
+            BulkTree::filtered(net, start, &self.freight_technology, 1, Traffic::PlayerFreight, |from, line| {
+                let edge = &net.segments[line];
+                modes.contains(edge.mode) && !blocked.contains(&edge.id)
+                    && self.supplied_edge(from, line, 1, calls, &can_supply)
+            })
+        });
+        let path = tree.path(net, start, end)?;
+        let alternate = net.describe(&TransportRequest { from: route.from.clone(), to: route.to.clone(),
+            allowed_modes: modes, capacity_units: 1 }, &path);
+        self.schedule(alternate, 1, failed.departure, Traffic::PlayerFreight, i64::MAX, Some(failed.naval_origin())).ok()
+    }
+
     // A lot is sized to this path's physical bottleneck. Increasing its load up to the
     // ceiling cannot reveal a lower posted fare on a wider service.
     pub(crate) fn prepare_bulk_trees(&mut self, stations: &[(usize, u32)]) {
