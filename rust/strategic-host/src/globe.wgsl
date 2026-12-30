@@ -5141,11 +5141,11 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     let groups=ground_field(world.zxy*(EARTH/510.));
     let pool_mask=smoothstep(-.16,.34,groups);
     let pools=(.025+.074*density)*pool_mask;
-    // The housing meshes carry the close highlights. Retain the 510 m
-    // wash on the ground, fading both kinds of window detail together.
+    // Keep the fine glint sample off while housing carries the highlights.
     let unresolved=select(1.,smoothstep(48.,94.,mpp),view.scene_flags.x!=0u);
     let knot=smoothstep(.20,.61,groups+.09*density);
-    var fleck=pool_mask*(.23+.42*knot)*(.30+.70*density);
+    let cluster=pool_mask*(.23+.42*knot)*(.30+.70*density);
+    var fleck=cluster;
     if unresolved==0. {
         fleck=0.;
     } else if mpp<136. {
@@ -5163,6 +5163,15 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             point*=1.-.90*resolved*(1.-local);
         }
         fleck=unresolved*mix(point,fleck,smoothstep(46.,136.,mpp));
+    }
+    if view.scene_flags.x!=0u {
+        // Street faces become subpixel before the mesh lights fade. Carry
+        // their strongest clusters across the handoff on dense lots only.
+        // Restore the ordinary distant response before the mesh flag clears.
+        let dense=smoothstep(.46,.84,density)*smoothstep(.45,.78,block.x);
+        let carry=cluster*(.11+.29*knot)*smoothstep(30.,52.,mpp)*(1.-unresolved);
+        let peak=unresolved*(1.-smoothstep(94.,120.,mpp));
+        fleck=fleck*(1.-.36*dense*peak)+dense*carry;
     }
     let windows=(.25+.31*density)*fleck;
     let amount=smoothstep(.08,.84,block.x)*(pools+windows)*(1.-smoothstep(138.,245.,mpp));
