@@ -1394,18 +1394,30 @@ mod tests {
         assert!(w.org_registry.allocation.kit_terminated(&order.key));
         let deadline=vote.deadline;
         let tickets=stopped.iter().filter_map(|l|Some((l.0,l.5?))).collect::<Vec<_>>();
+        let restrictions=|w:&InitialWorld| {
+            ["organization:gov_country_fra","organization:gov_kingdom_of_belgium"].into_iter()
+                .filter(|issuer|w.trade_restrictions(issuer,"organization:gov_german_empire")
+                    .is_some_and(|r|r.embargo)).collect::<Vec<_>>()
+        };
+        eprintln!("第 {decide} 日恢复案通过，法、比对德现行禁运签发方 {:?}，原单复核 {:?}",
+            restrictions(&w), w.check_allocation(&org,&resume));
         // A successful ballot still needs a real departure quote at execution.
         // A later route opening may satisfy the same mandate up to its deadline.
         loop {
             w.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new())?;
             let decision=w.organization_motions(&id).iter().find(|m|m.number==second).unwrap();
             if decision.stage==Stage::Completed {break;}
+            let banned=decision.note.contains("禁运尚未解除");
+            let waiting_slot=decision.note.contains("恢复原单须重新取得执行名额");
             assert!(matches!(decision.stage,Stage::Executing|Stage::Failed)
-                && decision.note.contains("实停地至原厂尚无可行余程"),"{decision:?}");
+                && (banned || waiting_slot || decision.note.contains("实停地至原厂尚无可行余程")),"{decision:?}");
             assert_eq!(slots(&w)?,0);
             assert_eq!(lots(&w),stopped);
+            assert!(w.org_registry.allocation.kit_terminated(&order.key));
+            assert_eq!(w.retrofit_invoice(&order.key,MINE,0),Some(paid));
             if w.clock.current_day()>=deadline {
                 assert_eq!(decision.stage,Stage::Failed);
+                assert!(decision.note.contains("实停地至原厂尚无可行余程"),"{decision:?}");
                 assert!(!w.kit_routes_available(&tickets));
                 assert!(w.org_registry.allocation.kit_terminated(&order.key));
                 eprintln!("第二案已通过，余程不可行，逾期未恢复");
@@ -1414,6 +1426,28 @@ mod tests {
                 assert_eq!(slots(&restored)?,0);
                 assert_eq!(restored.retrofit_invoice(&order.key,MINE,0),Some(paid));
                 return Ok(());
+            }
+            if banned {
+                assert!(w.check_allocation(&org,&resume).unwrap_err().to_string().contains("禁运尚未解除"));
+                w.resume_equipment_shipments()?;
+                assert_eq!(lots(&w),stopped);
+                let issuers=restrictions(&w);
+                assert!(!issuers.is_empty(),"现行限制不属于法国或比利时对德禁运");
+                for issuer in issuers {
+                    eprintln!("第 {} 日原单仍停运，解除 {issuer} 对德禁运",w.clock.current_day());
+                    w.apply_diplomatic_order(DiplomaticOrder {
+                        id:w.next_diplomatic_order_id(),issuer:issuer.into(),
+                        counterparty:"organization:gov_german_empire".into(),
+                        decision:DiplomaticAction::Terminate{treaty:TreatyKind::Embargo},
+                    })?;
+                    if !w.check_allocation(&org,&resume).is_err_and(|e|e.to_string().contains("禁运尚未解除")) {
+                        break;
+                    }
+                }
+                assert_eq!(slots(&w)?,0);
+                assert_eq!(lots(&w),stopped);
+            } else if waiting_slot {
+                assert_eq!(w.allocation_room(&org),0);
             }
         }
         assert!(!w.org_registry.allocation.kit_terminated(&order.key));

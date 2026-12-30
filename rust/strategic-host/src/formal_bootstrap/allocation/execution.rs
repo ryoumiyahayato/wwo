@@ -141,12 +141,16 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn check_allocation_request(&self, org:&str, change:&AllocationChange) -> io::Result<()> {
+        self.check_allocation_at(org, change, false)
+    }
+
+    pub(in crate::formal_bootstrap) fn check_allocation_at(&self, org:&str, change:&AllocationChange, ballot:bool) -> io::Result<()> {
         let row = self.org_registry.live(&OrgId::new(org)?)?;
         let project = self.projects(row).into_iter().find(|p| p.key == change.item())
             .ok_or_else(|| invalid("本组织无此职能或项目已结束"))?;
         let book = &self.org_registry.allocation;
         if matches!(change, AllocationChange::KitExecution { .. }) {
-            return self.check_interruption(org, change);
+            return self.check_interruption(org, change, ballot);
         }
         if let AllocationChange::Kit(_, hold, revision, automatic) = change {
             return self.check_kit_change(org, change.item(), hold, *revision, *automatic);

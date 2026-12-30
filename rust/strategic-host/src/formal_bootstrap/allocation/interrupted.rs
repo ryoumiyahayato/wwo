@@ -59,7 +59,7 @@ impl InitialWorld {
         Ok(change)
     }
 
-    pub(super) fn check_interruption(&self, org:&str, change:&AllocationChange) -> io::Result<()> {
+    pub(super) fn check_interruption(&self, org:&str, change:&AllocationChange, ballot:bool) -> io::Result<()> {
         let AllocationChange::KitExecution {item,hold,revision,resume,operator,owner,stops,automatic} = change
             else {return Err(invalid("无效待件决定"))};
         let site = project_site(org,item).ok_or_else(||invalid("无此设备项目"))?;
@@ -88,20 +88,22 @@ impl InitialWorld {
             if matches!(lot.state,FreightState::Delivered{..}) { continue; }
             let ticket = lot.kit_stop_ticket().ok_or_else(||invalid("仍有在途或未交运货批"))?;
             current.push((lot.id,ticket));
-            if self.kit_embargo(lot,policy.get_or_insert_with(||self.trade_policy()))
+            if !(*resume && ballot) && self.kit_embargo(lot,policy.get_or_insert_with(||self.trade_policy()))
                 .ok_or_else(||invalid("原站或实停站无法确认"))? { banned.push((lot.id,ticket)); }
         }
         if current.is_empty() || current != *stops { return Err(invalid("中断批次或末次运单已变更")); }
         if *resume {
-            if !banned.is_empty() {return Err(invalid("禁运尚未解除"));}
-            if self.allocation_room(org)==0 {return Err(invalid("恢复原单须重新取得执行名额"));}
+            if !ballot {
+                if !banned.is_empty() {return Err(invalid("禁运尚未解除"));}
+                if self.allocation_room(org)==0 {return Err(invalid("恢复原单须重新取得执行名额"));}
+            }
         } else if banned.is_empty() { return Err(invalid("须有现行禁运，普通停运不能终止待件执行")); }
         if *automatic {
             let r = record.ok_or_else(||invalid("尚无禁运观察"))?;
             if !self.ordinary_kit_review(org,site,hold)
                 || r.acts.iter().any(|(who,n)|who!=org || !self.organization_motions(&id).iter().any(|m|
                     m.number==*n && matches!(m.measure,Measure::Allocate(AllocationChange::KitExecution{automatic:true,..}))))
-                || if *resume { r.route_day.is_none_or(|d|d<day-1) }
+                || if *resume { !ballot && r.route_day.is_none_or(|d|d<day-1) }
                    else { !r.prolonged(day,&banned) || self.allocation_room(org)!=0 } {
                 return Err(invalid("须由自主经营组织连续观察禁运56日且执行名额已满，恢复须有可行余程"));
             }

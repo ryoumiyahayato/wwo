@@ -62,12 +62,23 @@ impl InitialWorld {
     // A loss of effective supervision does not repeal a written reservation
     // of power. Test it at filing and decision, not again on publication.
     pub(super) fn check_local_decision(&self, id: &OrgId, measure: &Measure) -> io::Result<()> {
+        self.check_local_decision_at(id, measure, false)
+    }
+
+    pub(super) fn check_local_decision_at(&self, id: &OrgId, measure: &Measure, ballot: bool) -> io::Result<()> {
         if matches!(measure, Measure::Levy { .. }) && self.elected_revenue(id) != Some(true) {
             return Err(invalid("本辖区税令须由法定签署人办理"));
         }
         if self.requires_supermajority(id, measure) && self.meeting_body(id)?.affiliation()
             .is_some_and(|link| link.terms.grants(SuperiorRight::Charter)) {
             return Err(invalid("本项章程权保留于直接上级"));
+        }
+        // The vote authorizes a future restart, not immediate dispatch.
+        if let Measure::Allocate(change @ AllocationChange::KitExecution { resume: true, .. }) = measure {
+            if ballot {
+                self.meeting_body(id)?;
+                return self.check_allocation_at(id.as_str(), change, true);
+            }
         }
         self.check_business(id, measure)
     }

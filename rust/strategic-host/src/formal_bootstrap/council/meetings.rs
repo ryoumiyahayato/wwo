@@ -409,7 +409,7 @@ impl InitialWorld {
             if !current || !self.same_mandate(id, m) || self.measure_basis(id, &m.measure)? != m.basis {
                 return Err(invalid("事项或法定权源已变化"));
             }
-            self.check_local_decision(id, &m.measure)
+            self.check_local_decision_at(id, &m.measure, true)
         }).collect();
         let required: Vec<_> = choices.iter()
             .map(|m| self.requires_supermajority(id, &m.measure)).collect();
