@@ -29,9 +29,18 @@ impl InitialWorld {
     ) -> io::Result<()> {
         let bad = || invalid("军械库的采购、领用与库存不符");
         let mut saved = book.treasury_armories.take();
-        if saved.as_ref().is_some_and(|rows| rows.len() != paid.len() || rows.values().any(|goods|
-            goods.is_empty() || goods.values().any(BTreeMap::is_empty))) {
-            return Err(bad());
+        if let Some(rows) = &saved {
+            if rows.len() != paid.len() {
+                let missing = paid.keys().find(|owner| !rows.contains_key(*owner));
+                let extra = rows.keys().find(|owner| !paid.contains_key(*owner));
+                return Err(invalid(format!(
+                    "军械库的采购、领用与库存不符，库存政府数 {}，采购政府数 {}，首个缺项 {missing:?}，首个多项 {extra:?}",
+                    rows.len(), paid.len()
+                )));
+            }
+            if rows.values().any(|goods| goods.is_empty() || goods.values().any(BTreeMap::is_empty)) {
+                return Err(bad());
+            }
         }
         let mut rebuilt = Armories::new();
         for (owner, goods) in paid {

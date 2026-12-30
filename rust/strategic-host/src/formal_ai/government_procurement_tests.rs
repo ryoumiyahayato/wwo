@@ -41,6 +41,9 @@ fn treasury_armory_muster_and_daily_draw_survive_receipt_closing() -> io::Result
     let center = buy_arms(&mut w, owner, unit, place)?;
     // An old save retains the original market on each still-itemized bill.
     let mut legacy = serde_json::to_value(&w.finance)?;
+    legacy["treasury_armories"] = serde_json::json!({});
+    let mut explicit_empty = serde_json::from_value(legacy.clone())?;
+    assert!(w.restore_government_stores(&mut explicit_empty).is_err());
     legacy.as_object_mut().unwrap().remove("treasury_armories");
     let mut from_bills = serde_json::from_value(legacy)?;
     w.restore_government_stores(&mut from_bills)?;

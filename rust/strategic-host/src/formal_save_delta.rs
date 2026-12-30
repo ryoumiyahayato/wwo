@@ -322,6 +322,10 @@ pub(crate) fn prepare(mut neutral: Value, layout: MarketLayout) -> io::Result<Va
     // A topology tag is a format discriminator, never an inherited default.
     // Even an unchanged EdgeV2 world must store it in the WWOB delta body.
     neutral.as_object_mut().ok_or_else(bad)?.remove("military_grid_topology");
+    // A pre-armory delta must reach Finance with None so itemized payments
+    // can establish stock. An explicit empty book still requires reconciliation.
+    neutral.get_mut("finance").and_then(Value::as_object_mut).ok_or_else(bad)?
+        .remove("treasury_armories");
     if layout != MarketLayout::Legacy {
         neutral.as_object_mut().and_then(|root| root.remove("opening")).ok_or_else(bad)?;
         for id in layout.centers() {
@@ -474,6 +478,27 @@ pub(super) fn load(
         Some((layout, topology, base)),
         header.economic_opening,
     )
+}
+
+#[cfg(test)]
+#[test]
+fn treasury_armory_delta_preserves_absent_and_explicit_books() -> io::Result<()> {
+    let neutral = json!({
+        "character": "{}", "ledger": ["map", []], "local_markets": {},
+        "finance": {"treasury_armories": {}, "other": 1}
+    });
+    let base = prepare(neutral, MarketLayout::Legacy)?;
+    let old = expand(json!({"finance": {"other": 2}}), &base)?;
+    assert!(old["finance"].get("treasury_armories").is_none());
+    for book in [json!({}), json!({"owner": {"small_arms": {"center": {
+        "on_hand": 50, "issues": {"army": {"muster": 200, "supply": 0, "dispatched": 0}}
+    }}}})] {
+        let mut current = base.clone();
+        current["finance"]["treasury_armories"] = book.clone();
+        assert!(changes(&mut current, &base));
+        assert_eq!(expand(current, &base)?["finance"]["treasury_armories"], book);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
