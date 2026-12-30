@@ -264,6 +264,20 @@ impl InitialWorld {
         }
     }
 
+    fn equipment_motion_title(&self, id: &OrgId, action: &str, hold: &str) -> String {
+        if self.council_access(id) < 75 { return action.into(); }
+        // Keep the signed identifier intact. Only decode the display fields.
+        let mut parts = hold.strip_prefix("pm-order:").unwrap_or_default().split('|');
+        let (Some(minute), Some(firm), Some(target), Some(lines)) = (
+            parts.next().and_then(|s| s.parse::<i64>().ok()).filter(|t| *t >= 0 && *t <= self.clock.snapshot().total_minutes),
+            parts.next(), parts.next(), parts.next().and_then(|s| s.parse::<u32>().ok())
+        ) else { return action.into() };
+        let plant = self.funded_site_base(firm).map_or("原厂址", |p| p.site_name.as_str());
+        let method = crate::tech_pm::catalog().method(target).map_or("设备改装", |m| m.name_zh.as_str());
+        let day = super::meeting_date(minute / crate::formal_clock::MINUTES_PER_DAY);
+        format!("{action} · {plant} · {day} {:02}:{:02} 下单 · {method} {lines} 条线", minute / 60 % 24, minute % 60)
+    }
+
     pub fn measure_name(&self, id: &OrgId, measure: &Measure) -> String {
         match measure {
             Measure::OpenFund => "开立会费账户".into(),
@@ -293,10 +307,7 @@ impl InitialWorld {
                 format!("{label} · {}", self.council_name(row.id()))
             }
             Measure::Allocate(change) => {
-                let name = self.allocation_summary(id.as_str()).ok()
-                    .and_then(|view| view.items.into_iter().find(|p| p.id == change.item()))
-                    .map_or_else(|| change.item().to_owned(), |p| p.name);
-                let action = match change {
+                let action: String = match change {
                     AllocationChange::Target(_, goal) => goal.map_or("恢复自动投入".into(), |t| t.label().to_owned()),
                     AllocationChange::Priority(_, rank) => rank.label().to_owned(),
                     AllocationChange::Share(_, share) => share.map_or("按剩余缺口".into(), |n| format!("章程权重 {n}")),
@@ -304,8 +315,13 @@ impl InitialWorld {
                     AllocationChange::Stop(_) => "终止".into(),
                     AllocationChange::Resume(_) => "恢复受理".into(),
                     AllocationChange::Kit(_, hold, revision, _) =>
-                        format!("{} · {hold}", if revision % 2 == 0 { "整套原地封存" } else { "复用原套件" }),
+                        return self.equipment_motion_title(id, if revision % 2 == 0 { "整套原地封存" } else { "复用原套件" }, hold),
+                    AllocationChange::KitExecution { hold, resume, .. } =>
+                        return self.equipment_motion_title(id, if *resume { "恢复原单" } else { "终止待件执行" }, hold),
                 };
+                let name = self.allocation_summary(id.as_str()).ok()
+                    .and_then(|view| view.items.into_iter().find(|p| p.id == change.item()))
+                    .map_or_else(|| change.item().to_owned(), |p| p.name);
                 format!("{name} · {action}")
             }
         }

@@ -231,8 +231,9 @@ impl InitialWorld {
             let referenced = motions.iter().filter(|m| !m.stage.finished())
                 .filter_map(|m| match m.measure { Measure::Revoke(n) => Some(n), _ => None }).collect::<Vec<_>>();
             motions.retain(|m| {
-                let authority = matches!(m.measure, Measure::Subscriptions(_))
-                    && m.stage == Stage::Completed && m.closed == receipt;
+                let authority = m.stage == Stage::Completed &&
+                    (matches!(m.measure, Measure::Subscriptions(_)) && m.closed == receipt
+                    || matches!(m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })));
                 if remove > 0 && m.stage.finished() && !authority && !referenced.contains(&m.number) {
                     remove -= 1;
                     false
@@ -371,6 +372,12 @@ impl InitialWorld {
                     || p.chair_until > today && !chairs.insert(p.joined) { return Err(bad()); }
             }
             for m in &chamber.motions {
+                if let Measure::Allocate(AllocationChange::KitExecution {hold,operator,revision,resume,stops,..})=&m.measure {
+                    if operator!=id.as_str() || stops.is_empty() || *resume!=(*revision%2==1)
+                        || stops.windows(2).any(|p|p[0].0>=p[1].0)
+                        || (m.stage==Stage::Completed)!=self.org_registry.allocation
+                            .kit_execution_recorded(hold,*revision,operator,m.number) {return Err(bad());}
+                }
                 if m.number == 0 || m.number > book.totals.filed || !unique.insert(m.number)
                     || m.sponsor >= seats || m.opened < 0 || m.opened > today
                     || !m.decide.checked_sub(m.opened).is_some_and(|n| (DRAFT_DAYS + 1..=DRAFT_DAYS + REVIEW_DAYS).contains(&n))

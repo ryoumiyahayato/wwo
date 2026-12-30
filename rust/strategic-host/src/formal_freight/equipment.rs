@@ -23,6 +23,56 @@ pub(super) struct OwnedEquipment {
 }
 
 impl InitialWorld {
+    // Only after a vote cleared every pending authority. A stale, unsigned
+    // estimate is not a debt or an actual fare paid against an earlier leg.
+    pub(in crate::formal_bootstrap) fn retire_expired_kit_quotes(&mut self, stops:&[(u64,u64)]) {
+        let day = self.clock.current_day();
+        for &(id,_) in stops {
+            if let Some(e)=self.freight.lots.get_mut(&id).and_then(|l|l.equipment.as_mut()) {
+                if e.supplement.is_some_and(|(_,_,d)|d<day-1) {e.supplement=None;}
+            }
+        }
+    }
+
+    // Missing network nodes and a failed capacity quote are not embargoes.
+    pub(in crate::formal_bootstrap) fn kit_embargo(&self, lot: &FreightLot, policy: &TradePolicy) -> Option<bool> {
+        let FreightState::Interrupted { place } = &lot.state else { return None };
+        let net = self.transport.network();
+        let origin = net.routing_node(&lot.origin)?;
+        let stop = net.routing_node(place)?;
+        let dest = net.routing_node(&lot.dispatches.first()?.to)?;
+        Some([origin, stop].into_iter().any(|from|
+            policy.modes_for_good(from, dest, None, &lot.good).is_none()))
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_routes_available(&mut self, stops: &[(u64,u64)]) -> bool {
+        let policy = self.trade_policy();
+        for &(id,ticket) in stops {
+            let Some(lot) = self.freight.lots.get(&id) else { return false };
+            if lot.kit_stop_ticket() != Some(ticket) { return false; }
+            let FreightState::Interrupted { place } = &lot.state else { return false };
+            let (place,to) = (place.clone(),lot.dispatches[0].to.clone());
+            let Ok(units) = self.macro_economy.freight_mass(&lot.good)
+                .and_then(|mass| mass.slots_milli(lot.quantity_milli)) else {return false};
+            if !self.quote_remaining_freight(id,&place,&to,&policy,units)
+                .is_ok_and(|plan| plan.canal_dues_allowed(&self.ledger,true)) { return false; }
+        }
+        !stops.is_empty()
+    }
+
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn kit_test_route_blocked_or_unfunded(&mut self,id:u64) -> bool {
+        let lot=&self.freight.lots[&id];
+        let FreightState::Interrupted{place}=&lot.state else {return false};
+        let (place,to)=(place.clone(),lot.dispatches[0].to.clone());
+        let available=self.ledger.default_account(lot.owner()).unwrap().available;
+        let units=self.macro_economy.freight_mass(&lot.good).unwrap().slots_milli(lot.quantity_milli).unwrap();
+        let policy=self.trade_policy();
+        match self.quote_remaining_freight(id,&place,&to,&policy,units) {
+            Ok(plan)=>plan.fare_centimes()>available || !plan.canal_dues_allowed(&self.ledger,true),
+            Err(_)=>true,
+        }
+    }
     // Quoting a market catchment does not authorize its physical terminal.
     // After dispatch the restriction check uses these actual waybill nodes.
     pub(in crate::formal_bootstrap) fn equipment_trade_modes(&self, from:&str, to:&str,
@@ -183,6 +233,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn resume_equipment_shipments(&mut self)->io::Result<()> {
         let stuck=self.freight.lots.iter().filter_map(|(&id,lot)|{
             let FreightState::Interrupted{place}=&lot.state else {return None;};
+            if lot.pending_equipment_order().is_some_and(|h|self.org_registry.allocation.kit_terminated(h)) {return None;}
             let operator=self.equipment_operator(lot)?;
             let first=lot.dispatches.first()?;
             Some((id,place.clone(),first.to.clone(),operator.to_owned()))
@@ -391,6 +442,24 @@ impl InitialWorld {
 }
 
 impl FreightLot {
+    pub(in crate::formal_bootstrap) fn kit_stop_ticket(&self) -> Option<u64> {
+        matches!(self.state, FreightState::Interrupted { .. }).then_some(self.dispatches.last()?.reservation_id)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_had_ticket(&self, ticket: u64) -> bool {
+        self.dispatches.iter().any(|leg| leg.reservation_id == ticket)
+    }
+
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn kit_forwarded_from_stop(&self,ticket:u64) -> bool {
+        self.dispatches.windows(2).any(|pair| pair[0].reservation_id==ticket
+            && pair[1].reservation_id!=ticket && pair[0].landed.as_ref()==Some(&pair[1].from)
+            && pair[0].to==pair[1].to)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_has_supplement(&self) -> bool {
+        self.equipment.as_ref().is_some_and(|e|e.supplement.is_some())
+    }
     pub(in crate::formal_bootstrap) fn expansion_destination(&self) -> Option<&str> {
         let e = self.equipment.as_ref()?;
         (!e.is_conversion() && e.installed_minute.is_none()).then_some(e.destination_stock.as_str())

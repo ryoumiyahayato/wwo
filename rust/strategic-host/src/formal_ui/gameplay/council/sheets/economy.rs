@@ -130,6 +130,23 @@ impl Sheet {
             member.then_some(Choice::Detail(Page::Issue(measure)))
         };
         if key == "equipment" || key.starts_with("equipment:") {
+            if w.equipment_execution_pending(id.as_str(), &key) {
+                self.section("禁运待件 · 原单执行");
+                self.note("长期禁运待件须另案表决。暂停运输、提交议案和表决通过都不释放名额。");
+                self.note("终止决议落实后才释放名额。货物留在实际停运地点，货权、原付款和债务保留，不退款。");
+                self.note("恢复原单须另案表决，落实时重核运力报价并重新占用名额。");
+                match w.equipment_execution_change(id.as_str(), &key) {
+                    Ok(change @ AllocationChange::KitExecution { .. }) if member => {
+                        let label = if matches!(&change, AllocationChange::KitExecution { resume: true, .. }) {
+                            "提议恢复原单"
+                        } else { "提议终止待件执行" };
+                        self.button(label, Choice::Detail(Page::Issue(Measure::Allocate(change))));
+                    }
+                    Ok(_) => self.note("当前身份只能查阅。"),
+                    Err(e) => self.note(e.to_string()),
+                }
+                return;
+            }
             self.section("设备保管");
             self.note("只处理原订单整套到厂的设备。封存释放名额，保留货权、担保和实付。复用重新占用名额，安装另付费。");
             match w.equipment_custody_change(id.as_str(), &key) {

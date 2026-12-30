@@ -1203,6 +1203,15 @@ mod tests {
         w.transport.advance(w.clock.snapshot().total_minutes);
         w.settle_freight()?;
         assert!(matches!(w.allocation_lot(id).unwrap().state, FreightState::Interrupted { .. }));
+        let item=format!("equipment:{site}");
+        let order=w.pending_kit(&site).unwrap();
+        assert!(!order.ready && w.kit_manifest_matches_site(&site,&order));
+        assert!(!w.kit_matches_site(&site,&order));
+        assert!(w.equipment_execution_pending(&operator,&item));
+        assert!(w.equipment_execution_change(&operator,&item).is_err());
+        assert!(w.equipment_execution_change(&site,"equipment").is_err());
+        assert!(w.equipment_custody_change(&operator,&item).is_err());
+        assert_eq!(w.allocation_view(&operator)?.active,before+1);
         assert!(w.allocation_view(&operator)?.items.iter().any(|i|
             i.id == format!("equipment:{site}") && i.detail.contains("中断待续运")));
         w.finance.private_credit.sites.get_mut(&site).unwrap().settlement_account = farm.account();
@@ -1293,6 +1302,141 @@ mod tests {
         let pending = restored.pending_kit(&farm.organization()).unwrap();
         assert!(!pending.ready);
         assert_eq!(pending.machinery, need);
+        drop(w);
+        let mut w=restored;
+        // A second buyer contracts across the French-German frontier. Use
+        // the same paid freight and vote on its execution, never on ownership.
+        use crate::formal_bootstrap::{market_party::OrgId,council::{Measure,Stage},
+            organization_diplomacy::{DiplomaticOrder,DiplomaticAction,TreatyKind}};
+        let mine=w.enterprises.lines[MINE].plant.clone();
+        let org=mine.organization();
+        let id=OrgId::new(&org)?;
+        let center=w.credit_center(&mine)?;
+        let lines=mine.daily_capacity as u32;
+        let options=catalog().site_options(&mine.recipe,lines,mine.batch_scale());
+        let electric=options.method("coal_mine.electric")?;
+        for market in &markets {
+            let available=if w.macro_economy.local[market].unit=="country_fra" {100.} else {0.};
+            w.macro_economy.set_test_local_inventory(market,"machinery",available);
+        }
+        let cash=w.ledger.default_account(MINE).unwrap().available;
+        let kit=w.quote_kit(&mine,&center,electric,lines,MINE,cash)?.expect("French equipment seller");
+        let paid=kit.total;
+        w.order_kit(kit,&mine.account())?;
+        let order=w.pending_kit(&org).unwrap();
+        assert!(!w.equipment_execution_pending(&org,"equipment"));
+        let embargo=|w:&mut InitialWorld,on:bool|w.apply_diplomatic_order(DiplomaticOrder {
+            id:w.next_diplomatic_order_id(),issuer:"organization:gov_country_fra".into(),
+            counterparty:"organization:gov_german_empire".into(),
+            decision:if on {DiplomaticAction::Conclude{treaty:TreatyKind::Embargo,until_day:None}}
+                else {DiplomaticAction::Terminate{treaty:TreatyKind::Embargo}},
+        });
+        embargo(&mut w,true)?;
+        for _ in 0..5 {
+            if w.equipment_execution_change(&org,"equipment").is_ok() {break;}
+            w.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new())?;
+        }
+        let change=w.equipment_execution_change(&org,"equipment")?;
+        assert!(w.equipment_execution_pending(&org,"equipment"));
+        assert!(w.equipment_custody_change(&org,"equipment").is_err());
+        assert!(!w.may_order(&id,&Measure::Allocate(change.clone())));
+        assert!(w.apply_player_allocation(&org,change.clone()).is_err());
+        assert!(w.apply_allocation(&org,change.clone()).is_err());
+        let number=w.file_kit_motion(&id,change.clone())?;
+        let due=w.organization_motions(&id).iter().find(|m|m.number==number).unwrap().implementation_day();
+        let lots=|w:&InitialWorld|w.allocation_lots().filter(|l|l.equipment_order()==Some(order.key.as_str()))
+            .map(|l|(l.id,l.owner().to_owned(),l.quantity_milli,l.purchase_centimes,l.freight_centimes,
+                l.kit_stop_ticket(),format!("{:?}",l.state))).collect::<Vec<_>>();
+        let stopped=lots(&w);
+        assert!(stopped.iter().any(|l|l.5.is_some()));
+        w.advance_migrated_domains((due-w.clock.current_day())*MINUTES_PER_DAY,&BTreeMap::new())?;
+        let motion=w.organization_motions(&id).iter().find(|m|m.number==number).unwrap();
+        assert_eq!(motion.stage,Stage::Completed,"{motion:?}");
+        assert!(w.org_registry.allocation.kit_terminated(&order.key));
+        assert!(w.allocation_view(&org)?.items.iter().any(|i|i.id=="equipment" && !i.active));
+        assert!(w.equipment_execution_change(&org,"equipment").is_err());
+        let mut w=b.restore_native(serde_json::from_value(w.snapshot())?)?;
+        assert!(w.org_registry.allocation.kit_terminated(&order.key));
+        assert_eq!(lots(&w),stopped);
+        assert_eq!(w.retrofit_invoice(&order.key,MINE,0),Some(paid));
+        assert!(w.check_allocation(&org,&change).is_err());
+        embargo(&mut w,false)?;
+        w.resume_equipment_shipments()?;
+        assert_eq!(lots(&w),stopped);
+        let resume=w.equipment_execution_change(&org,"equipment")?;
+        assert!(matches!(resume,crate::formal_bootstrap::allocation::AllocationChange::KitExecution{resume:true,..}));
+        assert!(w.apply_player_allocation(&org,resume.clone()).is_err());
+        assert!(!w.may_order(&id,&Measure::Allocate(resume.clone())));
+        let signed=|w:&InitialWorld|w.allocation_lots().filter(|l|l.equipment_order()==Some(order.key.as_str()))
+            .map(|l|(l.id,l.owner().to_owned(),l.origin.clone(),l.good.clone(),l.quantity_milli,l.purchase_centimes,
+                l.test_purchase_reference()))
+            .collect::<Vec<_>>();
+        let purchased=signed(&w);
+        let slots=|w:&InitialWorld|->io::Result<usize>{
+            Ok(w.allocation_view(&org)?.items.iter().filter(|i|i.id=="equipment" && i.active).count())
+        };
+        let before=w.allocation_view(&org)?.active;
+        let second=w.file_kit_motion(&id,resume.clone())?;
+        assert_ne!(second,number);
+        assert_eq!(w.allocation_view(&org)?.active,before);
+        assert_eq!(slots(&w)?,0);
+        assert_eq!(lots(&w),stopped);
+        let decide=w.organization_motions(&id).iter().find(|m|m.number==second).unwrap().decide;
+        w.advance_migrated_domains((decide-w.clock.current_day())*MINUTES_PER_DAY,&BTreeMap::new())?;
+        let vote=w.organization_motions(&id).iter().find(|m|m.number==second).unwrap();
+        assert_eq!(vote.stage,Stage::Approved,"{vote:?}");
+        assert_eq!(slots(&w)?,0);
+        assert_eq!(lots(&w),stopped);
+        assert!(w.org_registry.allocation.kit_terminated(&order.key));
+        let deadline=vote.deadline;
+        let tickets=stopped.iter().filter_map(|l|Some((l.0,l.5?))).collect::<Vec<_>>();
+        // A successful ballot still needs a real departure quote at execution.
+        // A later route opening may satisfy the same mandate up to its deadline.
+        loop {
+            w.advance_migrated_domains(MINUTES_PER_DAY,&BTreeMap::new())?;
+            let decision=w.organization_motions(&id).iter().find(|m|m.number==second).unwrap();
+            if decision.stage==Stage::Completed {break;}
+            assert!(matches!(decision.stage,Stage::Executing|Stage::Failed)
+                && decision.note.contains("实停地至原厂尚无可行余程"),"{decision:?}");
+            assert_eq!(slots(&w)?,0);
+            assert_eq!(lots(&w),stopped);
+            if w.clock.current_day()>=deadline {
+                assert_eq!(decision.stage,Stage::Failed);
+                assert!(!w.kit_routes_available(&tickets));
+                assert!(w.org_registry.allocation.kit_terminated(&order.key));
+                eprintln!("第二案已通过，余程不可行，逾期未恢复");
+                let restored=b.restore_native(serde_json::from_value(w.snapshot())?)?;
+                assert_eq!(lots(&restored),stopped);
+                assert_eq!(slots(&restored)?,0);
+                assert_eq!(restored.retrofit_invoice(&order.key,MINE,0),Some(paid));
+                return Ok(());
+            }
+        }
+        assert!(!w.org_registry.allocation.kit_terminated(&order.key));
+        assert_eq!(slots(&w)?,1);
+        assert_eq!(signed(&w),purchased);
+        assert_eq!(w.retrofit_invoice(&order.key,MINE,0),Some(paid));
+        assert!(w.check_allocation(&org,&resume).is_err());
+        for &(lot,ticket) in &tickets {
+            let cargo=w.allocation_lot(lot).unwrap();
+            assert!(cargo.kit_had_ticket(ticket));
+            if cargo.kit_stop_ticket()==Some(ticket) {
+                assert!(w.operated_offer(cargo,&org).is_some() || w.kit_test_route_blocked_or_unfunded(lot),
+                    "余程未续且没有追加款、资金或路线限制");
+            } else {
+                assert!(cargo.kit_forwarded_from_stop(ticket));
+            }
+        }
+        let after=lots(&w);
+        let mut restored=b.restore_native(serde_json::from_value(w.snapshot())?)?;
+        assert_eq!(slots(&restored)?,1);
+        assert_eq!(lots(&restored),after);
+        assert_eq!(signed(&restored),purchased);
+        assert_eq!(restored.retrofit_invoice(&order.key,MINE,0),Some(paid));
+        assert_eq!(restored.pending_kit(&org).unwrap().key,order.key);
+        assert!(restored.check_allocation(&org,&resume).is_err());
+        restored.validate_kits()?;
+        restored.validate_freight()?;
         Ok(())
     }
 
@@ -1394,6 +1538,8 @@ mod tests {
                 let balance = w.ledger.default_account(MINE).unwrap().available;
                 let slots = w.allocation_view(&org)?.active;
                 let store = w.equipment_custody_change(&org, "equipment")?;
+                assert!(!w.equipment_execution_pending(&org,"equipment"));
+                assert!(w.equipment_execution_change(&org,"equipment").is_err());
                 w.apply_player_allocation(&org, store.clone())?;
                 assert!(w.apply_player_allocation(&org, store.clone()).is_err());
                 assert_eq!(w.allocation_view(&org)?.active + 1, slots);

@@ -199,6 +199,7 @@ impl InitialWorld {
                 && self.check_business(id, article).is_ok(),
             Measure::Allocate(change) => {
                 // Financial supervision alone is not an operating mandate.
+                if matches!(change, AllocationChange::KitExecution { .. }) { return false; }
                 // Emergency payroll, supply and disclosure have their own
                 // predicates and never convey general control of the budget.
                 let delegated = parent && row.operating_budget_superior().is_some()

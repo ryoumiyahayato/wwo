@@ -165,6 +165,7 @@ impl Measure {
                 AllocationChange::Target(key, _) => Subject::Target(key),
                 AllocationChange::Start(key) | AllocationChange::Stop(key) | AllocationChange::Resume(key)
                 | AllocationChange::Kit(key, ..) => Subject::Project(key),
+                AllocationChange::KitExecution { item, .. } => Subject::Project(item),
             },
         }
     }

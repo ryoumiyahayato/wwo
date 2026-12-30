@@ -1,6 +1,16 @@
 use super::*;
 
 impl Sheet {
+    fn execution_note(&mut self, measure: &Measure) {
+        if let Measure::Allocate(AllocationChange::KitExecution { resume, .. }) = measure {
+            self.note(if *resume {
+                "恢复原单须另案落实。届时重核运力报价和空余名额，恢复后重新占用名额。"
+            } else {
+                "终止决议落实后才释放名额。货物留在实际停运地点，货权与债务保留，已付款不退。"
+            });
+        }
+    }
+
     pub(super) fn motions(&mut self, w: &InitialWorld, id: &OrgId) {
         let motions = w.organization_motions(id);
         let limited = w.council_access(id) < 75;
@@ -24,7 +34,9 @@ impl Sheet {
                     w.measure_name(id, &m.measure)), Choice::Detail(Page::Motion(m.number)));
                 let date = if m.stage.open() { format!("{} 表决", date(m.decide)) }
                     else if let Some(day) = m.closed { format!("{} 结案", date(day)) }
-                    else if let Some(serial) = m.project { format!("项目 {serial} 履约中") }
+                    else if limited && m.project.is_some() && matches!(&m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })) {
+                        "决议落实中".into()
+                    } else if let Some(serial) = m.project { format!("项目 {serial} 履约中") }
                     else { format!("{} 前启动", date(m.deadline)) };
                 self.note(format!("{}提出    ·    依{}权    ·    {date}", w.faction_name(id,m.sponsor), m.basis.label()));
             }
@@ -35,13 +47,14 @@ impl Sheet {
     pub(super) fn issue(&mut self, w: &InitialWorld, id: &OrgId, row: &Org, measure: Measure) {
         self.section("拟办事项");
         self.text(w.measure_name(id,&measure));
+        self.execution_note(&measure);
         let actor = &w.player().id;
         let basis = match w.measure_basis(id,&measure) {
             Ok(basis) => basis,
             Err(e) => { self.note(e.to_string()); return; }
         };
         self.button(format!("核对{}权主体", basis.label()), Choice::Detail(Page::Weights(basis)));
-        if w.may_order(id,&measure) {
+        if !matches!(&measure, Measure::Allocate(AllocationChange::KitExecution { .. })) && w.may_order(id,&measure) {
             self.section("行政权限");
             self.confirm("以现任职权下令", Decision::Issue(measure.clone()));
         }
@@ -82,6 +95,7 @@ impl Sheet {
         };
         self.section(format!("第 {n} 号    ·    {}", m.stage.label()));
         self.text(w.measure_name(id,&m.measure));
+        self.execution_note(&m.measure);
         self.fact("提案派系", format!("{}   ·   按{}权表决", w.faction_name(id,m.sponsor), m.basis.label()));
         self.fact("日程", format!("起草 {}   审议 {}   决定 {}", date(m.opened), date(m.review_day()), date(m.decide)));
         self.note(m.note.clone());
@@ -167,7 +181,9 @@ impl Sheet {
             }
             if m.stage.binding() {
                 if let Some(serial) = m.project {
-                    self.fact("执行流水", format!("第 {serial} 号"));
+                    if w.council_access(id) >= 75 || !matches!(&m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })) {
+                        self.fact("执行流水", format!("第 {serial} 号"));
+                    }
                     if let Measure::Allocate(c) = &m.measure {
                         if w.council_access(id) >= 75 {
                             self.button("核对执行项目", Choice::Detail(Page::Item(c.item().into())));
@@ -345,11 +361,13 @@ impl Sheet {
             Decision::Sponsor(i,m) => {
                 self.fact("提案派系", w.faction_name(id,*i));
                 self.text(w.measure_name(id,m));
+                self.execution_note(m);
                 self.note("交付起草，按表决当日有效资格决定。");
             }
             Decision::Agree(terms) => {
                 self.fact("协商对象", w.principal_name(id,&terms.counterpart));
                 self.text(Self::request_text(w,id,terms));
+                if let Request::Sponsorship(m) = &terms.request { self.execution_note(m); }
                 if let Some((n, p)) = &terms.return_vote {
                     self.fact("我方承诺", format!("{}支持第 {n} 案", w.principal_name(id, p)));
                     if let Some(m) = w.organization_motions(id).iter().find(|m| m.number == *n) {
@@ -368,6 +386,9 @@ impl Sheet {
             }
             Decision::Vote(n,p,v) => {
                 self.fact("表决主体",w.principal_name(id,p));
+                if let Some(m) = w.organization_motions(id).iter().find(|m| m.number == *n) {
+                    self.execution_note(&m.measure);
+                }
                 self.text(format!("对第 {n} 号议案登记{}。",v.label()));
             }
         }

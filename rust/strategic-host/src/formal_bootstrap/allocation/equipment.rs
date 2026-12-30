@@ -48,7 +48,7 @@ impl AllocationBook {
     }
 }
 
-fn project_site<'a>(org: &'a str, item: &'a str) -> Option<&'a str> {
+pub(super) fn project_site<'a>(org: &'a str, item: &'a str) -> Option<&'a str> {
     if item == "equipment" { Some(org) } else { item.strip_prefix("equipment:") }
 }
 

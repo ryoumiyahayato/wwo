@@ -8,6 +8,7 @@ use std::{collections::BTreeMap, io};
 mod batch;
 mod demand;
 mod equipment;
+mod interrupted;
 mod execution;
 mod history;
 mod municipal;
@@ -60,11 +61,16 @@ pub enum AllocationChange {
     Resume(String),
     // Project, paid order, prior custody changes, automatic review.
     Kit(String, String, u64, bool),
+    KitExecution {
+        item: String, hold: String, revision: u64, resume: bool,
+        operator: String, owner: String, stops: Vec<(u64, u64)>, automatic: bool,
+    },
 }
 
 impl AllocationChange {
     pub fn item(&self) -> &str {
         match self {
+            Self::KitExecution { item, .. } => item,
             Self::Priority(id, _) | Self::Share(id, _) | Self::Target(id, _)
             | Self::Start(id) | Self::Stop(id) | Self::Resume(id) | Self::Kit(id, ..) => id,
         }
@@ -125,6 +131,8 @@ pub(crate) struct AllocationBook {
     cancelled_works: Vec<municipal::CancelledWorks>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     kit_custody: BTreeMap<String, equipment::Custody>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    interruptions: BTreeMap<String, interrupted::Interruption>,
     #[serde(skip)]
     pub(super) ration_sources: Option<super::ai::RationSources>,
 }

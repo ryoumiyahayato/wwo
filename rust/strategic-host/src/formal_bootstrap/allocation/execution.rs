@@ -87,6 +87,7 @@ impl InitialWorld {
         let book = &self.org_registry.allocation;
         let org = row.id().as_str();
         let mut items = self.kit_agenda(row);
+        items.extend(self.interruption_agenda(row));
         let Some(policies) = book.policies.get(org) else { return items };
         if row.kind()==Kind::Enterprise && policies.keys().any(|k|k.starts_with("reship:"))
             && !self.player_directs(org) && self.organization_operating(org) {
@@ -144,6 +145,9 @@ impl InitialWorld {
         let project = self.projects(row).into_iter().find(|p| p.key == change.item())
             .ok_or_else(|| invalid("本组织无此职能或项目已结束"))?;
         let book = &self.org_registry.allocation;
+        if matches!(change, AllocationChange::KitExecution { .. }) {
+            return self.check_interruption(org, change);
+        }
         if let AllocationChange::Kit(_, hold, revision, automatic) = change {
             return self.check_kit_change(org, change.item(), hold, *revision, *automatic);
         }
@@ -201,6 +205,10 @@ impl InitialWorld {
 
     fn apply_allocation_change(&mut self, org: &str, change: AllocationChange, player: bool) -> io::Result<()> {
         self.check_allocation(org,&change)?;
+        if matches!(change, AllocationChange::KitExecution { .. }) {
+            if player { return Err(invalid("待件终止与恢复须另案集体表决")); }
+            return self.enact_interruption(org, &change);
+        }
         if let AllocationChange::Stop(id) = &change {
             if id.starts_with("municipality:") {return self.terminate_municipal_works(org,id);}
             if self.armies().contains_key(org) { self.release_depot_assignment(org, id); }
@@ -213,6 +221,7 @@ impl InitialWorld {
         }
         let book = &mut self.org_registry.allocation;
         match change {
+            AllocationChange::KitExecution { .. } => unreachable!(),
             AllocationChange::Kit(_, hold, _, automatic) => {
                 book.record_custody(hold, self.clock.current_day(), automatic);
             }
@@ -268,6 +277,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn advance_allocations(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         self.resume_equipment_shipments()?;
+        self.observe_kit_interruptions();
         self.review_mutual_dues(day)?;
         let subscribers = self.association_subscribers(day);
         let due: Vec<_> = self.ledger.organization_fund_ids().filter(|id| {
@@ -443,6 +453,7 @@ impl InitialWorld {
         self.validate_closed_works()?;
         self.validate_equipment_supplements()?;
         self.validate_kit_custody()?;
+        self.validate_interruptions()?;
         for node in self.macro_economy.local.values() {
             for works in node.town_works.values() {
                 for payer in works.sponsor.iter().flatten() {

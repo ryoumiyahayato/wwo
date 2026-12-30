@@ -62,7 +62,11 @@ pub(in crate::formal_bootstrap) struct Order {
 
 impl Order {
     pub(in crate::formal_bootstrap) fn matches_bill(&self, active: &ProductionMethod, target: &ProductionMethod) -> bool {
-        self.ready && self.quantities == bill(active, target, self.key.ends_with("|works"))
+        self.ready && self.complete_manifest(active,target)
+    }
+
+    fn complete_manifest(&self, active:&ProductionMethod, target:&ProductionMethod) -> bool {
+        self.quantities == bill(active, target, self.key.ends_with("|works"))
     }
 }
 
@@ -844,6 +848,10 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn kit_matches_site(&self, site: &str, order: &Order) -> bool {
+        order.ready && self.kit_manifest_matches_site(site,order)
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_manifest_matches_site(&self, site:&str, order:&Order) -> bool {
         let Some((_, firm, _, _)) = parse_key(&order.key) else { return false };
         let Some(line) = self.enterprises.lines.get(firm) else { return false };
         let plant = &line.plant;
@@ -854,12 +862,16 @@ impl InitialWorld {
         let options = catalog().site_options(&plant.recipe, order.lines, plant.batch_scale());
         let (Ok(active), Ok(target)) = (options.method(line.state.current_id()), options.method(&order.target))
             else { return false };
-        order.matches_bill(active, target)
+        order.complete_manifest(active, target)
     }
 
     pub(in crate::formal_bootstrap) fn kit_site(&self, hold: &str) -> Option<String> {
         let (_, firm, _, _) = parse_key(hold)?;
         Some(self.funded_site_base(firm)?.organization())
+    }
+
+    pub(in crate::formal_bootstrap) fn kit_purchase_day(&self, hold: &str) -> Option<i64> {
+        Some(parse_key(hold)?.0 / MINUTES_PER_DAY)
     }
 
     pub(in crate::formal_bootstrap) fn kit_custody_dates(&self, hold: &str) -> Option<(i64, Option<i64>)> {

@@ -67,6 +67,13 @@ impl InitialWorld {
         Ok((decide, basis))
     }
 
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn file_kit_motion(&mut self,id:&OrgId,change:AllocationChange) -> io::Result<u64> {
+        assert!(matches!(change,AllocationChange::KitExecution{..}));
+        let sponsor=self.meeting_body(id)?.ruling_faction();
+        self.file_motion(id,sponsor,Measure::Allocate(change))
+    }
+
     pub(super) fn file_motion(&mut self, id: &OrgId, slot: usize, measure: Measure) -> io::Result<u64> {
         let date = self.draft_date(id, slot, &measure)?;
         Ok(self.commit_motion(id, slot, measure, date))
