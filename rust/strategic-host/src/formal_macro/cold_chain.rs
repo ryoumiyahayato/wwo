@@ -2,7 +2,7 @@
 //! Gross waybills do not change when food spoils: receive only the edible remainder.
 use super::*;
 
-pub(super) const HOLD_TONNES:u32=130;
+pub(crate) const HOLD_TONNES:u32=130;
 pub(super) const BUNKER_MINUTES:i64=28*MINUTES_PER_DAY;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]

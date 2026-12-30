@@ -362,6 +362,11 @@ fn treasury_relief_lands_once_without_warehouse_capital() -> io::Result<()> {
     let due = w.macro_economy.local[&source].receipts_due;
     let capital = w.macro_economy.local[&target].producer_cash;
     let available = w.ledger.default_account(&owner).unwrap().available;
+    let destination = w.relief_endpoint(&target, Some(&owner))?;
+    let policy = w.trade_policy();
+    assert_eq!(w.relief_departure(&target, good, &destination, &policy), None);
+    assert_eq!(w.relief_departure(&source, good, &destination, &policy),
+        Some(w.relief_endpoint(&source, None)?.2));
     let quote = w.quote_relief_freight(&owner, &source, &target, good, 2000, available)?;
     assert_eq!(quote.total, quote.goods + quote.fare + quote.duty + quote.premium);
     assert_eq!(quote.goods, w.retail_quote_at(&w.macro_economy.local[&source].unit, &source, good, 2000)?.amount_centimes);
@@ -389,6 +394,7 @@ fn treasury_relief_lands_once_without_warehouse_capital() -> io::Result<()> {
     let mut blocked = resume(&bootstrap, &w);
     restrict(&mut blocked, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
     let policy = blocked.trade_policy();
+    assert_eq!(blocked.relief_departure(&source, good, &destination, &policy), None);
     let ticket = blocked.macro_economy.shipments()[0].carriage.as_ref().unwrap().reservation;
     let underway = blocked.transport.moving(ticket);
     let mut spent = 0;

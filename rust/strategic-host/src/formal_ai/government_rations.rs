@@ -12,6 +12,7 @@ struct RationObservation {
     outcomes: BTreeMap<&'static str, usize>,
     reviews: BTreeMap<String,(i64,i64,usize,&'static str)>,
     sites: BTreeMap<String,(i64,String,i64,usize,String)>,
+    quotes: BTreeMap<String,Vec<(usize,String,String,i64,String)>>,
     fiscal: BTreeMap<String,(i64,&'static str)>,
 }
 
@@ -59,8 +60,8 @@ impl InitialWorld {
             let stock=node.relief_food.values().sum::<f64>();
             let edible=crate::formal_livelihood::MEAL_GOODS.iter().filter_map(|g|node.relief_food.get(*g)).sum::<f64>();
             let need=node.goods.iter().filter(|(g,_)|self.macro_economy.is_staple(g)).map(|(_,r)|r.demanded).sum::<f64>();
-            println!("relief {center} station {control:?} fiscal/review(day,cap,sites,result) {review:?} site(day,good,kg,sources,quote) {:?} residents {:.0} demand/store/named-compatible t {need:.4}/{stock:.4}/{edible:.4} eligible {eligible} pending {:?}",
-                o.sites.get(center),node.residents_served,self.pending_public_meal(person));
+            println!("relief {center} station {control:?} fiscal/review(day,cap,sites,result) {review:?} site(day,good,kg,sources,quote) {:?} residents {:.0} demand/store/named-compatible t {need:.4}/{stock:.4}/{edible:.4} eligible {eligible} pending {:?} offers(station,source,good,kg,result) {:?}",
+                o.sites.get(center),node.residents_served,self.pending_public_meal(person),o.quotes.get(center));
         });
     }
 
@@ -105,6 +106,30 @@ struct RouteBid {
     kg:i64,
     cost:i64,
     reductions_left:usize,
+}
+
+// Preserve the menu's order within each pass. A second shelf or good at the
+// same station can still win when fewer than four departures are available.
+fn varied_departures<T>(rows: impl Iterator<Item=(usize,T)>) -> Vec<(usize,T)> {
+    let mut choices=Vec::with_capacity(4);
+    let mut reserve=Vec::new();
+    for (station,row) in rows {
+        if choices.iter().any(|(s,_)|*s==station) {
+            if reserve.len()<3 {reserve.push((station,row));}
+        } else {
+            choices.push((station,row));
+            if choices.len()==4 {break;}
+        }
+    }
+    choices.extend(reserve.into_iter().take(4-choices.len()));
+    choices
+}
+
+#[test]
+fn ration_departures_use_distinct_stations_before_shared_shelves() {
+    let shelves=[(2,"wheat"),(2,"rice"),(2,"other warehouse"),(3,"maize"),(4,"rye"),(5,"flour")];
+    assert_eq!(varied_departures(shelves.into_iter()),[shelves[0],shelves[3],shelves[4],shelves[5]]);
+    assert_eq!(varied_departures(shelves[..4].iter().copied()),[shelves[0],shelves[3],shelves[1],shelves[2]]);
 }
 
 pub(super) struct RationBatch {
@@ -300,7 +325,7 @@ impl InitialWorld {
         let mut cost=0_i64;
         lots.retain_mut(|l| {
             #[cfg(test)]
-            observe(|o| {o.sites.insert(l.center.clone(),(day,l.good.clone(),l.kg,0,
+            observe(|o| {o.quotes.remove(&l.center);o.sites.insert(l.center.clone(),(day,l.good.clone(),l.kg,0,
                 if l.ticks>0 {"local".into()} else {"queued".into()}));});
             gap=gap.saturating_add(l.kg);
             if departures==slots {return false;}
@@ -325,6 +350,14 @@ impl InitialWorld {
         #[cfg(test)]
         observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {r.4="no coordinates".into();}});
         let p=self.ration_position(&lot.center)?;
+        let destination=match self.relief_endpoint(&lot.center,Some(owner)) {
+            Ok(endpoint)=>endpoint,
+            Err(_err)=>{
+                #[cfg(test)]
+                observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {r.4=_err.to_string();}});
+                return None;
+            }
+        };
         let (x,y)=cell(p);
         let index=self.org_registry.allocation.ration_sources.as_ref()?;
         let round=(index.day/REVIEW_DAYS) as usize;
@@ -344,12 +377,14 @@ impl InitialWorld {
                     let Some(sites)=index.bins.get(&key) else {continue};
                     for source in sites.iter().cycle().skip(round*4%sites.len()).take(4.min(sites.len())) {
                         if source==&lot.center {continue;}
+                        let Some(position)=self.ration_position(source) else {continue};
+                        let mut distance=None;
                         for (good,limit,rows) in &mut menu {
                             let kg=self.relief_available_milli(source,good).min(*limit);
                             if kg<=0 {continue;}
-                            let distance=crate::transport::map_data::distance_km(p,self.ration_position(source)?);
+                            let km=*distance.get_or_insert_with(||crate::transport::map_data::distance_km(p,position) as u64);
                             let row=&self.macro_economy.local[source].goods[good.as_str()];
-                            rows.push((distance as u64,row.ask_ticks_at(row.price_centimes),source.clone(),kg));
+                            rows.push((km,row.ask_ticks_at(row.price_centimes),source.clone(),kg));
                         }
                     }
                 }
@@ -358,38 +393,59 @@ impl InitialWorld {
         }
         for (good,limit,rows) in &mut menu {
             rows.sort_unstable();
-            rows.truncate(3);
+            // Bound the screen to eight local shelves and the existing eight
+            // exporters per good. No new geographic search or freight quote.
+            rows.truncate(8);
+            let nearby=rows.len();
             let exporters=&index.exporters[good.as_str()];
             for (ticks,source) in exporters.iter().cycle().skip(round%exporters.len()).take(exporters.len()) {
-                if rows.len()==4 {break;}
                 if source==&lot.center || rows.iter().any(|r|r.2==*source) {continue;}
                 let kg=self.relief_available_milli(source,good).min(*limit);
                 if kg>0 {rows.push((u64::MAX,*ticks,source.clone(),kg));}
             }
+            // Preserve the previous fourth chance for a low-priced exporter.
+            if nearby>3 && rows.len()>nearby {rows[3..=nearby].rotate_right(1);}
         }
-        let mut candidates=Vec::new();
-        'offers: for i in 0..4 {
-            for (good,_,rows) in &menu {
-                if let Some((_,ticks,source,kg))=rows.get(i) {
-                    candidates.push((*good,*ticks,source,*kg));
-                    if candidates.len()==4 {break 'offers;}
-                }
-            }
+        if menu.is_empty() {
+            #[cfg(test)]
+            observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {r.4="no source".into();}});
+            return None;
         }
+        let policy=self.trade_policy();
+        let rows=(0..16).flat_map(|i|menu.iter().filter_map(move |(good,_,rows)| {
+            let (_,ticks,source,stock)=rows.get(i)?;
+            let kg=affordable_lot(cap,*ticks,*stock);
+            (kg>0).then_some((*good,source,kg))
+        }));
+        let candidates=varied_departures(rows.filter_map(|(good,source,kg)| {
+            let station=self.relief_departure(source,good,&destination,&policy)?;
+            Some((station,(good,source,kg)))
+        }));
         let mut best:Option<(f64,RouteBid)>=None;
         #[cfg(test)]
         observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {
             r.3=candidates.len();
-            r.4=if candidates.is_empty() {"no source".into()} else {"minimum".into()};
+            r.4=if candidates.is_empty() {"no eligible departure".into()} else {"no quote".into()};
         }});
-        for (good,ticks,source,stock) in candidates {
-            let mut kg=affordable_lot(cap,ticks,stock);
+        let mut routes=crate::transport::operations::BunkerRoutes::default();
+        for (_station,(good,source,mut kg)) in candidates {
+            let Some((mass,_,_))=self.macro_economy.center_terms(good) else {continue};
+            let mut disconnected=None;
             for attempt in 0..4 {
                 if kg==0 {break;}
-                let quote=self.quote_relief_freight(owner,source,&lot.center,good,kg,cap);
+                let Ok(slots)=mass.slots_milli(kg) else {break};
+                if disconnected==Some(slots) {kg/=2;continue;}
+                let quote=self.preview_relief_freight(owner,source,&lot.center,good,kg,cap,&policy,&mut routes);
                 #[cfg(test)]
-                if let Err(err)=&quote {
-                    observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {r.4=err.to_string();}});
+                observe(|o| {
+                    let result=match &quote {
+                        Ok(q)=>format!("cost {} ETA {}",q.total,q.arrival_minute),
+                        Err(err)=>err.to_string(),
+                    };
+                    o.quotes.entry(lot.center.clone()).or_default().push((_station,source.clone(),good.clone(),kg,result));
+                });
+                if quote.as_ref().is_err_and(|err|err.kind()==io::ErrorKind::NotConnected) {
+                    disconnected=Some(slots);
                 }
                 if let Ok(q)=quote {
                     let delay=(q.arrival_minute-self.clock.snapshot().total_minutes).max(0) as f64;

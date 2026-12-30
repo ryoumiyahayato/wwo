@@ -27,6 +27,25 @@ pub(in crate::formal_bootstrap) struct ReliefQuote {
     pub expected_units: f64,
 }
 
+// Match voyage_cooling's capacity and goods. Bread's eight-hour life
+// cannot be extended even when a charged travelling hold is available.
+fn relief_modes(good: &str, slots: u32, allowed: ModeSet, charged: impl FnOnce() -> bool) -> ModeSet {
+    if fresh_terms(good).is_none() { return allowed; }
+    if slots <= crate::formal_macro::cold_chain::HOLD_TONNES
+        && crate::formal_macro::cold_chain::limits(good).is_some_and(|(warm, cold)| cold > warm)
+        && charged() { allowed } else { allowed.intersection(FRESH_MODES) }
+}
+
+#[test]
+fn relief_sea_access_requires_a_usable_cold_hold_for_fresh_goods() {
+    let capacity = crate::formal_macro::cold_chain::HOLD_TONNES;
+    assert_eq!(relief_modes("bread", 1, ModeSet::ALL, || true), FRESH_MODES);
+    assert_eq!(relief_modes("milk", capacity, ModeSet::ALL, || false), FRESH_MODES);
+    assert_eq!(relief_modes("milk", capacity, ModeSet::ALL, || true), ModeSet::ALL);
+    assert_eq!(relief_modes("milk", capacity + 1, ModeSet::ALL, || true), FRESH_MODES);
+    assert_eq!(relief_modes("wheat", 1, FRESH_MODES, || false), FRESH_MODES);
+}
+
 impl InitialWorld {
     pub(super) fn retry_trade_orders(&mut self, now: i64, policy: &TradePolicy) -> io::Result<()> {
         let mut reserves = BTreeMap::new();
@@ -61,7 +80,7 @@ impl InitialWorld {
             })
     }
 
-    fn relief_endpoint(&self, center: &str, owner: Option<&str>) -> io::Result<(String, String, usize)> {
+    pub(in crate::formal_bootstrap) fn relief_endpoint(&self, center: &str, owner: Option<&str>) -> io::Result<(String, String, usize)> {
         let unit = &self.macro_economy.local.get(center).ok_or_else(|| invalid("救济市场不存在"))?.unit;
         let place = center.strip_prefix("market:center:").or_else(|| self.transport.network().area_node(unit))
             .ok_or_else(|| invalid("救济市场没有货运站"))?;
@@ -111,17 +130,44 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn quote_relief_freight(&mut self, owner: &str, source: &str,
         destination: &str, good: &str, milli: i64, cap: i64) -> io::Result<ReliefQuote> {
-        self.price_relief(owner, source, destination, good, milli, cap).map(|(q, _)| q)
+        let policy = self.trade_policy();
+        self.preview_relief_freight(owner, source, destination, good, milli, cap, &policy, &mut BunkerRoutes::default())
+    }
+
+    // Only a reachability screen. The reverse table is shared with ordinary
+    // trade and cannot certify a berth, an available hold, a fare or a bunker.
+    pub(in crate::formal_bootstrap) fn relief_departure(&self, source: &str, good: &str,
+        destination: &(String, String, usize), policy: &TradePolicy) -> Option<usize> {
+        let (origin, from, start) = self.relief_endpoint(source, None).ok()?;
+        let (receiver, to, end) = destination;
+        if start == *end { return None; }
+        let allowed = policy.modes_for_good(&origin, receiver, Some(&[from, to.clone()]), good)?;
+        // A smaller retry can fit a single slot even when the full order cannot.
+        let modes = relief_modes(good, 1, allowed, ||
+            self.macro_economy.cold_hold_available(source, self.clock.snapshot().total_minutes));
+        let rates = if self.transport.network().has_naval_restrictions() {
+            self.transport.freight_rates_from(start, *end, modes, false)
+        } else { self.transport.freight_rates(*end, modes, false) };
+        rates[start].as_ref().map(|_| start)
+    }
+
+    // Shared policy and coal availability are scoped to a read-only auction.
+    // Signing always rebuilds both against the current world.
+    pub(in crate::formal_bootstrap) fn preview_relief_freight(&mut self, owner: &str, source: &str,
+        destination: &str, good: &str, milli: i64, cap: i64, policy: &TradePolicy,
+        routes: &mut BunkerRoutes) -> io::Result<ReliefQuote> {
+        self.price_relief(owner, source, destination, good, milli, cap, policy, routes).map(|(q, _)| q)
     }
 
     fn price_relief(&mut self, owner: &str, source: &str, destination: &str, good: &str,
-        milli: i64, cap: i64) -> io::Result<(ReliefQuote, Plan)> {
+        milli: i64, cap: i64, policy: &TradePolicy, routes: &mut BunkerRoutes) -> io::Result<(ReliefQuote, Plan)> {
         if source == destination || !self.macro_economy.is_staple(good) || !self.relief_authority(owner)
             || !(1..=MAX_AMOUNT).contains(&cap) || !(1..=MAX_AMOUNT).contains(&milli) {
             return Err(invalid("救济采购权限、品种、数量或限额无效"));
         }
         let (origin, from, start) = self.relief_endpoint(source, None)?;
         let (receiver, to, end) = self.relief_endpoint(destination, Some(owner))?;
+        if start == end { return Err(invalid("救济货物起讫为同一货站")); }
         let places = [from, to];
         let quote = self.retail_quote_at(&origin, source, good, milli)?;
         let goods = quote.amount_centimes;
@@ -140,17 +186,16 @@ impl InitialWorld {
         let pending = self.relief_pending_units(destination, good);
         if pending + quantity > target { return Err(invalid("在途或中断救济货批已占用本地需求")); }
         if stored + pending + quantity > MAX_AMOUNT as f64 / 1000. { return Err(invalid("救济仓容量不足")); }
-        let policy = self.trade_policy();
-        let mut modes = policy.modes_for_good(&origin, &receiver, Some(&places), good)
+        let allowed = policy.modes_for_good(&origin, &receiver, Some(&places), good)
             .ok_or_else(|| invalid("贸易限制禁止救济采购"))?;
         let minute = self.clock.snapshot().total_minutes;
-        if fresh_terms(good).is_some() && !self.macro_economy.cold_hold_available(source, minute) {
-            modes = modes.intersection(FRESH_MODES);
-        }
         let slots = mass.slots_milli(milli)?;
-        let route = self.transport.one_off_station_route(start, end, modes, slots).ok_or_else(|| invalid("没有救济运输线路"))?;
-        let route = self.transport.bunker_route(route, modes, slots, &mut BunkerRoutes::default(),
-            |port, kg| self.can_supply_bulk_quay(port, kg)).ok_or_else(|| invalid("救济航线没有可用装料码头"))?;
+        let modes = relief_modes(good, slots, allowed, || self.macro_economy.cold_hold_available(source, minute));
+        let route = self.transport.one_off_station_route(start, end, modes, slots)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotConnected, "没有救济运输线路"))?;
+        let route = self.transport.bunker_route(route, modes, slots, routes,
+            |port, kg| self.can_supply_bulk_quay(port, kg))
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotConnected, "救济航线没有可用装料码头"))?;
         let ready = minute + self.rail_interchange_wait(&route.route);
         let plan = self.transport.quote_bulk(&route, slots, ready, i64::MAX)?;
         let plan = self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::Trade, i64::MAX)?;
@@ -181,7 +226,9 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn dispatch_relief_freight(&mut self, q: ReliefQuote) -> io::Result<String> {
-        let (fresh, plan) = self.price_relief(&q.owner, &q.centers[0], &q.centers[1], &q.good, q.milli, q.cap)?;
+        let policy = self.trade_policy();
+        let (fresh, plan) = self.price_relief(&q.owner, &q.centers[0], &q.centers[1], &q.good, q.milli, q.cap,
+            &policy, &mut BunkerRoutes::default())?;
         if q != fresh { return Err(invalid("救济报价已过期或条件发生变化")); }
         let cargo = Cargo { origin: &q.units[0], receiver: &q.units[1], commodity: &q.good,
             units: q.milli as f64 / 1000., centers: Some(q.places), stock_markets: Some(q.centers) };
