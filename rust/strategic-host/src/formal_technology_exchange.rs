@@ -152,7 +152,7 @@ impl InitialWorld {
                 c.arrival_minute<=minute-MINUTES_PER_DAY || c.arrival_minute>minute ||
                 s.value_centimes<=0 || s.received_units()<1.0 || c.import_duties.is_none() {continue;}
             let (payer,seller,contract)=match &c.settlement {
-                SettlementMode::DirectAllocation=>continue,
+                SettlementMode::DirectAllocation | SettlementMode::Relief(_)=>continue,
                 SettlementMode::OpenMarket=>{
                     let Some(a)=self.macro_economy.markets().get(&s.origin) else {continue};
                     let Some(b)=self.macro_economy.markets().get(&s.destination) else {continue};

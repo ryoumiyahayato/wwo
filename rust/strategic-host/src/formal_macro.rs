@@ -22,6 +22,8 @@ pub(crate) mod ag_modernization;
 pub use civic_upkeep::CivicUpkeep;
 mod detention;
 pub use settlement::{Agreement, SettlementMode};
+mod relief;
+pub use relief::ReliefContract;
 #[path = "formal_enterprise/credit_market.rs"]
 mod credit_market;
 #[path = "formal_finance/personal_spot.rs"]
@@ -1224,6 +1226,7 @@ impl MacroEconomy {
         // receipts. Include them in this day's supply without posting stock,
         // money or duties again. Midnight arrivals append below.
         for row in &self.last_arrivals {
+            if matches!(row.settlement(), SettlementMode::Relief(_)) { continue; }
             let center = self.receiving_market(row);
             self.local.get_mut(&center).unwrap().goods.get_mut(&row.commodity).unwrap().imports += row.received_units();
             self.markets.get_mut(&row.destination).unwrap().commodities.get_mut(&row.commodity).unwrap().imports += row.received_units();
@@ -1408,7 +1411,7 @@ impl MacroEconomy {
                 return Err(invalid("insufficient or unrepresentable transfer stock"));
             }
         }
-        let premium = if settlement.public() && origin != receiver && import_duties.is_some() {
+        let premium = if settlement.insured() && origin != receiver && import_duties.is_some() {
             marine_premium(transport.marine_cover_bp(plan.route()), value)
         } else { 0 };
         let cooled=self.voyage_cooling(&source,commodity,&plan,now)>0;
@@ -1486,7 +1489,13 @@ impl MacroEconomy {
                 l1_split_ledger::transit(self, &shipment, "explicit_org_arrival", net);
             }
         }
-        self.receive_stock(&key, &shipment.commodity, &shipment.destination, net);
+        if matches!(shipment.settlement(), SettlementMode::Relief(_)) {
+            if net > 0. {
+                *self.local.get_mut(&key).unwrap().relief_food.entry(shipment.commodity.clone()).or_default() += net;
+            }
+        } else {
+            self.receive_stock(&key, &shipment.commodity, &shipment.destination, net);
+        }
         self.last_arrivals.push(shipment);
         self.stock_revision += 1;
     }
@@ -1560,8 +1569,12 @@ impl MacroEconomy {
             if ledger.before_window(c.arrival_minute) { continue; }
             if ledger.has_settled_import_duty(&row.id) != !dues.is_empty()
                 || dues.iter().enumerate().any(|(index, (government, amount))|
-                    !ledger.has_payment(&format!("arrival-duty:{}:{index}", row.id),
-                        &payer, &format!("account:treasury:{government}"), *amount, "import_duty", &row.destination)) {
+                    {
+                        let id = format!("arrival-duty:{}:{index}", row.id);
+                        let treasury = format!("account:treasury:{government}");
+                        if payer.as_ref() == treasury { ledger.payment(&id).is_some() }
+                        else { !ledger.has_payment(&id, &payer, &treasury, *amount, "import_duty", &row.destination) }
+                    }) {
                 return Err(invalid("missing receipt on completed import"));
             }
         }
@@ -1599,6 +1612,7 @@ impl MacroEconomy {
             }
         }
         if !open.is_empty() { return Err(invalid("orphan macro customs reserve")); }
+        self.check_relief_tickets(ledger)?;
         for shipment in self.shipments.values().chain(&self.last_arrivals).chain(&self.settled_cargo) {
             let Some(c) = &shipment.carriage else { continue };
             if !shipment.check_payments(c, ledger, &self.markets[&shipment.origin].id, &self.markets[&shipment.destination].id)
@@ -1626,6 +1640,8 @@ impl MacroEconomy {
                     |pair| transport.freight_terminal(&pair[usize::from(!c.returning)])) != Some(plan.route().to.as_str())
                 || plan.load_units() != c.mass_slots.unwrap_or_else(|| shipment.units.ceil() as u32) || c.fare_centimes != c.settlement.fare(plan)
                 || plan.arrival_minute() != c.arrival_minute || c.held != transport.held(c.reservation).is_some()
+                || refund == 0 && matches!(c.settlement, SettlementMode::Relief(_))
+                    && ledger.payment(&format!("held-refund:{}", c.reservation)).is_some()
                 || refund > 0 && buyer.is_some_and(|account| !ledger.has_payment(&format!("held-refund:{}", c.reservation), TRANSPORT_ACCOUNT, &account, refund, "cargo_refund", &shipment.id))
             { return Err(invalid("macro shipment conflicts with reservation or payment")); }
         }
@@ -1667,13 +1683,13 @@ impl MacroEconomy {
         for position in self.changed_shipments(transport) {
             let row = &self.shipments[&position];
             let c = row.carriage.as_ref().unwrap();
-            if c.held && row.settlement().public() {
+            if c.held && row.settlement().insured() {
                 if let Some((edge, slots)) = transport.merchant_casualty_debit(c.reservation) {
                     // Only the physical write-off is covered. Detention alone is not a loss.
                     let row = row.clone();
                     let destination = &self.markets[&row.destination].id;
                     if let Some(premium) = c.marine_premium_centimes {
-                        ledger.settle_marine_loss(&row.id, &Ledger::market_account_id(destination), premium,
+                        ledger.settle_marine_loss(&row.id, &c.settlement.payer(destination).unwrap(), premium,
                             row.value_centimes, now)?;
                     }
                     c.cancel_duty_hold(&row.id, destination, ledger)?;
@@ -1707,8 +1723,15 @@ impl MacroEconomy {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(crate) fn retry_held(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64,
         policy: &crate::formal_bootstrap::bulk_trade::TradePolicy) -> io::Result<()> {
+        self.retry_authorized(transport, ledger, now, policy, &BTreeMap::new(), |_, _| false)
+    }
+
+    pub(crate) fn retry_authorized(&mut self, transport: &mut Operations, ledger: &mut Ledger, now: i64,
+        policy: &crate::formal_bootstrap::bulk_trade::TradePolicy,
+        relief: &BTreeMap<u64, (bool, bool, i64)>, route_open: impl Fn(&Operations, &Plan) -> bool) -> io::Result<()> {
         let mut expired = Vec::new();
         let held: Vec<_> = self.shipments.iter().filter_map(|(&position,row)|
             row.carriage.as_ref().is_some_and(|c| c.held).then_some(position)).collect();
@@ -1728,17 +1751,35 @@ impl MacroEconomy {
             let slots = FreightMass(item.unit_mass_kg).slots(row.units)?;
             let row = &self.shipments[&position];
             let c = row.carriage.as_ref().expect("held carriage");
+            if matches!(c.settlement, SettlementMode::Relief(_)) && row.net_at(now) == 0. {
+                c.cancel_duty_hold(&row.id, &self.markets[&row.destination].id, ledger)?;
+                let row = row.clone();
+                self.write_off(&row, 0, true);
+                self.close_detention(position, transport);
+                continue;
+            }
             let market = &self.markets[&row.destination];
             let receipts_due = Self::producer_receipts_due(&self.producer_receipts, &row.destination);
             let mut quote = |target: &str, returning: bool| {
                 let modes = if returning { policy.modes_for_good(&from, target, None, &row.commodity) }
                     else { policy.modes_for_good(&row.origin, &row.destination, c.centers.as_ref(), &row.commodity) }?;
-                let modes = if !c.refrigerated_hold && c.settlement.public() && fresh_terms(&row.commodity).is_some() {
+                let modes = if !c.refrigerated_hold && c.settlement.insured() && fresh_terms(&row.commodity).is_some() {
                     modes.intersection(FRESH_MODES)
                 } else { modes };
                 let plan = transport.quote_held_trade(c.reservation, &from, target, modes, slots, now).ok()?;
                 let plan = self.quote_pooled_sea(transport, plan, Traffic::Trade, i64::MAX).ok()?;
                 if plan.pooled_steam() && matches!(c.settlement, SettlementMode::DirectAllocation) { return None; }
+                if let SettlementMode::Relief(t) = &c.settlement {
+                    let &(onward, home_open, protected) = relief.get(&c.reservation)?;
+                    let fare = plan.fare_centimes();
+                    let target_place = &c.centers.as_ref()?[usize::from(!returning)];
+                    policy.modes_for_good(&from, target_place, None, &row.commodity)?;
+                    if !home_open && returning || !onward && !returning || fare <= 0
+                        || !plan.canal_dues_allowed(ledger, true) || !route_open(transport, &plan)
+                        || row.net_at(plan.arrival_minute()) <= 0.
+                        || ledger.default_account(&t.owner)?.available.saturating_sub(protected) < fare
+                        || t.committed(row, ledger)?.checked_add(fare)? > t.cap { return None; }
+                }
                 c.settlement.can_rebook(market, ledger, c.settlement.fare(&plan), receipts_due)
                     .then_some((plan, returning))
             };
@@ -1751,11 +1792,15 @@ impl MacroEconomy {
                 // New charters stranded away from home retain title and custody
                 // until an onward or return voyage is physically possible.
                 let pooled = transport.plan(c.reservation).is_some_and(Plan::pooled_steam);
-                if timeout && (at_home || !pooled) { expired.push((position, at_home, from)); }
+                let release = if matches!(c.settlement, SettlementMode::Relief(_)) {
+                    at_home && relief.get(&c.reservation).is_some_and(|r| r.1)
+                } else { at_home || !pooled };
+                if timeout && release { expired.push((position, at_home, from)); }
                 continue;
             };
             let plan = match &transport.plan(c.reservation).unwrap().route().carrier_account_id {
-                Some(account) if !plan.pooled_steam() => plan.with_carrier_account(account),
+                Some(account) if !plan.pooled_steam() && !matches!(c.settlement, SettlementMode::Relief(_)) =>
+                    plan.with_carrier_account(account),
                 _ => plan,
             };
             let fare = c.settlement.fare(&plan);
@@ -1766,6 +1811,7 @@ impl MacroEconomy {
             let c = row.carriage.as_mut().expect("held carriage");
             let market = self.markets.get_mut(&row.destination).expect("receiving market");
             c.settlement.pay_rebooking(market, ledger, fare, receipts_due, now, booking.id(), &row.id)?;
+            if let SettlementMode::Relief(t) = &mut c.settlement { t.previous.push(c.reservation); }
             if returning {
                 c.cancel_duty_hold(&row.id, &market.id, ledger)?;
                 c.import_duties = None;

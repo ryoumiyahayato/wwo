@@ -14,6 +14,8 @@ use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, BinaryHeap}, io, sync::
 mod equipment;
 pub(super) use equipment::EquipmentFreightQuote;
 mod transfer;
+mod relief;
+pub(super) use relief::ReliefQuote;
 #[cfg(test)]
 mod startup_494;
 
@@ -170,7 +172,7 @@ impl InitialWorld {
         let now = self.clock.snapshot().total_minutes;
         let policy = self.trade_policy();
         self.hold_restricted_trade(&policy)?;
-        self.macro_economy.retry_held(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, now, &policy)?;
+        self.retry_trade_orders(now, &policy)?;
         self.transport.review_fleet(now, &mut self.macro_economy, self.finance.trade_ledger(&mut self.ledger)?)?;
         self.macro_economy.publish_service_requests(&self.ledger);
         self.refresh_administrative_markets();
@@ -705,6 +707,7 @@ impl InitialWorld {
     fn inbound_by(&self, cutoff: i64) -> InboundBook {
         let mut orders = InboundBook::default();
         for row in self.macro_economy.fulfillable_shipments() {
+            if matches!(row.settlement(), SettlementMode::Relief(_)) { continue; }
             let eta = row.carriage.as_ref().map_or_else(|| row.arrival_hour.saturating_mul(60), |c| c.arrival_minute);
             let key = (self.macro_economy.receiving_market(row), row.commodity.clone());
             let expected = row.received_units();

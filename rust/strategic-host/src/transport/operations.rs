@@ -1143,6 +1143,21 @@ impl Operations {
         Some(Arc::new(BulkRoute { route: Arc::new(route), lines, departures, ceiling }))
     }
 
+    /// One-off exact loads may reuse a wholesale tree but must not leave a
+    /// permanent origin × quantity cache behind after an inquiry.
+    pub(crate) fn one_off_station_route(&mut self, start: usize, end: usize, modes: ModeSet, load: u32)
+        -> Option<Arc<BulkRoute>> {
+        let path = self.station_route(start, end, modes, 1)?;
+        if path.ceiling >= load { return Some(path); }
+        let key = (start, end, modes.0, load);
+        if let Some(route) = self.bulk_routes.get(&key) { return route.clone(); }
+        let existing = self.bulk_trees.contains_key(&(start, load));
+        let result = self.station_route(start, end, modes, load);
+        self.bulk_routes.remove(&key);
+        if !existing { self.bulk_trees.remove(&(start, load)); }
+        result
+    }
+
     pub(crate) fn station_route(&mut self, start: usize, end: usize, modes: ModeSet, load: u32) -> Option<Arc<BulkRoute>> {
         let key = (start, end, modes.0, load);
         if let Some(route) = self.bulk_routes.get(&key) { return route.clone(); }

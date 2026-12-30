@@ -1923,6 +1923,7 @@ impl MarketPage {
             } else {
                 format!("{} {}", if arrived {"已交付"} else {"旧约到达"}, minute_text(shipment.arrival_hour * 60))
             };
+            let relief = if bilingual { world.relief_settlement(shipment) } else { None };
             let info=economy.commodity_info(&shipment.commodity);
             let money=wwo_map_lab::display_currency::currency(&shipment.origin);
             let display=|en:bool| {
@@ -1932,6 +1933,29 @@ impl MarketPage {
                 if let Some(c) = &shipment.carriage {
                     if let Some(slots) = c.mass_slots { details.push_str(&format!(" · {slots} 货位")); }
                     details.push_str(&format!(" · 本次预约运费 {}", money.localized(c.fare_centimes,en)));
+                    if let Some(bill) = &relief {
+                        let amount = |v| money.localized(v, en);
+                        let disposition = if c.returning {
+                            if en { "Relief return".to_owned() } else { "公粮退运".to_owned() }
+                        } else if c.held {
+                            if en { "Relief on hold".to_owned() } else { "公粮待续".to_owned() }
+                        } else {
+                            let label = match (arrived, en) {
+                                (true, false) => "公粮实收", (false, false) => "公粮预计",
+                                (true, true) => "Relief received", (false, true) => "Relief ETA qty",
+                            };
+                            format!("{label} {:.3}", bill.net_units)
+                        };
+                        let tax = match (c.returning, en) {
+                            (true, false) => "退运解冻", (true, true) => "Return release",
+                            (false, false) => "自有税解冻", (false, true) => "Own duty released",
+                        };
+                        let [cover, duty, held, net] = if en { ["Cover", "Duty", "Held", "Net paid"] }
+                            else { ["保费", "应计税", "冻结", "国库净付"] };
+                        details.push_str(&format!("\n{disposition} · {cover} {} · {net} {}\n{duty} {} · {held} {} · {tax} {}",
+                            amount(bill.premium), amount(bill.net_paid), amount(bill.assessed),
+                            amount(bill.frozen), amount(bill.released)));
+                    }
                 }
                 // Contracting centers remain the same even when a carrier reroutes or returns.
                 let country=|id:&str|if en {

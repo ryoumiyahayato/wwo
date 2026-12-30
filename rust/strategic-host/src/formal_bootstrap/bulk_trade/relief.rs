@@ -1,0 +1,194 @@
+use super::*;
+use crate::{formal_bootstrap::market_party::OrgId, formal_ledger::Ledger, formal_macro::ReliefContract,
+    formal_save::invalid, org_core::Kind, transport::operations::Traffic};
+
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::formal_bootstrap) struct ReliefQuote {
+    owner: String,
+    places: [String; 2],
+    centers: [String; 2],
+    units: [String; 2],
+    good: String,
+    milli: i64,
+    ticks: i64,
+    cap: i64,
+    minute: i64,
+    sequence: u64,
+    carrier: Option<String>,
+    legs: Vec<String>,
+    duties: Vec<(String, i64)>,
+    pub goods: i64,
+    pub fare: i64,
+    pub duty: i64,
+    pub own_duty: i64,
+    pub premium: i64,
+    pub total: i64,
+    pub arrival_minute: i64,
+    pub expected_units: f64,
+}
+
+impl InitialWorld {
+    pub(super) fn retry_trade_orders(&mut self, now: i64, policy: &TradePolicy) -> io::Result<()> {
+        let mut reserves = BTreeMap::new();
+        let mut relief = BTreeMap::new();
+        for row in self.macro_economy.shipment_rows() {
+            let SettlementMode::Relief(t) = row.settlement() else { continue };
+            let Some(c) = row.carriage.as_ref().filter(|c| c.held) else { continue };
+            if !self.relief_authority(&t.owner) { continue; }
+            let Some([source, destination]) = &c.stock_markets else { continue };
+            let protected = *reserves.entry(&t.owner).or_insert_with(||
+                self.ledger.default_account(&t.owner).unwrap().available - self.discretionary_cash(&t.owner));
+            relief.insert(c.reservation, (self.relief_endpoint(destination, Some(&t.owner)).is_ok(),
+                self.relief_endpoint(source, None).is_ok(), protected));
+        }
+        let (opening, administration) = (&self.administrative_opening, &self.administrative_state);
+        self.macro_economy.retry_authorized(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?,
+            now, policy, &relief, |transport, plan| plan.bunker_stops().all(|(port, call)|
+                crate::formal_bootstrap::freight::pooled_quay_open(transport, opening, administration, port, call)))
+    }
+
+    /// Pending shipments include detained and returning lots. Only a completed
+    /// delivery credits relief_food. The amount includes outstanding holds.
+    pub(in crate::formal_bootstrap) fn relief_freight<'a>(&'a self, owner: &'a str, center: &'a str)
+        -> impl Iterator<Item = (&'a crate::formal_macro::Shipment, bool, i64)> + 'a {
+        self.macro_economy.shipment_rows().map(|row| (row, false))
+            .chain(self.macro_economy.last_arrivals().iter().chain(self.macro_economy.settled_cargo())
+                .map(|row| (row, true))).filter_map(move |(row, arrived)| {
+                let SettlementMode::Relief(t) = row.settlement() else { return None };
+                if t.owner != owner || row.carriage.as_ref()?.stock_markets.as_ref()?[1] != center { return None; }
+                let released = if arrived { t.duties.iter().find(|(g, _)| g == owner).map_or(0, |p| p.1) } else { 0 };
+                Some((row, arrived, t.committed(row, &self.ledger)? - released))
+            })
+    }
+
+    fn relief_endpoint(&self, center: &str, owner: Option<&str>) -> io::Result<(String, String, usize)> {
+        let unit = &self.macro_economy.local.get(center).ok_or_else(|| invalid("救济市场不存在"))?.unit;
+        let place = center.strip_prefix("market:center:").or_else(|| self.transport.network().area_node(unit))
+            .ok_or_else(|| invalid("救济市场没有货运站"))?;
+        let station = self.transport.freight_station(place).filter(|_| self.transport.freight_unit(place) == Some(unit))
+            .ok_or_else(|| invalid("救济市场与货站不符"))?;
+        let district = self.administrative_opening.station_district(self.transport.network(), place);
+        if let Some(id) = district {
+            let state = self.administration().get(id).ok_or_else(|| invalid("救济站点属地不明"))?;
+            if state.contested || owner.is_some_and(|o| state.controlling_government_org_id.as_deref() != Some(o)) {
+                return Err(invalid("救济站点处于争夺中或不受该政府控制"));
+            }
+        } else if let Some(o) = owner {
+            let book = self.administrative_market_book().ok_or_else(|| invalid("救济仓属地不明"))?;
+            let mut districts = book.districts.iter().filter(|(_, (key, _))| key == center).peekable();
+            if districts.peek().is_none() || !districts.all(|(&id,_)| self.administration().get(id)
+                .is_some_and(|s| !s.contested && s.controlling_government_org_id.as_deref() == Some(o))) {
+                return Err(invalid("救济仓无明确实控政府"));
+            }
+        }
+        Ok((unit.clone(), place.into(), station))
+    }
+
+    fn relief_authority(&self, owner: &str) -> bool {
+        self.organization_operating(owner) && OrgId::new(owner).ok()
+            .and_then(|id| self.org_registry.live(&id).ok()).is_some_and(|o| o.kind() == Kind::CentralGovernment)
+            && self.ledger.default_account(owner).is_some_and(|a| a.account_id == format!("account:treasury:{owner}"))
+    }
+
+    pub(in crate::formal_bootstrap) fn relief_available_milli(&self, source: &str, good: &str) -> i64 {
+        let Some(seller) = self.macro_economy.local.get(source) else { return 0 };
+        let Some(stock) = seller.goods.get(good) else { return 0 };
+        let Some((_, days, _)) = self.macro_economy.center_terms(good) else { return 0 };
+        if !self.macro_economy.is_staple(good) { return 0; }
+        let reserve = available_reserve(good, seller.funded_daily_orders(good), seller.public_flows(good).1, days)
+            .max(seller.reserve_shelf(good)).max(stock.demanded);
+        let surplus = (stock.inventory - reserve).max(0.);
+        let milli = ((surplus * 1000.).floor() as i64).min(MAX_AMOUNT);
+        if milli as f64 / 1000. > surplus { milli - 1 } else { milli }
+    }
+
+    pub(in crate::formal_bootstrap) fn relief_pending_units(&self, destination: &str, good: &str) -> f64 {
+        self.macro_economy.shipment_rows().filter(|s| s.commodity == good
+            && matches!(s.settlement(), SettlementMode::Relief(_))
+            && s.carriage.as_ref().is_some_and(|c| !c.returning
+                && c.stock_markets.as_ref().is_some_and(|p| p[1] == destination))).map(|s| s.units).sum()
+    }
+
+    pub(in crate::formal_bootstrap) fn quote_relief_freight(&mut self, owner: &str, source: &str,
+        destination: &str, good: &str, milli: i64, cap: i64) -> io::Result<ReliefQuote> {
+        self.price_relief(owner, source, destination, good, milli, cap).map(|(q, _)| q)
+    }
+
+    fn price_relief(&mut self, owner: &str, source: &str, destination: &str, good: &str,
+        milli: i64, cap: i64) -> io::Result<(ReliefQuote, Plan)> {
+        if source == destination || !self.macro_economy.is_staple(good) || !self.relief_authority(owner)
+            || !(1..=MAX_AMOUNT).contains(&cap) || !(1..=MAX_AMOUNT).contains(&milli) {
+            return Err(invalid("救济采购权限、品种、数量或限额无效"));
+        }
+        let (origin, from, start) = self.relief_endpoint(source, None)?;
+        let (receiver, to, end) = self.relief_endpoint(destination, Some(owner))?;
+        let places = [from, to];
+        let quote = self.retail_quote_at(&origin, source, good, milli)?;
+        let goods = quote.amount_centimes;
+        let seller = &self.macro_economy.local[source];
+        let ticks = seller.goods[good].ask_ticks_at(quote.unit_centimes);
+        let (mass, _, _) = self.macro_economy.center_terms(good).ok_or_else(|| invalid("粮食品种不可托运"))?;
+        let quantity = milli as f64 / 1000.;
+        if self.relief_available_milli(source, good) < milli || seller.receipts_due > MAX_AMOUNT - goods {
+            return Err(invalid("产地留粮或应收额度不足"));
+        }
+        let local = &self.macro_economy.local[destination];
+        let stored = local.relief_food.get(good).copied().unwrap_or_default();
+        let demand = local.goods[good].demanded;
+        let target = (demand - stored).max(local.reserve_bid(good, demand));
+        if target < quantity { return Err(invalid("救济仓已有存粮或本批超过当地需求")); }
+        let pending = self.relief_pending_units(destination, good);
+        if pending + quantity > target { return Err(invalid("在途或中断救济货批已占用本地需求")); }
+        if stored + pending + quantity > MAX_AMOUNT as f64 / 1000. { return Err(invalid("救济仓容量不足")); }
+        let policy = self.trade_policy();
+        let mut modes = policy.modes_for_good(&origin, &receiver, Some(&places), good)
+            .ok_or_else(|| invalid("贸易限制禁止救济采购"))?;
+        let minute = self.clock.snapshot().total_minutes;
+        if fresh_terms(good).is_some() && !self.macro_economy.cold_hold_available(source, minute) {
+            modes = modes.intersection(FRESH_MODES);
+        }
+        let slots = mass.slots_milli(milli)?;
+        let route = self.transport.one_off_station_route(start, end, modes, slots).ok_or_else(|| invalid("没有救济运输线路"))?;
+        let route = self.transport.bunker_route(route, modes, slots, &mut BunkerRoutes::default(),
+            |port, kg| self.can_supply_bulk_quay(port, kg)).ok_or_else(|| invalid("救济航线没有可用装料码头"))?;
+        let ready = minute + self.rail_interchange_wait(&route.route);
+        let plan = self.transport.quote_bulk(&route, slots, ready, i64::MAX)?;
+        let plan = self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::Trade, i64::MAX)?;
+        let plan = assign_carrier(plan, &self.bulk_carriers());
+        let cooling = self.macro_economy.voyage_cooling(source, good, &plan, minute);
+        let expected_units = quantity * if cooling > 0 {
+            crate::formal_macro::cold_chain::retention(good, plan.arrival_minute() - minute + minute % 60, cooling)
+        } else { saleable(good, &plan, minute - minute % 60) };
+        if expected_units <= 0. || !plan.canal_dues_allowed(&self.ledger, true)
+            || plan.bunker_stops().any(|(port, call)| !self.can_supply_bulk_quay(port, call.kg)) {
+            return Err(invalid("救济货物不能保鲜、通关或装料"));
+        }
+        let duties = policy.duties(self, (&origin, &receiver), (&places[0], &places[1]), good, goods);
+        let duty = Ledger::import_quote_total(&duties)?;
+        let own_duty = duties.iter().find(|(g, _)| g == owner).map_or(0, |d| d.1);
+        let premium = if origin == receiver { 0 } else {
+            crate::formal_macro::marine_premium(self.transport.marine_cover_bp(plan.route()), goods)
+        };
+        let fare = plan.fare_centimes();
+        let total = goods.checked_add(fare).and_then(|n| n.checked_add(duty)).and_then(|n| n.checked_add(premium))
+            .filter(|n| fare > 0 && duty <= goods && *n <= cap && *n <= self.discretionary_cash(owner))
+            .ok_or_else(|| invalid("救济采购超过授权或国库可用余额"))?;
+        Ok((ReliefQuote { owner: owner.into(), places, centers: [source.into(), destination.into()],
+            units: [origin, receiver], good: good.into(), milli, ticks, cap, minute,
+            sequence: self.macro_economy.next_relief_booking(), carrier: plan.route().carrier_account_id.clone(),
+            legs: plan.route().legs.iter().map(|l| l.segment_id.clone()).collect(), duties, goods, fare,
+            duty, own_duty, premium, total, arrival_minute: plan.arrival_minute(), expected_units }, plan))
+    }
+
+    pub(in crate::formal_bootstrap) fn dispatch_relief_freight(&mut self, q: ReliefQuote) -> io::Result<String> {
+        let (fresh, plan) = self.price_relief(&q.owner, &q.centers[0], &q.centers[1], &q.good, q.milli, q.cap)?;
+        if q != fresh { return Err(invalid("救济报价已过期或条件发生变化")); }
+        let cargo = Cargo { origin: &q.units[0], receiver: &q.units[1], commodity: &q.good,
+            units: q.milli as f64 / 1000., centers: Some(q.places), stock_markets: Some(q.centers) };
+        let terms = ReliefContract { payer: self.ledger.treasury_account(&q.owner)?, owner: q.owner,
+            milli: q.milli, ticks: q.ticks, cap: q.cap, duties: q.duties.clone(), previous: Vec::new() };
+        self.macro_economy.dispatch_order(cargo, plan, SettlementMode::Relief(Box::new(terms)), q.goods,
+            &mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, q.minute, Some(q.duties), None)?;
+        Ok(self.macro_economy.last_allocation_id().into())
+    }
+}

@@ -76,6 +76,18 @@ impl MacroEconomy {
         let value = row.value_centimes;
         let recovered = match row.settlement() {
             SettlementMode::DirectAllocation => 0,
+            SettlementMode::Relief(t) => {
+                // Only actual unredeemed receipts can be reversed into the treasury.
+                let market = &self.markets[&row.origin].id;
+                let seller = self.local.get_mut(&source).unwrap();
+                let refund = seller.receipts_due.min(value).min(ledger.market_cash(market));
+                if refund > 0 {
+                    ledger.transfer(&id, &Ledger::market_account_id(market), &t.payer,
+                        refund, now, "cargo_refund", &row.id)?;
+                    Self::update_producer_receipts(&mut self.producer_receipts, seller, -refund);
+                }
+                refund
+            }
             SettlementMode::InternalReference(t) => {
                 let refund = ledger.default_account(&t.seller.firm)
                     .filter(|a| a.account_id == t.seller.account).map_or(0, |a| a.available.clamp(0, value));

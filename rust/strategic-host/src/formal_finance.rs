@@ -1626,16 +1626,18 @@ impl InitialWorld {
         }
         if held != duty { return Err(invalid("missing or inconsistent import duty hold")); }
         if duty == 0 { return Ok(0); }
+        let receipts = dues.iter().filter(|(g, _)| payer != format!("account:treasury:{g}"))
+            .map(|(_, amount)| *amount).sum::<i64>();
         self.macro_economy.markets().get(unit)
-            .and_then(|m| m.tariff_revenue_centimes.checked_add(duty))
+            .and_then(|m| m.tariff_revenue_centimes.checked_add(receipts))
             .ok_or_else(|| invalid("tariff total overflow or unknown fiscal market"))?;
         // The complete invoice was frozen, so no treasury is paid a partial
         // share and no centime can be charged to a sibling budget or reserve.
         let paid = self.finance.trade_ledger(&mut self.ledger)?.settle_import_duty(id, payer, unit, &dues, now)?;
-        assert_eq!(paid, dues);
+        assert!(paid.iter().eq(dues.iter().filter(|(g, _)| payer != format!("account:treasury:{g}"))));
         for (government, cents) in &paid { self.earmark_customs_income(government, *cents)?; }
-        self.macro_economy.credit_import_duty_revenue(unit, duty);
-        Ok(duty)
+        self.macro_economy.credit_import_duty_revenue(unit, receipts);
+        Ok(receipts)
     }
 
     pub(super) fn assess_arrivals(&mut self, first: usize) -> io::Result<()> {

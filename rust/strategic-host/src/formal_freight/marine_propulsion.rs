@@ -19,7 +19,7 @@ impl FuelInvoice {
         if index == 0 { format!("marine_bunker:{ticket}") } else { format!("marine_bunker:{ticket}:{index}") }
     }
 }
-pub(super) fn pooled_quay_open(
+pub(in crate::formal_bootstrap) fn pooled_quay_open(
     transport: &crate::transport::operations::Operations,
     opening: &crate::administrative::AdministrativeOpening,
     administration: &crate::administrative::AdminStateTable,

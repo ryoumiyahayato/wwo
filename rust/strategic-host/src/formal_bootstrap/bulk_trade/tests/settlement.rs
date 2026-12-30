@@ -343,6 +343,78 @@ fn internal_reference_uses_only_named_accounts_and_actual_fare() {
 }
 
 #[test]
+fn treasury_relief_lands_once_without_warehouse_capital() -> io::Result<()> {
+    let (bootstrap, mut w) = opening(false);
+    let source = stock(&w, NEW_YORK);
+    let target = stock(&w, BERLIN);
+    let district = w.administrative_opening.places[BERLIN];
+    let owner = w.administration().get(district).unwrap().controlling_government_org_id.clone().unwrap();
+    let payer = w.ledger.treasury_account(&owner)?;
+    let unit = w.macro_economy.local[&target].unit.clone();
+    w.macro_economy.fund_scenario_treasury(&unit, &mut w.ledger, &payer, 0, 100_000)?;
+    let good = "wheat";
+    w.macro_economy.set_test_local_inventory(&target, good, 0.);
+    w.macro_economy.local.get_mut(&target).unwrap().goods.get_mut(good).unwrap().demanded = 2.;
+    w.macro_economy.local.get_mut(&source).unwrap().goods.get_mut(good).unwrap().set_price(120.25);
+    w.refresh_administrative_markets();
+    let before = w.ledger.cash_conservation();
+    let source_stock = w.macro_economy.local[&source].goods[good].inventory;
+    let due = w.macro_economy.local[&source].receipts_due;
+    let capital = w.macro_economy.local[&target].producer_cash;
+    let available = w.ledger.default_account(&owner).unwrap().available;
+    let quote = w.quote_relief_freight(&owner, &source, &target, good, 2000, available)?;
+    assert_eq!(quote.total, quote.goods + quote.fare + quote.duty + quote.premium);
+    assert_eq!(quote.goods, w.retail_quote_at(&w.macro_economy.local[&source].unit, &source, good, 2000)?.amount_centimes);
+    assert!(quote.premium > 0 && quote.fare > 0);
+    assert!(w.quote_relief_freight(&owner, &source, &target, good, 2000, quote.total-1).is_err());
+    let mut altered = quote.clone();
+    altered.fare -= 1;
+    assert!(w.dispatch_relief_freight(altered).is_err());
+    assert_eq!(w.ledger.default_account(&owner).unwrap().available, available);
+    let id = w.dispatch_relief_freight(quote.clone())?;
+    assert!(w.dispatch_relief_freight(quote.clone()).is_err());
+    assert_eq!(w.ledger.default_account(&owner).unwrap().available, available - quote.total);
+    assert_eq!(w.ledger.held_import_duty(&id, &payer)?, quote.duty);
+    assert_eq!(w.macro_economy.local[&source].goods[good].inventory, source_stock - 2.);
+    assert_eq!(w.macro_economy.local[&source].receipts_due, due + quote.goods);
+    assert_eq!(w.macro_economy.local[&target].producer_cash, capital);
+    assert_eq!(w.relief_freight(&owner, &target).next().unwrap().2, quote.total);
+    assert!(!w.inbound_by(i64::MAX).all.contains_key(&(target.clone(), good.into())));
+    let mut damaged = w.snapshot();
+    let shipment = &mut entry(&mut damaged["markets"], "shipments")[1][0];
+    entry(entry(shipment, "carriage"), "settlement")["relief"]["cap"] = (available+1).into();
+    assert!(bootstrap.restore_native(serde_json::from_value(damaged)?).is_err());
+    let mut w = resume(&bootstrap, &w);
+    assert_eq!(w.trade_shipments().find(|r| r.shipment.id == id).unwrap().goods_payment.unwrap().amount, quote.goods);
+    let mut blocked = resume(&bootstrap, &w);
+    restrict(&mut blocked, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
+    let policy = blocked.trade_policy();
+    blocked.retry_trade_orders(2 * MINUTES_PER_DAY, &policy)?;
+    assert!(blocked.relief_freight(&owner, &target).next().is_none());
+    assert_eq!(blocked.ledger.held_import_duty(&id, &payer)?, 0);
+    assert_eq!(blocked.macro_economy.local[&source].goods[good].inventory, source_stock);
+    assert_eq!(blocked.ledger.default_account(&owner).unwrap().available, available - quote.premium);
+    w.advance_paid_transport(quote.arrival_minute);
+    for _ in 0..2 {
+        w.macro_economy.settle_transport(&mut w.transport, &mut w.ledger, quote.arrival_minute)?;
+        w.assess_arrivals(0)?;
+        let local = &w.macro_economy.local[&target];
+        assert_eq!(local.goods[good].inventory, 0.);
+        assert_eq!(local.relief_food[good], quote.expected_units);
+        assert_eq!(local.producer_cash, capital);
+        let (row, arrived, net) = w.relief_freight(&owner, &target).next().unwrap();
+        assert!(arrived && row.id == id);
+        assert_eq!(net, quote.total - quote.own_duty);
+        assert_eq!(w.ledger.default_account(&owner).unwrap().available, available - net);
+        assert_eq!(w.ledger.held_import_duty(&id, &payer)?, 0);
+        assert_eq!(w.ledger.cash_conservation(), before);
+        w.macro_economy.validate_transport(&w.transport, &w.ledger)?;
+        w.macro_economy.validate_arrival_duties(&w.ledger)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn p490_public_dispatch_needs_an_auction_voucher_before_reservation() {
     let (_, mut w) = opening(false);
     let source = stock(&w, NEW_YORK);

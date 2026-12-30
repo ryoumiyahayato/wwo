@@ -10,6 +10,7 @@ pub mod logistics;
 use equipment::OwnedEquipment;
 #[path = "formal_freight/marine_propulsion.rs"]
 mod marine_propulsion;
+pub(in crate::formal_bootstrap) use marine_propulsion::pooled_quay_open;
 
 use super::{InitialWorld, market_party::FreightOwner};
 use crate::{

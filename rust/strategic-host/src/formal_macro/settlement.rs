@@ -1,5 +1,5 @@
-//! Commercial terms are decided before booking. Only OpenMarket touches
-//! background producer capital, reserves and the public price history.
+//! Commercial terms are decided before booking. Only OpenMarket draws
+//! on the receiving warehouse's capital and reserves.
 use super::*;
 use crate::formal_bootstrap::market_party::MarketFirm;
 use std::borrow::Cow;
@@ -9,6 +9,7 @@ use std::borrow::Cow;
 pub enum SettlementMode {
     #[default]
     OpenMarket,
+    Relief(Box<ReliefContract>),
     InternalReference(Box<Agreement>),
     DirectAllocation,
 }
@@ -34,6 +35,7 @@ impl Agreement {
 }
 
 impl SettlementMode {
+    pub(super) fn insured(&self) -> bool { matches!(self, Self::OpenMarket | Self::Relief(_)) }
     pub(super) fn public(&self) -> bool { matches!(self, Self::OpenMarket) }
 
     pub(super) fn fare(&self, plan: &Plan) -> i64 {
@@ -43,6 +45,7 @@ impl SettlementMode {
     pub(crate) fn payer(&self, market: &str) -> Option<Cow<'_, str>> {
         match self {
             Self::OpenMarket => Some(Cow::Owned(Ledger::market_account_id(market))),
+            Self::Relief(t) => Some(Cow::Borrowed(&t.payer)),
             Self::InternalReference(terms) => Some(Cow::Borrowed(&terms.buyer.account)),
             Self::DirectAllocation => None,
         }
@@ -75,12 +78,13 @@ impl Shipment {
         if self.carriage.as_ref().is_some_and(|c|c.locally_made_equipment)
             && !matches!(self.commodity.as_str(),"machinery"|"railway_equipment") {return false;}
         if let Some(premium) = self.carriage.as_ref().and_then(|c| c.marine_premium_centimes) {
-            if !self.settlement().public() || self.origin == self.destination || !(1..=self.value_centimes).contains(&premium) {
+            if !self.settlement().insured() || self.origin == self.destination || !(1..=self.value_centimes).contains(&premium) {
                 return false;
             }
         }
         match self.settlement() {
             SettlementMode::OpenMarket => self.value_centimes > 0,
+            SettlementMode::Relief(t) => t.valid(self),
             SettlementMode::DirectAllocation => self.value_centimes == 0,
             SettlementMode::InternalReference(terms) => {
                 let milli = (self.units * 1000.).round() as i64;
@@ -105,6 +109,7 @@ impl Shipment {
         if ledger.posted_amount(&premium_id, &payer, crate::formal_ledger::MARINE_MUTUAL,
             "marine_premium", &self.id) != c.marine_premium_centimes { return false; }
         let seller = match &c.settlement {
+            SettlementMode::Relief(t) => return t.check(self, c, ledger, origin),
             SettlementMode::InternalReference(terms) => Cow::Borrowed(terms.seller.account.as_str()),
             _ if self.internal_transfer() => return true,
             _ => Cow::Owned(Ledger::market_account_id(origin)),
@@ -144,6 +149,7 @@ impl MacroEconomy {
         let (id, value, fare) = (row.id.as_str(), row.value_centimes, c.fare_centimes);
         let Some(payer) = c.settlement.payer(&self.markets[receiver].id) else { return Ok(()) };
         let seller = match &c.settlement {
+            SettlementMode::Relief(_) => Cow::Owned(Ledger::market_account_id(&self.markets[origin].id)),
             SettlementMode::InternalReference(terms) => Cow::Borrowed(terms.seller.account.as_str()),
             _ => {
                 if self.local[destination].producer_cash < value as f64 {
@@ -154,6 +160,18 @@ impl MacroEconomy {
         };
         let goods_id = format!("goods:{id}");
         let duty = Ledger::import_quote_total(c.import_duties.as_deref().unwrap_or_default())?;
+        if let SettlementMode::Relief(t) = &c.settlement {
+            let producer = self.local.get_mut(source).unwrap();
+            if producer.receipts_due > MAX_AMOUNT - value { return Err(invalid("救济货款超过产地应收上限")); }
+            ledger.with_market_seller(&self.markets[origin].id, |l| {
+                l.checkout_documented_cargo(id, destination, &row.commodity, &payer, &seller, c.reservation,
+                    value, fare, duty, c.marine_premium_centimes.unwrap_or(0), t.cap, now, &t.receipt(row, c))
+            })?;
+            Self::update_producer_receipts(&mut self.producer_receipts, producer, value);
+            producer.history.fill(&mut self.trade_sequence, self.inputs.indexes[&row.commodity],
+                value as f64 / row.units, row.units);
+            return Ok(());
+        }
         if matches!(c.settlement, SettlementMode::InternalReference(_)) {
             // Signed firm-to-firm terms. The supplied market must not pay
             // for this buyer's fare, merchandise or tariff.
@@ -239,6 +257,8 @@ impl SettlementMode {
     pub(super) fn can_rebook(&self, market: &Market, ledger: &Ledger, fare: i64, due: i64) -> bool {
         match self {
             Self::OpenMarket => market.available_trade_budget(ledger, due) >= fare,
+            Self::Relief(t) => ledger.default_account(&t.owner)
+                .is_some_and(|a| a.account_id == t.payer && a.available >= fare),
             Self::InternalReference(terms) => ledger.default_account(&terms.buyer.firm)
                 .is_some_and(|a| a.account_id == terms.buyer.account && a.available >= fare),
             Self::DirectAllocation => true,
@@ -300,6 +320,7 @@ impl MacroEconomy {
     // assessment to their pooled book value, never the outstanding balance.
     pub(crate) fn capitalize_duty(&mut self, index: usize, duty: i64) {
         let row = &self.last_arrivals[index];
+        if matches!(row.settlement(), SettlementMode::Relief(_)) { return; }
         let key = self.receiving_market(row);
         let stock = self.local.get_mut(&key).unwrap().goods.get_mut(&row.commodity).unwrap();
         if row.received_units()>0. && stock.inventory > 0. {
@@ -309,6 +330,11 @@ impl MacroEconomy {
 
     pub(super) fn record_arrival_cost(&mut self, shipment: &Shipment, key: &str) {
         if matches!(shipment.settlement(), SettlementMode::DirectAllocation) { return; }
+        if matches!(shipment.settlement(), SettlementMode::Relief(_)) {
+            self.markets.get_mut(&shipment.destination).unwrap().trade_balance_centimes -= shipment.value_centimes;
+            self.markets.get_mut(&shipment.origin).unwrap().trade_balance_centimes += shipment.value_centimes;
+            return;
+        }
         let stock = self.local.get_mut(key).unwrap().goods.get_mut(&shipment.commodity).unwrap();
         let fare = shipment.carriage.as_ref().map_or(0, |carriage| carriage.fare_centimes);
         let premium = shipment.carriage.as_ref().and_then(|c| c.marine_premium_centimes).unwrap_or(0);

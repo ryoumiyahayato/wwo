@@ -350,6 +350,15 @@ pub enum ShipmentStatus {
     LegacyInTransit,
 }
 
+pub struct ReliefSettlement {
+    pub premium: i64,
+    pub assessed: i64,
+    pub frozen: i64,
+    pub released: i64,
+    pub net_paid: i64,
+    pub net_units: f64,
+}
+
 pub struct TradeShipment<'a> {
     pub shipment: &'a Shipment,
     pub status: ShipmentStatus,
@@ -644,6 +653,20 @@ impl InitialWorld {
         }
     }
 
+    pub fn relief_settlement(&self, shipment: &Shipment) -> Option<ReliefSettlement> {
+        let crate::formal_macro::SettlementMode::Relief(t) = shipment.settlement() else { return None };
+        if !self.can_read_polity_record(&shipment.destination) { return None; }
+        let c = shipment.carriage.as_ref()?;
+        let assessed = crate::formal_ledger::Ledger::import_quote_total(&t.duties).ok()?;
+        let frozen = self.ledger.held_import_duty(&shipment.id, &t.payer).ok()?;
+        let released = if c.returning { assessed } else if self.ledger.has_settled_import_duty(&shipment.id) {
+            t.duties.iter().find(|(g, _)| g == &t.owner).map_or(0, |p| p.1)
+        } else { 0 };
+        let net_paid = t.committed(shipment, &self.ledger)? - frozen - if c.returning { 0 } else { released };
+        Some(ReliefSettlement { premium: c.marine_premium_centimes.unwrap_or(0), assessed, frozen,
+            released, net_paid, net_units: shipment.received_units() })
+    }
+
     fn trade_shipment<'a>(&'a self, shipment: &'a Shipment, arrived: bool) -> TradeShipment<'a> {
         let mut read = TradeShipment {
             shipment,
@@ -661,7 +684,7 @@ impl InitialWorld {
             read.at = self.transport.location(id);
             read.status = if arrived {
                 ShipmentStatus::Delivered
-            } else if return_arrival.is_some() {
+            } else if return_arrival.is_some() || carriage.returning && !carriage.held {
                 ShipmentStatus::Returning
             } else if carriage.held {
                 ShipmentStatus::Held
@@ -673,7 +696,11 @@ impl InitialWorld {
             read.arrival_minute = return_arrival.or_else(||
                 (read.status != ShipmentStatus::Held).then_some(carriage.arrival_minute));
             read.load_units = carriage.mass_slots.or_else(|| self.transport.plan(id).map(|plan| plan.load_units()));
-            read.goods_payment = self.ledger.payment(&format!("goods:{}", shipment.id));
+            let goods = match shipment.settlement() {
+                crate::formal_macro::SettlementMode::Relief(t) => t.receipt(shipment, carriage),
+                _ => format!("goods:{}", shipment.id),
+            };
+            read.goods_payment = self.ledger.payment(&goods);
             read.freight_payment = self.ledger.payment(&format!("carriage:{id}"));
             read.refund = self.ledger.payment(&format!("held-refund:{id}"));
         }
