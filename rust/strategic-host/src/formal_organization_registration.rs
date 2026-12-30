@@ -489,7 +489,8 @@ impl InitialWorld {
     /// Model a serving official's subsistence, not a historical salary scale.
     /// The allowance is the actual local cost of one daily staple ration.
     pub(super) fn official_food_allowance(&self, person: &str) -> Option<i64> {
-        let target = self.activities.meal_milli_for_recovery;
+        let target = self.activities.meal_milli_for_recovery - self.pending_public_meal(person).is_some() as i64;
+        if target <= 0 { return None; }
         if person != self.player {
             if let Some(offer) = self.local_bread_offer_for(person, target) {
                 return offer.price.checked_mul(target);
@@ -525,7 +526,8 @@ impl InitialWorld {
             let Some(life) = self.person_livelihood(person) else { continue };
             let Some(last) = life.last_day.filter(|v| v.day == day && matches!(v.food_shortfall,
                 Some(FoodShortfall::InsufficientStock | FoodShortfall::InsufficientCash))) else { continue };
-            let deficit = last.food_required_milli - last.food_received_milli - life.food_held_milli;
+            let deficit = last.food_required_milli - last.food_received_milli - life.food_held_milli
+                - self.pending_public_meal(person).is_some() as i64;
             if deficit <= 0 { continue; }
             let Some(account) = life.budget else { continue };
             let Some(unit) = self.market_unit_for_person(person) else { continue };

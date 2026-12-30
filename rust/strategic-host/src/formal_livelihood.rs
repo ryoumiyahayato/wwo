@@ -36,6 +36,10 @@ pub enum FoodShortfall {
 }
 
 impl FoodShortfall {
+    fn needs_relief(self) -> bool {
+        matches!(self, Self::InsufficientCash | Self::InsufficientStock | Self::NoCashAccount)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::PlayerChoice => "缺少已购买的主食",
@@ -104,8 +108,19 @@ impl FoodOfferAttempt {
 pub struct FoodPortion {
     pub commodity: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub public_issue: Option<PublicIssue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub donor: Option<String>,
     pub allocations: Vec<ConsumptionAllocation>,
+}
+
+#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PublicIssue {
+    pub center: String,
+    pub recipient: String,
+    pub day: u32,
+    pub quantity_milli: i64,
 }
 
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -126,11 +141,12 @@ pub struct RecordedIntakeEnergy {
 
 impl FoodIntake {
     /// Estimate energy only for consumed portions with a documented conversion.
-    /// The original stock allocations remain the intake authority.
+    /// Purchased lots and public issues are separate sources of consumed mass.
     pub fn recorded_energy(&self) -> RecordedIntakeEnergy {
         let mut result = RecordedIntakeEnergy { converted_kg: 0, unconverted_kg: 0, energy: None };
         for portion in &self.portions {
-            let mass_kg: i64 = portion.allocations.iter().map(|lot| lot.quantity_milli).sum();
+            let mass_kg = portion.public_issue.as_ref().map_or_else(||
+                portion.allocations.iter().map(|lot| lot.quantity_milli).sum(), |issue| issue.quantity_milli);
             match recorded_food_energy(&portion.commodity, mass_kg as f64) {
                 Some(estimate) => {
                     result.converted_kg += mass_kg;
@@ -238,6 +254,71 @@ impl Livelihood {
 }
 
 impl InitialWorld {
+    pub fn pending_public_meal(&self, person: &str) -> Option<&str> {
+        let center = self.stock_center(self.market_unit_for_person(person)?, self.current_place(person)?);
+        self.macro_economy().local.get(&center)?.public_meals.as_ref()?.pending.get(person).map(String::as_str)
+    }
+
+    pub(crate) fn public_meal_requests(&self, day: u32) -> BTreeMap<String, Vec<String>> {
+        let mut requests = BTreeMap::<String, Vec<String>>::new();
+        for person in self.named_people() {
+            let Some(life) = self.person_livelihood(person) else { continue };
+            let Some(last) = life.last_day.filter(|l| l.day == day && l.food_shortfall.is_some_and(FoodShortfall::needs_relief))
+                else { continue };
+            if last.food_required_milli - last.food_received_milli <= life.food_held_milli { continue; }
+            let (Some(unit), Some(place)) = (self.market_unit_for_person(person), self.current_place(person)) else { continue };
+            requests.entry(self.stock_center(unit, place)).or_default().push(person.to_owned());
+        }
+        requests
+    }
+
+    // These links cannot be checked by livelihood_diagnostics until the
+    // native market books, including the matching warehouses, are restored.
+    pub(crate) fn validate_public_meals(&self, day: u32) -> std::io::Result<()> {
+        use crate::formal_save::invalid;
+        let mut pending = BTreeSet::new();
+        let mut issued = BTreeMap::new();
+        let markets = &self.macro_economy().local;
+        for (center, node) in markets {
+            let Some(book) = node.public_meals.as_ref() else { continue };
+            if day == 0 || book.day != day || !(0.0..1.0).contains(&book.fraction)
+                || !book.reviewed && !book.pending.is_empty()
+                || !book.cursor.is_empty() && self.person(&book.cursor).is_none() {
+                return Err(invalid("公粮轮领日期、余数或轮次不符"));
+            }
+            let mut held = BTreeMap::<&str, usize>::new();
+            for (person, good) in &book.pending {
+                if !counts_as_food(good) || !crate::formal_macro::staple_good(good) || !pending.insert(person)
+                    || !self.person_livelihood(person).and_then(|life| life.last_day)
+                        .is_some_and(|l| l.day == day && l.food_received_milli < l.food_required_milli
+                            && l.food_shortfall.is_some_and(FoodShortfall::needs_relief)) {
+                    return Err(invalid("公粮待领人、品种或缺口不符"));
+                }
+                *held.entry(good).or_default() += 1;
+            }
+            for (good, kg) in held {
+                if !node.covers_public_meals(good, kg, book.emergency) {
+                    return Err(invalid("公粮待领份额超过可动用实物"));
+                }
+            }
+            for (person, good) in &book.issued {
+                if issued.insert(person, (center, good)).is_some() { return Err(invalid("重复公粮领用")); }
+            }
+        }
+        for (person, needs) in &self.livelihood.people {
+            let Some(intake) = &needs.last_intake else { continue };
+            for portion in &intake.portions {
+                let Some(issue) = &portion.public_issue else { continue };
+                if !markets.contains_key(&issue.center) || issue.day == day
+                    && issued.remove(person) != Some((&issue.center, &portion.commodity)) {
+                    return Err(invalid("公粮消费与出库凭证不符"));
+                }
+            }
+        }
+        if !issued.is_empty() { return Err(invalid("公粮出库缺少消费凭证")); }
+        Ok(())
+    }
+
     pub(crate) fn settle_retail_need(&mut self, person: &str, good: &str, accrued: i64) -> std::io::Result<i64> {
         let due = self.livelihood.retail_shortfall(person, good).checked_add(accrued)
             .filter(|amount| (0..=MAX_AMOUNT).contains(amount))
@@ -306,7 +387,16 @@ impl InitialWorld {
                     if !counts_as_food(&portion.commodity) {
                         errors.push(error(person, &format!("{field}.commodity"), "消费品不在主食目录中").with_dependency(&portion.commodity));
                     }
-                    if portion.allocations.is_empty() {
+                    if let Some(issue) = &portion.public_issue {
+                        if !field.starts_with("last_intake.") || !portion.allocations.is_empty() || portion.donor.is_some()
+                            || issue.recipient != *person || issue.quantity_milli != 1 || issue.center.is_empty()
+                            || !food_quantity(portions).is_some_and(|total| total <= target)
+                            || died.is_some_and(|end| i64::from(issue.day) * crate::formal_clock::MINUTES_PER_DAY > end)
+                            || issue.day < 2 || !needs.last_intake.as_ref().is_some_and(|i| i.day == issue.day)
+                            || !crate::formal_macro::staple_good(&portion.commodity) {
+                            errors.push(error(person, &field, "公粮领取人与日期、品种或实领数量不符"));
+                        }
+                    } else if portion.allocations.is_empty() {
                         errors.push(error(person, &format!("{field}.allocations"), "食物消费缺少采购分配凭据"));
                     }
                     if let Some(donor) = &portion.donor {
@@ -401,6 +491,15 @@ impl InitialWorld {
             let holdings_result =
                 self.eat_held_staples(&person, minute, &mut remaining, &mut portions)
                     .and_then(|_| self.eat_shared_staples(&person, day, minute, &mut remaining, &mut portions));
+            if remaining > 0 && holdings_result.is_ok() {
+                if let Some((center, commodity)) = self.collect_public_meal(&person, day) {
+                    portions.push(FoodPortion {
+                        commodity, donor: None, allocations: Vec::new(),
+                        public_issue: Some(PublicIssue { center, recipient: person.clone(), day, quantity_milli: 1 }),
+                    });
+                    remaining -= 1;
+                }
+            }
             let mut offers = Vec::new();
             let failure = if remaining == 0 {
                 None
@@ -631,15 +730,16 @@ impl InitialWorld {
 fn food_quantity(portions: &[FoodPortion]) -> Option<i64> {
     portions
         .iter()
-        .flat_map(|portion| &portion.allocations)
-        .try_fold(0i64, |quantity, allocation| {
-            quantity.checked_add(allocation.quantity_milli)
+        .try_fold(0i64, |quantity, portion| {
+            let total = quantity.checked_add(portion.public_issue.as_ref().map_or(0, |r| r.quantity_milli))?;
+            portion.allocations.iter().try_fold(total, |sum, allocation| sum.checked_add(allocation.quantity_milli))
         })
 }
 
 fn record_food(portions: &mut Vec<FoodPortion>, good: &str, consumption: &Consumption) {
     portions.push(FoodPortion {
         commodity: good.to_owned(),
+        public_issue: None,
         donor: None,
         allocations: consumption.allocations.clone(),
     });
@@ -696,6 +796,36 @@ mod tests {
             .unwrap();
         let cash_after_manual_purchase = world.balance().unwrap().cash;
         let npc_cash_before = world.ledger().default_account(LONDON_NPC).unwrap().cash;
+
+        {
+            let mut relief = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
+            let center = relief.requisition_test_meals(WORKER);
+            relief.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            let good = relief.pending_public_meal(WORKER).expect("resident's share after the household draw").to_owned();
+            assert!(relief.pending_public_meal(PLAYER).is_none());
+            assert_eq!(relief.person_livelihood(WORKER).unwrap().last_day.unwrap().food_received_milli, 0);
+            let saved = relief.snapshot();
+            let mut uncovered = saved.clone();
+            uncovered["local_markets"][&center]["relief_food"][&good] = 0.into();
+            assert!(bootstrap.restore_native(serde_json::from_value(uncovered).unwrap()).is_err());
+            let mut relief = bootstrap.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
+            assert_eq!(relief.pending_public_meal(WORKER), Some(good.as_str()));
+            relief.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+            let meal = relief.person_livelihood(WORKER).unwrap();
+            let day = meal.last_day.unwrap();
+            assert_eq!((day.food_received_milli, day.automatic_food_expense, day.food_shortfall), (1, 0, None));
+            assert!(day.automatic_food_offers.as_ref().unwrap().is_empty());
+            let [portion] = meal.last_food_intake.unwrap().portions.as_slice() else { panic!("one public portion") };
+            assert_eq!(portion.commodity, good);
+            assert!(portion.allocations.is_empty() && portion.donor.is_none());
+            assert_eq!(portion.public_issue, Some(PublicIssue { center: center.clone(), recipient: WORKER.into(), day: 2, quantity_milli: 1 }));
+            assert!(relief.pending_public_meal(WORKER).is_none());
+            let mut resaved = relief.snapshot();
+            let restored = bootstrap.restore_native(serde_json::from_value(resaved.clone()).unwrap()).unwrap();
+            assert_eq!(restored.person_livelihood(WORKER).unwrap().last_food_intake, meal.last_food_intake);
+            resaved["local_markets"][&center]["public_meals"]["issued"].as_object_mut().unwrap().remove(WORKER);
+            assert!(bootstrap.restore_native(serde_json::from_value(resaved).unwrap()).is_err());
+        }
 
         world
             .advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())

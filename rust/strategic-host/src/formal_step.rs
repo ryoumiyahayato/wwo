@@ -640,8 +640,20 @@ impl InitialWorld {
         let player_shortfall = |world: &Self| world.person_livelihood(&world.player)
             .and_then(|life| life.last_day).and_then(|record| record.food_shortfall);
         let previous = player_shortfall(self);
+        for book in self.macro_economy.local.values_mut().filter_map(|n| n.public_meals.as_mut()) {
+            if book.day < day { book.issued.clear(); }
+        }
         let (nutrition_by_person, settled_meal_purchases) =
             phase!("settle_named_livelihood", self.settle_named_livelihood(day, minute, self.activities.meal_milli_for_recovery));
+        // Expire uncollected designations before today's warehouse losses.
+        // The corresponding stock has never left the warehouse.
+        for book in self.macro_economy.local.values_mut().filter_map(|n| n.public_meals.as_mut()) {
+            if book.day < day {
+                book.pending.clear();
+                book.day = day;
+                book.reviewed = false;
+            }
+        }
         if let Some(message) = formal_character::upkeep::food_shortfall_notice(previous, player_shortfall(self)) {
             formal_character::growth::push_short_notice(&mut self.character_engine.notices, day, message);
         }
@@ -733,6 +745,11 @@ impl InitialWorld {
         mark("service_factory_assets");
         checkpoint()?;
         let arsenal_offers=self.arsenal_shift_offers();
+        for (center, people) in self.public_meal_requests(day) {
+            if let Some(inputs) = local.get(&center) {
+                self.macro_economy.share_public_meals(&center, day, inputs, people);
+            }
+        }
         for (center, orders) in self.unfilled_meal_bids(day) {
             if let Some(node) = self.macro_economy.local.get_mut(&center) { node.meal_bids = orders; }
         }
@@ -831,6 +848,34 @@ impl InitialWorld {
         phase!("assess_arrivals", self.assess_arrivals(first_arrival))?;
         mark("assess_arrivals");
         phase!("settle_background_migrations", self.settle_background_migrations(minute))
+    }
+
+    pub(crate) fn collect_public_meal(&mut self, person: &str, day: u32) -> Option<(String, String)> {
+        let center = self.stock_center(self.market_unit_for_person(person)?, self.current_place(person)?);
+        let good = self.macro_economy.local.get_mut(&center)?.take_public_meal(&center, person, day)?;
+        Some((center, good))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn requisition_test_meals(&mut self, person: &str) -> String {
+        self.refresh_administrative_markets();
+        let unit = self.market_unit_for_person(person).unwrap().to_owned();
+        let center = self.stock_center(&unit, self.current_place(person).unwrap());
+        let managed = self.managed_residents(&BTreeMap::new()).unwrap();
+        let local = self.local_economic_inputs(&managed);
+        // Draw only from already marketed grain. Leave room for the actual
+        // basket, warehouse losses and all current named residents.
+        let (good, kg) = ["potatoes", "pulses", "rice", "maize", "rye"].into_iter().find_map(|good| {
+            let daily = local[&center].basket.get(good).copied().unwrap_or_default();
+            let kg = (daily * 2000.).ceil() as i64 + self.named_people().count() as i64 * 2;
+            (daily > 0. && self.macro_economy.credit_spot_quote(&unit, &center, good, kg).is_ok()).then_some((good, kg))
+        }).expect("marketed local staple with two days of cover");
+        let node = &self.macro_economy.local[&center];
+        let before = node.goods[good].inventory + node.relief_food.get(good).copied().unwrap_or_default();
+        self.macro_economy.procure_crisis_relief(&unit, &center, good, kg, true, |_| panic!("requisition paid twice")).unwrap();
+        let node = &self.macro_economy.local[&center];
+        assert!((node.goods[good].inventory + node.relief_food[good] - before).abs() <= 1e-10 * before.max(1.));
+        center
     }
 
     fn managed_residents(&self, external: &BTreeMap<String, u64>) -> io::Result<BTreeMap<String, u64>> {

@@ -216,6 +216,9 @@ pub(crate) struct LocalMarket {
     pub(super) history: history::TradeHistory,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub relief_food: BTreeMap<String,f64>,
+    // Pending kilograms are a designation within relief_food, never extra stock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) public_meals: Option<Box<seasonal::PublicMeals>>,
     #[serde(default, skip_serializing_if = "seasonal::ReserveBook::is_empty")]
     pub(crate) seasonal: seasonal::ReserveBook,
     /// Unretired participation bought by this catchment's proprietor wallet.
@@ -903,7 +906,7 @@ impl MacroEconomy {
                     civic_upkeep: BTreeMap::new(),
             civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
                     history: history::TradeHistory::new(&self.inputs),
-                    relief_food: BTreeMap::new(),
+                    relief_food: BTreeMap::new(), public_meals: None,
                     seasonal: Default::default(), opening_float_share: None,
                     unit: unit.into(),
                     goods,
@@ -1782,7 +1785,13 @@ impl LocalMarket {
                 .copied()
                 .unwrap_or(0.);
             let store=self.relief_food.entry(g.commodity_id.clone()).or_default();
-            let ration=self.seasonal.release_public(&g.commodity_id, quantity, *store, self.nutrition < 0.8);
+            let held = self.public_meals.as_deref().map_or(0., |m| m.held(&g.commodity_id));
+            let emergency = self.nutrition < 0.8;
+            let ordinary = if held > 0. {
+                let available = self.seasonal.releasable(&g.commodity_id, *store, emergency);
+                quantity.min((available - held - 2. * f64::EPSILON * store.max(1.)).max(0.))
+            } else { quantity };
+            let ration=self.seasonal.release_public(&g.commodity_id, ordinary, *store, emergency);
             #[cfg(test)]
             split::mutation(None, &g.commodity_id, Kind::Household, ration, *store);
             *store-=ration;
@@ -3082,7 +3091,7 @@ mod migration_cash_tests {
             civic_upkeep: BTreeMap::new(),
             civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
             history: history::TradeHistory::default(),
-            relief_food: BTreeMap::new(),
+            relief_food: BTreeMap::new(), public_meals: None,
             seasonal: Default::default(), opening_float_share: None,
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
@@ -3123,6 +3132,31 @@ mod migration_cash_tests {
         assert_eq!(local.seasonal.release_public("wheat",4.,10.,false),2.);
         assert_eq!(local.seasonal.release_public("wheat",4.,8.,true),4.);
         assert_eq!(local.seasonal.granary["wheat"],4.);
+        let mut queue = seasonal::PublicMeals { day: 1, reviewed: true, ..Default::default() };
+        // Two applicants share 2 kg with 6 kg of household need. Each
+        // draw accrues half a seat. A reload keeps the next turn.
+        let draw = |q: &mut seasonal::PublicMeals| q.queue(
+            vec!["b".into(), "a".into()], vec![("rye", 2, -0.004)], 0.006, 0.002, 0);
+        draw(&mut queue);
+        assert!(queue.pending.is_empty());
+        queue = serde_json::from_value(serde_json::to_value(queue).unwrap()).unwrap();
+        draw(&mut queue);
+        assert_eq!(queue.pending.remove("a").as_deref(), Some("rye"));
+        draw(&mut queue);
+        draw(&mut queue);
+        assert_eq!(queue.pending["b"], "rye");
+        local.seasonal.windows.insert("rye".into(), (crop(243,45.),1.));
+        local.seasonal.granary.insert("rye".into(),0.002);
+        local.relief_food.insert("rye".into(),0.002);
+        assert!(!local.covers_public_meals("rye",1,false));
+        assert!(local.covers_public_meals("rye",1,true));
+        queue.emergency = true;
+        local.public_meals = Some(Box::new(queue));
+        assert!(local.take_public_meal("fixture","b",1).is_none());
+        assert_eq!(local.take_public_meal("fixture","b",2).as_deref(), Some("rye"));
+        assert!(local.take_public_meal("fixture","b",2).is_none());
+        assert_eq!(local.relief_food["rye"],0.001);
+        assert_eq!(local.seasonal.granary["rye"],0.001);
         // Own crop is physical, not subsidized: no harvest/insufficient surplus
         // yields none, and only the smallholder share enters private storage.
         assert_eq!(local.seasonal.keep_harvest("wheat",0.,20.,2.,0.5,1.),0.);

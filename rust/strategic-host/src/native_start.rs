@@ -1360,7 +1360,24 @@ impl ViewInput {
                 let outcome = day.food_shortfall.map_or("需求已满足", |reason| reason.label());
                 format!("上次结算 {}/{} 千克 · {outcome}", day.food_received_milli, day.food_required_milli)
             });
-            work.push(json!({"label":"每日生计", "details":[today,last]}));
+            let mut details = vec![today, last];
+            if let Some(day) = livelihood.last_day {
+                details.push(format!("上次自动购粮支出 {}", world.local_currency().amount(day.automatic_food_expense)));
+                if let Some(intake) = livelihood.last_food_intake.filter(|i| i.day == day.day) {
+                    for portion in &intake.portions {
+                        if let Some(issue) = &portion.public_issue {
+                            details.push(format!("公粮实领 · {} {} 千克 · 无偿 · {}",
+                                names::entity_or("commodities", &portion.commodity, &portion.commodity, false),
+                                issue.quantity_milli, issue.center));
+                        }
+                    }
+                }
+            }
+            if let Some(good) = world.pending_public_meal(&world.player().id) {
+                details.push(format!("本站待领 · {} 1 千克 · 下次结算仍缺粮时领取",
+                    names::entity_or("commodities", good, good, false)));
+            }
+            work.push(json!({"label":"每日生计", "details":details}));
         }
 
         if let Some((_, household)) = world.household_of(&world.player().id) {

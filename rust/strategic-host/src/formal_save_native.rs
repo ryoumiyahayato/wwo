@@ -568,6 +568,12 @@ impl WorldBootstrap {
             {
                 return Err(invalid("unknown government in import duty terms"));
             }
+            if let crate::formal_macro::SettlementMode::Relief(terms) = row.settlement() {
+                if !world.recognized_fiscal_owner(&terms.owner)
+                    || terms.duties.iter().any(|(owner, _)| !world.recognized_fiscal_owner(owner)) {
+                    return Err(invalid("unknown government in relief contract"));
+                }
+            }
             if let crate::formal_macro::SettlementMode::InternalReference(terms) = row.settlement() {
                 for party in [&terms.seller, &terms.buyer] {
                     if world.market_firm(party.organization())? != *party {
@@ -710,6 +716,7 @@ impl WorldBootstrap {
         world.restore_district_policy()?;
         world.validate_organization_activity()?;
         world.validate_dock_work()?;
+        world.validate_public_meals(day)?;
         world.validate_enterprise_construction()?;
         world.validate_military_reserves()?;
         // Validate legacy cohorts, domain effects and original event counts
