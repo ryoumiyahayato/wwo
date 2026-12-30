@@ -2937,13 +2937,21 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             // this fade a trace of water turns on a full dark outline.
             var keyline = smoothstep(.19,.68,wm.land_near)
                 * (1. - smoothstep(.76,1.,shore.wet)) * coast_detail * surface;
-            // Let the existing swell and paper grain interrupt the nib
-            // only on the marine side of a resolved mixed footprint.
-            if profile.x>0. && shore.wet<1. && lake_mask==0. && ice==0. && mpp<125.
+            let bank_share=wm.land_near*.62+wm.land_mid*.38;
+            let reflectance=mix(vec3f(.315,.445,.403),vec3f(.226,.401,.417),wm.sea_blend);
+            // The incoming pigment already contains both sides of the
+            // footprint. Retain it where the water wash would bury the
+            // bank, without trying to unmix a tiny dry fraction.
+            if profile.x>0. && shore.wet<1. && coverage<1. && lake_mask==0. && ice==0. && mpp<125.
                 && view.settings.y<.5 && view.map_style.y>.5 && view.road_layer.x==0u
                 && view.chart_origin.w==0. && water_weight(shore.sample)>=1. {
                 let ink_break=smoothstep(-.42,.33,granule+.61*profile.z);
-                keyline*=1.-(.28+.59*ink_break)*profile.x*marine_share*(1.-smoothstep(62.,125.,mpp));
+                let contact=smoothstep(0.,.06,1.-coverage)*smoothstep(.04,.42,bank_share);
+                let return_weight=contact*marine_share*(1.-smoothstep(62.,125.,mpp))
+                    *(.62+.22*ink_break)*smoothstep(.04,.35,profile.x);
+                let bank_return=mix(color,reflectance,.44*(1.-smoothstep(.10,.32,1.-coverage)));
+                water_col=mix(water_col,bank_return,return_weight);
+                keyline*=1.-return_weight;
             }
             let sheltered=1.-smoothstep(.16,.79,wm.fetch);
             water_col = mix(water_col,vec3f(.147,.317,.329),wash * (.29 + granule * .11)*(1.-.53*reach_light));
@@ -2952,10 +2960,8 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
             // Use the dry fractions already measured around this water
             // pixel. Reflect the bank in the shallows of open lakes and
             // bays, leaving narrow channels and dry neighbouring pixels out.
-            let bank_share=wm.land_near*.62+wm.land_mid*.38;
             let reach=smoothstep(.15,.55,wm.fetch)*smoothstep(.02,.48,bank_share);
             let fringe=surface*reach*(1.-smoothstep(112.,405.,mpp));
-            let reflectance=mix(vec3f(.315,.445,.403),vec3f(.226,.401,.417),wm.sea_blend);
             water_col=mix(water_col,reflectance,fringe*(.39+.18*granule)*reflection_gain);
         }
     }
