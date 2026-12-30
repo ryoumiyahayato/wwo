@@ -1384,7 +1384,11 @@ mod tests {
         let decide=w.organization_motions(&id).iter().find(|m|m.number==second).unwrap().decide;
         w.advance_migrated_domains((decide-w.clock.current_day())*MINUTES_PER_DAY,&BTreeMap::new())?;
         let vote=w.organization_motions(&id).iter().find(|m|m.number==second).unwrap();
-        assert_eq!(vote.stage,Stage::Approved,"{vote:?}");
+        assert_eq!(vote.stage,Stage::Approved,
+            "{vote:?}。权源 {:?}，原单复核 {:?}，占位/容量 {:?}，实际产线 {:?}，货批 {:?}",
+            w.measure_basis(&id,&vote.measure), w.check_allocation(&org,&resume),
+            w.allocation_view(&org).map(|v|(v.active,v.capacity)),
+            w.private_credit().sites.get(&org).map(|s|s.daily_capacity), lots(&w));
         assert_eq!(slots(&w)?,0);
         assert_eq!(lots(&w),stopped);
         assert!(w.org_registry.allocation.kit_terminated(&order.key));

@@ -406,19 +406,21 @@ impl InitialWorld {
                 || self.org_registry.live(id).is_ok_and(|row|
                     self.appointment_before_election(row, self.clock.current_day())
                     && self.org_registry.office(id).is_none_or(|o| o.since_day <= m.opened));
-            current && self.same_mandate(id, m) && self.measure_basis(id, &m.measure).ok() == Some(m.basis)
-                && self.check_local_decision(id, &m.measure).is_ok()
+            if !current || !self.same_mandate(id, m) || self.measure_basis(id, &m.measure)? != m.basis {
+                return Err(invalid("事项或法定权源已变化"));
+            }
+            self.check_local_decision(id, &m.measure)
         }).collect();
         let required: Vec<_> = choices.iter()
             .map(|m| self.requires_supermajority(id, &m.measure)).collect();
-        let best = tallies.iter().enumerate().filter(|(i, t)| valid[*i] && t.carried(required[*i]))
+        let best = tallies.iter().enumerate().filter(|(i, t)| valid[*i].is_ok() && t.carried(required[*i]))
             .map(|(_, t)| t.support).max();
         let ties = best.is_some_and(|w| tallies.iter().enumerate()
-            .filter(|(i, t)| t.support == w && valid[*i] && t.carried(required[*i])).count() > 1);
+            .filter(|(i, t)| t.support == w && valid[*i].is_ok() && t.carried(required[*i])).count() > 1);
         let today = self.clock.current_day();
         for (i, &n) in numbers.iter().enumerate() {
             let tally = tallies[i];
-            let prevailed = valid[i] && !ties && Some(tally.support) == best && tally.carried(required[i]);
+            let prevailed = valid[i].is_ok() && !ties && Some(tally.support) == best && tally.carried(required[i]);
             let fiscal_rejection = if prevailed {
                 if let Measure::Levy { axis, before, after } = self.motion(id, n)?.measure {
                     !self.hear_levy(id, axis, before, after)?
@@ -436,13 +438,16 @@ impl InitialWorld {
                 m.stage = Stage::Rejected;
                 m.closed = Some(today);
                 m.note = if fiscal_rejection { "财政审议未获通过，维持原税率" }
-                    else if !valid[i] { "事项或法定权源已变化" }
+                    else if valid[i].is_err() { "事项或法定权源已变化" }
                     else if tally.veto > 0 { "有权主体主动否决" }
                     else if ties { "替案同票，维持原状" }
                     else if tally.total() == 0 || !tally.quorum() { "未达法定出席数" }
                     else if required[i] && !tally.supermajority() { "未达全体三分之二" }
                     else if tally.support <= tally.oppose { "支持未超过反对" }
                     else { "其他方案获更多支持" }.into();
+                if let (Measure::Allocate(_), Err(reason)) = (&m.measure, &valid[i]) {
+                    m.note = reason.to_string();
+                }
                 self.org_registry.councils.totals.rejected += 1;
             }
         }
