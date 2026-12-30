@@ -23,8 +23,14 @@ pub(super) struct State {
     focused_lot: Option<u64>,
     removing: Option<u64>,
     quote: Option<(u64, FreightSaleQuote)>,
+    preview: Option<RouteQuote>,
+}
+
+struct RouteQuote {
+    minute: i64,
+    actor: String,
+    shipment: ShipmentPreview,
     schedule: Option<(i64, i64)>,
-    preview: Option<ShipmentPreview>,
 }
 
 fn reason(r: DenyReason) -> &'static str {
@@ -200,7 +206,10 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
         }
         list.route_summary.push(format!("计划每批 {cargo} · 净利下限 {}",
             w.organization_currency(&req.organization).amount(req.minimum_margin_centimes)));
-        if let Some((start,end)) = state.schedule {
+        let preview = state.preview.as_ref().filter(|p| p.minute == w.clock().snapshot().total_minutes
+            && p.actor == w.character().id && &p.shipment.request == req && w.player_alive()
+            && w.org_can_manage_standing_route(&req.organization, &p.actor));
+        if let Some((start,end)) = preview.and_then(|p| p.schedule) {
             list.route_summary.push(format!("预览发运 {}",crate::market_ui::shipment_time(start)));
             list.route_summary.push(format!("预计到达 {}",crate::market_ui::shipment_time(end)));
         }
@@ -220,8 +229,8 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
         }
         list.route_controls(margins);
         list.button("询价", Control::Commerce(Preview));
-        if let Some(q) = state.preview.as_ref().filter(|q| &q.request == req
-            && w.org_can_manage_standing_route(&req.organization, &w.character().id)) {
+        if let Some(p) = preview {
+            let q = &p.shipment;
             let money = w.organization_currency(&req.organization);
             list.text(format!("进货 {} · 运费 {}",money.amount(q.purchase_centimes),money.amount(q.fare_centimes)));
             if q.premium_centimes > 0 {
@@ -231,6 +240,8 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
             list.text(format!("每批需占用 {} · 登记时不扣款",money.amount(q.required_centimes)));
             list.text(format!("电报货值 {} · 毛利 {}",money.amount(q.telegraph_value_centimes),money.amount(q.gross_margin_centimes)));
             list.text(format!("预计损耗 {} · 预计净利 {}",money.amount(q.expected_loss_centimes),money.amount(q.expected_margin_centimes)));
+        } else if state.preview.is_some() {
+            list.note("原报价已失效，请重新询价。");
         }
         list.button("确认登记", Control::Commerce(Register));
         return;
@@ -378,7 +389,6 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
     let stale = || io::Error::other("商簿内容有变，请重新选择");
     let state = &mut desk.commerce;
     desk.message.clear();
-    state.schedule = None;
     state.preview = None;
     match order {
         Home => *state = State::default(),
@@ -429,14 +439,11 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
         }
         Preview => {
             let req = state.draft.as_ref().ok_or_else(stale)?;
-            let money = w.organization_currency(&req.organization);
             desk.message = match w.preview_shipment_schedule(&actor, req) {
                 Ok((q, times)) => {
-                    state.schedule = times;
-                    let message = format!("每批占用 {} · 预计净利 {}",
-                        money.amount(q.required_centimes), money.amount(q.expected_margin_centimes));
-                    state.preview = Some(q);
-                    message
+                    state.preview = Some(RouteQuote { minute: w.clock().snapshot().total_minutes,
+                        actor, shipment: q, schedule: times });
+                    String::new()
                 }
                 Err(r) => reason(r).into(),
             };
@@ -534,10 +541,10 @@ mod tests {
         let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
         let bootstrap = WorldBootstrap::load_from(&data).unwrap();
         let mut world = bootstrap.create("british_isles_1900").unwrap();
-        world.advance_migrated_domains(1440, &std::collections::BTreeMap::new()).unwrap();
         let shop = "organization:opening_london_merchant";
         world.accept_organization_partnership(shop).unwrap();
         world.contribute_to_business(shop, 500).unwrap();
+        world.advance_migrated_domains(1440, &std::collections::BTreeMap::new()).unwrap();
         let mut desk = Desk::default();
         desk.open(Drawer::Commerce);
         desk.commerce.draft = Some(ShipmentRequest {
