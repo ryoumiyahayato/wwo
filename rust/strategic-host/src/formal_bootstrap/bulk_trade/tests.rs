@@ -275,7 +275,13 @@ fn net_price_beats_shorter_cover_for_the_last_exportable_tonne() {
         let target = w.stock_center(&buyer, TOKYO);
         let capital = w.macro_economy.local[&target].producer_cash;
         let reserve = w.macro_economy.markets()[&buyer].gold_reserve_units;
-        let cash = w.macro_economy.trade_budget(&buyer, &w.ledger) - reserve.floor() as i64;
+        let market = &w.macro_economy.markets()[&buyer];
+        let cash = w.macro_economy.trade_budget(&buyer, &w.ledger) - market.convertible();
+        let imports = market.import_budget();
+        let liquid = w.ledger.market_cash(&market.id);
+        let payer = crate::formal_ledger::Ledger::market_account_id(&market.id);
+        assert_eq!(w.macro_economy.any_staple_budget(&buyer, &w.ledger), 0);
+        assert_eq!(w.macro_economy.reorder_cash(&target), 0);
         let (actual, budget) = w.ledger.cash_conservation();
         assert_eq!(actual, budget);
         let vouchers = w.ledger.monetary_vouchers().len();
@@ -293,16 +299,26 @@ fn net_price_beats_shorter_cover_for_the_last_exportable_tonne() {
         assert!(plan.route().legs.iter().any(|leg| leg.mode == TransportMode::Shipping));
         assert_eq!(value, 10);
         assert_eq!(fare, plan.fare_centimes());
-        // Ledger conversions must match the full debit to the buyer's working
-        // capital plus only the fare left after spending free market receipts.
-        let draw = (fare - cash).max(0);
+        let premium = crate::formal_macro::marine_premium(w.transport.marine_cover_bp(plan.route()), value);
+        assert_eq!(carriage.marine_premium_centimes, Some(premium));
+        assert!(premium > 0 && w.ledger.has_payment(&format!("marine-premium:{}", row.shipment.id),
+            &payer, crate::formal_ledger::MARINE_MUTUAL, premium, "marine_premium", &row.shipment.id));
+        let duty = crate::formal_ledger::Ledger::import_quote_total(carriage.import_duties.as_deref().unwrap()).unwrap();
+        assert_eq!(w.ledger.held_import_duty(&row.shipment.id, &payer).unwrap(), duty);
+        // Free receipts cover the landed bill first. Import specie only covers goods.
+        let bill = value + fare + premium + duty;
+        let deficit = (bill - cash).max(0);
+        let import = deficit.min(value).min(imports);
+        let draw = deficit - import;
+        assert_eq!(w.ledger.market_cash(&w.macro_economy.markets()[&buyer].id), liquid - bill + deficit);
+        assert_eq!(w.macro_economy.markets()[&buyer].import_budget(), imports - import);
         assert_eq!(w.macro_economy.local[&target].producer_cash, capital - value as f64);
         assert_eq!(w.macro_economy.markets()[&buyer].gold_reserve_units, reserve - draw as f64);
         let converted = &w.ledger.monetary_vouchers()[vouchers..];
         assert!(converted.iter().all(|v| v.kind == crate::formal_ledger::MonetaryVoucherKind::CurrencyIssuance
             && v.id.starts_with("issuance:reserve_conversion:")));
-        assert_eq!(converted.iter().map(|v| v.amount).sum::<i64>(), value + draw);
-        let expected = budget + i128::from(value + draw);
+        assert_eq!(converted.iter().map(|v| v.amount).sum::<i64>(), deficit);
+        let expected = budget + i128::from(deficit);
         assert_eq!(w.ledger.cash_conservation(), (expected, expected));
     }
 }
