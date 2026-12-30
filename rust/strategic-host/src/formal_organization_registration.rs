@@ -1618,17 +1618,22 @@ mod tests {
     fn check_old_native_slot(historical: bool) {
         let bootstrap = WorldBootstrap::load().unwrap();
         // These pre-organization slots used either aggregate counts or the v1 census partitions.
-        let mut old = bootstrap.base_opening_version_at("german_empire", None, None, None, historical.then_some(1)).unwrap();
+        // Build the preceding roster before opening markets. As on restore, a ledger
+        // without subscriptions must not seed new factories or funded households.
+        let mut ledger = Ledger::initialize_people(bootstrap.residents.iter().map(|(person, cash)| (person.as_str(), *cash))).unwrap();
+        WorkOpening::load(|unit, place| (unit == "country_fra").then(|| place.to_owned())).unwrap().open_accounts(&mut ledger).unwrap();
+        ledger.ensure_transport_account().unwrap();
+        let mut old = bootstrap.opening_with_controller("german_empire", None, None, None,
+            historical.then_some(1), false, Some(&ledger), crate::formal_bootstrap::MarketLayout::Wave1).unwrap();
+        old.ledger = ledger;
         if historical {
             let seine = old.residence_unit_at("place:paris").unwrap().to_owned();
             let anonymous = old.population.unclassified(&seine).unwrap();
             old.transfer_unmanaged_population(&seine, "country_fra", anonymous, 0).unwrap();
         }
-        // Reproduce the preceding native account roster: named residents and the two Paris firms.
-        old.ledger = Ledger::initialize_people(bootstrap.residents.iter().map(|(person, cash)| (person.as_str(), *cash))).unwrap();
-        WorkOpening::load(|unit, place| (unit == "country_fra").then(|| place.to_owned())).unwrap().open_accounts(&mut old.ledger).unwrap();
-        old.ledger.ensure_transport_account().unwrap();
-        old.advance_migrated_domains(60, &BTreeMap::new()).unwrap();
+        // Date the original purchase within day zero. Current settlement needs
+        // the currency book that the native loader opens for this older slot.
+        old.clock.advance_minutes(60).unwrap();
         let price = old.quote_stock("bread", 1).unwrap().unit_centimes;
         old.buy_local_stock("market:legacy_aggregate:german_empire", "bread", 1, price, "old-purchase").unwrap();
         assert!(old.ledger.default_account("firm:opening_berlin_merchant").is_none());
@@ -1657,7 +1662,7 @@ mod tests {
         std::fs::write(&path, slot).unwrap();
         let migrated = read_native_slot(&path, &bootstrap);
         std::fs::remove_file(path).unwrap();
-        let world = migrated.unwrap();
+        let world = migrated.unwrap_or_else(|error| panic!("old slot historical={historical}: {error}"));
         assert_eq!(world.population.totals(), old.population.totals());
         assert_eq!(world.clock(), old.clock());
         assert_eq!(world.holding_milli("bread"), old.holding_milli("bread"));
