@@ -1306,15 +1306,27 @@ fn shore_paint_enabled(mpp:f32) -> bool {
 fn narrow_reach_candidate(at:vec2u) -> bool {
     let width=u32(view.viewport.x);
     let col=at.x/4u;
-    if col<2u || col+2u>=width/4u {return false;}
-    let row=1u+at.y*((width+3u)/4u)+col;
+    if col<2u || col+2u>=width/4u || at.y==0u || at.y+1u>=u32(view.viewport.y) {return false;}
+    let stride=(width+3u)/4u;
+    let row=1u+at.y*stride+col;
     let words=vec4u(water_pixels[row-2u],water_pixels[row-1u],
                     water_pixels[row+1u],water_pixels[row+2u]);
     let low=vec4u(0x01010101u);
-    if any((words&low)!=low) {return false;}
+    let current=water_pixels[row];
+    if any((words&low)!=low) || (current&low.x)!=low.x {return false;}
     let hits=countOneBits((words>>vec4u(1u))&low);
-    let count=hits.x+hits.y+hits.z+hits.w;
-    return count>0u && count<8u;
+    let count=hits.x+hits.y+hits.z+hits.w+countOneBits((current>>1u)&low.x);
+    if count>0u {return count<8u;}
+    // A bend can leave every centre dry along this scanline. Include
+    // diagonal neighbours across word boundaries only on that miss.
+    let above=row-stride;
+    let below=row+stride;
+    let north=vec3u(water_pixels[above-1u],water_pixels[above],water_pixels[above+1u]);
+    let south=vec3u(water_pixels[below-1u],water_pixels[below],water_pixels[below+1u]);
+    if any((north&south&low.xyz)!=low.xyz) {return false;}
+    let nearby=countOneBits(((north|south)>>vec3u(1u))&low.xyz);
+    let columns=nearby.x+nearby.y+nearby.z;
+    return columns>0u && columns<6u;
 }
 
 // Refine only the colour of a mixed, resident pixel. Each rotated-grid
