@@ -471,6 +471,20 @@ impl InitialWorld {
             let office = offices.iter().find(|(_, town)| *town == place).map(|(id, _)| id.as_str());
             self.fill_local_vacancies(&place, office, seekers, &members)?;
         }
+        // Ordinary applications have gone first. Protect referrals still in
+        // transit and a local player's chance to apply before moving a contract.
+        let mut reserved = BTreeMap::<String, usize>::new();
+        for (person, id, _) in self.work.referrals() {
+            if !self.work.has_contract(person) && person != self.player
+                && self.work_opening.entry_job(id).is_some_and(|job|
+                    self.current_place(person) == Some(job.place.as_str())
+                    && !self.work.ready_to_apply(&self.work_opening, person, job, self.clock.current_day())) {
+                *reserved.entry(id.to_owned()).or_default() += 1;
+            }
+        }
+        for person in &candidates {
+            self.reassign_idle_counter_worker(person, &reserved);
+        }
         let ordinary = candidates.len();
         for (person, place) in liaisons {
             if !self.work.has_contract(&person) && !self.work_opening.entry_jobs_at(&place)
@@ -519,6 +533,43 @@ impl InitialWorld {
             }
         }
         Ok(())
+    }
+
+    // Called only for the unbooked civilian applicant list, never officers,
+    // managers or the player. A quiet counter alone does not end employment.
+    fn reassign_idle_counter_worker(&mut self, person: &str, reserved: &BTreeMap<String, usize>) {
+        let Some(old) = self.work.contract(&self.work_opening, person) else { return };
+        if !self.work_opening.regional_employer(&old.employer)
+            || self.work_opening.manager_job(&old.id).is_some() || self.merchant_needs_worker(&old.employer)
+            || !self.person_age_years(person).is_ok_and(|age| age >= 18) { return; }
+        let Some(place) = self.current_place(person) else { return };
+        if self.clock.current_day() == 0 && self.player_current_place() == Some(place) { return; }
+        let day = self.clock.current_day();
+        let minute = self.clock.snapshot().total_minutes;
+        let next = self.work_opening.entry_jobs_at(place).filter(|job| {
+            if job.employer == old.employer || job.wage_per_hour <= 0
+                || !crate::formal_work::shift_fits(job, minute)
+                || self.work.has_referral(person, &job.id)
+                    && !self.work.ready_to_apply(&self.work_opening, person, job, day) { return false; }
+            let player = !self.work.has_contract(&self.player) && self.player_current_place() == Some(place)
+                && self.can_take_organization_job(&self.player, job);
+            self.work.vacancies(job) > reserved.get(&job.id).copied().unwrap_or_default() + usize::from(player)
+                && self.can_take_organization_job(person, job)
+        }).max_by_key(|job| (job.wage_per_hour, Reverse(&job.id)));
+        let Some(job) = next else { return };
+        if self.administrative_opening.district_for_place(place, self.place_coordinates(place))
+            .and_then(|id| self.administration().get(id)).is_some_and(|d| d.contested) { return; }
+        let place = place.to_owned();
+        let id = job.id.clone();
+        if !self.work.ready_to_apply(&self.work_opening, person, job, day) {
+            // Reading all notices must not bypass another introduction's delay.
+            if self.work_opening.entry_jobs_at(&place).any(|j| self.work.has_referral(person, &j.id)
+                && !self.work.ready_to_apply(&self.work_opening, person, j, day)) { return; }
+            self.work.consult_local_notices(&self.work_opening, person, &place);
+        }
+        if self.work.switch_and_book_entry(&self.work_opening, person, &place, &id, self.clock) {
+            self.release_ended_employment_offices(person);
+        }
     }
 
     fn fill_local_vacancies(&mut self, place: &str, office: Option<&str>, mut seekers: Vec<String>,
@@ -764,6 +815,10 @@ mod tests {
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
         assert_eq!(world.counter_handover_workers(firm), BTreeSet::from([worker]));
+        assert!(!world.merchant_needs_worker(firm));
+        world.settle_organization_employment().unwrap();
+        assert_eq!(world.work.contract(&world.work_opening, worker).unwrap().id, job);
+        assert!(world.work.booking(worker).is_none());
         world.work.release(worker).unwrap();
         let liaison = world.active_coordinator(office).unwrap().to_owned();
         world.settle_organization_employment().unwrap();

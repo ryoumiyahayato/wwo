@@ -341,6 +341,22 @@ impl WorkState {
         Ok(())
     }
 
+    // The employer and the applicant have already been checked by the daily
+    // dispatch. Commit the new contract only together with a full local shift.
+    pub(crate) fn switch_and_book_entry(&mut self, opening: &WorkOpening, actor: &str,
+        place: &str, next: &str, clock: GameClock) -> bool {
+        let Some(job) = opening.entry_job(next) else { return false };
+        let minute = clock.snapshot().total_minutes;
+        if self.contract(opening, actor).is_none_or(|old| old.id == next || opening.manager_job(&old.id).is_some())
+            || self.booking(actor).is_some() || self.vacancies(job) == 0 || job.place != place
+            || !shift_fits(job, minute) || !self.ready_to_apply(opening, actor, job, clock.current_day()) {
+            return false;
+        }
+        self.contracts.insert(actor.into(), next.into());
+        self.bookings.insert(actor.into(), minute);
+        true
+    }
+
     pub(crate) fn promote_to_vacancy(&mut self, actor: &str, next: &Job) -> io::Result<()> {
         if self.booking(actor).is_some() || self.vacancies(next) == 0 {
             return Err(invalid("岗位已满或当前班次尚未结清"));
@@ -506,13 +522,46 @@ impl WorkState {
     }
 }
 
-fn shift_fits(job: &Job, minute: i64) -> bool {
+pub(crate) fn shift_fits(job: &Job, minute: i64) -> bool {
     MINUTES_PER_DAY - minute % MINUTES_PER_DAY >= job.hours * MINUTES_PER_HOUR
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn entry_transfer_keeps_contract_until_an_informed_vacant_shift_can_be_booked() {
+        let opening = WorkOpening::load(|unit, place| (unit == "country_fra").then(|| place.to_owned())).unwrap();
+        let mut work = WorkState::default();
+        let mut clock = GameClock::default();
+        let place = "place:paris";
+        let person = "person:opening_paris_association_jobseeker";
+        let first = "job:opening_paris_workshop";
+        let next = "job:opening_paris_bakery";
+        work.learn_referral(person, first, 0);
+        clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        work.apply(&opening, person, first, Some(place), 1).unwrap();
+        work.learn_referral(person, next, 1);
+        assert!(!work.switch_and_book_entry(&opening, person, place, next, clock));
+        clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+        let applicant = "person:formal_generated_country_fra_0002";
+        work.apply(&opening, applicant, next, Some(place), 2).unwrap();
+        assert!(!work.switch_and_book_entry(&opening, person, place, next, clock));
+        work.release(applicant).unwrap();
+        assert!(!work.switch_and_book_entry(&opening, person, "place:rouen", next, clock));
+        clock.advance_minutes(MINUTES_PER_DAY - MINUTES_PER_HOUR).unwrap();
+        assert!(!work.switch_and_book_entry(&opening, person, place, next, clock));
+        assert_eq!(work.contract(&opening, person).unwrap().id, first);
+        assert_eq!(work.booking(person), None);
+        clock.advance_minutes(MINUTES_PER_HOUR).unwrap();
+        assert!(work.switch_and_book_entry(&opening, person, place, next, clock));
+        assert_eq!(work.vacancies(opening.job(first).unwrap()), 1);
+        assert!(!work.switch_and_book_entry(&opening, person, place, first, clock));
+        assert_eq!(work.contract(&opening, person).unwrap().id, next);
+        assert_eq!(work.booking(person), Some(3 * MINUTES_PER_DAY));
+        assert!(work.validate(&opening, clock, |_| Some(place), |_| true));
+    }
 
     #[test]
     fn employment_persists_during_absence_but_work_requires_presence_and_time() {
