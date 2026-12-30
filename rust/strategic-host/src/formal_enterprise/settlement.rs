@@ -772,37 +772,74 @@ mod tests {
     };
     use std::sync::Arc;
 
-    const MILLS: [&str; 2] = [
-        "firm:market_opening_market_center_place_ghent_flour_mill",
-        "firm:market_opening_market_center_place_istanbul_flour_mill",
-    ];
+    fn hiring_mills(world: &mut InitialWorld) -> Vec<String> {
+        let local = world.local_economic_inputs(&BTreeMap::new());
+        let labor = world.shift_labor(world.clock());
+        let mut candidates = Vec::new();
+        for (plant, _) in world.industrial_plants() {
+            if plant.recipe != "flour_mill" || plant.outputs.get("flour").copied().unwrap_or(0) <= 0
+                || plant.inputs.is_empty() || world.industrial_watch(plant).is_none()
+                || world.industrial_shift_principal(plant) != Some((plant.organization(), plant.firm()))
+                || world.finance.auctions.state_owned(&plant.firm())
+                || world.organization(&plant.organization()).is_some_and(|o| world.public_business(o))
+            { continue; }
+            let center = world.credit_center(plant).unwrap();
+            let crew = plant.workers_per_batch;
+            let (adults, unknown, recruitable) = labor[&plant.labor_pool];
+            let regular = adults + unknown.min(i64::from(plant.crew_from_unclassified));
+            if regular + recruitable < crew || local[&center].hours < (plant.shift_hours() * crew) as f64 { continue; }
+            // A one-lot bid must be able to pay a whole extra centime at the 5% cap.
+            let wage = |bp| world.macro_economy.industrial_wage_bill(plant, &center, crew, bp).round();
+            if wage(10_500) <= wage(10_000) { continue; }
+            candidates.push((regular >= crew, regular, plant.firm(), plant.polity.clone(), center));
+        }
+        candidates.sort();
+        let mut mills = Vec::new();
+        let mut polities = std::collections::BTreeSet::new();
+        let mut centers = std::collections::BTreeSet::new();
+        for (_, _, firm, polity, center) in candidates {
+            if polities.contains(&polity) || centers.contains(&center) { continue; }
+            println!("hiring mill={firm} polity={polity} center={center}");
+            polities.insert(polity);
+            centers.insert(center);
+            mills.push(firm);
+            if mills.len() == 2 { break; }
+        }
+        assert_eq!(mills.len(), 2, "need two independent opening flour mills: {mills:?}");
+        mills
+    }
 
     // Local inputs require no carriage. Each mill has a paid order and
     // materials for a shift. Only the first day's hours are unavailable.
     fn hiring_fixture(world: &mut InitialWorld) {
         let mut opening = EnterpriseOpening::default();
         let before = world.ledger.cash_conservation();
-        for firm in MILLS {
+        for firm in &hiring_mills(world) {
             let plant = world.enterprise_opening.industry[firm].clone();
+            let line = world.enterprises.lines.get(firm).map_or(&plant, |l| &l.plant);
             let center = world.credit_center(&plant).unwrap();
             let batches = 1;
-            for (good, units) in &plant.inputs {
+            for (good, units) in &line.inputs {
                 world.macro_economy.set_test_local_inventory(&center, good, (units * batches) as f64 / 1000.);
             }
             let good = "flour";
-            let quantity = plant.outputs[good] as f64 * batches as f64 / 1000.;
+            let lot = line.outputs[good];
+            let quantity = lot as f64 * batches as f64 / 1000.;
             world.macro_economy.set_test_local_inventory(&center, good, 0.);
             let price = 2_000.;
             let bill = (quantity * price).ceil() as i64;
             world.prepay_test_order(firm, &center, good, bill);
+            let minute = world.clock.snapshot().total_minutes;
+            assert_eq!(world.ledger.payment(&format!("fixture:advance:{firm}:{minute}")).unwrap().amount, bill);
             let node = world.macro_economy.local.get_mut(&center).unwrap();
             node.goods.get_mut(good).unwrap().set_price(price);
             node.set_test_factory_order(good, quantity);
+            assert!(world.macro_economy.commission_batches(&center, good, lot) > 0, "{firm}");
             let payer = world.ledger.cash_accounts().filter(|(_, role, _)| *role == "r1_cohort")
                 .max_by_key(|(_, _, cash)| *cash).unwrap().0.to_owned();
             world.ledger.transfer(&format!("fixture:payroll:{firm}"), &payer,
                 &plant.account(), bill, 0, "goods", firm).unwrap();
-            opening.industry.insert(firm.into(), plant);
+            opening.industry.insert(firm.clone(), plant);
         }
         world.enterprise_opening = Arc::new(opening);
         assert_eq!(world.ledger.cash_conservation(), before);
@@ -811,8 +848,7 @@ mod tests {
     fn settle_hiring_day(world: &mut InitialWorld, day: i64) {
         world.clock.advance_minutes(crate::formal_clock::MINUTES_PER_DAY).unwrap();
         let mut inputs = world.local_economic_inputs(&BTreeMap::new());
-        for firm in MILLS {
-            let plant = &world.enterprise_opening.industry[firm];
+        for (plant, _) in world.industrial_plants() {
             let center = world.credit_center(plant).unwrap();
             let available = &mut inputs.get_mut(&center).unwrap().hours;
             if day == 1 {
@@ -888,14 +924,14 @@ mod tests {
         hiring_fixture(&mut world);
         settle_hiring_day(&mut world, 1);
         let vacancies = vacancies(&world);
-        for firm in MILLS {
+        for firm in world.enterprise_opening.industry.keys() {
             assert!(vacancies.contains_key(firm), "{firm}: {:?}", world.stopped_plant_attributions().get(firm));
             assert!(private_distribution::hiring_bid(world.stopped_plant_attributions().get(firm), 2));
             let plant = &world.enterprise_opening.industry[firm];
             let crisis = world.dynamic_crises.industry_effects(2);
             assert!(!world.enterprises.industry_daily_batches.contains_key(firm));
-            assert!(matches!(world.industrial_recruitment(plant, &plant.organization(), 2, &crisis),
-                Some((Recruitment::HiringBid, lots)) if lots > 0));
+            let offer = world.industrial_recruitment(plant, &plant.organization(), 2, &crisis);
+            assert!(matches!(offer, Some((Recruitment::HiringBid, lots)) if lots > 0), "{firm}: {offer:?}");
         }
         settle_hiring_day(&mut world, 2);
         let hired = paid_hires(&world, &vacancies);
