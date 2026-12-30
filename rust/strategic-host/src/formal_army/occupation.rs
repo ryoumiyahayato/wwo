@@ -269,7 +269,7 @@ impl InitialWorld {
     /// Staff must already be present, stationary, out of battle and fed by the
     /// existing ration settlement. The same unit cannot serve two districts,
     /// and its regular daily food is never purchased a second time.
-    pub(super) fn settle_occupation_duties(&mut self) {
+    pub(super) fn settle_occupation_duties(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         let mut next = BTreeMap::new();
         let mut by_district = BTreeMap::<AdminId, Vec<(&str, &StrategicArmy, u64)>>::new();
@@ -316,7 +316,6 @@ impl InitialWorld {
         }
         // The enclave's treaty is not a transfer of sovereignty. Only actual
         // dependent districts can incur this burden; dominions keep home rule.
-        let mut requests = Vec::new();
         if let Some(book) = self.administrative_market_book() {
             let mut prices = BTreeMap::new();
             let seized: BTreeSet<_> = self.dynamic_crisis_log().iter().filter_map(|r| {
@@ -340,16 +339,10 @@ impl InitialWorld {
                 let residents = residents_of(id);
                 if residents == 0 {continue}
                 let required = u64::try_from((u128::from(residents) * u128::from(pressure)).div_ceil(10_000_000)).unwrap_or(u64::MAX);
-                let mut fed = 0u64; let mut present = 0u64; let mut incumbent = None;
-                for &(army_id,unit,count) in by_district.get(&id).into_iter().flatten() {
+                let mut fed = 0u64;
+                for &(_,unit,count) in by_district.get(&id).into_iter().flatten() {
                     if unit.government == parent.organization {
-                        fed = fed.saturating_add(count); present = present.saturating_add(unit.strength);
-                        incumbent.get_or_insert_with(|| army_id.to_owned());
-                    }
-                }
-                if day % 7 == 0 && present < required {
-                    if let Some(unit) = incumbent {
-                        requests.push((parent.organization.clone(), unit, (required-present).min(50)));
+                        fed = fed.saturating_add(count);
                     }
                 }
                 next.insert(id, DistrictDuty {controller: parent.organization.clone(), required,
@@ -359,16 +352,188 @@ impl InitialWorld {
         let exposures = next.iter().filter_map(|(&d,r)|
             r.colonial_unrest.map(|bp| (d,bp/100))).collect();
         self.armies.occupation_duties = next;
-        if self.armies.colonial_review_day == Some(day) {return}
+        if self.armies.colonial_review_day == Some(day) {return Ok(())}
         self.armies.colonial_review_day = Some(day);
         self.settle_exposed_ethos(&exposures, SocialTraitAxis::Radicalization, 1);
-        // No synthetic border unit. Only the incumbent formation can request
-        // people via the normal capacity, kit and treasury-funded passage checks.
-        // Insufficient seats, cash or volunteers leave the obligation outstanding.
-        for (owner,unit,headcount) in requests {
-            let _ = self.reinforce_army(&owner, &unit, headcount);
-        }
         self.defend_dominions(day);
+        if day % 7 == 0 && !self.armies.units.is_empty() {
+            self.review_colonial_garrisons(day)?;
+        }
+        Ok(())
+    }
+
+    fn available_for_garrison(&self, id: &str, army: &StrategicArmy, day: i64) -> bool {
+        army.destination.is_none() && army.supply == ArmySupply::Connected
+            && army.condition.arrears_centimes == 0 && army.condition.shortage_days == 0
+            && army.ordnance.last_day == Some(day)
+            && army.ordnance.rations.as_ref().is_some_and(|r| r.shortfall_milli() == 0)
+            && self.army_supplied_by_home(army) && self.military_counter_public(army)
+            && self.army_directive(id).posture == ArmyPosture::Attack
+            && !self.armies.pending.iter().any(|pending| pending == id)
+            && !self.player_commands_army(id) && self.can_order_army_march(&army.government, id)
+            && self.active_policing(id).next().is_none()
+            && !self.administration().concessions().any(|(_, lease)| lease.branch == army.organization)
+    }
+
+    /// A dependent administration can admit the protector's troops without
+    /// transferring its territory, recruitment pool or stores to that power.
+    pub(super) fn colonial_post_authorized(&self, owner: &str, district: AdminId) -> bool {
+        let Some((subject, parent)) = self.imperial_district(district) else { return false };
+        if parent.organization != owner
+            || subject.status == super::super::organization_registration::GovernmentStatus::Dominion
+            || !self.fiscal_affiliation(subject, parent).is_some_and(|a|
+                a.obligations.protection && a.obligations.supplies
+                    && a.can_direct(crate::org_core::SuperiorRight::Command))
+            || !self.administration().get(district).is_some_and(|state|
+                state.occupation == crate::administrative::Occupation::Unoccupied
+                    && state.controlling_government_org_id.as_deref().is_some_and(|id|
+                        id == owner || id == subject.organization))
+        { return false; }
+        [owner, subject.organization.as_str()].into_iter().all(|id|
+            self.org_registry.reporting_row(id).is_some_and(|row|
+                row.efficiency_bp() > 0 && self.organization_operating(id)
+                    && (!self.org_registry.office_registered(row.id()) || self.org_registry.office_control(row.id()) > 0)))
+    }
+
+    fn review_colonial_garrisons(&mut self, day: i64) -> io::Result<()> {
+        use std::cmp::Reverse;
+        let mut needs = Vec::new();
+        for (&district, duty) in &self.armies.occupation_duties {
+            let Some(unrest) = duty.colonial_unrest else { continue };
+            if duty.supplied >= duty.required { continue; }
+            let owner = &duty.controller;
+            if !self.colonial_post_authorized(owner, district)
+                || self.imperial_district(district).is_some_and(|(subject, _)| self.player_directs(&subject.organization))
+            { continue; }
+            needs.push((Reverse(unrest), Reverse(duty.required - duty.supplied), district,
+                owner.clone(), duty.required));
+        }
+        if needs.is_empty() { return Ok(()); }
+        needs.sort_unstable();
+        let mut funding = BTreeMap::new();
+        for (_, _, _, owner, _) in &needs {
+            funding.entry(owner.clone()).or_insert_with(|| {
+                if self.player_directs(owner) || self.military_pay_overdue(owner) { return 0; }
+                let Some(treasury) = self.ledger.default_account(owner) else { return 0 };
+                let unpaid = i64::try_from(self.wages.unpaid_for(treasury.account_id)).unwrap_or(i64::MAX);
+                self.discretionary_cash(owner).saturating_sub(unpaid)
+            });
+        }
+        funding.retain(|_, balance| *balance > 0);
+        if funding.is_empty() { return Ok(()); }
+        let incoming: BTreeMap<_, _> = self.armies.troop_transits.values().filter_map(|row| {
+            let (army, owner, district, members) = row.assignment()?;
+            Some((army, (owner, district, members)))
+        }).collect();
+        let mut reserves = BTreeMap::<String, Vec<String>>::new();
+        let mut stationed = BTreeMap::<AdminId, (u64, Vec<String>)>::new();
+        let mut approaching = BTreeSet::new();
+        for (id, army) in &self.armies.units {
+            if !funding.contains_key(&army.government) || army.strength == 0
+                || !self.home_commands_army(army) || self.army_unavailable_for_land(id) {
+                continue;
+            }
+            if let Some(goal) = army.destination {
+                if let Some(d) = self.land_march_point(goal)?.and_then(|p| self.administrative_opening.district_at(p)) {
+                    approaching.insert((army.government.clone(), d));
+                }
+                continue;
+            }
+            let Some(d) = self.deployed_district(army) else { continue };
+            if let Some(duty) = self.armies.occupation_duties.get(&d) {
+                if duty.controller != army.government || duty.colonial_unrest.is_none() { continue; }
+                // Pending arrivals reduce the demand for a new booking only.
+                // They have not arrived or eaten here and cannot count as service.
+                let (total, candidates) = stationed.entry(d).or_default();
+                *total = total.saturating_add(army.strength);
+                if let Some(&(owner, target, n)) = incoming.get(id.as_str()) {
+                    if owner == army.government && target == d { *total = total.saturating_add(n); }
+                } else if self.available_for_garrison(id, army, day) {
+                    candidates.push(id.clone());
+                }
+            } else if d == army.district && !incoming.contains_key(id.as_str())
+                && army.ordnance.ammunition_bp > 0 && self.available_for_garrison(id, army, day)
+                && self.admits_reinforcements(&army.government, d)
+                && self.validate_concession_entry(&army.government, army.point).is_ok()
+            {
+                // A deployed relief force cannot be bounced between districts.
+                reserves.entry(army.government.clone()).or_default().push(id.clone());
+            }
+        }
+        for (Reverse(unrest), _, district, owner, required) in needs {
+            let Some(&cash) = funding.get(&owner) else { continue };
+            if approaching.contains(&(owner.clone(), district)) { continue; }
+            if let Some((present, candidates)) = stationed.get(&district) {
+                let count = required.saturating_sub(*present).min(50);
+                if count == 0 || candidates.is_empty() { continue; }
+                let wages = crate::formal_work::Job::watch_centimes(count)? * 7;
+                let budget = cash - wages;
+                if budget < 0 { continue; }
+                if self.reinforce_garrison(&owner, candidates, count, budget)? {
+                    funding.remove(&owner);
+                }
+            } else if unrest >= 3 * UNREST_STEP_BP {
+                let Some(units) = reserves.get(&owner) else { continue };
+                if self.dispatch_colonial_relief(&owner, units, district)? {
+                    funding.remove(&owner);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn reinforce_garrison(&mut self, owner: &str, candidates: &[String], count: u64, budget: i64)
+        -> io::Result<bool>
+    {
+        for id in candidates {
+            if let composition::Reinforcement::Accepted = self.try_reinforce_army(owner, id, count, budget)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Consider a week's normal land march at most. These checks place no
+    /// personnel on the destination roll and spend no fuel, wages or food.
+    fn dispatch_colonial_relief(&mut self, owner: &str, reserves: &[String], district: AdminId)
+        -> io::Result<bool>
+    {
+        let sites = self.army_sites()?;
+        let mut options = Vec::new();
+        let radius = (7 * DAILY_MARCH_METRES) as f64;
+        for cell in sites.district_keys(district) {
+            let Some(center) = cell.interior_point() else { continue };
+            if !strategic(cell) || !reserves.iter().any(|id|
+                ground_distance_metres(self.armies.units[id].point, center) <= radius + cell.step_m())
+            { continue; }
+            let Some(point) = self.land_march_point(cell)? else { continue };
+            if self.administrative_opening.district_at(point) != Some(district) { continue; }
+            for id in reserves {
+                let distance = ground_distance_metres(self.armies.units[id].point, point);
+                if distance <= radius { options.push((distance as u64, id, cell)); }
+            }
+        }
+        options.sort_unstable();
+        let mut admits = BTreeMap::new();
+        'candidate: for (_, id, cell) in options {
+            let Some(end) = self.land_march_point(cell)? else { continue };
+            let mut probe = self.armies.units[id].clone();
+            loop {
+                let (point, arrived) = march_leg(probe.point, end, MARCH_LEG_METRES as f64);
+                let Some(d) = self.administrative_opening.district_at(point) else { continue 'candidate };
+                if !*admits.entry(d).or_insert_with(|| self.admits_reinforcements(owner, d))
+                    || self.validate_concession_entry(owner, point).is_err()
+                    || !self.administrative_opening.land_segment(probe.point, point)?
+                { continue 'candidate; }
+                probe.point = point;
+                if arrived { break; }
+            }
+            probe.cell = cell;
+            if self.validate_army_march(owner, id, cell).is_err() || !sites.army_supplied(self, &probe) { continue; }
+            self.order_army_march(owner, id, cell)?;
+            return Ok(true);
+        }
+        Ok(false)
     }
 
     // Home rule carries no peacetime garrison quota. A public enemy formation

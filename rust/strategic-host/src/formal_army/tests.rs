@@ -150,6 +150,96 @@ fn shared_county_muster_draws_once_and_stops_after_a_partial_transfer() -> io::R
 }
 
 #[test]
+fn garrison_retries_before_booking_and_recalled_passengers_never_join() -> io::Result<()> {
+    use crate::org_core::Percent;
+    let b = WorldBootstrap::load()?;
+    let mut w = b.create("british_isles_1900")?;
+    let (place, owner, _, scale) = CASES[0];
+    wave5::settle_opening_fronts(&mut w, owner);
+    let candidates = [String::from("army:post_first"), String::from("army:post_second")];
+    let [first, second] = &candidates;
+    for id in &candidates { w.recruit_army(id, owner, place, 20, scale)?; }
+    let district = w.armies()[second].district;
+    let pool = w.armies()[second].pool.clone();
+    let serving = |w: &InitialWorld| w.population.cohorts_in(&pool)
+        .map(|(cohort, _, _)| w.service.cohort_serving(&pool, cohort)).sum::<u64>();
+    let enrolled = serving(&w);
+    // Keep the first unit on defence. The second is already at a domestic
+    // rail station outside the London register. Only the new intake travels.
+    w.armies.directives.entry(first.clone()).or_default().posture = ArmyPosture::Defend;
+    let cell = ["place:manchester", "place:liverpool"].into_iter().find_map(|place| {
+        let cell = w.world_military_cell_at(w.place_coordinates(place)?, 5)?;
+        let point = w.land_march_point(cell).ok()??;
+        let d = w.administrative_opening.district_at(point)?;
+        (d != district && w.reinforcement_station(owner, d, point).is_some()).then_some(cell)
+    }).expect("second British passenger station");
+    w.stage_army_on_land(second, cell);
+    w.refresh_administrative_markets();
+    let cash = |w: &InitialWorld| w.ledger.default_account(owner).unwrap().available;
+    let from = w.transport.network().routing_node(place).unwrap().to_owned();
+    let receiver = &w.armies()[second];
+    let to = w.reinforcement_station(owner, w.deployed_district(receiver).unwrap(), receiver.point)
+        .unwrap().to_owned();
+    let quote = w.transport.quote(&from, &to, crate::transport::ModeSet::ALL, 5, w.clock.snapshot().total_minutes)?;
+    let gap = 2 * quote.fare_centimes() - cash(&w);
+    if gap > 0 {
+        let treasury = w.ledger.treasury_account(owner)?;
+        let market = w.market_unit_at(place).unwrap().to_owned();
+        w.macro_economy.fund_scenario_treasury(&market, &mut w.ledger, &treasury, 0, gap)?;
+    }
+    let before = cash(&w);
+    assert!(!w.reinforce_garrison(owner, &candidates, 5, 0)?);
+    assert_eq!(cash(&w), before);
+    assert!(w.armies.troop_transits.is_empty());
+    assert_eq!(serving(&w), enrolled);
+    assert!(w.reinforce_garrison(owner, &candidates, 5, before)?);
+    assert!(!w.reinforce_garrison(owner, &candidates, 5, before)?);
+    let ticket = w.troop_reservation_ids().next().expect("one paid intake");
+    let plan = w.transport.plan(ticket).unwrap();
+    let (start, finish, fare) = (plan.first_departure_minute(), plan.arrival_minute(), plan.fare_centimes());
+    assert_eq!(fare, quote.fare_centimes());
+    assert_eq!(cash(&w), before - fare);
+    assert_eq!(serving(&w), enrolled + 5);
+    let mut w = b.restore_native(serde_json::from_value(w.snapshot())?)?;
+    assert_eq!(w.armies.troop_transits.len(), 1);
+    assert_eq!(w.armies.troop_transits[&ticket].assignment(),
+        Some((second.as_str(), owner, w.deployed_district(&w.armies()[second]).unwrap(), 5)));
+    if start > w.clock.snapshot().total_minutes {
+        w.advance_migrated_domains(start - w.clock.snapshot().total_minutes, &BTreeMap::new())?;
+    }
+    assert!(w.transport.moving(ticket));
+    let unit = w.armies()[second].organization.clone();
+    w.org_registry.set_parent_control(&unit, Percent::new(0)?)?;
+    w.settle_troop_transits()?;
+    assert!(w.armies.troop_transits[&ticket].assignment().is_none());
+    w.org_registry.set_parent_control(&unit, Percent::new(100)?)?;
+    let mut w = b.restore_native(serde_json::from_value(w.snapshot())?)?;
+    assert!(w.armies.troop_transits[&ticket].assignment().is_none());
+    let paid = cash(&w);
+    w.clock.advance_minutes(finish - w.clock.snapshot().total_minutes)?;
+    w.transport.advance(finish);
+    let refund = w.transport.unused_fare(ticket).unwrap_or(0);
+    assert!(refund < fare);
+    w.settle_troop_transits()?;
+    w.settle_troop_transits()?;
+    assert!(w.armies.troop_transits.is_empty() && w.transport.plan(ticket).is_none());
+    assert_eq!(cash(&w), paid + refund);
+    assert_eq!(w.armies()[first].strength, 20);
+    assert_eq!(w.armies()[second].strength, 20);
+    assert_eq!(serving(&w), enrolled);
+    assert!(w.reinforce_garrison(owner, &candidates, u64::MAX, before).is_err());
+    w.reinforce_army(owner, second, 5)?;
+    let ticket = w.troop_reservation_ids().next().unwrap();
+    let finish = w.transport.plan(ticket).unwrap().arrival_minute();
+    w.clock.advance_minutes(finish - w.clock.snapshot().total_minutes)?;
+    w.transport.advance(finish);
+    w.settle_troop_transits()?;
+    assert_eq!(w.armies()[second].strength, 25);
+    assert_eq!(serving(&w), enrolled + 5);
+    Ok(())
+}
+
+#[test]
 fn recruited_army_rebuilds_markets_before_the_next_day() {
     let b = opening();
     for (place, owner, _, scale) in CASES {
@@ -486,6 +576,7 @@ fn canada_relief_requires_public_invasion_war_and_supplied_command() -> io::Resu
     }).expect("accessible Canadian station and adjacent land");
     w.stage_army_on_land(guard, origin);
     w.stage_army_on_land(enemy, target);
+    assert!(!w.colonial_post_authorized(uk, w.deployed_district(&w.armies()[guard]).unwrap()));
     let day = w.clock.current_day();
     w.defend_dominions(day);
     assert_eq!(w.armies()[guard].destination, None);
@@ -520,7 +611,7 @@ fn canada_relief_requires_public_invasion_war_and_supplied_command() -> io::Resu
     w.defend_dominions(day);
     assert_eq!(w.armies()[guard].destination, None, "no effective command");
     w.org_registry.set_parent_control(&guarding_org, Percent::new(100)?)?;
-    w.settle_occupation_duties();
+    w.settle_occupation_duties()?;
     assert_eq!(w.armies()[guard].destination, Some(target));
     assert_eq!(w.armies()[guard].cell, origin);
     assert_eq!(w.armies()[guard].ordnance.last_spending, cost);

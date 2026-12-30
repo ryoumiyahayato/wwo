@@ -433,11 +433,22 @@ impl InitialWorld {
     /// civilian balance and the lowest local response, never additive quotas.
     fn muster_response(&self, owner: &str, district: AdminId, pool: &str) -> Option<u16> {
         let mut response = self.recruitment_response_bp(owner, district);
-        let Some(members) = self.population.joint_register(pool) else { return Some(response) };
+        self.visit_joint_muster(owner, district, pool, |d| {
+            response = response.min(self.recruitment_response_bp(owner, d));
+        })?;
+        Some(response)
+    }
+
+    // A paid intake must retain the register's legal authority en route.
+    // Its volunteers have already consented. Do not poll them a second time.
+    fn visit_joint_muster(&self, owner: &str, district: AdminId, pool: &str,
+        mut visit: impl FnMut(AdminId)) -> Option<()>
+    {
+        let Some(members) = self.population.joint_register(pool) else { return Some(()) };
         let opening = &self.administrative_opening;
         let shared = opening.places.iter().any(|(p, &d)| d != district && self.population.partition_at(p)
             .or_else(|| self.transport.network().population_at(p)) == Some(pool));
-        if !shared { return Some(response); }
+        if !shared { return Some(()); }
         let polity = self.joint_muster_polity(owner, district)?;
         for name in members {
             let &d = self.district_resources.by_region.get(name)?;
@@ -445,9 +456,9 @@ impl InitialWorld {
                 || !self.registration_allows_recruitment(d) || !self.district_owes_military_service(d,owner) {
                 return None;
             }
-            response = response.min(self.recruitment_response_bp(owner,d));
+            visit(d);
         }
-        Some(response)
+        Some(())
     }
 
     fn army_volunteers(&self, owner: &str, district: AdminId, pool: &str, limit: u64)
@@ -854,7 +865,7 @@ impl InitialWorld {
 
     pub(super) fn advance_army_day(&mut self) -> io::Result<()> {
         if self.armies.units.is_empty() {
-            self.settle_occupation_duties();
+            self.settle_occupation_duties()?;
             self.settle_war_exhaustion()?;
             self.settle_battlefield_salvage();
             return Ok(());
@@ -997,7 +1008,7 @@ impl InitialWorld {
             }
         }
         self.settle_camp_meals()?;
-        self.settle_occupation_duties();
+        self.settle_occupation_duties()?;
         self.settle_war_exhaustion()?;
         self.settle_battlefield_salvage();
         Ok(())

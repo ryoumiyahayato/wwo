@@ -135,9 +135,18 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn controlled_logistics_station(
         &self, owner: &str, district: crate::administrative::AdminId, point: [f64; 2],
     ) -> Option<&str> {
-        use crate::transport::{NodeCoverage, NodeKind};
         if self.administration().get(district)?.controlling_government_org_id.as_deref() != Some(owner)
             || self.supply_controller(district) != Some(owner) { return None; }
+        self.connected_military_station(district, point)
+    }
+
+    pub(super) fn reinforcement_station(&self, owner: &str, district: AdminId, point: [f64; 2]) -> Option<&str> {
+        if !self.admits_reinforcements(owner, district) { return None; }
+        self.connected_military_station(district, point)
+    }
+
+    fn connected_military_station(&self, district: AdminId, point: [f64; 2]) -> Option<&str> {
+        use crate::transport::{NodeCoverage, NodeKind};
         let network = self.transport.network();
         network.nodes().filter(|node|
             matches!(node.kind, NodeKind::City | NodeKind::Port)
@@ -162,7 +171,7 @@ impl InitialWorld {
         }
         let receiving = self.deployed_district(a)?;
         let origin = self.transport.network().routing_node(&a.recruiting_place)?;
-        let terminal = self.controlled_logistics_station(&a.government, receiving, a.point)?;
+        let terminal = self.reinforcement_station(&a.government, receiving, a.point)?;
         if origin == terminal || a.destination.is_some() || self.armies.engaged(id)
             || self.army_unavailable_for_land(id) || a.condition.shortage_days != 0
             || a.condition.arrears_centimes != 0
