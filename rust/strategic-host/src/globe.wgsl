@@ -1360,9 +1360,9 @@ fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,corner:bool,narrow:bool) -> Sho
     let center=water_bit(raw.sample);
     let area=clamp(.25*wet,.51*center,.49+.51*center);
     let fade=1.-smoothstep(96.,125.,mpp);
-    // Keep more of the diagonal filter only when all four subpixels
-    // missed the turn. Both inputs still give the centre the majority.
-    let detail=select(.84,.50,uniform_corner);
+    // On the geographic map keep the full centre-majority bank filter
+    // when all four resident subpixels miss a single confirmed turn.
+    let detail=select(.84,select(.50,0.,view.settings.y<.5),uniform_corner);
     return Shore(raw.sample,raw.basin,mix(raw.wet,area,detail*fade));
 }
 
