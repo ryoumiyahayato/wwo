@@ -2559,6 +2559,21 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let shade_leaf=deep*(.86+.14*closure)+vec3f(.042,.052,.021)*shoulder;
         material=mix(material,shade_leaf,canopy_lay*(.32+.23*closure))
             +vec3f(.084,.098,.054)*canopy_lay*leaf_light;
+        if oil && farm==0. && land.crop==0. {
+            // Carry shade across the packed stand, including the spaces
+            // between visible tree meshes. Open only the lit side of a
+            // gap, following the same leaf gradient as the crown above.
+            let shelter=smoothstep(.19,.86,closure+.16*valley-.21*aspect);
+            let opening=smoothstep(-.23,.34,crown_light+.31*fine+.26*face
+                +.37*(.48-closure)-.14*valley);
+            let under=material*vec3f(.51,.65,.86)+vec3f(.003,.012,.029);
+            let crown=material*vec3f(.84,.97,1.03)+vec3f(.012,.016,.023);
+            let packed=mix(under,crown,opening*(1.-.38*shelter));
+            let lift=smoothstep(-.07,.48,face+.37*aspect+.21*fine);
+            let light=opening*lift*(.41+.59*loaded)*(1.-.52*smoothstep(48.,100.,mpp));
+            let leaves=packed+vec3f(.111,.105,.037)*light;
+            material=mix(material,leaves,canopy_lay*(.58+.37*shelter));
+        }
     }
     let stand_light=.53*sweep+.38*country+.23*drift+.68*(shoulder-.5)
         +.10*(.5-moisture)+.14*(.5-closure);
