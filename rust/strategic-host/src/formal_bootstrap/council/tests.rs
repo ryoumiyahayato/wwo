@@ -521,6 +521,10 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         (p.to_owned(), (cabinet, job, available(p), wage, food))
     }).collect::<BTreeMap<_,_>>();
     let mut prior_livelihoods = livelihoods(&w);
+    // Keep the latest amount per invoice as work moves from claims to
+    // evidence and then leaves the receipt window.
+    let mut observed_shifts = BTreeMap::<String, i64>::new();
+    let mut payroll_by_worker = BTreeMap::<String, (i64, i64, i64)>::new();
     let mut changed_offices = 0;
     let duration = std::env::var("WWO_ORG_DAYS").ok()
         .and_then(|d| d.parse::<i64>().ok()).unwrap_or(56).max(56);
@@ -547,6 +551,17 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         let (actual, authorized) = w.ledger.cash_conservation();
         assert_eq!(actual, authorized, "day {day}");
         if day % 7 == 0 || day == 1 || day == duration {
+            observed_shifts = w.wages.observed_shifts().map(|(id, person, hours, due, paid)| {
+                let total = payroll_by_worker.entry(person.to_owned()).or_default();
+                if let Some(previous) = observed_shifts.get(id) {
+                    total.2 += paid - *previous;
+                } else {
+                    total.0 += hours;
+                    total.1 += due;
+                    total.2 += paid;
+                }
+                (id.to_owned(), paid)
+            }).collect();
             // The recourse window covers seven days. Include only receipts
             // since the previous observation, excluding retained old disputes.
             for shipment in w.macro_economy.settled_cargo().iter().chain(w.macro_economy.last_arrivals()) {
@@ -583,12 +598,13 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                             matches!(holder, Some(Principal::Person(p)) if p == person).then_some(id.as_str()))
                             .collect::<Vec<_>>();
                         let prior = prior_livelihoods.get(person);
+                        let payroll = payroll_by_worker.get(person).copied().unwrap_or_default();
                         let last_pay = w.ledger.personal_receipts(person)
                             .find(|r| r.incoming && r.kind == "wage" && r.minute <= i64::from(death.day) * MINUTES_PER_DAY)
                             .map(|r| (r.minute / MINUTES_PER_DAY, r.id, r.amount));
                         let final_meal = last.map(|l| (l.day, l.food_shortfall, l.consecutive_shortfall_days,
                             l.food_received_milli, l.automatic_food_expense));
-                        println!("death {person} day {} {} prior day {observed} seats {seats:?} [cabinet/title/treasury/allowance/retail,job/employer/cash/booking/due,wallet,last wage or support,shortage] {prior:?} latest pay {last_pay:?} final meal {final_meal:?}",
+                        println!("death {person} day {} {} prior day {observed} seats {seats:?} [cabinet/title/treasury/allowance/retail,job/employer/cash/booking/due,wallet,last wage or support,shortage] {prior:?} latest pay {last_pay:?} observed hours/accrued/paid through {day} {payroll:?} final meal {final_meal:?}",
                             death.day, death.cause);
                     }
                 } else if let (Some(food), Some(reason)) = (last, reason) {

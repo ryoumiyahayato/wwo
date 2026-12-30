@@ -10,6 +10,10 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 #[derive(Clone, Default, Deserialize)]
 pub(crate) struct WorkOpening {
     jobs: Vec<Job>,
+    #[serde(skip)]
+    jobs_by_place: BTreeMap<String, Vec<usize>>,
+    #[serde(skip)]
+    job_index: BTreeMap<String, usize>,
     // Appointed posts share the shop's terms, never its public counter vacancy.
     #[serde(skip)]
     managers: BTreeMap<String, Job>,
@@ -93,9 +97,8 @@ impl WorkOpening {
             opening.information.extend(region.information);
             opening.labor_response_policies.extend(region.labor_response_policies);
         }
-        let mut ids = BTreeSet::new();
-        for job in &opening.jobs {
-            if !ids.insert(&job.id) || !(1..=24).contains(&job.hours) || job.positions == 0
+        for (index, job) in opening.jobs.iter().enumerate() {
+            if opening.job_index.insert(job.id.clone(), index).is_some() || !(1..=24).contains(&job.hours) || job.positions == 0
                 || !(0..=MAX_AMOUNT / job.hours.max(1)).contains(&job.wage_per_hour)
                 || !(0..=365).contains(&job.wage_delay)
                 || !(0..=365).contains(&job.notice_delay)
@@ -103,6 +106,7 @@ impl WorkOpening {
             {
                 return Err(invalid("invalid formal opening employment terms"));
             }
+            opening.jobs_by_place.entry(job.place.clone()).or_default().push(index);
         }
         Ok(opening)
     }
@@ -130,7 +134,7 @@ impl WorkOpening {
             if terms.positions == 0 || !(1..=24).contains(&terms.hours) || !(0..=365).contains(&terms.wage_delay)
                 || !(1..=MAX_AMOUNT / terms.hours).contains(&terms.wage_per_hour)
                 || self.firms.iter().any(|row| row.id == *firm || row.account_id == *account)
-                || self.jobs.iter().any(|row| row.id == *id) {
+                || self.job_index.contains_key(id) {
                 return Err(invalid("营业岗位条款无效或登记重复"));
             }
             // Positive opening cash issues currency. A regional shop can instead
@@ -143,6 +147,8 @@ impl WorkOpening {
             let manager = Job { id: format!("manager:{firm}"), label: Some("商号经理".into()),
                 positions: 1, ..counter.clone() };
             self.managers.insert(manager.id.clone(), manager);
+            self.job_index.insert(counter.id.clone(), self.jobs.len());
+            self.jobs_by_place.entry(counter.place.clone()).or_default().push(self.jobs.len());
             self.jobs.push(counter);
         }
         Ok(())
@@ -168,8 +174,12 @@ impl WorkOpening {
         Ok(())
     }
 
-    pub(crate) fn entry_jobs_at<'a>(&'a self, place: &'a str) -> impl Iterator<Item = &'a Job> {
-        self.jobs.iter().filter(move |job| job.place == place && job.skill <= 1)
+    fn jobs_at(&self, place: &str) -> impl Iterator<Item = &Job> {
+        self.jobs_by_place.get(place).into_iter().flatten().map(move |&i| &self.jobs[i])
+    }
+
+    pub(crate) fn entry_jobs_at(&self, place: &str) -> impl Iterator<Item = &Job> {
+        self.jobs_at(place).filter(|job| job.skill <= 1)
     }
 
     pub(crate) fn refuses_arrears(&self, actor: &str, oldest_due: impl FnOnce() -> Option<i64>, day: i64) -> bool {
@@ -177,21 +187,19 @@ impl WorkOpening {
             .is_some_and(|policy| oldest_due().is_some_and(|due| day - due >= policy.arrears_days))
     }
 
-    fn known_jobs<'a>(&'a self, actor_id: &'a str, day: i64) -> impl Iterator<Item = &'a Job> {
-        self.jobs.iter().filter(move |job| {
-            self.actors.iter().any(|actor| actor.id == actor_id && actor.skill >= job.skill)
-                && self.information.iter().any(|notice| notice.actor == actor_id && notice.kind == "job"
-                    && notice.candidate == job.id && notice.delivery_day <= day)
-        })
+    fn delivered(&self, actor_id: &str, job: &Job, day: i64) -> bool {
+        self.actors.iter().any(|actor| actor.id == actor_id && actor.skill >= job.skill)
+            && self.information.iter().any(|notice| notice.actor == actor_id && notice.kind == "job"
+                && notice.candidate == job.id && notice.delivery_day <= day)
     }
 
     pub(crate) fn jobs<'a>(&'a self, actor: &'a str, current_place: Option<&'a str>, day: i64) -> impl Iterator<Item = &'a Job> {
-        self.known_jobs(actor, day).filter(move |job| current_place == Some(job.place.as_str()))
+        current_place.into_iter().flat_map(move |p| self.jobs_at(p))
+            .filter(move |job| self.delivered(actor, job, day))
     }
 
     pub(crate) fn find<'a>(&'a self, actor: &str, job: &str) -> Option<&'a Job> {
-        let actor = self.actors.iter().find(|row| row.id == actor)?;
-        self.known_jobs(&actor.id, i64::MAX).find(|row| row.id == job)
+        self.job(job).filter(|row| self.delivered(actor, row, i64::MAX))
     }
 
     pub(crate) fn entry_job(&self, id: &str) -> Option<&Job> {
@@ -203,7 +211,7 @@ impl WorkOpening {
     }
 
     pub(crate) fn job(&self, id: &str) -> Option<&Job> {
-        self.jobs.iter().find(|job| job.id == id)
+        self.job_index.get(id).map(|&i| &self.jobs[i])
     }
 
     pub(crate) fn opening_subscription(&self, employer: &str) -> Option<i64> {
@@ -230,8 +238,7 @@ impl WorkOpening {
 
 impl WorkState {
     pub(crate) fn has_unseen_entry_jobs(&self, opening: &WorkOpening, actor: &str, place: &str, day: i64) -> bool {
-        opening.jobs.iter().any(|job| job.place == place && job.skill <= 1
-            && self.vacancies(job) > 0 && !self.knows_job(opening, actor, job, day))
+        opening.entry_jobs_at(place).any(|job| self.vacancies(job) > 0 && !self.knows_job(opening, actor, job, day))
     }
 
     pub(crate) fn learn_referral(&mut self, actor: &str, job: &str, day: i64) {
@@ -247,14 +254,14 @@ impl WorkState {
     }
 
     pub(crate) fn ready_to_apply(&self, opening: &WorkOpening, actor: &str, job: &Job, day: i64) -> bool {
-        opening.known_jobs(actor, day).any(|known| known.id == job.id)
+        opening.delivered(actor, job, day)
             || self.local_notices.get(actor).is_some_and(|known| known.contains(&job.id))
             || self.referrals.get(actor).and_then(|known| known.get(&job.id))
                 .is_some_and(|learned| day - learned >= job.notice_delay)
     }
 
     pub(crate) fn consult_local_notices(&mut self, opening: &WorkOpening, actor: &str, place: &str) {
-        let seen = opening.jobs.iter().filter(|job| job.place == place && job.skill <= 1)
+        let seen = opening.entry_jobs_at(place)
             .map(|job| job.id.clone()).collect::<BTreeSet<_>>();
         if !seen.is_empty() {
             self.local_notices.entry(actor.to_owned()).or_default().extend(seen);
@@ -262,13 +269,12 @@ impl WorkState {
     }
 
     pub(crate) fn local_jobs<'a>(&'a self, opening: &'a WorkOpening, actor: &'a str, place: Option<&'a str>, day: i64) -> impl Iterator<Item = &'a Job> {
-        opening.jobs.iter().filter(move |job| {
-            place == Some(job.place.as_str()) && self.knows_job(opening, actor, job, day)
-        })
+        place.into_iter().flat_map(move |p| opening.jobs_at(p))
+            .filter(move |job| self.knows_job(opening, actor, job, day))
     }
 
     fn knows_job(&self, opening: &WorkOpening, actor: &str, job: &Job, day: i64) -> bool {
-        opening.known_jobs(actor, day).any(|row| row.id == job.id)
+        opening.delivered(actor, job, day)
             || self.has_referral(actor, &job.id)
             || self.local_notices.get(actor).is_some_and(|seen| seen.contains(&job.id))
     }
@@ -375,6 +381,15 @@ impl WorkState {
 
     pub(crate) fn booked_workers(&self) -> impl Iterator<Item = &String> { self.bookings.keys() }
 
+    pub(crate) fn dispatched_employees<'a>(&'a self, opening: &'a WorkOpening) -> impl Iterator<Item = &'a str> {
+        self.contracts.iter().filter_map(move |(person, id)| {
+            let job = opening.job(id)?;
+            // Counter contracts also cover applicants who read the public notice.
+            (self.has_referral(person, id) || opening.regional_employer(&job.employer))
+                .then_some(person.as_str())
+        })
+    }
+
     pub(crate) fn remove_actor(&mut self, actor: &str) {
         self.bookings.remove(actor);
         self.contracts.remove(actor);
@@ -417,7 +432,7 @@ impl WorkState {
             }
             if seen.is_empty() { errors.push(error(actor, "local_notices", "岗位公告记录为空")); }
             for id in seen {
-                if !opening.jobs.iter().any(|job| &job.id == id && job.skill <= 1) {
+                if opening.entry_job(id).is_none() {
                     errors.push(error(actor, "local_notices.job", "岗位未登记或不符合普通公告技能限制").with_dependency(id));
                 }
             }

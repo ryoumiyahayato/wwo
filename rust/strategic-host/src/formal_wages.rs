@@ -103,6 +103,12 @@ impl WageClaims {
 
     fn all(&self) -> impl Iterator<Item=(&String,&Claim)> { self.claims.iter().chain(&self.evidence) }
 
+    #[cfg(test)]
+    pub(crate) fn observed_shifts(&self) -> impl Iterator<Item = (&str, &str, i64, i64, i64)> {
+        self.all().filter(|(id, _)| id.starts_with("work:")).map(|(id, c)|
+            (id.as_str(), c.worker.as_str(), c.hours, c.amount, c.paid))
+    }
+
     pub(crate) fn claims(&self) -> &BTreeMap<String,Claim> { &self.claims }
     pub(crate) fn evidence(&self) -> &BTreeMap<String,Claim> { &self.evidence }
     pub(crate) fn loss_opening(&self) -> &WageLossOpening { &self.loss_opening }
