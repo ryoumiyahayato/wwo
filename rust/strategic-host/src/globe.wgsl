@@ -1206,29 +1206,42 @@ fn water_coverage(sample:u32, fallback:f32) -> f32 {
     return shore_coverage(Shore(sample,sample&3u,water_bit(sample)),fallback);
 }
 
-fn shore_class(pixel:vec2i, size:vec2i, center:u32) -> u32 {
+fn bank_class(pixel:vec2i, size:vec2i, center:u32) -> u32 {
     let at=clamp(pixel,vec2i(0),size-1);
     let sample=water_sample(vec2u(at),(u32(size.x)+3u)/4u);
     // A missing or newly arriving neighbour cannot move the resident bank.
     if sample==0u || ((sample>>2u)!=(center>>2u) && water_weight(sample)<water_weight(center)) {
-        return center&3u;
+        return 4u;
     }
     return sample&3u;
 }
 
-fn pixel_shore(at:vec2i,size:vec2i,center:u32) -> Shore {
-    var corner=false;
-    return pixel_bank(at,size,center,&corner);
+fn shore_class(pixel:vec2i, size:vec2i, center:u32) -> u32 {
+    let c=bank_class(pixel,size,center);
+    return select(c,center&3u,c==4u);
 }
 
-fn pixel_bank(at:vec2i,size:vec2i,center:u32,corner:ptr<function,bool>) -> Shore {
-    let adjacent=vec4u(shore_class(at-vec2i(1,0),size,center),shore_class(at+vec2i(1,0),size,center),
-                       shore_class(at-vec2i(0,1),size,center),shore_class(at+vec2i(0,1),size,center));
+struct BankHints {
+    corner:bool,
+    dry_rays:u32,
+    share:f32,
+}
+fn pixel_shore(at:vec2i,size:vec2i,center:u32) -> Shore {
+    var hints:BankHints;
+    return pixel_bank(at,size,center,&hints);
+}
+
+fn pixel_bank(at:vec2i,size:vec2i,center:u32,hints:ptr<function,BankHints>) -> Shore {
+    let sides=vec4u(bank_class(at-vec2i(1,0),size,center),bank_class(at+vec2i(1,0),size,center),
+                    bank_class(at-vec2i(0,1),size,center),bank_class(at+vec2i(0,1),size,center));
+    let c=vec4u(center&3u);
+    let adjacent=select(sides,c,sides==vec4u(4u));
     let axis=dot(vec4f((adjacent & vec4u(2u)) >> vec4u(1u)),vec4f(.25));
     var wet=.5*(water_bit(center)+axis);
     if wet>0. && wet<1. {
-        let corners=vec4u(shore_class(at-vec2i(1,1),size,center),shore_class(at+vec2i(1,1),size,center),
-                          shore_class(at-vec2i(1,-1),size,center),shore_class(at+vec2i(1,-1),size,center));
+        let slants=vec4u(bank_class(at-vec2i(1,1),size,center),bank_class(at+vec2i(1,1),size,center),
+                         bank_class(at-vec2i(1,-1),size,center),bank_class(at+vec2i(1,-1),size,center));
+        let corners=select(slants,c,slants==vec4u(4u));
         let diagonal=dot(vec4f((corners & vec4u(2u)) >> vec4u(1u)),vec4f(.25));
         wet+=.135*(diagonal-axis);
         // Require a full 2x2 quadrant of the centre class and the same
@@ -1240,8 +1253,26 @@ fn pixel_bank(at:vec2i,size:vec2i,center:u32,corner:ptr<function,bool>) -> Shore
             // Match corners in screen order: NW, SE, SW, NE.
             let quadrant=select(min(adjacent.xyxy,adjacent.zwwz),
                                 max(adjacent.xyxy,adjacent.zwwz),dry_center);
-            *corner=water_class==max(adjacent.z,adjacent.w) && (dry_center || (center&3u)==water_class)
+            (*hints).corner=water_class==max(adjacent.z,adjacent.w) && (dry_center || (center&3u)==water_class)
                 && all(corners==quadrant) && all(at>vec2i(0)) && all(at<size-1);
+        }
+        // One complete row or column of sea against two of land, or vice
+        // versa. Never count a centre substituted for an absent neighbour.
+        if (c.x==1u || c.x==2u) && all(at>=vec2i(4)) && all(at<size-4) {
+            let other=3u-c.x;
+            let across=vec2u(other,c.x);
+            let along=vec2u(c.x,other);
+            var dry=0u;
+            // BANK_RAYS order is E W S N SE SW NE NW.
+            if all(sides.zw==c.zw) && all(slants==sides.xyxy) {
+                if all(sides.xy==across) {dry=select(0xa2u,0x51u,c.x==1u);}
+                if all(sides.xy==along)  {dry=select(0x51u,0xa2u,c.x==1u);}
+            }
+            if all(sides.xy==c.xy) && all(slants==sides.zwwz) {
+                if all(sides.zw==across) {dry=select(0xc8u,0x34u,c.x==1u);}
+                if all(sides.zw==along)  {dry=select(0x34u,0xc8u,c.x==1u);}
+            }
+            (*hints).dry_rays=dry;
         }
     }
     let basin=select(max(max(adjacent.x,adjacent.y),max(adjacent.z,adjacent.w)),center&3u,water_bit(center)>0.);
@@ -1332,7 +1363,7 @@ fn narrow_reach_candidate(at:vec2u) -> bool {
 // Refine only the colour of a mixed, resident pixel. Each rotated-grid
 // point goes through the same inverse chart projection and QWG polygon
 // test as the centre. Missing or fading data leave the old coverage intact.
-fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,corner:bool,narrow:bool) -> Shore {
+fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,hints:ptr<function,BankHints>,narrow:bool) -> Shore {
     let missed=raw.wet<=0.;
     if (missed && !narrow) || raw.wet>=1. || water_weight(raw.sample)<1. {return raw;}
     if missed {
@@ -1341,12 +1372,12 @@ fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,corner:bool,narrow:bool) -> Sho
     var offsets=array<vec2f,4>(vec2f(-.125,-.375),vec2f(.375,-.125),
                                vec2f(.125,.375),vec2f(-.375,.125));
     var wet=0.;
-    var uniform_corner=corner;
+    var same_class=true;
     for (var i=0u;i<4u;i++) {
         let sample=projected_water(pixel+offsets[i]);
         if water_weight(sample)<1. {return raw;}
         if missed && (sample&3u)==2u {return raw;}
-        uniform_corner=uniform_corner && (sample&3u)==(raw.sample&3u);
+        same_class=same_class && (sample&3u)==(raw.sample&3u);
         wet+=water_bit(sample);
     }
     if missed {
@@ -1362,30 +1393,36 @@ fn footprint_shore(pixel:vec2f,raw:Shore,mpp:f32,corner:bool,narrow:bool) -> Sho
     let fade=1.-smoothstep(96.,125.,mpp);
     // On the geographic map keep the full centre-majority bank filter
     // when all four resident subpixels miss a single confirmed turn.
-    let detail=select(.84,select(.50,0.,view.settings.y<.5),uniform_corner);
-    return Shore(raw.sample,raw.basin,mix(raw.wet,area,detail*fade));
+    let detail=select(.84,select(.50,0.,view.settings.y<.5),same_class && (*hints).corner);
+    let resolved=mix(raw.wet,area,detail*fade);
+    if same_class && (*hints).dry_rays!=0u && view.settings.y<.5 && view.road_layer.x==0u {
+        // Restore only the pigment lost in the four-point refinement.
+        (*hints).share=abs(raw.wet-resolved)*(1.-smoothstep(32.,62.,mpp));
+    }
+    return Shore(raw.sample,raw.basin,resolved);
 }
 
 fn screen_shore(pixel:vec2f,ll:vec2f,earth:vec3f) -> Shore {
-    var corner=false;
+    var hints:BankHints;
     var mixed=false;
-    return canal_shore(bank_shore(pixel,ll,earth,false,&corner,&mixed),ll);
+    return canal_shore(bank_shore(pixel,ll,earth,false,&hints,&mixed),ll);
 }
 
-fn surface_shore(pixel:vec2f,ll:vec2f,earth:vec3f,paint:bool,ground:bool) -> Shore {
+fn surface_shore(pixel:vec2f,ll:vec2f,earth:vec3f,paint:bool,ground:bool,hints:ptr<function,BankHints>) -> Shore {
     let mpp=view.viewport.z*EARTH;
     let refine=paint && shore_paint_enabled(mpp);
-    var corner=false;
     var mixed=false;
-    var raw=bank_shore(pixel,ll,earth,refine,&corner,&mixed);
+    var raw=bank_shore(pixel,ll,earth,refine,hints,&mixed);
     if refine {
         let narrow=ground && mixed && view.settings.y<.5 && mpp<36. && view.chart_origin.z<.94
             && mpp<52.*view.chart_origin.z;
-        let edge=footprint_shore(pixel,raw,mpp,corner,narrow);
+        let edge=footprint_shore(pixel,raw,mpp,hints,narrow);
         if raw.wet<=0. {return edge;}
         raw=edge;
     }
-    return canal_shore(raw,ll);
+    let fitted=canal_shore(raw,ll);
+    if fitted.wet!=raw.wet {(*hints).share=0.;}
+    return fitted;
 }
 
 fn canal_shore(raw:Shore,ll:vec2f) -> Shore {
@@ -1408,7 +1445,7 @@ fn canal_shore(raw:Shore,ll:vec2f) -> Shore {
     return shore;
 }
 
-fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool,corner:ptr<function,bool>,
+fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool,hints:ptr<function,BankHints>,
               mixed:ptr<function,bool>) -> Shore {
     let center=screen_water(pixel);
     if center==0u {return Shore(0u,0u,0.);}
@@ -1422,7 +1459,7 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool,corner:ptr<function,b
     let parallel=length(earth.xz);
     let cell=vec2f(parallel,1.)*(PI*EARTH/(180.*4096.));
     let near=1.-smoothstep(.92,1.94,footprint/max(.01,cell.y));
-    if near<=0. {return pixel_bank(at,size,center,corner);}
+    if near<=0. {return pixel_bank(at,size,center,hints);}
     // Uniform QWG cells are kilometres across. Away from their rim the
     // entire stencil agrees, including the one-pixel filter.
     let tile_grid=natural_uv(ll)*vec2f(256.,128.);
@@ -1440,7 +1477,7 @@ fn bank_shore(pixel:vec2f,ll:vec2f,earth:vec3f,refine:bool,corner:ptr<function,b
     if refine {
         // A mixed cell or a cell rim where the footprint may cross cells.
         *mixed=true;
-        return pixel_bank(at,size,center,corner);
+        return pixel_bank(at,size,center,hints);
     }
     // All fragments in a patch project the same geographic knots to exactly
     // the same raster addresses, even when a knot lies on a pixel boundary.
@@ -1612,6 +1649,7 @@ struct WaterMetrics {
     sea_blend: f32,
     dry4: u32,
     dry14: u32,
+    complete: bool,
 };
 
 const BANK_RAYS = array<vec2f, 8>(
@@ -1658,7 +1696,8 @@ fn sample_water_metrics(pixel: vec2f, shore: Shore) -> WaterMetrics {
     let land_far = dry_far * .125;
     let fetch = clamp(1. - (land_near * .35 + land_mid * .35 + land_far * .30), 0., 1.);
     let sea_blend = marine_hits / max(1., wet_hits);
-    return WaterMetrics(land_near, land_mid, fetch, sea_blend, dry4, dry14);
+    let complete=wet_hits+dry_near+dry_mid+dry_far==24.+water_bit(shore.sample);
+    return WaterMetrics(land_near, land_mid, fetch, sea_blend, dry4, dry14,complete);
 }
 
 // Use the same wet votes on both sides of a river mouth. This controls
@@ -1721,7 +1760,8 @@ fn shelf_sea_ink(sample:vec4f, detail:f32, sheltered:f32, river:vec3f) -> vec4f 
 
 fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, depth:f32, pixel:vec2f,
                  ground_ice:ptr<function,f32>, missing_bank:ptr<function,f32>,
-                 dry_bank:ptr<function,vec4f>, lake_pixel:bool) -> vec4f {
+                 dry_bank:ptr<function,vec4f>, lake_pixel:bool, hints:BankHints,
+                 pigment:ptr<function,vec4f>) -> vec4f {
     if view.water_clock==0u || view.chart_origin.w>.5 {return base;}
     let zoom=geographic_water_weight();
     if lake_pixel {return lake_ground(base);}
@@ -1734,7 +1774,7 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
     let preserve=smoothstep(640.,2450.,view.viewport.z*EARTH)*smoothstep(.78,.94,base.a);
     let ice=smoothstep(52.,68.,abs(ll.y))
         *smoothstep(.46,.68,min(base.r,base.g))*smoothstep(.80,.98,base.a);
-    var wm = WaterMetrics(0., 0., smoothstep(.35, .95, base.a), select(0., 1., area == 2u), 0u, 0u);
+    var wm = WaterMetrics(0., 0., smoothstep(.35, .95, base.a), select(0., 1., area == 2u), 0u, 0u,false);
     if shore.sample != 0u {
         wm = sample_water_metrics(pixel, shore);
     }
@@ -1932,6 +1972,17 @@ fn water_surface(ll:vec2f, shore:Shore, base:vec4f, detail:f32, ground:vec3f, de
             *dry_bank=vec4f(bank,1.);
         }
         resolved=vec4f(mix(bank,ink,shore.wet),shore.wet);
+        if hints.share>0. && w>=1. && preserve_all==0. && wm.complete && wm.sea_blend==1. {
+            // Require the same open half-plane four pixels away. Exclude
+            // short spits and nearby opposing banks along the normal.
+            let tangent=select(3u,12u,(hints.dry_rays&3u)!=0u);
+            let normal=15u^tangent;
+            let dry_center=(shore.sample&3u)==1u;
+            let expected=hints.dry_rays|select(0u,tangent,dry_center);
+            if wm.dry4==expected && (wm.dry14&normal)==(expected&normal) {
+                *pigment=vec4f(select(bank,ink,dry_center),hints.share/max(shore.wet,1.-shore.wet));
+            }
+        }
     }
     if w>=1. {return resolved;}
 
@@ -2477,7 +2528,7 @@ fn natural_water_color(color:vec3f, ll:vec2f, world:vec3f, pixel:vec2f, lake_mas
         base=mix(base,basin,distant*.51*wet*(1.-ice));
     }
     // Reuse the swell's bank samples for the painted highlights too.
-    var wm = WaterMetrics(0., 0., smoothstep(.35, .95, coverage), 1., 0u, 0u);
+    var wm = WaterMetrics(0., 0., smoothstep(.35, .95, coverage), 1., 0u, 0u,false);
     if surface>.001 && shore.sample!=0u {
         wm = sample_water_metrics(pixel, shore);
     }
@@ -3993,12 +4044,13 @@ fn town_ground(base:vec3f,ll:vec2f,world:vec3f,wet:f32,mpp:f32) -> TownSurface {
 struct NaturalGround {
     terrain: vec4f,
     dry_bank: vec4f,
+    edge_pigment: vec4f,
     shelf: f32,
     missing_bank: f32,
     lake_mask: f32,
 };
 
-fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> NaturalGround {
+fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f,hints:BankHints) -> NaturalGround {
     var shelf=0.;
     var missing_bank=0.;
     var dry_bank=vec4f(0.);
@@ -4006,19 +4058,21 @@ fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> N
     let lake_pixel=shore.sample==0u && overview_lake(ll);
     var detail=0.;
     let base=natural_surface_detail(ll,&detail);
-    let terrain=water_surface(ll,shore,base,detail,under,0.,pixel,&shelf,&missing_bank,&dry_bank,lake_pixel);
+    var pigment=vec4f(0.);
+    let terrain=water_surface(ll,shore,base,detail,under,0.,pixel,&shelf,&missing_bank,&dry_bank,lake_pixel,hints,&pigment);
     let lake_mask=select(0.,1.,lake_pixel);
     let mpp=view.viewport.z*EARTH;
     if view.close_sample.x>0. && mpp<LAND_DETAIL_MPP {
         let foreshortening=mix(max(.25,dot(world,view.chart_forward.xyz)),1.,view.viewport.w);
         let close=close_terrain(ll,mpp/(foreshortening*max(.3,view.chart_origin.z)),terrain);
         if any(close.rgb!=terrain.rgb) {
+            pigment.a=0.;
             dry_bank.a=0.;
             missing_bank=0.;
         }
-        return NaturalGround(close,dry_bank,shelf,missing_bank,lake_mask);
+        return NaturalGround(close,dry_bank,pigment,shelf,missing_bank,lake_mask);
     }
-    return NaturalGround(terrain,dry_bank,shelf,missing_bank,lake_mask);
+    return NaturalGround(terrain,dry_bank,pigment,shelf,missing_bank,lake_mask);
 }
 
 fn bank_relief(ground:NaturalGround,ll:vec2f,world:vec3f,mpp:f32,survey_streets:bool,shore:Shore) -> vec3f {
@@ -4097,7 +4151,7 @@ fn dry_pan_color(pixel:vec2f,ll:vec2f) -> vec4f {
 }
 
 fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:vec3f, shore:Shore,
-             survey_streets:bool, grid_world:vec3f, world_dx:vec3f, world_dy:vec3f) -> vec3f {
+             survey_streets:bool, grid_world:vec3f, world_dx:vec3f, world_dy:vec3f,hints:BankHints) -> vec3f {
     let draw_grid=view.settings.y>2.5 && view.map_style.w>0.;
     let coarse_grid=draw_grid && view.map_style.w>=25000.;
     let dims=vec2f(tile.administration.zy);
@@ -4215,13 +4269,14 @@ fn shade_map(ll:vec2f, uv:vec2f, pixel:vec2f, normal_world:vec3f, normal_view:ve
             }
         }
         if !reused {
-            let ground=natural_ground(ll,pixel,normal_world,shore,color);
+            let ground=natural_ground(ll,pixel,normal_world,shore,color,hints);
             terrain=ground.terrain;
             color=bank_relief(ground,ll,normal_world,base_mpp,survey_streets,shore);
             color=district_ground(color,ll,normal_world,terrain.a,base_mpp);
             if view.chart_origin.w <= .5 {
                 color=land_pigment(color,normal_world,terrain.a,base_mpp);
                 color=natural_water_color(color,ll,normal_world,pixel,ground.lake_mask,terrain.a,base_mpp,shore);
+                color=mix(color,ground.edge_pigment.rgb,ground.edge_pigment.a);
             }
             relief_light=clamp(.57+dot(terrain.rgb,vec3f(.30,.55,.15))*.68,.70,1.19);
         }
@@ -5670,7 +5725,8 @@ fn parallel_water_area(pixel:vec2f, across:vec2f) -> f32 {
     let world=chart_normal(xy,r,view.viewport.w);
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
     // Use the same resident mixed-bank coverage as the underlying chart.
-    let shore=surface_shore(stroke.clip.xy,ll,world,true,false);
+    var hints:BankHints;
+    let shore=surface_shore(stroke.clip.xy,ll,world,true,false,&hints);
     let area=shore.sample&3u;
     let exact=water_weight(shore.sample)>=.999;
     var water=shore.wet;
@@ -5876,9 +5932,10 @@ fn map_color(p:vec4f,survey_streets:bool) -> vec4f {
     let mpp=view.viewport.z*EARTH;
     let city_on_natural=view.map_style.y>.5 && tile.options.z>.5 && view.selection.y<.5;
     let ink_only=tile.options.z>1.5 || (city_on_natural && (view.settings.y<.5 || mpp<360.) && view.selection.z<.5);
-    let shore=surface_shore(p.xy,ll,v,is_world && !ink_only,true);
+    var hints:BankHints;
+    let shore=surface_shore(p.xy,ll,v,is_world && !ink_only,true,&hints);
     var color=vec3f(0.);
-    if !ink_only {color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets,grid_world,world_dx,world_dy);}
+    if !ink_only {color=shade_map(ll,uv,p.xy,v,normal_view,shore,survey_streets,grid_world,world_dx,world_dy,hints);}
     if ink_only || city_on_natural {
         let ink=city_ink(ll,v,uv,mpp,edge_distance,shore,survey_streets);
         if ink_only {return vec4f(ink.rgb,ink.a*tile.options.x*coverage);}
@@ -5908,7 +5965,8 @@ fn ground_pixel(p:vec4f) -> vec4f {
     let ll=degrees(vec2f(atan2(world.x,world.z),atan2(world.y,length(world.xz))));
     let mpp=view.viewport.z*EARTH;
     // The political cache discards mixed pixels and shades them at resolve.
-    let shore=surface_shore(p.xy,ll,world,view.chart_forward.w<=.5,true);
+    var hints:BankHints;
+    let shore=surface_shore(p.xy,ll,world,view.chart_forward.w<=.5,true,&hints);
     let economic=view.settings.y==2. && view.settings.z==0. && view.administration.x!=0u;
     let dry_only=economic || (view.settings.y==3. && view.map_style.w>0.);
     if dry_only {
@@ -5920,7 +5978,7 @@ fn ground_pixel(p:vec4f) -> vec4f {
             return vec4f(0.,0.,0.,1.);
         }
     }
-    let ground=natural_ground(ll,p.xy,world,shore,vec3f(.50,.48,.40));
+    let ground=natural_ground(ll,p.xy,world,shore,vec3f(.50,.48,.40),hints);
     let terrain=ground.terrain;
     if dry_only && terrain.a!=0. {return vec4f(0.,0.,0.,1.);}
     let surface=bank_relief(ground,ll,world,mpp,true,shore);
@@ -5935,6 +5993,7 @@ fn ground_pixel(p:vec4f) -> vec4f {
     }
     if view.chart_north.w>.5 {
         pigment=natural_water_color(pigment,ll,world,p.xy,ground.lake_mask,terrain.a,mpp,shore);
+        pigment=mix(pigment,ground.edge_pigment.rgb,ground.edge_pigment.a);
         if view.chart_forward.w>.5 {
             // The political pass needs relief intensity on dry ground.
             // Reserve .8 for shore pixels and 1 for full water coverage.
@@ -6082,8 +6141,8 @@ fn stroke_piece(ll:vec2f,first:u32,piece:u32,display:u32) -> u32 {
     let world=near_world(p.xy);
     let mpp=view.viewport.z*EARTH;
     let sample=screen_water(p.xy);
-    var corner=false;
-    let shore=pixel_bank(vec2i(p.xy),vec2i(view.viewport.xy),sample,&corner);
+    var hints:BankHints;
+    let shore=pixel_bank(vec2i(p.xy),vec2i(view.viewport.xy),sample,&hints);
     let old=p.xy*tile.edge_ready.xy+tile.edge_ready.zw;
     let cached=textureSampleLevel(city_data,linear,old/view.viewport.xy,0.);
     let inside=all(old>=vec2f(.5)) && all(old<=view.viewport.xy-.5);
@@ -6103,12 +6162,12 @@ fn stroke_piece(ll:vec2f,first:u32,piece:u32,display:u32) -> u32 {
             // already mixed pixel. Keep the political centre class and
             // basin, including the fast paths for solid land and water.
             if shore_paint_enabled(mpp) {
-                edge.wet=canal_shore(footprint_shore(p.xy,shore,mpp,corner,false),ll).wet;
+                edge.wet=canal_shore(footprint_shore(p.xy,shore,mpp,&hints,false),ll).wet;
             } else {
                 edge.wet=screen_shore(p.xy,ll,world).wet;
             }
         }
-        let ground=natural_ground(ll,p.xy,world,edge,vec3f(.50,.48,.40));
+        let ground=natural_ground(ll,p.xy,world,edge,vec3f(.50,.48,.40),BankHints());
         let terrain=ground.terrain;
         wet=terrain.a;
         let surface=bank_relief(ground,ll,world,mpp,true,edge);
