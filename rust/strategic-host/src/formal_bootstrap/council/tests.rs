@@ -538,7 +538,19 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let mut arrival_gross = 0.;
     let mut transit_loss = BTreeMap::<String, f64>::new();
     let mut issued = 0usize;
-    let mut industrial_people=BTreeSet::new();
+    #[derive(Default)]
+    struct FactoryPeriod {
+        watches: u64,
+        hours: u64,
+        accrued: i128,
+        received: i128,
+        older: i128,
+        last_site: String,
+    }
+    let mut industrial_people=BTreeMap::<String,FactoryPeriod>::new();
+    // Only actual factory workers. Stop personal cash at death even if
+    // a later settlement of an old claim passes through the estate.
+    let mut factory_lifetime=BTreeMap::<String,(u64,i128,i128)>::new();
     let mut industrial_sites=BTreeSet::new();
     let mut industrial_due=BTreeMap::<String,i128>::new();
     let (mut watches,mut worked,mut no_pay,mut missing)=(0u64,0u64,0u64,0u64);
@@ -568,13 +580,20 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             if b.end!=boundary || b.center.is_none() || booked.contains_key(who.as_str()) {continue;}
             let Some(pay)=b.center.as_ref().and_then(|c|w.macro_economy.local.get(c))
                 .and_then(|m|m.factory_worker_pay(who,&b.site,b.end)) else {missing+=1;continue};
-            industrial_people.insert(who.clone());
             industrial_sites.insert(b.site.clone());
             watches+=1;
             worked+=u64::from(pay.hours);
             let due=i128::from(pay.private_paid)+i128::from(pay.ordinary_due);
             no_pay+=u64::from(due==0);
             accrued+=due;
+            let period=industrial_people.entry(who.clone()).or_default();
+            period.watches+=1;
+            period.hours+=u64::from(pay.hours);
+            period.accrued+=due;
+            period.last_site.clone_from(&b.site);
+            let lifetime=factory_lifetime.entry(who.clone()).or_default();
+            lifetime.0+=u64::from(pay.hours);
+            lifetime.1+=due;
             *industrial_due.entry(who.clone()).or_default()+=due;
             booked.insert(who.as_str(),i128::from(pay.private_paid)+i128::from(pay.ordinary_paid));
         }
@@ -589,12 +608,26 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             if received<current || received>*debt {missing+=1;}
             same_day+=current.min(received);
             later+=(received-current).max(0);
+            if received>0 {
+                let period=industrial_people.entry(who.clone()).or_default();
+                period.received+=received;
+                period.older+=(received-current).max(0);
+                if w.character.system.death(who).is_none_or(|d| i64::from(d.day)>=day) {
+                    factory_lifetime.entry(who.clone()).or_default().2+=received;
+                }
+            }
             *debt-=received;
             *debt!=0
         });
         if day%28==0 || day==duration {
             println!("day {day} industrial workers {} sites {} shifts {watches} hours {worked} accrued {accrued} paid on shift {same_day} older receipts {later} outstanding {} zero entitlement {no_pay} unmatched {missing}",
-                industrial_people.len(),industrial_sites.len(),industrial_due.values().sum::<i128>());
+                industrial_people.values().filter(|p| p.watches>0).count(),industrial_sites.len(),industrial_due.values().sum::<i128>());
+            for (who,p) in &industrial_people {
+                let site=if p.watches>0 {p.last_site.as_str()} else {"arrears only"};
+                let unpaid=industrial_due.get(who).copied().unwrap_or_default();
+                println!("day {day} industrial {who} last site {site} shifts {} hours {} accrued {} received {} incl older {} outstanding {unpaid}",
+                    p.watches,p.hours,p.accrued,p.received,p.older);
+            }
             industrial_people.clear();
             industrial_sites.clear();
             (watches,worked,no_pay,missing)=(0,0,0,0);
@@ -711,7 +744,8 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                             .map(|r| (r.minute / MINUTES_PER_DAY, r.id, r.amount));
                         let final_meal = last.map(|l| (l.day, l.food_shortfall, l.consecutive_shortfall_days,
                             l.food_received_milli, l.automatic_food_expense));
-                        println!("death {person} day {} {} prior day {observed} seats {seats:?} [cabinet/title/treasury/allowance/retail,job/employer/cash/booking/due,wallet,last wage or support,shortage] {prior:?} latest pay {last_pay:?} observed hours/accrued/paid through {day} {payroll:?} final meal {final_meal:?}",
+                        let factory=factory_lifetime.get(person).copied().unwrap_or_default();
+                        println!("death {person} day {} {} prior day {observed} seats {seats:?} [cabinet/title/treasury/allowance/retail,job/employer/cash/booking/due,wallet,last wage or support,shortage] {prior:?} latest pay {last_pay:?} observed hours/accrued/paid through {day} {payroll:?} industrial hours/accrued/received through death {factory:?} final meal {final_meal:?}",
                             death.day, death.cause);
                     }
                 } else if let (Some(food), Some(reason)) = (last, reason) {
