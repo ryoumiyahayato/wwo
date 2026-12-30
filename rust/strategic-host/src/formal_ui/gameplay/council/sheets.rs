@@ -118,10 +118,11 @@ impl Sheet {
         self.section("本区工厂普通班");
         self.note("报名占用当日工作安排，须留在本区，开班前可撤回。落选、停工无工资。实做后在职三日，可支持派系。工资随原班结算，未付部分保留。");
         let shifts = w.local_factory_shifts();
-        if shifts.is_empty() { self.note("本区暂无开放的普通工位。"); }
+        if shifts.is_empty() { self.note(w.empty_factory_notice()); }
         for (site, operator, name, start, posts, reason) in shifts {
             let org = OrgId::new(&operator).ok().map(|id| w.council_name(&id)).unwrap_or_default();
-            self.text(format!("{name} · 雇主 {org} · 最多 {posts} 席"));
+            if posts > 0 { self.text(format!("{name} · 雇主 {org} · 最多 {posts} 席")); }
+            else { self.text(format!("{name} · 雇主 {org}")); }
             if let Some(reason) = reason { self.note(reason); }
             else {
                 self.note(w.factory_pay_reference(&site, &operator));

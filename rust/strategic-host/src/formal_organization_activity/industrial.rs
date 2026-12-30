@@ -2,10 +2,29 @@ use super::*;
 use crate::formal_enterprise::{IndustrialPlant, IndustryApplicant, IndustryReceipt};
 use crate::formal_work::FactoryBooking;
 use crate::formal_clock::MINUTES_PER_HOUR;
+use crate::administrative::AdminId;
 
 // A completed casual shift maintains the employment roll for three days.
 // Claims have their own lifetime, independent of departure and site transfers.
 const TERM: i64 = 3 * MINUTES_PER_DAY;
+
+// The operating-city catalogue distinguishes documented fallback sites
+// from the eight coordinates supplied solely for cartographic review.
+fn operating_city(p: &IndustrialPlant) -> Option<[f64; 2]> {
+    if !p.district.starts_with("modern_admin1_fallback:") { return None; }
+    #[derive(Deserialize)]
+    struct Location<'a> { lon: f64, lat: f64, source: &'a str, coordinate_basis: &'a str }
+    #[derive(Deserialize)]
+    struct Catalogue<'a> { #[serde(borrow)] sites: BTreeMap<&'a str, Location<'a>> }
+    static CITIES: std::sync::OnceLock<Catalogue<'static>> = std::sync::OnceLock::new();
+    let data = CITIES.get_or_init(|| serde_json::from_slice(include_bytes!(
+        "../../../../data/world_map/historical/wave1_a_audit_metadata.json"
+    )).expect("industrial opening site locations"));
+    let city = data.sites.get(p.registered_key())?;
+    (city.source == p.source && city.coordinate_basis ==
+        "approximate operating city; district may use explicitly registered fallback")
+        .then_some([city.lon, city.lat])
+}
 
 impl InitialWorld {
     fn shift_plant(&self, site: &str) -> Option<&IndustrialPlant> {
@@ -30,21 +49,40 @@ impl InitialWorld {
             && self.shift_plant(&b.site).and_then(|p| self.shift_employer(p)).as_deref() == Some(operator))
     }
 
-    fn shift_district(&self, person: &str) -> Option<crate::administrative::AdminId> {
+    fn shift_district(&self, person: &str) -> Option<AdminId> {
         let place = self.current_place(person)?;
         self.administrative_opening.district_for_place(place, self.place_coordinates(place))
+    }
+
+    fn operating_district(&self, p: &IndustrialPlant) -> Option<AdminId> {
+        let id = self.administrative_opening.district_at(operating_city(p)?)?;
+        (id != p.district_id).then_some(id)
+    }
+
+    fn shift_reachable(&self, district: AdminId, p: &IndustrialPlant) -> bool {
+        let Some(site) = self.administration().get(p.district_id) else { return false };
+        if site.contested { return false; }
+        if district == p.district_id { return true; }
+        if self.operating_district(p) != Some(district) { return false; }
+        let Some(city) = self.administration().get(district) else { return false };
+        !city.contested && city.legal_polity_id.is_some() && city.legal_polity_id == site.legal_polity_id
+            && city.controlling_government_org_id.is_some()
+            && city.controlling_government_org_id == site.controlling_government_org_id
+    }
+
+    fn in_factory_pool(&self, person: &str, p: &IndustrialPlant) -> bool {
+        self.population.unit_for_person(person).is_some_and(|pool| self.population.pool_in_scope(pool, &p.labor_pool)
+            && (pool == p.labor_pool || self.population.parent_unit(pool) == Some(p.labor_pool.as_str())
+                || self.population.opening_geography(pool).iter().rev().nth(1).is_some_and(|(id,_)| *id == p.labor_pool)))
     }
 
     fn shift_restriction(&self, person: &str, p: &IndustrialPlant, operator: &str, appointed: bool) -> Option<&'static str> {
         if !self.eligible_for_civil_work(person) || !self.person_age_years(person).is_ok_and(|a| (18..=64).contains(&a))
             || self.ledger.default_account(person).is_none() { return Some("须为有账户、健康可上工的 18 至 64 岁民工"); }
-        if self.shift_district(person) != Some(p.district_id)
-            || self.administration().get(p.district_id).is_none_or(|d| d.contested) {
-            return Some("须在厂区，争夺期间停招");
+        if !self.shift_district(person).is_some_and(|district| self.shift_reachable(district, p)) {
+            return Some("须在厂区或同属管辖的登记厂址所在地，争夺期间停招");
         }
-        if !self.population.unit_for_person(person).is_some_and(|pool| self.population.pool_in_scope(pool, &p.labor_pool)
-            && (pool == p.labor_pool || self.population.parent_unit(pool) == Some(p.labor_pool.as_str())
-                || self.population.opening_geography(pool).iter().rev().nth(1).is_some_and(|(id,_)| *id == p.labor_pool))) {
+        if !self.in_factory_pool(person, p) {
             return Some("不在该厂招工人口池");
         }
         if self.work.contract_booking(person).is_some() || self.work.dock.contains_key(person)
@@ -66,15 +104,38 @@ impl InitialWorld {
         None
     }
 
+    pub fn empty_factory_notice(&self) -> &'static str {
+        if self.current_place(&self.player).is_none() { return "本人不在可登记上工的地点。"; }
+        let Some(district) = self.shift_district(&self.player) else {
+            return "当前位置没有可核对的政区，不能登记工厂班次。";
+        };
+        if self.administration().get(district).is_none() { return "本区尚无管辖登记，不能办理上工。"; }
+        "本区暂无可公开招工的在册厂址。"
+    }
+
     // Returned only on explicit opening of the local hiring page.
     pub fn local_factory_shifts(&self) -> Vec<(String, String, String, i64, usize, Option<String>)> {
         let mut rows = Vec::new();
         let Some(district) = self.shift_district(&self.player) else { return rows };
         let appointed = self.appointed_organization_officers().any(|(_, who)| who == self.player);
         let end = (self.clock.current_day()+1)*MINUTES_PER_DAY;
-        for (p, _) in self.industrial_plants().filter(|(p,_)| p.district_id == district) {
-            let Some(operator) = self.shift_employer(p) else { continue };
-            let Some((hours, posts)) = self.industrial_watch(p) else { continue };
+        for (p, _) in self.industrial_plants().filter(|(p,_)|
+            p.district_id == district || self.operating_district(p) == Some(district)) {
+            let Some((operator, _)) = self.industrial_shift_principal(p) else { continue };
+            let Some(row) = self.org_registry.reporting_row(&operator) else { continue };
+            if !self.convened(row) || !self.knows_organization_name(row) { continue; }
+            let Some((hours, posts)) = self.industrial_watch(p) else {
+                let reason = if self.administration().get(district).is_none() { "本区尚无管辖登记" }
+                    else if self.administration().get(district).is_some_and(|d| d.contested) { "厂区争夺中，暂停招工" }
+                    else if p.ordinary_posts() == 0 { "现用工艺没有登记普通工位" }
+                    else if self.enterprises.lines.get(&p.firm()).is_some_and(|l| l.state.retrofit().is_some()) {
+                        "厂房改造中，暂停招工"
+                    } else if self.enterprises.stopped.contains(&p.firm())
+                        || self.org_registry.allocation.stopped(&operator, "production") { "已停产，暂停招工" }
+                    else { "本日没有开放的普通班次" };
+                rows.push((p.site(), operator, p.site_name.clone(), end, 0, Some(reason.into())));
+                continue;
+            };
             let start = end - hours * MINUTES_PER_HOUR;
             let reason = if self.work.industrial.contains_key(&self.player) { Some("已登记本日班次") }
                 else if self.clock.snapshot().total_minutes >= start { Some("本日已开班") }
@@ -229,18 +290,21 @@ impl InitialWorld {
             let Some(key) = firm.strip_prefix("firm:") else { continue };
             let site = format!("site:{key}");
             let Some(p) = self.shift_plant(&site) else { continue };
-            let Some(people) = seekers.get_mut(&p.district_id) else { continue };
-            if people.is_empty() { continue; }
+            let districts = [Some(p.district_id), self.operating_district(p)];
+            if !districts.iter().flatten().any(|d| seekers.get(d).is_some_and(|v| !v.is_empty())) { continue; }
             let Some(operator) = self.shift_employer(p) else { continue };
             let Some((hours, posts)) = self.industrial_watch(p) else { continue };
             let start = end-hours*MINUTES_PER_HOUR;
             let mut rank = 0;
-            people.retain(|person| {
-                if rank as usize >= posts || self.shift_restriction(person, p, &operator, false).is_some() { return true; }
-                rank += 1;
-                requests.insert(person.clone(), FactoryBooking { site: site.clone(), operator: operator.clone(), start, end, rank, center: None });
-                false
-            });
+            for district in districts.into_iter().flatten() {
+                let Some(people) = seekers.get_mut(&district) else { continue };
+                people.retain(|person| {
+                    if rank as usize >= posts || self.shift_restriction(person, p, &operator, false).is_some() { return true; }
+                    rank += 1;
+                    requests.insert(person.clone(), FactoryBooking { site: site.clone(), operator: operator.clone(), start, end, rank, center: None });
+                    false
+                });
+            }
         }
         self.work.industrial.extend(requests);
     }
@@ -257,7 +321,8 @@ impl InitialWorld {
                 || self.work.dock.contains_key(who) || self.character_action_busy(who)
                 || who == &self.player && self.player_day.booking.is_some()
                 || self.service.named_target(who).is_some() || self.current_place(who).is_none()
-                || self.shift_plant(&b.site).is_none_or(|p| self.shift_district(who) != Some(p.district_id)) {
+                || self.shift_plant(&b.site).is_none_or(|p| !self.in_factory_pool(who, p)
+                    || !self.shift_district(who).is_some_and(|d| self.shift_reachable(d, p))) {
                 return Err(invalid("工业班次、工位或人员冲突"));
             }
         }
@@ -291,6 +356,35 @@ mod tests {
         let bootstrap = crate::formal_bootstrap::WorldBootstrap::load()?;
         let opening = "german_empire";
         let mut w = bootstrap.create(opening)?;
+        {
+            let district = w.shift_district(&w.player);
+            let pool = w.population.unit_for_person(&w.player);
+            eprintln!("{opening} 地点 {:?} 政区 {district:?} 区名 {:?} 人口池 {pool:?} 政区目录 {}",
+                w.player_current_place(), district.and_then(|d| w.administrative_opening.region_id(d)),
+                w.administrative_opening.market_regions.len());
+            for (p, _) in w.industrial_plants().filter(|(p,_)| Some(p.district_id) == district
+                || p.polity == opening && !p.is_market_opening()) {
+                let operator = w.industrial_shift_principal(p);
+                let row = operator.as_ref().and_then(|(id,_)| w.org_registry.reporting_row(id));
+                eprintln!("厂址 {} {} 登记区 {:?} 运营坐标 {:?} 运营区 {:?} 招工池 {} 匹配 {} 普工 {} 经营者 {:?} 开会 {:?} 可见 {:?} 班次 {:?}",
+                    p.site(), p.site_name, p.district_id, operating_city(p), w.operating_district(p), p.labor_pool,
+                    pool.is_some_and(|pool| w.population.pool_in_scope(pool, &p.labor_pool)), p.ordinary_posts(),
+                    operator, row.map(|r| w.convened(r)), row.map(|r| w.knows_organization_name(r)), w.industrial_watch(p));
+            }
+            let berlin = district.ok_or_else(|| invalid(w.empty_factory_notice()))?;
+            let tokyo = w.administrative_opening.district_for_place("place:tokyo", w.place_coordinates("place:tokyo")).unwrap();
+            let works = w.shift_plant("site:ishikawajima").unwrap();
+            assert_eq!(works.district_id, tokyo);
+            assert!(w.shift_reachable(tokyo, works));
+            assert!(w.industrial_watch(works).is_some());
+            let kassel = w.shift_plant("site:henschel").unwrap();
+            assert!(w.in_factory_pool(&w.player, kassel));
+            assert!(!w.shift_reachable(berlin, kassel), "同一普鲁士人口池不能跨区到卡塞尔上工");
+            for site in ["site:siemens_halske", "site:borsig"] {
+                let plant = w.shift_plant(site).unwrap();
+                assert!(w.shift_reachable(berlin, plant), "{site} 厂区须与柏林开局区相符");
+            }
+        }
         let person = w.player.clone();
         let place = w.player_current_place().expect("开局人物须在场").to_owned();
         let mut attempted = BTreeSet::new();
@@ -302,7 +396,7 @@ mod tests {
             }).max_by_key(|(site, _, _, _, posts, _)| {
                 let completed = w.shift_plant(site).and_then(|p|
                     w.enterprises.industry_daily_batches.get(&p.firm())).copied().unwrap_or(0);
-                (completed > 0, !attempted.contains(site), *posts)
+                (completed > 0, !attempted.contains(site), matches!(site.as_str(), "site:siemens_halske" | "site:borsig"), *posts)
             });
             let Some((site, org, name, start, _, _)) = choice else {
                 return Err(invalid("当地没有可报名的独立职工岗位，请核对上述地点、雇主和限制"));
