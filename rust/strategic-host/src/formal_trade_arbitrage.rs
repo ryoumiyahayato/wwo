@@ -613,6 +613,9 @@ impl InitialWorld {
             }
         }
         let held = |owner: &Merchant, good: &str| stocks.get(&owner.party.firm).and_then(|s|s.get(good));
+        // Opening bids and their resizes only observe funds. One lazy pair
+        // per terminal, discarded before the first standing route can settle.
+        let mut opening_funds = vec![None; terminals.len()];
         for (shop, owner) in merchants.iter().enumerate() {
             crate::formal_bootstrap::step::checkpoint()?;
             // Match the best destination per commodity before choosing how to deploy this shop's cash.
@@ -661,7 +664,8 @@ impl InitialWorld {
                 for (desk, carrier) in terminals.iter().enumerate() {
                     if owner.station == carrier.station || carrier.agent.as_ref() == Some(&owner.party.account) { continue; }
                     if reserved.contains(&carrier.market.stock) { continue; }
-                    if let Some(order) = self.arbitrage_offer_with_room(owner, carrier, good, &supply, cash, &policy, incoming, soon, None) {
+                    if let Some(order) = self.arbitrage_offer_with_room(owner, carrier, good, &supply, cash, &policy,
+                        incoming, soon, None, &mut opening_funds[desk]) {
                         let priority = colonial_material && metro[desk].as_ref() == principal.as_ref()
                             && self.macro_economy.domestic_supply_shortfall(&carrier.market.stock, good) > 0.;
                         if destination.as_ref().is_none_or(|(_, b)| priority > selected_priority
@@ -693,7 +697,7 @@ impl InitialWorld {
                     if grant == 0 || grant >= *bill || resized[i].as_ref().is_some_and(|q|q.0==grant) {continue;}
                     let reduced = if grant <= 1 { None } else {
                         self.arbitrage_offer_with_room(owner,&terminals[desk],&order.good,
-                            &supplies[order.good.as_str()],grant,&policy,incoming,soon,None)
+                            &supplies[order.good.as_str()],grant,&policy,incoming,soon,None,&mut opening_funds[desk])
                     };
                     if let Some(smaller) = reduced {
                         if smaller.landed()? <= grant {
@@ -733,6 +737,7 @@ impl InitialWorld {
         // Both kinds of offer have received their share of the same opening
         // balance. Requote weekly lots first, then tighten spot bids against
         // their actual stock withdrawals, transport slots and destination holds.
+        drop(opening_funds);
         self.execute_route_group(true,&route_grants,&mut shared)?;
         let book = shared.as_mut().expect("shared receiving book");
         let incoming = &mut book.all;
@@ -784,7 +789,7 @@ impl InitialWorld {
             // tighten this grant; never replace it with a sibling's share.
             let Some(supply) = self.merchant_supply(owner,&proposed.good,held(owner,&proposed.good),incoming,soon) else { continue };
             let Some(order) = self.arbitrage_offer_with_room(owner, &terminals[desk], &proposed.good, &supply, cash,
-                &policy, incoming, soon, Some(room)) else { continue };
+                &policy, incoming, soon, Some(room), &mut None) else { continue };
             let center = order.funding.customer.stock.clone();
             let arrives_soon = order.plan.arrival_minute() <= self.spot_cutoff();
             let name = order.good.clone();
@@ -816,7 +821,7 @@ impl InitialWorld {
         let terminal = Terminal { import_credit_bp: 0, station: carrier.station.clone(), agent: Some(carrier.party.account.clone()), market };
         let stock = self.manual_stock(&owner.party.firm,good);
         let supply = self.merchant_supply(owner, good, Some(&stock), incoming, soon)?;
-        self.arbitrage_offer_with_room(owner, &terminal, good, &supply, cash, policy, incoming, soon, None)
+        self.arbitrage_offer_with_room(owner, &terminal, good, &supply, cash, policy, incoming, soon, None, &mut None)
     }
 
     fn merchant_supply(&self, owner: &Merchant, good: &str, manual: Option<&ManualStock>,
@@ -945,9 +950,9 @@ impl InitialWorld {
         incoming: &BTreeMap<(String, String), f64>,
         soon: &BTreeMap<(String, String), f64>,
         room: Option<Room>,
+        destination_funds: &mut Option<(i64, i64)>,
     ) -> Option<Order> {
         let to = &carrier.station;
-        let modes = policy.modes_for_good(&owner.station, to, None, good)?;
         let BackgroundPool { unit: source, stock: from_stock } = &supply.market;
         let BackgroundPool { unit: target, stock: to_stock } = &carrier.market;
         if from_stock == to_stock { return None; }
@@ -958,15 +963,23 @@ impl InitialWorld {
         if ticks >= bid_ticks {
             return None;
         }
+        let modes = policy.modes_for_good(&owner.station, to, None, good)?;
         let (need, regular_need) = self.consignment_demand(source, &carrier.market, carrier.import_credit_bp,
             good, days, sale.demand, supply.target_ratio, &supply.manual, incoming, soon);
         if need <= 0. { return None; }
         // Only the opening allocation can give a zero-balance owner a
         // positive quote limit. Eligibility is checked once per merchant.
         let seed = self.ledger.default_account(&owner.party.firm)?.cash == 0;
-        let spot = self.spot_cash(target);
+        let (spot, own) = *destination_funds.get_or_insert_with(|| {
+            let spot = self.spot_cash(target);
+            let own = if self.macro_economy.spot_cash_shortfall(target, &self.ledger) > 0 {
+                0
+            } else {
+                self.producer_float(to_stock)
+            };
+            (spot, own)
+        });
         let posted = room.map_or(spot, |cap| spot.min(cap.posted));
-        let own = if self.macro_economy.spot_cash_shortfall(target, &self.ledger) > 0 { 0 } else { self.producer_float(to_stock) };
         let restock_limit = room.map_or(own, |cap| own.min(cap.restock));
         let budget = posted.saturating_add(restock_limit).min(super::MAX_AMOUNT);
         if budget <= 0 {
@@ -979,7 +992,8 @@ impl InitialWorld {
         }
         let ceiling = self.transport.route_load_limit(sample.route(), Traffic::PlayerFreight);
         let ceiling = if seed { ceiling.min(1) } else { ceiling };
-        let need = if sample.arrival_minute() <= self.spot_cutoff() { need } else { regular_need };
+        let cutoff = self.spot_cutoff();
+        let need = if sample.arrival_minute() <= cutoff { need } else { regular_need };
         let physical = need.min(units).min(liquidity).min(mass.units_fitting(ceiling));
         let scale = 1000 * i128::from(PRICE_SCALE);
         // Bid rounds down, supplier rounds up. Do not lose fractional units at a budget boundary.
@@ -991,7 +1005,6 @@ impl InitialWorld {
         if upper < minimum { return None; }
 
         let clearing = self.ledger.default_account(CLEARING)?.available;
-        let cutoff = self.spot_cutoff();
         let mut plan = sample;
         // Affordability is monotone within a quoted service. Profit is not:
         // one extra milli-unit can trigger a whole additional freight slot.
