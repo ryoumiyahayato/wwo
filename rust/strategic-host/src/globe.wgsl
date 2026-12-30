@@ -1045,22 +1045,7 @@ fn natural_page_sample(page:NaturalPage, offset:vec2f) -> vec4f {
     let xy=vec2f(page_origin(page.slot))+page.texel+offset;
     return textureSampleLevel(terrain_detail,linear,xy/1056.,page.slot>>4u,0.);
 }
-// The four-texel gutter and atlas pitch both align with BC7 blocks.
-// Read only the opposite edge texel, including at a page boundary.
-fn dry_block_delta(page:NaturalPage, base:vec3f, offset:vec2f, distance_texels:f32) -> vec3f {
-    if distance_texels>=1.25 {return vec3f(0.);}
-    let other=natural_page_sample(page,offset);
-    if other.a>0. {return vec3f(0.);}
-    let delta=other.rgb-base;
-    let light=dot(delta,vec3f(.2126,.7152,.0722));
-    let similar=(1.-smoothstep(.035,.105,abs(light)))
-        *(1.-smoothstep(.008,.036,dot(delta,delta)));
-    // The centre of the bilinear ramp already averages the two sides.
-    let edge=min(1.,2.*distance_texels)*(1.-smoothstep(.50,1.25,distance_texels));
-    return (delta-vec3f(.55*light))*(edge*similar);
-}
-
-fn natural_surface_detail(ll:vec2f,detail:ptr<function,f32>,dry_chart:bool) -> vec4f {
+fn natural_surface_detail(ll:vec2f,detail:ptr<function,f32>) -> vec4f {
     *detail=0.;
     let uv=natural_uv(ll);
     if view.chart_origin.w>.5 && view.map_style.z>0. {
@@ -1068,12 +1053,6 @@ fn natural_surface_detail(ll:vec2f,detail:ptr<function,f32>,dry_chart:bool) -> v
         if page.coverage<=0. {return vec4f(1.,0.,1.,0.);}
         *detail=select(0.,1.,view.map_style.z>=6.);
         return natural_page_sample(page,vec2f(0.));
-    }
-    let mpp=view.viewport.z*EARTH;
-    var repair=0.;
-    if dry_chart && view.settings.y<.5 && view.map_style.y>.5 && view.road_layer.x==0u {
-        repair=.27*smoothstep(1550.,3200.,mpp)*(1.-smoothstep(5700.,9400.,mpp))
-            *(1.-smoothstep(63.,78.,abs(ll.y)));
     }
     var color=vec4f(0.);
     var remaining=1.;
@@ -1083,16 +1062,7 @@ fn natural_surface_detail(ll:vec2f,detail:ptr<function,f32>,dry_chart:bool) -> v
         let page=natural_page(uv,z,false);
         let weight=remaining*page.coverage*opacity;
         if weight<=0. {continue;}
-        let sample=natural_page_sample(page,vec2f(0.));
-        var rgb=sample.rgb;
-        if repair>0. && z>=2u && z<=4u && sample.a==0. {
-            let d=page.texel-4.*round(page.texel*.25);
-            let offset=-d-.5*sign(d);
-            let dx=dry_block_delta(page,rgb,vec2f(offset.x,0.),abs(d.x));
-            let dy=dry_block_delta(page,rgb,vec2f(0.,offset.y),abs(d.y));
-            rgb+=repair*(dx+dy);
-        }
-        color+=vec4f(rgb,sample.a)*weight;
+        color+=natural_page_sample(page,vec2f(0.))*weight;
         // Only the detailed levels can contribute the measured shelf.
         // Include the same resident edge and fade as the colour itself.
         if z>=6u {*detail+=weight;}
@@ -1104,7 +1074,7 @@ fn natural_surface_detail(ll:vec2f,detail:ptr<function,f32>,dry_chart:bool) -> v
 
 fn natural_surface(ll:vec2f) -> vec4f {
     var detail=0.;
-    return natural_surface_detail(ll,&detail,false);
+    return natural_surface_detail(ll,&detail);
 }
 
 fn water_page_area(page:u32, q:vec2f) -> u32 {
@@ -4035,7 +4005,7 @@ fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f) -> N
     // Share the existing overview lookup with the distant water paint.
     let lake_pixel=shore.sample==0u && overview_lake(ll);
     var detail=0.;
-    let base=natural_surface_detail(ll,&detail,!lake_pixel && shore.wet==0.);
+    let base=natural_surface_detail(ll,&detail);
     let terrain=water_surface(ll,shore,base,detail,under,0.,pixel,&shelf,&missing_bank,&dry_bank,lake_pixel);
     let lake_mask=select(0.,1.,lake_pixel);
     let mpp=view.viewport.z*EARTH;
