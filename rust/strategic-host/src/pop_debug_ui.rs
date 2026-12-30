@@ -2229,9 +2229,141 @@ pub(crate) fn verify_observer_monitor(panel: &mut Panel, world: &InitialWorld, d
     assert_eq!(sample.cash.conservation_difference, 0);
     assert_eq!(sample.markets, 151);
     assert_eq!(observer_rows(world, false).len(), sample.markets);
-    // The installed administrative atlas may also register extra city anchors.
+    // The previous headless roster had 151 domestic addresses plus 79
+    // census-backed centers. The v45 colonial census bindings added six
+    // distinct Australian centers, and the formal Wave 1 layout registered
+    // fourteen commercial addresses. Pin their identities and ownership, not
+    // just a larger aggregate count. The installed atlas may add other anchors.
+    const LEGACY_CENSUS_CENTERS: [(&str, &str); 79] = [
+        ("hub:argentina_1900:rosario", "argentina_1900"),
+        ("hub:brazil_1900:rio_de_janeiro", "brazil_1900"),
+        ("hub:country_fra:dunkirk", "country_fra"),
+        ("hub:country_fra:reims", "country_fra"),
+        ("hub:cshapes_gw_590:port_louis", "cshapes_gw_590"),
+        ("hub:cshapes_gw_750:allahabad", "cshapes_gw_750"),
+        ("hub:cshapes_gw_750:benares", "cshapes_gw_750"),
+        ("hub:cshapes_gw_750:bombay", "cshapes_gw_750"),
+        ("hub:cshapes_gw_750:karachi", "cshapes_gw_750"),
+        ("hub:cshapes_gw_750:lucknow", "cshapes_gw_750"),
+        ("hub:dominion_of_canada:halifax", "dominion_of_canada"),
+        ("hub:dominion_of_canada:montreal", "dominion_of_canada"),
+        ("hub:dominion_of_canada:ottawa", "dominion_of_canada"),
+        ("hub:dominion_of_canada:vancouver", "dominion_of_canada"),
+        ("hub:empire_of_japan:hiroshima", "empire_of_japan"),
+        ("hub:empire_of_japan:kobe", "empire_of_japan"),
+        ("hub:empire_of_japan:kyoto", "empire_of_japan"),
+        ("hub:empire_of_japan:nagoya", "empire_of_japan"),
+        ("hub:empire_of_japan:osaka", "empire_of_japan"),
+        ("hub:empire_of_japan:yokohama", "empire_of_japan"),
+        ("hub:german_empire:bremen", "german_empire"),
+        ("hub:german_empire:hamburg", "german_empire"),
+        ("hub:khedivate_of_egypt:cairo", "khedivate_of_egypt"),
+        ("hub:kingdom_of_denmark:copenhagen", "kingdom_of_denmark"),
+        ("hub:kingdom_of_italy:milan", "kingdom_of_italy"),
+        ("hub:kingdom_of_italy:rome", "kingdom_of_italy"),
+        ("hub:kingdom_of_italy:turin", "kingdom_of_italy"),
+        ("hub:kingdom_of_netherlands:amsterdam", "kingdom_of_netherlands"),
+        ("hub:kingdom_of_portugal:lisbon", "kingdom_of_portugal"),
+        ("hub:kingdom_of_romania:bucharest", "kingdom_of_romania"),
+        ("hub:kingdom_of_spain:madrid", "kingdom_of_spain"),
+        ("hub:mexican_republic:mexico_city", "mexican_republic"),
+        ("hub:mexican_republic:veracruz", "mexican_republic"),
+        ("hub:republic_of_colombia_1900:bogota", "republic_of_colombia_1900"),
+        ("hub:sultanate_of_zanzibar:zanzibar_city", "sultanate_of_zanzibar"),
+        ("hub:sweden_norway_union:stockholm", "sweden_norway_union"),
+        ("hub:swiss_confederation:basel", "swiss_confederation"),
+        ("hub:swiss_confederation:bern", "swiss_confederation"),
+        ("hub:united_states_1900:baltimore", "united_states_1900"),
+        ("hub:united_states_1900:boston", "united_states_1900"),
+        ("hub:united_states_1900:buffalo", "united_states_1900"),
+        ("hub:united_states_1900:chicago", "united_states_1900"),
+        ("hub:united_states_1900:denver", "united_states_1900"),
+        ("hub:united_states_1900:detroit", "united_states_1900"),
+        ("hub:united_states_1900:memphis", "united_states_1900"),
+        ("hub:united_states_1900:new_orleans", "united_states_1900"),
+        ("hub:united_states_1900:omaha", "united_states_1900"),
+        ("hub:united_states_1900:philadelphia", "united_states_1900"),
+        ("hub:united_states_1900:salt_lake_city", "united_states_1900"),
+        ("hub:united_states_1900:san_francisco", "united_states_1900"),
+        ("hub:united_states_1900:st_louis", "united_states_1900"),
+        ("place:alexandria", "khedivate_of_egypt"),
+        ("place:antwerp", "kingdom_of_belgium"),
+        ("place:berlin", "german_empire"),
+        ("place:bordeaux", "country_fra"),
+        ("place:brest", "country_fra"),
+        ("place:brussels", "kingdom_of_belgium"),
+        ("place:buenos_aires", "argentina_1900"),
+        ("place:calais", "country_fra"),
+        ("place:dover", "british_isles_1900"),
+        ("place:ghent", "kingdom_of_belgium"),
+        ("place:istanbul", "ottoman_empire"),
+        ("place:kolkata", "cshapes_gw_750"),
+        ("place:kortrijk", "kingdom_of_belgium"),
+        ("place:le_havre", "country_fra"),
+        ("place:lyon", "country_fra"),
+        ("place:marseille", "country_fra"),
+        ("place:moscow", "russian_empire"),
+        ("place:nantes", "country_fra"),
+        ("place:new_york", "united_states_1900"),
+        ("place:paris", "country_fra"),
+        ("place:rouen", "country_fra"),
+        ("place:st_petersburg", "russian_empire"),
+        ("place:strasbourg", "german_empire"),
+        ("place:tokyo", "empire_of_japan"),
+        ("place:toulouse", "country_fra"),
+        ("place:tournai", "kingdom_of_belgium"),
+        ("place:vienna", "austria_hungary"),
+        ("place:washington", "united_states_1900"),
+    ];
+    const AUSTRALIAN_CENSUS_CENTERS: [(&str, &str); 6] = [
+        ("hub:cshapes_gw_901:sydney", "cshapes_gw_901"),
+        ("hub:cshapes_gw_902:perth", "cshapes_gw_902"),
+        ("hub:cshapes_gw_903:adelaide", "cshapes_gw_903"),
+        ("hub:cshapes_gw_904:melbourne", "cshapes_gw_904"),
+        ("hub:cshapes_gw_905:brisbane", "cshapes_gw_905"),
+        ("hub:cshapes_gw_906:hobart", "cshapes_gw_906"),
+    ];
+    // The released commercial place address for San Francisco is separate
+    // from its original hub census address; older layout/save identities stay
+    // intact (transport_v2_commercial_wave1.md).
+    const COMMERCIAL_CENTERS: [(&str, &str); 14] = [
+        ("hub:cshapes_gw_780:colombo", "cshapes_gw_780"),
+        ("hub:cshapes_gw_827:singapore_city", "cshapes_gw_827"),
+        ("place:baku", "russian_empire"),
+        ("place:barcelona", "kingdom_of_spain"),
+        ("place:chongqing", "qing_empire"),
+        ("place:genoa", "kingdom_of_italy"),
+        ("place:havana", "cuba_occupation_1900"),
+        ("place:hong_kong", "british_isles_1900"),
+        ("place:manila", "cshapes_gw_840"),
+        ("place:pittsburgh", "united_states_1900"),
+        ("place:rangoon", "cshapes_gw_750"),
+        ("place:rotterdam", "kingdom_of_netherlands"),
+        ("place:san_francisco", "united_states_1900"),
+        ("place:sao_paulo", "brazil_1900"),
+    ];
+    let observed: BTreeMap<_, _> = observer_rows(world, true)
+        .map(|(id, unit, _)| (id.to_owned(), unit)).collect();
+    assert_eq!(observed.len(), count, "duplicate local market address");
+    let mut expected: BTreeMap<String, &str> = world.macro_economy().markets().iter()
+        .map(|(unit, market)| (market.id.clone(), unit.as_str())).collect();
+    assert_eq!(expected.len(), 151);
+    for (place, unit) in COMMERCIAL_CENTERS {
+        let id = format!("market:center:{place}");
+        assert_eq!(observed.get(&id).copied(), Some(unit), "{id}");
+        assert!(expected.insert(id, unit).is_none());
+    }
     let atlas = crate::map_release::root(data).join("world.json").is_file();
-    if atlas { assert!(count >= 230, "atlas: {count}"); } else { assert_eq!(count, 230); }
+    if atlas {
+        assert!(count >= 230, "atlas: {count}");
+        assert!(expected.iter().all(|(id, unit)| observed.get(id) == Some(unit)));
+    } else {
+        for (place, unit) in LEGACY_CENSUS_CENTERS.into_iter().chain(AUSTRALIAN_CENSUS_CENTERS) {
+            assert!(expected.insert(format!("market:center:{place}"), unit).is_none());
+        }
+        assert_eq!(expected.len(), 250);
+        assert_eq!(observed, expected, "headless opening market address roster or ownership changed");
+    }
     assert_eq!(panel.market.products.len(), 67);
     assert!(local.chain(observer_rows(world, false)).all(|(_, unit, goods)|
         world.macro_economy().markets().contains_key(unit)
