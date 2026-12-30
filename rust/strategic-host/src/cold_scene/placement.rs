@@ -316,7 +316,7 @@ pub(super) struct Plan<'a> {
     infill_ways: HashMap<i32, Vec<usize>>,
     infill_parks: Vec<(DVec3, DVec3)>,
     site_neighbours: Vec<(DVec3, f64)>,
-    bridge_facings: Vec<(usize, Vec<DVec3>)>,
+    bridge_facings: Vec<(usize, DVec3)>,
     pub(super) instances: Vec<Pose>,
     pub(super) worksites: worksites::Worksites,
     pub(super) landmarks: BTreeMap<&'a str, usize>,
@@ -593,12 +593,12 @@ impl<'a> Plan<'a> {
 
     // Only these five meshes carry a deck along local X. Opposite banks
     // cancel in shore_axis, so measure the wet chord through the anchor.
-    fn bridge_facings(&self, name: &str, p: Geo, old: DVec2) -> io::Result<Vec<DVec2>> {
+    fn bridge_facing(&self, name: &str, p: Geo, old: DVec2) -> io::Result<Option<DVec2>> {
         if !matches!(name, "london_tower_bridge" | "nyc_brooklyn_bridge"
             | "howrah_pontoon" | "yodo_iron_bridge" | "eg_gezira_bridge")
             || self.water.land(p)?
         {
-            return Ok(Vec::new());
+            return Ok(None);
         }
         const N: usize = 18;
         let ray = |i: usize| DVec2::from_angle(i as f64 * std::f64::consts::PI / N as f64);
@@ -635,31 +635,21 @@ impl<'a> Plan<'a> {
         }
         // Require comparable crossings on both neighbouring bearings and
         // a distinct long direction. Reject isolated hits and round basins.
-        let mut candidates = Vec::new();
+        let mut best = f64::INFINITY;
+        let mut facing = None;
         for (i, &width) in widths.iter().enumerate() {
             let left = widths[(i + N - 1) % N];
             let right = widths[(i + 1) % N];
             let score = left + 2. * width + right;
-            if score.is_finite() && left.max(right) <= width * 1.25
+            if score < best && left.max(right) <= width * 1.25
                 && widths[(i + N / 2) % N] > width * 1.5
             {
-                candidates.push((score, i));
+                best = score;
+                let axis = ray(i).perp();
+                facing = Some(if axis.dot(old) < 0. { -axis } else { axis });
             }
         }
-        // Preserve the original minimum and its tie order. Only the combined
-        // White Tower and bridge plot may try nearby, similarly short chords.
-        candidates.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let Some(&(_, best)) = candidates.first() else { return Ok(Vec::new()) };
-        Ok(candidates.into_iter().filter_map(|(_, i)| {
-            let steps = best.abs_diff(i);
-            if i != best && (name != "london_tower_bridge" || steps.min(N - steps) > 2
-                || widths[i] > 1.10 * widths[best])
-            {
-                return None;
-            }
-            let axis = ray(i).perp();
-            Some(if axis.dot(old) < 0. { -axis } else { axis })
-        }).collect())
+        Ok(facing)
     }
 
     // Search outward only for wet non-bridge anchors. At one degree per
@@ -781,10 +771,16 @@ impl<'a> Plan<'a> {
                 }
             }
             if facing.is_none() && pose.scale == scale {
-                let axes = self.bridge_facings(name, p, axis)?;
-                if !axes.is_empty() {
-                    let directions = axes.into_iter().map(|v| east * v.x + north * v.y).collect();
-                    self.bridge_facings.push((self.instances.len(), directions));
+                if let Some(v) = self.bridge_facing(name, p, axis)? {
+                    let forward = east * v.x + north * v.y;
+                    // The White Tower and Tower Bridge share one wide plot.
+                    // Let infill see its cross-river footprint from the start.
+                    let candidate = Pose { forward, ..pose };
+                    if name == "london_tower_bridge" && self.bridge_fits(candidate, None) {
+                        pose = candidate;
+                    } else {
+                        self.bridge_facings.push((self.instances.len(), forward));
+                    }
                 }
             }
             self.reserve(p, e.x.hypot(e.z) * pose.scale, Some(self.instances.len()));
@@ -1643,13 +1639,10 @@ impl<'a> Plan<'a> {
             pose.scale *= factor;
         }
         // Deferred rotations must fit the finished plots and route spans.
-        for (slot, directions) in std::mem::take(&mut self.bridge_facings) {
-            for forward in directions {
-                let pose = Pose { forward, ..self.instances[slot] };
-                if self.bridge_fits(pose, Some(slot)) {
-                    self.instances[slot] = pose;
-                    break;
-                }
+        for (slot, forward) in std::mem::take(&mut self.bridge_facings) {
+            let pose = Pose { forward, ..self.instances[slot] };
+            if self.bridge_fits(pose, Some(slot)) {
+                self.instances[slot] = pose;
             }
         }
     }
