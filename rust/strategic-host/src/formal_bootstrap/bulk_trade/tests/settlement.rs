@@ -174,24 +174,55 @@ fn p70_midroute_detention_routes_home_or_liquidates_in_place() {
 #[test]
 fn p70_embargo_timeout_returns_once_and_releases_every_leg() {
     for direct in [false, true] {
-        let (b, mut w) = opening(false);
-        let source = stock(&w, NEW_YORK);
-        let target = stock(&w, BERLIN);
+        let (b, mut w) = opening(direct);
+        let (from, to, source, modes) = if direct {
+            let us = stock(&w, NEW_YORK);
+            let de = stock(&w, BERLIN);
+            let before = [balance(&w, &us), balance(&w, &de)];
+            let ledger = w.ledger.snapshot();
+            let plan = w.transport.quote_service(NEW_YORK, BERLIN, ModeSet::ALL, 10, 1, Traffic::Trade).unwrap();
+            assert!(plan.route().legs.iter().any(|l| l.mode == TransportMode::Shipping));
+            let origin = w.macro_economy.local[&us].unit.clone();
+            let receiver = w.macro_economy.local[&de].unit.clone();
+            let cargo = crate::formal_macro::Cargo { origin: &origin, receiver: &receiver, commodity: SUGAR, units: 10.,
+                centers: Some([NEW_YORK.into(), BERLIN.into()]), stock_markets: Some([us.clone(), de.clone()]) };
+            let err = w.macro_economy.dispatch_cargo(cargo, plan, SettlementMode::DirectAllocation, 0,
+                &mut w.transport, &mut w.ledger, 0).unwrap_err();
+            assert!(err.to_string().contains("海运燃料及运河通行须有实付运费"));
+            assert_eq!([balance(&w, &us), balance(&w, &de)], before);
+            assert!(w.macro_economy.shipments().is_empty() && w.transport.reservation_ids().next().is_none());
+            assert!(w.ledger.snapshot() == ledger);
+            let swiss = "swiss_confederation";
+            (w.transport.network().area_node(swiss).unwrap().to_owned(), ROME,
+                w.macro_economy.markets()[swiss].id.clone(), ModeSet::only(TransportMode::Rail).with(TransportMode::Road))
+        } else {
+            (NEW_YORK.to_owned(), BERLIN, stock(&w, NEW_YORK), ModeSet::ALL)
+        };
+        let target = stock(&w, to);
         let before = [balance(&w, &source), balance(&w, &target)];
         // Both contracts start one minute in the future. An embargo while
         // already moving takes effect only at the next station.
         let origin = w.macro_economy.local[&source].unit.clone();
         let receiver = w.macro_economy.local[&target].unit.clone();
-        let plan = w.transport.quote_service(NEW_YORK, BERLIN, ModeSet::ALL, 10, 1, Traffic::Trade).unwrap();
+        let plan = w.transport.quote_service(&from, to, modes, 10, 1, Traffic::Trade).unwrap();
+        assert_eq!(plan.route().legs.iter().any(|l| l.mode == TransportMode::Shipping), !direct);
         let cargo = crate::formal_macro::Cargo { origin: &origin, receiver: &receiver, commodity: SUGAR, units: 10.,
-            centers: Some([NEW_YORK.into(), BERLIN.into()]), stock_markets: Some([source.clone(), target.clone()]) };
+            centers: Some([from, to.into()]), stock_markets: Some([source.clone(), target.clone()]) };
         let (mode, invoice) = if direct { (SettlementMode::DirectAllocation, 0) } else { (SettlementMode::OpenMarket, 3000) };
         w.macro_economy.dispatch_cargo(cargo, plan, mode, invoice, &mut w.transport, &mut w.ledger, 0).unwrap();
-        restrict(&mut w, NEW_YORK, BERLIN, TreatyKind::Embargo, false);
+        assert_eq!(balance(&w, &source).local, before[0].local - 10.);
+        restrict(&mut w, if direct { ZURICH } else { NEW_YORK }, to, TreatyKind::Embargo, false);
         assert!(w.macro_economy.shipments()[0].carriage.as_ref().unwrap().held);
         let mut w = resume(&b, &w);
         let c = w.macro_economy.shipments()[0].carriage.clone().unwrap();
         let id = c.reservation;
+        assert_eq!(c.fare_centimes == 0, direct);
+        if !direct {
+            let payer = Ledger::market_account_id(&w.macro_economy.markets()[&receiver].id);
+            let lot = &w.macro_economy.shipments()[0].id;
+            assert!(w.ledger.has_payment(&format!("carriage:{id}"), &payer, TRANSPORT_ACCOUNT, c.fare_centimes, "freight", lot));
+            assert!(w.ledger.has_payment(&format!("held-refund:{id}"), TRANSPORT_ACCOUNT, &payer, c.fare_centimes, "cargo_refund", lot));
+        }
         let legs: Vec<_> = w.transport.plan(id).unwrap().route().legs.iter().map(|leg| leg.segment_id.clone()).collect();
         let expiry = c.held_since.unwrap() + 2 * MINUTES_PER_DAY;
         let policy = w.trade_policy();

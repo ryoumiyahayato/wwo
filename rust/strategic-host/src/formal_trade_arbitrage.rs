@@ -1002,6 +1002,21 @@ impl InitialWorld {
         price_service(alternate, &mut None)
     }
 
+    // A pooled call buys only when the ship loads. At quotation and signature
+    // the same warehouse stock may not cover two calls or both cargo and fuel.
+    fn pooled_order_stock(&self, plan: &Plan, good: &str, qty: i64, unit: &str, store: &str, ask: i64) -> bool {
+        if !plan.pooled_steam() { return true; }
+        let mut loads = BTreeMap::new();
+        for (_, call) in plan.bunker_stops() {
+            let kg = loads.entry((&call.unit, &call.center, &call.good)).or_insert(0_i64);
+            let Some(total) = kg.checked_add(call.kg) else { return false };
+            *kg = total;
+        }
+        loads.into_iter().all(|((country, center, fuel), kg)|
+            self.macro_economy.consignment_bunker_quote(country, center, fuel, kg,
+                unit, store, good, qty, ask).is_some())
+    }
+
     fn price_merchant_service(&self, owner: &Merchant, carrier: &Terminal, good: &str,
         supply: &Supply, policy: &TradePolicy, sample: Plan, cash: i64, posted: i64,
         budget: i64, seed: bool, bid_ticks: i64, need: f64, regular_need: f64,
@@ -1075,21 +1090,53 @@ impl InitialWorld {
             }
         }
         if order.profit <= 0 { return None; }
-        let mut liner = |mut order: Order| -> Option<Order> {
+        let liner = |mut order: Order| -> Result<Order, (DenyReason, Plan)> {
             if let Some(account) = &carrier.agent { order.plan = order.plan.with_carrier_account(account); }
             if order.plan.route().legs.iter().any(|leg|leg.mode == crate::transport::TransportMode::Shipping) {
                 match self.quote_liner(order.plan.clone(), good, order.quantity, source, from_stock, order.ask.amount_centimes) {
-                    Ok(plan) => order.plan = plan,
-                    Err(_) => { *rejected = Some(order.plan); return None; }
+                    Ok(plan) if self.pooled_order_stock(&plan, good, order.quantity, source, from_stock,
+                        order.ask.amount_centimes) => order.plan = plan,
+                    Ok(_) => return Err((DenyReason::NoStock, order.plan)),
+                    Err(why) => return Err((why, order.plan)),
                 }
             }
-            Some(order)
+            Ok(order)
         };
         let affordable = |order: &Order, landed: i64| {
             landed <= cash && (!seed || landed <= clearing - order.funding.restock)
         };
-        let base = order.plan.fare_centimes();
-        order = liner(order)?;
+        let mut base = order.plan.fare_centimes();
+        order = match liner(order) {
+            Ok(full) => full,
+            Err((reason, failed)) => {
+                let slots = failed.load_units();
+                *rejected = Some(failed);
+                let first = mass.slots_milli(minimum).ok()?;
+                if reason != DenyReason::NoStock || slots <= first { return None; }
+                // Probe physical supply on this itinerary, without requiring the
+                // smallest shipment to earn back the fixed fare. Reprice every
+                // actual load. A larger ship can use a different coal profile.
+                let probe = |row: Order| {
+                    let fare = row.plan.fare_centimes();
+                    liner(row).ok().map(|o| (fare, o))
+                };
+                let mut best = probe(quote(minimum)?)?;
+                let mut low = first;
+                let mut high = slots - 1;
+                while low <= high {
+                    let mid = low + (high-low)/2;
+                    let qty = (mass.units_fitting(mid)*1000.).floor() as i64;
+                    if let Some(candidate) = quote(qty.min(upper)).and_then(probe) {
+                        best = candidate;
+                        low = mid + 1;
+                    } else {
+                        high = mid - 1;
+                    }
+                }
+                base = best.0;
+                best.1
+            }
+        };
         let mut landed = order.landed().ok()?;
         if !affordable(&order, landed) {
             // The initial service has no bunker bill. Leave room for the quoted
@@ -1104,7 +1151,7 @@ impl InitialWorld {
                 smaller.plan = order.plan;
                 smaller
             } else {
-                liner(smaller)?
+                liner(smaller).map_err(|(_, failed)| *rejected = Some(failed)).ok()?
             };
             landed = order.landed().ok()?;
             if !affordable(&order, landed) { return None; }
@@ -1229,6 +1276,9 @@ impl InitialWorld {
         let duty = Ledger::import_quote_total(&dues).map_err(|_| DenyReason::InvalidRoute)?;
         if let Some(account) = self.bulk_carriers().get(to) { plan = plan.with_carrier_account(account); }
         plan=self.quote_liner(plan,good,quantity,&source,&from_stock,ask.amount_centimes)?;
+        if !self.pooled_order_stock(&plan,good,quantity,&source,&from_stock,ask.amount_centimes) {
+            return Err(DenyReason::NoStock);
+        }
         let fare = plan.fare_centimes();
         let premium = self.named_cover_premium(&plan, good, ask.amount_centimes);
         let payment = ask.amount_centimes.checked_add(fare).and_then(|n| n.checked_add(premium))
@@ -1643,6 +1693,10 @@ impl InitialWorld {
         if order.merchant != owner.party.org || order.funding.customer.unit != target
             || self.market_unit_at(&owner.place) != Some(order.funding.supplier.unit.as_str()) {
             return Err(invalid("consignment principals changed"));
+        }
+        if !self.pooled_order_stock(&order.plan, &order.good, order.quantity,
+            &order.funding.supplier.unit, &order.funding.supplier.stock, order.ask.amount_centimes) {
+            return Ok(None);
         }
         let buyer_market = &self.macro_economy.markets()[&target].id;
         let buyer = Ledger::market_account_id(buyer_market);
@@ -3777,13 +3831,44 @@ mod tests {
         advance(&mut w, delay);
         w.set_counter_open(SHOP, true).unwrap();
         w.ledger.release("fixture:compare", capital).unwrap();
-        // Matching chooses one destination per commodity. Only kerosene is
-        // available to export in this auction, even after the overnight close.
-        for good in owner.goods.iter().filter(|good| good.as_str() != GOOD) {
+        // Isolate kerosene offers without erasing the shared bunker shelf.
+        for good in owner.goods.iter().filter(|good| good.as_str() != GOOD && good.as_str() != "coal") {
             w.macro_economy.set_test_local_inventory(&source, good, 0.);
         }
         assert!(w.freight.lots.values().all(|lot| lot.owner() != OWNER));
+        // As in the Channel fixture, stock only the actual loading shelves.
+        // First prove that an empty London quay cannot quote the Atlantic leg.
+        let now = w.clock.snapshot().total_minutes;
+        let mut ports = std::collections::BTreeSet::new();
+        for place in ["place:new_york", "place:tokyo"] {
+            let carrier = merchants.iter().find(|m| m.place == place).unwrap();
+            let modes = w.trade_policy().modes_for_good(&owner.station, &carrier.station, None, GOOD).unwrap();
+            let sample = w.transport.merchant_sample(&owner.place, &carrier.station, modes, now).unwrap();
+            for leg in sample.route().legs.iter().filter(|leg| leg.mode == TransportMode::Shipping) {
+                let Some(shore) = w.transport.bunker_shore(&leg.from) else { continue };
+                let key = format!("market:center:{shore}");
+                if w.macro_economy.local.contains_key(&key) { ports.insert(key); }
+            }
+            if place == "place:new_york" {
+                let port = sample.route().legs.iter().find(|leg| leg.mode == TransportMode::Shipping).unwrap();
+                let shore = w.transport.bunker_shore(&port.from).unwrap().to_owned();
+                let key = format!("market:center:{shore}");
+                let prior = w.macro_economy.local[&key].goods["coal"].inventory;
+                w.macro_economy.set_test_local_inventory(&key, "coal", 0.);
+                assert!(w.macro_economy.quote_pooled_sea(&w.transport, sample, Traffic::PlayerFreight, i64::MAX)
+                    .is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock));
+                w.macro_economy.set_test_local_inventory(&key, "coal", prior);
+            }
+        }
+        for port in ports {
+            let coal = w.macro_economy.local[&port].goods["coal"].inventory;
+            if coal < 50. {
+                println!("three-continent fixture loading shelf {port} coal {coal} -> 50 t");
+                w.macro_economy.set_test_local_inventory(&port, "coal", 50.);
+            }
+        }
         let mut quotes = BTreeMap::new();
+        let mut winner: Option<Order> = None;
         for place in ["place:tokyo", "place:new_york"] {
             let carrier = merchants.iter().find(|m| m.place == place).unwrap();
             let offer = w
@@ -3817,6 +3902,24 @@ mod tests {
                 });
             assert!(offer.terms.bid <= offer.funding.posted + offer.funding.restock);
             assert!(offer.landed().unwrap() <= w.ledger.default_account(OWNER).unwrap().available);
+            if place == "place:new_york" && offer.plan.pooled_steam() && offer.plan.load_units() > 1 {
+                // Leave only the actual one-slot bunkers. The full service
+                // must fail on stock, yet a smaller profitable order can sail.
+                let modes = w.trade_policy().modes_for_good(&owner.station, &carrier.station, None, GOOD).unwrap();
+                let sample = w.transport.merchant_sample(&owner.place, &carrier.station, modes, now).unwrap();
+                let small = w.macro_economy.quote_pooled_sea(&w.transport, sample.clone(), Traffic::PlayerFreight, i64::MAX).unwrap();
+                let (_, call) = small.bunker_stops().next().unwrap();
+                let prior = w.macro_economy.local[&call.center].goods[&call.good].inventory;
+                w.macro_economy.set_test_local_inventory(&call.center, &call.good, (call.kg as f64 + 0.5)/1000.);
+                let full = w.transport.merchant_resize(&sample, offer.plan.load_units()).unwrap();
+                assert!(w.macro_economy.quote_pooled_sea(&w.transport, full, Traffic::PlayerFreight, i64::MAX)
+                    .is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock));
+                let reduced = w.arbitrage_offer(owner, carrier, GOOD, w.ledger.default_account(OWNER).unwrap().available,
+                    &w.trade_policy(), &BTreeMap::new(), &BTreeMap::new()).expect("paid smaller Atlantic order");
+                assert!(reduced.profit > 0 && reduced.quantity < offer.quantity);
+                assert!(reduced.plan.load_units() < offer.plan.load_units());
+                w.macro_economy.set_test_local_inventory(&call.center, &call.good, prior);
+            }
             println!("bid {place} quantity {} value {} landed {} net {} ETA {}",
                 offer.quantity, offer.terms.bid, offer.landed().unwrap(), offer.profit, offer.plan.arrival_minute());
             let route = offer.plan.route();
@@ -3833,7 +3936,11 @@ mod tests {
             }
             assert!(quotes.insert(destination.to_owned(), route.carrier_account_id.clone()).is_none());
             assert!(offer.profit > 0);
+            if winner.as_ref().is_none_or(|old| offer.better_destination(old)) { winner = Some(offer); }
         }
+        let winner = winner.unwrap();
+        let opening_coal: BTreeMap<_,_> = winner.plan.bunker_stops().map(|(_,call)|
+            (call.center.clone(),w.macro_economy.local[&call.center].goods[&call.good].inventory)).collect();
         w.settle_trade_arbitrage().unwrap();
         let lots: Vec<_> = w.freight.lots.values().filter(|lot| lot.owner() == OWNER).collect();
         assert_eq!(lots.len(), 1, "shipments: {:?}", lots.iter().map(|lot| &lot.good).collect::<Vec<_>>());
@@ -3841,9 +3948,23 @@ mod tests {
         assert_eq!(lot.good, GOOD);
         let destination = w.transport.network().routing_node(&lot.dispatches[0].to).unwrap();
         assert_eq!(quotes.get(destination), Some(&lot.carrier_account_id));
+        assert_eq!(Some(destination), w.transport.network().routing_node(&winner.plan.route().to));
+        assert_eq!(lot.quantity_milli, winner.quantity);
         println!("matched {destination} lot {} quantity {} bid {}", lot.id, lot.quantity_milli, lot.arbitrage.as_ref().unwrap().bid);
         let FreightState::InTransit { reservation_id, .. } = lot.state else { panic!() };
         assert!(w.ledger.payment(&format!("transport:carrier:{reservation_id}")).is_none());
+        if winner.plan.pooled_steam() {
+            let (index, call, at) = w.transport.booked_bunker_calls(reservation_id)
+                .map(|(i,_,c,t,_)| (i,c.clone(),t)).next().unwrap();
+            w.advance_paid_transport(at.max(now));
+            let seller = Ledger::market_account_id(&w.macro_economy.markets()[&call.unit].id);
+            let receipt = format!("marine_bunker_call:{reservation_id}:{index}");
+            let paid = w.ledger.posted_amount(&receipt, TRANSPORT_ACCOUNT, &seller, "goods", &call.good).unwrap();
+            assert!(paid > 0 && paid <= call.estimate);
+            assert_eq!(w.ledger.payment_minute(&receipt), Some(at));
+            assert!(w.macro_economy.local[&call.center].goods[&call.good].inventory
+                <= opening_coal[&call.center] - call.kg as f64 / 1000.);
+        }
         let (cash, base) = w.ledger.cash_conservation();
         println!(
             "daily_dispatched={} in_transit=1 carrier_centimes=0 ledger_cash={cash} authorized={base} delta={}",
