@@ -3635,6 +3635,15 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                 let dab=value*gain*inverseSqrt(1.+value*value/.011);
                 let headroom=mix(shade,room,smoothstep(-.028,.028,relief_light));
                 deposit+=vec3f(alpine_lay*(dab-value+headroom*relief_light));
+                // Separate the two sides of a turning slope by incidence,
+                // independently of the position of the painted brush lip.
+                // Leave mapped permanent snow and ice on their own wash.
+                let exposed=1.-smoothstep(0.,.12,cover.snow+ice_plane+cover.forest);
+                let incidence_turn=aspect+.42*relief_light;
+                let split=incidence_turn/(.22+abs(incidence_turn));
+                let light_side=vec3f(.113,.098,.075)*max(0.,split)*room;
+                let lee_side=vec3f(.097,.075,.039)*min(0.,split)*shade;
+                deposit+=(light_side+lee_side)*(alpine_lay*contact*turning*exposed);
             }
             color=mix(color,lit+load*deposit,mountain_lay);
         }
