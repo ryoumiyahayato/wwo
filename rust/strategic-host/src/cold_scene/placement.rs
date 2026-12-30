@@ -316,6 +316,7 @@ pub(super) struct Plan<'a> {
     infill_ways: HashMap<i32, Vec<usize>>,
     infill_parks: Vec<(DVec3, DVec3)>,
     site_neighbours: Vec<(DVec3, f64)>,
+    bridge_facings: Vec<(usize, DVec3)>,
     pub(super) instances: Vec<Pose>,
     pub(super) worksites: worksites::Worksites,
     pub(super) landmarks: BTreeMap<&'a str, usize>,
@@ -348,6 +349,7 @@ impl<'a> Plan<'a> {
             infill_ways: HashMap::new(),
             infill_parks: Vec::new(),
             site_neighbours: Vec::new(),
+            bridge_facings: Vec::new(),
             instances: Vec::new(),
             worksites: Default::default(),
             elevation: None,
@@ -385,13 +387,18 @@ impl<'a> Plan<'a> {
     }
 
     fn fits(&self, up: DVec3, r: f64, plot: Option<Pose>) -> bool {
+        self.fits_except(up, r, plot, None)
+    }
+
+    fn fits_except(&self, up: DVec3, r: f64, plot: Option<Pose>, own: Option<usize>) -> bool {
         let [[x, y, z], [u, v, w]] = cells(up, r);
         for i in x..=u {
             for j in y..=v {
                 for k in z..=w {
                     if self.occupied.get(&[i, j, k]).is_some_and(|rows| {
                         rows.iter().any(|&(q, t, slot)| {
-                            up.distance_squared(q) < ((r + t) / EARTH).powi(2)
+                            (own.is_none() || slot != own)
+                                && up.distance_squared(q) < ((r + t) / EARTH).powi(2)
                                 && !plot
                                     .zip(slot)
                                     .is_some_and(|(a, i)| separated(a, self.instances[i]))
@@ -584,6 +591,67 @@ impl<'a> Plan<'a> {
         Ok((normal.length_squared() > 0.2).then(|| normal.normalize().perp()))
     }
 
+    // Only these five meshes carry a deck along local X. Opposite banks
+    // cancel in shore_axis, so measure the wet chord through the anchor.
+    fn bridge_facing(&self, name: &str, p: Geo, old: DVec2) -> io::Result<Option<DVec2>> {
+        if !matches!(name, "london_tower_bridge" | "nyc_brooklyn_bridge"
+            | "howrah_pontoon" | "yodo_iron_bridge" | "eg_gezira_bridge")
+            || self.water.land(p)?
+        {
+            return Ok(None);
+        }
+        const N: usize = 18;
+        let ray = |i: usize| DVec2::from_angle(i as f64 * std::f64::consts::PI / N as f64);
+        let bank = |v: DVec2| -> io::Result<Option<f64>> {
+            let mut wet = 0.;
+            for step in 1..=40 {
+                let d = step as f64 * 24.;
+                if self.water.land(shifted(p, v * d))? {
+                    if !self.water.land(shifted(p, v * (d + 24.)))? {
+                        return Ok(None);
+                    }
+                    let mut dry = d;
+                    for _ in 0..3 {
+                        let mid = (wet + dry) * 0.5;
+                        if self.water.land(shifted(p, v * mid))? {
+                            dry = mid;
+                        } else {
+                            wet = mid;
+                        }
+                    }
+                    // A narrow intervening island can fall between samples.
+                    return Ok(self.water.clear(p, shifted(p, v * wet), true)?.then_some(dry));
+                }
+                wet = d;
+            }
+            Ok(None)
+        };
+        let mut widths = [f64::INFINITY; N];
+        for (i, width) in widths.iter_mut().enumerate() {
+            let v = ray(i);
+            let Some(a) = bank(v)? else { continue };
+            let Some(b) = bank(-v)? else { continue };
+            *width = a + b;
+        }
+        // Require comparable crossings on both neighbouring bearings and
+        // a distinct long direction. Reject isolated hits and round basins.
+        let mut best = f64::INFINITY;
+        let mut facing = None;
+        for (i, &width) in widths.iter().enumerate() {
+            let left = widths[(i + N - 1) % N];
+            let right = widths[(i + 1) % N];
+            let score = left + 2. * width + right;
+            if score < best && left.max(right) <= width * 1.25
+                && widths[(i + N / 2) % N] > width * 1.5
+            {
+                best = score;
+                let axis = ray(i).perp();
+                facing = Some(if axis.dot(old) < 0. { -axis } else { axis });
+            }
+        }
+        Ok(facing)
+    }
+
     // Search outward only for wet non-bridge anchors. At one degree per
     // direction the first dry ring is resolved to a metre, then refined.
     fn shore_site(&self, name: &str, source: Geo, inset: f64) -> io::Result<(Geo, Option<DVec2>)> {
@@ -691,6 +759,11 @@ impl<'a> Plan<'a> {
                     if pose.scale < scale * 0.1 {
                         return Err(invalid(format!("{name}: anchor inside bridge")));
                     }
+                }
+            }
+            if facing.is_none() && pose.scale == scale {
+                if let Some(v) = self.bridge_facing(name, p, axis)? {
+                    self.bridge_facings.push((self.instances.len(), east * v.x + north * v.y));
                 }
             }
             self.reserve(p, e.x.hypot(e.z) * pose.scale, Some(self.instances.len()));
@@ -1547,6 +1620,20 @@ impl<'a> Plan<'a> {
                 continue;
             }
             pose.scale *= factor;
+        }
+        // Leave every original placement decision intact. Recheck the final
+        // footprint against plots and route spans without resizing the deck.
+        for (slot, forward) in std::mem::take(&mut self.bridge_facings) {
+            let pose = Pose { forward, ..self.instances[slot] };
+            let e = pose.asset.extent() * pose.scale;
+            if self.fits_except(pose.up, e.x.hypot(e.z), Some(pose), Some(slot))
+                && self.crossings.models.iter().all(|&span| {
+                    pose.up.distance_squared(span.up) >= (1600. / EARTH).powi(2)
+                        || separated(pose, span)
+                })
+            {
+                self.instances[slot] = pose;
+            }
         }
     }
 
