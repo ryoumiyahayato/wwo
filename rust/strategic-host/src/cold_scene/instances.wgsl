@@ -581,12 +581,16 @@ fn vs(@builtin(vertex_index) vertex:u32,
             let end=select(-1.,1.,(u32(-raw_x.w-16.)&1u)!=0u);
             let along=end*wing.x;
             let run=smoothstep(-.26,.44,.55*along-wing.y)*smoothstep(-.96,.08,along);
-            let facing=.72+.28*smoothstep(-.48,.42,.55*end*normal.x-normal.z);
-            // Project the upper wall's warm return onto the sloping eave
-            // when viewed from above. Leave level tops and paving unlit.
-            let upright_face=1.-smoothstep(.22,.62,abs(normal.y));
+            let facing=smoothstep(-.48,.42,.55*end*normal.x-normal.z);
+            let close=1.-smoothstep(52.,120.,relief.chart.z);
+            // Keep direct light on the street wall. A pitched face carries
+            // a weaker return, falling towards the ridge even in plan view.
+            let upright_face=1.-smoothstep(.16,.43,abs(normal.y));
             let eave=smoothstep(.18,.47,normal.y)*(1.-smoothstep(.955,.999,normal.y));
-            let aperture=run*facing*smoothstep(.08,.48,height)*max(upright_face,.86*eave);
+            let wall=upright_face*mix(.48-.23*close,1.,facing);
+            let ridge=smoothstep(.54,1.,height);
+            let reflected=eave*mix(.21,.43,facing)*(1.-close*(.08+.44*ridge));
+            let aperture=run*smoothstep(.08,.48,height)*max(wall,reflected);
             return InstanceOut(vec4f(position,1.),vec4f(shaded,opacity),HOUSE_NIGHT+night,aperture);
         }
     } else if monument {
@@ -658,8 +662,9 @@ fn encode(input: InstanceOut) -> vec4f {
     if input.tint>HOUSE_NIGHT {
         // Keep fractional coverage of subpixel wall and eave triangles.
         // The same blue night atmosphere still covers these amber faces.
-        let warm=(input.tint-HOUSE_NIGHT)*smoothstep(.045,.58,input.height);
-        linear=mix(linear,vec3f(1.,.53,.018),.96*warm);
+        let warm=(input.tint-HOUSE_NIGHT)*smoothstep(.035,.76,input.height);
+        let amber=mix(vec3f(.79,.46,.19),vec3f(1.,.58,.12),smoothstep(.39,.78,input.height));
+        linear=mix(linear,amber,.88*warm);
         tint=1.;
     }
     let rgb = select(1.055*pow(linear,vec3f(1./2.4))-.055,12.92*linear,linear<=vec3f(.0031308));
