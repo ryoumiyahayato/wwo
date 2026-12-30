@@ -1,6 +1,6 @@
 use super::{
     economy_read::FirmMaterialOrder,
-    organization_registration::OrganizationKind,
+    organization_registration::{OrganizationKind, OrganizationRole},
     InitialWorld,
 };
 use crate::{
@@ -422,9 +422,27 @@ impl InitialWorld {
         self.book_merchant_managers()?;
         let offices: Vec<_> = self.organizations().filter(|org| matches!(org.kind, OrganizationKind::MutualAid))
             .map(|org| (org.id.clone(), org.place.clone())).collect();
-        let officers: BTreeSet<_> = self.appointed_officers().collect();
+        let mut officers = BTreeMap::new();
+        for person in self.appointed_officers() {
+            *officers.entry(person).or_insert(0usize) += 1;
+        }
+        // Only a sole, unpaid local liaison may combine the office with a
+        // civilian shift. A manager's contract has its own booking rules.
+        let liaisons = offices.iter().filter_map(|(id, place)| {
+            let org = self.organization(id)?;
+            let person = self.active_coordinator(id)?;
+            if org.firm.is_some() || org.account.is_some() || org.terms.is_some()
+                || officers.get(person) != Some(&1) || person == self.player
+                || self.clock.current_day() == 0 && self.player_current_place() == Some(place.as_str())
+                || self.person_age_years(person).ok()? < 18 || self.character_action_busy(person)
+                || self.on_regime_strike(person) || self.regime_office_for(person).is_some()
+                || self.work.contract(&self.work_opening, person)
+                    .is_some_and(|job| self.work_opening.manager_job(&job.id).is_some())
+            { return None; }
+            Some((person.to_owned(), place.clone()))
+        }).collect::<Vec<_>>();
         let jobseekers = self.referral_members().chain(self.work_opening.automatic()).collect::<BTreeSet<_>>();
-        let candidates: Vec<_> = jobseekers.into_iter().filter(|&person| person != self.player && !officers.contains(person)
+        let mut candidates: Vec<_> = jobseekers.into_iter().filter(|&person| person != self.player && !officers.contains_key(person)
             && self.eligible_for_civil_work(person) && self.work.booking(person).is_none() && self.population.unit_for_person(person).is_some())
             .map(str::to_owned).collect();
         let mut local_seekers = BTreeMap::<String, Vec<String>>::new();
@@ -442,6 +460,45 @@ impl InitialWorld {
         for (place, seekers) in local_seekers {
             let office = offices.iter().find(|(_, town)| *town == place).map(|(id, _)| id.as_str());
             self.fill_local_vacancies(&place, office, seekers)?;
+        }
+        let ordinary = candidates.len();
+        for (person, place) in liaisons {
+            if !self.work.has_contract(&person) && !self.work_opening.entry_jobs_at(&place)
+                .any(|job| self.work.vacancies(job) > 0 && self.can_take_organization_job(&person, job)) {
+                continue;
+            }
+            if self.organizations().any(|o| o.kind == OrganizationKind::Enterprise
+                && matches!(self.effective_organization_role(&o.id, &person),
+                    Some(OrganizationRole::Owner | OrganizationRole::Manager))) {
+                continue;
+            }
+            if let Some(job) = self.work.contract(&self.work_opening, &person) {
+                if !self.employer_current(&person, job) {
+                    self.work.release(&person)?;
+                    self.release_ended_employment_offices(&person);
+                }
+            }
+            if !self.work.has_contract(&person) {
+                // Consult public notices, never issue a personal referral.
+                // Keep places for ordinary applicants awaiting delivery.
+                let job = self.work_opening.entry_jobs_at(&place).filter(|job| {
+                    let seats = self.work.vacancies(job);
+                    seats > 0 && job.wage_per_hour > 0 && self.can_take_organization_job(&person, job)
+                        && seats > candidates[..ordinary].iter().chain(std::iter::once(&self.player))
+                            .filter(|p| !self.work.has_contract(p)
+                            && self.current_place(p) == Some(place.as_str())
+                            && self.work.has_referral(p, &job.id)
+                            && self.can_take_organization_job(p, job)).count()
+                }).max_by_key(|job| (job.wage_per_hour, Reverse(&job.id))).map(|job| job.id.clone());
+                if let Some(job) = job {
+                    self.consult_local_work(&person)?;
+                    if self.work_opening.job(&job).is_some_and(|j|
+                        self.work.ready_to_apply(&self.work_opening, &person, j, self.clock.current_day())) {
+                        self.apply_for_work_as(&person, &job)?;
+                    }
+                }
+            }
+            candidates.push(person);
         }
         for person in candidates {
             let Some(place) = self.current_place(&person) else { continue };
@@ -631,6 +688,10 @@ mod tests {
         let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
         assert_eq!(world.counter_handover_workers(firm), BTreeSet::from([worker]));
         world.work.release(worker).unwrap();
+        let office = "organization:opening_london_association";
+        let liaison = world.active_coordinator(office).unwrap().to_owned();
+        world.settle_organization_employment().unwrap();
+        assert!(!world.work.has_contract(&liaison), "no counter order, no vacancy");
         world.materialize_resident(novice, "Applicant".into(), place, 1875, None).unwrap();
         world.consult_local_work(novice).unwrap();
         // Rehiring depends on actual handover history, not continued coal stock.
@@ -640,6 +701,30 @@ mod tests {
         world.fill_local_vacancies(place, None, vec![novice.into(), worker.into()]).unwrap();
         assert_eq!(world.work.contract(&world.work_opening, worker).unwrap().id, job);
         assert!(world.work.contract(&world.work_opening, novice).is_none());
+        assert!(world.referral_for(office, &liaison).is_none());
+        assert!(!world.work.has_contract(&liaison));
+
+        // The returning employee declines the post and leaves the referral
+        // pool. Only now is this counter shift open to the unpaid liaison.
+        let original = std::mem::replace(&mut world.player, worker.to_owned());
+        world.leave_employment().unwrap();
+        world.leave_local_association(office).unwrap();
+        world.player = original;
+        assert!(world.referral_for(office, &liaison).is_none());
+        for _ in 0..2 { world.settle_organization_employment().unwrap(); }
+        assert_eq!(world.work.contract(&world.work_opening, &liaison).unwrap().id, job);
+        assert!(!world.work.has_referral(&liaison, &job));
+        assert!(world.work.booking(&liaison).is_some());
+        assert!(!world.org_can_operate(shop, &liaison));
+        assert!(world.work.booking(&world.player).is_none());
+        world.advance_migrated_domains(2 * MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+        let shifts = world.completed_firm_work(firm, 2).unwrap();
+        let mut worked = shifts.iter().filter(|s| s.worker == liaison);
+        assert_eq!(worked.next().unwrap().paid_wages, offer.service_centimes);
+        assert!(worked.next().is_none());
+        assert!(world.ledger.personal_receipts(&liaison)
+            .any(|r| r.incoming && r.kind == "wage" && r.amount == offer.service_centimes));
+        bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
     }
 
     #[test]
