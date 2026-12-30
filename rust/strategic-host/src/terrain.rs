@@ -227,7 +227,7 @@ impl LayerSelection {
     pub fn exact(self)->bool {matches!(self,Self::Exact(_))}
 }
 
-// Shared by the close dry-colour cache only. The azimuthal chart's
+// Shared by the close dry-colour and paused pan caches. The azimuthal chart's
 // diagonal covers the tilted viewport. Keep the ground_bands margin
 // and the four-percent page collar, including across the antimeridian.
 pub(crate) struct DryGroundCap {
@@ -1202,6 +1202,8 @@ pub struct Terrain {
     landscape_revision:u32,
     ground_revision:u64,
     parent_fade_steps:u64,
+    // One uninterrupted run of Z6 colour/relief fade steps (start, end].
+    pan_fade:Option<(Key,u64,u64)>,
     keys:CandidateIndex,
     sender:mpsc::SyncSender<DecodeRequest>,
     inflight:DecodeWindow,
@@ -1293,7 +1295,7 @@ impl Terrain {
             capacity.min(REGIONAL_SLOTS).min(index.len().min(REGIONAL_SLOTS as usize) as u32));
         Ok(Self{base,atlas,table,landscape:None,regional:None,regional_slots:(0..regional_capacity).rev().collect(),
             regional_path,regional_index,regional_wanted:HashSet::new(),regional_failed:HashSet::new(),regional_updated:None,
-            height_enabled,landscape_cover_path,water_colors,landscape_revision:0,ground_revision:0,parent_fade_steps:0,
+            height_enabled,landscape_cover_path,water_colors,landscape_revision:0,ground_revision:0,parent_fade_steps:0,pan_fade:None,
             keys,sender,inflight:DecodeWindow::new(lanes),decode_visible:HashSet::new(),requests_this_frame:0,pages:HashMap::new(),
             slots:(0..capacity).rev().collect(),selected:Vec::new(),warm_keys:Vec::new(),warmed:HashMap::new(),recent_pages:VecDeque::new(),
             view:None,max_level,view_max:0,
@@ -1333,6 +1335,23 @@ impl Terrain {
 
     // Includes QPK replacement and every page fade step, not just new meshes.
     pub fn ground_revision(&self)->u64 {self.ground_revision}
+
+    pub(crate) fn pan_cap(&self,camera:&Camera,size:[u32;2])->Option<DryGroundCap> {
+        let (axes,origin,mpp,blend,pitch,viewport,center)=self.view?;
+        if self.exact() || !self.packed() || self.view_max!=MAX_LEVEL || blend!=1.
+            || viewport!=size || camera.mpp!=mpp || camera.pitch()!=pitch || camera.blend()!=blend
+            || camera.projection(size)!=(axes,origin)
+            || self.transitions.iter().any(|t|t.mix!=t.goal)
+            || self.selected.iter().any(|key|key.0<=self.view_max
+                && self.pages.get(key).is_none_or(|p|p.ready.is_none())) {return None;}
+        DryGroundCap::new(camera,size,center)
+    }
+
+    pub(crate) fn pan_fade_outside(&self,previous:u64,baked:&DryGroundCap,current:&DryGroundCap)->bool {
+        let Some((key,start,end))=self.pan_fade else {return false;};
+        start<=previous && previous<end && end==self.ground_revision
+            && !baked.intersects(key) && !current.intersects(key)
+    }
 
     pub fn landscape_revision(&self)->u32 {self.landscape_revision}
 
@@ -1588,6 +1607,16 @@ impl Terrain {
                 // Only the colour and landscape fade bytes of a Z1–Z5
                 // parent can be ignored by the scoped dry-ground check.
                 let fades=0xffff_u64<<16;
+                // A different page, upload, eviction or regional change leaves
+                // a revision gap. Never extend the run across such a gap.
+                if key.0==6 && (before^after)&!fades==0 {
+                    let prior=self.ground_revision.wrapping_sub(1);
+                    let start=match self.pan_fade {
+                        Some((page,start,end)) if page==key && end==prior=>start,
+                        _=>prior,
+                    };
+                    self.pan_fade=Some((key,start,self.ground_revision));
+                }
                 if (1..=5).contains(&key.0) && (before^after)&!fades==0 {
                     self.parent_fade_steps=self.parent_fade_steps.wrapping_add(1);
                 }

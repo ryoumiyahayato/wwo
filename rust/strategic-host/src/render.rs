@@ -896,6 +896,7 @@ struct GroundTarget {
     page: wgpu::BindGroup,
     projection: wgpu::Buffer,
     key: Option<GroundKey>,
+    baked_cap: Option<terrain::DryGroundCap>,
     moving: Option<GroundKey>,
     transient: bool,
     transform: [f32;4],
@@ -986,7 +987,7 @@ impl NearGround {
         let slope=alpine.then(||Self::plane(device,size,Self::SLOPE,"Weighted alpine normals"));
         let page=bind(device,layout,&[buf_resource(0,&projection),tex_resource(1,&fallback[0]),
             tex_resource(2,slope.as_ref().unwrap_or(&fallback[0])),tex_resource(3,&color),tex_resource(4,&fallback[2])]);
-        GroundTarget{size,color,slope,page,projection,key:None,moving:None,transient:false,transform:[1.,1.,0.,0.]}
+        GroundTarget{size,color,slope,page,projection,key:None,baked_cap:None,moving:None,transient:false,transform:[1.,1.,0.,0.]}
     }
 
     // Near ground is already display-referred RGB plus [0,1] water coverage.
@@ -1017,7 +1018,8 @@ impl NearGround {
 
     fn prepare(&mut self,device:&wgpu::Device,queue:&wgpu::Queue,encoder:&mut wgpu::CommandEncoder,
         size:[u32;2],layout:&wgpu::BindGroupLayout,base:&Page,fallback:&[wgpu::TextureView;3],
-        groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool,capture:bool,moving:bool) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
+        groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool,capture:bool,moving:bool,
+        pan:Option<(&Terrain,terrain::DryGroundCap)>) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
         if self.target.as_ref().is_some_and(|t| t.size!=size) {self.target=None;}
         if self.target.as_ref().is_none_or(|t|t.slope.is_some()!=key.alpine) {
             let color=self.target.take().map_or_else(||Self::attachment(device,size),|t|t.color);
@@ -1061,6 +1063,17 @@ impl NearGround {
             // Keep the old diagonal budget: 1 - (1 - .06)^2 of the viewport.
             let mut aligned=*prev;
             aligned.origin[..2].copy_from_slice(&key.origin[..2]);
+            // Relax only the motion comparison. Keep the original bake's
+            // revision and footprint until a full draw replaces both.
+            if prev.pages!=key.pages && settled && !target.transient {
+                if let (Some((terrain,current)),Some(baked))=(pan.as_ref(),target.baked_cap.as_ref()) {
+                    let mut same_pan=aligned;
+                    same_pan.pages=key.pages;
+                    if same_pan==key && terrain.pan_fade_outside(prev.pages,baked,current) {
+                        aligned.pages=key.pages;
+                    }
+                }
+            }
             let within=if key.geographic && key.paused_phase.is_some() && aligned==key {
                 let dx=(tx.abs()/key.viewport[0]).min(1.);
                 let dy=(ty.abs()/key.viewport[1]).min(1.);
@@ -1076,7 +1089,7 @@ impl NearGround {
                 && prev.political==key.political && prev.geographic==key.geographic;
             // A colour sampled before a page or QWG handoff cannot be
             // validated from its alpha. Reuse only the same settled inputs.
-            let streaming=prev.pages!=key.pages || prev.water!=key.water || !settled || target.transient;
+            let streaming=aligned.pages!=key.pages || prev.water!=key.water || !settled || target.transient;
             if small && !streaming && (prev.origin!=key.origin || prev.viewport!=key.viewport)
                 && target.moving.as_ref()!=Some(&key) {
                 let mut old=TileState::zeroed();
@@ -1108,6 +1121,7 @@ impl NearGround {
             pass.draw(0..3,0..1);
             target.transient=!settled;
             target.key=Some(key);
+            target.baked_cap=pan.map(|(_,cap)|cap);
         }
         (&target.page,&self.present)
     }
@@ -4484,7 +4498,7 @@ impl Renderer {
                     paused_phase:Some(view.axes[0][3]),political:true,geographic:false,alpine:false,dry:None,
                 };
                 self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
-                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving);
+                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving,None);
                 let ground=self.near.target.as_ref().unwrap();
                 let target=self.near.political.as_ref().unwrap();
                 // World pages have no feathered edges. Use their spare lanes for
@@ -4557,8 +4571,19 @@ impl Renderer {
                     .any(|&bounds|self::road_scissor(camera,size,bounds).is_some()));
                 // The dry path already checked every active water handoff
                 // against this projection. Keep the full water revision key.
+                let pan=if use_near && !cache_dry && key.geographic && key.paused_phase.is_some()
+                    && motion && capture.is_none() && size==[w,h] && !water.handoff_active()
+                    && !self.detail.as_ref().is_some_and(terrain_detail::Stream::fading) {
+                    let chart=View::new(camera,size);
+                    // The fourth lanes carry clock and pause state, already
+                    // compared by GroundKey. Only xyz defines the chart cap.
+                    if chart.viewport==key.viewport && (0..3).all(|i|chart.projection_axes[i][..3]==key.axes[i][..3])
+                        && chart.projection_origin==key.origin {
+                        terrain.pan_cap(camera,size).map(|cap|(terrain,cap))
+                    } else {None}
+                } else {None};
                 let (page,pipeline)=self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
-                    [&self.globals,&self.close_group,&self.surface.group],key,cache_dry || !water.handoff_active(),capture.is_some(),motion);
+                    [&self.globals,&self.close_group,&self.surface.group],key,cache_dry || !water.handoff_active(),capture.is_some(),motion,pan);
                 // Keep the full grid, water, park and selection pass live.
                 Some((page,if cache_dry {&self.globe} else {pipeline}))
             } else {
