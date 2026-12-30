@@ -39,15 +39,15 @@ fn bank_rescue_preserves_subscription_votes_after_reload() -> io::Result<()> {
     let id = OrgId::new("organization:civic_us_morgan")?;
     let treasury = "organization:gov_united_states_1900";
     let subscriber = w.named_people().find(|p| w.ledger.default_account(p)
-        .is_some_and(|a| a.available >= 2_001)).unwrap().to_owned();
+        .is_some_and(|a| a.available >= 2_000)).unwrap().to_owned();
     w.subscribe_bank_capital("franchise_subscription", id.as_str(), &subscriber, 2_000)?;
     let before = w.constituency(&id, Power::Capital);
     assert!(before.iter().any(|(p, n)| p == &Principal::Person(subscriber.clone()) && *n >= 2_000));
     let paid = w.private_credit().banks[id.as_str()].capital_paid;
-    let account = w.ledger.default_account(&subscriber).unwrap().account_id.to_owned();
-    let to = w.ledger.treasury_account(treasury)?;
-    w.ledger.transfer("franchise_rescue_tax", &account, &to, 1, 0, "tax", treasury)?;
+    let public_cash = w.ledger.default_account(treasury).unwrap().available;
+    assert!(public_cash >= 1, "rescue requires funded opening treasury cash");
     w.rescue_commercial_bank("franchise_rescue", id.as_str(), treasury, 1)?;
+    assert_eq!(w.ledger.default_account(treasury).unwrap().available, public_cash - 1);
     assert_eq!(w.private_credit().banks[id.as_str()].capital_paid, paid + 1);
     assert_eq!(w.constituency(&id, Power::Capital), before);
     let restored = data.restore_native(serde_json::from_value(w.snapshot())?)?;

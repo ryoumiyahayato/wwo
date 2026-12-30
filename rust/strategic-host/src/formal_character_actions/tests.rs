@@ -495,30 +495,89 @@ fn character_actions_clandestine_press_stops_without_money_and_replays_minute_bo
     let id = complete_eventually(&mut world, &actor, press);
     let before = world.district_ideology_bps(district).unwrap();
     advance(&mut world, ISSUE_INTERVAL - 60);
+    let place = &world.character_actions.publications[&id].place;
+    let unit = world.market_unit_at(place).unwrap().to_owned();
+    let center = world.stock_center(&unit, place);
     let cash = world.ledger.default_account(&actor).unwrap().available;
     let account = world.ledger.default_account(&actor).unwrap().account_id.to_owned();
     let minute = world.clock.snapshot().total_minutes;
     world.ledger.transfer("test-pay-existing-cash", &account, SERVICE_ACCOUNT, cash, minute, "service_fee", "test-expense").unwrap();
+    assert_eq!(world.ledger.default_account(&actor).unwrap().available, 0);
     let mut fine = assert_restore(&bootstrap, &world);
     advance(&mut world, 60);
     for _ in 0..60 { advance(&mut fine, 1); }
     assert!(world.snapshot() == fine.snapshot(), "minute and bulk advancement must settle the same issue once");
     let issue = &world.character_actions.publications[&id].issues[0];
     assert_eq!((issue.paper_milli, issue.paid, issue.exposure, issue.shift_bps), (0, 0, 0, 0));
+    assert!(world.ledger.payment(&format!("purchase:character-press:{id}:{}", issue.minute)).is_none());
     assert_eq!(world.district_ideology_bps(district).unwrap(), before);
     world = assert_restore(&bootstrap, &world);
     // Return an actual earlier payment; this creates no new money.
     world.ledger.transfer("test-refund-existing-cash", SERVICE_ACCOUNT, &account, cash,
         world.clock.snapshot().total_minutes, "service_fee", "test-refund").unwrap();
-    advance(&mut world, ISSUE_INTERVAL);
+    let refunded = world.ledger.default_account(&actor).unwrap().available;
+    advance(&mut world, ISSUE_INTERVAL - 1);
+    let stock = world.macro_economy.local[&center].goods["paper"].inventory;
+    let price = world.local_market_quote(&unit, &center, "paper").unwrap().unit_centimes;
+    let quote = world.retail_quote_at(&unit, &center, "paper", 100);
+    let available = world.ledger.default_account(&actor).unwrap().available;
+    let bill = if stock < 0.1 {
+        assert!(quote.is_err());
+        None
+    } else {
+        Some(quote.unwrap().amount_centimes)
+    };
+    let prior = world.district_ideology_bps(district).unwrap();
+    advance(&mut world, 1);
     let issue = &world.character_actions.publications[&id].issues[1];
+    eprintln!("俄国地下报第二期 {center} 纸库存 {stock}，需 0.1，单价 {price}，应付 {bill:?}，退款 {cash}，退后可用 {refunded}，印前可用 {available}，结果 {}", issue.reason);
+    let (printed, invoice) = if let Some(amount) = bill.filter(|&cost| cost <= available) {
+        (1, amount)
+    } else {
+        let reason = if bill.is_none() { "市场现货不足" } else { "insufficient funds" };
+        assert!(issue.reason.contains(reason), "{}", issue.reason);
+        assert_eq!((issue.paper_milli, issue.paid, issue.exposure, issue.shift_bps), (0, 0, 0, 0));
+        assert_eq!((issue.before, issue.after), (prior, prior));
+        assert_eq!(world.district_ideology_bps(district).unwrap(), prior);
+        assert!(world.ledger.payment(&format!("purchase:character-press:{id}:{}", issue.minute)).is_none());
+        assert!(!world.world_telegraph().query(Default::default()).any(|r| r.source_id == format!("underground-press:{id}")));
+        world = assert_restore(&bootstrap, &world);
+        advance(&mut world, ISSUE_INTERVAL - 1);
+        // Only the third issue can receive a test delivery. Keep the market's
+        // current price and use existing stock whenever it covers this run.
+        let stock = world.macro_economy.local[&center].goods["paper"].inventory;
+        if stock < 0.1 {
+            world.macro_economy.set_test_local_inventory(&center, "paper", 0.1);
+        }
+        let amount = world.retail_quote_at(&unit, &center, "paper", 100).unwrap().amount_centimes;
+        let shortfall = (amount - world.ledger.default_account(&actor).unwrap().available).max(0);
+        eprintln!("俄国地下报第三期 原库存 {stock}，补纸 {}，应付 {amount}，订户补款 {shortfall}", (0.1 - stock).max(0.));
+        if shortfall > 0 {
+            let sponsor = world.ledger.cash_accounts().find(|&(payer, role, balance)|
+                role == "personal_cash" && payer != account.as_str() && balance >= shortfall
+                    && world.ledger.registered_account_owner(payer).and_then(|p| world.ledger.default_account(p))
+                        .is_some_and(|a| a.account_id == payer && a.available >= shortfall))
+                .expect("no funded subscriber for the paper shortfall").0.to_owned();
+            world.ledger.transfer("test-press-subscription", &sponsor, &account, shortfall,
+                world.clock.snapshot().total_minutes, "service_fee", "test-press-subscription").unwrap();
+        }
+        assert!(world.ledger.default_account(&actor).unwrap().available >= amount);
+        advance(&mut world, 1);
+        (2, amount)
+    };
+    let issue = &world.character_actions.publications[&id].issues[printed];
     assert_eq!((issue.paper_milli, issue.shift_bps), (100, 60));
+    assert_eq!(issue.paid, invoice);
+    let reference = format!("character-press:{id}:{}", issue.minute);
+    let market = &world.macro_economy.markets()[&unit].id;
+    assert!(world.ledger.has_payment(&format!("purchase:{reference}"), &account,
+        &crate::formal_ledger::Ledger::market_account_id(market), invoice, "purchase", &reference));
     assert_eq!(world.world_telegraph().query(Default::default()).filter(|r|r.source_id==format!("underground-press:{id}")).count(),1);
     assert!(issue.paid > 0);
     assert_eq!(issue.after.iter().map(|&n| u32::from(n)).sum::<u32>(), 10000);
     assert_restore(&bootstrap, &world);
     let mut corrupt = world.snapshot();
-    corrupt["character_actions"]["publications"][id.to_string()]["issues"][1]["paid"] = json!(0);
+    corrupt["character_actions"]["publications"][id.to_string()]["issues"][printed]["paid"] = json!(0);
     assert!(bootstrap.restore_native(serde_json::from_value(corrupt).unwrap()).is_err());
     advance(&mut world, 35 * MINUTES_PER_DAY);
     let paper = &world.character_actions.publications[&id];

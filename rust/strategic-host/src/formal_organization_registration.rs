@@ -1255,6 +1255,7 @@ mod tests {
 
     #[test]
     fn civic_membership_roundtrips_without_granting_capital_or_government() {
+        use crate::formal_bootstrap::{character_actions::CharacterAction, market_party::OrgId};
         let bootstrap = WorldBootstrap::load().unwrap();
         let mut world = bootstrap.create("country_fra").unwrap();
         let old = world.snapshot();
@@ -1264,7 +1265,7 @@ mod tests {
         let totals = world.population.totals().clone();
         let named = world.named_people().count();
         let ledger = world.ledger.snapshot();
-        for id in ["organization:civic_fr_pof", "organization:civic_fr_cgt", "organization:civic_fr_rothschild", "organization:civic_fr_anarchist_temps"] {
+        for id in ["organization:civic_fr_pof", "organization:civic_fr_cgt", "organization:civic_fr_rothschild"] {
             assert!(world.can_join_local_association(id), "{id}");
             world.join_local_association(id).unwrap();
             assert_eq!(world.player_organization_role(id), Some(OrganizationRole::Member));
@@ -1272,6 +1273,15 @@ mod tests {
             assert!(!world.org_can_operate(id, &world.player));
             assert!(world.regime_government(id).is_none());
         }
+        // The Paris network is semi-legal but its underground charter has zero openness.
+        let network = "organization:civic_fr_anarchist_temps";
+        let key = OrgId::new(network).unwrap();
+        let actor = world.player.clone();
+        let join = |covert| CharacterAction::Join { organization: network.into(), covert };
+        assert!(!world.can_join_local_association(network));
+        assert!(world.join_local_association(network).is_err());
+        assert!(world.quote_character_action(&actor, &join(false)).is_err());
+        assert!(world.quote_character_action(&actor, &join(true)).is_ok());
         assert!(!world.can_join_local_association("organization:civic_jp_mitsui"));
         assert!(!world.can_join_local_association("organization:gov_country_fra"));
         assert_eq!(world.population.totals(), &totals);
@@ -1283,10 +1293,43 @@ mod tests {
         assert_eq!(restored.snapshot(), saved);
         restored.leave_local_association("organization:civic_fr_cgt").unwrap();
         assert!(restored.can_join_local_association("organization:civic_fr_cgt"));
+        restored.join_local_association("organization:civic_fr_cgt").unwrap();
+        assert!(!restored.can_join_local_association("organization:civic_fr_cgt"));
         assert_eq!(restored.ledger.snapshot(), ledger);
         let conservative = "organization:civic_cn_court_conservative";
         assert!(restored.organization_members(conservative).iter().any(|m| m.person == "person:historical_cixi" && m.role == OrganizationRole::Coordinator));
         assert!(restored.organization_members("organization:gov_qing_empire").iter().any(|m| m.person == "person:historical_cixi" && m.role == OrganizationRole::Officeholder));
+
+        // Timed entry spends money and advances the world. Keep it separate
+        // from the public registrations' unchanged opening balances above.
+        for _ in 0..8 {
+            let action = restored.start_character_action(&actor, join(true)).unwrap();
+            let end = restored.character_action(action).unwrap().end_minute;
+            let duration = end - restored.clock.snapshot().total_minutes;
+            restored.advance_migrated_domains(duration, &BTreeMap::new()).unwrap();
+            if restored.is_clandestine_member(network, &actor) { break; }
+        }
+        let saved = restored.snapshot();
+        let mut member = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        assert_eq!(member.snapshot(), saved);
+        assert!(member.is_clandestine_member(network, &actor));
+        assert!(member.council_member(&key, &actor));
+        assert!(!member.organization_has_member(network, &actor));
+        assert!(!member.org_can_operate(network, &actor));
+        assert!(!member.has_capital_mandate(&key));
+        assert!(member.regime_government(network).is_none());
+        assert!(member.join_local_association(network).is_err());
+        assert!(member.quote_character_action(&actor, &join(true)).is_err());
+        let resources = member.character_resources(&actor).unwrap();
+        member.leave_local_association(network).unwrap();
+        assert!(member.leave_local_association(network).is_err());
+        let mut exited = bootstrap.restore_native(serde_json::from_value(member.snapshot()).unwrap()).unwrap();
+        assert_eq!(exited.character_resources(&actor).unwrap(), resources);
+        assert!(!exited.council_member(&key, &actor));
+        assert!(!exited.organization_has_member(network, &actor));
+        assert!(exited.join_local_association(network).is_err());
+        assert!(exited.quote_character_action(&actor, &join(false)).is_err());
+        assert!(exited.quote_character_action(&actor, &join(true)).is_ok());
     }
 
     #[test]
