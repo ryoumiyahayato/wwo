@@ -1,0 +1,317 @@
+use super::*;
+use crate::formal_bootstrap::{allocation::{Claim,RationWait,Satisfaction},bulk_trade::ReliefQuote};
+use crate::formal_household::demand::precise_expense;
+
+const KEY:&str="rations";
+type Cell=(i32,i32);
+fn cell([x,y]:[f64;2])->Cell { ((x/10.).floor() as i32,(y/10.).floor() as i32) }
+
+// One candidate index per staggered review day. Never carries a price,
+// route, stock claim or spending right into dispatch.
+pub(in crate::formal_bootstrap) struct RationSources {
+    day:i64,
+    bins:BTreeMap<Cell,Vec<String>>,
+    exporters:BTreeMap<String,Vec<(i64,String)>>,
+    incoming:BTreeMap<String,f64>,
+}
+
+struct Lot {
+    center:String,
+    good:String,
+    kg:i64,
+    daily:i64,
+    ticks:i64,
+    urgent:bool,
+}
+
+pub(super) struct RationBatch {
+    lots:Vec<Lot>,
+    limit:i64,
+    slots:usize,
+    gap:i64,
+    cost:i64,
+}
+
+impl RationBatch {
+    pub(super) fn claim(&self)->Claim<'static> {
+        Claim::new(KEY,self.cost).offered(self.limit)
+    }
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn ration_centers(&self, owner:&str)->BTreeSet<String> {
+        let mut centers=BTreeSet::new();
+        if let Some(book)=self.administrative_market_book() {
+            for district in self.administration().controlled_by(owner) {
+                if self.administration().get(district).is_some_and(|s| !s.contested) {
+                    if let Some((center,_))=book.districts.get(&district) {centers.insert(center.clone());}
+                }
+            }
+        }
+        centers
+    }
+
+    fn ration_position(&self,center:&str)->Option<[f64;2]> {
+        let local=self.macro_economy.local.get(center)?;
+        let place=center.strip_prefix("market:center:").or_else(||self.transport.network().area_node(&local.unit))?;
+        self.place_coordinates(place)
+    }
+
+    fn index_ration_sources(&mut self) {
+        let day=self.clock.current_day();
+        if self.org_registry.allocation.ration_sources.as_ref().is_some_and(|r|r.day==day) {return;}
+        let mut bins=BTreeMap::<Cell,Vec<String>>::new();
+        let mut exporters=BTreeMap::<String,Vec<(i64,String)>>::new();
+        for (center,node) in &self.macro_economy.local {
+            let Some(p)=self.ration_position(center) else {continue};
+            bins.entry(cell(p)).or_default().push(center.clone());
+            for (good,row) in &node.goods {
+                if row.inventory<=row.demanded || !self.macro_economy.is_staple(good)
+                    || self.relief_available_milli(center,good)<=0 {continue;}
+                let v=exporters.entry(good.clone()).or_default();
+                v.push((row.ask_ticks_at(row.price_centimes),center.clone()));
+                v.sort_unstable();
+                v.truncate(8);
+            }
+        }
+        let mut incoming=BTreeMap::<String,f64>::new();
+        // Private cargo can cover the daily shortage but is not a public
+        // winter reserve. This book excludes the separate relief consignments.
+        for ((center,good),units) in self.inbound_book().soon {
+            if self.macro_economy.is_staple(&good) {*incoming.entry(center).or_default()+=units;}
+        }
+        self.org_registry.allocation.ration_sources=Some(RationSources {day,bins,incoming,exporters});
+    }
+
+    // One menu per warehouse. Never purchase the same day's emergency
+    // quantity once per substitute. Winter reserves are crop-specific.
+    fn ration_lot(&self,center:&str,target:Satisfaction,incoming:f64,
+        pending_by_good:&BTreeMap<(&str,&str),f64>)->Option<Lot> {
+        let node=self.macro_economy.local.get(center)?;
+        if node.residents_served<=0. {return None;}
+        let mut menu=vec![];
+        let (mut daily,mut held,mut missing,mut shelf)=(0.,0.,0.,0.);
+        for (good,row) in &node.goods {
+            if !self.macro_economy.is_staple(good) {continue;}
+            let stored=node.relief_food.get(good).copied().unwrap_or_default();
+            let pending=pending_by_good.get(&(center,good.as_str())).copied().unwrap_or_default();
+            let winter=node.seasonal.granary.get(good).copied().unwrap_or_default();
+            let reserve=node.reserve_bid(good,row.demanded);
+            let kg=|n:f64|(n.max(0.)*1000.).floor() as i64;
+            daily+=row.demanded;
+            held+=stored+pending;
+            if row.demanded>0. {
+                missing+=row.unmet.max(row.demanded-row.consumed).max(0.);
+                shelf+=row.inventory.min(row.demanded);
+            }
+            let day_need=target.limit(kg(row.demanded))-kg(stored+pending);
+            let seasonal=if reserve>0. {
+                target.limit(kg(reserve+winter))-kg(winter+pending)
+            } else {0};
+            let room=kg((row.demanded-stored).max(reserve)-pending).min(MAX_AMOUNT-kg(stored+pending));
+            if room>0 && day_need.max(seasonal)>0 {
+                menu.push((good,row,day_need,seasonal,room));
+            }
+        }
+        let common=(target.limit((daily*1000.).floor() as i64)-((held+incoming)*1000.).ceil() as i64).max(0);
+        let shortage=(missing-held-shelf-incoming).max(0.);
+        let urgent=shortage>0. || node.nutrition<0.8 && daily>held+shelf+incoming;
+        let mut best=None;
+        let mut rank=(false,0);
+        for (good,row,need,reserve,room) in menu {
+            let ordinary=need.min(common).max(0);
+            let upper=ordinary.max(reserve).min(room);
+            if upper<=0 {continue;}
+            let local=(((row.inventory-row.demanded).max(0.)*1000.).floor() as i64).min(upper);
+            let kg=if local>0 {local} else {
+                let ordinary=ordinary.min((shortage*1000.).floor() as i64);
+                ordinary.max(reserve).min(room)
+            };
+            if kg<=0 {continue;}
+            if (local>0,kg)>rank {
+                rank=(local>0,kg);
+                best=Some(Lot {center:center.into(),good:good.clone(),kg,daily:ordinary,
+                    ticks:if local>0 {row.ask_ticks_at(row.price_centimes)} else {0},urgent});
+            }
+        }
+        best
+    }
+
+    fn pending_rations(&self)->BTreeMap<(&str,&str),f64> {
+        let mut pending=BTreeMap::<(&str,&str),f64>::new();
+        for s in self.macro_economy.shipment_rows() {
+            if !matches!(s.settlement(),crate::formal_macro::SettlementMode::Relief(_)) {continue;}
+            if let Some(pair)=s.carriage.as_ref().filter(|c|!c.returning).and_then(|c|c.stock_markets.as_ref()) {
+                *pending.entry((&pair[1],&s.commodity)).or_default()+=s.units;
+            }
+        }
+        pending
+    }
+
+    pub(in crate::formal_bootstrap) fn ration_demand(&self,owner:&str)->bool {
+        let target=self.org_registry.allocation.target(owner,KEY);
+        let pending=self.pending_rations();
+        self.ration_centers(owner).iter().any(|center|self.ration_lot(center,target,0.,&pending).is_some())
+    }
+
+    pub(super) fn prepare_rations(&mut self,owner:&str,centers:&BTreeSet<(u16,String)>,limit:i64)->Option<RationBatch> {
+        let day=self.clock.current_day();
+        let book=&self.org_registry.allocation;
+        let explicit=book.pending(owner,KEY) && !book.ration_signed(owner);
+        if book.stopped(owner,KEY) || !self.organization_operating(owner) || !self.diplomatic_mandate(owner)
+            || self.org_registry.reporting_row(owner).is_none_or(|r|r.kind()!=crate::org_core::Kind::CentralGovernment)
+            || self.player_directs(owner) && !explicit
+            || book.last_served(owner,KEY).is_some_and(|d| day-d<REVIEW_DAYS)
+            || !book.pending(owner,KEY) && !book.can_issue_rations() {return None;}
+        let slots=self.allocation_room(owner)+usize::from(explicit);
+        let target=book.target(owner,KEY);
+        self.org_registry.allocation.reviewed(owner,KEY,day);
+        if limit<=0 {
+            if explicit {self.org_registry.allocation.ration_wait(owner,day,RationWait::Budget);}
+            return None;
+        }
+        if slots==0 || centers.is_empty() {return None;}
+        self.index_ration_sources();
+        let index=self.org_registry.allocation.ration_sources.as_ref().unwrap();
+        let pending=self.pending_rations();
+        let mut lots=centers.iter().filter_map(|(_,center)|
+            self.ration_lot(center,target,index.incoming.get(center).copied().unwrap_or_default(),&pending)).collect::<Vec<_>>();
+        drop(pending);
+        if lots.is_empty() {return None;}
+        // Rotate the first opportunity, then process the most stressed
+        // catchments first. A small station cannot lose every tied review.
+        lots.sort_by_key(|l|!l.urgent);
+        let offset=(day/REVIEW_DAYS) as usize%lots.len();
+        lots[..=offset].rotate_right(1);
+        let mut searches=0;
+        let mut departures=0;
+        let mut gap=0_i64;
+        let mut cost=0_i64;
+        lots.retain(|l| {
+            gap=gap.saturating_add(l.kg);
+            if departures==slots {return false;}
+            let amount=if l.ticks==0 {
+                if searches>=slots.saturating_mul(2) {return false;}
+                searches+=1;
+                let Some((q,_,_))=self.best_ration_route(owner,l,limit) else {return false};
+                departures+=1;
+                q.total
+            } else {
+                precise_expense(l.kg as u64,l.ticks as u64).min(MAX_AMOUNT as u64) as i64
+            };
+            cost=cost.saturating_add(amount);
+            true
+        });
+        Some(RationBatch {lots,limit,slots,gap,cost})
+    }
+
+    fn best_ration_route(&mut self, owner:&str, lot:&Lot, cap:i64)->Option<(ReliefQuote,String,i64)> {
+        let p=self.ration_position(&lot.center)?;
+        let (x,y)=cell(p);
+        let index=self.org_registry.allocation.ration_sources.as_ref()?;
+        let mut candidates=Vec::new();
+        let round=(index.day/REVIEW_DAYS) as usize;
+        for ring in 0_i32..=3 {
+            for dx in -ring..=ring {
+                for dy in -ring..=ring {
+                    if dx.abs().max(dy.abs())!=ring {continue;}
+                    let key=((x+dx+18).rem_euclid(36)-18,y+dy);
+                    let Some(sites)=index.bins.get(&key) else {continue};
+                    for source in sites.iter().cycle().skip(round*4%sites.len()).take(4.min(sites.len())) {
+                        if source==&lot.center {continue;}
+                        let kg=self.relief_available_milli(source,&lot.good).min(lot.kg);
+                        if kg<=0 {continue;}
+                        let distance=crate::transport::map_data::distance_km(p,self.ration_position(source)?);
+                        let row=&self.macro_economy.local[source].goods[&lot.good];
+                        candidates.push((distance as u64,row.ask_ticks_at(row.price_centimes),source.clone(),kg));
+                    }
+                }
+            }
+            if candidates.len()>=4 {break;}
+        }
+        candidates.sort_unstable();
+        // Three nearby offers plus a rotating outside exporter.
+        candidates.truncate(3);
+        if let Some(exporters)=index.exporters.get(&lot.good) {
+            for (ticks,source) in exporters.iter().cycle().skip(round%exporters.len()).take(exporters.len()) {
+                if candidates.len()==4 {break;}
+                if source==&lot.center || candidates.iter().any(|r|r.2==*source) {continue;}
+                let kg=self.relief_available_milli(source,&lot.good).min(lot.kg);
+                if kg>0 {candidates.push((u64::MAX,*ticks,source.clone(),kg));}
+            }
+        }
+        let mut best:Option<(f64,ReliefQuote,String,i64)>=None;
+        for (_,ticks,source,stock) in candidates.into_iter().take(4) {
+            let mut kg=affordable_lot(cap,ticks,stock);
+            for _ in 0..4 {
+                if kg==0 {break;}
+                if let Ok(q)=self.quote_relief_freight(owner,&source,&lot.center,&lot.good,kg,cap) {
+                    let delay=(q.arrival_minute-self.clock.snapshot().total_minutes).max(0) as f64;
+                    let weight=if lot.urgent {1.} else {REVIEW_DAYS as f64};
+                    let score=q.total as f64/q.expected_units*(1.+delay/(weight*MINUTES_PER_DAY as f64));
+                    if best.as_ref().is_none_or(|(old,..)|score<*old) {best=Some((score,q,source.clone(),kg));}
+                    break;
+                }
+                kg/=2;
+            }
+        }
+        best.map(|(_,q,source,kg)|(q,source,kg))
+    }
+
+    pub(super) fn settle_rations(&mut self,owner:&str,batch:RationBatch,grant:i64)->io::Result<()> {
+        let day=self.clock.current_day();
+        let now=self.clock.snapshot().total_minutes;
+        let payer=self.ledger.treasury_account(owner)?;
+        let mut free=grant.min(batch.limit).min(self.discretionary_cash(owner)).max(0);
+        let mut paid=0;
+        let mut kg=0;
+        let mut dispatched=0;
+        let mut tickets=vec![];
+        for l in batch.lots {
+            if free==0 || tickets.len()>=batch.slots {break;}
+            if l.ticks==0 {
+                let Some((q,source,quantity))=self.best_ration_route(owner,&l,free) else {continue};
+                // A later diversion must not spend the authorization already
+                // assigned to another station in this same treasury batch.
+                let q=self.quote_relief_freight(owner,&source,&l.center,&l.good,quantity,q.total)?;
+                let cost=q.total;
+                let id=self.dispatch_relief_freight(q)?;
+                dispatched+=quantity;
+                tickets.push((l.center,id));
+                free-=cost;
+                continue;
+            }
+            let local=&self.macro_economy.local[&l.center];
+            let unit=local.unit.clone();
+            let market=self.macro_economy.markets()[&unit].id.clone();
+            let seller=format!("account:market_receipts:{market}");
+            let id=format!("public_rations:{owner}:{}:{}:{day}",l.center,l.good);
+            if self.ledger.payment(&id).is_some() {continue;}
+            let row=&local.goods[&l.good];
+            let available=(((row.inventory-row.demanded).max(0.)*1000.).floor() as i64).min(l.kg);
+            let milli=affordable_lot(free.min(MAX_AMOUNT-local.receipts_due),l.ticks,available);
+            if milli<=0 {continue;}
+            self.ledger.ensure_market_seller(&market)?;
+            let ledger=&mut self.ledger;
+            let amount=self.macro_economy.procure_crisis_relief(&unit,&l.center,&l.good,milli,false,|amount|{
+                if amount>free {return Err(invalid("口粮采购超过本批授权"));}
+                ledger.transfer(&id,&payer,&seller,amount,now,"purchase",&l.center)
+            })?;
+            if milli>l.daily {
+                let node=self.macro_economy.local.get_mut(&l.center).unwrap();
+                *node.seasonal.granary.entry(l.good).or_default()+=(milli-l.daily) as f64/1000.;
+            }
+            free-=amount;
+            paid+=amount;
+            kg+=milli;
+        }
+        let book=&mut self.org_registry.allocation;
+        if paid>0 || !tickets.is_empty() {book.post_rations(owner,day,batch.gap,kg,paid,dispatched,tickets);}
+        else {
+            if !book.ration_signed(owner) {book.observe(owner,KEY,day,batch.gap,0,"千克");}
+            book.ration_wait(owner,day,if batch.cost==0 {RationWait::Quote}
+                else if grant<=0 {RationWait::Grant} else {RationWait::Minimum});
+        }
+        Ok(())
+    }
+}

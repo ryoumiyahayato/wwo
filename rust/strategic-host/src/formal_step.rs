@@ -728,6 +728,7 @@ impl InitialWorld {
         ))?;
         // Capitalize the arrival duty before factories or residents draw stock.
         phase!("assess_arrivals", self.assess_arrivals(first_arrival))?;
+        self.close_ration_tickets();
         mark("begin_settlement");
         checkpoint()?;
         let rail_evidence = phase!("settle_technology_v2_contacts", self.settle_technology_v2_contacts(boundary))?;
@@ -840,12 +841,16 @@ impl InitialWorld {
         mark("passengers");
         phase!("settle_freight", self.settle_freight())?;
         let first_arrival = self.macro_economy.last_arrivals().len();
-        if self.transport.trade_event_pending() { phase!("settle_specie_arrivals", self.settle_specie_arrivals(minute))?; }
+        let trade_event=self.transport.trade_event_pending();
+        if trade_event { phase!("settle_specie_arrivals", self.settle_specie_arrivals(minute))?; }
         mark("settle_freight");
         phase!("settle_transport", self.macro_economy.settle_transport_with_rail(&mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, minute,
             &mut |plan,ledger,id,carrier,now|self.finance.divide_rail_fares(plan,ledger,id,carrier,now)))?;
         mark("settle_transport");
         phase!("assess_arrivals", self.assess_arrivals(first_arrival))?;
+        if trade_event || self.macro_economy.last_arrivals().len()>first_arrival {
+            self.close_ration_tickets();
+        }
         mark("assess_arrivals");
         phase!("settle_background_migrations", self.settle_background_migrations(minute))
     }

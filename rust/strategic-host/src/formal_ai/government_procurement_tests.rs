@@ -219,7 +219,7 @@ fn arsenal_shift_shares_the_civil_budget_and_does_not_resell_one_shelf() -> io::
     let free=w.ledger.default_account(&owner).unwrap().available;
     let civic=[Claim::new("housing",100),Claim::new("services",0)];
     let districts=[plant.district_id];
-    let authority=Some((unit,&districts[..],200));
+    let authority=Some((unit,&districts[..],200,0));
     w.apply_player_allocation(&owner,Change::Priority("housing".into(),Priority::First))?;
     w.apply_player_allocation(&owner,Change::Priority(good.into(),Priority::Secondary))?;
     w.ledger.reserve("shift:prior",&payer,free-100)?;
@@ -328,6 +328,72 @@ fn treasury_foreign_district_uses_buyer_ceiling_and_local_quote() -> io::Result<
     assert_eq!(w.ledger.default_account(owner).unwrap().cash, balance - bill);
     assert_eq!(w.ledger.market_cash(&market), receipts + bill);
     assert!((w.macro_economy.local[&center].goods[good].inventory - (100. - target as f64 / 1_000.)).abs() < 1e-8);
+    conserved(&w);
+    Ok(())
+}
+
+#[test]
+fn government_rations_share_the_treasury_and_hold_the_slot_until_landing() -> io::Result<()> {
+    use crate::formal_bootstrap::allocation::{AllocationChange as Change,AllocationPhase,Priority,Satisfaction};
+    let b=three_continent_bootstrap();
+    let mut w=b.create("country_fra")?;
+    w.refresh_administrative_markets();
+    let unit="german_empire";
+    let center=w.stock_center(unit,"place:berlin");
+    let district=w.administrative_opening.places["place:berlin"];
+    let owner=w.administration().get(district).unwrap().controlling_government_org_id.clone().unwrap();
+    let payer=w.ledger.treasury_account(&owner)?;
+    w.macro_economy.fund_scenario_treasury(unit,&mut w.ledger,&payer,0,100_000)?;
+    let source=w.stock_center("united_states_1900","place:new_york");
+    w.macro_economy.set_test_local_inventory(&source,"wheat",1_000_000.);
+    w.macro_economy.set_test_local_inventory(&center,"wheat",0.);
+    let buyer=w.macro_economy.local.get_mut(&center).unwrap();
+    for row in buyer.goods.values_mut() {row.demanded=0.;row.unmet=0.;}
+    let wheat=buyer.goods.get_mut("wheat").unwrap();
+    wheat.demanded=2.;
+    wheat.unmet=2.;
+    let capital=buyer.producer_cash;
+    w.refresh_administrative_markets();
+    let key="rations";
+    for other in STORES {w.apply_player_allocation(&owner,Change::Stop(other.into()))?;}
+    w.apply_player_allocation(&owner,Change::Target(key.into(),Some(Satisfaction::Low)))?;
+    w.apply_allocation(&owner,Change::Target(key.into(),Some(Satisfaction::Full)))?;
+    w.apply_player_allocation(&owner,Change::Priority(key.into(),Priority::First))?;
+    let before=w.allocation_view(&owner)?.active;
+    let available=w.ledger.default_account(&owner).unwrap().available;
+    let centers=w.procurement_centers(&owner,unit,&[district]);
+    let batch=w.prepare_rations(&owner,&centers,25_000).unwrap();
+    assert!(batch.claim().gap>0);
+    assert_eq!(w.allocation_view(&owner)?.active,before);
+    assert_eq!(w.ledger.default_account(&owner).unwrap().available,available);
+    w.apply_player_allocation(&owner,Change::Start(key.into()))?;
+    let serial=w.allocation_serial(&owner,key).unwrap();
+    let buy=|world:&mut InitialWorld|world.procure_government_stores_with_shifts(&owner,unit,&[district],100_000,vec![]);
+    buy(&mut w)?;
+    let (s,arrived,total)=w.relief_freight(&owner,&center).next().expect("signed paid grain shipment");
+    assert!(!arrived && s.units==0.5 && total>s.value_centimes && total<=25_000);
+    assert_eq!(w.ledger.default_account(&owner).unwrap().available,available-total);
+    let eta=s.carriage.as_ref().unwrap().arrival_minute;
+    assert_eq!(w.macro_economy.local[&center].producer_cash,capital);
+    assert_eq!(w.macro_economy.local[&center].relief_food.get("wheat").copied().unwrap_or_default(),0.);
+    assert_eq!(w.allocation_view(&owner)?.active,before+1);
+    assert!(w.apply_player_allocation(&owner,Change::Stop(key.into())).is_err());
+    let mut w=b.restore_native(serde_json::from_value(w.snapshot())?)?;
+    buy(&mut w)?;
+    assert_eq!(w.relief_freight(&owner,&center).count(),1);
+    assert_eq!(w.ledger.default_account(&owner).unwrap().available,available-total);
+    assert_eq!(w.allocation_phase(&owner,key,serial),Some(AllocationPhase::Waiting));
+    w.advance_paid_transport(eta);
+    w.macro_economy.settle_transport(&mut w.transport,&mut w.ledger,eta)?;
+    w.assess_arrivals(0)?;
+    w.close_ration_tickets();
+    w.close_ration_tickets();
+    let (_,arrived,net)=w.relief_freight(&owner,&center).next().unwrap();
+    assert!(arrived);
+    assert_eq!(w.ledger.default_account(&owner).unwrap().available,available-net);
+    assert_eq!(w.macro_economy.local[&center].relief_food["wheat"],0.5);
+    assert_eq!(w.allocation_phase(&owner,key,serial),Some(AllocationPhase::Completed));
+    assert_eq!(w.allocation_view(&owner)?.active,before);
     conserved(&w);
     Ok(())
 }

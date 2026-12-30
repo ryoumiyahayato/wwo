@@ -13,6 +13,8 @@ mod history;
 mod municipal;
 mod paper;
 mod projects;
+mod rations;
+pub(super) use rations::RationWait;
 pub(super) use batch::Claim;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize, Default)]
@@ -123,6 +125,8 @@ pub(crate) struct AllocationBook {
     cancelled_works: Vec<municipal::CancelledWorks>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     kit_custody: BTreeMap<String, equipment::Custody>,
+    #[serde(skip)]
+    pub(super) ration_sources: Option<super::ai::RationSources>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -164,6 +168,10 @@ struct Policy {
     served_on: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     printed: Option<paper::Printed>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ration: Option<Box<rations::RationReceipt>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ration_wait: Option<(i64,RationWait)>,
     /// Unfunded applications, by actual operator, at the last weekly
     /// review. While an explicit project is active only its applicants
     /// remain here. The loan ledger alone records money and repayments.

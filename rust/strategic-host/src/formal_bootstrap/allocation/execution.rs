@@ -105,7 +105,7 @@ impl InitialWorld {
         // Only a competition for the same budget can be relieved by a
         // priority motion. Do not invent a proposal for an empty treasury.
         let group = |k:&str| match k {
-            "housing"|"services" => 0,
+            "housing"|"services"|"rations" => 0,
             "small_arms"|"ammunition"|"paper" if row.kind().is_government()=>0,
             "office"|"activity" => 1,
             "consumables"|"upkeep" => 2,
@@ -290,13 +290,16 @@ impl InitialWorld {
             .map(|(id,_)|id.clone()).collect::<Vec<_>>();
         for id in unfunded {self.post_printed_issues(&id,day);}
         let mut updates = Vec::new();
+        self.close_ration_tickets();
         let mut expired_fares = Vec::new();
         let book=&self.org_registry.allocation;
         for &serial in book.live_serials() {
             let r=&book.results[&serial];
             if !r.phase.active() { continue; }
             let mut note=None;
-            let phase = if let Some(lot) = r.lot {
+            let phase = if r.item=="rations" && book.ration_signed(&r.org) {
+                AllocationPhase::Waiting
+            } else if let Some(lot) = r.lot {
                 match self.allocation_lot(lot) {
                     Some(_) if self.unpaid_cargo_bill(lot) => AllocationPhase::Waiting,
                     Some(l) if l.diverted_sale(self.transport.network()).is_some() => {
@@ -467,13 +470,14 @@ impl InitialWorld {
                         || book.current(id,key).is_some_and(|r| r.phase.active()
                             && r.remaining.map(i128::from) != Some(rest)) { return Err(bad()); }
                 }
-                let recognized=matches!(key.as_str(),"paper"|"housing"|"services"|"working_credit"|"investment_credit"
+                let recognized=key=="rations" && self.org_registry.get(&OrgId::new(id)?)?.kind()==Kind::CentralGovernment
+                    || matches!(key.as_str(),"paper"|"housing"|"services"|"working_credit"|"investment_credit"
                     |"production"|"consumables"|"upkeep"|"office"|"activity")
                     || key.starts_with("reship:") && p.share.is_none() && p.player_target.is_none() && p.charter_target.is_none()
                         && (!book.pending(id,key) || self.equipment_request_exists(id,key))
                     || super::super::army::MILITARY_GOODS.contains(&key.as_str())
                     || key.strip_prefix("trade:").is_some_and(|g|self.macro_economy.commodity_info(g).is_some());
-                if !recognized || p.share == Some(0)
+                if !recognized || p.share == Some(0) || !self.valid_ration_receipt(id,key,p)
                     || p.shift_fraction.is_some_and(|fractions| key != "consumables"
                         || fractions.iter().any(|f| *f >= 100 || *f % 25 != 0))
                     || p.printed.is_some_and(|s| !matches!(key.as_str(),"office"|"activity")

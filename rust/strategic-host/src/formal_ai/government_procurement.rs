@@ -142,14 +142,16 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap::ai) fn procure_government_stores(
         &mut self, owner: &str, unit: &str, districts: &[AdminId], budget: i64,
     ) -> io::Result<()> {
-        self.procure_government_stores_with_shifts(owner,unit,districts,budget,Vec::new())
+        // Standalone ordnance / office orders have no general fiscal review.
+        let civic=[Claim::new("housing",0),Claim::new("services",0)];
+        self.settle_treasury_batch(owner,Some((unit,districts,budget,0)),budget,0,&civic,Vec::new()).map(|_|())
     }
 
     pub(in crate::formal_bootstrap::ai) fn procure_government_stores_with_shifts(&mut self, owner:&str, unit:&str,
         districts:&[AdminId], budget:i64, shifts:Vec<ArsenalOffer>) -> io::Result<()> {
         let civic = [Claim::new("housing",0), Claim::new("services",0)];
         let shared=if shifts.is_empty() {budget} else {self.civic_authority(owner).1};
-        self.settle_treasury_batch(owner,Some((unit,districts,budget)),shared,0,&civic,shifts).map(|_|())
+        self.settle_treasury_batch(owner,Some((unit,districts,budget,budget/4)),shared,0,&civic,shifts).map(|_|())
     }
 
     // On a day without a general assessment there is no authorization for
@@ -165,7 +167,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap::ai) fn settle_treasury_batch(
-        &mut self, owner:&str, regular:Option<(&str,&[AdminId],i64)>,
+        &mut self, owner:&str, regular:Option<(&str,&[AdminId],i64,i64)>,
         shared:i64, civic_limit:i64, civic:&[Claim<'_>;2], shifts:Vec<ArsenalOffer>,
     )->io::Result<[i64;2]> {
         let payer = format!("account:treasury:{owner}");
@@ -176,9 +178,10 @@ impl InitialWorld {
         let day = self.clock.current_day();
         let arsenal=self.quote_arsenal_batch(owner,day,shifts);
         let store_limit=regular.map_or(0,|r|r.2);
-        let centers=regular.map(|(u,d,_)|self.procurement_centers(owner,u,d)).unwrap_or_default();
+        let centers=regular.map(|(u,d,..)|self.procurement_centers(owner,u,d)).unwrap_or_default();
+        let rations=regular.and_then(|r|self.prepare_rations(owner,&centers,r.3.min(store_limit/4)));
         for good in STORES {
-            let Some((unit,_,_))=regular else {break};
+            let Some((unit,..))=regular else {break};
             self.org_registry.allocation.reviewed(owner,good,day);
             if self.org_registry.allocation.stopped(owner,good) { continue; }
             let id = format!("public_stock:{owner}:{}:{good}", self.clock.current_day());
@@ -215,6 +218,7 @@ impl InitialWorld {
         // general bid share one physical gap, one weight and one cash grant.
         let book=&self.org_registry.allocation;
         let mut claims=regular_claims;
+        if let Some(batch)=&rations {claims.push(batch.claim());}
         let mut gaps=offers.iter().map(|x|(x.0,x.6)).collect::<BTreeMap<_,_>>();
         let mut retail_caps=BTreeMap::new();
         let mut ceiling=store_limit;
@@ -241,8 +245,12 @@ impl InitialWorld {
         let grants=book.split_appropriations(owner,budget,(civic,civic_limit),(&claims,ceiling));
         let mut funds=claims.iter().map(|c|c.item).zip(grants[2..].iter().copied()).collect::<BTreeMap<_,_>>();
         let mut received=self.settle_arsenal_bid(now,arsenal,&mut funds)?;
+        if let Some(batch)=rations {
+            let grant=funds["rations"].min(retail_caps.get("rations").copied().unwrap_or(store_limit));
+            self.settle_rations(owner,batch,grant)?;
+        }
         for (good,ticks,limit,center,id,_,_) in offers {
-            let (unit,_,_)=regular.unwrap();
+            let (unit,..)=regular.unwrap();
             let market = self.macro_economy.markets()[unit].id.clone();
             let seller = format!("account:market_receipts:{market}");
             let grant=funds[good].min(retail_caps.get(good).copied().unwrap_or(store_limit));

@@ -681,6 +681,26 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             let mut delays = BTreeMap::new();
             let mut current_wait = BTreeMap::new();
             let period_end = day % 28 == 0 || day == duration;
+            if period_end {
+                let mut signed=0;
+                let mut detained=0;
+                let mut gross=0.;
+                for shipment in w.macro_economy().shipment_rows() {
+                    if matches!(shipment.settlement(),crate::formal_macro::SettlementMode::Relief(_)) {
+                        signed+=1;
+                        detained+=usize::from(shipment.carriage.as_ref().is_some_and(|c|c.held));
+                        gross+=shipment.units;
+                    }
+                }
+                let mut delivered=0.;
+                for shipment in w.macro_economy().last_arrivals().iter().chain(w.macro_economy().settled_cargo()) {
+                    if matches!(shipment.settlement(),crate::formal_macro::SettlementMode::Relief(_))
+                        && shipment.carriage.as_ref().is_some_and(|c| !c.returning) {
+                        delivered+=shipment.received_units();
+                    }
+                }
+                println!("day {day} public relief open {signed} held {detained} loaded {gross:.3} t recent receipts {delivered:.3} t");
+            }
             let mut active_projects = BTreeMap::new();
             let mut offices = BTreeMap::new();
             let mut outcomes = BTreeMap::new();

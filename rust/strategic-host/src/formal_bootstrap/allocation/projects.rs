@@ -241,7 +241,7 @@ impl InitialWorld {
             .filter(|(k,_)| book.pending(id,k) && !k.starts_with("reship:")
                 && !(row.kind() == Kind::MilitaryUnit && self.in_transit_army_milli(id,k) > 0)
                 && !(row.kind().is_government() && self.arms_inbound(id,k)>0)).count();
-        self.native_execution_load(row, open_lots) + explicit
+        self.native_execution_load(row, open_lots) + explicit + book.extra_ration_slots(id)
     }
 
     pub(in crate::formal_bootstrap) fn allocation_room(&self, org: &str) -> usize {
@@ -280,6 +280,11 @@ impl InitialWorld {
             add("services","公共服务",&format!("按城镇、铁路、港口与驻军负荷采购{}",self.service_history(id)),None);
         }
         if row.kind().is_government() && self.ledger.default_account(id).is_some() {
+            if row.kind() == Kind::CentralGovernment {
+                let signed = self.org_registry.allocation.ration_signed(id);
+                let basis = if explain_equipment { self.ration_details(id) } else { String::from("在辖区按日常口粮及冬储缺口采购") };
+                add("rations", "公粮采购", &basis, signed.then_some(AllocationPhase::Waiting));
+            }
             for good in ["small_arms","ammunition","paper","machinery"] {
                 let stock = self.public_stores(id,good);
                 let inbound = self.arms_inbound(id,good);
@@ -516,7 +521,7 @@ impl InitialWorld {
                 _ => format!("{n}{unit}"),
             };
             if let Some(last) = last {
-                let action = if last.unit == "分" { "实付" } else { "已完成" };
+                let action = if p.key=="rations" {"当轮签购"} else if last.unit == "分" { "实付" } else { "已完成" };
                 detail.push_str(&format!(" · {} {action} {}，本批需求 {}",
                     meeting_date(last.day), amount(last.spent,&last.unit), amount(last.gap,&last.unit)));
             }

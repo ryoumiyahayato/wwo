@@ -52,6 +52,7 @@ mod civic_upkeep;
 mod agriculture;
 #[path = "formal_ai/government.rs"]
 mod government;
+pub(super) use government::RationSources;
 #[path = "formal_ai/enterprise_lifecycle.rs"]
 pub(crate) mod enterprise_lifecycle;
 #[path = "formal_ai/diplomacy.rs"]

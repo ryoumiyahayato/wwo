@@ -168,7 +168,7 @@ impl InitialWorld {
             let services = self.civic_quote(&anchor, &SERVICE_GOODS, &service);
             let civic = [housing.claim("housing"), services.claim("services")];
             let grants=if let Some((districts,limit))=stores.remove(&owner) {
-                self.settle_treasury_batch(&owner,Some((&area.unit,districts,limit)),shared,budget,&civic,
+                self.settle_treasury_batch(&owner,Some((&area.unit,districts,limit,limit/4)),shared,budget,&civic,
                     shifts.remove(&owner).unwrap_or_default())?
             } else {
                 let g=book.split(&owner,budget,&civic);
@@ -368,8 +368,8 @@ mod tests {
             world.civic_quote(&center, &SERVICE_GOODS, &services).claim("services")];
         assert_eq!(civic.map(|c|c.gap), [80,80]);
         assert_eq!(world.org_registry.allocation.split(&owner,30,&civic), [15,15]);
-        assert_eq!(world.settle_treasury_batch(&owner,Some((unit,&[district],0)),30,30,&civic,vec![])?, [15,15]);
-        let grants = world.settle_treasury_batch(&owner,Some((unit,&[district],0)),100,100,&civic,vec![])?;
+        assert_eq!(world.settle_treasury_batch(&owner,Some((unit,&[district],0,0)),30,30,&civic,vec![])?, [15,15]);
+        let grants = world.settle_treasury_batch(&owner,Some((unit,&[district],0,0)),100,100,&civic,vec![])?;
         assert_eq!(grants, [20,80]);
         let paid = world.macro_economy.settle_civic_upkeep(&mut world.ledger,
             &center, &owner, 0, grants, housing, services)?;

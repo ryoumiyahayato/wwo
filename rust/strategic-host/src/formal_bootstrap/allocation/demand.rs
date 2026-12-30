@@ -44,6 +44,9 @@ impl InitialWorld {
         }
         let compare=|target,stock| if target<=0 {Absent} else if target<=stock {Covered} else {Open};
         if self.civic_payer(row) {
+            if key == "rations" && row.kind() == Kind::CentralGovernment {
+                return if self.ration_demand(id) { Open } else { Absent };
+            }
             if row.kind().is_government() && matches!(key,"paper"|"small_arms"|"ammunition"|"machinery") {
                 if key=="machinery" && self.active_opponent(id).is_none() {return Absent;}
                 if self.arms_inbound(id,key)>0 {return Open;}
