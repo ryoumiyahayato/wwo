@@ -700,6 +700,15 @@ impl<'a> Plan<'a> {
         Err(invalid(format!("{name}: no QWG shore within {limit} m")))
     }
 
+    fn bridge_fits(&self, pose: Pose, own: Option<usize>) -> bool {
+        let e = pose.asset.extent() * pose.scale;
+        self.fits_except(pose.up, e.x.hypot(e.z), Some(pose), own)
+            && self.crossings.models.iter().all(|&span| {
+                pose.up.distance_squared(span.up) >= (1600. / EARTH).powi(2)
+                    || separated(pose, span)
+            })
+    }
+
     fn cores(&mut self, city: &str) -> io::Result<Vec<Geo>> {
         let mut sites = Vec::new();
         for (&name, &(asset, meta)) in &self.catalog.0 {
@@ -763,7 +772,15 @@ impl<'a> Plan<'a> {
             }
             if facing.is_none() && pose.scale == scale {
                 if let Some(v) = self.bridge_facing(name, p, axis)? {
-                    self.bridge_facings.push((self.instances.len(), east * v.x + north * v.y));
+                    let forward = east * v.x + north * v.y;
+                    // The White Tower and Tower Bridge share one wide plot.
+                    // Let infill see its cross-river footprint from the start.
+                    let candidate = Pose { forward, ..pose };
+                    if name == "london_tower_bridge" && self.bridge_fits(candidate, None) {
+                        pose = candidate;
+                    } else {
+                        self.bridge_facings.push((self.instances.len(), forward));
+                    }
                 }
             }
             self.reserve(p, e.x.hypot(e.z) * pose.scale, Some(self.instances.len()));
@@ -1621,17 +1638,10 @@ impl<'a> Plan<'a> {
             }
             pose.scale *= factor;
         }
-        // Leave every original placement decision intact. Recheck the final
-        // footprint against plots and route spans without resizing the deck.
+        // Deferred rotations must fit the finished plots and route spans.
         for (slot, forward) in std::mem::take(&mut self.bridge_facings) {
             let pose = Pose { forward, ..self.instances[slot] };
-            let e = pose.asset.extent() * pose.scale;
-            if self.fits_except(pose.up, e.x.hypot(e.z), Some(pose), Some(slot))
-                && self.crossings.models.iter().all(|&span| {
-                    pose.up.distance_squared(span.up) >= (1600. / EARTH).powi(2)
-                        || separated(pose, span)
-                })
-            {
+            if self.bridge_fits(pose, Some(slot)) {
                 self.instances[slot] = pose;
             }
         }
