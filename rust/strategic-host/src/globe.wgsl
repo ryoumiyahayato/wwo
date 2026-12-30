@@ -5086,11 +5086,20 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
     // early, keeping the moving front and all three lattice origins fixed.
     let lead=select(0.,.78*smoothstep(1250.,4050.,mpp),view.settings.y<.5);
     let wisp=mix(distant,1.,lead);
-    let offset=mix(vec3f(curl*1.25),vec3f(wide,folded,curl)-1.76*sweep.yzx,wisp);
+    var offset=mix(vec3f(curl*1.25),vec3f(wide,folded,curl)-1.76*sweep.yzx,wisp);
+    var fringe=front.zxy-vec3f(.83,.74,.52)*sweep.zxy*wisp;
+    var regional_bank=0.;
+    if view.settings.y<.5 && view.settings.w<.5 && mpp>900. && mpp<8500. {
+        regional_bank=smoothstep(900.,2900.,mpp)*(1.-smoothstep(4400.,8500.,mpp));
+        // Keep the front intact. Let the smaller rolls cross its folds
+        // instead of stretching both scales along the same narrow hooks.
+        let turn=smoothstep(-.35,.35,wide-.48*curl);
+        offset=mix(offset,vec3f(wide,curl,folded)*.54-(2.76-.82*turn)*sweep.yzx,regional_bank);
+        fringe-=regional_bank*(vec3f(.86,.69,.79)-vec3f(.83,.74,.52)*wisp)*sweep.zxy;
+    }
     let detail=shifted_field(front.yzx*3.41+offset,blocks.yzx*341);
     // Taper the two finest scales first where the globe turns away.
     let billows=detail*(1.-.25*rolloff);
-    let fringe=front.zxy-vec3f(.83,.74,.52)*sweep.zxy*wisp;
     let edge=shifted_field(fringe*8.27+detail*.66,blocks.zxy*827)*(1.-smoothstep(22000.,51000.,mpp))*(1.-.84*rolloff);
     var grain=1.;
     var spread=0.;
@@ -5116,14 +5125,23 @@ fn weather_bands(world:vec3f, wet:f32, mpp:f32, distant:f32, rolloff:f32,
         let tower=smoothstep(.10,.48,bank+.19*wet+.16*folded-.21*curl);
         core_loss=distant*(1.-tower)*(.42+.31*tail);
     }
+    var bank_bias=0.;
+    if regional_bank>0. {
+        // Group neighbouring crests under one moving bank. Thin out
+        // detached wisps and soften the fine ridges inside a loaded fold.
+        let mass=smoothstep(-.18,.24,wide+.33*folded-.31*curl+.32*(wet-.5));
+        bank_bias=regional_bank*(.124*mass-.060);
+        grain*=1.-regional_bank*(.29+.38*mass);
+    }
     let density=.59*wide+.42*folded+.28*billows*grain+.15*edge*grain+.32*(wet-.5)
-        +.122*belt+.127*tropics-.137;
+        +.122*belt+.127*tropics-.137+bank_bias;
     var veil=smoothstep(-.115-spread,.36+.37*spread,density);
     var cumulus=smoothstep(.06,.51,density+.12*edge*grain);
     veil+=streak*veil*(1.-veil);
     veil+=shoulder*(1.-veil);
     cumulus*=1.-core_loss;
     var relief=.56+.45*billows+.31*edge+.25*folded;
+    relief-=regional_bank*(.13*billows+.15*edge);
     // Reserve the broken highlights for deep folds. The thinner side
     // carries one continuous plane of light across successive crests.
     relief+=distant*(1.-cumulus)*(.15*shoulder-.21*billows-.24*edge);
