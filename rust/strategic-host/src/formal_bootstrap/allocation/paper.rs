@@ -38,7 +38,7 @@ impl InitialWorld {
     // ready stock before a stopped project has actually resumed.
     pub(in crate::formal_bootstrap) fn printed_issue_lines(&self,id:&str,day:i64)->Vec<String> {
         let mut lines=Vec::new();
-        let slot=i64::from(regional_review_slot(id));
+        let slot=i64::from(crate::formal_population::ethos::regional_review_slot(id));
         let cycle=(day-1-slot).div_euclid(REVIEW_DAYS).max(0);
         for (key,label) in [("office","办公"),("activity","组织活动")] {
             let Some(state)=self.org_registry.allocation.policy(id,key).and_then(|p|p.printed) else {continue};
