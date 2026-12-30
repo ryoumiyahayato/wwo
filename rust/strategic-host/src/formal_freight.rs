@@ -322,6 +322,7 @@ impl InitialWorld {
         self.close_organization_capital(now - WINDOW, &mut live);
         self.organization_members.retain_current_sessions(&self.ledger, &mut live);
         self.retain_subscription_payments(&mut live);
+        self.macro_economy.retain_cart_receipts(now-WINDOW,&mut live);
         self.retain_council_agreements(&mut live);
         self.close_district_history(now, &mut live);
         self.dynamic_crises.close_history(now / crate::formal_clock::MINUTES_PER_DAY,

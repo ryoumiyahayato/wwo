@@ -1121,6 +1121,7 @@ impl MacroEconomy {
                 || !review.valid(self.last_settlement_hour() / 24))
                 || node.staffed_jobs.is_some_and(|jobs| jobs.iter().any(|&n| n > crate::formal_population::MAX_POPULATION))
                 || !node.short_legs.valid(&self.inputs)
+                || !node.short_legs.valid_receipts(&self.inputs,ledger,&self.markets[&expected.unit].id,id,minute)
                 || !node.farm.valid() || !(0.0..=1.).contains(&node.disappointment)
                 || node.opening_float_share.is_some_and(|p| !(1..=MAX_AMOUNT).contains(&p))
                 || !node.seasonal.valid(&node.relief_food)
