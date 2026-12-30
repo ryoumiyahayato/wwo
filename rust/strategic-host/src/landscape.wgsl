@@ -1790,6 +1790,12 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:
         let lip=1.-smoothstep(.04,.37,abs(across_blade-.42*breadth));
         let pickup=smoothstep(.52,.88,.54*plot_load+.46*loaded+.28*furrow);
         crop+=paint*pull*plane+vec3f(.166,.133,.082)*brush*lip*pickup*(1.-tip)*(1.-.66*damp_crop);
+        // Carry a broken hollow under the same pull. Release the pigment
+        // on stubble and at the ends instead of repeating a row pattern.
+        let groove=smoothstep(.04,.43,-furrow-.24*furrow_light+.13*bend);
+        let cut_load=brush*pull*(.36+.64*broken)*(1.-.54*stubble);
+        crop+=cut_load*(vec3f(.083,.073,.047)*heel*(1.-tip)*pickup
+            -vec3f(.119,.098,.065)*groove*(.72+.28*damp_crop));
     } else {
         // The same elongated furrow sample carries broken strips of
         // exposed earth through the seasonal colour. Retain tilled soil
@@ -1827,6 +1833,11 @@ fn field_parcels(ll:vec2f, world:vec3f, drift:f32, mpp:f32, season:vec3f, slope:
         // Darken the sheltered shoulder only. This travels with the
         // existing broken bank and disappears under snow with the crop.
         pigment-=vec3f(.133,.099,.048)*(damp_bank*detail*seam*resolved_bank*max(0.,-banks));
+        if oil {
+            let bank_load=detail*seam*resolved_bank*(.22+.78*broken)*(1.-.52*stubble);
+            pigment+=bank_load*(vec3f(.096,.082,.049)*max(0.,banks)
+                +vec3f(.112,.096,.065)*min(0.,banks)*(1.-.64*damp_bank));
+        }
         let edge=resolved_bank*banks*(1.+rim)*(.64+.36*broken)*select(1.27,1.16,oil);
         let pass_light=select(.59,.36,oil)*furrow+.33*rim+.15*(strip_load-.5);
         relief=relief_gain*seam*(detail*edge+brush*pass_light*(1.-.53*fallow));
@@ -2647,6 +2658,16 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
             let earth=mix(ochre,loam*vec3f(.73,.81,.89),hollow_soil);
             floor_tone=mix(floor_tone,earth,near_soil*.48)
                 +near_soil*vec3f(.092,.083,.058)*light;
+            // The modern built mask supplies no historical street or crop.
+            // Continue the surrounding seasonal wash through its dry soil.
+            let floor_share=near_soil*low_belt*(1.-farm)*(1.-smoothstep(.02,.32,land.forest+land.bare));
+            let turn=clamp(1.32*sunward+.61*near_bend+.33*sweep_light,-.56,.56);
+            let seep=smoothstep(.12,.80,.42*wet+.46*damp_soil+.34*valley
+                +.21*low_green-.36*turn);
+            let exposed=mix(ochre,pasture*blade,.44);
+            let shaded=mix(olive,herb,.31)*vec3f(.77,.84,.91);
+            let lay=mix(exposed,shaded,seep)+vec3f(.137,.119,.081)*turn;
+            floor_tone=mix(floor_tone,lay,.74*floor_share);
         }
     }
     let valley_snow=frost_tone+vec3f(.088,.073,.047)*sweep_light;
@@ -3810,8 +3831,16 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
         // 820 m/px bank_relief already passed it here with zero water and
         // will apply the dry fraction itself. Missing pages supply no bank.
         let mixed_bank=water>0. && dry_bank.a>0.;
+        // A trace of filtered QPK water can survive the regional handoff
+        // without a separate dry sample. Fade only the seasonal wash.
+        var winter_share=select(0.,1.,water==0. || mixed_bank);
+        if water>0. && water<.05 && !mixed_bank && !surveyed && shelf==0. && missing_bank==0.
+            && mpp>1250. && mpp<5200. && view.settings.y<.5 && view.map_style.y>.5 {
+            let trace_limit=max(.000001,.05*smoothstep(1250.,2600.,mpp));
+            winter_share=1.-smoothstep(0.,trace_limit,water);
+        }
         let winter_land=mpp>390. && mpp<5200. && abs(ll.y)>20. && view.map_style.z>=3.
-            && (water==0. || mixed_bank) && shelf<=.001 && missing_bank<=.001 && view.settings.y<.5
+            && winter_share>0. && shelf<=.001 && missing_bank<=.001 && view.settings.y<.5
             && view.road_layer.x==0u && view.chart_origin.w<=.5 && !all(base==vec3f(1.,0.,1.));
         var winter=0.;
         var surface=natural_relief(base,ll,world,water,mpp,fringe,shelf,missing_bank,winter_land,&winter);
@@ -3838,7 +3867,7 @@ fn landscape_relief(base:vec3f,ll:vec2f,world:vec3f,water:f32,mpp:f32,survey_str
                     let share=(1.-water)*(1.-smoothstep(.48,.65,water));
                     surface+=(snow-ground)*(wash*share);
                 } else {
-                    surface=mix(surface,snow,wash);
+                    surface=mix(surface,snow,wash*winter_share);
                 }
             }
         }
