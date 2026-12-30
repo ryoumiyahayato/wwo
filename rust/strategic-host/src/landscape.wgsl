@@ -1601,7 +1601,7 @@ fn sand_crossfade(world:vec3f)->f32 {
 // physical scales are filtered by footprint in both styles. Only the
 // paint profile changes, never the terrain normal or horizon.
 fn dune_light(world:vec3f,mpp:f32,drift:f32,detail:f32,sweep:f32,
-              exposure:f32,oil:bool)->f32 {
+              exposure:f32,oil:bool)->vec3f {
     let t=world*EARTH;
     let bend=ground_field(t.yzx/1230.);
     let ripple=ground_field(t/415.);
@@ -1636,8 +1636,17 @@ fn dune_light(world:vec3f,mpp:f32,drift:f32,detail:f32,sweep:f32,
     let teeth=face*(2.*roll-.76)*taper;
     let grain=mix(teeth.x,teeth.y,turn)*flecks*(1.-smoothstep(32.,75.,mpp));
     let mass=bank*select(.112,.171,oil)*group;
-    return detail*(1.-smoothstep(71.,119.,mpp))
+    let pigment=detail*(1.-smoothstep(71.,119.,mpp))
         *(mass+select(.024,.013,oil)*grain+.023*ripple);
+    // Preserve the signed flanks before the fixed brush light. The two
+    // projections share the pigment's phase, taper and tangent handoff.
+    var flank=vec2f(0.);
+    if oil && alpine_view() {
+        let lobes=face*(1.+(.61+.27*fan)*roll)*(.14+.98*taper);
+        let axis=mix(SAND_AXIS*lobes.x,SAND_CROSS*lobes.y,turn);
+        flank=vec2f(dot(axis,east),dot(axis,cross(world,east)))*group;
+    }
+    return vec3f(pigment,flank);
 }
 struct BiomeWeights {
     open:vec4f, // grassland, savanna, mobile sand, stony desert
@@ -1977,6 +1986,7 @@ struct StrataPaint {
     plants:vec4f,
     canopy_lay:f32,
     wet_lay:f32,
+    sand_face:vec2f,
     weak_sheet:f32,
     sheet_lay:vec3f,
 };
@@ -2159,10 +2169,22 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
     let sand_slope=slope_match*dry_detail*open_rock;
     let mineral_paint=max(mineral,vec2f(1.-loose,loose)*mineral_lay)*vec2f(1.,1.-.68*sand_slope);
     var sand=sand_base;
+    var sand_face=vec2f(0.);
     if w.open.z>.001 && mpp<119. {
         let drift_light=dune_light(world,mpp,drift,dry_detail,sweep,exposure,oil);
         let slope_light=clamp(2.8*exposure+.13*near_bend,-.14,.12);
-        sand*=1.+mix(drift_light,slope_light,.77*sand_slope);
+        sand*=1.+mix(drift_light.x,slope_light,.77*sand_slope);
+        if oil && alpine_view() {
+            let other=land.grass+land.shrub+land.forest+land.damp+land.crop+land.urban+land.snow;
+            let mobile=min(loose,w.open.z)*land.bare*dry_detail
+                *(1.-smoothstep(.0,.12,other+snow+ice+farm))*(1.-smoothstep(71.,119.,mpp));
+            // Give a resolved slope the entire turn. Suppress the phase
+            // on broken ground even if the two measured slopes disagree.
+            let resolved=smoothstep(.012,.052,max(grade,length(paint_slope)));
+            let measured=-light_slope*6.4*slope_match;
+            let turn=mix(.54*drift_light.yz,measured,resolved);
+            sand_face=mobile*turn*inverseSqrt(1.+dot(turn,turn));
+        }
     }
     // Exposed stone has less warm bounce than the neighbouring sand.
     // Let its measured aspect carry the cut, fading back on level soil.
@@ -2894,7 +2916,7 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         plants.y=mix(mix(swale,crown,stand_share),.62*crown+.09*drift,canopy_lay);
     }
     return StrataPaint(clamp(face_color*rolloff,vec3f(0.),vec3f(.984)),site.climate_moisture,sheet,mineral_paint,dry_face,high_face,
-        terrain,flow,plants,canopy_lay,wet_lay,weak_sheet,vec3f(plane_light,country+.34*sweep,polar));
+        terrain,flow,plants,canopy_lay,wet_lay,sand_face,weak_sheet,vec3f(plane_light,country+.34*sweep,polar));
 }
 
 // Ground colour and cold forest placement share the field mask.
@@ -3284,6 +3306,9 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             farm,cultivation.y,oil,tilt,local,scan_light,bank_rise,bank_paint,light_slope,form.z*near,sheet,slope_match,face_support,
             bend_support,planes);
         let strata_gain=ground_gain*(1.-smoothstep(660.,1250.,mpp));
+        if oil && alpine_view() && shelf<=0. && missing_bank<=0. && water<=0. {
+            alpine_normal=strata.sand_face*(strata_gain*(1.-mountain_form));
+        }
         if winter_land {
             // The strata colour goes through two blends. Supply only
             // the missing share, reusing the filtered height and climate.
@@ -3429,7 +3454,7 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
                 let exposed=(1.-smoothstep(0.,.10,ice))
                     *(1.-smoothstep(.01,.21,cover.grass+cover.shrub+cover.damp));
                 let rock_snow=max(max(high_face,wall),max(bare_paint.x,farm_site.y));
-                alpine_normal=face_xy*(alpine_lay*mountain_lay*exposed
+                alpine_normal+=face_xy*(alpine_lay*mountain_lay*exposed
                     *smoothstep(.01,.24,rock_snow)*smoothstep(450.,1450.,height/weight));
             }
             let mixed=4.*farm_site.y*(1.-farm_site.y);

@@ -4118,7 +4118,8 @@ fn natural_ground(ll:vec2f,pixel:vec2f,world:vec3f,shore:Shore,under:vec3f,hints
 }
 
 // Fragment-local until the ground bake. No clock or camera-space axis
-// belongs in the cache. Non-alpine and uncovered pixels start at zero.
+// belongs in the cache. Only mountain faces and exposed mobile sand
+// contribute a signed east/north response. Uncovered pixels stay zero.
 var<private> alpine_normal:vec2f;
 
 fn alpine_view()->bool {
