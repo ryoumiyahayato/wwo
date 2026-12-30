@@ -3689,9 +3689,11 @@ mod tests {
         // and the exporter. No balance is injected after the world opens.
         b.residents.insert(b.opening_people[country].id.clone(), 500_000);
         let mut w = b.create(country).unwrap();
-        w.register_arrival_organizations("place:new_york").unwrap();
-        advance(&mut w, 1440);
         w.accept_organization_partnership(SHOP).unwrap();
+        w.register_arrival_organizations("place:new_york").unwrap();
+        w.set_counter_open(SHOP, false).unwrap();
+        advance(&mut w, 1440);
+        w.set_counter_open(SHOP, true).unwrap();
         w.contribute_to_business(SHOP, 10_000).unwrap();
         let source = center(&w, FROM);
         w.macro_economy.set_test_local_inventory(&source, GOOD, 100_000.);
@@ -3699,7 +3701,6 @@ mod tests {
         let payer = w.balance().unwrap().account_id.to_owned();
         let merchants = w.freight_merchants();
         let owner = merchants.iter().find(|m| m.party.firm == OWNER).unwrap();
-        let mut accounts = Vec::new();
         for place in ["place:tokyo", "place:new_york"] {
             let carrier = merchants.iter().find(|m| m.place == place).unwrap();
             let unit = w.market_unit_at(&carrier.station).unwrap().to_owned();
@@ -3731,9 +3732,8 @@ mod tests {
             row.set_price(3500.);
             row.demanded = 50.;
             w.macro_economy.local.get_mut(&key).unwrap().input_orders.insert(GOOD.into(), 50.);
-            accounts.push(carrier.party.account.clone());
         }
-        assert!(w.freight.lots.is_empty());
+        assert!(w.freight.lots.values().all(|lot| lot.owner() != OWNER));
         // Hold the shop's capital while the two reports travel at different speeds.
         let capital = w.ledger.default_account(OWNER).unwrap().available;
         w.ledger.reserve("fixture:compare", &owner.party.account, capital).unwrap();
@@ -3749,6 +3749,7 @@ mod tests {
             w.macro_economy.set_test_local_inventory(&source, good, 0.);
         }
         assert!(w.freight.lots.values().all(|lot| lot.owner() != OWNER));
+        let mut quotes = BTreeMap::new();
         for place in ["place:tokyo", "place:new_york"] {
             let carrier = merchants.iter().find(|m| m.place == place).unwrap();
             let offer = w
@@ -3762,7 +3763,19 @@ mod tests {
                     &BTreeMap::new(),
                 )
                 .unwrap_or_else(|| panic!("no funded offer for {place}"));
-            assert_eq!(offer.plan.route().carrier_account_id.as_ref(), Some(&carrier.party.account));
+            let route = offer.plan.route();
+            let net = w.transport.network();
+            let destination = net.routing_node(&carrier.station).unwrap();
+            assert_eq!(net.routing_node(&route.to), Some(destination));
+            assert!(route.legs.iter().any(|leg| leg.mode == TransportMode::Shipping));
+            if offer.plan.pooled_steam() {
+                assert!(route.carrier_account_id.is_none());
+                assert!(offer.plan.bunker_stops().next().is_some());
+            } else {
+                assert!(w.marine_manifest(&offer.plan, GOOD, offer.quantity).unwrap().is_some());
+                assert!(route.carrier_account_id.is_some());
+            }
+            assert!(quotes.insert(destination.to_owned(), route.carrier_account_id.clone()).is_none());
             assert!(offer.profit > 0);
         }
         w.settle_trade_arbitrage().unwrap();
@@ -3770,7 +3783,8 @@ mod tests {
         assert_eq!(lots.len(), 1, "shipments: {:?}", lots.iter().map(|lot| &lot.good).collect::<Vec<_>>());
         let lot = lots[0];
         assert_eq!(lot.good, GOOD);
-        assert!(accounts.contains(lot.carrier_account_id.as_ref().unwrap()), "carrier={:?} expected={accounts:?}", lot.carrier_account_id);
+        let destination = w.transport.network().routing_node(&lot.dispatches[0].to).unwrap();
+        assert_eq!(quotes.get(destination), Some(&lot.carrier_account_id));
         let FreightState::InTransit { reservation_id, .. } = lot.state else { panic!() };
         assert!(w.ledger.payment(&format!("transport:carrier:{reservation_id}")).is_none());
         let (cash, base) = w.ledger.cash_conservation();
@@ -3805,6 +3819,8 @@ mod tests {
             assert_eq!(w.ledger.cash_conservation(), before);
             assert_eq!(before.0, before.1);
         };
+        let freight_before = serde_json::to_vec(&w.freight).unwrap();
+        let counts_before = w.ledger.freight_transaction_counts();
         let merchants = w.freight_merchants();
         let owner = merchants.iter().find(|m| m.party.firm == OWNER).unwrap();
         let carrier = merchants.iter().find(|m| m.party.firm == CARRIER).unwrap();
@@ -3849,11 +3865,11 @@ mod tests {
         })
         .unwrap();
         assert!(offer(&mut w).is_none());
-        assert!(w.freight.lots.is_empty());
+        assert_eq!(serde_json::to_vec(&w.freight).unwrap(), freight_before);
         assert_eq!(cash(&w, OWNER), cash_before, "receipts: {:?}", w.ledger.personal_receipts(OWNER)
             .take(6).map(|row| (row.id, row.minute, row.amount)).collect::<Vec<_>>());
         assert_eq!(w.macro_economy.local[&center(&w, FROM)].goods[GOOD].inventory, stock_before);
-        assert_eq!(w.ledger.freight_transaction_counts(), (0, 0, 0));
+        assert_eq!(w.ledger.freight_transaction_counts(), counts_before);
         w.settle_trade_arbitrage().unwrap();
         assert!(w.freight.lots.values().filter(|lot| lot.owner() == OWNER)
             .all(|lot| w.market_unit_at(&lot.dispatches[0].to) != w.market_unit_at(TO)));
@@ -3868,6 +3884,7 @@ mod tests {
         let mut funded = 0;
         let mut paid_purchases = 0;
         let mut dispatch_days = 0;
+        let mut completed = std::collections::BTreeSet::new();
         let mut sold = 0;
         // Allow up to one review period for long voyages and repeat
         // dispatch. Leave prices, stock, registration and endowments alone.
@@ -3875,7 +3892,7 @@ mod tests {
             let before = w.freight.next_id().unwrap();
             advance(&mut w, crate::formal_clock::MINUTES_PER_DAY);
             assert_eq!(w.clock.current_day(), day);
-            let sent = w.freight.next_id().unwrap() - before;
+            let sent = w.freight.lots.range(before..).filter(|(_, lot)| lot.arbitrage.is_some()).count();
             dispatch_days += usize::from(sent > 0);
             // Only registered goods may belong to a shop. Track wholesale
             // deliveries separately, including goods outside shop catalogues.
@@ -3894,9 +3911,14 @@ mod tests {
                 let reference = lot.purchase_reference();
                 assert!(w.ledger.has_payment(&format!("purchase:{reference}"), account,
                     &Ledger::market_account_id(market), lot.purchase_centimes, "purchase", &reference));
-                assert_eq!(w.ledger.held_import_duty(&format!("freight-lot:{id}"), account).unwrap(),
-                    lot.arbitrage.as_ref().unwrap().duty_total().unwrap());
-                paid_purchases += 1;
+                let held = w.ledger.held_import_duty(&format!("freight-lot:{id}"), account).unwrap();
+                if let Some(order) = &lot.arbitrage {
+                    assert_eq!(held, order.duty_total().unwrap());
+                    paid_purchases += 1;
+                } else {
+                    assert_eq!(held, 0);
+                    assert_eq!(w.equipment_invoice(lot, account, &reference).unwrap(), i128::from(lot.purchase_centimes));
+                }
             }
             // Check the advance on dispatch day, before paid receipts age out.
             for m in &merchants {
@@ -3907,8 +3929,9 @@ mod tests {
                 assert!(w.ledger.has_payment(
                     &id, payer, &m.party.account, payment.amount, "employer_reserve", &center(&w, &m.place),
                 ));
-                let (_, lot) = w.freight.lots.range(before..).find(|(_, lot)| lot.owner() == m.party.firm).unwrap();
-                assert_eq!(payment.amount, lot.purchase_centimes + lot.dispatches[0].fare_centimes + lot.arbitrage.as_ref().unwrap().duty_total().unwrap());
+                let (_, lot) = w.freight.lots.range(before..).find(|(_, lot)| lot.owner() == m.party.firm && lot.arbitrage.is_some()).unwrap();
+                assert_eq!(payment.amount, lot.purchase_centimes + lot.dispatches[0].fare_centimes
+                    + lot.marine_premium(&w.ledger) + lot.arbitrage.as_ref().unwrap().duty_total().unwrap());
                 assert_eq!(lot.dispatches[0].mass_slots, Some(1));
                 assert!(!w.work_opening.unfunded_regional_shop(&m.party.firm, &w.ledger));
                 funded += 1;
@@ -3918,8 +3941,20 @@ mod tests {
             let credited = w.freight.lots.values().filter(|lot| lot.carrier_account_id.is_some()
                 && matches!(lot.state, FreightState::Delivered { .. } | FreightState::Sold { .. })).count();
             assert_eq!(carriers, credited);
-            // Retired lots were sold and no longer have a sale in the live ledger.
-            let sales = sales + w.freight.settled as usize;
+            // Each partial fill has its own receipt. Only the final receipt
+            // closes a consignment; a retired marine loss is not a sale.
+            let mut receipts = 0;
+            for lot in w.freight.lots.values() {
+                receipts += lot.fills().len();
+                if let FreightState::Sold { destination, .. } = &lot.state {
+                    let reference = lot.sale_reference(destination, w.transport.network());
+                    assert!(w.ledger.payment(&format!("sale:{reference}")).is_some());
+                    receipts += 1;
+                    completed.insert(lot.id);
+                }
+            }
+            assert_eq!(sales, receipts);
+            let sales = completed.len();
             let (cash, base) = w.ledger.cash_conservation();
             eprintln!("day={day} sent={sent} sold={} delta={}", sales - sold, cash - base);
             sold = sales;
