@@ -350,10 +350,10 @@ impl Logistics {
 
     pub(crate) fn reproject_published(&mut self, session: &crate::formal_ui::Session, good: Option<&str>,
         administration: u64, camera: &Camera, size: [u32;2], scene: &TransportScene,
-        display_minute: Option<f64>) -> bool {
+        display_minute: Option<f64>, water: Option<&crate::hydrology::WaterPages>) -> bool {
         if !self.published_for(session,good,administration) {return false;}
         let Some(layer)=&mut self.cargo else {return false;};
-        layer.reproject_published(camera,size,scene,display_minute);
+        layer.reproject_published(camera,size,scene,display_minute,water);
         true
     }
 
@@ -377,11 +377,11 @@ impl Logistics {
     #[cfg(test)]
     pub(crate) fn prepare_cargo(&mut self, world:&InitialWorld, scene:&TransportScene,
         camera:&Camera, size:[u32;2]) -> io::Result<()> {
-        self.prepare_cargo_at(world, scene, camera, size, None)
+        self.prepare_cargo_at(world, scene, camera, size, None, None)
     }
 
     pub(crate) fn prepare_cargo_at(&mut self, world:&InitialWorld, scene:&TransportScene,
-        camera:&Camera, size:[u32;2], display_minute:Option<f64>) -> io::Result<()> {
+        camera:&Camera, size:[u32;2], display_minute:Option<f64>, water:Option<&crate::hydrology::WaterPages>) -> io::Result<()> {
         let Some(data)=&self.data else { self.cargo=None; return Ok(()); };
         if self.cargo.is_none() {
             let layer = freight_overlay::State::new(world)?;
@@ -391,7 +391,7 @@ impl Logistics {
             self.cargo = Some(layer);
             self.projection = None;
         }
-        if let Some(layer) = self.cargo.as_mut() {layer.update_map(world,data,camera,size,Some(scene),display_minute);}
+        if let Some(layer) = self.cargo.as_mut() {layer.update_map(world,data,camera,size,Some(scene),display_minute,water);}
         Ok(())
     }
 

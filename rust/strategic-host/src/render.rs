@@ -2774,6 +2774,10 @@ impl Renderer {
         Some(timer.samples)
     }
 
+    pub(crate) fn cargo_water(&self) -> Option<&crate::hydrology::WaterPages> {
+        self.water_pages.as_ref()
+    }
+
     pub fn water_upload(&self) -> Option<crate::hydrology::WaterUpload> {
         self.water_pages.as_ref().map(|pages| pages.upload)
     }

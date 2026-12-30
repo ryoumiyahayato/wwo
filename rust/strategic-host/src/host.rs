@@ -1757,12 +1757,14 @@ impl Host {
             && self.camera.mpp < crate::cold_scene::consignments::POLITICAL_MAX;
         let near_cargo = self.camera.mpp < crate::cold_scene::consignments::POLITICAL_MAX;
         let display_minute = (near_cargo || show_logistics).then_some(motion.minute);
+        let cargo_water = if show_logistics && self.camera.mpp > crate::cold_scene::consignments::HANDOFF
+            && self.camera.mpp < 60. { self.renderer.as_ref().and_then(Renderer::cargo_water) } else { None };
         if let Some(world) = transport_world.filter(|_|close_freight) {
             // Use the same actor projection as the economic map. Do not draw
             // network labels or change the economic map's commodity filter.
             self.logistics.update(world,scope_debug,None,self.state.administration_revision);
             if let Some(scene)=self.transport_scene.as_ref() {
-                self.logistics.prepare_cargo_at(world,scene,&self.camera,self.size,display_minute)?;
+                self.logistics.prepare_cargo_at(world,scene,&self.camera,self.size,display_minute,cargo_water)?;
             }
         }
         if let Some(world) = transport_world.filter(|_|show_logistics) {
@@ -1772,7 +1774,7 @@ impl Host {
                 self.last_palette = None;
             }
             if let Some(scene) = self.transport_scene.as_ref() {
-                self.logistics.prepare_cargo_at(world,scene,&self.camera,self.size,display_minute)?;
+                self.logistics.prepare_cargo_at(world,scene,&self.camera,self.size,display_minute,cargo_water)?;
             }
         }
         let show_cargo = show_logistics || close_freight;
@@ -1789,7 +1791,7 @@ impl Host {
                     && self.state.session.as_ref().zip(self.transport_scene.as_ref()).is_some_and(|(s, scene)| {
                         let good = if show_logistics { self.logistics_ui.good.as_deref() } else { None };
                         self.logistics.reproject_published(s,good,self.state.administration_revision,
-                            &self.camera,self.size,scene,display_minute)
+                            &self.camera,self.size,scene,display_minute,cargo_water)
                     });
                 if show_cargo && !map.cargo {map.cargo_date=None;}
             }

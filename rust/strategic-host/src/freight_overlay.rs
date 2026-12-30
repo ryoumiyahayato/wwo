@@ -3,6 +3,7 @@
 //! as relations; interpolation does not turn them into surveyed tracks.
 use crate::{camera::{self, Camera, EARTH}, landmarks::SHARDS, overlay::Mesh};
 use glam::DVec3;
+use crate::hydrology::WaterPages;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 use wwo_map_lab::{
@@ -177,6 +178,8 @@ pub struct Marker {
     /// Resident projection and water checks must succeed in this frame.
     #[serde(skip)]
     pub(crate) admitted: bool,
+    #[serde(skip)]
+    glyph_scale: f32,
     // Frame-local pair key and separation along the installed rail in metres.
     // The key survives filtering out untracked markers before model admission.
     #[serde(skip)]
@@ -312,6 +315,7 @@ pub struct State {
     snapshot: Snapshot,
     revision: Option<u64>,
     mesh_revision: u64,
+    water_revision: Option<u64>,
     view: Option<(Camera, [u32; 2])>,
     projection_dirty: bool,
     frame: Frame,
@@ -324,7 +328,7 @@ impl State {
         let date = arrival_date(world.clock().snapshot().total_minutes).expect("valid world clock");
         for path in geometry.values_mut() { path.select_date(&date); }
         Ok(Self { geometry, geometry_day: world.clock().current_day(), place_names: PlaceNames::new(world)?, snapshot: Snapshot::default(),
-            revision: None, mesh_revision: 0, view: None, projection_dirty: true,
+            revision: None, mesh_revision: 0, water_revision: None, view: None, projection_dirty: true,
             frame: Frame::default(), mesh: Mesh::default() })
     }
 
@@ -332,14 +336,14 @@ impl State {
     pub fn update(&mut self, world: &InitialWorld, camera: &Camera, size: [u32; 2]) {
         use wwo_map_lab::formal_bootstrap::freight::logistics::*;
         let data = world.logistics_map_snapshot(ViewerScope::DebugGlobal, LogisticsQuery {good:world.administration().commodity_id()}).unwrap();
-        self.update_map(world,&data,camera,size,None,None);
+        self.update_map(world,&data,camera,size,None,None,None);
     }
 
     pub fn update_map(&mut self, world: &InitialWorld, data: &LogisticsMapSnapshot,
         camera: &Camera, size: [u32; 2], scene: Option<&crate::transport_scene::TransportScene>,
-        display_minute: Option<f64>) {
+        display_minute: Option<f64>, water: Option<&WaterPages>) {
         self.publish_snapshot(world, data);
-        self.project_at(camera, size, scene, display_minute);
+        self.project_at(camera, size, scene, display_minute, water);
     }
 
     // A second worker may take the world before a paint. Keep the camera
@@ -378,24 +382,27 @@ impl State {
     }
 
     pub(crate) fn reproject_published(&mut self, camera: &Camera, size: [u32; 2],
-        scene: &crate::transport_scene::TransportScene, display_minute: Option<f64>) {
+        scene: &crate::transport_scene::TransportScene, display_minute: Option<f64>, water: Option<&WaterPages>) {
         // The authorised rows contain world-space legs. Pixel bins, marker
         // representatives, headings and hit bounds belong to this camera.
-        self.project_at(camera, size, Some(scene), display_minute);
+        self.project_at(camera, size, Some(scene), display_minute, water);
     }
 
     // Geometry, authorisation and leg windows remain at their published
     // values. Only the position within that window may change between ticks.
     fn project_at(&mut self, camera: &Camera, size: [u32; 2],
-        scene: Option<&crate::transport_scene::TransportScene>, display_minute: Option<f64>) {
+        scene: Option<&crate::transport_scene::TransportScene>, display_minute: Option<f64>, water: Option<&WaterPages>) {
         let display_minute = display_minute.filter(|_| !self.snapshot.cargo.is_empty());
-        if self.snapshot.display_minute == display_minute && self.projected_for(camera, size) {return;}
+        let water_revision = water.map(WaterPages::revision);
+        if self.water_revision == water_revision && self.snapshot.display_minute == display_minute
+            && self.projected_for(camera, size) {return;}
+        self.water_revision = water_revision;
         self.projection_dirty = false;
         self.mesh_revision = self.mesh_revision.wrapping_add(1);
         self.snapshot.display_minute = display_minute;
         self.view = Some((camera.clone(), size));
         let alpha = crate::transport_ribbons::logistics_opacity(camera.mpp);
-        (self.mesh, self.frame) = project_map(&self.snapshot, &self.geometry, camera, size, scene);
+        (self.mesh, self.frame) = project_map(&self.snapshot, &self.geometry, camera, size, scene, water);
         if alpha <= 0.01 {
             self.mesh = Mesh::default();
             // The screen network has faded out. Keep only poses that can
@@ -441,9 +448,9 @@ impl State {
         if cursor.iter().any(|x| !x.is_finite()) { return None; }
         let resident = self.view.as_ref().is_some_and(|(c,_)| c.mpp <= crate::cold_scene::consignments::HANDOFF);
         self.frame.markers.iter().filter_map(|marker| {
-            if resident && marker.model_heading.is_some() && !marker.admitted { return None; }
+            if marker.glyph_scale <= 0. || (resident && marker.model_heading.is_some() && !marker.admitted) { return None; }
             let d = (cursor[0] - f64::from(marker.position[0])).hypot(cursor[1] - f64::from(marker.position[1]));
-            (d <= f64::from(marker.size) * 2.6 + 3.).then_some((d, marker))
+            (d <= (f64::from(marker.size) * 2.6 + 3.) * f64::from(marker.glyph_scale)).then_some((d, marker))
         }).min_by(|(a, _), (b, _)| a.total_cmp(b)).map(|(_, marker)| marker)
     }
 }
@@ -762,11 +769,11 @@ fn projected_pose(sample: PathSample, camera: &Camera, size: [u32;2]) -> Option<
 
 #[cfg(test)]
 fn project(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, camera: &Camera, size: [u32;2]) -> (Mesh, Frame) {
-    project_map(snapshot,geometry,camera,size,None)
+    project_map(snapshot,geometry,camera,size,None,None)
 }
 
 fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, camera: &Camera, size: [u32;2],
-    scene: Option<&crate::transport_scene::TransportScene>) -> (Mesh, Frame) {
+    scene: Option<&crate::transport_scene::TransportScene>, water: Option<&WaterPages>) -> (Mesh, Frame) {
     use crate::cold_scene::consignments::{HANDOFF, POLITICAL_MAX};
     let near = camera.mpp < POLITICAL_MAX;
     let lod = if scene.is_some() { Lod::logistics(camera) } else { Lod::for_camera(camera) };
@@ -840,7 +847,8 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
     // Use the pairs already identified for the direction arrows.
     let mut fronts = Mesh::default();
     // Only compare markers already in the distant view's draw budget.
-    // Keep the projected positions, load ranking and original pick radius.
+    // Preserve positions and load ranking. Only a reduced water symbol
+    // contracts its pick radius, without changing the cluster or budget.
     for (index,candidate) in candidates.iter().enumerate() {
         if frame.markers.len() == lod.marker_limit() || mesh.vertices.len() + fronts.vertices.len() + 40 > MAX_VERTICES {
             frame.stats.budget_omitted_cargo += candidate.aggregate_count;
@@ -856,7 +864,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             pixels_per_minute: candidate.pixels_per_minute,
             position: candidate.position, tangent: candidate.tangent, lon_lat: candidate.lon_lat,
             model_heading: candidate.model_heading, water_turn: water_turn.filter(|_| camera.mpp <= HANDOFF),
-            admitted: false, reduced_hull_length: None, wash_reach: 0., selectable: candidate.cargo.selectable,
+            admitted: false, glyph_scale: 1., reduced_hull_length: None, wash_reach: 0., selectable: candidate.cargo.selectable,
             rail_meet: candidate.meet.and_then(|(j, distance)|
                 (candidates[j].meet.map(|p| p.0) == Some(index)).then_some((index.min(j), distance))),
             kind: candidate.kind, segment_id: candidate.cargo.segment_id.clone(),
@@ -896,7 +904,24 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
                 });
             let glyph = handoff.as_ref().filter(|_| ship).and_then(|(view, blend)|
                 ship_glyph(&marker, water_turn, view, *blend));
-            draw_marker(&mut mesh, &marker, compact, glyph);
+            let mut opacity = 1.;
+            let mut tint_weight = 1.;
+            if handoff.is_some() && ship {
+                let fit = ship_fit(&marker, glyph.as_ref(), camera, size, water);
+                if fit < 1. {
+                    // Only the abstract route symbol may return over an
+                    // unverified footprint, in the far half of the transition.
+                    let middle = (HANDOFF + 60.) * 0.5;
+                    let far = camera::smooth(middle, 60., camera.mpp) as f32;
+                    tint_weight = 1. - camera::smooth(HANDOFF, middle, camera.mpp) as f32;
+                    marker.glyph_scale = fit + (1. - fit) * far;
+                    if fit == 0. {
+                        opacity = far;
+                        if opacity * 245. < 0.5 { marker.glyph_scale = 0.; }
+                    }
+                }
+            }
+            draw_marker(&mut mesh, &marker, compact, glyph, opacity, tint_weight);
         } else if marker.kind == VehicleKind::Train {
             draw_train_heading(&mut mesh, &marker, candidate.passing, camera);
         }
@@ -1136,7 +1161,7 @@ fn ship_glyph(marker: &Marker, turn: Option<WaterTurn>, view: &camera::PointProj
     let tangent = axis.try_normalize()?.lerp(Vec2::from_array(marker.tangent), blend).try_normalize()?;
     // The hull spans [-1.3, 1.6] along and +/-0.72 across. Start from
     // its nominal projected waterline, keeping room for the deck and load
-    // grades over the ribbon. Shore-specific model shrinkage is 3D only.
+    // grades over the ribbon. Check this projected footprint separately.
     let length = (waterline(marker.kind, HANDOFF) / HANDOFF) as f32 * axis.length();
     let along = (length / 2.9).clamp(4.2, marker.size);
     let beam = 5. + 0.2 * (marker.size - volume_size(0, Lod::Near));
@@ -1145,7 +1170,51 @@ fn ship_glyph(marker: &Marker, turn: Option<WaterTurn>, view: &camera::PointProj
         along: along * near + marker.size * blend, beam: beam * near + marker.size * blend })
 }
 
-fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool, glyph: Option<ShipGlyph>) {
+// Stations of the outer hull, from stern to bow. The two halves share
+// their centreline. Sample in screen space to include pitch and glyph yaw.
+const HULL: [(f32, f32); 3] = [(-1.3, 0.65), (0.55, 0.72), (1.6, 0.)];
+
+fn ship_fit(marker: &Marker, glyph: Option<&ShipGlyph>, camera: &Camera, size: [u32;2],
+    water: Option<&WaterPages>) -> f32 {
+    let Some(pages) = water else { return 0.; };
+    if pages.point_is_water(marker.lon_lat) != Some(true) { return 0.; }
+    let (axis, along, beam, offset) = glyph.map_or((marker.tangent, marker.size, marker.size, 0.),
+        |g| (g.tangent, g.along, g.beam, 0.15 * g.near));
+    let [u,v] = axis.map(f64::from);
+    let [x,y] = marker.position.map(f64::from);
+    let vertical = 1. / camera.pitch().cos();
+    let steps = camera.mpp / 32.;
+    let longitudinal = steps * u.hypot(v * vertical);
+    let transverse = steps * v.hypot(u * vertical);
+    let mut scale = 1_f32;
+    'fit: for _ in 0..4 {
+        for pair in HULL.windows(2) {
+            let (a,b) = pair[0];
+            let (c,d) = pair[1];
+            let count = (f64::from((c-a)*along*scale) * longitudinal).ceil().max(1.) as i32;
+            for i in 0..=count {
+                let t = i as f32 / count as f32;
+                let z = f64::from((a + (c-a)*t - offset)*along*scale);
+                let width = f64::from((b + (d-b)*t)*beam*scale);
+                let lanes = (width * transverse).ceil() as i32;
+                for j in -lanes..=lanes {
+                    let r = width * f64::from(j) / f64::from(lanes.max(1));
+                    let pixel = [x + z*u - r*v, y + z*v + r*u];
+                    if camera.geographic_at(pixel,size).and_then(|ll| pages.point_is_water(ll)) != Some(true) {
+                        scale *= 0.66;
+                        continue 'fit;
+                    }
+                }
+            }
+        }
+        return scale;
+    }
+    0.
+}
+
+fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool, glyph: Option<ShipGlyph>,
+    opacity: f32, tint_weight: f32) {
+    let first = mesh.vertices.len();
     let [x,y] = marker.position;
     let r = marker.size;
     let [u,v] = glyph.as_ref().map_or(marker.tangent, |g| g.tangent);
@@ -1172,7 +1241,7 @@ fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool, glyph: Option<Sh
             if let Some(g) = &glyph {
                 for i in 0..3 {
                     let c = f32::from(far[i]);
-                    far[i] = (c + (f32::from(near[i]) - c) * g.near).round() as u8;
+                    far[i] = (c + (f32::from(near[i]) - c) * g.near * tint_weight).round() as u8;
                 }
             }
             far
@@ -1181,7 +1250,8 @@ fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool, glyph: Option<Sh
         let hull = tint(color, [221,143,76]);
         let deck = tint([176,214,218,245], [255,244,215]);
         ink = tint(color, [255,239,188]);
-        mesh.shape(&[point(1.6,0.),point(0.55,0.72),point(-1.3,0.65),point(-1.3,-0.65),point(0.55,-0.72)], edge);
+        let [(a,b),(c,d),(e,_)] = HULL;
+        mesh.shape(&[point(e,0.),point(c,d),point(a,b),point(a,-b),point(c,-d)], edge);
         mesh.shape(&[point(1.35,0.),point(0.45,0.48),point(-1.05,0.43),point(-1.05,-0.43),point(0.45,-0.48)], hull);
         mesh.shape(&[point(-0.7,-0.24),point(0.05,-0.24),point(0.05,0.24),point(-0.7,0.24)], deck);
     } else {
@@ -1199,6 +1269,16 @@ fn draw_marker(mesh: &mut Mesh, marker: &Marker, compact: bool, glyph: Option<Sh
     mesh.line(point(1.4,0.),arrow(2.15,0.),1.3,ink);
     mesh.shape(&[arrow(2.55,0.),arrow(1.95,-0.34),arrow(1.95,0.34)],ink);
     if marker.aggregate_count > 1 { mesh.line(point(-1.1,1.05),point(0.65,1.05),1.8,ink); }
+    // Scale the attached arrow and load bar with the hull. Keep warnings
+    // separate, including when there is no admissible ship to pick.
+    if marker.glyph_scale < 1. {
+        for vertex in &mut mesh.vertices[first..] {
+            for (p,center) in vertex.position.iter_mut().zip(marker.position) {
+                *p = center + (*p - center) * marker.glyph_scale;
+            }
+            vertex.color[3] = (f32::from(vertex.color[3]) * opacity).round() as u8;
+        }
+    }
     if marker.warning { mesh.shape(&[point(-1.1-0.4*dx,-1.),point(-0.3+0.4*dx,-1.),point(-0.7,-1.65-0.65*dy)],WARNING_RGBA); }
 }
 
