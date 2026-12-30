@@ -88,10 +88,9 @@ pub struct FreightLot {
     pub state: FreightState,
     owner: String,
     purchase_unit_price: i64,
-    /// Retail shelf price when integer unit pricing cannot reproduce the invoice.
+    /// Signed retail ask. Original retail receipts have no tick suffix.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     retail_ticks: Option<i64>,
-    // Only automated consignments sign the precise market price in the receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     arbitrage: Option<trade_arbitrage::Consignment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -264,6 +263,9 @@ impl FreightLot {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn test_purchase_reference(&self) -> String { self.purchase_reference() }
+
     fn purchase_reference(&self) -> String {
         let reference = format!(
             "freight-lot:{}:{}:{}:{}:{}",
@@ -280,6 +282,22 @@ impl FreightLot {
 }
 
 fn freight_count_is_zero(id: &u64) -> bool { *id == 0 }
+
+// Intersect the integer ticks displaying this price with those invoicing this
+// amount. Old receipts record neither the fractional ask nor any lower cap.
+fn legacy_retail_matches(quantity: i64, displayed: i64, paid: i64) -> bool {
+    if !(1..=MAX_AMOUNT).contains(&quantity) || displayed <= 0 || !(1..=MAX_AMOUNT).contains(&paid) {
+        return false;
+    }
+    let scale = i128::from(crate::formal_macro::PRICE_SCALE);
+    let center = i128::from(displayed) * scale;
+    let low = (center - scale / 2).max(scale);
+    let high = (center + scale / 2 - 1).min(i128::from(i64::MAX));
+    let amount = i128::from(paid);
+    let divisor = 1000 * scale;
+    let q = i128::from(quantity);
+    low.max((amount - 1) * divisor / q + 1) <= high.min(amount * divisor / q)
+}
 
 impl FreightBook {
     fn next_id(&self) -> io::Result<u64> {
@@ -500,8 +518,7 @@ impl InitialWorld {
         let id = self.freight.next_id()?;
         let center = self.stock_center(&unit, &origin);
         let quote = self.retail_quote_at(&unit, &center, good, quantity_milli)?;
-        let rounded = (i128::from(quantity_milli) * i128::from(quote.unit_centimes) + 999) / 1000;
-        let retail_ticks = (rounded != i128::from(quote.amount_centimes)).then(||
+        let retail_ticks = Some(
             self.macro_economy.local[&center].goods[good].ask_ticks_at(quote.unit_centimes));
         let mut lot = FreightLot {
             id,
@@ -1216,12 +1233,18 @@ impl InitialWorld {
                         let unit = (i128::from(ticks) + i128::from(scale / 2)) / i128::from(scale);
                         // A statutory ceiling can lower the ask to an integer cap.
                         if ticks < scale || unit > i128::from(lot.purchase_unit_price)
-                            || unit < i128::from(lot.purchase_unit_price) && ticks % scale != 0
-                            || rounded == i128::from(lot.purchase_centimes) {
+                            || unit < i128::from(lot.purchase_unit_price) && ticks % scale != 0 {
                             return Err(invalid("零售货批成交价与原报价不符。"));
                         }
                         i128::from(crate::formal_household::demand::precise_expense(quantity as u64, ticks as u64))
-                    } else { rounded }
+                    } else if rounded == i128::from(lot.purchase_centimes) {
+                        rounded
+                    } else if legacy_retail_matches(quantity, lot.purchase_unit_price, lot.purchase_centimes) {
+                        // The unsuffixed ledger reference and full payment are checked below.
+                        i128::from(lot.purchase_centimes)
+                    } else {
+                        return Err(invalid("旧零售货批实付超出原报价可成交范围。"));
+                    }
                 }
             };
             if !(1..next).contains(&id)

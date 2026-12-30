@@ -1982,20 +1982,54 @@ mod tests {
         // Manual stock has no public bid. Only this shop sees its cover.
         assert_eq!(book.all, w.inbound_book().all);
 
-        // A new fractional receipt and an unmodified integer receipt coexist.
+        // New receipts sign the actual ask even for an integer shelf price.
         w.macro_economy.local.get_mut(&from).unwrap().goods.get_mut(GOOD).unwrap().set_price(price as f64);
         let integer = w.quote_stock(GOOD,1000).unwrap();
         assert_eq!(integer.amount_centimes,integer.unit_centimes);
         let personal = w.buy_freight(GOOD,1000,integer.unit_centimes).unwrap();
         let old = format!("freight-lot:{personal}:{FROM}:{GOOD}:1000:{}",integer.unit_centimes);
-        assert!(w.ledger.has_purchase(&w.player,&old));
+        let signed = format!("{old}:retail:{}", integer.unit_centimes * PRICE_SCALE);
+        assert!(w.ledger.has_purchase(&w.player,&signed));
         let saved = w.snapshot();
-        assert!(saved["freight"]["lots"][personal.to_string()].get("retail_ticks").is_none());
         let mut loaded = b.restore_native(serde_json::from_value(saved).unwrap()).unwrap();
-        assert_eq!(loaded.freight.lots[&personal].purchase_reference(),old);
+        assert_eq!(loaded.freight.lots[&personal].purchase_reference(),signed);
         assert_eq!(loaded.freight.lots[&id].retail_ticks,Some(ticks));
+        let mut legacy = loaded.snapshot();
+        loaded.freight.lots.get_mut(&personal).unwrap().retail_ticks = None;
+        assert!(loaded.validate_freight().is_err());
+        loaded.freight.lots.get_mut(&personal).unwrap().retail_ticks = Some(integer.unit_centimes * PRICE_SCALE);
         loaded.freight.lots.get_mut(&id).unwrap().retail_ticks = None;
         assert!(loaded.validate_freight().is_err());
+        drop(loaded);
+
+        // Model the original receipt layout in memory, retaining both real
+        // payments, the parties, quantities, balances and transport records.
+        for number in [personal, id] {
+            let reference = w.freight.lots[&number].purchase_reference();
+            let plain = reference.split_once(":retail:").unwrap().0;
+            legacy["freight"]["lots"][number.to_string()].as_object_mut().unwrap().remove("retail_ticks");
+            let fields = legacy["ledger"][1].as_array_mut().unwrap();
+            let rows = fields.iter_mut().find(|e| e[0] == "transactions").unwrap()[1][1].as_array_mut().unwrap();
+            let tx = format!("purchase:{reference}");
+            let row = rows.iter_mut().find(|r| r[1].as_array().unwrap().iter()
+                .any(|e| e[0] == "transaction_id" && e[1] == tx.as_str())).unwrap()[1].as_array_mut().unwrap();
+            row.iter_mut().find(|e| e[0] == "transaction_id").unwrap()[1] = format!("purchase:{plain}").into();
+            row.iter_mut().find(|e| e[0] == "reference_id").unwrap()[1] = plain.into();
+        }
+        let mut restored = b.restore_native(serde_json::from_value(legacy).unwrap()).unwrap();
+        assert_eq!(restored.freight.lots[&personal].purchase_reference(),old);
+        assert_eq!(restored.freight.lots[&id].retail_ticks,None);
+        assert_eq!(restored.freight.lots[&id].purchase_centimes,amount);
+        assert_eq!(cash(&restored, OWNER), cash(&w, OWNER));
+        restored.freight.lots.get_mut(&id).unwrap().purchase_centimes = price;
+        assert!(restored.validate_freight().is_err());
+        use super::super::legacy_retail_matches;
+        assert!(legacy_retail_matches(1000,120,121));
+        assert!(!legacy_retail_matches(1000,120,122));
+        assert!(legacy_retail_matches(2000,120,239));
+        assert!(!legacy_retail_matches(2000,120,238));
+        assert!(!legacy_retail_matches(1_000_000_000,120,120_500_000));
+        assert!(!legacy_retail_matches(2_000_000_000,120,240_000_001));
     }
 
     #[test]

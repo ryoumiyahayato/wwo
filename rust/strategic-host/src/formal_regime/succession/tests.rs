@@ -78,10 +78,15 @@ fn formal_regime_berlin_partners_estate_preserves_payer_and_stock_owner() {
     let market = &world.macro_economy().markets()["german_empire"];
     let (market_id, quote) = (market.id.clone(), world.quote_stock("coal", 200).unwrap().unit_centimes);
     world.buy_local_stock(&market_id, "coal", 1, quote, "berlin-private-coal").unwrap();
-    let freight = world.buy_freight("coal", 200, quote).unwrap();
+    let offer = world.quote_stock("coal", 200).unwrap();
+    let freight = world.buy_freight("coal", 200, offer.unit_centimes).unwrap();
     let cargo = world.freight_lots().find(|lot| lot.id == freight).unwrap();
     assert_eq!(cargo.owner(), former);
-    let freight_receipt = format!("freight-lot:{freight}:{}:coal:200:{quote}", cargo.origin);
+    assert_eq!(cargo.good, "coal");
+    assert_eq!(cargo.quantity_milli, 200);
+    assert_eq!(cargo.purchase_centimes, offer.amount_centimes);
+    let freight_receipt = cargo.test_purchase_reference();
+    assert!(world.ledger.has_purchase(&former, &freight_receipt));
     let heir = world.will_deputy().unwrap().to_owned();
     let mut world = restore_with_terminal_disease(&bootstrap, &world);
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
@@ -105,6 +110,7 @@ fn formal_regime_berlin_partners_estate_preserves_payer_and_stock_owner() {
     assert_eq!(resumed.person_holding_milli(&former, "coal"), 1);
     assert_eq!(resumed.person_holding_milli(&heir, "coal"), 0);
     assert!(resumed.ledger.has_purchase(&former, &freight_receipt));
+    assert!(!resumed.ledger.has_purchase(&heir, &freight_receipt));
     assert!(!resumed.freight_lots().any(|lot| lot.id == freight));
     assert_eq!(saved["freight"]["lots"][freight.to_string()]["owner"], former);
 
