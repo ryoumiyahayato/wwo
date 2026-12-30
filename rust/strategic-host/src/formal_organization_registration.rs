@@ -1674,7 +1674,11 @@ mod tests {
         for key in ["scenario_budget", "transactions"] {
             assert_eq!(field(map(&ledger).unwrap(), key).unwrap(), field(map(&old_snapshot["ledger"]).unwrap(), key).unwrap());
         }
-        assert!(world.named_people().eq(old.named_people()));
+        assert!(world.named_people().eq(old.named_people()), "historical={historical} deputy={:?} added={:?} missing={:?}",
+            world.will_deputy(),
+            world.named_people().filter(|id| old.population.unit_for_person(id).is_none()).collect::<Vec<_>>(),
+            old.named_people().filter(|id| world.population.unit_for_person(id).is_none()).collect::<Vec<_>>());
+        assert!(world.will_deputy().is_some_and(|id| old.population.unit_for_person(id).is_some()));
         assert!(world.runtime_people.keys().eq(old.runtime_people.keys()));
         let personal = |ledger: &Ledger| ledger.cash_accounts()
             .filter(|(_, role, _)| *role == "personal_cash")

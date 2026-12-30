@@ -733,7 +733,7 @@ impl WorldBootstrap {
             && legacy_written_access != Some(access)) {
             return Err(invalid("native slot header and saved character literacy differ"));
         }
-        if migrate_regime { world.settle_will_succession()?; }
+        if migrate_regime { world.migrate_will_succession()?; }
         world.validate_will_succession(&deaths)?;
         world.restore_migration_funds()?;
         for row in world.macro_economy.shipments().iter().chain(world.macro_economy.last_arrivals()) {
