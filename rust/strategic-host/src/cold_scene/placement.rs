@@ -434,6 +434,18 @@ impl<'a> Plan<'a> {
         self.place_plot(asset, p, axis, mpp, scale, false, false)
     }
 
+    fn dry_footprint(&self, p: Geo, a: DVec2, b: DVec2) -> io::Result<Option<[Geo; 4]>> {
+        let corners = [a + b, a - b, -a - b, b - a].map(|v| shifted(p, v));
+        let [nw, ne, se, sw] = corners;
+        // Trace shore intersections around the full footprint and diagonals.
+        for (u, v) in [(nw, ne), (ne, se), (se, sw), (sw, nw), (nw, se), (ne, sw)] {
+            if !self.water.clear(u, v, false)? {
+                return Ok(None);
+            }
+        }
+        Ok(Some(corners))
+    }
+
     fn place_plot(
         &mut self,
         asset: Asset,
@@ -459,20 +471,14 @@ impl<'a> Plan<'a> {
         }
         let a = axis * size.z;
         let b = axis.perp() * size.x;
-        let [nw, ne, se, sw] = [a + b, a - b, -a - b, b - a].map(|v| shifted(p, v));
-        // Trace shore intersections around the full footprint and diagonals.
-        for (u, v) in [(nw, ne), (ne, se), (se, sw), (sw, nw), (nw, se), (ne, sw)] {
-            if !self.water.clear(u, v, false)? {
-                return Ok(false);
-            }
-        }
+        let Some(corners) = self.dry_footprint(p, a, b)? else { return Ok(false); };
         if landmark {
             if let Some(dem) = &mut self.elevation {
                 // Like city foundations, the chart uses the sampled anchor as its
                 // local zero. Reject sites where the skirt would hang above a corner.
                 let ground = dem.sample(p)?;
                 let bottom = ground + f64::from(asset.bounds.min[1]) * scale;
-                for corner in [nw, ne, se, sw] {
+                for corner in corners {
                     if dem.sample(corner)? < bottom {
                         return Ok(false);
                     }
@@ -2060,23 +2066,7 @@ impl<'a> Plan<'a> {
                         continue;
                     }
                     if !checked_routes {
-                        // Screen the whole remaining search envelope once,
-                        // including the widest city boulevard setback.
-                        let reach = size.z + radius + 159.;
-                        let margin = (reach / EARTH).to_degrees();
-                        let up = radial(p);
-                        if axes.lines().any(|(line, _)| corridor(up, line) < reach)
-                            || self.ground.1.iter().any(|leg| leg.lon_lat.windows(2).any(|edge| {
-                                let [a, b] = [edge[0], edge[1]];
-                                // Bound arc length before projecting distant legs.
-                                let span = (b[1] - a[1]).abs() + (b[0] - a[0]).abs();
-                                if a == b || (a[1] - p[1]).abs() > span + margin {
-                                    return false;
-                                }
-                                let start = radial(a);
-                                corridor(up, (start, radial(b) - start)) < reach
-                            }))
-                        {
+                        if !self.mill_routes_clear(p, size.z + radius, axes) {
                             return Ok(false);
                         }
                         checked_routes = true;
@@ -2088,6 +2078,53 @@ impl<'a> Plan<'a> {
             }
         }
         Ok(false)
+    }
+
+    // Reconsider only a small mill that already fits at the recorded
+    // point. Never advance the spiral to fit a turn.
+    fn turn_mill(&mut self, asset: Asset, p: Geo, scales: &[f64], scale: f64,
+                 axes: &traffic::Axes) -> io::Result<bool> {
+        let old = asset.extent() * scale;
+        let south = -DVec2::Y;
+        if !self.vacant(radial(p), old.x.hypot(old.z) + 2.)
+            || self.dry_footprint(p, south * old.z, south.perp() * old.x)?.is_none()
+        {
+            return Ok(false);
+        }
+        for &larger in scales {
+            if larger <= scale { break; }
+            let size = asset.extent() * larger;
+            let radius = size.x.hypot(size.z);
+            if !self.vacant(radial(p), radius + 2.) { continue; }
+            let Some(bank) = self.shore_axis(p, radius)? else { continue; };
+            if !self.mill_routes_clear(p, radius, axes) { continue; }
+            let turn = std::f64::consts::PI / 24.;
+            for angle in [0., -turn, turn] {
+                let axis = DVec2::from_angle(angle).rotate(bank.perp());
+                let facing = if axis.y > 0. { -axis } else { axis };
+                if self.place_scaled(asset, p, facing, 125., larger)? {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn mill_routes_clear(&self, p: Geo, envelope: f64, axes: &traffic::Axes) -> bool {
+        // Include the widest city boulevard setback.
+        let reach = envelope + 159.;
+        let margin = (reach / EARTH).to_degrees();
+        let up = radial(p);
+        !axes.lines().any(|(line, _)| corridor(up, line) < reach)
+            && !self.ground.1.iter().any(|leg| leg.lon_lat.windows(2).any(|edge| {
+                let [a, b] = [edge[0], edge[1]];
+                let span = (b[1] - a[1]).abs() + (b[0] - a[0]).abs();
+                if a == b || (a[1] - p[1]).abs() > span + margin {
+                    return false;
+                }
+                let start = radial(a);
+                corridor(up, (start, radial(b) - start)) < reach
+            }))
     }
 
     // Run after the other parcels and traffic windows have been fixed.
@@ -2175,6 +2212,12 @@ impl<'a> Plan<'a> {
                 // house and low heaps. Retain the cardinal fallback on a
                 // tight bank, at the same centre and before reducing size.
                 for scale in scales {
+                    if mill && i == 0 && scale <= 29.
+                        && self.turn_mill(asset, q, &scales, scale, &routes.axes)?
+                    {
+                        placed = true;
+                        break;
+                    }
                     if (key == "site_coal_mine"
                         && self.place_scaled(asset, q, DVec2::new(0.6, -0.8), 125., scale)?)
                         || self.place_scaled(asset, q, direction, 125., scale)?
