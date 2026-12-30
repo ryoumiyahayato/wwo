@@ -111,7 +111,12 @@ impl InitialWorld {
 
     pub fn will_succession_history(&self) -> &[WillSuccession] { &self.regime.succession.history }
     pub fn political_legacy(&self) -> &PoliticalLegacy { &self.regime.succession.legacy }
-    pub fn will_deputy(&self) -> Option<&str> { self.regime.succession.deputy.as_deref() }
+    pub fn will_deputy(&self) -> Option<&str> {
+        // A last-resort resident has no faction seat, political ties or property
+        // rights. Resolve the reserve afresh, never persist an unrelated contact.
+        self.regime.succession.deputy.as_deref().or_else(|| self.named_people()
+            .find(|id| self.available_heir(id) && self.regime_office_for(id).is_none()))
+    }
     pub fn designated_heir(&self) -> Option<&str> { self.regime.succession.designated.as_deref() }
     pub fn will_heir_candidates(&self) -> Vec<String> {
         let mut people = self.will_organization_links().contacts;
@@ -178,62 +183,54 @@ impl InitialWorld {
     }
 
     pub(crate) fn prepare_will_circle(&mut self) -> io::Result<()> {
-        self.prepare_will_circle_from(DeputyPool::LivingWorld)
-    }
-
-    fn prepare_will_circle_from(&mut self, pool: DeputyPool) -> io::Result<()> {
         if self.regime.succession.origin.is_none() {
             self.regime.succession.origin = Some(self.player().clone());
         }
         self.regime.succession.circle.insert(self.player.clone());
         let links = self.will_organization_links();
-        let deputy = self.will_deputy().filter(|id| self.available_heir(id)).map(str::to_owned);
+        let deputy = self.regime.succession.deputy.as_deref().filter(|id| self.available_heir(id)).map(str::to_owned);
         if self.designated_heir().is_some_and(|id| !self.available_heir(id)) {
             self.regime.succession.designated = None;
         }
-        let deputy = match deputy {
-            Some(id) => id,
-            None => self.recruit_will_deputy(&self.player.clone(), &links.contacts, pool)?,
-        };
+        let deputy = deputy.or_else(|| self.resident_deputy(&links.contacts));
         self.remember_player_office();
         let book = &mut self.regime.succession;
         book.legacy.organizations.extend(links.organizations);
         book.legacy.contacts.extend(links.contacts);
-        book.legacy.contacts.insert(deputy.clone());
-        book.circle.insert(deputy.clone());
-        book.deputy = Some(deputy);
+        if let Some(id) = &deputy {
+            book.legacy.contacts.insert(id.clone());
+            book.circle.insert(id.clone());
+        }
+        book.deputy = deputy;
         Ok(())
     }
 
-    fn recruit_will_deputy(&mut self, principal: &str, colleagues: &BTreeSet<String>, pool: DeputyPool) -> io::Result<String> {
+    fn resident_deputy(&self, colleagues: &BTreeSet<String>) -> Option<String> {
+        let principal = self.player.as_str();
         let eligible = |id: &str| id != principal && self.available_heir(id);
         let family = self.household_of(principal).into_iter().flat_map(|(_, row)| &row.members);
         if let Some(id) = self.will_faction_members().iter().chain(colleagues).chain(family)
             .find(|id| eligible(id)) {
-            return Ok(id.clone());
+            return Some(id.clone());
         }
-        let seat = self.person_home(principal).or_else(|| self.person(principal).map(|p| p.place_id.as_str()))
-            .ok_or_else(|| invalid("派系负责人缺少正式人物来源"))?.to_owned();
+        let seat = self.person_home(principal).or_else(|| self.person(principal).map(|p| p.place_id.as_str()))?;
         // Without a personal tie, prefer a neighbour or compatriot. Never
         // use an unrelated foreign cabinet as the fallback for a private will.
-        let homeland = self.character_location_at(&seat).polity_id;
+        let homeland = self.character_location_at(seat).polity_id;
         let mut compatriot = None;
-        let mut fallback = None;
         for id in self.named_people().filter(|id| eligible(id)) {
             let Some(home) = self.person_home(id) else { continue };
-            if home == seat { return Ok(id.to_owned()); }
+            if home == seat { return Some(id.to_owned()); }
             if compatriot.is_some() { continue; }
             if homeland.is_some() && self.character_location_at(home).polity_id == homeland {
                 compatriot = Some(id.to_owned());
-            } else if fallback.is_none() && self.regime_office_for(id).is_none() {
-                fallback = Some(id.to_owned());
             }
         }
-        if let Some(person) = compatriot { return Ok(person); }
-        if matches!(pool, DeputyPool::SavedResidents) {
-            return fallback.ok_or_else(|| invalid("旧档没有可任亲信副手的在世具名居民"));
-        }
-        // Only live play can draw an adult from the principal's own population pool.
+        compatriot
+    }
+
+    fn recruit_last_successor(&mut self) -> io::Result<String> {
+        let seat = self.person_home(&self.player).unwrap_or(&self.player().place_id).to_owned();
         let year = self.clock.current_date().year;
         let birth = self.residence_unit_at(&seat).and_then(|unit| (25..=60).find_map(|age| {
             let birth = u16::try_from(year - age).ok()?;
@@ -249,7 +246,7 @@ impl InitialWorld {
             self.materialize_resident(&id, format!("亲信副手 {sequence}"), &seat, birth, None)?;
             return Ok(id);
         }
-        fallback.ok_or_else(|| invalid("没有在世居民可任亲信副手"))
+        Err(invalid("没有符合条件的在世继承人或可用本地居民"))
     }
 
     pub(crate) fn inherit_after_loss(&mut self) -> io::Result<()> {
@@ -328,7 +325,7 @@ impl InitialWorld {
     }
 
     fn settle_will_from(&mut self, pool: DeputyPool) -> io::Result<()> {
-        self.prepare_will_circle_from(pool)?;
+        self.prepare_will_circle()?;
         if !self.player_alive() {
             self.preserve_final_journey();
             let cause = match self.regime_casualty_event(&self.player) {
@@ -344,11 +341,13 @@ impl InitialWorld {
 
     fn pass_player_will(&mut self, cause: SuccessionCause, pool: DeputyPool) -> io::Result<()> {
         let next = self.designated_heir().filter(|id| self.available_heir(id))
-            .or_else(|| self.will_deputy().filter(|id| self.available_heir(id)))
-            .ok_or_else(|| invalid("没有符合条件的意志继承人"))?.to_owned();
+            .or_else(|| self.will_deputy().filter(|id| self.available_heir(id))).map(str::to_owned);
+        let next = match (next, pool) {
+            (Some(id), _) => id,
+            (None, DeputyPool::LivingWorld) => self.recruit_last_successor()?,
+            (None, DeputyPool::SavedResidents) => return Err(invalid("旧档没有符合条件的在世继承人")),
+        };
         let origin = self.player_origin_for_heir(&next)?;
-        let contacts = self.regime.succession.legacy.contacts.clone();
-        let deputy = self.recruit_will_deputy(&next, &contacts, pool)?;
         let mut character = self.character.clone();
         character.refresh_player(&next).map_err(io::Error::other)?;
         let previous = self.player.clone();
@@ -363,9 +362,8 @@ impl InitialWorld {
         book.history.push(WillSuccession { predecessor: previous, successor: next.clone(),
             minute: self.clock.snapshot().total_minutes, cause, legacy: book.legacy.clone(), departed_government });
         book.designated = None;
-        book.circle.insert(deputy.clone());
-        book.legacy.contacts.insert(deputy.clone());
-        book.deputy = Some(deputy);
+        book.circle.insert(next.clone());
+        book.deputy = None;
         book.last_office = office;
         self.character_engine.career = Default::default();
         self.character_engine.commission = None;
@@ -388,7 +386,7 @@ impl InitialWorld {
         self.player_origin = Arc::new(origin);
         self.character = character;
         self.player_day = Default::default();
-        Ok(())
+        self.prepare_will_circle()
     }
 
     fn player_origin_for_heir(&self, id: &str) -> io::Result<OpeningPerson> {
@@ -438,7 +436,9 @@ impl InitialWorld {
         if book.final_journeys.len() != terminal_records { return Err(invalid("前任旅程与死亡继承记录不符")); }
         if !book.circle.contains(&origin.id) || !book.circle.iter().all(|id| known(id))
             || !self.player_alive()
-            || book.deputy.as_ref().is_none_or(|id| !book.circle.contains(id) || !self.available_heir(id))
+            || book.deputy.as_ref().map_or_else(
+                || self.resident_deputy(&self.will_organization_links().contacts).is_some(),
+                |id| !book.circle.contains(id) || !self.available_heir(id))
             || book.designated.as_ref().is_some_and(|id| !book.circle.contains(id) || !self.available_heir(id)) {
             return Err(invalid("意志派系或在世继承人无效"));
         }

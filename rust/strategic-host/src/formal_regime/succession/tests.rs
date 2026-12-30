@@ -15,6 +15,56 @@ fn restore_with_terminal_disease(bootstrap: &WorldBootstrap, world: &InitialWorl
 }
 
 #[test]
+fn legacy_last_resident_can_save_before_and_after_handover() {
+    let bootstrap = WorldBootstrap::load().unwrap();
+    let mut w = bootstrap.base_opening("country_fra", None, true).unwrap();
+    let original = w.player.clone();
+    let local = w.will_deputy().unwrap().to_owned();
+    assert!(w.will_faction_members().contains(&local));
+    w.regime.succession.deputy = None;
+    assert!(w.validate_will_succession(&[]).is_err());
+    w.prepare_will_circle().unwrap();
+    let die = |w: &mut InitialWorld, id: &str| {
+        let character = formal_character::political_death(&w.player, &w.identities, w.character.day,
+            &w.character, id, "regression: named casualty").unwrap();
+        w.settle_person_death(id, w.clock.snapshot().total_minutes).unwrap();
+        w.character = character;
+    };
+    let others = w.named_people().filter(|&id| id != original && id != local).map(str::to_owned).collect::<Vec<_>>();
+    for id in others { die(&mut w, &id); }
+    let mut pair = w.snapshot();
+    pair.as_object_mut().unwrap().remove("organization_members");
+    for (lost, survivor) in [(&local, &original), (&original, &local)] {
+        let mut w = bootstrap.restore_native(serde_json::from_value(pair.clone()).unwrap()).unwrap();
+        die(&mut w, lost);
+        let mut old = w.snapshot();
+        old.as_object_mut().unwrap().remove("regime");
+        let before = w.ledger.cash_accounts().filter(|(_,role,_)| *role == "personal_cash").count();
+        let mut migrated = bootstrap.restore_native(serde_json::from_value(old).unwrap()).unwrap();
+        assert_eq!(migrated.ledger.cash_accounts().filter(|(_,role,_)| *role == "personal_cash").count(), before);
+        assert_eq!(&migrated.player, survivor);
+        assert_eq!(migrated.will_succession_history().len(), usize::from(lost == &original));
+        assert!(migrated.named_people().eq([survivor.as_str()]));
+        assert!(migrated.will_deputy().is_none());
+        let saved = migrated.snapshot();
+        let restored = bootstrap.restore_native(serde_json::from_value(saved.clone()).unwrap()).unwrap();
+        assert!(saved == restored.snapshot());
+        for invalid in [lost.as_str(), survivor.as_str(), "person:missing_deputy"] {
+            let mut bad = saved.clone();
+            bad["regime"]["succession"]["deputy"] = invalid.into();
+            assert!(bootstrap.restore_native(serde_json::from_value(bad).unwrap()).is_err());
+        }
+        migrated.prepare_will_circle().unwrap();
+        assert!(migrated.named_people().eq([survivor.as_str()]));
+        die(&mut migrated, survivor);
+        migrated.settle_will_succession().unwrap();
+        assert!(migrated.player.starts_with("person:will_deputy_"));
+        assert_eq!(migrated.named_people().count(), 1);
+        assert!(migrated.will_deputy().is_none());
+    }
+}
+
+#[test]
 fn formal_regime_heirs_continue_three_continents_and_migrate_native_slots() {
     let bootstrap = WorldBootstrap::load().unwrap();
     for (index, polity) in ["german_empire", "empire_of_japan", "united_states_1900"].into_iter().enumerate() {
