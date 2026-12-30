@@ -5287,12 +5287,24 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
     let density=smoothstep(.21,.97,.57*block.x+.43*block.y);
     let groups=ground_field(world.zxy*(EARTH/510.));
     let pool_mask=smoothstep(-.16,.34,groups);
-    let pools=(.025+.074*density)*pool_mask;
+    var pools=(.025+.074*density)*pool_mask;
     // Keep the fine glint sample off while housing carries the highlights.
     let unresolved=select(1.,smoothstep(48.,94.,mpp),view.scene_flags.x!=0u);
     let knot=smoothstep(.20,.61,groups+.09*density);
     let cluster=pool_mask*(.23+.42*knot)*(.30+.70*density);
+    let district_tail=mpp>94. && mpp<245. && view.settings.y<.5 && view.map_style.y>.5
+        && view.viewport.w==1. && view.road_layer.y==0u;
+    let grouped=smoothstep(46.,136.,mpp);
     var fleck=cluster;
+    if district_tail {
+        // At 94 m the model windows have faded out. As the remaining
+        // glints merge, their replacement shares the pool's footprint.
+        // Reduce the common floor while retaining the bright knots.
+        let merged=(grouped-smoothstep(46.,136.,94.))/(1.-smoothstep(46.,136.,94.));
+        let overlap=merged*(.38+.62*density)*(1.-.78*knot);
+        fleck*=1.-.46*overlap;
+        pools*=1.-.38*overlap;
+    }
     if unresolved==0. {
         fleck=0.;
     } else if mpp<136. {
@@ -5309,11 +5321,9 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
             let local=smoothstep(.41*broad,.70*broad,block.x);
             point*=1.-.90*resolved*(1.-local);
         }
-        fleck=unresolved*mix(point,fleck,smoothstep(46.,136.,mpp));
+        fleck=unresolved*mix(point,fleck,grouped);
     }
     let housing=view.scene_flags.x!=0u;
-    let district_tail=mpp>94. && mpp<210. && view.settings.y<.5 && view.map_style.y>.5
-        && view.viewport.w==1. && view.road_layer.y==0u;
     if housing || district_tail {
         // Street faces become subpixel before the mesh lights fade. Carry
         // their strongest clusters across the handoff on dense lots only.
@@ -5322,7 +5332,7 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
         // Keep the clustered windows subdued into the district fade.
         // Without resident housing, ease in to the same weight by 120.
         let handoff=select(smoothstep(94.,120.,mpp),unresolved,housing);
-        let peak=handoff*(1.-smoothstep(94.,210.,mpp));
+        let peak=handoff*(1.-smoothstep(138.,245.,mpp));
         fleck=fleck*(1.-.36*dense*peak)+dense*carry;
     }
     let windows=(.25+.31*density)*fleck;
