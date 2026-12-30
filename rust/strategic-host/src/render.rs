@@ -920,6 +920,7 @@ struct GroundKey {
     water: u64,
     paused_phase: Option<f32>,
     political: bool,
+    geographic: bool,
     dry: Option<DryProjection>,
 }
 
@@ -1034,12 +1035,24 @@ impl NearGround {
             let sy=sx*prev.origin[2]/key.origin[2];
             let tx=prev.origin[0]-key.origin[0]*sx;
             let ty=prev.origin[1]-key.origin[1]*sy;
-            let small=tx.abs()<key.viewport[0]*0.06 && ty.abs()<key.viewport[1]*0.06
+            // Only paused geographic pans can reuse a larger strip. The motion
+            // shader redraws exposed and mixed pixels against the live QWG mask.
+            // Keep the old diagonal budget: 1 - (1 - .06)^2 of the viewport.
+            let mut aligned=*prev;
+            aligned.origin[..2].copy_from_slice(&key.origin[..2]);
+            let within=if key.geographic && key.paused_phase.is_some() && aligned==key {
+                let dx=(tx.abs()/key.viewport[0]).min(1.);
+                let dy=(ty.abs()/key.viewport[1]).min(1.);
+                dx+dy-dx*dy < 0.1164
+            } else {
+                tx.abs()<key.viewport[0]*0.06 && ty.abs()<key.viewport[1]*0.06
+            };
+            let small=within
                 && (sx-1.).abs()<0.08 && (sy-1.).abs()<0.08
                 && prev.axes==key.axes && prev.theme==key.theme && prev.level==key.level
                 && prev.month==key.month
                 && prev.road_layer==key.road_layer && prev.paused_phase==key.paused_phase
-                && prev.political==key.political;
+                && prev.political==key.political && prev.geographic==key.geographic;
             // A colour sampled before a page or QWG handoff cannot be
             // validated from its alpha. Reuse only the same settled inputs.
             let streaming=prev.pages!=key.pages || prev.water!=key.water || !settled || target.transient;
@@ -4440,7 +4453,7 @@ impl Renderer {
                     month:view.axes[1][3],theme:view.settings[3],level:view.map_style[2],
                     lod:view.natural_lod,close:view.close_sample,road_layer:view.road_layer[0],
                     pages:self.terrain.as_ref().unwrap().ground_revision(),water:water.revision(),
-                    paused_phase:Some(view.axes[0][3]),political:true,dry:None,
+                    paused_phase:Some(view.axes[0][3]),political:true,geographic:false,dry:None,
                 };
                 self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
                     [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving);
@@ -4502,6 +4515,7 @@ impl Renderer {
                     theme:view.settings[3],level:view.map_style[2],lod:view.natural_lod,close:view.close_sample,
                     road_layer:view.road_layer[0],pages:dry_pages.unwrap_or_else(||terrain.ground_revision()),water:water.revision(),
                     paused_phase:(view.projection_axes[1][3]>0.).then_some(view.axes[0][3]),political:false,
+                    geographic:view.settings[1]==0.,
                     dry:cache_dry.then(|| {
                         let (axes,origin)=camera.projection(size);
                         DryProjection{axes,origin,mpp:camera.mpp,pitch:camera.pitch(),economic:economic_base_only}
