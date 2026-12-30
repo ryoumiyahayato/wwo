@@ -131,6 +131,21 @@ pub(in crate::formal_bootstrap) struct RationSources {
     bins:BTreeMap<Cell,Vec<String>>,
     exporters:BTreeMap<String,Vec<(i64,String)>>,
     incoming:BTreeMap<String,f64>,
+    forward:BTreeMap<String,(f64,f64)>,
+}
+
+// One station-wide ceiling across substitutes, not an additional order.
+#[derive(Default)]
+struct Buffer { days:i64, kcal:f64, tonnes:f64, ratio:f64 }
+
+impl Buffer {
+    fn limit(&self,good:&str, demand:f64, covered:f64, kcal_per_kg:f64)->i64 {
+        if self.days<2 || !matches!(good,"wheat"|"rice"|"rye"|"maize"|"flour"|"pulses")
+            || kcal_per_kg<=0. {return 0;}
+        // Shared energy is in thousands of kcal (tonnes times kcal/kg).
+        let tonnes=self.tonnes.min(self.kcal/kcal_per_kg).min(demand*self.days as f64*self.ratio-covered);
+        (tonnes.max(0.)*1000.).floor() as i64
+    }
 }
 
 struct Lot {
@@ -171,6 +186,16 @@ fn varied_departures<T>(rows: impl Iterator<Item=(usize,T)>) -> Vec<(usize,T)> {
 
 #[test]
 fn ration_departures_use_distinct_stations_before_shared_shelves() {
+    let mut buffer=Buffer {days:8,kcal:3400.,tonnes:1.,ratio:1.};
+    assert_eq!(buffer.limit("wheat",0.003,0.,3400.),24);
+    assert_eq!(buffer.limit("wheat",0.003,0.003,3400.),21);
+    assert_eq!(buffer.limit("bread",0.003,0.,2570.),0);
+    buffer.ratio=0.5;
+    assert_eq!(buffer.limit("wheat",0.003,0.,3400.),12);
+    buffer.kcal=17.;
+    assert_eq!(buffer.limit("wheat",0.003,0.,3400.),5);
+    buffer.tonnes=0.002;
+    assert_eq!(buffer.limit("wheat",0.003,0.,3400.),2);
     let shelves=[(2,"wheat"),(2,"rice"),(2,"other warehouse"),(3,"maize"),(4,"rye"),(5,"flour")];
     assert_eq!(varied_departures(shelves.into_iter()),[shelves[0],shelves[3],shelves[4],shelves[5]]);
     assert_eq!(varied_departures(shelves[..4].iter().copied()),[shelves[0],shelves[3],shelves[1],shelves[2]]);
@@ -230,10 +255,76 @@ impl InitialWorld {
         let mut incoming=BTreeMap::<String,f64>::new();
         // Private cargo can cover the daily shortage but is not a public
         // winter reserve. This book excludes the separate relief consignments.
-        for ((center,good),units) in self.inbound_book().soon {
+        let inbound=self.inbound_book();
+        let forward=self.ration_forward(inbound.all);
+        for ((center,good),units) in inbound.soon {
             if self.macro_economy.is_staple(&good) {*incoming.entry(center).or_default()+=units;}
         }
-        self.org_registry.allocation.ration_sources=Some(RationSources {day,bins,incoming,exporters});
+        self.org_registry.allocation.ration_sources=Some(RationSources {day,bins,incoming,exporters,forward});
+    }
+
+    // All expected private deliveries use space. Edible cargo also covers need.
+    fn ration_forward(&self, rows:BTreeMap<(String,String),f64>)->BTreeMap<String,(f64,f64)> {
+        let mut out=BTreeMap::<String,(f64,f64)>::new();
+        for ((center,good),units) in rows {
+            let Some(node)=self.macro_economy.local.get(&center) else {continue};
+            let Ok(mass)=self.macro_economy.freight_mass(&good) else {continue};
+            let tonnes=mass.tonnes(units);
+            let (food,space)=out.entry(center).or_default();
+            *food+=tonnes*node.public_kcal_per_kg(&good);
+            *space+=tonnes;
+        }
+        out
+    }
+
+    fn ration_buffer(&self,center:&str,target:Satisfaction,pending:&BTreeMap<(&str,&str),f64>,fresh:bool)->Buffer {
+        let economy=&self.macro_economy;
+        let Some(node)=economy.local.get(center) else {return Buffer::default()};
+        if self.clock.current_day()<REVIEW_DAYS {return Buffer::default();}
+        let days=node.public_shortfall_days(REVIEW_DAYS).min(8);
+        if days<2 || node.residents_served<=0. {return Buffer::default();}
+        let Some(store)=economy.warehouse(center).filter(|s|s.unpaid_centimes==0) else {return Buffer::default()};
+        let mut space=store.capacity_slots-economy.occupied_slots(center).unwrap_or(store.capacity_slots);
+        if space<=0. {return Buffer::default();}
+        let (mut demand,mut eaten,mut unmet,mut output,mut cover)=(0_f64,0_f64,0_f64,0_f64,0_f64);
+        for (good,row) in &node.goods {
+            let kcal=node.public_kcal_per_kg(good);
+            if kcal<=0. {continue;}
+            let Ok(mass)=economy.freight_mass(good) else {return Buffer::default()};
+            let weight=mass.tonnes(1.);
+            let booked=pending.get(&(center,good.as_str())).copied().unwrap_or_default();
+            let free=node.public_ration_supply(good,row.demanded).free;
+            space-=weight*booked;
+            cover+=(row.inventory+node.seasonal.private(good)+free+booked)*weight*kcal;
+            demand+=row.demanded*weight*kcal;
+            eaten+=row.consumed*weight*kcal;
+            unmet+=row.unmet*weight*kcal;
+            output+=node.public_flows(good).1.max(0.)*weight*kcal;
+        }
+        let gap=(demand-eaten.max(output)).min(unmet);
+        if gap<=0. || space<=0. {return Buffer::default();}
+        let (food,cargo)=if fresh {
+            self.ration_forward(self.inbound_book().all).get(center).copied().unwrap_or_default()
+        } else {
+            let Some(index)=self.org_registry.allocation.ration_sources.as_ref()
+                .filter(|i|i.day==self.clock.current_day()) else {return Buffer::default()};
+            index.forward.get(center).copied().unwrap_or_default()
+        };
+        // A tonne occupies at most one indoor slot. Retain the smaller
+        // bound even where dispersed storage would permit a larger booking.
+        let ratio=f64::from(target.percent())/100.;
+        Buffer {days,kcal:gap*days as f64*ratio-cover-food,tonnes:space-cargo,ratio}
+    }
+
+    pub(in crate::formal_bootstrap) fn ration_buffer_limit(&self, owner:&str, center:&str, good:&str, fresh:bool)->i64 {
+        let node=&self.macro_economy.local[center];
+        if self.clock.current_day()<REVIEW_DAYS || node.public_shortfall_days(REVIEW_DAYS)<2 {return 0;}
+        let target=self.org_registry.allocation.target(owner,KEY);
+        let pending=self.pending_rations();
+        let demand=node.goods[good].demanded;
+        let covered=node.public_ration_supply(good,demand).free+pending.get(&(center,good)).copied().unwrap_or_default();
+        self.ration_buffer(center,target,&pending,fresh)
+            .limit(good,demand,covered,node.public_kcal_per_kg(good))
     }
 
     // One menu per warehouse. Never purchase the same day's emergency
@@ -242,6 +333,7 @@ impl InitialWorld {
         pending_by_good:&BTreeMap<(&str,&str),f64>)->Option<Lot> {
         let node=self.macro_economy.local.get(center)?;
         if node.residents_served<=0. {return None;}
+        let buffer=self.ration_buffer(center,target,pending_by_good,false);
         let mut menu=vec![];
         let (mut daily,mut held,mut missing,mut shelf)=(0.,0.,0.,0.);
         for (good,row) in &node.goods {
@@ -262,9 +354,11 @@ impl InitialWorld {
             let seasonal=if reserve>0. {
                 target.limit(kg(reserve+winter))-kg(winter+pending)
             } else {0};
-            let room=kg(supply.ceiling-pending).min(MAX_AMOUNT-kg(stored+pending));
-            if room>0 && day_need.max(seasonal)>0 {
-                menu.push((good,row,day_need,seasonal,room));
+            let physical=MAX_AMOUNT-kg(stored+pending);
+            let room=kg(supply.ceiling-pending).min(physical);
+            let extended=buffer.limit(good,row.demanded,supply.free+pending,node.public_kcal_per_kg(good)).min(physical);
+            if extended>0 || room>0 && day_need.max(seasonal)>0 {
+                menu.push((good,row,day_need,seasonal,room,extended));
             }
         }
         let common=(target.limit((daily*1000.).floor() as i64)-((held+incoming)*1000.).ceil() as i64).max(0);
@@ -273,14 +367,16 @@ impl InitialWorld {
         let mut best=None;
         let mut rank=(false,0);
         let mut alternatives=Vec::new();
-        for (good,row,need,reserve,room) in menu {
+        for (good,row,need,reserve,room,extended) in menu {
             let ordinary=need.min(common).max(0);
-            let upper=ordinary.max(reserve).min(room);
-            if upper<=0 {continue;}
+            let upper=ordinary.max(reserve).min(room).max(0);
+            if upper==0 && extended<=0 {continue;}
             let local=(((row.inventory-row.demanded).max(0.)*1000.).floor() as i64).min(upper);
             let kg=if local>0 {local} else {
                 let ordinary=ordinary.min((shortage*1000.).floor() as i64);
-                ordinary.max(reserve).min(room)
+                // The extended horizon includes today. Only the winning
+                // remote option can draw on the common deficit.
+                ordinary.max(reserve).min(room).max(extended)
             };
             if kg<=0 {continue;}
             if local==0 {alternatives.push((good.clone(),kg));}

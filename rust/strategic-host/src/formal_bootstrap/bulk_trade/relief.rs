@@ -167,7 +167,8 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn quote_relief_freight(&mut self, owner: &str, source: &str,
         destination: &str, good: &str, milli: i64, cap: i64) -> io::Result<ReliefQuote> {
         let policy = self.trade_policy();
-        self.preview_relief_freight(owner, source, destination, good, milli, cap, &policy, &mut BunkerRoutes::default())
+        self.price_relief(owner, source, destination, good, milli, cap, &policy, &mut BunkerRoutes::default(),true)
+            .map(|(q,_)|q)
     }
 
     #[cfg(test)]
@@ -194,11 +195,11 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn preview_relief_freight(&mut self, owner: &str, source: &str,
         destination: &str, good: &str, milli: i64, cap: i64, policy: &TradePolicy,
         routes: &mut BunkerRoutes) -> io::Result<ReliefQuote> {
-        self.price_relief(owner, source, destination, good, milli, cap, policy, routes).map(|(q, _)| q)
+        self.price_relief(owner, source, destination, good, milli, cap, policy, routes,false).map(|(q, _)| q)
     }
 
     fn price_relief(&mut self, owner: &str, source: &str, destination: &str, good: &str,
-        milli: i64, cap: i64, policy: &TradePolicy, routes: &mut BunkerRoutes) -> io::Result<(ReliefQuote, Plan)> {
+        milli: i64, cap: i64, policy: &TradePolicy, routes: &mut BunkerRoutes, fresh:bool) -> io::Result<(ReliefQuote, Plan)> {
         if source == destination || !self.macro_economy.is_staple(good) || !self.relief_authority(owner)
             || !(1..=MAX_AMOUNT).contains(&cap) || !(1..=MAX_AMOUNT).contains(&milli) {
             return Err(invalid("救济采购权限、品种、数量或限额无效"));
@@ -220,9 +221,11 @@ impl InitialWorld {
         let stored = local.relief_food.get(good).copied().unwrap_or_default();
         let demand = local.goods[good].demanded;
         let target = local.public_ration_supply(good, demand).ceiling;
-        if target < quantity { return Err(invalid("救济仓已有存粮或本批超过当地需求")); }
         let pending = self.relief_pending_units(destination, good);
-        if pending + quantity > target { return Err(invalid("在途或中断救济货批已占用本地需求")); }
+        if pending + quantity > target && self.ration_buffer_limit(owner,destination,good,fresh)<milli {
+            if target < quantity { return Err(invalid("救济仓已有存粮或本批超过当地需求")); }
+            return Err(invalid("在途或中断救济货批已占用本地需求"));
+        }
         if stored + pending + quantity > MAX_AMOUNT as f64 / 1000. { return Err(invalid("救济仓容量不足")); }
         let allowed = policy.modes_for_good(&origin, &receiver, Some(&places), good)
             .ok_or_else(|| invalid("贸易限制禁止救济采购"))?;
@@ -266,7 +269,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn dispatch_relief_freight(&mut self, q: ReliefQuote) -> io::Result<String> {
         let policy = self.trade_policy();
         let (fresh, plan) = self.price_relief(&q.owner, &q.centers[0], &q.centers[1], &q.good, q.milli, q.cap,
-            &policy, &mut BunkerRoutes::default())?;
+            &policy, &mut BunkerRoutes::default(),true)?;
         if q != fresh { return Err(invalid("救济报价已过期或条件发生变化")); }
         let cargo = Cargo { origin: &q.units[0], receiver: &q.units[1], commodity: &q.good,
             units: q.milli as f64 / 1000., centers: Some(q.places), stock_markets: Some(q.centers) };

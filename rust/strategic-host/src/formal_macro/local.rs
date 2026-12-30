@@ -3143,6 +3143,12 @@ mod migration_cash_tests {
         assert_eq!(ice(320,12.).days,0);
         assert_eq!(horizon(0, |_| false,45).days,0);
         let (mut local, _) = household_fixture();
+        assert_eq!(local.public_shortfall_days(28),0);
+        local.core_meal_coverage=Some((29_f64/30.).powi(28));
+        assert_eq!(local.public_shortfall_days(28),6);
+        local.core_meal_coverage=Some(1.);
+        assert_eq!(local.public_shortfall_days(28),0);
+        local.core_meal_coverage=None;
         local.seasonal.windows.insert("wheat".into(), (crop(243,45.),1.));
         local.seasonal.granary.insert("wheat".into(),8.);
         local.relief_food.insert("wheat".into(),10.);

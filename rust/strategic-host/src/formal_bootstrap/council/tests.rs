@@ -853,7 +853,12 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                             && crate::formal_livelihood::MEAL_GOODS.contains(&s.commodity.as_str())
                             && economy.receiving_market(s) == center).count();
                         println!("{place} {center} station {:?} staple milli [gross,net,imports,sold,pending,close] {supply:?} other domestic shelves {} sample {sample:?} inbound open shipments {incoming} current funded buyers {funded}", station(&center), other.len());
-                        if day % 28 == 0 { w.report_ration_site(&center,place,person); }
+                        if day % 28 == 0 {
+                            w.report_ration_site(&center,place,person);
+                            let room=economy.warehouse(&center).map(|s|
+                                (s.capacity_slots-economy.occupied_slots(&center).unwrap_or(s.capacity_slots),s.unpaid_centimes));
+                            println!("ration deficit equivalent days lower bound {} warehouse (free slots, arrears) {room:?}",node.public_shortfall_days(28));
+                        }
                         if day % 28 == 0 && streak >= 7 && funded > 0 && incoming == 0 {
                             crate::formal_bootstrap::bulk_trade::observe_meal_quotes(&w, &center);
                         }

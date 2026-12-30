@@ -94,6 +94,16 @@ pub(crate) struct PublicRationSupply {
 }
 
 impl LocalMarket {
+    // Each of the last n observations contributes at most 1/30 of a
+    // missing day. Discount the largest possible pre-window residue.
+    pub(crate) fn public_shortfall_days(&self, n:i64) -> i64 {
+        let Some(coverage)=self.core_meal_coverage else {return 0};
+        let deficit=1.-coverage-(29_f64/30.).powi(n as i32);
+        (30.*deficit).floor().max(0.) as i64
+    }
+
+    pub(crate) fn public_kcal_per_kg(&self,good:&str)->f64 { energy(good) }
+
     pub(crate) fn public_ration_supply(&self, good:&str, daily:f64) -> PublicRationSupply {
         let stock=self.relief_food.get(good).copied().unwrap_or_default().max(0.);
         let awarded=self.public_meals.as_deref().map_or(0.,|book|book.held(good)).min(stock);
