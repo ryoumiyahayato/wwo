@@ -94,6 +94,10 @@ struct Remittance {
 pub(super) struct BackgroundWages {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     named: BTreeMap<i64,BTreeMap<String,industry::Record>>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    portion_opening:industry::Remainders,
+    #[serde(skip)]
+    portions:industry::Remainders,
     accruals: BTreeMap<i64, Vec<Accrual>>,
     remittances: Vec<Remittance>,
     #[serde(default, with = "snapshot_wire::payments", skip_serializing_if = "BTreeMap::is_empty")]
@@ -221,7 +225,8 @@ impl BackgroundWages {
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.named.is_empty() && self.accruals.is_empty() && self.remittances.is_empty() && self.private_payments.is_empty()
+        self.portions.is_empty() && self.portion_opening.is_empty() && self.named.is_empty()
+            && self.accruals.is_empty() && self.remittances.is_empty() && self.private_payments.is_empty()
             && self.fractional.is_empty() && self.opening.is_empty()
     }
 
@@ -249,7 +254,7 @@ impl BackgroundWages {
         }
         if hours > 0. || payable.iter().any(|x| *x > 0) {
             if !self.named.is_empty() {
-                self.bind_shift(minute,&source,self.accruals.get(&minute).map_or(0,Vec::len),hours,amounts)?;
+                self.bind_shift(minute,&source,self.accruals.get(&minute).map_or(0,Vec::len),hours,amounts,payable)?;
             }
             let rows = self.accruals.entry(minute).or_default();
             let index = rows.len();

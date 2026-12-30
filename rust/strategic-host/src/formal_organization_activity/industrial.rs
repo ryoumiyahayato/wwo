@@ -200,6 +200,8 @@ impl InitialWorld {
             .and_then(|b| b.center.as_ref()).and_then(|c| self.macro_economy.local.get(c))
             .and_then(|m| m.factory_worker_pay(&self.player, site, yesterday));
         match pay {
+            Some(p) if p.private_paid + p.ordinary_due == 0 => format!(
+                "昨日本人同厂实做 {} 小时，未分得整分。本班按实做另结。", p.hours),
             Some(p) => format!("昨日本人同厂 {} 小时，已付 {}。本班按实做另结。", p.hours,
                 self.organization_currency(operator).amount(p.private_paid + p.ordinary_paid)),
             None => "昨日无本人同厂工资记录，本班按实做结算。".into(),
@@ -212,12 +214,22 @@ impl InitialWorld {
             let day = b.end / MINUTES_PER_DAY;
             let money = self.organization_currency(&b.operator);
             let employer = self.organization(&b.operator).map_or(b.operator.as_str(), |o| o.name.as_str());
-            match b.center.as_ref().and_then(|c| self.macro_economy.local.get(c))
+            let label = format!("第 {day} 日 · {name} · {employer}");
+            let Some(center) = &b.center else { return format!("{label} · 未上工，未计薪"); };
+            match self.macro_economy.local.get(center)
                 .and_then(|m| m.factory_worker_pay(&self.player, &b.site, b.end)) {
-                Some(pay) => format!("第 {day} 日结算 · {name} · {employer} · 实做 {} 小时 · 已付 {} · 待付 {}",
-                    pay.hours, money.amount(pay.private_paid + pay.ordinary_paid),
-                    money.amount(pay.ordinary_due - pay.ordinary_paid)),
-                None => format!("第 {day} 日结算 · {name} · 未获实做凭证"),
+                Some(pay) => {
+                    let paid = pay.private_paid + pay.ordinary_paid;
+                    let unpaid = pay.ordinary_due - pay.ordinary_paid;
+                    let status = if unpaid > 0 {
+                        format!("已付 {} · 欠薪 {}", money.amount(paid), money.amount(unpaid))
+                    } else if paid > 0 {
+                        format!("已结清 {}", money.amount(paid))
+                    } else { "本班未分得整分".into() };
+                    let carry = if pay.fractional { " · 本班结算时有分摊余量" } else { "" };
+                    format!("{label} · 实做 {} 小时 · {status}{carry}", pay.hours)
+                }
+                None => format!("{label} · 出勤已登记，工资凭证待核"),
             }
         }).collect()
     }
@@ -434,7 +446,11 @@ mod tests {
             w = bootstrap.restore_native(saved)?;
             assert_eq!(w.player_organization_role(org), Some(OrganizationRole::Employee));
             assert!(!w.org_can_operate(org, &person));
+            let wages = w.factory_pay_history();
+            assert!(wages.first().is_some_and(|line| line.contains("实做") && line.contains(
+                if pay.ordinary_due > pay.ordinary_paid { "欠薪" } else { "已结清" })));
             w.resign_factory(org)?;
+            assert_eq!(w.factory_pay_history(), wages);
             assert_eq!(w.player_organization_role(org), None);
             assert_eq!(w.macro_economy.factory_worker_pay(&person, site, end), Some(pay));
             return Ok(());

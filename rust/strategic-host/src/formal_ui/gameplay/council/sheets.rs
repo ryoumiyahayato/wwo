@@ -112,6 +112,7 @@ impl Sheet {
         let history = w.factory_pay_history();
         if !history.is_empty() {
             self.section("本人出勤与工资");
+            self.note("列出近七日和更早未清的欠薪。分摊余量留待同一市场、同一雇主的同类工资再分，不计入欠薪。");
             for line in history { self.text(line); }
         }
         if w.my_factory_booking().is_some() { return; }

@@ -29,6 +29,7 @@ pub(crate) struct IndustryWorker {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct FactoryWorkerPay {
+    pub fractional:bool,
     pub hours:u32,
     pub private_paid:i64,
     pub ordinary_due:i64,
@@ -39,6 +40,8 @@ pub(crate) struct FactoryWorkerPay {
 #[derive(Clone,Debug,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Record {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    split:Option<Box<Distribution>>,
     shift:IndustryAttendance,
     slot:Option<usize>,
     // Exclude cents carried from a different day's fractional production.
@@ -46,6 +49,100 @@ pub(super) struct Record {
     owner_funded:bool,
     private:i64,
     last:Vec<Option<i64>>,
+}
+
+// All wages in this market settle in the ledger's formal base currency.
+// Each operator/person pair holds three allocation weights, never cash or
+// a second debt. Unfunded crossings may exceed a cent until a later shift.
+pub(super) type Remainders=BTreeMap<String,BTreeMap<String,[u64;3]>>;
+const UNIT:u64=100_000_000;
+const NET:usize=0;
+const OWNER:usize=1;
+const PREMIUM:usize=2;
+
+#[derive(Clone,Debug,Default,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Distribution {
+    ordinary:Option<Division>,
+    private:Option<Division>,
+}
+
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Division {
+    basis:f64,
+    prior:Vec<u64>,
+    paid:Vec<i64>,
+    left:Vec<u64>,
+}
+
+impl Division {
+    fn new(shift:&IndustryAttendance,book:&Remainders,source:usize,basis:f64,cap:i64)->Self {
+        let prior=shift.workers.iter().map(|w|book.get(&shift.operator)
+            .and_then(|m|m.get(&w.person)).map_or(0,|v|v[source])).collect();
+        Self::divide(shift,source,basis,cap,prior)
+    }
+
+    fn divide(s:&IndustryAttendance,source:usize,basis:f64,cap:i64,prior:Vec<u64>)->Self {
+        let mut paid=Vec::with_capacity(prior.len());
+        let mut left=prior.clone();
+        let mut room=cap;
+        let mut waiting=Vec::new();
+        for (i,w) in s.workers.iter().enumerate() {
+            let (part,total)=match source {
+                NET=>(w.base_weight,s.base_weight),
+                OWNER=>(w.current_weight,s.current_weight),
+                _=>(w.current_weight-w.base_weight,s.current_weight-s.base_weight),
+            };
+            if part<=0. || total<=0. || basis<=0. {paid.push(0);continue;}
+            let share=basis*(part/total).min(1.);
+            let whole=(share.floor() as i64).min(room);
+            paid.push(whole);
+            room-=whole;
+            left[i]+=((share-whole as f64)*UNIT as f64).round() as u64;
+            if left[i]>=UNIT {waiting.push(i);}
+        }
+        // First assign whole current shares. Water-fill any remaining
+        // cents by largest accumulated remainder, with stable person ties.
+        if room>0 && !waiting.is_empty() {
+            let mut hi=waiting.iter().map(|&i|left[i]/UNIT).max().unwrap();
+            let mut lo=0;
+            while lo<hi {
+                let mid=(lo+hi)/2;
+                let need=waiting.iter().map(|&i|u128::from((left[i]/UNIT).saturating_sub(mid))).sum::<u128>();
+                if need>room as u128 {lo=mid+1;} else {hi=mid;}
+            }
+            for &i in &waiting {
+                let n=(left[i]/UNIT).saturating_sub(lo);
+                paid[i]+=n as i64;
+                left[i]-=n*UNIT;
+                room-=n as i64;
+            }
+            waiting.sort_unstable_by(|&i,&j|left[j].cmp(&left[i])
+                .then_with(||s.workers[i].person.cmp(&s.workers[j].person)));
+            for i in waiting {
+                if room==0 || left[i]<UNIT {break;}
+                paid[i]+=1;
+                left[i]-=UNIT;
+                room-=1;
+            }
+        }
+        Self {basis,prior,paid,left}
+    }
+
+    fn commit(&self,s:&IndustryAttendance,book:&mut Remainders,source:usize) {
+        for (w,&n) in s.workers.iter().zip(&self.left) {
+            if n>0 {
+                book.entry(s.operator.clone()).or_default().entry(w.person.clone()).or_default()[source]=n;
+            } else if let Some(people)=book.get_mut(&s.operator) {
+                if let Some(v)=people.get_mut(&w.person) {
+                    v[source]=0;
+                    if *v==[0;3] {people.remove(&w.person);}
+                }
+                if people.is_empty() {book.remove(&s.operator);}
+            }
+        }
+    }
 }
 
 fn account(person:&str)->String {
@@ -92,10 +189,10 @@ impl IndustryAttendance {
         (paid as f64*(part/total)).floor() as i64
     }
 
-    fn split_private(&self,paid:i64,owner:bool)->WorkerSplit {
+    fn split_private(&self,paid:i64,owner:bool,division:Option<&Division>)->WorkerSplit {
         let mut split=WorkerSplit::default();
-        for w in &self.workers {
-            let n=self.private_share(w,paid,owner);
+        for (i,w) in self.workers.iter().enumerate() {
+            let n=division.map_or_else(||self.private_share(w,paid,owner),|d|d.paid[i]);
             if n>0 {
                 split.deducted[0]+=n;
                 split.recipients.insert(account(&w.person),n);
@@ -106,7 +203,8 @@ impl IndustryAttendance {
 }
 
 impl Record {
-    fn due(&self,w:&IndustryWorker)->i64 {
+    fn due(&self,i:usize,w:&IndustryWorker)->i64 {
+        if let Some(d)=self.split.as_ref().and_then(|s|s.ordinary.as_ref()) {return d.paid[i];}
         (self.net as f64*(w.base_weight/self.shift.base_weight)).floor() as i64
     }
 
@@ -115,8 +213,8 @@ impl Record {
     // cent to two workers, even when a payment retires just one cent.
     fn portions(&self,principal:i64,mut cleared:i64)->impl Iterator<Item=i64>+'_ {
         let mut left=principal;
-        self.shift.workers.iter().map(move |w| {
-            let due=self.due(w);
+        self.shift.workers.iter().enumerate().map(move |(i,w)| {
+            let due=self.due(i,w);
             let paid=if left>0 {(i128::from(cleared)*i128::from(due)/i128::from(left)) as i64} else {0};
             cleared-=paid;
             left-=due;
@@ -186,7 +284,7 @@ impl BackgroundWages {
             return Err(invalid("repeated factory worker or site"));
         }
         plants.insert(shift.site.clone(),Record {last:vec![None;shift.workers.len()],shift,
-            slot:None,net:0,owner_funded:false,private:0});
+            slot:None,net:0,owner_funded:false,private:0,split:Some(Box::default())});
         Ok(())
     }
 
@@ -221,7 +319,7 @@ impl BackgroundWages {
 
     pub(super) fn private_cohort(&self,p:&PrivatePayment,people:&mut BTreeMap<String,i128>)->i64 {
         let Some(r)=self.named.get(&p.minute).and_then(|m|m.get(&p.site)) else {return p.paid};
-        let split=r.shift.split_private(p.paid,r.owner_funded);
+        let split=r.shift.split_private(p.paid,r.owner_funded,r.split.as_ref().and_then(|s|s.private.as_ref()));
         for (account,n) in split.recipients {*people.entry(account).or_default()+=i128::from(n);}
         p.paid-split.deducted[0]
     }
@@ -237,9 +335,11 @@ impl BackgroundWages {
         let r=self.named.get(&minute)?.get(site)?;
         let i=r.shift.workers.iter().position(|w|w.person==person)?;
         let w=&r.shift.workers[i];
-        let private_paid=r.shift.private_share(w,r.private,r.owner_funded);
+        let private_paid=r.split.as_ref().and_then(|s|s.private.as_ref())
+            .map_or_else(||r.shift.private_share(w,r.private,r.owner_funded),|d|d.paid[i]);
+        let fractional=r.split.as_ref().is_some_and(|s|s.private.iter().chain(&s.ordinary).any(|d|d.left[i]!=0));
         let mut result=FactoryWorkerPay {hours:((w.end_minute-w.start_minute)/60) as u32,
-            private_paid,ordinary_due:r.due(w),ordinary_paid:0,
+            fractional,private_paid,ordinary_due:r.due(i,w),ordinary_paid:0,
             last_paid_minute:r.last[i].or((private_paid>0).then_some(minute))};
         if let Some(row)=r.slot.and_then(|slot|self.claim(minute,slot)) {
             let principal=row.payable.iter().sum::<i64>();
@@ -249,17 +349,28 @@ impl BackgroundWages {
     }
 
     pub(in super::super) fn private_split(&self,minute:i64,site:&str,gross:i64,owner:bool)->WorkerSplit {
-        self.named.get(&minute).and_then(|s|s.get(site))
-            .map_or_else(WorkerSplit::default,|r|r.shift.split_private(gross,owner))
+        let Some(r)=self.named.get(&minute).and_then(|s|s.get(site)) else {return WorkerSplit::default()};
+        let source=if owner {OWNER}else{PREMIUM};
+        let planned=(r.split.is_some() && r.private==0).then(||
+            Division::new(&r.shift,&self.portions,source,gross as f64,gross));
+        let division=planned.as_ref().or_else(||r.split.as_ref()?.private.as_ref());
+        r.shift.split_private(gross,owner,division)
     }
 
-    pub(super) fn bind_shift(&mut self,minute:i64,source:&Source,slot:usize,hours:f64,amounts:[f64;5])->io::Result<()> {
+    pub(super) fn bind_shift(&mut self,minute:i64,source:&Source,slot:usize,hours:f64,amounts:[f64;5],payable:Shares)->io::Result<()> {
         if source.kind!=WorkKind::Factory || hours<=0. {return Ok(());}
         let Some(r)=self.named.get_mut(&minute).and_then(|s|s.get_mut(&source.operation)) else {return Ok(())};
         if r.slot.is_some() || (hours-r.shift.plant_hours).abs()>1e-8 {return Err(invalid("factory hours differ from attendance"));}
         r.slot=Some(slot);
         r.net=amounts.into_iter().map(|q|q.floor() as i64).sum();
         if r.net>MAX_AMOUNT || r.owner_funded && r.net!=0 {return Err(invalid("invalid factory accrual"));}
+        if let Some(split)=&mut r.split {
+            if !r.owner_funded {
+                let d=Division::new(&r.shift,&self.portions,NET,amounts.iter().sum(),payable.iter().sum());
+                d.commit(&r.shift,&mut self.portions,NET);
+                split.ordinary=Some(d);
+            }
+        }
         Ok(())
     }
 
@@ -292,6 +403,12 @@ impl BackgroundWages {
     pub(super) fn record_private(&mut self,minute:i64,site:&str,paid:i64)->io::Result<()> {
         if let Some(r)=self.named.get_mut(&minute).and_then(|s|s.get_mut(site)) {
             if r.private!=0 {return Err(invalid("repeated private factory payment"));}
+            if let Some(split)=&mut r.split {
+                let source=if r.owner_funded {OWNER}else{PREMIUM};
+                let d=Division::new(&r.shift,&self.portions,source,paid as f64,paid);
+                d.commit(&r.shift,&mut self.portions,source);
+                split.private=Some(d);
+            }
             r.private=paid;
         }
         Ok(())
@@ -331,6 +448,18 @@ impl BackgroundWages {
     }
 
     pub(super) fn compact_named(&mut self,cutoff:i64) {
+        if self.named.is_empty() {return;}
+        // Retire each shift's allocation exactly once. Older unpaid rows
+        // may remain live for years without advancing the remainder again.
+        for (_,sites) in self.named.range(self.opening.through.map_or(0,|n|n+1)..=cutoff) {
+            for r in sites.values() {
+                if let Some(s)=&r.split {
+                    if let Some(d)=&s.ordinary {d.commit(&r.shift,&mut self.portion_opening,NET);}
+                    if let Some(d)=&s.private {d.commit(&r.shift,&mut self.portion_opening,
+                        if r.owner_funded {OWNER}else{PREMIUM});}
+                }
+            }
+        }
         self.named.retain(|minute,plants| {
             if *minute<=cutoff {
                 plants.retain(|_,r|self.accruals.get(minute).is_some_and(|rows|
@@ -340,9 +469,16 @@ impl BackgroundWages {
         });
     }
 
-    pub(super) fn restore_named(&self,ledger:&Ledger,center:&str,now:i64,cutoff:i64)->io::Result<()> {
-        if self.named.is_empty() {return Ok(());}
+    pub(super) fn restore_named(&mut self,ledger:&Ledger,center:&str,now:i64,cutoff:i64)->io::Result<()> {
         let bad=||invalid("factory attendance does not reconcile with production and receipts");
+        if !self.portion_opening.is_empty() && self.opening.through.is_none() {return Err(bad());}
+        for (operator,people) in &self.portion_opening {
+            if operator.is_empty() || people.is_empty() || people.iter().any(|(who,v)|
+                !who.starts_with("person:") || v==&[0;3] || v.iter().any(|&n|n>u64::MAX/4)
+                || !ledger.default_account(who).is_some_and(|a|a.account_id==account(who))) {return Err(bad());}
+        }
+        self.portions.clone_from(&self.portion_opening);
+        if self.named.is_empty() {return Ok(());}
         let mut running=BTreeMap::new();
         let mut latest=BTreeMap::new();
         for (&minute,plants) in &self.named {
@@ -360,11 +496,29 @@ impl BackgroundWages {
                     || gross<i128::from(r.net) || gross>i128::from(r.net)+GROUPS as i128
                     || r.shift.workers.len()!=r.last.len()
                     || r.shift.workers.iter().any(|w|!seen.insert(&w.person))
-                    || r.shift.workers.iter().map(|w|i128::from(r.due(w))).sum::<i128>()>i128::from(r.net)
+                    || r.split.is_none() && r.shift.workers.iter().enumerate()
+                        .map(|(i,w)|i128::from(r.due(i,w))).sum::<i128>()>i128::from(r.net)
                 {return Err(bad());}
                 if minute>cutoff && self.private_payments.get(&format!("private-wage:{site}:{minute}"))
                     .map_or(0,|p|p.paid)!=r.private {return Err(bad());}
-                running.insert((minute,slot),row.carried_paid.iter().sum::<i64>());
+                let carried=row.carried_paid.iter().sum::<i64>();
+                if let Some(s)=&r.split {
+                    if s.ordinary.is_some()==r.owner_funded || s.private.is_some()!=(r.private>0) {return Err(bad());}
+                    let private=if r.owner_funded {OWNER}else{PREMIUM};
+                    for (kind,d,cap) in [(NET,s.ordinary.as_ref(),gross as i64),(private,s.private.as_ref(),r.private)] {
+                        let Some(d)=d else {continue};
+                        if d.prior.len()!=r.shift.workers.len() || d.prior.iter().any(|&n|n>u64::MAX/4)
+                            || !d.basis.is_finite() || (kind==NET && !(r.net as f64..=(r.net+GROUPS as i64) as f64).contains(&d.basis))
+                            || (kind!=NET && d.basis!=cap as f64) {return Err(bad());}
+                        if self.opening.through.is_some_and(|cut|minute<=cut) {
+                            if *d!=Division::divide(&r.shift,kind,d.basis,cap,d.prior.clone()) {return Err(bad());}
+                        } else {
+                            if *d!=Division::new(&r.shift,&self.portions,kind,d.basis,cap) {return Err(bad());}
+                            d.commit(&r.shift,&mut self.portions,kind);
+                        }
+                    }
+                }
+                running.insert((minute,slot),carried);
                 latest.insert((minute,slot),vec![None;r.last.len()]);
             }
         }
@@ -446,6 +600,85 @@ mod tests {
                 base_weight:100.,current_weight:150.}]}
     }
     fn source(site:&str)->Source {Source {kind:WorkKind::Factory,operation:site.into()}}
+
+    #[test]
+    fn factory_remainders_follow_operator_across_sites_after_compaction() {
+        let mut ledger=Ledger::initialize_people([(PERSON,0),("person:buyer",10)]).unwrap();
+        ledger.open_firm("firm:mill","account:mill",0).unwrap();
+        ledger.buy_from_market("person:buyer",MARKET,"sale",10,0).unwrap();
+        ledger.redeem_producer_receipts(MARKET,CENTER,6,DAY).unwrap();
+        let mut book=BackgroundWages::default();
+        let add=|book:&mut BackgroundWages,ledger:&Ledger,day:i64,site:&str,operator:&str| {
+            let mut s=crew();
+            s.operator=operator.into();
+            s.site=site.into();
+            s.minute=day*DAY;
+            s.workers[0].start_minute=s.minute-480;
+            s.workers[0].end_minute=s.minute;
+            book.register(ledger,s).unwrap();
+            book.accrue(day*DAY,source(site),24.,[2.,0.,0.,0.,0.]).unwrap();
+        };
+        let operator="organization:mill";
+        add(&mut book,&ledger,1,"mill",operator);
+        let first=book.worker_pay(PERSON,"mill",DAY).unwrap();
+        assert!(first.fractional);
+        assert_eq!(first.ordinary_due,0);
+        // An old row is still unpaid and still present beyond the cutoff.
+        book.compact(40*DAY).unwrap();
+        book.compact(41*DAY).unwrap();
+        let saved=serde_json::to_value(&book).unwrap();
+        let mut restored:BackgroundWages=serde_json::from_value(saved.clone()).unwrap();
+        restored.restore(&ledger,CENTER,41*DAY).unwrap();
+        assert_eq!(serde_json::to_value(&restored).unwrap(),saved);
+        add(&mut restored,&ledger,42,"mill","organization:other");
+        assert_eq!(restored.worker_pay(PERSON,"mill",42*DAY).unwrap().ordinary_due,0);
+        add(&mut restored,&ledger,43,"annex",operator);
+        let p=restored.worker_pay(PERSON,"annex",43*DAY).unwrap();
+        assert_eq!((p.ordinary_due,p.ordinary_paid,p.fractional),(1,0,false));
+        let paid=ledger.settle_producer_workers(CENTER,MARKET,44*DAY,6,[6,0,0,0,0],&[],
+            |n|restored.preview_split(n),|_|unreachable!()).unwrap();
+        restored.accept_posted(&ledger,CENTER,44*DAY,Window::Producer,paid).unwrap();
+        assert_eq!(ledger.default_account(PERSON).unwrap().cash,1);
+        assert_eq!(ledger.household_wallets(CENTER,44*DAY).unwrap()[0].cash,5);
+        restored.restore(&ledger,CENTER,44*DAY).unwrap();
+        assert_eq!(restored.worker_pay(PERSON,"annex",43*DAY).unwrap().ordinary_paid,1);
+        let mut damaged=restored.clone();
+        damaged.portion_opening.get_mut(operator).unwrap().get_mut(PERSON).unwrap()[NET]+=1;
+        assert!(damaged.restore(&ledger,CENTER,44*DAY).is_err());
+        assert_eq!(ledger.cash_conservation(),(10,10));
+        let mut old:BackgroundWages=serde_json::from_value(saved).unwrap();
+        old.named.get_mut(&DAY).unwrap().get_mut("mill").unwrap().split=None;
+        old.portion_opening.clear();
+        old.restore(&ledger,CENTER,41*DAY).unwrap();
+        add(&mut old,&ledger,42,"annex",operator);
+        assert_eq!(old.worker_pay(PERSON,"annex",42*DAY).unwrap().ordinary_due,0);
+    }
+
+    #[test]
+    fn factory_remainders_wait_for_room_and_never_cross_wage_sources() {
+        let mut s=crew();
+        let mut second=s.workers[0].clone();
+        second.person="person:another".into();
+        s.workers.push(second);
+        let mut book=Remainders::new();
+        let d=Division::new(&s,&book,PREMIUM,1.,1);
+        assert_eq!(d.paid,[0,0]);
+        d.commit(&s,&mut book,PREMIUM);
+        for kind in [NET,OWNER] {
+            assert_eq!(Division::new(&s,&book,kind,1.,1).paid,[0,0]);
+        }
+        // Both workers cross. A single actual cent funds only one of them.
+        let d=Division::new(&s,&book,PREMIUM,1.,1);
+        assert_eq!(d.paid,[0,1]);
+        assert_eq!(d.left,[UNIT,0]);
+        d.commit(&s,&mut book,PREMIUM);
+        let next=Division::new(&s,&book,PREMIUM,1.,1);
+        assert_eq!(next.paid,[1,0]);
+        assert_eq!(next.left,[UNIT/2,UNIT/2]);
+        let blocked=Division::new(&s,&book,NET,0.8,0);
+        assert_eq!(blocked.paid,[0,0]);
+        assert_eq!(blocked.left,[UNIT/5,UNIT/5]);
+    }
 
     #[test]
     fn factory_owner_and_premium_split_only_paid_weight_once() {
