@@ -88,6 +88,7 @@ impl Motion {
 
     pub(crate) fn sample_traffic(&mut self, now: Instant, minute: f64, paused: bool,
         normal: bool, borrowed: bool, same_load: impl FnOnce() -> bool) {
+        let mut prior = *self;
         let previous = self.target;
         self.sample(now, minute, paused);
         if !normal || paused || !self.visible {
@@ -96,8 +97,21 @@ impl Motion {
         } else if previous != Some(minute) {
             let held = self.held_since.take();
             let deadline = self.step_deadline.take();
-            if previous.is_none_or(|last| minute - last != 15.) { return; }
+            let Some(last) = previous.filter(|last| minute - *last == 15.) else { return; };
             self.step_deadline = Some(now + std::time::Duration::from_secs_f64(Self::interval()));
+            if deadline.is_some_and(|at| now < at) && prior.started.is_some() {
+                // The next publication arrived before the old curve ended.
+                // Sample it at this draw, then absorb at most one 30 Hz
+                // frame of unfinished motion over the new step.
+                if same_load() {
+                    let prior_minute = prior.minute;
+                    prior.sample(now, last, false);
+                    let limit = 15. * (1. / 30.) / Self::interval();
+                    self.from = prior.minute.max(prior_minute).max(last - limit).min(last);
+                    self.minute = self.from;
+                }
+                return;
+            }
             // The last paint can miss the endpoint by a fraction of a frame.
             // Count only actual overrun of a presented step, and only after
             // the next publication confirms the same visible load. Otherwise
