@@ -2,7 +2,7 @@
 use super::{Control, Desk, Drawer, InitialWorld, List};
 use std::io;
 use wwo_map_lab::{display_names as names, formal_bootstrap::freight::{
-    FreightSaleQuote, FreightState, logistics::{DenyReason, ShipmentRequest, StandingRouteStatus},
+    FreightSaleQuote, FreightState, logistics::{DenyReason, ShipmentPreview, ShipmentRequest, StandingRouteStatus},
 }};
 
 #[derive(Clone, Copy)]
@@ -24,6 +24,7 @@ pub(super) struct State {
     removing: Option<u64>,
     quote: Option<(u64, FreightSaleQuote)>,
     schedule: Option<(i64, i64)>,
+    preview: Option<ShipmentPreview>,
 }
 
 fn reason(r: DenyReason) -> &'static str {
@@ -206,19 +207,31 @@ pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld) {
         list.route_summary.push("登记后每日尝试发运一批，次日起办。".into());
         let mut quantities = Vec::new();
         for delta in [-10,-1,1,10] {
-            if req.quantity_milli+delta*1000>0 {
+            if req.quantity_milli.saturating_add(delta*1000)>0 {
                 quantities.push((format!("每批数量 {delta:+}"), Control::Commerce(Quantity(delta*1000))));
             }
         }
         list.route_controls(quantities);
         let mut margins = Vec::new();
         for delta in [-100,-1,1,100] {
-            if req.minimum_margin_centimes + delta >= 0 {
+            if req.minimum_margin_centimes.saturating_add(delta) >= 0 {
                 margins.push((format!("净利下限 {}", w.organization_currency(&req.organization).signed(delta)), Control::Commerce(Margin(delta))));
             }
         }
         list.route_controls(margins);
         list.button("询价", Control::Commerce(Preview));
+        if let Some(q) = state.preview.as_ref().filter(|q| &q.request == req
+            && w.org_can_manage_standing_route(&req.organization, &w.character().id)) {
+            let money = w.organization_currency(&req.organization);
+            list.text(format!("进货 {} · 运费 {}",money.amount(q.purchase_centimes),money.amount(q.fare_centimes)));
+            if q.premium_centimes > 0 {
+                list.text(format!("海险 {} · 已计入签单款",money.amount(q.premium_centimes)));
+            } else { list.note("本批无海险费"); }
+            list.text(format!("签单支付 {} · 进口税冻结 {}",money.amount(q.payment_centimes),money.amount(q.duty_centimes)));
+            list.text(format!("每批需占用 {} · 登记时不扣款",money.amount(q.required_centimes)));
+            list.text(format!("电报货值 {} · 毛利 {}",money.amount(q.telegraph_value_centimes),money.amount(q.gross_margin_centimes)));
+            list.text(format!("预计损耗 {} · 预计净利 {}",money.amount(q.expected_loss_centimes),money.amount(q.expected_margin_centimes)));
+        }
         list.button("确认登记", Control::Commerce(Register));
         return;
     }
@@ -285,8 +298,16 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
         let costs = |list: &mut List| {
             if lot.purchase_centimes > 0 && w.market_unit_at(&lot.origin).is_some() {
                 let money = w.currency_at(&lot.origin);
-                list.text(format!("整批采购 {} · 累计运费 {}",
+                list.text(format!("整批采购 {} · 净运费 {}",
                     money.amount(lot.purchase_centimes), money.amount(lot.freight_centimes)));
+                if let Ok(c) = w.freight_charges(lot.id) {
+                    if c.refunded_centimes > 0 {
+                        list.text(format!("运费已退 {} · 已从净运费中扣除",money.ledger_amount(c.refunded_centimes)));
+                    }
+                    if c.premium_centimes > 0 { list.text(format!("海险实付 {}",money.amount(c.premium_centimes))); }
+                    if c.held_duty_centimes > 0 { list.text(format!("进口税冻结 {}",money.amount(c.held_duty_centimes))); }
+                    if c.paid_duty_centimes > 0 { list.text(format!("进口税实付 {}",money.amount(c.paid_duty_centimes))); }
+                }
                 list.note("以上费用按始发地币种折算。");
             }
         };
@@ -299,7 +320,7 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
             Interrupted { place } => ("运输中断", place.as_str()),
             Delivered { destination } => ("已抵达", destination.as_str()),
             Purchased => ("待发运 · 始发地", lot.origin.as_str()),
-            Sold { destination, revenue_centimes, .. } => {
+            Sold { destination, revenue_centimes, net_centimes, .. } => {
                 if state.focused_lot == Some(lot.id) {
                     any = true;
                     // Sold lots retain the original purchase quantity, not the unsold balance.
@@ -307,7 +328,7 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
                     list.text(format!("成交地 {} · 可售余量 {}",w.place_name(destination),quantity(0,unit)));
                     list.text(format!("累计货款入账 {}",w.currency_at(destination).amount(*revenue_centimes)));
                     costs(list);
-                    list.note("货款按成交额列示，未扣采购及运输成本。");
+                    list.text(format!("结算净利 {}",w.currency_at(destination).signed(*net_centimes)));
                     list.link("市场采购 · 查看报价后选采购货批",super::super::Command::Market("local_market",0));
                 }
                 continue;
@@ -321,6 +342,7 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
         let batch = format!("第 {} 批 · {product} · {}",lot.id,w.place_name(place));
         list.heading(format!("第 {} 批 · {product} · {status} {}", lot.id, w.place_name(place)));
         list.text(format!("{} · {owner}", quantity(lot.quantity_milli,unit)));
+        costs(list);
         if matches!(lot.state, Delivered { .. } | Interrupted { .. }) {
             if let Some((sent,loss,arrival)) = lot.last_dispatch_quantities() {
                 list.text(format!("本段发运 {} · 登记损耗 {}",quantity(sent,unit),quantity(loss,unit)));
@@ -335,7 +357,6 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
                 continue;
             }
             if let Some((id, q)) = state.quote.filter(|q| q.0==lot.id) {
-                costs(list);
                 list.text(format!("报价可售 {} · 成交后预计余量 {}",quantity(q.quantity_milli,unit),quantity(q.remaining_milli,unit)));
                 list.text(format!("收购价 {} / {unit} · 报价收入 {}", w.currency_at(place).amount(q.unit_centimes), w.currency_at(place).amount(q.amount_centimes)));
                 list.button(format!("确认出售 · {batch}"), Control::Commerce(Sell(id,q)));
@@ -358,6 +379,7 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
     let state = &mut desk.commerce;
     desk.message.clear();
     state.schedule = None;
+    state.preview = None;
     match order {
         Home => *state = State::default(),
         New => {
@@ -411,8 +433,10 @@ pub(crate) fn apply(order: Order, desk: &mut Desk, w: &mut InitialWorld) -> io::
             desk.message = match w.preview_shipment_schedule(&actor, req) {
                 Ok((q, times)) => {
                     state.schedule = times;
-                    format!("进货 {} · 运费 {} · 税 {} · 预计净利 {}",
-                        money.amount(q.purchase_centimes), money.amount(q.fare_centimes), money.amount(q.duty_centimes), money.amount(q.expected_margin_centimes))
+                    let message = format!("每批占用 {} · 预计净利 {}",
+                        money.amount(q.required_centimes), money.amount(q.expected_margin_centimes));
+                    state.preview = Some(q);
+                    message
                 }
                 Err(r) => reason(r).into(),
             };

@@ -180,7 +180,7 @@ pub struct ShipmentRequest {
     pub destination: String,
     pub good: String,
     pub quantity_milli: i64,
-    /// Minimum absolute expected net return after tariff, fare and expected loss.
+    /// Minimum absolute expected return after tariff, fare, premium and expected loss.
     pub minimum_margin_centimes: i64,
 }
 
@@ -196,6 +196,11 @@ pub struct ShipmentPreview {
     pub quantity_milli: i64,
     pub purchase_centimes: i64,
     pub fare_centimes: i64,
+    pub premium_centimes: i64,
+    /// Goods, freight and marine cover debited at signing.
+    pub payment_centimes: i64,
+    /// Payment plus the import duty hold, excluding projected losses.
+    pub required_centimes: i64,
     pub duty_centimes: i64,
     pub telegraph_value_centimes: i64,
     pub gross_margin_centimes: i64,
@@ -205,6 +210,27 @@ pub struct ShipmentPreview {
     pub departure_minute: i64,
     pub arrival_minute: i64,
     pub quote_minute: i64,
+}
+
+pub struct FreightCharges {
+    pub premium_centimes: i64,
+    pub held_duty_centimes: i64,
+    pub paid_duty_centimes: i64,
+    /// Already deducted from FreightLot::freight_centimes.
+    pub refunded_centimes: i128,
+}
+
+impl InitialWorld {
+    pub fn freight_charges(&self, id: u64) -> io::Result<FreightCharges> {
+        let lot = self.owned_lot(id)?;
+        let payer = self.ledger.default_account(lot.owner()).ok_or_else(|| invalid("货主账户不存在。"))?;
+        Ok(FreightCharges {
+            premium_centimes: lot.marine_premium(&self.ledger),
+            held_duty_centimes: self.ledger.held_import_duty(&format!("freight-lot:{id}"), payer.account_id)?,
+            paid_duty_centimes: lot.merchant_tax(&self.ledger)?,
+            refunded_centimes: lot.dispatches.iter().map(|leg| i128::from(leg.refund_centimes)).sum(),
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]

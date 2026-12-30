@@ -1190,13 +1190,14 @@ impl InitialWorld {
         plan=self.quote_liner(plan,good,quantity,&source,&from_stock,ask.amount_centimes)?;
         let fare = plan.fare_centimes();
         let premium = self.named_cover_premium(&plan, good, ask.amount_centimes);
-        let landed = ask.amount_centimes.checked_add(fare).and_then(|n| n.checked_add(duty)?.checked_add(premium))
+        let payment = ask.amount_centimes.checked_add(fare).and_then(|n| n.checked_add(premium))
             .ok_or(DenyReason::NoCash)?;
+        let landed = payment.checked_add(duty).ok_or(DenyReason::NoCash)?;
         if fare <= 0 { return Err(DenyReason::Blocked); }
         if landed > cash { return Err(DenyReason::NoCash); }
         let risk = expected_loss(good, bid, &plan).ok_or(DenyReason::InvalidRoute)?.max(1);
-        let gross_margin = bid - landed;
-        let profit = gross_margin - risk;
+        let gross_margin = bid.checked_sub(landed).ok_or(DenyReason::LowMargin)?;
+        let profit = gross_margin.checked_sub(risk).ok_or(DenyReason::LowMargin)?;
         if profit <= 0 || profit < request.minimum_margin_centimes { return Err(DenyReason::LowMargin); }
         // No estimate or budget advance from regional clearing can back this
         // order. The receiving market must already be able to fund its bid.
@@ -1220,7 +1221,8 @@ impl InitialWorld {
             next_lot: self.freight.next_id().map_err(|_| DenyReason::InvalidRoute)?,
             origin: owner.place.clone(), destination: to.to_owned(), quantity_milli: quantity,
             purchase_centimes: ask.amount_centimes, fare_centimes: fare, duty_centimes: duty,
-            telegraph_value_centimes: bid, gross_margin_centimes: gross_margin + premium, expected_loss_centimes: risk + premium,
+            premium_centimes: premium, payment_centimes: payment, required_centimes: landed,
+            telegraph_value_centimes: bid, gross_margin_centimes: gross_margin, expected_loss_centimes: risk,
             expected_margin_centimes: profit, departure_minute: plan.departure_minute(),
             arrival_minute: plan.arrival_minute(), quote_minute: sale.observed_minute,
         };
@@ -2111,8 +2113,10 @@ mod tests {
         assert!(w.shipment_merchants(&actor, &quote.origin).unwrap().contains(&quote.request.organization));
         assert_eq!(w.shipment_merchants("not-the-player", &quote.origin), Err(DenyReason::Unauthorized));
         assert!(!quote.legs.is_empty());
-        assert_eq!(quote.gross_margin_centimes,quote.telegraph_value_centimes
-            -quote.purchase_centimes-quote.fare_centimes-quote.duty_centimes);
+        assert!(quote.premium_centimes > 0);
+        assert_eq!(quote.payment_centimes,quote.purchase_centimes+quote.fare_centimes+quote.premium_centimes);
+        assert_eq!(quote.required_centimes,quote.payment_centimes+quote.duty_centimes);
+        assert_eq!(quote.gross_margin_centimes,quote.telegraph_value_centimes-quote.required_centimes);
         assert!(quote.expected_loss_centimes>0);
         assert_eq!(quote.expected_margin_centimes,quote.gross_margin_centimes-quote.expected_loss_centimes);
         assert!(quote.legs.windows(2).all(|pair| pair[0].2 == pair[1].1));
@@ -2120,14 +2124,23 @@ mod tests {
         let mut expired = quote.clone();
         expired.fare_centimes += 1;
         assert!(w.submit_shipment(&actor, &expired).is_err());
+        let mut uninsured = quote.clone();
+        uninsured.premium_centimes = 0;
+        assert!(w.submit_shipment(&actor, &uninsured).is_err());
         assert_eq!(w.submit_shipment("not-the-player", &quote).unwrap(), Err(DenyReason::Unauthorized));
         assert_eq!(before, w.snapshot());
         let balance = cash(&w, OWNER);
+        let available = w.ledger.default_account(OWNER).unwrap().available;
         let id = w.submit_shipment(&actor, &quote).unwrap().unwrap();
         let lot = &w.freight.lots[&id];
         assert!(matches!(&lot.state, FreightState::InTransit { destination, .. } if destination == TO));
         assert_eq!(lot.quantity_milli, quote.quantity_milli);
-        assert_eq!(cash(&w, OWNER), balance - quote.purchase_centimes - quote.fare_centimes);
+        let charges = w.freight_charges(id).unwrap();
+        assert_eq!(charges.premium_centimes, quote.premium_centimes);
+        assert_eq!(charges.held_duty_centimes, quote.duty_centimes);
+        assert_eq!((charges.paid_duty_centimes,charges.refunded_centimes),(0,0));
+        assert_eq!(cash(&w, OWNER), balance - quote.payment_centimes);
+        assert_eq!(w.ledger.default_account(OWNER).unwrap().available, available - quote.required_centimes);
         assert!(w.standing_routes().next().is_none());
         let booked = w.snapshot();
         assert!(!matches!(w.submit_shipment(&actor, &quote), Ok(Ok(_))));
@@ -2163,6 +2176,10 @@ mod tests {
 
         let party = w.market_firm(&w.market_org_id(SHOP).unwrap()).unwrap();
         let balance = w.ledger.default_account(OWNER).unwrap().available;
+        let protected = balance - preview.required_centimes + 1;
+        w.ledger.reserve("test:one-short", &party.account, protected).unwrap();
+        assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::NoCash));
+        w.ledger.release("test:one-short", protected).unwrap();
         w.ledger.reserve("test:standing-budget", &party.account, balance).unwrap();
         assert_eq!(w.preview_shipment(&actor, &request), Err(DenyReason::NoCash));
         w.ledger.release("test:standing-budget", balance).unwrap();
@@ -2353,6 +2370,9 @@ mod tests {
         let preview = w.preview_shipment(&actor, &request).unwrap();
         let (_, quoted, _) = w.manual_shipment_quote(&actor, &request).unwrap();
         assert!(quoted.premium > 0);
+        assert_eq!(preview.premium_centimes, quoted.premium);
+        assert_eq!(preview.required_centimes, quoted.landed().unwrap());
+        assert_eq!(preview.expected_loss_centimes,expected_loss(GOOD,quoted.terms.bid,&quoted.plan).unwrap().max(1));
         let opening_lots = w.freight.lots.len();
         let id = w.add_standing_route(&actor, request.clone()).unwrap();
         assert!(w.add_standing_route(&actor, request).is_err());
@@ -2375,6 +2395,7 @@ mod tests {
         assert_eq!(w.macro_economy.local[&start].goods[GOOD].inventory, stock - 1.);
         assert_eq!(lot.marine_premium(&w.ledger), quoted.premium);
         let after = before - preview.purchase_centimes - preview.fare_centimes - quoted.premium;
+        assert_eq!(after, before - preview.payment_centimes);
         assert_eq!(cash(&w, OWNER), after);
         w.validate_freight().unwrap();
         let mut invalid_actor = w.snapshot();
@@ -3320,6 +3341,10 @@ mod tests {
         w.settle_freight().unwrap();
         assert!(matches!(w.freight.lots[&id].state, FreightState::Interrupted { .. }));
         assert_eq!(cash(&w, OWNER), owner_before + fare);
+        let costs = w.freight_charges(id).unwrap();
+        assert_eq!(costs.refunded_centimes, i128::from(fare));
+        assert_eq!(costs.premium_centimes, premium);
+        assert_eq!((costs.held_duty_centimes,costs.paid_duty_centimes),(0,0));
         assert_eq!(w.ledger.market_cash(&market), before + held);
         assert_eq!(w.ledger.held_import_duty(&reference, &owner.party.account).unwrap(), 0);
         assert!(w.ledger.payment(&format!("arrival-duty:{reference}:0")).is_none());

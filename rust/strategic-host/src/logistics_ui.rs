@@ -309,7 +309,9 @@ impl State {
                     match w.submit_shipment(&actor,&preview) {
                         Ok(Ok(id))=>{
                             self.reset();
-                            self.note=format!("已发运 · 货批 #{id}");
+                            let money=w.currency_at(&preview.origin);
+                            self.note=format!("货批 #{id} 已付 {} · 进口税冻结 {}",money.amount(preview.payment_centimes),
+                                money.amount(preview.duty_centimes));
                             self.detail_key=None;
                             return true;
                         }
@@ -485,6 +487,13 @@ impl State {
                 label(text,129.,"点选终点查验商号调度权",palette.muted);
             }
             if let Some(&id)=self.held.first().filter(|_|self.destination.is_none()) {
+                if let Ok(c)=w.freight_charges(id) {
+                    let money=w.currency_at(from);
+                    let mut charges=Vec::new();
+                    if c.refunded_centimes>0 {charges.push(format!("运费已退 {}",money.ledger_amount(c.refunded_centimes)));}
+                    if c.premium_centimes>0 {charges.push(format!("海险已付 {}",money.amount(c.premium_centimes)));}
+                    if !charges.is_empty() {report(text,305.,&charges.join(" · "),palette.ivory);}
+                }
                 let caption=format!("滞留货批 #{id}");
                 if self.held.len()>1 {
                     d.row(mesh,text,hits,row(0.,241.,span),&format!("{caption} · 共 {} 批  >",self.held.len()),Some(Action::Logistics(NextLot)),false);
@@ -508,14 +517,16 @@ impl State {
                 let money=w.currency_at(from);
                 let elapsed=q.arrival_minute-q.departure_minute;
                 if let Some((start,end))=self.schedule {schedule(text,start,end);}
-                let row=|t:&mut Mesh,y,value:String,ink| skin.tab_label(t,&value,[x,top+y,span,20.],ink);
-                row(text,230.,format!("含等候 {}时{}分 · 货本 {}",elapsed/60,elapsed%60,money.amount(q.purchase_centimes)),palette.ivory);
-                row(text,250.,format!("运费 {} · 关税 {}",money.amount(q.fare_centimes),money.amount(q.duty_centimes)),palette.ivory);
-                row(text,270.,format!("电报货值 {} · 毛利 {}",money.amount(q.telegraph_value_centimes),money.amount(q.gross_margin_centimes)),palette.ivory);
-                row(text,290.,format!("预计损耗 {} · 净利 {}",money.amount(q.expected_loss_centimes),money.amount(q.expected_margin_centimes)),palette.gold);
-                if let Some(age)=telegram_age(w.clock().snapshot().total_minutes,q.quote_minute) {
-                    label(text,310.,&format!("行情电报距今 {age}"),palette.muted);
-                }
+                let row=|t:&mut Mesh,y,value:String,ink| skin.tab_label(t,&value,[x,top+y,span,17.],ink);
+                let age=telegram_age(w.clock().snapshot().total_minutes,q.quote_minute)
+                    .map_or(String::new(),|age|format!(" · 电报距今 {age}"));
+                row(text,230.,format!("含等候 {}时{}分{age}",elapsed/60,elapsed%60),palette.muted);
+                row(text,247.,format!("货本 {} · 运费 {}",money.amount(q.purchase_centimes),money.amount(q.fare_centimes)),palette.ivory);
+                let cover=if q.premium_centimes>0 {format!("含海险 {}",money.amount(q.premium_centimes))} else {"无海险费".into()};
+                row(text,264.,format!("签单支付 {} · {cover}",money.amount(q.payment_centimes)),palette.ivory);
+                row(text,281.,format!("进口税冻结 {} · 共占用 {}",money.amount(q.duty_centimes),money.amount(q.required_centimes)),palette.ivory);
+                row(text,298.,format!("电报货值 {} · 毛利 {}",money.amount(q.telegraph_value_centimes),money.amount(q.gross_margin_centimes)),palette.ivory);
+                row(text,315.,format!("预计损耗 {} · 预计净利 {}",money.amount(q.expected_loss_centimes),money.amount(q.expected_margin_centimes)),palette.gold);
             }
             if let Some(p)=&self.plan {
                 let elapsed=p.arrival_minute()-p.departure_minute();
