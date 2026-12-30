@@ -139,7 +139,7 @@ impl InitialWorld {
     }
 
     #[cfg(test)]
-    pub(in crate::formal_bootstrap::ai) fn procure_government_stores(
+    pub(in crate::formal_bootstrap) fn procure_government_stores(
         &mut self, owner: &str, unit: &str, districts: &[AdminId], budget: i64,
     ) -> io::Result<()> {
         // Standalone ordnance / office orders have no general fiscal review.

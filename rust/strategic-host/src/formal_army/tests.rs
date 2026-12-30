@@ -629,8 +629,51 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
         let army = "army:first";
         assert!(w.recruit_army(army, enemy, place, 13, scale).is_err());
         assert!(w.recruit_army(army, owner, place, u64::MAX, scale).is_err());
+        let rifles = |world: &InitialWorld| world.treasury_arms(owner, "small_arms")
+            .filter(|(_, site, _)| *site == district).map(|(_, _, n)| n).sum::<i64>();
+        if place == "place:london" {
+            assert!(w.active_opponent(owner).is_some(), "opening wartime muster");
+        }
+        let purchased = if w.active_opponent(owner).is_some() {
+            // Wartime muster draws from the recruiting district before reserving volunteers.
+            let pool = w.army_recruitment_site(place).unwrap().1.to_owned();
+            let civilians = wave5::civilian_adults(&w, &pool);
+            assert_eq!(rifles(&w), 0);
+            let err = w.recruit_army(army, owner, place, 13, scale).unwrap_err();
+            assert!(err.to_string().contains("当地军械库库存不足"), "{place}: {err}");
+            assert!(!w.armies().contains_key(army));
+            assert_eq!(wave5::civilian_adults(&w, &pool), civilians);
+
+            w.refresh_administrative_markets();
+            let unit = w.market_unit_at(place).unwrap().to_owned();
+            let center = w.stock_center(&unit, place);
+            assert_eq!(w.treasury_armory_site(owner, &center), Some(district), "{place}: {center}");
+            let room = w.public_store_target(owner, &unit, "small_arms")
+                - w.public_stores(owner, "small_arms") - w.arms_inbound(owner, "small_arms");
+            assert!(room >= 13, "{place}: room={room}");
+            if w.macro_economy.local[&center].goods["small_arms"].inventory < 0.013 {
+                w.macro_economy.set_test_local_inventory(&center, "small_arms", 0.25);
+            }
+            let day = w.clock.current_day();
+            let treasury = w.ledger.treasury_account(owner).unwrap();
+            let cash = w.ledger.default_account(owner).unwrap().available;
+            if cash < 10_000 {
+                w.macro_economy.fund_scenario_treasury(&unit, &mut w.ledger, &treasury, day, 10_000 - cash).unwrap();
+            }
+            w.procure_government_stores(owner, &unit, &[district], 10_000).unwrap();
+            let bought = rifles(&w);
+            assert!(bought >= 13, "{place}: {center} supplied {bought} on day {day}");
+            let payment = w.ledger.payment(&format!("public_stock:{owner}:{day}:small_arms")).unwrap();
+            assert!(payment.amount > 0);
+            assert_eq!(payment.minute, w.clock.snapshot().total_minutes);
+            Some(bought)
+        } else { None };
         w.recruit_army(army, owner, place, 13, scale)
             .unwrap_or_else(|e| panic!("{place}: {e}"));
+        if let Some(bought) = purchased {
+            assert_eq!(w.armies()[army].ordnance.equipment_milli["small_arms"], 13);
+            assert_eq!(rifles(&w), bought - 13);
+        }
         let return_point = w.land_march_point(home).unwrap().unwrap();
         let start = w.armies()[army].point;
         let neighbor = |start| home.same_band_neighbors().into_iter().flatten().find(|&cell| {
@@ -674,6 +717,9 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
         w.order_army_march(owner, army, away).unwrap();
         let mut w = resume(&b, &w, id);
         assert_eq!(w.armies()[army].destination, Some(away));
+        if let Some(bought) = purchased {
+            assert_eq!(rifles(&w), bought - 13);
+        }
         for _ in 0..3 {
             w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
             if w.armies()[army].destination.is_none() { break; }
