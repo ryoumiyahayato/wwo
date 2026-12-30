@@ -838,15 +838,28 @@ fn p494_b_joint_advance_repayment_and_rollback() -> io::Result<()> {
         let (p, i) = old.due(30);
         assert_eq!((loan.paid_principal, loan.paid_interest), (p, i));
         assert!(p > 0 && i > 0);
+        let bank = &w.private_credit().banks[&old.lender];
+        for (kind, amount) in [("loan_repayment", p), ("private_loan_interest", i)] {
+            let receipt = format!("private_credit:{kind}:{}:30", old.kit);
+            assert!(w.ledger.has_payment(&receipt, &to, &bank.account, amount, kind, &old.kit));
+            assert_eq!(w.ledger.payment_minute(&receipt), Some(30 * MINUTES_PER_DAY));
+        }
     }
-    w.check_492_reload(&b)?;
+    w.check_492_reload(&b).expect("day 30 native reload after both first instalments");
 
-    // Leave a partial coupon, then retry the day to rule out double collection.
+    // Other plants borrowed on different days. Their instalments and overdue
+    // notices must close before the syndicate's second coupon is due.
+    for _ in 31..60 {
+        w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    }
+    assert_eq!(w.clock.current_day(), 59);
+    // Restrict the payer only for the next collection, then retry that collection.
     let free =
         w.ledger.default_account(FARM).unwrap().available - w.ledger.dividend_guard(&to, FARM);
-    let partial = loans.iter().map(|l| l.due(30).1).sum::<i64>() / 2;
+    let partial = loans.iter().map(|l| w.private_credit().retrofits[&l.kit].due(60).1).sum::<i64>() / 2;
+    assert!(free > partial && partial > 0, "day 59 spendable balance {free}, partial coupon {partial}");
     w.ledger.reserve("cash-committed", &to, free - partial)?;
-    w.clock.advance_minutes(30 * MINUTES_PER_DAY)?;
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
     let prior = [lender_cash(&w, BANK), lender_cash(&w, SECOND)];
     // At day 60 a lender may collect other plants' instalments in the
     // same run. Reconcile the entire bank and this invoice separately.
@@ -869,13 +882,14 @@ fn p494_b_joint_advance_repayment_and_rollback() -> io::Result<()> {
         let receipt = format!("private_credit:private_loan_interest:{}:60", loan.kit);
         let delta = w.ledger.posted_amount(&receipt, &to, account, "private_loan_interest", &loan.kit)
             .expect("posted payment of this specific coupon to the subscribing bank");
+        assert_eq!(w.ledger.payment_minute(&receipt), Some(60 * MINUTES_PER_DAY));
         assert!(w.ledger.payment(&format!("private_credit:loan_repayment:{}:60", loan.kit)).is_none());
         sum += delta;
         assert!((i128::from(delta) * i128::from(principal) - i128::from(loan.principal) * i128::from(partial)).abs()
             < i128::from(principal), "bank {} received {delta} of {partial}", loan.lender);
     }
     assert_eq!(sum, partial);
-    w.validate_retrofits()?;
+    w.validate_retrofits().expect("day 60 retrofit replay after partial coupon and duplicate collection");
 
     let (_, mut w, _) = syndicate()?;
     w.ledger

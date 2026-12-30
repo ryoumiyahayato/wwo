@@ -682,7 +682,7 @@ impl InitialWorld {
                 self.retrofit_machinery_invoice(order, &first.firm, first.issued_day)
             });
             if !self.retrofit_contract_principal_valid(&loans, machinery_purchase) {
-                return Err(bad());
+                return Err(invalid(format!("改造贷款 {order} 的本金、设备发票或抵押限额不符")));
             }
             for &loan in &loans {
                 let key = &loan.kit;
@@ -722,7 +722,7 @@ impl InitialWorld {
                     || issue.reference != *key
                     || issue.minute != loan.issued_day * MINUTES_PER_DAY
                 {
-                    return Err(bad());
+                    return Err(invalid(format!("改造贷款 {key} 的合同、货批或第 {} 日放款凭证不符", loan.issued_day)));
                 }
             }
             let mut replay: Vec<_> = loans
@@ -769,7 +769,7 @@ impl InitialWorld {
                             || f.reference != *key
                             || f.minute != day * MINUTES_PER_DAY
                         {
-                            return Err(bad());
+                            return Err(invalid(format!("改造贷款收款凭证 {id} 的日期、账户或合同引用不符")));
                         }
                         *count += 1;
                         Ok(f.amount)
@@ -782,8 +782,9 @@ impl InitialWorld {
                         .ok_or_else(bad)?;
                     actual.push((principal, interest));
                 }
-                if settle(&mut replay, day, total) != actual {
-                    return Err(bad());
+                let expected = settle(&mut replay, day, total);
+                if expected != actual {
+                    return Err(invalid(format!("改造贷款 {order} 第 {day} 日本息分摊应为 {expected:?}，实收 {actual:?}")));
                 }
             }
             for ((loan, mut replay), mut count) in loans.into_iter().zip(replay).zip(counts) {
@@ -837,16 +838,18 @@ impl InitialWorld {
                         count += 1;
                     }
                 }
-                if replay != *loan
-                    || count
-                        != credit
-                            .flows
-                            .values()
-                            .filter(|f| f.funded_loan_ref() == Some(key.as_str()))
-                            .count()
-                    || loan.default_day.is_some() && !self.ledger.has_default(&loan.issue_id())
-                {
-                    return Err(bad());
+                if replay != *loan {
+                    return Err(invalid(format!("改造贷款 {key} 截至第 {last} 日重放本息及逾期、违约日 {:?}，存档 {:?}",
+                        (replay.paid_principal, replay.paid_interest, replay.first_overdue_day, replay.default_day),
+                        (loan.paid_principal, loan.paid_interest, loan.first_overdue_day, loan.default_day))));
+                }
+                let recorded = credit.flows.values()
+                    .filter(|f| f.funded_loan_ref() == Some(key.as_str())).count();
+                if count != recorded {
+                    return Err(invalid(format!("改造贷款 {key} 重放 {count} 笔，登记 {recorded} 笔")));
+                }
+                if loan.default_day.is_some() && !self.ledger.has_default(&loan.issue_id()) {
+                    return Err(invalid(format!("改造贷款 {key} 缺少违约标记")));
                 }
             }
         }
