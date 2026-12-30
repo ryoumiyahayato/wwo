@@ -278,8 +278,10 @@ impl Sheet {
                     self.options([(label, Some(Choice::Terms(next)), chosen)]);
                 }
                 if offer.return_vote.is_some() {
-                    self.button("取消本次交换条件", Choice::Terms(Negotiation {return_vote: None, ..offer.clone()}));
+                    self.button("移除回报票，继续协商", Choice::Terms(Negotiation {return_vote: None, ..offer.clone()}));
                 }
+                self.button("拒绝本次交换并返回", Choice::DeclineExchange);
+                self.note("未签不缴费，不登记新票。原有指示和协议有效，未指示的派系自行表决。");
             }
         }
         if w.accepts_council_dues(id, &offer) {
@@ -362,6 +364,16 @@ impl Sheet {
                 }
                 if let Ok(key) = OrgId::new(operator) { self.fact("离开雇主", w.council_name(&key)); }
                 self.text("立即终止工厂职工资格。若无其他成员身份，原派系支持、成员资格及相关授权一并失效。已挣工资与未清债权保留。");
+            }
+            Decision::ReturnMandate(slot, mandate) => {
+                if w.returnable_faction_mandate(id, *slot) != Some(*mandate) {
+                    self.note("代表授权已变，请返回派系页核对。");
+                    return;
+                }
+                self.fact("交还代表权", w.faction_name(id, *slot));
+                self.fact("原授权到期", date(mandate.0));
+                self.text("立即停止代表本派提案、投票，撤下本人凭此授权作出的未锁定投票指示。");
+                self.note("会籍、派籍、派龄和实绩保留。已签支持承诺和交换票仍有效，已付费用不退。");
             }
             Decision::Chair(i) => self.text(format!("按当前成员支持和任内实绩申请领导{}。",w.faction_name(id,*i))),
             Decision::Office(cmd) => {

@@ -63,6 +63,7 @@ enum Decision {
     CancelFactory(String, i64),
     LeaveFactory(String),
     Chair(usize),
+    ReturnMandate(usize, (i64, Option<u64>)),
     Office(OfficeCommand),
     Credential(OrgId, bool),
     Constitution(ConstitutionCommand),
@@ -92,6 +93,7 @@ enum Choice {
     Section(Tab),
     Detail(Page),
     Terms(Negotiation),
+    DeclineExchange,
     Visit(OrgId),
     Docket(OrgId),
     Enroll,
@@ -389,6 +391,13 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
                     }
                 }
                 Choice::Detail(page) => state.trail.push((page, old_offset)),
+                Choice::DeclineExchange => {
+                    let Some((Page::Talk(offer), offset)) = state.trail.last() else { return Err(stale()); };
+                    if !matches!(offer.request, Request::Endorsement(_)) { return Err(stale()); }
+                    desk.offset = *offset;
+                    state.trail.pop();
+                    desk.message = "已拒绝本次交换。未缴费、未登记新票，原有指示和协议不变。".into();
+                }
                 Choice::Terms(offer) => {
                     let Some((Page::Talk(terms), _)) = state.trail.last_mut() else { return Err(stale()); };
                     *terms = offer;
@@ -460,6 +469,10 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         Decision::CancelDock(day) => {
             w.cancel_dock_work(id.as_str(), day)?;
             (Tab::Summary, "已撤回本班报名。".into())
+        }
+        Decision::ReturnMandate(i, mandate) => {
+            w.return_faction_mandate(id, i, mandate)?;
+            (Tab::Factions, format!("已交还{}代表权，保留派籍和原有协议。", w.faction_name(id, i)))
         }
         Decision::Chair(i) => {
             w.seek_faction_chair(id, i)?;

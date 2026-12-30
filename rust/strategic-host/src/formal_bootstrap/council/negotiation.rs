@@ -338,6 +338,8 @@ impl InitialWorld {
         }
         let outcome = match terms.request.clone() {
             Request::Representation => {
+                // A new mandate cannot reactivate instructions from a prior term.
+                self.clear_delegate_instructions(id, terms.faction);
                 self.chamber_mut(id).participation.entry(actor.clone()).or_default().representative_until =
                     now + REPRESENTATION_DAYS;
                 format!("获得代表权，至 {} 届满", super::meeting_date(now + REPRESENTATION_DAYS))

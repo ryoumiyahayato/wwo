@@ -148,6 +148,27 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub fn returnable_faction_mandate(&self, id: &OrgId, slot: usize) -> Option<(i64, Option<u64>)> {
+        let p = self.participation(id, &self.player);
+        let day = self.clock.current_day();
+        if p.joined != Some(slot) || p.representative_until <= day || p.chair_until > day
+            || self.faction_chair(id, slot) == Some(self.player.as_str())
+            || !self.personal_signature_available(&self.player) { return None; }
+        Some((p.representative_until, self.delegate_receipt(id, slot, p.representative_until)))
+    }
+
+    pub fn return_faction_mandate(&mut self, id: &OrgId, slot: usize, mandate: (i64, Option<u64>)) -> io::Result<()> {
+        self.admit_participant(id, Some(slot))?;
+        if self.returnable_faction_mandate(id, slot) != Some(mandate) {
+            return Err(invalid("已无对应的独立代表授权，或本人正担任派系领袖"));
+        }
+        let actor = self.player.clone();
+        self.chamber_mut(id).participation.get_mut(&actor)
+            .ok_or_else(|| invalid("派籍已失效"))?.representative_until = 0;
+        self.clear_delegate_instructions(id, slot);
+        Ok(())
+    }
+
     pub fn join_faction(&mut self, id: &OrgId, slot: Option<usize>) -> io::Result<()> {
         self.admit_participant(id, slot)?;
         let mut p = self.participation(id, &self.player);
@@ -159,6 +180,7 @@ impl InitialWorld {
             Some(i) != slot && self.faction_chair(id, i) == Some(self.player.as_str())) {
             return Err(invalid("已有其他派系的领导职务"));
         }
+        let former = p.joined;
         p.joined = slot;
         p.joined_day = slot.map(|_| self.clock.current_day());
         p.representative_until = 0;
@@ -166,6 +188,11 @@ impl InitialWorld {
         p.delivered = 0;
         let person = self.player.clone();
         self.chamber_mut(id).participation.insert(person, p);
+        if let Some(previous) = former {
+            if !self.represents_faction(id, previous, &self.player) {
+                self.clear_delegate_instructions(id, previous);
+            }
+        }
         Ok(())
     }
 

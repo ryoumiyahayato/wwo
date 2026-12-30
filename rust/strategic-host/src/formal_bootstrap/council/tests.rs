@@ -242,10 +242,44 @@ fn london_delegates_exchange_two_distinct_pledges_on_the_live_register() -> io::
     assert!(!w.may_cast_ballot(&id, rival, &ours, Ballot::Support));
     assert!(w.current_instructions(&id, first).iter().any(|s| s.principal == theirs && s.agreement));
     assert!(w.my_council_agreements(&id)[0].1.contains(&format!("第 {next} 号")));
+    w.cast_organization_vote(&id, rival, ours.clone(), Ballot::Oppose)?;
+    let actor = w.player.clone();
+    let original = w.participation(&id, &actor);
+    let mandate = w.returnable_faction_mandate(&id, 1).unwrap();
+    let paid = w.balance().unwrap().cash;
+    w.return_faction_mandate(&id, 1, mandate)?;
+    assert_eq!(w.balance().unwrap().cash, paid);
+    assert_eq!(w.council_totals().agreements, agreements + 1);
+    let saved = serde_json::from_value(w.snapshot())?;
+    drop(w);
+    let mut w = b.restore_native(saved)?;
+    assert!(w.council_member(&id, &actor));
+    assert_eq!(w.participation(&id, &actor), Participation { representative_until: 0, ..original });
+    assert!(!w.represents_faction(&id, 1, &actor));
+    assert!(!w.may_cast_ballot(&id, rival, &ours, Ballot::Oppose));
+    assert!(!w.motion(&id, rival)?.stances.iter().any(|s| s.principal == ours));
+    assert!(w.motion(&id, next)?.stances.iter().any(|s| s.principal == ours && s.agreement));
+    assert!(w.my_council_agreements(&id).iter().any(|a| a.1.contains("代表授权已结束")));
     w.advance_migrated_domains(4 * MINUTES_PER_DAY, &BTreeMap::new())?;
     assert_eq!(w.motion(&id, first)?.faction_votes[0], Some(Ballot::Support));
     assert_eq!(w.motion(&id, next)?.faction_votes[1], Some(Ballot::Support));
     assert_ne!(w.motion(&id, rival)?.faction_votes[1], Some(Ballot::Support));
+    // Two grants within a single day have equal expiry but distinct receipts.
+    let renewal = Negotiation { faction: 1, counterpart: ours, request: Request::Representation,
+        days: 90, dues: 0, return_vote: None };
+    w.settle_council_offer(&id, renewal.clone())?;
+    let returned = w.returnable_faction_mandate(&id, 1).unwrap();
+    w.return_faction_mandate(&id, 1, returned)?;
+    w.settle_council_offer(&id, renewal)?;
+    let saved = serde_json::from_value(w.snapshot())?;
+    drop(w);
+    let mut w = b.restore_native(saved)?;
+    let current = w.returnable_faction_mandate(&id, 1).unwrap();
+    assert_eq!(current.0, returned.0);
+    assert_ne!(current.1, returned.1);
+    assert!(w.return_faction_mandate(&id, 1, returned).is_err());
+    assert!(w.represents_faction(&id, 1, &actor));
+    assert_eq!(w.my_council_agreements(&id).iter().filter(|a| a.1.contains("代表授权已结束")).count(), 2);
     w.validate_councils()
 }
 

@@ -426,6 +426,9 @@ impl Sheet {
                 if represents {
                     let end = p.chair_until.max(p.representative_until);
                     if end > day { self.note(format!("授权到期日为 {}。",date(end))); }
+                    if let Some(mandate) = w.returnable_faction_mandate(id, slot) {
+                        self.confirm("交还代表权", Decision::ReturnMandate(slot, mandate));
+                    }
                     if elapsed >= 30 && chair.is_none() {
                         self.confirm("争取派系领导权", Decision::Chair(slot));
                     }

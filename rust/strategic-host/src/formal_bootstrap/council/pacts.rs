@@ -41,6 +41,15 @@ impl Entry {
 }
 
 impl InitialWorld {
+    // Returning and renewing a seat on the same day gives both receipts
+    // the same expiry. Only the last grant can describe the live mandate.
+    pub(super) fn delegate_receipt(&self, id: &OrgId, slot: usize, until: i64) -> Option<u64> {
+        self.org_registry.councils.sessions.get(id)?.agreements.iter().rev()
+            .find(|a| a.actor == self.player && a.faction == slot && matches!(a.purpose, Purpose::Delegate)
+                && a.day() + REPRESENTATION_DAYS == until)
+            .map(|a| a.serial)
+    }
+
     pub(super) fn active_pledge(&self, id: &OrgId, actor: &str) -> Option<(usize, i64)> {
         self.org_registry.councils.sessions.get(id).and_then(|body|
             body.agreements.iter().rev().find(|a| a.actor == actor && a.days != 0
@@ -146,6 +155,7 @@ impl InitialWorld {
         let Some(body) = self.org_registry.councils.sessions.get(id) else { return Vec::new(); };
         let today = self.clock.current_day();
         let active = self.participation(id, &self.player);
+        let grant = active.joined.and_then(|slot| self.delegate_receipt(id, slot, active.representative_until));
         let currency = self.organization_currency(id.as_str());
         body.agreements.iter().rev().filter(|a| a.actor == self.player).map(|a| {
             let name = self.principal_name(id, &a.counterpart);
@@ -158,7 +168,7 @@ impl InitialWorld {
             let purpose = match a.purpose {
                 Purpose::Delegate => {
                     let until = a.day() + REPRESENTATION_DAYS;
-                    if until > today && active.joined == Some(a.faction) && active.representative_until == until {
+                    if until > today && grant == Some(a.serial) {
                         format!("代表{faction}至 {}", meeting_date(until))
                     } else { format!("{faction}代表授权已结束") }
                 }

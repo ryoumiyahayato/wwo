@@ -230,6 +230,15 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(super) fn clear_delegate_instructions(&mut self, id: &OrgId, slot: usize) {
+        let actor = self.player.clone();
+        for m in &mut self.chamber_mut(id).motions {
+            if !m.stage.open() || m.basis != Power::Members { continue; }
+            m.stances.retain(|s| s.agreement || s.author.as_ref() != Some(&actor)
+                || s.principal != Principal::Faction(slot));
+        }
+    }
+
     pub(super) fn record_stance(&mut self, id: &OrgId, number: u64, stance: Stance) {
         let m = self.chamber_mut(id).motions.iter_mut().find(|m| m.number == number)
             .expect("checked pending motion");
