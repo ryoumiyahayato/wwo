@@ -1110,17 +1110,71 @@ impl Operations {
 
     pub(crate) fn line_count(&self) -> usize { self.calendars.len() }
 
+    fn supplied_edge(&self, from: usize, line: usize, load: u32,
+        calls: &mut BTreeMap<(usize, usize, u32), bool>, can_supply: &impl Fn(&str, i64)->bool) -> bool {
+        let edge = &self.network.segments[line];
+        edge.mode != TransportMode::Shipping || *calls.entry((from,line,load)).or_insert_with(|| {
+            self.pooled_steam_kg(load, edge.profile.travel_minutes)
+                .is_some_and(|kg| can_supply(&self.network.nodes[from].id, kg))
+        })
+    }
+
+    // One reverse traversal for up to 64 shelves. Each bit travels only over
+    // that bidder's permitted arcs. A reachable shelf still needs a live quote.
+    pub(crate) fn supplied_departures(&self, end: usize, origins: &[(usize, ModeSet)],
+        cache: &mut BunkerRoutes, can_supply: impl Fn(&str, i64)->bool) -> u64 {
+        let net = &self.network;
+        if origins.is_empty() || net.outgoing[end].is_empty() && net.catalogue.known(&net.nodes[end].id) {
+            return 0;
+        }
+        assert!(origins.len() <= u64::BITS as usize);
+        let mut allowed = [0_u64; u8::BITS as usize]; // Same bit positions as ModeSet::only.
+        let mut blocked = BTreeMap::<String,u64>::new();
+        let mut targets = vec![0_u64; net.nodes.len()];
+        let mut remaining = 0_u64;
+        for (i, &(start, modes)) in origins.iter().enumerate() {
+            if start == end || net.outgoing[start].is_empty() { continue; }
+            let bit = 1_u64 << i;
+            remaining |= bit;
+            targets[start] |= bit;
+            for (j, mask) in allowed.iter_mut().enumerate() {
+                if modes.0 & (1 << j) != 0 { *mask |= bit; }
+            }
+            for line in net.blocked_for_trip(&net.nodes[start].id, &net.nodes[end].id) {
+                *blocked.entry(line).or_default() |= bit;
+            }
+        }
+        if remaining == 0 { return 0; }
+        let mut seen = vec![0_u64; net.nodes.len()];
+        seen[end] = remaining;
+        let mut queue = std::collections::VecDeque::from([(end, remaining)]);
+        let mut found = 0;
+        while let Some((node, bits)) = queue.pop_front() {
+            let bits = bits & remaining;
+            if bits == 0 { continue; }
+            for &(from, line) in &self.incoming[node] {
+                let edge = &net.segments[line];
+                let next = bits & remaining & !seen[from] & allowed[edge.mode as usize]
+                    & !blocked.get(&edge.id).copied().unwrap_or_default();
+                if next == 0 || !net.availability[line].supports(1)
+                    || net.freight_limits(line, edge.profile.capacity_units,
+                        self.freight_technology.get(from).copied().unwrap_or(0)).class_limit(Traffic::Trade) == 0
+                    || !self.supplied_edge(from, line, 1, &mut cache.calls, &can_supply) { continue; }
+                seen[from] |= next;
+                found |= next & targets[from];
+                remaining &= !found;
+                if remaining == 0 { return found; }
+                queue.push_back((from, next));
+            }
+        }
+        found
+    }
+
     pub(crate) fn bunker_route(&self, primary: Arc<BulkRoute>, modes: ModeSet, load: u32,
         cache: &mut BunkerRoutes, can_supply: impl Fn(&str, i64)->bool) -> Option<Arc<BulkRoute>> {
         let net = &self.network;
         let BunkerRoutes { calls, trees } = cache;
-        let mut supplied = |from: usize, line: usize| {
-            let edge = &net.segments[line];
-            edge.mode != TransportMode::Shipping || *calls.entry((from,line,load)).or_insert_with(|| {
-                self.pooled_steam_kg(load, edge.profile.travel_minutes)
-                    .is_some_and(|kg| can_supply(&net.nodes[from].id, kg))
-            })
-        };
+        let mut supplied = |from, line| self.supplied_edge(from, line, load, calls, &can_supply);
         if primary.departures.iter().zip(&primary.lines).all(|(&from,&line)| supplied(from,line)) {
             return Some(primary);
         }
@@ -2475,6 +2529,38 @@ mod tests {
     const FORMER_ACCESS: &str = "access:empire_of_japan:hub:empire_of_japan:yokohama";
     const FORMER_FROM: &str = "area:empire_of_japan";
     const FORMER_TO: &str = "hub:empire_of_japan:yokohama";
+
+    #[test]
+    fn supplied_departures_keep_rail_and_check_the_loading_end() {
+        let bootstrap = WorldBootstrap::load().unwrap();
+        let ops = Operations::restore(bootstrap.sources(), 0, OperationsState::default()).unwrap();
+        let net = &ops.network;
+        let a = net.node_ids["place:paris"];
+        let b = net.node_ids["place:rouen"];
+        let rail = ModeSet::only(TransportMode::Rail);
+        let sea = ModeSet::only(TransportMode::Shipping);
+        let mut origins = [(a, rail); 64];
+        origins[0] = (b, rail);
+        origins[1] = (a, sea);
+        assert_eq!(ops.supplied_departures(b, &origins, &mut BunkerRoutes::default(),
+            |_, _| false), u64::MAX - 3);
+
+        let (from, to) = ops.incoming.iter().enumerate().find_map(|(to, arcs)| {
+            arcs.iter().find_map(|&(from, line)| {
+                let edge = &net.segments[line];
+                (edge.mode == TransportMode::Shipping && from != to && !net.outgoing[to].is_empty()
+                    && net.availability[line].supports(1)
+                    && net.freight_limits(line, edge.profile.capacity_units, 0).class_limit(Traffic::Trade) > 0
+                    && ops.pooled_steam_kg(1, edge.profile.travel_minutes).is_some()
+                    && !net.blocked_for_trip(&net.nodes[from].id, &net.nodes[to].id).contains(&edge.id))
+                    .then_some((from, to))
+            })
+        }).expect("operating sea leg");
+        for (port, expected) in [(to, 0), (from, 1)] {
+            assert_eq!(ops.supplied_departures(to, &[(from, sea)], &mut BunkerRoutes::default(),
+                |p, kg| p == net.nodes[port].id.as_str() && kg > 0), expected);
+        }
+    }
 
     #[test]
     fn bulk_technology_refresh_matches_cold_routes_in_both_directions() {

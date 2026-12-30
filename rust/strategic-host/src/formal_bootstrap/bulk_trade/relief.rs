@@ -145,21 +145,23 @@ impl InitialWorld {
         self.preview_relief_freight(owner, source, destination, good, milli, cap, &policy, &mut BunkerRoutes::default())
     }
 
-    // Only a reachability screen. The reverse table is shared with ordinary
-    // trade and cannot certify a berth, an available hold, a fare or a bunker.
+    #[cfg(test)]
     pub(in crate::formal_bootstrap) fn relief_departure(&self, source: &str, good: &str,
         destination: &(String, String, usize), policy: &TradePolicy) -> Option<usize> {
+        let origin = self.relief_origin(source, good, destination, policy, 1)?;
+        (self.transport.supplied_departures(destination.2, &[origin], &mut BunkerRoutes::default(),
+            |port, kg| self.can_supply_bulk_quay(port, kg)) != 0).then_some(origin.0)
+    }
+
+    pub(in crate::formal_bootstrap) fn relief_origin(&self, source: &str, good: &str,
+        destination: &(String, String, usize), policy: &TradePolicy, min_slots: u32) -> Option<(usize, ModeSet)> {
         let (origin, from, start) = self.relief_endpoint(source, None).ok()?;
         let (receiver, to, end) = destination;
         if start == *end { return None; }
         let allowed = policy.modes_for_good(&origin, receiver, Some(&[from, to.clone()]), good)?;
-        // A smaller retry can fit a single slot even when the full order cannot.
-        let modes = relief_modes(good, 1, allowed, ||
+        let modes = relief_modes(good, min_slots, allowed, ||
             self.macro_economy.cold_hold_available(source, self.clock.snapshot().total_minutes));
-        let rates = if self.transport.network().has_naval_restrictions() {
-            self.transport.freight_rates_from(start, *end, modes, false)
-        } else { self.transport.freight_rates(*end, modes, false) };
-        rates[start].as_ref().map(|_| start)
+        Some((start, modes))
     }
 
     // Shared policy and coal availability are scoped to a read-only auction.

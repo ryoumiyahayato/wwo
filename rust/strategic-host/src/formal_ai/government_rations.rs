@@ -442,9 +442,18 @@ impl InitialWorld {
             let kg=affordable_lot(cap,*ticks,*stock);
             (kg>0).then_some((*good,source,kg))
         }));
-        let candidates=varied_departures(rows.filter_map(|(good,source,kg)| {
-            let station=self.relief_departure(source,good,&destination,&policy)?;
-            Some((station,(good,source,kg)))
+        // Four goods x sixteen shelves fit one reverse reachability mask.
+        let (origins,offers):(Vec<_>,Vec<_>)=rows.filter_map(|(good,source,kg)| {
+            let (mass,_,_)=self.macro_economy.center_terms(good)?;
+            let min_slots=mass.slots_milli((kg/8).max(1)).ok()?;
+            let origin=self.relief_origin(source,good,&destination,&policy,min_slots)?;
+            Some((origin,(origin.0,(good,source,kg))))
+        }).unzip();
+        let mut routes=crate::transport::operations::BunkerRoutes::default();
+        let eligible=self.transport.supplied_departures(destination.2,&origins,&mut routes,
+            |port,kg|self.can_supply_bulk_quay(port,kg));
+        let candidates=varied_departures(offers.into_iter().enumerate().filter_map(|(i,row)| {
+            (eligible & (1_u64<<i)!=0).then_some(row)
         }));
         let mut best:Option<(f64,RouteBid)>=None;
         #[cfg(test)]
@@ -452,7 +461,6 @@ impl InitialWorld {
             r.3=candidates.len();
             r.4=if candidates.is_empty() {"no eligible departure".into()} else {"no quote".into()};
         }});
-        let mut routes=crate::transport::operations::BunkerRoutes::default();
         for (_station,(good,source,mut kg)) in candidates {
             let Some((mass,_,_))=self.macro_economy.center_terms(good) else {continue};
             let mut disconnected=None;
