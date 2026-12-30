@@ -1639,9 +1639,8 @@ impl<'a> Plan<'a> {
     // The deck ends and lateral offsets are authored in local X/Z, not
     // centred on the bounds of the towers, foundations or neighbouring quay.
     fn landings(&self, slot: usize, axes: &traffic::Axes, out: &mut Landings) -> io::Result<()> {
-        let gezira = self.landmarks.get("eg_gezira_bridge") == Some(&slot);
         let (ends, z, y, color): ([f64;2], [f64;2], [f32;2], [u8;4]) =
-            if gezira {
+            if self.landmarks.get("eg_gezira_bridge") == Some(&slot) {
                 ([-7.11, 7.68], [-0.6725, 1.7575], [1.73, 2.], [31,14,8,255])
             } else if self.landmarks.get("nyc_brooklyn_bridge") == Some(&slot) {
                 ([-11.6, 11.6], [-1.375, 1.375], [1.28, 1.62], [19,12,7,255])
@@ -1651,20 +1650,16 @@ impl<'a> Plan<'a> {
         let side = pose.up.cross(pose.forward);
         let point = |x: f64, offset: f64| camera::geographic(
             (pose.up + (side*x + pose.forward*offset)/EARTH).normalize().to_array());
-        let mut note = String::new();
-        let mut try_end = |x: f64, edges: [f64;2]| -> io::Result<bool> {
-            let width = (edges[1]-edges[0])*s;
-            let middle = (edges[0]+edges[1])*s*0.5;
-            let limit = (3.*width).min((ends[1]-ends[0])*s*0.5);
-            if note.is_empty() {
-                note = format!(" deck_width_m={width:.1} limit_m={limit:.1}");
-            }
+        let width = (z[1]-z[0])*s;
+        let middle = (z[0]+z[1])*s*0.5;
+        let limit = (3.*width).min((ends[1]-ends[0])*s*0.5);
+        let mut note = format!(" deck_width_m={width:.1} limit_m={limit:.1}");
+        for x in ends {
             let sign = x.signum();
             let at = |distance: f64, offset| point(x*s + sign*distance, offset);
             let mut bank = [0_f64;5];
-            let lane = |i: usize| edges[0]*s + width*i as f64/4.;
+            let lane = |i: usize| z[0]*s + width*i as f64/4.;
             let mut reason = self.water.land(at(0., middle))?.then_some("already_dry");
-            let mut outer_limit = false;
             let mut measured = 0;
             let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
             let mut reentry = false;
@@ -1684,7 +1679,6 @@ impl<'a> Plan<'a> {
                 if !self.water.land(at(limit, offset))? {
                     if self.water.clear(origin, at(limit, offset), true)? {
                         reason.get_or_insert("beyond_limit");
-                        outer_limit |= i == 0 || i == 4;
                         continue;
                     }
                     reentry = true;
@@ -1745,26 +1739,14 @@ impl<'a> Plan<'a> {
                 }) { break 'check "ground_leg"; }
                 out.meshes.push(Landing {
                     id: pose.asset.id, x: [x as f32, (x + sign*run/s) as f32],
-                    z: edges.map(|v|v as f32), y, color,
+                    z: z.map(|v|v as f32), y, color,
                 });
                 "joined"
             };
             let side = if x < 0. { "-X" } else { "+X" };
             let gap = if measured == 0 { "?".to_owned() } else { format!("{lo:.1}..{hi:.1}") };
-            if edges != z {
-                note.push_str(&format!(" clear_width_m={width:.1} clear_limit_m={limit:.1}"));
-            }
             note.push_str(&format!(" {side}_gap_m={gap}({measured}/5):{status}"));
             if reentry { note.push_str(",wet_limit"); }
-            Ok(status == "beyond_limit" && measured == 4 && outer_limit && lo >= -width*0.5)
-        };
-        for x in ends {
-            // Gezira's terminal pillars bound the usable roadway. Their
-            // inner faces retain the deck centre Z=0.5425. Recheck all
-            // five lanes and the shorter reach before emitting any mesh.
-            if try_end(x, z)? && gezira {
-                try_end(x, [-0.4675, 1.5525])?;
-            }
         }
         out.notes.insert(slot, note);
         Ok(())
