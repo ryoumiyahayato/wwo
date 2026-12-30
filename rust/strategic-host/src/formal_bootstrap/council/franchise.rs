@@ -271,7 +271,7 @@ impl InitialWorld {
         Some(Principal::Organization(key))
     }
 
-    fn bank_capital_votes(&self, raw: &str) -> Option<Vec<(Principal, u64)>> {
+    pub(super) fn bank_capital_votes(&self, raw: &str) -> Option<Vec<(Principal, u64)>> {
         let bank = self.private_credit().banks.get(raw)?;
         if bank.capital_paid <= 0 || bank.equity_returned > 0 { return Some(Vec::new()); }
         let mut registered = BTreeMap::<Principal, i128>::new();
