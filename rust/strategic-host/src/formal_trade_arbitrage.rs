@@ -3846,15 +3846,22 @@ mod tests {
             let sample = w.transport.merchant_sample(&owner.place, &carrier.station, modes, now).unwrap();
             for leg in sample.route().legs.iter().filter(|leg| leg.mode == TransportMode::Shipping) {
                 let Some(shore) = w.transport.bunker_shore(&leg.from) else { continue };
-                let key = format!("market:center:{shore}");
-                if w.macro_economy.local.contains_key(&key) { ports.insert(key); }
+                if let Some((unit, key)) = w.macro_economy.pooled_bunker_market(&w.transport, shore) {
+                    println!("three-continent {place} loading {shore} -> {key} ({unit})");
+                    ports.insert(key);
+                } else {
+                    println!("three-continent {place} no linked loading shelf at {shore}");
+                }
             }
             if place == "place:new_york" {
                 let port = sample.route().legs.iter().find(|leg| leg.mode == TransportMode::Shipping).unwrap();
                 let shore = w.transport.bunker_shore(&port.from).unwrap().to_owned();
-                let key = format!("market:center:{shore}");
+                let (_, key) = w.macro_economy.pooled_bunker_market(&w.transport, &shore)
+                    .unwrap_or_else(|| panic!("Atlantic departure has no local bunker shelf at {shore}"));
                 let prior = w.macro_economy.local[&key].goods["coal"].inventory;
                 w.macro_economy.set_test_local_inventory(&key, "coal", 0.);
+                assert!(w.macro_economy.quote_pooled_call(&w.transport, &shore, 1)
+                    .is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock));
                 assert!(w.macro_economy.quote_pooled_sea(&w.transport, sample, Traffic::PlayerFreight, i64::MAX)
                     .is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock));
                 w.macro_economy.set_test_local_inventory(&key, "coal", prior);

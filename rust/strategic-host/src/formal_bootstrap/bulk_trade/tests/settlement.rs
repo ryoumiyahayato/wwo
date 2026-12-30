@@ -193,8 +193,10 @@ fn p70_embargo_timeout_returns_once_and_releases_every_leg() {
             assert!(w.macro_economy.shipments().is_empty() && w.transport.reservation_ids().next().is_none());
             assert!(w.ledger.snapshot() == ledger);
             let swiss = "swiss_confederation";
+            // The national shelf connects to the railway via its domestic
+            // feeder. Allow inland transfers, never an unpaid sea passage.
             (w.transport.network().area_node(swiss).unwrap().to_owned(), ROME,
-                w.macro_economy.markets()[swiss].id.clone(), ModeSet::only(TransportMode::Rail).with(TransportMode::Road))
+                w.macro_economy.markets()[swiss].id.clone(), ModeSet::ALL.without(TransportMode::Shipping))
         } else {
             (NEW_YORK.to_owned(), BERLIN, stock(&w, NEW_YORK), ModeSet::ALL)
         };
@@ -204,8 +206,13 @@ fn p70_embargo_timeout_returns_once_and_releases_every_leg() {
         // already moving takes effect only at the next station.
         let origin = w.macro_economy.local[&source].unit.clone();
         let receiver = w.macro_economy.local[&target].unit.clone();
-        let plan = w.transport.quote_service(&from, to, modes, 10, 1, Traffic::Trade).unwrap();
+        let plan = w.transport.quote_service(&from, to, modes, 10, 1, Traffic::Trade)
+            .unwrap_or_else(|e| panic!("embargo route {from} -> {to}, {modes:?}: {e}"));
         assert_eq!(plan.route().legs.iter().any(|l| l.mode == TransportMode::Shipping), !direct);
+        if direct {
+            assert!(plan.route().legs.iter().any(|l| matches!(l.mode,
+                TransportMode::Rail | TransportMode::Road | TransportMode::InlandWaterway)));
+        }
         let cargo = crate::formal_macro::Cargo { origin: &origin, receiver: &receiver, commodity: SUGAR, units: 10.,
             centers: Some([from, to.into()]), stock_markets: Some([source.clone(), target.clone()]) };
         let (mode, invoice) = if direct { (SettlementMode::DirectAllocation, 0) } else { (SettlementMode::OpenMarket, 3000) };

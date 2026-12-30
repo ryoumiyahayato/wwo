@@ -1293,7 +1293,7 @@ impl MacroEconomy {
             .unwrap_or_else(|| self.markets[&shipment.destination].id.clone())
     }
 
-    fn pooled_bunker_market<'a>(&'a self, transport: &Operations, shore: &str)
+    pub(crate) fn pooled_bunker_market<'a>(&'a self, transport: &Operations, shore: &str)
         -> Option<(&'a str, String)> {
         let network = transport.network();
         let (unit, market) = self.markets.get_key_value(network.unit_at(shore)?)?;
