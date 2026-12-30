@@ -102,7 +102,7 @@ impl InitialWorld {
             Measure::Allocate(change) => {
                 self.check_allocation_request(raw, change)?;
                 if let AllocationChange::Target(..) = change {
-                    if self.allocation_view(raw)?.items.iter().any(|p| p.id == change.item() && p.manual) {
+                    if self.allocation_summary(raw)?.items.iter().any(|p| p.id == change.item() && p.manual) {
                         return Err(invalid("本项有人工作出的投入限制，须由玩家明确解除"));
                     }
                 }

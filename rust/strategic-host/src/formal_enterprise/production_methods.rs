@@ -312,6 +312,170 @@ impl InitialWorld {
         self.review_method_in_round(firm, line, suppliers, &mut ReviewInputs::default(), &mut ())
     }
 
+    // Both the end-of-day installer and the project view value the paid kit
+    // at current local prices. Its purchase price has already been settled.
+    fn conversion_decision<'a>(
+        &self, line: &Line, org: &str, options: &'a crate::tech_pm::ProductionMethodCatalog,
+        terms: &LocalTerms<'_>, knows: impl Fn(&str) -> bool,
+        node: &crate::formal_macro::LocalMarket, cash: i64, paid_target: Option<&str>,
+    ) -> io::Result<crate::tech_pm::Decision<'a>> {
+        let plant = &line.plant;
+        let available = |id: &str| {
+            node.goods
+                .get(id)
+                .map_or(0, |g| (g.inventory * 1000.).floor() as u64)
+        };
+        options.evaluate_supplied(
+            &line.state,
+            self.clock,
+            knows,
+            terms,
+            HORIZON,
+            |m| {
+                if m.id == "arms_factory.field_sets" && m.id != line.state.current_id()
+                    && (!self.arsenal_pattern_eligible(org,true)
+                        || self.administration().get(plant.district_id)
+                            .and_then(|r|r.controlling_government_org_id.as_deref())
+                            .and_then(|o|self.active_opponent(o)).is_none()) {return None}
+                if m.id != line.state.current_id() && !crate::tech_pm::industrial::site_allows(plant.registered_key(), &m.id) { return None; }
+                if m.id == line.state.current_id() {
+                    return m
+                        .inputs_milli
+                        .iter()
+                        .all(|(id, &qty)| {
+                            !matches!(
+                                id.as_str(),
+                                "coal" | "coke" | "kerosene" | "crude_petroleum"
+                            ) || available(id) >= u64::from(qty) * u64::from(m.batches_per_day)
+                        })
+                        .then_some(0);
+                }
+                // Upper bound before requesting routes. A paid order can only authorize its own bill.
+                (i64::from(m.retrofit_centimes) <= cash.min(MAX_AMOUNT - node.receipts_due)
+                    && paid_target.is_none_or(|target| target == m.id))
+                .then_some(0)
+            },
+            |m| {
+                let mut daily = m.daily_account(terms)?;
+                // Use the same landed input prices and fractional output quotes as dispatch.
+                let value = |basket: &BTreeMap<String, u32>, buying: bool| {
+                    let per_batch = basket
+                        .iter()
+                        .map(|(id, &qty)| {
+                            let row = node.goods[id];
+                            let price = if buying {
+                                row.input_price()
+                            } else {
+                                row.unit_price()
+                            };
+                            price * f64::from(qty)
+                        })
+                        .sum::<f64>();
+                    (per_batch * f64::from(m.batches_per_day)).round() as i128
+                };
+                daily.inputs_milli = value(&m.inputs_milli, true);
+                daily.revenue_milli = value(&m.outputs_milli, false);
+                Ok(daily)
+            },
+        )
+    }
+
+    // On-demand only. A changed margin can postpone installation, but it
+    // cannot reverse a settled purchase or release the equipment to market.
+    pub(super) fn delivered_equipment_status(
+        &self, org: &str, operator: &str, expansion: Option<(&str, i64)>,
+    ) -> String {
+        let Ok(plant) = self.credit_plant(org) else { return "场址未登记".into() };
+        let firm = plant.firm();
+        let site = self.private_credit().sites.get(org);
+        if self.enterprises.construction.removed(&firm) { return "场址已撤除".into(); }
+        if self.administrative_state.get(plant.district_id).is_some_and(|s| s.contested) {
+            return "待场址争议解除".into();
+        }
+        let lines = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
+        if let Some((destination, amount)) = expansion {
+            if self.credit_center(plant).ok().as_deref() != Some(destination) {
+                return "设备目的地与场址所属市场不符".into();
+            }
+            if self.enterprises.stopped.contains(&firm) { return "待工厂复工".into(); }
+            if site.is_some_and(|s| s.operator != org || s.status != EnterpriseStatus::Operating) {
+                return "待原买方恢复经营".into();
+            }
+            if lines >= 1000 { return "场址产能已达上限".into(); }
+            if site.is_some_and(|s| s.equipment_value > MAX_AMOUNT - amount) {
+                return "设备价值超出场址可登记上限".into();
+            }
+            return "待扩产设备入账".into();
+        }
+        let Some(order) = self.pending_kit(org) else { return "待核对改装合同".into() };
+        if !order.ready { return "待核对整套交付与原付款人经营权".into(); }
+        if lines != i64::from(order.lines) {
+            return format!("合同覆盖 {} 条产线，现有 {lines} 条，规模不符", order.lines);
+        }
+        let Some(line) = self.enterprises.lines.get(&firm) else { return "未登记生产线".into() };
+        let Some(owner) = self.organization(operator).and_then(|o| o.firm.as_deref()) else {
+            return "待确认经营主体".into();
+        };
+        if self.player_directs(operator) && self.enterprises.stopped.contains(owner) {
+            return "待经营方解除停工".into();
+        }
+        let payer = site.map_or_else(|| plant.account(), |s| s.settlement_account.clone());
+        let Some(balance) = self.ledger.default_account(owner).filter(|b| b.account_id == payer)
+            else { return "待核对经营方结算账户".into() };
+        let currency = self.organization_currency(operator);
+        let unpaid = self.wages.unpaid_for(&payer);
+        if unpaid > 0 {
+            return format!("须先补发欠薪 {}", currency.ledger_amount(i128::from(unpaid)));
+        }
+        let cash = balance.available - self.ledger.dividend_guard(&payer, &firm);
+        let options = catalog().site_options(&plant.recipe, order.lines, plant.batch_scale());
+        let (Ok(active), Ok(target)) = (options.method(line.state.current_id()), options.method(&order.target))
+            else { return "套件与当前生产线不匹配".into() };
+        if !order.matches_bill(active, target) { return "到厂物料与改装清单不符".into(); }
+        let known = |id: &str| self.site_pm_known_on(org, &plant.polity, &plant.recipe, id, self.clock.current_day());
+        if !target.unlocked(self.clock, known) { return "待目标工艺技术与年代条件满足".into(); }
+        if !crate::tech_pm::industrial::site_allows(plant.registered_key(), &target.id) {
+            return "场址不允许目标工艺".into();
+        }
+        let fee = i64::from(target.retrofit_centimes);
+        if cash < fee || cash <= 0 {
+            return format!("安装费 {}，扣除分红留款后可用 {}", currency.amount(fee), currency.amount(cash));
+        }
+        let market = &self.macro_economy.markets()[&plant.polity].id;
+        let center = self.administrative_market_book.as_ref()
+            .and_then(|b| b.plant_market(plant, market)).unwrap_or(market);
+        let Some(node) = self.macro_economy.local.get(center) else { return "待场址接入市场".into() };
+        if fee > MAX_AMOUNT - node.receipts_due { return "待当地市场结清应收款".into(); }
+        let wage_bp = self.dynamic_crises.industry_effects(self.clock.current_day()).wage_bp(plant.district_id);
+        let wages = self.macro_economy.pm_wages(center, &plant.recipe, wage_bp);
+        let terms = LocalTerms {
+            unit_centimes: &|id| node.goods.get(id).map(|g| g.price_centimes),
+            hourly_wage_milli: &wages,
+            available_electricity_milli: node.goods.get("electricity_service")
+                .map_or(0, |r| (r.produced.max(r.inventory) * 1000.).floor() as u64),
+        };
+        let Ok(decision) = self.conversion_decision(line, org, &options, &terms, known, node, cash, Some(&order.target))
+            else { return "待核对现有产线成本与报价".into() };
+        if let Some(est) = decision.estimates.iter().find(|e| e.method_id == order.target) {
+            if est.horizon_gain_milli <= 0 {
+                return format!("按当前价格，{HORIZON} 天增益不能覆盖安装费及停产损失，待行情变化");
+            }
+        } else {
+            return match decision.unavailable.iter().find(|(id, _)| *id == order.target).map(|(_, reason)| reason.as_str()) {
+                Some("insufficient electricity or no local power quote") => "待当地供电及电价满足新工艺".into(),
+                Some(r) if r.starts_with("missing wage") => "待当地工种工资报价".into(),
+                Some("insufficient supply or missing equipment quote") => "待军工生产资格与交战条件满足".into(),
+                Some(_) => "待当地投入品及产品报价齐备".into(),
+                None => "现有工艺不能直接改为合同工艺".into(),
+            };
+        }
+        if crate::tech_pm::industrial::installed_hull(active).is_some()
+            && self.occupied_merchant_hulls(&plant.account()) != 0 {
+            return "待已承运船舶全部返航".into();
+        }
+        "当前符合安装条件，待日结复核".into()
+    }
+
     fn review_method_in_round(
         &mut self,
         firm: &str,
@@ -453,11 +617,6 @@ impl InitialWorld {
         let Some(node) = self.macro_economy.local.get(&center) else {
             return Ok(());
         };
-        let available = |id: &str| {
-            node.goods
-                .get(id)
-                .map_or(0, |g| (g.inventory * 1000.).floor() as u64)
-        };
         let wage_bp = inputs.crisis
             .get_or_insert_with(|| self.dynamic_crises.industry_effects(clock.current_day()))
             .wage_bp(plant.district_id);
@@ -479,59 +638,8 @@ impl InitialWorld {
             .filter(|id| known(id))
             .collect();
         let knows = |id: &str| knows.contains(id);
-        let decision = options.evaluate_supplied(
-            &line.state,
-            clock,
-            knows,
-            &terms,
-            HORIZON,
-            |m| {
-                if m.id == "arms_factory.field_sets" && m.id != line.state.current_id()
-                    && (!self.arsenal_pattern_eligible(&org,true)
-                        || self.administration().get(plant.district_id)
-                            .and_then(|r|r.controlling_government_org_id.as_deref())
-                            .and_then(|o|self.active_opponent(o)).is_none()) {return None}
-                if m.id != line.state.current_id() && !crate::tech_pm::industrial::site_allows(plant.registered_key(), &m.id) { return None; }
-                if m.id == line.state.current_id() {
-                    return m
-                        .inputs_milli
-                        .iter()
-                        .all(|(id, &qty)| {
-                            !matches!(
-                                id.as_str(),
-                                "coal" | "coke" | "kerosene" | "crude_petroleum"
-                            ) || available(id) >= u64::from(qty) * u64::from(m.batches_per_day)
-                        })
-                        .then_some(0);
-                }
-                // Upper bound before requesting routes. A paid order can only authorize its own bill.
-                (i64::from(m.retrofit_centimes) <= cash.min(MAX_AMOUNT - node.receipts_due)
-                    && pending.as_ref().is_none_or(|order| order.target == m.id))
-                .then_some(0)
-            },
-            |m| {
-                let mut daily = m.daily_account(&terms)?;
-                // Use the same landed input prices and fractional output quotes as dispatch.
-                let value = |basket: &BTreeMap<String, u32>, buying: bool| {
-                    let per_batch = basket
-                        .iter()
-                        .map(|(id, &qty)| {
-                            let row = node.goods[id];
-                            let price = if buying {
-                                row.input_price()
-                            } else {
-                                row.unit_price()
-                            };
-                            price * f64::from(qty)
-                        })
-                        .sum::<f64>();
-                    (per_batch * f64::from(m.batches_per_day)).round() as i128
-                };
-                daily.inputs_milli = value(&m.inputs_milli, true);
-                daily.revenue_milli = value(&m.outputs_milli, false);
-                Ok(daily)
-            },
-        )?;
+        let decision = self.conversion_decision(line, &org, &options, &terms, knows, node, cash,
+            pending.as_ref().map(|order| order.target.as_str()))?;
         let target = decision.recommended_id();
         if target == line.state.current_id() {
             return Ok(());
@@ -933,6 +1041,9 @@ mod tests {
         let goods = &mut w.macro_economy.local.get_mut(&center).unwrap().goods;
         goods.get_mut("electricity_service").unwrap().set_price(1.);
         goods.get_mut("coal").unwrap().set_price(1000.);
+        let view = w.allocation_view(&w.enterprises.lines[MINE].plant.organization())?;
+        assert!(view.items.iter().any(|i| i.id == "equipment"
+            && i.detail.contains("到厂") && i.detail.contains("符合安装条件")));
         let mut mine = w.enterprises.lines.remove(MINE).unwrap();
         w.review_method(MINE, &mut mine, &BTreeMap::new())?;
         w.enterprises.lines.insert(MINE.into(), mine);
@@ -1043,6 +1154,8 @@ mod tests {
         let view = w.allocation_view(&operator)?;
         assert_eq!(view.active, before + 1);
         assert!(view.items.iter().any(|i| i.id == format!("equipment:{site}") && i.active));
+        assert_eq!(w.allocation_summary(&operator)?.active, view.active);
+        assert!(view.items.iter().any(|i| i.id == format!("equipment:{site}") && i.detail.contains("在途")));
         let lots = w.allocation_lots().filter(|l| l.pending_equipment_site() == Some(site.as_str()))
             .map(|l| {
                 assert_eq!(w.equipment_operator(l), Some(operator.as_str()));
@@ -1057,6 +1170,8 @@ mod tests {
         w.transport.advance(w.clock.snapshot().total_minutes);
         w.settle_freight()?;
         assert!(matches!(w.allocation_lot(id).unwrap().state, FreightState::Interrupted { .. }));
+        assert!(w.allocation_view(&operator)?.items.iter().any(|i|
+            i.id == format!("equipment:{site}") && i.detail.contains("中断待续运")));
         w.finance.private_credit.sites.get_mut(&site).unwrap().settlement_account = farm.account();
         w.resume_equipment_shipments()?;
         assert!(matches!(w.allocation_lot(id).unwrap().state, FreightState::Interrupted { .. }));

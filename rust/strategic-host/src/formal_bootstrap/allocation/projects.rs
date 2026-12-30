@@ -190,7 +190,7 @@ impl InitialWorld {
                     }
                 } else if lot.pending_equipment_site() == site && self.equipment_operator(lot) == Some(id) {
                     if let Some(order) = lot.pending_equipment_order() {
-                        waits.entry(order.to_owned()).or_default()
+                        waits.entry(order.to_owned()).or_insert_with(|| item.detail.clone())
                             .push_str(&format!(" lot:{} {:?}", lot.id, lot.state));
                     }
                 }
@@ -262,6 +262,10 @@ impl InitialWorld {
     }
 
     pub(super) fn projects(&self, row: &Org) -> Vec<Project> {
+        self.project_rows(row, false)
+    }
+
+    fn project_rows(&self, row: &Org, explain_equipment: bool) -> Vec<Project> {
         let id = row.id().as_str();
         let currency = self.organization_currency(id);
         let quantity = |good: &str, n: i64| self.allocation_quantity(good, i128::from(n));
@@ -356,7 +360,9 @@ impl InitialWorld {
                     }
                     for (site,phase) in &sites {
                         let key = if site == id { "equipment".into() } else { format!("equipment:{site}") };
-                        let state = if *phase == AllocationPhase::Active { "已付设备改装施工中" } else { "设备已购，等待运达与安装" };
+                        let state = if *phase == AllocationPhase::Active { "已付设备改装施工中".to_owned() }
+                            else if explain_equipment { self.equipment_progress(id, site) }
+                            else { "设备已购，等待运达与安装".to_owned() };
                         let name = OrgId::new(site).map_or_else(|_| site.clone(), |id| self.council_name(&id));
                         add(&key,"设备投资",&format!("{name}，{state}"),Some(*phase));
                     }
@@ -422,7 +428,50 @@ impl InitialWorld {
         v
     }
 
+    fn equipment_progress(&self, org: &str, site: &str) -> String {
+        use crate::formal_bootstrap::freight::FreightState;
+        let (mut arrived, mut moving, mut stopped, mut awaiting) = (0, 0, 0, 0);
+        let mut missing = None;
+        let mut expansion = None;
+        for lot in self.allocation_lots().filter(|l| l.pending_equipment_site() == Some(site)
+            && self.equipment_operator(l) == Some(org)) {
+            if let Some(destination) = lot.expansion_destination() {
+                expansion = Some((destination, lot.purchase_centimes));
+            }
+            match lot.state {
+                FreightState::Delivered { .. } => { arrived += 1; continue; }
+                FreightState::InTransit { .. } => moving += 1,
+                FreightState::Interrupted { .. } => stopped += 1,
+                FreightState::Purchased => awaiting += 1,
+                FreightState::Sold { .. } => continue,
+            }
+            missing.get_or_insert(lot.good.as_str());
+        }
+        let total = arrived + moving + stopped + awaiting;
+        if total == 0 { return "待核对设备货批".into(); }
+        let mut status = format!("已购设备到厂 {arrived}/{total} 批");
+        if let Some(good) = missing {
+            if moving > 0 { status.push_str(&format!("，在途 {moving} 批")); }
+            if stopped > 0 { status.push_str(&format!("，中断待续运 {stopped} 批")); }
+            if awaiting > 0 { status.push_str(&format!("，待发 {awaiting} 批")); }
+            let name = self.macro_economy.commodity_info(good).map_or(commodity(good), |v| v.0);
+            status.push_str(&format!("，尚缺{name}"));
+        } else {
+            status.push('，');
+            status.push_str(&self.delivered_equipment_status(site, org, expansion));
+        }
+        status
+    }
+
     pub fn allocation_view(&self, org: &str) -> io::Result<AllocationView> {
+        self.allocation_rows(org, true)
+    }
+
+    pub(in crate::formal_bootstrap) fn allocation_summary(&self, org: &str) -> io::Result<AllocationView> {
+        self.allocation_rows(org, false)
+    }
+
+    fn allocation_rows(&self, org: &str, explain_equipment: bool) -> io::Result<AllocationView> {
         let row = self.org_registry.get(&OrgId::new(org)?)?;
         let (capacity, explain) = self.execution_capacity(row);
         let mut factors = explain();
@@ -435,7 +484,7 @@ impl InitialWorld {
         }
         let available = account.map_or(0,|a| a.available);
         let book = &self.org_registry.allocation;
-        let items = self.projects(row).into_iter().map(|p| {
+        let items = self.project_rows(row, explain_equipment).into_iter().map(|p| {
             let policy = book.policy(org,&p.key);
             let stopped = policy.is_some_and(|p| p.stopped);
             let manual = policy.is_some_and(|p| p.player_target.is_some());

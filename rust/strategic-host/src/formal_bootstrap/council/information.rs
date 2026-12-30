@@ -293,7 +293,7 @@ impl InitialWorld {
                 format!("{label} · {}", self.council_name(row.id()))
             }
             Measure::Allocate(change) => {
-                let name = self.allocation_view(id.as_str()).ok()
+                let name = self.allocation_summary(id.as_str()).ok()
                     .and_then(|view| view.items.into_iter().find(|p| p.id == change.item()))
                     .map_or_else(|| change.item().to_owned(), |p| p.name);
                 let action = match change {

@@ -59,7 +59,7 @@ impl InitialWorld {
                 if row.account_balance(&self.ledger).is_ok_and(|b| b.available <= 0)
                 => Measure::Distribution(Distribution::Budget { law: None }),
             Measure::Allocate(AllocationChange::Target(key, Some(goal))) => {
-                let view = self.allocation_view(id.as_str()).ok()?;
+                let view = self.allocation_summary(id.as_str()).ok()?;
                 let item = view.items.iter().find(|i| &i.id == key)?;
                 if item.manual || item.stopped { return None; }
                 let alternative = match (goal, view.available > 0) {

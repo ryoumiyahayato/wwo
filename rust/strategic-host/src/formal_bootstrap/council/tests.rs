@@ -490,6 +490,9 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let mut waiting_since = BTreeMap::new();
     let mut previous_offices = w.org_registry.iter().filter(|r| w.convened(r))
         .map(|r| (r.id().clone(), w.org_registry.office_holder(r.id()))).collect::<BTreeMap<_,_>>();
+    let cabinet = |world: &InitialWorld| world.named_people()
+        .filter(|p| world.regime_office_for(p).is_some()).map(str::to_owned).collect::<BTreeSet<_>>();
+    let mut previous_cabinet = cabinet(&w);
     let mut changed_offices = 0;
     let duration = std::env::var("WWO_ORG_DAYS").ok()
         .and_then(|d| d.parse::<i64>().ok()).unwrap_or(56).max(56);
@@ -509,6 +512,52 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         let (actual, authorized) = w.ledger.cash_conservation();
         assert_eq!(actual, authorized, "day {day}");
         if day % 7 == 0 || day == 1 || day == duration {
+            let previous_signers = previous_offices.values().filter_map(|holder| match holder {
+                Some(Principal::Person(p)) => Some(p.as_str()),
+                _ => None,
+            }).collect::<BTreeSet<_>>();
+            let mut deaths = BTreeMap::new();
+            let mut shortages = BTreeMap::new();
+            let mut sample = None;
+            let mut madrid_status = BTreeMap::new();
+            for record in w.character.system.records() {
+                let person = record.identity.id.as_str();
+                let health = &record.health;
+                let last = w.person_livelihood(person).and_then(|l| l.last_day);
+                let reason = last.and_then(|l| l.food_shortfall).map(|r| r.label());
+                if matches!(person, "person:historical_maria_cristina" | "person:historical_alfonso_xiii") {
+                    madrid_status.insert(person, (w.government_title(madrid.as_str(), person),
+                        health.current, health.death.as_ref().map(|d| d.day), reason));
+                }
+                let role = if previous_cabinet.contains(person) { "cabinet" }
+                    else if previous_signers.contains(person) { "signer" } else { "other" };
+                if let Some(death) = &health.death {
+                    if i64::from(death.day) > observed {
+                        *deaths.entry((death.cause.as_str(), role, reason)).or_insert(0usize) += 1;
+                    }
+                } else if let (Some(food), Some(reason)) = (last, reason) {
+                    *shortages.entry((role, reason)).or_insert(0usize) += 1;
+                    let rank = (w.regime_office_for(person).is_some(), food.consecutive_shortfall_days, person);
+                    sample = Some(sample.map_or(rank, |old| rank.max(old)));
+                }
+            }
+            println!("day {day} deaths by cause/prior role/last shortage {deaths:?} living shortages {shortages:?}");
+            println!("Madrid signer {signer:?} regency {} title/health/death day/shortage {madrid_status:?}",
+                w.under_regency(madrid.as_str(), "person:historical_alfonso_xiii"));
+            if let Some((_, streak, person)) = sample {
+                let gov = w.regime_office_for(person);
+                let available = |id: &str| w.ledger.default_account(id).map(|b| b.available);
+                let paid = gov.and_then(|id| w.ledger.payment(&format!("official_support:{id}:{person}:{day}"))
+                    .map(|p| p.amount));
+                let food = w.person_livelihood(person).unwrap().last_day.unwrap();
+                let offer = food.automatic_food_offers.iter().flatten()
+                    .find(|a| a.purchased_kg < a.desired_kg);
+                println!("day {day} shortage {person} {streak} days {:?} food {}/{} expense {} post-settlement cash {:?} govt {gov:?} treasury {:?} paid {paid:?} current allowance {:?}",
+                    food.food_shortfall, food.food_received_milli, food.food_required_milli,
+                    food.automatic_food_expense, available(person), gov.and_then(available), w.official_food_allowance(person));
+                if let Some(offer) = offer { println!("first unmet food offer {offer:?}"); }
+            }
+            previous_cabinet = cabinet(&w);
             let mut activity = BTreeMap::new();
             let mut delays = BTreeMap::new();
             let mut current_wait = BTreeMap::new();
