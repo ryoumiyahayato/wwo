@@ -13,6 +13,8 @@ pub(crate) const POLITICAL_MAX: f64 = 125.;
 const BARGE: u32 = 6;
 const BROAD_BARGE: u32 = 7;
 const BARGE_WASH: u32 = 8;
+// Matrix tint only. A liner pose would resize the wash in liner_matrix.
+const SEA_FOAM_TINT: f32 = 5.;
 
 pub(crate) fn waterline(kind: VehicleKind, mpp: f64) -> f64 {
     if kind == VehicleKind::RiverBoat { (19. * mpp).min(550.) } else { (28. * mpp).min(1090.) }
@@ -170,8 +172,19 @@ impl Fleet {
                     row.admitted = draw(vessel, None);
                     if !row.admitted { continue; }
                     let afloat_trail = turned || if river { clear(trail) } else { afloat(trail, &water) };
-                    if !afloat_trail || !draw(trail, None) { continue; }
-                    if river {
+                    if !afloat_trail { continue; }
+                    // Keep the cargo stern, original scale and tested envelope.
+                    // The two foam strips fill more of its interior, so require
+                    // the same intermediate water lanes as a turning ship.
+                    let sea_foam = !river && mpp <= HANDOFF && row.progress > 0. && row.progress < 1.
+                        && (turned || clear(trail));
+                    let matrix = if sea_foam {
+                        let Some(mut matrix) = view.matrix(trail) else { continue; };
+                        matrix.0[3][3] = SEA_FOAM_TINT;
+                        Some(matrix)
+                    } else { None };
+                    if !draw(trail, matrix) { continue; }
+                    if river || sea_foam {
                         // Leave the last, fading third under the route ink.
                         row.wash_reach = (-aft - 0.68 * f64::from(wake.bounds.min[2]) * trail.scale) as f32;
                     }

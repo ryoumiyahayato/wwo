@@ -153,7 +153,7 @@ impl TrafficInk {
             };
             self.next.push(Gap {path:ribbon.map(|r|r.path),train:marker.kind==VehicleKind::Train,
                 center,radius:radius as f32});
-            if marker.kind == VehicleKind::RiverBoat && marker.wash_reach > 0. {
+            if matches!(marker.kind, VehicleKind::RiverBoat | VehicleKind::Ship) && marker.wash_reach > 0. {
                 // Project the admitted strip on the same axes as the hull.
                 // A second overlapping cut extends only aft. It has no path
                 // key so direction arrows still respond to the hull alone.
