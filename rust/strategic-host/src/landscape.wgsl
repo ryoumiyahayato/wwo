@@ -2359,8 +2359,8 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         let opening=mix(substrate,earth,.92*w.marsh+.79*gap_bed);
         substrate=mix(fringe_tone,opening,verge);
     }
-    // Damp cover admits the wet meadow. Only a measured overlap with
-    // bare soil exposes mud between the stands of sedge.
+    // Damp cover includes moss and lichen as well as herbaceous wetland.
+    // Climate can temper the stems but cannot establish inundation.
     let wet_meadow=land.damp*terrain*flatland*low_belt*(1.-earth_share)
         *(1.-smoothstep(80.,125.,mpp));
     var wet_lay=0.;
@@ -2376,7 +2376,8 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
         // the seasonal straw only on the exposed ends of existing pulls.
         let roots=mix(olive,sedges,.43+.49*riparian)*vec3f(.70,.80,.90);
         let ends=smoothstep(-.39,.52,sun+.74*fine+.39*grit);
-        let tips=mix(stems,sedges,.84*green)*blade;
+        let humid_floor=smoothstep(.28,.68,site.climate_moisture)*riparian;
+        let tips=mix(stems,sedges,.84*green+.27*humid_floor*(1.-green))*blade;
         let blades=mix(roots,tips,.16+.73*ends)
             +vec3f(.079,.068,.042)*(sun+.21*fine);
         var bed=blades;
@@ -2386,7 +2387,14 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
             let mud=mix(soil,olive,.23*green)*(.88-.21*damp+.10*aspect);
             bed=mix(blades,mud,soil_share*(.88-.29*ends));
         }
-        let open_wet=(1.-stand)*(1.-smoothstep(.01,.30,land.crop+land.urban+land.forest));
+        // A resolved crown already masks its own ground. Keep the broad
+        // forest exclusion in dry cover and under dense stands.
+        let sparse_wood=1.-smoothstep(.30,.72,land.forest);
+        let gap=humid_floor*sparse_wood*(1.-crown_mass);
+        let occupied=land.crop+land.urban;
+        let exclusion=mix(smoothstep(.01,.30,occupied+land.forest),
+                          smoothstep(.01,.30,occupied),gap);
+        let open_wet=(1.-stand)*(1.-exclusion);
         // Retain the same elevation limits while easing the falloff
         // on gently sloping, mapped wetlands above the lowland core.
         wet_lay=wet_meadow*(2.-low_belt)*open_wet;
@@ -3527,8 +3535,8 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             let loaded=cluster*(.43+.57*smoothstep(.04,.33,abs(mark.stroke)));
             let drag=mark.plant_lip*(.24+loaded*(.76+.64*open_ground+.49*sward))*(1.-.59*distant);
             // Keep the lower wet meadow visible between long oil pulls.
-            let coat=stain*ground_gain*(1.-.43*wet_lay)+tint*layer*(1.-.57*wet_lay)
-                +mix(tint,field,.42)*1.92*drag*(1.-.32*wet_lay);
+            let coat=stain*ground_gain*(1.-.43*wet_lay)+tint*layer*(1.-.42*wet_lay)
+                +mix(tint,field,.42)*1.92*drag*(1.-.20*wet_lay);
             let shade=mix(.39,1.,smoothstep(.04,.24,dot(lit,OIL_LUMA)));
             color=mix(color,lit+load*shade*coat,flat_wash);
         }
