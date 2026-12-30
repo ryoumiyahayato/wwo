@@ -286,6 +286,41 @@ fn batch2_named_voyage_refuses_missing_bunker_then_debits_real_shipowner_and_boo
 
     // Commission the actual engine through the paid PM path before exercising
     // the existing fuel, freight and replay checks.
+    commission_compound_test_ship(&mut w, firm)?;
+    let plan=w.quote_freight(lot,"area:qing_empire",ModeSet::ALL)?.with_carrier_account(carrier.clone());
+    let expected=w.marine_manifest(&plan,good,1000)?.expect("named coastal passage");
+    assert!(expected.fuel_kg>0);
+    let Bunker{unit,center,fuel_kg:coal_kg,..}=expected;
+    let market=w.macro_economy.markets()[&unit].id.clone();
+    let budget=w.ledger.cash_conservation();
+    w.macro_economy.set_test_local_inventory(&center,"coal",0.);
+    let before=w.ledger.default_account(firm).unwrap().cash;
+    let owner=w.balance().unwrap().cash;
+    assert!(w.dispatch_quoted_freight(lot,plan.clone()).is_err());
+    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before);
+    assert_eq!(w.balance().unwrap().cash,owner);
+    assert!(matches!(w.freight.lots[&lot].state,FreightState::Purchased));
+    let available=coal_kg as f64/1000.+1.;
+    w.macro_economy.set_test_local_inventory(&center,"coal",available);
+    let cost=w.macro_economy.construction_input_quote(&unit,&center,"coal",coal_kg)?;
+    let seller=w.ledger.market_cash(&market);
+    let fare=plan.fare_centimes();
+    let id=w.dispatch_quoted_freight(lot,plan.clone())?;
+    assert_eq!(w.ledger.market_cash(&market),seller+cost);
+    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before-cost);
+    assert_eq!(w.balance().unwrap().cash,owner-fare);
+    assert_eq!(w.ledger.cash_conservation(),budget);
+    assert!((w.macro_economy.local[&center].goods["coal"].inventory-1.).abs()<=1e-12);
+    assert!(w.ledger.has_payment(&format!("marine_bunker:{id}"),&carrier,&Ledger::market_account_id(&market),cost,"goods","coal"));
+    assert!(w.dispatch_quoted_freight(lot,plan).is_err());
+    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before-cost);
+    Ok(())
+}
+
+#[cfg(test)]
+pub(super) fn commission_compound_test_ship(w: &mut InitialWorld, firm: &str) -> io::Result<()> {
+    let minute=w.clock.snapshot().total_minutes;
+    let carrier=w.ledger.default_account(firm).unwrap().account_id.to_owned();
     let target="freight_network.marine_compound";
     let catalog=tech_pm::catalog();
     let method=catalog.method(target)?;
@@ -321,32 +356,5 @@ fn batch2_named_voyage_refuses_missing_bunker_then_debits_real_shipowner_and_boo
     w.clock.advance_minutes(i64::from(method.retrofit_days)*crate::formal_clock::MINUTES_PER_DAY)?;
     line.state.advance(catalog,w.clock,|_|true)?;
     w.transport.advance(w.clock.snapshot().total_minutes);
-    let plan=w.quote_freight(lot,"area:qing_empire",ModeSet::ALL)?.with_carrier_account(carrier.clone());
-    let expected=w.marine_manifest(&plan,good,1000)?.expect("named coastal passage");
-    assert!(expected.fuel_kg>0);
-    let Bunker{unit,center,fuel_kg:coal_kg,..}=expected;
-    let market=w.macro_economy.markets()[&unit].id.clone();
-    let budget=w.ledger.cash_conservation();
-    w.macro_economy.set_test_local_inventory(&center,"coal",0.);
-    let before=w.ledger.default_account(firm).unwrap().cash;
-    let owner=w.balance().unwrap().cash;
-    assert!(w.dispatch_quoted_freight(lot,plan.clone()).is_err());
-    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before);
-    assert_eq!(w.balance().unwrap().cash,owner);
-    assert!(matches!(w.freight.lots[&lot].state,FreightState::Purchased));
-    let available=coal_kg as f64/1000.+1.;
-    w.macro_economy.set_test_local_inventory(&center,"coal",available);
-    let cost=w.macro_economy.construction_input_quote(&unit,&center,"coal",coal_kg)?;
-    let seller=w.ledger.market_cash(&market);
-    let fare=plan.fare_centimes();
-    let id=w.dispatch_quoted_freight(lot,plan.clone())?;
-    assert_eq!(w.ledger.market_cash(&market),seller+cost);
-    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before-cost);
-    assert_eq!(w.balance().unwrap().cash,owner-fare);
-    assert_eq!(w.ledger.cash_conservation(),budget);
-    assert!((w.macro_economy.local[&center].goods["coal"].inventory-1.).abs()<=1e-12);
-    assert!(w.ledger.has_payment(&format!("marine_bunker:{id}"),&carrier,&Ledger::market_account_id(&market),cost,"goods","coal"));
-    assert!(w.dispatch_quoted_freight(lot,plan).is_err());
-    assert_eq!(w.ledger.default_account(firm).unwrap().cash,before-cost);
     Ok(())
 }

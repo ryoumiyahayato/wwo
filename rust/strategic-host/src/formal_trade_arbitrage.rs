@@ -2222,7 +2222,8 @@ mod tests {
         let clearing = w.ledger.default_account(CLEARING).unwrap().account_id.to_owned();
         w.ledger.transfer("fixture:producer-float", &payer, &clearing, 100, tomorrow, "purchase", &target).unwrap();
         w.macro_economy.local.get_mut(&target).unwrap().producer_cash = 100.;
-        let free = w.ledger.market_cash(&market);
+        // Leave senior producer receipts and staple cash in the market.
+        let free = w.spot_cash(&unit);
         if free > 0 { w.ledger.reserve("fixture:other", &buyer, free).unwrap(); }
         let due = w.macro_economy.spot_cash_shortfall(&unit, &w.ledger);
         if due > 0 { w.ledger.transfer("fixture:senior", &payer, &buyer, due, tomorrow, "purchase", &market).unwrap(); }
@@ -2350,6 +2351,9 @@ mod tests {
         let actor = w.player.clone();
         let request = standing_request();
         let preview = w.preview_shipment(&actor, &request).unwrap();
+        let (_, quoted, _) = w.manual_shipment_quote(&actor, &request).unwrap();
+        assert!(quoted.premium > 0);
+        let opening_lots = w.freight.lots.len();
         let id = w.add_standing_route(&actor, request.clone()).unwrap();
         assert!(w.add_standing_route(&actor, request).is_err());
         let before = cash(&w, OWNER);
@@ -2369,7 +2373,9 @@ mod tests {
         assert_eq!(lot.quantity_milli, preview.quantity_milli);
         assert!(matches!(&lot.state, FreightState::InTransit { destination, .. } if destination == TO));
         assert_eq!(w.macro_economy.local[&start].goods[GOOD].inventory, stock - 1.);
-        assert_eq!(cash(&w, OWNER), before - preview.purchase_centimes - preview.fare_centimes);
+        assert_eq!(lot.marine_premium(&w.ledger), quoted.premium);
+        let after = before - preview.purchase_centimes - preview.fare_centimes - quoted.premium;
+        assert_eq!(cash(&w, OWNER), after);
         w.validate_freight().unwrap();
         let mut invalid_actor = w.snapshot();
         invalid_actor["freight"]["standing"][id.to_string()]["actor_id"] = "unknown-actor".into();
@@ -2379,7 +2385,8 @@ mod tests {
         assert!(bootstrap.restore_native(serde_json::from_value(wrong_quantity).unwrap()).is_err());
         bootstrap.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
         w.settle_standing_routes().unwrap();
-        assert_eq!(w.freight.lots.len(), 1, "cannot dispatch twice on the same day");
+        assert_eq!(w.freight.lots.len(), opening_lots + 1, "cannot dispatch twice on the same day");
+        assert_eq!(cash(&w, OWNER), after);
 
         let party = w.market_firm(&w.market_org_id(SHOP).unwrap()).unwrap();
         let available = w.ledger.default_account(OWNER).unwrap().available;
@@ -2390,7 +2397,8 @@ mod tests {
         assert_eq!(standing.status, StandingRouteStatus::PausedNoCash);
         assert_eq!(standing.reason, Some(DenyReason::NoCash));
         assert_eq!(standing.latest_lot, Some(lot_id));
-        assert_eq!(w.freight.lots.len(), 1);
+        assert_eq!(w.freight.lots.len(), opening_lots + 1);
+        assert_eq!(cash(&w, OWNER), after);
         let (cash, base) = w.ledger.cash_conservation();
         assert_eq!(cash, base);
 
@@ -2755,13 +2763,17 @@ mod tests {
         let good="tea";
         let ask=w.quote_stock(good,1000)?.unit_centimes;
         let sample=w.buy_freight(good,1000,ask)?;
+        let operator="firm:nippon_yusen";
+        super::super::marine_propulsion::commission_compound_test_ship(&mut w, operator)?;
         let plan=w.quote_freight(sample,to,crate::transport::ModeSet::ALL)?.with_carrier_account(&carrier);
         let bid=250;
         let order=|world:&mut InitialWorld| -> io::Result<Order> {
-            Ok(Order{merchant:owner.party.org.clone(),good:good.into(),quantity:1000,premium:0,
+            let invoice=world.macro_economy.retail_quote(&unit,&stock,good,1000,ask)?;
+            let premium=world.named_cover_premium(&plan,good,invoice.amount_centimes);
+            Ok(Order{merchant:owner.party.org.clone(),good:good.into(),quantity:1000,premium,
                 terms:Consignment{origin:None,ticks:ask*PRICE_SCALE,bid,standing_route:None,standing_owner:None,
                     duties:Some(vec![]),fills:vec![],sea_discount_pending:false},
-                ask:world.macro_economy.retail_quote(&unit,&stock,good,1000,ask)?,plan:plan.clone(),profit:1,
+                ask:invoice,plan:plan.clone(),profit:1,
                 funding:Funding{supplier:BackgroundPool{stock:stock.clone(),unit:unit.clone()},
                     customer:BackgroundPool{stock:destination.clone(),unit:target.clone()},
                     capital:0,restock:0,posted:bid}})
@@ -2769,7 +2781,8 @@ mod tests {
         assert!(w.spot_cash(&target)>=bid);
         let a=order(&mut w)?;
         let bunker=w.marine_manifest(&a.plan,&a.good,a.quantity)?.expect("charted named coastal leg");
-        let operator="firm:nippon_yusen";
+        assert_eq!(bunker.owner,operator);
+        assert_eq!(bunker.good,"coal");
         let port = bunker.center;
         let market = w.macro_economy.markets()[&bunker.unit].id.clone();
         let store = a.funding.supplier.stock.clone();
@@ -2791,8 +2804,13 @@ mod tests {
         let totals=w.ledger.cash_conservation();
         let a = order(&mut w)?;
         let quantity = a.quantity;
+        let merchant_cash = cash(&w,&owner.party.firm);
+        let premium = a.premium;
+        let outlay = a.ask.amount_centimes + a.plan.fare_centimes() + premium;
         let id = w.freight.next_id()?;
         assert!(w.book_arbitrage(&owner,a)?);
+        assert_eq!(cash(&w,&owner.party.firm),merchant_cash-outlay);
+        assert_eq!(w.freight.lots[&id].marine_premium(&w.ledger),premium);
         let ticket = w.freight.lots[&id].dispatches[0].reservation_id;
         assert!(w.ledger.has_payment(&format!("marine_bunker:{ticket}"),&carrier,
             &Ledger::market_account_id(&market),cost,"goods","coal"));
@@ -3251,8 +3269,15 @@ mod tests {
 
     #[test]
     fn p490_consignment_cancellation_releases_duty_without_paying_treasury() {
-        let b = WorldBootstrap::load().unwrap();
+        use crate::formal_bootstrap::bulk_trade::tests::three_continent_markets;
+        let b = three_continent_markets(&[
+            (531, FROM, "administrative_region:gb_historic_surrey", "british_isles_1900", 2),
+        ]);
         let mut w = fixture(&b);
+        let origin = w.administrative_opening.places[FROM];
+        std::sync::Arc::make_mut(&mut w.administrative_state).set_control(
+            origin, "organization:gov_british_isles_1900", crate::administrative::Occupation::Unoccupied,
+        );
         let merchants = w.freight_merchants();
         let owner = merchants.iter().find(|m| m.party.firm == OWNER).unwrap();
         let carrier = merchants.iter().find(|m| m.party.firm == CARRIER).unwrap();
@@ -3263,21 +3288,29 @@ mod tests {
         // can hold it only at a later station. Reserve an actual future
         // departure so this case exercises cancellation before customs.
         let now = w.clock.snapshot().total_minutes;
-        let modes = policy.modes(&owner.station, &carrier.station, None).unwrap();
-        order.plan = w.transport.quote_service_from_origin(&owner.place, &carrier.station, &owner.place, modes,
+        let modes = policy.modes_for_good(&owner.station, &carrier.station, None, GOOD).unwrap();
+        let future = w.transport.quote_service_from_origin(&owner.place, &carrier.station, &owner.place, modes,
             order.plan.load_units(), now + 1, Traffic::PlayerFreight).unwrap()
             .with_carrier_account(&carrier.party.account);
+        let supplier = &order.funding.supplier;
+        order.plan = w.quote_liner(future, GOOD, order.quantity, &supplier.unit, &supplier.stock,
+            order.ask.amount_centimes).unwrap();
+        order.premium = w.named_cover_premium(&order.plan, GOOD, order.ask.amount_centimes);
         let fare = order.plan.fare_centimes();
         let terminal = order.plan.route().from.clone();
         assert!(order.plan.first_departure_minute() > now && fare > 0);
+        let id = w.freight.next_id().unwrap();
+        let reference = format!("freight-lot:{id}");
+        let premium = order.premium;
         assert!(w.book_arbitrage(owner, order).unwrap());
         let owner_before = cash(&w, OWNER);
-        let lot = &w.freight.lots[&1];
+        let lot = &w.freight.lots[&id];
+        assert_eq!(lot.marine_premium(&w.ledger),premium);
         let order = lot.arbitrage.as_ref().unwrap();
         let duty = order.duty_total().unwrap();
         assert!(duty > 0);
         let held = order.bid;
-        assert_eq!(w.ledger.held_import_duty("freight-lot:1", &owner.party.account).unwrap(), duty);
+        assert_eq!(w.ledger.held_import_duty(&reference, &owner.party.account).unwrap(), duty);
         let FreightState::InTransit { reservation_id, .. } = lot.state else { panic!("no shipment") };
         let market = w.macro_economy.markets()[w.market_unit_at(TO).unwrap()].id.clone();
         let before = w.ledger.market_cash(&market);
@@ -3285,11 +3318,11 @@ mod tests {
         w.transport.stop(reservation_id).unwrap();
         assert_eq!(w.transport.held(reservation_id), Some(terminal.as_str()));
         w.settle_freight().unwrap();
-        assert!(matches!(w.freight.lots[&1].state, FreightState::Interrupted { .. }));
+        assert!(matches!(w.freight.lots[&id].state, FreightState::Interrupted { .. }));
         assert_eq!(cash(&w, OWNER), owner_before + fare);
         assert_eq!(w.ledger.market_cash(&market), before + held);
-        assert_eq!(w.ledger.held_import_duty("freight-lot:1", &owner.party.account).unwrap(), 0);
-        assert!(w.ledger.payment("arrival-duty:freight-lot:1:0").is_none());
+        assert_eq!(w.ledger.held_import_duty(&reference, &owner.party.account).unwrap(), 0);
+        assert!(w.ledger.payment(&format!("arrival-duty:{reference}:0")).is_none());
         assert_eq!(w.ledger.cash_conservation(), cash_before);
         w.validate_freight().unwrap();
     }
