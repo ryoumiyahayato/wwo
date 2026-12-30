@@ -14,7 +14,7 @@ mod living;
 mod farming;
 mod seasonal;
 mod background_wages;
-pub(crate) use background_wages::{FactoryWorkerPay,IndustryAttendance,IndustryWorker};
+pub(crate) use background_wages::{IndustryAttendance,IndustryWorker};
 use background_wages::{BackgroundWages, Shift as BackgroundShift, Source as WorkSource, Window as WageWindow, WorkKind};
 
 type BackgroundShifts = BTreeMap<WorkSource, BackgroundShift>;

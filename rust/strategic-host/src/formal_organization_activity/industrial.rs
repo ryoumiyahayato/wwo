@@ -76,7 +76,35 @@ impl InitialWorld {
                 || self.population.opening_geography(pool).iter().rev().nth(1).is_some_and(|(id,_)| *id == p.labor_pool)))
     }
 
-    fn shift_restriction(&self, person: &str, p: &IndustrialPlant, operator: &str, appointed: bool) -> Option<&'static str> {
+    pub(super) fn factory_excluded_officers(&self) -> BTreeSet<&str> {
+        let mut offices = BTreeMap::new();
+        for (id, person) in self.appointed_organization_officers() {
+            offices.entry(person).and_modify(|entry| *entry = None).or_insert(Some(id));
+        }
+        offices.into_iter().filter_map(|(person, office)| {
+            let liaison = office.is_some_and(|id| self.organization(id).is_some_and(|org|
+                org.kind == OrganizationKind::MutualAid && org.terms.is_none()
+                && org.account.is_none() && org.firm.is_none() && self.active_coordinator(id) == Some(person)));
+            (!liaison).then_some(person)
+        }).collect()
+    }
+
+    pub(super) fn factory_contract_conflict(&self, person: &str) -> Option<&'static str> {
+        if self.work.contract_booking(person).is_some() { return Some("原合同已有排班"); }
+        let job = self.work.contract(&self.work_opening, person)?;
+        if self.work_opening.manager_job(&job.id).is_some() || self.work_opening.entry_job(&job.id).is_none()
+            || !self.work_opening.regional_employer(&job.employer)
+            || !self.work_opening.organization(&job.employer).is_some_and(|id|
+                self.organization(id).is_some_and(|org| org.is_merchant())
+                && !matches!(self.effective_organization_role(id, person),
+                    Some(OrganizationRole::Manager | OrganizationRole::Owner))
+                && !self.org_can_operate(id, person)) {
+            return Some("仅普通门市合同可兼工");
+        }
+        self.merchant_needs_worker(&job.employer).then_some("原门市有待办订单")
+    }
+
+    fn shift_restriction(&self, person: &str, p: &IndustrialPlant, operator: &str, office_conflict: bool) -> Option<&'static str> {
         if !self.eligible_for_civil_work(person) || !self.person_age_years(person).is_ok_and(|a| (18..=64).contains(&a))
             || self.ledger.default_account(person).is_none() { return Some("须为有账户、健康可上工的 18 至 64 岁民工"); }
         if !self.shift_district(person).is_some_and(|district| self.shift_reachable(district, p)) {
@@ -85,17 +113,17 @@ impl InitialWorld {
         if !self.in_factory_pool(person, p) {
             return Some("不在该厂招工人口池");
         }
-        if self.work.contract_booking(person).is_some() || self.work.dock.contains_key(person)
+        if let Some(reason) = self.factory_contract_conflict(person) { return Some(reason); }
+        if self.work.dock.contains_key(person)
             || self.character_action_busy(person) || person == self.player &&
                 (self.player_day.booking.is_some() || self.commute_base().is_some()) {
             return Some("已有工作、通勤或个人安排");
         }
         if self.on_regime_strike(person) || self.regime_office_for(person).is_some()
-            || appointed
+            || office_conflict
             || matches!(self.effective_organization_role(operator, person),
                 Some(OrganizationRole::Manager | OrganizationRole::Owner))
-            || self.org_can_operate(operator, person)
-            || self.work.contract(&self.work_opening, person).is_some_and(|j| self.work_opening.manager_job(&j.id).is_some()) {
+            || self.org_can_operate(operator, person) {
             return Some("罢工、任职或经营职责限制");
         }
         if self.work.factory_staff.get(person).is_some_and(|b| b.operator != operator && self.factory_employee(&b.operator, person)) {
@@ -117,7 +145,7 @@ impl InitialWorld {
     pub fn local_factory_shifts(&self) -> Vec<(String, String, String, i64, usize, Option<String>)> {
         let mut rows = Vec::new();
         let Some(district) = self.shift_district(&self.player) else { return rows };
-        let appointed = self.appointed_organization_officers().any(|(_, who)| who == self.player);
+        let office_conflict = self.factory_excluded_officers().contains(self.player.as_str());
         let end = (self.clock.current_day()+1)*MINUTES_PER_DAY;
         for (p, _) in self.industrial_plants().filter(|(p,_)|
             p.district_id == district || self.operating_district(p) == Some(district)) {
@@ -139,7 +167,7 @@ impl InitialWorld {
             let start = end - hours * MINUTES_PER_HOUR;
             let reason = if self.work.industrial.contains_key(&self.player) { Some("已登记本日班次") }
                 else if self.clock.snapshot().total_minutes >= start { Some("本日已开班") }
-                else { self.shift_restriction(&self.player, p, &operator, appointed) };
+                else { self.shift_restriction(&self.player, p, &operator, office_conflict) };
             rows.push((p.site(), operator, p.site_name.clone(), start, posts, reason.map(str::to_owned)));
         }
         rows.sort_by_key(|r| r.5.is_some());
@@ -155,8 +183,8 @@ impl InitialWorld {
             || !self.industrial_watch(p).is_some_and(|(h,n)| n > 0 && end-h*MINUTES_PER_HOUR == start) {
             return Err(invalid("招工条件已变或已登记"));
         }
-        let appointed = self.appointed_organization_officers().any(|(_, who)| who == self.player);
-        if let Some(reason) = self.shift_restriction(&self.player, p, operator, appointed) { return Err(invalid(reason)); }
+        let office_conflict = self.factory_excluded_officers().contains(self.player.as_str());
+        if let Some(reason) = self.shift_restriction(&self.player, p, operator, office_conflict) { return Err(invalid(reason)); }
         let rank = self.work.industrial.values().filter(|b| b.site == site).map(|b| b.rank).max().unwrap_or(0)+1;
         self.work.industrial.insert(self.player.clone(), FactoryBooking {
             site: site.into(), operator: operator.into(), start, end, rank, center: None,
@@ -237,7 +265,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn industrial_candidates(&self, minute: i64) -> BTreeMap<String, Vec<IndustryApplicant>> {
         let mut out = BTreeMap::<String, Vec<IndustryApplicant>>::new();
         if self.work.industrial.is_empty() { return out; }
-        let officers: BTreeSet<_> = self.appointed_organization_officers().map(|(_, who)| who).collect();
+        let officers = self.factory_excluded_officers();
         for (who, b) in &self.work.industrial {
             let Some(p) = self.shift_plant(&b.site) else { continue };
             let Some(pool) = self.population.unit_for_person(who) else { continue };
@@ -285,16 +313,17 @@ impl InitialWorld {
                     .is_some_and(|p| p.ordinary_paid < p.ordinary_due));
             !rows.is_empty()
         });
-        // Existing unemployed residents can seek work at yesterday's productive
+        // Residents without prior commitments can seek work at yesterday's productive
         // sites. Only consult the daily batch index when someone is available.
         let mut seekers = BTreeMap::<_,Vec<String>>::new();
-        let officers: BTreeSet<_> = self.appointed_organization_officers().map(|(_, who)| who).collect();
-        for who in self.named_people().filter(|who| *who != self.player && !self.work.has_contract(who)
+        let officers = self.factory_excluded_officers();
+        for who in self.named_people().filter(|who| *who != self.player
             && !officers.contains(*who) && self.work.booking(who).is_none()
             && self.eligible_for_civil_work(who) && self.ledger.default_account(who).is_some()
             && !self.character_action_busy(who) && self.regime_office_for(who).is_none()) {
             if let Some(d) = self.shift_district(who) { seekers.entry(d).or_default().push(who.into()); }
         }
+        drop(officers);
         if seekers.is_empty() { return; }
         let end = minute + MINUTES_PER_DAY;
         let mut requests = BTreeMap::new();

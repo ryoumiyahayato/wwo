@@ -10,7 +10,7 @@ pub(super) type Shares = [i64; GROUPS];
 mod snapshot_wire;
 mod finality;
 mod industry;
-pub(crate) use industry::{IndustryAttendance, IndustryWorker, FactoryWorkerPay};
+pub(crate) use industry::{IndustryAttendance, IndustryWorker};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]

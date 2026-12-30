@@ -813,16 +813,29 @@ mod tests {
         world.fill_local_vacancies(place, None, vec![worker.into()], &members).unwrap();
         assert_eq!(world.work.contract(&world.work_opening, worker).unwrap().id, job);
         assert!(!world.work.has_referral(worker, &job));
+        assert_eq!(world.factory_contract_conflict(worker), Some("原门市有待办订单"));
         world.book_work_as(worker).unwrap();
+        assert_eq!(world.factory_contract_conflict(worker), Some("原合同已有排班"));
         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
         let mut world = bootstrap.restore_native(serde_json::from_value(world.snapshot()).unwrap()).unwrap();
         assert_eq!(world.counter_handover_workers(firm), BTreeSet::from([worker]));
         assert!(!world.merchant_needs_worker(firm));
+        assert_eq!(world.factory_contract_conflict(worker), None);
+        // Both residents choose to await another counter order. Withdraw any
+        // provisional factory applications before releasing the shop contract.
+        let liaison = world.active_coordinator(office).unwrap().to_owned();
+        assert!(!world.factory_excluded_officers().contains(liaison.as_str()));
+        for person in [worker, liaison.as_str()] {
+            if let Some(b) = world.work.industrial.get(person).cloned() {
+                let previous = std::mem::replace(&mut world.player, person.to_owned());
+                world.cancel_factory_shift(&b.site, b.start).unwrap();
+                world.player = previous;
+            }
+        }
         world.settle_organization_employment().unwrap();
         assert_eq!(world.work.contract(&world.work_opening, worker).unwrap().id, job);
         assert!(world.work.booking(worker).is_none());
         world.work.release(worker).unwrap();
-        let liaison = world.active_coordinator(office).unwrap().to_owned();
         world.settle_organization_employment().unwrap();
         assert!(!world.work.has_contract(&liaison), "no counter order, no vacancy");
         world.materialize_resident(novice, "Applicant".into(), place, 1875, None).unwrap();
