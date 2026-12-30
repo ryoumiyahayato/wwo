@@ -5237,13 +5237,18 @@ fn lamplight(ll:vec2f,world:vec3f,pixel:vec2f,mpp:f32) -> vec2f {
         }
         fleck=unresolved*mix(point,fleck,smoothstep(46.,136.,mpp));
     }
-    if view.scene_flags.x!=0u {
+    let housing=view.scene_flags.x!=0u;
+    let district_tail=mpp>94. && mpp<210. && view.settings.y<.5 && view.map_style.y>.5
+        && view.viewport.w==1. && view.road_layer.y==0u;
+    if housing || district_tail {
         // Street faces become subpixel before the mesh lights fade. Carry
         // their strongest clusters across the handoff on dense lots only.
-        // Restore the ordinary distant response before the mesh flag clears.
         let dense=smoothstep(.46,.84,density)*smoothstep(.45,.78,block.x);
         let carry=cluster*(.11+.29*knot)*smoothstep(30.,52.,mpp)*(1.-unresolved);
-        let peak=unresolved*(1.-smoothstep(94.,120.,mpp));
+        // Keep the clustered windows subdued into the district fade.
+        // Without resident housing, ease in to the same weight by 120.
+        let handoff=select(smoothstep(94.,120.,mpp),unresolved,housing);
+        let peak=handoff*(1.-smoothstep(94.,210.,mpp));
         fleck=fleck*(1.-.36*dense*peak)+dense*carry;
     }
     let windows=(.25+.31*density)*fleck;
