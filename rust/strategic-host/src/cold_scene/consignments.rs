@@ -61,6 +61,7 @@ impl Fleet {
         let mpp = view.mpp;
         let mut pending: BTreeMap<usize, (&mut Marker, Pose, Matrix)> = BTreeMap::new();
         for row in markers.iter_mut().take(MAX_ROWS / 2) {
+            row.reduced_hull_length = None;
             row.wash_reach = 0.;
             if let Some(turn) = row.water_turn { row.model_heading = Some(turn.course); }
             let Some(heading) = row.model_heading else { continue; };
@@ -136,6 +137,7 @@ impl Fleet {
                     }
                     if river && !close_barge {
                         row.admitted = draw(vessel, None);
+                        if row.admitted && vessel.scale < nominal { row.reduced_hull_length = Some(length); }
                         continue;
                     }
                     // The barge's flat stern is at min Z. Both washes start
@@ -171,6 +173,7 @@ impl Fleet {
                     }
                     row.admitted = draw(vessel, None);
                     if !row.admitted { continue; }
+                    if vessel.scale < nominal { row.reduced_hull_length = Some(length); }
                     let afloat_trail = turned || if river { clear(trail) } else { afloat(trail, &water) };
                     if !afloat_trail { continue; }
                     // The two foam strips fill more of the envelope, so require

@@ -142,8 +142,14 @@ impl TrafficInk {
             let ribbon = self.ribbons.binary_search_by(|r| paths[r.path].id.cmp(&marker.segment_id))
                 .ok().map(|i| &self.ribbons[i]);
             let radius = match marker.kind {
-                VehicleKind::RiverBoat => (550. / camera.mpp).min(19.) * 0.5 + 1.5,
-                VehicleKind::Ship => (1090. / camera.mpp).min(28.) * 0.5 + 1.5,
+                VehicleKind::RiverBoat | VehicleKind::Ship => {
+                    let length = match marker.reduced_hull_length {
+                        Some(metres) => metres / camera.mpp,
+                        None if marker.kind == VehicleKind::RiverBoat => (550. / camera.mpp).min(19.),
+                        None => (1090. / camera.mpp).min(28.),
+                    };
+                    length * 0.5 + 1.5
+                }
                 VehicleKind::Train if ribbon.is_some_and(|r| !r.water) => {
                     let x = camera::dot(projection.axes[0],heading);
                     let y = camera::dot(projection.axes[1],heading) * projection.pitch_cos;

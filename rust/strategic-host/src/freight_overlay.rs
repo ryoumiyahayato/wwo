@@ -181,7 +181,10 @@ pub struct Marker {
     // The key survives filtering out untracked markers before model admission.
     #[serde(skip)]
     pub(crate) rail_meet: Option<(usize, f64)>,
-    /// Distance aft of the barge centre to the visible wash, in model metres.
+    /// Admitted hull length in metres when this frame required a smaller footprint.
+    #[serde(skip)]
+    pub(crate) reduced_hull_length: Option<f64>,
+    /// Distance aft of the vessel centre to the visible wash, in model metres.
     #[serde(skip)]
     pub(crate) wash_reach: f32,
     /// A logistics observer can see rows that have no public vehicle detail.
@@ -853,7 +856,7 @@ fn project_map(snapshot: &Snapshot, geometry: &BTreeMap<String, RouteGeometry>, 
             pixels_per_minute: candidate.pixels_per_minute,
             position: candidate.position, tangent: candidate.tangent, lon_lat: candidate.lon_lat,
             model_heading: candidate.model_heading, water_turn: water_turn.filter(|_| camera.mpp <= HANDOFF),
-            admitted: false, wash_reach: 0., selectable: candidate.cargo.selectable,
+            admitted: false, reduced_hull_length: None, wash_reach: 0., selectable: candidate.cargo.selectable,
             rail_meet: candidate.meet.and_then(|(j, distance)|
                 (candidates[j].meet.map(|p| p.0) == Some(index)).then_some((index.min(j), distance))),
             kind: candidate.kind, segment_id: candidate.cargo.segment_id.clone(),
