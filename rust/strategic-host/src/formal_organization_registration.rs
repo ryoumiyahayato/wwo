@@ -468,6 +468,25 @@ impl InitialWorld {
         self.materialize_organization_members(directory.opening().filter(|org| org.kind != OrganizationKind::Government))
     }
 
+    // A pre-register slot has no evidence of voluntary membership or ordinary
+    // appointments. Only the dated historical roster establishes an original
+    // office. Current holders and succession remain in their own saved records.
+    pub(super) fn legacy_organization_members(&self) -> io::Result<OrganizationMembers> {
+        let mut members = OrganizationMembers::default();
+        for office in historical_offices()? {
+            let Some(row) = self.runtime_people.get(office.person) else { continue };
+            if row.name != office.name || row.origin.place_id != office.seat
+                || row.origin.birth_year != office.birth_year || row.born_day.is_some() {
+                return Err(invalid("historical officeholder differs from the saved resident"));
+            }
+            let org = &self.organization_directory.rows[office.organization];
+            if org.principal() == Some(office.person) {
+                members.appointments.insert(org.id.clone());
+            }
+        }
+        Ok(members)
+    }
+
     pub(super) fn initialize_historical_offices(&mut self) -> io::Result<()> {
         let directory = Arc::clone(&self.organization_directory);
         for office in historical_offices()? {
@@ -1523,6 +1542,11 @@ mod tests {
             assert_eq!(restored.player_current_place(), Some(destination.as_str()));
             assert_eq!(restored.player_home(), origin);
             assert!(!restored.org_can_operate(&org.id, &restored.player));
+            let legacy = restored.legacy_organization_members().unwrap();
+            assert!(legacy.appointments.contains(office.organization));
+            assert!(legacy.appointments.iter().all(|id|
+                restored.organization(id).is_some_and(|org| org.kind == OrganizationKind::Government)));
+            assert!(legacy.volunteers.is_empty());
         }
     }
 
@@ -1645,12 +1669,22 @@ mod tests {
         for key in ["scenario_budget", "transactions"] {
             assert_eq!(field(map(&ledger).unwrap(), key).unwrap(), field(map(&old_snapshot["ledger"]).unwrap(), key).unwrap());
         }
-        assert_eq!(world.organization_members("organization:opening_berlin_association").len(), 2);
-        let association = world.organization("organization:opening_berlin_association").unwrap();
+        assert!(world.named_people().eq(old.named_people()));
+        assert!(world.runtime_people.keys().eq(old.runtime_people.keys()));
+        let personal = |ledger: &Ledger| ledger.cash_accounts()
+            .filter(|(_, role, _)| *role == "personal_cash")
+            .map(|(id, _, cash)| (id.to_owned(), cash)).collect::<BTreeMap<_, _>>();
+        assert_eq!(personal(&world.ledger), personal(&old.ledger));
+        assert!(world.organization_members("organization:opening_berlin_association").is_empty());
+        for id in ["organization:opening_berlin_association", "organization:opening_berlin_merchant"] {
+            let org = world.organization(id).unwrap();
+            for resident in org.officer.iter().chain(org.opening_member.as_ref()) {
+                assert!(world.person(&resident.person).is_none());
+                assert!(world.ledger.default_account(&resident.person).is_none());
+            }
+        }
         let pool = if historical { "administrative_region:germany_preussen" } else { "german_empire" };
-        assert_eq!(world.population.unit_for_person(&association.officer.as_ref().unwrap().person), Some(pool));
-        assert_eq!(world.market_unit_for_person(&association.officer.as_ref().unwrap().person), Some("german_empire"));
-        assert_eq!(world.population.unclassified(pool), old.population.unclassified(pool).map(|count| count - 3));
+        assert_eq!(world.population.unclassified(pool), old.population.unclassified(pool));
         if historical {
             let paris = world.organization("organization:opening_paris_association").unwrap();
             assert!(world.person(&paris.officer.as_ref().unwrap().person).is_none());

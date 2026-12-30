@@ -471,8 +471,10 @@ impl WorldBootstrap {
         world.livelihood = saved.livelihood;
         world.households = saved.households;
         let minute = clock.snapshot().total_minutes;
-        let migrate_organizations = saved.organization_members.is_none();
-        world.organization_members = saved.organization_members.unwrap_or_default();
+        world.organization_members = match saved.organization_members {
+            Some(members) => members,
+            None => world.legacy_organization_members()?,
+        };
         saved.retired_land_battles.validate(clock)?;
         let battle_changes = || saved.land_battle_history.iter()
             .chain(saved.land_battle.iter()).filter_map(WorldLandBattle::control_change);
@@ -657,7 +659,6 @@ impl WorldBootstrap {
         { return Err(invalid("invalid saved personal activity")); }
         world.activity = saved.activity;
         world.counters = saved.counters;
-        if migrate_organizations { world.initialize_organization_members()?; }
         if migrate_regime { world.initialize_governance()?; }
         world.validate_governance()?;
         world.reconcile_government_vacancies();
