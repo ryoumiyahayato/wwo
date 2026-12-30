@@ -2675,14 +2675,23 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
                 +near_soil*vec3f(.092,.083,.058)*light;
             // The modern built mask supplies no historical street or crop.
             // Continue the surrounding seasonal wash through its dry soil.
-            let floor_share=near_soil*low_belt*(1.-farm)*(1.-smoothstep(.02,.32,land.forest+land.bare));
+            let low_soil=near_soil*low_belt*(1.-smoothstep(0.,.24,land.forest+land.bare));
+            // Limit the second coat even when a trace of trees disables
+            // open_mix. Keep the underlying valley wash through the core.
+            let soil_limit=remainder*(.68+.09*smoothstep(.32,.92,land.urban));
+            floor_blend=mix(floor_blend,min(floor_blend,soil_limit),low_soil);
+            let floor_share=low_soil*(1.-farm);
             let turn=clamp(1.32*sunward+.61*near_bend+.33*sweep_light,-.56,.56);
             let seep=smoothstep(.12,.80,.42*wet+.46*damp_soil+.34*valley
                 +.21*low_green-.36*turn);
             let exposed=mix(ochre,pasture*blade,.44);
             let shaded=mix(olive,herb,.31)*vec3f(.77,.84,.91);
             let lay=mix(exposed,shaded,seep)+vec3f(.137,.119,.081)*turn;
-            floor_tone=mix(floor_tone,lay,.74*floor_share);
+            // Carry seasonal hue farther than value. Keep the signed
+            // exposure and hollow light already present in the soil.
+            let shift=lay-floor_tone;
+            let value=dot(shift,OIL_LUMA);
+            floor_tone+=floor_share*(.69*shift-vec3f(.47*value));
         }
     }
     let valley_snow=frost_tone+vec3f(.088,.073,.047)*sweep_light;
