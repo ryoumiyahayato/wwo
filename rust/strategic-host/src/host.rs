@@ -765,7 +765,8 @@ impl Host {
 
     // Before reprojection a retained marker belongs to the previous paint.
     // publish_snapshot clears these representatives when the visible book
-    // changes. A missing or offscreen first row simply forgoes catch-up.
+    // changes. Any visible representative spanning the step can confirm
+    // continuity for the shared clock, regardless of list order.
     fn continuing_freight(&self, minute:i64)->bool {
         let Some(session)=self.state.session.as_ref() else {return false;};
         let good=if self.mode==Mode::Economic {self.logistics_ui.good.as_deref()} else {None};
@@ -773,19 +774,20 @@ impl Host {
             || minute % wwo_map_lab::formal_clock::MINUTES_PER_DAY < 15
             || !self.published_map.as_ref().is_some_and(|m|m.cargo && m.cargo_date==Some(self.state.date))
             || !self.logistics.published_for(session,good,self.state.administration_revision) {return false;}
-        let Some(marker)=self.logistics.cargo_markers().first() else {return false;};
-        let [x,y]=marker.position;
-        let glyph = self.mode==Mode::Economic && self.camera.mpp>=crate::cold_scene::consignments::POLITICAL_MAX
-            && marker.pixels_per_minute>0.;
-        if !(marker.admitted || glyph) || !(0.0..self.size[0] as f32).contains(&x)
-            || !(0.0..self.size[1] as f32).contains(&y) {return false;}
         let Some(data)=self.logistics.snapshot() else {return false;};
-        let id=&marker.representative;
-        let Ok(i)=data.cargo.binary_search_by_key(&id.reservation_id,|row|row.reservation) else {return false;};
-        let row=&data.cargo[i];
-        row.edge==marker.segment_id && id.lot_id.as_deref()==Some(row.lot.as_str())
-            && id.commodity_id.as_deref()==Some(row.good.as_str())
-            && row.starts<=minute-15 && minute<row.ends
+        self.logistics.cargo_markers().iter().any(|marker| {
+            let [x,y]=marker.position;
+            let glyph = self.mode==Mode::Economic && self.camera.mpp>=crate::cold_scene::consignments::POLITICAL_MAX
+                && marker.pixels_per_minute>0.;
+            if !(marker.admitted || glyph) || !(0.0..self.size[0] as f32).contains(&x)
+                || !(0.0..self.size[1] as f32).contains(&y) {return false;}
+            let id=&marker.representative;
+            let Ok(i)=data.cargo.binary_search_by_key(&id.reservation_id,|row|row.reservation) else {return false;};
+            let row=&data.cargo[i];
+            row.edge==marker.segment_id && id.lot_id.as_deref()==Some(row.lot.as_str())
+                && id.commodity_id.as_deref()==Some(row.good.as_str())
+                && row.starts<=minute-15 && minute<row.ends
+        })
     }
 
     fn pick_transport(&mut self, point: [f64; 2]) -> bool {
