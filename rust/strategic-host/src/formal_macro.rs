@@ -1274,17 +1274,27 @@ impl MacroEconomy {
         if self.local.get(&center).is_some_and(|m| &m.unit == unit) { return Some((unit, center)); }
         // The national warehouse is physically at its established capital.
         // Do not teleport reserve coal from it to an unstocked remote quay.
-        let capital = network.market_capital(unit)?;
-        if network.routing_node(shore).zip(network.routing_node(capital))
-            .is_some_and(|(a,b)|a==b) { return Some((unit, market.id.clone())); }
-        None
+        let station = network.routing_node(shore)?;
+        if network.market_capital(unit).and_then(|capital| network.routing_node(capital)) == Some(station) {
+            return Some((unit, market.id.clone()));
+        }
+        // The quay uses the operating hub ID, while a census warehouse can
+        // retain its place ID. A matching name alone never establishes access.
+        let (jurisdiction, city) = station.strip_prefix("hub:")?.split_once(':')?;
+        if jurisdiction != unit.as_str() { return None; }
+        let place = format!("place:{city}");
+        if network.routing_node(&place) != Some(station) || network.unit_at(&place)? != unit.as_str() {
+            return None;
+        }
+        let center = format!("market:center:{place}");
+        self.local.get(&center).filter(|m| &m.unit == unit).map(|_| (unit.as_str(), center))
     }
 
     pub(crate) fn quote_pooled_sea(&self, transport: &Operations, plan: Plan, traffic: Traffic, latest: i64)
         -> io::Result<Plan> {
         transport.price_pooled_steam(plan, traffic, latest, |shore, kg| {
             let (unit, center) = self.pooled_bunker_market(transport, shore)
-                .ok_or_else(|| invalid("装料码头没有相连的本地燃料货架。"))?;
+                .ok_or_else(|| invalid(format!("装料码头 {shore} 没有相连的本地燃料货架。")))?;
             let estimate = self.construction_input_quote(unit, &center, "coal", kg)?;
             Ok(crate::transport::operations::BunkerCall { unit: unit.to_owned(),
                 center, good: "coal".into(), kg, estimate })

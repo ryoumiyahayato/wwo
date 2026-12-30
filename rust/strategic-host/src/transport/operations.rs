@@ -85,6 +85,9 @@ impl Plan {
     }
     pub(crate) fn merchant_cover(&self) -> bool { self.insured_merchant }
     pub(crate) fn pooled_steam(&self) -> bool { self.pooled_steam }
+    pub(crate) fn bunker_stops(&self) -> impl Iterator<Item = (&str, &BunkerCall)> {
+        self.bunker_calls.iter().map(|(&i, call)| (self.route.legs[i].from.as_str(), call))
+    }
     fn with_quay_at(&self, leg: usize) -> bool {
         self.liner_fuel_fare.is_some() || self.bunker_calls.contains_key(&leg)
     }
@@ -1716,11 +1719,11 @@ impl Operations {
     }
 
     pub fn advance(&mut self, now: i64) {
-        self.advance_with_bunkering(now, |_, _, _, _, _, _| None);
+        self.advance_with_bunkering(now, |_, _, _, _, _, _, _| None);
     }
 
     pub(crate) fn advance_with_bunkering(&mut self, now: i64,
-        mut load_bunker: impl FnMut(u64, usize, &Plan, &BunkerCall, i64, Traffic) -> Option<i64>) {
+        mut load_bunker: impl FnMut(&Self, u64, usize, &Plan, &BunkerCall, i64, Traffic) -> Option<i64>) {
         while let Some(at) = self.next_event().filter(|&at| at <= now) {
             self.advance_access(at);
             let mut ready = Vec::new();
@@ -1779,7 +1782,7 @@ impl Operations {
                 let paid = self.can_start(id).then(|| {
                     let r = &self.state.reservations[&id];
                     match r.plan.bunker_calls.get(&r.leg) {
-                        Some(call) => load_bunker(id, r.leg, &r.plan, call, at, r.traffic),
+                        Some(call) => load_bunker(self, id, r.leg, &r.plan, call, at, r.traffic),
                         None => Some(0),
                     }
                 }).flatten();

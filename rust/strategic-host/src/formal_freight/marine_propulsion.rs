@@ -19,6 +19,20 @@ impl FuelInvoice {
         if index == 0 { format!("marine_bunker:{ticket}") } else { format!("marine_bunker:{ticket}:{index}") }
     }
 }
+pub(super) fn pooled_quay_open(
+    transport: &crate::transport::operations::Operations,
+    opening: &crate::administrative::AdministrativeOpening,
+    administration: &crate::administrative::AdminStateTable,
+    port: &str, call: &BunkerCall,
+) -> bool {
+    let Some(shore) = transport.bunker_shore(port) else { return false };
+    let district = |station| opening.station_district(transport.network(), station);
+    let quay = district(shore);
+    let store = call.center.strip_prefix("market:center:").and_then(district);
+    if matches!((quay, store), (Some(a), Some(b)) if a != b) { return false; }
+    !quay.or(store).and_then(|id| administration.get(id)).is_some_and(|s| s.contested)
+}
+
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn occupied_merchant_hulls(&self, account: &str) -> usize {
         self.freight.lots.values().chain(self.military_depot_freight())
@@ -151,12 +165,17 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn advance_paid_transport(&mut self, minute: i64) {
         let ledger = &mut self.ledger;
         let economy = &mut self.macro_economy;
-        self.transport.advance_with_bunkering(minute, |ticket,index,plan,call,at,traffic| {
+        let opening = &self.administrative_opening;
+        let administration = &self.administrative_state;
+        self.transport.advance_with_bunkering(minute, |transport,ticket,index,plan,call,at,traffic| {
             // Only after berth/route checks. The pooled operator can draw only
             // this prepaid leg's fuel allowance; it cannot spend another bill's
             // principal, refund, canal due, or warehouse appropriation.
             use crate::transport::operations::Traffic;
             let (carrier, cap) = if plan.pooled_steam() {
+                if !pooled_quay_open(transport, opening, administration, &plan.route().legs[index].from, call) {
+                    return None;
+                }
                 let financed = |fare:String| ledger.payment(&fare)
                     .is_some_and(|p| p.amount == plan.fare_centimes() && p.minute <= at)
                     && ledger.payment_party(&fare, false).and_then(|owner| ledger.default_account(owner))

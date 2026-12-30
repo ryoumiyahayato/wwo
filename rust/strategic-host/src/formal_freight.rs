@@ -2100,10 +2100,14 @@ impl InitialWorld {
     // A named carrier buys its own bunker invoice at checkout. Otherwise the
     // public line must include each real quay's fuel in the signed fare.
     fn priced_depot_plan(&self, plan: Plan, good: &str, milli: i64) -> Option<Plan> {
-        if plan.pooled_steam() || self.marine_manifest(&plan, good, milli).ok()?.is_some() {
+        if self.marine_manifest(&plan, good, milli).ok()?.is_some() {
             return Some(plan);
         }
-        self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX).ok()
+        let plan = self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX).ok()?;
+        if plan.bunker_stops().any(|(port, call)| !marine_propulsion::pooled_quay_open(
+            &self.transport, &self.administrative_opening, &self.administrative_state, port, call,
+        )) { return None; }
+        Some(plan)
     }
 
     // No booking or debit at quote time. Other units can consume the very
@@ -2683,14 +2687,24 @@ mod p75_army_freight {
     const FROM: &str = "place:berlin";
     const LAND: &str = "place:chicago";
     const LONDON: &str = "place:london";
+    const LIVERPOOL: &str = "place:liverpool";
     const TO: &str = "place:new_york";
     const GOOD: &str = "steel";
 
     fn opening() -> InitialWorld {
-        let b = three_continent_markets(&[
+        let mut b = three_continent_markets(&[
             (9650, LAND, "administrative_region:newberry_us_il_state", "united_states_1900", 2),
             (531, LONDON, "administrative_region:gb_historic_surrey", "british_isles_1900", 2),
+            (499, LIVERPOOL, "administrative_region:gb_historic_lancashire", "british_isles_1900", 2),
+            (562, "place:hamburg", "administrative_region:germany_hamburg", "german_empire", 2),
         ]);
+        // The source-only roster lists cities. A stopped consignment records
+        // the operating station instead, so register the same district there.
+        if let Some(opening) = Arc::get_mut(&mut b.administrative_opening) {
+            if let Some(&id) = opening.places.get(LIVERPOOL) {
+                opening.places.entry("hub:british_isles_1900:liverpool".into()).or_insert(id);
+            }
+        }
         let mut w = b.create("united_states_1900").unwrap();
         let owner = "organization:gov_united_states_1900";
         for army in [FRONT, HIDDEN] {
@@ -2747,22 +2761,59 @@ mod p75_army_freight {
     }
 
     fn paid_atlantic_origin(w: &mut InitialWorld, owner: &str) -> &'static str {
-        // Keep the Berlin route when its actual quay can refuel. A sparse
-        // opening may have no market at that quay. Never supply it from Berlin.
-        for from in [FROM, LONDON] {
+        let army = &w.armies()[FRONT];
+        assert_eq!(army.government, owner);
+        assert!(w.army_supplied_by_home(army) && w.military_counter_public(army));
+        assert!(!w.org_registry.allocation.stopped(FRONT, GOOD));
+        assert!(w.org_registry.allocation.pending(FRONT, GOOD) || w.allocation_room(FRONT) > 0);
+        assert_eq!(w.in_transit_army_milli(FRONT, GOOD), 0);
+        let cash = w.ledger.default_account(owner).unwrap().available;
+        let mut failures = Vec::new();
+        // Prefer the scheduled Liverpool–New York crossing. Retain the
+        // through routes only when their own loading quays can supply them.
+        for from in [LIVERPOOL, FROM, LONDON] {
             if let Some((qty, plan)) = w.quote_depot_freight(owner, FRONT, from, TO, GOOD, 1000).unwrap() {
                 assert_eq!(qty, 1000);
                 assert!(plan.pooled_steam());
+                assert!(cash >= plan.fare_centimes(), "{from}: treasury {cash}, fare {}", plan.fare_centimes());
+                let (port, call) = plan.bunker_stops().next().unwrap();
+                let shore = w.transport.bunker_shore(port).unwrap();
+                let district = w.administrative_opening.station_district(w.transport.network(), shore)
+                    .or_else(|| call.center.strip_prefix("market:center:").and_then(|p|
+                        w.administrative_opening.station_district(w.transport.network(), p)))
+                    .unwrap_or_else(|| panic!("{shore} missing operating district for {}", call.center));
+                let coal = w.macro_economy.local_good(&call.center, "coal").unwrap().inventory;
+                assert!(coal * 1000. >= call.kg as f64);
+                crate::administrative::AdminStateTable::set_contested(&mut w.administrative_state, district, true);
+                assert_rejected_depot(w, owner, from);
+                assert_eq!(coal, w.macro_economy.local_good(&call.center, "coal").unwrap().inventory);
+                crate::administrative::AdminStateTable::set_contested(&mut w.administrative_state, district, false);
                 return from;
             }
-            let ledger = w.ledger.snapshot();
-            let schedule = serde_json::to_value(w.transport.state()).unwrap();
-            assert_eq!(w.dispatch_depot_freight(owner, FRONT, from, TO, GOOD, 1000).unwrap(), 0);
-            assert!(w.military_depot_freight().next().is_none());
-            assert!(ledger == w.ledger.snapshot());
-            assert_eq!(schedule, serde_json::to_value(w.transport.state()).unwrap());
+            assert_rejected_depot(w, owner, from);
+            let reason = (|| -> io::Result<()> {
+                let modes = w.trade_policy().modes_for_good(from, TO, None, GOOD)
+                    .ok_or_else(|| invalid("trade policy"))?;
+                let slots = w.macro_economy.freight_mass(GOOD)?.slots_milli(1000)?;
+                let plan = w.transport.quote_service(from, TO, modes, slots,
+                    w.clock.snapshot().total_minutes, Traffic::PlayerFreight)?;
+                w.marine_manifest(&plan, GOOD, 1000)?;
+                let plan = w.macro_economy.quote_pooled_sea(&w.transport, plan, Traffic::PlayerFreight, i64::MAX)?;
+                Err(invalid(format!("check quay districts and dues, fare {}", plan.fare_centimes())))
+            })().unwrap_err();
+            failures.push(format!("{from}: {reason}"));
         }
-        panic!("no funded Atlantic depot departure with local bunker coal");
+        panic!("Atlantic depot, treasury {cash}: {failures:?}");
+    }
+
+    fn assert_rejected_depot(w: &mut InitialWorld, owner: &str, from: &str) {
+        let ledger = w.ledger.snapshot();
+        let schedule = serde_json::to_value(w.transport.state()).unwrap();
+        assert!(w.quote_depot_freight(owner, FRONT, from, TO, GOOD, 1000).unwrap().is_none());
+        assert_eq!(w.dispatch_depot_freight(owner, FRONT, from, TO, GOOD, 1000).unwrap(), 0);
+        assert!(w.military_depot_freight().next().is_none());
+        assert!(ledger == w.ledger.snapshot());
+        assert_eq!(schedule, serde_json::to_value(w.transport.state()).unwrap());
     }
 
     fn arrive_paid_depot(w: &mut InitialWorld, ticket: u64, arrival: i64) {
@@ -2902,9 +2953,13 @@ mod p75_army_freight {
         // The dispatch accepts a quantity already allocated from the owner's
         // inventory. Here the shipment itself is the opening stock under test.
         let from = paid_atlantic_origin(&mut w, &owner);
+        let before = w.ledger.default_account(&owner).unwrap().available;
         let shipped = w.dispatch_depot_freight(&owner, FRONT, from, TO, GOOD, 1000).unwrap();
         assert_eq!(shipped, 1000);
         let id = w.military_depot_freight().next().unwrap().id;
+        let fare = w.transport.plan(id).unwrap().fare_centimes();
+        assert_eq!(w.ledger.default_account(&owner).unwrap().available, before - fare);
+        assert_eq!(w.ledger.payment(&format!("transport:fare:{id}")).unwrap().amount, fare);
         let arrival = w.transport.plan(id).unwrap().arrival_minute();
         assert_eq!(w.in_transit_army_milli(FRONT, GOOD), shipped);
         w.apply_affiliation_decision(&owner, FRONT, crate::org_core::AffiliationAction::Release).unwrap();
