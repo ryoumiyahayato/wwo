@@ -237,27 +237,38 @@ fn freight_terms(w: &mut InitialWorld, offers: &[Offer]) {
 
 // Isolate one commodity across three markets. Both buyers can pay,
 // but Tokyo offers the larger spread and Berlin has less stock per funded day.
-fn competing_buyers(w: &mut InitialWorld, good: &str, surplus: f64) -> Vec<Offer> {
+fn competing_quotes(w: &InitialWorld, good: &str) -> Vec<Offer> {
     let mut book = w.administrative_market_book().unwrap().clone();
     let centers = [NEW_YORK, BERLIN, TOKYO].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
     book.nodes.retain(|key, _| centers.contains(key));
-    for (center, (stock, daily, price)) in centers.iter().zip([
-        (2. + surplus, 1., 10), (0.1, 1., 10_000), (1., 1., 20_000),
-    ]) {
-        w.macro_economy.set_test_local_inventory(center, good, stock);
-        let local = w.macro_economy.local.get_mut(center).unwrap();
-        local.input_orders.insert(good.into(), daily);
-        local.goods.get_mut(good).unwrap().set_price(price as f64);
+    for center in &centers {
+        let local = &w.macro_economy.local[center];
         let quotes = &mut book.nodes.get_mut(center).unwrap().quotes;
         quotes.retain(|id, _| id == good);
         let quote = Arc::make_mut(quotes.get_mut(good).unwrap());
-        quote.allocated_stock_units = stock;
-        quote.demand_units_per_day = daily;
+        quote.allocated_stock_units = local.goods[good].inventory;
+        quote.demand_units_per_day = local.input_orders[good];
         quote.production_units_per_day = 0.;
-        quote.unit_centimes = price;
+        quote.unit_centimes = local.goods[good].price_centimes;
     }
     let mut offers = Vec::new();
     match_centers(w, &book, &w.trade_policy(), Some(&mut offers), None, None);
+    offers
+}
+
+fn competing_buyers(w: &mut InitialWorld, good: &str, surplus: f64) -> Vec<Offer> {
+    let centers = [NEW_YORK, BERLIN, TOKYO].map(|p| w.stock_center(w.market_unit_at(p).unwrap(), p));
+    // Opening offers protect both spot demand and the local seasonal grain reserve.
+    let keep = SPOT_DAYS.max(w.macro_economy.local[&centers[0]].reserve_shelf(good));
+    for (center, (stock, price)) in centers.iter().zip([
+        (keep + surplus, 10.), (0.1, 10_000.), (1., 20_000.),
+    ]) {
+        w.macro_economy.set_test_local_inventory(center, good, stock);
+        let local = w.macro_economy.local.get_mut(center).unwrap();
+        local.input_orders.insert(good.into(), 1.);
+        local.goods.get_mut(good).unwrap().set_price(price);
+    }
+    let offers = competing_quotes(w, good);
     assert_eq!(offers.len(), 2, "{good}");
     let margin = |to: &str| offers.iter().find(|o| o.destination.place == to).unwrap().margin;
     assert!(margin(TOKYO) > margin(BERLIN));
@@ -271,6 +282,8 @@ fn net_price_beats_shorter_cover_for_the_last_exportable_tonne() {
         let mut w = bootstrap.create("german_empire").unwrap();
         let offers = competing_buyers(&mut w, good, 1.);
         let source = offers[0].origin.pool.stock.clone();
+        let opening_stock = w.macro_economy.local[&source].goods[good].inventory;
+        assert!(offers.iter().all(|o| o.origin.place == NEW_YORK && o.supply == 1.));
         let buyer = w.market_unit_at(TOKYO).unwrap().to_owned();
         let target = w.stock_center(&buyer, TOKYO);
         let capital = w.macro_economy.local[&target].producer_cash;
@@ -288,7 +301,11 @@ fn net_price_beats_shorter_cover_for_the_last_exportable_tonne() {
         let inbound = w.dispatch_center_offers(offers).unwrap();
         assert_eq!(w.macro_economy.shipments().len(), 1, "{good}");
         assert_eq!(inbound, w.bulk_inbound());
-        assert_eq!(w.macro_economy.local[&source].goods[good].inventory, 2.);
+        let seller = &w.macro_economy.local[&source];
+        let keep = SPOT_DAYS.max(seller.reserve_shelf(good));
+        assert_eq!(seller.goods[good].inventory, opening_stock - 1.);
+        assert_eq!(seller.goods[good].inventory, keep);
+        assert!(competing_quotes(&w, good).is_empty(), "{good}: protected stock offered twice");
         assert_eq!(w.macro_economy.local[&target].goods[good].inventory, 1.);
         assert_eq!(inbound.get(&(target.clone(), good.into())), Some(&1.));
         let row = w.trade_shipments().next().unwrap();
