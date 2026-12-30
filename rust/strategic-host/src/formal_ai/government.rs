@@ -254,6 +254,11 @@ impl InitialWorld {
             && !self.government_bonds(owner).any(|b| {
                 self.bond_payments(&b.id).is_some_and(|p| p.principal < b.principal)
             });
+        #[cfg(test)]
+        self.observe_fiscal_review(owner,if war {"war"} else if under_pressure {"pressure"}
+            else if due>cash {"debt"} else if interest>income/4 {"interest"} else if strain {"outgoings"}
+            else if cash.saturating_sub(expense)<2 {"cash"} else if self.discretionary_cash(owner)<2 {"protected"}
+            else if !surplus {"bonds"} else {"surplus"});
         let target: u16 = if surplus {
             3
         } else if consumer_stress {

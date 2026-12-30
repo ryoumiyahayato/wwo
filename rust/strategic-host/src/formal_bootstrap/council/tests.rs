@@ -528,6 +528,10 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let mut changed_offices = 0;
     let duration = std::env::var("WWO_ORG_DAYS").ok()
         .and_then(|d| d.parse::<i64>().ok()).unwrap_or(56).max(56);
+    w.start_ration_observation();
+    let mut relief_receipts = BTreeSet::new();
+    let mut landed = 0.;
+    let mut issued = 0usize;
     for day in 1..=duration {
         day_measurement::enable();
         let step = Instant::now();
@@ -542,6 +546,14 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         #[cfg(feature = "baseline-profile")]
         for (sum, us) in extra_us.iter_mut().zip(day_measurement::take_extra()) { *sum += us; }
         arrivals += w.macro_economy.last_arrivals().len();
+        for s in w.macro_economy.last_arrivals() {
+            if matches!(s.settlement(),crate::formal_macro::SettlementMode::Relief(_))
+                && s.carriage.as_ref().is_some_and(|c| !c.returning) && relief_receipts.insert(s.id.clone()) {
+                landed += s.received_units();
+            }
+        }
+        issued += w.macro_economy.local.values().filter_map(|n|n.public_meals.as_ref())
+            .filter(|b|b.day==day as u32).map(|b|b.issued.len()).sum::<usize>();
         assert_eq!(w.clock.current_day(), day);
         let signer = w.org_registry.office_person(&madrid);
         if signer != last_signer.as_deref() || day == 865 || day == 866 {
@@ -670,6 +682,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                             && crate::formal_livelihood::STAPLES.contains(&s.commodity.as_str())
                             && economy.receiving_market(s) == center).count();
                         println!("{place} {center} station {:?} staple milli [gross,net,imports,sold,pending,close] {supply:?} other domestic shelves {} sample {sample:?} inbound open shipments {incoming} current funded buyers {funded}", station(&center), other.len());
+                        if day % 28 == 0 { w.report_ration_site(&center,place,person); }
                         if day % 28 == 0 && streak >= 7 && funded > 0 && incoming == 0 {
                             crate::formal_bootstrap::bulk_trade::observe_meal_quotes(&w, &center);
                         }
@@ -692,14 +705,10 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                         gross+=shipment.units;
                     }
                 }
-                let mut delivered=0.;
-                for shipment in w.macro_economy().last_arrivals().iter().chain(w.macro_economy().settled_cargo()) {
-                    if matches!(shipment.settlement(),crate::formal_macro::SettlementMode::Relief(_))
-                        && shipment.carriage.as_ref().is_some_and(|c| !c.returning) {
-                        delivered+=shipment.received_units();
-                    }
-                }
-                println!("day {day} public relief open {signed} held {detained} loaded {gross:.3} t recent receipts {delivered:.3} t");
+                let pending:usize=w.macro_economy.local.values().filter_map(|n|n.public_meals.as_ref())
+                    .map(|b|b.pending.len()).sum();
+                println!("day {day} public relief open {signed} held {detained} loaded {gross:.3} t cumulative landed {landed:.3} t named pending {pending} kg cumulative issued {issued} kg");
+                w.report_ration_totals();
             }
             let mut active_projects = BTreeMap::new();
             let mut offices = BTreeMap::new();

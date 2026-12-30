@@ -3,6 +3,79 @@ use crate::formal_bootstrap::{allocation::{Claim,RationWait,Satisfaction},bulk_t
 use crate::formal_household::demand::precise_expense;
 
 const KEY:&str="rations";
+
+// Enabled only by the long-running world observation. No extra route queries.
+#[cfg(test)]
+#[derive(Default)]
+struct RationObservation {
+    totals: [i64; 3],
+    outcomes: BTreeMap<&'static str, usize>,
+    reviews: BTreeMap<String,(i64,i64,usize,&'static str)>,
+    sites: BTreeMap<String,(i64,String,i64,usize,String)>,
+    fiscal: BTreeMap<String,(i64,&'static str)>,
+}
+
+#[cfg(test)]
+thread_local! {
+    static OBSERVATION: std::cell::RefCell<Option<RationObservation>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn observe(f: impl FnOnce(&mut RationObservation)) {
+    OBSERVATION.with(|slot| { if let Some(sample)=slot.borrow_mut().as_mut() { f(sample); } });
+}
+
+#[cfg(test)]
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn start_ration_observation(&self) {
+        OBSERVATION.with(|slot| *slot.borrow_mut()=Some(RationObservation::default()));
+    }
+
+    pub(super) fn observe_fiscal_review(&self,owner:&str,reason:&'static str) {
+        observe(|o| {o.fiscal.insert(owner.into(),(self.clock.current_day(),reason));});
+    }
+
+    pub(in crate::formal_bootstrap) fn report_ration_site(&self, center:&str, place:&str, person:&str) {
+        observe(|o| {
+            let node=&self.macro_economy.local[center];
+            let stop=center.strip_prefix("market:center:").or_else(||self.transport.network().area_node(&node.unit)).unwrap_or(place);
+            let station=self.administrative_opening.station_district(self.transport.network(),stop);
+            let control=station.and_then(|d|self.administration().get(d))
+                .map(|s|(s.controlling_government_org_id.as_deref(),s.contested));
+            let mut owners=BTreeSet::new();
+            if let Some(book)=self.administrative_market_book() {
+                for (&d,(id,_)) in &book.districts {
+                    if id==center {
+                        if let Some(owner)=self.administration().get(d).filter(|s|!s.contested)
+                            .and_then(|s|s.controlling_government_org_id.as_deref()) {owners.insert(owner);}
+                    }
+                }
+            }
+            if let Some((Some(id),false))=control {owners.insert(id);}
+            if owners.is_empty() {owners.extend(self.regime_office_for(person));}
+            let review=owners.iter().take(2).map(|&id|(id,o.fiscal.get(id),o.reviews.get(id))).collect::<Vec<_>>();
+            let eligible=self.public_meal_requests(self.clock.current_day() as u32).get(center)
+                .is_some_and(|people|people.iter().any(|p|p==person));
+            let stock=node.relief_food.values().sum::<f64>();
+            let edible=crate::formal_livelihood::STAPLES.iter().filter_map(|g|node.relief_food.get(*g)).sum::<f64>();
+            let need=node.goods.iter().filter(|(g,_)|self.macro_economy.is_staple(g)).map(|(_,r)|r.demanded).sum::<f64>();
+            println!("relief {center} station {control:?} fiscal/review(day,cap,sites,result) {review:?} site(day,good,kg,sources,quote) {:?} residents {:.0} demand/store/named-compatible t {need:.4}/{stock:.4}/{edible:.4} eligible {eligible} pending {:?}",
+                o.sites.get(center),node.residents_served,self.pending_public_meal(person));
+        });
+    }
+
+    pub(in crate::formal_bootstrap) fn report_ration_totals(&self) {
+        observe(|o|println!("public purchases cumulative [local kg,local cost,loaded kg] {:?} review outcomes {:?}",o.totals,o.outcomes));
+    }
+}
+
+#[cfg(test)]
+fn outcome(owner:&str, reason:&'static str) {
+    observe(|o| {
+        if let Some(r)=o.reviews.get_mut(owner) {r.3=reason;}
+        *o.outcomes.entry(reason).or_default()+=1;
+    });
+}
 type Cell=(i32,i32);
 fn cell([x,y]:[f64;2])->Cell { ((x/10.).floor() as i32,(y/10.).floor() as i32) }
 
@@ -158,26 +231,47 @@ impl InitialWorld {
         let day=self.clock.current_day();
         let book=&self.org_registry.allocation;
         let explicit=book.pending(owner,KEY) && !book.ration_signed(owner);
+        #[cfg(test)]
+        observe(|o| {
+            o.reviews.insert(owner.into(),(day,limit,centers.len(),"review"));
+            for (_,id) in centers {o.sites.insert(id.clone(),(day,String::new(),0,0,"not selected".into()));}
+        });
         if book.stopped(owner,KEY) || !self.organization_operating(owner) || !self.diplomatic_mandate(owner)
             || self.org_registry.reporting_row(owner).is_none_or(|r|r.kind()!=crate::org_core::Kind::CentralGovernment)
             || self.player_directs(owner) && !explicit
             || book.last_served(owner,KEY).is_some_and(|d| day-d<REVIEW_DAYS)
-            || !book.pending(owner,KEY) && !book.can_issue_rations() {return None;}
+            || !book.pending(owner,KEY) && !book.can_issue_rations() {
+            #[cfg(test)]
+            outcome(owner,if book.stopped(owner,KEY) {"stopped"} else if !self.organization_operating(owner) {"inactive"}
+                else if !self.diplomatic_mandate(owner) {"no mandate"} else if self.player_directs(owner) && !explicit {"player"}
+                else if book.last_served(owner,KEY).is_some_and(|d|day-d<REVIEW_DAYS) {"interval"} else {"kind/serial"});
+            return None;
+        }
         let slots=self.allocation_room(owner)+usize::from(explicit);
         let target=book.target(owner,KEY);
         self.org_registry.allocation.reviewed(owner,KEY,day);
         if limit<=0 {
+            #[cfg(test)]
+            outcome(owner,"budget");
             if explicit {self.org_registry.allocation.ration_wait(owner,day,RationWait::Budget);}
             return None;
         }
-        if slots==0 || centers.is_empty() {return None;}
+        if slots==0 || centers.is_empty() {
+            #[cfg(test)]
+            outcome(owner,if slots==0 {"capacity"} else {"jurisdiction"});
+            return None;
+        }
         self.index_ration_sources();
         let index=self.org_registry.allocation.ration_sources.as_ref().unwrap();
         let pending=self.pending_rations();
         let mut lots=centers.iter().filter_map(|(_,center)|
             self.ration_lot(center,target,index.incoming.get(center).copied().unwrap_or_default(),&pending)).collect::<Vec<_>>();
         drop(pending);
-        if lots.is_empty() {return None;}
+        if lots.is_empty() {
+            #[cfg(test)]
+            outcome(owner,"no lot");
+            return None;
+        }
         // Rotate the first opportunity, then process the most stressed
         // catchments first. A small station cannot lose every tied review.
         lots.sort_by_key(|l|!l.urgent);
@@ -188,6 +282,9 @@ impl InitialWorld {
         let mut gap=0_i64;
         let mut cost=0_i64;
         lots.retain(|l| {
+            #[cfg(test)]
+            observe(|o| {o.sites.insert(l.center.clone(),(day,l.good.clone(),l.kg,0,
+                if l.ticks>0 {"local".into()} else {"queued".into()}));});
             gap=gap.saturating_add(l.kg);
             if departures==slots {return false;}
             let amount=if l.ticks==0 {
@@ -206,6 +303,8 @@ impl InitialWorld {
     }
 
     fn best_ration_route(&mut self, owner:&str, lot:&Lot, cap:i64)->Option<(ReliefQuote,String,i64)> {
+        #[cfg(test)]
+        observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {r.4="no coordinates".into();}});
         let p=self.ration_position(&lot.center)?;
         let (x,y)=cell(p);
         let index=self.org_registry.allocation.ration_sources.as_ref()?;
@@ -241,11 +340,21 @@ impl InitialWorld {
             }
         }
         let mut best:Option<(f64,ReliefQuote,String,i64)>=None;
+        #[cfg(test)]
+        observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {
+            r.3=candidates.len();
+            r.4=if candidates.is_empty() {"no source".into()} else {"minimum".into()};
+        }});
         for (_,ticks,source,stock) in candidates.into_iter().take(4) {
             let mut kg=affordable_lot(cap,ticks,stock);
             for _ in 0..4 {
                 if kg==0 {break;}
-                if let Ok(q)=self.quote_relief_freight(owner,&source,&lot.center,&lot.good,kg,cap) {
+                let quote=self.quote_relief_freight(owner,&source,&lot.center,&lot.good,kg,cap);
+                #[cfg(test)]
+                if let Err(err)=&quote {
+                    observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {r.4=err.to_string();}});
+                }
+                if let Ok(q)=quote {
                     let delay=(q.arrival_minute-self.clock.snapshot().total_minutes).max(0) as f64;
                     let weight=if lot.urgent {1.} else {REVIEW_DAYS as f64};
                     let score=q.total as f64/q.expected_units*(1.+delay/(weight*MINUTES_PER_DAY as f64));
@@ -254,6 +363,10 @@ impl InitialWorld {
                 }
                 kg/=2;
             }
+        }
+        #[cfg(test)]
+        if let Some((_,q,source,kg))=&best {
+            observe(|o| {if let Some(r)=o.sites.get_mut(&lot.center) {r.4=format!("{source} {kg}kg cost {}",q.total);}});
         }
         best.map(|(_,q,source,kg)|(q,source,kg))
     }
@@ -306,6 +419,12 @@ impl InitialWorld {
             kg+=milli;
         }
         let book=&mut self.org_registry.allocation;
+        #[cfg(test)]
+        {
+            observe(|o| {o.totals[0]+=kg;o.totals[1]+=paid;o.totals[2]+=dispatched;});
+            outcome(owner,if dispatched>0 {"signed"} else if paid>0 {"local"} else if batch.cost==0 {"no quote"}
+                else if grant<=0 {"no grant"} else {"minimum/requote"});
+        }
         if paid>0 || !tickets.is_empty() {book.post_rations(owner,day,batch.gap,kg,paid,dispatched,tickets);}
         else {
             if !book.ration_signed(owner) {book.observe(owner,KEY,day,batch.gap,0,"千克");}
