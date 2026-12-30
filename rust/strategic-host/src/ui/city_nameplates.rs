@@ -308,7 +308,7 @@ fn locate(anchor: Rect, size: [f32; 2], screen: [f32; 2], occupied: &[Rect]) -> 
 
 fn locate_inside([x, y, w, h]: Rect, [width, height]: [f32; 2], screen: [f32; 2], occupied: &[Rect],
     globe: Option<super::GlobeEdge>, avoid: Option<Rect>) -> Option<Rect> {
-    const GAP: f32 = 5.;
+    const GAP: f32 = CAPTION_GAP;
     let [cx, cy] = [x + (w - width) * 0.5, y + (h - height) * 0.5];
     let [right, bottom] = [screen[0] - width - 3., screen[1] - height - 3.];
     if right < 3. || bottom < 3. {
@@ -443,6 +443,43 @@ fn leader_tip(edge: [f32;2], tip: [f32;2], roofs: &[Rect]) -> Option<[f32;2]> {
     Some([edge[0]+limit*delta[0],edge[1]+limit*delta[1]])
 }
 
+const CAPITAL_REACH:f32=55.;
+const MIN_REACH:f32=8.;
+const CAPTION_GAP:f32=5.;
+
+// Both side slots in locate_inside are leaderless. The fallback with
+// a leader starts at an eight-pixel gap and must stay attached.
+pub(super) fn side_after_close([x,y,w,h]:Rect,[left,top,width,height]:Rect,scale:f32)->bool {
+    CAPITAL_REACH*scale<MIN_REACH
+        && (left==(x+w+CAPTION_GAP).round() || left==(x-CAPTION_GAP-width).round())
+        && top==(y+(h-height)*0.5).round()
+}
+
+pub(super) fn capital_above([x,y,w,_]:Rect,[side,mid,width,height]:Rect,
+    screen:[f32;2],mpp:f64,mut obstacles:impl Iterator<Item=Rect>+Clone)->Option<Rect> {
+    // Do not follow left/right slot changes while nearby towns converge.
+    // Return to the admitted side only in the last third of the local
+    // range, measuring the path around the star rather than across it.
+    let cx=(x+(w-width)*0.5).round();
+    let above=(y-7.-height).round();
+    let across=(side-cx).abs();
+    let progress=crate::camera::smooth(625.*2./3.,625.,mpp) as f32;
+    let travel=((across+mid-above)*progress).round();
+    let left=cx+(side-cx).signum()*travel.min(across);
+    let top=above+(travel-across).max(0.);
+    if top<4. || top+height>screen[1]-4. {return None;}
+    // Slip just past an approaching neighbour. The star must remain
+    // under the plate when using this extra clearance.
+    let pad=|u|[u-3.,top-3.,width+6.,height+6.];
+    let u=obstacles.clone().filter(|&r|intersects(pad(left),r))
+        .fold(left,|u,r|u.min((r[0]-width-3.).floor()));
+    if u<4. || u+width>screen[0]-4.
+        || (u!=left && (top!=above || u+width<x+w*0.5+4. || obstacles.any(|r|intersects(pad(u),r)))) {
+        return None;
+    }
+    Some([u,top,width,height])
+}
+
 pub(super) struct Plate {
     pub tier: Tier,
     pub opacity: f32,
@@ -461,10 +498,10 @@ impl Plate {
             Tier::Town => 31.,
             Tier::City => 42.,
             Tier::Hub => 48.,
-            Tier::Capital => 55.,
+            Tier::Capital => CAPITAL_REACH,
         };
         let reach=radius*local_scale;
-        if reach<8. {return None;}
+        if reach<MIN_REACH {return None;}
         let [width,height]=size;
         for [u,v] in [[0.0f32,-1.0f32],[0.,1.],[1.,0.],[-1.,0.]] {
             let rim=(w*u.abs()+h*v.abs())*0.5;

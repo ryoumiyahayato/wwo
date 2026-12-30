@@ -635,6 +635,10 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
     // Space only the lettering. Do not enlarge geographical symbol bounds.
     let caption_gap=(orbit*7.+orbit*(1.-orbit)*6.).max(regional_gap);
     let local_scale=local_detail*(25.5/ui.camera.mpp.max(25.5)).sqrt() as f32;
+    // The regional pass admits at most 160 symbols. Record only the
+    // existing mesh ranges, without a second layout or a new heap buffer.
+    let mut capitals=[None;160];
+    let mut capital_count=0;
     for (i,place,anchor,chosen,tier,opacity) in placed {
         if opacity<=0. {continue;}
         // The capital star replaces only the sprite. Its caption follows
@@ -718,6 +722,7 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
                 (!hover || crate::lobby::contains(rect,[f64::from(ax+aw*0.5),f64::from(ay+ah*0.5)]))
                     .then_some(rect)
             });
+            let first=[plates.vertices.len(),text.vertices.len()];
             let area=if local || globe.is_some() || avoid.is_some() {
                 let roofs=if local {ui.city_roofs} else {&[]};
                 // Try all clear positions before allowing the original city
@@ -743,6 +748,13 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
                 }
                 // The capital star has its own hit area in the symbol pass.
                 if place.selectable && (!plain_capital || opacity>=0.18) {
+                    if plain_capital && !ui.formal.population_debug && ui.camera.mpp<625.
+                        && avoid.is_none() && station_anchor[2]>0. && gap==0.
+                        && city_nameplates::side_after_close(anchor,area,local_scale) {
+                        capitals[capital_count]=Some((anchor,occupied.len()-1,hits.len(),first,
+                            [plates.vertices.len(),text.vertices.len()]));
+                        capital_count+=1;
+                    }
                     hits.push(Hit{area,action:Action::Select(object)});
                 }
             }
@@ -848,6 +860,25 @@ fn place_symbols<'a>(world:&'a World,ui:&'a Ui<'_>,occupied:&mut Vec<[f32;4]>,co
             occupied.extend([area,line]);
             caption_hit(i,area);
         }
+    }
+    // Keep all admissions and callouts fixed. Move the plate, its lettering
+    // and its own pick together, before the player hit can be inserted.
+    for &(anchor,slot,hit,first,end) in capitals[..capital_count].iter().flatten() {
+        let area=occupied[slot];
+        let obstacles=occupied[..slot].iter().chain(&occupied[slot+1..]).chain(ui.city_roofs).copied()
+            .chain(ui.landmark_bounds.iter().map(|bounds|match *bounds {
+                    LandmarkBounds::Resident(_,r,..) | LandmarkBounds::Independent(_,r)
+                    | LandmarkBounds::ModelCaption(_,r,_)=>r,
+            }));
+        let Some(next)=city_nameplates::capital_above(anchor,area,[w,h],ui.camera.mpp,obstacles)
+            else {continue;};
+        for vertex in plates.vertices[first[0]..end[0]].iter_mut()
+            .chain(&mut text.vertices[first[1]..end[1]]) {
+            vertex.position[0]+=next[0]-area[0];
+            vertex.position[1]+=next[1]-area[1];
+        }
+        occupied[slot]=next;
+        hits[hit].area=next;
     }
     // A blocked name or leader keeps both sprite quads at the original
     // depth in the marker layer. Restore later positions first.
