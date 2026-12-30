@@ -34,6 +34,12 @@ pub(super) fn pooled_quay_open(
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn can_supply_bulk_quay(&self, port: &str, kg: i64) -> bool {
+        let Some(shore) = self.transport.bunker_shore(port) else { return false };
+        self.macro_economy.quote_pooled_call(&self.transport, shore, kg).is_ok_and(|call|
+            pooled_quay_open(&self.transport, &self.administrative_opening, &self.administrative_state, port, &call))
+    }
+
     pub(in crate::formal_bootstrap) fn occupied_merchant_hulls(&self, account: &str) -> usize {
         self.freight.lots.values().chain(self.military_depot_freight())
             .filter(|lot| lot.carrier_account_id.as_deref() == Some(account)

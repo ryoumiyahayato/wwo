@@ -1290,15 +1290,18 @@ impl MacroEconomy {
         self.local.get(&center).filter(|m| &m.unit == unit).map(|_| (unit.as_str(), center))
     }
 
+    pub(crate) fn quote_pooled_call(&self, transport: &Operations, shore: &str, kg: i64)
+        -> io::Result<crate::transport::operations::BunkerCall> {
+        let (unit, center) = self.pooled_bunker_market(transport, shore)
+            .ok_or_else(|| invalid(format!("装料码头 {shore} 没有相连的本地燃料货架。")))?;
+        let estimate = self.construction_input_quote(unit, &center, "coal", kg)?;
+        Ok(crate::transport::operations::BunkerCall { unit: unit.to_owned(),
+            center, good: "coal".into(), kg, estimate })
+    }
+
     pub(crate) fn quote_pooled_sea(&self, transport: &Operations, plan: Plan, traffic: Traffic, latest: i64)
         -> io::Result<Plan> {
-        transport.price_pooled_steam(plan, traffic, latest, |shore, kg| {
-            let (unit, center) = self.pooled_bunker_market(transport, shore)
-                .ok_or_else(|| invalid(format!("装料码头 {shore} 没有相连的本地燃料货架。")))?;
-            let estimate = self.construction_input_quote(unit, &center, "coal", kg)?;
-            Ok(crate::transport::operations::BunkerCall { unit: unit.to_owned(),
-                center, good: "coal".into(), kg, estimate })
-        })
+        transport.price_pooled_steam(plan, traffic, latest, |shore, kg| self.quote_pooled_call(transport, shore, kg))
     }
 
     pub(crate) fn validate_pooled_bunkers(&self, ledger: &Ledger, transport: &Operations, reservation: u64)

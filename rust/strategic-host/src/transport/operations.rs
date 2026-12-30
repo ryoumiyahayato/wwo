@@ -433,6 +433,14 @@ pub(crate) struct BulkRoute {
 // transit minutes second. Passenger journey planning is independent.
 struct BulkTree(Vec<BulkNode>);
 
+/// Scoped to one clearing. Fuel at a departure quay can change between
+/// clearings and must never enter the persistent physical route cache.
+#[derive(Default)]
+pub(crate) struct BunkerRoutes {
+    calls: BTreeMap<(usize, usize, u32), bool>,
+    trees: BTreeMap<(usize, u8, u32, BTreeSet<String>), BulkTree>,
+}
+
 // Keep the wider-path distance in the same space as the old optional
 // predecessor pair. No predecessor for the root or unreachable stations.
 #[derive(Clone, Copy)]
@@ -448,6 +456,11 @@ impl BulkTree {
     }
 
     fn for_traffic(net: &TransportNetwork, start: usize, technology: &[u64], load: u32, traffic: Traffic) -> Self {
+        Self::filtered(net, start, technology, load, traffic, |_, _| true)
+    }
+
+    fn filtered(net: &TransportNetwork, start: usize, technology: &[u64], load: u32, traffic: Traffic,
+        mut allowed: impl FnMut(usize,usize)->bool) -> Self {
         use std::{cmp::Reverse, collections::BinaryHeap};
         let minimize_fare = load == 1 && traffic == Traffic::Trade;
         let mut nodes = vec![BulkNode { parent: usize::MAX, edge: usize::MAX, minutes: u64::MAX }; net.nodes.len()];
@@ -466,7 +479,8 @@ impl BulkTree {
                 if next >= costs[arc.to] || !ModeSet::ALL.contains(edge.mode)
                     || !net.availability[arc.segment].supports(load)
                     || net.freight_limits(arc.segment, edge.profile.capacity_units,
-                        technology.get(node).copied().unwrap_or(0)).class_limit(traffic) < load { continue; }
+                        technology.get(node).copied().unwrap_or(0)).class_limit(traffic) < load
+                    || !allowed(node, arc.segment) { continue; }
                 nodes[arc.to] = BulkNode { parent: node, edge: arc.segment, minutes: next.1 };
                 costs[arc.to] = next;
                 queue.push(Reverse((next, arc.to)));
@@ -1095,6 +1109,39 @@ impl Operations {
     }
 
     pub(crate) fn line_count(&self) -> usize { self.calendars.len() }
+
+    pub(crate) fn bunker_route(&self, primary: Arc<BulkRoute>, modes: ModeSet, load: u32,
+        cache: &mut BunkerRoutes, can_supply: impl Fn(&str, i64)->bool) -> Option<Arc<BulkRoute>> {
+        let net = &self.network;
+        let BunkerRoutes { calls, trees } = cache;
+        let mut supplied = |from: usize, line: usize| {
+            let edge = &net.segments[line];
+            edge.mode != TransportMode::Shipping || *calls.entry((from,line,load)).or_insert_with(|| {
+                self.pooled_steam_kg(load, edge.profile.travel_minutes)
+                    .is_some_and(|kg| can_supply(&net.nodes[from].id, kg))
+            })
+        };
+        if primary.departures.iter().zip(&primary.lines).all(|(&from,&line)| supplied(from,line)) {
+            return Some(primary);
+        }
+        let start = *primary.departures.first()?;
+        let end = *net.node_ids.get(&primary.route.to)?;
+        let blocked = net.blocked_for_trip(&net.nodes[start].id, &net.nodes[end].id);
+        let tree = trees.entry((start,modes.0,load,blocked.clone())).or_insert_with(|| {
+            BulkTree::filtered(net,start,&self.freight_technology,load,Traffic::Trade, |node,line| {
+                let edge = &net.segments[line];
+                modes.contains(edge.mode) && !blocked.contains(&edge.id) && supplied(node,line)
+            })
+        });
+        let path = tree.path(net,start,end)?;
+        let mut route = net.describe(&TransportRequest { from: net.nodes[start].id.clone(),
+            to: net.nodes[end].id.clone(), allowed_modes: modes, capacity_units: load }, &path);
+        self.nominal_profiles(&mut route);
+        let lines: Vec<_> = path.iter().map(|&(_, i, _)| i).collect();
+        let departures: Vec<_> = path.iter().map(|&(node, _, _)| node).collect();
+        let ceiling = Self::bulk_ceiling(net,&self.freight_technology,&lines,&departures);
+        Some(Arc::new(BulkRoute { route: Arc::new(route), lines, departures, ceiling }))
+    }
 
     pub(crate) fn station_route(&mut self, start: usize, end: usize, modes: ModeSet, load: u32) -> Option<Arc<BulkRoute>> {
         let key = (start, end, modes.0, load);

@@ -196,19 +196,43 @@ fn restrict(w: &mut InitialWorld, from: &str, to: &str, treaty: TreatyKind, end:
 fn freight_terms(w: &mut InitialWorld, offers: &[Offer]) {
     let now = w.clock.snapshot().total_minutes;
     let latest = now + MINUTES_PER_DAY - 1;
+    let mut routes = BunkerRoutes::default();
+    let before = (w.transport.freight_booking_revision(), w.ledger.cash_conservation());
     for o in offers {
         let Some(path) = w.transport.station_route(o.origin.station, o.destination.station, o.modes, 1) else {
             panic!("no freight route {} to {}", o.origin.place, o.destination.place);
         };
-        let ready = now + w.rail_interchange_wait(&path.route);
-        let quote = w.transport.quote_bulk(&path, 1, ready, latest)
-            .and_then(|plan| w.macro_economy.quote_pooled_sea(&w.transport, plan, Traffic::Trade, latest))
-            .map(|plan| (plan.fare_centimes(), plan.arrival_minute(), plan.canal_dues_allowed(&w.ledger, true)));
-        eprintln!("{} -> {} {} one slot fare/arrival/canal {quote:?}, ask {} bid {} need {} capital {} budget {}",
+        let probe = |w: &InitialWorld, route: &BulkRoute| {
+            let ready = now + w.rail_interchange_wait(&route.route);
+            w.transport.quote_bulk(route, 1, ready, latest)
+                .and_then(|plan| w.macro_economy.quote_pooled_sea(&w.transport, plan, Traffic::Trade, latest))
+        };
+        let first = probe(w, &path);
+        let original_error = first.as_ref().err().map(ToString::to_string);
+        let selected = o.stock_route(w, &mut routes, 1).unwrap_or_else(||
+            panic!("no supplied route {} to {} after {original_error:?}", o.origin.place, o.destination.place));
+        let plan = probe(w, &selected).unwrap_or_else(|e|
+            panic!("{} to {} after {original_error:?}: {e}", o.origin.place, o.destination.place));
+        if o.destination.place == TOKYO {
+            let shore = "hub:russian_empire:vladivostok";
+            if path.route.legs.iter().any(|l| l.mode == TransportMode::Shipping
+                && w.transport.bunker_shore(&l.from) == Some(shore))
+                && !w.macro_economy.local.contains_key(&format!("market:center:{shore}"))
+                && !w.macro_economy.local.contains_key("market:center:place:vladivostok") {
+                assert!(original_error.as_ref().is_some_and(|e| e.contains(shore)), "{original_error:?}");
+                assert!(plan.bunker_stops().all(|(port,_)| w.transport.bunker_shore(port) != Some(shore)));
+            }
+            assert!(plan.pooled_steam() && plan.bunker_stops().next().is_some());
+        }
+        assert!(plan.bunker_stops().all(|(port,call)| w.can_supply_bulk_quay(port, call.kg)));
+        assert!(plan.canal_dues_allowed(&w.ledger,true));
+        let quote = (plan.fare_centimes(), plan.arrival_minute());
+        eprintln!("{} -> {} {} primary error {original_error:?}, one slot fare/arrival {quote:?}, ask {} bid {} need {} capital {} budget {}",
             o.origin.place, o.destination.place, o.good, o.ask, o.bid, o.need,
             w.macro_economy.local[&o.destination.pool.stock].producer_cash,
             w.macro_economy.trade_budget(&o.destination.pool.unit, &w.ledger));
     }
+    assert_eq!(before, (w.transport.freight_booking_revision(), w.ledger.cash_conservation()));
 }
 
 // Isolate one commodity across three markets. Both buyers can pay,

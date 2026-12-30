@@ -4,7 +4,7 @@ use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
     formal_macro::{fresh_terms, fresh_yield, FRESH_MODES, Cargo, DailyBuyer, FreightMass, SettlementMode, PRICE_SCALE, SPOT_DAYS},
-    transport::{ModeSet, operations::{BulkRoute, Plan}},
+    transport::{ModeSet, operations::{BulkRoute, BunkerRoutes, Plan}},
 };
 #[cfg(test)]
 use crate::formal_macro::QUANTITY_EPSILON;
@@ -203,6 +203,7 @@ impl InitialWorld {
     // Only solicit production for orders that could pay for a real departure
     // after the next clearing. Do not reserve the train or move money for a bid.
     fn place_restock_bids(&mut self, bids: Vec<Offer>, inbound: &InboundBook) -> io::Result<()> {
+        let mut routes = BunkerRoutes::default();
         for node in self.macro_economy.local.values_mut() { node.export_bids.clear(); }
         let mut capital = BTreeMap::new();
         let mut budgets = BTreeMap::new();
@@ -268,7 +269,7 @@ impl InitialWorld {
                 .or_insert_with(|| self.macro_economy.staple_trade_budget(&bid.destination.pool.unit, &bid.good, &self.ledger));
             let budget = (*fees).saturating_add(*remaining).saturating_add(*staple).min(MAX_AMOUNT);
             if *cash < 1. || budget <= 0 { continue; }
-            let Some(path) = self.transport.bulk_route(&bid.origin.place, &bid.destination.place, bid.modes) else { continue };
+            let Some(path) = bid.stock_route(self, &mut routes, 1) else { continue };
             let (mass, _, _) = self.macro_economy.center_terms(&bid.good).expect("freight bid");
             let foreign = bid.destination.pool.unit != bid.origin.pool.unit;
             let drawer = imports.entry(bid.destination.pool.unit.clone())
@@ -382,6 +383,7 @@ impl InitialWorld {
         let mut queue = Auction { initial: queue, revised: BinaryHeap::new() };
         super::step::mark("priorities");
         let mut paths = vec![DispatchPath::default(); pairs];
+        let mut routes = BunkerRoutes::default();
         let mut budgets = vec![None; self.macro_economy.local.len()];
         // Prepare primary quotes against one calendar. Merge repriced candidates
         // back into the live heap before taking the next item in the window.
@@ -402,7 +404,8 @@ impl InitialWorld {
                     continue;
                 }
                 if path.primary.is_none() {
-                    path.primary = self.transport.station_route(offer.origin.station, offer.destination.station, offer.modes, 1);
+                    path.primary = offer.stock_route(self, &mut routes, 1);
+                    if path.primary.is_none() { path.full = true; path.wider_full = true; continue; }
                 }
                 let budget = *budgets[offer.destination.budget_index]
                     .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.pool.unit, &self.ledger));
@@ -433,7 +436,7 @@ impl InitialWorld {
                 let offer = &offers[index];
                 let path = &mut paths[offer.pair];
                 if !path.wider_full && path.wider.is_none() {
-                    path.wider = self.transport.station_route(offer.origin.station, offer.destination.station, offer.modes, load);
+                    path.wider = offer.stock_route(self, &mut routes, load);
                     path.wider_full = path.wider.is_none();
                 }
             }
@@ -520,7 +523,7 @@ impl InitialWorld {
                             s.quote_stock_calls += 1;
                             std::time::Instant::now()
                         });
-                        let result = offer.quote_stock(self, limit, candidate.spot, path, window)?;
+                        let result = offer.quote_stock(self, limit, candidate.spot, path, window, &mut routes)?;
                         if let (Some(started), Some(s)) = (started, &mut summary) {
                             s.quote_stock_time += started.elapsed();
                         }
@@ -874,6 +877,11 @@ fn can_pay_freight(amount: f64, ask: f64, bid: f64, mass: FreightMass, fare: u64
 }
 
 impl Offer {
+    fn stock_route(&self, world: &mut InitialWorld, routes: &mut BunkerRoutes, load: u32) -> Option<Arc<BulkRoute>> {
+        let path = world.transport.station_route(self.origin.station, self.destination.station, self.modes, load)?;
+        world.transport.bunker_route(path, self.modes, load, routes, |port, kg| world.can_supply_bulk_quay(port, kg))
+    }
+
     fn can_cover_fare(&self, amount: f64) -> bool {
         can_pay_freight(amount, self.ask, self.bid, self.mass, self.fare_floor, self.duty_bp)
     }
@@ -933,9 +941,9 @@ impl Offer {
     }
 
     fn quote_stock(&self, world: &mut InitialWorld, limit: LotLimit, unfilled: bool, cache: &mut DispatchPath,
-        window: DeliveryWindow) -> io::Result<Option<Lot>> {
+        window: DeliveryWindow, routes: &mut BunkerRoutes) -> io::Result<Option<Lot>> {
         if cache.primary.is_none() {
-            cache.primary = world.transport.bulk_route(&self.origin.place, &self.destination.place, self.modes);
+            cache.primary = self.stock_route(world, routes, 1);
         }
         let Some(path) = cache.primary.as_ref() else { return Ok(None) };
 
@@ -944,7 +952,7 @@ impl Offer {
         let units = limit.amount.min(limit.capital / limit.ask);
         let compare = unfilled && limit.mass.tonnes(units) > f64::from(path.ceiling);
         if compare && !cache.wider_full && cache.wider.is_none() {
-            cache.wider = world.transport.bulk_route_for_load(&self.origin.place, &self.destination.place, self.modes, path.ceiling.saturating_add(1));
+            cache.wider = self.stock_route(world, routes, path.ceiling.saturating_add(1));
             cache.wider_full = cache.wider.is_none();
         }
         self.quote_routes(world, &limit, path, &mut cache.full,
