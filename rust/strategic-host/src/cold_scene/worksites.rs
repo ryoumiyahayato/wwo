@@ -31,14 +31,19 @@ pub(super) enum Site {
 pub(super) struct Details {
     buffer: wgpu::Buffer,
     ranges: BTreeMap<GpuMeshId, Range<u32>>,
+    pub(super) jib_tips: BTreeMap<GpuMeshId, [f32; 3]>,
+    pub(super) sheaves: Option<(GpuMeshId, [[f32; 3]; 2])>,
 }
 
 impl Details {
     pub(super) fn upload(
         device: &wgpu::Device, catalog: &Catalog, installed: &BTreeMap<&str, usize>,
+        landings: &[super::placement::Landing],
     ) -> Option<Self> {
         let mut vertices = Vec::new();
         let mut ranges = BTreeMap::new();
+        let mut jib_tips = BTreeMap::new();
+        let mut sheaves = None;
         for (&name, &count) in installed {
             if count == 0 { continue; }
             let (asset, _) = &catalog.0[name];
@@ -51,7 +56,7 @@ impl Details {
             match name {
                 "site_coal_mine" => {
                     kit.shift = vec3(left + 3.955, 0., back + 2.55);
-                    kit.headframe();
+                    sheaves = Some((asset.id, kit.headframe()));
                 }
                 "site_oil_derrick" => {
                     kit.shift = vec3(left + 2.88, 0., front - 2.70);
@@ -63,15 +68,35 @@ impl Details {
                 }
                 "site_sea_port" => {
                     kit.shift = vec3(left + 3.665, 0., front - 3.91);
-                    kit.seaport();
+                    jib_tips.insert(asset.id, kit.seaport().to_array());
                 }
                 "site_river_wharf" => {
                     kit.shift = vec3(left + 2.91, 0., front - 3.28);
-                    kit.wharf();
+                    jib_tips.insert(asset.id, kit.wharf().to_array());
                 }
                 _ => continue,
             }
             ranges.insert(asset.id, start..vertices.len() as u32);
+        }
+        // Both ends of a bridge are emitted together, in its own mesh space.
+        for landing in landings {
+            let start = vertices.len() as u32;
+            let mut kit = Fittings { vertices: &mut vertices, shift: Vec3::ZERO };
+            let [x, end] = landing.x;
+            let [bottom, top] = landing.y;
+            let [mut left, mut right] = landing.z;
+            if end < x { std::mem::swap(&mut left, &mut right); }
+            let a = vec3(x,top,left);
+            let b = vec3(x,top,right);
+            let c = vec3(end,0.,right);
+            let d = vec3(end,0.,left);
+            let t = Vec3::Y * (top-bottom);
+            kit.face(a,b,c,d,landing.color);
+            kit.face(d-t,c-t,b-t,a-t,landing.color);
+            kit.face(a,d,d-t,a-t,landing.color);
+            kit.face(c,b,b-t,c-t,landing.color);
+            let stop = vertices.len() as u32;
+            ranges.entry(landing.id).or_insert(start..stop).end = stop;
         }
         if vertices.is_empty() { return None; }
         let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -79,7 +104,7 @@ impl Details {
             contents: bytemuck::cast_slice(&vertices),
             usage: wgpu::BufferUsages::VERTEX,
         });
-        Some(Self { buffer, ranges })
+        Some(Self { buffer, ranges, jib_tips, sheaves })
     }
 
     pub(super) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, id: GpuMeshId, rows: Range<u32>) {
@@ -142,7 +167,7 @@ impl Fittings<'_> {
         }
     }
 
-    fn headframe(&mut self) {
+    fn headframe(&mut self) -> [[f32; 3]; 2] {
         // Keep the sight line through both YZ sheaves. The old spokes
         // and axle stay visible through the open centre.
         for x in [-0.37, 1.27] {
@@ -150,7 +175,8 @@ impl Fittings<'_> {
                 self.beam(vec3(x, 1.06, -1. + 0.88 * s), vec3(x, 4.49, -1. + 0.23 * s), 0.54, IRON);
             }
         }
-        for x in [-0.35, 1.25] {
+        let mut tops = [[0.; 3]; 2];
+        for (i, x) in [-0.35, 1.25].into_iter().enumerate() {
             let rim = |j: usize, dx: f32, r: f32| {
                 let (s, c) = (j as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
                 vec3(x + dx, 5.045 + c * r, -1. + s * r)
@@ -159,6 +185,11 @@ impl Fittings<'_> {
                 let edge = |dx, r| [rim(j, dx, r), rim(j + 1, dx, r)];
                 let [a, b] = edge(-0.34, 0.85);
                 let [c, d] = edge(0.34, 0.85);
+                // Top of the outer rim of each wheel, in the same
+                // centred coordinates as the emitted steel faces.
+                if j == 0 {
+                    tops[i] = (self.shift + if i == 0 { a } else { c }).to_array();
+                }
                 let [e, f] = edge(-0.34, 0.50);
                 let [g, h] = edge(0.34, 0.50);
                 // In three-quarter view the outer disc reads as a ring.
@@ -175,6 +206,7 @@ impl Fittings<'_> {
             self.mantle(at, ring(0.2, 0.84), ring(0.73, 0.69), COAL);
             self.mantle(at, ring(0.73, 0.69), ring(0.97, 0.03), IRON);
         }
+        tops
     }
 
     fn derrick(&mut self) {
@@ -220,13 +252,14 @@ impl Fittings<'_> {
         }
     }
 
-    fn seaport(&mut self) {
+    fn seaport(&mut self) -> Vec3 {
         // A paired jib on the existing 76 degree slewing platform.
         // Keep its tip inside the outboard limit of the original hook.
         let boom = |x: f32, y: f32, z: f32| vec3(1.05 + 0.24192 * x + 0.97030 * z, 2.71 + y,
             0.83 - 0.97030 * x + 0.24192 * z);
+        let end = |s: f32| boom(s * 0.13, 2.58, 3.19);
         for s in [-1., 1.] {
-            let tip = boom(s * 0.13, 2.58, 3.19);
+            let tip = end(s);
             self.beam(boom(s * 0.54, 0.44, 0.29), tip, 0.49, LIGHT_OCHRE);
             self.beam(boom(s * 0.54, 1.45, -0.92), tip, 0.29, IRON);
             for t in [-1., 1.] {
@@ -234,14 +267,16 @@ impl Fittings<'_> {
                     vec3(1.05 + s * 0.59, 2.56, 0.83 + t * 0.6), 0.50, STEEL);
             }
         }
+        self.shift + end(1.)
     }
 
-    fn wharf(&mut self) {
+    fn wharf(&mut self) -> Vec3 {
         let tip = vec3(3.42, 3.40, 0.39);
         self.beam(vec3(1.08, 0.71, -0.41), vec3(1.08, 3.59, -0.41), 0.56, WOOD);
         self.beam(vec3(1.08, 2.55, -0.4), tip, 0.46, LIGHT_OCHRE);
         self.beam(vec3(1.08, 3.51, -0.4), tip, 0.20, IRON);
         self.beam(vec3(3.42, 1.44, 0.39), tip, 0.24, IRON);
+        self.shift + tip
     }
 }
 

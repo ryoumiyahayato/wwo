@@ -24,12 +24,43 @@ pub(super) fn nearest(roads: &[Edge], p: DVec2) -> (f64, DVec2, DVec2) {
     (best.0.sqrt(), best.1.normalize(), best.2)
 }
 
+// Sample both sides of the finished streets before trying a second rank.
+// Clip the walk to the town even if a station approach is much longer.
+pub(super) fn frontage_plots(roads: &[Edge], radius: f64, setback: f64, limit: usize) -> Vec<DVec2> {
+    let mut plots = Vec::new();
+    let first = 0.48 * setback + 0.41 * INNER_WIDTH + 4.;
+    for depth in [first, first + 190.] {
+        for &[a, b] in roads {
+            let length = a.distance(b);
+            if length < 1. { continue; }
+            let axis = (b - a) / length;
+            let foot = -a.dot(axis);
+            let start = (foot - radius).max(0.);
+            let end = (foot + radius).min(length);
+            if start >= end { continue; }
+            let count = ((end - start) / (0.82 * INNER_WIDTH)).round().max(1.) as usize;
+            for i in 0..count {
+                let along = start + (i as f64 + 0.5) * (end - start) / count as f64;
+                for side in [-depth, depth] {
+                    let d = a + axis * along + axis.perp() * side;
+                    if d.length_squared() <= radius * radius {
+                        plots.push(d);
+                        if plots.len() >= limit { return plots; }
+                    }
+                }
+            }
+        }
+    }
+    plots
+}
+
 struct Site<'a> {
     origin: Geo,
     plots: Vec<DVec2>,
     max_span: f64,
     water: &'a dyn Surface,
     protected: Vec<(DVec2, f64)>,
+    outskirts: Vec<(DVec2, f64)>,
 }
 
 impl Site<'_> {
@@ -65,6 +96,7 @@ impl Site<'_> {
         if self
             .protected
             .iter()
+            .chain(&self.outskirts)
             .any(|&(p, r)| foot(edge, p).distance_squared(p) < r * r)
             || !self.dry(a)?
             || !self.dry(b)?
@@ -595,12 +627,13 @@ impl Plan<'_> {
     pub(super) fn roads(
         &mut self,
         origin: Geo,
-        radius: f64,
+        ground: &crate::terrain::District,
         tier: u8,
         layout: &corridors::Layout,
         lots: &[Pose],
         city: &str,
     ) -> io::Result<Vec<Edge>> {
+        let radius = ground.radius;
         let [east, north, up] = camera::frame(origin).map(DVec3::from_array);
         let project = |v: DVec3| DVec2::new(east.dot(v - up), north.dot(v - up)) * EARTH;
         let mut protected = Vec::new();
@@ -612,12 +645,28 @@ impl Plan<'_> {
                 protected.push((project(pose.up), r));
             }
         }
+        // Only towns built after the main districts can encounter these
+        // sites. Protect long outer links and the fallback plaza too, without
+        // letting a distant pier shift a whole column of inner streets.
+        let mut outskirts = Vec::new();
+        let reach = ground.interval * crate::terrain::ROAD_STEPS as f64;
+        for pose in &self.instances[self.facility_slots.clone()] {
+            let distance = up.distance(pose.up) * EARTH;
+            let size = pose.asset.extent() * pose.scale;
+            let r = size.x.hypot(size.z) + 65.;
+            if distance < 2. * radius + r {
+                protected.push((project(pose.up), r));
+            } else if distance < reach + r {
+                outskirts.push((project(pose.up), r));
+            }
+        }
         let mut site = Site {
             max_span: 760.,
             origin,
             plots: lots.iter().map(|pose| project(pose.up)).collect(),
             water: self.water,
             protected,
+            outskirts,
         };
         let mut gates: Vec<_> = layout
             .gates

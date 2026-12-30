@@ -1,5 +1,5 @@
 use crate::{
-    camera::{dot, frame, Camera, EARTH, V3},
+    camera::{dot, frame, smooth, Camera, EARTH, V3},
     overlay::Mesh,
 };
 use std::{
@@ -854,6 +854,36 @@ impl WaterPages {
         self.inflight || self.handoff_active()
     }
 
+    // A page's broad selection cap can start its handoff far outside
+    // the chart. Only dry colour can use the tighter geographic bounds.
+    pub(crate) fn dry_ground_ready(&self, camera: &Camera, size: [u32; 2], now: Instant) -> bool {
+        if self.inflight { return false; }
+        if now >= self.handoff_until { return true; }
+        let Some(view) = &self.viewport else { return false; };
+        let clock = self.tick(now);
+        if clock == 0 || self.lake_inflight || self.upload.evicted != 0 || self.upload.repacked
+            || (WATER_COLUMNS, WATER_ROWS) != (256, 128)
+            || view.size != size || view.pixel_scale != EARTH / camera.mpp
+            || view.pitch != camera.pitch().cos() || view.blend != 1.
+            || (view.axes, view.origin) != camera.projection(size) {
+            return false;
+        }
+        let Some(cap) = crate::terrain::DryGroundCap::new(camera, size, view.axis) else { return false; };
+        // Include pages that left the selection ring during the handoff.
+        // Zero marks a prefetch. Include the twentieth tick as the 80 ms
+        // deadline can fall anywhere inside its quantized clock interval.
+        let mut found = false;
+        for (&index, page) in &self.resident {
+            let Some(&stamp) = page.words.first() else { return false; };
+            if stamp > clock || index >= WATER_PAGES { return false; }
+            if stamp == 0 || clock - stamp > 20 { continue; }
+            let key = crate::terrain::Key(7, (index % WATER_COLUMNS) as u32, (index / WATER_COLUMNS) as u32);
+            if cap.intersects(key) { return false; }
+            found = true;
+        }
+        found
+    }
+
     pub fn pending(&self) -> bool {
         self.jump_pending() || self.lake_inflight || self.grid.deferred ||
             (self.grid.active && self.grid.pending.is_some())
@@ -1017,8 +1047,151 @@ const COLUMNS: usize = 360;
 const ROWS: usize = 180;
 const START_MPP: f64 = 650.;
 const END_MPP: f64 = 1450.;
+const ROUND_END_MPP: f64 = 165.;
+const ROUND_LIMIT: usize = 384;
 
 type Segment = [[f32; 3]; 2];
+
+// Only the screen symbol changes. Keep the original legs for crossing
+// rejection even if a preceding corner on this reach has been rounded.
+type ProjectedLeg = [[f64; 2]; 2];
+
+fn round_river_joins(
+    mesh: &mut Mesh,
+    legs: &[ProjectedLeg],
+    view: RiverView,
+    width: f32,
+    color: [u8; 4],
+) {
+    let pitch = view.pitch.cos();
+    let [w, h] = view.size.map(f64::from);
+    // Bound both the crossing search and the extra quads. Fade before
+    // dropping to the original shader joins in a dense or regional view.
+    let gain = (1. - smooth(95., ROUND_END_MPP, view.mpp))
+        * (1. - smooth(192., ROUND_LIMIT as f64, legs.len() as f64));
+    for i in 1..legs.len() {
+        let start = 4 * i;
+        // Excess side magnitude survives the endpoint veto only for a
+        // consecutive same-cell, same-reach pair with an exact shared node.
+        if mesh.vertices[start].uv[0] <= 1. {
+            continue;
+        }
+        let [[x, y], [bx, by]] = legs[i];
+        let [ax, ay] = legs[i - 1][0];
+        let (px, py) = (x - ax, y - ay);
+        let (dx, dy) = (bx - x, by - y);
+        let a = px.hypot(py / pitch);
+        let b = dx.hypot(dy / pitch);
+        let cosine = (px * dx + py * dy / (pitch * pitch)) / (a * b);
+        // Undo pitch before distinguishing grid diagonals from reversals.
+        if !(-0.025..0.97).contains(&cosine) {
+            continue;
+        }
+        let edge = x.min(w - x).min(y).min(h - y);
+        let run = (0.42 * a.min(b)).min(220. / view.mpp)
+            * gain * smooth(0., 12., edge);
+        let incoming = [px * run / a, py * run / a];
+        let outgoing = [dx * run / b, dy * run / b];
+        let short = incoming[0].hypot(incoming[1]).min(outgoing[0].hypot(outgoing[1]));
+        if short < 1.15 {
+            continue;
+        }
+        // The entire quadratic stays inside this box. Conservatively keep
+        // the source join if any other visible leg can cross it, including
+        // one from another cell without a node at the intersection.
+        let margin = 0.5 * f64::from(width);
+        let left = x + (-incoming[0]).min(outgoing[0]).min(0.) - margin;
+        let right = x + (-incoming[0]).max(outgoing[0]).max(0.) + margin;
+        let top = y + (-incoming[1]).min(outgoing[1]).min(0.) - margin;
+        let bottom = y + (-incoming[1]).max(outgoing[1]).max(0.) + margin;
+        if legs.iter().enumerate().any(|(j, &[[u, v], [s, t]])| {
+            j != i && j != i - 1 && u.min(s) <= right && u.max(s) >= left
+                && v.min(t) <= bottom && v.max(t) >= top
+        }) {
+            continue;
+        }
+        // For an equal-t quadratic chord the maximum normal error is
+        // |incoming x outgoing| / (4 * steps^2 * |T(mid)|), where 2T
+        // is the projected derivative. Bound all chords using the minimum
+        // speed on this arc, including the camera's vertical compression.
+        let [vx, vy] = incoming;
+        let [cx, cy] = [outgoing[0] - vx, outgoing[1] - vy];
+        let closest = (-(vx * cx + vy * cy) / (cx * cx + cy * cy)).clamp(0., 1.);
+        let speed = (vx + closest * cx).hypot(vy + closest * cy);
+        let turn = (vx * cy - vy * cx).abs() / speed;
+        // Shared normals avoid double ink at each extra chord. Keep the
+        // previous capped quads on tight bends where their inner edges
+        // could fold (minimum radius = 2 * speed^2 / turn).
+        let ribbon = 2. * speed * speed > 1.25 * margin * turn;
+        let steps = if ribbon {
+            (turn / (4. * 0.125)).sqrt().ceil().clamp(2., 5.) as usize
+        } else if short > 4. { 3 } else { 2 };
+        // Trim just the two touching caps. Their opposite ends can still
+        // share the existing shader tangent with the next unmodified leg.
+        for k in [start - 3, start - 2, start, start + 3] {
+            let vertex = &mut mesh.vertices[k];
+            let (delta, sign) = if k < start { (incoming, -1.) } else { (outgoing, 1.) };
+            for (component, offset) in vertex.position.iter_mut().zip(delta) {
+                *component += (sign * offset) as f32;
+            }
+            vertex.uv = [vertex.uv[0].signum(), -2. * sign as f32];
+        }
+        // The original node controls a short quadratic. Preserve the
+        // regular river UVs so water and survey masking still run per pixel.
+        let arc_start = mesh.vertices.len();
+        let mut from = [x - incoming[0], y - incoming[1]];
+        for step in 1..=steps {
+            let t = step as f64 / steps as f64;
+            let u = 1. - t;
+            let to = [
+                x - u * u * incoming[0] + t * t * outgoing[0],
+                y - u * u * incoming[1] + t * t * outgoing[1],
+            ];
+            let next = mesh.vertices.len();
+            river_quad(mesh, from, to, width, color, 2.);
+            if ribbon && step > 1 && mesh.vertices.len() == arc_start + 4 * step {
+                // Match the previous end and this start exactly. Leave
+                // both outer caps against the source legs unchanged.
+                let s = (step - 1) as f64 / steps as f64;
+                let (tx, ty) = (vx + s * cx, vy + s * cy);
+                let scale = margin / tx.hypot(ty);
+                let left = [(from[0] - ty * scale) as f32, (from[1] + tx * scale) as f32];
+                let right = [(from[0] + ty * scale) as f32, (from[1] - tx * scale) as f32];
+                mesh.vertices[next - 3].position = left;
+                mesh.vertices[next].position = left;
+                mesh.vertices[next - 2].position = right;
+                mesh.vertices[next + 3].position = right;
+            }
+            from = to;
+        }
+    }
+}
+
+fn river_quad(
+    mesh: &mut Mesh,
+    a: [f64; 2],
+    b: [f64; 2],
+    width: f32,
+    color: [u8; 4],
+    cap: f32,
+) -> f64 {
+    let start = mesh.vertices.len();
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let length = dx.hypot(dy);
+    let overlap = 0.32 / length.max(0.64);
+    mesh.line(
+        [a[0] - dx * overlap, a[1] - dy * overlap].map(|v| v as f32),
+        [b[0] + dx * overlap, b[1] + dy * overlap].map(|v| v as f32),
+        width,
+        color,
+    );
+    for (vertex, uv) in mesh.vertices[start..].iter_mut()
+        .zip([[1., -cap], [1., cap], [-1., cap], [-1., -cap]])
+    {
+        vertex.uv = uv;
+    }
+    length
+}
 
 struct ReachCell {
     normal: V3,
@@ -1171,6 +1344,8 @@ impl Rivers {
         // The regional ink tapers out at 280 m/px. The water search keeps
         // its own close-view cutoff in river_ink.
         let mark_bends = camera.mpp < 280.;
+        let round = camera.mpp < ROUND_END_MPP;
+        let mut legs = Vec::new();
         let cap = if mark_bends { 2. } else { 0. };
         let mut endpoints = [0u8; 128 * 128];
         let bin = |[a, b, c]: [f32; 3]| {
@@ -1215,22 +1390,12 @@ impl Rivers {
                 // Overlap the butt caps inside the ink radius to close pinholes
                 // at bends. The underlying route and water mask stay unchanged.
                 let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-                let length = dx.hypot(dy);
-                let overlap = 0.32 / length.max(0.64);
-                self.mesh.line(
-                    [a[0] - dx * overlap, a[1] - dy * overlap].map(|v| v as f32),
-                    [b[0] + dx * overlap, b[1] + dy * overlap].map(|v| v as f32),
-                    width,
-                    color,
-                );
-                for (vertex, uv) in self.mesh.vertices[start..]
-                    .iter_mut()
-                    .zip([[1., -cap], [1., cap], [-1., cap], [-1., -cap]])
-                {
-                    vertex.uv = uv;
-                }
+                let length = river_quad(&mut self.mesh, a, b, width, color, cap);
                 if !mark_bends || self.mesh.vertices.len() == start {
                     continue;
+                }
+                if round && legs.len() < ROUND_LIMIT {
+                    legs.push([a, b]);
                 }
                 let joint = bin(cell.segments[index][0]);
                 let end = bin(cell.segments[index][1]);
@@ -1303,6 +1468,9 @@ impl Rivers {
                 vertices[start].uv[1] = -2. + turn;
                 vertices[start + 3].uv[1] = -2. + turn;
             }
+        }
+        if round && legs.len() < ROUND_LIMIT {
+            round_river_joins(&mut self.mesh, &legs, view, width, color);
         }
         Some(&self.mesh)
     }

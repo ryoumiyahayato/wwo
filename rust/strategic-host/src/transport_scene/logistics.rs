@@ -52,6 +52,8 @@ pub(crate) struct Logistics {
     edges: Vec<usize>,
     nodes: Vec<usize>,
     projection: Option<(Camera, [u32;2], String, Vec<String>)>,
+    model_rails: BTreeSet<String>,
+    clearance: TrafficInk,
     summary_access: bool,
     paths: Vec<VisiblePath>,
     dots: Vec<(String, Vec2, f32)>,
@@ -59,9 +61,213 @@ pub(crate) struct Logistics {
     lines: Mesh,
     symbols: Mesh,
     revision: u64,
+    symbol_revision: u64,
     dynamic: Mesh,
     dynamic_key: Option<(u64, Option<u64>, Option<ObjectId>)>,
     dynamic_revision: u64,
+}
+
+struct Ribbon {
+    path: usize,
+    vertices: std::ops::Range<usize>,
+    water: bool,
+}
+
+struct WaterArrow {
+    path: usize,
+    center: Vec2,
+    side: Vec2,
+    radius: f32,
+    shift: f32,
+    originals: std::ops::Range<usize>,
+}
+
+#[derive(PartialEq)]
+struct Gap {
+    path: Option<usize>,
+    train: bool,
+    center: Vec2,
+    radius: f32,
+}
+
+// Within each vehicle class the gaps are sorted by projected path index.
+fn same_path(gaps: &[Gap], path: usize) -> &[Gap] {
+    let first = gaps.partition_point(|g| g.path < Some(path));
+    let count = gaps[first..].partition_point(|g| g.path == Some(path));
+    &gaps[first..first+count]
+}
+
+// Sea and inland legs can share the same course. Rail gaps belong only
+// to the installed track carrying the authorised train.
+fn gaps_for<'a>(gaps: &'a [Gap], ribbon: &Ribbon) -> &'a [Gap] {
+    let water_end = gaps.partition_point(|g| !g.train);
+    if ribbon.water { return &gaps[..water_end]; }
+    same_path(&gaps[water_end..],ribbon.path)
+}
+
+#[derive(Default)]
+struct TrafficInk {
+    ribbons: Vec<Ribbon>,
+    arrows: Vec<WaterArrow>,
+    gaps: Vec<Gap>,
+    next: Vec<Gap>,
+    cuts: Vec<(f32, f32)>,
+    original: (usize, usize),
+    lines: Vec<(usize, [f32; 2])>,
+    symbols: Vec<(usize, [f32; 2])>,
+}
+
+impl TrafficInk {
+    fn reset(&mut self) {
+        self.ribbons.clear();
+        self.arrows.clear();
+        self.gaps.clear();
+        self.next.clear();
+        self.lines.clear();
+        self.symbols.clear();
+    }
+
+    fn update(&mut self, markers: &[freight_overlay::Marker], paths: &[VisiblePath],
+        camera: &Camera, size: [u32;2], lines: &mut Mesh) -> bool {
+        use freight_overlay::VehicleKind;
+        let projection = camera.point_projection(size);
+        // Match Fleet::project and View::matrix, including longitudinal
+        // scaling and foreshortening of a north/south train in a tilted view.
+        let train_half = 0.5 * (1080. / camera.mpp).min(30.) * (1. + 0.28 * camera::smooth(28.,62.5,camera.mpp));
+        self.next.clear();
+        for marker in markers {
+            let center = Vec2::from_array(marker.position);
+            let Some(heading) = marker.model_heading else {continue;};
+            if !marker.admitted || !visible(center,size,0.) {continue;}
+            let ribbon = self.ribbons.binary_search_by(|r| paths[r.path].id.cmp(&marker.segment_id))
+                .ok().map(|i| &self.ribbons[i]);
+            let radius = match marker.kind {
+                VehicleKind::RiverBoat | VehicleKind::Ship => {
+                    let length = match marker.reduced_hull_length {
+                        Some(metres) => metres / camera.mpp,
+                        None if marker.kind == VehicleKind::RiverBoat => (550. / camera.mpp).min(19.),
+                        None => (1090. / camera.mpp).min(28.),
+                    };
+                    length * 0.5 + 1.5
+                }
+                VehicleKind::Train if ribbon.is_some_and(|r| !r.water) => {
+                    let x = camera::dot(projection.axes[0],heading);
+                    let y = camera::dot(projection.axes[1],heading) * projection.pitch_cos;
+                    train_half * x.hypot(y) + 2.
+                }
+                _ => continue,
+            };
+            self.next.push(Gap {path:ribbon.map(|r|r.path),train:marker.kind==VehicleKind::Train,
+                center,radius:radius as f32});
+            if matches!(marker.kind, VehicleKind::RiverBoat | VehicleKind::Ship) && marker.wash_reach > 0. {
+                // Project the admitted strip on the same axes as the hull.
+                // A second overlapping cut extends only aft. It has no path
+                // key so direction arrows still respond to the hull alone.
+                let aft = Vec2::new(-camera::dot(projection.axes[0],heading) as f32,
+                    (camera::dot(projection.axes[1],heading) * projection.pitch_cos) as f32)
+                    * (marker.wash_reach / camera.mpp as f32);
+                let end = aft.length();
+                if end > radius as f32 {
+                    let r = 1.5 + (end - radius as f32) * 0.5;
+                    self.next.push(Gap {path:None,train:false,
+                        center:center + aft * (1. - r / end),radius:r});
+                }
+            }
+        }
+        self.next.sort_unstable_by_key(|g| (g.train,g.path));
+        if self.gaps == self.next {return false;}
+        std::mem::swap(&mut self.gaps,&mut self.next);
+        // Undo only the previous frame's changes, even on loss of admission.
+        lines.vertices.truncate(self.original.0);
+        lines.indices.truncate(self.original.1);
+        for (i,p) in self.lines.drain(..) { lines.vertices[i].position = p; }
+        if self.gaps.is_empty() {return true;}
+        for ribbon in &self.ribbons {
+            let gaps = gaps_for(&self.gaps,ribbon);
+            if !gaps.is_empty() {
+                clear_ribbon(lines,ribbon.vertices.clone(),gaps,&mut self.cuts,Some(&mut self.lines));
+            }
+        }
+        true
+    }
+
+    fn shift_arrows(&mut self, symbols: &mut Mesh) -> bool {
+        let mut changed = false;
+        let hulls = &self.gaps[..self.gaps.partition_point(|g| !g.train)];
+        for arrow in &mut self.arrows {
+            // Each direction keeps its own normal. Measure from the original
+            // arrow, so a passing ship cannot feed back into its next offset.
+            let mut shift = 0_f32;
+            for hull in same_path(hulls,arrow.path) {
+                let clearance = hull.radius + arrow.radius;
+                let d2 = arrow.center.distance_squared(hull.center);
+                if d2 >= (clearance + 36.).powi(2) {continue;}
+                let u = ((clearance + 36. - d2.sqrt()) / 36.).min(1.);
+                shift = shift.max(9. * u*u * (3.-2.*u));
+            }
+            if shift == arrow.shift {continue;}
+            for &(i,p) in &self.symbols[arrow.originals.clone()] {
+                symbols.vertices[i].position = (Vec2::from_array(p) + arrow.side * shift).to_array();
+            }
+            arrow.shift = shift;
+            changed = true;
+        }
+        changed
+    }
+}
+
+// These ranges contain only Mesh::line quads (start+, end+, end-, start-).
+// Reuse the original quad for the first surviving span. Usually a passing
+// vehicle splits just one stroke per layer. Overlapping cuts share the same gap.
+fn clear_ribbon(mesh: &mut Mesh, range: std::ops::Range<usize>, gaps: &[Gap],
+    cuts: &mut Vec<(f32,f32)>, mut restore: Option<&mut Vec<(usize,[f32;2])>>) {
+    for i in range.step_by(4) {
+        let quad = [0usize,1,2,3].map(|k| Vec2::from_array(mesh.vertices[i+k].position));
+        let [a,b,c,d] = quad;
+        let start = (a+d)*0.5;
+        let delta = b-a;
+        let length = delta.length();
+        if length <= 0. {continue;}
+        let axis = delta / length;
+        cuts.clear();
+        for gap in gaps {
+            let (p,r) = (gap.center,gap.radius);
+            let along = (p-start).dot(axis);
+            if along <= -r || along >= length+r {continue;}
+            let reach = r*r - (p-start).perp_dot(axis).powi(2);
+            if reach <= 0. {continue;}
+            let span = reach.sqrt();
+            if along+span > 0. && along-span < length {
+                cuts.push(((along-span).max(0.)/length, (along+span).min(length)/length));
+            }
+        }
+        if cuts.is_empty() {continue;}
+        cuts.sort_unstable_by(|x,y| x.0.total_cmp(&y.0));
+        if let Some(saved) = &mut restore {
+            // At capacity leave the stroke intact rather than dropping
+            // everything beyond the first gap.
+            if mesh.vertices.len()+cuts.len()*4 > MAX_RIBBON_QUADS*4 {continue;}
+            saved.extend(quad.into_iter().enumerate().map(|(k,v)|(i+k,v.to_array())));
+        }
+        let mut from = 0_f32;
+        let mut first = true;
+        for (to,next) in cuts.iter().copied().chain(std::iter::once((1.,1.))) {
+            if to > from {
+                let span = [a.lerp(b,from),a.lerp(b,to),d.lerp(c,to),d.lerp(c,from)].map(|v|v.to_array());
+                if first {
+                    for (v,p) in mesh.vertices[i..i+4].iter_mut().zip(span) { v.position = p; }
+                    first = false;
+                } else {
+                    let ink = mesh.vertices[i].color;
+                    mesh.shape(&span,ink);
+                }
+            }
+            from = from.max(next);
+        }
+        if first {
+            for v in &mut mesh.vertices[i..i+4] { v.position = a.to_array(); }
+        }
+    }
 }
 
 fn edge_color(edge: &LogisticsEdge, moving: u64) -> [u8;4] {
@@ -70,6 +276,34 @@ fn edge_color(edge: &LogisticsEdge, moving: u64) -> [u8;4] {
     else if edge.load_bp.is_some_and(|bp|bp>=7_500) { BUSY }
     else if moving > 0 { CLEAR }
     else { IDLE }
+}
+
+fn flow_anchor(path: &VisiblePath, ground_rail: bool) -> Option<(Vec2, Vec2)> {
+    let strokes = path.strokes();
+    if !ground_rail || path.dash_strokes.is_some() {
+        let &(a,b) = strokes.get(strokes.len()/2)?;
+        return Some(((a+b)*0.5, (b-a).try_normalize()?));
+    }
+    // Clipping and rail simplification change the stroke count during a pan.
+    // Measure the longest continuous visible run, excluding gaps and re-entry.
+    let mut longest = &strokes[..0];
+    let mut length = 0.;
+    for run in strokes.chunk_by(|left,right| left.1 == right.0) {
+        let pixels = run.iter().map(|&(a,b)| f64::from(a.distance(b))).sum::<f64>();
+        if pixels > length {
+            longest = run;
+            length = pixels;
+        }
+    }
+    let mut remaining = length * 0.5;
+    for &(a,b) in longest {
+        let pixels = f64::from(a.distance(b));
+        if remaining <= pixels {
+            return Some((a.lerp(b, (remaining/pixels) as f32), (b-a).try_normalize()?));
+        }
+        remaining -= pixels;
+    }
+    None
 }
 
 impl Logistics {
@@ -85,14 +319,69 @@ impl Logistics {
         self.cargo.as_ref().map_or(&[], |state| state.frame().markers.as_slice())
     }
 
+    pub(crate) fn cargo_markers_mut(&mut self) -> &mut [freight_overlay::Marker] {
+        match &mut self.cargo {Some(state) => state.markers_mut(), None => &mut []}
+    }
+
+    pub(crate) fn selected_progress(&self, reservation: u64, edge: &str, reversed: bool, ground_rail: bool) -> Option<f64> {
+        self.cargo.as_ref()?.selected_progress(reservation, edge, reversed, ground_rail)
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn publish_cargo(&mut self, world: &InitialWorld) -> bool {
+        let (Some(data), Some(layer)) = (&self.data, &mut self.cargo) else { return false; };
+        if self.stale || world.clock().snapshot().total_minutes >= data.refresh_minute { return false; }
+        layer.publish_snapshot(world, data);
+        true
+    }
+
+    pub(crate) fn published_for(&self, session: &crate::formal_ui::Session, good: Option<&str>,
+        administration: u64) -> bool {
+        let (Some(source),Some(data),Some(layer)) = (&self.source,&self.data,&self.cargo) else {return false;};
+        !self.stale && source.debug == session.observer && (session.observer || source.actor == session.player)
+            && source.good.as_deref() == good && source.administration == administration
+            && source.network_geometry_revision == data.network_geometry_revision
+            && layer.published_at(data,session.total_minutes)
+    }
+
+    pub(crate) fn cargo_projected_for(&self, camera:&Camera, size:[u32;2]) -> bool {
+        self.cargo.as_ref().is_some_and(|layer|layer.projected_for(camera,size))
+    }
+
+    pub(crate) fn reproject_published(&mut self, session: &crate::formal_ui::Session, good: Option<&str>,
+        administration: u64, camera: &Camera, size: [u32;2], scene: &TransportScene,
+        display_minute: Option<f64>, water: Option<&crate::hydrology::WaterPages>) -> bool {
+        if !self.published_for(session,good,administration) {return false;}
+        let Some(layer)=&mut self.cargo else {return false;};
+        layer.reproject_published(camera,size,scene,display_minute,water);
+        true
+    }
+
+    pub(crate) fn discard_projection(&mut self) {
+        self.projection=None;
+        self.clearance.reset();
+        self.dots.clear();
+        self.paths.clear();
+        self.station_bounds.clear();
+        self.dynamic.vertices.clear();
+        self.dynamic.indices.clear();
+        self.dynamic_key=None;
+    }
+
     pub(crate) fn edge_visible(&self, id:&str) -> bool {
         self.paths.iter().any(|p|p.id == id) || self.cargo.as_ref().is_some_and(|state|
             state.frame().markers.iter().any(|m| m.segment_id == id) ||
             state.frame().warnings.iter().any(|w| w.segment_id == id))
     }
 
+    #[cfg(test)]
     pub(crate) fn prepare_cargo(&mut self, world:&InitialWorld, scene:&TransportScene,
         camera:&Camera, size:[u32;2]) -> io::Result<()> {
+        self.prepare_cargo_at(world, scene, camera, size, None, None)
+    }
+
+    pub(crate) fn prepare_cargo_at(&mut self, world:&InitialWorld, scene:&TransportScene,
+        camera:&Camera, size:[u32;2], display_minute:Option<f64>, water:Option<&crate::hydrology::WaterPages>) -> io::Result<()> {
         let Some(data)=&self.data else { self.cargo=None; return Ok(()); };
         if self.cargo.is_none() {
             let layer = freight_overlay::State::new(world)?;
@@ -102,7 +391,7 @@ impl Logistics {
             self.cargo = Some(layer);
             self.projection = None;
         }
-        if let Some(layer) = self.cargo.as_mut() {layer.update_map(world,data,camera,size,Some(scene));}
+        if let Some(layer) = self.cargo.as_mut() {layer.update_map(world,data,camera,size,Some(scene),display_minute,water);}
         Ok(())
     }
 
@@ -242,16 +531,52 @@ impl Logistics {
         Some((e.open && e.capacity_slots > 0, self.loads.get(id).copied().unwrap_or_default().total()))
     }
 
+    fn update_clearance(&mut self, camera: &Camera, size: [u32;2]) {
+        if self.clearance.ribbons.is_empty() {return;}
+        let markers = self.cargo.as_ref().filter(|layer|layer.projected_for(camera,size))
+            .map_or(&[][..],|layer|layer.frame().markers.as_slice());
+        if self.clearance.update(markers,&self.paths,camera,size,&mut self.lines) {
+            self.revision = next_revision();
+            if self.clearance.shift_arrows(&mut self.symbols) {
+                self.symbol_revision = self.revision;
+            }
+        }
+    }
+
     pub(crate) fn prepare(&mut self, scene: &TransportScene, camera: &Camera, size: [u32;2],
         date: &str, preview: &[String]) {
-        if self.projection.as_ref().is_some_and(|(c,s,d,p)| c == camera && *s == size && p == preview && (d == date ||
+        // Only the authorised representatives on the installed rail bed
+        // can displace ink. Padded off-screen hits and arrivals do not.
+        // Reproject the network only on entry or exit, then cut cached ink.
+        let mut rails = BTreeSet::new();
+        let close = camera.mpp <= crate::cold_scene::consignments::HANDOFF && logistics_opacity(camera.mpp) > 0.01;
+        if close && self.cargo_projected_for(camera,size) {
+            for marker in self.cargo_markers() {
+                if marker.kind != freight_overlay::VehicleKind::Train || !marker.admitted
+                    || marker.model_heading.is_none()
+                    || !visible(Vec2::from_array(marker.position),size,0.) || preview.contains(&marker.segment_id)
+                { continue; }
+                let Some(data) = self.data.as_ref() else { break; };
+                let Ok(i) = data.edges.binary_search_by(|edge|edge.id.cmp(&marker.segment_id)) else { continue; };
+                let edge = &data.edges[i];
+                if edge.mode == TransportMode::Rail && edge.open && edge.capacity_slots > 0 && !edge.restricted
+                    && self.loads.get(&edge.id).is_some_and(|load|load.total() > 0)
+                { rails.insert(marker.segment_id.as_str()); }
+            }
+        }
+        let same_rails = self.model_rails.iter().map(String::as_str).eq(rails.iter().copied());
+        if same_rails && self.projection.as_ref().is_some_and(|(c,s,d,p)| c == camera && *s == size && p == preview && (d == date ||
             scene.regions.iter().filter_map(|region| region.geometry.as_ref().ok())
                 .all(|g| g.period.contains(d) == g.period.contains(date)))) {
+            self.update_clearance(camera,size);
             return;
         }
+        if !same_rails { self.model_rails = rails.into_iter().map(str::to_owned).collect(); }
         self.projection = Some((camera.clone(), size, date.into(), preview.to_vec()));
         self.summary_access = self.data.is_some() && preview.iter().any(|id|scene.summary_access.contains_key(id));
         self.revision = next_revision();
+        self.symbol_revision = self.revision;
+        self.clearance.reset();
         self.lines.vertices.clear();
         self.lines.indices.clear();
         self.symbols.vertices.clear();
@@ -318,8 +643,11 @@ impl Logistics {
             let ink = if highlighted { SELECTED } else { self.network.color(e,moving) };
             let width = if highlighted { 4.2 } else if self.network.lens == Lens::Hubs { 1.6 }
                 else { logistics_width(e.mode,moving,far) + 0.7 };
+            let model_rail = path.ground_rail && self.model_rails.contains(&e.id);
+            let width = if model_rail { (width * 0.53).max(1.4) } else { width };
             let edged = !far || self.network.lens != Lens::Freight || highlighted;
-            let (base, casing) = if edged { (DARK, width+1.6) } else { (ink, width) };
+            let border = if model_rail { 0.7 } else { 1.6 };
+            let (base, casing) = if edged { (DARK, width+border) } else { (ink, width) };
             let start = (self.lines.vertices.len(), self.lines.indices.len());
             if path.ground_rail && visible.dash_strokes.is_none() {
                 draw_rail(&mut self.lines,camera,size,&reach,path,casing,base,&mut visible);
@@ -337,21 +665,34 @@ impl Logistics {
                 self.lines.indices.truncate(start.1);
                 break;
             }
+            let water = close && !path.ground_rail
+                && matches!(e.mode, TransportMode::Shipping | TransportMode::InlandWaterway);
+            if water || (model_rail && visible.dash_strokes.is_none()) {
+                self.clearance.ribbons.push(Ribbon {path:self.paths.len(),
+                    vertices:start.0..self.lines.vertices.len(),water});
+            }
             // The marks denote directions on the visible line, never the
             // presumed real-time position of a particular shipment.
             if moving > 0 && arrow_cells.len() < lod.marker_limit() {
-                let strokes = visible.strokes();
-                let (a,b) = strokes[strokes.len()/2];
-                if let Some(dir) = (b-a).try_normalize() {
-                    let at = (a+b)*0.5;
+                if let Some((at,dir)) = flow_anchor(&visible, path.ground_rail) {
                     let heading = (dir.y.atan2(dir.x)*4./std::f32::consts::PI).round() as i32;
                     for (sign, n) in [1.,-1.].into_iter().zip(loads.moving) {
                         if n == 0 {continue;}
                         let cell = (at / lod.cell_pixels() as f32).floor().as_ivec2();
                         let bucket = (heading + if sign < 0. {4} else {0}).rem_euclid(8);
                         if arrow_cells.insert((cell.x,cell.y,bucket)) {
-                            let off = if loads.moving.iter().all(|&n| n>0) {4.} else {0.};
-                            arrow(&mut self.symbols,at+dir.perp()*off*sign,dir*sign,flow_radius(n.min(u32::MAX as u64) as u32));
+                            let off = if model_rail { 9. } else if loads.moving.iter().all(|&n| n>0) {4.} else {0.};
+                            let center = at+dir.perp()*off*sign;
+                            let radius = flow_radius(n.min(u32::MAX as u64) as u32);
+                            let first = self.symbols.vertices.len();
+                            arrow(&mut self.symbols,center,dir*sign,radius);
+                            if water {
+                                let start = self.clearance.symbols.len();
+                                self.clearance.symbols.extend(self.symbols.vertices[first..].iter()
+                                    .enumerate().map(|(i,v)|(first+i,v.position)));
+                                self.clearance.arrows.push(WaterArrow {path:self.paths.len(),center,
+                                    side:dir.perp()*sign,radius,shift:0.,originals:start..self.clearance.symbols.len()});
+                            }
                         }
                     }
                 }
@@ -423,6 +764,9 @@ impl Logistics {
                 v.color[3] = (f64::from(v.color[3])*alpha).round() as u8;
             }
         }
+        self.clearance.original = (self.lines.vertices.len(),self.lines.indices.len());
+        self.clearance.ribbons.sort_unstable_by(|a,b|self.paths[a.path].id.cmp(&self.paths[b.path].id));
+        self.update_clearance(camera,size);
     }
 
     pub(crate) fn node_at(&self, cursor:[f64;2]) -> Option<&str> {
@@ -451,7 +795,9 @@ impl Logistics {
     }
 
     pub(crate) fn highlight(&mut self, target:Option<&ObjectId>) {
-        let cargo = self.cargo.as_ref().map(freight_overlay::State::mesh_revision);
+        let layer = self.cargo.as_ref().filter(|layer|self.projection.as_ref()
+            .is_some_and(|(camera,size,..)|layer.projected_for(camera,*size)));
+        let cargo = layer.map(freight_overlay::State::mesh_revision);
         if self.dynamic_key.as_ref().is_some_and(|(revision,frame,selection)|
             *revision == self.revision && *frame == cargo && selection.as_ref() == target)
         { return; }
@@ -460,17 +806,37 @@ impl Logistics {
         let mesh = &mut self.dynamic;
         mesh.vertices.clear();
         mesh.indices.clear();
-        if let Some(layer)=&self.cargo {mesh.append(layer.mesh());}
-        let Some((camera, ..)) = &self.projection else { return; };
+        let Some((camera, size, ..)) = &self.projection else { return; };
         let alpha = logistics_opacity(camera.mpp);
-        if alpha <= 0.01 { return; }
+        if alpha <= 0.01 {
+            if let Some(layer) = layer { mesh.append(layer.mesh()); }
+            return;
+        }
+        // Like vessels, the short train glyph needs the selection stroke
+        // underneath it. Only a visible train on this very track qualifies.
+        let water = matches!(target,Some(ObjectId::Segment(id)) if self.data.as_ref().is_some_and(|data|
+            data.edges.binary_search_by(|edge|edge.id.cmp(id)).is_ok_and(|i|
+                matches!(data.edges[i].mode,TransportMode::Shipping|TransportMode::InlandWaterway))));
+        let train = camera.mpp > crate::cold_scene::consignments::HANDOFF && camera.mpp < 60.
+            && matches!(target,Some(ObjectId::Segment(id)) if layer.is_some_and(|layer|
+                layer.frame().markers.iter().any(|m|m.kind == freight_overlay::VehicleKind::Train
+                    && m.model_heading.is_some() && &m.segment_id == id && visible(Vec2::from_array(m.position),*size,0.))));
+        if let Some(layer) = layer.filter(|_| !(water || train)) {mesh.append(layer.mesh());}
         let first = mesh.vertices.len();
         match target {
             Some(ObjectId::Node(id)) => if let Some((_,p,r)) = self.dots.iter().find(|(key,_,_)|key==id) {
                 selection_corners(mesh,*p,r+3.);
             },
-            Some(ObjectId::Segment(id)) => if let Some(path) = self.paths.iter().find(|p|p.id==*id) {
-                for &(a,b) in path.strokes() {mesh.line(a.to_array(),b.to_array(),2.8,SELECTED);}
+            Some(ObjectId::Segment(id)) => if let Some((index,path)) = self.paths.iter().enumerate().find(|(_,p)|p.id==*id) {
+                let width = if self.model_rails.contains(id) { 1.2 } else { 2.8 };
+                for &(a,b) in path.strokes() {mesh.line(a.to_array(),b.to_array(),width,SELECTED);}
+                if let Some(ribbon) = self.clearance.ribbons.iter().find(|r|r.path==index) {
+                    let gaps = gaps_for(&self.clearance.gaps,ribbon);
+                    if !gaps.is_empty() {
+                        let end = mesh.vertices.len();
+                        clear_ribbon(mesh,first..end,gaps,&mut self.clearance.cuts,None);
+                    }
+                }
             },
             _ => {}
         }
@@ -481,13 +847,14 @@ impl Logistics {
                 vertex.color[3] = (f64::from(vertex.color[3]) * alpha).round() as u8;
             }
         }
+        if let Some(layer) = layer.filter(|_| water || train) {mesh.append(layer.mesh());}
     }
 
     pub(crate) fn overlay(&self) -> crate::render::TransportOverlay<'_> {
         crate::render::TransportOverlay {
             logistics:true,
             network: (!self.lines.indices.is_empty()).then_some((self.revision,&self.lines)),
-            economy: (!self.symbols.indices.is_empty()).then_some((self.revision,&self.symbols)),
+            economy: (!self.symbols.indices.is_empty()).then_some((self.symbol_revision,&self.symbols)),
             vehicles: (!self.dynamic.indices.is_empty()).then_some((self.dynamic_revision,&self.dynamic)),
         }
     }

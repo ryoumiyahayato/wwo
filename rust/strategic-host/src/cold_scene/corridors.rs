@@ -446,8 +446,16 @@ impl Crossings {
     pub(super) fn overview_rails(&self, legs: &[Leg], scene: &mut crate::transport_scene::TransportScene) {
         for group in legs.chunk_by(|a, b| a.edge_id == b.edge_id) {
             if group[0].grade_1900.unwrap_or(0) < 2 { continue; }
-            let parts = group.chunk_by(|a, b| self.bridge_between(a, b).is_some())
-                .map(|part| part.iter().flat_map(|leg| leg.lon_lat.iter().copied()));
+            // Preserve the exact bank-to-bank span, but expose both joins as
+            // part boundaries so a freight heading never looks across a deck.
+            let decks: Vec<_> = group.windows(2).map(|pair| {
+                self.bridge_between(&pair[0], &pair[1])?;
+                Some([*pair[0].lon_lat.last()?, pair[1].lon_lat[0]])
+            }).collect();
+            let parts = group.iter().enumerate().flat_map(|(i, leg)| {
+                let deck = decks.get(i).and_then(Option::as_ref).map(|d| d.as_slice());
+                std::iter::once(leg.lon_lat.as_slice()).chain(deck)
+            }).map(|points| points.iter().copied());
             scene.install_rail(&group[0].edge_id, parts);
         }
     }

@@ -4,7 +4,7 @@ use super::{
     traffic::{Axes, Consist, Routes, Track, Traffic},
 };
 use std::collections::BTreeSet;
-use wwo_map_lab::{formal_bootstrap::WorldBootstrap, transport::map_data::load_world_network};
+use wwo_map_lab::{formal_bootstrap::{InitialWorld, WorldBootstrap}, transport::map_data::load_world_network};
 
 struct AllLand;
 impl Surface for AllLand {

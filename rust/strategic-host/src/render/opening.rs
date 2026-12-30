@@ -188,8 +188,8 @@ impl Renderer {
             if let Some(scene) = &self.cold_scene {
                 scene.forest.warm_compute(&mut encoder, surface);
             }
-            self.relief.prepare(device, queue, [SIDE; 2], format, 32., 0.8, warm.settings[3]);
-            self.relief.draw(&mut encoder, &target, Some(&depth), surface);
+            self.relief.prepare(device, queue, [SIDE; 2], format, 32., 0.8, warm.settings[3], 0);
+            self.relief.draw(&mut encoder, &target, Some(&depth), surface, None);
             self.relief.release_target();
         }
         if step == Pass::Ground {

@@ -385,12 +385,8 @@ fn position(ui: &Display<'_>, reference: Option<[f32; 4]>, stations:&[[f32;4]], 
         obstacles.push((crate::formal_ui::status_plaque(ui.size),true));
         for hit in hits {
             match hit.action {
-                Action::Hud(Command::Page(crate::formal_ui::Page::Technology)) => {
-                    // The visible research badge is inset within a taller hit target.
-                    let [x,y,w,_]=hit.area;
-                    obstacles.push(([x,y+12.,w,29.],true));
-                }
-                Action::Hud(Command::PlayerMarker) => obstacles.push((hit.area,true)),
+                Action::Hud(Command::PlayerMarker) =>
+                    obstacles.push((hit.area,true)),
                 _=>{}
             }
         }

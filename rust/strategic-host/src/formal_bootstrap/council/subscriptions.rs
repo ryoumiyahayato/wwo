@@ -484,4 +484,3 @@ impl InitialWorld {
         lines
     }
 }
-

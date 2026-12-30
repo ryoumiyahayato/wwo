@@ -62,6 +62,10 @@ pub struct View {
     pub administration:[u32;4],
     // Keep all original View member offsets and the QWG sign flag unchanged.
     military_edge_v2:[u32;4],
+    sky:[f32;4],
+    weather_drift:[f32;4],
+    weather_cells:[f32;4],
+    scene_flags:[u32;4], // x: geographic night detail carried by the resident housing kits
 }
 impl View {
     pub fn new(camera:&Camera,size:[u32;2])->Self {
@@ -95,10 +99,61 @@ impl View {
         self.axes[1][3]=month;
     }
 
-    pub fn set_solar_time(&mut self, minutes:u64) {
-        // Keep time out of GroundKey. Light and cloud shadows are composited
-        // after the cached ground, relief, trees and architecture are drawn.
-        self.axes[2][3]=(minutes as f64 / 1440.) as f32;
+    pub fn set_solar_time(&mut self, minutes:f64, date:crate::timeline::Date) {
+        // Reduce long periods before converting to shader precision. None of
+        // these values belong in GroundKey or the vegetation's month lane.
+        use std::f64::consts::{PI,TAU};
+        let days=minutes/1440.;
+        let fraction=days.fract();
+        let year_days=crate::timeline::Date::new(date.year,12,31).ordinal();
+        let season=(f64::from(date.ordinal()-1)+fraction)/f64::from(year_days);
+        let declination=0.4091*((season-79./365.)*TAU).sin();
+        let (east,greenwich)=(PI*(1.-2.*fraction)).sin_cos();
+        let (north,radius)=declination.sin_cos();
+        self.sky=[(east*radius) as f32,north as f32,(greenwich*radius) as f32,
+            (0.043*days).rem_euclid(TAU) as f32];
+        self.axes[2][3]=(TAU*(days/29.53059+0.32).fract()) as f32;
+        // Translate the noise lattice in whole blocks. 100 cells also move
+        // the detail and edge octaves by integral amounts (341 and 827).
+        for (i,speed) in [0.097,0.052,-0.064].into_iter().enumerate() {
+            let displacement=speed*days;
+            let blocks=(displacement/100.).round();
+            self.weather_cells[i]=blocks as f32;
+            self.weather_drift[i]=(displacement-100.*blocks) as f32;
+        }
+        self.weather_drift[3]=(0.69*(0.149*days).sin()) as f32;
+        let length=wwo_map_lab::calendar::month_length(date.year,date.month);
+        self.weather_cells[3]=date.month_phase()+(fraction/f64::from(length)) as f32;
+    }
+
+    // One light for the close chart. Remove the vertical at the visible
+    // centre, then use the same unpitched chart axes as cold_scene::View.
+    // Neither the model clock nor the ground cache owns the solar phase.
+    fn building_light(&self, mpp:f64) -> u32 {
+        let h=(0..3).map(|i|self.sky[i]*self.axes[2][i]).sum::<f32>();
+        let day=crate::camera::smooth(-0.19,0.14,f64::from(h)) as f32;
+        let night=(1.-day)*(1.-crate::camera::smooth(48.,94.,mpp) as f32);
+        // Bound the lateral component by the original key. Fade it at
+        // the zenith instead of normalising a near-zero horizontal vector.
+        let gain=0.684*day/(1.-h*h).max(0.36).sqrt();
+        let close=1.-crate::camera::smooth(52.,120.,mpp) as f32;
+        let axis=|basis:[f32;4], fill:f32| {
+            let tangent=(0..3).map(|i|basis[i]*(self.sky[i]-h*self.axes[2][i])).sum::<f32>();
+            let key=fill+close*(gain*tangent-fill);
+            (1024.+(key*1023.).round()) as u32
+        };
+        // ReliefGrid.pad.y: two biased 11-bit components and 10 bits of
+        // night coverage. Zero is reserved for the original fixed lighting.
+        axis(self.projection_axes[0],-0.54) | (axis(self.projection_axes[1],-0.42)<<11)
+            | (((night*1023.).round() as u32)<<22)
+    }
+
+    pub(crate) fn sky_interval(&self) -> Duration {
+        let incidence=(0..3).map(|i|self.axes[2][i]*self.sky[i]).sum::<f32>();
+        let horizon=self.viewport[2]*self.viewport[0].hypot(self.viewport[1])*0.5;
+        Duration::from_millis(if self.viewport[3]<1. || incidence.abs()<0.30+horizon {
+            50
+        } else if incidence>0. { 80 } else { 100 })
     }
 
     pub fn set_terrain_exact(&mut self,exact:bool) {
@@ -508,15 +563,22 @@ fn overlay_pipeline(device:&wgpu::Device,format:wgpu::TextureFormat,groups:&[&wg
     });
     let layout=device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor{label:None,bind_group_layouts:groups,push_constant_ranges:&[]});
     let started=Instant::now();
+    // The near-ground target stores coverage in A. Blending here would
+    // erase the RGB of dry land (coverage zero).
+    let blend=(!matches!(fragment,"near_ground"|"near_alpine"|"political_piece")).then_some(wgpu::BlendState::ALPHA_BLENDING);
+    let second=match fragment {
+        "marked_map"=>Some(wgpu::TextureFormat::R8Unorm),
+        "near_alpine"=>Some(NearGround::SLOPE),
+        _=>None,
+    };
+    let targets=[Some(wgpu::ColorTargetState{format,blend,write_mask:writes}),
+        second.map(|format|wgpu::ColorTargetState{format,blend,write_mask:writes})];
     let pipeline=device.create_render_pipeline(&wgpu::RenderPipelineDescriptor{
         label:Some(fragment),layout:Some(&layout),primitive:Default::default(),depth_stencil,
         multisample:Default::default(),multiview:None,cache:None,
         vertex:wgpu::VertexState{module,entry_point:Some(vertex),compilation_options:Default::default(),buffers},
         fragment:Some(wgpu::FragmentState{module,entry_point:Some(fragment),compilation_options:Default::default(),
-            // The near-ground target stores coverage in A. Blending here would
-            // erase the RGB of dry land (coverage zero).
-            targets:&[Some(wgpu::ColorTargetState{format,blend:(!matches!(fragment,"near_ground"|"political_piece"))
-                .then_some(wgpu::BlendState::ALPHA_BLENDING),write_mask:writes})]}),
+            targets:&targets[..1+usize::from(second.is_some())]}),
     });
     if started.elapsed().as_millis()>=100 {
         eprintln!("Pipeline {fragment} {:.2} ms",started.elapsed().as_secs_f64()*1000.);
@@ -691,6 +753,9 @@ pub struct Renderer {
     pub frame_acquire_ms:f64,
     models: ModelLayer,
     relief: relief::Relief,
+    marked_window: Option<std::sync::Weak<Window>>,
+    marked_job: Option<relief::MarkedJob>,
+    marked_forest: Option<relief::MarkedForest>,
     cold_meshes: Arc<crate::glb_cold_loader::ColdMeshes>,
     cold_upload_ms: f64,
     cold_shore: Option<Arc<wwo_map_lab::water_geometry::WaterGeometry>>,
@@ -786,6 +851,7 @@ struct NearGround {
     composite: wgpu::RenderPipeline,
     political: Option<PoliticalTarget>,
     bake: wgpu::RenderPipeline,
+    alpine: wgpu::RenderPipeline,
     present: wgpu::RenderPipeline,
     motion: wgpu::RenderPipeline,
     target: Option<GroundTarget>,
@@ -826,15 +892,27 @@ impl PoliticalTarget {
 struct GroundTarget {
     size: [u32;2],
     color: wgpu::TextureView,
+    slope: Option<wgpu::TextureView>,
     page: wgpu::BindGroup,
     projection: wgpu::Buffer,
     key: Option<GroundKey>,
+    baked_cap: Option<terrain::DryGroundCap>,
     moving: Option<GroundKey>,
     transient: bool,
     transform: [f32;4],
 }
 
-#[derive(PartialEq)]
+#[derive(Clone,Copy,PartialEq)]
+struct DryProjection {
+    axes: [crate::camera::V3;3],
+    origin: [f64;2],
+    mpp: f64,
+    pitch: f64,
+    // The economic paper wash is part of the stored colour.
+    economic: bool,
+}
+
+#[derive(Clone,Copy,PartialEq)]
 struct GroundKey {
     axes: [[f32;4];3],
     origin: [f32;4],
@@ -849,36 +927,81 @@ struct GroundKey {
     water: u64,
     paused_phase: Option<f32>,
     political: bool,
+    geographic: bool,
+    alpine: bool,
+    dry: Option<DryProjection>,
+}
+
+impl GroundKey {
+    // Compare against the original bake, never against a reprojected frame.
+    // Only a moving dry-colour pass may use a fractional offset.
+    fn dry_translation(&self,previous:&Self,allow_fractional:bool)->Option<([f32;4],bool)> {
+        let current=self.dry?;
+        let prior=previous.dry?;
+        let mut aligned=*previous;
+        aligned.dry.as_mut()?.origin=current.origin;
+        aligned.origin[..2].copy_from_slice(&self.origin[..2]);
+        if aligned!=*self {return None;}
+        let mut transform=[previous.origin[0],previous.origin[1],0.,0.];
+        let mut fractional=false;
+        for i in 0..2 {
+            let shift=prior.origin[i]-current.origin[i];
+            let projected=f64::from(previous.origin[i])-f64::from(self.origin[i]);
+            let limit=f64::from(self.viewport[i])*0.06;
+            if prior.origin[i] as f32!=previous.origin[i] || current.origin[i] as f32!=self.origin[i]
+                || !shift.is_finite() || shift.abs()>=limit || projected.abs()>=limit {return None;}
+            if shift.fract()==0. {
+                if shift!=projected {return None;}
+            } else {
+                // Use the displayed chart origins. Never round a fractional
+                // gesture to an apparently exact integer cache hit.
+                if !allow_fractional || (projected as f32).fract()==0. {return None;}
+                fractional=true;
+            }
+            transform[2+i]=projected as f32;
+        }
+        Some((transform,fractional))
+    }
 }
 
 impl NearGround {
     // One attachment changes roles when the passes are mutually exclusive.
     // Cached political composition needs both views in the same draw.
     fn attachment(device:&wgpu::Device,size:[u32;2])->wgpu::TextureView {
+        Self::plane(device,size,Self::FORMAT,"Ground colour or packed political IDs")
+    }
+
+    fn plane(device:&wgpu::Device,size:[u32;2],format:wgpu::TextureFormat,label:&str)->wgpu::TextureView {
         device.create_texture(&wgpu::TextureDescriptor {
-            label:Some("Ground colour or packed political IDs"),size:extent([size[0],size[1],1]),
+            label:Some(label),size:extent([size[0],size[1],1]),
             mip_level_count:1,sample_count:1,dimension:wgpu::TextureDimension::D2,
-            format:Self::FORMAT,view_formats:&[],
+            format,view_formats:&[],
             usage:wgpu::TextureUsages::RENDER_ATTACHMENT|wgpu::TextureUsages::TEXTURE_BINDING,
         }).create_view(&Default::default())
     }
 
     fn ground(device:&wgpu::Device,size:[u32;2],layout:&wgpu::BindGroupLayout,
-              fallback:&[wgpu::TextureView;3],color:wgpu::TextureView)->GroundTarget {
+              fallback:&[wgpu::TextureView;3],color:wgpu::TextureView,alpine:bool)->GroundTarget {
         let projection=buffer(device,std::mem::size_of::<TileState>());
+        // Only the presentation page owns these views. A bake reads base.group.
+        let slope=alpine.then(||Self::plane(device,size,Self::SLOPE,"Weighted alpine normals"));
         let page=bind(device,layout,&[buf_resource(0,&projection),tex_resource(1,&fallback[0]),
-            tex_resource(2,&fallback[0]),tex_resource(3,&color),tex_resource(4,&fallback[2])]);
-        GroundTarget{size,color,page,projection,key:None,moving:None,transient:false,transform:[1.,1.,0.,0.]}
+            tex_resource(2,slope.as_ref().unwrap_or(&fallback[0])),tex_resource(3,&color),tex_resource(4,&fallback[2])]);
+        GroundTarget{size,color,slope,page,projection,key:None,baked_cap:None,moving:None,transient:false,transform:[1.,1.,0.,0.]}
     }
 
     // Near ground is already display-referred RGB plus [0,1] water coverage.
     const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+    const SLOPE: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Unorm;
 
     fn new(device:&wgpu::Device, format:wgpu::TextureFormat, groups:&[&wgpu::BindGroupLayout],
            shader:&wgpu::ShaderModule) -> Self {
         // Join all pipelines before presenting, including those only used on zoom.
-        let (composite,(bake,motion))=rayon::join(
-            ||render_pipeline(device,format,groups,shader,"triangle","political_surface",&[]),
+        let ((composite,alpine),(bake,motion))=rayon::join(
+            ||rayon::join(
+                ||render_pipeline(device,format,groups,shader,"triangle","political_surface",&[]),
+                ||render_pipeline(device,Self::FORMAT,groups,shader,"triangle","near_alpine",&[]),
+            ),
             ||rayon::join(
                 ||render_pipeline(device,Self::FORMAT,groups,shader,"triangle","near_ground",&[]),
                 ||render_pipeline(device,format,groups,shader,"triangle","near_motion",&[]),
@@ -886,7 +1009,7 @@ impl NearGround {
         );
         Self {
             resolve:render_pipeline(device,Self::FORMAT,groups,shader,"piece_layer","political_piece",&[]),
-            composite,bake,motion,
+            composite,bake,alpine,motion,
             political:None,
             present:render_pipeline(device,format,groups,shader,"triangle","near_map",&[]),
             target:None,
@@ -895,13 +1018,39 @@ impl NearGround {
 
     fn prepare(&mut self,device:&wgpu::Device,queue:&wgpu::Queue,encoder:&mut wgpu::CommandEncoder,
         size:[u32;2],layout:&wgpu::BindGroupLayout,base:&Page,fallback:&[wgpu::TextureView;3],
-        groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool,capture:bool,moving:bool) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
+        groups:[&wgpu::BindGroup;3],key:GroundKey,settled:bool,capture:bool,moving:bool,
+        pan:Option<(&Terrain,terrain::DryGroundCap)>) -> (&wgpu::BindGroup,&wgpu::RenderPipeline) {
         if self.target.as_ref().is_some_and(|t| t.size!=size) {self.target=None;}
-        let target=self.target.get_or_insert_with(||Self::ground(device,size,layout,fallback,Self::attachment(device,size)));
+        if self.target.as_ref().is_none_or(|t|t.slope.is_some()!=key.alpine) {
+            let color=self.target.take().map_or_else(||Self::attachment(device,size),|t|t.color);
+            self.target=Some(Self::ground(device,size,layout,fallback,color,key.alpine));
+        }
+        let target=self.target.as_mut().unwrap();
+        if key.dry.is_some() {
+            let allow_fractional=moving && key.close[0]==0. && target.moving.as_ref()!=Some(&key);
+            let reuse=target.key.as_ref().filter(|_|settled && !target.transient && !capture)
+                .and_then(|old|key.dry_translation(old,allow_fractional));
+            let (transform,fractional)=reuse.unwrap_or(([key.origin[0],key.origin[1],0.,0.],false));
+            // World page with the material in the unused city slot. The bake
+            // binds base.group, so it never samples its own colour attachment.
+            let mut state=TileState::zeroed();
+            state.extent=[-180.,-90.,180.,90.];
+            state.core=state.extent;
+            state.region=state.extent;
+            state.options=[1.,0.,0.,1.];
+            state.administration=[if fractional {6} else {5},size[1],size[0],size[1]];
+            state.edge_ready=transform;
+            queue.write_buffer(&target.projection,0,bytemuck::bytes_of(&state));
+            // Request a sharp follow-up even if the pointer stops mid-drag.
+            // Keep target.key anchored at the original unfiltered bake.
+            target.moving=fractional.then_some(key);
+            if reuse.is_some() {return (&target.page,&self.present);}
+        }
         // At idle clocks an immediate full-screen material bake can saturate
         // the GPU for several presentation intervals. Reproject only a short
         // gesture from the original bake. Never accumulate filtered samples.
-        if let Some(prev)=target.key.as_ref().filter(|_|moving && !capture) {
+        if let Some(prev)=target.key.as_ref().filter(|prev|moving && !capture
+            && key.dry.is_none() && prev.dry.is_none()) {
             // Local pan and anchored zoom change region.offset, not the
             // projection basis. Match the same chart coordinates in both
             // views, including the pitch-dependent north/south scale.
@@ -909,15 +1058,38 @@ impl NearGround {
             let sy=sx*prev.origin[2]/key.origin[2];
             let tx=prev.origin[0]-key.origin[0]*sx;
             let ty=prev.origin[1]-key.origin[1]*sy;
-            let small=tx.abs()<key.viewport[0]*0.06 && ty.abs()<key.viewport[1]*0.06
+            // Only paused geographic pans can reuse a larger strip. The motion
+            // shader redraws exposed and mixed pixels against the live QWG mask.
+            // Keep the old diagonal budget: 1 - (1 - .06)^2 of the viewport.
+            let mut aligned=*prev;
+            aligned.origin[..2].copy_from_slice(&key.origin[..2]);
+            // Relax only the motion comparison. Keep the original bake's
+            // revision and footprint until a full draw replaces both.
+            if prev.pages!=key.pages && settled && !target.transient {
+                if let (Some((terrain,current)),Some(baked))=(pan.as_ref(),target.baked_cap.as_ref()) {
+                    let mut same_pan=aligned;
+                    same_pan.pages=key.pages;
+                    if same_pan==key && terrain.pan_fade_outside(prev.pages,baked,current) {
+                        aligned.pages=key.pages;
+                    }
+                }
+            }
+            let within=if key.geographic && key.paused_phase.is_some() && aligned==key {
+                let dx=(tx.abs()/key.viewport[0]).min(1.);
+                let dy=(ty.abs()/key.viewport[1]).min(1.);
+                dx+dy-dx*dy < 0.1164
+            } else {
+                tx.abs()<key.viewport[0]*0.06 && ty.abs()<key.viewport[1]*0.06
+            };
+            let small=within
                 && (sx-1.).abs()<0.08 && (sy-1.).abs()<0.08
                 && prev.axes==key.axes && prev.theme==key.theme && prev.level==key.level
                 && prev.month==key.month
                 && prev.road_layer==key.road_layer && prev.paused_phase==key.paused_phase
-                && prev.political==key.political;
+                && prev.political==key.political && prev.geographic==key.geographic;
             // A colour sampled before a page or QWG handoff cannot be
             // validated from its alpha. Reuse only the same settled inputs.
-            let streaming=prev.pages!=key.pages || prev.water!=key.water || !settled || target.transient;
+            let streaming=aligned.pages!=key.pages || prev.water!=key.water || !settled || target.transient;
             if small && !streaming && (prev.origin!=key.origin || prev.viewport!=key.viewport)
                 && target.moving.as_ref()!=Some(&key) {
                 let mut old=TileState::zeroed();
@@ -932,21 +1104,24 @@ impl NearGround {
         target.moving=None;
         target.transform=[1.,1.,0.,0.];
         if capture || !settled || target.transient || target.key.as_ref()!=Some(&key) {
+            let attachment=|view|wgpu::RenderPassColorAttachment {
+                view,resolve_target:None,
+                ops:wgpu::Operations{load:wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),store:wgpu::StoreOp::Store},
+            };
+            let planes=[Some(attachment(&target.color)),target.slope.as_ref().map(attachment)];
             let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label:Some("Near material resolve"),
-                color_attachments:&[Some(wgpu::RenderPassColorAttachment {
-                    view:&target.color,resolve_target:None,
-                    ops:wgpu::Operations{load:wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),store:wgpu::StoreOp::Store},
-                })],
+                color_attachments:&planes[..1+usize::from(key.alpine)],
                 depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None,
             });
-            pass.set_pipeline(&self.bake);
+            pass.set_pipeline(if key.alpine {&self.alpine} else {&self.bake});
             for (i,group) in [groups[0],&base.group,groups[1],groups[2]].into_iter().enumerate() {
                 pass.set_bind_group(i as u32,group,&[]);
             }
             pass.draw(0..3,0..1);
             target.transient=!settled;
             target.key=Some(key);
+            target.baked_cap=pan.map(|(_,cap)|cap);
         }
         (&target.page,&self.present)
     }
@@ -2039,7 +2214,8 @@ impl ModelLayer {
     }
 
     fn draw(&self, encoder: &mut wgpu::CommandEncoder, image: &wgpu::TextureView,
-        cold: Option<&crate::cold_scene::Scene>, meshes: &crate::glb_cold_loader::ColdMeshes, queries: Option<&wgpu::QuerySet>, grid:&wgpu::BindGroup, tilted:bool) {
+        cold: Option<&crate::cold_scene::Scene>, meshes: &crate::glb_cold_loader::ColdMeshes, queries: Option<&wgpu::QuerySet>, grid:&wgpu::BindGroup, tilted:bool,
+        marked:Option<(&wgpu::RenderPipeline,&wgpu::BindGroup)>) {
         let Some((_, depth)) = &self.depth else { return; };
         if self.residents.is_empty() && cold.is_none() { return; }
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2091,7 +2267,7 @@ impl ModelLayer {
                 }
             }
         }
-        if let Some(scene) = cold { scene.draw_visible_instances(&mut pass, grid, meshes,queries.is_some()); }
+        if let Some(scene) = cold { scene.draw_visible_instances(&mut pass, grid, meshes,queries.is_some(),marked); }
     }
 }
 
@@ -2509,7 +2685,7 @@ impl Renderer {
     }
 
     pub(crate) fn landmark_bounds(&self, camera: &Camera, size: [u32; 2],
-        covered: impl Fn([f64; 2]) -> bool, roofs: Option<&mut Vec<[f32;4]>>) -> Vec<([f64;2], [f32;4])> {
+        covered: impl Fn([f64; 2]) -> bool, roofs: Option<&mut Vec<[f32;4]>>) -> Vec<crate::ui::LandmarkBounds> {
         self.cold_scene.as_ref().map(|scene| scene.landmark_bounds(camera, size, covered, roofs))
             .unwrap_or_default()
     }
@@ -2580,19 +2756,24 @@ impl Renderer {
         self.near.target=None;
         self.surface.city_masks=Arc::default();
         self.cold_shore=None;
+        if let Some(job)=&mut self.marked_job { job.install_profiles(&scene); }
         self.cold_scene=Some(scene);
         self.opening_done=None;
     }
 
     pub(crate) fn prepare_cold_instances(&mut self, camera: &Camera, size: [u32; 2], mode: crate::ui::Mode,
         resident: bool, active: Option<&wwo_map_lab::transport::TransportNetwork>,
-        logistics: Option<&crate::thematic_map::Logistics>, selected: Option<u64>, phase: f64, paused: bool,
+        cargo: &mut [crate::freight_overlay::Marker], phase: f64, paused: bool,
+        motion: &mut crate::cold_scene::traffic::Motion,
         activity: Option<(&wwo_map_lab::formal_bootstrap::InitialWorld, bool)>,
         covered: impl Fn([f64; 2]) -> bool) {
+        for marker in cargo.iter_mut() { marker.admitted = false; }
         if let Some(scene) = &mut self.cold_scene {
             let water = self.water_pages.as_ref();
-            scene.prepare(&self.queue, camera, size, mode, resident, active, logistics,
-                selected, |ll| water.and_then(|pages|pages.point_is_water(ll)), phase, paused, activity, covered);
+            scene.prepare(&self.queue, camera, size, mode, resident, active, cargo,
+                |ll| water.and_then(|pages|pages.point_is_water(ll)), phase, paused, motion, activity, covered);
+        } else {
+            motion.visible = false;
         }
     }
 
@@ -2605,6 +2786,10 @@ impl Renderer {
         let mut timer = self.frame_timer.take()?;
         timer.collect(&self.device, &self.queue, true);
         Some(timer.samples)
+    }
+
+    pub(crate) fn cargo_water(&self) -> Option<&crate::hydrology::WaterPages> {
+        self.water_pages.as_ref()
     }
 
     pub fn water_upload(&self) -> Option<crate::hydrology::WaterUpload> {
@@ -2664,6 +2849,7 @@ impl Renderer {
             instance_options.backend_options.dx12 = wgpu::Dx12BackendOptions::from_env_or_default();
         }
         let instance = wgpu::Instance::new(&instance_options);
+        let marked_window=window.as_ref().map(Arc::downgrade);
         let surface=window.map(|window|instance.create_surface(window)).transpose().map_err(|error|
             Diagnostic::error("GPU_SURFACE_INIT_FAILED", "render", "renderer.init", "无法创建游戏窗口的显示表面。", error).into_io())?;
         let adapter=instance.request_adapter(&wgpu::RequestAdapterOptions {
@@ -2934,6 +3120,11 @@ impl Renderer {
                 texture_time.as_secs_f64()*1000.,terrain_time.as_secs_f64()*1000.,
                 shader_time.as_secs_f64()*1000.,started.elapsed().as_secs_f64()*1000.);
         }
+        // Start after the required startup pipelines. No forest can be
+        // installed without QWG. Offscreen captures don't have a redraw loop.
+        let marked_window=marked_window.filter(|_| cold_shore.is_some() && !observe_warp);
+        let marked_job=marked_window.as_ref().and_then(|window| relief::MarkedJob::start(
+            window,&device,format,&globe_shader,map_groups,&relief,None));
         Ok(Self{target,surface_presented_at:None,device,queue,warp_device_loss,gpu:format!("{} {:?}",info.name,info.backend),
                 cold_meshes: Arc::new(cold_meshes), cold_upload_ms, cold_shore: cold_shore.map(Arc::new), cold_scene: None,
                 frame_timer:None,city_upload_timing:None,city_upload_costs:CityUploadCosts::default(),
@@ -2943,7 +3134,7 @@ impl Renderer {
                 political_globe:political_globe.unwrap_or_else(||globe.clone()),globe,atmosphere,near,roads,terrain,rivers,water_pages,close_extent,close_layout,close_group,detail:detail.map(terrain_detail::Stream::new),
                 land_cells:None,solid,skin_solid,skin_art,text,glyph,flag,history_light,clock_gears,clock_face,font,flag_art,hud_art,hud_type,hud_type_texture,menu_art,
                 country_type,country_glyph,hud_alpha,
-                prologue:None,prologue_scene:None,prologue_paper,opening_cloud,
+                prologue:None,prologue_scene:None,prologue_paper,opening_cloud,marked_window,marked_job,marked_forest:None,
                 menu_layout:font_layout,menu_sampler:linear,instrument,instrument_view,screen,screen_size,meshes,models,relief,
                 battle:None,battle_pipeline:None,landscape:None,landscape_pipelines:None,opening_done:None,hold_opening_cloud:false,
                 map_layout:glob,landscape_shader:globe_shader,surface,survey_stencil,city_plan:None,city_plan_active:false,transport_network:None,
@@ -2965,10 +3156,15 @@ impl Renderer {
         };
         let device=&self.device;
         let groups=[&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout];
+        let mut current=self.marked_job.as_ref().map(|job|job.current.lock().unwrap());
         device.push_error_scope(wgpu::ErrorFilter::Validation);
         let shader=map_shader(device,globe.as_deref().unwrap_or(include_str!("globe.wgsl")),
             scenery.as_deref().unwrap_or(include_str!("landscape.wgsl")));
         let map=render_pipeline(device,format,&groups,&shader,"map_triangle","map",&[]);
+        // Validate the override's alternate entry point in the same debug
+        // transaction. On failure leave the live scene and its job untouched.
+        let marked_map=self.marked_window.as_ref().map(|_|
+            render_pipeline(device,format,&groups,&shader,"map_triangle","marked_map",&[]));
         let political_globe=render_pipeline(device,format,&groups,&shader,"triangle","political_globe",&[]);
         let atmosphere=render_pipeline(device,format,&groups,&shader,"triangle","atmosphere",&[]);
         let roads=render_pipeline(device,format,&groups,&shader,"triangle","map_roads",&[]);
@@ -2981,8 +3177,16 @@ impl Renderer {
         if let Some(error)=pollster::block_on(device.pop_error_scope()) {
             return Err(io::Error::other(format!("{error}")));
         }
+        if let Some(active)=current.as_deref_mut() { *active=false; }
+        drop(current);
         self.near=near;
         self.globe=map;
+        self.marked_forest=None;
+        self.marked_job=self.marked_window.as_ref().and_then(|window| relief::MarkedJob::start(
+            window,device,format,&shader,groups,&self.relief,marked_map));
+        if let (Some(job),Some(scene))=(&mut self.marked_job,&self.cold_scene) {
+            job.install_profiles(scene);
+        }
         self.political_globe=political_globe;
         self.land_cells=None;
         self.atmosphere=atmosphere;
@@ -3289,6 +3493,11 @@ impl Renderer {
     }
     pub fn terrain_exact(&self)->bool {self.terrain.as_ref().is_some_and(Terrain::exact)}
 
+    pub(crate) fn draws_atmosphere(&self,view:&View,camera:&Camera)->bool {
+        self.warp_device_loss.is_none() && view.projection_origin[3]==0. && view.road_layer[0]==0
+            && (view.settings[1]==0. || camera.mpp>crate::camera::ENTER || view.plain_political_ground())
+    }
+
     pub fn packed_terrain(&self)->bool {self.terrain.as_ref().is_some_and(Terrain::packed)}
 
     pub fn terrain_status(&self) -> Option<serde_json::Value> {
@@ -3328,7 +3537,8 @@ impl Renderer {
             status["flag_bytes"]=(self.map_flag_bytes+self.svg_pages.as_ref().map_or(0,|p|(p.ink.width()*p.ink.height()*4) as usize)).into();
             status["district_mask_bytes"]=self.district_bytes.into();
             status["city_ground_bytes"]=self.surface.city_water.size().into();
-            status["near_ground_bytes"]=self.near.target.as_ref().map_or(0,|t|t.size[0]*t.size[1]*4).into();
+            status["near_ground_bytes"]=self.near.target.as_ref()
+                .map_or(0,|t|t.size[0]*t.size[1]*(4+2*u32::from(t.slope.is_some()))).into();
             status["political_target_bytes"]=self.near.political.as_ref().map_or(0,|t|t.size[0]*t.size[1]*4).into();
             status["political_runs_bytes"]=self.near.political.as_ref().map_or(0,|t|t.source_bytes).into();
             if let RenderTarget::Window(_,config)=&self.target {
@@ -3394,6 +3604,7 @@ impl Renderer {
         self.models.depth=None;
         self.survey_stencil.target=None;
         self.relief.release_target();
+        if let Some(marked)=&mut self.marked_forest {marked.release_targets();}
         for mesh in &mut self.meshes {
             // The next frame always uploads these transient screen meshes.
             if mesh.vertex_bytes+mesh.index_bytes>=1024*1024 {
@@ -3558,7 +3769,7 @@ impl Renderer {
             if mpp>=crate::flag_territory::FLAG_START_MPP || view.viewport[3]!=1. {
                 self.near.target=None;
             } else if let Some(old)=previous.filter(|t|t.size==size && self.near.target.is_none()) {
-                self.near.target=Some(NearGround::ground(&self.device,size,&self.pages,&self.fallback,old.pieces));
+                self.near.target=Some(NearGround::ground(&self.device,size,&self.pages,&self.fallback,old.pieces,false));
             }
         }
         // Drop the outgoing bind groups before allocating the incoming
@@ -3983,10 +4194,29 @@ impl Renderer {
                   (camera,landscape_enabled,moving,now):(&Camera,bool,bool,Instant),
                   battle:Option<BattleFrame<'_>>,timing_frame:Option<usize>)->io::Result<Option<io::Result<()>>> {
         self.surface_presented_at=None;
+        if let Some(job)=&self.marked_job {
+            match job.ready.try_recv() {
+                Ok(forest)=>{
+                    self.marked_forest=Some(forest);
+                    self.marked_job=None;
+                }
+                Err(mpsc::TryRecvError::Disconnected)=>{
+                    eprintln!("Military forest worker stopped, keeping regular map");
+                    self.marked_job=None;
+                }
+                Err(mpsc::TryRecvError::Empty)=>(),
+            }
+        }
         // Keep the software adapter on the world overview, with the regular HUD compositing pass.
         let audit_overview = self.warp_device_loss.is_some();
         let pages = if audit_overview { &[][..] } else { pages };
         let map_frame = !audit_overview && battle.is_none();
+        let show_atmosphere = show_map && map_frame && self.draws_atmosphere(view,camera);
+        let building_light=if show_atmosphere && view.settings[1]==0. && view.map_style[1]>0.5
+            && view.viewport[3]==1. && view.road_layer[1]==0 && camera.mpp<120.
+            && self.cold_scene.as_ref().is_some_and(|scene|scene.residential_active()) {
+            view.building_light(camera.mpp)
+        } else {0};
         if !show_map && self.has_map_targets() { self.release_map_targets(); }
         let layers=||meshes.iter().chain(journal).chain(fade.into_iter().flatten());
         let country=layers().any(|(mesh,ink)|matches!(ink,Ink::CountryText) && !mesh.indices.is_empty());
@@ -4074,6 +4304,7 @@ impl Renderer {
             let mut frame_view=*view;
             frame_view.projection_axes[0][3]=seconds;
             frame_view.projection_axes[2][3]=f32::from(cache_political);
+            frame_view.scene_flags[0]=u32::from(building_light!=0);
             if let Some(water)=&self.water_pages {
                 frame_view.water_clock=water.shader_clock(now);
                 // The sign enables the unused eighth bit of each QWG screen
@@ -4127,7 +4358,7 @@ impl Renderer {
                 Ink::LandCells(..) if show_map && self.land_cells.is_none()=>{
                     let groups=[&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout];
                     self.land_cells=Some(render_pipeline(&self.device,format,&groups,&self.landscape_shader,
-                        "river_stroke","land_cell_ink",&[screen_vertex_layout()]));
+                        "land_cell_stroke","land_cell_ink",&[screen_vertex_layout()]));
                 }
                 Ink::MenuArt=>opening[0]=true,
                 Ink::ProloguePaper=>opening[1]=true,
@@ -4213,6 +4444,44 @@ impl Renderer {
             let use_near=show_map && !mask_ground && no_fill && view.viewport[3]==1.
                 && view.projection_origin[3]==0. && (view.map_style[2]>=7. || view.settings[1]==1.) && view.settings[1]<1.5
                 && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;
+            // On the local military chart the world pass already draws QPK
+            // ground, parks and the live QWG-clipped grid. A regional ID page
+            // contributes no ink here. Keep every city pass and all pick data.
+            let military_base_only=grid_enabled && view.settings[1]==3. && camera.mpp<180.
+                && view.viewport[3]==1. && self.has_near_ground() && view.map_style[1]>0.5 && view.map_style[2]>=7.
+                && view.selection[0]==0. && view.selection[1]==0. && view.selection[2]==0.
+                && view.road_layer[0]==0 && view.road_layer[1]==0;
+            // Without price ink, regional ID pages repeat the world pass's
+            // QPK ground, QWG shoreline and economic paper tint. Keep the
+            // full world shader, city ink and the ID pages used for picking.
+            let economic_ground=show_map && logistics && view.settings[1]==2. && view.settings[2]==0.
+                && view.administration[0]!=0 && view.viewport[3]==1.
+                && self.has_near_ground() && view.map_style[1]>0.5
+                && view.selection[0]==0. && view.selection[1]==0. && view.selection[2]==0.
+                && view.road_layer[0]==0 && view.road_layer[1]==0 && view.projection_origin[3]==0.;
+            let economic_base_only=economic_ground && camera.mpp<180. && view.map_style[2]>=7.;
+            // Regional views still draw fresh ground. Only the world pass
+            // blends sky at the horizon, so exclude its entire feather band
+            // using map_color's projected radius at the farthest corner.
+            let regional_economic_ground=economic_ground && camera.level==crate::camera::Level::Region
+                && camera.mpp<crate::hydrology::WATER_MPP && view.map_style[3]==0. && view.road_layer[3]==0
+                && size==[w,h] && view.viewport[..2]==[w as f32,h as f32]
+                && {
+                    let [x,y,cos_pitch,_]=view.projection_origin;
+                    let dx=x.abs().max((w as f32-x).abs());
+                    let dy=y.abs().max((h as f32-y).abs());
+                    cos_pitch>0. && (dx.hypot(dy/cos_pitch)+1.2)*view.viewport[2]<std::f32::consts::FRAC_PI_2
+                }
+                // A city drawn in the ground pass can change the colour under
+                // later pages. Separate city ink is composited afterwards.
+                && pages.iter().all(|(_,tile,_,_)|tile.city_ink_only || (tile.ids && tile.level>0 && !tile.city));
+            let dry_pages=if (military_base_only || economic_base_only) && capture.is_none() && view.projection_origin[3]==0.
+                && size==[w,h] && view.viewport[..2]==[w as f32,h as f32]
+                && !self.detail.as_ref().is_some_and(terrain_detail::Stream::fading)
+                && self.water_pages.as_ref().is_some_and(|water|water.dry_ground_ready(camera,size,now)) {
+                self.terrain.as_ref().and_then(|terrain|terrain.dry_ground_revision(camera,size))
+            } else {None};
+            let cache_dry=dry_pages.is_some();
             let resolve=show_map && !mask_ground && self.near.political.is_some();
             let mut cached_page=None;
             // The paused compositor already computes full-quality terrain
@@ -4226,10 +4495,10 @@ impl Renderer {
                     month:view.axes[1][3],theme:view.settings[3],level:view.map_style[2],
                     lod:view.natural_lod,close:view.close_sample,road_layer:view.road_layer[0],
                     pages:self.terrain.as_ref().unwrap().ground_revision(),water:water.revision(),
-                    paused_phase:Some(view.axes[0][3]),political:true,
+                    paused_phase:Some(view.axes[0][3]),political:true,geographic:false,alpine:false,dry:None,
                 };
                 self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
-                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving);
+                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving,None);
                 let ground=self.near.target.as_ref().unwrap();
                 let target=self.near.political.as_ref().unwrap();
                 // World pages have no feathered edges. Use their spare lanes for
@@ -4281,27 +4550,77 @@ impl Renderer {
                 // water, grades and parks. No later pass needs its alpha.
                 self.near.target=None;
                 Some((&base.group,&self.near.motion))
-            } else if let (true,Some(terrain),Some(water))=(use_near,&self.terrain,&self.water_pages) {
+            } else if let (true,Some(terrain),Some(water))=(use_near || cache_dry,&self.terrain,&self.water_pages) {
                 let key=GroundKey {
                     axes:view.projection_axes,origin:view.projection_origin,viewport:view.viewport,
                     month:view.axes[1][3],
                     theme:view.settings[3],level:view.map_style[2],lod:view.natural_lod,close:view.close_sample,
-                    road_layer:view.road_layer[0],pages:terrain.ground_revision(),water:water.revision(),
+                    road_layer:view.road_layer[0],pages:dry_pages.unwrap_or_else(||terrain.ground_revision()),water:water.revision(),
                     paused_phase:(view.projection_axes[1][3]>0.).then_some(view.axes[0][3]),political:false,
+                    geographic:view.settings[1]==0.,
+                    alpine:view.settings[1]==0. && view.settings[3]<0.5 && view.map_style[1]>0.5
+                        && view.road_layer[0]==0 && view.viewport[2]*(crate::camera::EARTH as f32)<125.,
+                    dry:cache_dry.then(|| {
+                        let (axes,origin)=camera.projection(size);
+                        DryProjection{axes,origin,mpp:camera.mpp,pitch:camera.pitch(),economic:economic_base_only}
+                    }),
                 };
-                Some(self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
-                    [&self.globals,&self.close_group,&self.surface.group],key,!water.handoff_active(),capture.is_some(),moving))
+                // Survey streets and garden plans can be baked into dry
+                // colour. Keep exact sampling throughout their padded bounds.
+                let motion=moving && (!cache_dry || !self.surface.survey_bounds.iter()
+                    .any(|&bounds|self::road_scissor(camera,size,bounds).is_some()));
+                // The dry path already checked every active water handoff
+                // against this projection. Keep the full water revision key.
+                let pan=if use_near && !cache_dry && key.geographic && key.paused_phase.is_some()
+                    && motion && capture.is_none() && size==[w,h] && !water.handoff_active()
+                    && !self.detail.as_ref().is_some_and(terrain_detail::Stream::fading) {
+                    let chart=View::new(camera,size);
+                    // The fourth lanes carry clock and pause state, already
+                    // compared by GroundKey. Only xyz defines the chart cap.
+                    if chart.viewport==key.viewport && (0..3).all(|i|chart.projection_axes[i][..3]==key.axes[i][..3])
+                        && chart.projection_origin==key.origin {
+                        terrain.pan_cap(camera,size).map(|cap|(terrain,cap))
+                    } else {None}
+                } else {None};
+                let (page,pipeline)=self.near.prepare(&self.device,&self.queue,&mut encoder,size,&self.pages,base,&self.fallback,
+                    [&self.globals,&self.close_group,&self.surface.group],key,cache_dry || !water.handoff_active(),capture.is_some(),motion,pan);
+                // Keep the full grid, water, park and selection pass live.
+                Some((page,if cache_dry {&self.globe} else {pipeline}))
             } else {
                 self.near.target=None;
                 None
             };
             self.relief.prepare(&self.device,&self.queue,[w,h],format,camera.mpp as f32,
-                if show_map && map_frame {view.projection_origin[2]} else {1.},view.settings[3]);
+                if show_map && map_frame {view.projection_origin[2]} else {1.},view.settings[3],building_light);
+            let forest_marks=grid_enabled && view.settings[1]==3.
+                && (view.military_selected.cell[3]>0. || view.military_hover.cell[3]>0.);
+            let marked=if let Some(scene)=self.cold_scene.as_ref().filter(|s|forest_marks && s.forest.visible()) {
+                if matches!(&self.target,RenderTarget::Offscreen(_)) && self.marked_forest.is_none() {
+                    let groups=[&self.map_layout,&self.pages,&self.close_layout,&self.surface.layout];
+                    let map=render_pipeline(&self.device,format,&groups,&self.landscape_shader,"map_triangle","marked_map",&[]);
+                    self.marked_forest=Some(relief::MarkedForest::new(&self.device,format,map,
+                        &self.relief.layout,&self.relief.material,scene.profile_layout()));
+                }
+                self.marked_forest.as_mut().map(|masks|{
+                    masks.prepare(&self.device,[w,h],&self.relief);
+                    &*masks
+                })
+            } else {
+                // Keep the compiled variants when leaving the chart. Retain
+                // planes across short hover gaps while still on that chart.
+                if !grid_enabled || view.settings[1]!=3. {
+                    if let Some(masks)=&mut self.marked_forest {masks.release_targets();}
+                }
+                None
+            };
+            let map_pipeline=marked.map_or(&self.globe,|m|&m.map);
             let ground_image=self.relief.target(&image);
+            let attachments=[Some(wgpu::RenderPassColorAttachment{
+                view:ground_image,resolve_target:None,ops:wgpu::Operations {load:wgpu::LoadOp::Clear(wgpu::Color::BLACK),store:wgpu::StoreOp::Store}
+            }),marked.map(|m|m.attachment(false))];
             let mut pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label:Some("WWO map"),color_attachments:&[Some(wgpu::RenderPassColorAttachment{
-                    view:ground_image,resolve_target:None,ops:wgpu::Operations {load:wgpu::LoadOp::Clear(wgpu::Color::BLACK),store:wgpu::StoreOp::Store}
-                })],depth_stencil_attachment:mask_ground.then(|| self.survey_stencil.attachment(wgpu::LoadOp::Clear(0),
+                label:Some("WWO map"),color_attachments:&attachments[..1+usize::from(marked.is_some())],
+                depth_stencil_attachment:mask_ground.then(|| self.survey_stencil.attachment(wgpu::LoadOp::Clear(0),
                     if mask_survey { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard })),
                 occlusion_query_set:None,timestamp_writes:None
             });
@@ -4315,16 +4634,18 @@ impl Renderer {
                 let draw_base = |pass:&mut wgpu::RenderPass<'_>, instance:u32| {
                     bind_map(pass);
                     if let Some((ground,pipeline))=near {
-                        crate::map_timing::pipeline(pass,pipeline);
+                        crate::map_timing::pipeline(pass,marked.map_or(pipeline,|m|&m.map));
                         pass.set_bind_group(1,ground,&[]);
                         pass.draw(0..3,instance..instance+1);
-                        crate::map_timing::pipeline(pass,&self.globe);
+                        crate::map_timing::pipeline(pass,map_pipeline);
                         pass.set_bind_group(1,&base.group,&[]);
                     } else {
                         pass.draw(0..3,instance..instance+1);
                     }
                     for (page,_,[x,y,w,h],_) in pages.iter()
-                        .filter(|(_,tile,_,_)|!resolve && !tile.city_ink_only && (near.is_none() || tile.city)) {
+                        .filter(|(_,tile,_,_)|!resolve && !tile.city_ink_only
+                            && (tile.city || (near.is_none() && !military_base_only && !economic_base_only
+                                && !regional_economic_ground))) {
                         pass.set_scissor_rect(*x,*y,*w,*h);
                         pass.set_bind_group(1,&page.group,&[]);
                         pass.draw(0..3,instance..instance+1);
@@ -4337,12 +4658,12 @@ impl Renderer {
                     pass.set_stencil_reference(1);
                     pass.set_scissor_rect(0,0,w,h);
                 } else {
-                    let pipeline=if distant {&self.political_globe} else {&self.globe};
+                    let pipeline=if distant {&self.political_globe} else {map_pipeline};
                     crate::map_timing::pipeline(&mut pass,pipeline);
                 }
                 draw_base(&mut pass,u32::from(mask_ground));
                 if let Some(layer)=self.rivers.as_ref().filter(|layer|layer.rivers.as_ref().is_some_and(Rivers::visible)) {
-                    if mask_ground {
+                    if mask_ground || marked.is_some() {
                         drop(pass);
                         pass=encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                             label:Some("WWO rivers"),color_attachments:&[Some(wgpu::RenderPassColorAttachment {
@@ -4417,8 +4738,9 @@ impl Renderer {
             let queries=(count>0).then(||self.device.create_query_set(&wgpu::QuerySetDescriptor {
                 label:Some("Captured city sites"),ty:wgpu::QueryType::Occlusion,count
             }));
-            let tilted=self.relief.draw(&mut encoder,&image,self.models.depth.as_ref(),[&self.globals,&self.close_group,&self.surface.group]);
-            self.models.draw(&mut encoder, &image, cold, &self.cold_meshes,queries.as_ref(),&self.relief.group,tilted);
+            let tilted=self.relief.draw(&mut encoder,&image,self.models.depth.as_ref(),[&self.globals,&self.close_group,&self.surface.group],marked);
+            self.models.draw(&mut encoder, &image, cold, &self.cold_meshes,queries.as_ref(),&self.relief.group,tilted,
+                marked.map(relief::MarkedForest::forest_bindings));
             if let Some(queries)=queries {
                 let resolved=self.device.create_buffer(&wgpu::BufferDescriptor {
                     label:Some("Captured site visibility"),size:u64::from(count)*8,
@@ -4441,8 +4763,7 @@ impl Renderer {
                 })],depth_stencil_attachment:None,occlusion_query_set:None,timestamp_writes:None
             });
             // Leave labels, logistics symbols, and the rest of the UI unlit.
-            if show_map && map_frame && view.projection_origin[3]==0. && view.road_layer[0]==0
-                && (view.settings[1]==0. || camera.mpp>crate::camera::ENTER || view.plain_political_ground()) {
+            if show_atmosphere {
                 crate::map_timing::pipeline(&mut pass,&self.atmosphere);
                 pass.set_bind_group(0,&self.globals,&[]);
                 pass.set_bind_group(1,&base.group,&[]);

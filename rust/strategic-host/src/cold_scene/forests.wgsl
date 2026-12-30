@@ -80,8 +80,11 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     if any(px<vec2f(-32.)) || any(px>screen+32.) {return;}
     let pattern=forest_patch(world);
     let packing=forest_packing(pattern);
-    let cutoff=limit*packing*mix(.62,1.,packing);
-    if rank>=cutoff {return;}
+    var cutoff=limit*packing*mix(.62,1.,packing);
+    // Reuse the original rank. Only the lowest eight percent of the
+    // existing budget may reach cover lookup through a sparse patch.
+    let reserve=limit*forest_reserve(pattern,mpp);
+    if rank>=max(cutoff,reserve) {return;}
     // At 20 km the atlas can select Z6 for the entire view. Its cover
     // and elevation must use the same physical texel size for slope tests.
     if view.map_style.z<6. {return;}
@@ -95,6 +98,12 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     if grade>.75 {return;}
     let cover=rural_cover(landscape_material(page,1.,1.,false),grade,height,0.);
     let site=habitat_at(ll,height,grade,cover);
+    let lower=rank>=cutoff;
+    var interior_cutoff=cutoff;
+    if reserve>cutoff && cover.crop+cover.urban+cover.bare+cover.snow+cover.damp<=0. {
+        interior_cutoff=max(cutoff,reserve*humid_interior(cover,site,grade,height));
+    }
+    if rank>=interior_cutoff {return;}
     // Cold continental annual means can put the estimated tree line at
     // sea level. Trust mapped boreal forest on low ground below permanent ice.
     let boreal=smoothstep(52.,58.,abs(ll.y))*smoothstep(.40,.80,cover.forest);
@@ -104,6 +113,7 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let metres=vec2f(max(.01,cos(radians(ll.y))),1.)*(PI*EARTH/180.);
     let plain=grade<.105 && height<1700.;
     let bank=plain && mpp<145. && inland_bank(ll,metres);
+    if lower && bank {return;}
     // CRU moisture is regional. A green shore pixel need not itself
     // be classified as sand to carry a palm grove.
     let palm=bank && site.moisture-.25*cover.damp<.23 && abs(ll.y)<36.;
@@ -113,6 +123,10 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let sparse=site.savanna*smoothstep(.09,.57,cover.grass+cover.shrub);
     let woodland=smoothstep(.14,.82,cover.forest)*mix(.34,1.,smoothstep(.19,.72,closure));
     let farm=historical_farm(ll,cover,grade,height,mpp);
+    if lower && farm>0. {return;}
+    // Fade through one continuous rank interval, including the original
+    // sites where a thin group becomes part of a larger stand.
+    if !bank && farm<=0. {cutoff=interior_cutoff;}
     let cultivated=farm>.5;
     // Break open woodland into stands on two scales. Opposing DEM taps
     // from landscape_slope distinguish gullies from inclined hillsides.
@@ -120,7 +134,7 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let moisture=max(cover.damp,hollow);
     let grove=smoothstep(.60,.77,.74*woodland_structure(world*.19)+.26*closure+.19*moisture);
     let openWood=site.heat*(1.-smoothstep(.52,.77,site.moisture));
-    let closed=woodland*(1.-site.desert)*mix(1.,.025+.975*grove,openWood);
+    let closed=woodland*woodland_retention(openWood,site.desert,grove);
     let wild=max(closed*mix(.94,.012,farm),
         sparse*(.014+.91*grove)*mix(1.,.04,farm));
     let chance=landscape_random(seed+7891u);
@@ -160,7 +174,12 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     // the root position or the radius used to clear the stand.
     let moist=smoothstep(.36,.78,site.moisture+.14*cover.damp);
     let closure_light=clamp(.56*woodland+.28*depth+.16*packing,0.,1.);
-    let canopy=moist*closure_light*(1.-.65*sparse);
+    // Close the upper canopy inside accepted moist groups without
+    // changing the population, horizontal radius or clearance tests.
+    let dense=moist_canopy(site.heat,site.moisture,cover.forest,packing)
+        *(1.-smoothstep(80.,125.,mpp))*(1.-smoothstep(.035,.17,grade))
+        *(1.-smoothstep(800.,1700.,height))*(1.-farm);
+    let canopy=mix(moist*closure_light,1.,.63*dense)*(1.-.65*sparse);
     let profile=mix(vec3f(.68,.65,.53),vec3f(1.,.93,.83),shelter)[kind]
         *mix(.77,1.24,canopy);
     let crown_height=select((411.+156.*woodland)*mix(.67,1.12,depth)*profile,858.,palm);
@@ -196,7 +215,19 @@ fn forest_select(@builtin(global_invocation_id) id:vec3u) {
     let s=sin(angle);
     let pitch=view.chart_origin.z;
     let tilt=sqrt(max(0.,1.-pitch*pitch));
-    let inv=scale/(screen*mpp);
+    // The humid forest floor already carries the shade of culled crowns.
+    // Keep the full clearance envelope above, but give the drawn stand
+    // only a small share of their extra area. Retain the same distance
+    // falloff beyond the point where stand reaches its full size.
+    var drawn_scale=scale;
+    if !solitary && !palm && !bank && !cultivated && belt==0. && represented>1. {
+        let interior=humid_interior(cover,site,grade,height)
+            *(1.-smoothstep(0.,.05,cover.crop+cover.urban+cover.bare+cover.snow+cover.damp+farm));
+        let joined=interior*smoothstep(.19,.41,pattern.x);
+        let visible_area=1.+(represented-1.)*mix(1.,.10,joined);
+        drawn_scale=mix(natural/unit,breadth*sqrt(visible_area/represented)/3.7,stand)*variation;
+    }
+    let inv=drawn_scale/(screen*mpp);
     let x=vec3f(2.*c*inv.x,2.*s*pitch*inv.y,s*tilt*inv.y*.25);
     let z=vec3f(2.*s*inv.x,-2.*c*pitch*inv.y,-c*tilt*inv.y*.25);
     let y=vec3f(0.,2.*tilt,-pitch*.25)*(rise/(screen.y*mpp));

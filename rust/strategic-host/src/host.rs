@@ -68,6 +68,20 @@ struct Pose {camera:Camera,object:Option<Object>}
 #[derive(Clone, Copy)]
 struct SelectedMilitaryCell { cell: MilitaryCell, coordinates: [f64; 2] }
 
+// Inverse projection can approach a shared meridian or the inclusive
+// latitude limit from either side. Correct only pointer roundoff, before
+// the QWG lookup and any deferred selection, never stored world addresses.
+fn military_pointer_coordinates([mut lon, mut lat]: [f64; 2]) -> [f64; 2] {
+    use wwo_map_lab::military_grid::{BAND_LONGITUDE_DEGREES, MAX_GRID_LATITUDE_DEGREES};
+    const ROUNDING_DEGREES: f64 = 4. * f64::EPSILON * 180.;
+    let seam = (lon / BAND_LONGITUDE_DEGREES).round() * BAND_LONGITUDE_DEGREES;
+    if (lon - seam).abs() <= ROUNDING_DEGREES { lon = seam; }
+    if (lat.abs() - MAX_GRID_LATITUDE_DEGREES).abs() <= ROUNDING_DEGREES {
+        lat = MAX_GRID_LATITUDE_DEGREES.copysign(lat);
+    }
+    [lon, lat]
+}
+
 fn military_land_cell(point: [f64; 2], size: u8, topology: GridTopology, water: Option<bool>) -> Option<MilitaryCell> {
     // Keep unresolved QWG pages unpickable until the renderer can draw them.
     if water != Some(false) { return None; }
@@ -128,21 +142,62 @@ struct PublishedMap {
     size: [u32; 2],
     mode: Mode,
     planning: bool,
+    routes_projected: bool,
+    #[cfg(windows)]
+    supply_session: Option<u64>,
     vehicles: overlay::Mesh,
+    vehicle_models: Vec<landmarks::VisibleModel>,
+    vehicle_selection: Option<transport_ui::ObjectId>,
+    cargo: bool,
+    cargo_date: Option<Date>,
+    viewer: Option<(String, bool)>,
     staff: Option<(overlay::Mesh, Vec<(overlay::Mesh, ui::Ink)>)>,
 }
+// Feedback only for frames requested by the regional freight timer. A
+// world publication or a long first acquire isn't a measure of GPU load.
+#[derive(Default)]
+struct GlyphPacing {
+    requested: bool,
+    samples: u8,
+    busy: u8,
+    reduced: bool,
+    clear_window: bool,
+}
+
+impl GlyphPacing {
+    fn observe(&mut self, idle: bool) {
+        self.samples += 1;
+        self.busy += u8::from(!idle);
+        // One window spans the maximum number of draws per step. Ignore
+        // isolated misses and require two clear windows before speeding up.
+        if self.samples < 8 { return; }
+        if self.busy >= 3 { self.reduced = true; }
+        else if self.busy == 0 && self.clear_window { self.reduced = false; }
+        self.clear_window = self.busy == 0;
+        self.samples = 0;
+        self.busy = 0;
+    }
+}
+
 struct Host {
     published_map: Option<PublishedMap>,
-    last_grid_km: Option<u8>,
+    military_edges: ui::SiteEdges,
     published_military_grid_topology: GridTopology,
     natural:Option<(terrain::Catalogue,winit::event_loop::EventLoopProxy<HostEvent>)>,
     events:winit::event_loop::EventLoopProxy<HostEvent>,
     landmarks:Option<landmarks::Landmarks>,
+    presented_palaces:Vec<usize>,
     city_roofs:Vec<[f32;4]>,
     city_models:Option<crate::city_models::Catalogue>,
     city_reloading:bool,
     city_elevation:Option<terrain::SharedElevation>,
     transport_scene:Option<transport_scene::TransportScene>,
+    traffic_motion: crate::cold_scene::traffic::Motion,
+    glyph_interval: Option<Duration>,
+    glyph_pacing: GlyphPacing,
+    traffic_publication: Option<wwo_map_lab::formal_clock::ClockSnapshot>,
+    sky_motion: crate::cold_scene::traffic::Motion,
+    sky_interval: Duration,
     transport_selection:Option<transport_ui::ObjectId>,
     transport_detail:Option<(i64, transport_ui::Detail)>,
     resources: crate::resource_map::State,
@@ -183,6 +238,8 @@ struct Host {
     surface_hidden:bool,surface_retry_at:Instant,
     last_present:Instant,employment:state::EmploymentReference,market_focus_serial:u64,
     military_pick:Option<[f64;2]>,
+    pending_military_pick:Option<[f64;2]>,
+    military_notice:Option<formal_ui::MilitaryNotice>,
     last_camera_input:Option<Instant>,
     wheel_zoom:Option<map::WheelZoom>,
     sim_deferred_since:Option<Instant>,
@@ -416,8 +473,10 @@ impl Host {
             city_roofs:Vec::new(),
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
-            hits:Vec::new(),shown_markers:HashSet::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
+            hits:Vec::new(),shown_markers:HashSet::new(),presented_palaces:Vec::new(),cursor:[640.,360.],drag:None,velocity:[0.;2],moved_at:Instant::now(),
             animate:false,next_date:Instant::now(),feedback:String::new(),dirty:true,last_input_check:Instant::now(),
+            traffic_motion:Default::default(),glyph_interval:None,glyph_pacing:Default::default(),traffic_publication:None,
+            sky_motion:Default::default(),sky_interval:Duration::ZERO,
             version:None,last_palette:None,water_phase:0.,last_water_tick:started,trial,hud:Hud{fullscreen:preferences.fullscreen,volume:preferences.volume,english:preferences.english,reduce_opening_motion:preferences.reduce_opening_motion,map_style_theme:preferences.map_style_theme,..Hud::default()},skin,exit_requested:false,
             prologue: None,menu_themes,selection_warmup:None,
             opening_nav: lobby::Selection::default(),
@@ -430,8 +489,8 @@ impl Host {
             perf:Diagnostics{rate:0.,cpu_ms:0.,tiles:0,visible:0,mib:0.,streaming:false},
             screenshot:None,screenshot_status:None,last_frame_start:started,last_activity:started,jump_started:None,last_present:started,employment,market_focus_serial:0,
             surface_hidden:false,surface_retry_at:started,
-            military_pick:None,last_camera_input:None,wheel_zoom:None,sim_deferred_since:None,
-            published_map:None,last_grid_km:None,published_military_grid_topology:GridTopology::Legacy,staff_map:Default::default(),selected_army:None,pending_army:None,published_cell:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
+            military_pick:None,pending_military_pick:None,military_notice:None,last_camera_input:None,wheel_zoom:None,sim_deferred_since:None,
+            published_map:None,military_edges:Default::default(),published_military_grid_topology:GridTopology::Legacy,staff_map:Default::default(),selected_army:None,pending_army:None,published_cell:None,battle_terrain:None,battle_view:None,battle_pointer_release:false,
             map_pointer_release:false,panel_pointer_press:false};
         #[cfg(windows)]
         if let Some(native) = &mut host.config.native { native.set_world_events(host.events.clone()); }
@@ -684,9 +743,51 @@ impl Host {
         self.dirty=true;
     }
 
+    fn published_scope_matches(&self, planning: bool) -> bool {
+        self.published_map.as_ref().is_some_and(|map| map.mode==self.mode && map.planning==planning
+            && map.viewer.as_ref().map(|(id, observer)| (id.as_str(), *observer))
+                == self.state.session.as_ref().map(|s| (s.player.as_str(), s.observer))
+        )
+    }
+
     fn published_projection_matches(&self, planning: bool) -> bool {
-        self.published_map.as_ref().is_some_and(|map| map.camera==self.camera
-            && map.size==self.size && map.mode==self.mode && map.planning==planning)
+        self.published_scope_matches(planning) && self.published_map.as_ref()
+            .is_some_and(|map|map.camera==self.camera && map.size==self.size)
+    }
+
+    fn cargo_projection_matches(&self) -> bool {
+        let good=if self.mode==Mode::Economic {self.logistics_ui.good.as_deref()} else {None};
+        self.published_projection_matches(false)
+            && self.published_map.as_ref().is_some_and(|m|m.cargo && m.cargo_date==Some(self.state.date))
+            && self.state.session.as_ref().is_some_and(|s|self.logistics.published_for(s,good,self.state.administration_revision))
+            && self.logistics.cargo_projected_for(&self.camera,self.size)
+    }
+
+    // Before reprojection a retained marker belongs to the previous paint.
+    // publish_snapshot clears these representatives when the visible book
+    // changes. Any visible representative spanning the step can confirm
+    // continuity for the shared clock, regardless of list order.
+    fn continuing_freight(&self, minute:i64)->bool {
+        let Some(session)=self.state.session.as_ref() else {return false;};
+        let good=if self.mode==Mode::Economic {self.logistics_ui.good.as_deref()} else {None};
+        if u64::try_from(minute)!=Ok(session.total_minutes)
+            || minute % wwo_map_lab::formal_clock::MINUTES_PER_DAY < 15
+            || !self.published_map.as_ref().is_some_and(|m|m.cargo && m.cargo_date==Some(self.state.date))
+            || !self.logistics.published_for(session,good,self.state.administration_revision) {return false;}
+        let Some(data)=self.logistics.snapshot() else {return false;};
+        self.logistics.cargo_markers().iter().any(|marker| {
+            let [x,y]=marker.position;
+            let glyph = self.mode==Mode::Economic && self.camera.mpp>=crate::cold_scene::consignments::POLITICAL_MAX
+                && marker.pixels_per_minute>0.;
+            if !(marker.admitted || glyph) || !(0.0..self.size[0] as f32).contains(&x)
+                || !(0.0..self.size[1] as f32).contains(&y) {return false;}
+            let id=&marker.representative;
+            let Ok(i)=data.cargo.binary_search_by_key(&id.reservation_id,|row|row.reservation) else {return false;};
+            let row=&data.cargo[i];
+            row.edge==marker.segment_id && id.lot_id.as_deref()==Some(row.lot.as_str())
+                && id.commodity_id.as_deref()==Some(row.good.as_str())
+                && row.starts<=minute-15 && minute<row.ends
+        })
     }
 
     fn pick_transport(&mut self, point: [f64; 2]) -> bool {
@@ -694,7 +795,16 @@ impl Host {
         if !self.published_projection_matches(false) { return false; }
         if !self.mode.transport_overlay() || self.hud.page!=HudPage::Map || self.hud.menu!=HudMenu::None
             || self.search.is_some() || self.details || self.in_lobby() || self.hud.market_map {return false;}
-        let selection=self.transport_scene.as_ref().and_then(|scene|scene.pick(point));
+        let selection=self.transport_scene.as_ref().and_then(|scene| {
+            let map=self.published_map.as_ref()?;
+            if self.mode==Mode::Political && self.camera.mpp<crate::cold_scene::consignments::POLITICAL_MAX
+                && self.cargo_projection_matches() {
+                if let Some(hit)=transport_scene::TransportScene::pick_freight(self.logistics.cargo_markers(),self.size,point) {
+                    return Some(hit);
+                }
+            }
+            if map.routes_projected {scene.pick(point)} else {None}
+        });
         if selection.is_none() {return false;}
         self.select_transport(selection);
         true
@@ -884,38 +994,49 @@ impl Host {
             && !self.is_panel(self.cursor) && self.population_debug.is_none() && self.drag.is_none()
     }
 
-    fn military_cell_at(&self, point: [f64; 2], size: u8) -> Option<MilitaryCell> {
-        let topology = self.military_grid_topology();
-        let cell = military_land_cell(point, size, topology,
-            self.renderer.as_ref()?.military_water_at(&self.camera, self.size, point))?;
-        // A 5 km military site is selectable only if the world confirms that
-        // exact cell rather than falling back to its 25 km parent.
-        if topology == GridTopology::EdgeV2 && size == 5
-            && self.written_world()?.military_site_grid(point, size) != Some(cell)
-        {
+    // Labels and notices still allow the map to pan and zoom beneath them.
+    fn military_hover_covered(cursor: [f64; 2], size: [u32; 2], notice: Option<formal_ui::MilitaryNotice>,
+                              hits: &[Hit]) -> bool {
+        notice.is_some_and(|n| n.contains(cursor, size)) || hits.iter().rev().any(|hit|
+            matches!(hit.action, Action::Select(Object::Place(_)))
+                && lobby::contains(hit.area, cursor))
+    }
+
+    fn military_requested_size(&self) -> u8 {
+        if self.camera.mpp < 180. { 5 } else if self.camera.mpp < 800. { 25 } else { 50 }
+    }
+
+    fn military_water_at(&self, point: [f64; 2]) -> Option<bool> {
+        self.renderer.as_ref()?.military_water_at(&self.camera, self.size, point)
+    }
+
+    fn military_cell_at(&self, point: [f64; 2]) -> Option<MilitaryCell> {
+        self.military_cell_from_surface(point, self.military_water_at(point), false)
+    }
+
+    fn military_cell_from_surface(&self, point: [f64; 2], water: Option<bool>, defer_site: bool) -> Option<MilitaryCell> {
+        let cell = military_land_cell(point, self.military_requested_size(), self.military_grid_topology(), water)?;
+        if defer_site { return Some(cell); }
+        // Only registered sites resolve to 5 km. The world returns the 25 km
+        // parent elsewhere. Resolve each point independently of the grid ink.
+        if cell.size_km == 5 {
+            if let Some(world) = self.written_world() {
+                return world.military_site_grid(point, 5);
+            }
+            #[cfg(windows)]
+            if let Some(sites) = self.config.native.as_ref().and_then(native_start::NativeSession::borrowed_military_sites)
+                .filter(|sites| sites.topology() == cell.topology()) {
+                return sites.cell_at(point);
+            }
             return None;
         }
         Some(cell)
     }
 
     fn military_grid_size(&self) -> u8 {
-        if self.camera.mpp < 180. {
-            if self.written_world().is_none() { return self.last_grid_km.unwrap_or(25); }
-            if self.military_grid_topology() == GridTopology::EdgeV2 {
-                let pointer = if self.military_pointer_on_map() {
-                    self.camera.vector(self.cursor, self.size).map(camera::geographic)
-                } else { None };
-                return pointer.or(self.military_pick)
-                    .and_then(|point| self.military_cell_at(point, 5)).map_or(25, |_| 5);
-            }
-            let focus = self.camera.vector(self.cursor,self.size).map(camera::geographic)
-                .filter(|&p|self.military_cell_at(p,5).is_some()).or(self.military_pick);
-            focus.and_then(|p| self.written_world()?.military_site_grid(p,5)).map_or(25, |c| c.size_km)
-        } else if self.camera.mpp < 800. {
-            25
-        } else {
-            50
-        }
+        // Local sites subdivide only their own area. The pointer never
+        // changes the background ruling or the selected order address.
+        self.military_requested_size().max(25)
     }
 
     fn resolve_army_selection(&mut self) {
@@ -932,15 +1053,13 @@ impl Host {
         }
         let coordinates = self.military_pick?;
         let topology = self.military_grid_topology();
-        let Some(world)=self.written_world() else {
-            let size = self.military_grid_size();
-            return self.published_cell.filter(|s|s.coordinates==coordinates && s.cell.size_km==size
-                && s.cell.topology()==topology);
-        };
-        let cell = if topology == GridTopology::EdgeV2 {
-            self.military_cell_at(coordinates, self.military_grid_size())?
+        let requested = self.military_requested_size();
+        // Re-evaluate the original point when the tier changes during a
+        // worker step. A previously shown 25 km cell may contain a 5 km site.
+        let cell = if let Some(world) = self.written_world().filter(|_| topology == GridTopology::Legacy) {
+            world.military_site_grid(coordinates, requested)?
         } else {
-            world.military_site_grid(coordinates, if self.camera.mpp < 180. { 5 } else { self.military_grid_size() })?
+            self.military_cell_at(coordinates)?
         };
         Some(SelectedMilitaryCell { cell, coordinates })
     }
@@ -1090,15 +1209,22 @@ impl Host {
         Some(text)
     }
 
-    fn click_military_cell(&mut self, coordinates: [f64; 2], cursor: [f64; 2]) -> bool {
+    fn click_military_cell(&mut self, coordinates: [f64; 2], cursor: [f64; 2], has_polity: bool) -> bool {
         if !self.military_grid_active(){return false;}
-        if self.military_grid_topology() == GridTopology::EdgeV2 {
-            // Scripted observation clicks, like regular pointer input, use the
-            // actual click location for both LOD and ground-to-cell conversion.
-            self.cursor = cursor;
-        }
-        if self.military_cell_at(coordinates,self.military_grid_size()).is_some() {
-            self.military_pick=Some(coordinates);
+        let coordinates = military_pointer_coordinates(coordinates);
+        self.cursor = cursor;
+        // A worker may own the world, but the current projection and QWG
+        // are still available. Keep at most one confirmed ground position.
+        let pending = self.military_requested_size() == 5 && self.written_world().is_none();
+        let water = self.military_water_at(coordinates);
+        let land = self.military_cell_from_surface(coordinates, water, pending).is_some();
+        // A polity polygon can span a river. Leave open sea to select(None).
+        let owned_water = has_polity && water == Some(true)
+            && MilitaryCell::at_with_topology(coordinates, self.military_requested_size(), self.military_grid_topology()).is_some();
+        if land || owned_water {
+            self.pending_military_pick=(pending && land).then_some(coordinates);
+            self.military_pick=(!pending && land).then_some(coordinates);
+            self.published_cell=None;
             self.country_click=None;
             self.feedback.clear();
             self.dirty=true;
@@ -1109,6 +1235,20 @@ impl Host {
             self.dirty=true;
         }
         false
+    }
+
+    fn resolve_military_pick(&mut self) {
+        let Some(point) = self.pending_military_pick else { return; };
+        if !self.military_grid_active() {
+            self.pending_military_pick = None;
+            return;
+        }
+        let Some(world) = self.written_world() else { return; };
+        // Resolve the original location once. Cursor motion must not redirect
+        // the request. Ordinary zoom changes still use the saved coordinates.
+        self.military_pick = world.military_site_grid(point, 5).map(|_| point);
+        self.pending_military_pick = None;
+        self.dirty = true;
     }
 
     #[cfg(windows)]
@@ -1400,29 +1540,27 @@ impl Host {
         view.set_water_phase(self.water_phase as f32);
         view.set_water_paused(!sim_running);
         view.set_month(season.month_phase());
-        // The map follows the same clock as the character and transport views.
-        // No session exists on the opening globe, so present that view at noon.
-        view.set_solar_time(self.state.session.as_ref().map_or(720, |s| s.total_minutes));
         view.map_style[1]=self.renderer.as_ref().unwrap().terrain_max_level() as f32;
         let land_detail=self.map_detail_active() && (self.mode==Mode::Geographic || self.camera.mpp<450.);
         if self.config.audit_output.is_none() {
             view.close_sample=self.renderer.as_mut().unwrap().update_close_terrain(&self.camera,self.size,land_detail,now);
         }
-        let coord=self.camera.vector(self.cursor,self.size).map(camera::geographic);
+        let coord=self.camera.geographic_at(self.cursor,self.size);
         let military_grid_km=self.military_grid_active().then(||self.military_grid_size());
-        self.last_grid_km=military_grid_km;
         self.published_military_grid_topology = self.military_grid_topology();
         let mut caption_cell=None;
-        if let Some(size)=military_grid_km {
-            let hover=coord.filter(|_|self.military_pointer_on_map()).and_then(|point|self.military_cell_at(point,size));
+        let mut military_hover_km=None;
+        let mut military_hover=None;
+        if military_grid_km.is_some() {
+            military_hover=coord.filter(|_|self.military_pointer_on_map()).map(military_pointer_coordinates)
+                .and_then(|point|self.military_cell_at(point));
+            let hover=military_hover.filter(|_|!Self::military_hover_covered(
+                self.cursor,self.size,self.military_notice,&self.hits));
             self.published_cell=self.visible_military_selection();
             let selected=self.published_cell.map(|selection|selection.cell);
+            military_hover_km=hover.filter(|cell|Some(*cell)!=selected).map(|cell|cell.size_km);
             // A selection stays fixed while the pointer moves to another cell.
             caption_cell=selected.or(hover).map(|cell|(cell,selected.is_none()));
-            match self.published_military_grid_topology {
-                GridTopology::Legacy => view.set_military_grid(size,selected,hover,None),
-                GridTopology::EdgeV2 => view.set_military_grid_edge_v2(size,selected,hover),
-            }
         }
         view.map_style[0]=if self.in_lobby() {0.} else {self.player_polity().map_or(0.,|i|(i+1) as f32)};
         let lobby_selected = (self.in_lobby()
@@ -1516,12 +1654,56 @@ impl Host {
         let show_routes = self.mode.route_overlay() || planning_transport;
         let routes = transport_world.filter(|_| show_routes);
         let on_map = !loading && !self.in_lobby() && !self.hud.menu.modal() && self.native_session_active();
-        if !on_map || !self.published_projection_matches(planning_transport) {
+        let military_supply=on_map && self.mode==Mode::Military && !planning_transport;
+        #[cfg(windows)]
+        let borrowed_supply=self.published_map.as_ref()
+            .filter(|_|military_supply && self.published_scope_matches(false))
+            .and_then(|map|self.config.native.as_ref()?.borrowed_supply(&self.state,map.supply_session?))
+            .filter(|r|r.topology==self.published_military_grid_topology);
+        #[cfg(not(windows))]
+        let borrowed_supply=None;
+        let camera_changed=!self.published_projection_matches(planning_transport);
+        if !on_map || !self.published_scope_matches(planning_transport)
+            || (camera_changed && borrowed_supply.is_none()
+                && !self.published_map.as_ref().is_some_and(|map|map.cargo_date.is_some())) {
             self.published_map=None;
+        } else if camera_changed {
+            // Keep only the publication and the identity of an authorised
+            // selection. No screen geometry or hit area survives the move.
+            if let Some(map)=&mut self.published_map {
+                map.camera=self.camera.clone();
+                map.size=self.size;
+                map.routes_projected=false;
+                map.vehicle_models.clear();
+                map.vehicles=Default::default();
+                map.staff=None;
+                map.cargo=false;
+            }
         }
         if transport_world.is_some() && self.published_map.is_none() {
             self.published_map=Some(PublishedMap { camera:self.camera.clone(), size:self.size, mode:self.mode,
+                vehicle_models:Vec::new(), vehicle_selection:None, cargo:false, cargo_date:None, routes_projected:false,
+                #[cfg(windows)]
+                supply_session:None,
+                viewer:self.state.session.as_ref().map(|s| (s.player.clone(), s.observer)),
                 planning:planning_transport, vehicles:Default::default(), staff:None });
+        }
+        let mut motion = self.traffic_motion;
+        let stamp = written_world.map(|w|w.clock().snapshot()).or_else(|| {
+            self.traffic_publication.filter(|stamp|on_map && self.state.session.as_ref()
+                .is_some_and(|s|u64::try_from(stamp.total_minutes)==Ok(s.total_minutes)))
+        });
+        if let Some(stamp) = stamp {
+            let minute = stamp.total_minutes as f64 + f64::from(stamp.subminute_millis) / 60_000.;
+            let normal = on_map && !camera_changed && !self.config.background && !self.meeting_active()
+                && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None && !self.hud.market_map
+                && !self.hud.desk.modal.get() && self.window.as_ref().is_some_and(|w|w.has_focus())
+                && self.state.session.as_ref().is_some_and(|s|s.speed==1);
+            motion.sample_traffic(now, minute, !sim_running, normal, written_world.is_none(), ||
+                stamp.subminute_millis==0 && !planning_transport && (economic || self.mode==Mode::Political)
+                    && self.continuing_freight(stamp.total_minutes));
+        } else if on_map {
+            motion.advance_published(now, !sim_running);
         }
         #[cfg(windows)]
         let transport_route = self.config.native.as_ref().and_then(native_start::NativeSession::selected_transport_route);
@@ -1543,10 +1725,25 @@ impl Host {
             }
         }
         let routes_start=crate::map_timing::timer();
+        let ground_routes=self.renderer.as_ref().is_some_and(Renderer::has_cold_scene) && self.trial.road_layer==0;
         if let Some(world)=routes {
             let route_mode = if planning_transport { Mode::Political } else { self.mode };
             self.transport_scene.as_mut().unwrap().update_map(&self.camera,self.size,&date,route_mode,world,
-                self.transport_selection.as_ref(), transport_route, planning_transport, self.renderer.as_ref().is_some_and(Renderer::has_cold_scene) && self.trial.road_layer==0)?;
+                self.transport_selection.as_ref(), transport_route, planning_transport, ground_routes)?;
+            if let Some(map)=&mut self.published_map {
+                map.routes_projected=true;
+                #[cfg(windows)]
+                {map.supply_session=self.config.native.as_ref().filter(|_|military_supply).map(|n|n.revision);}
+            }
+        } else if military_supply {
+            // Even an unchanged camera must drop ink from another revision.
+            if let Some(map)=&mut self.published_map {
+                map.routes_projected=match (borrowed_supply,self.transport_scene.as_mut()) {
+                    (Some(revision),Some(scene)) =>
+                        scene.reproject_supply(&self.camera,self.size,&date,revision,ground_routes)?,
+                    _ => false,
+                };
+            }
         }
         // The performance HUD is available in ordinary play. Only an
         // observer session may request the global logistics projection.
@@ -1560,12 +1757,16 @@ impl Host {
         let show_logistics = economic && !self.hud.market_map && on_map;
         let close_freight = on_map && self.mode==Mode::Political && !planning_transport
             && self.camera.mpp < crate::cold_scene::consignments::POLITICAL_MAX;
+        let near_cargo = self.camera.mpp < crate::cold_scene::consignments::POLITICAL_MAX;
+        let display_minute = (near_cargo || show_logistics).then_some(motion.minute);
+        let cargo_water = if show_logistics && self.camera.mpp > crate::cold_scene::consignments::HANDOFF
+            && self.camera.mpp < 60. { self.renderer.as_ref().and_then(Renderer::cargo_water) } else { None };
         if let Some(world) = transport_world.filter(|_|close_freight) {
             // Use the same actor projection as the economic map. Do not draw
             // network labels or change the economic map's commodity filter.
             self.logistics.update(world,scope_debug,None,self.state.administration_revision);
             if let Some(scene)=self.transport_scene.as_ref() {
-                self.logistics.prepare_cargo(world,scene,&self.camera,self.size)?;
+                self.logistics.prepare_cargo_at(world,scene,&self.camera,self.size,display_minute,cargo_water)?;
             }
         }
         if let Some(world) = transport_world.filter(|_|show_logistics) {
@@ -1575,16 +1776,64 @@ impl Host {
                 self.last_palette = None;
             }
             if let Some(scene) = self.transport_scene.as_ref() {
-                self.logistics.prepare_cargo(world,scene,&self.camera,self.size)?;
-                self.logistics.prepare(scene,&self.camera,self.size,&date,&self.logistics_ui.preview_edges);
+                self.logistics.prepare_cargo_at(world,scene,&self.camera,self.size,display_minute,cargo_water)?;
+            }
+        }
+        let show_cargo = show_logistics || close_freight;
+        if let Some(map) = &mut self.published_map {
+            if transport_world.is_some() {
+                let good = if show_logistics { self.logistics_ui.good.as_deref() } else { None };
+                map.cargo = show_cargo && self.state.session.as_ref().is_some_and(|s|
+                    self.logistics.published_for(s,good,self.state.administration_revision));
+                map.cargo_date = map.cargo.then_some(self.state.date);
+            } else {
+                // The authorised rows are not clipped to the old viewport.
+                // Project the current publication before preparing any ink.
+                map.cargo = show_cargo && map.cargo_date == Some(self.state.date)
+                    && self.state.session.as_ref().zip(self.transport_scene.as_ref()).is_some_and(|(s, scene)| {
+                        let good = if show_logistics { self.logistics_ui.good.as_deref() } else { None };
+                        self.logistics.reproject_published(s,good,self.state.administration_revision,
+                            &self.camera,self.size,scene,display_minute,cargo_water)
+                    });
+                if show_cargo && !map.cargo {map.cargo_date=None;}
+            }
+        }
+        let projection_ready=self.published_map.as_ref().is_some_and(|map|map.cargo);
+        if show_logistics && !projection_ready {
+            self.logistics.discard_projection();
+            self.logistics_ui.discard_map_hover(true);
+        }
+        let show_logistics=show_logistics && projection_ready;
+        let show_city_plan=!loading&&self.map_detail_active();
+        let resident_map=self.renderer.as_ref().is_some_and(Renderer::has_cold_scene);
+        // Release streamed pages before any resident coverage queries.
+        if resident_map {
+            if let Some(catalogue)=&mut self.city_models { catalogue.idle_pages(); }
+        }
+        let city_models=&self.city_models;
+        let markers=if projection_ready {self.logistics.cargo_markers_mut()} else {&mut []};
+        self.renderer.as_mut().unwrap().prepare_cold_instances(&self.camera,self.size,self.mode,show_city_plan && resident_map,
+            written_world.filter(|_|show_city_plan && resident_map).map(|w| w.transport()),
+            markers,self.water_phase,!sim_running,&mut motion,
+            written_world.map(|w| (w,scope_debug)),
+            |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
+        if show_logistics {
+            if let (Some(scene),Some(session))=(self.transport_scene.as_ref(),self.state.session.as_ref()) {
+                let preview=if transport_world.is_some() {self.logistics_ui.preview_edges.as_slice()}
+                    else {self.logistics_ui.published_preview(session)};
+                self.logistics.prepare(scene,&self.camera,self.size,&date,preview);
             }
             let hover = (self.drag.is_none() && self.resources_available() && !self.is_panel(self.cursor))
                 .then(||self.logistics.pick(self.cursor)).flatten();
             if matches!(self.logistics_ui.selected.as_ref(),Some(transport_ui::ObjectId::Segment(id)) if !self.logistics.edge_visible(id)) {
                 self.logistics_ui.selected=None;
             }
-            self.logistics_ui.set_hover(hover,world);
-            self.logistics.highlight(self.logistics_ui.hover.as_ref().or(self.logistics_ui.selected.as_ref()));
+            if let Some(world)=transport_world {
+                self.logistics_ui.set_hover(hover.clone(),world);
+            } else if camera_changed || self.logistics_ui.hover!=hover {
+                self.logistics_ui.discard_map_hover(false);
+            }
+            self.logistics.highlight(hover.as_ref().or(self.logistics_ui.selected.as_ref()));
         }
         if economic && !(show_logistics && self.logistics_ui.heat && self.logistics_ui.good.is_some()
             && self.logistics.snapshot().is_some()) {
@@ -1613,34 +1862,30 @@ impl Host {
         let feedback = military_feedback.as_deref().unwrap_or(self.feedback.as_str());
         let saved_battle_feedback = self.saved_battle_feedback();
         let mut shown_markers=std::mem::take(&mut self.shown_markers);
-        let show_city_plan=!loading&&self.map_detail_active();
-        let resident_map=self.renderer.as_ref().is_some_and(Renderer::has_cold_scene);
         let ui_start=crate::map_timing::timer();
         let mut windows=ui::floating::Stack::default();
         self.city_roofs.clear();
         let mut landmark_bounds=Vec::new();
-        if show_city_plan && self.mode.landmarks() && self.camera.mpp<=65. {
-            let roofs=(self.labels && self.population_debug.is_none()).then_some(&mut self.city_roofs);
+        let local_names=self.labels && self.population_debug.is_none() && self.camera.mpp<165.;
+        if show_city_plan && self.mode.landmarks() && (self.camera.mpp<=65. || local_names) {
+            let roofs=local_names.then_some(&mut self.city_roofs);
             if let Some(r)=self.renderer.as_ref() {
-                let bounds=r.landmark_bounds(&self.camera,self.size,|point|
+                landmark_bounds=r.landmark_bounds(&self.camera,self.size,|point|
                     self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),roofs);
-                landmark_bounds.extend(bounds.into_iter().map(|(point,area)|ui::LandmarkBounds::Resident(point,area)));
             }
         }
-        let site_bounds=if on_map && self.labels && self.mode.landmarks() && self.camera.mpp<=65.
+        let site_bounds=if on_map && local_names && self.mode.landmarks() && self.camera.mpp<125.
             && show_city_plan && !planning_transport && !self.resources.open
             && self.thematic.layer(self.mode).is_none() && !self.hud.market_map
-            && self.hud.page==formal_ui::Page::Map && self.population_debug.is_none() {
-            self.renderer.as_ref().map(|r|r.site_bounds(&self.camera,self.size,|point|
+            && self.hud.page==formal_ui::Page::Map {
+            let bounds=self.renderer.as_ref().map(|r|r.site_bounds(&self.camera,self.size,|point|
                 self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point))))
-                .unwrap_or_default()
+                .unwrap_or_default();
+            // Keep the public model clear even after its caption fades out.
+            self.city_roofs.extend(bounds.iter().map(|site|site.area));
+            if self.camera.mpp<=65. {bounds} else {Vec::new()}
         } else { Vec::new() };
-        // As in the model pass, release streamed pages before checking
-        // coverage on the resident map. Reuse these projections below.
-        if resident_map {
-            if let Some(catalogue)=&mut self.city_models { catalogue.idle_pages(); }
-        }
-        let projected_sites=if let Some(landmarks)=self.landmarks.as_ref().filter(|_|show_city_plan && self.mode.landmarks()) {
+        let mut projected_sites=if let Some(landmarks)=self.landmarks.as_ref().filter(|_|show_city_plan && self.mode.landmarks()) {
             landmarks.visible_sites(&date,&self.camera,self.size,
                 |point|self.city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)),
                 |place,model,point| {
@@ -1651,12 +1896,56 @@ impl Host {
                     admitted
                 })
         } else { Vec::new() };
+        // An independent, pickable model can supply its own callout even
+        // without a sprite. Its plate and model retain separate hit areas.
+        if on_map && local_names && self.camera.mpp<=65. && !planning_transport
+            && self.hud.page==formal_ui::Page::Map && !self.hud.market_map && !self.hud.desk.modal.get()
+            && self.thematic.layer(self.mode).is_none() && self.thematic.atlas.selected.is_none() {
+            for model in &projected_sites {
+                let Some(i)=model.place else {continue;};
+                if self.world.places[i].id!=landmarks::GIZA
+                    || !self.renderer.as_ref().is_some_and(|r|r.has_model(model)) {continue;}
+                if let Some(tips)=model.pyramid_tips(self.size) {
+                    landmark_bounds.push(ui::LandmarkBounds::ModelCaption(i,model.screen_bounds,tips));
+                }
+                break;
+            }
+        }
+        // A palace's catalogue footprint may cover unrelated streets.
+        // Remove only the one replaced by this frame's resident projection.
+        let palace_roofs=landmark_bounds.iter().filter_map(|&bounds| match bounds {
+            ui::LandmarkBounds::Resident(_,area,Some(id),_) if crate::cold_scene::registered_palace(id)
+                => Some((id,area)),
+            _ => None,
+        });
+        for (id,_) in palace_roofs.clone() {
+            projected_sites.retain(|model| !model.place.is_some_and(|i|self.world.places[i].id==id));
+        }
+        if local_names {
+            if let Some(r)=self.renderer.as_ref() {
+                // Other paired legacy models retain their pick but the resident
+                // composite replaces their geometry in the draw list below.
+                self.city_roofs.extend(projected_sites.iter().filter(|model|r.has_model(model)
+                    && !(resident_map && model.place.is_some_and(|i|
+                        crate::cold_scene::paired_city(&self.world.places[i].id).is_some())))
+                    .map(|model|model.screen_bounds));
+            }
+        }
+        #[cfg(windows)]
+        let borrowed_sites = self.config.native.as_ref().and_then(native_start::NativeSession::borrowed_military_sites)
+            .filter(|sites| sites.topology() == self.published_military_grid_topology);
+        #[cfg(not(windows))]
+        let borrowed_sites = None;
+        let military_edges = (military_grid_km.is_some() && self.military_requested_size() == 5
+            && self.military_edges.project(&self.camera, self.size, written_world, borrowed_sites))
+            .then_some(&self.military_edges.mesh);
         let formal=formal_ui::Display{skin:&self.skin,hud:&self.hud,native_session:self.native_session_active(),session:self.state.session.as_ref(),date:season,country,
             camera:&self.camera,size:self.size,mode:self.mode,flags,cursor:self.cursor,source:&source,feedback,labels:self.labels,managed:self.config.managed,
             military_grid_km,saved_battle_feedback:saved_battle_feedback.as_deref(),
             written_world, modern_terrain:view.map_style[1]>0.,
             surveyed_terrain:view.close_sample[0]>0. && view.close_sample[2]>0.5,
-            sea_relation_visible: on_map && show_routes && self.transport_scene.as_ref()
+            sea_relation_visible: on_map && show_routes && self.published_map.as_ref().is_some_and(|map|map.routes_projected)
+                && self.transport_scene.as_ref()
                 .is_some_and(transport_scene::TransportScene::sea_relation_visible),
             resource_root:&self.config.root,resource_warnings:&self.resource_warnings,
             city_sources:self.city_models.as_ref().map_or(&[],|catalogue|catalogue.sources.as_slice()),
@@ -1680,10 +1969,10 @@ impl Host {
             resources:&self.resources,resource_controls:self.resources_available(),year:self.state.date.year,
             logistics:&self.logistics,logistics_ui:&self.logistics_ui,
             logistics_station_bounds:if show_logistics {self.logistics.station_bounds()} else {&[]},
-            caption_cell,
+            caption_cell,military_hover_km,military_edges,
             landmark_bounds:&landmark_bounds,
             city_roofs:&self.city_roofs,
-            terminal_bounds:if show_routes && self.published_map.is_some() {
+            terminal_bounds:if show_routes && self.published_map.as_ref().is_some_and(|map|map.routes_projected) {
                 self.transport_scene.as_ref().map_or(&[][..], |scene|scene.terminal_bounds.as_slice())
             } else {&[]},
             thematic:&self.thematic,
@@ -1842,6 +2131,7 @@ impl Host {
         } else {
             self.published_desk = None;
         }
+        let mut military_notice=None;
         if show_windows {
             if let Some((_, _, layers, published)) = &self.published_desk {
                 hits.extend_from_slice(published);
@@ -1862,7 +2152,7 @@ impl Host {
                     windows.capture(vec![(surface,ui::Ink::Solid),(text,ui::Ink::HudText)],&mut hits);
                 }
             }
-            formal.military_notice(&windows,&mut journal);
+            military_notice=formal.military_notice(&windows,&mut journal);
             windows.publish(&mut self.hud.floating,&mut journal,&mut hits);
         }
         if let Some((_,status))=&self.screenshot_status {
@@ -1897,7 +2187,7 @@ impl Host {
             fade = Some(lobby::cloud_cover(self.size, opacity, travel));
         }
         let needs_overlay=matches!(self.mode,Mode::Political|Mode::Economic)
-            ||self.mode==Mode::Military&&view.map_style[3]>0.;
+            ||military_grid_km.is_some();
         let pages:Vec<_>=self.visible.iter().filter_map(|&id| {
             let tile=&self.world.tiles[id];
             if !tile.ids && !tile.city_ink_only && self.mode != Mode::Geographic { return None; }
@@ -1942,6 +2232,9 @@ impl Host {
             .map(|(draft, opening)| prologue_ui::scene_index(opening, &draft.place));
         let in_lobby = self.in_lobby();
         let selection_globe = self.selection_globe();
+        let sky_active = on_map && sim_running && !self.config.background && !self.meeting_active()
+            && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None && !self.hud.market_map
+            && !self.hud.desk.modal.get() && self.window.as_ref().is_some_and(|w|w.has_focus());
         let renderer=self.renderer.as_mut().unwrap();
         if let Some(index) = scene { renderer.show_prologue_scene(index)?; }
         let model_alpha=if self.mode==Mode::Political {
@@ -1956,39 +2249,80 @@ impl Host {
                 area:model.screen_bounds,action:Action::Select(Object::Place(place)),
             })
         }).chain(hits).collect();
+        // The completed layout can move a plaque under a stationary pointer.
+        // Submit only the current frame's hover. Refresh the legend on a
+        // coverage transition without composing the map a second time.
+        let mut refresh_grid_legend=false;
+        if let Some(size)=military_grid_km {
+            let selected=self.published_cell.map(|selection|selection.cell);
+            let hover=military_hover.filter(|_|!Self::military_hover_covered(
+                self.cursor,self.size,military_notice,&self.hits));
+            refresh_grid_legend=hover.filter(|cell|Some(*cell)!=selected).map(|cell|cell.size_km)!=military_hover_km;
+            match self.published_military_grid_topology {
+                GridTopology::Legacy => view.set_military_grid(size,selected,hover,None),
+                GridTopology::EdgeV2 => view.set_military_grid_edge_v2(size,selected,hover),
+            }
+        }
         // Preserve selection of the historical sites, but draw their new
         // resident composites at every scale where the opening layer is active.
         if resident_map {
             models.retain(|model| !model.place.is_some_and(|i|
                 crate::cold_scene::paired_city(&self.world.places[i].id).is_some()));
         }
-        let city_models=&self.city_models;
-        let selected_vehicle=match self.transport_selection.as_ref() {
-            Some(transport_ui::ObjectId::Vehicle { reservation, .. }) if close_freight => Some(*reservation),
-            _=>None,
-        };
-        renderer.prepare_cold_instances(&self.camera,self.size,self.mode,show_city_plan && resident_map,
-            written_world.filter(|_|show_city_plan && resident_map).map(|w| w.transport()),
-            ((show_logistics || close_freight) && transport_world.is_some()).then_some(&self.logistics),
-            selected_vehicle,self.water_phase,!sim_running,
-            written_world.map(|w| (w,scope_debug)),
-            |point|city_models.as_ref().is_some_and(|catalogue|catalogue.covers(point)));
+        let cargo = self.published_map.as_ref().filter(|map| map.cargo).map(|_| &self.logistics);
         let civilian_routes = routes.filter(|_| self.mode!=Mode::Military || planning_transport);
-        if let (Some(world),Some(scene),Some(map))=(civilian_routes,self.transport_scene.as_mut(),self.published_map.as_mut()) {
-            if self.debug && !show_transport_detail && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None
-                && !self.hud.market_map && self.country.is_none() && self.search.is_none() {
+        if let (Some(scene),Some(map))=(self.transport_scene.as_mut(),self.published_map.as_mut()) {
+            if let Some(world) = civilian_routes.filter(|_| self.debug && !show_transport_detail
+                && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None
+                && !self.hud.market_map && self.country.is_none() && self.search.is_none()) {
                 scene.caption(&self.skin,self.cursor,self.size,world,&mut meshes);
             }
-            map.vehicles=scene.draw_vehicles(&self.camera,self.size,world,true,
-                &mut models,|model|renderer.has_model(model));
+            let resident_freight=close_freight && show_city_plan && resident_map;
+            if civilian_routes.is_some() || resident_freight {
+                map.vehicle_models.clear();
+                map.vehicle_selection.clone_from(&self.transport_selection);
+                map.vehicles=if civilian_routes.is_some() {
+                    scene.draw_vehicles(&self.camera,self.size,&date,civilian_routes,!resident_freight,cargo,
+                        &mut map.vehicle_models,|model|renderer.has_model(model))
+                } else {
+                    scene.clear_vehicle_hits();
+                    Default::default()
+                };
+                if let Some(layer)=cargo.filter(|_|resident_freight) {
+                    transport_scene::TransportScene::freight_corners(layer.cargo_markers(),self.transport_selection.as_ref(),self.size,
+                        &mut map.vehicles);
+                }
+            }
+        }
+        if let Some(map) = self.published_map.as_ref().filter(|map|
+            show_routes && map.vehicle_selection == self.transport_selection) {
+            // Vehicle models have no city page. Retain the unmodified LOD
+            // range here so the host fade is applied exactly once per draw.
+            models.extend(map.vehicle_models.iter().map(|m| landmarks::VisibleModel { city_page:None, ..*m }));
+        }
+        let moving=self.drag.is_some() || self.focus.is_some() || self.wheel_zoom.is_some() || self.trial.movement.is_some()
+            || self.velocity[0].hypot(self.velocity[1])>9. || self.last_camera_input.is_some_and(|t|now.saturating_duration_since(t)<Duration::from_millis(180));
+        let steady_glyphs = sky_active && !camera_changed && !moving;
+        let mut glyph_interval = None;
+        if let Some(layer) = cargo.filter(|_| show_logistics && self.camera.mpp > crate::cold_scene::consignments::HANDOFF) {
+            if near_cargo {
+                motion.visible |= layer.cargo_markers().iter().any(|m| m.model_heading.is_some());
+            } else if let Some(session) = self.state.session.as_ref() {
+                // Only the budgeted representatives on this projection
+                // drive redraw. Invisible or subpixel steps sync on publish.
+                let rate = layer.cargo_markers().iter().map(|m| m.pixels_per_minute).fold(0., f64::max);
+                glyph_interval = motion.glyph_interval(rate, session.speed, steady_glyphs && self.glyph_pacing.reduced);
+                motion.visible |= glyph_interval.is_some();
+            }
         }
         let transport=if economic {
-            self.published_map.as_ref().filter(|_|show_logistics).map(|_|self.logistics.overlay())
+            cargo.map(|layer|layer.overlay())
         } else {self.published_map.as_ref().zip(self.transport_scene.as_ref())
             .filter(|_| show_routes)
-            .map(|(map,scene)|render::TransportOverlay{network:scene.map_overlay(),economy:None,
+            .map(|(map,scene)|render::TransportOverlay{network:if map.routes_projected {scene.map_overlay()} else {None},economy:None,
                 // Political and travel views still build live vehicles on every draw.
-                vehicles:(!map.vehicles.indices.is_empty()).then(||(transport_scene::next_revision(),&map.vehicles)),
+                vehicles:(map.vehicle_selection == self.transport_selection && !map.vehicles.indices.is_empty())
+                    .then(||(transport_scene::next_revision(),&map.vehicles)),
                 logistics:false})};
         if model_alpha<1. {
             for model in &mut models {model.lod_range[1]=model.lod_range[1].min(model_alpha);}
@@ -2000,6 +2334,17 @@ impl Host {
         view.map_style[2]=renderer.terrain_view_level() as f32;
         view.natural_lod=renderer.terrain_viewport_mix();
         view.set_terrain_exact(renderer.terrain_exact());
+        // The session minute is the last publication even while the worker
+        // owns the world. Keep the sky independent of vehicle visibility.
+        let mut sky=self.sky_motion;
+        let published=self.state.session.as_ref().map_or(720,|s|s.total_minutes);
+        let visible_sky=sky_active && renderer.draws_atmosphere(&view,&self.camera);
+        sky.sample(now,published as f64,!visible_sky);
+        sky.visible=visible_sky;
+        // Midnight is published with the new date, while the tail of this
+        // step still belongs to the previous month or even the previous year.
+        let sky_date=if sky.minute < (published/1440*1440) as f64 {season.offset(-1)} else {season};
+        view.set_solar_time(sky.minute,sky_date);
         let landscape_enabled=!loading&&(!self.config.managed||self.state.session.is_some()||selection_globe);
         if self.config.audit_output.is_none() {
             renderer.prepare_rivers(&self.camera,self.size,landscape_enabled&&!renderer.terrain_exact());
@@ -2045,8 +2390,6 @@ impl Host {
             }
             view.road_layer[2] = renderer.previous_ink_scale().to_bits();
         }
-        let moving=self.drag.is_some() || self.focus.is_some() || self.wheel_zoom.is_some() || self.trial.movement.is_some()
-            || self.velocity[0].hypot(self.velocity[1])>9. || self.last_camera_input.is_some_and(|t|now.saturating_duration_since(t)<Duration::from_millis(180));
         let render_time = wwo_map_lab::runtime_perf::span("wgpu_render");
         let rendered = renderer.render(&view,self.base.as_ref().unwrap(),&pages,&meshes,&journal,fade.as_ref(),seconds,!loading,capture,&models,city_plan,transport,
             (&self.camera,landscape_enabled&&geographic_detail&&!self.trial.hide_landscape_models,moving,now),None,timing_frame);
@@ -2057,12 +2400,34 @@ impl Host {
             *layers=journal;
         }
         if let Some(result) = rendered {
+            self.military_notice=military_notice;
+            redraw |= refresh_grid_legend;
             #[cfg(windows)]
             if !loading && self.config.native.is_some() {
                 crate::desktop_start::notify_program_update("ready");
             }
             let presented=Instant::now();
             self.staff_map.presented(renderer.surface_presented_at().unwrap_or(presented));
+            // Require the exact projected roof hit admitted by place_symbols.
+            // A search entry, nearby monument or caption cannot grant a pick.
+            self.presented_palaces.clear();
+            for (id,area) in palace_roofs {
+                if let Some(i)=self.hits.iter().find_map(|hit| match hit.action {
+                    Action::Select(Object::Place(i)) if hit.area==area && self.world.places[i].id==id => Some(i),
+                    _ => None,
+                }) {
+                    self.presented_palaces.push(i);
+                }
+            }
+            self.traffic_motion = motion;
+            self.glyph_interval = glyph_interval;
+            if !steady_glyphs || glyph_interval.is_none() {
+                self.glyph_pacing = GlyphPacing::default();
+            } else if std::mem::take(&mut self.glyph_pacing.requested) && !self.dirty {
+                if let Some(idle) = renderer.queue_idle_at_acquire() { self.glyph_pacing.observe(idle); }
+            }
+            self.sky_motion = sky;
+            self.sky_interval = view.sky_interval();
             self.last_present=presented;
             self.trial.presented+=1;
             if self.trial.first.is_none(){self.trial.first=Some(ms(self.started));}

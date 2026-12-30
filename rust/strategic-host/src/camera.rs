@@ -60,6 +60,16 @@ pub struct Camera {
     pub local_models: bool,
     pub oblique: bool,
     region: Option<Region>,
+    focus_point: Option<FocusPoint>,
+}
+
+// Keep the input before rotation and atan2 can lose its last bit. The axes
+// are public, so even a direct replacement must invalidate this provenance.
+#[derive(Clone, Copy, PartialEq)]
+struct FocusPoint {
+    point: [f64;2],
+    axes: [V3;3],
+    north: bool,
 }
 
 #[derive(Clone, PartialEq)]
@@ -101,7 +111,7 @@ impl Camera {
     pub fn new(size:[u32;2]) -> Self {
         let mpp=Self::overview(size);
         Self { axes:frame([2.3522,48.8566]),mpp,level:Level::World,screen_offset_x:0.,
-            local_models:false,oblique:true,region:None }
+            local_models:false,oblique:true,region:None,focus_point:None }
     }
     pub fn overview([width,height]:[u32;2]) -> f64 {
         EARTH / ((f64::from(height)/2.55).min(f64::from(width)*0.49)*1.05)
@@ -113,6 +123,23 @@ impl Camera {
         } else { 0. }
     }
     pub fn coordinates(&self) -> [f64;2] { geographic(self.axes[2]) }
+    fn centered_focus(&self) -> Option<FocusPoint> {
+        self.focus_point.filter(|focus| self.screen_offset_x == 0. && self.axes == focus.axes
+            && self.region.as_ref().is_none_or(|region| region.offset == [0.;2]
+                && (!focus.north || (region.bearing == 0. && region.axes == self.axes))))
+    }
+    fn remember_focus(&mut self, point: [f64;2], north: bool) {
+        let valid = point[0].abs() < 180. && point[1].abs() < 90. && self.screen_offset_x == 0.
+            && self.region.as_ref().is_none_or(|region| region.offset == [0.;2]);
+        self.focus_point = valid.then_some(FocusPoint { point, axes: self.axes, north });
+        if valid && north {
+            // A completed north-up flight can enter a region through update_level,
+            // which otherwise rebuilds the same basis via geographic coordinates.
+            if let Some(region) = &mut self.region {
+                *region = Region { axes: self.axes, offset: [0.;2], bearing: 0. };
+            }
+        }
+    }
     fn screen_center(&self, size: [u32; 2]) -> [f64; 2] {
         [f64::from(size[0]) * (0.5 + self.screen_offset_x), f64::from(size[1]) * 0.5]
     }
@@ -133,6 +160,20 @@ impl Camera {
         let a=chart_angle(r,t);
         let k=a.sin()/r;
         Some(unit(add(add(scale(axes[0],x*k),scale(axes[1],y*k)),scale(axes[2],a.cos()))))
+    }
+    pub fn geographic_at(&self, p: [f64;2], size: [u32;2]) -> Option<[f64;2]> {
+        let v = self.vector(p, size)?;
+        let mut point = geographic(v);
+        // Only the exact center column of a north-up view follows the input
+        // meridian. Beyond a pole that column is on the opposite meridian.
+        let forward = self.axes[2];
+        if p[0] == self.screen_center(size)[0] && point[1].abs() < 90.
+            && v[0]*forward[0] + v[2]*forward[2] > 0. {
+            if let Some(focus) = self.centered_focus().filter(|focus| focus.north) {
+                point[0] = focus.point[0];
+            }
+        }
+        Some(point)
     }
     pub(crate) fn point_projection(&self, size: [u32; 2]) -> PointProjection {
         let (axes, center) = self.projection(size);
@@ -155,6 +196,7 @@ impl Camera {
         }
     }
     pub fn drag(&mut self, a:[f64;2],b:[f64;2],size:[u32;2]) {
+        if a != b { self.focus_point = None; }
         if let Some(region) = &mut self.region {
             for i in 0..2 {region.offset[i] += b[i]-a[i];}
             self.constrain_region(size);
@@ -178,6 +220,7 @@ impl Camera {
         self.update_level();
     }
     pub fn bearing_drag(&mut self, a:[f64;2],b:[f64;2],size:[u32;2]) {
+        if a != b { self.focus_point = None; }
         let compression=self.pitch().cos();
         let mid = self.screen_center(size);
         if let Some(region) = &mut self.region {
@@ -199,6 +242,7 @@ impl Camera {
     }
 
     fn scale_at(&mut self,point:[f64;2],mpp:f64,size:[u32;2]) {
+        if point != self.screen_center(size) { self.focus_point = None; }
         let before=self.vector(point,size);
         self.mpp=mpp;
         self.update_level();
@@ -223,12 +267,14 @@ impl Camera {
     }
     pub fn focus(&mut self,point:[f64;2],mpp:f64,_size:[u32;2]) {
         self.region=None;
-        let wanted=frame(point)[2];
-        if dot(wanted,self.axes[2])< -0.99999 {self.axes=frame(point);}
-        else {self.align(wanted,self.axes[2]);}
+        let target=frame(point);
+        if dot(target[2],self.axes[2])< -0.99999 {self.axes=target;}
+        else {self.align(target[2],self.axes[2]);}
         self.set_scale(mpp);
+        self.remember_focus(point, self.axes == target);
     }
     pub fn focus_at(&mut self, point:[f64;2], mpp:f64, offset:[f64;2], size:[u32;2]) {
+        self.focus_point = None;
         let mpp=mpp.max(MIN_MPP);
         self.axes=frame(point);
         self.mpp=mpp;
@@ -240,17 +286,20 @@ impl Camera {
             self.drag(mid,[mid[0]+offset[0],mid[1]+offset[1]],size);
         }
         self.update_level();
+        if offset == [0.;2] { self.remember_focus(point, true); }
     }
     pub fn focus_toward(&mut self, target: [f64; 2], t: f64, destination_scale: f64) {
+        self.focus_point = None;
         self.region=None;
-        let axis = frame(target)[2];
+        let destination = frame(target);
+        let axis = destination[2];
         let start = self.axes[2];
         let angle = dot(start, axis).clamp(-1., 1.).acos();
         let route = cross(start, axis);
         let route_axis = if norm(route) < 1e-9 { self.axes[1] } else { unit(route) };
         self.axes = self.axes.map(|v| rotation(v, route_axis, angle * t));
         if t == 1. {
-            self.axes = frame(target);
+            self.axes = destination;
         } else {
             let north = frame(self.coordinates())[1];
             let correction = dot(north, self.axes[0]).atan2(dot(north, self.axes[1]));
@@ -258,9 +307,12 @@ impl Camera {
         }
         let start=self.mpp.ln();
         self.set_scale((start + (destination_scale.max(MIN_MPP).ln() - start) * t).exp());
+        if t == 1. { self.remember_focus(target, true); }
     }
     pub fn north_up(&mut self) {
-        self.axes=frame(self.coordinates());
+        let focus = self.centered_focus();
+        self.axes=frame(focus.map_or_else(|| self.coordinates(), |f| f.point));
+        self.focus_point = focus.map(|f| FocusPoint { axes: self.axes, north: true, ..f });
         if let Some(region)=&mut self.region {
             *region=Region {axes:self.axes,offset:[0.;2],bearing:0.};
         }

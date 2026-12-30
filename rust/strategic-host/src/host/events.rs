@@ -471,6 +471,13 @@ impl Host {
             self.hud.affairs=Default::default();
             self.published_desk=None;
             self.logistics=Default::default();
+            self.traffic_motion=Default::default();
+            self.glyph_interval=None;
+            self.glyph_pacing=Default::default();
+            self.traffic_publication=None;
+            self.sky_motion=Default::default();
+            self.published_map=None;
+            self.presented_palaces.clear();
             self.logistics_ui=Default::default();
             self.last_palette=None;
             self.thematic=Default::default();
@@ -495,12 +502,14 @@ impl Host {
             }
             self.select_transport(None);
             self.military_pick=None;
+            self.pending_military_pick=None;
+            self.military_notice=None;
             self.selected_army=None;
             self.pending_army=None;
             self.published_cell=None;
             self.staff_map=Default::default();
             self.published_map=None;
-            self.last_grid_km=None;
+            self.military_edges=Default::default();
             // Reset the published topology on replacement; never inherit it
             // from a different campaign. A worker read does not enter this path.
             self.published_military_grid_topology = self.written_world()
@@ -592,6 +601,38 @@ impl Host {
             self.camera.focus_toward(focus.target,t,focus.mpp);
             self.dirty=true;
             if progress<1. {self.focus=Some(focus);}
+        }
+    }
+
+    #[cfg(windows)]
+    fn publish_returned_traffic(&mut self) {
+        let Some(world)=self.config.native.as_ref().and_then(native_start::NativeSession::active_world)
+            else {return;};
+        let Some(session)=self.state.session.as_ref() else {return;};
+        let stamp=world.clock().snapshot();
+        if u64::try_from(stamp.total_minutes)!=Ok(session.total_minutes) {return;}
+        // Publish the authoritative upper bound, never an animation sample.
+        // Motion is still committed only when its draw reaches the screen.
+        self.traffic_publication=Some(stamp);
+        if self.battle_view.is_some() || self.meeting_active() || self.in_lobby() || self.loading()
+            || self.hud.menu.modal() || self.planning_transport() || !self.published_scope_matches(false)
+            || self.logistics_ui.debug!=session.observer {return;}
+        let economic=self.mode==Mode::Economic && !self.hud.market_map && self.thematic.atlas.selected.is_none();
+        let political=self.mode==Mode::Political && self.camera.mpp<crate::cold_scene::consignments::POLITICAL_MAX;
+        if !economic && !political {return;}
+        let Some(map)=self.published_map.as_mut().filter(|map|map.cargo_date.is_some()) else {return;};
+        if economic {self.logistics_ui.sync_viewer(world);}
+        let good=if economic {self.logistics_ui.good.as_deref()} else {None};
+        if self.logistics.update(world,session.observer,good,self.state.administration_revision) && economic {
+            self.logistics_ui.invalidate_detail();
+            self.last_palette=None;
+        }
+        map.cargo=self.logistics.publish_cargo(world);
+        map.cargo_date=map.cargo.then_some(self.state.date);
+        if let Some(scene)=self.transport_scene.as_mut().filter(|_|political) {
+            map.vehicle_models.clear();
+            map.vehicles=Default::default();
+            scene.clear_vehicle_hits();
         }
     }
 
@@ -763,7 +804,7 @@ impl Host {
                     Ok(changed)
                 });
                 self.exit_requested |= native.exit;
-                let flush_battle = matches!(result, Ok(true));
+                let published = matches!(result, Ok(true));
                 match result {
                     Ok(changed)=>self.dirty|=changed,
                     Err(error)=>{
@@ -778,7 +819,8 @@ impl Host {
                 if had_session && self.state.session.is_none() {
                     self.world_view_changed(true, false, now);
                 }
-                if flush_battle {
+                if published {
+                    self.publish_returned_traffic();
                     if let Some(view) = &mut self.battle_view {
                         let pending = std::mem::take(&mut view.pending);
                         for command in pending { self.battle_command(command); }
@@ -787,6 +829,7 @@ impl Host {
             }
         }
         self.resolve_army_selection();
+        self.resolve_military_pick();
         wwo_map_lab::runtime_perf::clock(self.state.session.as_ref()
             .map(|s| (s.total_minutes, if s.paused { 0 } else { s.speed })));
         if self.battle_view.as_ref().is_some_and(|view|
@@ -1580,7 +1623,26 @@ impl ApplicationHandler<HostEvent> for Host {
             let active=transition || clock_moving || meeting_motion || counter_motion
                 || (!world_busy && (fading || uploading || (battle && running)));
             let ambient=!self.native_session_active() && clock && running && focus && !self.config.background;
+            // Finish only the already published step while the worker runs.
+            let traffic=map && focus && running && !self.config.background
+                && !self.hud.menu.modal() && !self.loading() && self.traffic_motion.pending();
+            let sky=map && focus && running && !self.config.background
+                && self.hud.page==HudPage::Map && self.hud.menu==HudMenu::None && !self.hud.market_map
+                && !self.hud.desk.modal.get() && !self.loading() && self.sky_motion.pending();
+            let mut glyph_due=false;
             let periodic=if active {Some(self.last_frame_start+ACTIVE_FRAME)}
+                else if traffic || sky {
+                    let cost=self.last_present.saturating_duration_since(self.last_frame_start);
+                    // Never delay a faster sky draw for a slow cargo glyph.
+                    // Keep the original resident cadence and avoid queuing
+                    // back-to-back wide projections on slower devices.
+                    let traffic_delay=self.glyph_interval.map_or(IDLE_FRAME,|d|
+                        d.max(IDLE_FRAME).max(cost+cost/4).min(Duration::from_millis(125)));
+                    let sky_delay=self.sky_interval.max(cost*2).min(Duration::from_millis(200));
+                    glyph_due=traffic && self.glyph_interval.is_some() && (!sky || traffic_delay<sky_delay);
+                    let delay=if !traffic {sky_delay} else if sky {traffic_delay.min(sky_delay)} else {traffic_delay};
+                    Some(self.last_frame_start+delay)
+                }
                 else if ambient {Some(self.last_frame_start+AMBIENT_FRAME)} else {None};
             let changed=self.dirty || capture || self.trial.movement.is_some()
                 || periodic.is_some_and(|due|now>=due);
@@ -1603,7 +1665,8 @@ impl ApplicationHandler<HostEvent> for Host {
                         } else {
                             match renderer.request_frame() {
                                 // FrameReady wakes the loop. No timer is needed for the acquire.
-                                Ok(false)=>(),
+                                Ok(false)=>self.glyph_pacing.requested=glyph_due && !self.dirty
+                                    && !timing && !capture && self.trial.movement.is_none(),
                                 Ok(true)=>{
                                     window.request_redraw();
                                     // Some platforms deliver the paint after AboutToWait.

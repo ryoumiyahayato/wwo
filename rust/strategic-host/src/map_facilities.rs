@@ -66,6 +66,14 @@ pub fn military(place: &Place) -> bool {
         && Facility::category(place) != Some(Facility::Aviation)
 }
 
+// The catalogue calls these monuments government buildings. Only the
+// registered resident can identify the site without a facility icon.
+pub(crate) fn geographic_palace(mode: Mode, place: &Place, facility: Option<Facility>) -> bool {
+    mode == Mode::Geographic && facility == Some(Facility::Government)
+        && place.reference && place.display_symbol && place.facility.is_none()
+        && !military(place) && crate::cold_scene::registered_palace(&place.id)
+}
+
 pub fn visible(mode: Mode, place: &Place, kind: &str, facility: Option<Facility>) -> bool {
     // Never fall back to the underlying town/fort sprite for an inactive facility.
     if facility.is_none() && Facility::category(place).is_some() { return false; }

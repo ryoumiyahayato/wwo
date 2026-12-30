@@ -35,6 +35,7 @@ impl Host {
         let symbol=crate::map_facilities::symbol(&place.symbol);
         let kind=if symbol=="settlement" && facility.is_none() { "town" } else { symbol };
         crate::map_facilities::visible(mode,place,kind,facility)
+            || (self.presented_palaces.contains(&i) && crate::map_facilities::geographic_palace(mode,place,facility))
     }
     pub(super) fn id(&self,object:Object)->String {
         match object {Object::Place(i)=>self.world.places[i].id.clone(),Object::Polity(i)=>self.world.polities[i].map_id(),Object::Administration(i)=>self.world.admin[i].id.clone()}
@@ -378,6 +379,9 @@ impl Host {
                 }
             }
         }
+        if self.pending_military_pick.is_some() && !self.military_grid_active() {
+            self.pending_military_pick=None;
+        }
         self.dirty=true;
     }
     pub(super) fn end_map_search(&mut self) {
@@ -566,6 +570,15 @@ impl Host {
     }
 
     pub(super) fn click(&mut self,p:[f64;2]) {
+        // Floating windows are above the notice. A click on the notice
+        // itself does not supersede an earlier, still pending map pick.
+        if self.military_grid_active() && self.military_notice.is_some_and(|n|n.contains(p,self.size))
+            && self.floating_at(p).is_none() { return; }
+        // A newer click supersedes an unresolved pick, even on water, a
+        // marker, or outside the projected globe.
+        self.pending_military_pick=None;
+        if self.military_grid_active() && !p.into_iter().zip(self.size)
+            .all(|(pixel, limit)| (0.0..f64::from(limit)).contains(&pixel)) {return;}
         if self.meeting_active() {return;}
         self.wheel_zoom=None;
         if self.opening_transition_active() {
@@ -651,13 +664,14 @@ impl Host {
         let in_report = self.staff_map.panel_at(p);
         if self.logistics_active() && !in_clock {
             #[cfg(windows)]
-            if !self.is_panel(p) && self.published_projection_matches(false) {
+            if !self.is_panel(p) && self.cargo_projection_matches() {
                 if let Some(hit)=self.logistics.pick(p) {
                     self.hud.floating.restore(ui::floating::Kind::Logistics);
                     let observer=self.observing();
                     self.select(None);
-                    if observer {
+                    if observer || matches!(hit,crate::transport_ui::ObjectId::Segment(_)) {
                         self.logistics_ui.selected=Some(hit);
+                        self.logistics_ui.discard_map_hover(false);
                         self.dirty=true;
                     } else if let Some(w)=self.config.native.as_mut().and_then(crate::native_start::NativeSession::active_world_mut) {
                         self.logistics_ui.pick(w,hit,observer);
@@ -724,7 +738,7 @@ impl Host {
             }
         }
         if self.pick_transport_destination(p,None)||self.pick_transport(p)||self.hud.market_map{return;}
-        let coordinates=self.camera.vector(p,self.size).map(camera::geographic);
+        let coordinates=self.camera.geographic_at(p,self.size);
         let map_hit = coordinates.map(|q| self.object_at(q));
         let polity = map_hit.and_then(|hit| hit.0);
         if self.in_lobby(){
@@ -782,7 +796,7 @@ impl Host {
         {
             return;
         }
-        if coordinates.is_some_and(|q|self.click_military_cell(q,p)){return;}
+        if coordinates.is_some_and(|q|self.click_military_cell(q,p,polity.is_some())){return;}
         if self.hud.page==HudPage::Map {
             // Observers have no government desk. Route terrain clicks through
             // the same country record / double-click focus as nameplate hits.
@@ -1006,7 +1020,7 @@ impl Host {
                 // The pin tip sits on the player's station. Keep the rest of the pin
                 // interactive, even when a freight line passes under its head.
                 if matches!(hit.action,Action::Hud(HudCommand::PlayerMarker)) && contains(hit.area)
-                    && self.logistics_active() && self.logistics.node_at(p).is_some() {return false;}
+                    && self.logistics_active() && self.cargo_projection_matches() && self.logistics.node_at(p).is_some() {return false;}
                 let gear=matches!(hit.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&hit.area[1]==0.;
                 !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))&&contains(hit.area)&&formal_ui::compass::contains(hit,p)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
             })||
