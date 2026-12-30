@@ -529,8 +529,14 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
     let duration = std::env::var("WWO_ORG_DAYS").ok()
         .and_then(|d| d.parse::<i64>().ok()).unwrap_or(56).max(56);
     w.start_ration_observation();
+    // Original government purchase, not a replacement carriage ticket. Keep
+    // only the lot, food and kg after the ledger's receipt window expires.
+    let mut relief_loads = BTreeMap::<String, (String, i64)>::new();
+    let mut relief_closures = BTreeMap::<String, &'static str>::new();
     let mut relief_receipts = BTreeSet::new();
     let mut landed = 0.;
+    let mut arrival_gross = 0.;
+    let mut transit_loss = BTreeMap::<String, f64>::new();
     let mut issued = 0usize;
     for day in 1..=duration {
         day_measurement::enable();
@@ -546,12 +552,52 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
         #[cfg(feature = "baseline-profile")]
         for (sum, us) in extra_us.iter_mut().zip(day_measurement::take_extra()) { *sum += us; }
         arrivals += w.macro_economy.last_arrivals().len();
-        for s in w.macro_economy.last_arrivals() {
-            if matches!(s.settlement(),crate::formal_macro::SettlementMode::Relief(_))
-                && s.carriage.as_ref().is_some_and(|c| !c.returning) && relief_receipts.insert(s.id.clone()) {
-                landed += s.received_units();
+        // Newest first. Include both boundaries and deduplicate midnight
+        // postings by shipment ID. A same-day write-off may leave no open row.
+        for owner in w.ledger.treasuries() {
+            for r in w.ledger.personal_receipts(owner).take_while(|r| r.minute >= (day-1)*MINUTES_PER_DAY) {
+                if !r.reference.starts_with("formal_shipment:") { continue; }
+                if r.incoming {
+                    let reason = match r.kind {
+                        "cargo_refund" if r.id.starts_with("return:") => "returned",
+                        "marine_claim" if r.id.starts_with("marine-claim:") => "marine",
+                        "goods" if r.id.starts_with("salvage:") => "salvaged",
+                        _ => continue,
+                    };
+                    relief_closures.insert(r.reference.to_owned(), reason);
+                } else if r.kind == "goods" && !relief_loads.contains_key(r.reference) {
+                    // ReliefContract::receipt stores [milli,ticks,cap,commodity,...].
+                    let Some((_, terms)) = r.id.split_once(":relief:")
+                        .and_then(|(_, tail)| tail.split_once(':')) else { continue };
+                    let terms = serde_json::from_str::<serde_json::Value>(terms).unwrap_or_default();
+                    if let (Some(kg), Some(good)) = (terms[0].as_i64(), terms[3].as_str()) {
+                        relief_loads.insert(r.reference.to_owned(), (good.to_owned(), kg));
+                    } else {
+                        println!("day {day} public relief unreadable invoice {}", r.reference);
+                    }
+                }
             }
         }
+        let mut record_relief = |s: &crate::formal_macro::Shipment, retained: bool| {
+            if matches!(s.settlement(),crate::formal_macro::SettlementMode::Relief(_))
+                && s.carriage.as_ref().is_some_and(|c| !c.returning) && relief_receipts.insert(s.id.clone()) {
+                let net = s.received_units();
+                if retained {
+                    println!("day {day} public relief found only in retained arrivals {} {} hour {} gross/net kg {:.3}/{:.6}",
+                        s.id, s.commodity, s.arrival_hour, s.units*1000., net*1000.);
+                }
+                landed += net;
+                arrival_gross += s.units;
+                if net < s.units {
+                    *transit_loss.entry(s.commodity.clone()).or_default() += (s.units-net)*1000.;
+                }
+                if !relief_loads.contains_key(&s.id) {
+                    println!("day {day} public relief arrival without observed invoice {} {} {} kg",
+                        s.id, s.commodity, s.units*1000.);
+                }
+            }
+        };
+        for s in w.macro_economy.last_arrivals() { record_relief(s, false); }
         issued += w.macro_economy.local.values().filter_map(|n|n.public_meals.as_ref())
             .filter(|b|b.day==day as u32).map(|b|b.issued.len()).sum::<usize>();
         assert_eq!(w.clock.current_day(), day);
@@ -577,6 +623,7 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
             // The recourse window covers seven days. Include only receipts
             // since the previous observation, excluding retained old disputes.
             for shipment in w.macro_economy.settled_cargo().iter().chain(w.macro_economy.last_arrivals()) {
+                if shipment.arrival_hour > observed * 24 { record_relief(shipment, true); }
                 if shipment.arrival_hour > observed * 24 && shipment.arrival_hour <= day * 24
                     && matches!(shipment.settlement(), crate::formal_macro::SettlementMode::OpenMarket)
                 {
@@ -698,8 +745,12 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                 let mut signed=0;
                 let mut detained=0;
                 let mut gross=0.;
+                let mut open = BTreeSet::new();
+                let mut returning = 0.;
                 for shipment in w.macro_economy().shipment_rows() {
                     if matches!(shipment.settlement(),crate::formal_macro::SettlementMode::Relief(_)) {
+                        open.insert(shipment.id.as_str());
+                        if shipment.carriage.as_ref().is_some_and(|c| c.returning) { returning += shipment.units; }
                         signed+=1;
                         detained+=usize::from(shipment.carriage.as_ref().is_some_and(|c|c.held));
                         gross+=shipment.units;
@@ -708,6 +759,23 @@ fn organizations_run_without_opening_the_desk_across_commercial_periods() -> io:
                 let pending:usize=w.macro_economy.local.values().filter_map(|n|n.public_meals.as_ref())
                     .map(|b|b.pending.len()).sum();
                 println!("day {day} public relief open {signed} held {detained} loaded {gross:.3} t cumulative landed {landed:.3} t named pending {pending} kg cumulative issued {issued} kg");
+                // A return refund proves disposition of the lot, not the net
+                // kg recovered. Classify those exits by original gross only.
+                let (mut sent, mut returned, mut marine, mut salvaged) = (0i64, 0i64, 0i64, 0i64);
+                let mut unresolved = BTreeMap::<&str, i64>::new();
+                for (lot, (good, kg)) in &relief_loads {
+                    sent += *kg;
+                    if open.contains(lot.as_str()) || relief_receipts.contains(lot) { continue; }
+                    match relief_closures.get(lot).copied() {
+                        Some("returned") => returned += *kg,
+                        Some("marine") => marine += *kg,
+                        Some("salvaged") => salvaged += *kg,
+                        _ => *unresolved.entry(good.as_str()).or_default() += *kg,
+                    }
+                }
+                let gap = (sent-returned-marine-salvaged) as f64 - (arrival_gross+gross)*1000.;
+                println!("day {day} public relief cumulative kg invoiced {sent} arrival gross {:.6} net {:.6} transit loss {:.6} by food {transit_loss:?} return gross {returned} marine write-off {marine} salvage gross {salvaged} open {:.3} including returning {:.3} unresolved {gap:.6} no closing receipt {unresolved:?}",
+                    arrival_gross*1000., landed*1000., transit_loss.values().sum::<f64>(), gross*1000., returning*1000.);
                 w.report_ration_totals();
             }
             let mut active_projects = BTreeMap::new();
