@@ -80,6 +80,8 @@ pub(in crate::formal_bootstrap) struct Book {
     examples:BTreeMap<String,Order>,
     comparisons:standards::Comparisons,
     consents:BTreeMap<String,field::Consent>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    fittings:BTreeMap<String,Order>,
     #[serde(skip)]
     requests:BTreeMap<String,i64>,
 }
@@ -87,7 +89,7 @@ pub(in crate::formal_bootstrap) struct Book {
 impl Book {
     pub(in crate::formal_bootstrap) fn empty(&self)->bool {
         self.signed.is_empty() && self.orders.is_empty() && self.observations.is_empty() && self.examples.is_empty()
-            && self.comparisons.empty() && self.consents.is_empty()
+            && self.comparisons.empty() && self.consents.is_empty() && self.fittings.is_empty()
     }
     pub(in crate::formal_bootstrap) fn issue(&mut self,firm:&str,owner:&str,day:i64,parts:&mut i64) {
         if *parts<=0 || firm.strip_prefix("firm:").is_none_or(|name|Some(name)!=owner.strip_prefix("organization:")) {return;}
@@ -446,7 +448,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn spare_receipts(&self)->impl Iterator<Item=String>+'_ {
         let b=&self.technology_v2.spares;
         b.orders.values().chain(b.examples.values()).chain(b.observations.values().flatten())
-            .chain(b.comparisons.orders()).flat_map(|o|{
+            .chain(b.comparisons.orders()).chain(b.fittings.values()).flat_map(|o|{
             let mut ids=Vec::new();
             for (n,c) in o.cases.iter().enumerate() {
                 ids.extend([o.key_pack(n),c.output.clone(),c.shift.clone()]);
@@ -474,7 +476,7 @@ impl InitialWorld {
         }
         let mut slots=BTreeMap::new();
         for o in book.orders.values().chain(book.examples.values()).chain(book.observations.values().flatten())
-            .chain(book.comparisons.orders()) {
+            .chain(book.comparisons.orders()).chain(book.fittings.values()) {
             if !self.valid_spares(o) {return Err(invalid("invalid inspected parts delivery"));}
             for (i,c) in o.cases.iter().enumerate() {
                 if trucks.contains(&(Some(o.mill(i)),c.day as u32))
@@ -502,6 +504,7 @@ impl InitialWorld {
                 prev=o.closed;
             }
         }
+        self.validate_arsenal_parts()?;
         self.validate_comparisons()
     }
 

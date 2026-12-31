@@ -1,6 +1,8 @@
 //! Installed pairs come from two different inspected lines. The receiving
 //! factory keeps a full case for itself. Its old, single-mill bins never qualify.
 use super::*;
+#[path="field/government.rs"]
+mod government;
 use crate::org_core::parliament::{Bill,is_veto};
 
 #[derive(Clone,Deserialize,Serialize)]
@@ -138,6 +140,9 @@ impl InitialWorld {
             o.installed=None;
             return Err(e);
         }
+        // Keep the first paid issue past replacement of the buyer's bin.
+        // This is a read-only copy, never a second withdrawable inventory.
+        book.fittings.entry(owner.clone()).or_insert_with(||o.clone());
         book.consents.remove(&owner);
         book.consents.remove(&holder);
         Ok(result)

@@ -383,6 +383,7 @@ impl InitialWorld {
         if self.gun_study_site(owner) {offer("anti_tank_guns",Some(Category::Military),true);}
         if self.armory_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
         if self.welding_site(owner) {offer("welded_hulls",Some(Category::Industry),true);}
+        if self.arsenal_parts_site(owner) {offer("interchangeable_parts_standards",Some(Category::Industry),true);}
         if self.rail_study_site(owner) {offer("heavy_haul_rail",Some(Category::Transport),true);}
         if self.control_site(owner) {offer("centralized_traffic_control",Some(Category::Transport),true);}
         if self.chassis_study_site(owner) {offer("tracked_chassis",Some(Category::Military),true);}
@@ -548,7 +549,9 @@ impl InitialWorld {
         if id=="catalytic_refining" && (!self.refining_site(owner) || !self.refining_record(owner,day)) {return false;}
         if id=="quick_freezing" && (!self.freezing_site(owner) || !self.freezing_record(owner,day)) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
-        if id=="interchangeable_parts_standards" && (!self.standard_site(owner) || !self.standard_record(owner,day)) {return false;}
+        if id=="interchangeable_parts_standards"
+            && !(self.standard_site(owner) && self.standard_record(owner,day)
+                || self.arsenal_parts_site(owner) && self.arsenal_parts_record(owner,day)) {return false;}
         if id=="regional_power_grid" && (!self.grid_study_site(owner) || !self.grid_record(owner,day)) {return false;}
         if id=="interconnected_dispatch" && (!self.dispatch_study(owner) || !self.dispatch_record(owner,day)) {return false;}
         if id=="motor_trucks" && !self.truck_study_site(owner) && !self.motor_supplier_site(owner)
@@ -1057,7 +1060,8 @@ impl InitialWorld {
                             .is_none_or(|minute|!self.spare_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="interchangeable_parts_standards" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
-                            .is_none_or(|minute|!self.standard_record(owner,minute/MINUTES_PER_DAY))
+                            .is_none_or(|minute|!self.standard_record(owner,minute/MINUTES_PER_DAY)
+                                && !self.arsenal_parts_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="regional_power_grid" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.grid_record(owner,minute/MINUTES_PER_DAY))
