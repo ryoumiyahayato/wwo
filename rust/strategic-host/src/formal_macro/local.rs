@@ -393,6 +393,9 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    pub(crate) fn settled_household_earnings(&self,now:i64)->Option<(i128,i128)>{
+        self.background_wages.settled_household_earnings(now)
+    }
     pub(crate) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> FactoryPayroll {
         self.background_wages.factory_payroll_since(since, starts)
     }

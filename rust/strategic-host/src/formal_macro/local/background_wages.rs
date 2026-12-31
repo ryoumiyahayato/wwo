@@ -115,6 +115,33 @@ fn row(source: Source, hours: f64, amounts: Shares) -> Accrual {
 }
 
 impl BackgroundWages {
+    // Two views of the same settled household entries. Industrial pay is
+    // included in income, not added to it. Do not count claims or transfers.
+    pub(super) fn settled_household_earnings(&self,now:i64)->Option<(i128,i128)>{
+        let since=now-crate::formal_ledger::WINDOW;
+        if since<0 || self.opening.through.is_some_and(|cut|cut>since){return None;}
+        let (mut industrial,mut total)=(0_i128,0_i128);
+        let mut later=BTreeMap::new();
+        for p in self.remittances.iter().rev().take_while(|p|p.minute>since){
+            if p.minute>now{return None;}
+            for a in &p.allocations {
+                let kind=self.claim(a.work_minute,a.row)?.source.kind;
+                if kind==WorkKind::LegacyIncome {return None;}
+                let amount=self.anonymous_allocation(a,&mut later,None).map(i128::from).into_iter().sum::<i128>();
+                total+=amount;
+                if matches!(kind,WorkKind::Mine|WorkKind::Workshop|WorkKind::Factory){industrial+=amount;}
+            }
+        }
+        let mut named=BTreeMap::new();
+        for p in self.private_payments.values().filter(|p|p.minute>since){
+            if p.minute>now{return None;}
+            let amount=i128::from(self.private_cohort(p,&mut named));
+            total+=amount;
+            industrial+=amount;
+        }
+        (industrial>0 && industrial<=total).then_some((industrial,total))
+    }
+
     /// Settled cents per worked hour in the recent observed farm/industry
     /// books. Income draws, proposed job offers and unpaid claims are not wages.
     pub(super) fn paid_class_work_since(&self, since: i64) -> [i128; GROUPS] {

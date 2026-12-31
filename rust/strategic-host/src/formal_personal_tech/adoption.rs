@@ -10,6 +10,8 @@ struct Status {
 }
 
 pub(in crate::formal_bootstrap) struct Adoption<'a> {
+    world:&'a InitialWorld,
+    owner:&'a str,
     now:i64,
     visible:BTreeSet<&'a str>,
     entries:BTreeMap<String,Status>,
@@ -23,7 +25,7 @@ impl Adoption<'_> {
     pub(in crate::formal_bootstrap) fn has(&self,id:&str)->bool {self.visible.contains(id)}
 
     fn row(&mut self,id:&str,day:i64)->Option<&mut Status> {
-        if !self.has(id) || !(0..=self.now).contains(&day) {return None;}
+        if !self.has(id) || !(0..=self.now).contains(&day) || !self.world.technology_known_by(self.owner,id,day) {return None;}
         Some(self.entries.entry(id.into()).or_default())
     }
     pub(in crate::formal_bootstrap) fn signed(&mut self,id:&str,day:i64,site:impl Into<String>,detail:impl Into<String>) {
@@ -59,7 +61,7 @@ impl Adoption<'_> {
 impl InitialWorld {
     pub(super) fn adoption_rows(&self,owner:&str,known:&[(&str,&Technology)])->BTreeMap<String,Vec<String>> {
         if known.is_empty() || !self.may_direct_research(owner) {return BTreeMap::new();}
-        let mut out=Adoption{now:self.clock.current_day(),visible:known.iter().map(|&(id,_)|id).collect(),
+        let mut out=Adoption{world:self,owner,now:self.clock.current_day(),visible:known.iter().map(|&(id,_)|id).collect(),
             entries:BTreeMap::new()};
         if self.political_organization(owner).is_some() {
             self.plot_adoption(owner,&mut out);

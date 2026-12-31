@@ -1,6 +1,8 @@
 //! Comparable local checkouts and previous municipal inspections only.
 //! The survey is a scheduling input. It creates no money, slots or housing.
 use super::*;
+#[path="income_accounts.rs"]
+mod income_accounts;
 
 pub(in crate::formal_bootstrap) type Sample = (String, u64, Vec<(AdminId,u64)>);
 
@@ -50,34 +52,39 @@ impl InitialWorld {
         Some((owner, band, (center.to_owned(), burden, crowding)))
     }
 
-    pub(in crate::formal_bootstrap) fn survey_research_sites(&self, owner: &str) -> [bool;2] {
+    pub(in crate::formal_bootstrap) fn survey_research_sites(&self, owner: &str) -> [bool;3] {
         let day = self.clock.current_day();
         let allocation = &self.org_registry.allocation;
         if self.clock.current_date().year < 1910 || self.political_organization(owner).is_none()
-            || allocation.stopped(owner,"housing") { return [false;2]; }
-        let Some(book) = self.administrative_market_book() else { return [false;2] };
+            || allocation.stopped(owner,"housing") { return [false;3]; }
+        let Some(book) = self.administrative_market_book() else { return [false;3] };
         let mut groups = BTreeMap::new();
         for (center,node) in &book.nodes {
             if !self.macro_economy.local.get(center).is_some_and(|m| m.civic_upkeep.contains_key(owner)) { continue; }
             let Some((payer,band,(_,_,crowd))) = self.survey_sample(center,day) else { continue };
             if payer != owner { continue; }
-            let group = groups.entry((&node.unit,band)).or_insert((0,0,false));
+            let group = groups.entry((&node.unit,band)).or_insert((0,0,false,0));
+            if self.clock.current_date().year>=1941 && self.income_return(owner,center,false).is_some(){group.3+=1;}
             group.0 += 1;
             if !crowd.is_empty() { group.1 += 1; }
             group.2 |= crowd.iter().any(|&(_,n)| n > 0);
         }
-        [groups.values().any(|g| g.0 >= 2), groups.values().any(|g| g.1 >= 2 && g.2)]
+        [groups.values().any(|g| g.0 >= 2), groups.values().any(|g| g.1 >= 2 && g.2),groups.values().any(|g|g.3>=2)]
     }
 
     pub(super) fn compare_local_prices(&self, owner: &str,
         loads: &mut [(String,[i64;5],[i64;4],u128)]) {
         let day = self.clock.current_day();
         if !self.technology_known_by(owner,"cost_of_living_surveys",day-1) { return; }
+        let income=self.technology_known_by(owner,income_accounts::TOPIC,day-1);
+        let mut returns=BTreeMap::<u8,Vec<(i128,usize)>>::new();
         let mut groups = BTreeMap::<u8, Vec<(u64,usize)>>::new();
         for (i,(center,_,_,weight)) in loads.iter().enumerate() {
             if *weight == 0 { continue; }
             if let Some((payer,band,(_,burden,_))) = self.survey_sample(center,day) {
-                if payer == owner { groups.entry(band).or_default().push((burden,i)); }
+                if payer!=owner {continue;}
+                groups.entry(band).or_default().push((burden,i));
+                if income {if let Some(a)=self.income_return(owner,center,false){returns.entry(band).or_default().push((a.priority(),i));}}
             }
         }
         for rows in groups.values_mut() {
@@ -88,6 +95,7 @@ impl InitialWorld {
                 loads[j].3 += n;
             }
         }
+        if income {self.rank_income_returns(&mut returns,loads);}
     }
 
     // Called before this review overwrites the prior inspection. Group only

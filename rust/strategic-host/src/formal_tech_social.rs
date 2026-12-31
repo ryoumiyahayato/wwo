@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
+enum Requirement { Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
 enum MemberUse { Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
@@ -18,6 +18,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial { use_case:Requirement::Accounts,id:"national_income_accounting",direction:"population_statistics",
+        days:4*crate::formal_bootstrap::ai::REVIEW_DAYS as u16,basis:"沿用生活费用调查四轮市政评审，分列家庭实收、产业工资与市政实付" },
     Trial { use_case:Requirement::Arts,id:"arts_funding",direction:"cultural_policy",
         days:crate::formal_bootstrap::ai::REVIEW_DAYS as u16,basis:"四周预算评审内核对四期夜校文艺刊款与名额" },
     Trial { use_case: Requirement::Institute, id:"university_research_institutes", direction:"education",
@@ -148,11 +150,12 @@ impl InitialWorld {
         let arts=self.arts_study_site(owner);
         let home=self.local_government_site(owner);
         let protection=self.trade_protection_site(owner);
-        let [prices, housing] = self.survey_research_sites(owner);
+        let [prices, housing, accounts] = self.survey_research_sites(owner);
         TRIALS.iter().filter_map(move |trial| {
             let eligible = match trial.use_case {
                 Requirement::Institute => institute,
                 Requirement::Planning => planning,
+                Requirement::Accounts=>accounts,
                 Requirement::Arts=>arts,
                 Requirement::HomeRule=>home,
                 Requirement::Protection => protection,
