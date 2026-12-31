@@ -204,6 +204,9 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) 
     character_offer(list, state, w, "游说派系提出纲领议案", CharacterAction::Lobby { organization: id.into(), ideology: ideology(state.ideology) });
     if let Some(district) = local_district(w) {
         list.note(format!("办报地区：{}", district_name(map, district)));
+        if civic.legality == wwo_map_lab::formal_bootstrap::organization_registration::CivicLegality::Legal {
+            character_offer(list, state, w, "公开办报", CharacterAction::FoundPress { organization: id.into(), district, ideology: ideology(state.ideology), underground: false, paper_milli: 100 });
+        }
         character_offer(list, state, w, "秘密办报", CharacterAction::FoundPress { organization: id.into(), district, ideology: ideology(state.ideology), underground: true, paper_milli: 100 });
     } else { list.disabled("秘密办报", "人物须位于已登记政区"); }
     for paper in w.publications().filter(|p| p.editor == actor(w) && !p.closed) {

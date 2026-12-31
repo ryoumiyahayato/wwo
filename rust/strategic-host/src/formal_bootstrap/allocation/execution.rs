@@ -155,9 +155,9 @@ impl InitialWorld {
         if let AllocationChange::Kit(_, hold, revision, automatic) = change {
             return self.check_kit_change(org, change.item(), hold, *revision, *automatic);
         }
-        if project.key=="civic_research_budget" && !matches!(change,
+        if matches!(project.key.as_str(),"civic_research_budget"|"reading_budget") && !matches!(change,
             AllocationChange::Target(..)|AllocationChange::Stop(_)|AllocationChange::Resume(_)) {
-            return Err(invalid("研究经费须核准明确比例；经费授权本身不是项目"));
+            return Err(invalid("专项经费须核准明确比例；经费授权本身不是项目"));
         }
         if project.key.starts_with("reship:") && matches!(change,AllocationChange::Target(..)|AllocationChange::Share(..)) {
             return Err(invalid("追加运费只能按原货批报价核定，不能拆付"));
@@ -517,7 +517,7 @@ impl InitialWorld {
                 // A dissolved or merged member body is absent from the live
                 // directory. Its genuine retired fund may retain its old vote;
                 // it can never pass the live payout check or impart a mandate.
-                let research_budget=key=="civic_research_budget"
+                let research_budget=matches!(key.as_str(),"civic_research_budget"|"reading_budget")
                     && (self.organization(id).is_some_and(|o|o.kind.accepts_members())
                         || self.civic_retired(id) && self.organization_fund(id).is_some())
                     && p.priority.is_none() && p.share.is_none() && p.serial==0

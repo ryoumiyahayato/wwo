@@ -300,7 +300,9 @@ impl InitialWorld {
         let first_public_trace = p.underground && issue.paid > 0 && !p.printed && !p.issues.iter().any(|old| old.paid > 0);
         let exposure_suspension = p.underground && issue.reason.contains("exposure too high")
             && !p.issues.last().is_some_and(|old|old.reason.contains("exposure too high"));
+        let offer = !p.underground && issue.paid>0 && issue.paper_milli>0;
         publication.issues.push(issue);
+        if offer {self.offer_public_reading(&p,now);}
         if first_public_trace || exposure_suspension {
             self.report_press(id,&p.organization,&p.place,p.district,exposure_suspension);
         }

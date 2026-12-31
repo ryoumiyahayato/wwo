@@ -1,0 +1,229 @@
+//! A current weekly issue, never a general licence or a new ideology score.
+//! The publisher's original purchase owns the paper. A separate signed
+//! transfer pays for access to copies from that run only.
+use super::{InitialWorld, Ideology, Publication, PublicationIssue, ISSUE_INTERVAL, MINUTES_PER_DAY};
+use crate::formal_bootstrap::organization_registration::{CivicLegality, FundPayment, OrganizationRole};
+use crate::formal_save::invalid;
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, io};
+
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Reading {
+    publication:u64,
+    minute:i64,
+    offset:i64,
+    copies:i64,
+    readers:i64,
+    price:i64,
+    cheap:bool,
+    room:bool,
+}
+
+impl Reading {
+    fn order(&self)->String {
+        format!("reading_{}_{}_{}_{}_{}_{}_{}_{}",self.publication,self.minute,self.offset,
+            self.copies,self.readers,self.price,u8::from(self.cheap),u8::from(self.room))
+    }
+    fn live(&self,now:i64)->bool { self.minute<=now && now-self.minute<ISSUE_INTERVAL }
+}
+
+// Use the original 10 g meeting handout and 5 g office sheet conventions.
+// One half of the run is left to the original public distribution. Simulation
+// prices include a unit of distribution work for the full-size edition.
+fn edition(issue:&PublicationIssue, cheap:bool)->Option<(i64,i64)> {
+    if issue.paper_milli<=0 || issue.paid<=0 || issue.paper_milli>1000 {return None;}
+    // One market unit is a tonne. One thousandth is a kilogram.
+    let run=issue.paper_milli*1000/if cheap {5} else {10};
+    let price=issue.paid/run+i64::from(issue.paid%run!=0)+i64::from(!cheap);
+    Some((run/2,price))
+}
+
+fn topic(ideology:Ideology)->&'static str {
+    match ideology {
+        Ideology::Liberal=>"liberalism", Ideology::Conservative=>"conservatism",
+        Ideology::Socialist=>"socialism", Ideology::Militarist=>"militarism",
+        Ideology::Nationalist=>"nationalism",
+    }
+}
+
+impl InitialWorld {
+    pub(super) fn expire_readings(&mut self,now:i64) {
+        self.character_actions.readings.retain(|_,r|r.live(now));
+    }
+
+    fn printed_public_issue(&self,p:&Publication,minute:i64)->bool {
+        if p.underground {return false;}
+        let reference=format!("character-press:{}:{minute}",p.action_id);
+        let receipt=format!("purchase:{reference}");
+        self.ledger.has_purchase(&p.editor,&reference) && !self.ledger.disputed(&receipt)
+            && self.ledger.payment(&receipt).is_some_and(|v|v.minute==minute
+                && p.issues.iter().any(|i|i.minute==minute && i.paper_milli>0 && i.paid==v.amount && v.amount>0))
+    }
+
+    fn local_readers(&self,buyer:&str,p:&Publication)->i64 {
+        let Some(language)=self.character.system.language(&p.editor) else {return 0};
+        self.organization_members(buyer).into_iter().filter(|m|
+            matches!(m.role,OrganizationRole::Member|OrganizationRole::Coordinator)
+                && m.person!=p.editor && self.current_place(m.person)==Some(p.place.as_str())
+                && self.character.system.can_read(m.person,language)).count() as i64
+    }
+
+    pub(super) fn offer_public_reading(&mut self,p:&Publication,now:i64) {
+        self.expire_readings(now);
+        if self.civic_organization(&p.organization).is_none_or(|c|c.legality!=CivicLegality::Legal)
+            || !self.organization_operating(&p.organization) || self.organization_fund(&p.organization).is_none()
+            || self.organization(&p.organization).is_none_or(|o|o.place!=p.place)
+            || !self.character.system.language(&p.editor).is_some_and(|l|self.character.system.can_read(&p.editor,l))
+        {return;}
+        let Some(printed)=self.character_actions.publications.get(&p.action_id) else {return};
+        if !self.printed_public_issue(printed,now) {return;}
+        let Some(issue)=printed.issues.last() else {return};
+        let day=now/MINUTES_PER_DAY;
+        let cheap=self.technology_known_by(&p.organization,"cheap_press",day-1);
+        let Some((run,price))=edition(issue,cheap) else {return};
+        let Some(article)=self.research_foundation().society.topics.get(topic(p.ideology)) else {return};
+        if i64::from(article.reference_year)>crate::calendar::date_at_day(day).0 {return;}
+        let mut sold=0;
+        let buyers=self.reading_budgets().filter(|(id,_)| *id!=p.organization
+            && self.organization(id).is_some_and(|o|o.place==p.place && o.kind.accepts_members()))
+            .map(|(id,target)|(id.to_owned(),target)).collect::<Vec<_>>();
+        for (owner,limit) in buyers {
+            if sold==run {break;}
+            if !self.organization_operating(&owner)
+                || self.character_actions.readings.get(&owner).is_some_and(|r|r.live(now)) {continue;}
+            let Some(actor)=self.active_coordinator(&owner).map(str::to_owned) else {continue};
+            if actor==p.editor || self.require_coordinator(&owner,&actor).is_err() {continue;}
+            let Some(fund)=self.organization_fund(&owner) else {continue};
+            let Some(senior)=self.civic_research_senior_cost(&owner,day) else {continue};
+            let net=i128::from(fund.available)-i128::from(self.wages.unpaid_for(fund.account_id))
+                -i128::from(senior.max(0))-i128::from(self.disputed_civic_budget(&owner));
+            let cap=limit.limit((net.max(0)/2) as i64);
+            if cap<price {continue;}
+            let members=self.local_readers(&owner,p);
+            if members==0 {continue;}
+            let room=self.technology_known_by(&owner,"public_libraries",day-1);
+            // A second reading sitting reuses the same issue in the same place.
+            let seats=if room {2} else {1};
+            let copies=((members+seats-1)/seats).min(run-sold).min(cap/price);
+            let reading=Reading {publication:p.action_id,minute:now,offset:sold,copies,
+                readers:members.min(copies*seats),price,cheap,room};
+            let order=reading.order();
+            let receipt=format!("organization_fund:{order}");
+            if self.ledger.payment(&receipt).is_some() || self.ledger.has_payment_batch(&receipt) {continue;}
+            if self.post_organization_payment(&order,&owner,&actor,price*copies,
+                FundPayment::Transfer{recipient:&p.organization}).is_ok() {
+                sold+=copies;
+                self.character_actions.readings.insert(owner,reading);
+            }
+        }
+    }
+
+    fn current_reading(&self,id:&str)->Option<(&Reading,&Publication)> {
+        let r=self.character_actions.readings.get(id)?;
+        if !r.live(self.clock.snapshot().total_minutes) || self.ledger.disputed(&format!("organization_fund:{}",r.order())) {
+            return None;
+        }
+        let p=self.character_actions.publications.get(&r.publication)?;
+        self.printed_public_issue(p,r.minute).then_some((r,p))
+    }
+
+    // One participation point per distinct local reader, bounded by the existing
+    // seven-point weight of a single administrative technique. No new member.
+    pub(in crate::formal_bootstrap) fn reading_participation(&self,id:&str)->i32 {
+        self.current_reading(id).map_or(0,|(r,_)|r.readers.min(7) as i32)
+    }
+
+    pub(in crate::formal_bootstrap) fn reading_research_sites(&self,id:&str)->[bool;2] {
+        if self.character_actions.readings.is_empty()
+            || self.organization(id).is_none_or(|o| !o.kind.accepts_members()) {return [false;2];}
+        let library=self.current_reading(id).is_some_and(|(_,p)|!p.closed && self.local_readers(id,p)>1)
+            && self.reading_budgets().any(|(buyer,_)|buyer==id);
+        let press=self.character_actions.readings.keys().any(|buyer|
+            self.current_reading(buyer).is_some_and(|(_,p)|p.organization==id && !p.closed
+                && self.reading_budgets().any(|(id,_)|id==buyer.as_str())
+                && self.local_readers(buyer,p)>0
+                && self.current_place(&p.editor)==Some(p.place.as_str())));
+        if !(library || press) || self.autonomous_civic_research_funds(id).is_none() {return [false;2];}
+        [press,library]
+    }
+
+    pub fn local_reading_lines(&self,id:&str)->Vec<String> {
+        let Some((r,p))=self.current_reading(id) else {return Vec::new()};
+        if !self.player_alive() || !matches!(self.player_organization_role(id),
+            Some(OrganizationRole::Member|OrganizationRole::Coordinator)) {return Vec::new();}
+        let mut rows=vec![format!("本期订阅 · {} · {} 份 · 单价 {} · 在地读者 {} 人{}",
+            if r.cheap {"廉价版"} else {"普通版"},r.copies,self.organization_currency(id).ledger_amount(r.price.into()),
+            r.readers,if r.room {" · 两轮阅览"} else {""})];
+        if self.player_current_place()!=Some(p.place.as_str())
+            || !self.character.system.language(&p.editor).is_some_and(|l|self.can_read_language(l)) {return rows;}
+        let archive=&self.research_foundation().society;
+        let year=crate::calendar::date_at_day(r.minute/MINUTES_PER_DAY).0;
+        let article=&archive.topics[topic(p.ideology)];
+        if i64::from(article.reference_year)<=year {
+            rows.push(format!("公刊议题 · {} · {}",article.name,article.limit));
+        }
+        let practice=if self.labor_union(id).is_some() && r.room {"workers_choirs"}
+            else if r.cheap {"literary_modernism"} else {"realism"};
+        if let Some(row)=archive.practices.get(practice).filter(|row| i64::from(row.reference_year)<=year
+            && row.related_research.iter().all(|key|self.technology_known_by(id,key,r.minute/MINUTES_PER_DAY-1))
+            && row.related_practices.is_empty()) {
+            rows.push(format!("本地讨论材料 · {} · {} · {}",row.name,row.example,row.limit));
+        }
+        rows
+    }
+
+    pub(super) fn validate_readings(&self)->io::Result<()> {
+        let bad=||invalid("invalid paid local reading or print run");
+        let now=self.clock.snapshot().total_minutes;
+        let mut batches=BTreeMap::new();
+        for (id,r) in &self.character_actions.readings {
+            let p=self.character_actions.publications.get(&r.publication).ok_or_else(bad)?;
+            let issue=p.issues.iter().find(|i|i.minute==r.minute).ok_or_else(bad)?;
+            let day=r.minute/MINUTES_PER_DAY;
+            let (run,price)=edition(issue,r.cheap).ok_or_else(bad)?;
+            let from=self.organization_fund(id).ok_or_else(bad)?;
+            let to=self.organization_fund(&p.organization).ok_or_else(bad)?;
+            let receipt=format!("organization_fund:{}",r.order());
+            if r.minute<0 || r.minute>now || p.underground || *id==p.organization
+                || self.ledger.payment_minute(&format!("purchase:character-press:{}:{}",p.action_id,r.minute))!=Some(r.minute)
+                || self.organization(id).is_some_and(|o|o.place!=p.place)
+                || self.organization(&p.organization).is_some_and(|o|o.place!=p.place)
+                || r.offset<0 || r.copies<=0 || r.copies>run || r.offset>run-r.copies
+                || r.readers<r.copies || r.readers>r.copies*(if r.room {2} else {1})
+                || r.price!=price || r.cheap!=self.held_before_retirement(&p.organization,"cheap_press",day-1)
+                || r.room!=self.held_before_retirement(id,"public_libraries",day-1)
+                || self.civic_retirement(id).is_some_and(|v|day>v.day)
+                || self.civic_retirement(&p.organization).is_some_and(|v|day>v.day)
+                || !self.ledger.has_payment(&receipt,from.account_id,to.account_id,price.checked_mul(r.copies).ok_or_else(bad)?,
+                    "asset_trade",&format!("organization_transfer:{id}"))
+                || self.ledger.payment_minute(&receipt)!=Some(r.minute)
+            {return Err(bad());}
+            batches.entry((r.publication,r.minute)).or_insert_with(Vec::new).push((r.offset,r.copies));
+        }
+        for entries in batches.values_mut() {
+            entries.sort_unstable();
+            let mut total=0;
+            for &(start,count) in entries.iter() {
+                if start!=total {return Err(bad());}
+                total+=count;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tech_reading_finite_run_and_paid_price() {
+        let mut issue=PublicationIssue {minute:0,paper_milli:1,paid:0,exposure:0,
+            shift_bps:0,reason:String::new(),before:[0;5],after:[0;5]};
+        assert_eq!(edition(&issue,true),None);
+        issue.paid=1;
+        assert_eq!(edition(&issue,false),Some((50,2)));
+        assert_eq!(edition(&issue,true),Some((100,1)));
+    }
+}

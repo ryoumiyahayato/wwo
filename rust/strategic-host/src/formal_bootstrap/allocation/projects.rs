@@ -134,9 +134,10 @@ impl InitialWorld {
         let size = i32::from(scale.max(1).ilog2().min(18) as u8);
         let scale_effect = size * (control + management + tech * 4 - 55) / 32;
         let management_effect = (ability * control / 100 - 25) / 2;
-        let points = 55 + tech * 7 + management + organization + factions + management_effect + scale_effect;
+        let reading = self.reading_participation(id);
+        let points = 55 + reading + tech * 7 + management + organization + factions + management_effect + scale_effect;
         let capacity = if row.status() == Status::Active { (points / 20).clamp(1, 12) as usize } else { 0 };
-        let detail = move || format!("科技 +{} · 行政 {management:+} · 组织 {organization:+} · 派系 {factions:+} · 能力 {ability} · 掌控 {control}% · 规模 {scale_effect:+}", tech * 7);
+        let detail = move || format!("科技 +{} · 在地阅览 +{reading} · 行政 {management:+} · 组织 {organization:+} · 派系 {factions:+} · 能力 {ability} · 掌控 {control}% · 规模 {scale_effect:+}", tech * 7);
         (capacity, detail)
     }
 
@@ -271,6 +272,13 @@ impl InitialWorld {
         (!p.stopped).then_some(p.player_target.or(p.charter_target)?.limit(surplus))
     }
 
+    pub(in crate::formal_bootstrap) fn reading_budgets(&self) -> impl Iterator<Item=(&str,Satisfaction)> {
+        self.org_registry.allocation.policies.iter().filter_map(|(owner,items)| {
+            let p=items.get("reading_budget")?;
+            (!p.stopped).then_some((owner.as_str(),p.player_target.or(p.charter_target)?))
+        })
+    }
+
     pub(super) fn projects(&self, row: &Org) -> Vec<Project> {
         self.project_rows(row, false)
     }
@@ -285,6 +293,8 @@ impl InitialWorld {
         };
         if self.organization(id).is_some_and(|org| org.kind.accepts_members())
             && self.organization_fund(id).is_some() && !self.civic_retired(id) {
+            add("reading_budget","本地公刊订阅授权",
+                "默认不订。每七日最多购一期，以扣除欠薪、纸张和争议款后结余的一半乘核准比例为限。停止后不再续购。",None);
             add("civic_research_budget","自有经费研究授权",
                 "默认不拨款；须先核定目标。保护冻结款和办公、活动纸张后，以结余的一半乘核准比例为单项上限，不新设账户。",None);
         }

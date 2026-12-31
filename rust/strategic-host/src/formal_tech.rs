@@ -342,6 +342,12 @@ impl InitialWorld {
         self.research_effects(owner).contains_key(tech)
     }
 
+    pub(super) fn held_before_retirement(&self, owner:&str, id:&str, day:i64) -> bool {
+        if !self.civic_retired(owner) {return self.technology_known_by(owner,id,day);}
+        self.civic_retirement(owner).is_some_and(|r|day<=r.day)
+            && self.technology.research.get(owner).and_then(|s|s.completed.get(id)).is_some_and(|&end|end<=day)
+    }
+
     pub(super) fn retained_prerequisites(&self, owner:&str, row:&Technology, day:i64)->bool {
         let empty=OwnerResearch::default();
         self.owner_prerequisites(owner,self.technology.research.get(owner).unwrap_or(&empty),row,day)
@@ -716,7 +722,7 @@ impl InitialWorld {
                 .any(|id| {
                     let invalid_owner = if foundation::service_trial(id) {
                         self.political_organization(owner).is_none()
-                    } else if id == "member_audits" {
+                    } else if matches!(id.as_str(),"member_audits"|"cheap_press"|"public_libraries") {
                         !historical && self.organization(owner).is_none_or(|o| !o.kind.accepts_members())
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))

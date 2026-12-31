@@ -7,6 +7,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io, sync::OnceLock};
 
 #[path = "formal_character_actions/execution.rs"]
 mod execution;
+#[path = "formal_character_actions/reading.rs"]
+mod reading;
 #[path = "formal_character_actions/restore.rs"]
 mod restore;
 #[path = "formal_character_actions/intrigue.rs"]
@@ -248,6 +250,8 @@ pub(super) struct CharacterActions {
     pub(super) people: BTreeMap<String, CharacterResources>,
     pub(super) records: BTreeMap<u64, CharacterActionRecord>,
     pub(super) publications: BTreeMap<u64, Publication>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    readings: BTreeMap<String, reading::Reading>,
     pub(super) leaders: BTreeMap<String, CivicLeadership>,
     pub(super) policies: BTreeMap<String, [u16; 5]>,
     pub(super) district_ideology: BTreeMap<AdminId, [u16; 5]>,
