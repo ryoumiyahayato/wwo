@@ -139,6 +139,16 @@ impl TransportNetwork {
         result
     }
 
+    // Same land freight search as a booking, without populating the route cache
+    // during an organisation's budget review.
+    pub(super) fn land_dispatch(&self, from:&str, to:&str, modes:ModeSet, technology:&[u64])->Option<Route> {
+        let from=self.routing_node(from)?;
+        let to=self.routing_node(to)?;
+        if from==to {return None;}
+        let request=TransportRequest{from:from.into(),to:to.into(),allowed_modes:modes,capacity_units:1};
+        self.search(&request,*self.node_ids.get(from)?,*self.node_ids.get(to)?,
+            Some(operations::Traffic::PlayerFreight),technology,&self.blocked_for_trip(from,to)).0.ok()
+    }
     fn search(
         &self,
         request: &TransportRequest,

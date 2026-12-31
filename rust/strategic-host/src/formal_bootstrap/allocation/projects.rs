@@ -284,6 +284,11 @@ impl InitialWorld {
         self.approved_member_target(id,"daily_publication").is_some_and(|q|q.scheduled(1,day)>0)
     }
 
+    pub(in crate::formal_bootstrap) fn postal_subscribers(&self)->Vec<String> {
+        self.org_registry.allocation.policies.keys().filter(|id|
+            self.approved_member_target(id,"rural_reading").is_some()).cloned().collect()
+    }
+
     pub(in crate::formal_bootstrap) fn reading_budgets(&self) -> impl Iterator<Item=(&str,Satisfaction)> {
         self.org_registry.allocation.policies.iter().filter_map(|(owner,items)| {
             let p=items.get("reading_budget")?;
@@ -317,6 +322,8 @@ impl InitialWorld {
             }
             add("daily_publication","本市行情日报发行",
                 "直属组织须另批增印，比例按每四日排期。编辑须单独同意个人纸款与投递工资。停项不影响原周刊或已投递日报。",None);
+            add("rural_reading","乡邮异地周刊订阅",
+                "默认不订。须掌握乡村投递，每七日限一份。订费和全程运费合计限于扣除保留款后半数结余乘核准比例。末段须有公路，到站后由当地收件人阅读。停订不撤已发运件，过期或停运不退款。",None);
             add("daily_reading","本市行情日报另订",
                 "默认不订。须先订周刊。每个非正期日限一份，按本期阅读额度扣除已付订费后的余额乘核准比例。缺稿、缺人或停项不续购。",None);
             add("reading_budget","本地公刊订阅授权",

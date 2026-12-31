@@ -1174,6 +1174,18 @@ impl Operations {
         self.quote_service(from, to, modes, load, departure, Traffic::Passenger)
     }
 
+    /// One paid freight slot. No direct transfer from a railway platform to
+    /// a rural reader. A real road service must operate the final leg.
+    pub(crate) fn quote_road_delivery(&self,from:&str,to:&str,now:i64,deadline:i64)->Option<Plan> {
+        if now<self.now || now>=deadline {return None;}
+        let road=ModeSet::only(TransportMode::Road);
+        [road.with(TransportMode::Rail),road].into_iter().find_map(|modes|{
+            let route=self.network.land_dispatch(from,to,modes,&self.freight_technology)?;
+            if route.legs.last()?.mode!=TransportMode::Road || route.legs.iter().any(|l|l.prototype_only) {return None;}
+            let plan=self.schedule(route,1,now,Traffic::PlayerFreight,deadline,None).ok()?;
+            (plan.fare_centimes()>0 && plan.arrival_minute()<deadline).then_some(plan)
+        })
+    }
     pub fn quote_service(&mut self, from: &str, to: &str, modes: ModeSet, load: u32, departure: i64, traffic: Traffic) -> io::Result<Plan> {
         self.quote_service_origin(from, to, None, modes, load, departure, traffic)
     }

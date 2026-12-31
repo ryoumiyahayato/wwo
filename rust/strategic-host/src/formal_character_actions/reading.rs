@@ -3,6 +3,8 @@
 //! transfer pays for access to copies from that run only.
 #[path = "daily.rs"]
 pub(super) mod daily;
+#[path = "post.rs"]
+pub(super) mod post;
 #[path = "evening.rs"]
 mod evening;
 #[path = "agency.rs"]
@@ -76,6 +78,7 @@ fn topic(ideology:Ideology)->&'static str {
 
 impl InitialWorld {
     pub(super) fn expire_readings(&mut self,now:i64) {
+        self.expire_post(now);
         self.expire_wire_news(now);
         self.character_actions.readings.retain(|_,r|r.live(now));
     }
@@ -214,7 +217,7 @@ impl InitialWorld {
             let (run,price)=edition(i,self.technology_known_by(&p.organization,"cheap_press",day-1))?;
             let sold=self.character_actions.readings.values().filter(|r|r.publication==p.action_id
                 && r.minute==i.minute).map(|r|r.offset+r.copies).max().unwrap_or(0);
-            (sold<run).then_some(price)
+            (sold+self.postal_sold(p.action_id,i.minute)<run).then_some(price)
         }).min()
     }
 
@@ -272,6 +275,7 @@ impl InitialWorld {
                 self.character_actions.readings.insert(owner,reading);
             }
         }
+        self.send_public_copies(p,now,run,price,sold);
     }
 
     fn current_reading(&self,id:&str)->Option<(&Reading,&Publication)> {
@@ -290,7 +294,7 @@ impl InitialWorld {
     // One participation point per distinct local reader, bounded by the existing
     // seven-point weight of a single administrative technique. No new member.
     pub(in crate::formal_bootstrap) fn reading_participation(&self,id:&str)->i32 {
-        self.current_reading(id).map_or(0,|(r,_)|r.readers.min(7) as i32)
+        (self.current_reading(id).map_or(0,|(r,_)|r.readers as i32)+i32::from(self.received_copy(id).is_some())).min(7)
     }
 
     pub(in crate::formal_bootstrap) fn reading_research_sites(&self,id:&str)->[bool;2] {
@@ -308,12 +312,14 @@ impl InitialWorld {
     }
 
     pub fn local_reading_lines(&self,id:&str)->Vec<String> {
-        let Some((r,p))=self.current_reading(id) else {return Vec::new()};
+
         if !self.player_alive() || !matches!(self.player_organization_role(id),
             Some(OrganizationRole::Member|OrganizationRole::Coordinator)) {return Vec::new();}
-        let mut rows=vec![format!("本期订阅 · {} · {} 份 · 单价 {} · 在地读者 {} 人{}",
+        let mut rows=self.postal_lines(id);
+        let Some((r,p))=self.current_reading(id) else {return rows};
+        rows.push(format!("本期订阅 · {} · {} 份 · 单价 {} · 在地读者 {} 人{}",
             if r.cheap {"廉价版"} else {"普通版"},r.copies,self.organization_currency(id).ledger_amount(r.price.into()),
-            r.readers,if r.room {" · 两轮阅览"} else {""})];
+            r.readers,if r.room {" · 两轮阅览"} else {""}));
         if let Some(n)=r.teaching {
             rows.push(format!("夜校教材 · 每晚最多 {} 对师生 · 先读后教",n.min(self.teaching_copies(id,r.copies))));
         }
@@ -388,6 +394,7 @@ impl InitialWorld {
             {return Err(bad());}
             batches.entry((r.publication,r.minute)).or_insert_with(Vec::new).push((r.offset,r.copies));
         }
+        self.validate_post(&mut batches)?;
         for entries in batches.values_mut() {
             entries.sort_unstable();
             let mut total=0;

@@ -340,7 +340,7 @@ impl InitialWorld {
             || !self.research_slot_available(owner,false) {return None;}
         let [press,library]=self.reading_research_sites(owner);
         let [evening,adult]=self.evening_research_sites(owner);
-        let roots=[("sample_surveys",self.chapter_sampling_site(owner)),("member_audits",self.audit_research_site(owner)),("cheap_press",press),("news_agencies",press && self.agency_site(owner)),("daily_newspapers",press && self.daily_press_site(owner)),("investigative_reporting",self.reporting_opportunity(owner,false)),
+        let roots=[("sample_surveys",self.chapter_sampling_site(owner)),("member_audits",self.audit_research_site(owner)),("cheap_press",press),("news_agencies",press && self.agency_site(owner)),("rural_post",self.rural_study_site(owner)),("daily_newspapers",press && self.daily_press_site(owner)),("investigative_reporting",self.reporting_opportunity(owner,false)),
             ("public_libraries",library),("workers_evening_schools",evening),("adult_literacy",adult)];
         let empty=OwnerResearch::default();
         let state=self.technology.research.get(owner).unwrap_or(&empty);
@@ -913,7 +913,7 @@ impl InitialWorld {
                     let invalid_owner = if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys" | "economic_planning" | "university_research_institutes")
                         || foundation::FIELD_TRIALS.iter().any(|&(k, _)| k == id.as_str()) {
                         self.political_organization(owner).is_none()
-                    } else if matches!(id.as_str(),"sample_surveys"|"member_audits"|"cheap_press"|"daily_newspapers"|"news_agencies"|"investigative_reporting"|"public_libraries"|"workers_evening_schools"|"adult_literacy") {
+                    } else if matches!(id.as_str(),"sample_surveys"|"member_audits"|"cheap_press"|"rural_post"|"daily_newspapers"|"news_agencies"|"investigative_reporting"|"public_libraries"|"workers_evening_schools"|"adult_literacy") {
                         !historical && self.organization(owner).is_none_or(|o| !o.kind.accepts_members()
                             || matches!(id.as_str(),"workers_evening_schools"|"adult_literacy") &&
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
