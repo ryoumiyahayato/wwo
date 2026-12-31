@@ -133,7 +133,7 @@ impl InitialWorld {
             .ok_or_else(|| invalid("unknown membership organization"))
     }
 
-    pub(super) fn require_coordinator(&self, organization: &str, actor: &str) -> io::Result<()> {
+    pub(in crate::formal_bootstrap) fn require_coordinator(&self, organization: &str, actor: &str) -> io::Result<()> {
         self.association(organization)?;
         let id = OrgId::new(organization)?;
         if !self.personal_signature_available(actor)

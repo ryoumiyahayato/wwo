@@ -1,0 +1,58 @@
+{
+  "source": "7edaa7d66238de6cec79ac1484fe72d7acf2d462",
+  "prior_evidence_commit": "995ae18ab61b373490c743a09170b108f4194ca5",
+  "latest_joint_test_source": "080df8197b9e306f5050a1f67f57db5f2fb710ec",
+  "selected_tech_files_match_exact": true,
+  "build": {
+    "exit": 0,
+    "wall_seconds": 503.48268331799954,
+    "warnings": 17,
+    "binary_sha256": "79ce54baf208201576bb0022408c9392a284f5a5b33ee54f41c0c2bc206d9d6e",
+    "start_utc": "2026-12-31T10:08:03",
+    "end_utc": "2026-12-31T10:16:27",
+    "command": [
+      "cargo",
+      "test",
+      "--offline",
+      "--locked",
+      "--manifest-path",
+      "rust/tech-qa/Cargo.toml",
+      "--lib",
+      "--no-run",
+      "-j",
+      "1",
+      "--message-format=json-render-diagnostics"
+    ],
+    "target": "Linux equivalent headless formal-source backend unit tests; not standalone Windows or full formal release"
+  },
+  "compile_raw": {
+    "sha256": "3133ce5f1033675ba6c83232ed4663bb4dc895d4be817991dbf756593da7ec19"
+  },
+  "test_raw": {
+    "sha256": "ffe8da48cf9be8034b9d5de59ee18fff718f3081f22591487e27ed36bf79be0a"
+  },
+  "real_reruns": [
+    {
+      "replaces_original_case": 4,
+      "qualified": "formal_bootstrap::tech::tests::b3_legacy_origin_cannot_waive_new_research_payment",
+      "exit": 0,
+      "wall_seconds": 93.22428024100009,
+      "utc_start": "2026-12-31T10:16:31",
+      "utc_end": "2026-12-31T10:18:04",
+      "log_sha256": "ce028f5525a6507cdcfcffd1905ae52fb19ae60181626e6ca62017f9847421d3",
+      "log": "V2-technology-rerun/04.txt"
+    },
+    {
+      "replaces_original_case": 10,
+      "qualified": "formal_bootstrap::tech::tests::b3_refinery_dated_study_debits_research_but_never_installs_or_credits_outputs",
+      "exit": 0,
+      "wall_seconds": 77.98942214399904,
+      "utc_start": "2026-12-31T10:18:04",
+      "utc_end": "2026-12-31T10:19:22",
+      "log_sha256": "af475097c031835dfd26a20fe3755676cabe73aebe625d9f9ea0c2048db26a32",
+      "log": "V2-technology-rerun/10.txt"
+    }
+  ],
+  "original_evidence_retained": true,
+  "industrial_joint_scope": "still running independently; no corrected real-supply or positive installation assertion inferred or published with this independent technology branch"
+}

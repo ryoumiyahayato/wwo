@@ -121,7 +121,7 @@ impl InitialWorld {
     }
 
     fn paper_estimate<'a>(&self,id:&str,day:i64,dues:i64,receipts:impl Iterator<Item=&'a OrganizationProcurement>+Clone)
-        ->Option<(String,i64,i64)> {
+        ->Option<(String,i64,i64,i64)> {
         let fund=self.organization_fund(id)?;
         if !self.paper_eligible(id) || !self.organization_operating(id) {return None;}
         let (unit,_,center)=self.procurement_location(id).ok()?;
@@ -146,12 +146,18 @@ impl InitialWorld {
             let affordable=i128::from(grant)*1000*i128::from(crate::formal_macro::PRICE_SCALE)/i128::from(ticks);
             affordable.min(i128::from(n)) as i64
         }).fold(0i64,i64::saturating_add);
-        Some((center,gap,units))
+        Some((center,gap,units,cost))
+    }
+
+    pub(in crate::formal_bootstrap) fn civic_research_senior_cost(&self,id:&str,day:i64)->Option<i64> {
+        if !self.paper_eligible(id) {return Some(0);}
+        let rows=self.organization_procurements(id).map(|(_,r)|r).collect::<Vec<_>>();
+        self.paper_estimate(id,day,0,rows.into_iter()).map(|(_,_,_,cost)|cost)
     }
 
     pub(in crate::formal_bootstrap) fn paper_budget_gap(&self,id:&str,day:i64)->i64 {
         let rows=self.organization_procurements(id).map(|(_,r)|r).collect::<Vec<_>>();
-        self.paper_estimate(id,day,0,rows.into_iter()).map_or(0,|(_,gap,_)|gap)
+        self.paper_estimate(id,day,0,rows.into_iter()).map_or(0,|(_,gap,_,_)|gap)
     }
 
     pub(in crate::formal_bootstrap) fn paper_orders(&self)->io::Result<BTreeMap<String,f64>> {
@@ -166,7 +172,7 @@ impl InitialWorld {
             let dues=limits.get(id).copied().unwrap_or_default();
             if dues==0 && self.organization_fund(id).is_none_or(|f|f.available<=0) {continue;}
             let rows=receipts.get(id).into_iter().flatten().copied();
-            if let Some((center,_,n))=self.paper_estimate(id,day,dues,rows) {
+            if let Some((center,_,n,_))=self.paper_estimate(id,day,dues,rows) {
                 if n>0 {
                     let total=orders.entry(center).or_default();
                     *total=total.saturating_add(n);

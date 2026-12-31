@@ -155,6 +155,10 @@ impl InitialWorld {
         if let AllocationChange::Kit(_, hold, revision, automatic) = change {
             return self.check_kit_change(org, change.item(), hold, *revision, *automatic);
         }
+        if project.key=="civic_research_budget" && !matches!(change,
+            AllocationChange::Target(..)|AllocationChange::Stop(_)|AllocationChange::Resume(_)) {
+            return Err(invalid("研究经费须核准明确比例；经费授权本身不是项目"));
+        }
         if project.key.starts_with("reship:") && matches!(change,AllocationChange::Target(..)|AllocationChange::Share(..)) {
             return Err(invalid("追加运费只能按原货批报价核定，不能拆付"));
         }
@@ -507,7 +511,17 @@ impl InitialWorld {
                         && (!book.pending(id,key) || self.equipment_request_exists(id,key))
                     || super::super::army::MILITARY_GOODS.contains(&key.as_str())
                     || key.strip_prefix("trade:").is_some_and(|g|self.macro_economy.commodity_info(g).is_some());
-                if !recognized || p.share == Some(0) || !self.valid_ration_receipt(id,key,p)
+                // A dissolved or merged member body is absent from the live
+                // directory. Its genuine retired fund may retain its old vote;
+                // it can never pass the live payout check or impart a mandate.
+                let research_budget=key=="civic_research_budget"
+                    && (self.organization(id).is_some_and(|o|o.kind.accepts_members())
+                        || self.civic_retired(id) && self.organization_fund(id).is_some())
+                    && p.priority.is_none() && p.share.is_none() && p.serial==0
+                    && p.last.is_none() && p.served_on.is_none() && p.printed.is_none()
+                    && p.ration.is_none() && p.ration_wait.is_none() && p.credit_due.is_empty()
+                    && p.shift_fraction.is_none();
+                if !(recognized || research_budget) || p.share == Some(0) || !self.valid_ration_receipt(id,key,p)
                     || p.shift_fraction.is_some_and(|fractions| key != "consumables"
                         || fractions.iter().any(|f| *f >= 100 || *f % 25 != 0))
                     || p.printed.is_some_and(|s| !matches!(key.as_str(),"office"|"activity")

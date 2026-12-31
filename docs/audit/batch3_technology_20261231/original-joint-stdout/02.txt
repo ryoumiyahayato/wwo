@@ -1,0 +1,16 @@
+
+running 1 test
+test formal_bootstrap::ai::research_autonomy::tests::research_autonomy_real_owners_and_full_research_cycle ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+ORG_RESEARCH government=organization:gov_british_isles_1900 no_mandate=blocked payer=account:treasury:organization:gov_british_isles_1900 project=census_tabulation before=16973364739 fee=90 completed_day=90 after=16973364649 next_1900=none
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+ORG_RESEARCH civic=organization:opening_london_association prior_purpose=none prior_relief=30 payer=account:org_civic:organization:opening_london_association payee=account:market_receipts:market:legacy_aggregate:british_isles_1900 approved_cap=499999 project=metric_standards fee=75 final_available=999925 final_reserved=30 cash_delta=0
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+ORG_RESEARCH enterprise=organization:opening_london_merchant payer=account:opening_london_merchant start_day=0 project=metric_standards before=1000000 after=999925 fee=75 reserved_control=blocked
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+ORG_RESEARCH enterprise=organization:opening_london_merchant saved_cancel=preserved restarted_fee=75 completed_day=75 next_day=85 next=vital_registers next_fee=85 balance=999765 cash_delta=0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1728 filtered out; finished in 439.25s
+

@@ -395,7 +395,7 @@ impl InitialWorld {
 
     // Opening industrial plants without individual owners act in their own
     // name. Never let an enterprise ID bypass a manager or an insolvency case.
-    fn enterprise_consent(&self, enterprise: &str, actor: &str) -> bool {
+    pub(in crate::formal_bootstrap) fn enterprise_consent(&self, enterprise: &str, actor: &str) -> bool {
         let Some(org) = self.organization(enterprise).filter(|o| o.kind == OrganizationKind::Enterprise) else {
             return false;
         };

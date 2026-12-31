@@ -51,6 +51,12 @@ pub(super) struct HostTechnology {
     standards: standards::Registry,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     workshops: BTreeMap<String, exchange::Workshop>,
+    // Exact already-paid conversion contracts, not additional organization
+    // knowledge. Only admitted when importing a genuine pre-witness slot.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    legacy_pm_cutoff: Option<i64>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    legacy_paid_pm: BTreeMap<String,LegacyPaidPM>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub(super) license_offers: BTreeSet<String>,
     // Saturating values and a small, stable set of connected stations, never
@@ -60,6 +66,10 @@ pub(super) struct HostTechnology {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     furnace_remainder_kg: BTreeMap<String, u16>,
 }
+
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyPaidPM { target:String, missing:BTreeSet<String> }
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -97,7 +107,7 @@ impl HostTechnology {
             state.bind_country(i, stable).map_err(core_error)?;
         }
         Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
-            furnace_remainder_kg: BTreeMap::new() })
+            furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 
     pub(super) fn validate_clock(&self, clock: GameClock, sources: &WorldSources) -> io::Result<()> {
@@ -136,11 +146,9 @@ impl InitialWorld {
         let row = self.technology_expansion(id)?;
         let state = &self.technology_v2.state;
         let country = self.sources.place_polity(&org.place).map_or(org.unit.as_str(), |p| p.id.as_str());
-        let list = countries(&self.sources).map(|(i, id)| (id, i)).collect::<BTreeMap<_, _>>();
-        let local = self.technology_site_at(&org.place, country, &list).map(|(_, site)| site);
-        let knows = |tech: &str| self.exchange_verified_on(organization, tech, self.clock.current_day()) || state.blueprints().knowledge_eligibility(organization, country, tech)
-            .is_ok_and(|k| k.may_adopt())
-            || local.is_some_and(|site| state.diffusion().eligible(site, tech));
+        // A contact in the district is an opportunity, not this firm's skill.
+        let knows = |tech:&str| self.technology_known_by(organization,tech,self.clock.current_day())
+            || state.blueprints().knowledge_eligibility(organization,country,tech).is_ok_and(|k|k.may_adopt());
         (i64::from(row.available_from) <= self.clock.current_date().year
             && knows(id) && row.requires.iter().all(|id| knows(id)))
             .then_some(row)
@@ -149,21 +157,83 @@ impl InitialWorld {
     /// A paid PM contract needs dated authority, including after a save is loaded.
     /// Held papers and regional exposure are not retrospective commissioning evidence.
     pub(super) fn site_pm_known_on(&self, org: &str, polity: &str, recipe: &str, tech: &str, day: i64) -> bool {
-        if self.technology_known_by(org, tech, day) || self.exchange_verified_on(org, tech, day) { return true; }
-        static GROUPS: OnceLock<BTreeSet<String>> = OnceLock::new();
-        let groups = GROUPS.get_or_init(|| {
-            let mut fuels: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-            for m in crate::tech_pm::catalog().methods() {
-                let row = fuels.entry(&m.recipe).or_default();
-                for fuel in ["coal", "coke", "crude_petroleum", "kerosene", "electricity_service"] {
-                    if m.inputs_milli.contains_key(fuel) && !(m.recipe == "oil_refinery" && fuel == "crude_petroleum") {
-                        row.insert(fuel);
+        let _=(polity,recipe);
+        self.technology_known_by(org,tech,day)
+    }
+
+    /// Only an existing, validated paid conversion can use pre-witness
+    /// workshop evidence. No new quote, study or construction learns from it.
+    pub(super) fn contracted_pm_known_on(&self, plant:&crate::formal_enterprise::IndustrialPlant,
+        job:&crate::tech_pm::Retrofit,tech:&str)->bool {
+        let day=job.started_minute/MINUTES_PER_DAY;
+        let org=plant.organization();
+        self.site_pm_known_on(&org,&plant.polity,&plant.recipe,tech,day) ||
+            self.technology_v2.legacy_pm_cutoff.is_some_and(|minute|job.started_minute<=minute) &&
+            self.technology_v2.legacy_paid_pm.get(&job.receipt(&plant.site())).is_some_and(|v|
+                v.target==job.target_id && v.missing.contains(tech) &&
+                self.technology_v2.workshop_verified(&org,tech,day))
+    }
+
+    /// Call only after restoring all PM states and their original payments.
+    /// Fresh saves do not have this import privilege. Restoring a saved
+    /// legacy declaration never widens its original exact-contract set.
+    pub(super) fn admit_legacy_paid_pm(&mut self, original_wire:bool)->io::Result<()> {
+        let now=self.clock.snapshot().total_minutes;
+        if original_wire {
+            if self.technology_v2.legacy_pm_cutoff.is_some() || !self.technology_v2.legacy_paid_pm.is_empty(){
+                return Err(invalid("old save contains modern PM migration evidence"));
+            }
+            let mut records=BTreeMap::new();
+            for line in self.enterprises.lines.values() {
+                let plant=&line.plant;
+                let org=plant.organization();
+                let site=plant.site();
+                for job in line.state.contracts() {
+                    let day=job.started_minute/MINUTES_PER_DAY;
+                    let method=crate::tech_pm::catalog().method(&job.target_id)?;
+                    let missing:BTreeSet<_>=method.required_technologies().filter(|id|
+                        !self.site_pm_known_on(&org,&plant.polity,&plant.recipe,id,day) &&
+                        self.technology_v2.workshop_verified(&org,id,day))
+                        .map(str::to_owned).collect();
+                    if !missing.is_empty() {
+                        records.insert(job.receipt(&site),LegacyPaidPM{target:job.target_id.clone(),missing});
                     }
                 }
             }
-            fuels.into_iter().filter(|(_, v)| v.len() > 1).map(|(r, _)| r.to_owned()).collect()
-        });
-        if !groups.contains(recipe) { return false; }
+            self.technology_v2.legacy_paid_pm=records;
+            self.technology_v2.legacy_pm_cutoff=Some(now);
+        }
+        let book=&self.technology_v2;
+        if self.technology.dated_enterprise_opening && (book.legacy_pm_cutoff.is_some() || !book.legacy_paid_pm.is_empty()) ||
+            book.legacy_pm_cutoff.is_some_and(|minute|!(0..=now).contains(&minute)) ||
+            book.legacy_pm_cutoff.is_none() && !book.legacy_paid_pm.is_empty(){
+            return Err(invalid("invalid legacy PM migration boundary"));
+        }
+        let mut count=0;
+        for line in self.enterprises.lines.values() {
+            let plant=&line.plant;
+            let org=plant.organization();
+            for job in line.state.contracts() {
+                let Some(r)=book.legacy_paid_pm.get(&job.receipt(&plant.site())) else {continue;};
+                let method=crate::tech_pm::catalog().method(&r.target)?;
+                if job.target_id!=r.target || r.missing.is_empty() ||
+                    book.legacy_pm_cutoff.is_none_or(|m|job.started_minute>m) ||
+                    r.missing.iter().any(|id|!method.required_technologies().any(|required|required==id)
+                        || !book.workshop_verified(&org,id,job.started_minute/MINUTES_PER_DAY)) {
+                    return Err(invalid("invalid legacy paid factory authorization"));
+                }
+                count+=1;
+            }
+        }
+        if count!=book.legacy_paid_pm.len(){return Err(invalid("orphan legacy paid factory authorization"));}
+        Ok(())
+    }
+
+    pub(super) fn dated_holder_learning(&self, org:&str, tech:&str, day:i64) -> bool {
+        if day<0 {return false;}
+        if self.exchange_verified_on(org,tech,day) {return true;}
+        let Some(holder)=self.organization(org) else {return false;};
+        let polity=self.sources.place_polity(&holder.place).map_or(holder.unit.as_str(), |p|p.id.as_str());
         let state = &self.technology_v2.state;
         if !state.blueprints().remembers_at(org, polity, tech) { return false; }
         if state.verified_trial_day(org, tech).is_some_and(|d| i64::from(d) <= day) {
@@ -181,10 +251,8 @@ impl InitialWorld {
     pub(super) fn arsenal_pattern_eligible(&self, org: &str, field: bool) -> bool {
         let Some(holder)=self.organization(org) else {return false};
         let country=self.sources.place_polity(&holder.place).map_or(holder.unit.as_str(), |p|p.id.as_str());
-        let list=countries(&self.sources).map(|(i,id)|(id,i)).collect::<BTreeMap<_,_>>();
-        let site=self.technology_site_at(&holder.place,country,&list).map(|(_,s)|s);
         let has=|tech: &str| self.technology_v2.state.blueprints().knowledge_eligibility(org,country,tech)
-            .is_ok_and(|v|v.may_adopt()) || site.is_some_and(|s|self.technology_v2.state.diffusion().eligible(s,tech))
+            .is_ok_and(|v|v.may_adopt())
             || self.technology_known_by(org,tech,self.clock.current_day());
         has("metric_standards") && (!field || has("abrasive_wheels") && has("machine_tools"))
     }
@@ -275,6 +343,10 @@ impl InitialWorld {
             {
                 continue;
             }
+            let Some(destination)=self.macro_economy.markets().get(&delivery.destination) else {continue};
+            let Some(payer)=freight.settlement.payer(&destination.id) else {continue};
+            if !self.ledger.has_payment(&format!("carriage:{}",freight.reservation),&payer,
+                crate::formal_ledger::TRANSPORT_ACCOUNT,freight.fare_centimes,"freight",&delivery.id) {continue;}
             let Some(segment) = self.transport.network().segment(&delivery.route_id) else { continue };
             let (channel, technique) = match segment.mode {
                 TransportMode::Rail if rail_contact_live => (ContactChannel::RailCaravan, "steam_railway"),

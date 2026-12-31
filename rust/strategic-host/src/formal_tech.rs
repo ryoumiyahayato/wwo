@@ -6,6 +6,9 @@ use crate::diagnostics::Diagnostic;
 #[path = "formal_personal_tech.rs"]
 mod personal;
 pub use personal::{MethodStatus, OrganizationTechnology, ResearchOrder};
+#[path = "formal_tech_foundation.rs"]
+mod foundation;
+pub use foundation::Foundation;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 
@@ -95,6 +98,7 @@ impl TechnologyCatalog {
                 }
             }
         }
+        foundation::foundation()?.validate(rows)?;
         Ok(catalog)
     }
 
@@ -103,10 +107,12 @@ impl TechnologyCatalog {
         else { state.completed.get(id).copied() }
     }
 
+    #[cfg(test)]
     fn prerequisites_met(&self, owner: &str, state: &OwnerResearch, row: &Technology, day: i64) -> bool {
         row.prerequisites.iter().all(|id| self.unlocked_on(owner, state, id).is_some_and(|when| when <= day))
     }
 
+    #[cfg(test)]
     fn eligible(&self, owner: &str, state: &OwnerResearch, id: &str, day: i64, year: i64) -> bool {
         self.technologies.get(id).is_some_and(|row| i64::from(row.available_from) <= year
             && self.unlocked_on(owner, state, id).is_none()
@@ -151,28 +157,50 @@ const LEGACY_BOOKED_TRANSPORT_BP: &[(&str, u64)] = &[
 #[serde(deny_unknown_fields)]
 struct Project { technology: String, start_day: i64, #[serde(default)] workshop_required: bool }
 
+#[derive(Deserialize,Serialize)]
+#[serde(deny_unknown_fields)]
+struct Appropriation { payment:String, payer:String, market:String, start_day:i64 }
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct OwnerResearch {
     /// Opening knowledge belongs to the catalog. Only subsequent unlock dates are saved.
     completed: BTreeMap<String, i64>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    appropriations:BTreeMap<String,Appropriation>,
+    #[serde(default,skip_serializing_if="BTreeSet::is_empty")]
+    legacy_unreceipted:BTreeSet<String>,
     // At most the two exchange-verifiable industrial studies per registered owner.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     workshop_starts: BTreeMap<String, i64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    autonomous_research_paused: bool,
     active: Option<Project>,
+    // Once a civic identity is legally retired, preserve the last actually
+    // paid unfinished order as history, not a transferable slot or discovery.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    retired_project:Option<Project>,
 }
 
 pub(super) type ResearchBook = BTreeMap<String, OwnerResearch>;
 
+/// Only called when reading a genuine pre-receipt document (never on a new save).
+pub(super) fn mark_original_research_history(book:&mut ResearchBook) {
+    for s in book.values_mut() {
+        s.legacy_unreceipted=s.completed.keys().cloned()
+            .chain(s.active.iter().map(|p|p.technology.clone())).collect();
+    }
+}
+
 pub(super) struct TechnologySystem {
     catalog: Arc<TechnologyCatalog>,
+    pub(super) dated_enterprise_opening: bool,
     pub(super) research: ResearchBook,
 }
 
 impl TechnologySystem {
     pub(super) fn opening(catalog: Arc<TechnologyCatalog>) -> Self {
         let research = catalog.opening.keys().map(|owner| (owner.clone(), OwnerResearch::default())).collect();
-        Self { catalog, research }
+        Self { catalog, research, dated_enterprise_opening:true }
     }
 }
 
@@ -209,6 +237,64 @@ impl InitialWorld {
 
     pub(super) fn technologies(&self) -> &BTreeMap<String, Technology> { &self.technology.catalog.technologies }
 
+    pub fn research_foundation(&self) -> &'static Foundation {
+        foundation::foundation().expect("validated on bootstrap")
+    }
+
+    pub(super) fn autonomous_research_paused(&self, owner: &str) -> bool {
+        self.research_owner(owner).and_then(|key|self.technology.research.get(key))
+            .is_some_and(|s|s.autonomous_research_paused)
+    }
+
+    /// A documented budget duration is necessary, not sufficient: follow an
+    /// executable effect for this owner. Only corresponding paid conversions
+    /// benefit from method research; no equipment or stock is credited here.
+    pub(super) fn research_effects(&self, owner:&str) -> BTreeSet<&str> {
+        let mut pending: Vec<&str>=Vec::new();
+        if self.organization_operating(owner) {
+            pending.extend(["railway_post","metric_standards","census_tabulation","vital_registers",
+                "telephone_repeaters","statistical_process_control"]);
+        }
+        if self.political_organization(owner).is_some() {
+            pending.extend(["triangulation_mapping","machine_tools","ac_distribution"]);
+        }
+        if let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref())
+            .filter(|f|!self.enterprises.construction.removed(f) && self.private_credit().active_operator(owner)==Some(owner)) {
+            if let (Some(plant),Some(line))=(self.funded_site_base(firm),self.production_method(firm)) {
+                for method in crate::tech_pm::catalog().methods().filter(|m| m.recipe==plant.recipe &&
+                    m.id!=line.current_id() && i64::from(m.available_from)<=self.clock.current_date().year &&
+                    crate::tech_pm::industrial::site_allows(plant.registered_key(), &m.id)) {
+                    pending.extend(method.required_technologies());
+                }
+            }
+        }
+        let year=self.clock.current_date().year;
+        pending.retain(|id|self.technologies().get(*id).is_some_and(|r|i64::from(r.available_from)<=year));
+        let mut useful=BTreeSet::new();
+        while let Some(id)=pending.pop() {
+            if let Some((id,row))=self.technologies().get_key_value(id) {
+                if useful.insert(id.as_str()) {
+                    pending.extend(row.prerequisites.iter().map(String::as_str));
+                }
+            }
+        }
+        useful
+    }
+
+    pub(super) fn autonomous_research_has_effect(&self, owner:&str, tech:&str)->bool {
+        self.research_effects(owner).contains(tech)
+    }
+
+    fn owner_prerequisites(&self, owner:&str, state:&OwnerResearch, row:&Technology, day:i64)->bool {
+        row.prerequisites.iter().all(|id|self.technology.catalog.unlocked_on(owner,state,id)
+            .is_some_and(|d|d<=day) || self.dated_holder_learning(owner,id,day))
+    }
+    fn can_study(&self,owner:&str,state:&OwnerResearch,id:&str,day:i64,year:i64)->bool {
+        self.technologies().get(id).is_some_and(|row|i64::from(row.available_from)<=year
+            && self.technology.catalog.unlocked_on(owner,state,id).is_none()
+            && !self.dated_holder_learning(owner,id,day) && self.owner_prerequisites(owner,state,row,day))
+    }
+
     // A state and its opening government refer to one owner. Other registered
     // organizations (including political organizations founded during play) have their own records.
     fn research_owner(&self, id: &str) -> Option<&str> {
@@ -221,20 +307,12 @@ impl InitialWorld {
         let Some(key) = self.research_owner(owner) else { return false };
         let empty = OwnerResearch::default();
         let state = self.technology.research.get(key).unwrap_or(&empty);
-        self.technology.catalog.unlocked_on(key, state, id).is_some_and(|when| when <= day)
+        self.technology.catalog.unlocked_on(key, state, id).is_some_and(|when| when <= day) || self.dated_holder_learning(key,id,day)
     }
 
-    /// Resolve the two research registers once per capacity calculation.
-    /// A technology common to both registers still contributes only once.
-    pub(super) fn shared_technology_count(&self, owner: &str, government: Option<&str>,
-        technologies: &[&str], day: i64) -> usize {
-        let empty = OwnerResearch::default();
-        let state = |id: &str| self.research_owner(id)
-            .map(|key| (key, self.technology.research.get(key).unwrap_or(&empty)));
-        let own = state(owner);
-        let public = government.filter(|&id| id != owner).and_then(state);
-        technologies.iter().filter(|id| [own, public].into_iter().flatten().any(|(key, book)|
-            self.technology.catalog.unlocked_on(key, book, id).is_some_and(|when| when <= day))).count()
+    /// Public infrastructure is not an organization's own administration training.
+    pub(super) fn shared_technology_count(&self, owner:&str, _government:Option<&str>, technologies:&[&str], day:i64)->usize {
+        technologies.iter().filter(|id|self.technology_known_by(owner,id,day)).count()
     }
 
     pub(crate) fn technology_unlocked(&self, owner: &str, id: &str) -> Option<bool> {
@@ -336,10 +414,11 @@ impl InitialWorld {
         let agenda = catalog.opening.get(owner);
         let day = self.clock.current_day();
         let year = self.clock.current_date().year;
+        let effects=self.research_effects(owner);
         catalog.technologies.iter().filter_map(move |(id, tech)| {
             let empty = OwnerResearch::default();
             let s = state.unwrap_or(&empty);
-            if s.active.is_some() || !catalog.eligible(owner, s, id, day, year) { return None; }
+            if s.active.is_some() || !effects.contains(id.as_str()) || !self.can_study(owner, s, id, day, year) { return None; }
             let priority = agenda.and_then(|a| a.agenda.iter().position(|entry| entry == id)).unwrap_or(usize::MAX);
             Some((id.as_str(), tech, priority))
         })
@@ -363,13 +442,18 @@ impl InitialWorld {
     pub(super) fn switch_research(&mut self, owner: &str, id: &str) -> io::Result<()> {
         let owner = self.player_research_owner(owner)?.to_owned();
         if self.research_progress(&owner).is_some_and(|p| p.technology == id) { return Ok(()) }
-        self.assign_research(&owner, id, true)
+        self.assign_research(&owner, id, true)?;
+        self.technology.research.entry(owner).or_default().autonomous_research_paused=false;
+        Ok(())
     }
 
     pub(super) fn cancel_research(&mut self, owner: &str) -> io::Result<()> {
         let owner = self.player_research_owner(owner)?.to_owned();
-        self.technology.research.get_mut(&owner).and_then(|state| state.active.take())
-            .ok_or_else(|| invalid("no active research project"))?;
+        let state=self.technology.research.get_mut(&owner).ok_or_else(||invalid("no active research project"))?;
+        let project=state.active.take().ok_or_else(||invalid("no active research project"))?;
+        state.appropriations.remove(&project.technology);
+        state.legacy_unreceipted.remove(&project.technology);
+        state.autonomous_research_paused=true;
         Ok(())
     }
 
@@ -392,6 +476,7 @@ impl InitialWorld {
     }
 
     fn research_funding(&self, owner: &str) -> io::Result<(String, String, i64)> {
+        if let Some(approved)=self.autonomous_civic_research_funds(owner) { return Ok(approved); }
         let (account, unit, budget) = if self.political_organization(owner).is_some() {
             let account = self.ledger.default_account(owner)
                 .ok_or_else(|| invalid("research treasury has no funded account"))?;
@@ -440,7 +525,7 @@ impl InitialWorld {
         if !self.research_slot_available(owner, replace) {
             return Err(invalid("组织执行名额已满，无法启动研究"));
         }
-        if (!replace && state.active.is_some()) || !self.technology.catalog.eligible(
+        if (!replace && (state.active.is_some() || state.autonomous_research_paused)) || !self.autonomous_research_has_effect(owner,id) || !self.can_study(
             owner, state, id, self.clock.current_day(), self.clock.current_date().year,
         ) {
             return Err(invalid("research slot occupied or technology unavailable"));
@@ -466,7 +551,10 @@ impl InitialWorld {
             fee, minute, "research", id)?;
         let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock),
             workshop_required: self.open_shop_project(&owner,id) };
-        self.technology.research.entry(owner).or_default().active = Some(project);
+        let state=self.technology.research.entry(owner).or_default();
+        if let Some(old)=state.active.take(){state.appropriations.remove(&old.technology);state.legacy_unreceipted.remove(&old.technology);}
+        state.appropriations.insert(id.into(),Appropriation{payment,payer:account,market,start_day:project.start_day});
+        state.active=Some(project);
         Ok(())
     }
 
@@ -474,16 +562,25 @@ impl InitialWorld {
         let day = boundary.current_day();
         let retired: BTreeSet<_> = self.technology.research.keys()
             .filter(|owner| self.political_successor(owner).is_some()).cloned().collect();
+        let retired_civic:BTreeSet<_>=self.technology.research.keys()
+            .filter(|owner|self.civic_retirement(owner).is_some()).cloned().collect();
         let catalog = &self.technology.catalog;
         for (owner, state) in &mut self.technology.research {
+            if retired_civic.contains(owner) {
+                if let Some(project)=state.active.take(){state.retired_project=Some(project);}
+                continue;
+            }
             if retired.contains(owner) {
-                state.active = None;
+                if let Some(old)=state.active.take(){state.appropriations.remove(&old.technology);state.legacy_unreceipted.remove(&old.technology);}
                 continue;
             }
             if let Some(project) = &state.active {
                 let duration = i64::from(catalog.technologies[&project.technology].research_days);
                 if project.workshop_required || day - project.start_day < duration {
-                    if day<=project.start_day || !self.technology_v2.workshop_verified(owner,&project.technology,day) { continue; }
+                    let verified=if state.legacy_unreceipted.contains(&project.technology){
+                        self.technology_v2.workshop_verified(owner,&project.technology,day)
+                    }else{self.technology_v2.earned_workshop_on(owner,&project.technology,day)};
+                    if day<=project.start_day || !verified { continue; }
                     state.workshop_starts.insert(project.technology.clone(),project.start_day);
                 }
                 let project = state.active.take().expect("active research");
@@ -492,46 +589,94 @@ impl InitialWorld {
         }
     }
 
-    pub(super) fn restore_research(&mut self, saved: ResearchBook) -> io::Result<()> {
+    // Keep the exact posted receipt while the study or its earned result exists.
+    // A cancelled project remains paid but no longer confers an active claim.
+    pub(super) fn retained_research_payments(&self)->impl Iterator<Item=String> + '_ {
+        self.technology.research.values().flat_map(|s|s.appropriations.values().map(|r|r.payment.clone()))
+    }
+
+    fn verify_appropriation(&self,owner:&str,id:&str,r:&Appropriation,start:i64)->bool {
+        let Some(row)=self.technologies().get(id) else {return false};
+        let Some(minute)=self.ledger.payment_minute(&r.payment) else {return false;};
+        let prefix=format!("research:{owner}:{id}:{minute}:");
+        let payer_owner=self.ledger.registered_account_owner(&r.payer);
+        minute>=0 && minute<=self.clock.snapshot().total_minutes && r.start_day==start
+            && (start==minute/MINUTES_PER_DAY+i64::from(minute%MINUTES_PER_DAY!=0) ||
+                minute%MINUTES_PER_DAY==0 && start==minute/MINUTES_PER_DAY+1)
+            && r.payment.strip_prefix(&prefix).is_some_and(|a|a.parse::<u64>().is_ok_and(|n|n.to_string()==a))
+            && (payer_owner==Some(owner) || payer_owner.is_some() && payer_owner==self.organization(owner).and_then(|o|o.firm.as_deref()))
+            && self.ledger.has_payment(&r.payment,&r.payer,&format!("account:market_receipts:{}",r.market),
+                i64::from(row.research_days),"research",id)
+    }
+
+    pub(super) fn restore_research(&mut self, mut saved: ResearchBook) -> io::Result<()> {
         let catalog = &self.technology.catalog;
         let day = self.clock.current_day();
-        for (owner, state) in &saved {
-            if self.research_owner(owner) != Some(owner.as_str()) { return Err(invalid("invalid saved research owner")); }
+        for (owner, state) in &mut saved {
+            let retirement=self.civic_retirement(owner).map(|r|r.day);
+            let historical=retirement.is_some();
+            if self.research_owner(owner) != Some(owner.as_str()) && retirement.is_none(){
+                return Err(invalid("invalid saved research owner"));
+            }
+            if historical {
+                let key=crate::formal_bootstrap::market_party::OrgId::new(owner)?;
+                let account=crate::formal_ledger::Ledger::org_fund_account_id(&key);
+                if self.ledger.registered_account_owner(&account)!=Some(owner.as_str()) ||
+                    !state.legacy_unreceipted.is_empty() || state.active.is_some() && state.retired_project.is_some() {
+                    return Err(invalid("invalid retired research fund or order"));
+                }
+            } else if state.retired_project.is_some(){return Err(invalid("live owner has retired research"));}
+
+            if state.autonomous_research_paused && state.active.is_some(){return Err(invalid("paused research contains active order"));}
             let founded = self.political_organization(owner).map_or(0, |org| org.founded_minute);
             let first_day = (founded + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
             if state.workshop_starts.len()>2 || state.workshop_starts.keys().any(|id|!state.completed.contains_key(id)){
                 return Err(invalid("invalid workshop research archive"));
             }
+            if self.technology.dated_enterprise_opening && !state.legacy_unreceipted.is_empty()
+                || state.legacy_unreceipted.iter().any(|id|state.appropriations.contains_key(id))
+                || state.appropriations.keys().chain(state.legacy_unreceipted.iter()).any(|id|!state.completed.contains_key(id) &&
+                state.active.as_ref().or(state.retired_project.as_ref()).is_none_or(|a|a.technology!=*id)){return Err(invalid("orphan research payment"));}
+            let paid=|id:&str,start:i64|match state.appropriations.get(id){
+                Some(r)=>self.verify_appropriation(owner,id,r,start) &&
+                    retirement.is_none_or(|last| self.ledger.payment_minute(&r.payment)
+                        .is_some_and(|minute| minute/MINUTES_PER_DAY<=last)),
+                None=>state.legacy_unreceipted.contains(id), // pre-receipt legacy history is unknown
+            };
             let mut intervals = Vec::new();
             for (id, &end) in &state.completed {
                 let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown completed technology"))?;
-                if !(0..=day).contains(&end) || catalog.opening.get(owner).is_some_and(|seed| seed.unlocked.contains(id)) {
+                if !(0..=retirement.unwrap_or(day)).contains(&end) || catalog.opening.get(owner).is_some_and(|seed| seed.unlocked.contains(id)) {
                     return Err(invalid("invalid saved technology unlock"));
                 }
                 let start = if let Some(&start)=state.workshop_starts.get(id) {
                     if !(0..end).contains(&start)
-                        || !self.technology_v2.workshop_verified(owner,id,end){
+                        || !(if state.legacy_unreceipted.contains(id) {self.technology_v2.workshop_verified(owner,id,end)}
+                            else {self.technology_v2.earned_workshop_on(owner,id,end)}){
                         return Err(invalid("invalid industrial research proof"));
                     }
                     start
                 } else { end - i64::from(row.research_days) };
+                if !paid(id,start){return Err(invalid("invalid completed research payment"));}
                 intervals.push((start, end, row));
             }
-            if let Some(project) = &state.active {
+            if let Some(project) = state.active.as_ref().or(state.retired_project.as_ref()) {
                 let id = &project.technology;
                 let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown research project"))?;
-                if project.start_day > next_full_day(self.clock)
+                if project.start_day > next_full_day(self.clock) || retirement.is_some_and(|last|project.start_day>last+1)
                     || project.workshop_required && !self.shop_process_matches(owner,id)
-                    || !project.workshop_required && day.saturating_sub(project.start_day) >= i64::from(row.research_days)
+                    || !project.workshop_required && if let Some(last)=retirement {last.saturating_sub(project.start_day)>i64::from(row.research_days)}
+                        else {day.saturating_sub(project.start_day)>=i64::from(row.research_days)}
                     || catalog.unlocked_on(owner, state, id).is_some() {
                     return Err(invalid("invalid saved research progress"));
                 }
+                if !paid(id,project.start_day){return Err(invalid("invalid active research payment"));}
                 intervals.push((project.start_day, project.start_day + i64::from(row.research_days), row));
             }
             intervals.sort_unstable_by_key(|&(start, _, _)| start);
             let mut free_day = first_day;
             for (start, end, row) in intervals {
-                if start < free_day || !catalog.prerequisites_met(owner, state, row, start) {
+                if start < free_day || !self.owner_prerequisites(owner, state, row, start) {
                     return Err(invalid("overlapping research or missing prior technology"));
                 }
                 let mut at_start = GameClock::default();
@@ -541,6 +686,7 @@ impl InitialWorld {
                 }
                 free_day = end;
             }
+            if historical { if let Some(project)=state.active.take(){state.retired_project=Some(project);} }
         }
         // Older slots have no research records. Keep opening knowledge and start
         // subsequent projects on the regular funded review schedule.
@@ -554,6 +700,131 @@ mod tests {
     use super::*;
     use crate::formal_bootstrap::{organization_registration::OrganizationKind, WorldBootstrap};
     use crate::formal_save::{read_native_slot, write_native_slot};
+
+    #[test]
+    fn b3_foundation_and_unpriced_research_are_separate() -> io::Result<()> {
+        let boot=WorldBootstrap::load()?;
+        let w=boot.create("german_empire")?;
+        let f=w.research_foundation();
+        assert_eq!((f.research.existing.len(),f.research.additions.len(),f.society.topics.len(),f.society.practices.len()),(109,191,16,19));
+        assert!(f.research.additions.keys().all(|id|!w.technologies().contains_key(id)));
+        assert!(f.society.topics.keys().chain(f.society.practices.keys()).all(|id|!w.technologies().contains_key(id)));
+        Ok(())
+    }
+
+    #[test]
+    fn b3_refinery_holder_not_national_knowledge_or_future_adoption() -> io::Result<()> {
+        let w=WorldBootstrap::load()?.create("german_empire")?;
+        let company="organization:buenos_aires_great_southern";
+        assert!(w.technology_known_by(company,"steam_railway",0)); // actual named holder
+        assert!(!w.technology_known_by(company,"refinery_cracking",0));
+        let merchant="organization:opening_berlin_merchant";
+        assert!(w.technology_known_by("organization:gov_german_empire","ironworks",0));
+        assert!(!w.technology_known_by(merchant,"ironworks",0));
+        assert!(!w.autonomous_research_has_effect(merchant,"refinery_cracking"));
+        assert!(!w.can_study(company,&OwnerResearch::default(),"refinery_cracking",0,1900));
+        Ok(())
+    }
+
+    #[test]
+    fn b3_refinery_dated_study_debits_research_but_never_installs_or_credits_outputs() -> io::Result<()> {
+        let mut w=WorldBootstrap::load()?.create("german_empire")?;
+        let (org,firm)=("organization:standard_oil_nj","firm:standard_oil_nj");
+        let peer="organization:branobel";
+        let industry=crate::tech_pm::catalog();
+        let crack=industry.method("oil_refinery.cracking")?;
+        let physical=|w:&InitialWorld| {
+            let line=w.production_method(firm).unwrap();
+            let market=&w.macro_economy.markets()["united_states_1900"];
+            let stock=["crude_petroleum","kerosene","industrial_chemicals","machinery"].map(|g|market.commodities[g].inventory.to_bits());
+            (line.current_id().to_owned(),line.operating_id().map(str::to_owned),line.retrofit().is_some(),stock,
+                w.enterprises.industry_batches.as_ref().and_then(|m|m.get(firm)).copied().unwrap_or_default())
+        };
+        let initial=physical(&w); assert_eq!(initial.0,"oil_refinery");assert_eq!(initial.1.as_deref(),Some("oil_refinery"));
+        assert!(w.site_pm_known_on(org,"united_states_1900","oil_refinery","petroleum_distillation",0));
+        assert!(w.site_pm_known_on(peer,"russian_empire","oil_refinery","petroleum_distillation",0));
+        // Removing an opening government row does not remove the actual units' own dated register.
+        let public=w.organization_directory.governments.for_polity("state:united_states_1900").unwrap().to_owned();
+        Arc::make_mut(&mut w.technology.catalog).opening.remove(&public);
+        assert!(w.technology_known_by(org,"petroleum_distillation",0));
+        assert_eq!(initial,physical(&w));
+        assert!(!crack.unlocked(w.clock,|_|true)); // even a claimed future blueprint cannot beat the date
+        let duration=i64::from(w.technologies()["refinery_cracking"].research_days);
+        let account=w.ledger.default_account(firm).expect("registered refinery operating account");
+        let (payer,before,available)=(account.account_id.to_owned(),account.cash,account.available);
+        let cash_difference=w.ledger.cash_difference_centimes();
+        assert!(available>=duration,"actual original Bayonne operating budget {available}, fee {duration}; no sponsor");
+        assert!(w.start_research(org,"refinery_cracking").is_err());
+        assert_eq!(w.ledger.default_account(firm).unwrap().cash,before);
+        assert_eq!(w.ledger.default_account(firm).unwrap().available,available);
+
+        // Adjust ONLY the research clock; this is not a world simulation of 13 years.
+        let y=crate::calendar::year_start_day(1913)-crate::calendar::year_start_day(1900);
+        w.clock.advance_minutes(y*MINUTES_PER_DAY)?;
+        assert_eq!(w.clock.current_date().year,1913);
+        let known=|w:&InitialWorld,id:&str|w.site_pm_known_on(org,"united_states_1900","oil_refinery",id,w.clock.current_day());
+        assert!(!crack.unlocked(w.clock,|id|known(&w,id)));
+        assert_eq!(physical(&w),initial);
+        w.start_research(org,"refinery_cracking")?;
+        assert_eq!(w.ledger.default_account(firm).unwrap().cash,before-duration);
+        assert_eq!(w.ledger.default_account(firm).unwrap().available,available-duration);
+        let r=&w.technology.research[org].appropriations["refinery_cracking"];
+        let market=&w.macro_economy.markets()["united_states_1900"].id;
+        assert_eq!(r.payer,payer);
+        assert_eq!(&r.market,market);
+        assert!(w.ledger.has_payment(&r.payment,&payer,&format!("account:market_receipts:{market}"),
+            duration,"research","refinery_cracking"));
+        println!("B3_REFINERY_ORIGINAL_FUNDS organization={org} account={payer} initial_cash={before} initial_available={available} fee={duration} receipt={}",r.payment);
+        assert!(!known(&w,"refinery_cracking"));
+        w.clock.advance_minutes((duration-1)*MINUTES_PER_DAY)?;
+        w.settle_research_day(w.clock);
+        assert!(w.research_progress(org).is_some());assert!(!known(&w,"refinery_cracking"));
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.settle_research_day(w.clock);
+        assert!(w.research_progress(org).is_none());assert!(crack.unlocked(w.clock,|id|known(&w,id)));
+        assert!(!w.technology_known_by(peer,"refinery_cracking",w.clock.current_day()));
+        assert_eq!(w.ledger.default_account(firm).unwrap().cash,before-duration);
+        assert_eq!(physical(&w),initial); // no refinery kit, paid retrofit, batches, stock, or oil granted
+        let saved=serde_json::to_value(&w.technology.research)?;
+        w.restore_research(serde_json::from_value(saved)?)?;
+        assert_eq!(physical(&w),initial);
+        assert_eq!(w.ledger.cash_difference_centimes(),cash_difference);
+        Ok(())
+    }
+
+    #[test]
+    fn b3_legacy_origin_cannot_waive_new_research_payment() -> io::Result<()> {
+        let b=WorldBootstrap::load()?;
+        let mut w=b.create("german_empire")?;
+        let org="organization:gov_kingdom_of_nepal";
+        w.technology.dated_enterprise_opening=false;
+        w.seed_enterprise_technology();
+        let fee=i64::from(w.technologies()["triangulation_mapping"].research_days);
+        let (payer,market,budget)=w.research_funding(org)?;
+        let old=w.ledger.default_account(org).expect("original treasury").cash;
+        assert!(budget>=fee,"actual treasury discretionary budget {budget}, fee {fee}; no sponsor");
+        let cash_difference=w.ledger.cash_difference_centimes();
+        w.start_research(org,"triangulation_mapping")?;
+        assert_eq!(w.ledger.default_account(org).unwrap().cash,old-fee);
+        let rec=serde_json::to_value(&w.technology.research)?;
+        let modern=rec[org]["appropriations"]["triangulation_mapping"]["payment"].as_str().unwrap();
+        assert!(w.retained_research_payments().any(|p|p==modern));
+        assert!(w.ledger.has_payment(modern,&payer,&format!("account:market_receipts:{market}"),
+            fee,"research","triangulation_mapping"));
+        println!("B3_LEGACY_ORIGINAL_TREASURY organization={org} account={payer} initial_cash={old} discretionary={budget} fee={fee} receipt={modern}");
+        w.restore_research(serde_json::from_value(rec.clone())?)?;
+        let mut missing=rec.clone();
+        missing[org].as_object_mut().unwrap().remove("appropriations");
+        assert!(w.restore_research(serde_json::from_value(missing.clone())?).is_err());
+        let mut raw:ResearchBook=serde_json::from_value(missing)?;
+        mark_original_research_history(&mut raw);
+        w.restore_research(raw)?; // original legacy statement; never fabricate a payment
+        let mut swapped=rec;
+        swapped[org]["appropriations"]["triangulation_mapping"]["market"]=serde_json::json!("elsewhere");
+        assert!(w.restore_research(serde_json::from_value(swapped)?).is_err());
+        assert_eq!(w.ledger.cash_difference_centimes(),cash_difference);
+        Ok(())
+    }
 
     #[test]
     fn all_53_sovereign_openings_are_prerequisite_closed() {

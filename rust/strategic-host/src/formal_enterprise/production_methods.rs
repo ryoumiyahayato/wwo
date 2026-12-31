@@ -223,10 +223,9 @@ impl InitialWorld {
             for job in line.state.contracts() {
                 let mut start = crate::formal_clock::GameClock::default();
                 start.advance_minutes(job.started_minute)?;
-                let org = line.plant.organization();
                 if !crate::tech_pm::industrial::installation_valid(line.plant.registered_key(), &job.target_id)
                     || !catalog().method(&job.target_id)?.unlocked(start, |id| {
-                    self.site_pm_known_on(&org, &line.plant.polity, &line.plant.recipe, id, start.current_day())
+                    self.contracted_pm_known_on(&line.plant, job, id)
                 }) {
                     return Err(invalid("method not unlocked when conversion began"));
                 }
@@ -513,7 +512,10 @@ impl InitialWorld {
         if line.state.retrofit().is_some() {
             trace.phase(|s| &mut s.active_retrofit_time);
             trace.count(|s| s.active_retrofits += 1);
-            line.state.advance(catalog(), clock, known)?;
+            let job=line.state.retrofit().expect("active conversion");
+            let authority:BTreeSet<_>=catalog().method(&job.target_id)?.required_technologies()
+                .filter(|id|self.contracted_pm_known_on(plant,job,id)).map(str::to_owned).collect();
+            line.state.advance(catalog(), clock, |id|authority.contains(id))?;
             if line.state.retrofit().is_none() {
                 trace.count(|s| s.completed_retrofits += 1);
                 let base = self

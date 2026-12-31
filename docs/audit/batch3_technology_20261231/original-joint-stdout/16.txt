@@ -1,0 +1,11 @@
+
+running 1 test
+test formal_bootstrap::opening::batch3_paris_clichy_isolated_installation_and_save ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1728 filtered out; finished in 337.92s
+

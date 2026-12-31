@@ -57,6 +57,8 @@ pub(super) use government::RationSources;
 pub(crate) mod enterprise_lifecycle;
 #[path = "formal_ai/diplomacy.rs"]
 mod diplomacy;
+#[path = "formal_ai/research_autonomy.rs"]
+mod research_autonomy;
 #[path = "formal_ai/autonomy.rs"]
 mod autonomy;
 
@@ -78,6 +80,7 @@ struct Batch {
     plants: Vec<String>,
     groups: Vec<String>,
     civic_publishers: Vec<String>,
+    mutual_aid_research: Vec<String>,
 }
 
 #[derive(Default)]
@@ -168,6 +171,10 @@ impl Calendar {
             let slot = crate::formal_population::ethos::regional_review_slot(&org.id);
             days[usize::from(slot)].civic_publishers.push(org.id.clone());
         }
+        for org in directory.rows.values().filter(|o| o.kind == OrganizationKind::MutualAid) {
+            let slot = crate::formal_population::ethos::regional_review_slot(&org.id);
+            days[usize::from(slot)].mutual_aid_research.push(org.id.clone());
+        }
         let places = firms.iter().map(|o| o.place.as_str()).collect();
         let borders = diplomacy::Borders::open(sources, admin, models)?;
         let mut terminals = BTreeMap::<AdminId, Vec<String>>::new();
@@ -249,9 +256,11 @@ impl InitialWorld {
             let owners = self.collect_domestic_tax(area, day)?;
             let mut stores=BTreeMap::new();
             let mut policy_reviews=Vec::new();
+            let mut research_reviews=Vec::new();
             for owner in &owners {
                 if self.diplomatic_actor(owner) && reviewed.insert(owner.clone()) {
                     let districts = controlled.get(owner).map(Vec::as_slice).unwrap_or_default();
+                    research_reviews.push(owner);
                     let authorized=if self.player_directs(owner) {
                         self.directed_store_budget(owner)
                     } else {
@@ -271,13 +280,9 @@ impl InitialWorld {
             for (owner,districts) in policy_reviews {
                 self.review_foreign_arms(owner)?;
                 self.review_autonomous_minerals(owner, districts)?;
-                if !self.fiscal_standing(owner).is_some_and(|s| s.under_pressure)
-                    && self.discretionary_cash(owner) > 0
-                {
-                    if let Some(project) = self.evaluate_research(owner, unit).filter(|_| self.allocation_room(owner) > 0) {
-                        self.start_research(owner, &project)?;
-                    }
-                }
+            }
+            for owner in research_reviews {
+                self.review_government_research(owner,unit)?;
             }
             for owner in owners {
                 // Settle only the levy that was actually collected. The
@@ -337,6 +342,7 @@ impl InitialWorld {
                 self.execute_enterprise(id, order)?;
             }
         }
+        self.review_institutional_research(batch,day)?;
         #[cfg(test)]
         if matches!(day, 90 | 180 | 365) && std::env::var_os("WWO_YEAR_DIR").is_some() {
             let catalog = self.organizations().filter(|o| o.is_merchant())

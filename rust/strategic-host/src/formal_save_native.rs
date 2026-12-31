@@ -18,6 +18,12 @@ pub(crate) struct WorldSnapshot(WorldSnapshotData);
 impl TryFrom<Value> for WorldSnapshot {
     type Error = io::Error;
     fn try_from(mut value: Value) -> io::Result<Self> {
+        if value.get("research_opening_basis").is_some_and(|b|!matches!(b.as_u64(),Some(0|1))) {
+            return Err(invalid("invalid research opening discriminator"));
+        }
+        if value.get("research_opening_basis").is_none() && value.get("technology").and_then(Value::as_object)
+            .is_some_and(|owners|owners.values().any(|o|["appropriations","legacy_unreceipted","autonomous_research_paused","retired_project"].iter()
+                .any(|key|o.get(*key).is_some()))) {return Err(invalid("legacy opening contains modern research history"));}
         // Check native wire evidence before serde defaults can convert a
         // deleted true flag to false or convert an explicit null into absence.
         let generation = value.get("p114_savings_version");
@@ -122,6 +128,8 @@ struct WorldSnapshotData {
     estates: estate::EstateBook,
     #[serde(default)]
     technology: tech::ResearchBook,
+    #[serde(default)]
+    research_opening_basis: Option<u8>,
     #[serde(default)]
     technology_v2: Option<technology_v2::HostTechnology>,
     #[serde(default = "finance::Finance::legacy_default")]
@@ -372,6 +380,7 @@ impl InitialWorld {
         if !self.administrative_state.is_empty() {
             snapshot["admin_state"] = serde_json::json!(self.administrative_opening.records(&self.administrative_state));
         }
+        snapshot["research_opening_basis"]=Value::from(u8::from(self.technology.dated_enterprise_opening));
         snapshot
     }
 }
@@ -620,7 +629,15 @@ impl WorldBootstrap {
             world.technology_v2 = technology_v2;
             world.validate_exchange_workshops()?;
         }
-        world.restore_research(saved.technology)?;
+        match saved.research_opening_basis {
+            Some(1)=>{},
+            None|Some(0)=>{world.technology.dated_enterprise_opening=false;world.seed_enterprise_technology();},
+            Some(_)=>return Err(invalid("unknown research opening generation")),
+        }
+        let mut book=saved.technology;
+        if saved.research_opening_basis.is_none(){tech::mark_original_research_history(&mut book);}
+        world.restore_research(book)?;
+        world.admit_legacy_paid_pm(saved.research_opening_basis.is_none())?;
         world.validate_method_technology()?;
         world.transport = if checkpointed_control {
             // Booked profile, window and paid cargo/ledger checks are independent

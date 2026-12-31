@@ -1,0 +1,16 @@
+
+running 1 test
+test formal_bootstrap::production_methods::batch3_joint_real_refinery_research_cannot_spend_unavailable_machine_stock ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+
+thread 'formal_bootstrap::production_methods::batch3_joint_real_refinery_research_cannot_spend_unavailable_machine_stock' (476) panicked at src/formal_enterprise/production_methods.rs:2294:9:
+this negative scenario needs an actual deficient shelf
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    formal_bootstrap::production_methods::batch3_joint_real_refinery_research_cannot_spend_unavailable_machine_stock
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1728 filtered out; finished in 80.89s
+

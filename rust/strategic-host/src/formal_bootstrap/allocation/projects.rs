@@ -264,6 +264,13 @@ impl InitialWorld {
         self.execution_capacity(row).0.saturating_sub(self.execution_load(row,open_lots))
     }
 
+    /// A default target is NOT a research appropriation. Only an enacted target
+    /// or an authorized direct order can enable this particular use of the fund.
+    pub(in crate::formal_bootstrap) fn civic_research_limit(&self, id: &str, surplus: i64) -> Option<i64> {
+        let p=self.org_registry.allocation.policy(id,"civic_research_budget")?;
+        (!p.stopped).then_some(p.player_target.or(p.charter_target)?.limit(surplus))
+    }
+
     pub(super) fn projects(&self, row: &Org) -> Vec<Project> {
         self.project_rows(row, false)
     }
@@ -276,6 +283,11 @@ impl InitialWorld {
         let mut add = |key: &str, name: &str, basis: &str, external| {
             v.push(Project { key: key.into(), name: name.into(), basis: basis.into(), external });
         };
+        if self.organization(id).is_some_and(|org| org.kind.accepts_members())
+            && self.organization_fund(id).is_some() && !self.civic_retired(id) {
+            add("civic_research_budget","自有经费研究授权",
+                "默认不拨款；须先核定目标。保护冻结款和办公、活动纸张后，以结余的一半乘核准比例为单项上限，不新设账户。",None);
+        }
         if self.civic_payer(row) && self.ledger.default_account(id).is_some() {
             add("housing","住房、卫生与学务","按辖区城乡人口和卫生负荷核定四周限额，学务在限额内按实开班",None);
             add("services","公共服务",&format!("按城镇、铁路、港口与驻军负荷采购{}",self.service_history(id)),None);

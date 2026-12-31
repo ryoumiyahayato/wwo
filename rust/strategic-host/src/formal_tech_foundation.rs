@@ -1,0 +1,89 @@
+//! The dated research archive is a reference catalogue, not an appropriation.
+use super::{invalid, Technology};
+use serde::Deserialize;
+use std::{collections::{BTreeMap, BTreeSet}, io};
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Domain { Production, Military, Society }
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Direction { pub domain: Domain, pub name: String }
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Annotation { pub direction: String, pub effect_note: String }
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Candidate {
+    pub name: String, pub direction: String, pub available_from: u16,
+    pub prerequisites: Vec<String>, pub effect_note: String, pub adoption_note: String,
+}
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Research {
+    schema_version: u16, base_catalog: String,
+    pub directions: BTreeMap<String, Direction>, pub existing: BTreeMap<String, Annotation>,
+    pub additions: BTreeMap<String, Candidate>,
+}
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SocialReference {
+    pub name: String, pub group: String, pub reference_year: u16,
+    pub related_research: Vec<String>, pub related_practices: Vec<String>,
+    pub example: String, pub limit: String,
+}
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Society {
+    schema_version: u16, pub topics: BTreeMap<String, SocialReference>,
+    pub practices: BTreeMap<String, SocialReference>,
+}
+pub struct Foundation { pub research: Research, pub society: Society }
+pub(super) fn foundation() -> io::Result<&'static Foundation> {
+    static ROWS: std::sync::OnceLock<Result<Foundation,String>> = std::sync::OnceLock::new();
+    ROWS.get_or_init(|| -> Result<_,String> {
+        Ok(Foundation {
+            research: serde_json::from_slice(include_bytes!("../../../data/technology_foundation/research.json")).map_err(|e|e.to_string())?,
+            society: serde_json::from_slice(include_bytes!("../../../data/technology_foundation/society.json")).map_err(|e|e.to_string())?,
+        })
+    }).as_ref().map_err(invalid)
+}
+impl Foundation {
+    pub(super) fn validate(&self, base:&BTreeMap<String, Technology>) -> io::Result<()> {
+        let r=&self.research; let s=&self.society;
+        if r.schema_version!=1 || s.schema_version!=1 || r.base_catalog!="data/world_map/historical/tech_tree_1900.json"
+            || !r.existing.keys().eq(base.keys())
+            || r.directions.values().any(|v|v.name.trim().is_empty())
+            || r.existing.values().any(|v|!r.directions.contains_key(&v.direction) || v.effect_note.trim().is_empty())
+        { return Err(invalid("incompatible research archive")); }
+        let mut graph:BTreeMap<&str,(&[String],u16)>=base.iter().map(|(id,v)|(id.as_str(),(v.prerequisites.as_slice(),v.available_from))).collect();
+        for (id,v) in &r.additions {
+            if !super::local_id(id) || !r.directions.contains_key(&v.direction) || v.name.trim().is_empty()
+                || v.effect_note.trim().is_empty() || v.adoption_note.trim().is_empty()
+                || graph.insert(id,(&v.prerequisites,v.available_from)).is_some() {return Err(invalid(format!("invalid archive row {id}")));}
+        }
+        for (id,(deps,y)) in &graph {
+            if deps.iter().collect::<BTreeSet<_>>().len()!=deps.len() ||
+                deps.iter().any(|p|graph.get(p.as_str()).is_none_or(|(_,year)|year>y)) {
+                return Err(invalid(format!("invalid archive prerequisite {id}")));
+            }
+        }
+        let mut done=BTreeSet::new();
+        while done.len()<graph.len() {
+            let before=done.len();
+            for (&id,(deps,_)) in &graph {
+                if deps.iter().all(|p|done.contains(p.as_str())) {done.insert(id);}
+            }
+            if done.len()==before {return Err(invalid("cycle in research archive"));}
+        }
+        for (id,v) in s.topics.iter().chain(&s.practices) {
+            if graph.contains_key(id.as_str()) || s.topics.contains_key(id) && s.practices.contains_key(id)
+                || v.related_research.iter().any(|p|!graph.contains_key(p.as_str())) ||
+                v.related_practices.iter().any(|p|!s.practices.contains_key(p)) ||
+                v.name.is_empty() || v.group.is_empty() || v.example.is_empty() || v.limit.is_empty() {
+                return Err(invalid(format!("invalid social reference {id}")));
+            }
+        }
+        Ok(())
+    }
+}

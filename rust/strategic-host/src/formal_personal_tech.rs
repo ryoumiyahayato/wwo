@@ -33,7 +33,10 @@ impl InitialWorld {
     // The 1900 baseline is a one-time source for an opening firm's trade.
     // No later government discovery or other firm's project is inherited.
     pub(in crate::formal_bootstrap) fn seed_enterprise_technology(&mut self) {
+        if self.technology.dated_enterprise_opening { return; }
         let catalog = Arc::make_mut(&mut self.technology.catalog);
+        // An old save references its own immutable opening era. Reconstruct only
+        // those historical entitlements; never apply them to a new campaign.
         let mut trades = BTreeMap::<&str, BTreeSet<String>>::new();
         for method in crate::tech_pm::catalog().methods() {
             let trade = trades.entry(&method.recipe).or_default();
@@ -124,9 +127,13 @@ impl InitialWorld {
             .organization(owner)
             .and_then(|o| o.firm.as_deref())
             .and_then(|firm| self.production_method(firm));
+        let own_plant=self.organization(owner).and_then(|o|o.firm.as_deref())
+            .and_then(|firm|self.funded_site_base(firm));
         let methods = catalog()
             .methods()
             .filter_map(|m| {
+                if own_plant.is_none_or(|p|p.recipe!=m.recipe ||
+                    !crate::tech_pm::industrial::installation_valid(p.registered_key(),&m.id)){return None;}
                 if !m.requires.iter().any(|id| tree[id].category == category) {
                     return None;
                 }

@@ -1,0 +1,2635 @@
+{
+  "schema_version": 1,
+  "base_catalog": "data/world_map/historical/tech_tree_1900.json",
+  "directions": {
+    "precision_machining": {
+      "domain": "production",
+      "name": "精密机加工"
+    },
+    "quality_control": {
+      "domain": "production",
+      "name": "质量控制"
+    },
+    "metallurgy": {
+      "domain": "production",
+      "name": "冶金工程"
+    },
+    "power_engineering": {
+      "domain": "production",
+      "name": "电力工程"
+    },
+    "electrical_equipment": {
+      "domain": "production",
+      "name": "电气设备"
+    },
+    "chemical_materials": {
+      "domain": "production",
+      "name": "化工材料"
+    },
+    "combustion_engines": {
+      "domain": "production",
+      "name": "内燃动力"
+    },
+    "crop_breeding": {
+      "domain": "production",
+      "name": "作物育种"
+    },
+    "agronomy": {
+      "domain": "production",
+      "name": "农艺学"
+    },
+    "agricultural_machinery": {
+      "domain": "production",
+      "name": "农业机械"
+    },
+    "food_processing": {
+      "domain": "production",
+      "name": "食品加工"
+    },
+    "refrigeration": {
+      "domain": "production",
+      "name": "冷藏技术"
+    },
+    "railway_engineering": {
+      "domain": "production",
+      "name": "铁路工程"
+    },
+    "municipal_engineering": {
+      "domain": "production",
+      "name": "市政工程"
+    },
+    "shipbuilding": {
+      "domain": "production",
+      "name": "船舶工程"
+    },
+    "aviation_manufacturing": {
+      "domain": "production",
+      "name": "航空制造"
+    },
+    "infantry_equipment": {
+      "domain": "military",
+      "name": "步兵装备"
+    },
+    "artillery": {
+      "domain": "military",
+      "name": "炮兵"
+    },
+    "armour": {
+      "domain": "military",
+      "name": "装甲车辆"
+    },
+    "anti_armour": {
+      "domain": "military",
+      "name": "反装甲"
+    },
+    "engineering_corps": {
+      "domain": "military",
+      "name": "工兵"
+    },
+    "tactical_communications": {
+      "domain": "military",
+      "name": "战地通信"
+    },
+    "reconnaissance_mapping": {
+      "domain": "military",
+      "name": "侦察测绘"
+    },
+    "military_logistics": {
+      "domain": "military",
+      "name": "军事后勤"
+    },
+    "field_medicine": {
+      "domain": "military",
+      "name": "战地医疗"
+    },
+    "army_tactics": {
+      "domain": "military",
+      "name": "陆军战术"
+    },
+    "surface_fleet": {
+      "domain": "military",
+      "name": "水面舰艇"
+    },
+    "submarine_warfare": {
+      "domain": "military",
+      "name": "潜艇战"
+    },
+    "naval_aviation": {
+      "domain": "military",
+      "name": "海军航空"
+    },
+    "air_defence": {
+      "domain": "military",
+      "name": "防空预警"
+    },
+    "military_aviation": {
+      "domain": "military",
+      "name": "军用航空"
+    },
+    "air_tactics": {
+      "domain": "military",
+      "name": "空战战术"
+    },
+    "telecommunications": {
+      "domain": "society",
+      "name": "电信"
+    },
+    "postal_services": {
+      "domain": "society",
+      "name": "邮政"
+    },
+    "transport_management": {
+      "domain": "society",
+      "name": "交通管理"
+    },
+    "population_statistics": {
+      "domain": "society",
+      "name": "人口统计"
+    },
+    "public_health": {
+      "domain": "society",
+      "name": "公共卫生"
+    },
+    "public_administration": {
+      "domain": "society",
+      "name": "公共行政"
+    },
+    "labour_relations": {
+      "domain": "society",
+      "name": "劳资关系"
+    },
+    "social_security": {
+      "domain": "society",
+      "name": "社会保障"
+    },
+    "education": {
+      "domain": "society",
+      "name": "教育"
+    },
+    "governance": {
+      "domain": "society",
+      "name": "组织制度"
+    },
+    "elections": {
+      "domain": "society",
+      "name": "选举制度"
+    },
+    "economic_thought": {
+      "domain": "society",
+      "name": "经济思想"
+    },
+    "press": {
+      "domain": "society",
+      "name": "新闻出版"
+    },
+    "broadcasting": {
+      "domain": "society",
+      "name": "广播电视"
+    },
+    "film": {
+      "domain": "society",
+      "name": "电影"
+    },
+    "music": {
+      "domain": "society",
+      "name": "音乐"
+    },
+    "cultural_policy": {
+      "domain": "society",
+      "name": "文化政策"
+    }
+  },
+  "existing": {
+    "ironworks": {
+      "direction": "metallurgy",
+      "effect_note": "钢铁厂可用铁矿石、焦炭和石灰石炼生铁。不要把人工采矿、手工集材这些原本能做的事也锁在高炉之后。"
+    },
+    "turbine_generation": {
+      "direction": "power_engineering",
+      "effect_note": "电厂可把往复式蒸汽机组换为汽轮机组。按原配方，每批煤耗从 5,000 降到 4,200，旧机组仍按旧配方耗煤。"
+    },
+    "metric_standards": {
+      "direction": "precision_machining",
+      "effect_note": "机械厂统一尺寸后能装配互换件。跨厂订货时，同规格部件可替换，减少逐件修配。"
+    },
+    "abrasive_wheels": {
+      "direction": "precision_machining",
+      "effect_note": "有动力和磨料的工厂能精磨零件。再具备机床和量规后，兵工厂可承接速射野炮订造。"
+    },
+    "synthetic_graphite": {
+      "direction": "metallurgy",
+      "effect_note": "钢厂可用人造石墨作为电弧炉工艺条件。接入交流电并有相应炉体才能换线。"
+    },
+    "electrolytic_aluminium": {
+      "direction": "metallurgy",
+      "effect_note": "冶炼厂可用矿料与电力制铝。若无法区分铝材与钢材库存，先保留研究题目，暂不结算轻量化收益。"
+    },
+    "gauge_blocks": {
+      "direction": "precision_machining",
+      "effect_note": "量具能按同一基准反复校准，具备装配线后可以用不同批次的零件连续装配。"
+    },
+    "process_air_control": {
+      "direction": "electrical_equipment",
+      "effect_note": "有电和调湿设备的造纸、棉纺厂可分别采用连续抄纸、调湿棉纺，改用对应的能源和用工配方。"
+    },
+    "thermionic_diode": {
+      "direction": "electrical_equipment",
+      "effect_note": "器件厂能制造整流器件，后续可研究弱信号放大。若没有单独器件库存，以解锁下一项试验为成果。"
+    },
+    "froth_flotation": {
+      "direction": "metallurgy",
+      "effect_note": "铜矿能采用破碎与浮选工艺，按新配方核算处理矿料的工时、电力和尾料。矿藏储量照旧。"
+    },
+    "foundry_reference_samples": {
+      "direction": "metallurgy",
+      "effect_note": "钢厂能用标准样品校验铸铁成分，具备炼铁基础后可采用蓄热式平炉，按新配方核算炉料。"
+    },
+    "phenolic_moulding": {
+      "direction": "chemical_materials",
+      "effect_note": "零件厂可用同一模具批量制造绝缘件。只有重复生产同规格部件时才节省逐件加工工时。"
+    },
+    "self_aligning_bearings": {
+      "direction": "precision_machining",
+      "effect_note": "具备电驱设备的毛纺厂能采用精梳工艺。原配方每批用工由 850 人降至 580 人，动力转为电力。"
+    },
+    "electrostatic_collection": {
+      "direction": "electrical_equipment",
+      "effect_note": "水泥窑能收集窑灰并回窑。原配方每批仍产 8,000 水泥，石灰石从 10,000 降到 9,600，另计用电。"
+    },
+    "moving_assembly": {
+      "direction": "quality_control",
+      "effect_note": "机械厂能用移动装配线。配合量块校准，每批 1,000 单位机械从蒸汽机床线的 1,200 人改为 670 人。"
+    },
+    "stainless_steel": {
+      "direction": "metallurgy",
+      "effect_note": "钢厂可生产耐蚀钢材。只有换用该材料的设备在腐蚀环境下减少更换，未换材设备照旧。"
+    },
+    "refinery_cracking": {
+      "direction": "chemical_materials",
+      "effect_note": "炼油厂可以对重馏分继续裂化。同量原油的成品构成改变，同时承担新工序的耗煤和设备成本。"
+    },
+    "telephone_repeaters": {
+      "direction": "telecommunications",
+      "effect_note": "电话局可把中继接入长线。原本必须转述的跨区询价可直接通话，断线时恢复原有传递方式。"
+    },
+    "crystal_analysis": {
+      "direction": "quality_control",
+      "effect_note": "钢铁厂能检验钢样并在出厂前剔除废品。交付量按合格批次记录，避免把已剔除部分当成库存。"
+    },
+    "centrifugal_chillers": {
+      "direction": "refrigeration",
+      "effect_note": "产地可在装运前机械冷却。原配方每批牛奶损耗由 720 降至 120，要另付用电和设备成本。"
+    },
+    "statistical_process_control": {
+      "direction": "quality_control",
+      "effect_note": "机械厂可在工序中抽检、返工回收。每批仍产 1,000，钢耗从 3,300 降至 3,250，用电从 1,300 降至 1,150。"
+    },
+    "electrical_recording": {
+      "direction": "music",
+      "effect_note": "出版组织可以把一次演讲制成可异地播放的录音。只对确实接触到的新听众计算传播，重复播放不重复记功。"
+    },
+    "field_trials": {
+      "direction": "crop_breeding",
+      "effect_note": "农场能比较同地块不同处理的结果，试验资料可由育种和施肥项目复用。普通耕种不要求先建试验站。"
+    },
+    "census_tabulation": {
+      "direction": "population_statistics",
+      "effect_note": "统计部门可以按地区和人群分类制表。缩短调查结束到报表可用之间的等待，为统一预算提供资料。"
+    },
+    "mendelian_breeding": {
+      "direction": "crop_breeding",
+      "effect_note": "育种机构能够有目的地组合性状，分别开展早熟春麦和双交玉米研究。实际播种还要取得对应种源。"
+    },
+    "qanat_irrigation": {
+      "direction": "agronomy",
+      "effect_note": "有适宜水源的农业组织可以建设自流灌溉。只有渠道覆盖且得到维护的地块可减少缺水停耕。"
+    },
+    "soil_survey": {
+      "direction": "agronomy",
+      "effect_note": "农业组织能区分不同地块的施肥条件。调查成果供测土施肥和田间对照复用，未调查地块不能套用。"
+    },
+    "crop_reporting": {
+      "direction": "press",
+      "effect_note": "地方组织按期向报社报送农情。让收报地区在收获前就能看到当地播种与缺收趋势，报告保留日期。"
+    },
+    "vital_registers": {
+      "direction": "population_statistics",
+      "effect_note": "地方机关能按登记时间汇总死亡变动，缩短统计滞后。未收到记录的地区保留旧数，不能当作零死亡。"
+    },
+    "seed_testing": {
+      "direction": "crop_breeding",
+      "effect_note": "农场能在播种前剔除劣种。检验合格的种子可用于春麦与玉米选育，检验本身也能独立使用。"
+    },
+    "cream_separator": {
+      "direction": "food_processing",
+      "effect_note": "乳品厂可分离乳脂并搅制黄油，从同一批原奶中分出新的可售产品。分出去的部分不能再次作为原奶卖出。"
+    },
+    "butterfat_testing": {
+      "direction": "food_processing",
+      "effect_note": "收奶站可按实际乳脂含量验级，决定哪批原奶进入分乳加工。未检验不能按高等级计价。"
+    },
+    "early_wheat": {
+      "direction": "crop_breeding",
+      "effect_note": "短生长期地区能改种早熟春麦，减少因收获期不足而损失的批次。收益只给使用相应种源的地块。"
+    },
+    "meat_inspection": {
+      "direction": "food_processing",
+      "effect_note": "屠宰单位可以在发货前剔除问题批次。受检肉按可交付数量入库，普通屠宰保留原有入口。"
+    },
+    "municipal_disinfection": {
+      "direction": "public_health",
+      "effect_note": "供水机构能对覆盖水源消毒。只降低经该供水环节产生的风险，不覆盖没有接入设施的居民。"
+    },
+    "synthetic_nitrogen": {
+      "direction": "chemical_materials",
+      "effect_note": "化工厂可走高压合成路线制氮肥。农场能从外地购入合格肥料。通用化学品的库存还不足以证明到货的是氮肥。"
+    },
+    "farm_extension": {
+      "direction": "agronomy",
+      "effect_note": "试验站可以把当地测土结果传到接触过的农场，让它们学会分区施肥。不会让全国农场同时掌握。"
+    },
+    "birth_statistics": {
+      "direction": "population_statistics",
+      "effect_note": "上级能把各地出生记录汇成同期报表，区分人口没有增长和地方资料缺报。未到的报表继续标为缺报。"
+    },
+    "grain_grading": {
+      "direction": "food_processing",
+      "effect_note": "粮商能够按统一等级验收并剔除不合格谷物。同一批商品麦按各等级可交付数量分别记录。"
+    },
+    "farm_tractors": {
+      "direction": "agricultural_machinery",
+      "effect_note": "机械厂具备批量供应拖拉机的能力。农场取得机器和燃料后才能由畜力转为机械耕作，工时按采用的配方变化。"
+    },
+    "double_cross_maize": {
+      "direction": "crop_breeding",
+      "effect_note": "种植单位能用经过检验的亲本制种并改用双交玉米播种方案，改变留种、用肥和用工安排。"
+    },
+    "row_crop_tractors": {
+      "direction": "agricultural_machinery",
+      "effect_note": "具备内燃动力与相应农机的农场可以机械播种和中耕玉米，减轻播种季用工压力，增加燃料与维护需求。"
+    },
+    "milk_hygiene": {
+      "direction": "public_health",
+      "effect_note": "监管机构可按乳品检验结果限制问题批次进入零售。已在收奶端扣除的同一批产品不再重复扣除。"
+    },
+    "experimental_plot_statistics": {
+      "direction": "agronomy",
+      "effect_note": "麦田可依据试验结果改用分区施肥。原配方每批小麦仍为 21,000，化学品从 550 降至 400，用工从 270 人降至 260 人。"
+    },
+    "steam_railway": {
+      "direction": "railway_engineering",
+      "effect_note": "铁路企业具备安排蒸汽列车运营的能力。要有线路、机车、燃料和班次才能承运。完成运输后才有到货示范。"
+    },
+    "electric_tramway": {
+      "direction": "municipal_engineering",
+      "effect_note": "城市运营企业可建设并开行有轨电车，使线路覆盖的居民能在给定时间内到更远的工作地点。"
+    },
+    "electric_metro": {
+      "direction": "municipal_engineering",
+      "effect_note": "客流集中的城市可在地面拥挤时另建地下线路。可达岗位按实际通车区段与车次变化。"
+    },
+    "rail_air_brakes": {
+      "direction": "railway_engineering",
+      "effect_note": "完成制动改装的列车可以减少受制动距离限制的停车时间。信号占用和前车等待仍分开核算。"
+    },
+    "rail_standard_time": {
+      "direction": "transport_management",
+      "effect_note": "沿线各站可用统一时刻编排转车，减少因车站时间不一致造成的误接。不会使列车本身提速。"
+    },
+    "railway_post": {
+      "direction": "postal_services",
+      "effect_note": "开行邮车的企业可以在途中分拣，缩短抵站后的等候。受影响的是该班携带的邮件与报稿。"
+    },
+    "refrigerated_shipping": {
+      "direction": "refrigeration",
+      "effect_note": "船公司可接受冷藏货单，减少易腐品在实际冷藏航段的货损。产地等待和常温转运不享受这项保存效果。"
+    },
+    "coastal_lights": {
+      "direction": "shipbuilding",
+      "effect_note": "港口能为近岸航路提供夜间引导。只改变灯塔可见水域内的夜航条件，远洋航速不变。"
+    },
+    "powered_flight": {
+      "direction": "aviation_manufacturing",
+      "effect_note": "制造组织可以试制和使用可控动力飞机，为水上客运、航空邮运和军用飞机分别提供技术基础。"
+    },
+    "maritime_radio": {
+      "direction": "telecommunications",
+      "effect_note": "港口可以在船舶靠港前收到船位和延误报告，提前调整泊位及装卸安排。发信与接收两端都要有设备。"
+    },
+    "ac_mainline": {
+      "direction": "railway_engineering",
+      "effect_note": "供电和线路改造完成后，铁路企业可在该段改用电力牵引。煤、电支出按实际牵引区段变化。"
+    },
+    "road_inventory": {
+      "direction": "transport_management",
+      "effect_note": "道路管理机构可以发布实测路程和路面状况，让运输企业在接单前识别不通或赶不及的路径。"
+    },
+    "marine_gyrocompass": {
+      "direction": "shipbuilding",
+      "effect_note": "装有陀螺罗盘的船能减少低能见度下的偏航绕行，节省实际多走航程的燃料。也可支撑后续测深。"
+    },
+    "ocean_diesel": {
+      "direction": "shipbuilding",
+      "effect_note": "船厂能提供远洋柴油货轮，船公司可按燃料供应、续航和维护成本选择换船。现有蒸汽船照旧运行。"
+    },
+    "electric_canal_locks": {
+      "direction": "shipbuilding",
+      "effect_note": "具备电力和设备的运河运营方可以改造船闸，减少每船占用时间。只影响经过这座船闸的队列。"
+    },
+    "flying_boat_service": {
+      "direction": "aviation_manufacturing",
+      "effect_note": "运营方可利用有条件的水面开辟客运航线，让没有陆上机场的两地也有直达选择。"
+    },
+    "scheduled_airmail": {
+      "direction": "postal_services",
+      "effect_note": "邮政组织可以安排定期航空邮班，远方急件可能赶上下一次决策或截稿。普通货运没有同等收益。"
+    },
+    "civil_air_navigation": {
+      "direction": "transport_management",
+      "effect_note": "采用相同标准的航空组织可直接互认航线资料，减少异地逐项核对。只适用于共同采用的双方。"
+    },
+    "aerodrome_control": {
+      "direction": "transport_management",
+      "effect_note": "机场可以把同一时段的起降请求排到不同窗口，减少冲突取消。没有跑道容量时仍须排队。"
+    },
+    "interregional_highways": {
+      "direction": "municipal_engineering",
+      "effect_note": "道路建设方可衔接原本各自止于区界的干线。工程真正接通以后，使用该道路的货批才减少绕行或换装。"
+    },
+    "lighted_airways": {
+      "direction": "postal_services",
+      "effect_note": "具备灯标与夜航条件的邮路可开夜班，让错过白天邮班的部分报稿仍能赶上次日截稿。"
+    },
+    "uniform_road_signs": {
+      "direction": "transport_management",
+      "effect_note": "跨区采用相同路号后，运输组织可直接使用邻区给出的改道路线，减少封路后重复问路和核对。"
+    },
+    "field_telegraph": {
+      "direction": "tactical_communications",
+      "effect_note": "接入军用电报的指挥部能更早收到正式命令和战报。命令到达前，前线继续执行手头的任务。"
+    },
+    "field_hospital": {
+      "direction": "field_medicine",
+      "effect_note": "部队能设立野战收治点。实际获得床位和治疗的伤员开始恢复，超过收治能力的人员仍需等候。"
+    },
+    "observation_balloon": {
+      "direction": "reconnaissance_mapping",
+      "effect_note": "有观测气球和地面联络的部队可更快校射。作用只覆盖实际观察到的目标，不能在已有火力结果上重复追加。"
+    },
+    "triangulation_mapping": {
+      "direction": "reconnaissance_mapping",
+      "effect_note": "测绘单位能提供可复用的地形资料，在已有测图范围内降低陌生地形造成的行动误差。"
+    },
+    "hospital_ships": {
+      "direction": "field_medicine",
+      "effect_note": "舰队可将岸基医院够不到的伤员送上医院船收治。实际接收人数受船上容量约束。"
+    },
+    "field_telephone": {
+      "direction": "tactical_communications",
+      "effect_note": "接通前线电话后，部队能更快确认支援请求是否获准，缩短往返确认的时间。"
+    },
+    "military_nursing": {
+      "direction": "field_medicine",
+      "effect_note": "常设护理队能减少已收治伤员因照护不足产生的额外损失。若只有一次归队结算，就在该次结算内计算。"
+    },
+    "naval_wireless": {
+      "direction": "tactical_communications",
+      "effect_note": "舰队可以在海上接到新命令，不必等下一次靠港。须有能覆盖该海域的舰载和岸上设备。"
+    },
+    "military_aviation": {
+      "direction": "military_aviation",
+      "effect_note": "开放军用飞机编制和飞行训练。组织要取得可用飞机并完成训练，才能形成可出勤的航空单位。"
+    },
+    "motor_ambulance": {
+      "direction": "field_medicine",
+      "effect_note": "救护队可用汽车接运道路可达的伤员，缩短从受伤到送达收治点的时间。未接到的人不计算这项改善。"
+    },
+    "mobile_radiology": {
+      "direction": "field_medicine",
+      "effect_note": "前线能把部分诊断移到伤员附近，减少为诊断而单独后送的需要，释放相应的转运位置。"
+    },
+    "ambulance_trains": {
+      "direction": "field_medicine",
+      "effect_note": "可用铁路把伤员转入后方医院，释放前线床位。已登车伤员实际占用车次和后方收治位置。"
+    },
+    "steel_helmet": {
+      "direction": "infantry_equipment",
+      "effect_note": "部队可配发钢盔。只按已领用比例降低对应人员所受的特定伤害，车辆装甲和武器攻击不变。"
+    },
+    "aerial_survey_photography": {
+      "direction": "reconnaissance_mapping",
+      "effect_note": "航空部队可更新地面旧图中的工事与道路变化。收到照片的单位才能按新资料行动。"
+    },
+    "fracture_splints": {
+      "direction": "field_medicine",
+      "effect_note": "伤员转运前能固定骨折，减少途中伤情恶化。只影响已接受处理并发生转运的伤员。"
+    },
+    "service_weather": {
+      "direction": "reconnaissance_mapping",
+      "effect_note": "部队能根据及时送达的预报调整行动时间，避开部分不利时段。天气本身及实际地面惩罚照旧。"
+    },
+    "military_switchboards": {
+      "direction": "tactical_communications",
+      "effect_note": "指挥部能够同时接续多支部队，缩短集中请求时的占线等待。单线没有排队时不重复加速。"
+    },
+    "military_rehabilitation": {
+      "direction": "field_medicine",
+      "effect_note": "军医院可让符合条件的恢复期伤员转入康复，改变能否重新服役的结果。每人最多归队一次。"
+    },
+    "aircrew_parachutes": {
+      "direction": "military_aviation",
+      "effect_note": "实际配发救生伞的机组遇到事故时有更高的生还机会。飞机损失仍按实际结果处理。"
+    },
+    "aviation_medicine": {
+      "direction": "field_medicine",
+      "effect_note": "训练单位可在出勤前发现不适飞人员。短期可用机组可能减少，同时降低相应的飞行事故风险。"
+    },
+    "air_medical_transport": {
+      "direction": "field_medicine",
+      "effect_note": "缺乏地面通道的地区可选择航空后送。须有可用飞机和能接收伤员的目的地，不凭空增加床位。"
+    },
+    "naval_echo_survey": {
+      "direction": "reconnaissance_mapping",
+      "effect_note": "海军可取得实测水深，并据此选择适合本舰吃水的水道。未测水域仍沿用原有信息。"
+    },
+    "machine_tools": {
+      "direction": "precision_machining",
+      "effect_note": "工厂能用蒸汽机床加工。与高炉配合的热风冶炼每批生铁仍为 8,000，焦炭从 6,000 降至 5,200。"
+    },
+    "electric_generators": {
+      "direction": "power_engineering",
+      "effect_note": "电厂能建设往复式蒸汽发电机组。实际发出的电才能进入用电工艺，设备未开机时没有供电。"
+    },
+    "ac_distribution": {
+      "direction": "power_engineering",
+      "effect_note": "电力可送达接入的矿井和车间，开放电力提升、电弧炉和电驱纺织等用电方案。各工艺另需对应设备。"
+    },
+    "chemical_processing": {
+      "direction": "chemical_materials",
+      "effect_note": "化工厂能选择制碱和制皂等路线，也可支持焦炉副产回收。按实际采用的工艺消耗原料。"
+    },
+    "petroleum_distillation": {
+      "direction": "chemical_materials",
+      "effect_note": "炼油厂可以把原油分成可用成品。船厂在拥有配套技术、锅炉和燃油后才能改装现有轮船。"
+    },
+    "internal_combustion": {
+      "direction": "combustion_engines",
+      "effect_note": "制造企业能采用内燃动力，支持机械中耕、动力飞行和汽车救护等后续研究。使用方仍要取得相应整机。"
+    },
+    "compression_ignition": {
+      "direction": "combustion_engines",
+      "effect_note": "电厂能改用压燃机组发电，给煤紧缺但能取得燃料的地区另一种选择。后续还可研究柴油货轮。"
+    },
+    "thermionic_triode": {
+      "direction": "electrical_equipment",
+      "effect_note": "电子设备能放大微弱信号，使长途电话中继和水道测深可以分别开展。尚未安装的线路不会变快。"
+    },
+    "high_pressure_catalysis": {
+      "direction": "chemical_materials",
+      "effect_note": "具备机床和基础化工能力的组织能制造高压催化设备，为合成氨提供条件。这一步还没有制出氮肥。"
+    },
+    "mechanical_reaping": {
+      "direction": "agricultural_machinery",
+      "effect_note": "农场能用畜力收割和脱粒，缓解收获季的人手短缺。没有燃油时仍能采用，畜力不足仍会受限。"
+    },
+    "superphosphate": {
+      "direction": "agronomy",
+      "effect_note": "化工厂能联产磷肥，农场实际取得后可以采用磷肥路线。制造与使用分开核算。"
+    },
+    "cadastral_survey": {
+      "direction": "public_administration",
+      "effect_note": "地籍部门能把地块边界与登记资料对应起来，减少核对争议地块的耗时。测绘本身不改变土地归属。"
+    },
+    "professional_civil_service": {
+      "direction": "public_administration",
+      "effect_note": "组织能采用统一文书，减少每件已通过事务占用的行政工时。原来的提案、表决与拨款权限保留。"
+    },
+    "budget_audit": {
+      "direction": "public_administration",
+      "effect_note": "财政部门可以逐项对照批准额和实际付款，提前发现未付或重复列支。发现差额不会自动产生收入。"
+    },
+    "tax_assessment": {
+      "direction": "public_administration",
+      "effect_note": "征收机关能滚动维护税册与欠缴记录，缩短查清哪些对象尚未缴纳所需的时间。实收仍以到账为准。"
+    },
+    "executive_budget": {
+      "direction": "public_administration",
+      "effect_note": "直属部门可在拨款前合并收支计划，发现对同一笔资金的重复安排。缺口交组织按章程重新分配。"
+    },
+    "civil_telegraph": {
+      "direction": "telecommunications",
+      "effect_note": "报社、政府及企业可以更早取得通报、行情和公文。消息赶上哪一期看送达与截稿，报纸加刊还要有稿源、纸张和发行能力。"
+    },
+    "rail_block_signalling": {
+      "direction": "railway_engineering",
+      "effect_note": "有电报与相应信号设备的区段可以按闭塞间隔安全排车，减少冲突等待。没有新增列车时不会凭空增加班次。"
+    },
+    "rail_dispatch": {
+      "direction": "transport_management",
+      "effect_note": "时刻统一且电报可达的调度区可在封线或晚点后重新安排会车、接续。只影响仍来得及改排的班次。"
+    },
+    "civil_telephone": {
+      "direction": "telecommunications",
+      "effect_note": "接入交换网的两端可直接问询并确认回复，减少等候书面答复的时间。尚未接线的单位不能使用。"
+    },
+    "automatic_exchange": {
+      "direction": "telecommunications",
+      "effect_note": "采用自动交换的地区可绕过人工转接，减少高峰时段排队。线路物理容量与长途覆盖范围仍单独计算。"
+    }
+  },
+  "additions": {
+    "service_rifles": {
+      "name": "制式步枪",
+      "direction": "infantry_equipment",
+      "available_from": 1900,
+      "prerequisites": [
+        "machine_tools"
+      ],
+      "effect_note": "基层部队可统一换装，减少混用枪械的补给负担。",
+      "adoption_note": "只有已领到新装备的部分改变基础火力。"
+    },
+    "heavy_machine_guns": {
+      "name": "重机枪",
+      "direction": "infantry_equipment",
+      "available_from": 1900,
+      "prerequisites": [
+        "service_rifles"
+      ],
+      "effect_note": "驻守步兵的持续防御火力提高。",
+      "adoption_note": "机枪组和补给随队，转移时优势减弱。"
+    },
+    "light_machine_guns": {
+      "name": "轻机枪",
+      "direction": "infantry_equipment",
+      "available_from": 1915,
+      "prerequisites": [
+        "service_rifles"
+      ],
+      "effect_note": "步兵前进时仍可得到班组支援。",
+      "adoption_note": "自动武器扩大弹药需求，断供后退回普通步兵水平。"
+    },
+    "submachine_guns": {
+      "name": "冲锋枪",
+      "direction": "infantry_equipment",
+      "available_from": 1918,
+      "prerequisites": [
+        "service_rifles"
+      ],
+      "effect_note": "城镇近战获得新的换装选择。",
+      "adoption_note": "平原远距离交战保留步枪优势。"
+    },
+    "semi_automatic_rifles": {
+      "name": "半自动步枪",
+      "direction": "infantry_equipment",
+      "available_from": 1936,
+      "prerequisites": [
+        "service_rifles",
+        "carbide_cutting_tools"
+      ],
+      "effect_note": "换装营能在短时交战中维持更高火力。",
+      "adoption_note": "采购与弹药开支同时提高。"
+    },
+    "assault_rifles": {
+      "name": "突击步枪",
+      "direction": "infantry_equipment",
+      "available_from": 1944,
+      "prerequisites": [
+        "light_machine_guns",
+        "semi_automatic_rifles"
+      ],
+      "effect_note": "为突击单位提供中近距离换装方案。",
+      "adoption_note": "另备弹药，混装期增加保障压力。"
+    },
+    "quick_firing_field_guns": {
+      "name": "速射野炮",
+      "direction": "artillery",
+      "available_from": 1900,
+      "prerequisites": [
+        "machine_tools",
+        "metric_standards",
+        "abrasive_wheels"
+      ],
+      "effect_note": "训练合格的炮兵能为进攻单位提供更多火力支援。",
+      "adoption_note": "核对原有军械订造，防止重复解锁同一门炮。"
+    },
+    "heavy_howitzers": {
+      "name": "重型榴弹炮",
+      "direction": "artillery",
+      "available_from": 1905,
+      "prerequisites": [
+        "quick_firing_field_guns"
+      ],
+      "effect_note": "面对坚固阵地时可调重炮支援。",
+      "adoption_note": "转场和到位慢，未抵达前不能参战。"
+    },
+    "mortars": {
+      "name": "迫击炮",
+      "direction": "artillery",
+      "available_from": 1915,
+      "prerequisites": [
+        "quick_firing_field_guns"
+      ],
+      "effect_note": "步兵在堑壕和遮蔽地形可调用近距火力。",
+      "adoption_note": "须编入并配发，不能替代远程炮兵。"
+    },
+    "artillery_spotting": {
+      "name": "炮兵观测校射",
+      "direction": "artillery",
+      "available_from": 1917,
+      "prerequisites": [
+        "quick_firing_field_guns",
+        "triangulation_mapping",
+        "field_telephone"
+      ],
+      "effect_note": "接到前线观测资料的炮兵能更有效支援指定战区。",
+      "adoption_note": "观测中断后逐步丧失修正效果。"
+    },
+    "motorized_artillery": {
+      "name": "牵引炮兵",
+      "direction": "artillery",
+      "available_from": 1935,
+      "prerequisites": [
+        "quick_firing_field_guns",
+        "motor_trucks"
+      ],
+      "effect_note": "炮兵能随摩托化纵队转移。",
+      "adoption_note": "车辆调入军队会挤占运输队。"
+    },
+    "self_propelled_artillery": {
+      "name": "自行火炮",
+      "direction": "artillery",
+      "available_from": 1941,
+      "prerequisites": [
+        "motorized_artillery",
+        "medium_tanks"
+      ],
+      "effect_note": "履带炮兵可跟随装甲部队支援。",
+      "adoption_note": "与坦克争用底盘和维修车间。"
+    },
+    "rocket_artillery": {
+      "name": "火箭炮兵",
+      "direction": "artillery",
+      "available_from": 1942,
+      "prerequisites": [
+        "motorized_artillery"
+      ],
+      "effect_note": "允许集中短时支援，降低长时间准备的需求。",
+      "adoption_note": "消耗配送额度，连续作战有补充间隔。"
+    },
+    "armoured_cars": {
+      "name": "装甲汽车",
+      "direction": "armour",
+      "available_from": 1904,
+      "prerequisites": [
+        "internal_combustion",
+        "alloy_steel"
+      ],
+      "effect_note": "道路侦察分队可选防护车辆。",
+      "adoption_note": "离开可靠路面时优势减弱。"
+    },
+    "tracked_chassis": {
+      "name": "履带底盘",
+      "direction": "armour",
+      "available_from": 1910,
+      "prerequisites": [
+        "internal_combustion",
+        "machine_tools"
+      ],
+      "effect_note": "农机厂可以承接军用履带底盘订单。",
+      "adoption_note": "只取得底盘能力，尚无装甲战力。"
+    },
+    "early_tanks": {
+      "name": "早期坦克",
+      "direction": "armour",
+      "available_from": 1916,
+      "prerequisites": [
+        "tracked_chassis",
+        "alloy_steel",
+        "machine_tools"
+      ],
+      "effect_note": "军队可下达坦克订单，成军后在堑壕正面提供突破支援。",
+      "adoption_note": "须有实车、乘员和到达战区的燃料，故障车不计入。"
+    },
+    "light_tanks": {
+      "name": "轻型坦克",
+      "direction": "armour",
+      "available_from": 1917,
+      "prerequisites": [
+        "early_tanks"
+      ],
+      "effect_note": "轻装甲分队可较快侦察与追击。",
+      "adoption_note": "遇反装甲火力或深泥时风险上升。"
+    },
+    "infantry_tanks": {
+      "name": "步兵坦克",
+      "direction": "armour",
+      "available_from": 1930,
+      "prerequisites": [
+        "early_tanks"
+      ],
+      "effect_note": "掩护步兵接近固定阵地，降低其暴露损失。",
+      "adoption_note": "慢速伴随，难以独立追击。"
+    },
+    "medium_tanks": {
+      "name": "中型坦克",
+      "direction": "armour",
+      "available_from": 1935,
+      "prerequisites": [
+        "light_tanks",
+        "continuous_rolling"
+      ],
+      "effect_note": "在机动作战中兼顾防护和行进速度。",
+      "adoption_note": "补给不足或桥梁限重时不能发挥全部机动性。"
+    },
+    "heavy_tanks": {
+      "name": "重型坦克",
+      "direction": "armour",
+      "available_from": 1939,
+      "prerequisites": [
+        "early_tanks",
+        "continuous_rolling"
+      ],
+      "effect_note": "对坚固据点可集中更重的突击装备。",
+      "adoption_note": "大量占用运力和修理能力，绕行与弃车风险更高。"
+    },
+    "armoured_personnel_carriers": {
+      "name": "装甲输送车",
+      "direction": "armour",
+      "available_from": 1940,
+      "prerequisites": [
+        "tracked_chassis",
+        "motor_trucks"
+      ],
+      "effect_note": "步兵在受威胁地段能跟随坦克，缩小抵达时间差。",
+      "adoption_note": "只保护实际乘车人员，座位和车辆不够时分批到达。"
+    },
+    "universal_tanks": {
+      "name": "通用坦克",
+      "direction": "armour",
+      "available_from": 1945,
+      "prerequisites": [
+        "medium_tanks",
+        "precision_grinders"
+      ],
+      "effect_note": "面对步兵支援和纵深机动两种任务时可以共用主力车系。",
+      "adoption_note": "老库存和旧编制继续存在，换装占用经费。"
+    },
+    "armoured_vehicle_standards": {
+      "name": "装甲车辆标准化",
+      "direction": "armour",
+      "available_from": 1950,
+      "prerequisites": [
+        "universal_tanks",
+        "interchangeable_parts_standards"
+      ],
+      "effect_note": "多种履带车辆可部分共用备件和修理能力。",
+      "adoption_note": "只覆盖采用同一标准的车辆，异型车仍须另备。"
+    },
+    "anti_tank_rifles": {
+      "name": "反坦克步枪",
+      "direction": "anti_armour",
+      "available_from": 1918,
+      "prerequisites": [
+        "service_rifles"
+      ],
+      "effect_note": "步兵可在获得配发后组织有限的反装甲防御。",
+      "adoption_note": "无需本国造出坦克或先打过仗。对较厚装甲的作用递减。"
+    },
+    "anti_tank_guns": {
+      "name": "反坦克炮",
+      "direction": "anti_armour",
+      "available_from": 1932,
+      "prerequisites": [
+        "quick_firing_field_guns"
+      ],
+      "effect_note": "部队采用并部署后可增强对装甲目标的防御。",
+      "adoption_note": "外军装备或战报只影响选题优先级。部署仍占用牵引车辆和人员编制。"
+    },
+    "tank_destroyers": {
+      "name": "坦克歼击车",
+      "direction": "anti_armour",
+      "available_from": 1940,
+      "prerequisites": [
+        "medium_tanks",
+        "anti_tank_guns"
+      ],
+      "effect_note": "可随预备队快速补强受威胁方向。",
+      "adoption_note": "与同底盘坦克竞争产能，面对步兵用途有限。"
+    },
+    "infantry_anti_tank_weapons": {
+      "name": "单兵反坦克装备",
+      "direction": "anti_armour",
+      "available_from": 1943,
+      "prerequisites": [
+        "anti_tank_rifles"
+      ],
+      "effect_note": "近战步兵可应对突入阵地的装甲车辆。",
+      "adoption_note": "只作用于配发的部队和适用交战距离。"
+    },
+    "field_fortification": {
+      "name": "野战筑垒",
+      "direction": "engineering_corps",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "驻防部队可利用驻留时间准备工事。",
+      "adoption_note": "离开工事不带走阵地防御收益。"
+    },
+    "bridging_engineers": {
+      "name": "架桥工兵",
+      "direction": "engineering_corps",
+      "available_from": 1908,
+      "prerequisites": [
+        "triangulation_mapping"
+      ],
+      "effect_note": "可为部队临时恢复受阻的过河通道。",
+      "adoption_note": "占用工程物资，按桥梁限重和通行批次结算。"
+    },
+    "mechanized_engineers": {
+      "name": "机械化工兵",
+      "direction": "engineering_corps",
+      "available_from": 1938,
+      "prerequisites": [
+        "bridging_engineers",
+        "motor_trucks"
+      ],
+      "effect_note": "受损道路和临时通道能更快恢复。",
+      "adoption_note": "抢修车队与普通运输争用燃料。"
+    },
+    "field_radio": {
+      "name": "野战无线电",
+      "direction": "tactical_communications",
+      "available_from": 1917,
+      "prerequisites": [
+        "naval_wireless",
+        "thermionic_triode"
+      ],
+      "effect_note": "未接通线路的部队也能接收更新命令。",
+      "adoption_note": "仅在覆盖和设备可用时替代信使。"
+    },
+    "vehicle_radio": {
+      "name": "车载电台",
+      "direction": "tactical_communications",
+      "available_from": 1933,
+      "prerequisites": [
+        "field_radio",
+        "armoured_cars"
+      ],
+      "effect_note": "行进中的装甲部队能按新命令改向。",
+      "adoption_note": "缺电台的车辆仍按原命令行动。"
+    },
+    "air_ground_radio": {
+      "name": "空地通信",
+      "direction": "tactical_communications",
+      "available_from": 1941,
+      "prerequisites": [
+        "field_radio",
+        "military_aviation"
+      ],
+      "effect_note": "前沿部队可请求附近航空部队支援。",
+      "adoption_note": "只缩短传令过程，须有可出动飞机。"
+    },
+    "aerial_reconnaissance": {
+      "name": "航空侦察",
+      "direction": "reconnaissance_mapping",
+      "available_from": 1911,
+      "prerequisites": [
+        "military_aviation"
+      ],
+      "effect_note": "目视侦察可提前发现较大规模的部队调动。",
+      "adoption_note": "报告有时效，云层和返航延迟会削弱价值。"
+    },
+    "aerial_photo_interpretation": {
+      "name": "航照判读",
+      "direction": "reconnaissance_mapping",
+      "available_from": 1938,
+      "prerequisites": [
+        "aerial_survey_photography"
+      ],
+      "effect_note": "对比不同时期影像可发现集结和设施变化。",
+      "adoption_note": "只有实际拍到并递交的区域才更新情报。"
+    },
+    "railway_mobilization": {
+      "name": "铁路动员",
+      "direction": "military_logistics",
+      "available_from": 1900,
+      "prerequisites": [
+        "steam_railway",
+        "rail_standard_time"
+      ],
+      "effect_note": "允许提前为集结的部队排定军列。",
+      "adoption_note": "同一线路民用货运会被挤占，部队按实到达。"
+    },
+    "motor_supply": {
+      "name": "汽车补给",
+      "direction": "military_logistics",
+      "available_from": 1914,
+      "prerequisites": [
+        "motor_trucks"
+      ],
+      "effect_note": "货物能从兵站配送到离线部队。",
+      "adoption_note": "车辆要返程，运输燃料本身也占载重。"
+    },
+    "armoured_recovery": {
+      "name": "装甲抢修",
+      "direction": "military_logistics",
+      "available_from": 1935,
+      "prerequisites": [
+        "early_tanks",
+        "motor_supply"
+      ],
+      "effect_note": "可将适合修复的故障车送回维修序列。",
+      "adoption_note": "零件、车间或回收能力不足时继续停用。"
+    },
+    "aerial_resupply": {
+      "name": "空中补给",
+      "direction": "military_logistics",
+      "available_from": 1942,
+      "prerequisites": [
+        "long_range_airliners",
+        "military_aviation"
+      ],
+      "effect_note": "地面通道受阻时可动用运输机少量补给。",
+      "adoption_note": "从出发地实际扣货，只有抵达量入账。"
+    },
+    "mobile_fuel_depots": {
+      "name": "移动油料站",
+      "direction": "military_logistics",
+      "available_from": 1944,
+      "prerequisites": [
+        "motor_supply"
+      ],
+      "effect_note": "机动部队可随车队前移补给点。",
+      "adoption_note": "与民用和航空油料竞争，不能扩大总油量。"
+    },
+    "echeloned_casualty_care": {
+      "name": "分级救护",
+      "direction": "field_medicine",
+      "available_from": 1916,
+      "prerequisites": [
+        "field_hospital",
+        "military_nursing"
+      ],
+      "effect_note": "前线与后方按伤情分流，减少重伤员积压。",
+      "adoption_note": "床位或转运不足时队列仍会累积。"
+    },
+    "field_blood_banks": {
+      "name": "战地血库",
+      "direction": "field_medicine",
+      "available_from": 1937,
+      "prerequisites": [
+        "centrifugal_chillers",
+        "field_hospital"
+      ],
+      "effect_note": "有冷藏与补充条件的医院可以救治更多失血伤员。",
+      "adoption_note": "仅对及时入院且有供给的伤员有效。"
+    },
+    "infection_treatment": {
+      "name": "抗感染治疗",
+      "direction": "field_medicine",
+      "available_from": 1944,
+      "prerequisites": [
+        "pharmaceutical_mass_production",
+        "field_hospital"
+      ],
+      "effect_note": "已接收药品的医院能降低伤后感染导致的减员。",
+      "adoption_note": "按实际疗程扣药，不能挽回此前已死亡的人员。"
+    },
+    "open_order_tactics": {
+      "name": "散兵战术",
+      "direction": "army_tactics",
+      "available_from": 1905,
+      "prerequisites": [
+        "service_rifles"
+      ],
+      "effect_note": "步兵可用更大的正面减轻密集火力损失。",
+      "adoption_note": "分散后更依赖训练和命令传达。"
+    },
+    "positional_defence": {
+      "name": "阵地防御",
+      "direction": "army_tactics",
+      "available_from": 1915,
+      "prerequisites": [
+        "field_fortification",
+        "heavy_machine_guns"
+      ],
+      "effect_note": "驻守部队可把火力点接成连续防线。",
+      "adoption_note": "要有兵员和准备时间，被迫机动时优势下降。"
+    },
+    "infantry_artillery_coordination": {
+      "name": "步炮协同",
+      "direction": "army_tactics",
+      "available_from": 1917,
+      "prerequisites": [
+        "artillery_spotting",
+        "open_order_tactics"
+      ],
+      "effect_note": "步兵与支援炮兵可协调进攻时机。",
+      "adoption_note": "炮兵未到位或通信失效时按各自战力计算。"
+    },
+    "defence_in_depth": {
+      "name": "纵深防御",
+      "direction": "army_tactics",
+      "available_from": 1925,
+      "prerequisites": [
+        "positional_defence"
+      ],
+      "effect_note": "预备队可在前沿失守后接替防守。",
+      "adoption_note": "提前抽调预备队会削弱首线兵力。"
+    },
+    "motorized_infantry": {
+      "name": "摩托化步兵",
+      "direction": "army_tactics",
+      "available_from": 1932,
+      "prerequisites": [
+        "motor_trucks",
+        "motor_supply"
+      ],
+      "effect_note": "步兵可随车队转场，抵达后下车作战。",
+      "adoption_note": "车辆不足时部分单位仍需步行。"
+    },
+    "armoured_formations": {
+      "name": "装甲集群",
+      "direction": "army_tactics",
+      "available_from": 1938,
+      "prerequisites": [
+        "medium_tanks",
+        "vehicle_radio",
+        "motor_supply"
+      ],
+      "effect_note": "可将分散的坦克集中用于机动突破。",
+      "adoption_note": "集中一处就要削弱别处，供给线中断会迫使停顿。"
+    },
+    "mechanized_combined_arms": {
+      "name": "机械化合成作战",
+      "direction": "army_tactics",
+      "available_from": 1942,
+      "prerequisites": [
+        "armoured_personnel_carriers",
+        "armoured_formations",
+        "infantry_artillery_coordination"
+      ],
+      "effect_note": "装甲、步兵与炮兵同时到位时能协同作战。",
+      "adoption_note": "同一协同收益只结一次，缺兵种就按剩余部队结算。"
+    },
+    "guerrilla_organization": {
+      "name": "游击战组织",
+      "direction": "army_tactics",
+      "available_from": 1944,
+      "prerequisites": [
+        "open_order_tactics",
+        "field_radio"
+      ],
+      "effect_note": "分散部队可在地方组织具备支持能力时维持联络。",
+      "adoption_note": "依赖真实地方关系和补给，脱离支持区失去持续性。"
+    },
+    "ocean_cruisers": {
+      "name": "远洋巡洋舰",
+      "direction": "surface_fleet",
+      "available_from": 1900,
+      "prerequisites": [
+        "alloy_steel"
+      ],
+      "effect_note": "远洋侦察和通商保护有专用舰种。",
+      "adoption_note": "续航和海外补给限制持续巡弋。"
+    },
+    "dreadnoughts": {
+      "name": "无畏舰",
+      "direction": "surface_fleet",
+      "available_from": 1906,
+      "prerequisites": [
+        "ocean_cruisers",
+        "turbine_generation"
+      ],
+      "effect_note": "重炮舰队获得新的主力舰选择。",
+      "adoption_note": "投资长期占用船坞，浅水港无法容纳。"
+    },
+    "destroyers": {
+      "name": "驱逐舰",
+      "direction": "surface_fleet",
+      "available_from": 1910,
+      "prerequisites": [
+        "marine_gyrocompass"
+      ],
+      "effect_note": "小型快速舰艇可编入近海警戒与护航队。",
+      "adoption_note": "护航占用舰只，无法同时承担主力掩护。"
+    },
+    "fast_battleships": {
+      "name": "快速战列舰",
+      "direction": "surface_fleet",
+      "available_from": 1922,
+      "prerequisites": [
+        "dreadnoughts",
+        "marine_gyrocompass"
+      ],
+      "effect_note": "主力舰可与高速编队共同航行。",
+      "adoption_note": "耗油和维护压力随航速上升。"
+    },
+    "standardized_escort_ships": {
+      "name": "批量护航舰",
+      "direction": "surface_fleet",
+      "available_from": 1942,
+      "prerequisites": [
+        "sectional_shipbuilding",
+        "destroyers"
+      ],
+      "effect_note": "船厂可批量投产低成本护航舰。",
+      "adoption_note": "远洋护航有用，不能替代主力舰决战。"
+    },
+    "coastal_submarines": {
+      "name": "近海潜艇",
+      "direction": "submarine_warfare",
+      "available_from": 1900,
+      "prerequisites": [
+        "compression_ignition"
+      ],
+      "effect_note": "港口附近可以派出潜艇巡逻。",
+      "adoption_note": "潜航时间短，离开母港后可用性下降。"
+    },
+    "ocean_submarines": {
+      "name": "远洋潜艇",
+      "direction": "submarine_warfare",
+      "available_from": 1914,
+      "prerequisites": [
+        "coastal_submarines",
+        "naval_wireless"
+      ],
+      "effect_note": "潜艇可威胁较远的商船航路。",
+      "adoption_note": "没有目标船流时不会获得固定战果。"
+    },
+    "convoy_escort": {
+      "name": "商船护航",
+      "direction": "submarine_warfare",
+      "available_from": 1917,
+      "prerequisites": [
+        "destroyers",
+        "naval_wireless"
+      ],
+      "effect_note": "可按航线集中护航，降低商船暴露风险。",
+      "adoption_note": "集结会拖延出发并消耗护航吨位。"
+    },
+    "active_sonar": {
+      "name": "主动声呐",
+      "direction": "submarine_warfare",
+      "available_from": 1928,
+      "prerequisites": [
+        "naval_echo_survey",
+        "destroyers"
+      ],
+      "effect_note": "护航舰在适合海况下更容易发现潜艇。",
+      "adoption_note": "只有装机舰艇参加时才计算。"
+    },
+    "maritime_anti_submarine_patrol": {
+      "name": "海空反潜",
+      "direction": "submarine_warfare",
+      "available_from": 1943,
+      "prerequisites": [
+        "convoy_escort",
+        "active_sonar",
+        "aerial_reconnaissance"
+      ],
+      "effect_note": "护航舰与巡逻飞机可共享接触报告。",
+      "adoption_note": "超出航空巡逻半径的航段仍然危险。"
+    },
+    "floatplane_reconnaissance": {
+      "name": "水上侦察机",
+      "direction": "naval_aviation",
+      "available_from": 1914,
+      "prerequisites": [
+        "aerial_reconnaissance",
+        "flying_boat_service"
+      ],
+      "effect_note": "舰队能在岸基视野外获取侦察报告。",
+      "adoption_note": "恶劣海况限制起降。"
+    },
+    "aircraft_carriers": {
+      "name": "航空母舰",
+      "direction": "naval_aviation",
+      "available_from": 1922,
+      "prerequisites": [
+        "ocean_cruisers",
+        "military_aviation"
+      ],
+      "effect_note": "可把舰载航空队带到远海。",
+      "adoption_note": "有舰无机时只能提供甲板容量。"
+    },
+    "carrier_aircrew_training": {
+      "name": "舰载机训练",
+      "direction": "naval_aviation",
+      "available_from": 1926,
+      "prerequisites": [
+        "aircraft_carriers"
+      ],
+      "effect_note": "航空队能从合格甲板出动和回收。",
+      "adoption_note": "普通陆基飞行员须完成舰上训练。"
+    },
+    "carrier_task_groups": {
+      "name": "航母编队",
+      "direction": "naval_aviation",
+      "available_from": 1942,
+      "prerequisites": [
+        "carrier_aircrew_training",
+        "destroyers",
+        "field_radio"
+      ],
+      "effect_note": "航母、警戒舰与舰载机共同构成远海空中掩护。",
+      "adoption_note": "舰队分离后按现场编组计算。"
+    },
+    "anti_aircraft_guns": {
+      "name": "高射炮",
+      "direction": "air_defence",
+      "available_from": 1914,
+      "prerequisites": [
+        "quick_firing_field_guns",
+        "military_aviation"
+      ],
+      "effect_note": "可给据点与部队配属对空防御。",
+      "adoption_note": "只保护覆盖范围内的目标。"
+    },
+    "air_warning_radar": {
+      "name": "对空雷达",
+      "direction": "air_defence",
+      "available_from": 1935,
+      "prerequisites": [
+        "thermionic_triode",
+        "field_radio"
+      ],
+      "effect_note": "预警站能提前发现接近的机群。",
+      "adoption_note": "需要供电与覆盖，发现不保证截获。"
+    },
+    "air_defence_network": {
+      "name": "防空指挥网",
+      "direction": "air_defence",
+      "available_from": 1940,
+      "prerequisites": [
+        "air_warning_radar",
+        "military_switchboards",
+        "fighter_aircraft"
+      ],
+      "effect_note": "值班战斗机可按来袭报告起飞。",
+      "adoption_note": "报告太晚或机场无机可用时只发警报。"
+    },
+    "fighter_aircraft": {
+      "name": "战斗机",
+      "direction": "military_aviation",
+      "available_from": 1915,
+      "prerequisites": [
+        "military_aviation"
+      ],
+      "effect_note": "航空队可争夺特定空域的控制。",
+      "adoption_note": "按航程与实际出勤架次覆盖。"
+    },
+    "radar_directed_interception": {
+      "name": "雷达引导拦截",
+      "direction": "air_defence",
+      "available_from": 1944,
+      "prerequisites": [
+        "air_defence_network",
+        "air_ground_radio"
+      ],
+      "effect_note": "恶劣能见度下可继续引导部分拦截。",
+      "adoption_note": "只改善接敌机会，不叠加飞机火力。"
+    },
+    "tactical_bombers": {
+      "name": "战术轰炸机",
+      "direction": "military_aviation",
+      "available_from": 1914,
+      "prerequisites": [
+        "military_aviation"
+      ],
+      "effect_note": "航空兵可执行地面支援任务。",
+      "adoption_note": "机场库存、天气和敌方拦截共同限制任务。"
+    },
+    "long_range_bombers": {
+      "name": "远程轰炸机",
+      "direction": "military_aviation",
+      "available_from": 1935,
+      "prerequisites": [
+        "long_range_airliners",
+        "tactical_bombers"
+      ],
+      "effect_note": "可攻击纵深交通设施。",
+      "adoption_note": "长航程减少可带载荷，须承担损失和修复成本。"
+    },
+    "all_metal_fighters": {
+      "name": "全金属战斗机",
+      "direction": "military_aviation",
+      "available_from": 1938,
+      "prerequisites": [
+        "fighter_aircraft",
+        "metal_airframes"
+      ],
+      "effect_note": "在同等训练下改善空战性能和耐久性。",
+      "adoption_note": "须实际换装，旧机继续按旧性能作战。"
+    },
+    "jet_fighters": {
+      "name": "喷气战斗机",
+      "direction": "military_aviation",
+      "available_from": 1944,
+      "prerequisites": [
+        "all_metal_fighters",
+        "turbojets"
+      ],
+      "effect_note": "提高快速拦截能力，促使机场重新安排值班。",
+      "adoption_note": "耗油、短航程和保养会压缩持续巡逻时间。"
+    },
+    "helicopter_evacuation": {
+      "name": "直升机救护",
+      "direction": "military_aviation",
+      "available_from": 1948,
+      "prerequisites": [
+        "air_medical_transport",
+        "military_aviation"
+      ],
+      "effect_note": "可在没有跑道的地点接走少量伤员。",
+      "adoption_note": "载量、天气和附近救护站决定成效。"
+    },
+    "formation_escort": {
+      "name": "编队护航",
+      "direction": "air_tactics",
+      "available_from": 1917,
+      "prerequisites": [
+        "fighter_aircraft",
+        "tactical_bombers"
+      ],
+      "effect_note": "可让同航程战斗机随轰炸机行动。",
+      "adoption_note": "分给护航的飞机不能同时保卫本土。"
+    },
+    "close_air_support": {
+      "name": "近距空中支援",
+      "direction": "air_tactics",
+      "available_from": 1939,
+      "prerequisites": [
+        "tactical_bombers",
+        "field_radio"
+      ],
+      "effect_note": "出动计划可与地面进攻同步。",
+      "adoption_note": "地面目标改变后，过时计划可能失效。"
+    },
+    "long_range_escort": {
+      "name": "远程护航",
+      "direction": "air_tactics",
+      "available_from": 1943,
+      "prerequisites": [
+        "formation_escort",
+        "long_range_airliners"
+      ],
+      "effect_note": "改进航程管理，缩短轰炸机缺乏掩护的路段。",
+      "adoption_note": "超出作战半径后仍需返航。"
+    },
+    "jet_rotation": {
+      "name": "喷气机轮换",
+      "direction": "air_tactics",
+      "available_from": 1950,
+      "prerequisites": [
+        "jet_fighters",
+        "air_defence_network"
+      ],
+      "effect_note": "可在多个基地间安排轮值拦截。",
+      "adoption_note": "机场、机师与燃料均要排班，不能重复计算同一架飞机。"
+    },
+    "carbide_cutting_tools": {
+      "name": "硬质合金刀具",
+      "direction": "precision_machining",
+      "available_from": 1927,
+      "prerequisites": [
+        "abrasive_wheels",
+        "machine_tools"
+      ],
+      "effect_note": "高强钢零件少换刀，节省机床工时。",
+      "adoption_note": "工具厂要能供应刀片，普通木工不受益。"
+    },
+    "precision_grinders": {
+      "name": "精密磨床",
+      "direction": "precision_machining",
+      "available_from": 1935,
+      "prerequisites": [
+        "gauge_blocks",
+        "self_aligning_bearings"
+      ],
+      "effect_note": "轴承厂可交付可互换的高速轴承。",
+      "adoption_note": "电力和合格磨料不到厂，仍用旧设备。"
+    },
+    "copying_machine_tools": {
+      "name": "仿形机床",
+      "direction": "precision_machining",
+      "available_from": 1948,
+      "prerequisites": [
+        "precision_grinders"
+      ],
+      "effect_note": "复杂轮廓零件可按样板成批加工。",
+      "adoption_note": "频繁换型的作坊仍需重新制样。"
+    },
+    "acceptance_sampling": {
+      "name": "抽样验收",
+      "direction": "quality_control",
+      "available_from": 1929,
+      "prerequisites": [
+        "statistical_process_control"
+      ],
+      "effect_note": "大宗订单改按批验收，缩短买方等候。",
+      "adoption_note": "发现超差就退回该批，省去的检验有漏检风险。"
+    },
+    "interchangeable_parts_standards": {
+      "name": "跨厂零件标准",
+      "direction": "quality_control",
+      "available_from": 1942,
+      "prerequisites": [
+        "metric_standards",
+        "moving_assembly",
+        "statistical_process_control"
+      ],
+      "effect_note": "两家合格厂可分担同一订单，前线备件也能互换。",
+      "adoption_note": "同一规格须双方采用，旧型号另备库存。"
+    },
+    "alloy_steel": {
+      "name": "合金钢",
+      "direction": "metallurgy",
+      "available_from": 1900,
+      "prerequisites": [
+        "ironworks"
+      ],
+      "effect_note": "高负荷零件可以改用合金钢，军工与铁路会争用同批钢材。",
+      "adoption_note": "厂内有合格钢料和对应订单才切换。"
+    },
+    "continuous_rolling": {
+      "name": "连续轧板",
+      "direction": "metallurgy",
+      "available_from": 1928,
+      "prerequisites": [
+        "ironworks",
+        "electric_generators"
+      ],
+      "effect_note": "船厂与车厂能按卷或按板订货，单位成材损失下降。",
+      "adoption_note": "需求不足时开整线反而昂贵。"
+    },
+    "light_alloy_sheet": {
+      "name": "轻合金板材",
+      "direction": "metallurgy",
+      "available_from": 1940,
+      "prerequisites": [
+        "electrolytic_aluminium",
+        "continuous_rolling"
+      ],
+      "effect_note": "飞机与车体可采用轻质板材。",
+      "adoption_note": "铝料、电力和轧机占用计入交货成本。"
+    },
+    "regional_power_grid": {
+      "name": "区域电网",
+      "direction": "power_engineering",
+      "available_from": 1910,
+      "prerequisites": [
+        "ac_distribution"
+      ],
+      "effect_note": "相邻城区能在容量内调剂余电。",
+      "adoption_note": "隔离电网或断线地区不能受电。"
+    },
+    "interconnected_dispatch": {
+      "name": "联网调度",
+      "direction": "power_engineering",
+      "available_from": 1932,
+      "prerequisites": [
+        "regional_power_grid"
+      ],
+      "effect_note": "电力部门可优先保住医院或连续生产的工厂。",
+      "adoption_note": "供电不足时必须明确谁被限电。"
+    },
+    "experimental_reactors": {
+      "name": "反应堆研究",
+      "direction": "power_engineering",
+      "available_from": 1942,
+      "prerequisites": [
+        "crystal_analysis",
+        "statistical_process_control"
+      ],
+      "effect_note": "研究机构能立项核能试验，形成战后能源知识。",
+      "adoption_note": "计入实验预算和人员占用，1950 年前不发放商业供电收益。"
+    },
+    "individual_electric_drives": {
+      "name": "独立电动机",
+      "direction": "electrical_equipment",
+      "available_from": 1910,
+      "prerequisites": [
+        "electric_generators",
+        "machine_tools"
+      ],
+      "effect_note": "单台机床可脱离总传动轴独立开停。",
+      "adoption_note": "只有实际完成改装的车间改变用电和工时。"
+    },
+    "automatic_regulators": {
+      "name": "自动调节器",
+      "direction": "electrical_equipment",
+      "available_from": 1936,
+      "prerequisites": [
+        "thermionic_triode",
+        "individual_electric_drives"
+      ],
+      "effect_note": "连续生产时减少温度波动造成的废批。",
+      "adoption_note": "设备停机和原料短缺仍会中断生产。"
+    },
+    "electronic_computers": {
+      "name": "电子计算机",
+      "direction": "electrical_equipment",
+      "available_from": 1946,
+      "prerequisites": [
+        "census_tabulation",
+        "thermionic_triode"
+      ],
+      "effect_note": "大型统计局和研究所可缩短成批计算的排队时间。",
+      "adoption_note": "只处理已经收齐并录入的记录。"
+    },
+    "transistors": {
+      "name": "晶体管",
+      "direction": "electrical_equipment",
+      "available_from": 1947,
+      "prerequisites": [
+        "crystal_analysis",
+        "thermionic_triode"
+      ],
+      "effect_note": "实验室和电子厂可合作试制小型放大器。",
+      "adoption_note": "样品不自动替换全国电话机和电台。"
+    },
+    "synthetic_rubber": {
+      "name": "合成橡胶",
+      "direction": "chemical_materials",
+      "available_from": 1928,
+      "prerequisites": [
+        "chemical_processing",
+        "high_pressure_catalysis"
+      ],
+      "effect_note": "轮胎厂能用合成胶替代部分进口原料。",
+      "adoption_note": "新增化工原料与能耗，缺天然橡胶时才可能划算。"
+    },
+    "catalytic_refining": {
+      "name": "催化炼油",
+      "direction": "chemical_materials",
+      "available_from": 1936,
+      "prerequisites": [
+        "refinery_cracking",
+        "high_pressure_catalysis"
+      ],
+      "effect_note": "炼厂可在同一批原油中调整汽油和其他馏分的产出。",
+      "adoption_note": "伴生品必须有人接货或有库位。"
+    },
+    "synthetic_fibres": {
+      "name": "合成纤维",
+      "direction": "chemical_materials",
+      "available_from": 1939,
+      "prerequisites": [
+        "chemical_processing",
+        "high_pressure_catalysis"
+      ],
+      "effect_note": "纺织厂可转产耐用纤维，民用布料和军需织物竞争产线。",
+      "adoption_note": "切换配方要有原料和织造订单。"
+    },
+    "pharmaceutical_mass_production": {
+      "name": "药品批量生产",
+      "direction": "chemical_materials",
+      "available_from": 1943,
+      "prerequisites": [
+        "chemical_processing",
+        "statistical_process_control"
+      ],
+      "effect_note": "医院可向合格企业订购标准包装的药品。",
+      "adoption_note": "只按实收药品支持治疗，不能凭研究进度治愈病人。"
+    },
+    "motor_trucks": {
+      "name": "载重汽车",
+      "direction": "combustion_engines",
+      "available_from": 1911,
+      "prerequisites": [
+        "internal_combustion",
+        "self_aligning_bearings"
+      ],
+      "effect_note": "工厂可订购卡车，替代部分短程畜力运货。",
+      "adoption_note": "车辆、燃料、司机和道路共同限制吨位。"
+    },
+    "supercharged_engines": {
+      "name": "增压发动机",
+      "direction": "combustion_engines",
+      "available_from": 1930,
+      "prerequisites": [
+        "compression_ignition",
+        "alloy_steel"
+      ],
+      "effect_note": "机车、船厂可选择更高功率的柴油动力。",
+      "adoption_note": "多耗维护工时，缺备件时实际运力下降。"
+    },
+    "gas_turbines": {
+      "name": "燃气轮机",
+      "direction": "combustion_engines",
+      "available_from": 1939,
+      "prerequisites": [
+        "turbine_generation",
+        "stainless_steel"
+      ],
+      "effect_note": "设备厂可承接新式动力机组的试制订单。",
+      "adoption_note": "耐热材料和精密加工不足时只能保留设计。"
+    },
+    "disease_resistant_crops": {
+      "name": "抗病品种",
+      "direction": "crop_breeding",
+      "available_from": 1930,
+      "prerequisites": [
+        "mendelian_breeding",
+        "seed_testing"
+      ],
+      "effect_note": "通过当地试验的品种减少对应病害季的损失。",
+      "adoption_note": "只在对应作物受灾时结算。"
+    },
+    "regional_variety_trials": {
+      "name": "区域品种试验",
+      "direction": "crop_breeding",
+      "available_from": 1945,
+      "prerequisites": [
+        "farm_extension",
+        "experimental_plot_statistics"
+      ],
+      "effect_note": "农事站能比较同一品种在不同地区的产量和风险。",
+      "adoption_note": "试验结果要随种源实际到达后才能推广。"
+    },
+    "crop_rotation": {
+      "name": "轮作制度",
+      "direction": "agronomy",
+      "available_from": 1910,
+      "prerequisites": [
+        "field_trials"
+      ],
+      "effect_note": "农场可牺牲当季部分主粮换取后续地力恢复。",
+      "adoption_note": "须在同一片耕地连续执行。"
+    },
+    "irrigation_drainage": {
+      "name": "灌区排涝",
+      "direction": "agronomy",
+      "available_from": 1933,
+      "prerequisites": [
+        "qanat_irrigation",
+        "soil_survey"
+      ],
+      "effect_note": "低洼地在涝季减少弃收。",
+      "adoption_note": "排水设施须完工并持续维护。"
+    },
+    "soil_nutrient_analysis": {
+      "name": "土壤养分诊断",
+      "direction": "agronomy",
+      "available_from": 1946,
+      "prerequisites": [
+        "soil_survey",
+        "experimental_plot_statistics"
+      ],
+      "effect_note": "根据土壤差别配肥，减少无效肥料开支。",
+      "adoption_note": "缺肥地仍需实际购入并施用肥料。"
+    },
+    "combine_harvesters": {
+      "name": "联合收割机",
+      "direction": "agricultural_machinery",
+      "available_from": 1930,
+      "prerequisites": [
+        "farm_tractors",
+        "mechanical_reaping"
+      ],
+      "effect_note": "缩短大田抢收期，减少成熟后留田损失。",
+      "adoption_note": "小块坡地、缺油或缺机手时不适用。"
+    },
+    "universal_tractor_hitch": {
+      "name": "通用农具挂接",
+      "direction": "agricultural_machinery",
+      "available_from": 1940,
+      "prerequisites": [
+        "row_crop_tractors"
+      ],
+      "effect_note": "同一台拖拉机可轮换使用多种农具，降低换机停时。",
+      "adoption_note": "同一台机具不能同时在两处作业。"
+    },
+    "food_canning": {
+      "name": "罐头加工",
+      "direction": "food_processing",
+      "available_from": 1900,
+      "prerequisites": [
+        "ironworks"
+      ],
+      "effect_note": "食品厂能将易腐原料制成耐储食品，支持远程供应。",
+      "adoption_note": "须付包装与加工成本，不增加原有营养总量。"
+    },
+    "mechanical_grain_drying": {
+      "name": "谷物机械烘干",
+      "direction": "food_processing",
+      "available_from": 1935,
+      "prerequisites": [
+        "grain_grading",
+        "electric_generators"
+      ],
+      "effect_note": "潮湿收获季减少入仓霉损。",
+      "adoption_note": "干燥去水扣回重量，不能把水分算成可售粮。"
+    },
+    "cold_storage_transshipment": {
+      "name": "冷藏中转",
+      "direction": "refrigeration",
+      "available_from": 1930,
+      "prerequisites": [
+        "centrifugal_chillers",
+        "refrigerated_shipping"
+      ],
+      "effect_note": "港口冷库能接续船舱货物，降低候船期间的损耗。",
+      "adoption_note": "装卸和停电形成的失温风险仍在。"
+    },
+    "quick_freezing": {
+      "name": "速冻食品",
+      "direction": "refrigeration",
+      "available_from": 1940,
+      "prerequisites": [
+        "centrifugal_chillers"
+      ],
+      "effect_note": "食品厂可向有冷库的零售端供给速冻品。",
+      "adoption_note": "冷链中断时须重新计算剩余保质期。"
+    },
+    "heavy_haul_rail": {
+      "name": "重载货运",
+      "direction": "railway_engineering",
+      "available_from": 1926,
+      "prerequisites": [
+        "steam_railway",
+        "rail_air_brakes",
+        "alloy_steel"
+      ],
+      "effect_note": "线路改造后同一列车可多运矿石。",
+      "adoption_note": "经过薄弱桥段时沿用全程最低限重。"
+    },
+    "diesel_electric_locomotives": {
+      "name": "柴电机车",
+      "direction": "railway_engineering",
+      "available_from": 1935,
+      "prerequisites": [
+        "steam_railway",
+        "compression_ignition",
+        "electric_generators"
+      ],
+      "effect_note": "减少沿线补水和加煤停时。",
+      "adoption_note": "柴油供应及检修设施决定可用率。"
+    },
+    "centralized_traffic_control": {
+      "name": "集中行车控制",
+      "direction": "railway_engineering",
+      "available_from": 1945,
+      "prerequisites": [
+        "rail_block_signalling",
+        "civil_telegraph"
+      ],
+      "effect_note": "多个站场可统一调度会车。",
+      "adoption_note": "没有改装信号的区段仍按旧闭塞运行。"
+    },
+    "reinforced_concrete_bridges": {
+      "name": "钢筋混凝土桥",
+      "direction": "municipal_engineering",
+      "available_from": 1910,
+      "prerequisites": [
+        "ironworks"
+      ],
+      "effect_note": "过河道路可承载重车，消除轮渡等候。",
+      "adoption_note": "建桥项目交付后只改变该段通行能力。"
+    },
+    "paved_trunk_roads": {
+      "name": "干线铺装",
+      "direction": "municipal_engineering",
+      "available_from": 1932,
+      "prerequisites": [
+        "interregional_highways"
+      ],
+      "effect_note": "干线卡车雨季周转改善。",
+      "adoption_note": "末端土路仍会拖慢整趟运输。"
+    },
+    "prefabricated_housing": {
+      "name": "装配式住宅",
+      "direction": "municipal_engineering",
+      "available_from": 1947,
+      "prerequisites": [
+        "moving_assembly",
+        "continuous_rolling"
+      ],
+      "effect_note": "城建组织能批量订购构件，缩短新住房交付时间。",
+      "adoption_note": "水电和道路未通的空壳不能容纳迁入者。"
+    },
+    "welded_hulls": {
+      "name": "焊接船体",
+      "direction": "shipbuilding",
+      "available_from": 1928,
+      "prerequisites": [
+        "alloy_steel",
+        "electric_generators"
+      ],
+      "effect_note": "船厂减少铆接工时并节省部分船体重量。",
+      "adoption_note": "须有合格焊工并验收，返修占用船台。"
+    },
+    "sectional_shipbuilding": {
+      "name": "分段造船",
+      "direction": "shipbuilding",
+      "available_from": 1942,
+      "prerequisites": [
+        "welded_hulls",
+        "interchangeable_parts_standards"
+      ],
+      "effect_note": "多厂预制后在船台总装，提高船坞周转。",
+      "adoption_note": "任何缺段都推迟下水，不凭空增加船坞。"
+    },
+    "metal_airframes": {
+      "name": "金属机体",
+      "direction": "aviation_manufacturing",
+      "available_from": 1925,
+      "prerequisites": [
+        "powered_flight",
+        "electrolytic_aluminium"
+      ],
+      "effect_note": "飞机厂可制造耐久性较好的机身。",
+      "adoption_note": "需要铝材和专用工装。"
+    },
+    "long_range_airliners": {
+      "name": "远程客机",
+      "direction": "aviation_manufacturing",
+      "available_from": 1935,
+      "prerequisites": [
+        "metal_airframes",
+        "internal_combustion"
+      ],
+      "effect_note": "航线可在合适机场间减少经停。",
+      "adoption_note": "载客量、航程和燃油仍需权衡。"
+    },
+    "turbojets": {
+      "name": "涡轮喷气发动机",
+      "direction": "aviation_manufacturing",
+      "available_from": 1941,
+      "prerequisites": [
+        "gas_turbines",
+        "precision_grinders"
+      ],
+      "effect_note": "航空厂可向飞机项目提供喷气动力。",
+      "adoption_note": "试制能力与批量供应分开，缺检修条件会压低出勤率。"
+    },
+    "submarine_cable_network": {
+      "name": "海底电缆网",
+      "direction": "telecommunications",
+      "available_from": 1901,
+      "prerequisites": [
+        "civil_telegraph"
+      ],
+      "effect_note": "接通的港口可在船到前收到海外报价。",
+      "adoption_note": "无岸站和转发网的内陆地区仍等邮路。"
+    },
+    "long_distance_telephony": {
+      "name": "远程电话网",
+      "direction": "telecommunications",
+      "available_from": 1927,
+      "prerequisites": [
+        "telephone_repeaters"
+      ],
+      "effect_note": "企业和工会能安排异地实时磋商。",
+      "adoption_note": "双方均须接通并承担话费，电话承诺仍受授权限制。"
+    },
+    "teleprinters": {
+      "name": "电传打字",
+      "direction": "telecommunications",
+      "available_from": 1935,
+      "prerequisites": [
+        "civil_telegraph",
+        "automatic_exchange"
+      ],
+      "effect_note": "分支机构可保留同一份书面命令，减少转抄等待。",
+      "adoption_note": "只覆盖接入该网的办事处。"
+    },
+    "rural_post": {
+      "name": "乡村投递",
+      "direction": "postal_services",
+      "available_from": 1900,
+      "prerequisites": [
+        "railway_post"
+      ],
+      "effect_note": "乡村读者可订阅异地报刊，函件能寄到村镇。",
+      "adoption_note": "按真实末段路程计算送达时间。"
+    },
+    "international_postal_agreements": {
+      "name": "国际邮路协定",
+      "direction": "postal_services",
+      "available_from": 1930,
+      "prerequisites": [
+        "scheduled_airmail"
+      ],
+      "effect_note": "跨境通信可按共同费率结算，缩短中转积压。",
+      "adoption_note": "缔约国和通航线路外不适用。"
+    },
+    "intermodal_bills": {
+      "name": "联运票据",
+      "direction": "transport_management",
+      "available_from": 1931,
+      "prerequisites": [
+        "rail_dispatch"
+      ],
+      "effect_note": "两家承运组织可分段接续同一票货，查出卡在哪个站。",
+      "adoption_note": "港口与车站须共同承认单据，不能提前确认到货。"
+    },
+    "international_air_traffic_control": {
+      "name": "国际航管",
+      "direction": "transport_management",
+      "available_from": 1945,
+      "prerequisites": [
+        "civil_air_navigation",
+        "aerodrome_control"
+      ],
+      "effect_note": "航空机构能协商跨境班次和备降机场。",
+      "adoption_note": "签约和获得机场时段后才能执行。"
+    },
+    "cost_of_living_surveys": {
+      "name": "生活费调查",
+      "direction": "population_statistics",
+      "available_from": 1910,
+      "prerequisites": [
+        "census_tabulation"
+      ],
+      "effect_note": "统计局和行业协会可比较不同地区家庭实际购买力。",
+      "adoption_note": "样本偏在城市时，不能代表全部农村。"
+    },
+    "sample_surveys": {
+      "name": "抽样调查",
+      "direction": "population_statistics",
+      "available_from": 1935,
+      "prerequisites": [
+        "census_tabulation",
+        "experimental_plot_statistics"
+      ],
+      "effect_note": "组织可用较低成本估计会员或选民的意见分布。",
+      "adoption_note": "保留样本范围和误差，调查不代替正式表决。"
+    },
+    "national_income_accounting": {
+      "name": "国民收入核算",
+      "direction": "population_statistics",
+      "available_from": 1941,
+      "prerequisites": [
+        "budget_audit",
+        "cost_of_living_surveys"
+      ],
+      "effect_note": "可对比产业收入、家庭收入和政府支出。",
+      "adoption_note": "未上报区域留空，转移支付不重复计产出。"
+    },
+    "community_clinics": {
+      "name": "社区卫生站",
+      "direction": "public_health",
+      "available_from": 1900,
+      "prerequisites": [
+        "vital_registers"
+      ],
+      "effect_note": "地方组织能按辖区登记服务缺口，居民可申请基层照护。",
+      "adoption_note": "须有实际人员和预算。"
+    },
+    "housing_surveys": {
+      "name": "城市住房调查",
+      "direction": "public_health",
+      "available_from": 1920,
+      "prerequisites": [
+        "vital_registers",
+        "cost_of_living_surveys"
+      ],
+      "effect_note": "市政机构可按拥挤程度安排住宅和排水项目。",
+      "adoption_note": "统计本身不增加床位或房屋。"
+    },
+    "public_health_network": {
+      "name": "公共医疗网络",
+      "direction": "public_health",
+      "available_from": 1946,
+      "prerequisites": [
+        "community_clinics",
+        "executive_budget"
+      ],
+      "effect_note": "互助会与公立医院可签订转诊和分担协议。",
+      "adoption_note": "床位不足时仍排队，按实际就诊记账。"
+    },
+    "local_self_government": {
+      "name": "地方自治",
+      "direction": "public_administration",
+      "available_from": 1900,
+      "prerequisites": [
+        "professional_civil_service"
+      ],
+      "effect_note": "地方议会能提出由本地预算承担的项目。",
+      "adoption_note": "权限须来自章程或法律，不能挪用上级资金。"
+    },
+    "administrative_appeals": {
+      "name": "行政申诉",
+      "direction": "public_administration",
+      "available_from": 1911,
+      "prerequisites": [
+        "professional_civil_service"
+      ],
+      "effect_note": "成员和地方团体可对越权决定申请复核。",
+      "adoption_note": "被复核事项能否暂停，取决于现行程序。"
+    },
+    "public_works_planning": {
+      "name": "公共工程计划",
+      "direction": "public_administration",
+      "available_from": 1932,
+      "prerequisites": [
+        "executive_budget"
+      ],
+      "effect_note": "行政组织可比较失业救济与修路项目的人力需求。",
+      "adoption_note": "项目只有实际雇人并支付后才改变就业。"
+    },
+    "postwar_reconstruction": {
+      "name": "战后重建",
+      "direction": "public_administration",
+      "available_from": 1947,
+      "prerequisites": [
+        "executive_budget",
+        "national_income_accounting"
+      ],
+      "effect_note": "政府可在住宅、铁路和工业重建间排定次序。",
+      "adoption_note": "仅对受损地区有效，重建挤占其他投资。"
+    },
+    "collective_bargaining": {
+      "name": "集体谈判",
+      "direction": "labour_relations",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "会员可授权工会代表按工种向企业提出工资和工时条件。",
+      "adoption_note": "授权范围、生活成本以及企业能付多少共同决定能否成交。"
+    },
+    "strike_funds": {
+      "name": "罢工基金",
+      "direction": "labour_relations",
+      "available_from": 1900,
+      "prerequisites": [
+        "collective_bargaining"
+      ],
+      "effect_note": "工会能把实收会费用于停工期间的救济。",
+      "adoption_note": "看账户可用余额和领取人数，不能把会费上限当收入。"
+    },
+    "labour_arbitration": {
+      "name": "劳动仲裁",
+      "direction": "labour_relations",
+      "available_from": 1906,
+      "prerequisites": [
+        "collective_bargaining"
+      ],
+      "effect_note": "争议双方可共同接受第三方协调。",
+      "adoption_note": "雇主或工会拒绝参与时，原争议继续。"
+    },
+    "sectoral_agreements": {
+      "name": "行业联约",
+      "direction": "labour_relations",
+      "available_from": 1912,
+      "prerequisites": [
+        "collective_bargaining"
+      ],
+      "effect_note": "同业多家工会可合提工资底线。",
+      "adoption_note": "协议只约束实际签署并有执行权限的企业。"
+    },
+    "eight_hour_day": {
+      "name": "八小时工作制",
+      "direction": "labour_relations",
+      "available_from": 1919,
+      "prerequisites": [
+        "collective_bargaining"
+      ],
+      "effect_note": "工会可要求缩短工时，企业可选择增班或减少产量。",
+      "adoption_note": "协议落地后才调整工时，额外班次要实际雇人。"
+    },
+    "collective_agreement_enforcement": {
+      "name": "团体协约保障",
+      "direction": "labour_relations",
+      "available_from": 1949,
+      "prerequisites": [
+        "labour_arbitration"
+      ],
+      "effect_note": "工会可追究已签协议的执行情况，提出集体申诉。",
+      "adoption_note": "受承认的协议才可走正式救济。"
+    },
+    "industrial_injury_aid": {
+      "name": "工伤互助",
+      "direction": "social_security",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "工会可在预算中为受伤会员保留共同救济金。",
+      "adoption_note": "按资格与实际余额赔付，未参保人员不自动领取。"
+    },
+    "old_age_insurance": {
+      "name": "养老保险",
+      "direction": "social_security",
+      "available_from": 1908,
+      "prerequisites": [
+        "vital_registers"
+      ],
+      "effect_note": "组织可按缴费和资格留存养老账户。",
+      "adoption_note": "支付来自缴费、补助或现存储备，亏空须处理。"
+    },
+    "unemployment_insurance": {
+      "name": "失业保险",
+      "direction": "social_security",
+      "available_from": 1911,
+      "prerequisites": [
+        "industrial_injury_aid"
+      ],
+      "effect_note": "行业组织能在裁员后短期补助失业会员。",
+      "adoption_note": "持续萧条会耗尽储备，给付期满后重新议定。"
+    },
+    "integrated_social_insurance": {
+      "name": "综合社会保险",
+      "direction": "social_security",
+      "available_from": 1942,
+      "prerequisites": [
+        "old_age_insurance",
+        "unemployment_insurance",
+        "executive_budget"
+      ],
+      "effect_note": "可讨论跨行业统筹，减少单一行业衰退时断付。",
+      "adoption_note": "建立统筹前须解决缴费、资格和接管旧负债三项争议。"
+    },
+    "public_primary_schools": {
+      "name": "公共小学",
+      "direction": "education",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "地方可设长期学额，识字能力随实际就学人群累积。",
+      "adoption_note": "先有经费、校舍和师资，不能当年改变所有成年人口。"
+    },
+    "workers_evening_schools": {
+      "name": "工人夜校",
+      "direction": "education",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "工会可用会费开班，帮助轮班会员读懂账目和议案。",
+      "adoption_note": "上课时间与加班冲突，未到课的人没有自动收益。"
+    },
+    "vocational_education": {
+      "name": "职业教育",
+      "direction": "education",
+      "available_from": 1905,
+      "prerequisites": [
+        "public_primary_schools"
+      ],
+      "effect_note": "工厂和学校能订立学徒合作安排。",
+      "adoption_note": "训练会占用师傅的工时，结业后才补足岗位。"
+    },
+    "university_research_institutes": {
+      "name": "大学研究所",
+      "direction": "education",
+      "available_from": 1910,
+      "prerequisites": [],
+      "effect_note": "多家组织可共同出资研究一个课题。",
+      "adoption_note": "共享成果由协议决定，研究者不能被重复占用。"
+    },
+    "adult_literacy": {
+      "name": "成人扫盲",
+      "direction": "education",
+      "available_from": 1930,
+      "prerequisites": [
+        "workers_evening_schools"
+      ],
+      "effect_note": "乡镇和工会可集中为成年群体开设识字班。",
+      "adoption_note": "须有本地语言教材与出勤，学习效果随实际接触增长。"
+    },
+    "public_higher_education": {
+      "name": "公费高等教育",
+      "direction": "education",
+      "available_from": 1945,
+      "prerequisites": [
+        "university_research_institutes"
+      ],
+      "effect_note": "增加普通家庭进入专业岗位的机会。",
+      "adoption_note": "须追加实际学额，已有技能短缺不会立刻消失。"
+    },
+    "delegate_mandates": {
+      "name": "代表授权",
+      "direction": "governance",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "成员可授权代表代提、代议有限事项，并看到有效期。",
+      "adoption_note": "保留现有章程授予的提案、表决与代表权。扩展授权仍需当事组织按章办理。"
+    },
+    "member_audits": {
+      "name": "会员审计",
+      "direction": "governance",
+      "available_from": 1900,
+      "prerequisites": [
+        "budget_audit"
+      ],
+      "effect_note": "会员可以要求分列会费、项目支出与留存金。",
+      "adoption_note": "能查看不等于能支配资金，拒绝公开会引发争议。"
+    },
+    "federated_associations": {
+      "name": "联合会制",
+      "direction": "governance",
+      "available_from": 1907,
+      "prerequisites": [
+        "delegate_mandates"
+      ],
+      "effect_note": "多个地方组织能按约定派代表共同议事。",
+      "adoption_note": "同一份支持不能在两级重复投票，保留唯一直接上级。"
+    },
+    "works_councils": {
+      "name": "车间委员会",
+      "direction": "governance",
+      "available_from": 1918,
+      "prerequisites": [
+        "collective_bargaining",
+        "delegate_mandates"
+      ],
+      "effect_note": "工人代表可对调班、停工和薪酬提出具体方案。",
+      "adoption_note": "只有取得相应决策权限时才直接改变排班。"
+    },
+    "delegate_recall": {
+      "name": "代表罢免",
+      "direction": "governance",
+      "available_from": 1930,
+      "prerequisites": [
+        "delegate_mandates"
+      ],
+      "effect_note": "会员可在任内发起对代表的撤换程序。",
+      "adoption_note": "既有决议按章处理，换人不抹掉已登记的组织债务。"
+    },
+    "secret_ballots": {
+      "name": "秘密投票",
+      "direction": "elections",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "可讨论让个人选票保密，公开总票数与核算规则。",
+      "adoption_note": "章程采纳后才影响公开施压与派系监督。"
+    },
+    "proportional_representation": {
+      "name": "比例代表制",
+      "direction": "elections",
+      "available_from": 1900,
+      "prerequisites": [
+        "delegate_mandates"
+      ],
+      "effect_note": "可比较按票分席和按选区胜出对少数派的影响。",
+      "adoption_note": "只有实际改选才改变席位，不能改写已决议案。"
+    },
+    "party_branches": {
+      "name": "政党支部",
+      "direction": "elections",
+      "available_from": 1910,
+      "prerequisites": [
+        "delegate_mandates"
+      ],
+      "effect_note": "地方支部能把本地诉求转交全国代表会议。",
+      "adoption_note": "支部要实际存在并送达，不给全国统一支持率。"
+    },
+    "coalition_government": {
+      "name": "联合执政",
+      "direction": "elections",
+      "available_from": 1920,
+      "prerequisites": [
+        "proportional_representation"
+      ],
+      "effect_note": "不足以独立组阁的派别可以谈判共同纲领。",
+      "adoption_note": "承诺受双方权限限制，退出会影响其后表决。"
+    },
+    "cooperative_economics": {
+      "name": "合作经济",
+      "direction": "economic_thought",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "消费者可共同出资开办合作社，讨论返还盈余。",
+      "adoption_note": "共同采购要有真实需求，亏损也由合同承担。"
+    },
+    "trade_protection": {
+      "name": "保护贸易",
+      "direction": "economic_thought",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "生产者可以要求关税保护，进口商与使用进口料的工厂可能反对。",
+      "adoption_note": "只有有权行政机关通过后才更改税费。"
+    },
+    "economic_planning": {
+      "name": "计划经济",
+      "direction": "economic_thought",
+      "available_from": 1918,
+      "prerequisites": [
+        "census_tabulation"
+      ],
+      "effect_note": "组织可提出用配额和计划订单分配短缺投入。",
+      "adoption_note": "计划量受库存与运输限制，计划不生成物资。"
+    },
+    "effective_demand": {
+      "name": "有效需求理论",
+      "direction": "economic_thought",
+      "available_from": 1936,
+      "prerequisites": [
+        "cost_of_living_surveys"
+      ],
+      "effect_note": "公共部门能提出失业期间举债扩大采购的方案。",
+      "adoption_note": "受信用和偿债能力制约，实际支出才带来订单。"
+    },
+    "balance_of_payments_coordination": {
+      "name": "国际收支协调",
+      "direction": "economic_thought",
+      "available_from": 1944,
+      "prerequisites": [
+        "executive_budget",
+        "national_income_accounting"
+      ],
+      "effect_note": "跨国协定可安排结算和短期支付支持。",
+      "adoption_note": "缔约方实际出资才有额度。"
+    },
+    "cheap_press": {
+      "name": "廉价报刊",
+      "direction": "press",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "出版商可选低价扩大读者，工会也可办小报。",
+      "adoption_note": "纸张、发行费用、识字与读者负担能力限制销量。"
+    },
+    "news_agencies": {
+      "name": "现代通讯社",
+      "direction": "press",
+      "available_from": 1900,
+      "prerequisites": [
+        "civil_telegraph"
+      ],
+      "effect_note": "多地报纸可购买同一消息并自行决定刊发。",
+      "adoption_note": "同一稿源的转载不算多次独立证实。"
+    },
+    "investigative_reporting": {
+      "name": "调查报道",
+      "direction": "press",
+      "available_from": 1905,
+      "prerequisites": [
+        "cheap_press"
+      ],
+      "effect_note": "记者可追查会费流向、工厂事故或未兑现的承诺。",
+      "adoption_note": "须接触到记录和当事团体，无法自动公开内部账本。"
+    },
+    "daily_newspapers": {
+      "name": "日报发行",
+      "direction": "press",
+      "available_from": 1910,
+      "prerequisites": [
+        "cheap_press",
+        "news_agencies"
+      ],
+      "effect_note": "有稳定稿源和投递的城市能从周报转向日报。",
+      "adoption_note": "实际用纸、人力与投递费用按期结算。不能靠重刊同一条消息重复增加认同和声望。"
+    },
+    "illustrated_weeklies": {
+      "name": "图片周刊",
+      "direction": "press",
+      "available_from": 1925,
+      "prerequisites": [
+        "cheap_press"
+      ],
+      "effect_note": "现场报道与图片可触及更多读者，也让异地文化活动受到关注。",
+      "adoption_note": "图片须送到编辑部，错误报道仍有更正成本。"
+    },
+    "wartime_press_censorship": {
+      "name": "战时新闻审查",
+      "direction": "press",
+      "available_from": 1939,
+      "prerequisites": [
+        "news_agencies"
+      ],
+      "effect_note": "政府可以要求推迟敏感战报，报社可能抗议或另寻渠道。",
+      "adoption_note": "实施须有现行权限，延误也会伤害公信力。"
+    },
+    "radio_broadcasting": {
+      "name": "无线电广播",
+      "direction": "broadcasting",
+      "available_from": 1920,
+      "prerequisites": [
+        "thermionic_triode"
+      ],
+      "effect_note": "早晚新闻、音乐和公开演讲能触达低识字群体。",
+      "adoption_note": "有节目、接收机和覆盖才有听众，共听按人群去重。"
+    },
+    "national_broadcast_network": {
+      "name": "全国联播",
+      "direction": "broadcasting",
+      "available_from": 1927,
+      "prerequisites": [
+        "radio_broadcasting",
+        "telephone_repeaters"
+      ],
+      "effect_note": "地方台可以同时转播重要消息，缩小不同城市的知情时差。",
+      "adoption_note": "转播挤占地方节目，断线地区不能同步收听。"
+    },
+    "television_broadcasting": {
+      "name": "电视播送",
+      "direction": "broadcasting",
+      "available_from": 1936,
+      "prerequisites": [
+        "radio_broadcasting"
+      ],
+      "effect_note": "城市试播站可放映现场演出和新闻。",
+      "adoption_note": "收视设备稀少，初期只覆盖少数场所。"
+    },
+    "public_broadcasting_charters": {
+      "name": "公共广播章程",
+      "direction": "broadcasting",
+      "available_from": 1948,
+      "prerequisites": [
+        "national_broadcast_network"
+      ],
+      "effect_note": "广播机构可争取编辑独立、地方时段和公开预算。",
+      "adoption_note": "政府出资、商业赞助与会员缴费会引发不同争议。"
+    },
+    "film_projection": {
+      "name": "电影放映",
+      "direction": "film",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "剧院和巡回放映队可把同一部作品带到多个城镇。",
+      "adoption_note": "须有拷贝和场地，按实际场次和观众结算。"
+    },
+    "newsreels": {
+      "name": "新闻短片",
+      "direction": "film",
+      "available_from": 1910,
+      "prerequisites": [
+        "film_projection"
+      ],
+      "effect_note": "当地事件可随影院排片传播，给远方观众留下可见记录。",
+      "adoption_note": "传播速度受拍摄、冲印和运输限制。"
+    },
+    "film_montage": {
+      "name": "电影蒙太奇",
+      "direction": "film",
+      "available_from": 1920,
+      "prerequisites": [
+        "film_projection"
+      ],
+      "effect_note": "电影团体可用不同剪辑表达对同一事件的不同解释。",
+      "adoption_note": "观众判断受经验和信任影响，不能保证认同。"
+    },
+    "sound_film": {
+      "name": "有声电影",
+      "direction": "film",
+      "available_from": 1927,
+      "prerequisites": [
+        "film_projection",
+        "electrical_recording"
+      ],
+      "effect_note": "影片可以带对白和音乐，增加语言市场和配音选择。",
+      "adoption_note": "影院要换设备，语言不通会限制跨区接受。"
+    },
+    "documentary_film": {
+      "name": "纪录电影",
+      "direction": "film",
+      "available_from": 1935,
+      "prerequisites": [
+        "newsreels"
+      ],
+      "effect_note": "生产、失业或战地生活可以成为公共争论的材料。",
+      "adoption_note": "能否上映取决于发行渠道和审查。"
+    },
+    "neorealist_cinema": {
+      "name": "新现实主义",
+      "direction": "film",
+      "available_from": 1945,
+      "prerequisites": [
+        "film_projection"
+      ],
+      "effect_note": "战后创作者可直接呈现住房短缺、失业与复员生活。",
+      "adoption_note": "作品可能引起救助倡议，也可能被地方机构抵制。"
+    },
+    "public_libraries": {
+      "name": "公共图书馆",
+      "direction": "cultural_policy",
+      "available_from": 1900,
+      "prerequisites": [],
+      "effect_note": "城市和社团可订购报刊、提供阅览与夜间讲座。",
+      "adoption_note": "藏书须真实购入，读者要能抵达并读懂。"
+    },
+    "mother_tongue_education": {
+      "name": "母语教育",
+      "direction": "cultural_policy",
+      "available_from": 1910,
+      "prerequisites": [
+        "public_primary_schools"
+      ],
+      "effect_note": "地方组织可争取母语教材和双语授课。",
+      "adoption_note": "教材、师资和政策缺一不可，语言争议可能扩大。"
+    },
+    "arts_funding": {
+      "name": "文艺资助",
+      "direction": "cultural_policy",
+      "available_from": 1925,
+      "prerequisites": [
+        "budget_audit"
+      ],
+      "effect_note": "地方预算可资助剧团、刊物、公共展览或学校。",
+      "adoption_note": "额度有限，受资助者和被排除者会有不同评价。"
+    },
+    "cultural_censorship": {
+      "name": "文化审查",
+      "direction": "cultural_policy",
+      "available_from": 1933,
+      "prerequisites": [],
+      "effect_note": "政权可依权限限制作品流通，社团可申诉或组织异地出版。",
+      "adoption_note": "公开渠道萎缩不等于观念消失，可能转为小范围传播。"
+    },
+    "cultural_exchange": {
+      "name": "文化交流",
+      "direction": "cultural_policy",
+      "available_from": 1950,
+      "prerequisites": [
+        "public_libraries"
+      ],
+      "effect_note": "不同地区学校和社团可交换作品、安排巡演与翻译。",
+      "adoption_note": "以实际到访与受众为准，外交协定本身不产生认同。"
+    }
+  }
+}
