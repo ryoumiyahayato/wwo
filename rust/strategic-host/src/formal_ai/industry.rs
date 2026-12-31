@@ -438,7 +438,7 @@ impl InitialWorld {
             if operator == *id && repeated_loss && self.ledger.default_account(&firm).is_some_and(|a| a.cash == 0) {
                 if let Some(shortfall) = self.uncovered_losses(&firm, previous, result) {
                     let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
-                    distressed.push((plant.clone(), shortfall, recovery));
+                    distressed.push((plant.clone(), shortfall, recovery.then_some(signal.startup_batches)));
                     continue;
                 }
             }

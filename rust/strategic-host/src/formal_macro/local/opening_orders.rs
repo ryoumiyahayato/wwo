@@ -5,7 +5,7 @@ use crate::formal_household::demand::{self, Account, Good, Tier};
 
 impl MacroEconomy {
     pub(crate) fn open_carried_retail_orders(
-        &mut self, people: &BTreeMap<String, LocalInputs>, ledger: &mut Ledger,
+        &mut self, people: &BTreeMap<String, LocalInputs>, ledger: &mut Ledger, residential_power: bool,
     ) -> io::Result<()> {
         let goods = &self.inputs.commodities;
         for (center, node) in &mut self.local {
@@ -42,15 +42,22 @@ impl MacroEconomy {
             let mut bids = Vec::new();
             for (i, g) in goods.iter().enumerate() {
                 let id = &g.commodity_id;
-                // These already schedule straight from the subsistence/service basket.
-                if essential(id) || g.target_stock_days <= 0. || offers.bought[i] == 0 { continue; }
-                let desired = offers.bought[i] as f64 / 1000.;
-                let on_shelf = node.goods[id].inventory;
-                let uncovered = (desired * g.target_stock_days.max(1.) - on_shelf).clamp(0., desired);
-                let already_ordered = node.funded_daily_orders(id)
-                    + node.paid_orders.get(id).map_or(0., |o| o[0])
-                    + node.export_bids.get(id).copied().unwrap_or_default();
-                let milli = ((uncovered - already_ordered).max(0.) * 1000.).floor() as u64;
+                if essential(id) || offers.bought[i] == 0 { continue; }
+                let milli = if residential_power && center == "market:center:place:paris" && id == "electricity_service" {
+                    // Instant residential service has no warehouse. Deduct only
+                    // the household order on this circuit, never industrial bids.
+                    let [paid, open] = node.funded_household_orders(id);
+                    offers.bought[i].saturating_sub(((paid + open) * 1000.).round() as u64)
+                } else {
+                    if g.target_stock_days <= 0. { continue; }
+                    let desired = offers.bought[i] as f64 / 1000.;
+                    let on_shelf = node.goods[id].inventory;
+                    let uncovered = (desired * g.target_stock_days.max(1.) - on_shelf).clamp(0., desired);
+                    let already_ordered = node.funded_daily_orders(id)
+                        + node.paid_orders.get(id).map_or(0., |o| o[0])
+                        + node.export_bids.get(id).copied().unwrap_or_default();
+                    ((uncovered - already_ordered).max(0.) * 1000.).floor() as u64
+                };
                 let allocated = demand::allocate_stock(milli.min(offers.bought[i]), offers.by_class[i]);
                 let total = allocated.iter().sum::<u64>();
                 if total == 0 { continue; }

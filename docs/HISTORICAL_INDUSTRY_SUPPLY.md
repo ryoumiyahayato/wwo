@@ -272,3 +272,17 @@ V3 首日开班报价每批收入 4.50 生丁，煤 4.25，水泥 0.125，工资
 
 - [哈尔科夫工业大学厂史](https://repository.kpi.kharkov.ua/server/api/core/bitstreams/4e3f4dc8-eef2-493d-8879-7e40f3f66674/content#page=57)记载 1897 年 2,530 名工人，年底首台机车，1898 年 11 月第 100 台。[早期金属断供](https://history.org.ua/LiberUA/978-966-02-7399-3/978-966-02-7399-3.pdf#page=35)与[境外设备采购](https://iriran.ru/sites/default/files/2024-03/EconomicHistory_2007.pdf#page=99)分别约束开局原料和设备来源。既有设备每日上限一批，空仓，未授制造技术。
 - [费城鲍尔温厂史](https://zimmer.fresnostate.edu/~gregl/Baldwin.pdf#page=110)记载两年分别制成 901、1,217 台。[东京大学订单研究表 2](https://www.iss.u-tokyo.ac.jp/publishments/dpf/pdf/f-196.pdf#page=25)给出 6,336、8,208 名工人，1900 年出口 365 台。以较早人数下取整，既有设备每日上限三批。保留原厂钢 168 吨、锯材 28 吨、机械 8.4 组，按实际用量扣除。两厂都从原资金池竞争周转款，按实招工。
+
+### V8 克利希既有机组
+
+原装一台机组每天至多十个 60 kWh 小批。只要开班就按目录九人各八小时计薪，一批和十批都需 72 人时。零批不记岗位。每批仍耗煤 50 kg、水泥 1 kg。扩建另计目录班组，收购按实留原线计，整线改造完工后取消原机班组。九人是目录参数，厂史没有逐班名单。
+
+开班取已接线家庭的有款订单，扣当班已发电量。报价按能卖出的电量计收入，材料按整批取用。尾批增加的收入不足以覆盖增量成本时放弃尾批。可用工资、原料或资金缩水后重算可行批数。工厂排产、购电和日终实收费分别记账。
+
+以 V7 结账量 153 kWh 和开班价格静算。发 120 kWh 可售 9 生丁，材料 8.75、工资 3.774，亏 3.524。第三批最多再售 33 kWh，增收 2.475，材料多耗 4.375。即使 600 kWh 全售仍亏 2.524。这个算例没有使用次日订单，也没有调电价。
+
+### V9 开姆尼茨机床部
+
+[1892 年厂史](https://de.wikisource.org/wiki/S%C3%A4chsische_Maschinenfabrik_zu_Chemnitz,_vorm._Rich._Hartmann)记载哈特曼厂 1857 年设机床部，1864 年扩建车间。全厂约 4,000 名工人、250 名职员。17 台蒸汽机和一台涡轮机合计 830 有效马力。23 台锅炉受热面积共 2,225 平方米。5,761 台机床为累计交付量。[萨克森铁路博物馆](https://www.sem-chemnitz.de/historisches/saechsische-maschinenfabrik-ag/)记载约 1900 年全厂出口占三成，销往 24 国。已见哈尔科夫设备采购，未见每日订货量。机床部没有独立产能表，只开放一份最小目录批次，生产上限每日 0.01 标准组。厂内空仓，向本地市场采购，须实招工。
+
+[市年鉴人口表](https://www.chemnitz.de/fileadmin/chemnitz/media/aktuell/publikationen/downloads/jahrbuch_17_18.pdf#page=34)列 1895 年 161,017 人、1900 年 206,913 人。[市界变动表](https://www.chemnitz.de/fileadmin/chemnitz/media/aktuell/publikationen/downloads/jahrbuch_17_18.pdf#page=24)列 1900 年 4、7、10 月分别并入 Gablenz、Altendorf、Kappel。元旦只沿用 1895 年市、邦比 161,017 / 3,787,688，在[原萨克森人口池](../data/historical_population_1900/opening_v43.json)内部估分匿名市场。保留其余市场的相对份额。城址核对 `reba:chandler:288` 和既有 1872 年莱比锡至开姆尼茨铁路端点。未另设运力。
