@@ -1,4 +1,5 @@
 use super::*;
+mod still;
 use wwo_map_lab::formal_bootstrap::{finance::private_credit::{BankStatus, EnterpriseStatus, LoanPurpose}, organization_registration::OrganizationRole};
 
 pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
@@ -94,6 +95,9 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
             list.note(format!("{good}损耗 {:.3} 吨", quantity as f64 / 1000.));
         }
     }
+    if may_view {
+        for entry in still::shift(w, &plant.firm()) { list.note(entry); }
+    }
     let money = w.organization_currency(&id);
     if let Some(account) = w.ledger().default_account(&plant.firm()) {
         list.text(format!("企业现金 {} · 可用 {}", money.amount(account.cash), money.amount(account.available)));
@@ -153,6 +157,7 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
         format!("本班新增应收 {} · 前欠余额 {}", money.amount(row.current_due), money.amount(row.prior_due)),
         "仅列本经营方的生产收付。已抵扣的料费和工资不重复列支。".into(),
     ];
+    lines.extend(still::shift(w, firm));
     for (good, (needed, reserve, local, dispatched, status)) in row.input_gaps {
         let name = w.macro_economy().commodity_info(&good).map_or("物料", |g| g.0);
         let gap = (needed - reserve - local).max(0);

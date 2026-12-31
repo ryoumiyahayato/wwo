@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 #[path = "private_distribution.rs"]
 mod private_distribution;
+#[path = "still_fuel.rs"]
+mod still_fuel;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(in crate::formal_bootstrap) enum Recruitment {
@@ -349,6 +351,8 @@ impl InitialWorld {
         let mut service = Vec::new();
         let mut shift_receipts=BTreeMap::<String,(i64,i64)>::new();
         let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
+        let still_charges = self.still_charges(boundary.current_day());
+        self.enterprises.still_fuel.clear();
         self.enterprises.industry_daily_batches.clear();
         let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
         let day = boundary.current_day();
@@ -522,7 +526,11 @@ impl InitialWorld {
             }
             // shift_stock uses the site's account, checked against the
             // current operator's wallet above before any wages or sales.
-            let line = plant.shift_stock(self.enterprises.material_stock(&firm), credit.as_deref());
+            let mut line = plant.shift_stock(self.enterprises.material_stock(&firm), credit.as_deref());
+            // Apply to this shift's working copy only. Tomorrow's capacity,
+            // purchases and retrofit decisions retain the installed recipe.
+            let charge = still_charges.get(&firm);
+            if let Some(charge) = charge { charge.apply(&mut line); }
             let plant = &line;
             if self.administrative_state
                     .get(plant.district_id)
@@ -844,6 +852,9 @@ impl InitialWorld {
                     }
                 }
                 self.enterprises.industry_daily_batches.insert(firm.clone(), completed);
+                if let Some(charge) = charge.filter(|_| completed == 1) {
+                    self.enterprises.still_fuel.insert(firm.clone(), charge.receipt(plant));
+                }
                 self.enterprises.industry_staffed_positions.insert(firm.clone(), worked_posts);
                 let named = &receipts[first_receipt..];
                 let watch_minutes = (shift_hours / watches) * 60;

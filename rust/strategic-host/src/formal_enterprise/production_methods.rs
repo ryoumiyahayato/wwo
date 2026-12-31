@@ -2690,6 +2690,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v19") => (WorldBootstrap::load_joint_industry_v19_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryStillFuel1900V19, "V19"),
         Ok("v18") => (WorldBootstrap::load_joint_industry_v18_candidate(&data, &water)?,
             EconomicOpening::JointIndustrySusu1900V18, "V18"),
         Ok("v17") => (WorldBootstrap::load_joint_industry_v17_candidate(&data, &water)?,
@@ -2714,7 +2716,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17 or v18")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18 or v19")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2793,7 +2795,20 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         let day = w.clock.current_day();
         let mut rows = BTreeMap::new();
         let mut flows = [0_f64; 6];
+        for firm in [FIRM, "firm:langkat_brandan"] {
+            if !w.still_fuel_applies(firm) { continue; }
+            if let Some(s) = w.still_fuel_shift(firm) {
+                eprintln!("B3 D{day} {stage} firm={firm} still_fuel_day={} source_day={:?} crude_kg={} residue_limit_kg={} residue_used_kg={} coal_used_kg={} coal_prepaid_kg={} coal_spot_kg={} retained_kg={}",
+                    s.day, s.source_day, s.crude_kg, s.residue_limit_kg, s.residue_used_kg,
+                    s.coal_used_kg, s.coal_prepaid_kg, s.coal_spot_kg, s.retained_kg);
+            } else {
+                eprintln!("B3 D{day} {stage} firm={firm} still_fuel=unknown");
+            }
+        }
         for node in w.macro_economy.local.values() {
+            if let Some(port) = node.susu.as_deref() {
+                eprintln!("B3 D{day} {stage} susu={}", serde_json::to_string(port)?);
+            }
             let g = &node.goods[GOOD];
             let lost = node.warehouse.as_ref().and_then(|wh| wh.last_day.lost_units.get(GOOD)).copied().unwrap_or(0.);
             for (v, q) in flows.iter_mut().zip([node.public_flows(GOOD).1, g.consumed,

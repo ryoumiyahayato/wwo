@@ -36,6 +36,21 @@ pub(crate) struct IndustryRoster<'a> {
 pub(crate) use industry::Line;
 pub(crate) use material::MaterialOrder;
 
+/// Actual shift readings. The next furnace charge depends on dated production
+/// and attendance records, never on this transient display.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct StillFuelShift {
+    pub day: i64,
+    pub source_day: Option<i64>,
+    pub residue_limit_kg: i64,
+    pub residue_used_kg: i64,
+    pub coal_used_kg: i64,
+    pub coal_prepaid_kg: i64,
+    pub coal_spot_kg: i64,
+    pub crude_kg: i64,
+    pub retained_kg: i64,
+}
+
 #[derive(Default, Deserialize)]
 pub(crate) struct EnterpriseOpening {
     #[serde(skip)]
@@ -118,6 +133,8 @@ pub(crate) struct Enterprises {
     /// Actual batches in the latest daily settlement, not nominal capacity.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_daily_batches: BTreeMap<String, i64>,
+    #[serde(skip)]
+    pub(crate) still_fuel: BTreeMap<String, StillFuelShift>,
     /// Zero-output counterpart of industry_daily_batches, keyed by the original plant firm.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_daily_stops: BTreeMap<String, crate::formal_macro::StoppedPlantAttribution>,
