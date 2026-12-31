@@ -9,6 +9,8 @@ mod observations;
 mod machinery;
 #[path = "agriculture_tractor.rs"]
 mod tractor;
+#[path = "agriculture_orders.rs"]
+mod orders;
 use crate::{
     formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT},
     formal_macro::{ag_modernization::{Field, CEREALS}, LocalInputs},
@@ -21,6 +23,7 @@ impl InitialWorld {
         &mut self, day: i64, minute: i64, inputs: &mut BTreeMap<String,LocalInputs>,
     ) -> io::Result<()> {
         if day < 1 { return Ok(()); }
+        self.expire_field_orders(day);
         let indices = CEREALS.map(|id| self.macro_economy.commodity_index(id).expect("standard cereal"));
         let calendar = Arc::clone(&self.ai_calendar);
         let due = &calendar.days[(day-1).rem_euclid(REVIEW_DAYS) as usize].taxes;
@@ -54,11 +57,25 @@ impl InitialWorld {
                 // installed scheme. Without recorded precipitation it cannot retain water.
                 let before = field.stage;
                 let mut sponsors = Vec::with_capacity(2);
+                let mut plot_budget = BTreeMap::new();
+                let mut budgets = &mut public_budgets;
                 if before == 0 || !field.private_works {
-                    if let Some(owner) = self.fiscal_district_owner(d).filter(|o| !self.player_directs(o)).map(str::to_owned) {
+                    if let Some(owner) = self.fiscal_district_owner(d).map(str::to_owned) {
                         if let Some(payer) = self.ledger.default_account(&owner).map(|a|a.account_id.to_owned())
                             .filter(|p|p==&format!("account:treasury:{owner}")) {
-                            let room = *public_budgets.entry(owner.clone()).or_insert_with(||self.discretionary_cash(&owner)/28);
+                            // A player mandate funds one plot. Works and adoption share
+                            // the same review cap, with no carry to another district.
+                            let room = if self.player_directs(&owner) {
+                                budgets = &mut plot_budget;
+                                let limit = self.technology_v2.field_orders.get(&d)
+                                    .filter(|o| o.owner == owner && o.center == center && o.crop == field.crop
+                                        && o.signed_day < day)
+                                    .map_or(0, |o| o.cap.min(self.discretionary_cash(&owner)));
+                                budgets.insert(owner.clone(),limit);
+                                limit
+                            } else {
+                                *budgets.entry(owner.clone()).or_insert_with(||self.discretionary_cash(&owner)/28)
+                            };
                             sponsors.push((false,owner,payer,room));
                         }
                     }
@@ -97,7 +114,7 @@ impl InitialWorld {
                         cost
                     } else {0};
                     if cost>0 {
-                        let pool=if private {&mut private_budgets} else {&mut public_budgets};
+                        let pool=if private {&mut private_budgets} else {&mut *budgets};
                         *pool.get_mut(&name).unwrap()-=cost;
                         // Commit the paid tranche before the independently fallible field dressing.
                         field.reviewed=day;
@@ -106,7 +123,7 @@ impl InitialWorld {
                     }
                 }
                 let dressed = before == 3 && self.operate_field_trials(&center,d,day,minute,rate,
-                    hectares,crop.phase,&mut field,input,&mut public_budgets)?;
+                    hectares,crop.phase,&mut field,input,budgets)?;
                 if !dressed && crop.phase != CropPhase::Dormant && rate>0 && input.classes[1] > 0. {
                     if let Ok(payer) = self.ledger.opening_class_account(&center,1) {
                         let balance=self.ledger.opening_cash_available(&payer)?;

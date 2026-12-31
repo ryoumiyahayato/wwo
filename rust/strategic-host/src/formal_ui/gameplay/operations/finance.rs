@@ -1,12 +1,67 @@
 use super::*;
 use wwo_map_lab::formal_bootstrap::{finance::private_credit::{BankStatus, EnterpriseStatus, LoanPurpose}, organization_registration::OrganizationRole};
 
-pub(super) fn draw(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
+pub(super) fn draw(list: &mut List, state: &State, map: &World, w: &InitialWorld, en: bool) {
     list.entries.push(Entry::FinanceTabs(state.tabs[Panel::Finance.index()]));
+    if matches!(state.picker, Picker::Fields | Picker::Field(..)) {
+        return field_orders(list,state,map,w,en);
+    }
+    if state.picker == Picker::None && state.selected[Panel::Finance.index()].is_none() && w.may_sign_field_orders() {
+        button(list,if en { "Public cereal plots · Spending orders" } else { "公营粮田 · 逐田授权" },Control::Picker(Picker::Fields));
+    }
     match state.tabs[Panel::Finance.index()] {
         1 => loans(list, state, w, en),
         2 => estates(list, state, w, en),
         _ => enterprises(list, state, w, en),
+    }
+}
+
+fn field_orders(list: &mut List, state: &State, map: &World, w: &InitialWorld, en: bool) {
+    let selected = match state.picker { Picker::Field(d,cap) => Some((d,cap)), _ => None };
+    let plots = w.player_field_plots(selected.map(|(d,_)|d));
+    back(list,Control::Picker(if selected.is_some() {Picker::Fields} else {Picker::None}));
+    list.heading(if en {"Public cereal plots"} else {"公营粮田"});
+    if plots.is_empty() {
+        list.note(if en {"No eligible cereal plots under your authority."} else {"当前辖内没有可签署的粮田"});
+        return;
+    }
+    for (owner,d,crop,stage,cap,left,next) in plots {
+        let grain = if en {["Wheat","Rye","Rice","Maize"]} else {["小麦","黑麦","水稻","玉米"]};
+        let label = format!("{} · {} · {stage}/3",district_name(map,d),grain[usize::from(crop)]);
+        let money = w.organization_currency(&owner);
+        let Some((_,limit)) = selected else {
+            let status = if cap > 0 {money.amount(cap)} else if en {"Unsigned".into()} else {"未授权".into()};
+            button(list,format!("{label} · {status}"),Control::Picker(Picker::Field(d,cap.max(100))));
+            continue;
+        };
+        let government = w.organization_display_name(&owner,en);
+        list.heading(&label);
+        list.text(if en {format!("{government} · Review in {next} days")} else {format!("{government} · 距审查 {next} 天")});
+        if let Some(cash) = w.player_field_cash(&owner) {
+            list.text(if en {format!("Available after reserves {}",money.amount(cash))}
+                else {format!("扣除偿债、战费和官员口粮预留后可用 {}",money.amount(cash))});
+        }
+        list.note(if en {"Three stages build channels, pump and basin. Later reviews fund pumping and eligible field methods."}
+            else {"分三期铺渠、装泵、蓄水。建成后按农时支付抽水、排涝、轮作、测土施肥、机耕挂接、机收和烘干。"});
+        if cap > 0 {
+            list.text(if en {format!("Current cap {} · {left} days left",money.amount(cap))}
+                else {format!("现行上限 {} · 剩余 {left} 天",money.amount(cap))});
+            offer(list,state,if en {"Suspend spending"} else {"暂停本田开支"},
+                if en {format!("{government} · {label} · Past payments stand.")}
+                else {format!("{government} · {label} · 停止后续公款支出，已付款不退。")},
+                Request::FieldOrder(owner.clone(),d,crop,0),true);
+        }
+        list.text(if en {format!("Proposed review cap {}",money.amount(limit))} else {format!("拟定每期上限 {}",money.amount(limit))});
+        for values in [[-100,100,1000],[-10000,10000,100000],[-1000000,1000000,10000000]] {
+            list.tabs(values.into_iter().map(|delta| {
+                let value = (limit+delta).clamp(1,1_000_000_000);
+                (money.signed(delta),super::super::Control::Operations(Control::Picker(Picker::Field(d,value))),false)
+            }).collect());
+        }
+        let detail = if en {format!("{government} · {label} · Up to {} per 28 days for 168 days. Replaces any prior order. Pay for actual works and eligible operations only.",money.amount(limit))}
+            else {format!("{government} · {label} · 授权 168 天，替换原令。每 28 天审查一次，工程和已掌握的田务作业合计最多 {}。当期按实付款，余额不结转。",money.amount(limit))};
+        offer(list,state,if en {"Sign spending order"} else {"签署本田预算"},detail,Request::FieldOrder(owner,d,crop,limit),true);
+        return;
     }
 }
 

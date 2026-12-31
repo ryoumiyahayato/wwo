@@ -32,6 +32,7 @@ pub(crate) enum Control {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Picker {
     None, Organizations, Recipes, ArmyDestination, Patrol, Blockade, LandingArmy, LandingPort, Loan, Banks,
+    Fields, Field(AdminId,i64),
 }
 
 pub(crate) struct State {
@@ -91,6 +92,7 @@ impl State {
         if self.picker != Picker::None {
             self.picker = match self.picker {
                 Picker::Banks => Picker::Loan,
+                Picker::Field(..) => Picker::Fields,
                 Picker::LandingPort => Picker::LandingArmy,
                 _ => Picker::None,
             };
@@ -117,6 +119,7 @@ enum Request {
     Convoy(String,u64,String),
     Landing { army: String, fleet: String, origin: String, destination: String },
     Loan(LoanOrder), Invest(String), Acquire(String, String),
+    FieldOrder(String,AdminId,u8,i64),
 }
 
 fn button(list: &mut List, label: impl Into<String>, c: Control) {
@@ -179,7 +182,7 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, w: &Init
         Panel::Actions => actions::draw(list, state, map, w),
         Panel::Government => government::draw(list, state, map, w, &display.hud.affairs),
         Panel::Forces => forces::draw(list, state, map, w, display.hud.military_grid, display.skin.english()),
-        Panel::Finance => finance::draw(list, state, w, display.skin.english()),
+        Panel::Finance => finance::draw(list, state, map, w, display.skin.english()),
     }
 }
 
@@ -317,6 +320,10 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
             let id = format!("player_landing_{}_{}", w.clock().snapshot().total_minutes, w.amphibious_landings().len());
             w.order_player_amphibious_landing(&id, &army, &fleet, &origin, wwo_map_lab::formal_bootstrap::navy::LandingTarget::Port(destination))?;
             Ok("跨海登陆已下达；运输、补给与敌海岸条件由海军系统核验".into())
+        }
+        Request::FieldOrder(owner,d,crop,cap) => {
+            w.set_player_field_order(&owner,d,crop,cap)?;
+            Ok(if cap == 0 { "已暂停本田后续开支" } else { "田务授权已签署，审查日按实际采购付款" }.into())
         }
         Request::Loan(mut order) => {
             order.id = format!("player_credit_{}_{}", w.clock().snapshot().total_minutes, w.private_credit().loans().count());

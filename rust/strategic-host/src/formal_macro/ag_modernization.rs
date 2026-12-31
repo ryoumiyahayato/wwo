@@ -4,6 +4,17 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) const CEREALS: [&str; 4] = ["wheat", "rye", "rice", "maize"];
 
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FieldOrder {
+    pub(crate) owner: String,
+    pub(crate) signer: String,
+    pub(crate) center: String,
+    pub(crate) crop: u8,
+    pub(crate) signed_day: i64,
+    pub(crate) cap: i64,
+}
+
 // A single experimental plot per sponsor and subject. Keep its original
 // catchment, even if political control of the district subsequently changes.
 #[derive(Serialize, Deserialize)]

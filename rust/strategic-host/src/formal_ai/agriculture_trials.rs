@@ -85,6 +85,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn validate_field_projects(&self) -> io::Result<()> {
         self.validate_field_studies()?;
+        self.validate_field_orders()?;
         for (center,node) in &self.macro_economy.local {
             if !node.seasonal.validate_drying(&node.farm_fields,self.clock.current_day()) {
                 return Err(invalid("unbacked dried grain in farmhouse stores"));
@@ -144,7 +145,7 @@ impl InitialWorld {
         if field.private_works || field.stage != 3 || rate <= 0 || self.clock.current_date().year < 1910 {
             return Ok(false);
         }
-        let Some(owner) = self.fiscal_district_owner(d).filter(|o| !self.player_directs(o)).map(str::to_owned)
+        let Some(owner) = self.fiscal_district_owner(d).map(str::to_owned)
             else { return Ok(false) };
         let Some(room) = budgets.get_mut(&owner) else { return Ok(false) };
         if *room <= 0 { return Ok(false); }
