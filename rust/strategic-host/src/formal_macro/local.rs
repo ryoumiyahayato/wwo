@@ -11,6 +11,7 @@ use crate::formal_ledger::producer_clearing::PlantInvoice;
 mod carryover;
 mod alloy;
 mod refining;
+mod freezing;
 mod spares;
 mod grid;
 mod trucks;
@@ -197,6 +198,8 @@ pub(crate) struct LocalInputs {
 pub(crate) struct LocalMarket {
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    frozen:Option<freezing::Parcel>,
     #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
     // Current unfilled counter demand, in kilograms and spendable centimes.
     // Not a reservation, payment or carry-over entitlement.
@@ -907,7 +910,7 @@ impl MacroEconomy {
                 id.into(),
                 LocalMarket {
                     farm: Default::default(), staffed_jobs: None, disappointment: 0.,
-                    short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
+                    frozen:None, short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
                     internal_use: BTreeMap::new(),
@@ -2867,6 +2870,11 @@ impl LocalMarket {
                 }
             }
         }
+        // Only funded households can draw on the sealed counter. Meal
+        // reservations above were bounded by the ordinary shelf alone.
+        let counter=self.frozen.as_ref().map(|p|p.available(day)).filter(|&q|q>0)
+            .and_then(|q|goods.iter().position(|g|g.commodity_id=="meat").map(|i|(i,q)));
+        if let Some((i,q))=counter {stock[i]+=q;}
         let (purchases, basic) = demand::settle_with_retail(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64,
             |i, c, factor| {
                 let q = carryover::order(&mut remainders[i][c], class_needs[c][i],
@@ -2874,6 +2882,11 @@ impl LocalMarket {
                 class_use[i][c][0] += q as f64 / 1000.;
                 q
             });
+        let mut frozen_sale=0;
+        if let Some((i,q))=counter {
+            frozen_sale=q.saturating_sub(stock[i]).min(purchases.bought[i]);
+            stock[i]=stock[i].saturating_sub(q-frozen_sale);
+        }
         // Today's survival and ordinary checkout is complete. Buy reserve lots
         // only with spare cash; keep a normal week of necessities liquid.
         let mut stored = vec![0u64; goods.len()];
@@ -2952,9 +2965,14 @@ impl LocalMarket {
             // can round a balance just below a milli-unit boundary up to it.
             // Keep positive residues and discard only round-off at sellout.
             let saved = stored[i] as f64 / 1000.;
-            let withdrawn = filled + saved;
+            let delivered=if id=="meat" && frozen_sale>0 {
+                self.frozen.as_mut().unwrap().sell(day,frozen_sale);
+                frozen_sale
+            } else {0};
+            let withdrawn = (purchases.bought[i]-delivered) as f64/1000. + saved;
             #[cfg(test)]
             {
+                if delivered>0 {split::post(None,id,Kind::TransferIn,delivered as f64/1000.);}
                 split::post(None, id, Kind::Household, filled);
                 split::rounding(None, id, row.inventory, -withdrawn, 0.);
                 split::rounding(None, id, -filled, -saved, 0.);
@@ -3121,7 +3139,7 @@ mod migration_cash_tests {
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
             farm: Default::default(), staffed_jobs: None, disappointment: 0.,
-            short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
+            frozen:None, short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,
             internal_use: BTreeMap::new(),

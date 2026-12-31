@@ -110,7 +110,8 @@ pub(super) const FIELD_TRIALS: [(&str, &str); 7] = [
 pub(super) const CARRIAGE_TRIALS:[(&str,&str);3]=[("submarine_cable_network","civil_telegraph"),
     ("cold_storage_transshipment","refrigerated_shipping"),("intermodal_bills","rail_dispatch")];
 
-pub(super) const MILL_TRIALS:[(&str,&str);7]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+pub(super) const MILL_TRIALS:[(&str,&str);8]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+    ("quick_freezing","centrifugal_chillers"),
     ("catalytic_refining","refinery_cracking"),
     ("regional_power_grid","ac_distribution"),("interconnected_dispatch","ac_distribution"),
     ("acceptance_sampling","statistical_process_control"),("interchangeable_parts_standards","statistical_process_control")];
@@ -150,6 +151,7 @@ impl Foundation {
             if self.research.directions[&candidate.direction].domain != domain
                 || id=="alloy_steel" && candidate.direction!="metallurgy"
                 || id=="catalytic_refining" && candidate.direction!="chemical_materials"
+                || id=="quick_freezing" && candidate.direction!="refrigeration"
                 || id=="motor_trucks" && candidate.direction!="combustion_engines"
                 || matches!(id,"regional_power_grid"|"interconnected_dispatch") && candidate.direction!="power_engineering"
                 || matches!(id,"acceptance_sampling"|"interchangeable_parts_standards") && candidate.direction!="quality_control"

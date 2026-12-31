@@ -569,7 +569,7 @@ impl Display<'_> {
                     orders.push(order);
                 } else {list.note(&label);}
             }
-            for (label,action) in record.refining {
+            for (label,action) in record.refining.into_iter().chain(record.freezing) {
                 if let Some(order)=action {
                     list.button(label,Control::Research(orders.len()));
                     orders.push(order);

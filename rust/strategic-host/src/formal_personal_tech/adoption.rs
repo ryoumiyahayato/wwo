@@ -70,6 +70,7 @@ impl InitialWorld {
             self.spare_adoption(owner,&mut out);
             self.grid_adoption(owner,&mut out);
             self.refining_adoption(owner,&mut out);
+            self.freezing_adoption(owner,&mut out);
             self.intermodal_adoption(owner,&mut out);
         }
         self.truck_adoption(owner, &mut out);

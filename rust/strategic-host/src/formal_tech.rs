@@ -451,6 +451,9 @@ impl InitialWorld {
         if self.alloy_study_site(owner) {
             for id in self.missing_research(owner,["alloy_steel"]) {effects.insert(id,1);}
         }
+        if self.freezing_site(owner) {
+            for id in self.missing_research(owner,["quick_freezing"]) {effects.insert(id,1);}
+        }
         if self.refining_site(owner) {
             for id in self.missing_research(owner,["catalytic_refining"]) {effects.insert(id,1);}
         }
@@ -528,6 +531,7 @@ impl InitialWorld {
         if id=="intermodal_bills" && (!self.intermodal_site(owner) || !self.intermodal_record(owner,day)) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) && !self.armory_alloy_site(owner) {return false;}
         if id=="catalytic_refining" && (!self.refining_site(owner) || !self.refining_record(owner,day)) {return false;}
+        if id=="quick_freezing" && (!self.freezing_site(owner) || !self.freezing_record(owner,day)) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
         if id=="interchangeable_parts_standards" && (!self.standard_site(owner) || !self.standard_record(owner,day)) {return false;}
         if id=="regional_power_grid" && (!self.grid_study_site(owner) || !self.grid_record(owner,day)) {return false;}
@@ -919,6 +923,7 @@ impl InitialWorld {
             .chain(self.field_project_receipts())
             .chain(self.alloy_receipts())
             .chain(self.refining_receipts())
+            .chain(self.freezing_receipts())
             .chain(self.truck_receipts())
             .chain(self.spare_receipts())
             .chain(self.grid_receipts())
@@ -1024,6 +1029,9 @@ impl InitialWorld {
                         self.political_organization(owner).is_none() && self.organization(owner).and_then(|o|o.firm.as_deref())
                             .and_then(|f|self.funded_site_base(f))
                             .is_none_or(|p|p.organization()!=*owner || p.recipe!="machine_works")
+                    } else if id=="quick_freezing" {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.freezing_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="catalytic_refining" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.refining_record(owner,minute/MINUTES_PER_DAY))
