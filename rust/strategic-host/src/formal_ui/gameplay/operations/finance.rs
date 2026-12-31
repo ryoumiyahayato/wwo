@@ -219,7 +219,7 @@ pub(super) fn kit_payments(w: &InitialWorld, firm: &str, op: &str, lines: &mut V
     use super::super::pages::instant;
     let money = w.organization_currency(op);
     let rows = w.player_kit_payments(firm)?;
-    for order in rows.chunk_by(|a, b| a.minute == b.minute && a.target == b.target) {
+    for order in rows.chunk_by(|a, b| a.order == b.order) {
         let first = &order[0];
         let target = wwo_map_lab::tech_pm::catalog().method(first.target)?.name_zh.as_str();
         let total: i128 = order.iter().map(|row| i128::from(row.lot.purchase_centimes)
@@ -228,6 +228,17 @@ pub(super) fn kit_payments(w: &InitialWorld, firm: &str, op: &str, lines: &mut V
         lines.push(format!("货税及净运费合计 {}", money.ledger_amount(total)));
         if let Some((at, paid)) = first.installed {
             lines.push(format!("{} 开工 · 整单另付安装费 {}", instant(at), money.amount(paid)));
+            if let Some(days) = first.remaining_days {
+                lines.push(format!("改装停产中 · 剩余 {days} 天"));
+            }
+            if let Some(end) = first.completed_minute {
+                lines.push(format!("{} 改装完工 · {target}", instant(end)));
+                if let Some((close, batches)) = first.latest_shift {
+                    lines.push(format!("{} 最近一班实产 {batches} 批", instant(close)));
+                } else if w.clock().current_day() * 1440 == end {
+                    lines.push("本次日结完成改装，下一班再核实产。".into());
+                }
+            }
         }
         for row in order {
             let lot = row.lot;

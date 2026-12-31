@@ -386,3 +386,14 @@ V3 首日实测每 60 kWh 预计亏损 3.649 生丁。旧稿误用目录煤价�
 - 同一市场公仓凭实际结算超过柜台的部分领货。外运按已签现货运单扣仓。新到货不回填期初进口批。每源期初等于柜台领用、调出、仓损和余额之和。照明观察已含柜台与进口仓，单列仓量不能再加一次。全国原柜台账仅含一般可认领货。
 - [机械补料](../rust/strategic-host/src/formal_bootstrap/bulk_trade/restart.rs)只处理原装独立机械厂的钢和橡胶。原委托先结，扣厂内料、公共现货和在途后仍缺一周、同仓该品当日尚未购入时，按目录天数和资金上限询价。逐个运槽校实际售价、损失、保费、运费和税。只为有实货的最小有利批补足原券，港煤最后取余量。不增加生产日耗或委托期限。
 - [电表进位](../rust/strategic-host/src/formal_household/demand.rs)分五个住宅账户。每分十亿刻，先抵同表同层的旧余量，再对本次实交余款进整分，进位记回原表。签约仍按原款冻结，实交为零不动余量。没有现金返还、转户、另付厂款或新增贷款。
+
+### V15 购机排产、朗卡特油路与厂用照明
+
+`f3a625188` 先按原序为在手委托分配货款、原料和工时，再受理整套购机意向。共用中心、工池或账户时不能挤掉后续可付委托。跨仓优先有现料、可盈利且能交齐的厂。意向不发货，估算批数不入库。
+
+[荷印政府年度报告，第 129 页](https://repository.overheid.nl/frbr/sgd/19011902/0000365001/1/pdf/SGD_19011902_0001232.pdf#page=129)记 Telaga Said 炼制油品 1899 年 67,966,400 升，1900 年 40,706,000 升。统计含多种油品，另列的 Boekit Mas 未并入。[Darini，第 1205–1207 页](https://www.atlantis-press.com/article/125983946.pdf#page=6)列出井场、管线、1892 年开工的 Pangkalan Brandan 炼厂和 Pangkalan Susu 港。炼厂铭牌日处理 2,400 桶。[美国地质调查局](https://pubs.usgs.gov/ar/20-6cont/report.pdf#page=193)记有咸水干扰供料和停工。1898 年后输华多为散装。上海箱油存量不能证明开局有该厂的直接班船。
+
+- [两处原装设施](../data/world_map/historical/industrial_langkat_v15.json)各按目录一班，均无厂内期初赠料。油井 680 岗，上限 20 吨原油。炼厂 900 岗，10 吨原油、0.5 吨煤对应 5.2 吨煤油、0.5 吨化工品。岗位及配方取游戏批量。两厂共用原 4381 区人口份额。未定年龄者沿用 55% 工时估计，不能充当已核成年工。
+- [原油专线](../rust/strategic-host/src/formal_macro/short_legs.rs)仅接本区井场与炼厂所在市场。各来源距离不一致，免去车运里程段。每吨始端 0.25 工时、2 分，另计卸货，日上限 20 吨，至少隔日交付。模型未计管线泵耗。无通用运路、自动出口或回填上海仓。
+- [BASF 公司年表，第 5 页](https://educacionquimica.wordpress.com/wp-content/uploads/2013/08/basf_nacimiento_industria_colorante_1865-1901_.pdf#page=5)记 1887 年 3 kW 机组点亮莱茵码头和煤场两盏弧灯。开局暂以该设备为上限。缺 1900 年原机留存和实测热耗。[Guy，1894](https://upload.wikimedia.org/wikipedia/commons/7/7f/Electric_light_and_power_-_giving_the_result_of_practical_experience_in_central-station_work_%28IA_electriclightpow00guyarich%29.pdf#page=76)给出小机每制动马力时 5 磅煤、发电效率 87% 和 330 W 弧灯例。合算约 3.496 kg/kWh。
+- [厂内结算](../rust/strategic-host/src/formal_macro/local/works_lighting.rs)限该厂已付薪班次的实际煤场作业，每吨 15 分钟。班初只领一次，新增进煤按实付时点排除重叠。当地民用暮光结束后每满两分钟记 11 Wh，不另估线损。额外占一名成年工的实际工时，另购整公斤余煤。短班工资按分向上取整，保留精确工资和进位，每分 60,000 刻。事故账按厂日整工时，未纳入零碎灯班。码头缺具名装卸时刻，暂不计用电。自用电不售出，不增加化工产量。

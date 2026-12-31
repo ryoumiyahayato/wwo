@@ -14,6 +14,52 @@ use crate::{
 
 const PREFIX: &str = "pm-order:";
 
+// Only the original dispatch belongs to the purchase batch. Rerouting
+// payments and refunds have their own receipts, even after a takeover.
+#[derive(Default)]
+struct KitInvoice {
+    payer: String,
+    started: Option<i64>,
+    receipts: BTreeSet<String>,
+}
+
+impl KitInvoice {
+    fn record(&mut self, world: &InitialWorld, lot: &FreightLot, plant: &IndustrialPlant) -> io::Result<()> {
+        let bad = || invalid("设备原合同货款、运费、关税或付款方不符");
+        let e = lot.equipment.as_ref().ok_or_else(bad)?;
+        let reference = lot.purchase_reference();
+        let purchase = format!("purchase:{reference}");
+        let owner = world.ledger.payment_party(&purchase, true).ok_or_else(bad)?;
+        let account = world.ledger.default_account(owner).ok_or_else(bad)?.account_id;
+        if self.receipts.is_empty() {
+            self.payer = account.to_owned();
+            self.started = e.installed_minute;
+        }
+        let unit = &world.macro_economy.local.get(&e.source_stock).ok_or_else(bad)?.unit;
+        let seller = Ledger::market_account_id(&world.macro_economy.markets().get(unit).ok_or_else(bad)?.id);
+        if owner != lot.owner || self.payer != account || self.started != e.installed_minute
+            || !self.receipts.insert(purchase.clone())
+            || !world.ledger.has_payment(&purchase, account, &seller, lot.purchase_centimes, "purchase", &reference)
+        { return Err(bad()); }
+        world.kit_invoice_at(lot, account, &reference, plant)?;
+        if let Some(first) = lot.dispatches.first() {
+            first.posted_fare(&world.ledger, account)?;
+            let ticket = first.reservation_id;
+            if !self.receipts.insert(format!("transport:fare:{ticket}")) { return Err(bad()); }
+            for i in 0..e.duties.len() {
+                if !self.receipts.insert(format!("equipment-duty:{ticket}:{i}")) { return Err(bad()); }
+            }
+        }
+        Ok(())
+    }
+
+    fn matches(&self, ledger: &Ledger, hold: &str) -> bool {
+        ledger.payment_batch_ids(hold).is_some_and(|ids| !self.receipts.is_empty()
+            && ids.len() == self.receipts.len()
+            && ids.iter().all(|id| id.as_str().is_some_and(|id| self.receipts.contains(id))))
+    }
+}
+
 /// Last closed shift, restricted to the current operator's account. Counter
 /// turnover is pooled by origin, never credited again to this factory.
 #[derive(Default)]
@@ -32,9 +78,13 @@ pub struct FactoryStatement {
 
 pub struct KitPayment<'a> {
     pub lot: &'a FreightLot,
+    pub order: &'a str,
     pub minute: i64,
     pub target: &'a str,
     pub installed: Option<(i64, i64)>,
+    pub remaining_days: Option<u16>,
+    pub completed_minute: Option<i64>,
+    pub latest_shift: Option<(i64, i64)>,
     pub duty: i128,
     pub legs: Vec<KitFare<'a>>,
 }
@@ -661,11 +711,14 @@ impl InitialWorld {
         let denied = || invalid("无权查看该厂设备付款账。");
         self.player_retrofit_operator(firm).ok_or_else(denied)?;
         if !self.economic_opening.industrial_feeders() { return Ok(Vec::new()); }
-        let plant = &self.enterprises.lines.get(firm).ok_or_else(denied)?.plant;
+        let line = self.enterprises.lines.get(firm).ok_or_else(denied)?;
+        let plant = &line.plant;
         let (_, owner, account) = self.industrial_principal(plant).ok_or_else(denied)?;
         let mut rows = Vec::new();
         let to = Ledger::market_account_id(&self.macro_economy.markets()[&plant.polity].id);
         let balance = self.ledger.default_account(&owner).ok_or_else(denied)?;
+        let jobs: BTreeMap<_, _> = line.state.contracts().map(|job| (job.started_minute, job)).collect();
+        let mut invoices = BTreeMap::<&str, KitInvoice>::new();
         let installations: BTreeMap<_, _> = self.ledger.account_receipts(&balance)
             .filter(|tx| !tx.incoming && tx.kind == "capital_equipment"
                 && tx.id == format!("tech_pm:{}:{}", plant.site(), tx.minute)
@@ -674,15 +727,21 @@ impl InitialWorld {
         for lot in self.freight.lots.values() {
             if lot.owner != owner { continue; }
             let Some(e) = &lot.equipment else { continue };
-            let Some((minute, buyer, target, _)) = parse_key(&e.hold) else { continue };
+            let Some((minute, buyer, target, lines)) = parse_key(&e.hold) else { continue };
             if buyer != firm || e.organization != plant.organization() { continue; }
             let bad = || invalid("设备货款、运费或退款凭证不符。");
-            let reference = lot.purchase_reference();
-            let unit = &self.macro_economy.local.get(&e.source_stock).ok_or_else(bad)?.unit;
-            let seller = Ledger::market_account_id(&self.macro_economy.markets()[unit].id);
-            if !self.ledger.has_payment(&format!("purchase:{reference}"), &account, &seller,
-                lot.purchase_centimes, "purchase", &reference) { return Err(bad()); }
-            self.kit_invoice(lot, &account, &reference)?;
+            if self.economic_opening.industry_lighting() {
+                let invoice = invoices.entry(&e.hold).or_default();
+                invoice.record(self, lot, plant)?;
+                if invoice.payer != account { return Err(bad()); }
+            } else {
+                let reference = lot.purchase_reference();
+                let unit = &self.macro_economy.local.get(&e.source_stock).ok_or_else(bad)?.unit;
+                let seller = Ledger::market_account_id(&self.macro_economy.markets()[unit].id);
+                if !self.ledger.has_payment(&format!("purchase:{reference}"), &account, &seller,
+                    lot.purchase_centimes, "purchase", &reference) { return Err(bad()); }
+                self.kit_invoice(lot, &account, &reference)?;
+            }
             let mut net = 0_i128;
             let mut legs = Vec::new();
             for d in &lot.dispatches {
@@ -695,15 +754,43 @@ impl InitialWorld {
                 legs.push(KitFare { ticket, from: &d.from, to: &d.to, landed: d.landed.as_deref(), paid, refunded });
             }
             if net != i128::from(lot.freight_centimes) { return Err(bad()); }
+            let (mut remaining_days, mut completed_minute, mut latest_shift) = (None, None, None);
             let installed = if let Some(at) = e.installed_minute {
                 let (reference, paid) = installations.get(&at).ok_or_else(bad)?;
                 if !reference.ends_with(&format!(":{target}")) { return Err(bad()); }
+                if self.economic_opening.industry_lighting() {
+                    let job = jobs.get(&at).ok_or_else(bad)?;
+                    if !job.uses_freight() || !job.payer_is(&account) || job.target_id != target
+                        || job.lines != lines || i64::from(job.paid_centimes) != *paid { return Err(bad()); }
+                    if job.remaining_days > 0 {
+                        remaining_days = Some(job.remaining_days);
+                    } else {
+                        let duration = i64::from(catalog().method(target)?.retrofit_days) * MINUTES_PER_DAY;
+                        let end = at.checked_add(duration).filter(|&end| end <= line.state.as_of_minute()).ok_or_else(bad)?;
+                        completed_minute = Some(end);
+                        let day = self.clock.current_day();
+                        let close = day * MINUTES_PER_DAY;
+                        // The commissioning close belongs to the outage. Only
+                        // the newest active contract may claim a later run.
+                        if close > end && line.state.operating_id() == Some(target)
+                            && jobs.last_key_value().is_some_and(|(&latest, _)| latest == at) {
+                            latest_shift = self.enterprises.industry_daily_batches.get(firm).copied()
+                                .or_else(|| self.stopped_plant_attributions().get(firm)
+                                    .filter(|stop| stop.day == day).map(|_| 0))
+                                .map(|batches| (close, batches));
+                        }
+                    }
+                }
                 Some((at, *paid))
             } else { None };
-            rows.push(KitPayment { lot, minute, target, installed,
+            rows.push(KitPayment { lot, order: &e.hold, minute, target, installed,
+                remaining_days, completed_minute, latest_shift,
                 duty: e.duties.iter().map(|(_, n)| i128::from(*n)).sum(), legs });
         }
-        rows.sort_by_key(|row| (std::cmp::Reverse(row.minute), row.lot.id));
+        if invoices.iter().any(|(hold, bill)| !bill.matches(&self.ledger, hold)) {
+            return Err(invalid("设备货批与原合同付款批号不符"));
+        }
+        rows.sort_by_key(|row| (std::cmp::Reverse(row.minute), row.order, row.lot.id));
         Ok(rows)
     }
 
@@ -1860,6 +1947,18 @@ impl InitialWorld {
             .then_some((purchase / MINUTES_PER_DAY, installed.map(|m| m / MINUTES_PER_DAY)))
     }
 
+    pub(in crate::formal_bootstrap) fn verify_kit_payment(&self, order: &Order, payer: &str,
+        plant: &IndustrialPlant) -> io::Result<()> {
+        let mut invoice = KitInvoice::default();
+        for lot in self.freight.lots.values().filter(|lot| lot.equipment_order() == Some(order.key.as_str())) {
+            invoice.record(self, lot, plant)?;
+        }
+        if invoice.started.is_some() || invoice.payer != payer || !invoice.matches(&self.ledger, &order.key) {
+            return Err(invalid("改装开工方与整套设备购货原票不符"));
+        }
+        Ok(())
+    }
+
     pub(in crate::formal_bootstrap) fn install_kit(&mut self, order: Order, now: i64) {
         for e in self
             .freight
@@ -1933,9 +2032,18 @@ impl InitialWorld {
     ) -> io::Result<i128> {
         let bad = || invalid("invalid retrofit shipment");
         let e = lot.equipment.as_ref().ok_or_else(bad)?;
-        let (minute, firm, _, _) = parse_key(&e.hold).ok_or_else(bad)?;
+        let (_, firm, _, _) = parse_key(&e.hold).ok_or_else(bad)?;
         let plant = &self.enterprises.lines.get(firm).ok_or_else(bad)?.plant;
-        if e.organization != plant.organization()
+        self.kit_invoice_at(lot, payer, reference, plant)
+    }
+
+    // The live PM review temporarily detaches the line book.
+    fn kit_invoice_at(&self, lot: &FreightLot, payer: &str, reference: &str,
+        plant: &IndustrialPlant) -> io::Result<i128> {
+        let bad = || invalid("invalid retrofit shipment");
+        let e = lot.equipment.as_ref().ok_or_else(bad)?;
+        let (minute, firm, _, _) = parse_key(&e.hold).ok_or_else(bad)?;
+        if firm != plant.firm() || e.organization != plant.organization()
             || lot.arbitrage.is_some()
             || self.ledger.payment_minute(&format!("purchase:{reference}")) != Some(minute)
             || !self.ledger.has_payment_batch(&e.hold)
@@ -1973,6 +2081,7 @@ impl InitialWorld {
     pub(crate) fn validate_kits(&self) -> io::Result<()> {
         let bad = || invalid("retrofit order does not match delivered inputs or contract");
         let mut kits = BTreeMap::<_, BTreeMap<_, i64>>::new();
+        let mut invoices = BTreeMap::<&str, KitInvoice>::new();
         let mut sources = BTreeSet::new();
         for lot in self.freight.lots.values() {
             let Some(e) = lot.equipment.as_ref().filter(|e| e.is_conversion()) else {
@@ -1980,6 +2089,9 @@ impl InitialWorld {
             };
             let (_, firm, _, _) = parse_key(&e.hold).ok_or_else(bad)?;
             let plant = &self.enterprises.lines.get(firm).ok_or_else(bad)?.plant;
+            if self.economic_opening.industry_lighting() {
+                invoices.entry(&e.hold).or_default().record(self, lot, plant)?;
+            }
             let from = terminal(self, &e.source_stock).ok_or_else(bad)?;
             let to = terminal(self, &e.destination_stock).ok_or_else(bad)?;
             let market = &self.macro_economy.markets()[&plant.polity].id;
@@ -2018,6 +2130,8 @@ impl InitialWorld {
         let mut pending = BTreeSet::new();
         for ((key, start), goods) in kits {
             let (minute, firm, target, lines) = parse_key(key).ok_or_else(bad)?;
+            let invoice = invoices.get(key.as_str());
+            if invoice.is_some_and(|bill| !bill.matches(&self.ledger, key)) { return Err(bad()); }
             let line = self.enterprises.lines.get(firm).ok_or_else(bad)?;
             if !(1..=1000).contains(&lines) || minute % MINUTES_PER_DAY != 0 {
                 return Err(bad());
@@ -2040,6 +2154,7 @@ impl InitialWorld {
                 if !job.uses_freight()
                     || job.target_id != target
                     || job.lines != lines
+                    || invoice.is_some_and(|bill| !job.payer_is(&bill.payer))
                     || !installed.insert((firm, start))
                 {
                     return Err(bad());

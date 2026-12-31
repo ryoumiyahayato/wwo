@@ -1251,6 +1251,9 @@ impl InitialWorld {
         if !order.matches_bill(options.method(line.state.current_id())?, method) {
             return Err(invalid("delivered conversion materials do not match the contract"));
         }
+        if self.economic_opening.industry_lighting() {
+            self.verify_kit_payment(&order, &payer, plant)?;
+        }
         self.ledger.ensure_market_seller(&market)?;
         let contractor = Ledger::market_account_id(&market);
         let current = line.state.current_id().to_owned();
@@ -2687,6 +2690,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v16") => (WorldBootstrap::load_joint_industry_v16_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryLighting1900V16, "V16"),
         Ok("v15") => (WorldBootstrap::load_joint_industry_v15_candidate(&data, &water)?,
             EconomicOpening::JointIndustryWorks1900V15, "V15"),
         Ok("v14") => (WorldBootstrap::load_joint_industry_v14_candidate(&data, &water)?,
@@ -2705,7 +2710,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14 or v15")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15 or v16")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

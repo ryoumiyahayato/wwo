@@ -21,6 +21,45 @@ const BUILD_HOURS: [u32; 4] = [120, 160, 200, 80];
 const SERVICE_HOURS: [u32; 4] = [165, 110, 450, 95];
 
 impl InitialWorld {
+    // Engineering precedent for a new self-powered lighting works only.
+    // Never grants a connection or purchases electricity. Use the same
+    // settled batches before and after restore, even after a PM change.
+    fn paris_lighting_precedent(&self, day: i64, center: &str, produced: f64) -> bool {
+        let prior = day - 1;
+        if prior < 1 || self.macro_economy.last_settlement_hour() != prior * 24 { return false; }
+        let total = (produced * 1000.).round() as i64;
+        let mut registered = 0_i64;
+        let mut other = false;
+        for (firm, &batches) in &self.enterprises.industry_daily_batches {
+            let Some(base) = self.funded_site_base(firm) else { continue };
+            if base.recipe != "thermal_power" || self.credit_center(base).ok().as_deref() != Some(center) {
+                continue;
+            }
+            // Actual dispatch already reflects outages and capacity limits.
+            // For financed lines require the same day's physical production
+            // record, never today's expanded or reduced installation.
+            let org = base.organization();
+            let credit = self.private_credit();
+            let Some(method) = self.enterprises.lines.get(firm).and_then(|line| line.method_on(prior))
+                else { return false };
+            if let Some(site) = credit.sites.get(&org).filter(|s| prior > s.enrolled_day) {
+                if site.firm != *firm || site.site != base.site() || !credit.production.iter().rev().any(|p|
+                    p.day == prior && p.organization == org && p.batches == batches && p.workers > 0) {
+                    return false;
+                }
+            } else if batches > base.daily_capacity * i64::from(method.batches_per_day) {
+                return false;
+            }
+            let batch = method.batch(base.batch_scale());
+            let units = i64::from(batch.outputs_milli.get("electricity_service").copied().unwrap_or(0));
+            if units <= 0 || batches <= 0 { return false; }
+            let Some(sum) = batches.checked_mul(units).and_then(|q| registered.checked_add(q)) else { return false };
+            registered = sum;
+            other |= firm != "firm:paris_clichy_1890";
+        }
+        other && registered == total
+    }
+
     /// Supply, not a claim of individual water consumption or passenger ticket sales.
     pub fn district_municipal_services(&self, district: AdminId) -> Option<[u64; 4]> {
         let (center, _) = self.administrative_market_book()?.districts.get(&district)?;
@@ -96,7 +135,9 @@ impl InitialWorld {
         // starving the last utility when a place can afford only one tranche at a time.
         let phase = (d.index() + (day / REVIEW_DAYS) as usize) % 4;
         let before = works.stage;
-        let local_grid = node.goods.get("electricity_service").is_some_and(|g| g.produced > 0.);
+        let local_grid = node.goods.get("electricity_service").is_some_and(|g| g.produced > 0.
+            && (!self.economic_opening.industry_lighting() || center != "market:center:place:paris"
+                || self.paris_lighting_precedent(day, center, g.produced)));
         let rain = district_natural_traits(d).and_then(|t|t.annual_precipitation_mm)
             .filter(|x|x.is_finite() && *x>0.).unwrap_or(0.);
         for operating in [true,false] {

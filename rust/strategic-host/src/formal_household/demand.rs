@@ -3,6 +3,9 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::OnceLock};
 
+mod lighting;
+pub(crate) use lighting::{LampBid, LampReceipt};
+
 pub const BP: u64 = 10_000;
 pub const SAVINGS_DAYS: u64 = 7;
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -189,9 +192,15 @@ pub(crate) fn preview_service(goods: &[Good], mut accounts: [Account; 5], servic
 pub(crate) fn settle_with_retail(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5],
     retail: &[u64], day: u64, service: Option<&mut ServiceBudget>,
     order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
+    settle_with_lamps(goods, stock, accounts, retail, day, service, None, order)
+}
+
+pub(crate) fn settle_with_lamps(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5],
+    retail: &[u64], day: u64, service: Option<&mut ServiceBudget>, lamps: Option<&mut LampBid>,
+    order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
     let mut service = service;
-    let (mut purchases, basic) = clear(goods, stock, accounts, crate::formal_macro::PRICE_SCALE as u64,
-        retail, day, service.as_deref_mut(), order);
+    let (mut purchases, basic) = clear_orders(goods, stock, accounts, crate::formal_macro::PRICE_SCALE as u64,
+        retail, day, service.as_deref_mut(), lamps, order);
     if let Some(line) = service.filter(|s| s.signed.is_some()) {
         let i = line.index;
         let subscribed = line.signed.unwrap();
@@ -216,7 +225,12 @@ pub(crate) fn settle_with_retail(goods: &[Good], stock: &mut [u64], accounts: &m
     (purchases, basic)
 }
 fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: u64, retail: &[u64], day: u64,
-    mut service: Option<&mut ServiceBudget>,
+    service: Option<&mut ServiceBudget>,
+    order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
+    clear_orders(goods, stock, accounts, scale, retail, day, service, None, order)
+}
+fn clear_orders(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: u64, retail: &[u64], day: u64,
+    mut service: Option<&mut ServiceBudget>, mut lamps: Option<&mut LampBid>,
     mut order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
     let denominator = 1000 * scale;
     let expense = |q,p| invoice(q,p,denominator);
@@ -235,6 +249,10 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
     let mut discretionary_cash = [0; 5];
     for stage in 0..4 {
         if stage == 2 {
+            if let Some(bid) = lamps.as_deref_mut() {
+                bid.quote(goods, stock, &unfilled);
+                bid.receipt.kitchen_kg = result.by_class[bid.vegetable];
+            }
             for c in 0..5 {
                 // Reserve at most one daily replacement basket on empty shelves.
                 // A scarcity quote on an item nobody can buy is not an
@@ -291,7 +309,8 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
         for refill in [false, true] {
             for (i, g) in goods.iter().enumerate() {
                 let priority = match g.tier { Tier::Survival => usize::from(!g.staple), Tier::Ordinary => 2, Tier::Affluent => 3 };
-                if priority != stage || g.price == 0 || refill && stock[i] == 0 { continue; }
+                let lamp = lamps.as_deref_mut().filter(|bid| bid.kerosene == i && stage == 2);
+                if priority != stage || g.price == 0 || refill && stock[i] == 0 && lamp.is_none() { continue; }
                 let wanted: [u64; 5] = std::array::from_fn(|c| if refill {
                     let target = if service.as_ref().is_some_and(|line| line.index == i) {
                         offered[i][c]
@@ -300,6 +319,11 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
                 } else {
                     mul_div(offered[i][c], budgets[c], costs[c].max(1))
                 });
+                if let Some(bid) = lamp {
+                    bid.fill(wanted, &mut orders[i], stock, accounts, &mut result,
+                        &mut remaining, &mut discretionary_cash);
+                    continue;
+                }
                 let funded = std::array::from_fn(|c| {
                     let bought = result.by_class[i][c];
                     let paid = expense(bought, g.price);
@@ -350,6 +374,9 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
             for (c, &missing) in unfilled[i].iter().enumerate() {
                 let budget = if stage < 2 { cash[c] } else { cash[c].min(discretionary_cash[c]) };
                 let mut funded = missing.min(mul_div(budget, denominator, g.price));
+                if let Some(bid) = lamps.as_deref_mut().filter(|bid| bid.kerosene == i) {
+                    funded = bid.pending(c, result.by_class[i][c], funded);
+                }
                 if let Some(line) = service.as_deref_mut().filter(|line| line.index == i) {
                     // A future bid must fund a fresh invoice out of what
                     // remains after both passes of today's single invoice.

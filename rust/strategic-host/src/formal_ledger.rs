@@ -1057,6 +1057,11 @@ impl Ledger {
         self.regional.as_ref().is_some_and(|regional| regional.payment_batches.contains_key(id))
     }
 
+    pub(crate) fn payment_batch_ids(&self, id: &str) -> Option<&[Value]> {
+        let batch = self.regional.as_ref()?.payment_batches.get(id)?;
+        tagged(lookup(map(batch).ok()?, "transactions")?, "array").ok()
+    }
+
     pub(crate) fn payment(&self, id: &str) -> Option<LedgerPayment<'_>> {
         let row = &self.transactions[*self.transaction_indexes.get(id)?];
         Some(LedgerPayment {

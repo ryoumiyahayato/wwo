@@ -277,6 +277,11 @@ impl InitialWorld {
                     arrivals_through_boundary_tonnes: stock.imports,
                     ..Default::default()
                 }));
+                if self.economic_opening.industry_lighting() {
+                    if let Some(book) = node.lighting_oil.as_mut().and_then(|s| s.household_oil.as_mut()) {
+                        book.alternative = Some(Default::default());
+                    }
+                }
             }
             node.power = Some(Box::new(crate::formal_macro::LocalPowerSettlement {
                 day,
