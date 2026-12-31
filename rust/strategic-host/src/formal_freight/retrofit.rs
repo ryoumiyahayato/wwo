@@ -1086,6 +1086,88 @@ impl InitialWorld {
         Ok(())
     }
 
+    // Upper bound before checking any routes. Include even inaccessible offers:
+    // a blocked shipment alone must never be a reason to commission new machines.
+    pub(in crate::formal_bootstrap) fn machine_offer_bound(&self) -> (i64, BTreeMap<String, i64>) {
+        let mut total = 0i64;
+        let mut local_only = BTreeMap::new();
+        let Some((_, days, _)) = self.macro_economy.freight_terms("machinery")
+            else { return (i64::MAX, local_only) };
+        for (id, node) in &self.macro_economy.local {
+            let Some(stock) = node.goods.get("machinery") else { continue };
+            let located = id.starts_with("market:center:");
+            let surplus = if located {
+                stock.inventory - export_reserve(node.funded_daily_orders("machinery"), stock.produced, days)
+            } else {
+                self.macro_economy.aggregate_surplus(&node.unit, "machinery")
+            };
+            let sale = wave_limit(i64::MAX, surplus, 0).max(0);
+            total = total.saturating_add(sale);
+            if located {
+                let held = wave_limit(i64::MAX, stock.inventory, 0).saturating_sub(sale);
+                if held > 0 { local_only.insert(id.clone(), held); }
+            }
+        }
+        (total, local_only)
+    }
+
+    pub(in crate::formal_bootstrap) fn equipment_owners_waiting(&self) -> (BTreeSet<String>, BTreeSet<String>) {
+        self.freight.lots.values().filter_map(|lot| {
+            let equipment = lot.equipment.as_ref()?;
+            equipment.installed_minute.is_none().then(|| (lot.owner.clone(), equipment.organization.clone()))
+        }).unzip()
+    }
+
+    pub(in crate::formal_bootstrap) fn machine_interest_buyer(&self, site: &str, owner: &str, operator: &str) -> bool {
+        self.equipment_buyer(site, owner) == Some(operator)
+    }
+
+    // Price the full future lot at the existing ask, without asking the
+    // warehouse for a sale, constructing a FreightLot or booking the train.
+    pub(in crate::formal_bootstrap) fn machine_interest_cost(&mut self, plant: &IndustrialPlant,
+        center: &str, source: &str, qty: i64, ready: i64, budget: i64) -> Option<(i64, i64)> {
+        let node = self.macro_economy.local.get(source)?;
+        let stock = node.goods.get("machinery")?;
+        let ticks = stock.ask_ticks_at(stock.price_centimes);
+        if qty <= 0 || ticks <= 0 { return None; }
+        let value = i64::try_from(crate::formal_household::demand::precise_expense(
+            qty as u64, ticks as u64)).ok()?;
+        if value <= 0 || value > budget || value > MAX_AMOUNT - node.receipts_due { return None; }
+        let to = terminal(self, center)?;
+        if source == center {
+            let station = self.transport.freight_terminal(&to)?;
+            return (self.local_machine_orders() && center.starts_with("market:center:")
+                && self.credit_center(plant).ok()? == center && node.unit == plant.polity
+                && self.market_unit_at(station)? == plant.polity).then_some((value, ready));
+        }
+        if !source.starts_with("market:center:") {
+            let (_, _, liquidity) = self.macro_economy.freight_terms("machinery")?;
+            if wave_limit(qty, liquidity - stock.exports, 0) < qty { return None; }
+        }
+        let from = terminal(self, source)?;
+        let policy = self.trade_policy();
+        let modes = self.equipment_trade_modes(&from, &to, "machinery", &policy)?;
+        let slots = self.macro_economy.freight_terms("machinery")?.0.slots_milli(qty).ok()?;
+        let path = self.transport.bulk_route_for_load(&from, &to, modes, slots)?;
+        if self.market_unit_at(&path.route.from)? != node.unit { return None; }
+        let plan = self.transport.quote_bulk(&path, slots, ready, i64::MAX).ok()?;
+        if plan.fare_centimes() <= 0 { return None; }
+        let places = (source.starts_with("market:center:") && center.starts_with("market:center:"))
+            .then_some((from.as_str(), to.as_str()));
+        let mut total = value.checked_add(plan.fare_centimes())?;
+        for (gov, duty) in self.import_duties_with_policy(Some(&policy), &node.unit, &plant.polity, places, value) {
+            let account = format!("account:treasury:{gov}");
+            if self.ledger.room_for_receipt(&account).unwrap_or(MAX_AMOUNT) < duty { return None; }
+            total = total.checked_add(duty)?;
+        }
+        if node.unit != plant.polity {
+            // Risk allowance only. The existing equipment invoice stays unchanged.
+            let rate = self.transport.marine_cover_bp(plan.route());
+            total = total.checked_add(crate::formal_macro::marine_premium(rate, value))?;
+        }
+        (total <= budget).then_some((total, plan.arrival_minute()))
+    }
+
     pub(in crate::formal_bootstrap) fn pending_kit_organizations(&self) -> BTreeSet<String> {
         self.freight.lots.values()
             .filter_map(|lot| lot.equipment.as_ref()?.pending_organization())

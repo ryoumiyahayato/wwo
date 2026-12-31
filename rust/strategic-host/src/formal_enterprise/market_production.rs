@@ -661,7 +661,7 @@ impl MacroEconomy {
         clearing: Option<(&mut Vec<PlantInvoice>, u16, &mut i64)>,
     ) -> std::io::Result<IndustrialRun> {
         self.process_industrial_shift(plant, center, shift, wage_bp, operating, mandate,
-            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None, false)
+            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None, false, 0)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -680,6 +680,7 @@ impl MacroEconomy {
         funding: ShiftFunding<'_>,
         roster: Option<crate::formal_enterprise::IndustryRoster<'_>>,
         rubber_cover: bool,
+        machine_interest_milli: i64,
     ) -> std::io::Result<IndustrialRun> {
         let crew = shift.crew;
         let pay = self.shift_pay(plant, center, crew, wage_bp);
@@ -696,7 +697,16 @@ impl MacroEconomy {
         });
         let commission = (self.last_settlement_hour > 0 && self.local.contains_key(center)).then(|| {
             plant.outputs.iter().map(|(good, qty)| {
-                self.commission_batches(center, good, *qty)
+                let ordinary = self.commission_batches(center, good, *qty);
+                if machine_interest_milli <= 0 || good != "machinery" || !operating || mandate.is_some() {
+                    return ordinary;
+                }
+                // This target already includes ordinary commissions. Another
+                // plant may have filled it since the funding pass.
+                let produced = self.industrial_output_milli.get(center)
+                    .and_then(|rows| rows.get(good)).copied().unwrap_or_default();
+                let missing = machine_interest_milli.saturating_sub(produced);
+                if missing > 0 { ordinary.max(1 + (missing - 1) / *qty) } else { ordinary }
             }).max().unwrap_or_default()
         });
         let Some(market) = self.markets.get_mut(&plant.polity) else {

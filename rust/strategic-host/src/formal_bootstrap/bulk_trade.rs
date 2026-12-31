@@ -26,8 +26,12 @@ fn restock_product(good: &str) -> bool {
 
 impl InitialWorld {
     fn named_restock_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> Option<String> {
-        if !matches!(plant.recipe.as_str(), "oil_refinery" | "chemical_works" | "blast_furnace" | "steelworks")
-            || plant.is_market_opening() { return None; }
+        if !matches!(plant.recipe.as_str(), "oil_refinery" | "chemical_works" | "blast_furnace" | "steelworks") { return None; }
+        self.operating_restock_line(plant)
+    }
+
+    fn operating_restock_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> Option<String> {
+        if plant.is_market_opening() { return None; }
         let firm = plant.firm();
         let (operator, payer) = self.industrial_shift_principal(plant)?;
         if self.production_method(&firm).is_some_and(|pm| pm.operating_id().is_none())
@@ -47,6 +51,18 @@ impl InitialWorld {
     fn restock_batches(&self, plant: &crate::formal_enterprise::IndustrialPlant,
         crisis: &super::dynamic_crises::IndustryEffects) -> i64 {
         let Some(operator) = self.named_restock_line(plant) else { return 0 };
+        self.operating_restock_batches(plant, crisis, operator)
+    }
+
+    pub(super) fn machine_shift_batches(&self, plant: &crate::formal_enterprise::IndustrialPlant,
+        crisis: &super::dynamic_crises::IndustryEffects) -> i64 {
+        if plant.recipe != "machine_works" || plant.outputs.len() != 1 { return 0; }
+        let Some(operator) = self.operating_restock_line(plant) else { return 0 };
+        self.operating_restock_batches(plant, crisis, operator)
+    }
+
+    fn operating_restock_batches(&self, plant: &crate::formal_enterprise::IndustrialPlant,
+        crisis: &super::dynamic_crises::IndustryEffects, operator: String) -> i64 {
         if crisis.strikes(plant.district_id) { return 0; }
         let day = self.clock.current_day() + 1;
         let firm = plant.firm();

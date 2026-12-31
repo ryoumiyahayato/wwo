@@ -284,6 +284,7 @@ impl InitialWorld {
             self.macro_economy.offer_machine_work(bids, &inbound.all);
             self.macro_economy.offer_paper_work(self.clock.current_day(),paper,&inbound.all);
         }
+        let machine_interest = self.machine_interest_milli()?;
         // Use the same ownership boundary as the six cash pools, including
         // government-sponsored sites and the operator after a takeover.
         let public: std::collections::BTreeSet<_> = self.organizations()
@@ -645,6 +646,7 @@ impl InitialWorld {
                 funding,
                 roster,
                 rubber_cover,
+                machine_interest.get(&firm).copied().unwrap_or(0),
             )?;
             if measuring {
                 if !costs.is_empty() {

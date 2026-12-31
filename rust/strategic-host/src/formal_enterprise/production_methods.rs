@@ -80,6 +80,7 @@ impl ReviewTrace for ReviewRecording {
 // credit and freight, but never wage claims or the day's crisis decisions.
 #[derive(Default)]
 struct ReviewInputs {
+    interest: Option<MachineInterest>,
     paris_industrial_power: Option<u64>,
     unpaid: Option<BTreeMap<String, u64>>,
     crisis: Option<super::dynamic_crises::IndustryEffects>,
@@ -90,6 +91,31 @@ struct ReviewInputs {
     // Production lines are detached during this round. Keep their occupied
     // slots visible when another plant of the same operator requests a kit.
     installing: BTreeMap<String, usize>,
+}
+
+// One pre-shift snapshot. None of these proposals is a payment or reservation.
+#[derive(Default)]
+struct MachineInterest {
+    offers: i64,
+    protected_local: BTreeMap<String, i64>,
+    waiting: BTreeSet<String>,
+    occupied: BTreeSet<String>,
+    sources: BTreeMap<String, MachineSource>,
+    chosen: BTreeMap<String, MachineRequest>,
+}
+
+struct MachineSource {
+    firm: String,
+    operator: String,
+    lot: i64,
+    free_batches: i64,
+    scheduled: i64,
+}
+
+struct MachineRequest {
+    source: String,
+    surplus: i128,
+    batches: i64,
 }
 
 // Supply gates affect the projected margin, not the cost of restarting.
@@ -362,9 +388,59 @@ impl InitialWorld {
     }
 
     fn settle_production_methods_traced(&mut self, trace: &mut impl ReviewTrace) -> io::Result<()> {
+        self.method_round(trace, &mut ReviewInputs::default())
+    }
+
+    pub(super) fn machine_interest_milli(&mut self) -> io::Result<BTreeMap<String, i64>> {
+        let mut result = BTreeMap::new();
+        if !self.economic_opening.baku_rail() { return Ok(result); }
+        let crisis = self.dynamic_crises.industry_effects(self.clock.current_day() + 1);
+        let mut book = MachineInterest::default();
+        let mut ordinary = BTreeMap::<String, i64>::new();
+        for (firm, line) in &self.enterprises.lines {
+            let plant = &line.plant;
+            let Some(&lot) = plant.outputs.get("machinery").filter(|&&q| q > 0) else { continue };
+            let capacity = self.machine_shift_batches(plant, &crisis);
+            if capacity <= 0 { continue; }
+            let Ok(center) = self.credit_center(plant) else { continue };
+            if !self.macro_economy.local.contains_key(&center) { continue; }
+            let base = self.macro_economy.commission_batches(&center, "machinery", lot);
+            let Some((operator, _)) = self.industrial_shift_principal(plant) else { continue };
+            if !self.organization_operating(&operator) { continue; }
+            let scheduled = ordinary.entry(center.clone()).or_default();
+            *scheduled = (*scheduled).max(base.min(capacity).saturating_mul(lot));
+            if base >= capacity { continue; }
+            let source = MachineSource { firm: firm.clone(), operator, lot,
+                free_batches: capacity - base, scheduled: base.saturating_mul(lot) };
+            // Only one named line per market receives the residual, even when
+            // several manufacturers share this shelf and its outstanding book.
+            if book.sources.get(&center).is_none_or(|old|
+                old.free_batches.saturating_mul(old.lot) < source.free_batches.saturating_mul(lot)) {
+                book.sources.insert(center, source);
+            }
+        }
+        if book.sources.is_empty() { return Ok(result); }
+        (book.offers, book.protected_local) = self.machine_offer_bound();
+        // A center's common order book may be visible to more than one line.
+        // Credit its ordinary output once, including centers with no spare shift.
+        for amount in ordinary.into_values() {
+            book.offers = book.offers.saturating_add(amount);
+        }
+        (book.waiting, book.occupied) = self.equipment_owners_waiting();
+        let mut inputs = ReviewInputs { interest: Some(book), ..Default::default() };
+        self.method_round(&mut (), &mut inputs)?;
+        let book = inputs.interest.unwrap();
+        for request in book.chosen.values() {
+            let seller = &book.sources[&request.source];
+            let target = result.entry(seller.firm.clone()).or_insert(0i64);
+            *target = (*target).max(seller.scheduled.saturating_add(request.batches.saturating_mul(seller.lot)));
+        }
+        Ok(result)
+    }
+
+    fn method_round(&mut self, trace: &mut impl ReviewTrace, inputs: &mut ReviewInputs) -> io::Result<()> {
         // Detach the component while receipts and local stocks change. Firm order
         // settles competing claims on the same last machine deterministically.
-        let mut inputs = ReviewInputs::default();
         // Keep the saved shift's output coefficient available before detaching lines.
         const PARIS: &str = "market:center:place:paris";
         if self.economic_opening.joint_industry_rules() {
@@ -402,7 +478,11 @@ impl InitialWorld {
             .try_for_each(|(firm, line)| {
                 trace.count(|s| s.factories_reviewed += 1);
                 let was_installing = line.state.retrofit().is_some();
-                let result = self.review_method_in_round(firm, line, &suppliers, &mut inputs, trace);
+                if inputs.interest.is_some() && (was_installing || line.plant.is_market_opening()
+                    || self.enterprises.stopped.contains(firm)) {
+                    return Ok(());
+                }
+                let result = self.review_method_in_round(firm, line, &suppliers, inputs, trace);
                 if was_installing != line.state.retrofit().is_some() {
                     if let Some(operator) = self.private_credit().active_operator(&line.plant.organization()) {
                         let n = inputs.installing.entry(operator.to_owned()).or_default();
@@ -414,8 +494,8 @@ impl InitialWorld {
                 result
             });
         self.enterprises.lines = lines;
-        if result.is_ok() {
-            self.org_registry.allocation.review_kit_returns(self.clock.current_day(), inputs.uneconomic);
+        if result.is_ok() && inputs.interest.is_none() {
+            self.org_registry.allocation.review_kit_returns(self.clock.current_day(), std::mem::take(&mut inputs.uneconomic));
         }
         result
     }
@@ -734,6 +814,15 @@ impl InitialWorld {
         }
         let kit_organizations = inputs.kit_organizations
             .get_or_insert_with(|| self.pending_kit_organizations());
+        if let Some(book) = &inputs.interest {
+            if book.occupied.contains(&org) || book.waiting.contains(owner)
+                || self.ledger.machine_holds().any(|(_, account, _)| account == payer)
+                || !self.machine_interest_buyer(&org, owner, operator)
+                || self.union_shift(operator).is_some_and(|s| s.striking > 0)
+                || self.allocation_room(operator) <= inputs.installing.get(operator).copied().unwrap_or(0)
+                || self.industrial_shift_principal(plant).as_ref().is_none_or(|(op, f)| op != operator || f != owner)
+            { return Ok(()); }
+        }
         let pending = if kit_organizations.contains(&org) {
             self.pending_kit(&org)
         } else {
@@ -842,6 +931,55 @@ impl InitialWorld {
                 active, &terms, paid_stock.initial_materials(), |id| {
                 node.goods.get(id).map(|row| row.input_price())
             });
+            if let Some(book) = &mut inputs.interest {
+                // No signed order, loan, return, or installation is possible in
+                // this branch. Even a competing feasible purchase suppresses it.
+                let Some(week) = cushion else { return Ok(()) };
+                let supply = book.offers.saturating_add(book.protected_local.get(&center).copied().unwrap_or(0));
+                let mut proposals = Vec::new();
+                for estimate in decision.estimates.iter().filter(|e| e.horizon_gain_milli > 0
+                    && (general_motive || energy_savers.contains(e.method_id))) {
+                    let method = options.method(estimate.method_id)?;
+                    if method.id == active.id { continue; }
+                    let qty = i64::from(method.equipment_milli.get("machinery").copied().unwrap_or_default());
+                    if qty <= supply { return Ok(()); }
+                    if method.equipment_milli.len() != 1 || !method.starting_fuel(active).is_empty()
+                        || estimate.daily_gain_milli <= 0 || estimate.daily.margin_milli() <= 0
+                        || !method.unlocked(clock, |id| self.site_pm_known_on(&operator,
+                            &plant.polity, &plant.recipe, id, clock.current_day())) { continue; }
+                    let construction = i64::from(method.retrofit_centimes);
+                    let budget = cash - week - construction;
+                    if budget > 0 {
+                        proposals.push((qty, budget, construction, estimate.horizon_gain_milli, estimate.daily_gain_milli));
+                    }
+                }
+                for (qty, budget, construction, gain, daily) in proposals {
+                    for (source, seller) in &book.sources {
+                        if seller.operator == operator || seller.firm == owner { continue; }
+                        let gap = qty - supply;
+                        if gap <= 0 { continue; }
+                        let batches = 1 + (gap - 1) / seller.lot;
+                        // Cost and wait cover an entire single-source kit even
+                        // when other shelves reduce the signal for this shift.
+                        let full_batches = 1 + (qty - 1) / seller.lot;
+                        let days = 1 + (full_batches - 1) / seller.free_batches;
+                        let Some(ready) = days.checked_mul(MINUTES_PER_DAY).and_then(|m| now.checked_add(m))
+                            else { continue };
+                        let Some((cost, arrival)) = self.machine_interest_cost(plant, &center, source,
+                            qty, ready, budget) else { continue };
+                        if source == &center && cost + construction >
+                            MAX_AMOUNT - self.macro_economy.local[source].receipts_due { continue; }
+                        let elapsed = (arrival - now).saturating_add(MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
+                        let surplus = gain - i128::from(cost) * 1000 - i128::from(elapsed) * daily;
+                        if surplus > 0 && book.chosen.get(&payer).is_none_or(|prior| prior.surplus < surplus) {
+                            book.chosen.insert(payer.clone(), MachineRequest {
+                                source: source.clone(), surplus, batches: batches.min(seller.free_batches),
+                            });
+                        }
+                    }
+                }
+                return Ok(());
+            }
             let offer = (owner == firm && payer == plant.account() && cushion.is_some())
                 .then(|| self.retrofit_offer(plant))
                 .flatten();
