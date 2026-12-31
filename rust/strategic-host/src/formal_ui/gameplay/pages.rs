@@ -676,6 +676,9 @@ impl Display<'_> {
             for (id, tech) in record.known {
                 let name = names::entity_or("technologies", id, &tech.name, self.skin.english());
                 list.text(format!("已掌握 · {name}"));
+                if let Some(rows)=record.adoption.get(id) {
+                    for row in rows {list.note(row.as_str());}
+                }
             }
             for (method, status) in record.methods {
                 let label = match status {

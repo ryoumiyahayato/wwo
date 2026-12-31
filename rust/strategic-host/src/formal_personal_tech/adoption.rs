@@ -1,0 +1,141 @@
+//! Read-only projection for the visible owner. Domain callers supply their
+//! own receipts. Missing evidence produces no state on the player's page.
+use super::*;
+
+#[derive(Default)]
+struct Status {
+    pending:Option<(i64,String)>,
+    installed:Option<(i64,String)>,
+    used:Option<(i64,String)>,
+}
+
+pub(in crate::formal_bootstrap) struct Adoption<'a> {
+    now:i64,
+    visible:BTreeSet<&'a str>,
+    entries:BTreeMap<String,Status>,
+}
+
+fn latest(slot:&mut Option<(i64,String)>,day:i64,text:String) {
+    if slot.as_ref().is_none_or(|(last,_)|day>*last) {*slot=Some((day,text));}
+}
+
+impl Adoption<'_> {
+    pub(in crate::formal_bootstrap) fn has(&self,id:&str)->bool {self.visible.contains(id)}
+
+    fn row(&mut self,id:&str,day:i64)->Option<&mut Status> {
+        if !self.has(id) || !(0..=self.now).contains(&day) {return None;}
+        Some(self.entries.entry(id.into()).or_default())
+    }
+    pub(in crate::formal_bootstrap) fn signed(&mut self,id:&str,day:i64,site:impl Into<String>,detail:impl Into<String>) {
+        if let Some(r)=self.row(id,day) {
+            latest(&mut r.pending,day,format!("已签待实施 · 第{day}日 · {} · {}",site.into(),detail.into()));
+        }
+    }
+    pub(in crate::formal_bootstrap) fn installed(&mut self,id:&str,day:i64,site:impl Into<String>,detail:impl Into<String>) {
+        if let Some(r)=self.row(id,day) {
+            latest(&mut r.installed,day,format!("已采用 · 第{day}日 · {} · {}",site.into(),detail.into()));
+        }
+    }
+    pub(in crate::formal_bootstrap) fn used(&mut self,id:&str,day:i64,site:impl Into<String>,amount:i64,unit:&str) {
+        if amount<=0 {return;}
+        if let Some(r)=self.row(id,day) {
+            latest(&mut r.used,day,format!("最近实际使用 · 第{day}日 · {} · {amount}{unit}",site.into()));
+        }
+    }
+    fn field_lot(&mut self,id:&str,start:i64,site:&str,kg:u32) {
+        if kg==0 {return;}
+        if let Some(r)=self.row(id,start) {
+            latest(&mut r.used,start,format!("最近实绩 · 第{start}日起的作业期 · {site} · 累计{kg}千克"));
+        }
+    }
+    fn finish(self)->BTreeMap<String,Vec<String>> {
+        self.entries.into_iter().map(|(id,status)|{
+            let rows=[status.pending,status.installed,status.used].into_iter().flatten().map(|(_,s)|s).collect();
+            (id,rows)
+        }).collect()
+    }
+}
+
+impl InitialWorld {
+    pub(super) fn adoption_rows(&self,owner:&str,known:&[(&str,&Technology)])->BTreeMap<String,Vec<String>> {
+        if known.is_empty() || !self.may_direct_research(owner) {return BTreeMap::new();}
+        let mut out=Adoption{now:self.clock.current_day(),visible:known.iter().map(|&(id,_)|id).collect(),
+            entries:BTreeMap::new()};
+        if self.political_organization(owner).is_some() {
+            self.plot_adoption(owner,&mut out);
+        } else if let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref()) {
+            self.shop_adoption(owner,firm,&mut out);
+            if out.has("alloy_steel") {self.alloy_adoption(owner,&mut out);}
+        }
+        out.finish()
+    }
+
+    fn plot_adoption(&self,owner:&str,out:&mut Adoption<'_>) {
+        if !["row_crop_tractors","universal_tractor_hitch","combine_harvesters","mechanical_grain_drying",
+            "irrigation_drainage","crop_rotation","soil_nutrient_analysis"].iter().any(|id|out.has(id)) {return;}
+        for node in self.macro_economy.local.values() {
+            for (&d,f) in &node.farm_fields {
+                let p=f.projects;
+                if f.private_works || f.stage!=3 || p==Default::default() {continue;}
+                let Some(region)=self.administrative_opening.market_regions.get(&d) else {continue;};
+                let site=region.name.as_str();
+                for (action,day) in p.bills().into_iter().filter(|&(_,d)|d>0) {
+                    let key=format!("farm-field:{}:{day}:{action}",d.index());
+                    let pay=format!("{key}:pay");
+                    if self.ledger.payment_party(&pay,true)!=Some(owner)
+                        || self.ledger.payment_minute(&pay)!=Some(day*MINUTES_PER_DAY)
+                        || !self.ledger.has_payment_batch(&key) || self.ledger.disputed(&pay) {continue;}
+                    match action {
+                        "combine"=>out.field_lot("combine_harvesters",day,site,p.combined_kg),
+                        "drying"=>out.field_lot("mechanical_grain_drying",day,site,p.dried_kg),
+                        "ditch"=>out.installed("irrigation_drainage",day,site,"建成排水渠"),
+                        "clear"=>out.used("irrigation_drainage",day,site,1,"次清渠"),
+                        "analysis"=>out.used("soil_nutrient_analysis",day,site,1,"次测土配肥"),
+                        "rest"=>out.used("crop_rotation",day,site,1,"片轮休田"),
+                        "return"=>out.used("crop_rotation",day,site,1,"片复耕田"),
+                        "tractor"|"hitch"|"passes"=>{
+                            if action=="tractor" {out.installed("row_crop_tractors",day,site,"装配行耕拖拉机");}
+                            if action=="hitch" {out.installed("universal_tractor_hitch",day,site,"装配通用挂接器");}
+                            if p.hitch>0 && day>=p.hitch {out.used("universal_tractor_hitch",day,site,1,"次换具");}
+                            out.used("row_crop_tractors",day,site,1,"班清渠及施肥");
+                            out.used("irrigation_drainage",day,site,1,"次机械清渠");
+                            out.used("soil_nutrient_analysis",day,site,1,"次测土配肥");
+                        }
+                        _=>{}
+                    }
+                }
+            }
+        }
+    }
+
+    // A training shift is evidence of learning only. Count adoption on
+    // the shop's own signed conversion and subsequent paid production.
+    fn shop_adoption(&self,owner:&str,firm:&str,out:&mut Adoption<'_>) {
+        let Some(line)=self.enterprises.lines.get(firm) else {return;};
+        let p=&line.plant;
+        if p.organization()!=owner || self.industrial_shift_principal(p)!=Some((owner.into(),firm.into())) {return;}
+        for contract in line.state.contracts() {
+            let Ok(method)=catalog().method(&contract.target_id) else {continue;};
+            let receipt=contract.receipt(&p.site());
+            if self.ledger.payment_party(&receipt,true)!=Some(firm)
+                || self.ledger.payment_minute(&receipt)!=Some(contract.started_minute)
+                || self.ledger.disputed(&receipt) {continue;}
+            let start=contract.started_minute/MINUTES_PER_DAY;
+            for id in method.required_technologies().filter(|id|self.technology_known_by(owner,id,start)) {
+                if contract.remaining_days>0 {
+                    out.signed(id,start,&p.name,&method.name_zh);
+                } else if method.id==line.state.current_id() {
+                    out.installed(id,start+i64::from(method.retrofit_days),&p.name,&method.name_zh);
+                }
+            }
+        }
+        let Some(method)=p.method.as_deref() else {return;};
+        if !method.required_technologies().any(|id|out.has(id)) {return;}
+        let Some((day,batches))=self.last_production_close(owner) else {return;};
+        for id in method.required_technologies() {
+            if self.technology_known_by(owner,id,i64::from(day)-1) {
+                out.used(id,i64::from(day),&p.name,batches,"批");
+            }
+        }
+    }
+}

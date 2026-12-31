@@ -5,6 +5,7 @@ use crate::diagnostics::Diagnostic;
 
 #[path = "formal_personal_tech.rs"]
 mod personal;
+pub(in crate::formal_bootstrap) use personal::Adoption;
 pub use personal::{DrawingOffer, MethodStatus, OrganizationTechnology, PatentFare, ResearchOrder};
 #[path = "formal_tech_foundation.rs"]
 mod foundation;

@@ -263,6 +263,16 @@ impl InitialWorld {
 
     // The player can authorize one purchase up to a stated amount or
     // offer one named shop a 28-day slot. Nothing is debited on signature.
+    pub(in crate::formal_bootstrap) fn alloy_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return;};
+        let Some(mill)=self.funded_site_base(firm).filter(|m|m.organization()==owner && m.recipe=="steelworks") else {return;};
+        for bid in self.technology_v2.alloy.delivered.values().filter(|b|b.mill==firm) {
+            if !self.valid_alloy_bid(bid,true) || self.ledger.disputed(&bid.output)
+                || self.ledger.disputed(&format!("{}:fee",bid.batch())) {continue;}
+            out.used("alloy_steel",i64::from(bid.day),&mill.name,1,"件含铜钢检修件");
+        }
+    }
+
     pub(in crate::formal_bootstrap) fn alloy_choices(&self,owner:&str)->Vec<(String,String)> {
         let mut out=Vec::new();
         let Some(f)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return out;};

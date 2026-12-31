@@ -2,10 +2,14 @@
 //! comes from the live world, never from an opening country or a selected map cell.
 use super::*;
 use crate::tech_pm::{catalog, ProductionMethod};
+#[path="formal_personal_tech/adoption.rs"]
+mod adoption;
+pub(in crate::formal_bootstrap) use adoption::Adoption;
 
 pub struct OrganizationTechnology<'a> {
     pub owner: &'a str,
     pub known: Vec<(&'a str, &'a Technology)>,
+    pub adoption:BTreeMap<String,Vec<String>>,
     pub active: Option<(ResearchProgress<'a>, &'a Technology)>,
     pub observations: Vec<(&'a str, &'a Technology, usize, u32, (&'static str, &'static str))>,
     pub methods: Vec<(&'static ProductionMethod, MethodStatus)>,
@@ -270,7 +274,7 @@ impl InitialWorld {
     ) -> Option<OrganizationTechnology<'_>> {
         let owner = self.visible_technology_owner(owner)?;
         let tree = self.technologies();
-        let known = tree
+        let known:Vec<_> = tree
             .iter()
             .filter(|(id, row)| {
                 row.category == category && self.technology_known_by(owner, id, self.clock.current_day())
@@ -408,6 +412,7 @@ impl InitialWorld {
         Some(OrganizationTechnology {
             owner,
             workshop_wait:self.shop_wait_note(owner,category),
+            adoption:self.adoption_rows(owner,&known),
             known,
             active,
             methods,
