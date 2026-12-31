@@ -32,7 +32,13 @@ impl Practice {
     }
 }
 
-fn requires_payroll(id:&str)->bool {matches!(id,"continuous_rolling"|"synthetic_fibres")}
+fn rolling_dependency(recipe:&str,id:&str)->bool {
+    recipe=="steelworks" && matches!(id,"individual_electric_drives"|"automatic_regulators")
+}
+
+fn requires_payroll(recipe:&str,id:&str)->bool {
+    matches!(id,"continuous_rolling"|"synthetic_fibres") || rolling_dependency(recipe,id)
+}
 
 // These links describe what the *working* process can teach. The downstream
 // method need not be installed. A parts purchase is never an observation.
@@ -51,6 +57,10 @@ pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
             } else {
                 &["metric_standards", "abrasive_wheels", "gauge_blocks", "self_aligning_bearings"]
             },
+        "steelworks" if method.id=="steelworks.continuous" && consumes("electricity_service")
+            && consumes("pig_iron") && consumes("coal") && makes("steel")
+            && method.losses_milli.get("steel").is_some_and(|&n|n>0) =>
+            &["ironworks","foundry_reference_samples","metric_standards","individual_electric_drives","automatic_regulators"],
         "steelworks" if method.id=="steelworks.inspected" && consumes("electricity_service")
             && consumes("pig_iron") && consumes("coal") && makes("steel")
             && method.losses_milli.get("steel").is_some_and(|&n|n>0) =>
@@ -120,14 +130,36 @@ fn due(samples: &[ShiftSeal], day: u32, days: u16, staff: i64, comparison: bool)
 }
 
 impl InitialWorld {
+    pub(super) fn rolling_practice_receipts(&self)->impl Iterator<Item=String>+'_ {
+        self.technology_v2.practice.0.iter().flat_map(move |(owner,topics)|{
+            topics.iter().filter_map(move |(id,seals)|{
+                if !matches!(id.as_str(),"individual_electric_drives"|"automatic_regulators") {return None;}
+                let firm=self.organization(owner)?.firm.as_deref()?;
+                let plant=&self.enterprises.lines.get(firm)?.plant;
+                rolling_dependency(&plant.recipe,id).then(||seals.iter().map(move |s|
+                    format!("private-wage:{}:{}",plant.site(),(i64::from(s.day)-1)*MINUTES_PER_DAY)))
+            }).flatten()
+        })
+    }
+
+    fn rolling_practice_pair(&self,p:&crate::formal_enterprise::IndustrialPlant,day:i64,live:bool)->bool {
+        // Both shifts must already have had access to the continuous mill.
+        // The cross-recipe motor trial exists only for the regulated line.
+        day>=2 && crate::calendar::date_at_day(day-1).0>=1936
+            && self.technology_known_by(&p.organization(),"continuous_rolling",day-2)
+            && self.paid_rolling_pair(p,day,live)
+    }
+
     pub(super) fn pending_industrial_acceptance(&self,owner:&str,id:&str,day:i64)->bool {
         let Some(samples)=self.technology_v2.practice.0.get(owner).and_then(|r|r.get(id))
             .filter(|v|v.len()+1==OBSERVATIONS) else {return false};
         let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return false};
         let Some(line)=self.enterprises.lines.get(firm) else {return false};
         let Some(method)=line.plant.method.as_deref() else {return false};
-        let staff=self.enterprises.industry_staffed_positions.get(firm).copied().unwrap_or(0);
+        let Some(staff)=self.staffed_technology_shift(firm) else {return false};
         if staff<2 || line.state.operating_id()!=Some(method.id.as_str()) || !subjects(method).contains(&id)
+            || rolling_dependency(&line.plant.recipe,id) && (!self.extension_practice_site(owner,"automatic_regulators")
+                || !samples.iter().all(|s|self.rolling_practice_pair(&line.plant,i64::from(s.day),true)))
             || !samples.iter().all(|s|shift_present(&self.ledger,&line.plant,s.day,&s.receipt)
                 && !self.ledger.disputed(&s.receipt)) {return false;}
         u32::try_from(day).is_ok_and(|now|!due(samples,now,self.technologies()[id].research_days,staff,false))
@@ -152,8 +184,8 @@ impl InitialWorld {
             if topics.is_empty() || batches <= 0 || line.state.operating_id() != Some(method.id.as_str()) {
                 continue;
             }
-            let Some(&staff) = self.enterprises.industry_staffed_positions.get(firm) else { continue };
-            if method.crew().checked_mul(batches) != Some(staff) { continue; }
+            let Some(staff) = self.staffed_technology_shift(firm) else { continue };
+
             let owner = plant.organization();
             let existing = self.technology_v2.practice.0.get(&owner);
             if existing.is_some_and(|rows| rows.values().any(|s| s.last().is_some_and(|v| v.day >= day))) {
@@ -167,15 +199,18 @@ impl InitialWorld {
                     && !self.technology_known_by(&owner, id, i64::from(day))
                     && self.research_committed_from(&owner, id).is_none()
                     && self.practice_prerequisites(&owner, id, day)
-                    && (!requires_payroll(id) || !self.ledger.disputed(&wage)
+                    && (!requires_payroll(&plant.recipe,id) || !self.ledger.disputed(&wage)
                         && shift_present(&self.ledger,plant,day,&wage)
-                        && self.extension_practice_site(&owner,id))
+                        && if rolling_dependency(&plant.recipe,id) {
+                            self.rolling_practice_pair(plant,i64::from(day),true)
+                                && self.extension_practice_site(&owner,"automatic_regulators")
+                        } else {self.extension_practice_site(&owner,id)})
             }).min_by_key(|&&id| !contacts.supports(&owner, id)) else { continue };
             if !self.organization_operating(&owner)
                 || !self.industrial_shift_principal(plant).is_some_and(|(operator, payer)|
                     operator == owner && payer == *firm) { continue; }
             let candidates = [plant.production_payment_reference(minute),wage.clone()];
-            let Some(receipt) = candidates.into_iter().find(|r| (!requires_payroll(subject) || r==&wage)
+            let Some(receipt) = candidates.into_iter().find(|r| (!requires_payroll(&plant.recipe,subject) || r==&wage)
                 && !self.ledger.disputed(r) && shift_present(&self.ledger, plant, day, r))
                 else { continue };
             self.technology_v2.practice.0.entry(owner).or_default().entry(subject.to_owned())
@@ -211,7 +246,8 @@ impl InitialWorld {
                         || !used.insert(s.day) || self.technology_v2.last_closed_day.is_none_or(|d| s.day > d)
                         || !self.practice_prerequisites(owner, id, s.day)
                         || line.method_on(day).is_none_or(|m| !subjects(m).contains(&id.as_str()))
-                        || requires_payroll(id) && s.receipt!=format!("private-wage:{}:{}",plant.site(),day*MINUTES_PER_DAY)
+                        || rolling_dependency(&plant.recipe,id) && !self.rolling_practice_pair(plant,day,false)
+                        || requires_payroll(&plant.recipe,id) && s.receipt!=format!("private-wage:{}:{}",plant.site(),day*MINUTES_PER_DAY)
                         || !shift_present(&self.ledger, plant, s.day, &s.receipt)
                     {
                         return Err(invalid("unbacked industrial practice shift"));

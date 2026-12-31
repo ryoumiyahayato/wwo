@@ -37,7 +37,7 @@ fn operating_shift<'a>(w:&'a InitialWorld,party:&crate::formal_bootstrap::market
         || !w.organization_operating(party.org.as_str())
         || line.state.operating_id()!=Some(method.id.as_str())
         || w.credit_center(plant).ok().as_deref()!=Some(center)
-        || method.crew().checked_mul(batches)!=w.enterprises.industry_staffed_positions.get(&party.firm).copied()
+        || w.staffed_technology_shift(&party.firm).is_none()
         || !w.industrial_shift_principal(plant).is_some_and(|(o,f)|o==party.org.as_str() && f==party.firm) {
         return None;
     }
@@ -60,13 +60,18 @@ impl Contacts {
         // The advanced operator has actually run the corresponding downstream
         // process. The receiving shop must still work the exact powered base.
         for (method,id) in [("steelworks.continuous","continuous_rolling"),
+                            ("steelworks.regulated","continuous_rolling"),
+                            ("steelworks.regulated","automatic_regulators"),
+                            ("steelworks.regulated","individual_electric_drives"),
                             ("cotton_mill.blended","synthetic_fibres")] {
             if source.id==method && subjects(local).contains(&id) && known(id) {
                 self.0.entry(buyer.into()).or_default().insert(id);
             }
         }
         for &id in subjects(source) {
-            if !matches!(id,"continuous_rolling"|"synthetic_fibres") && subjects(local).contains(&id) && known(id) {
+            if !matches!(id,"continuous_rolling"|"synthetic_fibres")
+                && !(source.recipe=="steelworks" && matches!(id,"automatic_regulators"|"individual_electric_drives"))
+                && subjects(local).contains(&id) && known(id) {
                 self.0.entry(buyer.into()).or_default().insert(id);
             }
         }
@@ -272,7 +277,7 @@ impl Contacts {
             let wage=format!("private-wage:{}:{minute}",p.site());
             let inputs=format!("factory-spot-inputs:{}:{minute}",p.site());
             if batches<=0 || m.id!=start.method || line.state.operating_id()!=Some(m.id.as_str())
-                || m.crew().checked_mul(batches)!=w.enterprises.industry_staffed_positions.get(&firm).copied()
+                || w.staffed_technology_shift(&firm).is_none()
                 || w.credit_center(p).ok().as_ref()!=Some(&start.center)
                 || !w.industrial_shift_principal(p).is_some_and(|(o,f)|o==owner && f==firm)
                 || !w.organization_operating(&owner) || w.ledger.disputed(&inputs) || w.ledger.disputed(&wage)

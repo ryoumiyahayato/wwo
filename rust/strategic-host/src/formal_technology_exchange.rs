@@ -175,17 +175,28 @@ impl InitialWorld {
                 && u32::try_from(d).is_ok_and(|n|shift_present(&self.ledger,p,n,&key))
         })
     }
+    // Compare the operating site's actual staffing, never catalogue totals.
+    // At the industrial merge replace only checked_mul below with
+    // plant.assigned_posts(batches,plant.workers_per_batch).
+    pub(super) fn staffed_technology_shift(&self,firm:&str)->Option<i64> {
+        let line=self.enterprises.lines.get(firm)?;
+        let plant=&line.plant;
+        let method=plant.method.as_deref()?;
+        let batches=*self.enterprises.industry_daily_batches.get(firm)?;
+        let actual=*self.enterprises.industry_staffed_positions.get(firm)?;
+        if batches<=0 || actual<=0 || plant.workers_per_batch<=0
+            || line.state.operating_id()!=Some(method.id.as_str()) || method.recipe!=plant.recipe {return None;}
+        let assigned=plant.workers_per_batch.checked_mul(batches)?;
+        (assigned==actual).then_some(actual)
+    }
+
     // Budget review runs after production but before the technology close.
     // Use the current shift and payroll directly; no player visibility filter.
     pub(in crate::formal_bootstrap) fn paid_commercial_shift(&self,p:&IndustrialPlant)->bool {
         let day=self.clock.current_day();
         let firm=p.firm();
-        let Some(line)=self.enterprises.lines.get(&firm) else {return false};
-        let Some(m)=line.plant.method.as_deref() else {return false};
-        let Some(&batches)=self.enterprises.industry_daily_batches.get(&firm) else {return false};
         let wage=format!("private-wage:{}:{}",p.site(),day*MINUTES_PER_DAY);
-        day>0 && batches>0 && line.state.operating_id()==Some(m.id.as_str())
-            && m.crew().checked_mul(batches).is_some_and(|n|n>0 && self.enterprises.industry_staffed_positions.get(&firm)==Some(&n))
+        day>0 && self.staffed_technology_shift(&firm).is_some()
             && self.industrial_shift_principal(p).is_some_and(|(owner,payer)|owner==p.organization() && payer==firm)
             && !self.ledger.disputed(&wage) && u32::try_from(day).is_ok_and(|d|shift_present(&self.ledger,p,d,&wage))
     }
@@ -200,7 +211,7 @@ impl InitialWorld {
         let shift = self.production_shift(&firm)?;
         let batches = shift.batches;
         if batches <= 0 || self.production_method(&firm)?.operating_id() != Some(shift.method.id.as_str())
-            || shift.method.crew().checked_mul(batches) != self.enterprises.industry_staffed_positions.get(&firm).copied()
+            || self.staffed_technology_shift(&firm).is_none()
         { return None; }
         [plant.production_payment_reference(minute), format!("private-wage:{}:{minute}", plant.site())]
             .iter().any(|receipt| shift_present(&self.ledger, plant, day, receipt)).then_some((day, batches))
@@ -292,6 +303,7 @@ impl InitialWorld {
         self.technology_v2.workshops.iter().filter(|(_,w)|w.license.is_some())
             .map(|(id,w)|format!("patent:{}:{id}:grant",w.trade.tech())).chain(self.exhibition_receipts()).chain(self.retained_research_payments())
             .chain(self.technology_v2.practice.receipts())
+            .chain(self.rolling_practice_receipts())
             .chain(self.technology_v2.records.receipts())
             .chain(self.print_receipts())
             .chain(self.technology_v2.municipal.receipts())
@@ -494,7 +506,7 @@ impl InitialWorld {
             let Some((operator,payer,account))=self.industrial_principal(p) else {continue};
             if operator!=org || payer!=*firm || self.wages.unpaid_for(&account)>0
                 || self.enterprises.stopped.contains(firm) || self.org_registry.allocation.stopped(&org,"production")
-                || self.enterprises.industry_staffed_positions.get(firm).copied().unwrap_or(0)<2
+                || self.staffed_technology_shift(firm).is_none_or(|staff|staff<2)
                 || self.technology_v2.workshops.get(&org).is_some_and(|w|w.earned_at(i64::from(day)) || w.trade!=t)
             {continue;}
             let candidates=[p.production_payment_reference(minute),format!("private-wage:{}:{minute}",p.site())];
