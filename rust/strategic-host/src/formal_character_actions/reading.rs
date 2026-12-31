@@ -3,6 +3,8 @@
 //! transfer pays for access to copies from that run only.
 #[path = "evening.rs"]
 mod evening;
+#[path = "agency.rs"]
+pub(super) mod agency;
 #[path = "reading_practice.rs"]
 pub(super) mod practice;
 use super::{InitialWorld, Ideology, Publication, PublicationIssue, ISSUE_INTERVAL, MINUTES_PER_DAY};
@@ -72,6 +74,7 @@ fn topic(ideology:Ideology)->&'static str {
 
 impl InitialWorld {
     pub(super) fn expire_readings(&mut self,now:i64) {
+        self.expire_wire_news(now);
         self.character_actions.readings.retain(|_,r|r.live(now));
     }
 
@@ -179,13 +182,14 @@ impl InitialWorld {
         let available=|key:&str|topics.get(key).is_some_and(|t|
             i64::from(t.reference_year)<=crate::calendar::date_at_day(day).0 && t.related_practices.is_empty()
                 && t.related_research.iter().all(|k|self.technology_known_by(id,k,day-1)));
-        let subject=topic(p.ideology);
+        let ideology=self.reprinted_source(r).map_or(p.ideology,|s|s.ideology);
+        let subject=topic(ideology);
         if !available(subject) {return None;}
-        let labour=if p.ideology!=Ideology::Socialist {None}
+        let labour=if ideology!=Ideology::Socialist {None}
             else if available("syndicalism") && seated.iter().any(|who|self.on_union_strike(who)) {Some("syndicalism")}
             else if available("social_democracy") && seated.iter().any(|who|self.employed_reader(who,&p.place,r.minute)) {Some("social_democracy")}
             else {None};
-        Some((p.ideology,subject,labour))
+        Some((ideology,subject,labour))
     }
     // Quote one available copy only. Actual subscriptions wait for a new
     // print run and repeat all checks at the then-current price.
@@ -321,6 +325,9 @@ impl InitialWorld {
         if i64::from(article.reference_year)<=year {
             rows.push(format!("公刊议题 · {} · {}",article.name,article.limit));
         }
+        if let Some(source)=self.reprinted_source(r).filter(|_|self.seated_readers(id,r,p).is_some_and(|v|v.iter().any(|who|*who==self.player.as_str()))) {
+            rows.push(self.wire_byline(source,r));
+        }
         if let Some(report)=&r.report {
             let subject=if report.disputed {"会费与印纸支出核对，付印时有待核会费"} else {"会费和会务印纸支出核对"};
             rows.push(format!("本期调查 · {subject}"));
@@ -342,6 +349,7 @@ impl InitialWorld {
 
     pub(super) fn validate_readings(&self)->io::Result<()> {
         self.validate_print_studies()?;
+        self.validate_wire_news()?;
         let bad=||invalid("invalid paid local reading or print run");
         let now=self.clock.snapshot().total_minutes;
         let mut batches=BTreeMap::new();

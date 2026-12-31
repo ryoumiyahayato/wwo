@@ -172,7 +172,7 @@ impl InitialWorld {
         for id in due { self.complete_character_action(id)?; }
         let issues: Vec<_> = self.character_actions.publications.values()
             .filter(|p| !p.closed && p.next_issue_minute <= now).map(|p| p.action_id).collect();
-        for id in issues { self.publish_character_issue(id)?; }
+        for id in issues { self.consider_news(id,now); self.publish_character_issue(id)?; }
         Ok(())
     }
     fn complete_character_action(&mut self, id: u64) -> io::Result<()> {
@@ -302,7 +302,7 @@ impl InitialWorld {
             && !p.issues.last().is_some_and(|old|old.reason.contains("exposure too high"));
         let offer = !p.underground && issue.paid>0 && issue.paper_milli>0;
         publication.issues.push(issue);
-        if offer {self.offer_public_reading(&p,now);}
+        if offer {self.offer_public_reading(&p,now); self.review_wire_news(id,now);}
         if first_public_trace || exposure_suspension {
             self.report_press(id,&p.organization,&p.place,p.district,exposure_suspension);
         }

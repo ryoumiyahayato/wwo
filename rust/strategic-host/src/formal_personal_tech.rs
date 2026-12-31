@@ -19,6 +19,7 @@ pub struct OrganizationTechnology<'a> {
     pub patent: Option<(bool,ResearchOrder)>,
     pub automatic_listing:bool,
     pub live_listing:bool,
+    pub news:Vec<(String,Option<ResearchOrder>)>,
     pub drawings:Vec<DrawingOffer<'a>>,
     pub pending_license:Option<(&'a str,ResearchOrder)>,
     pub licensed_shifts:Option<usize>,
@@ -51,6 +52,7 @@ struct Attempt {
 
 #[derive(Clone)]
 enum Directive {
+    News(String),
     Patent { tech:String, listed:bool },
     Drawings { seller:String, tech:String },
     RecallDrawings { seller:String, minute:i64 },
@@ -138,6 +140,7 @@ impl ResearchOrder {
     pub fn replacing(&self) -> bool { self.previous.is_some() }
     pub fn confirmation(&self) -> &'static str {
         match &self.action {
+            Directive::News(_)=>"已办理本期电稿指令，实际刊发仍须当地付印",
             Directive::Drawings{..}=>"已签署许可购买指令。查本厂待办或许可班次确认成交。",
             Directive::RecallDrawings{..}=>"已撤回许可购买指令，未扣款",
             Directive::Patent{listed:true,..}=>"已撤牌，原有许可继续有效",
@@ -284,6 +287,11 @@ impl InitialWorld {
             owner: owner.into(), action, previous: previous.clone(), days,
             was_paused: paused, was_pending: pause_after,
         };
+        let news=if authorized && tree["news_agencies"].category==category {
+            self.news_choices(owner).into_iter().map(|(key,label)|{
+                (label,(!key.is_empty()).then(||quote(Directive::News(key),0)))
+            }).collect()
+        } else {Vec::new()};
         let patent=if authorized {
             self.patent_offer(owner).filter(|(tech,_)|tree[*tech].category==category)
                 .map(|(tech,listed)|(listed,quote(Directive::Patent{tech:tech.into(),listed},tree[tech].research_days)))
@@ -348,7 +356,7 @@ impl InitialWorld {
             methods,
             factory_teaching: self.organization(owner).and_then(|o|o.firm.as_deref())
                 .is_some_and(|f|self.enterprises.lines.contains_key(f)),
-            observations, order, autonomy, paused, named, after, pause_after, workshop,
+            observations, news, order, autonomy, paused, named, after, pause_after, workshop,
             live_listing:patent.is_some() && self.live_patent_listing(owner),
             automatic_listing:self.automatic_patent(owner),drawings,pending_license,licensed_shifts,patent,
         })
@@ -419,6 +427,7 @@ impl InitialWorld {
             if !valid { return Err(invalid("无法核实在研项目凭据")); }
         }
         match &order.action {
+            Directive::News(key)=>self.sign_news_choice(&order.owner,key),
             Directive::RecallDrawings{seller,minute}=>{
                 if !self.patent_request(&order.owner).is_some_and(|(s,_,at)|s==seller && at==*minute) {
                     return Err(invalid("许可购买指令已变更或到期"));

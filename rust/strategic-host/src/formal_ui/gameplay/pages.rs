@@ -541,6 +541,12 @@ impl Display<'_> {
                 list.note("撤牌后不再自动挂牌，已付许可继续有效。");
                 orders.push(offer);
             }
+            for (label,action) in record.news {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
             if let Some((seller,order))=record.pending_license {
                 let fee=w.organization_currency(record.owner).amount(i64::from(order.days));
                 let name=w.organization_display_name(seller,self.skin.english());

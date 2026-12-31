@@ -16,7 +16,7 @@ pub(in crate::formal_bootstrap) struct Sale {
 }
 
 impl Reading {
-    fn tickets(&self)->[String;2] {
+    pub(super) fn tickets(&self)->[String;2] {
         [format!("organization_fund:{}",self.order()),
             format!("purchase:character-press:{}:{}",self.publication,self.minute)]
     }
@@ -49,7 +49,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn print_receipts(&self)->impl Iterator<Item=String> + '_ {
-        self.character_actions.print_studies.values().flat_map(|rows|rows.values().flatten().flat_map(Sale::tickets))
+        self.character_actions.print_studies.values().flat_map(|rows|rows.values().flatten().flat_map(Sale::tickets)).chain(self.wire_receipts())
     }
 
     pub(in crate::formal_bootstrap) fn print_evidence(&self,owner:&str)
@@ -104,7 +104,7 @@ impl InitialWorld {
         }
     }
 
-    fn historical_sale(&self,buyer:&str,r:&Reading)->Option<&Publication> {
+    pub(super) fn historical_sale(&self,buyer:&str,r:&Reading)->Option<&Publication> {
         let p=self.character_actions.publications.get(&r.publication)?;
         let day=r.minute/MINUTES_PER_DAY;
         let [transfer,paper]=r.tickets();
