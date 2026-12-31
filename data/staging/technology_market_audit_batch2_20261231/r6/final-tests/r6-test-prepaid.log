@@ -1,0 +1,219 @@
+warning: failed to save last-use data
+This may prevent cargo from accurately tracking what is being used in its global cache. This information is used for automatically removing unused data in the cache.
+
+database or disk is full
+
+Caused by:
+  Error code 13: database or disk is full
+warning: use of deprecated static `org_v2::showdown::tests::breakaway_conserves_every_asset_and_both_control_rosters`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:744:5
+    |
+744 | /     fn breakaway_conserves_every_asset_and_both_control_rosters() {
+745 | |         let (mut s, mut h) = setup(6000, Camp::RivalCenter);
+746 | |         ready(&mut s);
+747 | |         let old = h.clone();
+...   |
+773 | |             .is_err());
+774 | |     }
+    | |_____^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: use of deprecated static `org_v2::showdown::tests::changing_control_is_atomic_and_changes_existing_demand_weight`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:581:5
+    |
+581 | /     fn changing_control_is_atomic_and_changes_existing_demand_weight() {
+582 | |         let (mut s, _) = setup(3000, Camp::LocalAutonomy);
+583 | |         s.advance("child", "b", DemandKind::Treatment, FULL)
+584 | |             .unwrap();
+...   |
+597 | |         assert_eq!(s.get("child").unwrap().efficiency_bp(), 9000);
+598 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::direct_roster_read_validates_totals_and_zero_control_has_no_tax_or_efficiency_weight`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:939:5
+    |
+939 | /     fn direct_roster_read_validates_totals_and_zero_control_has_no_tax_or_efficiency_weight() {
+940 | |         let (mut s, mut h) = setup(7000, Camp::LocalAutonomy);
+941 | |         let shares = [("a", 0), ("b", 5000), ("c", 3000), ("d", 2000)]
+942 | |             .into_iter()
+...   |
+959 | |         assert!(s.set_parent_control("parent", 1000).is_err());
+960 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::factory_tax_office_and_army_use_identical_treatment_rule`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:600:5
+    |
+600 | /     fn factory_tax_office_and_army_use_identical_treatment_rule() {
+601 | |         let mut s = Kernel::default();
+602 | |         for id in ["mill", "tax_office", "formation"] {
+603 | |             s.insert(
+...   |
+617 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::integer_band_is_strict_on_maximum_balance_and_full_control`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:853:5
+    |
+853 | /     fn integer_band_is_strict_on_maximum_balance_and_full_control() {
+854 | |         assert_eq!(
+855 | |             allot(
+856 | |                 u64::MAX,
+...   |
+894 | |         .is_err());
+895 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::invalid_asset_control_and_incomplete_plans_cannot_partially_commit`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:811:5
+    |
+811 | /     fn invalid_asset_control_and_incomplete_plans_cannot_partially_commit() {
+812 | |         let (mut s, mut h) = setup(7000, Camp::RivalCenter);
+813 | |         ready(&mut s);
+814 | |         let before = serial(&s, &h);
+...   |
+850 | |             .is_ok());
+851 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::invalid_restored_control_or_parent_graph_fails_closed`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:918:5
+    |
+918 | /     fn invalid_restored_control_or_parent_graph_fails_closed() {
+919 | |         let (s, _) = setup(6000, Camp::RivalCenter);
+920 | |         let original = serde_json::to_value(s).unwrap();
+921 | |         for n in 0..4 {
+...   |
+937 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::local_victory_detaches_actual_owner_and_ends_remittance`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:731:5
+    |
+731 | /     fn local_victory_detaches_actual_owner_and_ends_remittance() {
+732 | |         let (mut s, mut h) = setup(6000, Camp::LocalAutonomy);
+733 | |         let old = h.clone();
+734 | |         ready(&mut s);
+...   |
+741 | |         assert!(s.remit("levy", "child", "cash:gold", 10, &mut h).is_err());
+742 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::lost_challenge_suppresses_claimant_once_without_asset_loss`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:709:5
+    |
+709 | /     fn lost_challenge_suppresses_claimant_once_without_asset_loss() {
+710 | |         let (mut s, mut h) = setup(6000, Camp::RivalCenter);
+711 | |         ready(&mut s);
+712 | |         let holdings = h.clone();
+...   |
+728 | |         assert!(s.get("rival").is_none());
+729 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::one_meter_no_replacement_or_early_power_resolution`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:619:5
+    |
+619 | /     fn one_meter_no_replacement_or_early_power_resolution() {
+620 | |         let (mut s, mut h) = setup(100, Camp::RivalCenter);
+621 | |         s.advance("child", "a", DemandKind::Power, 9999).unwrap();
+622 | |         assert!(s.advance("child", "a", DemandKind::Treatment, 1).is_err());
+...   |
+628 | |         assert_eq!(s.get("child").unwrap().efficiency_bp(), FULL);
+629 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::rejects_invalid_totals_and_empty_rosters`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:573:5
+    |
+573 | /     fn rejects_invalid_totals_and_empty_rosters() {
+574 | |         let mut f = factions(Camp::RivalCenter);
+575 | |         f.get_mut("a").unwrap().control_bp -= 1;
+576 | |         assert!(Organization::new(Owner::Independent, f).is_err());
+577 | |         assert!(Organization::new(Owner::Independent, BTreeMap::new()).is_err());
+578 | |         assert!(Faction::new(10_001, Camp::RivalCenter).is_err());
+579 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::relative_force_and_supply_each_change_result_with_no_overflow`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:684:5
+    |
+684 | /     fn relative_force_and_supply_each_change_result_with_no_overflow() {
+685 | |         let c = |a, s, b, t| {
+686 | |             Contest {
+687 | |                 challenger: Strength {
+...   |
+706 | |         assert!(!c(u64::MAX, 0, 0, 1));
+707 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::remit_rejects_unfunded_due_destination_overflow_and_non_cash_without_writes`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:666:5
+    |
+666 | /     fn remit_rejects_unfunded_due_destination_overflow_and_non_cash_without_writes() {
+667 | |         let (mut s, mut h) = setup(1000, Camp::LocalAutonomy);
+668 | |         h.get_mut("parent")
+669 | |             .unwrap()
+...   |
+681 | |         assert!(s.remit("m", "parent", "cash:gold", 1, &mut h).is_err());
+682 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::remittance_handles_odd_units_and_preserves_each_currency`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:631:5
+    |
+631 | /     fn remittance_handles_odd_units_and_preserves_each_currency() {
+632 | |         let (mut s, mut h) = setup(7123, Camp::RivalCenter);
+633 | |         let old = h.clone();
+634 | |         let r = s.remit("levy", "child", "cash:gold", 101, &mut h).unwrap();
+...   |
+648 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::restored_breakaway_preserves_silver_and_single_unit_custody`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:776:5
+    |
+776 | /     fn restored_breakaway_preserves_silver_and_single_unit_custody() {
+777 | |         let (mut s, mut h) = setup(6000, Camp::RivalCenter);
+778 | |         let child = h.get_mut("child").unwrap();
+779 | |         child.insert("cash:silver".into(), u64::MAX);
+...   |
+807 | |         assert_eq!(saved, serial(&s, &h));
+808 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::restored_pending_showdown_and_receipt_are_deterministic`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:897:5
+    |
+897 | /     fn restored_pending_showdown_and_receipt_are_deterministic() {
+898 | |         let (mut s, mut h) = setup(6000, Camp::RivalCenter);
+899 | |         s.remit("levy", "child", "cash:notes", 10, &mut h).unwrap();
+900 | |         ready(&mut s);
+...   |
+915 | |         });
+916 | |     }
+    | |_____^
+
+warning: use of deprecated static `org_v2::showdown::tests::zero_and_full_superior_control_never_duplicate_even_zero_receipts`: org_v2 is disabled and superseded by crate::org_core::Organizations
+   --> src/org_v2/showdown.rs:650:5
+    |
+650 | /     fn zero_and_full_superior_control_never_duplicate_even_zero_receipts() {
+651 | |         for p in [0, FULL] {
+652 | |             let (mut s, mut h) = setup(p, Camp::LocalAutonomy);
+653 | |             let r = s
+...   |
+664 | |     }
+    | |_____^
+
+warning: `wwo-map-lab` (lib test) generated 17 warnings
+    Finished `test` profile [unoptimized] target(s) in 0.13s
+     Running unittests src/lib.rs (/workspace/library-files/wwo-round4-runtime/target-r6/debug/build/wwo-map-lab/93c6f554701f8801/out/wwo_map_lab-93c6f554701f8801)
+
+running 1 test
+test formal_macro::market_production::tests::p72_commissions_net_spot_and_prepaid_lots_survive_a_recipe_change ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1715 filtered out; finished in 98.57s
+
